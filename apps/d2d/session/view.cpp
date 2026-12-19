@@ -83,9 +83,11 @@ void draw_monster_bar(std::vector<std::uint8_t>& framebuffer, const Scene& scene
     const std::array<std::uint8_t, 3> tint = colour == d2d::rules::kNameGold ? std::array<std::uint8_t, 3>{ 199, 179, 119 }
                                              : colour == d2d::rules::kNameBlue ? std::array<std::uint8_t, 3>{ 105, 105, 255 } : std::array<std::uint8_t, 3>{ 255, 255, 255 };
     scene.font.draw_tinted(framebuffer, kScreenWidth, kScreenHeight, pal, left + 4, top, name, tint[0], tint[1], tint[2]);
-    // The label under it (uniques and minions, d2d::rules::kUModLabel):
-    // Demon / Undead, then its mods; a minion's "Minion". Champions have
-    // none: their name says it.
+    // The label under it (d2d::rules::kUModLabel): Demon / Undead, then its
+    // mods; a minion's "Minion". FUN_00452580 builds it for flag 8 or 0x10
+    // (FUN_004ae360 / FUN_004ae380), so a champion's mods are walked too, but
+    // its one mod (16, 36..39) has no string at 0x725188: its lead alone, as
+    // for a plain monster.
     std::string label;
     using d2d::rules::Boss;
     const auto& type_info = scene.monsters.types[std::size_t(monster.type)];

@@ -93,6 +93,7 @@ struct Audio {
         std::uint64_t unit = 0;
         std::vector<std::uint64_t> merged;       // units a Compound merge added (rules::SoundInstance::merged)
         std::int64_t start_tick = 0;
+        bool released = false;                   // fading out after a release (FUN_004ba760's +0x3d): no Compound merges into it
         bool solo = false;
         bool stereo = false;                     // its row's Stereo: a stereo slot (kind 1), not a 3D one
     };
@@ -335,7 +336,7 @@ struct Audio {
             ALint state = AL_STOPPED;
             alGetSourcei(channel.src, AL_SOURCE_STATE, &state);
             if (state != AL_PLAYING && state != AL_PAUSED) continue;
-            playing.push_back({ channel.sound, channel.group_base, channel.unit, channel.start_tick, false, channel.merged });
+            playing.push_back({ channel.sound, channel.group_base, channel.unit, channel.start_tick, channel.released, channel.merged });
             on_channel.push_back(&channel);
         }
         const d2d::rules::SoundRule rule{ index, snd.group_base, snd.compound, snd.defer, snd.stop_inst };
@@ -356,10 +357,24 @@ struct Audio {
             return state == AL_PLAYING || state == AL_PAUSED;
         });
     }
+    // `unit` lets go of its playing sounds of `groups` (Cues::Release, FUN_004ba790 flag 1): one
+    // no unit holds any more stops as FUN_004ba760 has it, fading out over its row's Fade Out
+    // (+0x40) when it has one, else at once.
+    void release(const GameData& game_data, std::uint64_t unit, std::span<const int> groups) {
+        for (auto& channel : sfx) {
+            if (!channel.src || !std::ranges::contains(groups, channel.group_base)) continue;
+            if (!d2d::rules::release_unit(channel.unit, channel.merged, unit)) continue;
+            const auto out = channel.sound > 0 && std::size_t(channel.sound) < game_data.sounds.size()
+                           ? std::uint64_t(std::uint8_t(game_data.sounds[std::size_t(channel.sound)].fade_out)) * kTickMs : 0;   // a byte to FUN_004b9ef0: -1 is 255 ticks
+            if (out > 0) { fade(channel, 0.f, out); channel.released = true; }
+            else stop(channel);
+        }
+    }
     void started(Channel& channel, const GameData& game_data, int index, std::uint64_t unit) {
         channel.group_base = game_data.sounds[std::size_t(index)].group_base;
         channel.unit = unit;
         channel.merged.clear();
+        channel.released = false;
         channel.start_tick = sound_tick;
     }
     // AL_SOFT_direct_channels: a split world sound's two buffers go each
@@ -367,7 +382,8 @@ struct Audio {
     bool direct_channels = false;
     static constexpr ALenum kDirectChannelsSoft = 0x1033;   // AL_DIRECT_CHANNELS_SOFT (alext.h)
     // A placed sound's mix `screen_x`, `screen_y2` from the listener, under the
-    // ducks as FUN_004dfc20 has them (rules::ducked_mix); false past its far range.
+    // ducks as FUN_004dfc20 has them (rules::ducked_mix); false past its far range. `gain` is 1
+    // but under a release's fade (Audio::release), which scales both sides.
     bool apply_mix(Channel& channel, float screen_x, float screen_y2) {
         channel.screen_x = screen_x;
         channel.screen_y2 = screen_y2;
@@ -387,7 +403,7 @@ struct Audio {
             // keeps DirectSound's own: the origin, facing +z, up +y, rolloff 1 (dsound.h DS3D_DEFAULT*).
             // OpenAL's inverse-distance-clamped model is DirectSound3D's: 2 / distance between 2 and 100,
             // whole inside 2, held at 100's past it; DirectSound3D's left-handed z is OpenAL's -z.
-            alSourcef(channel.src, AL_GAIN, float(mix.volume) / 255.f);
+            alSourcef(channel.src, AL_GAIN, float(mix.volume) / 255.f * channel.gain);
             alSourcef(channel.src, AL_REFERENCE_DISTANCE, 2.f);
             alSourcef(channel.src, AL_ROLLOFF_FACTOR, 1.f);
             alSourcef(channel.src, AL_MAX_DISTANCE, 100.f);
@@ -396,15 +412,15 @@ struct Audio {
         }
         if (channel.right_src) {
             const auto speakers = d2d::rules::speakers(mix);
-            alSourcef(channel.src, AL_GAIN, speakers.left);
-            alSourcef(channel.right_src, AL_GAIN, speakers.right);
+            alSourcef(channel.src, AL_GAIN, speakers.left * channel.gain);
+            alSourcef(channel.right_src, AL_GAIN, speakers.right * channel.gain);
             return true;
         }
         // Without direct channels (no AL_SOFT_direct_channels) OpenAL pans the
         // mono source by its angle, not FUN_00515890's far-side-down law:
         // deviations.md "Approximations" #13.
         const float pan = std::clamp(float(mix.pan - 128) / 128.f, -1.f, 1.f);
-        alSourcef(channel.src, AL_GAIN, float(mix.volume) / 255.f);
+        alSourcef(channel.src, AL_GAIN, float(mix.volume) / 255.f * channel.gain);
         alSource3f(channel.src, AL_POSITION, pan, 0.f, -std::sqrt(std::max(0.f, 1.f - pan * pan)));
         return true;
     }
@@ -772,7 +788,8 @@ struct Audio {
             return state == AL_PLAYING;
         };
         // a Solo row playing and not fading out (game.exe's instance +0x45 / +0x4d)
-        bool solo_playing = std::ranges::any_of(sfx, [&](const Channel& channel) { return channel.solo && playing(channel); });
+        const auto fading_out = [](const Channel& channel) { return channel.fade_t1 != 0 && channel.fade_to == 0.f; };   // +0x45 set, +0x4d 0
+        bool solo_playing = std::ranges::any_of(sfx, [&](const Channel& channel) { return channel.solo && !fading_out(channel) && playing(channel); });
         for (const auto* channel : { &voice, &ui_sounds }) solo_playing = solo_playing || (channel->solo && playing(*channel));
         const int was_solo = solo_percent, was_menu = menu_percent;
         for (std::uint64_t k = 0; k < ticks; ++k) {
@@ -817,11 +834,14 @@ struct Audio {
             if (channel == &music_old) stop(music_old);
             if (channel == &ambience_old) stop(ambience_old);
         }
-        for (auto& channel : sfx) {              // a quest jingle fading out (quest_music_tick)
+        for (auto& channel : sfx) {              // a quest jingle fading out (quest_music_tick), a released sound (release)
             if (!channel.fade_t1) continue;
             const float fraction = std::min(1.f, float(now - channel.fade_t0) / float(channel.fade_t1 - channel.fade_t0));
-            if (fraction < 1.f) set_gain(channel, channel.fade_from + (channel.fade_to - channel.fade_from) * fraction);
-            else stop(channel);
+            if (fraction >= 1.f) { stop(channel); continue; }
+            const float gain = channel.fade_from + (channel.fade_to - channel.fade_from) * fraction;
+            if (!channel.placed) { set_gain(channel, gain); continue; }
+            channel.gain = gain;                 // placed: through its mix, both sides (a Tracking one's next track keeps it)
+            static_cast<void>(apply_mix(channel, channel.screen_x, channel.screen_y2));   // past its far range: track stops it
         }
         for (auto* channel : { &voice, &ui_sounds, &ambience, &rain, &quake_loop, &music, &music_old }) {
             if (!channel->src) continue;
@@ -835,7 +855,10 @@ struct Audio {
 // Plays the World's cues (cues.hpp) that are due, by their distance from
 // the listener (Audio::play_world).
 inline void play_cues(Cues& cues, Audio& audio, float listener_x, float listener_y, d2d::rules::Rng& rng, std::uint32_t now_ms) {
+    for (const auto& release : cues.releases) audio.release(*cues.game_data, release.unit, release.groups);
+    cues.releases.clear();
     std::erase_if(cues.due, [&](const Cues::Cue& cue) {
+        if (cue.sound <= 0) return true;               // released while due (Cues::release_on)
         if (now_ms < cue.when_ms) return false;
         if (cue.hush && audio.speaking(cue.unit)) return true;
         if (cues.repeat_line(cue, now_ms)) return true;

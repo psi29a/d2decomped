@@ -505,8 +505,8 @@ Init, +0x74 Taunt, +0x78 Flee, +0x7c.. CvtMo / CvtSk / CvtTgt.
   neutral, NeuTime after its own last mode sound (+0x7c) and neutral (+0x80),
   outside town, and within dx² + (2dy)² < 490000 client pixels of the player
   (about 31 subtiles, FUN_004b9e10).
-- Dying stops its own playing sounds (FUN_004cb2c0); attacking fades its
-  neutral (FUN_004cb220). Not ported.
+- Dying stops its own playing sounds (FUN_004cb2c0, below: ported); attacking
+  fades its neutral (FUN_004cb220). The fade isn't ported.
 - Taunt and Flee arrive as S→C unit sound events (FUN_004cbde0 0x10 / 0x11)
   the AI sends. d2d plays each MonSounds Taunt on S2 and the Fallen's Flee
   when it retreats after a nearby unit dies.
@@ -524,8 +524,26 @@ the row equals any field of R among +0x4, +0x1c, +0x34, +0x68, +0x44, +0x48,
 +0x4c, +0x50, +0x70, +0x74 and +0x78 it stops the entry with FUN_004ba790
 (item in ECX, X in EDX, 1 on the stack). **Verified**:
 `tools/emu/unit_sound_stop_own.py` runs the function with its five callees
-hooked (200 cases, mutation check). The callers are FUN_004cc410 and
-FUN_004cc5b0 in mode DD.
+hooked (200 cases, mutation check). The callers are FUN_004cc410 with mode
+0 (DT, for a monster: before its DeathSound starts) and FUN_004cc5b0 with
+mode 0xc (DD).
+
+The fields, by MonSounds' loader FUN_00656930: Attack1 (+0x4), Attack2
+(+0x1c), HitSound (+0x34), Skill1..4 (+0x44..+0x50), Neutral (+0x68), Init
+(+0x70, the string at 0x6ecd98), Taunt (+0x74) and Flee (+0x78, 0x6ecd88);
+not Weapon1/2 (+0x10, +0x28), DeathSound (+0x3c) or the footsteps (+0x54,
++0x58). FUN_004ba790 with 1 takes the entry off the unit's list
+(FUN_004ca8d0) and the unit off the sound's own unit list (+0x28,
+FUN_00516980); a sound still held by another unit (a Compound merge's) plays
+on, else FUN_004ba760 stops it, fading over its row's Fade Out (+0x40) when it
+has one. An entry still waiting out its delay is on the list too (FUN_004b9a00
+adds it as it's asked for), so it goes as well.
+
+d2d: `Fight::monster_sounds` on DT / DD calls `Cues::release_on` with those
+groups: the cues still due on it drop, and `play_cues` hands the release to
+`Audio::release` (`rules::release_unit`, then the Fade Out). Tested by
+`test_dying_stop`. A LAN joiner doesn't get it: the View carries sounds to
+start, not releases.
 
 ## Objects (0x7295f8)
 

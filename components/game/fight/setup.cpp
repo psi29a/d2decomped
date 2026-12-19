@@ -60,6 +60,18 @@ bool cstate_of(const GameData::StateSpell& spell, std::string_view name) {
     return !name.empty() && (name == spell.ends[0] || name == spell.ends[1]);
 }
 
+// The MonSounds fields FUN_004cb2c0 stops a dying monster's sounds by, at the offsets
+// FUN_00656930 loads them to: Attack1 +0x4, Attack2 +0x1c, HitSound +0x34, Skill1..4
+// +0x44..+0x50, Neutral +0x68, Init +0x70, Taunt +0x74, Flee +0x78. Not Weapon1/2 (+0x10,
+// +0x28), DeathSound (+0x3c) or the footsteps (+0x54, +0x58). Each a group's first row.
+std::vector<int> dying_stop_groups(const GameData::MonSound& sounds) {
+    std::vector<int> groups;
+    for (const int row : { sounds.attack[0], sounds.attack[1], sounds.hit, sounds.skill[0], sounds.skill[1], sounds.skill[2], sounds.skill[3],
+                           sounds.neutral, sounds.init, sounds.taunt, sounds.flee })
+        if (row > 0 && !std::ranges::contains(groups, row)) groups.push_back(row);
+    return groups;
+}
+
 }  // namespace
 
 // A skill start's cast overlay (FUN_004c6140, rules::cast_overlay_starts) on its caster's
@@ -651,6 +663,12 @@ auto Fight::monster_sounds(Monster& monster, std::uint32_t now_ms) -> void {
             // Taunt's) plays the prgsound on it.
             if (const auto* skill = monster.skill >= 0 ? game_data->skills.get(monster.skill) : nullptr; skill && skill->clt_st_func == 46 && skill->prg_sound > 0)
                 play(skill->prg_sound, now_ms);
+            // Dying (FUN_004cc410 with mode 0, before its DeathSound) and dead (FUN_004cc5b0's mode 0xc):
+            // FUN_004cb2c0 lets go of its own sounds of its MonSounds row, still due or playing
+            // (FUN_004ba790 flag 1 on each node of its list at unit +0x78).
+            // ponytail: a LAN joiner keeps them: the host's View carries sounds to start, not releases.
+            if (sounds && (monster.mode == "DT" || monster.mode == "DD"))
+                cues.release_on(unit_key(kSoundOnMonster, monster.id), dying_stop_groups(*sounds));
             if (sounds) {
                 if (monster.mode == "A1" || monster.mode == "A2") {
                     const std::size_t attack_index = monster.mode == "A2";

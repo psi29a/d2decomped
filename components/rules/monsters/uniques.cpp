@@ -119,6 +119,8 @@ std::vector<std::pair<std::string, int>> ancient_gear(const Tables& tables, int 
     return gear;
 }
 
+// FUN_00454ad0's two flag tests: FUN_004ae360 (+0x16 & 8, which FUN_005a0320 sets on every unique,
+// champion and superunique placed, never a minion) gold, then FUN_004ae320 (& 4, a champion) blue.
 int bar_name_colour(Boss kind, std::string_view monstats_id) {
     static constexpr std::array<std::string_view, 13> kGoldRows{ "diablo", "diabloclone", "mephisto", "duriel", "baalcrab", "baalclone", "radament",
                                                                  "uberduriel", "uberandariel", "uberizual", "uberdiablo", "uberbaal", "ubermephisto" };
@@ -142,9 +144,10 @@ std::vector<Immunity> immunity_lines(std::string_view monstats_id, const std::ar
 
 // The MonSounds row a monster plays (client FUN_004ca410, UnitSnd.cpp): a
 // superunique's own SuperUniques MonSound (record +0x18) when set (the
-// Countess's, the Smith's); else, for flag 8 or 0x10 (champions, uniques,
-// superuniques, minions), MonStats UMonSound (+0x16) when set (zombies:
-// zombieunique); else MonStats MonSound (+0x14, FUN_00656fc0).
+// Countess's, the Smith's) when it has flag 2 (FUN_004ae3a0); else, for flag 8
+// or 0x10 (FUN_004ae360 / FUN_004ae380: champions, uniques, superuniques,
+// minions), MonStats UMonSound (+0x16) when set (zombies: zombieunique); else
+// MonStats MonSound (+0x14, FUN_00656fc0).
 const std::string& boss_sound(const MonType& type, Boss kind, const std::string& superunique_sound) {
     if (kind == Boss::superunique && !superunique_sound.empty()) return superunique_sound;
     if (kind != Boss::none && !type.usound.empty()) return type.usound;

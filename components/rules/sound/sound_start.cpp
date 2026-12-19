@@ -4,10 +4,12 @@
 
 #include "sound_mix.hpp"
 
+#include <algorithm>
 #include <cstddef>
 #include <cstdint>
 #include <optional>
 #include <span>
+#include <vector>
 
 namespace d2d::rules {
 
@@ -42,6 +44,21 @@ SoundClash start_clash(std::span<const SoundInstance> playing, const SoundRule& 
         clash.play = rule.stop_inst;
     }
     return clash;
+}
+
+// FUN_004ba790(handle, unit, 1): the handle off the unit's list (FUN_004ca8d0), the unit off the
+// instance's (+0x28, FUN_00516980: the first node naming it); a list still holding a unit (a
+// Compound merge's) keeps it playing, an empty one stops it (FUN_004ba760). Not on it: nothing.
+bool release_unit(std::uint64_t& unit, std::vector<std::uint64_t>& merged, std::uint64_t leaving) {
+    if (leaving == 0) return false;
+    if (unit == leaving) {
+        if (merged.empty()) { unit = 0; return true; }
+        unit = merged.front();
+        merged.erase(merged.begin());
+        return false;
+    }
+    if (const auto found = std::ranges::find(merged, leaving); found != merged.end()) merged.erase(found);
+    return false;
 }
 
 SoundMix ducked_mix(int volume, int falloff, float screen_x, float screen_y2, int row, bool solo_row, int menu_percent, int solo_percent) {

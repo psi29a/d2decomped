@@ -361,7 +361,10 @@ the share division and after it). `tools/emu/unit_gold_pickup_share.py` runs
 it with the stat getter hooked — arguments asserted, layer 0 only — over
 scripted values including the wraps the unsigned compares admit (amount +
 gold above 2^32, or a purse already above the cap); `--mutation-check`
-plants model defects. Not compared with d2d yet.
+plants model defects. d2d: `Loot::take` (items/loot.cpp) gives each member
+`min(share, room)`, room being level x 10000 minus the gold held, at least 0,
+and takes what it gave off the pile: the same split while the purse is at or
+under its cap. Above the cap, game.exe's out1 goes negative where d2d's stays 0.
 
 d2d: a player's own dropped gold is shared too (no owner is kept).
 

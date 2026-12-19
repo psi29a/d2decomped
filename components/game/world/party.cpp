@@ -168,7 +168,7 @@ auto World::new_party() -> int {
 // between them and each member there before cleared both ways (FUN_005a6080 twice).
 auto World::add_to_party(int party, Player& player) -> void {
     const auto found = std::ranges::find(parties, party, &Party::id);
-    if (found == parties.end() || std::ranges::contains(found->members, player.id)) return;
+    if (found == parties.end() || std::ranges::contains(found->members, player.id)) return;   // FUN_005402d0: already a member
     found->members.insert(found->members.begin(), player.id);
     player.party = party;
     for (std::size_t i = 1; i < found->members.size(); ++i) {
@@ -186,7 +186,7 @@ auto World::add_to_party(int party, Player& player) -> void {
 // party unlinked first, then the same for its last member.
 auto World::party_remove(Player& player) -> void {
     if (player.party < 0) return;
-    const auto found = std::ranges::find(parties, player.party, &Party::id);
+    const auto found = std::ranges::find(parties, player.party, &Party::id);   // FUN_00540290: the party by id
     player.party = -1;
     const auto buttons_toward = [this](Player& left) {           // FUN_005a5cb0 for every player
         each_player_anywhere([&](Player& other) {
@@ -198,7 +198,7 @@ auto World::party_remove(Player& player) -> void {
     if (found == parties.end()) { buttons_toward(player); return; }
     std::erase(found->members, player.id);
     buttons_toward(player);
-    if (found->members.size() >= 2) return;
+    if (found->members.size() >= 2) return;   // FUN_00540460: its member count
     const int last_id = found->members.empty() ? -1 : found->members.front();   // under two: one left at most
     parties.erase(found);
     if (Player* last = last_id < 0 ? nullptr : player_by_id(last_id)) { last->party = -1; buttons_toward(*last); }
