@@ -1713,7 +1713,7 @@ auto Fight::strike(Missile& missile, std::size_t monster_index, std::uint32_t no
                 blow.knockback = d2d::rules::missile_knock(chance, own_seed) || blow.knockback;
             }
         }
-        const auto frozen = freeze_on(monster_index, target, blow, std::max(freeze, blow.freeze_ticks));
+        const auto frozen = freeze_on(monster_index, target, blow, std::max(freeze, blow.freeze_ticks), missile_pierce(missile)[2]);
         land(monster_index, blow, true, now_ms, missile.striker >= 0 ? missile.striker : missile.by_merc ? merc_foe_id() : player_foe_id());
         if (missile.striker < 0) monster_return_fire(monster_index, missile, missile.by_merc, now_ms);
         stand(monster_index, frozen, now_ms);
@@ -1723,12 +1723,16 @@ auto Fight::strike(Missile& missile, std::size_t monster_index, std::uint32_t no
 // rules::monster_freeze): its chill goes on the blow; stand() then
 // stands it for the freeze, after the blow lands.
 auto Fight::freeze_on(std::size_t monster_index, const d2d::rules::Target& target, d2d::rules::Blow& blow, int freeze) -> d2d::rules::Freeze {
+        return freeze_on(monster_index, target, blow, freeze, pierce()[2]);
+    }
+
+auto Fight::freeze_on(std::size_t monster_index, const d2d::rules::Target& target, d2d::rules::Blow& blow, int freeze, int cold_pierce) -> d2d::rules::Freeze {
         d2d::rules::Freeze frozen;
         // State 0x36 (uninterruptable) takes no freeze and no chill for it (FUN_0057b230's first test).
         if (const auto& struck = monsters[monster_index]; blow.hit && freeze > 0 && struck.type >= 0 && !struck.uninterruptable()) {
             const auto& struck_type = game_data->monsters.types[std::size_t(struck.type)];
             const bool special = struck_type.boss_column || (struck.boss != d2d::rules::Boss::none && struck.boss != d2d::rules::Boss::minion);
-            frozen = d2d::rules::monster_freeze(freeze, target, pierce()[2], special, struck_type.diff[std::size_t(struck.difficulty)].cold_effect,
+            frozen = d2d::rules::monster_freeze(freeze, target, cold_pierce, special, struck_type.diff[std::size_t(struck.difficulty)].cold_effect,
                                                 game_data->freeze_divisor[std::size_t(struck.difficulty)]);
             blow.chill_ticks = std::max(blow.chill_ticks, frozen.chill_ticks);
         }
