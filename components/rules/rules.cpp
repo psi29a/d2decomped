@@ -2159,7 +2159,7 @@ d2d::d2s::Item roll_item(const Tables& tables, const std::string& code, int ilvl
         // Remade (FUN_005573f0 rare after a unique, FUN_00557380 magic after
         // a set or a rare that won't take): the affixes cleared, the own seed
         // back to {start, 666} (FUN_00627e20, FUN_00650e40). FUN_005c21a0
-        // refuses a type that can't be rare (a charm), so that one goes magic.
+        // refuses a type that can't be rare (a charm; ItemTypes Rare, +0x15, FUN_0062e990), so that one goes magic.
         rng = Rng(start);
         item.qsub = -1;                                    // FUN_00557250: +0x28 to -1
         quality = quality == 7 && item_type && item_type->can_rare ? 6 : 4;
