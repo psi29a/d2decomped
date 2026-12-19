@@ -193,6 +193,35 @@ int main() try {
         actor->character.merc_items.clear();
         fight.pending.clear();
     }
+    // The merc's skill on death (197): its killed event (10) as the killing hit takes its life, before DT, its own ring.
+    {
+        const auto& striker = zombie();
+        actor->merc = Monster{};
+        actor->merc->mode = "NU";
+        actor->merc_st = {};
+        actor->merc_st.level = 20;
+        actor->merc_st.life = 10;
+        actor->merc->set_life_fine(10 << 8);
+        actor->merc->unit.x = actor->player.x - 2.f; actor->merc->unit.y = actor->player.y;
+        d2d::d2s::Item armor;
+        armor.location = d2d::d2s::item_location::kEquipped;
+        armor.slot = d2d::d2s::body_location::kTorso;
+        armor.props.push_back(d2d::d2s::ItemProp{ .stat = d2d::rules::kStatSkillOnDeath, .param = nova << 6 | 5, .value = 100 });
+        actor->character.merc_items = { std::move(armor) };
+        std::array<Foe, 2> side{};
+        side[1] = fight.merc_foe(now);
+        d2d::rules::StruckBlow killing;
+        killing.damage = 50;
+        killing.striker = striker.id;
+        side[1].blows.push_back(killing);
+        side[1].striker_id = striker.id;
+        side[1].damage = 50; side[1].hits = 1;
+        fight.hurt_side(side, now);
+        assert(actor->merc->mode == "DT" && ring_at(actor->merc->unit.x, actor->merc->unit.y));
+        actor->merc.reset();
+        actor->character.merc_items.clear();
+        fight.pending.clear();
+    }
 
     // ItemTarget 3 (Poison Explosion): FUN_0056e390's walk takes the first corpse in the room's newest-first order
     // within 10 subtiles, not the nearest: the later corpse, though the earlier lies closer. The do takes that
@@ -253,6 +282,31 @@ int main() try {
         actor->struck_by = { 1, 9100 };
         fight.die(now);
         assert(!fight.pending.empty() && std::hypot(fight.pending.back().x - here_x, fight.pending.back().y - here_y) < 0.05f);
+    }
+    // ItemTarget 4 (Fist of the Heavens) with no target: the unit that last struck the wearer (+0xa0, FUN_00553010),
+    // none before one.
+    {
+        actor->pmode = kModeNU;
+        fight.pending.clear();
+        const int fist = data.skills.by_name.at("Fist of the Heavens");
+        actor->struck_by = {};
+        static_cast<void>(fight.item_cast({ .skill = fist, .level = 1 }, now));   // the do finds no unit: nothing laid
+        assert(fight.pending.empty());
+        const auto& striker = zombie();
+        actor->struck_by = { 1, striker.id };
+        static_cast<void>(fight.item_cast({ .skill = fist, .level = 1 }, now));
+        assert(!fight.pending.empty() && std::hypot(fight.pending.back().x - striker.unit.x, fight.pending.back().y - striker.unit.y) < 0.05f);
+        fight.pending.clear();
+    }
+    // An object that blew up (a soul trap's blast: kind 2) is the killer too: the skill goes at it (FUN_005fdca0),
+    // not at the player's own spot.
+    {
+        actor->pmode = kModeNU;
+        fight.pending.clear();
+        const float trap_x = actor->player.x - 4, trap_y = actor->player.y + 1;
+        actor->struck_by = { 2, 7, trap_x, trap_y };
+        fight.die(now);
+        assert(!fight.pending.empty() && std::hypot(fight.pending.back().x - trap_x, fight.pending.back().y - trap_y) < 0.05f);
     }
     std::puts("OK: skill on hit, attack, kill, when struck, on death and on level-up (FUN_005c0470, FUN_005c05a0, FUN_005c0670)");
     return 0;

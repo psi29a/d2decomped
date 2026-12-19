@@ -861,6 +861,15 @@ Foe* chased_foe(const Monster& monster, std::span<Foe> foes) {
     return gone;
 }
 
+// FUN_0056d2c0, a skill's target point (cells): the unit its path chases (FUN_00553540: none when that's itself),
+// else its path's point (+0x10 / +0x12, `goal`); none when either act subtile of that is 0 (unset: no route planned).
+std::optional<std::pair<float, float>> skill_target_point(const Level& level, const Monster& monster, std::span<Foe> foes) {
+    if (const Foe* chased = chased_foe(monster, foes); chased && chased->monster != &monster) return std::pair{ chased->x, chased->y };
+    const int act_x = level.world_x * 5 + int(std::floor(monster.unit.goal_x * 5)), act_y = level.world_y * 5 + int(std::floor(monster.unit.goal_y * 5));
+    if (act_x == 0 || act_y == 0) return std::nullopt;
+    return std::pair{ monster.unit.goal_x, monster.unit.goal_y };
+}
+
 // A move's frame (FUN_00650840): a chase checks its foe first
 // (rules::chase_check: stop at it, re-path when it's moved), then the unit
 // steps `step` cells toward its point's centre, taking the next when it
@@ -981,7 +990,10 @@ void andariel_missile(const GameData& game_data, const Monster& monster, const s
                          now_ms + std::uint32_t(std::max(missile_info.range, 1)) * 40, stats });
     missiles.back().level = lvl; missiles.back().aim_at = { monster.unit.x + dx, monster.unit.y + dy }; missiles.back().owner = monster.id;
     missiles.back().owner_align = monster.align;
-    if (carried) missiles.back().skill = carried->id;
+    if (carried) {
+        missiles.back().skill = carried->id;
+        meteor_centre(missiles.back(), *carried, d2d::rules::eval_calc(game_data.skills, carried->calc[0], {}, carried->id, lvl), lvl);
+    }
     // A MissileSkill row (firearrow, coldarrow: MonFireArrow's, MonColdArrow's) takes its weapon share from the skill
     // that fired it, unless its own SrcDamage is -1: over 0 its hits carry hit flag 0x20 (MissileInfo::weapon_share).
     if (carried && missile_info.missile_skill && (missile_info.src_damage & 0xff) != 0xff) missiles.back().skill_share = carried->srcdam_raw & 0xff;
@@ -2292,16 +2304,17 @@ void countess_firewall(const GameData& game_data, const Monster& monster, int at
 // calc1, under 1 its row's Param2 + lvl - 1, 1..255, its animation rate AnimLen << 8 / range (FUN_005cc2e0 ->
 // FUN_00621780); then rules::breath_step: again calc3 frames on while it's before the end its start set (srvst 53)
 // with state 0xc on, its mode held (rules::breath_mode_end), else the breath ends and its mode InfernoLen frames on
-// (FUN_005cc3b0), or at its own end if that's sooner. No flame made, it ends.
-// ponytail: FUN_0056d2c0's point not found (no target, none on its path) ends it too; d2d's breath always has a foe.
+// (FUN_005cc3b0), or at its own end if that's sooner. No flame made, it ends: so too when FUN_0056d2c0 finds no
+// point (no target, its path's point unset), the flame aimed there (skill_target_point).
 // ponytail: it doesn't think while the breath goes on (monster_update holds it), as before; game.exe's think during a
 // held breath (Diablo's turns state 0xc off, FUN_00639db0) isn't traced.
-void breathe(const GameData& game_data, Monster& monster, const Foe& foe, std::uint32_t now_ms, std::vector<Missile>& missiles) {
+void breathe(const GameData& game_data, const Level& level, Monster& monster, std::span<Foe> foes, std::uint32_t now_ms, std::vector<Missile>& missiles) {
     const auto* cast = game_data.skills.get(monster.breath);
     if (!cast) { monster.breath = -1; return; }
     const int lvl = skill_level(game_data, monster, monster.breath);
     const std::size_t sent = missiles.size();
-    andariel_missile(game_data, monster, cast->srvmissilea, foe.x - monster.unit.x, foe.y - monster.unit.y, now_ms, missiles, lvl, cast);
+    if (const auto point = skill_target_point(level, monster, foes))
+        andariel_missile(game_data, monster, cast->srvmissilea, point->first - monster.unit.x, point->second - monster.unit.y, now_ms, missiles, lvl, cast);
     const bool made = missiles.size() > sent;
     if (made) {
         auto& flame = missiles.back();
@@ -2428,7 +2441,7 @@ bool monster_update(const GameData& game_data, const Level& level, Monster& mons
         const bool inferno = cast && cast->srvdofunc == d2d::rules::ServerDoFunction::kImpInferno;
         if (!cast || (inferno && now_ms >= monster.breath_until) || (frozen && now_ms >= monster.breath_next)) monster.breath = -1;
         else if (now_ms >= monster.breath_next) {
-            if (!inferno) breathe(game_data, monster, foe, now_ms, missiles);
+            if (!inferno) breathe(game_data, level, monster, foes, now_ms, missiles);
             else {
                 const int lvl = skill_level(game_data, monster, monster.breath);
                 const std::size_t sent = missiles.size();
@@ -3227,7 +3240,7 @@ bool monster_update(const GameData& game_data, const Level& level, Monster& mons
                     monster.breath = monster.skill;
                     monster.breath_state = true;
                     monster.breath_next = now_ms;
-                    if (cast->srvdofunc != ServerDoFunction::kImpInferno) breathe(game_data, monster, foe, now_ms, missiles);
+                    if (cast->srvdofunc != ServerDoFunction::kImpInferno) breathe(game_data, level, monster, foes, now_ms, missiles);
                     else monster.next_act = std::max(monster.next_act, monster.breath_until);
                 } else if (cast->srvdofunc == ServerDoFunction::kMissileAtTarget) {
                     // FUN_005ca3e0: its srvmissilea at the target (MonBlizzard's centre),
@@ -3473,7 +3486,7 @@ bool monster_update(const GameData& game_data, const Level& level, Monster& mons
                 if (taken.hit) monprop_hit(monster, foe, false);
                 if (taken.hit && smite && (struck_with->result_flags & 8)) foe.knocked_from = std::pair{ unit.x, unit.y };
                 if (taken.hit && smite) foe.stun_ticks = std::max(foe.stun_ticks, d2d::rules::eval_calc(game_data.skills, struck_with->calc[1], {}, monster.skill, skill_level(game_data, monster, monster.skill)));
-                if (taken.hit) cursed_hit(game_data, monster, foes, foe);
+                if (taken.hit) cursed_hit(game_data, level, monster, foes, foe);
                 foe.melee_by.push_back(monster.id);
                 if (taken.hit) foe.landed_by.push_back(monster.id);
                 if (taken.hit && taken.physical_fine > 0) foe.damaged_by.push_back(monster.id);
@@ -3793,7 +3806,7 @@ void finish_unit_seed(const GameData& game_data, Monster& monster) {
 // MonLvl damage x MonUMod constants rows 0x10 / 0x13 + difficulty, or
 // 0x1c / 0x1f with the hook's unique flag; poisonlength (59) = (mlvl x 5 +
 // 150) x 2.
-void cursed_hit(const GameData& game_data, Monster& monster, std::span<Foe> foes, const Foe& struck) {
+void cursed_hit(const GameData& game_data, const Level& level, Monster& monster, std::span<Foe> foes, const Foe& struck) {
     if ((monster.boss != d2d::rules::Boss::unique && monster.boss != d2d::rules::Boss::superunique)
         || !std::ranges::contains(monster.mods, d2d::rules::umod::curse) || (monster.seed.next() & 3) == 0) return;
     const int curse_level = std::max(monster.stats.level / 5 + 1, 1);
@@ -3803,6 +3816,10 @@ void cursed_hit(const GameData& game_data, Monster& monster, std::span<Foe> foes
     const Foe* chased = chased_foe(monster, foes);
     const Foe& target = chased && chased->monster != &monster ? *chased : struck;
     const int centre_x = chased ? subtile(target.x) : subtile(monster.unit.goal_x), centre_y = chased ? subtile(target.y) : subtile(monster.unit.goal_y);
+    // FUN_0056d2c0 answers 0 unless both words are non-zero, and FUN_0056dbc0 then does nothing: an unset
+    // path point (0, 0 until a route is planned) curses no one. Its words are act subtiles (the level's
+    // place in the act added); a chased unit's are never 0.
+    if (!chased && (level.world_x * 5 + centre_x == 0 || level.world_y * 5 + centre_y == 0)) return;
     for (auto& near_foe : foes)
         if (near_foe.alive && !near_foe.friend_of(monster.align)
             && d2d::rules::area_reach(subtile(near_foe.x) - centre_x, subtile(near_foe.y) - centre_y, radius))
@@ -4381,6 +4398,16 @@ Missile missile_from(const Missile& from, const GameData::MissileInfo& info, flo
                  now_ms + std::uint32_t(std::max(info.range + info.lev_range * from.level, 1)) * 40, missile_blow(info, element, from.src.level) };
     out.level = from.level; out.owner = from.owner; out.owner_align = from.owner_align;
     return out;
+}
+
+// Client do 9 (FUN_004d39c0) and hit 18 (FUN_004cf9b0) read the centre's skill and level (FUN_0064a280 /
+// FUN_0064a210): do 9 the skill's calc1 (+0x138, FUN_00646ca0) held to 1..60, the light it grows to; hit 18
+// Param3 + (level - 1) x Param4 (+0x150 / +0x154; 0 below level 1), the Range (FUN_004cd540 flag 0x8000) of
+// its CltHitSubMissile2..4.
+void meteor_centre(Missile& centre, const d2d::rules::Skill& skill, int calc1, int lvl) {
+    if (!centre.info) return;
+    if (centre.info->clt_do == 9) centre.clt_light_to = std::clamp(calc1, 1, 60);
+    if (centre.info->clt_hit == 18) centre.clt_hit_range = lvl < 1 ? 0 : skill.par[2] + (lvl - 1) * skill.par[3];
 }
 
 // Fire Hit's and Jab's hit (FUN_005cae40, FUN_005db2d0): the swing's S1 damage

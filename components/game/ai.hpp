@@ -237,6 +237,8 @@ d2d::rules::MonStats monster_shot_stats(const GameData::MissileInfo& info, d2d::
 // `info` from (x, y) cells along (dx, dy), as `from`'s (its owner, level, monster level), with its own row's
 // blow.
 Missile missile_from(const Missile& from, const GameData::MissileInfo& info, float x, float y, float dx, float dy, std::uint32_t now_ms);
+// What a Meteor-like centre's client do 9 and hit 18 take from the skill that made it (`calc1` its calc1 at `lvl`).
+void meteor_centre(Missile& centre, const d2d::rules::Skill& skill, int calc1, int lvl);
 
 // A random unique's name.
 std::string unique_name(const GameData& game_data, int name_seed);
@@ -276,7 +278,7 @@ int search_type(std::string_view ai_name, int special);
 // The AI search's pick for `monster` among `foes`: its index, or -1.
 int search_foe(const GameData& game_data, const Level& level, Monster& monster, std::span<Foe> foes, const Crowd& crowd);
 // The Cursed umod's hit hook, on a melee or missile hit that lands.
-void cursed_hit(const GameData& game_data, Monster& monster, std::span<Foe> foes, const Foe& struck);
+void cursed_hit(const GameData& game_data, const Level& level, Monster& monster, std::span<Foe> foes, const Foe& struck);
 // A monster's skill missile toward (dx, dy) cells.
 void andariel_missile(const GameData& game_data, const Monster& monster, const std::string& name, float dx, float dy, std::uint32_t now_ms,
                       std::vector<Missile>& missiles, int lvl, const d2d::rules::Skill* carried = nullptr);

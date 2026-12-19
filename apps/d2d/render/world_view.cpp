@@ -17,6 +17,7 @@
 #include <level.hpp>
 #include <level_ids.hpp>
 #include <missiles.hpp>
+#include <motion.hpp>
 #include <overlays.hpp>
 #include <palette.hpp>
 #include <roof_pops.hpp>
@@ -573,7 +574,14 @@ void render_world(std::vector<std::uint8_t>& framebuffer,
                 }
             };
             draw_overs(true);
-            if (anchor_x < -200 || anchor_x > screen_w + 200 || anchor_y < -100 || anchor_y > int(kScreenHeight) + 300) continue;
+            // A missile's motion record moves its draw (FUN_004da350's offsets, FUN_00471620): culled where it's drawn.
+            d2d::rules::ScreenShift shift;
+            if (unit.missile) {
+                auto drawn = d2d::rules::motion_draw(unit.missile_motion, int((elapsed_ms - unit.mode_ms) / 40u));
+                drawn.z += unit.missile_z;
+                shift = d2d::rules::motion_screen(drawn);
+            }
+            if (anchor_x + shift.x < -200 || anchor_x + shift.x > screen_w + 200 || anchor_y + shift.y < -100 || anchor_y + shift.y > int(kScreenHeight) + 300) continue;
             std::array<int, 4> bounds{};
             if (unit.missile) {
                 const auto cel = scene.missile_cels.find(unit.missile->name);
@@ -596,7 +604,7 @@ void render_world(std::vector<std::uint8_t>& framebuffer,
                     static std::map<FireKey, std::pair<d2d::rules::Rng, std::uint32_t>> fire_seeds;   // the seed, and when it ends
                     std::erase_if(fire_seeds, [&](const auto& kept) { return kept.second.second < elapsed_ms; });
                     const auto own_seed = [&] {
-                        const FireKey key{ unit.missile, unit.mode_ms, int(std::floor(unit.x * 5)), int(std::floor(unit.y * 5)) };
+                        const FireKey key{ unit.missile, unit.missile_born_key, int(std::floor(unit.x * 5)), int(std::floor(unit.y * 5)) };
                         auto kept = fire_seeds.find(key);
                         if (kept == fire_seeds.end())
                             kept = fire_seeds.emplace(key, std::pair{ d2d::game::client_unit_seed(level, d2d::game::room_of(level, unit.x, unit.y)), unit.missile_dies }).first;
@@ -610,7 +618,7 @@ void render_world(std::vector<std::uint8_t>& framebuffer,
                 // Lit as any unit, Trans or not: FUN_004df510 hands FUN_004dc7b0 the unit's light (FUN_00475aa0), and the cel
                 // draw (0x511fb0) takes its light table [light >> 3] under the draw mode's blend (FUN_00471ec0: Trans 1 / 2 ->
                 // draw mode 3 / 4).
-                if (blit_dcc_frame(framebuffer, spr.frame(d2d::game::missile_direction(unit.dir, int(dirs)), std::uint8_t(frame)), upal, anchor_x, anchor_y + unit.missile_z, unit.missile->trans))
+                if (blit_dcc_frame(framebuffer, spr.frame(d2d::game::missile_direction(unit.dir, int(dirs)), std::uint8_t(frame)), upal, anchor_x + shift.x, anchor_y + shift.y, unit.missile->trans))
                     Scene::note_drawn("missiles", unit.missile->cel_file);
                 continue;
             }

@@ -141,6 +141,8 @@ inline int effective_speed(int speed, int cap = 120) { return speed != 0 && spee
 
 // A player's walk / run / town-walk animation rate, 1/256 frames a tick.
 int moving_anim_rate(bool run, int walk_percent);
+// The same on an explicit base (FUN_006213d0's): a look's MonStats walk / run base.
+int moving_anim_rate_base(int base, int walk_percent);
 
 // Ticks an attack animation of `frames` frames at AnimData `rate` takes with `ias` and weapon speed `wsm`
 // (1.10).
@@ -275,6 +277,7 @@ struct StruckBlow {
     // ones had their drains: the drain is then already taken. -1: not taken yet, the frame's running mana stands.
     std::int64_t mana_found = -1;
     int inferno_pct = 0;                 // hit 55's sHitPar1 on a player (FUN_005acb60): its drain comes before this record's shield
+    std::uint32_t inferno_born = 0;      // ... and that flame's birth: with `striker`, the missile a dry drain ends
 };
 inline int part_fine(const StruckBlow::Part& part) { return part.fine != StruckBlow::kNoFine ? part.fine : part.dealt * 256; }
 // The record's absorbed total (+0x48) in 256ths: the sum over the four fields of what FUN_0057bf10 took, signed (a field under 0 gives a negative share).

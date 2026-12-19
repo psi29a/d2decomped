@@ -441,8 +441,10 @@ auto Fight::update_fighters(std::uint32_t now_ms) -> void {
             if (item.location == item_location::kEquipped && gear_active(item)) actor->player_combat.velocity_pct -= armor_speed(*game_data, item);
         for (const auto& passive : passives) if (passive.stat == kVelocityPercent && passive.itype.empty()) actor->player_combat.velocity_pct += passive.value;   // Increased Speed
         // FUN_006223f0 (0x622425..0x622439) adds both skill_armor_percent (171) and unit item_armor_percent (16) from states.
-        actor->player_combat.defense += int(actor->player_combat.defense * (st_sum[kSkillArmorPercent] + st_sum[kArmorPercent]) / 100);
-        actor->player_combat.defense = std::max(int(actor->player_combat.defense + actor->player_combat.defense * st_sum[kArmorOverridePercent] / 100), 0);
+        actor->defense_bare = actor->player_combat.defense;
+        actor->armor_pct = st_sum[kSkillArmorPercent] + st_sum[kArmorPercent];
+        actor->armor_override = st_sum[kArmorOverridePercent];
+        actor->player_combat.defense = actor->defense();
         // The char panel shows the unit's full stats (FUN_004a7d00 reads them
         // through FUN_00625480): the states' resistances (to their cap, at
         // least -100) and defense, their attributes, Battle Orders' share of
@@ -1954,13 +1956,14 @@ auto Fight::spot(const d2d::rules::Skill& skill, std::uint32_t now_ms, const Cas
             case ServerDoFunction::kPsychicHammer:
                 // FUN_005d3140 asks FUN_005d30f0 first (0x5d318a): the unit cast at found (FUN_00553540), neither its
                 // room nor the caster's in town (FUN_0061ab00), and a player or monster (type < 2). d2d's caster is
-                // out of town already (the cast's InTown test) and the units it casts at are monsters.
-                // ponytail: d2d also wants the monster alive, which FUN_005d30f0 doesn't ask (a corpse cast at isn't traced).
-                if (caster.target >= 0 && monsters[std::size_t(caster.target)].alive()) {
+                // out of town already (the cast's InTown test) and the units it casts at are monsters. A corpse cast at
+                // (dead as the action frame comes) still takes both rolls on the caster's seed; the damage
+                // (FUN_0057c6c0) then stops at its dead test (FUN_005541b0) before any effect.
+                if (caster.target >= 0) {
                     const auto monster_index = std::size_t(caster.target);
                     auto blow = d2d::rules::missile_blow(damage, target_of(monster_index), pierce(), seed);   // FUN_005d3140: the record, then
                     blow.knockback = knockback_on(skill, lvl, monster_index, false, seed);                       // the knockback (0x5d327d)
-                    land(monster_index, blow, true, now_ms, striker_of(caster));
+                    if (monsters[monster_index].alive()) land(monster_index, blow, true, now_ms, striker_of(caster));
                 }
                 break;
             case ServerDoFunction::kMindBlast: {

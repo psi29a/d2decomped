@@ -293,7 +293,8 @@ void view_units(const Scene& scene, const View& view, float camera_x, float came
         // A walk, run or town walk plays at their walk's rate, as our own (FUN_00623f50).
         if (other.mode < 0 && !other.ghost && (mode == kModeWL || mode == kModeRN || mode == kModeTW))
             if (const auto& walk_anim = *out.back().anim; walk_anim.speed || walk_anim.cof_speed)
-                out.back().rate = float(d2d::rules::moving_anim_rate(mode == kModeRN, other.walk_percent)) / float(walk_anim.speed ? walk_anim.speed : walk_anim.cof_speed);
+                out.back().rate = float(d2d::rules::moving_anim_rate_base(scene.move_anim_base(scene.disguise_of(other.states, mode), mode == kModeRN), other.walk_percent))
+                                / float(walk_anim.speed ? walk_anim.speed : walk_anim.cof_speed);
         if (other.ghost) { out.back().spirit = true; out.back().shadow = false; out.back().pick_rank = 1; }   // local co-op's dead, walking along
         dress(scene, out.back(), -2 - int(other.id & 0xffffff), other.states, clk);
         flash(scene, out.back(), other.one_shots);
@@ -303,7 +304,9 @@ void view_units(const Scene& scene, const View& view, float camera_x, float came
         unit.missile = shot_state.info;
         unit.missile_rate = shot_state.anim_rate;
         unit.missile_z = shot_state.motion_z;
+        unit.missile_motion = shot_state.motion;
         unit.missile_dies = shot_state.dies;
+        unit.missile_born_key = shot_state.host_born;
         unit.missile_seed = shot_state.client_seed;
         out.push_back(std::move(unit));
     };
@@ -545,8 +548,9 @@ Lighting frame_light(const Scene& scene, const View& view, float cam_x, float ca
         const int lit_now = int(portal_look(scene, portal.which).lit[std::size_t(d2d::game::mode_index(portal_mode(scene, portal, now).first))]) >> 1;
         lamp_static(key, portal.x, portal.y, eased(key, lit_now, lit_now), portal.born);
     }
-    for (const auto& missile : view.missiles) if (missile.info) stamp(missile.x, missile.y, missile.info->light);
-    for (const auto& missile : effects) if (missile.info) stamp(missile.x, missile.y, missile.info->light);
+    const auto shot_light = [](const View::Shot& missile) { return missile.light >= 0 ? missile.light : missile.info->light; };
+    for (const auto& missile : view.missiles) if (missile.info) stamp(missile.x, missile.y, shot_light(missile));
+    for (const auto& missile : effects) if (missile.info) stamp(missile.x, missile.y, shot_light(missile));
     // States' overlays light their unit (Overlay.txt: InitRadius growing to
     // Radius, FUN_00474160 / FUN_00474290); a plain light, its colour
     // dropped like every light's here.

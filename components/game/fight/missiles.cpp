@@ -66,9 +66,8 @@ constexpr int kFanSideEventTag = std::numeric_limits<int>::min();
 // (FUN_0064cb30, mask 4). The shard (FUN_004cd540, flags 0x2003) stands there facing rand(64) on its own new client seed
 // (flag 0x2000, 0x4cd9a5). FUN_004ce420 gives it z = max(CltParam1, CltParam2) (+0x58 / +0x5c, the step
 // at least 1; FUN_004da1d0) and a drop of CltParam2 (FUN_004da200), its Range and frames left z / step
-// (FUN_0064a2b0 / FUN_0064a330): 120 / 5 = 24 frames. Its frame (FUN_004d30c0) never steps that motion
-// (FUN_004da350; FUN_004cd540 runs it only under flag 0x100), and the draw takes the drawn z only the step
-// writes (+0x3c, FUN_004da0f0 in FUN_00471620): the shard stands on the ground, its art the fall.
+// (FUN_0064a2b0 / FUN_0064a330): 120 / 5 = 24 frames. The client's unit tick (FUN_00480810) steps that
+// motion every frame before the do (FUN_004da350), so the shard falls to the ground over its life.
 // Its frames out, FUN_004d2d70 runs with no unit and arg 0 (0x4d33a7): no AlwaysExplode (+0x18c), so
 // no client hit 19 and no HitSound.
 std::optional<Missile> client_shard(const Level& level, Missile& centre, int radius, int every, int age, std::uint32_t now_ms) {
@@ -94,6 +93,8 @@ std::optional<Missile> client_shard(const Level& level, Missile& centre, int rad
     const int step = std::max(row->clt_params[1], 1), height = std::max(row->clt_params[0], step);
     shard.born = now_ms;
     shard.dies = now_ms + std::uint32_t(height / step) * 40;
+    shard.motion.position = { 0, 0, height };
+    shard.motion.velocity = { 0, 0, -step };
     return shard;
 }
 
@@ -575,6 +576,7 @@ auto Fight::launch(const GameData::MissileInfo& missile_info, const d2d::rules::
         if (dx != 0 || dy != 0) missile.aim_at = std::pair{ x + dx, y + dy };
         seed_pierce(missile, casting_merc);
         seed_made(missile);
+        meteor_centre(missile, skill, calc(skill, skill.calc[0], lvl), lvl);
         pending.push_back(std::move(missile));
         return pending.back();
     }

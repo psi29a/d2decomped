@@ -463,14 +463,21 @@ def check_tidy(tree, build, units, numbers, changed):
     if not clang_tidy:
         report("WARN", "clang-tidy", "not installed (brew install llvm)")
         return
+    finding = re.compile(r"^(\S+?):(\d+):\d+: (?:warning|error): (.*)$", re.M)
     def tidy(unit):
-        return subprocess.run([clang_tidy, "-p", str(build), "--quiet", "--extra-arg=-Wno-unknown-warning-option", unit],
-                              capture_output=True, text=True, check=False).stdout
+        # a clean result for the same input is skipped (tools/tidy-cache.py, ~/.cache/d2d-tidy)
+        run = subprocess.run([sys.executable, str(tree / "tools" / "tidy-cache.py"), "--clang-tidy", clang_tidy, "-p", str(build),
+                              "--quiet", "--extra-arg=-Wno-unknown-warning-option", unit],
+                             capture_output=True, text=True, check=False)
+        # a failure with no finding is the run's own (no config, a load error, the wrapper): not a pass
+        broken = run.returncode != 0 and not finding.search(run.stdout)
+        return run.stdout, f"{os.path.relpath(unit, tree)}: clang-tidy exited {run.returncode}: {run.stderr.strip()[:200]}" if broken else ""
     mine, elsewhere = [], 0
     with concurrent.futures.ThreadPoolExecutor(build_jobs()) as pool:   # CI: xargs -P 4; capped by memory
-        outputs = list(pool.map(tidy, units))
-    for output in outputs:
-        for hit in re.finditer(r"^(\S+?):(\d+):\d+: (?:warning|error): (.*)$", output, re.M):
+        results = list(pool.map(tidy, units))
+    mine.extend(failure for _, failure in results if failure)
+    for output, _ in results:
+        for hit in finding.finditer(output):
             path = os.path.relpath(hit.group(1), tree)
             # an include the branch dropped shows on old lines: any include-cleaner hit in a changed file
             if int(hit.group(2)) in numbers.get(path, set()) or (path in changed and "misc-include-cleaner" in hit.group(3)):

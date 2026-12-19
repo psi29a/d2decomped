@@ -50,6 +50,21 @@ int main() try {
         assert(now - slow_world < GameClock::kTickMs);
     }
     std::puts("OK: the game clock leaves out the menu and a stall");
+    // A LAN joiner's host clock: a shard born in the host's tick at 1040 (View::clock_ms is that tick's
+    // time), heard at 5000, is age 0 here; the next View, heard 10 ms late, keeps the same offset, so the
+    // shard's birth (its age, its fire's seed key) doesn't move; a jump past kResyncMs takes the new offset.
+    d2d::rules::HostClock host;
+    const std::uint32_t shard_born = 1040;
+    assert(shard_born + host.follow(1040, 5000) == 5000);
+    assert(shard_born + host.follow(1080, 5050) == 5000);
+    assert(shard_born + host.follow(1120, 5070) == 5000);
+    assert(shard_born + host.follow(1160, 6000) == 5880);
+    // A View that comes early: a missile born in its tick maps into our future; it starts now, age 0.
+    d2d::rules::HostClock early;
+    static_cast<void>(early.follow(1040, 5000));
+    assert(early.follow(1080, 5030) == 3960 && early.born(1080, 5030) == 5030 && early.born(1040, 5030) == 5000);
+    d2d::rules::HostClock behind;
+    assert(behind.follow(0xfffffff0u, 16) == 32);   // the host's clock wrapped: still the same offset
     return 0;
 } catch (const std::exception& error) {
     std::fprintf(stderr, "test_game_clock: %s\n", error.what());

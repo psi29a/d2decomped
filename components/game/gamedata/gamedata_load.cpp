@@ -438,8 +438,8 @@ void load_monsters(GameData& game_data, const d2d::mpq::Stack& mpqs) {
         missile_info.clt_sub = missiles_table.get(row_index, "CltSubMissile1"); missile_info.init_steps = number("InitSteps");
         missile_info.clt_sub2 = missiles_table.get(row_index, "CltSubMissile2");
         missile_info.clt_hit = number("pCltHitFunc");
-        missile_info.clt_hit_sub_names = {std::string(missiles_table.get(row_index, "CltHitSubMissile1")),
-                                         std::string(missiles_table.get(row_index, "CltHitSubMissile2"))};
+        for (std::size_t slot = 0; slot < missile_info.clt_hit_sub_names.size(); ++slot)
+            missile_info.clt_hit_sub_names[slot] = missiles_table.get(row_index, "CltHitSubMissile" + std::to_string(slot + 1));
         missile_info.explosion_name = missiles_table.get(row_index, "ExplosionMissile"); missile_info.always_explode = number("AlwaysExplode") == 1;
         missile_info.result_flags = number("ResultFlags");
         static constexpr std::array<std::string_view, 6> kEl = { "fire", "ltng", "cold", "pois", "mag", "frze" };
@@ -467,7 +467,9 @@ void load_monsters(GameData& game_data, const d2d::mpq::Stack& mpqs) {
                                   std::pair{ &missile_info.sub2, &missile_info.subs[1] }, std::pair{ &missile_info.hit_sub, &missile_info.hit_sub_info },
                                   std::pair{ &missile_info.clt_sub, &missile_info.clt_sub_info }, std::pair{ &missile_info.clt_sub2, &missile_info.clt_sub2_info },
                                   std::pair{ &missile_info.clt_hit_sub_names[0], &missile_info.clt_hit_subs[0] },
-                                  std::pair{ &missile_info.clt_hit_sub_names[1], &missile_info.clt_hit_subs[1] } })
+                                  std::pair{ &missile_info.clt_hit_sub_names[1], &missile_info.clt_hit_subs[1] },
+                                  std::pair{ &missile_info.clt_hit_sub_names[2], &missile_info.clt_hit_subs[2] },
+                                  std::pair{ &missile_info.clt_hit_sub_names[3], &missile_info.clt_hit_subs[3] } })
             if (const auto found = game_data.missiles.find(*wanted); found != game_data.missiles.end()) *into = &found->second;
     std::unordered_map<int, const GameData::MissileInfo*> loaded_by_id;
     for (const auto& [name, missile_info] : game_data.missiles) loaded_by_id.emplace(missile_info.id, &missile_info);

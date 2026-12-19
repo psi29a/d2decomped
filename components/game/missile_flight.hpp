@@ -306,6 +306,30 @@ void missiles_update(const Level& level, std::vector<Missile>& ms_, std::span<Fo
             cloud.velocity_x = dx / length * speed; cloud.velocity_y = dy / length * speed;
             laid.push_back(std::move(cloud));
         }
+        // The client's do 9 (FUN_004d39c0, Meteor's centre), its skill's (meteor_centre: none, no do): n the light it
+        // grows to, a lit centre's radius up one (FUN_004742d0, at most 18) on an age + 1 that 60 / n divides while
+        // under n. At age 0 its CltSubMissile1 and CltSubMissile2 (meteor, meteortail; FUN_004cd540 flags 1) where it
+        // stands, each launched CltParam3 x CltParam1 back across and CltParam2 x CltParam1 up at CltParam3 / -CltParam2
+        // a frame (FUN_004da1d0 / FUN_004da200): down on it as the centre's CltParam1 frames run out. A player's
+        // centre first comes here a frame after its age 0 (Fight::launch's `pending`): its pieces born with it.
+        if (missile.info && missile.info->clt_do == 9 && missile.clt_light_to > 0 && missile.clt_frame != frame) {
+            missile.clt_frame = frame;
+            const int age = int(now_ms - missile.born) / 40;
+            const int light_now = missile.light >= 0 ? missile.light : missile.info->light;
+            if (missile.info->light > 0 && (age + 1) % (60 / missile.clt_light_to) == 0 && light_now < missile.clt_light_to)
+                missile.light = std::min(light_now + 1, 18);
+            if (!std::exchange(missile.clt_launched, true)) {
+                const int frames = std::max(missile.info->clt_params[0], 1);
+                const int fall = std::max(missile.info->clt_params[1], 1), across = std::max(missile.info->clt_params[2], 1);
+                for (const auto* row : { missile.info->clt_sub_info, missile.info->clt_sub2_info }) {
+                    if (!row) continue;
+                    Missile meteor = missile_from(missile, *row, missile.x, missile.y, 0, 0, missile.born);
+                    meteor.visual_only = true;
+                    meteor.motion = { { -across * frames, 0, fall * frames }, { across, 0, -fall } };
+                    laid.push_back(std::move(meteor));
+                }
+            }
+        }
         // The client's do 32 (FUN_004d6c00, radamentdeath): its frames left (FUN_0064a380), the first
         // entry of 0x6db848 under them {300, 25}, {250, 10}, {100, 8}, {75, 6}, {30, 4} (the walk past the
         // end reads {0, 100}), and on a frame left that its period divides, a radamenthandofgod (row 0x15c,
@@ -592,7 +616,10 @@ void missiles_update(const Level& level, std::vector<Missile>& ms_, std::span<Fo
                 const std::size_t records = foe.blows.size();
                 foe.take(taken, missile.owner);
                 // Hit 55's drain goes with its record: Energy Shield charges the frame's records in order (Fight::absorb).
-                if (hit_func == 55 && !foe.monster && !foe.pet && foe.blows.size() > records) foe.blows.back().inferno_pct = missile.info->hit_par1;
+                if (hit_func == 55 && !foe.monster && !foe.pet && foe.blows.size() > records) {
+                    foe.blows.back().inferno_pct = missile.info->hit_par1;
+                    foe.blows.back().inferno_born = missile.born;
+                }
                 if (taken.hit && missile.owner >= 0) foe.shot_by.push_back(missile.owner);
                 if (taken.hit && missile.info) foe.struck_by(missile.info->hit_class);
             }
@@ -747,6 +774,36 @@ void missiles_update(const Level& level, std::vector<Missile>& ms_, std::span<Fo
             laid.push_back(std::move(small));
         }
     };
+    // The client's hit 18 (FUN_004cf9b0, Meteor's centre as it goes off), from its subtile: cHitPar1
+    // CltHitSubMissile1s (meteorexplode) at the cross 0x6db0ec / 0x6db0d8 [i % 5] (flags 0x4001: unlit);
+    // a CltHitSubMissile2 (whitelightmissile) on it, light radius 12 (flags 0x8001); cHitPar2 CltHitSubMissile3s
+    // (firemedium) at 0x6db090 / 0x6db048 [i % 18], then cHitPar3 CltHitSubMissile4s going on down those (flags
+    // 0xc001: unlit). Flag 0x8000's Range is the skill's (clt_hit_range).
+    const auto meteor_hit = [&](const Missile& missile) {
+        if (!missile.info || missile.info->clt_hit != 18) return;
+        static constexpr std::array<int, 5> kCrossX{ 0, 4, 0, -4, 0 }, kCrossY{ 0, 0, 4, 0, -4 };
+        static constexpr std::array<int, 18> kScatterX{ 2, -2, 0, 0, -3, 0, 3, -1, 1, -1, 2, -4, -3, -1, 0, 1, 3, 4 };
+        static constexpr std::array<int, 18> kScatterY{ -2, -2, 2, 5, 3, 3, 3, 2, 1, -1, -1, -2, -2, -3, -4, -3, -3, -2 };
+        const auto& rows = missile.info->clt_hit_subs;
+        const auto& counts = missile.info->clt_hit_pars;
+        const int at_x = int(std::floor(missile.x * 5)), at_y = int(std::floor(missile.y * 5));
+        const auto lay = [&](const GameData::MissileInfo& row, int off_x, int off_y, int light, bool skill_range) {
+            Missile piece = missile_from(missile, row, (float(at_x + off_x) + 0.5f) / 5, (float(at_y + off_y) + 0.5f) / 5, 0, 0, now_ms);
+            piece.visual_only = true;
+            piece.light = light;
+            if (skill_range) piece.dies = now_ms + std::uint32_t(std::max(missile.clt_hit_range, 0)) * 40;
+            laid.push_back(std::move(piece));
+        };
+        if (rows[0])
+            for (int made = 0; made < counts[0]; ++made) lay(*rows[0], kCrossX[std::size_t(made % 5)], kCrossY[std::size_t(made % 5)], 0, false);
+        if (rows[1]) lay(*rows[1], 0, 0, rows[1]->light > 0 ? 12 : 0, true);
+        int scattered = 0;
+        if (rows[2])
+            for (; scattered < counts[1]; ++scattered) lay(*rows[2], kScatterX[std::size_t(scattered % 18)], kScatterY[std::size_t(scattered % 18)], 0, true);
+        if (rows[3])
+            for (const int last = scattered + counts[2]; scattered < last; ++scattered)
+                lay(*rows[3], kScatterX[std::size_t(scattered % 18)], kScatterY[std::size_t(scattered % 18)], 0, true);
+    };
     std::erase_if(ms_, [&](Missile& missile) {
         // Each client unit takes its seed as it's made (FUN_00465fd0 via FUN_00466730): the room's stream
         // steps once a missile, in the order they come, whether its do draws from it or not. The server's
@@ -760,7 +817,10 @@ void missiles_update(const Level& level, std::vector<Missile>& ms_, std::span<Fo
             hit_spawn(missile);
             area_hit(missile);                           // FUN_005adf10(0, 1): hit 1 with no unit
         }
-        if (now_ms < missile.dies || (missile.info && missile.info->always_explode)) rock_shards(missile);
+        if (now_ms < missile.dies || (missile.info && missile.info->always_explode)) {
+            rock_shards(missile);
+            meteor_hit(missile);
+        }
         if (const auto* explosion = missile.info ? missile.info->explosion : nullptr; explosion && !missile.visual_only && (now_ms < missile.dies || missile.info->always_explode)) {
             Missile burst{ explosion, missile.x, missile.y, 0, 0, 0, now_ms, now_ms + std::uint32_t(std::max(explosion->range, 1)) * 40, {} };
             burst.visual_only = true;

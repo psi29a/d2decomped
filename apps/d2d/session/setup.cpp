@@ -61,6 +61,7 @@ auto ClientSession::publish() -> void {
         world.act_as(owner);
         auto out = world.view();
         world.act_as(world.lead());
+        out.clock_ms = world_ms;
         out.sounds = std::move(world.cues.due);
         world.cues.due.clear();
         out.events = std::move(owner.events);

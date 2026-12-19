@@ -11,6 +11,7 @@
 #include <character_store.hpp>
 #include <combat.hpp>
 #include <d2s.hpp>
+#include <d2s_items.hpp>
 #include <fight.hpp>
 #include <gamedata.hpp>
 #include <gamedata_load.hpp>
@@ -18,8 +19,10 @@
 #include <item_text.hpp>
 #include <rules.hpp>
 #include <skills.hpp>
+#include <wear.hpp>
 #include <world.hpp>
 
+#include <algorithm>
 #include <cassert>
 #include <cstddef>
 #include <cstdint>
@@ -124,6 +127,25 @@ int main() try {
     assert(actor.pmode_until - now == std::uint32_t(d2d::rules::attack_ticks(int(wolf.frames), run_rate, 0, 0, 0, 0)) * 40);
     std::printf("test_shifted_speed: the wolf's A1 %u frames at %d from NU (%u frames, club %d), %d from RN (%u frames); the Druid's own %u\n",
                 unsigned(wolf.frames), rate, unsigned(stand.frames), club_frames, run_rate, unsigned(run.frames), unsigned(own.frames));
+
+    // A Barbarian in the form (FUN_006235a0): its weapsel-0 pick (FUN_00623990) is component 5's weapon, the
+    // wielded one-hander: with a club in the right hand and a short sword wielded in the left, the sword's time.
+    actor.character.character_class = d2d::d2s::kBarbarian;
+    auto& club_item = actor.character.items[std::size_t(club->index)];
+    club_item.slot = d2d::d2s::body_location::kRightArm;
+    const auto shield = std::ranges::find(actor.character.items, d2d::d2s::body_location::kLeftArm, &d2d::d2s::Item::slot);
+    assert(shield != actor.character.items.end());                  // the Druid's buckler: the sword takes its hand
+    *shield = club_item;
+    shield->code = "ssd";
+    shield->slot = d2d::d2s::body_location::kLeftArm;
+    d2d::rules::wield(actor.character.items, *shield);
+    const auto& wielded = *shield;
+    const int sword_frames = weapon_attack_frames(*data, wielded, d2d::d2s::kBarbarian);
+    const int club_barb = weapon_attack_frames(*data, actor.character.items[std::size_t(club->index)], d2d::d2s::kBarbarian);
+    assert(sword_frames != club_barb);
+    const auto& barb_stand = world.fight.player_anim(kModeNU);
+    assert(world.fight.shifted_rate(kModeNU) == d2d::rules::shifted_attack_speed(std::int32_t(barb_stand.frames) << 8, sword_frames));
+    std::puts("test_shifted_speed: a Barbarian's form swings at its wielded weapon's time (FUN_00623990's weapsel 0)");
     return 0;
 } catch (const std::exception& error) {
     std::fprintf(stderr, "test_shifted_speed: %s\n", error.what());

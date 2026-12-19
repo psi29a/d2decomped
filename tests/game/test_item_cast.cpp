@@ -109,6 +109,30 @@ int main() try {
     // No ItemEffect: no cast.
     const bool bash = fight.item_cast({ .skill = skill_id("Bash"), .level = 3, .target = 0, .item_flag = true }, now);
     assert(!bash);
+    // ItemTarget 2 (Teleport): the first spot the caster's seed rolls that FUN_0064d870 finds open, its units'
+    // footprints too (the frame's Crowd): a unit standing on the first roll sends it to a later one.
+    {
+        fight.pending.clear();
+        fight.monsters.clear();
+        actor->pmode = -1;
+        auto replay = actor->seed;
+        const int at_x = int(std::floor(actor->player.x * 5)), at_y = int(std::floor(actor->player.y * 5));
+        const int first_x = int(replay.next() % 40u) - 20 + at_x, first_y = int(replay.next() % 40u) - 20 + at_y;
+        const float first_cx = (float(first_x) + 0.5f) / 5, first_cy = (float(first_y) + 0.5f) / 5;
+        if (!open.unit_blocked(first_cx, first_cy, actor->player.shape)) {
+            UnitState stander;
+            stander.x = first_cx; stander.y = first_cy;
+            const Crowd crowd{ { &stander }, {} };
+            fight.frame_crowd = &crowd;
+            const float from_x = actor->player.x, from_y = actor->player.y;
+            static_cast<void>(fight.item_cast({ .skill = teleport.id, .level = 1, .item_flag = true }, now));
+            fight.frame_crowd = nullptr;
+            const bool moved = actor->player.x != from_x || actor->player.y != from_y;
+            assert(!moved || std::hypot(actor->player.x - first_cx, actor->player.y - first_cy) > 0.1f);
+            std::printf("teleport with a unit on the first roll (%d, %d): moved %d\n", first_x, first_y, int(moved));
+        }
+    }
+
     // In town a skill not InTown doesn't go.
     Level town = *data.level(d2d::rules::level_ids::kRogueEncampment);
     world->level = &town;

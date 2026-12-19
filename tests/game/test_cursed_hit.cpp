@@ -13,6 +13,7 @@
 #include <ai.hpp>
 #include <ai/units.hpp>
 #include <case_input.hpp>
+#include <level.hpp>
 #include <rules.hpp>
 #include <test_data.hpp>
 #include <uniques.hpp>
@@ -26,9 +27,12 @@
 #include <sstream>
 #include <string>
 #include <string_view>
+#include <utility>
 #include <vector>
 
 using namespace d2d::game;
+
+const Level kActOrigin;                                  // a level at its act's (0, 0)
 
 namespace {
 
@@ -63,7 +67,7 @@ Result hit(d2d::rules::Rng seed, int mlvl, int radius, int struck, int target, c
         foes[k].alive = units[k].alive;
     }
     boss.chase = foes[std::size_t(target)].id;
-    cursed_hit(test.data, boss, foes, foes[std::size_t(struck)]);
+    cursed_hit(test.data, kActOrigin, boss, foes, foes[std::size_t(struck)]);
     Result result{ boss.seed.low };
     for (std::size_t k = 0; k < foes.size(); ++k)
         if (foes[k].cursed.skill == kAmplify) {
@@ -179,7 +183,7 @@ int checks() {
             if (k > 0) foes[k].monster = &others[k - 1];
         }
         boss.chase = foes[0].id;                                    // the struck one is its target
-        cursed_hit(test.data, boss, foes, foes[0]);
+        cursed_hit(test.data, kActOrigin, boss, foes, foes[0]);
         assert(foes[0].cursed.skill == kAmplify && foes[1].cursed.skill == kAmplify && foes[2].cursed.skill < 0);
         std::puts("OK: a converted monster in reach is cursed, one of the boss's side isn't");
     }
@@ -198,9 +202,24 @@ int checks() {
         foes[0].x = 40.f; foes[0].y = 40.f;                         // struck, far from the path's point
         foes[1].x = 10.2f; foes[1].y = 10.f;                        // a subtile off the point
         for (auto& foe : foes) foe.alive = true;
-        cursed_hit(test.data, boss, foes, foes[0]);
+        cursed_hit(test.data, kActOrigin, boss, foes, foes[0]);
         assert(foes[0].cursed.skill < 0 && foes[1].cursed.skill == kAmplify);
         std::puts("OK: with no target the curse goes round the boss's path point");
+        // No route planned: the path's point is unset (FUN_0056d2c0 answers 0 with a zero word), no one cursed.
+        Monster unplanned = std::move(boss);
+        unplanned.unit.goal_x = 0.f;
+        unplanned.seed = d2d::rules::Rng(3);
+        std::vector<Foe> near_origin(1);
+        near_origin[0].x = 0.1f; near_origin[0].y = 10.f; near_origin[0].alive = true;
+        cursed_hit(test.data, kActOrigin, unplanned, near_origin, near_origin[0]);
+        assert(near_origin[0].cursed.skill < 0);
+        // A planned point at local subtile x 0 of a level 2 tiles into its act is act subtile 10: it curses.
+        Level placed;
+        placed.world_x = 2;
+        unplanned.seed = d2d::rules::Rng(3);
+        cursed_hit(test.data, placed, unplanned, near_origin, near_origin[0]);
+        assert(near_origin[0].cursed.skill == kAmplify);
+        std::puts("OK: an unset path point curses no one; a point at a level's local 0 does");
     }
     return 0;
 }

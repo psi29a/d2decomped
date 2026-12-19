@@ -750,8 +750,8 @@ likewise, 2: x = 8⌊x/8⌋−5, 3: y likewise, 4: unchanged (level-relative).
    (−r,0), (0,r), (0,−r), (r,0) (0x6f2810 / 0x6f2800): the first in-grid
    cell free of 0x1b81 (FUN_00674200). Every D[i] = that cell's centre,
    dir 4. River levels (flag 0x10) take the bridge from FUN_0067fc20
-   instead: D.x = centre + 8, dir 0 when left of A[i], else dir 2. C[i]
-   = snap(D[i]).
+   (`outdoor_river_bridge`, frontier-ring.md) instead: D.x = centre + 8,
+   dir 0 when left of A[i], else dir 2. C[i] = snap(D[i]).
 3. per end (FUN_006817d0), cells s = B/8, g = C/8: adjacent (|dx|+|dy| ≤
    1) → the list [s, g]. Else **IDA\*** (FUN_00681630) on a 900-node
    pool: h = min + 2·max of |dx|, |dy|; bound 1.5h, +5 per pass while
@@ -1530,7 +1530,10 @@ hooked to check wrapper forwarding; no d2d parity claim is made.
   `tools/emu/lvlprest_animate.py` runs the stock getter on synthetic rows with
   one extra row past the count, so an off-by-one bound or a dropped signed
   check claims a byte where the real code returns `AL = 0`; its five planted
-  defects are each caught by one fixed case.
+  defects are each caught by one fixed case. Its FillBlanks sibling
+  `FUN_0061dbe0` is oracled by tools/emu/lvlprest_fill_blanks.py
+  (lvlprest-fill-blanks.md, added 2026-12-17): same range rules, the byte at
+  +7, and the same five defect shapes.
 
 A combined 63-case original-code check under `tools/emu` exercised these eight
 functions and the two environment accessors in lighting.md "Environment
@@ -1812,7 +1815,7 @@ SelectDY], edges included (row +4, +8, +0xc, +0x10).
 one EBX points at and the one the stack pointer argument points at — with the
 perspective scaling on or off, and adds two view deltas from `DAT_007a5208`,
 `DAT_007a520c` and `DAT_007a5214`; checked directly by
-`cd tools/emu && .venv/bin/python cursor_perspective_adjust.py --exe <game.exe>
+`cd tools/emu && .venv/bin/python cursor_perspective_adjust.py --exe /path/to/game.exe
 --mutation-check`.
 
 ## Dungeon.cpp leaves, run in the emulator

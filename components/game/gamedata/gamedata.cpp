@@ -78,11 +78,8 @@ GameData::~GameData() = default;
 // state. Its +0xc8 bit 3 is "any held": FUN_00625a70 sets it as one goes
 // on and clears it when none is left (FUN_0063a7b0(unit, 0x10)). A player
 // of gfxtype 1 shows as that MonStats class in the mode FUN_00645190 gives.
-// Fight::player_anim times the hero's modes by the same look.
-// ponytail: a walk's and a run's rate under a look take the class's base
-// (rules::moving_anim_rate); FUN_006213d0 for the look's type 1 takes its
-// MonStats Velocity / Run (+0x36 / +0x38), and FUN_00623f50 sets the
-// path's velocity from FUN_00621360 on the same look.
+// Fight::player_anim times the hero's modes by the same look; move_anim_base
+// and move_velocity give its walk's rate and speed.
 auto GameData::disguise_of(std::span<const std::string_view> held, int mode) const -> std::optional<Disguise> {
     std::vector<d2d::rules::DisguiseState> list;
     list.reserve(disguise_rows.size());
@@ -104,6 +101,21 @@ auto GameData::disguise_of(std::span<const std::string_view> held, int mode) con
         || look.mode < 0 || std::size_t(look.mode) >= kMonsterModes.size())
         return std::nullopt;
     return Disguise{ std::size_t(look.cls), kMonsterModes[std::size_t(look.mode)] };
+}
+
+// FUN_006213d0 (EAX the mode): a player (type 0) 0x65 in RN, else 0xd5 (rules::moving_anim_rate); a look's
+// type 1 its MonStats row's +0x38 in RN (15), else +0x36: the walk / run bases the loader derives.
+int GameData::move_anim_base(const std::optional<Disguise>& look, bool run) const {
+    if (!look || look->row >= monsters.types.size()) return run ? 0x65 : 0xd5;
+    const auto& row = monsters.types[look->row];
+    return run ? row.run_base : row.walk_base;
+}
+
+// FUN_00621360 (EAX the class): a player's CharStats WalkVelocity (+0x40); a look's MonStats Velocity (+0x32).
+int GameData::move_velocity(const std::optional<Disguise>& look, int save_class) const {
+    if (look && look->row < monsters.types.size()) return monsters.types[look->row].velocity;
+    if (walk_velocity.empty()) return 0;
+    return walk_velocity[std::size_t(std::clamp(save_class, 0, int(walk_velocity.size()) - 1))];
 }
 
 int level_act(const Level* level) { return level ? d2d::rules::level_ids::act_of(level->id) : 0; }
