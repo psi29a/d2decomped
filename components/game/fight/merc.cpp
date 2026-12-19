@@ -191,7 +191,15 @@ auto Fight::merc_fighter() const -> d2d::rules::Fighter {
         constexpr std::array<int, 4> kResStat{ 39, 41, 43, 45 };          // fire, lightning, cold, poison (+1: its max)
         for (std::size_t k = 0; k < 4; ++k)
             res[k] = int(std::clamp<std::int64_t>(actor->merc_st.resist + sum[std::size_t(kResStat[k])] + penalty, -100, std::min<std::int64_t>(75 + sum[std::size_t(kResStat[k] + 1)], 95)));
-        auto fighter = d2d::rules::make_fighter(game_data->rules, weapon, shield, sum, weapon_sum, stats, gains, int(defense), res);
+        // FUN_0057b7d0 reads stat 101 before stat 59 on any unit's record (player_fighter's fighter_stats): Venom's
+        // length is all its poison's, else stat 59 over poison_count when that's over 1. A missile's record
+        // (FUN_0064a930) takes stat 101 when over 0, else stat 59 as it is.
+        auto melee_sum = sum;
+        if (sum[kPoisonOverrideLength] > 0) melee_sum[kPoisonLength] = sum[kPoisonOverrideLength];
+        else if (sum[kPoisonCount] > 1) melee_sum[kPoisonLength] /= sum[kPoisonCount];
+        auto fighter = d2d::rules::make_fighter(game_data->rules, weapon, shield, melee_sum, weapon_sum, stats, gains, int(defense), res);
+        fighter.record_poison_len = int(sum[kPoisonOverrideLength] > 0 ? sum[kPoisonOverrideLength] : sum[kPoisonLength]);
+        fighter.record_poison_count = sum[kPoisonOverrideLength] > 0 ? 0 : int(sum[kPoisonCount]);
         for (std::size_t k = 0; k < 4; ++k) {                              // its totals and caps, for a monster's aura (monster_auras)
             fighter.res_total[k] = int(actor->merc_st.resist + sum[std::size_t(kResStat[k])] + penalty);
             fighter.res_max[k] = int(std::min<std::int64_t>(75 + sum[std::size_t(kResStat[k] + 1)], 95));

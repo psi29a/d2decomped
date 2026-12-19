@@ -300,6 +300,11 @@ int main() try {
         fight.merc_state_stats(after);
         assert(after[poison_min] > before[poison_min] && actor.merc_self_states.size() == 1);
         assert(actor.merc_self_states[0].until > 500 * 40);
+        // Its blows' poison runs over Venom's stat 101 (FUN_0057b7d0 reads it before stat 59), its missiles' too
+        // (FUN_0064a930): with no poison-length gear the poison isn't lost.
+        const auto venomous = fight.merc_fighter();
+        const auto length = after[d2d::d2s::kPoisonOverrideLength];
+        assert(length > 0 && venomous.poison_len == length && venomous.record_poison_len == length && venomous.elem[3].second > 0);
         const int chilling = data->skills.by_name.at("Chilling Armor");
         assert(!fight.item_cast({ .skill = chilling, .level = 5, .merc = true }, 500 * 40) && actor.merc_self_states.size() == 1);
 
