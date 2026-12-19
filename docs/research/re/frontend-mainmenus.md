@@ -40,8 +40,13 @@ Screen helpers, from other docs:
   line 0x24a / 0x24b), which the credits use as its line count.
   `FUN_004fb990` returns its `+0x60` (fatal 0x256 / 599), the selected
   line of a list.
-- `FUN_004f9710(control)` is its `+8` bit 0 (null is fatal, 0x33f). The
-  account buttons' handlers return early without it.
+- `FUN_004f9710(control)` (`control_enabled`) is its `+8` bit 0: the dword
+  at `[ECX+8]` ANDed with the mask table at `0x6ce268`. A null control takes
+  the abort trio at line 0x33f and game.exe does not come back from it. The
+  account buttons' handlers return early without it. Seven callers ask a
+  control with it (XrefsTo, 2026-12-19): `FUN_004361b0`, `FUN_004369f0`,
+  `FUN_00437730`, `FUN_004378d0`, `FUN_00441240` (`0x44124f`), `FUN_004439f0`
+  (`0x4439ff`) and `FUN_004456d0` (`0x4456df`, the create-game panel).
 - `FUN_0042e6a0(ECX)` sets the box callback `DAT_007795bc`, and
   `FUN_0042e6b0` sets `DAT_00779954` to 1.
 - `FUN_0042fdd0` goes to character select: `FUN_00515020`, a teardown,
@@ -657,5 +662,5 @@ second id and move the wide conversion after the copies.
 | `FUN_0043c180` | The login exchange: create, change, log in, register | `FUN_004361b0`, `FUN_00435030`, `LAB_00436280`, `FUN_00434a00` |
 | `FUN_0043c540` | New character: save header and stat string | `FUN_004365b0` |
 | `FUN_0043c6a0` | Header bit 2 when ECX is nonzero (always 0) | `FUN_004365b0` |
-| `FUN_004f9710` | A control's `+8` bit 0 | the account handlers |
+| `FUN_004f9710` | `control_enabled`. A control's `+8` bit 0: `[ECX+8]` ANDed with the mask table at `0x6ce268`; a null control takes the abort trio at line 0x33f | `FUN_004361b0`, `FUN_004369f0`, `FUN_00437730`, `FUN_004378d0`, `FUN_00441240` (`0x44124f`), `FUN_004439f0` (`0x4439ff`), `FUN_004456d0` (`0x4456df`). Verified tools/emu/control_enabled.py |
 | `FUN_004fb990` | A list's selected line `+0x60` | `FUN_00434700` |
