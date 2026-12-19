@@ -1731,7 +1731,7 @@ void apply_mod(const Tables& tables, const Mod& mod, std::vector<d2d::d2s::ItemP
     }
 }
 
-// Affix level for an item of level ilvl with base qlvl (FUN_005c1560; ilvl
+// Affix level for an item of level ilvl with base qlvl (FUN_005c1560, qlvl Items +0xfd through FUN_00628740; ilvl
 // read through FUN_006281e0, at least 1 as FUN_00628220 stored it):
 // max(ilvl, qlvl) plus the base's "magic lvl" (wands, staves, circlets),
 // or without one less qlvl/2 below 99 - qlvl/2, else 2*level - 99; 1..99.
