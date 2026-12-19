@@ -64,7 +64,7 @@ std::uint32_t host_match(const d2d::d2s::Item& local, const std::unordered_map<s
     return 0;
 }
 
-// Out of a grid (action 5, FUN_004c2c80): with header flag 0x20 the client frees the item. That is a
+// Out of a grid (action 5, FUN_004c2c80): with header flag 0x20 (FUN_006287a0, a mask test) the client frees the item. That is a
 // trade's hand-over: FUN_005670e0 sends each of the giver's offered items so (FUN_0053d010 -> FUN_0053cef0
 // action 5, the flag set by FUN_006287b0(&flags, 0x20, 1)) and the taker gets a new one, 0x9c action 4
 // into its bags (FUN_00560200). Without the flag it goes onto the cursor (d2d_inv_set_cursor_item).
