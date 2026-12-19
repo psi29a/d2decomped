@@ -103,10 +103,15 @@ void draw_monster_bar(std::vector<std::uint8_t>& framebuffer, const Scene& scene
             label = next;
         }
     else label.clear();
+    // The label and the immunities are in Font6 (font_tiny), centred: FUN_00454a70 draws each
+    // (0x7a2d30, then 0x7a2a78) with FUN_004549f0, whose first argument (6, 0x454a91 / 0x454ac0)
+    // goes to SetFont (0x454a1e). The 480 px cut above is FUN_004adea0's, in FUN_00454ad0's
+    // font 1 (0x454ae2).
+    const auto& lines_font = scene.font_tiny;
     int line_top = top + height + 2;
     if (!label.empty()) {
-        scene.font.draw(framebuffer, kScreenWidth, kScreenHeight, pal, middle - scene.font.measure(label) / 2, line_top, label);
-        line_top += scene.font.line_height();
+        lines_font.draw(framebuffer, kScreenWidth, kScreenHeight, pal, middle - lines_font.measure(label) / 2, line_top, label);
+        line_top += lines_font.line_height();
     }
     // Then a line per immunity (FUN_004526c0, rules::immunity_lines), each in
     // its font colour: the resists with its states' stats (GetUnitStat), so a
@@ -118,8 +123,8 @@ void draw_monster_bar(std::vector<std::uint8_t>& framebuffer, const Scene& scene
     for (const auto& immunity : d2d::rules::immunity_lines(type_info.id, resists)) {
         const auto text = string_id(scene, immunity.string);
         const auto& rgb = kFontRgb[std::size_t(immunity.colour)];
-        scene.font.draw_tinted(framebuffer, kScreenWidth, kScreenHeight, pal, middle - scene.font.measure(text) / 2, line_top, text, rgb[0], rgb[1], rgb[2]);
-        line_top += scene.font.line_height();
+        lines_font.draw_tinted(framebuffer, kScreenWidth, kScreenHeight, pal, middle - lines_font.measure(text) / 2, line_top, text, rgb[0], rgb[1], rgb[2]);
+        line_top += lines_font.line_height();
     }
 }
 

@@ -39,6 +39,14 @@ to Physical / Magic / Fire / Lightning / Cold / Poison". The resists come
 from MonStats and the boss mods: a curse that lowers one isn't counted
 (a `ponytail:` note there).
 
+The lines' font: the hover text `FUN_00454ad0` keeps them in two
+buffers (the label at `0x7a2d30` through `FUN_00452520`, the immunities at
+`0x7a2a78`), and `FUN_00454a70` draws each with `FUN_004549f0`, pushing 6
+first (0x454a91, 0x454ac0): that callee hands it to SetFont (`FUN_00502ef0`
+at 0x454a1e), draws the line centred and puts the old font back. So both
+are in Font6, smaller than the name in the hover box (`FUN_00503000`, the
+current font). d2d: `draw_monster_bar` draws them in `scene.font_tiny`.
+
 ## The UI start (`FUN_00456970`)
 
 The client's UI reset at a game's start (`FUN_00456970`; menu.md "The
