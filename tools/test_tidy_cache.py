@@ -89,6 +89,14 @@ class TidyCacheTests(unittest.TestCase):
         self.source.write_text('#include "unit.hpp"\nint value() { return 1; }\n')
         self.assertEqual(self.tidy_runs(), (0, 2))
 
+    def test_a_marker_cut_short_runs_again(self):
+        self.source.write_text('#include "unit.hpp"\nint value() { return 1; }  // FINDING\n')
+        self.tidy_runs()
+        [marker] = [path for path in (self.root / "cache").rglob("*") if path.is_file()]
+        marker.write_text(marker.read_text()[:10])
+        self.assertEqual(self.tidy_runs(), (1, 2))
+        self.assertEqual(self.tidy_runs(), (1, 2))
+
     def test_a_crash_is_never_recorded(self):
         self.source.write_text('#include "unit.hpp"\nint value() { return 1; }  // CRASH\n')
         self.assertEqual(self.tidy_runs(), (139, 1))

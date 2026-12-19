@@ -128,6 +128,18 @@ def input_hash(clang_tidy, tidy_args, commands):
     return digest.hexdigest()
 
 
+def read_marker(marker):
+    """The recorded run, or None for a marker that isn't one (cut short: run again)."""
+    text = marker.read_text()
+    if not text:
+        return {"returncode": 0, "stdout": "", "stderr": ""}
+    try:
+        recorded = json.loads(text)
+        return {"returncode": int(recorded["returncode"]), "stdout": str(recorded["stdout"]), "stderr": str(recorded["stderr"])}
+    except (ValueError, KeyError, TypeError):
+        return None
+
+
 def main():
     """Run clang-tidy on the file unless a clean run of the same input is on record."""
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
@@ -141,14 +153,11 @@ def main():
     command = [known.clang_tidy, "-p", known.build, *tidy_args]
     key = input_hash(known.clang_tidy, tidy_args, compile_commands(known.build, source))
     marker = Path(known.cache) / key[:2] / key if key else None
-    if marker and marker.exists():
-        recorded = marker.read_text()
-        if not recorded:
-            return 0
-        result = json.loads(recorded)
-        sys.stdout.write(result["stdout"])
-        sys.stderr.write(result["stderr"])
-        return int(result["returncode"])
+    recorded = read_marker(marker) if marker and marker.exists() else None
+    if recorded is not None:
+        sys.stdout.write(recorded["stdout"])
+        sys.stderr.write(recorded["stderr"])
+        return int(recorded["returncode"])
     run = subprocess.run(command, capture_output=True, text=True, check=False)
     sys.stdout.write(run.stdout)
     sys.stderr.write(run.stderr)
@@ -157,7 +166,10 @@ def main():
     # an edit while clang-tidy ran: the result is for other bytes than the key's
     if marker and (clean or found) and input_hash(known.clang_tidy, tidy_args, compile_commands(known.build, source)) == key:
         marker.parent.mkdir(parents=True, exist_ok=True)
-        marker.write_text("" if clean else json.dumps({"returncode": run.returncode, "stdout": run.stdout, "stderr": run.stderr}))
+        # another run reads the marker whole or not at all
+        written = marker.with_name(f"{marker.name}.{os.getpid()}")
+        written.write_text("" if clean else json.dumps({"returncode": run.returncode, "stdout": run.stdout, "stderr": run.stderr}))
+        os.replace(written, marker)
     return run.returncode
 
 
