@@ -1372,7 +1372,9 @@ hooked: `tools/emu/skills_combat_helpers.py`. No d2d comparison.
   d2d: the player's friendly auras and a boss's Holy Freeze on the player (`Fight::monster_auras`
   puts `Hero::boss_aura` on the boss's pulse, `update_fighters` reads it), a boss's Conviction on the
   player (do 66's callback FUN_005cf2a0 puts it the same way, 0x5cf349, length FUN_0056cd50 + 1 - now at
-  0x5cf426..0x5cf43d: `Hero::conviction` cuts the player's foe; `tools/emu/conviction_list.py`), the player's and merc's
+  0x5cf426..0x5cf43d: `Hero::conviction` cuts the player's foe; `tools/emu/conviction_list.py`), and on the merc
+  (a type-1 hireling unit: the callback tests no type, FUN_0056e970 lets these rows have it, FUN_005c3540 takes no fifth
+  for a hireling, FUN_0063ee90: `Hero::merc_conviction`; `tools/emu/merc_conviction.py`), the player's and merc's
   enemy auras on a monster, and a boss's friendly/enemy auras in `Fight::monster_auras`
   (one state per friendly aura, `!no_aura` on non-caster allies, `align == 2` hostility gate). **66** (FUN_005cf3a0: Holy Fire, Holy Shock, Sanctuary,
   Conviction) and **81** (FUN_005d0920, Holy Freeze): the caster's
