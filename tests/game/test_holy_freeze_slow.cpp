@@ -9,12 +9,14 @@
 // at the pulse's frame and the next. `--conviction-list` is the d2d side of
 // tools/emu/conviction_list.py, the same cases with Conviction (do 66) and the
 // player's armor and armor % (`... armor pct`): the foe's fire, lightning and
-// cold resist cut and its defense, `| f l c d f' l' c' d'`.
+// cold resist cut and its defense, `| f l c d f' l' c' d'`. `--merc-conviction` is the d2d side of
+// tools/emu/merc_conviction.py: Conviction on the player's merc (`... hire res`), its foe's fire, lightning and cold
+// resist cut, `| f l c f' l' c'`.
 // Without arguments it runs made-up rows
 // (test_data.hpp): a pulse puts the list, a lower level is refused while it
 // lasts, it ends the frame after the next pulse, the -50 floor, Conviction's
 // defense cut joining the player's own armor %; with the game data, the frozen
-// Conviction cases and a new sequence's player holding no list.
+// Conviction cases and a new sequence's player holding no list, and the frozen merc Conviction cases.
 
 #include <ai.hpp>
 #include <ai/units.hpp>
@@ -154,6 +156,81 @@ int conviction_cases(const GameData& data, World& world, std::istream& input, st
         const auto got = conviction_case(data, world, frame, levels, bosses, armor, pct, make_rng);
         if (rows) rows->push_back(got);
         else std::printf("%s | %d %d %d %d %d %d %d %d\n", line.c_str(), got[0], got[1], got[2], got[3], got[4], got[5], got[6], got[7]);
+        ++count;
+    }
+    if (count == 0) throw std::runtime_error("no case on stdin");
+    return 0;
+}
+
+// A new merc beside the player for a sequence (the oracle's new unit), its own fire, lightning and cold resist `res`.
+void new_merc(World& world, int res) {
+    auto& hero = *world.actor;
+    hero.merc = Monster{};
+    hero.merc_conviction = {};   // a new unit holds no list
+    hero.merc->mode = "NU";
+    hero.merc->hit_points = hero.merc->stats.hit_points = 1000;
+    hero.merc->unit.x = hero.player.x + 1; hero.merc->unit.y = hero.player.y;
+    hero.merc_st = {};
+    hero.merc_st.level = 20;
+    hero.merc_st.resist = res;
+    hero.character.merc_items.clear();
+}
+
+// The bosses of a case with Conviction on the merc (standing on it): the merc's foe after Fight::monster_auras at the
+// pulse's frame and the next, its fire, lightning and cold res_total less the foe's own.
+std::array<int, 6> merc_conviction_case(const GameData& data, World& world, int frame, const std::array<int, 4>& levels, int bosses,
+                                        d2d::rules::Rng& make_rng) {
+    auto& fight = world.fight;
+    auto& merc = *world.actor->merc;
+    const int conviction = data.skills.by_name.at("Conviction");
+    const auto zombie = int(data.monsters.by_id.at("zombie1"));
+    fight.monsters.clear();
+    for (int k = 0; k < bosses; ++k) {
+        auto& boss = fight.monsters.emplace_back(make_monster(data, zombie, merc.unit.x, merc.unit.y, make_rng, 0));
+        boss.hit_points = boss.stats.hit_points = 1000000;
+        boss.aura = conviction;
+        boss.aura_lvl = levels[std::size_t(k)];
+        boss.aura_next = 0;
+    }
+    std::array<int, 6> got{};
+    for (std::size_t k = 0; k < 2; ++k) {
+        const auto now_ms = std::uint32_t(frame + int(k)) * 40;
+        std::vector<Foe> foes{ fight.player_foe(now_ms), fight.merc_foe(now_ms) };
+        const auto own = foes[1].fighter.res_total;
+        fight.monster_auras(foes, now_ms);
+        for (std::size_t element = 0; element < 3; ++element) got[k * 3 + element] = foes[1].fighter.res_total[element] - own[element];
+    }
+    return got;
+}
+
+// tools/emu/merc_conviction.py's cases (`... hire res`; the hireling row is the oracle's alone): a new merc each sequence.
+// `rows`: what the cases gave, else printed.
+int merc_conviction_cases(const GameData& data, World& world, std::istream& input, std::vector<std::array<int, 6>>* rows = nullptr) {
+    int seq = 0, frame = 0, bosses = 0, hire = 0, res = 0, count = 0, last = 0, seq_now = 0, seq_hire = 0, seq_res = 0;
+    std::array<int, 4> levels{};
+    d2d::rules::Rng make_rng{ 3 };
+    while (d2d::test::read_case(input, seq, frame, bosses, levels[0], levels[1], levels[2], levels[3], hire, res)) {
+        const std::string line = std::to_string(seq) + ' ' + std::to_string(frame) + ' ' + std::to_string(bosses) + ' ' + std::to_string(levels[0]) + ' '
+                                 + std::to_string(levels[1]) + ' ' + std::to_string(levels[2]) + ' ' + std::to_string(levels[3]) + ' '
+                                 + std::to_string(hire) + ' ' + std::to_string(res);
+        if (bosses < 0 || bosses > 4 || frame <= last || (frame - 1) % 50 != 0 || (std::uint64_t(frame) + 51) * 40 >= (std::uint64_t{ 1 } << 32)   // the list's end too
+            || hire < 0 || hire > 4 || res < 0 || res > 150)   // the producer's bounds
+            throw std::invalid_argument("a case out of range: " + line);
+        for (int k = 0; k < 4; ++k)   // an unused slot 0, as the producer writes it
+            if (k < bosses ? levels[std::size_t(k)] < 1 || levels[std::size_t(k)] > 99 : levels[std::size_t(k)] != 0)
+                throw std::invalid_argument("a level out of range: " + line);
+        last = frame;
+        if (count == 0 || seq != seq_now) {
+            new_merc(world, res);
+            seq_hire = hire;
+            seq_res = res;
+        } else if (hire != seq_hire || res != seq_res) {   // one merc a sequence, as the producer
+            throw std::invalid_argument("the merc changed within a sequence: " + line);
+        }
+        seq_now = seq;
+        const auto got = merc_conviction_case(data, world, frame, levels, bosses, make_rng);
+        if (rows) rows->push_back(got);
+        else std::printf("%s | %d %d %d %d %d %d\n", line.c_str(), got[0], got[1], got[2], got[3], got[4], got[5]);
         ++count;
     }
     if (count == 0) throw std::runtime_error("no case on stdin");
@@ -348,6 +425,37 @@ int frozen_conviction(const GameData& data, World& world) {
     return 0;
 }
 
+#include "../merc_conviction_cases.inc"
+
+// tests/merc_conviction_cases.inc (game.exe's own code, tools/emu/merc_conviction.py inc 2000 1) through
+// --merc-conviction's d2d side.
+int frozen_merc_conviction(const GameData& data, World& world) {
+    // Made-up rows the reader refuses, as merc_conviction.py does: a frame before the last one's (in a new sequence too),
+    // an unused level slot not 0, the merc changing within a sequence, a list that ends past the 32-bit clock.
+    for (const char* text : { "1 101 0 0 0 0 0 0 100\n2 51 0 0 0 0 0 0 100\n", "1 101 1 1 42 0 0 0 100\n", "1 101 1 1 0 0 0 0 100\n1 151 1 1 0 0 0 0 0\n", "1 107374151 1 1 0 0 0 0 0\n", "1 2147483601 1 1 0 0 0 0 0\n" }) {
+        std::istringstream input(text);
+        std::vector<std::array<int, 6>> rows;
+        bool refused = false;
+        try { merc_conviction_cases(data, world, input, &rows); } catch (const std::invalid_argument&) { refused = true; }
+        if (!refused) throw std::runtime_error(std::string("--merc-conviction took a bad case: ") + text);
+    }
+    std::printf("OK: --merc-conviction refuses frames out of order, an unused level slot not 0, a merc changing within a sequence and a list ending past the clock\n");
+    d2d::rules::Rng make_rng{ 3 };
+    int differ = 0, seq_now = 0;
+    for (const auto& row : kMercConvictionCases) {
+        if (&row == std::begin(kMercConvictionCases) || row.seq != seq_now) new_merc(world, row.res);
+        seq_now = row.seq;
+        const std::array<int, 4> levels{ row.levels[0], row.levels[1], row.levels[2], row.levels[3] };
+        const auto got = merc_conviction_case(data, world, row.frame, levels, row.n, make_rng);
+        if (!std::equal(got.begin(), got.end(), std::begin(row.got))) {
+            if (++differ <= 5) std::fprintf(stderr, "differs: seq %d frame %d\n", row.seq, row.frame);
+        }
+    }
+    if (differ) throw std::runtime_error(std::to_string(differ) + " of the frozen merc Conviction cases differ from game.exe");
+    std::printf("OK: %zu frozen merc Conviction cases match game.exe\n", std::size(kMercConvictionCases));
+    return 0;
+}
+
 }  // namespace
 
 int main(int argc, char** argv) try {
@@ -363,8 +471,9 @@ int main(int argc, char** argv) try {
         }
     }
     const std::string_view mode = argc < 2 ? "--frozen" : argv[1];
-    if (mode != "--frozen" && mode != "--holy-freeze-slow" && mode != "--conviction-list") {
-        std::fputs("usage: test_holy_freeze_slow [--frozen | --holy-freeze-slow < CASES | --conviction-list < CASES]\n", stderr);
+    if (mode != "--frozen" && mode != "--holy-freeze-slow" && mode != "--conviction-list" && mode != "--merc-conviction") {
+        std::fputs("usage: test_holy_freeze_slow [--frozen | --holy-freeze-slow < CASES | --conviction-list < CASES | --merc-conviction < CASES]\n",
+                   stderr);
         return 1;
     }
     if (!have_data) {
@@ -401,7 +510,11 @@ int main(int argc, char** argv) try {
     world.level = blood_moor;
     world.actor->aura = -1;
     world.actor->player.x = world.actor->player.y = 10.5f;
-    if (mode == "--frozen") return frozen_conviction(*data, world);
+    if (mode == "--frozen") {   // each throws on a difference
+        frozen_conviction(*data, world);
+        return frozen_merc_conviction(*data, world);
+    }
+    if (mode == "--merc-conviction") return merc_conviction_cases(*data, world, std::cin);
     return mode == "--conviction-list" ? conviction_cases(*data, world, std::cin) : slow_cases(*data, world);
 } catch (const std::exception& error) {
     std::fprintf(stderr, "test_holy_freeze_slow: %s\n", error.what());
