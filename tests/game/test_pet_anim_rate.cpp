@@ -88,9 +88,9 @@ int pet_cases(const GameData& data, World& world, Level& open, bool player_looks
         auto& monster = pet.monster;
         set_mode(data, monster, mode_name, now - 40);
         monster.skill = skill;
-        monster.props.ias = ias;
-        monster.attack_pct = rate68 - 100;
-        monster.anim_pct = rate69 - 100;
+        pet.made_props.ias = ias;                                  // its stats as made (pets_turn puts them on its monster)
+        pet.made_attack_rate = rate68 - 100;
+        pet.buff_stats[d2d::d2s::kOtherAnimRate] = rate69 - 100;
         monster.move_pct = move;
         pet.speed_pct = speed_pct;
         pet.buff_stats[d2d::d2s::kVelocityPercent] = buff;
@@ -117,7 +117,7 @@ int pet_cases(const GameData& data, World& world, Level& open, bool player_looks
 // rate as the view carries it.
 struct Made {
     std::string_view mode = "WL";
-    int move = 0, speed_pct = 0, attack_pct = 0;
+    int move = 0, speed_pct = 0, attack_pct = 0, buff_rate = 0;   // its weapon's stat 68, its buffs' (pet_speeds)
     bool mirror = false;
     int summoned_by = 0;          // its summoning skill: 1 a Valkyrie's (do 16), 2 one whose aurastate is gfxtype 2 (Decoy's)
 };
@@ -154,7 +154,8 @@ int fixture_rate(const Made& made) {
     monster.unit.x = 4; monster.unit.y = 3;
     monster.mode = made.mode;
     monster.move_pct = made.move;
-    monster.attack_pct = made.attack_pct;
+    pet.made_attack_rate = made.attack_pct;
+    pet.buff_stats[d2d::d2s::kAttackRate] = made.buff_rate;
     monster.mode_until = monster.next_act = 100000;
     if (made.mode == "WL" || made.mode == "RN") {
         monster.unit.walking = true;
@@ -174,11 +175,12 @@ void fixture_check() {
     const int floored = fixture_rate({ .move = -90 });                            // the floor: 25 %
     const int neutral = fixture_rate({ .mode = "NU" });
     const int attack = fixture_rate({ .mode = "A1", .attack_pct = 50 });
+    const int buffed = fixture_rate({ .mode = "A1", .attack_pct = -20, .buff_rate = 30 });   // a spear's -20 and 30 more from a buff
     const int shadow = fixture_rate({ .mirror = true });                          // a Shadow: an Assassin
     const int valkyrie = fixture_rate({ .summoned_by = 1 });                      // a Valkyrie: an Amazon
     const int decoy = fixture_rate({ .summoned_by = 2 });                         // a Decoy (dopplezon, gfxtype 2): the same
     assert(follow == -25 && paced == -10 && catch_up == 45 && floored == -75);
-    assert(neutral == 0 && attack == 50);
+    assert(neutral == 0 && attack == 50 && buffed == 10);
     // WL at 75% advances 159. RN adds 50% (9/6), so at 125% it advances 126.
     // See pet_anim_rates.py player-looks.
     // The view rounds up to whole percentages of the fixture's 256.

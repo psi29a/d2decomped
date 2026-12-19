@@ -557,6 +557,7 @@ auto Fight::pets_turn(std::uint32_t now_ms, float elapsed, const Crowd& crowd, b
             const bool curse_spent = pet.curse.skill >= 0 && now_ms >= pet.curse.until;
             if (curse_spent) pet.curse = {};
             if (std::erase_if(pet.buffs, [&](const SelfState& buff) { return now_ms >= buff.until; }) > 0 || curse_spent) pet_buffs(pet);
+            pet_speeds(pet);
             if (!monster.alive() || pet.where != level) continue;
             unit.turns_on = true;                                        // a monster unit's turn, a step a frame (turn_frame)
             if (!unit.walking) turn_frame(unit);
@@ -1661,6 +1662,18 @@ auto Fight::blade_shield(const d2d::rules::Skill& skill, int lvl, float x, float
             if (d2d::rules::area_reach(monsters[j].unit.x.subtile() - origin_x, monsters[j].unit.y.subtile() - origin_y, radius)
                 && filter_takes(filter, monsters[j], x, y, monsters[j].align == 2))
                 land(j, d2d::rules::player_blow(fighter, target_of(j, true, now_ms), int(actor->character.stats.get(d2d::d2s::kLevel)), seed, swing, nullptr, &monsters[j].seed), by_player, now_ms, striker);
+    }
+
+// A pet's stats 93, 105, 99, 68 and 69 are its unit's whole: what it was made with and its buffs' and curse's
+// (FUN_00625480 sums the lists), as FUN_00623f50 reads them for its rate.
+auto Fight::pet_speeds(Pet& pet) -> void {
+        using namespace d2d::d2s;
+        auto& monster = pet.monster;
+        monster.props.ias = pet.made_props.ias + pet_buff_stat(pet, kFasterAttackRate);
+        monster.props.fcr = pet.made_props.fcr + pet_buff_stat(pet, kFasterCastRate);
+        monster.props.fhr = pet.made_props.fhr + pet_buff_stat(pet, kFasterGetHitRate);
+        monster.attack_pct = pet.made_attack_rate + pet_buff_stat(pet, kAttackRate);
+        monster.anim_pct = pet_buff_stat(pet, kOtherAnimRate);
     }
 
 // What a Shadow's self states give it: their aurastats at their levels,

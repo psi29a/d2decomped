@@ -451,6 +451,7 @@ auto Fight::summon_one(const d2d::rules::Skill& skill, int type, int lvl, const 
         // gear (objgroups.cpp, FUN_00573cb0's end). A Shadow's gear (the owner's items) isn't made, it fights with the
         // owner's (pet.mirror). Its stats go in before the life below, so a
         // gear maxhp would get calc1 % (game.exe makes it after).
+        int weapon_speed = 0;                                            // its weapon's Weapons.txt speed (GearSum::speed)
         if (const int first = std::size_t(type) < game_data->mon_equip_first.size() ? game_data->mon_equip_first[std::size_t(type)] : -1;
             first >= 0 && skill.srvdofunc != ServerDoFunction::kMirrorImage) {
             std::uint32_t worn = 0;
@@ -473,6 +474,7 @@ auto Fight::summon_one(const d2d::rules::Skill& skill, int type, int lvl, const 
                 if (worn_gear.sum[stat_id] != 0) pet_stats[int(stat_id)] += int(stat_id == d2d::d2s::kMaxLife ? worn_gear.sum[stat_id] << 8 : worn_gear.sum[stat_id]);   // an item's maxhp is whole points
             std::tie(monster.stats.a1_min, monster.stats.a1_max) = d2d::rules::gear_damage(worn_gear, monster.stats.a1_min, monster.stats.a1_max);
             monster.stats.armor_class += int(worn_gear.defense);
+            if (worn_gear.weapon) weapon_speed = worn_gear.speed;
         }
         // Iron Golem's item (FUN_005606b0, before FUN_005c50c0 makes its stats):
         // worn in its type's first body location, its stats the golem's, so
@@ -491,9 +493,17 @@ auto Fight::summon_one(const d2d::rules::Skill& skill, int type, int lvl, const 
                 if (worn_gear.sum[stat_id] != 0) pet_stats[int(stat_id)] += int(stat_id == d2d::d2s::kMaxLife ? worn_gear.sum[stat_id] << 8 : worn_gear.sum[stat_id]);
             std::tie(monster.stats.a1_min, monster.stats.a1_max) = d2d::rules::gear_damage(worn_gear, monster.stats.a1_min, monster.stats.a1_max);
             monster.stats.armor_class += int(worn_gear.defense);
+            if (worn_gear.weapon) weapon_speed = worn_gear.speed;
         }
         auto stat = [&](int id) { const auto found = pet_stats.find(id); return found == pet_stats.end() ? 0 : found->second; };
         using namespace d2d::d2s;
+        // Its gear's and skill stats' IAS, FCR and FHR and its weapon's stat 68 (minus its speed) rate its modes as any
+        // monster unit's (FUN_00623f50: FUN_00621740 on 93 / 105 / 99, stat 68 in an attack), as the merc's do.
+        pet.made_props = monster.props;
+        pet.made_props.ias += stat(kFasterAttackRate);
+        pet.made_props.fcr += stat(kFasterCastRate);
+        pet.made_props.fhr += stat(kFasterGetHitRate);
+        pet.made_attack_rate = -weapon_speed;
         // Summon Resist (FUN_005c40d0): a raised skeleton or mage and a golem, after its stats.
         if (skill.srvdofunc == ServerDoFunction::kRaiseSkeleton || skill.srvdofunc == ServerDoFunction::kGolem || skill.srvdofunc == ServerDoFunction::kIronGolem) {
             int owner_value = 0;

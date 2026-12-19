@@ -67,6 +67,7 @@ GearSum gear_sum(const Tables& tables, std::span<const d2d::d2s::Item> items) {
         if (gear.weapon || info == tables.item_info.end() || base == tables.item_base.end() || info->second.kind != 2) continue;
         gear.weapon = true;
         gear.two_handed = info->second.two_handed;
+        gear.speed = base->second.speed;
         gear.min = base->second.mindam * (100 + enhanced_min) / 100;
         gear.max = base->second.maxdam * (100 + enhanced_max) / 100;
     }

@@ -1630,7 +1630,12 @@ hooked: `tools/emu/skills_combat_helpers.py`. No d2d comparison.
   set their whole physical damage. d2d: `rules::gear_sum` /
   `gear_damage`; a made monster's items are made from `Spawn::gear`'s
   seeds in `spawn_monsters` (before a boss's mods scale them), a pet's in
-  `Fight::summon_one` (`test_valkyrie_gear`).
+  `Fight::summon_one` (`test_valkyrie_gear`). Its speeds too: the items'
+  IAS, FCR and FHR (93, 105, 99) and the weapon's stat 68, minus its
+  Weapons.txt speed (`FUN_00557ab0` 0x557d58), are the unit's, which
+  `FUN_00623f50` rates its modes by (`FUN_00621740` on 93 / 105 / 99,
+  stat 68 in an attack). d2d: `Pet::made_props` / `made_attack_rate`,
+  then `Fight::pet_speeds` adds its buffs' each turn.
 - **Its gear never drops.** MonItemPercent.txt is loaded
   (`FUN_00654f20` into `0x96d484`) but nothing reads TreasureClassPercent:
   `0x96d484` is read only by the loader, its free (`FUN_00654fc0`) and

@@ -66,10 +66,12 @@ int summon_gear_level(int calc2, int skill_level, int owner_level);
 // `defense`: their own defence after their enhanced defence (stat 31);
 // the weapon in a hand (FUN_00535bc0 finds a monster's in its inventory)
 // and its own damage after its enhanced damage (op 13 stats 17 / 18 only
-// touch the item they're on), two-handed (Items +0x11c, FUN_006289c0).
+// touch the item they're on), two-handed (Items +0x11c, FUN_006289c0), and
+// its Weapons.txt speed: its stat 68 is minus that (FUN_00557ab0 0x557d58).
 struct GearSum {
     StatSum sum{};
     std::int64_t defense = 0, min = 0, max = 0;
+    int speed = 0;
     bool weapon = false, two_handed = false;
 };
 GearSum gear_sum(const Tables& tables, std::span<const d2d::d2s::Item> items);
