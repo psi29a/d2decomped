@@ -636,7 +636,7 @@ auto Fight::pets_turn(std::uint32_t now_ms, float elapsed, const Crowd& crowd, b
             for (const auto& buff : pet.buffs)                              // a Shadow's Blade Shield, as the player's
                 if (const auto* skill = game_data->skills.get(buff.skill); skill && skill->srvdofunc == ServerDoFunction::kBladeShield && now_ms >= pet.blade_next) {
                     pet.blade_next = now_ms + std::uint32_t(std::max(calc(*skill, skill->perdelay_calc, buff.level), 1)) * 40;
-                    blade_shield(*skill, buff.level, unit.x, unit.y, shadow_gear_fighter(pet, false), false, monster.id, monster.seed, now_ms);
+                    blade_shield(*skill, buff.level, unit.x, unit.y, shadow_fighter(pet, shadow_gear_fighter(pet, false)), false, monster.id, monster.seed, now_ms);
                 }
             if (pet.until && now_ms >= pet.until) {
                 // A killself end (Revive's, an item's reanimate) is its event 7 under MonUMod 21 (FUN_005a3aa0): in
