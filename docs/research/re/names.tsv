@@ -2401,6 +2401,7 @@ address	name	evidence
 00545920	quest_send_0x5d	sends the 6 bytes 5d,DL,0,0xc,0,0 unless the level rank byte is below the stack byte (unsigned); an owner without a level sends nothing; verified quest_packets.py
 00545990	quest_nop	ret 4 only; verified quest_small.py
 00545b80	quest_is_warp_blocked	QUESTS.CPP FUN_00545b80: checks quest conditions for warps to levels 73, 100, 118, 128, 132; called by SUnit.cpp FUN_005550b0
+00545c90	quest_object_post_hook	EDX a preset word pointer, no stack arguments (ret 4): a null pointer, or a word at +0 other than 2, returns with EAX untouched. Otherwise the word at +4 minus 0x1cb selects the act 2+ object post-hook: 0x1cb -> FUN_0058ad80, 0x1cd -> FUN_0058ae10, 0x21f -> FUN_00587950, each reached by POP EBP then JMP so the helper's own ret 4 pops the caller's argument; any other id returns 0. The type-2 arm of the preset spawner FUN_00555910 (preset-specials.md 1.3); verified quest_object_post_hook.py
 00545cd0	quest_level_warning	level record quest byte and predicate select warning when global enabled
 00545d40	quest_record_ctor	ESI record: memset 0xf8, +0/+4/+8/+9=1/+0x9c=0; verified quest_small.py
 005466b0	quest_item_give	QUESTS.CPP 0x9d2: FUN_00633640 row, FUN_00559ce0 at the player's level, FUN_00560200 into the inventory else FUN_00558aa0 on the ground
