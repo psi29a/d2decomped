@@ -106,13 +106,21 @@ weapon or shield as "its graphic's index in this table". The table is at
   `cap ` 0x25, `skp ` 0x25, ...) doesn't share 0x2d or 0x32 with the
   item's. Past entry 0xfe it starts over at the next unused one.
 
+It is D2Comp's table (`FUN_00506000`, `0x87d838`) built again: the 255
+types at `0x744ca8` (+4 of each 8-byte entry) are the first dwords of the
+first 255 12-byte records at `0x72e1e8`, which d2d's `compcode::build`
+reads as `kReservedType`. `tests/look_table.inc`
+(`tools/emu/inventory_look.py --dump-table`) is the table game.exe builds;
+`test_compcode` checks `compcode::build` against it entry for entry.
+
 `FUN_0063d900` (ESI alternategfx, EDI code) returns the first entry from 1
 to 0xfe whose code equals ESI, or else EDI, and 0 when none does. Its two
-callers pass an item record's alternategfx (`+0x90`) and code (`+0x80`), and
-an item with no alternategfx has ESI = 0, which equals every empty slot: a
-code that is not in the table then gets the first empty slot's index (98 on
-the 1.14d tables, 131 slots filled) instead of 0, and only an item with a
-non-zero alternategfx can come back unlisted (0). `tools/emu/inventory_look.py`
+callers pass an item record's alternategfx (`+0x90`) and code (`+0x80`). An
+item with no alternategfx would have ESI = 0, which equals every empty slot:
+a code that is not in the table would then get the first empty slot's index
+(98 on the 1.14d tables, 131 slots filled) instead of 0. No 1.14d Items row
+leaves alternategfx blank, so this never fires there (`tests/look_index.inc`,
+`--dump-index`: all 659 rows, the unlisted ones 0). `tools/emu/inventory_look.py`
 runs the build and the lookup on the real Items rows.
 `FUN_0063da70` (EAX item, unit, look,
 tints) writes one item: its component (`FUN_00628660`), 5 for the
@@ -120,7 +128,12 @@ wielded hand's weapon and 6 for the other's (`FUN_0063c050`), the index
 there (0xff in both arrays when not in the table), `FUN_0063d930`'s bow
 fix-up (a crossbow's other hand to component 6, `lit ` for a bow's
 quiver on 5), and the tint from `FUN_0062c100` + 1, 0xff when there is
-none.
+none. d2d: `GameData::look_of` for `LookTarget::save` gives
+`compcode::look` each item's `FUN_0063c050` layer (`Worn::hand`), and
+marks the hand item `FUN_0064f060` takes the class from when it's a
+crossbow (`Worn::crossbow`), for `FUN_0063d930`'s LH copy. The bow
+branch's `FUN_00633640('lit ')` finds no Items row on 1.14d (no row of
+weapons, armor or misc.txt is coded `lit`), so it writes nothing.
 
 ## InvMode.cpp and the socket move (`tools/emu/inventory_mode.py`)
 

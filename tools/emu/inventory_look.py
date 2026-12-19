@@ -12,9 +12,16 @@ FUN_0063c050 the worn item, FUN_0063d900 the table index, FUN_0062c100 the tint,
 item records, FUN_00628660 the component, FUN_00627d40 a type byte); their call order is compared too. FUN_0063d930
 and FUN_0063da70 call a fatal-error path when an item has no record; the fixture always gives one.
 
-Usage: D2_MPQ_DIR=<MPQ folder> D2_BUILD=<a build with tools/mpq-cat> uv run python inventory_look.py
+Usage: D2_MPQ_DIR=<MPQ folder> D2_BUILD=<a build with tools/mpq-cat> uv run python inventory_look.py [--dump-table FILE] [--dump-index FILE]
+
+--dump-table writes the table game.exe built, its filled entries as `{ index, "code" },` lines, to FILE
+(tests/look_table.inc, which tests/test_compcode.cpp checks d2d's compcode::build against).
+--dump-index writes FUN_0063d900's answer for each Items row's (code, alternategfx), as `{ "code", "alt", index },`
+lines (tests/look_index.inc, which tests/test_compcode.cpp checks compcode::look_index against).
 """
+import datetime
 import random
+import sys
 
 from unicorn.x86_const import UC_X86_REG_EDI, UC_X86_REG_ESI
 
@@ -75,6 +82,23 @@ def model_table(e):
 def read_table(e):
     """The 255 (code, type) pairs game.exe holds."""
     return [(e.r32(TABLE + 8 * n), e.r32(TABLE + 8 * n + 4)) for n in range(255)]
+
+
+def code_text(code):
+    """A code dword as its text: 'hal ' (0x206c6168) is "hal"."""
+    return code.to_bytes(4, "little").rstrip(b" \0").decode("latin-1")
+
+
+def code_word(text):
+    """code_text's inverse: "hal" is 'hal ', "" is 0."""
+    return int.from_bytes(text.ljust(4).encode("latin-1"), "little") if text else 0
+
+
+def dump(path, header, lines):
+    """Write a tests/*.inc fixture: a comment naming this run, then the lines."""
+    with open(path, "w", encoding="utf-8", newline="\n") as out:
+        out.write(f"// tools/emu/inventory_look.py {header} {datetime.date.today():%Y%m%d}: game.exe's own values.\n")
+        out.writelines(line + "\n" for line in lines)
 
 
 def model_lookup(table, alternate, code):
@@ -257,6 +281,9 @@ def main():
     check(sum(1 for code, _kind in table if code), sum(1 for code, _kind in expected if code), "entries filled")
     e.call(0x63D710)
     check(read_table(e) == table, True, "a second call changes nothing")
+    if "--dump-table" in sys.argv:
+        dump(sys.argv[sys.argv.index("--dump-table") + 1], "--dump-table",
+             [f'{{ {index}, "{code_text(code)}" }},' for index, (code, _kind) in enumerate(table) if code])
     rows = e.call(0x633590)
     count, records = e.r32(rows), e.r32(rows + 4)
     pairs = [(e.r32(records + 0x1A8 * n + 0x90), e.r32(records + 0x1A8 * n + 0x80)) for n in range(count)]
@@ -272,6 +299,11 @@ def main():
     check(e.call(0x63D900, regs={"esi": 0xDEADBEEF, "edi": 0xCAFEF00D}), 0, "both unlisted")
     for alternate, code in pairs:
         check(e.call(0x63D900, regs={"esi": alternate, "edi": code}), model_lookup(table, alternate, code), f"lookup {alternate:#x} {code:#x}")
+    if "--dump-index" in sys.argv:
+        rows = sorted({(code_text(code), code_text(alternate)) for alternate, code in pairs[:count] if code})
+        dump(sys.argv[sys.argv.index("--dump-index") + 1], "--dump-index",
+             [f'{{ "{code}", "{alternate}", {e.call(0x63D900, regs={"esi": code_word(alternate), "edi": code_word(code)})} }},'
+              for code, alternate in rows])
     table_cases = CASES
     test_callers(LookWorld())
     from _inventory_world import cases

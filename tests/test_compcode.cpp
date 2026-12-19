@@ -15,6 +15,7 @@
 #include <exception>
 #include <filesystem>
 #include <span>
+#include <vector>
 
 namespace fs = std::filesystem;
 
@@ -67,6 +68,37 @@ int main() try {
         }
     }
     assert(bad == 0);
+    // The server's own copy (Inventory.cpp FUN_0063d710, 0x96cc68), as game.exe
+    // builds it: every filled entry the same, and nothing else filled.
+    struct GameEntry { int idx; const char* code; };
+    static constexpr GameEntry kGameTable[] = {
+#include "look_table.inc"
+    };
+    std::size_t filled = 0;
+    for (const auto& entry : kGameTable) {
+        if (table[std::size_t(entry.idx)].code != entry.code)
+            std::printf("FUN_0063d710 entry %d: got '%s' want '%s'\n", entry.idx, table[std::size_t(entry.idx)].code.c_str(), entry.code);
+        assert(table[std::size_t(entry.idx)].code == entry.code);
+    }
+    for (std::size_t index = 1; index < 0xff; ++index) filled += !table[index].code.empty();
+    assert(filled == std::size(kGameTable));
+    // The save's lookup (FUN_0063d900) for every Items row's (code,
+    // alternategfx), as game.exe answers it: the graphic or the code,
+    // whichever is listed first.
+    struct GameIndex { const char* code; const char* gfx; int index; };
+    static constexpr GameIndex kGameIndex[] = {
+#include "look_index.inc"
+    };
+    for (const auto& row : kGameIndex) {
+        const int got = d2d::compcode::look_index(table, row.gfx, row.code);
+        if (got != row.index) std::printf("FUN_0063d900 %s/%s: got %d want %d\n", row.code, row.gfx, got, row.index);
+        assert(got == row.index);
+    }
+    {   // a Halberd's graphic is pax (36), but its own code hal is listed first (34)
+        const auto pcs = d2d::compcode::pieces(tbl("weapons"), tbl("armor"), tbl("misc"));
+        const std::vector<d2d::compcode::Worn> halberd = { { 4, "hal" } };
+        assert(d2d::compcode::look(table, pcs, halberd, d2d::compcode::LookTarget::save)[5] == 34);
+    }
     assert(d2d::compcode::kWClass[std::size_t(table[4].wclass)] == "1hs");  // hand axe
     assert(table[0].code.empty());             // 0 = no component
     assert(table[79].armor && !table[4].armor);

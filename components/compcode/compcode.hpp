@@ -16,11 +16,16 @@
 // lands on it; a code already present below the cursor is skipped. That
 // quirk is why claws sit at 43 ahead of the battle bows at 47.
 // Verified 29/29 against equipped items in real 1.14d saves (test_compcode).
+// The server builds the same table again for the looks it writes
+// (Inventory.cpp FUN_0063d710, 0x96cc68: the same rows and tests, and
+// 0x744ca8's reserved types are 0x72e1e8's); test_compcode checks every
+// entry against game.exe's (tools/emu/inventory_look.py --dump-table).
 // See docs/research/re/compcode.md.
 #pragma once
 
 #include <txt.hpp>
 
+#include <algorithm>
 #include <array>
 #include <cstddef>
 #include <cstdint>
@@ -199,7 +204,10 @@ inline std::string_view weapon_class(int d2s_class, const std::vector<Entry>& ta
 // What each wearable draws as: armor / weapons / misc.txt `component` (the
 // layer: 0 HD, 1 TR, 5 RH, 6 LH, 7 SH, 10 S3, 16 none), its graphic code
 // (alternategfx, else code), and body armour's lit / med / hvy tiers
-// (Torso, Legs, rArm, lArm, rSPad, lSPad: 0..2).
+// (Torso, Legs, rArm, lArm, rSPad, lSPad: 0..2). game.exe copies the six
+// from the armour's record (FUN_0063d690, +0x116..+0x11b in rArm, lArm,
+// torso, legs, rspad, lspad order); look()'s kTier picks them back out as
+// FUN_0064f500 does (tools/emu/composit_layers.py).
 // Transform / InvTrans: the colormap sets its tint uses on the character /
 // in the inventory (compcode.md "Tints").
 struct Piece { std::string gfx, type, type2; int component = 16, transform = 0, inv_transform = 0; std::array<int, 6> tiers{ -1, -1, -1, -1, -1, -1 }; };
@@ -229,8 +237,11 @@ inline std::unordered_map<std::string, Piece> pieces(const txt::Table& weapons, 
     return out;
 }
 
-// A worn item: its body location, code and colour (Colours::of).
-struct Worn { int slot; std::string code; int colour = -1; };
+// A worn item: its body location, code and colour (Colours::of). For the
+// save's look, `hand` is the layer FUN_0063c050 names it for (5 or 6, 0
+// none) and `crossbow` marks the hand item whose class makes the
+// character's weapon class xbw (FUN_0064f380).
+struct Worn { int slot; std::string code; int colour = -1; int hand = 0; bool crossbow = false; };
 
 // Colours::gem from gems.txt, keeping the codes whose misc.txt type is a
 // "gem" (ItemTypes 20: not runes or jewels).
@@ -261,19 +272,33 @@ template <class F> void each_layer(const std::unordered_map<std::string, Piece>&
                 if (piece->second.tiers[std::size_t(k)] >= 0) visit(kLayer[k], worn_item, piece->second);
             continue;
         }
-        visit(piece->second.component == 5 && worn_item.slot == 5 ? 6 : piece->second.component, worn_item, piece->second);
+        const int layer = worn_item.hand != 0 ? worn_item.hand : piece->second.component == 5 && worn_item.slot == 5 ? 6 : piece->second.component;
+        visit(layer, worn_item, piece->second);
     }
 }
 
 enum class LookTarget { sprite, save };
 
+// The save's index for an item (FUN_0063d900): the first entry from 1 to
+// 0xfe holding its graphic (alternategfx: every 1.14d Items row has one) or
+// its code; 0 for none. An item whose code is
+// listed ahead of its graphic gets the code's entry: a Halberd (hal, drawn
+// as pax) is 34, not 36 (tests/look_index.inc, every Items row).
+inline int look_index(const std::vector<Entry>& table, std::string_view gfx, std::string_view code) {
+    for (std::size_t i = 1; i < table.size() && i < 0xff; ++i)
+        if (table[i].code == gfx || table[i].code == code) return int(i);
+    return 0;
+}
+
 // A character's look from what it
 // wears: body locations 1 head, 3 torso, 4 right hand, 5 left hand. Each
 // item goes on its component's layer as its graphic's table index (a one-
-// hand weapon in the left hand on LH); body armour sets TR LG RA LA S1 S2 to
+// hand weapon in the left hand on LH; the save's hands by Worn::hand);
+// body armour sets TR LG RA LA S1 S2 to
 // lit + its tiers. The save writer (FUN_00568f20, LAB_0056923a)
 // initializes all layers to 0xff before overlaying worn equipment.
-// For a sprite, the six bare body layers are explicitly lit.
+// For a sprite, the six bare body layers are explicitly lit, and an item
+// is its graphic's index; the save's is look_index's (FUN_0063da70).
 // Checked against the real saves (test_compcode).
 inline std::array<std::uint8_t, 16> look(const std::vector<Entry>& table, const std::unordered_map<std::string, Piece>& pcs,
                                          const std::vector<Worn>& worn, LookTarget target = LookTarget::sprite) {
@@ -281,17 +306,28 @@ inline std::array<std::uint8_t, 16> look(const std::vector<Entry>& table, const 
     tints.fill(0xff);
     if (target == LookTarget::sprite)
         for (int lit_layer : { 1, 2, 3, 4, 8, 9 }) tints[std::size_t(lit_layer)] = 1;
-    auto index = [&](const std::string& gfx) -> std::uint8_t {
+    auto index = [&](const std::string& gfx, const std::string& code) -> std::uint8_t {
+        if (target == LookTarget::save) {
+            const int found = look_index(table, gfx, code);
+            return found == 0 ? std::uint8_t(0xff) : std::uint8_t(found);
+        }
         for (std::size_t i = 1; i < table.size() && i < 0xff; ++i) if (table[i].code == gfx) return std::uint8_t(i);
         return 0xff;
     };
-    each_layer(pcs, worn, [&](int layer, const Worn&, const Piece& piece) {
+    each_layer(pcs, worn, [&](int layer, const Worn& worn_item, const Piece& piece) {
         if (piece.component == 1) {
             // FUN_0064f500: TR torso, LG legs, RA rArm, LA lArm, S1 rSPad, S2 lSPad (Piece::tiers' order)
             static constexpr int kTier[10] = { 0, 0, 1, 2, 3, 0, 0, 0, 4, 5 };   // TR LG RA LA .. S1 S2
             tints[std::size_t(layer)] = std::uint8_t(1 + piece.tiers[std::size_t(kTier[layer])]);
-        } else tints[std::size_t(layer)] = index(piece.gfx);
+        } else tints[std::size_t(layer)] = index(piece.gfx, worn_item.code);
     });
+    // FUN_0063d930, run on each hand item FUN_0063da70 writes: with the
+    // weapon class xbw, LH (6) gets the RH component's item too, so a
+    // crossbow is on both. Its bow branch (LH's bow puts `lit ` on RH) asks
+    // for an Items row coded `lit `, which 1.14d has none of.
+    if (target == LookTarget::save && std::ranges::any_of(worn, &Worn::crossbow))
+        if (const auto right = std::ranges::find(worn, 5, &Worn::hand); right != worn.end())
+            if (const auto piece = pcs.find(right->code); piece != pcs.end()) tints[6] = index(piece->second.gfx, right->code);
     return tints;
 }
 
