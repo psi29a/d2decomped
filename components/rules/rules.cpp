@@ -2571,7 +2571,7 @@ d2d::d2s::Item socket_item(const Tables& tables, const d2d::d2s::Item& item) {
 
 // Whether Anya's personalizing takes `item` (FUN_0062c6a0): not gold, a
 // quiver or an ear (types 5..7), not broken or personalized already, not a
-// compact-save item (Items +0x143) and nameable (+0x145); no flag 0x1000,
+// compact-save item (Items +0x143, FUN_0062a2b0; d2d asks the save's simple flag, which it sets) and nameable (+0x145); no flag 0x1000,
 // not broken (0x100).
 bool nameable(const Tables& tables, const d2d::d2s::Item& item) {
     const auto found = tables.item_base.find(item.code);
