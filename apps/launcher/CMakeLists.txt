@@ -48,6 +48,13 @@ qt_add_resources(d2d-launcher icon PREFIX "/" BASE "${icon_dir}" FILES "${icon_d
     "${icon_dir}/steam-capsule.png" "${icon_dir}/steam-wide.png" "${icon_dir}/steam-hero.png" "${icon_dir}/steam-logo.png")
 
 target_include_directories(d2d-launcher PRIVATE ${CMAKE_CURRENT_BINARY_DIR})
+# Qt defines UNICODE on Windows, which makes StormLib.h's TCHAR wchar_t here
+# alone: mpq.hpp then hands SFileOpenArchive a wide path that StormLib (built
+# ANSI, like every other includer) reads as "C", and every MPQ the launcher
+# opens fails (patch pickers, Verify).
+if(WIN32 AND NOT ANDROID)
+    qt_disable_unicode_defines(d2d-launcher)
+endif()
 
 target_link_libraries(d2d-launcher PRIVATE
     Qt6::Widgets
