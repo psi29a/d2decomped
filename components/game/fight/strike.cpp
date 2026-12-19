@@ -540,6 +540,7 @@ auto Fight::update_fighters(std::uint32_t now_ms) -> void {
             const Item *right = hand_item(body_location::kRightArm), *left = hand_item(body_location::kLeftArm);
             panel_unit.both_hands = right && left;
             if (panel_unit.both_hands && wielded) {
+                // The wielded weapon's body location (FUN_00627d40, item data +0x44) picks the other hand.
                 const Item* other = wielded->slot == body_location::kRightArm ? left : right;
                 const bool two = other != wielded && d2d::rules::type_is(game_data->rules, type_of(*other), "weap") && d2d::rules::item_usable(*wielded);
                 main_fighter = two ? player_fighter(nullptr, &st_sum, &passives, nullptr, wielded, true) : panel_fighter;
