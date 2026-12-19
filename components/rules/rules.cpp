@@ -1012,6 +1012,7 @@ bool put_in_cube(const Tables& tables, std::vector<d2d::d2s::Item>& items, std::
     if (column < 0) return false;
     auto put = std::move(*held);
     held.reset();
+    // Page 3, the cube's (FUN_00628280); d2d's panel is the page plus 1.
     put.location = d2d::d2s::item_location::kStored; put.panel = d2d::d2s::item_panel::kCube; put.column = column; put.row = row; put.slot = 0;
     items.push_back(std::move(put));
     return true;
