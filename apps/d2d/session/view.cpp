@@ -84,26 +84,36 @@ void draw_monster_bar(std::vector<std::uint8_t>& framebuffer, const Scene& scene
     const std::array<std::uint8_t, 3> tint = colour == d2d::rules::kNameGold ? std::array<std::uint8_t, 3>{ 199, 179, 119 }
                                              : colour == d2d::rules::kNameBlue ? std::array<std::uint8_t, 3>{ 105, 105, 255 } : std::array<std::uint8_t, 3>{ 255, 255, 255 };
     scene.font.draw_tinted(framebuffer, kScreenWidth, kScreenHeight, pal, left + 4, top, name, tint[0], tint[1], tint[2]);
-    // The label under it (d2d::rules::kUModLabel): Demon / Undead, then its
-    // mods; a minion's "Minion". FUN_00452580 builds it for flag 8 or 0x10
-    // (FUN_004ae360 / FUN_004ae380), so a champion's mods are walked too, but
-    // its one mod (16, 36..39) has no string at 0x725188: its lead alone, as
-    // for a plain monster.
+    // The label under it (FUN_00454ad0, 0x454da5..0x454e8b): FUN_00452580 -> FUN_004adea0 builds one
+    // (d2d::rules::kUModLabel) for flag 8 or 0x10 (FUN_004ae360 / FUN_004ae380): Demon / Undead, then
+    // its mods; a minion's "Minion". A champion (1 | 4 | 8) walks its mods too, but its one (16, 36..39)
+    // has no string at 0x725188: its lead alone. When that made none, or for any other monster: Demon
+    // (0x275e) / Undead (0x275d), a space (0xf9b) and its MonStats DescStr (+8) unless that's 0x1506
+    // ("an evil force", what "Dummy" reads); with neither, the DescStr alone. That line is in the
+    // name's colour (0x454e54 hands [EBP-4] to FUN_00452520).
+    // ponytail: FUN_00452580 makes no unique label with both side panels up or FUN_004b3230 set; not here.
     std::string label;
+    bool plain_label = false;
     using d2d::rules::Boss;
     const auto& type_info = scene.monsters.types[std::size_t(monster.type)];
     const std::uint16_t lead = type_info.demon ? d2d::rules::kDemonLabel : type_info.undead ? d2d::rules::kUndeadLabel : 0;
     if (lead) label = string_id(scene, lead);
     if (monster.boss == Boss::minion)
         label = (lead ? label + string_id(scene, d2d::rules::kMinionSpace) : "") + string_id(scene, d2d::rules::kMinionLabel);
-    else if (monster.boss == Boss::unique || monster.boss == Boss::superunique)
+    else if (monster.boss == Boss::unique || monster.boss == Boss::superunique || monster.boss == Boss::champion)
         for (const int id : monster.mods) {
             if (id < 0 || std::size_t(id) >= d2d::rules::kUModLabel.size() || !d2d::rules::kUModLabel[std::size_t(id)]) continue;
             const auto next = label + (label.empty() ? "" : " ") + string_id(scene, d2d::rules::kUModLabel[std::size_t(id)]);
             if (scene.font.measure(next) > 480) break;
             label = next;
         }
-    else label.clear();
+    if (monster.boss == Boss::none || label.empty()) {
+        std::string desc;
+        if (const auto found = lookup_string(scene, type_info.desc_key)) desc = u16_to_utf8(*found);
+        if (desc == string_id(scene, 0x1506)) desc.clear();
+        label = lead ? label + string_id(scene, d2d::rules::kMinionSpace) + desc : desc;
+        plain_label = true;
+    }
     // The label and the immunities are in Font6 (font_tiny): FUN_00454a70 draws each (0x7a2d30, then
     // 0x7a2a78) with FUN_004549f0, whose first argument (6, 0x454a91 / 0x454ac0) goes to SetFont
     // (0x454a1e). The 480 px cut above is FUN_004adea0's, in FUN_00454ad0's font 1 (0x454ae2).
@@ -118,7 +128,8 @@ void draw_monster_bar(std::vector<std::uint8_t>& framebuffer, const Scene& scene
     int baseline = frame_height + 0x27;
     if (!label.empty()) {
         const int label_x = middle - lines_font.measure(label) / 2 + 4;
-        lines_font.draw(framebuffer, kScreenWidth, kScreenHeight, pal, label_x, glyph_top(lines_font, baseline), label);
+        if (plain_label) lines_font.draw_tinted(framebuffer, kScreenWidth, kScreenHeight, pal, label_x, glyph_top(lines_font, baseline), label, tint[0], tint[1], tint[2]);
+        else lines_font.draw(framebuffer, kScreenWidth, kScreenHeight, pal, label_x, glyph_top(lines_font, baseline), label);
         baseline += frame_height;
     }
     const int line_drop = lines_font.tbl_height() * d2d::game::language_font_scales(scene.language).pitch / 10;
