@@ -1148,6 +1148,7 @@ struct Fight {
     // The blow record of a friendly missile's owner: the merc's, a Shadow's own, else the player's.
     [[nodiscard]] d2d::rules::Fighter missile_owner_fighter(const Missile& missile) const;
     [[nodiscard]] const Pet* missile_pet(const Missile& missile) const;   // the pet that made it (Missile::pet, a Shadow's striker)
+    [[nodiscard]] static bool pet_made(const Missile& missile);           // a friendly missile a pet made, gone or not
     [[nodiscard]] d2d::rules::Fighter pet_swing(const Pet& pet) const;   // its own A1 blow, a curse's damagepercent in
     void blade_shield(const d2d::rules::Skill& skill, int lvl, float x, float y, const d2d::rules::Fighter& fighter, bool by_player, int striker, d2d::rules::Rng& seed,
                       std::uint32_t now_ms);
