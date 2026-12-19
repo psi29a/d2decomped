@@ -51,6 +51,8 @@ long long price_reduced(long long price, int reduced) {
     return std::max<long long>(price - price * std::clamp(reduced, 0, 99) / 100, 1);
 }
 
+// Items.txt invwidth x invheight, the record's bytes +0x10f / +0x110 as the grid fit FUN_0063b850 reads
+// them (FUN_006286c0).
 std::pair<int, int> item_size(const Tables& tables, const std::string& code) {
     const auto info = tables.item_info.find(code);
     return info != tables.item_info.end() ? std::pair{ info->second.width, info->second.height } : std::pair{ 1, 1 };
@@ -268,7 +270,7 @@ int item_price(const Tables& tables, const d2d::d2s::Item& item, const std::stri
                const d2d::d2s::Header& header, int reduced) {
     const auto found = tables.item_base.find(item.code);
     int base = found != tables.item_base.end() ? found->second.cost : 0;
-    // An ear (flag 0x10000, FUN_0062efb0's first test) is its cost times its
+    // An ear (0x10000 in the item flags, FUN_00628110; FUN_0062efb0's first test) is its cost times its
     // level, the item data's +0x48 byte (FUN_006283a0, called at 0x62f0dd).
     constexpr std::uint32_t kEarFlag = 0x10000;
     if (item.flags & kEarFlag) base *= item.ear_level;
@@ -790,6 +792,8 @@ std::int64_t store_sell(const Tables& tables, Store& store, std::size_t index, s
     return over;
 }
 
+// The Equiv1/Equiv2 walk (FUN_00504a20); FUN_00629b50 answers the same from a matrix built
+// at load (items.md "Is-a between two ItemTypes indices").
 bool type_is(const Tables& tables, const std::string& type, std::string_view want, int depth) {
     if (type.empty() || depth > 8) return false;
     if (type == want) return true;
@@ -1012,6 +1016,7 @@ bool put_in_cube(const Tables& tables, std::vector<d2d::d2s::Item>& items, std::
     if (column < 0) return false;
     auto put = std::move(*held);
     held.reset();
+    // Page 3, the cube's (FUN_00628280); d2d's panel is the page plus 1.
     put.location = d2d::d2s::item_location::kStored; put.panel = d2d::d2s::item_panel::kCube; put.column = column; put.row = row; put.slot = 0;
     items.push_back(std::move(put));
     return true;
@@ -1318,6 +1323,7 @@ bool equip(const Tables& tables, std::vector<d2d::d2s::Item>& items, std::option
     auto put = std::move(*held);
     held.reset();
     if (off >= 0) { held = std::move(items[std::size_t(off)]); items.erase(items.begin() + off); }
+    // FUN_005606b0 stores the slot as its body location (FUN_00627d70) and page 0xff, none (FUN_00628280; d2d's panel 0).
     put.location = d2d::d2s::item_location::kEquipped; put.slot = slot; put.panel = 0; put.column = 0; put.row = 0;
     items.push_back(std::move(put));
     wield_enters(tables, items, items.back());         // FUN_0063d1d0, once it's in

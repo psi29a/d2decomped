@@ -47,7 +47,7 @@ std::vector<WornItem> worn_items(const Tables& tables, const std::vector<d2d::d2
         row.melee = type_is(tables, type, "mele") || type_is(tables, type2, "mele");
         row.weapon = type_is(tables, type, "weap") || type_is(tables, type2, "weap");
         if (base != tables.item_base.end()) {
-            row.class_key = wclass_key(base->second.wclass);
+            row.class_key = wclass_key(base->second.wclass);   // the record's +0xc0 (FUN_00628500), as FUN_0064f060 reads it
             row.component = base->second.component;
         }
         worn.push_back(row);
