@@ -156,7 +156,7 @@ Fighter make_fighter(const Tables& tables, const d2d::d2s::Item* weapon, const d
     if (weapon && item_usable(*weapon)) if (const auto found = tables.item_base.find(weapon->code); found != tables.item_base.end()) weapon_base = &found->second;   // a broken or 0x4000 one's stats are off (FUN_0055f850, FUN_0055dbc0)
     // FUN_00623c20: a weapon's Items +0x13c even when it's 0 (a blank "hit class"); hand to hand's 1 only without one.
     if (weapon) if (const auto found = tables.item_base.find(weapon->code); found != tables.item_base.end()) fighter.hit_class = found->second.hit_class;
-    if (weapon) if (const auto* info = info_of(tables, *weapon)) fighter.two_handed = info->two_handed;   // FUN_006289c0 on the owner's weapon (FUN_00623990, 0x64bab3)
+    if (weapon) if (const auto* info = info_of(tables, *weapon)) fighter.two_handed = info->two_handed;   // FUN_006289c0 (FUN_00628980: Items +0x11c) on the owner's weapon (FUN_00623990, 0x64bab3)
     // In 256ths, as game.exe keeps them.
     // `thrown`: the weapon's throw damage (FUN_0064b860: stats 0x9f / 0xa0, minmisdam / maxmisdam).
     // The record's bytes through low quality and ethereal (weapon_base_damage), as the weapon's stats hold them.
