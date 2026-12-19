@@ -493,6 +493,11 @@ H−0x4b..H−0xf: 0x1045 "Life: %d / %d" (cur >> 8, at least 1 alive), plain
 Text"), unless no player or a dead one (`FUN_00463df0`, mode 0x11) or
 `0x7a0620` is set (not traced); `FUN_004967f0` reads both values when the
 HUD loads at the game's start.
+It draws on the spot, and `FUN_00456ee0` calls it after the New Stats /
+New Skills buttons (`FUN_004a6a70` or `FUN_004a6b30`, then `FUN_004a6da0`
+or `FUN_004a6e60`), so the text goes over them; the kept hover texts
+(`FUN_00503000`) come later still. d2d: `Hud::globe_texts`, drawn by
+`draw_globe_texts` after the level buttons and the mini-panel.
 
 **Durability alerts** (`FUN_00497fe0`, from `FUN_00456ee0` at 0x456f89
 while UI 1, 0xc and 0xe are shut, before the automap `FUN_0045ad60`).

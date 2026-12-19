@@ -43,6 +43,7 @@
 #include <cstdlib>
 #include <filesystem>
 #include <functional>
+#include <iterator>
 #include <span>
 #include <string>
 #include <string_view>
@@ -549,10 +550,10 @@ void draw_hud(std::vector<std::uint8_t>& framebuffer, const Scene& scene, const 
     // An open FUN_004a2a80 panel's layout (FUN_004a5060) sets font 13 but
     // puts back the one SetFont returned (0x4a5075 saves it, 0x4a511e
     // restores it), so it leaves font16 in place.
-    auto globe_text = [&](int centre, const std::string& text) {
-        const int text_y = height - 0x5f - int(scene.font.sheet().frame(0, 0).height) + 1;
-        scene.font.draw(framebuffer, kScreenWidth, kScreenHeight, pal, centre - scene.font.measure(text) / 2, text_y, text);
-    };
+    // FUN_00456ee0 calls FUN_00498120 after the New Stats / New Skills buttons (FUN_004a6a70 / 6b30,
+    // FUN_004a6da0 / 6e60), so with hud.globe_texts the text waits for the frame to draw it over them.
+    std::vector<GlobeText> globes;
+    auto globe_text = [&](int centre, std::string text) { globes.push_back({ centre, std::move(text) }); };
     if (hud.life_text || over(0x1e, height - 0x4b, 0x6e, height - 0xf)) {
         auto life = life_shown >> 8;
         if (life_shown > 0 && life < 1) life = 1;
@@ -560,6 +561,16 @@ void draw_hud(std::vector<std::uint8_t>& framebuffer, const Scene& scene, const 
     }
     if (hud.mana_text || over(width - 0x6f, height - 0x4b, width - 0x1f, height - 0xf))
         globe_text(width - 0x50, game::d2_format(str(0x1046), { mana_shown >> 8, stats.values[kMaxMana] >> 8 }));
+    if (hud.globe_texts) hud.globe_texts->insert(hud.globe_texts->end(), std::make_move_iterator(globes.begin()), std::make_move_iterator(globes.end()));
+    else draw_globe_texts(framebuffer, scene, globes);
+}
+
+void draw_globe_texts(std::vector<std::uint8_t>& framebuffer, const Scene& scene, const std::vector<GlobeText>& texts) {
+    const auto& pal = scene.act_pal.entries().empty() ? scene.pal : scene.act_pal;
+    for (const auto& globe : texts) {
+        const int text_y = int(kScreenHeight) - 0x5f - int(scene.font.sheet().frame(0, 0).height) + 1;
+        scene.font.draw(framebuffer, kScreenWidth, kScreenHeight, pal, globe.centre - scene.font.measure(globe.text) / 2, text_y, globe.text);
+    }
 }
 
 void draw_hud_hovers(std::vector<std::uint8_t>& framebuffer, const Scene& scene, const std::vector<HudHover>& hovers) {
