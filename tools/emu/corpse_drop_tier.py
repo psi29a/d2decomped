@@ -29,6 +29,8 @@ import unicorn.x86_const as uc
 
 import emu
 
+# gaps-runs: 005a6600 005a8000
+
 GAME_SHA256 = "631066c1649c4ea9ffe48bf97e24c00bca1f7a6759c21150f1a79982589adaaf"
 MUTATIONS = ("no-selector-branch", "wrong-word-offset", "gate-skips-one", "owner-ignored", "wrapper-reads-second",
              "flag-not-one", "tier-byte-wrong", "fatal-196-as-194")
