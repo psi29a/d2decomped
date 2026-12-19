@@ -129,6 +129,7 @@ struct Fight {
         struct BossAura { int skill = -1, level = 0, monster_level = 0; std::uint32_t until = 0; };
         BossAura boss_aura;
         BossAura conviction;               // a boss's Conviction list on the player (state conviction), put the same way: its foe's cuts
+        BossAura merc_conviction;          // the same on its merc
         // The player's one-shot overlays: its casts' and a monster's skill's
         // (Cry Help's srvoverlay, FUN_00621e40); the merc's and pets' are
         // their Monster::one_shots.
@@ -229,6 +230,11 @@ struct Fight {
             std::array<int, 4> res{};                  // fire, lightning, cold, poison
             int thorns = 0, fire_lo = 0, fire_hi = 0, speed_pct = 0;
             int slow = 0;                              // item_slow (Clay Golem's aurastat): its damagedinmelee event (FUN_005c6760) slows the striker
+            // Its speeds as made, before its buffs': MonProp's and its gear's IAS / FCR / FHR, its weapon's stat 68.
+            d2d::rules::MonProps made_props;
+            int made_attack_rate = 0;
+            std::vector<d2d::d2s::Item> gear;          // its MonEquip items (FUN_005d6b60), worn
+            BossAura conviction;                       // a boss's Conviction list on it (Hero::conviction)
             // Its A1 before damagepercent and to-hit before item_tohit_percent,
             // those percents, and its summoning skill's damage and to-hit in its
             // swings (a SkillDamage row's: pet_skill_damage) as they stand now.
@@ -246,7 +252,7 @@ struct Fight {
             bool unlisted = false;                     // in no PetType list (an item's reanimate): no cap, left behind by a warp
             int variant = 0;                           // a skeletal mage's element (its +0xf, FUN_005ce0b0)
             bool untargetable = false;                 // unit +0xc4 bit 2 cleared (FUN_005c6910 0x5c6a06: Raven)
-            bool idle = false, mirror = false;         // Decoy stands; a Shadow Warrior swings the owner's blow
+            bool idle = false, mirror = false;         // Decoy stands; a Shadow (do 49)
             bool chase = false;                        // walking at its target (FUN_005ded40)
             bool to_owner = false;                     // walking at its owner (PetFollow)
             std::array<int, 3> ctrl{};                 // its AI control's +0x14 / +0x18 / +0x1c (rules::PetBrain)
@@ -372,6 +378,7 @@ struct Fight {
         // GH, DT), mode_until, struck, its seed (+0x20, the think's rolls),
         // next_act (its next think), move_pct (a move's pace).
         d2d::rules::MercStats merc_st;
+        std::int64_t merc_mana = 0;   // its stat 8 (256ths): its leech (merc_mana_back), a drain, its Redemption
         int   merc_target = -1;
         bool  merc_chase = false;
         // Its hireling skills (Skills.txt ids, levels: rules::merc_skill_levels),
@@ -427,6 +434,10 @@ struct Fight {
         double merc_poison_rate = 0, merc_poison_acc = 0;  // the merc's poison (FUN_0057ac50, as the player's): life per ms, its fraction
         std::uint32_t merc_poison_until = 0;
         std::vector<PotionState> merc_potion_states;   // the merc's, one per state (merc_drinks)
+        // The merc's own states from its gear's casts (merc_add_state: Venom, Fade, Blaze, Enchant), and the subtile it
+        // stood in at the last Blaze check (blaze_subtile's).
+        std::vector<SelfState> merc_self_states;
+        std::pair<int, int> merc_blaze_subtile{ -1, -1 };
         double regen_acc_life = 0, regen_acc_mana = 0;
         d2d::rules::LifeSent life_sent;                // the server's life update: what the client last heard (the globes' preview)
         bool portal_due = false;                       // Town Portal's action frame came
@@ -742,6 +753,9 @@ struct Fight {
     // lightning, Poison Dagger's poison). Stun is elsewhere.
     void skill_element(d2d::rules::Fighter& fighter, const d2d::rules::Skill& skill);
     void add_state(const d2d::rules::Skill& skill, int lvl, std::uint32_t until);
+    // A state an item's cast puts on the merc, the player's own add_state's rules; false for a kind d2d's merc can't hold.
+    bool merc_add_state(const d2d::rules::Skill& skill, int lvl, std::uint32_t now_ms);
+    void merc_blaze(std::uint32_t now_ms);
     void self_state(const d2d::rules::Skill& skill, std::uint32_t now_ms);
     // Werewolf / Werebear's shift back.
     bool shift_back(const d2d::rules::Skill& skill);
@@ -914,14 +928,20 @@ struct Fight {
     struct MercGear {
         d2d::rules::StatSum sum{}, weapon_sum{};
         const d2d::d2s::Item *weapon = nullptr, *shield = nullptr;
-        std::int64_t item_def = 0, per_level = 0, life_per_level = 0;
+        std::int64_t item_def = 0, per_level = 0, life_per_level = 0, mana_per_level = 0;
     };
     [[nodiscard]] MercGear merc_gear(const Hero& hero) const;   // any player's merc (a party member's FHR)
+    // A monster unit's worn `items` at its `unit_level`: every one, or of the hands' weapons only `swinging` (one), or none.
+    enum class Hands { both, one, none };
+    [[nodiscard]] MercGear worn_gear(const std::vector<d2d::d2s::Item>& items, int unit_level, Hands hands = Hands::both, const d2d::d2s::Item* swinging = nullptr) const;
     [[nodiscard]] MercGear merc_gear() const { return merc_gear(*actor); }
     // The merc's curse's, potions' and friendly auras' stats into `sum`.
     void merc_state_stats(d2d::rules::StatSum& sum) const;
     // Its maximum life with its gear.
     [[nodiscard]] int merc_max_life() const;
+    // Its maximum mana with its gear (256ths), and its mana leech's points onto its mana, up to that.
+    [[nodiscard]] std::int64_t merc_max_mana() const;
+    void merc_mana_back(int points);
     // The Act 1 merc's shot (RogueMissile, do 110) at `skill_lvl`, with its gear's stats 157 / 158: the Missiles row and
     // the level it's made at; null with no row.
     struct MercShot { const GameData::MissileInfo* info = nullptr; int level = 0; };
@@ -1029,6 +1049,8 @@ struct Fight {
     void burn(std::size_t monster_index, const d2d::rules::MissileDamage& damage, std::uint32_t now_ms, Missile& missile);
     void burn_roll(std::size_t monster_index, int etype, int roll, std::uint32_t now_ms, bool soft);
     [[nodiscard]] std::array<int, 4> pierce() const;
+    // A missile's: its owner unit's pierce (the merc's gear, a Shadow's, none for another pet), else the player's.
+    [[nodiscard]] std::array<int, 4> missile_pierce(const Missile& missile) const;
     // A skill's missile reaching monster i.
     bool skill_missile_hits(Missile& missile, std::size_t monster_index, std::uint32_t now_ms);
     // A missile with no skill on monster i: the merc's plain arrow, its bow's
@@ -1045,6 +1067,8 @@ struct Fight {
     // A blow's freeze length on monster i: its chill goes on the blow; stand() then stands it for the freeze,
     // after the blow lands.
     [[nodiscard]] d2d::rules::Freeze freeze_on(std::size_t monster_index, const d2d::rules::Target& target, d2d::rules::Blow& blow, int freeze);
+    // The same with the striker's cold pierce (a missile's owner's: missile_pierce).
+    [[nodiscard]] d2d::rules::Freeze freeze_on(std::size_t monster_index, const d2d::rules::Target& target, d2d::rules::Blow& blow, int freeze, int cold_pierce);
     void stand(std::size_t monster_index, const d2d::rules::Freeze& frozen, std::uint32_t now_ms);
     // Every monster within r subtiles of (x, y) takes the missile's damage, then every player the owner is
     // hostile to; `one_roll`: from one roll for all of them (hit functions 1 and 13).
@@ -1067,6 +1091,8 @@ struct Fight {
     // Hero::gear_aura_events[index]'s pulse (unit event 9) and its cast.
     void gear_aura_pulse(std::size_t index, std::uint32_t now_ms);
     void gear_aura_cast(const d2d::rules::Skill& skill, int lvl, bool merc, std::uint32_t now_ms);
+    // Redemption's pulse (do 82) from the player or its merc: a corpse in reach may give the caster life and mana.
+    void redemption_pulse(const d2d::rules::Skill& skill, int lvl, bool merc);
     // When an aura pulsing now (at level `lvl`) pulses next, ms (FUN_0056cda0).
     [[nodiscard]] std::uint32_t aura_due(const d2d::rules::Skill& skill, int lvl, std::uint32_t now_ms) {
         return std::uint32_t(d2d::rules::aura_next_frame(int(now_ms / 40), calc(skill, skill.perdelay_calc, lvl))) * 40;
@@ -1112,9 +1138,16 @@ struct Fight {
     void blade_sentinel(const d2d::rules::Skill& skill, int lvl, float from_x, float from_y, float to_x, float to_y, int caster_level, std::uint32_t now_ms);
     void pet_blade(Pet& pet, std::uint32_t now_ms);   // its think's blade, riding it (do 20)
     [[nodiscard]] static int pet_buff_stat(const Pet& pet, int stat) { const auto found = pet.buff_stats.find(stat); return found == pet.buff_stats.end() ? 0 : found->second; }
+    // Its IAS, FCR, FHR and stats 68 / 69 on its monster: as made, then its buffs' (its mode rates read them).
+    static void pet_speeds(Pet& pet);
     void pet_buffs(Pet& pet);
     // A Shadow's: the owner's fighter with its own damagepercent (a curse's) in.
     [[nodiscard]] static d2d::rules::Fighter shadow_fighter(const Pet& pet, d2d::rules::Fighter fighter);
+    // A Shadow's own blow record: its MonEquip gear at its level (a kick's with no weapon), as any monster unit's.
+    [[nodiscard]] d2d::rules::Fighter shadow_gear_fighter(const Pet& pet, bool kick) const;
+    // The blow record of a friendly missile's owner: the merc's, a Shadow's own, else the player's.
+    [[nodiscard]] d2d::rules::Fighter missile_owner_fighter(const Missile& missile) const;
+    [[nodiscard]] const Pet* missile_pet(const Missile& missile) const;   // the pet that made it (Missile::pet, a Shadow's striker)
     [[nodiscard]] d2d::rules::Fighter pet_swing(const Pet& pet) const;   // its own A1 blow, a curse's damagepercent in
     void blade_shield(const d2d::rules::Skill& skill, int lvl, float x, float y, const d2d::rules::Fighter& fighter, bool by_player, int striker, d2d::rules::Rng& seed,
                       std::uint32_t now_ms);
@@ -1319,8 +1352,9 @@ struct Fight {
     void get_hit_casts(const d2d::rules::StruckBlow& blow, bool merc, std::uint32_t now_ms);
     // A monster's record on the player with a life or mana drain heals its striker (FUN_0057c420).
     void drain_heal(const d2d::rules::StruckBlow& blow, DrainPreview& preview);
-    // The same on a merc or a pet, which keep no mana or stamina: the life drain of the physical, at most `target_life`.
-    void unit_drain_heal(const d2d::rules::StruckBlow& blow, std::int64_t target_life);
+    // The same on a merc or a pet, which keep no stamina: the life drain of the physical, at most `target_life`, and the
+    // mana drain of `target_mana` (the merc's; a pet has none), which it drains.
+    void unit_drain_heal(const d2d::rules::StruckBlow& blow, std::int64_t target_life, std::int64_t* target_mana = nullptr);
     // The pet foes from `pet_foes` on (Foe::pet) back on their pets by id after pets_turn dropped or moved some:
     // each one's seed its own pet's, one gone not alive.
     static void rebind_pet_foes(std::span<Foe> pet_foes, std::vector<Pet>& pets);

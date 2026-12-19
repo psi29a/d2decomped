@@ -168,6 +168,50 @@ auto Fight::add_state(const d2d::rules::Skill& skill, int lvl, std::uint32_t unt
         actor->self_states.push_back({ skill.id, lvl, until, actor->next_effect_instance() });
     }
 
+// FUN_005c9480 (do 18), FUN_005c9c10 (do 23) and do 25 on the merc, the caster an item's cast (FUN_0056f7f0 with the
+// merc in ECX): its aurastate for auralen frames at the merc's level, the same skill or another of its States.txt
+// group replaced (FUN_0056c740), its aurastats on its stats (merc_state_stats), Blaze's fire where it walks
+// (merc_blaze). A row with an aura event (the armors' absorbs and bolts, Energy Shield) isn't taken: d2d's merc
+// keeps no event hooks.
+auto Fight::merc_add_state(const d2d::rules::Skill& skill, int lvl, std::uint32_t now_ms) -> bool {
+        if (!actor->merc || lvl < 1) return false;
+        if (skill.srvdofunc != ServerDoFunction::kSelfState && skill.srvdofunc != ServerDoFunction::kSelfStateWithMissile
+            && skill.srvdofunc != ServerDoFunction::kEnchant) return false;
+        if (std::ranges::any_of(skill.aura_event, [](const std::string& event) { return !event.empty(); })) return false;
+        const int len = d2d::rules::eval_calc(game_data->skills, skill.auralen, merc_calc_env(), skill.id, lvl);
+        const std::uint32_t until = len > 0 ? now_ms + std::uint32_t(len) * 40 : ~0u;
+        const int group = state_group(skill.aurastate);
+        std::erase_if(actor->merc_self_states, [&](const SelfState& state) {
+            const auto* other = game_data->skills.get(state.skill);
+            return state.skill == skill.id || (group != 0 && other && other->aurastate != skill.aurastate && state_group(other->aurastate) == group);
+        });
+        actor->merc_self_states.push_back({ skill.id, lvl, until, actor->next_effect_instance() });
+        return true;
+    }
+
+// FUN_005c9d90 on the merc: under state blaze, its srvmissilea at the merc's subtile on a frame its path entered a new
+// one, the merc's own (its level, no synergies).
+auto Fight::merc_blaze(std::uint32_t now_ms) -> void {
+        if (!actor->merc) return;
+        const auto& unit = actor->merc->unit;
+        const int at_x = int(std::floor(unit.x * 5)), at_y = int(std::floor(unit.y * 5));
+        const bool new_subtile = std::pair{ at_x, at_y } != actor->merc_blaze_subtile;
+        actor->merc_blaze_subtile = { at_x, at_y };
+        if (!new_subtile || !unit.walking || !actor->merc->alive()) return;
+        const auto blaze = std::ranges::find_if(actor->merc_self_states, [&](const SelfState& state) {
+            const auto* row = game_data->skills.get(state.skill);
+            return row && row->aurastate == "blaze" && now_ms < state.until;
+        });
+        if (blaze == actor->merc_self_states.end()) return;
+        const auto* skill = game_data->skills.get(blaze->skill);
+        const auto found = game_data->missiles.find(skill->srvmissilea);
+        if (found == game_data->missiles.end()) return;
+        casting_merc = true;
+        launch(found->second, *skill, blaze->level, (float(at_x) + 0.5f) / 5, (float(at_y) + 0.5f) / 5, 0, 0,
+               found->second.range + found->second.lev_range * blaze->level, now_ms);
+        casting_merc = false;
+    }
+
 // A state's States.txt group (+0x1e), 0 none (FUN_0056c740's test).
 auto Fight::state_group(const std::string& aurastate) const -> int {
         const auto info = game_data->states.find(aurastate);
@@ -498,6 +542,7 @@ auto Fight::buff_tick(std::uint32_t now_ms) -> void {
                 launch(found->second, *skill, blaze->level, (float(at_x) + 0.5f) / 5, (float(at_y) + 0.5f) / 5, 0, 0,
                        found->second.range + found->second.lev_range * blaze->level, now_ms);
         }
+        merc_blaze(now_ms);
         // Armageddon / Hurricane (do 124, FUN_005c8190: the state and its
         // timer event, FUN_005417d0(5, ...) at Param4 frames, FUN_004efc80
         // reading Skills +0x154). The event runs the state's srvactivefunc

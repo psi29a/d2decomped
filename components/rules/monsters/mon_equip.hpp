@@ -59,6 +59,10 @@ std::vector<MonGear> monster_gear(std::span<const MonEquipRow> rows, int first, 
 // summoning skill's calc2 when it isn't 0 (the Valkyrie's), else
 // min(max(3 x its level, 1), the owner's level).
 int summon_gear_level(int calc2, int skill_level, int owner_level);
+// A Shadow's (do 49, FUN_005d6e70 0x5d6f81..0x5d6fb7): its skill's Param1 +
+// (level - 1) x Param2 (FUN_004efcb0, 0 below level 1), 1 at least, and
+// FUN_00611830(0)'s max level when it's that or more.
+int shadow_gear_level(int param1, int param2, int skill_level, int max_level);
 
 // What worn gear does to a monster: its items' stat lists join the unit's,
 // as a hireling's do (merc-ai.md "Its gear"). `sum`: the items' props but
@@ -66,10 +70,12 @@ int summon_gear_level(int calc2, int skill_level, int owner_level);
 // `defense`: their own defence after their enhanced defence (stat 31);
 // the weapon in a hand (FUN_00535bc0 finds a monster's in its inventory)
 // and its own damage after its enhanced damage (op 13 stats 17 / 18 only
-// touch the item they're on), two-handed (Items +0x11c, FUN_006289c0).
+// touch the item they're on), two-handed (Items +0x11c, FUN_006289c0), and
+// its Weapons.txt speed: its stat 68 is minus that (FUN_00557ab0 0x557d58).
 struct GearSum {
     StatSum sum{};
     std::int64_t defense = 0, min = 0, max = 0;
+    int speed = 0;
     bool weapon = false, two_handed = false;
 };
 GearSum gear_sum(const Tables& tables, std::span<const d2d::d2s::Item> items);

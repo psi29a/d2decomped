@@ -1026,7 +1026,7 @@ copy handed to `make_fighter`, while leaving the actual summed stats intact.
 `tools/emu/venom_length.py --mutation-check` checks the original branch and
 record write; `test_venom_state` checks the loaded Venom row through d2d.
 A Shadow's Venom (its `Pet::buffs`) goes through the same branch:
-`Fight::shadow_fighter` joins its stats 57 / 58 to the owner's copied gear
+`Fight::shadow_fighter` joins its stats 57 / 58 to its gear's
 poison and runs the whole over its stat 101 (`test_shadow_venom`), its kick
 included.
 
@@ -1630,7 +1630,12 @@ hooked: `tools/emu/skills_combat_helpers.py`. No d2d comparison.
   set their whole physical damage. d2d: `rules::gear_sum` /
   `gear_damage`; a made monster's items are made from `Spawn::gear`'s
   seeds in `spawn_monsters` (before a boss's mods scale them), a pet's in
-  `Fight::summon_one` (`test_valkyrie_gear`).
+  `Fight::summon_one` (`test_valkyrie_gear`). Its speeds too: the items'
+  IAS, FCR and FHR (93, 105, 99) and the weapon's stat 68, minus its
+  Weapons.txt speed (`FUN_00557ab0` 0x557d58), are the unit's, which
+  `FUN_00623f50` rates its modes by (`FUN_00621740` on 93 / 105 / 99,
+  stat 68 in an attack). d2d: `Pet::made_props` / `made_attack_rate`,
+  then `Fight::pet_speeds` adds its buffs' each turn.
 - **Its gear never drops.** MonItemPercent.txt is loaded
   (`FUN_00654f20` into `0x96d484`) but nothing reads TreasureClassPercent:
   `0x96d484` is read only by the loader, its free (`FUN_00654fc0`) and
@@ -1906,7 +1911,12 @@ at row 10, two rows on (`Fight::press_open`, `inferno_client_start`).
 - FUN_005c7520 holds a third FUN_005c49e0 call (0x5c7653, forced max(calc2,
   1)) but nothing calls or points at it: dead, not a missed caller.
 - Do 49 (**FUN_005d6e70**, Shadow Warrior / Master): the owner's level
-  (stat 12), skills (FUN_005d6cf0) and look; gear by FUN_005d6b60.
+  (stat 12), skills (FUN_005d6cf0) and look; gear by FUN_005d6b60 at item
+  level Param1 + (level - 1) x Param2 (FUN_004efcb0, 0x5d6f81), 1 at least,
+  FUN_00611830(0)'s 99 at most, and the skill level for the rows. The
+  Warrior's rows: a Cestus and Blade Talons (quality 4), the torso and head
+  "    ": an item of the owner's code there (FUN_00628590), made new.
+  d2d: `Fight::summon_one` keeps it as `Pet::gear` (`test_shadow_gear`).
 - Do 114 / 119 (FUN_005c6910 / FUN_005c7390): FUN_005c49e0 with max(calc2,
   1) as the forced level (0x5c6a29, 0x5c74c9), then FUN_005c4470.
 - Built: `Fight::summon_one` (the stats, sumskills: a missile it shoots or
@@ -3026,8 +3036,9 @@ Cited from the decompile (no oracle run); re-check with
   above 0 re-arms its own event, which goes on pulsing; a level gained
   (FUN_0055f500: each item off, then on) re-arms each. d2d: one
   `Hero::GearAuraEvent` an item (`Fight::gear_aura_changed`,
-  `gear_auras_relinked`). Not ported: a merc's Redemption (Phoenix) has
-  no corpse walk, and a merc's level-up relink.
+  `gear_auras_relinked`). A merc's level-up relinks nothing (FUN_00572840
+  calls no relink). A merc's Redemption (Phoenix) walks the corpses from the
+  merc on its seed, its life and mana up (`Fight::redemption_pulse`).
 - **An enemy aura's mana** (FUN_005cf3a0, do 66; FUN_005d0e90, do 82, the
   same): the cost is FUN_00644b10 (Sanctuary's: mana 1, manashift 8, one
   point; every other do 65 / 66 / 81 / 82 aura costs 0). The party's list

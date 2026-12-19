@@ -116,7 +116,7 @@ d2d: `rules::kElManaDrain` and its kin, `monster_blow`, `rules::drain_hit`,
 `Fight::drain_heal`, `Fight::unit_drain_heal`, `StruckBlow::mana_found`. Oracles:
 `tools/emu/monster_drain.py` (FUN_0057c6c0 on made-up records,
 `tests/test_monster_drain.cpp`), `tools/emu/mana_burn.py` (`test_mana_burn`).
-Not modelled: a merc's mana (d2d keeps none), so a merc gives no mana drain.
+A merc's mana (`Hero::merc_mana`) drains as a player's (`unit_drain_heal`); a pet keeps none.
 
 **Life back: FUN_0057a980** (cited, decompile only). The twin of
 `FUN_0057aa00`, called by `FUN_0057c6c0` with record int 0x12 and by
@@ -135,7 +135,13 @@ lands on a unit under 0x36 (the call at its end), and cleared by `FUN_005544b0` 
 The merc's own leech heals through it (strike.cpp `land`), and d2d's merc never has
 0x36 (`Monster::uninterruptable`: a whirl, a leap, a nest), so the merc is never under
 0x5c there. `FUN_0057aa00`, the mana half, does the same on stat 8 up to `FUN_00625d60`
-(no dying or 0x5c test); d2d keeps no merc mana (not traced: what reads a merc's stat 8).
+(no dying or 0x5c test). A merc's stat 8: FUN_00572840 writes no stat 9, so its gear's maxmana
+(and mana per level) is its max (`Fight::merc_max_mana`); its own mana leech fills it
+(`Fight::merc_mana_back`), Redemption (FUN_005d0d70) and a monster's drain move it, and nothing else
+does (a non-player's cast costs nothing, FUN_0056bfe0; mana after kill is a player killer's,
+FUN_005c0130 0x5c0145; a healer fills a merc's life alone, FUN_00578ca0). What reads it: a friendly
+aura's passivestats on its caster (FUN_005cf010, mana over the cost: a merc's Fanaticism) and the
+enemy auras' (FUN_005cf3a0 / FUN_005d0920, mana at least the cost, which is 0).
 It is not preventheal: that is state 0x34 (`FUN_0057d810`), which the
 regen `FUN_005a6920` and the teleport mod's heal `FUN_005b11f0` test
 themselves and this function does not. d2d: `ai.cpp` `heal` caps at max
@@ -961,6 +967,11 @@ V (`tools/emu/swing_start.py`, game.exe's functions run natively, 11,270 cells o
 - d2d applies the start frame to a plain swing and to a skill whose `anim` is A1 (Power Strike, Charged Strike, Lightning Strike, Fend,
   the bow skills; `Fight::set_pmode`), as game.exe does. A skill whose `anim` is TH (a throw: d2d plays the A1 record) gets the strike rule
   only, start 0, as the game's TH mode has; its record is still d2d's A1. Jab and Impale (`anim` SQ, `start_sequence`) keep their length.
+- Two weapons average their speeds: in the attack branch, before the SQ term, a two-handed class (`FUN_006235a0`: a Barbarian
+  or Assassin player, MonStats 0x1a1 / 0x1a2) with a usable (`FUN_0062a4e0`) type-0x2d weapon in each of slots 4 and 5 adds
+  `(slot 4's stat 68 + slot 5's) / 2 - slot 4's` (`0x624251..0x62428e`; `cdq; sub; sar`: toward 0), each item's stat 68 minus its
+  speed. d2d: `rules::dual_wield_rate`, onto the player's `sias` (`test_two_hands_blow`) and a Shadow's `made_attack_rate`
+  (`test_shadow_gear`).
 - A player's attack sequence (anim SQ, mode 0x12) runs 30 points slower than a plain swing: FUN_00623f50's attack branch takes 30 off the
   percent `effective IAS + stat 68` (`0x624290..0x62429b`: unit type 0, mode 0x12, `sub esi, 0x1e`) before the clamp to 15..175, for a skill
   whose UseAttackRate is set (FUN_00621580: record +6 against the mask at `0x6ce274`) and whose seqtrans is not SC (FUN_006216e0 sends SC to the

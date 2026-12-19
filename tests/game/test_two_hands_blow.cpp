@@ -4,10 +4,12 @@
 // that weapon's stats on and the other's off): Attack (0) the right hand's, Frenzy (3) the right on
 // its odd events and the left on its even ones (the row it turns to another target on), each with
 // only its own weapon's stats. One weapon: the player's fighter. Double Throw throws one hand's
-// weapon a sequence event (FUN_005d88b0).
+// weapon a sequence event (FUN_005d88b0). The two weapons' speeds average into its attack rate
+// (FUN_00623f50 0x624251..0x62428e, rules::dual_wield_rate).
 
 #include <character.hpp>
 #include <character_store.hpp>
+#include <combat.hpp>
 #include <d2s_items.hpp>
 #include <ds1.hpp>
 #include <fight.hpp>
@@ -131,6 +133,18 @@ int main() try {
     left->props.push_back({ d2d::d2s::kMaxDamage, 0, 20 });
     fight.update_fighters(now);
     assert(world.actor->two_hands);
+    {   // Two hand axes (speed 0): nothing to average. An Axe (10) in the left: half of the two's -10, toward 0.
+        const int same = world.actor->player_combat.sias;
+        const auto code = left->code;
+        left->code = "axe";
+        fight.update_fighters(now);
+        const int hand_axe = data->rules.item_base.at(code).speed, axe = data->rules.item_base.at("axe").speed;
+        assert(hand_axe == 0 && axe == 10);
+        assert(world.actor->player_combat.sias == same + d2d::rules::dual_wield_rate(-hand_axe, -axe) && d2d::rules::dual_wield_rate(0, -10) == -5);
+        left->code = code;
+        fight.update_fighters(now);
+        assert(world.actor->player_combat.sias == same);
+    }
     const auto& right_alone = world.actor->hand_combat[0];
     const auto& left_alone = world.actor->hand_combat[1];
     assert(left_alone.phys_hi > right_alone.phys_hi && right_alone.phys_hi < world.actor->player_combat.phys_hi + 1);

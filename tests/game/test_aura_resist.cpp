@@ -19,6 +19,7 @@
 #include <algorithm>
 #include <array>
 #include <cassert>
+#include <cstdint>
 #include <cstdio>
 #include <exception>
 #include <fstream>
@@ -177,6 +178,34 @@ int main(int argc, char** argv) try {
     std::printf("two bosses' aura: levels 3 and 5 -> fire %d, both 3 -> %d\n", higher, tie);
     assert(higher == 10 && tie == 30);   // 60 - 50 (not 60 - 30 - 50), 60 - 30 (not -60 together)
     std::puts("ok: one list per aura state on a foe, the higher level's");
+
+    // A pet's list (and the merc's) is put by a boss's pulse and lasts to the frame after its next one, as a player's
+    // (Hero::conviction): out of reach the cut stays till then, and a weaker boss's pulse meanwhile is refused.
+    fight.monsters.clear();
+    hero.pets.emplace_back(golem);
+    conviction.auratarget = "conviction";                            // its list's state (FUN_005cf3a0's +0x82)
+    {
+        auto& strong = fight.monsters.emplace_back();
+        strong.type = kZombie; strong.id = 700; strong.stats.hit_points = strong.hit_points = 100; strong.mode = "NU";
+        strong.unit.x = 9; strong.unit.y = 8; strong.aura = kConviction; strong.aura_lvl = 5; strong.aura_next = 0;
+    }
+    const auto pet_fire = [&](std::uint32_t now) {
+        std::vector<Foe> one{ fight.pet_foe(hero.pets[0]) };
+        fight.monster_auras(one, now);
+        return one[0].fighter.res[0];
+    };
+    assert(pet_fire(4000) == 50);                                    // 100 - 50
+    const auto held = hero.pets[0].conviction;
+    assert(held.level == 5 && held.until == fight.monsters[0].aura_next + 40);
+    fight.monsters[0].unit.x = 60;                                   // gone out of reach (and away from the players)
+    {
+        auto& weak = fight.monsters.emplace_back();
+        weak.type = kZombie; weak.id = 701; weak.stats.hit_points = weak.hit_points = 100; weak.mode = "NU";
+        weak.unit.x = 9; weak.unit.y = 8; weak.aura = kConviction; weak.aura_lvl = 2; weak.aura_next = 0;
+    }
+    assert(pet_fire(4040) == 50 && hero.pets[0].conviction.level == 5);   // still the strong one's; the weak one's refused
+    assert(pet_fire(held.until) == (held.until >= fight.monsters[1].aura_next ? 80 : 100));
+    std::puts("ok: a pet keeps a boss's Conviction list from its pulse to the frame after the next");
     return 0;
 } catch (const std::exception& error) {
     std::printf("test_aura_resist: %s\n", error.what());

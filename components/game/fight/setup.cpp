@@ -183,6 +183,7 @@ auto Fight::new_game(int difficulty) -> void {
         actor->marks = {};
         actor->boss_aura = {};
         actor->conviction = {};
+        actor->merc_conviction = {};
         actor->chilled = 0;
         actor->stunned = 0;
         actor->slow_until = 0;
@@ -242,7 +243,8 @@ auto Fight::merc_seed() -> void {
 auto Fight::merc_joins(bool from_save) -> void {
         actor->merc_target = -1; actor->merc_chase = false;
         actor->merc_hurt = 0; actor->merc_poison_rate = actor->merc_poison_acc = 0; actor->merc_poison_until = 0; actor->merc_heal_rate = actor->merc_heal_acc = 0; actor->merc_heal_until = 0; actor->merc_potion_states = {};
-        actor->merc_growth = 0; actor->merc_aura = -1; actor->merc_skill = -1; actor->merc_seq = nullptr; actor->merc_buff = {}; actor->merc_cry = {}; actor->leap.reset(); actor->knock.reset();
+        actor->merc_self_states = {}; actor->merc_blaze_subtile = { -1, -1 }; actor->merc_conviction = {};   // a new unit: no boss's list
+        actor->merc_growth = 0; actor->merc_mana = 0; actor->merc_aura = -1; actor->merc_skill = -1; actor->merc_seq = nullptr; actor->merc_buff = {}; actor->merc_cry = {}; actor->leap.reset(); actor->knock.reset();
         merc_level_stats();
         if (!actor->merc) return;
         // A monster unit (FUN_005774f0 -> FUN_00555230): its id the next on the monster counter (FUN_00552ee0).

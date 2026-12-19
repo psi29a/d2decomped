@@ -627,14 +627,27 @@ auto Fight::owner_seed(const Missile& missile) -> d2d::rules::Rng& {
         return actor->seed;
     }
 
+// FUN_0064b860 and FUN_005adf10 read the missile's owner unit's stats (FUN_00552fd0): the merc's, a Shadow's (its
+// gear, shadow_gear_fighter, with its buffs), another pet's (its to-hit alone: no gear), the player's.
+auto Fight::missile_owner_fighter(const Missile& missile) const -> d2d::rules::Fighter {
+        if (missile.by_merc) return merc_fighter();
+        if (const Pet* pet = missile_pet(missile))
+            return pet->mirror ? shadow_fighter(*pet, shadow_gear_fighter(*pet, false)) : d2d::rules::simple_fighter(0, 0, pet->monster.stats.to_hit);
+        return actor->player_combat;
+    }
+
+auto Fight::missile_pet(const Missile& missile) const -> const Pet* {
+        const int pet_id = missile.by_merc ? -1 : missile.pet >= 0 ? missile.pet : missile.striker;
+        if (pet_id < 0) return nullptr;
+        const auto pet = std::ranges::find_if(actor->pets, [&](const Pet& held) { return held.monster.id == pet_id; });
+        return pet == actor->pets.end() ? nullptr : &*pet;
+    }
+
 auto Fight::seed_made(Missile& missile) -> void {
         if (!missile.seed && !missile.visual_only) missile.seed = d2d::rules::Rng{ spawning.game.next() };
         if (missile.crit || !missile.friendly || missile.visual_only || !missile.info || missile.info->src_damage <= 0) return;
-        // A Shadow's carries the owner's gear (shadow_fighter), another summon's none of these stats: its draw still comes.
-        const bool summon = missile.striker >= 0 && !missile.by_merc;
-        const auto shadow = std::ranges::find_if(actor->pets, [&](const Pet& pet) { return summon && pet.monster.id == missile.striker; });
-        const bool mirror = shadow != actor->pets.end() && shadow->mirror;
-        const auto fighter = missile.by_merc ? merc_fighter() : !summon || mirror ? actor->player_combat : d2d::rules::Fighter{};
+        // Another summon's carries none of these stats: its draw still comes.
+        const auto fighter = missile_owner_fighter(missile);
         missile.crit = d2d::rules::missile_crit(owner_seed(missile), fighter.critical, fighter.deadly, fighter.mastery_crit);
     }
 
@@ -1255,6 +1268,19 @@ auto Fight::burn_roll(std::size_t monster_index, int etype, int roll, std::uint3
 
 auto Fight::pierce() const -> std::array<int, 4> { return { int(actor->psum[d2d::d2s::kPassiveFirePierce]), int(actor->psum[d2d::d2s::kPassiveLightningPierce]), int(actor->psum[d2d::d2s::kPassiveColdPierce]), int(actor->psum[d2d::d2s::kPassivePoisonPierce]) }; }
 
+// FUN_005ad730 hands FUN_0057c6c0 / FUN_0057cee0 the missile's owner (FUN_00552fd0, EDX 0x5ad8bc / 0x5ad8cb) as the
+// attacker, whose stats 333..336 FUN_0057be00 takes off the resistance: the unit that made it, a pet's shot its pet.
+auto Fight::missile_pierce(const Missile& missile) const -> std::array<int, 4> {
+        using namespace d2d::d2s;
+        const auto pierce_of = [](const d2d::rules::StatSum& sum) {
+            return std::array<int, 4>{ int(sum[kPassiveFirePierce]), int(sum[kPassiveLightningPierce]), int(sum[kPassiveColdPierce]), int(sum[kPassivePoisonPierce]) };
+        };
+        if (missile.by_merc) return pierce_of(merc_gear().sum);
+        const Pet* pet = missile_pet(missile);
+        if (!pet) return pierce();
+        return pet->mirror ? pierce_of(worn_gear(pet->gear, pet->monster.stats.level).sum) : std::array<int, 4>{};
+    }
+
 // A skill's missile reaching monster i (FUN_0064b860's record): with a
 // weapon share (the skill's SrcDam, or a row with no Skill its
 // SrcDamage) the weapon's blow at that share; only a ToHit row rolls
@@ -1539,7 +1565,7 @@ auto Fight::missile_on_player(Missile& missile, Hero& struck, std::uint32_t now_
             d2d::rules::MissileFunction function;
             int freeze = lengths.freeze;
             blow = missile_hit_blow(missile, target, struck.seed, freeze, roll, direct, function, lengths);
-            if (blow.hit) blow.chill_ticks = std::max(blow.chill_ticks, d2d::rules::struck_cold_length(freeze, target, pierce()[2]));   // a player's freeze chills (FUN_0057b230)
+            if (blow.hit) blow.chill_ticks = std::max(blow.chill_ticks, d2d::rules::struck_cold_length(freeze, target, missile_pierce(missile)[2]));   // a player's freeze chills (FUN_0057b230)
         } else {
             auto& own_seed = missile_seed(missile, spawning.game);
             d2d::rules::Swing flight{ .srcdam = missile.info->src_damage };
@@ -1563,8 +1589,10 @@ auto Fight::missile_on_player(Missile& missile, Hero& struck, std::uint32_t now_
         // The merc's: its leech heals it alone (FUN_0057a980 on the striker, as land's merc path), none for the player.
         d2d::rules::Blow merc_shot = blow;
         merc_shot.life = merc_shot.mana = 0;
-        if (land_on_player(struck, merc_shot) && blow.life > 0 && actor->merc && actor->merc->alive())
+        if (!land_on_player(struck, merc_shot)) return;
+        if (blow.life > 0 && actor->merc && actor->merc->alive())
             actor->merc->set_life_fine(int(std::min<std::int64_t>(std::int64_t(merc_max_life()) << 8, std::int64_t(actor->merc->life_fine()) + blow.life)));
+        merc_mana_back(blow.mana);
     }
 
 // A missile's hit on a monster (FUN_0064b860's record, FUN_005a89a0's hit): its swing
@@ -1578,9 +1606,10 @@ auto Fight::missile_hit_blow(Missile& missile, const d2d::rules::Target& target,
         const auto* skill = game_data->skills.get(missile.skill);
         // A merc's skill missile (Fire Arrow): its weapon, attack rating and
         // level; its skill's calcs see no synergies (mercs have none).
-        const int clvl = missile.by_merc ? actor->merc_st.level : int(actor->character.stats.get(d2d::d2s::kLevel));
-        const auto merc = missile.by_merc ? merc_fighter() : d2d::rules::Fighter{};
-        const auto fighter = missile_owner_event_fighter(missile.by_merc ? merc : actor->player_combat, missile.target_id);
+        const Pet* shooter = missile_pet(missile);
+        const int clvl = missile.by_merc ? actor->merc_st.level : shooter ? shooter->monster.stats.level : int(actor->character.stats.get(d2d::d2s::kLevel));
+        // A pet's missile (a Shadow's Blade Fury, a Hydra's) its own unit's (missile_owner_fighter).
+        const auto fighter = missile_owner_event_fighter(missile_owner_fighter(missile), missile.target_id);
         const d2d::rules::CalcEnv env = missile.by_merc ? merc_calc_env() : calc_env();
         const auto* hurts_by = damage_skill(missile);
         auto damage = missile.fixed >= 0 ? d2d::rules::MissileDamage{ .etype = missile.info->etype < 0 ? 0 : missile.info->etype, .elo = missile.fixed, .ehi = missile.fixed }
@@ -1638,7 +1667,7 @@ auto Fight::missile_hit_blow(Missile& missile, const d2d::rules::Target& target,
                 swing.element = damage;
                 damage.etype = -1;
             }
-            swing.pierce = pierce();
+            swing.pierce = missile_pierce(missile);
             swing.shared = roll;
             swing.function = function;
             swing.sure_hit = !missile.info->to_hit;
@@ -1652,8 +1681,9 @@ auto Fight::missile_hit_blow(Missile& missile, const d2d::rules::Target& target,
         // The record's bypass flags (FUN_0064b860 sets them on its SrcDamage path, 0x64bcbb..) take its every
         // field in FUN_0057c1e0, the skill's elements as the weapon's.
         const d2d::rules::Target resisting = damage.srcdam > 0 ? d2d::rules::bypassed(target, fighter.bypass) : target;
-        if (blow.hit) blow = d2d::rules::missile_blow(damage, resisting, pierce(), own_seed, blow, roll);
-        d2d::rules::record_lengths(blow, lengths.chill, lengths.stun, resisting, pierce()[2]);
+        const auto owners_pierce = missile_pierce(missile);
+        if (blow.hit) blow = d2d::rules::missile_blow(damage, resisting, owners_pierce, own_seed, blow, roll);
+        d2d::rules::record_lengths(blow, lengths.chill, lengths.stun, resisting, owners_pierce[2]);
         blow.hit_class = missile.info->hit_class | skill->hit_class;
         return blow;
     }
@@ -1683,7 +1713,7 @@ auto Fight::strike(Missile& missile, std::size_t monster_index, std::uint32_t no
                 blow.knockback = d2d::rules::missile_knock(chance, own_seed) || blow.knockback;
             }
         }
-        const auto frozen = freeze_on(monster_index, target, blow, std::max(freeze, blow.freeze_ticks));
+        const auto frozen = freeze_on(monster_index, target, blow, std::max(freeze, blow.freeze_ticks), missile_pierce(missile)[2]);
         land(monster_index, blow, true, now_ms, missile.striker >= 0 ? missile.striker : missile.by_merc ? merc_foe_id() : player_foe_id());
         if (missile.striker < 0) monster_return_fire(monster_index, missile, missile.by_merc, now_ms);
         stand(monster_index, frozen, now_ms);
@@ -1693,12 +1723,16 @@ auto Fight::strike(Missile& missile, std::size_t monster_index, std::uint32_t no
 // rules::monster_freeze): its chill goes on the blow; stand() then
 // stands it for the freeze, after the blow lands.
 auto Fight::freeze_on(std::size_t monster_index, const d2d::rules::Target& target, d2d::rules::Blow& blow, int freeze) -> d2d::rules::Freeze {
+        return freeze_on(monster_index, target, blow, freeze, pierce()[2]);
+    }
+
+auto Fight::freeze_on(std::size_t monster_index, const d2d::rules::Target& target, d2d::rules::Blow& blow, int freeze, int cold_pierce) -> d2d::rules::Freeze {
         d2d::rules::Freeze frozen;
         // State 0x36 (uninterruptable) takes no freeze and no chill for it (FUN_0057b230's first test).
         if (const auto& struck = monsters[monster_index]; blow.hit && freeze > 0 && struck.type >= 0 && !struck.uninterruptable()) {
             const auto& struck_type = game_data->monsters.types[std::size_t(struck.type)];
             const bool special = struck_type.boss_column || (struck.boss != d2d::rules::Boss::none && struck.boss != d2d::rules::Boss::minion);
-            frozen = d2d::rules::monster_freeze(freeze, target, pierce()[2], special, struck_type.diff[std::size_t(struck.difficulty)].cold_effect,
+            frozen = d2d::rules::monster_freeze(freeze, target, cold_pierce, special, struck_type.diff[std::size_t(struck.difficulty)].cold_effect,
                                                 game_data->freeze_divisor[std::size_t(struck.difficulty)]);
             blow.chill_ticks = std::max(blow.chill_ticks, frozen.chill_ticks);
         }
@@ -2076,31 +2110,8 @@ auto Fight::player_aura_pulse(const d2d::rules::Skill& skill_row, int lvl, std::
             prayer_pulse(*skill, lvl, env, actor->player.x, actor->player.y, true);
             return;
         }
-        // Redemption (do 82, FUN_005d0e90 -> FUN_0056b7e0 -> FUN_005d0d70):
-        // skipped in town (0x5d0fd9); FUN_0056b7e0 walks units within integer-subtile
-        // aurarange (none when radius <= 0) passing aurafilter (0x1102, 0 -> 0x583)
-        // and !no_aura (check_no_aura = 1 at 0x5d1004); FUN_005d0d70 gates on
-        // FUN_006456d0 (usable, unshattered corpse with MonStats2 corpseSel) before
-        // rolling calc1 % on caster->seed and restoring calc2 life and calc3 mana.
         if (skill->srvdofunc == ServerDoFunction::kRedemption) {
-            using namespace d2d::d2s;
-            if (in_town(level)) return;
-            const int radius = calc(*skill, skill->aurarange, lvl);
-            if (radius <= 0) return;
-            const int origin_x = actor->player.x.subtile(), origin_y = actor->player.y.subtile();
-            for (auto& monster : monsters) {
-                if (monster.type < 0 || std::size_t(monster.type) >= game_data->monsters.types.size()) continue;
-                const auto& type_info = game_data->monsters.types[std::size_t(monster.type)];
-                if (type_info.no_aura || monster.alive() || monster.mode != "DD" || !type_info.corpse_sel || monster.corpse_used || monster.shatter) continue;
-                if (!d2d::rules::area_reach(monster.unit.x.subtile() - origin_x, monster.unit.y.subtile() - origin_y, radius)
-                    || !aura_takes(*skill, monster, actor->player.x, actor->player.y, monster.align == 2)) continue;
-                if (int(actor->seed(100)) < calc(*skill, skill->calc[0], lvl)) {   // FUN_005d0d70: the caster's seed
-                    monster.corpse_used = true;
-                    const std::int64_t life = std::int64_t(calc(*skill, skill->calc[1], lvl)) << 8, mana = std::int64_t(calc(*skill, skill->calc[2], lvl)) << 8;
-                    actor->character.stats.values[kLife] = std::min(actor->character.stats.values[kMaxLife], actor->character.stats.values[kLife] + life);
-                    actor->character.stats.values[kMana] = std::min(actor->character.stats.values[kMaxMana], actor->character.stats.values[kMana] + mana);
-                }
-            }
+            redemption_pulse(*skill, lvl, false);
             return;
         }
         const std::array<int, 4> pierce{ int(actor->psum[d2d::d2s::kPassiveFirePierce]), int(actor->psum[d2d::d2s::kPassiveLightningPierce]), int(actor->psum[d2d::d2s::kPassiveColdPierce]), int(actor->psum[d2d::d2s::kPassivePoisonPierce]) };
@@ -2129,6 +2140,43 @@ auto Fight::player_aura_pulse(const d2d::rules::Skill& skill_row, int lvl, std::
             actor->no_mana_regen = took;
         }
         enemy_pulse(*skill, lvl, env, actor->player.x, actor->player.y, pierce, player_foe_id(), now_ms);
+    }
+
+// Redemption (do 82, FUN_005d0e90 -> FUN_0056b7e0 -> FUN_005d0d70), the player's own or a gear aura's (the merc's
+// from the merc, FUN_0056f7f0 with it the caster): skipped in town (0x5d0fd9); FUN_0056b7e0 walks units within
+// integer-subtile aurarange (none when radius <= 0) passing aurafilter (0x1102, 0 -> 0x583) and !no_aura
+// (check_no_aura = 1 at 0x5d1004); FUN_005d0d70 gates on FUN_006456d0 (usable, unshattered corpse with MonStats2
+// corpseSel) before rolling calc1 % on the caster's seed (FUN_0045c390) and setting its life to calc2 more and its
+// mana (stat 8) to calc3 more, each at most its maximum (d2d_unit_max_life, d2d_unit_max_mana).
+auto Fight::redemption_pulse(const d2d::rules::Skill& skill, int lvl, bool merc) -> void {
+        using namespace d2d::d2s;
+        if (in_town(level) || (merc && !actor->merc)) return;
+        const auto env = merc ? merc_calc_env() : calc_env();
+        const auto calc_at = [&](const d2d::rules::Calc& expr) { return d2d::rules::eval_calc(game_data->skills, expr, env, skill.id, lvl); };
+        const int radius = calc_at(skill.aurarange);
+        if (radius <= 0) return;
+        const UnitState& caster = merc ? actor->merc->unit : actor->player;
+        auto& seed = merc ? actor->merc->seed : actor->seed;
+        const int origin_x = caster.x.subtile(), origin_y = caster.y.subtile();
+        for (auto& monster : monsters) {
+            if (monster.type < 0 || std::size_t(monster.type) >= game_data->monsters.types.size()) continue;
+            const auto& type_info = game_data->monsters.types[std::size_t(monster.type)];
+            if (type_info.no_aura || monster.alive() || monster.mode != "DD" || !type_info.corpse_sel || monster.corpse_used || monster.shatter) continue;
+            if (!d2d::rules::area_reach(monster.unit.x.subtile() - origin_x, monster.unit.y.subtile() - origin_y, radius)
+                || !aura_takes(skill, monster, caster.x, caster.y, monster.align == 2)) continue;
+            if (int(seed(100)) >= calc_at(skill.calc[0])) continue;
+            monster.corpse_used = true;
+            const std::int64_t life = std::int64_t(calc_at(skill.calc[1])) << 8, mana = std::int64_t(calc_at(skill.calc[2])) << 8;
+            if (merc) {
+                const std::int64_t max_life = std::int64_t(merc_max_life()) << 8;
+                actor->merc->set_life_fine(int(std::min(max_life, std::int64_t(actor->merc->life_fine()) + life)));
+                actor->merc_mana = std::min(merc_max_mana(), actor->merc_mana + mana);
+            } else {
+                auto& values = actor->character.stats.values;
+                values[kLife] = std::min(values[kMaxLife], values[kLife] + life);
+                values[kMana] = std::min(values[kMaxMana], values[kMana] + mana);
+            }
+        }
     }
 
 auto Fight::enemy_pulse(const d2d::rules::Skill& skill, int lvl, const d2d::rules::CalcEnv& env, float x, float y, const std::array<int, 4>& pierce, int striker, std::uint32_t now_ms) -> void {

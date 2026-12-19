@@ -4,9 +4,12 @@
 // its gear's skill_pierce + item_pierce, seeded by its stat 0x148. A hit
 // spends one while the merc still has either stat (FUN_005adf10,
 // FUN_005ada80), and the player's stats do not stand in for the merc's.
+// Its freeze, the same: the striker's cold pierce (missile_pierce) takes
+// the place of the player's. A merc that joins holds no boss's Conviction list.
 // No game data: the row, the skill and the gear are typed in.
 
 #include <ai/units.hpp>
+#include <combat.hpp>
 #include <cues.hpp>
 #include <d2s_items.hpp>
 #include <fight.hpp>
@@ -73,6 +76,19 @@ int main() try {
     for (int left = 2; left >= 0; --left) assert(!fight.skill_missile_hits(arrow, 0, 7000) && arrow.pierce == left);
     assert(fight.skill_missile_hits(arrow, 0, 7000));
 
+    // A freeze cut by the striker's cold pierce (FUN_0057be00 on the missile's owner): 100 frames on cold
+    // resistance 50 is 50, / 2 a 25-frame freeze; the owner's 50 cold pierce takes the resistance to 0: 50 frames.
+    {
+        game_data.monsters.types[0].diff[0].cold_effect = -50;
+        game_data.freeze_divisor[0] = 2;
+        hero.psum[d2d::d2s::kPassiveColdPierce] = 0;
+        d2d::rules::Target cold_resistant;
+        cold_resistant.res[4] = 50;
+        d2d::rules::Blow struck{ .hit = true };
+        assert(fight.freeze_on(0, cold_resistant, struck, 100).freeze_ticks == 25);         // the player's: none
+        assert(fight.freeze_on(0, cold_resistant, struck, 100, 50).freeze_ticks == 50);     // the merc's 50
+    }
+
     // Its plain arrow (no skill): the same charges, spent a hit; the last flies no further.
     row.last_collide = true;
     Missile plain{ &row, 0, 0, 1, 0, 0, 7000, 8000, {} };
@@ -98,8 +114,10 @@ int main() try {
     hero.merc = Monster{};
     hero.merc->unit.x = 3.1f;
     hero.merc->unit.y = 4.5f;
+    hero.merc_conviction = { .skill = 123, .level = 9, .monster_level = 40, .until = 999999 };   // the dead one's, a boss's list
     fight.merc_joins();
     assert(hero.merc_pierce_idx == 15 + 22 && hero.merc_given == std::vector<int>{ 0 });
+    assert(hero.merc_conviction.skill < 0 && hero.merc_conviction.until == 0);                // a new unit holds none
     // Another player coming near is given it too: x + y again; one still near isn't given twice.
     Fight::Hero other;
     other.id = 2;

@@ -16,6 +16,7 @@
 #include <compcode.hpp>
 #include <d2s.hpp>
 #include <d2s_items.hpp>
+#include <item_price.hpp>
 #include <level_ids.hpp>
 #include <merc.hpp>
 #include <missiles.hpp>
@@ -74,8 +75,8 @@ std::optional<std::size_t> player_look(const GameData& game_data, const Fight::P
 
 // FUN_00645460: a skill's kind, Skills.txt range — none 0, h2h 1, rng 2,
 // both 1, 2 when the unit's composite holds a bow or crossbow
-// (FUN_0064f460: weapon class 1 / 7). A Shadow wears its owner's gear
-// (FUN_005d6e70), so its class is the Assassin's on the owner's look.
+// (FUN_0064f460: weapon class 1 / 7, of the unit's own inventory +0x60).
+// A Shadow's is its MonEquip gear (Pet::gear), the Assassin's class.
 int skill_kind(const d2d::rules::Skill& skill, bool missile_weapon) {
     if (skill.range == "both") return missile_weapon ? 2 : 1;
     return skill.range == "h2h" ? 1 : skill.range == "rng" ? 2 : 0;
@@ -453,7 +454,7 @@ auto Fight::pet_swing(const Pet& pet) const -> d2d::rules::Fighter {
         return fighter;
     }
 
-// A Shadow's blow is its owner's Fighter (its copied gear) with its own
+// A Shadow's blow is its own record (shadow_gear_fighter: its MonEquip gear) with its own
 // stat 25 (a curse on it: Weaken) in the same damage % sum before the roll,
 // as FUN_0057b420 reads the unit's stat 25 whole: the weapon's, floored at
 // -90 (0x57b5a8), and the kick's (FUN_00646280).
@@ -472,8 +473,74 @@ auto Fight::shadow_fighter(const Pet& pet, d2d::rules::Fighter fighter) -> d2d::
             rate.second += pet_buff_stat(pet, d2d::d2s::kPoisonMaxDamage);
             fighter.elem[3] = { total(rate.first), total(rate.second) };
             fighter.poison_len = length;
+            fighter.record_poison_len = length;                         // a missile's record (FUN_0064a930): stat 101 over 0
+            fighter.record_poison_count = 0;
         }
         return fighter;
+    }
+
+// FUN_0057b7d0 builds a Shadow's blow from its own unit, as any monster's: its MonEquip gear (Pet::gear) at its level
+// (stat 12, its owner's: FUN_005d6e70), no strength or dexterity of its own (a monster unit's; its gear's count), its
+// MonStats A1 damage none (FUN_005a4f50's 21 / 22: shadowwarrior / shadowmaster 0), so the claw in its hand and the
+// gear's flat damage are the swing's (FUN_0057b420), its attack rating stat 19 x stat 119 (combat.md, a monster's).
+// The hand that swings is slot 4's weapon, else slot 5's (FUN_0063c9b0); FUN_00623c80 turns the other claw's list
+// off (worn_gear's Hands::one). A kick (FUN_00646280) reads no weapon, and its own boots: none in its MonEquip rows. Its to-hit and to-hit % as summon_one made them
+// (MonStats A1TH, its skill's aurastat, its gear's) with the hands' weapons other than the swinging one's taken off.
+// Its own skills' passives too: FUN_00647280 gives each skill through FUN_00646d60, which has no unit-type test, so a
+// passivestate skill on its list (a Master's Claw Mastery, Weapon Block) puts its passivestats at the Shadow's level in
+// it (its list's: FUN_006442a0 at 0x646e20), on the passiveitype layer, while its aurastate isn't on. The
+// layered masteries count as the player's do (player_fighter): the best that fits its weapon, Weapon Block two claws.
+auto Fight::shadow_gear_fighter(const Pet& pet, bool kick) const -> d2d::rules::Fighter {
+        using namespace d2d::d2s;
+        const auto& monster = pet.monster;
+        const Item* swinging = nullptr;
+        for (const int slot : { body_location::kRightArm, body_location::kLeftArm })
+            for (const auto& item : pet.gear)
+                if (!swinging && item.slot == slot)
+                    if (const auto info = game_data->rules.item_info.find(item.code); info != game_data->rules.item_info.end() && info->second.kind == 2) swinging = &item;
+        const auto all = worn_gear(pet.gear, monster.stats.level);
+        const auto gear = worn_gear(pet.gear, monster.stats.level, kick ? Hands::none : Hands::one, swinging);
+        auto sum = gear.sum;
+        sum[kToHit] += pet.to_hit_unscaled - all.sum[kToHit];
+        sum[kToHitPercent] += pet.to_hit_pct - all.sum[kToHitPercent];
+        const auto listed_level = [&](int skill) {
+            const auto found = std::ranges::find(pet.skill_list, skill, &d2d::rules::ShadowListed::id);
+            return found == pet.skill_list.end() ? 0 : found->level;
+        };
+        const d2d::rules::CalcEnv env{ listed_level, listed_level, [](int) { return 0; }, monster.stats.level, nullptr };
+        const auto held = [&](std::string_view state) {
+            return std::ranges::any_of(pet.buffs, [&](const SelfState& buff) { const auto* row = game_data->skills.get(buff.skill); return row && row->aurastate == state; });
+        };
+        const auto type_of = [&](const Item* item) {
+            const auto found = item ? game_data->rules.item_info.find(item->code) : game_data->rules.item_info.end();
+            return found == game_data->rules.item_info.end() ? std::string{} : found->second.type;
+        };
+        const auto hand_type = [&](int slot) {
+            const auto found = std::ranges::find(pet.gear, slot, &Item::slot);
+            return type_of(found == pet.gear.end() ? nullptr : &*found);
+        };
+        const auto is_type = [&](const std::string& type, const std::string& want) { return !type.empty() && d2d::rules::type_is(game_data->rules, type, want); };
+        const bool two_claws = is_type(hand_type(body_location::kRightArm), "h2h") && is_type(hand_type(body_location::kLeftArm), "h2h");
+        std::array<std::int64_t, 4> best{};                                // 342, 343, 344, 348
+        for (const auto& passive : d2d::rules::passive_stats(game_data->skills, env, held)) {
+            if (passive.stat < 0 || std::size_t(passive.stat) >= sum.size()) continue;
+            if (passive.itype.empty()) { sum[std::size_t(passive.stat)] += passive.value; continue; }
+            const std::size_t mastery = passive.stat >= kPassiveMasteryMeleeToHit && passive.stat <= kPassiveMasteryMeleeToHit + 2
+                                            ? std::size_t(passive.stat - kPassiveMasteryMeleeToHit) : passive.stat == kPassiveWeaponBlock ? 3 : 4;
+            if (mastery == 4) continue;
+            const bool fits = mastery < 3 ? is_type(type_of(gear.weapon), passive.itype)
+                                          : two_claws && (is_type(hand_type(body_location::kRightArm), passive.itype) || is_type(hand_type(body_location::kLeftArm), passive.itype));
+            if (fits) best[mastery] = std::max<std::int64_t>(best[mastery], passive.value);
+        }
+        for (std::size_t k = 0; k < 3; ++k) sum[kPassiveMasteryMeleeToHit + k] += best[k];
+        sum[kPassiveWeaponBlock] += best[3];
+        Stats stats;
+        stats.values[kLevel] = monster.stats.level;
+        d2d::rules::ClassGains gains;
+        gains.to_hit = 35;                                                // make_fighter's (dex - 7) x 5: a monster's dex x 5
+        const auto boots = std::ranges::find(pet.gear, body_location::kFeet, &Item::slot);
+        return d2d::rules::make_fighter(game_data->rules, gear.weapon, nullptr, sum, gear.weapon_sum, stats, gains, monster.stats.armor_class, pet.res,
+                                        boots == pet.gear.end() ? nullptr : &*boots);
     }
 
 // A SkillDamage pet's swing damage and to-hit at its owner's level in the
@@ -557,6 +624,7 @@ auto Fight::pets_turn(std::uint32_t now_ms, float elapsed, const Crowd& crowd, b
             const bool curse_spent = pet.curse.skill >= 0 && now_ms >= pet.curse.until;
             if (curse_spent) pet.curse = {};
             if (std::erase_if(pet.buffs, [&](const SelfState& buff) { return now_ms >= buff.until; }) > 0 || curse_spent) pet_buffs(pet);
+            pet_speeds(pet);
             if (!monster.alive() || pet.where != level) continue;
             unit.turns_on = true;                                        // a monster unit's turn, a step a frame (turn_frame)
             if (!unit.walking) turn_frame(unit);
@@ -568,7 +636,7 @@ auto Fight::pets_turn(std::uint32_t now_ms, float elapsed, const Crowd& crowd, b
             for (const auto& buff : pet.buffs)                              // a Shadow's Blade Shield, as the player's
                 if (const auto* skill = game_data->skills.get(buff.skill); skill && skill->srvdofunc == ServerDoFunction::kBladeShield && now_ms >= pet.blade_next) {
                     pet.blade_next = now_ms + std::uint32_t(std::max(calc(*skill, skill->perdelay_calc, buff.level), 1)) * 40;
-                    blade_shield(*skill, buff.level, unit.x, unit.y, actor->player_combat, false, monster.id, monster.seed, now_ms);
+                    blade_shield(*skill, buff.level, unit.x, unit.y, shadow_fighter(pet, shadow_gear_fighter(pet, false)), false, monster.id, monster.seed, now_ms);
                 }
             if (pet.until && now_ms >= pet.until) {
                 // A killself end (Revive's, an item's reanimate) is its event 7 under MonUMod 21 (FUN_005a3aa0): in
@@ -613,11 +681,11 @@ auto Fight::pets_turn(std::uint32_t now_ms, float elapsed, const Crowd& crowd, b
                         pet_shoot(pet, *missile_info, monsters[monster_index].unit.x, monsters[monster_index].unit.y, now_ms);
                     } else if (monsters[monster_index].targetable() && std::hypot(monsters[monster_index].unit.x - unit.x, monsters[monster_index].unit.y - unit.y) <= kMeleeReach + 0.3f) {
                         auto target = target_of(monster_index);
-                        // A Shadow swings the owner's blow (its copied gear); its skills are shadow_cast's. Its rolls are on its own
+                        // A Shadow swings its own gear's blow (shadow_gear_fighter); its skills are shadow_cast's. Its rolls are on its own
                         // unit seed (FUN_0057d9b0, FUN_0057b420 take the swinging unit's, the pet's and a Shadow's alike), the block
                         // on the struck one's.
                         auto& struck_seed = monsters[monster_index].seed;
-                        auto blow = pet.mirror ? d2d::rules::player_blow(shadow_fighter(pet, actor->player_combat), target, monster.stats.level, monster.seed, {}, nullptr, &struck_seed)
+                        auto blow = pet.mirror ? d2d::rules::player_blow(shadow_fighter(pet, shadow_gear_fighter(pet, false)), target, monster.stats.level, monster.seed, {}, nullptr, &struck_seed)
                                                : d2d::rules::player_blow(pet_swing(pet), target, monster.stats.level, monster.seed, {}, nullptr, &struck_seed);
                         if (blow.hit && pet.fire_hi > 0) blow.damage += d2d::rules::resisted(monster.seed.range(pet.fire_lo, pet.fire_hi), target.res[2]);   // Fire Golem
                         pet_strike(pet, monster_index, blow, now_ms);
@@ -781,13 +849,11 @@ auto Fight::pets_turn(std::uint32_t now_ms, float elapsed, const Crowd& crowd, b
         // takes that walk % as its own (FUN_004aff60, 0x4b0d42..0x4b0d7a); its frame step adds the rate each frame
         // (FUN_004bcbb0, 0x4bcda1). Only a player look sets a pet apart (below). A walk's % is pet_walking's (a
         // revived monster's, monster_update's or its walk back's above); the client keeps the last one through the
-        // other modes.
+        // other modes. A player look (FUN_00645270) changes only a walk's or run's base: its NU, A1, A2 and SC rate
+        // as the plain monster's (tools/emu/pet_anim_rates.py player-modes).
         for (auto& pet : actor->pets) {
             auto& monster = pet.monster;
-            if (const auto cls = player_look(*game_data, pet)) {
-                // ponytail: non-moving player disguises still use AnimData speed.
-                monster.unit.rate_pct = 0;
-                if (monster.mode != "WL" && monster.mode != "RN") continue;
+            if (const auto cls = player_look(*game_data, pet); cls && (monster.mode == "WL" || monster.mode == "RN")) {
                 // FUN_00645270 in FUN_00623f50 selects the player bases (FUN_006213d0).
                 const bool run = monster.mode == "RN";
                 const int bonus = run ? d2d::rules::run_percent(game_data->walk_velocity[*cls], game_data->run_velocity[*cls]) : 0;
@@ -948,7 +1014,7 @@ auto Fight::pet_shoot(Pet& pet, const GameData::MissileInfo& missile_info, float
 
 // A pet's attack tick (FUN_005539b0) at a hostile player: its ranged shot as at a monster (pet_shoot), else its
 // swing within melee reach, rolled on their defence (player_struck, their seed's block) as at a monster
-// (pet_swing; a Shadow's the owner's blow, shadow_fighter), a Fire Golem's fire through their fire
+// (pet_swing; a Shadow's its gear's blow, shadow_gear_fighter), a Fire Golem's fire through their fire
 // resistance, into their frame (pet_hits_player).
 auto Fight::pet_attack_player(Pet& pet, Hero& struck, std::uint32_t now_ms) -> void {
         auto& monster = pet.monster;
@@ -958,7 +1024,7 @@ auto Fight::pet_attack_player(Pet& pet, Hero& struck, std::uint32_t now_ms) -> v
         }
         if (std::hypot(struck.player.x - monster.unit.x, struck.player.y - monster.unit.y) > kMeleeReach + 0.3f) return;
         const auto target = player_struck(struck);
-        auto blow = pet.mirror ? d2d::rules::player_blow(shadow_fighter(pet, actor->player_combat), target, monster.stats.level, monster.seed, {}, nullptr, &struck.seed)
+        auto blow = pet.mirror ? d2d::rules::player_blow(shadow_fighter(pet, shadow_gear_fighter(pet, false)), target, monster.stats.level, monster.seed, {}, nullptr, &struck.seed)
                                : d2d::rules::player_blow(pet_swing(pet), target, monster.stats.level, monster.seed, {}, nullptr, &struck.seed);
         if (blow.hit && pet.fire_hi > 0) blow.damage += d2d::rules::resisted(monster.seed.range(pet.fire_lo, pet.fire_hi), target.res[2]);   // Fire Golem
         pet_hits_player(pet, struck, blow, now_ms, true);
@@ -1361,7 +1427,7 @@ auto Fight::pet_think_turn(Pet& pet, std::uint32_t now_ms, float elapsed, const 
                 entry.ai_ok = d2d::rules::shadow_ai_may_use(shadow_may_have(row, type_info, *game_data->skills.get(pet.skill)), row->aitype, scene.driver_melee, scene.driver,
                                                             charged, target_in, row->progressive, held != pet.charges.end() ? std::optional<int>(held->count) : std::nullopt);
                 entry.mana = std::max(((row->mana + row->lvlmana * (lvl - 1)) << (row->manashift & 31)) >> 8, 0);   // FUN_006459f0
-                entry.kind = listed != pet.skill_list.end() ? listed->kind : skill_kind(*row, missile_weapon(*game_data, gfx()));
+                entry.kind = listed != pet.skill_list.end() ? listed->kind : skill_kind(*row, missile_weapon(*game_data, game_data->look_of(pet.gear)));
                 entry.mode = listed != pet.skill_list.end() ? listed->mode : monster_mode(row->monanim);
                 entry.delay = d2d::rules::eval_calc(game_data->skills, row->delay, calc_env(), row->id, lvl);
             }
@@ -1665,6 +1731,18 @@ auto Fight::blade_shield(const d2d::rules::Skill& skill, int lvl, float x, float
                 land(j, d2d::rules::player_blow(fighter, target_of(j, true, now_ms), int(actor->character.stats.get(d2d::d2s::kLevel)), seed, swing, nullptr, &monsters[j].seed), by_player, now_ms, striker);
     }
 
+// A pet's stats 93, 105, 99, 68 and 69 are its unit's whole: what it was made with and its buffs' and curse's
+// (FUN_00625480 sums the lists), as FUN_00623f50 reads them for its rate.
+auto Fight::pet_speeds(Pet& pet) -> void {
+        using namespace d2d::d2s;
+        auto& monster = pet.monster;
+        monster.props.ias = pet.made_props.ias + pet_buff_stat(pet, kFasterAttackRate);
+        monster.props.fcr = pet.made_props.fcr + pet_buff_stat(pet, kFasterCastRate);
+        monster.props.fhr = pet.made_props.fhr + pet_buff_stat(pet, kFasterGetHitRate);
+        monster.attack_pct = pet.made_attack_rate + pet_buff_stat(pet, kAttackRate);
+        monster.anim_pct = pet_buff_stat(pet, kOtherAnimRate);
+    }
+
 // What a Shadow's self states give it: their aurastats at their levels,
 // summed again as one starts or ends.
 auto Fight::pet_buffs(Pet& pet) -> void {
@@ -1701,7 +1779,7 @@ auto Fight::shadow_give(Pet& pet, int skill, int lvl) const -> void {
         const auto* row = game_data->skills.get(skill);
         if (!row) return;
         if (const auto found = std::ranges::find(pet.skill_list, skill, &d2d::rules::ShadowListed::id); found != pet.skill_list.end()) { found->level = lvl; return; }
-        pet.skill_list.push_back({ .id = skill, .level = lvl, .kind = skill_kind(*row, missile_weapon(*game_data, gfx())), .mode = monster_mode(row->monanim) });
+        pet.skill_list.push_back({ .id = skill, .level = lvl, .kind = skill_kind(*row, missile_weapon(*game_data, game_data->look_of(pet.gear))), .mode = monster_mode(row->monanim) });
     }
 
 // A Shadow's Dragon Flight (its think's SQ, mode 0xe): FUN_00663310 finds a
@@ -1730,7 +1808,7 @@ auto Fight::shadow_sequence(Pet& pet, std::uint32_t now_ms) -> void {
     }
 
 // A Shadow's skill on its action frame, at its level on the Shadow: Attack
-// and the claws and kicks as its owner's blow (it has the owner's gear) with
+// and the claws and kicks as its own gear's blow (shadow_gear_fighter) with
 // the skill's swing; a missile skill fired from it (Blade Fury, Fire Blast,
 // Shock Web, ...); Psychic Hammer and Mind Blast at its target.
 // Dragon Flight puts it beside the target and kicks. Charge-ups charge it,
@@ -1784,8 +1862,12 @@ auto Fight::shadow_cast(Pet& pet, std::uint32_t now_ms, const Crowd& crowd, int 
             actor->pet_summons.push_back({ skill->id, lvl, foe.x, foe.y, monster.unit.x, monster.unit.y, monster.stats.level });
             return;
         }
-        // Attack with the owner's bow or crossbow shoots its missile (skill_missile: weapon_missile); fire spends no ammo.
-        if (missile_skill(*skill)) { fire(*skill, now_ms, caster); return; }
+        // Its missile skills fire (fire spends no ammo); Attack's arrow is skill_missile's (weapon_missile).
+        // Attack shoots only with a bow or crossbow in its own hands (FUN_00645460 -> FUN_0064f460 on its inventory).
+        if (missile_skill(*skill) && (skill->srvdofunc != ServerDoFunction::kAttack || missile_weapon(*game_data, game_data->look_of(pet.gear)))) {
+            fire(*skill, now_ms, caster);
+            return;
+        }
         if (skill->srvdofunc == ServerDoFunction::kPsychicHammer || skill->srvdofunc == ServerDoFunction::kMindBlast) { spot(*skill, now_ms, caster); return; }
         std::erase_if(pet.charges, [&](const Charge& charge) { return now_ms >= charge.until; });
         if (at_player) {
@@ -1799,13 +1881,13 @@ auto Fight::shadow_cast(Pet& pet, std::uint32_t now_ms, const Crowd& crowd, int 
                 unit.path.clear(); unit.walking = false;
                 if (!(dragon_part & 2)) return;
             }
-            if (skill->id != 0 && skill->srvdofunc != ServerDoFunction::kDragonFlight && skill_kind(*skill, missile_weapon(*game_data, gfx())) != 1) return;
+            if (skill->id != 0 && skill->srvdofunc != ServerDoFunction::kDragonFlight && skill_kind(*skill, missile_weapon(*game_data, game_data->look_of(pet.gear))) != 1) return;
             if (std::hypot(foe.x - monster.unit.x, foe.y - monster.unit.y) > kMeleeReach + 0.3f) return;
             const bool flight = skill->srvdofunc == ServerDoFunction::kDragonFlight;
             auto swing = skill->id == 0 ? d2d::rules::Swing{} : skill_swing(*skill, lvl, calc_env(), false);
             if (skill->srvdofunc == ServerDoFunction::kDragonTalon)
                 swing.knockback = d2d::rules::knockback_roll(calc(*skill, skill->calc[std::size_t(d2d::rules::knockback_calc(true, false, false))], lvl), monster.seed);
-            auto fighter = shadow_fighter(pet, flight || swing.kick ? actor->pf_kick : actor->player_combat);
+            auto fighter = shadow_fighter(pet, shadow_gear_fighter(pet, flight || swing.kick));
             const bool finishing = flight || finisher(skill);
             if (finishing) add_charges(pet.charges, fighter, swing, false);
             const auto blow = d2d::rules::player_blow(fighter, player_struck(*struck), monster.stats.level, monster.seed, swing, nullptr, &struck->seed);
@@ -1825,7 +1907,7 @@ auto Fight::shadow_cast(Pet& pet, std::uint32_t now_ms, const Crowd& crowd, int 
                 unit.path.clear(); unit.walking = false;
             }
             if (!(dragon_part & 2) || target < 0) return;
-            auto fighter = shadow_fighter(pet, actor->pf_kick);
+            auto fighter = shadow_fighter(pet, shadow_gear_fighter(pet, true));
             auto swing = skill_swing(*skill, lvl, calc_env(), false);
             add_charges(pet.charges, fighter, swing, false);
             const auto target_view = target_of(std::size_t(target));
@@ -1836,14 +1918,14 @@ auto Fight::shadow_cast(Pet& pet, std::uint32_t now_ms, const Crowd& crowd, int 
             release(pet.charges, std::size_t(target), now_ms, false, pet.monster.seed);
             return;
         }
-        if (target < 0 || (skill->id != 0 && skill_kind(*skill, missile_weapon(*game_data, gfx())) != 1)) return;
+        if (target < 0 || (skill->id != 0 && skill_kind(*skill, missile_weapon(*game_data, game_data->look_of(pet.gear))) != 1)) return;
         if (std::hypot(foe.x - monster.unit.x, foe.y - monster.unit.y) > kMeleeReach + 0.3f) return;
         // As the player's hit: a charge-up's hit adds a charge, a finisher
         // takes the charges' bonus and releases them on a hit.
         auto swing = skill->id == 0 ? d2d::rules::Swing{} : skill_swing(*skill, lvl, calc_env(), false);
         // A shadow's Talon kicks once here, so as the last (FUN_005d5a30): its knockback on its own seed.
         if (skill->srvdofunc == ServerDoFunction::kDragonTalon) swing.knockback = knockback_on(*skill, lvl, std::size_t(target), true, monster.seed);
-        auto fighter = shadow_fighter(pet, swing.kick ? actor->pf_kick : actor->player_combat);
+        auto fighter = shadow_fighter(pet, shadow_gear_fighter(pet, swing.kick));
         const bool finishing = finisher(skill);
         if (finishing) add_charges(pet.charges, fighter, swing, false);
         const auto target_view = target_of(std::size_t(target));

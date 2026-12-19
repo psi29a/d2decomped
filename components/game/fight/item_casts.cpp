@@ -51,8 +51,9 @@ using d2d::rules::ServerDoFunction;
 // ItemTarget 2's point test is FUN_0064d870 with the caster's pattern (FUN_00649180) and its path's mask
 // (FUN_00648c10): the grid by Level::unit_blocked (a player's plus and 0x1c09), the units' footprints by the
 // frame's Crowd, the caster's own not lifted (it isn't moving).
-// ponytail: a start function (+8 & 2) as the do's own checks. The merc casts its missiles and curses (Caster's
-// spot kinds) only; the helpers' packets (0x99 / 0x9a: ItemCltEffect on a joined client) aren't sent.
+// ponytail: a start function (+8 & 2) as the do's own checks. The merc casts its missiles, curses (Caster's spot kinds)
+// and self states without an aura event (merc_add_state) only; the helpers' packets (0x99 / 0x9a: ItemCltEffect on a
+// joined client) aren't sent.
 auto Fight::item_cast(const ItemCast& cast, std::uint32_t now_ms) -> bool {
         const auto* skill = cast.skill > 0 ? game_data->skills.get(cast.skill) : nullptr;
         if (!skill || skill->item_effect == 0 || cast.level < 1) return false;
@@ -134,6 +135,7 @@ auto Fight::item_cast(const ItemCast& cast, std::uint32_t now_ms) -> bool {
         }
         if (missile_skill(*skill)) { fire(*skill, now_ms, caster); return true; }
         if (cast.merc) {
+            if (cast.level >= 1 && merc_add_state(*skill, cast.level, now_ms)) return true;
             if (!spot_skill(*skill) || (skill->srvdofunc != ServerDoFunction::kCurse && skill->srvdofunc != ServerDoFunction::kConfuse)) return false;
             spot(*skill, now_ms, caster);
             return true;
@@ -199,8 +201,6 @@ auto Fight::item_event_skill(const d2d::rules::EventSkill& event_skill, bool mer
 // FUN_005c0670 (item event 30: killed, 10; levelup, 12) for each of the wearer's layers of stat 197 / 199, on the
 // wearer's seed: the roll alone, the skill bounded by the Skills table, cast by the wearer, the helpers' flag 0.
 // The merc's own death (event 10 on it, its killer the other) comes here as the hit takes its life, before DT.
-// ponytail: item_cast's merc casts missiles and curses only, so its level-up Blaze / Venom (Hand of Justice, Phoenix,
-// Rainbow Facet) is dropped: d2d's merc keeps no self states (Blaze's fire trail, Venom's poison on its blows).
 auto Fight::death_level_skills(int stat, bool merc, int other, std::uint32_t now_ms, const Hero::Striker& killer) -> void {
         const bool dying = merc && stat == d2d::rules::kStatSkillOnDeath;
         if (merc && (!actor->merc || (!actor->merc->alive() && !dying))) return;

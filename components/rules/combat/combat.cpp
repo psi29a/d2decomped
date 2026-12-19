@@ -291,6 +291,8 @@ int moving_anim_rate_base(int base, int walk_percent) {
 // Ticks an attack animation of `frames` frames at AnimData `rate` takes with
 // `ias` and weapon speed `wsm` (1.10): EIAS = effective IAS - WSM, clamped
 // to -85..75; ticks = ceil(256 x frames / (rate x (100 + EIAS) / 100)).
+int dual_wield_rate(int right_rate, int left_rate) { return (right_rate + left_rate) / 2 - right_rate; }   // cdq; sub; sar: toward 0
+
 int attack_speed(int rate, int ias, int wsm, int sias) {
     const int eias = std::clamp(effective_speed(ias) - wsm + sias, -85, 75);
     return std::max(rate * (100 + eias) / 100, 1);

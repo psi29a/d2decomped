@@ -7,7 +7,8 @@
 // stats 23 / 24) and her defence takes the armour's. Against the same
 // summon with her MonEquip rows taken away. Her unit seed is the game
 // seed's next step as she's made (FUN_00555230 -> FUN_00552df0), then
-// FUN_00573cb0 advances it for her life roll before gear.
+// FUN_00573cb0 advances it for her life roll before gear. Her weapon's stat
+// 68 (minus its speed, FUN_00557ab0) rates her attacks (FUN_00623f50).
 #include <ai/units.hpp>
 #include <character.hpp>
 #include <character_store.hpp>
@@ -36,7 +37,7 @@ using namespace d2d::game;
 namespace {
 
 // An Amazon on an open Blood Moor; the Valkyrie summoned at `lvl`.
-Monster summon(const GameData& data, int lvl) {
+Fight::Pet summon(const GameData& data, int lvl) {
     d2d::rules::Rng rng{ 7 };
     Character character;
     auto made = new_character(data, 0, "Headless", false, true, rng);
@@ -61,9 +62,9 @@ Monster summon(const GameData& data, int lvl) {
     const bool cast = world->fight.cast_summon(valkyrie, actor->player.x + 3, actor->player.y, 100000);
     if (cast) world->fight.summon(*data.skills.get(valkyrie), 100000);   // its action frame's (strike.cpp)
     assert(cast && actor->pets.size() == 1);
-    auto pet = actor->pets.front().monster;
+    auto pet = actor->pets.front();
     // Its life roll and gear walk have stepped the seed on from its creation value.
-    assert(pet.seed.low != 0 || pet.seed.high != 666);
+    assert(pet.monster.seed.low != 0 || pet.monster.seed.high != 666);
     return pet;
 }
 
@@ -84,18 +85,21 @@ int main() try {
     const auto& spear = data->rules.item_base.at("spr");
     const auto& plate = data->rules.item_base.at("ful");
     for (const int lvl : { 1, 30 }) {
-        const auto geared_unit = summon(*data, lvl);
-        const auto& geared = geared_unit.stats;
+        const auto geared_pet = summon(*data, lvl);
+        const auto& geared = geared_pet.monster.stats;
         const int first = data->mon_equip_first[std::size_t(type)];
         data->mon_equip_first[std::size_t(type)] = -1;
-        const auto bare_unit = summon(*data, lvl);
-        const auto& bare = bare_unit.stats;
-        assert(bare_unit.seed.high != 666);   // no gear walk, but FUN_00573cb0's life roll advances her seed
+        const auto bare_pet = summon(*data, lvl);
+        const auto& bare = bare_pet.monster.stats;
+        assert(bare_pet.monster.seed.high != 666);
+        assert(bare_pet.made_attack_rate == 0);   // no gear walk, but FUN_00573cb0's life roll advances her seed
         data->mon_equip_first[std::size_t(type)] = first;
         assert(geared.armor_class >= bare.armor_class + plate.minac);
         assert(geared.a1_min != bare.a1_min || geared.a1_max != bare.a1_max);
         if (lvl == 1) assert(geared.a1_min >= spear.mindam && geared.a1_max >= spear.maxdam && geared.a1_max < bare.a1_max * 4);
         else assert(geared.a1_max > 4 * spear.maxdam);   // a higher row's weapon, not level 1's spear
+        // Level 1's spear, level 30's war pike (the level-17 row, 7p7): each one's speed.
+        assert(geared_pet.made_attack_rate == -(lvl == 1 ? spear.speed : data->rules.item_base.at("7p7").speed));
         std::printf("level %d: A1 %d-%d (bare %d-%d), defence %d (bare %d)\n", lvl, geared.a1_min, geared.a1_max, bare.a1_min, bare.a1_max, geared.armor_class, bare.armor_class);
     }
     std::printf("OK: the Valkyrie wears her MonEquip gear\n");

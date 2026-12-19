@@ -129,6 +129,9 @@ int main() try {
     fight.summon(*data->skills.get(data->skills.by_name.at("Shadow Master")), 1, actor->player.x, actor->player.y, now);
     assert(!actor->pets.empty() && actor->pets.back().mirror);
     auto& shadow = actor->pets.back();
+    // Its kick reads its own boots (FUN_00646280 on the Shadow unit), none in its MonEquip rows: the owner's pair, as
+    // if it wore them, so the kick does damage to see.
+    shadow.gear.push_back(*std::ranges::find(actor->character.items, d2d::d2s::body_location::kFeet, &d2d::d2s::Item::slot));
     Crowd crowd;
     // Through its own think: FUN_005eb970 asks for a skill (FUN_005dead0), not a sequence; the skill's
     // start reads the slot's sequence all the same.

@@ -429,6 +429,7 @@ auto Fight::player_foe(std::uint32_t now_ms) -> Foe {
 auto Fight::merc_foe(std::uint32_t now_ms) -> Foe {
         if (now_ms >= actor->curses[1].until) actor->curses[1] = {};   // merc_fighter reads one still on
         std::erase_if(actor->merc_potion_states, [now_ms](const PotionState& state) { return now_ms >= state.until; });
+        std::erase_if(actor->merc_self_states, [now_ms](const SelfState& state) { return now_ms >= state.until; });
         Foe foe{ actor->merc ? float(actor->merc->unit.x) : 0.f, actor->merc ? float(actor->merc->unit.y) : 0.f, actor->merc_st.level, actor->merc && actor->merc->mode != "DT",
                  actor->merc && actor->merc->unit.walking, merc_fighter() };
         foe.fighter.prime_evil_pct = 200;                // a hireling under a prime evil's blow (FUN_0057c060)
@@ -565,12 +566,13 @@ auto Fight::world(bool in_moor, std::uint32_t now_ms, float elapsed, const Crowd
         };
         ring_deaths(spawning);                             // last frame's, before a raised unit can die again
         if (now_ms >= acting.curses[0].until) acting.curses[0] = {};   // its state's end, in town too (blood_mana asks for it gone)
-        // The mercs' curses and potion states end in town too, each hero's (merc_turn runs for all of them
+        // The mercs' curses, potion states and self states end in town too, each hero's (merc_turn runs for all of them
         // below): merc_fighter (a sheet, a walk) reads one still held, and merc_foe, which drops them out of
         // town, doesn't run there.
         const auto merc_states_end = [now_ms](Hero& hero) {
             if (now_ms >= hero.curses[1].until) hero.curses[1] = {};
             std::erase_if(hero.merc_potion_states, [now_ms](const PotionState& state) { return now_ms >= state.until; });
+            std::erase_if(hero.merc_self_states, [now_ms](const SelfState& state) { return now_ms >= state.until; });
         };
         merc_states_end(acting);
         for (Hero* hero : heroes) merc_states_end(*hero);
@@ -1155,7 +1157,6 @@ auto Fight::cancel_swing() -> void {
 // max) and the total off (0x57c85e). A dead target runs nothing (FUN_005541b0, 0x57c77f), so neither does a record
 // after the one that killed it; a striker its strike events killed stays dead. The heal stops at the striker's max life
 // (FUN_006272b0 on stat 6).
-// ponytail: a merc or pet target gives no mana drain (d2d's merc keeps no mana; unit_drain_heal heals the life part).
 // Under Energy Shield, absorb took each record's mana drain after its shield charge (StruckBlow::mana_found).
 auto Fight::drain_preview() const -> DrainPreview {
         using namespace d2d::d2s;
@@ -1175,10 +1176,12 @@ auto Fight::drain_heal(const d2d::rules::StruckBlow& blow, DrainPreview& preview
     }
 
 // A merc's or a pet's record from a monster goes through the same FUN_0057c6c0 (0x57c826): the target's life caps the
-// physical the drain reads; a unit with no mana or stamina gives none of those.
-auto Fight::unit_drain_heal(const d2d::rules::StruckBlow& blow, std::int64_t target_life) -> void {
+// physical the drain reads; a unit with no mana or stamina gives none of those. A monster's stamina (stat 10) is never
+// written; a pet's mana neither (Fight::merc_mana_back: only a merc's own leech fills a non-player's).
+auto Fight::unit_drain_heal(const d2d::rules::StruckBlow& blow, std::int64_t target_life, std::int64_t* target_mana) -> void {
         if (target_life < 0x100) return;
-        const auto hit = d2d::rules::drain_hit(std::clamp<std::int64_t>(d2d::rules::physical_now(blow), 0, target_life), blow, 0, 0);
+        const auto hit = d2d::rules::drain_hit(std::clamp<std::int64_t>(d2d::rules::physical_now(blow), 0, target_life), blow, target_mana ? *target_mana : 0, 0);
+        if (target_mana) *target_mana = hit.mana;
         if (const int index = monster_index(blow.striker); index >= 0 && hit.heal > 0 && monsters[std::size_t(index)].alive())
             heal_fine(monsters[std::size_t(index)], hit.heal);
     }
@@ -1291,7 +1294,7 @@ auto Fight::hurt_side(std::span<Foe> side, std::uint32_t now_ms) -> void {
             for (const auto& blow : side[1].blows) {
                 if (life < 0x100) break;
                 get_hit_casts(blow, true, now_ms);   // its event 1 / 2 (0x57c7f3), before the striker's heal
-                unit_drain_heal(blow, life);
+                unit_drain_heal(blow, life, &actor->merc_mana);
                 if (const std::int64_t took = d2d::rules::blow_absorbed(blow); took > 0) life = std::max(std::min(life + took, max_life), life);
                 life -= std::max<std::int64_t>(d2d::rules::blow_total(blow), 0);
             }
@@ -1572,8 +1575,8 @@ auto Fight::hurt_side(std::span<Foe> side, std::uint32_t now_ms) -> void {
 // FUN_005cf2a0 (0x5cf349) -> FUN_005cedc0, length FUN_0056cd50 + 1 - now
 // (0x5cf426..0x5cf43d). The player's list (Hero::conviction) cuts its foe's
 // resistances and defense from the frame's start, and again from the pulse
-// that puts a new one, so a pulse sees the lists put before it.
-// ponytail: the merc's and pets' lists are still the highest level in reach each frame.
+// that puts a new one, so a pulse sees the lists put before it. A merc's and a pet's Conviction list is put the same
+// way (Hero::merc_conviction, Pet::conviction): the pulse walks every unit its aurafilter takes, whoever owns it.
 auto Fight::monster_auras(std::vector<Foe>& foes, std::uint32_t now_ms) -> void {
         for (auto& monster : monsters) monster.aura_dmg = monster.aura_th = monster.aura_rate = 0;
         // Each aura's reach (its aurarange in subtiles, FUN_0056b7e0), worked out once; <= 0 walks nothing.
@@ -1605,6 +1608,23 @@ auto Fight::monster_auras(std::vector<Foe>& foes, std::uint32_t now_ms) -> void 
             if (skill.srvdofunc == ServerDoFunction::kHolyFreeze) return &hero.boss_aura;
             if (skill.srvdofunc == ServerDoFunction::kEnemyAura && !skill.auratarget.empty()) return &hero.conviction;
             return nullptr;
+        };
+        // A merc foe's or a pet foe's Conviction list (Holy Freeze's slow isn't kept on them).
+        const auto ally_conviction = [&](const Foe& foe) -> Hero::BossAura* {
+            if (!foe.pet) return nullptr;
+            for (Hero* hero : heroes) {
+                if (foe.hireling) {
+                    if (foe.id == -3 - 2 * hero->id) return &hero->merc_conviction;
+                    continue;
+                }
+                for (auto& pet : hero->pets)
+                    if (pet.monster.id == foe.id) return &pet.conviction;
+            }
+            return nullptr;
+        };
+        const auto foe_list = [&](std::size_t foe_at, const d2d::rules::Skill& skill) -> Hero::BossAura* {
+            if (Hero* hero = hero_at(foes[foe_at])) return list_of(*hero, skill);
+            return skill.srvdofunc == ServerDoFunction::kEnemyAura && !skill.auratarget.empty() ? ally_conviction(foes[foe_at]) : nullptr;
         };
         // A unit holds one stat list per aura state (FUN_005cedc0 -> FUN_0056e970): a higher level replaces it, an equal
         // one renews it, a lower one is refused, so of two bosses' same enemy aura over a foe (or same friendly aura
@@ -1641,7 +1661,7 @@ auto Fight::monster_auras(std::vector<Foe>& foes, std::uint32_t now_ms) -> void 
             if (reach[index] <= 0) continue;
             const std::string state = skill->auratarget.empty() ? std::to_string(skill->id) : skill->auratarget;
             for (std::size_t at = 0; at < foes.size(); ++at) {
-                if (Hero* hero = hero_at(foes[at]); hero && list_of(*hero, *skill)) continue;   // its hero's list (below)
+                if (foe_list(at, *skill)) continue;                    // its own list (below)
                 if (!takes_foe(index, *skill, foes[at])) continue;
                 const auto [held, fresh] = holder[at].try_emplace(state, aura_monster.aura_lvl, index);
                 if (!fresh && aura_monster.aura_lvl > held->second.first) held->second = { aura_monster.aura_lvl, index };
@@ -1667,17 +1687,20 @@ auto Fight::monster_auras(std::vector<Foe>& foes, std::uint32_t now_ms) -> void 
         std::vector<std::optional<d2d::rules::Fighter>> bare(foes.size());
         const auto convict = [&](std::size_t foe_at) {
             Hero* hero = hero_at(foes[foe_at]);
-            if (!hero) return;
+            const Hero::BossAura* list = hero ? &hero->conviction : ally_conviction(foes[foe_at]);
+            if (!list) return;
             auto& fighter = foes[foe_at].fighter;
             auto& own = bare[foe_at];
             if (!own) own = fighter;
             fighter.res = own->res; fighter.res_total = own->res_total; fighter.defense = own->defense;
-            const auto& held = hero->conviction;
+            const auto& held = *list;
             const auto* skill = now_ms < held.until ? game_data->skills.get(held.skill) : nullptr;
             if (!skill) return;
             const d2d::rules::CalcEnv held_env{ [](int) { return 0; }, [](int) { return 0; }, [](int) { return 0; }, held.monster_level, nullptr };
+            const auto value = [&](std::size_t stat) { return d2d::rules::eval_calc(game_data->skills, skill->aura_calc[stat], held_env, skill->id, held.level); };
+            if (!hero) { cut(foes[foe_at], *skill, value); return; }
             std::int64_t armor = 0;
-            cut(foes[foe_at], *skill, [&](std::size_t stat) { return d2d::rules::eval_calc(game_data->skills, skill->aura_calc[stat], held_env, skill->id, held.level); }, &armor);
+            cut(foes[foe_at], *skill, value, &armor);
             if (armor != 0) fighter.defense = hero->defense(armor);
         };
         for (std::size_t at = 0; at < foes.size(); ++at) convict(at);
@@ -1709,8 +1732,7 @@ auto Fight::monster_auras(std::vector<Foe>& foes, std::uint32_t now_ms) -> void 
             if (now_ms < aura_monster.aura_next) continue;
             aura_monster.aura_next = aura_due(*skill, aura_monster.aura_lvl, now_ms);
             for (std::size_t at = 0; at < foes.size(); ++at) {
-                Hero* hero = hero_at(foes[at]);
-                auto* list = hero ? list_of(*hero, *skill) : nullptr;
+                auto* list = foe_list(at, *skill);
                 if (!list || !takes_foe(index, *skill, foes[at])) continue;
                 auto& held = *list;
                 const bool lasts = now_ms < held.until && held.skill == skill->id;
@@ -1718,7 +1740,7 @@ auto Fight::monster_auras(std::vector<Foe>& foes, std::uint32_t now_ms) -> void 
                 if (!lasts || held.level != aura_monster.aura_lvl) held = { skill->id, aura_monster.aura_lvl };
                 held.monster_level = aura_monster.stats.level;              // FUN_005cedc0 sets the stats again
                 held.until = aura_monster.aura_next + 40;                   // the frame after its next pulse
-                if (list == &hero->conviction) convict(at);
+                if (skill->srvdofunc == ServerDoFunction::kEnemyAura) convict(at);
             }
             if (skill->etype < 0 || skill->etype > 2) continue;
             // FUN_0056e0c0 once a pulse (256ths, on the aura's monster's seed), before the walk:

@@ -2306,8 +2306,10 @@ void countess_firewall(const GameData& game_data, const Monster& monster, int at
 // with state 0xc on, its mode held (rules::breath_mode_end), else the breath ends and its mode InfernoLen frames on
 // (FUN_005cc3b0), or at its own end if that's sooner. No flame made, it ends: so too when FUN_0056d2c0 finds no
 // point (no target, its path's point unset), the flame aimed there (skill_target_point).
-// ponytail: it doesn't think while the breath goes on (monster_update holds it), as before; game.exe's think during a
-// held breath (Diablo's turns state 0xc off, FUN_00639db0) isn't traced.
+// It doesn't think while the breath goes on (monster_update holds it): each run that goes on drops its events 1 (the
+// think) and 0 (FUN_00540e60 in FUN_005cc4e0 / FUN_005cc690) before it files the next run.
+// ponytail: a think filed mid-breath isn't kept: Taunt's do files one next frame whatever its put did (FUN_005d8570
+// 0x5d8741), and an other think (FUN_005e8480: state 0xc off) would end the breath at its next run.
 void breathe(const GameData& game_data, const Level& level, Monster& monster, std::span<Foe> foes, std::uint32_t now_ms, std::vector<Missile>& missiles) {
     const auto* cast = game_data.skills.get(monster.breath);
     if (!cast) { monster.breath = -1; return; }
