@@ -729,6 +729,12 @@ items' part (`item_max`) and Battle Orders' (`bo_life` / `bo_mana`).
   client frame; `draw_inventory` passes it to `tint_cells` as
   `stat_list_flag_2`; the Cube's right-click (session/update.cpp) marks it
   the same way. Not ported: the other callers above (not read).
+  The same tint covers the stash and the Cube: in their states
+  `FUN_0048edf0` sets `0x7bcc04` (the grid) to 4 and calls `FUN_00483ff0`
+  (0x48f2ef..0x48f2fc, the stash) or to 3 (the Cube, while no Transmute
+  flash runs: `0x7bcc10` clear or `0x7bcc14` past 0xd), before the
+  inventory's grid 0. d2d: `draw_storage` with the Hud (`tint_cells`);
+  the Cube's flash wait is a `ponytail:` there.
 - **800x600 border** (`FUN_00499450`, mode 2): `PANEL\800BorderFrame` frames 0..4 round a
   left panel (`FUN_00498630`), 5..9 a right one (`FUN_00498700`), before the panels.
 - **Close buttons**: `PANEL\buysellbtn` 10 (11 held): the inventory's at W - 80 - 0x12e,

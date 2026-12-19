@@ -622,11 +622,11 @@ void render_ingame(std::vector<std::uint8_t>& framebuffer,
             const d2d::game::HoverPlace storage_place{ hud.header ? hud.header->active_difficulty() : 0 };
             if (cube_open)
                 draw_storage(framebuffer, scene, *stash, scene.cube_panel, scene.cube_layout, d2d::d2s::item_panel::kCube, mouse_x, mouse_y,
-                             hover_wearer, cube_open == 2, hud.item_tip, storage_place);
+                             hover_wearer, cube_open == 2, hud.item_tip, storage_place, &hud);
             else
             {
                 draw_storage(framebuffer, scene, *stash, scene.stash_panel[std::size_t(expansion_index)], scene.stash_layout[std::size_t(expansion_index)], d2d::d2s::item_panel::kStash,
-                             mouse_x, mouse_y, hover_wearer, false, hud.item_tip, storage_place);
+                             mouse_x, mouse_y, hover_wearer, false, hud.item_tip, storage_place, &hud);
                 if (hud_stats) draw_stash_gold(framebuffer, scene, *hud_stats, mouse_x, mouse_y, stash_expansion);
             }
         }

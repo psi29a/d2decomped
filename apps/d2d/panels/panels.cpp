@@ -656,7 +656,7 @@ bool transmute_at(const Scene& scene, int mouse_x, int mouse_y) {
 void draw_storage(std::vector<std::uint8_t>& framebuffer, const Scene& scene, const std::vector<d2d::d2s::Item>& items,
                   const d2d::dc6::Sprite& art, const Scene::InvLayout& layout, int panel,
                   int mouse_x, int mouse_y, const d2d::rules::Wearer* wearer, bool transmute_down, KeptHover* tip,
-                  const d2d::game::HoverPlace& place) {
+                  const d2d::game::HoverPlace& place, const Hud* grid) {
     const auto& pal = scene.act_pal.entries().empty() ? scene.pal : scene.act_pal;
     if (panel == d2d::d2s::item_panel::kStash) {
         for (std::uint32_t quarter = 0; quarter < 4 && quarter < art.frames_per_direction(); ++quarter) {
@@ -676,6 +676,15 @@ void draw_storage(std::vector<std::uint8_t>& framebuffer, const Scene& scene, co
     for (const auto& item : items) {
         if (item.location != d2d::d2s::item_location::kStored || item.panel != panel) continue;
         const auto [box_x, box_y, width, height] = grid_rect(scene, layout, item);
+        // The cells' colours, as the inventory's: in the stash's and the Cube's states FUN_0048edf0
+        // runs the grid tint FUN_00483ff0 on grid 4 (0x48f2ef..0x48f2fc) and grid 3, as on the
+        // inventory's grid 0 after them.
+        // ponytail: the Cube's tint waits out the Transmute flash (0x7bcc10 clear or 0x7bcc14 > 0xd); not here.
+        if (grid && wearer) {
+            const bool under_cursor = mouse_x >= box_x && mouse_x < box_x + width && mouse_y >= box_y && mouse_y < box_y + height;
+            const bool marked = grid->use_marks && d2d::rules::use_marked(*grid->use_marks, item.id);
+            tint_cells(framebuffer, scene, item, *wearer, { box_x, box_y, width, height }, grid->header, under_cursor, marked, grid->uninterruptable);
+        }
         if (const auto* spr = scene.item_sprite(item); spr && spr->frames_per_direction() > 0) {
             const auto& frame = spr->frame(0, 0);
             blit_sprite(framebuffer, frame, scene.item_pal(item, pal), box_x + (width - int(frame.width)) / 2, box_y + (height - int(frame.height)) / 2);

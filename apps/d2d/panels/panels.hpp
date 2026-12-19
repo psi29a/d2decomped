@@ -263,10 +263,13 @@ std::array<int, 4> grid_rect(const Scene& scene, const Scene::InvLayout& layout,
 
 // A left-side storage panel: the stash (panel 5) or the cube (panel 4).
 // The Cube's also has its Transmute button (FUN_0048edf0, state 0xe).
+// With `grid` and a wearer, each item's cells are tinted as the inventory's
+// (tint_cells: grid's header, uninterruptable and use_marks); null, none.
 void draw_storage(std::vector<std::uint8_t>& framebuffer, const Scene& scene, const std::vector<d2d::d2s::Item>& items,
                   const d2d::dc6::Sprite& art, const Scene::InvLayout& layout, int panel,
                   int mouse_x, int mouse_y, const d2d::rules::Wearer* wearer, bool transmute_down = false,
-                  KeptHover* tip = nullptr, const d2d::game::HoverPlace& place = {});    // as draw_inventory's
+                  KeptHover* tip = nullptr, const d2d::game::HoverPlace& place = {},    // as draw_inventory's
+                  const Hud* grid = nullptr);
 // Over the Cube's Transmute button (FUN_0048a000)?
 bool transmute_at(const Scene& scene, int mouse_x, int mouse_y);
 
