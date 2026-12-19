@@ -119,8 +119,9 @@ void draw_monster_bar(std::vector<std::uint8_t>& framebuffer, const Scene& scene
     // (0x454a1e). The 480 px cut above is FUN_004adea0's, in FUN_00454ad0's font 1 (0x454ae2).
     // Where (FUN_00454a70): the label's baseline the frame's font's height (FUN_00501a40, .tbl byte 10)
     // + 0x27, the immunities' one such height lower when there's a label (0x7a2d30 or 0x7a2f38 set),
-    // else on the label's. The frame's font there is taken as Font16, as the level buttons read it
-    // (char-panel.md), not traced past them. Each line centred on the span's middle, 4 px right
+    // else on the label's. The frame's font there is Font16 (byte 10: 10): the belt (FUN_00499040, every
+    // frame from FUN_00499450) sets font 1 at 0x49904b and leaves it, so the label's baseline is 0x31.
+    // Each line centred on the span's middle, 4 px right
     // (FUN_00502320's last argument 1: centred in its width + 8); a line break between immunities
     // drops Font6's height x the language's pitch / 10 (FUN_00501a80, DAT_0072e000).
     const auto& lines_font = scene.font_tiny;
