@@ -365,7 +365,7 @@ struct Audio {
             if (!channel.src || !std::ranges::contains(groups, channel.group_base)) continue;
             if (!d2d::rules::release_unit(channel.unit, channel.merged, unit)) continue;
             const auto out = channel.sound > 0 && std::size_t(channel.sound) < game_data.sounds.size()
-                           ? std::uint64_t(game_data.sounds[std::size_t(channel.sound)].fade_out) * kTickMs : 0;
+                           ? std::uint64_t(std::uint8_t(game_data.sounds[std::size_t(channel.sound)].fade_out)) * kTickMs : 0;   // a byte to FUN_004b9ef0: -1 is 255 ticks
             if (out > 0) { fade(channel, 0.f, out); channel.released = true; }
             else stop(channel);
         }
@@ -788,7 +788,8 @@ struct Audio {
             return state == AL_PLAYING;
         };
         // a Solo row playing and not fading out (game.exe's instance +0x45 / +0x4d)
-        bool solo_playing = std::ranges::any_of(sfx, [&](const Channel& channel) { return channel.solo && playing(channel); });
+        const auto fading_out = [](const Channel& channel) { return channel.fade_t1 != 0 && channel.fade_to == 0.f; };   // +0x45 set, +0x4d 0
+        bool solo_playing = std::ranges::any_of(sfx, [&](const Channel& channel) { return channel.solo && !fading_out(channel) && playing(channel); });
         for (const auto* channel : { &voice, &ui_sounds }) solo_playing = solo_playing || (channel->solo && playing(*channel));
         const int was_solo = solo_percent, was_menu = menu_percent;
         for (std::uint64_t k = 0; k < ticks; ++k) {
