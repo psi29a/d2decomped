@@ -12,6 +12,7 @@
 // right hand's claw with the other's list off (FUN_00623c80), not its owner's.
 // A missile's pierce is its owner unit's (FUN_005ad730 -> FUN_0057be00):
 // a Shadow's gear, nothing on another pet's shot, the player's on its own.
+// Its passive skills (FUN_00647280 -> FUN_00646d60) count in its blow.
 #include <ai/units.hpp>
 #include <character.hpp>
 #include <character_store.hpp>
@@ -25,6 +26,7 @@
 #include <level_ids.hpp>
 #include <mon_equip.hpp>
 #include <rules.hpp>
+#include <shadows.hpp>
 #include <world.hpp>
 
 #include <algorithm>
@@ -47,6 +49,7 @@ struct Summoned {
     Fight::Pet pet;
     d2d::rules::Fighter swing, kick, owner;
     std::array<int, 4> shadow_pierce{}, pet_pierce{}, player_pierce{};
+    d2d::rules::Fighter without_mastery, with_mastery;
 };
 
 // An Assassin in quilted armour on an open Blood Moor; the Shadow of `skill_name` summoned at `lvl`.
@@ -97,8 +100,15 @@ Summoned summon(const GameData& data, std::string_view skill_name, int lvl, bool
     hydra.monster.id = by_pet.pet;
     actor->pets.push_back(std::move(hydra));
     const auto& shadow = actor->pets.front();
+    // Its own passives (FUN_00647280 -> FUN_00646d60): Claw Mastery on its list or not.
+    const int claw_mastery = data.skills.by_name.at("Claw Mastery");
+    auto bare = shadow;
+    std::erase_if(bare.skill_list, [&](const d2d::rules::ShadowListed& listed) { return listed.id == claw_mastery; });
+    auto master = bare;
+    master.skill_list.push_back({ .id = claw_mastery, .level = 10 });
     return { shadow, world->fight.shadow_gear_fighter(shadow, false), world->fight.shadow_gear_fighter(shadow, true), actor->player_combat,
-             world->fight.missile_pierce(by_shadow), world->fight.missile_pierce(by_pet), world->fight.missile_pierce(by_player) };
+             world->fight.missile_pierce(by_shadow), world->fight.missile_pierce(by_pet), world->fight.missile_pierce(by_player),
+             world->fight.shadow_gear_fighter(bare, false), world->fight.shadow_gear_fighter(master, false) };
 }
 
 const d2d::d2s::Item* in_slot(const Fight::Pet& pet, int slot) {
@@ -143,6 +153,9 @@ int main() try {
     assert((summoned.shadow_pierce == std::array<int, 4>{ 0, 0, 15, 0 }));
     assert((summoned.pet_pierce == std::array<int, 4>{}));
     assert((summoned.player_pierce == std::array<int, 4>{ 25, 0, 0, 0 }));
+    // Claw Mastery's passives on a claw in hand: its to-hit share and more; none without it.
+    assert(summoned.without_mastery.mastery_tohit == 0);
+    assert(summoned.with_mastery.mastery_tohit > 0 && summoned.with_mastery.ar_pct > summoned.without_mastery.ar_pct);
     const int cestus_speed = data->rules.item_base.at("ces").speed, talons_speed = data->rules.item_base.at("btl").speed;
     assert(warrior.made_attack_rate == -cestus_speed + d2d::rules::dual_wield_rate(-cestus_speed, -talons_speed));
 

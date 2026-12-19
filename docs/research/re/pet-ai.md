@@ -491,7 +491,9 @@ subtiles of it or its owner, its fellow pets), its world turned into a
 PetAct. `Fight::shadow_cast` does the skill on the action frame: Attack and
 the claws / kicks as its own blow (`FUN_0057b7d0` on the Shadow unit:
 `Fight::shadow_gear_fighter`, its MonEquip gear at its level, the
-right hand's claw swinging, a kick with none) with the skill's swing, missile
+right hand's claw swinging, a kick with none; its own passive skills, as
+`FUN_00647280` gives each through `FUN_00646d60`, which tests no unit type)
+with the skill's swing, missile
 skills through `fire`, Psychic Hammer and Mind Blast through `spot`,
 Dragon Flight beside the target then its kick (skills.md "Dragon
 Flight"). Charge-ups charge the Shadow (`Pet::charges`, as the player's),

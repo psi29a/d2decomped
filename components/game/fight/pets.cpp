@@ -16,6 +16,7 @@
 #include <compcode.hpp>
 #include <d2s.hpp>
 #include <d2s_items.hpp>
+#include <item_price.hpp>
 #include <level_ids.hpp>
 #include <merc.hpp>
 #include <missiles.hpp>
@@ -483,8 +484,10 @@ auto Fight::shadow_fighter(const Pet& pet, d2d::rules::Fighter fighter) -> d2d::
 // The hand that swings is slot 4's weapon, else slot 5's (FUN_0063c9b0); FUN_00623c80 turns the other claw's list
 // off (worn_gear's Hands::one). A kick (FUN_00646280) reads no weapon, and its own boots: none in its MonEquip rows. Its to-hit and to-hit % as summon_one made them
 // (MonStats A1TH, its skill's aurastat, its gear's) with the hands' weapons other than the swinging one's taken off.
-// ponytail: its own skills' passives (Claw Mastery, Weapon Block on a Master) aren't added: FUN_00646d60's run on a
-// monster's skills isn't traced.
+// Its own skills' passives too: FUN_00647280 gives each skill through FUN_00646d60, which has no unit-type test, so a
+// passivestate skill on its list (a Master's Claw Mastery, Weapon Block) puts its passivestats at the Shadow's level in
+// it (its list's: FUN_006442a0 at 0x646e20), on the passiveitype layer, while its aurastate isn't on. The
+// layered masteries count as the player's do (player_fighter): the best that fits its weapon, Weapon Block two claws.
 auto Fight::shadow_gear_fighter(const Pet& pet, bool kick) const -> d2d::rules::Fighter {
         using namespace d2d::d2s;
         const auto& monster = pet.monster;
@@ -498,6 +501,37 @@ auto Fight::shadow_gear_fighter(const Pet& pet, bool kick) const -> d2d::rules::
         auto sum = gear.sum;
         sum[kToHit] += pet.to_hit_unscaled - all.sum[kToHit];
         sum[kToHitPercent] += pet.to_hit_pct - all.sum[kToHitPercent];
+        const auto listed_level = [&](int skill) {
+            const auto found = std::ranges::find(pet.skill_list, skill, &d2d::rules::ShadowListed::id);
+            return found == pet.skill_list.end() ? 0 : found->level;
+        };
+        const d2d::rules::CalcEnv env{ listed_level, listed_level, [](int) { return 0; }, monster.stats.level, nullptr };
+        const auto held = [&](std::string_view state) {
+            return std::ranges::any_of(pet.buffs, [&](const SelfState& buff) { const auto* row = game_data->skills.get(buff.skill); return row && row->aurastate == state; });
+        };
+        const auto type_of = [&](const Item* item) {
+            const auto found = item ? game_data->rules.item_info.find(item->code) : game_data->rules.item_info.end();
+            return found == game_data->rules.item_info.end() ? std::string{} : found->second.type;
+        };
+        const auto hand_type = [&](int slot) {
+            const auto found = std::ranges::find(pet.gear, slot, &Item::slot);
+            return type_of(found == pet.gear.end() ? nullptr : &*found);
+        };
+        const auto is_type = [&](const std::string& type, const std::string& want) { return !type.empty() && d2d::rules::type_is(game_data->rules, type, want); };
+        const bool two_claws = is_type(hand_type(body_location::kRightArm), "h2h") && is_type(hand_type(body_location::kLeftArm), "h2h");
+        std::array<std::int64_t, 4> best{};                                // 342, 343, 344, 348
+        for (const auto& passive : d2d::rules::passive_stats(game_data->skills, env, held)) {
+            if (passive.stat < 0 || std::size_t(passive.stat) >= sum.size()) continue;
+            if (passive.itype.empty()) { sum[std::size_t(passive.stat)] += passive.value; continue; }
+            const std::size_t mastery = passive.stat >= kPassiveMasteryMeleeToHit && passive.stat <= kPassiveMasteryMeleeToHit + 2
+                                            ? std::size_t(passive.stat - kPassiveMasteryMeleeToHit) : passive.stat == kPassiveWeaponBlock ? 3 : 4;
+            if (mastery == 4) continue;
+            const bool fits = mastery < 3 ? is_type(type_of(gear.weapon), passive.itype)
+                                          : two_claws && (is_type(hand_type(body_location::kRightArm), passive.itype) || is_type(hand_type(body_location::kLeftArm), passive.itype));
+            if (fits) best[mastery] = std::max<std::int64_t>(best[mastery], passive.value);
+        }
+        for (std::size_t k = 0; k < 3; ++k) sum[kPassiveMasteryMeleeToHit + k] += best[k];
+        sum[kPassiveWeaponBlock] += best[3];
         Stats stats;
         stats.values[kLevel] = monster.stats.level;
         d2d::rules::ClassGains gains;
