@@ -161,3 +161,5 @@ and `FUN_0051c5c0` sends id `0x55` with A, that copy and its NUL, a size of
 
 Re-check: `cd tools/emu && .venv/bin/python bnet_logon_srp_send.py --exe
 /path/to/game.exe --mutation-check` (17 mutants caught, run 2026-12-15).
+
+The SBig wrapper `FUN_0052a270` (bytes, n) above is run by `tools/emu/sbig_from_bytes_forward.py`: `cd tools/emu && .venv/bin/python sbig_from_bytes_forward.py --exe /path/to/game.exe --mutation-check`. Its two callees are hooked, and the comparison covers the order of the two calls, the words each receives (`SBigNew` the address of a frame slot, `SBigFromBinary` the fresh handle, the bytes and the count) and the handle the function answers with. Nine planted defects are caught (run 2026-12-19).
