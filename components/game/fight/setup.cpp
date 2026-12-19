@@ -94,13 +94,25 @@ auto Fight::monster_index(int id) const -> int {
 
 auto Fight::add_monster(Monster monster) -> int { return add_monster(std::move(monster), mon_level); }
 
+// A unique's or superunique's minion (FUN_005a0c00 0x5a0ca6, its pack) and the company FUN_005a49b0 makes through
+// FUN_005b24e0 (0x5b2546: Shenk's, Nihlathak's, Baal Subject 2's; Radament's comes by FUN_005b23c0 alone) are
+// attached to it, AI control +0x28 / +0x2c its id (FUN_0058f030): Monster::party_owner, found by its leader, the
+// index in the list it joins.
 auto Fight::add_monster(Monster monster, const Level* where) -> int {
+        using d2d::rules::Boss;
+        static constexpr std::array kAttachedCompany{ 0x2a, 0x3c, 0x3e };   // SuperUniques rows
         monster.id = spawning.next_monster_id++;
         monster.classic = !game_expansion;
         const auto* made_level = where ? where : mon_level ? mon_level : level;
-        if (made_level && (monster.boss == d2d::rules::Boss::unique || monster.boss == d2d::rules::Boss::superunique))
+        if (made_level && (monster.boss == Boss::unique || monster.boss == Boss::superunique))
             made_bosses.push_back({ monster.id, monster.type, made_level->id });
         auto& list = where == mon_level || !where ? monsters : kept[where];
+        if (monster.party_owner < 0 && monster.leader >= 0 && std::size_t(monster.leader) < list.size()) {
+            const auto& lead = list[std::size_t(monster.leader)];
+            const bool company = lead.boss == Boss::superunique && std::ranges::contains(kAttachedCompany, lead.super);
+            if ((lead.boss == Boss::unique || lead.boss == Boss::superunique) && (monster.boss == Boss::minion || company))
+                monster.party_owner = lead.id;
+        }
         list.push_back(std::move(monster));
         return int(list.size()) - 1;
     }
