@@ -73,7 +73,9 @@ def addresses(text):
 
 
 def level(path):
-    """Where a citation sits: 1 elsewhere, 2 d2d code, 3 an oracle or a test."""
+    """Where a citation sits: 1 elsewhere (prose included), 2 d2d code, 3 an oracle or a test."""
+    if path.endswith(".md"):
+        return 1
     if path.startswith(("tools/emu/", "tests/")):
         return 3
     if path.startswith(("components/", "apps/")) and not path.startswith("apps/whisper/"):
