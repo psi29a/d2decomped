@@ -2462,7 +2462,10 @@ of the zeroed-block callers `missiles.md:880`-`995` already documents.
 actual spawn; its result is returned directly, untagged. `FUN_004c52e0`'s
 default-offset logic was traced on 2026-12-14 (`unit_target_point`, see
 skills-frontier.md); still not traced: index `[9]`'s meaning (no caller here
-uses a non-zero seventh stack word).
+uses a non-zero seventh stack word). **Verified**:
+`tools/emu/client_missile_spawn_generic.py --mutation-check` replays the
+type gate, the fill and the block build against stock 1.14d with five
+hooked callees (client-missile-spawn-generic.md).
 
 Its many callers (12 call sites, mostly `UNIT/?` and `UNIT/Monster.cpp`
 code not otherwise identified here) pass a constant row id and offset, or
