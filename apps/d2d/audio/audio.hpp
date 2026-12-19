@@ -93,6 +93,7 @@ struct Audio {
         std::uint64_t unit = 0;
         std::vector<std::uint64_t> merged;       // units a Compound merge added (rules::SoundInstance::merged)
         std::int64_t start_tick = 0;
+        bool released = false;                   // fading out after a release (FUN_004ba760's +0x3d): no Compound merges into it
         bool solo = false;
         bool stereo = false;                     // its row's Stereo: a stereo slot (kind 1), not a 3D one
     };
@@ -335,7 +336,7 @@ struct Audio {
             ALint state = AL_STOPPED;
             alGetSourcei(channel.src, AL_SOURCE_STATE, &state);
             if (state != AL_PLAYING && state != AL_PAUSED) continue;
-            playing.push_back({ channel.sound, channel.group_base, channel.unit, channel.start_tick, false, channel.merged });
+            playing.push_back({ channel.sound, channel.group_base, channel.unit, channel.start_tick, channel.released, channel.merged });
             on_channel.push_back(&channel);
         }
         const d2d::rules::SoundRule rule{ index, snd.group_base, snd.compound, snd.defer, snd.stop_inst };
@@ -365,7 +366,7 @@ struct Audio {
             if (!d2d::rules::release_unit(channel.unit, channel.merged, unit)) continue;
             const auto out = channel.sound > 0 && std::size_t(channel.sound) < game_data.sounds.size()
                            ? std::uint64_t(game_data.sounds[std::size_t(channel.sound)].fade_out) * kTickMs : 0;
-            if (out > 0) fade(channel, 0.f, out);
+            if (out > 0) { fade(channel, 0.f, out); channel.released = true; }
             else stop(channel);
         }
     }
@@ -373,6 +374,7 @@ struct Audio {
         channel.group_base = game_data.sounds[std::size_t(index)].group_base;
         channel.unit = unit;
         channel.merged.clear();
+        channel.released = false;
         channel.start_tick = sound_tick;
     }
     // AL_SOFT_direct_channels: a split world sound's two buffers go each
