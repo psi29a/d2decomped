@@ -75,6 +75,9 @@ inline constexpr long long kStashGoldMax = 2500000;
 [[nodiscard]] constexpr StorageClose stash_max_line(bool expansion, int panel_x = kStoragePanelX, int foot = kStoragePanelFoot) {
     return { panel_x + 0x4e, foot - (expansion ? 0x19f : 0xdb) };
 }
+// The gold box (0x454150) opens with all the gold carried for a deposit
+// (mode 3: stat 0xe to the amount box's slot +0x38), empty otherwise.
+[[nodiscard]] constexpr bool gold_box_starts_full(int mode) { return mode == 3; }
 
 // The UIs the panel keys and the mini-panel's buttons open.
 inline constexpr int kUiInventory = 1, kUiCharacter = 2, kUiSkillTree = 4;

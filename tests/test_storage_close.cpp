@@ -8,12 +8,13 @@
 // tools/emu/panel_keys.py (panel_keys_cases.inc); the stash's and the
 // Cube's close buttons where FUN_00489980 / FUN_00489fb0 take them, run by
 // tools/emu/storage_close.py (storage_close_cases.inc); the stash's most and
-// where it's written.
+// where it's written, and the gold box's start.
 #include "panels/storage_close.hpp"
 
 #include <cassert>
 #include <cstdio>
 #include <exception>
+#include <initializer_list>
 
 int main() try {
     using d2d::client::InventoryCloseShuts;
@@ -59,6 +60,8 @@ int main() try {
     static_assert(d2d::client::stash_max_line(true).left == 80 + 0x4e && d2d::client::stash_max_line(true).bottom == 540 - 0x19f);
     static_assert(d2d::client::stash_max_line(false).bottom == 540 - 0xdb);
     static_assert(d2d::client::stash_max_line(false).bottom - d2d::client::stash_max_line(true).bottom == d2d::client::stash_gold_drop(false));
+    // 0x454150: only a deposit (mode 3) starts with the gold carried.
+    for (const int mode : { 0, 1, 2, 3, 4 }) assert(d2d::client::gold_box_starts_full(mode) == (mode == 3));
     std::printf("OK: the inventory's close button shuts the stash, Cube or store; %zu panel keys, %zu close-button points as game.exe's\n",
                 sizeof(key_cases) / sizeof(key_cases[0]), sizeof(hit_cases) / sizeof(hit_cases[0]));
     return 0;

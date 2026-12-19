@@ -815,6 +815,9 @@ auto ClientSession::update(std::vector<std::uint8_t>& framebuffer, const Mouse& 
         if (!gold_box && !trading && store.npc < 0 && mouse.press_this_frame
             && ((stash_open && stash_coin_at(mouse.x, mouse.y, character.expansion)) || (inv_open && inventory_coin_at(mouse.x, mouse.y)))) {
             gold_box = GoldBox{ .mode = stash_open ? (stash_coin_at(mouse.x, mouse.y, character.expansion) ? 4 : 3) : 1 };
+            // A deposit starts at all the gold carried (gold_box_starts_full): the amount box's slot +0x38
+            // is FUN_004bbb40 -> the number setter FUN_004bb4d0 (ui-editbox.md).
+            if (gold_box_starts_full(gold_box->mode)) gold_box->amount = std::to_string(std::max<std::int64_t>(character.stats.get(d2d::d2s::kGold), 0));
             audio.play_sfx(*scene, d2d::rules::sound_ids::kCursorButtonClick, 1.f, 0);
             mouse.press_this_frame = false;
         }
