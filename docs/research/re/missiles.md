@@ -193,7 +193,9 @@ the attacker (EDX at 0x5ad8bc / 0x5ad8cb), and FUN_0057be00 takes that
 unit's stats 333..336 off the resistance; FUN_005adf10's to-hit reads its
 stat 0x13. So a merc's missile pierces by the merc's gear, a Shadow's by its
 own gear, another pet's (a skeletal mage's, a Hydra's) by nothing, and only
-the player's own by the player's. d2d: `Fight::missile_pierce`,
+the player's own by the player's. The owner is looked up as the missile
+strikes, so one whose pet is gone has none (its stat reads 0), never the
+player's (`Fight::pet_made`). d2d: `Fight::missile_pierce`,
 `missile_owner_fighter` (a pet's to-hit and level its own;
 `test_shadow_gear`).
 

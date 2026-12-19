@@ -48,7 +48,7 @@ namespace {
 struct Summoned {
     Fight::Pet pet;
     d2d::rules::Fighter swing, kick, owner;
-    std::array<int, 4> shadow_pierce{}, pet_pierce{}, player_pierce{};
+    std::array<int, 4> shadow_pierce{}, pet_pierce{}, player_pierce{}, gone_pierce{};
     d2d::rules::Fighter without_mastery, with_mastery;
 };
 
@@ -93,9 +93,11 @@ Summoned summon(const GameData& data, std::string_view skill_name, int lvl, bool
     auto& pet = actor->pets.front();
     if (ring) pet.gear.push_back({ .code = "rin", .location = d2d::d2s::item_location::kEquipped, .slot = d2d::d2s::body_location::kRightRing,
                          .props = { { d2d::d2s::kPassiveColdPierce, 0, 15 } } });
-    Missile by_shadow, by_pet, by_player;
+    Missile by_shadow, by_pet, by_player, by_gone;
     by_shadow.striker = pet.monster.id;
+    by_shadow.friendly = by_pet.friendly = by_player.friendly = by_gone.friendly = true;
     by_pet.pet = pet.monster.id + 1000;
+    by_gone.striker = pet.monster.id + 2000;                                             // a Shadow gone since it shot
     Fight::Pet hydra;
     hydra.monster.id = by_pet.pet;
     actor->pets.push_back(std::move(hydra));
@@ -108,6 +110,7 @@ Summoned summon(const GameData& data, std::string_view skill_name, int lvl, bool
     master.skill_list.push_back({ .id = claw_mastery, .level = 10 });
     return { shadow, world->fight.shadow_gear_fighter(shadow, false), world->fight.shadow_gear_fighter(shadow, true), actor->player_combat,
              world->fight.missile_pierce(by_shadow), world->fight.missile_pierce(by_pet), world->fight.missile_pierce(by_player),
+             world->fight.missile_pierce(by_gone),
              world->fight.shadow_gear_fighter(bare, false), world->fight.shadow_gear_fighter(master, false) };
 }
 
@@ -153,6 +156,7 @@ int main() try {
     assert((summoned.shadow_pierce == std::array<int, 4>{ 0, 0, 15, 0 }));
     assert((summoned.pet_pierce == std::array<int, 4>{}));
     assert((summoned.player_pierce == std::array<int, 4>{ 25, 0, 0, 0 }));
+    assert((summoned.gone_pierce == std::array<int, 4>{}));                              // its owner gone: none, not the player's
     // Claw Mastery's passives on a claw in hand: its to-hit share and more; none without it.
     assert(summoned.without_mastery.mastery_tohit == 0);
     assert(summoned.with_mastery.mastery_tohit > 0 && summoned.with_mastery.ar_pct > summoned.without_mastery.ar_pct);
