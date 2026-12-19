@@ -2196,17 +2196,24 @@ std::size_t set_level_tiles(Level& level, const d2d::drlg::OutdoorAssets& assets
             const int destination = d2d::drlg::to_int(assets.levels.get(*row, "Vis" + std::to_string(warp.slot)));
             const int wid = d2d::drlg::to_int(assets.levels.get(*row, "Warp" + std::to_string(warp.slot)), -1);
             if (destination <= 0 || wid < 0) continue;
+            // Select and ExitWalk are the room's warp record's row (+0x10, the client's click test FUN_00463ee0
+            // through FUN_00619620 -> FUN_0066af80). FUN_0066be10 makes the record with the id's first row, but
+            // laying the warp wall (FUN_0066e260 at 0x66e2e7, FUN_0066e360 at 0x66e3c0) calls FUN_0066e160, which
+            // swaps a non-'b' row for the wall's own: 'r' for orientation 11, else 'l' (0x66e19c), the first of the
+            // id that is 'b' or that one (FUN_0061f310). Act 5's ice caves have an 'l' and an 'r' row an id.
+            const std::string_view want = warp.right ? "r" : "l";
             float exit_x = 0, exit_y = 0;
             std::array<int, 4> select{};
             for (std::size_t k = 0; k < assets.lvl_warp.size(); ++k)
-                if (d2d::drlg::to_int(assets.lvl_warp.get(k, "Id"), -1) == wid) {
+                if (const auto direction = assets.lvl_warp.get(k, "Direction");
+                    d2d::drlg::to_int(assets.lvl_warp.get(k, "Id"), -1) == wid && (direction == "b" || direction == want)) {
                     exit_x = float(d2d::drlg::to_int(assets.lvl_warp.get(k, "ExitWalkX"))) / 5;
                     exit_y = float(d2d::drlg::to_int(assets.lvl_warp.get(k, "ExitWalkY"))) / 5;
                     for (std::size_t edge = 0; const char* column : { "SelectX", "SelectY", "SelectDX", "SelectDY" }) select[edge++] = d2d::drlg::to_int(assets.lvl_warp.get(k, column));
                     break;
                 }
             // The tile unit's spot: a right wall's (orientation 11) takes the 'r' row's Offset (FUN_0066e1c0 ->
-            // FUN_0066af50('r')); Select and ExitWalk stay the room record's 'b' lookup, the id's first row (FUN_0066be10).
+            // FUN_0066af50('r')).
             const auto& slot = slots[std::size_t(warp.slot)];
             const int off_x = warp.right ? slot.right_x : slot.off_x, off_y = warp.right ? slot.right_y : slot.off_y;
             int pair = 0;
