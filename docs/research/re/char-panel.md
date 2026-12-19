@@ -493,6 +493,11 @@ H−0x4b..H−0xf: 0x1045 "Life: %d / %d" (cur >> 8, at least 1 alive), plain
 Text"), unless no player or a dead one (`FUN_00463df0`, mode 0x11) or
 `0x7a0620` is set (not traced); `FUN_004967f0` reads both values when the
 HUD loads at the game's start.
+It draws on the spot, and `FUN_00456ee0` calls it after the New Stats /
+New Skills buttons (`FUN_004a6a70` or `FUN_004a6b30`, then `FUN_004a6da0`
+or `FUN_004a6e60`), so the text goes over them; the kept hover texts
+(`FUN_00503000`) come later still. d2d: `Hud::globe_texts`, drawn by
+`draw_globe_texts` after the level buttons and the mini-panel.
 
 **Durability alerts** (`FUN_00497fe0`, from `FUN_00456ee0` at 0x456f89
 while UI 1, 0xc and 0xe are shut, before the automap `FUN_0045ad60`).
@@ -724,6 +729,12 @@ items' part (`item_max`) and Battle Orders' (`bo_life` / `bo_mana`).
   client frame; `draw_inventory` passes it to `tint_cells` as
   `stat_list_flag_2`; the Cube's right-click (session/update.cpp) marks it
   the same way. Not ported: the other callers above (not read).
+  The same tint covers the stash and the Cube: in their states
+  `FUN_0048edf0` sets `0x7bcc04` (the grid) to 4 and calls `FUN_00483ff0`
+  (0x48f2ef..0x48f2fc, the stash) or to 3 (the Cube, while no Transmute
+  flash runs: `0x7bcc10` clear or `0x7bcc14` past 0xd), before the
+  inventory's grid 0. d2d: `draw_storage` with the Hud (`tint_cells`);
+  the Cube's flash wait is a `ponytail:` there.
 - **800x600 border** (`FUN_00499450`, mode 2): `PANEL\800BorderFrame` frames 0..4 round a
   left panel (`FUN_00498630`), 5..9 a right one (`FUN_00498700`), before the panels.
 - **Close buttons**: `PANEL\buysellbtn` 10 (11 held): the inventory's at W - 80 - 0x12e,

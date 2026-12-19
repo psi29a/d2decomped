@@ -483,6 +483,13 @@ else rare.
   + 0x10, `FUN_004835b0`) and its `bank` art goes where `TradeStash`'s does
   (`FUN_0048edf0`: quarters at x, x + 0x100, bottoms foot - 0xe0 / - 0x30).
   d2d: `stash_gold_drop`, `stash_art_spot` (storage_close.hpp).
+- The stash's most (`FUN_0048edf0` states 0xc / 0xd, 0x48f271..0x48f2e4):
+  string 0xfd3 through swprintf (100 characters) with `FUN_00623460`'s
+  answer, 2,500,000 for any unit (`MOV EAX,0x2625a0; RET 4`), colour 0, at
+  x + 0x4e, baseline foot - 0x19f (classic foot - 0xdb, 0xc4 lower). No
+  font is set for it; which one is current there is not traced. d2d:
+  `stash_max_line`, `kStashGoldMax` (storage_close.hpp), drawn in Font16 by
+  `draw_stash_gold`; `tools/emu/close_all_table.py` runs `FUN_00623460`.
 - The server's 0x4f buttons with a stash open (`FUN_00564d50`): 0x13
   withdraws `n` (n <= stash gold, carried + n <= clvl x 10000
   (`FUN_00622e70`), else nothing moves and a message); 0x14 deposits
@@ -494,7 +501,16 @@ else rare.
   (210x158) top-left at (215, 140); `menu\spinner` (`0x4bc340`) bottom
   219 / 232 at x 224; the amount, an edit box (`0x4bbd80`) up to the gold
   it's from (stat 14, 15 to withdraw), 10 digits, bottom 228 from x 258,
-  100 wide; `panel\buysellbtn` OK (frame 16, 0xd49) / Cancel (10, 0x102e)
+  100 wide; a deposit's (mode 3) starts at all the gold carried (the
+  opener ends by handing stat 14 to the box's slot +0x38, the number
+  setter, ui-editbox.md; modes 6 and 7 too, but its five calls set ECX
+  to 1, 2, 3, ESI + 4 and ESI + 1 at 0x486fa8..0x48a2ee), the others empty
+  (d2d: `gold_box_starts_full`); while the box is up the grids hover
+  nothing: its window (`FUN_004b7cd0`) first calls `FUN_004898d0` with 0
+  (0x4b7ce8), clearing `0x721e34` (which the inventory's mouse-move
+  handler `FUN_004873a0` needs) and the item under the cursor (`0x7bcbf4`),
+  so no item tip and no green cell (d2d: `Hud::gold_box`);
+  `panel\buysellbtn` OK (frame 16, 0xd49) / Cancel (10, 0x102e)
   bottom 287 at x 250 / 355 (`0x4baf20`, table `0x7275a8`). OK
   (`0x454080`): 0/1 C->S 0x50 (u32 player id, u32 amount; `FUN_00535510`
   drops it), 2 `FUN_004b9110` (0x4f 8), 3 0x4f 0x14, 4 0x4f 0x13; an

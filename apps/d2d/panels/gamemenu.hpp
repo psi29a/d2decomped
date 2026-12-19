@@ -72,7 +72,8 @@ struct MiniPanel {
     bool button_down = false;              // the HUD's menu button held (0x7befd0)
     // A press / release on it (left / right: panels open on that side);
     // true if it took the click; `action` the button let go on, else -1.
-    bool input(const Scene& scene, Audio& audio, const Mouse& mouse, bool left, bool right, int& action);
+    // `npc_dialog_up`: the HUD button can shut it but not open it (npc_dialog_refuses).
+    bool input(const Scene& scene, Audio& audio, const Mouse& mouse, bool left, bool right, int& action, bool npc_dialog_up = false);
     void draw(std::vector<std::uint8_t>& framebuffer, const Scene& scene, bool left, bool right, int mouse_x, int mouse_y, bool show_strip = true) const;
     // The button under the mouse for its tooltip (0x47f650): its action,
     // else -1; `button_x` its left edge.

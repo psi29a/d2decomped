@@ -24,6 +24,7 @@ constexpr int el_type_of_skill(int etype) { return etype == 5 ? kElStun : etype;
 struct MonType {
     std::string id, code, name_key, ai_name;         // Id, Code, NameStr, AI
     std::string montype;                        // MonType (MonUMod exclusions)
+    std::string desc_key;                       // DescStr (+8): the hover bar's label word after Demon / Undead
     std::array<std::string, 3> tc_champion, tc_unique;   // TreasureClass2 / 3 by difficulty
     std::array<std::string, 3> tc_quest;        // TreasureClass4: while quest TCQuestId isn't done (flags 15, 1, TCQuestCP)
     int tc_quest_id = 0, tc_quest_cp = 0;

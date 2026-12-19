@@ -532,6 +532,10 @@ void render_ingame(std::vector<std::uint8_t>& framebuffer,
             for (std::size_t y = 0; y < kScreenHeight; ++y)
                 std::copy_n(world.begin() + std::ptrdiff_t((y * std::size_t(world_w) + std::size_t(off)) * 4), kScreenWidth * 4,
                             framebuffer.begin() + std::ptrdiff_t(y * kScreenWidth * 4));
+        // The gold box opener's window (FUN_004b7cd0) turns the grids' hover off first (FUN_004898d0 with 0,
+        // 0x4b7ce8: 0x721e34 clear, the item under the cursor gone), so the inventory's, the stash's and the
+        // Cube's items show no tip and no green cell while it's up; FUN_004873a0 hovers nothing then.
+        const int grid_mouse_x = hud.gold_box ? -1 : mouse_x, grid_mouse_y = hud.gold_box ? -1 : mouse_y;
         // Who reads the hover text: red requirements, class lines, attack speed.
         std::optional<d2d::rules::Wearer> wearer_value;
         if (inventory && hud_stats && class_idx >= 0 && class_idx < 7) {
@@ -595,7 +599,7 @@ void render_ingame(std::vector<std::uint8_t>& framebuffer,
                     }
                 }
                 draw_inventory(framebuffer, scene, layout, *inventory,
-                               mouse_x, mouse_y, hover_wearer, &sell_price, hud.weapon_set_two, hud.header, hud.uninterruptable, hud.item_tip, hud.use_marks,
+                               grid_mouse_x, grid_mouse_y, hover_wearer, &sell_price, hud.weapon_set_two, hud.header, hud.uninterruptable, hud.item_tip, hud.use_marks,
                                store && store->mode == 3);
                 if (hud_stats) draw_gold(framebuffer, scene, *hud_stats, false);
             }
@@ -621,12 +625,12 @@ void render_ingame(std::vector<std::uint8_t>& framebuffer,
             const int expansion_index = stash_expansion ? 1 : 0;
             const d2d::game::HoverPlace storage_place{ hud.header ? hud.header->active_difficulty() : 0 };
             if (cube_open)
-                draw_storage(framebuffer, scene, *stash, scene.cube_panel, scene.cube_layout, d2d::d2s::item_panel::kCube, mouse_x, mouse_y,
-                             hover_wearer, cube_open == 2, hud.item_tip, storage_place);
+                draw_storage(framebuffer, scene, *stash, scene.cube_panel, scene.cube_layout, d2d::d2s::item_panel::kCube, grid_mouse_x, grid_mouse_y,
+                             hover_wearer, cube_open == 2, hud.item_tip, storage_place, &hud);
             else
             {
                 draw_storage(framebuffer, scene, *stash, scene.stash_panel[std::size_t(expansion_index)], scene.stash_layout[std::size_t(expansion_index)], d2d::d2s::item_panel::kStash,
-                             mouse_x, mouse_y, hover_wearer, false, hud.item_tip, storage_place);
+                             grid_mouse_x, grid_mouse_y, hover_wearer, false, hud.item_tip, storage_place, &hud);
                 if (hud_stats) draw_stash_gold(framebuffer, scene, *hud_stats, mouse_x, mouse_y, stash_expansion);
             }
         }

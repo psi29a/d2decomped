@@ -455,6 +455,14 @@ Modelled by tools/emu/place_monster_at_unit.py.
   after the joiner at 0x7c0c58, a space: start-up zeroes it and
   FUN_004ac870 copies L" " into it. The line stops once it passes 480 px.
   Monsters 0x2c0..0x2c5 get no mod words.
+  Any other monster still gets a label (`FUN_00454ad0`, 0x454da5..0x454e8b,
+  when `FUN_00452580` made none): "Demon" (`FUN_0063e940`) or "Undead"
+  (`FUN_0063e990`), then 0xf9b (a space) and its MonStats DescStr (row +8,
+  `FUN_00451f80`: stride 0x1a8 at `0x744304` + 0xa78) unless that is 0x1506
+  ("an evil force", what "Dummy" reads); with neither lead, the DescStr
+  alone. It is set with the name's colour (`[EBP-4]` to `FUN_00452520`,
+  0x454e54).
+  d2d: `draw_monster_bar`, `MonType::desc_key`.
 - **A champion's name** (client FUN_004ac870, the handler at 0x724d78 for
   mods 1, 12, 16 and 36..39; FUN_004ad020 runs the fixed mods 1..4, then
   the monster's own, and the last write wins): "%0 %1" (0x2b40), with the

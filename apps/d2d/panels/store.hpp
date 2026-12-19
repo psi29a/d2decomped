@@ -61,7 +61,8 @@ void draw_store(std::vector<std::uint8_t>& framebuffer, const Scene& scene, cons
 void draw_gold(std::vector<std::uint8_t>& framebuffer, const Scene& scene, const d2d::d2s::Stats& stats, bool store);
 // The stash's (FUN_00488100 with 0): goldcoinbtn at (155, bottom 100),
 // the stash gold at x 245, baseline 100, and over the coin's box
-// (stash_coin_at) string 0x101c at x 133, baseline 82; a classic game's
+// (stash_coin_at) string 0x101c at x 133, baseline 82; the most it holds
+// (string 0xfd3, 2,500,000) at x 158, baseline 125; a classic game's
 // all stash_gold_drop lower.
 void draw_stash_gold(std::vector<std::uint8_t>& framebuffer, const Scene& scene, const d2d::d2s::Stats& stats, int mouse_x, int mouse_y,
                      bool expansion = true);

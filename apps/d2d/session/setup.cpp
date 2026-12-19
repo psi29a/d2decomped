@@ -326,23 +326,27 @@ auto ClientSession::view_act() const -> int { return view.level ? d2d::rules::le
 
 auto ClientSession::toggle_quest_log() -> void {
         if (quest_log.open) { quest_log.open = false; return; }
+        if (d2d::client::npc_dialog_refuses(d2d::client::kUiQuestLog, npc_menu.npc >= 0 || speech.npc >= 0)) return;
         quest_log_open(quest_log, quest_bits(), quest_state(), view_act());
         char_open = stash_open = cube_open = party.open = false;
     }
 
 // The Inventory, Character and Skill Tree keys and the mini-panel's
-// buttons: not past the stash, the Cube or a store (storage_close.hpp).
+// buttons: not past the stash, the Cube or a store (storage_close.hpp),
+// nor an NPC's menu or speech (its UI 8: npc_dialog_refuses).
 // The inventory stays drawn beside them all; a store passes UI 1, whose
 // flag then toggles unseen under it (not modelled: d2d shuts the
 // inventory with the store).
 auto ClientSession::toggle_inventory() -> void {
         if (d2d::client::panel_key_refused(d2d::client::kUiInventory, stash_open, cube_open, store.npc >= 0) || store.npc >= 0) return;
+        if (d2d::client::npc_dialog_refuses(d2d::client::kUiInventory, npc_menu.npc >= 0 || speech.npc >= 0)) return;
         inv_open = !inv_open;
         if (inv_open) tree_open = false;
     }
 
 auto ClientSession::toggle_character() -> void {
         if (d2d::client::panel_key_refused(d2d::client::kUiCharacter, stash_open, cube_open, store.npc >= 0)) return;
+        if (d2d::client::npc_dialog_refuses(d2d::client::kUiCharacter, npc_menu.npc >= 0 || speech.npc >= 0)) return;
         char_open = !char_open;
         if (char_open) stash_open = cube_open = quest_log.open = hireling.open = party.open = false;
     }
@@ -351,12 +355,14 @@ auto ClientSession::toggle_character() -> void {
 // shut each other: FUN_00453910's table at 0x711130 has 1 ("shut it") at
 // each pair, Party's row at 0x710848.
 auto ClientSession::toggle_party() -> void {
+        if (!party.open && d2d::client::npc_dialog_refuses(d2d::client::kUiParty, npc_menu.npc >= 0 || speech.npc >= 0)) return;
         party.open = !party.open;
         if (party.open) char_open = stash_open = cube_open = quest_log.open = hireling.open = false;
     }
 
 auto ClientSession::toggle_skill_tree() -> void {
         if (d2d::client::panel_key_refused(d2d::client::kUiSkillTree, stash_open, cube_open, store.npc >= 0)) return;
+        if (d2d::client::npc_dialog_refuses(d2d::client::kUiSkillTree, npc_menu.npc >= 0 || speech.npc >= 0)) return;
         tree_open = !tree_open;
         if (tree_open) inv_open = false;
     }

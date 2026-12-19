@@ -189,6 +189,7 @@ void draw_char_panel(std::vector<std::uint8_t>& framebuffer, const Scene& scene,
 // The skill buttons' icons aren't this draw's: SkillBar (skills/bar.hpp)
 // draws them, as FUN_004a9870 (skills.md "Skill HUD").
 struct HudHover { int centre = 0, bottom = 0; TextLine line; };   // a bar's hover text, centred on `centre`
+struct GlobeText { int centre = 0; std::string text; };            // a globe's "Life: / Mana:" line, centred on `centre`
 struct Hud { bool poisoned = false, running = false, run_down = false, weapon_set_two = false, hidden = false, left_open = false, right_open = false, stamina_blue = false, stamina_shrine = false;
              std::array<std::string, 4> belt_keys{};     // the keys bound to Use Belt 1..4, by name (draw_belt)   // weapon_set_two: the inventory shows switch set II; hidden: local co-op's (the portraits instead); left / right_open: a panel on that side (the 800 border frame); stamina_blue / stamina_shrine: the View's
              const d2d::d2s::Header* header = nullptr;    // the player's: its quest words (the grid's tint, tint_cells)
@@ -208,8 +209,12 @@ struct Hud { bool poisoned = false, running = false, run_down = false, weapon_se
              const std::vector<d2d::rules::UseMark>* use_marks = nullptr;                  // the items just asked to be used (the grid's tint)
              int warp_fade = 0;                                                            // the warp fade's alpha byte (rules::WarpFade), 0 none
              WarpLabel* warp_label = nullptr;                                              // the cursor's warp, its name drawn when no unit took the cursor
-             const std::function<void()>* under_control_panel = nullptr; };                // panels drawn just before the HUD, which goes over them (the skill tree)
+             const std::function<void()>* under_control_panel = nullptr;                   // panels drawn just before the HUD, which goes over them (the skill tree)
+             std::vector<GlobeText>* globe_texts = nullptr;                                // set: the globes' texts go here, drawn after the level buttons (draw_globe_texts); null: at once
+             bool gold_box = false; };                                                     // the gold box is up: no item under the cursor in the grids (no tip, no green)
 void draw_hud_hovers(std::vector<std::uint8_t>& framebuffer, const Scene& scene, const std::vector<HudHover>& hovers);
+// The globes' texts, plain in Font16 with their bottom H-95 (FUN_00498120).
+void draw_globe_texts(std::vector<std::uint8_t>& framebuffer, const Scene& scene, const std::vector<GlobeText>& texts);
 // The worn items' durability alerts (rules::durability_icons), each a
 // PANEL\DuroIcon frame by its bottom-left.
 void draw_durability_icons(std::vector<std::uint8_t>& framebuffer, const Scene& scene, const std::vector<d2d::rules::DurabilityIcon>& icons);
@@ -259,10 +264,13 @@ std::array<int, 4> grid_rect(const Scene& scene, const Scene::InvLayout& layout,
 
 // A left-side storage panel: the stash (panel 5) or the cube (panel 4).
 // The Cube's also has its Transmute button (FUN_0048edf0, state 0xe).
+// With `grid` and a wearer, each item's cells are tinted as the inventory's
+// (tint_cells: grid's header, uninterruptable and use_marks); null, none.
 void draw_storage(std::vector<std::uint8_t>& framebuffer, const Scene& scene, const std::vector<d2d::d2s::Item>& items,
                   const d2d::dc6::Sprite& art, const Scene::InvLayout& layout, int panel,
                   int mouse_x, int mouse_y, const d2d::rules::Wearer* wearer, bool transmute_down = false,
-                  KeptHover* tip = nullptr, const d2d::game::HoverPlace& place = {});    // as draw_inventory's
+                  KeptHover* tip = nullptr, const d2d::game::HoverPlace& place = {},    // as draw_inventory's
+                  const Hud* grid = nullptr);
 // Over the Cube's Transmute button (FUN_0048a000)?
 bool transmute_at(const Scene& scene, int mouse_x, int mouse_y);
 
