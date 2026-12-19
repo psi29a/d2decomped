@@ -335,6 +335,7 @@ bool quest_item_held_back(std::string_view code, const d2d::d2s::Header& header)
     return false;
 }
 
+// The item text reaches this through FUN_0062ba60 (FUN_0048d1d0, FUN_0048dd90), which only jumps here.
 int required_level(const GameData& game_data, const d2d::d2s::Item& item, int cls) {
     auto level_at = [](const std::vector<int>& levels, int index) { return index >= 0 && std::size_t(index) < levels.size() ? levels[std::size_t(index)] : 0; };
     auto row_level = [&](const std::vector<std::pair<int, int>>& class_req, const std::vector<int>& req, int index) {   // FUN_00628830
