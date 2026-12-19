@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // The stash, the Cube and a store beside the inventory: what shuts them
-// (docs/research/re/menu.md "The view with panels open").
+// (docs/research/re/menu.md "The view with panels open"), and the stash's
+// gold lines.
 #pragma once
 
 namespace d2d::client {
@@ -64,6 +65,15 @@ inline constexpr int kStoragePanelX = 80, kStoragePanelFoot = 540;
 // foot - 100 .. foot - 0x3c. Oracle: tools/emu/storage_close.py.
 [[nodiscard]] constexpr bool over_cube_close(int mouse_x, int mouse_y, int panel_x = kStoragePanelX, int foot = kStoragePanelFoot) {
     return mouse_x > panel_x + 0x113 && mouse_x < panel_x + 0x13b && mouse_y > foot - 100 && mouse_y < foot - 0x3c;
+}
+
+// The most the stash holds (FUN_00623460: 2,500,000, whatever the player).
+inline constexpr long long kStashGoldMax = 2500000;
+// Its line (FUN_0048edf0 states 0xc / 0xd, 0x48f271..0x48f2e4): string 0xfd3
+// formatted with it, colour 0, at x + 0x4e, baseline foot - 0x19f; a classic
+// game's foot - 0xdb, stash_gold_drop lower.
+[[nodiscard]] constexpr StorageClose stash_max_line(bool expansion, int panel_x = kStoragePanelX, int foot = kStoragePanelFoot) {
+    return { panel_x + 0x4e, foot - (expansion ? 0x19f : 0xdb) };
 }
 
 // The UIs the panel keys and the mini-panel's buttons open.

@@ -483,6 +483,13 @@ else rare.
   + 0x10, `FUN_004835b0`) and its `bank` art goes where `TradeStash`'s does
   (`FUN_0048edf0`: quarters at x, x + 0x100, bottoms foot - 0xe0 / - 0x30).
   d2d: `stash_gold_drop`, `stash_art_spot` (storage_close.hpp).
+- The stash's most (`FUN_0048edf0` states 0xc / 0xd, 0x48f271..0x48f2e4):
+  string 0xfd3 through swprintf (100 characters) with `FUN_00623460`'s
+  answer, 2,500,000 for any unit (`MOV EAX,0x2625a0; RET 4`), colour 0, at
+  x + 0x4e, baseline foot - 0x19f (classic foot - 0xdb, 0xc4 lower). No
+  font is set for it; which one is current there is not traced. d2d:
+  `stash_max_line`, `kStashGoldMax` (storage_close.hpp), drawn in Font16 by
+  `draw_stash_gold`.
 - The server's 0x4f buttons with a stash open (`FUN_00564d50`): 0x13
   withdraws `n` (n <= stash gold, carried + n <= clvl x 10000
   (`FUN_00622e70`), else nothing moves and a message); 0x14 deposits

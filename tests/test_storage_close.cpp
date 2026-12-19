@@ -7,7 +7,8 @@
 // the panel keys pass or not as FUN_00453910 lets them, run by
 // tools/emu/panel_keys.py (panel_keys_cases.inc); the stash's and the
 // Cube's close buttons where FUN_00489980 / FUN_00489fb0 take them, run by
-// tools/emu/storage_close.py (storage_close_cases.inc).
+// tools/emu/storage_close.py (storage_close_cases.inc); the stash's most and
+// where it's written.
 #include "panels/storage_close.hpp"
 
 #include <cassert>
@@ -52,6 +53,12 @@ int main() try {
     // FUN_00488100: a classic game's stash coin bottom foot - 0xf4, the expansion's foot - 0x1b8.
     static_assert(540 - 0x1b8 + d2d::client::stash_gold_drop(false) == 540 - 0xf4 && d2d::client::stash_gold_drop(true) == 0);
     static_assert(d2d::client::cube_close().left == 80 + 0x113 && d2d::client::cube_close().bottom == 540 - 0x41);
+    // FUN_0048edf0: the stash's most (FUN_00623460) at x + 0x4e, baseline foot - 0x19f; a classic
+    // game's foot - 0xdb, as low again as its gold.
+    static_assert(d2d::client::kStashGoldMax == 2500000);   // FUN_00623460: MOV EAX,0x2625a0; RET 4
+    static_assert(d2d::client::stash_max_line(true).left == 80 + 0x4e && d2d::client::stash_max_line(true).bottom == 540 - 0x19f);
+    static_assert(d2d::client::stash_max_line(false).bottom == 540 - 0xdb);
+    static_assert(d2d::client::stash_max_line(false).bottom - d2d::client::stash_max_line(true).bottom == d2d::client::stash_gold_drop(false));
     std::printf("OK: the inventory's close button shuts the stash, Cube or store; %zu panel keys, %zu close-button points as game.exe's\n",
                 sizeof(key_cases) / sizeof(key_cases[0]), sizeof(hit_cases) / sizeof(hit_cases[0]));
     return 0;
