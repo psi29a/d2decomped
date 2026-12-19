@@ -473,7 +473,8 @@ std::string name_text(const GameData& game_data, const d2d::d2s::Item& item, int
     } else if (!item.identified) {
         parts = { plain_base };                            // flag 0x10 clear (0x48c1ea): the base name
     } else switch (item.quality) {
-        case 1: {                                          // LowqualityFormat (0x6b0): its LowQualityItems name, the base
+        case 1: {                                          // LowqualityFormat (0x6b0): its LowQualityItems name, the base;
+                                                           // the row is item data +0x28 (FUN_00629da0), d2d's qsub
             static constexpr const char* kLow[] = { "Crude", "Cracked", "Damaged", "Low Quality" };
             parts = { item_format(string_id(game_data, 0x6b0), { str(item.qsub >= 0 && item.qsub < 4 ? kLow[item.qsub] : ""), base }) };
             break;
