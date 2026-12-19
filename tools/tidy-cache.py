@@ -1,12 +1,12 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: GPL-3.0-or-later
-"""clang-tidy on one file, skipped when an identical input already came out clean.
+"""clang-tidy on one file, skipped when an identical input already ran: its result replayed.
 
     tools/tidy-cache.py [--cache DIR] [--clang-tidy PATH] -p BUILD [clang-tidy args...] FILE
 
 Runs `clang-tidy -p BUILD [args...] FILE` and passes its output and exit code
-through. A run that exits 0 and prints nothing on either stream leaves an
-empty marker named by a hash of everything that decides the result:
+through. A run that came out clean, or with findings, leaves a marker named by
+a hash of everything that decides the result:
 clang-tidy's version and arguments; for each compile command the database
 holds for the file, its arguments, its folder, and its preprocessed text
 (comments kept, through the clang++ beside clang-tidy, with --extra-arg /
@@ -14,11 +14,13 @@ holds for the file, its arguments, its folder, and its preprocessed text
 text includes (a NOLINT in a macro's definition doesn't survive
 preprocessing); the .clang-tidy files clang-tidy reads (the source's folder
 up to the root) and a --config-file's contents. With that marker there, the
-file isn't run again. The key is taken again after the run and the marker
-written only if it still matches. A run with any output is never recorded;
-anything the key can't be taken for (no database, no entry, no compiler)
-just runs. The cache (default $D2D_TIDY_CACHE, else ~/.cache/d2d-tidy)
-holds only empty files; delete it to start over.
+file isn't run again: a clean run's marker is empty (exit 0, no output), a
+run with findings keeps its output and exit code, given back as clang-tidy
+gave them. The key is taken again after the run and the marker written only
+if it still matches. A run that failed with no finding (a crash, a load
+error) or printed only on stderr is never recorded; anything the key can't
+be taken for (no database, no entry, no compiler) just runs. The cache
+(default $D2D_TIDY_CACHE, else ~/.cache/d2d-tidy); delete it to start over.
 """
 import argparse
 import hashlib
@@ -35,6 +37,8 @@ from pathlib import Path
 OUTPUT_FLAGS_WITH_VALUE = {"-o", "-MF", "-MT", "-MQ"}
 OUTPUT_FLAGS = {"-c", "-MD", "-MMD"}
 LINE_MARKER = re.compile(rb'^# \d+ "((?:[^"\\]|\\.)*)"', re.M)
+# A clang-tidy finding on stdout: `file:line:column: warning|error: text`.
+FINDING = re.compile(r"^\S+?:\d+:\d+: (?:warning|error): ", re.M)
 
 
 def compile_commands(build, source):
@@ -138,15 +142,22 @@ def main():
     key = input_hash(known.clang_tidy, tidy_args, compile_commands(known.build, source))
     marker = Path(known.cache) / key[:2] / key if key else None
     if marker and marker.exists():
-        return 0
+        recorded = marker.read_text()
+        if not recorded:
+            return 0
+        result = json.loads(recorded)
+        sys.stdout.write(result["stdout"])
+        sys.stderr.write(result["stderr"])
+        return int(result["returncode"])
     run = subprocess.run(command, capture_output=True, text=True, check=False)
     sys.stdout.write(run.stdout)
     sys.stderr.write(run.stderr)
     clean = run.returncode == 0 and not run.stdout.strip() and not run.stderr.strip()
+    found = run.returncode in (0, 1) and FINDING.search(run.stdout) is not None
     # an edit while clang-tidy ran: the result is for other bytes than the key's
-    if marker and clean and input_hash(known.clang_tidy, tidy_args, compile_commands(known.build, source)) == key:
+    if marker and (clean or found) and input_hash(known.clang_tidy, tidy_args, compile_commands(known.build, source)) == key:
         marker.parent.mkdir(parents=True, exist_ok=True)
-        marker.touch()
+        marker.write_text("" if clean else json.dumps({"returncode": run.returncode, "stdout": run.stdout, "stderr": run.stderr}))
     return run.returncode
 
 

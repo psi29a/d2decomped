@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: GPL-3.0-or-later
-"""tools/tidy-cache.py: a clean run is skipped next time; any change clang-tidy could see runs it again.
+"""tools/tidy-cache.py: a clean run or one with findings is skipped next time, its result given back; any change
+clang-tidy could see runs it again.
 
     python3 tools/test_tidy_cache.py
 
@@ -20,7 +21,8 @@ FAKE = """#!/bin/sh
 [ "$1" = "--version" ] && { echo "fake tidy 1"; exit 0; }
 for last; do :; done
 echo run >> "$(dirname "$0")/runs"
-grep -q FINDING "$last" && { echo "$last:1:1: warning: a finding [fake]"; exit 1; }
+grep -q FINDING "$last" && { echo "$last:1:1: warning: a finding [fake]"; echo "1 warning generated." >&2; exit 1; }
+grep -q CRASH "$last" && { echo "a stack dump" >&2; exit 139; }
 grep -q STDERR "$last" && echo "a profile" >&2
 exit 0
 """
@@ -51,10 +53,14 @@ class TidyCacheTests(unittest.TestCase):
 
     def tidy_runs(self, *extra):
         """Run the tool once; return its exit code and how many times clang-tidy has run so far."""
+        return self.tidy_run(*extra)[:2]
+
+    def tidy_run(self, *extra):
+        """Run the tool once; its exit code, clang-tidy's runs so far, its stdout and stderr."""
         run = subprocess.run([sys.executable, str(TOOL), "--cache", str(self.root / "cache"), "--clang-tidy", str(self.tidy),
-                              "-p", str(self.root / "build"), "--quiet", *extra, str(self.source)], capture_output=True, check=False)
+                              "-p", str(self.root / "build"), "--quiet", *extra, str(self.source)], capture_output=True, text=True, check=False)
         runs = self.root / "bin" / "runs"
-        return run.returncode, len(runs.read_text().splitlines()) if runs.exists() else 0
+        return run.returncode, len(runs.read_text().splitlines()) if runs.exists() else 0, run.stdout, run.stderr
 
     def test_clean_run_is_skipped_next_time(self):
         self.assertEqual(self.tidy_runs(), (0, 1))
@@ -70,10 +76,23 @@ class TidyCacheTests(unittest.TestCase):
         self.source.write_text('#include "unit.hpp"\nint value() { return 1; }  // NOLINT\n')
         self.assertEqual(self.tidy_runs(), (0, 2))
 
-    def test_a_finding_is_never_recorded(self):
+    def test_a_finding_is_given_back_next_time(self):
         self.source.write_text('#include "unit.hpp"\nint value() { return 1; }  // FINDING\n')
-        self.assertEqual(self.tidy_runs(), (1, 1))
-        self.assertEqual(self.tidy_runs(), (1, 2))
+        first = self.tidy_run()
+        self.assertEqual(first[:2], (1, 1))
+        self.assertIn("warning: a finding [fake]", first[2])
+        self.assertEqual(self.tidy_run(), (1, 1, first[2], first[3]))   # not run: its output and exit code as they were
+
+    def test_a_fixed_finding_runs_again(self):
+        self.source.write_text('#include "unit.hpp"\nint value() { return 1; }  // FINDING\n')
+        self.tidy_runs()
+        self.source.write_text('#include "unit.hpp"\nint value() { return 1; }\n')
+        self.assertEqual(self.tidy_runs(), (0, 2))
+
+    def test_a_crash_is_never_recorded(self):
+        self.source.write_text('#include "unit.hpp"\nint value() { return 1; }  // CRASH\n')
+        self.assertEqual(self.tidy_runs(), (139, 1))
+        self.assertEqual(self.tidy_runs(), (139, 2))
 
     def test_a_comment_in_a_macro_definition_runs_again(self):
         self.header.write_text("#define DECLARE int ab = 0;  // NOLINT(readability-identifier-length)\nint value();\n")
