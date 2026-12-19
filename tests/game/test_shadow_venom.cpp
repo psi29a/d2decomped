@@ -40,6 +40,7 @@ int main() try {
     pet.buff_stats[d2d::d2s::kPoisonOverrideLength] = 250;
     const Fighter venom = Fight::shadow_fighter(pet, owner);
     assert(venom.poison_len == 250);
+    assert(venom.record_poison_len == 250 && venom.record_poison_count == 0);   // its missiles' record too (FUN_0064a930)
     assert(venom.elem[3] == (std::pair{ 1280 * 250 / 256, 2560 * 250 / 256 }));
     std::printf("OK: a Shadow's Venom: %d-%d poison over %d frames\n", venom.elem[3].first, venom.elem[3].second, venom.poison_len);
 

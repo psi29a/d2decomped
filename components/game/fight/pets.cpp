@@ -473,6 +473,8 @@ auto Fight::shadow_fighter(const Pet& pet, d2d::rules::Fighter fighter) -> d2d::
             rate.second += pet_buff_stat(pet, d2d::d2s::kPoisonMaxDamage);
             fighter.elem[3] = { total(rate.first), total(rate.second) };
             fighter.poison_len = length;
+            fighter.record_poison_len = length;                         // a missile's record (FUN_0064a930): stat 101 over 0
+            fighter.record_poison_count = 0;
         }
         return fighter;
     }
