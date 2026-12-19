@@ -71,6 +71,8 @@ class GapsTests(unittest.TestCase):
         self.assertEqual(gaps.level("components/game/ai.hpp"), 2)
         self.assertEqual(gaps.level("apps/whisper/hooks.cpp"), 1)
         self.assertEqual(gaps.level("docs/research/re/drlg.md"), 1)
+        self.assertEqual(gaps.level("tools/emu/README.md"), 1)
+        self.assertEqual(gaps.level("tests/README.md"), 1)
 
     def test_verified_needs_a_port_and_a_check(self):
         self.assertEqual(gaps.status_of({1, 2, 3}), "verified")
