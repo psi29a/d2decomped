@@ -504,7 +504,13 @@ else rare.
   100 wide; a deposit's (mode 3) starts at all the gold carried (the
   opener ends by handing stat 14 to the box's slot +0x38, the number
   setter, ui-editbox.md; modes 6 and 7 too, but its five calls set ECX
-  to 1, 2, 3, ESI + 4 and ESI + 1 at 0x486fa8..0x48a2ee), the others empty (d2d: `gold_box_starts_full`); `panel\buysellbtn` OK (frame 16, 0xd49) / Cancel (10, 0x102e)
+  to 1, 2, 3, ESI + 4 and ESI + 1 at 0x486fa8..0x48a2ee), the others empty
+  (d2d: `gold_box_starts_full`); while the box is up the grids hover
+  nothing: its window (`FUN_004b7cd0`) first calls `FUN_004898d0` with 0
+  (0x4b7ce8), clearing `0x721e34` (which the inventory's mouse-move
+  handler `FUN_004873a0` needs) and the item under the cursor (`0x7bcbf4`),
+  so no item tip and no green cell (d2d: `Hud::gold_box`);
+  `panel\buysellbtn` OK (frame 16, 0xd49) / Cancel (10, 0x102e)
   bottom 287 at x 250 / 355 (`0x4baf20`, table `0x7275a8`). OK
   (`0x454080`): 0/1 C->S 0x50 (u32 player id, u32 amount; `FUN_00535510`
   drops it), 2 `FUN_004b9110` (0x4f 8), 3 0x4f 0x14, 4 0x4f 0x13; an

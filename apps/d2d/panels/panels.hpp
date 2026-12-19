@@ -210,7 +210,8 @@ struct Hud { bool poisoned = false, running = false, run_down = false, weapon_se
              int warp_fade = 0;                                                            // the warp fade's alpha byte (rules::WarpFade), 0 none
              WarpLabel* warp_label = nullptr;                                              // the cursor's warp, its name drawn when no unit took the cursor
              const std::function<void()>* under_control_panel = nullptr;                   // panels drawn just before the HUD, which goes over them (the skill tree)
-             std::vector<GlobeText>* globe_texts = nullptr; };                             // set: the globes' texts go here, drawn after the level buttons (draw_globe_texts); null: at once
+             std::vector<GlobeText>* globe_texts = nullptr;                                // set: the globes' texts go here, drawn after the level buttons (draw_globe_texts); null: at once
+             bool gold_box = false; };                                                     // the gold box is up: no item under the cursor in the grids (no tip, no green)
 void draw_hud_hovers(std::vector<std::uint8_t>& framebuffer, const Scene& scene, const std::vector<HudHover>& hovers);
 // The globes' texts, plain in Font16 with their bottom H-95 (FUN_00498120).
 void draw_globe_texts(std::vector<std::uint8_t>& framebuffer, const Scene& scene, const std::vector<GlobeText>& texts);
