@@ -218,6 +218,7 @@ int staff_mod_costs(const Tables& tables, const d2d::d2s::Item& item, int buy, i
     return total;
 }
 
+// Items maxstack (+0xe8, FUN_00629570) plus stat 0xfe, as FUN_006295b0.
 int stack_most(const Tables& tables, const d2d::d2s::Item& item) {
     const auto found = tables.item_base.find(item.code);
     int most = found != tables.item_base.end() ? found->second.max_stack : 0;
