@@ -1374,7 +1374,10 @@ hooked: `tools/emu/skills_combat_helpers.py`. No d2d comparison.
   player (do 66's callback FUN_005cf2a0 puts it the same way, 0x5cf349, length FUN_0056cd50 + 1 - now at
   0x5cf426..0x5cf43d: `Hero::conviction` cuts the player's foe; `tools/emu/conviction_list.py`), and on the merc
   (a type-1 hireling unit: the callback tests no type, FUN_0056e970 lets these rows have it, FUN_005c3540 takes no fifth
-  for a hireling, FUN_0063ee90: `Hero::merc_conviction`; `tools/emu/merc_conviction.py`), the player's and merc's
+  for a hireling, FUN_0063ee90: `Hero::merc_conviction`; `tools/emu/merc_conviction.py`); a boss's Holy Freeze on the
+  merc too (FUN_005d07c0 passes a monster whose coldeffect is below 0, 0x5d0811..0x5d081d, the hireling rows' -50,
+  and FUN_0057af30 floors it there: `Hero::merc_holy_freeze`, read by its walk, `merc_state_stats` and `anim_pct`,
+  as FUN_00623f50 reads 0x43 / 0x44 / 0x45 at 0x624140 / 0x624202 / 0x624336; `tools/emu/merc_holy_freeze.py`), the player's and merc's
   enemy auras on a monster, and a boss's friendly/enemy auras in `Fight::monster_auras`
   (one state per friendly aura, `!no_aura` on non-caster allies, `align == 2` hostility gate). **66** (FUN_005cf3a0: Holy Fire, Holy Shock, Sanctuary,
   Conviction) and **81** (FUN_005d0920, Holy Freeze): the caster's
