@@ -78,7 +78,14 @@
 
 namespace d2d::client {
 
+// Opening an NPC (FUN_004b66b0) first runs Esc's close-all (close_all_shuts): of d2d's
+// panels the inventory (UI 1), character panel (2), skill tree (4), quest log (0xf), Scroll
+// of Inifuss (0x10), party (0x16), stash (0x19), Cube (0x1a) and hireling (0x24) shut.
 auto ClientSession::open_menu(int npc) -> void {
+        for (const auto& [ui_flag, open] : { std::pair{ kUiInventory, &inv_open }, std::pair{ kUiCharacter, &char_open }, std::pair{ kUiSkillTree, &tree_open },
+                                        std::pair{ 0xf, &quest_log.open }, std::pair{ 0x10, &scroll.open }, std::pair{ 0x16, &party.open },
+                                        std::pair{ 0x19, &stash_open }, std::pair{ 0x1a, &cube_open }, std::pair{ 0x24, &hireling.open } })
+            if (close_all_shuts(ui_flag)) *open = false;
         const auto& npc_info = level->npcs[std::size_t(npc)];
         const auto& state = view.npc_states[std::size_t(npc)];
         const float dx = (npc_info.path.empty() ? npc_info.x : state.x) - view.player.x, dy = (npc_info.path.empty() ? npc_info.y : state.y) - view.player.y;

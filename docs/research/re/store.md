@@ -489,7 +489,7 @@ else rare.
   x + 0x4e, baseline foot - 0x19f (classic foot - 0xdb, 0xc4 lower). No
   font is set for it; which one is current there is not traced. d2d:
   `stash_max_line`, `kStashGoldMax` (storage_close.hpp), drawn in Font16 by
-  `draw_stash_gold`.
+  `draw_stash_gold`; `tools/emu/close_all_table.py` runs `FUN_00623460`.
 - The server's 0x4f buttons with a stash open (`FUN_00564d50`): 0x13
   withdraws `n` (n <= stash gold, carried + n <= clvl x 10000
   (`FUN_00622e70`), else nothing moves and a message); 0x14 deposits

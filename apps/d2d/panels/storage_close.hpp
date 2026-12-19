@@ -79,6 +79,15 @@ inline constexpr long long kStashGoldMax = 2500000;
 // (mode 3: stat 0xe to the amount box's slot +0x38), empty otherwise.
 [[nodiscard]] constexpr bool gold_box_starts_full(int mode) { return mode == 3; }
 
+// The UIs Esc's close-all (FUN_00456300) shuts: the dwords at 0x6d6378, one
+// per UI flag. Opening an NPC (FUN_004b66b0) runs it too, ECX = EDX = 0
+// (0x4b6709..0x4b6712): not the automap (10), the cursor left where it is.
+inline constexpr bool kCloseAllShuts[38] = { false, true, true, true, true, true, false, false, false, true,
+                                             false, true, true, true, false, true, true, false, true, false,
+                                             true, false, true, true, true, true, true, true, true, true,
+                                             true, true, true, true, false, false, true, true };
+[[nodiscard]] constexpr bool close_all_shuts(int ui_flag) { return ui_flag >= 0 && ui_flag < 38 && kCloseAllShuts[ui_flag]; }
+
 // The UIs the panel keys and the mini-panel's buttons open.
 inline constexpr int kUiInventory = 1, kUiCharacter = 2, kUiSkillTree = 4;
 // Does game.exe let that panel open with the stash, the Cube or a store up?

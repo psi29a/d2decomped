@@ -8,7 +8,8 @@
 // tools/emu/panel_keys.py (panel_keys_cases.inc); the stash's and the
 // Cube's close buttons where FUN_00489980 / FUN_00489fb0 take them, run by
 // tools/emu/storage_close.py (storage_close_cases.inc); the stash's most and
-// where it's written, and the gold box's start.
+// where it's written, the gold box's start and Esc's close-all table, read by
+// tools/emu/close_all_table.py (close_all_table_cases.inc).
 #include "panels/storage_close.hpp"
 
 #include <cassert>
@@ -62,6 +63,21 @@ int main() try {
     static_assert(d2d::client::stash_max_line(false).bottom - d2d::client::stash_max_line(true).bottom == d2d::client::stash_gold_drop(false));
     // 0x454150: only a deposit (mode 3) starts with the gold carried.
     for (const int mode : { 0, 1, 2, 3, 4 }) assert(d2d::client::gold_box_starts_full(mode) == (mode == 3));
+    // FUN_00456300's table (0x6d6378), which opening an NPC runs, and FUN_00623460's most, as
+    // tools/emu/close_all_table.py read them (close_all_table_cases.inc).
+    struct GameTable { int shuts[38]; long long stash_gold_max; };
+    const GameTable game = {
+#include "close_all_table_cases.inc"
+    };
+    for (int ui_flag = 0; ui_flag < 38; ++ui_flag) {
+        if (d2d::client::close_all_shuts(ui_flag) != (game.shuts[ui_flag] != 0))
+            std::fprintf(stderr, "FAIL: UI 0x%x: d2d %d, game.exe %d\n", ui_flag, int(d2d::client::close_all_shuts(ui_flag)), game.shuts[ui_flag]);
+        assert(d2d::client::close_all_shuts(ui_flag) == (game.shuts[ui_flag] != 0));
+    }
+    assert(d2d::client::kStashGoldMax == game.stash_gold_max);
+    // Of d2d's panels, open_menu shuts these; the automap (10), the mini-panel (0x15) and the out-of-range stay.
+    for (const int ui_flag : { 1, 2, 4, 0xf, 0x10, 0x16, 0x19, 0x1a, 0x24 }) assert(d2d::client::close_all_shuts(ui_flag));
+    for (const int ui_flag : { -1, 10, 0x15, 0x26 }) assert(!d2d::client::close_all_shuts(ui_flag));
     std::printf("OK: the inventory's close button shuts the stash, Cube or store; %zu panel keys, %zu close-button points as game.exe's\n",
                 sizeof(key_cases) / sizeof(key_cases[0]), sizeof(hit_cases) / sizeof(hit_cases[0]));
     return 0;

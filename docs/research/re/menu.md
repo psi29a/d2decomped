@@ -16,6 +16,15 @@ Esc (`0x4690b0`), first that applies:
 3. `FUN_00456300` closes every Esc-closable panel (if any was open);
 4. `FUN_0047e090(1, 0)` opens the menu.
 
+`FUN_00456300` shuts each open UI whose dword in the table at `0x6d6378`
+is 1: UIs 1..5, 9, 0xb..0xd, 0xf, 0x10, 0x12, 0x14, 0x16..0x21, 0x24 and
+0x25; the automap (10) only when ECX is set; EDX set moves the cursor
+with the view (`FUN_00468770`). Opening an NPC (`FUN_004b66b0`) runs it
+too, with ECX = EDX = 0 (0x4b6709..0x4b6712), before the NPC's menu, so
+talking shuts the inventory, character panel, skill tree and the rest.
+d2d: `close_all_shuts` (storage_close.hpp, read by
+`tools/emu/close_all_table.py`) and `ClientSession::open_menu`.
+
 `FUN_0047e090` closes the UIs listed in `0x713058` and remembers those
 flagged b=1 (automap 10, mini-panel 21, and 6, 7, 17, 35) for
 `FUN_0047e200` to reopen. The selection starts on the menu's last row.
