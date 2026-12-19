@@ -5,7 +5,7 @@
 // spends one while the merc still has either stat (FUN_005adf10,
 // FUN_005ada80), and the player's stats do not stand in for the merc's.
 // Its freeze, the same: the striker's cold pierce (missile_pierce) takes
-// the place of the player's.
+// the place of the player's. A merc that joins holds no boss's Conviction list.
 // No game data: the row, the skill and the gear are typed in.
 
 #include <ai/units.hpp>
@@ -114,8 +114,10 @@ int main() try {
     hero.merc = Monster{};
     hero.merc->unit.x = 3.1f;
     hero.merc->unit.y = 4.5f;
+    hero.merc_conviction = { .skill = 123, .level = 9, .monster_level = 40, .until = 999999 };   // the dead one's, a boss's list
     fight.merc_joins();
     assert(hero.merc_pierce_idx == 15 + 22 && hero.merc_given == std::vector<int>{ 0 });
+    assert(hero.merc_conviction.skill < 0 && hero.merc_conviction.until == 0);                // a new unit holds none
     // Another player coming near is given it too: x + y again; one still near isn't given twice.
     Fight::Hero other;
     other.id = 2;
