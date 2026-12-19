@@ -633,7 +633,7 @@ auto Fight::missile_owner_fighter(const Missile& missile) const -> d2d::rules::F
         if (missile.by_merc) return merc_fighter();
         if (const Pet* pet = missile_pet(missile))
             return pet->mirror ? shadow_fighter(*pet, shadow_gear_fighter(*pet, false)) : d2d::rules::simple_fighter(0, 0, pet->monster.stats.to_hit);
-        return pet_made(missile) ? d2d::rules::Fighter{} : actor->player_combat;
+        return pet_made(missile) ? d2d::rules::simple_fighter(0, 0, 0) : actor->player_combat;
     }
 
 // A friendly missile a pet made (Missile::pet, or a Shadow's or trap's striker id). The attacker FUN_005ad730 hands on

@@ -49,7 +49,7 @@ struct Summoned {
     Fight::Pet pet;
     d2d::rules::Fighter swing, kick, owner;
     std::array<int, 4> shadow_pierce{}, pet_pierce{}, player_pierce{}, gone_pierce{};
-    d2d::rules::Fighter without_mastery, with_mastery;
+    d2d::rules::Fighter without_mastery, with_mastery, gone_owner;
 };
 
 // An Assassin in quilted armour on an open Blood Moor; the Shadow of `skill_name` summoned at `lvl`.
@@ -111,7 +111,8 @@ Summoned summon(const GameData& data, std::string_view skill_name, int lvl, bool
     return { shadow, world->fight.shadow_gear_fighter(shadow, false), world->fight.shadow_gear_fighter(shadow, true), actor->player_combat,
              world->fight.missile_pierce(by_shadow), world->fight.missile_pierce(by_pet), world->fight.missile_pierce(by_player),
              world->fight.missile_pierce(by_gone),
-             world->fight.shadow_gear_fighter(bare, false), world->fight.shadow_gear_fighter(master, false) };
+             world->fight.shadow_gear_fighter(bare, false), world->fight.shadow_gear_fighter(master, false),
+             world->fight.missile_owner_fighter(by_gone) };
 }
 
 const d2d::d2s::Item* in_slot(const Fight::Pet& pet, int slot) {
@@ -157,6 +158,7 @@ int main() try {
     assert((summoned.pet_pierce == std::array<int, 4>{}));
     assert((summoned.player_pierce == std::array<int, 4>{ 25, 0, 0, 0 }));
     assert((summoned.gone_pierce == std::array<int, 4>{}));                              // its owner gone: none, not the player's
+    assert(summoned.gone_owner.phys_lo == 0 && summoned.gone_owner.phys_hi == 0 && summoned.gone_owner.attack_rating == 0);
     // Claw Mastery's passives on a claw in hand: its to-hit share and more; none without it.
     assert(summoned.without_mastery.mastery_tohit == 0);
     assert(summoned.with_mastery.mastery_tohit > 0 && summoned.with_mastery.ar_pct > summoned.without_mastery.ar_pct);
