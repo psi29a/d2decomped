@@ -380,7 +380,8 @@ struct Audio {
     bool direct_channels = false;
     static constexpr ALenum kDirectChannelsSoft = 0x1033;   // AL_DIRECT_CHANNELS_SOFT (alext.h)
     // A placed sound's mix `screen_x`, `screen_y2` from the listener, under the
-    // ducks as FUN_004dfc20 has them (rules::ducked_mix); false past its far range.
+    // ducks as FUN_004dfc20 has them (rules::ducked_mix); false past its far range. `gain` is 1
+    // but under a release's fade (Audio::release), which scales both sides.
     bool apply_mix(Channel& channel, float screen_x, float screen_y2) {
         channel.screen_x = screen_x;
         channel.screen_y2 = screen_y2;
@@ -400,7 +401,7 @@ struct Audio {
             // keeps DirectSound's own: the origin, facing +z, up +y, rolloff 1 (dsound.h DS3D_DEFAULT*).
             // OpenAL's inverse-distance-clamped model is DirectSound3D's: 2 / distance between 2 and 100,
             // whole inside 2, held at 100's past it; DirectSound3D's left-handed z is OpenAL's -z.
-            alSourcef(channel.src, AL_GAIN, float(mix.volume) / 255.f);
+            alSourcef(channel.src, AL_GAIN, float(mix.volume) / 255.f * channel.gain);
             alSourcef(channel.src, AL_REFERENCE_DISTANCE, 2.f);
             alSourcef(channel.src, AL_ROLLOFF_FACTOR, 1.f);
             alSourcef(channel.src, AL_MAX_DISTANCE, 100.f);
@@ -409,15 +410,15 @@ struct Audio {
         }
         if (channel.right_src) {
             const auto speakers = d2d::rules::speakers(mix);
-            alSourcef(channel.src, AL_GAIN, speakers.left);
-            alSourcef(channel.right_src, AL_GAIN, speakers.right);
+            alSourcef(channel.src, AL_GAIN, speakers.left * channel.gain);
+            alSourcef(channel.right_src, AL_GAIN, speakers.right * channel.gain);
             return true;
         }
         // Without direct channels (no AL_SOFT_direct_channels) OpenAL pans the
         // mono source by its angle, not FUN_00515890's far-side-down law:
         // deviations.md "Approximations" #13.
         const float pan = std::clamp(float(mix.pan - 128) / 128.f, -1.f, 1.f);
-        alSourcef(channel.src, AL_GAIN, float(mix.volume) / 255.f);
+        alSourcef(channel.src, AL_GAIN, float(mix.volume) / 255.f * channel.gain);
         alSource3f(channel.src, AL_POSITION, pan, 0.f, -std::sqrt(std::max(0.f, 1.f - pan * pan)));
         return true;
     }
@@ -830,11 +831,14 @@ struct Audio {
             if (channel == &music_old) stop(music_old);
             if (channel == &ambience_old) stop(ambience_old);
         }
-        for (auto& channel : sfx) {              // a quest jingle fading out (quest_music_tick)
+        for (auto& channel : sfx) {              // a quest jingle fading out (quest_music_tick), a released sound (release)
             if (!channel.fade_t1) continue;
             const float fraction = std::min(1.f, float(now - channel.fade_t0) / float(channel.fade_t1 - channel.fade_t0));
-            if (fraction < 1.f) set_gain(channel, channel.fade_from + (channel.fade_to - channel.fade_from) * fraction);
-            else stop(channel);
+            if (fraction >= 1.f) { stop(channel); continue; }
+            const float gain = channel.fade_from + (channel.fade_to - channel.fade_from) * fraction;
+            if (!channel.placed) { set_gain(channel, gain); continue; }
+            channel.gain = gain;                 // placed: through its mix, both sides (a Tracking one's next track keeps it)
+            static_cast<void>(apply_mix(channel, channel.screen_x, channel.screen_y2));   // past its far range: track stops it
         }
         for (auto* channel : { &voice, &ui_sounds, &ambience, &rain, &quake_loop, &music, &music_old }) {
             if (!channel->src) continue;
@@ -851,6 +855,7 @@ inline void play_cues(Cues& cues, Audio& audio, float listener_x, float listener
     for (const auto& release : cues.releases) audio.release(*cues.game_data, release.unit, release.groups);
     cues.releases.clear();
     std::erase_if(cues.due, [&](const Cues::Cue& cue) {
+        if (cue.sound <= 0) return true;               // released while due (Cues::release_on)
         if (now_ms < cue.when_ms) return false;
         if (cue.hush && audio.speaking(cue.unit)) return true;
         if (cues.repeat_line(cue, now_ms)) return true;

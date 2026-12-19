@@ -111,6 +111,7 @@ int main() try {
     assert(std::ranges::contains(groups, sounds->attack[0]) && std::ranges::contains(groups, sounds->hit));
     assert(!std::ranges::contains(groups, sounds->weapon[0]) && !std::ranges::contains(groups, sounds->death));
     assert(!due_on(cues, key, sounds->attack[0]));                            // dropped
+    assert(cues.due[0].sound == 0 && cues.due[1].sound == sounds->weapon[0]);  // in place: a LAN host's cursor keeps its places
     assert(due_on(cues, key, sounds->weapon[0]) && due_on(cues, other, sounds->attack[0]));
     assert(due_on(cues, key, sounds->death));                                 // the death cry comes after the release
     std::printf("OK: DT lets go of its own MonSounds groups, its weapon and death cries stay\n");
@@ -122,6 +123,8 @@ int main() try {
     client.take_releases(cues);
     assert(cues.releases.empty() && client.releases.size() == 1 && client.releases[0].unit == key);
     assert(!due_on(client, key, sounds->hit) && due_on(client, key, sounds->death));
+    assert(std::ranges::none_of(cues.due, [](const Cues::Cue& cue) { return cue.sound <= 0; }));   // the World's blanks go
+    assert(std::ranges::none_of(client.due, [](const Cues::Cue& cue) { return cue.sound <= 0; }));
     std::printf("OK: the client drops its own due ones and keeps the release for Audio\n");
 
     monster.mode = "DD";                                                      // dead: again (mode 0xc)
