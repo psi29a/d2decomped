@@ -5,6 +5,7 @@
 #include "audio/audio.hpp"
 #include "common.hpp"
 #include "panels/mini_panel.hpp"
+#include "panels/storage_close.hpp"
 #include "scene.hpp"
 #include "ui.hpp"
 
@@ -394,18 +395,20 @@ bool on_menu_button(int mouse_x, int mouse_y) {           // FUN_00497780
 
 }  // namespace
 
-bool MiniPanel::input(const Scene& scene, Audio& audio, const Mouse& mouse, bool left, bool right, int& action) {
+bool MiniPanel::input(const Scene& scene, Audio& audio, const Mouse& mouse, bool left, bool right, int& action, bool npc_dialog_up) {
     action = -1;
     bool took = false;
     // The HUD button: a press holds it with a click (0x499621), let go over
-    // it and the mini-panel opens or closes (0x499a82).
+    // it and the mini-panel opens or closes (0x499a82): FUN_00455f20 with
+    // UI 0x15 and EDX 1 (shut) when it's up, else 2 (0x499aaa..0x499ab9), and
+    // FUN_00453910 refuses only a mode-2 open, with an NPC's UI 8 up too.
     if (mouse.press_this_frame && on_menu_button(mouse.x, mouse.y)) {
         button_down = true;
         audio.play_sfx(scene, d2d::rules::sound_ids::kCursorButtonClick, 1.f, 0);
         took = true;
     }
     if (mouse.release_this_frame && button_down) {
-        if (on_menu_button(mouse.x, mouse.y)) open = !open;
+        if (on_menu_button(mouse.x, mouse.y) && (open || !npc_dialog_refuses(kUiMiniPanel, npc_dialog_up))) open = !open;
         button_down = false;
         took = true;
     }

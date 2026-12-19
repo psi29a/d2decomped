@@ -360,7 +360,7 @@ auto ClientSession::update(std::vector<std::uint8_t>& framebuffer, const Mouse& 
             // 0x468960: UI 0x16, in a multiplayer game only (FUN_0044db30), local co-op's too; a left-hand panel.
             if (fires(keys::kParty) && (net_game || lan_game() || coop_hud_hidden())) toggle_party();
             // 0x469170: UI 0x24, an expansion game with a merc; a left-hand panel.
-            if (fires(keys::kHireling) && character.expansion && view.merc_sheet) {
+            if (fires(keys::kHireling) && character.expansion && view.merc_sheet && (hireling.open || !npc_dialog_refuses(kUiHireling, npc_menu.npc >= 0 || speech.npc >= 0))) {
                 hireling.open = !hireling.open;
                 if (hireling.open) char_open = stash_open = cube_open = quest_log.open = party.open = false;
             }   // 0x468980: UI 0x18, which 1.14d never draws
@@ -478,7 +478,7 @@ auto ClientSession::update(std::vector<std::uint8_t>& framebuffer, const Mouse& 
             // The mini-panel's buttons (FUN_0047ec50) and the HUD's button for it.
             const bool left_open = left_panel_open();
             int action = -1;
-            hud_click = !coop_hud_hidden() && mini.input(*scene, audio, mouse, left_open, mini_right(), action);
+            hud_click = !coop_hud_hidden() && mini.input(*scene, audio, mouse, left_open, mini_right(), action, npc_menu.npc >= 0 || speech.npc >= 0);
             if (action == MiniPanel::kCharacter) toggle_character();
             if (action == MiniPanel::kInventory) toggle_inventory();
             if (action == MiniPanel::kSkills) toggle_skill_tree();
@@ -486,7 +486,7 @@ auto ClientSession::update(std::vector<std::uint8_t>& framebuffer, const Mouse& 
             if (action == MiniPanel::kAutomap) automap.open = !automap.open;
             if (action == MiniPanel::kMessages) mini_panel::messages(belt_open, message_log);
             if (action == MiniPanel::kQuests) toggle_quest_log();
-            if (action == MiniPanel::kMenu) open_game_menu();
+            if (action == MiniPanel::kMenu && !npc_dialog_refuses(kUiGameMenu, npc_menu.npc >= 0 || speech.npc >= 0)) open_game_menu();
         }
         if (hud_click) {
             if (mouse.press_this_frame) press_on_ui = true;

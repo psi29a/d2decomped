@@ -102,4 +102,15 @@ inline constexpr int kUiInventory = 1, kUiCharacter = 2, kUiSkillTree = 4;
     return store_open && panel_ui != kUiInventory;
 }
 
+// The UIs the same check refuses with an NPC's menu or speech up: its UI 8
+// (FUN_004b66b0 raises it, 0x4b687e; the speech's end, FUN_004b6a30, shuts it
+// or brings the menu back) has the row at 0x70fec8, and 2 or more refuses.
+// The automap (10) passes. Read by tools/emu/close_all_table.py.
+inline constexpr int kNpcDialogRow[38] = { 0, 2, 2, 2, 2, 0, 0, 0, 3, 2, 0, 2, 0, 2, 3, 2, 2, 0, 3, 0,
+                                           3, 3, 3, 3, 2, 3, 3, 3, 3, 3, 3, 0, 2, 2, 2, 0, 2, 2 };
+[[nodiscard]] constexpr bool npc_dialog_refuses(int ui_flag, bool npc_dialog_up) {
+    return npc_dialog_up && ui_flag >= 0 && ui_flag < 38 && kNpcDialogRow[ui_flag] >= 2;
+}
+inline constexpr int kUiGameMenu = 9, kUiQuestLog = 0xf, kUiMiniPanel = 0x15, kUiParty = 0x16, kUiHireling = 0x24;
+
 } // namespace d2d::client

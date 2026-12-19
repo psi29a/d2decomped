@@ -7,6 +7,7 @@
 #include "input/gamepad_map.hpp"
 #include "input/teleport_aim.hpp"
 #include "input/touch/input.hpp"
+#include "panels/storage_close.hpp"
 #include "skills/direct.hpp"
 #include "skills/dispatch.hpp"
 #include "skills/pad.hpp"
@@ -352,7 +353,7 @@ auto ClientSession::drive_strip(const pad::Actions& actions) -> void {
             if (net_game || lan_game() || coop_hud_hidden()) toggle_party();
             break;
         case 6:
-            if (character.expansion && view.merc_sheet) {
+            if (character.expansion && view.merc_sheet && (hireling.open || !npc_dialog_refuses(kUiHireling, npc_menu.npc >= 0 || speech.npc >= 0))) {
                 hireling.open = !hireling.open;
                 if (hireling.open) char_open = stash_open = cube_open = quest_log.open = party.open = false;
             }

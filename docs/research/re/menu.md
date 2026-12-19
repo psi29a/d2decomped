@@ -25,6 +25,19 @@ talking shuts the inventory, character panel, skill tree and the rest.
 d2d: `close_all_shuts` (storage_close.hpp, read by
 `tools/emu/close_all_table.py`) and `ClientSession::open_menu`.
 
+While the NPC's menu or its speech is up its UI 8 stays raised (the
+speech's end, `FUN_004b6a30`, either shuts it through `FUN_004b3c20` or
+brings the menu back with `FUN_004b66b0(1)`), so every UI opened through
+`FUN_00455f20` meets UI 8's row of `FUN_00453910`'s table (`0x711130` + 8
+x 4 -> `0x70fec8`; 0 pass, 1 shut that one, 2 or more refuse): it refuses
+UI 1..4, 8, 9, 0xb, 0xd, 0xe, 0xf, 0x10, 0x12, 0x14..0x1e, 0x20..0x22, 0x24
+and 0x25, and passes the automap (10). Only an open is checked (mode 2 with
+the flag clear): the mini-panel's HUD button asks for mode 1 when it's up
+(0x499aaa..0x499ab9), so it still shuts. d2d: `npc_dialog_refuses`
+(storage_close.hpp, the row read by `tools/emu/close_all_table.py`) in the
+panel toggles, the hireling key, the mini-panel's Menu button and its HUD
+button.
+
 `FUN_0047e090` closes the UIs listed in `0x713058` and remembers those
 flagged b=1 (automap 10, mini-panel 21, and 6, 7, 17, 35) for
 `FUN_0047e200` to reopen. The selection starts on the menu's last row.

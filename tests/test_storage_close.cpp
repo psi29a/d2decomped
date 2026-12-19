@@ -65,7 +65,7 @@ int main() try {
     for (const int mode : { 0, 1, 2, 3, 4 }) assert(d2d::client::gold_box_starts_full(mode) == (mode == 3));
     // FUN_00456300's table (0x6d6378), which opening an NPC runs, and FUN_00623460's most, as
     // tools/emu/close_all_table.py read them (close_all_table_cases.inc).
-    struct GameTable { int shuts[38]; long long stash_gold_max; };
+    struct GameTable { int shuts[38]; long long stash_gold_max; int npc_row[38]; };
     const GameTable game = {
 #include "close_all_table_cases.inc"
     };
@@ -78,6 +78,17 @@ int main() try {
     // Of d2d's panels, open_menu shuts these; the automap (10), the mini-panel (0x15) and the out-of-range stay.
     for (const int ui_flag : { 1, 2, 4, 0xf, 0x10, 0x16, 0x19, 0x1a, 0x24 }) assert(d2d::client::close_all_shuts(ui_flag));
     for (const int ui_flag : { -1, 10, 0x15, 0x26 }) assert(!d2d::client::close_all_shuts(ui_flag));
+    // FUN_00453910 with the NPC's menu or speech up (UI 8's row at 0x711130): 2 or more refuses.
+    for (int ui_flag = 0; ui_flag < 38; ++ui_flag) {
+        if (d2d::client::kNpcDialogRow[ui_flag] != game.npc_row[ui_flag])
+            std::fprintf(stderr, "FAIL: UI 8's row, UI 0x%x: d2d %d, game.exe %d\n", ui_flag, d2d::client::kNpcDialogRow[ui_flag], game.npc_row[ui_flag]);
+        assert(d2d::client::kNpcDialogRow[ui_flag] == game.npc_row[ui_flag]);
+        assert(d2d::client::npc_dialog_refuses(ui_flag, true) == (game.npc_row[ui_flag] >= 2));
+        assert(!d2d::client::npc_dialog_refuses(ui_flag, false));
+    }
+    // The panel keys and mini-panel buttons d2d gates: refused; the automap passes.
+    for (const int ui_flag : { 1, 2, 4, 9, 0xf, 0x15, 0x16, 0x24 }) assert(d2d::client::npc_dialog_refuses(ui_flag, true));
+    assert(!d2d::client::npc_dialog_refuses(10, true));
     std::printf("OK: the inventory's close button shuts the stash, Cube or store; %zu panel keys, %zu close-button points as game.exe's\n",
                 sizeof(key_cases) / sizeof(key_cases[0]), sizeof(hit_cases) / sizeof(hit_cases[0]));
     return 0;
