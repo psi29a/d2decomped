@@ -10,6 +10,8 @@
 // 4's, with slot 5's averaged in, rules::dual_wield_rate), and
 // its blow is its own unit's (FUN_0057b7d0, Fight::shadow_gear_fighter): the
 // right hand's claw with the other's list off (FUN_00623c80), not its owner's.
+// A missile's pierce is its owner unit's (FUN_005ad730 -> FUN_0057be00):
+// a Shadow's gear, nothing on another pet's shot, the player's on its own.
 #include <ai/units.hpp>
 #include <character.hpp>
 #include <character_store.hpp>
@@ -26,6 +28,7 @@
 #include <world.hpp>
 
 #include <algorithm>
+#include <array>
 #include <cassert>
 #include <cstdint>
 #include <cstdio>
@@ -43,10 +46,11 @@ namespace {
 struct Summoned {
     Fight::Pet pet;
     d2d::rules::Fighter swing, kick, owner;
+    std::array<int, 4> shadow_pierce{}, pet_pierce{}, player_pierce{};
 };
 
 // An Assassin in quilted armour on an open Blood Moor; the Shadow of `skill_name` summoned at `lvl`.
-Summoned summon(const GameData& data, std::string_view skill_name, int lvl) {
+Summoned summon(const GameData& data, std::string_view skill_name, int lvl, bool ring) {
     d2d::rules::Rng rng{ 7 };
     Character character;
     auto made = new_character(data, d2d::d2s::kAssassin, "Headless", false, true, rng);
@@ -80,8 +84,21 @@ Summoned summon(const GameData& data, std::string_view skill_name, int lvl) {
     const bool cast = world->fight.cast_summon(skill, actor->player.x + 3, actor->player.y, 100000);
     if (cast) world->fight.summon(*data.skills.get(skill), 100000);   // its action frame's (strike.cpp)
     assert(cast && actor->pets.size() == 1 && actor->pets.front().mirror);
-    const auto& pet = actor->pets.front();
-    return { pet, world->fight.shadow_gear_fighter(pet, false), world->fight.shadow_gear_fighter(pet, true), actor->player_combat };
+    // A missile's pierce is its owner unit's (FUN_005ad730 -> FUN_0057be00): the player's fire pierce reaches
+    // its own shot only; the Shadow's, its gear's (a cold-pierce item on it); another pet's shot (Missile::pet) none.
+    actor->psum[d2d::d2s::kPassiveFirePierce] = 25;
+    auto& pet = actor->pets.front();
+    if (ring) pet.gear.push_back({ .code = "rin", .location = d2d::d2s::item_location::kEquipped, .slot = d2d::d2s::body_location::kRightRing,
+                         .props = { { d2d::d2s::kPassiveColdPierce, 0, 15 } } });
+    Missile by_shadow, by_pet, by_player;
+    by_shadow.striker = pet.monster.id;
+    by_pet.pet = pet.monster.id + 1000;
+    Fight::Pet hydra;
+    hydra.monster.id = by_pet.pet;
+    actor->pets.push_back(std::move(hydra));
+    const auto& shadow = actor->pets.front();
+    return { shadow, world->fight.shadow_gear_fighter(shadow, false), world->fight.shadow_gear_fighter(shadow, true), actor->player_combat,
+             world->fight.missile_pierce(by_shadow), world->fight.missile_pierce(by_pet), world->fight.missile_pierce(by_player) };
 }
 
 const d2d::d2s::Item* in_slot(const Fight::Pet& pet, int slot) {
@@ -113,7 +130,7 @@ int main() try {
     assert(data);
     if (!data->patched) { std::puts("SKIP: needs the 1.14d data (D2_PATCH_INSTALLER)"); return D2D_TEST_SKIPPED; }
 
-    const auto summoned = summon(*data, "Shadow Warrior", 1);
+    const auto summoned = summon(*data, "Shadow Warrior", 1, true);
     const auto& warrior = summoned.pet;
     const auto* right = in_slot(warrior, d2d::d2s::body_location::kRightArm);
     const auto* left = in_slot(warrior, d2d::d2s::body_location::kLeftArm);
@@ -122,7 +139,10 @@ int main() try {
     assert(left && left->code == "btl" && left->quality == 4);
     assert(torso && torso->code == "qui" && torso->quality == 4 && torso->id != 9000);   // made new, not the owner's
     assert(!in_slot(warrior, d2d::d2s::body_location::kHead));                          // the owner wears no helm
-    assert(warrior.gear.size() == 3);
+    assert(warrior.gear.size() == 4);                                                    // and the test's ring (below)
+    assert((summoned.shadow_pierce == std::array<int, 4>{ 0, 0, 15, 0 }));
+    assert((summoned.pet_pierce == std::array<int, 4>{}));
+    assert((summoned.player_pierce == std::array<int, 4>{ 25, 0, 0, 0 }));
     const int cestus_speed = data->rules.item_base.at("ces").speed, talons_speed = data->rules.item_base.at("btl").speed;
     assert(warrior.made_attack_rate == -cestus_speed + d2d::rules::dual_wield_rate(-cestus_speed, -talons_speed));
 
@@ -139,7 +159,7 @@ int main() try {
     assert(summoned.kick.max < cestus.mindam || summoned.kick.max <= 2);
 
     // The Master at level 12: the level-11 rows and those below fill each slot from the highest row down.
-    const auto master = summon(*data, "Shadow Master", 12).pet;
+    const auto master = summon(*data, "Shadow Master", 12, false).pet;
     const auto* neck = in_slot(master, d2d::d2s::body_location::kNeck);
     const auto* gloves = in_slot(master, d2d::d2s::body_location::kGloves);
     assert(!neck);                                                                       // the level-17 amulet's row is skipped

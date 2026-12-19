@@ -627,14 +627,20 @@ auto Fight::owner_seed(const Missile& missile) -> d2d::rules::Rng& {
         return actor->seed;
     }
 
-// FUN_0064b860 reads the missile's owner unit's stats: the merc's, a Shadow's (its gear, shadow_gear_fighter, with
-// its buffs), the player's. Another summon's carries none of these stats.
+// FUN_0064b860 and FUN_005adf10 read the missile's owner unit's stats (FUN_00552fd0): the merc's, a Shadow's (its
+// gear, shadow_gear_fighter, with its buffs), another pet's (its to-hit alone: no gear), the player's.
 auto Fight::missile_owner_fighter(const Missile& missile) const -> d2d::rules::Fighter {
         if (missile.by_merc) return merc_fighter();
-        if (missile.striker < 0) return actor->player_combat;
-        const auto shadow = std::ranges::find_if(actor->pets, [&](const Pet& pet) { return pet.monster.id == missile.striker; });
-        if (shadow == actor->pets.end()) return actor->player_combat;
-        return shadow->mirror ? shadow_fighter(*shadow, shadow_gear_fighter(*shadow, false)) : d2d::rules::Fighter{};
+        if (const Pet* pet = missile_pet(missile))
+            return pet->mirror ? shadow_fighter(*pet, shadow_gear_fighter(*pet, false)) : d2d::rules::simple_fighter(0, 0, pet->monster.stats.to_hit);
+        return actor->player_combat;
+    }
+
+auto Fight::missile_pet(const Missile& missile) const -> const Pet* {
+        const int pet_id = missile.by_merc ? -1 : missile.pet >= 0 ? missile.pet : missile.striker;
+        if (pet_id < 0) return nullptr;
+        const auto pet = std::ranges::find_if(actor->pets, [&](const Pet& held) { return held.monster.id == pet_id; });
+        return pet == actor->pets.end() ? nullptr : &*pet;
     }
 
 auto Fight::seed_made(Missile& missile) -> void {
@@ -1262,6 +1268,19 @@ auto Fight::burn_roll(std::size_t monster_index, int etype, int roll, std::uint3
 
 auto Fight::pierce() const -> std::array<int, 4> { return { int(actor->psum[d2d::d2s::kPassiveFirePierce]), int(actor->psum[d2d::d2s::kPassiveLightningPierce]), int(actor->psum[d2d::d2s::kPassiveColdPierce]), int(actor->psum[d2d::d2s::kPassivePoisonPierce]) }; }
 
+// FUN_005ad730 hands FUN_0057c6c0 / FUN_0057cee0 the missile's owner (FUN_00552fd0, EDX 0x5ad8bc / 0x5ad8cb) as the
+// attacker, whose stats 333..336 FUN_0057be00 takes off the resistance: the unit that made it, a pet's shot its pet.
+auto Fight::missile_pierce(const Missile& missile) const -> std::array<int, 4> {
+        using namespace d2d::d2s;
+        const auto pierce_of = [](const d2d::rules::StatSum& sum) {
+            return std::array<int, 4>{ int(sum[kPassiveFirePierce]), int(sum[kPassiveLightningPierce]), int(sum[kPassiveColdPierce]), int(sum[kPassivePoisonPierce]) };
+        };
+        if (missile.by_merc) return pierce_of(merc_gear().sum);
+        const Pet* pet = missile_pet(missile);
+        if (!pet) return pierce();
+        return pet->mirror ? pierce_of(worn_gear(pet->gear, pet->monster.stats.level).sum) : std::array<int, 4>{};
+    }
+
 // A skill's missile reaching monster i (FUN_0064b860's record): with a
 // weapon share (the skill's SrcDam, or a row with no Skill its
 // SrcDamage) the weapon's blow at that share; only a ToHit row rolls
@@ -1546,7 +1565,7 @@ auto Fight::missile_on_player(Missile& missile, Hero& struck, std::uint32_t now_
             d2d::rules::MissileFunction function;
             int freeze = lengths.freeze;
             blow = missile_hit_blow(missile, target, struck.seed, freeze, roll, direct, function, lengths);
-            if (blow.hit) blow.chill_ticks = std::max(blow.chill_ticks, d2d::rules::struck_cold_length(freeze, target, pierce()[2]));   // a player's freeze chills (FUN_0057b230)
+            if (blow.hit) blow.chill_ticks = std::max(blow.chill_ticks, d2d::rules::struck_cold_length(freeze, target, missile_pierce(missile)[2]));   // a player's freeze chills (FUN_0057b230)
         } else {
             auto& own_seed = missile_seed(missile, spawning.game);
             d2d::rules::Swing flight{ .srcdam = missile.info->src_damage };
@@ -1587,12 +1606,10 @@ auto Fight::missile_hit_blow(Missile& missile, const d2d::rules::Target& target,
         const auto* skill = game_data->skills.get(missile.skill);
         // A merc's skill missile (Fire Arrow): its weapon, attack rating and
         // level; its skill's calcs see no synergies (mercs have none).
-        const int clvl = missile.by_merc ? actor->merc_st.level : int(actor->character.stats.get(d2d::d2s::kLevel));
-        // A Shadow's missile (Blade Fury) its own unit's (missile_owner_fighter).
-        const bool by_shadow = !missile.by_merc && missile.striker >= 0
-                            && std::ranges::any_of(actor->pets, [&](const Pet& pet) { return pet.mirror && pet.monster.id == missile.striker; });
-        const auto owners = missile.by_merc || by_shadow ? missile_owner_fighter(missile) : d2d::rules::Fighter{};
-        const auto fighter = missile_owner_event_fighter(missile.by_merc || by_shadow ? owners : actor->player_combat, missile.target_id);
+        const Pet* shooter = missile_pet(missile);
+        const int clvl = missile.by_merc ? actor->merc_st.level : shooter ? shooter->monster.stats.level : int(actor->character.stats.get(d2d::d2s::kLevel));
+        // A pet's missile (a Shadow's Blade Fury, a Hydra's) its own unit's (missile_owner_fighter).
+        const auto fighter = missile_owner_event_fighter(missile_owner_fighter(missile), missile.target_id);
         const d2d::rules::CalcEnv env = missile.by_merc ? merc_calc_env() : calc_env();
         const auto* hurts_by = damage_skill(missile);
         auto damage = missile.fixed >= 0 ? d2d::rules::MissileDamage{ .etype = missile.info->etype < 0 ? 0 : missile.info->etype, .elo = missile.fixed, .ehi = missile.fixed }
@@ -1650,7 +1667,7 @@ auto Fight::missile_hit_blow(Missile& missile, const d2d::rules::Target& target,
                 swing.element = damage;
                 damage.etype = -1;
             }
-            swing.pierce = pierce();
+            swing.pierce = missile_pierce(missile);
             swing.shared = roll;
             swing.function = function;
             swing.sure_hit = !missile.info->to_hit;
@@ -1664,8 +1681,9 @@ auto Fight::missile_hit_blow(Missile& missile, const d2d::rules::Target& target,
         // The record's bypass flags (FUN_0064b860 sets them on its SrcDamage path, 0x64bcbb..) take its every
         // field in FUN_0057c1e0, the skill's elements as the weapon's.
         const d2d::rules::Target resisting = damage.srcdam > 0 ? d2d::rules::bypassed(target, fighter.bypass) : target;
-        if (blow.hit) blow = d2d::rules::missile_blow(damage, resisting, pierce(), own_seed, blow, roll);
-        d2d::rules::record_lengths(blow, lengths.chill, lengths.stun, resisting, pierce()[2]);
+        const auto owners_pierce = missile_pierce(missile);
+        if (blow.hit) blow = d2d::rules::missile_blow(damage, resisting, owners_pierce, own_seed, blow, roll);
+        d2d::rules::record_lengths(blow, lengths.chill, lengths.stun, resisting, owners_pierce[2]);
         blow.hit_class = missile.info->hit_class | skill->hit_class;
         return blow;
     }

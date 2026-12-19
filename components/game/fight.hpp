@@ -1049,6 +1049,8 @@ struct Fight {
     void burn(std::size_t monster_index, const d2d::rules::MissileDamage& damage, std::uint32_t now_ms, Missile& missile);
     void burn_roll(std::size_t monster_index, int etype, int roll, std::uint32_t now_ms, bool soft);
     [[nodiscard]] std::array<int, 4> pierce() const;
+    // A missile's: its owner unit's pierce (the merc's gear, a Shadow's, none for another pet), else the player's.
+    [[nodiscard]] std::array<int, 4> missile_pierce(const Missile& missile) const;
     // A skill's missile reaching monster i.
     bool skill_missile_hits(Missile& missile, std::size_t monster_index, std::uint32_t now_ms);
     // A missile with no skill on monster i: the merc's plain arrow, its bow's
@@ -1143,6 +1145,7 @@ struct Fight {
     [[nodiscard]] d2d::rules::Fighter shadow_gear_fighter(const Pet& pet, bool kick) const;
     // The blow record of a friendly missile's owner: the merc's, a Shadow's own, else the player's.
     [[nodiscard]] d2d::rules::Fighter missile_owner_fighter(const Missile& missile) const;
+    [[nodiscard]] const Pet* missile_pet(const Missile& missile) const;   // the pet that made it (Missile::pet, a Shadow's striker)
     [[nodiscard]] d2d::rules::Fighter pet_swing(const Pet& pet) const;   // its own A1 blow, a curse's damagepercent in
     void blade_shield(const d2d::rules::Skill& skill, int lvl, float x, float y, const d2d::rules::Fighter& fighter, bool by_player, int striker, d2d::rules::Rng& seed,
                       std::uint32_t now_ms);
