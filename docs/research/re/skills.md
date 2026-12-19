@@ -1911,7 +1911,12 @@ at row 10, two rows on (`Fight::press_open`, `inferno_client_start`).
 - FUN_005c7520 holds a third FUN_005c49e0 call (0x5c7653, forced max(calc2,
   1)) but nothing calls or points at it: dead, not a missed caller.
 - Do 49 (**FUN_005d6e70**, Shadow Warrior / Master): the owner's level
-  (stat 12), skills (FUN_005d6cf0) and look; gear by FUN_005d6b60.
+  (stat 12), skills (FUN_005d6cf0) and look; gear by FUN_005d6b60 at item
+  level Param1 + (level - 1) x Param2 (FUN_004efcb0, 0x5d6f81), 1 at least,
+  FUN_00611830(0)'s 99 at most, and the skill level for the rows. The
+  Warrior's rows: a Cestus and Blade Talons (quality 4), the torso and head
+  "    ": an item of the owner's code there (FUN_00628590), made new.
+  d2d: `Fight::summon_one` keeps it as `Pet::gear` (`test_shadow_gear`).
 - Do 114 / 119 (FUN_005c6910 / FUN_005c7390): FUN_005c49e0 with max(calc2,
   1) as the forced level (0x5c6a29, 0x5c74c9), then FUN_005c4470.
 - Built: `Fight::summon_one` (the stats, sumskills: a missile it shoots or

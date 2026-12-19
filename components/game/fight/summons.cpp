@@ -448,21 +448,31 @@ auto Fight::summon_one(const d2d::rules::Skill& skill, int type, int lvl, const 
         // hers; a two-handed weapon's damage replaces her A1 (FUN_0057b420).
         // The walk is on her unit seed after FUN_00573cb0's look and life
         // draws, each item made as a drop (two game seed steps), as a spawn's
-        // gear (objgroups.cpp, FUN_00573cb0's end). A Shadow's gear (the owner's items) isn't made, it fights with the
-        // owner's (pet.mirror). Its stats go in before the life below, so a
+        // gear (objgroups.cpp, FUN_00573cb0's end). Its stats go in before the life below, so a
         // gear maxhp would get calc1 % (game.exe makes it after).
+        // A Shadow's do (FUN_005d6e70 0x5d6fcd) walks its rows too, at shadow_gear_level: the Warrior's claws, the
+        // Master's by its level, and a "    " slot (torso, head) made new from the owner's item there: that item's
+        // code (FUN_00628590) at the row's quality, skipped when the owner wears none (FUN_005d6b60 0x5d6c97..0x5d6cb4).
         int weapon_speed = 0;                                            // its weapon's Weapons.txt speed (GearSum::speed)
-        if (const int first = std::size_t(type) < game_data->mon_equip_first.size() ? game_data->mon_equip_first[std::size_t(type)] : -1;
-            first >= 0 && skill.srvdofunc != ServerDoFunction::kMirrorImage) {
+        if (const int first = std::size_t(type) < game_data->mon_equip_first.size() ? game_data->mon_equip_first[std::size_t(type)] : -1; first >= 0) {
             std::uint32_t worn = 0;
             for (const auto& item : actor->character.items)
                 if (item.location == d2d::d2s::item_location::kEquipped && item.slot > 0 && item.slot < 11) worn |= 1u << item.slot;
-            const int ilvl = d2d::rules::summon_gear_level(calc(skill, skill.calc[1], lvl), lvl, clvl);
+            const bool shadow = skill.srvdofunc == ServerDoFunction::kMirrorImage;
+            const int ilvl = shadow ? d2d::rules::shadow_gear_level(skill.par[0], skill.par[1], lvl, game_data->max_level)
+                                    : d2d::rules::summon_gear_level(calc(skill, skill.calc[1], lvl), lvl, clvl);
             std::vector<d2d::d2s::Item> items;
             for (const auto& gear : d2d::rules::monster_gear(game_data->mon_equip, first, type, lvl, false, 0, worn, monster.seed)) {
                 const auto& code = game_data->mon_equip[gear.row].item[gear.slot];
-                const std::string base = code.substr(0, code.find_last_not_of(' ') + 1);
-                if (gear.owners || !game_data->rules.item_info.contains(base)) continue;
+                std::string base = code.substr(0, code.find_last_not_of(' ') + 1);
+                if (gear.owners) {
+                    const auto owners = std::ranges::find_if(actor->character.items, [&](const d2d::d2s::Item& item) {
+                        return item.location == d2d::d2s::item_location::kEquipped && item.slot == gear.loc;
+                    });
+                    if (owners == actor->character.items.end()) continue;
+                    base = owners->code;
+                }
+                if (!game_data->rules.item_info.contains(base)) continue;
                 d2d::rules::Rng unit_seed{ spawning.game.next() }, item_seed{ spawning.game.next() };
                 auto item = d2d::rules::generate_item(game_data->rules, base, ilvl, gear.quality, item_seed, &unit_seed, nullptr, false, monster.difficulty);
                 item.location = d2d::d2s::item_location::kEquipped;
@@ -475,6 +485,7 @@ auto Fight::summon_one(const d2d::rules::Skill& skill, int type, int lvl, const 
             std::tie(monster.stats.a1_min, monster.stats.a1_max) = d2d::rules::gear_damage(worn_gear, monster.stats.a1_min, monster.stats.a1_max);
             monster.stats.armor_class += int(worn_gear.defense);
             if (worn_gear.weapon) weapon_speed = worn_gear.speed;
+            pet.gear = std::move(items);
         }
         // Iron Golem's item (FUN_005606b0, before FUN_005c50c0 makes its stats):
         // worn in its type's first body location, its stats the golem's, so
@@ -571,7 +582,7 @@ auto Fight::summon_one(const d2d::rules::Skill& skill, int type, int lvl, const 
                 pet.until = now_ms + std::uint32_t(std::max(calc(skill, skill.calc[1], lvl), 1)) * 40;
                 pet.idle = true;
                 break;
-            case ServerDoFunction::kMirrorImage: pet.mirror = true; break;          // Shadow Warrior / Master (FUN_005d6e70): the owner's level and gear
+            case ServerDoFunction::kMirrorImage: pet.mirror = true; break;          // Shadow Warrior / Master (FUN_005d6e70): the owner's level
             case ServerDoFunction::kRaven:
                 // FUN_005c6910: clears +0xc4 bit 2 (0x5c6a06, untargetable) and zeroes stat 0x4a hpregen (0x5c6a0d..0x5c6a14).
                 pet.untargetable = true;

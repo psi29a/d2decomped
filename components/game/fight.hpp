@@ -233,6 +233,7 @@ struct Fight {
             // Its speeds as made, before its buffs': MonProp's and its gear's IAS / FCR / FHR, its weapon's stat 68.
             d2d::rules::MonProps made_props;
             int made_attack_rate = 0;
+            std::vector<d2d::d2s::Item> gear;          // its MonEquip items (FUN_005d6b60), worn
             BossAura conviction;                       // a boss's Conviction list on it (Hero::conviction)
             // Its A1 before damagepercent and to-hit before item_tohit_percent,
             // those percents, and its summoning skill's damage and to-hit in its

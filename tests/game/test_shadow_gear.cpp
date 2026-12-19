@@ -1,0 +1,124 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// test-links: game
+// A Shadow's MonEquip gear through the real Fight::cast_summon and its action
+// frame's Fight::summon (do 49, FUN_005d6e70 -> FUN_005d6b60 at 0x5d6fcd):
+// made at its skill's Param1 + (level - 1) x Param2, 99 at most
+// (rules::shadow_gear_level), its rows from the skill level down. The
+// Warrior's claws (ces, btl: quality 4), and a "    " slot (torso, head) made
+// new from the code of the owner's item there, none where the owner wears
+// nothing. Its weapon's speed then rates its attacks (made_attack_rate).
+#include <ai/units.hpp>
+#include <character.hpp>
+#include <character_store.hpp>
+#include <d2s.hpp>
+#include <d2s_items.hpp>
+#include <fight.hpp>
+#include <gamedata.hpp>
+#include <gamedata_load.hpp>
+#include <level.hpp>
+#include <level_ids.hpp>
+#include <mon_equip.hpp>
+#include <rules.hpp>
+#include <world.hpp>
+
+#include <algorithm>
+#include <cassert>
+#include <cstdint>
+#include <cstdio>
+#include <cstdlib>
+#include <exception>
+#include <filesystem>
+#include <memory>
+#include <string_view>
+#include <utility>
+
+using namespace d2d::game;
+
+namespace {
+
+// An Assassin in quilted armour on an open Blood Moor; the Shadow of `skill_name` summoned at `lvl`.
+Fight::Pet summon(const GameData& data, std::string_view skill_name, int lvl) {
+    d2d::rules::Rng rng{ 7 };
+    Character character;
+    auto made = new_character(data, d2d::d2s::kAssassin, "Headless", false, true, rng);
+    character.name = "Headless";
+    character.header = std::move(made.header);
+    character.stats = std::move(made.stats);
+    character.items = std::move(made.items);
+    std::erase_if(character.items, [](const d2d::d2s::Item& item) {
+        return item.location == d2d::d2s::item_location::kEquipped && (item.slot == d2d::d2s::body_location::kTorso || item.slot == d2d::d2s::body_location::kHead);
+    });
+    auto& armour = character.items.emplace_back();
+    armour.code = "qui";
+    armour.id = 9000;
+    armour.location = d2d::d2s::item_location::kEquipped;
+    armour.slot = d2d::d2s::body_location::kTorso;
+    armour.defense = 10;
+    character.panel = panel_stats(data, character.header, character.items, character.stats);
+    character.stats.values[d2d::d2s::kLevel] = 40;
+    auto world = std::make_unique<World>(&data, -1, -1);
+    world->enter(character);
+    Level open = *data.level(d2d::rules::level_ids::kBloodMoor);
+    std::ranges::fill(open.walk, std::uint16_t(0));
+    world->level = &open;
+    world->fight.enter(&open);
+    world->fight.skill_level = [lvl](int) { return lvl; };
+    world->fight.skill_base = world->fight.skill_level;
+    const int skill = data.skills.by_name.at(std::string(skill_name));
+    auto* actor = world->actor;
+    actor->character.stats.values[d2d::d2s::kMana] = 500 << 8;
+    actor->pmode = -1;
+    const bool cast = world->fight.cast_summon(skill, actor->player.x + 3, actor->player.y, 100000);
+    if (cast) world->fight.summon(*data.skills.get(skill), 100000);   // its action frame's (strike.cpp)
+    assert(cast && actor->pets.size() == 1 && actor->pets.front().mirror);
+    return actor->pets.front();
+}
+
+const d2d::d2s::Item* in_slot(const Fight::Pet& pet, int slot) {
+    const auto found = std::ranges::find(pet.gear, slot, &d2d::d2s::Item::slot);
+    return found == pet.gear.end() ? nullptr : &*found;
+}
+
+}   // namespace
+
+int main() try {
+    // FUN_004efcb0's Param1 + (level - 1) x Param2, 1 at least, the max level at most.
+    assert(d2d::rules::shadow_gear_level(15, 40, 1, 99) == 15);
+    assert(d2d::rules::shadow_gear_level(15, 40, 2, 99) == 55);
+    assert(d2d::rules::shadow_gear_level(15, 40, 3, 99) == 95);
+    assert(d2d::rules::shadow_gear_level(15, 40, 4, 99) == 99);
+    assert(d2d::rules::shadow_gear_level(15, 40, 0, 99) == 1);
+    assert(d2d::rules::shadow_gear_level(-5, 0, 1, 99) == 1);
+
+    namespace fs = std::filesystem;
+    const char* mpq_dir = std::getenv("D2_MPQ_DIR");
+    if (!mpq_dir || !fs::exists(fs::path(mpq_dir) / "d2data.mpq")) { std::puts("SKIP: needs D2_MPQ_DIR with d2data.mpq"); return D2D_TEST_SKIPPED; }
+    const char* patch = std::getenv("D2_PATCH_INSTALLER");
+    auto data = load_game_data(fs::path(mpq_dir), patch ? fs::path(patch) : fs::path{}, 0x1234);
+    assert(data);
+    if (!data->patched) { std::puts("SKIP: needs the 1.14d data (D2_PATCH_INSTALLER)"); return D2D_TEST_SKIPPED; }
+
+    const auto warrior = summon(*data, "Shadow Warrior", 1);
+    const auto* right = in_slot(warrior, d2d::d2s::body_location::kRightArm);
+    const auto* left = in_slot(warrior, d2d::d2s::body_location::kLeftArm);
+    const auto* torso = in_slot(warrior, d2d::d2s::body_location::kTorso);
+    assert(right && right->code == "ces" && right->quality == 4 && right->ilvl == 15);
+    assert(left && left->code == "btl" && left->quality == 4);
+    assert(torso && torso->code == "qui" && torso->quality == 4 && torso->id != 9000);   // made new, not the owner's
+    assert(!in_slot(warrior, d2d::d2s::body_location::kHead));                          // the owner wears no helm
+    assert(warrior.gear.size() == 3);
+    assert(warrior.made_attack_rate == -data->rules.item_base.at("ces").speed);         // the first hand's weapon
+
+    // The Master at level 12: the level-11 rows and those below fill each slot from the highest row down.
+    const auto master = summon(*data, "Shadow Master", 12);
+    const auto* neck = in_slot(master, d2d::d2s::body_location::kNeck);
+    const auto* gloves = in_slot(master, d2d::d2s::body_location::kGloves);
+    assert(!neck);                                                                       // the level-17 amulet's row is skipped
+    assert(gloves && gloves->quality == 6 && gloves->ilvl == 99);                       // the level-11 row's rare gloves
+    for (const auto& item : master.gear) assert(item.ilvl == 99);
+    std::printf("OK: a Shadow wears its MonEquip gear (warrior %zu items, master %zu)\n", warrior.gear.size(), master.gear.size());
+    return 0;
+} catch (const std::exception& error) {
+    std::printf("FAIL: %s\n", error.what());
+    return 1;
+}

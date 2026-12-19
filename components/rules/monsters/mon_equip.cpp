@@ -49,6 +49,11 @@ int summon_gear_level(int calc2, int skill_level, int owner_level) {
     return std::min(std::max(3 * skill_level, 1), owner_level);
 }
 
+int shadow_gear_level(int param1, int param2, int skill_level, int max_level) {
+    const int linear = skill_level >= 1 ? param1 + (skill_level - 1) * param2 : 0;
+    return linear >= max_level ? max_level : std::max(linear, 1);
+}
+
 GearSum gear_sum(const Tables& tables, std::span<const d2d::d2s::Item> items) {
     using namespace d2d::d2s;
     GearSum gear;

@@ -59,6 +59,10 @@ std::vector<MonGear> monster_gear(std::span<const MonEquipRow> rows, int first, 
 // summoning skill's calc2 when it isn't 0 (the Valkyrie's), else
 // min(max(3 x its level, 1), the owner's level).
 int summon_gear_level(int calc2, int skill_level, int owner_level);
+// A Shadow's (do 49, FUN_005d6e70 0x5d6f81..0x5d6fb7): its skill's Param1 +
+// (level - 1) x Param2 (FUN_004efcb0, 0 below level 1), 1 at least, and
+// FUN_00611830(0)'s max level when it's that or more.
+int shadow_gear_level(int param1, int param2, int skill_level, int max_level);
 
 // What worn gear does to a monster: its items' stat lists join the unit's,
 // as a hireling's do (merc-ai.md "Its gear"). `sum`: the items' props but
