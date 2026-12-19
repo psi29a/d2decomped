@@ -420,6 +420,12 @@ auto Fight::update_fighters(std::uint32_t now_ms) -> void {
                 actor->two_hands = true;
                 actor->hand_combat[0] = player_fighter(nullptr, &st_sum, &passives, nullptr, right);
                 actor->hand_combat[1] = player_fighter(nullptr, &st_sum, &passives, nullptr, left);
+                // Its attack rate takes the two weapons' speeds averaged (rules::dual_wield_rate): stat 68 raw, as sias.
+                const auto speed_of = [&](const d2d::d2s::Item& item) {
+                    const auto base = game_data->rules.item_base.find(item.code);
+                    return base == game_data->rules.item_base.end() ? 0 : base->second.speed;
+                };
+                actor->player_combat.sias += d2d::rules::dual_wield_rate(-speed_of(*right), -speed_of(*left));
             }
         }
         constexpr int kRes[4] = { kFireResist, kLightningResist, kColdResist, kPoisonResist };          // Fighter::res order: fire, lightning, cold, poison

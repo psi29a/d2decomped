@@ -967,6 +967,11 @@ V (`tools/emu/swing_start.py`, game.exe's functions run natively, 11,270 cells o
 - d2d applies the start frame to a plain swing and to a skill whose `anim` is A1 (Power Strike, Charged Strike, Lightning Strike, Fend,
   the bow skills; `Fight::set_pmode`), as game.exe does. A skill whose `anim` is TH (a throw: d2d plays the A1 record) gets the strike rule
   only, start 0, as the game's TH mode has; its record is still d2d's A1. Jab and Impale (`anim` SQ, `start_sequence`) keep their length.
+- Two weapons average their speeds: in the attack branch, before the SQ term, a two-handed class (`FUN_006235a0`: a Barbarian
+  or Assassin player, MonStats 0x1a1 / 0x1a2) with a usable (`FUN_0062a4e0`) type-0x2d weapon in each of slots 4 and 5 adds
+  `(slot 4's stat 68 + slot 5's) / 2 - slot 4's` (`0x624251..0x62428e`; `cdq; sub; sar`: toward 0), each item's stat 68 minus its
+  speed. d2d: `rules::dual_wield_rate`, onto the player's `sias` (`test_two_hands_blow`) and a Shadow's `made_attack_rate`
+  (`test_shadow_gear`).
 - A player's attack sequence (anim SQ, mode 0x12) runs 30 points slower than a plain swing: FUN_00623f50's attack branch takes 30 off the
   percent `effective IAS + stat 68` (`0x624290..0x62429b`: unit type 0, mode 0x12, `sub esi, 0x1e`) before the clamp to 15..175, for a skill
   whose UseAttackRate is set (FUN_00621580: record +6 against the mask at `0x6ce274`) and whose seqtrans is not SC (FUN_006216e0 sends SC to the
