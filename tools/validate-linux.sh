@@ -29,18 +29,22 @@ limits=()
 # Game data for the real-data tests (smoke, quests) when these are set on
 # the host: D2_MPQ_DIR, D2_PATCH_INSTALLER, D2_SAVES_DIR, D2_GAME_EXE (mounted read-only).
 # --all: clang-tidy on every file, not only what the branch changed.
+# --includers: for a changed header, every TU that includes it (CI's pick, which its "Names and
+# includes" shards run on each pull request); without it one TU a header (tidy-pr-select --lean, as
+# presubmit --quick), so an edit to a header hundreds of files include doesn't re-tidy them all here.
 # Both builds compile through ccache (the image has it, CMake finds it), its
 # cache a docker volume of its own (d2d-ccache) that every worktree shares.
-asan=0 tidy_all=0
+asan=0 tidy_all=0 tidy_lean=--lean
 for arg in "$@"; do
     case "$arg" in
         --asan) asan=1 ;;
         --all) tidy_all=1 ;;
-        *) echo "validate-linux.sh: unknown option $arg (--asan, --all)" >&2; exit 2 ;;
+        --includers) tidy_lean="" ;;
+        *) echo "validate-linux.sh: unknown option $arg (--asan, --all, --includers)" >&2; exit 2 ;;
     esac
 done
 # 15 GB: the Release, ASan and worktree builds share it; at ccache's 5 GB default they evicted each other.
-# clang-tidy's clean results (tools/tidy-cache.py) keep a volume of their own: ccache's cleanup isn't theirs.
+# clang-tidy's results (tools/tidy-cache.py) keep a volume of their own: ccache's cleanup isn't theirs.
 cache=(-v d2d-ccache:/ccache -e CCACHE_DIR=/ccache -e CCACHE_MAXSIZE=15G -v d2d-tidy-cache:/tidy-cache -e D2D_TIDY_CACHE=/tidy-cache)
 if [[ "$asan" == 1 ]]; then
     mounts=() envs=()
@@ -73,7 +77,7 @@ if [[ "$tidy_all" == 0 ]]; then
 fi
 # build-linux/ is a docker volume, not the bind mount: Docker Desktop's
 # macOS mount throws bus errors and torn files at FFmpeg's make.
-docker run --rm -t ${limits[@]+"${limits[@]}"} -e JOBS="$jobs" "${cache[@]}" -e TIDY_ALL="$tidy_all" -e TIDY_CHANGED="$changed" \
+docker run --rm -t ${limits[@]+"${limits[@]}"} -e JOBS="$jobs" "${cache[@]}" -e TIDY_ALL="$tidy_all" -e TIDY_CHANGED="$changed" -e TIDY_LEAN="$tidy_lean" \
     -v "$PWD:/src" -v "$volume:/src/build-linux" -w /src \
     "$tag" bash -euxc '
 # Extra warnings as proxies for MSVC checks that only fire on the Windows
@@ -88,7 +92,7 @@ if [ "$TIDY_ALL" = 1 ]; then
     python3 -c "import json; print(\"\n\".join(sorted({e[\"file\"] for e in json.load(open(\"build-linux/compile_commands.json\")) if \"/_deps/\" not in e[\"file\"] and \"/build\" not in e[\"file\"]})))" > build-linux/tidy_files.txt
 else
     printf "%s\n" "$TIDY_CHANGED" > build-linux/tidy_changed.txt
-    BUILD_DIR=build-linux python3 tools/tidy-pr-select.py --changed build-linux/tidy_changed.txt > build-linux/tidy_files.txt
+    BUILD_DIR=build-linux python3 tools/tidy-pr-select.py $TIDY_LEAN --changed build-linux/tidy_changed.txt > build-linux/tidy_files.txt
 fi
 echo "clang-tidy: $(grep -c . build-linux/tidy_files.txt || true) files"
 if [ -s build-linux/tidy_files.txt ]; then
