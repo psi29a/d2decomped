@@ -489,7 +489,9 @@ owner's left / right skills (d2s header), given as its think reaches
 `shadow_master_think` on the units round the pet (the monsters within 64
 subtiles of it or its owner, its fellow pets), its world turned into a
 PetAct. `Fight::shadow_cast` does the skill on the action frame: Attack and
-the claws / kicks as the owner's blow with the skill's swing, missile
+the claws / kicks as its own blow (`FUN_0057b7d0` on the Shadow unit:
+`Fight::shadow_gear_fighter`, its MonEquip gear at its level, the
+right hand's claw swinging, a kick with none) with the skill's swing, missile
 skills through `fire`, Psychic Hammer and Mind Blast through `spot`,
 Dragon Flight beside the target then its kick (skills.md "Dragon
 Flight"). Charge-ups charge the Shadow (`Pet::charges`, as the player's),

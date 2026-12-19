@@ -840,8 +840,9 @@ int main() try {
         std::printf("OK: Armageddon / Hurricane strike every Param4 frames, not in town\n");
     }
 
-    // A Shadow's Attack (range both) is ranged with its owner's bow (FUN_00645460 ->
-    // FUN_0064f460: weapon class 1 / 7), melee otherwise.
+    // A Shadow's Attack (range both) is ranged with a bow in its own hands (FUN_00645460 ->
+    // FUN_0064f460: weapon class 1 / 7 of the unit's inventory), melee otherwise: its owner's
+    // bow doesn't count (its MonEquip rows give it claws, Pet::gear).
     {
         const auto look = world.actor->character.appearance;
         Fight::Pet shadow;
@@ -849,9 +850,13 @@ int main() try {
         d2d::d2s::Item bow{ .code = "sbw", .location = d2d::d2s::item_location::kEquipped, .slot = d2d::d2s::body_location::kRightArm };
         world.actor->character.appearance = data->look_of({ bow });
         world.fight.shadow_give(shadow, 1, 1);                          // Kick (h2h) stays melee
-        Fight::Pet archer;
-        world.fight.shadow_give(archer, 0, 1);
+        Fight::Pet owners_bow;
+        world.fight.shadow_give(owners_bow, 0, 1);                       // the owner's bow: melee still
         world.actor->character.appearance = look;
+        Fight::Pet archer;
+        archer.gear = { bow };
+        world.fight.shadow_give(archer, 0, 1);
+        assert(owners_bow.skill_list.size() == 1 && owners_bow.skill_list[0].kind == 1);
         assert(shadow.skill_list.size() == 2 && shadow.skill_list[0].kind == 1 && shadow.skill_list[1].kind == 1);
         assert(archer.skill_list.size() == 1 && archer.skill_list[0].kind == 2);
         // ... and shot as its missile from afar (skill_missile: weapon_missile).

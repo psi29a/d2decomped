@@ -210,17 +210,24 @@ auto Fight::merc_fighter() const -> d2d::rules::Fighter {
         return fighter;
     }
 
-auto Fight::merc_gear(const Hero& hero) const -> MercGear {
+auto Fight::merc_gear(const Hero& hero) const -> MercGear { return worn_gear(hero.character.merc_items, hero.merc_st.level); }
+
+// A monster unit's worn items (a merc's, a Shadow's). FUN_00623c80 turns a two-handed class's swinging weapon's list
+// on and the other's off (FUN_00627910) as an attack mode starts: `hands` keeps only `swinging` of the hands' weapons,
+// none for a kick's record.
+auto Fight::worn_gear(const std::vector<d2d::d2s::Item>& items, int unit_level, Hands hands, const d2d::d2s::Item* swinging) const -> MercGear {
         using namespace d2d::d2s;
         MercGear gear;
         auto add = [](d2d::rules::StatSum& into, const std::vector<ItemProp>& props) {
             for (const auto& prop : props) if (prop.stat >= 0 && std::size_t(prop.stat) < into.size()) into[std::size_t(prop.stat)] += prop.value;
         };
-        for (const auto& item : hero.character.merc_items) {
+        for (const auto& item : items) {
             if (item.location != item_location::kEquipped) continue;
+            if (hands != Hands::both && (item.slot == body_location::kRightArm || item.slot == body_location::kLeftArm) && (hands == Hands::none || &item != swinging))
+                if (const auto info = game_data->rules.item_info.find(item.code); info != game_data->rules.item_info.end() && info->second.kind == 2) continue;
             add(gear.sum, item.props);
             for (const auto& socketed : item.socketed_items) add(gear.sum, socket_props(*game_data, item, socketed));
-            add(gear.sum, set_bonus_props(*game_data, hero.character.merc_items, item));
+            add(gear.sum, set_bonus_props(*game_data, items, item));
             std::int64_t enhanced_defense = 0;
             auto own = item.props;                        // its sockets' too (Pul's ac%)
             for (const auto& socketed : item.socketed_items) for (const auto& prop : socket_props(*game_data, item, socketed)) own.push_back(prop);
@@ -241,7 +248,7 @@ auto Fight::merc_gear(const Hero& hero) const -> MercGear {
             for (const auto& socketed : gear.weapon->socketed_items) add(gear.weapon_sum, socket_props(*game_data, *gear.weapon, socketed));
         }
         // A hireling is a monster (unit type 1): op 2 takes its level too (FUN_00626200 0x6262bc).
-        const auto maxima = d2d::rules::add_per_level(gear.sum, hero.merc_st.level);
+        const auto maxima = d2d::rules::add_per_level(gear.sum, unit_level);
         gear.life_per_level = maxima.life;
         gear.mana_per_level = maxima.mana;
         return gear;

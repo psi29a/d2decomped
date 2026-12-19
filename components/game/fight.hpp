@@ -252,7 +252,7 @@ struct Fight {
             bool unlisted = false;                     // in no PetType list (an item's reanimate): no cap, left behind by a warp
             int variant = 0;                           // a skeletal mage's element (its +0xf, FUN_005ce0b0)
             bool untargetable = false;                 // unit +0xc4 bit 2 cleared (FUN_005c6910 0x5c6a06: Raven)
-            bool idle = false, mirror = false;         // Decoy stands; a Shadow Warrior swings the owner's blow
+            bool idle = false, mirror = false;         // Decoy stands; a Shadow (do 49)
             bool chase = false;                        // walking at its target (FUN_005ded40)
             bool to_owner = false;                     // walking at its owner (PetFollow)
             std::array<int, 3> ctrl{};                 // its AI control's +0x14 / +0x18 / +0x1c (rules::PetBrain)
@@ -931,6 +931,9 @@ struct Fight {
         std::int64_t item_def = 0, per_level = 0, life_per_level = 0, mana_per_level = 0;
     };
     [[nodiscard]] MercGear merc_gear(const Hero& hero) const;   // any player's merc (a party member's FHR)
+    // A monster unit's worn `items` at its `unit_level`: every one, or of the hands' weapons only `swinging` (one), or none.
+    enum class Hands { both, one, none };
+    [[nodiscard]] MercGear worn_gear(const std::vector<d2d::d2s::Item>& items, int unit_level, Hands hands = Hands::both, const d2d::d2s::Item* swinging = nullptr) const;
     [[nodiscard]] MercGear merc_gear() const { return merc_gear(*actor); }
     // The merc's curse's, potions' and friendly auras' stats into `sum`.
     void merc_state_stats(d2d::rules::StatSum& sum) const;
@@ -1136,6 +1139,10 @@ struct Fight {
     void pet_buffs(Pet& pet);
     // A Shadow's: the owner's fighter with its own damagepercent (a curse's) in.
     [[nodiscard]] static d2d::rules::Fighter shadow_fighter(const Pet& pet, d2d::rules::Fighter fighter);
+    // A Shadow's own blow record: its MonEquip gear at its level (a kick's with no weapon), as any monster unit's.
+    [[nodiscard]] d2d::rules::Fighter shadow_gear_fighter(const Pet& pet, bool kick) const;
+    // The blow record of a friendly missile's owner: the merc's, a Shadow's own, else the player's.
+    [[nodiscard]] d2d::rules::Fighter missile_owner_fighter(const Missile& missile) const;
     [[nodiscard]] d2d::rules::Fighter pet_swing(const Pet& pet) const;   // its own A1 blow, a curse's damagepercent in
     void blade_shield(const d2d::rules::Skill& skill, int lvl, float x, float y, const d2d::rules::Fighter& fighter, bool by_player, int striker, d2d::rules::Rng& seed,
                       std::uint32_t now_ms);

@@ -6,7 +6,9 @@
 // (rules::shadow_gear_level), its rows from the skill level down. The
 // Warrior's claws (ces, btl: quality 4), and a "    " slot (torso, head) made
 // new from the code of the owner's item there, none where the owner wears
-// nothing. Its weapon's speed then rates its attacks (made_attack_rate).
+// nothing. Its weapon's speed then rates its attacks (made_attack_rate), and
+// its blow is its own unit's (FUN_0057b7d0, Fight::shadow_gear_fighter): the
+// right hand's claw with the other's list off (FUN_00623c80), not its owner's.
 #include <ai/units.hpp>
 #include <character.hpp>
 #include <character_store.hpp>
@@ -36,8 +38,13 @@ using namespace d2d::game;
 
 namespace {
 
+struct Summoned {
+    Fight::Pet pet;
+    d2d::rules::Fighter swing, kick, owner;
+};
+
 // An Assassin in quilted armour on an open Blood Moor; the Shadow of `skill_name` summoned at `lvl`.
-Fight::Pet summon(const GameData& data, std::string_view skill_name, int lvl) {
+Summoned summon(const GameData& data, std::string_view skill_name, int lvl) {
     d2d::rules::Rng rng{ 7 };
     Character character;
     auto made = new_character(data, d2d::d2s::kAssassin, "Headless", false, true, rng);
@@ -71,7 +78,8 @@ Fight::Pet summon(const GameData& data, std::string_view skill_name, int lvl) {
     const bool cast = world->fight.cast_summon(skill, actor->player.x + 3, actor->player.y, 100000);
     if (cast) world->fight.summon(*data.skills.get(skill), 100000);   // its action frame's (strike.cpp)
     assert(cast && actor->pets.size() == 1 && actor->pets.front().mirror);
-    return actor->pets.front();
+    const auto& pet = actor->pets.front();
+    return { pet, world->fight.shadow_gear_fighter(pet, false), world->fight.shadow_gear_fighter(pet, true), actor->player_combat };
 }
 
 const d2d::d2s::Item* in_slot(const Fight::Pet& pet, int slot) {
@@ -98,7 +106,8 @@ int main() try {
     assert(data);
     if (!data->patched) { std::puts("SKIP: needs the 1.14d data (D2_PATCH_INSTALLER)"); return D2D_TEST_SKIPPED; }
 
-    const auto warrior = summon(*data, "Shadow Warrior", 1);
+    const auto summoned = summon(*data, "Shadow Warrior", 1);
+    const auto& warrior = summoned.pet;
     const auto* right = in_slot(warrior, d2d::d2s::body_location::kRightArm);
     const auto* left = in_slot(warrior, d2d::d2s::body_location::kLeftArm);
     const auto* torso = in_slot(warrior, d2d::d2s::body_location::kTorso);
@@ -109,8 +118,20 @@ int main() try {
     assert(warrior.gear.size() == 3);
     assert(warrior.made_attack_rate == -data->rules.item_base.at("ces").speed);         // the first hand's weapon
 
+    // Its swing: the Cestus's damage (its own enhanced damage on it), not the owner's katar; its to-hit its own
+    // (MonStats A1TH, its skill's aurastat, the swinging claw's) and no dexterity.
+    const auto& cestus = data->rules.item_base.at("ces");
+    const auto& swing = summoned.swing;
+    assert(swing.min >= cestus.mindam && swing.max >= cestus.maxdam && swing.max <= cestus.maxdam * 4);
+    assert(swing.ar_base > 0 && swing.ar_base != summoned.owner.ar_base);
+    std::int64_t talons_to_hit = 0;
+    for (const auto& prop : left->props) if (prop.stat == d2d::d2s::kToHit) talons_to_hit += prop.value;
+    assert(swing.ar_base == warrior.to_hit_unscaled - talons_to_hit);
+    // Its kick: no weapon in it.
+    assert(summoned.kick.max < cestus.mindam || summoned.kick.max <= 2);
+
     // The Master at level 12: the level-11 rows and those below fill each slot from the highest row down.
-    const auto master = summon(*data, "Shadow Master", 12);
+    const auto master = summon(*data, "Shadow Master", 12).pet;
     const auto* neck = in_slot(master, d2d::d2s::body_location::kNeck);
     const auto* gloves = in_slot(master, d2d::d2s::body_location::kGloves);
     assert(!neck);                                                                       // the level-17 amulet's row is skipped

@@ -3,7 +3,7 @@
 // Venom on a Shadow (Skills 278: stats 57, 58, 101 on it, Fight::pet_buffs):
 // FUN_0057b7d0 rolls the unit's whole poison stats 57 / 58 and takes a
 // positive stat 101 as the length before stat 59 (tools/emu/venom_length.py),
-// so the owner's copied gear poison and Venom's run together over Venom's
+// so its gear's poison and Venom's run together over Venom's
 // length (Fight::shadow_fighter), in its swing and its kick. Synthetic rows:
 // no game data.
 
@@ -20,7 +20,7 @@ using namespace d2d::game;
 
 int main() try {
     using d2d::rules::Fighter;
-    // The owner's gear: 1-2 poison a frame (256ths) over 100 frames, as make_fighter keeps it.
+    // Its gear's record: 1-2 poison a frame (256ths) over 100 frames, as make_fighter keeps it.
     d2d::rules::StatSum gear{};
     gear[d2d::d2s::kPoisonMinDamage] = 256; gear[d2d::d2s::kPoisonMaxDamage] = 512; gear[d2d::d2s::kPoisonLength] = 100;
     const Fighter owner = d2d::rules::make_fighter({}, nullptr, nullptr, gear, {}, d2d::d2s::Stats{}, {}, 0, {});
@@ -29,7 +29,7 @@ int main() try {
 
     Fight::Pet pet;
     pet.mirror = true;
-    // Without Venom on the Shadow its blow is the owner's poison as it is.
+    // Without Venom on the Shadow its blow is its gear's poison as it is.
     const Fighter plain = Fight::shadow_fighter(pet, owner);
     assert(plain.elem[3] == owner.elem[3] && plain.poison_len == 100);
 

@@ -627,14 +627,21 @@ auto Fight::owner_seed(const Missile& missile) -> d2d::rules::Rng& {
         return actor->seed;
     }
 
+// FUN_0064b860 reads the missile's owner unit's stats: the merc's, a Shadow's (its gear, shadow_gear_fighter, with
+// its buffs), the player's. Another summon's carries none of these stats.
+auto Fight::missile_owner_fighter(const Missile& missile) const -> d2d::rules::Fighter {
+        if (missile.by_merc) return merc_fighter();
+        if (missile.striker < 0) return actor->player_combat;
+        const auto shadow = std::ranges::find_if(actor->pets, [&](const Pet& pet) { return pet.monster.id == missile.striker; });
+        if (shadow == actor->pets.end()) return actor->player_combat;
+        return shadow->mirror ? shadow_fighter(*shadow, shadow_gear_fighter(*shadow, false)) : d2d::rules::Fighter{};
+    }
+
 auto Fight::seed_made(Missile& missile) -> void {
         if (!missile.seed && !missile.visual_only) missile.seed = d2d::rules::Rng{ spawning.game.next() };
         if (missile.crit || !missile.friendly || missile.visual_only || !missile.info || missile.info->src_damage <= 0) return;
-        // A Shadow's carries the owner's gear (shadow_fighter), another summon's none of these stats: its draw still comes.
-        const bool summon = missile.striker >= 0 && !missile.by_merc;
-        const auto shadow = std::ranges::find_if(actor->pets, [&](const Pet& pet) { return summon && pet.monster.id == missile.striker; });
-        const bool mirror = shadow != actor->pets.end() && shadow->mirror;
-        const auto fighter = missile.by_merc ? merc_fighter() : !summon || mirror ? actor->player_combat : d2d::rules::Fighter{};
+        // Another summon's carries none of these stats: its draw still comes.
+        const auto fighter = missile_owner_fighter(missile);
         missile.crit = d2d::rules::missile_crit(owner_seed(missile), fighter.critical, fighter.deadly, fighter.mastery_crit);
     }
 
@@ -1581,8 +1588,11 @@ auto Fight::missile_hit_blow(Missile& missile, const d2d::rules::Target& target,
         // A merc's skill missile (Fire Arrow): its weapon, attack rating and
         // level; its skill's calcs see no synergies (mercs have none).
         const int clvl = missile.by_merc ? actor->merc_st.level : int(actor->character.stats.get(d2d::d2s::kLevel));
-        const auto merc = missile.by_merc ? merc_fighter() : d2d::rules::Fighter{};
-        const auto fighter = missile_owner_event_fighter(missile.by_merc ? merc : actor->player_combat, missile.target_id);
+        // A Shadow's missile (Blade Fury) its own unit's (missile_owner_fighter).
+        const bool by_shadow = !missile.by_merc && missile.striker >= 0
+                            && std::ranges::any_of(actor->pets, [&](const Pet& pet) { return pet.mirror && pet.monster.id == missile.striker; });
+        const auto owners = missile.by_merc || by_shadow ? missile_owner_fighter(missile) : d2d::rules::Fighter{};
+        const auto fighter = missile_owner_event_fighter(missile.by_merc || by_shadow ? owners : actor->player_combat, missile.target_id);
         const d2d::rules::CalcEnv env = missile.by_merc ? merc_calc_env() : calc_env();
         const auto* hurts_by = damage_skill(missile);
         auto damage = missile.fixed >= 0 ? d2d::rules::MissileDamage{ .etype = missile.info->etype < 0 ? 0 : missile.info->etype, .elo = missile.fixed, .ehi = missile.fixed }
