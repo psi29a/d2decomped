@@ -26,8 +26,15 @@ At 800×600 the panel spot is x + 0x50, y + 0x3c (`0x7a2858`,
   strength (0), dexterity (2), damage (21: min–max with the weapon, its
   enhanced damage, elemental adds), defense (31), fire / cold /
   lightning / poison resistance (39 / 43 / 41 / 45: the difficulty's
-  penalty, at most 75 + max), and life "%d / %d" (6). Colours: blue
-  above the base, red below it, gold at the cap.
+  penalty, at most 75 + max), and life "%d / %d" (6). All but life and
+  damage ("%d-%d") go through the comma formatter `FUN_00525fb0`
+  (format-int-commas.md). Colours: blue above the base stat
+  (`FUN_006253b0`), red below it; damage by its % and the last element
+  pair set, poison green; defense blue with an armblue state
+  (`FUN_0063a550`, data tables +0x118); a resistance by its rfblue /
+  rcblue / rlblue / rpblue and red states (`FUN_0063a570..0063a670`,
+  +0x11c..+0x140), gold at the cap; life blue above its stat 7. d2d:
+  `rules::merc_sheet_colours` (`components/rules/ui/merc_sheet.cpp`).
 - `FUN_0048b0a0`: the empty slots' pictures. These are armour,
   `inv_helm_glove` frame 1, and `inv_weapons` for each hand, at a box's
   left and bottom plus `0x7220b0`'s offsets.

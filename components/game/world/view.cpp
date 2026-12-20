@@ -21,6 +21,7 @@
 #include <d2s_write.hpp>
 #include <light.hpp>
 #include <merc.hpp>
+#include <merc_sheet.hpp>
 #include <monsters.hpp>
 #include <player_relations.hpp>
 #include <quest_log_send.hpp>
@@ -124,6 +125,15 @@ auto World::view() const -> View {
                 sheet.next = std::int64_t(stats.level + 2) * row->exp_per_level * (stats.level + 1) * (stats.level + 1);   // the merc_stats level rule's next step
                 if (const auto* at_level = d2d::rules::hireling_row(game_data->rules, int(actor->character.header.merc_type), stats.level)) sheet.cls = at_level->cls;
             }
+            d2d::rules::MercSheetUnit sheet_unit{ .gear = &gear.sum, .armor_defense = gear.item_def, .res = sheet.res, .max_life = sheet.max_life, .base_life = actor->merc_st.life };
+            if (gear.weapon)
+                if (const auto base = game_data->rules.item_base.find(gear.weapon->code); base != game_data->rules.item_base.end()) sheet_unit.weapon_min = base->second.min_1h;
+            for (const auto name : view.merc->states)
+                if (const auto found = game_data->states.find(std::string(name)); found != game_data->states.end()) {
+                    sheet_unit.blue |= found->second.panel_blue;
+                    sheet_unit.red |= found->second.panel_red;
+                }
+            sheet.colour = d2d::rules::merc_sheet_colours(sheet_unit);
             view.merc_sheet = sheet;
         }
         for (const auto& pet : actor->pets)

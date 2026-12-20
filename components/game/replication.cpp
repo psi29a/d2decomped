@@ -71,6 +71,7 @@ std::vector<std::uint8_t> encode_view(const GameData& game_data, const View& vie
             chunk.i32(sheet->level).i32(sheet->str).i32(sheet->dex).i32(sheet->min).i32(sheet->max).i32(sheet->defense).i32(sheet->life).i32(sheet->max_life).i32(sheet->cls);
             chunk.u32(std::uint32_t(sheet->exp)).u32(std::uint32_t(sheet->exp >> 32)).u32(std::uint32_t(sheet->next)).u32(std::uint32_t(sheet->next >> 32));
             for (const int resist : sheet->res) chunk.i32(resist);
+            for (const int colour : sheet->colour) chunk.i32(colour);
         }
         chunk.i32(view.attack).i32(view.attack_skill).i32(view.aura).i32(view.day.phase).i32(view.day.time).u8(view.day.eclipse).i32(view.day.dimmed).i32(view.day.environment).u8(view.den_cleared).u8(view.diablo_red).i32(view.light_bonus);
         for (const auto quest : view.quest_log) chunk.u8(quest);
@@ -337,6 +338,7 @@ bool apply_view(const GameData& game_data, std::span<const std::uint8_t> bytes, 
             const std::uint64_t exp_low = u32(), exp_high = u32(), next_low = u32(), next_high = u32();
             sheet.exp = std::int64_t(exp_low | exp_high << 32); sheet.next = std::int64_t(next_low | next_high << 32);
             for (auto& resist : sheet.res) resist = i32();
+            for (auto& colour : sheet.colour) colour = i32();
             view.merc_sheet = sheet;
         }
         view.attack = i32(); view.attack_skill = i32(); view.aura = i32(); view.day.phase = i32(); view.day.time = i32(); view.day.eclipse = byte() != 0; view.day.dimmed = i32(); view.day.environment = i32(); view.den_cleared = byte() != 0; view.diablo_red = byte() != 0; view.light_bonus = i32();
