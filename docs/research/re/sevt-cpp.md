@@ -27,7 +27,7 @@ descriptive, chosen by the agent that traced them, not game symbols.
 | `FUN_0042fa30` | `sevt_connect_aborted_get` | No arguments, no frame, no lock: `MOV EAX,[0x0077932c]; RET`; returns the dword at `0x77932c`. Two call sites: `0x43b85f` (the `ret 4` routine at `0x43b850`, which tests the result with `TEST EAX,EAX; JNE`) and `0x43c053` (inside `FUN_0043bf60`) | no counterpart |
 | `FUN_004303e0` | `sevt_is_cr_lf` | stdcall `ret 0x4`: one stack argument read as a 16-bit word (`MOV AX,[EBP+0x8]`); returns 1 when it is 0x0d or 0x0a (`CMP AX,0xd; JE`; `CMP AX,0xa; JE`; the targets do `MOV AL,1`), else `XOR AL,AL`. Only AL is written, so the rest of EAX is not defined by the function. No callers in the image (XrefsTo: 0) | no counterpart |
 | `FUN_00430840` | `sevt_pick_sorceress` | stdcall `ret 0x4`: one stack argument (the record), a pointer. `MOV EAX,[EBP+0x8]; MOV ECX,[EAX+0xc]; PUSH 0x140b; PUSH 0xfaa; MOV EDX,0x1; CALL 0x4307a0; MOV EAX,1`. Passes the class index 1, the record's `+0xc` field in ECX, the name id 0xfaa and the description id 0x140b to `FUN_004307a0`, then returns 1. Its 38 bytes differ from `FUN_00430920`'s in five byte positions: one byte of each pushed id, one byte of the EDX immediate, and two bytes of the `CALL`'s relative offset. No call sites; the address is the callback dword (+0x28) of the 0x30-byte char-create control records at `0x70af60` and `0x70aff0` (char-create-table.md) | no counterpart |
-| `FUN_00430870` | `sevt_pick_amazon` | stdcall `ret 0x4`, the same shape with the class index 0 (`XOR EDX,EDX`, so 35 bytes) and the ids 0xfab (name) and 0x1408 (description). No call sites; the address is the callback dword (+0x28) of the 0x30-byte char-create control record at `0x70b050` (char-create-table.md) | no counterpart |
+| `FUN_00430870` | `sevt_pick_amazon` | stdcall `ret 0x4`, the same shape with the class index 0 (`XOR EDX,EDX`, so 35 bytes) and the ids 0xfab (name) and 0x1408 (description). No call sites; the address is the callback dword (+0x28) of the 0x30-byte char-create control records at `0x70aed0` and `0x70b050` (char-create-table.md) | no counterpart |
 | `FUN_00430920` | `sevt_pick_necromancer` | stdcall `ret 0x4`, the same shape as `FUN_00430840` with the class index 2, the name id 0xfa9 and the description id 0x1409. No call sites; the address is the callback dword (+0x28) of the 0x30-byte char-create control records at `0x70af00` and `0x70afc0` (char-create-table.md) | no counterpart |
 | `FUN_00430950` | `sevt_pick_barbarian` | stdcall `ret 0x4`, the same shape with the class index 4, the name id 0xfa7 and the description id 0x140a. No call sites; the address is the callback dword (+0x28) of the 0x30-byte char-create control record at `0x70af30` (char-create-table.md) | no counterpart |
 | `FUN_00430980` | `sevt_pick_paladin` | stdcall `ret 0x4`, the same shape with the class index 3, the name id 0xfa8 and the description id 0x140c. No call sites; the address is the callback dword (+0x28) of the 0x30-byte char-create control records at `0x70af90` and `0x70b020` (char-create-table.md) | no counterpart |
@@ -249,7 +249,7 @@ addresses.
 | `FUN_00430950` | 4 | 0xfa7 | 0x140a |
 | `FUN_00430980` | 3 | 0xfa8 | 0x140c |
 
-`FUN_00430870`, the Amazon (record `0x70b050`), is the fifth: class 0 goes in
+`FUN_00430870`, the Amazon (records `0x70aed0` and `0x70b050`), is the fifth: class 0 goes in
 EDX as `XOR EDX,EDX` (two bytes, not `MOV EDX,imm32`'s five), so it is 35
 bytes and otherwise the same eleven instructions.
 
