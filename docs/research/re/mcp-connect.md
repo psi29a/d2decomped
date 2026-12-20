@@ -75,13 +75,23 @@ status of −1 or −2 puts 0x32 or 0x33 in `mcp_result` instead of the rest.
 | `+0x10`, `+0x11`, `+0x12` | | `+0xb`, `+0xc`, `+0xd`: level, level difference, max players |
 | `+0x14` | the player count (`+7`) | the player count (`+0xe`) |
 | `+0x18` | the status (`+8`) | the status (`+3`) |
-| `+0x1c` | the name (0x10, from `+0xc`) | |
+| `+0x1c` | the name (0x10, from `+0xc`, its colour codes taken out) | |
 | `+0x2c` | the description (0x10) | the description (from `+0x2f`) |
 | `+0x4c` | | a word per player: the class (`+0xf` bytes) |
 | `+0x6c` | | a word per player: the level (`+0x1f` bytes) |
 | `+0x8c` | | 0x10 bytes per player: the names after the description |
 
 chatdlg.md "The game list" and "A game's details" read it.
+
+The 0x05 reply widens the name (0x240 characters), passes it to
+**`FUN_0044b230`** (stdcall, the wide string; `RET 4`) and narrows it back
+before the copy. That function is fatal for a string of 500 characters or
+more (line 0x342), then looks up string 0xf9a (`colorcode`, `ÿc`) and, while
+the string holds it (`FUN_00526940`, searched again from the start each
+time) with a character after it, moves the rest down over the match and that
+one character (`_memmove`, the terminator included). So every `ÿc` and its
+colour letter go; a `ÿc` at the very end stays. Read from the disassembly
+(`0x44b230..0x44b2c5`); its only caller is `FUN_0044b2d0` at `0x44b3a3`.
 
 **The create queue.** The 0x14 CREATEQUEUE reply (`0x44b150`) keeps the
 position from `+1` in `DAT_00799104` (`FUN_00449e30`; read by
