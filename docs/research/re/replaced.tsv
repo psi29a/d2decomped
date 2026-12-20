@@ -272,7 +272,10 @@ address	replacement	doc
 00464930	d2d holds game state in C++ containers that free themselves (no pool to allocate from or free to)	state-memory.md
 0046ac70	d2d reads SDL key events and keeps its keys in d2d.cfg	ui-module-frontier.md `keys_start`
 0046acb0	d2d has no Win32 window controls	unnamed-frontier.md `keys_stop`
+0046f370	d2d keeps its decoded sprites, COFs and tiles in its own maps (apps/d2d/scene.hpp, components/drlg/tile_pick.hpp)	src-frontier.md "The sprite cache, tile getters and the DC6 row writers"
+0046f440	d2d keeps its decoded sprites, COFs and tiles in its own maps (apps/d2d/scene.hpp, components/drlg/tile_pick.hpp)	src-frontier.md "The sprite cache, tile getters and the DC6 row writers"
 004743d0	d2d holds game state in C++ containers that free themselves (no pool to allocate from or free to)	state-memory.md
+00475eb0	d2d keeps its decoded sprites, COFs and tiles in its own maps (apps/d2d/scene.hpp, components/drlg/tile_pick.hpp)	src-frontier.md "The sprite cache, tile getters and the DC6 row writers"
 00478a50	d2d holds game state in C++ containers that free themselves (no pool to allocate from or free to)	state-memory.md
 004797c0	d2d holds game state in C++ containers that free themselves (no pool to allocate from or free to)	state-memory.md
 0047dfd0	d2d's sprites are owned values	unnamed-frontier.md `gamemenu_cels_free`
@@ -309,6 +312,8 @@ address	replacement	doc
 004fdd90	d2d has no edit box object; its name check takes the typed name as an argument (components/d2s/character_name.hpp)	src-frontier.md `editbox_text`
 005011f0	d2d's front end reads SDL events itself and has no D2Win control callbacks	d2win-key-trigger.md `control6_key_trigger`
 005028a0	d2d's strings own their memory	src-frontier.md `text_list_free`
+00503340	d2d keeps its decoded sprites, COFs and tiles in its own maps (apps/d2d/scene.hpp, components/drlg/tile_pick.hpp)	src-frontier.md "The sprite cache, tile getters and the DC6 row writers"
+00503410	d2d keeps its decoded sprites, COFs and tiles in its own maps (apps/d2d/scene.hpp, components/drlg/tile_pick.hpp)	src-frontier.md "The sprite cache, tile getters and the DC6 row writers"
 00508970	d2d draws through its own renderer (docs/design/rendering.md)	video-drivers.md "Inside the Glide driver"
 00508fe0	d2d draws through its own renderer (docs/design/rendering.md)	video-drivers.md "Inside the Glide driver"
 005090b0	d2d draws through its own renderer (docs/design/rendering.md)	video-drivers.md "Inside the Glide driver"
@@ -499,11 +504,54 @@ address	replacement	doc
 0058f810	d2d holds game state in C++ containers that free themselves (no pool to allocate from or free to)	state-memory.md
 0059f840	d2d holds game state in C++ containers that free themselves (no pool to allocate from or free to)	state-memory.md
 005c0a90	d2d holds game state in C++ containers that free themselves (no pool to allocate from or free to)	state-memory.md
+005fde10	d2d keeps its decoded sprites, COFs and tiles in its own maps (apps/d2d/scene.hpp, components/drlg/tile_pick.hpp)	src-frontier.md "The sprite cache, tile getters and the DC6 row writers"
+005fe000	d2d keeps its decoded sprites, COFs and tiles in its own maps (apps/d2d/scene.hpp, components/drlg/tile_pick.hpp)	src-frontier.md "The sprite cache, tile getters and the DC6 row writers"
+005fe010	d2d keeps its decoded sprites, COFs and tiles in its own maps (apps/d2d/scene.hpp, components/drlg/tile_pick.hpp)	src-frontier.md "The sprite cache, tile getters and the DC6 row writers"
+005fe120	d2d keeps its decoded sprites, COFs and tiles in its own maps (apps/d2d/scene.hpp, components/drlg/tile_pick.hpp)	src-frontier.md "The sprite cache, tile getters and the DC6 row writers"
+005fec90	d2d keeps its decoded sprites, COFs and tiles in its own maps (apps/d2d/scene.hpp, components/drlg/tile_pick.hpp)	src-frontier.md "The sprite cache, tile getters and the DC6 row writers"
+005fee10	d2d keeps its decoded sprites, COFs and tiles in its own maps (apps/d2d/scene.hpp, components/drlg/tile_pick.hpp)	src-frontier.md "The sprite cache, tile getters and the DC6 row writers"
+005fee40	d2d keeps its decoded sprites, COFs and tiles in its own maps (apps/d2d/scene.hpp, components/drlg/tile_pick.hpp)	src-frontier.md "The sprite cache, tile getters and the DC6 row writers"
+005fee60	d2d keeps its decoded sprites, COFs and tiles in its own maps (apps/d2d/scene.hpp, components/drlg/tile_pick.hpp)	src-frontier.md "The sprite cache, tile getters and the DC6 row writers"
+005fee70	d2d keeps its decoded sprites, COFs and tiles in its own maps (apps/d2d/scene.hpp, components/drlg/tile_pick.hpp)	src-frontier.md "The sprite cache, tile getters and the DC6 row writers"
+005fee90	d2d keeps its decoded sprites, COFs and tiles in its own maps (apps/d2d/scene.hpp, components/drlg/tile_pick.hpp)	src-frontier.md "The sprite cache, tile getters and the DC6 row writers"
+005ff060	d2d keeps its decoded sprites, COFs and tiles in its own maps (apps/d2d/scene.hpp, components/drlg/tile_pick.hpp)	src-frontier.md "The sprite cache, tile getters and the DC6 row writers"
+005ff0f0	d2d keeps its decoded sprites, COFs and tiles in its own maps (apps/d2d/scene.hpp, components/drlg/tile_pick.hpp)	src-frontier.md "The sprite cache, tile getters and the DC6 row writers"
+005ff1b0	d2d keeps its decoded sprites, COFs and tiles in its own maps (apps/d2d/scene.hpp, components/drlg/tile_pick.hpp)	src-frontier.md "The sprite cache, tile getters and the DC6 row writers"
+005ff2a0	d2d keeps its decoded sprites, COFs and tiles in its own maps (apps/d2d/scene.hpp, components/drlg/tile_pick.hpp)	src-frontier.md "The sprite cache, tile getters and the DC6 row writers"
+005ff300	d2d keeps its decoded sprites, COFs and tiles in its own maps (apps/d2d/scene.hpp, components/drlg/tile_pick.hpp)	src-frontier.md "The sprite cache, tile getters and the DC6 row writers"
+005ff3a0	d2d keeps its decoded sprites, COFs and tiles in its own maps (apps/d2d/scene.hpp, components/drlg/tile_pick.hpp)	src-frontier.md "The sprite cache, tile getters and the DC6 row writers"
+005ff3f0	d2d keeps its decoded sprites, COFs and tiles in its own maps (apps/d2d/scene.hpp, components/drlg/tile_pick.hpp)	src-frontier.md "The sprite cache, tile getters and the DC6 row writers"
 005ff4a0	d2d keeps decoded sprites in memory	src-frontier.md `spritecache_take_slot`
 005ff5b0	d2d keeps decoded sprites in memory	src-frontier.md `spritecache_touch`
+005ff630	d2d keeps its decoded sprites, COFs and tiles in its own maps (apps/d2d/scene.hpp, components/drlg/tile_pick.hpp)	src-frontier.md "The sprite cache, tile getters and the DC6 row writers"
+005ff6e0	d2d keeps its decoded sprites, COFs and tiles in its own maps (apps/d2d/scene.hpp, components/drlg/tile_pick.hpp)	src-frontier.md "The sprite cache, tile getters and the DC6 row writers"
 005ffa20	d2d keeps decoded sprites in memory	src-frontier.md `spritecache_read_dir`
+005ffbe0	d2d keeps its decoded sprites, COFs and tiles in its own maps (apps/d2d/scene.hpp, components/drlg/tile_pick.hpp)	src-frontier.md "The sprite cache, tile getters and the DC6 row writers"
+005ffc40	d2d keeps its decoded sprites, COFs and tiles in its own maps (apps/d2d/scene.hpp, components/drlg/tile_pick.hpp)	src-frontier.md "The sprite cache, tile getters and the DC6 row writers"
+005ffe30	d2d keeps its decoded sprites, COFs and tiles in its own maps (apps/d2d/scene.hpp, components/drlg/tile_pick.hpp)	src-frontier.md "The sprite cache, tile getters and the DC6 row writers"
+005ffe90	d2d keeps its decoded sprites, COFs and tiles in its own maps (apps/d2d/scene.hpp, components/drlg/tile_pick.hpp)	src-frontier.md "The sprite cache, tile getters and the DC6 row writers"
+006000b0	d2d keeps its decoded sprites, COFs and tiles in its own maps (apps/d2d/scene.hpp, components/drlg/tile_pick.hpp)	src-frontier.md "The sprite cache, tile getters and the DC6 row writers"
+006004e0	d2d keeps its decoded sprites, COFs and tiles in its own maps (apps/d2d/scene.hpp, components/drlg/tile_pick.hpp)	src-frontier.md "The sprite cache, tile getters and the DC6 row writers"
+00600710	d2d keeps its decoded sprites, COFs and tiles in its own maps (apps/d2d/scene.hpp, components/drlg/tile_pick.hpp)	src-frontier.md "The sprite cache, tile getters and the DC6 row writers"
 00604a40	d2d reads the tables into its own containers (components/txt, gamedata_load): no loader to match	datatbls.md
 00606d10	d2d decodes the whole frame (`decode_rle`, components/dc6/dc6.hpp) and skips no rows	src-frontier.md `dc6_skip_rows`
+00609020	d2d keeps its decoded sprites, COFs and tiles in its own maps (apps/d2d/scene.hpp, components/drlg/tile_pick.hpp)	src-frontier.md "The sprite cache, tile getters and the DC6 row writers"
+00609120	d2d keeps its decoded sprites, COFs and tiles in its own maps (apps/d2d/scene.hpp, components/drlg/tile_pick.hpp)	src-frontier.md "The sprite cache, tile getters and the DC6 row writers"
+00609180	d2d keeps its decoded sprites, COFs and tiles in its own maps (apps/d2d/scene.hpp, components/drlg/tile_pick.hpp)	src-frontier.md "The sprite cache, tile getters and the DC6 row writers"
+00609250	d2d keeps its decoded sprites, COFs and tiles in its own maps (apps/d2d/scene.hpp, components/drlg/tile_pick.hpp)	src-frontier.md "The sprite cache, tile getters and the DC6 row writers"
+006092d0	d2d keeps its decoded sprites, COFs and tiles in its own maps (apps/d2d/scene.hpp, components/drlg/tile_pick.hpp)	src-frontier.md "The sprite cache, tile getters and the DC6 row writers"
+00609380	d2d keeps its decoded sprites, COFs and tiles in its own maps (apps/d2d/scene.hpp, components/drlg/tile_pick.hpp)	src-frontier.md "The sprite cache, tile getters and the DC6 row writers"
+006093e0	d2d keeps its decoded sprites, COFs and tiles in its own maps (apps/d2d/scene.hpp, components/drlg/tile_pick.hpp)	src-frontier.md "The sprite cache, tile getters and the DC6 row writers"
+00609420	d2d keeps its decoded sprites, COFs and tiles in its own maps (apps/d2d/scene.hpp, components/drlg/tile_pick.hpp)	src-frontier.md "The sprite cache, tile getters and the DC6 row writers"
+0060aaf0	d2d keeps its decoded sprites, COFs and tiles in its own maps (apps/d2d/scene.hpp, components/drlg/tile_pick.hpp)	src-frontier.md "The sprite cache, tile getters and the DC6 row writers"
+0060ac60	d2d keeps its decoded sprites, COFs and tiles in its own maps (apps/d2d/scene.hpp, components/drlg/tile_pick.hpp)	src-frontier.md "The sprite cache, tile getters and the DC6 row writers"
+0060aee0	d2d keeps its decoded sprites, COFs and tiles in its own maps (apps/d2d/scene.hpp, components/drlg/tile_pick.hpp)	src-frontier.md "The sprite cache, tile getters and the DC6 row writers"
+0060b0b0	d2d keeps its decoded sprites, COFs and tiles in its own maps (apps/d2d/scene.hpp, components/drlg/tile_pick.hpp)	src-frontier.md "The sprite cache, tile getters and the DC6 row writers"
+0060cd70	d2d keeps its decoded sprites, COFs and tiles in its own maps (apps/d2d/scene.hpp, components/drlg/tile_pick.hpp)	src-frontier.md "The sprite cache, tile getters and the DC6 row writers"
+0060cdb0	d2d keeps its decoded sprites, COFs and tiles in its own maps (apps/d2d/scene.hpp, components/drlg/tile_pick.hpp)	src-frontier.md "The sprite cache, tile getters and the DC6 row writers"
+0060ce00	d2d keeps its decoded sprites, COFs and tiles in its own maps (apps/d2d/scene.hpp, components/drlg/tile_pick.hpp)	src-frontier.md "The sprite cache, tile getters and the DC6 row writers"
+0060cea0	d2d keeps its decoded sprites, COFs and tiles in its own maps (apps/d2d/scene.hpp, components/drlg/tile_pick.hpp)	src-frontier.md "The sprite cache, tile getters and the DC6 row writers"
+0060cf00	d2d keeps its decoded sprites, COFs and tiles in its own maps (apps/d2d/scene.hpp, components/drlg/tile_pick.hpp)	src-frontier.md "The sprite cache, tile getters and the DC6 row writers"
 0060f500	d2d has no virtual clear of this sub-object	unnamed-frontier.md `stpl_object_clear_54`
 0060f930	d2d has no thunk of this freer	unnamed-frontier.md `stpl_bucket_array_free_thunk`
 00610080	d2d has no thunk of this unlinker	unnamed-frontier.md `stpl_records_free_thunk`
@@ -653,6 +701,7 @@ address	replacement	doc
 00664af0	d2d holds game state in C++ containers that free themselves (no pool to allocate from or free to)	state-memory.md
 00664b80	d2d reads the tables into its own containers (components/txt, gamedata_load): no loader to match	unnamed-frontier.md `chartemplate_txt_load`
 00665740	d2d holds game state in C++ containers that free themselves (no pool to allocate from or free to)	state-memory.md
+00665f40	d2d keeps its decoded sprites, COFs and tiles in its own maps (apps/d2d/scene.hpp, components/drlg/tile_pick.hpp)	src-frontier.md "The sprite cache, tile getters and the DC6 row writers"
 00666130	d2d holds game state in C++ containers that free themselves (no pool to allocate from or free to)	state-memory.md
 0066a1a0	d2d holds game state in C++ containers that free themselves (no pool to allocate from or free to)	state-memory.md
 0066a420	d2d reads the tables into its own containers (components/txt, gamedata_load): no free to match	datatbls.md "Where d2d does the same"

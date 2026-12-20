@@ -229,6 +229,13 @@ music").
 
 ## The sprite cache, tile getters and the DC6 row writers
 
+game.exe's caches (SpriteCache.cpp's slots and layer loads, LRUCache.cpp,
+GfxHash.cpp, CelDataHash.cpp, FindTiles.cpp's tile hash, D2Comp.cpp's and
+Gfx.cpp's COF caches, the DS1 cache) are listed in replaced.tsv: d2d keeps
+its decoded sprites, COFs and tiles in its own maps (`apps/d2d/scene.hpp`,
+`components/drlg/tile_pick.hpp`). The decoders and row writers stay
+counted.
+
 The row writers below decode one cel's DC6 rows (a byte with bit 7 set
 skips `& 0x7f` pixels, 0x80 ends the row, else that many literal bytes)
 upward from the destination, as the cel draw `FUN_00608540` picks them
