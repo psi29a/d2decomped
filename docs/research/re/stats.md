@@ -542,6 +542,8 @@ Left uncited although a ported caller reads them (gap map, 2026-12-19):
   such flag.
 - `FUN_00625bb0`, `FUN_00625be0`: the state bitmap's address and end, for
   `FUN_00639fb0` / `FUN_0063a130`'s word walks; d2d keeps no bitmap.
+  These six are stat-list internals too, so they are listed in
+  replaced.tsv with the ones below.
 - `FUN_00624c80`, `FUN_00624d10`, `FUN_00624d90`, `FUN_00624dd0`,
   `FUN_00624f40`, `FUN_006250b0`, `FUN_00625870`, `FUN_006258d0`,
   `FUN_00625960`, `FUN_00626920`, `FUN_00626c00`, `FUN_00626d10`,
