@@ -438,6 +438,12 @@ auto World::make_corpse(std::uint32_t now_ms) -> void {
             for (auto& item : worn) loot.place(std::move(item), actor->player.x, actor->player.y, now_ms);
             return;
         }
+        // The corpse goes on the end of the player's corpse list, flagged
+        // (FUN_0063d470(inventory, id, 0, 1) at 0x57f894: what FUN_0063d5f0
+        // counts), and its inventory names the player its owner (FUN_0063d430
+        // at 0x57f8b5). Each body slot's item (0..12) goes on the corpse's
+        // same body cell (FUN_0063bdb0 at 0x57f9d3: FUN_0063afd0, a slot below
+        // 13) and joins its inventory (FUN_0063b210 at 0x57f9f9), worn still.
         Corpse corpse{ level, actor->player.x, actor->player.y, actor->player.dir, {}, actor->exp_lost * 75 / 100, fight.gfx() };
         for (auto item_it = actor->character.items.begin(); item_it != actor->character.items.end();)
             if (item_it->location == d2d::d2s::item_location::kEquipped) { corpse.items.push_back(std::move(*item_it)); item_it = actor->character.items.erase(item_it); }
@@ -445,7 +451,8 @@ auto World::make_corpse(std::uint32_t now_ms) -> void {
         // The item in hand goes first (FUN_0057f700's -1 pass: FUN_0057f4f0
         // clears the cursor, S->C 0x42), into the
         // corpse's own inventory grid (FUN_0063b950 on its inventory page,
-        // mode 0): stored, at the empty grid's first cell.
+        // mode 0, then FUN_0063b210 at 0x57f973): stored, at the empty grid's
+        // first cell.
         if (actor->held) {
             auto& stored = *corpse.items.insert(corpse.items.begin(), std::move(*actor->held));
             stored.location = d2d::d2s::item_location::kStored; stored.panel = d2d::d2s::item_panel::kInventory;
