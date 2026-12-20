@@ -1751,6 +1751,8 @@ auto Fight::stand(std::size_t monster_index, const d2d::rules::Freeze& frozen, s
         // MonsterFreezeDivisor 0 is game.exe's assert (0x254); 1.14d has none.
         // Its think event at the end + 1 (FUN_005417d0 2) is dropped by the
         // thaw (0x57b170), which files the end + aidel one (mon_think).
+        // A running freeze keeps the later end: FUN_0057b230 reads its node's
+        // end (FUN_00625330) and stores a later one only (FUN_00625310).
         if (frozen.freeze_ticks > 0) freeze(monsters[monster_index], now_ms + std::uint32_t(frozen.freeze_ticks) * 40);
     }
 
