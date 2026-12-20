@@ -7,6 +7,7 @@
 #include <hire.hpp>
 #include <item_gen.hpp>
 #include <item_price.hpp>
+#include <monster_ids.hpp>
 #include <points.hpp>
 #include <rules.hpp>
 #include <vendor.hpp>
@@ -829,7 +830,7 @@ int main() try {
     gamble_tables.types["amul"].store_page = 3;
     gamble_tables.types["helm"].store_page = 0;
     Rng proxy{ 11 }, game_seed{ 12 };
-    Store gam = open_gamble(gamble_tables, "Gheed", 10, 0, true, proxy, game_seed);
+    Store gam = open_gamble(gamble_tables, "Gheed", d2d::rules::monster_ids::kGheed, 10, 0, true, proxy, game_seed);
     assert(gam.gamble && gam.tabs[0].size() + gam.tabs[3].size() == 14);
     assert(gam.tabs[3][0].code == "rin" && gam.tabs[3][1].code == "amu" && !gam.tabs[3][0].identified);
     for (const auto& stock : gam.tabs[0]) assert(stock.code == "cap" && stock.quality >= 4 && stock.quality <= 7 && stock.ilvl >= 5 && stock.ilvl <= 14);

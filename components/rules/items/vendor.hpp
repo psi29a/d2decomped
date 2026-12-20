@@ -48,8 +48,8 @@ struct Store {
     // and Continue (LAB_004b4cf0 -> FUN_00487d40) back to 1, the plain
     // store: a buy, sell or repair button toggled on is off again.
     void refused() { mode = 0; pressed = {}; }
-    // A store opens on its first tab with anything on it.
-    void first_tab() { tab = int(std::ranges::find_if(tabs, [](const auto& page) { return !page.empty(); }) - tabs.begin()) % 4; }
+    // A store opens on its vendor's own tab (store_opening_tab), else the next one with anything on it.
+    void first_tab();
 };
 
 // What a vendor's fill asks the item maker for (FUN_00576980 -> FUN_00576330):
@@ -103,6 +103,9 @@ int store_tab_for(const Tables& tables, const std::string& code);
 int vendor_index(int hc_idx);
 
 bool is_repair_vendor(int hc_idx);
+
+// The tab a vendor's store opens on (MonStats hcIdx): 0, 1 (Charsi, Larzuk) or 3.
+int store_opening_tab(int hc_idx);
 
 // Repairs item i (gold first from the inventory, then the stash, as a buy).
 bool store_repair(const Tables& tables, const Store& store, d2d::d2s::Item& item, d2d::d2s::Stats& stats);
@@ -189,7 +192,7 @@ std::vector<std::string> gamble_by_level(const Tables& tables);
 std::string gamble_upgrade_code(const Tables& tables, const std::string& code, int level, const GambleRates& rates, Rng& proxy);
 
 // Gheed's gamble screen: 14 items on the proxy seed, each a level clvl - 5 + rand(10) (5 ..
-Store open_gamble(const Tables& tables, std::string npc_id, int clvl, int difficulty, bool expansion, Rng& proxy, Rng& game,
+Store open_gamble(const Tables& tables, std::string npc_id, int hc_idx, int clvl, int difficulty, bool expansion, Rng& proxy, Rng& game,
                   std::vector<bool>* found_uniques = nullptr);
 
 // Gambles on stock item i of the open tab: pays its gamble price and takes it into the inventory, identified.

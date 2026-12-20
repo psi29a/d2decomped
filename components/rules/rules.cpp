@@ -2650,10 +2650,11 @@ std::string gamble_upgrade_code(const Tables& tables, const std::string& code, i
 // a new one; FUN_00572f20 frees it only when no other player is still
 // talking to the vendor, and a list kept that way comes back at the
 // player's next talk (World::deal).
-Store open_gamble(const Tables& tables, std::string npc_id, int clvl, int difficulty, bool expansion, Rng& proxy, Rng& game,
+Store open_gamble(const Tables& tables, std::string npc_id, int hc_idx, int clvl, int difficulty, bool expansion, Rng& proxy, Rng& game,
                   std::vector<bool>* found_uniques) {
     Store store;
     store.npc_id = std::move(npc_id);
+    store.hc_idx = hc_idx;
     store.gamble = true;
     const auto codes = gamble_by_level(tables);
     const auto& rates = tables.gamble_rates[std::size_t(std::clamp(difficulty, 0, 2))];

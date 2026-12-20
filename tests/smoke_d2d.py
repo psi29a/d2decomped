@@ -304,18 +304,19 @@ try:
         assert state()["held"] == "-", "didn't put the item down"
         cmd("key i"); frames()
 
-        # Akara's store opens on her first full tab (staves: page 2, tab 1), not an empty first.
+        # Akara's store opens on her own page, Misc (tab 3: FUN_00491940's page for class 0x94).
         near("Akara")
         pick("trade")
-        assert state()["store_tab"] == "1", "Akara's store didn't open on her staves (tab 1)"
+        assert state()["store_tab"] == "3", "Akara's store didn't open on her misc tab (tab 3)"
         # A pad in a store (a virtual SDL pad): the shoulders step the tabs,
         # the d-pad hops the cursor onto stock, X buys it, a held A sells your item.
         def press(button):
             cmd(f"pad {button} down"); frames(2); cmd(f"pad {button} up"); frames(2)
         press("rightshoulder")
-        assert state()["store_tab"] not in ("1", "0"), "RB didn't step to Akara's next stocked tab"
+        assert state()["store_tab"] == "1", "RB didn't step past the empty armour tab to Akara's staves"
         press("leftshoulder")
-        assert state()["store_tab"] == "1", "LB didn't step back"
+        assert state()["store_tab"] == "3", "LB didn't step back"
+        press("rightshoulder")                                 # the staves again for the buy below
         n0 = int(state()["items"])
         cmd("move 90 137"); frames(2)                          # left of the stock grid
         press("dpright"); press("x"); frames(4)               # onto the first stock in the row; buy
