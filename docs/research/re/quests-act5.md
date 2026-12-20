@@ -533,7 +533,9 @@ main menu.
   endgame2's layout. A host's 0x61 goes the same way (netgame.cpp).
   Without bit 13 the portal plays `Fight::impossible`. The screen's skip
   for a character already titled past the game's difficulty isn't kept:
-  the portal needs this game's first clear.
+  the portal needs this game's first clear. Only the lead's portal sets
+  the movie: a co-op partner or LAN joiner goes home with bit 10 and the
+  game goes on (their own leave and screen aren't sent: a ponytail).
 - Not yet: Baal Taunt's missiles draw on the update's rng, not the
   missile's seed; the death missile's distance is the straight line
   (`FUN_006417f0` not traced); the record's +0xc isn't kept.

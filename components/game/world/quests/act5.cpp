@@ -599,7 +599,10 @@ auto World::act5_operate(int npc_index, std::uint32_t now_ms) -> bool {
             const Level* town = game_data->level(d2d::rules::level_ids::kHarrogath);
             if (town && town->start.first >= 0) arrive(town, town->start.first, town->start.second, "the last portal");
             save_due = true;
-            movie = d2d::rules::EveQuest::kEndMovie;
+            // ponytail: S->C 0x61 goes to the taker's client alone. d2d has one
+            // movie for the whole session, so only the lead's ends it (leave,
+            // D2X_OUT, the endgame screen); a co-op partner or LAN joiner stays.
+            if (actor == &lead()) movie = d2d::rules::EveQuest::kEndMovie;
             d2d::rules::quest::set(quests(), d2d::rules::EveQuest::kQuest, 10);
             return true;
         }
