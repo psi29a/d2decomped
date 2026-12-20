@@ -1445,6 +1445,33 @@ std::vector<d2d::d2s::Item> spill_belt(const Tables& tables, std::vector<d2d::d2
     return dropped;
 }
 
+// FUN_00563840, from the drop at the feet (FUN_00563c00) of an item whose
+// Items row code is "box ": each page-3 item of the owner's inventory, in
+// its order (FUN_0063b2c0), is unlinked (FUN_0063ad90) and put on page 0 by
+// the automatic placement (FUN_0063b950: free_spot, a player's best fit);
+// one that doesn't fit is dropped where FUN_00555da0 finds room
+// (FUN_00558aa0).
+std::vector<d2d::d2s::Item> empty_cube(const Tables& tables, std::vector<d2d::d2s::Item>& items, int cols, int rows) {
+    std::vector<d2d::d2s::Item> dropped;
+    for (;;) {
+        const auto found = std::ranges::find_if(items, [](const d2d::d2s::Item& item) {
+            return item.location == d2d::d2s::item_location::kStored && item.panel == d2d::d2s::item_panel::kCube;
+        });
+        if (found == items.end()) break;
+        std::optional<d2d::d2s::Item> moved = std::move(*found);
+        items.erase(found);
+        std::vector<const d2d::d2s::Item*> placed;
+        for (const auto& item : items)
+            if (item.location == d2d::d2s::item_location::kStored && item.panel == d2d::d2s::item_panel::kInventory) placed.push_back(&item);
+        const auto [width, height] = item_size(tables, moved->code);
+        if (const auto [column, row] = free_spot(tables, placed, cols, rows, width, height, true);
+            column >= 0 && put_in_grid(tables, items, moved, d2d::d2s::item_panel::kInventory, cols, rows, column, row)) continue;
+        moved->location = d2d::d2s::item_location::kStored; moved->column = moved->row = moved->panel = 0;
+        dropped.push_back(std::move(*moved));
+    }
+    return dropped;
+}
+
 // game.exe's MulDiv (FUN_00483360): value x times / over, truncated, 0 over
 // 0.
 

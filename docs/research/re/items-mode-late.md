@@ -120,6 +120,7 @@ Details read from the runs, in addition to the table:
   `+0x13a`. Placement tries the descriptor coordinates, then (0,0) with the
   automatic flag, then `FUN_00563c00`.
 
-d2d has no one-for-one counterpart that cites these ten; d2d is not
-compared. Not traced: the bodies of the hooked callees and the grid, packet
+d2d ports `FUN_00563840` as `rules::empty_cube` (`components/rules/rules.cpp`,
+from `cmd::Drop`); it has no one-for-one counterpart that cites the other
+nine. d2d is not compared. Not traced: the bodies of the hooked callees and the grid, packet
 and event subsystems they reach.

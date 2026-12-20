@@ -315,6 +315,10 @@ bool put_in_belt(const Tables& tables, std::vector<d2d::d2s::Item>& items, std::
 // FUN_00558aa0).
 std::vector<d2d::d2s::Item> spill_belt(const Tables& tables, std::vector<d2d::d2s::Item>& items, int boxes, int cols, int rows);
 
+// The Horadric Cube dropped: each item stored in it goes to the inventory,
+// else it's returned, for the caller to drop at the player's feet.
+std::vector<d2d::d2s::Item> empty_cube(const Tables& tables, std::vector<d2d::d2s::Item>& items, int cols, int rows);
+
 // Pick up item i into the (empty) cursor.
 bool pick_up(std::vector<d2d::d2s::Item>& items, std::optional<d2d::d2s::Item>& held, std::size_t index);
 
