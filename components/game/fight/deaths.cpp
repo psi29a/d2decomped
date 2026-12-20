@@ -21,6 +21,7 @@
 #include <missiles.hpp>
 #include <monsters.hpp>
 #include <montypes.hpp>
+#include <object_ids.hpp>
 #include <overlays.hpp>
 #include <pets.hpp>
 #include <points.hpp>
@@ -358,6 +359,24 @@ auto Fight::quest_death(Monster& boss, std::uint32_t now_ms) -> void {
             missiles.push_back(std::move(death));
         }
         const auto subtile = [](float value) { return int(std::floor(value * 5)); };
+        // The Countess (class 0x2d, corruptrogue3): the hook's case 0x2d (FUN_0046b710) at her treasure chest
+        // (object 371) in her room (FUN_0065a620), else 15 subtiles up and left of her: a towermist (FUN_004cd540,
+        // flags 0x420) and a towerchestspawner (0x4cdb40), client missiles with no cel of their own.
+        const auto mist = game_data->missiles.find("towermist"), spawner = game_data->missiles.find("towerchestspawner");
+        if (boss.type == row(0x2d) && level && mist != game_data->missiles.end() && spawner != game_data->missiles.end()) {
+            const int own_room = room_of(*level, boss.unit.x, boss.unit.y);
+            const auto chest = std::ranges::find_if(level->npcs, [&](const auto& npc) {
+                return npc.root == "objects" && npc.object_id == d2d::rules::object_ids::kLargeChestR && room_of(*level, npc.x, npc.y) == own_room;
+            });
+            const bool at_chest = chest != level->npcs.end();
+            const int at_x = at_chest ? subtile(chest->x) : subtile(boss.unit.x) - 15, at_y = at_chest ? subtile(chest->y) : subtile(boss.unit.y) - 15;
+            for (const auto* made : { &mist->second, &spawner->second }) {
+                Missile sight{ made, (float(at_x) + 0.5f) / 5, (float(at_y) + 0.5f) / 5, 0, 0, 0, now_ms, now_ms + std::uint32_t(std::max(made->range, 1)) * 40, {} };
+                sight.visual_only = true;
+                sight.owner = boss.id;
+                missiles.push_back(std::move(sight));
+            }
+        }
         for (const auto& hook : d2d::rules::killself_hooks(radament != game_data->missiles.end() ? radament->second.range : 0)) {
             if (boss.type != row(hook.monstats_row) || !level) continue;
             const int from_x = subtile(boss.unit.x), from_y = subtile(boss.unit.y);

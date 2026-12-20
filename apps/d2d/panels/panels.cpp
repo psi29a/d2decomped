@@ -679,9 +679,9 @@ void draw_storage(std::vector<std::uint8_t>& framebuffer, const Scene& scene, co
         const auto [box_x, box_y, width, height] = grid_rect(scene, layout, item);
         // The cells' colours, as the inventory's: in the stash's and the Cube's states FUN_0048edf0
         // runs the grid tint FUN_00483ff0 on grid 4 (0x48f2ef..0x48f2fc) and grid 3, as on the
-        // inventory's grid 0 after them.
-        // ponytail: the Cube's tint waits out the Transmute flash (0x7bcc10 clear or 0x7bcc14 > 0xd); not here.
-        if (grid && wearer) {
+        // inventory's grid 0 after them. The Cube's waits out the Transmute flash's first frames (0x48f39d:
+        // 0x7bcc10 clear or 0x7bcc14 past 0xd).
+        if (grid && wearer && !(panel == d2d::d2s::item_panel::kCube && grid->transmute_flash_held)) {
             const bool under_cursor = mouse_x >= box_x && mouse_x < box_x + width && mouse_y >= box_y && mouse_y < box_y + height;
             const bool marked = grid->use_marks && d2d::rules::use_marked(*grid->use_marks, item.id);
             tint_cells(framebuffer, scene, item, *wearer, { box_x, box_y, width, height }, grid->header, under_cursor, marked, grid->uninterruptable);

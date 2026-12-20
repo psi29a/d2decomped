@@ -284,6 +284,19 @@ void missiles_update(const Level& level, std::vector<Missile>& ms_, std::span<Fo
                 laid.push_back(std::move(cloud));
             }
         }
+        // A monster's do 12 (FUN_005aeca0: Diablo's diabwallmaker), as do 6 (FUN_005ae680): on a frame its
+        // flight entered a new subtile (path flag 8, FUN_006505c0), SubMissile1 standing there (FUN_0059fa30,
+        // flags 0x21: start and target that subtile) at its skill and level; it lays nothing once its owner
+        // is gone (FUN_00552fd0). Then it strikes as do 1 (FUN_005ae1f0).
+        if (!missile.friendly && !missile.visual_only && missile.owner >= 0 && missile.info && missile.info->srv_do == 12 && missile.info->subs[0]) {
+            const int at_x = int(std::floor(missile.x * 5)), at_y = int(std::floor(missile.y * 5));
+            if (at_x != missile.subtile_x || at_y != missile.subtile_y) {
+                missile.subtile_x = at_x; missile.subtile_y = at_y;
+                Missile wall = missile_from(missile, *missile.info->subs[0], (float(at_x) + 0.5f) / 5, (float(at_y) + 0.5f) / 5, 0, 0, now_ms);
+                wall.skill = missile.skill;
+                laid.push_back(std::move(wall));
+            }
+        }
         // The client's do 55 (FUN_004d8260, "ancient death center"): every
         // third frame of its age an "ancient death cloud" (`sub`, flags 0x21)
         // from a subtile -1..0 off it each way, sent at that start's -10..9
@@ -305,6 +318,40 @@ void missiles_update(const Level& level, std::vector<Missile>& ms_, std::span<Fo
             const float speed = missile_speed(*missile.sub, 0), dx = float(off_x), dy = float(off_y), length = std::max(std::hypot(dx, dy), 0.01f);
             cloud.velocity_x = dx / length * speed; cloud.velocity_y = dy / length * speed;
             laid.push_back(std::move(cloud));
+        }
+        // The client's do 25 (FUN_004d4dc0, towermist) and do 30 (FUN_004d5470, towerchestspawner): its
+        // CltSubMissile1 (flags 0x21) on its seed (+0x20). Do 25 every CltParam3'th frame of its age: aimed
+        // rand(2 x CltParam1 + 1) - CltParam1 off across then down, from rand(2 x CltParam2 + 1) - CltParam2 off its
+        // subtile each way (four draws in that order). Do 30 from its CltParam1'th frame (its data +0x2c set to 1
+        // there, 0 as the Countess's death makes it), every CltParam2'th: from its subtile, aimed
+        // rand(2 x CltParam3 + 1) - CltParam3 off each way. Then do 1's step (FUN_004d30c0).
+        if (missile.info && (missile.info->clt_do == 25 || missile.info->clt_do == 30) && missile.info->clt_sub_info && missile.frame != frame) {
+            missile.frame = frame;
+            const auto& params = missile.info->clt_params;
+            const int age = int(now_ms - missile.born) / 40;
+            const bool towermist = missile.info->clt_do == 25;
+            const int every = std::max(towermist ? params[2] : params[1], 1);
+            if (age % every == 0 && (towermist || age >= params[0])) {
+                if (!missile.client_seeded) {
+                    missile.client_seed = client_unit_seed(level, room_of(level, missile.x, missile.y));
+                    missile.client_seeded = true;
+                }
+                auto& seed = missile.client_seed;
+                const int aim = towermist ? params[0] : params[2];
+                const int off_x = seed(2 * aim + 1) - aim, off_y = seed(2 * aim + 1) - aim;
+                float from_x = std::floor(missile.x * 5), from_y = std::floor(missile.y * 5);
+                if (towermist) {
+                    from_x += float(seed(2 * params[1] + 1) - params[1]);
+                    from_y += float(seed(2 * params[1] + 1) - params[1]);
+                }
+                const auto& trail_row = *missile.info->clt_sub_info;
+                Missile trail = missile_from(missile, trail_row, (from_x + 0.5f) / 5, (from_y + 0.5f) / 5, 0, 0, now_ms);
+                trail.visual_only = true;
+                trail.aim_at = std::pair{ (from_x + float(off_x) + 0.5f) / 5, (from_y + float(off_y) + 0.5f) / 5 };
+                const float speed = missile_speed(trail_row, 0), length = std::max(std::hypot(float(off_x), float(off_y)), 0.01f);
+                trail.velocity_x = float(off_x) / length * speed; trail.velocity_y = float(off_y) / length * speed;
+                laid.push_back(std::move(trail));
+            }
         }
         // The client's do 9 (FUN_004d39c0, Meteor's centre), its skill's (meteor_centre: none, no do): n the light it
         // grows to, a lit centre's radius up one (FUN_004742d0, at most 18) on an age + 1 that 60 / n divides while

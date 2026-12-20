@@ -221,7 +221,7 @@ auto World::deal(const Command& command, std::uint32_t now_ms) -> bool {
                 actor->store = std::move(held_list->second);
                 kept_gambles.erase(held_list);
                 actor->store.mode = 0; actor->store.first_tab(); actor->store.pressed = {};
-            } else if (trade->gamble) actor->store = d2d::rules::open_gamble(item_rules, level->npcs[std::size_t(trade->npc)].id, clvl, actor->character.header.active_difficulty(),
+            } else if (trade->gamble) actor->store = d2d::rules::open_gamble(item_rules, level->npcs[std::size_t(trade->npc)].id, level->npcs[std::size_t(trade->npc)].hc_idx, clvl, actor->character.header.active_difficulty(),
                                                                 actor->character.expansion, fight.spawning.proxy, fight.spawning.game, &loot.found_uniques);
             else if (const auto kept = stocks.find({ level->id, trade->npc }); kept != stocks.end()) { actor->store = kept->second; actor->store.mode = 0; actor->store.first_tab(); actor->store.pressed = {}; }
             else actor->store = open_store(*game_data, *level, trade->npc, act(), actor->character.header.active_difficulty(), clvl, actor->character.expansion,

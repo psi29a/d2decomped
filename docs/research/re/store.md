@@ -133,9 +133,37 @@ The base y is 539 (= 60 + 255 + 224):
     - everyone else: an empty slot (0) and close 10 (0x1030).
 - **Stock grid**: inventory.txt `Monster2`, 10×10 at (96, 123), 29 px.
 
+### The opening tab (`FUN_00491940`)
+
+The UI switch `FUN_00455720` opens the store (case 0xc) with
+`FUN_0046aa20`, **`FUN_00491940`**, `FUN_00453640` and window control 8.
+Read from the decompile and the switch at `0x4919d5`:
+
+- It clears `0x7bce30`, `0x7bcc04` (the page byte), `0x7bcaf0` and each
+  tab record's two flags (`0x72211a`, `0x72211e`, 18 bytes a record, count
+  `0x722158`), sets `0x7bcc40` to −1, `0x7bcbec` to 0 and the panel mode
+  `0x7bcbf0` to 1, then runs `FUN_00487ed0` (the buttons and the last
+  page `0x7bcc05`: 3, or 1 in a gamble window).
+- With the vendor (`FUN_004b3230`, `d2d_client_unit_find`), its class
+  (unit `+4`, the MonStats hcIdx) picks the page: Gheed (0x93) and Drehya
+  (0x200) 0; Charsi (0x9a) and Larzuk (0x1ff) 1; Akara (0x94), Drognan
+  (0xb1), Fara (0xb2), Lysander (0xca), Asheara (0xfc), Hratli (0xfd),
+  Ormus (0xff), Halbu (0x101), Jamella (0x195) and Malah (0x201) 3. Any
+  other unit leaves 0 and skips the rest.
+- `inv_item_flags_scan` (`FUN_00487a10`) then counts the vendor's items
+  by page (`FUN_00628250`), marks each tab that has any, and when the
+  picked page has none steps up to four times to the next one, from the
+  last page back to 0, stopping at one with items; that page is the open
+  tab. An empty store's four steps come back where they started.
+- `0x7bcc08` = `GetTickCount()` + 500: the panel's draw (`FUN_0048edf0`)
+  clears it once passed and, when `0x7bcc0c` is 1, scans again with the
+  page byte as it stands.
+
 ## d2d
 
 - Panel, tabs, buttons, grid and hover text are as above.
+- The store opens on its vendor's page, a gamble window too, else the next with stock, as
+  above (`rules::Store::first_tab`, `tests/test_store_opening_tab.cpp`).
 - Clicking a tab switches it; Close and Esc close the store.
 - Stock:
   - each listed item Min..Max times, plus PermStoreItems once;

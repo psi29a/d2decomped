@@ -66,3 +66,22 @@ array arithmetic slips, the loop stride and bound, the loop order, the two axes 
 the clip block copying the target block, the two blocks exchanged, three storage slips in
 the local, the passthrough offset, the local's dwords left out of the observation and the
 return value. Each is caught at `--count 1` as well as on the default run.
+
+## The other kind-2 draw (`FUN_004fd1f0`)
+
+`FUN_004fd6c0` (the record processor's kind 2, char-create-table.md) builds
+a 0x4c-byte control and stores **`FUN_004fd1f0`** at its `+0x1c` (the data
+reference at `0x4fd72d`; no call reaches it), with `widget_entry_hit_dispatch`
+at `+0x24`, flags 1 and 4 at `+8`, the cel at `+4`, x `+0xc`, y `+0x10`,
+width `+0x14`, height `+0x18`, the first frame `+0x40` (0) and the draw mode
+`+0x44` (5). Read from the disassembly (`0x4fd1f0..0x4fd335`):
+
+- Fastcall control; word 0 not 2 is the abort trio with line 0xb6.
+- Without flag 4 or flag 1 it returns 0; with no cel, 1 and nothing drawn.
+- The cel is laid in 256-pixel squares, a frame each, from `+0x40` up:
+  `(width + 0xff) >> 8` columns from x by 0x100, first
+  `((height + 0xff) >> 8) − 1` rows from y − height + 0x101 down by 0x100,
+  then the last row at y (bottoms, as `0x4f6480` draws), each with the mode
+  at `+0x44`. Returns 1.
+
+d2d: not compared; its front end draws each screen's background itself.

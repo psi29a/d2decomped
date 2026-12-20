@@ -14,6 +14,7 @@ inline constexpr int kCharsi = 154;
 inline constexpr int kWarriv = 155;        // warriv1: Act 1's
 inline constexpr int kWarrivAct2 = 175;    // warriv2: Lut Gholein's
 inline constexpr int kJerhyn = 201;
+inline constexpr int kLysander = 202;
 inline constexpr int kAtma = 176;
 inline constexpr int kDrognan = 177;
 inline constexpr int kCainAct2 = 244;      // cain2: Lut Gholein's
@@ -42,6 +43,7 @@ inline constexpr bool is_council(int row) { return row >= 345 && row <= 347; }
 inline constexpr int kHellBovine = 391;
 inline constexpr int kJamella = 405;
 inline constexpr int kLarzuk = 511;
+inline constexpr int kDrehya = 512;       // drehya: Anya in Harrogath
 inline constexpr int kMalah = 513;
 
 // The client's critters (critters.md: FUN_0046d780's jump table by row).

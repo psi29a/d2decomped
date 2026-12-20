@@ -254,6 +254,23 @@ timing, the clock's own conversion and d2d's pacing are not checked.
 |---|---|
 | `FUN_00511cd0` | Five bytes, `JMP 0x00511b80` (`e9 ab fe ff ff`, then `cc`): the jump carries the return word and the caller's words with it. The only reference is the address pushed at `0x511d26` before `CALL 0x00683824` inside `FUN_00511c20`, on the path where `EAX` is 0, so it is handed over as a callback and forwards the call to the `+0x08` shut-down entry above (`tools/emu/ddraw_shutdown_thunk.py`) |
 
+## The DirectDraw driver's Bink player
+
+Its cutscene slot `+0x38` (`FUN_00511660`) clears the back surface
+`DAT_00881278` (its `+0x14`, fatal 0x387 without one) and calls
+`FUN_005137e0` at `0x511700` (ECX, EDX and the slot's stack word). The two
+are the DirectDraw copies of the Direct3D pair under "After the caches",
+over the globals `0x8816b8..0x8816d4`. Read from the decompile and the
+disassembly (`0x5136f0..0x5137dd`, `0x5137e0..0x513a1b`):
+
+| Address | What |
+|---|---|
+| `FUN_005136f0` | One Bink frame, no argument, while `DAT_007c9140` is set: `_BinkDoFrame_4(DAT_008816c0)`; inside the critical section `DAT_007c9134` (fatal 0x42 without it) locks the surface (`+100`, a 0x6c-byte descriptor, flags 0x21) and `_BinkCopyToBuffer_28` into it at (`DAT_008816bc`, `DAT_008816b8`) with the surface type `DAT_008816c8`, then unlocks (`+0x80`); at the last frame (handle `+0xc` = `+8`) sets the done flag `DAT_008816cc`, else `_BinkNextFrame_4`. Only caller `FUN_005137e0` |
+| `FUN_005137e0` | Plays a Bink file (ECX the name, EDX the mode, one stack callback) unless one is open or `DAT_007c9144` is set: as `FUN_006bbce0` — `_BinkDDSurfaceType_4`, the DirectSound sound system, the file through `FUN_004192f0` (4, or 5 when `0x74c82c` is set), `_BinkOpen_8` with 0x800000 (mode 1 adds 0x30000000, 2 0x10000000, 3 0x40000000), centred with x rounded up to a multiple of 4; the loop runs until done and 500 ms past its start or `DAT_007c9144`, calling the callback, then a message (`WM_LBUTTONDOWN`, `WM_RBUTTONDOWN`, `WM_MBUTTONDOWN`, `WM_CHAR` end it; `WM_QUIT` sets `0x8816d0` and the game exits after the close) or `_BinkWait_4` and `FUN_005136f0`, or `Sleep(1)`. Closes with `FUN_00515ce0` around `_BinkClose_4` |
+
+d2d plays the cinematics through ffmpeg (video.md, deviations.md 17), so
+neither has a counterpart.
+
 ## What the 3D drivers add
 
 The engine's side of each, so d2d can tell what is the driver's look and

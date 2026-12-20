@@ -228,6 +228,21 @@ flow, not parity with d2d or an end-to-end Windows IME.
   1 and 3/5/4 respectively when open, else both zero. Every non-null
   context is released. The candidate-list helper is hooked; its own
   behavior is checked by `chat_ime.py` above.
+- `FUN_0047aa60` is the seven-handler table's `WM_IME_COMPOSITION`
+  (0x10f) handler (`0x712fb8`), stdcall with the message record (`RET 4`).
+  With a context (`ImmGetContext`): lParam (record `+0xc`) bit 0x800, the
+  result string, reads it (`ImmGetCompositionStringA`, at most 199 bytes),
+  widens it (`MultiByteToWideChar`, 0x20), then appends the text held at
+  `0x7bb5f8` to the chat line `0x7bb638` while the two stay under 0x7f
+  characters, and the result while the line and it do, the caret
+  `0x7bb5e8` moving by each; then the low words of `0x7bb5f8` and
+  `0x7bc850` are cleared. Bit 8, the composition string, while the IME is
+  open (`ImmGetOpenStatus`): widened the same way into `0x7bc850`, cut to
+  31 characters with sound 1 (`FUN_004b9a00`, ECX 1) when 32 or more.
+  The context is released, the record gets `+0x18` = 1 and `+0x1c` = 0,
+  and goes to `FUN_00420290`, as `FUN_0047aca0` (ime-message-status.md).
+  Read from the disassembly (`0x47aa60..0x47ac99`); d2d takes text from
+  SDL's text input and has no IME handler.
 - `FUN_0047b090` is IME **initialization**, rather than a key handler. It
   registers four window handlers from table `0x712f4c`, obtains and stores
   the mode at `0x7bb5dc`, and only modes 6, 7, 8, 9 and 12 proceed to

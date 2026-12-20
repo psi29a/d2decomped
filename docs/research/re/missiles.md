@@ -765,6 +765,35 @@ the emulator.
   0x64bd07), not its poison or enchants. d2d: `Fight::missile_tick` (the
   player's), `missiles_update` (a monster's, `Missile::trail_loops`);
   `tests/game/test_poison_javelin_trail.cpp`, `tests/game/test_viper_trail.cpp`.
+- **Do 12, 22, 32 and hit 11, 15** (table `0x73c768` + 12 / 22 / 32 × 4,
+  `0x73c840` + 11 / 15 × 4; data references only), each with the row
+  lookup that answers 2 (the do functions) or 1 (the hits) on a bad row.
+  Read from the decompile, do 12 from the disassembly too:
+  - **`FUN_005aeca0`**, do 12 (`diabwallmaker`, Skills.txt DiabWall's
+    srvmissilea): do 6 (`FUN_005ae680`) in other words: SubMissile1 (row
+    `+0x18`) at or above 0 and an owner (`FUN_00552fd0`), then on a frame
+    its path entered a new subtile (`FUN_006505c0`) the sub by
+    `FUN_0059fa30` with flags 0x21 (start and target its subtile), its
+    owner, skill and level; then `FUN_005ae1f0`. Without an owner it
+    answers 2 and runs no `FUN_005ae1f0`. d2d: `missiles_update` (a
+    monster's), `tests/game/test_diab_wall.cpp`.
+  - **`FUN_005af620`**, do 22 (`lightingtrailingjavalin`,
+    `advlighttrailingjav`): on its first two frames (`FUN_0064a3b0` below
+    2) its data `+0x28` / `+0x2c` take the offset from its path's start
+    (`FUN_00648a00` / `FUN_00648a10`) to its subtile; on a new subtile a
+    sub with flags 0xb. Not followed further.
+  - **`FUN_005b03e0`**, do 32 (`tigerfury`): on a new subtile SubMissile1
+    with flags 1 and the missile as its target unit, then the guided do 7's
+    `FUN_005ae780`.
+  - **`FUN_005aad40`**, hit 15 (`spidergoolay`): HitSubMissile1 (row
+    `+0x24`) at the missile's subtile with flags 1, its owner, skill and
+    level; returns 0 when made.
+  - **`FUN_005b0870`**, hit 11: each of the four HitSubMissile words
+    (`+0x24..+0x2a`) above 0 made at the missile, and when one is made and
+    the row's `+0x4c` is above 0, `FUN_005adf10(unit, 1)`; returns 1.
+  No Missiles.txt row has hit 11, and no Skills.txt, Missiles.txt or
+  MonStats.txt cell names the do 22, do 32 or hit 15 rows, so only do 12
+  runs in play; d2d ports only it.
 - `FUN_00641cb0` (missile_touches) and `FUN_005ae1f0` read the same as
   d2d (`rules::missile_touches`, `standing_struck`) for missile sizes 1-3.
   Outside 1-3 `FUN_00641cb0` returns 0 (strikes no unit), while
@@ -1789,10 +1818,10 @@ Recheck:
 | Address | Observed operation |
 | --- | --- |
 | `FUN_004d4bb0` | Uses row frame thresholds to set vertical motion and scans the room's unit list for units with type 2 and class id 17–21. Depending on configured row fields it either creates a child missile at the related unit or stores that unit's id; always resumes the standard step. |
-| `FUN_004d4dc0` | On a row-configured frame cadence, draws four independent seed offsets within the row's x/y ranges and creates a type-`0x21` missile from that randomized rectangle. |
+| `FUN_004d4dc0` | On a row-configured frame cadence, draws four independent seed offsets within the row's x/y ranges and creates a type-`0x21` missile from that randomized rectangle. d2d: `missiles_update` (towermist, towerchestspawner; `tests/game/test_countess_mist.cpp`). |
 | `FUN_004d5090` | Emits a row missile at the current target point when path flag 8 is set, then on its interval redirects the path toward a seeded blend of current height and target data; writes the resulting x/y offsets to missile fields. |
 | `FUN_004d5200` | At its configured frame emits four type-`0x2001` children at offsets from the current position using two four-entry static arrays; then advances the ordinary missile step. |
-| `FUN_004d5470` | Stores 1 in missile data at the configured frame. If its target-data field is nonzero, periodically emits a type-`0x21` missile at a seeded offset within row range. |
+| `FUN_004d5470` | Stores 1 in missile data at the configured frame. If its target-data field is nonzero, periodically emits a type-`0x21` missile at a seeded offset within row range. d2d: `missiles_update` (towermist, towerchestspawner; `tests/game/test_countess_mist.cpp`). |
 | `FUN_004d56b0` | Calls `FUN_004ce140` with row values at `+0x5c/+0x60` and missile id `+0x1e`, then performs the standard step. |
 | `FUN_004d5710` | Requires a live missile and path; during the first two frames stores the difference between the path target and current path coordinates in missile data. When path flag 8 is set it emits two type-`0xb` records with opposite signed x/y offsets, then advances the ordinary missile step. |
 | `FUN_004d5880` | When row short `+0x1e` is nonzero and path flag 8 is set, creates a type-9 record at the current position, passing the row missile id and row `+0x58` value. |

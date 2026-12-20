@@ -84,6 +84,23 @@ oracle run); their names first came from D2BS's UI enum:
   case 0x1a) runs `FUN_0048a500`: if `0x7bcbf0` is 0xe, clear it and run
   `FUN_0048a050` (sends C->S 0x4f `{0x17}` via `FUN_00478600`); free the cube
   art (`0x7bcc30`).
+  **The Transmute flash** (`FUN_0048a540`, fastcall item code): the
+  client's item placement `FUN_004c2970` calls it when an item of the
+  client player's lands on page 3, the Cube, and its code (item data
+  `+0x80`) is `hst ` (the Horadric Staff) or `qf2 ` (Khalim's Will). It
+  sets the client quest flag 0xb of quest 10 or 0x12 when clear
+  (`FUN_0065c310`, `FUN_0065c360` on `FUN_004b32d0`), then `0x7bcc10` = 1,
+  frame `0x7bcc14` = 0, `0x7bcc18` = `GetTickCount()` and, once,
+  `%s\ui\menu\horadric` into `0x7bcc1c`. The Cube's draw
+  (`FUN_0048edf0`, `0x48f39d..`) shows that cel's frame at
+  (W / 2, H / 2 − 1), mode 3, one frame on every 71 ms (0x47) for 30; at
+  the 30th it frees the cel and clears `0x7bcc10`. While a frame up to 0xd
+  shows, the Cube's grid tint (`FUN_00483ff0` on page 3) is skipped.
+  `FUN_0048a600` and the close `FUN_0048a050` stop it. d2d:
+  `rules::TransmuteFlash` (`tests/test_transmute_flash.cpp`), started by
+  `ClientSession::watch_transmute_flash` when a staff or Will not in the
+  Cube last frame is there, drawn after the Cube with `blit_additive`,
+  the tint held in `draw_storage`.
 - 0x19 the stash: `FUN_00455f20` is called with ECX = 0x19 at 0x489e09
   (a stash function: its neighbours are stash mouse handlers that test the
   panel state `0x7bcbf0` for 0xc / 0xd). The open handler (case 0x19) loads

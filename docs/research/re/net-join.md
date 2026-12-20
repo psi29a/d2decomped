@@ -240,6 +240,11 @@ Four helpers wrap the client tables in critical sections. The id table has
 256 buckets at `0x8842a8`, selected by `id & 0xff`, with the next pointer at
 client `+0x4ac`; it is guarded by `0x8846a8` and enabled by `0x8846d8`.
 
+- `FUN_00537760(id)` (ECX) enters `0x8846a8` and walks the id's bucket;
+  a record whose `+0` is the id comes back **with the section still held**,
+  and none leaves it and returns 0. It does not test `0x8846d8`. Its only
+  caller, C->S 0x70 in `FUN_0053f100` (`0x53f36b`), sets the record's
+  `+0x504` to 1 and leaves the section through `FUN_005377a0`.
 - `FUN_00538930(id, state)` returns whether the id's record has that state.
   `FUN_0052c550` uses state 1 and `FUN_0052c8e0` state 4. A disabled table
   returns false.
@@ -298,6 +303,10 @@ a null client. Field meanings are given only where a caller read shows them.
 | `FUN_00539310` | EDX pointer: `*EDX` := the dword `+0x68` | `FUN_00532400` |
 | `FUN_00539320` | EDX: `+0x68` := EDX | `FUN_00531eb0` |
 | `FUN_00539330` | return `client + 0x48c`, a block that holds the life last sent (a word at `+4` of it). Fatal line 0xd10 on a null client | `FUN_00548760` compares that word with the unit's life in whole points (char-panel.md) |
+| `FUN_0053ab80` | ECX a room (fatal line 0x14e when null), EDX the client: for each room near it (`d2d_act5_rooms_near`), `FUN_0061a700(room, client)` takes the client out of that room's sorted set (`+0x48`, count `+0x78`; drlg.md "Node list, unit lists, teardown") | `FUN_00539da0`, the client's removal, at `0x53a1c9` when the client's room `+0x1b4` is set |
+| `FUN_0053afb0` | ECX game, DL act: when `game + 0xbc + act * 4` is 0, `FUN_0053ac70` builds the act (act1-end.md) | `FUN_0052c210`, the join's state 2, with the client's act byte `+0x1ac`, before `FUN_0053abe0` and the state store |
+| `FUN_0053efc0` | ECX text, EDX n: 1 when one of its first n bytes is NUL, else 0 (and 0 for n ≤ 0). No null check | stage 2's name (`FUN_0052c690`, `0x52c6d5`, n 0x10) and the create-game record's two strings (`FUN_0052c330`, `0x52c383` and `0x52c399`, n 0x10): the "terminated" tests of stage 2 and of the game creation below |
+| `FUN_0053fb00` | EAX a player: its player data's (`FUN_006221a0`) `+0x34` record (fatal line 0xdb when null), whose `+4` it returns | `FUN_0053fc20`: a nonzero answer runs `FUN_0053fb30`, which sends the same record's word `+0` (S->C 0x65) |
 
 `FUN_00539270` as read does not set the tail when the queue is empty, unlike
 `FUN_00539240`; its only caller `FUN_0052e320` was not read for how the list
