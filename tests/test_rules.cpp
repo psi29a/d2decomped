@@ -962,11 +962,15 @@ int main() try {
         by_row[0].tome = 5; by_row[0].quantity = 3;
         by_row[1].tome = 1; by_row[1].quantity = 3;
         picked = ground_item("isc", -1); picked.tome = 1;
-        assert(pick_up(pick_tables, by_row, picked, 10, 4, 4) == Pickup::kGone && by_row[0].quantity == 3 && by_row[1].quantity == 4 && by_row.size() == 2);
+        const Pickup into_tbk = pick_up(pick_tables, by_row, picked, 10, 4, 4);
+        assert(into_tbk == Pickup::kGone && by_row[0].quantity == 3 && by_row[1].quantity == 4 && by_row.size() == 2);
         picked = ground_item("ibk", 2); picked.tome = 5;
-        assert(pick_up(pick_tables, by_row, picked, 10, 4, 4) == Pickup::kGone && by_row[0].quantity == 5 && by_row[1].quantity == 4);
+        const Pickup into_ibk = pick_up(pick_tables, by_row, picked, 10, 4, 4);
+        assert(into_ibk == Pickup::kGone && by_row[0].quantity == 5 && by_row[1].quantity == 4);
         picked = ground_item("isc", -1); picked.tome = 7;   // no tome of its row: the inventory
-        assert(pick_up(pick_tables, by_row, picked, 10, 4, 4) == Pickup::kGone && by_row.size() == 3 && by_row.back().code == "isc");
+        const Pickup unmatched = pick_up(pick_tables, by_row, picked, 10, 4, 4);
+        assert(unmatched == Pickup::kGone && by_row.size() == 3 && by_row.back().code == "isc"
+               && by_row.back().location == d2d::d2s::item_location::kStored && by_row.back().panel == d2d::d2s::item_panel::kInventory);
     }
     carried.push_back(stored("key", 1, 4, 0)); carried.back().quantity = 10;
     picked = ground_item("key", 5);
