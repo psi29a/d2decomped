@@ -14,6 +14,9 @@ all of it is **cited**. "No caller" comes from a byte scan of the image
 for each address as a dword and as a call, jump or `jcc` target. d2d
 has no counterpart: its crash reports are Sentry's, off unless the
 player turns them on in the launcher (`-DD2D_SENTRY=ON` builds only).
+So the library's functions, and `FUN_00407a80` (the header), are listed in
+replaced.tsv: out of the gap map's totals while no d2d code ports them.
+The switch parser beside it (`FUN_00405610`, `FUN_00405710`) stays counted.
 
 ## The report object
 

@@ -1,4 +1,38 @@
 address	replacement	doc
+004010d0	d2d's crash reports are Sentry's (off unless turned on)	crash-report.md
+00401100	d2d's crash reports are Sentry's (off unless turned on)	crash-report.md
+004011f0	d2d's crash reports are Sentry's (off unless turned on)	crash-report.md
+00401210	d2d's crash reports are Sentry's (off unless turned on)	crash-report.md
+00401220	d2d's crash reports are Sentry's (off unless turned on)	crash-report.md
+00401380	d2d's crash reports are Sentry's (off unless turned on)	crash-report.md
+00401790	d2d's crash reports are Sentry's (off unless turned on)	crash-report.md
+00401a60	d2d's crash reports are Sentry's (off unless turned on)	crash-report.md
+00401f10	d2d's crash reports are Sentry's (off unless turned on)	crash-report.md
+004020d0	d2d's crash reports are Sentry's (off unless turned on)	crash-report.md
+00402c10	d2d's crash reports are Sentry's (off unless turned on)	crash-report.md
+00402c60	d2d's crash reports are Sentry's (off unless turned on)	crash-report.md
+00402d60	d2d's crash reports are Sentry's (off unless turned on)	crash-report.md
+00402ee0	d2d's crash reports are Sentry's (off unless turned on)	crash-report.md
+00402fe0	d2d's crash reports are Sentry's (off unless turned on)	crash-report.md
+00403070	d2d's crash reports are Sentry's (off unless turned on)	crash-report.md
+00403100	d2d's crash reports are Sentry's (off unless turned on)	crash-report.md
+004032f0	d2d's crash reports are Sentry's (off unless turned on)	crash-report.md
+00403a20	d2d's crash reports are Sentry's (off unless turned on)	crash-report.md
+00404010	d2d's crash reports are Sentry's (off unless turned on)	crash-report.md
+004040b0	d2d's crash reports are Sentry's (off unless turned on)	crash-report.md
+00404110	d2d's crash reports are Sentry's (off unless turned on)	crash-report.md
+00404150	d2d's crash reports are Sentry's (off unless turned on)	crash-report.md
+004041f0	d2d's crash reports are Sentry's (off unless turned on)	crash-report.md
+004043c0	d2d's crash reports are Sentry's (off unless turned on)	crash-report.md
+004045f0	d2d's crash reports are Sentry's (off unless turned on)	crash-report.md
+00404730	d2d's crash reports are Sentry's (off unless turned on)	crash-report.md
+004047d0	d2d's crash reports are Sentry's (off unless turned on)	crash-report.md
+004049a0	d2d's crash reports are Sentry's (off unless turned on)	crash-report.md
+00404ab0	d2d's crash reports are Sentry's (off unless turned on)	crash-report.md
+00404c60	d2d's crash reports are Sentry's (off unless turned on)	crash-report.md
+00404dc0	d2d's crash reports are Sentry's (off unless turned on)	crash-report.md
+00404e60	d2d's crash reports are Sentry's (off unless turned on)	crash-report.md
+00405250	d2d's crash reports are Sentry's (off unless turned on)	crash-report.md
 004059d0	d2d's own error reporting, allocator and logging (no Windows error box, no pool list)	runtime-support.md
 00405a70	d2d's own error reporting, allocator and logging (no Windows error box, no pool list)	runtime-support.md
 00405c30	d2d's own error reporting, allocator and logging (no Windows error box, no pool list)	runtime-support.md
@@ -15,6 +49,7 @@ address	replacement	doc
 00407050	d2d's own error reporting, allocator and logging (no Windows error box, no pool list)	runtime-support.md
 004076b0	d2d's own error reporting, allocator and logging (no Windows error box, no pool list)	runtime-support.md
 00407960	d2d logs through d2d::log to its own d2d.log	log-manager.md "The log files"
+00407a80	d2d's crash reports are Sentry's (off unless turned on)	crash-report.md
 00407f80	d2d's own error reporting, allocator and logging (no Windows error box, no pool list)	runtime-support.md
 00407f90	d2d's own error reporting, allocator and logging (no Windows error box, no pool list)	runtime-support.md
 00407ff0	d2d's own error reporting, allocator and logging (no Windows error box, no pool list)	runtime-support.md
