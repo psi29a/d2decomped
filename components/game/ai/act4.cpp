@@ -60,7 +60,7 @@ struct Act4Ai : ThinkCtx {
         input.state69 = monster.align != 0;
         if (const auto young = game_data.monsters.by_id.find(type_info.spawn); young != game_data.monsters.by_id.end())
             input.young = int(near_order([&](const Monster& other) {
-                return other.alive() && other.type == young->second
+                return !other.gone && other.mode != "DT" && other.mode != "DD" && other.type == young->second
                     && d2d::rules::near_distance(subtile(other.unit.x) - x, subtile(other.unit.y) - y, type_info.size) <= 25;
             }).size());
         // FUN_005f9e30: eight tries from the target's eighth (DAT_00745600 of
@@ -146,10 +146,16 @@ struct Act4Ai : ThinkCtx {
         // FUN_005fd470(199): FUN_005b34c0's dry run (flag 1), every bone of
         // the round fits on its spot (each try three draws on the target's
         // room's seed); usable zeroes his Prison (act 9).
+        const auto bin_row = [&](std::size_t bin_id) -> int {
+            if (bin_id < game_data.mon_bin.size()) return int(game_data.mon_bin[bin_id]);
+            return game_data.mon_bin.empty() ? int(bin_id) : -1;
+        };
         const int target_room = room_of(level, target->x, target->y);
         input.usable = !d2d::rules::level_ids::is_town(level.id) && std::ranges::all_of(std::views::iota(0, 4), [&](int bone) {
+            const int bone_type = bin_row(0x154 + std::size_t(bone));
+            if (bone_type < 0 || std::size_t(bone_type) >= game_data.mon_npc.size()) return false;
             int at_x = 0, at_y = 0;
-            return spawn_spot(game_data, level, crowd, rooms_in_play, 0x154 + bone, target_x + kPrison[std::size_t(bone)].first, target_y + kPrison[std::size_t(bone)].second,
+            return spawn_spot(game_data, level, crowd, rooms_in_play, bone_type, target_x + kPrison[std::size_t(bone)].first, target_y + kPrison[std::size_t(bone)].second,
                               -1, target_room, at_x, at_y); });
     }
     void diablo() { chooser(0x55); }
