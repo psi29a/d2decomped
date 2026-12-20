@@ -228,6 +228,25 @@ refill, the corpse and `World::take_character`. A flagged item's stats
 are off like a broken one's (`game::gear_active`, `panel_stats`,
 `rules::make_fighter`'s weapon).
 
+Identifying an item (`FUN_00562590`, from Cain's `FUN_00578460` and the
+scroll's skill `FUN_005be230`): `FUN_0055fe00(item, player)` sets flag 0x10
+and, for an item in mode 0 that `FUN_0062ff70` takes (an inventory charm
+meeting its requirements), puts its stats on at once (`FUN_0055c2c0`), runs
+the requirements pass (`FUN_0055dbc0`) and resends the player (`FUN_00621000`);
+then flag 1 on and 0x4000 off, with no requirements check and no
+`FUN_0055c2c0` for any other item. So without a charm coming on, a worn item
+the pass flagged for being unidentified keeps its stats off till the next
+`FUN_0055dbc0`, which puts them on (pass 3) or flags it again (pass 2).
+
+d2d: `game::charm_identified` after Cain's identify and the scroll's
+(`cmd::Identify`, `cmd::IdentifyWith`) clears a charm's `charm_short` and
+runs the pass (`game::settle_requirements`). Otherwise a worn item keeps its
+0x4000 till that next pass: d2d's stats are off by
+the flag, so clearing it at the identify would put them on early. The flag
+word differs only in a d2s written between the identify and the next item
+move, and the join's pass settles that item the same way in both. d2d sets
+no flag 1.
+
 Pass 1 sets no 0x4000: a charm short of its requirements just gets no
 `FUN_0055d970`, and `FUN_0062ff70` refuses it at the other attach sites
 (`FUN_00560200` into the inventory, and the rest of its 29 callers). None

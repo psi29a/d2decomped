@@ -47,6 +47,10 @@ inline void settle_requirements(const GameData& game_data, Character& character)
     refresh_set_lists(game_data, character.items);   // its last loop: each worn set piece's lists (FUN_0055c730 / FUN_0055c2c0)
 }
 
+// An item just identified: an inventory charm that now meets its
+// requirements has its stats on at once, not at the next item move.
+void charm_identified(const GameData& game_data, Character& character, d2d::d2s::Item& item);
+
 // Puts a held item back when the game is left: the first free spot of the
 // class's inventory grid, else it's kept as d2s location 4 (on the cursor) so it isn't lost.
 inline void stow_held(const GameData& game_data, int cls, std::vector<d2d::d2s::Item>& items, std::optional<d2d::d2s::Item>& held) {
