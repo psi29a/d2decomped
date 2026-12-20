@@ -712,11 +712,15 @@ void render_cinematics(std::vector<std::uint8_t>& framebuffer, const Scene& scen
     draw(cinematics.cancel, cinematics.cancel_label, true);
 }
 
+// The endgame screen (FUN_0044e770), its art and palette by DAT_007a04f4
+// (the game's expansion flag): ui\menu\endgame or endgame2, each on its own
+// palette\<name>\pal.dat; endgameok either way.
 EndgameUI endgame_ui(const Scene& scene, const d2d::d2s::Header& header) {
     EndgameUI endgame;
-    endgame.background = d2d::dc6::Sprite(scene.mpqs.read(R"(data\global\ui\menu\endgame.dc6)"));
+    endgame.expansion = header.expansion();
+    endgame.background = d2d::dc6::Sprite(scene.mpqs.read(endgame.expansion ? R"(data\global\ui\menu\endgame2.dc6)" : R"(data\global\ui\menu\endgame.dc6)"));
     endgame.ok = d2d::dc6::Sprite(scene.mpqs.read(R"(data\global\ui\menu\endgameok.dc6)"));
-    endgame.pal = d2d::palette::Palette(scene.mpqs.read(R"(data\global\palette\endgame\pal.dat)"));
+    endgame.pal = d2d::palette::Palette(scene.mpqs.read(endgame.expansion ? R"(data\global\palette\endgame2\pal.dat)" : R"(data\global\palette\endgame\pal.dat)"));
     auto str = [&](std::uint16_t id) {
         const auto found = lookup_string(scene, id);
         return found ? u16_to_utf8(*found) : std::string{};
@@ -735,26 +739,36 @@ bool endgame_on_ok(int x, int y) {
     return x >= int(kScreenWidth) / 2 - 0x30 && x <= int(kScreenWidth) / 2 + 0x30 && y >= int(kScreenHeight) - 0x70 && y <= int(kScreenHeight) - 0x50;
 }
 
+// Classic (FUN_0044e770 with DAT_007a04f4 clear): two 320x480 halves
+// bottom-anchored at (0, 256) (0, H-1) / (W/2, 256) (W/2, H); in font42
+// gold, centred: 0x13ea at baseline 62, 0x13eb at 107, the name at 187,
+// 0x13ec at 232, the title just earned and the name at 277 (FUN_0044d3e0,
+// FUN_0044e5a0). LoD (set; the leave forced 800x600, FUN_0044ba20(2)):
+// twelve 256-wide cels at x 0, 256, 512, 768 on bottoms 256, 512, 600;
+// 0x13ea at 100, no 0x13eb, the name at 187, 0x13ec at 272 (0x110), the
+// title and name at 357 (0x165). endgameok at (W/2-48, H-80) with 0x13ee
+// in font16 (pressed: 2 left, 2 down); its click (FUN_0044e4f0) goes on to
+// the main menu.
 void render_endgame(std::vector<std::uint8_t>& framebuffer, const Scene& scene, const EndgameUI& endgame) {
     constexpr int kWidth = int(kScreenWidth), kHeight = int(kScreenHeight);
     std::fill(framebuffer.begin(), framebuffer.end(), std::uint8_t{0});
     for (std::size_t i = 3; i < framebuffer.size(); i += 4) framebuffer[i] = 0xFF;
-    // FUN_004f6480's y is the row under the frame.
-    static constexpr std::array<std::pair<int, int>, 8> kCells{ { { 0, 256 }, { 256, 256 }, { 0, kHeight - 1 }, { 256, kHeight - 1 },
-        { kWidth / 2, 256 }, { kWidth / 2 + 256, 256 }, { kWidth / 2, kHeight }, { kWidth / 2 + 256, kHeight } } };
-    for (int i = 0; i < std::min(8, int(endgame.background.frames_per_direction())); ++i) {
-        const auto& frame = endgame.background.frame(0, i);
-        blit_sprite(framebuffer, frame, endgame.pal, kCells[std::size_t(i)].first, kCells[std::size_t(i)].second - int(frame.height));
+    const int cels = std::min(d2d::client::endgame_cels(endgame.expansion), int(endgame.background.frames_per_direction()));
+    for (int cel = 0; cel < cels; ++cel) {
+        const auto& frame = endgame.background.frame(0, cel);
+        const auto spot = d2d::client::endgame_cel(endgame.expansion, cel, kWidth, kHeight);
+        blit_sprite(framebuffer, frame, endgame.pal, spot.left, spot.bottom - int(frame.height));
     }
     auto centred = [&](const d2d::font::Font& font, const std::string& text, int baseline, const std::uint8_t* tint, int shift = 0) {
         font.draw_tinted(framebuffer, kScreenWidth, kScreenHeight, endgame.pal, kWidth / 2 - font.measure(text) / 2 - shift,
                          baseline - font.line_height() + 1, text, tint[0], tint[1], tint[2]);
     };
-    centred(scene.font42, endgame.lines[0], 0x3e, kTextGold);
-    centred(scene.font42, endgame.lines[1], 0x6b, kTextGold);
-    centred(scene.font42, endgame.name, 0xbb, kTextGold);
-    centred(scene.font42, endgame.lines[2], 0xe8, kTextGold);
-    centred(scene.font42, endgame.titled, 0x115, kTextGold);
+    const auto baselines = d2d::client::endgame_baselines(endgame.expansion);
+    centred(scene.font42, endgame.lines[0], baselines.heading, kTextGold);
+    if (baselines.second != 0) centred(scene.font42, endgame.lines[1], baselines.second, kTextGold);
+    centred(scene.font42, endgame.name, baselines.name, kTextGold);
+    centred(scene.font42, endgame.lines[2], baselines.known_as, kTextGold);
+    centred(scene.font42, endgame.titled, baselines.title, kTextGold);
     if (endgame.ok.frames_per_direction() >= 2) {
         const auto& button = endgame.ok.frame(0, endgame.pressed ? 1 : 0);
         blit_sprite(framebuffer, button, endgame.pal, kWidth / 2 - 0x30, kHeight - 0x50 - int(button.height));

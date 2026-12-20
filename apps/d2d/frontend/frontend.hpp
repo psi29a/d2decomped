@@ -178,20 +178,16 @@ constexpr std::array<const char*, 7> kCinematicVideo = {
     "d2intro640x292.bik",   "Act02start640x292.bik", "Act03start640x292.bik", "Act04start640x292.bik",
     "Act04end640x292.bik",  "D2x_Intro_640x292.bik", "D2x_Out_640x292.bik" };
 
-// The classic endgame screen (FUN_0044e770), after ACT04END on leaving the
-// game Diablo died in: ui\menu\endgame on its own palette, two 320x480
-// halves bottom-anchored at (0, 256) (0, H-1) / (W/2, 256) (W/2, H); in
-// font42 gold, centred: 0x13ea at baseline 62, 0x13eb at 107, the name at
-// 187, 0x13ec at 232, the title just earned and the name at 277
-// (FUN_0044d3e0, FUN_0044e5a0); endgameok at (W/2-48, H-80) with 0x13ee in
-// font16 (pressed: 2 left, 2 down). Its click (FUN_0044e4f0) goes on to the
-// main menu.
-// Classic only: LoD's endgame2 layout is unreachable (stubs.md).
+// The endgame screen (FUN_0044e770): after ACT04END on leaving the classic
+// game Diablo died in, or D2X_OUT after LoD's last portal. The name, then
+// the title just earned; OK goes on to the main menu. Layouts in
+// frontend.cpp.
 struct EndgameUI {
     d2d::dc6::Sprite background, ok;
     d2d::palette::Palette pal;
     std::array<std::string, 3> lines;
     std::string name, titled, ok_label;
+    bool expansion = false;   // DAT_007a04f4: endgame2's layout
     bool pressed = false;
 };
 EndgameUI endgame_ui(const Scene& scene, const d2d::d2s::Header& header);

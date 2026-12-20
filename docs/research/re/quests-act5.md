@@ -440,15 +440,38 @@ plays the skill's prgsound (+0x10e, `monster_baal_taunt_1`) on the caster
 
 ## The last portal (OperateFn 72, `FUN_0058e740`)
 
-It needs the record's +0x9c 2 and the player's bit 13 (else the
-interact is cleared, `FUN_00553380`). Then the player goes to Harrogath
+It needs the record's +0x9c 2 and the player's bit 13 (else unit event
+0x13, the class's "I can't", 0x58e80e -> `FUN_00553380`). Then the player goes to Harrogath
 (`FUN_0053aec0(0x6d, 0)`), the game is saved (`FUN_0052e2a0`), and if
 the client isn't busy (`FUN_00535060`): the interact is cleared
 (`FUN_00554190`), client +0x4c = 1 (busy), and S->C 0x61 {7}
-(`FUN_0053d940`): the client plays cinematic 7, D2X_OUT. Then bit 10. The
+(`FUN_0053d940`): the client's cinematic 7, D2X_OUT. Then bit 10. The
 0x39b here is an assert line (`FUN_005531c0(unit, file, line)` gets the
 client), not a cinematic. The client's 0x61 handler is `FUN_0045e660`
 (table 0x7114d0). What it sends back to clear +0x4c isn't traced.
+
+Tyrael comes after every Baal kill: Baal's death hook (`FUN_0058df20`)
+makes missile 625 (whose end, `FUN_0058e920`, brings Tyrael) outside its
++9 test, and his talk's hook (`LAB_0058d870`) opens the portal on +0x98
+alone. Only bit 13 makes it work, and a game takes the save's bits
+without 13 (`quest_bits_loaded`), so only the game of the first clear
+can use it.
+
+Cinematic 7 on the client (`FUN_00482ef0`, 0x482fe7): it looks for
+`d2game.dll` (the string at 0x6d91d8) in the install path
+(`FUN_00406ba0`, `CreateFileA` at 0x483055). Found, it plays D2X_OUT in
+the game (0x48307f on); a clean 1.14d has none, so it plays nothing
+(`FUN_0044d530(0)` at 0x48306b, bugs.md #162). Either way it ends at
+0x4832b7: `FUN_0044d530(0)` (`DAT_007a0628` 0), `DAT_007bc9d4` 0,
+`FUN_0044d510` (`DAT_007a062c` 1) and `FUN_0044dd60`: C->S 0x69
+(`FUN_00477ee0`, the leave) and the leave flag `DAT_007a0620`. The leave
+(`FUN_0044f360`) plays no cinematic then (that needs `DAT_007a0628`,
+0x44f67a); with `DAT_007a062c` it puts `DAT_007a060c` (the difficulty)
+x 4 + 5 into bits 8..12 of the character's screen word +0x1ef and,
+unless those bits were already 8 or 12 in a Normal game or 12 in
+Nightmare, opens the endgame screen at 800x600 (`FUN_0044ba20(2)`, step
+`FUN_0044e770` at 0x44f72b): endgame2's layout (quests-act4.md), then the
+main menu.
 
 ## InitFns 66..70
 
@@ -505,9 +528,12 @@ client), not a cinematic. The client's 0x61 handler is `FUN_0045e660`
 - The clouds: `missiles_update`'s client do 55 (ai.hpp).
 - Corpse Explode: the BaalThrone think (ai/act5.cpp) spends the corpses.
 - Baal Taunt's sound: `Fight::monster_sounds` (cltstfunc 46).
-- The last portal: `World::movie` -> main.cpp plays D2X_OUT and returns
-  to the game (and marks `d2xout` seen). A host's 0x61 goes the same way
-  (netgame.cpp).
+- The last portal: `World::movie` 7 -> main.cpp saves and leaves the
+  game (marking `d2xout` seen), plays D2X_OUT, then `Screen::Endgame` in
+  endgame2's layout. A host's 0x61 goes the same way (netgame.cpp).
+  Without bit 13 the portal plays `Fight::impossible`. The screen's skip
+  for a character already titled past the game's difficulty isn't kept:
+  the portal needs this game's first clear.
 - Not yet: Baal Taunt's missiles draw on the update's rng, not the
   missile's seed; the death missile's distance is the straight line
   (`FUN_006417f0` not traced); the record's +0xc isn't kept.

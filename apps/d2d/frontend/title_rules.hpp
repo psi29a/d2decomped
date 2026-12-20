@@ -46,4 +46,28 @@ inline constexpr bool title_single_player_creates(bool has_saves) {
     return !has_saves;
 }
 
+// The endgame screen (FUN_0044e770): its background's cel count, endgame's
+// 8 or endgame2's 12 (LoD).
+inline constexpr int endgame_cels(bool expansion) { return expansion ? 12 : 8; }
+
+// Cel `cel`'s left and the row under it (FUN_004f6480's y) on a width x
+// height screen.
+struct EndgameCel { int left, bottom; };
+inline constexpr EndgameCel endgame_cel(bool expansion, int cel, int width, int height) {
+    if (expansion) {
+        constexpr std::array<int, 3> kBottoms{ 256, 512, 600 };
+        return { (cel % 4) * 256, kBottoms[std::size_t(cel / 4) % kBottoms.size()] };
+    }
+    const std::array<EndgameCel, 8> classic{ { { 0, 256 }, { 256, 256 }, { 0, height - 1 }, { 256, height - 1 },
+        { width / 2, 256 }, { width / 2 + 256, 256 }, { width / 2, height }, { width / 2 + 256, height } } };
+    return classic[std::size_t(cel) % classic.size()];
+}
+
+// Its font42 baselines (FUN_0044d3e0, FUN_0044e5a0): string 0x13ea, 0x13eb
+// (0: not drawn), the name, 0x13ec, the title and name.
+struct EndgameBaselines { int heading, second, name, known_as, title; };
+inline constexpr EndgameBaselines endgame_baselines(bool expansion) {
+    return expansion ? EndgameBaselines{ 100, 0, 0xbb, 0x110, 0x165 } : EndgameBaselines{ 0x3e, 0x6b, 0xbb, 0xe8, 0x115 };
+}
+
 }  // namespace d2d::client
