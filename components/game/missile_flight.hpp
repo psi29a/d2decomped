@@ -284,6 +284,19 @@ void missiles_update(const Level& level, std::vector<Missile>& ms_, std::span<Fo
                 laid.push_back(std::move(cloud));
             }
         }
+        // A monster's do 12 (FUN_005aeca0: Diablo's diabwallmaker), as do 6 (FUN_005ae680): on a frame its
+        // flight entered a new subtile (path flag 8, FUN_006505c0), SubMissile1 standing there (FUN_0059fa30,
+        // flags 0x21: start and target that subtile) at its skill and level; it lays nothing once its owner
+        // is gone (FUN_00552fd0). Then it strikes as do 1 (FUN_005ae1f0).
+        if (!missile.friendly && !missile.visual_only && missile.owner >= 0 && missile.info && missile.info->srv_do == 12 && missile.info->subs[0]) {
+            const int at_x = int(std::floor(missile.x * 5)), at_y = int(std::floor(missile.y * 5));
+            if (at_x != missile.subtile_x || at_y != missile.subtile_y) {
+                missile.subtile_x = at_x; missile.subtile_y = at_y;
+                Missile wall = missile_from(missile, *missile.info->subs[0], (float(at_x) + 0.5f) / 5, (float(at_y) + 0.5f) / 5, 0, 0, now_ms);
+                wall.skill = missile.skill;
+                laid.push_back(std::move(wall));
+            }
+        }
         // The client's do 55 (FUN_004d8260, "ancient death center"): every
         // third frame of its age an "ancient death cloud" (`sub`, flags 0x21)
         // from a subtile -1..0 off it each way, sent at that start's -10..9

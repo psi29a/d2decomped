@@ -765,6 +765,35 @@ the emulator.
   0x64bd07), not its poison or enchants. d2d: `Fight::missile_tick` (the
   player's), `missiles_update` (a monster's, `Missile::trail_loops`);
   `tests/game/test_poison_javelin_trail.cpp`, `tests/game/test_viper_trail.cpp`.
+- **Do 12, 22, 32 and hit 11, 15** (table `0x73c768` + 12 / 22 / 32 × 4,
+  `0x73c840` + 11 / 15 × 4; data references only), each with the row
+  lookup that answers 2 (the do functions) or 1 (the hits) on a bad row.
+  Read from the decompile, do 12 from the disassembly too:
+  - **`FUN_005aeca0`**, do 12 (`diabwallmaker`, Skills.txt DiabWall's
+    srvmissilea): do 6 (`FUN_005ae680`) in other words: SubMissile1 (row
+    `+0x18`) at or above 0 and an owner (`FUN_00552fd0`), then on a frame
+    its path entered a new subtile (`FUN_006505c0`) the sub by
+    `FUN_0059fa30` with flags 0x21 (start and target its subtile), its
+    owner, skill and level; then `FUN_005ae1f0`. Without an owner it
+    answers 2 and runs no `FUN_005ae1f0`. d2d: `missiles_update` (a
+    monster's), `tests/game/test_diab_wall.cpp`.
+  - **`FUN_005af620`**, do 22 (`lightingtrailingjavalin`,
+    `advlighttrailingjav`): on its first two frames (`FUN_0064a3b0` below
+    2) its data `+0x28` / `+0x2c` take the offset from its path's start
+    (`FUN_00648a00` / `FUN_00648a10`) to its subtile; on a new subtile a
+    sub with flags 0xb. Not followed further.
+  - **`FUN_005b03e0`**, do 32 (`tigerfury`): on a new subtile SubMissile1
+    with flags 1 and the missile as its target unit, then the guided do 7's
+    `FUN_005ae780`.
+  - **`FUN_005aad40`**, hit 15 (`spidergoolay`): HitSubMissile1 (row
+    `+0x24`) at the missile's subtile with flags 1, its owner, skill and
+    level; returns 0 when made.
+  - **`FUN_005b0870`**, hit 11: each of the four HitSubMissile words
+    (`+0x24..+0x2a`) above 0 made at the missile, and when one is made and
+    the row's `+0x4c` is above 0, `FUN_005adf10(unit, 1)`; returns 1.
+  No Missiles.txt row has hit 11, and no Skills.txt, Missiles.txt or
+  MonStats.txt cell names the do 22, do 32 or hit 15 rows, so only do 12
+  runs in play; d2d ports only it.
 - `FUN_00641cb0` (missile_touches) and `FUN_005ae1f0` read the same as
   d2d (`rules::missile_touches`, `standing_struck`) for missile sizes 1-3.
   Outside 1-3 `FUN_00641cb0` returns 0 (strikes no unit), while
