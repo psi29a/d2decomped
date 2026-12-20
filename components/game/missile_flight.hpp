@@ -44,6 +44,7 @@ bool missile_fly(const Level& level, Missile& missile, Reach&& reach) {
     if (!missile.launched) {
         const int from_x = origin_x + subtile(missile.x), from_y = origin_y + subtile(missile.y);
         const int path_velocity = int(std::lround(std::hypot(missile.velocity_x, missile.velocity_y) * 4096 / 5));
+        // MaxVel << 8 and Accel go on the path as the missile is made (FUN_0059fa30 / FUN_004cd540 -> FUN_006486d0, FUN_00648700).
         const int max_velocity = missile.info ? missile.info->max_vel << 8 : path_velocity, accel = missile.info ? missile.info->accel : 0;
         if (const auto turned = std::exchange(missile.retarget, std::nullopt)) missile.aim_at = turned;   // a turn on its first frame (FUN_00649970)
         const bool aimed = missile.aim_at.has_value();
@@ -213,7 +214,7 @@ void missiles_update(const Level& level, std::vector<Missile>& ms_, std::span<Fo
     };
     // A monster's guided one (missile do 7, FUN_005ae780: Bone Spirit), before its step: rules::guided_frame, its foe's
     // distance FUN_006416d0's (each axis less half the sizes, (short + 2 long) / 2; the missile's Size 1 halves to 0).
-    // When it ends, FUN_005adbb0 frees it (FUN_00555600): no hit function (FUN_005adf10 isn't run), no
+    // When it ends, FUN_005adbb0 frees it (FUN_00555600, its path record with it: FUN_00648460): no hit function (FUN_005adf10 isn't run), no
     // HitSubMissile, and no remove packet (S->C 0x0a, FUN_0053bda0, sends nothing for a missile), so the
     // client's copy flies on to its own end: here the server half goes, the drawn half stays. A turn
     // (FUN_00649970, 0x5ae879) comes before the step (FUN_005ae1f0, 0x5ae886): that frame moves toward the foe.
