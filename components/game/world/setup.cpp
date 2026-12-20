@@ -345,6 +345,9 @@ auto World::take_character(const Character& entering) -> void {
         actor->store = {};
     }
 
+// The save's "JM" corpse (FUN_0056a830) joins the corpse list flagged, its
+// word 0 (FUN_0063d470(inventory, id, 0, 1) at 0x56a9bb), its inventory
+// naming the player its owner (FUN_0063d430 at 0x56a980).
 auto World::lay_save_corpse(const Character& entering) -> void {
         actor->corpses.clear();
         if (entering.corpse.empty()) return;

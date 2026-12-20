@@ -64,6 +64,8 @@ int set_lists_worn(const GameData& game_data, const std::vector<d2d::d2s::Item>&
         return piece.location == d2d::d2s::item_location::kEquipped && piece.slot >= d2d::d2s::body_location::kFirst && piece.slot <= d2d::d2s::body_location::kLast;
     };
     const int set = set_of(item);
+    // FUN_00663cc0 builds a mask only for an item in its owner's inventory (FUN_0063e070: its item data
+    // +0x5c is the owner's; `items` are the owner's) and in a body grid there.
     if (set < 0 || !body(item)) return -1;
     unsigned worn = 0;                                   // members worn, by place (FUN_0062a370: flags 0x4000 / 0x100 left out)
     for (const auto& piece : items)

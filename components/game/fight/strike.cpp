@@ -406,7 +406,10 @@ auto Fight::update_fighters(std::uint32_t now_ms) -> void {
         }
         actor->player_combat = player_fighter(&actor->pf_kick, &st_sum, &passives, &actor->psum);
         // Two weapons in a two-handed class's hands (FUN_006235a0): each alone, as FUN_00623c80 turns the
-        // swinging one's stats on and the other's off when the mode starts (blow_fighter picks).
+        // swinging one's stats on and the other's off when the mode starts (blow_fighter picks). When the
+        // swinging one is the wielded weapon, the other is FUN_0063bf90's: of body cells 5 and 4 (weapons,
+        // ItemTypes 0x2d) the one left when the other's id is the wielded id (inventory +0x1c); 0 when the
+        // wielded id is -1 or neither's. Here each hand's fighter is built with the other's stats off.
         actor->two_hands = false;
         if (actor->character.character_class == 4 || actor->character.character_class == 6) {
             const auto weapon_in = [&](int slot) -> const d2d::d2s::Item* {

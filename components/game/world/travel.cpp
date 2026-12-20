@@ -438,6 +438,12 @@ auto World::make_corpse(std::uint32_t now_ms) -> void {
             for (auto& item : worn) loot.place(std::move(item), actor->player.x, actor->player.y, now_ms);
             return;
         }
+        // The corpse goes on the end of the player's corpse list, flagged
+        // (FUN_0063d470(inventory, id, 0, 1) at 0x57f894: what FUN_0063d5f0
+        // counts), and its inventory names the player its owner (FUN_0063d430
+        // at 0x57f8b5). Each body slot's item (0..12) goes on the corpse's
+        // same body cell (FUN_0063bdb0 at 0x57f9d3: FUN_0063afd0, a slot below
+        // 13) and joins its inventory (FUN_0063b210 at 0x57f9f9), worn still.
         Corpse corpse{ level, actor->player.x, actor->player.y, actor->player.dir, {}, actor->exp_lost * 75 / 100, fight.gfx() };
         for (auto item_it = actor->character.items.begin(); item_it != actor->character.items.end();)
             if (item_it->location == d2d::d2s::item_location::kEquipped) { corpse.items.push_back(std::move(*item_it)); item_it = actor->character.items.erase(item_it); }
@@ -445,7 +451,8 @@ auto World::make_corpse(std::uint32_t now_ms) -> void {
         // The item in hand goes first (FUN_0057f700's -1 pass: FUN_0057f4f0
         // clears the cursor, S->C 0x42), into the
         // corpse's own inventory grid (FUN_0063b950 on its inventory page,
-        // mode 0): stored, at the empty grid's first cell.
+        // mode 0, then FUN_0063b210 at 0x57f973): stored, at the empty grid's
+        // first cell.
         if (actor->held) {
             auto& stored = *corpse.items.insert(corpse.items.begin(), std::move(*actor->held));
             stored.location = d2d::d2s::item_location::kStored; stored.panel = d2d::d2s::item_panel::kInventory;
@@ -467,6 +474,13 @@ auto World::make_corpse(std::uint32_t now_ms) -> void {
 // and any cursor item): auto-equip (FUN_00562e00) and belt (FUN_0062bad0 /
 // FUN_0063c790) first while one moved, then the inventory grid; what doesn't
 // fit stays on the corpse. The corpse goes once it's empty.
+// The experience comes back to the corpse's owner alone (FUN_0063d450 of its
+// inventory against the taker's id); d2d's player takes only their own. A
+// worn item reaches its slot as at the death (FUN_0063bdb0 0x56306d, then
+// FUN_0063b210 0x56309b), a belt item by FUN_0063b210 at 0x563227.
+// FUN_00562f30 answers 1 once nothing's left on the corpse ([EBP-8], set at
+// 0x5631af, cleared by a refused item at 0x5631e7 / 0x563332), and the
+// corpse leaves the list (FUN_0063d4e0(inventory, id, 1)) and is freed.
 auto World::take_corpse_items(std::size_t corpse_index, std::uint32_t now_ms) -> void {
         using namespace d2d::d2s;
         namespace body = d2d::d2s::body_location;

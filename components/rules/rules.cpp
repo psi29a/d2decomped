@@ -70,7 +70,9 @@ std::pair<int, int> item_size(const Tables& tables, const std::string& code) {
 // row up (FUN_0063b490), else from the top (FUN_0063b540); the rest a
 // player's row by row from the top left (FUN_0063b620), else column by
 // column from the left (FUN_0063b6e0). tests/test_rules.cpp checks the
-// orders.
+// orders. FUN_0063b850 picks by the item's height: 1 FUN_0063b5e0, else
+// FUN_0063b790 / FUN_0063b7d0 / FUN_0063b810 (the same bytes); each asks
+// whether the grid's owner (inventory +8) is a player (unit type 0).
 std::pair<int, int> free_spot(const Tables& tables, const std::vector<const d2d::d2s::Item*>& placed,
                               int cols, int rows, int width, int height, bool players) {
     std::vector<bool> used(std::size_t(cols * rows));
@@ -586,7 +588,9 @@ int repair_all_cost(const Tables& tables, const Store& store, const std::vector<
 }
 
 // Which corpse a save keeps (FUN_005697f0, PlrSave2's corpse list): over
-// them oldest first, one with items scores 1 + each non-gold item's repair
+// them oldest first (FUN_0063d570 / FUN_0063d610, each node's unit by its
+// id, FUN_0063d630; the items by FUN_0063b2c0 / FUN_0063dfa0 /
+// FUN_0063dfd0), one with items scores 1 + each non-gold item's repair
 // cost at `npc_id` (Malah: FUN_0062fdc0 -> FUN_0062efb0 mode 3, args at
 // 0x5698a8..0x5698b4; a whole repairable item 1, as repair_cost has it);
 // the highest, a tie the later (`best <= score`, jb at 0x5698d1). -1: none
@@ -3052,8 +3056,15 @@ Pickup pick_up(const Tables& tables, std::vector<d2d::d2s::Item>& items, d2d::d2
     const auto base = tables.item_base.find(item.code);
     const bool scroll = type_is(tables, type, "scro");
     if (scroll || type_is(tables, type, "book")) {
-        const std::string tome = !scroll ? item.code : item.code == "tsc" ? "tbk" : item.code == "isc" ? "ibk" : "";
-        const auto book = std::ranges::find_if(items, [&](const Item& carried) { return in_inventory(carried) && carried.code == tome && carried.quantity < stack_most(tables, carried); });
+        // The tome (FUN_0063c3b0, from FUN_0055ffa0 and FUN_0055d370): the first pack item of type 0x12
+        // whose Books row (FUN_00627f80 slot 0, item data +0x3e: Item::tome, the save's 5 bits) is the
+        // picked one's, its stat 0x46 below its max (FUN_006295b0). The row, not the code: a loaded tome
+        // keeps the row its save holds. Type 0x12 is the item's own row (FUN_0062b400), no Equiv.
+        const auto book = std::ranges::find_if(items, [&](const Item& carried) {
+            const auto* carried_info = info_of(tables, carried);
+            return in_inventory(carried) && carried_info && carried_info->type == "book" && carried.tome == item.tome
+                && carried.quantity < stack_most(tables, carried);
+        });
         if (book != items.end()) {
             if (scroll) { ++book->quantity; return Pickup::kGone; }
             const int total = book->quantity + item.quantity, cap = stack_most(tables, *book);
