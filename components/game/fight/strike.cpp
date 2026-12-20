@@ -1405,7 +1405,9 @@ auto Fight::strike(std::uint32_t now_ms) -> void {
 // sequence row (unit +0x38 >> 8: odd the left, the row Frenzy and Double Swing turn to another
 // target on, as other_target here: the even event), 4 none (kicks: the kick fighter), else the right
 // hand's (2's skill-flag 0x2000 turn to the left: Whirlwind's, the only weapsel 2, names its hand in
-// blow_hand, move_event). Each hand's fighter has the other
+// blow_hand, move_event). The other hand's weapon is FUN_0063bf90: of body
+// cells 5 and 4 (weapons, ItemTypes 0x2d), the one whose id isn't the wielded
+// id (inventory +0x1c). Each hand's fighter has the other
 // weapon's stats off (FUN_00623c80). One weapon or none: the player's.
 auto Fight::blow_fighter(const d2d::rules::Skill* skill) const -> d2d::rules::Fighter {
         if (!actor->two_hands) return actor->player_combat;
