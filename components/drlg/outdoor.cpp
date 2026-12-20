@@ -75,7 +75,7 @@ struct Gen {
     void note(std::string text) {
         if (std::ranges::find(notes, text) == notes.end()) notes.push_back(std::move(text));
     }
-    [[nodiscard]] const Preset* preset(int def) const {
+    [[nodiscard]] const Preset* preset(int def) const {   // FUN_0061f0b0: the LvlPrest row, none out of range
         const auto found = data.presets.find(def);
         return found == data.presets.end() ? nullptr : &found->second;
     }
