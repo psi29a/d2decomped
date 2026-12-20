@@ -41,7 +41,9 @@ auto FrameRate::tick(std::uint32_t now_ms) -> void {
     frames = debug_frames = 0;
 }
 
-// A frame drawn at `now_ms`: the quality to light it with.
+// A frame drawn at `now_ms`: the quality to light it with. `option` stands for the two words the Video
+// Options row sets (FUN_0047cf80: 0x72da50, and 0x72a348 through FUN_004ccf20); 0x72a348 (FUN_004ccf30)
+// is clear for Low, so Low lights at 0.
 auto LightQuality::frame(int option, std::uint32_t now_ms) -> int {
     if (!counting) { counting = true; rate.since_ms = now_ms; }
     rate.tick(now_ms);
