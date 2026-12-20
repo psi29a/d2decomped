@@ -509,7 +509,8 @@ void draw_hud(std::vector<std::uint8_t>& framebuffer, const Scene& scene, const 
     }
     // Stamina (FUN_004975b0): 102 px when full, in the palette entry nearest
     // its colour (FUN_004fb180), at three quarters (draw mode 2); over its
-    // most or with a stambarblue state (flag 0x18) all of it, blue.
+    // most or with a stambarblue state (flag 0x18) all of it, blue. The most
+    // is the unit's whole max stamina, stat 0xb (FUN_00625db0).
     auto nearest = [&](int red, int green, int blue) {
         int best = 1 << 30;
         std::uint8_t found = 0;
