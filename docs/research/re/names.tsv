@@ -2233,6 +2233,8 @@ address	name	evidence
 00539a30	client_create	ECX game, EDX id, 7 stack words (type, name, name2, +0x60, +0x50c byte, 2 unused): 0x518-byte record into the game list, id table and name table; verified clients_small.py
 00539be0	client_fill_record_25	ECX client, EDX 0x25-byte buffer: bytes from the player's look codes, class, level, flags, +0x45e, +0x480.., +0x460; first byte 0 when invalid; only caller FUN_00539da0 (net-join.md)
 0053a620	act_rooms_send_units	Fastcall (game, client's unit, room): when the act's room list is in use, for each room near room (d2d_act5_rooms_near, asserts the unit, line 0x57) FUN_0053a5d0 sends its units to the client: player FUN_00580860, ... (game-frontier.md)
+0053ab80	client_rooms_leave	ECX room, EDX client: the client out of each near room's sorted set (FUN_0061a700); fatal 0x14e on a null room. Only caller FUN_00539da0 (net-join.md)
+0053afb0	game_act_ensure	ECX game, DL act: FUN_0053ac70 builds the act when game+0xbc+act*4 is 0. Only caller FUN_0052c210 (net-join.md)
 0053b0e0	bits_write_varint	Fastcall (bit writer, value): below 0x100 a 0 bit and 8 bits; below 0x10000 bits 1, 0 and 16 bits; else bits 1, 1 and 32 bits. Only caller S->C 0x3e (item stat) FUN_0053d130 (game-frontier.md)
 0053b280	scmd_queue	appends a packet (buffer, size; client in EDI) to the client's 0x208-byte block list (head +0x1b8, tail +0x1bc, free list +0x1c0); no size check; verified scmd_senders.py
 0053b320	scmd_send_id	S->C 1-byte packet, the id in DL (the "loading" 0x00); verified scmd_senders.py
@@ -2317,12 +2319,14 @@ address	name	evidence
 0053ec00	scmd_wrap_eae0	calls FUN_0053eae0(0, a0, 0) with ECX and EDX as they came in; not a sender here (net-packets.md)
 0053ec90	item_send_ground_9c_action2	assert 0x7dd on a FUN_005531c0 mismatch, then FUN_0053eae0 with a literal 2 (items.md)
 0053ecf0	item_send_ground_9c_action3	assert 0x7e6 on a FUN_005531c0 mismatch, then FUN_0053eae0 with a literal 3 (items.md)
+0053efc0	text_terminated_within	ECX text, EDX n: 1 when a NUL is in its first n bytes. Callers FUN_0052c690 (join name), FUN_0052c330 (create-game strings) (net-join.md)
 0053f500	game_arena_free	Frees the game's arena block +0x1d28 (line 0x40) and clears it. Only caller the game free FUN_0052c7f0 (game-frontier.md)
 0053f530	player_arena_alloc	Allocates 8 zeroed bytes (line 0x47) as the player data's +0x34 (asserts the player data, line 0x4a). Only caller the player init FUN_005348c0 (game-frontier.md)
 0053f580	player_arena_free	Arena.cpp: asserts the player's data (line 0x52); frees its +0x34 (FUN_0040b480, .\GAME\Arena.cpp line 0x57) and clears it (frontier-ring.md)
 0053f5d0	game_arena_type	The game's arena block's first dword (asserts the block). Only caller FUN_0053ac70 (unnamed-frontier.md)
 0053fa90	player_arena_clear	A player's arena record (player data +0x34) +4 = 0 (asserts, lines 0xc5, 0xc9). Only caller FUN_00553220 (unnamed-frontier.md)
 0053fae0	clear_link_bit_400	Clear mask 0x400 at linked field +8 when link exists (source-leaf-routines.md)
+0053fb00	player_record34_word4	EAX player: player data +0x34's +4, fatal 0xdb when the record is null. Only caller FUN_0053fc20 (net-join.md)
 0053fca0	game_arena_flag4	The arena block's flags +8 bit 2. Only caller FUN_0052d440 (unnamed-frontier.md)
 00540000	free_party_control	Frees the host's D2UnitPartyControl at game +0x1d2c: walks the party subs from control+4 (each sub's next at its +8), frees each member of a sub's chain at +4 (members link through +4) through the wrapper FUN_0040b480 at line 0x3f, the sub itself at 0x43 and finally the control block at 0x47, then zeroes +0x1d2c; a null game block asserts id 0x2e and exits -1. Only caller the game free FUN_0052c7f0 (free-party-control.md)
 00540290	party_control_sub_find	EAX game, CX id (plain ret): walks the control list at [game+0x1d2c] from [list+4], compares the low word of [sub] with CX and follows [sub+8]; 0 when no sub carries the id, halt on line 0xd2 when the list pointer is null. Caller FUN_005405a0 (party.md "Party ids and member lists")
