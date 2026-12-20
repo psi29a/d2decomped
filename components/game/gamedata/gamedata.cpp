@@ -2459,7 +2459,7 @@ std::unique_ptr<Level> build_level(const GameData& game_data, GameData::LevelBui
     for (std::size_t row_index = 0; row_index < builder.levels.size(); ++row_index) {
         if (num(builder.levels.get(row_index, "Id")) != id) continue;
         auto text = [&](const std::string& column) { return builder.levels.get(row_index, column); };
-        level->layer = num(text("Layer"));
+        level->layer = num(text("Layer"));   // the LevelDefs row's +8 (FUN_0061e470), as the automap reads it
         level->light = level_light(text("Intensity"), text("Red"), text("Green"), text("Blue"));
         level->rain = text("Rain") == "1";
         level->mud = text("Mud") == "1";
