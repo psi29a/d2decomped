@@ -185,6 +185,12 @@ propagates the hook result, not the stock token mapping.
 Re-check: `python3 tools/ghidra/fn.py 0064f060`; disassemble
 `0064f060`..`0064f378`.
 
+d2d: type 0 is `rules::unit_weapon_class` (`tests/test_unit_weapon_class.cpp`), which times the hero's
+modes (`Fight::player_anim` → `GameData::composite_timing`). The look bytes' class (`FUN_00504af0`,
+`compcode::weapon_class`) differs where it reads items this doesn't: a broken or flagged weapon (here
+hth), two claws (ht1 there, ht2 here), a Barbarian's pair (by hand there, by the wielded weapon here).
+The hero is still drawn by the look bytes' class (`Scene::composite`; a ponytail note at `player_anim`).
+
 ## Disguise: `FUN_00645270`, `FUN_00645190`
 
 The state transform above. **`FUN_00645270(unit, &type, &class, &mode, 2

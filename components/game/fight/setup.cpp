@@ -755,9 +755,12 @@ auto Fight::gfx() const -> const GameData::Appearance& {
 // unit +0x50): FUN_00624390 takes its frames from it (+0x48 = record +8 << 8) and FUN_00623f50 its speed (+0xc), so a
 // wolf's swing lasts the wolf's frames, its action frame the wolf's too. The disguise comes from the hero's own
 // states (Werewolf's wolf, Werebear's bear: a self cast's aurastate).
+// Its weapon class is the unit's (FUN_0064f380 -> FUN_0064f060: rules::unit_weapon_class).
+// ponytail: Scene::composite draws the hero by the look bytes' class (FUN_00504af0) still.
 auto Fight::player_anim(int mode) const -> const GameData::AnimTiming& {
         if (const auto shown = player_disguise(mode)) return game_data->npc_timing(game_data->mon_npc[shown->row], shown->mode);
-        return game_data->composite_timing(std::max(actor->character.character_class, 0), mode, gfx());
+        const int cls = std::max(actor->character.character_class, 0);
+        return game_data->composite_timing(cls, mode, gfx(), d2d::rules::unit_weapon_class(game_data->rules, actor->character.items, cls, mode));
     }
 
 auto Fight::player_disguise(int mode) const -> std::optional<GameData::Disguise> {

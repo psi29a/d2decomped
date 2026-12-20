@@ -118,6 +118,7 @@ struct ItemBase {
     std::string type2;                                 // type2 (+0x120)
     int hit_class = 0;                                 // weapons.txt "hit class" (sound_ids::hit_class): its swing and impact sounds
     std::string wclass;                                // weapons.txt wclass (the item record's +0xc0 class key): attack_start_frame's row
+    std::string wclass2;                               // weapons.txt 2handedwclass (+0xc4): its class held in both hands
     int component = 16;                                // component (Items +0x115, FUN_00628660): 5 right hand, 6 left, 7 shield
     int min_misdam = 0, max_misdam = 0;                // weapons.txt minmisdam / maxmisdam: a thrown one's (stats 159 / 160)
     int qnt_warning = 0;                               // qntwarning (Items +0x136, FUN_00629800): the low stack alert's kind

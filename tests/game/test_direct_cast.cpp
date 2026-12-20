@@ -5,6 +5,7 @@
 #include "skills/direct.hpp"
 
 #include <ai/units.hpp>
+#include <compcode.hpp>
 #include <d2s_items.hpp>
 #include <ds1.hpp>
 #include <fight.hpp>
@@ -53,7 +54,8 @@ struct Fixture {
         data.walk_velocity[0] = 6;
         data.run_velocity[0] = 9;
         for (const int mode : { kModeA1, kModeSC }) {
-            const std::array<std::uint8_t, 18> key{ 0, std::uint8_t(mode) };
+            std::array<std::uint8_t, 19> key{ 0, std::uint8_t(mode) };
+            key[18] = std::uint8_t(d2d::compcode::wclass_id("hth"));   // nothing in hand (rules::unit_weapon_class)
             data.composite_timings.emplace(key, GameData::AnimTiming{ .speed = 256, .frames = 4, .action = 2 });
         }
         field.id = d2d::rules::level_ids::kBloodMoor;

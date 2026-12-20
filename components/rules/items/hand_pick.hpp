@@ -44,4 +44,8 @@ struct WornItem {
 // in hand (FUN_0063c9b0); `left_flag` is the skill node's flag 0x2000. Null none.
 [[nodiscard]] const WornItem* weapsel2_pick(std::span<const WornItem> worn, bool two_handed_class, bool left_flag);
 
+// The weapon class a player animates its mode with (FUN_0064f060): "hth"
+// with no usable weapon in hand, else its hands' class.
+[[nodiscard]] std::string_view unit_weapon_class(const Tables& tables, const std::vector<d2d::d2s::Item>& items, int player_class, int mode);
+
 }  // namespace d2d::rules
