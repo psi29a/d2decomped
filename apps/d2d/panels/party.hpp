@@ -100,7 +100,9 @@ struct PartyPanel {
 struct PartyRoster {
     // A record (0x84 bytes, zeroed when made): +0x10 id, +0x66 name, +0x1c class, +0x20 level,
     // +0x22 party (0xffff none), +0x24 area, +0x30 the party button's state, our relation flags
-    // toward it (its +0x34 nodes), +0x18 sort key.
+    // toward it (its +0x34 nodes), +0x18 sort key. Read by FUN_0047a0c0 (+0x10), FUN_00479ba0 (+0x1c),
+    // FUN_00479b90 (+0x20), FUN_0047a1e0 (+0x24), FUN_00479d20 (+0x30), FUN_004795c0 (+0x66); FUN_004795a0 walks the
+    // list (+0x80).
     struct Record { std::uint32_t id = 0; std::string name; int cls = 0, level = 0, party = 0xffff, area = 0, relation = 0, flags = 0, sort_key = 0; };
     std::vector<Record> records;
     [[nodiscard]] Record* find(std::uint32_t id) {

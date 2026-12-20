@@ -706,7 +706,7 @@ struct ObjectRooms {
         const auto* type = type_at(row);
         if (!type || type->minion[0] < 0) return;
         const int kinds = type->minion[1] >= 0 ? 2 : 1;
-        if (type->base == int(game_data.mon_bin[0x105])) {
+        if (type->base == int(game_data.mon_bin[0x105])) {   // its BaseId, MonStats +2 (FUN_00463830)
             static constexpr std::array<std::pair<int, int>, 12> kSpread = { { { -1, -4 }, { 1, 4 }, { 1, -3 }, { -1, 3 }, { 0, 2 }, { 0, -2 },
                                                                                 { -3, -1 }, { 3, 1 }, { 2, -1 }, { -2, 1 }, { 1, 0 }, { -1, 0 } } };
             const int count = own.range(type->party_min, type->party_max);
