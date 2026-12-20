@@ -70,7 +70,9 @@ std::pair<int, int> item_size(const Tables& tables, const std::string& code) {
 // row up (FUN_0063b490), else from the top (FUN_0063b540); the rest a
 // player's row by row from the top left (FUN_0063b620), else column by
 // column from the left (FUN_0063b6e0). tests/test_rules.cpp checks the
-// orders.
+// orders. FUN_0063b850 picks by the item's height: 1 FUN_0063b5e0, else
+// FUN_0063b790 / FUN_0063b7d0 / FUN_0063b810 (the same bytes); each asks
+// whether the grid's owner (inventory +8) is a player (unit type 0).
 std::pair<int, int> free_spot(const Tables& tables, const std::vector<const d2d::d2s::Item*>& placed,
                               int cols, int rows, int width, int height, bool players) {
     std::vector<bool> used(std::size_t(cols * rows));
