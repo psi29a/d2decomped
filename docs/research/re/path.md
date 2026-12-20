@@ -123,7 +123,7 @@ their status):
   `FUN_00648c30` (the leap's takeoff, Cain's corpse mark, Resurrect),
   `FUN_00649190` (the Vulture's take-off and landing), `FUN_00649ca0`
   (Revive, Resurrect);
-- walking: `FUN_00648a80` (a unit's room), `FUN_00649120`
+- walking: `FUN_00649120`
   (`rules::chase_check`'s budget), `FUN_006491b0` (`netgame.cpp`'s follow
   re-path), `FUN_00648a30` (`rules/ai/pets.hpp`), `FUN_00648e30` /
   `FUN_00648ea0` (a critter's walk command, `ambient.cpp`), `FUN_00648bf0` / `FUN_00648bb0` (`FUN_00553490`'s
@@ -154,7 +154,9 @@ Left as oracle-only, and why:
 - The unit getters' and setters' path arms: `FUN_00648940` /
   `FUN_00648970` (from `FUN_006203b0` / `FUN_00620410`), `FUN_00648a90`
   (from `FUN_00620b50`), `FUN_00648b30` (from `FUN_00620f50`). Those
-  callers are oracle-only themselves.
+  callers are oracle-only themselves. `FUN_00648a80` is `FUN_00620bb0`'s
+  read of a path unit's room; d2d works the room out from the spot
+  (`room_of`), so it stays here too.
 - No ported caller: `FUN_006489a0` / `FUN_006489b0` (client missiles
   `FUN_004d3630`, `FUN_004d4590`), `FUN_00648cd0` (`FUN_0054cb10`).
 - The room-change mark: `FUN_00648b40`. `FUN_00554670` returns at once
