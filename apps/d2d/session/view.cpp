@@ -613,7 +613,7 @@ auto ClientSession::automap_frame() -> void {
         if (level) automap_town(automap, *world.game_data, level->layer);   // a town on this layer: its miniature (FUN_004591a0)
         automap.portraits = portraits_shown;
         automap.marks.clear();
-        int own_party = 0xffff;
+        int own_party = 0xffff;                       // FUN_00465400 on our player: its party (FUN_00479c00), 0xffff none
         if (net_game)
             if (const auto self = net_game->units.find(std::uint64_t(net_game->self_id)); self != net_game->units.end()) own_party = self->second.party;
         const float world_x = level ? float(level->world_x) : 0.f, world_y = level ? float(level->world_y) : 0.f;
