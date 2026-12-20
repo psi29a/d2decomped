@@ -60,6 +60,7 @@
 #include <shake.hpp>
 #include <shrines.hpp>
 #include <skills.hpp>
+#include <transmute_flash.hpp>
 #include <use_marks.hpp>
 #include <vendor.hpp>
 #include <warp_fade.hpp>
@@ -541,6 +542,7 @@ struct ClientSession {
     void order_as(int player_id, Command command);
     // A stash or Cube shut since the last call: the World hears it from the screen's player.
     void report_storage_closes();
+    void watch_transmute_flash(std::uint32_t now);
     // Local co-op: the fallen body nearest (x, y) within `reach` cells, or null.
     [[nodiscard]] const View::Body* body_near(float x, float y, float reach) const;
     std::vector<SDL_Keycode> focus_keys;          // the keys a partner took the screen with, for this frame's UI
@@ -769,6 +771,9 @@ struct ClientSession {
     bool  cube_open = false;               // right-click the Horadric Cube item
     bool  transmute_down = false;          // its Transmute button held (FUN_0048a190)
     bool  stash_was_open = false, cube_was_open = false;   // at the last report_storage_closes
+    d2d::rules::TransmuteFlash transmute_flash;
+    std::vector<std::uint32_t> transmute_flash_items;      // the ids of the staff or Khalim's Will in the Cube last frame
+    bool  transmute_flash_items_known = false;              // that list taken once: what a loaded save holds flashes nothing
     bool  net_cube_open = false;           // a joined game: the host has our Cube open (0x77 0x15; 0x4f 0x17 shuts it)
     NpcMenuState npc_menu;                 // open NPC menu (npc < 0: none)
     Automap automap;                       // Tab

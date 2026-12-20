@@ -96,8 +96,11 @@ oracle run); their names first came from D2BS's UI enum:
   (W / 2, H / 2 − 1), mode 3, one frame on every 71 ms (0x47) for 30; at
   the 30th it frees the cel and clears `0x7bcc10`. While a frame up to 0xd
   shows, the Cube's grid tint (`FUN_00483ff0` on page 3) is skipped.
-  `FUN_0048a600` and the close `FUN_0048a050` stop it. d2d: not ported
-  (the `ponytail:` in `apps/d2d/panels/panels.cpp` `draw_storage`).
+  `FUN_0048a600` and the close `FUN_0048a050` stop it. d2d:
+  `rules::TransmuteFlash` (`tests/test_transmute_flash.cpp`), started by
+  `ClientSession::watch_transmute_flash` when a staff or Will not in the
+  Cube last frame is there, drawn after the Cube with `blit_additive`,
+  the tint held in `draw_storage`.
 - 0x19 the stash: `FUN_00455f20` is called with ECX = 0x19 at 0x489e09
   (a stash function: its neighbours are stash mouse handlers that test the
   panel state `0x7bcbf0` for 0xc / 0xd). The open handler (case 0x19) loads

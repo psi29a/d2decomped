@@ -53,6 +53,7 @@
 #include <search_facing.hpp>
 #include <search_walk.hpp>
 #include <skills.hpp>
+#include <transmute_flash.hpp>
 #include <wear.hpp>
 
 #include <algorithm>
@@ -793,7 +794,22 @@ auto ClientSession::order_as(int player_id, Command command) -> void {
 auto ClientSession::report_storage_closes() -> void {
         const bool report = have_world && !net_game;
         if (std::exchange(stash_was_open, stash_open) && !stash_open && report) order_as(focus_id(), cmd::CloseStorage{ false });
-        if (std::exchange(cube_was_open, cube_open) && !cube_open && report) order_as(focus_id(), cmd::CloseStorage{ true });
+        const bool cube_closed = std::exchange(cube_was_open, cube_open) && !cube_open;
+        if (cube_closed) transmute_flash.stop();                       // FUN_0048a050 clears 0x7bcc10
+        if (cube_closed && report) order_as(focus_id(), cmd::CloseStorage{ true });
+    }
+
+// FUN_004c2970 -> FUN_0048a540: the client player's Horadric Staff or Khalim's Will put in the Cube (made
+// there, or moved in) starts the Transmute flash.
+auto ClientSession::watch_transmute_flash(std::uint32_t now) -> void {
+        std::vector<std::uint32_t> in_cube;
+        for (const auto& item : character.items)
+            if (item.location == d2d::d2s::item_location::kStored && item.panel == d2d::d2s::item_panel::kCube && d2d::rules::transmute_flash_item(item.code))
+                in_cube.push_back(item.id);
+        if (transmute_flash_items_known && std::ranges::any_of(in_cube, [&](std::uint32_t id) { return !std::ranges::contains(transmute_flash_items, id); }))
+            transmute_flash.start(now);
+        transmute_flash_items = std::move(in_cube);
+        transmute_flash_items_known = true;
     }
 
 /**
