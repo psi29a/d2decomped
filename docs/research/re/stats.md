@@ -508,12 +508,48 @@ does the same, cited where it does it:
 | `FUN_00628420` | stores the picture at item data +0x49 | `roll_item`, `components/rules/rules.cpp` |
 | `FUN_006296f0` | Items `minstack` (+0xe4, the loader's field table at 0x631b73), a new stack's base | `roll_item` |
 | `FUN_0062e8d0` | ItemTypes `varinvgfx` (+0x23, the loader's field table at 0x6391f5), the picture count | `roll_item` |
+| `FUN_00625310` | sets a state node's end frame (+0x18): `FUN_0056e970` at 0x56eab3 for a put at the same level, `FUN_0057aae0` at 0x57ac28 for a new stun, `FUN_0057af80` / `FUN_0057b230` for a later chill or freeze end | `put_state`; `Fight::land`, `components/game/fight/strike.cpp`; `Fight::stand`, `components/game/fight/missiles.cpp` |
+| `FUN_00625330` | reads the running chill's or freeze's end, compared with the new one (`FUN_0057af80`, `FUN_0057b230`) | `Fight::land`; `Fight::stand` |
+| `FUN_00625250`, `FUN_006252b0` | the poison list's owner type and id, which `FUN_0057e7b0` hands to `FUN_00552f60` (EDX type, stack id, 0x57e81d..0x57e830) to find the killer; d2d keeps the poisoner's `Hero::id`, -1 for a monster's | `Fight::monster_dots`, `components/game/fight/strike.cpp` |
+| `FUN_00625730` | the next of an item's flag-0x40 stat lists in `FUN_0065c820`'s stat-204 lookup (`FUN_00625760` the first); d2d keeps one prop list an item | `use_charge`, `components/game/character/character.cpp` |
+| `FUN_00625db0` | the unit's whole max stamina (stat 0xb, through `FUN_00624f60`), as `FUN_00625d10` / `FUN_00625d60` for life and mana: the respawn's refill (`FUN_0054c0e0` at 0x54c16e), the level-up's (`FUN_00570880` at 0x5709a8), the stamina bar (`FUN_004975b0` at 0x4975d1) | `Fight::revive`, `components/game/fight/setup.cpp`; `components/game/fight/deaths.cpp`; `apps/d2d/panels/panels.cpp` |
 
-Left uncited although a ported caller reads them: `FUN_00625e60`,
-`FUN_00625ef0` and `FUN_00626020` (an item's stats 21-24 and 31 totals for
-its hover text; d2d recomputes those from the base and props, not checked
-against the list's sum), `FUN_00625b70` (d2d has no one state-bit test) and
-`FUN_00625250` / `FUN_006252b0` (the caster of a curse or of a kill
-credit; d2d does not look the caster up that way).
+Left uncited although a ported caller reads them (gap map, 2026-12-19):
+
+- `FUN_00625e60`, `FUN_00625ef0` and `FUN_00626020`: an item's stats 21-24
+  and 31 totals for its hover text; d2d recomputes those from the base and
+  props, not checked against the list's sum.
+- `FUN_00625b70`: d2d has no one state-bit test.
+- `FUN_00626070`: reached only from `FUN_004e86f0`'s branch for a nonzero
+  last argument (0x4e8749..0x4e8762, a given item's stats 21 / 22), and all
+  six callers push 0 there (`FUN_004e9610` at 0x4e961c, `FUN_004e9660`
+  0x4e966c, `FUN_004ea010` 0x4ea092, `FUN_004eaf90` and `FUN_004eb940` ESI
+  = 0, `FUN_004ebd50` 0x4ebdb8): unreachable in 1.14d (stubs.md).
+- `FUN_006255a0`: its one caller is `FUN_00625600`, an orphan (stubs.md).
+- `FUN_00625290`: the cube matcher (`FUN_00565010`) calls it when the
+  input row's byte +0x1a is 9 and `FUN_00627e70` of the item differs, then
+  drops the result and skips the item: nothing to do the same.
+- `FUN_006254e0`: the classic +skill handlers (`FUN_0065e170`,
+  `FUN_0065e230`, `FUN_0065e2d0`) read the stat through it to negate it
+  when their fourth argument is set, a removal; classic_mod.cpp doesn't
+  model the remove flag (always 0 in item making).
+- `FUN_00625790`, `FUN_006257d0`: find (or let the caller make) an item's
+  own mod list, `(item, 0, 0x40)` at most call sites; d2d appends to the
+  item's props.
+- `FUN_00625a00`, `FUN_00625a20`: set and test the unit list's flag 0x100
+  (set by `FUN_00621e40` after it attaches a list at 0x621e9d; tested in
+  `FUN_00553220`, `FUN_00580860` and `FUN_00598220`); d2d's stats have no
+  such flag.
+- `FUN_00625bb0`, `FUN_00625be0`: the state bitmap's address and end, for
+  `FUN_00639fb0` / `FUN_0063a130`'s word walks; d2d keeps no bitmap.
+- `FUN_006258d0`: a callback for each queued stat (from `FUN_005380d0`
+  and `FUN_00539760`); d2d has no changed-stat queue.
+- `FUN_00624c80`, `FUN_00624d10`, `FUN_00624d90`, `FUN_00624dd0`,
+  `FUN_00624f40`, `FUN_006250b0`, `FUN_00625870`,
+  `FUN_00625960`, `FUN_00626920`, `FUN_00626c00`, `FUN_00626d10`,
+  `FUN_00626d40`: the arrays, the queue, the push-up walk and the list's
+  make and free, above.
+
 Re-check: `python3 tools/ghidra/fn.py 0056e970`, `python3 tools/ghidra/fn.py 00557ab0`,
-`git grep -n -E "00625650|006296f0|0062e8d0|00626110" components`.
+`python3 tools/ghidra/fn.py 0057e7b0`, `python3 tools/ghidra/fn.py 004e86f0`,
+`git grep -n -E "00625650|006296f0|0062e8d0|00626110|00625310|00625db0|006252b0|00625730" components apps`.
