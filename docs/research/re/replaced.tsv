@@ -112,6 +112,7 @@ address	replacement	doc
 00410660	d2d logs through `d2d::log`	unnamed-frontier.md `log_printf_to`
 00411210	d2d reads its clock through `std::chrono`	unnamed-frontier.md `timer_scale_init`
 00411710	Storm	unnamed-frontier.md `storm_handle_lock`
+00412650	d2d reads the MPQs through StormLib (components/mpq)	storm-file.md
 00413490	the standard library	unnamed-frontier.md `str_find_char`
 00413550	the standard library	unnamed-frontier.md `str_ncmp`
 00413a00	the standard library	unnamed-frontier.md `vsnprintf_cut`
@@ -121,38 +122,74 @@ address	replacement	doc
 00414c70	d2d keeps settings in d2d.cfg	unnamed-frontier.md `reg_set_value`
 00414d90	d2d keeps settings in d2d.cfg	unnamed-frontier.md `reg_key_check`
 00415070	d2d keeps settings in d2d.cfg	unnamed-frontier.md `reg_set_string`
+004151d0	d2d reads the MPQs through StormLib (components/mpq)	storm-file.md
+00415210	d2d reads the MPQs through StormLib (components/mpq)	storm-file.md
 00415240	d2d reads the MPQs through StormLib (components/mpq)	storm-file.md "Reached code"
 004152d0	d2d reads the MPQs through StormLib (components/mpq)	storm-file.md "Reached code"
 00415390	d2d reads the MPQs through StormLib (components/mpq)	storm-file.md "What the oracle runs, and what it scripts"
 004154b0	d2d reads the MPQs through StormLib (components/mpq)	storm-file.md "What the oracle runs, and what it scripts"
 00415560	d2d reads the MPQs through StormLib (components/mpq)	storm-file.md "What the oracle runs, and what it scripts"
 004156a0	d2d reads the MPQs through StormLib (components/mpq)	storm-file.md "Reached code"
+00415760	d2d reads the MPQs through StormLib (components/mpq)	storm-file.md
 004157c0	d2d reads the MPQs through StormLib (components/mpq)	storm-file.md "Reached code"
 004158e0	d2d reads the MPQs through StormLib (components/mpq)	storm-file.md "Reached code"
+00415950	d2d reads the MPQs through StormLib (components/mpq)	storm-file.md
 00415b90	d2d reads the MPQs through StormLib (components/mpq)	storm-file.md "Reached code"
+00415bb0	d2d reads the MPQs through StormLib (components/mpq)	storm-file.md
 00415ee0	d2d reads the MPQs through StormLib (components/mpq)	storm-file.md "Reached code"
+00416230	d2d reads the MPQs through StormLib (components/mpq)	storm-file.md
+00416370	d2d reads the MPQs through StormLib (components/mpq)	storm-file.md
+004164b0	d2d reads the MPQs through StormLib (components/mpq)	storm-file.md
+004165a0	d2d reads the MPQs through StormLib (components/mpq)	storm-file.md
+00416710	d2d reads the MPQs through StormLib (components/mpq)	storm-file.md
 00416ad0	d2d reads the MPQs through StormLib (components/mpq)	storm-file.md "Reached code"
 00416fb0	d2d reads the MPQs through StormLib (components/mpq)	storm-file.md "Reached code"
 00417040	d2d reads the MPQs through StormLib (components/mpq)	storm-file.md "What the oracle runs, and what it scripts"
 004172f0	d2d reads the MPQs through StormLib (components/mpq)	storm-file.md "Reached code"
+00417d80	d2d reads the MPQs through StormLib (components/mpq)	storm-file.md
 00418140	d2d's sounds come from StormLib reads	source-frontier.md `sfile_handle_info`
+00418900	d2d reads the MPQs through StormLib (components/mpq)	storm-file.md
 00418940	d2d reads the MPQs through StormLib (components/mpq)	storm-file.md "Reached code"
 00418980	d2d reads the MPQs through StormLib (components/mpq)	storm-file.md "Reached code"
 004189c0	d2d reads the MPQs through StormLib (components/mpq)	storm-file.md "Reached code"
 00418a00	d2d reads the MPQs through StormLib (components/mpq)	storm-file.md "Reached code"
+00418a50	d2d reads the MPQs through StormLib (components/mpq)	storm-file.md
 00418be0	d2d reads the MPQs through StormLib (components/mpq)	storm-file.md "Reached code"
 00418c20	d2d reads the MPQs through StormLib (components/mpq)	storm-file.md "Reached code"
 00418f20	d2d reads the MPQs through StormLib (components/mpq)	storm-file.md "What the oracle runs, and what it scripts"
+00419070	d2d reads the MPQs through StormLib (components/mpq)	storm-file.md
 00419690	d2d reads the MPQs through StormLib (components/mpq)	storm-file.md "Reached code"
+00419700	d2d reads the MPQs through StormLib (components/mpq)	storm-file.md
 00419790	d2d reads the MPQs through StormLib (components/mpq)	storm-file.md "What the oracle runs, and what it scripts"
+004198d0	d2d reads the MPQs through StormLib (components/mpq)	storm-file.md
+004199a0	d2d reads the MPQs through StormLib (components/mpq)	storm-file.md
 00419a80	StormLib	source-frontier.md `sfile_close`
 00419c00	d2d reads the MPQs through StormLib (components/mpq)	storm-file.md "Reached code"
+00419f30	d2d reads the MPQs through StormLib (components/mpq)	storm-file.md
+0041a020	d2d reads the MPQs through StormLib (components/mpq)	storm-file.md
 0041a300	d2d reads the MPQs through StormLib (components/mpq)	storm-file.md "More SFILE.CPP code, read from the decompile and the assembly"
 0041a450	d2d reads the MPQs through StormLib (components/mpq)	storm-file.md "Reached code"
 0041a550	d2d reads the MPQs through StormLib (components/mpq)	storm-file.md "More SFILE.CPP code, read from the decompile and the assembly"
 0041a930	Storm	frontier-ring.md `sfile_close_checked`
+0041a990	d2d reads the MPQs through StormLib (components/mpq)	storm-file.md
+0041aad0	d2d reads the MPQs through StormLib (components/mpq)	storm-file.md
+0041b280	d2d reads the MPQs through StormLib (components/mpq)	storm-file.md
+0041b6b0	d2d reads the MPQs through StormLib (components/mpq)	storm-file.md
 0041ba60	StormLib	source-frontier.md `sfile_open_plain`
+0041c140	d2d reads the MPQs through StormLib (components/mpq)	storm-file.md
+0041c1a0	d2d reads the MPQs through StormLib (components/mpq)	storm-file.md
+0041c1e0	d2d reads the MPQs through StormLib (components/mpq)	storm-file.md
+0041c360	d2d reads the MPQs through StormLib (components/mpq)	storm-file.md
+0041c430	d2d's own error reporting, allocator and logging (no Windows error box, no pool list)	storm-file.md
+0041caf0	d2d's own error reporting, allocator and logging (no Windows error box, no pool list)	storm-file.md
 0041d200	the standard library	source-frontier.md `mem_compare`
+0041d3b0	d2d reads the MPQs through StormLib (components/mpq)	storm-file.md
+0041d410	d2d reads the MPQs through StormLib (components/mpq)	storm-file.md
+0041d420	d2d reads the MPQs through StormLib (components/mpq)	storm-file.md
+0041d6d0	d2d reads the MPQs through StormLib (components/mpq)	storm-file.md
+0041d810	d2d reads the MPQs through StormLib (components/mpq)	storm-file.md
+0041dce0	d2d reads the MPQs through StormLib (components/mpq)	storm-file.md
+0041df40	d2d reads the MPQs through StormLib (components/mpq)	storm-file.md
 0041e080	d2d reads the MPQs through StormLib (components/mpq)	storm-file.md "SCOMP.CPP: the zlib compressor"
 0041e100	d2d reads the MPQs through StormLib (components/mpq)	storm-file.md "SCOMP.CPP: the zlib compressor"
 0041e1f0	d2d reads the MPQs through StormLib (components/mpq)	storm-file.md "Fifteen more, read 2026-12-08"
@@ -160,6 +197,10 @@ address	replacement	doc
 0041e340	d2d reads the MPQs through StormLib (components/mpq)	storm-file.md "SCOMP.CPP: the compressed-sector unpacker"
 0041e3a0	d2d reads the MPQs through StormLib (components/mpq)	storm-file.md "SCOMP.CPP: the word-copy forwarders"
 0041e400	d2d reads the MPQs through StormLib (components/mpq)	storm-file.md "SCOMP.CPP: the word-copy forwarders"
+0041e440	d2d reads the MPQs through StormLib (components/mpq)	storm-file.md
+0041e510	d2d reads the MPQs through StormLib (components/mpq)	storm-file.md
+0041e720	d2d reads the MPQs through StormLib (components/mpq)	storm-file.md
+0041ee40	d2d reads the MPQs through StormLib (components/mpq)	storm-file.md
 0041fb40	d2d logs through `d2d::log`	source-frontier.md `slog_indent_pad`
 0041fb80	d2d logs through `d2d::log`	source-frontier.md `slog_newline`
 0041fba0	d2d logs through `d2d::log`	source-frontier.md `slog_stamp`
@@ -167,6 +208,20 @@ address	replacement	doc
 0041fd40	d2d logs through `d2d::log`	source-frontier.md `slog_open`
 00420120	d2d logs through `d2d::log`	source-frontier.md `slog_add_indent`
 00420190	d2d logs through `d2d::log`	source-frontier.md `slog_printf`
+004208e0	d2d's front end reads SDL events itself (apps/d2d/frontend)	storm-file.md
+00420970	d2d's front end reads SDL events itself (apps/d2d/frontend)	storm-file.md
+004209e0	d2d's front end reads SDL events itself (apps/d2d/frontend)	storm-file.md
+00420a70	d2d's front end reads SDL events itself (apps/d2d/frontend)	storm-file.md
+00420bf0	d2d's front end reads SDL events itself (apps/d2d/frontend)	storm-file.md
+00420c10	d2d's front end reads SDL events itself (apps/d2d/frontend)	storm-file.md
+00420c30	d2d's front end reads SDL events itself (apps/d2d/frontend)	storm-file.md
+00420c50	d2d's front end reads SDL events itself (apps/d2d/frontend)	storm-file.md
+004211c0	d2d reads the MPQs through StormLib (components/mpq)	storm-file.md
+00426070	d2d reads the MPQs through StormLib (components/mpq)	storm-file.md
+004260a0	d2d reads the MPQs through StormLib (components/mpq)	storm-file.md
+00426270	d2d's front end reads SDL events itself (apps/d2d/frontend)	storm-file.md
+00426420	d2d's front end reads SDL events itself (apps/d2d/frontend)	storm-file.md
+0042644a	d2d's front end reads SDL events itself (apps/d2d/frontend)	storm-file.md
 00451330	d2d reads its strings from the MPQ tables and loads no DLL	game-frontier.md `lng_dll_load`
 00451b30	SDL owns the window	frontier-ring.md `game_wndproc`
 00451d10	d2d has no Win32 window controls	unnamed-frontier.md `window_control_send`
@@ -523,6 +578,8 @@ address	replacement	doc
 006b0870	d2d reads the MPQs through StormLib (components/mpq)	storm-file.md "PKWARE implode and explode (`0x6b01b0..0x6b1290`)"
 006b0a10	d2d reads the MPQs through StormLib (components/mpq)	storm-file.md "PKWARE implode and explode (`0x6b01b0..0x6b1290`)"
 006b0d90	d2d reads the MPQs through StormLib (components/mpq)	storm-file.md "PKWARE implode and explode (`0x6b01b0..0x6b1290`)"
+006b10d0	d2d reads the MPQs through StormLib (components/mpq)	storm-file.md
+006b1160	d2d reads the MPQs through StormLib (components/mpq)	storm-file.md
 006b11a0	d2d reads the MPQs through StormLib (components/mpq)	storm-file.md "PKWARE implode and explode (`0x6b01b0..0x6b1290`)"
 006b1210	d2d reads the MPQs through StormLib (components/mpq)	storm-file.md "PKWARE implode and explode (`0x6b01b0..0x6b1290`)"
 006b1290	d2d reads the MPQs through StormLib (components/mpq)	storm-file.md "PKWARE implode and explode (`0x6b01b0..0x6b1290`)"
