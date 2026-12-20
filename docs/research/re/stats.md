@@ -542,13 +542,14 @@ Left uncited although a ported caller reads them (gap map, 2026-12-19):
   such flag.
 - `FUN_00625bb0`, `FUN_00625be0`: the state bitmap's address and end, for
   `FUN_00639fb0` / `FUN_0063a130`'s word walks; d2d keeps no bitmap.
-- `FUN_006258d0`: a callback for each queued stat (from `FUN_005380d0`
-  and `FUN_00539760`); d2d has no changed-stat queue.
 - `FUN_00624c80`, `FUN_00624d10`, `FUN_00624d90`, `FUN_00624dd0`,
-  `FUN_00624f40`, `FUN_006250b0`, `FUN_00625870`,
+  `FUN_00624f40`, `FUN_006250b0`, `FUN_00625870`, `FUN_006258d0`,
   `FUN_00625960`, `FUN_00626920`, `FUN_00626c00`, `FUN_00626d10`,
-  `FUN_00626d40`: the arrays, the queue, the push-up walk and the list's
-  make and free, above.
+  `FUN_00626d40`: the arrays, the changed-stat queue (`FUN_006258d0` a
+  callback for each queued stat, from `FUN_005380d0` and `FUN_00539760`),
+  the push-up walk and the list's make and free, above. d2d keeps stats in
+  plain arrays, so these are listed in replaced.tsv: out of the gap map's
+  totals while no d2d code ports them.
 
 Re-check: `python3 tools/ghidra/fn.py 0056e970`, `python3 tools/ghidra/fn.py 00557ab0`,
 `python3 tools/ghidra/fn.py 0057e7b0`, `python3 tools/ghidra/fn.py 004e86f0`,
