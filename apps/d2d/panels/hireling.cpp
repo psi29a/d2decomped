@@ -13,6 +13,7 @@
 #include <font.hpp>
 #include <item_text.hpp>
 #include <merc.hpp>
+#include <number_text.hpp>
 #include <palette.hpp>
 #include <wear.hpp>
 
@@ -150,17 +151,20 @@ void HirelingPanel::draw(std::vector<std::uint8_t>& framebuffer, const Scene& sc
         }
     }
     for (const auto& box : kValues) {
+        // FUN_0048a990: each value but life ("%d / %d") and damage ("%d-%d")
+        // goes through the comma formatter (FUN_00525fb0, 0x48af6f), the stat's
+        // dword read as a signed int.
         std::string words;
         int colour = 0;
-        const auto res = [&](int index) { const int value = sheet.res[std::size_t(index)]; colour = value >= 75 ? 4 : value < 0 ? 1 : 0; return std::to_string(value); };
+        const auto res = [&](int index) { const int value = sheet.res[std::size_t(index)]; colour = value >= 75 ? 4 : value < 0 ? 1 : 0; return d2d::tbl::format_int_commas(value); };
         switch (box.value) {
-            case kExp: words = std::to_string(sheet.exp); break;
-            case kLevel: words = std::to_string(sheet.level); break;
-            case kNext: words = std::to_string(sheet.next); break;
-            case kStr: words = std::to_string(sheet.str); break;
-            case kDex: words = std::to_string(sheet.dex); break;
+            case kExp: words = d2d::tbl::format_int_commas(static_cast<int>(static_cast<std::uint32_t>(sheet.exp))); break;
+            case kLevel: words = d2d::tbl::format_int_commas(sheet.level); break;
+            case kNext: words = d2d::tbl::format_int_commas(static_cast<int>(static_cast<std::uint32_t>(sheet.next))); break;
+            case kStr: words = d2d::tbl::format_int_commas(sheet.str); break;
+            case kDex: words = d2d::tbl::format_int_commas(sheet.dex); break;
             case kDamage: words = std::to_string(sheet.min) + "-" + std::to_string(sheet.max); break;
-            case kDefense: words = std::to_string(sheet.defense); break;
+            case kDefense: words = d2d::tbl::format_int_commas(sheet.defense); break;
             case kFire: words = res(0); break;
             case kLight: words = res(1); break;
             case kCold: words = res(2); break;
