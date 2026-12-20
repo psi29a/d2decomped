@@ -187,6 +187,12 @@ int main() try {
     assert(tower.state == 3 && tower.log == 2 && quest::bit(tower_bits, 5, 4));
     assert(tower.killed(tower_bits, true, 1) && quest::bit(tower_bits, 5, 0) && quest::bit(tower_bits, 5, 13) && tower.state == 5);
     assert(!tower.killed(tower_bits, true, 1));                                         // once
+    {   // A game whose first join had it done (+9 clear): no kill for the record, so no treasure (0x59572a).
+        TowerQuest done;
+        done.join(tower_bits);
+        const bool quest_kill = done.killed(tower_bits, true, 1);
+        assert(!done.active && !quest_kill && !done.dead && done.state == 0 && done.log_in == 0);
+    }
     for (int i = 0; i < 7; ++i) tower.tick();                                          // 7 ticks: the 8th step
     assert(tower.log == 2);
     tower.tick();
