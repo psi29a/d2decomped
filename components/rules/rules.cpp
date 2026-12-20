@@ -588,7 +588,9 @@ int repair_all_cost(const Tables& tables, const Store& store, const std::vector<
 }
 
 // Which corpse a save keeps (FUN_005697f0, PlrSave2's corpse list): over
-// them oldest first, one with items scores 1 + each non-gold item's repair
+// them oldest first (FUN_0063d570 / FUN_0063d610, each node's unit by its
+// id, FUN_0063d630; the items by FUN_0063b2c0 / FUN_0063dfa0 /
+// FUN_0063dfd0), one with items scores 1 + each non-gold item's repair
 // cost at `npc_id` (Malah: FUN_0062fdc0 -> FUN_0062efb0 mode 3, args at
 // 0x5698a8..0x5698b4; a whole repairable item 1, as repair_cost has it);
 // the highest, a tie the later (`best <= score`, jb at 0x5698d1). -1: none
