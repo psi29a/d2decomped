@@ -61,10 +61,16 @@ void draw_monster_bar(std::vector<std::uint8_t>& framebuffer, const Scene& scene
     const auto& name = monster.npc.name;
     if (name.empty() || !monster.alive() || span[0] >= span[1]) return;
     const auto& pal = scene.act_pal.entries().empty() ? scene.pal : scene.act_pal;
-    // The hover box with a life bar (FUN_00503000): the text's width + 8 by its height; the life share (FUN_004525f0:
-    // life << 7 / max life, 0x80 for none, held to 2..0x80) of it in the palette's nearest to (0x50, 0, 0)
-    // (FUN_004fb180) at half (draw mode 1), the rest black at a quarter (mode 2).
-    const auto box = d2d::rules::monster_bar_box(span, scene.font.measure(name), scene.font.line_height(), int(kScreenWidth), int(kScreenHeight));
+    // Its text (FUN_00454ad0, 0x454b78..0x454ca9): two spaces (0xf9b), the name, two more, measured in font 1
+    // (0x454ae2, Font16) for where it's kept. The frame draws it in Font16 too: the belt (FUN_00499040, every
+    // frame from FUN_00499450) sets font 1 at 0x49904b and leaves it.
+    const auto bar_text = d2d::rules::monster_bar_text(name, string_id(scene, d2d::rules::kMinionSpace));
+    // The hover box with a life bar (FUN_00503000): the text's width + 8 by its height (FUN_005019c0); the life share
+    // (FUN_004525f0: life << 7 / max life, 0x80 for none, held to 2..0x80) of it in the palette's nearest to
+    // (0x50, 0, 0) (FUN_004fb180) at half (draw mode 1), the rest black at a quarter (mode 2).
+    const auto scales = d2d::game::language_font_scales(scene.language);
+    const auto box = d2d::rules::monster_bar_box(span, scene.font.measure(bar_text), d2d::rules::hover_text_height(scene.font.tbl_height(), scales.line),
+                                                 int(kScreenWidth), int(kScreenHeight));
     const int width = box[2] - box[0], height = box[3] - box[1];
     const int left = box[0], top = box[1];
     const int middle = (span[0] + span[1]) >> 1;
@@ -83,7 +89,10 @@ void draw_monster_bar(std::vector<std::uint8_t>& framebuffer, const Scene& scene
     const int colour = d2d::rules::bar_name_colour(monster.boss, scene.monsters.types[std::size_t(monster.type)].id);
     const std::array<std::uint8_t, 3> tint = colour == d2d::rules::kNameGold ? std::array<std::uint8_t, 3>{ 199, 179, 119 }
                                              : colour == d2d::rules::kNameBlue ? std::array<std::uint8_t, 3>{ 105, 105, 255 } : std::array<std::uint8_t, 3>{ 255, 255, 255 };
-    scene.font.draw_tinted(framebuffer, kScreenWidth, kScreenHeight, pal, left + 4, top, name, tint[0], tint[1], tint[2]);
+    // Centred in the box (FUN_00501a80's last argument 1), so 4 px in, on the baseline the .tbl height x the
+    // language's lift / 10 over the box's bottom (rules::hover_text_baseline), as the ground names draw.
+    const int name_baseline = d2d::rules::hover_text_baseline(box[3], scene.font.tbl_height(), scales.lift);
+    scene.font.draw_tinted_baseline(framebuffer, kScreenWidth, kScreenHeight, pal, left + 4, name_baseline, bar_text, tint[0], tint[1], tint[2]);
     // The label under it (FUN_00454ad0, 0x454da5..0x454e8b): FUN_00452580 -> FUN_004adea0 builds one
     // (d2d::rules::kUModLabel) for flag 8 or 0x10 (FUN_004ae360 / FUN_004ae380): Demon / Undead, then
     // its mods; a minion's "Minion". A champion (1 | 4 | 8) walks its mods too, but its one (16, 36..39)
@@ -119,8 +128,8 @@ void draw_monster_bar(std::vector<std::uint8_t>& framebuffer, const Scene& scene
     // (0x454a1e). The 480 px cut above is FUN_004adea0's, in FUN_00454ad0's font 1 (0x454ae2).
     // Where (FUN_00454a70): the label's baseline the frame's font's height (FUN_00501a40, .tbl byte 10)
     // + 0x27, the immunities' one such height lower when there's a label (0x7a2d30 or 0x7a2f38 set),
-    // else on the label's. The frame's font there is taken as Font16, as the level buttons read it
-    // (char-panel.md), not traced past them. Each line centred on the span's middle, 4 px right
+    // else on the label's. The frame's font there is Font16 (byte 10: 10), the belt's (above), so the
+    // label's baseline is 0x31. Each line centred on the span's middle, 4 px right
     // (FUN_00502320's last argument 1: centred in its width + 8); a line break between immunities
     // drops Font6's height x the language's pitch / 10 (FUN_00501a80, DAT_0072e000).
     const auto& lines_font = scene.font_tiny;

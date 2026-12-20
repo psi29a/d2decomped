@@ -55,8 +55,23 @@ width in Font6, and `FUN_00502320`'s last argument 1 centres it again in
 its width + 8, so 4 px right; `FUN_00501a80` draws each glyph by its
 bottom, and a line break (between two immunities) drops Font6's height x
 `DAT_0072e000` / 10. The current font there is the frame's, after
-`FUN_00503000` puts back the one it found; d2d takes it as Font16, as the
-level buttons read it (char-panel.md), not traced further.
+`FUN_00503000` puts back the one it found: Font16 (font 1, whose .tbl
+byte 10 is 10), so the label's baseline is 0x31. The belt
+(`FUN_00499040`, which `FUN_00499450` calls every frame at 0x45709e) sets
+font 1 at 0x49904b (`MOV EBX,1; MOV ECX,EBX; CALL FUN_00502ef0`) and
+doesn't put the old one back. The draws after it that were read
+(`FUN_004c0810`, `FUN_00496b10`, `FUN_004a0e70`, `FUN_00454ad0`,
+`FUN_00503000`) either set no font or put the old one back. The panels
+and menus with an unpaired SetFont of their own weren't checked.
+
+The bar's text (`FUN_00454ad0`, 0x454b78..0x454ca9) is two spaces
+(string 0xf9b), the name, then two more (a player, type 0xc, also gets
+string 0x90b, bracketed when `FUN_00525150` is set, and a space). It's measured in font 1 (0x454ae2)
+to keep it centred, and `FUN_00503000` sizes the box from that whole
+string: its width + 8, its text centred in it (4 px in) on the
+baseline the .tbl height x `DAT_0072e008` / 10 over the box's bottom.
+d2d: `draw_monster_bar` measures and draws the padded string on that
+baseline (`hover_text_baseline`).
 
 ## The UI start (`FUN_00456970`)
 

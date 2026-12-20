@@ -333,20 +333,21 @@ auto ClientSession::toggle_quest_log() -> void {
 
 // The Inventory, Character and Skill Tree keys and the mini-panel's
 // buttons: not past the stash, the Cube or a store (storage_close.hpp),
-// nor an NPC's menu or speech (its UI 8: npc_dialog_refuses).
+// nor opened past an NPC's menu or speech (its UI 8: npc_dialog_refuses;
+// FUN_00453910 checks opens only, so an open one still shuts).
 // The inventory stays drawn beside them all; a store passes UI 1, whose
 // flag then toggles unseen under it (not modelled: d2d shuts the
 // inventory with the store).
 auto ClientSession::toggle_inventory() -> void {
         if (d2d::client::panel_key_refused(d2d::client::kUiInventory, stash_open, cube_open, store.npc >= 0) || store.npc >= 0) return;
-        if (d2d::client::npc_dialog_refuses(d2d::client::kUiInventory, npc_menu.npc >= 0 || speech.npc >= 0)) return;
+        if (!inv_open && d2d::client::npc_dialog_refuses(d2d::client::kUiInventory, npc_menu.npc >= 0 || speech.npc >= 0)) return;
         inv_open = !inv_open;
         if (inv_open) tree_open = false;
     }
 
 auto ClientSession::toggle_character() -> void {
         if (d2d::client::panel_key_refused(d2d::client::kUiCharacter, stash_open, cube_open, store.npc >= 0)) return;
-        if (d2d::client::npc_dialog_refuses(d2d::client::kUiCharacter, npc_menu.npc >= 0 || speech.npc >= 0)) return;
+        if (!char_open && d2d::client::npc_dialog_refuses(d2d::client::kUiCharacter, npc_menu.npc >= 0 || speech.npc >= 0)) return;
         char_open = !char_open;
         if (char_open) stash_open = cube_open = quest_log.open = hireling.open = party.open = false;
     }
@@ -362,7 +363,7 @@ auto ClientSession::toggle_party() -> void {
 
 auto ClientSession::toggle_skill_tree() -> void {
         if (d2d::client::panel_key_refused(d2d::client::kUiSkillTree, stash_open, cube_open, store.npc >= 0)) return;
-        if (d2d::client::npc_dialog_refuses(d2d::client::kUiSkillTree, npc_menu.npc >= 0 || speech.npc >= 0)) return;
+        if (!tree_open && d2d::client::npc_dialog_refuses(d2d::client::kUiSkillTree, npc_menu.npc >= 0 || speech.npc >= 0)) return;
         tree_open = !tree_open;
         if (tree_open) inv_open = false;
     }

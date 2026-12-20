@@ -10,6 +10,7 @@
 #include <cassert>
 #include <cstdio>
 #include <exception>
+#include <string>
 
 int main() try {
     using d2d::rules::hover_box;
@@ -32,6 +33,9 @@ int main() try {
     assert(both[0] >= both[1] && store[0] >= store[1]);                                            // none
     assert((monster_bar_box({ 0, 800 }, 60, 16, 800, 600) == std::array<int, 4>{ 370, 18, 438, 34 }));
     assert((monster_bar_box({ 400, 800 }, 61, 16, 800, 600) == std::array<int, 4>{ 570, 18, 639, 34 }));
+    // Its text pads the name with two spaces each side (FUN_00454ad0), so the bar is wider than the name alone.
+    assert(d2d::rules::monster_bar_text("Fallen", " ") == std::string("  Fallen  "));
+    assert(d2d::rules::monster_bar_text("", " ").size() == 4);
     // Its text (FUN_005019c0, FUN_00503000 -> FUN_00501a80): Font16's .tbl height 10 at the Latin scales (16, 3) is
     // a 16-pixel line on a baseline 3 over the box's bottom; JPN's (15, 5): 15 and 5.
     assert(d2d::rules::hover_text_height(10, 16) == 16 && d2d::rules::hover_text_baseline(102, 10, 3) == 99);
