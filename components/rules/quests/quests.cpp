@@ -457,9 +457,12 @@ auto AndyQuest::join(const QuestBits& quest_bits) -> void {
 
 // A quest-clock step (QuestClock). 1: the kill's town portal is due at
 // the player, if they're in Andariel's lair (her timer's 10, FUN_00596490).
+// Her death hook sets +0x192 whoever killed her, but starts the timer
+// (LAB_00596500) only with +9 (0x59678f skips FUN_00543f10): a game whose
+// first join had the quest done or closed opens no portal.
 auto AndyQuest::tick() -> int {
     if (start_in > 0 && --start_in == 0 && state == 0) quest::state_to(state, 1);
-    if (after_kill == 0) { after_kill_steps = 0; return 0; }
+    if (after_kill == 0 || !active) { after_kill_steps = 0; return 0; }
     if (++after_kill_steps < quest_timer_steps(1)) return 0;
     after_kill_steps = 0;
     ++after_kill;

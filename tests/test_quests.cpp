@@ -107,6 +107,17 @@ int main() try {
     int portal_tick = 0;
     for (int step = 1; step <= 22; ++step) if (andy.tick()) portal_tick = step;
     assert(portal_tick == 18 && andy.log == 3 && andy.after_kill == 0);
+    {   // A game whose first join had it done (+9 clear): her timer never runs, no portal (0x59678f).
+        QuestBits done_bits{};
+        quest::set(done_bits, AndyQuest::kQuest, 0);
+        AndyQuest done;
+        done.join(done_bits);
+        const bool quest_kill = done.killed(done_bits);
+        assert(!done.active && !quest_kill && done.after_kill == 1);                   // +0x192 set all the same
+        int portals = 0;
+        for (int step = 1; step <= 22; ++step) portals += done.tick();
+        assert(portals == 0 && done.log == 0);
+    }
     assert(andy.alert(andy_bits, AndyQuest::kWarriv, 1) && andy.talk(andy_bits, AndyQuest::kWarriv, 1)[0].string == 183 && andy.talk(andy_bits, AndyQuest::kWarriv, 1)[0].greet);
     assert(andy.talk(andy_bits, AndyQuest::kCain, 1)[0].string == 184 && andy.talk(andy_bits, monster_ids::kCharsi, 1)[0].string == 180);
     assert(andy.said(andy_bits, AndyQuest::kWarriv, 183, 1) && quest::bit(andy_bits, 6, 0) && !quest::bit(andy_bits, 6, 1) && andy.state == 5 && andy.log == 0xd);
