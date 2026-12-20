@@ -955,6 +955,19 @@ int main() try {
     carried.back().quantity = 15;
     picked = ground_item("ibk", 9);
     assert(pick_up(pick_tables, carried, picked, 10, 4, 4) == Pickup::kStays && carried.back().quantity == 20 && picked.quantity == 4);   // the rest stays on the ground
+    {   // The tome by its Books row (FUN_0063c3b0: FUN_00627f80 slot 0, Item::tome), not its code: a
+        // loaded tbk holding the isc's row takes it, an ibk holding another row doesn't.
+        pick_tables.item_info["tbk"].type = "book"; pick_tables.item_base["tbk"].max_stack = 20;   // no later case reads tbk
+        std::vector<d2d::d2s::Item> by_row{ stored("ibk", 1, 0, 0), stored("tbk", 1, 1, 0) };
+        by_row[0].tome = 5; by_row[0].quantity = 3;
+        by_row[1].tome = 1; by_row[1].quantity = 3;
+        picked = ground_item("isc", -1); picked.tome = 1;
+        assert(pick_up(pick_tables, by_row, picked, 10, 4, 4) == Pickup::kGone && by_row[0].quantity == 3 && by_row[1].quantity == 4 && by_row.size() == 2);
+        picked = ground_item("ibk", 2); picked.tome = 5;
+        assert(pick_up(pick_tables, by_row, picked, 10, 4, 4) == Pickup::kGone && by_row[0].quantity == 5 && by_row[1].quantity == 4);
+        picked = ground_item("isc", -1); picked.tome = 7;   // no tome of its row: the inventory
+        assert(pick_up(pick_tables, by_row, picked, 10, 4, 4) == Pickup::kGone && by_row.size() == 3 && by_row.back().code == "isc");
+    }
     carried.push_back(stored("key", 1, 4, 0)); carried.back().quantity = 10;
     picked = ground_item("key", 5);
     assert(pick_up(pick_tables, carried, picked, 10, 4, 4) == Pickup::kGone && carried[carried.size() - 2].quantity == 12 && carried.back().quantity == 3);

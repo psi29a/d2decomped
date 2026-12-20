@@ -3057,9 +3057,14 @@ Pickup pick_up(const Tables& tables, std::vector<d2d::d2s::Item>& items, d2d::d2
     const bool scroll = type_is(tables, type, "scro");
     if (scroll || type_is(tables, type, "book")) {
         // The tome (FUN_0063c3b0, from FUN_0055ffa0 and FUN_0055d370): the first pack item of type 0x12
-        // whose Books row (FUN_00627f80 slot 0) is the picked one's, its stat 0x46 below its max (FUN_006295b0).
-        const std::string tome = !scroll ? item.code : item.code == "tsc" ? "tbk" : item.code == "isc" ? "ibk" : "";
-        const auto book = std::ranges::find_if(items, [&](const Item& carried) { return in_inventory(carried) && carried.code == tome && carried.quantity < stack_most(tables, carried); });
+        // whose Books row (FUN_00627f80 slot 0, item data +0x3e: Item::tome, the save's 5 bits) is the
+        // picked one's, its stat 0x46 below its max (FUN_006295b0). The row, not the code: a loaded tome
+        // keeps the row its save holds. Type 0x12 is the item's own row (FUN_0062b400), no Equiv.
+        const auto book = std::ranges::find_if(items, [&](const Item& carried) {
+            const auto* carried_info = info_of(tables, carried);
+            return in_inventory(carried) && carried_info && carried_info->type == "book" && carried.tome == item.tome
+                && carried.quantity < stack_most(tables, carried);
+        });
         if (book != items.end()) {
             if (scroll) { ++book->quantity; return Pickup::kGone; }
             const int total = book->quantity + item.quantity, cap = stack_most(tables, *book);
