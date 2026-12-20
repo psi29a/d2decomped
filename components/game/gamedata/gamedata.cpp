@@ -871,6 +871,14 @@ void step_client_ring(const GameData& game_data, Spawning& spawning, std::span<c
     }
 }
 
+// FUN_0052d240: each act's room1 list from its head (FUN_0061a180, next +0x7c), each room aged
+// (FUN_0061a790: held while some client sees it, room1 +0x78), and one past 10 sweeps freed
+// (FUN_0061a910).
+// ponytail: FUN_0052d240 frees it only when FUN_0061a3f0 -> FUN_0061ba30 agrees, which d2d
+// doesn't ask: a room2 pinned by flag 0x400000 stays (FUN_0061aed0(room, 0) -> FUN_0061bac0 sets
+// it, (room, 1) clears it, as FUN_00535430 does at each end of a closing town portal pair; its
+// 22 callers are portal and quest objects), a room2 must be past status 1, and in a town
+// (FUN_006426a0) or the Arreat Summit (0x78) every room of the level must be past status 1.
 std::vector<std::pair<const Level*, std::size_t>> sweep_idle_rooms(const GameData& game_data, Spawning& spawning,
                                                                     std::span<const RoomPosition> players) {
     std::vector<std::pair<const Level*, std::size_t>> released;
