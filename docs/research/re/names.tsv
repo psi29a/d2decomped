@@ -2154,6 +2154,7 @@ address	name	evidence
 00535b50	party_flags_test_reversed_callback	Stack record: FUN_0055b300 (player_relation_flags_test) with the EDX it was entered with as self and record+4 as other, mask 8; a nonzero answer sets record+0 to 1. Callback of FUN_00535b80 (unnamed-frontier.md)
 00535e80	type_one_read_48	Type one with nonnull link at +20, read at link plus 48 (4 bytes, fallback 0) (source-leaf-routines.md)
 00537730	server_locks_delete	DeleteCriticalSection on 0x8846a8 and 0x8846c0; DAT_008846d8 = 0 (frontier-ring.md)
+00537760	client_find_locked	ECX id: the id table's record (bucket id & 0xff at 0x8842a8, next +0x4ac) returned with the critical section 0x8846a8 still held, else the section left and 0; no enable test. Only caller FUN_0053f100's C->S 0x70, which leaves through FUN_005377a0 (net-join.md)
 00537860	client_player_unit	(client, force): client +0x174, revalidated through FUN_00552f60(game +0x1a8, type +0x16c, id +0x170) unless +0x3d4 bit 0 or force; a null client asserts 0xfb (items.md)
 00537930	s2c_send_unit_ref	EAX unit: FUN_0053b3d0(type, id), (6, -1) for none. Only caller FUN_00539760 (unnamed-frontier.md)
 00537970	client_flag_1	Fastcall client (asserts): +0x3d4 bit 0. Callers FUN_00532590, FUN_00569f80 (unnamed-frontier.md)

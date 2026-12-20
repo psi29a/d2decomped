@@ -240,6 +240,11 @@ Four helpers wrap the client tables in critical sections. The id table has
 256 buckets at `0x8842a8`, selected by `id & 0xff`, with the next pointer at
 client `+0x4ac`; it is guarded by `0x8846a8` and enabled by `0x8846d8`.
 
+- `FUN_00537760(id)` (ECX) enters `0x8846a8` and walks the id's bucket;
+  a record whose `+0` is the id comes back **with the section still held**,
+  and none leaves it and returns 0. It does not test `0x8846d8`. Its only
+  caller, C->S 0x70 in `FUN_0053f100` (`0x53f36b`), sets the record's
+  `+0x504` to 1 and leaves the section through `FUN_005377a0`.
 - `FUN_00538930(id, state)` returns whether the id's record has that state.
   `FUN_0052c550` uses state 1 and `FUN_0052c8e0` state 4. A disabled table
   returns false.
