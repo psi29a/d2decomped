@@ -309,3 +309,25 @@ No call, jump or pointer reaches these (stubs.md):
   them, in place, into code lengths for a minimum-redundancy (Huffman)
   code. Its steps are those of Moffat and Katajainen's published
   in-place algorithm (1995); a reading, not checked on inputs.
+
+## The out-of-memory report's numbers (`FUN_00411540`)
+
+`FUN_00409020` (format, ...) logs `"ERROR: Out of memory!"`, the message,
+then `GlobalMemoryStatus`'s six sizes, each as `%s` of **`FUN_00411540`**
+into a 0x20-byte stack buffer (`MOV EDX,0x20; LEA ECX,[EBP-0x24]` at
+`0x409098`, the size pushed as a 64-bit value with a high word of 0). Read
+from the disassembly:
+
+- `fastcall`: ECX the output, EDX its size (above 0x20 it is cut to 0x20),
+  stack the value as a 64-bit low/high pair; `RET 8`. EAX is the output.
+- The digits go into a 32-byte local, least significant first
+  (`CALL 0x6853b0` with 10, the remainder in CL, `ADD CL,0x30`), with a `,`
+  after every third digit while the value left is not 0. The local is then
+  copied to the output backwards and ended with a NUL: `1234567` becomes
+  `"1,234,567"`.
+- Before each digit, when the local already holds size − 1 characters, the
+  output becomes size − 1 `*` (`_memset` with 0x2a) and a NUL instead.
+- A value of 0 writes no digit: the output is the empty string, not `"0"`.
+
+d2d has no out-of-memory report (it uses the C++ allocator), so nothing
+ports it.
