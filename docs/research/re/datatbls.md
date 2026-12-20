@@ -444,6 +444,9 @@ have a step d2d does the same, cited where it does it:
 `FUN_0061fae0`'s per-row DT1 set stops at the first file named `0` (Act 1
 Town, Act 1 Jail and Act 2 Basement have names after it), but rooms list
 their DT1s through `FUN_0066f240` by mask bit with no such stop, as d2d does.
+So the per-row set (`FUN_0061fae0`, each file through `FUN_00604a40`) and
+the load-all that builds it (`FUN_00619300`) are loaders d2d has no step
+for: listed in replaced.tsv.
 
 ## Verified in the emulator
 
