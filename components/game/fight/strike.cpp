@@ -1311,7 +1311,9 @@ auto Fight::monster_dots(std::uint32_t now_ms, float elapsed) -> void {
             else monster.hit_points -= whole;
             if (!monster.alive()) {
                 // The kill is its poison's owner's, else its bleeding's (FUN_0057e7b0 on the state list's owner): that
-                // player's experience and quest credit; a monster's poison, nobody's.
+                // player's experience and quest credit; a monster's poison, nobody's. The owner is the list's type and
+                // id (FUN_00625250, FUN_006252b0), the unit FUN_00552f60 finds by them (0x57e81d..0x57e830); here a
+                // Hero::id, -1 for a monster's.
                 set_mode(*game_data, monster, "DT", now_ms);
                 const int owner = now_ms < monster.poison_until ? monster.poison_owner : now_ms < monster.bleed_until ? monster.bleed_owner : actor->id;
                 const auto found = std::ranges::find(heroes, owner, [](const Hero* hero) { return hero->id; });
