@@ -897,7 +897,7 @@ auto NetGame::handle(const d2d::net::Bytes& packet) -> void {
         break;
     case 0x0a:   // remove: type, id (4: an item); a player's roster record stays (FUN_0045cc10 frees only the unit)
         if (size >= 6) {
-            units.erase(key(packet[1], read_u32(packet, 2)));
+            units.erase(key(packet[1], read_u32(packet, 2)));   // FUN_00465ee0: off the client's table A, freed
             if (packet[1] == 4) { ground.erase(read_u32(packet, 2)); own_items.erase(read_u32(packet, 2)); store_items.erase(read_u32(packet, 2)); }
         }
         break;
