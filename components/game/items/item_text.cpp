@@ -778,8 +778,13 @@ std::vector<TextLine> item_lines(const GameData& game_data, const d2d::d2s::Item
             if (is_type(want)) { head = string_id(game_data, std::uint16_t(id)) + space + string_id(game_data, 3996) + space; break; }
         out.push_back(line(head, string_id(game_data, std::uint16_t(4088 + band)), has(93)));
     }
+    // FUN_004e60a0 -> FUN_004e48b0: a blunt weapon without item_undeaddamage_percent (122) of its own puts
+    // "+50% Damage to Undead" (0xfa2, "%i" of 50, 0xfa1, 0xf9b, 0xde2) first in the block's string, so at its bottom.
+    const bool undead_line = is_type("blun") && !has(d2d::d2s::kUndeadDamagePercent);
     if (unid) out.push_back({ string_id(game_data, 3455), kTextRed });                         // "Unidentified"
-    else if (auto lines = prop_lines(game_data, std::move(props), clvl); !lines.empty()) {
+    else if (auto lines = prop_lines(game_data, std::move(props), clvl); !lines.empty() || undead_line) {
+        if (undead_line)
+            lines.push_back(string_id(game_data, 0xfa2) + "50" + string_id(game_data, 0xfa1) + string_id(game_data, 0xf9b) + string_id(game_data, 0xde2));
         // One block, colour code 3 in front (FUN_004e6410's buffer): a code
         // in one line's string carries on to the lines above it.
         std::string block;

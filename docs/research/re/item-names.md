@@ -68,6 +68,7 @@ below it, so the call order is bottom to top. Top line first (d2d
 | Class - Speed | `FUN_004861d0`, `FUN_0062a710` | class table 0x721eb0, " - " 3996, 4088 + band | weapons with a player: frames<<8 / ((100+IAS−WSM)·animspeed/100) of the class's A1 anim, banded by DAT_00721f10 (rows 10..27) and column 0x722078; speed blue with stat 93 |
 | Unidentified | — | 3455 | red |
 | properties | `FUN_004e6410` | | blue: one block, code 3 in front only (`FUN_004e60a0` joins the lines with separators, no code each), so a code in one line's string carries on to the lines above it |
+| +50% Damage to Undead | `FUN_004e48b0` | "+" 4002, "%i" of 50, "%" 4001, " " 3995, 3554 (ModStr4f) | blue, under the properties: `FUN_004e60a0` (its fourth argument set, as `FUN_004e6410` passes it) puts it first in the block's string for an item of type `blun` (0x39, `FUN_00629bb0`) whose stat 122 (item_undeaddamage_percent, `FUN_00625500`) is 0 |
 | Ethereal (Cannot be Repaired), Socketed (N) | `FUN_00484b10` | 22745, 3453 | blue |
 
 Not yet: charged skill details.
