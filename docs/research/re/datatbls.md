@@ -423,7 +423,11 @@ hooked; the oracle checks the loader's own pointer guards and writes.
 ## Where d2d does the same
 
 d2d keeps its tables in its own containers, so the loaders, frees and
-link tables above stay oracle-only: d2d has no step to cite them at. These
+link tables above stay oracle-only: d2d has no step to cite them at. They
+are listed in replaced.tsv, with the load-time helpers (the calc compilers
+`FUN_00611bd0` / `FUN_00611c70` and their buffer `FUN_006118b0`, the States
+masks and lists, the compile flag and the .bin read, the treasure-class
+builders, AnimData.d2's reader). These
 have a step d2d does the same, cited where it does it:
 
 | game.exe | What d2d does the same | d2d |

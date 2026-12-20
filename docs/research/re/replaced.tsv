@@ -76,6 +76,7 @@ address	replacement	doc
 0040b380	d2d's own error reporting, allocator and logging (no Windows error box, no pool list)	exceptions.md
 0040b3c0	d2d's own error reporting, allocator and logging (no Windows error box, no pool list)	exceptions.md
 0040b480	d2d's own error reporting, allocator and logging (no Windows error box, no pool list)	state-memory.md
+0040b4b0	d2d's own error reporting, allocator and logging (no Windows error box, no pool list)	datatbls.md
 0040b600	d2d's crash reports are Sentry's (off unless turned on)	exceptions.md
 0040b660	d2d's crash reports are Sentry's (off unless turned on)	exceptions.md
 0040b690	d2d's crash reports are Sentry's (off unless turned on)	exceptions.md
@@ -491,14 +492,24 @@ address	replacement	doc
 006107d0	d2d has no second object clear of this shape	unnamed-frontier.md `stpl_object_clear_b`
 00610800	d2d has no second flagged delete of this shape	unnamed-frontier.md `stpl_delete_flagged_b`
 00610840	d2d has no grow check of this hash table	unnamed-frontier.md `stpl_hash_grow_check`
+006118b0	d2d reads the tables into its own containers (components/txt, gamedata_load): no loader to match	datatbls.md "Where d2d does the same"
+00611bd0	d2d reads the tables into its own containers (components/txt, gamedata_load): no loader to match	datatbls.md "Where d2d does the same"
+00611c70	d2d reads the tables into its own containers (components/txt, gamedata_load): no loader to match	datatbls.md "Where d2d does the same"
+00611d60	d2d reads the tables into its own containers (components/txt, gamedata_load): no loader to match	datatbls.md "Where d2d does the same"
+00611e60	d2d reads the tables into its own containers (components/txt, gamedata_load): no loader to match	datatbls.md "Where d2d does the same"
+00612280	d2d reads the tables into its own containers (components/txt, gamedata_load): no loader to match	datatbls.md "Where d2d does the same"
+006125a0	d2d reads the tables into its own containers (components/txt, gamedata_load): no loader to match	datatbls.md "Where d2d does the same"
 006125c0	d2d reads the tables into its own containers (components/txt, gamedata_load): no free to match	datatbls.md "Where d2d does the same"
+00612600	d2d reads the tables into its own containers (components/txt, gamedata_load): no loader to match	datatbls.md "Where d2d does the same"
 00612ea0	d2d reads the tables into its own containers (components/txt, gamedata_load): no free to match	datatbls.md "Where d2d does the same"
+00613260	d2d reads the tables into its own containers (components/txt, gamedata_load): no loader to match	datatbls.md "Where d2d does the same"
 00613d30	d2d reads the tables into its own containers (components/txt, gamedata_load): no loader to match	datatbls.md "Where d2d does the same"
 00613e90	d2d reads the tables into its own containers (components/txt, gamedata_load): no free to match	datatbls.md "Where d2d does the same"
 00617c30	d2d reads the tables into its own containers (components/txt, gamedata_load): no free to match	datatbls.md "Where d2d does the same"
 00617d90	d2d reads the tables into its own containers (components/txt, gamedata_load): no loader to match	datatbls.md "Where d2d does the same"
 00618c90	d2d reads the tables into its own containers (components/txt, gamedata_load): no free to match	datatbls.md "Where d2d does the same"
 00618d90	d2d reads the tables into its own containers (components/txt, gamedata_load): no loader to match	datatbls.md "Where d2d does the same"
+00619140	d2d reads the tables into its own containers (components/txt, gamedata_load): no free to match	datatbls.md "Where d2d does the same"
 0061b540	d2d has no second thunk of this target	unnamed-frontier.md `call_61b4f0_b`
 0061bec0	d2d holds game state in C++ containers that free themselves (no pool to allocate from or free to)	state-memory.md
 0061dc60	d2d holds game state in C++ containers that free themselves (no pool to allocate from or free to)	state-memory.md
@@ -511,6 +522,7 @@ address	replacement	doc
 0061f300	d2d reads the tables into its own containers (components/txt, gamedata_load): no free to match	datatbls.md "Where d2d does the same"
 0061f380	d2d reads the tables into its own containers (components/txt, gamedata_load): no loader to match	datatbls.md "Where d2d does the same"
 0061f480	d2d reads the tables into its own containers (components/txt, gamedata_load): no free to match	datatbls.md "Where d2d does the same"
+0061f500	d2d reads the tables into its own containers (components/txt, gamedata_load): no loader to match	datatbls.md "Where d2d does the same"
 0061f9c0	d2d reads the tables into its own containers (components/txt, gamedata_load): no free to match	datatbls.md "Where d2d does the same"
 0061fbf0	d2d reads the tables into its own containers (components/txt, gamedata_load): no free to match	datatbls.md "Where d2d does the same"
 006200d0	d2d reads the tables into its own containers (components/txt, gamedata_load): no free to match	datatbls.md "Where d2d does the same"
@@ -564,6 +576,7 @@ address	replacement	doc
 00638c80	d2d reads the tables into its own containers (components/txt, gamedata_load): no free to match	datatbls.md "Where d2d does the same"
 00638d80	d2d reads the tables into its own containers (components/txt, gamedata_load): no loader to match	datatbls.md "Where d2d does the same"
 006393e0	d2d reads the tables into its own containers (components/txt, gamedata_load): no free to match	datatbls.md "Where d2d does the same"
+00639420	d2d reads the tables into its own containers (components/txt, gamedata_load): no loader to match	datatbls.md "Where d2d does the same"
 00639c90	d2d reads the tables into its own containers (components/txt, gamedata_load): no free to match	datatbls.md "Where d2d does the same"
 00639cb0	d2d reads the tables into its own containers (components/txt, gamedata_load): no free to match	datatbls.md "Where d2d does the same"
 00640ee0	d2d holds game state in C++ containers that free themselves (no pool to allocate from or free to)	state-memory.md
@@ -572,6 +585,10 @@ address	replacement	doc
 0064a100	d2d holds game state in C++ containers that free themselves (no pool to allocate from or free to)	state-memory.md
 0064a150	d2d holds game state in C++ containers that free themselves (no pool to allocate from or free to)	state-memory.md
 00653e20	d2d reads the tables into its own containers (components/txt, gamedata_load): no free to match	datatbls.md "Where d2d does the same"
+00654010	d2d reads the tables into its own containers (components/txt, gamedata_load): no loader to match	datatbls.md "Where d2d does the same"
+00654080	d2d reads the tables into its own containers (components/txt, gamedata_load): no loader to match	datatbls.md "Where d2d does the same"
+006540c0	d2d reads the tables into its own containers (components/txt, gamedata_load): no loader to match	datatbls.md "Where d2d does the same"
+00654410	d2d reads the tables into its own containers (components/txt, gamedata_load): no loader to match	datatbls.md "Where d2d does the same"
 00654d50	d2d reads the tables into its own containers (components/txt, gamedata_load): no free to match	datatbls.md "Where d2d does the same"
 00654f20	d2d reads the tables into its own containers (components/txt, gamedata_load): no loader to match	datatbls.md "Where d2d does the same"
 00654fc0	d2d reads the tables into its own containers (components/txt, gamedata_load): no free to match	datatbls.md "Where d2d does the same"
@@ -611,6 +628,7 @@ address	replacement	doc
 0066a4b0	d2d reads the tables into its own containers (components/txt, gamedata_load): no free to match	datatbls.md "Where d2d does the same"
 0066a500	d2d reads the tables into its own containers (components/txt, gamedata_load): no free to match	datatbls.md "Where d2d does the same"
 0066a540	d2d reads the tables into its own containers (components/txt, gamedata_load): no free to match	datatbls.md "Where d2d does the same"
+0066a770	d2d reads the tables into its own containers (components/txt, gamedata_load): no loader to match	datatbls.md "Where d2d does the same"
 0066a830	d2d reads the tables into its own containers (components/txt, gamedata_load): no free to match	datatbls.md "Where d2d does the same"
 0066eea0	d2d holds game state in C++ containers that free themselves (no pool to allocate from or free to)	state-memory.md
 0066eee0	BuiltRoom::tiles, a vector	drlg.md "Room tiles (RoomTile.cpp)"
