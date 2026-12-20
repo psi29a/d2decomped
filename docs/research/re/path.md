@@ -127,9 +127,7 @@ their status):
   `fight/setup.cpp`), `FUN_00648a80` (a unit's room), `FUN_00649120`
   (`rules::chase_check`'s budget), `FUN_006491b0` (`netgame.cpp`'s follow
   re-path), `FUN_00648a30` (`rules/ai/pets.hpp`), `FUN_00648e30` /
-  `FUN_00648ea0` (a critter's walk command, `ambient.cpp`),
-  `FUN_00648750` / `FUN_00648770` (the client's path sync,
-  `unit_filing.hpp`), `FUN_00648bf0` / `FUN_00648bb0` (`FUN_00553490`'s
+  `FUN_00648ea0` (a critter's walk command, `ambient.cpp`), `FUN_00648bf0` / `FUN_00648bb0` (`FUN_00553490`'s
   target check, `strike.cpp`);
 - drawing: `FUN_006489c0` / `FUN_006489d0` (a unit's screen point,
   `ingame.cpp`).
@@ -145,6 +143,10 @@ Left as oracle-only, and why:
   callers' stops (the server's click handler `FUN_00548b00`, town and act 5
   thinks and quests, the client's `FUN_00461dc0` / `FUN_004aff60` /
   `FUN_004b6dd0`) are d2d's `path.clear()` with `walking = false`.
+- The client's path sync: `FUN_00648750` / `FUN_00648770`. `FUN_00465070`
+  copies the server path's flag 0x20 to the client's each frame. A d2d
+  client draws the World's own units, so it has no second path to sync
+  (`UnitFiling` keeps only the room lists' order).
 - The unit getters' and setters' path arms: `FUN_00648940` /
   `FUN_00648970` (from `FUN_006203b0` / `FUN_00620410`), `FUN_00648a90`
   (from `FUN_00620b50`), `FUN_00648b30` (from `FUN_00620f50`). Those

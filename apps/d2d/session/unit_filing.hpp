@@ -15,7 +15,7 @@ namespace d2d::client {
 // alone, as the server made it; a room coming into play (FUN_00537b50 -> FUN_0053a8e0) sends its
 // units from the server room's head, newest first, so the client lists those oldest first. Each
 // frame FUN_00465aa0's sync (FUN_00465070, a single-player client) gives every player, then
-// every monster, the server's path (its flag 0x20 too: FUN_00648770 -> FUN_00648750); one whose subtile left its room goes to the new room's head
+// every monster, the server's path; one whose subtile left its room goes to the new room's head
 // (FUN_00650c20 -> FUN_0064fb90 -> FUN_0064fad0) in the tables' walk: bucket id & 0x7f from 0
 // up, each chain highest id first (FUN_00463c90, FUN_00463a50). `stamps`: the head is the highest.
 struct UnitFiling {
