@@ -1,10 +1,12 @@
 address	replacement	doc
+00401070	d2d's crash reports are Sentry's (off unless turned on)	crash-report.md
 004010d0	d2d's crash reports are Sentry's (off unless turned on)	crash-report.md
 00401100	d2d's crash reports are Sentry's (off unless turned on)	crash-report.md
 004011f0	d2d's crash reports are Sentry's (off unless turned on)	crash-report.md
 00401210	d2d's crash reports are Sentry's (off unless turned on)	crash-report.md
 00401220	d2d's crash reports are Sentry's (off unless turned on)	crash-report.md
 00401380	d2d's crash reports are Sentry's (off unless turned on)	crash-report.md
+00401740	d2d's own error reporting, allocator and logging (no Windows error box, no pool list)	runtime-support.md
 00401790	d2d's crash reports are Sentry's (off unless turned on)	crash-report.md
 00401a60	d2d's crash reports are Sentry's (off unless turned on)	crash-report.md
 00401f10	d2d's crash reports are Sentry's (off unless turned on)	crash-report.md
@@ -134,6 +136,7 @@ address	replacement	doc
 0040f8a0	d2d logs through d2d::log to its own d2d.log	log-manager.md "Fog's log files (`Src/LogManager.cpp`) and the CPU lines"
 0040f960	d2d logs through `d2d::log`	unnamed-frontier.md `log_shutdown`
 0040f970	d2d logs through d2d::log to its own d2d.log	log-manager.md "Old logs"
+0040faa0	d2d logs through d2d::log to its own d2d.log	log-manager.md
 0040fbb0	d2d logs through d2d::log to its own d2d.log	log-manager.md "The message list"
 0040fd00	d2d logs through d2d::log to its own d2d.log	log-manager.md "The message list"
 0040fd90	d2d logs through d2d::log to its own d2d.log	log-manager.md "The message list"
@@ -175,18 +178,22 @@ address	replacement	doc
 004157c0	d2d reads the MPQs through StormLib (components/mpq)	storm-file.md "Reached code"
 004158e0	d2d reads the MPQs through StormLib (components/mpq)	storm-file.md "Reached code"
 00415950	d2d reads the MPQs through StormLib (components/mpq)	storm-file.md
+00415960	d2d reads the MPQs through StormLib (components/mpq)	storm-file.md
 00415b90	d2d reads the MPQs through StormLib (components/mpq)	storm-file.md "Reached code"
 00415bb0	d2d reads the MPQs through StormLib (components/mpq)	storm-file.md
 00415ee0	d2d reads the MPQs through StormLib (components/mpq)	storm-file.md "Reached code"
 00416230	d2d reads the MPQs through StormLib (components/mpq)	storm-file.md
 00416370	d2d reads the MPQs through StormLib (components/mpq)	storm-file.md
+004164a0	d2d reads the MPQs through StormLib (components/mpq)	storm-file.md
 004164b0	d2d reads the MPQs through StormLib (components/mpq)	storm-file.md
+00416570	d2d reads the MPQs through StormLib (components/mpq)	storm-file.md
 004165a0	d2d reads the MPQs through StormLib (components/mpq)	storm-file.md
 00416710	d2d reads the MPQs through StormLib (components/mpq)	storm-file.md
 00416ad0	d2d reads the MPQs through StormLib (components/mpq)	storm-file.md "Reached code"
 00416fb0	d2d reads the MPQs through StormLib (components/mpq)	storm-file.md "Reached code"
 00417040	d2d reads the MPQs through StormLib (components/mpq)	storm-file.md "What the oracle runs, and what it scripts"
 004172f0	d2d reads the MPQs through StormLib (components/mpq)	storm-file.md "Reached code"
+00417b80	d2d reads the MPQs through StormLib (components/mpq)	storm-file.md
 00417d80	d2d reads the MPQs through StormLib (components/mpq)	storm-file.md
 00418140	d2d's sounds come from StormLib reads	source-frontier.md `sfile_handle_info`
 00418900	d2d reads the MPQs through StormLib (components/mpq)	storm-file.md
@@ -211,22 +218,33 @@ address	replacement	doc
 0041a300	d2d reads the MPQs through StormLib (components/mpq)	storm-file.md "More SFILE.CPP code, read from the decompile and the assembly"
 0041a450	d2d reads the MPQs through StormLib (components/mpq)	storm-file.md "Reached code"
 0041a550	d2d reads the MPQs through StormLib (components/mpq)	storm-file.md "More SFILE.CPP code, read from the decompile and the assembly"
+0041a8f0	d2d reads the MPQs through StormLib (components/mpq)	storm-file.md
 0041a930	Storm	frontier-ring.md `sfile_close_checked`
 0041a990	d2d reads the MPQs through StormLib (components/mpq)	storm-file.md
+0041aa80	d2d reads the MPQs through StormLib (components/mpq)	storm-file.md
 0041aad0	d2d reads the MPQs through StormLib (components/mpq)	storm-file.md
+0041b0b0	d2d reads the MPQs through StormLib (components/mpq)	storm-file.md
+0041b210	d2d reads the MPQs through StormLib (components/mpq)	storm-file.md
 0041b280	d2d reads the MPQs through StormLib (components/mpq)	storm-file.md
+0041b680	d2d reads the MPQs through StormLib (components/mpq)	storm-file.md
 0041b6b0	d2d reads the MPQs through StormLib (components/mpq)	storm-file.md
 0041ba60	StormLib	source-frontier.md `sfile_open_plain`
 0041c140	d2d reads the MPQs through StormLib (components/mpq)	storm-file.md
 0041c1a0	d2d reads the MPQs through StormLib (components/mpq)	storm-file.md
 0041c1e0	d2d reads the MPQs through StormLib (components/mpq)	storm-file.md
+0041c1f0	d2d reads the MPQs through StormLib (components/mpq)	storm-file.md
+0041c2f0	d2d reads the MPQs through StormLib (components/mpq)	storm-file.md
 0041c360	d2d reads the MPQs through StormLib (components/mpq)	storm-file.md
 0041c430	d2d's own error reporting, allocator and logging (no Windows error box, no pool list)	storm-file.md
 0041caf0	d2d's own error reporting, allocator and logging (no Windows error box, no pool list)	storm-file.md
 0041d200	the standard library	source-frontier.md `mem_compare`
+0041d2e0	d2d reads the MPQs through StormLib (components/mpq)	storm-file.md
+0041d330	d2d reads the MPQs through StormLib (components/mpq)	storm-file.md
 0041d3b0	d2d reads the MPQs through StormLib (components/mpq)	storm-file.md
 0041d410	d2d reads the MPQs through StormLib (components/mpq)	storm-file.md
 0041d420	d2d reads the MPQs through StormLib (components/mpq)	storm-file.md
+0041d4d0	d2d reads the MPQs through StormLib (components/mpq)	storm-file.md
+0041d530	d2d reads the MPQs through StormLib (components/mpq)	storm-file.md
 0041d6d0	d2d reads the MPQs through StormLib (components/mpq)	storm-file.md
 0041d810	d2d reads the MPQs through StormLib (components/mpq)	storm-file.md
 0041dce0	d2d reads the MPQs through StormLib (components/mpq)	storm-file.md
@@ -249,6 +267,7 @@ address	replacement	doc
 0041fd40	d2d logs through `d2d::log`	source-frontier.md `slog_open`
 00420120	d2d logs through `d2d::log`	source-frontier.md `slog_add_indent`
 00420190	d2d logs through `d2d::log`	source-frontier.md `slog_printf`
+00420310	d2d reads the MPQs through StormLib (components/mpq)	storm-file.md
 004208e0	d2d's front end reads SDL events itself (apps/d2d/frontend)	storm-file.md
 00420970	d2d's front end reads SDL events itself (apps/d2d/frontend)	storm-file.md
 004209e0	d2d's front end reads SDL events itself (apps/d2d/frontend)	storm-file.md
@@ -264,6 +283,10 @@ address	replacement	doc
 00426420	d2d's front end reads SDL events itself (apps/d2d/frontend)	storm-file.md
 0042644a	d2d's front end reads SDL events itself (apps/d2d/frontend)	storm-file.md
 00451330	d2d reads its strings from the MPQ tables and loads no DLL	game-frontier.md `lng_dll_load`
+00451400	d2d's front end reads SDL events itself (apps/d2d/frontend)	game-frontier.md
+00451450	d2d's front end reads SDL events itself (apps/d2d/frontend)	game-frontier.md
+004514b0	d2d's front end reads SDL events itself (apps/d2d/frontend)	game-frontier.md
+00451990	d2d's front end reads SDL events itself (apps/d2d/frontend)	game-frontier.md
 00451b30	SDL owns the window	frontier-ring.md `game_wndproc`
 00451d10	d2d has no Win32 window controls	unnamed-frontier.md `window_control_send`
 004545c0	d2d has no Win32 window controls	ui-module-frontier.md `npc_dialog_window_flag`
@@ -279,6 +302,7 @@ address	replacement	doc
 00478a50	d2d holds game state in C++ containers that free themselves (no pool to allocate from or free to)	state-memory.md
 004797c0	d2d holds game state in C++ containers that free themselves (no pool to allocate from or free to)	state-memory.md
 0047dfd0	d2d's sprites are owned values	unnamed-frontier.md `gamemenu_cels_free`
+00481950	d2d reads the tables into its own containers (components/txt, gamedata_load): no loader to match	sound.md "Sounds.txt"
 00482260	d2d loads, caches and plays its sounds through SDL itself (apps/d2d/audio)	sound.md "Lifecycle and cache touch"
 00482370	d2d loads, caches and plays its sounds through SDL itself (apps/d2d/audio)	sound.md "Lifecycle and cache touch"
 004823e0	d2d loads, caches and plays its sounds through SDL itself (apps/d2d/audio)	sound.md "Lifecycle and cache touch"
@@ -306,7 +330,11 @@ address	replacement	doc
 004dc0c0	d2d holds game state in C++ containers that free themselves (no pool to allocate from or free to)	state-memory.md
 004e4130	the standard library	unnamed-frontier.md `sqrt_float`
 004e5a20	d2d assembles panel text in C++	source-detail-query-dispatch.md `detail_query_dispatch`
+004f52e0	d2d draws through its own renderer (docs/design/rendering.md)	video-drivers.md
+004f5610	d2d draws through its own renderer (docs/design/rendering.md)	video-drivers.md
 004f59f0	d2d draws the hand itself and hides or shows the OS cursor through SDL (`Window::show_cursor` / `hide_cursor`, window.hpp), by its own rules	client-frontier.md `os_cursor_hide`
+004f8dc0	d2d draws through its own renderer (docs/design/rendering.md)	video-drivers.md
+004f8f10	d2d draws through its own renderer (docs/design/rendering.md)	video-drivers.md
 004f9b60	d2d's front end reads SDL events itself (apps/d2d/frontend)	d2win-messages.md
 004f9bf0	d2d's front end reads SDL events itself (apps/d2d/frontend)	d2win-messages.md
 004f9c80	d2d's front end reads SDL events itself (apps/d2d/frontend)	d2win-messages.md
@@ -316,11 +344,13 @@ address	replacement	doc
 004fa340	d2d's front end reads SDL events itself (apps/d2d/frontend)	d2win-messages.md
 004fa4c0	d2d's front end reads SDL events itself (apps/d2d/frontend)	d2win-messages.md
 004fa4f0	d2d's front end reads SDL events itself (apps/d2d/frontend)	d2win-messages.md
+004fa520	d2d draws through its own renderer (docs/design/rendering.md)	video-drivers.md "Picking one (`FUN_00405c30`)"
 004fa6b0	d2d's front end reads SDL events itself (apps/d2d/frontend)	d2win-messages.md
 004fa760	d2d's front end reads SDL events itself (apps/d2d/frontend)	d2win-messages.md
 004fdd90	d2d has no edit box object; its name check takes the typed name as an argument (components/d2s/character_name.hpp)	src-frontier.md `editbox_text`
 005011f0	d2d's front end reads SDL events itself and has no D2Win control callbacks	d2win-key-trigger.md `control6_key_trigger`
 005028a0	d2d's strings own their memory	src-frontier.md `text_list_free`
+00503250	d2d keeps its decoded sprites, COFs and tiles in its own maps (apps/d2d/scene.hpp, components/drlg/tile_pick.hpp)	src-frontier.md "The sprite cache, tile getters and the DC6 row writers"
 00503340	d2d keeps its decoded sprites, COFs and tiles in its own maps (apps/d2d/scene.hpp, components/drlg/tile_pick.hpp)	src-frontier.md "The sprite cache, tile getters and the DC6 row writers"
 00503410	d2d keeps its decoded sprites, COFs and tiles in its own maps (apps/d2d/scene.hpp, components/drlg/tile_pick.hpp)	src-frontier.md "The sprite cache, tile getters and the DC6 row writers"
 00508970	d2d draws through its own renderer (docs/design/rendering.md)	video-drivers.md "Inside the Glide driver"
@@ -395,6 +425,7 @@ address	replacement	doc
 0050dc80	d2d draws through its own renderer (docs/design/rendering.md)	video-drivers.md "Inside the Glide driver"
 0050dca0	d2d draws through its own renderer (docs/design/rendering.md)	video-drivers.md "Inside the Glide driver"
 0050dcd0	d2d draws through its own renderer (docs/design/rendering.md)	video-drivers.md "Inside the Glide driver"
+0050dd30	d2d draws through its own renderer (docs/design/rendering.md)	video-drivers.md
 0050df10	d2d draws through its own renderer (docs/design/rendering.md)	video-drivers.md "Inside the Glide driver"
 0050df70	d2d draws through its own renderer (docs/design/rendering.md)	video-drivers.md "Inside the Glide driver"
 0050dfe0	d2d draws through its own renderer (docs/design/rendering.md)	video-drivers.md "Inside the Glide driver"
@@ -450,6 +481,7 @@ address	replacement	doc
 00511b80	d2d draws through its own renderer (docs/design/rendering.md)	video-drivers.md
 00511c20	d2d draws through its own renderer (docs/design/rendering.md)	video-drivers.md
 00511cd0	d2d draws through its own renderer (docs/design/rendering.md)	video-drivers.md
+00511df0	d2d draws through its own renderer (docs/design/rendering.md)	video-drivers.md
 00512430	d2d draws its debug text with its own font	source-dddebugfont-build.md `dd_debug_font_build`
 005125b0	d2d draws through its own renderer (docs/design/rendering.md)	video-drivers.md
 005125e0	d2d draws through its own renderer (docs/design/rendering.md)	video-drivers.md
@@ -459,7 +491,13 @@ address	replacement	doc
 00513400	d2d draws through its own renderer (docs/design/rendering.md)	video-drivers.md
 005136f0	d2d draws through its own renderer (docs/design/rendering.md)	video-drivers.md
 005137e0	d2d draws through its own renderer (docs/design/rendering.md)	video-drivers.md
+00513af0	d2d loads, caches and plays its sounds through SDL itself (apps/d2d/audio)	src-frontier.md "D2Win scroll bars, the video error log, the sound layer"
+00513bc0	d2d loads, caches and plays its sounds through SDL itself (apps/d2d/audio)	src-frontier.md "D2Win scroll bars, the video error log, the sound layer"
 00513ed0	d2d has no DirectSound driver	src-frontier.md `ds_error_tag`
+00514060	d2d loads, caches and plays its sounds through SDL itself (apps/d2d/audio)	src-frontier.md "D2Win scroll bars, the video error log, the sound layer"
+005140d0	d2d loads, caches and plays its sounds through SDL itself (apps/d2d/audio)	src-frontier.md "D2Win scroll bars, the video error log, the sound layer"
+00514780	d2d loads, caches and plays its sounds through SDL itself (apps/d2d/audio)	src-frontier.md "D2Win scroll bars, the video error log, the sound layer"
+005147b0	d2d loads, caches and plays its sounds through SDL itself (apps/d2d/audio)	src-frontier.md "D2Win scroll bars, the video error log, the sound layer"
 00515180	d2d streams through OpenAL	src-frontier.md `sample_stream_fill`
 00515300	d2d streams through OpenAL	src-frontier.md `buffer_zero`
 00515530	d2d loads, caches and plays its sounds through SDL itself (apps/d2d/audio)	src-frontier.md "D2Win scroll bars, the video error log, the sound layer"
@@ -480,6 +518,7 @@ address	replacement	doc
 00515fd0	d2d streams through OpenAL	src-frontier.md `sample_restore`
 00516070	d2d loads, caches and plays its sounds through SDL itself (apps/d2d/audio)	src-frontier.md "D2Win scroll bars, the video error log, the sound layer"
 00516510	d2d loads, caches and plays its sounds through SDL itself (apps/d2d/audio)	src-frontier.md "D2Win scroll bars, the video error log, the sound layer"
+005166d0	d2d loads, caches and plays its sounds through SDL itself (apps/d2d/audio)	src-frontier.md "D2Win scroll bars, the video error log, the sound layer"
 00516760	d2d loads, caches and plays its sounds through SDL itself (apps/d2d/audio)	src-frontier.md "D2Win scroll bars, the video error log, the sound layer"
 00516eab	StormLib	src-frontier.md `file_open_error_name`
 00516f14	StormLib	src-frontier.md `file_seek_checked`
@@ -549,6 +588,7 @@ address	replacement	doc
 006000b0	d2d keeps its decoded sprites, COFs and tiles in its own maps (apps/d2d/scene.hpp, components/drlg/tile_pick.hpp)	src-frontier.md "The sprite cache, tile getters and the DC6 row writers"
 006004e0	d2d keeps its decoded sprites, COFs and tiles in its own maps (apps/d2d/scene.hpp, components/drlg/tile_pick.hpp)	src-frontier.md "The sprite cache, tile getters and the DC6 row writers"
 00600710	d2d keeps its decoded sprites, COFs and tiles in its own maps (apps/d2d/scene.hpp, components/drlg/tile_pick.hpp)	src-frontier.md "The sprite cache, tile getters and the DC6 row writers"
+00604a30	d2d draws through its own renderer (docs/design/rendering.md)	video-drivers.md
 00604a40	d2d reads the tables into its own containers (components/txt, gamedata_load): no loader to match	datatbls.md
 00606d10	d2d decodes the whole frame (`decode_rle`, components/dc6/dc6.hpp) and skips no rows	src-frontier.md `dc6_skip_rows`
 00609020	d2d keeps its decoded sprites, COFs and tiles in its own maps (apps/d2d/scene.hpp, components/drlg/tile_pick.hpp)	src-frontier.md "The sprite cache, tile getters and the DC6 row writers"
@@ -559,10 +599,14 @@ address	replacement	doc
 00609380	d2d keeps its decoded sprites, COFs and tiles in its own maps (apps/d2d/scene.hpp, components/drlg/tile_pick.hpp)	src-frontier.md "The sprite cache, tile getters and the DC6 row writers"
 006093e0	d2d keeps its decoded sprites, COFs and tiles in its own maps (apps/d2d/scene.hpp, components/drlg/tile_pick.hpp)	src-frontier.md "The sprite cache, tile getters and the DC6 row writers"
 00609420	d2d keeps its decoded sprites, COFs and tiles in its own maps (apps/d2d/scene.hpp, components/drlg/tile_pick.hpp)	src-frontier.md "The sprite cache, tile getters and the DC6 row writers"
+0060a9d0	d2d keeps its decoded sprites, COFs and tiles in its own maps (apps/d2d/scene.hpp, components/drlg/tile_pick.hpp)	src-frontier.md "The sprite cache, tile getters and the DC6 row writers"
 0060aaf0	d2d keeps its decoded sprites, COFs and tiles in its own maps (apps/d2d/scene.hpp, components/drlg/tile_pick.hpp)	src-frontier.md "The sprite cache, tile getters and the DC6 row writers"
+0060ab10	d2d keeps its decoded sprites, COFs and tiles in its own maps (apps/d2d/scene.hpp, components/drlg/tile_pick.hpp)	src-frontier.md "The sprite cache, tile getters and the DC6 row writers"
+0060ab80	d2d keeps its decoded sprites, COFs and tiles in its own maps (apps/d2d/scene.hpp, components/drlg/tile_pick.hpp)	src-frontier.md "The sprite cache, tile getters and the DC6 row writers"
 0060ac60	d2d keeps its decoded sprites, COFs and tiles in its own maps (apps/d2d/scene.hpp, components/drlg/tile_pick.hpp)	src-frontier.md "The sprite cache, tile getters and the DC6 row writers"
 0060aee0	d2d keeps its decoded sprites, COFs and tiles in its own maps (apps/d2d/scene.hpp, components/drlg/tile_pick.hpp)	src-frontier.md "The sprite cache, tile getters and the DC6 row writers"
 0060b0b0	d2d keeps its decoded sprites, COFs and tiles in its own maps (apps/d2d/scene.hpp, components/drlg/tile_pick.hpp)	src-frontier.md "The sprite cache, tile getters and the DC6 row writers"
+0060cd50	d2d keeps its decoded sprites, COFs and tiles in its own maps (apps/d2d/scene.hpp, components/drlg/tile_pick.hpp)	src-frontier.md "The sprite cache, tile getters and the DC6 row writers"
 0060cd70	d2d keeps its decoded sprites, COFs and tiles in its own maps (apps/d2d/scene.hpp, components/drlg/tile_pick.hpp)	src-frontier.md "The sprite cache, tile getters and the DC6 row writers"
 0060cdb0	d2d keeps its decoded sprites, COFs and tiles in its own maps (apps/d2d/scene.hpp, components/drlg/tile_pick.hpp)	src-frontier.md "The sprite cache, tile getters and the DC6 row writers"
 0060ce00	d2d keeps its decoded sprites, COFs and tiles in its own maps (apps/d2d/scene.hpp, components/drlg/tile_pick.hpp)	src-frontier.md "The sprite cache, tile getters and the DC6 row writers"
@@ -598,6 +642,7 @@ address	replacement	doc
 0061b540	d2d has no second thunk of this target	unnamed-frontier.md `call_61b4f0_b`
 0061bec0	d2d holds game state in C++ containers that free themselves (no pool to allocate from or free to)	state-memory.md
 0061dc60	d2d holds game state in C++ containers that free themselves (no pool to allocate from or free to)	state-memory.md
+0061dd00	d2d reads the tables into its own containers (components/txt, gamedata_load): no loader to match	datatbls.md
 0061de00	d2d reads the tables into its own containers (components/txt, gamedata_load): no loader to match	datatbls.md "Where d2d does the same"
 0061e440	d2d reads the tables into its own containers (components/txt, gamedata_load): no free to match	datatbls.md "Where d2d does the same"
 0061e520	d2d reads the tables into its own containers (components/txt, gamedata_load): no loader to match	datatbls.md "Where d2d does the same"
@@ -616,6 +661,7 @@ address	replacement	doc
 00622060	d2d holds game state in C++ containers that free themselves (no pool to allocate from or free to)	state-memory.md
 00623520	d2d holds game state in C++ containers that free themselves (no pool to allocate from or free to)	state-memory.md
 00623570	d2d holds game state in C++ containers that free themselves (no pool to allocate from or free to)	state-memory.md
+00624bd0	d2d keeps stats in plain arrays (d2s::Stats, an item's props, a monster's state slots): no stat list to sort, queue, push up, make or free	stats.md "Where d2d does the same"
 00624c80	d2d keeps stats in plain arrays (d2s::Stats, an item's props, a monster's state slots): no stat list to sort, queue, push up, make or free	stats.md "Where d2d does the same"
 00624d10	d2d keeps stats in plain arrays (d2s::Stats, an item's props, a monster's state slots): no stat list to sort, queue, push up, make or free	stats.md "Where d2d does the same"
 00624d90	d2d keeps stats in plain arrays (d2s::Stats, an item's props, a monster's state slots): no stat list to sort, queue, push up, make or free	stats.md "Where d2d does the same"
@@ -660,6 +706,7 @@ address	replacement	doc
 00638aa0	d2d reads the tables into its own containers (components/txt, gamedata_load): no loader to match	datatbls.md "Where d2d does the same"
 00638ae0	d2d reads the tables into its own containers (components/txt, gamedata_load): no loader to match	datatbls.md "Where d2d does the same"
 00638c80	d2d reads the tables into its own containers (components/txt, gamedata_load): no free to match	datatbls.md "Where d2d does the same"
+00638cd0	d2d reads the tables into its own containers (components/txt, gamedata_load): no loader to match	datatbls.md
 00638d80	d2d reads the tables into its own containers (components/txt, gamedata_load): no loader to match	datatbls.md "Where d2d does the same"
 006393e0	d2d reads the tables into its own containers (components/txt, gamedata_load): no free to match	datatbls.md "Where d2d does the same"
 00639420	d2d reads the tables into its own containers (components/txt, gamedata_load): no loader to match	datatbls.md "Where d2d does the same"
@@ -671,6 +718,7 @@ address	replacement	doc
 00640f20	d2d reads the tables into its own containers (components/txt, gamedata_load): no loader to match	objgroup-txt-load.md
 00641320	d2d reads the tables into its own containers (components/txt, gamedata_load): no loader to match	unnamed-frontier.md `shrines_txt_load`
 00641510	d2d holds game state in C++ containers that free themselves (no pool to allocate from or free to)	state-memory.md
+00643a60	d2d holds game state in C++ containers that free themselves (no pool to allocate from or free to)	state-memory.md
 0064a100	d2d holds game state in C++ containers that free themselves (no pool to allocate from or free to)	state-memory.md
 0064a150	d2d holds game state in C++ containers that free themselves (no pool to allocate from or free to)	state-memory.md
 00653e20	d2d reads the tables into its own containers (components/txt, gamedata_load): no free to match	datatbls.md "Where d2d does the same"
@@ -686,6 +734,7 @@ address	replacement	doc
 006562b0	d2d reads the tables into its own containers (components/txt, gamedata_load): no free to match	datatbls.md "Where d2d does the same"
 00656620	d2d reads the tables into its own containers (components/txt, gamedata_load): no loader to match	datatbls.md "Where d2d does the same"
 00656930	d2d reads the tables into its own containers (components/txt, gamedata_load): no loader to match	datatbls.md "Where d2d does the same"
+00658460	d2d reads the tables into its own containers (components/txt, gamedata_load): no loader to match	datatbls.md
 00658520	d2d reads the tables into its own containers (components/txt, gamedata_load): no loader to match	datatbls.md "Where d2d does the same"
 006586d0	d2d reads the tables into its own containers (components/txt, gamedata_load): no free to match	datatbls.md "Where d2d does the same"
 00658720	d2d reads the tables into its own containers (components/txt, gamedata_load): no loader to match	datatbls.md
@@ -707,6 +756,7 @@ address	replacement	doc
 0065b3c0	d2d reads the tables into its own containers (components/txt, gamedata_load): no free to match	datatbls.md "Where d2d does the same"
 0065b660	d2d reads the tables into its own containers (components/txt, gamedata_load): no loader to match	unnamed-frontier.md `inventory_txt_load`
 0065c130	d2d holds game state in C++ containers that free themselves (no pool to allocate from or free to)	state-memory.md
+0065c490	d2d holds game state in C++ containers that free themselves (no pool to allocate from or free to)	state-memory.md
 00660290	d2d reads the tables into its own containers (components/txt, gamedata_load): no loader to match	unnamed-frontier.md `belts_txt_load`
 00660c60	d2d holds game state in C++ containers that free themselves (no pool to allocate from or free to)	state-memory.md
 00663210	d2d reads the tables into its own containers (components/txt, gamedata_load): no free to match	datatbls.md "Where d2d does the same"
@@ -715,11 +765,13 @@ address	replacement	doc
 00664530	d2d holds game state in C++ containers that free themselves (no pool to allocate from or free to)	state-memory.md
 006649b0	d2d reads the tables into its own containers (components/txt, gamedata_load): no loader to match	unnamed-frontier.md `experience_loss_txt_load`
 00664af0	d2d holds game state in C++ containers that free themselves (no pool to allocate from or free to)	state-memory.md
+00664b10	d2d reads the tables into its own containers (components/txt, gamedata_load): no loader to match	unnamed-frontier.md `byte_first_index_table`
 00664b80	d2d reads the tables into its own containers (components/txt, gamedata_load): no loader to match	unnamed-frontier.md `chartemplate_txt_load`
 00665740	d2d holds game state in C++ containers that free themselves (no pool to allocate from or free to)	state-memory.md
 00665f40	d2d keeps its decoded sprites, COFs and tiles in its own maps (apps/d2d/scene.hpp, components/drlg/tile_pick.hpp)	src-frontier.md "The sprite cache, tile getters and the DC6 row writers"
 00666130	d2d holds game state in C++ containers that free themselves (no pool to allocate from or free to)	state-memory.md
 0066a1a0	d2d holds game state in C++ containers that free themselves (no pool to allocate from or free to)	state-memory.md
+0066a260	d2d holds game state in C++ containers that free themselves (no pool to allocate from or free to)	state-memory.md
 0066a420	d2d reads the tables into its own containers (components/txt, gamedata_load): no free to match	datatbls.md "Where d2d does the same"
 0066a4b0	d2d reads the tables into its own containers (components/txt, gamedata_load): no free to match	datatbls.md "Where d2d does the same"
 0066a500	d2d reads the tables into its own containers (components/txt, gamedata_load): no free to match	datatbls.md "Where d2d does the same"
@@ -728,6 +780,7 @@ address	replacement	doc
 0066a830	d2d reads the tables into its own containers (components/txt, gamedata_load): no free to match	datatbls.md "Where d2d does the same"
 0066eea0	d2d holds game state in C++ containers that free themselves (no pool to allocate from or free to)	state-memory.md
 0066eee0	BuiltRoom::tiles, a vector	drlg.md "Room tiles (RoomTile.cpp)"
+00670630	d2d holds game state in C++ containers that free themselves (no pool to allocate from or free to)	state-memory.md
 006b01b0	d2d reads the MPQs through StormLib (components/mpq)	storm-file.md "Reached code"
 006b0330	d2d reads the MPQs through StormLib (components/mpq)	storm-file.md "PKWARE implode and explode (`0x6b01b0..0x6b1290`)"
 006b0430	d2d reads the MPQs through StormLib (components/mpq)	storm-file.md "PKWARE implode and explode (`0x6b01b0..0x6b1290`)"
@@ -788,6 +841,7 @@ address	replacement	doc
 006b6d70	d2d draws through its own renderer (docs/design/rendering.md)	video-drivers.md "Inside the Direct3D driver"
 006b6ee0	d2d draws through its own renderer (docs/design/rendering.md)	video-drivers.md "Inside the Direct3D driver"
 006b7000	d2d draws through its own renderer (docs/design/rendering.md)	video-drivers.md "Inside the Direct3D driver"
+006b7110	d2d draws through its own renderer (docs/design/rendering.md)	video-drivers.md
 006b7250	d2d draws through its own renderer (docs/design/rendering.md)	video-drivers.md "Inside the Direct3D driver"
 006b72a0	d2d draws through its own renderer (docs/design/rendering.md)	video-drivers.md "Inside the Direct3D driver"
 006b7530	d2d draws through its own renderer (docs/design/rendering.md)	video-drivers.md "Inside the Direct3D driver"
@@ -861,6 +915,7 @@ address	replacement	doc
 006bb6b0	d2d draws through its own renderer (docs/design/rendering.md)	video-drivers.md "`Src/d3dTextureCache.cpp`, `Src/d3dSubtileCache.cpp`, `Src/d3dFloorCache.cpp`"
 006bb720	d2d draws through its own renderer (docs/design/rendering.md)	video-drivers.md "`Src/d3dTextureCache.cpp`, `Src/d3dSubtileCache.cpp`, `Src/d3dFloorCache.cpp`"
 006bb870	d2d draws through its own renderer (docs/design/rendering.md)	video-drivers.md "Direct3D's debug text, rectangles and tiles"
+006bba00	d2d draws through its own renderer (docs/design/rendering.md)	video-drivers.md
 006bbb90	d2d draws through its own renderer (docs/design/rendering.md)	video-drivers.md "Inside the Direct3D driver"
 006bbbf0	d2d draws through its own renderer (docs/design/rendering.md)	video-drivers.md "Inside the Direct3D driver"
 006bbce0	d2d draws through its own renderer (docs/design/rendering.md)	video-drivers.md "Inside the Direct3D driver"
@@ -873,6 +928,16 @@ address	replacement	doc
 006bd490	d2d reads the .txt tables itself (components/txt)	excel.md
 006bd500	d2d reads the .txt tables itself (components/txt)	excel.md
 006bd640	d2d reads the .txt tables itself (components/txt)	excel.md
+006c50d0	d2d draws through its own renderer (docs/design/rendering.md)	source-frontier.md
+006c5150	d2d draws through its own renderer (docs/design/rendering.md)	source-frontier.md
+006c5210	d2d draws through its own renderer (docs/design/rendering.md)	source-frontier.md
+006c5730	d2d draws through its own renderer (docs/design/rendering.md)	source-frontier.md
+006c59c0	d2d draws through its own renderer (docs/design/rendering.md)	source-frontier.md
+006c5cf0	d2d draws through its own renderer (docs/design/rendering.md)	source-frontier.md
+006c5f40	d2d draws through its own renderer (docs/design/rendering.md)	source-frontier.md
+006c60f0	d2d draws through its own renderer (docs/design/rendering.md)	source-frontier.md
+006c6990	d2d draws through its own renderer (docs/design/rendering.md)	source-frontier.md
+006c6a80	d2d draws through its own renderer (docs/design/rendering.md)	source-frontier.md
 006c7b00	d2d draws through its own renderer (docs/design/rendering.md)	video-drivers.md
 006c7c10	d2d draws through its own renderer (docs/design/rendering.md)	video-drivers.md
 006c7d30	d2d draws through its own renderer (docs/design/rendering.md)	video-drivers.md
