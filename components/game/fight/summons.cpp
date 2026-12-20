@@ -325,7 +325,9 @@ auto Fight::summon_one(const d2d::rules::Skill& skill, int type, int lvl, const 
         auto& monster = pet.monster;
         monster.type = type;
         monster.npc = game_data->mon_npc[std::size_t(type)];
-        monster.unit.shape = monster.npc.shape.owned();   // a pet: +0xc4 bit 31 (FUN_0056d8d0)
+        // A pet: +0xc4 bit 31 (FUN_0056d8d0). Revive's corpse takes it once
+        // it's the player's: FUN_005c56c0 -> FUN_00649ca0 -> FUN_00648580.
+        monster.unit.shape = monster.npc.shape.owned();
         const auto& type_info = game_data->monsters.types[std::size_t(type)];
         monster.difficulty = std::clamp(actor->character.header.active_difficulty(), 0, 2);
         monster.row_align = type_info.align; monster.classic = !game_expansion;   // a revived one swings as a classic game's (summons are Align 1)

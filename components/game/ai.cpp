@@ -1890,8 +1890,8 @@ bool think(const GameData& game_data, const Level& level, Monster& monster, std:
             ai_toggle(game_data, monster, effect.id);
             if (effect.value) monster.ai_state3 = kept;
         }
-        // The Vulture's take-off (FUN_005f2eb0) and landing (FUN_005f2fc0:
-        // at the free spot nearest, FUN_00554ea0; pattern 1, mask 0x3c01).
+        // The Vulture's take-off (FUN_005f2eb0: pattern 5, FUN_00649190) and landing (FUN_005f2fc0:
+        // at the free spot nearest, FUN_00554ea0; pattern 1 by FUN_00649190, mask 0x3c01).
         if (effect.kind == d2d::rules::ThinkEffect::take_off) { monster.aloft = true; unit.shape.pattern = 5; unit.shape.mask = 0; }
         if (effect.kind == d2d::rules::ThinkEffect::land) {
             std::tie(unit.x, unit.y) = level.nearest_free(unit.x, unit.y);
@@ -2194,7 +2194,7 @@ bool think(const GameData& game_data, const Level& level, Monster& monster, std:
             // next (FUN_005da660).
             // The flight is a line: the takeoff (FUN_005d9f70) lays path type 9
             // (FUN_00679f70, table 0x6eb6d8: one point, the landing) with collision
-            // type and mask 0, so nothing blocks it; FUN_005d9d50's FUN_0064ea90 only
+            // type and mask 0 (FUN_00648c30, FUN_00648ce0), so nothing blocks it; FUN_005d9d50's FUN_0064ea90 only
             // stamps the landing spot (pattern 0x80) till it lands (FUN_005da120).
             // The takeoff's pace (FUN_005d9f70: FUN_00648690 gets MonStats Run (row +0x34)
             // << 8, 16.16 subtiles a frame): Run / 80 cells a frame, `Monster::leap_pace`.
@@ -2896,7 +2896,8 @@ bool monster_update(const GameData& game_data, const Level& level, Monster& mons
             } else if (skill("Resurrect") || skill("Resurrect2")) {           // srvdofunc 97 (FUN_005ccb10 / FUN_005cc960): the corpse back at full life
                 // FUN_005ccb10 resolves the corpse (FUN_00553540 != 0 -> flag 0x40,
                 // seq_once), re-checks usable corpse and FUN_0064d910(0x3c01), then calls
-                // FUN_005cc960: unit flags 0x4020000 (no experience, no drop), no state.
+                // FUN_005cc960: unit flags 0x4020000 (no experience, no drop), no state;
+                // its collision type 0x100 again (FUN_00648c30) and its width redone (FUN_00649ca0).
                 // FUN_005ccb10's overlay is srvoverlay (+0x4e), none for Resurrect and
                 // Resurrect2 (their healing is a castoverlay, the client's).
                 if (monster.skill_unit >= 0 && std::size_t(monster.skill_unit) < pack.size()) {

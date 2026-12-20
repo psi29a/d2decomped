@@ -631,8 +631,8 @@ auto World::cain_step(std::uint32_t now_ms, float /* elapsed: a step is a frame 
         const auto walk = [&](int x, int y) {
             unit.walking = set_off(*level, unit, cell(x), cell(y), false);
         };
-        // FUN_005a6520 -> FUN_00649f70(unit, 1): the corpse mark is a
-        // persistent grid bit, separate from the ordinary footprint NU
+        // FUN_005a6520 -> FUN_00649f70(unit, 1): the corpse mark (collision
+        // type 0x8000 at width 5, FUN_00648c30) is a persistent grid bit, separate from the ordinary footprint NU
         // puts back. Its only d2d reader is a door's 0x8000 blocker test.
         const auto death_start = [&] {
             cain_walk.lifeless = true;                              // FUN_00627260(unit, 6, 0, 0)
