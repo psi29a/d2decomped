@@ -1257,7 +1257,7 @@ auto World::apply(const Command& command, std::uint32_t now_ms) -> void {
             if (fight.sound_rng(2)) class_cue("not_in_town_1", now_ms);
             else class_cue("not_in_town_2", now_ms);
         } else if (skill && self_cast(*skill)) {                                            // Holy Shield: where the player stands
-            if (fight.cast(use_skill.skill, now_ms)) { actor->player.walking = false; actor->interact_npc = -1; }
+            if (fight.cast(use_skill.skill, now_ms, std::pair{ use_skill.x, use_skill.y })) { actor->player.walking = false; actor->interact_npc = -1; }
         } else if (skill && direct && (skill->srvdofunc == ServerDoFunction::kCharge || skill->srvdofunc == ServerDoFunction::kLeapAttack)) {
             if (actor->pmode >= 0 || (skill->srvdofunc == ServerDoFunction::kLeapAttack && level->unit_blocked(use_skill.x, use_skill.y))) return;
             actor->move_x = use_skill.x; actor->move_y = use_skill.y;

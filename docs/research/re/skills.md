@@ -889,6 +889,29 @@ does (`game::client_ask`, `test_client_ask`): skilldelay is the host's state
 runs from the local do (`client_skill_guard`), or for a cast at the ground, which plays no mode on the client, from its send to the SC mode's action frame plus min(delay, 12) (`Fight::ground_cast_guard`); startmana's state inferno is `Hero::burning`
 (`FUN_005c8e30`: 20 frames from the start, 6 past each later start while it is on: "Inferno's channel").
 
+### The start's line test (lineofsight, traced 2026-12-20)
+`FUN_0056f640` (the server start) tests the row's `lineofsight` byte
+(+0x18f, `0x56f6eb`) after its InTown test and before the start function
+and the cost. With the byte set and a target point (`FUN_0056d2c0`, `0x56f701`:
+the target unit's subtile from `FUN_00553540`, else the path's point
+`FUN_00648a00` / `FUN_00648a10`; 0 when either coordinate is 0, which skips
+the test), the byte picks a mask: 1 → 4, 2 → 0x1c09, 3 → 0x180, 4 → 0x804,
+5 → 0x805, any other returns 0. `FUN_00645950(x, y, caster, mask)`
+(`0x56f74b`) is `FUN_0064e260(room, {x, y}, {caster's subtile}, mask) == 0`:
+the room line walk from the point to the caster, both ends in, no sizes
+(monster-ai.md "Line of sight"; the walk isn't symmetric). A blocked line returns 0
+with no sound (the InTown refusal's `FUN_005809d0` is its own branch). The
+client's start `FUN_004c6140` runs the same test first (`0x4c617d..0x4c61e2`, its
+point from `FUN_004c52e0`). Stock 1.14d sets 4 (0x804: walls that stop missiles,
+and doors) on 48 rows: Inner Sight, Slow Missiles, the curses, the golems,
+Static Field, Fire Wall, Meteor, Blizzard, Hydra, the Druid's summons,
+Eruption, Volcano, Tornado and Armageddon, Fist of the Heavens, Psychic Hammer, the sentries and Shadow Warrior;
+none on a monster's row.
+Oracle: `tools/emu/skill_sight.py` runs `FUN_0056f640` on 600 cases
+(`tests/skill_sight_cases.inc`, `test_skill_sight`). d2d: `rules::start_sight_open`
+(start_sight.hpp), asked by `Fight::start_sight_open` in `cast_missile`,
+`cast_summon` and `cast` (`test_skill_sight_cast`).
+
 ### Item charges (traced 2026-10-28)
 - Stat 0xcc (204, item_charged_skill): param skill << 6 | level, value
   max << 8 | left.

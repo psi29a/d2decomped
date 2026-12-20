@@ -1260,7 +1260,8 @@ struct Fight {
     // A breath under way (do 95, FUN_005cc4e0 re-run): a flame at its target every calc3 frames till its end.
     void pet_breath(Pet& pet, std::uint32_t now_ms);
     // Holy Shield: the holyshield state for auralencalc ticks, its aurastats (toblock dm56) on the player.
-    bool cast(int skill, std::uint32_t now_ms);
+    // `point` is the command's (the start's line test), else the player's own spot.
+    bool cast(int skill, std::uint32_t now_ms, std::optional<std::pair<float, float>> point = std::nullopt);
     // A cast's cost: a charged entry's (Hero::charge, for that skill) is a charge and no mana, else the skill's
     // mana.
     [[nodiscard]] bool from_charges(int skill) const;
@@ -1280,6 +1281,9 @@ struct Fight {
     // The client's ask before a skill goes: status 1, 2 or 4 on a skill with AttackNoMana asks again for Attack
     // (0), which goes in its place, silently.
     int ask(int skill, std::uint32_t now_ms);
+    // The server start's line test (Skills.txt lineofsight): may the skill start at that point? A refusal pays
+    // nothing and plays no mode.
+    [[nodiscard]] bool start_sight_open(const d2d::rules::Skill& skill, float target_x, float target_y) const;
     // The end of the swing skill's do: its delay (Skills.txt `delay`, frames) above 0 puts the player in
     // skilldelay till now plus it.
     void start_delay(std::uint32_t now_ms);

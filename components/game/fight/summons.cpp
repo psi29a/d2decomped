@@ -76,6 +76,7 @@ auto Fight::cast_summon(int skill, float target_x, float target_y, std::uint32_t
         if (skill_row->target_corpse && corpse_near(target_x, target_y, skill_row->srvstfunc) < 0) return false;
         if (skill_row->srvdofunc == ServerDoFunction::kIronGolem && golem_ground_item(item) < 0) return false;   // start 20 (FUN_005c32a0)
         if (ask(skill, now_ms) != skill) return false;
+        if (!start_sight_open(*skill_row, target_x, target_y)) return false;   // lineofsight (FUN_0056f640), before the cost
         const int lvl = cast_level(skill);
         pay(*skill_row, lvl);
         actor->swing_skill = skill;
