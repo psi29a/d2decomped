@@ -73,6 +73,10 @@ address	replacement	doc
 0040a4c0	d2d reads synchronously	src-frontier.md `async_data_finish`
 0040a7f0	d2d reads synchronously	src-frontier.md `async_data_done`
 0040abe0	d2d's own error reporting, allocator and logging (no Windows error box, no pool list)	runtime-support.md
+0040b380	d2d's own error reporting, allocator and logging (no Windows error box, no pool list)	exceptions.md
+0040b3c0	d2d's own error reporting, allocator and logging (no Windows error box, no pool list)	exceptions.md
+0040b480	d2d's own error reporting, allocator and logging (no Windows error box, no pool list)	state-memory.md
+0040b600	d2d's crash reports are Sentry's (off unless turned on)	exceptions.md
 0040b660	d2d's crash reports are Sentry's (off unless turned on)	exceptions.md
 0040b690	d2d's crash reports are Sentry's (off unless turned on)	exceptions.md
 0040b920	d2d's crash reports are Sentry's (off unless turned on)	exceptions.md
@@ -84,16 +88,23 @@ address	replacement	doc
 0040c520	d2d's crash reports are Sentry's (off unless turned on)	exceptions.md
 0040cc10	d2d's crash reports are Sentry's (off unless turned on)	exceptions.md
 0040d290	d2d's crash reports are Sentry's (off unless turned on)	exceptions.md
+0040d540	d2d's crash reports are Sentry's (off unless turned on)	exceptions.md
+0040d5b0	d2d's crash reports are Sentry's (off unless turned on)	exceptions.md
+0040e250	d2d logs through d2d::log to its own d2d.log	log-manager.md "The CPU lines"
 0040e300	d2d logs through d2d::log to its own d2d.log	log-manager.md "The CPU lines"
 0040e850	d2d logs through d2d::log to its own d2d.log	log-manager.md "The CPU lines"
 0040e870	d2d logs through d2d::log to its own d2d.log	log-manager.md "The CPU lines"
 0040e960	d2d logs through d2d::log to its own d2d.log	log-manager.md "The CPU lines"
 0040e980	d2d logs through d2d::log to its own d2d.log	log-manager.md "The CPU lines"
 0040ea00	d2d logs through d2d::log to its own d2d.log	log-manager.md "The CPU lines"
+0040eb30	d2d logs through d2d::log to its own d2d.log	log-manager.md
+0040eb50	d2d logs through d2d::log to its own d2d.log	log-manager.md
+0040eb90	d2d logs through d2d::log to its own d2d.log	log-manager.md "The log files"
 0040ebd0	d2d logs through d2d::log to its own d2d.log	log-manager.md "The log files"
 0040ecc0	d2d logs through d2d::log to its own d2d.log	log-manager.md "The log files"
 0040ed40	d2d logs through d2d::log to its own d2d.log	log-manager.md "The log files"
 0040ede0	d2d logs through d2d::log to its own d2d.log	log-manager.md "The log files"
+0040f000	d2d logs through d2d::log to its own d2d.log	log-manager.md
 0040f070	d2d logs through d2d::log to its own d2d.log	log-manager.md "The log files"
 0040f350	d2d logs through d2d::log to its own d2d.log	log-manager.md "The log files"
 0040f3d0	d2d logs through d2d::log to its own d2d.log	log-manager.md "Old logs"
@@ -106,16 +117,26 @@ address	replacement	doc
 0040fbb0	d2d logs through d2d::log to its own d2d.log	log-manager.md "The message list"
 0040fd00	d2d logs through d2d::log to its own d2d.log	log-manager.md "The message list"
 0040fd90	d2d logs through d2d::log to its own d2d.log	log-manager.md "The message list"
+0040fed0	d2d logs through d2d::log to its own d2d.log	log-manager.md "The message list"
 0040ff40	d2d logs through d2d::log to its own d2d.log	log-manager.md "The message list"
 0040ffd0	d2d logs through d2d::log to its own d2d.log	log-manager.md "The message list"
+00410040	d2d's crash reports are Sentry's (off unless turned on)	exceptions.md
+004101c0	d2d logs through d2d::log to its own d2d.log	log-manager.md
+00410340	d2d logs through d2d::log to its own d2d.log	log-manager.md
 00410610	d2d logs through `d2d::log`	unnamed-frontier.md `log_printf`
 00410660	d2d logs through `d2d::log`	unnamed-frontier.md `log_printf_to`
+004106b0	d2d logs through d2d::log to its own d2d.log	runtime-support.md
+00410740	d2d logs through d2d::log to its own d2d.log	runtime-support.md
+004107a0	d2d logs through d2d::log to its own d2d.log	log-manager.md
 00411210	d2d reads its clock through `std::chrono`	unnamed-frontier.md `timer_scale_init`
+004113e0	d2d's crash reports are Sentry's (off unless turned on)	exceptions.md
+00411540	d2d's own error reporting, allocator and logging (no Windows error box, no pool list)	runtime-support.md "The out-of-memory report's numbers"
 00411710	Storm	unnamed-frontier.md `storm_handle_lock`
 00412650	d2d reads the MPQs through StormLib (components/mpq)	storm-file.md
 00413490	the standard library	unnamed-frontier.md `str_find_char`
 00413550	the standard library	unnamed-frontier.md `str_ncmp`
 00413a00	the standard library	unnamed-frontier.md `vsnprintf_cut`
+00413a40	d2d logs through d2d::log to its own d2d.log	runtime-support.md
 004141e0	the standard library	unnamed-frontier.md `str_upper`
 00414200	the standard library	unnamed-frontier.md `crt_call_6864e1`
 00414b00	d2d keeps settings in d2d.cfg	unnamed-frontier.md `reg_load_value`
