@@ -25,6 +25,7 @@
 #include <item_text.hpp>
 #include <language.hpp>
 #include <level_ids.hpp>
+#include <number_text.hpp>
 #include <object_ids.hpp>
 #include <palette.hpp>
 #include <quests.hpp>
@@ -312,7 +313,10 @@ void draw_char_panel(std::vector<std::uint8_t>& framebuffer, const Scene& scene,
             default: break;
         }
         if (value_def.id == d2d::d2s::kNextExperience && value < 0) continue;                // max level: blank
-        const auto txt = std::to_string(value);
+        // FUN_004a7d00: experience and the next level's through the unsigned
+        // comma formatter (FUN_00525350), the stat's dword.
+        const bool grouped = value_def.id == d2d::d2s::kExp || value_def.id == d2d::d2s::kNextExperience;
+        const auto txt = grouped ? d2d::tbl::format_uint_commas(static_cast<std::uint32_t>(value)) : std::to_string(value);
         const bool small_font = (fixed || value_def.id == d2d::d2s::kArmorClass) && (value > 999 || f16.measure(txt) >= value_def.right - value_def.left);
         text(small_font ? font8 : f16, value_def.left, value_def.right, value_def.y, txt, colour);
     }

@@ -334,6 +334,8 @@ The three number formatters were run in stock `Game.exe` 1.14d (SHA-256
   counts UTF-16 units; the routine reserves one slot beyond the output and its
   terminator. A capacity at or below 2 halts at `0x4ed`; an output that does
   not fit takes the decoded fallback at `0x6d5830`.
+  Its one caller is the character panel (`FUN_004a7d00`): experience
+  (stat 13) and the next level's (30). d2d: `d2d::tbl::format_uint_commas`.
 - `0x525490`: stdcall 4, `(u16* out, low, high, capacity)`, with a signed
   64-bit value formed from `high:low`. It inserts commas the same way and
   prepends `-` for negative values. The INT64_MIN path negates the value
