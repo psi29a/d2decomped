@@ -108,7 +108,8 @@ auto Fight::add_monster(Monster monster, const Level* where) -> int {
 // game.exe has no level test as a unit walks from room to room: a step
 // (FUN_00554ca0, from the mode actions as FUN_005a7670) that changes the
 // path's room takes the next room if it's one of the act's rooms in play
-// (FUN_005545c0: the list at game +0xbc + act * 4, any level), then
+// (FUN_005545c0: the path's next room, FUN_00648aa0, cleared when it's none of
+// them, FUN_00648ab0; the list at game +0xbc + act * 4, any level), then
 // FUN_00554670 tells the clients that see the old and the new room. So a
 // chase goes on over an outdoor edge. d2d runs one level's monsters, those
 // within 30 of a player (near_players): those of the level left come

@@ -380,7 +380,7 @@ void ring_deaths(Spawning& spawning) {
 }
 
 // The Fallen's dying scan (FUN_005f02c0 0x5f02fd..0x5f03d6): in each room of
-// its own room's near list (FUN_00620bb0, FUN_00619790), whatever level it is
+// its own room's near list (FUN_00620bb0: a path's room, FUN_00648a80; FUN_00619790), whatever level it is
 // on, each of the four ids on the room's ring that is still a unit
 // (FUN_00552f60 by id: one gone from the game is none, its slot spent) in DT,
 // within 15 of it (FUN_005dc530) where it stands now.

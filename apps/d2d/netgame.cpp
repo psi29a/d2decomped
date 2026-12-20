@@ -82,6 +82,8 @@ constexpr float kWalkReach = 40;
 constexpr float kRunSubtilesPerSec = d2d::game::cells_per_sec(9) * 5;
 // A walking monster's path to a unit is rebuilt every second client frame
 // (40 ms each) toward where the target is then (FUN_004b13a0 -> FUN_00649210).
+// FUN_00649210 asks unit +0xc8 bit 13, which two of FUN_004aff60's commands set
+// (FUN_006491b0(unit, 1) at 0x4b0106, 0x4b0168) and others clear (0).
 constexpr std::uint32_t kFollowRepathMs = 80;
 
 } // namespace

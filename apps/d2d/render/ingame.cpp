@@ -314,7 +314,7 @@ void render_ingame(std::vector<std::uint8_t>& framebuffer,
         g_drawn.cursor = hovered.first ? std::optional(cursor_pick(hovered.first->npc, hovered.first->id)) : std::nullopt;
         // What a unit says (a shrine's message): FUN_004a0b30 (players)
         // and FUN_004a0d20 (the rest) take its screen point (FUN_00620900:
-        // the path's +8 / +0xc, FUN_00643290 of its 16.16 spot >> 11, so
+        // the path's +8 / +0xc through FUN_006489c0 / FUN_006489d0, FUN_00643290 of its 16.16 spot >> 11, so
         // (x - y) * 16, (x + y) * 8 a subtile) less the view's corner
         // 0x7bf214 (FUN_0044c990: the player's point less half the view
         // {0, 0, W, H - 40}): kFloorViewY, 12 over the feet d2d draws at
