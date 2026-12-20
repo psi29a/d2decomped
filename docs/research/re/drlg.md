@@ -1887,6 +1887,38 @@ Node list, unit lists, teardown:
 - `FUN_0061afd0(d)` (fatal 0x3a): `0x64_2190`(act) and clears +0x48 when set; `FUN_0061a840` on each room1; `0x61_bec0`(pool, `[d+4]`) and clears +4 when set; frees d (line 0x52).
 - `FUN_0061ad70(pool, mask, &ptr, &count)` (ret 0x10; fatal 0x60a when the `0x61_ddf0` table has over 32 entries): copies the table entries whose mask bit is set into a new block (line 0x614); ptr = 0, count = 0 when none. `FUN_0061ae30(v)` returns `1 << i` for the first table entry equal to v, else 0.
 
+Not in the lists above:
+
+- `FUN_006194a0(ring byte, act, a3, ...)`: allocates the 0x60-byte dungeon (line 0x19), sets +0xc act, +0x50, +0x14 the ring byte, +0x5c the pool; +0x48 = `FUN_00642da0`'s DRLG act (with the seed at +8 unless +0x50 is set); +4 = `FUN_0061be40` (the environment record); then `FUN_00642a30`. Called by `FUN_0044e100` (client act) and `FUN_0053ac70` (server act).
+- `FUN_0061a180(d)` (fatal 0x31e) returns +0x10, the head of the room1 list. `FUN_0052d160` and `FUN_0052d240` walk each act's list from it.
+- `FUN_0061a660(r, v)` (fatal 0x473 null room1, 0x474 null v, 0x475 bad scan, 0x477 count past capacity): adds v to the sorted set, growing it by 4 entries (line 0x47b) when full, then sorts. `FUN_0053a8e0` adds the client whose view the room enters; `FUN_0053a9b0` takes it out with `FUN_0061a700`.
+- `FUN_0061ab70(act)` (fatal 0x59a above 4) returns the dword at `0x6e7d1c + 4*act`: 1, 0x28, 0x4b, 0x67, 0x6d, the act towns.
+- `FUN_0061aaf0(id)` is `FUN_006426a0(id)`: 1 for those five levels. `FUN_0061ab30(r)` always returns 0: `FUN_00642740` is `return 0`, whatever `FUN_0066bab0` gives it.
+
+### Which of these d2d does
+
+d2d has no room1 or dungeon record, so these functions show up in d2d as the step their callers take. The ones a d2d comment cites (`python3 tools/gaps.py` lists their status):
+
+- room arrival and release (`gamedata.cpp`, `tick.cpp`, `world/view.cpp`): `FUN_0061a110` (the new room's near list comes up), `FUN_0061a180`, `FUN_0061a910`, `FUN_0061a4d0` / `FUN_0061a510` (kept units come back once per room1), `FUN_00619fd0` (a room2's preset list handed out once), `FUN_0061a660` / `FUN_0061a700` (which clients see a room);
+- object groups (`objgroups.cpp`): `FUN_0061a210`, `FUN_0061a1f0`, `FUN_0061abf0` in `FUN_00552560`'s gate; `FUN_0061ac10` and `FUN_00619e50` in `FUN_0054db50`'s ways in;
+- `FUN_00619f60` (a room's unit list head, `deaths.cpp`), `FUN_0061ad30` (`area_at`), `FUN_0061a1d0` (a warp's name), `FUN_006196a0` (the automap's wall list), `FUN_0061aa60` (the Day), `FUN_0061ab70` / `FUN_0061aaf0` (`level_ids.hpp`), `FUN_0061a010` / `FUN_0061a040` (the level's walk grid in place of each room1's record).
+
+Not ported, with a `ponytail:` note above `sweep_idle_rooms`: `FUN_0061a3f0` (`FUN_0061ba30`'s gate on freeing a room1) and `FUN_0061aed0` (the room2 pin, flag 0x400000, that keeps a portal's room). d2d frees any room nobody has seen for 10 sweeps.
+
+Left as oracle-only, and why:
+
+- Allocation and the pool, done d2d's own way: `FUN_006194a0`, `FUN_00619550`, `FUN_00619800` (each room1's near array of room1s; d2d works its near list out from the rooms, `near_list`), `FUN_0061a2c0` (frees the node list), `FUN_0061a550` / `FUN_0061a5a0` (the set's null scan and its sort).
+- Nothing reads it: `FUN_00619ee0` / `FUN_00619f20` keep room1 +0x28, which only the orphan `FUN_00619f00` reads.
+- The server's list of units changed this frame (`FUN_0064c040`): `FUN_00619f90` (+0x1c) and `FUN_0061ab60` (flag 4 skips it). d2d's World builds each View from scratch.
+- Levels' reference counts and freeing: `FUN_0061a9f0` (`FUN_00643020` -> `FUN_00642f70`: a level and its 8 neighbours count a room in, the idle count reset to 10) and `FUN_0061aa20` (`FUN_00643200`: a level with no room in and rooms built counts +0x1d4 down, then `FUN_00642010` frees it). d2d keeps every level it built. Not traced: whether a level built again keeps what was populated.
+- Client draw order: `FUN_00619bd0` (`FUN_004ddb70` calls `FUN_004dd7c0` for each near room), `FUN_006196e0` (the room's +0x10 tile list, put in the grid as walls are), `FUN_00619ea0` (sorts the room's unit list by `FUN_006206b0`'s y first). d2d sorts a slot's units by screen y (`world_view.cpp`), not by that list. Whether the two orders ever differ is not traced.
+- Callers that are cited or oracle-only themselves: `FUN_00619720` (`FUN_004de630`), `FUN_0061a140` (`FUN_00553720`), `FUN_0061a330` (`FUN_0053a770`), `FUN_0061aac0` (`FUN_00451620`), `FUN_0061af10` (`FUN_00460e70`), `FUN_0061af60` (`FUN_00475b40`).
+- `FUN_0061aae0`: `FUN_00458f40` drops its result; `FUN_0066bac0` uses it to find the linked room's level.
+- `FUN_0061ab30`: always 0, so `FUN_00460bf0` always tries `FUN_00474160(0xd, ...)` for a new client unit's light.
+- `FUN_0061ae30`: a mask bit for a `FUN_0061ddf0` table entry (`FUN_00537b50`, `FUN_00621f90`); the table is not traced.
+- `FUN_0061ae80`: room1 +8 for `FUN_005394a0` (a corpse's spot) and `FUN_0053abe0`; d2d finds the spot from the level (`gamedata.hpp` "Where a saved corpse lies").
+- `FUN_0061a070` / `FUN_0061a0c0`: game-calls.tsv lists no caller, and stubs.md doesn't list them. Not traced.
+
 ## Small DRLG helpers, run in the emulator
 
 `tools/emu/drlg_small.py` runs stock 1.14d code for these helpers against
