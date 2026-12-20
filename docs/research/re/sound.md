@@ -93,6 +93,12 @@ this original grouped lifetime operation.
 
 ### Lifecycle and cache touch
 
+The sample cache below (init and shutdown, the group counts, load, touch,
+release, evict, the tick's load sweep) is listed in replaced.tsv with the
+sound layer's sample create, release, music thread and WAV header parse
+(src-frontier.md): d2d loads, caches and plays its sounds through SDL
+itself (`apps/d2d/audio`).
+
 `FUN_00482260` checks `FUN_00513b50` before initializing the sound table and
 five sound subsystems in order, then clears the sound tick and three adjacent
 counters. It passes its ECX argument to `FUN_004e0050` and 255 to

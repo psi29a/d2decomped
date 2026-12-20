@@ -279,6 +279,15 @@ address	replacement	doc
 00478a50	d2d holds game state in C++ containers that free themselves (no pool to allocate from or free to)	state-memory.md
 004797c0	d2d holds game state in C++ containers that free themselves (no pool to allocate from or free to)	state-memory.md
 0047dfd0	d2d's sprites are owned values	unnamed-frontier.md `gamemenu_cels_free`
+00482260	d2d loads, caches and plays its sounds through SDL itself (apps/d2d/audio)	sound.md "Lifecycle and cache touch"
+00482370	d2d loads, caches and plays its sounds through SDL itself (apps/d2d/audio)	sound.md "Lifecycle and cache touch"
+004823e0	d2d loads, caches and plays its sounds through SDL itself (apps/d2d/audio)	sound.md "Lifecycle and cache touch"
+004824a0	d2d loads, caches and plays its sounds through SDL itself (apps/d2d/audio)	sound.md "Lifecycle and cache touch"
+00482860	d2d loads, caches and plays its sounds through SDL itself (apps/d2d/audio)	sound.md "Lifecycle and cache touch"
+004828b0	d2d loads, caches and plays its sounds through SDL itself (apps/d2d/audio)	sound.md "Lifecycle and cache touch"
+00482940	d2d loads, caches and plays its sounds through SDL itself (apps/d2d/audio)	sound.md "Lifecycle and cache touch"
+00482970	d2d loads, caches and plays its sounds through SDL itself (apps/d2d/audio)	sound.md "Lifecycle and cache touch"
+00482b40	d2d loads, caches and plays its sounds through SDL itself (apps/d2d/audio)	sound.md "Lifecycle and cache touch"
 00486980	d2d's sprites are owned values	unnamed-frontier.md `inv_cels_free`
 004892f0	d2d's sprites are owned values	unnamed-frontier.md `inv_cels_free_b`
 00494ee0	d2d's sprites are owned values	ui-module-frontier.md `ui_cels_free_7beeec`
@@ -453,18 +462,25 @@ address	replacement	doc
 00513ed0	d2d has no DirectSound driver	src-frontier.md `ds_error_tag`
 00515180	d2d streams through OpenAL	src-frontier.md `sample_stream_fill`
 00515300	d2d streams through OpenAL	src-frontier.md `buffer_zero`
+00515530	d2d loads, caches and plays its sounds through SDL itself (apps/d2d/audio)	src-frontier.md "D2Win scroll bars, the video error log, the sound layer"
 005155d0	d2d streams through OpenAL	src-frontier.md `sample_load_wav`
 005156a0	d2d streams through OpenAL	src-frontier.md `sample_play`
+00515710	d2d loads, caches and plays its sounds through SDL itself (apps/d2d/audio)	src-frontier.md "D2Win scroll bars, the video error log, the sound layer"
 00515950	d2d streams through OpenAL	src-frontier.md `sample_set_position`
 005159b0	d2d streams through OpenAL	src-frontier.md `stream_samples_left`
 00515a30	d2d streams through OpenAL	src-frontier.md `sample_set_loop`
 00515a60	d2d streams through OpenAL	src-frontier.md `sample_set_loop_start`
 00515a90	d2d streams through OpenAL	src-frontier.md `sample_set_far`
 00515b40	d2d streams through OpenAL	src-frontier.md `sample_set_pan`
+00515c30	d2d loads, caches and plays its sounds through SDL itself (apps/d2d/audio)	src-frontier.md "D2Win scroll bars, the video error log, the sound layer"
+00515ce0	d2d loads, caches and plays its sounds through SDL itself (apps/d2d/audio)	src-frontier.md "D2Win scroll bars, the video error log, the sound layer"
 00515d70	d2d streams through OpenAL	src-frontier.md `sample_open_stream`
 00515e40	d2d streams through OpenAL	src-frontier.md `sample_close_stream`
 00515ee0	d2d streams through OpenAL	src-frontier.md `sample_stop`
 00515fd0	d2d streams through OpenAL	src-frontier.md `sample_restore`
+00516070	d2d loads, caches and plays its sounds through SDL itself (apps/d2d/audio)	src-frontier.md "D2Win scroll bars, the video error log, the sound layer"
+00516510	d2d loads, caches and plays its sounds through SDL itself (apps/d2d/audio)	src-frontier.md "D2Win scroll bars, the video error log, the sound layer"
+00516760	d2d loads, caches and plays its sounds through SDL itself (apps/d2d/audio)	src-frontier.md "D2Win scroll bars, the video error log, the sound layer"
 00516eab	StormLib	src-frontier.md `file_open_error_name`
 00516f14	StormLib	src-frontier.md `file_seek_checked`
 00516f85	StormLib	src-frontier.md `file_read_error_name`
