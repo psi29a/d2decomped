@@ -123,8 +123,7 @@ their status):
   `FUN_00648c30` (the leap's takeoff, Cain's corpse mark, Resurrect),
   `FUN_00649190` (the Vulture's take-off and landing), `FUN_00649ca0`
   (Revive, Resurrect);
-- walking: `FUN_00648aa0` / `FUN_00648ab0` (a step into the next room,
-  `fight/setup.cpp`), `FUN_00648a80` (a unit's room), `FUN_00649120`
+- walking: `FUN_00648a80` (a unit's room), `FUN_00649120`
   (`rules::chase_check`'s budget), `FUN_006491b0` (`netgame.cpp`'s follow
   re-path), `FUN_00648a30` (`rules/ai/pets.hpp`), `FUN_00648e30` /
   `FUN_00648ea0` (a critter's walk command, `ambient.cpp`), `FUN_00648bf0` / `FUN_00648bb0` (`FUN_00553490`'s
@@ -147,6 +146,11 @@ Left as oracle-only, and why:
   copies the server path's flag 0x20 to the client's each frame. A d2d
   client draws the World's own units, so it has no second path to sync
   (`UnitFiling` keeps only the room lists' order).
+- The next room: `FUN_00648aa0` / `FUN_00648ab0`. `FUN_005545c0` takes
+  the path's next room when it's one of the act's rooms in play, else
+  clears it. d2d keeps no next room on a unit: it works the room out
+  from the unit's spot (`room_of`), and `Fight::monsters_cross` picks
+  the chasers by distance.
 - The unit getters' and setters' path arms: `FUN_00648940` /
   `FUN_00648970` (from `FUN_006203b0` / `FUN_00620410`), `FUN_00648a90`
   (from `FUN_00620b50`), `FUN_00648b30` (from `FUN_00620f50`). Those
