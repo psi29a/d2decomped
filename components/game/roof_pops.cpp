@@ -68,7 +68,7 @@ void RoofPops::apply(const Level& level, int room, const d2d::drlg::PopZone& zon
 }
 
 // FUN_006671e0 (the room in ECX, x in EDX, then y and `new_room` on the stack), from FUN_0061acd0 as the
-// controlled player (DAT_007a6a70) moves (FUN_004654c0, FUN_00460de0: new_room when its room changed).
+// controlled player (DAT_007a6a70: FUN_00463dd0, FUN_00463de0) moves (FUN_004654c0, FUN_00460de0: new_room when its room changed).
 // The player's zone: in a preset room (+0x48 2) the first zone of its preset (room +0x20 -> +8; +0x40 count,
 // +0x44 ids, +0x48 roof styles, +0x4c timers, +0x50 rects) whose rect in subtiles, {x * 5, y * 5, width * 5 +
 // PopPad, height * 5 + PopPad} (PopPad: the LvlPrest record +0x3c), holds the player; id 0 when none. Then over
