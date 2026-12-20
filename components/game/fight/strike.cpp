@@ -1163,7 +1163,8 @@ auto Fight::land(std::size_t monster_index, const d2d::rules::Blow& blow, bool b
         apply_monster_poison(target, double(blow.poison) / (std::max(blow.poison_ticks, 1) * 40.0), blow.poison_ticks, now_ms, actor->id);
         // Chilled (state 11, FUN_0057af80): not at coldeffect 0, the length
         // over MonsterColdDivisor when it's negative, at least a tick, only
-        // ever lengthened. Then rand % 100 < 20 on the monster's seed puts state
+        // ever lengthened (a running chill's end, FUN_00625330, takes a later
+        // one only, FUN_00625310). Then rand % 100 < 20 on the monster's seed puts state
         // 107 (shatter) on, else off; never on a deadCol monster (MonStats2 flag 19).
         // A death under it shatters (boss_events, rules::shatter_rows).
         if (const int cold_effect = target.type >= 0 ? game_data->monsters.types[std::size_t(target.type)].diff[std::size_t(target.difficulty)].cold_effect : 0; blow.chill_ticks > 0 && cold_effect != 0) {
@@ -1173,7 +1174,8 @@ auto Fight::land(std::size_t monster_index, const d2d::rules::Blow& blow, bool b
             target.shatter = target.seed.next() % 100 < 20 && !target.npc.dead_col;
         }
         // Stunned (state 21, FUN_0057aae0): it stands until the stun ends, a
-        // new stun resetting the length. A special monster (champion, unique,
+        // new stun resetting the length (the running node's end set anew,
+        // FUN_00625310 at 0x57ac28). A special monster (champion, unique,
         // superunique: monster data +0x16 & 8, FUN_005a0180) shrugs it off
         // 90 % of the time (the attacker's seed: d2d_unit_stun's param_1, 0x57ab17); MonStats boss (+0xc & 0x40,
         // FUN_0063e9f0) or Velocity 0 (+0x32) can't be stunned; 250 frames at
@@ -1312,7 +1314,9 @@ auto Fight::monster_dots(std::uint32_t now_ms, float elapsed) -> void {
             else monster.hit_points -= whole;
             if (!monster.alive()) {
                 // The kill is its poison's owner's, else its bleeding's (FUN_0057e7b0 on the state list's owner): that
-                // player's experience and quest credit; a monster's poison, nobody's.
+                // player's experience and quest credit; a monster's poison, nobody's. The owner is the list's type and
+                // id (FUN_00625250, FUN_006252b0), the unit FUN_00552f60 finds by them (0x57e81d..0x57e830); here a
+                // Hero::id, -1 for a monster's.
                 set_mode(*game_data, monster, "DT", now_ms);
                 const int owner = now_ms < monster.poison_until ? monster.poison_owner : now_ms < monster.bleed_until ? monster.bleed_owner : actor->id;
                 const auto found = std::ranges::find(heroes, owner, [](const Hero* hero) { return hero->id; });

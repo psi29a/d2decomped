@@ -689,7 +689,7 @@ auto Fight::gain_exp(std::int64_t share, const Monster& monster, std::uint32_t n
         }
     }
 
-// The level-up's refill (FUN_00570880: FUN_00625d10 / 25d60 / 25db0) reads the maxima at the new
+// The level-up's refill (FUN_00570880: FUN_00625d10 / FUN_00625d60 / FUN_00625db0) reads the maxima at the new
 // level: game.exe recomputes the totals keyed on the level stat as it changes (FUN_006266c0, op 2's
 // base `level`), so the gear's per-level life, mana and stamina (216, 217, 242) and the shares of
 // its per-level vitality and energy (op 9 / op 8) are in them before the refill. rules::gain_exp

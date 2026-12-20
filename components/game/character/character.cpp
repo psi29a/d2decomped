@@ -224,6 +224,9 @@ std::vector<ChargedSkill> charged_skills(const std::vector<d2d::d2s::Item>& item
     return out;
 }
 
+// FUN_0065c820's lookup: stat 204 at the skill and level's key in each of the item's own stat lists (flag 0x40:
+// FUN_00625760 the first, FUN_00625730 each next), then the same in each item socketed in it. d2d keeps one prop
+// list an item, so the walk over lists is its walk over the props.
 bool use_charge(std::vector<d2d::d2s::Item>& items, const ChargedSkill& entry) {
     const auto spend = [&](d2d::d2s::Item& holder) {
         for (auto& prop : holder.props)

@@ -103,7 +103,8 @@ bool put_state(const GameData& game_data, Monster& monster, Monster::SkillState 
     // are the levels compared (FUN_00626100 +0x20); here the same skill means the same state. Otherwise
     // (another curse in the curse node, say) the node comes off; a new node stores the skill and level
     // (FUN_006260d0, FUN_006260f0) and its end callback (FUN_00625ce0: the put's own, else
-    // FUN_0056e900), which end_state is here.
+    // FUN_0056e900), which end_state is here. The same level again sets the node's end anew: the frame
+    // plus the put's length (FUN_00625310 at 0x56eab3).
     if (slot.skill >= 0 && now_ms < slot.until && slot.skill == next.skill) {
         if (slot.level == next.level) { slot.until = next.until; return true; }
         if (slot.level > next.level) return false;
