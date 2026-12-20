@@ -994,8 +994,8 @@ struct Fight {
     // `any_owner`: a trap's shot, whose row names the player's skill.
     [[nodiscard]] const GameData::MissileInfo* skill_missile(const d2d::rules::Skill& skill, bool any_owner = false) const;
     [[nodiscard]] bool missile_skill(const d2d::rules::Skill& skill) const;
-    // Casting one at (tx, ty).
-    bool cast_missile(int skill, float target_x, float target_y, std::uint32_t now_ms);
+    // Casting one at (tx, ty). `sight` is the named unit's spot for the start's line test, else (tx, ty).
+    bool cast_missile(int skill, float target_x, float target_y, std::uint32_t now_ms, std::optional<std::pair<float, float>> sight = std::nullopt);
     // A skill missile of row `mi` from (x, y) toward (x + dx, y + dy) for `range` ticks (0 velocity: it stays
     // put).
     [[nodiscard]] int pierce_chance(bool for_merc) const;

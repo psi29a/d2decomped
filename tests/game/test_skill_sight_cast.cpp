@@ -19,6 +19,7 @@
 #include <cstddef>
 #include <cstdio>
 #include <exception>
+#include <limits>
 #include <utility>
 
 using namespace d2d::game;
@@ -66,22 +67,36 @@ int main() try {
     {
         Rig rig;
         auto& actor = *rig.world.actor;
-        assert(!rig.world.fight.cast_missile(kStaticField, 8.5f, 4.5f, 1000));     // subtile 42, past the 0x04 wall
-        assert(actor.pmode < 0 && actor.owed.skill < 0);
-        assert(rig.world.fight.cast_missile(kStaticField, 5.5f, 4.5f, 1000));      // subtile 27: only the 0x01 wall between
-        assert(actor.pmode >= 0);
+        const bool behind = rig.world.fight.cast_missile(kStaticField, 8.5f, 4.5f, 1000);    // subtile 42, past the 0x04 wall
+        assert(!behind && actor.pmode < 0 && actor.owed.skill < 0);
+        const bool walk_wall = rig.world.fight.cast_missile(kStaticField, 5.5f, 4.5f, 1000); // subtile 27: only the 0x01 wall between
+        assert(walk_wall && actor.pmode >= 0);
     }
     {
         Rig rig;
-        assert(rig.world.fight.cast_missile(kNoSight, 8.5f, 4.5f, 1000));          // no lineofsight: no test
+        const bool unsighted = rig.world.fight.cast_missile(kNoSight, 8.5f, 4.5f, 1000);     // no lineofsight: no test
+        assert(unsighted);
+    }
+    {
+        Rig rig;                                                                             // a named unit's spot, not the point sent
+        const bool unit_behind = rig.world.fight.cast_missile(kStaticField, 5.5f, 4.5f, 1000, std::pair{ 8.5f, 4.5f });
+        assert(!unit_behind && rig.world.actor->pmode < 0);
+        const bool unit_clear = rig.world.fight.cast_missile(kStaticField, 8.5f, 4.5f, 1000, std::pair{ 5.5f, 4.5f });
+        assert(unit_clear && rig.world.actor->pmode >= 0);
+    }
+    {
+        Rig rig;                                                                             // a joined client's point that isn't one
+        const bool nan_point = rig.world.fight.cast_missile(kStaticField, std::numeric_limits<float>::quiet_NaN(), 4.5f, 1000);
+        const bool far_point = rig.world.fight.cast_missile(kStaticField, 1e30f, 4.5f, 1000);
+        assert(!nan_point && !far_point && rig.world.actor->pmode < 0);
     }
     {
         Rig rig;
         auto& actor = *rig.world.actor;
-        assert(!rig.world.fight.cast(kArmageddon, 1000, std::pair{ 8.5f, 4.5f }));   // the command's point past the wall
-        assert(actor.pmode < 0);
-        assert(rig.world.fight.cast(kArmageddon, 1000));                            // its own spot
-        assert(actor.pmode >= 0);
+        const bool point_behind = rig.world.fight.cast(kArmageddon, 1000, std::pair{ 8.5f, 4.5f });   // the command's point past the wall
+        assert(!point_behind && actor.pmode < 0);
+        const bool own_spot = rig.world.fight.cast(kArmageddon, 1000);                                 // its own spot
+        assert(own_spot && actor.pmode >= 0);
     }
     std::puts("OK: lineofsight refuses a start behind a missile wall (FUN_0056f640)");
     return 0;

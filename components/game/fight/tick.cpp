@@ -165,8 +165,12 @@ auto Fight::ask(int skill, std::uint32_t now_ms) -> int {
 // no mode. The client's start (FUN_004c6140, 0x4c617d..0x4c61e2) tests the same before its cltstfunc.
 // ponytail: a pet's cast (FUN_005a75c0 -> FUN_0056faf0 -> FUN_0056f640: a Shadow's Psychic Hammer and
 // sentries) and an item's start (+8 & 2, item_casts.cpp) don't ask it yet.
+// A joined client's command carries floats (protocol.cpp), game.exe's a word per axis: a point that isn't
+// finite, or is farther off than any level, is refused before it's turned into subtiles.
 auto Fight::start_sight_open(const d2d::rules::Skill& skill, float target_x, float target_y) const -> bool {
         if (skill.line_of_sight == 0 || !level) return true;
+        constexpr float kFarCells = 65536.f;
+        if (!std::isfinite(target_x) || !std::isfinite(target_y) || std::abs(target_x) > kFarCells || std::abs(target_y) > kFarCells) return false;
         auto sub = [](float cells) { return int(std::floor(cells * 5)); };
         return d2d::rules::start_sight_open(skill.line_of_sight, sub(target_x), sub(target_y), sub(actor->player.x), sub(actor->player.y),
                                             [this](int at_x, int at_y, int mask) {

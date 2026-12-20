@@ -468,7 +468,7 @@ auto Fight::missile_skill(const d2d::rules::Skill& skill) const -> bool { return
 // A cast sequence (anim SQ, seqtrans SC: Lightning) holds SC for its
 // steps (rules::cast_sequence_ticks), its action its event-1 step and each
 // step's frame drawn (set_pmode).
-auto Fight::cast_missile(int skill, float target_x, float target_y, std::uint32_t now_ms) -> bool {
+auto Fight::cast_missile(int skill, float target_x, float target_y, std::uint32_t now_ms, std::optional<std::pair<float, float>> sight) -> bool {
         using namespace d2d::d2s;
         const auto* skill_row = game_data->skills.get(skill);
         if (skill_row && !dead() && skill_row->srvdofunc == ServerDoFunction::kBreath && actor->pmode >= 0 && actor->swing_skill == skill
@@ -478,7 +478,9 @@ auto Fight::cast_missile(int skill, float target_x, float target_y, std::uint32_
         // Throw is a spot skill: a held one (engage) whose last one's gone, or the weapons
         // swapped since the command, stops here (FUN_004610c0's status 2).
         if (ask(skill, now_ms) != skill) { actor->attack_mon = -1; return false; }
-        if (!start_sight_open(*skill_row, target_x, target_y)) return false;   // lineofsight, before the start function
+        // lineofsight, before the start function: from the named unit's spot (FUN_0056d2c0), else the point.
+        const auto [sight_x, sight_y] = sight.value_or(std::pair{ target_x, target_y });
+        if (!start_sight_open(*skill_row, sight_x, sight_y)) return false;
         const int lvl = cast_level(skill);
         if (needs_ammo(*skill_row) && ammo_index() < 0) {
             // FUN_005da8b0 (srvstfunc 4): refused, and a spent stack in either hand (right first;
