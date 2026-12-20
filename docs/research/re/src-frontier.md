@@ -12,6 +12,11 @@ A row run by an oracle says so in the row, with the command.
 
 ## Memory pools, async data and the front end
 
+Fog's pools (`0x4095e0..0x40a080`, `FUN_0040b430`) and AsyncData
+(`0x40a390..0x40ab00`, the MPQ reads behind the COF and sprite loaders) are
+listed in replaced.tsv: d2d allocates its own way and reads the MPQs
+through StormLib.
+
 | Address | Name | Reading | d2d |
 |---|---|---|---|
 | `FUN_00409ab0` | `pool_free_block` | Fastcall (_, `*ptr`, file, line): the pool block holding the pointer (`FUN_004099d0`); a slot inside its range has its in-use bit cleared (masks `0x6ce268` / `0x6ce2e8`) and the count dropped under the block's lock (`FUN_00409a60`); outside, or no block, the general free `FUN_00409810`. Callers `FUN_0040a1f0` and the frees `FUN_0040b3c0`, `FUN_0040b480` | no counterpart: d2d owns its memory |

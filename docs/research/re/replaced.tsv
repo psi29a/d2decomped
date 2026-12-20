@@ -66,15 +66,34 @@ address	replacement	doc
 00409240	d2d's own error reporting, allocator and logging (no Windows error box, no pool list)	runtime-support.md
 00409370	d2d's own error reporting, allocator and logging (no Windows error box, no pool list)	runtime-support.md
 00409490	d2d's own error reporting, allocator and logging (no Windows error box, no pool list)	runtime-support.md
+004095e0	d2d's own error reporting, allocator and logging (no Windows error box, no pool list)	runtime-support.md
+00409700	d2d's own error reporting, allocator and logging (no Windows error box, no pool list)	runtime-support.md
+00409770	d2d's own error reporting, allocator and logging (no Windows error box, no pool list)	runtime-support.md
+00409810	d2d's own error reporting, allocator and logging (no Windows error box, no pool list)	runtime-support.md
 004098b0	d2d's own error reporting, allocator and logging (no Windows error box, no pool list)	runtime-support.md
+004099d0	d2d's own error reporting, allocator and logging (no Windows error box, no pool list)	runtime-support.md
+00409a60	d2d's own error reporting, allocator and logging (no Windows error box, no pool list)	runtime-support.md
 00409ab0	d2d owns its memory	src-frontier.md `pool_free_block`
+00409b80	d2d's own error reporting, allocator and logging (no Windows error box, no pool list)	runtime-support.md
 00409dd0	d2d's own error reporting, allocator and logging (no Windows error box, no pool list)	runtime-support.md
+00409ff0	d2d's own error reporting, allocator and logging (no Windows error box, no pool list)	runtime-support.md
+0040a040	d2d's own error reporting, allocator and logging (no Windows error box, no pool list)	runtime-support.md
+0040a080	d2d's own error reporting, allocator and logging (no Windows error box, no pool list)	runtime-support.md
 0040a1f0	d2d's own error reporting, allocator and logging (no Windows error box, no pool list)	runtime-support.md
+0040a390	d2d reads the MPQs through StormLib (components/mpq)	src-frontier.md
+0040a440	d2d reads the MPQs through StormLib (components/mpq)	src-frontier.md
 0040a4c0	d2d reads synchronously	src-frontier.md `async_data_finish`
+0040a550	d2d reads the MPQs through StormLib (components/mpq)	src-frontier.md
+0040a620	d2d reads the MPQs through StormLib (components/mpq)	src-frontier.md
 0040a7f0	d2d reads synchronously	src-frontier.md `async_data_done`
+0040a960	d2d reads the MPQs through StormLib (components/mpq)	src-frontier.md
+0040a9e0	d2d reads the MPQs through StormLib (components/mpq)	src-frontier.md
+0040aa40	d2d reads the MPQs through StormLib (components/mpq)	src-frontier.md
+0040ab00	d2d reads the MPQs through StormLib (components/mpq)	src-frontier.md
 0040abe0	d2d's own error reporting, allocator and logging (no Windows error box, no pool list)	runtime-support.md
 0040b380	d2d's own error reporting, allocator and logging (no Windows error box, no pool list)	exceptions.md
 0040b3c0	d2d's own error reporting, allocator and logging (no Windows error box, no pool list)	exceptions.md
+0040b430	d2d's own error reporting, allocator and logging (no Windows error box, no pool list)	runtime-support.md
 0040b480	d2d's own error reporting, allocator and logging (no Windows error box, no pool list)	state-memory.md
 0040b4b0	d2d's own error reporting, allocator and logging (no Windows error box, no pool list)	datatbls.md
 0040b600	d2d's crash reports are Sentry's (off unless turned on)	exceptions.md
