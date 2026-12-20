@@ -1163,6 +1163,7 @@ const SeqRows* skill_seq(const GameData& game_data, const d2d::rules::MonType& t
 // drops them from those lists.
 // Mode 5's "in the searcher's area" compares area ids (FUN_0061b130,
 // area_id_at), which carry across rooms; the flag (+0x24) is the record's.
+// The area at a spot of its room: FUN_0061ad30 -> FUN_0066ceb0 (room2 +0x64's record).
 int area_at(const Level& level, float x, float y) {
     const int room = room_of(level, x, y);
     if (room >= 0 && std::size_t(room) < level.room_areas.size())

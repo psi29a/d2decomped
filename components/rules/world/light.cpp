@@ -23,6 +23,8 @@ int light_radius8(int quality, int type, bool own, int radius8) {
 
 
 
+// The Day is the act's environment record (dungeon +4, FUN_0061aa60), which FUN_0061c240 writes
+// and FUN_0061c0e0 reads.
 // S->C 0x53 (FUN_0061c240): the phase, the time (past a day: 0) and the
 // eclipse; going dark starts from the sun's light and dims a step.
 auto Day::set(int new_phase, int new_time, bool dark) -> void {

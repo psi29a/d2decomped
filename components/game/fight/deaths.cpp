@@ -333,7 +333,7 @@ auto Fight::boss_events(std::span<Foe> foes, std::uint32_t now_ms) -> void {
 // near list, and FUN_0065a710 lets every room of that list through
 // (bugs.md #23). A unit in none of those rooms is missed, however close.
 // FUN_0065ac70 walks each room's unit list from its head (room +0x74, next
-// at +0xe8). FUN_0064c2c0 inserts at the head, so each room's draws run
+// at +0xe8). FUN_0064c2c0 inserts at the head (FUN_00619f60), so each room's draws run
 // newest first. monsters is oldest first.
 // Radament's radamentdeath at his spot is drawn too: its client do 32 (missile_flight.hpp) lays the
 // Hands of God; Mephisto's mephistodeathcontrol on him (FUN_005dfdb0), its client do 26 the fire wall
