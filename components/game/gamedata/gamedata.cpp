@@ -2312,7 +2312,7 @@ bool build_outdoor(const GameData& game_data, d2d::mpq::Stack& mpqs, d2d::drlg::
 // from the act's outdoor levels; its warps lead out.
 bool build_maze(const GameData& game_data, d2d::mpq::Stack& mpqs, d2d::drlg::OutdoorAssets& assets, Level& level, std::size_t row) {
     d2d::drlg::MazeDef maze;
-    for (std::size_t maze_row = 0; maze_row < assets.lvl_maze.size(); ++maze_row)
+    for (std::size_t maze_row = 0; maze_row < assets.lvl_maze.size(); ++maze_row)   // FUN_0061f490: the level's first LvlMaze row
         if (d2d::drlg::to_int(assets.lvl_maze.get(maze_row, "Level"), -1) == level.id) {
             for (std::size_t k = 0; k < 3; ++k) maze.rooms[k] = d2d::drlg::to_int(assets.lvl_maze.get(maze_row, std::array{ "Rooms", "Rooms(N)", "Rooms(H)" }[k]));
             maze.width = d2d::drlg::to_int(assets.lvl_maze.get(maze_row, "SizeX"));
