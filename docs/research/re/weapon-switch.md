@@ -223,8 +223,8 @@ flag 0 and the new one with flag 1 and returns the new one;
 `FUN_004e9300` toggles the other one with 0, the wielded one with 1 and
 returns the wielded one (else it still toggles the wielded with 1 when
 usable). The ids `+0x1c` are not changed by either.
-d2d: `FUN_0063bf90` is cited at `Fight::blow_fighter` (each hand's
-fighter has the other weapon's stats off); `FUN_00535e20`, `FUN_004e9260`
+d2d: `FUN_0063bf90` is cited where `strike.cpp` builds each hand's
+fighter with the other weapon's stats off (`hand_combat`); `FUN_00535e20`, `FUN_004e9260`
 and `FUN_004e9300` are not ported (no mention under `components/` or
 `apps/`).
 

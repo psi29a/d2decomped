@@ -406,7 +406,10 @@ auto Fight::update_fighters(std::uint32_t now_ms) -> void {
         }
         actor->player_combat = player_fighter(&actor->pf_kick, &st_sum, &passives, &actor->psum);
         // Two weapons in a two-handed class's hands (FUN_006235a0): each alone, as FUN_00623c80 turns the
-        // swinging one's stats on and the other's off when the mode starts (blow_fighter picks).
+        // swinging one's stats on and the other's off when the mode starts (blow_fighter picks). When the
+        // swinging one is the wielded weapon, the other is FUN_0063bf90's: of body cells 5 and 4 (weapons,
+        // ItemTypes 0x2d) the one left when the other's id is the wielded id (inventory +0x1c); 0 when the
+        // wielded id is -1 or neither's. Here each hand's fighter is built with the other's stats off.
         actor->two_hands = false;
         if (actor->character.character_class == 4 || actor->character.character_class == 6) {
             const auto weapon_in = [&](int slot) -> const d2d::d2s::Item* {
@@ -1405,9 +1408,7 @@ auto Fight::strike(std::uint32_t now_ms) -> void {
 // sequence row (unit +0x38 >> 8: odd the left, the row Frenzy and Double Swing turn to another
 // target on, as other_target here: the even event), 4 none (kicks: the kick fighter), else the right
 // hand's (2's skill-flag 0x2000 turn to the left: Whirlwind's, the only weapsel 2, names its hand in
-// blow_hand, move_event). The other hand's weapon is FUN_0063bf90: of body
-// cells 5 and 4 (weapons, ItemTypes 0x2d), the one whose id isn't the wielded
-// id (inventory +0x1c). Each hand's fighter has the other
+// blow_hand, move_event). Each hand's fighter has the other
 // weapon's stats off (FUN_00623c80). One weapon or none: the player's.
 auto Fight::blow_fighter(const d2d::rules::Skill* skill) const -> d2d::rules::Fighter {
         if (!actor->two_hands) return actor->player_combat;
