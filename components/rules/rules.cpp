@@ -3052,6 +3052,8 @@ Pickup pick_up(const Tables& tables, std::vector<d2d::d2s::Item>& items, d2d::d2
     const auto base = tables.item_base.find(item.code);
     const bool scroll = type_is(tables, type, "scro");
     if (scroll || type_is(tables, type, "book")) {
+        // The tome (FUN_0063c3b0, from FUN_0055ffa0 and FUN_0055d370): the first pack item of type 0x12
+        // whose Books row (FUN_00627f80 slot 0) is the picked one's, its stat 0x46 below its max (FUN_006295b0).
         const std::string tome = !scroll ? item.code : item.code == "tsc" ? "tbk" : item.code == "isc" ? "ibk" : "";
         const auto book = std::ranges::find_if(items, [&](const Item& carried) { return in_inventory(carried) && carried.code == tome && carried.quantity < stack_most(tables, carried); });
         if (book != items.end()) {
