@@ -217,6 +217,7 @@ class Functions:
     def __init__(self, rows, ranges=None):
         self.rows = sorted(rows)  # (address, name, size)
         self.starts = [r[0] for r in self.rows]
+        self.entries = set(self.starts)
         # Each body's address ranges, inclusive: game-ranges.tsv's for a body Ghidra split (a
         # tail moved away), else one run of `size` bytes from the entry.
         # A split body's own ranges win over another entry's inferred run (pr_guard.body_holding).
@@ -233,6 +234,8 @@ class Functions:
         self.span_lows = [span[0] for span in self.spans]
 
     def holding(self, address):
+        if address in self.entries:   # an entry is its own, even inside another body's split ranges
+            return address
         for spans, lows in ((self.split, self.split_lows), (self.spans, self.span_lows)):
             i = bisect.bisect_right(lows, address) - 1
             if i >= 0 and address <= spans[i][1]:

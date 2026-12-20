@@ -66,6 +66,13 @@ class GapsTests(unittest.TestCase):
         self.assertEqual(funcs.holding(0x6987f0), 0x688718)
         self.assertEqual(funcs.holding(0x688720), 0x688718)
 
+    def test_holding_keeps_an_entry_inside_a_split_range(self):
+        # FUN_006987ee, the x87 exit, is its own entry although cos's split ranges hold its bytes.
+        funcs = gaps.Functions([(0x688718, "FUN_00688718", 145), (0x6987ee, "FUN_006987ee", 13)],
+                               {0x688718: [(0x688718, 0x6887a8), (0x6987ee, 0x6987fa)]})
+        self.assertEqual(funcs.holding(0x6987ee), 0x6987ee)
+        self.assertEqual(funcs.holding(0x6987f0), 0x688718)
+
     def test_level_by_path(self):
         self.assertEqual(gaps.level("tools/emu/drlg.py"), 3)
         self.assertEqual(gaps.level("components/game/ai.hpp"), 2)
