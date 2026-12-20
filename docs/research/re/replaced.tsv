@@ -381,9 +381,29 @@ address	replacement	doc
 0050fad0	d2d draws through its own renderer (docs/design/rendering.md)	video-drivers.md "Glide's debug text, rectangles and tiles"
 0050fbd0	d2d draws through its own renderer (docs/design/rendering.md)	video-drivers.md "Glide's debug text, rectangles and tiles"
 0050fcb0	d2d draws through its own renderer (docs/design/rendering.md)	video-drivers.md "`Src/glCore.cpp`"
+00510020	d2d draws through its own renderer (docs/design/rendering.md)	video-drivers.md
+00510160	d2d draws through its own renderer (docs/design/rendering.md)	video-drivers.md
 005103b0	d2d has no DirectDraw driver	src-frontier.md `ddraw_error_log`
+00511210	d2d draws through its own renderer (docs/design/rendering.md)	video-drivers.md
+005114d0	d2d draws through its own renderer (docs/design/rendering.md)	video-drivers.md
+005115e0	d2d draws through its own renderer (docs/design/rendering.md)	video-drivers.md
+00511660	d2d draws through its own renderer (docs/design/rendering.md)	video-drivers.md
+00511720	d2d draws through its own renderer (docs/design/rendering.md)	video-drivers.md
+00511870	d2d draws through its own renderer (docs/design/rendering.md)	video-drivers.md
+00511970	d2d draws through its own renderer (docs/design/rendering.md)	video-drivers.md
+00511a80	d2d draws through its own renderer (docs/design/rendering.md)	video-drivers.md
+00511b80	d2d draws through its own renderer (docs/design/rendering.md)	video-drivers.md
+00511c20	d2d draws through its own renderer (docs/design/rendering.md)	video-drivers.md
+00511cd0	d2d draws through its own renderer (docs/design/rendering.md)	video-drivers.md
 00512430	d2d draws its debug text with its own font	source-dddebugfont-build.md `dd_debug_font_build`
+005125b0	d2d draws through its own renderer (docs/design/rendering.md)	video-drivers.md
+005125e0	d2d draws through its own renderer (docs/design/rendering.md)	video-drivers.md
 00512700	d2d has no DirectDraw driver	src-frontier.md `ddraw_get_14`
+00513330	d2d draws through its own renderer (docs/design/rendering.md)	video-drivers.md
+00513380	d2d draws through its own renderer (docs/design/rendering.md)	video-drivers.md
+00513400	d2d draws through its own renderer (docs/design/rendering.md)	video-drivers.md
+005136f0	d2d draws through its own renderer (docs/design/rendering.md)	video-drivers.md
+005137e0	d2d draws through its own renderer (docs/design/rendering.md)	video-drivers.md
 00513ed0	d2d has no DirectSound driver	src-frontier.md `ds_error_tag`
 00515180	d2d streams through OpenAL	src-frontier.md `sample_stream_fill`
 00515300	d2d streams through OpenAL	src-frontier.md `buffer_zero`
@@ -712,4 +732,12 @@ address	replacement	doc
 006bd490	d2d reads the .txt tables itself (components/txt)	excel.md
 006bd500	d2d reads the .txt tables itself (components/txt)	excel.md
 006bd640	d2d reads the .txt tables itself (components/txt)	excel.md
+006c7b00	d2d draws through its own renderer (docs/design/rendering.md)	video-drivers.md
+006c7c10	d2d draws through its own renderer (docs/design/rendering.md)	video-drivers.md
+006c7d30	d2d draws through its own renderer (docs/design/rendering.md)	video-drivers.md
+006c7e30	d2d draws through its own renderer (docs/design/rendering.md)	video-drivers.md
+006c7ef0	d2d draws through its own renderer (docs/design/rendering.md)	video-drivers.md
+006c9640	d2d draws through its own renderer (docs/design/rendering.md)	video-drivers.md
+006c9690	d2d draws through its own renderer (docs/design/rendering.md)	video-drivers.md
+006c9710	d2d draws through its own renderer (docs/design/rendering.md)	video-drivers.md
 006c9a38	the standard library	unnamed-frontier.md `str_len`
