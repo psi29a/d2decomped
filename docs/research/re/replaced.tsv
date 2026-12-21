@@ -605,7 +605,26 @@ address	replacement	doc
 00534a50	d2d holds game state in C++ containers that free themselves (no pool to allocate from or free to)	state-memory.md
 00537730	d2d holds game state in C++ containers that free themselves (no pool to allocate from or free to)	state-memory.md
 00537ac0	d2d holds game state in C++ containers that free themselves (no pool to allocate from or free to)	state-memory.md
+005382b0	d2d's host keeps each joined client in Host::Client (components/net/lan.hpp) and the player's act, class and name in the World: no client record, id or name tables	net-join.md "Client record accessors"
+005382e0	d2d's host keeps each joined client in Host::Client (components/net/lan.hpp) and the player's act, class and name in the World: no client record, id or name tables	net-join.md "Client record accessors"
+00538590	d2d's host keeps each joined client in Host::Client (components/net/lan.hpp) and the player's act, class and name in the World: no client record, id or name tables	net-join.md "Client record accessors"
+005385f0	d2d's host keeps each joined client in Host::Client (components/net/lan.hpp) and the player's act, class and name in the World: no client record, id or name tables	net-join.md "Client record accessors"
+00538620	d2d's host keeps each joined client in Host::Client (components/net/lan.hpp) and the player's act, class and name in the World: no client record, id or name tables	net-join.md "Client record accessors"
+00538630	d2d's host keeps each joined client in Host::Client (components/net/lan.hpp) and the player's act, class and name in the World: no client record, id or name tables	net-join.md "Client record accessors"
+00538700	d2d's host keeps each joined client in Host::Client (components/net/lan.hpp) and the player's act, class and name in the World: no client record, id or name tables	net-join.md "Client record accessors"
+00538760	d2d's host keeps each joined client in Host::Client (components/net/lan.hpp) and the player's act, class and name in the World: no client record, id or name tables	net-join.md "Client record accessors"
+00538790	d2d's host keeps each joined client in Host::Client (components/net/lan.hpp) and the player's act, class and name in the World: no client record, id or name tables	net-join.md "Client record accessors"
+005387c0	d2d's host keeps each joined client in Host::Client (components/net/lan.hpp) and the player's act, class and name in the World: no client record, id or name tables	net-join.md "Client record accessors"
+00538830	d2d's host keeps each joined client in Host::Client (components/net/lan.hpp) and the player's act, class and name in the World: no client record, id or name tables	net-join.md "Client record accessors"
+005388c0	d2d's host keeps each joined client in Host::Client (components/net/lan.hpp) and the player's act, class and name in the World: no client record, id or name tables	net-join.md "Client record accessors"
+00538930	d2d's host keeps each joined client in Host::Client (components/net/lan.hpp) and the player's act, class and name in the World: no client record, id or name tables	net-join.md "Client record accessors"
+00538b70	d2d's host keeps each joined client in Host::Client (components/net/lan.hpp) and the player's act, class and name in the World: no client record, id or name tables	net-join.md "Client record accessors"
+00538c60	d2d's host keeps each joined client in Host::Client (components/net/lan.hpp) and the player's act, class and name in the World: no client record, id or name tables	net-join.md "Client record accessors"
+00538e00	d2d's host keeps each joined client in Host::Client (components/net/lan.hpp) and the player's act, class and name in the World: no client record, id or name tables	net-join.md "Client record accessors"
+00538e30	d2d's host keeps each joined client in Host::Client (components/net/lan.hpp) and the player's act, class and name in the World: no client record, id or name tables	net-join.md "Client record accessors"
 00538f10	d2d holds game state in C++ containers that free themselves (no pool to allocate from or free to)	state-memory.md
+00539240	d2d's host keeps each joined client in Host::Client (components/net/lan.hpp) and the player's act, class and name in the World: no client record, id or name tables	net-join.md "Client record accessors"
+005392d0	d2d's host keeps each joined client in Host::Client (components/net/lan.hpp) and the player's act, class and name in the World: no client record, id or name tables	net-join.md "Client record accessors"
 0053f500	d2d holds game state in C++ containers that free themselves (no pool to allocate from or free to)	state-memory.md
 0053f530	d2d holds game state in C++ containers that free themselves (no pool to allocate from or free to)	state-memory.md
 0053f580	d2d holds game state in C++ containers that free themselves (no pool to allocate from or free to)	state-memory.md

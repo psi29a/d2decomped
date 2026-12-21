@@ -234,6 +234,17 @@ operations at `+0xa` and the room-membership test do not.
 | `FUN_00538e00` | u32 `+0x17c`: the uploaded character-save buffer | `FUN_00534520` passes it with the size below to `FUN_00534330`; `FUN_00531eb0` compares it with the returning save |
 | `FUN_00538e30` | u32 `+0x180`: the uploaded save's byte count | The same two callers use it as the buffer size; a zero size makes `FUN_00534520` return `0xe` |
 
+d2d keeps a joined client in `Host::Client` (`components/net/lan.hpp`) and
+the player's act, class and name in the World, so the accessors above (but
+`FUN_00538650` / `FUN_00538670`, which d2d ports, and the orphan
+`FUN_00538860`), the
+setters `FUN_005382e0` (act), `FUN_00538620` (class), `FUN_00538630` (the
+`+0xa` word), `FUN_00538790` (`+0x488`), the packet bundle's
+`FUN_00539240` / `FUN_005392d0` and the lookups `FUN_00538930`,
+`FUN_00538b70`, `FUN_00538c60` below are listed in replaced.tsv. Not
+`FUN_005387f0` (who sees a room) or the save hand-off's `FUN_00538f80` /
+`FUN_00538fc0`, which decide what a client is sent.
+
 ### Client lookup tables
 
 Four helpers wrap the client tables in critical sections. The id table has
