@@ -177,7 +177,11 @@ struct ThinkCtx {
     // does (FUN_00552fd0: their master, FUN_005541b0); he's the one Baal,
     // and the only caster of Festering Appendages (the clone's act 9 swings).
     void baal_rider() {
-        input.rider = std::ranges::any_of(pack, [&](const Monster& other) { return other.alive() && game_data.monsters.types[std::size_t(other.type)].ai_name == "BaalCrab"; });
+        input.rider = std::ranges::any_of(pack, [&](const Monster& other) {
+            return !other.gone && other.mode != "DT" && other.mode != "DD"
+                && other.type >= 0 && std::size_t(other.type) < game_data.monsters.types.size()
+                && game_data.monsters.types[std::size_t(other.type)].ai_name == "BaalCrab";
+        });
     }
     // A skill at a point on the map its think chose (the priests' teleport
     // point, the Council's corner, Baal's teleport 25 off, away from the

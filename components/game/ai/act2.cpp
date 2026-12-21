@@ -111,7 +111,7 @@ struct Act2Ai : ThinkCtx {
                 && (foe.monster ? weak_life(foe.monster->life_fine(), foe.monster->max_life_fine()) : foe.life_pct <= input.aip[2]))
                 input.victim = true;
         }
-        for (const int pack_index : near_order([&](const Monster& other) { return &other != &monster && other.alive(); })) {
+        for (const int pack_index : near_order([&](const Monster& other) { return &other != &monster && !other.gone && other.mode != "DT" && other.mode != "DD"; })) {
             const auto& other = pack[std::size_t(pack_index)];
             const int off_x = subtile(other.unit.x) - x, off_y = subtile(other.unit.y) - y;
             if (off_x * off_x + off_y * off_y <= 0x79 && weak_life(other.life_fine(), other.max_life_fine()))
