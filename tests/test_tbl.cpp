@@ -48,7 +48,9 @@ int main() try {
 
     // Missing keys return nullopt, not an empty string.
     assert(!table.get("this key does not exist").has_value());
-    assert(!table.get(std::uint16_t{0xFFFF}).has_value());
+    // An id past the table's count reads id 500, as FUN_00524930 does.
+    assert(table.get(std::uint16_t{0xFFFF}) == table.get(std::uint16_t{500}));
+    assert(table.get(std::uint16_t{500}).has_value());
 
     // ID-based lookup: pull "cancel" back out via its Index field. We don't
     // know the exact ID a-priori, so scan every u16 to find the one that

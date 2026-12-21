@@ -80,9 +80,10 @@ public:
     // stores that ID directly in menu/UI record fields (e.g. the front-end
     // menu table at 0x00708ec0+ carries button labels as IDs 0x13f2..).
     // See docs/research/re/frontend-menu-table.md for the anchor use.
+    // An id at or past the table's count reads id 500 (FUN_00524930).
     [[nodiscard]] std::optional<std::u16string_view>
     get(std::uint16_t id) const {
-        if (auto found = by_id_.find(id); found != by_id_.end()) {
+        if (auto found = by_id_.find(id < count_ ? id : std::uint16_t{ 500 }); found != by_id_.end()) {
             return std::u16string_view(found->second);
         }
         return std::nullopt;
@@ -122,6 +123,7 @@ private:
         if (bytes.size() < kHeader) throw std::runtime_error("TBL: truncated header");
 
         const auto nodesNumber   = rd16(bytes.data() + 0x02);
+        count_ = nodesNumber;
         const auto hashTableSize = rd32(bytes.data() + 0x04);
         // +0x08 Version — 0 or 1, don't care.
         // +0x09 DataStartOffset, +0x0D HashMaxTries, +0x11 FileSize — unused.
@@ -163,6 +165,7 @@ private:
         }
     }
 
+    std::uint16_t count_ = 0;                          // the header's +2: the index slots
     std::unordered_map<std::string, std::u16string>   entries_;
     std::unordered_map<std::uint16_t, std::u16string> by_id_;
     std::unordered_map<std::uint16_t, std::string>    key_by_id_;

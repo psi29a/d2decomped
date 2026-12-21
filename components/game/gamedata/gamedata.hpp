@@ -548,16 +548,18 @@ lookup_string(const GameData& game_data, std::string_view key) {
 }
 inline std::optional<std::u16string_view>
 lookup_string(const GameData& game_data, std::uint16_t id) {
-    // Numeric IDs are banked, not layered (RE'd from char-select: 0x58cb =
-    // 22731 resolves to expansionstring[2731] "EXPANSION CHARACTER"):
-    //   0..9999 string.tbl, 10000..19999 patchstring, 20000+ expansionstring.
-    // Trying every table with the raw ID hits the wrong one — string.tbl
-    // 2731 is "Bile".
-    if (id >= 10000 && id < 20000 && !game_data.patched) return std::nullopt;
-    const auto& table = id >= 20000 ? game_data.exp_strings : id >= 10000 ? game_data.patch_strings : game_data.strings;
-    const auto local = std::uint16_t(id >= 20000 ? id - 20000 : id >= 10000 ? id - 10000 : id);
-    if (auto found = table.get(local); found && !found->empty()) return found;
-    return std::nullopt;
+    // Numeric IDs are banked, not layered (char-select's 0x58cb = 22731 is
+    // expansionstring 2731 "EXPANSION CHARACTER", string.tbl 2731 "Bile"),
+    // as FUN_00524a30 reads them: 20000 up expansionstring (0x2b46 with no
+    // such table), 10000 up patchstring when it's there, else string.tbl
+    // with the id itself (past its count: its 500th, Table::get).
+    const auto shown = [](std::optional<std::u16string_view> found) { return found && !found->empty() ? found : std::nullopt; };
+    if (id >= 20000) {
+        if (!game_data.exp_strings.empty()) return shown(game_data.exp_strings.get(std::uint16_t(id - 20000)));
+        id = 0x2b46;
+    }
+    if (id >= 10000 && game_data.patched) return shown(game_data.patch_strings.get(std::uint16_t(id - 10000)));
+    return shown(game_data.strings.get(id));
 }
 
 inline std::string string_id(const GameData& game_data, std::uint16_t id) {

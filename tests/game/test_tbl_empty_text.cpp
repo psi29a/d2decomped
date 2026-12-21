@@ -11,6 +11,7 @@
 #include <items/item_text.hpp>
 #include <tbl.hpp>
 
+#include <algorithm>
 #include <cassert>
 #include <cstddef>
 #include <cstdint>
@@ -26,21 +27,24 @@ using namespace d2d::game;
 namespace {
 
 // A TBL with one node per entry (FUN_005259c0's layout: the 21-byte
-// header, the index list, 17-byte nodes, then the keys and texts).
+// header, the index list, 17-byte nodes, then the keys and texts), its
+// index list holding every id (FUN_00524930 reads id 500 past its count).
 struct Row { std::uint16_t id; std::string key, text; };
 std::vector<std::byte> make_tbl(const std::vector<Row>& rows) {
     constexpr std::size_t kHeader = 21, kNode = 17;
-    const std::size_t nodes_at = kHeader + rows.size() * 2;
+    std::uint16_t slots = 0;
+    for (const auto& row : rows) slots = std::max(slots, std::uint16_t(row.id + 1));
+    const std::size_t nodes_at = kHeader + std::size_t(slots) * 2;
     std::size_t text_at = nodes_at + rows.size() * kNode;
     std::vector<std::byte> bytes(text_at);
     const auto put16 = [&](std::size_t offset, std::uint16_t value) { std::memcpy(bytes.data() + offset, &value, 2); };
     const auto put32 = [&](std::size_t offset, std::uint32_t value) { std::memcpy(bytes.data() + offset, &value, 4); };
-    put16(2, std::uint16_t(rows.size()));
+    put16(2, slots);
     put32(4, std::uint32_t(rows.size()));
     for (std::size_t row = 0; row < rows.size(); ++row) {
         const auto& [id, key, text] = rows[row];
         const std::size_t node = nodes_at + row * kNode;
-        put16(kHeader + row * 2, std::uint16_t(row));
+        put16(kHeader + std::size_t(id) * 2, std::uint16_t(row));
         bytes[node] = std::byte{ 1 };
         put16(node + 1, id);
         put32(node + 7, std::uint32_t(text_at));

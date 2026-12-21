@@ -23,14 +23,16 @@ using namespace d2d::game;
 
 namespace {
 
-// A one-entry TBL (FUN_005259c0's layout): string 0x6b6, RareFormat "%0 %1".
+// A one-entry TBL (FUN_005259c0's layout): string 0x6b6, RareFormat "%0 %1", its index list long
+// enough to hold that id (FUN_00524930 reads id 500 for one past the count).
 std::vector<std::byte> rare_format_tbl() {
     const std::string key = "RareFormat", text = "%0 %1";
-    constexpr std::size_t kHeader = 21, kNode = 17, kNodesAt = kHeader + 2, kTextAt = kNodesAt + kNode;
+    constexpr std::uint16_t kSlots = 0x6b7;
+    constexpr std::size_t kHeader = 21, kNode = 17, kNodesAt = kHeader + std::size_t(kSlots) * 2, kTextAt = kNodesAt + kNode;
     std::vector<std::byte> bytes(kTextAt);
     const auto put16 = [&](std::size_t offset, std::uint16_t value) { std::memcpy(bytes.data() + offset, &value, 2); };
     const auto put32 = [&](std::size_t offset, std::uint32_t value) { std::memcpy(bytes.data() + offset, &value, 4); };
-    put16(2, 1);
+    put16(2, kSlots);
     put32(4, 1);
     bytes[kNodesAt] = std::byte{ 1 };
     put16(kNodesAt + 1, 0x6b6);

@@ -25,18 +25,18 @@ int main() try {
     assert(parsed->count(std::as_bytes(std::span("ABCD", 4))) == 2);
     assert(parsed->count(std::as_bytes(std::span("A", 1))) == 1);
 
-    // One TBL node, ID 7, key "k", value "ABCD".
+    // One TBL node, ID 0 (an id within the header's count), key "k", value "ABCD".
     constexpr unsigned char table_bytes[] = {
         0, 0, 1, 0, 1, 0, 0, 0, 1, 40, 0, 0, 0, 0, 0, 0, 0, 47, 0, 0, 0,
         0, 0,
-        1, 7, 0, 0, 0, 0, 0, 40, 0, 0, 0, 42, 0, 0, 0, 5, 0,
+        1, 0, 0, 0, 0, 0, 0, 40, 0, 0, 0, 42, 0, 0, 0, 5, 0,
         'k', 0, 'A', 'B', 'C', 'D', 0,
     };
     const auto table = std::as_bytes(std::span(table_bytes));
     assert(d2d::tbl::Table(table).get("k") == u"ABCD");
     const d2d::tbl::Table localized(table, &*parsed);
     assert(localized.get("k") == u"AB");
-    assert(localized.get(7) == u"AB");
+    assert(localized.get(0) == u"AB");
     return 0;
 } catch (const std::exception& error) {
     std::fprintf(stderr, "%s\n", error.what());
