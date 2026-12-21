@@ -2107,7 +2107,8 @@ std::optional<GameData> open_game_data(const fs::path& data_dir, const fs::path&
             mpqs.push(path);
             d2d::log::info("  Loading: {} {} bytes", path.filename().string(), fs::file_size(path));
         };
-        // -direct: Storm's open (FUN_00419980) takes flag bit 0 from
+        // -direct: Storm's open (FUN_00419980; FUN_004192f0 opens what the search finds, a loose
+        // file or an archive member, the rest StormLib's) takes flag bit 0 from
         // DAT_00779058, the switch's byte (+0x204) as FUN_00406870 sets it,
         // and its search (FUN_00417f10) then looks for <game folder>\<name>
         // (FUN_00415b00) before the first archive's own entries: a D2
