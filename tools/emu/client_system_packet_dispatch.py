@@ -25,7 +25,7 @@ at 0x45c894 runs: 0xaf stores 1 at DAT_007a0618, 0xb0 stores 0 there, 0xb1 and
 0xb2 reach the shared return, 0xb3 tail-calls the chunk reassembler FUN_0045c620
 with the buffer in ESI (plain RET measured, so the hook pops nothing and its
 answer becomes the function's answer), and 0xb4 tail-jumps the reason dispatch
-FUN_0045c6d0, which reads a u32 at buffer+1 — it carries no RET of its own and
+at 0x45c6d0, which reads a u32 at buffer+1 — it carries no RET of its own and
 tail-chains into FUN_0044e380, so that hook answers whatever EAX should hold.
 `--mutation-check` plants one defect at a time in the model and requires each of
 them to be caught. Checks game.exe only.
