@@ -21,7 +21,7 @@ yet, so the reading stays mechanical.
 |---------|-------------|------|
 | 0x6100b0..0x6100bf | prologue, `MOV EDI,ECX`, `MOV EAX,[EDI+4]`, `CMP EBX,EAX` / `JBE 0x61013c` | the count is read into EAX and compared with N: an N at or below the count leaves through 0x61013c |
 | 0x6100c3..0x6100cc | `CMP EBX,[EDI]` / `JBE 0x6100f2`, then `[EDI+0xc]` tested | a capacity check: N within capacity skips the reallocation block, and a zero stride word routes to the picker call while a stored one becomes the divisor directly |
-| 0x6100ce..0x6100d6 | `PUSH EBX`, `MOV ECX,EDI`, `CALL 0x60e300`, `MOV ECX,EAX` | with N pushed and the descriptor in ECX the picker runs: its disassembly returns the low set bit of N below 21 and 0x15 at or above it, storing 0x15 over `[d+0xc]` on the latter |
+| 0x6100ce..0x6100d6 | `PUSH EBX`, `MOV ECX,EDI`, `CALL 0x60e300`, `MOV ECX,EAX` | with N pushed and the descriptor in ECX the picker runs: its disassembly returns the highest power of two at or below N below 21 and 0x15 at or above it, storing 0x15 over `[d+0xc]` on the latter |
 | 0x6100d8..0x6100e8 | `XOR EDX,EDX`, `MOV EAX,EBX`, `DIV ECX`, rem branch | N is divided by the stride; a zero remainder pushes N itself, a nonzero one pushes the rounded-up multiple `stride - rem + N` into ESI |
 | 0x6100ea..0x6100ed | `PUSH ESI`, `MOV ECX,EDI`, `CALL 0x60f720` | the resize helper takes the descriptor and the new capacity; its answer is discarded |
 | 0x6100f2..0x6100f7 | `MOV EAX,[EDI+4]`, `CMP EAX,EBX`, `JNC 0x610130` | after the resize a count at or above N skips the fill, so this re-read is load-bearing for any resize that pre-advances the count |
@@ -34,10 +34,9 @@ yet, so the reading stays mechanical.
 | 0x610198..0x6101a4 | `MOV EAX,[EBP+8]`, `MOV [EDI+4],EAX`, pops, `RET 4` | the shrink tail reloads the original argument into EAX, stores N over the count and answers |
 
 Three observations pin the model. First, when the stride comes from FUN_0060e300
-the divisor is either the low set bit of N or 21 with N ≥ 21 stored — an N made of
-its own low set bit times an odd factor divides it with a zero remainder in
-the first case, so the rounding branch of the `DIV` at 0x6100dc can only fire
-through a stored non-zero stride. Second, the shrink's re-read pair at 0x610172
+the divisor is the highest power of two at or below N (21 with 21 stored when
+N ≥ 21), so the rounding branch of the `DIV` at 0x6100dc also fires on a zero
+stride: N=3 picks 2 and pushes 4, and N=22 picks 21 and pushes 42. Second, the shrink's re-read pair at 0x610172
 happens after `*target = L`, and with `L` pointing into a kept region that write
 can land on a word the re-read picks up; the order is load-bearing. Third, the
 registers ECX, EDX and EAX survive to the `RET 4` in whatever state the last block
