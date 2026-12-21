@@ -1146,7 +1146,7 @@ auto ClientSession::update(std::vector<std::uint8_t>& framebuffer, const Mouse& 
         if (waypoint.open) {
             const int panel_x = touch_store_panel_x();
             const bool on_cancel = mouse.x >= panel_x + 0x111 && mouse.x < panel_x + 0x111 + 0x24
-                                && mouse.y >= 60 + 0x183 && mouse.y < 60 + 0x183 + 0x22;
+                                && mouse.y >= panel_at_y(0x183) && mouse.y < panel_at_y(0x183) + 0x22;
             waypoint.cancel_down = on_cancel && mouse.down;
             if (mouse.press_this_frame) {
                 if (const int tab = waypoint_tab_at(character.header, character.expansion, mouse.x, mouse.y); tab >= 0) waypoint.tab = tab;

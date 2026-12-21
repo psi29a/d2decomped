@@ -21,6 +21,9 @@ inline bool g_resolution_picked = false;
 // The panels' offset (rules::panel_offset): (0x50, 0x3c) at 800x600, none at 640x480.
 [[nodiscard]] inline int panel_dx() { return d2d::rules::panel_offset(g_ui_screen)[0]; }
 [[nodiscard]] inline int panel_dy() { return d2d::rules::panel_offset(g_ui_screen)[1]; }
+// A point of game.exe's 640x480 panel space on the screen: plus the panels' offset.
+[[nodiscard]] inline int panel_at_x(int x) { return panel_dx() + x; }
+[[nodiscard]] inline int panel_at_y(int y) { return panel_dy() + y; }
 // The left panels' foot, H + DAT_007a285c: 540 at 800x600, 480 at 640x480.
 [[nodiscard]] inline int panel_foot() { return ui_height() - panel_dy(); }
 

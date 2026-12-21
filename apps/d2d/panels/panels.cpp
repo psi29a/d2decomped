@@ -711,14 +711,20 @@ void draw_storage(std::vector<std::uint8_t>& framebuffer, const Scene& scene, co
 
 namespace {
 
-// The trade's boxes: {x0, y0, x1, y1}.
-constexpr std::array<int, 4> kTradeAsk{ 250, 200, 550, 290 }, kTradeYes{ 270, 252, 390, 278 }, kTradeNo{ 410, 252, 530, 278 };
-constexpr std::array<int, 4> kTradeAccept{ 301, 443, 335, 477 }, kTradeCancel{ 353, 443, 387, 477 }, kTheirAccept{ 353, 228, 387, 262 };
-constexpr std::array<int, 4> kOurGold{ 236, 286, 386, 304 };
+// The trade's boxes in the panels' 640x480 space: {x0, y0, x1, y1}.
+constexpr std::array<int, 4> kTradeAsk{ 170, 140, 470, 230 }, kTradeYes{ 190, 192, 310, 218 }, kTradeNo{ 330, 192, 450, 218 };
+constexpr std::array<int, 4> kTradeAccept{ 221, 383, 255, 417 }, kTradeCancel{ 273, 383, 307, 417 }, kTheirAccept{ 273, 168, 307, 202 };
+constexpr std::array<int, 4> kOurGold{ 156, 226, 306, 244 };
 
-bool inside(const std::array<int, 4>& box, int x, int y) { return x >= box[0] && x < box[2] && y >= box[1] && y < box[3]; }
+// A box on the screen: at the panels' offset.
+std::array<int, 4> placed(const std::array<int, 4>& box) { return { panel_at_x(box[0]), panel_at_y(box[1]), panel_at_x(box[2]), panel_at_y(box[3]) }; }
+bool inside(const std::array<int, 4>& box, int x, int y) {
+    const auto spot = placed(box);
+    return x >= spot[0] && x < spot[2] && y >= spot[1] && y < spot[3];
+}
 
-void shade(std::vector<std::uint8_t>& framebuffer, const std::array<int, 4>& box, int keep) {   // keep / 4 of the colour
+void shade(std::vector<std::uint8_t>& framebuffer, const std::array<int, 4>& panel_box, int keep) {   // keep / 4 of the colour
+    const auto box = placed(panel_box);
     for (int y = std::max(box[1], 0); y < std::min(box[3], ui_height()); ++y)
         for (int x = std::max(box[0], 0); x < std::min(box[2], ui_width()); ++x)
             for (int channel = 0; channel < 3; ++channel) {
@@ -734,7 +740,8 @@ void draw_trade(std::vector<std::uint8_t>& framebuffer, const Scene& scene, int 
                 std::uint32_t our_gold, const std::string* typing, int mouse_x, int mouse_y, const d2d::rules::Wearer* wearer,
                 int difficulty) {
     const auto& pal = scene.act_pal.entries().empty() ? scene.pal : scene.act_pal;
-    auto centred = [&](const std::array<int, 4>& box, const std::string& text) {
+    auto centred = [&](const std::array<int, 4>& panel_box, const std::string& text) {
+        const auto box = placed(panel_box);
         scene.font.draw(framebuffer, std::uint32_t(ui_width()), std::uint32_t(ui_height()), pal, (box[0] + box[2]) / 2 - scene.font.measure(text) / 2,
                         (box[1] + box[3]) / 2 - scene.font.line_height() / 2, text);
     };
@@ -759,9 +766,9 @@ void draw_trade(std::vector<std::uint8_t>& framebuffer, const Scene& scene, int 
             const auto& frame = scene.store_buttons.frame(0, frame_index);
             blit_sprite(framebuffer, frame, pal, x, bottom - int(frame.height) + 1);
         };
-        button(state == 7 ? 0x11 : 0x10, panel_dx() + 0xdf, ui_height() - 60 - 0x40);
-        button(state == 5 ? 0x11 : 0x10, panel_dx() + 0x113, ui_height() - 60 - 0x116);
-        button(10, panel_dx() + 0x113, ui_height() - 60 - 0x40);
+        button(state == 7 ? 0x11 : 0x10, panel_dx() + 0xdf, panel_foot() - 0x40);
+        button(state == 5 ? 0x11 : 0x10, panel_dx() + 0x113, panel_foot() - 0x116);
+        button(10, panel_dx() + 0x113, panel_foot() - 0x40);
     }
     const bool on_accept = inside(kTradeAccept, mouse_x, mouse_y) || inside(kTheirAccept, mouse_x, mouse_y);
     if (on_accept || inside(kTradeCancel, mouse_x, mouse_y)) {
@@ -769,8 +776,8 @@ void draw_trade(std::vector<std::uint8_t>& framebuffer, const Scene& scene, int 
         scene.font.draw(framebuffer, std::uint32_t(ui_width()), std::uint32_t(ui_height()), pal, mouse_x - scene.font.measure(tip) / 2, mouse_y - 30, tip);
     }
     // The bars over each grid (FUN_0048edf0's trade branch, 0x48fc58..
-    // 0x48fef1, Font16 white): theirs at bottom 0x1b + 60, ours at 0xf2 + 60
-    // (y as these boxes centre them). Each name at x + 0x19, losing its last
+    // 0x48fef1, Font16 white): theirs at bottom 0x1b, ours at 0xf2 (panel space;
+    // y as these boxes centre them). Each name at x + 0x19, losing its last
     // letter while wider than 0x70; string 0x8a7 centred on x + 0xbb; the
     // gold ("%d", 0 too) ending at x + 0x124.
     auto fitted = [&](std::string name) {
@@ -784,8 +791,8 @@ void draw_trade(std::vector<std::uint8_t>& framebuffer, const Scene& scene, int 
         scene.font.draw(framebuffer, std::uint32_t(ui_width()), std::uint32_t(ui_height()), pal, panel_dx() + 0xbb - scene.font.measure(label) / 2, text_y, label);
         scene.font.draw(framebuffer, std::uint32_t(ui_width()), std::uint32_t(ui_height()), pal, panel_dx() + 0x124 - scene.font.measure(gold), text_y, gold);
     };
-    bar(70, with, std::to_string(their_gold));
-    bar(kOurGold[1], our_name, typing ? *typing + "_" : std::to_string(our_gold));
+    bar(panel_at_y(10), with, std::to_string(their_gold));
+    bar(panel_at_y(kOurGold[1]), our_name, typing ? *typing + "_" : std::to_string(our_gold));
 }
 
 TradeClick trade_click(const Scene& scene, int state, int mouse_x, int mouse_y) {
@@ -803,9 +810,9 @@ TradeClick trade_click(const Scene& scene, int state, int mouse_x, int mouse_y) 
 }
 
 std::vector<std::array<int, 4>> trade_boxes(const Scene& scene, int state) {
-    if (state == 1) return { kTradeNo };
-    if (state == 2) return { kTradeYes, kTradeNo };
-    std::vector<std::array<int, 4>> out = { kTradeAccept, kTradeCancel, kOurGold };
+    if (state == 1) return { placed(kTradeNo) };
+    if (state == 2) return { placed(kTradeYes), placed(kTradeNo) };
+    std::vector<std::array<int, 4>> out = { placed(kTradeAccept), placed(kTradeCancel), placed(kOurGold) };
     const auto& ours = scene.layouts().trade_layout[1];
     for (int row = 0; row < ours.rows; ++row)
         for (int col = 0; col < ours.cols; ++col) {
@@ -1113,14 +1120,14 @@ int waypoint_row_at(const Scene& scene, const WaypointUI& waypoints, const d2d::
     const auto& rows = scene.waypoint_levels[std::size_t(waypoints.tab)];
     for (std::size_t i = 0; i < rows.size() && i < 9; ++i) {
         if (!header.waypoint(header.active_difficulty(), rows[i].waypoint)) continue;
-        const int x = panel_dx() + 17, y = 60 + kWpHitTop[i];
+        const int x = panel_dx() + 17, y = panel_dy() + kWpHitTop[i];
         if (mouse_x > x && mouse_x < x + 280 && mouse_y > y && mouse_y < y + 30) return int(i);
     }
     return -1;
 }
 
 int waypoint_tab_at(const d2d::d2s::Header& header, bool expansion, int mouse_x, int mouse_y) {
-    const int x = mouse_x - panel_dx(), y = mouse_y - 60;
+    const int x = mouse_x - panel_dx(), y = mouse_y - panel_dy();
     if (y > 30 || x < 0 || x > 320) return -1;
     const int tab = std::min(x / (expansion ? 64 : 80), expansion ? 4 : 3);
     return waypoint_act_open(header, tab) ? tab : -1;
@@ -1143,7 +1150,7 @@ void draw_waypoints(std::vector<std::uint8_t>& framebuffer, const Scene& scene, 
         const auto frame_index = std::uint32_t(i * 2 + (i == waypoints.tab ? 0 : 1));
         if (frame_index >= tabs.frames_per_direction()) continue;
         const auto& frame = tabs.frame(0, frame_index);
-        blit_sprite(framebuffer, frame, pal, panel_dx() + kTabX[expansion ? 1 : 0][i], 60 + 34 - int(frame.height) + 1);
+        blit_sprite(framebuffer, frame, pal, panel_dx() + kTabX[expansion ? 1 : 0][i], panel_dy() + 34 - int(frame.height) + 1);
     }
     const int cell = scene.font.sheet().frames_per_direction() > 0 ? int(scene.font.sheet().frame(0, 0).height) : 16;
     auto text = [&](int x, int baseline, const std::string& label, std::array<std::uint8_t, 3> colour) {
@@ -1160,22 +1167,22 @@ void draw_waypoints(std::vector<std::uint8_t>& framebuffer, const Scene& scene, 
         const int frame_index = here ? 0 : active ? 3 + (hover == int(i)) : -1;
         if (frame_index >= 0 && std::uint32_t(frame_index) < scene.wp_icons.frames_per_direction()) {
             const auto& frame = scene.wp_icons.frame(0, std::uint32_t(frame_index));
-            blit_sprite(framebuffer, frame, pal, panel_dx() + 17, 60 + kWpIconBottom[i] - int(frame.height) + 1);
+            blit_sprite(framebuffer, frame, pal, panel_dx() + 17, panel_dy() + kWpIconBottom[i] - int(frame.height) + 1);
         }
         const auto name = lookup_string(scene, std::string_view(rows[i].name));
-        text(panel_dx() + 80, 60 + kWpTextBase[i], name ? u16_to_utf8(*name) : rows[i].name,
+        text(panel_dx() + 80, panel_dy() + kWpTextBase[i], name ? u16_to_utf8(*name) : rows[i].name,
              !active ? kTxtGrey : here || hover == int(i) ? kTxtBlue : kTxtWhite);
     }
     const auto title = string_id(scene, others ? 0xf96 : 0xf97);
-    text(panel_dx() + 160 - scene.font.measure(title) / 2, 108, title, kTxtWhite);
+    text(panel_dx() + 160 - scene.font.measure(title) / 2, panel_at_y(48), title, kTxtWhite);
     if (std::uint32_t(11) < scene.store_buttons.frames_per_direction()) {
         const auto& frame = scene.store_buttons.frame(0, waypoints.cancel_down ? 11 : 10);
-        blit_sprite(framebuffer, frame, pal, panel_dx() + 0x111, 477 - int(frame.height) + 1);
+        blit_sprite(framebuffer, frame, pal, panel_dx() + 0x111, panel_at_y(417) - int(frame.height) + 1);
     }
-    if (mouse_x - (panel_dx() + 0x111) >= 0 && mouse_x - (panel_dx() + 0x111) < 0x24 && mouse_y - 0x183 - 60 >= 0 && mouse_y - 0x183 - 60 < 0x22) {
+    if (mouse_x - (panel_dx() + 0x111) >= 0 && mouse_x - (panel_dx() + 0x111) < 0x24 && mouse_y - 0x183 - panel_dy() >= 0 && mouse_y - 0x183 - panel_dy() < 0x22) {
         const auto cancel = string_id(scene, 0x1022);
         const int width = scene.font.measure(cancel);
-        draw_hover_text(framebuffer, scene, { { cancel, kTextWhite } }, panel_dx() + 0x126 - width / 2, panel_dx() + 0x126 + width / 2, 0x183 + 60, 0x172 + 60);
+        draw_hover_text(framebuffer, scene, { { cancel, kTextWhite } }, panel_dx() + 0x126 - width / 2, panel_dx() + 0x126 + width / 2, panel_at_y(0x183), panel_at_y(0x172));
     }
 }
 

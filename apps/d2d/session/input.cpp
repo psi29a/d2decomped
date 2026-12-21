@@ -845,7 +845,7 @@ auto ClientSession::pad_focus() const -> std::optional<PadFocus> {
             const int count = int(game_menu.rows().size());
             return PadFocus{ 1000 + game_menu.menu * 64 + game_menu.sel, ui_width() / 2, game_menu.top() + game_menu.step() * game_menu.sel + count + game_menu.step() / 2 };
         }
-        if (waypoint.open) return PadFocus{ 4000 + waypoint.tab, panel_dx() + 17 + 140, 60 + kWpHitTop[0] + 15 };   // the tab's first row
+        if (waypoint.open) return PadFocus{ 4000 + waypoint.tab, panel_dx() + 17 + 140, panel_dy() + kWpHitTop[0] + 15 };   // the tab's first row
         if (npc_menu.npc >= 0) {
             int base = npc_menu.y;
             for (const auto& line : npc_menu.lines) {                   // the topmost line you can choose
@@ -921,11 +921,11 @@ auto ClientSession::pad_snap_points() const -> std::vector<pad::Point> {
         }
         if (waypoint.open) {                                            // the open acts' tabs, the activated rows, Cancel
             for (int act = 0; act < (character.expansion ? 5 : 4); ++act)
-                if (waypoint_act_open(character.header, act)) centre(panel_dx() + act * (character.expansion ? 64 : 80), 60, character.expansion ? 64 : 80, 30);
+                if (waypoint_act_open(character.header, act)) centre(panel_dx() + act * (character.expansion ? 64 : 80), panel_dy(), character.expansion ? 64 : 80, 30);
             const auto& rows = scene->waypoint_levels[std::size_t(waypoint.tab)];
             for (std::size_t i = 0; i < rows.size() && i < 9; ++i)
-                if (character.header.waypoint(character.header.active_difficulty(), rows[i].waypoint)) centre(panel_dx() + 17, 60 + kWpHitTop[i], 280, 30);
-            centre(panel_dx() + 0x111, 60 + 0x183, 0x24, 0x22);
+                if (character.header.waypoint(character.header.active_difficulty(), rows[i].waypoint)) centre(panel_dx() + 17, panel_dy() + kWpHitTop[i], 280, 30);
+            centre(panel_dx() + 0x111, panel_at_y(0x183), 0x24, 0x22);
         }
         if (net_game && net_game->trade.state != 0)                     // a trade's buttons, gold and our offer's cells
             for (const auto& box : trade_boxes(*scene, net_game->trade.state)) centre(box[0], box[1], box[2] - box[0], box[3] - box[1]);
