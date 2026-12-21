@@ -31,6 +31,7 @@
 #include <palette.hpp>
 #include <quests.hpp>
 #include <rules.hpp>
+#include <screen_size.hpp>
 #include <skills.hpp>
 #include <spawning.hpp>
 #include <use_marks.hpp>
@@ -421,10 +422,11 @@ void draw_hud(std::vector<std::uint8_t>& framebuffer, const Scene& scene, const 
         const auto& frame_ref = spr.frame(0, std::uint32_t(frame));
         blit_sprite(framebuffer, frame_ref, pal, x, bottom - int(frame_ref.height));
     };
-    if (scene.ctrl_panel.frames_per_direction() >= 6) {
-        const int orb_x[6] = { 0, width / 2 - 0xeb, width / 2 - 0x6b, width / 2 + 0x15, width / 2 + 0x95, width - 0x75 };
-        for (int i = 0; i < 6; ++i) at_bottom(scene.ctrl_panel, i, orb_x[i], height);
-    }
+    // The bar (rules::control_panel_cels): 800ctrlpnl7 at 800x600, Panel\CtrlPnl7 at 640x480.
+    const auto cels = d2d::rules::control_panel_cels(g_ui_screen);
+    const auto& bar_art = large_screen() ? scene.ctrl_panel : scene.ctrl_panel_small;
+    if (int(bar_art.frames_per_direction()) >= cels.count)
+        for (int i = 0; i < cels.count; ++i) at_bottom(bar_art, i, cels.x[std::size_t(i)], height);
     // What the globes, the stamina bar and their texts show (FUN_00496dd0:
     // rules::glide), a slot a stat as game.exe's globals at 0x7bef30.
     static std::array<d2d::rules::Glide, 3> glides;

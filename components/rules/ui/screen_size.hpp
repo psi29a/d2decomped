@@ -31,4 +31,16 @@ struct ScreenSize {
     return screen.large ? std::array<int, 2>{ 0x50, 0x3c } : std::array<int, 2>{ 0, 0 };
 }
 
+// The control panel's cels (FUN_004983d0), each by its bottom on the screen's foot: 800ctrlpnl7's six at
+// 800x600, Panel\CtrlPnl7's five at 640x480 (0x4983fe).
+struct ControlPanelCels {
+    int count = 0;
+    std::array<int, 6> x{};
+};
+[[nodiscard]] constexpr ControlPanelCels control_panel_cels(const ScreenSize& screen) {
+    const int half = screen.width / 2;
+    if (screen.large) return { 6, { 0, half - 0xeb, half - 0x6b, half + 0x15, half + 0x95, screen.width - 0x75 } };
+    return { 5, { 0, half - 0x9b, half - 0x1b, half + 0x65, screen.width - 0x75, 0 } };
+}
+
 }  // namespace d2d::rules

@@ -291,6 +291,7 @@ void load_ui_sprites(Scene& scene, const d2d::mpq::Stack& mpqs) {
     font("font8", scene.font_small);
     font("font6", scene.font_tiny);
     sprite(R"(data\global\ui\PANEL\800ctrlpnl7.dc6)", scene.ctrl_panel);
+    sprite(R"(data\global\ui\PANEL\CtrlPnl7.dc6)", scene.ctrl_panel_small);
     sprite(R"(data\global\ui\PANEL\hlthmana.dc6)", scene.globes);
     sprite(R"(data\global\ui\PANEL\overlap.dc6)", scene.globe_glass);
     sprite(R"(data\global\ui\PANEL\runbutton.dc6)", scene.run_button);

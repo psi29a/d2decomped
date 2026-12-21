@@ -208,6 +208,7 @@ struct Scene : GameData {
     d2d::dc6::Sprite quest_done;                        // ui\menu\questdone: a finished quest's plate while held, by its icon
     std::array<d2d::dc6::Sprite, 27> quest_icons;
     d2d::dc6::Sprite ctrl_panel, globes, globe_glass; // 800ctrlpnl7 / hlthmana / overlap
+    d2d::dc6::Sprite ctrl_panel_small;                 // Panel\CtrlPnl7: the bar at 640x480 (FUN_004983d0, 0x4983fe)
     d2d::dc6::Sprite run_button;                        // PANEL\runbutton (DAT_007bef0c)
     int                   bg_tiles_across{4};
 
