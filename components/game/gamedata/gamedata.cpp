@@ -1225,7 +1225,7 @@ LevelDt1s load_level_dt1s(Level& level, d2d::mpq::Stack& mpqs, d2d::drlg::Outdoo
     LevelDt1s dt1s;
     dt1s.heads = d2d::drlg::load_room_dt1s(assets, [&](const std::string& path) { return mpqs.try_read(path); }, type);
     std::vector<std::pair<const d2d::drlg::Dt1File*, std::string>> files;
-    for (std::size_t row = 0; row < assets.lvl_types.size(); ++row)
+    for (std::size_t row = 0; row < assets.lvl_types.size(); ++row)   // File 1..32: the row's 60-byte names (FUN_0061eb40)
         if (d2d::drlg::to_int(assets.lvl_types.get(row, "Id"), -1) == type)
             for (int i = 0; i < 32; ++i)
                 if (dt1s.heads.by_bit[std::size_t(i)]) files.emplace_back(dt1s.heads.by_bit[std::size_t(i)], std::string(assets.lvl_types.get(row, "File " + std::to_string(i + 1))));
