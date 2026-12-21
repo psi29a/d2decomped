@@ -254,7 +254,7 @@ clipped one takes the left and right edges). "Blend" is
 | `FUN_00604cb0` | `tile_get_8` | A tile record's `+8`. Only caller the automap `FUN_004dd7c0` | not compared |
 | `FUN_00604ce0` | `tile_get_28_ptr` | The tile record + 0x28. Only caller `FUN_0064c4c0` | not compared |
 | `FUN_00606d10` | `dc6_skip_rows` | Fastcall (rows data, n): skips n rows | no counterpart: d2d decodes the whole frame (`decode_rle`, components/dc6/dc6.hpp) and skips no rows |
-| `FUN_00606d40` | `dc6_rows_copy` | Opaque copy of `param_3` rows, pitch `param_4` | matches: the same tokens as d2d's `decode_rle` (0x80 ends a row, bit 7 skips the low 7 bits, else that many bytes) |
+| `FUN_00606d40` | `dc6_rows_copy` | Opaque copy of `param_3` rows, pitch `param_4` | matches: the same tokens as d2d's `decode_rle` (0x80 ends a row, bit 7 skips the low 7 bits, else that many bytes); `blit_sprite` (apps/d2d/common.cpp) draws them, a 0 see-through where game.exe would write it: no 1.14d DC6 has a 0 in a literal run (the 367 in the MPQs' listfile, scanned 2026-12-21) |
 | `FUN_00606da0` | `dc6_rows_copy_clip` | As `dc6_rows_copy`, only columns between the two edges | matches (as `dc6_rows_copy`) |
 | `FUN_00606e40` | `dc6_rows_blend_map` | Blend after a colour map: `blend[dst × 256 + map[src]]` | differs: d2d blends in RGB, not through the tables (todo.md 30) |
 | `FUN_00607060` | `dc6_rows_blend_map_clip` | Clipped `dc6_rows_blend_map` | differs (todo.md 30) |
@@ -266,5 +266,5 @@ clipped one takes the left and right edges). "Blend" is
 | `FUN_00607b90` | `dc6_rows_blend_map_b_clip` | Clipped `dc6_rows_blend_map_b` | differs (todo.md 30) |
 | `FUN_00607e20` | `dc6_rows_map_b` | The same per-pixel formula as `dc6_rows_map` | not compared |
 | `FUN_00607f60` | `dc6_rows_map_b_clip` | Clipped `dc6_rows_map_b` | not compared |
-| `FUN_006082e0` | `dc6_rows_blend_clip` | Clipped blend with no map: `blend[dst × 256 + src]` | differs (todo.md 30) |
+| `FUN_006082e0` | `dc6_rows_blend_clip` | Clipped blend with no map: `blend[dst × 256 + src]` over the columns between the two edges | matches: `blit_half_at_anchor` (apps/d2d/common.cpp) blends through the act's tables (`palette::blend`, blend.hpp), its sprite and screen colours found back as indices |
 | `FUN_0060ab10` | `gfx_pair_unlink` | A record's `+0x28` and `+0x2c` are a linked pair: the first link's `+0x2c` takes the second and the second link's `+0x28` takes the first, each behind its own null test, so a record with one link set unwires that side only. A null record asserts (line 0x141) and exits. Then `FUN_0060a9d0` (`GfxHash.cpp`, celcmp.md) runs with `EDX` in `ECX` and two words, the incoming `ECX` and the record. `XrefsTo 0x60ab10` on 2026-12-10 lists one unconditional call, at `005fe1bb`, which Ghidra leaves outside a function. `tools/emu/gfx_pair_unlink.py` hooks the release and the assert trio | not compared |

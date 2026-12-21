@@ -14,6 +14,8 @@
 
 namespace d2d::client {
 
+// game.exe's cel rows (FUN_00606d40, clipped to the columns between two edges FUN_00606da0): a literal run's
+// bytes as they are, a skip's none. game.exe writes a 0 in a literal run, here it's see-through: no 1.14d DC6 has one.
 void blit_sprite(std::vector<std::uint8_t>& framebuffer,
                  const d2d::dc6::Frame& frame,
                  const d2d::palette::Palette& pal,
@@ -49,6 +51,7 @@ void blit_at_anchor(std::vector<std::uint8_t>& framebuffer,
     blit_sprite(framebuffer, frame, pal, x, y);
 }
 
+// The blend rows (FUN_00608110, clipped FUN_006082e0): table[screen * 256 + sprite].
 void blit_half_at_anchor(std::vector<std::uint8_t>& framebuffer,
                          const d2d::dc6::Frame& frame,
                          const d2d::palette::Palette& pal,
