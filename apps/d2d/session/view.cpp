@@ -641,6 +641,7 @@ auto ClientSession::automap_frame() -> void {
         const auto add = [&](float x, float y, std::array<int, 3> rgb, std::string name = {}, std::array<std::uint8_t, 3> name_rgb = {}) {
             automap.marks.push_back({ x + world_x, y + world_y, rgb, std::move(name), name_rgb });
         };
+        // Of the automap's colours (FUN_0045a620, 0x7a51b0..0x7a51ba).
         constexpr std::array<int, 3> kMagenta{ 0xff, 0, 0xff }, kTeal{ 0x44, 0x70, 0x74 }, kWhite{ 0xf4, 0xf4, 0xf4 }, kYellow{ 0xf4, 0xf4, 0 };
         constexpr std::array<std::uint8_t, 3> kGold{ 199, 179, 119 }, kGreen{ 0, 255, 0 };
         for (const auto& corpse : view.corpses) if (close_by(corpse.x, corpse.y)) add(corpse.x, corpse.y, kMagenta);
