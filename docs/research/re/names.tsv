@@ -737,6 +737,7 @@ address	name	evidence
 004649d0	unit_each_table_a_object	ECX callback (null fatal line 0x977): FUN_00463c90 over table A + 0x400 (0x7a6270, type 2); verified by unit_client.py
 00464a10	unit_find_tile_link	EAX unit: walks the +0xe8 chain for the first unit of type 5, else 0; verified by unit_client.py
 00464a30	room_warp_name	ECX room, EDX warp unit or null (id -1 when null, else +4): FUN_0061a1d0 then FUN_0061db70 + 0x1be, 0 when none; verified by unit_client.py
+00464a60	unit_label_text	Fastcall ECX a client unit: null reports line 0x99d and exits -1; kinds {0,3,5} and above 5 return no text; kind 1 keeps FUN_00463810's non-empty answer or the MonStats row ([unit+4]) name at +6; kind 2 resolves a room warp name (flag +0x1b8 with mode 2, tile-link probes over the room and its near rooms) else an Objects.txt text id 0x2a39 + a byte of the data block else the tail switch or string 0xcbe or the record's own name pointer (record +0x40); kind 4 resolves the Items row word +0xf4 (unit-label-text.md). Verified with tools/emu/unit_label_text.py
 00464c40	unit_gfx_timer_tick	ECX unit (null fatal line 0xa19): +0x58 = 0 returns 0; else decremented, returns FUN_00639df0(unit, 0x8f) == 0; verified by unit_client.py
 00464c90	unit_gfx_timer_set3	ECX unit (null fatal line 0xa34): +0x58 = 3; verified by unit_client.py
 00464cf0	unit_set_light_radius	ECX unit (null fatal line 0xa4a), EDX value: +0x68 = EDX; verified by unit_client.py
