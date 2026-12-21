@@ -187,7 +187,9 @@ Re-check: `python3 tools/ghidra/fn.py 0046dc40`, and the same for each address.
 ## Chat input IME helpers (`.\UI\chat.cpp`)
 
 Run in `tools/emu/chat_ime.py` (123 cases; the Imm and language imports and
-the allocator hooked). d2d has no IME support: not ported.
+the allocator hooked). d2d has no IME code of its own: it takes typed text
+from SDL's text input, which the system's IME composes, so replaced.tsv lists
+these handlers.
 
 - `FUN_0047ad60` (EDI = the IME context; 148 bytes) refreshes the candidate
   list at `0x7bb5f4`. `ImmGetCandidateListCountA` gives the byte size and

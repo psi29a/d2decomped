@@ -316,6 +316,12 @@ address	replacement	doc
 00475eb0	d2d keeps its decoded sprites, COFs and tiles in its own maps (apps/d2d/scene.hpp, components/drlg/tile_pick.hpp)	src-frontier.md "The sprite cache, tile getters and the DC6 row writers"
 00478a50	d2d holds game state in C++ containers that free themselves (no pool to allocate from or free to)	state-memory.md
 004797c0	d2d holds game state in C++ containers that free themselves (no pool to allocate from or free to)	state-memory.md
+0047aa60	d2d takes typed text from SDL's text input (apps/d2d/window.cpp), the system's IME composing it	chat.md
+0047aca0	d2d takes typed text from SDL's text input (apps/d2d/window.cpp), the system's IME composing it	chat.md
+0047ad60	d2d takes typed text from SDL's text input (apps/d2d/window.cpp), the system's IME composing it	chat.md
+0047ae00	d2d takes typed text from SDL's text input (apps/d2d/window.cpp), the system's IME composing it	chat.md
+0047b070	d2d takes typed text from SDL's text input (apps/d2d/window.cpp), the system's IME composing it	chat.md
+0047b2e0	d2d takes typed text from SDL's text input (apps/d2d/window.cpp), the system's IME composing it	chat.md
 0047dfd0	d2d's sprites are owned values	unnamed-frontier.md `gamemenu_cels_free`
 00481950	d2d reads the tables into its own containers (components/txt, gamedata_load): no loader to match	sound.md "Sounds.txt"
 00482260	d2d loads, caches and plays its sounds through SDL itself (apps/d2d/audio)	sound.md "Lifecycle and cache touch"
