@@ -119,7 +119,7 @@ class Rig:
             elif name == "SetFilePointer":
                 self.machine.slots[slot] = (name, lambda m: (self.seek(m), 4))
             elif name in LOOKUP:
-                self.machine.slots[slot] = (name, lambda m: (LOOKUP[name], 2))
+                self.machine.slots[slot] = (name, lambda m, value=LOOKUP[name]: (value, 2))
         self.machine.hook(SHORT_REPORT, lambda m: self.calls.append(("short", m.arg(0))) or 1, 1)
         self.machine.hook(IO_REPORT, lambda m: self.calls.append(("io",)) or 1, 4)
 
