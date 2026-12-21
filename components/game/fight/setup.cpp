@@ -592,6 +592,7 @@ auto Fight::apply_regen(std::uint32_t now_ms, std::uint32_t last_ms) -> void {
 
 auto Fight::monster_sounds(Monster& monster, std::uint32_t now_ms) -> void {
         const auto& superunique = monster.super >= 0 && std::size_t(monster.super) < game_data->superuniques.size() ? game_data->superuniques[std::size_t(monster.super)].sound : std::string();
+        // Its MonSounds row (FUN_00656f90, by the index boss_sound's name stands for).
         const auto found = monster.type < 0 ? game_data->mon_sounds.end()
                          : game_data->mon_sounds.find(d2d::rules::boss_sound(game_data->monsters.types[std::size_t(monster.type)], monster.boss, superunique));
         const GameData::MonSound* sounds = found == game_data->mon_sounds.end() ? nullptr : &found->second;
