@@ -905,10 +905,10 @@ auto ClientSession::pad_snap_points() const -> std::vector<pad::Point> {
             for (const auto& class_skill : list)
                 if (class_skill.page == tree_tab)
                     if (const auto [icon_x, icon_y] = skill_icon_at(class_skill); icon_x > -1000) centre(icon_x, icon_y - 0x30, 0x30, 0x30);
-            for (const int top : { kTreeB - 0x174, kTreeB - 0x108, kTreeB - 0x9c }) centre(kTreeR - 0x58, top, 0x58, 0x6b);
+            for (const int top : { tree_bottom() - 0x174, tree_bottom() - 0x108, tree_bottom() - 0x9c }) centre(tree_right() - 0x58, top, 0x58, 0x6b);
         }
         if (tree_open) {
-            const auto close = skill_tree_close(character.character_class, tree_tab);
+            const auto close = skill_tree_close(character.character_class, tree_tab, tree_right(), tree_bottom());
             centre(close.left, close.bottom - 34, 34, 34);
         }
         if (char_open && character.stats.get(d2d::d2s::kStatPts) > 0)  // the stat buttons

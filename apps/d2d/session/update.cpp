@@ -582,8 +582,8 @@ auto ClientSession::update(std::vector<std::uint8_t>& framebuffer, const Mouse& 
         }
         if (!tree_open || held) tree_close_down = false;
         if (tree_open && !held) {
-            const int tree_panel_right = kTreeR;
-            const auto close = skill_tree_close(character.character_class, tree_tab, tree_panel_right);
+            const int tree_panel_right = tree_right();
+            const auto close = skill_tree_close(character.character_class, tree_tab, tree_panel_right, tree_bottom());
             const bool over = close.contains(mouse.x, mouse.y);
             if (mouse.press_this_frame && over) { tree_close_down = true; press_on_ui = true; mouse.press_this_frame = false; }
             if (mouse.release_this_frame && tree_close_down) {
@@ -593,9 +593,9 @@ auto ClientSession::update(std::vector<std::uint8_t>& framebuffer, const Mouse& 
             }
         }
         if (char_open && !held) close_button(char_close_down, char_open, panel_dx() + 0x80, panel_dy() + 420);
-        const int tree_hit_right = kTreeR;
+        const int tree_hit_right = tree_right();
         const bool over_panel =
-            (tree_open && mouse.x >= tree_hit_right - 320 && mouse.x < tree_hit_right && mouse.y >= 60 && mouse.y < 540) ||
+            (tree_open && mouse.x >= tree_hit_right - 320 && mouse.x < tree_hit_right && mouse.y >= tree_bottom() - 480 && mouse.y < tree_bottom()) ||
             (inv_open && mouse.x >= lay.panel_x && mouse.x < lay.panel_x + 320
                       && mouse.y >= lay.panel_y && mouse.y < lay.panel_y + 432) ||
             ((char_open || stash_open || cube_open || store.npc >= 0 || waypoint.open || quest_log.open || hireling.open) && in_left_panel());
@@ -751,7 +751,7 @@ auto ClientSession::update(std::vector<std::uint8_t>& framebuffer, const Mouse& 
         // released spends a point (FUN_004ab7e0 / FUN_004abc30).
         if (tree_open) {
             const int cls = std::max(character.character_class, 0);
-            const int tree_panel_right = kTreeR;
+            const int tree_panel_right = tree_right();
             const int skill = skill_at(*scene, cls, tree_tab, mouse.x, mouse.y, tree_panel_right);
             if (mouse.press_this_frame) {
                 if (const int tab = skill_tab_at(mouse.x, mouse.y, tree_panel_right); tab > 0) tree_tab = tab;

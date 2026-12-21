@@ -32,7 +32,7 @@ std::pair<int, int> skill_icon_at(const d2d::rules::ClassSkill& class_skill, int
     static constexpr int kCol[4] = { 0, 0x131, 0xec, 0xa7 };
     static constexpr int kRow[7] = { 0, 0x1a2, 0x15e, 0x11a, 0xd6, 0x91, 0x4d };
     if (class_skill.col < 1 || class_skill.col > 3 || class_skill.row < 1 || class_skill.row > 6) return { -1000, -1000 };
-    return { panel_right - kCol[class_skill.col], kTreeB - kRow[class_skill.row] };
+    return { panel_right - kCol[class_skill.col], tree_bottom() - kRow[class_skill.row] };
 }
 
 int skill_at(const Scene& scene, int cls, int tab, int mouse_x, int mouse_y, int panel_right) {
@@ -47,9 +47,9 @@ int skill_at(const Scene& scene, int cls, int tab, int mouse_x, int mouse_y, int
 
 int skill_tab_at(int mouse_x, int mouse_y, int panel_right) {
     if (mouse_x < panel_right - 0x58 || mouse_x > panel_right) return 0;
-    if (mouse_y > kTreeB - 0x174 && mouse_y < kTreeB - 0x109) return 3;
-    if (mouse_y > kTreeB - 0x108 && mouse_y < kTreeB - 0x9d) return 2;
-    if (mouse_y > kTreeB - 0x9c && mouse_y < kTreeB - 0x31) return 1;
+    if (mouse_y > tree_bottom() - 0x174 && mouse_y < tree_bottom() - 0x109) return 3;
+    if (mouse_y > tree_bottom() - 0x108 && mouse_y < tree_bottom() - 0x9d) return 2;
+    if (mouse_y > tree_bottom() - 0x9c && mouse_y < tree_bottom() - 0x31) return 1;
     return 0;
 }
 
@@ -73,15 +73,16 @@ void draw_skill_tree(std::vector<std::uint8_t>& framebuffer, const Scene& scene,
     };
     const auto& background = scene.skill_tree_bg[std::size_t(cls)];
     for (const int base : { 0, 4 * tab }) {
-        dc6(background, base + 0, panel_right - 0x140, kTreeB - 0xe0);
-        dc6(background, base + 1, panel_right - 0x40, kTreeB - 0xe0);
-        dc6(background, base + 2, panel_right - 0x140, kTreeB - 0x30);
-        dc6(background, base + 3, panel_right - 0x40, kTreeB - 0x30);
+        dc6(background, base + 0, panel_right - 0x140, tree_bottom() - 0xe0);
+        dc6(background, base + 1, panel_right - 0x40, tree_bottom() - 0xe0);
+        dc6(background, base + 2, panel_right - 0x140, tree_bottom() - 0x30);
+        dc6(background, base + 3, panel_right - 0x40, tree_bottom() - 0x30);
     }
+    // `y` as 800x600 has it, the panel's foot at 540.
     auto centred = [&](const d2d::font::Font& font, int left, int right, int y, const std::string& text) {
         const int width = font.measure(text);
         const int x = width < right - left + 1 ? left + (right - left + 1 - width) / 2 : left;
-        font.draw(framebuffer, std::uint32_t(ui_width()), std::uint32_t(ui_height()), pal, x, y - int(font.sheet().frame(0, 0).height) + 1, text);
+        font.draw(framebuffer, std::uint32_t(ui_width()), std::uint32_t(ui_height()), pal, x, y + tree_bottom() - 540 - int(font.sheet().frame(0, 0).height) + 1, text);
     };
     for (const auto& list : { std::vector<TreeLabel>(std::begin(kTreeHeader), std::end(kTreeHeader)),
                               kTreeTabs[std::size_t(cls)] })

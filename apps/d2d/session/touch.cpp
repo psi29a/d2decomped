@@ -704,7 +704,7 @@ bool ClientSession::touch_event(std::int64_t finger, touch::Phase phase, float x
             return true;
         }
         if (tree_open && scene) {
-            const int tree_panel_right = kTreeR;
+            const int tree_panel_right = tree_right();
             const int cls = std::max(character.character_class, 0);
             const auto clear_tree_preview = [&] {
                 touch_learn_skill = -1;

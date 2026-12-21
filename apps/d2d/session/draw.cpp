@@ -452,9 +452,9 @@ auto ClientSession::draw_view(std::vector<std::uint8_t>& framebuffer, std::vecto
         const std::function<void()> draw_tree = [&] {
             if (!tree_open) return;
             draw_skill_tree(framebuffer, *scene, int(kUiToSaveClass[ui_cls]), tree_tab, character.stats.skills, character.stats, d2d::game::attribute_totals(character), tip_env(),
-                            skill_pressed, held ? -1 : mouse.x, held ? -1 : mouse.y, kTreeR, &tree_tip);
+                            skill_pressed, held ? -1 : mouse.x, held ? -1 : mouse.y, tree_right(), &tree_tip);
             if (scene->store_buttons.frames_per_direction() <= 11) return;
-            const auto close = skill_tree_close(character.character_class, tree_tab, kTreeR);
+            const auto close = skill_tree_close(character.character_class, tree_tab, tree_right(), tree_bottom());
             const auto& frame = scene->store_buttons.frame(0, tree_close_down ? 11 : 10);
             // FUN_004ab530 supplies the cel's bottom-left; sprite offsets are not a new hit box.
             blit_sprite(framebuffer, frame, scene->act_pal.entries().empty() ? scene->pal : scene->act_pal,
@@ -608,7 +608,7 @@ auto ClientSession::draw_view(std::vector<std::uint8_t>& framebuffer, std::vecto
         quest_log_was_open = quest_log.open;
         if (quest_log.open && draw_quest_log(framebuffer, *scene, quest_log, quest_bits(), quest_state(), frame_ms, character.expansion, mouse.x, mouse.y))
             questdone_sound = true;                    // cursor_questdone
-        const int tree_panel_right = kTreeR;
+        const int tree_panel_right = tree_right();
         if (tree_open && pad_playing && !skillbar.picking) {
             const int tree_class = std::max(character.character_class, 0);
             const int index = skill_at(*scene, tree_class, tree_tab, mouse.x, mouse.y, tree_panel_right);
