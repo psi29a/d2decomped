@@ -259,7 +259,7 @@ private:
             rawPixelSize = std::int32_t(bitmap.get_bits(20));
         }
 
-        // 256-bit palette-entry-valid mask.
+        // 256-bit palette-entry-valid mask: the n-th set bit's index is entry n (FUN_0060b640).
         std::array<std::uint8_t, 256> palette{};
         int paletteCount = 0;
         for (int i = 0; i < 256; ++i) {
@@ -275,7 +275,7 @@ private:
         Bits rawPixelBs   = bitmap.fork();  bitmap.skip(rawPixelSize);
         Bits pcdBs        = bitmap.fork();  // pixel codes + displacement (rest)
 
-        // Direction-level cells (4×4 grid).
+        // Direction-level cells (4×4 grid from the box's corner, FUN_0060b4b0).
         constexpr int cells_per_row = 4;
         const int dir_hcells = 1 + (dir_w - 1) / cells_per_row;
         const int dir_vcells = 1 + (dir_h - 1) / cells_per_row;
@@ -342,7 +342,7 @@ private:
             }
         }
 
-        // === Fill pixel buffer ===
+        // === Fill pixel buffer === (FUN_0060b9a0)
         static constexpr int pixel_mask_lookup[16] =
             {0,1,1,2,1,2,2,3,1,2,2,3,2,3,3,4};
 
@@ -436,7 +436,7 @@ private:
             for (int k = 0; k < 4; ++k)
                 pixel_buffer[i].value[k] = palette[pixel_buffer[i].value[k]];
 
-        // === Reconstruct frames ===
+        // === Reconstruct frames === (each cell FUN_0060b7b0, its pixels' bits FUN_0060b200)
         std::vector<std::uint8_t> canvas(std::size_t(dir_w) * dir_h, 0);
         int buffer_at = 0;
         for (std::int32_t frame_index = 0; frame_index < frames_per_dir_; ++frame_index) {
