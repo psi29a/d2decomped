@@ -166,7 +166,7 @@ int ControlsUI::row_action(int row) const {
 static int thumb_span(int rows) { return std::max(controls::last_first_row(rows), 1); }
 
 int ControlsUI::thumb_y() const {
-    const int thumb = expansion && !pad_page ? 5 : 6;
+    const int thumb = expansion && !pad_page ? 5 : 6;   // FUN_004a5190's thumb rows (0x7c0278)
     return (0xf6 - thumb * 12) * scroll / thumb_span(count()) + 0x2f + kTop;
 }
 
