@@ -60,6 +60,9 @@ inline constexpr std::array<std::array<int, 2>, 64> kNovaRing{ {
     { 21, -21 }, { 23, -19 }, { 24, -16 }, { 26, -14 }, { 27, -11 }, { 28, -8 }, { 29, -5 }, { 29, -2 },
 } };
 
+// The Frozen Orb's last ring (FUN_005af170, the client's own FUN_004d47f0): a bolt's way, turned an eighth and shorter.
+[[nodiscard]] constexpr std::pair<int, int> curled_way(int way_x, int way_y) { return { (way_x - way_y) / 2, (way_x + way_y) / 2 }; }
+
 // The missile fan (srvdofunc 8): `count` aims in subtiles, a step apart across the line from the caster's subtile to
 // the point's, `mid` unflagged in the middle (0: all), the rest `side` (flag 0x10000).
 struct FanShot { int x = 0, y = 0; bool side = false; };

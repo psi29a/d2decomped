@@ -504,15 +504,17 @@ void missiles_update(const Level& level, std::vector<Missile>& ms_, std::span<Fo
         // (FUN_0057bf80); the MDR scaled by the row's DamageRate / 1024
         // (FUN_0057c1e0, rules::frame_rate_flat). The life takes the record
         // total in 256ths (0057c852): the fraction is kept (Foe::frac), no draw.
-        // A monster's maker (do 31: Baal's cold missiles) lays SubMissile1
-        // where it is each frame, going its way; the maker strikes nothing.
-        if (missile.info && missile.info->srv_do == 31) {
-            if (missile.sub && missile.frame != frame) {
-                missile.frame = frame;
-                Missile trail = missile;
-                trail.info = missile.sub; trail.sub = nullptr; trail.born = now_ms;
-                trail.client_seeded = false;   // a new client unit: its own seed as made
-                trail.dies = now_ms + std::uint32_t(std::max(missile.sub->range, 1)) * 40;
+        // A monster's maker (do 31, FUN_005b01f0: Baal's cold missiles; the client's own do 52, FUN_004d5f80):
+        // on a frame its flight entered a new subtile, two SubMissile1 from it, sent its way (data +0x28 / +0x2c:
+        // way_x, way_y, across the line it was sent on) and the other way; then it strikes as do 1.
+        if (missile.info && missile.info->srv_do == 31 && missile.sub && !missile.flight.crossed.empty()) {
+            for (const int side : { 1, -1 }) {
+                const auto [aim_x, aim_y] = offset_target(missile.x, missile.y, side * missile.way_x, side * missile.way_y);
+                const float dx = aim_x - missile.x, dy = aim_y - missile.y, length = std::max(std::hypot(dx, dy), 0.01f);
+                const float speed = missile_speed(*missile.sub, missile.level);
+                Missile trail = missile_from(missile, *missile.sub, missile.x, missile.y, dx / length * speed, dy / length * speed, now_ms);
+                trail.src = missile.src;
+                trail.aim_at = std::pair{ aim_x, aim_y };
                 laid.push_back(std::move(trail));
             }
             return false;

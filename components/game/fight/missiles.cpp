@@ -49,6 +49,7 @@
 #include <span>
 #include <string>
 #include <unordered_map>
+#include <tuple>
 #include <utility>
 #include <vector>
 
@@ -578,6 +579,7 @@ auto Fight::launch(const GameData::MissileInfo& missile_info, const d2d::rules::
         // Without one missile_fly takes the start plus (1, 1), straight down the screen.
         if (dx != 0 || dy != 0) missile.aim_at = std::pair{ x + dx, y + dy };
         seed_pierce(missile, casting_merc);
+        maker_way(missile);
         seed_made(missile);
         meteor_centre(missile, skill, calc(skill, skill.calc[0], lvl), lvl);
         pending.push_back(std::move(missile));
@@ -1216,9 +1218,27 @@ auto Fight::missile_tick(std::uint32_t now_ms) -> void {
                 }
             }
             if (missile_info.srv_do == 30 && missile.infected != -1) rabies_plague(missile, *skill, age, now_ms);
-            // 31 (Wake of Fire's maker): its fire where it goes.
-            if (missile_info.srv_do == 31 && sub != game_data->missiles.end())
-                launch(sub->second, *skill, missile.level, missile.x, missile.y, missile.velocity_x, missile.velocity_y, sub->second.range, now_ms);
+            // 31 (FUN_005b01f0, Wake of Fire's maker; the client's own do 52, FUN_004d5f80): on a new subtile two
+            // SubMissile1 from it, sent its way (across the line to its target) and the other way (flag 2).
+            if (missile_info.srv_do == 31 && sub != game_data->missiles.end() && new_subtile) {
+                missile.subtile_x = at_x; missile.subtile_y = at_y;
+                for (const int side : { 1, -1 }) {
+                    const auto aim = offset_target(missile.x, missile.y, side * missile.way_x, side * missile.way_y);
+                    const bool still = missile.way_x == 0 && missile.way_y == 0;      // its own subtile: FUN_0059fa30 aims a subtile on
+                    launch(sub->second, *skill, missile.level, missile.x, missile.y, still ? 0.2f : aim.first - missile.x, still ? 0.2f : aim.second - missile.y,
+                           sub->second.range + sub->second.lev_range * missile.level, now_ms).aim_at = aim;
+                }
+            }
+            // 16 (FUN_005af170, the Frozen Orb's last ring; the client's own do 20, FUN_004d47f0): under age Param1,
+            // every Param2 frames its way (data +0x28 / +0x2c) turns an eighth and it's re-aimed at its subtile plus that.
+            // game.exe's first run is at age 0, d2d's at 1 (do 7's note above).
+            if (missile_info.srv_do == 16 && age - 1 < missile_info.param1 && (age - 1) % std::max(missile_info.param2, 1) == 0) {
+                std::tie(missile.way_x, missile.way_y) = d2d::rules::curled_way(missile.way_x, missile.way_y);
+                missile.retarget = std::pair{ (float(at_x + missile.way_x) + 0.5f) / 5, (float(at_y + missile.way_y) + 0.5f) / 5 };
+                const float speed = std::hypot(missile.velocity_x, missile.velocity_y), length = std::max(std::hypot(float(missile.way_x), float(missile.way_y)), 0.01f);
+                missile.velocity_x = float(missile.way_x) / length * speed; missile.velocity_y = float(missile.way_y) / length * speed;
+                missile.dir = missile_facing(missile.x, missile.y, missile.velocity_x, missile.velocity_y);
+            }
             // 27 (FUN_005afa30, Tornado): every Param1 (else calc4) frames its
             // damage within Param2 (else aurarange) subtiles.
             if (missile_info.srv_do == 27 && age % std::max(missile_info.param1 > 0 ? missile_info.param1 : calc(*skill, skill->calc[3], missile.level), 1) == 0)
@@ -2009,7 +2029,10 @@ auto Fight::burst(Missile& missile, std::uint32_t now_ms, int struck) -> void {
                 if (sub)
                     for (int k = 0; k < 64; k += std::max(missile_info.hit_par1, 1)) {
                         const auto [aim_x, aim_y] = d2d::rules::kNovaRing[std::size_t(k)];
-                        sub_at(missile.x, missile.y, float(aim_x), float(aim_y)).aim_at = offset_target(missile.x, missile.y, aim_x, aim_y);   // FUN_005abb00: flag 2
+                        // FUN_005abb00 (the client's own hit 30, FUN_004d04d0): flag 2, its way the offset.
+                        auto& bolt = sub_at(missile.x, missile.y, float(aim_x), float(aim_y));
+                        bolt.aim_at = offset_target(missile.x, missile.y, aim_x, aim_y);
+                        bolt.way_x = aim_x; bolt.way_y = aim_y;
                     }
                 break;
             case 48: if (sub) sub_at(missile.x, missile.y, missile.target_x - missile.x, missile.target_y - missile.y); break;

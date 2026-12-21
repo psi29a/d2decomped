@@ -3361,14 +3361,15 @@ bool monster_update(const GameData& game_data, const Level& level, Monster& mons
                     }
                 } else if (cast->srvdofunc == ServerDoFunction::kBaalColdMissiles) {
                     // FUN_005d2940: its srvmissilea (baal cold maker) from him at
-                    // the target's spot; the maker lays its SubMissile1 as it goes
-                    // (missile do 31), each with the skill's cold.
+                    // the target's spot; the maker lays its SubMissile1 to both sides
+                    // as it goes (missile do 31: its way across that line), each with the skill's cold.
                     andariel_missile(game_data, monster, cast->srvmissilea, foe.x - unit.x, foe.y - unit.y, now_ms, missiles, lvl);
                     const auto maker = game_data.missiles.find(cast->srvmissilea);
                     const auto trail = maker != game_data.missiles.end() ? game_data.missiles.find(maker->second.sub) : game_data.missiles.end();
                     if (trail != game_data.missiles.end() && !missiles.empty()) {
                         auto& made = missiles.back();
                         made.sub = &trail->second;
+                        maker_way(made);
                         const auto cold = d2d::rules::row_damage(cast->etype, cast->emin, cast->emax, cast->emin_lev, cast->emax_lev, cast->hitshift, cast->elen, cast->elen_lev, lvl);
                         if (cold.etype >= 0) made.src.elements[0] = { cold.etype, 100, cold.elo >> 8, cold.ehi >> 8, cold.elen, "A2" };
                     }
@@ -4408,6 +4409,15 @@ Missile missile_from(const Missile& from, const GameData::MissileInfo& info, flo
                  now_ms + std::uint32_t(std::max(info.range + info.lev_range * from.level, 1)) * 40, missile_blow(info, element, from.src.level) };
     out.level = from.level; out.owner = from.owner; out.owner_align = from.owner_align;
     return out;
+}
+
+// Wake of Fire's (FUN_005d1170) and Baal's (FUN_005d2940) set data +0x28 = -(target y - y) and +0x2c = target x - x,
+// in subtiles, on the maker they send.
+void maker_way(Missile& maker) {
+    if (!maker.info || maker.info->srv_do != 31 || !maker.aim_at) return;
+    maker.subtile_x = int(std::floor(maker.x * 5)); maker.subtile_y = int(std::floor(maker.y * 5));
+    maker.way_x = maker.subtile_y - int(std::floor(maker.aim_at->second * 5));
+    maker.way_y = int(std::floor(maker.aim_at->first * 5)) - maker.subtile_x;
 }
 
 // Client do 9 (FUN_004d39c0) and hit 18 (FUN_004cf9b0) read the centre's skill and level (FUN_0064a280 /
