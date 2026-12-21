@@ -2618,7 +2618,6 @@ The rest weren't compared here.
 | `FUN_0066cf30` | a room's Logicals area list (+0x64 record's +0x30), under `FUN_0061ad50` | `areas_of`, `components/game/gamedata/gamedata.cpp` |
 | `FUN_0066ee70` | a room's tiles: a plain room (type 1) by `FUN_0067d710`, a preset room (type 2) by `FUN_00666ac0` | `RoomLayer::bring_up`, `components/drlg/room_tiles.cpp` |
 | `FUN_0066f990` | a LvlSub row's groups from a rolled start (0 when `BordType` isn't 0), stopping at the first stamp when it is | `Gen::border_subs`, `components/drlg/outdoor.cpp` |
-| `FUN_006704e0` | a LvlSub row's DS1, loaded once; d2d loads every row's with the tables | `load_outdoor_assets`, `components/drlg/outdoor_data.hpp` |
 | `FUN_006707a0` | each LvlSub row of the type whose `mask` bit is set | `stamp_room`, `components/drlg/outdoor.cpp` |
 | `FUN_00670810` | LvlMaze Rooms for the difficulty is 1: type 33's def then skips 0x3ea (`FUN_006709b0`); only the Frozen River, Drifter Cavern and Icy Cellar | `generate_maze`'s `one_room` |
 | `FUN_00673b10` | a maze level's LvlMaze row (`FUN_0061f490`) at level +0x14 | `build_maze`, `components/game/gamedata/gamedata.cpp` |
@@ -2672,7 +2671,9 @@ Left oracle-only, and why:
   room2 +0x30 cleared, its tiles dropped, act +0x468 counted), `FUN_0066bfc0`
   (room2 +0x30 = the new room1), `FUN_0066bcf0` / `FUN_0066bd00` (the near
   array copied into the room1), `FUN_0066c0b0`.
-- Not compared with d2d's side: `FUN_00642a30` (the act's first tile),
+- Not compared with d2d's side: `FUN_006704e0` (a LvlSub's DS1 loaded once,
+  then its substitution grids built; it halts on a file without groups,
+  where d2d reads the layers directly), `FUN_00642a30` (the act's first tile),
   `FUN_00642c30`, `FUN_006427a0`, `FUN_006660b0` (a DS1 path table's copy),
   `FUN_00666990` (a preset room's six navigation points), `FUN_0066baa0`
   (the waypoint room, `FUN_0066ad80`), `FUN_0066c7f0`, `FUN_0066d290`,
