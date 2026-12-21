@@ -97,6 +97,7 @@ template <class Read> void load_outdoor_assets(OutdoorAssets& assets, Read&& rea
             sub_row.trials[std::size_t(type)] = to_int(sub.get(row, "Trials" + std::to_string(type)));
             sub_row.max[std::size_t(type)] = to_int(sub.get(row, "Max" + std::to_string(type)));
         }
+        // game.exe loads a row's DS1 the first time a room stamps it (FUN_006704e0); here with the tables.
         if (sub_row.type >= 0) sub_row.map = ds1(sub.get(row, "File"));
         assets.data.subs.push_back(sub_row);
     }
