@@ -149,7 +149,8 @@ void blit_dt1_tile_lit(std::vector<std::uint8_t>& framebuffer, const d2d::dt1::T
     // top-right, bottom-right, bottom-left of the block; each row runs down
     // the left and right edges (FUN_004f8850), then across through the ramp
     // table 0x7ca320 (floor(L + (R - L) * u / 32)), each pixel palette[ramp][index] (an iso block
-    // FUN_004f6bb0, an RLE one FUN_004f71a0); A..D are entries 9, 10, 17, 18.
+    // FUN_004f6bb0, an RLE one FUN_004f71a0; at the view's edge FUN_004f89f0, a flat block there
+    // FUN_004f88b0); A..D are entries 9, 10, 17, 18.
     struct Block { bool flat; int level, v0, v1, v2, v3; };
     std::array<Block, 25> blocks{};
     auto entry = [&](int row, int col) { return table[std::size_t(row * 8 + col)]; };
