@@ -78,7 +78,7 @@ int main() try {
         int gap = 0;
         assert(fight.pet_second_foe(searcher, 1, crowd, gap) == 0 && gap > 0 && gap < 0x31);
         assert(d2d::rules::near_distance(10, 0, data->monsters.types[std::size_t(weak)].size) >= 6);   // the secondary's: no path test
-        fight.monsters[0].hit_points = 0;   // no primary: the secondary
+        fight.monsters[0].hit_points = 0; fight.monsters[0].mode = "DT";   // no primary (FUN_005541b0: DT/DD): the secondary
         assert(fight.pet_second_foe(searcher, 1, crowd, gap) == 1);
         std::printf("pet_second_foe: ok (gap %d)\n", gap);
         return 0;
