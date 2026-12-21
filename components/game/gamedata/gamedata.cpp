@@ -809,7 +809,8 @@ std::vector<std::pair<const Level*, std::size_t>> player_moved(const GameData& g
 
 // FUN_0061b920, once a client frame per active act (FUN_0044c790 -> FUN_0061aa90 -> FUN_0061b920):
 // with two or more room1s made since the last frame (+0x98) it only clears the count. Else, each 5th
-// frame (+0x45c: 5 with the act's client flag, FUN_00642a00, else 7), it walks the status-2 list from the cursor (+0x460; the head when
+// frame (+0x45c: 5 with the act's client flag, FUN_00642a00; 7 without, the server's ring, which
+// d2d doesn't have), it walks the status-2 list from the cursor (+0x460; the head when
 // that room left status 2) and makes the first room without a room1 (FUN_0061b190, which counts +0x98);
 // the walk stops once +0x98 is 1, so with one made already only the cursor's room is tried. The cursor
 // stays on the room after the last one looked at (past the tail: the list's own node at act +0x278,
