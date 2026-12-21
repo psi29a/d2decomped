@@ -288,7 +288,7 @@ auto World::life_update_frame(std::uint32_t tick_ms) -> void {
 // The floors' items' time (items-lifecycle.md "Ground items' time"). An item
 // takes its deadline as it lands (FUN_00558aa0 / FUN_00554a30 ->
 // FUN_00558a10): here, on the first pass after. When the room holding it is released (FUN_0052d240 ->
-// FUN_005433f0 -> FUN_00542e10: sweep_idle_rooms) it is kept as a record
+// FUN_005433f0 -> FUN_00542e10, its body FUN_00542e30: sweep_idle_rooms) it is kept as a record
 // with a fresh one (FUN_00541b10); when the room comes up again
 // (FUN_0052d160 -> FUN_00542b40 -> FUN_00541ac0 / FUN_00541990) it is gone if
 // that ran out, else lies on with at least 15000 frames. Every 1500th frame
