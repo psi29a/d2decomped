@@ -62,6 +62,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <cstdio>
+#include <cstdlib>
 #include <cstring>
 #include <exception>
 #include <filesystem>
@@ -624,6 +625,18 @@ public:
             if (!d2d::userdir::save_cfg(cfg, { { "scalemode", scaleMode_->currentData().toString().toStdString() } }))
                 QMessageBox::warning(this, tr("Settings"), tr("Could not write %1").arg(from_path(cfg)));
         });
+        // d2d.cfg's `scale`, d2d's --scale: the window is the 800x600 game
+        // times it. Fullscreen fills the screen whatever it says.
+        windowSize_ = new QComboBox(this);
+        for (int times = 1; times <= 4; ++times)
+            windowSize_->addItem(tr("%1x (%2x%3)").arg(times).arg(800 * times).arg(600 * times), times);
+        windowSize_->setToolTip(tr("The game window's size. The game draws at 800x600 and is scaled up to it; Widescreen widens it. Not used in fullscreen."));
+        connect(windowSize_, &QComboBox::currentIndexChanged, this, [this] {
+            const auto cfg = d2d::userdir::user_dir("d2d") / "d2d.cfg";
+            if (!d2d::userdir::save_cfg(cfg, { { "scale", std::to_string(windowSize_->currentData().toInt()) } }))
+                QMessageBox::warning(this, tr("Settings"), tr("Could not write %1").arg(from_path(cfg)));
+        });
+        connect(fullscreen_, &QCheckBox::toggled, windowSize_, [this](bool checked) { windowSize_->setEnabled(!checked); });
         // `video = 0` is d2d's --no-video, so the box is the inverse.
         skipVideo_ = cfgCheckBox(tr("Skip intro movies"), "video", "0", "1");
         skipVideo_->setToolTip(tr("Start at the main menu without the logo and intro cinematics."));
@@ -658,6 +671,7 @@ public:
         crashReports_->setVisible(false);
         crashNotes_->setVisible(false);
         fullscreen_->setVisible(false);
+        windowSize_->setVisible(false);
 #endif
 
         // An .mpq that stands in for patch_d2.mpq for this launcher session
@@ -761,6 +775,10 @@ public:
         optionsRow->addWidget(scaleMode_);
 #ifdef Q_OS_ANDROID
         optionsRow->addStretch();
+#else
+        optionsRow->addSpacing(12);
+        optionsRow->addWidget(new QLabel(tr("Window:"), this));
+        optionsRow->addWidget(windowSize_);
 #endif
         layout->addLayout(optionsRow);
 
@@ -847,8 +865,16 @@ private:
             if (!dir.empty()) d2d::userdir::load_cfg(dir / "d2d.cfg", cfg);
         if (patch_path_.isEmpty())   // a hand-set `patch =` in d2d.cfg counts
             patch_path_ = QString::fromStdString(cfg["patch"]);
-        const QSignalBlocker quiet(fullscreen_), quiet_widescreen(widescreen_), quiet_video(skipVideo_), quiet_scale(scaleMode_);   // loading isn't a change to write back
+        const QSignalBlocker quiet(fullscreen_), quiet_widescreen(widescreen_), quiet_video(skipVideo_), quiet_scale(scaleMode_), quiet_size(windowSize_);   // loading isn't a change to write back
         fullscreen_->setChecked(cfg["fullscreen"] == "1");
+        windowSize_->setEnabled(!fullscreen_->isChecked());   // the blocker kept toggled from firing
+        {
+            // unset: 1, d2d's default. d2d takes up to 8 (a hand-set 5..8 gets its own entry).
+            const int scale = cfg.contains("scale") ? std::clamp(std::atoi(cfg["scale"].c_str()), 1, 8) : 1;
+            if (windowSize_->findData(scale) < 0)
+                windowSize_->addItem(tr("%1x (%2x%3)").arg(scale).arg(800 * scale).arg(600 * scale), scale);
+            windowSize_->setCurrentIndex(windowSize_->findData(scale));
+        }
         widescreen_->setChecked(cfg["widescreen"] == "1");
         skipVideo_->setChecked(cfg["video"] == "0");
         scaleMode_->setCurrentIndex(std::max(0, scaleMode_->findData(QString::fromStdString(cfg["scalemode"]))));   // unset: Pixel art, d2d's default
@@ -1567,6 +1593,7 @@ private:
     QCheckBox* fullscreen_{};
     QCheckBox* widescreen_{};
     QComboBox* scaleMode_{};
+    QComboBox* windowSize_{};
     QCheckBox* skipVideo_{};
     QCheckBox* crashReports_{};
     QLineEdit* crashNotes_{};
