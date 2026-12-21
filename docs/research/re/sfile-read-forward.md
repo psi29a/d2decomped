@@ -13,7 +13,7 @@ cd tools/emu && .venv/bin/python sfile_read_forward.py --exe /path/to/game.exe -
 
 | Address | Name | Reading | d2d |
 |---|---|---|---|
-| `FUN_00406900` | `sfile_read_forward` | SFILE.CPP thunk (ECX a Storm record, EDX the buffer, five stack words: count, bytes-read out, overlapped, unused, mask; `RET 0x14`): pushes them in the callee's order and calls `FUN_0041aad0` with no check of its own | no counterpart (Storm) |
+| `FUN_00406900` | `sfile_read_forward` | SFILE.CPP thunk (ECX a Storm record, EDX the buffer, five stack words: count, bytes-read out, overlapped, mask, unused; `RET 0x14`): pushes them in the callee's order and calls `FUN_0041aad0` with no check of its own | no counterpart (Storm) |
 
 ## `FUN_00406900` (`sfile_read_forward`)
 
@@ -22,9 +22,9 @@ cd tools/emu && .venv/bin/python sfile_read_forward.py --exe /path/to/game.exe -
 ```
 PUSH EBP
 MOV  EBP,ESP
-MOV  EAX,[EBP+0x18]     ; the fifth stack word
+MOV  EAX,[EBP+0x14]     ; the fourth stack word, the mask
 PUSH EAX
-MOV  EAX,[EBP+0x14]     ; the fourth
+MOV  EAX,[EBP+0x18]     ; the fifth stack word, unused
 PUSH EAX
 MOV  EAX,[EBP+0x10]     ; the third
 PUSH EAX
@@ -69,11 +69,13 @@ answer with a fixed number of bytes, and the I/O-error policy global
   bytes-read word and reports Storm error 0x26 through `FUN_0041c340`.
 - A zero count answers 1 with the word at 0 and makes no import call.
 - A null buffer (EDX 0) answers 0 and reports error 0x57 without reading.
-- A failed `ReadFile` is reported through `FUN_0041caf0` and retried while the
-  policy asks for it: one attempt with the policy at 0 or 1 (answering 0),
-  108106 attempts at the stock policy 2 (answering 1) and 76922 at policy 3
-  (answering 4). The failure path also asks `FindFirstFileA` for the file's
-  name once before it gives up.
+- A failed `ReadFile` follows the policy at `0x70834c`: policy 0 answers 0
+  after one attempt; policy 1 also answers 0 after one attempt when the
+  callback hook `DAT_00779030` is null; policy 2 reports each failure through
+  `FUN_0041caf0` and retries until a read succeeds; any other value retries
+  without reporting. The oracle therefore scripts one failure then success at
+  policy 2, and a single failing attempt at policies 0 and 1, so each call
+  reaches `RET 0x14`.
 
 ## The oracle
 
@@ -85,14 +87,15 @@ checks the return value, the bytes-read word, the `FUN_0041c340` and
 tail.
 
 The fixed cases are a read that fills its count, a short success, an empty
-file, a zero count, a failed read at the stock policy, the same failure with
-the policy cleared, a 16-byte read, a 3-byte read, a short read of a larger
-buffer and a read that fills its count under retry policy 1; the rest up to
-`--count` are random and draw a count from 0 to 256, a success flag and a
-policy. The `--mutation-check` run
+file, a zero count, one failed read then success at the stock policy 2, a
+single failed read at policy 0, a single failed read at policy 1, a 16-byte
+read, a 3-byte read, a short read of a larger buffer and a read that fills its
+count under retry policy 1; the rest up to `--count` are random and draw a
+count from 0 to 256, a first-attempt failure and a policy. The `--mutation-check` run
 (`tools/emu/sfile_read_forward.py --exe /path/to/game.exe --mutation-check`,
 2026-12-18) prints `ok: 32 calls of FUN_00406900`, one `caught <claim>` line
 per mutant (`flag_inverted`, `out_zeroed`, `short_not_reported`, `error_always`,
-`count_plus_one`, `buffer_shifted`, `handle_slot_wrong`, `policy_cleared` and
-`short_not_retried`) and `mutants ok`; `--count 1` gives the fixed-case run
-with the same caught lines.
+`count_plus_one`, `buffer_shifted`, `handle_slot_wrong`, `policy_cleared`,
+`short_not_retried` and `short_error_wrong`) and `mutants ok`; `--count 1` gives
+the fixed-case run with the same caught lines. Each oracle call checks
+`EIP == emu.RET_MAGIC` and the expected final ESP before comparing outputs.
