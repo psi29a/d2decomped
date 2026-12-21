@@ -2601,16 +2601,27 @@ The rest weren't compared here.
 | game.exe | What d2d does the same | d2d |
 |---|---|---|
 | `FUN_00642230` | the Act 2 boss tomb (act +0x94), through `FUN_0061aeb0` | `Act2::join` (`roll_act2_tombs(...).boss`), `components/game/world/quests/act2.cpp` |
+| `FUN_00642630` | a level's first room holding the point, half-open (`FUN_0066b980`) | `room_holding`, `components/game/gamedata/gamedata.cpp` |
+| `FUN_00642750` | LevelDefs +0x34, the level type the automap's lookup keys on (`FUN_00457cf0`) | `automap_cel`, `apps/d2d/panels/panels.cpp` |
+| `FUN_00642860` | a level's Vis / Warp node from LevelDefs +0x48 / +0x68 | `level_vis`, `components/drlg/outdoor_data.cpp` |
+| `FUN_00642a00` | the act's client flag (+0x8c bit 0): `FUN_0061b920`'s ring steps every 5th frame with it, else 7th | `step_client_ring`, `components/game/gamedata/gamedata.cpp` |
+| `FUN_00642bb0` | the act's level with that id, made (`FUN_00642ae0`) when there is none | `GameData::level` |
 | `FUN_00666ec0` | a preset room's picked file, the cell's `(flags >> 16) & 0xf` | the plain-room pass in `generate_outdoor`, `components/drlg/outdoor.cpp` |
 | `FUN_00666fd0` | a LvlPrest row's SizeX (+0x28) | `Gen::cells_of` |
 | `FUN_00666fe0` | a LvlPrest row's SizeY (+0x2c) | `Gen::cells_of` |
+| `FUN_00667430` | a preset level's file: `FUN_0045c3e0` on its seed (+0x1c4) over LvlPrest Files; -1 for 0 Files, where d2d's roll gives 0 | `preset_file`, `components/drlg/maze.cpp` |
+| `FUN_0066b790` | a room's neighbour node {level, side, preset}, put in side order by `FUN_0066b720` | `Gen::neighbours`, `components/drlg/outdoor.cpp` |
 | `FUN_0066b900` | a room clear of every listed room but its neighbour, gap 0 | `generate_maze`'s `place`, `components/drlg/maze.cpp` |
 | `FUN_0066b9d0` | a point in a room, right and bottom edges inclusive | `logic_areas`' `mark` and `flood`, `merge_areas`' `join`, `components/drlg/room_tiles.hpp` |
 | `FUN_0066bab0` | a room's level id, under `FUN_0061a1b0` | `start_level`'s `area_level`, `components/rules/monsters/monsters.cpp` |
 | `FUN_0066bfd0` | LevelDefs Intensity / Red / Green / Blue (+0x88..+0x8b), under `FUN_00619d70` | `level_light`, `components/game/gamedata/gamedata.cpp` |
 | `FUN_0066cf30` | a room's Logicals area list (+0x64 record's +0x30), under `FUN_0061ad50` | `areas_of`, `components/game/gamedata/gamedata.cpp` |
+| `FUN_0066ee70` | a room's tiles: a plain room (type 1) by `FUN_0067d710`, a preset room (type 2) by `FUN_00666ac0` | `RoomLayer::bring_up`, `components/drlg/room_tiles.cpp` |
 | `FUN_0066f990` | a LvlSub row's groups from a rolled start (0 when `BordType` isn't 0), stopping at the first stamp when it is | `Gen::border_subs`, `components/drlg/outdoor.cpp` |
+| `FUN_006704e0` | a LvlSub row's DS1, loaded once; d2d loads every row's with the tables | `load_outdoor_assets`, `components/drlg/outdoor_data.hpp` |
 | `FUN_006707a0` | each LvlSub row of the type whose `mask` bit is set | `stamp_room`, `components/drlg/outdoor.cpp` |
+| `FUN_00670810` | LvlMaze Rooms for the difficulty is 1: type 33's def then skips 0x3ea (`FUN_006709b0`); only the Frozen River, Drifter Cavern and Icy Cellar | `generate_maze`'s `one_room` |
+| `FUN_00673b10` | a maze level's LvlMaze row (`FUN_0061f490`) at level +0x14 | `build_maze`, `components/game/gamedata/gamedata.cpp` |
 | `FUN_00673ff0` | a contact's bit, `1 << (slot + 4)`, 0 past slot 7 | `Gen::contact_bit`, `Gen::waypoint` |
 | `FUN_00674160` | a substituted floor cell clears both grids (op 3, value 0) | `Gen::sub_apply` |
 | `FUN_006741a0` | a substituted empty cell: def grid 0, flags 0x100 (op 3) | `Gen::sub_apply` |
@@ -2625,11 +2636,54 @@ The rest weren't compared here.
 | `FUN_0067c480` | a grid with cells | `logic_areas`' `flood` (`orients.empty()`) |
 | `FUN_0067c4a0` | a cell inside the grid | `Cells::in` |
 | `FUN_0067c4f0` | a grid op through the table at 0x749bac | `Cells::op` |
+| `FUN_0067c550` | a cell's address | `Cells::op` |
 | `FUN_0067c570` | a cell's value | `Cells::get` |
 | `FUN_0067c890` | op 0 along a list of cells inside the grid | `Gen::roads` (0x80 along each road) |
+| `FUN_0067cb80` | a w x h grid of zeroed cells with its row offsets | `Cells::Cells` |
 | `FUN_0067d280` | the signs of an outline step | `Gen::borders`, `Gen::barricade_borders` |
 | `FUN_0067d7a0` | a plain room on a road (maze record +0x54 & 0x80), under `FUN_0066ba90` | the room check `open` (FUN_00552560), `components/game/objgroups.cpp` |
 | `FUN_0067dce0` | the barricade column: 5 for the Frozen Tundra (117), else 4 | `Gen::barricade_borders` |
+
+Plumbing d2d's containers replace (listed in replaced.tsv): it keeps its
+levels, rooms, grids and DS1s in vectors for the game's life, so there is
+nothing to allocate, free or rebuild. The level and act teardown
+`FUN_00642010`, `FUN_00642190` and the rebuild's bit restore `FUN_00642390`;
+the preset record's frees `FUN_00666520`, `FUN_006665b0`, `FUN_00666610`,
+its allocation `FUN_00666630`, the preset level's `FUN_006674d0`, the map's
+`FUN_006675d0`; the DS1 cache's frees `FUN_00668240`, `FUN_00668300`,
+`FUN_006683d0`; room lists `FUN_0066b4f0`, `FUN_0066b530`, `FUN_0066b610`
+and the logic record's `FUN_0066c6e0`; the tile arrays' counts, allocation
+and frees `FUN_0066ece0`, `FUN_0066edb0`, `FUN_0066efb0`, `FUN_0066f050`,
+`FUN_0066f0b0`; the maze and outdoor levels' `FUN_00673fe0`, `FUN_00675320`,
+`FUN_006754c0`; grids and nodes `FUN_0067cd90`, `FUN_0067cdc0`,
+`FUN_0067cdd0`, `FUN_0067d1e0`; the maze record's `FUN_0067d610`,
+`FUN_0067d680`, `FUN_0067d6d0`.
+
+Left oracle-only, and why:
+
+- d2d keeps every level it built: the levels' reference counts and
+  idle free `FUN_00642f70`, `FUN_00643020`, `FUN_00643060` (see "Which of
+  these d2d does" above); LevelDefs SaveMonsters (+0x94, `FUN_00642820`),
+  which `FUN_005431f0` / `FUN_005433f0` read before keeping a released
+  room's monster, isn't read by d2d.
+- LevelDefs LOSDraw (+0x98, `FUN_00642840`), the draw gate in
+  `FUN_004dc710`: d2d doesn't read it.
+- No room1 record in d2d: `FUN_0066b4c0` and `FUN_0066f1a0` (a room1 freed:
+  room2 +0x30 cleared, its tiles dropped, act +0x468 counted), `FUN_0066bfc0`
+  (room2 +0x30 = the new room1), `FUN_0066bcf0` / `FUN_0066bd00` (the near
+  array copied into the room1), `FUN_0066c0b0`.
+- Not compared with d2d's side: `FUN_00642a30` (the act's first tile),
+  `FUN_00642c30`, `FUN_006427a0`, `FUN_006660b0` (a DS1 path table's copy),
+  `FUN_00666990` (a preset room's six navigation points), `FUN_0066baa0`
+  (the waypoint room, `FUN_0066ad80`), `FUN_0066c7f0`, `FUN_0066d290`,
+  `FUN_0066d750`, `FUN_0066d7f0` (the table at 0x6eef20 the DS1 loader maps
+  through), `FUN_00670630`, `FUN_00679190`, `FUN_00679a60` (the toward
+  pather's straight line, which makes the target the current tile when the
+  path's velocity +0x7c is 0), `FUN_0067cbf0`, `FUN_0067ccc0`, and the
+  bounded search `FUN_0067ad00` -> `FUN_0067aaa0` -> `FUN_0067a740` /
+  `FUN_0067a9f0` -> `FUN_0067a690` -> `FUN_0067a630`, `FUN_00678d10`.
+- `FUN_00642740` always returns 0 (see `FUN_0061ab30` above);
+  `FUN_006760f0` has no caller in game-calls.tsv.
 
 ## Knockback (path type 8) against d2d
 
