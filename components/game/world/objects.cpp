@@ -77,6 +77,12 @@ void take_fire_blast(std::int64_t& life, std::int64_t max_life, int damage, int 
     }
 }
 
+// The Storm shrine's loss (FUN_00582da0) on a player's life stat (256ths): `pct` % of its whole points.
+void storm_life(std::int64_t& life, int pct) { life -= (life >> 8) * pct / 100 << 8; }
+
+// The same on a monster (the merc is one): `pct` % of its hit_points.
+void storm_life(Monster& unit, int pct) { unit.hit_points -= unit.hit_points * pct / 100; }
+
 // Operating a shrine (FUN_00583c70: its Shrines.txt effect) or a chest
 // (FUN_00585f60 / FUN_00585b90: it opens, its act's chest treasure class
 // drops at the area level).
@@ -612,14 +618,13 @@ auto World::operate(int npc_index, std::uint32_t now_ms, int force ) -> void {  
                 for (const auto& [room_level, room] : near_rooms(*game_data, *level, object.x, object.y))
                     if (room_level == level) rooms.push_back(room);
             const auto about = [&](float x, float y) { return std::ranges::contains(rooms, room_of(*level, x, y)); };
-            const auto storm = [&](auto life) { return life - life * shrine.arg0 / 100; };
             for (const auto& player : players) {
-                if (auto& life = player->character.stats.values[kLife]; life > 0 && about(player->player.x, player->player.y)) life -= (life >> 8) * shrine.arg0 / 100 << 8;
-                if (player->merc && player->merc->hit_points > 0 && about(player->merc->unit.x, player->merc->unit.y)) player->merc->hit_points = storm(player->merc->hit_points);
+                if (auto& life = player->character.stats.values[kLife]; life > 0 && about(player->player.x, player->player.y)) storm_life(life, shrine.arg0);
+                if (player->merc && player->merc->hit_points > 0 && about(player->merc->unit.x, player->merc->unit.y)) storm_life(*player->merc, shrine.arg0);
             }
             if (fight.mon_level == level)
                 for (auto& monster : fight.monsters)
-                    if (monster.alive() && about(monster.unit.x, monster.unit.y)) monster.hit_points = storm(monster.hit_points);
+                    if (monster.alive() && about(monster.unit.x, monster.unit.y)) storm_life(monster, shrine.arg0);
         }
         // Exploding / Poison: Arg0 .. Arg1 - 1 exploding (opm) / choking gas
         // (gpm) potions at the player's feet (FUN_005830e0 / FUN_00583410), the
