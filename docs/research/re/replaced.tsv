@@ -154,8 +154,23 @@ address	replacement	doc
 00411210	d2d reads its clock through `std::chrono`	unnamed-frontier.md `timer_scale_init`
 004113e0	d2d's crash reports are Sentry's (off unless turned on)	exceptions.md
 00411540	d2d's own error reporting, allocator and logging (no Windows error box, no pool list)	runtime-support.md "The out-of-memory report's numbers"
+00411620	d2d holds game state in C++ containers that free themselves (no pool to allocate from or free to)	chat-ignorelist.md
+00411670	d2d holds game state in C++ containers that free themselves (no pool to allocate from or free to)	chat-ignorelist.md
 00411710	Storm	unnamed-frontier.md `storm_handle_lock`
+004117a0	d2d holds game state in C++ containers that free themselves (no pool to allocate from or free to)	chat-ignorelist.md
+004117f0	d2d holds game state in C++ containers that free themselves (no pool to allocate from or free to)	chat-ignorelist.md
+00411910	d2d holds game state in C++ containers that free themselves (no pool to allocate from or free to)	chat-ignorelist.md
+00411c20	d2d holds game state in C++ containers that free themselves (no pool to allocate from or free to)	chat-ignorelist.md
+00411cd0	d2d holds game state in C++ containers that free themselves (no pool to allocate from or free to)	chat-ignorelist.md
+00411dc0	d2d holds game state in C++ containers that free themselves (no pool to allocate from or free to)	chat-ignorelist.md
+00412000	d2d holds game state in C++ containers that free themselves (no pool to allocate from or free to)	chat-ignorelist.md
+00412080	d2d holds game state in C++ containers that free themselves (no pool to allocate from or free to)	chat-ignorelist.md
+004121d0	d2d holds game state in C++ containers that free themselves (no pool to allocate from or free to)	chat-ignorelist.md
 00412650	d2d reads the MPQs through StormLib (components/mpq)	storm-file.md
+00412ba0	d2d holds game state in C++ containers that free themselves (no pool to allocate from or free to)	chat-ignorelist.md
+00412e40	d2d holds game state in C++ containers that free themselves (no pool to allocate from or free to)	chat-ignorelist.md
+00412f30	d2d holds game state in C++ containers that free themselves (no pool to allocate from or free to)	chat-ignorelist.md
+00413020	d2d holds game state in C++ containers that free themselves (no pool to allocate from or free to)	chat-ignorelist.md
 00413490	the standard library	unnamed-frontier.md `str_find_char`
 00413550	the standard library	unnamed-frontier.md `str_ncmp`
 00413a00	the standard library	unnamed-frontier.md `vsnprintf_cut`
