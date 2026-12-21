@@ -7,6 +7,7 @@
 #include "panels/panels.hpp"
 #include "panels/storage_close.hpp"
 #include "scene.hpp"
+#include "screen.hpp"
 #include "ui.hpp"
 
 #include <d2s_items.hpp>
@@ -41,14 +42,14 @@ NpcMenuState open_hire_menu(const Scene& scene, int npc, const std::vector<d2d::
     menu.lines.push_back({ std::move(head), 0x15, 0, 0, true });
     menu.lines.push_back({ string_id(scene, 0xd48), 0x13b });
     menu.box_width = 0x1ea; menu.box_height = 0x15e;
-    menu.x = d2d::rules::hire_list_x(int(kScreenWidth)); menu.y = d2d::rules::hire_window_y(int(kScreenHeight));
+    menu.x = d2d::rules::hire_list_x(ui_width()); menu.y = d2d::rules::hire_window_y(ui_height());
     for (auto& line : menu.lines) {
         line.width = scene.font.measure(line.text);
         line.x = (menu.box_width - line.width + 1) / 2 + 1;
     }
     // A row's two lines (rules/hire_list.hpp, FUN_004b5c60); none offered: 0xd25 alone.
     auto& list = menu.list.emplace();
-    list.box = d2d::rules::hire_list_box(int(kScreenWidth), int(kScreenHeight));
+    list.box = d2d::rules::hire_list_box(ui_width(), ui_height());
     const std::string space = string_id(scene, 0xf9b);
     auto stat = [&](std::uint16_t id, int value) {
         return d2d::rules::hire_label(string_id(scene, id)) + string_id(scene, 0xf9d) + space + d2d::rules::hire_number(std::uint32_t(value));
@@ -110,8 +111,8 @@ void draw_store(std::vector<std::uint8_t>& framebuffer, const Scene& scene, cons
         const int width = scene.font.measure(label);
         const int cell = scene.font.sheet().frames_per_direction() > 0 ? int(scene.font.sheet().frame(0, 0).height) : 16;
         const int x = panel_x + kTabLabelX[i] - width / 2, y = 79 - cell + 1;
-        if (active) scene.font.draw_tinted(framebuffer, kScreenWidth, kScreenHeight, pal, x, y, label, 199, 179, 119);
-        else        scene.font.draw(framebuffer, kScreenWidth, kScreenHeight, pal, x, y, label);
+        if (active) scene.font.draw_tinted(framebuffer, std::uint32_t(ui_width()), std::uint32_t(ui_height()), pal, x, y, label, 199, 179, 119);
+        else        scene.font.draw(framebuffer, std::uint32_t(ui_width()), std::uint32_t(ui_height()), pal, x, y, label);
     }
     const auto frames = store_button_frames(store);
     static constexpr int kBtnX[4] = { 116, 169, 221, 273 };
@@ -165,7 +166,7 @@ void draw_store(std::vector<std::uint8_t>& framebuffer, const Scene& scene, cons
 void draw_gold(std::vector<std::uint8_t>& framebuffer, const Scene& scene, const d2d::d2s::Stats& stats, bool store) {
     const auto& pal = scene.act_pal.entries().empty() ? scene.pal : scene.act_pal;
     const int cell = scene.font.sheet().frames_per_direction() > 0 ? int(scene.font.sheet().frame(0, 0).height) : 16;
-    auto text = [&](int x, int baseline, const std::string& label) { scene.font.draw(framebuffer, kScreenWidth, kScreenHeight, pal, x, baseline - cell + 1, label); };
+    auto text = [&](int x, int baseline, const std::string& label) { scene.font.draw(framebuffer, std::uint32_t(ui_width()), std::uint32_t(ui_height()), pal, x, baseline - cell + 1, label); };
     if (!store) {
         if (scene.gold_coin.frames_per_direction() > 0) {
             const auto& frame = scene.gold_coin.frame(0, 0);
@@ -208,13 +209,13 @@ void draw_gold_box(std::vector<std::uint8_t>& framebuffer, const Scene& scene, c
     }
     int line_y = 140 + 24 - cell + 1;
     for (const auto& line : lines) {
-        scene.font.draw(framebuffer, kScreenWidth, kScreenHeight, pal, 215 + (210 - scene.font.measure(line)) / 2, line_y, line);
+        scene.font.draw(framebuffer, std::uint32_t(ui_width()), std::uint32_t(ui_height()), pal, 215 + (210 - scene.font.measure(line)) / 2, line_y, line);
         line_y += cell;
     }
     bottom_left(scene.spinner, box.spin > 0 ? 1 : 0, 224, 219);
     bottom_left(scene.spinner, box.spin < 0 ? 3 : 2, 224, 232);
-    const int typed = scene.font.draw(framebuffer, kScreenWidth, kScreenHeight, pal, 258, 228 - cell + 1, box.amount.empty() ? std::string("0") : box.amount);
-    if (((now_ms / 500) & 1) == 0) scene.font.draw(framebuffer, kScreenWidth, kScreenHeight, pal, typed, 228 - cell + 1, "|");
+    const int typed = scene.font.draw(framebuffer, std::uint32_t(ui_width()), std::uint32_t(ui_height()), pal, 258, 228 - cell + 1, box.amount.empty() ? std::string("0") : box.amount);
+    if (((now_ms / 500) & 1) == 0) scene.font.draw(framebuffer, std::uint32_t(ui_width()), std::uint32_t(ui_height()), pal, typed, 228 - cell + 1, "|");
     bottom_left(scene.store_buttons, box.ok_down ? 17 : 16, 250, 287);
     bottom_left(scene.store_buttons, box.cancel_down ? 11 : 10, 355, 287);
     const auto label = [&](std::uint32_t frame, int left, int bottom, std::uint16_t label_id) {
@@ -223,7 +224,7 @@ void draw_gold_box(std::vector<std::uint8_t>& framebuffer, const Scene& scene, c
         const int width = int(art.width), height = int(art.height);
         if (mouse_x < left || mouse_x > left + width || mouse_y < bottom - height || mouse_y > bottom) return;
         const std::string words = string_id(scene, label_id);
-        scene.font.draw(framebuffer, kScreenWidth, kScreenHeight, pal, left + (width - scene.font.measure(words)) / 2, bottom - height - 5 - cell + 1, words);
+        scene.font.draw(framebuffer, std::uint32_t(ui_width()), std::uint32_t(ui_height()), pal, left + (width - scene.font.measure(words)) / 2, bottom - height - 5 - cell + 1, words);
     };
     label(16, 250, 287, 0xd49);
     label(10, 355, 287, 0x102e);
@@ -240,7 +241,7 @@ void draw_stash_gold(std::vector<std::uint8_t>& framebuffer, const Scene& scene,
     const int drop = stash_gold_drop(expansion);
     const auto& pal = scene.act_pal.entries().empty() ? scene.pal : scene.act_pal;
     const int cell = scene.font.sheet().frames_per_direction() > 0 ? int(scene.font.sheet().frame(0, 0).height) : 16;
-    auto text = [&](int x, int baseline, const std::string& label) { scene.font.draw(framebuffer, kScreenWidth, kScreenHeight, pal, x, baseline - cell + 1, label); };
+    auto text = [&](int x, int baseline, const std::string& label) { scene.font.draw(framebuffer, std::uint32_t(ui_width()), std::uint32_t(ui_height()), pal, x, baseline - cell + 1, label); };
     if (scene.gold_coin.frames_per_direction() > 0) {
         const auto& frame = scene.gold_coin.frame(0, 0);
         blit_sprite(framebuffer, frame, pal, 155, 100 + drop - int(frame.height) + 1);

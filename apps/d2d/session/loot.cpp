@@ -5,6 +5,7 @@
 #include "input/loot_radial.hpp"
 #include "input/touch/input.hpp"
 #include "scene.hpp"
+#include "screen.hpp"
 #include "session.hpp"
 #include <font.hpp>
 #include <items/loot.hpp>
@@ -65,7 +66,7 @@ void ClientSession::loot_pad_event(const pad::Actions& actions) {
 void ClientSession::draw_loot(std::vector<std::uint8_t>& framebuffer) {
     if (!loot_chooser.open || !scene) return;
     if (last_device == touch::LastDevice::MouseKeyboard || !pad_field() || view.dead) { loot_chooser.clear(); return; }
-    const int width = fb_width(framebuffer), height = int(kScreenHeight);
+    const int width = fb_width(framebuffer), height = ui_height();
     const auto& font = scene->font_small;
     const auto& palette = scene->act_pal.entries().empty() ? scene->pal : scene->act_pal;
     const auto rect = [&](int x, int y, int rect_width, int rect_height, bool selected) {
@@ -93,7 +94,7 @@ void ClientSession::draw_loot(std::vector<std::uint8_t>& framebuffer) {
     };
     if (loot_chooser.touch) {
         auto box = LootChooser::list_box();
-        box.x += float((width - int(kScreenWidth)) / 2);
+        box.x += float((width - ui_width()) / 2);
         rect(int(box.x + box.width - 70.f), int(box.y - 48.f), 70, 44, false);
         font.draw(framebuffer, width, height, palette, int(box.x + box.width - 64.f), int(box.y - 34.f), "Close");
         if (loot_chooser.choices.size() > 6) font.draw(framebuffer, width, height, palette, int(box.x), int(box.y - 28.f), "Swipe to scroll");

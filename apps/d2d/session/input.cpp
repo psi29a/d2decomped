@@ -28,6 +28,7 @@
 #include "platform.hpp"
 #include "render/ingame.hpp"
 #include "scene.hpp"
+#include "screen.hpp"
 #include "skills/pad.hpp"
 #include "skills/tree.hpp"
 #include "skills/tree_close.hpp"
@@ -88,9 +89,9 @@ auto ClientSession::input(const Mouse& mouse, bool over_ui) const -> std::vector
         }
         if (over_ui) return out;
         // Screen -> world: invert the iso projection around the player,
-        // who sits at (kW/2, kViewY).
-        const float iso_u = float(mouse.x - int(kScreenWidth) / 2) / (kIsoW / 2);
-        const float iso_v = float(mouse.y - kViewY) / (kIsoH / 2);
+        // who sits at (kW/2, camera_screen_y()).
+        const float iso_u = float(mouse.x - ui_width() / 2) / (kIsoW / 2);
+        const float iso_v = float(mouse.y - camera_screen_y()) / (kIsoH / 2);
         const float world_x = cam_x + (iso_u + iso_v) / 2, world_y = cam_y + (iso_v - iso_u) / 2;
         const int hovered_monster_index = hovered_monster();
         const bool live = hovered_monster_index >= 0 && view.monsters[std::size_t(hovered_monster_index)].alive();
@@ -831,7 +832,7 @@ auto ClientSession::pad_focus() const -> std::optional<PadFocus> {
                         const auto [icon_x, icon_y] = skillbar.picker_at(rows, on_left, int(row), int(col));
                         return PadFocus{ 3000 + skillbar.picking, icon_x + SkillBar::kIcon / 2, icon_y - SkillBar::kIcon / 2 };
                     }
-            return PadFocus{ 3000 + skillbar.picking, (on_left ? SkillBar::kButtonLeftX : SkillBar::kButtonRightX) + SkillBar::kIcon / 2, int(kScreenHeight) - SkillBar::kIcon / 2 };
+            return PadFocus{ 3000 + skillbar.picking, (on_left ? SkillBar::kButtonLeftX : SkillBar::button_right_x()) + SkillBar::kIcon / 2, ui_height() - SkillBar::kIcon / 2 };
         }
         if (tree_open && scene) {
             for (const auto& node : scene->rules.class_skills[std::size_t(std::max(character.character_class, 0))])
@@ -842,7 +843,7 @@ auto ClientSession::pad_focus() const -> std::optional<PadFocus> {
         }
         if (game_menu.open) {                                           // its highlight: the d-pad steps it by key, the cursor follows
             const int count = int(game_menu.rows().size());
-            return PadFocus{ 1000 + game_menu.menu * 64 + game_menu.sel, int(kScreenWidth) / 2, game_menu.top() + game_menu.step() * game_menu.sel + count + game_menu.step() / 2 };
+            return PadFocus{ 1000 + game_menu.menu * 64 + game_menu.sel, ui_width() / 2, game_menu.top() + game_menu.step() * game_menu.sel + count + game_menu.step() / 2 };
         }
         if (waypoint.open) return PadFocus{ 4000 + waypoint.tab, kCharPanelX + 17 + 140, 60 + kWpHitTop[0] + 15 };   // the tab's first row
         if (npc_menu.npc >= 0) {
@@ -897,7 +898,7 @@ auto ClientSession::pad_snap_points() const -> std::vector<pad::Point> {
                     const auto [icon_x, icon_y] = skillbar.picker_at(rows, on_left, int(row), int(col));
                     centre(icon_x, icon_y - SkillBar::kIcon, SkillBar::kIcon, SkillBar::kIcon);
                 }
-            for (const int x : { SkillBar::kButtonLeftX, SkillBar::kButtonRightX }) centre(x, int(kScreenHeight) - SkillBar::kIcon, SkillBar::kIcon, SkillBar::kIcon);
+            for (const int x : { SkillBar::kButtonLeftX, SkillBar::button_right_x() }) centre(x, ui_height() - SkillBar::kIcon, SkillBar::kIcon, SkillBar::kIcon);
         }
         if (tree_open) {                                                // the tab's skills and the three tabs
             const auto& list = scene->rules.class_skills[std::size_t(std::max(character.character_class, 0))];

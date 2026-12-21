@@ -4,6 +4,7 @@
 #include "items/items.hpp"
 #include "panels/panels.hpp"
 #include "scene.hpp"
+#include "screen.hpp"
 
 #include <combat.hpp>
 #include <d2s.hpp>
@@ -71,14 +72,14 @@ void draw_char_tooltips(std::vector<std::uint8_t>& framebuffer, const Scene& sce
         if (row >= 0) {
             const auto& spot = kSpots[std::size_t(row)];
             const int box_x = kPx + spot[0], box_y = kCharPanelY + spot[1];
-            for (int y = std::max(box_y, 0); y < std::min(box_y + 0x1e, int(kScreenHeight)); ++y)
-                for (int x = std::max(box_x, 0); x < std::min(box_x + 0x9b, int(kScreenWidth)); ++x) {
-                    auto* pixel = &framebuffer[(std::size_t(y) * kScreenWidth + std::size_t(x)) * 4];
+            for (int y = std::max(box_y, 0); y < std::min(box_y + 0x1e, ui_height()); ++y)
+                for (int x = std::max(box_x, 0); x < std::min(box_x + 0x9b, ui_width()); ++x) {
+                    auto* pixel = &framebuffer[(std::size_t(y) * std::size_t(ui_width()) + std::size_t(x)) * 4];
                     pixel[0] = std::uint8_t(pixel[0] / 4); pixel[1] = std::uint8_t(pixel[1] / 4); pixel[2] = std::uint8_t(pixel[2] / 4);
                 }
             const int cell = int(scene.font.sheet().frame(0, 0).height);
-            scene.font.draw(framebuffer, kScreenWidth, kScreenHeight, pal, kPx + spot[2], kCharPanelY + spot[3] - cell + 1, string_id(scene, 0x103f));
-            scene.font.draw(framebuffer, kScreenWidth, kScreenHeight, pal, kPx + spot[4], kCharPanelY + spot[5] - cell + 1,
+            scene.font.draw(framebuffer, std::uint32_t(ui_width()), std::uint32_t(ui_height()), pal, kPx + spot[2], kCharPanelY + spot[3] - cell + 1, string_id(scene, 0x103f));
+            scene.font.draw(framebuffer, std::uint32_t(ui_width()), std::uint32_t(ui_height()), pal, kPx + spot[4], kCharPanelY + spot[5] - cell + 1,
                             format(string_id(scene, 0x2777), name_of(hud.tohit_class), pcts[std::size_t(row)]));
         }
     }

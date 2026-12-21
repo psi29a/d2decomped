@@ -4,6 +4,7 @@
 
 #include "common.hpp"
 #include "scene.hpp"
+#include "screen.hpp"
 #include "ui.hpp"
 
 #include <dc6.hpp>
@@ -20,13 +21,12 @@ namespace d2d::client {
 
 namespace {
 
-constexpr int kWidth = int(kScreenWidth), kHeight = int(kScreenHeight);
 constexpr int kLeft = 0x50, kTop = 0x3c;           // the left-panel spot at 800x600 (0x7a2858, -0x7a285c)
 
 }  // namespace
 
 bool ScrollPanel::input(const Mouse& mouse) {
-    if (!open || !mouse.press_this_frame || mouse.y >= kHeight - 0x30 || mouse.x >= kWidth / 2) return false;
+    if (!open || !mouse.press_this_frame || mouse.y >= ui_height() - 0x30 || mouse.x >= ui_width() / 2) return false;
     open = false;
     return true;
 }
@@ -46,9 +46,9 @@ bool ScrollPanel::draw(std::vector<std::uint8_t>& framebuffer, const Scene& scen
             for (int column = 0; column < int(image.width); ++column) {
                 const int pixel_x = left + column, pixel_y = top + row;
                 const auto index = image.pixels[std::size_t(row) * image.width + std::size_t(column)];
-                if (index == 0 || pixel_x < 0 || pixel_x >= kWidth || pixel_y < 0 || pixel_y >= kHeight) continue;
+                if (index == 0 || pixel_x < 0 || pixel_x >= ui_width() || pixel_y < 0 || pixel_y >= ui_height()) continue;
                 const auto colour = pal[index];
-                auto* pixel = &framebuffer[(std::size_t(pixel_y) * kScreenWidth + std::size_t(pixel_x)) * 4];
+                auto* pixel = &framebuffer[(std::size_t(pixel_y) * std::size_t(ui_width()) + std::size_t(pixel_x)) * 4];
                 const std::array<int, 3> source = { colour.r, colour.g, colour.b };
                 for (std::size_t channel = 0; channel < 3; ++channel) {
                     const int under = pixel[channel], over = source[channel];
@@ -58,11 +58,11 @@ bool ScrollPanel::draw(std::vector<std::uint8_t>& framebuffer, const Scene& scen
     };
     // FUN_0049fa10: black under it (FUN_004f6300 mode 5), scroin's four
     // pieces, buysellbtn's close button (frame 10).
-    for (int y = std::max(kHeight - kTop - 0xe0, 0); y < kHeight - 0x30; ++y)
-        for (int x = kLeft; x < kWidth / 2; ++x) std::fill_n(&framebuffer[(std::size_t(y) * kScreenWidth + std::size_t(x)) * 4], 3, std::uint8_t(0));
+    for (int y = std::max(ui_height() - kTop - 0xe0, 0); y < ui_height() - 0x30; ++y)
+        for (int x = kLeft; x < ui_width() / 2; ++x) std::fill_n(&framebuffer[(std::size_t(y) * std::size_t(ui_width()) + std::size_t(x)) * 4], 3, std::uint8_t(0));
     for (int piece = 0; piece < 4; ++piece)
-        cel(scene.scroll, piece, kLeft + (piece & 1) * 0x100, kHeight - kTop - (piece < 2 ? 0x6d : 0x31), 5);
-    cel(scene.store_buttons, 10, kLeft + 0x115, kHeight - kTop - 0x3d, 5);
+        cel(scene.scroll, piece, kLeft + (piece & 1) * 0x100, ui_height() - kTop - (piece < 2 ? 0x6d : 0x31), 5);
+    cel(scene.store_buttons, 10, kLeft + 0x115, ui_height() - kTop - 0x3d, 5);
     if (!deciphered || !order) return false;
     clock.draw(now_ms);
     bool sound = false;

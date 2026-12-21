@@ -5,6 +5,7 @@
 #include "common.hpp"
 #include "input/touch/input.hpp"
 #include "scene.hpp"
+#include "screen.hpp"
 
 #include <box_pieces.hpp>
 #include <dc6.hpp>
@@ -153,8 +154,8 @@ void layout_npc_menu(const Scene& scene, NpcMenuState& menu, int screen_x, int s
     const int anchor_x = screen_x, anchor_y = std::max(screen_y - 150, 20);
     menu.x = anchor_x - menu.box_width / 2;
     menu.y = anchor_y - menu.box_height / 3;
-    if (menu.x + menu.box_width > int(kScreenWidth) - 10) menu.x = int(kScreenWidth) - menu.box_width;
-    if (menu.y + menu.box_height > int(kScreenHeight) - 0x3a) menu.y = int(kScreenHeight) - menu.box_height - 0x30;
+    if (menu.x + menu.box_width > ui_width() - 10) menu.x = ui_width() - menu.box_width;
+    if (menu.y + menu.box_height > ui_height() - 0x3a) menu.y = ui_height() - menu.box_height - 0x30;
     if (menu.x < 11) menu.x = 10;
     if (menu.y < 11) menu.y = 10;
 }
@@ -226,13 +227,13 @@ void draw_speech(std::vector<std::uint8_t>& framebuffer, const Scene& scene, con
     const auto& pal = scene.act_pal.entries().empty() ? scene.pal : scene.act_pal;
     constexpr int kBoxW = 0x145;
     const int box_x = touch_layout ? int(touch::safe_inset.left + (800.f - touch::safe_inset.left - touch::safe_inset.right - kBoxW) * .5f)
-                                  : (int(kScreenWidth) - kBoxW) / 2;
+                                  : (ui_width() - kBoxW) / 2;
     const int line_count = int(speech.lines.size());
     const int box_h = touch_layout ? touch_speech_box_height(line_count, touch::safe_inset.top, touch::safe_inset.bottom) : 0x7a;
     const int top = touch_layout ? touch_speech_box_top(box_h, touch::safe_inset.top, touch::safe_inset.bottom) : 12;
     for (int y = std::max(0, top - 5); y < top - 5 + box_h; ++y)
         for (int x = box_x; x < box_x + kBoxW; ++x) {
-            auto* pixel = &framebuffer[(std::size_t(y) * kScreenWidth + std::size_t(x)) * 4];
+            auto* pixel = &framebuffer[(std::size_t(y) * std::size_t(ui_width()) + std::size_t(x)) * 4];
             pixel[0] = std::uint8_t(pixel[0] / 2); pixel[1] = std::uint8_t(pixel[1] / 2); pixel[2] = std::uint8_t(pixel[2] / 2);
         }
     const auto& font = scene.font_formal11.line_height() > 0 ? scene.font_formal11 : scene.font;
@@ -243,7 +244,7 @@ void draw_speech(std::vector<std::uint8_t>& framebuffer, const Scene& scene, con
     for (std::size_t i = 0; i < speech.lines.size(); ++i) {
         const int base = top + 0x70 - off + int(i) * 18;
         if (!speech_line_visible(base, cell, clip_top, clip_bottom)) continue;
-        font.draw_tinted(framebuffer, kScreenWidth, kScreenHeight, pal, box_x + 16, base - cell + 1, speech.lines[i], 255, 255, 255,
+        font.draw_tinted(framebuffer, std::uint32_t(ui_width()), std::uint32_t(ui_height()), pal, box_x + 16, base - cell + 1, speech.lines[i], 255, 255, 255,
                       clip_top, clip_bottom);
     }
 }
@@ -262,9 +263,9 @@ void draw_npc_menu(std::vector<std::uint8_t>& framebuffer, const Scene& scene, c
         const auto& line = menu.lines[i];
         base += line.height;
         const int x = menu.x + line.x;
-        if (line.header && line.red) scene.font.draw_tinted(framebuffer, kScreenWidth, kScreenHeight, pal, x, base - cell + 1, line.text, 255, 77, 77);
-        else if (line.header) scene.font.draw_tinted(framebuffer, kScreenWidth, kScreenHeight, pal, x, base - cell + 1, line.text, 199, 179, 119);
-        else          scene.font.draw(framebuffer, kScreenWidth, kScreenHeight, int(i) == hover ? blue : pal, x, base - cell + 1, line.text);
+        if (line.header && line.red) scene.font.draw_tinted(framebuffer, std::uint32_t(ui_width()), std::uint32_t(ui_height()), pal, x, base - cell + 1, line.text, 255, 77, 77);
+        else if (line.header) scene.font.draw_tinted(framebuffer, std::uint32_t(ui_width()), std::uint32_t(ui_height()), pal, x, base - cell + 1, line.text, 199, 179, 119);
+        else          scene.font.draw(framebuffer, std::uint32_t(ui_width()), std::uint32_t(ui_height()), int(i) == hover ? blue : pal, x, base - cell + 1, line.text);
     }
     // The hire window's list box (FUN_004bee90): the rows that fit from the
     // first shown, each line at x + 0x20 on rules::list_line_y, white, the
@@ -293,16 +294,17 @@ void draw_npc_menu(std::vector<std::uint8_t>& framebuffer, const Scene& scene, c
             std::string cut = text;
             while (!cut.empty() && scene.font.measure(cut) > list.box.width - 0x32) cut.pop_back();
             const int baseline = d2d::rules::list_line_y(list.box, rows_before, lines_before++);
-            scene.font.draw(framebuffer, kScreenWidth, kScreenHeight, row == list.hover ? blue : pal, list.box.x + 0x20, baseline - cell + 1, cut);
+            scene.font.draw(framebuffer, std::uint32_t(ui_width()), std::uint32_t(ui_height()), row == list.hover ? blue : pal, list.box.x + 0x20, baseline - cell + 1, cut);
         }
     if (const auto thumb = d2d::rules::list_thumb(list.box, lines, menu.scroll); thumb.shown)
         d2d::rules::list_thumb_cels(list.box, thumb, [&](d2d::rules::ListCel piece) { cel(piece.frame, scroll_x - 1, piece.bottom); });
 }
 
 void shade_box(std::vector<std::uint8_t>& framebuffer, int x, int y, int width, int height) {
-    for (int row = std::max(0, y); row < std::min(int(kScreenHeight), y + height); ++row)
-        for (int column = std::max(0, x); column < std::min(int(kScreenWidth), x + width); ++column) {
-            auto* pixel = &framebuffer[(std::size_t(row) * kScreenWidth + std::size_t(column)) * 4];
+    const int frame_w = fb_width(framebuffer);
+    for (int row = std::max(0, y); row < std::min(fb_height(), y + height); ++row)
+        for (int column = std::max(0, x); column < std::min(frame_w, x + width); ++column) {
+            auto* pixel = &framebuffer[(std::size_t(row) * std::size_t(frame_w) + std::size_t(column)) * 4];
             pixel[0] = std::uint8_t(pixel[0] / 2); pixel[1] = std::uint8_t(pixel[1] / 2); pixel[2] = std::uint8_t(pixel[2] / 2);
         }
 }

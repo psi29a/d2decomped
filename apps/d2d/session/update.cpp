@@ -25,6 +25,7 @@
 #include "render/ingame.hpp"
 #include "render/overhead.hpp"
 #include "scene.hpp"
+#include "screen.hpp"
 #include "skills/pad.hpp"
 #include "skills/tree.hpp"
 #include "skills/tree_close.hpp"
@@ -397,7 +398,7 @@ auto ClientSession::update(std::vector<std::uint8_t>& framebuffer, const Mouse& 
             }
             if (const int side_after = d2d::rules::panel_view_state(left_side_open(), inv_open || tree_open, false);
                 cursor_follows && side_after != side_before && !covered_before && !view_covered()) {
-                const int spare = (g_view_width - int(kScreenWidth)) / 2;   // widescreen: the cursor counts from the centre 800
+                const int spare = (g_view_width - ui_width()) / 2;   // widescreen: the cursor counts from the centre 800
                 mouse.x = d2d::rules::panel_view_cursor_x(side_before, side_after, mouse.x + spare, g_view_width) - spare;
                 cursor_move = std::pair{ mouse.x, mouse.y };
             }
@@ -608,7 +609,7 @@ auto ClientSession::update(std::vector<std::uint8_t>& framebuffer, const Mouse& 
         const auto& fourth_box = belt.box[3];
         const auto& top_box = belt.box[std::size_t(std::max(belt.boxes - 4, 0))];
         belt_popup::step(belt_up, belt_open, game_menu.open, !coop_hud_hidden(), !view.dead,
-                         belt_popup::on_strip(mouse.x, mouse.y, int(kScreenWidth), int(kScreenHeight)),
+                         belt_popup::on_strip(mouse.x, mouse.y, ui_width(), ui_height()),
                          mouse.x >= top_box[0] && mouse.x <= fourth_box[1] && mouse.y >= top_box[2] && mouse.y <= fourth_box[3]);
         const bool over_belt = !coop_hud_hidden() &&
             mouse.x >= first_box[0] && mouse.x <= fourth_box[1]
@@ -888,7 +889,7 @@ auto ClientSession::update(std::vector<std::uint8_t>& framebuffer, const Mouse& 
             if (level->mud) rain.tick_bubbles(int(std::lround((dx - dy) * (kIsoW / 2))), int(std::lround((dx + dy) * (kIsoH / 2))));
             else rain.bubbles.clear();
             if (!level->rain) { rain.drops.clear(); rain.splashes.clear(); }
-            else rain.tick(rain.rng, g_view_width, int(kScreenHeight), int(std::lround((dx - dy) * (kIsoW / 2))), int(std::lround((dx + dy) * (kIsoH / 2))),
+            else rain.tick(rain.rng, g_view_width, ui_height(), int(std::lround((dx - dy) * (kIsoW / 2))), int(std::lround((dx + dy) * (kIsoH / 2))),
                            d2d::rules::kDay[std::size_t(view.day.phase)].type, level->id, d2d::rules::level_ids::act_of(level->id));
             const int want = level->rain && !rain.snow ? int(rain.volume() * 255.f) : 0;   // FUN_00473c40: no sound in the snow
             rain_vol = rain_vol < want ? std::min(want, rain_vol + 6) : std::max(want, rain_vol - 6);
@@ -1013,8 +1014,8 @@ auto ClientSession::update(std::vector<std::uint8_t>& framebuffer, const Mouse& 
             const auto& npc = level->npcs[std::size_t(who)];
             const auto& state = view.npc_states[std::size_t(who)];
             const float dx = (npc.path.empty() ? npc.x : state.x) - view.player.x, dy = (npc.path.empty() ? npc.y : state.y) - view.player.y;
-            const int screen_x = int(kScreenWidth) / 2 + int(std::lround((dx - dy) * (kIsoW / 2)));
-            const int screen_y = kViewY + int(std::lround((dx + dy) * (kIsoH / 2)));
+            const int screen_x = ui_width() / 2 + int(std::lround((dx - dy) * (kIsoW / 2)));
+            const int screen_y = camera_screen_y() + int(std::lround((dx + dy) * (kIsoH / 2)));
             npc_menu = {};
             if (action == NpcMenuState::kHire) {
                 net.send(cmd::OpenHire{ who });             // Kashya's list: the World rolls it
@@ -1177,7 +1178,7 @@ auto ClientSession::update(std::vector<std::uint8_t>& framebuffer, const Mouse& 
             run_down = false;
         }
         // A press on a globe turns its text on or off for good (FUN_00499500).
-        const int globe = !coop_hud_hidden() && !view.dead && mouse.press_this_frame ? d2d::rules::globe_clicked(mouse.x, mouse.y, int(kScreenWidth), int(kScreenHeight)) : 0;
+        const int globe = !coop_hud_hidden() && !view.dead && mouse.press_this_frame ? d2d::rules::globe_clicked(mouse.x, mouse.y, ui_width(), ui_height()) : 0;
         if (globe != 0) {
             bool& globe_text = globe == 1 ? life_text : mana_text;
             globe_text = !globe_text;
@@ -1251,7 +1252,7 @@ auto ClientSession::update(std::vector<std::uint8_t>& framebuffer, const Mouse& 
                 const auto path = shot_dir / std::format("Screenshot{:03}.png", number);
                 if (std::filesystem::exists(path)) continue;
                 try {
-                    d2d::screenshot::save_png(path, framebuffer, std::uint32_t(fb_width(framebuffer)), kScreenHeight);
+                    d2d::screenshot::save_png(path, framebuffer, std::uint32_t(fb_width(framebuffer)), std::uint32_t(ui_height()));
                     d2d::log::info("screenshot: {}", path.string());
                 } catch (const std::exception& error) { d2d::log::warn("screenshot: {}", error.what()); }
                 break;

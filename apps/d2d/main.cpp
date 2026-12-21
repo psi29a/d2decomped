@@ -39,6 +39,7 @@
 #include "platform.hpp"
 #include "render/world_view.hpp"
 #include "scene.hpp"
+#include "screen.hpp"
 #include "session.hpp"
 #include "ui.hpp"
 #include "watchdog.hpp"
@@ -313,10 +314,10 @@ public:
             sentry_remove_attachment(attachment_);
     }
 
-    void update(std::span<const std::uint8_t> framebuffer) {
+    void update(std::span<const std::uint8_t> framebuffer, int height) {
         if (!active_)
             return;
-        if (framebuffer.empty() || framebuffer.size() % (std::size_t(kScreenHeight) * 4) != 0) {
+        if (framebuffer.empty() || height <= 0 || framebuffer.size() % (std::size_t(height) * 4) != 0) {
             d2d::log::warn("Skipping crash-frame capture due to unexpected framebuffer size.");
             return;
         }
@@ -329,6 +330,7 @@ public:
             return;
         last_capture_ = now;
         available_frame_.assign(framebuffer.begin(), framebuffer.end());
+        available_height_ = std::uint32_t(height);
         frame_available_ = false;
         frame_pending_ = true;
         ready_.notify_one();
@@ -338,18 +340,20 @@ private:
     void process_frames() {
         for (;;) {
             std::vector<std::uint8_t> frame;
+            std::uint32_t height = 0;
             {
                 std::unique_lock lock(mutex_);
                 ready_.wait(lock, [this] { return stopping_ || frame_pending_; });
                 if (stopping_ && !frame_pending_)
                     return;
                 frame.swap(available_frame_);
+                height = available_height_;
                 frame_pending_ = false;
             }
 
             try {
                 const auto png = d2d::screenshot::encode_png(
-                    frame, std::uint32_t(frame.size() / 4 / kScreenHeight), kScreenHeight);
+                    frame, std::uint32_t(frame.size() / 4 / height), height);
                 auto attachment = sentry_attachment_from_bytes(
                     reinterpret_cast<const char*>(png.data()), png.size(),
                     "last-game-frame.png");
@@ -380,6 +384,7 @@ private:
 
     bool active_{};
     std::vector<std::uint8_t> available_frame_;
+    std::uint32_t available_height_{};
     std::mutex mutex_;
     std::condition_variable ready_;
     bool frame_available_{true};
@@ -399,7 +404,7 @@ public:
 };
 
 struct SentryFrameAttachment {
-    void update(std::span<const std::uint8_t>) {}
+    void update(std::span<const std::uint8_t>, int) {}
 };
 #endif   // D2D_WITH_SENTRY
 
@@ -527,11 +532,11 @@ inline void pace_frame(std::uint64_t frame_start_ns, FrameBudget budget) {
     }
 }
 
-// Map the window safe area into the centre 800-wide touch band (logical px).
+// Map the window safe area into the centre UI-wide touch band (logical px).
 // Widescreen spare columns live outside that band; touch input and draw_touch
-// stay 800-wide, so insets are only within [0, 800].
+// stay as wide as the UI, so insets are only within it.
 void apply_safe_inset(const Window& win) {
-    touch::viewport_width = float(std::max(win.view_w, int(kScreenWidth)));
+    touch::viewport_width = float(std::max(win.view_w, win.ui_w));
 #if SDL_VERSION_ATLEAST(3, 2, 0)   // SDL_GetWindowSafeArea and SDL_RenderCoordinatesFromWindow: since 3.2.0
     SDL_Rect area{};
     float left = 0, top = 0, right = 0, bottom = 0;
@@ -550,7 +555,7 @@ void apply_safe_inset(const Window& win) {
     touch::safe_inset.right = std::clamp(touch::viewport_width - right, 0.f, max_horizontal);
     const auto clamp_v = [](float value) { return std::clamp(value, 0.f, 100.f); };
     touch::safe_inset.top = clamp_v(std::max(0.f, top));
-    touch::safe_inset.bottom = clamp_v(std::max(0.f, float(kScreenHeight) - bottom));
+    touch::safe_inset.bottom = clamp_v(std::max(0.f, float(win.view_h) - bottom));
 #else
     (void)win;   // the 3.1 previews: no safe area, the touch layout stays put
 #endif
@@ -634,7 +639,7 @@ int run_windowed(std::vector<std::uint8_t>& framebuffer,
         SDL_RenderClear(win.renderer);
         SDL_RenderTexture(win.renderer, win.texture, nullptr, nullptr);
         SDL_RenderPresent(win.renderer);
-        crash_frame.update(framebuffer);
+        crash_frame.update(framebuffer, fb_height());
         if (++frame_count == 1) d2d::log::info("First frame presented at {} ms after launch.", d2d::log::ms());
         SDL_Delay(10);
     }
@@ -951,11 +956,11 @@ int run_windowed(std::vector<std::uint8_t>& framebuffer,
                            || (screen == Screen::TcpIp && tcpip.box_open); want != text_active) {
             if (want) {
                 // The field being typed in, so Steam's keyboard opens clear of it.
-                const int side = screen == Screen::InGame ? (win.view_w - int(kScreenWidth)) / 2 : 0;
+                const int side = screen == Screen::InGame ? win.ui_offset() : 0;
                 const SDL_Rect field = screen == Screen::CharCreate ? SDL_Rect{ 319, rec_top(519, 26), 169, 26 }
                                      : screen == Screen::TcpIp      ? SDL_Rect{ 300, rec_top(268, 20), 200, 20 }
                                      : session.gold_box                 ? SDL_Rect{ 258 + side, 212, 100, 16 }        // the gold box's amount
-                                     : SDL_Rect{ 0x7f + side, int(kScreenHeight) - 0x67, int(kScreenWidth) - 0xff, 0x2f };   // the chat line
+                                     : SDL_Rect{ 0x7f + side, ui_height() - 0x67, ui_width() - 0xff, 0x2f };   // the chat line
                 float left = 0, top = 0, right = 0, bottom = 0;
                 SDL_RenderCoordinatesToWindow(win.renderer, float(field.x), float(field.y), &left, &top);
                 SDL_RenderCoordinatesToWindow(win.renderer, float(field.x + field.w), float(field.y + field.h), &right, &bottom);
@@ -995,8 +1000,8 @@ int run_windowed(std::vector<std::uint8_t>& framebuffer,
             // touch controls stay (no last_device change below).
             const bool back_key = (event.type == SDL_EVENT_KEY_DOWN || event.type == SDL_EVENT_KEY_UP) && event.key.key == SDLK_AC_BACK;
             if (back_key) { event.key.key = SDLK_ESCAPE; event.key.scancode = SDL_SCANCODE_ESCAPE; }
-            // Widescreen: mouse x counts from the centre 800x600, where the UI is.
-            const int view_off_pixels = (win.view_w - int(kScreenWidth)) / 2;   // whole pixels, as the view's own offset
+            // Widescreen: mouse x counts from the UI's left edge, the UI centred in the view.
+            const int view_off_pixels = win.ui_offset();   // whole pixels, as the view's own offset
             const auto view_off = float(view_off_pixels);
             if (event.type == SDL_EVENT_MOUSE_MOTION) {
                 event.motion.x -= view_off;
@@ -1202,7 +1207,7 @@ int run_windowed(std::vector<std::uint8_t>& framebuffer,
             if (chooser_closed) pad_mapper.consume_until_neutral();
             pad::Actions pad_actions = pad_capture ? (void(pad_mapper.step(first, pad_context, pad_dt, skill_ui)), pad::Actions{})
                                                          : pad_mapper.step(first, pad_context, pad_dt, skill_ui);
-            const int pad_side = (win.view_w - int(kScreenWidth)) / 2;   // widescreen's world beyond the 800x600 UI
+            const int pad_side = win.ui_offset();   // widescreen's world beyond the UI
             const bool pad_active = pad_actions.move_active || pad_actions.click_press || pad_actions.click_down || pad_actions.rclick_press
                                     || pad_actions.cursor_dx != 0 || pad_actions.cursor_dy != 0 || !pad_actions.keys.empty()
                                     || pad_actions.snap_x != 0 || pad_actions.snap_y != 0 || pad_actions.trade_press || pad_actions.tab_step != 0
@@ -1253,7 +1258,7 @@ int run_windowed(std::vector<std::uint8_t>& framebuffer,
             const bool touch_owns_pointer = session.touch_enabled && session.last_device == touch::LastDevice::Touch
                 && (session.touch_fingers > 0 || session.touch_pointer.active || session.touch_sheet.open);
             if (pad_field != pad_was_field && !mouse_took_over && !touch_owns_pointer && session.last_device != touch::LastDevice::Touch)
-                { mouse.x = int(kScreenWidth) / 2; mouse.y = int(kScreenHeight) / 2; }   // the cursor comes back centred
+                { mouse.x = win.ui_w / 2; mouse.y = win.view_h / 2; }   // the cursor comes back centred
             pad_was_field = pad_field;
             // A menu opening puts the pad's cursor on the choice to start from.
             const auto pad_focus = screen == Screen::InGame && pad_in_use && session.last_device == touch::LastDevice::Gamepad
@@ -1271,10 +1276,10 @@ int run_windowed(std::vector<std::uint8_t>& framebuffer,
             const int label_pad = seats.label_pad(coop_game, ui_seat);
             session.pad_family = label_pad >= 0 ? gamepads.family(SDL_JoystickID(label_pad))
                             : gamepads.primary() ? gamepads.primary()->family : pad::Family::Xbox;
-            if (pad_actions.recentre_cursor) { mouse.x = int(kScreenWidth) / 2; mouse.y = int(kScreenHeight) / 2; }
+            if (pad_actions.recentre_cursor) { mouse.x = win.ui_w / 2; mouse.y = win.view_h / 2; }
             if (!pad_field) {
-                mouse.x = std::clamp(mouse.x + int(std::lround(pad_actions.cursor_dx)), -pad_side, int(kScreenWidth) + pad_side - 1);
-                mouse.y = std::clamp(mouse.y + int(std::lround(pad_actions.cursor_dy)), 0, int(kScreenHeight) - 1);
+                mouse.x = std::clamp(mouse.x + int(std::lround(pad_actions.cursor_dx)), -pad_side, win.ui_w + pad_side - 1);
+                mouse.y = std::clamp(mouse.y + int(std::lround(pad_actions.cursor_dy)), 0, win.view_h - 1);
             }
             // The menus' buttons, for the d-pad's hops and the shoulders' steps.
             const auto menu_buttons = [&] {
@@ -1367,21 +1372,26 @@ int run_windowed(std::vector<std::uint8_t>& framebuffer,
                             std::memory_order_relaxed);
         if (channel.active()) channel.pump();
 
-        // The in-game view widens to the window's aspect (--widescreen); the
-        // menus, cinematics and endgame stay 800x600.
+        // The game is the in-game screen's size (screen.hpp), which widens to
+        // the window's aspect (--widescreen); the menus, cinematics and endgame
+        // stay 800x600.
         {
-            int want = int(kScreenWidth);
-            if (g_widescreen && screen == Screen::InGame) {
+            const bool in_game = screen == Screen::InGame;
+            const int ui_w = in_game ? ui_width() : int(kScreenWidth), want_h = in_game ? ui_height() : int(kScreenHeight);
+            int want = ui_w;
+            if (g_widescreen && in_game) {
                 int pixels_w = 0, pixels_h = 0;
                 SDL_GetWindowSizeInPixels(win.window, &pixels_w, &pixels_h);
-                want = g_forced_view_w > 0 ? g_forced_view_w
-                     : pixels_h > 0 ? std::clamp(int(kScreenHeight) * pixels_w / pixels_h & ~1, int(kScreenWidth), kMaxViewWidth) : int(kScreenWidth);
+                want = g_forced_view_w > 0 ? std::max(g_forced_view_w, ui_w)
+                     : pixels_h > 0 ? std::clamp(want_h * pixels_w / pixels_h & ~1, ui_w, kMaxViewWidth) : ui_w;
             }
-            if (want != win.view_w && win.set_view(want)) {
-                framebuffer.assign(std::size_t(want) * kScreenHeight * 4, 0);
+            if ((want != win.view_w || want_h != win.view_h) && win.set_view(want, want_h, ui_w)) {
+                framebuffer.assign(std::size_t(want) * std::size_t(want_h) * 4, 0);
                 for (std::size_t i = 3; i < framebuffer.size(); i += 4) framebuffer[i] = 0xFF;
+                g_fb_height = want_h;
                 g_view_width = want;
             }
+            win.ui_w = ui_w;
             apply_safe_inset(win);
         }
         const std::uint32_t t_after_input = std::uint32_t(SDL_GetTicks());
@@ -1543,7 +1553,7 @@ int run_windowed(std::vector<std::uint8_t>& framebuffer,
                         SDL_RenderClear(win.renderer);
                         SDL_RenderTexture(win.renderer, win.texture, nullptr, nullptr);
                         SDL_RenderPresent(win.renderer);
-                        crash_frame.update(framebuffer);
+                        crash_frame.update(framebuffer, fb_height());
                         if (auto lan_test = d2d::net::TcpConnection::connect(tcpip.address, d2d::net::lan::kDefaultPort, 1500)) {   // a d2d host (lan-host.md)
                             g_lan_connect = tcpip.address;
                             screen = Screen::CharSelect;
@@ -1882,7 +1892,7 @@ int run_windowed(std::vector<std::uint8_t>& framebuffer,
                     mouse.x = moved->first; mouse.y = moved->second;
                     if (!pad_in_use && session.last_device != touch::LastDevice::Touch) {
                         float window_x = 0, window_y = 0;
-                        SDL_RenderCoordinatesToWindow(win.renderer, float(mouse.x) + float(win.view_w - int(kScreenWidth)) / 2, float(mouse.y), &window_x, &window_y);
+                        SDL_RenderCoordinatesToWindow(win.renderer, float(mouse.x) + float(win.ui_offset()), float(mouse.y), &window_x, &window_y);
                         SDL_WarpMouseInWindow(win.window, window_x, window_y);
                     }
                 }
@@ -2029,7 +2039,7 @@ int run_windowed(std::vector<std::uint8_t>& framebuffer,
             if (mouse.release_this_frame) cursor_anim.release(now_ms);
             if (mouse.x != cursor_seen.first || mouse.y != cursor_seen.second) cursor_anim.move(now_ms);
             cursor_seen = { mouse.x, mouse.y };
-            const int cursor_dx = (fb_width(framebuffer) - int(kScreenWidth)) / 2;
+            const int cursor_dx = win.ui_offset();
             bool os_cursor = false;   // the OS shows the gauntlet this frame (hw_cursor.hpp)
             if (screen == Screen::InGame && session.held && !session.use_item.placed()) {   // placed in an item panel: the hand (FUN_00468070(0))
                 draw_held(framebuffer, *scene, *session.held, mouse.x + cursor_dx, mouse.y);
@@ -2080,7 +2090,7 @@ int run_windowed(std::vector<std::uint8_t>& framebuffer,
             current_phase.store(std::uint32_t(MainPhase::Present),
                                 std::memory_order_relaxed);
             SDL_RenderPresent(win.renderer);
-            crash_frame.update(framebuffer);
+            crash_frame.update(framebuffer, fb_height());
         }
         const std::uint32_t t_after_present = std::uint32_t(SDL_GetTicks());
         if (++frame_count == 1) d2d::log::info("First frame presented at {} ms after launch.", d2d::log::ms());
@@ -2355,7 +2365,7 @@ int main(int argc, char** argv) try {
 
     d2d::devctl::Channel channel;
     channel.on("info", [&](const std::vector<std::string>&) {
-        return "w=" + std::to_string(fb_width(framebuffer)) + " h=" + std::to_string(kScreenHeight)
+        return "w=" + std::to_string(fb_width(framebuffer)) + " h=" + std::to_string(fb_height())
              + " frame=" + std::to_string(frame_count.load()) + "\nok\n";
     });
     channel.on("screenshot", [&](const std::vector<std::string>& args) {
@@ -2363,7 +2373,7 @@ int main(int argc, char** argv) try {
         // Relative paths land in the user screenshots dir.
         const fs::path out = fs::path(args[1]).is_relative() ? shot_dir / args[1]
                                                              : fs::path(args[1]);
-        const auto written = d2d::screenshot::save_png(out, shown_frame(framebuffer), std::uint32_t(fb_width(framebuffer)), kScreenHeight);   // as shown: ramped
+        const auto written = d2d::screenshot::save_png(out, shown_frame(framebuffer), std::uint32_t(fb_width(framebuffer)), std::uint32_t(fb_height()));   // as shown: ramped
         return "ok " + std::to_string(written) + "\n";
     });
     channel.on("quit", [&](const std::vector<std::string>&) {

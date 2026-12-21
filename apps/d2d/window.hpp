@@ -78,7 +78,8 @@ struct Window {
 #if defined(SDL_PLATFORM_IOS)
         SDL_SetHint(SDL_HINT_IOS_HIDE_HOME_INDICATOR, "1");   // fullscreen alone only dims it
 #endif
-        view_w = width_;
+        view_w = ui_w = width_;
+        view_h = height_;
         window = SDL_CreateWindow("d2d", (window_width > 0 ? window_width : width_) * scale, height_ * scale,
                                   SDL_WINDOW_HIGH_PIXEL_DENSITY | (fullscreen ? SDL_WINDOW_FULLSCREEN : 0) | (resizable ? SDL_WINDOW_RESIZABLE : 0));
         if (!window) { d2d::log::error("SDL_CreateWindow: {}", SDL_GetError()); return false; }
@@ -105,21 +106,24 @@ struct Window {
         return true;
     }
 
-    // The logical view's width (the height stays kScreenHeight): the
-    // widescreen game view is wider than the 800x600 menus, so the texture
-    // and the letterbox follow the screen shown.
-    int view_w = int(kScreenWidth);
-    bool set_view(int width_) {
-        if (width_ == view_w) return true;
-        SDL_Texture* wider = SDL_CreateTexture(renderer, SDL_PIXELFORMAT_RGBA32, SDL_TEXTUREACCESS_STREAMING, width_, int(kScreenHeight));
-        if (!wider) { d2d::log::error("SDL_CreateTexture: {}", SDL_GetError()); return false; }
-        SDL_SetTextureScaleMode(wider, scale_mode);
+    // The logical view: the menus' 800x600, or the in-game screen (screen.hpp), which a widescreen
+    // view widens past its UI's `ui_w` (the UI centred in it). The texture and the letterbox follow it.
+    int view_w = int(kScreenWidth), view_h = int(kScreenHeight), ui_w = int(kScreenWidth);
+    bool set_view(int width_, int height_, int ui_width_) {
+        ui_w = ui_width_;
+        if (width_ == view_w && height_ == view_h) return true;
+        SDL_Texture* resized = SDL_CreateTexture(renderer, SDL_PIXELFORMAT_RGBA32, SDL_TEXTUREACCESS_STREAMING, width_, height_);
+        if (!resized) { d2d::log::error("SDL_CreateTexture: {}", SDL_GetError()); return false; }
+        SDL_SetTextureScaleMode(resized, scale_mode);
         SDL_DestroyTexture(texture);
-        texture = wider;
-        SDL_SetRenderLogicalPresentation(renderer, width_, int(kScreenHeight), SDL_LOGICAL_PRESENTATION_LETTERBOX);
+        texture = resized;
+        SDL_SetRenderLogicalPresentation(renderer, width_, height_, SDL_LOGICAL_PRESENTATION_LETTERBOX);
         view_w = width_;
+        view_h = height_;
         return true;
     }
+    // The UI's left edge in the view: the widescreen world's spare width on either side.
+    [[nodiscard]] int ui_offset() const { return (view_w - ui_w) / 2; }
 
     // The gauntlet as the OS cursor (hw_cursor.hpp). SDL takes the image in
     // window points; on a high-density display it also gets one in pixels.
@@ -132,7 +136,7 @@ struct Window {
         SDL_FRect drawn{};
         if (!SDL_GetRenderLogicalPresentationRect(renderer, &drawn)) return false;
         const float density = SDL_GetWindowPixelDensity(window);
-        const float pixels = drawn.h / float(kScreenHeight);
+        const float pixels = drawn.h / float(view_h);
         if (!(pixels > 0) || !(density > 0)) return false;
         // Pixel art and nearest both take one source pixel. Linear filters.
         const auto cursor_scale = scale_mode == SDL_SCALEMODE_LINEAR ? CursorScaleMode::linear
@@ -168,14 +172,14 @@ struct Window {
         if (cursor_shown) SDL_HideCursor();
         cursor_shown = false;
     }
-    // Whether the OS pointer is at (x, y) in game pixels (from the centre
-    // 800 x 600): false once the pad or devctl has moved d2d's mouse, which
+    // Whether the OS pointer is at (x, y) in game pixels (from the UI's
+    // corner): false once the pad or devctl has moved d2d's mouse, which
     // leaves the OS pointer behind, so the hand is drawn where d2d has it.
     [[nodiscard]] bool pointer_at(int x, int y) const {
         float window_x = 0, window_y = 0, game_x = 0, game_y = 0;
         SDL_GetMouseState(&window_x, &window_y);
         if (!SDL_RenderCoordinatesFromWindow(renderer, window_x, window_y, &game_x, &game_y)) return false;
-        game_x -= float(view_w - int(kScreenWidth)) / 2;
+        game_x -= float(ui_offset());
         return std::abs(game_x - float(x)) <= 1 && std::abs(game_y - float(y)) <= 1;
     }
 };

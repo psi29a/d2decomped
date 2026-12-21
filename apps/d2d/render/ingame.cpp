@@ -13,6 +13,7 @@
 #include "render/tile_blit.hpp"
 #include "render/world_view.hpp"
 #include "scene.hpp"
+#include "screen.hpp"
 #include "ui.hpp"
 #include "watchdog.hpp"
 
@@ -54,7 +55,7 @@ void draw_rain(std::vector<std::uint8_t>& framebuffer, const d2d::rules::Rain& r
     // (FUN_0045ae90: 1 right open, 2 left), drawn as the software modes'
     // line (FUN_006c8c80: solid, a palette index, the alpha unused).
     const int screen_w = fb_width(framebuffer), screen_h = int(framebuffer.size() / 4) / std::max(screen_w, 1);
-    const int bottom = int(kScreenHeight) - 47;
+    const int bottom = ui_height() - 47;
     const int left = panel_side == 2 ? screen_w / 4 * 2 : 0, right = panel_side == 1 ? screen_w - screen_w / 4 * 2 : screen_w;
     const auto inside = [&](int x, int y) { return x >= left && x < right && y >= 0 && y < bottom; };
     if (rain.flashing) {                                  // the lightning (FUN_004f6300: colour 0xff, mode 5, solid)
@@ -116,7 +117,7 @@ void draw_warp_fade(std::vector<std::uint8_t>& framebuffer, int alpha, const d2d
     const int mode = d2d::rules::warp_fade_mode(alpha);
     if (mode < 0) return;
     const int screen_w = fb_width(framebuffer), screen_h = int(framebuffer.size() / 4) / std::max(screen_w, 1);
-    const auto [left, top, right, bottom] = d2d::rules::warp_fade_box(screen_w, int(kScreenHeight), panel_side);
+    const auto [left, top, right, bottom] = d2d::rules::warp_fade_box(screen_w, ui_height(), panel_side);
     const d2d::palette::Rgba black = pal.entries().empty() ? d2d::palette::Rgba{ 0, 0, 0, 0xFF } : pal[0];
     const d2d::palette::Blend table = mode == 0 ? d2d::palette::Blend::kAlpha25 : mode == 1 ? d2d::palette::Blend::kAlpha50 : d2d::palette::Blend::kAlpha75;
     for (int y = std::max(top, 0); y < std::min(bottom, screen_h); ++y)
@@ -170,7 +171,7 @@ void render_ingame(std::vector<std::uint8_t>& framebuffer,
     // as at 800x600. Mouse x is relative to that centre, so the world's is
     // shifted by `off`.
     auto& world = wide ? *wide : framebuffer;
-    const int world_w = fb_width(world), off = (world_w - int(kScreenWidth)) / 2;
+    const int world_w = fb_width(world), off = (world_w - ui_width()) / 2;
     const int world_mouse_x = mouse_y < 0 ? -1 : mouse_x + off;
     // Prefer the real tile-composited world when townE1.ds1 loaded; fall
     // back to the credits DC6 placeholder when it didn't (headless CI, a
@@ -184,7 +185,7 @@ void render_ingame(std::vector<std::uint8_t>& framebuffer,
         for (std::size_t i = 3; i < world.size(); i += 4) world[i] = 0xFF;
         set_phase(MainPhase::IngameFloor);   // render_world does floor+shadow+walls internally
         // Player: the camera follows them, so their feet sit on the camera
-        // point (kW/2, kViewY), off it by `player_offset` in local co-op
+        // point (kW/2, camera_screen_y()), off it by `player_offset` in local co-op
         // (the camera on the party's middle); render_world slots them into the
         // wall pass by depth. Wears the loaded save's gear, or the
         // class's starting gear.
@@ -317,8 +318,8 @@ void render_ingame(std::vector<std::uint8_t>& framebuffer,
         // the path's +8 / +0xc through FUN_006489c0 / FUN_006489d0, FUN_00643290 of its 16.16 spot >> 11, so
         // (x - y) * 16, (x + y) * 8 a subtile) less the view's corner
         // 0x7bf214 (FUN_0044c990: the player's point less half the view
-        // {0, 0, W, H - 40}): kFloorViewY, 12 over the feet d2d draws at
-        // kViewY. That 0x1e / 10 up, then they drop
+        // {0, 0, W, H - 40}): floor_camera_y(), 12 over the feet d2d draws at
+        // camera_screen_y(). That 0x1e / 10 up, then they drop
         // it with the point off screen (y outside 1..H-1, x outside
         // -99..W+99). FUN_004a0a00: the text (at most 199 characters)
         // wrapped to 0xb4 in FontInGameChat (0xd, FUN_00502970); a box the
@@ -343,7 +344,7 @@ void render_ingame(std::vector<std::uint8_t>& framebuffer,
         // is where draw_speech paints it there (a d2d layout, no game.exe slot of its own).
         std::optional<OverheadRect> speech_box;
         if (speech && speech->npc >= 0) {
-            OverheadRect box = speech_slot(int(kScreenWidth));
+            OverheadRect box = speech_slot(ui_width());
             if (hud.touch_compact) {
                 const int box_h = touch_speech_box_height(int(speech->lines.size()), touch::safe_inset.top, touch::safe_inset.bottom);
                 const int box_x = int(touch::safe_inset.left + (800.f - touch::safe_inset.left - touch::safe_inset.right - 0x145) * .5f);
@@ -367,8 +368,8 @@ void render_ingame(std::vector<std::uint8_t>& framebuffer,
             const auto [unit_px, unit_py] = pair_project(thirty_seconds(unit.x), thirty_seconds(unit.y));
             const auto [cam_px, cam_py] = pair_project(thirty_seconds(cam_x), thirty_seconds(cam_y));
             const int point_x = world_w / 2 + unit_px - cam_px;
-            const int point_y = kFloorViewY + unit_py - cam_py - (player ? 0x1e : 10);
-            if (point_y <= 0 || point_y >= int(kScreenHeight) || point_x <= -100 || point_x >= world_w + 100) continue;
+            const int point_y = floor_camera_y() + unit_py - cam_py - (player ? 0x1e : 10);
+            if (point_y <= 0 || point_y >= ui_height() || point_x <= -100 || point_x >= world_w + 100) continue;
             const auto lines = d2d::font::wrap_edit_box(d2d::tbl::first_units(unit.says ? string_id(scene, unit.says) : unit.said, 199), 0xb4, [&chat_font](char16_t code) {
                 if (const auto* glyph = chat_font.find(code)) return int(glyph->width);
                 return 0;
@@ -379,19 +380,19 @@ void render_ingame(std::vector<std::uint8_t>& framebuffer,
             const int count = int(lines.size()), shown = std::min(count, 10);
             const int width = widest + 0x14, height = count * 15 + 6;
             const int box_left = point_x - width / 2, box_top = point_y - 0x32 - count * 15 - 3;
-            const auto spot = place_overhead(overhead_slots, { box_left, box_top, box_left + width, box_top + height }, world_w, int(kScreenHeight));
+            const auto spot = place_overhead(overhead_slots, { box_left, box_top, box_left + width, box_top + height }, world_w, ui_height());
             if (!spot) continue;
             const int left = spot->left, top = spot->top;
             if ((hud.left_open && hud.right_open) || (hud.right_open && left > world_w / 2 - 10) || (hud.left_open && left < world_w / 2 + 10)) continue;
-            if (top < 0 || top + height >= int(kScreenHeight)) continue;
-            for (int row = std::max(top + 4, 0); row < std::min(top + 4 + height - 5, int(kScreenHeight)); ++row)
+            if (top < 0 || top + height >= ui_height()) continue;
+            for (int row = std::max(top + 4, 0); row < std::min(top + 4 + height - 5, ui_height()); ++row)
                 for (int column = std::max(left, 0); column < std::min(left + width, world_w); ++column)
                     for (std::size_t channel = 0; channel < 3; ++channel) {
                         auto& value = world[(std::size_t(row) * std::size_t(world_w) + std::size_t(column)) * 4 + channel];
                         value = std::uint8_t(value / 2);
                     }
             for (int line = 0; line < shown; ++line)
-                chat_font.draw_tinted(world, std::uint32_t(world_w), kScreenHeight, says_pal, left + 10,
+                chat_font.draw_tinted(world, std::uint32_t(world_w), std::uint32_t(ui_height()), says_pal, left + 10,
                                       glyph_top(chat_font, top + 0x12 + 15 * (line + count - shown)), lines[std::size_t(line)], 255, 255, 255);
         }
         // The ground items' names (Alt's labels, the hover name) are painted
@@ -418,7 +419,7 @@ void render_ingame(std::vector<std::uint8_t>& framebuffer,
         auto paint_names = [&](std::vector<std::uint8_t>& target, int shift) {
             const int target_w = fb_width(target);
             for (const auto& name_box : name_boxes) {
-                for (int y = std::max(name_box.rect[1], 0); y < std::min(name_box.rect[3], int(kScreenHeight)); ++y)
+                for (int y = std::max(name_box.rect[1], 0); y < std::min(name_box.rect[3], ui_height()); ++y)
                     for (int x = std::max(name_box.rect[0] - shift, 0); x < std::min(name_box.rect[2] - shift, target_w); ++x) {
                         auto* pixel = &target[(std::size_t(y) * std::size_t(target_w) + std::size_t(x)) * 4];
                         const d2d::palette::Rgba under{ pixel[0], pixel[1], pixel[2], 0xFF }, over{ name_box.box_rgb[0], name_box.box_rgb[1], name_box.box_rgb[2], 0xFF };
@@ -468,7 +469,7 @@ void render_ingame(std::vector<std::uint8_t>& framebuffer,
             // panel open (FUN_0045ae90 1), its right half with a left one (2).
             const int open_side = hud.right_open == hud.left_open ? 0 : hud.right_open ? 1 : 2;
             bool label_hovered = false;
-            for (const auto& label : d2d::rules::show_items(walk, world_w, int(kScreenHeight), open_side, world_mouse_x, mouse_y, cursor_item)) {
+            for (const auto& label : d2d::rules::show_items(walk, world_w, ui_height(), open_side, world_mouse_x, mouse_y, cursor_item)) {
                 const Unit* unit = items[label.item].first;
                 // FUN_005023b0 (text, left, bottom, colour, mode, kind; the
                 // call at 0x4c0c8e) sizes its own box: w + 8 wide, h high, its
@@ -478,7 +479,7 @@ void render_ingame(std::vector<std::uint8_t>& framebuffer,
                 // 10 over the box's bottom (FUN_00501a80).
                 const int box_w = walk[label.item].text_w + 8;
                 const int box_left = std::clamp(label.rect.left, 0, std::max(world_w - box_w, 0));
-                const int box_bottom = std::min(std::max(label.rect.bottom + 2, text_h), int(kScreenHeight) - 0x1f);
+                const int box_bottom = std::min(std::max(label.rect.bottom + 2, text_h), ui_height() - 0x1f);
                 // The label's text starts in its colour's code (game::item_label); lit, it's white up to any code of the name's own.
                 const std::string_view label_text = *unit->name;
                 const std::string_view lead = label_text.starts_with(d2d::tbl::kColourLead) ? d2d::tbl::first_units(label_text, 3) : std::string_view{};
@@ -508,7 +509,7 @@ void render_ingame(std::vector<std::uint8_t>& framebuffer,
                 g_drawn.cursor.reset();
                 warp->shown = true;                          // the cursor took it: its record lights, near or not
                 if (!warp->text.empty()) {
-                    const auto box = d2d::rules::hover_box(warp->x + off, warp->y, true, scene.font.measure(warp->text), hover_h, world_w, int(kScreenHeight));
+                    const auto box = d2d::rules::hover_box(warp->x + off, warp->y, true, scene.font.measure(warp->text), hover_h, world_w, ui_height());
                     name_boxes.push_back({ box, 2, {}, { 255, 255, 255 }, warp->text, box[0] + 4, d2d::rules::hover_text_baseline(box[3], scene.font.tbl_height(), hover_scales.lift), true });
                 }
             }
@@ -518,7 +519,7 @@ void render_ingame(std::vector<std::uint8_t>& framebuffer,
         if (hovered.first && (hovered.first->npc > -10 || hovered.first->npc <= -1000)) {   // monsters: their bar at the top
             const auto& hovered_name = *hovered.first->name;
             const auto& unit_box = hovered.second;
-            const auto box = d2d::rules::hover_box((unit_box[0] + unit_box[2]) / 2, unit_box[1] - 2, true, scene.font.measure(hovered_name), hover_h, world_w, int(kScreenHeight));
+            const auto box = d2d::rules::hover_box((unit_box[0] + unit_box[2]) / 2, unit_box[1] - 2, true, scene.font.measure(hovered_name), hover_h, world_w, ui_height());
             name_boxes.push_back({ box, 2, {}, hovered.first->rgb, hovered_name, box[0] + 4, d2d::rules::hover_text_baseline(box[3], scene.font.tbl_height(), hover_scales.lift), true });
         }
         const bool dim_automap = automap && !automap->covered && hud.touch_compact && automap->open;
@@ -529,9 +530,9 @@ void render_ingame(std::vector<std::uint8_t>& framebuffer,
                 world[index + 2] = std::uint8_t(world[index + 2] * 3 / 4);
             }
         if (wide)
-            for (std::size_t y = 0; y < kScreenHeight; ++y)
-                std::copy_n(world.begin() + std::ptrdiff_t((y * std::size_t(world_w) + std::size_t(off)) * 4), kScreenWidth * 4,
-                            framebuffer.begin() + std::ptrdiff_t(y * kScreenWidth * 4));
+            for (std::size_t y = 0; y < std::size_t(ui_height()); ++y)
+                std::copy_n(world.begin() + std::ptrdiff_t((y * std::size_t(world_w) + std::size_t(off)) * 4), std::size_t(ui_width()) * 4,
+                            framebuffer.begin() + std::ptrdiff_t(y * std::size_t(ui_width()) * 4));
         // The gold box opener's window (FUN_004b7cd0) turns the grids' hover off first (FUN_004898d0 with 0,
         // 0x4b7ce8: 0x721e34 clear, the item under the cursor gone), so the inventory's, the stash's and the
         // Cube's items show no tip and no green cell while it's up; FUN_004873a0 hovers nothing then.
@@ -565,7 +566,7 @@ void render_ingame(std::vector<std::uint8_t>& framebuffer,
         // The 800x600 border round an open side panel, under the panels
         // (FUN_00499450: FUN_00498630 left, FUN_00498700 right; bottom-left
         // anchored at these spots).
-        if (fb_width(framebuffer) == int(kScreenWidth) && scene.border_frame.frames_per_direction() >= 10) {
+        if (fb_width(framebuffer) == ui_width() && scene.border_frame.frames_per_direction() >= 10) {
             static constexpr std::array<std::array<int, 2>, 10> kSpots{ { { 0, 0xfd }, { 0x100, 0x3f }, { 0, 0x1e4 }, { 0, 0x229 }, { 0x100, 0x229 },
                                                                           { 400, 0x3f }, { 0x220, 0xfd }, { 0x2c9, 0x1e4 }, { 0x220, 0x229 }, { 400, 0x229 } } };
             for (std::size_t frame = 0; frame < kSpots.size(); ++frame)
@@ -619,7 +620,7 @@ void render_ingame(std::vector<std::uint8_t>& framebuffer,
         // The store draws its own hover text: the panel under the mouse goes last so
         // the other doesn't cover it (the store on the left, the inventory right).
         // The inventory's and storage's go to hud.item_tip when set, drawn after every panel.
-        if (mouse_x < int(kScreenWidth) / 2) { draw_inventory_panel(); draw_store_panel(); }
+        if (mouse_x < ui_width() / 2) { draw_inventory_panel(); draw_store_panel(); }
         else                                 { draw_store_panel(); draw_inventory_panel(); }
         if (stash) {
             const int expansion_index = stash_expansion ? 1 : 0;
@@ -630,7 +631,7 @@ void render_ingame(std::vector<std::uint8_t>& framebuffer,
                 // The Transmute flash (FUN_0048edf0, 0x48f39d..): its frame at (W / 2, H / 2 - 1), draw mode 3.
                 if (const int flash = hud.transmute_flash_frame; flash >= 0 && std::uint32_t(flash) < scene.transmute_flash.frames_per_direction()) {
                     const auto& pal = scene.act_pal.entries().empty() ? scene.pal : scene.act_pal;
-                    blit_additive(framebuffer, scene.transmute_flash.frame(0, std::uint32_t(flash)), pal, nullptr, fb_width(framebuffer) / 2, int(kScreenHeight) / 2 - 1);
+                    blit_additive(framebuffer, scene.transmute_flash.frame(0, std::uint32_t(flash)), pal, nullptr, fb_width(framebuffer) / 2, ui_height() / 2 - 1);
                 }
             } else
             {
@@ -657,13 +658,13 @@ void render_ingame(std::vector<std::uint8_t>& framebuffer,
                 for (int screen_x = center_x - 60; screen_x <= center_x + 60; ++screen_x) {
                     const float world_x = (float(screen_x) + 0.5f) / 5, world_y = (float(screen_y) + 0.5f) / 5;
                     if (!level.blocked(world_x, world_y)) continue;
-                    const int pixel_x = int(kScreenWidth) / 2 + int(std::lround(((world_x - cam_x) - (world_y - cam_y)) * (kIsoW / 2)));
-                    const int pixel_y = kViewY + int(std::lround(((world_x - cam_x) + (world_y - cam_y)) * (kIsoH / 2)));
+                    const int pixel_x = ui_width() / 2 + int(std::lround(((world_x - cam_x) - (world_y - cam_y)) * (kIsoW / 2)));
+                    const int pixel_y = camera_screen_y() + int(std::lround(((world_x - cam_x) + (world_y - cam_y)) * (kIsoH / 2)));
                     for (int offset_y = -1; offset_y <= 1; ++offset_y)
                         for (int offset_x = -1; offset_x <= 1; ++offset_x) {
                             const int x = pixel_x + offset_x, y = pixel_y + offset_y;
-                            if (x < 0 || y < 0 || x >= int(kScreenWidth) || y >= int(kScreenHeight)) continue;
-                            auto* pixel = framebuffer.data() + (std::size_t(y) * kScreenWidth + std::size_t(x)) * 4;
+                            if (x < 0 || y < 0 || x >= ui_width() || y >= ui_height()) continue;
+                            auto* pixel = framebuffer.data() + (std::size_t(y) * std::size_t(ui_width()) + std::size_t(x)) * 4;
                             pixel[0] = 255; pixel[1] = 0; pixel[2] = 0;
                         }
                 }

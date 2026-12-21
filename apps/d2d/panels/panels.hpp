@@ -5,6 +5,7 @@
 #include "common.hpp"
 #include "input/touch/quest_notice.hpp"
 #include "scene.hpp"
+#include "screen.hpp"
 
 #include <ai/units.hpp>
 #include <ammo_alert.hpp>
@@ -101,7 +102,7 @@ inline void tint_cells(std::vector<std::uint8_t>& framebuffer, const Scene& scen
     else if (kind == 2) tint = { 24, 0, 104 };   // act 1's 0xea
     else if (kind == 4) tint = { 140, 64, 64 };   // act 1's 0x4d
     const int screen_w = fb_width(framebuffer);
-    for (int y_pos = std::max(rect[1], 0); y_pos < std::min(rect[1] + rect[3], int(kScreenHeight)); ++y_pos)
+    for (int y_pos = std::max(rect[1], 0); y_pos < std::min(rect[1] + rect[3], ui_height()); ++y_pos)
         for (int x_pos = std::max(rect[0], 0); x_pos < std::min(rect[0] + rect[2], screen_w); ++x_pos) {
             auto* pixel = &framebuffer[(std::size_t(y_pos) * std::size_t(screen_w) + std::size_t(x_pos)) * 4];
             for (std::size_t channel = 0; channel < 3; ++channel) pixel[channel] = std::uint8_t((tint[channel] + 3 * pixel[channel]) / 4);
@@ -231,7 +232,7 @@ void draw_hud(std::vector<std::uint8_t>& framebuffer, const Scene& scene, const 
 // The run button's hit box (FUN_00497440): x W/2-145..W/2-128 by
 // H-28..H-8. A press plays Sounds.txt 4 (FUN_004b9a00); the release over
 // it toggles run (FUN_004996a0 → FUN_0044be80).
-constexpr bool over_run_button(int mouse_x, int mouse_y) { return mouse_x >= int(kScreenWidth) / 2 - 0x91 && mouse_x <= int(kScreenWidth) / 2 - 0x80 && mouse_y >= int(kScreenHeight) - 0x1c && mouse_y <= int(kScreenHeight) - 8; }
+inline bool over_run_button(int mouse_x, int mouse_y) { return mouse_x >= ui_width() / 2 - 0x91 && mouse_x <= ui_width() / 2 - 0x80 && mouse_y >= ui_height() - 0x1c && mouse_y <= ui_height() - 8; }
 
 // The red New Stats / New Skills buttons over the HUD while stat 4 / 5
 // are unspent (UI 6 / 7, set each frame by FUN_004a64c0; drawn by
@@ -249,8 +250,8 @@ struct LevelButtons {
 LevelButtons level_buttons(const d2d::d2s::Stats& stats, bool left_open, bool right_open, bool char_open, bool tree_open, bool store_open);
 // The hit boxes (FUN_004a6580 / FUN_004a6630), both edges excluded:
 // x+1..x+33 by H-138..H-103 (stats), x+1..x+32 by H-137..H-103 (skills).
-constexpr bool over_stats_button(int x, int mouse_x, int mouse_y) { return x >= 0 && mouse_x > x && mouse_x < x + 0x22 && mouse_y > int(kScreenHeight) - 0x8b && mouse_y < int(kScreenHeight) - 0x66; }
-constexpr bool over_skills_button(int x, int mouse_x, int mouse_y) { return x >= 0 && mouse_x > x && mouse_x < x + 0x21 && mouse_y > int(kScreenHeight) - 0x8a && mouse_y < int(kScreenHeight) - 0x66; }
+inline bool over_stats_button(int x, int mouse_x, int mouse_y) { return x >= 0 && mouse_x > x && mouse_x < x + 0x22 && mouse_y > ui_height() - 0x8b && mouse_y < ui_height() - 0x66; }
+inline bool over_skills_button(int x, int mouse_x, int mouse_y) { return x >= 0 && mouse_x > x && mouse_x < x + 0x21 && mouse_y > ui_height() - 0x8a && mouse_y < ui_height() - 0x66; }
 void draw_level_buttons(std::vector<std::uint8_t>& framebuffer, const Scene& scene, const LevelButtons& buttons, int mouse_x, int mouse_y);
 
 // The stash panel: art frames 0..3 as 2x2 at the left-panel spot, items

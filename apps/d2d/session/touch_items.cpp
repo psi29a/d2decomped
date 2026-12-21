@@ -4,6 +4,7 @@
 #include "input/touch/trade.hpp"
 #include "panels/store.hpp"
 #include "scene.hpp"
+#include "screen.hpp"
 #include "session.hpp"
 #include <algorithm>
 #include <cstddef>
@@ -49,7 +50,7 @@ void ClientSession::draw_touch_trade_hint(std::vector<std::uint8_t>& framebuffer
     if (dropping) {
         const int left = std::max(0, int(box.x)), top = std::max(0, int(box.y));
         const int right = std::min(screen_width, int(box.x + box.width));
-        const int bottom = std::min(int(kScreenHeight), int(box.y + box.height));
+        const int bottom = std::min(ui_height(), int(box.y + box.height));
         for (int pixel_y = top; pixel_y < bottom; ++pixel_y)
             for (int pixel_x = left; pixel_x < right; ++pixel_x) {
                 const int stroke = inside ? 4 : 2;
@@ -63,7 +64,7 @@ void ClientSession::draw_touch_trade_hint(std::vector<std::uint8_t>& framebuffer
     const std::string_view hint = identify_with >= 0 ? "Tap an unidentified item . Back cancels"
         : dropping ? (inside ? (touch_stock.tab >= 0 ? "Release to buy" : "Release to sell") : "Drag into the highlighted grid")
         : std::string_view(touch_item_hint);
-    font.draw(framebuffer, screen_width, kScreenHeight, palette, screen_width / 2 - font.measure(hint) / 2, 500, hint);
+    font.draw(framebuffer, screen_width, std::uint32_t(ui_height()), palette, screen_width / 2 - font.measure(hint) / 2, 500, hint);
 }
 void ClientSession::close_touch_item() {
     touch_item_finger = -1; touch_item = touch_sell_vendor = touch_sell_tab = -1; touch_stock = {};

@@ -5,6 +5,7 @@
 #include "common.hpp"
 #include "items/items.hpp"
 #include "scene.hpp"
+#include "screen.hpp"
 
 #include <d2s_items.hpp>
 #include <dc6.hpp>
@@ -80,7 +81,7 @@ void draw_skill_tree(std::vector<std::uint8_t>& framebuffer, const Scene& scene,
     auto centred = [&](const d2d::font::Font& font, int left, int right, int y, const std::string& text) {
         const int width = font.measure(text);
         const int x = width < right - left + 1 ? left + (right - left + 1 - width) / 2 : left;
-        font.draw(framebuffer, kScreenWidth, kScreenHeight, pal, x, y - int(font.sheet().frame(0, 0).height) + 1, text);
+        font.draw(framebuffer, std::uint32_t(ui_width()), std::uint32_t(ui_height()), pal, x, y - int(font.sheet().frame(0, 0).height) + 1, text);
     };
     for (const auto& list : { std::vector<TreeLabel>(std::begin(kTreeHeader), std::end(kTreeHeader)),
                               kTreeTabs[std::size_t(cls)] })
@@ -108,7 +109,7 @@ void draw_skill_tree(std::vector<std::uint8_t>& framebuffer, const Scene& scene,
             const bool formal = shown_level >= 10;
             const auto& level_font = formal && scene.font_formal10.line_height() > 0 ? scene.font_formal10 : scene.font;
             const int level_colour = shown_level > base_level ? 3 : shown_level < base_level ? 1 : 0;
-            level_font.draw(framebuffer, kScreenWidth, kScreenHeight, palette_for(level_colour), icon_x + 0x30 - (formal ? 4 : 0),
+            level_font.draw(framebuffer, std::uint32_t(ui_width()), std::uint32_t(ui_height()), palette_for(level_colour), icon_x + 0x30 - (formal ? 4 : 0),
                             icon_y + 0xc - int(level_font.sheet().frame(0, 0).height) + 1, std::to_string(shown_level));
         }
         if (over_icon) hover = int(i);
@@ -125,7 +126,7 @@ void draw_skill_tree(std::vector<std::uint8_t>& framebuffer, const Scene& scene,
         // FUN_005019c0: the font's height x DAT_0072e004 x the lines / 10, 16 a line for Font16 in the Latin languages.
         const int tip_height = scene.font.tbl_height() * d2d::game::language_font_scales(scene.language).line * int(lines.size()) / 10;
         // FUN_004eef00 only keeps the text (FUN_00502280); FUN_00503000 draws it at the frame's end.
-        SkillTreeTip tip{ std::move(lines), d2d::rules::skill_tree_tip_box(icon_x, icon_y, text_w, tip_height, int(kScreenWidth), int(kScreenHeight)) };
+        SkillTreeTip tip{ std::move(lines), d2d::rules::skill_tree_tip_box(icon_x, icon_y, text_w, tip_height, ui_width(), ui_height()) };
         if (late_tip) *late_tip = std::move(tip);
         else draw_skill_tree_tip(framebuffer, scene, tip);
     }

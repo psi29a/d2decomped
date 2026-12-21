@@ -5,6 +5,7 @@
 #include "common.hpp"
 #include "input/keyconfig.hpp"
 #include "scene.hpp"
+#include "screen.hpp"
 #include "ui.hpp"
 
 #include <dc6.hpp>
@@ -21,7 +22,6 @@ namespace d2d::client {
 
 namespace {
 
-constexpr int kWidth = int(kScreenWidth), kHeight = int(kScreenHeight);
 constexpr int kCloseX = 0x2ad, kCloseBottom = 0x38;          // FUN_00494e40 (800x600), hit FUN_00494f30: 0x21 square from (0x2ad, 0x18)
 
 // A white bullet's bottom-left and its line's top and bottom (FUN_00494a00:
@@ -64,10 +64,10 @@ bool HelpScreen::input(const Mouse& mouse) {
 void HelpScreen::draw(std::vector<std::uint8_t>& framebuffer, const Scene& scene, const keys::Table& table) const {
     const auto& pal = scene.act_pal.entries().empty() ? scene.pal : scene.act_pal;
     // FUN_00494eb0: the screen above the control panel half dark.
-    for (int y = 0; y < kHeight - 0x31; ++y)
-        for (int x = 0; x < kWidth; ++x)
+    for (int y = 0; y < ui_height() - 0x31; ++y)
+        for (int x = 0; x < ui_width(); ++x)
             for (int channel = 0; channel < 3; ++channel) {
-                auto& value = framebuffer[(std::size_t(y) * kScreenWidth + std::size_t(x)) * 4 + std::size_t(channel)];
+                auto& value = framebuffer[(std::size_t(y) * std::size_t(ui_width()) + std::size_t(x)) * 4 + std::size_t(channel)];
                 value = std::uint8_t(value / 2);
             }
     const auto cel = [&](const d2d::dc6::Sprite& sprite, int frame, int left, int bottom) {   // FUN_004f6480, draw mode 5
@@ -84,9 +84,9 @@ void HelpScreen::draw(std::vector<std::uint8_t>& framebuffer, const Scene& scene
     const auto white = pal[0xff];
     for (const auto& pointer : kPointers) {                                            // FUN_00494a00
         cel(scene.help_white_bullet, 0, pointer.x, pointer.bottom);
-        for (int y = pointer.line_top; y <= pointer.line_bottom && y < kHeight; ++y)
+        for (int y = pointer.line_top; y <= pointer.line_bottom && y < ui_height(); ++y)
             for (const int x : { pointer.x + 3, pointer.x + 4 }) {
-                auto* pixel = &framebuffer[(std::size_t(y) * kScreenWidth + std::size_t(x)) * 4];
+                auto* pixel = &framebuffer[(std::size_t(y) * std::size_t(ui_width()) + std::size_t(x)) * 4];
                 pixel[0] = white.r; pixel[1] = white.g; pixel[2] = white.b;
             }
     }
@@ -95,7 +95,7 @@ void HelpScreen::draw(std::vector<std::uint8_t>& framebuffer, const Scene& scene
     const auto& title_font = scene.font;
     const auto& text_font = scene.font_formal12.line_height() > 0 ? scene.font_formal12 : scene.font;
     const auto put = [&](const d2d::font::Font& font, const std::string& words, int x, int baseline, bool centred) {
-        font.draw(framebuffer, kScreenWidth, kScreenHeight, pal, centred ? x - font.measure(words) / 2 : x, glyph_top(font, baseline), words);
+        font.draw(framebuffer, std::uint32_t(ui_width()), std::uint32_t(ui_height()), pal, centred ? x - font.measure(words) / 2 : x, glyph_top(font, baseline), words);
     };
     put(title_font, string_id(scene, 0x1066), 0x17c, 0x11, true);
     put(title_font, string_id(scene, 0x1030), 701, 0x49, true);

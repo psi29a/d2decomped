@@ -5,6 +5,7 @@
 #include "common.hpp"
 #include "panels/party_cut.hpp"
 #include "scene.hpp"
+#include "screen.hpp"
 #include "ui.hpp"
 
 #include <dc6.hpp>
@@ -80,12 +81,12 @@ void PartyPanel::draw(std::vector<std::uint8_t>& framebuffer, const Scene& scene
     // Centred: x less half the text's width (FUN_0049aaa0).
     const auto put = [&](const d2d::font::Font& font, const std::string& words, int x, int baseline, int colour, bool centred) {
         const auto& rgb = kRgb[std::size_t(std::clamp(colour, 0, 8))];
-        font.draw_tinted(framebuffer, kScreenWidth, kScreenHeight, pal, kLeft + (centred ? x - font.measure(words) / 2 : x),
+        font.draw_tinted(framebuffer, std::uint32_t(ui_width()), std::uint32_t(ui_height()), pal, kLeft + (centred ? x - font.measure(words) / 2 : x),
                          kTop + glyph_top(font, baseline), words, rgb[0], rgb[1], rgb[2]);
     };
     const auto measure8 = [&](const std::string& words) { return font8.measure(words); };
     // FUN_00499e50: Menu\party's four frames.
-    const int height = int(kScreenHeight);
+    const int height = ui_height();
     cel(scene.party_panel, 0, 0, height - 0xe0 - kTop * 2);
     cel(scene.party_panel, 1, 0x100, height - 0xe0 - kTop * 2);
     cel(scene.party_panel, 2, 0, height - 0x30 - kTop * 2);
@@ -124,7 +125,7 @@ void PartyPanel::draw(std::vector<std::uint8_t>& framebuffer, const Scene& scene
             if (box.flag == 8 && !hostile_allowed(row, own))
                 for (int y = kTop + bottom + box.dy - 0x14; y < kTop + bottom + box.dy && y < height; ++y)
                     for (int x = kLeft + box.x; x < kLeft + box.x + 0x14; ++x) {
-                        auto* pixel = &framebuffer[(std::size_t(y) * kScreenWidth + std::size_t(x)) * 4];
+                        auto* pixel = &framebuffer[(std::size_t(y) * std::size_t(ui_width()) + std::size_t(x)) * 4];
                         pixel[0] = std::uint8_t((pixel[0] + 255) / 2); pixel[1] = std::uint8_t(pixel[1] / 2); pixel[2] = std::uint8_t(pixel[2] / 2);
                     }
             // FUN_0049b330's tooltips.
@@ -157,9 +158,9 @@ void PartyPanel::draw(std::vector<std::uint8_t>& framebuffer, const Scene& scene
         const int width = std::max(font8.measure(tip_first), font8.measure(tip_second)) + 10, lines = tip_second.empty() ? 1 : 2;
         const int box_top = kTop + 0x32 - 12, box_left = kLeft + tip_x - width / 2;
         for (int y = std::max(box_top, 0); y < box_top + 15 * lines && y < height; ++y)
-            for (int x = std::max(box_left, 0); x < box_left + width && x < int(kScreenWidth); ++x)
+            for (int x = std::max(box_left, 0); x < box_left + width && x < ui_width(); ++x)
                 for (int channel = 0; channel < 3; ++channel) {
-                    auto& value = framebuffer[(std::size_t(y) * kScreenWidth + std::size_t(x)) * 4 + std::size_t(channel)];
+                    auto& value = framebuffer[(std::size_t(y) * std::size_t(ui_width()) + std::size_t(x)) * 4 + std::size_t(channel)];
                     value = std::uint8_t(value / 4);
                 }
         put(font8, tip_first, tip_x, lines == 2 ? 0x32 : 0x37, 0, true);

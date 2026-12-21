@@ -2,6 +2,7 @@
 // Opt-in touch prototype: separate per-character destinations, shared skill
 // eligibility, targeting and gameplay commands. No platform code in the World.
 #include "panels/panels.hpp"
+#include "screen.hpp"
 #include "session.hpp"
 
 #include "common.hpp"
@@ -84,7 +85,7 @@ void ClientSession::draw_touch(std::vector<std::uint8_t>& framebuffer) {
     const auto& font = scene->font_small;
     const auto& palette = scene->act_pal.entries().empty() ? scene->pal : scene->act_pal;
     const auto darken = [&](int pixel_x, int pixel_y, std::uint8_t alpha) {
-        if (pixel_x < 0 || pixel_x >= screen_w || pixel_y < 0 || pixel_y >= int(kScreenHeight)) return;
+        if (pixel_x < 0 || pixel_x >= screen_w || pixel_y < 0 || pixel_y >= ui_height()) return;
         auto* pixel = &framebuffer[(std::size_t(pixel_y) * std::size_t(screen_w) + std::size_t(pixel_x)) * 4];
         const float scale = 1.f - alpha / 255.f * .72f;
         pixel[0] = std::uint8_t(pixel[0] * scale);
@@ -94,7 +95,7 @@ void ClientSession::draw_touch(std::vector<std::uint8_t>& framebuffer) {
     const auto halo = [&](float centre_x, float centre_y, float radius, std::uint8_t alpha = 16) {
         for (int pixel_y = int(centre_y - radius); pixel_y <= int(centre_y + radius); ++pixel_y)
             for (int pixel_x = int(centre_x - radius); pixel_x <= int(centre_x + radius); ++pixel_x) {
-                if (pixel_x < 0 || pixel_x >= screen_w || pixel_y < 0 || pixel_y >= int(kScreenHeight)) continue;
+                if (pixel_x < 0 || pixel_x >= screen_w || pixel_y < 0 || pixel_y >= ui_height()) continue;
                 if (std::hypot(float(pixel_x) - centre_x, float(pixel_y) - centre_y) > radius) continue;
                 darken(pixel_x, pixel_y, alpha);
             }
@@ -102,7 +103,7 @@ void ClientSession::draw_touch(std::vector<std::uint8_t>& framebuffer) {
     const auto ring = [&](float centre_x, float centre_y, float radius, bool faint = false) {
         for (int pixel_y = int(centre_y - radius - 1); pixel_y <= int(centre_y + radius + 1); ++pixel_y)
             for (int pixel_x = int(centre_x - radius - 1); pixel_x <= int(centre_x + radius + 1); ++pixel_x)
-                if (pixel_x >= 0 && pixel_x < screen_w && pixel_y >= 0 && pixel_y < int(kScreenHeight) &&
+                if (pixel_x >= 0 && pixel_x < screen_w && pixel_y >= 0 && pixel_y < ui_height() &&
                     std::abs(std::hypot(float(pixel_x) - centre_x, float(pixel_y) - centre_y) - radius) < 1.5f) {
                     auto* pixel = &framebuffer[(std::size_t(pixel_y) * std::size_t(screen_w) + std::size_t(pixel_x)) * 4];
                     pixel[0] = faint ? 120 : 199; pixel[1] = faint ? 108 : 179; pixel[2] = faint ? 72 : 119;
@@ -110,12 +111,12 @@ void ClientSession::draw_touch(std::vector<std::uint8_t>& framebuffer) {
     };
     const auto button = [&](touch::Box box, const std::string& text, bool active = false, bool round = false, bool gold = false, bool label = true) {
         if (round) {
-            touch::draw_button_face(framebuffer, screen_w, int(kScreenHeight), box.x, box.y, box.width, box.height,
+            touch::draw_button_face(framebuffer, screen_w, ui_height(), box.x, box.y, box.width, box.height,
                                     active ? touch::ButtonState::Active : touch::ButtonState::Normal);
         } else {
             for (int pixel_y = int(box.y); pixel_y < int(box.y + box.height); ++pixel_y)
                 for (int pixel_x = int(box.x); pixel_x < int(box.x + box.width); ++pixel_x) {
-                    if (pixel_x < 0 || pixel_x >= screen_w || pixel_y < 0 || pixel_y >= int(kScreenHeight)) continue;
+                    if (pixel_x < 0 || pixel_x >= screen_w || pixel_y < 0 || pixel_y >= ui_height()) continue;
                     auto* pixel = &framebuffer[(std::size_t(pixel_y) * std::size_t(screen_w) + std::size_t(pixel_x)) * 4];
                     const bool edge = pixel_x == int(box.x) || pixel_y == int(box.y) || pixel_x == int(box.x + box.width) - 1 || pixel_y == int(box.y + box.height) - 1;
                     if (edge) { pixel[0] = 146; pixel[1] = 113; pixel[2] = 68; }
@@ -127,7 +128,7 @@ void ClientSession::draw_touch(std::vector<std::uint8_t>& framebuffer) {
         while (!clipped.empty() && font.measure(clipped) > int(box.width) - 8) clipped.pop_back();
         const int label_x = round ? int(box.x + (box.width - float(font.measure(clipped))) / 2) : int(box.x) + 4;
         const int label_y = round ? int(box.y + box.height * .62f) - 6 : int(box.y) + 12;
-        font.draw_tinted(framebuffer, screen_w, kScreenHeight, palette, label_x, label_y, clipped,
+        font.draw_tinted(framebuffer, screen_w, std::uint32_t(ui_height()), palette, label_x, label_y, clipped,
                          gold ? 255 : active ? 255 : 199, gold ? 220 : active ? 220 : 179, gold ? 100 : 119);
     };
     const auto glyph_button = [&](touch::Box box, touch::Glyph glyph, const std::string& caption,
@@ -137,7 +138,7 @@ void ClientSession::draw_touch(std::vector<std::uint8_t>& framebuffer) {
         if (available && scene->level_button.frames_per_direction() > 0) {
             const auto& frame = scene->level_button.frame(0, 0);
             notice_colour = touch::notification_colour(std::span<const std::uint8_t>(frame.pixels), palette.entries());
-            touch::tint_notification_face(framebuffer, screen_w, int(kScreenHeight), box.x, box.y,
+            touch::tint_notification_face(framebuffer, screen_w, ui_height(), box.x, box.y,
                                           box.width, box.height, notice_colour);
         }
         const bool notice = available && notice_colour != std::array<int, 3>{};
@@ -156,7 +157,7 @@ void ClientSession::draw_touch(std::vector<std::uint8_t>& framebuffer) {
         const float icon_x = box.x + (box.width - icon_size) * .5f;
         const float icon_y = box.y + box.height * .08f;
         const auto pixel = [&](int x, int y) {
-            if (x < 0 || x >= screen_w || y < 0 || y >= int(kScreenHeight) ||
+            if (x < 0 || x >= screen_w || y < 0 || y >= ui_height() ||
                 !touch::inside_icon_circle(x, y, box.x, box.y, box.width, box.height)) return;
             auto* rgba = &framebuffer[(std::size_t(y) * std::size_t(screen_w) + std::size_t(x)) * 4];
             rgba[0] = std::uint8_t(notice ? notice_colour[0] : active ? 220 : 199);
@@ -191,7 +192,7 @@ void ClientSession::draw_touch(std::vector<std::uint8_t>& framebuffer) {
         }
         if (!caption.empty()) {
             const int caption_width = font.measure(caption);
-            font.draw_tinted(framebuffer, screen_w, kScreenHeight, palette,
+            font.draw_tinted(framebuffer, screen_w, std::uint32_t(ui_height()), palette,
                              int(box.x + (box.width - float(caption_width)) * .5f), int(box.y + box.height * .50f), caption,
                              std::uint8_t(notice ? notice_colour[0] : active ? 255 : 199),
                              std::uint8_t(notice ? notice_colour[1] : active ? 220 : 179),
@@ -216,7 +217,7 @@ void ClientSession::draw_touch(std::vector<std::uint8_t>& framebuffer) {
         const int dst_y = int(box.y + (box.height - float(dest_h)) * .5f);
         for (int pixel_y = 0; pixel_y < dest_h; ++pixel_y) {
             const int dy = dst_y + pixel_y;
-            if (dy < 0 || dy >= int(kScreenHeight)) continue;
+            if (dy < 0 || dy >= ui_height()) continue;
             const int src_y = std::min(int(frame.height) - 1, int(float(pixel_y) / scale));
             for (int pixel_x = 0; pixel_x < dest_w; ++pixel_x) {
                 const int dx = dst_x + pixel_x;
@@ -244,7 +245,7 @@ void ClientSession::draw_touch(std::vector<std::uint8_t>& framebuffer) {
         if (destination.scale <= 0.f) return;
         for (int pixel_y = 0; pixel_y < destination.height; ++pixel_y) {
             const int dy = destination.y + pixel_y;
-            if (dy < 0 || dy >= int(kScreenHeight)) continue;
+            if (dy < 0 || dy >= ui_height()) continue;
             const int src_y = std::min(int(frame.height) - 1, int(float(pixel_y) / destination.scale));
             for (int pixel_x = 0; pixel_x < destination.width; ++pixel_x) {
                 const int dx = destination.x + pixel_x;
@@ -277,7 +278,7 @@ void ClientSession::draw_touch(std::vector<std::uint8_t>& framebuffer) {
             const float strength = sample.strength;
             for (int pixel_y = int(centre_y - radius - 1); pixel_y <= int(centre_y + radius + 1); ++pixel_y)
                 for (int pixel_x = int(centre_x - radius - 1); pixel_x <= int(centre_x + radius + 1); ++pixel_x) {
-                    if (pixel_x < 0 || pixel_x >= screen_w || pixel_y < 0 || pixel_y >= int(kScreenHeight)
+                    if (pixel_x < 0 || pixel_x >= screen_w || pixel_y < 0 || pixel_y >= ui_height()
                         || std::abs(std::hypot(float(pixel_x) - centre_x, float(pixel_y) - centre_y) - radius) > 1.5f) continue;
                     auto* pixel = &framebuffer[(std::size_t(pixel_y) * std::size_t(screen_w) + std::size_t(pixel_x)) * 4];
                     const bool rejected = sample.kind == touch::FeedbackKind::Rejected;
@@ -354,7 +355,7 @@ void ClientSession::draw_touch(std::vector<std::uint8_t>& framebuffer) {
                 if (index == touch_binding.selected) ring(float(icon_x), float(icon_y), 22.f, false);
                 if (id < 0) {
                     const std::string label(skillpad::action_label(id, true));
-                    font.draw(framebuffer, screen_w, kScreenHeight, palette, icon_x - font.measure(label) / 2, icon_y - 6, label);
+                    font.draw(framebuffer, screen_w, std::uint32_t(ui_height()), palette, icon_x - font.measure(label) / 2, icon_y - 6, label);
                 } else blit_skill_icon(id, icon_x - 12, icon_y - 12);
             }
             ring(wheel_cx, wheel_cy, 18.f, true);
@@ -364,10 +365,10 @@ void ClientSession::draw_touch(std::vector<std::uint8_t>& framebuffer) {
                 button(touch::translate_legacy_box(touch::kBindingNext), "Next", false, true);
             }
             const std::string page_label = std::to_string(touch_binding.page + 1) + "/" + std::to_string(pages);
-            font.draw(framebuffer, screen_w, kScreenHeight, palette, int(touch::to_viewport_x(322.f)) - font.measure(page_label) / 2, 474, page_label);
+            font.draw(framebuffer, screen_w, std::uint32_t(ui_height()), palette, int(touch::to_viewport_x(322.f)) - font.measure(page_label) / 2, 474, page_label);
         }
         button(chrome.page, touch_input.alternate ? "II" : "I", false, true);
-        font.draw(framebuffer, screen_w, kScreenHeight, palette, int(touch::to_viewport_x(280.f)), 90, touch_feedback);
+        font.draw(framebuffer, screen_w, std::uint32_t(ui_height()), palette, int(touch::to_viewport_x(280.f)), 90, touch_feedback);
         draw_feedback();
         return;
     }
@@ -395,8 +396,8 @@ void ClientSession::draw_touch(std::vector<std::uint8_t>& framebuffer) {
             if (info) blit_skill_icon_centered(attack_box, id);
         }
         const auto* info = scene->skills.get(touch_assign);
-        font.draw(framebuffer, screen_w, kScreenHeight, palette, int(touch::to_viewport_x(310.f)), 170, "Assign: " + (info ? info->name : std::string(skillpad::action_label(touch_assign, true))));
-        font.draw(framebuffer, screen_w, kScreenHeight, palette, int(touch::to_viewport_x(310.f)), 195, touch_feedback);
+        font.draw(framebuffer, screen_w, std::uint32_t(ui_height()), palette, int(touch::to_viewport_x(310.f)), 170, "Assign: " + (info ? info->name : std::string(skillpad::action_label(touch_assign, true))));
+        font.draw(framebuffer, screen_w, std::uint32_t(ui_height()), palette, int(touch::to_viewport_x(310.f)), 195, touch_feedback);
         draw_feedback();
         return;
     }
@@ -405,11 +406,11 @@ void ClientSession::draw_touch(std::vector<std::uint8_t>& framebuffer) {
             draw_left_chips();
             glyph_button(chrome.map, touch::Glyph::Map, "Map", automap.open);
         }
-        font.draw(framebuffer, screen_w, kScreenHeight, palette, int(touch::to_viewport_x(12.f)), 118, "Skills . Done closes");
+        font.draw(framebuffer, screen_w, std::uint32_t(ui_height()), palette, int(touch::to_viewport_x(12.f)), 118, "Skills . Done closes");
         if (touch_learn_skill >= 0) {
             button(touch::translate_legacy_box(touch::kTreeLearnConfirm), "Confirm");
             button(touch::translate_legacy_box(touch::kTreeLearnCancel), "Cancel");
-            font.draw(framebuffer, screen_w, kScreenHeight, palette, int(touch::to_viewport_x(16.f)), 472, "Learn this skill?");
+            font.draw(framebuffer, screen_w, std::uint32_t(ui_height()), palette, int(touch::to_viewport_x(16.f)), 472, "Learn this skill?");
         }
         if (touch_selected >= 0) {
             button(touch::translate_legacy_box(touch::kTreeAssign), "Assign to touch button");
@@ -419,7 +420,7 @@ void ClientSession::draw_touch(std::vector<std::uint8_t>& framebuffer) {
     }
     if (!pad_field()) {
         draw_touch_trade_hint(framebuffer);
-        if (inv_open) font.draw(framebuffer, screen_w, kScreenHeight, palette, int(touch::to_viewport_x(12.f)), 36, "Inventory . Done closes");
+        if (inv_open) font.draw(framebuffer, screen_w, std::uint32_t(ui_height()), palette, int(touch::to_viewport_x(12.f)), 36, "Inventory . Done closes");
         const auto drop = touch_trade_drop();
         std::string_view hint = touch_item_hint;
         if (identify_with >= 0) hint = "Tap an unidentified item . Back cancels";
@@ -432,7 +433,7 @@ void ClientSession::draw_touch(std::vector<std::uint8_t>& framebuffer) {
             const int left = int(screen_drop.x), right = left + int(screen_drop.width);
             const int top = int(screen_drop.y), bottom = top + int(screen_drop.height);
             const int stroke = inside ? 4 : 2;
-            for (int yy = std::max(top, 0); yy < std::min(bottom, int(kScreenHeight)); ++yy)
+            for (int yy = std::max(top, 0); yy < std::min(bottom, ui_height()); ++yy)
                 for (int xx = std::max(left, 0); xx < std::min(right, screen_w); ++xx) {
                     if (xx >= left + stroke && xx < right - stroke && yy >= top + stroke && yy < bottom - stroke) continue;
                     auto* pixel = &framebuffer[(std::size_t(yy) * std::size_t(screen_w) + std::size_t(xx)) * 4];
@@ -441,7 +442,7 @@ void ClientSession::draw_touch(std::vector<std::uint8_t>& framebuffer) {
                     pixel[2] = inside ? 151 : 116;
                 }
         }
-        font.draw(framebuffer, screen_w, kScreenHeight, palette, screen_w / 2 - font.measure(hint) / 2, 500, hint);
+        font.draw(framebuffer, screen_w, std::uint32_t(ui_height()), palette, screen_w / 2 - font.measure(hint) / 2, 500, hint);
         if (touch_hides_classic_hud()) {
             if (store.npc < 0) draw_left_chips();
             glyph_button(chrome.map, touch::Glyph::Map, "Map", automap.open);
@@ -486,7 +487,7 @@ void ClientSession::draw_touch(std::vector<std::uint8_t>& framebuffer) {
             const auto& fill = scene->globes.frame(0, std::uint32_t(fill_frame));
             const auto& preview = scene->globes.frame(0, mana ? 1u : 0u);
             const auto& glass = scene->globe_glass.frame(0, std::uint32_t(glass_frame));
-            touch::draw_indexed_orb(framebuffer, screen_w, int(kScreenHeight), screen_w * 4, int(box.x + (box.width - kOrbSize) * .5f), int(box.y + box.height - kOrbSize - 4.f), kOrbSize,
+            touch::draw_indexed_orb(framebuffer, screen_w, ui_height(), screen_w * 4, int(box.x + (box.width - kOrbSize) * .5f), int(box.y + box.height - kOrbSize - 4.f), kOrbSize,
                 frame(fill), rows, frame(preview), d2d::rules::globe_preview_rows(mana ? view.mana_preview : view.life_preview), frame(glass),
                 [&](std::uint8_t index) { const auto colour = palette[index]; return touch::OrbColour{ colour.r, colour.g, colour.b, colour.a }; });
         };
@@ -496,7 +497,7 @@ void ClientSession::draw_touch(std::vector<std::uint8_t>& framebuffer) {
             const int used = std::clamp(fill, 0, width);
             for (int pixel_y = y; pixel_y < y + bar_h; ++pixel_y)
                 for (int pixel_x = x; pixel_x < x + width; ++pixel_x) {
-                    if (pixel_x < 0 || pixel_y < 0 || pixel_x >= screen_w || pixel_y >= int(kScreenHeight)) continue;
+                    if (pixel_x < 0 || pixel_y < 0 || pixel_x >= screen_w || pixel_y >= ui_height()) continue;
                     auto* pixel = &framebuffer[(std::size_t(pixel_y) * std::size_t(screen_w) + std::size_t(pixel_x)) * 4];
                     const bool edge = pixel_x == x || pixel_y == y || pixel_x == x + width - 1 || pixel_y == y + bar_h - 1;
                     const bool full = pixel_x < x + used;
@@ -508,7 +509,7 @@ void ClientSession::draw_touch(std::vector<std::uint8_t>& framebuffer) {
                         pixel[0] = std::uint8_t(pixel[0] * .25f); pixel[1] = std::uint8_t(pixel[1] * .25f); pixel[2] = std::uint8_t(pixel[2] * .25f);
                     }
                 }
-            if (!label.empty()) font.draw(framebuffer, screen_w, kScreenHeight, palette, x, y - 12, std::string(label));
+            if (!label.empty()) font.draw(framebuffer, screen_w, std::uint32_t(ui_height()), palette, x, y - 12, std::string(label));
         };
         const int row_y = bar_y;
         const auto requested = touch::stamina_colour(stats.values[kStamina], stats.values[kMaxStamina], view.stamina_blue);
@@ -557,12 +558,12 @@ void ClientSession::draw_touch(std::vector<std::uint8_t>& framebuffer) {
             if (count > 0) {
                 for (int pixel_y = int(chrome.quest_track.y); pixel_y < int(chrome.quest_track.y + chrome.quest_track.height); ++pixel_y)
                     for (int pixel_x = int(chrome.quest_track.x); pixel_x < int(chrome.quest_track.x + chrome.quest_track.width); ++pixel_x)
-                        if (pixel_x >= 0 && pixel_y >= 0 && pixel_x < screen_w && pixel_y < int(kScreenHeight)) darken(pixel_x, pixel_y, 120);
+                        if (pixel_x >= 0 && pixel_y >= 0 && pixel_x < screen_w && pixel_y < ui_height()) darken(pixel_x, pixel_y, 120);
                 float card_y = chrome.quest_track.y + 6.f;
                 for (int index = 0; index < count; ++index) {
-                    font.draw(framebuffer, screen_w, kScreenHeight, palette, int(chrome.quest_track.x) + 6, int(card_y), cards[std::size_t(index)].title);
+                    font.draw(framebuffer, screen_w, std::uint32_t(ui_height()), palette, int(chrome.quest_track.x) + 6, int(card_y), cards[std::size_t(index)].title);
                     if (!cards[std::size_t(index)].line.empty())
-                        font.draw(framebuffer, screen_w, kScreenHeight, palette, int(chrome.quest_track.x) + 6, int(card_y) + 16, cards[std::size_t(index)].line);
+                        font.draw(framebuffer, screen_w, std::uint32_t(ui_height()), palette, int(chrome.quest_track.x) + 6, int(card_y) + 16, cards[std::size_t(index)].line);
                     card_y += 72.f;
                 }
             }
@@ -587,7 +588,7 @@ void ClientSession::draw_touch(std::vector<std::uint8_t>& framebuffer) {
     }
     const auto potions = potion_summary(character.items);
     const auto potion_button = [&](touch::Box box, std::optional<int> slot, int count) {
-        touch::draw_button_face(framebuffer, screen_w, int(kScreenHeight), box.x, box.y, box.width, box.height,
+        touch::draw_button_face(framebuffer, screen_w, ui_height(), box.x, box.y, box.width, box.height,
                                 slot ? touch::ButtonState::Normal : touch::ButtonState::Disabled);
         if (slot) for (const auto& item : character.items) {
             if (item.location != d2d::d2s::item_location::kBelt || item.column != *slot) continue;
@@ -599,7 +600,7 @@ void ClientSession::draw_touch(std::vector<std::uint8_t>& framebuffer) {
             break;
         }
         const auto text = std::to_string(count);
-        font.draw(framebuffer, screen_w, kScreenHeight, palette, int(box.x + box.width - float(font.measure(text)) - 4.f), int(box.y + box.height - 12.f), text);
+        font.draw(framebuffer, screen_w, std::uint32_t(ui_height()), palette, int(box.x + box.width - float(font.measure(text)) - 4.f), int(box.y + box.height - 12.f), text);
     };
     potion_button(chrome.healing, potions.strongest_healing_slot, potions.healing);
     potion_button(chrome.mana, potions.strongest_mana_slot, potions.mana);
@@ -633,7 +634,7 @@ void ClientSession::draw_touch(std::vector<std::uint8_t>& framebuffer) {
         : attack_skill == skillpad::kEmpty ? "-" : "";
     button(attack_box, std::string(attack_label), touch_input.attack_down, true);
     blit_skill_icon_centered(attack_box, attack_skill, 4.f);
-    if (touch_input.attack_down) touch::shade_button_art(framebuffer, screen_w, int(kScreenHeight), attack_box.x, attack_box.y, attack_box.width, attack_box.height, touch::ButtonState::Pressed);
+    if (touch_input.attack_down) touch::shade_button_art(framebuffer, screen_w, ui_height(), attack_box.x, attack_box.y, attack_box.width, attack_box.height, touch::ButtonState::Pressed);
     button(chrome.page, touch_input.alternate ? "II" : "I", false, true);
     if (touch_interact_visible(touch_interact_pick)) {
         const touch::Box& interact = chrome.interact;
@@ -660,19 +661,19 @@ void ClientSession::draw_touch(std::vector<std::uint8_t>& framebuffer) {
         if (has_icon) {
             blit_skill_icon_centered(skill_box, target.skill, 4.f);
             if (touch_input.aiming && touch_input.preview.skill == target.skill)
-                touch::shade_button_art(framebuffer, screen_w, int(kScreenHeight), skill_box.x, skill_box.y, skill_box.width, skill_box.height, touch::ButtonState::Pressed);
+                touch::shade_button_art(framebuffer, screen_w, ui_height(), skill_box.x, skill_box.y, skill_box.width, skill_box.height, touch::ButtonState::Pressed);
         }
     }
     if (view.aura > 0) {
         const auto* aura = scene->skills.get(view.aura);
-        if (aura) font.draw(framebuffer, screen_w, kScreenHeight, palette, int(chrome.page.x), int(chrome.page.y) - 14, aura->name);
+        if (aura) font.draw(framebuffer, screen_w, std::uint32_t(ui_height()), palette, int(chrome.page.x), int(chrome.page.y) - 14, aura->name);
     }
     if (touch_attack_pick.kind == PadPick::kMonster) {
         const auto monster = std::ranges::find(view.monsters, touch_attack_pick.id, &Monster::id);
         if (monster != view.monsters.end()) {
             const float monster_x = monster->unit.x, monster_y = monster->unit.y;
             const int screen_x = screen_w / 2 + int((monster_x - cam_x - monster_y + cam_y) * kIsoW / 2);
-            const int screen_y = kViewY + int((monster_x - cam_x + monster_y - cam_y) * kIsoH / 2);
+            const int screen_y = camera_screen_y() + int((monster_x - cam_x + monster_y - cam_y) * kIsoH / 2);
             ring(float(screen_x), float(screen_y), 14, false);
         }
     }
@@ -683,7 +684,7 @@ void ClientSession::draw_touch(std::vector<std::uint8_t>& framebuffer) {
             if (monster != view.monsters.end()) {
                 const float unit_x = monster->unit.x, unit_y = monster->unit.y;
                 const int mark_x = screen_w / 2 + int((unit_x - cam_x - unit_y + cam_y) * kIsoW / 2);
-                const int mark_y = kViewY + int((unit_x - cam_x + unit_y - cam_y) * kIsoH / 2);
+                const int mark_y = camera_screen_y() + int((unit_x - cam_x + unit_y - cam_y) * kIsoH / 2);
                 ring(float(mark_x), float(mark_y), 16, false);
             }
         }
@@ -691,9 +692,9 @@ void ClientSession::draw_touch(std::vector<std::uint8_t>& framebuffer) {
         const auto message = (info ? info->name : std::string("Skill"))
             + (touch_skill_hold.cancelled ? " - release to cancel" : target.valid ? " - release to cast" : " - no eligible target");
         if (touch_skill_hold.cancelled)
-            font.draw_tinted(framebuffer, screen_w, kScreenHeight, palette, int(touch::to_viewport_x(300.f)), 120, message, 235, 110, 90);
+            font.draw_tinted(framebuffer, screen_w, std::uint32_t(ui_height()), palette, int(touch::to_viewport_x(300.f)), 120, message, 235, 110, 90);
         else
-            font.draw(framebuffer, screen_w, kScreenHeight, palette, int(touch::to_viewport_x(300.f)), 120, message);
+            font.draw(framebuffer, screen_w, std::uint32_t(ui_height()), palette, int(touch::to_viewport_x(300.f)), 120, message);
     }
     draw_sheet();
     draw_feedback();
