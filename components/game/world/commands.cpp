@@ -1286,7 +1286,9 @@ auto World::apply(const Command& command, std::uint32_t now_ms) -> void {
                 actor->player.walking = false;
                 if (direct && use_skill.x == actor->player.x && use_skill.y == actor->player.y) actor->player.facing = facing;   // no turn at its own spot
             }
-        } else if (skill && !live && fight.summon_skill(*skill) && in_moor) {        // Raise Skeleton: the corpse there
+        } else if (skill && !live && fight.summon_skill(*skill) && (in_moor || skill->in_town)) {   // Raise Skeleton: the corpse there
+            // In town as any InTown skill (Skills +5 bit 0, FUN_0056f640's only town test): the golems,
+            // the Valkyrie, the Druid's summons, the Shadows.
             actor->interact_npc = actor->pick_item = -1;
             if (fight.cast_summon(use_skill.skill, use_skill.x, use_skill.y, now_ms, use_skill.unit_type == 4 ? use_skill.unit : -1)) actor->player.walking = false;
         } else if (skill && direct && !skill->passive && !skill->target_corpse && !skill->target_ally && !skill->target_pet

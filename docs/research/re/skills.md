@@ -1586,6 +1586,10 @@ hooked: `tools/emu/skills_combat_helpers.py`. No d2d comparison.
   PetType row summons. d2d: `Fight::summon_skill` (`GameData::pet_type`),
   `test_druid_summon_pettype`; 114's check isn't made (1.14d's one 114
   summon, Raven, has its row).
+- **In town**: the start (`FUN_0056f640`) refuses a skill in town only
+  when Skills +5 bit 0 (InTown, bin column bit 8 of +4) is clear, so the
+  golems, the Valkyrie, the Druid's summons and the Shadows come out in
+  town. d2d: `World::apply`'s summon branch, `test_summon_in_town`.
 - **FUN_005c49e0**(game, owner; pet, forced, bonus): the pet's level
   (stat 12) = a forced level above 0 as it is, else min(max(owner's × 3 /
   4 + bonus, 1), owner's level). Raise, the golems, the Decoy and the
