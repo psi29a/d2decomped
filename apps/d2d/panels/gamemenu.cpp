@@ -66,7 +66,7 @@ constexpr Row kSound[] = {                         // 0x714224, rows at 0x715cc8
 };
 constexpr Row kVideo[] = {                         // LoD 0x71875c (classic 0x718748: no Resolution)
     { -1, false, "VideoOptions", 0, 0, false, {} },
-    { 1, true, "Resolution", 2, 1, false, { "640x480", "800x600" } },   // shown, not applied (deviations.md, Approximations #15)
+    { 1, true, "Resolution", 2, 1, false, { "640x480", "800x600" } },   // FUN_0047d0a0: kept and applied at once
     { 1, false, "LightQuality", 3, 2, false, { "Low", "Medium", "High" } },
     { 1, false, "BlendShadow", 2, 1, false, { "SmallOff", "SmallOn" } },
     { 1, false, "Perspective", 2, 1, false, { "SmallOff", "SmallOn" } },
@@ -215,6 +215,12 @@ void GameMenu::changed(Audio& audio, int row) {
     // 0x47ce70: FUN_0047cd00(position, 0, 100) -> "Positional Bias" (FUN_00514d30).
     else if (name == "3DBias")
         audio.positional_bias = d2d::palette::slider_value(kMenus[menu].rows[std::size_t(row)].count, 0, 100, value[std::size_t(menu)][std::size_t(row)]);
+    // FUN_0047d0a0: the registry's Resolution, then the screen at once (FUN_0044ba20, index 0 or 2).
+    else if (name == "Resolution") {
+        g_resolution_setting = value[std::size_t(menu)][std::size_t(row)];
+        g_resolution_picked = resolution_changed = true;
+        return;
+    }
     else if (name == "Gamma" || name == "Contrast") {
         const int steps = kMenus[menu].rows[std::size_t(row)].count;
         const int position = value[std::size_t(menu)][std::size_t(row)];
@@ -260,7 +266,9 @@ GameMenu::Action GameMenu::activate(const Scene& scene, Audio& audio) {
         for (std::size_t video_row = 0; video_row < kMenus[video].rows.size(); ++video_row) {
             const auto video_name = kMenus[video].rows[video_row].name;
             const int steps = kMenus[video].rows[video_row].count;
-            if (video_name == "Gamma")
+            if (video_name == "Resolution")
+                value[video][video_row] = g_resolution_setting != 0 ? 1 : 0;
+            else if (video_name == "Gamma")
                 value[video][video_row] = d2d::palette::slider_position(steps, d2d::palette::kGammaMin, d2d::palette::kGammaMax, d2d::palette::Palette::gamma());
             else if (video_name == "Contrast")
                 value[video][video_row] = d2d::palette::slider_position(steps, d2d::palette::kContrastMin, d2d::palette::kContrastMax, d2d::palette::Palette::contrast());

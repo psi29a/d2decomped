@@ -432,7 +432,6 @@ static bool        g_dismiss_effects = false;   // host opt-in for effect dismis
 static bool        g_click_keys = true;   // Configure Controls' Attack / Use and Right-hand Skill keys (deviations.md); off: --toggle click_keys=off
 static keys::Clicks g_click_bindings = keys::kNoClicks;   // d2d.cfg click_attack / click_skill
 static bool        g_coop_lobby = true;   // the title's "SINGLE PLAYER / COOP" and character select's co-op lobby; off: --toggle coop_lobby=off // Configure Controls' gamepad page (deviations.md); off: --toggle pad_controls=off
-static int         g_resolution = 1;     // d2d.cfg resolution: game.exe's registry Resolution (0 is 640x480)
 static int         g_master_volume = 100, g_music_volume = 50;   // d2d.cfg master_volume / music_volume (the game menu sets them)
 static int         g_sound_mixer = 0, g_positional_bias = 50;     // d2d.cfg sound_mixer (0 or 1) / positional_bias (FUN_00514b60's defaults)
 static int         g_gamma = 155, g_contrast = 100;   // d2d.cfg gamma / contrast (DirectDraw FUN_006be190; 100 is the flat ramp)
@@ -1381,9 +1380,11 @@ int run_windowed(std::vector<std::uint8_t>& framebuffer,
         {
             const bool in_game = screen == Screen::InGame;
             // A game's start reads the setting (FUN_0044e200 -> FUN_0047f1d0 -> FUN_0044ba20);
-            // a cinematic in the game doesn't end it.
-            if (in_game && !resolution_read)
-                g_ui_screen = d2d::rules::screen_for_resolution(d2d::rules::resolution_index(g_resolution), g_ui_screen);
+            // a cinematic in the game doesn't end it. Video Options' change comes in here too, a frame on,
+            // so no frame is drawn with the new size into the old buffer.
+            const auto was = g_ui_screen;
+            if (in_game && (!resolution_read || g_resolution_picked))
+                g_ui_screen = d2d::rules::screen_for_resolution(d2d::rules::resolution_index(g_resolution_setting), g_ui_screen);
             resolution_read = in_game || (resolution_read && screen == Screen::Video);
             const int ui_w = in_game ? ui_width() : int(kScreenWidth), want_h = in_game ? ui_height() : int(kScreenHeight);
             int want = ui_w;
@@ -1393,13 +1394,20 @@ int run_windowed(std::vector<std::uint8_t>& framebuffer,
                 want = g_forced_view_w > 0 ? std::max(g_forced_view_w, ui_w)
                      : pixels_h > 0 ? std::clamp(want_h * pixels_w / pixels_h & ~1, ui_w, kMaxViewWidth) : ui_w;
             }
-            if ((want != win.view_w || want_h != win.view_h) && win.set_view(want, want_h, ui_w)) {
-                framebuffer.assign(std::size_t(want) * std::size_t(want_h) * 4, 0);
-                for (std::size_t i = 3; i < framebuffer.size(); i += 4) framebuffer[i] = 0xFF;
-                g_fb_height = want_h;
-                g_view_width = want;
+            // A texture that can't be made leaves the game's old size, drawn and clicked as it was, and is tried again
+            // next frame; the menus have one size, so there the last frame stays up till it can.
+            if (!win.set_view(want, want_h, ui_w) && in_game && win.view_w == g_view_width && win.view_h == g_fb_height && was.height == g_fb_height) {
+                g_ui_screen = was;
+                g_resolution_picked = true;
+            } else {
+                if (in_game && std::exchange(g_resolution_picked, false)) pad_focus_key = 0;   // the pad's cursor back on its choice, where that is now
+                if (want != g_view_width || want_h != g_fb_height) {
+                    framebuffer.assign(std::size_t(want) * std::size_t(want_h) * 4, 0);
+                    for (std::size_t i = 3; i < framebuffer.size(); i += 4) framebuffer[i] = 0xFF;
+                    g_fb_height = want_h;
+                    g_view_width = want;
+                }
             }
-            win.ui_w = ui_w;
             apply_safe_inset(win);
         }
         const std::uint32_t t_after_input = std::uint32_t(SDL_GetTicks());
@@ -2089,7 +2097,7 @@ int run_windowed(std::vector<std::uint8_t>& framebuffer,
         // is the classic macOS beachball trigger for SDL apps that
         // don't gate render on window visibility.
         const auto wflags = SDL_GetWindowFlags(win.window);
-        if (!(wflags & SDL_WINDOW_MINIMIZED)) {
+        if (!(wflags & SDL_WINDOW_MINIMIZED) && win.view_w == g_view_width && win.view_h == g_fb_height) {
             current_phase.store(std::uint32_t(MainPhase::Upload),
                                 std::memory_order_relaxed);
             SDL_UpdateTexture(win.texture, nullptr, shown_frame(framebuffer).data(), fb_width(framebuffer) * 4);
@@ -2472,7 +2480,7 @@ int main(int argc, char** argv) try {
     if (cfg["widescreen"] != "0") g_widescreen = true;
 #endif
     g_forced_view_w  = std::clamp(view_width, 0, kMaxViewWidth);
-    if (cfg.contains("resolution")) g_resolution = std::atoi(cfg["resolution"].c_str());
+    if (cfg.contains("resolution")) g_resolution_setting = std::atoi(cfg["resolution"].c_str());
     if (cfg.contains("master_volume")) g_master_volume = std::clamp(std::atoi(cfg["master_volume"].c_str()), 0, 100);
     {
         std::vector<std::string> problems;

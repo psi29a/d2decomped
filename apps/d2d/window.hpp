@@ -110,18 +110,23 @@ struct Window {
     // view widens past its UI's `ui_w` (the UI centred in it). The texture and the letterbox follow it.
     int view_w = int(kScreenWidth), view_h = int(kScreenHeight), ui_w = int(kScreenWidth);
     bool set_view(int width_, int height_, int ui_width_) {
-        ui_w = ui_width_;
-        if (width_ == view_w && height_ == view_h) return true;
+        if (width_ == view_w && height_ == view_h) { ui_w = ui_width_; return true; }
         SDL_Texture* resized = SDL_CreateTexture(renderer, SDL_PIXELFORMAT_RGBA32, SDL_TEXTUREACCESS_STREAMING, width_, height_);
-        if (!resized) { d2d::log::error("SDL_CreateTexture: {}", SDL_GetError()); return false; }
+        if (!resized) {
+            if (!std::exchange(view_failed, true)) d2d::log::error("SDL_CreateTexture: {}", SDL_GetError());   // tried again each frame
+            return false;
+        }
+        view_failed = false;
         SDL_SetTextureScaleMode(resized, scale_mode);
         SDL_DestroyTexture(texture);
         texture = resized;
         SDL_SetRenderLogicalPresentation(renderer, width_, height_, SDL_LOGICAL_PRESENTATION_LETTERBOX);
         view_w = width_;
         view_h = height_;
+        ui_w = ui_width_;
         return true;
     }
+    bool view_failed = false;
     // The UI's left edge in the view: the widescreen world's spare width on either side.
     [[nodiscard]] int ui_offset() const { return (view_w - ui_w) / 2; }
 

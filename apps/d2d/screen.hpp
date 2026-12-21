@@ -9,6 +9,10 @@ namespace d2d::client {
 // game.exe's DAT_0071146c by DAT_00711470 (FUN_0044ba20): 800x600, or 640x480 for Video Options'
 // Resolution. The menus are kScreenWidth by kScreenHeight whatever it says.
 inline d2d::rules::ScreenSize g_ui_screen;
+// The setting a game's start and Video Options apply: d2d.cfg's resolution, game.exe's registry Resolution.
+inline int g_resolution_setting = 1;
+// Video Options changed it: the main loop takes it before the next frame's drawn.
+inline bool g_resolution_picked = false;
 [[nodiscard]] inline int ui_width() { return g_ui_screen.width; }
 [[nodiscard]] inline int ui_height() { return g_ui_screen.height; }
 // DAT_007a5218: 800x600's rows of inventory.txt and belts.txt, not 640x480's.
