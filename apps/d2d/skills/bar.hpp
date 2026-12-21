@@ -306,8 +306,9 @@ struct SkillBar {
             if (tray) {
                 // On the flat stone fill (panels.cpp): the real bar is the bottom
                 // 55px, the fill is 74 above that. Icons sit in the fill with
-                // the glyph row under them, centered in x 165..635.
-                constexpr int kPitch = 48, kTrayLeft = 232;
+                // the glyph row under them, centered on the screen: seven slots.
+                constexpr int kPitch = 48;
+                const int kTrayLeft = (ui_width() - 7 * kPitch) / 2;
                 const int kTrayBottom = ui_height() - 55 - 20 - (panel_shortcuts_open ? 24 : 0);
                 auto plot = [&](int pixel_x, int pixel_y) {
                     if (pixel_x < 0 || pixel_y < 0 || pixel_x >= ui_width() || pixel_y >= ui_height()) return;

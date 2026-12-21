@@ -614,7 +614,7 @@ auto ClientSession::draw_view(std::vector<std::uint8_t>& framebuffer, std::vecto
             const int index = skill_at(*scene, tree_class, tree_tab, mouse.x, mouse.y, tree_panel_right);
             const auto& ids = scene->skills.class_ids[std::size_t(tree_class)];
             if (index >= 0 && std::size_t(index) < ids.size() && skill_known(character.name, ids[std::size_t(index)]))
-                scene->font_small.draw(framebuffer, std::uint32_t(ui_width()), std::uint32_t(ui_height()), scene->pal, 420, 548,
+                scene->font_small.draw(framebuffer, std::uint32_t(ui_width()), std::uint32_t(ui_height()), scene->pal, ui_width() / 2 + 20, ui_height() - 52,
                     std::string(pad::label(pad_family, pad::Button::North)) + " . Assign to button");
         }
         if (waypoint.open)
@@ -654,7 +654,7 @@ auto ClientSession::draw_view(std::vector<std::uint8_t>& framebuffer, std::vecto
                 const auto button = pair[0] != pad::Bindings::kNone ? pair[0] : pair[1];
                 return button == pad::Bindings::kNone ? std::string("-") : std::string(pad::label(pad_family, button));
             };
-            if (pad_field()) scene->font_small.draw(framebuffer, std::uint32_t(ui_width()), std::uint32_t(ui_height()), scene->pal, 225, 553,
+            if (pad_field()) scene->font_small.draw(framebuffer, std::uint32_t(ui_width()), std::uint32_t(ui_height()), scene->pal, ui_width() / 2 - 175, ui_height() - 47,
                 label(pad::Action::ToggleRun) + (view.running ? " Run" : " Walk"));
             if (const int active = pad_panel(); active >= 0) {
                 static constexpr std::array<std::string_view, 6> names{ "Party", "Quest Log", "Character", "Inventory", "Skill Tree", "Options" };
