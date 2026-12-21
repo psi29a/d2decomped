@@ -503,9 +503,9 @@ struct Monster {
     }
     [[nodiscard]] bool alive() const { return hit_points > 0 && !gone; }
     // A corpse the corpse searches take (FUN_0063a770, 0x63a770: no `udead`
-    // state on it): dead, in DD, not used (raised, eaten, exploded: corpse_used
+    // state on it): not gone, in DD, not used (raised, eaten, exploded: corpse_used
     // stands for revive / corpseexp / redeemed), not shattered (state 107).
-    [[nodiscard]] bool usable_corpse() const { return !alive() && mode == "DD" && !corpse_used && !shatter; }
+    [[nodiscard]] bool usable_corpse() const { return !gone && mode == "DD" && !corpse_used && !shatter; }
     [[nodiscard]] bool targetable() const { return alive() && killable && !buried && !aloft && !riding && !rising; }   // unit flags 0xe: not a buried maggot, a vulture aloft, a riding imp, an unkillable one
     // The cursor drops it (FUN_00466870 -> FUN_00465c60, cursor-units.md): in town
     // nothing for alignment; elsewhere MonStats2 alSel passes, noSel refuses, else
@@ -519,19 +519,33 @@ struct Monster {
     // the row blocks without a shield (MonStats NoShldBlock) or its look holds a shield on layer 7 (FUN_006225f0: the code of its
     // MonStats2 SHv entry, monster data +0xb, is a shield item); else 0. MonStats2 mBL, the block animation, does not enter.
     [[nodiscard]] int block_chance(const GameData& game_data) const {
+        if (type < 0 || std::size_t(type) >= game_data.monsters.types.size()) return 0;
         const auto& type_info = game_data.monsters.types[std::size_t(type)];
         if (!type_info.no_shield_block && !game_data.shield_code(npc.comp[7])) return 0;
-        return std::min(type_info.diff[std::size_t(difficulty)].to_block, 75);
+        return std::min(type_info.diff[std::size_t(std::clamp(difficulty, 0, 2))].to_block, 75);
     }
     // As a target for the player's (or the merc's) hits.
     [[nodiscard]] d2d::rules::Target target(const GameData& game_data) const {
+        const auto diff_idx = std::size_t(std::clamp(difficulty, 0, 2));
+        if (type < 0 || std::size_t(type) >= game_data.monsters.types.size()) {
+            std::array<int, 6> res{};
+            for (std::size_t i = 0; i < 6; ++i) res[i] = boss_res[i] + gear_res[i];
+            d2d::rules::Target built{ hit_points, stats.hit_points, stats.armor_class, stats.level, 0, res, 100,
+                                      crush_divisor(game_data), false, false, life_fine(),
+                                      game_data.life_steal_divisor[diff_idx], game_data.mana_steal_divisor[diff_idx] };
+            built.special = boss != d2d::rules::Boss::none && boss != d2d::rules::Boss::minion;
+            built.boss = false;
+            built.superunique = boss == d2d::rules::Boss::superunique;
+            built.hireling = is_hireling(game_data);
+            return built;
+        }
         const auto& type_info = game_data.monsters.types[std::size_t(type)];
-        const auto& per_difficulty = type_info.diff[std::size_t(difficulty)];
+        const auto& per_difficulty = type_info.diff[diff_idx];
         auto res = per_difficulty.res;
         for (std::size_t i = 0; i < 6; ++i) res[i] += boss_res[i] + gear_res[i];
         d2d::rules::Target built{ hit_points, stats.hit_points, stats.armor_class, stats.level, block_chance(game_data), res, per_difficulty.drain,
                                   crush_divisor(game_data), type_info.undead, type_info.demon, life_fine(),
-                                  game_data.life_steal_divisor[std::size_t(difficulty)], game_data.mana_steal_divisor[std::size_t(difficulty)] };
+                                  game_data.life_steal_divisor[diff_idx], game_data.mana_steal_divisor[diff_idx] };
         built.special = boss != d2d::rules::Boss::none && boss != d2d::rules::Boss::minion;
         built.boss = type_info.boss_column;
         built.superunique = boss == d2d::rules::Boss::superunique;
@@ -554,9 +568,10 @@ struct Monster {
     // monster_playercount share (FUN_005738f0: 0 for one player, +50 % each after).
     [[nodiscard]] int crush_divisor(const GameData& game_data) const {
         if (is_hireling(game_data)) return 10;
-        const auto& type_info = game_data.monsters.types[std::size_t(type)];
+        const bool boss_row = type >= 0 && std::size_t(type) < game_data.monsters.types.size()
+                           && game_data.monsters.types[std::size_t(type)].boss_column;
         const bool superunique = boss == d2d::rules::Boss::superunique;
-        const int divisor = type_info.boss_column || superunique ? 8 : 4;
+        const int divisor = boss_row || superunique ? 8 : 4;
         return divisor + divisor * d2d::rules::player_life_pct(std::max(players, 1)) / 100;
     }
 };
