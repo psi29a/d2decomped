@@ -263,6 +263,7 @@ void load_ui_sprites(Scene& scene, const d2d::mpq::Stack& mpqs) {
     sprite(R"(data\global\ui\menu\boxpieces.dc6)", scene.boxpieces);
     sprite(R"(data\global\ui\menu\textslid.dc6)", scene.textslid);
     sprite(R"(data\global\ui\Menu\800helpborder.dc6)", scene.help_border);
+    sprite(R"(data\global\ui\Menu\helpborder.dc6)", scene.help_border_small);
     sprite(R"(data\global\ui\MENU\scroin.dc6)", scene.scroll);
     sprite(R"(data\global\ui\MENU\scroin2.dc6)", scene.scroll_symbols);
     sprite(R"(data\global\ui\MENU\scroin3.dc6)", scene.scroll_glow);
