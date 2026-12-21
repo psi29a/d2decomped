@@ -109,7 +109,8 @@ def fixed_cases():
                           buf22d=buf22d, bufd5=bufd5, b30=b30, qmode=qmode,
                           qcode=qcode, res=res, note=note))
 
-    p = lambda s: (s if isinstance(s, bytes) else s.encode()) + b"\0"
+    def p(s):
+        return (s if isinstance(s, bytes) else s.encode()) + b"\0"
     # the empty argument clears one byte of each window; the flag gates both screens
     add(p(b""), 0, 0, p(b"keepme"), p(b"second"), 0, "no_obj", None, 0,
         "empty string with a clear flag: connect screen, close, teardown")
