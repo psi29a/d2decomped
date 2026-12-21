@@ -867,6 +867,7 @@ struct TowerQuest {
     int state = 0;      // +0xc: 0 init, 2 started, 3 cellar / out of town, 5 Countess dead (1 and 4 unused)
     int log = 0;        // +0xb
     int log_in = 0;     // quest steps to the kill's timer (0x5954c0, 7), 0 not running
+    bool active = true; // +9: off when the first join has it done or closed (FUN_00544410)
     quest::Players told;   // list A (data+0x00): had their success talk
     quest::Players due;    // list B (data+0x34): killed her in cellar 5, the success talk due
     bool dead = false;  // d+0x118: rec+0xc0 is gone

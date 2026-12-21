@@ -591,13 +591,18 @@ auto World::act5_operate(int npc_index, std::uint32_t now_ms) -> bool {
         // home to Harrogath (FUN_0053aec0(0x6d)), the game saved
         // (FUN_0052e2a0), then the client not busy (FUN_00535060): its
         // interact cleared, busy (+0x4c), cinematic 7 (D2X_OUT: S->C 0x61,
-        // FUN_0053d940); bit 10.
+        // FUN_0053d940); bit 10. Tyrael opens it after every Baal kill, but
+        // bit 13 is this game's clear only (lost at load): without it,
+        // unit event 0x13, "I can't" (0x58e80e -> FUN_00553380).
         if (object.object_id == d2d::rules::EveQuest::kLastPortal) {
-            if (!d2d::rules::quest::bit(quests(), d2d::rules::EveQuest::kQuest, 13)) return true;
+            if (!d2d::rules::quest::bit(quests(), d2d::rules::EveQuest::kQuest, 13)) { fight.impossible(now_ms); return true; }
             const Level* town = game_data->level(d2d::rules::level_ids::kHarrogath);
             if (town && town->start.first >= 0) arrive(town, town->start.first, town->start.second, "the last portal");
             save_due = true;
-            movie = d2d::rules::EveQuest::kEndMovie;
+            // ponytail: S->C 0x61 goes to the taker's client alone. d2d has one
+            // movie for the whole session, so only the lead's ends it (leave,
+            // D2X_OUT, the endgame screen); a co-op partner or LAN joiner stays.
+            if (actor == &lead()) movie = d2d::rules::EveQuest::kEndMovie;
             d2d::rules::quest::set(quests(), d2d::rules::EveQuest::kQuest, 10);
             return true;
         }

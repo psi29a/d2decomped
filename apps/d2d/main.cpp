@@ -1889,9 +1889,22 @@ int run_windowed(std::vector<std::uint8_t>& framebuffer,
                 write_save_back();
                 // S->C 0x61 (FUN_00482ef0): a cinematic now (its table 0x721d9c: 1..7 the
                 // Cinematics menu's videos), seen from then on; back into the game after.
-                if (const int movie = std::exchange(session.world.movie, -1); movie >= 1 && movie <= int(kCinematicVideo.size()) && g_video
-                    && video_mpqs.contains(cinematic_video[std::size_t(movie - 1)])) {
-                    static constexpr std::array<const char*, 7> kSeen{ "d2intro", "act2start", "act3start", "act4start", "act4end", "d2xintro", "d2xout" };
+                // But 7, the last portal's D2X_OUT: played, then the client leaves
+                // (0x4832b7 -> FUN_0044dd60: C->S 0x69) with DAT_007a062c set, and the
+                // leave (FUN_0044f360, 0x44f72b) shows the endgame screen, below. The
+                // video's the branch with d2game.dll present (0x483055; bugs.md #162).
+                static constexpr std::array<const char*, 7> kSeen{ "d2intro", "act2start", "act3start", "act4start", "act4end", "d2xintro", "d2xout" };
+                const int movie = std::exchange(session.world.movie, -1);
+                const bool last_portal = movie == 7;
+                if (last_portal) {
+                    if (read_seen().find(kSeen[6]) == std::string::npos) {
+                        std::error_code error;
+                        fs::create_directories(g_user_dir, error);
+                        std::ofstream(g_user_dir / "cinematics_seen", std::ios::app) << kSeen[6] << '\n';
+                    }
+                    session.save();
+                    screen = Screen::CharSelect;
+                } else if (movie >= 1 && movie <= int(kCinematicVideo.size()) && g_video && video_mpqs.contains(cinematic_video[std::size_t(movie - 1)])) {
                     if (read_seen().find(kSeen[std::size_t(movie - 1)]) == std::string::npos) {
                         std::error_code error;
                         fs::create_directories(g_user_dir, error);
@@ -1945,9 +1958,10 @@ int run_windowed(std::vector<std::uint8_t>& framebuffer,
                 }
                 // Classic, Diablo dead with bit 13 (DAT_007a0604): leaving plays
                 // ACT04END, then the endgame screen (FUN_0044f360 -> FUN_00482ef0);
+                // LoD's last portal (DAT_007a062c) D2X_OUT, then the same screen;
                 // after the leave and the roster reload above, so neither is skipped.
-                if (screen != Screen::InGame && std::exchange(session.world.end_movie, false)) {
-                    video_queue = { cinematic_video[4] };
+                if (screen != Screen::InGame && (std::exchange(session.world.end_movie, false) || last_portal)) {
+                    video_queue = { cinematic_video[last_portal ? 6 : 4] };
                     video_return = Screen::Endgame;
                     screen = Screen::Video;
                 }

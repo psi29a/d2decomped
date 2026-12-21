@@ -457,9 +457,12 @@ auto AndyQuest::join(const QuestBits& quest_bits) -> void {
 
 // A quest-clock step (QuestClock). 1: the kill's town portal is due at
 // the player, if they're in Andariel's lair (her timer's 10, FUN_00596490).
+// Her death hook sets +0x192 whoever killed her, but starts the timer
+// (LAB_00596500) only with +9 (0x59678f skips FUN_00543f10): a game whose
+// first join had the quest done or closed opens no portal.
 auto AndyQuest::tick() -> int {
     if (start_in > 0 && --start_in == 0 && state == 0) quest::state_to(state, 1);
-    if (after_kill == 0) { after_kill_steps = 0; return 0; }
+    if (after_kill == 0 || !active) { after_kill_steps = 0; return 0; }
     if (++after_kill_steps < quest_timer_steps(1)) return 0;
     after_kill_steps = 0;
     ++after_kill;
@@ -1381,7 +1384,7 @@ auto CainQuest::cow_portal_opens(const QuestBits& quest_bits, bool opened, bool 
 
 // The player joins (LAB_00595860).
 auto TowerQuest::join(const QuestBits& quest_bits) -> void {
-    if (quest::bit(quest_bits, kQuest, 0) || quest::bit(quest_bits, kQuest, 15)) return;
+    if (quest::bit(quest_bits, kQuest, 0) || quest::bit(quest_bits, kQuest, 15)) { active = false; return; }
     if (quest::bit(quest_bits, kQuest, 4)) { state = 3; log = 1; }
     else if (quest::bit(quest_bits, kQuest, 6)) { state = 3; log = 4; }
     else if (quest::bit(quest_bits, kQuest, 5)) { state = 2; log = 3; }
@@ -1443,8 +1446,10 @@ auto TowerQuest::enter(const QuestBits& quest_bits, int from, int dest, int play
 // the player's kill for the quest (FUN_00594f10: in cellar 5 — bits 13
 // and 0, the voice); elsewhere bit 14. The 7-tick timer starts.
 // Called for each player in turn (FUN_00594f10's pass); the record's
-// part once.
+// part once. All of it, d+0x118 too, only with +9 (0x59572a): a game
+// whose first join had it done or closed makes no treasure (FUN_005954f0).
 auto TowerQuest::killed(QuestBits& quest_bits, bool in_cellar, int player) -> bool {
+    if (!active) return false;
     if (!dead) {
         dead = true;
         quest::state_to(state, 5);
