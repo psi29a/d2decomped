@@ -113,14 +113,14 @@ def simulate(case, claim=None):
         if handle:
             events.append((lock, 1))
         found = [node.value for node in case.chain if node.id == client]
-        if claim == "zero_id_reads_server_value" or not handle or not found:
+        if not handle or not found:
             answer = 0
         else:
             answer = found[0]
         if handle:
             events.append((lock, 0))
     else:
-        answer = case.client_zero
+        answer = 0 if claim == "zero_id_reads_server_value" else case.client_zero
     if claim == "order_swapped":
         events.reverse()
     words = () if not handle else chain_words(case, bucket)
