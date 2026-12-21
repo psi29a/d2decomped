@@ -65,4 +65,8 @@ digits, a skipped comma slot, a missing sentinel, a dropped sign phase, an
 unadjusted signed budget, the converter read as unsigned for negatives, a wrong
 fallback marker, an unsigned capacity gate and a left-to-right walk — were each
 caught at seed 1 over 300 cases. Measured 2026-12-15 on game.exe sha256
-631066c1…adaaf; gaps status: oracle.
+631066c1…adaaf.
+
+d2d: `d2d::tbl::format_int_commas` (`components/tbl/number_text.cpp`), on the
+Hireling screen's values as `FUN_0048a990` passes them; `tests/test_number_text.cpp`
+holds the oracle's fixed cases.

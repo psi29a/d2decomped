@@ -28,6 +28,12 @@ no Storm allocator port: the functions below are `not ported`.
 `FUN_00413020(size, file, line, flags)` is SMemAlloc (gateway-ini.md and
 mpq-archives.md already name it from call sites; this is the body).
 
+d2d has no counterpart: its state lives in C++ containers. replaced.tsv
+lists SMemAlloc, SMemReAlloc's body (`FUN_00412f30`) and the helpers below
+that only the allocator uses; the string hash (`FUN_00413ce0`), the
+registry read (`FUN_00414f10`) and the fills stay counted, since game code
+calls them too.
+
 1. If `DAT_007788d0` is 0 run `FUN_00411cd0`; still 0 is fatal (`FUN_00411620`).
 2. `FUN_00411670` hashes the file name and line (`FUN_00413ce0(name, 1, line)`,
    case-sensitive variant, table `DAT_006cee30`; result masked `& 0x7fffffff`,

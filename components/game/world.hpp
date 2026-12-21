@@ -184,6 +184,10 @@ struct View {
         int level = 0, str = 0, dex = 0, min = 0, max = 0, defense = 0, life = 0, max_life = 0, cls = 0;
         std::int64_t exp = 0, next = 0;
         std::array<int, 4> res{};
+        // Each value's text colour, in the screen's order: experience, level,
+        // next, strength, dexterity, damage, defense, fire, cold, lightning,
+        // poison, life.
+        std::array<int, 12> colour{};
     };
     std::optional<MercSheet> merc_sheet;
     // pettype: its skill's Skills.txt pettype (PetType.txt row); life: percent.

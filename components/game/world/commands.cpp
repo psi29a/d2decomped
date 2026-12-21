@@ -899,6 +899,18 @@ auto World::apply(const Command& command, std::uint32_t now_ms) -> void {
                 const std::string dropped_code = actor->held->code;
                 loot.place(std::move(*actor->held), actor->player.x, actor->player.y, now_ms);
                 actor->held.reset();
+                if (dropped_code == "box") {
+                    // FUN_00563c00 -> FUN_00563840 (rules::empty_cube): each item that lands in
+                    // the bags counts again for its tome skill (FUN_0055c270, itemmode.md).
+                    std::vector<int> moved;
+                    for (const auto& item : actor->character.items)
+                        if (item.location == d2d::d2s::item_location::kStored && item.panel == d2d::d2s::item_panel::kCube) moved.push_back(item.id);
+                    const auto& layout = game_data->inv_layout[std::size_t(actor->character.header.cls)];
+                    auto spilt = d2d::rules::empty_cube(game_data->rules, actor->character.items, layout.cols, layout.rows);
+                    for (const int id : moved)
+                        if (const auto kept = std::ranges::find(actor->character.items, id, &d2d::d2s::Item::id); kept != actor->character.items.end()) tome_add(*kept);
+                    for (auto& item : spilt) loot.place(std::move(item), actor->player.x, actor->player.y, now_ms);
+                }
                 item_drop_event(dropped_code);                       // event 5 (0x543db0)
                 cues.cue(d2d::rules::sound_ids::kCursorPointDrop, now_ms, actor->player.x, actor->player.y);
             }

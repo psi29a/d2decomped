@@ -148,7 +148,9 @@ void blit_dt1_tile_lit(std::vector<std::uint8_t>& framebuffer, const d2d::dt1::T
     // (the right one with game.exe's odd pick: C, not D), top-left,
     // top-right, bottom-right, bottom-left of the block; each row runs down
     // the left and right edges (FUN_004f8850), then across through the ramp
-    // table 0x7ca320 (floor(L + (R - L) * u / 32)); A..D are entries 9, 10, 17, 18.
+    // table 0x7ca320 (floor(L + (R - L) * u / 32)), each pixel palette[ramp][index] (an iso block
+    // FUN_004f6bb0, an RLE one FUN_004f71a0; at the view's edge FUN_004f89f0, a flat block there
+    // FUN_004f88b0); A..D are entries 9, 10, 17, 18.
     struct Block { bool flat; int level, v0, v1, v2, v3; };
     std::array<Block, 25> blocks{};
     auto entry = [&](int row, int col) { return table[std::size_t(row * 8 + col)]; };
@@ -211,7 +213,8 @@ void blit_dt1_wall_lit(std::vector<std::uint8_t>& framebuffer, const d2d::dt1::T
     const auto& pals = *light.pal;
     if (low >> 3 == high >> 3) { blit_dt1_tile(framebuffer, tile, pals[std::size_t(low >> 3)], screen_x, screen_y, alpha_all, hole); return; }
     // A block (FUN_004f8120): flat at the left light's level when its two
-    // lights differ by under 10, else the ramp between their levels.
+    // lights differ by under 10 (FUN_004f8050: map[src], FUN_004f6f60, at the view's edge FUN_004f7580), else
+    // the ramp between their levels (its columns FUN_004f71a0, at the view's edge FUN_004f7850).
     blit_tile_pixels(framebuffer, tile, screen_x, screen_y, alpha_all, hole, {}, [&](int x, int, std::uint8_t idx) {
         const int column = std::min(x / 32, 4), along = x - column * 32;
         const int left = lights[std::size_t(column)], right = lights[std::size_t(column) + 1];

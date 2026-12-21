@@ -1235,7 +1235,7 @@ LevelDt1s load_level_dt1s(Level& level, d2d::mpq::Stack& mpqs, d2d::drlg::Outdoo
     LevelDt1s dt1s;
     dt1s.heads = d2d::drlg::load_room_dt1s(assets, [&](const std::string& path) { return mpqs.try_read(path); }, type);
     std::vector<std::pair<const d2d::drlg::Dt1File*, std::string>> files;
-    for (std::size_t row = 0; row < assets.lvl_types.size(); ++row)
+    for (std::size_t row = 0; row < assets.lvl_types.size(); ++row)   // File 1..32: the row's 60-byte names (FUN_0061eb40)
         if (d2d::drlg::to_int(assets.lvl_types.get(row, "Id"), -1) == type)
             for (int i = 0; i < 32; ++i)
                 if (dt1s.heads.by_bit[std::size_t(i)]) files.emplace_back(dt1s.heads.by_bit[std::size_t(i)], std::string(assets.lvl_types.get(row, "File " + std::to_string(i + 1))));
@@ -2325,7 +2325,7 @@ bool build_outdoor(const GameData& game_data, d2d::mpq::Stack& mpqs, d2d::drlg::
 // from the act's outdoor levels; its warps lead out.
 bool build_maze(const GameData& game_data, d2d::mpq::Stack& mpqs, d2d::drlg::OutdoorAssets& assets, Level& level, std::size_t row) {
     d2d::drlg::MazeDef maze;
-    for (std::size_t maze_row = 0; maze_row < assets.lvl_maze.size(); ++maze_row)
+    for (std::size_t maze_row = 0; maze_row < assets.lvl_maze.size(); ++maze_row)   // FUN_0061f490: the level's first LvlMaze row
         if (d2d::drlg::to_int(assets.lvl_maze.get(maze_row, "Level"), -1) == level.id) {
             for (std::size_t k = 0; k < 3; ++k) maze.rooms[k] = d2d::drlg::to_int(assets.lvl_maze.get(maze_row, std::array{ "Rooms", "Rooms(N)", "Rooms(H)" }[k]));
             maze.width = d2d::drlg::to_int(assets.lvl_maze.get(maze_row, "SizeX"));
@@ -2472,7 +2472,7 @@ std::unique_ptr<Level> build_level(const GameData& game_data, GameData::LevelBui
     for (std::size_t row_index = 0; row_index < builder.levels.size(); ++row_index) {
         if (num(builder.levels.get(row_index, "Id")) != id) continue;
         auto text = [&](const std::string& column) { return builder.levels.get(row_index, column); };
-        level->layer = num(text("Layer"));
+        level->layer = num(text("Layer"));   // the LevelDefs row's +8 (FUN_0061e470), as the automap reads it
         level->light = level_light(text("Intensity"), text("Red"), text("Green"), text("Blue"));
         level->rain = text("Rain") == "1";
         level->mud = text("Mud") == "1";

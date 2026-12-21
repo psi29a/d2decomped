@@ -12,6 +12,11 @@ A row run by an oracle says so in the row, with the command.
 
 ## Memory pools, async data and the front end
 
+Fog's pools (`0x4095e0..0x40a080`, `FUN_0040b430`) and AsyncData
+(`0x40a390..0x40ab00`, the MPQ reads behind the COF and sprite loaders) are
+listed in replaced.tsv: d2d allocates its own way and reads the MPQs
+through StormLib.
+
 | Address | Name | Reading | d2d |
 |---|---|---|---|
 | `FUN_00409ab0` | `pool_free_block` | Fastcall (_, `*ptr`, file, line): the pool block holding the pointer (`FUN_004099d0`); a slot inside its range has its in-use bit cleared (masks `0x6ce268` / `0x6ce2e8`) and the count dropped under the block's lock (`FUN_00409a60`); outside, or no block, the general free `FUN_00409810`. Callers `FUN_0040a1f0` and the frees `FUN_0040b3c0`, `FUN_0040b480` | no counterpart: d2d owns its memory |
@@ -224,6 +229,13 @@ music").
 
 ## The sprite cache, tile getters and the DC6 row writers
 
+game.exe's caches (SpriteCache.cpp's slots and layer loads, LRUCache.cpp,
+GfxHash.cpp, CelDataHash.cpp, FindTiles.cpp's tile hash, D2Comp.cpp's and
+Gfx.cpp's COF caches, the DS1 cache) are listed in replaced.tsv: d2d keeps
+its decoded sprites, COFs and tiles in its own maps (`apps/d2d/scene.hpp`,
+`components/drlg/tile_pick.hpp`). The decoders and row writers stay
+counted.
+
 The row writers below decode one cel's DC6 rows (a byte with bit 7 set
 skips `& 0x7f` pixels, 0x80 ends the row, else that many literal bytes)
 upward from the destination, as the cel draw `FUN_00608540` picks them
@@ -242,17 +254,17 @@ clipped one takes the left and right edges). "Blend" is
 | `FUN_00604cb0` | `tile_get_8` | A tile record's `+8`. Only caller the automap `FUN_004dd7c0` | not compared |
 | `FUN_00604ce0` | `tile_get_28_ptr` | The tile record + 0x28. Only caller `FUN_0064c4c0` | not compared |
 | `FUN_00606d10` | `dc6_skip_rows` | Fastcall (rows data, n): skips n rows | no counterpart: d2d decodes the whole frame (`decode_rle`, components/dc6/dc6.hpp) and skips no rows |
-| `FUN_00606d40` | `dc6_rows_copy` | Opaque copy of `param_3` rows, pitch `param_4` | matches: the same tokens as d2d's `decode_rle` (0x80 ends a row, bit 7 skips the low 7 bits, else that many bytes) |
+| `FUN_00606d40` | `dc6_rows_copy` | Opaque copy of `param_3` rows, pitch `param_4` | matches: the same tokens as d2d's `decode_rle` (0x80 ends a row, bit 7 skips the low 7 bits, else that many bytes); `blit_sprite` (apps/d2d/common.cpp) draws them, a 0 see-through where game.exe would write it: no 1.14d DC6 has a 0 in a literal run (the 367 in the MPQs' listfile, scanned 2026-12-21) |
 | `FUN_00606da0` | `dc6_rows_copy_clip` | As `dc6_rows_copy`, only columns between the two edges | matches (as `dc6_rows_copy`) |
 | `FUN_00606e40` | `dc6_rows_blend_map` | Blend after a colour map: `blend[dst × 256 + map[src]]` | differs: d2d blends in RGB, not through the tables (todo.md 30) |
 | `FUN_00607060` | `dc6_rows_blend_map_clip` | Clipped `dc6_rows_blend_map` | differs (todo.md 30) |
 | `FUN_006072f0` | `dc6_rows_map2` | Two colour maps: `map_a[map_b[src]]` | not compared |
 | `FUN_00607480` | `dc6_rows_map2_clip` | Clipped `dc6_rows_map2` | not compared |
-| `FUN_00607680` | `dc6_rows_map` | One colour map: `map[src]` | not compared |
-| `FUN_006077c0` | `dc6_rows_map_clip` | Clipped `dc6_rows_map` | not compared |
+| `FUN_00607680` | `dc6_rows_map` | One colour map: `map[src]` | matches: `Scene::mapped` (apps/d2d/scene.hpp) puts the map through the palette, entry 0 aside (no 1.14d DC6 has a 0 in a literal run, as `dc6_rows_copy`) |
+| `FUN_006077c0` | `dc6_rows_map_clip` | Clipped `dc6_rows_map` | matches (as `dc6_rows_map`) |
 | `FUN_00607970` | `dc6_rows_blend_map_b` | The same per-pixel formula as `dc6_rows_blend_map`; what tells the two apart wasn't followed | differs (todo.md 30) |
 | `FUN_00607b90` | `dc6_rows_blend_map_b_clip` | Clipped `dc6_rows_blend_map_b` | differs (todo.md 30) |
 | `FUN_00607e20` | `dc6_rows_map_b` | The same per-pixel formula as `dc6_rows_map` | not compared |
 | `FUN_00607f60` | `dc6_rows_map_b_clip` | Clipped `dc6_rows_map_b` | not compared |
-| `FUN_006082e0` | `dc6_rows_blend_clip` | Clipped blend with no map: `blend[dst × 256 + src]` | differs (todo.md 30) |
+| `FUN_006082e0` | `dc6_rows_blend_clip` | Clipped blend with no map: `blend[dst × 256 + src]` over the columns between the two edges | matches: `blit_half_at_anchor` (apps/d2d/common.cpp) blends through the act's tables (`palette::blend`, blend.hpp), its sprite and screen colours found back as indices |
 | `FUN_0060ab10` | `gfx_pair_unlink` | A record's `+0x28` and `+0x2c` are a linked pair: the first link's `+0x2c` takes the second and the second link's `+0x28` takes the first, each behind its own null test, so a record with one link set unwires that side only. A null record asserts (line 0x141) and exits. Then `FUN_0060a9d0` (`GfxHash.cpp`, celcmp.md) runs with `EDX` in `ECX` and two words, the incoming `ECX` and the record. `XrefsTo 0x60ab10` on 2026-12-10 lists one unconditional call, at `005fe1bb`, which Ghidra leaves outside a function. `tools/emu/gfx_pair_unlink.py` hooks the release and the assert trio | not compared |

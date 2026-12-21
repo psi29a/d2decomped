@@ -43,6 +43,11 @@ walls, the light table).
 - **`gl*.cpp` is Glide, not OpenGL**: those files' asserts sit inside the
   Glide table's code range, beside `glide3x.dll` and "Opening Glide window
   failed!".
+- **What replaced.tsv lists.** The Glide and Direct3D drivers' code, and
+  the DirectDraw and GDI drivers' device, window, surface, palette ramp,
+  present, frame copy and Smack / Bink players: d2d draws through its own
+  renderer. The software drivers' cel, tile, line and rectangle draws stay
+  counted: d2d ports those.
 
 ## Picking one (`FUN_00405c30`)
 

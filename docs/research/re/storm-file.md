@@ -1,5 +1,10 @@
 # Storm file handles, message text and window records (SOURCE)
 
+The Storm code here that d2d's ported archive search (`FUN_00417f10`,
+`FUN_00415b00`, `FUN_00419980`) doesn't reach is listed in replaced.tsv:
+d2d reads the MPQs through StormLib, its front end reads SDL events itself,
+and it reports errors its own way. What that search calls stays counted.
+
 Trace date: 2026-11-16. Fifteen functions that the gap map listed as `cited`
 (an oracle only hooked their addresses) now run from stock game.exe 1.14d
 (SHA-256 `631066c1649c4ea9ffe48bf97e24c00bca1f7a6759c21150f1a79982589adaaf`)

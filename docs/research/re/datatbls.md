@@ -423,7 +423,11 @@ hooked; the oracle checks the loader's own pointer guards and writes.
 ## Where d2d does the same
 
 d2d keeps its tables in its own containers, so the loaders, frees and
-link tables above stay oracle-only: d2d has no step to cite them at. These
+link tables above stay oracle-only: d2d has no step to cite them at. They
+are listed in replaced.tsv, with the load-time helpers (the calc compilers
+`FUN_00611bd0` / `FUN_00611c70` and their buffer `FUN_006118b0`, the States
+masks and lists, the compile flag and the .bin read, the treasure-class
+builders, AnimData.d2's reader). These
 have a step d2d does the same, cited where it does it:
 
 | game.exe | What d2d does the same | d2d |
@@ -440,6 +444,9 @@ have a step d2d does the same, cited where it does it:
 `FUN_0061fae0`'s per-row DT1 set stops at the first file named `0` (Act 1
 Town, Act 1 Jail and Act 2 Basement have names after it), but rooms list
 their DT1s through `FUN_0066f240` by mask bit with no such stop, as d2d does.
+So the per-row set (`FUN_0061fae0`, each file through `FUN_00604a40`) and
+the load-all that builds it (`FUN_00619300`) are loaders d2d has no step
+for: listed in replaced.tsv.
 
 ## Verified in the emulator
 

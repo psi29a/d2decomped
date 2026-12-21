@@ -13,6 +13,7 @@
 #include <font.hpp>
 #include <item_text.hpp>
 #include <merc.hpp>
+#include <number_text.hpp>
 #include <palette.hpp>
 #include <wear.hpp>
 
@@ -125,16 +126,17 @@ void HirelingPanel::draw(std::vector<std::uint8_t>& framebuffer, const Scene& sc
         if (mouse_x >= box[0] && mouse_x < box[0] + box[2] && mouse_y >= box[1] && mouse_y < box[1] + box[3]) { hover = &item; hover_box = box; }
     }
     // The name (FUN_0048a7d0: cut to 0xa0 wide), the labels in font6 (two
-    // lines 8 apart), the values in font16 (font8 past their box) — gold at
-    // a resistance's cap, red below 0 (FUN_0048a990's colours).
+    // lines 8 apart), the values in font16 (font8 past their box), each in
+    // the colour the sheet gives it (FUN_0048a990).
     const auto& font16 = scene.font;
     const auto& font6 = scene.font_tiny.line_height() > 0 ? scene.font_tiny : scene.font;
     const auto& font8 = scene.font_small.line_height() > 0 ? scene.font_small : scene.font;
     const auto put = [&](const d2d::font::Font& font, const std::string& words, int left, int right, int baseline, int colour, bool right_align) {
-        static constexpr std::array<std::array<std::uint8_t, 3>, 5> kRgb{ { { 255, 255, 255 }, { 255, 77, 77 }, { 0, 255, 0 }, { 105, 105, 255 }, { 199, 179, 119 } } };
+        static constexpr std::array<std::array<std::uint8_t, 3>, 10> kRgb{ { { 255, 255, 255 }, { 255, 77, 77 }, { 0, 255, 0 }, { 105, 105, 255 }, { 199, 179, 119 },
+                                                                              { 255, 255, 255 }, { 255, 255, 255 }, { 255, 255, 255 }, { 255, 255, 255 }, { 255, 255, 100 } } };
         const int width = font.measure(words);
         const int x = right_align ? right - width : right > left ? left + (right - left - width) / 2 : left;
-        const auto& rgb = kRgb[std::size_t(std::clamp(colour, 0, 4))];
+        const auto& rgb = kRgb[std::size_t(std::clamp(colour, 0, 9))];
         font.draw_tinted(framebuffer, kScreenWidth, kScreenHeight, pal, kLeft + x, kTop + glyph_top(font, baseline), words, rgb[0], rgb[1], rgb[2]);
     };
     std::string shown = name;
@@ -150,17 +152,20 @@ void HirelingPanel::draw(std::vector<std::uint8_t>& framebuffer, const Scene& sc
         }
     }
     for (const auto& box : kValues) {
+        // FUN_0048a990: each value but life ("%d / %d") and damage ("%d-%d")
+        // goes through the comma formatter (FUN_00525fb0, 0x48af6f), the stat's
+        // dword read as a signed int.
         std::string words;
-        int colour = 0;
-        const auto res = [&](int index) { const int value = sheet.res[std::size_t(index)]; colour = value >= 75 ? 4 : value < 0 ? 1 : 0; return std::to_string(value); };
+        const int colour = sheet.colour[std::size_t(box.value)];   // World's merc_sheet_colours
+        const auto res = [&](int index) { return d2d::tbl::format_int_commas(sheet.res[std::size_t(index)]); };
         switch (box.value) {
-            case kExp: words = std::to_string(sheet.exp); break;
-            case kLevel: words = std::to_string(sheet.level); break;
-            case kNext: words = std::to_string(sheet.next); break;
-            case kStr: words = std::to_string(sheet.str); break;
-            case kDex: words = std::to_string(sheet.dex); break;
+            case kExp: words = d2d::tbl::format_int_commas(static_cast<int>(static_cast<std::uint32_t>(sheet.exp))); break;
+            case kLevel: words = d2d::tbl::format_int_commas(sheet.level); break;
+            case kNext: words = d2d::tbl::format_int_commas(static_cast<int>(static_cast<std::uint32_t>(sheet.next))); break;
+            case kStr: words = d2d::tbl::format_int_commas(sheet.str); break;
+            case kDex: words = d2d::tbl::format_int_commas(sheet.dex); break;
             case kDamage: words = std::to_string(sheet.min) + "-" + std::to_string(sheet.max); break;
-            case kDefense: words = std::to_string(sheet.defense); break;
+            case kDefense: words = d2d::tbl::format_int_commas(sheet.defense); break;
             case kFire: words = res(0); break;
             case kLight: words = res(1); break;
             case kCold: words = res(2); break;

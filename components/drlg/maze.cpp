@@ -41,6 +41,7 @@ void preset_rooms(const OutdoorData& data, const Preset& preset, int def, int fi
 }
 
 int preset_file(const OutdoorData& data, int level, d2d::rules::Rng& seed, int file_override) {
+    // FUN_0061f0e0: the first LvlPrest row whose LevelId (+4) is the level.
     const auto found = std::ranges::find_if(data.presets, [&](const auto& entry) { return entry.second.level_id == level; });
     const int file = found == data.presets.end() ? 0 : seed(found->second.files);   // FUN_00666ed0
     return file_override != -1 ? file_override : file;

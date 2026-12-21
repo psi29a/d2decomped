@@ -62,6 +62,7 @@ add_library(rules STATIC
     ui/class_anim.cpp
     ui/hire_list.cpp
     ui/hud_glide.cpp
+    ui/merc_sheet.cpp
     ui/overlays.cpp
     ui/show_items.cpp
     world/ambient_dip.cpp

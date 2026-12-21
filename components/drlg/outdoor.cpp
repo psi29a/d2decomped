@@ -75,7 +75,7 @@ struct Gen {
     void note(std::string text) {
         if (std::ranges::find(notes, text) == notes.end()) notes.push_back(std::move(text));
     }
-    [[nodiscard]] const Preset* preset(int def) const {
+    [[nodiscard]] const Preset* preset(int def) const {   // FUN_0061f0b0: the LvlPrest row, none out of range
         const auto found = data.presets.find(def);
         return found == data.presets.end() ? nullptr : &found->second;
     }
@@ -1181,7 +1181,7 @@ using Room = PlainRoom;
 inline void stamp_room(Room& room, const OutdoorData& data, const OutdoorLevel& level, d2d::rules::Rng& rng,
                        int type, int theme, std::uint32_t mask) {
     if (type < 0 || theme < 0 || theme > 4) return;
-    std::size_t first = 0;
+    std::size_t first = 0;                     // FUN_0061fa90: the type's first LvlSub row
     while (first < data.subs.size() && data.subs[first].type != type) ++first;
     for (std::size_t i = 0; mask; ++i, mask >>= 1) {
         if (!(mask & 1) || first + i >= data.subs.size() || data.subs[first + i].type != type) continue;

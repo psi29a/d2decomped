@@ -21,6 +21,7 @@
 #include <d2s_write.hpp>
 #include <light.hpp>
 #include <merc.hpp>
+#include <merc_sheet.hpp>
 #include <monsters.hpp>
 #include <player_relations.hpp>
 #include <quest_log_send.hpp>
@@ -124,6 +125,33 @@ auto World::view() const -> View {
                 sheet.next = std::int64_t(stats.level + 2) * row->exp_per_level * (stats.level + 1) * (stats.level + 1);   // the merc_stats level rule's next step
                 if (const auto* at_level = d2d::rules::hireling_row(game_data->rules, int(actor->character.header.merc_type), stats.level)) sheet.cls = at_level->cls;
             }
+            // FUN_0048a990 reads the unit's whole stats against its base: its states' lists count with its gear's.
+            auto added = gear.sum;
+            fight.merc_state_stats(added);
+            d2d::rules::MercSheetUnit sheet_unit{ .gear = &added, .armor_defense = gear.item_def, .res = sheet.res, .max_life = sheet.max_life, .base_life = actor->merc_st.life };
+            if (gear.weapon)
+                if (const auto base = game_data->rules.item_base.find(gear.weapon->code); base != game_data->rules.item_base.end()) sheet_unit.weapon_min = base->second.min_1h;
+            // Its PanelColour bits from every state on it: the auras over it, a monster's curse, its potions',
+            // its gear's casts', its own cast's and a war cry's, its poison.
+            std::vector<std::string_view> merc_states = view.merc->states;
+            const auto skill_state = [&](int skill_id, std::uint32_t until, bool target) {
+                if (now >= until) return;
+                if (const auto* skill = skill_id >= 0 ? game_data->skills.get(skill_id) : nullptr)
+                    merc_states.emplace_back(target ? skill->auratarget : skill->aurastate);
+            };
+            skill_state(actor->curses[1].skill, actor->curses[1].until, true);
+            for (const auto& state : actor->merc_potion_states)
+                if (now < state.until) merc_states.emplace_back(state.state);
+            for (const auto& state : actor->merc_self_states) skill_state(state.skill, state.until, false);
+            skill_state(actor->merc_buff.skill, actor->merc_buff.until, false);
+            skill_state(actor->merc_cry.skill, actor->merc_cry.until, false);
+            if (now < actor->merc_poison_until) merc_states.emplace_back("poison");
+            for (const auto name : merc_states)
+                if (const auto found = game_data->states.find(std::string(name)); found != game_data->states.end()) {
+                    sheet_unit.blue |= found->second.panel_blue;
+                    sheet_unit.red |= found->second.panel_red;
+                }
+            sheet.colour = d2d::rules::merc_sheet_colours(sheet_unit);
             view.merc_sheet = sheet;
         }
         for (const auto& pet : actor->pets)
