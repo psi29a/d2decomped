@@ -266,6 +266,16 @@ Not covered: the callees themselves (`FUN_004ac7e0`, `FUN_004add90`,
 `00464d90` (inventory walk), `FUN_00466820` / `004667f0` (preset units).
 No original bug found in these.
 
+### Plumbing d2d replaces
+
+d2d keeps a game's units in vectors (`Fight::monsters`, `World::npc_states`)
+and a unit's draw and sound state on the unit, so these are listed in
+replaced.tsv: the two id tables' lookups, clear and unlink (`FUN_00463940`,
+`FUN_004639b0`, `FUN_00463c70`, `FUN_00465f00`), the graphics record getter
+`FUN_00463e10` and the null-checked jumps through it and the sound list
+(`FUN_00463e20`, `FUN_00463e50`, `FUN_00463e80`, `FUN_00463eb0`,
+`FUN_004ca8a0`).
+
 ### The hover-state reset — `FUN_004879d0` (`clear_hover_state`)
 
 When the table walk above unlinks a type 4 node it calls this function with
