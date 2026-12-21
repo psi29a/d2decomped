@@ -161,8 +161,8 @@ auto Fight::merc_fighter() const -> d2d::rules::Fighter {
         // - attack rating (combat.md, a monster's): stat 19 + dex x 5,
         //   x (100 + stat 119) / 100;
         // - defence (FUN_006223f0): stat 31 (its base, its items' own
-        //   defence after their enhanced defence) + dex / 4, + skill_armor_percent
-        //   (Frozen Armor);
+        //   defence after their enhanced defence) + dex / 4, scaled once by
+        //   all its skill_armor_percent (Frozen Armor's, Shout's, an aura's);
         // - resistances: its base + its items', less the difficulty's penalty
         //   (FUN_0057be00 takes it off a player or a hireling: ctx +0x14 0),
         //   DifficultyLevels ResistPenalty in LoD, -100 .. 75 + max-resist
@@ -189,14 +189,15 @@ auto Fight::merc_fighter() const -> d2d::rules::Fighter {
         stats.values[kDex] = actor->merc_st.dex;
         d2d::rules::ClassGains gains;
         gains.to_hit = 35;                                                // make_fighter's (dex - 7) x 5: a monster's dex x 5
-        std::int64_t defense = actor->merc_st.def + item_def + sum[kArmorClass] + per_level * actor->merc_st.level / 8 + (actor->merc_st.dex + sum[kDex]) / 4;
+        const std::int64_t bare = actor->merc_st.def + item_def + sum[kArmorClass] + per_level * actor->merc_st.level / 8 + (actor->merc_st.dex + sum[kDex]) / 4;
+        std::int64_t pct = merc_cry_stat(kSkillArmorPercent) + sum[kSkillArmorPercent];   // Shout's, Defiance's, its states'
         if (const auto* skill = actor->merc_buff.skill >= 0 ? game_data->skills.get(actor->merc_buff.skill) : nullptr) {
             const d2d::rules::CalcEnv env{ [](int) { return 0; }, [](int) { return 0; }, [](int) { return 0; }, actor->merc_st.level, nullptr };
             for (std::size_t k = 0; k < skill->aurastat.size(); ++k)
                 if (skill->aurastat[k] == kSkillArmorPercent)
-                    defense += defense * d2d::rules::eval_calc(game_data->skills, skill->aura_calc[k], env, skill->id, actor->merc_buff.level) / 100;
+                    pct += d2d::rules::eval_calc(game_data->skills, skill->aura_calc[k], env, skill->id, actor->merc_buff.level);
         }
-        defense += defense * (merc_cry_stat(kSkillArmorPercent) + sum[kSkillArmorPercent]) / 100;   // Shout's, Defiance's
+        const std::int64_t defense = bare + bare * pct / 100;   // one sum, once (FUN_006223f0 0x622425..0x6224ee)
         const int difficulty = std::clamp(actor->character.header.active_difficulty(), 0, 2);
         const auto penalty = actor->character.header.expansion() ? game_data->resist_penalty[std::size_t(difficulty)] : std::array<std::int64_t, 3>{ 0, -20, -50 }[std::size_t(difficulty)];
         std::array<int, 4> res{};
@@ -210,6 +211,7 @@ auto Fight::merc_fighter() const -> d2d::rules::Fighter {
         if (sum[kPoisonOverrideLength] > 0) melee_sum[kPoisonLength] = sum[kPoisonOverrideLength];
         else if (sum[kPoisonCount] > 1) melee_sum[kPoisonLength] /= sum[kPoisonCount];
         auto fighter = d2d::rules::make_fighter(game_data->rules, weapon, shield, melee_sum, weapon_sum, stats, gains, int(defense), res);
+        fighter.armor = d2d::rules::Fighter::Armor{ bare, pct };   // a boss's Conviction joins `pct` (monster_auras)
         fighter.record_poison_len = int(sum[kPoisonOverrideLength] > 0 ? sum[kPoisonOverrideLength] : sum[kPoisonLength]);
         fighter.record_poison_count = sum[kPoisonOverrideLength] > 0 ? 0 : int(sum[kPoisonCount]);
         for (std::size_t k = 0; k < 4; ++k) {                              // its totals and caps, for a monster's aura (monster_auras)

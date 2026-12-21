@@ -1680,7 +1680,7 @@ auto Fight::monster_auras(std::vector<Foe>& foes, std::uint32_t now_ms) -> void 
             }
         }
         // Conviction's resistances and defense on a foe (`value`: each aurastat's). With `armor`, skill_armor_percent
-        // joins it instead (a player's: FUN_006223f0 scales its bare defense once by all of them).
+        // joins it instead (a player's or a merc's: FUN_006223f0 scales its bare defense once by all of them).
         const auto cut = [](Foe& foe, const d2d::rules::Skill& skill, const auto& value, std::int64_t* armor = nullptr) {
             for (std::size_t i = 0; i < skill.aurastat.size(); ++i) {
                 switch (skill.aurastat[i]) {
@@ -1710,8 +1710,12 @@ auto Fight::monster_auras(std::vector<Foe>& foes, std::uint32_t now_ms) -> void 
             if (!skill) return;
             const d2d::rules::CalcEnv held_env{ [](int) { return 0; }, [](int) { return 0; }, [](int) { return 0; }, held.monster_level, nullptr };
             const auto value = [&](std::size_t stat) { return d2d::rules::eval_calc(game_data->skills, skill->aura_calc[stat], held_env, skill->id, held.level); };
-            if (!hero) { cut(foes[foe_at], *skill, value); return; }
             std::int64_t armor = 0;
+            if (!hero) {   // a merc's joins its own armor % (Fighter::armor); a pet's still cuts its defense
+                cut(foes[foe_at], *skill, value, own->armor ? &armor : nullptr);
+                if (own->armor && armor != 0) fighter.defense = int(own->armor->bare + own->armor->bare * (own->armor->pct + armor) / 100);
+                return;
+            }
             cut(foes[foe_at], *skill, value, &armor);
             if (armor != 0) fighter.defense = hero->defense(armor);
         };
