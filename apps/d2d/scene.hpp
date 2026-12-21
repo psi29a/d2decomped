@@ -158,7 +158,7 @@ struct Scene : GameData {
                                       item.socketed && !item.socketed_items.empty() ? item.socketed_items[0].code : std::string{}, inv);
         return colour < 0 || colour >= 21 ? nullptr : colormaps[std::size_t(transform)].data() + colour * 256;
     }
-    // pal through a colormap (null: pal itself).
+    // pal through a colormap (null: pal itself): game.exe's map rows write map[src] (FUN_00607680, clipped FUN_006077c0).
     [[nodiscard]] static d2d::palette::Palette mapped(const d2d::palette::Palette& base, const std::uint8_t* map) {
         if (!map) return base;
         std::array<d2d::palette::Rgba, 256> entries;

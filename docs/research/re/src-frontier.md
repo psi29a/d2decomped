@@ -260,8 +260,8 @@ clipped one takes the left and right edges). "Blend" is
 | `FUN_00607060` | `dc6_rows_blend_map_clip` | Clipped `dc6_rows_blend_map` | differs (todo.md 30) |
 | `FUN_006072f0` | `dc6_rows_map2` | Two colour maps: `map_a[map_b[src]]` | not compared |
 | `FUN_00607480` | `dc6_rows_map2_clip` | Clipped `dc6_rows_map2` | not compared |
-| `FUN_00607680` | `dc6_rows_map` | One colour map: `map[src]` | not compared |
-| `FUN_006077c0` | `dc6_rows_map_clip` | Clipped `dc6_rows_map` | not compared |
+| `FUN_00607680` | `dc6_rows_map` | One colour map: `map[src]` | matches: `Scene::mapped` (apps/d2d/scene.hpp) puts the map through the palette, entry 0 aside (no 1.14d DC6 has a 0 in a literal run, as `dc6_rows_copy`) |
+| `FUN_006077c0` | `dc6_rows_map_clip` | Clipped `dc6_rows_map` | matches (as `dc6_rows_map`) |
 | `FUN_00607970` | `dc6_rows_blend_map_b` | The same per-pixel formula as `dc6_rows_blend_map`; what tells the two apart wasn't followed | differs (todo.md 30) |
 | `FUN_00607b90` | `dc6_rows_blend_map_b_clip` | Clipped `dc6_rows_blend_map_b` | differs (todo.md 30) |
 | `FUN_00607e20` | `dc6_rows_map_b` | The same per-pixel formula as `dc6_rows_map` | not compared |
