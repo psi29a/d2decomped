@@ -3,18 +3,21 @@
 // The Storm shrine's life loss (FUN_00582da0) on a player's life stat and on a monster.
 // `--storm-shrine` is the d2d side of tools/emu/storm_shrine.py: each case (`type life pct`: 0 a player's life stat,
 // 1 a monster made with that life; the shrine's Arg0) and `| life'`, its life after storm_life.
-// Without arguments it checks that --storm-shrine refuses what the oracle refuses.
+// Without arguments it replays tests/storm_shrine_cases.inc (game.exe's own code, tools/emu/storm_shrine.py inc
+// 2000 1) and checks that --storm-shrine refuses what the oracle refuses.
 
 #include "../case_input.hpp"
+#include "../storm_shrine_cases.inc"
 
 #include <ai/units.hpp>
 #include <world/internal.hpp>
 
+#include <cstddef>
 #include <cstdint>
 #include <cstdio>
 #include <exception>
 #include <iostream>
-#include <limits>
+#include <iterator>
 #include <sstream>
 #include <stdexcept>
 #include <string>
@@ -69,15 +72,37 @@ int refused() {
     return 0;
 }
 
+// tests/storm_shrine_cases.inc through --storm-shrine's reader: each case's life after as game.exe's.
+int frozen() {
+    std::string text;
+    for (const auto& row : kStormShrineCases)
+        text += std::to_string(row.type) + ' ' + std::to_string(row.life) + ' ' + std::to_string(row.pct) + '\n';
+    std::istringstream input(text);
+    std::vector<std::int64_t> rows;
+    storm_cases(input, &rows);
+    int differ = 0;
+    for (std::size_t k = 0; k < rows.size(); ++k)
+        if (rows[k] != kStormShrineCases[k].after) {
+            if (++differ <= 5)
+                std::fprintf(stderr, "differ: %d %d %d: game %d, d2d %lld\n", kStormShrineCases[k].type, kStormShrineCases[k].life,
+                             kStormShrineCases[k].pct, kStormShrineCases[k].after, static_cast<long long>(rows[k]));
+        }
+    if (rows.size() != std::size(kStormShrineCases) || differ != 0)
+        throw std::runtime_error(std::to_string(differ) + " of " + std::to_string(std::size(kStormShrineCases)) + " frozen cases differ");
+    std::printf("OK: %zu frozen Storm shrine cases as game.exe's\n", rows.size());
+    return 0;
+}
+
 }  // namespace
 
 int main(int argc, char** argv) try {
-    const std::string_view mode = argc < 2 ? "--refused" : argv[1];
-    if (argc > 2 || (mode != "--refused" && mode != "--storm-shrine")) {
+    const std::string_view mode = argc < 2 ? "--frozen" : argv[1];
+    if (argc > 2 || (mode != "--frozen" && mode != "--storm-shrine")) {
         std::fprintf(stderr, "usage: test_storm_shrine [--storm-shrine < cases]\n");
         return 2;
     }
     if (mode == "--storm-shrine") return storm_cases(std::cin);
+    frozen();
     return refused();
 } catch (const std::exception& error) {
     std::fprintf(stderr, "test_storm_shrine: %s\n", error.what());

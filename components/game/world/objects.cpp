@@ -77,11 +77,16 @@ void take_fire_blast(std::int64_t& life, std::int64_t max_life, int damage, int 
     }
 }
 
-// The Storm shrine's loss (FUN_00582da0) on a player's life stat (256ths): `pct` % of its whole points.
+// The Storm shrine's loss (FUN_00582da0, 0x582ea2..0x582ed1) on a unit's life (stat 6, 256ths): `pct` % of its
+// whole points, stat 6 >> 8, the fraction of a point kept.
 void storm_life(std::int64_t& life, int pct) { life -= (life >> 8) * pct / 100 << 8; }
 
-// The same on a monster (the merc is one): `pct` % of its hit_points.
-void storm_life(Monster& unit, int pct) { unit.hit_points -= unit.hit_points * pct / 100; }
+// The same on a monster (the merc is one), on its life in 256ths: hit_points is the ceiling of it.
+void storm_life(Monster& unit, int pct) {
+    std::int64_t life = unit.life_fine();
+    storm_life(life, pct);
+    unit.set_life_fine(int(life));
+}
 
 // Operating a shrine (FUN_00583c70: its Shrines.txt effect) or a chest
 // (FUN_00585f60 / FUN_00585b90: it opens, its act's chest treasure class
