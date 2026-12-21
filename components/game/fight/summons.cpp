@@ -73,9 +73,17 @@ auto Fight::trap_shot(const d2d::rules::Skill& skill) const -> int {
 auto Fight::cast_summon(int skill, float target_x, float target_y, std::uint32_t now_ms, int item) -> bool {
         const auto* skill_row = game_data->skills.get(skill);
         if (!skill_row || dead() || actor->pmode >= 0 || !summon_skill(*skill_row)) return false;
-        if (skill_row->target_corpse && corpse_near(target_x, target_y, skill_row->srvstfunc) < 0) return false;
-        if (skill_row->srvdofunc == ServerDoFunction::kIronGolem && golem_ground_item(item) < 0) return false;   // start 20 (FUN_005c32a0)
+        const int corpse = skill_row->target_corpse ? corpse_near(target_x, target_y, skill_row->srvstfunc) : -1;
+        if (skill_row->target_corpse && corpse < 0) return false;
+        const int ground = skill_row->srvdofunc == ServerDoFunction::kIronGolem ? golem_ground_item(item) : -1;
+        if (skill_row->srvdofunc == ServerDoFunction::kIronGolem && ground < 0) return false;   // start 20 (FUN_005c32a0)
         if (ask(skill, now_ms) != skill) return false;
+        // lineofsight (FUN_0056f640), before the cost: from the target unit's spot (FUN_0056d2c0), Iron Golem's
+        // ground item or Revive's corpse, else the command's point.
+        float sight_x = target_x, sight_y = target_y;
+        if (ground >= 0) { sight_x = loot.ground[std::size_t(ground)].x; sight_y = loot.ground[std::size_t(ground)].y; }
+        else if (corpse >= 0) { sight_x = monsters[std::size_t(corpse)].unit.x; sight_y = monsters[std::size_t(corpse)].unit.y; }
+        if (!start_sight_open(*skill_row, sight_x, sight_y)) return false;
         const int lvl = cast_level(skill);
         pay(*skill_row, lvl);
         actor->swing_skill = skill;

@@ -994,8 +994,8 @@ struct Fight {
     // `any_owner`: a trap's shot, whose row names the player's skill.
     [[nodiscard]] const GameData::MissileInfo* skill_missile(const d2d::rules::Skill& skill, bool any_owner = false) const;
     [[nodiscard]] bool missile_skill(const d2d::rules::Skill& skill) const;
-    // Casting one at (tx, ty).
-    bool cast_missile(int skill, float target_x, float target_y, std::uint32_t now_ms);
+    // Casting one at (tx, ty). `sight` is the named unit's spot for the start's line test, else (tx, ty).
+    bool cast_missile(int skill, float target_x, float target_y, std::uint32_t now_ms, std::optional<std::pair<float, float>> sight = std::nullopt);
     // A skill missile of row `mi` from (x, y) toward (x + dx, y + dy) for `range` ticks (0 velocity: it stays
     // put).
     [[nodiscard]] int pierce_chance(bool for_merc) const;
@@ -1260,7 +1260,8 @@ struct Fight {
     // A breath under way (do 95, FUN_005cc4e0 re-run): a flame at its target every calc3 frames till its end.
     void pet_breath(Pet& pet, std::uint32_t now_ms);
     // Holy Shield: the holyshield state for auralencalc ticks, its aurastats (toblock dm56) on the player.
-    bool cast(int skill, std::uint32_t now_ms);
+    // `point` is the command's (the start's line test), else the player's own spot.
+    bool cast(int skill, std::uint32_t now_ms, std::optional<std::pair<float, float>> point = std::nullopt);
     // A cast's cost: a charged entry's (Hero::charge, for that skill) is a charge and no mana, else the skill's
     // mana.
     [[nodiscard]] bool from_charges(int skill) const;
@@ -1280,6 +1281,9 @@ struct Fight {
     // The client's ask before a skill goes: status 1, 2 or 4 on a skill with AttackNoMana asks again for Attack
     // (0), which goes in its place, silently.
     int ask(int skill, std::uint32_t now_ms);
+    // The server start's line test (Skills.txt lineofsight): may the skill start at that point? A refusal pays
+    // nothing and plays no mode.
+    [[nodiscard]] bool start_sight_open(const d2d::rules::Skill& skill, float target_x, float target_y) const;
     // The end of the swing skill's do: its delay (Skills.txt `delay`, frames) above 0 puts the player in
     // skilldelay till now plus it.
     void start_delay(std::uint32_t now_ms);

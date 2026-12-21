@@ -1257,7 +1257,7 @@ auto World::apply(const Command& command, std::uint32_t now_ms) -> void {
             if (fight.sound_rng(2)) class_cue("not_in_town_1", now_ms);
             else class_cue("not_in_town_2", now_ms);
         } else if (skill && self_cast(*skill)) {                                            // Holy Shield: where the player stands
-            if (fight.cast(use_skill.skill, now_ms)) { actor->player.walking = false; actor->interact_npc = -1; }
+            if (fight.cast(use_skill.skill, now_ms, std::pair{ use_skill.x, use_skill.y })) { actor->player.walking = false; actor->interact_npc = -1; }
         } else if (skill && direct && (skill->srvdofunc == ServerDoFunction::kCharge || skill->srvdofunc == ServerDoFunction::kLeapAttack)) {
             if (actor->pmode >= 0 || (skill->srvdofunc == ServerDoFunction::kLeapAttack && level->unit_blocked(use_skill.x, use_skill.y))) return;
             actor->move_x = use_skill.x; actor->move_y = use_skill.y;
@@ -1278,7 +1278,11 @@ auto World::apply(const Command& command, std::uint32_t now_ms) -> void {
         } else if (skill && !live && (fight.missile_skill(*skill) || fight.spot_skill(*skill)) && (in_moor || skill->in_town)) {
             actor->interact_npc = actor->pick_item = -1;                                   // a missile, Teleport, Corpse Explosion at the spot
             const auto facing = actor->player.facing;
-            if (fight.cast_missile(use_skill.skill, use_skill.x, use_skill.y, now_ms)) {
+            // The start's line test runs from the unit the command names (FUN_0056d2c0), not the point sent.
+            std::optional<std::pair<float, float>> sight;
+            if (target) sight = std::pair{ target->unit.x, target->unit.y };
+            else if (struck_player) sight = std::pair{ struck_player->player.x, struck_player->player.y };
+            if (fight.cast_missile(use_skill.skill, use_skill.x, use_skill.y, now_ms, sight)) {
                 if (skill->srvdofunc == ServerDoFunction::kFistOfTheHeavens) {
                     actor->attack_mon = -1;
                     if (pvp) actor->cast_player = struck_player->id;
