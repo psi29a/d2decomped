@@ -3946,6 +3946,7 @@ address	name	evidence
 0066a1a0	table_96d628_free	Frees 0x96d628. Only caller d2d_tables_unload_all (unnamed-frontier.md)
 0066a200	cube_recipe_count	Returns DAT_0096d62c. Only caller d2d_cube_cube_recipe (unnamed-frontier.md)
 0066a220	kill_record_step_noop	RET 8 only: drops the record pointer and the dying unit's MonStats id, changes nothing, EAX passes through; the guarded step the kill handler FUN_0057ccb0 calls at 0x57cd78 (drops.md:124). Verified with tools/emu/kill_record_step_noop.py
+0066a250	player_data_alloc_step_noop	RET 4 only: drops the data pointer word, changes nothing, EAX passes through; the empty final step player_data_alloc calls at 0x622047 after its +0x4c store (units.md:183). Verified with tools/emu/player_data_alloc_step_noop.py
 0066a270	stub_66a270	Returns. Only caller FUN_00619300 (unnamed-frontier.md)
 0066a280	stub_66a280	Returns. Only caller d2d_tables_unload_all (unnamed-frontier.md)
 0066a2b0	expfield_init	FieldTbls.cpp 0x3e, 0x40; verified by fieldtbls.py
