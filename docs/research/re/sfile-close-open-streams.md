@@ -28,10 +28,11 @@ destructor `FUN_004199a0` (audio-stream-dtor.md) and the Storm free `FUN_0041265
 | 0x41aa4d..0x41aa57 | `CMP EBX,EDI` / `MOV ESI,EBX` / `JNZ 0x41a9d1` / `POP EBX` | the walk step to the next link taken at the top; when it reads zero the loop ends and the saved EBX pops |
 | 0x41aa58..0x41aa74 | `MOV ECX,[EBP+0x8]` / `PUSH 0x779068` / `MOV [ECX+0x134],EDI` / `CALL [0x6cc214]` / `POP EDI` / `MOV EAX,0x1` / `POP ESI` / `POP EBP` / `RET 0x4` | the exit on both paths: the busy word clears to 0 (the caller re-arms it when a new stream opens), the lock leaves, EAX is 1 and ECX ends at a0; EDI/ESI come back as they went in and ESP lands on `machine.call`'s argument-area top |
 
-There is no SEH frame or security cookie in this function. The two callers each
-pass their handle argument through after a null gate of their own, so the exit's
-`[a0+0x134]` clear runs on a non-null record only; a null a0 would fault on the
-low page instead of answering 0.
+There is no SEH frame or security cookie in this function. `sample_close_stream`
+tests its sample and stream pointers before calling; `sfile_open_wave_stream` does
+not null-check the handle: it reads `[EDI+0x134]` before calling this routine, so
+a null handle faults there, before this function runs. A null a0 passed directly
+would fault on the low page at the exit clear `[a0+0x134]` instead of answering 0.
 
 ## What the oracle covers
 
