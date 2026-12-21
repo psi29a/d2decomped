@@ -163,8 +163,12 @@ void layout_npc_menu(const Scene& scene, NpcMenuState& menu, int screen_x, int s
 void layout_npc_menu_touch(const Scene& scene, NpcMenuState& menu) {
     menu.box_height = 0;
     int text_width = 0;
+    const float margin = 10.f + touch::safe_inset.bottom;
+    const int max_height = std::max(44, int(touch::viewport_height - margin - touch::safe_inset.top - 10.f));
+    // A thumb's 44 a line, less where they wouldn't all fit.
+    const int row_height = std::min(44, (max_height - 20) / std::max(int(menu.lines.size()), 1));
     for (auto& line : menu.lines) {
-        line.height = std::max(line.height, 44);
+        line.height = std::max(line.height, row_height);
         line.width = scene.font.measure(line.text);
         text_width = std::max(text_width, line.width);
         menu.box_height += line.height;
@@ -172,11 +176,9 @@ void layout_npc_menu_touch(const Scene& scene, NpcMenuState& menu) {
     menu.box_width = std::max(text_width + 40, 300);
     menu.box_height += 20;
     for (auto& line : menu.lines) line.x = line.width < menu.box_width ? (menu.box_width - line.width + 1) / 2 : 0;
-    const float margin = 10.f + touch::safe_inset.bottom;
-    const int max_height = std::max(44, int(600.f - margin - touch::safe_inset.top - 10.f));
     if (menu.box_height > max_height) menu.box_height = max_height;
-    menu.y = int(600.f - margin - float(menu.box_height));
-    const float usable = 800.f - touch::safe_inset.left - touch::safe_inset.right;
+    menu.y = int(touch::viewport_height - margin - float(menu.box_height));
+    const float usable = touch::band_width - touch::safe_inset.left - touch::safe_inset.right;
     menu.x = int(touch::safe_inset.left + (usable - float(menu.box_width)) * .5f);
     if (menu.x < int(touch::safe_inset.left) + 8) menu.x = int(touch::safe_inset.left) + 8;
 }
@@ -226,7 +228,7 @@ void draw_speech(std::vector<std::uint8_t>& framebuffer, const Scene& scene, con
     if (speech.npc < 0) return;
     const auto& pal = scene.act_pal.entries().empty() ? scene.pal : scene.act_pal;
     constexpr int kBoxW = 0x145;
-    const int box_x = touch_layout ? int(touch::safe_inset.left + (800.f - touch::safe_inset.left - touch::safe_inset.right - kBoxW) * .5f)
+    const int box_x = touch_layout ? int(touch::safe_inset.left + (touch::band_width - touch::safe_inset.left - touch::safe_inset.right - kBoxW) * .5f)
                                   : (ui_width() - kBoxW) / 2;
     const int line_count = int(speech.lines.size());
     const int box_h = touch_layout ? touch_speech_box_height(line_count, touch::safe_inset.top, touch::safe_inset.bottom) : 0x7a;

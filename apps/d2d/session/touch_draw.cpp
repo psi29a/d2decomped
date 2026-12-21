@@ -364,8 +364,11 @@ void ClientSession::draw_touch(std::vector<std::uint8_t>& framebuffer) {
                 button(touch::translate_legacy_box(touch::kBindingPrevious), "Prev", false, true);
                 button(touch::translate_legacy_box(touch::kBindingNext), "Next", false, true);
             }
+            // Under the two buttons, or over them where the screen ends there.
+            const int under = int(touch::kBindingPrevious.y + touch::kBindingPrevious.height) + 14;
+            const int page_y = under + 20 <= ui_height() ? under : int(touch::kBindingPrevious.y) - 18;
             const std::string page_label = std::to_string(touch_binding.page + 1) + "/" + std::to_string(pages);
-            font.draw(framebuffer, screen_w, std::uint32_t(ui_height()), palette, int(touch::to_viewport_x(322.f)) - font.measure(page_label) / 2, 474, page_label);
+            font.draw(framebuffer, screen_w, std::uint32_t(ui_height()), palette, int(touch::to_viewport_x(322.f)) - font.measure(page_label) / 2, page_y, page_label);
         }
         button(chrome.page, touch_input.alternate ? "II" : "I", false, true);
         font.draw(framebuffer, screen_w, std::uint32_t(ui_height()), palette, int(touch::to_viewport_x(280.f)), 90, touch_feedback);
@@ -408,12 +411,12 @@ void ClientSession::draw_touch(std::vector<std::uint8_t>& framebuffer) {
         }
         font.draw(framebuffer, screen_w, std::uint32_t(ui_height()), palette, int(touch::to_viewport_x(12.f)), 118, "Skills . Done closes");
         if (touch_learn_skill >= 0) {
-            button(touch::translate_legacy_box(touch::kTreeLearnConfirm), "Confirm");
-            button(touch::translate_legacy_box(touch::kTreeLearnCancel), "Cancel");
-            font.draw(framebuffer, screen_w, std::uint32_t(ui_height()), palette, int(touch::to_viewport_x(16.f)), 472, "Learn this skill?");
+            button(touch::translate_legacy_box(touch::tree_learn_confirm()), "Confirm");
+            button(touch::translate_legacy_box(touch::tree_learn_cancel()), "Cancel");
+            font.draw(framebuffer, screen_w, std::uint32_t(ui_height()), palette, int(touch::to_viewport_x(16.f)), int(touch::tree_learn_confirm().y) - 18, "Learn this skill?");
         }
         if (touch_selected >= 0) {
-            button(touch::translate_legacy_box(touch::kTreeAssign), "Assign to touch button");
+            button(touch::translate_legacy_box(touch::tree_assign()), "Assign to touch button");
         }
         draw_feedback();
         return;
@@ -442,7 +445,7 @@ void ClientSession::draw_touch(std::vector<std::uint8_t>& framebuffer) {
                     pixel[2] = inside ? 151 : 116;
                 }
         }
-        font.draw(framebuffer, screen_w, std::uint32_t(ui_height()), palette, screen_w / 2 - font.measure(hint) / 2, 500, hint);
+        font.draw(framebuffer, screen_w, std::uint32_t(ui_height()), palette, screen_w / 2 - font.measure(hint) / 2, panel_at_y(440), hint);
         if (touch_hides_classic_hud()) {
             if (store.npc < 0) draw_left_chips();
             glyph_button(chrome.map, touch::Glyph::Map, "Map", automap.open);

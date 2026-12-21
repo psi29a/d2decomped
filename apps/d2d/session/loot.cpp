@@ -97,8 +97,9 @@ void ClientSession::draw_loot(std::vector<std::uint8_t>& framebuffer) {
         box.x += float((width - ui_width()) / 2);
         rect(int(box.x + box.width - 70.f), int(box.y - 48.f), 70, 44, false);
         font.draw(framebuffer, width, height, palette, int(box.x + box.width - 64.f), int(box.y - 34.f), "Close");
-        if (loot_chooser.choices.size() > 6) font.draw(framebuffer, width, height, palette, int(box.x), int(box.y - 28.f), "Swipe to scroll");
-        for (int row = 0; row < 6; ++row) {
+        const int rows = LootChooser::list_rows();
+        if (int(loot_chooser.choices.size()) > rows) font.draw(framebuffer, width, height, palette, int(box.x), int(box.y - 28.f), "Swipe to scroll");
+        for (int row = 0; row < rows; ++row) {
             const auto index = loot_chooser.scroll + std::size_t(row);
             if (index >= loot_chooser.choices.size()) break;
             const int y = int(box.y) + row * 48;
@@ -120,7 +121,7 @@ void ClientSession::draw_loot(std::vector<std::uint8_t>& framebuffer) {
         const bool selected = int(sector) == radial.selected_sector();
         rect(x, y, 28, 28, selected);
         font.draw(framebuffer, width, height, palette, x + 9, y + 7, std::to_string(sector + 1));
-        const int row_x = width / 2 - 5, row_y = 100 + int(sector) * 48;
+        const int row_x = width / 2 - 5, row_y = std::min(100, (height - int(loot_radial::kSectorsPerPage) * 48) / 2) + int(sector) * 48;
         rect(row_x, row_y, 320, 46, selected);
         font.draw(framebuffer, width, height, palette, row_x + 5, row_y + 7, std::to_string(sector + 1));
         label(loot_chooser.choices[radial.page() * loot_radial::kSectorsPerPage + sector], row_x + 24, row_y + 5, 288);

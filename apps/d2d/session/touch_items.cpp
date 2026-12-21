@@ -64,7 +64,7 @@ void ClientSession::draw_touch_trade_hint(std::vector<std::uint8_t>& framebuffer
     const std::string_view hint = identify_with >= 0 ? "Tap an unidentified item . Back cancels"
         : dropping ? (inside ? (touch_stock.tab >= 0 ? "Release to buy" : "Release to sell") : "Drag into the highlighted grid")
         : std::string_view(touch_item_hint);
-    font.draw(framebuffer, screen_width, std::uint32_t(ui_height()), palette, screen_width / 2 - font.measure(hint) / 2, 500, hint);
+    font.draw(framebuffer, screen_width, std::uint32_t(ui_height()), palette, screen_width / 2 - font.measure(hint) / 2, panel_at_y(440), hint);
 }
 void ClientSession::close_touch_item() {
     touch_item_finger = -1; touch_item = touch_sell_vendor = touch_sell_tab = -1; touch_stock = {};

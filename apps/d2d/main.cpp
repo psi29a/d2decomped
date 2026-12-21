@@ -538,6 +538,8 @@ inline void pace_frame(std::uint64_t frame_start_ns, FrameBudget budget) {
 // stay as wide as the UI, so insets are only within it.
 void apply_safe_inset(const Window& win) {
     touch::viewport_width = float(std::max(win.view_w, win.ui_w));
+    touch::band_width = float(win.ui_w);
+    touch::viewport_height = float(win.view_h);
 #if SDL_VERSION_ATLEAST(3, 2, 0)   // SDL_GetWindowSafeArea and SDL_RenderCoordinatesFromWindow: since 3.2.0
     SDL_Rect area{};
     float left = 0, top = 0, right = 0, bottom = 0;

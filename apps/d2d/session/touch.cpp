@@ -713,16 +713,16 @@ bool ClientSession::touch_event(std::int64_t finger, touch::Phase phase, float x
                 touch_selected = skillpad::kEmpty;
                 touch_pointer = {};
             };
-            if (phase == touch::Phase::Down && touch_learn_skill >= 0 && touch::kTreeLearnConfirm.contains(x, y)) {
+            if (phase == touch::Phase::Down && touch_learn_skill >= 0 && touch::tree_learn_confirm().contains(x, y)) {
                 send(cmd::SkillPoint{ touch_learn_skill });
                 clear_tree_preview();
                 return true;
             }
-            if (phase == touch::Phase::Down && touch::kTreeLearnCancel.contains(x, y)) {
+            if (phase == touch::Phase::Down && touch::tree_learn_cancel().contains(x, y)) {
                 clear_tree_preview();
                 return true;
             }
-            if (phase == touch::Phase::Down && touch::kTreeAssign.contains(x, y) && touch_selected >= 0) {
+            if (phase == touch::Phase::Down && touch::tree_assign().contains(x, y) && touch_selected >= 0) {
                 touch_play_ui_click(touch::UiClick::TreeAssign);
                 touch_assign = touch_selected; touch_feedback.clear(); touch_assignment_from_tree = true; tree_open = false;
                 clear_tree_preview();

@@ -347,7 +347,7 @@ void render_ingame(std::vector<std::uint8_t>& framebuffer,
             OverheadRect box = speech_slot(ui_width());
             if (hud.touch_compact) {
                 const int box_h = touch_speech_box_height(int(speech->lines.size()), touch::safe_inset.top, touch::safe_inset.bottom);
-                const int box_x = int(touch::safe_inset.left + (800.f - touch::safe_inset.left - touch::safe_inset.right - 0x145) * .5f);
+                const int box_x = int(touch::safe_inset.left + (touch::band_width - touch::safe_inset.left - touch::safe_inset.right - 0x145) * .5f);
                 const int top = touch_speech_box_top(box_h, touch::safe_inset.top, touch::safe_inset.bottom);
                 box = { box_x, top - 5, box_x + 0x145, top - 5 + box_h };
             }
@@ -608,7 +608,7 @@ void render_ingame(std::vector<std::uint8_t>& framebuffer,
         auto draw_store_panel = [&] {
             if (store && store->npc >= 0)
             {
-                const int store_x = hud.touch_store_right ? touch::kTouchStorePanelX : panel_dx();
+                const int store_x = hud.touch_store_right ? panel_at_x(0x140) : panel_dx();
                 draw_store(framebuffer, scene, *store, mouse_x, mouse_y, hover_wearer, inventory, store_x);
                 if (hud_stats) draw_gold(framebuffer, scene, *hud_stats, true);
             }

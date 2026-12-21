@@ -199,8 +199,8 @@ int main() try {
     assert(deliberate_double_tap(10.f, 10.f, 12.f, 11.f, 1000, 1250));
     assert(!deliberate_double_tap(10.f, 10.f, 12.f, 11.f, 1000, 1000 + kMoveDoubleTapMs + 1));
     assert(!deliberate_double_tap(10.f, 10.f, 10.f + kMoveTapSlop + 4.f, 10.f, 1000, 1200));
-    assert(kTreeLearnConfirm.contains(20.f, 500.f) && kTreeLearnCancel.contains(140.f, 500.f));
-    assert(!kTreeLearnConfirm.contains(140.f, 500.f));
+    assert(tree_learn_confirm().contains(20.f, 500.f) && tree_learn_cancel().contains(140.f, 500.f));
+    assert(!tree_learn_confirm().contains(140.f, 500.f));
     assert(tree_preview_chrome_hit(20.f, 500.f, true, false));
     assert(tree_preview_chrome_hit(140.f, 500.f, true, false));
     assert(tree_preview_chrome_hit(20.f, 560.f, false, true));
