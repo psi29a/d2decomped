@@ -46,14 +46,16 @@ namespace d2d::game {
 // A summoning skill d2d builds (the do spawns the `summon` row through
 // FUN_0056d940): Clay / Blood / Iron / Fire Golem (56, 57), Raise
 // Skeleton and Skeletal Mage (31, from a corpse), Valkyrie (16), the
-// Druid's Raven (114), Spirit Wolf, Fenris and Grizzly (119).
+// Druid's Raven (114), the spirits, wolves and Grizzly (119). Do 119
+// (FUN_005c7390) takes any skill whose pettype (Skills +0xbe) is a
+// PetType row: 0 or more and under the row count (+0xbf0).
 auto Fight::summon_skill(const d2d::rules::Skill& skill) const -> bool {
         if (skill.srvdofunc == ServerDoFunction::kRevive) return true;                  // Revive: the corpse's own monster
         return !skill.summon.empty() && game_data->monsters.row(skill.summon) >= 0
             && (skill.srvdofunc == ServerDoFunction::kGolem || skill.srvdofunc == ServerDoFunction::kIronGolem || skill.srvdofunc == ServerDoFunction::kRaiseSkeleton || skill.srvdofunc == ServerDoFunction::kValkyrie || skill.srvdofunc == ServerDoFunction::kRaven
                 || skill.srvdofunc == ServerDoFunction::kHydra || skill.srvdofunc == ServerDoFunction::kDecoy || skill.srvdofunc == ServerDoFunction::kMirrorImage || skill.srvdofunc == ServerDoFunction::kBoneWall || skill.srvdofunc == ServerDoFunction::kBonePrison
                 || skill.srvdofunc == ServerDoFunction::kVine
-                || (skill.srvdofunc == ServerDoFunction::kDruidSummon && (skill.pettype == "spiritwolf" || skill.pettype == "fenris" || skill.pettype == "grizzly" || skill.pettype == "totem"))
+                || (skill.srvdofunc == ServerDoFunction::kDruidSummon && game_data->pet_type(skill.pettype) != nullptr)
                 || (skill.srvdofunc == ServerDoFunction::kTrap && trap_shot(skill) >= 0));
     }
 

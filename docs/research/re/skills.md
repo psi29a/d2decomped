@@ -1580,6 +1580,12 @@ hooked: `tools/emu/skills_combat_helpers.py`. No d2d comparison.
   its owner.
   Hydra's three (hydra1..3) stand a subtile apart round the target
   (FUN_005ca910: 0x6e312c / 0x6e3120).
+- **Do 119's gate** (FUN_005c7390, and 114's FUN_005c6910 alike): the
+  skill row, `FUN_0056e620`, then the pettype byte (+0xbe) 0 or more and
+  under the PetType row count (tables +0xbf0); its name isn't read, so any
+  PetType row summons. d2d: `Fight::summon_skill` (`GameData::pet_type`),
+  `test_druid_summon_pettype`; 114's check isn't made (1.14d's one 114
+  summon, Raven, has its row).
 - **FUN_005c49e0**(game, owner; pet, forced, bonus): the pet's level
   (stat 12) = a forced level above 0 as it is, else min(max(owner's × 3 /
   4 + bonus, 1), owner's level). Raise, the golems, the Decoy and the
