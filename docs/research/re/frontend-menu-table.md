@@ -214,6 +214,42 @@ the label at that point: colour 0, not centred again (0), draw mode 4.
 Each glyph's frame is placed with its bottom row on the baseline
 (`FUN_004f64b0`, the renderer's slot `+0x88`, DirectDraw `FUN_005120a0`).
 
+### The label drawing helper, `FUN_00502360` (`label_text_draw`)
+
+58 bytes, read from the local Ghidra disassembly on 2026-12-21 and pinned by
+`tools/emu/label_text_draw.py`:
+
+```
+00502360  PUSH EBP / MOV EBP,ESP / PUSH EBX
+00502364  MOV  EBX,[EBP + 0x10]         ; the third stack word
+00502368  XOR  EAX,EAX
+0050236a  TEST EBX,EBX
+00502371  JZ   0x0050237d               ; zero: nothing is measured
+00502373  MOV  EAX,ESI                  ; ECX, the wide text
+00502375  CALL 0x00501840               ; text_width_widest_line
+0050237a  ADD  EAX,0x8
+0050237d  MOV  ECX,[EBP + 0x14]         ; the fourth stack word
+00502380  MOV  EDX,[EBP + 0x8]          ; y
+00502383  PUSH ECX / PUSH EBX / PUSH EAX / PUSH EDX
+00502386  MOV  EAX,[EBP + 0xc]          ; the colour
+0050238a  MOV  ECX,EDI                  ; EDX, the x coordinate
+0050238c  MOV  EDX,ESI                  ; the text
+0050238e  CALL 0x00501c30
+00502397  RET 0x10
+```
+
+So the helper takes ECX a wide text, EDX an x coordinate and four stack words
+(`RET 0x10`). A nonzero third stack word makes it measure the text with
+`text_width_widest_line` and add 8 to that width; a zero one stages 0. It then
+calls `FUN_00501c30` with EAX the colour, ECX the x coordinate, EDX the text and
+the stack words y, the staged width, the centre word and the draw mode, and
+returns whatever that call answers. Both call sites in `FUN_00500c50` push the
+mode 4 and the centre word 0, which is the "not centred again" the paragraph
+above records.
+
+Callers (XrefsTo, measured 2026-12-21): two sites in `FUN_00500c50`, at
+`0x500d7e` for the second line and `0x500d94` for the label itself.
+
 The slot hands the mode to `FUN_00511d70` (`0x512113`), which picks the
 blend table from `DAT_007c9150`: mode 0 → `[2]`, 1 → `[1]`, 2 → `[0]`,
 3 → `[0x41]`, 4 → `[0x42]`, 6 → `[0x43]`, and 5 none. `FUN_004fb010`
