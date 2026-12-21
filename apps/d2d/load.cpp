@@ -189,7 +189,7 @@ void load_ui_sprites(Scene& scene, const d2d::mpq::Stack& mpqs) {
     if (auto bytes = mpqs.try_read(R"(data\global\monsters\RandTransforms.dat)"))
         scene.rand_transforms.assign(reinterpret_cast<const std::uint8_t*>(bytes->data()), reinterpret_cast<const std::uint8_t*>(bytes->data()) + bytes->size());
     sprite(R"(data\global\ui\PANEL\buysell.dc6)", scene.store_panel);
-    sprite(R"(data\global\ui\PANEL\buyselltabs.dc6)", scene.store_tabs);
+    sprite(R"(data\global\ui\PANEL\buyselltabs.dc6)", scene.store_tabs);   // with miniconvert and invchar6Tab (FUN_00489220)
     sprite(R"(data\global\ui\PANEL\buysellbtn.dc6)", scene.store_buttons);
     sprite(R"(data\global\ui\PANEL\goldcoinbtn.dc6)", scene.gold_coin);
     sprite(R"(data\global\ui\PANEL\gemsocket.dc6)", scene.gem_socket);
