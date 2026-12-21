@@ -333,7 +333,7 @@ auto Fight::boss_events(std::span<Foe> foes, std::uint32_t now_ms) -> void {
 // near list, and FUN_0065a710 lets every room of that list through
 // (bugs.md #23). A unit in none of those rooms is missed, however close.
 // FUN_0065ac70 walks each room's unit list from its head (room +0x74, next
-// at +0xe8). FUN_0064c2c0 inserts at the head, so each room's draws run
+// at +0xe8). FUN_0064c2c0 inserts at the head (FUN_00619f60), so each room's draws run
 // newest first. monsters is oldest first.
 // Radament's radamentdeath at his spot is drawn too: its client do 32 (missile_flight.hpp) lays the
 // Hands of God; Mephisto's mephistodeathcontrol on him (FUN_005dfdb0), its client do 26 the fire wall
@@ -623,6 +623,9 @@ auto Fight::kill_events(const Monster& monster, KillRecord record, std::uint32_t
 // player its owner (FUN_0058f030: no PetType list node), alignment 2, its
 // think 25 frames on, MonUMod 21 with event 7 1500 frames on; the corpse
 // used (state 0xad). States 96 (revive) and 118 on it are their looks.
+// ponytail: FUN_005c07a0 sets the new unit's +0xc4 bit 31 (0x5c0900) and
+// redoes its width (FUN_00649ca0 -> FUN_00648580), so it takes a pet's
+// pattern (1 -> 3, 2 -> 4, bit 0x2000: UnitShape::owned); d2d's keeps make_monster's.
 auto Fight::reanimate_rise(std::uint32_t now_ms, const Crowd& crowd) -> void {
         for (auto& corpse : monsters) {
             if (corpse.reanimate_row < 0 || corpse.mode != "DD") continue;

@@ -204,7 +204,9 @@ auto ClientSession::critter_tick(std::uint32_t frame_ms) -> void {
         // FUN_004aff60, command 1: the walk's path (FUN_004804a0 -> FUN_00649970,
         // rules::critter_path; steps +0x91: 0xe, a bird's 0x4d), to a spot in its
         // room or one near it (FUN_00463740; the camp keeps no rooms: its level).
-        // No path: neutral (LAB_004b0d33), the wait unset.
+        // No path: neutral (LAB_004b0d33), the wait unset. The critter's step
+        // makers (FUN_0046c770, FUN_0046c7d0, FUN_0046c960) hand that command
+        // its path's own type and steps (FUN_00648e30, FUN_00648ea0).
         auto walk_to = [&](Critter& critter, float x, float y, int after) {
             const int from_x = int(std::floor(critter.x * 5)), from_y = int(std::floor(critter.y * 5));
             const int to_x = int(std::floor(x * 5)), to_y = int(std::floor(y * 5));

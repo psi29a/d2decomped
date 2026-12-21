@@ -34,6 +34,7 @@ struct UnitShape {
         if (pattern == 1 || pattern == 2) out.pattern = std::uint8_t(pattern + 2);
         return out;
     }
+    // The mask is MonStats' (FUN_00649d00 -> FUN_00648480: +0xd bit 0x40 flying, else +0xc bit 8 opendoors).
     static UnitShape monster(int size, bool town_unit, bool flying, bool open_doors) {
         const int pattern = size == 0 ? 0 : size == 3 ? 2 : 1;
         const UnitShape shape{ std::uint8_t(pattern), std::uint8_t(size), std::uint16_t(flying ? 0x1804 : open_doors ? 0x3401 : 0x3c01) };

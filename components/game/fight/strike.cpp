@@ -2093,6 +2093,7 @@ auto Fight::spot(const d2d::rules::Skill& skill, std::uint32_t now_ms, const Cas
                 };
                 if (skill.srvdofunc == ServerDoFunction::kDragonFlight) {
                     // The flight goes to the target while it exists (FUN_00553490 drops only a freed unit), a corpse too.
+                    // FUN_00553490 re-finds the path's target (FUN_00648bf0) by its type and id (FUN_00648bb0).
                     const int there = actor->attack_mon >= 0 && !monsters[std::size_t(actor->attack_mon)].gone ? actor->attack_mon : -1;
                     if (there < 0) break;
                     if (!(flight_part & 1)) { if (tgt >= 0) dragon_kick(); break; }

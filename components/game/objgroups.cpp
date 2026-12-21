@@ -1273,7 +1273,9 @@ struct ObjectRooms {
         presetting = false;
     }
 
-    // FUN_00552560: whether the room gets groups, counting it.
+    // FUN_00552560: whether the room gets groups, counting it. Its room2 reads: flags 0x30000 refuse
+    // (FUN_0061a210 -> FUN_0066bb60); 0x800000 gives level 0, which refuses (FUN_0061a1f0 -> FUN_0066bb20);
+    // the count is the level's rooms without 0x800000 (FUN_0061abf0 -> FUN_00642be0).
     bool open(std::size_t room_at, int room_themes) {
         const auto flags = level.room_flags[room_at];
         if ((flags & 0x30000) || (flags & 0x800000) || (room_at < level.road_rooms.size() && level.road_rooms[room_at])) return false;   // FUN_0066ba90: a plain room on a path (FUN_0067d7a0, +0x54 & 0x80)
@@ -1361,7 +1363,8 @@ ObjectRooms& rooms_of(const GameData& game_data, Spawning& spawning, const Level
     std::uint32_t warped = 0;
     for (const auto& warp : level.warps) if (warp.slot >= 0 && warp.slot < 8) warped |= 0x10u << warp.slot;
     slots &= ~shared | warped;
-    // LAB_00642480: the centres of rooms with a warp slot's wall (a walk-through exit has no warp).
+    // LAB_00642480: the centres of rooms with a warp slot's wall (a walk-through exit has no warp):
+    // the level's +0x1e0 / +0x204 list FUN_0054db50 reads through FUN_0061ac10 -> FUN_00642380.
     for (std::size_t i = 0; i < level.rooms.size(); ++i)
         if (level.room_flags[i] & slots) pop.ways.push_back({ (level.rooms[i].x + level.rooms[i].width / 2) * 5, (level.rooms[i].y + level.rooms[i].height / 2) * 5 });
     auto centre = [&](int tile_x, int tile_y) {                                                    // the centre of the room holding a tile
@@ -1376,7 +1379,7 @@ ObjectRooms& rooms_of(const GameData& game_data, Spawning& spawning, const Level
             centre(unit.x / 5, unit.y / 5);
             if (!position) pop.ways.push_back({ unit.x / 5 * 5, unit.y / 5 * 5 });   // the type 0xb tile FUN_0054db50 tests: a Position level's is its own, below
         }
-    // FUN_0066b2b0 (type 0xb): with neither a waypoint room nor a warp room,
+    // FUN_0066b2b0 (type 0xb, FUN_0054db50 -> FUN_00619e50): with neither a waypoint room nor a warp room,
     // the start spot is the centre of the room holding the level's middle less 2.
     // No room there adds none: game.exe's random room (FUN_0066ae70) is never reached (stubs.md).
     // A Levels Position level (Tristram) takes its type 0xb tile instead (FUN_0066ac40):

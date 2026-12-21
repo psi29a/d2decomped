@@ -34,7 +34,8 @@ constexpr std::uint32_t kGameFrameMs = 40;        // FUN_0044c790's client game 
 // tile's own orientation (a lower wall past 15) and its flag 8.
 struct ListTile { int x, y, slot, orientation, main, sub, room_orientation; bool hidden; };
 
-// The room's two lists in their order: a generated level's from
+// The room's two lists in their order (FUN_00458f40: its floors, FUN_00619660, then its
+// walls, FUN_006196a0): a generated level's from
 // Level::room_tiles (shown()'s picks), a preset level's from preset_rooms
 // (its DS1 words: style, sequence, the layer's index at bit 18).
 std::array<std::vector<ListTile>, 2> room_lists(const GameData& game_data, const Level& level, int room, AutomapReveal& reveal) {

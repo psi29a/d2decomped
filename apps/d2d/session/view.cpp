@@ -771,6 +771,8 @@ auto ClientSession::warp_under_cursor(int hover_x, int hover_y, float view_x, fl
 
 // A warp's name and where it's drawn (rules::warp_label_string / warp_label_spot): the text empty past
 // kWarpLabelRange (FUN_006416d0). The pad's aimed warp gets the same label the cursor's does.
+// The name is the level it leads to (FUN_00454f30 -> FUN_0061a1d0 -> FUN_0066bac0: the room's
+// warp link of the warp's class, that level's id).
 auto ClientSession::warp_label_of(int warp_index, float view_x, float view_y) const -> WarpLabel {
     WarpLabel label;
     if (!level || !scene || warp_index < 0 || std::size_t(warp_index) >= level->warps.size()) return label;

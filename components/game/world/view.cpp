@@ -198,8 +198,9 @@ auto World::view() const -> View {
             // The client's rooms: the near list of the player's room (unit
             // +0x1b4, d2d_act5_rooms_near). As the player changes rooms,
             // FUN_00537b50 sends the units of each room new to it
-            // (FUN_0053a8e0: 0x07, then FUN_00571f90 per unit in its list) and
-            // hides each room that left it (FUN_0053a9b0), so a client has a
+            // (FUN_0053a8e0: 0x07, the client into the room's set, FUN_0061a660,
+            // then FUN_00571f90 per unit in its list) and hides each room that
+            // left it (FUN_0053a9b0, the client out of it, FUN_0061a700), so a client has a
             // monster exactly while it stands in one of those rooms. A level
             // with no rooms (a test's) shows them all. A room is any of the
             // act's (FUN_005545c0), so a chaser that came over an outdoor edge

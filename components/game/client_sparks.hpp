@@ -14,7 +14,8 @@
 // bolt's first step, at the caster. The callback FUN_004cc870 sets each up:
 // motion z rand(CltParam2) - CltParam2 / 2 (the child row's +0x5c,
 // lightninghit's 16 "Z Range"; 0 when that's under 1; FUN_004da1d0), the
-// parent's direction (FUN_006487f0 -> FUN_006488a0) and its frame
+// parent's direction (FUN_006487f0 -> FUN_006488a0, held there: FUN_00649030
+// with 0 sets path flag 0x40) and its frame
 // rand(AnimLen) (+0x178) << 8 into +0x44. It lives its row's Range in frames
 // (FUN_004d30c0 counts it down). FUN_0045c3e0 is rules::Rng's roll.
 

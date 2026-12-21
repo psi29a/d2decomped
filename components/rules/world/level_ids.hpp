@@ -16,7 +16,8 @@ inline constexpr int kKurastDocks = 75;
 inline constexpr int kPandemoniumFortress = 103;
 inline constexpr int kHarrogath = 109;
 
-// The towns by act: each act's levels follow its town's Id.
+// The towns by act: each act's levels follow its town's Id. game.exe's table at 0x6e7d1c, read by
+// act through FUN_0061ab70 (fatal 0x59a past act 4).
 inline constexpr std::array kActTowns{ kRogueEncampment, kLutGholein, kKurastDocks, kPandemoniumFortress, kHarrogath };
 
 // The towns FUN_00668100 gives the automap's miniature (0x28, 0x67, 0x6d)
@@ -27,6 +28,7 @@ inline constexpr std::array kMiniatureTowns{ kLutGholein, kPandemoniumFortress, 
 constexpr int act_of(int level_id) {
     return std::max(0, int(std::ranges::upper_bound(kActTowns, level_id) - kActTowns.begin()) - 1);
 }
+// FUN_006426a0's switch (levels 1, 0x28, 0x4b, 0x67, 0x6d); FUN_0061aaf0 calls it on a level id.
 constexpr bool is_town(int level_id) { return std::ranges::contains(kActTowns, level_id); }
 static_assert(act_of(0) == 0 && act_of(39) == 0 && act_of(40) == 1 && act_of(74) == 1 && act_of(75) == 2 && act_of(102) == 2 && act_of(103) == 3 && act_of(108) == 3 && act_of(109) == 4 && act_of(136) == 4);
 

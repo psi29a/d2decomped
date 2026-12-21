@@ -457,7 +457,7 @@ int chase_check(bool target, int distance, int stop, bool mover, int moved_x, in
     const bool ran_out = idx >= count && !at_end;
     if (target && distance <= stop) return 0;
     if (target ? !((mover && (std::abs(moved_x) > 5 || std::abs(moved_y) > 5)) || ran_out) : !ran_out) return 1;
-    if (budget == 0) return 0;
+    if (budget == 0) return 0;   // a monster's +0x94 (FUN_00650350 -> FUN_00649120)
     budget = std::max(budget - idx, 0);
     return 2;
 }

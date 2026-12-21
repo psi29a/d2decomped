@@ -759,12 +759,14 @@ std::vector<std::pair<const Level*, std::size_t>> player_moved(const GameData& g
         populate(game_data, spawning, level, std::size_t(room));
         note(&level, from);
     }
-    // FUN_0061b6f0 → FUN_0061b390: each room of the near list not yet in
+    // FUN_0061b6f0 → FUN_0061b390 (from FUN_00537b50 -> FUN_0061a110, the
+    // player's new room): each room of the near list not yet in
     // play gets its room1 (FUN_0061b2d0), made at the head of the act's
     // room list; the next tick populates the list's new rooms from the
-    // head (FUN_0052d160), newest first.
+    // head (FUN_0052d160, from FUN_0061a180's list head), newest first.
     // FUN_0052d240 may have released a populated room1. Its population bit
-    // stays set, so bring_up re-lays the room without rolling presets again.
+    // stays set, so bring_up re-lays the room without rolling presets again
+    // (room2 also hands its preset list out once: FUN_00619fd0 -> FUN_0066bfa0, bit 0x4000000).
     std::vector<NearRoom> fresh;
     for (const auto& near_room : near_list(game_data, level, room)) {
         auto& state = spawning.levels[near_room.level];
@@ -869,6 +871,14 @@ void step_client_ring(const GameData& game_data, Spawning& spawning, std::span<c
     }
 }
 
+// FUN_0052d240: each act's room1 list from its head (FUN_0061a180, next +0x7c), each room aged
+// (FUN_0061a790: held while some client sees it, room1 +0x78), and one past 10 sweeps freed
+// (FUN_0061a910).
+// ponytail: FUN_0052d240 frees it only when FUN_0061a3f0 -> FUN_0061ba30 agrees, which d2d
+// doesn't ask: a room2 pinned by flag 0x400000 stays (FUN_0061aed0(room, 0) -> FUN_0061bac0 sets
+// it, (room, 1) clears it, as FUN_00535430 does at each end of a closing town portal pair; its
+// 22 callers are portal and quest objects), a room2 must be past status 1, and in a town
+// (FUN_006426a0) or the Arreat Summit (0x78) every room of the level must be past status 1.
 std::vector<std::pair<const Level*, std::size_t>> sweep_idle_rooms(const GameData& game_data, Spawning& spawning,
                                                                     std::span<const RoomPosition> players) {
     std::vector<std::pair<const Level*, std::size_t>> released;
@@ -1417,6 +1427,9 @@ const d2d::dt1::Tile* next_door_pick(const Level& level, const d2d::drlg::Placed
     return nullptr;
 }
 
+// game.exe hangs each room's grid record on its room1 (+0x20: FUN_0064c900 sets it with
+// FUN_0061a040, the collision code reads it with FUN_0061a010); d2d's rooms write into the
+// level's one walk grid, a room's part of it being its rect.
 // FUN_0064c900: each room's grid takes, as it comes up (BuiltRoom::step),
 // the tiles of the near rooms already up, clipped to its rect (FUN_0064c790,
 // FUN_00619df0): a tile past its owner's rect (a maze room's shared edge)

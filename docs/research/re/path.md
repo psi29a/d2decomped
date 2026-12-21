@@ -102,6 +102,77 @@ In address order. "get"/"set" is the whole behaviour unless noted.
 | `FUN_00649ca0` | `UpdateCollisionWidth(unit)`: with a path, a unit in a room has its collision removed (`FUN_00649560(unit, 1)`), the width set to `FUN_00648580(unit, size)`, then added back (`FUN_00649400`); without a room only the width is set. No path does nothing |
 | `FUN_00649ef0` | `(path, x, y, snap)`, stdcall (`RET 0x10`); a null path does nothing. The 64-step aim (`FUN_0064fe10` → `FUN_0064fc60`) from the path's 16.16 place (+0, +4) at the subtile's centre (`(x << 16) + 0x8000`); a non-zero `snap` stores it at +0x64 and +0x65, zero hands it to `FUN_006485f0` (a player's or monster's path: goal and step only, turned by `FUN_00648640` each client frame). The client's MonsterMessage (`FUN_004aff60`) faces a mode at a unit through FaceTarget (`FUN_00465bf0`, EDX 0: commands 5, 0xa, 0xd, 0xf, 0x10, 0x1b, 0x1d, skipped when `FUN_00463860` gives 0xe7; and 0x12) and at a point through `FUN_00621c00` (4, 0xb, 0xc, 0xe, 0x11, 0x1a, 0x1c; skipped for (0, 0) or its own subtile), so a monster turns to an attack or cast a step a frame (`DAT_006da4d8`: command → mode). d2d: `turn_to` (ai.cpp) at those sites, NPC specials' `FUN_00648820` facing through `Facing::aim`; `tools/emu/face_turn.py` (`--mutation-check` 5 ways) → `tests/face_turn_cases.inc`, `test_face_turn`. A player's skill start turns the same way: the player command handler (`FUN_00461250`) starts it at a unit through `FUN_004c6eb0` (FaceTarget with EDX 0, `0x4c6ee5`) and at a point through `FUN_004c6f40` (`FUN_00621c00`), and a click on a player or an object aims through `FUN_00621c00` (`FUN_00480930`); `FUN_00463390` reaches `FUN_00648640` in every mode, and none of `FUN_006488a0`'s direct callers (a scan for `call rel32`) is a player's action. d2d: `Fight::turn_toward`, `test_player_turn`. Not traced: which client frame (packet before or after `FUN_004b13a0`) takes the first step |
 
+Not in the table above: `FUN_00649120(path)` returns the byte at +0x94, a
+monster walk's re-path budget (collision.md "Building a path");
+`FUN_00650350` re-paths a monster only while it is non-zero.
+
+### Which of these d2d does
+
+d2d has no path record. A unit's place, path points, footprint and mask
+sit on its own `UnitState` (`ai/units.hpp`) and a missile's on
+`rules::MissileFlight`, so these functions show up in d2d as the step their
+callers take. The ones a d2d comment cites (`python3 tools/gaps.py` lists
+their status):
+
+- missiles (`missile_flight.hpp`, `rules/combat/missiles.hpp` / `.cpp`,
+  `client_sparks.hpp`): `FUN_00648460` (the path freed with the unit),
+  `FUN_006486c0`, `FUN_006486d0` / `FUN_00648700` (MaxVel, Accel),
+  `FUN_00648790` / `FUN_006487d0` (do 143's route), `FUN_00648f40` (the
+  subtiles a frame crossed), `FUN_00649030` (a spark's direction held);
+- footprints and masks: `FUN_00648480` (`UnitShape::monster`),
+  `FUN_00648c30` (the leap's takeoff, Cain's corpse mark, Resurrect),
+  `FUN_00649190` (the Vulture's take-off and landing), `FUN_00649ca0`
+  (Revive, Resurrect);
+- walking: `FUN_00649120`
+  (`rules::chase_check`'s budget), `FUN_006491b0` (`netgame.cpp`'s follow
+  re-path), `FUN_00648a30` (`rules/ai/pets.hpp`), `FUN_00648e30` /
+  `FUN_00648ea0` (a critter's walk command, `ambient.cpp`), `FUN_00648bf0` / `FUN_00648bb0` (`FUN_00553490`'s
+  target check, `strike.cpp`);
+- drawing: `FUN_006489c0` / `FUN_006489d0` (a unit's screen point,
+  `ingame.cpp`).
+
+Not ported, with a `ponytail:` note above `Fight::reanimate_rise`: the
+risen monster's width redone (`FUN_005c07a0` -> `FUN_00649ca0`) after
+its +0xc4 bit 31 is set, which gives it a pet's pattern; d2d's keeps a
+plain monster's.
+
+Left as oracle-only, and why:
+
+- Stopping a path: `FUN_00648730` (flag 0x20 and the count cleared). Its
+  callers' stops (the server's click handler `FUN_00548b00`, town and act 5
+  thinks and quests, the client's `FUN_00461dc0` / `FUN_004aff60` /
+  `FUN_004b6dd0`) are d2d's `path.clear()` with `walking = false`.
+- The client's path sync: `FUN_00648750` / `FUN_00648770`. `FUN_00465070`
+  copies the server path's flag 0x20 to the client's each frame. A d2d
+  client draws the World's own units, so it has no second path to sync
+  (`UnitFiling` keeps only the room lists' order).
+- The next room: `FUN_00648aa0` / `FUN_00648ab0`. `FUN_005545c0` takes
+  the path's next room when it's one of the act's rooms in play, else
+  clears it. d2d keeps no next room on a unit: it works the room out
+  from the unit's spot (`room_of`), and `Fight::monsters_cross` picks
+  the chasers by distance.
+- The unit getters' and setters' path arms: `FUN_00648940` /
+  `FUN_00648970` (from `FUN_006203b0` / `FUN_00620410`), `FUN_00648a90`
+  (from `FUN_00620b50`), `FUN_00648b30` (from `FUN_00620f50`). Those
+  callers are oracle-only themselves. `FUN_00648a80` is `FUN_00620bb0`'s
+  read of a path unit's room; d2d works the room out from the spot
+  (`room_of`), so it stays here too.
+- No ported caller: `FUN_006489a0` / `FUN_006489b0` (client missiles
+  `FUN_004d3630`, `FUN_004d4590`), `FUN_00648cd0` (`FUN_0054cb10`).
+- The room-change mark: `FUN_00648b40`. `FUN_00554670` returns at once
+  unless path flag 0x02 is set (`FUN_00620f50` -> `FUN_00648b30`), tells
+  the clients of the old and the new room, then clears it. d2d works out
+  the client's rooms as it builds each View (`world/view.cpp`).
+- Packets d2d's host doesn't build: `FUN_00648a40` / `FUN_00648a60` (the
+  path's last point, for `FUN_0053b710`, `FUN_0053b910` and the merc's
+  `FUN_00597e20`), `FUN_00648e60` and `FUN_006490a0` (the merc's
+  distance and step, `FUN_00597e20`). A d2d client reads the moves
+  (`netgame.cpp`, S->C 0x67).
+- Path types: `FUN_00648dc0` puts a player's path back to type 7 and
+  anyone else's to its saved type. d2d keeps no type on a unit: a
+  player's walk is `rules::player_path` (type 7), and a monster's
+  pather is the one its caller asks for (`monster_walk`, `critter_path`).
+
 ## SetPathType (FUN_00648cf0)
 
 Flags per type come from `PATHTYPEFLAGS` (0x6eb690), the direction offset from
