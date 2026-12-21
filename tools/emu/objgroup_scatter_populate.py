@@ -36,9 +36,8 @@ What the function does, read from its disassembly on 2026-12-14:
   x, y, the incoming ECX, the room, 1, 0, 0; its first answer is dropped.
 - Then a chain: while `rand(chain >> 1)` is 0 the spot walks up to
   `max(budget, 4)` steps of `(byte record+0x162) * dir[step & 7]` on x and the same
-  on y through 0x731b9c, stopping on a spot the fits check takes; a non-zero
-  make there updates the result, and eight successful walk makes end the call
-  (the initial make does not count toward the cap).
+  on y through 0x731b9c, stopping on a spot the fits check takes; a make there
+  answers into the result, and eight of those answers end the call.
 
 The oracle hooks the six callees, seeds the table at 0x731d64, its count at
 0x731d90 and the two direction tables at 0x731b7c / 0x731b9c, and compares the
