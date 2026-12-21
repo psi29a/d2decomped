@@ -2620,7 +2620,7 @@ The rest weren't compared here.
 | `FUN_0066f990` | a LvlSub row's groups from a rolled start (0 when `BordType` isn't 0), stopping at the first stamp when it is | `Gen::border_subs`, `components/drlg/outdoor.cpp` |
 | `FUN_006707a0` | each LvlSub row of the type whose `mask` bit is set | `stamp_room`, `components/drlg/outdoor.cpp` |
 | `FUN_00670810` | LvlMaze Rooms for the difficulty is 1: type 33's def then skips 0x3ea (`FUN_006709b0`); only the Frozen River, Drifter Cavern and Icy Cellar | `generate_maze`'s `one_room` |
-| `FUN_00673b10` | a maze level's LvlMaze row (`FUN_0061f490`) at level +0x14 | `build_maze`, `components/game/gamedata/gamedata.cpp` |
+| `FUN_00673b10` | a maze level's LvlMaze row (`FUN_0061f490`) at level +0x14. `FUN_0061f490` takes the first row naming the level, `build_maze` the last; no level has two rows in LvlMaze.txt | `build_maze`, `components/game/gamedata/gamedata.cpp` |
 | `FUN_00673ff0` | a contact's bit, `1 << (slot + 4)`, 0 past slot 7 | `Gen::contact_bit`, `Gen::waypoint` |
 | `FUN_00674160` | a substituted floor cell clears both grids (op 3, value 0) | `Gen::sub_apply` |
 | `FUN_006741a0` | a substituted empty cell: def grid 0, flags 0x100 (op 3) | `Gen::sub_apply` |
