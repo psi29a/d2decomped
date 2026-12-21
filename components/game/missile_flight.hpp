@@ -5,6 +5,7 @@
 #pragma once
 
 #include "ai.hpp"
+#include "client_missiles.hpp"
 #include "level.hpp"
 
 #include <combat.hpp>
@@ -143,6 +144,7 @@ void missiles_update(const Level& level, std::vector<Missile>& ms_, std::span<Fo
                      std::uint32_t now_ms, Reach&& reach, HitsMonster&& hits_monster, OwnerAlive&& owner_alive, FlightOver&& flight_over,
                      OwnerSeed&& owner_seed = {}, Leech&& leech = {}, Heal&& heal = {}) {
     std::vector<Missile> laid;
+    const ClientMissiles client{ level, now_ms, laid };
     const int frame = int(now_ms / 40);
     // FUN_005a8730, its unit filter: with an owner (EDI), only a unit hostile to it (FUN_00554200)
     // unless the row has CollideFriend (+0x187); never the owner itself (FUN_00554200 returns 0
@@ -197,7 +199,8 @@ void missiles_update(const Level& level, std::vector<Missile>& ms_, std::span<Fo
     // HitSubMissile1 at every sHitPar1'th (at least 1) of the eight ways (rules::eight_ways) as the
     // target from there (flag 2), at the sub's Param1 << 7 (flags 4 | 0x10, then x 75 / 100), its skill
     // and level, and level - 1 in [0xd] (flag 8): a SubLoop sub's Range runs on by (SubStop - SubStart)
-    // x it. It returns 3: the hit's damage, and it ends. tools/emu/missmode.py 5ab700 / 5ab820.
+    // x it. It returns 3: the hit's damage, and it ends. tools/emu/missmode.py 5ab700 / 5ab820. The client's own
+    // hit 28 (FUN_004d02e0 -> FUN_004d01d0) sends the same eight.
     const auto eight_ring = [&](const Missile& missile, int at_x, int at_y) {
         const auto* sub = missile.info ? missile.info->hit_sub_info : nullptr;
         if (!sub || missile.info->hit_func != 25 || missile.owner < 0) return;
@@ -295,6 +298,7 @@ void missiles_update(const Level& level, std::vector<Missile>& ms_, std::span<Fo
                 missile.subtile_x = at_x; missile.subtile_y = at_y;
                 Missile wall = missile_from(missile, *missile.info->subs[0], (float(at_x) + 0.5f) / 5, (float(at_y) + 0.5f) / 5, 0, 0, now_ms);
                 wall.skill = missile.skill;
+                if (missile.client_seeded && missile.client_seed(4) != 0) wall.light = 0;   // the client's (do 16, FUN_004d43a0): lit one in four
                 laid.push_back(std::move(wall));
             }
         }
@@ -495,6 +499,10 @@ void missiles_update(const Level& level, std::vector<Missile>& ms_, std::span<Fo
                 laid.push_back(std::move(guts));
             }
         }
+        if (missile.clt_frame != frame && missile.info && missile.info->clt_do != 9) {
+            missile.clt_frame = frame;
+            client_missile_do(client, missile);
+        }
         if (missile.visual_only || (missile.info && int(now_ms - missile.born) < missile.info->activate * 40)) return false;
         if (missile.friendly) return hits_monster(missile);
         // A monster's fire wall: the maker (do 6) lays SubMissile1 where it
@@ -517,7 +525,6 @@ void missiles_update(const Level& level, std::vector<Missile>& ms_, std::span<Fo
                 trail.aim_at = std::pair{ aim_x, aim_y };
                 laid.push_back(std::move(trail));
             }
-            return false;
         }
         // A control (do 34, FUN_005b04a0: Baal Taunt's): from its Param1'th
         // frame, each frame one of SubMissile1 / 2 by rand (those with a
@@ -545,6 +552,7 @@ void missiles_update(const Level& level, std::vector<Missile>& ms_, std::span<Fo
                 fire.client_seeded = false;   // a new client unit: its own seed as made
                 fire.dies = now_ms + std::uint32_t(std::max(missile.sub->range + missile.sub->lev_range * missile.level, 1)) * 40;
                 fire.struck = std::make_shared<std::vector<int>>();   // each flame its own (FUN_005ae1f0 keeps nothing across missiles)
+                fire_look(level, missile, fire);
                 laid.push_back(std::move(fire));
                 return false;
             }
@@ -700,7 +708,7 @@ void missiles_update(const Level& level, std::vector<Missile>& ms_, std::span<Fo
     // (impfireball, spidergoolay) tests no units there. Not traced: the unit
     // flag the client reads (+0xc4 bit 2) and FUN_004cd310's change to the
     // hit mask; a friendly missile's burst per unit (Fight, not here).
-    // At its end Baal Taunt's lightning control (hit 58, FUN_005acdf0) sends
+    // At its end Baal Taunt's lightning control (hit 58, FUN_005acdf0; the client's own hit 62, FUN_004d2af0) sends
     // HitSubMissile1 at a random subtile within sHitPar1 (at least 1) of it,
     // drawn x then y on its seed (+0x20) set to {its subtile x, 666};
     // the poison one (hit 59, FUN_005acf20 -> FUN_005a9370) sends it the 8
@@ -870,6 +878,7 @@ void missiles_update(const Level& level, std::vector<Missile>& ms_, std::span<Fo
         if (now_ms < missile.dies || (missile.info && missile.info->always_explode)) {
             rock_shards(missile);
             meteor_hit(missile);
+            client_missile_hit(client, missile, now_ms < missile.dies && !missile.flight_over);
         }
         if (const auto* explosion = missile.info ? missile.info->explosion : nullptr; explosion && !missile.visual_only && (now_ms < missile.dies || missile.info->always_explode)) {
             Missile burst{ explosion, missile.x, missile.y, 0, 0, 0, now_ms, now_ms + std::uint32_t(std::max(explosion->range, 1)) * 40, {} };

@@ -5,6 +5,7 @@
 #include "ai.hpp"
 #include "ai/units.hpp"
 #include "character.hpp"
+#include "client_missiles.hpp"
 #include "cues.hpp"
 #include "gamedata.hpp"
 #include "inventory.hpp"
@@ -48,8 +49,8 @@
 #include <ranges>
 #include <span>
 #include <string>
-#include <unordered_map>
 #include <tuple>
+#include <unordered_map>
 #include <utility>
 #include <vector>
 
@@ -69,8 +70,8 @@ constexpr int kFanSideEventTag = std::numeric_limits<int>::min();
 // at least 1; FUN_004da1d0) and a drop of CltParam2 (FUN_004da200), its Range and frames left z / step
 // (FUN_0064a2b0 / FUN_0064a330): 120 / 5 = 24 frames. The client's unit tick (FUN_00480810) steps that
 // motion every frame before the do (FUN_004da350), so the shard falls to the ground over its life.
-// Its frames out, FUN_004d2d70 runs with no unit and arg 0 (0x4d33a7): no AlwaysExplode (+0x18c), so
-// no client hit 19 and no HitSound.
+// Its frames out, FUN_004d2d70 runs with no unit: the row's AlwaysExplode is 1, so its client hit 19 breaks it on
+// the ground (client_missiles.cpp).
 std::optional<Missile> client_shard(const Level& level, Missile& centre, int radius, int every, int age, std::uint32_t now_ms) {
     if (!centre.client_seeded) {
         centre.client_seed = client_unit_seed(level, room_of(level, centre.x, centre.y));
@@ -578,8 +579,8 @@ auto Fight::launch(const GameData::MissileInfo& missile_info, const d2d::rules::
         // Every caller hands FUN_0059fa30 a target: the point it's sent at, unless the caller sets its own after.
         // Without one missile_fly takes the start plus (1, 1), straight down the screen.
         if (dx != 0 || dy != 0) missile.aim_at = std::pair{ x + dx, y + dy };
-        seed_pierce(missile, casting_merc);
         maker_way(missile);
+        seed_pierce(missile, casting_merc);
         seed_made(missile);
         meteor_centre(missile, skill, calc(skill, skill.calc[0], lvl), lvl);
         pending.push_back(std::move(missile));
@@ -1085,9 +1086,10 @@ auto Fight::missile_tick(std::uint32_t now_ms) -> void {
             if ((missile_info.srv_do == 6 || missile_info.srv_do == 23) && sub != game_data->missiles.end() && new_subtile) {
                 missile.subtile_x = at_x; missile.subtile_y = at_y;
                 const int life = missile_info.srv_do == 6 ? sub->second.range + sub->second.lev_range * missile.level : sub->second.range;
-                launch(sub->second, *skill, missile.level, (float(at_x) + 0.5f) / 5, (float(at_y) + 0.5f) / 5, 0, 0, life, now_ms);
+                auto& fire = launch(sub->second, *skill, missile.level, (float(at_x) + 0.5f) / 5, (float(at_y) + 0.5f) / 5, 0, 0, life, now_ms);
+                if (level) fire_look(*level, missile, fire);
             }
-            // 2 (FUN_005ae400, Poison Javelin's): on a frame its path entered a new subtile (FUN_005a9720:
+            // 2 (FUN_005ae400, Poison Javelin's; the client's own do 3 through FUN_004ce050): on a frame its path entered a new subtile (FUN_005a9720:
             // FUN_006505c0), SubMissile1 standing there (create flags 5) at the missile's skill and level, for
             // its Range + LevRange x level frames; when the row's SrvCalc1 (FUN_0064b7c0) is over 0 (create
             // flag 8) and the sub has SubLoop, (SubStop - SubStart) x (level x 2 - 2) more (FUN_0059fa30: its
@@ -1099,7 +1101,7 @@ auto Fight::missile_tick(std::uint32_t now_ms) -> void {
                 launch(sub->second, *skill, missile.level, (float(at_x) + 0.5f) / 5, (float(at_y) + 0.5f) / 5, 0, 0,
                        sub->second.range + sub->second.lev_range * missile.level + loops, now_ms);
             }
-            // 26 (FUN_005af980, the vines): every Param1 frames (at least 1) SubMissile1 at its subtile
+            // 26 (FUN_005af980, the vines; the client's own do 49, FUN_004d5ba0 -> FUN_004ced20): every Param1 frames (at least 1) SubMissile1 at its subtile
             // (FUN_0056ede0), at its level; a sub row naming a Skill carries that skill (Plague Poppy's trail).
             if (missile_info.srv_do == 26 && sub != game_data->missiles.end() && age % std::max(missile_info.param1, 1) == 0) {
                 const auto* trail_skill = skill_named(sub->second.skill);
@@ -1181,7 +1183,7 @@ auto Fight::missile_tick(std::uint32_t now_ms) -> void {
             }
             // The Range runs out: the hit function goes off with no unit.
             if (now_ms + 40 >= missile.dies && missile.frame < 0 && std::ranges::contains(kNoUnitHit, missile_info.hit_func)) burst(missile, now_ms);
-            // 15 (FUN_005af030, Frozen Orb): every Param1 frames SubMissile1
+            // 15 (FUN_005af030, Frozen Orb; the client's own do 19, FUN_004d46d0): every Param1 frames SubMissile1
             // toward direction `turn` of 64 (0x6e2b78 / 0x6e2a78), turning
             // Param2 on.
             if (missile_info.srv_do == 15 && sub != game_data->missiles.end() && age % std::max(missile_info.param1, 1) == 0) {
@@ -1202,7 +1204,7 @@ auto Fight::missile_tick(std::uint32_t now_ms) -> void {
                 curse.srvdofunc = ServerDoFunction::kCurse;
                 spot(curse, now_ms, Caster{ .x = missile.x, .y = missile.y, .level = missile.level, .to_x = missile.x, .to_y = missile.y });
             }
-            // 20 (FUN_005af540, Blade Sentinel's blade): on its rider's subtile (FUN_005a99e0) with 10 frames
+            // 20 (FUN_005af540, Blade Sentinel's blade; the client's own do 43, FUN_004d3070): on its rider's subtile (FUN_005a99e0) with 10 frames
             // left (FUN_0064a330) while the rider stands (FUN_005541b0: alive, not in DT / DD); else it ends.
             if (missile_info.srv_do == 20 && missile.rider >= 0) {
                 const auto rider = std::ranges::find(actor->pets, missile.rider, [](const Pet& pet) { return pet.monster.id; });
@@ -1243,7 +1245,7 @@ auto Fight::missile_tick(std::uint32_t now_ms) -> void {
             // damage within Param2 (else aurarange) subtiles.
             if (missile_info.srv_do == 27 && age % std::max(missile_info.param1 > 0 ? missile_info.param1 : calc(*skill, skill->calc[3], missile.level), 1) == 0)
                 area(missile, missile.x, missile.y, missile_info.param2 > 0 ? missile_info.param2 : std::max(calc(*skill, skill->aurarange, missile.level), 1), now_ms);
-            // 28 (FUN_005afb80, Volcano): every Param1 (else calc4) frames
+            // 28 (FUN_005afb80, Volcano; the client's own do 50, FUN_004d5c10): every Param1 (else calc4) frames
             // SubMissile1 thrown at a point within Param2 (else aurarange),
             // between frames Param3 and Param4 (both out) of its age: FUN_0064a3b0 is its
             // range (+0xe) less the frames left (+0x10, ticked down by FUN_005ae1f0).
@@ -1886,6 +1888,7 @@ auto Fight::burst(Missile& missile, std::uint32_t now_ms, int struck) -> void {
                 // sHitPar2'th of the 16 ways (at least 1) at its Param1 << 7, then with sHitPar1 every
                 // sHitPar1'th of ways 1..15 at its Param2 << 7 (flags 0x17: x 75 / 100). sHitPar3 (flag 8)
                 // runs each one's Range on by (SubStop - SubStart) x it when it loops: Plague Javelin's 23
+                // (the client's own ring, hit 2's FUN_004cefe0, reads the same values from its own columns)
                 // clouds, 87 frames each.
                 if (!sub) break;
                 const auto& ring_sub = hit_sub->second;
@@ -1900,10 +1903,11 @@ auto Fight::burst(Missile& missile, std::uint32_t now_ms, int struck) -> void {
                 const int burst_radius = radius(missile_info.hit_par1, skill->calc[0]);
                 const int frames = missile_info.hit_calc.empty() ? 0 : calc(*skill, missile_info.hit_calc, missile.level);
                 area(missile, missile.x, missile.y, burst_radius, now_ms);
+                missile.clt_burn = std::pair{ burst_radius, frames };         // the client lays its own fires (hit 12)
                 if (sub)
                     for (int offset_x = -burst_radius; offset_x <= burst_radius; ++offset_x)
                         for (int offset_y = -burst_radius; offset_y <= burst_radius; ++offset_y)
-                            if (offset_x * offset_x + offset_y * offset_y <= burst_radius * burst_radius) sub_at(missile.x + float(offset_x) / 5, missile.y + float(offset_y) / 5, 0, 0, frames);
+                            if (offset_x * offset_x + offset_y * offset_y <= burst_radius * burst_radius) sub_at(missile.x + float(offset_x) / 5, missile.y + float(offset_y) / 5, 0, 0, frames).unseen = missile_info.clt_hit == 12;
                 break;
             }
             case 56: {
@@ -1929,6 +1933,7 @@ auto Fight::burst(Missile& missile, std::uint32_t now_ms, int struck) -> void {
             }
             case 20: {
                 if (!sub) break;
+                // The client's own hit 25 (FUN_004cfe30 -> FUN_004cfd70) sends the same: one set here for both.
                 // FUN_00552fd0: the missile's owner (its +0xc8 bit 0x400, then FUN_00552f60 on its +0x94
                 // type and +0x98 id); with none FUN_005ab370 returns 1 and nothing is sent.
                 const Hero* owner = hero_of(missile.caster);
@@ -1969,7 +1974,8 @@ auto Fight::burst(Missile& missile, std::uint32_t now_ms, int struck) -> void {
                 break;
             }
             case 22: {
-                // FUN_005add20 (Fist of the Heavens): needs HitSubMissile1 (0x5add6b), an owner
+                // FUN_005add20 (Fist of the Heavens; the client's own hit 26, FUN_004d0060 -> FUN_004cffa0, sends the
+                // same bolts): needs HitSubMissile1 (0x5add6b), an owner
                 // (FUN_00552fd0, 0x5add79), and a resolved target unit (FUN_00552f60, 0x5adde4).
                 // Applies single-target damage ONLY to that target (FUN_005a89a0 -> FUN_005adcd0,
                 // 0x5ade6c..0x5ade8d), then walks owner's near rooms around the missile's subtile

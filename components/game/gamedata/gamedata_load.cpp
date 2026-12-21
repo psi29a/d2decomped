@@ -69,6 +69,22 @@ namespace d2d::game {
 
 namespace {
 
+// The rows a missile's client function takes by number, not by a column of its own: hit 3's debris
+// (CltHitSubMissile2..3, FUN_004cc790), hit 19's impacts (CltHitSubMissile1..2, 0x4cfc80), hit 31's melt by its own
+// row (FUN_004d14a0: 0x158 from 0x110, else 0x159) and do 36's fall (FUN_004d7400: 0x2a, 0x16c).
+template <class IdOf>
+std::vector<int> client_rows(const GameData::MissileInfo& info, IdOf&& id_of) {
+    if (info.clt_do == 36) return { 0x2a, 0x16c };
+    if (info.clt_hit == 31) return { info.id == 0x110 ? 0x158 : 0x159 };
+    if (info.clt_hit != 3 && info.clt_hit != 19) return {};
+    const std::size_t from = info.clt_hit == 3 ? 1 : 0;
+    const int first = id_of(info.clt_hit_sub_names[from]), last = id_of(info.clt_hit_sub_names[from + 1]);
+    std::vector<int> rows;
+    if (first >= 0) rows.push_back(first);
+    for (int row = first + 1; first >= 0 && row <= last; ++row) rows.push_back(row);
+    return rows;
+}
+
 // A calc column read as the number it is (every 1.14d row of misc's len, calc1..3 and spelldesccalc is one):
 // the one constant game.exe folds it to (FUN_006c1ae0), as read from a .bin's bytes (txtbin) or the text.
 int calc_number(std::string_view text) {
@@ -437,7 +453,8 @@ void load_monsters(GameData& game_data, const d2d::mpq::Stack& mpqs) {
         missile_info.missile_skill = number("MissileSkill") == 1;
         missile_info.sub = missiles_table.get(row_index, "SubMissile1"); missile_info.sub2 = missiles_table.get(row_index, "SubMissile2"); missile_info.hit_sub = missiles_table.get(row_index, "HitSubMissile1");
         missile_info.clt_sub = missiles_table.get(row_index, "CltSubMissile1"); missile_info.init_steps = number("InitSteps");
-        missile_info.clt_sub2 = missiles_table.get(row_index, "CltSubMissile2");
+        missile_info.clt_sub2 = missiles_table.get(row_index, "CltSubMissile2"); missile_info.clt_sub3 = missiles_table.get(row_index, "CltSubMissile3");
+        missile_info.rand_start = number("RandStart");
         missile_info.clt_hit = number("pCltHitFunc");
         for (std::size_t slot = 0; slot < missile_info.clt_hit_sub_names.size(); ++slot)
             missile_info.clt_hit_sub_names[slot] = missiles_table.get(row_index, "CltHitSubMissile" + std::to_string(slot + 1));
@@ -467,6 +484,7 @@ void load_monsters(GameData& game_data, const d2d::mpq::Stack& mpqs) {
         for (auto [wanted, into] : { std::pair{ &missile_info.explosion_name, &missile_info.explosion }, std::pair{ &missile_info.sub, &missile_info.subs[0] },
                                   std::pair{ &missile_info.sub2, &missile_info.subs[1] }, std::pair{ &missile_info.hit_sub, &missile_info.hit_sub_info },
                                   std::pair{ &missile_info.clt_sub, &missile_info.clt_sub_info }, std::pair{ &missile_info.clt_sub2, &missile_info.clt_sub2_info },
+                                  std::pair{ &missile_info.clt_sub3, &missile_info.clt_sub3_info },
                                   std::pair{ &missile_info.clt_hit_sub_names[0], &missile_info.clt_hit_subs[0] },
                                   std::pair{ &missile_info.clt_hit_sub_names[1], &missile_info.clt_hit_subs[1] },
                                   std::pair{ &missile_info.clt_hit_sub_names[2], &missile_info.clt_hit_subs[2] },
@@ -480,6 +498,8 @@ void load_monsters(GameData& game_data, const d2d::mpq::Stack& mpqs) {
             const auto found = loaded_by_id.find(row_id);
             missile_info.clt_sub_rows.push_back(found == loaded_by_id.end() ? nullptr : found->second);
         }
+        for (const int row_id : client_rows(missile_info, id_of))
+            if (const auto found = loaded_by_id.find(row_id); found != loaded_by_id.end()) missile_info.clt_rows.push_back(found->second);
     }
     // SuperUniques.txt: name (string key), Class, minions. Replaceable and
     // EClass are never read by game.exe (docs/research/re/superuniques.md).

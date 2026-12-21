@@ -18,6 +18,7 @@ add_library(game STATIC
     character/character.cpp
     character/character_store.cpp
     client_ask.cpp
+    client_missiles.cpp
     effect_policy.cpp
     fight/deaths.cpp
     fight/direct.cpp

@@ -121,7 +121,7 @@ int real_fight() {
     const auto& skill = *data->skills.get(data->skills.by_name.at("Blizzard"));
     std::set<std::string> rows_seen;
     std::set<int> offsets;
-    int client_shards = 0, server_shards = 0;
+    int client_shards = 0, server_shards = 0, impacts = 0;
     for (int cast = 0; cast < 40; ++cast) {
         world.fight.monsters.clear(); world.fight.missiles.clear(); world.fight.pending.clear();
         world.fight.missile_frame = -1;
@@ -143,6 +143,8 @@ int real_fight() {
                 }
                 ++seen_shards;
                 if (missile.born != now) continue;
+                // A shard down (its row's AlwaysExplode) breaks into one of blizzardexplode1..3 (client hit 19, 0x4cfc80).
+                if (missile.info->name.starts_with("blizzardexplode")) { ++impacts; continue; }
                 ++client_shards;
                 rows_seen.insert(missile.info->name);
                 assert(missile.dies - missile.born == 24 * kTickMs && missile.motion_z == 0 && missile.dir >= 0 && missile.dir < 64);
@@ -161,9 +163,10 @@ int real_fight() {
         }
         now += 100 * kTickMs;
     }
-    std::printf("casts 40: client shards %d (rows %zu), server shards %d, offsets %d..%d\n", client_shards, rows_seen.size(), server_shards,
+    std::printf("casts 40: client shards %d (rows %zu), %d impacts, server shards %d, offsets %d..%d\n", client_shards, rows_seen.size(), impacts, server_shards,
                 *offsets.begin(), *offsets.rbegin());
     assert(client_shards > 0 && server_shards > 0 && rows_seen.size() == 4);
+    assert(impacts == client_shards * 21 / 25);                  // a cast's last 4 of 25 still fall as its 110 frames end
     assert(*offsets.begin() >= -5 && *offsets.rbegin() <= 6 && offsets.contains(6));   // radius 7: -(r - 2)..(r - 1)
     return 0;
 }

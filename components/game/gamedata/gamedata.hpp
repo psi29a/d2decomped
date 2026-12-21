@@ -501,6 +501,9 @@ struct GameData {
                          std::array<std::string, 4> clt_hit_sub_names;   // CltHitSubMissile1..4 (+0x2c..+0x32): the client hit's rows
                          std::array<const MissileInfo*, 4> clt_hit_subs{};
                          std::string clt_sub2; const MissileInfo* clt_sub2_info = nullptr;   // CltSubMissile2 (+0x20): client do 26's second
+                         std::string clt_sub3; const MissileInfo* clt_sub3_info = nullptr;   // CltSubMissile3 (+0x22): a fire maker's third look
+                         std::vector<const MissileInfo*> clt_rows;   // the rows its client function takes by number (client_rows, gamedata_load.cpp)
+                         int rand_start = 0;   // RandStart (+0x17c): how far into its animation a client disc may start it
                          // The rows by Id from CltSubMissile1 to CltSubMissile2, client do 13's pick: the first
                          // alone when the second isn't past it; nullptr for an Id no row has.
                          std::vector<const MissileInfo*> clt_sub_rows;
