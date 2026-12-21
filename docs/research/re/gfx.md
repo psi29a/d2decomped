@@ -285,7 +285,7 @@ not named in the table above come from the decompile only.
 ## Which of these d2d does
 
 d2d's Scene loads a composite's or NPC's COF and pieces the first time it's
-drawn and keeps them in maps (`Scene::composites`, `Scene::npc_anims`,
+used (drawn, or a LAN joiner's mode check) and keeps them in maps (`Scene::composites`, `Scene::npc_anims`,
 `apps/d2d/scene.hpp`), and a unit's motion lives on the unit itself
 (`rules::motion_draw`). So the cache, the per-unit record and COF list, the
 layer flags and the preloading are plumbing d2d replaces (replaced.tsv):
