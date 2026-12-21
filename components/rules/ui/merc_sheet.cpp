@@ -12,9 +12,10 @@
 namespace d2d::rules {
 
 // FUN_0048a990. Every value starts blue (3) above its base stat
-// (FUN_006253b0) and red (1) below it: the merc's worn lists add to the
-// unit's, so its gear's strength, dexterity, resistances, the armor's own
-// defense (stat 31) and a weapon's mindam (stat 21) count. Then per value:
+// (FUN_006253b0) and red (1) below it: the merc's worn lists and its
+// states' lists add to the unit's, so its gear's and states' strength,
+// dexterity, resistances and their caps, the armor's own defense (stat 31)
+// and a weapon's mindam (stat 21) count. Then per value:
 // damage blue for a damage % (stats 25 + 18) above 0, red below; the last
 // element pair set (fire 48 / 49 red, lightning 50 / 51 colour 9, magic
 // 52 / 53 and cold 54 / 55 blue), then poison 57 / 58 green. Defense blue

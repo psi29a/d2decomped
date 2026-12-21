@@ -9,7 +9,7 @@
 
 namespace d2d::rules {
 
-// What the colours read off the merc: its worn lists' stats, its armor's
+// What the colours read off the merc: the stats its worn lists and states add, its armor's
 // own defense, its weapon's Weapons.txt mindam, its states' PanelColour
 // bits, its resistances as shown (fire, lightning, cold, poison), its most
 // life and its level's.
