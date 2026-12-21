@@ -3801,8 +3801,13 @@ void finish_unit_seed(const GameData& game_data, Monster& monster) {
 // whole subtiles: the unit finder's FUN_0065aa40 takes dx^2 + dy^2 <= r^2 off
 // each path's +2 / +6 (0x65aadd), as rules::area_reach; tools/emu/cursed_hit.py.
 // A monster foe the boss is hostile to (FUN_00554200: a converted one) is
-// cursed too (Fight::land_on_monster puts it). With no target the area is
+// cursed too (Fight::land_on_monster puts it), judged by its owner: FUN_00554200
+// trades it for its owner while it has one (FUN_0058f0d0, AI control +0x28:
+// Monster::party_owner), and one the boss owns is no enemy whatever its
+// alignment (0x55426c): its own minion, confused. With no target the area is
 // round its path's point (+0x10 / +0x12: where its route was planned to).
+// ponytail: an owner other than the boss (another unique's minion) isn't
+// looked up; the foe is judged by its own alignment.
 
 // Poison hit (FUN_005a1e00): poisonmindam / maxdam (stats 57 / 58) =
 // MonLvl damage x MonUMod constants rows 0x10 / 0x13 + difficulty, or
@@ -3822,8 +3827,9 @@ void cursed_hit(const GameData& game_data, const Level& level, Monster& monster,
     // path point (0, 0 until a route is planned) curses no one. Its words are act subtiles (the level's
     // place in the act added); a chased unit's are never 0.
     if (!chased && (level.world_x * 5 + centre_x == 0 || level.world_y * 5 + centre_y == 0)) return;
+    const auto owned = [&](const Foe& foe) { return foe.monster && foe.monster->party_owner >= 0 && foe.monster->party_owner == monster.id; };
     for (auto& near_foe : foes)
-        if (near_foe.alive && !near_foe.friend_of(monster.align)
+        if (near_foe.alive && !near_foe.friend_of(monster.align) && !owned(near_foe)
             && d2d::rules::area_reach(subtile(near_foe.x) - centre_x, subtile(near_foe.y) - centre_y, radius))
             near_foe.cursed = { 66, curse_level };
 }
