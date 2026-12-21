@@ -739,6 +739,9 @@ address	replacement	doc
 00640f20	d2d reads the tables into its own containers (components/txt, gamedata_load): no loader to match	objgroup-txt-load.md
 00641320	d2d reads the tables into its own containers (components/txt, gamedata_load): no loader to match	unnamed-frontier.md `shrines_txt_load`
 00641510	d2d holds game state in C++ containers that free themselves (no pool to allocate from or free to)	state-memory.md
+00642010	d2d keeps its levels, rooms, grids and DS1s in vectors for the game's life: nothing to allocate, free or rebuild	drlg.md "Oracle-only helpers d2d does the same"
+00642190	d2d keeps its levels, rooms, grids and DS1s in vectors for the game's life: nothing to allocate, free or rebuild	drlg.md "Oracle-only helpers d2d does the same"
+00642390	d2d keeps its levels, rooms, grids and DS1s in vectors for the game's life: nothing to allocate, free or rebuild	drlg.md "Oracle-only helpers d2d does the same"
 00643a60	d2d holds game state in C++ containers that free themselves (no pool to allocate from or free to)	state-memory.md
 0064a100	d2d holds game state in C++ containers that free themselves (no pool to allocate from or free to)	state-memory.md
 0064a150	d2d holds game state in C++ containers that free themselves (no pool to allocate from or free to)	state-memory.md
@@ -791,6 +794,15 @@ address	replacement	doc
 00665740	d2d holds game state in C++ containers that free themselves (no pool to allocate from or free to)	state-memory.md
 00665f40	d2d keeps its decoded sprites, COFs and tiles in its own maps (apps/d2d/scene.hpp, components/drlg/tile_pick.hpp)	src-frontier.md "The sprite cache, tile getters and the DC6 row writers"
 00666130	d2d holds game state in C++ containers that free themselves (no pool to allocate from or free to)	state-memory.md
+00666520	d2d keeps its levels, rooms, grids and DS1s in vectors for the game's life: nothing to allocate, free or rebuild	drlg.md "Oracle-only helpers d2d does the same"
+006665b0	d2d keeps its levels, rooms, grids and DS1s in vectors for the game's life: nothing to allocate, free or rebuild	drlg.md "Oracle-only helpers d2d does the same"
+00666610	d2d keeps its levels, rooms, grids and DS1s in vectors for the game's life: nothing to allocate, free or rebuild	drlg.md "Oracle-only helpers d2d does the same"
+00666630	d2d keeps its levels, rooms, grids and DS1s in vectors for the game's life: nothing to allocate, free or rebuild	drlg.md "Oracle-only helpers d2d does the same"
+006674d0	d2d keeps its levels, rooms, grids and DS1s in vectors for the game's life: nothing to allocate, free or rebuild	drlg.md "Oracle-only helpers d2d does the same"
+006675d0	d2d keeps its levels, rooms, grids and DS1s in vectors for the game's life: nothing to allocate, free or rebuild	drlg.md "Oracle-only helpers d2d does the same"
+00668240	d2d keeps its levels, rooms, grids and DS1s in vectors for the game's life: nothing to allocate, free or rebuild	drlg.md "Oracle-only helpers d2d does the same"
+00668300	d2d keeps its levels, rooms, grids and DS1s in vectors for the game's life: nothing to allocate, free or rebuild	drlg.md "Oracle-only helpers d2d does the same"
+006683d0	d2d keeps its levels, rooms, grids and DS1s in vectors for the game's life: nothing to allocate, free or rebuild	drlg.md "Oracle-only helpers d2d does the same"
 0066a1a0	d2d holds game state in C++ containers that free themselves (no pool to allocate from or free to)	state-memory.md
 0066a260	d2d holds game state in C++ containers that free themselves (no pool to allocate from or free to)	state-memory.md
 0066a420	d2d reads the tables into its own containers (components/txt, gamedata_load): no free to match	datatbls.md "Where d2d does the same"
@@ -799,9 +811,28 @@ address	replacement	doc
 0066a540	d2d reads the tables into its own containers (components/txt, gamedata_load): no free to match	datatbls.md "Where d2d does the same"
 0066a770	d2d reads the tables into its own containers (components/txt, gamedata_load): no loader to match	datatbls.md "Where d2d does the same"
 0066a830	d2d reads the tables into its own containers (components/txt, gamedata_load): no free to match	datatbls.md "Where d2d does the same"
+0066b4f0	d2d keeps its levels, rooms, grids and DS1s in vectors for the game's life: nothing to allocate, free or rebuild	drlg.md "Oracle-only helpers d2d does the same"
+0066b530	d2d keeps its levels, rooms, grids and DS1s in vectors for the game's life: nothing to allocate, free or rebuild	drlg.md "Oracle-only helpers d2d does the same"
+0066b610	d2d keeps its levels, rooms, grids and DS1s in vectors for the game's life: nothing to allocate, free or rebuild	drlg.md "Oracle-only helpers d2d does the same"
+0066c6e0	d2d keeps its levels, rooms, grids and DS1s in vectors for the game's life: nothing to allocate, free or rebuild	drlg.md "Oracle-only helpers d2d does the same"
+0066ece0	d2d keeps its levels, rooms, grids and DS1s in vectors for the game's life: nothing to allocate, free or rebuild	drlg.md "Oracle-only helpers d2d does the same"
+0066edb0	d2d keeps its levels, rooms, grids and DS1s in vectors for the game's life: nothing to allocate, free or rebuild	drlg.md "Oracle-only helpers d2d does the same"
 0066eea0	d2d holds game state in C++ containers that free themselves (no pool to allocate from or free to)	state-memory.md
 0066eee0	BuiltRoom::tiles, a vector	drlg.md "Room tiles (RoomTile.cpp)"
+0066efb0	d2d keeps its levels, rooms, grids and DS1s in vectors for the game's life: nothing to allocate, free or rebuild	drlg.md "Oracle-only helpers d2d does the same"
+0066f050	d2d keeps its levels, rooms, grids and DS1s in vectors for the game's life: nothing to allocate, free or rebuild	drlg.md "Oracle-only helpers d2d does the same"
+0066f0b0	d2d keeps its levels, rooms, grids and DS1s in vectors for the game's life: nothing to allocate, free or rebuild	drlg.md "Oracle-only helpers d2d does the same"
 00670630	d2d holds game state in C++ containers that free themselves (no pool to allocate from or free to)	state-memory.md
+00673fe0	d2d keeps its levels, rooms, grids and DS1s in vectors for the game's life: nothing to allocate, free or rebuild	drlg.md "Oracle-only helpers d2d does the same"
+00675320	d2d keeps its levels, rooms, grids and DS1s in vectors for the game's life: nothing to allocate, free or rebuild	drlg.md "Oracle-only helpers d2d does the same"
+006754c0	d2d keeps its levels, rooms, grids and DS1s in vectors for the game's life: nothing to allocate, free or rebuild	drlg.md "Oracle-only helpers d2d does the same"
+0067cd90	d2d keeps its levels, rooms, grids and DS1s in vectors for the game's life: nothing to allocate, free or rebuild	drlg.md "Oracle-only helpers d2d does the same"
+0067cdc0	d2d keeps its levels, rooms, grids and DS1s in vectors for the game's life: nothing to allocate, free or rebuild	drlg.md "Oracle-only helpers d2d does the same"
+0067cdd0	d2d keeps its levels, rooms, grids and DS1s in vectors for the game's life: nothing to allocate, free or rebuild	drlg.md "Oracle-only helpers d2d does the same"
+0067d1e0	d2d keeps its levels, rooms, grids and DS1s in vectors for the game's life: nothing to allocate, free or rebuild	drlg.md "Oracle-only helpers d2d does the same"
+0067d610	d2d keeps its levels, rooms, grids and DS1s in vectors for the game's life: nothing to allocate, free or rebuild	drlg.md "Oracle-only helpers d2d does the same"
+0067d680	d2d keeps its levels, rooms, grids and DS1s in vectors for the game's life: nothing to allocate, free or rebuild	drlg.md "Oracle-only helpers d2d does the same"
+0067d6d0	d2d keeps its levels, rooms, grids and DS1s in vectors for the game's life: nothing to allocate, free or rebuild	drlg.md "Oracle-only helpers d2d does the same"
 006b01b0	d2d reads the MPQs through StormLib (components/mpq)	storm-file.md "Reached code"
 006b0330	d2d reads the MPQs through StormLib (components/mpq)	storm-file.md "PKWARE implode and explode (`0x6b01b0..0x6b1290`)"
 006b0430	d2d reads the MPQs through StormLib (components/mpq)	storm-file.md "PKWARE implode and explode (`0x6b01b0..0x6b1290`)"
