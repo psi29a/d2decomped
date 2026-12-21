@@ -11,6 +11,7 @@
 #include <gamedata.hpp>
 #include <level.hpp>
 #include <missile_flight.hpp>
+#include <npc.hpp>
 #include <object_ids.hpp>
 #include <rules.hpp>
 #include <world.hpp>
