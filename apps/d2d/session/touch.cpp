@@ -91,7 +91,7 @@ auto ClientSession::touch_compact_field() const -> bool {
 }
 
 auto ClientSession::touch_store_panel_x() const -> int {
-    return kCharPanelX;
+    return panel_dx();
 }
 
 void ClientSession::touch_rebuild_bind_wheel() {
@@ -158,7 +158,7 @@ int ClientSession::touch_bound_skill(int slot) const {
 Scene::InvLayout ClientSession::touch_inv_layout() const {
     const int cls = std::max(character.character_class, 0);
     if (!scene) return {};
-    return scene->inv_layout[std::size_t(cls)];
+    return scene->layouts().inv_layout[std::size_t(cls)];
 }
 
 /**
@@ -504,8 +504,8 @@ bool ClientSession::touch_event(std::int64_t finger, touch::Phase phase, float x
                 };
                 bool snapped = false;
                 if (inv_open) snapped = try_grid(touch_inv_layout());
-                if (!snapped && cube_open) snapped = try_grid(scene->cube_layout);
-                if (!snapped && stash_open) snapped = try_grid(scene->stash_layout[character.expansion ? 1 : 0]);
+                if (!snapped && cube_open) snapped = try_grid(scene->layouts().cube_layout);
+                if (!snapped && stash_open) snapped = try_grid(scene->layouts().stash_layout[character.expansion ? 1 : 0]);
                 if (!snapped && inv_open) {
                     const auto& inv = touch_inv_layout();
                     float best = 48.f;
@@ -794,7 +794,7 @@ bool ClientSession::touch_event(std::int64_t finger, touch::Phase phase, float x
     };
     const auto belt_can_fill = [&] {
         if (!scene) return false;
-        const int boxes = scene->belts[std::size_t(belt_index(*scene, character.items))].boxes;
+        const int boxes = scene->layouts().belts[std::size_t(belt_index(*scene, character.items))].boxes;
         for (const auto& carried : character.items) {
             if (carried.location != d2d::d2s::item_location::kStored || !belt_potion(carried.code)) continue;
             auto copy = character.items;
@@ -805,7 +805,7 @@ bool ClientSession::touch_event(std::int64_t finger, touch::Phase phase, float x
     const auto belt_do_fill = [&] {
         if (!scene) return;
         auto trial = character.items;
-        const int boxes = scene->belts[std::size_t(belt_index(*scene, character.items))].boxes;
+        const int boxes = scene->layouts().belts[std::size_t(belt_index(*scene, character.items))].boxes;
         std::vector<int> moved;
         for (const auto& carried : character.items)
             if (carried.location == d2d::d2s::item_location::kStored && belt_potion(carried.code)
@@ -1000,7 +1000,7 @@ void ClientSession::drive_touch_hold(float seconds) {
     else if (kind == PadHoldKind::Equip) send(cmd::EquipFromBag{ item->id });
     else if (kind == PadHoldKind::Fill || kind == PadHoldKind::FillOne) {
         auto trial = character.items;
-        const int boxes = scene->belts[std::size_t(belt_index(*scene, character.items))].boxes;
+        const int boxes = scene->layouts().belts[std::size_t(belt_index(*scene, character.items))].boxes;
         std::vector<int> moved;
         const auto try_item = [&](int carried_id) {
             if (d2d::rules::auto_belt(scene->rules, trial, carried_id, boxes)) moved.push_back(carried_id);

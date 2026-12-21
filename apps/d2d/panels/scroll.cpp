@@ -21,7 +21,6 @@ namespace d2d::client {
 
 namespace {
 
-constexpr int kLeft = 0x50, kTop = 0x3c;           // the left-panel spot at 800x600 (0x7a2858, -0x7a285c)
 
 }  // namespace
 
@@ -58,11 +57,11 @@ bool ScrollPanel::draw(std::vector<std::uint8_t>& framebuffer, const Scene& scen
     };
     // FUN_0049fa10: black under it (FUN_004f6300 mode 5), scroin's four
     // pieces, buysellbtn's close button (frame 10).
-    for (int y = std::max(ui_height() - kTop - 0xe0, 0); y < ui_height() - 0x30; ++y)
-        for (int x = kLeft; x < ui_width() / 2; ++x) std::fill_n(&framebuffer[(std::size_t(y) * std::size_t(ui_width()) + std::size_t(x)) * 4], 3, std::uint8_t(0));
+    for (int y = std::max(ui_height() - panel_dy() - 0xe0, 0); y < ui_height() - 0x30; ++y)
+        for (int x = panel_dx(); x < ui_width() / 2; ++x) std::fill_n(&framebuffer[(std::size_t(y) * std::size_t(ui_width()) + std::size_t(x)) * 4], 3, std::uint8_t(0));
     for (int piece = 0; piece < 4; ++piece)
-        cel(scene.scroll, piece, kLeft + (piece & 1) * 0x100, ui_height() - kTop - (piece < 2 ? 0x6d : 0x31), 5);
-    cel(scene.store_buttons, 10, kLeft + 0x115, ui_height() - kTop - 0x3d, 5);
+        cel(scene.scroll, piece, panel_dx() + (piece & 1) * 0x100, ui_height() - panel_dy() - (piece < 2 ? 0x6d : 0x31), 5);
+    cel(scene.store_buttons, 10, panel_dx() + 0x115, ui_height() - panel_dy() - 0x3d, 5);
     if (!deciphered || !order) return false;
     clock.draw(now_ms);
     bool sound = false;
@@ -70,8 +69,8 @@ bool ScrollPanel::draw(std::vector<std::uint8_t>& framebuffer, const Scene& scen
         const auto symbol = d2d::rules::stone_symbol(*order, place, clock.steps);
         if (!symbol) continue;
         sound = sound || symbol->sound;
-        cel(scene.scroll_symbols, symbol->place, kLeft + symbol->x, symbol->bottom + kTop, symbol->mode);
-        cel(scene.scroll_glow, symbol->glow_frame, kLeft + symbol->glow_x, symbol->glow_bottom + kTop, 3);
+        cel(scene.scroll_symbols, symbol->place, panel_dx() + symbol->x, symbol->bottom + panel_dy(), symbol->mode);
+        cel(scene.scroll_glow, symbol->glow_frame, panel_dx() + symbol->glow_x, symbol->glow_bottom + panel_dy(), 3);
     }
     return sound;
 }

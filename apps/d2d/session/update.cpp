@@ -164,7 +164,8 @@ auto ClientSession::update(std::vector<std::uint8_t>& framebuffer, const Mouse& 
         // An NPC's item panel (UI 0xe) takes the clicks and Esc first (session/use_item.cpp).
         if (!gold_box && !game_menu.open) drive_use_item(mouse, keys_this_frame, audio);
         // The Party screen's clicks (FUN_0049bb60 / FUN_0049bdd0).
-        const auto in_party_window = [&] { return party.open && mouse.x >= 80 && mouse.x < 400 && mouse.y >= 60 && mouse.y < 492; };
+        const auto in_left_panel = [&] { return mouse.x >= panel_dx() && mouse.x < panel_dx() + 320 && mouse.y >= panel_dy() && mouse.y < panel_dy() + 432; };
+        const auto in_party_window = [&] { return party.open && in_left_panel(); };
         if (party.open && (net_game || lan_game() || coop_hud_hidden() || pad_playing) && !help.open && !controls.open && !game_menu.open) {
             const auto click = party.input(mouse, party_rows(), party_own());
             if (lan_game()) lan_party_click(click);
@@ -200,7 +201,7 @@ auto ClientSession::update(std::vector<std::uint8_t>& framebuffer, const Mouse& 
                 send(cmd::MercItem{ asked });
                 mouse.press_this_frame = mouse.release_this_frame = false;
             }
-            if (mouse.x >= 80 && mouse.x < 400 && mouse.y >= 60 && mouse.y < 492) mouse.press_this_frame = mouse.release_this_frame = mouse.rpress_this_frame = false;
+            if (in_left_panel()) mouse.press_this_frame = mouse.release_this_frame = mouse.rpress_this_frame = false;
         }
         // UI 0x10 shares the left side: another panel opened since shuts it.
         if (scroll.open && (char_open || waypoint.open || quest_log.open || party.open || hireling.open)) scroll.open = false;
@@ -502,7 +503,7 @@ auto ClientSession::update(std::vector<std::uint8_t>& framebuffer, const Mouse& 
             if (trade.state >= 3) { inv_open = true; char_open = stash_open = cube_open = quest_log.open = false; }
             if (trade.state < 3 && gold_box && gold_box->mode == 2) gold_box.reset();
             const auto click = trade_click(*scene, trade.state, mouse.x, mouse.y);
-            const bool over_window = trade.state >= 3 && mouse.x >= kCharPanelX && mouse.x < kCharPanelX + 320 && mouse.y >= kCharPanelY && mouse.y < kCharPanelY + 432;
+            const bool over_window = trade.state >= 3 && mouse.x >= panel_dx() && mouse.x < panel_dx() + 320 && mouse.y >= panel_dy() && mouse.y < panel_dy() + 432;
             if (mouse.press_this_frame && (click != TradeClick::kNone || over_window)) {
                 if (click == TradeClick::kAccept) {
                     if (trade.state == 2) net_game->trade_answer(true);
@@ -512,7 +513,7 @@ auto ClientSession::update(std::vector<std::uint8_t>& framebuffer, const Mouse& 
                 } else if (click == TradeClick::kDecline) {
                     if (trade.state == 2) net_game->trade_answer(false); else net_game->trade_cancel();
                 } else if (click == TradeClick::kOurGrid && hero.held) {
-                    const auto& grid = scene->trade_layout[1];
+                    const auto& grid = scene->layouts().trade_layout[1];
                     const int column = (mouse.x - grid.grid_x) / grid.box_w, row = (mouse.y - grid.grid_y) / grid.box_h;
                     if (const std::uint32_t held_id = net_cursor ? net_cursor : net_game->host_item(*hero.held)) {
                         net_game->send_items({ d2d::net::d2gs::c2s::cursor_to_grid(held_id, std::uint32_t(column), std::uint32_t(row), 2) });
@@ -532,7 +533,7 @@ auto ClientSession::update(std::vector<std::uint8_t>& framebuffer, const Mouse& 
             }
         }
         if (inv_open) tree_open = false;       // the stash / a store opened the inventory
-        const Scene::InvLayout lay = touch_enabled ? touch_inv_layout() : scene->inv_layout[std::size_t(std::max(character.character_class, 0))];
+        const Scene::InvLayout lay = touch_enabled ? touch_inv_layout() : scene->layouts().inv_layout[std::size_t(std::max(character.character_class, 0))];
         // The inventory's and the character panel's close buttons (buysellbtn
         // 10, 11 held): pressed, then let go over it, shuts the panel
         // (FUN_0048edf0 at W - 80 - 0x12e, H - 0x7c; FUN_004a7d00 at 80 + 0x80, H - 0x78).
@@ -591,20 +592,19 @@ auto ClientSession::update(std::vector<std::uint8_t>& framebuffer, const Mouse& 
                 mouse.release_this_frame = false;
             }
         }
-        if (char_open && !held) close_button(char_close_down, char_open, kCharPanelX + 0x80, kCharPanelY + 420);
+        if (char_open && !held) close_button(char_close_down, char_open, panel_dx() + 0x80, panel_dy() + 420);
         const int tree_hit_right = kTreeR;
         const bool over_panel =
             (tree_open && mouse.x >= tree_hit_right - 320 && mouse.x < tree_hit_right && mouse.y >= 60 && mouse.y < 540) ||
             (inv_open && mouse.x >= lay.panel_x && mouse.x < lay.panel_x + 320
                       && mouse.y >= lay.panel_y && mouse.y < lay.panel_y + 432) ||
-            ((char_open || stash_open || cube_open || store.npc >= 0 || waypoint.open || quest_log.open) && mouse.x >= kCharPanelX && mouse.x < kCharPanelX + 320
-                       && mouse.y >= kCharPanelY && mouse.y < kCharPanelY + 432);
+            ((char_open || stash_open || cube_open || store.npc >= 0 || waypoint.open || quest_log.open || hireling.open) && in_left_panel());
         // The belt popup: its key (UI 0x1f, belt_open) keeps it up, the
         // mouse onto the HUD's belt strip brings it up until it leaves the
         // popup (belt_popup.hpp: FUN_00499bb0, FUN_00499040). A click on the
         // strip uses or takes the box's item (FUN_004996a0), doesn't toggle it.
         // Strip and shown popup take the click instead of the world.
-        const auto& belt = scene->belts[std::size_t(belt_index(*scene, character.items))];
+        const auto& belt = scene->layouts().belts[std::size_t(belt_index(*scene, character.items))];
         const auto& first_box = belt.box[0];
         const auto& fourth_box = belt.box[3];
         const auto& top_box = belt.box[std::size_t(std::max(belt.boxes - 4, 0))];
@@ -786,7 +786,7 @@ auto ClientSession::update(std::vector<std::uint8_t>& framebuffer, const Mouse& 
                 if (item.code != "box" || item.location != d2d::d2s::item_location::kStored) continue;
                 const bool in_inv = inv_open && item.panel == d2d::d2s::item_panel::kInventory, in_stash = stash_open && item.panel == d2d::d2s::item_panel::kStash;
                 if (!in_inv && !in_stash) continue;
-                const auto rect = grid_rect(*scene, in_inv ? lay : scene->stash_layout[character.expansion ? 1 : 0], item);
+                const auto rect = grid_rect(*scene, in_inv ? lay : scene->layouts().stash_layout[character.expansion ? 1 : 0], item);
                 if (mouse.x >= rect[0] && mouse.x < rect[0] + rect[2] && mouse.y >= rect[1] && mouse.y < rect[1] + rect[3]
                     && !d2d::rules::use_marked(use_marks, item.id)) {   // FUN_00487740's Transmogrify branch: once a mark
                     if (net_game) send(cmd::UseItem{ item.id });  // the host opens it (0x20 -> 0x77 0x15)

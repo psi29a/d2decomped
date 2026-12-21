@@ -11,6 +11,12 @@ namespace d2d::client {
 inline d2d::rules::ScreenSize g_ui_screen;
 [[nodiscard]] inline int ui_width() { return g_ui_screen.width; }
 [[nodiscard]] inline int ui_height() { return g_ui_screen.height; }
+// DAT_007a5218: 800x600's rows of inventory.txt and belts.txt, not 640x480's.
+[[nodiscard]] inline bool large_screen() { return g_ui_screen.large; }
+
+// The panels' offset (rules::panel_offset): (0x50, 0x3c) at 800x600, none at 640x480.
+[[nodiscard]] inline int panel_dx() { return d2d::rules::panel_offset(g_ui_screen)[0]; }
+[[nodiscard]] inline int panel_dy() { return d2d::rules::panel_offset(g_ui_screen)[1]; }
 
 // Where the camera point (the player's feet) lands in y: the camera sits at player - H/2 + 16
 // (FUN_0045b440) and units are drawn 8 below it (FUN_0045afd0), so H/2 - 8. Floors centre on the

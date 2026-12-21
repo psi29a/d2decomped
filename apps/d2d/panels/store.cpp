@@ -70,7 +70,7 @@ NpcMenuState open_hire_menu(const Scene& scene, int npc, const std::vector<d2d::
 
 Scene::InvLayout store_grid(int panel_x) {
     Scene::InvLayout layout;
-    layout.grid_x = panel_x + (96 - kCharPanelX); layout.grid_y = 123; layout.box_w = layout.box_h = 29;
+    layout.grid_x = panel_x + (96 - panel_dx()); layout.grid_y = 123; layout.box_w = layout.box_h = 29;
     layout.cols = layout.rows = 10;
     return layout;
 }
@@ -79,7 +79,7 @@ int store_item_at(const Scene& scene, const Store& store, int mouse_x, int mouse
     const auto& tab = store.tabs[std::size_t(store.tab)];
     for (std::size_t i = 0; i < tab.size(); ++i) {
         const auto [width, height] = d2d::rules::item_size(scene.rules, tab[i].code);
-        const int x = panel_x + (96 - kCharPanelX) + tab[i].column * 29, y = 123 + tab[i].row * 29;
+        const int x = panel_x + (96 - panel_dx()) + tab[i].column * 29, y = 123 + tab[i].row * 29;
         if (mouse_x >= x && mouse_x < x + width * 29 && mouse_y >= y && mouse_y < y + height * 29) return int(i);
     }
     return -1;
@@ -96,10 +96,10 @@ void draw_store(std::vector<std::uint8_t>& framebuffer, const Scene& scene, cons
     const auto& pal = scene.act_pal.entries().empty() ? scene.pal : scene.act_pal;
     if (scene.store_panel.frames_per_direction() >= 4) {
         const auto& frame = scene.store_panel.frame(0, 0);
-        blit_sprite(framebuffer, frame, pal, panel_x, kCharPanelY);
-        blit_sprite(framebuffer, scene.store_panel.frame(0, 1), pal, panel_x + int(frame.width), kCharPanelY);
-        blit_sprite(framebuffer, scene.store_panel.frame(0, 2), pal, panel_x, kCharPanelY + int(frame.height));
-        blit_sprite(framebuffer, scene.store_panel.frame(0, 3), pal, panel_x + int(frame.width), kCharPanelY + int(frame.height));
+        blit_sprite(framebuffer, frame, pal, panel_x, panel_dy());
+        blit_sprite(framebuffer, scene.store_panel.frame(0, 1), pal, panel_x + int(frame.width), panel_dy());
+        blit_sprite(framebuffer, scene.store_panel.frame(0, 2), pal, panel_x, panel_dy() + int(frame.height));
+        blit_sprite(framebuffer, scene.store_panel.frame(0, 3), pal, panel_x + int(frame.width), panel_dy() + int(frame.height));
     }
     for (int i = 0; i < 4; ++i) {
         const bool active = i == store.tab;

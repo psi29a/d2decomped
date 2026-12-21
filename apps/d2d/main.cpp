@@ -58,6 +58,7 @@
 #include <log_file.hpp>
 #include <mpq.hpp>
 #include <palette.hpp>
+#include <screen_size.hpp>
 #include <screenshot.hpp>
 #ifdef D2D_WITH_SENTRY
 #include <sentry.h>
@@ -431,6 +432,7 @@ static bool        g_dismiss_effects = false;   // host opt-in for effect dismis
 static bool        g_click_keys = true;   // Configure Controls' Attack / Use and Right-hand Skill keys (deviations.md); off: --toggle click_keys=off
 static keys::Clicks g_click_bindings = keys::kNoClicks;   // d2d.cfg click_attack / click_skill
 static bool        g_coop_lobby = true;   // the title's "SINGLE PLAYER / COOP" and character select's co-op lobby; off: --toggle coop_lobby=off // Configure Controls' gamepad page (deviations.md); off: --toggle pad_controls=off
+static int         g_resolution = 1;     // d2d.cfg resolution: game.exe's registry Resolution (0 is 640x480)
 static int         g_master_volume = 100, g_music_volume = 50;   // d2d.cfg master_volume / music_volume (the game menu sets them)
 static int         g_sound_mixer = 0, g_positional_bias = 50;     // d2d.cfg sound_mixer (0 or 1) / positional_bias (FUN_00514b60's defaults)
 static int         g_gamma = 155, g_contrast = 100;   // d2d.cfg gamma / contrast (DirectDraw FUN_006be190; 100 is the flat ramp)
@@ -726,6 +728,7 @@ int run_windowed(std::vector<std::uint8_t>& framebuffer,
     };
     CinematicsUI cin_ui = scene ? cinematics_ui(*scene, cinematics_unlocked(read_seen())) : CinematicsUI{};
     Screen last_screen = screen;
+    bool resolution_read = false;   // this game has read d2d.cfg's resolution
     Mouse  mouse;
     CursorAnim cursor_anim;                       // the hand's animation (FUN_00468310)
     std::pair<int, int> cursor_seen{ -1, -1 };     // the mouse at the last draw: a move there is FUN_00468840's
@@ -1377,6 +1380,11 @@ int run_windowed(std::vector<std::uint8_t>& framebuffer,
         // stay 800x600.
         {
             const bool in_game = screen == Screen::InGame;
+            // A game's start reads the setting (FUN_0044e200 -> FUN_0047f1d0 -> FUN_0044ba20);
+            // a cinematic in the game doesn't end it.
+            if (in_game && !resolution_read)
+                g_ui_screen = d2d::rules::screen_for_resolution(d2d::rules::resolution_index(g_resolution), g_ui_screen);
+            resolution_read = in_game || (resolution_read && screen == Screen::Video);
             const int ui_w = in_game ? ui_width() : int(kScreenWidth), want_h = in_game ? ui_height() : int(kScreenHeight);
             int want = ui_w;
             if (g_widescreen && in_game) {
@@ -2464,6 +2472,7 @@ int main(int argc, char** argv) try {
     if (cfg["widescreen"] != "0") g_widescreen = true;
 #endif
     g_forced_view_w  = std::clamp(view_width, 0, kMaxViewWidth);
+    if (cfg.contains("resolution")) g_resolution = std::atoi(cfg["resolution"].c_str());
     if (cfg.contains("master_volume")) g_master_volume = std::clamp(std::atoi(cfg["master_volume"].c_str()), 0, 100);
     {
         std::vector<std::string> problems;

@@ -109,12 +109,11 @@ inline void tint_cells(std::vector<std::uint8_t>& framebuffer, const Scene& scen
         }
 }
 
-// Character panel (left of the inventory: 800x600 puts the left panels
-// at 80..400). Art: invchar6.dc6 frames 0..3. Label and value boxes are
+// Character panel (left of the inventory: the left panels' spot is
+// (panel_dx(), panel_dy()), screen.hpp). Art: invchar6.dc6 frames 0..3. Label and value boxes are
 // game.exe's own tables — labels {x0, y, x1, string id} at 0x724818
 // (18-byte records), values {x0, y, x1, stat id} at 0x724928 — in panel
 // coordinates; text is centred in [x0, x1].
-constexpr int kCharPanelX = 80, kCharPanelY = 60;
 struct PanelText { int left, y, right, id; };
 constexpr PanelText kCharLabels[] = {
     {  11,  44,  52, 0xfd9 }, {  65,  44, 180, 0xfda }, { 193,  44, 308, 0xfdb },
@@ -498,7 +497,7 @@ void quest_log_notify(QuestLog& quest_log, int quest);
 // (4144) centred at 0x128 and "Speech" (3720) at 0xf1, bottom 0x5f above
 // the panel's.
 inline int quest_button_at(int mouse_x, int mouse_y) {
-    const int panel_x = mouse_x - kCharPanelX, panel_y = mouse_y - kCharPanelY;
+    const int panel_x = mouse_x - panel_dx(), panel_y = mouse_y - panel_dy();
     if (panel_x >= 0x116 && panel_x < 0x116 + 0x24 && panel_y >= 0x188 && panel_y < 0x188 + 0x22) return 1;
     if (panel_x >= 0xe6 && panel_x < 0xe6 + 0x1e && panel_y >= 0x187 && panel_y < 0x187 + 0x21) return 2;
     return 0;
@@ -509,9 +508,9 @@ constexpr int quest_tab_of(int panel_x, int panel_y, bool expansion) {
     if (panel_y < 0 || panel_y >= 0x1c || panel_x < 0 || panel_x >= 0x140) return -1;
     return panel_x == 0 ? 0 : (panel_x - 1) / (expansion ? 0x40 : 0x50);
 }
-inline int quest_tab_at(int mouse_x, int mouse_y, bool expansion) { return quest_tab_of(mouse_x - kCharPanelX, mouse_y - kCharPanelY, expansion); }
+inline int quest_tab_at(int mouse_x, int mouse_y, bool expansion) { return quest_tab_of(mouse_x - panel_dx(), mouse_y - panel_dy(), expansion); }
 inline int quest_slot_at(int mouse_x, int mouse_y) {
-    const int panel_x = mouse_x - kCharPanelX, panel_y = mouse_y - kCharPanelY;
+    const int panel_x = mouse_x - panel_dx(), panel_y = mouse_y - panel_dy();
     for (int slot = 0; slot < 6; ++slot) {
         const auto& box = kQuestSlot[std::size_t(slot)];
         if (panel_x >= box.hit_x && panel_x < box.hit_x + 0x38 && panel_y >= box.hit_y && panel_y < box.hit_y + 0x34) return slot;

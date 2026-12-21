@@ -439,7 +439,7 @@ auto ClientSession::pad_field() const -> bool {
 auto ClientSession::mini_right() const -> bool {
         if (inv_open || tree_open) return true;
         if (!scene) return false;
-        const int boxes = scene->belts[std::size_t(belt_index(*scene, character.items))].boxes;
+        const int boxes = scene->layouts().belts[std::size_t(belt_index(*scene, character.items))].boxes;
         return belt_popup::moves_mini_panel(belt_up, belt_open, boxes);
     }
 
@@ -845,7 +845,7 @@ auto ClientSession::pad_focus() const -> std::optional<PadFocus> {
             const int count = int(game_menu.rows().size());
             return PadFocus{ 1000 + game_menu.menu * 64 + game_menu.sel, ui_width() / 2, game_menu.top() + game_menu.step() * game_menu.sel + count + game_menu.step() / 2 };
         }
-        if (waypoint.open) return PadFocus{ 4000 + waypoint.tab, kCharPanelX + 17 + 140, 60 + kWpHitTop[0] + 15 };   // the tab's first row
+        if (waypoint.open) return PadFocus{ 4000 + waypoint.tab, panel_dx() + 17 + 140, 60 + kWpHitTop[0] + 15 };   // the tab's first row
         if (npc_menu.npc >= 0) {
             int base = npc_menu.y;
             for (const auto& line : npc_menu.lines) {                   // the topmost line you can choose
@@ -867,11 +867,11 @@ auto ClientSession::pad_snap_points() const -> std::vector<pad::Point> {
         std::vector<pad::Point> points;
         if (!scene) return points;
         const auto centre = [&](int x, int y, int width, int height) { points.push_back({ x + width / 2, y + height / 2 }); };
-        const auto& inv = scene->inv_layout[std::size_t(std::max(character.character_class, 0))];
+        const auto& inv = scene->layouts().inv_layout[std::size_t(std::max(character.character_class, 0))];
         std::vector<std::pair<const Scene::InvLayout*, int>> grids;
         if (inv_open) grids.emplace_back(&inv, d2d::d2s::item_panel::kInventory);
-        if (cube_open) grids.emplace_back(&scene->cube_layout, d2d::d2s::item_panel::kCube);
-        else if (stash_open) grids.emplace_back(&scene->stash_layout[character.expansion ? 1 : 0], d2d::d2s::item_panel::kStash);
+        if (cube_open) grids.emplace_back(&scene->layouts().cube_layout, d2d::d2s::item_panel::kCube);
+        else if (stash_open) grids.emplace_back(&scene->layouts().stash_layout[character.expansion ? 1 : 0], d2d::d2s::item_panel::kStash);
         for (const auto& [layout, panel] : grids) {
             std::vector<bool> taken(std::size_t(layout->cols * layout->rows));
             for (const auto& item : character.items) {
@@ -912,25 +912,25 @@ auto ClientSession::pad_snap_points() const -> std::vector<pad::Point> {
             centre(close.left, close.bottom - 34, 34, 34);
         }
         if (char_open && character.stats.get(d2d::d2s::kStatPts) > 0)  // the stat buttons
-            for (const auto& button : kStatButtons) centre(kCharPanelX + button.x, kCharPanelY + button.y - 22, 40, 22);
+            for (const auto& button : kStatButtons) centre(panel_dx() + button.x, panel_dy() + button.y - 22, 40, 22);
         if (quest_log.open) {                                           // the acts' tabs, the quests, Close and the last quest
-            for (int act = 0; act < (character.expansion ? 5 : 4); ++act) centre(kCharPanelX + act * (character.expansion ? 0x40 : 0x50), kCharPanelY, character.expansion ? 0x40 : 0x50, 0x1c);
-            for (const auto& slot : kQuestSlot) centre(kCharPanelX + slot.hit_x, kCharPanelY + slot.hit_y, 0x38, 0x34);
-            centre(kCharPanelX + 0x116, kCharPanelY + 0x188, 0x24, 0x22);
-            centre(kCharPanelX + 0xe6, kCharPanelY + 0x187, 0x1e, 0x21);
+            for (int act = 0; act < (character.expansion ? 5 : 4); ++act) centre(panel_dx() + act * (character.expansion ? 0x40 : 0x50), panel_dy(), character.expansion ? 0x40 : 0x50, 0x1c);
+            for (const auto& slot : kQuestSlot) centre(panel_dx() + slot.hit_x, panel_dy() + slot.hit_y, 0x38, 0x34);
+            centre(panel_dx() + 0x116, panel_dy() + 0x188, 0x24, 0x22);
+            centre(panel_dx() + 0xe6, panel_dy() + 0x187, 0x1e, 0x21);
         }
         if (waypoint.open) {                                            // the open acts' tabs, the activated rows, Cancel
             for (int act = 0; act < (character.expansion ? 5 : 4); ++act)
-                if (waypoint_act_open(character.header, act)) centre(kCharPanelX + act * (character.expansion ? 64 : 80), 60, character.expansion ? 64 : 80, 30);
+                if (waypoint_act_open(character.header, act)) centre(panel_dx() + act * (character.expansion ? 64 : 80), 60, character.expansion ? 64 : 80, 30);
             const auto& rows = scene->waypoint_levels[std::size_t(waypoint.tab)];
             for (std::size_t i = 0; i < rows.size() && i < 9; ++i)
-                if (character.header.waypoint(character.header.active_difficulty(), rows[i].waypoint)) centre(kCharPanelX + 17, 60 + kWpHitTop[i], 280, 30);
-            centre(kCharPanelX + 0x111, 60 + 0x183, 0x24, 0x22);
+                if (character.header.waypoint(character.header.active_difficulty(), rows[i].waypoint)) centre(panel_dx() + 17, 60 + kWpHitTop[i], 280, 30);
+            centre(panel_dx() + 0x111, 60 + 0x183, 0x24, 0x22);
         }
         if (net_game && net_game->trade.state != 0)                     // a trade's buttons, gold and our offer's cells
             for (const auto& box : trade_boxes(*scene, net_game->trade.state)) centre(box[0], box[1], box[2] - box[0], box[3] - box[1]);
         if (belt_up.shown) {                                            // the belt's boxes
-            const auto& belt = scene->belts[std::size_t(belt_index(*scene, character.items))];
+            const auto& belt = scene->layouts().belts[std::size_t(belt_index(*scene, character.items))];
             for (int box = 0; box < belt.boxes; ++box) {
                 const auto& edges = belt.box[std::size_t(box)];
                 centre(edges[0], edges[2], edges[1] - edges[0], edges[3] - edges[2]);
@@ -957,7 +957,7 @@ auto ClientSession::pad_snap_points() const -> std::vector<pad::Point> {
 // The inventory item under the cursor, or nullptr. Not the stash, the cube or the belt.
 auto ClientSession::bag_at(int mouse_x, int mouse_y) const -> const d2d::d2s::Item* {
         if (!scene || !inv_open) return nullptr;
-        const auto& inventory = touch_enabled ? touch_inv_layout() : scene->inv_layout[std::size_t(std::max(character.character_class, 0))];
+        const auto& inventory = touch_enabled ? touch_inv_layout() : scene->layouts().inv_layout[std::size_t(std::max(character.character_class, 0))];
         for (const auto& item : character.items) {
             if (item.location != d2d::d2s::item_location::kStored || item.panel != d2d::d2s::item_panel::kInventory) continue;
             const auto rect = grid_rect(*scene, inventory, item);
@@ -1075,7 +1075,7 @@ auto ClientSession::drive_pad_hold(Mouse& mouse, float seconds) -> void {
             else if (kind == PadHoldKind::Equip) send(cmd::EquipFromBag{ item->id });
             else if ((kind == PadHoldKind::Fill || kind == PadHoldKind::FillOne) && scene) {
                 auto trial = character.items;
-                const int boxes = scene->belts[std::size_t(belt_index(*scene, character.items))].boxes;
+                const int boxes = scene->layouts().belts[std::size_t(belt_index(*scene, character.items))].boxes;
                 std::vector<int> moved;
                 const auto try_item = [&](int carried_id) {
                     if (d2d::rules::auto_belt(scene->rules, trial, carried_id, boxes)) moved.push_back(carried_id);

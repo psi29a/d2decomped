@@ -587,7 +587,7 @@ void render_ingame(std::vector<std::uint8_t>& framebuffer,
         auto draw_inventory_panel = [&] {
             if (inventory && class_idx >= 0 && class_idx < 7)
             {
-                Scene::InvLayout layout = scene.inv_layout[std::size_t(kUiToSaveClass[class_idx])];
+                Scene::InvLayout layout = scene.layouts().inv_layout[std::size_t(kUiToSaveClass[class_idx])];
                 if (hud.touch_inv_anchor) {
                     const int dx = touch::kTouchInvPanelX - layout.panel_x, dy = touch::kTouchInvPanelY - layout.panel_y;
                     layout.panel_x += dx;
@@ -608,7 +608,7 @@ void render_ingame(std::vector<std::uint8_t>& framebuffer,
         auto draw_store_panel = [&] {
             if (store && store->npc >= 0)
             {
-                const int store_x = hud.touch_store_right ? touch::kTouchStorePanelX : kCharPanelX;
+                const int store_x = hud.touch_store_right ? touch::kTouchStorePanelX : panel_dx();
                 draw_store(framebuffer, scene, *store, mouse_x, mouse_y, hover_wearer, inventory, store_x);
                 if (hud_stats) draw_gold(framebuffer, scene, *hud_stats, true);
             }
@@ -626,7 +626,7 @@ void render_ingame(std::vector<std::uint8_t>& framebuffer,
             const int expansion_index = stash_expansion ? 1 : 0;
             const d2d::game::HoverPlace storage_place{ hud.header ? hud.header->active_difficulty() : 0 };
             if (cube_open) {
-                draw_storage(framebuffer, scene, *stash, scene.cube_panel, scene.cube_layout, d2d::d2s::item_panel::kCube, grid_mouse_x, grid_mouse_y,
+                draw_storage(framebuffer, scene, *stash, scene.cube_panel, scene.layouts().cube_layout, d2d::d2s::item_panel::kCube, grid_mouse_x, grid_mouse_y,
                              hover_wearer, cube_open == 2, hud.item_tip, storage_place, &hud);
                 // The Transmute flash (FUN_0048edf0, 0x48f39d..): its frame at (W / 2, H / 2 - 1), draw mode 3.
                 if (const int flash = hud.transmute_flash_frame; flash >= 0 && std::uint32_t(flash) < scene.transmute_flash.frames_per_direction()) {
@@ -635,7 +635,7 @@ void render_ingame(std::vector<std::uint8_t>& framebuffer,
                 }
             } else
             {
-                draw_storage(framebuffer, scene, *stash, scene.stash_panel[std::size_t(expansion_index)], scene.stash_layout[std::size_t(expansion_index)], d2d::d2s::item_panel::kStash,
+                draw_storage(framebuffer, scene, *stash, scene.stash_panel[std::size_t(expansion_index)], scene.layouts().stash_layout[std::size_t(expansion_index)], d2d::d2s::item_panel::kStash,
                              grid_mouse_x, grid_mouse_y, hover_wearer, false, hud.item_tip, storage_place, &hud);
                 if (hud_stats) draw_stash_gold(framebuffer, scene, *hud_stats, mouse_x, mouse_y, stash_expansion);
             }
