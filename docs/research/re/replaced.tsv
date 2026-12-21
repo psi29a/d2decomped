@@ -307,16 +307,16 @@ address	replacement	doc
 004545c0	d2d has no Win32 window controls	ui-module-frontier.md `npc_dialog_window_flag`
 00454980	d2d has no Win32 window controls	ui-module-frontier.md `window_controls_set`
 0045f9f0	d2d's units own their state	game-frontier.md `unit_server_cmd_free`
-00463940	d2d keeps a game's units in vectors (Fight::monsters, World::npc_states) and each unit's draw and sound state on it: no id tables or per-unit records	units.md "Plumbing d2d replaces"
-004639b0	d2d keeps a game's units in vectors (Fight::monsters, World::npc_states) and each unit's draw and sound state on it: no id tables or per-unit records	units.md "Plumbing d2d replaces"
-00463c70	d2d keeps a game's units in vectors (Fight::monsters, World::npc_states) and each unit's draw and sound state on it: no id tables or per-unit records	units.md "Plumbing d2d replaces"
-00463e10	d2d keeps a game's units in vectors (Fight::monsters, World::npc_states) and each unit's draw and sound state on it: no id tables or per-unit records	units.md "Plumbing d2d replaces"
-00463e20	d2d keeps a game's units in vectors (Fight::monsters, World::npc_states) and each unit's draw and sound state on it: no id tables or per-unit records	units.md "Plumbing d2d replaces"
-00463e50	d2d keeps a game's units in vectors (Fight::monsters, World::npc_states) and each unit's draw and sound state on it: no id tables or per-unit records	units.md "Plumbing d2d replaces"
-00463e80	d2d keeps a game's units in vectors (Fight::monsters, World::npc_states) and each unit's draw and sound state on it: no id tables or per-unit records	units.md "Plumbing d2d replaces"
-00463eb0	d2d keeps a game's units in vectors (Fight::monsters, World::npc_states) and each unit's draw and sound state on it: no id tables or per-unit records	units.md "Plumbing d2d replaces"
+00463940	d2d keeps a game's units in vectors (Fight::monsters, World::npc_states), their draw state in Scene and their sounds in Cues and Audio: no id tables or per-unit records	units.md "Plumbing d2d replaces"
+004639b0	d2d keeps a game's units in vectors (Fight::monsters, World::npc_states), their draw state in Scene and their sounds in Cues and Audio: no id tables or per-unit records	units.md "Plumbing d2d replaces"
+00463c70	d2d keeps a game's units in vectors (Fight::monsters, World::npc_states), their draw state in Scene and their sounds in Cues and Audio: no id tables or per-unit records	units.md "Plumbing d2d replaces"
+00463e10	d2d keeps a game's units in vectors (Fight::monsters, World::npc_states), their draw state in Scene and their sounds in Cues and Audio: no id tables or per-unit records	units.md "Plumbing d2d replaces"
+00463e20	d2d keeps a game's units in vectors (Fight::monsters, World::npc_states), their draw state in Scene and their sounds in Cues and Audio: no id tables or per-unit records	units.md "Plumbing d2d replaces"
+00463e50	d2d keeps a game's units in vectors (Fight::monsters, World::npc_states), their draw state in Scene and their sounds in Cues and Audio: no id tables or per-unit records	units.md "Plumbing d2d replaces"
+00463e80	d2d keeps a game's units in vectors (Fight::monsters, World::npc_states), their draw state in Scene and their sounds in Cues and Audio: no id tables or per-unit records	units.md "Plumbing d2d replaces"
+00463eb0	d2d keeps a game's units in vectors (Fight::monsters, World::npc_states), their draw state in Scene and their sounds in Cues and Audio: no id tables or per-unit records	units.md "Plumbing d2d replaces"
 00464930	d2d holds game state in C++ containers that free themselves (no pool to allocate from or free to)	state-memory.md
-00465f00	d2d keeps a game's units in vectors (Fight::monsters, World::npc_states) and each unit's draw and sound state on it: no id tables or per-unit records	units.md "Plumbing d2d replaces"
+00465f00	d2d keeps a game's units in vectors (Fight::monsters, World::npc_states), their draw state in Scene and their sounds in Cues and Audio: no id tables or per-unit records	units.md "Plumbing d2d replaces"
 0046ac70	d2d reads SDL key events and keeps its keys in d2d.cfg	ui-module-frontier.md `keys_start`
 0046acb0	d2d has no Win32 window controls	unnamed-frontier.md `keys_stop`
 0046dcc0	d2d keeps its decoded sprites, COFs and tiles in its own maps (apps/d2d/scene.hpp, components/drlg/tile_pick.hpp)	gfx.md "Which of these d2d does"
@@ -394,7 +394,7 @@ address	replacement	doc
 004b7b50	d2d's sprites are owned values	ui-module-frontier.md `dialogs_free`
 004be060	d2d's sprites are owned values	unnamed-frontier.md `ui_cel_free_7c546c`
 004c0100	d2d's sprites are owned values	ui-module-frontier.md `ui_cels_free_7c5494`
-004ca8a0	d2d keeps a game's units in vectors (Fight::monsters, World::npc_states) and each unit's draw and sound state on it: no id tables or per-unit records	units.md "Plumbing d2d replaces"
+004ca8a0	d2d keeps a game's units in vectors (Fight::monsters, World::npc_states), their draw state in Scene and their sounds in Cues and Audio: no id tables or per-unit records	units.md "Plumbing d2d replaces"
 004da080	d2d holds game state in C++ containers that free themselves (no pool to allocate from or free to)	state-memory.md
 004da790	d2d keeps its decoded sprites, COFs and tiles in its own maps (apps/d2d/scene.hpp, components/drlg/tile_pick.hpp)	gfx.md "Which of these d2d does"
 004db1a0	d2d keeps its decoded sprites, COFs and tiles in its own maps (apps/d2d/scene.hpp, components/drlg/tile_pick.hpp)	gfx.md "Which of these d2d does"

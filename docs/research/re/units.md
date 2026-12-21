@@ -268,8 +268,9 @@ No original bug found in these.
 
 ### Plumbing d2d replaces
 
-d2d keeps a game's units in vectors (`Fight::monsters`, `World::npc_states`)
-and a unit's draw and sound state on the unit, so these are listed in
+d2d keeps a game's units in vectors (`Fight::monsters`, `World::npc_states`),
+their draw state in Scene and their sounds in `Cues` (by unit key) and
+`Audio` (channels), so these are listed in
 replaced.tsv: the two id tables' lookups, clear and unlink (`FUN_00463940`,
 `FUN_004639b0`, `FUN_00463c70`, `FUN_00465f00`), the graphics record getter
 `FUN_00463e10` and the null-checked jumps through it and the sound list
