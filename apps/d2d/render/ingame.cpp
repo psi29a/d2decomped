@@ -565,8 +565,8 @@ void render_ingame(std::vector<std::uint8_t>& framebuffer,
         }
         // The 800x600 border round an open side panel, under the panels
         // (FUN_00499450: FUN_00498630 left, FUN_00498700 right; bottom-left
-        // anchored at these spots).
-        if (fb_width(framebuffer) == ui_width() && scene.border_frame.frames_per_direction() >= 10) {
+        // anchored at these spots). At 640x480 the panels fill the screen: none.
+        if (large_screen() && fb_width(framebuffer) == ui_width() && scene.border_frame.frames_per_direction() >= 10) {
             static constexpr std::array<std::array<int, 2>, 10> kSpots{ { { 0, 0xfd }, { 0x100, 0x3f }, { 0, 0x1e4 }, { 0, 0x229 }, { 0x100, 0x229 },
                                                                           { 400, 0x3f }, { 0x220, 0xfd }, { 0x2c9, 0x1e4 }, { 0x220, 0x229 }, { 400, 0x229 } } };
             for (std::size_t frame = 0; frame < kSpots.size(); ++frame)
