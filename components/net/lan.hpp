@@ -39,7 +39,8 @@ using Bytes = std::vector<std::uint8_t>;
 // 22: a level change says whether it was a warp (ev::LevelChanged::warp).
 // 23: the View's missiles carry their motion record and light radius (Shot::motion, Shot::light), and the
 //     host's clock they're timed on (View::clock_ms).
-inline constexpr std::uint32_t kProtocolVersion = 23;
+// 24: the View's merc sheet carries its values' colours (View::MercSheet::colour).
+inline constexpr std::uint32_t kProtocolVersion = 24;
 inline constexpr std::uint16_t kDefaultPort = 6113;      // game.exe hosts on 4000; this is a different protocol
 inline constexpr std::size_t kMaxPayload = 8u << 20;     // a View or a save is far smaller
 inline constexpr int kMaxClients = 3;                    // the host plays too: four players
