@@ -23,8 +23,9 @@ The claim this oracle proves, step by step:
   only stores N back; below it runs the shrink loop; above it the grow path.
 * Grow: when N exceeds `[d+0]` (capacity) the stride at `[d+0xc]` is divided
   into — a zero stride first calls FUN_0060e300 (thiscall, one stack word,
-  `RET 4`), which returns the low set bit of N below 21 and 0x15 at or above
-  it while storing 0x15 over `[d+0xc]`; a positive stride is used as-is. The
+  `RET 4`), which returns the highest power of two at or below N below 21 and
+  0x15 at or above it while storing 0x15 over `[d+0xc]`; a positive stride is
+  used as-is. The
   count rounds up to a multiple of the stride (the stride minus the remainder,
   plus N) unless N divides evenly, that value is pushed and FUN_0060f720 runs on
   the descriptor (`RET 4`); its answer is unused. Slots `[count..N)` are then
@@ -45,7 +46,8 @@ case re-plants its descriptor and slot array before calling, so mutation runs
 see identical inputs. Fixed cases cover the no-op (both at zero and above it),
 a rounded grow with the byte fill, an exact-division grow that pushes the count
 raw, a realloc grow through a stored stride, two stride-zero grows (one storing
-0x15 over `[d+0xc]`, one returning the low set bit without a store), a uniform
+0x15 over `[d+0xc]`, one returning the highest power of two at or below N
+without a store and rounding N up), a uniform
 free-shape shrink to N, a shrink whose erasures exercise the zero-L skip, the
 negative-R complement write and the positive-R formula with re-reads that hit a
 written word, and a shrink to zero; twelve planted model defects are each caught
@@ -157,14 +159,15 @@ class Rig:
         machine.hook(DRAIN, self.on_drain, 0)
 
     def on_grow_step(self, e):
-        """FUN_0060e300: reproduce its disassembly — the low set bit below 21, 0x15 at
-        or above it, storing 0x15 over [list+0xc] only on the latter."""
+        """FUN_0060e300: reproduce its disassembly — the highest power of two at or
+        below N below 21, 0x15 at or above it, storing 0x15 over [list+0xc] only
+        on the latter."""
         n = e.arg(0) & 0xFFFF_FFFF
         if n >= STRIDE_MAX:
             self.machine.w32(e.mu.reg_read(UC_X86_REG_ECX) + 0xC, STRIDE_MAX)
             self.events.append(("grow_step", n, STRIDE_MAX))
             return STRIDE_MAX
-        v = (n & (-n)) & 0xFFFF_FFFF or 1
+        v = max(1, 1 << (n.bit_length() - 1)) if n else 1
         self.events.append(("grow_step", n, v))
         return v
 
@@ -211,7 +214,7 @@ def simulate(case, mutation=None):
                     if mutation != "stride_store_omitted":
                         wr(list_addr + 0xC, STRIDE_MAX)   # the store at 0x60e329
                 else:
-                    step = ((n & (-n)) & 0xFFFF_FFFF) or 1
+                    step = max(1, 1 << (n.bit_length() - 1)) if n else 1
                 events.append(("grow_step", n, step))
             else:
                 step = stride
@@ -343,13 +346,15 @@ def fixed_cases(machine):
     c.requested = 9
     add(c)
 
-    # 3: a zero-stride grow at the cap — FUN_0060e300 stores 0x15 and returns it.
+    # 3: a zero-stride grow at the cap — FUN_0060e300 stores 0x15 and returns it;
+    #    N=22 leaves remainder 1 and asks for the rounded capacity 42.
     c = Case(3)
     build_case(machine, c, 4, 0, 0, 24)
-    c.requested = 21
+    c.requested = 22
     add(c)
 
-    # 4: a zero-stride grow below the cap — the low set bit returns without a store.
+    # 4: a zero-stride grow below the cap — the highest power of two (2) returns
+    #    without a store and rounds N=3 up to capacity 4.
     c = Case(4)
     build_case(machine, c, 2, 0, 0, 6)
     c.requested = 3
