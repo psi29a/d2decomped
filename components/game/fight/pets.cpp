@@ -713,7 +713,9 @@ auto Fight::pets_turn(std::uint32_t now_ms, float elapsed, const Crowd& crowd, b
             }
             if (ai_name == "NecroPet") { necropet_turn(pet, now_ms, elapsed, crowd); continue; }
             if (traced) { pet_think_turn(pet, now_ms, elapsed, crowd); continue; }
-            // Only a revived monster gets here (Revive, do 58). game.exe raises
+            // A pet on a monster AI gets here: a summon whose MonStats AI isn't a pet AI (do 119,
+            // FUN_005c7390, asks FUN_0056d940 for no special AI, request +0xc 0, so FUN_005b15d0 takes
+            // its MonStats AI row, +0x1e), or a revived monster (Revive, do 58). game.exe raises
             // the corpse itself (FUN_005c56c0: FUN_00553540 is the unit cast
             // at) on its own MonStats think: FUN_005c55c0 sets its owner
             // (FUN_0058f030) and its next think, and swaps no AI (no
