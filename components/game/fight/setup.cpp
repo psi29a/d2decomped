@@ -657,6 +657,7 @@ auto Fight::monster_sounds(Monster& monster, std::uint32_t now_ms) -> void {
                     for (const auto cue : d2d::rules::sound_ids::skill_start(start, 1, monster.type, monster.npc.hit_class, rate, false, false))
                         if (cue.sound > 0) play(cue.sound, now_ms + std::uint32_t(std::max(cue.ticks, 0)) * 40);
                     start_cast_overlay(*skill, false, monster.one_shots, now_ms);   // and its castoverlay (Resurrect's)
+                    start_sights(*skill, 1, monster.unit.x, monster.unit.y, (float(monster.skill_x) + 0.5f) / 5, (float(monster.skill_y) + 0.5f) / 5, now_ms);
                 }
             }
         if (monster.mode != monster.last_mode) {
@@ -934,6 +935,7 @@ auto Fight::set_pmode(int mode, std::uint32_t now_ms) -> void {
             if (!item && cls >= 0 && std::size_t(cls) < kClassCode.size() && skill->cls == kClassCode[std::size_t(cls)])
                 cues.cue_on(unit_key(kSoundOnPlayer, actor->id), skill->st_sound_class, start_at, actor->player.x, actor->player.y);
             start_cast_overlay(*skill, from_charges(skill->id), actor->one_shots, now_ms);   // its castoverlay, at once
+            start_sights(*skill, skill_level ? skill_level(skill->id) : 1, actor->player.x, actor->player.y, actor->cast_x, actor->cast_y, now_ms);
             // Cltstfunc 15 (LAB_004e3060: Inferno, Arctic Blast). While state inferno (0xc) is off on the client's
             // unit, the prgsound on no unit (FUN_004b9a00, EDX 0: unplaced, the listener's). Then the state's list:
             // found, its timeout is set to 7 frames, else the client's own is made with 0x15 (FUN_006251f0 flags 2).
@@ -976,6 +978,7 @@ auto Fight::do_sounds(std::uint32_t now_ms) -> void {
         const auto* skill = game_data->skills.get(actor->swing_skill);
         if (!skill) return;
         cues.cue_on(unit_key(kSoundOnPlayer, actor->id), skill->do_sound, now_ms, actor->player.x, actor->player.y);
+        do_sights(*skill, now_ms);
         if (const int target = actor->attack_mon; target >= 0 && std::size_t(target) < monsters.size() && skill->tgt_sound > 0)
             cues.cue_on(unit_key(kSoundOnMonster, monsters[std::size_t(target)].id), skill->tgt_sound, now_ms, monsters[std::size_t(target)].unit.x, monsters[std::size_t(target)].unit.y);
     }

@@ -2730,7 +2730,7 @@ bool monster_update(const GameData& game_data, const Level& level, Monster& mons
                 const int first = base.size() > stem.size() ? std::atoi(base.c_str() + stem.size()) : 1;
                 andariel_missile(game_data, monster, stem + std::to_string(first + type_info.trans_lvl), dx, dy, now_ms, missiles, skill_level(game_data, monster, monster.skill));
                 monster.seq_once = true;
-            } else if (skill("DesertTurret")) {                               // srvdofunc 105 (FUN_005cd6a0): calc1 desertfireballs fanned at its point
+            } else if (skill("DesertTurret")) {                               // srvdofunc 105 (FUN_005cd6a0; the client's own do 60, FUN_004e1ff0): calc1 desertfireballs fanned at its point
                 const int lvl = skill_level(game_data, monster, monster.skill);
                 const auto* fan = game_data.skills.get(monster.skill);
                 const int count = fan ? d2d::rules::eval_calc(game_data.skills, fan->calc[0], {}, monster.skill, lvl) : 0;
@@ -2754,7 +2754,7 @@ bool monster_update(const GameData& game_data, const Level& level, Monster& mons
                         if (missiles.size() > had) missiles.back().aim_at = offset_target(unit.x, unit.y, aim_x, aim_y);
                     }
                 monster.seq_once = true;
-            } else if (skill("GargoyleTrap")) {                               // srvdofunc 93 (FUN_005cc050): srvmissilea shafire3 square on at its target
+            } else if (skill("GargoyleTrap")) {                               // srvdofunc 93 (FUN_005cc050; the client's own do 51, FUN_004e1120): srvmissilea shafire3 square on at its target
                 const auto [from_x, from_y, off_x, off_y] = d2d::rules::gargoyle_shot(subtile(unit.x), subtile(unit.y), subtile(foe.x), subtile(foe.y));
                 const std::size_t had = missiles.size();
                 andariel_missile(game_data, monster, "shafire3", float(off_x) / 5, float(off_y) / 5, now_ms, missiles, skill_level(game_data, monster, monster.skill));
@@ -3081,6 +3081,8 @@ bool monster_update(const GameData& game_data, const Level& level, Monster& mons
                         const std::size_t had = missiles.size();
                         andariel_missile(game_data, monster, cast->srvmissilea, float(aim_x), float(aim_y), now_ms, missiles, lvl, cast);
                         if (missiles.size() > had) { missiles.back().dies = now_ms + std::uint32_t(std::max(reach, 1)) * 40; missiles.back().aim_at = offset_target(unit.x, unit.y, aim_x, aim_y); }
+                        // The client's own ring (FUN_004c70d0) lights every other one of diabfire's (row 0xb0).
+                        if (missiles.size() > had && missiles.back().info->id == 0xb0 && k % 2 == 0) missiles.back().light = 0;
                     }
                 } else if (cast->srvdofunc == ServerDoFunction::kMissileWall) {
                     countess_firewall(game_data, monster, wall_x, wall_y, now_ms, missiles, cast->srvmissilea);
@@ -3202,7 +3204,7 @@ bool monster_update(const GameData& game_data, const Level& level, Monster& mons
                             born->push_back(std::move(bone));
                         }
                 } else if (cast->srvdofunc == ServerDoFunction::kDiabWall) {
-                    // FUN_005cd1c0: calc1 diabwallmakers (srvmissilea, flags 0x21) from him at the
+                    // FUN_005cd1c0 (the client's own do 58, FUN_004e1d30, the callback FUN_004e1c80): calc1 diabwallmakers (srvmissilea, flags 0x21) from him at the
                     // target's spot (FUN_0056d2c0); each (FUN_005cd110, its index) 77 frames at
                     // most, seeded {target x + index, 666}, and on a draw of 20+ of 100 Charged
                     // Bolt's wiggle (path type 10), else straight.
@@ -4411,7 +4413,7 @@ Missile missile_from(const Missile& from, const GameData::MissileInfo& info, flo
     return out;
 }
 
-// Wake of Fire's (FUN_005d1170) and Baal's (FUN_005d2940) set data +0x28 = -(target y - y) and +0x2c = target x - x,
+// Wake of Fire's (FUN_005d1170, the client's FUN_004efcf0) and Baal's (FUN_005d2940, the client's FUN_004f1370) set data +0x28 = -(target y - y) and +0x2c = target x - x,
 // in subtiles, on the maker they send.
 void maker_way(Missile& maker) {
     if (!maker.info || maker.info->srv_do != 31 || !maker.aim_at) return;

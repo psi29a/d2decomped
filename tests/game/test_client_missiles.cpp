@@ -10,11 +10,13 @@
 #include <ai/units.hpp>
 #include <client_missiles.hpp>
 #include <ds1.hpp>
+#include <fight.hpp>
 #include <gamedata.hpp>
 #include <level.hpp>
 #include <missile_flight.hpp>
 #include <missiles.hpp>
 #include <rules.hpp>
+#include <skills.hpp>
 #include <world.hpp>
 
 #include <algorithm>
@@ -63,12 +65,13 @@ struct Rows {
     }
     Rows() {
         at(265); by_id[265].rand_start = 5;
-        for (const int id : { 42, 51, 52, 53, 54, 69, 104, 105, 115, 141, 163, 164, 165, 285, 286, 364 }) at(id);
+        for (const int id : { 42, 51, 52, 53, 54, 69, 104, 105, 115, 141, 163, 164, 165, 181, 285, 286, 364 }) at(id);
         for (const int flies : { 141, 285 }) by_id[flies].vel = 8;
         const auto kind = [&](int id) -> GameData::MissileInfo& { at(id); return by_id[id]; };
         auto& cloud = kind(1); cloud.clt_do = 4; cloud.clt_params = { 6, 2, 6, 0, 0 }; cloud.clt_sub_info = at(141);
         auto& maker = kind(2); maker.clt_do = 6; maker.clt_params = { 4, 0, 0, 0, 0 };
         maker.clt_sub_info = at(69); maker.clt_sub2_info = at(104); maker.clt_sub3_info = at(105);
+        auto& curse = kind(9); curse.clt_do = 17; curse.clt_params = { 7, 0, 0, 0, 0 };
         auto& control = kind(4); control.clt_do = 21; control.clt_params = { 20, 0, 0, 0, 0 }; control.clt_sub_info = at(285);
         auto& bolt = kind(5); bolt.clt_do = 22; bolt.clt_params = { 3, 0, 0, 0, 0 }; bolt.clt_sub_info = at(286);
         auto& blasts = kind(6); blasts.clt_do = 28; blasts.clt_params = { 15, 0, 0, 0, 0 }; blasts.clt_sub_info = at(115);
@@ -86,8 +89,55 @@ struct Case {
     int time = 0, way_x = 0, way_y = 0;
 };
 
+// The casts' sights (client_casts.cpp): each one's row, its start off the caster's subtile and its aim off that.
+std::string cast_line(const Case& given) {
+    GameData data;
+    for (const auto& [name, id] : { std::pair{ "small1", 18 }, std::pair{ "small2", 19 }, std::pair{ "small3", 20 }, std::pair{ "small4", 21 }, std::pair{ "body", 115 },
+                                    std::pair{ "blast", 42 }, std::pair{ "light", 151 }, std::pair{ "cast", 218 }, std::pair{ "fire", 556 } }) {
+        auto& row = data.missiles[name];
+        row.name = name; row.id = id; row.range = 20; row.vel = 3;
+    }
+    data.missiles["body"].sub = "small3"; data.missiles["body"].sub2 = "small4";
+    data.monsters.types.resize(1);
+    data.monsters.types[0].small = given.time % 3 == 0; data.monsters.types[0].large = given.time % 3 == 1;
+    Level level = open_level();
+    World world(&data, -1, -1);
+    world.level = &level;
+    auto& fight = world.fight;
+    d2d::rules::Rng seed;
+    seed.low = given.low; seed.high = given.high;
+    d2d::rules::Skill skill;
+    const int to_x = kAtX + given.way_x, to_y = kAtY + given.way_y;
+    if (given.kind == "bone") {
+        skill.clt_st_func = 19; skill.clt_missile_abc = { "", "", "cast" };
+        fight.start_sights(skill, 1, centre(kAtX), centre(kAtY), centre(to_x), centre(to_y), 0);
+    } else if (given.kind == "blood") {
+        skill.clt_do_func = 34; skill.clt_missile_abc = { "small1", "", "" };
+        UnitState striker;
+        striker.x = centre(kAtX); striker.y = centre(kAtY);
+        fight.blood_sight(skill, 1, striker, 3, seed, 0);
+    } else if (given.kind == "gore") {
+        skill.clt_do_func = 32; skill.clt_missile_abc = { "body", "blast", "light" };
+        Monster corpse;
+        corpse.type = 0;
+        corpse.unit.x = centre(to_x); corpse.unit.y = centre(to_y);
+        fight.corpse_sights(skill, 1, corpse, seed, 0);
+    } else {
+        skill.clt_missile_abc = { "", "fire", "" };
+        fight.release_sights(skill, 1, 4, centre(to_x), centre(to_y), 0);
+    }
+    std::string out;
+    for (const auto& made : fight.pending) {
+        const int from_x = subtile(made.x), from_y = subtile(made.y);
+        const int aim_x = made.aim_at ? subtile(made.aim_at->first) - from_x : 0, aim_y = made.aim_at ? subtile(made.aim_at->second) - from_y : 0;
+        for (const int value : { made.info->id, from_x - kAtX, from_y - kAtY, aim_x, aim_y }) out += (out.empty() ? "" : " ") + std::to_string(value);
+    }
+    return given.number + " " + given.kind + " | " + out + " | " + std::to_string(seed.low) + " " + std::to_string(seed.high);
+}
+
 std::string line_of(const Level& level, Rows& rows, const Case& given) {
-    static const std::map<std::string, int> kRow{ { "do4", 1 }, { "do6", 2 }, { "do20", 1 }, { "do21", 4 }, { "do22", 5 }, { "do28", 6 }, { "do36", 363 },
+    if (given.kind == "bone" || given.kind == "blood" || given.kind == "gore" || given.kind == "fists") return cast_line(given);
+    static const std::map<std::string, int> kRow{ { "do4", 1 }, { "do6", 2 }, { "do17", 9 }, { "do20", 1 }, { "do21", 4 }, { "do22", 5 }, { "do28", 6 }, { "do36", 363 },
                                                   { "hit1", 62 }, { "hit3", 7 }, { "hit12", 85 }, { "hit19", 8 } };
     const auto row = kRow.find(given.kind);
     if (row == kRow.end()) throw std::invalid_argument("no kind " + given.kind);
@@ -102,6 +152,7 @@ std::string line_of(const Level& level, Rows& rows, const Case& given) {
     missile.client_seed.low = given.low; missile.client_seed.high = given.high;
     missile.client_seeded = true;
     missile.way_x = given.way_x; missile.way_y = given.way_y;
+    if (given.kind == "do17") { missile.sub = rows.at(181); missile.clt_count[0] = std::abs(given.way_x) % 12; }
     std::string out;
     const auto add = [&](const std::string& what, int first, int second, int third) {
         out += (out.empty() ? "" : " ") + what + " " + std::to_string(first) + " " + std::to_string(second) + " " + std::to_string(third);

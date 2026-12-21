@@ -1829,7 +1829,7 @@ auto Fight::turn_good(Monster& turned, int caster_level) -> void {
 
 // Charged Strike (do 11, FUN_005db850): calc1 of its missile from the
 // monster struck, on away from the player (to twice its spot less the
-// player's), each wandering as Charged Bolt's (FUN_005c9290).
+// player's), each wandering as Charged Bolt's (FUN_005c9290); the client's own do 19 (FUN_004f48f0) sends the same.
 
 // Lightning Strike (do 14, FUN_005dbe50): from the unit struck at
 // another within calc1 subtiles (FUN_0056bd10), a hostile player too, carrying calc2 hops

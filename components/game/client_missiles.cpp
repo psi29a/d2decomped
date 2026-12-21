@@ -59,13 +59,13 @@ void start_at(Missile& made, int frames) {
     made.born -= std::min(skipped, made.born);
 }
 
-// FUN_004ced60 (through FUN_004cef50): `row` on each subtile within `radius` of the missile's, a row at a time,
+// FUN_004ced60 (through FUN_004cef50): `row` on each `stride`th subtile within `radius` of the missile's, a row at a time,
 // each on a roll below `odds` being 0 (0: no roll) on the missile's seed, and starting rand(RandStart) frames in.
-void disc(const ClientMissiles& client, Missile& missile, const Row* row, int radius, int odds) {
+void disc(const ClientMissiles& client, Missile& missile, const Row* row, int radius, int odds, int stride = 1) {
     if (!row) return;
     const int at_x = subtile(missile.x), at_y = subtile(missile.y);
-    for (int off_y = -radius; off_y <= radius; ++off_y)
-        for (int off_x = -radius; off_x <= radius; ++off_x) {
+    for (int off_y = -radius; off_y <= radius; off_y += stride)
+        for (int off_x = -radius; off_x <= radius; off_x += stride) {
             if (off_x * off_x + off_y * off_y > radius * radius) continue;
             auto& seed = client_seed(client.level, missile);
             if (odds > 0 && seed(odds) != 0) continue;
@@ -124,6 +124,26 @@ void puffs(const ClientMissiles& client, Missile& missile) {
         const int off_x = away(), off_y = away();
         client.laid.push_back(flying(client, missile, *info.clt_sub_info, off_x, off_y));
     }
+}
+
+// FUN_004d33e0 (client do 2: blood): it stops where its animation ends.
+// ponytail: game.exe keeps it there while its spot is on the screen; here its Range runs out.
+void splash(const ClientMissiles& client, Missile& missile) {
+    if (age_of(client, missile) * missile.info->anim_speed / 16 >= missile.info->anim_len - 1) missile.velocity_x = missile.velocity_y = 0;
+}
+
+// FUN_004d44b0 (client do 17: a curse's cursecenter, Mind Blast's centre): before age CltParam1, every third frame its
+// row (Fight::ring_sight's, `sub`) over the disc of its radius, one in radius of the subtiles; over 4, one in half
+// that of every other one.
+void ring(const ClientMissiles& client, Missile& missile) {
+    const int age = age_of(client, missile), radius = missile.clt_count[0];
+    const auto* row = missile.sub ? missile.sub : missile.info->clt_sub_info;
+    if (!row || radius <= 0 || age >= missile.info->clt_params[0]) {
+        missile.dies = client.now_ms;                    // FUN_004cd390: gone, with no hit function
+        missile.unseen = true;
+        return;
+    }
+    if (age % 3 == 0) disc(client, missile, row, radius, radius > 4 ? radius / 2 : radius, radius > 4 ? 2 : 1);
 }
 
 // FUN_004d4590 (client do 18: the bone spears): from age InitSteps, on a frame its flight entered a new subtile,
@@ -221,7 +241,9 @@ void cave_in(const ClientMissiles& client, Missile& missile) {
 void client_missile_do(const ClientMissiles& client, Missile& missile) {
     if (!missile.info || missile.unseen) return;
     switch (missile.info->clt_do) {
+        case 2: splash(client, missile); break;
         case 4: case 45: puffs(client, missile); break;
+        case 17: ring(client, missile); break;
         case 18: spear_trail(client, missile); break;
         case 21: raven_bolts(client, missile); break;
         case 22: raven_bolt(client, missile); break;

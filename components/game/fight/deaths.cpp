@@ -98,6 +98,7 @@ auto Fight::dragon_tail(const d2d::rules::Skill& skill, const UnitState& centre,
         const int fire_pierce = pierce()[0];
         const int center_x = centre.x.subtile(), center_y = centre.y.subtile();
         const float origin_x = centre.x, origin_y = centre.y;
+        lay_sight(skill.clt_missile_abc[0], lvl, centre.x, centre.y, now_ms);   // the client's do 7 (FUN_004f2720): dragontail missile on it
         for (std::size_t i = 0; i < monsters.size(); ++i) {
             if (!d2d::rules::area_reach(monsters[i].unit.x.subtile() - center_x, monsters[i].unit.y.subtile() - center_y, radius)
                 || !filter_takes(0x8583u, monsters[i], origin_x, origin_y, monsters[i].align == 2)) continue;

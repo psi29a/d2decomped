@@ -91,6 +91,7 @@ auto Fight::cast_summon(int skill, float target_x, float target_y, std::uint32_t
         pay(*skill_row, lvl);
         actor->swing_skill = skill;
         actor->cast_x = target_x; actor->cast_y = target_y;
+        if (corpse >= 0) revive_sight(*skill_row, lvl, monsters[std::size_t(corpse)], now_ms);
         actor->cast_item = item;
         actor->attack_mon = actor->attack_player = -1;
         turn_toward(target_x, target_y);

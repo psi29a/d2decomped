@@ -20,6 +20,7 @@ add_library(game STATIC
     client_ask.cpp
     client_missiles.cpp
     effect_policy.cpp
+    fight/client_casts.cpp
     fight/deaths.cpp
     fight/direct.cpp
     fight/gear_auras.cpp
