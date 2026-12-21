@@ -13,56 +13,55 @@ walks. It is the 0x80 method's wrapper around the escape quantizer:
 
     PUSH EBP
     MOV EBP,ESP
-    MOV EAX,[EBP + 0x10]           ; the size cell's address, by value
+    MOV EAX,[EBP + 0x10]           ; the out pointer, loaded before the slot changes
     PUSH ESI
     PUSH EDI
-    MOV ESI,EDX                    ; the size cell's address
-    MOV EDX,[EBP + 0x14]           ; the selector word the dispatcher stages
-    MOV EDI,ECX                    ; the source word pointer
-    LEA ECX,[EBP + 0x10]           ; &the byte storm_bits_widths writes
+    MOV ESI,EDX                    ; the capacity cell's address
+    MOV EDX,[EBP + 0x14]           ; the method-bit selector
+    MOV EDI,ECX                    ; the destination (staged buffer)
+    LEA ECX,[EBP + 0x10]           ; &the out-pointer stack slot
     CALL FUN_0041da30              ; storm_bits_widths -> [ECX] a byte, [EAX] a dword
-    MOV EAX,[EBP + 0x10]           ; the word at that slot
-    MOV ECX,[EBP + 0xc]            ; the source word pointer
-    MOV EDX,[EBP + 0x8]            ; the staged capacity
-    PUSH EAX                       ; the slot's word, as the quantizer's p3
-    MOV EAX,[ESI]                  ; the size cell's word, as the count n
-    PUSH 0x2                       ; the shift byte
-    PUSH ECX                       ; the source pointer
-    PUSH EDX                       ; the capacity
-    PUSH EAX                       ; n
-    MOV EAX,EDI                    ; the destination
+    MOV EAX,[EBP + 0x10]           ; the reloaded slot word
+    MOV ECX,[EBP + 0xc]            ; the bound item p3
+    MOV EDX,[EBP + 0x8]            ; the source word pointer
+    PUSH EAX                       ; the reloaded slot word, quantizer's shift byte
+    MOV EAX,[ESI]                  ; capacity = *cell, read after widths ran
+    PUSH 0x2                       ; quantizer count, fixed at 2
+    PUSH ECX                       ; p3, the bound
+    PUSH EDX                       ; source
+    PUSH EAX                       ; capacity
+    MOV EAX,EDI                    ; destination
     CALL FUN_0041da60              ; quantize_word_stream, RET 0x14
     POP EDI
-    MOV [ESI],EAX                  ; the produced size
+    MOV [ESI],EAX                  ; the produced size goes back through the cell
     POP ESI
     POP EBP
     RET 0x10
 
-The dispatcher reaches it as `fn(staged, &[EBP-0x8] preloaded with count-1,
-src, count, &a5, a6; RET 0x10)`, so `[EBP+0x8]` is the staged buffer's capacity,
-`[EBP+0xc]` the source word pointer, `[EBP+0x10]` the produced-size cell and
-`[EBP+0x14]` the a5 word; ECX carries the source pointer and EDX the size cell's
-address.  `emu.call` writes RET_MAGIC and then the four words, so the slot that
-holds the return address sits at `SP_INIT - 20` and `[EBP + 0x10]` four words
-above it. The sibling entry `FUN_0041e360` is the same shape with the shift byte
-0x1, and quantize-word-stream.md records both as the quantizer's two callers.
+The dispatcher reaches it with ECX = destination (the staged buffer), EDX = a
+capacity cell read and written back in place, and four stack words: the source
+word pointer, the bound item p3 (the dispatcher's count word), the out pointer
+`&a5`, and the method-bit selector. The function first loads the out pointer
+into EAX, then calls `storm_bits_widths` with the selector in EDX, the address of
+the out-pointer stack slot in ECX and that slot's pointer in EAX: widths writes
+one width byte into the low byte of the stack slot and the width dword through
+the old pointer. The slot is then reloaded — low byte replaced by the width,
+upper bytes still the old pointer — and `quantize_word_stream` is called with
+five stack words: capacity read from `*cell` after widths (so an out pointer
+aliasing the cell sees the width dword), the source pointer, p3, the count fixed
+at 2, and the reloaded slot word as the shift byte. EAX carries the destination
+and the answer is stored back through the cell before `RET 0x10`. The sibling
+entry `FUN_0041e360` (storm-quantize-forward-1.md) has the same shape with the
+count word set to 1. quantize-word-stream.md records both as the quantizer's
+two callers.
 
-`storm_bits_widths` (`FUN_0041da30`, names.tsv) answers from its EDX selector:
-1 and 2 give 4 and 6, 3 gives 6 and 8, anything else 5 and 7. It stores the byte
-at `[ECX]` and the dword at `[EAX]`, which are two different cells here: ECX is
-`&[EBP+0x10]`, the produced-size slot, while EAX is the size cell's address that
-the entry's first `MOV EAX,[EBP + 0x10]` put there. So the selector's byte lands
-in the slot and its dword lands in the size cell, and the entry then reads the
-slot back as the quantizer's first argument. The wrapper's own shift byte is the constant
-0x2, so the widths call's shift never reaches the quantizer.
-
-The oracle hooks both callees and lets the model compute the widths answer, so
-the arguments are observed rather than run. Observables of a case: the widths
-call's registers, the quantizer's five stack words and its EAX, the size cell's
-word after the call, `ESI`/`EDI`/`EBP`/`ESP` across the `RET 0x10` and
-`EIP == emu.RET_MAGIC`, plus the stack window the entry leaves behind. The stock
-body is checked byte for byte first. `--mutation-check` plants one defect at a
-time in the model.
+`storm_bits_widths` (`FUN_0041da30`, source-bits.md) answers from its selector:
+3 gives (6, 8), 1 and 2 give (4, 6), anything else (including 0) gives (5, 7).
+The oracle hooks both callees so the arguments and writes are observed rather
+than run. Fixed cases cover both aliased and separate capacity cells, all width
+arms, an old pointer whose low byte differs from the width, and a large
+selector; random draws vary every input. The stock body is checked byte for
+byte first. `--mutation-check` plants one defect at a time in the model.
 
 `d2d` has no counterpart of this function (not compared): d2d stores MPQ sectors
 with StormLib's own compressors.
@@ -85,22 +84,19 @@ FUNC = 0x41E3C0
 NAME = "scomp_method_0x80"
 WIDTHS = 0x41DA30                   # storm_bits_widths: EDX the selector
 QUANTIZE = 0x41DA60                 # quantize_word_stream: five words plus EAX
-SHIFT = 0x2                         # the shift byte this entry pushes
+QUANTIZE_COUNT = 0x2                # the constant count word the entry pushes
 QUANTIZE_ANSWER = 0x2A              # what the hooked quantizer returns
-CAPACITY = 0x40                     # the staged buffer's capacity
-SIZE_WORD = 5                       # the count the size cell holds on entry
-P3 = 3                              # the bound item the dispatcher hands over
 CALL_LIMIT = 10000
 SP_INIT = emu.STACK + emu.STACK_SIZE - 0x1000
-RET_AT = SP_INIT - 20                 # emu.call writes RET_MAGIC plus four words
-AFTER_RET = RET_AT + 0x14             # the entry's RET 0x10 leaves ESP here
-BELOW = 0xC                           # bytes of stack watched below RET_AT
-FRAME = BELOW + 0x20                  # the window: three pushes, four argument
-                                      # words and the words above them
+RET_AT = SP_INIT - 20               # emu.call writes RET_MAGIC plus four words
+AFTER_RET = RET_AT + 0x14           # the entry's RET 0x10 leaves ESP here
+BELOW = 0xC                         # bytes of stack watched below RET_AT
+FRAME = BELOW + 0x20                # the window: three pushes, four argument
+                                    # words and the words above them
 STOCK = ((FUNC, "558bec8b451056578bf28b55148bf98d4d"
-                 "10e859f6ffff8b45108b4d0c8b5508508b"
-                 "066a025152508bc7e871f6ffff5f89065e"
-                 "5dc210", "body"),)
+                  "10e859f6ffff8b45108b4d0c8b5508508b"
+                  "066a025152508bc7e871f6ffff5f89065e"
+                  "5dc210", "body"),)
 
 
 def pattern(size, seed):
@@ -124,21 +120,13 @@ def stock_bytes(machine):
                              f"the oracle rebuilds: {got.hex()}")
 
 
-def widths_answer(selector, mutation=None):
-    """What storm_bits_widths answers for a selector: (byte, dword).
-
-    The mutation the model plants here is the one the run cannot see: the entry
-    passes the dispatcher's a5 word in EDX, so a model that answers from the
-    size cell's count instead would still match whenever the two agree.  The
-    fixed cases keep them apart by carrying a count the a5 word never equals.
-    """
-    if mutation == "widths_selector_is_count":
-        selector = SIZE_WORD          # the count the size cell holds
-    if selector == 0 or selector > 2:
-        return 5, 7
+def widths_answer(selector):
+    """What storm_bits_widths answers for a selector: (byte, dword)."""
     if selector == 3:
         return 6, 8
-    return 4, 6
+    if selector in (1, 2):
+        return 4, 6
+    return 5, 7
 
 
 class Rig:
@@ -147,59 +135,54 @@ class Rig:
     def __init__(self, exe):
         self.machine = emu.Emu(exe)
         stock_bytes(self.machine)
-        self.size_cell = self.machine.alloc(0x20)
+        self.cell = self.machine.alloc(0x20)
+        self.out = self.machine.alloc(0x20)
         self.source = self.machine.alloc(0x40)
+        self.dest = self.machine.alloc(0x40)
         # emu.call puts RET_MAGIC at RET_AT and the dispatcher's four words
         # above it, so the entry's three pushes land at RET_AT - 0xC..RET_AT
-        # and the produced-size slot at [EBP + 0x10] = RET_AT + 0xC.
+        # and the out-pointer slot at [EBP + 0x10] = RET_AT + 0xC.
         self.base = RET_AT - BELOW
-        self.slot = self.base + BELOW + 0xC
+        self.slot = RET_AT + 0xC
         self.calls = []
         self.machine.hook(WIDTHS, self.on_widths, 0)
         self.machine.hook(QUANTIZE, self.on_quantize, 5)
 
     def on_widths(self, machine):
-        """Record the selector and the two output pointers, then answer.
-
-        The entry hands storm_bits_widths the a5 word in EDX, the byte out in
-        ECX ([EBP+0x10]) and the dword out in EAX, which the entry's first
-        MOV loaded from that same slot: the size cell's address. The hook
-        stands in for the body, so it stores the answer the model computes.
-        """
+        """Record the selector and both output operands, perform the two writes."""
         mu = machine.mu
-        entry = dict(edx=mu.reg_read(UC_X86_REG_EDX), ecx=mu.reg_read(UC_X86_REG_ECX),
-                     eax=mu.reg_read(UC_X86_REG_EAX))
-        self.calls.append(("widths", entry["edx"], entry["ecx"], entry["eax"]))
-        byte, word = widths_answer(entry["edx"])
-        mu.mem_write(entry["ecx"], bytes([byte]))
-        machine.w32(entry["eax"], word)
+        selector = mu.reg_read(UC_X86_REG_EDX)
+        slot = mu.reg_read(UC_X86_REG_ECX)
+        out_ptr = mu.reg_read(UC_X86_REG_EAX)
+        self.calls.append(("widths", selector, slot, out_ptr))
+        byte, word = widths_answer(selector)
+        mu.mem_write(slot, bytes([byte]))
+        machine.w32(out_ptr, word)
         return 0
 
     def on_quantize(self, machine):
-        """Record the five stack words and the destination, then answer.
-
-        The entry pushes in the order n, capacity, p3, shift, bits, so arg(0)
-        is the last one pushed and the first argument of the callee.
-        """
+        """Record the five stack words and the destination, then answer."""
         words = tuple(machine.arg(index) for index in range(5))
         self.calls.append(("quantize", words, machine.mu.reg_read(UC_X86_REG_EAX)))
         return QUANTIZE_ANSWER
 
     def run(self, case):
-        """(seed, count, p3, selector): set the cells up and call the entry."""
-        (seed, count, p3, selector) = case
+        """(seed, cell_word, p3, alias, selector): plant and call the entry."""
+        (seed, cell_word, p3, alias, selector) = case
         machine = self.machine
         mu = machine.mu
-        machine.w32(self.size_cell, count)
-        mu.mem_write(self.source, pattern(0x40, seed))
+        mu.mem_write(self.source, pattern(0x40, seed ^ 0x77))
+        mu.mem_write(self.dest, pattern(0x40, seed ^ 0x99))
+        mu.mem_write(self.out, pattern(0x20, seed ^ 0x33))
+        mu.mem_write(self.cell, bytes(0x20))
+        machine.w32(self.cell, cell_word)
         self.calls.clear()
         mu.mem_write(self.base, pattern(FRAME, seed ^ 0x5A))
-        # The dispatcher calls the entry with ECX the staged buffer and EDX the
-        # size cell's address; the four words are the ones it pushes. ESI is
-        # left at zero, which is what the entry's own POP ESI restores there.
-        machine.call(FUNC, CAPACITY, self.source, self.size_cell, selector,
-                     limit=CALL_LIMIT,
-                     regs={"ecx": self.source, "edx": self.size_cell})
+        out_ptr = self.cell if alias else self.out
+        # The dispatcher calls the entry with ECX the destination, EDX the
+        # capacity cell and the four stack words source, p3, &a5, selector.
+        machine.call(FUNC, self.source, p3, out_ptr, selector,
+                     limit=CALL_LIMIT, ecx=self.dest, edx=self.cell)
         return {
             "eax": mu.reg_read(UC_X86_REG_EAX),
             "ebx": mu.reg_read(UC_X86_REG_EBX),
@@ -209,68 +192,56 @@ class Rig:
             "esp": mu.reg_read(UC_X86_REG_ESP),
             "eip": mu.reg_read(UC_X86_REG_EIP),
             "calls": list(self.calls),
-            "size_cell": bytes(machine.read(self.size_cell, 0x20)),
+            "cell": bytes(machine.read(self.cell, 0x20)),
+            "out": bytes(machine.read(self.out, 0x20)),
             "source": bytes(machine.read(self.source, 0x40)),
+            "dest": bytes(machine.read(self.dest, 0x40)),
             "frame": bytes(machine.read(self.base, FRAME)),
         }
 
 
 def model(rig, case, mutation=None):
     """What FUN_0041e3c0 should leave behind, from the disassembly and the case."""
-    (seed, count, p3, selector) = case
-    if mutation == "widths_selector_is_p3":
-        selector = p3
-    byte, word = widths_answer(selector, mutation)
-    # The entry passes the a5 word in EDX, &the produced-size slot in ECX and
-    # the size cell's address in EAX.
-    calls = [("widths", selector, rig.slot, rig.size_cell)]   # EDX, ECX, EAX
-    if mutation == "widths_call_dropped":
-        calls = []
-    elif mutation == "widths_selector_is_shift":
-        calls = [("widths", word, rig.slot, rig.size_cell)]
-    # The entry reads the size cell's word into EAX and pushes it as the
-    # quantizer's first argument.  The hooked storm_bits_widths stored its dword
-    # in that cell, so the word the entry reads back is the widths answer.
-    count_word = word
-    if mutation == "count_is_plus_one":
-        count_word = word + 1
-    elif mutation == "count_is_minus_one":
-        count_word = word - 1
-    elif mutation == "size_cell_word_ignored":
-        count_word = count
-    # The entry reads the staged capacity into EDX and the source pointer into
-    # ECX, and pushes both.
-    capacity = CAPACITY
-    if mutation == "capacity_is_bits":
-        capacity = word
-    source_word = rig.source
-    if mutation == "bound_is_the_count":
-        source_word = count
-    elif mutation == "bound_is_bits":
-        source_word = word
-    elif mutation == "bound_is_p3":
-        source_word = p3
-    push_shift = SHIFT
-    if mutation == "shift_is_widths_shift":
-        push_shift = word
+    (seed, cell_word, p3, alias, selector) = case
+    selector_eff = selector
+    if mutation == "widths_selector_is_cell":
+        selector_eff = cell_word
+    elif mutation == "widths_selector_is_p3":
+        selector_eff = p3
+    byte, word = widths_answer(selector_eff)
+    out_ptr = rig.cell if alias else rig.out
+    slot_word = (out_ptr & 0xFFFFFF00) | byte
+    if mutation == "slot_uses_old_pointer":
+        slot_word = out_ptr & 0xFFFFFF00
     elif mutation == "shift_is_one":
-        push_shift = 1
-    # The fifth word is the produced-size slot's dword, which the entry loaded
-    # with the size cell's address before the call and which storm_bits_widths
-    # then overwrote its byte into.
-    slot_dword = (rig.size_cell & ~0xFF) | byte
-    if mutation == "slot_byte_is_p3":
-        slot_dword = (rig.size_cell & ~0xFF) | p3
-    elif mutation == "slot_dword_is_count":
-        slot_dword = count
-    # The entry pushes the count word, the capacity, the source pointer, the
-    # shift byte and the slot's dword in that order before CALL FUN_0041da60, so
-    # arg(0) is the count word and EAX carries the destination, which
-    # MOV EDI,ECX took from the entry's ECX.
-    calls.append(("quantize", (count_word, capacity, source_word, push_shift,
-                               slot_dword), rig.source))
+        slot_word = 1
+    capacity = word if alias else cell_word
+    if mutation == "capacity_before_widths":
+        capacity = cell_word
+    source_arg = rig.dest if mutation == "source_is_dest" else rig.source
+    bound = p3
+    if mutation == "bound_is_source":
+        bound = rig.source
+    elif mutation == "bound_is_cell":
+        bound = cell_word
+    count_arg = QUANTIZE_COUNT
+    if mutation == "count_is_one":
+        count_arg = 1
+    elif mutation == "count_is_three":
+        count_arg = 3
+    dest = rig.source if mutation == "destination_is_source" else rig.dest
+    calls = []
+    if mutation != "widths_call_dropped":
+        calls.append(("widths", selector_eff, rig.slot, out_ptr))
+    calls.append(("quantize", (capacity, source_arg, bound, count_arg, slot_word), dest))
+    answer = 0 if mutation == "answer_zeroed" else QUANTIZE_ANSWER
+    cell_after_widths = word if alias else cell_word
+    final_cell = cell_after_widths if mutation == "cell_result_not_stored" else answer
+    out_bytes = bytearray(pattern(0x20, seed ^ 0x33))
+    if not alias and mutation != "out_dword_dropped":
+        out_bytes[0:4] = dword(word)
     return {
-        "eax": QUANTIZE_ANSWER,
+        "eax": answer,
         "ebx": 0,
         "ebp": 0,
         "esi": 0,
@@ -278,53 +249,49 @@ def model(rig, case, mutation=None):
         "esp": AFTER_RET,
         "eip": emu.RET_MAGIC,
         "calls": calls,
-        "size_cell": dword(QUANTIZE_ANSWER) + bytes(0x20 - 4),
-        "source": pattern(0x40, seed),
-        "frame": frame(rig, seed, selector, byte, word),
+        "cell": dword(final_cell) + bytes(0x20 - 4),
+        "out": bytes(out_bytes),
+        "source": pattern(0x40, seed ^ 0x77),
+        "dest": pattern(0x40, seed ^ 0x99),
+        "frame": frame(rig, seed, case, byte & 0xFF),
     }
 
 
-def frame(rig, seed, selector, byte, word):
-    """The stack window the entry leaves behind.
-
-    The window starts BELOW bytes below the slot that holds the CALL's return
-    address.  The entry pushes EBP, ESI and EDI first, so those three words sit
-    at RET_AT - 0xC..RET_AT - 4 and hold the incoming registers, which emu.call
-    zeroes.  The dispatcher's four words sit above the return address and the
-    entry leaves them where it found them; the produced-size slot's first byte is
-    the one storm_bits_widths stored there.
-    """
+def frame(rig, seed, case, byte):
+    """The stack window the entry leaves behind."""
+    (_seed, _cell_word, p3, alias, selector) = case
+    out_ptr = rig.cell if alias else rig.out
     block = bytearray(pattern(FRAME, seed ^ 0x5A))
     block[BELOW - 0x0C:BELOW - 0x08] = dword(0)                  # PUSH EDI
     block[BELOW - 0x08:BELOW - 0x04] = dword(0)                  # PUSH ESI
     block[BELOW - 0x04:BELOW] = dword(0)                         # PUSH EBP
     block[BELOW:BELOW + 4] = dword(emu.RET_MAGIC)                # the return address
-    block[BELOW + 4:BELOW + 8] = dword(CAPACITY)                 # [EBP + 0x8]
-    block[BELOW + 8:BELOW + 12] = dword(rig.source)              # [EBP + 0xc]
+    block[BELOW + 4:BELOW + 8] = dword(rig.source)               # [EBP + 0x8]
+    block[BELOW + 8:BELOW + 12] = dword(p3)                      # [EBP + 0xc]
     slot = BELOW + 12                                            # [EBP + 0x10]
-    block[slot:slot + 4] = dword(rig.size_cell)
-    block[slot] = byte                                           # the widths byte
+    block[slot:slot + 4] = dword((out_ptr & 0xFFFFFF00) | byte)  # low byte replaced
     block[BELOW + 16:BELOW + 20] = dword(selector)               # [EBP + 0x14]
     return bytes(block)
 
 
 def fixed_cases():
-    """(seed, count, p3, selector): each widths arm and the count the cell holds."""
-    return [(0x11, SIZE_WORD, P3, 1), (0x22, SIZE_WORD, P3, 2),
-            (0x33, SIZE_WORD, P3, 3), (0x44, SIZE_WORD, P3, 0),
-            (0x55, SIZE_WORD, P3, 4), (0x66, 1, P3, 1),
-            (0x77, 8, P3, 2), (0x88, SIZE_WORD, 1, 3)]
+    """(seed, cell_word, p3, alias, selector): every widths arm and both cells."""
+    return [(0x11, 0x40, 3, False, 1), (0x22, 0x40, 3, True, 3),
+            (0x33, 0x55, 9, False, 0), (0x44, 0x55, 9, False, 4),
+            (0x55, 0x55, 9, False, 2), (0x66, 0x1234, 7, True, 1),
+            (0x77, 0x80, 5, False, 3)]
 
 
 def random_case(rng):
-    """A count and a bound that move, and a selector over the widths arms."""
-    return (rng.getrandbits(8), rng.choice([1, 2, 3, 5, 8, rng.randrange(1, 9)]),
-            rng.choice([0, 1, 2, 3, 7, rng.getrandbits(8)]),
+    """A capacity cell, bound, alias and selector that move."""
+    return (rng.getrandbits(8), rng.getrandbits(16),
+            rng.choice([0, 1, 2, 3, 5, 8, rng.getrandbits(8)]),
+            rng.random() < 0.25,
             rng.choice([0, 1, 2, 3, 4, rng.getrandbits(8)]))
 
 
 def describe(key, got, want):
-    if key in ("size_cell", "source", "frame"):
+    if key in ("cell", "out", "source", "dest", "frame"):
         for i in range(min(len(got), len(want))):
             if got[i] != want[i]:
                 return (f"first difference at +0x{i:x}: got=0x{got[i]:02x} "
@@ -360,15 +327,15 @@ def check(rig, seed, count, mutation=None):
 
 
 OBSERVABLES = ("eax", "ebx", "ebp", "esi", "edi", "esp", "calls",
-               "size_cell", "source", "frame")
+               "cell", "out", "source", "dest", "frame")
 
-MUTATIONS = ("widths_call_dropped", "widths_selector_is_count",
-             "widths_selector_is_p3", "widths_selector_is_shift",
-             "count_is_plus_one",
-             "count_is_minus_one", "size_cell_word_ignored",
-             "capacity_is_bits", "bound_is_the_count", "bound_is_bits",
-             "bound_is_p3", "slot_byte_is_p3", "slot_dword_is_count",
-             "shift_is_widths_shift", "shift_is_one")
+MUTATIONS = ("widths_call_dropped", "widths_selector_is_cell",
+             "widths_selector_is_p3", "slot_uses_old_pointer",
+             "capacity_before_widths", "out_dword_dropped",
+             "bound_is_source", "bound_is_cell",
+             "count_is_one", "count_is_three", "source_is_dest",
+             "answer_zeroed", "cell_result_not_stored",
+             "destination_is_source", "shift_is_one")
 
 
 def main():
