@@ -72,6 +72,21 @@ and 0x21f -> FUN_00587950. All three are act 2+ objects. No Act 1 object is
 special-cased here. Act 1 quest objects wire themselves up through their InitFn
 (section 3).
 
+`FUN_00545c90` (`0x545c90..0x545cc7`, 56 bytes) is that post-hook, read from the
+local Ghidra disassembly on 2026-12-19 and pinned by `tools/emu/quest_object_post_hook.py`:
+
+```sh
+cd tools/emu && .venv/bin/python quest_object_post_hook.py --exe /path/to/game.exe --mutation-check
+```
+
+| Address | Name | Reading | d2d |
+|---|---|---|---|
+| `FUN_00545c90` | `quest_object_post_hook` | EDX a preset word pointer, no stack arguments (`RET 4`): a null pointer, or a word at `+0` other than 2, returns with EAX untouched. Otherwise the word at `+4` minus 0x1cb selects the act 2+ object post-hook: 0x1cb -> `FUN_0058ad80`, 0x1cd -> `FUN_0058ae10`, 0x21f -> `FUN_00587950`, each reached by `POP EBP` then `JMP`, so the helper's own `RET 4` pops the caller's argument. Any other id returns 0 | no counterpart: d2d spawns preset objects through its own object table |
+
+The oracle hooks the three helpers and the record lookup, so the selected target
+is observed rather than run, and `--mutation-check` plants one defect at a time
+in the model.
+
 ### 1.4 Superunique spawn: FUN_005a49b0(game, room, x, y, su)
 
 ```

@@ -174,7 +174,9 @@ releases the buffer, the stream record stays the caller's:
 - `FUN_0041a990` (window `0x41aa11..0x41aa60`): the same shape — inline
   unlink, count +0x4c drop, destructor and free at 0, the loop stepping
   ESI = EBX until it meets EDI; names.tsv's `sample_close_stream`
-  (`00515e40`) cites it as the open-stream close.
+  (`00515e40`) cites it as the open-stream close. The function itself is
+  read in sfile-close-open-streams.md and verified by
+  tools/emu/sfile_close_open_streams.py (2026-12-19).
 - `FUN_0041a020` (`sfile_request_release`, window `0x41a071..0x41a09a`):
   EDI = `[req+0x30]`, the request's stream reference; the count +0x4c drops,
   at 0 the destructor runs and the free follows (tag `0x6cc824`, -1, 0);

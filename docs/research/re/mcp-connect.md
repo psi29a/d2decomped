@@ -2,7 +2,8 @@
 
 Traced from game.exe 1.14d: each function's disassembly and decompile,
 and a byte scan of game.exe for rel32 calls, raw pointers and the
-instructions that touch each global. Not run in `tools/emu`. The file's
+instructions that touch each global. `FUN_00449b30` and `FUN_00449b70`
+are pinned by oracles in `tools/emu`. The file's
 assert path `.\Src\McpConnect.cpp` (`0x6d5af0`) appears in
 `FUN_00449e70`; the realm client spans `0x449b70`..`0x44b2d0`
 (battlenet.md "MCP", which lists the packets, their senders and their
@@ -125,6 +126,7 @@ Rows run in address order.
 | `FUN_004497f0` | ECX character, EDX index, stack pointer to the key value (`ret 4`): the character made upper case (`_toupper`); under `8` it is XORed with the value's low 3 bits and the value shifted right 3; from `8` to `@` with EDX's bit 0. The same steps as one turn of `FUN_00449920`'s loop at `0x449a20`..`0x449a5e` (value 0x13ac9741, index 15 down to 0) | orphan: no call, jump or pointer (byte scan) |
 | `FUN_00449890` | ECX key (16 characters), EDX out: for each of the 8 pairs, the value `0x6d59f0[first]` × 24 + `0x6d59f0[second]`; one of 0x100 or more loses 0x100 and sets the pair's bit (1, 2, 4, …) in `*EDX`. The pair is rewritten as the value's two hex digits (`0`..`9`, `A`..`F`) | `FUN_00449920` (`0x44997b`) |
 | `FUN_00449ac0` | returns `DAT_007992a4`, the connect thread's handle | `FUN_00432400` (`0x43240f`, `0x432420`), `0x43dbc2` |
+| `FUN_00449b30` | No argument, bare `ret`: `DAT_00798fb4` (the realm connection) goes to `FUN_006bc810` (`object_field_110_get`), and a null answer returns 0. Else a 0x14-byte frame holds a `sockaddr` at `EBP-0x14` and a size word of `0x10` at `EBP-0x4`, and the connection, that `sockaddr` and the size word go to `FUN_0040dee0` (getpeername under the lock), whose answer is returned. The screen loop steps read it as "the realm connection is down" (tools/emu/realm_peer_name.py) | `0x432480`, `frontend_net_check`, `frontend_mcp_check`, `frontend_char_enter`, `0x435e10`, `record_realm_gate`, `bnet_poll`, `0x441a90`, `create_game_activate` and 13 more |
 | `FUN_00449b70` | No argument, bare `ret`: a null `DAT_00798fb4` (the realm connection) returns 0; else the connection, a 0x400-byte stack buffer and 0x400 go to `FUN_006bc120` (`member_170_call_guarded`), and a nonzero low word of the count sends the buffer and that word to `FUN_0044b190`, which calls the handler at `0x70ed00 + 4 * id` for an id (`buffer[0]`) under `0x1a`. Returns 1 whatever the handler answered (tools/emu/mcp_poll_dispatch.py) | `0x432fa0`, `0x432fe0`, `0x433020`, `0x433060`, `0x43dbf0`, `FUN_00441500`, `0x443880`, `FUN_0044efa0` |
 | `FUN_00449bc0` | returns `0x7992cc`, the game server's address as text | `FUN_00441500` (`0x441938`) |
 | `FUN_00449bd0` | returns the word `DAT_00798f80`, the last 0x04 reply's request id | `FUN_00441500` (`0x44166b`, `0x44177c`) |
@@ -144,3 +146,4 @@ Rows run in address order.
 | `FUN_00449e40` | returns `DAT_00798f7c`, the create queue flag | `FUN_00441b70` (`0x441fab`), `0x443885`, `FUN_004456d0` (`0x445a57`), `FUN_00445ff0` (`0x446015`) |
 | `FUN_00449e70` | (packet, length; `ret 8`): frees the old copy `DAT_007992f4` (line 0x21e); a length of 0 stops there. Else a new copy (line 0x227). Id 0x17: the words at `+1`, `+3`, `+5`, `+7` must be under 0x100 (fatal lines 0x233..0x236). Id 0x19: the same (0x242..0x245), then it steps over `+7` entries from `+9` (a dword, two strings each) without using them. Any other id is fatal (line 0x254) | `0x44b172`, `0x44b182` (the 0x17 and 0x19 replies), `0x43ac84` |
 | `FUN_0044a170` | ECX string, EDX pointer to a length, EDI destination, stack limit (`ret 4`): the length grows by the string's size with its NUL; reaching the limit is fatal (line 0x26). Copies the string to EDI and returns the byte after it | the MCP senders: `FUN_0044a1d0`, `FUN_0044a2e0`, `FUN_0044a380`, `FUN_0044a400` (three), `FUN_0044a4e0` (two), `FUN_0044a590`, `FUN_0044a610`, `FUN_0044a680`, `FUN_0044a710`, `FUN_0044a870` (two), `FUN_0044a900`, `FUN_0044aae0` |
+| `FUN_0044a610` | ECX the game name, DX the request id: `mcp_result` (`FUN_00449bf0`), then a 0x400-byte frame built as byte `0x6` at `[EBP-8]` and the id's word at `[EBP-7]`, the id kept at `DAT_00798f8c` (the request id the 0x05/0x06 replies compare against), and the string appended to the packet (`FUN_0044a170`) | `FUN_00442e00` (`0x442e10`, the queued MCP 0x06 ask) |
