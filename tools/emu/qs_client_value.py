@@ -238,7 +238,8 @@ def show_words(words):
 def fixed_cases(machine):
     """The cases that pin each part of the reading."""
     rng = random.Random(20261219)
-    value = lambda: rng.randrange(1, 1 << 30)
+    def value():
+        return rng.randrange(1, 1 << 30)
     return [
         Case(machine, handle=0x20010000, client=7, client_zero=value(), chain=((7, value()),)),
         Case(machine, handle=0x20018000, client=0, client_zero=value(), chain=((7, value()),)),
