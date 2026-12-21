@@ -21,6 +21,8 @@ inline bool g_resolution_picked = false;
 // The panels' offset (rules::panel_offset): (0x50, 0x3c) at 800x600, none at 640x480.
 [[nodiscard]] inline int panel_dx() { return d2d::rules::panel_offset(g_ui_screen)[0]; }
 [[nodiscard]] inline int panel_dy() { return d2d::rules::panel_offset(g_ui_screen)[1]; }
+// The left panels' foot, H + DAT_007a285c: 540 at 800x600, 480 at 640x480.
+[[nodiscard]] inline int panel_foot() { return ui_height() - panel_dy(); }
 
 // Where the camera point (the player's feet) lands in y: the camera sits at player - H/2 + 16
 // (FUN_0045b440) and units are drawn 8 below it (FUN_0045afd0), so H/2 - 8. Floors centre on the

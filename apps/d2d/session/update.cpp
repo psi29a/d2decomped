@@ -565,7 +565,7 @@ auto ClientSession::update(std::vector<std::uint8_t>& framebuffer, const Mouse& 
         // over it, a release over it shuts the stash, an item in hand or not.
         if (!stash_open || cube_open) stash_close_down = false;
         else {
-            const bool over = d2d::client::over_stash_close(character.expansion, mouse.x, mouse.y);
+            const bool over = d2d::client::over_stash_close(character.expansion, mouse.x, mouse.y, panel_dx(), panel_foot());
             if (mouse.press_this_frame && over) { stash_close_down = true; press_on_ui = true; mouse.press_this_frame = false; }
             if (mouse.release_this_frame && stash_close_down) {
                 stash_close_down = false;
@@ -576,7 +576,7 @@ auto ClientSession::update(std::vector<std::uint8_t>& framebuffer, const Mouse& 
         // The Cube's, the same way (a joined game's host hears 0x4f 0x17: net.cpp).
         if (!cube_open) cube_close_down = false;
         else {
-            const bool over = d2d::client::over_cube_close(mouse.x, mouse.y);
+            const bool over = d2d::client::over_cube_close(mouse.x, mouse.y, panel_dx(), panel_foot());
             if (mouse.press_this_frame && over) { cube_close_down = true; press_on_ui = true; mouse.press_this_frame = false; }
             if (mouse.release_this_frame && cube_close_down) {
                 cube_close_down = false;

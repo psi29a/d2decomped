@@ -249,7 +249,7 @@ void draw_stash_gold(std::vector<std::uint8_t>& framebuffer, const Scene& scene,
     text(245, 100 + drop, std::to_string(stats.get(d2d::d2s::kGoldBank)));
     // The most the stash holds (stash_max_line: string 0xfd3 through swprintf, 100 characters).
     // FUN_0048edf0 sets no font for it: Font16 as the stash's gold; the frame's font there is not traced.
-    const StorageClose max_line = stash_max_line(expansion);
+    const StorageClose max_line = stash_max_line(expansion, panel_dx(), panel_foot());
     text(max_line.left, max_line.bottom, d2d::game::d2_format(string_id(scene, 0xfd3), { std::int64_t(kStashGoldMax) }));
     if (stash_coin_at(mouse_x, mouse_y, expansion)) text(133, 82 + drop, string_id(scene, 0x101c));
 }

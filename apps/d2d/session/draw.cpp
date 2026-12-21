@@ -527,11 +527,11 @@ auto ClientSession::draw_view(std::vector<std::uint8_t>& framebuffer, std::vecto
             if (inv_open) blit_at_anchor(framebuffer, scene->store_buttons.frame(0, inv_close_down ? 11 : 10), pal, lay.panel_x + 0x12, lay.panel_y + 416);
             if (char_open) blit_at_anchor(framebuffer, scene->store_buttons.frame(0, char_close_down ? 11 : 10), pal, panel_dx() + 0x80, panel_dy() + 420);
             if (stash_open && !cube_open) {
-                const auto spot = d2d::client::stash_close(character.expansion);
+                const auto spot = d2d::client::stash_close(character.expansion, panel_dx(), panel_foot());
                 blit_at_anchor(framebuffer, scene->store_buttons.frame(0, stash_close_down ? 11 : 10), pal, spot.left, spot.bottom);
             }
             if (cube_open) {
-                const auto spot = d2d::client::cube_close();
+                const auto spot = d2d::client::cube_close(panel_dx(), panel_foot());
                 blit_at_anchor(framebuffer, scene->store_buttons.frame(0, cube_close_down ? 11 : 10), pal, spot.left, spot.bottom);
             }
         }

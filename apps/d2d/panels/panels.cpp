@@ -669,7 +669,7 @@ void draw_storage(std::vector<std::uint8_t>& framebuffer, const Scene& scene, co
     if (panel == d2d::d2s::item_panel::kStash) {
         for (std::uint32_t quarter = 0; quarter < 4 && quarter < art.frames_per_direction(); ++quarter) {
             const auto& frame = art.frame(0, quarter);
-            const StorageClose spot = stash_art_spot(int(quarter));
+            const StorageClose spot = stash_art_spot(int(quarter), panel_dx(), panel_foot());
             blit_sprite(framebuffer, frame, pal, spot.left, spot.bottom - int(frame.height));
         }
     } else if (art.frames_per_direction() >= 4) {
