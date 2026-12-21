@@ -1509,10 +1509,11 @@ void load_tables(GameData& game_data, const d2d::mpq::Stack& mpqs) {
                 game_data.anim_data.emplace(std::move(name), anim);
             }
         }
+    // belts.txt's 640x480 rows, then its 800x600 ones (FUN_00660cb0: row + 7 x the resolution flag).
     if (const auto belts_table = txt("belts"); belts_table.size() >= 14)
-        for (std::size_t belt_index = 0; belt_index < 7; ++belt_index) {
-            const std::size_t row = 7 + belt_index;                 // the 800x600 half
-            auto& belt = game_data.belts[belt_index];
+        for (std::size_t row = 0; row < 14; ++row) {
+            const std::size_t belt_index = row % 7;
+            auto& belt = (row < 7 ? game_data.small_screen : static_cast<ScreenLayouts&>(game_data)).belts[belt_index];
             belt.boxes = std::clamp(std::atoi(std::string(belts_table.get(row, "numboxes")).c_str()), 0, 16);
             for (int i = 0; i < belt.boxes; ++i)
                 for (int k = 0; k < 4; ++k) {
@@ -1927,47 +1928,52 @@ void load_tables(GameData& game_data, const d2d::mpq::Stack& mpqs) {
             }
         }
     }
-    // inventory.txt "<Class>2" rows are the 800x600 layouts.
+    // inventory.txt: the 640x480 layouts, then the "...2" rows, the 800x600 ones (FUN_0065c1f0: record + 0x10 x the
+    // resolution flag).
     const auto inv = txt("inventory");
-    for (std::size_t row = 0; row < inv.size(); ++row) {
-        const auto cls = inv.get(row, "class");
-        const int layout_index = cls == "Big Bank Page2" ? 1 : cls == "Bank Page2" ? 0
-                    : cls == "Transmogrify Box2" ? 2 : cls == "Trade Page 1-2" ? 3 : cls == "Trade Page 2-2" ? 4 : -1;
-        if (layout_index < 0) continue;
-        auto num = [&](const char* column) { return std::atoi(std::string(inv.get(row, column)).c_str()); };
-        auto& layout = layout_index == 2 ? game_data.cube_layout : layout_index >= 3 ? game_data.trade_layout[std::size_t(layout_index - 3)]
-                     : game_data.stash_layout[std::size_t(layout_index)];
-        layout.grid_x = num("gridLeft"); layout.grid_y = num("gridTop");
-        layout.cols = num("gridX"); layout.rows = num("gridY");
-        layout.box_w = num("gridBoxWidth"); layout.box_h = num("gridBoxHeight");
-    }
-    static constexpr const char* kInvClass[7] = {
-        "Amazon2", "Sorceress2", "Necromancer2", "Paladin2", "Barbarian2", "Druid2", "Assassin2" };
+    struct InvRows {
+        std::array<const char*, 7> classes;
+        const char *bank, *big_bank, *cube, *trade_theirs, *trade_ours, *hireling;
+    };
+    static constexpr InvRows kSmallRows{ { "Amazon", "Sorceress", "Necromancer", "Paladin", "Barbarian", "Druid", "Assassin" },
+                                         "Bank Page 1", "Big Bank Page 1", "Transmogrify Box Page 1", "Trade Page 1", "Trade Page 2", "Hireling" };
+    static constexpr InvRows kLargeRows{ { "Amazon2", "Sorceress2", "Necromancer2", "Paladin2", "Barbarian2", "Druid2", "Assassin2" },
+                                         "Bank Page2", "Big Bank Page2", "Transmogrify Box2", "Trade Page 1-2", "Trade Page 2-2", "Hireling2" };
     static constexpr const char* kSlotCol[11] = {
         nullptr, "head", "neck", "torso", "rArm", "lArm", "rHand", "lHand", "belt", "feet", "gloves" };
-    for (std::size_t class_index = 0; class_index < 7; ++class_index)
+    const auto load_screen = [&](ScreenLayouts& screen, const InvRows& names) {
         for (std::size_t row = 0; row < inv.size(); ++row) {
-            if (inv.get(row, "class") != kInvClass[class_index]) continue;
+            const auto cls = inv.get(row, "class");
             auto num = [&](const std::string& column) { return std::atoi(std::string(inv.get(row, column)).c_str()); };
-            auto& layout = game_data.inv_layout[class_index];
-            layout.panel_x = num("invLeft"); layout.panel_y = num("invTop");
-            layout.grid_x = num("gridLeft"); layout.grid_y = num("gridTop");
-            layout.cols = num("gridX"); layout.rows = num("gridY");
-            layout.box_w = num("gridBoxWidth"); layout.box_h = num("gridBoxHeight");
-            for (auto slot = std::size_t(d2d::d2s::body_location::kFirst); slot <= std::size_t(d2d::d2s::body_location::kLast); ++slot) {
-                const std::string column = kSlotCol[slot];
-                layout.slots[slot] = { num(column + "Left"), num(column + "Top"), num(column + "Width"), num(column + "Height") };
+            auto grid = [&](ScreenLayouts::InvLayout& layout) {
+                layout.grid_x = num("gridLeft"); layout.grid_y = num("gridTop");
+                layout.cols = num("gridX"); layout.rows = num("gridY");
+                layout.box_w = num("gridBoxWidth"); layout.box_h = num("gridBoxHeight");
+            };
+            if (cls == names.big_bank) grid(screen.stash_layout[1]);
+            else if (cls == names.bank) grid(screen.stash_layout[0]);
+            else if (cls == names.cube) grid(screen.cube_layout);
+            else if (cls == names.trade_theirs) grid(screen.trade_layout[0]);
+            else if (cls == names.trade_ours) grid(screen.trade_layout[1]);
+            else if (cls == names.hireling) {
+                for (auto slot = std::size_t(d2d::d2s::body_location::kFirst); slot <= std::size_t(d2d::d2s::body_location::kLast); ++slot) {
+                    const std::string column = kSlotCol[slot];
+                    const int left = num(column + "Left"), top = num(column + "Top");
+                    if (left >= 0 && top >= 0) screen.merc_layout.slots[slot] = { left, top, num(column + "Width"), num(column + "Height") };
+                }
+            } else if (const auto found = std::ranges::find(names.classes, cls); found != names.classes.end()) {
+                auto& layout = screen.inv_layout[std::size_t(found - names.classes.begin())];
+                layout.panel_x = num("invLeft"); layout.panel_y = num("invTop");
+                grid(layout);
+                for (auto slot = std::size_t(d2d::d2s::body_location::kFirst); slot <= std::size_t(d2d::d2s::body_location::kLast); ++slot) {
+                    const std::string column = kSlotCol[slot];
+                    layout.slots[slot] = { num(column + "Left"), num(column + "Top"), num(column + "Width"), num(column + "Height") };
+                }
             }
         }
-    for (std::size_t row = 0; row < inv.size(); ++row) {
-        if (inv.get(row, "class") != "Hireling2") continue;
-        auto num = [&](const std::string& column) { return std::atoi(std::string(inv.get(row, column)).c_str()); };
-        for (auto slot = std::size_t(d2d::d2s::body_location::kFirst); slot <= std::size_t(d2d::d2s::body_location::kLast); ++slot) {
-            const std::string column = kSlotCol[slot];
-            const int left = num(column + "Left"), top = num(column + "Top");
-            if (left >= 0 && top >= 0) game_data.merc_layout.slots[slot] = { left, top, num(column + "Width"), num(column + "Height") };
-        }
-    }
+    };
+    load_screen(game_data.small_screen, kSmallRows);
+    load_screen(game_data, kLargeRows);
     auto index_of = [&](std::string_view code) {
         for (std::size_t i = 1; i < game_data.comp.size(); ++i)
             if (game_data.comp[i].code == code) return std::uint8_t(i);
