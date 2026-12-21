@@ -53,7 +53,7 @@ void draw_store(std::vector<std::uint8_t>& framebuffer, const Scene& scene, cons
                 const std::vector<d2d::d2s::Item>* items = nullptr, int panel_x = panel_dx());
 
 // Gold readouts (FUN_00488100, docs/research/re/store.md), font16 white,
-// baselines at 800x600: the inventory's carried gold (stat 14) at x 508,
+// baselines at 800x600 (at 640x480 less the panels' offset, screen.hpp): the inventory's carried gold (stat 14) at x 508,
 // y 468 after the goldcoinbtn (frame 0, bottom-left 484,469); with a
 // store open, "Stash" (0xcf3) at x 101, y 434 and the stash gold (15)
 // right-aligned to x 278.
@@ -93,7 +93,7 @@ enum class GoldBoxPart { kNone, kUp, kDown, kOk, kCancel };
 GoldBoxPart gold_box_at(int mouse_x, int mouse_y);
 void draw_gold_box(std::vector<std::uint8_t>& framebuffer, const Scene& scene, const GoldBox& box, std::uint32_t now_ms, int mouse_x, int mouse_y);
 
-// FUN_00486820's boxes, 20x18 up from the bottom-left: the stash's coin
+// FUN_00486820's boxes at 800x600, 20x18 up from the bottom-left: the stash's coin
 // at (153, 102) (a classic game's stash_gold_drop lower), the inventory's
 // at (483, 471).
 bool stash_coin_at(int mouse_x, int mouse_y, bool expansion = true);

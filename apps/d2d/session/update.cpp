@@ -648,8 +648,9 @@ auto ClientSession::update(std::vector<std::uint8_t>& framebuffer, const Mouse& 
         // A keeps the ordinary inventory pickup/move action, including usable tomes.
         // Use starts Identify; the active Identify branch above accepts A to confirm.
         if (mouse.press_this_frame && !item_click && store.mode == 0 && npc_menu.npc < 0 && speech.npc < 0) {
-            if (held && store.npc >= 0 && !pad_a_edge && mouse.x >= 96 && mouse.x < 96 + 10 * 29
-                && mouse.y >= 123 && mouse.y < 123 + 10 * 29) {
+            const auto shelf = store_grid(touch_store_panel_x());
+            if (held && store.npc >= 0 && !pad_a_edge && mouse.x >= shelf.grid_x && mouse.x < shelf.grid_x + 10 * 29
+                && mouse.y >= shelf.grid_y && mouse.y < shelf.grid_y + 10 * 29) {
                 send(cmd::Sell{ held->id });               // ClientSession::send: a joined game's host makes the sale
                 item_click = true;
             } else {
@@ -1065,7 +1066,7 @@ auto ClientSession::update(std::vector<std::uint8_t>& framebuffer, const Mouse& 
             }
             menu_click = true;
         }
-        // Store: tabs (x 80+80i, y 60..90) switch; the buttons press;
+        // Store: tabs (80 wide, the panel's top 30) switch; the buttons press;
         // close (button 4 at non-repair vendors) closes.
         store.pressed.fill(false);
         if (!mouse.down && !mouse.release_this_frame) menu_press = false;
@@ -1074,7 +1075,7 @@ auto ClientSession::update(std::vector<std::uint8_t>& framebuffer, const Mouse& 
             static constexpr int kBtnX[4] = { 116, 169, 221, 273 };
             for (int i = 0; i < 4; ++i) {
                 const int store_x = touch_store_panel_x();
-                const int button_x = store_x - 1 + kBtnX[i], button_y = 476 - 32 + 1;
+                const int button_x = store_x - 1 + kBtnX[i], button_y = panel_at_y(416) - 32 + 1;
                 const bool hovered = mouse.x >= button_x && mouse.x < button_x + 32 && mouse.y >= button_y && mouse.y < button_y + 32;
                 if (hovered && mouse.down) store.pressed[std::size_t(i)] = true;
                 if (hovered && mouse.release_this_frame && i < 2) store.mode = store.mode == i + 1 ? 0 : i + 1;
@@ -1089,7 +1090,7 @@ auto ClientSession::update(std::vector<std::uint8_t>& framebuffer, const Mouse& 
                     break;
                 }
             }
-            if (mouse.press_this_frame && mouse.y >= 60 && mouse.y <= 90
+            if (mouse.press_this_frame && mouse.y >= panel_dy() && mouse.y <= panel_dy() + 30
                 && mouse.x >= touch_store_panel_x() && mouse.x < touch_store_panel_x() + 320)
                 store.tab = (mouse.x - touch_store_panel_x()) / 80;
             // Right-click on stock buys; with Buy or Sell toggled on,

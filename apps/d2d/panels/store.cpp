@@ -70,17 +70,17 @@ NpcMenuState open_hire_menu(const Scene& scene, int npc, const std::vector<d2d::
 
 Scene::InvLayout store_grid(int panel_x) {
     Scene::InvLayout layout;
-    layout.grid_x = panel_x + (96 - panel_dx()); layout.grid_y = 123; layout.box_w = layout.box_h = 29;
+    layout.grid_x = panel_x + 16; layout.grid_y = panel_at_y(63); layout.box_w = layout.box_h = 29;
     layout.cols = layout.rows = 10;
     return layout;
 }
 
 int store_item_at(const Scene& scene, const Store& store, int mouse_x, int mouse_y, int panel_x) {
     const auto& tab = store.tabs[std::size_t(store.tab)];
+    const auto layout = store_grid(panel_x);
     for (std::size_t i = 0; i < tab.size(); ++i) {
-        const auto [width, height] = d2d::rules::item_size(scene.rules, tab[i].code);
-        const int x = panel_x + (96 - panel_dx()) + tab[i].column * 29, y = 123 + tab[i].row * 29;
-        if (mouse_x >= x && mouse_x < x + width * 29 && mouse_y >= y && mouse_y < y + height * 29) return int(i);
+        const auto [x, y, width, height] = grid_rect(scene, layout, tab[i]);
+        if (mouse_x >= x && mouse_x < x + width && mouse_y >= y && mouse_y < y + height) return int(i);
     }
     return -1;
 }
@@ -105,12 +105,12 @@ void draw_store(std::vector<std::uint8_t>& framebuffer, const Scene& scene, cons
         const bool active = i == store.tab;
         if (scene.store_tabs.frames_per_direction() >= 8) {
             const auto& frame = scene.store_tabs.frame(0, std::uint32_t(active ? i : i + 4));
-            blit_sprite(framebuffer, frame, pal, panel_x + 80 * i, 90 - int(frame.height) + 1);
+            blit_sprite(framebuffer, frame, pal, panel_x + 80 * i, panel_at_y(30) - int(frame.height) + 1);
         }
         const std::string label = string_id(scene, kTabString[i]);
         const int width = scene.font.measure(label);
         const int cell = scene.font.sheet().frames_per_direction() > 0 ? int(scene.font.sheet().frame(0, 0).height) : 16;
-        const int x = panel_x + kTabLabelX[i] - width / 2, y = 79 - cell + 1;
+        const int x = panel_x + kTabLabelX[i] - width / 2, y = panel_at_y(19) - cell + 1;
         if (active) scene.font.draw_tinted(framebuffer, std::uint32_t(ui_width()), std::uint32_t(ui_height()), pal, x, y, label, 199, 179, 119);
         else        scene.font.draw(framebuffer, std::uint32_t(ui_width()), std::uint32_t(ui_height()), pal, x, y, label);
     }
@@ -120,11 +120,11 @@ void draw_store(std::vector<std::uint8_t>& framebuffer, const Scene& scene, cons
         if (std::uint32_t(frames[std::size_t(i)] + 1) < scene.store_buttons.frames_per_direction()) {
             const bool down = store.pressed[std::size_t(i)] || (i < 2 && store.mode == i + 1);
             const auto& frame = scene.store_buttons.frame(0, std::uint32_t(frames[std::size_t(i)] + (down ? 1 : 0)));
-            blit_sprite(framebuffer, frame, pal, panel_x - 1 + kBtnX[i], 476 - int(frame.height) + 1);
+            blit_sprite(framebuffer, frame, pal, panel_x - 1 + kBtnX[i], panel_at_y(416) - int(frame.height) + 1);
         }
     for (int i = 0; i < 4; ++i) {
         const int tip_x = panel_x + kBtnX[i];
-        if (mouse_x < tip_x || mouse_x >= tip_x + 0x2d || mouse_y <= 431 || mouse_y >= 475) continue;
+        if (mouse_x < tip_x || mouse_x >= tip_x + 0x2d || mouse_y <= panel_at_y(371) || mouse_y >= panel_at_y(415)) continue;
         static constexpr std::array<std::pair<int, std::uint16_t>, 5> kTips{ { { 2, 0xd07 }, { 4, 0xd08 }, { 6, 0xd0a }, { 18, 0x276f }, { 10, 0x1030 } } };
         const auto tip = std::ranges::find(kTips, frames[std::size_t(i)], &std::pair<int, std::uint16_t>::first);
         if (tip == kTips.end()) break;
@@ -133,7 +133,7 @@ void draw_store(std::vector<std::uint8_t>& framebuffer, const Scene& scene, cons
             const auto found = text.find("%d");
             if (found != text.npos) text.replace(found, 2, std::to_string(items ? d2d::rules::repair_all_cost(scene.rules, store, *items) : 0));
         }
-        draw_hover_text(framebuffer, scene, { { std::move(text), kTextWhite } }, tip_x, tip_x, 440, 440);
+        draw_hover_text(framebuffer, scene, { { std::move(text), kTextWhite } }, tip_x, tip_x, panel_at_y(380), panel_at_y(380));
         break;
     }
     // Stock, Monster2 grid.
@@ -170,32 +170,36 @@ void draw_gold(std::vector<std::uint8_t>& framebuffer, const Scene& scene, const
     if (!store) {
         if (scene.gold_coin.frames_per_direction() > 0) {
             const auto& frame = scene.gold_coin.frame(0, 0);
-            blit_sprite(framebuffer, frame, pal, 484, 469 - int(frame.height) + 1);
+            blit_sprite(framebuffer, frame, pal, panel_at_x(404), panel_at_y(409) - int(frame.height) + 1);
         }
-        text(508, 468, std::to_string(stats.get(d2d::d2s::kGold)));
+        text(panel_at_x(428), panel_at_y(408), std::to_string(stats.get(d2d::d2s::kGold)));
         return;
     }
-    text(101, 434, string_id(scene, 0xcf3));
+    text(panel_at_x(21), panel_at_y(374), string_id(scene, 0xcf3));
     const auto gold_text = std::to_string(stats.get(d2d::d2s::kGoldBank));
-    text(278 - scene.font.measure(gold_text), 434, gold_text);
+    text(panel_at_x(198) - scene.font.measure(gold_text), panel_at_y(374), gold_text);
 }
 
 GoldBoxPart gold_box_at(int mouse_x, int mouse_y) {
-    const auto inside = [&](int left, int bottom, int width, int height) { return mouse_x >= left && mouse_x < left + width && mouse_y > bottom - height && mouse_y <= bottom; };
-    if (inside(224, 219, 15, 12)) return GoldBoxPart::kUp;
-    if (inside(224, 232, 15, 12)) return GoldBoxPart::kDown;
-    if (inside(250, 287, 32, 32)) return GoldBoxPart::kOk;
-    if (inside(355, 287, 32, 32)) return GoldBoxPart::kCancel;
+    const auto inside = [&](int panel_left, int panel_bottom, int width, int height) {   // in the panels' 640x480 space
+        const int left = panel_at_x(panel_left), bottom = panel_at_y(panel_bottom);
+        return mouse_x >= left && mouse_x < left + width && mouse_y > bottom - height && mouse_y <= bottom;
+    };
+    if (inside(144, 159, 15, 12)) return GoldBoxPart::kUp;
+    if (inside(144, 172, 15, 12)) return GoldBoxPart::kDown;
+    if (inside(170, 227, 32, 32)) return GoldBoxPart::kOk;
+    if (inside(275, 227, 32, 32)) return GoldBoxPart::kCancel;
     return GoldBoxPart::kNone;
 }
 
 void draw_gold_box(std::vector<std::uint8_t>& framebuffer, const Scene& scene, const GoldBox& box, std::uint32_t now_ms, int mouse_x, int mouse_y) {
     const auto& pal = scene.act_pal.entries().empty() ? scene.pal : scene.act_pal;
     const int cell = scene.font.sheet().frames_per_direction() > 0 ? int(scene.font.sheet().frame(0, 0).height) : 16;
-    const auto bottom_left = [&](const d2d::dc6::Sprite& sprite, std::uint32_t frame, int left, int bottom) {
-        if (frame < sprite.frames_per_direction()) blit_sprite(framebuffer, sprite.frame(0, frame), pal, left, bottom - int(sprite.frame(0, frame).height) + 1);
+    const auto bottom_left = [&](const d2d::dc6::Sprite& sprite, std::uint32_t frame, int left, int bottom) {   // the panels' space
+        if (frame < sprite.frames_per_direction())
+            blit_sprite(framebuffer, sprite.frame(0, frame), pal, panel_at_x(left), panel_at_y(bottom) - int(sprite.frame(0, frame).height) + 1);
     };
-    if (scene.gold_dialog.frames_per_direction() > 0) blit_sprite(framebuffer, scene.gold_dialog.frame(0, 0), pal, 215, 140);
+    if (scene.gold_dialog.frames_per_direction() > 0) blit_sprite(framebuffer, scene.gold_dialog.frame(0, 0), pal, panel_at_x(135), panel_at_y(80));
     static constexpr std::array<std::uint16_t, 5> kPrompt{ 0xfc1, 0xfc1, 0xfce, 0xfd1, 0xfd2 };
     std::vector<std::string> lines{ std::string{} };   // word-wrapped to 200 px
     const std::string prompt = string_id(scene, kPrompt[std::size_t(std::clamp(box.mode, 0, 4))]);
@@ -207,34 +211,37 @@ void draw_gold_box(std::vector<std::uint8_t>& framebuffer, const Scene& scene, c
         else lines.back() = joined;
         start = end + 1;
     }
-    int line_y = 140 + 24 - cell + 1;
+    int line_y = panel_at_y(80) + 24 - cell + 1;
     for (const auto& line : lines) {
-        scene.font.draw(framebuffer, std::uint32_t(ui_width()), std::uint32_t(ui_height()), pal, 215 + (210 - scene.font.measure(line)) / 2, line_y, line);
+        scene.font.draw(framebuffer, std::uint32_t(ui_width()), std::uint32_t(ui_height()), pal, panel_at_x(135) + (210 - scene.font.measure(line)) / 2, line_y, line);
         line_y += cell;
     }
-    bottom_left(scene.spinner, box.spin > 0 ? 1 : 0, 224, 219);
-    bottom_left(scene.spinner, box.spin < 0 ? 3 : 2, 224, 232);
-    const int typed = scene.font.draw(framebuffer, std::uint32_t(ui_width()), std::uint32_t(ui_height()), pal, 258, 228 - cell + 1, box.amount.empty() ? std::string("0") : box.amount);
-    if (((now_ms / 500) & 1) == 0) scene.font.draw(framebuffer, std::uint32_t(ui_width()), std::uint32_t(ui_height()), pal, typed, 228 - cell + 1, "|");
-    bottom_left(scene.store_buttons, box.ok_down ? 17 : 16, 250, 287);
-    bottom_left(scene.store_buttons, box.cancel_down ? 11 : 10, 355, 287);
-    const auto label = [&](std::uint32_t frame, int left, int bottom, std::uint16_t label_id) {
+    bottom_left(scene.spinner, box.spin > 0 ? 1 : 0, 144, 159);
+    bottom_left(scene.spinner, box.spin < 0 ? 3 : 2, 144, 172);
+    const int typed = scene.font.draw(framebuffer, std::uint32_t(ui_width()), std::uint32_t(ui_height()), pal, panel_at_x(178), panel_at_y(168) - cell + 1, box.amount.empty() ? std::string("0") : box.amount);
+    if (((now_ms / 500) & 1) == 0) scene.font.draw(framebuffer, std::uint32_t(ui_width()), std::uint32_t(ui_height()), pal, typed, panel_at_y(168) - cell + 1, "|");
+    bottom_left(scene.store_buttons, box.ok_down ? 17 : 16, 170, 227);
+    bottom_left(scene.store_buttons, box.cancel_down ? 11 : 10, 275, 227);
+    const auto label = [&](std::uint32_t frame, int panel_left, int panel_bottom, std::uint16_t label_id) {
         if (frame >= scene.store_buttons.frames_per_direction()) return;
+        const int left = panel_at_x(panel_left), bottom = panel_at_y(panel_bottom);
         const auto& art = scene.store_buttons.frame(0, frame);
         const int width = int(art.width), height = int(art.height);
         if (mouse_x < left || mouse_x > left + width || mouse_y < bottom - height || mouse_y > bottom) return;
         const std::string words = string_id(scene, label_id);
         scene.font.draw(framebuffer, std::uint32_t(ui_width()), std::uint32_t(ui_height()), pal, left + (width - scene.font.measure(words)) / 2, bottom - height - 5 - cell + 1, words);
     };
-    label(16, 250, 287, 0xd49);
-    label(10, 355, 287, 0x102e);
+    label(16, 170, 227, 0xd49);
+    label(10, 275, 227, 0x102e);
 }
 
 bool stash_coin_at(int mouse_x, int mouse_y, bool expansion) {
-    const int bottom = 102 + stash_gold_drop(expansion);
-    return mouse_x >= 153 && mouse_x < 173 && mouse_y > bottom - 18 && mouse_y <= bottom;
+    const int bottom = panel_at_y(42) + stash_gold_drop(expansion);
+    return mouse_x >= panel_at_x(73) && mouse_x < panel_at_x(93) && mouse_y > bottom - 18 && mouse_y <= bottom;
 }
-bool inventory_coin_at(int mouse_x, int mouse_y) { return mouse_x >= 483 && mouse_x < 503 && mouse_y > 471 - 18 && mouse_y <= 471; }
+bool inventory_coin_at(int mouse_x, int mouse_y) {
+    return mouse_x >= panel_at_x(403) && mouse_x < panel_at_x(423) && mouse_y > panel_at_y(411) - 18 && mouse_y <= panel_at_y(411);
+}
 
 void draw_stash_gold(std::vector<std::uint8_t>& framebuffer, const Scene& scene, const d2d::d2s::Stats& stats, int mouse_x, int mouse_y,
                      bool expansion) {
@@ -244,14 +251,14 @@ void draw_stash_gold(std::vector<std::uint8_t>& framebuffer, const Scene& scene,
     auto text = [&](int x, int baseline, const std::string& label) { scene.font.draw(framebuffer, std::uint32_t(ui_width()), std::uint32_t(ui_height()), pal, x, baseline - cell + 1, label); };
     if (scene.gold_coin.frames_per_direction() > 0) {
         const auto& frame = scene.gold_coin.frame(0, 0);
-        blit_sprite(framebuffer, frame, pal, 155, 100 + drop - int(frame.height) + 1);
+        blit_sprite(framebuffer, frame, pal, panel_at_x(75), panel_at_y(40) + drop - int(frame.height) + 1);
     }
-    text(245, 100 + drop, std::to_string(stats.get(d2d::d2s::kGoldBank)));
+    text(panel_at_x(165), panel_at_y(40) + drop, std::to_string(stats.get(d2d::d2s::kGoldBank)));
     // The most the stash holds (stash_max_line: string 0xfd3 through swprintf, 100 characters).
     // FUN_0048edf0 sets no font for it: Font16 as the stash's gold; the frame's font there is not traced.
     const StorageClose max_line = stash_max_line(expansion, panel_dx(), panel_foot());
     text(max_line.left, max_line.bottom, d2d::game::d2_format(string_id(scene, 0xfd3), { std::int64_t(kStashGoldMax) }));
-    if (stash_coin_at(mouse_x, mouse_y, expansion)) text(133, 82 + drop, string_id(scene, 0x101c));
+    if (stash_coin_at(mouse_x, mouse_y, expansion)) text(panel_at_x(53), panel_at_y(22) + drop, string_id(scene, 0x101c));
 }
 
 }  // namespace d2d::client

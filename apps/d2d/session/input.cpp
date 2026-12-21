@@ -944,11 +944,12 @@ auto ClientSession::pad_snap_points() const -> std::vector<pad::Point> {
             }
         }
         if (store.npc >= 0) {
-            if (held) centre(96, 123, 10 * 29, 10 * 29);
+            const auto shelf = store_grid(touch_store_panel_x());
+            if (held) centre(shelf.grid_x, shelf.grid_y, 10 * 29, 10 * 29);
             else
                 for (const auto& stock : store.tabs[std::size_t(store.tab)]) {
                     const auto [width, height] = d2d::rules::item_size(scene->rules, stock.code);
-                    centre(96 + stock.column * 29, 123 + stock.row * 29, width * 29, height * 29);
+                    centre(shelf.grid_x + stock.column * 29, shelf.grid_y + stock.row * 29, width * 29, height * 29);
                 }
         }
         return points;
