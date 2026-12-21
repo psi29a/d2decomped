@@ -19,7 +19,7 @@
 // (test_data.hpp): a pulse puts the list, a lower level is refused while it
 // lasts, it ends the frame after the next pulse, the -50 floor, Conviction's
 // defense cut joining the player's own armor %; with the game data, the frozen
-// Conviction cases and a new sequence's player holding no list, and the frozen merc Conviction and Holy Freeze cases.
+// Conviction cases and a new sequence's player holding no list, and the frozen merc Conviction, defense and Holy Freeze cases.
 
 #include <ai.hpp>
 #include <ai/units.hpp>
@@ -613,6 +613,39 @@ int refused_merc_defense(const GameData& data, World& world) {
     return 0;
 }
 
+#include "../merc_defense_cut_cases.inc"
+
+// tests/merc_defense_cut_cases.inc (game.exe's own code, tools/emu/merc_defense_cut.py inc 2000 1) through
+// --merc-defense-cut's d2d side; then a merc's own Frozen Armor and a state's % summed once, as FUN_006223f0 sums stat 0xab.
+int frozen_merc_defense(const GameData& data, World& world) {
+    d2d::rules::Rng make_rng{ 3 };
+    int differ = 0, seq_now = 0;
+    for (const auto& row : kMercDefenseCases) {
+        if (&row == std::begin(kMercDefenseCases) || row.seq != seq_now) new_armored_merc(world, row.armor, row.pct);
+        seq_now = row.seq;
+        const std::array<int, 4> levels{ row.levels[0], row.levels[1], row.levels[2], row.levels[3] };
+        const auto got = merc_defense_case(data, world, row.frame, levels, row.n, make_rng);
+        if (!std::equal(got.begin(), got.end(), std::begin(row.got))) {
+            if (++differ <= 5) std::fprintf(stderr, "differs: seq %d frame %d\n", row.seq, row.frame);
+        }
+    }
+    if (differ) throw std::runtime_error(std::to_string(differ) + " of the frozen merc defense cases differ from game.exe");
+    std::printf("OK: %zu frozen merc defense cases match game.exe\n", std::size(kMercDefenseCases));
+    const auto* frozen_armor = data.skills.get(data.skills.by_name.at("Frozen Armor"));
+    const auto found = std::ranges::find(frozen_armor->aurastat, d2d::d2s::kSkillArmorPercent);
+    if (found == frozen_armor->aurastat.end()) throw std::runtime_error("Frozen Armor has no skill_armor_percent");
+    const d2d::rules::CalcEnv env{ [](int) { return 0; }, [](int) { return 0; }, [](int) { return 0; }, 20, nullptr };
+    const int own = d2d::rules::eval_calc(data.skills, frozen_armor->aura_calc[std::size_t(found - frozen_armor->aurastat.begin())], env, frozen_armor->id, 1);
+    new_armored_merc(world, 1000, 50);
+    world.actor->merc_buff = { frozen_armor->id, 1, ~0u };
+    const int defense = world.fight.merc_fighter().defense;
+    world.actor->merc_buff = {};
+    if (defense != 1000 + 1000 * (own + 50) / 100)
+        throw std::runtime_error("a merc's Frozen Armor and its state's % scale its defense twice: " + std::to_string(defense));
+    std::printf("OK: a merc's own armor %% scales its defense once\n");
+    return 0;
+}
+
 #include "../merc_holy_freeze_cases.inc"
 
 // tests/merc_holy_freeze_cases.inc (game.exe's own code, tools/emu/merc_holy_freeze.py inc 2000 1) through
@@ -710,6 +743,7 @@ int main(int argc, char** argv) try {
         frozen_conviction(*data, world);
         frozen_merc_conviction(*data, world);
         refused_merc_defense(*data, world);
+        frozen_merc_defense(*data, world);
         return frozen_merc_holy_freeze(*data, world);
     }
     if (mode == "--merc-conviction") return merc_conviction_cases(*data, world, std::cin);

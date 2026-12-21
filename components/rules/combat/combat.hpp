@@ -90,6 +90,10 @@ struct Fighter {
     int sias = 0;           // stat 68 attackrate the states give (auras, skills): added raw, not diminished (FUN_00623f50, 0x6241e7)
     int velocity_pct = 0;   // stat 0x43 velocitypercent on top of the 100 (Vigor, Burst of Speed, ...)
     int defense = 0, block = 0;                     // block %, standing still
+    // FUN_006223f0's parts where they're kept (a merc's, Fight::merc_fighter): the bare defense and the armor % that
+    // scales it once; a boss's Conviction list's skill_armor_percent joins the % (Fight::monster_auras).
+    struct Armor { std::int64_t bare = 0, pct = 0; };
+    std::optional<Armor> armor;
     int def_melee = 0, def_missile = 0;             // stats 33 / 32: extra defense vs each
     int dodge = 0, avoid = 0, evade = 0;            // stats 338 / 339 / 340, %
     int dr_pct = 0, dr_flat = 0, mdr = 0;
