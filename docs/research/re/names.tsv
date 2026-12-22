@@ -781,6 +781,7 @@ address	name	evidence
 00468010	publish_pair_mode_six	Publish ECX and EDX with both mode fields set to six (source-leaf-routines.md)
 00468040	publish_mode_seven_eight	Publish ECX with mode seven for zero EDX or eight otherwise (source-leaf-routines.md)
 004680a0	client_cursor_item	returns the exact client cursor-unit pointer at 0x7a6abc; no branch or callee (client-frontier.md)
+00468170	net_lobby_cleanup_slots	65 bytes (0x00468170..0x004681b0), no args, plain RET: calls window_handle_get then FUN_00451e10(ecx=hwnd, edx=0x711fec, stack=3), zeroes DAT_007a6b08, and releases/zeroes non-zero entries in the 7 slots at 0x7a6ac0..0x7a6ad8 via FUN_00478a00. Measured 2026-12-22.
 004684c0	cursor_draw	With a cursor up (DAT_007a6b08): an item cursor (kind 4, states 5..7) draws the item's cel centred on the mouse (d2d_gfx_item_cel_draw); else the state's draw function (0x712024 + mode × 0x1c). Callers FUN_0044c990, ... (unnamed-frontier.md)
 00468820	stub_468820	Returns. Only caller FUN_0044c990 (unnamed-frontier.md)
 00468f00	slot8_item_panel	player +0x60 (inventory) slot 8 through 0x63bde0, ItemTypes row 0x13 through 0x629bb0, then 0x455f20 with ECX 0x1f, EDX 2 and one stack word 0 (src-slot-panel.md)
