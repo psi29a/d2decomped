@@ -3858,7 +3858,7 @@ address	name	evidence
 0065b620	row34_assert	(index): asserts (string 0x150) when index * 0x34 + [0x96d4e8] is 0, i.e. tests the row address, not its content (items.md)
 0065b660	inventory_txt_load	Loads inventory.txt (grid, belt, gloves, feet and the other boxes' left / right / top / bottom / width / height). Only caller FUN_00619300 (unnamed-frontier.md)
 0065c130	inventory_free	Frees the inventory table. Only caller d2d_tables_unload_all (unnamed-frontier.md)
-0065c180	inventory_rect	(page, resolution, out): row page + res × 16 (0xf0 bytes)'s first rectangle; asserts (lines 0x7f, 0x8c). Only caller FUN_004835b0 (unnamed-frontier.md)
+0065c180	inventory_rect	Record + DAT_007a5218 x 16 picks one 0xf0-byte inventory.txt record of the table at DAT_0096d4f4 and moves its first four dwords to the third word; a null base is line 0x7f, an index unsigned above DAT_0096d4f0 or a source address of 0 line 0x8c (RET 0xc). Ten call sites in FUN_004835b0 push a destination, then [0x7a5218], then a record number (XrefsTo 2026-12-22); panels.hpp:258 reads the same stride as "record + 0x10 x the resolution". tools/emu/inventory_rect.py
 0065c270	inventory_box_rect	As inventory_rect for box n (five dwords at +(n × 5 + 10) × 4). Only caller FUN_004835b0 (unnamed-frontier.md)
 0065c300	scaled_index_plus_base	(index in EAX) * 16 + the one stack word; a 16-byte record walk (tools/emu/scaled_index_plus_base.py)
 0065c730	stat_param_rec	By a kind in ESI: 0 FUN_0065c660, 1 the 16-byte entry n (under 12) + 0xc, 2 and 5 FUN_0065c6d0, 3, 4, 6, 7 the record itself; others assert. Only caller FUN_0065fec0 (unnamed-frontier.md)
