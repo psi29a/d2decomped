@@ -388,7 +388,12 @@ from the code, no oracle.
   copies them to 0x7ee468.. and hands the driver pointers in that order,
   `FUN_004fb010`). Table k mixes T[a][b] = a · (1 − w) + b · w with
   w = 0xbf, 0x7f, 0x3f / 255 (`FUN_00605880`), nearest palette colour.
-- **Tile shadows** (orientation 13): driver +0xa4 (0x512f90) draws each
+- **Tile shadows** (orientation 13): the game-side entry is `FUN_004f6980`, a
+  stdcall wrapper of five words (`RET 0x14`) that calls `[DAT_007c8cc0 + 0xa4]`
+  with word 1 in ECX, word 2 in EDX and the other three pushed word 3 first; the
+  driver takes those three itself (FUN_00512f90 ends `RET 0xc`, read
+  2026-12-21) and EAX carries whatever the slot answered. The wrapper adjusts no
+  coordinate (dt1.md). The driver behind it, 0x512f90, draws each
   block through callback `FUN_004f82d0` at alpha 0xc0 → table 0 as
   T[ground][tile] (the screen byte picks the row): a quarter of the ground
   under three quarters of the tile, unlit. They go in the shadow pass `FUN_004df510`, with the units'
