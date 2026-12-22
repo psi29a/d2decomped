@@ -110,10 +110,11 @@ def verify(machine, state, ptrs, qflags_by_diff, case, claim=None):
     quest_ptr, game_ptr, pdata_ptr = ptrs
     npc_id, player, diff, bits = case
     mu = machine.mu
-    machine.w32(quest_ptr + 4, game_ptr)
-    mu.mem_write(game_ptr + 0x6D, bytes([diff]))
+    machine.view("quest_record", quest_ptr).game = game_ptr
+    machine.view("game", game_ptr).difficulty = diff
+    pdata = machine.view("player_data", pdata_ptr)
     for i, qf in enumerate(qflags_by_diff):
-        machine.w32(pdata_ptr + 0x10 + i * 4, qf)
+        setattr(pdata, f"quest_flags_{i}", qf)
 
     state["pd_calls"].clear()
     state["flag_calls"].clear()
