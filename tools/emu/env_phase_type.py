@@ -79,9 +79,8 @@ import struct
 from pathlib import Path
 
 from unicorn import UC_HOOK_CODE, x86_const
-from unicorn.x86_const import (UC_X86_REG_EAX, UC_X86_REG_EBP, UC_X86_REG_ECX,
-                               UC_X86_REG_EDX, UC_X86_REG_EDI, UC_X86_REG_EIP,
-                               UC_X86_REG_ESI, UC_X86_REG_ESP)
+from unicorn.x86_const import (UC_X86_REG_EAX, UC_X86_REG_ECX, UC_X86_REG_EDX,
+                               UC_X86_REG_EIP, UC_X86_REG_ESP)
 
 import emu
 
@@ -141,7 +140,7 @@ def dword(value):
 
 def signed(value):
     """The signed reading of a word, the way IDIV reads it."""
-    return struct.unpack("<i", dword(value))[0]
+    return int.from_bytes(dword(value), "little", signed=True)
 
 
 def idiv(dividend, divisor):
@@ -287,6 +286,8 @@ def model(case, mutation=None):
     image = bytearray(env_image(time, scale, phase_type, seed))
 
     def field(offset):
+        if not 0 <= offset <= len(image) - 4:
+            raise ValueError(f"field offset out of range: {offset}")
         return struct.unpack_from("<I", image, offset)[0]
 
     asked = game
