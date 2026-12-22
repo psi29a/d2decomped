@@ -216,7 +216,7 @@ those are what the 3D modes add.
 | `+0xb0` | `FUN_004f62c0` | A filled rectangle, one colour; the thunk has no caller ([stubs.md](stubs.md)) | `0x512d90` |
 | `+0xb4` | `FUN_004f62e0` | A square dot round a point; no caller | `0x512e80` |
 | `+0xb8` | `FUN_004f6300` | A rectangle in a draw mode (the dark strips, the lightning flash) | `0x512710` |
-| `+0xbc` | `FUN_004f6340` | A rectangle with an alpha byte: 0xc0 and up solid, 0x80 mode 2, 0x40 mode 1, above 0 mode 0, 0 nothing | `0x5128b0` |
+| `+0xbc` | `FUN_004f6340` | A rectangle with an alpha byte: 0xc0 and up solid, 0x80 mode 2, 0x40 mode 1, above 0 mode 0, 0 nothing. The thunk takes (x0, y0, x1, y1, a fifth word, the alpha), returns without drawing when x1 < x0 or y1 < y0 signed, and calls this slot with ECX = x0, EDX = y0 and those four words on the stack (tools/emu/renderer_rect_alpha.py) | `0x5128b0` |
 | `+0xc0` | `FUN_004f6380` | A line (the rain, weather.md) | `0x512930` |
 | `+0xc4` | `FUN_004f63b0` | Clear the buffer (gdi-driver.md) | `0x512ed0` |
 | `+0xc8` | `FUN_004f6890` | Debug text ("%d FPS", `FUN_00477980`) | `0x512680` |

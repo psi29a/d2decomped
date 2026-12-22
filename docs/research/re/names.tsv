@@ -1619,7 +1619,7 @@ address	name	evidence
 004f62c0	renderer_rect_fill	slot +0xb0; no caller (stubs.md)
 004f62e0	renderer_dot	slot +0xb4; no caller (stubs.md)
 004f6300	renderer_rect_mode	slot +0xb8 unless the rectangle is inverted: a rectangle in a draw mode (video-drivers.md)
-004f6340	renderer_rect_alpha	slot +0xbc unless the rectangle is inverted: alpha byte to draw mode (video-drivers.md)
+004f6340	renderer_rect_alpha	slot +0xbc; x0, y0, x1, y1, a fifth word and the alpha byte, drawing only when x1 >= x0 and y1 >= y0 signed (video-drivers.md; tools/emu/renderer_rect_alpha.py)
 004f6380	renderer_line	slot +0xc0 (video-drivers.md; weather.md's rain)
 004f63b0	renderer_clear	slot +0xc4 (gdi-driver.md "Clearing the draw buffer")
 004f63d0	renderer_set_palette	copies 256 entries to 0x7c9378, then slot +0x70 (video-drivers.md)
