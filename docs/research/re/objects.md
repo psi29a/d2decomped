@@ -510,7 +510,7 @@ The shrine effect table at 0x6e1850 has 12-byte entries {fn, stat, state},
 indexed by Shrines.txt Code, run from `FUN_00583c70`.
 
 - 17 portal: `FUN_00582a30` opens a town portal (`FUN_0056d130`, object 0x3b) from the nearest free spot to the player + 5 subtiles on each axis (collision 0x1c09, size 3). Built (server.hpp `open_portal_at`).
-- 19 storm: `FUN_00582da0`. Every player and monster found by the unit search over Arg1 (2000) loses Arg0 % (50) of its current life. Then 16 missile 62 (fireball) shots at level clvl / 5 (1..8):
+- 19 storm: `FUN_00582da0`. Every player and monster found by the unit search over Arg1 (2000) loses Arg0 % (50) of its current life's whole points (stat 6 >> 8, 0x582ea2..0x582ed1), its fraction of a point kept: a monster's and the merc's too (`storm_life`, `tools/emu/storm_shrine.py`). Then 16 missile 62 (fireball) shots at level clvl / 5 (1..8):
   - x offset ±5k subtiles for k = 1..4 (+ when k is odd);
   - y offset 5, −10, 15, −20.
 - 21 exploding / 22 poison: `FUN_005830e0` / `FUN_00583410`.

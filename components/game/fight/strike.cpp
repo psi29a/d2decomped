@@ -1077,12 +1077,19 @@ auto Fight::skill_swing(const d2d::rules::Skill& skill_row, int lvl, const d2d::
             // the same way on each hit.
             // Power Strike's start (FUN_005da940) passes no to-hit bonus and
             // no ResultFlags; only Bash's adds calc2 after the damage
-            // (Berserk's calc2 is its state's length).
-            if (skill->srvstfunc == ServerStartFunction::kElementalStrike) swing.ar_pct = 0;
+            // (Berserk's calc2 is its state's length). Lightning Strike's
+            // (srvstfunc 10, FUN_005db020) builds as Power Strike's: to-hit
+            // with no bonus (FUN_0057ec10(t, 0, 0) at 0x5db095), on a hit the
+            // element's min + rand(max - min) on the caster's seed (0x5db0aa..
+            // 0x5db0cc; skill_element), calc1 the damage % (+0xc), calc4 % to
+            // the EType (+0x68 / +0x65) and HitClass (0x80 when blank, the
+            // same get-hit divisor as 0: get_hit_divisor).
+            const bool no_bonus = skill->srvstfunc == ServerStartFunction::kElementalStrike || skill->srvstfunc == ServerStartFunction::kLightningStrike;
+            if (no_bonus) swing.ar_pct = 0;
             swing.ed_pct = d2d::rules::eval_calc(skill_tables, skill->calc[0], env, skill->id, lvl);
             if (skill->srvstfunc == ServerStartFunction::kBuildHit || skill->srvdofunc == ServerDoFunction::kDoubleSwing) swing.flat = d2d::rules::eval_calc(skill_tables, skill->calc[1], env, skill->id, lvl);
             swing.srcdam = skill->srcdam;
-            swing.knockback = (skill->srvstfunc != ServerStartFunction::kElementalStrike && (skill->result_flags & 8) != 0) || skill->srvdofunc == ServerDoFunction::kCharge || skill->srvdofunc == ServerDoFunction::kLeapAttack;
+            swing.knockback = (!no_bonus && (skill->result_flags & 8) != 0) || skill->srvdofunc == ServerDoFunction::kCharge || skill->srvdofunc == ServerDoFunction::kLeapAttack;
             // FUN_005d7ea0 on a hit: EType stun stands the target for the
             // skill's elemental length (FUN_0056e0c0 -> FUN_0056c8e0 case
             // 9); another element with calc4 > 0 takes calc4 % of the
@@ -1381,6 +1388,18 @@ auto Fight::strike(std::uint32_t now_ms) -> void {
                     flight_part = 3;
                     continue;
                 }
+                // Leap's do (FUN_005da370): off on the first event, down on the second (FUN_005da120): not there yet, it
+                // waits the row before (FUN_00553dc0: frame 10) and comes again.
+                if (const auto* skill = game_data->skills.get(actor->swing_skill); skill && skill->srvdofunc == ServerDoFunction::kLeap) {
+                    if (actor->seq_struck == 1) { do_sounds(now_ms); spot(*skill, now_ms); start_delay(now_ms); }   // paid for at its start
+                    else if (actor->seq_struck == 2 && actor->leap && now_ms < actor->leap->lands) {
+                        --actor->seq_struck;
+                        actor->player.mode_ms += actor->seq_frame_ms;
+                        actor->pmode_until += actor->seq_frame_ms;
+                        break;
+                    }
+                    continue;
+                }
                 // Frenzy's and Double Swing's second hand looks for another
                 // target (FUN_0056bd10 on the odd frame, FUN_005d8e00 /
                 // FUN_005d8470).
@@ -1436,6 +1455,7 @@ auto Fight::throw_hand(const d2d::rules::Skill& skill, int lvl, int slot, std::u
         if (found == game_data->missiles.end()) return;
         auto& thrown = launch(found->second, skill, lvl, actor->player.x, actor->player.y, actor->cast_x - actor->player.x, actor->cast_y - actor->player.y,
                               found->second.range + found->second.lev_range * lvl, now_ms);
+        if (level && throwing_potion(*game_data, hand->code)) lob(*level, thrown);   // the client's do 42 (FUN_004c7e10)
         thrown.ed_pct = calc(skill, skill.calc[0], lvl);
         thrown.ar_pct = d2d::rules::skill_tohit(game_data->skills, skill, calc_env(), lvl);
         spend_ammo(int(hand - items.begin()));   // FUN_0056ecb0 -> FUN_0056c3f0 -> FUN_0056c310
@@ -2280,7 +2300,8 @@ auto Fight::spot(const d2d::rules::Skill& skill, std::uint32_t now_ms, const Cas
                 if (const int index = d2d::rules::throw_hand(game_data->rules, actor->character.items); index >= 0 && actor->character.items[std::size_t(index)].quantity > 0)
                     if (const auto found_thrown = game_data->thrown.find(actor->character.items[std::size_t(index)].code); found_thrown != game_data->thrown.end())
                         if (const auto found = game_data->missiles.find(found_thrown->second); found != game_data->missiles.end()) {
-                            launch(found->second, skill, lvl, actor->player.x, actor->player.y, actor->cast_x - actor->player.x, actor->cast_y - actor->player.y, found->second.range + found->second.lev_range * lvl, now_ms);
+                            auto& thrown = launch(found->second, skill, lvl, actor->player.x, actor->player.y, actor->cast_x - actor->player.x, actor->cast_y - actor->player.y, found->second.range + found->second.lev_range * lvl, now_ms);
+                            if (level && throwing_potion(*game_data, actor->character.items[std::size_t(index)].code)) lob(*level, thrown);   // FUN_0056ee90; the client's do 2, FUN_004c60a0
                             spend_ammo(index);
                         }
                 break;
@@ -2606,6 +2627,7 @@ auto Fight::move_event(const d2d::rules::Skill& skill, std::uint32_t now_ms) -> 
             std::uint32_t air = actor->seq_frame_ms;
             for (std::size_t k = seq_at(now_ms) + 1; k < actor->seq.size() && actor->seq[k].event != 1; ++k) air += actor->seq_frame_ms;
             actor->smove = { actor->player.x + dx / distance * land, actor->player.y + dy / distance * land, land / (float(air) / 1000.f), land > 0.f, true };
+            actor->smove.from_x = actor->player.x; actor->smove.from_y = actor->player.y; actor->smove.took_off = now_ms;
             face(actor->player, direction16(dx, dy));
         } else if (actor->seq_struck == 2) {
             if (actor->smove.active) { actor->player.x = actor->smove.target_x; actor->player.y = actor->smove.target_y; }

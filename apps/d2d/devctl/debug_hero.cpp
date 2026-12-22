@@ -55,7 +55,7 @@ void DebugVerbs::add_hero() {
         if (args.size() < 3 || !scene) return std::nullopt;
         const auto found = std::ranges::find(session.hero.character.items, std::atoi(args[2].c_str()), &d2d::d2s::Item::id);
         if (found == session.hero.character.items.end()) return std::string("err no such item\n");
-        const auto& layout = scene->inv_layout[std::size_t(std::clamp(session.hero.character.character_class, 0, 6))];
+        const auto& layout = scene->layouts().inv_layout[std::size_t(std::clamp(session.hero.character.character_class, 0, 6))];
         std::array<int, 4> rect{};
         if (found->location == d2d::d2s::item_location::kStored && found->panel == d2d::d2s::item_panel::kInventory) {
             const auto info = scene->rules.item_info.find(found->code);

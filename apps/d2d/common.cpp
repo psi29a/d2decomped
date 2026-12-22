@@ -23,7 +23,7 @@ void blit_sprite(std::vector<std::uint8_t>& framebuffer,
     const int screen_w = fb_width(framebuffer);
     for (std::uint32_t y = 0; y < frame.height; ++y) {
         const int dy = dst_y + int(y);
-        if (dy < 0 || dy >= int(kScreenHeight)) continue;
+        if (dy < 0 || dy >= fb_height()) continue;
         for (std::uint32_t x = 0; x < frame.width; ++x) {
             const int dx = dst_x + int(x);
             if (dx < 0 || dx >= screen_w) continue;
@@ -63,7 +63,7 @@ void blit_half_at_anchor(std::vector<std::uint8_t>& framebuffer,
         for (int column = 0; column < int(frame.width); ++column) {
             const int pixel_x = left + column, pixel_y = top + row;
             const auto index = frame.pixels[std::size_t(row) * frame.width + std::size_t(column)];
-            if (index == 0 || pixel_x < 0 || pixel_x >= screen_w || pixel_y < 0 || pixel_y >= int(kScreenHeight)) continue;
+            if (index == 0 || pixel_x < 0 || pixel_x >= screen_w || pixel_y < 0 || pixel_y >= fb_height()) continue;
             auto* pixel = &framebuffer[(std::size_t(pixel_y) * std::size_t(screen_w) + std::size_t(pixel_x)) * 4];
             const auto mixed = d2d::palette::blend(d2d::palette::Blend::kAlpha50, { pixel[0], pixel[1], pixel[2], 0xFF }, pal[index]);
             pixel[0] = mixed.r; pixel[1] = mixed.g; pixel[2] = mixed.b;
@@ -80,7 +80,7 @@ void blit_additive(std::vector<std::uint8_t>& framebuffer,
     const int screen_w = fb_width(framebuffer);
     for (std::uint32_t y = 0; y < frame.height; ++y) {
         const int pixel_y = dst_y + int(y);
-        if (pixel_y < 0 || pixel_y >= int(kScreenHeight)) continue;
+        if (pixel_y < 0 || pixel_y >= fb_height()) continue;
         for (std::uint32_t x = 0; x < frame.width; ++x) {
             const int pixel_x = dst_x + int(x);
             if (pixel_x < 0 || pixel_x >= screen_w) continue;
@@ -104,7 +104,8 @@ void blit_additive(std::vector<std::uint8_t>& framebuffer,
 void paint_test_pattern(std::vector<std::uint8_t>& framebuffer) {
     // Diagonal gradient — a visually distinctive canary when no MPQ loads.
     const auto screen_w = std::uint32_t(fb_width(framebuffer));
-    for (std::uint32_t y = 0; y < kScreenHeight; ++y) {
+    const auto screen_h = std::uint32_t(fb_height());
+    for (std::uint32_t y = 0; y < screen_h; ++y) {
         for (std::uint32_t x = 0; x < screen_w; ++x) {
             auto* pixel = &framebuffer[(y * screen_w + x) * 4];
             pixel[0] = std::uint8_t(x);

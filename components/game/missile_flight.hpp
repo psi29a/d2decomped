@@ -441,6 +441,7 @@ void missiles_update(const Level& level, std::vector<Missile>& ms_, std::span<Fo
                     (void)seed(5);                                  // record +0x30
                     const auto [off_x, off_y] = offset();
                     laid.push_back(aimed(*rock, off_x, off_y));
+                    toss(level, laid.back(), 0);
                     laid.back().clt_count[0] = int(seed(5));        // the rock's data +0x28
                     missile.clt_count[1] = missile.info->clt_params[1];
                 }
@@ -768,10 +769,7 @@ void missiles_update(const Level& level, std::vector<Missile>& ms_, std::span<Fo
                 const float span = std::max(std::hypot(float(off_x), float(off_y)), 0.01f), speed = missile_speed(velocity);
                 Missile spike = missile_from(missile, *sub, from_x, from_y, float(off_x) / span * speed, float(off_y) / span * speed, now_ms);
                 spike.aim_at = offset_target(missile.x, missile.y, off_x, off_y);
-                if (velocity > 0) {
-                    const int apart = std::max(d2d::rules::ai_distance(off_x, off_y), 1);
-                    spike.dies = now_ms + std::uint32_t(std::max(int((std::int64_t(apart) << 16) / (std::int64_t(velocity) << 4)), 1)) * 40;
-                }
+                lob(level, spike);                            // the client's hit 47 (FUN_004d0a80 -> FUN_004c7700) throws the same
                 laid.push_back(std::move(spike));
             }
             return;
@@ -829,6 +827,7 @@ void missiles_update(const Level& level, std::vector<Missile>& ms_, std::span<Fo
             small.aim_at = std::pair{ missile.x + float(off_x) / 5, missile.y + float(off_y) / 5 };
             small.way_x = off_x; small.way_y = off_y;
             small.subtile_x = int(std::floor(missile.x * 5)); small.subtile_y = int(std::floor(missile.y * 5));
+            toss(level, small, 0);
             laid.push_back(std::move(small));
         }
     };

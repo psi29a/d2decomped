@@ -17,6 +17,7 @@
 
 #include <belt_column.hpp>
 #include <click_spot.hpp>
+#include <combat.hpp>
 #include <d2s_items.hpp>
 #include <drlg.hpp>
 #include <level_ids.hpp>
@@ -26,6 +27,7 @@
 #include <quests_act3.hpp>
 #include <quests_act5.hpp>
 #include <replenish.hpp>
+#include <sound_ids.hpp>
 #include <tome_count.hpp>
 #include <town_npcs.hpp>
 #include <wear.hpp>
@@ -486,7 +488,16 @@ auto World::take_corpse_items(std::size_t corpse_index, std::uint32_t now_ms) ->
         namespace body = d2d::d2s::body_location;
         auto& corpse = actor->corpses[corpse_index];
         const auto had = item_ids_now();
-        actor->character.stats.values[kExp] += corpse.exp;
+        // The corpse's experience, when not 0, comes back as an award (0x57fbb6: FUN_0057eab0 -> FUN_0057e510):
+        // lastexp, the cap and the level-up as a kill's (rules::gain_exp, Fight::gain_exp's effects).
+        if (corpse.exp != 0) {
+            const auto before = actor->character.stats;
+            const auto save_class = std::size_t(std::clamp(actor->character.character_class, 0, 6));
+            if (d2d::rules::gain_exp(actor->character.stats, corpse.exp, game_data->exp_next, game_data->class_gains[save_class], game_data->max_level)) {
+                fight.levelled_up(before, now_ms);
+                cues.cue(d2d::rules::sound_ids::kCursorLevelUp, now_ms, actor->player.x, actor->player.y);
+            }
+        }
         corpse.exp = 0;
         const auto& layout = game_data->inv_layout[std::size_t(actor->character.header.cls % 7)];
         const auto worn_in = [&](int slot) {

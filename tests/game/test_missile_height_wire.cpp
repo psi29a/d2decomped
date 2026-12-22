@@ -28,6 +28,8 @@ int main() try {
     View::Shot grounded = lifted;
     grounded.motion_z = 0;
     grounded.motion = { { -885, 0, 1475 }, { 15, 0, -25 } };
+    grounded.motion.toss = { 30, 20, -2048, false, 2, 50 };
+    grounded.motion.ahead = 1;
     grounded.light = 12;
     sent.missiles = { lifted, grounded };
     sent.clock_ms = 123456;
@@ -41,6 +43,7 @@ int main() try {
     assert(received.missiles[1].motion_z == 0 && received.missiles[1].dir == 7 && received.missiles[1].born == 1200);
     assert(received.missiles[0].motion.none() && received.missiles[0].light == -1 && received.missiles[1].light == 12);
     assert(received.missiles[1].motion.position == grounded.motion.position && received.missiles[1].motion.velocity == grounded.motion.velocity);
+    assert(received.missiles[1].motion.toss == grounded.motion.toss && received.missiles[1].motion.ahead == 1);
     std::printf("OK: a missile's height round-trips the view codec\n");
     return 0;
 } catch (const std::exception& error) {

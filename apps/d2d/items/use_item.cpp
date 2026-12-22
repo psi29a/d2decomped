@@ -4,6 +4,7 @@
 
 #include "common.hpp"
 #include "scene.hpp"
+#include "screen.hpp"
 #include "ui.hpp"
 
 #include <d2s_items.hpp>
@@ -41,17 +42,17 @@ void draw(std::vector<std::uint8_t>& framebuffer, const Scene& scene, const Pane
     // label over a box 75% dark (FUN_0046efd0 colour 0, mode 2), the box
     // w + 0xc by the font's height + 6 from (x - w/2 + 10, bottom - height -
     // 0x2a), the text white from x - w/2 + 0x10 to its bottom at bottom - 0x26.
-    if (const int index = button_at(mouse_x, mouse_y); index >= 0 && mouse_x < 0x140 && mouse_y < int(kScreenHeight) - 0x30) {
+    if (const int index = button_at(mouse_x, mouse_y); index >= 0 && mouse_x < 0x140 && mouse_y < ui_height() - 0x30) {
         const auto& button = kButtons[std::size_t(index)];
         const auto label = string_id(scene, index == 0 ? service_label(panel.hc_idx, panel.kind) : button.label);
         const int width = font.measure(label), height = font.line_height();
         const int left = button.x - width / 2 + 10, top = button.bottom - height - 0x2a;
-        for (int pixel_y = std::max(0, top); pixel_y < std::min(int(kScreenHeight), top + height + 6); ++pixel_y)
-            for (int pixel_x = std::max(0, left); pixel_x < std::min(int(kScreenWidth), left + width + 0xc); ++pixel_x) {
-                auto* pixel = &framebuffer[(std::size_t(pixel_y) * kScreenWidth + std::size_t(pixel_x)) * 4];
+        for (int pixel_y = std::max(0, top); pixel_y < std::min(ui_height(), top + height + 6); ++pixel_y)
+            for (int pixel_x = std::max(0, left); pixel_x < std::min(ui_width(), left + width + 0xc); ++pixel_x) {
+                auto* pixel = &framebuffer[(std::size_t(pixel_y) * std::size_t(ui_width()) + std::size_t(pixel_x)) * 4];
                 for (int channel = 0; channel < 3; ++channel) pixel[channel] = std::uint8_t(pixel[channel] / 4);
             }
-        font.draw_tinted(framebuffer, kScreenWidth, kScreenHeight, pal, button.x - width / 2 + 0x10, glyph_top(font, button.bottom - 0x26), label, 255, 255, 255);
+        font.draw_tinted(framebuffer, std::uint32_t(ui_width()), std::uint32_t(ui_height()), pal, button.x - width / 2 + 0x10, glyph_top(font, button.bottom - 0x26), label, 255, 255, 255);
     }
     // The instructions, gold, wrapped (FUN_00502970) and centred: kind 1 only.
     const std::vector<std::string> lines = panel.kind != 1 ? std::vector<std::string>{} : d2d::font::wrap_edit_box(string_id(scene, instructions(panel.hc_idx)), kTextWidth, [&](char16_t code) {
@@ -61,7 +62,7 @@ void draw(std::vector<std::uint8_t>& framebuffer, const Scene& scene, const Pane
     int bottom = kTextBottom;
     for (const auto& line : lines) {
         const auto& gold = d2d::game::kTxtGold;
-        font.draw_tinted(framebuffer, kScreenWidth, kScreenHeight, pal, kTextX - font.measure(line) / 2, glyph_top(font, bottom), line, gold[0], gold[1], gold[2]);
+        font.draw_tinted(framebuffer, std::uint32_t(ui_width()), std::uint32_t(ui_height()), pal, kTextX - font.measure(line) / 2, glyph_top(font, bottom), line, gold[0], gold[1], gold[2]);
         bottom += kTextStep;
     }
     // The placed item (FUN_0046ee80): centred on 0xa7, from y 0x6a, down

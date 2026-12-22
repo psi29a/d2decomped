@@ -1208,8 +1208,9 @@ of life) / length, [0xc] cold length, [0xd] freeze length.
 - **Resurrecting** (C → S 0x41, `FUN_0054c0e0`): hardcore ends the game;
   otherwise life, mana and stamina full, and the player goes to the act's
   town at its start.
-- **Taking one's corpse** (`FUN_0057fb70`): its experience back to the
-  player; `FUN_00562f30` then runs two phases — Phase 1 repeats body
+- **Taking one's corpse** (`FUN_0057fb70`): its experience, when not 0, back to the
+  player as an award (`FUN_0057eab0` -> `FUN_0057e510`: lastexp, the cap, the level-up;
+  `tools/emu/corpse_exp.py`); `FUN_00562f30` then runs two phases — Phase 1 repeats body
   locations 1..12, deferring gear short of its requirements for a later
   pass while sending wearable gear whose slot is blocked straight to the
   inventory, and Phase 2 auto-equips/belts then stows whatever remains;

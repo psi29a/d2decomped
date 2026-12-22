@@ -428,9 +428,9 @@ the World doesn't tick while the menu is open without a host.
 
 ## d2d's ceilings
 
-- Video and Automap options are drawn and change, but nothing applies
-  them. The 3D sound rows are greyed out. Resolution and AutoMapMode are
-  greyed out because d2d is 800x600 with the full map.
+- The 3D sound rows are greyed out. Resolution switches the game screen
+  between 640x480 and 800x600 at once and is kept (d2d.cfg `resolution`,
+  `FUN_0047d0a0`). AutoMapMode is greyed out: d2d keeps the full map.
 - Configure Controls (UI 0xb) is its own screen: controls.md.
 - The mini-panel has no hover tooltips; Messages does nothing.
 - The darkened strip's modes 0 / 2 are taken as keeping (3-mode)/4 of
