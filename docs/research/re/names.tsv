@@ -952,7 +952,7 @@ address	name	evidence
 00479c20	roster_relation_1	ECX record: relation bit 1 from the local player to it, null 0 (party.md)
 00479c60	roster_relation_2	ECX record: relation bit 2 from the local player to it, null 0 (party.md)
 00479ca0	roster_relation_4	ECX record: relation bit 4 from the local player to it, null 0 (party.md)
-00479ce0	roster_relation_8	ECX record: relation bit 8 from the local player to it, null 0 (party.md)
+00479ce0	roster_relation_8	 ECX record: a null record gives up before anything else runs. Otherwise FUN_004dc440(local id, record +0x10, 8) - the hostile bit of the local player's own list, keyed by the record, so this is the order FUN_0047a5b0 has reversed - and with no local player it still asks, passing -1 where that unit's +0xc would go. Exactly 0 or 1, nothing written. Call sites 0x49a0c6, 0x49b5c5, 0x49b9b9 (party.md). Verified roster_relation_8.py
 00479d20	roster_relationship	ECX record: dword +0x30, null 1 (party.md)
 00479d30	roster_toggle_relation	custom call, EBX record and DI mask: adds the relation node if missing, then sets every mask bit when none is set, else clears them all; fatal line 0x463 on null; verified roster_small.py
 00479da0	roster_send_relation_1	ECX record: toggles bit 1, sends C->S 0x5d type 1 (FUN_00478740)

@@ -439,7 +439,7 @@ Rows run in address order.
 | `FUN_00479c20` | ECX record: null gives 0. Else `FUN_004dc440(mine, record id, 1)`: the relation bit 1 (loot) from the local player to the record | `FUN_0049a090`, `FUN_0049b330`, `FUN_0049b990` |
 | `FUN_00479c60` | as `FUN_00479c20` with mask 2 (not heard) | the same three |
 | `FUN_00479ca0` | as `FUN_00479c20` with mask 4 (squelched) | the same three |
-| `FUN_00479ce0` | ECX record: null gives 0; else 1 when the relation bit 8 (hostile) from the local player to the record is set | the same three |
+| `FUN_00479ce0` | ECX record: a null record gives up before anything else runs. Otherwise 1 when `FUN_004dc440(local id, record +0x10, 8)` — the hostile bit of the local player's own list keyed by the record — is set, and with no local player it asks anyway with -1 in that unit's place. Exactly 0 or 1 | the same three |
 | `FUN_00479d20` | ECX record: null gives 1; else the dword `+0x30` (the relationship of party.md) | `FUN_0049a090`, `FUN_0049bad0` |
 | `FUN_00479da0` | ECX record: null does nothing. Else `FUN_00479d30` with EDI = 1 (toggles bit 1), then `FUN_004dc440` is read again and `FUN_00478740` sends C->S 0x5d: type byte 1, a flag byte (1 when the masked value is nonzero, else 0), the id dword. 7 bytes | `FUN_0049b990` |
 | `FUN_00479de0` | as `FUN_00479da0` with EDI = 2 and type byte 2 (not heard) | `FUN_0049b990` |
