@@ -97,11 +97,10 @@ def build_cases(count, seed):
 def verify(machine, calls, ctx_ptr, obj_ptr, qdata_ptr, case, claim=None):
     obj_present, class_id, modes = case
     mu = machine.mu
-    machine.w32(ctx_ptr + 4, obj_ptr if obj_present else 0)
-    machine.w32(obj_ptr + 4, class_id)
-    machine.w32(qdata_ptr + 0x30, modes[0])
-    machine.w32(qdata_ptr + 0x34, modes[1])
-    machine.w32(qdata_ptr + 0x38, modes[2])
+    machine.view("init_ctx", ctx_ptr).obj = obj_ptr if obj_present else 0
+    machine.view("unit", obj_ptr)["class"] = class_id
+    qdata = machine.view("quest_data", qdata_ptr)
+    qdata.statue_mode_0, qdata.statue_mode_1, qdata.statue_mode_2 = modes
     calls.clear()
 
     saved = {r: mu.reg_read(r) for r in (UC_X86_REG_EBX, UC_X86_REG_ESI, UC_X86_REG_EDI, UC_X86_REG_EBP)}
