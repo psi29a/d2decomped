@@ -889,6 +889,7 @@ address	name	evidence
 00473ce0	nop_473ce0	Returns at once (frontier-ring.md)
 00473cf0	nop_473cf0	Returns at once (frontier-ring.md)
 004742d0	light_set_radius	Fastcall (light, radius): a radius above 0 (at most 0x12) becomes +0x18 and +0x1c = radius × 8; a kind-2 light (+0xc) also clears +0x2c and frees +0x30 (line 0x14a). Callers FUN_00460930 and two more (unnamed-frontier.md)
+00474390	unit_overlay_bytes_set	Store three overlay bytes at [ecx+0x25..+0x27] or fatal-assert line 0x167 on null ecx (unit-overlay-bytes-set.md)
 00474470	light_restart	Fastcall light (non-null, line 0x18d): +0x20 = 1, +0x1c = 0; kind 2 asserts (line 0x190). Callers FUN_004d2d70 and one more (unnamed-frontier.md)
 00474790	client_start_room	With the client player, d2d_unit_room (the result unused); then FUN_004744b0(0) (frontier-ring.md)
 004750f0	static_light_build_shadow_cache	ESI light: samples 64x64 room collision, propagates shadow rings, copies to cache and sets +0x2c; tools/emu/static_light_cache.py
