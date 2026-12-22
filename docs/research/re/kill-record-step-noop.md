@@ -25,7 +25,7 @@ alloc/free sequences).
 
 `tools/emu/kill_record_step_noop.py` runs through `_leaf_rig`, the shared
 harness for short leaves: the function executes byte-for-byte from the image
-with seeded registers (EAX taking edge and random values), a stop address, and
+with seeded registers (EAX randomized), a stop address, and
 the harness's eight-byte stack cleanup expectation. 300 cases at the default
 count; `--mutation-check` catches both of the harness mutations ("flip result
 bit", "wrong stack cleanup"), at the default count and at `--count 1`:
