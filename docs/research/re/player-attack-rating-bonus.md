@@ -13,7 +13,7 @@ Row of `build/gaps/functions.tsv` carrying status `cited` on 2026-12-22
 | Range | Instructions | Meaning |
 |---|---|---|
 | `0x004a7300..0x004a730f` | `test ecx, ecx; je ret; cmp [ecx], 0; jne ret; mov ecx, [ecx+4]; test ecx, ecx; jl ret` | require non-null player unit with non-negative class id |
-| `0x004a7310..0x004a732d` | bounds check against `[DAT_00744304+0xbc8]`, `imul ecx, 0xc4; add ecx, [edx+0xbc4]; test ecx, ecx; je ret` | locate `CharStats` row |
+| `0x004a7310..0x004a732d` | bounds check against `[[DAT_00744304]+0xbc8]`, `imul ecx, 0xc4; add ecx, [edx+0xbc4]; test ecx, ecx; je ret` | locate `CharStats` row |
 | `0x004a732e..0x004a7331` | `add eax, [ecx+0x3c]; ret` | add class attack-rating bonus to `EAX` |
 
 ## Verification
