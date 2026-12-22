@@ -286,7 +286,7 @@ A caller list gives the count and the callers d2d ports.
 | `FUN_0053f5d0` | `game_arena_type` | The game's arena block's first dword (asserts the block). Only caller `FUN_0053ac70` | no counterpart: d2d has no arena (game-frontier.md) |
 | `FUN_0053fa90` | `player_arena_clear` | A player's arena record (player data `+0x34`) `+4` = 0 (asserts, lines 0xc5, 0xc9). Only caller `FUN_00553220` | no counterpart (as `game_arena_type`) |
 | `FUN_0053fca0` | `game_arena_flag4` | The arena block's flags `+8` bit 2. Only caller `FUN_0052d440` | no counterpart (as `game_arena_type`) |
-| `FUN_00541800` | `event_add_timed_wrap` | `FUN_005416b0(arg2, arg5, arg6, arg7)`. Only caller `FUN_00554ea0` | not compared |
+| `FUN_00541800` | `event_add_timed_wrap` | Stdcall five arguments with ECX and EDX from the caller: `FUN_005416b0` gets arguments 1 and 2 in ECX and EAX, the caller's ECX in EDX and four stack words whose first is the caller's EDX then arguments 3 to 5; the callee pops its own four. Only caller `FUN_00554ea0` at 0x555046 | oracle `tools/emu/event_add_timed_wrap.py`, not compared |
 | `FUN_00547300` | `objgroup_list_a_full` | Fastcall (game, level): the level's spawn record (game `+0x10f0` → `+0x48 + level × 4`): list A (`+0x18`, at most 4) full, or its count above the record's `+8` / 8 (signed, rounded toward 0; `jg` at `0x547320`). Only caller `FUN_005516c0` | not compared |
 | `FUN_00547360` | `objgroup_list_b_full` | As `objgroup_list_a_full` for list B (`+0x14`, at most 10). Only caller `FUN_00552b50` | not compared |
 | `FUN_00547390` | `objgroup_count_inc` | The level record's `+0x10` + 1. Only caller `FUN_00552b50` | not compared |
