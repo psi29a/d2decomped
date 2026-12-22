@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: MIT
-"""FUN_004fa160: Handle D2Win fullscreen/windowed toggle message.
+"""FUN_004fa160: Handle D2Win Ctrl+M music-toggle message.
 
-    cd tools/emu && .venv/bin/python d2win_toggle_fullscreen_msg.py \
+    cd tools/emu && .venv/bin/python d2win_toggle_music_msg.py \
         --exe /path/to/game.exe --mutation-check
 
 # gaps-runs: 004fa160
@@ -115,6 +115,7 @@ def main():
         exp = model(*c)
         assert act == exp, f"case {idx} mismatch: actual={act} expected={exp}"
 
+    print(f"OK: {len(cases)} cases")
     if args.mutation_check:
         for defect in CLAIMS:
             caught = any(
@@ -122,8 +123,7 @@ def main():
                 for c, act in zip(cases, actuals, strict=True)
             )
             assert caught, f"mutation not caught: {defect}"
-
-    print(f"OK: {len(cases)} cases, {len(CLAIMS)} mutations caught")
+        print(f"MUTATION-CHECK OK: {len(CLAIMS)}/{len(CLAIMS)} caught")
 
 
 if __name__ == "__main__":
