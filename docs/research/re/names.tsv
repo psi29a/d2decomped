@@ -493,6 +493,7 @@ address	name	evidence
 00449bd0	joingame_request_id_get	Returns the word at DAT_00798f80, the last 0x04 reply's request id, MOV AX keeping the incoming EAX upper half; bnet_poll compares it against [0x77bbdc] before reading the join fields (joingame-request-id-get.md, mcp-connect.md:132)
 00449be0	joingame_token_get	MOV EAX,[0x798fb0]; RET: the token dword of the 0x04 JOINGAME reply (mcp-connect.md:57); bnet_poll stores its low word into the frontend record +0x1d. Verified with tools/emu/joingame_token_get.py
 00449bf0	publish_arg_79929c	Copy the stack argument to 0x79929c and EAX (source-leaf-routines.md)
+00449c00	mcp_result_get	Six bytes a1 9c 92 79 00 c3: MOV EAX,[0x0079929c] / bare RET, hands back the mcp result word (mcp-connect-wait.md) that bn-poll.md reads as the pending command; frontend_char_enter and bnet_poll call it (mcp-result-get.md)
 00449c10	read_dword_7992e8	Return the dword at 0x7992e8 (source-leaf-routines.md)
 00449c20	publish_arg_7992e8	Copy the stack argument to 0x7992e8 and EAX (source-leaf-routines.md)
 00449c30	read_dword_7992e0	Return the dword at 0x7992e0 (source-leaf-routines.md)
