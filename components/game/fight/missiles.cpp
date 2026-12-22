@@ -949,6 +949,8 @@ auto Fight::player_shots(std::uint32_t now_ms) -> void {
         }
     }
 
+// The do table's slot 19 is FUN_005c9640: with a srvmissilea (+0x48) inside Missiles.txt it runs FUN_005c8ca0
+// on that row, else it returns 0 and does nothing (d2d reaches breath_do only through skill_missile's row).
 // Inferno's and Arctic Blast's do (srvdofunc 19, FUN_005c8ca0): a flame of calc1 frames (flags 0x8020) at
 // the target point once the skill entry's +0x18 is set; the first do after a fresh start only sets it. A
 // player's then files the next do a tick on (FUN_00553c70(game, unit, 1): the mode's start, so its end

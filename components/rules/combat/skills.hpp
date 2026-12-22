@@ -79,7 +79,8 @@ enum class ServerStartFunction : int {
     kLightningStrike = 10,
     kCheckMana = 11,               // FUN_005c8fa0: Inferno, Arctic Blast
     kThunderStorm = 13,
-    kRaiseSkeleton = 15,           // LAB_005c3070: a corpse rules::raise_takes passes
+    kHydra = 14,                   // FUN_005c9220: the point in a near room that isn't a town's
+    kRaiseSkeleton = 15,          // LAB_005c3070: a corpse rules::raise_takes passes
     kPoisonDagger = 16,            // FUN_005c30a0
     kCorpseBlast = 17,             // LAB_005c31c0: Corpse / Poison Explosion, a corpse rules::blast_takes passes
     kRevive = 21,                  // LAB_005c3350: a corpse rules::revive_takes passes
