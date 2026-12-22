@@ -6,7 +6,7 @@ boolean parser called by `FUN_006c4820` in `SCMD.CPP`).
 
 | Address | Name | Reading | d2d |
 |---|---|---|---|
-| `FUN_006c3cb0` | `scmd_parse_bool` | 97 bytes (`0x006c3cb0..0x006c3d10`), plain `RET`, no calls. Takes `EAX` = `CMDDEF` record, `ECX` = input byte pointer, `EDX` = consumed-count output pointer. Byte `'-'` sets `on = 0` and `*EDX = 1`; `'+'` sets `on = 1` and `*EDX = 1`; other bytes set `on = ((byte[EAX+8] & 1) == 0)` without writing `*EDX`. Updates `[EAX+0x3c]` and (if `[EAX+0x2c]` is non-null) `*[EAX+0x2c]` to `(cur & ~[EAX+0x28]) | (on ? [EAX+0x24] : 0)`. Verified by `tools/emu/scmd_parse_bool.py --mutation-check` | not ported |
+| `FUN_006c3cb0` | `scmd_parse_bool` | 97 bytes (`0x006c3cb0..0x006c3d10`), plain `RET`, no calls. Takes `EAX` = `CMDDEF` record, `ECX` = input byte pointer, `EDX` = consumed-count output pointer. Byte `'-'` sets `on = 0` and `*EDX = 1`; `'+'` sets `on = 1` and `*EDX = 1`; other bytes set `on = ((byte[EAX+8] & 1) == 0)` without writing `*EDX`. Updates `[EAX+0x3c]` and (if `[EAX+0x2c]` is non-null) `*[EAX+0x2c]` to `(cur & ~[EAX+0x28]) \| (on ? [EAX+0x24] : 0)`. Verified by `tools/emu/scmd_parse_bool.py --mutation-check` | not ported |
 
 ## `FUN_006c3cb0` (`scmd_parse_bool`)
 
