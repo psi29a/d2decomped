@@ -2914,6 +2914,7 @@ address	name	evidence
 005bad20	quest12_flag_test	quest 0x12 first data byte nonzero
 005bad40	quest12_flag_clear	quest 0x12 first data byte cleared
 005bbf80	quest13_data0c_zero	quest 0x13 absent or data byte +0xc zero; result in AL
+005bcb90	a3q6_bridge_init	Act 3 Q6 bridge object InitFn 45 (93B, __thiscall ECX=init_ctx, RET): looks up quest 0x14 via FUN_00543640([ctx+0], 0x14); if found sets data[+2]=1 and data[+8]=obj?obj[+0xc]:-1, sets mode via FUN_00624690(obj, data[+0x10]), and when mode!=2 schedules event 7 at game[+0xa8]+0x14 via FUN_005417d0 (a3q6-bridge-init.md)
 005bcfd0	quest14_update_objects	quest 0x14 sets data state dwords to 2 and updates two flagged objects
 005bdff0	seed_step_table	Fastcall unit: its seed +0x6c stepped (× 0x6ac690c5 + carry); returns PTR_DAT_007415f0. Only caller FUN_0054ec90 (unnamed-frontier.md)
 005be180	inventory_item_key_match	EAX unit-like object: 1 when the list at +0x60 (inventory, magic 0x1020304) carries the value in EDI, else 0; walked with FUN_0063b2c0 / FUN_0063dfd0 / FUN_0063dfa0. Caller FUN_005be230 gates d2d_item_identify_notify on it. Writes nothing to game memory
