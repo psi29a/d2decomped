@@ -8,6 +8,7 @@
 #include "gamedata.hpp"
 #include "internal.hpp"
 #include "level.hpp"
+#include "spawning.hpp"
 
 #include <breath.hpp>
 #include <combat.hpp>
@@ -86,6 +87,13 @@ auto Fight::cast_summon(int skill, float target_x, float target_y, std::uint32_t
         if (ground >= 0) { sight_x = loot.ground[std::size_t(ground)].x; sight_y = loot.ground[std::size_t(ground)].y; }
         else if (corpse >= 0) { sight_x = monsters[std::size_t(corpse)].unit.x; sight_y = monsters[std::size_t(corpse)].unit.y; }
         if (!start_sight_open(*skill_row, sight_x, sight_y)) return false;
+        // Hydra's start (srvstfunc 14, FUN_005c9220): the caster in a room (FUN_00620bb0), the target point
+        // (FUN_0056d2c0) in that room or its near list (FUN_00463740) and that room not a town's (FUN_0061ab00),
+        // Leap's FUN_005d9ce0 without its InTown pass. A refusal fails the start before the cost: nothing paid.
+        if (skill_row->srvstfunc == d2d::rules::ServerStartFunction::kHydra && level
+            && !leap_point_open(*game_data, *level, actor->player.x, actor->player.y, int(std::floor(target_x * 5)), int(std::floor(target_y * 5)),
+                                false, &spawning))
+            return false;
         const int lvl = cast_level(skill);
         pay(*skill_row, lvl);
         actor->swing_skill = skill;
