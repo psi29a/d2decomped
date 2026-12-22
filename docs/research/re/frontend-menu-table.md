@@ -222,8 +222,12 @@ Each glyph's frame is placed with its bottom row on the baseline
 ```
 00502360  PUSH EBP / MOV EBP,ESP / PUSH EBX
 00502364  MOV  EBX,[EBP + 0x10]         ; the third stack word
+00502367  PUSH ESI
 00502368  XOR  EAX,EAX
 0050236a  TEST EBX,EBX
+0050236c  PUSH EDI
+0050236d  MOV  EDI,EDX                  ; the x coordinate
+0050236f  MOV  ESI,ECX                  ; the wide text
 00502371  JZ   0x0050237d               ; zero: nothing is measured
 00502373  MOV  EAX,ESI                  ; ECX, the wide text
 00502375  CALL 0x00501840               ; text_width_widest_line
@@ -232,9 +236,10 @@ Each glyph's frame is placed with its bottom row on the baseline
 00502380  MOV  EDX,[EBP + 0x8]          ; y
 00502383  PUSH ECX / PUSH EBX / PUSH EAX / PUSH EDX
 00502386  MOV  EAX,[EBP + 0xc]          ; the colour
-0050238a  MOV  ECX,EDI                  ; EDX, the x coordinate
+0050238a  MOV  ECX,EDI                  ; the x coordinate
 0050238c  MOV  EDX,ESI                  ; the text
 0050238e  CALL 0x00501c30
+00502393  POP EDI / POP ESI / POP EBX / POP EBP
 00502397  RET 0x10
 ```
 
