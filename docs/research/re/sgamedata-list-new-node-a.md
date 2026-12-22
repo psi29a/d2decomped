@@ -5,7 +5,7 @@ Row of `build/gaps/functions.tsv` carrying status `cited` on 2026-12-22
 
 | Address | Name | Reading | d2d |
 |---|---|---|---|
-| `FUN_00450420` | `sgamedata_list_new_node_a` | 170 bytes (`0x00450420..0x004504c9`), stdcall `RET 0xc`, one callee (`FUN_00413020`). Allocates `extra + 0x1df4` bytes with tag `".?AUSGAMEDATA@@"` (`0x70f56c`), line `-2`, and `flags | 8`. When non-null, zeroes dwords `node+4..+0x10` and selects `link = node + [list]`; otherwise selects `sentinel = list + 4`. Unlinks `link` if `[link] != 0`, inserts `link` at the tail before `sentinel`, stores `[sentinel+4] = node`, and returns `node`. Verified by `tools/emu/sgamedata_list_new_node_a.py --mutation-check` | not ported |
+| `FUN_00450420` | `sgamedata_list_new_node_a` | 170 bytes (`0x00450420..0x004504c9`), stdcall `RET 0xc`, one callee (`FUN_00413020`). Allocates `extra + 0x1df4` bytes with tag `".?AUSGAMEDATA@@"` (`0x70f56c`), line `-2`, and `flags \| 8`. When non-null, zeroes dwords `node+4..+0x10` and selects `link = node + [list]`; otherwise selects `sentinel = list + 4`. Unlinks `link` if `[link] != 0`, inserts `link` at the tail before `sentinel`, stores `[sentinel+4] = node`, and returns `node`. Verified by `tools/emu/sgamedata_list_new_node_a.py --mutation-check` | not ported |
 
 ## `FUN_00450420` (`sgamedata_list_new_node_a`)
 
