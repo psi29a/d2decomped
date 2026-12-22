@@ -1268,6 +1268,7 @@ address	name	evidence
 004ac7c0	type_one_read_38	Type one with nonnull link at +20, read at link plus 38 (2 bytes, fallback 0) (source-leaf-routines.md)
 004ac810	colour_rec_flags	Block +0x16 word: the bits set or cleared by the third argument. Callers FUN_00466360 and one more (unnamed-frontier.md)
 004ac840	colour_rec_flag_100	Block +0x16 bit 0x100 set or cleared. Only caller FUN_004aff60 (unnamed-frontier.md)
+004ad8e0	client_mod17_missile_ring	Client mod 17 slot 3 directional missile ring (ECX=unit, flag, RET 4): gates on flag!=0 and (unit==0 or [unit+0x10]!=3), calls FUN_004ad6e0(EAX=unit_stat_value(unit,0xc,0)>>1, unit, 0xc3) (client-mod17-missile-ring.md)
 004add90	monster_mod_slot_call	cdecl (unit, unit2, slot), RET 0xc: *unit must be 1, data at +0x14, flag (data[+0x16] >> 3) & 1; for each of the 9 ids at data +0x1c calls 0x724e28 + 4*(slot + id*5) with ECX the unit (unit2 for slot 4), EDX the id, the flag pushed (collision.md:2811; verified monster_mod_slot_call.py)
 004ade40	monster_mod_dispatch_0	ECX unit: FUN_004add90(unit, 0, 0); verified by unit_client.py
 004ade50	monster_mod_dispatch_1	ECX unit: FUN_004add90(unit, 0, 1); verified by unit_client.py
