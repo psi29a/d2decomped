@@ -170,7 +170,7 @@ music").
 | Address | Name | Reading | d2d |
 |---|---|---|---|
 | `FUN_00507dc0` | `kind10_draw_red_rect` | Kind 10 draw method: red (0xff,0,0) nearest-palette rect in draw mode 5; left `+0xc`, top `+0x10`, width trunc(`+0x14` x `+0x40`), height `+0x18`; answers 1, or 0 on the flags refusal | not compared |
-| `FUN_00507ef0` | `scrollbar_range` | Fastcall kind 5: `+0x48`. Only caller `FUN_004fc9b0` | not compared |
+| `FUN_00507ef0` | `scrollbar_range` | Fastcall ECX a control: answers the dword at `+0x48`. The kind check compares the whole dword at `+0`, so a control whose kind is not 5 runs `FUN_00408090` (line `0x4b`) into `FUN_00408a60` and the fatal exit; callers `0x4fcbb2` in `FUN_004fc9b0` and `0x4fa3aa` in `FUN_004fa340` (the wheel). Verified `tools/emu/scrollbar_range.py` | not compared |
 | `FUN_00507f20` | `scrollbar_set_range` | Kind 5: `+0x48` = the value (negative as 0); 1 | not compared |
 | `FUN_00507f60` | `scrollbar_set_pos` | Kind 5: `+0x4c` = the value, at most the range; 1 | not compared |
 | `FUN_00507fa0` | `scrollbar_pos` | Kind 5: `+0x4c` | not compared |

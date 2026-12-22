@@ -1834,7 +1834,7 @@ address	name	evidence
 00507dc0	kind10_draw_red_rect	Kind 10 draw method: red (0xff,0,0) nearest-palette rect in mode 5; left +0xc, top +0x10, width trunc(+0x14 x +0x40), height +0x18 (kind10_draw_red_rect.py)
 00507e50	d2win_progressbar_new	Fastcall x (ECX), y (EDX), two stack words (ret 8): the kind-10 control from .\Src\D2WinProgressBar.cpp (line 0x1a); 0x44 bytes zeroed, +0 = 10, flags word ORs [0x6ce268] and [0x6ce270], x/y/words at +0xc..+0x18, handler kind10_draw_red_rect at +0x1c, then the record joins the control list (char-create-table.md); verified by tools/emu/d2win_progressbar_new.py --mutation-check
 00507ee0	control_destroy_507ee0	FUN_004f9310(ECX) (frontier-ring.md)
-00507ef0	scrollbar_range	Fastcall kind 5: +0x48. Only caller FUN_004fc9b0 (src-frontier.md)
+00507ef0	scrollbar_range	Fastcall ECX a control, answers the dword at +0x48; CMP on the whole kind word at +0, so a kind whose low byte is 5 but is not 5 (0x105) takes the error path; that path runs FUN_00408090(0x4b), FUN_00408a60(&DAT_006cc837, what it returned), then exit(-1) at line 0x4b (never returns in play). Callers 0x4fcbb2 in FUN_004fc9b0 and 0x4fa3aa in FUN_004fa340 (the wheel, d2win-messages.md:214). Verified tools/emu/scrollbar_range.py
 00507f20	scrollbar_set_range	Kind 5: +0x48 = the value (negative as 0); 1 (src-frontier.md)
 00507f60	scrollbar_set_pos	Kind 5: +0x4c = the value, at most the range; 1 (src-frontier.md)
 00507fa0	scrollbar_pos	Kind 5: +0x4c (src-frontier.md)
