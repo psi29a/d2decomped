@@ -13,7 +13,7 @@ Row of `build/gaps/functions.tsv` carrying status `cited` on 2026-12-22
 | Range | Instructions | Meaning |
 |---|---|---|
 | `0x004f2160..0x004f2181` | `ctx = FUN_00620250(unit)`; `FUN_004648f0(unit)` | return `0` if context missing or gate fails |
-| `0x004f2182..0x004f21a1` | `rem = FUN_006444a0(ctx) - 1`; if `rem > 0`: `FUN_00644560(ctx, rem)`, `FUN_004c76d0(unit, 0x64)` | update remaining count and zero-scale speed |
+| `0x004f2182..0x004f21a1` | `rem = FUN_006444a0(ctx) - 1`; if `rem > 0`: `FUN_00644560(ctx, rem)`, `FUN_004c76d0(unit, 0x64)` | update remaining count and scale animation position `+0x44` by 100% (resets position, not animation rate `+0x4c`; oracle checks the `FUN_004c76d0` call) |
 | `0x004f21a2..0x004f21ab` | `mov eax, 1; ret 4` | return `1` |
 
 ## Verification
