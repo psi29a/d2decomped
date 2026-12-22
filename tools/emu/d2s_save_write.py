@@ -44,6 +44,7 @@ import emu
 SHA256 = "631066c1649c4ea9ffe48bf97e24c00bca1f7a6759c21150f1a79982589adaaf"
 FUNC = 0x569AD0
 STACK_ALLOC = 0x6831B0          # the frame's page allocator; its answer is unused
+STACK_ALLOC_SIZE = 0x801C       # the frame size the entry asks it to reserve
 COOKIE_CHECK = 0x681A48         # compares the scrambled cookie, leaves EAX as it was
 SAVE_CHECKSUM = 0x411130        # save_checksum(base, size): stdcall, ret 8
 
@@ -114,7 +115,7 @@ class Rig:
         for label, addr, words in WRITERS:
             self.machine.hook(addr, lambda e, l=label, w=words: self._writer(e, l, w), words)
         self.machine.hook(SAVE_CHECKSUM, self._checksum, 2)
-        self.machine.hook(STACK_ALLOC, self._alloc, 0)
+        self.machine.hook(STACK_ALLOC, self._alloc, -(STACK_ALLOC_SIZE // 4))
         self.machine.hook(COOKIE_CHECK, self._cookie, 0)
 
     def _occ(self, label):
@@ -136,7 +137,10 @@ class Rig:
         return pick(self.script.get("ck", ()), self._occ("save_checksum"))
 
     def _alloc(self, e):
-        self.trace.append(("stack_alloc", (e.mu.reg_read(UC_X86_REG_EAX),)))
+        size = e.mu.reg_read(UC_X86_REG_EAX)
+        if size != STACK_ALLOC_SIZE:
+            raise SystemExit(f"stack allocator asked for {size:#x}")
+        self.trace.append(("stack_alloc", (size,)))
         return 0
 
     def _cookie(self, e):
