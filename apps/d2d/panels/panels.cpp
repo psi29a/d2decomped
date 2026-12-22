@@ -867,6 +867,7 @@ void draw_belt(std::vector<std::uint8_t>& framebuffer, const Scene& scene, const
     }
 }
 
+// The level type is the LevelDefs row's +0x34 (FUN_00642750), as FUN_00457cf0 reads it.
 int automap_cel(const Scene& scene, const Level& level, int orientation, int main, int sub, d2d::rules::Rng& seed) {
     const auto key = [](const Scene::AutomapRule& rule) { return std::pair(rule.level_type, rule.orientation); };
     for (const auto& rule : std::ranges::equal_range(scene.automap_rules, std::pair(level.type, orientation), {}, key)) {

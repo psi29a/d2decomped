@@ -281,3 +281,31 @@ Not checked: the transform-state branch of `FUN_0046da60` / `FUN_0046d9f0` (unit
 callees each that need a live unit, room and renderer state; the port is
 exercised by the d2d game tests, not by an oracle). Static notes for the rows
 not named in the table above come from the decompile only.
+
+## Which of these d2d does
+
+d2d's Scene loads a composite's or NPC's COF and pieces the first time it's
+used (drawn, or a LAN joiner's mode check) and keeps them in maps (`Scene::composites`, `Scene::npc_anims`,
+`apps/d2d/scene.hpp`), and a unit's motion lives on the unit itself
+(`rules::motion_draw`). So the cache, the per-unit record and COF list, the
+layer flags and the preloading are plumbing d2d replaces (replaced.tsv):
+
+- the COF caches and bundles: `FUN_0046dcc0`, `FUN_0046ddf0`, `FUN_0046e740`,
+  `FUN_0046f310`, `FUN_0046f980`, `FUN_0046f990`, `FUN_0046f9a0`,
+  `FUN_00470200`, `FUN_00470290`, `FUN_004da790`;
+- the unit's graphics record and its COF list: `FUN_0046ebb0`,
+  `FUN_0046ec10`, `FUN_0046eb70`, `FUN_0046e570`, `FUN_0046e5a0`,
+  `FUN_0046e610`, `FUN_0046e690`, `FUN_0046ec80`, `FUN_0046ece0`,
+  `FUN_0046f060`, `FUN_0046f070`;
+- the loads behind the layer flags: `FUN_0046e8d0`, `FUN_0046e980`,
+  `FUN_0046eac0`, `FUN_0046f000`, `FUN_0046f020`, `FUN_0046f280`,
+  `FUN_0046f650`, `FUN_0046f9e0`, `FUN_0046fa80`, `FUN_004db1a0`,
+  `FUN_004db1c0`;
+- the preloading: `FUN_0046f870`, `FUN_0046f9d0`, `FUN_0046fb60`,
+  `FUN_0046fda0`, `FUN_0046feb0`, `FUN_0046ff50`, `FUN_00470070`,
+  `FUN_00470350`, `FUN_00470b70`.
+
+The rest of this page (the overlays, the tints, the COF box, the cel
+request and its pieces, the motion record's getters) stays counted: what
+they decide is drawing d2d does, but no d2d code has been compared with
+them yet.
