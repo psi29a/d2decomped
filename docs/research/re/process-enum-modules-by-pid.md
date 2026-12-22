@@ -6,7 +6,7 @@ Row of `build/gaps/functions.tsv` carrying status `cited` on 2026-12-22
 
 | Address | Name | Reading | d2d |
 |---|---|---|---|
-| `FUN_00407a20` | `process_enum_modules_by_pid` | 81 bytes (`0x00407a20..0x00407a70`), custom `uint8_t(ECX=pid, EDX=out_buf, stack0=size)`, `RET 4`. Calls `OpenProcess(0x410, 0, pid)`; if non-null, calls PSAPI thunk `FUN_006b13c2(h, 0, out_buf, size)`. Calls `CloseHandle(h)` on all paths (including null) and returns `1` iff both succeed, else `0`. Verified by `tools/emu/process_enum_modules_by_pid.py --mutation-check` | not ported |
+| `FUN_00407a20` | `process_enum_modules_by_pid` | 81 bytes (`0x00407a20..0x00407a70`), custom `uint8_t(ECX=pid, EDX=out_buf, stack0=size)`, `RET 4`. Calls `OpenProcess(0x410, 0, pid)`; if non-null, calls PSAPI thunk `FUN_006b13c2(h, 0, out_buf, size)`. Calls `CloseHandle(h)` on both success and failure paths (including null) and returns `1` iff both succeed, else `0`. Verified by `tools/emu/process_enum_modules_by_pid.py --mutation-check` | not ported |
 
 ## `FUN_00407a20` (`process_enum_modules_by_pid`)
 

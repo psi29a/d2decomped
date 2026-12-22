@@ -12,7 +12,7 @@ Row of `build/gaps/functions.tsv` carrying status `cited` on 2026-12-22
 
 | Range | Instructions | Meaning |
 |---|---|---|
-| `0x00437b90..0x00437bd0` | iterate `DAT_00779de8`, free `[esi+4]` and `esi` | free all list nodes and payloads |
+| `0x00437b90..0x00437bd0` | iterate `DAT_00779de8`, free `[esi+4]` and `esi` | free each list node and payload |
 | `0x00437bd1..0x00437be0` | `mov [0x779de8], 0; jmp 0x430a20` | clear head pointer and tail-call cleanup |
 
 ## Verification

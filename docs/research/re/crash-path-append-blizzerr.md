@@ -13,7 +13,7 @@ Row of `build/gaps/functions.tsv` carrying status `cited` on 2026-12-22
 
 | Range | Instructions | Meaning |
 |---|---|---|
-| `0x004040b0..0x004040d0` | `strlen(edx)`; if `len == 0x400` return `0` | compute length and guard full buffer |
+| `0x004040b0..0x004040d0` | `strlen(edx)`; if `len == 0x400` return `0` | compute length and guard buffer capacity |
 | `0x004040d1..0x004040e4` | append `'\\'` when non-empty and no trailing slash | ensure trailing separator |
 | `0x004040e5..0x004040ff` | `call 0x404110; cmp eax, 0x400; sbb/neg; ret` | append `BlizzardError` and return `eax < 0x400` |
 

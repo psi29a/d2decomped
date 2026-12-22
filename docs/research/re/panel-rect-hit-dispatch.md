@@ -6,7 +6,7 @@ Row of `build/gaps/functions.tsv` carrying status `cited` on 2026-12-22
 
 | Address | Name | Reading | d2d |
 |---|---|---|---|
-| `FUN_00489060` | `panel_rect_hit_dispatch` | 78 bytes (`0x00489060..0x004890ad`), stdcall (`[ebp+8] = msg`, `ret 4`). Reads `x = u16([msg+0xc])` and `y = u16([msg+0xe])`, always stores them to `DAT_007bca4c` and `DAT_007bcbd8`, and tests signed `DAT_007bcaa0 <= x < DAT_007bcaa4` and `DAT_007bcaa8 <= y <= DAT_007bcaac`. If inside, calls `FUN_004873a0(msg)` and returns `1`; otherwise returns `0`. Verified by `tools/emu/panel_rect_hit_dispatch.py --mutation-check` | not ported |
+| `FUN_00489060` | `panel_rect_hit_dispatch` | 78 bytes (`0x00489060..0x004890ad`), stdcall (`[ebp+8] = msg`, `ret 4`). Reads `x = u16([msg+0xc])` and `y = u16([msg+0xe])`, stores them to `DAT_007bca4c` and `DAT_007bcbd8` before testing, and tests signed `DAT_007bcaa0 <= x < DAT_007bcaa4` and `DAT_007bcaa8 <= y <= DAT_007bcaac`. If inside, calls `FUN_004873a0(msg)` and returns `1`; otherwise returns `0`. Verified by `tools/emu/panel_rect_hit_dispatch.py --mutation-check` | not ported |
 
 ## `FUN_00489060` (`panel_rect_hit_dispatch`)
 

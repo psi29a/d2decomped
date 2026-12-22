@@ -12,7 +12,7 @@ Row of `build/gaps/functions.tsv` carrying status `cited` on 2026-12-22
 
 | Range | Instructions | Meaning |
 |---|---|---|
-| `0x0043e9d0..0x0043e9f7` | `cmp [0x77bbe8], 0x20; jl ok` else log `0x1475` & `exit(-1)` | fatal error when all 32 slots are full |
+| `0x0043e9d0..0x0043e9f7` | `cmp [0x77bbe8], 0x20; jl ok` else log `0x1475` & `exit(-1)` | fatal error when the 32 slots reach capacity |
 | `0x0043e9f8..0x0043ea08` | `eax = 0x70ce50 + eax * 0x30; push eax; call 0x4f93c0` | create control from descriptor table |
 | `0x0043ea09..0x0043ea1f` | store at `[0x77ada8 + ecx*4]`, increment `[0x77bbe8]`, `ret` | append control handle |
 
