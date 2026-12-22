@@ -1720,6 +1720,7 @@ address	name	evidence
 004fbee0	text_fit_chars	EBX wide text, width: the characters that fit before FUN_005017d0's width reaches it; the text cut there; that count. Only caller FUN_004fbf30 (src-frontier.md)
 004fc3f0	textbox_list_key	D2WinTextBox.cpp; the key handler of the text box FUN_004fc7a0 builds (frontend-text-box.md) (frontier-ring.md)
 004fc5e0	textlist_set_scroll_range	Fastcall (kind-4 control, range value; no stack words): null → line 0x582, kind ≠ 4 → line 0x583, both internal error then exit(-1); a valid list tail-jumps to scrollbar_set_range with the child pointer at +0x90 and EDX untouched. Caller FUN_0043ae30 from the char-select scrolling path (textlist-set-scroll-range.md)
+004fc620	widget_scrollbar_pos	Validate type-4 widget and tail-call scrollbar_pos([ecx+0x90]); fatal on null/wrong type (widget-scrollbar-pos.md)
 004fc6a0	textlist_clear	Fastcall kind 4: FUN_00507fd0. Only caller FUN_0043ae30 (src-frontier.md)
 004fc6e0	textbox_scrollbar_callback	Fastcall ECX a control, EDX the callback: asserts the control (line 0x5aa) and its kind 4 (0x5ab), then tail-jumps to scrollbar_set_5c with ECX = the control's scrollbar +0x90 and EDX unchanged, so the callback lands in the bar's +0x5c. Only caller FUN_0043ae30 at 0x43af40, which passes 0x439df0 (textbox-scrollbar-callback.md)
 004fc960	textbox_destroy	D2WinTextBox.cpp: asserts a control (line 0xcb) of type 4 (0xcc); destroys its scrollbar +0x90 when set (FUN_00507ee0), FUN_004fb6a0, then FUN_004f9310 (frontier-ring.md)
