@@ -10,7 +10,7 @@ the game pointer at [EBP+8] and three output pointers at [EBP+0xc], [EBP+0x10]
 and [EBP+0x14]; the game pointer moves into ECX and goes to `FUN_0061aa60`,
 which answers the environment record at game +4 on a bare `RET` (lighting.md
 "Environment accessors"), and three dwords of that answer are stored through the
-three pointers: +0 the phase type, +8 the time in frames, +0x30 the eclipse.
+three pointers: +0 the phase index, +8 the time in frames, +0x30 the eclipse.
 The callee's own null arm (a fatal at line 0x547 through `FUN_00408090`,
 `FUN_00408a60` and `FUN_00681e09`) is out of reach here because the entry passes
 whatever word it was handed, so the oracle hooks the callee and checks the word
@@ -20,7 +20,7 @@ the entry hands over.
     0061c331  MOV EBP,ESP
     0061c333  MOV ECX,dword ptr [EBP + 0x8]   ; the game pointer becomes ECX
     0061c336  CALL 0x0061aa60                 ; the environment record
-    0061c33b  MOV ECX,dword ptr [EAX]         ; the phase's type
+    0061c33b  MOV ECX,dword ptr [EAX]         ; the phase index
     0061c33d  MOV EDX,dword ptr [EBP + 0xc]   ; the first output pointer
     0061c340  MOV dword ptr [EDX],ECX
     0061c342  MOV ECX,dword ptr [EAX + 0x8]   ; the time, in frames
@@ -37,7 +37,7 @@ The two callers both build an S->C `[53]` packet out of the three words:
 pointer at an object's +0xbc and sends the packet from 0x52d800, and
 `FUN_0053abe0` (net-join.md's join path) reads `game + 0xbc + act * 4` and sends
 it from 0x53ac4f; `scmd_copy_10` (`FUN_0053c900`) copies the ten bytes. The
-packet's first byte is the low byte of the phase type, so the three words are
+packet's first byte is the low byte of the phase index, so the three words are
 the act's time-of-day state. Re-check with
 
     tools/ghidra/project D2Decomp -process game.exe -noanalysis -readOnly \
