@@ -45,7 +45,7 @@ object hash lists.
     0061c131  MOV EAX,dword ptr [ESI + 0x8]  ; the time
     0061c134  CDQ
     0061c135  IDIV ECX                       ; signed time / scale
-    0061c137  MOV dword ptr [EDI],EAX        ; the quotient is the phase's type
+    0061c137  MOV dword ptr [EDI],EAX        ; time / scale: an angle, not the phase type
     0061c139  MOV EAX,dword ptr [ESI + 0x4]  ; the answer is the type at +4
     0061c13c  POP EDI
     0061c13d  POP ESI
@@ -58,11 +58,11 @@ object hash lists.
     0061c14d  POP EBP
     0061c14e  RET 0x8
 
-So the second word is an output slot holding the phase's type, the answer in
-EAX is the environment's +4, and the quotient of the time by the scale is what
-gets stored. The 12-byte keyframe entries of lighting.md hold {start degree,
-type, RGB}, and `FUN_0061c180` writes the type into +4 from the entry the phase
-selects; the quotient here is the same quantity derived from the time instead.
+So the second word is an output slot holding the angle (time / scale), the
+answer in EAX is the environment's +4 phase type, and the quotient is what gets
+stored. The 12-byte keyframe entries of lighting.md hold {start degree, type,
+RGB}, and `FUN_0061c180` writes the type into +4 from the entry the phase
+selects; the slot here receives the angle derived from the time instead.
 
 The oracle hooks `FUN_0061aa60`, which takes no stack word, and answers a
 random environment per case. Each case calls the entry with a game word, a
@@ -144,13 +144,14 @@ def signed(value):
 
 
 def idiv(dividend, divisor):
-    """x86 IDIV: the quotient truncated toward zero and the remainder with the
-    sign of the dividend, both as the words the machine keeps. A quotient that
-    does not fit a dword takes the #DE."""
+    """x86 IDIV: the signed quotient truncated toward zero (left unmasked so the
+    signed-range check can see a #DE) and the remainder with the sign of the
+    dividend as the word the machine keeps. A quotient that does not fit a
+    dword takes the #DE."""
     quotient = abs(dividend) // abs(divisor)
     if (dividend < 0) != (divisor < 0):
         quotient = -quotient
-    return quotient & MASK, (dividend - quotient * divisor) & MASK
+    return quotient, (dividend - quotient * divisor) & MASK
 
 
 def incoming_of(seed):
@@ -280,8 +281,8 @@ class Rig:
 
 def model(case, mutation=None):
     """What the entry should do, from the disassembly and the case inputs only:
-    the environment it asks for, the quotient it stores at environment +0, the
-    type at +4 it answers with, and the frame it leaves."""
+    the environment it asks for, the quotient it stores in the slot, the type
+    at +4 it answers with, and the frame it leaves."""
     (game, slot, time, scale, phase_type, incoming, seed) = case
     image = bytearray(env_image(time, scale, phase_type, seed))
 
@@ -297,14 +298,14 @@ def model(case, mutation=None):
         asked = (game + 4) & MASK
     calls = [("accessor", asked)]
 
-    # The environment the lookup answers is the block the case filled; a null
-    # answer is what the mutation stands in for.
+    # The environment the lookup answers is the block the case filled; the
+    # env_is_null mutation models a null accessor answer while the real run
+    # still receives the environment.
     present = not mutation == "env_is_null"
 
     # A time over a scale whose quotient leaves the signed dword range takes the
     # #DE at 0x61c135, before any store and before the answer: the entry stops
-    # there with the frame half built. Only the real environment reaches it, so
-    # a mutation that stands in a null environment keeps the run whole.
+    # there with the frame half built. A null accessor answer skips the divide.
     time_signed, scale_signed = signed(field(TIME)), signed(field(SCALE))
     overflows = (present and bool(slot) and scale_signed
                  and not -0x80000000 <= idiv(time_signed, scale_signed)[0] < 0x80000000)
@@ -332,7 +333,7 @@ def model(case, mutation=None):
                 "esp": FRAME_BASE + 0x04, "eip": DIVIDE_AT, **stopped}
 
     # With an environment and a slot, the entry divides the time at +8 by the
-    # scale at +0x28 and stores the quotient at +0; a zero scale stores 0.
+    # scale at +0x28 and stores the quotient in the slot; a zero scale stores 0.
     quotient, remainder = idiv(time_signed, scale_signed) if scale_signed else (0, 0)
     if mutation == "quotient_uses_unsigned_time":
         quotient, remainder = idiv(field(TIME), scale_signed) if scale_signed else (0, 0)
@@ -472,7 +473,7 @@ def check(exe, seed, count, mutation=None):
     cases.extend(random_case(rng) for _ in range(max(0, count - len(cases))))
     seen = faults = 0
     for number, case in enumerate(cases):
-        got = rig.run(case, 0 if mutation == "env_is_null" else None)
+        got = rig.run(case)
         want = model(case, mutation)
         if want is None:
             continue
