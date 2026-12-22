@@ -4172,3 +4172,4 @@ address	name	evidence
 006c9aff	byte_find_char	fastcall (ECX body, DL byte): the pointer of the last byte equal to DL, 0 when there is none and for DL 0; no xref
 006ca700	log_lock_init	The log lock 0x75e838 and an atexit. Callers FUN_00681c95, FUN_006ca740 (unnamed-frontier.md)
 004cc950	missile_progress_frame	Maps signed progress in EAX and record+0x96 signed int16 limit in ECX to a 1..12 frame index (plain RET, 72 bytes, no calls; collision.md batch 9). Verified by tools/emu/missile_progress_frame.py --mutation-check (missile-progress-frame.md)
+00449d10	mcp_set_realm_strings	Copies two NUL-terminated strings ([EBP+0xc] to 0x799294, [EBP+0x10] to 0x798f60) and stores [EBP+0x8] into DAT_00798f58 (stdcall RET 0xc, 62 bytes, no calls; mcp-connect.md). Verified by tools/emu/mcp_set_realm_strings.py --mutation-check (mcp-set-realm-strings.md)
