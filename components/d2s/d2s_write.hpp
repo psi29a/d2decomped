@@ -312,7 +312,8 @@ inline std::vector<std::byte> write_save(std::span<const std::byte> original, co
     bytes.push_back(std::byte{ 'i' }); bytes.push_back(std::byte{ 'f' });
     for (const auto skill_level : stats.skills) bytes.push_back(std::byte(std::min<int>(skill_level, item_tables.max_level)));
 
-    // The player's items.
+    // The player's items (FUN_005697b0 -> FUN_00531bb0; its trade-backup
+    // branch, FUN_005675e0, has no counterpart: d2d has no trade).
     bytes.push_back(std::byte{ 'J' }); bytes.push_back(std::byte{ 'M' });
     bytes.push_back(std::byte(items.size() & 0xff)); bytes.push_back(std::byte(items.size() >> 8));
     detail::BitWriter item_writer;
