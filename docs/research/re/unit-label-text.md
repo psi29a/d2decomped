@@ -24,7 +24,7 @@ cd tools/emu
 
 | Address | Name | Reading | d2d |
 |---|---|---|---|
-| `FUN_00464a60` | `unit_label_text` | Fastcall ECX a client unit, plain RET: null reports line 0x99d and exits −1; kinds {0,3,5} and anything above 5 return 0; kind 1 keeps `FUN_00463810`'s answer when wide_length of it is nonzero else the MonStats row ([unit+4]) name at +6 through `FUN_00524a30`; kind 2 resolves a room warp name (flag +0x1b8 with mode 2, tile-link probes over the room and its near rooms), else an Objects.txt text id 0x2a39 + a byte of the data block (`FUN_00621b00` gate), else the tail switch on the mode word {0: 0xc99, 4/5: 0xc9c, 6: 0xc9d} or string 0xcbe / the record's own name pointer (record +0x40); kind 4 resolves the Items row word +0xf4 | cited by automap.md and cursor-units.md for its uses; this oracle pins the behaviour itself |
+| `FUN_00464a60` | `unit_label_text` | Fastcall ECX a client unit, plain RET: null reports line 0x99d and exits −1; kinds {0,3,5} and anything above 5 return 0; kind 1 keeps `FUN_00463810`'s answer when wide_length of it is nonzero else the MonStats row ([unit+4]) name at +6 through `FUN_00524a30`; kind 2 resolves a room warp name (flag +0x1b8 with mode 2, tile-link probes over the room and its near rooms), else flag byte +0x13a selects the fixed mode text {0: 0xc99, 4/5: 0xc9c, 6: 0xc9d}, default 0xc9b, else the Objects.txt text id 0x2a39 + byte B+4 through `FUN_00621b00`, else string 0xcbe when flag +0x171 and bit 0x80 of B+4 are set, otherwise the record's own name pointer (record +0x40); kind 4 resolves the Items row word +0xf4 | cited by automap.md and cursor-units.md for its uses; this oracle pins the behaviour itself |
 
 ## The disassembly
 
@@ -103,12 +103,12 @@ the interacting NPC's map name among them.
 the event order pins which probe ran when and with which registers: each call
 records its name plus ECX/EDX (or the stack argument), and the scripted answers
 come out of per-case queues. Twenty-one fixed cases cover the error path, the
-five default kinds, both kind-1 branches including the high-half id quirk, the
+default kinds 0, 5 and 7, both kind-1 branches including the high-half id quirk, the
 record-name tail with both flag combinations of +0x171 against bits 0x80 and
 0x40, the Objects.txt text id, the tail switch's five fixed-text cases (modes 0, 3,
 4, 5, 6), the warp path's first
 hit, a near-scan miss that falls to the tail, a self-room skip followed by a far
-hit, the flag without mode 2, and the Items row id. Randomised cases then mix the
+hit, the flag without mode 2, and the Items row id. Randomised cases use kinds 1, 2 and 4, then mix the
 flags, modes, bytes and answer queues. Fourteen planted model bugs — an inverted
 wide test, the wrong MonStats id source, the warp gate ignoring the mode word,
 the self entry probed instead of skipped, a dropped last scan entry, swapped
