@@ -814,6 +814,8 @@ struct World {
     void drop_new_gold();
     void act4_kill(const Fight::Kill& kill, std::uint32_t now_ms);
     void act5_kill(const Fight::Kill& kill, std::uint32_t now_ms);
+    // The acting player's Rite of Passage experience on `difficulty` (0..2), the reward theirs (RiteQuest::reward).
+    void rite_experience(int difficulty, std::uint32_t now_ms);
     // A World tick, after the kills.
     void act1_update();
     void act2_update();

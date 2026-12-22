@@ -187,6 +187,21 @@ auto World::act5_alert(int hc_idx) -> bool {
             || prison.alert(quests(), hc_idx, carries(d2d::rules::PrisonQuest::kPotionCode)) || betrayal.alert(quests(), hc_idx) || rite.alert(quests(), hc_idx) || d2d::rules::EveQuest::alert(quests(), hc_idx);
     }
 
+// The acting player's Rite of Passage experience on `difficulty` (FUN_0058c5c0).
+auto World::rite_experience(int difficulty, std::uint32_t now_ms) -> void {
+    auto& stats = actor->character.stats;
+    const auto clvl = std::size_t(std::max<std::int64_t>(stats.get(d2d::d2s::kLevel), 1));
+    const auto& next = game_data->exp_next;
+    std::int64_t exp = d2d::rules::RiteQuest::kExperience[std::size_t(difficulty)];
+    if (clvl + 1 < next.size()) exp = std::min(exp, next[clvl + 1] - next[clvl]);   // FUN_00611800 rows clvl+1 and clvl
+    else exp = 0;
+    const auto save_class = std::size_t(std::max(actor->character.character_class, 0));
+    const auto before = stats;
+    if (exp > 0 && d2d::rules::gain_exp(stats, exp, next, game_data->class_gains[save_class], game_data->max_level))
+        fight.levelled_up(before, now_ms);
+    d2d::log::info("Rite of Passage: +{} exp", exp);
+}
+
 auto World::act5_kill(const Fight::Kill& kill, std::uint32_t now_ms) -> void {
         if (hosted_quests) return;
         // Shenk the Overseer (superunique 0x2a, bound to 0x1f: FUN_00587330).
@@ -242,17 +257,7 @@ auto World::act5_kill(const Fight::Kill& kill, std::uint32_t now_ms) -> void {
             each_player([&](Player&) {
                 const int diff = std::clamp(actor->character.header.active_difficulty(), 0, 2);
                 auto& stats = actor->character.stats;
-                if (!rite.reward(quests(), level->id == d2d::rules::RiteQuest::kSummit, int(stats.get(d2d::d2s::kLevel)), diff)) return;
-                const auto clvl = std::size_t(std::max<std::int64_t>(stats.get(d2d::d2s::kLevel), 1));
-                const auto& next = game_data->exp_next;
-                std::int64_t exp = d2d::rules::RiteQuest::kExperience[std::size_t(diff)];
-                if (clvl + 1 < next.size()) exp = std::min(exp, next[clvl + 1] - next[clvl]);   // FUN_00611800 rows clvl+1 and clvl
-                else exp = 0;
-                const auto save_class = std::size_t(std::max(actor->character.character_class, 0));
-                const auto before = stats;
-                if (exp > 0 && d2d::rules::gain_exp(stats, exp, next, game_data->class_gains[save_class], game_data->max_level))
-                    fight.levelled_up(before, now_ms);
-                d2d::log::info("Rite of Passage: +{} exp", exp);
+                if (rite.reward(quests(), level->id == d2d::rules::RiteQuest::kSummit, int(stats.get(d2d::d2s::kLevel)), diff)) rite_experience(diff, now_ms);
             });
             // Object 561 where the last fell (FUN_00555230): OperateFn 69, their farewell.
             if (game_data->builder) {
