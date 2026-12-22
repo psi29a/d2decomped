@@ -5,7 +5,7 @@ Row of `build/gaps/functions.tsv` carrying status `cited` on 2026-12-22
 
 | Address | Name | Reading | d2d |
 |---|---|---|---|
-| `FUN_00451000` | `sgamedata_list_new_node_b` | 170 bytes (`0x00451000..0x004510a9`), stdcall `RET 0xc`, one callee (`FUN_00413020`). Identical template instantiation to `FUN_00450420`: allocates `extra + 0x1df4` bytes with tag `".?AUSGAMEDATA@@"` (`0x70f56c`), line `-2`, and `flags | 8`, zeroes `node+4..+0x10` when non-null, unlinks the selected `TSLink` if linked, inserts it at the tail before `list+4`, stores `[list+8] = node`, and returns `node`. Verified by `tools/emu/sgamedata_list_new_node_b.py --mutation-check` | not ported |
+| `FUN_00451000` | `sgamedata_list_new_node_b` | 170 bytes (`0x00451000..0x004510a9`), stdcall `RET 0xc`, one callee (`FUN_00413020`). Identical template instantiation to `FUN_00450420`: allocates `extra + 0x1df4` bytes with tag `".?AUSGAMEDATA@@"` (`0x70f56c`), line `-2`, and `flags \| 8`, zeroes `node+4..+0x10` when non-null, unlinks the selected `TSLink` if linked, inserts it at the tail before `list+4`, stores `[list+8] = node`, and returns `node`. Verified by `tools/emu/sgamedata_list_new_node_b.py --mutation-check` | not ported |
 
 ## `FUN_00451000` (`sgamedata_list_new_node_b`)
 
