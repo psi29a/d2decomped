@@ -2901,6 +2901,7 @@ address	name	evidence
 005b2f70	place_monster_at_unit	Five stack words (unit, class, count, radius, request word) into the 40-byte block FUN_005b2a00 reads; spot from the static path for types 2/4/5, else path_get_x/y (monsters.md "Placing a pack at a unit")
 005b30e0	quest_callback_pack	pack registers and seven stack arguments into callback record for FUN_005b2a00
 005b3570	spawn_random_monster	Caller is the message-39 handler FUN_005ac1d0; fastcall ECX unit EDX room with two stack words (ret 8), level record from FUN_0061a1b0/FUN_0061db70, one seed_rand_below draw picks the entry slot and mode bit 0 against [0x6ce268] selects it for FUN_005b2a00 (spawn-random-monster.md); tools/emu/spawn_random_monster.py
+005b36d0	a4q1_tyrael_intro_trigger	Act 4 Q1 Tyrael intro scroll trigger (102B, __fastcall ECX=quest, EDX=ev, RET): for NPC class 0x16f, fetches player_data([ev+0xc]), tests quest bit (0x18, 0) for difficulty [game+0x6d] via FUN_0065c310, and when 0 invokes FUN_00543790(quest, [ev+0x14], npc?npc[+4]:-1, 0) (a4q1-tyrael-intro-trigger.md)
 005b3750	act4_opening_alert	NPC 0x16f and word 0x18 bit 0 gate the low-byte result
 005b43f0	izual_search_gate	quest 0x16 data gate and player iteration
 005b4da0	diablo_act4_share_gate	quest bit, room and act gate player share callback
