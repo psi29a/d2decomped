@@ -3991,7 +3991,10 @@ callbacks" in `missiles.md`).
   DX; JL`, so a value 0x8000 or more counts as negative), a second id is
   chosen: the signed word `+0x30` greater than `+0x2e` gives
   `FUN_004cc790(ECX unit+0x20, EDX lo, stack hi)` (an inclusive roll on the
-  unit's own seed, the one `monsters.md` names for PartyMin..Max); otherwise
+  unit's own seed, the one `monsters.md` names for PartyMin..Max: equal or
+  crossed ends answer lo with no draw, and the span it asks `FUN_0045c3e0`
+  for is hi - lo + 1 in dwords, so the whole signed range asks for n = 0;
+`tools/emu/seed_range_roll.py` runs both branches); otherwise
   the id is `+0x2e` itself. It is made the same way (stack 0, 0, skill,
   level) and, if made, `FUN_00464810` (sets the dead flag, `units.md`) is
   called on it at once, so the second missile is a one-frame visual.
