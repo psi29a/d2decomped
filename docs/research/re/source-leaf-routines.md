@@ -66,6 +66,7 @@ Cleanup excludes the return address. Sizes and cleanup are in bytes.
 | `FUN_0044c930` | `select_70ef0c_entry.py` | 19 | 0 | call `00460550` | Publish ECX and its indexed dword from 0x70ef0c. |
 | `FUN_0044ce40` | `set_dword_7a04fc.py` | 7 | 0 | call `004c6680` | Store ECX at 0x7a04fc. |
 | `FUN_0044ce50` | `read_dword_7a04fc.py` | 6 | 0 | call `004d9fc0` | Return the dword at 0x7a04fc. |
+| `FUN_0044ce60` | `read_dword_7a04a4.py` | 6 | 0 | calls `00477980`, `004804e0` | Return the dword at 0x7a04a4, the ping the debug overlay prints. |
 | `FUN_0044ce70` | `read_dword_7a04d0.py` | 6 | 0 | call `00477dd0` | Return the dword at 0x7a04d0. |
 | `FUN_0044d510` | `set_dword_7a062c.py` | 11 | 0 | call `00482ef0` | Store 1 at 0x7a062c. |
 | `FUN_0044d530` | `set_dword_7a0628.py` | 7 | 0 | call `00482ef0` | Store ECX at 0x7a0628. |

@@ -546,6 +546,7 @@ address	name	evidence
 0044cd70	ping_throttle	No args, plain RET: now = GetTickCount ([0x6cc260]); while DAT_0x7a049c (unsigned) is at or above now nothing runs; past it the C->S ping FUN_00477dd0 runs, DAT_0x7a04a0 := now, DAT_0x7a049c := now + 5000, and EAX is the record at [0x7a0438] (net-join.md:411). Caller FUN_004565e0 (0x456600). Verified ping_throttle.py. Measured 2026-12-16. (net-join.md)
 0044ce40	set_dword_7a04fc	Store ECX at 0x7a04fc (source-leaf-routines.md)
 0044ce50	read_dword_7a04fc	Return the dword at 0x7a04fc (source-leaf-routines.md)
+0044ce60	read_dword_7a04a4	Return the dword at 0x7a04a4 (source-leaf-routines.md)
 0044ce70	read_dword_7a04d0	Return the dword at 0x7a04d0 (source-leaf-routines.md)
 0044ce90	keyconfig_stand_still_held	No args, two passes over action 0x24 (Stand Still), slot 1 then slot 0: FUN_00469d90 reports a key, FUN_00469aa0 gives it unless 0xffff, GetAsyncKeyState (pointer 0x6cc460) bit 15 is the held bit. DAT_007a0664 := 1 on a held first key, else the second pass's verdict, else 0. Caller FUN_0044efa0 (net-join.md)
 0044d100	beta_screens_step	Game.cpp; installed by FUN_0044f360 (leaving the game) (frontier-ring.md)
