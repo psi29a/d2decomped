@@ -36,9 +36,10 @@ rule and adds a clip limit; this one has none.
    (minipanel-anchor-draw.md) — receives (&block, x, y, -1, 5, 0). After the
    call x gains byte `+3` of the record: the glyph advance. Units of 0x100 and
    above take the same path straight through a `JNC`.
-4. A line break (unit 0xa) draws nothing: h is byte `+0xa` of the font record
-   at `DAT_0x841db0 + current_font*0x14` (the current font id from
-   `DAT_0x72dffc`, reloaded at each loop head), y steps by -15h/10 through an
+4. A line break (unit 0xa) draws nothing: the table entry at
+   `DAT_0x841db0 + current_font*0x14` holds a pointer to the font record, and h
+   is byte `+0xa` of that record (the current font id from `DAT_0x72dffc`,
+   reloaded at each loop head), y steps by -15h/10 through an
    `IMUL 0x66666667` / `SAR 2` / sign-correction chain (measured: h=0x40 steps
    y by -96; the chain is truncation toward zero of -1.5h), and x returns to
    its entry value before one word is consumed.
