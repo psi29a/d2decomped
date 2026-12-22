@@ -7,9 +7,9 @@ and `docs/research/re/ui-sounds-shutdown.md`).
 
 | Address | Name | Reading | d2d |
 |---|---|---|---|
-| `FUN_00515020` | `ui_sounds_fade_all` | 54 bytes (`0x00515020..0x00515055`), no arguments, plain `RET`, two callees (`sample_key_get` at `0x00515710`, `FUN_00515c60`). Returns immediately when `DAT_008817fc == 0`. Otherwise walks the 8 UI sound slots at `0x008817dc..0x008817f8`, calling `sample_key_get(slot)` and, whenever non-zero, `FUN_00515c60(ECX=slot, EDX=0, 0xc8)` to fade the slot over 200 ms. Verified by `tools/emu/ui_sounds_fade_all.py --mutation-check` | not ported |
+| `FUN_00515020` | `ui_sounds_stop_busy` | 54 bytes (`0x00515020..0x00515055`), no arguments, plain `RET`, two callees (`sample_key_get` at `0x00515710`, `FUN_00515c60`). Returns immediately when `DAT_008817fc == 0`. Otherwise walks the 8 UI sound slots at `0x008817dc..0x008817f8`, calling `sample_key_get(slot)` and, whenever non-zero, `FUN_00515c60(ECX=slot, EDX=0, 0xc8)` to fade the slot over 200 ms. Verified by `tools/emu/ui_sounds_fade_all.py --mutation-check` | not ported |
 
-## `FUN_00515020` (`ui_sounds_fade_all`)
+## `FUN_00515020` (`ui_sounds_stop_busy`)
 
 | Range | Instructions | Meaning |
 |---|---|---|
