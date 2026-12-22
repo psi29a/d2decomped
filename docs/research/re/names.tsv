@@ -136,6 +136,7 @@ address	name	evidence
 00418560	sfile_list_unlink_a	66 bytes (0x00418560..0x004185a1), __thiscall (ECX=list, stack node, ret 4): Storm intrusive list unlink for node (or list+4 if null); byte-identical to FUN_0040fc60. Measured 2026-12-22.
 004185f0	sfile_list_unlink_b	66 bytes (0x004185f0..0x00418631), __thiscall (ECX=list, stack node, ret 4): Storm intrusive list unlink for node (or list+4 if null); byte-identical to FUN_0040fc60. Measured 2026-12-22.
 00418660	sfile_list_unlink_c	66 bytes (0x00418660..0x004186a1), __thiscall (ECX=list, stack node, ret 4): Storm intrusive list unlink for node (or list+4 if null); byte-identical to FUN_0040fc60. Measured 2026-12-22.
+00418710	sfile_list_unlink_d	66 bytes (0x00418710..0x00418751), __thiscall (ECX=list, stack node, ret 4): Storm intrusive list unlink for node (or list+4 if null); byte-identical to FUN_0040fc60. Measured 2026-12-22.
 00418940	sfile_list_unlink_all_1	61 bytes, __thiscall(ECX=list) RET: Storm SFile TSList unlink-all loop, unlinks head node while signed [list+8]>0 and zeroes node links; oracle sfile_list_unlink_all_1.py
 00418980	sfile_list_unlink_all_2	61 bytes, __thiscall(ECX=list) RET: Storm SFile TSList unlink-all loop, unlinks head node while signed [list+8]>0 and zeroes node links; oracle sfile_list_unlink_all_2.py
 004189c0	sfile_list_unlink_all_3	61 bytes, __thiscall(ECX=list) RET: Storm SFile TSList unlink-all loop, unlinks head node while signed [list+8]>0 and zeroes node links; oracle sfile_list_unlink_all_3.py
