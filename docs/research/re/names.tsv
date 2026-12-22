@@ -23,6 +23,7 @@ address	name	evidence
 00407050	save_path_resolve	Fastcall: ECX the caller's buffer, EDX its size, plain RET. Reads Diablo II\NewSavePath (FUN_00414e50) into it; a miss with GetLastError 2 falls back to Diablo II\"Save Path" in a 0x104 local, checks it is a directory, and moves it to user_dir_path's folder (FUN_00406de0), re-saving the new folder as NewSavePath when the move answers 2. The tail clears the buffer when GetFileAttributesA fails, refills it from user_dir_path and re-saves it, then ends it with a backslash and makes the chain (FUN_00406a10). 16 callers (save-path-resolve.md)
 00407360	ptr_74d88c_if_set	&DAT_0074d88c when it's nonzero, else 0 (frontier-ring.md)
 00407970	crash_app	Writes 0 to address 0 (XOR EAX,EAX; MOV [EAX],EAX) (frontier-ring.md)
+00407a20	process_enum_modules_by_pid	81 bytes, custom(ECX=pid, EDX=out_buf, stack0=needed, ret 4): OpenProcess(0x410, 0, pid), calls FUN_006b13c2(h, 0, out_buf, needed), CloseHandle(h) on all paths, returns 1 iff both succeed; oracle process_enum_modules_by_pid.py
 00407ff0	crash_handler_active	returns DAT_0074f0c8, set while Fog's crash handler FUN_004082e0 writes Crash.txt (runtime-support.md)
 00408000	error_source_path_strip	Strip cached source-root prefix from ErrorManager.cpp file paths (error-source-path-strip.md)
 00408090	assert_caller_address	4 bytes: returns its own return address (decompile unaff_retaddr); an argument pushed at the call, 0x44 / 199 / 0x261, is not read (runtime-support.md "The internal-error path")
