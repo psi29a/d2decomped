@@ -569,6 +569,7 @@ address	name	evidence
 004512c0	lng_error_text	Callback (code, buffer, size) handed to FUN_005177b2 by lng_dll_load: FUN_0041c430's text, else "Stupid Lng.cpp error." and 0 (net-join.md)
 00451330	lng_dll_load	Loads the language DLL: the registry's Diablo II\LNG File path (re-saved when set), else the one FUN_00414e50 reads back, else D2.LNG; none fails the start (returns 0). Then LoadAcceleratorsA(dll, 100) into ... (game-frontier.md)
 00451450	input_record_push	Record.cpp: with more than 499 records (PTR_DAT_0070f7a0 +8000) it flushes them (FUN_00451400) first; then appends 0x10 bytes: FUN_0044da90() and its three arguments (frontier-ring.md)
+004514b0	input_record_wndproc_filter	79 bytes, __fastcall(msg, wParam, lParam): if DAT_007a2780!=0 and msg in {0x10,0x100..0x102,0x111,0x200..0x202,0x204..0x205}, calls input_record_push(0x451450); oracle input_record_wndproc_filter.py
 00451620	message_record_save	Writes Record.dr1: dword 0x14, then 20 bytes {1, block count, message count (last block's count + 500 per earlier block), client frame FUN_0044da90, FUN_0061aac0(DAT_007a0634)}, then each block's count × 16 bytes. ... (game-frontier.md)
 00451880	message_record_dispatch	ECX record (+0 frame stamp, must equal FUN_0044da90 else line 0x12a; +4 msg, +8 wParam, +0xc lParam): FUN_00420b00 looks up the SMSG/SMSH/SMSI/SMSJ handlers; only caller FUN_004519c0's queue walk (net-join.md "Who calls the shutdown")
 00451910	record_on	Returns DAT_007a277c. Only caller FUN_0044f360 (unnamed-frontier.md)
