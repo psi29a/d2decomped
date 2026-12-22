@@ -4209,3 +4209,4 @@ address	name	evidence
 004794b0	roster_free_all	Frees both global roster linked lists (0x7bb5c0 line 0x14d, 0x7bb5c4 line 0x159), each node's +0x34 chain via FUN_004dc2b0 and +0x38 list at line 0x110 (roster-free-all.md)
 005a7be0	monster_event1_dispatch	Unit event 1 handler (0x6e2494): looks up mode entry via FUN_005a78a0(unit, unit?unit+0x10:0); invokes [entry+8](game, unit) or falls back to monster_skill_reset(game) (monster-event1-dispatch.md)
 0047d920	menu_key_up	Escape-menu Up key: decrements [0x7bc938] with wrap to *[0x7bc93c]-1, skips type -1 and disabled rows ([row+0x110]()==0), plays sound 1, marks msg handled (menu-key-up.md)
+0047d8a0	menu_key_down	Escape-menu Down key: increments [0x7bc938] with wrap to 0 past *[0x7bc93c]-1, skips type -1 and disabled rows ([row+0x110]()==0), plays sound 1, marks msg handled (menu-key-down.md)
