@@ -140,6 +140,23 @@ traced here.
   `LAB_00437a60`, and the end of `FUN_00437b90` (`0x437bdc`), which first
   frees the list `DAT_00779de8`.
 
+Oracle: `tools/emu/realm_list_load.py` (model of `FUN_00434060`). Each
+case seeds the interface word `DAT_0077abf0` (null, or a block whose
+`+0x40` points at a hooked heap stub answering the scripted data
+pointer), the seed for `DAT_007795c0`, the data struct, and decoys for
+the list and count globals; the debug allocator `FUN_0040b380` hands
+out from a 16-byte-aligned bump pool refilled with a no-zero pattern.
+The UI/lifecycle callees (`FUN_0042f6e0`, `FUN_004fa590`,
+`FUN_0042f3f0`, `FUN_00430a20`), the allocator and the assert helpers
+(`FUN_00408090`, `FUN_00408a60`, exit `FUN_00681e09`) are hooked
+recorders; `realm_list_add`, the bounded copy, the zeroing, qsort and
+the comparator run as game.exe's own code. Observables: the logged
+calls, the three globals after the call, the pool image, and whether
+the case returned. 14 fixed cases take the seed and the interface data
+paths, both early returns, the 0x200 assert, empty strings, disagreeing
+name/description order, and a high-byte name; 19 planted model faults,
+caught at `--count 60` and `--count 1`. Trace 2026-12-16.
+
 ## Character creation: a name already taken
 
 `FUN_00431f70` is 1 when a save for the typed name exists:
