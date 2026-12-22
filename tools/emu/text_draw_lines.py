@@ -15,8 +15,8 @@ the cel draw relay FUN_004f6480 with (&record, x, y, -1, 5, 0), where record is
 a zeroed 0x48-byte block holding the glyph's cel word at +0 (the word at +8 of
 the finder's record) and the dword *[DAT_0x841d88] at +0x34. A line break
 consumes no draw: it restores x to its entry value and steps y by -15h/10 where
-h is byte +0xa of the font record at DAT_0x841db0 + current_font*0x14 (the
-register dance with 0x66666667). Each drawn glyph then adds byte +3 of its
+h is byte +0xa of the font record pointed to by the table entry at
+DAT_0x841db0 + current_font*0x14 (the register dance with 0x66666667). Each drawn glyph then adds byte +3 of its
 record to x. A 0xff unit swallows the two words after it without drawing (the
 colour code of src-frontier.md:68; the same rule text_width_widest_line
 documents), which is why every case keeps its colour codes off the last two
@@ -58,7 +58,7 @@ WIDE_LEN = 0x526800                 # counts the words before the first zero wor
 MEMCLR = 0x681EF0                   # the 0x48-byte block fill (hooked: unicorn leaves its REP STOSD unrolled)
 RELAY = 0x4F6480                    # cel draw relay, six stack words, RET 0x18
 FINDER_SLOT = 0x841DA0              # the data word the code calls through
-FONT_TABLE = 0x841DB0               # per-font records, 0x14 bytes each; +0xa the line height
+FONT_TABLE = 0x841DB0               # per-font table entries, 0x14 bytes each, holding font-record pointers; +0xa of the record is the line height
 FONT_ID = 0x72DFFC                  # the current font id
 SRC_PTR = 0x841D88                  # a pointer whose first dword lands at block +0x34
 STUB_CODE = emu.STUB + 0x4100       # past the import-slot region of the stub page
