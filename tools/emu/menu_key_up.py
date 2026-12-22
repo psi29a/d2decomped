@@ -102,12 +102,11 @@ def verify(machine, state, ptrs, case, claim=None):
     machine.w32(COUNT_PTR, count_box)
     machine.w32(ROWS_PTR, rows_base)
     for i, (rtype, pred) in enumerate(rows):
-        base = rows_base + i * ROW_STRIDE
-        machine.w32(base, rtype & 0xFFFFFFFF)
-        cb = 0 if pred is None else (cb_true if pred else cb_false)
-        machine.w32(base + 0x110, cb)
-    machine.w32(msg_ptr + 0x18, 0xDEAD)
-    machine.w32(msg_ptr + 0x1C, 0xBEEF)
+        row = machine.view("menu_row", rows_base + i * ROW_STRIDE)
+        row.type = rtype & 0xFFFFFFFF
+        row.predicate = 0 if pred is None else (cb_true if pred else cb_false)
+    message = machine.view("storm_message", msg_ptr)
+    message.handled, message.result = 0xDEAD, 0xBEEF
     state["sounds"].clear()
     state["dispatches"].clear()
 
@@ -122,7 +121,7 @@ def verify(machine, state, ptrs, case, claim=None):
         diffs.append(f"idx={machine.r32(SEL_IDX)} want {want_idx}")
     if state["sounds"] != [want_snd]:
         diffs.append(f"sounds={state['sounds']} want {[want_snd]}")
-    got_flags = (machine.r32(msg_ptr + 0x18), machine.r32(msg_ptr + 0x1C))
+    got_flags = (message.handled, message.result)
     if got_flags != want_flags:
         diffs.append(f"flags={got_flags} want {want_flags}")
     if state["dispatches"] != [want_msg]:
