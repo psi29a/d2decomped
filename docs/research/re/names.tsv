@@ -1704,6 +1704,7 @@ address	name	evidence
 004fb740	textlist_set_extra	Kind 4: +0xa0, +0xa4 = the two values; 1. Callers FUN_00431c90, FUN_00435580, FUN_004380f0, FUN_00438560 (src-frontier.md)
 004fb910	textbox_line_count_54_get	Validates textbox (non-null 0x23e, type 4 0x23f) and returns [ECX+0x54] (textbox-line-count-54-get.md)
 004fb950	textbox_line_count_58_get	Validates textbox (non-null 0x24a, type 4 0x24b) and returns [ECX+0x58] (textbox-line-count-58-get.md)
+004fb990	textbox_selected_line_get	Validates textbox (non-null 0x256, type 4 0x257) and returns [ECX+0x60] (textbox-selected-line-get.md)
 004fba30	textbox_set_top	kind 4 control ECX, top row index EDX: clamps the top to the +0x54 count, caches the min(top, count) row node behind +0x50/+0x58 (the +0x48 chain walked through +0x1c) and runs scrollbar_set_pos on the +0x90 bar with the clamped value; a null control asserts line 625 and another kind 626. Callers include textbox_list_key FUN_004fc3f0 and d2d_scrollbar_mouse (frontier-ring.md); chatdlg scrolls its boxes with it (chatdlg.md); verified by textbox_set_top.py
 004fbe90	textlist_count	EAX kind 4: the number of lines on its list (+0x50, next +0x1c). Only caller FUN_004fc9b0 (src-frontier.md)
 004fbee0	text_fit_chars	EBX wide text, width: the characters that fit before FUN_005017d0's width reaches it; the text cut there; that count. Only caller FUN_004fbf30 (src-frontier.md)
