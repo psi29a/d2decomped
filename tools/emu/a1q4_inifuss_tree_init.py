@@ -107,16 +107,16 @@ def verify(machine, state, ctx_ptr, quest_ptr, qdata_ptr, obj_ptr, case, claim=N
     game, has_quest, q_active, f50, init_47, init_58, has_obj, obj_mode = case
     mu = machine.mu
     obj = obj_ptr if has_obj else 0
-    machine.w32(ctx_ptr, game)
-    machine.w32(ctx_ptr + 4, obj)
+    ctx = machine.view("init_ctx", ctx_ptr)
+    ctx.game, ctx.obj = game, obj
     mu.mem_write(quest_ptr, b"\x00" * 0x20)
-    mu.mem_write(quest_ptr + 9, bytes([q_active]))
-    machine.w32(quest_ptr + 0x18, qdata_ptr)
+    quest = machine.view("quest_record", quest_ptr)
+    quest.open, quest.data = q_active, qdata_ptr
     mu.mem_write(qdata_ptr, b"\x00" * 0x60)
-    mu.mem_write(qdata_ptr + 0x47, bytes([init_47]))
-    mu.mem_write(qdata_ptr + 0x50, bytes([f50]))
-    machine.w32(qdata_ptr + 0x58, init_58)
-    machine.w32(obj_ptr + 0x10, obj_mode)
+    qdata = machine.view("quest_data", qdata_ptr)
+    qdata.inifuss_known, qdata.inifuss_respawn = init_47, f50
+    qdata.inifuss_mode = init_58
+    machine.view("unit", obj_ptr).mode = obj_mode
 
     state["q_calls"].clear()
     state["modes"].clear()
@@ -128,8 +128,8 @@ def verify(machine, state, ctx_ptr, quest_ptr, qdata_ptr, obj_ptr, case, claim=N
     machine.call(FUNC, ecx=ctx_ptr, limit=CALL_LIMIT)
 
     want_q, want_m, want_47, want_58 = simulate(case, obj_ptr, claim)
-    got_47 = mu.mem_read(qdata_ptr + 0x47, 1)[0]
-    got_58 = machine.r32(qdata_ptr + 0x58)
+    got_47 = machine.view("quest_data", qdata_ptr).inifuss_known
+    got_58 = machine.view("quest_data", qdata_ptr).inifuss_mode
     diffs = []
     if state["q_calls"] != want_q:
         diffs.append(f"q_calls={state['q_calls']} want {want_q}")
