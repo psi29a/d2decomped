@@ -899,17 +899,14 @@ auto Fight::fire(const d2d::rules::Skill& skill, std::uint32_t now_ms, const Cas
                 const std::pair aimed{ int(std::floor(caster.to_x * 5)), int(std::floor(caster.to_y * 5)) };
                 for (const auto& [spot_x, spot_y] : d2d::rules::scatter_targets(caster_seed(caster), from, aimed, count, calc(skill, skill.aurarange, lvl))) {
                     const float to_x = (float(spot_x) + 0.5f) / 5 - caster.x, to_y = (float(spot_y) + 0.5f) / 5 - caster.y;
-                    send(to_x, to_y, land_range(missile_info, to_x, to_y));
+                    auto& web = send(to_x, to_y, range);
+                    if (level) lob(*level, web);
                 }
             }
         } else {
-            send(dx, dy, missile_info.hit_func == 36 ? land_range(missile_info, dx, dy) : range);
+            auto& sent = send(dx, dy, range);
+            if (skill.lob && level) lob(*level, sent);
         }
-    }
-
-auto Fight::land_range(const GameData::MissileInfo& missile_info, float dx, float dy) -> int {
-        const float per_frame = missile_speed(std::max(d2d::rules::missile_velocity(missile_info.vel, missile_info.vel_lev, 1), 1)) * 0.04f;
-        return std::max(int(std::hypot(dx, dy) / per_frame), 1);
     }
 
 // Once a frame for the player's skill missiles (their pSrvDoFunc):
@@ -949,6 +946,8 @@ auto Fight::player_shots(std::uint32_t now_ms) -> void {
         }
     }
 
+// The do table's slot 19 is FUN_005c9640: with a srvmissilea (+0x48) inside Missiles.txt it runs FUN_005c8ca0
+// on that row, else it returns 0 and does nothing (d2d reaches breath_do only through skill_missile's row).
 // Inferno's and Arctic Blast's do (srvdofunc 19, FUN_005c8ca0): a flame of calc1 frames (flags 0x8020) at
 // the target point once the skill entry's +0x18 is set; the first do after a fresh start only sets it. A
 // player's then files the next do a tick on (FUN_00553c70(game, unit, 1): the mode's start, so its end
@@ -1274,7 +1273,8 @@ auto Fight::missile_tick(std::uint32_t now_ms) -> void {
                 auto& thrown = missile.seed.emplace();
                 const auto [throw_x, throw_y] = d2d::rules::volcano_throw(thrown, missile.data, radius);
                 const float offset_x = float(throw_x) / 5, offset_y = float(throw_y) / 5;
-                launch(sub->second, *skill, missile.level, missile.x, missile.y, offset_x, offset_y, land_range(sub->second, offset_x, offset_y), now_ms);
+                auto& rock = launch(sub->second, *skill, missile.level, missile.x, missile.y, offset_x, offset_y, sub->second.range, now_ms);
+                if (level) lob(*level, rock, missile_info.clt_params[4] != 0 ? missile_info.clt_params[4] : kLobHeight);
             }
         }
         merc_blow = casting_merc = false;
@@ -2062,7 +2062,14 @@ auto Fight::burst(Missile& missile, std::uint32_t now_ms, int struck) -> void {
                         bolt.way_x = aim_x; bolt.way_y = aim_y;
                     }
                 break;
-            case 48: if (sub) sub_at(missile.x, missile.y, missile.target_x - missile.x, missile.target_y - missile.y); break;
+            case 48:
+                if (sub) {
+                    auto& boulder = sub_at(missile.x, missile.y, missile.target_x - missile.x, missile.target_y - missile.y);
+                    // The client's hit 53 (FUN_004d0eb0): up over cHitPar3 frames, then cHitPar1 bounces at cHitPar2 % each.
+                    const auto& [bounces, keep, frames] = missile_info.clt_hit_pars;
+                    if (missile_info.clt_hit == 53) boulder.motion.toss = { 0, std::max(frames, 1), 0, false, bounces, keep };
+                }
+                break;
             default: break;
         }
     }

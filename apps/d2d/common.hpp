@@ -12,6 +12,7 @@
 #include <array>
 #include <cmath>
 #include <csignal>
+#include <cstddef>
 #include <cstdint>
 #include <filesystem>
 #include <optional>
@@ -31,16 +32,6 @@ namespace d2d::client {
 // (columns 256/256/256/32, rows 256/256/88).
 constexpr std::uint32_t kScreenWidth = 800;
 constexpr std::uint32_t kScreenHeight = 600;
-// Where the camera point (the player's feet) lands on screen, in y: the
-// camera sits at player - H/2 + 16 (FUN_0045b440) and units are drawn
-// 8 below it (FUN_0045afd0), so H/2 - 8. Floors centre on the view less
-// the 40-pixel panel instead (FUN_0045aea0 -> FUN_00476000, read in
-// FUN_0044c990), H/2 - 20 for the camera's cell corner.
-constexpr int kViewY = int(kScreenHeight) / 2 - 8;
-constexpr int kFloorViewY = (int(kScreenHeight) - 40) / 2;
-
-// The height is always kScreenHeight; a widescreen view is a buffer wider
-// than kScreenWidth, so a framebuffer's stride is read from its size.
 // game.exe's text y (FUN_00502320) is the bottom of the font's glyph cell
 // (font6's cells are 11 tall, the baseline on row 8); Font::draw takes the
 // top. The char panel's rule (draw_char_panel), for every panel's text.
@@ -48,8 +39,13 @@ constexpr int kFloorViewY = (int(kScreenHeight) - 40) / 2;
     return bottom - (font.sheet().frames_per_direction() > 0 ? int(font.sheet().frame(0, 0).height) : font.line_height()) + 1;
 }
 
-inline auto fb_width(const std::vector<std::uint8_t>& framebuffer) -> int {
-    return int(framebuffer.size() / 4 / kScreenHeight);
+// The frame being drawn: kScreenHeight tall on the menus, the in-game screen's height
+// (screen.hpp) in the game. A widescreen view is wider than the screen, so a frame's stride
+// is read from its size.
+inline int g_fb_height = int(kScreenHeight);
+[[nodiscard]] inline int fb_height() { return g_fb_height; }
+[[nodiscard]] inline auto fb_width(const std::vector<std::uint8_t>& framebuffer) -> int {
+    return int(framebuffer.size() / 4 / std::size_t(fb_height()));
 }
 
 // The widest widescreen view (ultra-wide), in logical pixels.

@@ -7,6 +7,7 @@
 #include "input/touch/gestures.hpp"
 #include "input/touch/input.hpp"
 #include "scene.hpp"
+#include "screen.hpp"
 #include "skills/pad.hpp"
 
 #include <fight.hpp>
@@ -241,13 +242,13 @@ void ClientSession::draw_combat_previews(std::vector<std::uint8_t>& framebuffer)
         aim.display();
         const auto& target = aim.preview;
         const int centre_x = marker_width / 2 + int((target.x - cam_x - target.y + cam_y) * kIsoW / 2);
-        const int centre_y = kViewY + int((target.x - cam_x + target.y - cam_y) * kIsoH / 2);
+        const int centre_y = camera_screen_y() + int((target.x - cam_x + target.y - cam_y) * kIsoH / 2);
         for (int y = -9; y <= 9; ++y) for (int x = -9; x <= 9; ++x) {
             const float distance = std::hypot(float(x), float(y));
             const bool mark = target.valid ? std::abs(distance - 7.f) < 1.2f
                                            : (std::abs(x - y) <= 1 || std::abs(x + y) <= 1) && std::abs(x) <= 6 && std::abs(y) <= 6;
             const int pixel_x = centre_x + x, pixel_y = centre_y + y;
-            if (!mark || pixel_x < 0 || pixel_x >= marker_width || pixel_y < 0 || pixel_y >= int(kScreenHeight)) continue;
+            if (!mark || pixel_x < 0 || pixel_x >= marker_width || pixel_y < 0 || pixel_y >= ui_height()) continue;
             auto* pixel = &framebuffer[(std::size_t(pixel_y) * std::size_t(marker_width) + std::size_t(pixel_x)) * 4];
             pixel[0] = target.valid ? 220 : 235; pixel[1] = target.valid ? 205 : 80; pixel[2] = target.valid ? 120 : 80;
         }

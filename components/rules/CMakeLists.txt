@@ -69,6 +69,7 @@ add_library(rules STATIC
     world/click_spot.cpp
     world/clickables.cpp
     world/light.cpp
+    world/motion.cpp
     world/player_relations.cpp
     world/shake.cpp
     world/shrines.cpp

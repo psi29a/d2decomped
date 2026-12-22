@@ -79,6 +79,11 @@ bool throwable(const GameData& game_data, const std::string& code) {
     const auto found = game_data.rules.item_base.find(code);
     return game_data.thrown.contains(code) && found != game_data.rules.item_base.end() && found->second.stackable;
 }
+// ItemTypes row 0x26 (FUN_00629bb0): it lands where it's thrown.
+bool throwing_potion(const GameData& game_data, const std::string& code) {
+    const auto found = game_data.rules.item_info.find(code);
+    return found != game_data.rules.item_info.end() && d2d::rules::type_is(game_data.rules, found->second.type, "tpot");
+}
 // Throw's weapon gate (FUN_00647640, skill 2): the item Throw takes
 // (rules::throw_hand: the first usable weapon in hand, right then left, or
 // when that isn't the wielded one, the other hand's item) is a throwable
