@@ -633,7 +633,7 @@ auto Fight::pets_turn(std::uint32_t now_ms, float elapsed, const Crowd& crowd, b
             if (curse_spent) pet.curse = {};
             if (std::erase_if(pet.buffs, [&](const SelfState& buff) { return now_ms >= buff.until; }) > 0 || curse_spent) pet_buffs(pet);
             pet_speeds(pet);
-            if (!monster.alive() || pet.where != level) continue;
+            if (!monster.alive() || pet.where != level || monster.type < 0 || std::size_t(monster.type) >= game_data->monsters.types.size()) continue;
             unit.turns_on = true;                                        // a monster unit's turn, a step a frame (turn_frame)
             if (!unit.walking) turn_frame(unit);
             const auto& ai_name = game_data->monsters.types[std::size_t(monster.type)].ai_name;
@@ -873,6 +873,7 @@ auto Fight::pets_turn(std::uint32_t now_ms, float elapsed, const Crowd& crowd, b
                 monster.unit.rate_pct = int((std::int64_t(rate) * 100 + speed - 1) / speed) - 100;
                 continue;
             }
+            if (monster.type < 0 || std::size_t(monster.type) >= game_data->monsters.types.size()) continue;
             const auto& ai_name = game_data->monsters.types[std::size_t(monster.type)].ai_name;
             const bool revived = !d2d::rules::traced_pet_ai(ai_name) && ai_name != "NecroPet";
             if (!revived && (monster.mode == "WL" || monster.mode == "RN")) monster.walk_pct = pet_walk_pct(pet, 0);

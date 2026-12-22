@@ -16,6 +16,7 @@ unhooked; only the leaf alignment accessor is hooked:
 """
 import sys
 from dataclasses import dataclass
+from pathlib import Path
 
 import emu
 
@@ -156,8 +157,21 @@ def ref_eval(case: CaseSpec, broken: bool):
     return (0, 1, close_count, owner_closest, worth)
 
 
+def open_emu() -> emu.Emu:
+    """Open Game.exe under emu.data_path(), falling back to /game/Game.exe if present."""
+    root = Path(emu.data_path())
+    for rel in ("bin/game.exe", "Game.exe"):
+        candidate = root / rel
+        if candidate.is_file():
+            return emu.Emu(str(candidate))
+    fallback = Path("/game/Game.exe")
+    if fallback.is_file():
+        return emu.Emu(str(fallback))
+    return emu.Emu()
+
+
 def run_oracle(cases):
-    e = emu.Emu(exe="/game/Game.exe")
+    e = open_emu()
     align_map = {}
     e.hook(0x6259B0, lambda ev: align_map.get(ev.arg(0), 2), 1)
 
