@@ -14,7 +14,7 @@ and `tools/emu/char_select_scrollbar_nudge.py`).
 | Range | Instructions | Meaning |
 |---|---|---|
 | `0x004fc620..0x004fc642` | `test ecx, ecx`; null assert line `0x58c`; `exit(-1)` | null widget guard |
-| `0x004fc643..0x004fc64e` | `cmp dword ptr [ecx], 4`; non-4 assert line `0x58d` | widget type tag check (`4` = scrollbar) |
+| `0x004fc643..0x004fc64e` | `cmp dword ptr [ecx], 4`; non-4 assert line `0x58d` | widget type tag check (`4` = textbox) |
 | `0x004fc64f..0x004fc659` | `mov ecx, [ecx + 0x90]; jmp 0x507fa0` | tail-call `scrollbar_pos` on inner handle |
 
 ## Verification
