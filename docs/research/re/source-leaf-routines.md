@@ -117,6 +117,7 @@ Cleanup excludes the return address. Sizes and cleanup are in bytes.
 | `FUN_004c1e30` | `clear_words_7c78a8.py` | 15 | 0 | call `00461010` | Clear words at 0x7c78a8 and 0x7c78ac. |
 | `FUN_004dcf10` | `clear_sparse_eab0.py` | 24 | 0 | call `00476b10` | Clear four dwords relative to ECX and return zero. |
 | `FUN_004df870` | `read_dword_7c8c78.py` | 6 | 0 | call `00482c20` | Return the dword at 0x7c8c78. |
+| `FUN_004df880` | `sound_enabled_get.py` | 6 | 0 | call `004ca92d` | Same six bytes as `FUN_004df870`: the sound-enabled flag `unit_sound_category_playing` tests first. |
 | `FUN_004e6c50` | `bound_index_a80.py` | 24 | 0 | call `0054e600` | Return index if nonnegative and below count at +0xa80 else minus one. |
 | `FUN_004efc20` | `row_23c_field_332.py` | 43 | 0 | call `004f2b20` | Check signed index and read offset 332 at stride 572 or return zero. |
 | `FUN_004f4110` | `row_23c_field_348.py` | 43 | 0 | call `004f4a30` | Check signed index and read offset 348 at stride 572 or return zero. |
