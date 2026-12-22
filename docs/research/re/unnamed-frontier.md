@@ -73,7 +73,7 @@ A caller list gives the count and the callers d2d ports.
 | `FUN_00452130` | `ui_colours_init` | `FUN_00483960`, `FUN_00499e10`, `FUN_00499e30`, `FUN_004ab2f0`, `FUN_00497250`, `FUN_00497270`, `FUN_004972b0`, `FUN_00497290`. Only caller `FUN_0044e100` | not compared |
 | `FUN_00452170` | `return_arg` | Returns ECX. 6 callers, among them the item text (`FUN_0048c060`, `FUN_0048d1d0`, `FUN_0048dd90`) | no counterpart (identity) |
 | `FUN_00452300` | `chat_strip_token` | A wide string under 500 characters (line 0x37f): each place a string (by id) occurs, removed along with the character after it. Only caller `FUN_0049f490` | not compared |
-| `FUN_00452520` | `hover_line_set` | Fastcall (text, colour): the hover line `0x7a2d30` cleared then copied, `DAT_007a2f30` = colour. Only caller the hover text `FUN_00454ad0` | not compared |
+| `FUN_00452520` | `hover_line_set` | Fastcall (text ECX, colour EDX): `FUN_005267e0` (wide_copy) copies the text into the hover line `0x7a2d30`, then `DAT_007a2f30` = colour. A null text stores one zero unit at `0x7a2d30` and leaves the colour alone, and EAX comes back as wide_copy's destination, so it answers `0x7a2d30` with a text. Callers the hover text `FUN_00454ad0`: 0x454e5d passes a stack buffer and 0x454e8b what `FUN_00524a30` answered for the string id, which is why the null path is reachable. `tools/emu/hover_line_set.py` runs it with wide_copy for real | not compared |
 | `FUN_0045afa0` | `get_7a520c` | Returns `DAT_007a520c`. Only caller `FUN_00459700` | not compared |
 | `FUN_0045afb0` | `get_7a5208` | Returns `DAT_007a5208`. Only caller `FUN_00459700` | not compared |
 | `FUN_00466ff0` | `clear_7a6a98` | `DAT_007a6a98` = 0. 5 callers, among them `FUN_0044c180` | not compared |
