@@ -106,17 +106,16 @@ def verify(machine, state, ptrs, case, claim=None):
     game, has_quest, q_active, has_obj, obj_uid, flag_a4, init_f8, tick = case
     mu = machine.mu
     obj = obj_ptr if has_obj else 0
-    machine.w32(ctx_ptr, game)
-    machine.w32(ctx_ptr + 4, obj)
+    ctx = machine.view("init_ctx", ctx_ptr)
+    ctx.game, ctx.obj = game, obj
     mu.mem_write(quest_ptr, b"\x00" * 0x20)
-    machine.w32(quest_ptr + 4, qgame_ptr)
-    mu.mem_write(quest_ptr + 9, bytes([q_active]))
-    machine.w32(quest_ptr + 0x18, qdata_ptr)
+    quest = machine.view("quest_record", quest_ptr)
+    quest.game, quest.open, quest.data = qgame_ptr, q_active, qdata_ptr
     mu.mem_write(qdata_ptr, b"\x00" * 0x100)
-    mu.mem_write(qdata_ptr + 0xA4, bytes([flag_a4]))
-    machine.w32(qdata_ptr + 0xF8, init_f8)
-    machine.w32(qgame_ptr + 0xA8, tick)
-    machine.w32(obj_ptr + 0xC, obj_uid)
+    qdata = machine.view("quest_data", qdata_ptr)
+    qdata.drehya_spawn_flag, qdata.drehya_obj_id = flag_a4, init_f8
+    machine.view("game", qgame_ptr).frame = tick
+    machine.view("unit", obj_ptr).id = obj_uid
 
     state["q_calls"].clear()
     state["evs"].clear()
@@ -128,7 +127,7 @@ def verify(machine, state, ptrs, case, claim=None):
     machine.call(FUNC, ecx=ctx_ptr, limit=CALL_LIMIT)
 
     want_q, want_ev, want_f8 = simulate(case, obj_ptr, qgame_ptr, claim)
-    got_f8 = machine.r32(qdata_ptr + 0xF8)
+    got_f8 = machine.view("quest_data", qdata_ptr).drehya_obj_id
     diffs = []
     if state["q_calls"] != want_q:
         diffs.append(f"q_calls={state['q_calls']} want {want_q}")
