@@ -58,6 +58,7 @@ bool skill_built(const d2d::rules::Skill& skill);
 bool self_cast(const d2d::rules::Skill& skill);
 // A throwable: a stacking weapon with a weapons.txt missiletype.
 bool throwable(const GameData& game_data, const std::string& code);
+bool throwing_potion(const GameData& game_data, const std::string& code);
 // Throw's weapon gate: the item it would throw is a throwable.
 bool throw_ready(const GameData& game_data, const Character& character);
 // One hand's item (null: none) against one of a skill's item-type sets, `other` the other hand's.
@@ -1045,7 +1046,6 @@ struct Fight {
     void fire(const d2d::rules::Skill& skill, std::uint32_t now_ms, const Caster& caster);
     // A lobbed row that lands (hit function 36: Fire Blast, Shock Web) comes
     // down at its target: its range is the frames to get there.
-    [[nodiscard]] static int land_range(const GameData::MissileInfo& missile_info, float dx, float dy);
     // Once a frame for the player's skill missiles (their pSrvDoFunc).
     void player_shots(std::uint32_t now_ms);
     void breath_do(const d2d::rules::Skill& skill, std::uint32_t now_ms);   // one do of Inferno's channel (FUN_005c8ca0)

@@ -1749,6 +1749,20 @@ then the hit functions, in id order):
 | `0x4d0920` through `FUN_004cddb0` | hit 36 | a Hell Meteor's fires, three in four, 25 frames -12..12 |
 | `FUN_004d11d0` | hit 57 | a disc round Baal's spawn |
 
+### Thrown missiles
+
+`FUN_004cd540`'s flag 0x100 throws what it makes: `FUN_004da5b0` over its Range
+from the height it's handed, one step of `FUN_004da350` run at once, facing its
+target's act subtile x + y (mod 64). With flag 0x400 that Range is the frames
+to the target, as the server's (`FUN_0056ee90`), so it lands there.
+`FUN_004cdc30` asks for both, from 30 up when it's handed no height. d2d:
+`toss`, `land_at_aim` and `lob` (ai.cpp), at a throwing potion (cltdo 2 and 42:
+`FUN_004c60a0`, `FUN_004c7e10`), a skill with Skills.txt `lob`
+(`FUN_004c6680`), Shock Web and the catapult's spikes (`FUN_004c7700`),
+Volcano's rocks (do 50, height CltParam5), Mephisto's rocks (do 26, hit 33:
+height 0) and the slingers' potions (`FUN_004af2e0`, whose server copy flies
+straight). `tests/game/test_lobbed.cpp`.
+
 A row with AlwaysExplode goes off at its Range's end too (`FUN_004d2d70`), so
 Blizzard's shards break on the ground. `tools/emu/client_missiles.py` runs
 eleven of these in game.exe and prints every `FUN_004cd540` request and the

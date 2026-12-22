@@ -1436,6 +1436,7 @@ auto Fight::throw_hand(const d2d::rules::Skill& skill, int lvl, int slot, std::u
         if (found == game_data->missiles.end()) return;
         auto& thrown = launch(found->second, skill, lvl, actor->player.x, actor->player.y, actor->cast_x - actor->player.x, actor->cast_y - actor->player.y,
                               found->second.range + found->second.lev_range * lvl, now_ms);
+        if (level && throwing_potion(*game_data, hand->code)) lob(*level, thrown);   // the client's do 42 (FUN_004c7e10)
         thrown.ed_pct = calc(skill, skill.calc[0], lvl);
         thrown.ar_pct = d2d::rules::skill_tohit(game_data->skills, skill, calc_env(), lvl);
         spend_ammo(int(hand - items.begin()));   // FUN_0056ecb0 -> FUN_0056c3f0 -> FUN_0056c310
@@ -2280,7 +2281,8 @@ auto Fight::spot(const d2d::rules::Skill& skill, std::uint32_t now_ms, const Cas
                 if (const int index = d2d::rules::throw_hand(game_data->rules, actor->character.items); index >= 0 && actor->character.items[std::size_t(index)].quantity > 0)
                     if (const auto found_thrown = game_data->thrown.find(actor->character.items[std::size_t(index)].code); found_thrown != game_data->thrown.end())
                         if (const auto found = game_data->missiles.find(found_thrown->second); found != game_data->missiles.end()) {
-                            launch(found->second, skill, lvl, actor->player.x, actor->player.y, actor->cast_x - actor->player.x, actor->cast_y - actor->player.y, found->second.range + found->second.lev_range * lvl, now_ms);
+                            auto& thrown = launch(found->second, skill, lvl, actor->player.x, actor->player.y, actor->cast_x - actor->player.x, actor->cast_y - actor->player.y, found->second.range + found->second.lev_range * lvl, now_ms);
+                            if (level && throwing_potion(*game_data, actor->character.items[std::size_t(index)].code)) lob(*level, thrown);   // FUN_0056ee90; the client's do 2, FUN_004c60a0
                             spend_ammo(index);
                         }
                 break;

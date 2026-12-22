@@ -2708,6 +2708,15 @@ bool monster_update(const GameData& game_data, const Level& level, Monster& mons
                     const int over = missile_info.srv_calc.empty() ? 0 : d2d::rules::eval_calc(game_data.skills, missile_info.srv_calc, {}, -1, lvl);
                     x.trail_loops = over > 0 && trail->sub_loop ? (trail->sub_stop - trail->sub_start) * (lvl * 2 - 2) : 0;
                 }
+                // The slingers' potions (rows 238 / 239), sent straight by the server; the client lobs its own (FUN_004af2e0).
+                // ponytail: the client's lands at the target, where this flies on along the ground.
+                const auto sling = [&](Missile& potion) {
+                    if (missile_info.id != 0xee && missile_info.id != 0xef) return;
+                    const auto dies = potion.dies;
+                    lob(level, potion);
+                    potion.dies = dies;
+                };
+                sling(x);
                 missiles.push_back(x);
                 // Multishot (FUN_005a3610, the missile hook): two more, aimed a
                 // subtile to either side.
@@ -2719,6 +2728,7 @@ bool monster_update(const GameData& game_data, const Level& level, Monster& mons
                         Missile y = x;
                         y.velocity_x = side_x / side_distance * speed; y.velocity_y = side_y / side_distance * speed; y.dir = missile_facing(unit.x, unit.y, side_x, side_y);
                         y.aim_at = { unit.x + side_x, unit.y + side_y };
+                        sling(y);
                         missiles.push_back(std::move(y));
                     }
             } else if (const auto* fired_skill = seq ? game_data.skills.get(monster.skill) : nullptr;
@@ -3263,7 +3273,10 @@ bool monster_update(const GameData& game_data, const Level& level, Monster& mons
                     for (int at_y = point_y - (size >> 1); at_y < point_y - (size >> 1) + size; ++at_y)
                         for (int at_x = point_x - (size >> 1); at_x < point_x - (size >> 1) + size; ++at_x)
                             clear = clear && !level.blocked((float(at_x) + 0.5f) / 5, (float(at_y) + 0.5f) / 5, 5);
+                    const std::size_t had = missiles.size();
                     if (clear) missile_at_target(game_data, monster, cast->srvmissilea, aim_x, aim_y, now_ms, missiles, lvl, cast);
+                    if (cast->clt_st_func == 47 && missiles.size() > had)
+                        catapult_fall(missiles.back(), type_info.trans_lvl, d2d::rules::eval_calc(game_data.skills, cast->clt_calc[0], {}, monster.skill, lvl));
                 } else if (cast->srvdofunc == ServerDoFunction::kMonPoisonNova) {
                     // FUN_005ccd10: srvmissilea toward the even 8 of rules::kPoisonNova at
                     // Param1 << 6, then every calc2th from the second at Param2 << 6
@@ -3416,7 +3429,14 @@ bool monster_update(const GameData& game_data, const Level& level, Monster& mons
                         (void)d2d::rules::hydra(subtile(foe.x), subtile(foe.y), d2d::rules::level_ids::is_town(level.id), make);
                     }
                 } else {
+                    const std::size_t had = missiles.size();
                     andariel_missile(game_data, monster, cast->srvmissile, dx, dy, now_ms, missiles, lvl, cast);
+                    if (cast->lob && missiles.size() > had) {
+                        auto& lobbed = missiles.back();
+                        // Imp Fireball's own do 72 (FUN_004f0050) sends it down from cltcalc2 up instead (0 on stock data: flat).
+                        if (cast->clt_do_func == 72) land_at_aim(lobbed);
+                        else lob(level, lobbed);
+                    }
                 }
             } else if (monster.skill >= 0 && monster.skill == skill_id(game_data, "SpiderLay")) {
                 // srvdofunc 23 (FUN_005c9c10): its aurastate spiderlay for
@@ -4413,6 +4433,33 @@ Missile missile_from(const Missile& from, const GameData::MissileInfo& info, flo
     return out;
 }
 
+// FUN_0059fa30's and FUN_004cd540's flag 0x400: FUN_006417f0's distance to its target, at least 1, << 16 over the path
+// velocity << 4. One sent at its own subtile stands here (game.exe aims it a step on): its row's velocity.
+void land_at_aim(Missile& missile) {
+    const auto& info = *missile.info;
+    const bool stands = missile.velocity_x == 0 && missile.velocity_y == 0;
+    const int velocity = stands ? d2d::rules::missile_velocity(info.vel, info.vel_lev, missile.level) : int(std::lround(std::hypot(missile.velocity_x, missile.velocity_y) * 4096 / 5));
+    if (velocity <= 0 || (!missile.aim_at && !stands)) return;
+    const auto subtile = [](float cells) { return int(std::floor(cells * 5)); };
+    const int apart = stands ? 1 : std::max(d2d::rules::ai_distance(subtile(missile.aim_at->first) - subtile(missile.x), subtile(missile.aim_at->second) - subtile(missile.y)), 1);
+    missile.dies = missile.born + std::uint32_t(std::max((apart << 16) / (velocity << 4), 1)) * 40;
+}
+
+// FUN_004cd540's flag 0x100: FUN_004da5b0 over its Range, one step run, facing its target's act subtile x + y (mod 64).
+void toss(const Level& level, Missile& missile, int height) {
+    missile.motion = {};
+    missile.motion.toss = { height, std::max(int(missile.dies - missile.born) / 40, 1) };
+    missile.motion.ahead = 1;
+    if (missile.aim_at)
+        missile.dir = ((level.world_x + level.world_y) * 5 + int(std::floor(missile.aim_at->first * 5)) + int(std::floor(missile.aim_at->second * 5))) & 63;
+}
+
+// The server's FUN_0056ee90 and the client's FUN_004cdc30, its height 30 where it's handed none.
+void lob(const Level& level, Missile& missile, int height) {
+    land_at_aim(missile);
+    toss(level, missile, height);
+}
+
 // Wake of Fire's (FUN_005d1170, the client's FUN_004efcf0) and Baal's (FUN_005d2940, the client's FUN_004f1370) set data +0x28 = -(target y - y) and +0x2c = target x - x,
 // in subtiles, on the maker they send.
 void maker_way(Missile& maker) {
@@ -4420,6 +4467,16 @@ void maker_way(Missile& maker) {
     maker.subtile_x = int(std::floor(maker.x * 5)); maker.subtile_y = int(std::floor(maker.y * 5));
     maker.way_x = maker.subtile_y - int(std::floor(maker.aim_at->second * 5));
     maker.way_y = int(std::floor(maker.aim_at->first * 5)) - maker.subtile_x;
+}
+
+// The client's start 47 (FUN_004f01f0) of a catapult's ball: down `fall` a frame onto its spot over its Range, from the
+// side the thrower's TransLvl names (0x6ea9d0, FUN_0063ee10; game.exe asserts under 4), across through FUN_00643260.
+void catapult_fall(Missile& ball, int trans_lvl, int fall) {
+    static constexpr std::array<std::pair<int, int>, 4> kSides{ { { 0, 1 }, { 1, 0 }, { 1, 0 }, { -1, 0 } } };
+    if (trans_lvl < 0 || std::size_t(trans_lvl) >= kSides.size()) return;
+    const auto [side_x, side_y] = kSides[std::size_t(trans_lvl)];
+    const int across = (side_x - side_y) * 16, along = (side_x + side_y) * 8, frames = std::max(int(ball.dies - ball.born) / 40, 1);
+    ball.motion = { { -across * frames, -along * frames, fall * frames }, { across, along, -fall }, {}, 1 };
 }
 
 // Client do 9 (FUN_004d39c0) and hit 18 (FUN_004cf9b0) read the centre's skill and level (FUN_0064a280 /

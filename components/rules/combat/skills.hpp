@@ -302,6 +302,7 @@ struct Skill {
     bool progressive = false;              // flags +4 bit 2: a charge-up
     Calc delay;                            // +0x190: frames before it may be used again
     bool leftskill = false, passive = false, aura = false, use_attack_rate = false, in_town = false;
+    bool lob = false;                      // lob: its missile lands where it's aimed, in an arc (+4 bit 2)
     bool decquant = false;                 // decquant: a shot spends one ammo (FUN_0056f7f0 -> FUN_0056c3f0)
     bool noammo = false;                   // noammo (flags bit 16, the field table built at 0x616969): a bow needs no quiver (FUN_00643d90)
     bool attack_no_mana = false;
