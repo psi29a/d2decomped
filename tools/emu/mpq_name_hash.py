@@ -7,15 +7,16 @@ Run: cd tools/emu && .venv/bin/python mpq_name_hash.py --exe /path/to/game.exe -
 
 # gaps-runs: 00415330
 
-`FUN_00415330` (90 bytes, 0x415330..0x415388) is the MPQ name hash. It takes
+`FUN_00415330` (91 bytes, 0x415330..0x41538a) is the MPQ name hash. It takes
 the string in `EAX` and a seed word on the stack and cleans that word
 (`RET 0x4`). The listing below is `Disasm 0x415330 0x415390` of 2026-12-22,
 checked instruction by instruction against a register trace of one run.
 `XrefsTo 0x415330` on the same date lists six call sites:
 `FUN_004155d0` at 0x4155df/0x4155ea/0x4155f6 (the three seeds 0, 1 and 2 that
-mpq-hash-lookup.md documents) and `FUN_0041b6b0` at 0x41b853/0x41b8cb, which
-hash the two names "(hash table)" at 0x6cf1d8 and "(block table)" at 0x6cf1c8
-with the seed 3.
+mpq-hash-lookup.md documents), `FUN_004192f0` at 0x4194b7 (SFileOpenFileEx's
+member-name hash), and `FUN_0041b6b0` at 0x41b853/0x41b8cb, which hash the two
+names "(hash table)" at 0x6cf1d8 and "(block table)" at 0x6cf1c8 with the
+seed 3.
 
     00415330  55                PUSH EBP
     00415331  8b ec             MOV EBP,ESP
@@ -32,7 +33,7 @@ with the seed 3.
     0041534a  74 36             JZ 0x00415382                  ; the NUL ends it
     0041534c  0f be c0          MOVSX EAX,AL
     0041534f  50                PUSH EAX
-    00415350  e8 30 00 00 00    CALL 0x00685385                ; the character folded to its upper form
+    00415350  e8 30 00 27 00    CALL 0x00685385                ; the character folded to its upper form
     00415355  8b 4d 08          MOV ECX,dword ptr [EBP + 0x8]  ; the seed word
     00415358  8b 15 48 90 77 00 MOV EDX,dword ptr [0x00779048] ; the table block
     0041535e  c1 e1 08          SHL ECX,8                      ; the seed word << 8
