@@ -71,7 +71,7 @@ address	name	evidence
 004107b0	qword_atomic_store_from	LOCK CMPXCHG8B copies the qword at arg2 (EDX) into the qword at ECX, EAX:EDX ending as the two halves the destination had. Callers FUN_004109d0 twice, FUN_00410a80 once (src-atomic-qword.md)
 004107d0	qword_atomic_load_into	LOCK CMPXCHG8B loads the qword at arg2 (EDX) over arg1 (ECX); the source keeps its value. Callers FUN_004109d0, FUN_00410a80 (src-atomic-qword.md)
 00410b10	bits_set	ORs byte arg1[n >> 3] with the mask table 0x6ce268[n & 7]; ret 8, seven call sites in five functions (XrefsTo 2026-12-21); verified by bits_set.py (bit-ops.md)
-00410b50	bits_clear	ANDs byte arg1[n >> 3] with the mask table 0x6ce2e8[n & 7]
+00410b50	bits_clear	ANDs byte arg1[n >> 3] with the complement table 0x6ce2e8[n & 7]; ret 8, seven call sites in five functions (XrefsTo 2026-12-21); verified by bits_clear.py (bit-ops.md)
 00410b70	bits_toggle	XORs byte arg1[n >> 3] with the mask table 0x6ce268[n & 7] and returns that mask; ret 8, no caller (call and pointer scan, 2026-12-04) (bit-ops.md)
 00410b90	bits_and	ANDs the first ceil(n/8) bytes of arg1 and arg2 into arg3 (dwords then the left bytes) and stores trunc((n+7)/8) back in the count slot; ret 0x10, no caller (call and pointer scan, 2026-12-04) (bit-ops.md)
 00410c40	bits_or	The twin of bits_and with OR: ORs the first ceil(n/8) bytes of arg1 and arg2 into arg3 and stores trunc((n+7)/8) back in the count slot; ret 0x10, no caller (call and pointer scan, 2026-12-04) (bit-ops.md)
