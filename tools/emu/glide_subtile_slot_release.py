@@ -148,7 +148,7 @@ def main():
             ptr_tag(machine.r32(pool + 0x14)),
             ptr_tag(machine.r32(pool + 0x18)),
             machine.r16(owner + 0x04),
-            1 if machine.r32(node + 0x08) == owner else 0,
+            1 if machine.r32(node + 0x08) != 0 else 0,
             ptr_tag(machine.r32(old_tail + 0x0C)),
             ptr_tag(machine.r32(node + 0x10)),
         )
