@@ -121,7 +121,10 @@ class World:
         pointer = e.mu.reg_read(UC_X86_REG_ECX) & MASK
         count = 0
         while True:
-            word = struct.unpack("<H", bytes(e.mu.mem_read(pointer, 2)))[0]
+            raw = bytes(e.mu.mem_read(pointer, 2))
+            if len(raw) != 2:
+                raise ValueError(f"short UTF-16 read at {pointer:#x}")
+            word = struct.unpack("<H", raw)[0]
             if word == 0:
                 return count
             pointer += 2
