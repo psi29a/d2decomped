@@ -6,7 +6,7 @@ Row of `build/gaps/functions.tsv` carrying status `cited` on 2026-12-22
 
 | Address | Name | Reading | d2d |
 |---|---|---|---|
-| `FUN_00521150` | `bnet_sid_15_ad_banner` | 120 bytes (`0x00521150..0x005211c7`), fastcall (`ECX=payload`, `EDX=length`), plain `RET`, one callee (`FUN_0051f910`). Returns `1` immediately when `length < 0x11` (unsigned) or `[ECX] == [0x88252c]`. Otherwise updates `[0x88252c] = [ECX]`, finds `str1 = ECX+0x10` and `str2 = str1 + strlen(str1) + 1`, and if both are non-empty calls `FUN_0051f910(ECX=0x80000003, EDX=5, ad_id, [ECX+4], ECX+8, str1, str2)`. Always returns `1`. Verified by `tools/emu/bnet_sid_15_ad_banner.py --mutation-check` | not ported |
+| `FUN_00521150` | `bnet_sid_15_ad_banner` | 120 bytes (`0x00521150..0x005211c7`), fastcall (`ECX=payload`, `EDX=length`), plain `RET`, one callee (`FUN_0051f910`). Returns `1` immediately when `length < 0x11` (unsigned) or `[ECX] == [0x88252c]`. Otherwise updates `[0x88252c] = [ECX]`, finds `str1 = ECX+0x10` and `str2 = str1 + strlen(str1) + 1`, and if both are non-empty calls `FUN_0051f910(ECX=0x80000003, EDX=5, ad_id, [ECX+4], ECX+8, str1, str2)`. Returns `1` on both the early-exit and dispatch paths. Verified by `tools/emu/bnet_sid_15_ad_banner.py --mutation-check` | not ported |
 
 ## `FUN_00521150` (`bnet_sid_15_ad_banner`)
 
