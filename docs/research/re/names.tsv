@@ -4218,3 +4218,4 @@ address	name	evidence
 005264f0	utf16_strcmp	Fastcall (ECX=s1, EDX=s2, plain RET): unsigned UTF-16 NUL-terminated string compare returning -1, 0, or 1 (utf16-strcmp.md)
 004f8e40	pl2_palette_cache_copy	Fastcall (ECX=pl2_desc, plain RET): copies 0x48 dwords to 0x7d5458, stores 0x7d5458 at 0x7d5578, and copies 49 x 256-byte tables pointed to by 0x7d5464..0x7d5524 into 0x7d2348 (pl2-palette-cache-copy.md)
 004d84c0	unit_is_cast_mode	Custom register call (EAX=unit, plain RET): returns 1 if unit!=0 and (type==0 && mode==0x12 || type==1 && mode==0xe), else 0 (unit-is-cast-mode.md)
+004142a0	storm_build_pow10_table	Populates the 20x10 IEEE-754 double table at 0x7788e0 with d * 10^(-k) for k=1..20, d=0..9 using x87 binary exponentiation of [0x6cd040]=10.0 (storm-build-pow10-table.md)
