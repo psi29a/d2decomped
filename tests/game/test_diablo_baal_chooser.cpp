@@ -370,8 +370,10 @@ void run_behavioral_checks() {
             }
             return prisons;
         };
-        assert(count_prison(false, 1) == 0);
-        assert(count_prison(true, 1) > 0);
+        const int prisons_solo = count_prison(false, 1);
+        const int prisons_with_pet = count_prison(true, 1);
+        assert(prisons_solo == 0);
+        assert(prisons_with_pet > 0);
     }
 
     // 2. Baal Normal players_looked: 1 player -> never Defense Curse / Blood Mana; add 1 pet -> casts Defense Curse / Blood Mana!
@@ -397,8 +399,10 @@ void run_behavioral_checks() {
             }
             return curses;
         };
-        assert(count_curses(false) == 0);
-        assert(count_curses(true) > 0);
+        const int curses_solo = count_curses(false);
+        const int curses_with_pet = count_curses(true);
+        assert(curses_solo == 0);
+        assert(curses_with_pet > 0);
     }
 
     // 3. Baal target_player on a good monster (align == 2): targets good monster, casts Defense Curse, NEVER Blood Mana!
@@ -435,7 +439,7 @@ void run_behavioral_checks() {
             good_foe.y = subtile_center(40);
             good_foe.size = 2;
             good_foe.threat = 2;
-            good_foe.alive = true;
+            good_foe.alive = false;   // matches monster_foe() for hit_points == 0
             good_foe.life_pct = 10;
             good_foe.pick.max_damage = 200;
             good_foe.monster = &pack[1];
@@ -473,8 +477,10 @@ void run_behavioral_checks() {
             (void)monster_update(data, level, pack[0], foes, rng, kNow, 0.04f, crowd, shots, pack);
             return pack[0].searched;
         };
-        assert(pick_for(kDiabloRow) == 0);   // Diablo picks near-point player (+100 bonus)
-        assert(pick_for(kBaalRow) == 1);     // Baal ignores point, picks higher base score
+        const int diablo_pick = pick_for(kDiabloRow);
+        const int baal_pick = pick_for(kBaalRow);
+        assert(diablo_pick == 0);   // Diablo picks near-point player (+100 bonus)
+        assert(baal_pick == 1);     // Baal ignores point, picks higher base score
     }
 
     // 5. Neutral fallback (blocked path, < 5, threat > 1) vs threat == 1 / DT exclusion / per-player < 0x3fc hireling gate.
@@ -548,6 +554,36 @@ void run_behavioral_checks() {
         }
         assert(prisons == 0);
     }
+
+    // 6. Score preservation across the ai.cpp:1686 reset: Baal Normal with 2 players sets weight[8] = 70 when score > 60.
+    {
+        const Level level = make_open_level(80, d2d::rules::level_ids::kWorldstoneChamber);
+        auto count_curses_scored = [&](int damage, int life_pct) {
+            int curses = 0;
+            for (std::uint32_t seed_val = 1; seed_val <= 400; ++seed_val) {
+                d2d::rules::Rng spawn{ seed_val };
+                d2d::rules::Rng rng{ seed_val * 37 };
+                std::vector<Missile> shots;
+                std::vector<Monster> pack;
+                Monster boss = make_monster(data, kBaalRow, subtile_center(40), subtile_center(40), spawn, 0);
+                boss.id = 1;
+                boss.difficulty = 0;
+                boss.next_act = kNow;
+                pack.push_back(std::move(boss));
+                std::vector<Foe> foes;
+                Foe target_plr = make_player(52, 40, 10, damage);   // distance 12: out of melee, clear line (score > 60)
+                target_plr.life_pct = life_pct;
+                foes.push_back(target_plr);
+                foes.push_back(make_player(60, 40, 11, 0));
+                (void)monster_update(data, level, pack[0], foes, rng, kNow, 0.04f, crowd, shots, pack);
+                if (pack[0].skill == kDefenseCurseSkill || pack[0].skill == kBloodManaSkill) ++curses;
+            }
+            return curses;
+        };
+        const int curses_low_score = count_curses_scored(0, 100);
+        const int curses_high_score = count_curses_scored(1000, 10);   // (300 + 500 + 1000) / 22 = 81 > 60
+        assert(curses_high_score > curses_low_score);
+    }
 }
 
 }  // namespace
@@ -557,7 +593,7 @@ int main() try {
     int skipped = 0;
     for (const auto& row : kCases) run_oracle_case(row, replayed, skipped);
     run_behavioral_checks();
-    std::printf("test_diablo_baal_chooser: ok (%d replayed, %d skipped + 5 behavioral checks)\n", replayed, skipped);
+    std::printf("test_diablo_baal_chooser: ok (%d replayed, %d skipped + 6 behavioral checks)\n", replayed, skipped);
     return 0;
 } catch (const std::exception& error) {
     std::fprintf(stderr, "test_diablo_baal_chooser: %s\n", error.what());

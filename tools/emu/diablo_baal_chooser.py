@@ -30,6 +30,7 @@ Minimal leaf hooks installed:
 import struct
 import sys
 from dataclasses import dataclass
+from pathlib import Path
 
 from unicorn.x86_const import UC_X86_REG_EDX
 
@@ -234,11 +235,15 @@ def build_cases():
                  boss_act=4, boss_x=200, boss_y=100, has_point=1, point_x=100, point_y=100,
                  c0=c_on(ROLE_PLAYER0, act=4, x=120, y=100, damage=0, line=1),
                  c1=c_on(ROLE_PLAYER1, act=4, x=210, y=100, damage=120, line=1)),
-        # Diablo vs Baal cold resist when not in melee reach (cold_in_reach=True vs False)
+        # Diablo vs Baal cold resist when not in melee reach (cold_in_reach=True vs False).
+        # With cold_res=330 and c1 damage=22: Diablo scores (c0=17, c1=18 -> c1 wins),
+        # while Baal scores (c0=18, c1=18 -> c0 wins on tie).
         CaseSpec(KIND_DIABLO, "diablo_cold_ignored_out_of_reach",
-                 c0=c_on(ROLE_PLAYER0, x=120, y=100, cold_res=300, reach=0, line=1)),
+                 c0=c_on(ROLE_PLAYER0, x=120, y=100, cold_res=330, reach=0, line=1),
+                 c1=c_on(ROLE_PLAYER1, x=120, y=100, damage=22, reach=0, line=1)),
         CaseSpec(KIND_BAAL, "baal_cold_counted_out_of_reach", boss_act=4,
-                 c0=c_on(ROLE_PLAYER0, act=4, x=120, y=100, cold_res=300, reach=0, line=1)),
+                 c0=c_on(ROLE_PLAYER0, act=4, x=120, y=100, cold_res=330, reach=0, line=1),
+                 c1=c_on(ROLE_PLAYER1, act=4, x=120, y=100, damage=22, reach=0, line=1)),
         # MonStats.threat <= 1 (byte +0x4e) and OOB class IDs score 0 for dwType == 1 (pets/monsters)
         CaseSpec(KIND_DIABLO, "diablo_pet_threat1_scores0",
                  c0=c_on(ROLE_PLAYER0, x=110, y=100, line=1, damage=0),
@@ -408,10 +413,23 @@ def build_list(e: emu.Emu, units):
     return prev
 
 
+def open_emu() -> emu.Emu:
+    """Open Game.exe under emu.data_path(), falling back to /game/Game.exe if present."""
+    root = Path(emu.data_path())
+    for rel in ("bin/game.exe", "Game.exe"):
+        candidate = root / rel
+        if candidate.is_file():
+            return emu.Emu(str(candidate))
+    fallback = Path("/game/Game.exe")
+    if fallback.is_file():
+        return emu.Emu(str(fallback))
+    return emu.Emu()
+
+
 def main():
     dump = "--dump" in sys.argv
     broken = "--break" in sys.argv
-    e = emu.Emu("/game/Game.exe")
+    e = open_emu()
 
     state = {
         "stats": {},
