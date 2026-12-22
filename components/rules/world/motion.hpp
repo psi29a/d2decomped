@@ -39,13 +39,10 @@ struct MotionState { MotionDraw draw; int bounces = 0; };
 [[nodiscard]] MotionState motion_after(const MotionRecord& motion, int steps);
 [[nodiscard]] inline MotionDraw motion_draw(const MotionRecord& motion, int steps) { return motion_after(motion, steps).draw; }
 
-// Where FUN_00471620 draws a unit without perspective (0x47172a..0x471767):
-// its spot plus half the drawn z (truncated) on both screen x and y, then
-// the drawn x and y. A height draws up and to the left.
+// Where it's drawn, off its spot's place on the screen: a height straight up.
 struct ScreenShift { int x = 0, y = 0; };
-[[nodiscard]] constexpr ScreenShift motion_screen(const MotionDraw& drawn) {
-    const int half_z = drawn.z / 2;
-    return { drawn.x + half_z, drawn.y + half_z };
-}
+[[nodiscard]] constexpr ScreenShift motion_screen(const MotionDraw& drawn) { return { drawn.x, drawn.y + drawn.z }; }
+// ... and its shadow: half the height (truncated) up and to the left.
+[[nodiscard]] constexpr ScreenShift motion_shadow(const MotionDraw& drawn) { return { drawn.x + drawn.z / 2, drawn.y + drawn.z / 2 }; }
 
 }  // namespace d2d::rules

@@ -574,7 +574,7 @@ void render_world(std::vector<std::uint8_t>& framebuffer,
                 }
             };
             draw_overs(true);
-            // A missile's motion record moves its draw (FUN_004da350's offsets, FUN_00471620): culled where it's drawn.
+            // A missile's motion record moves its draw (FUN_004da350's offsets, FUN_00471ec0): culled where it's drawn.
             d2d::rules::ScreenShift shift;
             if (unit.missile) {
                 auto drawn = d2d::rules::motion_draw(unit.missile_motion, int((elapsed_ms - unit.mode_ms) / 40u));
