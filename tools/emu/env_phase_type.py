@@ -173,7 +173,7 @@ def env_image(time, scale, phase_type, seed):
 
 
 def fixed_cases():
-    """Ten shapes: a null slot, a null environment, a zero scale, the four
+    """Eleven shapes: a null slot, a null environment, a zero scale, the four
     signs of a quotient, a time whose magnitude needs the sign extension, and
     the one pair whose quotient does not fit a dword."""
     rows = ((0x10000000, 0, 0x00000064, 0x0000000a, 0x20),
@@ -185,7 +185,8 @@ def fixed_cases():
             (0x70000000, 0x70000000, 0x00000001, 0x0000000a, 0x26),
             (0x80000000, 0x80000000, 0xFFFFFF9C, MASK, 0x27),
             (0x90000000, 0x90000000, 0x80000000, MASK, 0x28),
-            (0xA0000000, 0xA0000000, 0x80000000, MASK, 0x29))
+            (0xA0000000, 0xA0000000, 0x80000000, MASK, 0x29),
+            (0xB0000000, 0xB0000000, 0x00000064, 0x00000000, 0x2a))
     return [(game, slot, time, scale, phase_type, incoming_of(seed), seed)
             for seed, (game, slot, time, scale, phase_type) in enumerate(rows, start=1)]
 
@@ -343,14 +344,14 @@ def model(case, mutation=None):
         quotient = field(SCALE)
     elif mutation == "quotient_is_time_over_two":
         quotient, remainder = idiv(time_signed, 2)
-    if mutation == "scale_zero_stores_type":
-        quotient = field(PHASE_TYPE)
+    if mutation == "divide_overflow_stores_zero" and scale_signed and not -0x80000000 <= quotient < 0x80000000:
+        quotient = 0
     # The store at 0x61c137 lands in the slot, so a zero time still stores its
     # quotient of 0 and a zero scale stores 0 (0x61c142). IDIV leaves EDX as the
     # remainder, which is an observable of its own.
     written = None
     if present and slot:
-        written = 0 if not scale else quotient
+        written = quotient if scale else field(PHASE_TYPE) if mutation == "scale_zero_stores_type" else 0
     if mutation == "type_not_stored":
         written = None
 
