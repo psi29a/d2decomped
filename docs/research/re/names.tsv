@@ -967,7 +967,7 @@ address	name	evidence
 0047a100	roster_set_position	ECX id, EDX x, stack y: record +0x28 / +0x2c (S->C 0x90); verified roster_small.py
 0047a120	roster_same_party_as_local	ECX record: 1 when its +0x22 equals the local player's party (FUN_00465400)
 0047a150	roster_field_14	ECX id: dword +0x14 of roster_find, 0 when absent
-0047a170	roster_not_squelched	ECX id: 1 when the record is absent or relation bit 4 is clear
+0047a170	roster_not_squelched	ECX id, no stack args: roster_find (0x4792e0) absent gives 1; else the local player's +0xc id (-1 with no local unit) and the record's +0x10 go to FUN_004dc440 with mask 4 (squelched), 1 when that mask is 0; ESI is the only callee-saved register (party.md; verified by roster_not_squelched.py)
 0047a1b0	roster_get_position	ECX record, EDX and stack pointers: +0x28 and +0x2c, null 0 (inverse of roster_set_position)
 0047a1e0	roster_area	ECX roster entry: +0x24; null 0; verified roster_small.py
 0047a210	roster_unit_name	player unit: its record's name (+0x66), else the player data pointer; fatal lines 0x5db, 0x5dc, 0x5e5; verified roster_small.py
