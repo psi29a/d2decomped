@@ -264,6 +264,10 @@ auto Fight::cast(int skill, std::uint32_t now_ms, std::optional<std::pair<float,
         // Armageddon's line runs from the point the command names (the path's, FUN_0056d2c0).
         const auto [at_x, at_y] = point.value_or(std::pair{ actor->player.x, actor->player.y });
         if (!start_sight_open(*skill_row, at_x, at_y)) return false;
+        // Thunder Storm's start (srvstfunc 13, FUN_005c91c0): the skill record's +0x18 (the last struck unit's id,
+        // storm_last) back to -1 and its +0x1c to 1, which makes the cast's do (FUN_005ca4d0) put the state on, the
+        // periodic runs having +0x1c 0 strike instead. So a fresh cast starts the bolts' ring over (rules::ring_pick).
+        if (skill_row->srvstfunc == d2d::rules::ServerStartFunction::kThunderStorm) actor->storm_last = -1;
         const int lvl = cast_level(skill);
         owe(*skill_row, lvl);
         actor->swing_skill = skill;

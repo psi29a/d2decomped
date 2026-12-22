@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
-"""Run four server skill functions of game.exe 1.14d against models of their disassembly.
+"""Run server skill functions of game.exe 1.14d against models of their disassembly.
 
 Usage: uv run python skill_server_starts.py --exe /path/to/Game.exe [--mutation-check]
 
@@ -19,11 +19,14 @@ Usage: uv run python skill_server_starts.py --exe /path/to/Game.exe [--mutation-
   table and its srvmissilea (+0x48, signed) inside Missiles.txt (+0xb6c),
   FUN_005c8ca0(skill, level, missile) with ECX / EDX passed on, its answer
   returned; else 0.
+- FUN_005c91c0, srvstfunc 13 (Thunder Storm): with a skill inside the table,
+  the unit's node for it (FUN_006439f0(ECX unit, EDX skill)); with one,
+  skill_set_18(node, -1), skill_set_1c(node, 1) and 1; else 0.
 
 Every callee is hooked and logged; the checks cover return values, call order,
 arguments and the record handed to FUN_0057dbf0, not d2d parity (d2d's side:
 components/game/world/commands.cpp, fight/strike.cpp skill_swing,
-fight/summons.cpp cast_summon, fight/missiles.cpp breath_do).
+fight/summons.cpp cast_summon, fight/missiles.cpp breath_do, fight/tick.cpp cast).
 No MPQs, network, native game processes or OS input are used.
 """
 import argparse
@@ -40,7 +43,7 @@ MUTATION = None
 M32 = 0xFFFFFFFF
 ROW = 0x23C
 CASES = 2000
-# gaps-runs: 005da8f0 005db020 005c9220 005c9640
+# gaps-runs: 005da8f0 005db020 005c9220 005c9640 005c91c0
 
 
 def equal(actual, expected, label):
@@ -73,7 +76,8 @@ class Rig:
         self.table = self.machine.alloc(0xBA4)
         self.machine.w32(0x744304, self.table)
         for addr, nargs in ((0x553540, 2), (0x620250, 1), (0x57EC10, 3), (0x644D50, 4), (0x644E40, 4), (0x45C3E0, 0),
-                            (0x646CA0, 4), (0x620BB0, 1), (0x463740, 1), (0x61AB00, 1), (0x5C8CA0, 3)):
+                            (0x646CA0, 4), (0x620BB0, 1), (0x463740, 1), (0x61AB00, 1), (0x5C8CA0, 3),
+                            (0x6439F0, 0), (0x644560, 2), (0x6445A0, 2)):
             self.machine.hook(addr, self.stub(addr, nargs), nargs)
         self.machine.hook(0x57DBF0, self.apply, 3)
         self.machine.hook(0x56D2C0, self.target_point, 2)
@@ -241,7 +245,28 @@ def inferno_slot(rig, rng):
     return CASES
 
 
-GROUPS = (jab, lightning_strike, hydra, inferno_slot)
+def thunder_storm(rig, rng):
+    """FUN_005c91c0: the unit's node for the skill gets +0x18 = -1 and +0x1c = 1."""
+    for _ in range(CASES):
+        skill, row = skill_case(rig, rng)
+        node = rng.choice((0, 0x9000))
+        rig.answers = {0x6439F0: node}
+        game, unit = rng.getrandbits(32), rng.getrandbits(32)
+        got = rig.run(0x5C91C0, skill, rng.getrandbits(32), ecx=game, edx=unit)
+        expected = []
+        if row:
+            expected.append((0x6439F0, unit, skill, ()))
+            if node:
+                last = M32 if MUTATION != 'storm-zero' else 0
+                expected += [(0x644560, unit, skill, (node, last)), (0x6445A0, unit, skill, (node, 1))]
+        equal([(entry[0], entry[3]) for entry in rig.log], [(entry[0], entry[3]) for entry in expected], 'thunder storm calls')
+        if expected:
+            equal(rig.log[0][1:3], (unit, skill), 'thunder storm node args')
+        equal(got, int(bool(row and node)), 'thunder storm result')
+    return CASES
+
+
+GROUPS = (jab, lightning_strike, hydra, inferno_slot, thunder_storm)
 
 
 def main():
@@ -257,7 +282,8 @@ def main():
     if options.mutation_check:
         global MUTATION
         for mutation, group, label in (('jab-any', jab, 'jab result'), ('ls-max', lightning_strike, 'lightning strike record'),
-                                       ('hydra-town', hydra, 'hydra result'), ('inferno-bound', inferno_slot, 'inferno slot')):
+                                       ('hydra-town', hydra, 'hydra result'), ('inferno-bound', inferno_slot, 'inferno slot'),
+                                       ('storm-zero', thunder_storm, 'thunder storm calls')):
             MUTATION = mutation
             try:
                 group(rig, random.Random(group.__name__))
