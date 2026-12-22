@@ -363,6 +363,7 @@ each, from `tools/emu/minipanel_layout.py` (game.exe's layout at 640 ×
     belt of more than one row (`FUN_004979f0`: 1 with none). So the
     bar moves left while the popup is up.
     The bar moves to stay centred over the HUD strip the panels leave.
+  - The "left" flag has its own oracle, `tools/emu/minipanel_left_flag.py` (--mutation-check): it pins the fifteen-index probe order through `FUN_004538d0`, the stop at the first nonzero and the closing re-probe of 0x24 that writes `DAT_007bc96c` (names.tsv 0047ea60). Verified directly, 2026-12-14.
 - Buttons (`PANEL\minipanelbtn`):
   - x0 = W/2-0x4a (R: W/2-0xca, L: W/2+0x39), step 0x15, bottom H-0x32;
     wide: W/2-0x54 (R: W/2-0xca, L: W/2+0x23);
