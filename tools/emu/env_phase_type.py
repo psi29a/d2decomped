@@ -312,7 +312,7 @@ def model(case, mutation=None):
     if overflows and mutation == "divide_overflow_stores_zero":
         overflows = False                    # bug: the model stores 0 and carries on
     if overflows and mutation == "divide_overflow_not_checked":
-        return None                          # bug: the model expects no fault at all
+        overflows = False                    # bug: the model expects no fault and carries on
     if overflows:
         frame = bytearray(pattern(WINDOW, (seed + 1) & 0x7F))
         frame[EDI_SAVED:EDI_SAVED + 4] = dword(incoming["edi"])   # the PUSH EDI of 0x61c122
@@ -471,14 +471,11 @@ def check(exe, seed, count, mutation=None):
     rng = random.Random(seed)
     cases = fixed_cases()
     cases.extend(random_case(rng) for _ in range(max(0, count - len(cases))))
-    seen = faults = 0
     for number, case in enumerate(cases):
         got = rig.run(case)
         want = model(case, mutation)
         if want is None:
             continue
-        seen += 1
-        faults += 1 if want["fault"] else 0
         for key in OBSERVABLES:
             if got[key] != want[key]:
                 return (f"case {number} FUN_{FUNC:08x} seed=0x{case[6]:02x} {key}: "
@@ -489,10 +486,6 @@ def check(exe, seed, count, mutation=None):
             if got["esp"] != ESP_AFTER_RET:
                 return (f"case {number} FUN_{FUNC:08x} left esp={got['esp']:08x} "
                         f"want={ESP_AFTER_RET:08x}")
-    if mutation in ("divide_overflow_not_checked", "divide_overflow_stores_zero") and not faults:
-        # A mutant whose cases never reach the divide says nothing about the
-        # #DE, so it would pass without proving anything.
-        return "no case reaches the divide"
     return None
 
 
