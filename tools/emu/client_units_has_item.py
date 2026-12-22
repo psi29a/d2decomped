@@ -126,7 +126,7 @@ def verify(machine, state, unit_pool, case, claim=None):
         base = TABLE_0 if tbl == 0 else TABLE_1
         machine.w32(base + b * 4, ptrs[0])
         for j, p in enumerate(ptrs):
-            machine.w32(p + 0xE4, ptrs[j + 1] if j + 1 < len(ptrs) else 0)
+            machine.view("unit", p).player_next = ptrs[j + 1] if j + 1 < len(ptrs) else 0
         mapped.append((tbl, b, ptrs))
     match_unit = unit_pool[match_idx] if match_idx is not None else None
 
