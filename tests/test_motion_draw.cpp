@@ -2,7 +2,7 @@
 // test-links: rules
 // A client missile's motion record, launched and stepped (FUN_004da350), against stock 1.14d's own
 // run by tools/emu/motion_draw.py (motion_draw_cases.inc): Meteor's fall, Blizzard's shards and
-// random launches. Then where the draw puts the offsets (FUN_00471620 without perspective).
+// random launches; and its throws (motion_toss_cases.inc, --toss). Then where the draw puts the offsets (FUN_00471620 without perspective).
 #include <motion.hpp>
 
 #include <cassert>
@@ -15,9 +15,22 @@ int main() try {
 #include "motion_draw_cases.inc"
     };
     for (const auto& row : cases) {
-        const d2d::rules::MotionRecord motion{ { row.x, row.y, row.z }, { row.vx, row.vy, row.vz } };
+        const d2d::rules::MotionRecord motion{ { row.x, row.y, row.z }, { row.vx, row.vy, row.vz }, {}, 0 };
         const auto drawn = d2d::rules::motion_draw(motion, row.steps);
         assert(drawn.x == row.draw_x && drawn.y == row.draw_y && drawn.z == row.draw_z);
+    }
+    struct Thrown { int height, frames, pull; bool ends; int bounces, keep, steps, draw_x, draw_y, draw_z, left; };
+    const Thrown throws[] = {
+#include "motion_toss_cases.inc"
+    };
+    for (const auto& row : throws) {
+        d2d::rules::MotionRecord motion;
+        motion.toss = { row.height, row.frames, row.pull, row.ends, row.bounces, row.keep };
+        const auto after = d2d::rules::motion_after(motion, row.steps);
+        assert(after.draw.x == row.draw_x && after.draw.y == row.draw_y && after.draw.z == row.draw_z && after.bounces == row.left);
+        // A step its maker runs is one of them.
+        motion.ahead = 1;
+        assert(row.steps == 0 || d2d::rules::motion_draw(motion, row.steps - 1).z == row.draw_z);
     }
     // Half the drawn z, truncated toward 0, on both screen axes: Meteor's first frame up and to the left.
     const auto first = d2d::rules::motion_screen({ -435, -218, -1450 });

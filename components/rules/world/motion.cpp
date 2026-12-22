@@ -1,0 +1,64 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+#include "motion.hpp"
+
+#include <algorithm>
+#include <array>
+#include <cstddef>
+#include <cstdint>
+
+namespace d2d::rules {
+
+namespace {
+
+// game.exe's registers wrap.
+constexpr std::int32_t wrapped(std::int64_t value) { return std::int32_t(std::uint32_t(value)); }
+
+}  // namespace
+
+// FUN_004da350 run `steps` times (flags 2 and 4 as the toss has them, never 0x10, following its owner, or 0x20): the
+// position moves by the velocity, then the velocity by the acceleration. A counted toss that has run out stops, back
+// over its spot. With bounces, z at or below 0 turns the speed round, truncated; without, the record stops at 0 once
+// x, y and z (each >> 11) are all at or below it. Then x and y >> 11 go through pair_project (FUN_00643290:
+// (x - y) >> 1, (x + y) >> 2) and z >> 11 is negated. Before its first step the offsets are FUN_004da000's zeros.
+MotionState motion_after(const MotionRecord& motion, int steps) {
+    const Toss& toss = motion.toss;
+    MotionState out{ {}, toss.bounces };
+    steps += motion.ahead;
+    if (steps <= 0 || motion.none()) return out;
+    std::array<std::int32_t, 3> raw{}, velocity{};
+    std::int32_t pull = 0;
+    if (toss.frames > 0) {
+        pull = toss.pull != 0 ? toss.pull : -0x1000;
+        raw[2] = wrapped(std::int64_t(toss.height) << 11);
+        const std::int32_t fallen = wrapped(std::int64_t(wrapped(std::int64_t(pull) * toss.frames)) * toss.frames);
+        velocity[2] = wrapped(-(std::int64_t(toss.height) << 11) - fallen / 2) / toss.frames;
+    } else
+        for (std::size_t axis = 0; axis < 3; ++axis) {
+            raw[axis] = wrapped(std::int64_t(motion.position[axis]) << 11);
+            velocity[axis] = wrapped(std::int64_t(motion.velocity[axis]) << 11);
+        }
+    int left = toss.frames;
+    for (int step = 0; step < steps; ++step) {
+        bool stopped = false;
+        for (std::size_t axis = 0; axis < 3; ++axis) raw[axis] = wrapped(std::int64_t(raw[axis]) + velocity[axis]);
+        velocity[2] = wrapped(std::int64_t(velocity[2]) + pull);
+        if (toss.frames > 0 && toss.ends && left-- == 0) stopped = true;
+        if (toss.frames > 0 && toss.bounces > 0) {
+            if ((raw[2] >> 11) <= 0) {
+                velocity[2] = wrapped(std::int64_t(toss.keep) * velocity[2]) / -100;
+                raw[2] = 0;
+                if (out.bounces == 0) stopped = true;
+                else --out.bounces;
+            }
+        } else if (std::ranges::all_of(raw, [](std::int32_t value) { return (value >> 11) <= 0; })) {
+            raw = {};
+            stopped = true;
+        }
+        if (stopped) break;
+    }
+    const int at_x = raw[0] >> 11, at_y = raw[1] >> 11;
+    out.draw = { (at_x - at_y) >> 1, (at_x + at_y) >> 2, -(raw[2] >> 11) };
+    return out;
+}
+
+}  // namespace d2d::rules

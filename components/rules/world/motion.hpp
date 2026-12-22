@@ -4,40 +4,40 @@
 #pragma once
 
 #include <array>
-#include <cstddef>
 #include <cstdint>
 
 namespace d2d::rules {
 
+// Up `height` whole units and back down over `frames` ticks (FUN_004da5b0; 0 none), pulled by `pull`, raw 21.11
+// (FUN_004da250; 0 its default). `ends`: it stops for good as the ticks run out, over the ground or not. With
+// `bounces` over 0 (FUN_004da2f0) a ground hit throws it up again at `keep` % of its speed; the one after them stops it.
+struct Toss {
+    std::int32_t height = 0, frames = 0, pull = 0;
+    bool ends = true;
+    std::int32_t bounces = 0, keep = 0;
+    friend constexpr bool operator==(const Toss&, const Toss&) = default;
+};
+
 // Position and velocity in whole units (FUN_004da1d0 / FUN_004da200 shift
-// them << 11 into the record's 21.11); no acceleration, no target, arrival
-// limits 0 (FUN_004da000 zeroes them).
+// them << 11 into the record's 21.11), which a toss replaces; arrival
+// limits 0 (FUN_004da000 zeroes them). `ahead`: the steps its maker runs
+// before its first tick (FUN_004cd540's flag 0x100 runs one).
 struct MotionRecord {
     std::array<std::int32_t, 3> position{}, velocity{};
-    [[nodiscard]] constexpr bool none() const { return position == std::array<std::int32_t, 3>{} && velocity == std::array<std::int32_t, 3>{}; }
+    Toss toss;
+    std::int32_t ahead = 0;
+    [[nodiscard]] constexpr bool none() const { return position == std::array<std::int32_t, 3>{} && velocity == std::array<std::int32_t, 3>{} && toss.frames == 0; }
 };
 
 // The record's draw offsets (+0x34..+0x3c), in pixels: x and y right and
 // down the screen, z its height negated.
 struct MotionDraw { int x = 0, y = 0, z = 0; };
 
-// FUN_004da350 run `steps` times on the record (flags 0: neither thrown,
-// bouncing nor following its owner): the position moves by the velocity
-// until x, y and z (each >> 11) are all at or below 0, where it stops at 0;
-// then x and y >> 11 go through pair_project (FUN_00643290: (x - y) >> 1,
-// (x + y) >> 2) and z >> 11 is negated. Before its first step the record's
-// offsets are FUN_004da000's zeros.
-[[nodiscard]] constexpr MotionDraw motion_draw(const MotionRecord& motion, int steps) {
-    if (steps <= 0 || motion.none()) return {};
-    std::array<std::int64_t, 3> raw{};
-    for (std::size_t axis = 0; axis < 3; ++axis) raw[axis] = std::int64_t(motion.position[axis]) << 11;
-    for (int step = 0; step < steps; ++step) {
-        for (std::size_t axis = 0; axis < 3; ++axis) raw[axis] = std::int32_t(raw[axis] + (std::int64_t(motion.velocity[axis]) << 11));
-        if ((raw[0] >> 11) <= 0 && (raw[1] >> 11) <= 0 && (raw[2] >> 11) <= 0) { raw = {}; break; }
-    }
-    const int at_x = int(raw[0] >> 11), at_y = int(raw[1] >> 11);
-    return { (at_x - at_y) >> 1, (at_x + at_y) >> 2, -int(raw[2] >> 11) };
-}
+// Where the record stands after some steps: its draw, and the bounces it has left (FUN_004da320).
+struct MotionState { MotionDraw draw; int bounces = 0; };
+
+[[nodiscard]] MotionState motion_after(const MotionRecord& motion, int steps);
+[[nodiscard]] inline MotionDraw motion_draw(const MotionRecord& motion, int steps) { return motion_after(motion, steps).draw; }
 
 // Where FUN_00471620 draws a unit without perspective (0x47172a..0x471767):
 // its spot plus half the drawn z (truncated) on both screen x and y, then
