@@ -438,7 +438,7 @@ Rows run in address order.
 | `FUN_00479bb0` | ECX id: `mov edx, ecx` and `jmp FUN_004792e0`, so it is `roster_find` (the record whose `+0x10` or `+0x38` list holds the id) | `FUN_00453b30`, `FUN_00478d90`, `FUN_0049e8f0` |
 | `FUN_00479c20` | ECX record: null gives 0. Else `FUN_004dc440(mine, record id, 1)`: the relation bit 1 (loot) from the local player to the record | `FUN_0049a090`, `FUN_0049b330`, `FUN_0049b990` |
 | `FUN_00479c60` | as `FUN_00479c20` with mask 2 (not heard) | the same three |
-| `FUN_00479ca0` | as `FUN_00479c20` with mask 4 (squelched) | the same three |
+| `FUN_00479ca0` | as `FUN_00479c20` with mask 4 (squelched): fastcall ECX a record, 0 when it is null, otherwise `FUN_004dc440`'s answer asked with the local player's own id (`DAT_007a6a70`, then `+0xc`) and that record's `+0x10`; with no local player it asks with -1 instead. Only `ESI` is saved (2026-12-21, `Disasm 00479C60..00479D00`) | the same three; `tools/emu/roster_relation_4.py` |
 | `FUN_00479ce0` | ECX record: a null record gives up before anything else runs. Otherwise 1 when `FUN_004dc440(local id, record +0x10, 8)` — the hostile bit of the local player's own list keyed by the record — is set, and with no local player it asks anyway with -1 in that unit's place. Exactly 0 or 1 | the same three |
 | `FUN_00479d20` | ECX record: null gives 1; else the dword `+0x30` (the relationship of party.md) | `FUN_0049a090`, `FUN_0049bad0` |
 | `FUN_00479da0` | ECX record: null does nothing. Else `FUN_00479d30` with EDI = 1 (toggles bit 1), then `FUN_004dc440` is read again and `FUN_00478740` sends C->S 0x5d: type byte 1, a flag byte (1 when the masked value is nonzero, else 0), the id dword. 7 bytes | `FUN_0049b990` |
