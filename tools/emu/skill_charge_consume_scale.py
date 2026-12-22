@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: MIT
-"""FUN_004f2160: Decrement skill charge count and scale unit speed by 100%.
+"""FUN_004f2160: Decrement skill charge count and scale unit animation position (+0x44) by 100%.
 
     cd tools/emu && .venv/bin/python skill_charge_consume_scale.py \
         --exe /path/to/game.exe --mutation-check
