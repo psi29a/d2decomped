@@ -26,6 +26,7 @@
 #include <item_price.hpp>
 #include <leap.hpp>
 #include <monsters.hpp>
+#include <montypes.hpp>
 #include <overlays.hpp>
 #include <per_level.hpp>
 #include <pets.hpp>
@@ -56,6 +57,29 @@
 #include <vector>
 
 namespace d2d::game {
+
+namespace {
+
+// FUN_005541b0 == 0 for monsters: not gone and not in DT (0) or DD (12).
+bool mode_live(const Monster& monster) {
+    return !monster.gone && monster.mode != "DT" && monster.mode != "DD";
+}
+
+int mon_bin_id_of(const GameData& game_data, int row) {
+    if (row < 0) return -1;
+    if (game_data.mon_bin.empty()) return row;
+    const auto target = std::size_t(row);
+    if (target < game_data.mon_bin.size() && game_data.mon_bin[target] == target) return row;
+    if (target > 0 && target - 1 < game_data.mon_bin.size() && game_data.mon_bin[target - 1] == target) return row - 1;
+    const auto found = std::ranges::find(game_data.mon_bin, target);
+    return found != game_data.mon_bin.end() ? int(found - game_data.mon_bin.begin()) : -1;
+}
+
+const d2d::rules::MonType* mon_type_at(const GameData& game_data, int type) {
+    return type >= 0 && std::size_t(type) < game_data.monsters.types.size() ? &game_data.monsters.types[std::size_t(type)] : nullptr;
+}
+
+}  // namespace
 
 // The player as combat sees them: item stats summed like the char
 // panel's (worn, charms, what's socketed), the weapon and shield worn,
@@ -1131,17 +1155,19 @@ void apply_monster_foe_poison(Monster& target, int poison, int poison_ticks, std
 // FUN_0057cee0 takes the life (0x57d658), so its skill on attack rolls before a kill's skill on kill.
 auto Fight::land(std::size_t monster_index, const d2d::rules::Blow& blow, bool by_player, std::uint32_t now_ms, int striker, bool attack_event) -> bool {
         using namespace d2d::d2s;
+        if (monster_index >= monsters.size()) return false;
         auto& target = monsters[monster_index];
         const auto raise_attack_event = [&] {
             if (attack_event) item_event_skills(d2d::rules::kStatSkillOnAttack, striker == merc_foe_id(), int(monster_index), true, true, now_ms);
         };
         if (!target.targetable()) { raise_attack_event(); return false; }   // under the sand, aloft: nothing reaches it
         if (target.align == 2) { raise_attack_event(); return false; }      // converted: no foe of the player's side (FUN_00554200)
-        if (target.alive()) target.struck_by = striker;             // FUN_00621d50: not once it's dying (FUN_005541b0)
+        if (mode_live(target)) target.struck_by = striker;                  // FUN_00621d50: not once it's dying (FUN_005541b0)
         // Prevent Monster Heal (FUN_0057d810, run as the to-hit roll passes):
         // a player's only, not on the ubers (hcIdx 704..709); state 0x34
         // for 120 000 frames.
-        if (blow.prevent_heal && striker == player_foe_id() && (target.type < 704 || target.type > 709)) target.no_heal_until = now_ms + 120'000u * 40;
+        const int target_bin = mon_bin_id_of(*game_data, target.type);
+        if (blow.prevent_heal && striker == player_foe_id() && (target_bin < 704 || target_bin > 709)) target.no_heal_until = now_ms + 120'000u * 40;
         if (blow.blocked && !blow.hit) { raise_attack_event(); block_anim(*game_data, target, now_ms); return false; }
         if (!blow.hit) { raise_attack_event(); return false; }
         target.hit_class = blow.hit_class;
@@ -1162,7 +1188,7 @@ auto Fight::land(std::size_t monster_index, const d2d::rules::Blow& blow, bool b
         // (FUN_0057cee0's kill flag, FUN_005a6920 at 0): d2d's merc never has 0x36 (Monster::uninterruptable: a whirl,
         // a leap or a nest), so no merc is under 0x5c here.
         // Its mana half: merc_mana_back.
-        if (striker == merc_foe_id() && blow.life > 0 && actor->merc && actor->merc->alive())
+        if (striker == merc_foe_id() && blow.life > 0 && actor->merc && mode_live(*actor->merc))
             actor->merc->set_life_fine(int(std::min<std::int64_t>(std::int64_t(merc_max_life()) << 8, std::int64_t(actor->merc->life_fine()) + blow.life)));
         if (striker == merc_foe_id()) merc_mana_back(blow.mana);
         // One poison at a time, the stronger wins (FUN_0057ac50); at 0 life
@@ -1174,8 +1200,10 @@ auto Fight::land(std::size_t monster_index, const d2d::rules::Blow& blow, bool b
         // one only, FUN_00625310). Then rand % 100 < 20 on the monster's seed puts state
         // 107 (shatter) on, else off; never on a deadCol monster (MonStats2 flag 19).
         // A death under it shatters (boss_events, rules::shatter_rows).
-        if (const int cold_effect = target.type >= 0 ? game_data->monsters.types[std::size_t(target.type)].diff[std::size_t(target.difficulty)].cold_effect : 0; blow.chill_ticks > 0 && cold_effect != 0) {
-            const int divisor = game_data->cold_divisor[std::size_t(target.difficulty)];
+        const auto* target_type = mon_type_at(*game_data, target.type);
+        const auto target_diff = std::size_t(std::clamp(target.difficulty, 0, 2));
+        if (const int cold_effect = target_type ? target_type->diff[target_diff].cold_effect : 0; blow.chill_ticks > 0 && cold_effect != 0) {
+            const int divisor = game_data->cold_divisor[target_diff];
             const int ticks = std::max(cold_effect < 0 && divisor != 0 ? blow.chill_ticks / divisor : blow.chill_ticks, 1);
             target.chill_until = std::max(target.chill_until, now_ms + std::uint32_t(ticks) * 40);
             target.shatter = target.seed.next() % 100 < 20 && !target.npc.dead_col;
@@ -1188,7 +1216,7 @@ auto Fight::land(std::size_t monster_index, const d2d::rules::Blow& blow, bool b
         // FUN_0063e9f0) or Velocity 0 (+0x32) can't be stunned; 250 frames at
         // most (the hirelings' 13, FUN_0063ee90, is for mercs struck). The
         // gear's stun length (stat 66) comes in the blow (rules::player_blow).
-        if (const auto* stun_type = target.type >= 0 ? &game_data->monsters.types[std::size_t(target.type)] : nullptr;
+        if (const auto* stun_type = target_type;
             blow.stun_ticks > 0 && (!stun_type || (!stun_type->boss_column && stun_type->velocity != 0))) {
             const bool special = target.boss != d2d::rules::Boss::none && target.boss != d2d::rules::Boss::minion;
             if (!special || striker_seed(striker).next() % 100 >= 90) target.stun_until = target.stunned_until = now_ms + std::uint32_t(std::min(blow.stun_ticks, 250)) * 40;
@@ -1198,7 +1226,7 @@ auto Fight::land(std::size_t monster_index, const d2d::rules::Blow& blow, bool b
         // held to 50 on a champion, unique, superunique or MonStats boss, 90 on another (rules::item_slow).
         // A fan's side missile skips this event-6 effect through missile_owner_event_fighter
         // (FUN_0059fa30 -> FUN_005ad730 -> FUN_0057c6c0).
-        if (const auto* slow_type = target.type >= 0 ? &game_data->monsters.types[std::size_t(target.type)] : nullptr; blow.slow != 0 && slow_type) {
+        if (const auto* slow_type = target_type; blow.slow != 0 && slow_type) {
             const bool special = target.boss != d2d::rules::Boss::none && target.boss != d2d::rules::Boss::minion;
             if (const int slow = d2d::rules::item_slow(blow.slow, 1, special, slow_type->boss_column, false, target.boss == d2d::rules::Boss::superunique))
                 put_slow(*game_data, target, slow, now_ms);
@@ -1215,9 +1243,9 @@ auto Fight::land(std::size_t monster_index, const d2d::rules::Blow& blow, bool b
             const int damage_fine = blow.phys_fine, pct = calc(*curse, curse->calc[0], target.curse.level);   // the hit's +8: its physical
             if (striker == player_foe_id() && !dead())
                 actor->character.stats.values[kLife] = d2d::rules::life_tap_life(actor->character.stats.values[kLife], actor->character.stats.values[kMaxLife], damage_fine, pct);
-            else if (striker == merc_foe_id() && actor->merc && actor->merc->alive())
+            else if (striker == merc_foe_id() && actor->merc && mode_live(*actor->merc))
                 actor->merc->set_life_fine(int(d2d::rules::life_tap_life(actor->merc->life_fine(), std::int64_t(merc_max_life()) << 8, damage_fine, pct)));
-            else if (const auto pet = std::ranges::find_if(actor->pets, [&](const Pet& each) { return each.monster.id == striker; }); pet != actor->pets.end() && pet->monster.alive())
+            else if (const auto pet = std::ranges::find_if(actor->pets, [&](const Pet& each) { return each.monster.id == striker; }); pet != actor->pets.end() && mode_live(pet->monster))
                 pet->monster.set_life_fine(int(d2d::rules::life_tap_life(pet->monster.life_fine(), pet->monster.max_life_fine(), damage_fine, pct)));
         }
         raise_attack_event();
@@ -1248,9 +1276,8 @@ auto Fight::land(std::size_t monster_index, const d2d::rules::Blow& blow, bool b
 // (FUN_005a2ba0) tests mode 3, so only a landed hit with no get-hit, out
 // of one, sets off Lightning Enchanted's bolts.
 auto Fight::struck_event(Monster& target, bool knockback) const -> void {
-        if (!target.alive() || target.mode == "GH") return;
-        if (const auto* type_info = (target.type >= 0 && std::size_t(target.type) < game_data->monsters.types.size())
-                                  ? &game_data->monsters.types[std::size_t(target.type)] : nullptr;
+        if (!mode_live(target) || target.mode == "GH") return;
+        if (const auto* type_info = mon_type_at(*game_data, target.type);
             knockback && type_info && type_info->can_get_hit && type_info->can_knock_back) return;
         target.struck_event = true;
     }
@@ -2196,7 +2223,7 @@ auto Fight::spot(const d2d::rules::Skill& skill, std::uint32_t now_ms, const Cas
                     length /= divisor;
                 const std::uint32_t until = now_ms + std::uint32_t(std::max(length, 25)) * 40;
                 const auto set = [&](Monster& monster, int kind, int id) {
-                    if (game_data->monsters.types[std::size_t(monster.type)].switch_ai) monster.set_kind = kind, monster.set_id = id, monster.set_until = until;
+                    if (const auto* type_info = mon_type_at(*game_data, monster.type); type_info && type_info->switch_ai) monster.set_kind = kind, monster.set_id = id, monster.set_until = until;
                 };
                 // FUN_005c34b0 after a put with the record's +8 (do 30's dimvision / terror, FUN_005c3400; Taunt's always,
                 // 0x5d8655): the special AI by the skill's state, 0x17 dimvision 10, 0x38 terror 11, 0x1b taunt 12.
