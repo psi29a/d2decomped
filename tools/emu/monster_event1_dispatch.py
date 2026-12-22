@@ -92,8 +92,8 @@ def verify(machine, state, ptrs, case, claim=None):
     unit_ptr, entry_ptr, cb_addr = ptrs
     game, has_unit, mode, has_entry, has_cb = case
     mu = machine.mu
-    machine.w32(unit_ptr + 0x10, mode)
-    machine.w32(entry_ptr + 8, cb_addr if has_cb else 0)
+    machine.view("unit", unit_ptr).mode = mode
+    machine.view("monster_mode_entry", entry_ptr).callback = cb_addr if has_cb else 0
     state["events"].clear()
     state["entry_ret"] = entry_ptr if has_entry else 0
 
