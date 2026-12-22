@@ -4210,3 +4210,4 @@ address	name	evidence
 005a7be0	monster_event1_dispatch	Unit event 1 handler (0x6e2494): looks up mode entry via FUN_005a78a0(unit, unit?unit+0x10:0); invokes [entry+8](game, unit) or falls back to monster_skill_reset(game) (monster-event1-dispatch.md)
 0047d920	menu_key_up	Escape-menu Up key: decrements [0x7bc938] with wrap to *[0x7bc93c]-1, skips type -1 and disabled rows ([row+0x110]()==0), plays sound 1, marks msg handled (menu-key-up.md)
 0047d8a0	menu_key_down	Escape-menu Down key: increments [0x7bc938] with wrap to 0 past *[0x7bc93c]-1, skips type -1 and disabled rows ([row+0x110]()==0), plays sound 1, marks msg handled (menu-key-down.md)
+0047d9a0	menu_key_left	Escape-menu Left key: checks [row+0x110], decrements [row+0x124] (type 1 choice wraps to [row+0x120]-1, type 2 slider clamps to 0), invokes [row+0x114] and sound 1 on change (menu-key-left.md)
