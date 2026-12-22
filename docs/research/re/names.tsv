@@ -4159,6 +4159,7 @@ address	name	evidence
 006c3440	qs98_add_client	FUN_006bfb70, +0xbc4 with QServer98.cpp 0x91
 006c4430	scmd_list_dtor	60 bytes, __thiscall(ECX=list) RET: calls FUN_006c43f0(list) to unlink all nodes, then unlinks terminator at list+4 when nonzero (negative NOT / non-negative offset decode) and zeroes list+4..+8; oracle scmd_list_dtor.py
 006c4ca0	scmd_get_seen_by_id	70 bytes (0x006c4ca0..0x006c4ce5), __stdcall (id, ret 4): walks SCmd lists [0x74c494] then [0x74c4a0] while signed(node)>0 matching [node+0xc]==id, returns [node+0x38] (seen flag) or 0. Measured 2026-12-22.
+006c4d70	scmd_get_value_by_id	70 bytes (0x006c4d70..0x006c4db5), __stdcall (id, ret 4): walks SCmd lists [0x74c494] then [0x74c4a0] while signed(node)>0 matching [node+0xc]==id, returns [node+0x3c] (value) or 0. Measured 2026-12-22.
 006c50d0	tga_header_ok	EAX header: image type 1, 2, 9 or 10, no interleave bits (+0x11 & 0xc0); a true-colour image (map type 0) 24-bit with no alpha bits or 32-bit with 8; a mapped one (map type 1) 8-bit with at most 256 entries of 24 or ... (source-frontier.md)
 006c5150	tga_palette_read	The colour map (first index +3, count +5, entry bits +7) into 256 four-byte entries, B G R swapped to the palette's order, the rest zeroed; 0 when the size doesn't match (source-frontier.md)
 006c5210	tga_pixels_read	Pixels into the buffer, flipped by the origin bits (+0x11 bits 4, 5); types 1 and 2 raw, 9 and 10 run-length (a byte with bit 7: a run of (b & 0x7f) + 1 copies, else b + 1 literal pixels); 0 on a short buffer or ... (source-frontier.md)
