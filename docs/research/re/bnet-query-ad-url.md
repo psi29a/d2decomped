@@ -14,7 +14,7 @@ Row of `build/gaps/functions.tsv` carrying status `cited` on 2026-12-22
 |---|---|---|
 | `0x0051abb0..0x0051abc9` | `FUN_00520c00(0x41)`, `FUN_0051c5c0(0x41, &ad_id, 4)` | begin and send 4-byte `SID_QUERYADURL` request |
 | `0x0051abca..0x0051abd3` | `test eax, eax; jge; xor eax, eax; ret` | fail with `0` on negative send result |
-| `0x0051abd4..0x0051abea` | `FUN_00520b70(0x41)`, `eax = [0x8818dc]`, `eax ? eax + 4 : 0` | complete wait and return response payload pointer |
+| `0x0051abd4..0x0051abea` | `FUN_00520b70(0x41)`, `eax = [0x8818dc]`, `eax ? eax + 4 : 0` | finish wait and return response payload pointer |
 
 ## Verification
 

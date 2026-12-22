@@ -6,7 +6,7 @@ Row of `build/gaps/functions.tsv` carrying status `cited` on 2026-12-22
 
 | Address | Name | Reading | d2d |
 |---|---|---|---|
-| `FUN_006b06f0` | `pkware_fill_decode_table` | 58 bytes (`0x006b06f0..0x006b0729`), `__cdecl void(count, lengths, codes, out_table)`, `RET`, leaf function. For `i = count - 1` down to `0` (returning immediately if `count <= 0`), sets `step = 1 << lengths[i]` and fills `out_table[codes[i] + k * step] = i` for all indices `< 0x100`. Verified by `tools/emu/pkware_fill_decode_table.py --mutation-check` | replaced (StormLib) |
+| `FUN_006b06f0` | `pkware_fill_decode_table` | 58 bytes (`0x006b06f0..0x006b0729`), `__cdecl void(count, lengths, codes, out_table)`, `RET`, leaf function. For `i = count - 1` down to `0` (returning immediately if `count <= 0`), sets `step = 1 << lengths[i]` and fills `out_table[codes[i] + k * step] = i` for each index `< 0x100`. Verified by `tools/emu/pkware_fill_decode_table.py --mutation-check` | replaced (StormLib) |
 
 ## `FUN_006b06f0` (`pkware_fill_decode_table`)
 

@@ -13,7 +13,7 @@ Row of `build/gaps/functions.tsv` carrying status `cited` on 2026-12-22
 | Range | Instructions | Meaning |
 |---|---|---|
 | `0x0041fa40..0x0041fa4a` | `mov eax, [esi+0xc]; test eax, eax; je` | skip when buffered length is zero |
-| `0x0041fa4b..0x0041fa69` | `WriteFile([esi+8], esi+0x1c, [esi+0xc], &[ebp-4], 0)`; `FlushFileBuffers([esi+8])` | write all buffered text (including pending) and flush handle |
+| `0x0041fa4b..0x0041fa69` | `WriteFile([esi+8], esi+0x1c, [esi+0xc], &[ebp-4], 0)`; `FlushFileBuffers([esi+8])` | write buffered text (including pending) and flush handle |
 | `0x0041fa6a..0x0041fa7b` | `[esi+0xc]=0; [esi+0x10]=0; ret` | reset total and committed lengths |
 
 ## Verification
