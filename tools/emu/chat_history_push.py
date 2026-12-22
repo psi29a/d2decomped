@@ -5,8 +5,8 @@
 
 # gaps-runs: 0043f510
 
-FUN_0043f510 takes the line in ESI and answers nothing (80 bytes,
-0x43f510..0x43f55e). chatdlg.md:101 describes the ten 0x100-byte history lines
+FUN_0043f510 takes the line in ESI and answers nothing (73 bytes,
+0x43f510..0x43f559). chatdlg.md:101 describes the ten 0x100-byte history lines
 at 0x77b1d8 with the count in DAT_0077bd50, and chatdlg.md:327 gives this
 function's row; `FUN_004423b0` (`chatdlg_typed_line`) is its caller. Four steps:
 
@@ -15,8 +15,9 @@ function's row; `FUN_004423b0` (`chatdlg_typed_line`) is its caller. Four steps:
 2. The line in ESI is copied to 0x77b1d8, one byte at a time, and the copy
    stops after the NUL that ends it, so the rest of the first line keeps its
    old bytes.
-3. `DAT_0077bd50` is incremented and clamped to 10: the store runs before the
-   compare, so a count already at or above 10 is written back as 10.
+3. `DAT_0077bd50` is incremented and clamped to 10: the store runs after the
+   compare and before the branch, so a count already at or above 10 is written
+   back as 10.
 4. RET.
 
 ## The oracle
@@ -27,7 +28,7 @@ words it is given, then copies them itself so the move is observable. Each case
 writes the ten history lines and the count into the emulator's own copy of .bss,
 calls the function with ESI on a line, and compares the hook event, the whole
 history, the count and EIP, ESP and EAX against a model written from the
-disassembly. The 80-byte body is compared byte for byte before any case runs.
+disassembly. The 73-byte body is compared byte for byte before any case runs.
 Mutants `move_skipped`, `move_wrong_source`, `move_wrong_size`, `copy_stops_early`,
 `copy_overwrites_nul`, `count_not_bumped`, `clamp_missing` and `clamp_off_by_one`
 plant model faults; each is caught at the default count and at `--count 1`.
