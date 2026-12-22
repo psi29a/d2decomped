@@ -107,23 +107,23 @@ def verify(machine, state, list_ptr, prev_ptr, new_ptr, case, claim=None):
     link_off, extra, flags, alloc_ok, has_prev = case
     mu = machine.mu
     sentinel = list_ptr + 4
-    machine.w32(list_ptr, link_off)
+    list_view = machine.view("sgamedata_list", list_ptr)
+    list_view.link_offset = link_off
 
     if has_prev:
         prev_link = prev_ptr + link_off
-        machine.w32(sentinel, prev_link)
-        machine.w32(sentinel + 4, prev_ptr)
-        machine.w32(prev_link, sentinel)
-        machine.w32(prev_link + 4, (~sentinel) & 0xFFFFFFFF)
+        list_view.first, list_view.tail = prev_link, prev_ptr
+        prev_link_view = machine.view("ts_link", prev_link)
+        prev_link_view.next, prev_link_view.prev = sentinel, (~sentinel) & 0xFFFFFFFF
     else:
-        machine.w32(sentinel, sentinel if alloc_ok else 0)
-        machine.w32(sentinel + 4, (~sentinel) & 0xFFFFFFFF)
+        list_view.first, list_view.tail = sentinel if alloc_ok else 0, (~sentinel) & 0xFFFFFFFF
 
     # Pre-fill new_ptr header with sentinel pattern and zero its link field
-    for off in (4, 8, 0xC, 0x10):
-        machine.w32(new_ptr + off, 0xDEADBEEF)
-    machine.w32(new_ptr + link_off, 0)
-    machine.w32(new_ptr + link_off + 4, 0)
+    new_node = machine.view("sgamedata", new_ptr)
+    for field in ("reserved_04", "reserved_08", "reserved_0c", "reserved_10"):
+        setattr(new_node, field, 0xDEADBEEF)
+    new_link = machine.view("ts_link", new_ptr + link_off)
+    new_link.next, new_link.prev = 0, 0
 
     state["calls"].clear()
     state["ret"] = new_ptr if alloc_ok else 0
@@ -141,25 +141,28 @@ def verify(machine, state, list_ptr, prev_ptr, new_ptr, case, claim=None):
         diffs.append(f"alloc={state['calls']} want {want_alloc}")
     if eax != want_ret:
         diffs.append(f"eax={eax:#x} want {want_ret:#x}")
-    if machine.r32(sentinel) != want_snext:
-        diffs.append(f"sent_next={machine.r32(sentinel):#x} want {want_snext:#x}")
-    if machine.r32(sentinel + 4) != want_stail:
-        diffs.append(f"sent_tail={machine.r32(sentinel + 4):#x} want {want_stail:#x}")
+    if list_view.first != want_snext:
+        diffs.append(f"sent_next={list_view.first:#x} want {want_snext:#x}")
+    if list_view.tail != want_stail:
+        diffs.append(f"sent_tail={list_view.tail:#x} want {want_stail:#x}")
     if want_hdr is not None:
-        got_hdr = [machine.r32(new_ptr + off) for off in (4, 8, 0xC, 0x10)]
+        got_hdr = [getattr(new_node, field) for field in ("reserved_04", "reserved_08", "reserved_0c", "reserved_10")]
         if got_hdr != want_hdr:
             diffs.append(f"hdr={got_hdr} want {want_hdr}")
     if link_check is not None:
         if len(link_check) == 3:
             lk, w_next, w_prev = link_check
-            if (machine.r32(lk), machine.r32(lk + 4)) != (w_next, w_prev):
-                diffs.append(f"link=({machine.r32(lk):#x},{machine.r32(lk + 4):#x}) want ({w_next:#x},{w_prev:#x})")
+            lk_view = machine.view("ts_link", lk)
+            if (lk_view.next, lk_view.prev) != (w_next, w_prev):
+                diffs.append(f"link=({lk_view.next:#x},{lk_view.prev:#x}) want ({w_next:#x},{w_prev:#x})")
         else:
             lk, w_next, w_prev, plk, wp_next = link_check
-            if (machine.r32(lk), machine.r32(lk + 4)) != (w_next, w_prev):
-                diffs.append(f"link=({machine.r32(lk):#x},{machine.r32(lk + 4):#x}) want ({w_next:#x},{w_prev:#x})")
-            if machine.r32(plk) != wp_next:
-                diffs.append(f"prev_next={machine.r32(plk):#x} want {wp_next:#x}")
+            lk_view = machine.view("ts_link", lk)
+            if (lk_view.next, lk_view.prev) != (w_next, w_prev):
+                diffs.append(f"link=({lk_view.next:#x},{lk_view.prev:#x}) want ({w_next:#x},{w_prev:#x})")
+            plk_view = machine.view("ts_link", plk)
+            if plk_view.next != wp_next:
+                diffs.append(f"prev_next={plk_view.next:#x} want {wp_next:#x}")
     for r, v in saved.items():
         if mu.reg_read(r) != v:
             diffs.append(f"clobbered reg {r}")
