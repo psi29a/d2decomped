@@ -1240,6 +1240,7 @@ address	name	evidence
 004a6350	controls_mouse_leave_message	One stack argument (ret 4), a message record. FUN_0044da30() non-zero leaves [+0x18] = 0 and returns. Otherwise it reads the word at [+0xa] zero-extended, calls FUN_004a6260 with ECX = 0x101 for that word equal to 1 and 0x102 for 2, calls nothing for any other value, then [+0x18] = 1, [+0x1c] = 0 and FUN_00420290(record) (controls-mouse-leave-message.md)
 004a6480	ui_cels_free_7c02dc	Frees the DC6s at 0x7c02dc, 0x7c02e0. Only caller FUN_00456d80 (ui-module-frontier.md)
 004a65e0	char_panel_stat_btn_hit	Hit-test control-panel stat button ((W/2-194, W/2-160) x (H-42, H-8)) (char-panel-stat-btn-hit.md)
+004a6690	char_panel_skill_btn_hit	Hit-test control-panel skill button ((W/2+163, W/2+197) x (H-42, H-8)) (char-panel-skill-btn-hit.md)
 004a7080	centered_glyph_draw	ECX left, EDX colour, stack right/text/final: measures text and centres it in the inclusive range only when it fits, then FUN_00502320(text, x, colour, final, 0) (client-frontier.md)
 004a70c0	stat_15c_max_held	EAX unit: the largest value among its stat 0x15c layers (FUN_006261d0(unit, 0x15c, list, 0x20)) whose layer is 0 or names a skill one of its two hands' items holds ... (frontier-ring.md)
 004a76c0	inv_click_left_half	ESI click: at 800 × 600 (d2d_renderer_resolution 2), no FUN_00498dc0, x at most width / 2, y above height − 0x2f: cursor state 6 runs FUN_00453ec0; marks the click handled (+0x18), FUN_00420290, 1. Callers ... (ui-module-frontier.md)
