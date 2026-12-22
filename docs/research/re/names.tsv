@@ -1999,6 +1999,7 @@ address	name	evidence
 0051a560	logon_reply_word_2_set	stores ECX into the global 0x8818c0 and returns; no callee and no stack touched; the only reader is FUN_0051a570 and the one caller FUN_00521220 (the 0x50 AUTH_INFO reply handler) passes [reply] while it passes [reply + 4] to logon_reply_word_set (src-logon-reply-words.md)
 0051a570	logon_reply_word_2_get	answers with the global 0x8818c0 in EAX (MOV EAX,[0x8818c0], 6 bytes, no callee and no stack touched); the six calls are in FUN_0051c320, FUN_0051c350, FUN_0051c3b0 and the three sites at 0x51c246, 0x51c2a6 and 0x51c2d6 (src-logon-reply-words.md)
 0051a7d0	logon_change_password_send	fastcall ret 0x4, one stack word; ECX string copied into the packet, EDX string lowercased and hashed first, stack-argument string hashed last; packet tick || reply word 0x8818bc || digest(tick,word,digest(EDX)) || digest(stack) || ECX copy, send FUN_0051c5c0 id 0x31 with length prefix+strlen+1; answer 1; the sender logon_word_send_pick calls for word 0 (src-logon-word-dispatch.md)
+0051abb0	bnet_query_ad_url	59 bytes, __fastcall(ECX=ad_id): sends Battle.net packet 0x41 (SID_QUERYADURL) with 4-byte ad_id via FUN_00520c00/FUN_0051c5c0/FUN_00520b70; returns [0x8818dc]+4 or 0 on error/null; oracle bnet_query_ad_url.py
 0051ac20	bnet_free_channel_list	DAT_008818c8, Storm free line 0x1ef; FUN_0051c470 (close)
 0051ac50	bnet_get_channel_list	C->S 0x0B: u32 (expansion and ECX == 0), waits, returns DAT_008818c8
 0051aca0	bnet_join_channel	C->S 0x0C: u32 flags + name (default Diablo II)
