@@ -206,7 +206,7 @@ those are what the 3D modes add.
 | `+0x80` | `FUN_004f6450` | A unit's cel, from `FUN_00470ec0` | `0x512410` |
 | `+0x84` | `FUN_004f6480` | A cel in a draw mode | `0x511fb0` |
 | `+0x88` | `FUN_004f64b0` | A cel through a colour table (the fonts) | `0x5120a0` |
-| `+0x8c` | `FUN_004f64e0` | A cel through a draw mode's table, only when arg 5 isn't 0 (callers `FUN_00496f80`, `FUN_00497110`, `FUN_00501df0`) | `0x5121a0` |
+| `+0x8c` | `FUN_004f64e0` | A cel through a draw mode's table: six stack words, skipped whole when arg 5 is 0; the entry gets arg 1 in ECX, arg 2 in EDX and args 3..6 behind it and removes those four with `RET 0x10`, which leaves the thunk's six for its own `RET 0x18` (callers `FUN_00496f80`, `FUN_00497110`, `FUN_00501df0`; tools/emu/renderer_cel_table.py) | `0x5121a0` |
 | `+0x90` | `FUN_004f6540` | A unit's shadow (lighting.md "Unit shadows") | `0x5122e0` |
 | `+0x94` | `FUN_004f6570` | A cel as one solid colour (below). 3D only | `0x5123a0` `ret 8` |
 | `+0x98` | `FUN_004f6510` | A cel inside a clip rectangle (the automap) | `0x512250` |

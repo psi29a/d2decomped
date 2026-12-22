@@ -1626,7 +1626,7 @@ address	name	evidence
 004f6430	renderer_ambient_rgb	slot +0x78: the environment's RGB, 3D drivers only (video-drivers.md)
 004f6450	renderer_unit_cel	slot +0x80, from FUN_00470ec0 (video-drivers.md)
 004f64b0	renderer_cel_colour	slot +0x88: a cel through a colour table, the fonts (video-drivers.md)
-004f64e0	renderer_cel_table	slot +0x8c when arg 5 isn't 0 (video-drivers.md)
+004f64e0	renderer_cel_table	 cdecl, six stack words: calls slot +0x8c of DAT_007c8cc0 with arg 1 in ECX, arg 2 in EDX and args 3..6 behind it (arg 3 nearest), only when arg 5 is not 0, and its answer becomes the return value; nothing is written. The entry removes its four words with RET 0x10, which leaves these six for this thunk's RET 0x18. Call sites 0x497074, 0x4970ce, 0x4971e4, 0x497212, 0x501f68, 0x501f85 (video-drivers.md). Verified renderer_cel_table.py
 004f6510	renderer_cel_clipped	slot +0x98: a cel in a clip rectangle, the automap (video-drivers.md)
 004f6540	renderer_unit_shadow	slot +0x90 (lighting.md "Unit shadows")
 004f6570	renderer_cel_solid	slot +0x94: a cel in one colour, 3D drivers only (video-drivers.md)
