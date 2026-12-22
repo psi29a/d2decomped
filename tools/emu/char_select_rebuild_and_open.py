@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: MIT
-"""FUN_0043b4c0: Copy selected char-select line, rebuild list, teardown screen, and open.
+"""FUN_0043b4c0: Encode selected char-select line as UTF-8, rebuild list, teardown screen, and open.
 
     cd tools/emu && .venv/bin/python char_select_rebuild_and_open.py \
         --exe /path/to/game.exe --mutation-check
