@@ -752,7 +752,7 @@ before sending it.
 One detail decides the rejected-header case: `MOV EAX,[EAX+0xc]` at 0x661103
 reads through EAX, and the internal-error path leaves EAX holding the value
 `FUN_00681e09` answered rather than the record. Stock game.exe's exit does not
-return, so that read never happens there; under a hook that answers, the copy
+return, so that read does not happen there; under a hook that answers, the copy
 runs from the answer instead. The oracle pins that behaviour by hooking the exit
 to a fixed value and checking the destination against it.
 
