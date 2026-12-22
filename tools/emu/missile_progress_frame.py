@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: MIT
-"""FUN_004cc950: map a missile progress value to a 1..12 frame index.
+"""FUN_004cc950: map a missile progress value to a frame index.
 
     cd tools/emu && .venv/bin/python missile_progress_frame.py \
         --exe /path/to/game.exe --mutation-check
@@ -22,7 +22,6 @@ Disassembly (0x004cc950..0x004cc997, 72 bytes, plain RET, no calls):
 import argparse
 import hashlib
 import random
-import struct
 from pathlib import Path
 
 from unicorn.x86_const import (
@@ -39,7 +38,6 @@ import emu
 GAME_SHA256 = "631066c1649c4ea9ffe48bf97e24c00bca1f7a6759c21150f1a79982589adaaf"
 FUNC = 0x004CC950
 REC_SIZE = 0xA0
-LIMIT_OFF = 0x96
 CALL_LIMIT = 50000
 
 CLAIMS = (
@@ -129,7 +127,7 @@ def build_cases(count, seed):
 def verify(machine, rec_addr, progress, limit16, claim=None):
     pat = bytes(((i * 37 + 11) & 0xFF) for i in range(REC_SIZE))
     machine.mu.mem_write(rec_addr, pat)
-    machine.mu.mem_write(rec_addr + LIMIT_OFF, struct.pack('<H', limit16 & 0xFFFF))
+    machine.view("missile_record", rec_addr).frame_limit = limit16 & 0xFFFF
     before = bytes(machine.mu.mem_read(rec_addr, REC_SIZE))
     want = simulate(progress, limit16, claim)
     esp0 = emu.STACK + emu.STACK_SIZE - 0x1000
