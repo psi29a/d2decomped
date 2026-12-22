@@ -31,7 +31,7 @@ the exponent 0 for the g^a mod N power (`srp_client_start`).
 
 ## The disassembly
 
-The body spans `0x52a240`..`0x52a261` (33 octets per functions.tsv): prologue
+The body spans `0x52a240`..`0x52a261` (34 octets per functions.tsv): prologue
 with the two saves at 0x52a243..0x52a244, the local's address and the
 `sbig_new` call at 0x52a245..0x52a24b, the reload of the handle and the
 `sbig_from_unsigned` call at 0x52a250..0x52a255, and the return through EAX at
