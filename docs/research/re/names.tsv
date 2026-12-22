@@ -2066,6 +2066,7 @@ address	name	evidence
 005203b0	bnqueue_pop	API +0x24: head's data to EDX, id to ECX, returns its length
 00520440	bnqueue_clear	frees every node; FUN_0051c470 (close)
 005204a0	bnet_set_first_once	Under 0x882004: DAT_0088201c = the value when unset. 8 Battle.net callers (unnamed-frontier.md)
+005204d0	bnet_error_message_set	67 bytes (0x005204d0..0x00520512), __fastcall (ECX=code, EDX=msg), plain RET: locks DAT_00882004, records first error code in DAT_0088201c and copies up to 0x80 bytes to DAT_00881f80 via FUN_004135d0, unlocks, returns 1. Measured 2026-12-22.
 00520550	bnet_word_882000_set	Disasm 0x520550..0x520576 + tools/emu/bnet_word_882000_set.py oracle 2026-12-10
 00520580	bnet_word_882000_take	Disasm 0x520580..0x5205ed + tools/emu/bnet_word_882000_take.py oracle 2026-12-10
 005205f0	bnet_word_882000_get	Fastcall ECX record: under 0x882004 stores DAT_0088201c then DAT_00882000, the second replaced by 0x881f80 when the first is 0x1b; answers 1
