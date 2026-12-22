@@ -1206,6 +1206,7 @@ address	name	evidence
 0049ff10	item_text_dispatch	selected bks/bkd/tr1 Items code dispatch to book/scroll or general text builders; ui-text-frontier.md and ui_text_frontier.py
 0049ff90	item_text_select	stores EDX item, sets bkd flags and sends 0x3e with ECX owner id or -1; ui-text-frontier.md and ui_text_frontier.py
 004a0000	speech_box_open	12 bytes, no args: xor eax,eax / cmp dword [0x7bf0a4],eax / setnz al / ret. 1 when the speech record is set (npc-talk.md)
+004a0880	ui_panel_flag_reset_dispatch	Dispatch FUN_004b3d10([0x7bf202]) or FUN_0049f960 based on [0x7bf20a], call FUN_00453ae0, clear [0x7bf20a] (ui-panel-flag-reset-dispatch.md)
 004a0e70	speech_text_update	ECX control: rectangle, speech/timed-text update and teardown, UI callbacks and NPC-menu draw; ui-text-frontier.md and ui_text_frontier.py
 004a1730	ui_text_teardown	text close, node free and globals clear (ui-small-frontier.md)
 004a1760	ui_text_close_thunk	tail jump FUN_004a08c0 (ui-small-frontier.md)
