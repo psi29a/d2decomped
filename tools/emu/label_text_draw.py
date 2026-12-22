@@ -7,14 +7,14 @@
 
 FUN_00502360 is the label drawing helper frontend-menu-table.md describes at
 0x500d7e and 0x500d94. It takes ECX a wide text, EDX an x coordinate and four
-stack words (RET 0x10). When the third stack word is nonzero it measures the
-text with FUN_00501840 (text_width_widest_line) and adds 8 to that; when the
-word is zero it passes 0. It then calls FUN_00501c30 with EAX that width,
-ECX the x coordinate, EDX the text and the four stack words reordered, and
-returns whatever FUN_00501c30 answers.
+stack words (y, colour, centre, mode; RET 0x10). When centre is nonzero it
+measures the text with FUN_00501840 (text_width_widest_line) and adds 8 to that
+width; when centre is zero it stages 0. It then calls FUN_00501c30 with EAX the
+colour, ECX the x coordinate, EDX the text and the four stack words reordered
+(y, the staged width, centre, mode), and returns whatever FUN_00501c30 answers.
 
 Both callees are hooked, so the staged words are observed rather than run: the
-width the helper computes, the two registers it sets up and the four words it
+width the helper computes, the registers it sets up and the four words it
 pushes. The 58-byte body is compared byte for byte before any case runs.
 """
 import argparse
