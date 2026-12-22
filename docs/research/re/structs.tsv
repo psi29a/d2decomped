@@ -29,6 +29,7 @@ ai_think	0x08	ptr	target	target passed to a think's skill action	docs/research/r
 ai_think	0x14	u32	distance	initial distance for target search	docs/research/re/ai-control.md:72
 ai_think	0x18	u32	melee	initial melee flag for target search	docs/research/re/ai-control.md:72
 ai_think	0x1c	ptr	monstats	monster row used for think parameters	docs/research/re/ai-control.md:35
+comcallback_node	0xb0	ptr	next	next COM callback user node in the singly-linked list	docs/research/re/comcallback-update-user.md:9
 council_data	0x0d	u8	flail_done	the flail round is over (FUN_005bbc00)	tools/emu/council_rounds.py:31
 council_data	0x0e	u8	cube_done	the Cube round is over (FUN_005bbc00)	tools/emu/council_rounds.py:31
 council_data	0x3c	u32	flails_wanted	players needing the Flail, counted by LAB_005bb7b0	tools/emu/council_rounds.py:31
@@ -120,6 +121,8 @@ grid	0x14	u32	y_copy	see x_copy	tools/emu/sk_tele_spot.py:65
 grid	0x18	u32	w_copy	see x_copy	tools/emu/sk_tele_spot.py:65
 grid	0x1c	u32	h_copy	see x_copy	tools/emu/sk_tele_spot.py:65
 grid	0x20	ptr	cells	the u16 collision words, row-major (docs/research/re/collision.md)	docs/research/re/collision.md:20
+init_ctx	0x00	ptr	game	game passed to an object InitFn	docs/research/re/a1q4-inifuss-tree-init.md:9
+init_ctx	0x04	ptr	obj	object unit passed to an object InitFn	docs/research/re/a1q4-inifuss-tree-init.md:9
 inventory	0x00	u32	magic	0x1020304 when the pointer is an inventory (FUN_0063b2c0, FUN_0063c1e0)	tools/emu/council_rounds.py:35
 inventory	0x0c	ptr	first_item	first item unit (FUN_0063b2c0)	tools/emu/council_rounds.py:35
 inventory	0x20	ptr	cursor	the item unit on the cursor (FUN_0063c1e0)	tools/emu/council_rounds.py:35
@@ -148,10 +151,16 @@ level_rect	0x20	u32	y	the level rect's y	docs/research/re/drlg-barracks.md:57
 level_rect	0x24	u32	w	the level rect's width	docs/research/re/drlg-barracks.md:57
 level_rect	0x28	u32	h	the level rect's height	docs/research/re/drlg-barracks.md:57
 levels	0x04	u8	teleport	the Levels row's Teleport column (0 none, 1 and 2 allowed)	tools/emu/sk_tele_spot.py:124
+menu_row	0x00	u32	type	row type: -1 title, 1 choice, 2 slider	docs/research/re/menu-key-left.md:9
+menu_row	0x110	ptr	predicate	enabled predicate callback; 0 skips the row	docs/research/re/menu-key-down.md:9
+menu_row	0x114	ptr	select_callback	callback invoked after a value change	docs/research/re/menu-key-left.md:9
+menu_row	0x120	u32	limit	choice count or slider maximum	docs/research/re/menu-key-left.md:9
+menu_row	0x124	u32	value	current choice index or slider value	docs/research/re/menu-key-left.md:9
 minion_node	0x00	u32	unit_id	minion unit ID	docs/research/re/ai-control.md:81
 minion_node	0x04	ptr	next	next minion ID node	docs/research/re/ai-control.md:60
 missile_record	0x00	u32	type	record kind; only 3 reaches the data pair	docs/research/re/frontier-ring.md:174
 missile_record	0x14	ptr	data	the data block the pair is written into	docs/research/re/frontier-ring.md:174
+missile_record	0x96	u16	frame_limit	signed 16-bit limit read by FUN_004cc950	docs/research/re/missile-progress-frame.md:9
 missile_request	0x00	u32	flags	launcher request flags	docs/research/re/ai-control.md:220
 missile_request	0x04	ptr	owner	launcher owner	docs/research/re/ai-control.md:220
 missile_request	0x08	ptr	origin	launcher source	docs/research/re/ai-control.md:220
@@ -183,6 +192,7 @@ monster_data	0x16	u16	flags	1 | 8 unique, 1 | 4 | 8 champion, 2 | 8 superunique,
 monster_data	0x26	u16	superunique	superunique id, 0xffff none (FUN_005a01e0)	tools/emu/council_rounds.py:37
 monster_data	0x28	ptr	ai_control	AI control pointer	docs/research/re/ai-control.md:3
 monster_data	0x30	ptr	state_gate	pointer passed to FUN_00572dc0	docs/research/re/ai-control.md:185
+monster_mode_entry	0x08	ptr	callback	event-1 callback for a monster mode entry	docs/research/re/monster-event1-dispatch.md:9
 mount_search_ctx	0x00	u32	limit_sq	squared distance bound passed to FUN_005e1720	tools/emu/act5_search_filters.py:1
 object_init	0x00	ptr	game	game passed to InitFn 21 and 38 (0x59db50 and FUN_0059dad0)	tools/emu/duriel_prison.py:62
 object_init	0x04	ptr	unit	object being initialized (0x59db50 and FUN_0059dad0)	tools/emu/duriel_prison.py:62
@@ -227,8 +237,18 @@ preset_block	0x38	u16	flags	the flag word the entry clears, then sets from the r
 preset_unit	0x0c	ptr	next	the next preset unit of the room's chain	docs/research/re/act1-end.md:862
 preset_unit	0x14	u32	kind	a preset unit whose kind is 5 ends the walk	tools/emu/level_pair_link.py:26
 quest_buffer	0x00	ptr	words	player quest flags, one 16-bit word per quest (0x59d4f0)	tools/emu/duriel_prison.py:60
+quest_data	0x30	u32	statue_mode_0	Talic statue animation mode	docs/research/re/a5q5-set-statue-anim-mode.md:9
+quest_data	0x34	u32	statue_mode_1	Korlic statue animation mode	docs/research/re/a5q5-set-statue-anim-mode.md:9
+quest_data	0x38	u32	statue_mode_2	Madawc statue animation mode	docs/research/re/a5q5-set-statue-anim-mode.md:9
+quest_data	0x47	u8	inifuss_known	Inifuss tree InitFn sets this to 1	docs/research/re/a1q4-inifuss-tree-init.md:9
+quest_data	0x50	u8	inifuss_respawn	flag forcing the Inifuss tree mode to 1	docs/research/re/a1q4-inifuss-tree-init.md:9
+quest_data	0x58	u32	inifuss_mode	stored animation mode for the Inifuss tree	docs/research/re/a1q4-inifuss-tree-init.md:9
+quest_data	0xa4	u8	drehya_spawn_flag	Drehya start spawn flag checked by the InitFn	docs/research/re/a5q3-drehya-start-init.md:9
+quest_data	0xf8	u32	drehya_obj_id	recorded Drehya object id	docs/research/re/a5q3-drehya-start-init.md:9
 quest_event	0x00	ptr	game	game supplied to the quest callback (FUN_0059d050)	tools/emu/duriel_prison.py:77
+quest_event	0x08	ptr	npc	NPC unit pointer in the quest event context	docs/research/re/q39-act3-intro-npc-activate.md:9
 quest_event	0x0c	ptr	player	joining player (0x59d4f0)	tools/emu/duriel_prison.py:60
+quest_event	0x14	ptr	msg_list	message list passed to FUN_00543790	docs/research/re/q39-act3-intro-npc-activate.md:9
 quest_record	0x00	u32	kind	the record's quest id (FUN_00543640 matches it)	tools/emu/council_rounds.py:29
 quest_record	0x04	ptr	game	game owning the quest record (FUN_0059d870)	tools/emu/duriel_prison.py:65
 quest_record	0x09	u8	open	the record is introduced / open	docs/research/re/quests.md:456
@@ -246,6 +266,10 @@ room	0x50	u32	y	its first subtile row	docs/research/re/act1-end.md:737
 room	0x54	u32	w	its width in subtiles	docs/research/re/act1-end.md:737
 room	0x58	u32	h	its height in subtiles	docs/research/re/act1-end.md:737
 room	0x74	ptr	units	head of the room's unit list (FUN_0056b7e0)	tools/emu/thunder_storm.py:16
+roster_node	0x34	ptr	chain	chain pointer freed by FUN_004dc2b0	docs/research/re/roster-free-all.md:9
+roster_node	0x38	ptr	sublist	sublist head freed node by node	docs/research/re/roster-free-all.md:9
+roster_node	0x80	ptr	next	next node in the global roster list	docs/research/re/roster-free-all.md:9
+roster_subnode	0x04	ptr	next	next node in a roster sublist	docs/research/re/roster-free-all.md:9
 sample_key	0x00	u32	first_word	must be nonzero or the key getter FUN_00515710 asserts	docs/research/re/names.tsv:991
 sample_key	0x1c	u32	key	the dword FUN_00515710 returns; FUN_004df9e6 requires it nonzero	docs/research/re/names.tsv:991
 sample_record	0x04	u32	match	compared with the lookup argument by FUN_004df9e6	docs/research/re/names.tsv:991
@@ -254,6 +278,17 @@ sample_slot	0x00	ptr	key_ptr	the key struct passed to FUN_00515710; slot array 0
 sample_slot	0x08	ptr	record_ptr	the record whose +4 and +0x34 FUN_004df9e6 reads	docs/research/re/names.tsv:991
 seed	0x00	u32	low	low word of the random seed	docs/research/re/drlg.md:2347
 seed	0x04	u32	high	high word of the random seed	docs/research/re/drlg.md:2347
+sgamedata	0x04	u32	reserved_04	zeroed in a newly created SGAMEDATA record	docs/research/re/sgamedata-array-append.md:9
+sgamedata	0x08	u32	reserved_08	zeroed in a newly created SGAMEDATA record	docs/research/re/sgamedata-array-append.md:9
+sgamedata	0x0c	u32	reserved_0c	zeroed in a newly created SGAMEDATA record	docs/research/re/sgamedata-array-append.md:9
+sgamedata	0x10	u32	reserved_10	zeroed in a newly created SGAMEDATA record	docs/research/re/sgamedata-array-append.md:9
+sgamedata_array	0x00	u32	cap	array capacity	docs/research/re/sgamedata-array-append.md:9
+sgamedata_array	0x04	u32	count	number of live records	docs/research/re/sgamedata-array-append.md:9
+sgamedata_array	0x08	ptr	data	pointer to the record buffer	docs/research/re/sgamedata-array-append.md:9
+sgamedata_array	0x0c	u32	step	growth step used when capacity must increase	docs/research/re/sgamedata-array-append.md:9
+sgamedata_list	0x00	u32	link_offset	offset from a node base to its TSLink	docs/research/re/sgamedata-list-new-node-a.md:9
+sgamedata_list	0x04	ptr	first	first TSLink in the sentinel's circular list	docs/research/re/sgamedata-list-new-node-a.md:9
+sgamedata_list	0x08	ptr	tail	last node inserted into the list	docs/research/re/sgamedata-list-new-node-a.md:9
 skill	0x04	u8	flags4	0x04: progressive charge-up skill (FUN_005d3da0)	tools/emu/release_area_hit.py:11
 skill	0x08	u8	flags	0x20: usemanaondo	tools/emu/sk_mana.py:88
 skill	0x2c	u16	srvst	the server start function id (srvstfunc)	tools/emu/sk_mana.py:87
@@ -329,6 +364,8 @@ storm_message	0x0c	u32	lparam	Storm message lparam	docs/research/re/source-modul
 storm_message	0x10	u32	notification	Storm message notification	docs/research/re/source-module.md:56
 storm_message	0x18	u32	handled	record +0x18: the first out value of FUN_00420b00, which the window procedure FUN_00420cf0 tests; the D2Win handlers store 1 here	docs/research/re/d2win-messages.md:33
 storm_message	0x1c	u32	result	record +0x1c: the second out value of FUN_00420b00, which the window procedure returns; the D2Win handlers store 0 here	docs/research/re/d2win-messages.md:33
+ts_link	0x00	ptr	next	next link in a TSLink ring	docs/research/re/sgamedata-list-new-node-a.md:9
+ts_link	0x04	ptr	prev	previous link in a TSLink ring	docs/research/re/sgamedata-list-new-node-a.md:9
 unit	0x00	u32	type	0 player, 1 monster, 2 object, 3 missile, 4 item, 5 warp	components/rules/world/object_ids.hpp:10
 unit	0x04	u32	class	its row: MonStats, objects.txt, Missiles, ...	tools/emu/life_apply.py:50
 unit	0x0c	u32	id	unit ID used in a minion list	docs/research/re/ai-control.md:81

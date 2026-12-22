@@ -40,6 +40,16 @@ int main() try {
     assert(chooser.touch_event(1, Phase::Up, x, y) == -1); // cannot enter a row from outside
     chooser.clear();
     assert(!chooser.open && chooser.choices.empty());
+    // 640x480 under a deep inset: four rows fit, and six choices scroll by two.
+    touch::viewport_height = 480.f; touch::safe_inset.top = 100.f;
+    const auto low = LootChooser::list_box();
+    assert(LootChooser::list_rows() == 4 && low.y + low.height <= 480.f);
+    chooser.start({ items.begin(), items.begin() + 6 }, true);
+    const int pressed = chooser.touch_event(1, Phase::Down, low.x + 10.f, low.y + 180.f);
+    const int swiped = chooser.touch_event(1, Phase::Up, low.x + 10.f, low.y + 10.f);
+    assert(pressed == -1 && swiped == -1 && chooser.scroll == 2);
+    touch::viewport_height = 600.f; touch::safe_inset.top = 0.f;
+    chooser.clear();
     // A touch/focus handler may dismiss the controller chooser before pad routing.
     pad::Mapper mapper;
     pad::Sample held; held.lx = 1.f;

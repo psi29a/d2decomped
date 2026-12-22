@@ -999,6 +999,8 @@ auto Fight::die(std::uint32_t now_ms) -> void {
     set_pmode(kModeDT, now_ms);
     actor->attack_mon = actor->attack_player = -1;
     actor->smove = {};           // a Whirlwind / Charge / Leap cut short isn't resumed by the next attack mode
+    actor->leap.reset();         // nor flies on: the body lies where it was hit
+    actor->player.jump = {};
     actor->charge_next_do = 0;   // nor a Charge's do
     actor->seq_loop = false;
     actor->kicks_left = 0;

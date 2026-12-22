@@ -29,6 +29,7 @@ namespace outdoor_detail {
 struct Cells {
     int width = 0, height = 0;
     std::vector<std::uint32_t> values;
+    // FUN_0067cb80: a width x height grid of zeroed cells, row y at y * width.
     Cells(int width_, int height_) : width(width_), height(height_), values(std::size_t(width_) * std::size_t(height_), 0) {}
     // FUN_0067c4a0. game.exe's reads and ops (FUN_0067c570, FUN_0067c4f0)
     // don't check the range, their callers do; here both do.
@@ -40,7 +41,7 @@ struct Cells {
     // FUN_0067c4f0: the operator table at 0x749bac (op 0 is FUN_0067c430).
     void op(int x, int y, std::uint32_t val, int op_code) {
         if (!in(x, y)) return;
-        auto& cell = values[std::size_t(y) * std::size_t(width) + std::size_t(x)];
+        auto& cell = values[std::size_t(y) * std::size_t(width) + std::size_t(x)];   // the cell's address, FUN_0067c550
         switch (op_code) {
         case 0: cell |= val; break;
         case 1: cell &= val; break;
@@ -180,7 +181,7 @@ struct Gen {
                 else if (neighbour_rect.y == rect.y + rect.height) side = 3;
             }
             if (side < 0) { note("drlg: neighbour " + std::to_string(neighbour_rect.level) + " doesn't touch"); continue; }
-            const Node node{ neighbour_rect, side, neighbour.preset, neighbour.slot };
+            const Node node{ neighbour_rect, side, neighbour.preset, neighbour.slot };   // FUN_0066b790's {level, side, preset}
             auto before = [](const Node& first, const Node& second) {        // FUN_0066b6a0
                 if (first.side != second.side) return first.side < second.side;
                 switch (first.side) {

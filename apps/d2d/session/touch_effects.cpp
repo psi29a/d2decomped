@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "input/touch/input.hpp"
+#include "screen.hpp"
 #include "session.hpp"
 
 #include "common.hpp"
@@ -38,11 +39,11 @@ void ClientSession::draw_touch_effects(std::vector<std::uint8_t>& framebuffer) {
     const auto button = [&](touch::Box box, const std::string& text) {
         for (int pixel_y = int(box.y); pixel_y < int(box.y + box.height); ++pixel_y)
             for (int pixel_x = int(box.x); pixel_x < int(box.x + box.width); ++pixel_x) {
-                if (pixel_x < 0 || pixel_y < 0 || pixel_x >= width || pixel_y >= int(kScreenHeight)) continue;
+                if (pixel_x < 0 || pixel_y < 0 || pixel_x >= width || pixel_y >= ui_height()) continue;
                 auto* pixel = &framebuffer[(std::size_t(pixel_y) * std::size_t(width) + std::size_t(pixel_x)) * 4];
                 pixel[0] = std::uint8_t(pixel[0] / 2); pixel[1] = std::uint8_t(pixel[1] / 2); pixel[2] = std::uint8_t(pixel[2] / 2);
             }
-        font.draw(framebuffer, width, kScreenHeight, palette, int(box.x) + 4, int(box.y) + 12, text);
+        font.draw(framebuffer, width, std::uint32_t(ui_height()), palette, int(box.x) + 4, int(box.y) + 12, text);
     };
     const auto capacity = touch::effect_capacity(chrome);
     const auto start = touch::effect_page_start(view.effects.size(), capacity, touch_effect.page);
@@ -60,7 +61,7 @@ void ClientSession::draw_touch_effects(std::vector<std::uint8_t>& framebuffer) {
         const auto& art = class_index >= 0 ? scene->skill_icons[std::size_t(class_index)] : scene->generic_skill_icons;
         if (std::uint32_t(skill->icon) >= art.frames_per_direction()) continue;
         const auto& frame = art.frame(0, std::uint32_t(skill->icon));
-        touch::draw_circular_icon(framebuffer, width, int(kScreenHeight), box.x, box.y, box.width, box.height,
+        touch::draw_circular_icon(framebuffer, width, ui_height(), box.x, box.y, box.width, box.height,
             frame.pixels, int(frame.width), int(frame.height), [&](std::uint8_t entry) { return palette[entry]; }, 2.f);
     }
     const auto* selected = touch_effect.current(view.effects);
@@ -71,10 +72,10 @@ void ClientSession::draw_touch_effects(std::vector<std::uint8_t>& framebuffer) {
         ? std::string(shrine_names[selected->code - 6]) + " Shrine" : "Effect";
     const std::string description = skill ? game::skill_text::key_text(*scene, skill->str_short) : "Temporary shrine bonus";
     button({ touch::to_viewport_x(270.f), 190, 300, 104 }, "");
-    font.draw(framebuffer, width, kScreenHeight, palette, int(touch::to_viewport_x(280.f)), 200, name);
-    font.draw(framebuffer, width, kScreenHeight, palette, int(touch::to_viewport_x(280.f)), 220, "Remaining: " + std::to_string((std::uint64_t(selected->remaining_ms) + 999) / 1000) + "s");
-    font.draw(framebuffer, width, kScreenHeight, palette, int(touch::to_viewport_x(280.f)), 240, description);
-    font.draw(framebuffer, width, kScreenHeight, palette, int(touch::to_viewport_x(280.f)), 270,
+    font.draw(framebuffer, width, std::uint32_t(ui_height()), palette, int(touch::to_viewport_x(280.f)), 200, name);
+    font.draw(framebuffer, width, std::uint32_t(ui_height()), palette, int(touch::to_viewport_x(280.f)), 220, "Remaining: " + std::to_string((std::uint64_t(selected->remaining_ms) + 999) / 1000) + "s");
+    font.draw(framebuffer, width, std::uint32_t(ui_height()), palette, int(touch::to_viewport_x(280.f)), 240, description);
+    font.draw(framebuffer, width, std::uint32_t(ui_height()), palette, int(touch::to_viewport_x(280.f)), 270,
         touch_effect.modal ? "Dismiss this effect?" : selected->dismissible ? "Double tap to dismiss" : "Cannot be dismissed");
     if (touch_effect.modal) { button(touch::effect_confirm(), "Confirm"); button(touch::effect_cancel(), "Cancel"); }
 }
