@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: MIT
-"""FUN_00447ab0: Zero stack buffer, load TBL string, format, and post to chat with colour.
+"""FUN_00447ab0: Zero stack buffer, convert UTF-8 string, format, and post to chat with colour.
 
     cd tools/emu && .venv/bin/python chat_format_tbl_and_post.py \
         --exe /path/to/game.exe --mutation-check
@@ -19,7 +19,7 @@ import emu
 
 GAME_SHA256 = "631066c1649c4ea9ffe48bf97e24c00bca1f7a6759c21150f1a79982589adaaf"
 FUNC = 0x00447AB0
-FN_LOAD_TBL = 0x00526E40
+FN_CONVERT_UTF8 = 0x00526E40
 FN_FORMAT = 0x00446A90
 FN_POST_CHAT = 0x0043E610
 CALL_LIMIT = 20000
@@ -50,13 +50,13 @@ def gen_cases(count, seed):
     return [(rng.getrandbits(32), rng.getrandbits(32)) for _ in range(count)]
 
 
-def model(tbl_id, colour, defect=None):
-    tbl_id &= 0xFFFFFFFF
+def model(utf8_ptr, colour, defect=None):
+    utf8_ptr &= 0xFFFFFFFF
     colour &= 0xFFFFFFFF
     ret = 0 if defect == "wrong_return_zero" else 1
     zeroed = defect != "skip_zero_init"
     cap = 0x200 if defect == "wrong_buf_cap" else 0x240
-    events = [("load", tbl_id, cap, zeroed)]
+    events = [("convert", utf8_ptr, cap, zeroed)]
     if defect != "skip_format_call":
         events.append(("fmt", True))
     if defect != "skip_post_call":
@@ -79,13 +79,13 @@ def main():
     machine = emu.Emu(args.exe)
     state = {"events": [], "buf": 0}
 
-    def h_load(e):
+    def h_convert(e):
         buf = e.mu.reg_read(UC_X86_REG_ECX)
         edx = e.mu.reg_read(UC_X86_REG_EDX)
         cap = e.arg(0)
         raw = e.read(buf, 0x480)
         state["buf"] = buf
-        state["events"].append(("load", edx, cap, all(b == 0 for b in raw)))
+        state["events"].append(("convert", edx, cap, all(b == 0 for b in raw)))
         return 0
 
     def h_fmt(e):
@@ -99,22 +99,26 @@ def main():
         state["events"].append(("post", col, buf == state["buf"]))
         return 0
 
-    machine.hook(FN_LOAD_TBL, h_load, 1)
+    machine.hook(FN_CONVERT_UTF8, h_convert, 1)
     machine.hook(FN_FORMAT, h_fmt, 1)
     machine.hook(FN_POST_CHAT, h_post, 0)
 
     cases = fixed_cases() + gen_cases(args.count, args.seed)
     actuals = []
-    for tbl_id, colour in cases:
+    sp0 = emu.STACK + emu.STACK_SIZE - 0x1000
+    poison = b"\xA5" * 0xFF0
+    for utf8_ptr, colour in cases:
         state["events"] = []
         state["buf"] = 0
-        eax = machine.call(FUNC, colour, edx=tbl_id, limit=CALL_LIMIT)
+        machine.mu.mem_write(sp0 - 0x1000, poison)
+        eax = machine.call(FUNC, colour, edx=utf8_ptr, limit=CALL_LIMIT)
         actuals.append((eax & 0xFFFFFFFF, tuple(state["events"])))
 
     for idx, (c, act) in enumerate(zip(cases, actuals, strict=True)):
         exp = model(*c)
         assert act == exp, f"case {idx} mismatch: actual={act} expected={exp}"
 
+    print(f"OK: {len(cases)} cases")
     if args.mutation_check:
         for defect in CLAIMS:
             caught = any(
@@ -122,8 +126,7 @@ def main():
                 for c, act in zip(cases, actuals, strict=True)
             )
             assert caught, f"mutation not caught: {defect}"
-
-    print(f"OK: {len(cases)} cases, {len(CLAIMS)} mutations caught")
+        print(f"MUTATION-CHECK OK: {len(CLAIMS)}/{len(CLAIMS)} caught")
 
 
 if __name__ == "__main__":
