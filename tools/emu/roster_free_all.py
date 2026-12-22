@@ -62,13 +62,12 @@ def build_list(machine, pool, offset, specs):
             sub_addr = pool + offset
             offset += 0x10
             machine.mu.mem_write(sub_addr, b"\x00" * 0x10)
-            machine.w32(sub_addr + 4, sub_head)
+            machine.view("roster_subnode", sub_addr).next = sub_head
             sub_head = sub_addr
             subs.append(sub_addr)
         subs.reverse()
-        machine.w32(node_addr + 0x34, chain_val)
-        machine.w32(node_addr + 0x38, sub_head)
-        machine.w32(node_addr + 0x80, head)
+        node = machine.view("roster_node", node_addr)
+        node.chain, node.sublist, node.next = chain_val, sub_head, head
         head = node_addr
         nodes.append((node_addr, chain_val, subs))
     nodes.reverse()
@@ -140,7 +139,8 @@ def verify(machine, state, pool, case, claim=None):
     if got_heads != want_heads:
         diffs.append(f"heads={got_heads} want {want_heads}")
     for node_addr, _, _ in p_nodes + s_nodes:
-        if machine.r32(node_addr + 0x34) != 0 or machine.r32(node_addr + 0x38) != 0:
+        node = machine.view("roster_node", node_addr)
+        if node.chain != 0 or node.sublist != 0:
             diffs.append(f"node {node_addr:#x} fields not cleared")
     for r, v in saved.items():
         if mu.reg_read(r) != v:
