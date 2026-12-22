@@ -2612,6 +2612,7 @@ address	name	evidence
 00564a00	game_slot_init	(From its data:) fills a record from 0x88c788..0x88caa8 (asserts). Callers FUN_00530930 and one more (unnamed-frontier.md)
 00564cb0	stub_564cb0	Returns. Callers FUN_005335e0 and one more (unnamed-frontier.md)
 00564fd0	inv_cube_item_count	EAX inventory head ([unit+0x60]): counts the stored items on page 3 (the Horadric Cube, FUN_00628250) through the FUN_0063b2c0/dfd0/dfa0 walk; the count in EAX. Only caller d2d_cube_cube_recipe FUN_005665f0 at 0x56660c (numinputs, cube.md); boolean sibling inv_has_cube_item. Verified inv_cube_item_count.py (inv-cube-item-count.md), measured 2026-12-16
+005665b0	local_date	stdcall (out) (ret 4): calls GetLocalTime via IAT 0x6cc1d4 and stores out[0]=wDayOfWeek+1, out[1]=wMonth, out[2]=wDay, out[3]=wYear (player-frontier.md, stubs.md)
 00566b30	trade_backup_make	EBX player: when player data +0x5c is free, a 0x18-byte record (line 0x806) and a 0x2000-byte buffer (line 0x807) with the player's items written in (FUN_00531bb0, line 0x809 if none), +0x10 the gold. Only caller ... (player-frontier.md)
 00566bf0	trade_backup_free	Frees player data +0x5c, its chain at +8 and the buffer (lines 0x822, 0x827, 0x82b) (player-frontier.md)
 00566c80	trade_partner_send	PlrTrade.cpp: when EDX isn't the stack unit, FUN_005531c0(0x83b) and FUN_0053b3d0(0, the stack unit's id or −1) (frontier-ring.md)
