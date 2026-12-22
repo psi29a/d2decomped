@@ -74,7 +74,12 @@ namespace {
 // row (FUN_004d14a0: 0x158 from 0x110, else 0x159) and do 36's fall (FUN_004d7400: 0x2a, 0x16c).
 template <class IdOf>
 std::vector<int> client_rows(const GameData::MissileInfo& info, IdOf&& id_of) {
+    if (info.clt_do == 35) return { 0x162 };
     if (info.clt_do == 36) return { 0x2a, 0x16c };
+    if (info.clt_do == 42) return { 0x17c, 0x17e };
+    if (info.clt_hit == 39) return { info.id + 1, info.id + 2 };
+    if (info.clt_hit == 41) return { 0x16d, 0x16e };
+    if (info.clt_hit == 48) return { 0x58, 0x59, 0x1a1 };
     if (info.clt_hit == 31) return { info.id == 0x110 ? 0x158 : 0x159 };
     if (info.clt_hit != 3 && info.clt_hit != 19) return {};
     const std::size_t from = info.clt_hit == 3 ? 1 : 0;
@@ -393,7 +398,7 @@ void load_monsters(GameData& game_data, const d2d::mpq::Stack& mpqs) {
     for (const auto name : d2d::rules::kShatterRows) skill_missiles.emplace(name);
     for (const char* name : { "arrow", "denofevillight", "cairnstones", "orbmist", "radamentdeath", "radamenthandofgod", "mephistodeathcontrol", "mephistofirewallmaker",
                               "mephistoholedelay", "mephistodonotdraw", "ancient death center", "ancient death cloud", "towermist", "towerchestspawner",
-                              "brdeathcontrol", "brdeathspirits1", "brdeathsmokes1", "durieldeathcontrol", "cursecenter" })
+                              "brdeathcontrol", "brdeathspirits1", "brdeathsmokes1", "durieldeathcontrol", "queendeathcenter", "izual control", "cursecenter" })
         skill_missiles.emplace(name);
     skill_missiles.erase("");
     std::map<int, std::string> missile_names;           // Id -> Missile
@@ -698,7 +703,7 @@ void load_skills(GameData& game_data, const d2d::mpq::Stack& mpqs) {
         skill_row.st_success_only = text("stsuccessonly") == "1";   // FUN_004c6140: a failed cltstfunc mutes the start
         skill_row.hit_class = number("HitClass"); skill_row.hitshift = number("HitShift"); skill_row.srcdam = text("SrcDam").empty() ? 128 : number("SrcDam"); skill_row.srcdam_raw = number("SrcDam");
         skill_row.weapsel = number("weapsel");
-        skill_row.decquant = number("decquant") != 0; skill_row.noammo = number("noammo") != 0; skill_row.srvmissile = text("srvmissile"); skill_row.srvmissilea = text("srvmissilea"); skill_row.perdelay = number("perdelay"); skill_row.perdelay_calc = calc("perdelay");
+        skill_row.lob = number("lob") != 0; skill_row.decquant = number("decquant") != 0; skill_row.noammo = number("noammo") != 0; skill_row.srvmissile = text("srvmissile"); skill_row.srvmissilea = text("srvmissilea"); skill_row.perdelay = number("perdelay"); skill_row.perdelay_calc = calc("perdelay");
         skill_row.summon = text("summon"); skill_row.summode = text("summode"); skill_row.pettype = text("pettype"); skill_row.petmax = calc("petmax"); skill_row.sumumod = number("sumumod"); skill_row.target_ally = text("TargetAlly") == "1"; skill_row.target_corpse = text("TargetCorpse") == "1"; skill_row.target_pet = text("TargetPet") == "1"; skill_row.select_proc = number("SelectProc"); skill_row.targetable_only = text("TargetableOnly") == "1"; skill_row.search_enemy_xy = text("SearchEnemyXY") == "1"; skill_row.search_enemy_near = text("SearchEnemyNear") == "1"; skill_row.search_open_xy = text("SearchOpenXY") == "1";
         for (int i = 0; i < 5; ++i) {
             skill_row.sumskill[std::size_t(i)] = text("sumskill" + std::to_string(i + 1));

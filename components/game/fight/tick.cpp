@@ -26,6 +26,7 @@
 #include <merc.hpp>
 #include <missile_hits.hpp>
 #include <monsters.hpp>
+#include <motion.hpp>
 #include <overlays.hpp>
 #include <points.hpp>
 #include <quests.hpp>
@@ -805,8 +806,12 @@ auto Fight::world(bool in_moor, std::uint32_t now_ms, float elapsed, const Crowd
                 // first stopping one playing on it (no do-9 row has a TravelSound); do 51's recycler blast at its birth
                 // (missiles_update); the Andariel control's columns (FUN_004d5310 -> FUN_004ce850 at age 0x13b), which
                 // d2d doesn't make.
-                // ponytail: moltenboulder's (do 47, FUN_004d5950) on each bounce, as its motion target (FUN_004da2f0's
-                // count from hit 53, FUN_004d0eb0) falls a ground hit: the motion record's throw and bounce aren't ported.
+                // Molten Boulder's (do 47, FUN_004d5950) as each bounce comes off its count (FUN_004da320).
+                if (const int age = int(now_ms - missile.born) / 40; missile.info->clt_do == 47 && missile.info->prog_sound > 0 && age > 0 && age != missile.prog_sound_phase
+                    && d2d::rules::motion_after(missile.motion, age).bounces < d2d::rules::motion_after(missile.motion, age - 1).bounces) {
+                    cues.cue_on(missile.sound ? unit_key(kSoundOnMissile, missile.sound) : 0, missile.info->prog_sound, now_ms, missile.x, missile.y);
+                    missile.prog_sound_phase = age;
+                }
                 if (missile.info->clt_do == 9) {
                     const int age = int(now_ms - missile.born) / 40;
                     if (missile.info->prog_sound > 0 && missile.clt_light_to > 0 && age == std::max(missile.info->clt_params[0], 1) - 2 && age != missile.prog_sound_phase) {
@@ -1403,11 +1408,21 @@ auto Fight::hurt_side(std::span<Foe> side, std::uint32_t now_ms) -> void {
         // KB velocity 0x1000). KB's frame is the walk's (0x732c10[0x13] =
         // FUN_00580c20): the path's end is the mode's (FUN_0057f020, NU), so
         // it lasts the slide, not FHR's get-hit.
+        // In the air (client do 43 / 44, FUN_004c8670), at the class's run velocity (FUN_004c85b0).
+        const auto airborne = [&](float from_x, float from_y, float to_x, float to_y, std::uint32_t took_off) {
+            const auto subtile = [](float cells) { return int(std::floor(cells * 5)); };
+            actor->player.jump = d2d::rules::leap_toss(d2d::rules::ai_distance(subtile(to_x) - subtile(from_x), subtile(to_y) - subtile(from_y)),
+                                                       game_data->run_velocity[std::size_t(std::max(actor->character.character_class, 0))]);
+            actor->player.jump_step = int(now_ms - took_off) / 40;
+        };
+        actor->player.jump = {};
+        if (actor->leap) airborne(actor->leap->from_x, actor->leap->from_y, actor->leap->to_x, actor->leap->to_y, actor->leap->start);
+        else if (actor->smove.active && actor->smove.fly) airborne(actor->smove.from_x, actor->smove.from_y, actor->smove.target_x, actor->smove.target_y, actor->smove.took_off);
         if (actor->leap) {                                          // Leap's flight, then its landing's knockback (FUN_005da120, FUN_0056bad0)
             const float done = std::clamp(float(now_ms - actor->leap->start) / float(std::max<std::uint32_t>(actor->leap->lands - actor->leap->start, 1)), 0.f, 1.f);
             actor->player.x = actor->leap->from_x + (actor->leap->to_x - actor->leap->from_x) * done; actor->player.y = actor->leap->from_y + (actor->leap->to_y - actor->leap->from_y) * done;
             actor->player.goal_x = actor->player.x; actor->player.goal_y = actor->player.y;
-            if (now_ms >= actor->leap->lands) {
+            if (now_ms >= actor->leap->lands && (actor->seq.empty() || actor->seq_struck >= 2)) {   // there, and its landing event come
                 if (const auto* skill = game_data->skills.get(actor->leap->skill)) {
                     const float radius = float(calc(*skill, skill->calc[0], actor->leap->level));
                     for (std::size_t j = 0; j < monsters.size(); ++j)
@@ -1419,6 +1434,7 @@ auto Fight::hurt_side(std::span<Foe> side, std::uint32_t now_ms) -> void {
                 }
                 if (actor->character.character_class == 4) cues.cue_on(unit_key(kSoundOnPlayer, actor->id), "barbarian_leap_land", now_ms, actor->player.x, actor->player.y);
                 actor->leap.reset();
+                actor->player.jump = {};                                   // down (FUN_004c8970 puts its height at 0)
             }
         }
         if (actor->knock) {

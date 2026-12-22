@@ -59,6 +59,18 @@ std::uint32_t get_hit_elapsed(const Unit& unit, std::uint32_t elapsed) {
 // Blank outright: game.exe reads its priority bytes past the frame's row (FUN_004db110), but no layer has
 // a cell there (each such object's DCCs end by the COF's last frame), so nothing draws either
 // (cof-draw-order.md "A layer shorter than its COF").
+d2d::rules::MotionDraw in_air(const Unit& unit, std::uint32_t elapsed_ms) {
+    if (unit.missile) {
+        auto drawn = d2d::rules::motion_draw(unit.missile_motion, int((elapsed_ms - unit.mode_ms) / 40u));
+        drawn.z += unit.missile_z;
+        return drawn;
+    }
+    if (unit.jump.frames == 0) return {};
+    d2d::rules::MotionRecord leap;
+    leap.toss = unit.jump;
+    return d2d::rules::motion_draw(leap, unit.jump_step);
+}
+
 bool past_cof(const Unit& unit, std::uint32_t elapsed) {
     return unit.frames && elapsed / std::max<std::uint32_t>(unit.anim->ms_per_frame(), 1) >= std::uint32_t(unit.anim->cof.frames_per_direction());
 }
@@ -498,7 +510,9 @@ void render_world(std::vector<std::uint8_t>& framebuffer,
         for (const auto& unit : units) {
             if (!unit.anim || !unit.shadow) continue;
             const float back = unit.object ? 0.1f : 0.f;      // game.exe's position, as the unit's draw
-            const auto [anchor_x, anchor_y] = iso_point(unit.x - back, unit.y - back);
+            const auto [ground_x, ground_y] = iso_point(unit.x - back, unit.y - back);
+            const auto cast = d2d::rules::motion_shadow(in_air(unit, elapsed_ms));
+            const int anchor_x = ground_x + cast.x, anchor_y = ground_y + cast.y;
             if (anchor_x < -200 || anchor_x > screen_w + 200 || anchor_y < -100 || anchor_y > int(kScreenHeight) + 300) continue;
             auto elapsed = unit.composite_elapsed ? *unit.composite_elapsed : std::uint32_t(float(elapsed_ms - unit.mode_ms) * unit.rate);
             if (unit.hold && !unit.frames) elapsed = std::min(elapsed, std::uint32_t(std::max(int(unit.anim->cof.frames_per_direction()), 1) - 1) * unit.anim->ms_per_frame());
@@ -542,7 +556,11 @@ void render_world(std::vector<std::uint8_t>& framebuffer,
             // An object stands at game.exe's position, half a subtile before
             // its cell's (measured live: Lut Gholein's waypoint flames and braziers).
             const float back = unit.object ? 0.1f : 0.f;
-            const auto [anchor_x, anchor_y] = iso_point(unit.x - back, unit.y - back);
+            const auto [ground_x, ground_y] = iso_point(unit.x - back, unit.y - back);
+            // Its motion record moves its draw (FUN_004da350's offsets, FUN_00471ec0): culled where it's drawn.
+            const auto lifted = d2d::rules::motion_screen(in_air(unit, elapsed_ms));
+            const int anchor_x = ground_x + lifted.x, anchor_y = ground_y + lifted.y;
+            if (anchor_x < -200 || anchor_x > screen_w + 200 || anchor_y < -100 || anchor_y > int(kScreenHeight) + 300) continue;
             // Bright-alpha (draw mode 7): the unit under the cursor
             // (FUN_00467a10 -> FUN_00471ec0) and a Ghostly champion
             // (umod 36, FUN_005a1080). Its light doubles, clamped
@@ -574,14 +592,6 @@ void render_world(std::vector<std::uint8_t>& framebuffer,
                 }
             };
             draw_overs(true);
-            // A missile's motion record moves its draw (FUN_004da350's offsets, FUN_00471620): culled where it's drawn.
-            d2d::rules::ScreenShift shift;
-            if (unit.missile) {
-                auto drawn = d2d::rules::motion_draw(unit.missile_motion, int((elapsed_ms - unit.mode_ms) / 40u));
-                drawn.z += unit.missile_z;
-                shift = d2d::rules::motion_screen(drawn);
-            }
-            if (anchor_x + shift.x < -200 || anchor_x + shift.x > screen_w + 200 || anchor_y + shift.y < -100 || anchor_y + shift.y > int(kScreenHeight) + 300) continue;
             std::array<int, 4> bounds{};
             if (unit.missile) {
                 const auto cel = scene.missile_cels.find(unit.missile->name);
@@ -618,7 +628,7 @@ void render_world(std::vector<std::uint8_t>& framebuffer,
                 // Lit as any unit, Trans or not: FUN_004df510 hands FUN_004dc7b0 the unit's light (FUN_00475aa0), and the cel
                 // draw (0x511fb0) takes its light table [light >> 3] under the draw mode's blend (FUN_00471ec0: Trans 1 / 2 ->
                 // draw mode 3 / 4).
-                if (blit_dcc_frame(framebuffer, spr.frame(d2d::game::missile_direction(unit.dir, int(dirs)), std::uint8_t(frame)), upal, anchor_x + shift.x, anchor_y + shift.y, unit.missile->trans))
+                if (blit_dcc_frame(framebuffer, spr.frame(d2d::game::missile_direction(unit.dir, int(dirs)), std::uint8_t(frame)), upal, anchor_x, anchor_y, unit.missile->trans))
                     Scene::note_drawn("missiles", unit.missile->cel_file);
                 continue;
             }
