@@ -2477,6 +2477,7 @@ address	name	evidence
 0054bc00	scmd_resurrect_merc	C->S 0x62 (5 bytes): npc guid +1 to FUN_00579c00 (resurrect merc); refused (3) while game +0x70 == 0 (classic game); verified plrmsg_small.py
 0054c070	scmd_emote	C->S 0x3f (3 bytes): emote u16 +1 in 0x19..0x20 only; unit flag bit 10 refuses (1); FUN_00553380; verified plrmsg_small.py
 0054c0c0	scmd_refresh_quests	C->S 0x40 (1 byte): FUN_00546040(game, unit); verified plrmsg_small.py
+0054c4b0	c2s_merc_to_unit	C2S merc-to-unit packet handler (107B, fastcall ECX=game, EDX=player, stack pkt/len, RET 0x8): rejects len!=13 with 3, target_type>=6 with 2; validates reach via unit_walk_to_checked(game, target_type, target_id, player, 0x32), then delegates to FUN_0054c430(EAX=merc_id, EBX=player, EDI=game, target_id, target_type, 0xc) (c2s-merc-to-unit.md)
 0054c590	scmd_cutscene_over	C->S 0x48 (1 byte): calls FUN_005350b0(unit) when player data +0x4c is non-zero, else 2; verified plrmsg_small.py
 0054c7c0	scmd_click_button	C->S 0x4f (7 bytes): button u16 +1, param (word +3 << 16 | word +5) to FUN_00568060, returns its status; verified plrmsg_small.py
 0054c940	scmd_gamepad_run	C->S 0x53 (1 byte): a walking player (mode 2) with stamina (FUN_00625480(unit,10,0)) gets update flag 3; a null unit does nothing; verified plrmsg_small.py
