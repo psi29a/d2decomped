@@ -210,7 +210,7 @@ those are what the 3D modes add.
 | `+0x90` | `FUN_004f6540` | A unit's shadow (lighting.md "Unit shadows") | `0x5122e0` |
 | `+0x94` | `FUN_004f6570` | A cel as one solid colour (below). 3D only | `0x5123a0` `ret 8` |
 | `+0x98` | `FUN_004f6510` | A cel inside a clip rectangle (the automap) | `0x512250` |
-| `+0x9c` / `+0xa0` | `FUN_004f6920` / `FUN_004f6950` | Wall tiles, block by block (dt1.md; the wall passes `FUN_004dedf0`, `FUN_004def80`, `FUN_004df1c0`) | `0x5131b0` / `0x5130a0` |
+| `+0x9c` / `+0xa0` | `FUN_004f6920` / `FUN_004f6950` | Wall tiles, block by block (dt1.md; the wall passes `FUN_004dedf0`, `FUN_004def80`, `FUN_004df1c0`). The `+0xa0` forwarder takes six stdcall words: word 1 in ECX as the slot's object, word 2 in EDX, words 3..6 pushed in order, and returns whatever the slot answers. Verified `tools/emu/renderer_wall_tile.py` | `0x5131b0` / `0x5130a0` |
 | `+0xa4` | `FUN_004f6980` | Shadow tile (lighting.md "Tile shadows") | `0x512f90` |
 | `+0xa8` / `+0xac` | `FUN_004f6280` / `FUN_004f62a0` | A rectangle's outline, two forms | `0x512c20` / `0x512ce0` |
 | `+0xb0` | `FUN_004f62c0` | A filled rectangle, one colour; the thunk has no caller ([stubs.md](stubs.md)) | `0x512d90` |

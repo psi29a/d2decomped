@@ -1643,7 +1643,7 @@ address	name	evidence
 004f68b0	renderer_glide_upload	slot +0xcc, filled by Glide only (video-drivers.md)
 004f68e0	renderer_tile_draw	stdcall 9 args (ret 0x24): arg 1 to ECX, arg 2 to EDX, args 3..9 pushed, then calls [DAT_007c8cc0 + 0x7c] (gdi-driver.md)
 004f6920	renderer_wall_tile_9c	slot +0x9c (dt1.md, video-drivers.md)
-004f6950	renderer_wall_tile_a0	slot +0xa0 (gdi-driver.md "Wall tile draw")
+004f6950	renderer_wall_tile_a0	stdcall 6 args (ret 0x18): arg 1 to ECX as the slot's object, arg 2 to EDX, args 3..6 pushed in that order, then [DAT_007c8cc0 + 0xa0] runs and its answer comes back; no test and nothing else written. Callers the wall passes at 0x4def33 (FUN_004dedf0), 0x4df170 (FUN_004def80) and 0x4df3bc (FUN_004df1c0). Verified tools/emu/renderer_wall_tile.py
 004f6980	renderer_shadow_tile	Stdcall five words (RET 0x14): [DAT_007c8cc0 + 0xa4] called with ECX = word 1, EDX = word 2 and the other three pushed word 3 first, so word 3 sits nearest; the driver takes its own three with it (FUN_00512f90 ends RET 0xc) and EAX passes through whatever the slot answered. No coordinate adjustment. Callers 0x4df5bf and 0x4df5e0 in FUN_004df510 (lighting.md "Tile shadows"). Verified tools/emu/renderer_shadow_tile.py
 004f6bb0	tile_iso_light_blit	Blits 15 iso tile rows through the light ramp (ramp 0x7ca320, blend table 0x7d2348); row offset/width/mask tables at 0x72db48 / 0x72db84 / 0x72dbc0, stride from DAT_007d544c. Caller FUN_004f8850 picks it against the RLE blitter on flag bit 2 (+8) (tile-iso-light-blit.md)
 004f6f60	tile_rle_blit_a	(From its data:) a DT1 block blitter on the frame buffer (DAT_007d544c). Callers FUN_004f8050 and one more (unnamed-frontier.md)
