@@ -59,6 +59,19 @@
 
 namespace d2d::game {
 
+namespace {
+
+int mon_bin_row(const GameData& game_data, std::size_t bin_id) {
+    if (bin_id < game_data.mon_bin.size()) return int(game_data.mon_bin[bin_id]);
+    return game_data.mon_bin.empty() ? int(bin_id) : -1;
+}
+
+const d2d::rules::MonType* mon_type_at(const GameData& game_data, int type) {
+    return type >= 0 && std::size_t(type) < game_data.monsters.types.size() ? &game_data.monsters.types[std::size_t(type)] : nullptr;
+}
+
+}  // namespace
+
 // The fields hurt_side reads off a player's foe this frame, summed as Foe::take sums them: the records in landing
 // order after this list's, the stronger poison, the longer chill, the last stun (FUN_0057aae0 sets each anew), the last
 // striker and hit class.
@@ -1338,7 +1351,11 @@ Search search_target(const GameData& game_data, const Level& level, Monster& mon
 // A2 for Duriel and class 0x49, else A1, with the skill (its hit:
 // skill_hit).
 void charge_swing(const GameData& game_data, Monster& monster, const Foe& foe, int skill, std::uint32_t now_ms) {
-    const bool second = monster.type == int(game_data.mon_bin[std::size_t(d2d::rules::monster_ids::kDuriel)]) || monster.type == int(game_data.mon_bin[0x49]);
+    const auto* type_info = mon_type_at(game_data, monster.type);
+    const int base = type_info ? type_info->base : -1;
+    const int duriel_row = mon_bin_row(game_data, std::size_t(d2d::rules::monster_ids::kDuriel));
+    const int viper_row = mon_bin_row(game_data, 0x49);
+    const bool second = base >= 0 && (base == duriel_row || base == viper_row);
     const std::string_view mode = second ? "A2" : "A1";
     turn_to(monster.unit, subtile(foe.x), subtile(foe.y));
     monster.skill = skill;                        // before set_mode: its length reads the skill's UseAttackRate
@@ -1480,13 +1497,16 @@ const AiRow* ai_row(std::string_view ai_name) {
 // FUN_00622c40(monster, target, 0), the thinks' in melee: within MeleeRng + 1 (FUN_00641530; at 0 or less always, a
 // tentacle or its head within MeleeRng + 8) with no wall of mask 0x804 on the line to it (FUN_00622aa0).
 bool in_melee(const GameData& game_data, const Level& level, const Monster& monster, const Foe& target) {
-    const auto& type_info = game_data.monsters.types[std::size_t(monster.type)];
+    const auto* type_info = mon_type_at(game_data, monster.type);
+    if (!type_info) return false;
     const int x = subtile(monster.unit.x), y = subtile(monster.unit.y), target_x = subtile(target.x), target_y = subtile(target.y);
-    const bool tentacle = target.monster
-                          && (target.monster->type == int(game_data.mon_bin[0x102]) || target.monster->type == int(game_data.mon_bin[0x105]));
+    const auto* target_type = target.monster ? mon_type_at(game_data, target.monster->type) : nullptr;
+    const int target_base = target_type ? target_type->base : -1;
+    const bool tentacle = target_base >= 0
+                          && (target_base == mon_bin_row(game_data, 0x102) || target_base == mon_bin_row(game_data, 0x105));
     const auto wall804 = [&](int at_x, int at_y) { return level.blocked((float(at_x) + 0.5f) / 5, (float(at_y) + 0.5f) / 5, 0x804); };
-    return d2d::rules::melee_reach(d2d::rules::unit_distance(target_x - x, target_y - y, type_info.size, target.size), type_info.melee_rng, tentacle, 0,
-                                   [&] { return d2d::rules::sight_blocked(x, y, type_info.size, target_x, target_y, target.size, wall804); });
+    return d2d::rules::melee_reach(d2d::rules::unit_distance(target_x - x, target_y - y, type_info->size, target.size), type_info->melee_rng, tentacle, 0,
+                                   [&] { return d2d::rules::sight_blocked(x, y, type_info->size, target_x, target_y, target.size, wall804); });
 }
 
 // A traced MonAI's frame outside an attack (the driver FUN_005b1740:
@@ -3164,8 +3184,11 @@ bool monster_update(const GameData& game_data, const Level& level, Monster& mons
                     // +0xe6 overlay is none. FUN_00621ce0 records the caster as it's
                     // made; nothing reads that for these.
                     const auto spawn_row = game_data.monsters.by_id.find(type_info.spawn);
+                    const int minion_base = mon_bin_row(game_data, 0x1c5);
+                    const bool minion_valid = minion_base >= 0 && std::size_t(minion_base) < game_data.monsters.types.size()
+                                           && std::size_t(minion_base) < game_data.mon_npc.size();
                     const int young = spawn_row != game_data.monsters.by_id.end() ? spawn_row->second
-                                    : type_info.ai_name == "Nihlathak" ? level_monster(game_data, level, int(game_data.mon_bin[0x1c5])) : -1;
+                                    : type_info.ai_name == "Nihlathak" && minion_valid ? level_monster(game_data, level, minion_base) : -1;
                     const int at_x0 = subtile(unit.x) + (spawn_row != game_data.monsters.by_id.end() ? type_info.spawn_x : 0), at_y0 = subtile(unit.y) + (spawn_row != game_data.monsters.by_id.end() ? type_info.spawn_y : 0);
                     const int room = room_of(level, (float(at_x0) + 0.5f) / 5, (float(at_y0) + 0.5f) / 5);
                     if (int at_x = 0, at_y = 0; born && young >= 0
