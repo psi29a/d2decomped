@@ -490,7 +490,7 @@ auto ClientSession::pad_pick(const PadPlayer& player_pad, const UnitState& unit,
         const int pick = pad::pick_target(hero_x, hero_y, face_x, face_y, things, -1, pad::Aim{ 4.5f, 4.5f, -0.2f });
         if (pick < 0) return {};
         const auto& thing = things[std::size_t(pick)];
-        if (thing.id <= kWarpIds) {
+        if (level && thing.id <= kWarpIds) {
             const int warp = kWarpIds - thing.id;
             const auto [click_x, click_y] = d2d::game::World::warp_click_spot(level->warps[std::size_t(warp)]);
             return { PadPick::kWarp, warp, click_x, click_y };
