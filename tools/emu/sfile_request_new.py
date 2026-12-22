@@ -35,7 +35,7 @@ CLAIMS = (
 )
 
 
-def model(link_mode, extra, flags, alloc_ok, defect=None):
+def model(link_mode, extra, flags, alloc_ok, node, defect=None):
     sz = (extra + (BASE_SIZE + 4 if defect == "wrong_base_size" else BASE_SIZE)) & 0xFFFFFFFF
     tag = 0 if defect == "wrong_tag_ptr" else TAG_PTR
     fl = (flags & 0xFFFFFFFF) if defect == "omit_flag_8" else ((flags | 8) & 0xFFFFFFFF)
@@ -43,10 +43,11 @@ def model(link_mode, extra, flags, alloc_ok, defect=None):
     n0, n4 = (0xDEAD, 0xBEEF)
     if alloc_ok and defect != "skip_zero_links":
         n0, n4 = 0, 0
+    expected_ptr = node if alloc_ok else 0
     if link_mode != 0 and defect != "skip_insert_when_mode_nz":
-        events.append(("insert", 1 if alloc_ok else 0, link_mode & 0xFFFFFFFF, 0))
-    ret_tag = 0 if defect == "wrong_return_val" else (1 if alloc_ok else 0)
-    return (tuple(events), n0, n4, ret_tag)
+        events.append(("insert", expected_ptr, link_mode & 0xFFFFFFFF, 0))
+    ret_val = 0 if defect == "wrong_return_val" else expected_ptr
+    return (tuple(events), n0, n4, ret_val)
 
 
 def fixed_cases():
@@ -94,8 +95,7 @@ def main():
 
     def on_insert(e):
         assert e.mu.reg_read(UC_X86_REG_ECX) == lst
-        ntag = 1 if e.arg(0) == node else 0
-        state["events"].append(("insert", ntag, e.arg(1), e.arg(2)))
+        state["events"].append(("insert", e.arg(0), e.arg(1), e.arg(2)))
         return 0
 
     machine.hook(SMEM_ALLOC, on_alloc, 4)
@@ -114,9 +114,9 @@ def main():
             tuple(state["events"]),
             machine.r32(node + 0x00),
             machine.r32(node + 0x04),
-            1 if ret == node else (0 if ret == 0 else ret),
+            ret,
         )
-        want = model(link_mode, extra, flags, alloc_ok)
+        want = model(link_mode, extra, flags, alloc_ok, node)
         assert got == want, f"mismatch: {got} != {want}"
         observed.append(got)
 
@@ -124,7 +124,7 @@ def main():
     if args.mutation_check:
         for claim in CLAIMS:
             caught = any(
-                model(*case, defect=claim) != obs
+                model(*case, node, defect=claim) != obs
                 for case, obs in zip(cases, observed)
             )
             assert caught, f"mutation {claim} was not caught"
