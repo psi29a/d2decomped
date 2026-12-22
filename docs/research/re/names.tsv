@@ -503,6 +503,7 @@ address	name	evidence
 00449d90	publish_arg_7992a8	Copy the stack argument to 0x7992a8 and EAX (source-leaf-routines.md)
 00449db0	publish_arg_798f5c	Copy the stack argument to 0x798f5c and EAX (source-leaf-routines.md)
 00449dd0	publish_arg_798f84	Copy the stack argument to 0x798f84 and EAX (source-leaf-routines.md)
+00449de0	joingame_hash_get	MOV EAX,[0x798f88]; RET: the game hash dword of the 0x04 JOINGAME reply (mcp-connect.md:57); bnet_poll stores it into the frontend record +0x229. Verified with tools/emu/joingame_hash_get.py
 00449e20	read_dword_799104	Return the dword at 0x799104 (source-leaf-routines.md)
 00449e40	read_dword_798f7c	Return the dword at 0x798f7c (source-leaf-routines.md)
 00449b70	mcp_poll_dispatch	No argument, bare ret: DAT_00798fb4 (the realm connection) null returns 0; else the connection, a 0x400-byte stack buffer and 0x400 go to FUN_006bc120 (member_170_call_guarded), and a nonzero low word of the count sends the buffer and that word to FUN_0044b190, which calls the handler at 0x70ed00 + 4 * id for an id (buffer[0]) under 0x1a. Returns 1 whatever the handler answered. Callers in game-calls.tsv: 0x432fa0, 0x432fe0, 0x433020, 0x433060, 0x43dbf0, bnet_poll, 0x443880, FUN_0044efa0 (mcp-connect.md)
