@@ -9,7 +9,10 @@ callees hooked; run 2026-12-14), and `FUN_004423b0` by
 `cd tools/emu && .venv/bin/python chat_send_line.py --exe /path/to/game.exe
 --mutation-check` (21 fixed cases, 20 mutations, callees hooked; run
 2026-12-14). `FUN_0043e250` also runs under emulation, through
-`tools/emu/chat_queue_node_new.py`; the remaining functions are not run in
+`tools/emu/chat_queue_node_new.py`, and `FUN_004411e0` by
+`cd tools/emu && .venv/bin/python chat_channel_join.py --exe /path/to/game.exe
+--mutation-check` (4 fixed cases, 17 mutations, callees hooked; run
+2026-12-22). The remaining functions are not run in
 `tools/emu`. The functions use the assert
 path `.\Src\ChatDlg.cpp` (`0x6d5460`). d2d has no Battle.net screens, so
 none of this has a counterpart in d2d. frontier-ring.md already has
@@ -170,8 +173,10 @@ handler:
 
 **The channel screen.** `FUN_004411e0` joins the channel named in ECX:
 the Battle.net interface's JOINCHANNEL (slot `+0x1c`, bnclient.md, EDX 0
-and stack 0), then it closes the boxes (`chatdlg_close_all`) and raises
-the four tab buttons `DAT_0077b070`..`DAT_0077b07c`. The name comes from
+and stack 0), then it closes the boxes (`chatdlg_close_all`), raises the
+four tab buttons `DAT_0077b074`, `DAT_0077b070`, `DAT_0077b078` and
+`DAT_0077b07c` in that order with EDX 0 each, zeroes the state word
+`DAT_0077bbe4`, and returns. The name comes from
 the edit box `DAT_0077bcf4`, through OK or Enter (`FUN_00441240`, only
 while the button `DAT_0077bcec` is enabled), or from the channel list
 `DAT_0077bcfc` (`FUN_00441320`): a click copies the row's name into the
@@ -340,7 +345,7 @@ Rows run in address order.
 | `FUN_004403f0` | ECX first row, EDX count, stack name size, type, entries (`ret 0xc`). Count 0: "Player '%s' is not on the ladder." (`0x6d5540`, the name from `FUN_00443f50`) through `chatdlg_reopen`. A type other than `0x70cd62` is ignored. After a name search (`DAT_0070cd7c` −1), the list scrolls to the first row. Each entry is name size + 0xc bytes: +0 / +4 experience, +8 flags (class & 0xf, title bits 8..12, 0x20, 0x40, level bits 16..23), +0xc name. Its row gets colour 0 when the name is `0x77b040`'s, else (flags & 0x10 \| 0x40) >> 4, and the cells rank, title + name (`FUN_005068a0`), class code (`ama` … `asn`, `0x6d5524`), level and experience (`FUN_005255c0`) | none: registered with `0x44b210` (code Ghidra has no function for) by the four openers (`0x440971`, `0x440a41`, `0x440b16`, `0x440bf6`); read by the MCP 0x11 handler `0x44afc0` |
 | `FUN_00440ca0` | ECX, EDX, stack two buffers (`ret 8`): the three buffers into `0x77b0a8`; the interface's slot `+0x78` (ECX, EDX 3, 1, the keys `0x70cd54`); a box (`FUN_004401c0`, string 0x147b, the cancel `0x43f580`, which sets `DAT_0077ada4`); the loop `FUN_004fa590(FUN_0043f590)`; closes the box. Returns 1 unless cancelled | `FUN_00445a80` (`0x445ae0`), `FUN_00445c70` (`0x445cc8`) |
 | `FUN_00440d10` | ECX part, stack text (`ret 4`): the part's node in `DAT_0077bdb4` (0x208 bytes, line 0x1bae; text, `+0x200` part, `+0x204` next), made in sorted place when new; the text copied in (0x200); then `FUN_0043f730` | none: `DAT_00799308` (`0x441e26`), called by the MCP 0x12 handler (`0x44b13d`) |
-| `FUN_004411e0` | ECX channel name: JOINCHANNEL (the interface's slot `+0x1c`, EDX 0, stack 0), `chatdlg_close_all`, the buttons `DAT_0077b074`, `DAT_0077b070`, `DAT_0077b078`, `DAT_0077b07c` raised (`FUN_005009a0`, 0), `DAT_0077bbe4` := 0 | `FUN_00441240`, `FUN_004412a0`, `FUN_00441320`, `FUN_004423b0` (`0x442618`) |
+| `FUN_004411e0` | ECX channel name: JOINCHANNEL (the interface's slot `+0x1c`, EDX 0, stack 0), `chatdlg_close_all`, the buttons `DAT_0077b074`, `DAT_0077b070`, `DAT_0077b078`, `DAT_0077b07c` raised in that order (`FUN_005009a0`, 0), `DAT_0077bbe4` := 0 | `FUN_00441240`, `FUN_004412a0`, `FUN_00441320`, `FUN_004423b0` (`0x442618`) |
 | `FUN_00441240` | (arg; `ret 4`): 0 while the button `DAT_0077bcec` is disabled (`FUN_004f9710`); else the edit box `DAT_0077bcf4`'s text, when there is one, narrowed (0x100) and joined (`FUN_004411e0`); returns 1 | none: the Enter handler of entry 0x3c (`0x70d9b4`) and the handler of the OK button 0x3f (`0x70da40`) |
 | `FUN_00441320` | (event; `ret 4`): the channel list `DAT_0077bcfc`'s selected row (`FUN_004fb990`); none does nothing. A message 0x201 on the row last clicked (`DAT_0070eb90`) within 500 ms of it (`DAT_0077bda8`) joins the edit box's channel (`FUN_004411e0`); any other click records the row and time and puts the row's first cell in the edit box `DAT_0077bcf4` (`FUN_004ff5a0`), focus cleared (`FUN_004f91c0`, 0). Returns 0 | none: the handler of list entry 0x3e (`0x70da10`) |
 | `FUN_004423b0` | `chatdlg_typed_line`. ECX the typed line: the history takes it (`FUN_0043f510`), then `/r` and `/reply` (`FUN_00442180`) and `/d2notify` (`FUN_0043e780`) end the call on a non-zero result. The ladder of `chat_prefix_compare` tests and what each command runs is in "The commands a typed line runs" above; the tails come from `chat_after_space` (`FUN_0043f870`, 0x11, 0x20 or 0x104 bytes), the ignore-list slots are `+0x20`, `+0x24`, `0` and `4` | `FUN_004428d0` (`0x44281e`) |
