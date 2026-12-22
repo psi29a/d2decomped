@@ -967,7 +967,7 @@ address	name	evidence
 0047a120	roster_same_party_as_local	ECX record: 1 when its +0x22 equals the local player's party (FUN_00465400)
 0047a150	roster_field_14	ECX id: dword +0x14 of roster_find, 0 when absent
 0047a170	roster_not_squelched	ECX id: 1 when the record is absent or relation bit 4 is clear
-0047a1b0	roster_get_position	ECX record, EDX and stack pointers: +0x28 and +0x2c, null 0 (inverse of roster_set_position)
+0047a1b0	roster_get_position	Fastcall ECX record, EDX a pointer, one stack word another pointer (ret 4): *EDX := [+0x28] then the stack word := [+0x2c], in that order, so an out_x that aliases +0x2c is written before +0x2c is read; a null record writes 0 to both and reads nothing. EAX holds +0x28 on one path and the stack word on the other (inverse of roster_set_position, FUN_0047a100). Caller FUN_0045ab60 at 0x45abac. Verified tools/emu/roster_position.py
 0047a1e0	roster_area	ECX roster entry: +0x24; null 0; verified roster_small.py
 0047a210	roster_unit_name	player unit: its record's name (+0x66), else the player data pointer; fatal lines 0x5db, 0x5dc, 0x5e5; verified roster_small.py
 0047a270	roster_set_alt_ids	ECX id, EDX and stack dwords to +0x3c and +0x40

@@ -448,7 +448,7 @@ Rows run in address order.
 | `FUN_0047a120` | ECX record: 0 when null or `+0x22` is 0xffff. Else 1 when `FUN_00465400` of the local unit equals `+0x22`. With no local player `FUN_00465400` gets ECX 0; that is not traced | none |
 | `FUN_0047a150` | ECX id: `roster_find`; returns the dword `+0x14`, or 0 when absent | `FUN_00493a00` |
 | `FUN_0047a170` | ECX id: `roster_find`; absent gives 1. Else 1 when relation bit 4 (squelched) from the local player to the record is 0 | `FUN_0049f490` |
-| `FUN_0047a1b0` | ECX record, EDX pointer, stack pointer (`ret 4`): `*EDX` := `+0x28`, `*stack` := `+0x2c`, the x and y that `FUN_0047a100` stores; null writes 0 to both | `FUN_0045ab60` |
+| `FUN_0047a1b0` | ECX record, EDX pointer, stack pointer (`ret 4`): `*EDX` := `+0x28`, then `*stack` := `+0x2c`, the x and y that `FUN_0047a100` stores, in that order; a null record writes 0 to both and reads nothing. Verified `tools/emu/roster_position.py` | `FUN_0045ab60` at `0x45abac` |
 | `FUN_0047a270` | ECX id, EDX, stack dword (`ret 4`): `roster_find`; `+0x3c` := EDX, `+0x40` := the stack dword | `FUN_0045e9d0` |
 | `FUN_0047a290` | ECX id: walks the roster list (`DAT_007bb5c0`) for the first record whose `+0x3c` or `+0x40` equals the id; returns record + 0x66 (the name), else 0 | `FUN_00454f30` |
 | `FUN_0047a2c0` | ECX unit or null: the party word from `FUN_00465400(ECX)`; 0xffff gives 0. Else 1 when another roster record has the same `+0x22` and its `+0x10` is not the unit's `+0xc` (-1 for null) | `FUN_00493340` |
