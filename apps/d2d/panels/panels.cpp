@@ -6,6 +6,7 @@
 #include "items/items.hpp"
 #include "panels/storage_close.hpp"
 #include "scene.hpp"
+#include "screen.hpp"
 #include "ui.hpp"
 
 #include <ai/units.hpp>
@@ -30,6 +31,7 @@
 #include <palette.hpp>
 #include <quests.hpp>
 #include <rules.hpp>
+#include <screen_size.hpp>
 #include <skills.hpp>
 #include <spawning.hpp>
 #include <use_marks.hpp>
@@ -231,7 +233,7 @@ void draw_inventory(std::vector<std::uint8_t>& framebuffer, const Scene& scene, 
 int stat_button_at(int mouse_x, int mouse_y) {
     for (int i = 0; i < 4; ++i) {
         const auto& button = kStatButtons[i];
-        const int x = mouse_x - kCharPanelX, y = mouse_y - kCharPanelY;
+        const int x = mouse_x - panel_dx(), y = mouse_y - panel_dy();
         if (x > button.x && x < button.x + 40 && y > button.y - 22 && y < button.y) return i;
     }
     return -1;
@@ -241,7 +243,7 @@ void draw_char_panel(std::vector<std::uint8_t>& framebuffer, const Scene& scene,
                      const PanelStats& panel,
                      std::string_view name, int class_idx, int pressed_button) {
     const auto& pal = scene.act_pal.entries().empty() ? scene.pal : scene.act_pal;
-    const int panel_x = kCharPanelX, panel_y = kCharPanelY;
+    const int panel_x = panel_dx(), panel_y = panel_dy();
     if (scene.inv_panel.frames_per_direction() >= 8) {
         const auto& frame = scene.inv_panel.frame(0, 0);
         blit_sprite(framebuffer, frame, pal, panel_x, panel_y);
@@ -273,8 +275,8 @@ void draw_char_panel(std::vector<std::uint8_t>& framebuffer, const Scene& scene,
         const int text_y = panel_y + y - int(font.sheet().frame(0, 0).height) + 1;
         static constexpr std::array<std::array<std::uint8_t, 3>, 10> kRgb{ { { 255, 255, 255 }, { 255, 77, 77 }, { 0, 255, 0 }, { 105, 105, 255 }, { 199, 179, 119 },
                                                                               { 255, 255, 255 }, { 255, 255, 255 }, { 255, 255, 255 }, { 255, 255, 255 }, { 255, 255, 100 } } };
-        if (colour == 0) font.draw(framebuffer, kScreenWidth, kScreenHeight, pal, panel_x + x, text_y, label);
-        else font.draw_tinted(framebuffer, kScreenWidth, kScreenHeight, pal, panel_x + x, text_y, label, kRgb[std::size_t(colour)][0], kRgb[std::size_t(colour)][1], kRgb[std::size_t(colour)][2]);
+        if (colour == 0) font.draw(framebuffer, std::uint32_t(ui_width()), std::uint32_t(ui_height()), pal, panel_x + x, text_y, label);
+        else font.draw_tinted(framebuffer, std::uint32_t(ui_width()), std::uint32_t(ui_height()), pal, panel_x + x, text_y, label, kRgb[std::size_t(colour)][0], kRgb[std::size_t(colour)][1], kRgb[std::size_t(colour)][2]);
     };
     for (const auto& label : kCharLabels) {
         const auto found = lookup_string(scene, std::uint16_t(label.id));
@@ -414,16 +416,17 @@ void draw_char_panel(std::vector<std::uint8_t>& framebuffer, const Scene& scene,
 void draw_hud(std::vector<std::uint8_t>& framebuffer, const Scene& scene, const d2d::d2s::Stats& stats, const Hud& hud, int mouse_x, int mouse_y) {
     using namespace d2d::d2s;
     const auto& pal = scene.act_pal.entries().empty() ? scene.pal : scene.act_pal;
-    const int width = int(kScreenWidth), height = int(kScreenHeight);
+    const int width = ui_width(), height = ui_height();
     auto at_bottom = [&](const d2d::dc6::Sprite& spr, int frame, int x, int bottom) {
         if (frame >= int(spr.frames_per_direction())) return;
         const auto& frame_ref = spr.frame(0, std::uint32_t(frame));
         blit_sprite(framebuffer, frame_ref, pal, x, bottom - int(frame_ref.height));
     };
-    if (scene.ctrl_panel.frames_per_direction() >= 6) {
-        const int orb_x[6] = { 0, width / 2 - 0xeb, width / 2 - 0x6b, width / 2 + 0x15, width / 2 + 0x95, width - 0x75 };
-        for (int i = 0; i < 6; ++i) at_bottom(scene.ctrl_panel, i, orb_x[i], height);
-    }
+    // The bar (rules::control_panel_cels): 800ctrlpnl7 at 800x600, Panel\CtrlPnl7 at 640x480.
+    const auto cels = d2d::rules::control_panel_cels(g_ui_screen);
+    const auto& bar_art = large_screen() ? scene.ctrl_panel : scene.ctrl_panel_small;
+    if (int(bar_art.frames_per_direction()) >= cels.count)
+        for (int i = 0; i < cels.count; ++i) at_bottom(bar_art, i, cels.x[std::size_t(i)], height);
     // What the globes, the stamina bar and their texts show (FUN_00496dd0:
     // rules::glide), a slot a stat as game.exe's globals at 0x7bef30.
     static std::array<d2d::rules::Glide, 3> glides;
@@ -445,7 +448,7 @@ void draw_hud(std::vector<std::uint8_t>& framebuffer, const Scene& scene, const 
                 const int pixel_x = x + left, pixel_y = top + y;
                 if (!idx || pixel_x < 0 || pixel_y < 0 || pixel_x >= width || pixel_y >= height) continue;
                 const auto colour = pal[idx];
-                auto* pixel = framebuffer.data() + (std::size_t(pixel_y) * kScreenWidth + std::size_t(pixel_x)) * 4;
+                auto* pixel = framebuffer.data() + (std::size_t(pixel_y) * std::size_t(ui_width()) + std::size_t(pixel_x)) * 4;
                 if (quarter) {
                     pixel[0] = std::uint8_t((colour.r + pixel[0] * 3) / 4); pixel[1] = std::uint8_t((colour.g + pixel[1] * 3) / 4); pixel[2] = std::uint8_t((colour.b + pixel[2] * 3) / 4);
                 } else {
@@ -470,7 +473,7 @@ void draw_hud(std::vector<std::uint8_t>& framebuffer, const Scene& scene, const 
     };
     auto put = [&](int x, int y, std::uint8_t red, std::uint8_t green, std::uint8_t blue) {
         if (x < 0 || y < 0 || x >= width || y >= height) return;
-        auto* pixel = framebuffer.data() + (std::size_t(y) * kScreenWidth + std::size_t(x)) * 4;
+        auto* pixel = framebuffer.data() + (std::size_t(y) * std::size_t(ui_width()) + std::size_t(x)) * 4;
         pixel[0] = red; pixel[1] = green; pixel[2] = blue;
     };
     constexpr int kWhite = game::kTextWhite, kBlue = game::kTextBlue;   // text colours 0 and 3
@@ -535,7 +538,7 @@ void draw_hud(std::vector<std::uint8_t>& framebuffer, const Scene& scene, const 
     for (int y = height - 0x1b; y < height - 0x1b + 0x12; ++y)
         for (int x = width / 2 - 0x7f; x < width / 2 - 0x7f + bar; ++x) {
             if (x < 0 || y < 0 || x >= width || y >= height) continue;
-            auto* pixel = framebuffer.data() + (std::size_t(y) * kScreenWidth + std::size_t(x)) * 4;
+            auto* pixel = framebuffer.data() + (std::size_t(y) * std::size_t(ui_width()) + std::size_t(x)) * 4;
             for (std::size_t channel = 0; channel < 3; ++channel) pixel[channel] = std::uint8_t((rgb[channel] * 3 + pixel[channel]) / 4);
         }
     if (over(width / 2 - 0x7f, height - 0x1b, width / 2 - 0x19, height - 9)) {
@@ -573,8 +576,8 @@ void draw_hud(std::vector<std::uint8_t>& framebuffer, const Scene& scene, const 
 void draw_globe_texts(std::vector<std::uint8_t>& framebuffer, const Scene& scene, const std::vector<GlobeText>& texts) {
     const auto& pal = scene.act_pal.entries().empty() ? scene.pal : scene.act_pal;
     for (const auto& globe : texts) {
-        const int text_y = int(kScreenHeight) - 0x5f - int(scene.font.sheet().frame(0, 0).height) + 1;
-        scene.font.draw(framebuffer, kScreenWidth, kScreenHeight, pal, globe.centre - scene.font.measure(globe.text) / 2, text_y, globe.text);
+        const int text_y = ui_height() - 0x5f - int(scene.font.sheet().frame(0, 0).height) + 1;
+        scene.font.draw(framebuffer, std::uint32_t(ui_width()), std::uint32_t(ui_height()), pal, globe.centre - scene.font.measure(globe.text) / 2, text_y, globe.text);
     }
 }
 
@@ -589,7 +592,7 @@ void draw_hud_hovers(std::vector<std::uint8_t>& framebuffer, const Scene& scene,
 // Their UI 0x16 (party) with UI 1 / 4 cases are both sides open, which
 // left_open && right_open already hides (the party is a left panel).
 LevelButtons level_buttons(const d2d::d2s::Stats& stats, bool left_open, bool right_open, bool char_open, bool tree_open, bool store_open) {
-    const int width = int(kScreenWidth);
+    const int width = ui_width();
     LevelButtons out;
     if ((left_open && right_open) || store_open) return out;
     if (stats.get(d2d::d2s::kStatPts) != 0 && !char_open) out.stats_x = left_open ? width / 2 + 0x28 : 0x28;
@@ -599,7 +602,7 @@ LevelButtons level_buttons(const d2d::d2s::Stats& stats, bool left_open, bool ri
 
 void draw_level_buttons(std::vector<std::uint8_t>& framebuffer, const Scene& scene, const LevelButtons& buttons, int mouse_x, int mouse_y) {
     const auto& pal = scene.act_pal.entries().empty() ? scene.pal : scene.act_pal;
-    const int height = int(kScreenHeight);
+    const int height = ui_height();
     auto at_bottom = [&](const d2d::dc6::Sprite& spr, int frame, int x, int bottom) {
         if (frame >= int(spr.frames_per_direction())) return;
         const auto& frame_ref = spr.frame(0, std::uint32_t(frame));
@@ -614,7 +617,7 @@ void draw_level_buttons(std::vector<std::uint8_t>& framebuffer, const Scene& sce
             const auto label = u16_to_utf8(*found);
             const int socket_w = int(scene.level_socket.frame(0, 0).width);
             const int text_y = height - 0x8e - int(scene.font.sheet().frame(0, 0).height) + 1;
-            scene.font.draw(framebuffer, kScreenWidth, kScreenHeight, pal, x + 1 + socket_w / 2 - scene.font.measure(label) / 2, text_y, label);
+            scene.font.draw(framebuffer, std::uint32_t(ui_width()), std::uint32_t(ui_height()), pal, x + 1 + socket_w / 2 - scene.font.measure(label) / 2, text_y, label);
         }
         at_bottom(scene.level_socket, 0, x, height - 0x69);
         at_bottom(scene.level_button, pressed ? 1 : 0, x + 3, height - 0x6d);
@@ -650,12 +653,12 @@ std::array<int, 4> grid_rect(const Scene& scene, const Scene::InvLayout& layout,
 // The Cube panel's bottom as game.exe anchors it: its art's top-left
 // quarter ends 0xe0 above it (FUN_0048edf0).
 static int cube_bottom(const Scene& scene) {
-    return kCharPanelY + (scene.cube_panel.frames_per_direction() ? int(scene.cube_panel.frame(0, 0).height) : 0) + 0xe0;
+    return panel_dy() + (scene.cube_panel.frames_per_direction() ? int(scene.cube_panel.frame(0, 0).height) : 0) + 0xe0;
 }
 
 bool transmute_at(const Scene& scene, int mouse_x, int mouse_y) {
     const int bottom = cube_bottom(scene);
-    return mouse_x > kCharPanelX + 0x90 && mouse_x < kCharPanelX + 0xb8 && mouse_y > bottom - 0xdf && mouse_y < bottom - 0xb7;
+    return mouse_x > panel_dx() + 0x90 && mouse_x < panel_dx() + 0xb8 && mouse_y > bottom - 0xdf && mouse_y < bottom - 0xb7;
 }
 
 void draw_storage(std::vector<std::uint8_t>& framebuffer, const Scene& scene, const std::vector<d2d::d2s::Item>& items,
@@ -666,15 +669,15 @@ void draw_storage(std::vector<std::uint8_t>& framebuffer, const Scene& scene, co
     if (panel == d2d::d2s::item_panel::kStash) {
         for (std::uint32_t quarter = 0; quarter < 4 && quarter < art.frames_per_direction(); ++quarter) {
             const auto& frame = art.frame(0, quarter);
-            const StorageClose spot = stash_art_spot(int(quarter));
+            const StorageClose spot = stash_art_spot(int(quarter), panel_dx(), panel_foot());
             blit_sprite(framebuffer, frame, pal, spot.left, spot.bottom - int(frame.height));
         }
     } else if (art.frames_per_direction() >= 4) {
         const auto& frame = art.frame(0, 0);
-        blit_sprite(framebuffer, frame, pal, kCharPanelX, kCharPanelY);
-        blit_sprite(framebuffer, art.frame(0, 1), pal, kCharPanelX + int(frame.width), kCharPanelY);
-        blit_sprite(framebuffer, art.frame(0, 2), pal, kCharPanelX, kCharPanelY + int(frame.height));
-        blit_sprite(framebuffer, art.frame(0, 3), pal, kCharPanelX + int(frame.width), kCharPanelY + int(frame.height));
+        blit_sprite(framebuffer, frame, pal, panel_dx(), panel_dy());
+        blit_sprite(framebuffer, art.frame(0, 1), pal, panel_dx() + int(frame.width), panel_dy());
+        blit_sprite(framebuffer, art.frame(0, 2), pal, panel_dx(), panel_dy() + int(frame.height));
+        blit_sprite(framebuffer, art.frame(0, 3), pal, panel_dx() + int(frame.width), panel_dy() + int(frame.height));
     }
     const d2d::d2s::Item* hover = nullptr;
     std::array<int, 4> hover_box{};
@@ -700,7 +703,7 @@ void draw_storage(std::vector<std::uint8_t>& framebuffer, const Scene& scene, co
     // its bottom 0xbc over the panel's.
     if (panel == d2d::d2s::item_panel::kCube && scene.transmute_button.frames_per_direction() > 1) {
         const auto& frame = scene.transmute_button.frame(0, transmute_down ? 1 : 0);
-        blit_sprite(framebuffer, frame, pal, kCharPanelX + 0x90, cube_bottom(scene) - 0xbc - int(frame.height) + 1);
+        blit_sprite(framebuffer, frame, pal, panel_dx() + 0x90, cube_bottom(scene) - 0xbc - int(frame.height) + 1);
     }
     if (hover) draw_sockets(framebuffer, scene, *hover, layout.box_w, layout.box_h, hover_box[0], hover_box[1], pal);
     if (hover) hover_text_or_keep(tip, framebuffer, scene, item_lines(scene, *hover, wearer ? wearer->lvl : 1, wearer, panel < 100 ? &items : nullptr, place), hover_box[0], hover_box[0] + hover_box[2], hover_box[1] + hover_box[3], hover_box[1]);
@@ -708,18 +711,24 @@ void draw_storage(std::vector<std::uint8_t>& framebuffer, const Scene& scene, co
 
 namespace {
 
-// The trade's boxes: {x0, y0, x1, y1}.
-constexpr std::array<int, 4> kTradeAsk{ 250, 200, 550, 290 }, kTradeYes{ 270, 252, 390, 278 }, kTradeNo{ 410, 252, 530, 278 };
-constexpr std::array<int, 4> kTradeAccept{ 301, 443, 335, 477 }, kTradeCancel{ 353, 443, 387, 477 }, kTheirAccept{ 353, 228, 387, 262 };
-constexpr std::array<int, 4> kOurGold{ 236, 286, 386, 304 };
+// The trade's boxes in the panels' 640x480 space: {x0, y0, x1, y1}.
+constexpr std::array<int, 4> kTradeAsk{ 170, 140, 470, 230 }, kTradeYes{ 190, 192, 310, 218 }, kTradeNo{ 330, 192, 450, 218 };
+constexpr std::array<int, 4> kTradeAccept{ 221, 383, 255, 417 }, kTradeCancel{ 273, 383, 307, 417 }, kTheirAccept{ 273, 168, 307, 202 };
+constexpr std::array<int, 4> kOurGold{ 156, 226, 306, 244 };
 
-bool inside(const std::array<int, 4>& box, int x, int y) { return x >= box[0] && x < box[2] && y >= box[1] && y < box[3]; }
+// A box on the screen: at the panels' offset.
+std::array<int, 4> placed(const std::array<int, 4>& box) { return { panel_at_x(box[0]), panel_at_y(box[1]), panel_at_x(box[2]), panel_at_y(box[3]) }; }
+bool inside(const std::array<int, 4>& box, int x, int y) {
+    const auto spot = placed(box);
+    return x >= spot[0] && x < spot[2] && y >= spot[1] && y < spot[3];
+}
 
-void shade(std::vector<std::uint8_t>& framebuffer, const std::array<int, 4>& box, int keep) {   // keep / 4 of the colour
-    for (int y = std::max(box[1], 0); y < std::min(box[3], int(kScreenHeight)); ++y)
-        for (int x = std::max(box[0], 0); x < std::min(box[2], int(kScreenWidth)); ++x)
+void shade(std::vector<std::uint8_t>& framebuffer, const std::array<int, 4>& panel_box, int keep) {   // keep / 4 of the colour
+    const auto box = placed(panel_box);
+    for (int y = std::max(box[1], 0); y < std::min(box[3], ui_height()); ++y)
+        for (int x = std::max(box[0], 0); x < std::min(box[2], ui_width()); ++x)
             for (int channel = 0; channel < 3; ++channel) {
-                auto& value = framebuffer[(std::size_t(y) * kScreenWidth + std::size_t(x)) * 4 + std::size_t(channel)];
+                auto& value = framebuffer[(std::size_t(y) * std::size_t(ui_width()) + std::size_t(x)) * 4 + std::size_t(channel)];
                 value = std::uint8_t(value * keep / 4);
             }
 }
@@ -731,8 +740,9 @@ void draw_trade(std::vector<std::uint8_t>& framebuffer, const Scene& scene, int 
                 std::uint32_t our_gold, const std::string* typing, int mouse_x, int mouse_y, const d2d::rules::Wearer* wearer,
                 int difficulty) {
     const auto& pal = scene.act_pal.entries().empty() ? scene.pal : scene.act_pal;
-    auto centred = [&](const std::array<int, 4>& box, const std::string& text) {
-        scene.font.draw(framebuffer, kScreenWidth, kScreenHeight, pal, (box[0] + box[2]) / 2 - scene.font.measure(text) / 2,
+    auto centred = [&](const std::array<int, 4>& panel_box, const std::string& text) {
+        const auto box = placed(panel_box);
+        scene.font.draw(framebuffer, std::uint32_t(ui_width()), std::uint32_t(ui_height()), pal, (box[0] + box[2]) / 2 - scene.font.measure(text) / 2,
                         (box[1] + box[3]) / 2 - scene.font.line_height() / 2, text);
     };
     if (state == 1 || state == 2) {
@@ -745,8 +755,8 @@ void draw_trade(std::vector<std::uint8_t>& framebuffer, const Scene& scene, int 
     }
     // The trade panel is open (0x7bcbf0 0xb): no "Right Click to Open" under the Horadric Cube.
     const d2d::game::HoverPlace trading{ difficulty, true, false };
-    draw_storage(framebuffer, scene, theirs, scene.trade_panel, scene.trade_layout[0], 100, mouse_x, mouse_y, wearer, false, nullptr, trading);
-    draw_storage(framebuffer, scene, ours, d2d::dc6::Sprite{}, scene.trade_layout[1], 101, mouse_x, mouse_y, wearer, false, nullptr, trading);
+    draw_storage(framebuffer, scene, theirs, scene.trade_panel, scene.layouts().trade_layout[0], 100, mouse_x, mouse_y, wearer, false, nullptr, trading);
+    draw_storage(framebuffer, scene, ours, d2d::dc6::Sprite{}, scene.layouts().trade_layout[1], 101, mouse_x, mouse_y, wearer, false, nullptr, trading);
     // The buttons (the trade draw after the panel, 0x48fb20): buysellbtn
     // frame 0x10 (0x11 once accepted) for ours at x+0xdf and theirs at
     // x+0x113 bottom 0x116 up from the panel's foot; cancel 10 at x+0x113;
@@ -756,18 +766,18 @@ void draw_trade(std::vector<std::uint8_t>& framebuffer, const Scene& scene, int 
             const auto& frame = scene.store_buttons.frame(0, frame_index);
             blit_sprite(framebuffer, frame, pal, x, bottom - int(frame.height) + 1);
         };
-        button(state == 7 ? 0x11 : 0x10, kCharPanelX + 0xdf, int(kScreenHeight) - 60 - 0x40);
-        button(state == 5 ? 0x11 : 0x10, kCharPanelX + 0x113, int(kScreenHeight) - 60 - 0x116);
-        button(10, kCharPanelX + 0x113, int(kScreenHeight) - 60 - 0x40);
+        button(state == 7 ? 0x11 : 0x10, panel_dx() + 0xdf, panel_foot() - 0x40);
+        button(state == 5 ? 0x11 : 0x10, panel_dx() + 0x113, panel_foot() - 0x116);
+        button(10, panel_dx() + 0x113, panel_foot() - 0x40);
     }
     const bool on_accept = inside(kTradeAccept, mouse_x, mouse_y) || inside(kTheirAccept, mouse_x, mouse_y);
     if (on_accept || inside(kTradeCancel, mouse_x, mouse_y)) {
         const auto tip = string_id(scene, on_accept ? 0x1023 : 0x1022);
-        scene.font.draw(framebuffer, kScreenWidth, kScreenHeight, pal, mouse_x - scene.font.measure(tip) / 2, mouse_y - 30, tip);
+        scene.font.draw(framebuffer, std::uint32_t(ui_width()), std::uint32_t(ui_height()), pal, mouse_x - scene.font.measure(tip) / 2, mouse_y - 30, tip);
     }
     // The bars over each grid (FUN_0048edf0's trade branch, 0x48fc58..
-    // 0x48fef1, Font16 white): theirs at bottom 0x1b + 60, ours at 0xf2 + 60
-    // (y as these boxes centre them). Each name at x + 0x19, losing its last
+    // 0x48fef1, Font16 white): theirs at bottom 0x1b, ours at 0xf2 (panel space;
+    // y as these boxes centre them). Each name at x + 0x19, losing its last
     // letter while wider than 0x70; string 0x8a7 centred on x + 0xbb; the
     // gold ("%d", 0 too) ending at x + 0x124.
     auto fitted = [&](std::string name) {
@@ -777,12 +787,12 @@ void draw_trade(std::vector<std::uint8_t>& framebuffer, const Scene& scene, int 
     auto bar = [&](int top, const std::string& name, const std::string& gold) {
         const int text_y = top + 9 - scene.font.line_height() / 2;
         const auto label = string_id(scene, 0x8a7);
-        scene.font.draw(framebuffer, kScreenWidth, kScreenHeight, pal, kCharPanelX + 0x19, text_y, fitted(name));
-        scene.font.draw(framebuffer, kScreenWidth, kScreenHeight, pal, kCharPanelX + 0xbb - scene.font.measure(label) / 2, text_y, label);
-        scene.font.draw(framebuffer, kScreenWidth, kScreenHeight, pal, kCharPanelX + 0x124 - scene.font.measure(gold), text_y, gold);
+        scene.font.draw(framebuffer, std::uint32_t(ui_width()), std::uint32_t(ui_height()), pal, panel_dx() + 0x19, text_y, fitted(name));
+        scene.font.draw(framebuffer, std::uint32_t(ui_width()), std::uint32_t(ui_height()), pal, panel_dx() + 0xbb - scene.font.measure(label) / 2, text_y, label);
+        scene.font.draw(framebuffer, std::uint32_t(ui_width()), std::uint32_t(ui_height()), pal, panel_dx() + 0x124 - scene.font.measure(gold), text_y, gold);
     };
-    bar(70, with, std::to_string(their_gold));
-    bar(kOurGold[1], our_name, typing ? *typing + "_" : std::to_string(our_gold));
+    bar(panel_at_y(10), with, std::to_string(their_gold));
+    bar(panel_at_y(kOurGold[1]), our_name, typing ? *typing + "_" : std::to_string(our_gold));
 }
 
 TradeClick trade_click(const Scene& scene, int state, int mouse_x, int mouse_y) {
@@ -793,17 +803,17 @@ TradeClick trade_click(const Scene& scene, int state, int mouse_x, int mouse_y) 
     if (inside(kTradeAccept, mouse_x, mouse_y)) return TradeClick::kAccept;
     if (inside(kTradeCancel, mouse_x, mouse_y)) return TradeClick::kDecline;
     if (inside(kOurGold, mouse_x, mouse_y)) return TradeClick::kGold;
-    const auto& ours = scene.trade_layout[1];
+    const auto& ours = scene.layouts().trade_layout[1];
     if (mouse_x >= ours.grid_x && mouse_x < ours.grid_x + ours.cols * ours.box_w && mouse_y >= ours.grid_y && mouse_y < ours.grid_y + ours.rows * ours.box_h)
         return TradeClick::kOurGrid;
     return TradeClick::kNone;
 }
 
 std::vector<std::array<int, 4>> trade_boxes(const Scene& scene, int state) {
-    if (state == 1) return { kTradeNo };
-    if (state == 2) return { kTradeYes, kTradeNo };
-    std::vector<std::array<int, 4>> out = { kTradeAccept, kTradeCancel, kOurGold };
-    const auto& ours = scene.trade_layout[1];
+    if (state == 1) return { placed(kTradeNo) };
+    if (state == 2) return { placed(kTradeYes), placed(kTradeNo) };
+    std::vector<std::array<int, 4>> out = { placed(kTradeAccept), placed(kTradeCancel), placed(kOurGold) };
+    const auto& ours = scene.layouts().trade_layout[1];
     for (int row = 0; row < ours.rows; ++row)
         for (int col = 0; col < ours.cols; ++col) {
             const int x = ours.grid_x + col * ours.box_w, y = ours.grid_y + row * ours.box_h;
@@ -820,12 +830,12 @@ void draw_belt(std::vector<std::uint8_t>& framebuffer, const Scene& scene, const
                int mouse_x, int mouse_y, const d2d::rules::Wearer* wearer, bool popup, const std::array<std::string, 4>& keys, bool pad_bar,
                const std::function<std::string(const d2d::d2s::Item&)>* price) {
     const auto& pal = scene.act_pal.entries().empty() ? scene.pal : scene.act_pal;
-    const auto& belt = scene.belts[std::size_t(belt_index(scene, items))];
+    const auto& belt = scene.layouts().belts[std::size_t(belt_index(scene, items))];
     const int rows = belt.boxes / 4;
     if (popup && !pad_bar && scene.popbelt.frames_per_direction() > 0) {
         const auto& frame = scene.popbelt.frame(0, 0);
         for (int i = 0; i + 1 < rows; ++i)
-            blit_sprite(framebuffer, frame, pal, int(kScreenWidth) / 2 + 21, int(kScreenHeight) - 41 - 32 * i - int(frame.height) + 1);
+            blit_sprite(framebuffer, frame, pal, ui_width() / 2 + 21, ui_height() - 41 - 32 * i - int(frame.height) + 1);
     }
     const d2d::d2s::Item* hover = nullptr;
     std::array<int, 4> hover_box{};
@@ -850,13 +860,13 @@ void draw_belt(std::vector<std::uint8_t>& framebuffer, const Scene& scene, const
                         if (std::abs(across) > (along >= 0 ? 5 - along : 1)) continue;
                         const int pixel_x = centre_x + direction_x * along - direction_y * across;
                         const int pixel_y = centre_y + direction_y * along + direction_x * across;
-                        auto* pixel = &framebuffer[(std::size_t(pixel_y) * kScreenWidth + std::size_t(pixel_x)) * 4];
+                        auto* pixel = &framebuffer[(std::size_t(pixel_y) * std::size_t(ui_width()) + std::size_t(pixel_x)) * 4];
                         pixel[0] = 255; pixel[1] = 230; pixel[2] = 150;
                     }
                 name.clear();
             }
             while (!name.empty() && scene.font.measure(name) > 0x1c) name.pop_back();
-            scene.font.draw_tinted(framebuffer, kScreenWidth, kScreenHeight, pal, box[0] + 2, box[3] - 2 - int(scene.font.sheet().frame(0, 0).height) + 1, name, 199, 179, 119);
+            scene.font.draw_tinted(framebuffer, std::uint32_t(ui_width()), std::uint32_t(ui_height()), pal, box[0] + 2, box[3] - 2 - int(scene.font.sheet().frame(0, 0).height) + 1, name, 199, 179, 119);
         }
         if (mouse_x >= box[0] && mouse_x <= box[1] && mouse_y >= box[2] && mouse_y <= box[3]) { hover = &item; hover_box = box; }
     }
@@ -867,6 +877,7 @@ void draw_belt(std::vector<std::uint8_t>& framebuffer, const Scene& scene, const
     }
 }
 
+// The level type is the LevelDefs row's +0x34 (FUN_00642750), as FUN_00457cf0 reads it.
 int automap_cel(const Scene& scene, const Level& level, int orientation, int main, int sub, d2d::rules::Rng& seed) {
     const auto key = [](const Scene::AutomapRule& rule) { return std::pair(rule.level_type, rule.orientation); };
     for (const auto& rule : std::ranges::equal_range(scene.automap_rules, std::pair(level.type, orientation), {}, key)) {
@@ -942,15 +953,15 @@ void save_automap(Automap& automap, const std::filesystem::path& dir, const std:
 // other condition: in 1.14d only barricadetower (1258).
 void automap_icons(const GameData& game_data, const Level& level, Automap& automap, float player_x, float player_y,
                    const std::vector<UnitState>& states, std::span<const d2d::game::Monster> monsters, const d2d::game::Spawning* spawning) {
-    constexpr int kWidth = int(kScreenWidth), kViewHeight = int(kScreenHeight) - 40;   // the view (FUN_00476000)
+    const int screen_w = ui_width(), view_h = ui_height() - 40;   // the view (FUN_00476000)
     const float player_act_x = player_x + float(level.world_x), player_act_y = player_y + float(level.world_y);
-    const int view_x = int(std::lround((player_act_x - player_act_y) * 80)) - kWidth / 2;   // FUN_0044c990
-    const int view_y = int(std::lround((player_act_x + player_act_y) * 40)) - kViewHeight / 2;
+    const int view_x = int(std::lround((player_act_x - player_act_y) * 80)) - screen_w / 2;   // FUN_0044c990
+    const int view_y = int(std::lround((player_act_x + player_act_y) * 40)) - view_h / 2;
     auto rooms = game::missile_rooms(game_data, level, player_x, player_y, spawning);   // act subtiles: the player's room, then its near list
     if (rooms.empty()) return;
     rooms.erase(rooms.begin());
     std::erase_if(rooms, [&](const auto& room) {
-        return !d2d::rules::room_in_view(view_x, view_y, kWidth, kViewHeight, room[0] / 5, room[1] / 5, room[2] / 5, room[3] / 5);
+        return !d2d::rules::room_in_view(view_x, view_y, screen_w, view_h, room[0] / 5, room[1] / 5, room[2] / 5, room[3] / 5);
     });
     const auto add_icon = [&](const Level& owner, int cel, float x, float y) {
         const float act_x = x + float(owner.world_x), act_y = y + float(owner.world_y);
@@ -959,7 +970,7 @@ void automap_icons(const GameData& game_data, const Level& level, Automap& autom
                 return subtile_x >= room[0] && subtile_y >= room[1] && subtile_x < room[0] + room[2] && subtile_y < room[1] + room[3];
             })) return;
         const int pixel_x = int(std::lround((act_x - act_y) * 80)), pixel_y = int(std::lround((act_x + act_y) * 40));
-        if (!d2d::rules::in_unit_grid(view_x, view_y, kWidth, kViewHeight, pixel_x, pixel_y)) return;
+        if (!d2d::rules::in_unit_grid(view_x, view_y, screen_w, view_h, pixel_x, pixel_y)) return;
         automap.add({ cel, pixel_x / 10 + 1, pixel_y / 10 - 3, 2 });
     };
     const auto add_icons = [&](const Level& owner, const std::vector<UnitState>& owner_states) {
@@ -993,19 +1004,19 @@ void draw_automap(std::vector<std::uint8_t>& framebuffer, const Scene& scene, co
     const auto& cels = mini && scene.automap_cels_small.frames_per_direction() > 0 ? scene.automap_cels_small : scene.automap_cels;
     if (!automap.open || cels.frames_per_direction() == 0) return;
     const auto& pal = scene.act_pal.entries().empty() ? scene.pal : scene.act_pal;
-    constexpr int kWidth = int(kScreenWidth), kHeight = int(kScreenHeight);
+    const int screen_w = ui_width(), screen_h = ui_height();
     const int divisor = mini ? 20 : 10;
     // A panel open on one side: the full map moves a quarter over, the mini
     // one goes to the other corner (FUN_00459700).
     const bool on_left = automap.panel_side == 1 ? true : automap.panel_side == 2 ? false : automap.left;
-    const int shift = mini ? 0 : automap.panel_side == 1 ? -kWidth / 4 : automap.panel_side == 2 ? kWidth / 4 : 0;
+    const int shift = mini ? 0 : automap.panel_side == 1 ? -screen_w / 4 : automap.panel_side == 2 ? screen_w / 4 : 0;
     // The player's cell on their feet, full size (rules/automap_scroll.hpp).
     const auto [scroll_x, scroll_y] = d2d::rules::automap_scroll(int(std::lround((player_x - player_y) * 80)), int(std::lround((player_x + player_y) * 40)),
-                                                                 kWidth, kHeight, mini, on_left, automap.portraits, automap.panel_side);
+                                                                 screen_w, screen_h, mini, on_left, automap.portraits, automap.panel_side);
     // The cels' clip: the screen, or the mini map's box (FUN_00459440).
-    const int clip_x0 = !mini ? 0 : on_left ? 0 : kWidth - 0x119;
+    const int clip_x0 = !mini ? 0 : on_left ? 0 : screen_w - 0x119;
     const int clip_y0 = !mini ? 0 : on_left ? (automap.portraits ? 0x60 : 0) - 0x15 : 0x39;
-    const int clip_x1 = !mini ? kWidth - 1 : clip_x0 + 0x117, clip_y1 = !mini ? kHeight - 1 : clip_y0 + 0xe1;
+    const int clip_x1 = !mini ? screen_w - 1 : clip_x0 + 0x117, clip_y1 = !mini ? screen_h - 1 : clip_y0 + 0xe1;
     // Portraits off, the box pokes 0x15 above the screen; D2GFX clips its
     // draws to the screen, so only the pixel writes stop at row 0.
     const int draw_y0 = std::max(clip_y0, 0);
@@ -1016,7 +1027,7 @@ void draw_automap(std::vector<std::uint8_t>& framebuffer, const Scene& scene, co
         if (fade == 2) return 1;
         if (fade == 3) return automap.in_town ? (mini ? 1 : 2) : 5;
         if (fade != 1 || mini) return 5;
-        const int centre_x = kWidth / 2 + shift, centre_y = (kHeight - 40) / 2;   // 0x7a5220 / 2, 0x7a521c / 2
+        const int centre_x = screen_w / 2 + shift, centre_y = (screen_h - 40) / 2;   // 0x7a5220 / 2, 0x7a521c / 2
         if (x < centre_x - 0x8c || x > centre_x + 0x8c || y < centre_y - 0x96 || y > centre_y + 0x82) return 5;
         const int across = std::abs(centre_x - x), down = std::abs(centre_y - 10 - y);
         const int distance = (down < across ? down + across * 2 : across + down * 2) / 2;
@@ -1045,7 +1056,7 @@ void draw_automap(std::vector<std::uint8_t>& framebuffer, const Scene& scene, co
                 const auto index = frame.pixels[std::size_t(row) * frame.width + std::size_t(column)];
                 if (index == 0 || pixel_x < clip_x0 || pixel_x > clip_x1 || pixel_y < draw_y0 || pixel_y > clip_y1) continue;
                 const auto colour = pal[index];
-                auto* pixel = &framebuffer[(std::size_t(pixel_y) * kScreenWidth + std::size_t(pixel_x)) * 4];
+                auto* pixel = &framebuffer[(std::size_t(pixel_y) * std::size_t(ui_width()) + std::size_t(pixel_x)) * 4];
                 const auto mixed = mode < 3 ? d2d::palette::blend(kShares[mode], { pixel[0], pixel[1], pixel[2], 0xFF }, colour) : colour;
                 pixel[0] = mixed.r; pixel[1] = mixed.g; pixel[2] = mixed.b;
             }
@@ -1064,8 +1075,8 @@ void draw_automap(std::vector<std::uint8_t>& framebuffer, const Scene& scene, co
         const int marker_y = int(std::lround((unit_x + unit_y) * 40 / float(divisor))) - scroll_y - 8;
         if (marker_x < clip_x0 - 8 || marker_x > clip_x1 || marker_y < clip_y0 || marker_y > clip_y1) return std::pair{ -1, -1 };
         auto plot = [&](int x, int y) {
-            if (x < 0 || y < 0 || x >= kWidth || y >= kHeight) return;
-            auto* pixel = &framebuffer[(std::size_t(y) * kScreenWidth + std::size_t(x)) * 4];
+            if (x < 0 || y < 0 || x >= screen_w || y >= screen_h) return;
+            auto* pixel = &framebuffer[(std::size_t(y) * std::size_t(ui_width()) + std::size_t(x)) * 4];
             pixel[0] = colour[0]; pixel[1] = colour[1]; pixel[2] = colour[2];
         };
         for (int i = 0; i + 1 < 13; ++i) {                   // Bresenham, like a D2GFX line
@@ -1086,7 +1097,7 @@ void draw_automap(std::vector<std::uint8_t>& framebuffer, const Scene& scene, co
     for (const auto& other : automap.marks) {
         const auto [mark_x, mark_y] = mark(other.x, other.y, nearest(other.rgb[0], other.rgb[1], other.rgb[2]));
         if (mark_x < 0 || other.name.empty()) continue;
-        name_font.draw_tinted(framebuffer, kScreenWidth, kScreenHeight, pal, mark_x - name_font.measure(other.name) / 2, mark_y - 10 - name_font.line_height() + 1,
+        name_font.draw_tinted(framebuffer, std::uint32_t(ui_width()), std::uint32_t(ui_height()), pal, mark_x - name_font.measure(other.name) / 2, mark_y - 10 - name_font.line_height() + 1,
                               other.name, other.name_rgb[0], other.name_rgb[1], other.name_rgb[2]);
     }
     mark(player_x, player_y, nearest(0, 0, 0xff));                  // you: blue
@@ -1094,7 +1105,7 @@ void draw_automap(std::vector<std::uint8_t>& framebuffer, const Scene& scene, co
     // 16 in from the edge, baselines from 0x18 every 0x10.
     int baseline = 0x18;
     for (const auto& line : automap.lines) {
-        scene.font.draw_tinted(framebuffer, kScreenWidth, kScreenHeight, pal, kWidth - scene.font.measure(line) - 0x10, baseline - scene.font.line_height() + 1,
+        scene.font.draw_tinted(framebuffer, std::uint32_t(ui_width()), std::uint32_t(ui_height()), pal, screen_w - scene.font.measure(line) - 0x10, baseline - scene.font.line_height() + 1,
                                line, 199, 179, 119);
         baseline += 0x10;
     }
@@ -1109,14 +1120,14 @@ int waypoint_row_at(const Scene& scene, const WaypointUI& waypoints, const d2d::
     const auto& rows = scene.waypoint_levels[std::size_t(waypoints.tab)];
     for (std::size_t i = 0; i < rows.size() && i < 9; ++i) {
         if (!header.waypoint(header.active_difficulty(), rows[i].waypoint)) continue;
-        const int x = kCharPanelX + 17, y = 60 + kWpHitTop[i];
+        const int x = panel_dx() + 17, y = panel_dy() + kWpHitTop[i];
         if (mouse_x > x && mouse_x < x + 280 && mouse_y > y && mouse_y < y + 30) return int(i);
     }
     return -1;
 }
 
 int waypoint_tab_at(const d2d::d2s::Header& header, bool expansion, int mouse_x, int mouse_y) {
-    const int x = mouse_x - kCharPanelX, y = mouse_y - 60;
+    const int x = mouse_x - panel_dx(), y = mouse_y - panel_dy();
     if (y > 30 || x < 0 || x > 320) return -1;
     const int tab = std::min(x / (expansion ? 64 : 80), expansion ? 4 : 3);
     return waypoint_act_open(header, tab) ? tab : -1;
@@ -1127,10 +1138,10 @@ void draw_waypoints(std::vector<std::uint8_t>& framebuffer, const Scene& scene, 
     const auto& pal = scene.act_pal.entries().empty() ? scene.pal : scene.act_pal;
     if (scene.wp_bg.frames_per_direction() >= 4) {
         const auto& frame = scene.wp_bg.frame(0, 0);
-        blit_sprite(framebuffer, frame, pal, kCharPanelX, kCharPanelY);
-        blit_sprite(framebuffer, scene.wp_bg.frame(0, 1), pal, kCharPanelX + int(frame.width), kCharPanelY);
-        blit_sprite(framebuffer, scene.wp_bg.frame(0, 2), pal, kCharPanelX, kCharPanelY + int(frame.height));
-        blit_sprite(framebuffer, scene.wp_bg.frame(0, 3), pal, kCharPanelX + int(frame.width), kCharPanelY + int(frame.height));
+        blit_sprite(framebuffer, frame, pal, panel_dx(), panel_dy());
+        blit_sprite(framebuffer, scene.wp_bg.frame(0, 1), pal, panel_dx() + int(frame.width), panel_dy());
+        blit_sprite(framebuffer, scene.wp_bg.frame(0, 2), pal, panel_dx(), panel_dy() + int(frame.height));
+        blit_sprite(framebuffer, scene.wp_bg.frame(0, 3), pal, panel_dx() + int(frame.width), panel_dy() + int(frame.height));
     }
     static constexpr int kTabX[2][5] = { { 3, 81, 159, 237, 0 }, { 3, 67, 129, 191, 253 } };
     const auto& tabs = scene.wp_tabs[expansion ? 1 : 0];
@@ -1139,11 +1150,11 @@ void draw_waypoints(std::vector<std::uint8_t>& framebuffer, const Scene& scene, 
         const auto frame_index = std::uint32_t(i * 2 + (i == waypoints.tab ? 0 : 1));
         if (frame_index >= tabs.frames_per_direction()) continue;
         const auto& frame = tabs.frame(0, frame_index);
-        blit_sprite(framebuffer, frame, pal, kCharPanelX + kTabX[expansion ? 1 : 0][i], 60 + 34 - int(frame.height) + 1);
+        blit_sprite(framebuffer, frame, pal, panel_dx() + kTabX[expansion ? 1 : 0][i], panel_dy() + 34 - int(frame.height) + 1);
     }
     const int cell = scene.font.sheet().frames_per_direction() > 0 ? int(scene.font.sheet().frame(0, 0).height) : 16;
     auto text = [&](int x, int baseline, const std::string& label, std::array<std::uint8_t, 3> colour) {
-        scene.font.draw_tinted(framebuffer, kScreenWidth, kScreenHeight, pal, x, baseline - cell + 1, label, colour[0], colour[1], colour[2]);
+        scene.font.draw_tinted(framebuffer, std::uint32_t(ui_width()), std::uint32_t(ui_height()), pal, x, baseline - cell + 1, label, colour[0], colour[1], colour[2]);
     };
     const int diff = header.active_difficulty();
     const auto& rows = scene.waypoint_levels[std::size_t(waypoints.tab)];
@@ -1156,22 +1167,22 @@ void draw_waypoints(std::vector<std::uint8_t>& framebuffer, const Scene& scene, 
         const int frame_index = here ? 0 : active ? 3 + (hover == int(i)) : -1;
         if (frame_index >= 0 && std::uint32_t(frame_index) < scene.wp_icons.frames_per_direction()) {
             const auto& frame = scene.wp_icons.frame(0, std::uint32_t(frame_index));
-            blit_sprite(framebuffer, frame, pal, kCharPanelX + 17, 60 + kWpIconBottom[i] - int(frame.height) + 1);
+            blit_sprite(framebuffer, frame, pal, panel_dx() + 17, panel_dy() + kWpIconBottom[i] - int(frame.height) + 1);
         }
         const auto name = lookup_string(scene, std::string_view(rows[i].name));
-        text(kCharPanelX + 80, 60 + kWpTextBase[i], name ? u16_to_utf8(*name) : rows[i].name,
+        text(panel_dx() + 80, panel_dy() + kWpTextBase[i], name ? u16_to_utf8(*name) : rows[i].name,
              !active ? kTxtGrey : here || hover == int(i) ? kTxtBlue : kTxtWhite);
     }
     const auto title = string_id(scene, others ? 0xf96 : 0xf97);
-    text(kCharPanelX + 160 - scene.font.measure(title) / 2, 108, title, kTxtWhite);
+    text(panel_dx() + 160 - scene.font.measure(title) / 2, panel_at_y(48), title, kTxtWhite);
     if (std::uint32_t(11) < scene.store_buttons.frames_per_direction()) {
         const auto& frame = scene.store_buttons.frame(0, waypoints.cancel_down ? 11 : 10);
-        blit_sprite(framebuffer, frame, pal, kCharPanelX + 0x111, 477 - int(frame.height) + 1);
+        blit_sprite(framebuffer, frame, pal, panel_dx() + 0x111, panel_at_y(417) - int(frame.height) + 1);
     }
-    if (mouse_x - (kCharPanelX + 0x111) >= 0 && mouse_x - (kCharPanelX + 0x111) < 0x24 && mouse_y - 0x183 - 60 >= 0 && mouse_y - 0x183 - 60 < 0x22) {
+    if (mouse_x - (panel_dx() + 0x111) >= 0 && mouse_x - (panel_dx() + 0x111) < 0x24 && mouse_y - 0x183 - panel_dy() >= 0 && mouse_y - 0x183 - panel_dy() < 0x22) {
         const auto cancel = string_id(scene, 0x1022);
         const int width = scene.font.measure(cancel);
-        draw_hover_text(framebuffer, scene, { { cancel, kTextWhite } }, kCharPanelX + 0x126 - width / 2, kCharPanelX + 0x126 + width / 2, 0x183 + 60, 0x172 + 60);
+        draw_hover_text(framebuffer, scene, { { cancel, kTextWhite } }, panel_dx() + 0x126 - width / 2, panel_dx() + 0x126 + width / 2, panel_at_y(0x183), panel_at_y(0x172));
     }
 }
 
@@ -1252,7 +1263,7 @@ bool draw_quest_log(std::vector<std::uint8_t>& framebuffer, const Scene& scene, 
                     const QuestState& quest_state, std::uint32_t now_ms, bool expansion, int mouse_x, int mouse_y) {
     const auto& pal = scene.act_pal.entries().empty() ? scene.pal : scene.act_pal;
     const auto& font = scene.font_formal11.line_height() > 0 ? scene.font_formal11 : scene.font;   // font 8
-    const int panel_x = kCharPanelX, panel_y = kCharPanelY;
+    const int panel_x = panel_dx(), panel_y = panel_dy();
     bool sound = false;
     auto bottom = [&](const d2d::dc6::Sprite& sprite, std::uint32_t frame, int x, int y) {   // DC6s draw up from their bottom-left
         if (frame >= sprite.frames_per_direction()) return;
@@ -1312,7 +1323,7 @@ bool draw_quest_log(std::vector<std::uint8_t>& framebuffer, const Scene& scene, 
     if (!sel) return sound;
     quest_log.touch_notice.review(sel->quest);
     // The name centred at 160, the lines from x 16, wrapped to 270 (FUN_00502970).
-    auto line = [&](const std::string& text, int x, int y) { font.draw(framebuffer, kScreenWidth, kScreenHeight, pal, panel_x + x, panel_y + y - font.line_height(), text); };
+    auto line = [&](const std::string& text, int x, int y) { font.draw(framebuffer, std::uint32_t(ui_width()), std::uint32_t(ui_height()), pal, panel_x + x, panel_y + y - font.line_height(), text); };
     const auto name = string_id(scene, std::uint16_t(sel->name));
     line(name, 0xa0 - font.measure(name) / 2, 248);
     if (picked.string && !quest_log.replayed) {
@@ -1335,7 +1346,7 @@ bool draw_quest_log(std::vector<std::uint8_t>& framebuffer, const Scene& scene, 
 
 QuestLogButton quest_log_button(const QuestLog& quest_log, bool left_open, bool right_open, bool char_open) {
     if (!quest_log.button || quest_log.open || (left_open && right_open)) return {};
-    const int width = int(kScreenWidth), height = int(kScreenHeight);
+    const int width = ui_width(), height = ui_height();
     const bool low = left_open && char_open;            // rows 1 / 3, else 2 (FUN_004a2900)
     const int button_x = left_open ? width / 2 + 0x28 : 0x28;
     return { button_x, button_x + 0x23, height - (low ? 0x8c : 0xc3), height - (low ? 0x69 : 0xa0), height - (low ? 0x8f : 0xc6) };
@@ -1354,7 +1365,7 @@ void draw_quest_log_button(std::vector<std::uint8_t>& framebuffer, const Scene& 
     // (FUN_00499040, SetFont(1) at 0x499053).
     const auto label = string_id(scene, 0xf58);
     const int socket_w = int(scene.level_socket.frame(0, 0).width);
-    scene.font.draw(framebuffer, kScreenWidth, kScreenHeight, pal, button.x0 + 1 + socket_w / 2 - scene.font.measure(label) / 2,
+    scene.font.draw(framebuffer, std::uint32_t(ui_width()), std::uint32_t(ui_height()), pal, button.x0 + 1 + socket_w / 2 - scene.font.measure(label) / 2,
                     button.label - int(scene.font.sheet().frame(0, 0).height) + 1, label);
     at_bottom(scene.level_socket, 0, button.x0, button.y1);
     at_bottom(scene.level_button, held && over_quest_log_button(button, mouse_x, mouse_y) ? 1 : 0, button.x0 + 3, button.y1 - 4);

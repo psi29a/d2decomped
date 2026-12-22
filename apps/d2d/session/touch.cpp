@@ -2,6 +2,7 @@
 // Opt-in touch prototype: separate per-character destinations, shared skill
 // eligibility, targeting and gameplay commands. No platform code in the World.
 #include "input/touch/ui_sound.hpp"
+#include "screen.hpp"
 #include "session.hpp"
 
 #include "common.hpp"
@@ -90,7 +91,7 @@ auto ClientSession::touch_compact_field() const -> bool {
 }
 
 auto ClientSession::touch_store_panel_x() const -> int {
-    return kCharPanelX;
+    return panel_dx();
 }
 
 void ClientSession::touch_rebuild_bind_wheel() {
@@ -157,7 +158,7 @@ int ClientSession::touch_bound_skill(int slot) const {
 Scene::InvLayout ClientSession::touch_inv_layout() const {
     const int cls = std::max(character.character_class, 0);
     if (!scene) return {};
-    return scene->inv_layout[std::size_t(cls)];
+    return scene->layouts().inv_layout[std::size_t(cls)];
 }
 
 /**
@@ -503,8 +504,8 @@ bool ClientSession::touch_event(std::int64_t finger, touch::Phase phase, float x
                 };
                 bool snapped = false;
                 if (inv_open) snapped = try_grid(touch_inv_layout());
-                if (!snapped && cube_open) snapped = try_grid(scene->cube_layout);
-                if (!snapped && stash_open) snapped = try_grid(scene->stash_layout[character.expansion ? 1 : 0]);
+                if (!snapped && cube_open) snapped = try_grid(scene->layouts().cube_layout);
+                if (!snapped && stash_open) snapped = try_grid(scene->layouts().stash_layout[character.expansion ? 1 : 0]);
                 if (!snapped && inv_open) {
                     const auto& inv = touch_inv_layout();
                     float best = 48.f;
@@ -703,7 +704,7 @@ bool ClientSession::touch_event(std::int64_t finger, touch::Phase phase, float x
             return true;
         }
         if (tree_open && scene) {
-            const int tree_panel_right = kTreeR;
+            const int tree_panel_right = tree_right();
             const int cls = std::max(character.character_class, 0);
             const auto clear_tree_preview = [&] {
                 touch_learn_skill = -1;
@@ -712,16 +713,16 @@ bool ClientSession::touch_event(std::int64_t finger, touch::Phase phase, float x
                 touch_selected = skillpad::kEmpty;
                 touch_pointer = {};
             };
-            if (phase == touch::Phase::Down && touch_learn_skill >= 0 && touch::kTreeLearnConfirm.contains(x, y)) {
+            if (phase == touch::Phase::Down && touch_learn_skill >= 0 && touch::tree_learn_confirm().contains(x, y)) {
                 send(cmd::SkillPoint{ touch_learn_skill });
                 clear_tree_preview();
                 return true;
             }
-            if (phase == touch::Phase::Down && touch::kTreeLearnCancel.contains(x, y)) {
+            if (phase == touch::Phase::Down && touch::tree_learn_cancel().contains(x, y)) {
                 clear_tree_preview();
                 return true;
             }
-            if (phase == touch::Phase::Down && touch::kTreeAssign.contains(x, y) && touch_selected >= 0) {
+            if (phase == touch::Phase::Down && touch::tree_assign().contains(x, y) && touch_selected >= 0) {
                 touch_play_ui_click(touch::UiClick::TreeAssign);
                 touch_assign = touch_selected; touch_feedback.clear(); touch_assignment_from_tree = true; tree_open = false;
                 clear_tree_preview();
@@ -793,7 +794,7 @@ bool ClientSession::touch_event(std::int64_t finger, touch::Phase phase, float x
     };
     const auto belt_can_fill = [&] {
         if (!scene) return false;
-        const int boxes = scene->belts[std::size_t(belt_index(*scene, character.items))].boxes;
+        const int boxes = scene->layouts().belts[std::size_t(belt_index(*scene, character.items))].boxes;
         for (const auto& carried : character.items) {
             if (carried.location != d2d::d2s::item_location::kStored || !belt_potion(carried.code)) continue;
             auto copy = character.items;
@@ -804,7 +805,7 @@ bool ClientSession::touch_event(std::int64_t finger, touch::Phase phase, float x
     const auto belt_do_fill = [&] {
         if (!scene) return;
         auto trial = character.items;
-        const int boxes = scene->belts[std::size_t(belt_index(*scene, character.items))].boxes;
+        const int boxes = scene->layouts().belts[std::size_t(belt_index(*scene, character.items))].boxes;
         std::vector<int> moved;
         for (const auto& carried : character.items)
             if (carried.location == d2d::d2s::item_location::kStored && belt_potion(carried.code)
@@ -894,8 +895,8 @@ bool ClientSession::touch_event(std::int64_t finger, touch::Phase phase, float x
                 std::hypot(x - touch_ground_x, y - touch_ground_y) > 14.f)
                 touch_ground_finger = -1;
             if (phase == touch::Phase::Up && touch_ground_finger == finger) {
-                const float iso_u = (touch::to_legacy_x(x) - float(kScreenWidth) / 2) / (kIsoW / 2);
-                const float iso_v = float(y - kViewY) / (kIsoH / 2);
+                const float iso_u = (touch::to_legacy_x(x) - float(ui_width()) / 2) / (kIsoW / 2);
+                const float iso_v = (y - float(camera_screen_y())) / (kIsoH / 2);
                 const float world_x = cam_x + (iso_u + iso_v) / 2, world_y = cam_y + (iso_v - iso_u) / 2;
                 send(cmd::Move{ world_x, world_y, true });
                 touch_ground_finger = -1;
@@ -999,7 +1000,7 @@ void ClientSession::drive_touch_hold(float seconds) {
     else if (kind == PadHoldKind::Equip) send(cmd::EquipFromBag{ item->id });
     else if (kind == PadHoldKind::Fill || kind == PadHoldKind::FillOne) {
         auto trial = character.items;
-        const int boxes = scene->belts[std::size_t(belt_index(*scene, character.items))].boxes;
+        const int boxes = scene->layouts().belts[std::size_t(belt_index(*scene, character.items))].boxes;
         std::vector<int> moved;
         const auto try_item = [&](int carried_id) {
             if (d2d::rules::auto_belt(scene->rules, trial, carried_id, boxes)) moved.push_back(carried_id);

@@ -351,6 +351,8 @@ std::size_t room_count(const Level& level) {
     return level.rooms.empty() ? std::size_t((level.ds1.width() + 6) / 8) * std::size_t((level.ds1.height() + 6) / 8) : level.rooms.size();
 }
 
+// FUN_00642630: the level's first room holding the point, right and bottom edges out (FUN_0066b980).
+// game.exe walks its list newest first; rooms don't overlap, so the order doesn't matter.
 int room_holding(const std::vector<RoomRect>& rects, const Level& level, float x, float y) {
     const int tile_x = level.world_x + int(std::floor(x)), tile_y = level.world_y + int(std::floor(y));
     for (std::size_t i = 0; i < rects.size(); ++i)
@@ -807,7 +809,8 @@ std::vector<std::pair<const Level*, std::size_t>> player_moved(const GameData& g
 
 // FUN_0061b920, once a client frame per active act (FUN_0044c790 -> FUN_0061aa90 -> FUN_0061b920):
 // with two or more room1s made since the last frame (+0x98) it only clears the count. Else, each 5th
-// frame (+0x45c, 5 on the client), it walks the status-2 list from the cursor (+0x460; the head when
+// frame (+0x45c: 5 with the act's client flag, FUN_00642a00; 7 without, the server's ring, which
+// d2d doesn't have), it walks the status-2 list from the cursor (+0x460; the head when
 // that room left status 2) and makes the first room without a room1 (FUN_0061b190, which counts +0x98);
 // the walk stops once +0x98 is 1, so with one made already only the cursor's room is tried. The cursor
 // stays on the room after the last one looked at (past the tail: the list's own node at act +0x278,
@@ -2325,7 +2328,8 @@ bool build_outdoor(const GameData& game_data, d2d::mpq::Stack& mpqs, d2d::drlg::
 // from the act's outdoor levels; its warps lead out.
 bool build_maze(const GameData& game_data, d2d::mpq::Stack& mpqs, d2d::drlg::OutdoorAssets& assets, Level& level, std::size_t row) {
     d2d::drlg::MazeDef maze;
-    for (std::size_t maze_row = 0; maze_row < assets.lvl_maze.size(); ++maze_row)   // FUN_0061f490: the level's first LvlMaze row
+    // FUN_0061f490: the level's first LvlMaze row, which FUN_00673b10 keeps at level +0x14.
+    for (std::size_t maze_row = 0; maze_row < assets.lvl_maze.size(); ++maze_row)
         if (d2d::drlg::to_int(assets.lvl_maze.get(maze_row, "Level"), -1) == level.id) {
             for (std::size_t k = 0; k < 3; ++k) maze.rooms[k] = d2d::drlg::to_int(assets.lvl_maze.get(maze_row, std::array{ "Rooms", "Rooms(N)", "Rooms(H)" }[k]));
             maze.width = d2d::drlg::to_int(assets.lvl_maze.get(maze_row, "SizeX"));
@@ -2635,6 +2639,7 @@ void GameData::poll_levels() const {
         } else ++job;
 }
 
+// FUN_00642bb0: the act's level with that id, made (FUN_00642ae0) when there is none.
 const Level* GameData::level(int id) const {
     if (id == town.id) return &town;
     if (const auto found = levels.find(id); found != levels.end()) return found->second.get();

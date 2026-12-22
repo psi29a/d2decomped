@@ -431,8 +431,10 @@ way the own player's life, mana and stamina arrive.
 | 0x1f | 6 | +1 u8 stat, +2 u32 | stat = | `FUN_0053be40` |
 
 `FUN_0045d4b0`: stat 6 ≠ 0 while dead revives (as above); stat 12
-(level) fires the level-up event (`FUN_0045d3b0` → `FUN_004c1bc0(0x47)`,
-the own player also `FUN_0045d3e0`) and refreshes the panel
+(level) fires the level-up event (`FUN_0045d3b0`, which builds a block of
+0x47, the record's low byte, a byte it leaves alone and `[record + 0xc]` for
+`FUN_004c1bc0`, verified `tools/emu/level_up_event.py`; the own player also
+`FUN_0045d3e0`) and refreshes the panel
 (`FUN_004c1c10`); stats 0, 2 refresh the panel. **There is no level-up
 packet**: the level arrives as stat 12, the sound as 0x2C event 2
 (char-panel.md "Level up"). New stat / skill points presumably as stats

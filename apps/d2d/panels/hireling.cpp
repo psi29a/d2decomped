@@ -6,6 +6,7 @@
 #include "game_api.hpp"
 #include "items/items.hpp"
 #include "scene.hpp"
+#include "screen.hpp"
 #include "ui.hpp"
 
 #include <d2s_items.hpp>
@@ -29,8 +30,9 @@ namespace d2d::client {
 
 namespace {
 
-constexpr int kLeft = 0x50, kTop = 0x3c;                       // the left-panel spot at 800x600 (0x7a2858, -0x7a285c)
-constexpr int kCloseX = kLeft + 0x110, kCloseBottom = int(kScreenHeight) - 0x3f - kTop;   // buysellbtn 10 / 11
+// The close button (buysellbtn 10 / 11): its x and bottom.
+[[nodiscard]] int close_x() { return panel_dx() + 0x110; }
+[[nodiscard]] int close_bottom() { return ui_height() - 0x3f - panel_dy(); }
 
 // The labels (0x6d9ae8, 14 bytes: x, x2 (0: from x), y, string) and the
 // values (0x7221a8, 20 bytes: x0, x1 (the right edge when x0 is 0), y,
@@ -54,7 +56,7 @@ constexpr std::array<int, 4> kMercSlots = { d2d::d2s::body_location::kHead, d2d:
 }  // namespace
 
 int HirelingPanel::input(const Scene& scene, const Mouse& mouse, bool holding) {
-    const bool on_close = mouse.x >= kCloseX && mouse.x <= kCloseX + 0x20 && mouse.y >= kCloseBottom - 0x20 && mouse.y <= kCloseBottom;
+    const bool on_close = mouse.x >= close_x() && mouse.x <= close_x() + 0x20 && mouse.y >= close_bottom() - 0x20 && mouse.y <= close_bottom();
     if (mouse.press_this_frame && on_close) { close_down = true; return -1; }
     if (mouse.release_this_frame && close_down) {
         close_down = false;
@@ -63,7 +65,7 @@ int HirelingPanel::input(const Scene& scene, const Mouse& mouse, bool holding) {
     }
     if (!mouse.press_this_frame) return -1;
     for (const int slot : kMercSlots) {
-        const auto& box = scene.merc_layout.slots[std::size_t(slot)];
+        const auto& box = scene.layouts().merc_layout.slots[std::size_t(slot)];
         if (box[2] <= 0 || mouse.x < box[0] || mouse.x >= box[0] + box[2] || mouse.y < box[1] || mouse.y >= box[1] + box[3]) continue;
         return holding ? 0 : slot;                                     // 0x61: give the held item, or take this slot's
     }
@@ -81,17 +83,17 @@ void HirelingPanel::draw(std::vector<std::uint8_t>& framebuffer, const Scene& sc
         blit_sprite(framebuffer, image, pal, left, bottom - int(image.height));
     };
     // NPCInv's four frames (256 + 64 wide, 256 + 176 tall), the close button.
-    const int height = int(kScreenHeight);
-    cel(scene.npc_inv, 0, kLeft, height - 0xe0 - kTop);
-    cel(scene.npc_inv, 1, kLeft + 0x100, height - 0xe0 - kTop);
-    cel(scene.npc_inv, 2, kLeft, height - 0x30 - kTop);
-    cel(scene.npc_inv, 3, kLeft + 0x100, height - 0x30 - kTop);
-    cel(scene.store_buttons, close_down ? 11 : 10, kCloseX, kCloseBottom);
+    const int height = ui_height();
+    cel(scene.npc_inv, 0, panel_dx(), height - 0xe0 - panel_dy());
+    cel(scene.npc_inv, 1, panel_dx() + 0x100, height - 0xe0 - panel_dy());
+    cel(scene.npc_inv, 2, panel_dx(), height - 0x30 - panel_dy());
+    cel(scene.npc_inv, 3, panel_dx() + 0x100, height - 0x30 - panel_dy());
+    cel(scene.store_buttons, close_down ? 11 : 10, close_x(), close_bottom());
     // The empty slots' pictures (FUN_0048b0a0, 0x7220b0's offsets from a
     // box's left and bottom): armour, the helm (inv_helm_glove 1), the weapons.
     const auto worn_in = [&](int slot) { return std::ranges::find(worn, slot, &d2d::d2s::Item::slot) != worn.end(); };
     const auto empty = [&](const d2d::dc6::Sprite& sprite, int frame, int slot, int off_x, int off_y) {
-        const auto& box = scene.merc_layout.slots[std::size_t(slot)];
+        const auto& box = scene.layouts().merc_layout.slots[std::size_t(slot)];
         if (box[2] > 0 && !worn_in(slot)) cel(sprite, frame, box[0] + off_x, box[1] + box[3] + off_y);
     };
     namespace body = d2d::d2s::body_location;
@@ -104,20 +106,20 @@ void HirelingPanel::draw(std::vector<std::uint8_t>& framebuffer, const Scene& sc
     const d2d::d2s::Item* hover = nullptr;
     std::array<int, 4> hover_box{};
     for (const int slot : kMercSlots) {
-        const auto& box = scene.merc_layout.slots[std::size_t(slot)];
+        const auto& box = scene.layouts().merc_layout.slots[std::size_t(slot)];
         if (box[2] <= 0 || mouse_x < box[0] || mouse_x >= box[0] + box[2] || mouse_y < box[1] || mouse_y >= box[1] + box[3]) continue;
         if (held) {
             const bool fits = d2d::rules::merc_slot(scene.rules, *held, sheet.cls, sheet.str, sheet.dex, sheet.level) == slot;
             for (int y = std::max(box[1], 0); y < std::min(box[1] + box[3], height); ++y)
-                for (int x = std::max(box[0], 0); x < std::min(box[0] + box[2], int(kScreenWidth)); ++x) {
-                    auto* pixel = &framebuffer[(std::size_t(y) * kScreenWidth + std::size_t(x)) * 4];
+                for (int x = std::max(box[0], 0); x < std::min(box[0] + box[2], ui_width()); ++x) {
+                    auto* pixel = &framebuffer[(std::size_t(y) * std::size_t(ui_width()) + std::size_t(x)) * 4];
                     pixel[fits ? 1 : 0] = std::uint8_t(std::min(255, pixel[fits ? 1 : 0] + 64));
                 }
         }
     }
     for (const auto& item : worn) {                                   // FUN_0048b540: each in its box, centred
         if (item.slot < body::kFirst || item.slot > body::kLast) continue;
-        const auto& box = scene.merc_layout.slots[std::size_t(item.slot)];
+        const auto& box = scene.layouts().merc_layout.slots[std::size_t(item.slot)];
         if (box[2] <= 0) continue;
         if (const auto* sprite = scene.item_sprite(item); sprite && sprite->frames_per_direction() > 0) {
             const auto& frame = sprite->frame(0, 0);
@@ -137,7 +139,7 @@ void HirelingPanel::draw(std::vector<std::uint8_t>& framebuffer, const Scene& sc
         const int width = font.measure(words);
         const int x = right_align ? right - width : right > left ? left + (right - left - width) / 2 : left;
         const auto& rgb = kRgb[std::size_t(std::clamp(colour, 0, 9))];
-        font.draw_tinted(framebuffer, kScreenWidth, kScreenHeight, pal, kLeft + x, kTop + glyph_top(font, baseline), words, rgb[0], rgb[1], rgb[2]);
+        font.draw_tinted(framebuffer, std::uint32_t(ui_width()), std::uint32_t(ui_height()), pal, panel_dx() + x, panel_dy() + glyph_top(font, baseline), words, rgb[0], rgb[1], rgb[2]);
     };
     std::string shown = name;
     while (!shown.empty() && font16.measure(shown) > 0xa0) shown.pop_back();

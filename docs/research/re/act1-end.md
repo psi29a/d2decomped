@@ -731,8 +731,30 @@ Levels.bin +0xe4 = waypoint index (0xff = none). Player waypoint data = pcdata +
 ### Bitfield (per player, per difficulty)
 - 16 bytes: u16 header 0x0102, then 7 u16 words (14 bytes).
 - Bit table 0x746428 = {u16 word, u16 mask}[0x70] (count at 0x746424). Index i → word 1 + i/16, mask 1 << (i%16).
-- Functions: FUN_00660e50 test; FUN_00660ec0 set; FUN_00660e00 level→index; FUN_00660d90 index→level; FUN_006610b0 copy out.
+- Functions: FUN_00660e50 test; FUN_00660ec0 set; FUN_00660e00 level→index; FUN_00660d90 index→level;
+  FUN_006610b0 `waypoint_record_copy_out` copy out (below).
 - New: FUN_00660f30 (header 0x0102, index 0 set). Load from save: FUN_00661030, which **always forces index 0**. So the Act 1 town waypoint (Rogue Encampment) is always active, and no operate is needed.
+
+The copy-out helper `FUN_006610b0` is named `waypoint_record_copy_out` and
+checked by `tools/emu/waypoint_record_copy_out.py`. It takes the record and the
+destination on the stack (`ret 8`). The record's 16-bit header decides what
+happens: `0x102` copies out at once, `0` and `0x101` are rewritten to `0x102`
+first, and any other value runs the internal-error path (line `0x113` through
+`FUN_00408090`, `FUN_00408a60` with the empty string at `0x6cc837`, then
+`FUN_00681e09` with `-1`). The copy is four dwords in order, so EAX answers the
+last one. `XrefsTo 0x6610b0` on 2026-12-22 lists two call sites:
+`FUN_005693e0` (`d2s_waypoints_write`, player-frontier.md:157) at 0x569454,
+which copies the three per-difficulty records out of player data
++0x1c/+0x20/+0x24 into the save block, and `FUN_00584e30` (the waypoint operate,
+OBJECTS/ObjMode.cpp) at 0x584f00, which copies one record into a stack local
+before sending it.
+
+One detail decides the rejected-header case: `MOV EAX,[EAX+0xc]` at 0x661103
+reads through EAX, and the internal-error path leaves EAX holding the value
+`FUN_00681e09` answered rather than the record. Stock game.exe's exit does not
+return, so that read does not happen there; under a hook that answers, the copy
+runs from the answer instead. The oracle pins that behaviour by hooking the exit
+to a fixed value and checking the destination against it.
 
 The stock allocation/release pair is checked by `tools/emu/waypoint_lifecycle.py`:
 
