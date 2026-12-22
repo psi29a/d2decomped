@@ -4160,11 +4160,17 @@ Re-check: `python3 tools/ghidra/fn.py 004b1050`; disassemble `004b1050`..
 - **`FUN_004c1c20`** (0x21 bytes, `004c1c20`..`004c1c41`, plain `RET`):
   **EAX** an item unit (pushed for `FUN_00629fe0`, which `items-common-trace.md`
   traces as "return the ushort short-mapping of the item row's `+0xc0`"),
-  **BL** a body slot. The ushort result is zero-extended; slot 4 stores it to
-  the word at `0x7c78a8`, slot 5 to the word at `0x7c78ac`; any other slot
-  stores nothing. Ghidra calls it `ITEM_SaveWeaponHandClassId` (lead); what
-  reads the two words is not traced. Callers: `004c2e90`, `004c3070`,
-  `004c35f0`, `004c3980`, `004c4c70`.
+  **BL** a body slot. The result is truncated by `MOVZX EAX,AX` at `0x4c1c29`
+  before either compare, so the store is two bytes of it: slot 4 stores those to
+  the word at `0x7c78a8`, slot 5 to the one at `0x7c78ac`, and any other slot
+  reaches neither store yet still returns with EAX holding the truncated answer.
+  The pushed item unit is `FUN_00629fe0`'s own argument — that callee ends in
+  `RET 4` (`Disasm 00629fe0..0062a120`) — so this function's plain `RET` sees a
+  clean stack. Ghidra calls it `ITEM_SaveWeaponHandClassId` (lead). Callers:
+  `004c2e90`, `004c3070`, `004c35f0`, `004c3980`, `004c4c70`; two read the slot
+  byte out of a structure first, `MOV BL,[EDX+0x11]` before `0x4c373d` and
+  `MOV BL,[EBP-0x13]` before `0x4c2ff6`, so the slot is data (`Disasm` on those
+  windows, 2026-12-21). `tools/emu/save_item_class_word.py` runs it.
 - **`FUN_004c1c50`** (0x40 bytes, `004c1c50`..`004c1c90`): **ECX** an
   inventory, **EDX** an item, one stack argument the body slot, `RET 4`
   (read on the null path at `004c1c62`). A null EDX returns 0. Otherwise it
@@ -4177,8 +4183,12 @@ Re-check: `python3 tools/ghidra/fn.py 004b1050`; disassemble `004b1050`..
   Callers: `004c2e90`, `004c3070`, `004c35f0`, `004c4aa0`, `004c4c70`.
 
 d2d: `git grep` finds neither address in `components/` or `apps/`. Not
-traced: `FUN_0063bdb0`'s own body (its slot-occupied case), the
-readers of `0x7c78a8` / `0x7c78ac`.
+traced: `FUN_0063bdb0`'s own body (its slot-occupied case). No reader of
+`0x7c78a8` / `0x7c78ac` is in the image either: `XrefsTo 007c78a8` and
+`XrefsTo 007c78ac` (2026-12-21) each list six writes — `0x4c1c2e`, `0x4c1e32`,
+`0x4c31ad`, `0x4c34bd`, `0x4c48f5` and `0x4c4ec9` for the first, the matching
+six for the second — and no read, so a copy that walks over them, rather than an
+address, is what has to be found next.
 
 Re-check: `python3 tools/ghidra/fn.py 004c1c20 004c1c50`; disassemble
 `004c1c20`..`004c1c41` (BL compares at `004c1c26`, `004c1c35`) and
