@@ -4187,6 +4187,19 @@ Re-check: `python3 tools/ghidra/fn.py 004b1050`; disassemble `004b1050`..
   already in the slot is not removed first here: the stub does nothing.
   Callers: `004c2e90`, `004c3070`, `004c35f0`, `004c4aa0`, `004c4c70`.
 
+`FUN_004c1c50` verified against game.exe on 2026-12-21 (`Disasm 004C1C50..
+004C1CA0`, and its three callees read at the same date: `FUN_0063bde0` ends
+`RET 0x8` at `0x63bdef`, `0x63be16` and `0x63be22`, `FUN_0063be30` is a bare
+`RET 0x8`, `FUN_0063bdb0` ends `RET 0xc` at `0x63bdd4` and `0x63bdda`, so each
+cleans its own words). A null item answers 0 having pushed and popped EBX, ESI
+and EBP, leaving EDI as it came; on the other path EDI is saved too, and the
+words its calls push stay in the stack below the entry `ESP` once each has
+returned. Its three logs, both stack windows, seven registers and `ESP` are
+checked by `cd tools/emu && .venv/bin/python item_place_in_body_slot.py --exe
+/path/to/game.exe --mutation-check`. `XrefsTo 004c1c50` on 2026-12-21 lists the
+same five callers with their sites: `0x4c2f97`, `0x4c32dd`, `0x4c3702`,
+`0x4c4c29` and `0x4c4f26`.
+
 d2d: `git grep` finds neither address in `components/` or `apps/`. Not
 traced: `FUN_0063bdb0`'s own body (its slot-occupied case). No reader of
 `0x7c78a8` / `0x7c78ac` is in the image either: `XrefsTo 007c78a8` and
