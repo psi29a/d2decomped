@@ -171,7 +171,7 @@ music").
 |---|---|---|---|
 | `FUN_00507dc0` | `kind10_draw_red_rect` | Kind 10 draw method: red (0xff,0,0) nearest-palette rect in draw mode 5; left `+0xc`, top `+0x10`, width trunc(`+0x14` x `+0x40`), height `+0x18`; answers 1, or 0 on the flags refusal | not compared |
 | `FUN_00507ef0` | `scrollbar_range` | Fastcall kind 5: `+0x48`. Only caller `FUN_004fc9b0` | not compared |
-| `FUN_00507f20` | `scrollbar_set_range` | Kind 5: `+0x48` = the value (negative as 0); 1 | not compared |
+| `FUN_00507f20` | `scrollbar_set_range` | Thiscall ECX a control, EDX the value, no stack words: a kind word other than 5 runs the internal error at line `0x56`, otherwise `+0x48` takes the value when it reads above 0 and 0 when it reads 0 or below (`SETLE` after a `TEST`), answer 1. No null test. Three call sites: `FUN_004fc9b0` (0x4fcbfe) and `FUN_004fcc40` (0x4fcd22), each with the scrollbar child at `+0x90` and `[list+0x54] − FUN_004fbab0(list)`, then the tail jump of `textlist_set_scroll_range` at 0x4fc615 | not compared: d2d has no kind-5 scrollbar object (tools/emu/scrollbar_set_range.py) |
 | `FUN_00507f60` | `scrollbar_set_pos` | Kind 5: `+0x4c` = the value, at most the range; 1 | not compared |
 | `FUN_00507fa0` | `scrollbar_pos` | Kind 5: `+0x4c` | not compared |
 | `FUN_00507fd0` | `scrollbar_set_54` | Kind 5: `+0x54` = the value; 1. Callers `FUN_004fc6a0`, `FUN_004fc7a0` | not compared |

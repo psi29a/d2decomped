@@ -1835,7 +1835,7 @@ address	name	evidence
 00507e50	d2win_progressbar_new	Fastcall x (ECX), y (EDX), two stack words (ret 8): the kind-10 control from .\Src\D2WinProgressBar.cpp (line 0x1a); 0x44 bytes zeroed, +0 = 10, flags word ORs [0x6ce268] and [0x6ce270], x/y/words at +0xc..+0x18, handler kind10_draw_red_rect at +0x1c, then the record joins the control list (char-create-table.md); verified by tools/emu/d2win_progressbar_new.py --mutation-check
 00507ee0	control_destroy_507ee0	FUN_004f9310(ECX) (frontier-ring.md)
 00507ef0	scrollbar_range	Fastcall kind 5: +0x48. Only caller FUN_004fc9b0 (src-frontier.md)
-00507f20	scrollbar_set_range	Kind 5: +0x48 = the value (negative as 0); 1 (src-frontier.md)
+00507f20	scrollbar_set_range	thiscall, no stack words: a kind other than 5 asserts at line 0x56; else +0x48 = the value above 0 or 0 when it reads 0 or below, answer 1 (src-frontier.md; tools/emu/scrollbar_set_range.py)
 00507f60	scrollbar_set_pos	Kind 5: +0x4c = the value, at most the range; 1 (src-frontier.md)
 00507fa0	scrollbar_pos	Kind 5: +0x4c (src-frontier.md)
 00507fd0	scrollbar_set_54	Kind 5: +0x54 = the value; 1. Callers FUN_004fc6a0, FUN_004fc7a0 (src-frontier.md)
