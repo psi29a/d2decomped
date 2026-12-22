@@ -1,5 +1,6 @@
 address	name	evidence
 00401070	init_sparse_fields_808	Install 0x6ff984 and zero fields at +4, +8, +0x408 and +0x808 (source-leaf-routines.md)
+00401090	sparse_fields_808_scalar_dtor	Scalar deleting destructor for vtable 0x006ff984 object (sparse-fields-808-scalar-dtor.md)
 00401210	field_04_nonzero	Test the dword at ECX+4 for nonzero (source-leaf-routines.md)
 00402c10	compare_unsigned_at_0	Compare unsigned fields at offset 0 returning minus one, zero or one (source-leaf-routines.md)
 00402fe0	entry_table_zero	Zeroes a 256-entry table of stride 0x228 at the base in EAX: dword at +4, then dwords/words/bytes around base+0x212 (X-0x20e, X-0xa/-0x6, words X-2/X, dwords X+2..X+0x12, bytes X-0x20a and X-0x10a). Only caller FUN_00402ee0 (unnamed-frontier.md)
