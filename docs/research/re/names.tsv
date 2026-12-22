@@ -497,6 +497,7 @@ address	name	evidence
 00449c80	publish_arg_7992f0	Copy the stack argument to 0x7992f0 and EAX (source-leaf-routines.md)
 00449c90	publish_arg_799100	Copy the stack argument to 0x799100 and EAX (source-leaf-routines.md)
 00449cc0	publish_arg_7992a0	Copy the stack argument to 0x7992a0 and EAX (source-leaf-routines.md)
+00449cd0	mcp_realm_strings_get	Copy NUL-terminated MCP strings from 0x799294 and 0x798f60 into caller buffers and return DAT_00798f58 (mcp-realm-strings-get.md)
 00449d90	publish_arg_7992a8	Copy the stack argument to 0x7992a8 and EAX (source-leaf-routines.md)
 00449db0	publish_arg_798f5c	Copy the stack argument to 0x798f5c and EAX (source-leaf-routines.md)
 00449dd0	publish_arg_798f84	Copy the stack argument to 0x798f84 and EAX (source-leaf-routines.md)
