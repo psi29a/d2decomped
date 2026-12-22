@@ -4165,6 +4165,7 @@ address	name	evidence
 006c33d0	qsnt_stop	+0xbf8 = 1, waits 2000 ms
 006c3410	qs98_send	one send()
 006c3440	qs98_add_client	FUN_006bfb70, +0xbc4 with QServer98.cpp 0x91
+006c44c0	scmd_cmddef_new	Storm SCMD CMDDEF allocator: storm_mem_alloc(extra+0x40, '.?AUCMDDEF@@', -2, flags|8), zeroes +0/+4, inserts via FUN_006c4180 (scmd-cmddef-new.md)
 006c4520	scmd_node_deleting_dtor	Storm SCMD node deleting destructor: unlinks intrusive list node, zeroes +0/+4, frees with tag 'delete' if flags&1 (scmd-node-deleting-dtor.md)
 006c4760	storm_cmd_list_clear	Unlink and free every node in Storm CMDDEF intrusive TSList (storm-cmd-list-clear.md)
 006c50d0	tga_header_ok	EAX header: image type 1, 2, 9 or 10, no interleave bits (+0x11 & 0xc0); a true-colour image (map type 0) 24-bit with no alpha bits or 32-bit with 8; a mapped one (map type 1) 8-bit with at most 256 entries of 24 or ... (source-frontier.md)
