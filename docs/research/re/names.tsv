@@ -1640,6 +1640,7 @@ address	name	evidence
 004f6110	perf_frequency_float	QueryPerformanceFrequency (slot 0x6cc254) fills a local, FILD qword ptr pushes it, ST(0) is the answer. No caller; between renderer_begin_frame and renderer_present (unnamed-frontier.md)
 004f6190	renderer_present	the frame pacing sleep, then slots +0x1c and +0x20 (video-drivers.md)
 004f6250	renderer_copy_rgb	slot +0x28: the frame as 24-bit RGB (video-drivers.md)
+004f6270	is_3d_video_driver	One when the signed video mode at DAT_007c8cb0 is 4 or more (Glide/OpenGL/Direct3D/rave, d2win-messages.md:64 clamps the OS cursor with it), else zero. Verified tools/emu/is_3d_video_driver.py (is-3d-video-driver.md)
 004f6280	renderer_rect_outline	slot +0xa8 (video-drivers.md)
 004f62a0	renderer_rect_outline_alt	slot +0xac (video-drivers.md)
 004f62c0	renderer_rect_fill	slot +0xb0; no caller (stubs.md)
