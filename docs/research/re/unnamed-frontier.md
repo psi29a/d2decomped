@@ -486,7 +486,7 @@ column list given); d2d reads the same files with its own loaders.
 | `FUN_0065c730` | `stat_param_rec` | By a kind in `ESI`: 0 `FUN_0065c660`, 1 the 16-byte entry n (under 12) + 0xc, 2 and 5 `FUN_0065c6d0`, 3, 4, 6, 7 the record itself; others assert. Only caller `FUN_0065fec0` | not compared |
 | `FUN_0065c7a0` | `param_split_9_5` | A packed param: low 9 bits and the next 5. Only caller `FUN_0062cbe0` | not compared |
 | `FUN_0065c7d0` | `param_split_9_5_8_8` | 9, 5, 8 and 8 bits (from bits 0, 9, 14, 22). Only caller `FUN_0062cbe0` | not compared |
-| `FUN_0065ca30` | `stat_param_decode` | (193 bytes, no calls.) 5 callers, ported: `FUN_00485ee0`, `FUN_004e4d80`, `FUN_00626200` | not compared |
+| `FUN_0065ca30` | `stat_param_decode` | From the packed word `V`: quadrant `V & 3`, signed 10-bit angles `((V >> 12) & 0x3ff) - 0x100` and `((V >> 2) & 0x3ff) - 0x100`, stored through up to three out pointers; returns `angle1 - (angle1 - angle2) * m / 180`, with `m` from `(|a - 90*q| + 7) / 15 * 15`, mirrored over 180 and 1 at 359+. 5 callers, ported: `FUN_00485ee0`, `FUN_004e4d80`, `FUN_00626200` | `tools/emu/stat_param_decode.py` |
 | `FUN_0065cb10` | `param_split_9_5_7` | 9, 5 and 7 bits. Only caller `FUN_0062cbe0` | not compared |
 | `FUN_0065cb60` | `param_split_class_tab` | The low 5 bits as (/ 3, % 3), the next 5 bits. Only caller `FUN_0062cbe0` | not compared |
 | `FUN_0065cbf0` | `stat_param_check` | (176 bytes, asserts.) 14 callers, ported: `FUN_0065ea50`, `FUN_0065f6a0`, `FUN_0065f870` | not compared |
