@@ -172,6 +172,17 @@ int main() try {
     // Off its feet for the ten subtiles' flight, up and back down, and there.
     assert(flown >= 15 && flown <= 20 && highest > 60 && last_z <= highest / 4);
     assert(!actor.leap && actor.player.jump.frames == 0 && std::abs(float(actor.player.x) - from_x - 2.f) < 0.21f);
+    // Killed in the air: down where it was, and not carried on to the landing.
+    const bool again = fight.cast_missile(leap, float(actor.player.x) - 2.f, actor.player.y, 5000);
+    assert(again);
+    std::uint32_t now = 5040;
+    for (; (actor.player.jump.frames == 0 || actor.player.jump_step < 5) && now < 7000; now += 40) world.tick({}, now, now - 40);
+    assert(actor.leap && actor.player.jump.frames > 0);
+    fight.die(now);
+    const float fell_x = actor.player.x;
+    assert(!actor.leap && actor.player.jump.frames == 0);
+    for (const std::uint32_t end = now + 1000; now < end; now += 40) world.tick({}, now, now - 40);
+    assert(float(actor.player.x) == fell_x && actor.player.jump.frames == 0);
     std::printf("OK: thrown to land, bouncing, falling, dying and leaping\n");
     return 0;
 } catch (const std::exception& error) {
