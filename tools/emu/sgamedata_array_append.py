@@ -105,7 +105,8 @@ def build_cases(count, seed):
 def verify(machine, state, arr_ptr, buf_ptr, case, claim=None):
     cap, count, step, helper_step = case
     mu = machine.mu
-    mu.mem_write(arr_ptr, struct.pack("<IIII", cap, count, buf_ptr, step))
+    arr = machine.view("sgamedata_array", arr_ptr)
+    arr.cap, arr.count, arr.data, arr.step = cap, count, buf_ptr, step
     slot_addr = buf_ptr + count * STRIDE
     mu.mem_write(slot_addr, struct.pack("<6I", 0x11111111, 0x22222222, 0x33333333, 0x44444444, 0x55555555, 0x66666666))
 
@@ -119,7 +120,7 @@ def verify(machine, state, arr_ptr, buf_ptr, case, claim=None):
     got = machine.call(FUNC, ecx=arr_ptr, limit=CALL_LIMIT)
 
     want_slot, want_cnt, want_step, want_res, want_words = simulate(case, arr_ptr, buf_ptr, claim)
-    got_cnt = machine.r32(arr_ptr + 4)
+    got_cnt = arr.count
     got_words = struct.unpack("<6I", mu.mem_read(slot_addr, 24))
     diffs = []
     if got != want_slot:
