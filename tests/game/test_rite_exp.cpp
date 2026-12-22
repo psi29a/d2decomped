@@ -4,10 +4,13 @@
 // `--rite-exp` is the d2d side of tools/emu/rite_exp.py: each case (`difficulty exp`) on a Sorceress at the level that
 // experience reaches in the oracle's made-up Experience table (CharStats per level 2 / 1 / 3 life / stamina / mana, 5
 // stat points), and `| exp' lastexp' level' statpts' skillpts' sounds` after World::rite_experience on the World's own
-// player (lastexp 12345, stat points 7 and skill points 3 before; sounds: the cursor_level_up cues).
-// Without arguments it checks that --rite-exp refuses what the oracle refuses.
+// player (lastexp 12345, stat points 7 and skill points 3 before; sounds: 1 on a level-up, which must recompute the panel
+// (Fight::levelled_up) and queue one cursor_level_up cue, else 0 with neither).
+// Without arguments it replays tests/rite_exp_cases.inc (game.exe's own code, tools/emu/rite_exp.py inc 2000 1) and
+// checks that --rite-exp refuses what the oracle refuses.
 
 #include "../case_input.hpp"
+#include "../rite_exp_cases.inc"
 
 #include <d2s.hpp>
 #include <d2s_items.hpp>
@@ -22,6 +25,7 @@
 #include <cstdio>
 #include <exception>
 #include <iostream>
+#include <iterator>
 #include <sstream>
 #include <stdexcept>
 #include <string>
@@ -57,16 +61,26 @@ After rite_case(d2d::game::GameData& data, int difficulty, std::int64_t exp) {
     character.character_class = d2d::d2s::kSorceress;
     character.header.cls = d2d::d2s::kSorceress;
     auto& values = character.stats.values;
-    values[d2d::d2s::kLevel] = level_of(data.exp_next, exp);
+    const int before = level_of(data.exp_next, exp);
+    values[d2d::d2s::kLevel] = before;
     values[d2d::d2s::kExp] = exp;
     values[d2d::d2s::kLastExperience] = kLastExp;
     values[d2d::d2s::kStatPts] = kStatPts;
     values[d2d::d2s::kSkillPts] = kSkillPts;
     world.cues.due.clear();
+    constexpr std::int64_t kUntouched = -12345;   // Fight::levelled_up recomputes the panel; a level change alone leaves this
+    character.panel.per_level_max[0] = kUntouched;
     world.rite_experience(difficulty, 1000);
-    const auto sounds = std::ranges::count(world.cues.due, d2d::rules::sound_ids::kCursorLevelUp, &d2d::game::Cues::Cue::sound);
+    // The oracle's sounds need both effects of FUN_00570880's level-up: the panel recomputed and the level-up cue.
+    const bool recomputed = character.panel.per_level_max[0] != kUntouched;
+    const auto cues_queued = std::count_if(world.cues.due.begin(), world.cues.due.end(), [](const d2d::game::Cues::Cue& cue) { return cue.sound == d2d::rules::sound_ids::kCursorLevelUp; });
+    const bool grew = values[d2d::d2s::kLevel] != before;
+    // The level reached is the one the experience gives (a one-step award would match the other fields).
+    const bool level_right = values[d2d::d2s::kLevel] == level_of(data.exp_next, values[d2d::d2s::kExp]);
+    if (!level_right || recomputed != grew || cues_queued != (grew ? 1 : 0))   // each effect with the level change, never one without it; the cue once
+        throw std::runtime_error("the level-up effects disagree with the level change: " + std::to_string(difficulty) + ' ' + std::to_string(exp));
     return { values[d2d::d2s::kExp], values[d2d::d2s::kLastExperience], values[d2d::d2s::kLevel], values[d2d::d2s::kStatPts],
-             values[d2d::d2s::kSkillPts], int(sounds) };
+             values[d2d::d2s::kSkillPts], grew ? 1 : 0 };
 }
 
 d2d::game::GameData make_data() {
@@ -116,15 +130,42 @@ int refused() {
     return 0;
 }
 
+// tests/rite_exp_cases.inc through --rite-exp's reader: each case's results as game.exe's.
+int frozen() {
+    std::string text;
+    for (const auto& row : kRiteExpCases) text += std::to_string(row.difficulty) + ' ' + std::to_string(row.exp) + '\n';
+    std::istringstream input(text);
+    std::vector<After> rows;
+    rite_cases(input, &rows);
+    int differ = 0;
+    for (std::size_t k = 0; k < rows.size() && k < std::size(kRiteExpCases); ++k) {
+        const auto& want = kRiteExpCases[k];
+        const auto& got = rows[k];
+        if (got.exp != std::int64_t(want.after) || got.last != want.last || got.level != want.level || got.statpts != want.statpts
+            || got.skillpts != want.skillpts || got.sounds != want.sounds) {
+            if (++differ <= 5)
+                std::fprintf(stderr, "differ: %d %u: game %u %d %d %d %d %d, d2d %lld %lld %lld %lld %lld %d\n", want.difficulty, want.exp, want.after,
+                             want.last, want.level, want.statpts, want.skillpts, want.sounds, static_cast<long long>(got.exp),
+                             static_cast<long long>(got.last), static_cast<long long>(got.level), static_cast<long long>(got.statpts),
+                             static_cast<long long>(got.skillpts), got.sounds);
+        }
+    }
+    if (rows.size() != std::size(kRiteExpCases) || differ != 0)
+        throw std::runtime_error(std::to_string(differ) + " of " + std::to_string(std::size(kRiteExpCases)) + " frozen cases differ");
+    std::printf("OK: %zu frozen Rite of Passage experience cases as game.exe's\n", rows.size());
+    return 0;
+}
+
 }  // namespace
 
 int main(int argc, char** argv) try {
-    const std::string_view mode = argc < 2 ? "--refused" : argv[1];
-    if (argc > 2 || (mode != "--refused" && mode != "--rite-exp")) {
+    const std::string_view mode = argc < 2 ? "--frozen" : argv[1];
+    if (argc > 2 || (mode != "--frozen" && mode != "--rite-exp")) {
         std::fprintf(stderr, "usage: test_rite_exp [--rite-exp < cases]\n");
         return 2;
     }
     if (mode == "--rite-exp") return rite_cases(std::cin);
+    frozen();
     return refused();
 } catch (const std::exception& error) {
     std::fprintf(stderr, "test_rite_exp: %s\n", error.what());

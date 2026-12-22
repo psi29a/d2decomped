@@ -24,6 +24,7 @@
 #include <quests.hpp>
 #include <quests_act5.hpp>
 #include <rules.hpp>
+#include <sound_ids.hpp>
 #include <tuple>
 #include <utility>
 #include <vector>
@@ -187,19 +188,18 @@ auto World::act5_alert(int hc_idx) -> bool {
             || prison.alert(quests(), hc_idx, carries(d2d::rules::PrisonQuest::kPotionCode)) || betrayal.alert(quests(), hc_idx) || rite.alert(quests(), hc_idx) || d2d::rules::EveQuest::alert(quests(), hc_idx);
     }
 
-// The acting player's Rite of Passage experience on `difficulty` (FUN_0058c5c0).
+// The acting player's Rite of Passage experience on `difficulty` (FUN_0058c5c0, rules::rite_award), each step's
+// level-up FUN_00570880's: the refill (Fight::levelled_up) and the unit sound event 2 (0x5709ed: cursor_level_up).
 auto World::rite_experience(int difficulty, std::uint32_t now_ms) -> void {
     auto& stats = actor->character.stats;
-    const auto clvl = std::size_t(std::max<std::int64_t>(stats.get(d2d::d2s::kLevel), 1));
-    const auto& next = game_data->exp_next;
-    std::int64_t exp = d2d::rules::RiteQuest::kExperience[std::size_t(difficulty)];
-    if (clvl + 1 < next.size()) exp = std::min(exp, next[clvl + 1] - next[clvl]);   // FUN_00611800 rows clvl+1 and clvl
-    else exp = 0;
-    const auto save_class = std::size_t(std::max(actor->character.character_class, 0));
+    const auto save_class = std::size_t(std::clamp(actor->character.character_class, 0, 6));
     const auto before = stats;
-    if (exp > 0 && d2d::rules::gain_exp(stats, exp, next, game_data->class_gains[save_class], game_data->max_level))
+    const std::int64_t exp = stats.values[d2d::d2s::kExp];
+    if (d2d::rules::rite_award(stats, d2d::rules::RiteQuest::kExperience[std::size_t(difficulty)], game_data->exp_next, game_data->class_gains[save_class], game_data->max_level)) {
         fight.levelled_up(before, now_ms);
-    d2d::log::info("Rite of Passage: +{} exp", exp);
+        cues.cue(d2d::rules::sound_ids::kCursorLevelUp, now_ms, actor->player.x, actor->player.y);
+    }
+    d2d::log::info("Rite of Passage: +{} exp", stats.values[d2d::d2s::kExp] - exp);
 }
 
 auto World::act5_kill(const Fight::Kill& kill, std::uint32_t now_ms) -> void {
