@@ -66,9 +66,10 @@ int main(int argc, char** argv) try {
         // a player owns (a pet of the hero's list), 4 the dying player itself.
         const auto& actor_hero = *world.actor;
         if (killer == 1 || killer == 3) world.actor->killer = { 1, 4242 };
+        if (killer == 3) world.actor->killer.player_owned = true;   // set by Fight::die when the life is lost
         if (killer == 2) world.actor->killer = { 0, actor_hero.id + 1000 };
         if (killer == 4) world.actor->killer = { 0, actor_hero.id };
-        if (killer == 3) { world.actor->pets.emplace_back(); world.actor->pets.back().monster.id = 4242; }
+        // Kind 3 keeps no pet in the hero list: the owner left the level before the penalty ran, and the kill was classified at die().
         world.death_penalty(100000);
         std::int64_t pile = 0;
         for (const auto& ground : world.loot.ground) if (ground.item.code == "gld" || ground.gold > 0) pile += ground.gold;
@@ -122,6 +123,24 @@ int main(int argc, char** argv) try {
         const bool takes = killer <= 1;
         assert((kept.exp == start + 100000 - share) == takes && (kept.exp == start + 100000) == !takes);
         assert((kept.exp_lost == share) == takes && (kept.exp_lost == 0) == !takes);
+    }
+    // Fight::die classifies a pet's kill while the pet's owner is in the level's hero list; a later lookup is not needed.
+    {
+        using namespace d2d::d2s;
+        const auto made = new_character(*data, 1, "Headless", false, true, made_rng);
+        Character saved;
+        saved.character_class = 1; saved.name = "Headless"; saved.header = made.header; saved.stats = made.stats; saved.items = made.items;
+        saved.panel = panel_stats(*data, saved.header, saved.items, saved.stats);
+        World world(&*data, -1, -1);
+        world.enter(saved);
+        world.actor->pets.emplace_back(); world.actor->pets.back().monster.id = 4242;
+        world.actor->struck_by = { 1, 4242 };
+        world.fight.die(100000);
+        assert(world.actor->killer.kind == 1 && world.actor->killer.player_owned);
+        world.actor->pets.clear();
+        world.actor->struck_by = { 1, 4243 };
+        world.fight.die(100000);
+        assert(!world.actor->killer.player_owned);
     }
     std::printf("OK: a death takes the purse's toll and the experience share\n");
     return 0;

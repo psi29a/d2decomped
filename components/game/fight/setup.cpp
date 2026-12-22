@@ -996,6 +996,7 @@ auto Fight::dead() const -> bool { return actor->pmode == kModeDT || actor->pmod
 auto Fight::die(std::uint32_t now_ms) -> void {
     actor->character.stats.values[d2d::d2s::kLife] = 0;
     actor->killer = std::exchange(actor->struck_by, {});
+    actor->killer.player_owned = actor->killer.kind == 1 && pet_owner(actor->killer.id) != nullptr;   // now, while the owner is still in this level's hero list (World::death_penalty reads it a tick later)
     death_level_skills(d2d::rules::kStatSkillOnDeath, false, actor->killer.kind == 1 ? monster_index(actor->killer.id) : -1, now_ms, actor->killer);
     set_pmode(kModeDT, now_ms);
     actor->attack_mon = actor->attack_player = -1;

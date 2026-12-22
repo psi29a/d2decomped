@@ -387,8 +387,8 @@ auto World::death_penalty(std::uint32_t now_ms) -> void {
         actor->exp_lost = 0;
         // FUN_00535ab0 (0x535ac4..0x535adb) runs the experience penalty only when the killer is not a player unit (type 0, the
         // dying player too) and not a monster a player owns (FUN_0058f0d0): a player's kill, or a pet's, takes none.
-        const auto* owner_player = actor->killer.kind == 1 ? fight.pet_owner(actor->killer.id) : nullptr;
-        const bool player_unit_killer = actor->killer.kind == 0 || owner_player != nullptr;
+        const bool owner_player = actor->killer.player_owned;   // classified when the life was lost (Fight::die), not from this tick's level-local hero list
+        const bool player_unit_killer = actor->killer.kind == 0 || owner_player;
         if (!player_unit_killer && lvl > 1 && std::size_t(lvl) < game_data->exp_next.size()) {
             const auto low = game_data->exp_next[std::size_t(lvl - 1)], high = game_data->exp_next[std::size_t(lvl)];
             if (const auto loss = kDeathExp[std::clamp(difficulty, 0, 2)] * (high - low) / 100; loss > 0) {
@@ -408,7 +408,7 @@ auto World::death_penalty(std::uint32_t now_ms) -> void {
         // Any other death drops what's left after the loss, which is gone, and empties the purse (0x5359a8).
         // A monster killer whose owner is a player (FUN_0058f0d0, 0x535861: another player's pet, Fight::pet_owner)
         // counts as that player.
-        const bool by_player = (actor->killer.kind == 0 && actor->killer.id != actor->id) || owner_player != nullptr;
+        const bool by_player = (actor->killer.kind == 0 && actor->killer.id != actor->id) || owner_player;
         const std::int64_t dropped = by_player ? lost : purse - lost;
         if (dropped > 0 && !fight.remote_monsters) {          // a joined game: the host drops it (0x9c)
             const auto before = loot.ground.size();
