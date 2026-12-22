@@ -3399,7 +3399,7 @@ address	name	evidence
 00626920	stat_delta_up_lists	ECX list, EDX key, delta, ctx: adds the delta (FUN_006250b0) or refreshes (FUN_006266c0) on the list and its parents (+0x34)
 006269f0	stat_list_detach	unlinks the list from its parent, pushes its values up negated, then calls the removal callback +0x38
 00627150	stat_list_set	(list, stat, value, layer): FUN_006270b0 when list is non-null, else nothing; skills.md "Stat-list helpers and skill starts"
-00627220	stat_set_if_unit	FUN_00627170(…) for a non-null unit. Callers FUN_0056bec0, FUN_0065c940 and one more (unnamed-frontier.md)
+00627220	stat_set_if_unit	Stdcall five words (ret 0x14): a null first word answers 0 without calling; otherwise FUN_00627170 gets the same five words in order with word 3 in ECX and word 2 in EDX, and this function's answer is that callee's. ECX and EDX leave it holding words 3 and 2. Callers FUN_0056bec0 (0x56bf9a), FUN_0065c940 (0x65ca1b) and FUN_004c1e40 (0x4c1f19) (unnamed-frontier.md). Verified tools/emu/stat_set_if_unit.py
 00627250	set_stat_thunk	Nine-byte tail jump onto FUN_006270b0 (SetStat, stats.md): the four stack words pass through untouched and the callee's RET 0x10 cleans them, the answer is EAX. verified set_stat_thunk.py
 006272a0	add_stat_thunk	Nine-byte tail jump onto FUN_00627030, the stat-list add: the four stack words pass through untouched and the callee's RET 0x10 cleans them, the answer is EAX. verified add_stat_thunk.py
 006272e0	stat_lists_expire_flag4	For a stat block with bit 2: each list flagged 4 has its state cleared (d2d_unit_set_state_checked) and, unless bit 31, is freed (FUN_00626c00); the bit cleared. Callers FUN_004aff60, FUN_00624690 (unnamed-frontier.md)
