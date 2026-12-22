@@ -977,7 +977,7 @@ address	name	evidence
 0047a3d0	roster_add_id	ECX id, EDX dword: creates the record on DAT_007bb5c4 when absent, adds EDX to its +0x38 list
 0047a520	roster_same_party_pair	ECX and EDX ids: 1 when both records share a party word other than 0xffff
 0047a560	roster_any_hostile_to_local	no args: 1 when a roster record has FUN_004dc440(record, local, 8) nonzero (swapped order)
-0047a5b0	roster_other_hostile_to_local	ECX record: FUN_004dc440(record, local, 8) nonzero (swapped order)
+0047a5b0	roster_other_hostile_to_local	ECX record: reads the local unit pointer from DAT_007a6a70 before either null test runs, then FUN_004dc440(record +0x10, local +0xc, 8): the hostile bit of the record's own relation list keyed by the local player. Exactly 0 or 1, nothing written. Callers 0x49b0ea in FUN_0049b030 and 0x49c30a in FUN_0049c270. Verified roster_other_hostile_to_local.py
 0047a5e0	roster_local_hostile_to	ECX record: FUN_004dc440(local, record, 8) nonzero
 0047a610	roster_other_loot_to_local	ECX record: FUN_004dc440(record, local, 1) nonzero (swapped order)
 0047a640	roster_local_loot_to	ECX record: FUN_004dc440(local, record, 1) nonzero

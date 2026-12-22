@@ -456,7 +456,7 @@ Rows run in address order.
 | `FUN_0047a3d0` | ECX id, EDX dword: when `roster_find` finds nothing, allocates 0x84 bytes from pool `0x6d7268` (line 0x686, failure fatal 0x687), zeroes them, sets `+0x10` := id and links the record at the head of `DAT_007bb5c4`, the list `FUN_004792e0` does not scan. Then, unless EDX is already in the record's `+0x38` list, prepends an 8-byte node {id, next} (line 0x697, failure fatal 0x698) | none in `game-calls.tsv` |
 | `FUN_0047a520` | ECX id A, EDX id B: 1 when both records exist, their `+0x22` are equal and it is not 0xffff | `FUN_00464f70`, `FUN_004c5910` |
 | `FUN_0047a560` | no args: walks the roster list; 1 as soon as `FUN_004dc440(record id, local id, 8)` is nonzero (swapped) | `FUN_00496b10`, `FUN_00497c50`, `FUN_00497cf0` |
-| `FUN_0047a5b0` | ECX record: 1 when the local player and the record exist and `FUN_004dc440(record id, local id, 8)` is nonzero (swapped) | `FUN_0049b030`, `FUN_0049c270` |
+| `FUN_0047a5b0` | ECX record: reads the local unit pointer from `DAT_007a6a70` before either null test runs; with a record and a local player, 1 when `FUN_004dc440(record id, local unit +0xc, 8)` — the hostile bit of the record's own list, keyed by the local player, so this is the other direction from `FUN_00479ce0` — is nonzero. Exactly 0 or 1 | `FUN_0049b030`, `FUN_0049c270` |
 | `FUN_0047a5e0` | ECX record: as `FUN_0047a5b0`, with the order (local id, record id), mask 8 | `FUN_0049b030` |
 | `FUN_0047a610` | ECX record: as `FUN_0047a5b0` with mask 1 (swapped) | `FUN_0049b030` |
 | `FUN_0047a640` | ECX record: as `FUN_0047a5e0` with mask 1 | `FUN_0049b030` |
