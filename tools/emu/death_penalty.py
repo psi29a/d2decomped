@@ -14,7 +14,7 @@ without owner, 2 a player (another unit of type 0), 3 a monster owned by a playe
 4 the dying player's own unit. For killers 2 to 4 compare without column 2 (the purse): FUN_00535510 is hooked and
 records the pile but does not take it off the purse, as game.exe does (`diff <(cut -d' ' -f1,3-7 game.tsv) <(cut -d' ' -f1,3-7 d2d.tsv)`).
 FUN_005357d0 / FUN_005359f0 / FUN_00535ab0 and the stat setter and getter run for real; hooked are
-FUN_00535510 (the drop, records its amount), FUN_0058f0d0 (a monster's owner: none), FUN_005531c0 and
+FUN_00535510 (the drop, records its amount), FUN_0058f0d0 (a monster's owner: none, or a player block for killer 3), FUN_005531c0 and
 FUN_005391e0 (the corpse record that takes the lost experience).
 """
 import random
