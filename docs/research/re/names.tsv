@@ -2118,7 +2118,7 @@ address	name	evidence
 00526740	wcs_ncat	Appends at most n wide characters and a NUL. Callers FUN_005269d0 and one more (unnamed-frontier.md)
 005267e0	wide_copy	ECX dst, EDX src: copies u16 units up to and including the 0
 00526800	wide_length	ECX: u16 units before the 0; null 0
-00526940	wcs_str	wcsstr; null for a null side. 5 callers, ported: FUN_0048be00, FUN_005269d0 (unnamed-frontier.md)
+00526940	wcs_str	wcsstr: ECX the haystack, EDX the needle, NUL-terminated runs of u16; the answer is the absolute pointer to the first character of the first match, or 0, and a null side answers 0. A failed comparison rewinds the needle and resumes the scan one character past the match start. Nine calls in five functions (XrefsTo 2026-12-16): FUN_005269d0, FUN_00446a90, FUN_0044b230, FUN_0048be00 and chat_strip_token. Verified wcs_str.py (unnamed-frontier.md)
 00526f20	narrow_to_wide	ECX dst u16*, EDX src bytes, stack count (ret 4): each byte zero-extended, stops at the NUL or count; then dst[i] = 0, or dst[count-1] = 0 when src[count] is not 0 (cursor-units.md)
 005272b0	label_compose	dest in ECX, name in EDX, stack p1, lim, style (ret 0xc): when p1 + name + 5 words exceed lim it copies only p1 into dest (or leaves dest untouched and returns len(p1)); otherwise a jump table keyed by a remap of style assembles dest from the two strings — " de ", " di ", possessive pieces chosen by last-character predicates on sets "s"/"sz" or a first-character predicate over "aeiou", or a bracketed "(name) " form. Callers item_text_ear_name (FUN_00484c90), player_name_label (FUN_00452af0). tools/emu/label_compose.py (label_compose.md)
 00527720	tbl_buffers_free	Frees 0x882b28, 0x882b24, 0x882b2c (delete[]). Only caller FUN_00524e40 (unnamed-frontier.md)
