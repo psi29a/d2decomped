@@ -55,6 +55,7 @@ NEW_MIN_READ = 0x14F
 NEW_MAX = 0x60
 DEFAULTS = 0x70CCC8               # the default appearance bytes when +0 is 0
 OUT_LEN = 0x22                    # the stat string's size
+OUT_MARK = 0xA5                   # nonzero initial byte so a failed read cannot hide a write
 LIMIT = 200_000
 
 
@@ -111,8 +112,8 @@ class Rig:
         machine.hook(REPORT, self.on_report, 0)
         machine.hook(EXIT, self.on_exit, 1)
         machine.hook(PATH_RESOLVE, self.on_path_resolve, 0)
-        machine.hook(SPRINTF, self.on_sprintf, 4)
-        machine.hook(FOPEN, self.on_fopen, 2)
+        machine.hook(SPRINTF, self.on_sprintf, 0)
+        machine.hook(FOPEN, self.on_fopen, 0)
         machine.hook(FREAD, self.on_fread, 0)
         machine.hook(FCLOSE, self.on_fclose, 0)
 
@@ -173,6 +174,7 @@ class Rig:
         name = case.get("name", b"Hero")
         handle = u32(case.get("handle", 0x5A5A))
         out = machine.alloc(OUT_LEN + 16, zero=True)
+        machine.mu.mem_write(out, bytes((OUT_MARK,)) * OUT_LEN)
 
         self.s = {"events": [], "directory": directory, "handle": handle,
                   "open_fails": case.get("open_fails", False),
@@ -278,11 +280,15 @@ def compare(got, want_model):
         return f"result: got={a!r} want={b!r}"
     if got["events"] != list(want_model["events"]):
         return f"events:\n  got ={got['events']}\n  want={list(want_model['events'])}"
-    if want_model["out"] is not None and got["out"] != want_model["out"]:
-        for index, (x, y) in enumerate(zip(got["out"], want_model["out"])):
+    want_out = want_model["out"]
+    if want_out is None:
+        want_out = bytes((OUT_MARK,)) * OUT_LEN
+    if got["out"] != want_out:
+        for index, (x, y) in enumerate(zip(got["out"], want_out)):
             if x != y:
                 return f"out byte {index:#x}: got=0x{x:02x} want=0x{y:02x}"
-    if want_model["out"] is not None and got["out_guard"] != 0:
+        return f"out length: got={len(got['out'])} want={len(want_out)}"
+    if got["out_guard"] != 0:
         return "out guard word past the 0x22 bytes was written"
     return None
 
