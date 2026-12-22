@@ -2151,6 +2151,7 @@ address	name	evidence
 0052b8b0	net_queue_free	62 bytes, __fastcall(ECX=crit_sec,EDX=head_ptr) RET: enters critical section, pops and frees every node (next at +0x20c) via FUN_0040b3c0(node, '.\\SRC\\D2Net.cpp', 0x5d, 0), leaves critical section, returns 1; oracle net_queue_free.py
 0052be20	stub_52be20	Returns. 6 callers, among them FUN_0052d440 (unnamed-frontier.md)
 0052c060	client_slot_get	Fastcall id: under 0x882d18, the client slot 0x882d34[id] unless 0 or -1. Callers FUN_0053eff0 and one more (unnamed-frontier.md)
+0052c0a0	net_server_set_callback_checked	63 bytes, __stdcall(cb,guard) RET 8: null cb asserts at line 0x15b and exits(-1); else stores [0x883d38]=cb and asserts at line 0x15d if guard==0; oracle net_server_set_callback_checked.py
 0052c110	client_slot_set	Slot id = the value unless it is -1 (reserved). Callers FUN_00530930 and one more (unnamed-frontier.md)
 0052c170	client_slot_alloc	(From its calls and data:) under the lock, a free slot of 0x882d34 up to DAT_00731000. Callers FUN_00530930 and one more (unnamed-frontier.md)
 0052c320	publish_arg_731004	Copy the stack argument to 0x731004 and EAX (source-leaf-routines.md)
