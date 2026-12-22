@@ -125,6 +125,7 @@ def main():
         exp = model(*c)
         assert act == exp, f"case {idx} mismatch: actual={act} expected={exp}"
 
+    print(f"OK: {len(cases)} cases")
     if args.mutation_check:
         for defect in CLAIMS:
             caught = any(
@@ -132,8 +133,7 @@ def main():
                 for c, act in zip(cases, actuals, strict=True)
             )
             assert caught, f"mutation not caught: {defect}"
-
-    print(f"OK: {len(cases)} cases, {len(CLAIMS)} mutations caught")
+        print(f"MUTATION-CHECK OK: {len(CLAIMS)}/{len(CLAIMS)} caught")
 
 
 if __name__ == "__main__":
