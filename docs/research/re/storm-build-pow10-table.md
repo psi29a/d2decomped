@@ -13,7 +13,7 @@ Row of `build/gaps/functions.tsv` carrying status `cited` on 2026-12-22
 | Range | Instructions | Meaning |
 |---|---|---|
 | `0x004142a0..0x004142b4` | load `10.0` (`[0x6cd040]`) and `1.0` onto x87 stack; init `ecx = 0x7788e0`, `edx = -1` | initialize table pointer and exponent |
-| `0x004142b5..0x004142f1` | inner loop `esi = 0..9`: binary exponentiation for `10^|edx|`, `1.0 / 10^k`, `FIMUL esi`, `FSTP qword [ecx-8]` | fill 10 digit entries for exponent `-k` |
+| `0x004142b5..0x004142f1` | inner loop `esi = 0..9`: binary exponentiation for `10^\|edx\|`, `1.0 / 10^k`, `FIMUL esi`, `FSTP qword [ecx-8]` | fill 10 digit entries for exponent `-k` |
 | `0x004142f2..0x00414302` | decrement `edx` down to `-20`; pop x87 constants; `RET` | finish 20 decades and return |
 
 ## Verification
