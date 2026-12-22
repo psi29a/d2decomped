@@ -5,7 +5,7 @@ Row of `build/gaps/functions.tsv` carrying status `cited` on 2026-12-22
 
 | Address | Name | Reading | d2d |
 |---|---|---|---|
-| `FUN_00401640` | `crash_thread_name_lookup` | 50 bytes (`0x00401640..0x00401671`), custom convention (`EAX` = output buffer, stack `tid`), `RET 4`, one callee (`FUN_006859d2`). Compares `tid` against `DAT_00992b1c`: on match, calls `FUN_006859d2(out_buf, 0x80, 0x006ff988, -1)` (`"Main Thread"`); on mismatch, writes NUL at `[out_buf]`. Always returns `AL = 1`. Verified by `tools/emu/crash_thread_name_lookup.py --mutation-check` | not ported |
+| `FUN_00401640` | `crash_thread_name_lookup` | 50 bytes (`0x00401640..0x00401671`), custom convention (`EAX` = output buffer, stack `tid`), `RET 4`, one callee (`FUN_006859d2`). Compares `tid` against `DAT_00992b1c`: on match, calls `FUN_006859d2(out_buf, 0x80, 0x006ff988, -1)` (`"Main Thread"`); on mismatch, writes NUL at `[out_buf]`. Returns `AL = 1` on both paths. Verified by `tools/emu/crash_thread_name_lookup.py --mutation-check` | not ported |
 
 ## `FUN_00401640` (`crash_thread_name_lookup`)
 

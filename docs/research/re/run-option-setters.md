@@ -12,7 +12,7 @@ Row of `build/gaps/functions.tsv` carrying status `cited` on 2026-12-22
 | Range | Instructions | Meaning |
 |---|---|---|
 | `0x0044d9f0..0x0044d9ff` | save `ECX` in `EDI`; `DAT_0070f414 = 1`; `esi = 0` | initialize flag and table offset |
-| `0x0044da00..0x0044da18` | for `esi = 0; esi < 0xd0; esi += 4`: if `[0x70f488+esi] != 0` call with `ECX = edi` | invoke all non-null option setters |
+| `0x0044da00..0x0044da18` | for `esi = 0; esi < 0xd0; esi += 4`: if `[0x70f488+esi] != 0` call with `ECX = edi` | invoke each non-null option setter |
 | `0x0044da19..0x0044da20` | `eax = DAT_0070f414`; `ret` | return resulting flag |
 
 ## Verification
