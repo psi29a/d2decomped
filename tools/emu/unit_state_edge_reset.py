@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: MIT
-"""FUN_004d9ad0: Reset unit overlays, mode edge, and frame-rate field +0x44.
+"""FUN_004d9ad0: Reset unit overlays, mode edge, and animation-position field +0x44.
 
     cd tools/emu && .venv/bin/python unit_state_edge_reset.py \
         --exe /path/to/game.exe --mutation-check
