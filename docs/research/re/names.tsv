@@ -1268,6 +1268,7 @@ address	name	evidence
 004ac840	colour_rec_flag_100	Block +0x16 bit 0x100 set or cleared. Only caller FUN_004aff60 (unnamed-frontier.md)
 004acd70	mon_unique_mod26	Monster unique mod 26 callback (62B, __fastcall void(unit, edx, flag), RET 4): when flag!=0 calls FUN_00647280(unit, 0xb8, 1, 1, MonUnique.cpp, 0x157), then FUN_006439f0(ECX=unit, EDX=0xb8) and FUN_00644340(ret, 4) (mon-unique-mod26.md)
 004ad890	mon_unique_apply_c3	Monster unique stat-0xc/2 callback (73B, __fastcall void(unit, edx, flag), RET 4): if flag!=0 calls FUN_00621810(unit, &flag, &out2); when unit!=0, [unit+0x10]==3, and out1==2, reads unit_stat_value(unit, 0xc, 0), shifts right arithmetic by 1, and calls FUN_004ad6e0(EAX, unit, 0xc3) (mon-unique-apply-c3.md)
+004ad920	mon_unique_apply_e1	Monster unique stat-0xc callback (73B, __fastcall void(unit, edx, unused), RET 4): calls FUN_00621810(unit, &out1, &out2); when (unit==0 or [unit+0x10] in {0,3}) and out1==2, reads unit_stat_value(unit, 0xc, 0) and calls FUN_004ad6e0(EAX, unit, 0xe1) (mon-unique-apply-e1.md)
 004add90	monster_mod_slot_call	cdecl (unit, unit2, slot), RET 0xc: *unit must be 1, data at +0x14, flag (data[+0x16] >> 3) & 1; for each of the 9 ids at data +0x1c calls 0x724e28 + 4*(slot + id*5) with ECX the unit (unit2 for slot 4), EDX the id, the flag pushed (collision.md:2811; verified monster_mod_slot_call.py)
 004ade40	monster_mod_dispatch_0	ECX unit: FUN_004add90(unit, 0, 0); verified by unit_client.py
 004ade50	monster_mod_dispatch_1	ECX unit: FUN_004add90(unit, 0, 1); verified by unit_client.py
