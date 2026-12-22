@@ -35,7 +35,7 @@ cd tools/emu
          PUSH 6d4e54 ("------------------\nConnect to Battle.net\n---...") /
          CALL [6cc200] (OutputDebugStringA) / CALL 449ad0 (close the realm connection)
 0043bfc5 EAX=obj / ECX=[obj+0x10] / CALL ECX                       ; method +0x10
-0043bcf0 TEST EAX,EAX / JNZ 0x43bfec
+0043bfcf TEST EAX,EAX / JNZ 0x43bfec
          zero: [77ac0c]=0 / {code 0, text 0} at [EBP-8] / CALL 43b9f0 (box) / return its result
 0043bfec [77ac08]=0 / CALL 437550 (connecting box) / PUSH 4374f0 / CALL 4fa590
 0043c001 CMP [77ac04],0 (cancel flag) / JZ 0x43c030
