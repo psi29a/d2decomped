@@ -1623,6 +1623,7 @@ address	name	evidence
 004f5e00	renderer_video_open	slot +0x40 (gdi-driver.md "Videos")
 004f5e40	renderer_video_frame	slot +0x44 (gdi-driver.md "Videos")
 004f5e80	renderer_video_close	slot +0x48 (gdi-driver.md "Videos")
+004f5f60	restore_appbar_windows	49 bytes (0x004f5f60..0x004f5f90), plain RET: returns immediately if DAT_007c8cb4 == 1, else iterates 4 0x30-byte records at 0x007c9278..0x007c9338 calling ShowWindow([rec+0], [rec+0xc]) for non-null handles. Measured 2026-12-22.
 004f5fa0	renderer_activate	on an activation change: taskbars, cursor, slot +0x14 (video-drivers.md)
 004f6080	renderer_after_cutscene	Asserts DAT_007c8cc0 (line 0x2b9); d2d_renderer_activate; with DAT_007c9340 0 it changes the resolution to its argument (failing: Failed to resize window after ... (frontier-ring.md)
 004f60f0	renderer_begin_frame	slot +0x18 (gdi-driver.md)
