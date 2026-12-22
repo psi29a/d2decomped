@@ -514,7 +514,7 @@ column list given); d2d reads the same files with its own loaders.
 | `FUN_00664b80` | `chartemplate_txt_load` | Loads chartemplate.txt (skills 1..9 and their levels, hit points, mana regen, attack and other rates, velocity, right skill…). Only caller `FUN_00619300` | not compared |
 | `FUN_00665740` | `table_96d600_free` | Frees `0x96d600`. Only caller `d2d_tables_unload_all` | no counterpart |
 | `FUN_00668510` | `code4_pad_c` | As `code4_pad_a`. Callers the cube recipe compilers `d2d_cube_compile_cube_input`, `d2d_cube_compile_cube_output` | not compared |
-| `FUN_006685c0` | `cube_token_number` | `ESI` cursor, `EAX` separators: the token up to a separator as a number (`atol`), the cursor past it (null at the end). Only caller `d2d_cube_compile_cube_output` | not compared |
+| `FUN_006685c0` | `cube_token_number` | `ESI` a cell whose dword is the text still to read, `EAX` the separators. It moves that cell on past the run of characters that are not separators (the count `FUN_00688990` answers), writes a NUL over whatever sits there unless that is the text's end — then the cell becomes 0 — frees the old text through `FUN_00681ebb`, and returns what that free left in EAX (bugs.md 163). Its caller `FUN_00668a90` keeps only AL at 0x668f6f. | verified: `cd tools/emu && .venv/bin/python cube_token_number.py --exe /path/to/game.exe --mutation-check` |
 | `FUN_0066a1a0` | `table_96d628_free` | Frees `0x96d628`. Only caller `d2d_tables_unload_all` | no counterpart |
 | `FUN_0066a200` | `cube_recipe_count` | Returns `DAT_0096d62c`. Only caller `d2d_cube_cube_recipe` | not compared |
 | `FUN_0066a270` | `stub_66a270` | Returns. Only caller `FUN_00619300` | no counterpart (empty) |
