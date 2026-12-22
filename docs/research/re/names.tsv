@@ -749,6 +749,7 @@ address	name	evidence
 00465f20	unit_reregister_check	EAX unit: insert via FUN_00463a50; on 0 look up type/id in table A (FUN_00463940, bucket id & 0x7f): the same unit asserts 0x1c6 then exits, a different entry unlinks via FUN_00465e80 then the unit re-inserts; answers the unit, or FUN_00465870 frees it and answers 0; verified by unit_reregister_check.py
 004661c0	unit_create	ECX id, EDX class, stack x, y, type, mode: FUN_00620290(0, type); a unit gets FUN_00465fd0 (EAX unit, EBX = the first stack argument, then ECX, EDX, the other three, 0); 0 when none; verified by unit_client.py
 00466730	critter_make	ECX, EDX, three stack words: counter DAT_00711f30 + 1 (-1 wraps to 0); type 1 builds a record for FUN_00466360, else FUN_00620290(0, type) record +0xc4 |= 0x600000 then FUN_00465fd0 (critters.md; ui_client_helpers.py)
+004667f0	preset_unit_spawn_critter	48 bytes (0x004667f0..0x0046681f), custom (ECX=room, ESI=preset_record), plain RET: queries room origin via FUN_00619730, offsets preset x (+0x8) and y (+0x18), calls critter_make(0x466730). Measured 2026-12-22.
 00466820	preset_unit_chain_spawn	ECX room; head from FUN_00619fd0 (room +0x10 to FUN_0066bfa0), chain at +0xc; record +0x1c bit 0 gates; per flagged record FUN_00619730(room, block) copies room+0x4c then critter_make FUN_00466730(ECX rec+4, EDX rec+8+xstart, stack rec+0x18+ystart, rec+0x14, rec+0); plain RET (preset-unit-chain-spawn.md)
 00466dd0	get_711f94	Returns DAT_00711f94 (frontier-ring.md)
 00466ff0	clear_7a6a98	DAT_007a6a98 = 0. 5 callers, among them FUN_0044c180 (unnamed-frontier.md)
