@@ -1048,7 +1048,7 @@ address	name	evidence
 00481830	sounds_stop_all	FUN_004df800, then FUN_004baab0. Callers the game end FUN_0044f360, FUN_00482ef0 (unnamed-frontier.md)
 00481840	set_7bc9cc	Stores ECX in DAT_007bc9cc (frontier-ring.md)
 00481850	debug_overlay_noop	One byte, C3: a RET with no operand and an empty body - no argument consumed, no global read or written, EAX left as the caller had it. Caller FUN_00477980 (the FPS/debug overlay, net-join.md) at 0x477bac inside the DAT_007bb3ac == 0 branch that prints the memory lines, just before FUN_00477760; grep over a full objdump lists 1 site (measured 2026-12-09) - see debug-overlay-noop.md
-00481860	sound_row	ECX id: id*0x8e + DAT_007bc9a0, 0 when id < 0 or >= DAT_007bc9a4 (Sounds.txt's records, music.md)
+00481860	sound_row	ECX id: DAT_007bc9a0 + id*0x8e (IMUL imm32, measured), 0 when the table is absent or the signed id is < 0 or >= DAT_007bc9a4. ECX comes back holding the table pointer (or 0) instead of the caller's index; nothing else is written. 27 call sites, all in ported sound code (music.md). Verified tools/emu/sound_row.py
 00481890	sound_group_first_row	ECX id: [DAT_007bc9a0 + id*0x8e + 0x60], the group's first row; when id < 0 or >= DAT_007bc9a4 it reads absolute address 0x60 with ECX zeroed; 0 when no table (sound.md)
 004818c0	table_8e_byte_61	Read byte +61 at stride 142. Invalid indices use a synthetic mapped low page. Only AL replaced (source-leaf-routines.md)
 004818f0	table_8e_byte_62	Read byte +62 at stride 142. Invalid indices use a synthetic mapped low page. Zero extended (source-leaf-routines.md)

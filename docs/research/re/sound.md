@@ -62,9 +62,14 @@ The corresponding d2d bounds are `rules::falloff_range` in `sound_mix.hpp`.
 
 `d2d_sound_row` (0x481860) returns the record pointer
 `DAT_007bc9a0 + id * 0x8e`, or 0 when `id < 0`, `id >= DAT_007bc9a4` or the
-table is absent. Its sibling `FUN_00481890` runs the same bounds checks and
-returns the dword at record +0x60 — the group's first row from the loader
-fields above. Its out-of-range path zeroes ECX and reads absolute address
+table is absent. Both bounds are signed compares and the stride is an `IMUL` with
+an imm32, so +0x8e is a size rather than -114; ECX leaves the function holding the
+table pointer (or 0) rather than the index it was given.
+`tools/emu/sound_row.py --mutation-check` runs both branches on synthetic tables.
+
+Its sibling `FUN_00481890` runs the same bounds checks and returns the dword at
+record +0x60 — the group's first row from the loader fields above. Its out-of-range
+path zeroes ECX and reads absolute address
 0x60, so an invalid index or absent table leads to a null dereference rather
 than a 0 result; only the pointer getter returns 0 for those cases.
 `tools/emu/sound_group_first_row.py` maps the low page and plants a sentinel
