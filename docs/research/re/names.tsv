@@ -254,7 +254,7 @@ address	name	evidence
 00420fd0	sbig_entry	ECX number, i (ret 4): the address of dword i of the buffer +8 (source-sbig.md)
 00420fe0	sbig_last_entry	ECX number: the address of the last used entry (+8 + (+4 - 1) * 4), 0 when the used count +4 is 0 (source-sbig.md)
 00421000	sbig_byte_at	ECX number, n (ret 4): buffer +8 + n bytes (source-sbig.md)
-004210a0	sbig_grow_step	Below 0x40 the highest power of two not above the count (0 → 1); else 0x40, kept at +0xc. Callers FUN_00420c50, d2d_sbig_import_le, FUN_00423b30 (source-frontier.md)
+004210a0	sbig_grow_step	Below 0x40 the highest power of two not above the count (0 → 1); else 0x40, kept at +0xc. Callers sbig_reserve_digits, sbig_reserve and sbig_import_le among 45 sites (source-frontier.md); verified sbig_grow_step.py
 004210e0	round_up_multiple	Value, step (ret 8): the value rounded up to a multiple of the step (unsigned DIV); a step of 0 faults (source-sbig.md)
 00421110	sbig_set_count	ECX number, n (ret 4): +0 = n; the buffer +8 reallocated to n dwords (FUN_004133d0, tag .I) unless it and n are both 0 (source-sbig.md)
 00421160	sbig_bytes_grow_step	ECX array, n (ret 4): below 0x100 the highest power of two up to n (0 gives 1); else 0x100, kept at +0xc (source-sbig-arrays.md)
