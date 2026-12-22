@@ -133,7 +133,7 @@ BOX_RESULT = 0x51EE            # what the message box hook answers on its tails
 
 LIMIT = 200000
 M32 = 0xFFFFFFFF
-KEYS = ("calls", "ret", "flags", "rec_tail")
+KEYS = ("calls", "ret", "flags", "rec_tail", "esp")
 
 
 class Seq:
