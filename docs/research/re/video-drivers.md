@@ -288,6 +288,12 @@ what is game logic:
   the rest through `FUN_004f6760`'s projection. Glide's projection
   (`0x50dd60`, `FUN_0050de10`) measures from the centre `+0x60` set, in
   16.16 fixed point, through a 0x2000-entry table at `DAT_00880b6c`.
+  `FUN_004f66e0` (`renderer_perspective_in_range`) guards the projection
+  callers: it gives 0 unless both stack arguments lie within 0x320000 of the
+  centre pair `DAT_007c977c` / `DAT_007c9778` (signed compares, the bounds
+  inclusive, a difference of 0x80000000 passing), asserting on modes 4..7 and
+  perspective on as the `+0x60` slot does
+  (`tools/emu/renderer_perspective_in_range.py`).
   [bugs.md](bugs.md) #38 is about the view shift that comes with it.
 - **The hit silhouette** (`+0x94`): a monster's get-hit (unit command 6)
   and block (0x12) in `FUN_004aff60` set the unit's `+0x58` to 3

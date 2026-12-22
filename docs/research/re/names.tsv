@@ -1637,7 +1637,7 @@ address	name	evidence
 004f65e0	renderer_world_flag	Returns DAT_0072db44, the copy renderer_world_begin (FUN_004f65c0) makes of DAT_0072db40 (frontier-ring.md)
 004f65f0	renderer_world_end	DAT_0072db44 = 0x100, then slot +0x54 (video-drivers.md)
 004f6670	renderer_perspective_centre	slot +0x60; asserts mode 4..7 and perspective on (video-drivers.md)
-004f66e0	renderer_perspective_in_range	both coordinates within 0x320000 of the +0x60 centre; asserts as FUN_004f6670 (video-drivers.md)
+004f66e0	renderer_perspective_in_range	both coordinates within 0x320000 of the +0x60 centre; asserts as FUN_004f6670 (video-drivers.md). Verified renderer_perspective_in_range.py
 004f6760	renderer_project	slot +0x64; asserts mode 4 or more and perspective on (video-drivers.md)
 004f67c0	renderer_project_scaled	slot +0x68: project and set the next sprites' size (video-drivers.md)
 004f6830	renderer_scale_reset	slot +0x6c (video-drivers.md)
