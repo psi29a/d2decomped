@@ -696,7 +696,7 @@ address	name	evidence
 00461a70	client_player_interact_unit	ECX target: a stack click record (+4 local player, +8 target, +0x18 = 2) into FUN_004619e0; no caller in game-calls.tsv (unit-player-trace.md)
 00461ac0	skill_target_in_range	ECX node, EDX target, stack range / distance outs, RET 8: FUN_006416d0 distance <= FUN_00646ca0 range, signed; 0 with no outs written (unit-player-trace.md)
 00461b40	click_skill_walk_in_range	EAX id, ECX type, EDX click record: shift or in range casts (FUN_00461700(1)), else queues 6 / 0xd and walks to distance - range; asserts 0x52f, 0x530, 0x548, 0x549 (unit-player-trace.md)
-00461d60	pending_interact_is	stack type, id, RET 8: 1 when the local player's pending action is 0x13 on that type and id (unit-player-trace.md)
+00461d60	pending_interact_is	stack type, id, RET 8: 1 when the local player's pending action is 0x13 on that type and id (unit-player-trace.md). Verified pending_interact_is.py
 00461dc0	click_unit_interact	EAX click record, stack type, id, RET 8: per target type reach, line, held and timer gates, then send 0x13 or walk and queue it (unit-player-trace.md)
 00462370	held_walk_resend	ESI click record, plain RET: the unit at +4 must exist, carry type 0 and have no confirmed target (unit_target_checked, FUN_004648f0); then mode +0x10 of 2 or 6 walks with the action 1, mode 3 runs with the action 3 through FUN_00461840 (x +0xc in ECX, y +0x10 in EAX, the action as one stack word), and any other mode sends nothing with EAX keeping mode - 6. The oracle hooks both helpers (held_walk_resend.py) (unit-player-trace.md)
 00462560	skill_row_byte5_bit0	EAX skill node: Skills row byte +5 bit 0 as 0/1; 0 for a null node; no null-row check (unit-player-trace.md)

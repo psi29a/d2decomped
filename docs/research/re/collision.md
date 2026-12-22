@@ -3647,7 +3647,7 @@ is null.
   player-data pointer (`+0x14`) whose `+0x154` equals 0x13; then `+0x158`
   must equal the first argument and `+0x15c` the second. The unit-type 0
   test is also what gates the two reads, so the decompile's `if (false)`
-  branch is an artefact. Only caller `FUN_00461dc0`.
+  branch is an artefact. Only caller `FUN_00461dc0`. Verified `pending_interact_is.py`.
 - `FUN_00462920`: stores 0 to the word at `0x7a5264`; caller `0044efa0`.
 
 d2d: `git grep` for these addresses in `components/` and `apps/` finds
