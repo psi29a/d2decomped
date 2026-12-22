@@ -112,13 +112,13 @@ def verify(machine, state, ptrs, case, claim=None):
     machine.w32(SEL_IDX, idx)
     machine.w32(ROWS_PTR, rows_base)
     row_addr = rows_base + idx * ROW_STRIDE
-    machine.w32(row_addr, rtype & 0xFFFFFFFF)
-    machine.w32(row_addr + 0x110, 0 if pred is None else (cb_true if pred else cb_false))
-    machine.w32(row_addr + 0x114, cb_sel if has_sel else 0)
-    machine.w32(row_addr + 0x120, limit_n)
-    machine.w32(row_addr + 0x124, val)
-    machine.w32(msg_ptr + 0x18, 0xDEAD)
-    machine.w32(msg_ptr + 0x1C, 0xBEEF)
+    row = machine.view("menu_row", row_addr)
+    row.type = rtype & 0xFFFFFFFF
+    row.predicate = 0 if pred is None else (cb_true if pred else cb_false)
+    row.select_callback = cb_sel if has_sel else 0
+    row.limit, row.value = limit_n, val
+    message = machine.view("storm_message", msg_ptr)
+    message.handled, message.result = 0xDEAD, 0xBEEF
     state["sel"].clear()
     state["sounds"].clear()
     state["dispatches"].clear()
@@ -130,13 +130,13 @@ def verify(machine, state, ptrs, case, claim=None):
 
     want_val, want_sel, want_snd, want_flags, want_msg = simulate(case, row_addr, msg_ptr, claim)
     diffs = []
-    if machine.r32(row_addr + 0x124) != want_val:
-        diffs.append(f"val={machine.r32(row_addr + 0x124)} want {want_val}")
+    if row.value != want_val:
+        diffs.append(f"val={row.value} want {want_val}")
     if state["sel"] != want_sel:
         diffs.append(f"sel={state['sel']} want {want_sel}")
     if state["sounds"] != want_snd:
         diffs.append(f"sounds={state['sounds']} want {want_snd}")
-    got_flags = (machine.r32(msg_ptr + 0x18), machine.r32(msg_ptr + 0x1C))
+    got_flags = (message.handled, message.result)
     if got_flags != want_flags:
         diffs.append(f"flags={got_flags} want {want_flags}")
     if state["dispatches"] != [want_msg]:
