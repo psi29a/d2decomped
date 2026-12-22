@@ -2872,6 +2872,7 @@ address	name	evidence
 005bad20	quest12_flag_test	quest 0x12 first data byte nonzero
 005bad40	quest12_flag_clear	quest 0x12 first data byte cleared
 005bbf80	quest13_data0c_zero	quest 0x13 absent or data byte +0xc zero; result in AL
+005bcbf0	a3q6_hellgate_init	Act 3 Q6 hellgate object InitFn 44 (108B, __thiscall ECX=init_ctx, RET): fetches quest 0x14 via FUN_00543640 and room_level_id([ctx+8]); if level==0x68 sets mode 2 via FUN_00624690([ctx+4], 2); else when quest!=0 sets data[+1]=1, data[+4]=obj?obj[+0xc]:-1, and calls FUN_00624690(obj, data[+0xc]) (a3q6-hellgate-init.md)
 005bcfd0	quest14_update_objects	quest 0x14 sets data state dwords to 2 and updates two flagged objects
 005bdff0	seed_step_table	Fastcall unit: its seed +0x6c stepped (× 0x6ac690c5 + carry); returns PTR_DAT_007415f0. Only caller FUN_0054ec90 (unnamed-frontier.md)
 005be180	inventory_item_key_match	EAX unit-like object: 1 when the list at +0x60 (inventory, magic 0x1020304) carries the value in EDI, else 0; walked with FUN_0063b2c0 / FUN_0063dfd0 / FUN_0063dfa0. Caller FUN_005be230 gates d2d_item_identify_notify on it. Writes nothing to game memory
