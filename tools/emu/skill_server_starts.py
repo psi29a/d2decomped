@@ -166,10 +166,11 @@ def lightning_strike(rig, rng):
         rig.answers = {0x620250: node, 0x553540: target, 0x57EC10: roll, 0x644D50: lo, 0x644E40: hi, 0x45C3E0: draw, 0x646CA0: calc}
         game, unit, level = rng.getrandbits(32), rng.getrandbits(31), rng.getrandbits(32)
         got = rig.run(0x5DB020, skill, level, ecx=game, edx=unit)
-        calls = [entry[0] for entry in rig.log]
+        calls = [(entry[0], entry[3]) for entry in rig.log]
         if not row or not node or not target:
             equal(got, 0, 'lightning strike refusal')
-            equal(0x57DBF0 in calls, False, 'lightning strike refusal applies nothing')
+            refused = [(0x620250, (unit,)), (0x553540, (game, unit))][:0 if not row else 1 if not node else 2]
+            equal(calls, refused, 'lightning strike refusal calls')
             continue
         equal(got, 1, 'lightning strike result')
         raw = rig.machine.read(row, ROW)                 # the whole row: every offset read below is under ROW
@@ -178,26 +179,26 @@ def lightning_strike(rig, rng):
             return struct.unpack_from('<I', raw, off)[0]
         expected = bytearray(0x70)
         struct.pack_into('<H', expected, 4, roll)
-        order = [0x620250, 0x553540, 0x57EC10]
+        order = [(0x620250, (unit,)), (0x553540, (game, unit)), (0x57EC10, (target, 0, 0))]
         roll_call = next(entry for entry in rig.log if entry[0] == 0x57EC10)
-        equal((roll_call[1], roll_call[2], roll_call[3]), (game, unit, (target, 0, 0)), 'to-hit roll args')
+        equal((roll_call[1], roll_call[2]), (game, unit), 'to-hit roll registers')
         if roll & 1:
-            order += [0x644D50, 0x644E40, 0x45C3E0, 0x646CA0]
+            order += [(0x644D50, (unit, skill, level, 1)), (0x644E40, (unit, skill, level, 1)), (0x45C3E0, ()),
+                      (0x646CA0, (unit, word(0x138), skill, level))]
             seed_call = next(entry for entry in rig.log if entry[0] == 0x45C3E0)
             equal((seed_call[1], seed_call[2]), ((unit + 0x20) & M32, (hi - lo) & M32), 'element draw')
             struct.pack_into('<I', expected, 0x1C, (draw + lo) & M32 if MUTATION != 'ls-max' else (draw + hi) & M32)
             struct.pack_into('<I', expected, 0xC, calcs[word(0x138)])
             if raw[0x1DC]:
-                order.append(0x646CA0)
+                order.append((0x646CA0, (unit, word(0x144), skill, level)))
                 conv = calcs[word(0x144)]
                 struct.pack_into('<I', expected, 0x68, conv)    # stored before its test (0x5db104)
                 if s32(conv) > 0:
                     expected[0x65] = raw[0x1DC]
-        order.append(0x57DBF0)
-        equal(calls, order, 'lightning strike call order')
+        order.append((0x57DBF0, (target, raw[0x1A5] or 0x80)))
+        equal(calls, order, 'lightning strike calls')
+        equal(rig.log[-1][1:3], (game, unit), 'lightning strike apply registers')
         equal(rig.record, bytes(expected), 'lightning strike record')
-        apply_call = rig.log[-1]
-        equal(apply_call[3], (target, raw[0x1A5] or 0x80), 'lightning strike apply args')
     return CASES
 
 
