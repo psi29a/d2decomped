@@ -2467,6 +2467,7 @@ address	name	evidence
 0054a200	scmd_right_skill_on_entity_held_no_approach	C->S 0x11: as 0x10 delegating to 0x0e; verified plrmsg_click.py
 0054aa40	send_message_to_clients	ECX connection struct, EDX packet buffer: scans the sixteen bytes at buffer + 8..+ 23 and, when one is zero, calls FUN_0052ded0(struct, callback 0x54aa30), which delivers through the list at [struct + 0x88] via +0x4a8 to nodes with dword +4 == 4; an all-filled field sends nothing. Callers FUN_0052caf0, FUN_0052d440, FUN_0052f4c0, FUN_00530300, FUN_005303d0 and FUN_0054d8a0 (XrefsTo). Checked by tools/emu/send_message_to_clients.py --mutation-check (plrmsg-send-gate.md)
 0054aa90	scmd_interact	C->S 0x13: size 9 else 3, type under 6 else 2, FUN_00548b00(ECX unit, EDX type, id, 0, game), its answer passes through; verified plrmsg_click.py
+0054b380	c2s_22_item_stack_stub	C2S 0x22 packet handler (87B, fastcall ECX=game, EDX=player, stack pkt/len, RET 0x8): rejects len!=5 with 3; checks u32[pkt+1] via c2s_check_inv_item; calls c2s_22_body(game, player, item_id, &len_slot); returns 0 when body nonzero or *len_slot cleared to 0, else 3 (c2s-22-item-stack-stub.md)
 0054ba90	scmd_npc_gossip	C->S 0x31 (9 bytes): guid u32 +1, gossip id u16 +5 to FUN_005443b0; verified plrmsg_small.py
 0054bb20	scmd_npc_sell	C->S 0x33 (0x11 bytes): npc +1, item +5, mode u16 +9, price u32 +0xd to FUN_00579510, returns its status; verified plrmsg_small.py
 0054bb60	scmd_npc_repair	C->S 0x35 (0x11 bytes): npc +1, item +5, word +9, dword +0xd to FUN_00578050 (repair); verified plrmsg_small.py
