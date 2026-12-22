@@ -288,7 +288,7 @@ def model(case, mutation=None):
     def field(offset):
         if not 0 <= offset <= len(image) - 4:
             raise ValueError(f"field offset out of range: {offset}")
-        return struct.unpack_from("<I", image, offset)[0]
+        return int.from_bytes(image[offset:offset + 4], "little")
 
     asked = game
     if mutation == "game_is_zero":
