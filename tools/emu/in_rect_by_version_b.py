@@ -274,7 +274,8 @@ def random_case(rng):
 
 def describe_case(case):
     """One line naming the case's own inputs."""
-    bounds = lambda which: tuple(box_of(case, which)[name] for name in ("left", "right", "bottom"))
+    def bounds(which):
+        return tuple(box_of(case, which)[name] for name in ("left", "right", "bottom"))
     return (f"version={case['version']:#x} x={signed(case['x'])} y={signed(case['y'])} "
             f"classic={bounds('classic')} lod={bounds('lod')}")
 

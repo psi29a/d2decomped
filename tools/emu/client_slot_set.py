@@ -172,7 +172,8 @@ def expected_window(case, mutation=None):
     image = bytearray(pattern(STACK_DEPTH, case["seed"]))
     saved = 0 if mutation == "frame_word_missing" else incoming_of(case)["ebp"]
     image[STACK_DEPTH - 4:STACK_DEPTH] = mask(saved).to_bytes(4, "little")   # PUSH EBP over it
-    word = lambda value: mask(value).to_bytes(4, "little")
+    def word(value):
+        return mask(value).to_bytes(4, "little")
     if store_runs_of(case, mutation):
         below = SECTION                                                # the section pushed to leave
         if mutation == "section_word_not_modelled":

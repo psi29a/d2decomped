@@ -181,7 +181,8 @@ def registers_of(case, mutation=None):
 def expected_window(case, mutation=None):
     """The frame below the entry: the two kept registers and what it pushed there last."""
     image = bytearray(pattern(STACK_DEPTH, case["seed"]))
-    word = lambda value: mask(value).to_bytes(4, "little")
+    def word(value):
+        return mask(value).to_bytes(4, "little")
     if mutation != "frame_word_missing":                               # PUSH EDI over its own word
         image[STACK_DEPTH - 12:STACK_DEPTH - 8] = word(incoming_of(case)["edi"])
     image[STACK_DEPTH - 8:STACK_DEPTH - 4] = word(incoming_of(case)["esi"])     # and PUSH ESI

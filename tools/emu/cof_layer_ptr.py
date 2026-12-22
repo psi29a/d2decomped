@@ -184,7 +184,8 @@ def expected_window(case, mutation=None):
     image = bytearray(pattern(STACK_DEPTH, case["seed"]))
     saved = 0 if mutation == "frame_word_missing" else incoming_of(case)["ebp"]
     image[STACK_DEPTH - 4:STACK_DEPTH] = mask(saved).to_bytes(4, "little")   # PUSH EBP over it
-    word = lambda value: mask(value).to_bytes(4, "little")
+    def word(value):
+        return mask(value).to_bytes(4, "little")
     if fatal_line_of(case, mutation) is not None:
         # the line word lands at [ESP-8], ADD ESP,0xc drops it and PUSH -1 comes back there; the
         # exit's own CALL leaves its return word under that
