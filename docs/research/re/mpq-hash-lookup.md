@@ -22,11 +22,12 @@ cd tools/emu
 
 ## The name hash `FUN_00415330`
 
-`Disasm 0x415330 0x415390` on 2026-12-22 gives the 90-byte body, checked
+`Disasm 0x415330 0x415390` on 2026-12-22 gives the 91-byte body, checked
 instruction by instruction against a register trace of one run. `XrefsTo
 0x415330` on the same date lists six call sites: `FUN_004155d0` at
 0x4155df/0x4155ea/0x4155f6, which is the three seeds 0, 1 and 2 the lookup
-above uses, and `FUN_0041b6b0` at 0x41b853/0x41b8cb, which hashes the two names
+above uses; `FUN_004192f0` at 0x4194b7 (its SFileOpenFileEx member-name hash);
+and `FUN_0041b6b0` at 0x41b853/0x41b8cb, which hashes the two names
 "(hash table)" at 0x6cf1d8 and "(block table)" at 0x6cf1c8 with the seed 3.
 
 ```text
