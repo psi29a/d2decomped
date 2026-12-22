@@ -3584,6 +3584,7 @@ address	name	evidence
 0063a650	state_set_test_i	As state_set_test_b (unnamed-frontier.md)
 0063a670	state_set_test_j	As state_set_test_b (unnamed-frontier.md)
 0063a690	unit_has_state_of_set144	stdcall (unit): any bit of the unit's state words (FUN_00625bb0) in the set at [0x744304] +0x144, over (count [+0xc4] + 31) / 32 words, via FUN_0063a130 (drops.md "Does a unit have a state of one set")
+0063a710	state_mask_148_test	Test state_id bit in DAT_00744304+0x148 state bitset with signed [0, [tbl+0xc4]) bounds check (state-mask-148-test.md)
 0063a910	grid_fill_rect	Fills a rectangle of a dword grid (row stride +8 bytes × 4, data +0xc) with a value. Only caller FUN_0063afd0 (unnamed-frontier.md)
 0063a970	inv_grid_unlink	unlinks item data +0x6c/+0x70 from a grid and clears its cells (Inventory.cpp 0x199)
 0063aaf0	inv_remove_item	clears item data +0x5c/+0x68/+0x69, inventory +0x20 or +0x28 count, wielded id +0x1c
