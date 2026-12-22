@@ -119,27 +119,24 @@ struct Act4Ai : ThinkCtx {
         input.line_clear = !d2d::rules::sight_blocked(x, y, type_info.size, target_x, target_y, target->size, wall);
         input.skill_state = monster.self_state.skill >= 0 && now_ms < monster.self_state.until;
     }
-    // Diablo's and Baal's (and his clone's): the chooser's inputs, the point
-    // bonus past `point_far` (Baal's 0x4b, Diablo's 0x55).
+    // Diablo's and Baal's (and his clone's): the chooser's inputs.
+    // Re-evaluate eval_chooser() here because ai.cpp resets `input` between row->search and row->prep.
     void chooser(int point_far) {
-        const bool baal_score = point_far == 0x4b;   // FUN_005fbb00 vs Diablo's FUN_005e8530
+        const auto picked = eval_chooser(point_far);
         input.has_word = monster.has_point; input.word_x = monster.point_x; input.word_y = monster.point_y;
         input.target = true;
-        input.players_looked = target->pet || target->monster ? 0 : 1;
+        input.players_looked = picked.looked;
+        input.score = picked.score;
         const auto& pick = target->pick;
         input.left_skill = pick.left_skill; input.left_level = pick.left_level;
         input.right_skill = pick.right_skill; input.right_level = pick.right_level;
         input.target_state_b = pick.state_b;
-        const int point_x = monster.has_point ? monster.point_x : x, point_y = monster.has_point ? monster.point_y : y;
-        const bool point_bonus = d2d::rules::point_apart(x - point_x, y - point_y, (type_info.size >> 1) + 1) > point_far
-                              && d2d::rules::point_apart(target_x - point_x, target_y - point_y, (target->size >> 1) + 1) < point_far;
-        if (input.players_looked > 0) input.score = d2d::rules::diablo_score(pick, target->life_pct, input.in_melee, input.line_clear, point_bonus, !baal_score);
         // Stuck: FUN_0064d910 pattern 2 (the 3x3 box), mask 0x40 (0x5e889c, 0x5fc6b5).
         input.stuck = level.unit_blocked(unit.x, unit.y, UnitShape{ 2, 3, 0x40 });
         input.skill_bonus = d2d::rules::monster_skill_level(0, input.difficulty);   // FUN_00573930 +8
         input.in_chaos = level.id == d2d::rules::level_ids::kChaosSanctuary;
         input.target_light_res = target->fighter.res[1];
-        input.target_player = !target->pet;
+        input.target_player = !target->pet && !target->monster;
         input.command_unit = input.target_player;               // FUN_005353f0 -> FUN_00552f60: the player himself
         input.kin_x = target_x; input.kin_y = target_y;
         input.self_size = type_info.size; input.target_size = target->size;
@@ -173,44 +170,76 @@ struct Act4Ai : ThinkCtx {
     // fallback: within 5 of him, with the best out of reach (FUN_00622c40)
     // and no path to it (type 2, FUN_00649970), it's taken. None: the
     // search's stays.
-    // Each foe's pick: Fight::world's (a pet's or monster's, unit_pick).
-    // Baal's and his clone's (FUN_005fbdd0, score FUN_005fbb00) are the same
-    // with the point bonus at 0x4b.
-    void chooser_pick(int point_far) {
-        if (!target) return;
+    // Both FUN_005e8530 (0x5e8789..0x5e87c6) and FUN_005fbb00 (0x5fbd44..0x5fbd81)
+    // return 0 for dwType == 1 (pets/monsters) with invalid class or threat <= 1;
+    // FUN_005e8f20 / FUN_005fbdd0 still count them in players_looked.
+    // Baal and his clone (FUN_005fcfe0 / FUN_005fd210) pass point = nullptr to
+    // FUN_005fbdd0 (point_far 0x4b).
+    struct ChooserResult { Foe* target = nullptr; int score = 0; int looked = 0; };
+    ChooserResult eval_chooser(int point_far) const {
         const bool baal_score = point_far == 0x4b;   // FUN_005fbb00 vs Diablo's FUN_005e8530
+        const bool use_point = !baal_score && monster.has_point;
         const auto wall = [&](int at_x, int at_y) { return level.blocked((float(at_x) + 0.5f) / 5, (float(at_y) + 0.5f) / 5, 0x04); };
         const int point_x = monster.has_point ? monster.point_x : x, point_y = monster.has_point ? monster.point_y : y;
         const auto value = [&](const Foe& foe) {
             const int foe_x = subtile(foe.x), foe_y = subtile(foe.y);
             if (!foe.alive && !foe.pet && !foe.monster) return 0;
+            if (foe.monster && (foe.monster->type < 0 || std::size_t(foe.monster->type) >= game_data.monsters.types.size())) return 0;
+            if ((foe.monster || foe.pet) && foe.threat <= 1) return 0;
             const bool reach = d2d::rules::unit_distance(foe_x - x, foe_y - y, type_info.size, foe.size) <= type_info.melee_rng + 1;
             const bool line = !d2d::rules::sight_blocked(x, y, type_info.size, foe_x, foe_y, foe.size, wall);
-            const bool point_bonus = d2d::rules::point_apart(x - point_x, y - point_y, (type_info.size >> 1) + 1) > point_far
+            const bool point_bonus = use_point
+                                  && d2d::rules::point_apart(x - point_x, y - point_y, (type_info.size >> 1) + 1) > point_far
                                   && d2d::rules::point_apart(foe_x - point_x, foe_y - point_y, (foe.size >> 1) + 1) < point_far;
             return d2d::rules::diablo_score(foe.pick, foe.life_pct, reach, line, point_bonus, !baal_score);
         };
         Foe* top = nullptr; int top_score = 0;
         Foe* spare = nullptr; int spare_score = 0;
-        const bool player_in = std::ranges::any_of(foes, [&](const Foe& foe) {
+        const bool any_player_in = std::ranges::any_of(foes, [&](const Foe& foe) {
             return !foe.pet && !foe.monster && d2d::rules::ai_distance(subtile(foe.x) - x, subtile(foe.y) - y) < 0x3fc; });
+        int looked = 0;
+        bool last_player_in = any_player_in;
         for (auto& foe : foes) {
-            const bool neutral = foe.monster && foe.monster->align == 1, good = foe.monster && foe.monster->align == 2;   // list 9; a converted one is a pet
-            if (foe.monster && !neutral && !good) continue;
-            if (!foe.monster && !player_in) continue;                    // the player failed FUN_005e8eb0: it and its pets skipped
-            if ((foe.monster || foe.pet) && !foe.alive) continue;
+            if (!foe.pet && !foe.monster) {
+                const bool in_range = d2d::rules::ai_distance(subtile(foe.x) - x, subtile(foe.y) - y) < 0x3fc;
+                last_player_in = in_range;
+                if (!in_range) continue;
+                ++looked;
+                const int score = value(foe);
+                if (score > top_score) { top = &foe; top_score = score; }
+                continue;
+            }
+            if (foe.pet) {
+                const bool owner_in = foe.hireling ? last_player_in : any_player_in;
+                if (!owner_in || !foe.alive) continue;
+                ++looked;
+                const int score = value(foe);
+                if (score > top_score) { top = &foe; top_score = score; }
+                continue;
+            }
+            const bool neutral = foe.monster->align == 1, good = foe.monster->align == 2;   // list 9; a converted one is a pet
+            if (!neutral && !good) continue;
+            const bool live = !foe.monster->gone && foe.monster->mode != "DT" && foe.monster->mode != "DD";
+            if (!live) continue;
             const int score = value(foe);
             if (neutral) { if (score > spare_score) { spare = &foe; spare_score = score; } }
-            else if (score > top_score) { top = &foe; top_score = score; }
+            else {
+                ++looked;
+                if (score > top_score) { top = &foe; top_score = score; }
+            }
         }
         if (spare && d2d::rules::ai_distance(subtile(spare->x) - x, subtile(spare->y) - y) < 5
             && (!top || d2d::rules::unit_distance(subtile(top->x) - x, subtile(top->y) - y, type_info.size, top->size) > type_info.melee_rng + 1)) {
             const bool path = top && !d2d::rules::monster_path(x, y, subtile(top->x), subtile(top->y), true, [&](int at_x, int at_y) {
                 const float centre_x = (float(at_x) + 0.5f) / 5, centre_y = (float(at_y) + 0.5f) / 5;
                 return level.unit_blocked(centre_x, centre_y, unit.shape) || crowd.at(centre_x, centre_y, &unit); }).empty();
-            if (!path) top = spare;
+            if (!path) { top = spare; top_score = spare_score; }
         }
-        if (top) target = top;
+        return { top, top ? top_score : 0, looked };
+    }
+    void chooser_pick(int point_far) {
+        if (!target) return;
+        if (Foe* picked = eval_chooser(point_far).target) target = picked;
     }
     void diablo_search() { chooser_pick(0x55); }
     void baal_search() { chooser_pick(0x4b); }
