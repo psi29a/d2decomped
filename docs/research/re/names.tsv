@@ -629,6 +629,7 @@ address	name	evidence
 00454790	set_loading_act	Fastcall: DAT_007a288c = ECX, read by FUN_004547b0's FUN_00600c00. Only caller FUN_0044e100, before the loading screen (ui-module-frontier.md)
 004547b0	loading_screen_end	When the loading DC6 DAT_007a2888 is set: frees it, then FUN_004fb480, FUN_00600c00(DAT_007a288c) and the colour setups (FUN_0045a620, FUN_00499e30, FUN_004972b0 and seven more); clears 0x7a2884, 0x7a2888, 0x7a2868. ... (ui-module-frontier.md)
 00454880	text_area_span	Fastcall int[4]: x from 0 to the screen width, narrowed to the right half when a left panel is open (0x7a2834, 0x7a2818, 0x7a27c8, 0x7a27fc, 0x7a2850, 0x7a2854, 0x7a2810) and to the left half for a right panel ... (ui-module-frontier.md)
+00454970	screen_height_minus_49	Nine bytes: MOV EAX,[0x711470] (the screen height H), ADD EAX,-0x31, RET; the height less 0x31, the y bound chat-commands.md names for shutting the message box. Single call site d2d_click_skill_send at 0x46170b gating a click before it reaches the skill path. Checked by tools/emu/screen_height_minus_49.py --mutation-check (screen-height-minus-49.md)
 00454980	window_controls_set	FUN_00451db0 on window controls 0xd and 1. Callers FUN_00455720, FUN_004a5a40, FUN_004a5d70 (ui-module-frontier.md)
 004549b0	ui_resize_refresh	FUN_004a02f0 then FUN_004b69e0 (frontier-ring.md)
 004549c0	ui_flag_7a27a0	DAT_007a27a0 != 0. Only caller FUN_004b8730, gating a click in its box (ui-module-frontier.md)
