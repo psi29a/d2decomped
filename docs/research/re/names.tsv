@@ -438,7 +438,7 @@ address	name	evidence
 004359d0	frontend_screen_run	ECX record -> DAT_007795d4; FUN_004f8fe0 first, FUN_004f90a0(1), screen body; tail FUN_004f9180 / FUN_004fa590 / FUN_00515020..70 / FUN_00524e40, zeroes record +0xa5..+0xb9 (6 dwords), FUN_004fa550; returns DAT_007795e8; data ref 0x70896c (net-join.md "Who calls the shutdown")
 00435e00	frontend_ret1_00435580	FUN_00435580, then 1. Only caller FUN_00439840 (src-frontier.md)
 00436ea0	read_dword_7799d8	Return the dword at 0x7799d8 (source-leaf-routines.md)
-00437a20	realm_known	EDI name: 1 when it matches (case-insensitive, FUN_00413590) one of the realm names, else 0. Callers FUN_0043a0d0, FUN_0043b080 (src-frontier.md)
+00437a20	realm_known	EDI name: walks the realms from 0 while its index is below FUN_00430b40's count, answers 0 when a realm's word reads clear, and 1 for the first one whose FUN_00413590 compare answers 0. Callers FUN_0043b080 (0x43b332, 0x43b381) and FUN_0043a2b0 (0x43a38d, 0x43a3dc) (src-frontier.md; tools/emu/realm_known.py)
 00437d00	char_select_block_addr	No arg, no frame: the six bytes b8 40 9a 77 00 c3 are MOV EAX,0x00779a40 then RET, so the answer is that immediate with no read and no write; two call sites inside FUN_00435e10 (XrefsTo 2026-12-05).
 00437d20	char_select_strings_init	Once (DAT_00779da8): seven strings converted, then the 0x80-word slots from 0x779df0 to 0x77abf0 filled (FUN_005264f0), 1 at the first failure. Only caller FUN_00438ad0 (src-frontier.md)
 00437f60	char_class_name	EAX class 0..6: that class's string (other values a default) copied out. Callers FUN_004380f0, FUN_00438560, FUN_00439210 (src-frontier.md)
