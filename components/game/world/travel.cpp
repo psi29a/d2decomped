@@ -407,8 +407,8 @@ auto World::death_penalty(std::uint32_t now_ms) -> void {
         // rest of the purse kept (FUN_00535510 takes the piles off it; the purse isn't zeroed: 0x535934 -> 0x5359b4).
         // Any other death drops what's left after the loss, which is gone, and empties the purse (0x5359a8).
         // A monster killer whose owner is a player (FUN_0058f0d0, 0x535861: another player's pet, Fight::pet_owner)
-        // counts as that player.
-        const bool by_player = (actor->killer.kind == 0 && actor->killer.id != actor->id) || owner_player;
+        // counts as that player. Gold keeps the lookup at penalty time (only the experience share uses the snapshot of die()).
+        const bool by_player = (actor->killer.kind == 0 && actor->killer.id != actor->id) || (actor->killer.kind == 1 && fight.pet_owner(actor->killer.id) != nullptr);
         const std::int64_t dropped = by_player ? lost : purse - lost;
         if (dropped > 0 && !fight.remote_monsters) {          // a joined game: the host drops it (0x9c)
             const auto before = loot.ground.size();

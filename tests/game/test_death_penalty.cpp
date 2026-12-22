@@ -65,11 +65,11 @@ int main(int argc, char** argv) try {
         // The killer kinds of tools/emu/death_penalty.py: 0 none, 1 a monster without owner, 2 another player, 3 a monster
         // a player owns (a pet of the hero's list), 4 the dying player itself.
         const auto& actor_hero = *world.actor;
-        if (killer == 1 || killer == 3) world.actor->killer = { 1, 4242 };
-        if (killer == 3) world.actor->killer.player_owned = true;   // set by Fight::die when the life is lost
+        if (killer == 1 || killer == 3 || killer == 5) world.actor->killer = { 1, 4242 };
+        if (killer == 3 || killer == 5) world.actor->killer.player_owned = true;   // set by Fight::die when the life is lost
+        if (killer == 3) { world.actor->pets.emplace_back(); world.actor->pets.back().monster.id = 4242; }   // 5: the owner already left the level
         if (killer == 2) world.actor->killer = { 0, actor_hero.id + 1000 };
         if (killer == 4) world.actor->killer = { 0, actor_hero.id };
-        // Kind 3 keeps no pet in the hero list: the owner left the level before the penalty ran, and the kill was classified at die().
         world.death_penalty(100000);
         std::int64_t pile = 0;
         for (const auto& ground : world.loot.ground) if (ground.item.code == "gld" || ground.gold > 0) pile += ground.gold;
@@ -123,6 +123,12 @@ int main(int argc, char** argv) try {
         const bool takes = killer <= 1;
         assert((kept.exp == start + 100000 - share) == takes && (kept.exp == start + 100000) == !takes);
         assert((kept.exp_lost == share) == takes && (kept.exp_lost == 0) == !takes);
+    }
+    // Gold keeps the penalty-time ownership lookup: a pet's kill whose owner has left the level (kind 5) is no player's kill
+    // for the purse (purse emptied, 15000 dropped), while the experience share stays untaken (classified at die()).
+    {
+        const auto gone = died(1, 1, 20, start + 100000, 20000, 5000, 5);
+        assert(gone.gold == 0 && gone.pile == 15000 && gone.gold_lost == 5000 && gone.exp == start + 100000 && gone.exp_lost == 0);
     }
     // Fight::die classifies a pet's kill while the pet's owner is in the level's hero list; a later lookup is not needed.
     {
