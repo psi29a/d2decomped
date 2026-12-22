@@ -51,6 +51,7 @@ address	name	evidence
 0040b320	nop_40b320	Returns at once (frontier-ring.md)
 0040b330	fog_cos	float table at 0x707800, 512 entries, index + 0x80 & 0x1ff: a quarter turn ahead of FUN_0040b350
 0040b350	fog_sin	float table at 0x707800, 512 entries, index & 0x1ff
+0040b3f0	pool_grow_global_checked	Checked wrapper calling pool_grow_block(0, ptr, size, file, line) and error_class_report on null (pool-grow-global-checked.md)
 0040b430	alloc_checked	(file, line, flag): FUN_0040a080(file, line) and, when it returns 0, FUN_00408900(2, file, line, "") before returning it; the allocator the docs cite as FUN_0040b430
 0040bcf0	annotated_stack_dump	ECX process handle, EDX CONTEXT, stack the module list: the title, the Eip line and one line per 0x10-byte chunk of the stack from Esp, the pad ((0x10 - used) * 9 >> 2) + 2 and the module comment on a dword inside a listed module (exceptions.md "The annotated stack dump"). Caller FUN_0040cc10 at 0x40cd68; tools/emu/annotated_stack_dump.py
 0040d890	winsock_startup	No arguments of its own: reserves a 0x194-byte /GS frame, calls the WSAStartup import thunk 0x6b0132 with the frame-local buffer and version word 0x101 (Winsock 1.1), answers 1 when WSAStartup returned 0 else 0 through NEG/SBB/ADD, then checks the cookie at [EBP-4] via __security_check_cookie and RETs plain. Callers host_address_string and bnftp_get_patch (winsock-startup.md)
