@@ -84,7 +84,7 @@ digit in a string is a colour change.
 | `FUN_004fa4b0` | `d2win_get_7d55d4` | Returns `DAT_007d55d4`. Only caller the button draw `FUN_00500db0` | not compared |
 | `FUN_004fb590` | `d2win_store_841b70` | Stores `ECX` at `0x841b70` (plain `RET`); not a bare return. Callers `FUN_0043ae30`, `FUN_0043b080` | not compared |
 | `FUN_004fb740` | `textlist_set_extra` | Kind 4: `+0xa0`, `+0xa4` = the two values; 1. Callers `FUN_00431c90`, `FUN_00435580`, `FUN_004380f0`, `FUN_00438560` | not compared |
-| `FUN_004fbe90` | `textlist_count` | `EAX` kind 4: the number of lines on its list (`+0x50`, next `+0x1c`). Only caller `FUN_004fc9b0` | not compared |
+| `FUN_004fbe90` | `textlist_count` | `EAX` the control block, no stack word. A null block or any kind but 4 reports at line 0x393 or 0x394 and ends the process on -1; kind 4 takes `[EAX+0x50]` as the head of a chain and answers a step per `+0x1c` load, the null one that ends the walk counted with them, so an empty list answers 0. Only caller `FUN_004fc9b0` | `tools/emu/textlist_count.py` |
 | `FUN_004fbee0` | `text_fit_chars` | `EBX` wide text, width: the characters that fit before `FUN_005017d0`'s width reaches it; the text cut there; that count. Only caller `FUN_004fbf30` | not compared |
 | `FUN_004fc6a0` | `textlist_clear` | Fastcall kind 4: `FUN_00507fd0`. Only caller `FUN_0043ae30` | not compared |
 | `FUN_004fcf80` | `textlist_add_narrow` | Fastcall narrow string: widened (0x400 characters) and added to the list (`FUN_004fc9b0(4, 0, 0)`). Callers the title, TCP/IP and character screens | not compared |
