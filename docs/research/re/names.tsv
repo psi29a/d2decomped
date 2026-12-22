@@ -446,6 +446,7 @@ address	name	evidence
 00435e00	frontend_ret1_00435580	FUN_00435580, then 1. Only caller FUN_00439840 (src-frontier.md)
 00436ea0	read_dword_7799d8	Return the dword at 0x7799d8 (source-leaf-routines.md)
 00437a20	realm_known	EDI name: 1 when it matches (case-insensitive, FUN_00413590) one of the realm names, else 0. Callers FUN_0043a0d0, FUN_0043b080 (src-frontier.md)
+00437b90	charsel_free_char_list	81 bytes, void(): frees linked list at DAT_00779de8 (for each node frees [node+4] then node via FUN_00412650 with CharSel.cpp lines 0x10c/0x10d), clears DAT_00779de8=0, tail-calls FUN_00430a20; oracle charsel_free_char_list.py
 00437d00	char_select_block_addr	No arg, no frame: the six bytes b8 40 9a 77 00 c3 are MOV EAX,0x00779a40 then RET, so the answer is that immediate with no read and no write; two call sites inside FUN_00435e10 (XrefsTo 2026-12-05).
 00437d20	char_select_strings_init	Once (DAT_00779da8): seven strings converted, then the 0x80-word slots from 0x779df0 to 0x77abf0 filled (FUN_005264f0), 1 at the first failure. Only caller FUN_00438ad0 (src-frontier.md)
 00437f60	char_class_name	EAX class 0..6: that class's string (other values a default) copied out. Callers FUN_004380f0, FUN_00438560, FUN_00439210 (src-frontier.md)
