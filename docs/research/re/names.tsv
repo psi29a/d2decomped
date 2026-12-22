@@ -971,7 +971,7 @@ address	name	evidence
 0047a1e0	roster_area	ECX roster entry: +0x24; null 0; verified roster_small.py
 0047a210	roster_unit_name	player unit: its record's name (+0x66), else the player data pointer; fatal lines 0x5db, 0x5dc, 0x5e5; verified roster_small.py
 0047a270	roster_set_alt_ids	ECX id, EDX and stack dwords to +0x3c and +0x40
-0047a290	roster_name_by_alt_id	ECX id: name (+0x66) of the record whose +0x3c or +0x40 is the id, else 0
+0047a290	roster_name_by_alt_id	Fastcall ECX id: walks the roster list (head DAT_007bb5c0, next +0x80) for the first record whose +0x3c or +0x40 equals it and answers that record + 0x66; an empty list and a miss answer 0. No test on the id, so 0 matches such a field. No visited set either: when nothing matches, a roster whose last record links back loops for ever. Caller FUN_00454f30 (game-calls.tsv). Verified tools/emu/roster_name_by_alt_id.py
 0047a2c0	roster_party_other	ECX unit: 1 when another roster record shares its party word (FUN_00465400)
 0047a370	roster_set_relation_word	ECX id, EDX dword, stack word: FUN_004dc320 and FUN_004dc4c0, then FUN_0049a640
 0047a3d0	roster_add_id	ECX id, EDX dword: creates the record on DAT_007bb5c4 when absent, adds EDX to its +0x38 list
