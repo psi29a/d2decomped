@@ -124,7 +124,8 @@ void falls(Missile& made, int height, int drop) {
 int age_of(const ClientMissiles& client, const Missile& missile) { return int(client.now_ms - missile.born) / 40; }
 int frames_left(const ClientMissiles& client, const Missile& missile) { return int((missile.dies - std::min(client.now_ms, missile.dies)) / 40); }
 
-// FUN_004ce140 (client do 4, the poison clouds; do 45): on a roll below CltParam1 being 0, and on its last frame,
+// FUN_004ce140 (client do 4, the poison clouds; do 45): on a roll below CltParam1 being 0 (or with no frames left,
+// a Range of 0 only: FUN_004d30c0 takes a missile off in the step its count reaches 0),
 // CltParam2 CltSubMissile1 (poisonpuff) from it, each sent CltParam3 and rand(CltParam3) more off each way.
 void puffs(const ClientMissiles& client, Missile& missile) {
     const auto& info = *missile.info;
