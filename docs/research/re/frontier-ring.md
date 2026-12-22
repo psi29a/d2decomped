@@ -87,7 +87,7 @@ caller of `app_mode_run`) reads it.
 | `FUN_0045bd00` | `node_chain_detach_2` | Byte-identical to `FUN_0040fd00` (`node_chain_detach`, unnamed-frontier.md): the 61-byte plain-`RET` drain loop over the [ECX+8] head pointer, verified through the same oracle via `--addr`. Callers `FUN_0045bd40` (its thunk at 0x45bd43) and `FUN_0045bf00` (at 0x45c27b) | no counterpart |
 | `FUN_0045c460` | `monstats_count` | The MonStats row count (tables `+0xa80`). Caller `FUN_00477170` (unit-sounds.md). Run | not compared |
 | `FUN_004723c0` | `client_end_free3` | `FUN_006bca90` three times (its arguments are in registers). Caller `FUN_0044c890`, the client's leave-game teardown (act1-end.md) | not compared |
-| `FUN_00472bd0` | `client_cels_free` | Frees (`FUN_00478a00`) and clears each set slot of `0x7a89b0..0x7a89bc` and `0x7a893c..0x7a8948`. Caller `FUN_0044c890` | not compared |
+| `FUN_00472bd0` | `client_cels_free` | Two fixed ranges of four words, the first (`0x7a89b0..0x7a89bc`) walked before the second (`0x7a893c..0x7a8948`): a set word goes to `FUN_00478a00` in ECX and is then zeroed, a null word is left alone. EAX whatever that free answered last, ECX the word at 0x7a8948, its own ESI restored. Caller `FUN_0044c890` | `tools/emu/client_cels_free.py` |
 | `FUN_00473cf0` | `nop_473cf0` | Returns at once. Caller `FUN_0044c890`. Run | n/a |
 | `FUN_004758d0` | `list_7b5668_free` | Walks the list `DAT_007b5668` (next `+0x28`): frees a node's block `+0x30` when set (line 0x57d) and the node (0x57f); clears the head. Caller `FUN_0044c890` | not compared |
 | `FUN_00475fd0` | `view_free` | View.cpp: `FUN_004dcf30()`, then frees a block (line 0x141). Caller `FUN_0044c890` | not compared |

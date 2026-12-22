@@ -27,7 +27,7 @@ a1 34 06 7a 00 85 c0 74 06 50 e8 22 e7 1c 00 c7 05 34 06 7a 00 00 00 00 00
 e8 e3 2a 1b 00 …` (`DumpBytes 0x44c890 0x44c931 0x10 /tmp/bk731-b.txt`):
 
 ```
-0044c890  CALL 0x00472bd0                ; client_cels_free: frees and clears each set cel slot (frontier-ring.md)
+0044c890  CALL 0x00472bd0                ; client_cels_free: two ranges of four words, each set one freed then zeroed (frontier-ring.md; tools/emu/client_cels_free.py)
 0044c895  CALL 0x00476fb0                ; palshift_free: frees the PalShift.cpp lists (names.tsv)
 0044c89a  CALL 0x004659c0                ; free-units pass (collision.md batch 22): stdcall, no args
 0044c89f  MOV EAX,[0x007a0634]           ; EAX = the client act pointer
