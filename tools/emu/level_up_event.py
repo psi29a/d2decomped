@@ -122,6 +122,7 @@ class Rig:
             machine.w32(block, case.first)
             machine.w32(block + 0xC, case.ident)
 
+        before = bytes(machine.read(block, RECORD_SIZE))
         self.seen.clear()
         eax = block if case.first is not None else 0
         returned = machine.call(FUNC, regs={"eax": eax, "edx": INCOMING_EDX}, limit=1000)
@@ -129,6 +130,7 @@ class Rig:
         return {
             "calls": tuple(self.seen),
             "pattern": pattern,
+            "record_before": before,
             "record": bytes(machine.read(block, RECORD_SIZE)),
             "frame": bytes(machine.read(SP_TOP - FRAME_VIEW, FRAME_VIEW)),
             "eax": returned,
@@ -153,6 +155,7 @@ def model(case, got, mutation=None):
     else:
         runs = has_record
 
+    before = got["record_before"]
     frame = bytearray(got["pattern"])
     start = FRAME_VIEW - STRUCT_OFF                     # where [EBP - 0xc] sits in that view
     frame[FRAME_VIEW - 8:] = (0).to_bytes(4, "little") + emu.RET_MAGIC.to_bytes(4, "little")
@@ -162,7 +165,7 @@ def model(case, got, mutation=None):
         low_byte = (case.first >> 8) & 0xFF if mutation == "byte_one_from_high" else case.first & 0xFF
         word = case.ident
         if mutation == "unit_word_from_the_wrong_offset":  # +8 instead of +0xc
-            word = int.from_bytes(got["record"][8:12], "little")
+            word = int.from_bytes(before[8:12], "little")
         frame[start] = code
         frame[start + 1] = low_byte
         # frame[start + 2] keeps whatever the stack held; only a port that clears the
@@ -177,7 +180,7 @@ def model(case, got, mutation=None):
     return {
         "calls": calls,
         "pattern": got["pattern"],
-        "record": bytes(got["record"]),
+        "record": before,
         "frame": bytes(frame),
         "eax": CALLEE_RETURN & MASK32 if runs else eax_of(case, mutation),
         # ECX keeps the block's address and EDX is cleared only when the call runs.
