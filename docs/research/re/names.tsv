@@ -4134,6 +4134,7 @@ address	name	evidence
 006c33d0	qsnt_stop	+0xbf8 = 1, waits 2000 ms
 006c3410	qs98_send	one send()
 006c3440	qs98_add_client	FUN_006bfb70, +0xbc4 with QServer98.cpp 0x91
+006c4430	scmd_list_dtor	60 bytes, __thiscall(ECX=list) RET: calls FUN_006c43f0(list) to unlink all nodes, then unlinks terminator at list+4 when nonzero (negative NOT / non-negative offset decode) and zeroes list+4..+8; oracle scmd_list_dtor.py
 006c50d0	tga_header_ok	EAX header: image type 1, 2, 9 or 10, no interleave bits (+0x11 & 0xc0); a true-colour image (map type 0) 24-bit with no alpha bits or 32-bit with 8; a mapped one (map type 1) 8-bit with at most 256 entries of 24 or ... (source-frontier.md)
 006c5150	tga_palette_read	The colour map (first index +3, count +5, entry bits +7) into 256 four-byte entries, B G R swapped to the palette's order, the rest zeroed; 0 when the size doesn't match (source-frontier.md)
 006c5210	tga_pixels_read	Pixels into the buffer, flipped by the origin bits (+0x11 bits 4, 5); types 1 and 2 raw, 9 and 10 run-length (a byte with bit 7: a run of (b & 0x7f) + 1 copies, else b + 1 literal pixels); 0 on a short buffer or ... (source-frontier.md)
