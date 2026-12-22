@@ -220,9 +220,21 @@ those are what the 3D modes add.
 | `+0xc0` | `FUN_004f6380` | A line (the rain, weather.md) | `0x512930` |
 | `+0xc4` | `FUN_004f63b0` | Clear the buffer (gdi-driver.md) | `0x512ed0` |
 | `+0xc8` | `FUN_004f6890` | Debug text ("%d FPS", `FUN_00477980`) | `0x512680` |
-| `+0xcc` | `FUN_004f68b0` | Glide only: copies two blocks (0x1000 and 0x4800 bytes) in, from `FUN_00475b20` when `DAT_007b9564` is set; Direct3D and software `ret 8`. Not followed | `0x5126f0` `ret 8` |
+| `+0xcc` | `FUN_004f68b0` | Glide only: copies two blocks (0x1000 and 0x4800 bytes) in, from `FUN_00475b20` when `DAT_007b9564` is set; Direct3D and software `ret 8`. The forwarder itself is read below | `0x5126f0` `ret 8` |
 | `+0xd0` | `FUN_004f65a0` | An 80×80 lens at (x, y), inside a 0x50 margin (below); no caller | `0x5123b0` |
 | `+0xd4` | `FUN_004f5d50` | Flush the 3D floor, subtile and texture caches. 3D only | `0x510130` `ret` |
+
+**The forwarder of `+0xcc` (`FUN_004f68b0`, `renderer_glide_upload`).** 31 bytes,
+`004f68b0..004f68cf`, stdcall over four stack arguments and `RET 0x10`
+(`Disasm 004F68B0..004F68E0`, 2026-12-21): argument 4 and then argument 3 are
+pushed, EDX takes argument 2, `[DAT_007c8cc0]`'s `+0xcc` is the entry it calls
+with ECX = argument 1. The driver entry pops its own two words — Glide's keeps
+them (`FUN_0050bef0`, above) and the DirectDraw and software entries are `ret 8`
+— so the `RET 0x10` here is this function's own four arguments, and EAX at that
+`RET` is still the entry's address. Its one call site is `FUN_00475b20` at
+0x475b37, which pushes `0x7a8a50`, `0x7b0e68` and two words of the list at
+`DAT_007b5668` (`Disasm 00475B20..00475B60`). `tools/emu/renderer_glide_upload.py`
+runs the forwarder against two fake tables.
 
 **The lens (`+0xd0`).** DirectDraw's entry (`0x5123b0`) and GDI's
 (`0x6c88b0`) check that 0 < x < width − 0x50 and 0 < y < height − 0x50

@@ -1642,7 +1642,7 @@ address	name	evidence
 004f67c0	renderer_project_scaled	slot +0x68: project and set the next sprites' size (video-drivers.md)
 004f6830	renderer_scale_reset	slot +0x6c (video-drivers.md)
 004f6890	renderer_debug_text	slot +0xc8 ("%d FPS", FUN_00477980) (video-drivers.md)
-004f68b0	renderer_glide_upload	slot +0xcc, filled by Glide only (video-drivers.md)
+004f68b0	renderer_glide_upload	Stdcall 4 args (ret 0x10): arg 1 to ECX, arg 2 to EDX, args 3 then 4 pushed, then calls [[DAT_007c8cc0] + 0xcc], which cleans its own two words (video-drivers.md). Verified tools/emu/renderer_glide_upload.py
 004f68e0	renderer_tile_draw	stdcall 9 args (ret 0x24): arg 1 to ECX, arg 2 to EDX, args 3..9 pushed, then calls [DAT_007c8cc0 + 0x7c] (gdi-driver.md)
 004f6920	renderer_wall_tile_9c	slot +0x9c (dt1.md, video-drivers.md)
 004f6950	renderer_wall_tile_a0	slot +0xa0 (gdi-driver.md "Wall tile draw")
