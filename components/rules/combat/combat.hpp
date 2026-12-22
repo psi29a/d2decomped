@@ -746,6 +746,12 @@ void fill_exp_gaps(std::vector<std::int64_t>& exp_next);
 int gain_exp(d2d::d2s::Stats& stats, std::int64_t exp, const std::vector<std::int64_t>& exp_next, const ClassGains& gains,
              int max_level = 99);
 
+// The Rite of Passage's experience (FUN_0058c5c0): `award` at most the next level's span, then each step that reaches
+// the level's end sets the experience to it, stat 29 to the step's need and levels up as gain_exp does; a smaller rest
+// is added without stat 29. Returns the levels gained.
+int rite_award(d2d::d2s::Stats& stats, std::int64_t award, const std::vector<std::int64_t>& exp_next, const ClassGains& gains,
+               int max_level = 99);
+
 // Stamina a running frame costs outside town.
 int stamina_drain(int run_drain, int armor_speed, int slower_pct);
 

@@ -1761,15 +1761,11 @@ void fill_exp_gaps(std::vector<std::int64_t>& exp_next) {
         if (exp_next[level] == -1) exp_next[level] = level == 0 ? 0 : exp_next[level - 1];
 }
 
-// Adds an award and its lastexp stat, then applies FUN_0057e510's level-up effects.
-int gain_exp(d2d::d2s::Stats& stats, std::int64_t exp, const std::vector<std::int64_t>& exp_next, const ClassGains& gains, int max_level) {
+namespace {
+
+// FUN_00570880's gains: each level from the stat's to the one the experience reaches, its points and maxima, then full.
+int level_up(d2d::d2s::Stats& stats, const std::vector<std::int64_t>& exp_next, const ClassGains& gains, int max_level) {
     using namespace d2d::d2s;
-    const auto cap_row = std::size_t(std::max(max_level - 1, 0));
-    const std::uint32_t cap = cap_row < exp_next.size() && exp_next[cap_row] > 0 ? std::uint32_t(exp_next[cap_row]) : 0xffffffffu;
-    const std::uint32_t old_exp = std::uint32_t(stats.values[kExp]);
-    const std::uint32_t new_exp = exp_after_award(old_exp, std::int32_t(exp), cap);
-    stats.values[kLastExperience] = std::int32_t(new_exp - old_exp);
-    stats.values[kExp] = new_exp;
     int gained = 0;
     for (;;) {
         const auto lvl = stats.get(kLevel);
@@ -1791,6 +1787,48 @@ int gain_exp(d2d::d2s::Stats& stats, std::int64_t exp, const std::vector<std::in
         if (stats.values[kLife] > 0) stats.values[kLife] = stats.values[kMaxLife];
         stats.values[kMana] = stats.values[kMaxMana];
         stats.values[kStamina] = stats.values[kMaxStamina];
+    }
+    return gained;
+}
+
+}  // namespace
+
+// Adds an award and its lastexp stat, then applies FUN_0057e510's level-up effects.
+int gain_exp(d2d::d2s::Stats& stats, std::int64_t exp, const std::vector<std::int64_t>& exp_next, const ClassGains& gains, int max_level) {
+    using namespace d2d::d2s;
+    const auto cap_row = std::size_t(std::max(max_level - 1, 0));
+    const std::uint32_t cap = cap_row < exp_next.size() && exp_next[cap_row] > 0 ? std::uint32_t(exp_next[cap_row]) : 0xffffffffu;
+    const std::uint32_t old_exp = std::uint32_t(stats.values[kExp]);
+    const std::uint32_t new_exp = exp_after_award(old_exp, std::int32_t(exp), cap);
+    stats.values[kLastExperience] = std::int32_t(new_exp - old_exp);
+    stats.values[kExp] = new_exp;
+    return level_up(stats, exp_next, gains, max_level);
+}
+
+// FUN_0058c5c0: the award cut to the next level's span (FUN_00611800 of level + 1 less level's, a signed compare);
+// then while some is left and the level is under MaxLvl, each step to what ends the level (stat 30, FUN_00611800 of
+// the level as every level-up leaves it, 0x5708dd) sets stat 13 to it and lastexp to the step's need and levels up
+// (FUN_00570880); a smaller rest is added. No lastexp without a level-up, no MaxLvl - 1 cap, no event 0xc.
+int rite_award(d2d::d2s::Stats& stats, std::int64_t award, const std::vector<std::int64_t>& exp_next, const ClassGains& gains, int max_level) {
+    using namespace d2d::d2s;
+    int level = int(stats.get(kLevel));
+    if (level >= max_level) return 0;
+    const auto row = [&](int which) { return std::uint32_t(exp_of_level(exp_next, which)); };
+    std::uint32_t rest = std::uint32_t(std::min(std::int32_t(award), std::int32_t(row(level + 1) - row(level))));
+    int gained = 0;
+    while (rest != 0 && level < max_level) {
+        const std::uint32_t exp = std::uint32_t(stats.values[kExp]), need = row(level) - exp;
+        if (rest < need) {
+            stats.values[kExp] = exp + rest;
+            break;
+        }
+        stats.values[kExp] = row(level);
+        stats.values[kLastExperience] = std::int32_t(need);
+        const int step = level_up(stats, exp_next, gains, max_level);
+        if (step == 0) break;      // d2d's guard: a level that doesn't move would loop in game.exe too (not reached)
+        gained += step;
+        rest -= need;
+        level = int(stats.get(kLevel));
     }
     return gained;
 }
