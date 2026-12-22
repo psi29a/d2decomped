@@ -275,14 +275,19 @@ inline std::vector<std::byte> write_save(std::span<const std::byte> original, co
     std::memcpy(bytes.data() + 0xA8, header.difficulty.data(), 3);
     w32(0xAB, header.map_id);
     w16(0xB1, header.merc_dead ? 1 : 0); w32(0xB3, header.merc_seed); w16(0xB7, header.merc_name); w16(0xB9, header.merc_type); w32(0xBB, header.merc_exp);
-    // Quests and waypoints: their blocks' markers, then the flags.
+    // Quests (FUN_00569320): "Woo!", 6, 0x12a, then each difficulty's 96 flag bytes.
     std::memcpy(bytes.data() + 0x14F, "Woo!", 4); w32(0x153, 6); w16(0x157, 298);
     for (std::size_t difficulty = 0; difficulty < 3; ++difficulty) std::memcpy(bytes.data() + 0x159 + difficulty * 96, header.quests[difficulty].data(), 96);
-    std::memcpy(bytes.data() + 0x279, "WS", 2);
-    if (!has_template) { w32(0x27B, 1); w16(0x27F, 80); }
+    // Waypoints (FUN_005693e0): "WS", 1, 0x50, then per difficulty a 24-byte
+    // slot: the 16-byte record, whose first word FUN_006610b0 makes 0x102,
+    // and 8 zero bytes. d2d holds the record's first 5 flag bytes; its other
+    // 9 are the template's, as game.exe writes back what it read.
+    std::memcpy(bytes.data() + 0x279, "WS", 2); w32(0x27B, 1); w16(0x27F, 0x50);
     for (std::size_t difficulty = 0; difficulty < 3; ++difficulty) {
-        if (!has_template) { bytes[0x281 + difficulty * 24] = std::byte{ 2 }; bytes[0x282 + difficulty * 24] = std::byte{ 1 }; }
-        std::memcpy(bytes.data() + 0x283 + difficulty * 24, header.waypoints[difficulty].data(), 5);
+        const std::size_t slot = 0x281 + difficulty * 24;
+        w16(slot, 0x102);
+        std::memcpy(bytes.data() + slot + 2, header.waypoints[difficulty].data(), 5);
+        std::memset(bytes.data() + slot + 16, 0, 8);
     }
     if (!has_template) { bytes[0x2C9] = std::byte{ 0x01 }; std::memcpy(bytes.data() + 0x2CA, "w4", 2); }   // 01 77 34 00: 0x34 the size
     for (std::size_t difficulty = 0; difficulty < 3; ++difficulty) {
@@ -301,8 +306,11 @@ inline std::vector<std::byte> write_save(std::span<const std::byte> original, co
     detail::write_stat_list(writer, item_tables, listed);
     writer.align();
     bytes.insert(bytes.end(), writer.out.begin(), writer.out.end());
+    // Skills (FUN_005696f0): "if", then each of the class's skills' base
+    // level (FUN_006442a0 with 0: skill +0x28, no item bonus), held to
+    // 0 .. FUN_00611830(0), Experience.txt MaxLvl's Amazon.
     bytes.push_back(std::byte{ 'i' }); bytes.push_back(std::byte{ 'f' });
-    for (const auto skill_level : stats.skills) bytes.push_back(std::byte(skill_level));
+    for (const auto skill_level : stats.skills) bytes.push_back(std::byte(std::min<int>(skill_level, item_tables.max_level)));
 
     // The player's items.
     bytes.push_back(std::byte{ 'J' }); bytes.push_back(std::byte{ 'M' });
