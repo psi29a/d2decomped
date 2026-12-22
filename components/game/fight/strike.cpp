@@ -1077,12 +1077,19 @@ auto Fight::skill_swing(const d2d::rules::Skill& skill_row, int lvl, const d2d::
             // the same way on each hit.
             // Power Strike's start (FUN_005da940) passes no to-hit bonus and
             // no ResultFlags; only Bash's adds calc2 after the damage
-            // (Berserk's calc2 is its state's length).
-            if (skill->srvstfunc == ServerStartFunction::kElementalStrike) swing.ar_pct = 0;
+            // (Berserk's calc2 is its state's length). Lightning Strike's
+            // (srvstfunc 10, FUN_005db020) builds as Power Strike's: to-hit
+            // with no bonus (FUN_0057ec10(t, 0, 0) at 0x5db095), on a hit the
+            // element's min + rand(max - min) on the caster's seed (0x5db0aa..
+            // 0x5db0cc; skill_element), calc1 the damage % (+0xc), calc4 % to
+            // the EType (+0x68 / +0x65) and HitClass (0x80 when blank, the
+            // same get-hit divisor as 0: get_hit_divisor).
+            const bool no_bonus = skill->srvstfunc == ServerStartFunction::kElementalStrike || skill->srvstfunc == ServerStartFunction::kLightningStrike;
+            if (no_bonus) swing.ar_pct = 0;
             swing.ed_pct = d2d::rules::eval_calc(skill_tables, skill->calc[0], env, skill->id, lvl);
             if (skill->srvstfunc == ServerStartFunction::kBuildHit || skill->srvdofunc == ServerDoFunction::kDoubleSwing) swing.flat = d2d::rules::eval_calc(skill_tables, skill->calc[1], env, skill->id, lvl);
             swing.srcdam = skill->srcdam;
-            swing.knockback = (skill->srvstfunc != ServerStartFunction::kElementalStrike && (skill->result_flags & 8) != 0) || skill->srvdofunc == ServerDoFunction::kCharge || skill->srvdofunc == ServerDoFunction::kLeapAttack;
+            swing.knockback = (!no_bonus && (skill->result_flags & 8) != 0) || skill->srvdofunc == ServerDoFunction::kCharge || skill->srvdofunc == ServerDoFunction::kLeapAttack;
             // FUN_005d7ea0 on a hit: EType stun stands the target for the
             // skill's elemental length (FUN_0056e0c0 -> FUN_0056c8e0 case
             // 9); another element with calc4 > 0 takes calc4 % of the

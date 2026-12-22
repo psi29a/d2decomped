@@ -1195,7 +1195,8 @@ auto World::apply(const Command& command, std::uint32_t now_ms) -> void {
         // monster beside the player (Skills.txt SearchEnemyXY, FUN_00467660) comes named: the client picks it.
         // Another melee skill at a spot isn't swung: FUN_0056f640 refuses a skill whose start returns 0, and
         // starts 32 (FUN_005d7ea0: Bash, Stun, Concentrate, Conversion), 35 (FUN_005cfe10: Vengeance), 39
-        // (FUN_005d97f0: Berserk) and 29 (FUN_005ce790: Sacrifice) return 0 with no target (FUN_00553540).
+        // (FUN_005d97f0: Berserk), 29 (FUN_005ce790: Sacrifice) and 10 (FUN_005db020: Lightning Strike) return 0
+        // with no target (FUN_00553540).
         // Zeal's start (37, FUN_005daf40) takes a foe in reach instead (FUN_0056bd10, flags 0x20003, the last
         // id -1: the lowest), and with none returns 0 too: zeal_spot.
         // A melee skill with no start (srvstfunc 0: Smite, Double Swing, Frenzy, Hunger) has nothing to refuse
