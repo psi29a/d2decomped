@@ -10,7 +10,7 @@ cd d2decomped && "$GHIDRA_INSTALL_DIR/support/analyzeHeadless" tools/ghidra/proj
 
 | Address | Name | What it does | d2d |
 |---|---|---|---|
-| `FUN_004d85b0` | `skill_dispatch_thunk` | five bytes, `e9 6b ff ff ff`: a bare tail jump to `0x4d8520`, which takes ECX/EDX as a fastcall and ends on a plain RET (collision.md:2093-2121 describes it as the unit's selected-skill dispatch), so the thunk passes the caller's ESP, return address and registers through and gives back whatever the dispatch answers in EAX. XrefsTo (2026-12-21) shows one call site, `0x4dc98d` in `FUN_004dc7b0`, which loads ECX/EDX from its own registers and calls the thunk where a direct call to the dispatch would do the same. | counterpart of no d2d code: the ported callers reach the dispatch directly (not compared) |
+| `FUN_004d85b0` | `skill_dispatch_thunk` | five bytes, `e9 6b ff ff ff`: a bare tail jump to `0x4d8520`, which takes ECX/EDX as a fastcall and ends on a plain RET (collision.md:2185 describes it as the unit's selected-skill dispatch), so the thunk passes the caller's ESP, return address and registers through and gives back whatever the dispatch answers in EAX. XrefsTo (2026-12-21) shows one call site, `0x4dc98d` in `FUN_004dc7b0`, which loads ECX/EDX from its own registers and calls the thunk where a direct call to the dispatch would do the same. | counterpart of no d2d code: the ported callers reach the dispatch directly (not compared) |
 
 ## Reading
 
