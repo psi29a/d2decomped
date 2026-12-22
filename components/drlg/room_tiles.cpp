@@ -319,6 +319,7 @@ void RoomLayer::bring_up(std::size_t room_index, std::size_t step, bool merge, s
         }
         if (tile_word & 0x8000000u) add(2, x, y, 13, tile_word);
     };
+    // FUN_0066ee70: a plain room (type 1) by FUN_0067d710, a preset room (type 2) by FUN_00666ac0.
     if (room.plain) {                                  // FUN_0067d710: wall grid, then floor grid, 9x9
         const auto& plain_room = *room.plain;
         for (int y = 0; y < 9; ++y)

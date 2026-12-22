@@ -15,11 +15,17 @@ A case is `id kind seed_lo seed_hi time way_x way_y`. Kinds:
     do21    FUN_004d48b0 with FUN_004cc910 (CltParam1 20), its count out; time: age
     do22    FUN_004d49f0 (CltParam1 3), no new subtile; time: age
     do28    FUN_004d5200 (CltParam1 15); time: age
+    do35    FUN_004d72c0 (row 354); time: frames left
     do36    FUN_004d7400; time: frames left
+    do42    FUN_004d66e0 (row 379's 200, 25, 150; rows 380, 382 and its pull); time: frames left
     hit1    FUN_004ced60 (radius 3, row 265, odds 1, its RandStart 5)
     hit3    FUN_004cf300 (rows 51, 52..54)
     hit12   FUN_004cddb0 (rows 69, 104, 105, radius 3, 100 frames, odds 75)
     hit19   0x4cfc80 (rows 163..165)
+    hit39   FUN_004d1ec0 (its row's next two)
+    hit41   0x4d1f50 with FUN_004c7700 (rows 365, 366), its target its own subtile
+    hit48   FUN_004d2760 (rows 88, 89, 417: 15 frames, pace 1152; its frames and pace)
+    hit50   FUN_004d0b90 (rows 456 and 423, 10 tries)
 And of the casts (components/game/fight/client_casts.cpp), at the target the caster's spot + (way_x, way_y):
     bone    FUN_004f3680 (row 218)
     blood   FUN_004c9490 (rows 18..20), its caster standing
@@ -28,13 +34,15 @@ And of the casts (components/game/fight/client_casts.cpp), at the target the cas
 Hooked, not the claim: the row, owner, skill, level, age, frames, position and data getters, the room and line tests
 (all free), the standard step and the maker FUN_004cd540, whose request block is what's compared. Each prints
 `id kind | row dx dy extra ... | seed_lo seed_hi`: every request in order, its subtile (or its target's) off the
-missile's, `extra` the flag, start frame or Range the kind sets, and the seed after.
+missile's, `extra` the flag, start frame, Range or throw the kind sets, and the seed after.
 """
 import sys
 
 MASK = 0xFFFFFFFF
-KINDS = ("do4", "do6", "do17", "do20", "do21", "do22", "do28", "do36", "hit1", "hit3", "hit12", "hit19", "bone", "blood", "gore", "fists")
+KINDS = ("do4", "do6", "do17", "do20", "do21", "do22", "do28", "do36", "hit1", "hit3", "hit12", "hit19", "bone", "blood", "gore", "fists",
+         "do35", "do42", "hit39", "hit41", "hit48", "hit50")
 CASTS = ("bone", "blood", "gore", "fists")
+THROWN = ("do35", "do42", "hit39", "hit41", "hit48", "hit50")
 AT_X, AT_Y = 60, 70
 
 
@@ -59,7 +67,7 @@ def gen(count, seed):
 
 def game(path, exe_path):
     import emu
-    from unicorn.x86_const import UC_X86_REG_ECX
+    from unicorn.x86_const import UC_X86_REG_ECX, UC_X86_REG_ESP
 
     exe = emu.Emu(exe_path)
     table, rows, unit, path_record, owner = exe.alloc(0x1000), exe.alloc(700 * 0x1A4), exe.alloc(0x200), exe.alloc(0x200), exe.alloc(0x200)
@@ -85,9 +93,13 @@ def game(path, exe_path):
         "do21": row(4, [(0x1E, 285)], [(0x58, 20)]),
         "do22": row(5, [(0x1E, 286)], [(0x58, 3)]),
         "do28": row(6, [(0x1E, 115)], [(0x58, 15)]),
+        "do35": row(12), "do42": 379, "hit39": row(10), "hit41": row(13), "hit48": row(14), "hit50": row(15),
         "do36": 363, "hit1": 62, "hit3": row(7, [(0x2C, 51), (0x2E, 52), (0x30, 54)]), "hit12": 85, "hit19": row(8, [(0x2C, 163), (0x2E, 165)]),
         "bone": 0, "blood": 0, "gore": 0, "fists": 0,
     }
+    row(379, [(0x96, 200)], [(0x38, 25), (0x3C, 150)])
+    child, child_path = exe.alloc(0x200), exe.alloc(0x200)
+    exe.w32(child + 0x2C, child_path)
     row(265, [], [(0x17C, 5)])
     row(69, [(0x96, 90)])
     row(181)
@@ -115,6 +127,15 @@ def game(path, exe_path):
             made.append(f"{emulator.s32(block + 0x10)} {x - AT_X} {y - AT_Y} {to_x} {to_y}")
             return 0
         x, y = (emulator.s32(block + 0x14), emulator.s32(block + 0x18)) if flags & 1 else (AT_X, AT_Y)
+        if now["kind"] in THROWN:
+            number, off_x, off_y = emulator.s32(block + 0x10), x - AT_X, y - AT_Y
+            to_x, to_y = emulator.s32(block + 0x1C), emulator.s32(block + 0x20)
+            if flags & 0x20 and (to_x or to_y):
+                off_x, off_y = to_x - AT_X, to_y - AT_Y
+                if off_x == off_y == 0 and number in (354, 380, 382):
+                    off_y = 2                        # FUN_004c51e0's, facing 0
+            made.append(f"{number} {off_x} {off_y} 0")
+            return child
         off_x, off_y = x - AT_X, y - AT_Y
         if flags & 2:
             off_x, off_y = off_x + emulator.s32(block + 0x1C), off_y + emulator.s32(block + 0x20)
@@ -130,10 +151,32 @@ def game(path, exe_path):
             return 0
         return keep
 
+    def noted(value):
+        """A setter called on what was just made: its value as the line's fourth."""
+        def note(emulator):
+            made[-1] = f"{made[-1].rsplit(' ', 1)[0]} {value(emulator)}"
+            return 0
+        return note
+
+    def faced(emulator):
+        made[-1] = f"89 {emulator.s32(emulator.mu.reg_read(UC_X86_REG_ESP) + 8) - AT_X} {emulator.s32(emulator.mu.reg_read(UC_X86_REG_ESP) + 12) - AT_Y} 0"
+        return 0
+
+    def paced(emulator):
+        now["pace"] = emulator.arg(1)
+        return 0
+
+    exe.hook(0x4DA250, noted(lambda emulator: -emulator.s32(emulator.mu.reg_read(UC_X86_REG_ESP) + 16)), 5)
+    exe.hook(0x4DA5B0, lambda emulator: noted(lambda e: e.arg(0) * 10000 + now["pace"])(emulator) if now["kind"] == "hit48" else 0, 1)
+    exe.stub(0, {0x4DA340: 0, 0x64A2B0: 2})
+    exe.stub(15, {0x64A300: 1})
+    exe.hook(0x649EF0, faced, 4)
+    exe.hook(0x648690, paced, 4)
     exe.stub(owner, {0x4639D0: 0})
     exe.stub(3, {0x646CA0: 4})
     exe.stub(1, {0x4648F0: 0})                       # a target: no sound
-    exe.stub(0, {0x6486C0: 1, 0x621DC0: 3, 0x648820: 2, 0x4B9A00: 3})
+    exe.hook(0x6486C0, lambda _e: 1152 if now["kind"] == "hit48" else 0, 1)
+    exe.stub(0, {0x621DC0: 3, 0x648820: 2, 0x4B9A00: 3})
     exe.hook(0x64A570, lambda _e: abs(now["x"]) % 12, 1)
     exe.hook(0x451FE0, lambda _e: kind_row, 0)
     exe.hook(0x46ACE0, lambda _e: rows + 115 * 0x1A4, 0)
@@ -141,8 +184,9 @@ def game(path, exe_path):
     def target(emulator):
         # FUN_004c52e0 (ECX the unit, EDX where x goes, a word where y goes): 1 with a point.
         from unicorn.x86_const import UC_X86_REG_EDX
-        emulator.w32(emulator.mu.reg_read(UC_X86_REG_EDX), AT_X + now["x"])
-        emulator.w32(emulator.arg(0), AT_Y + now["y"])
+        own = now["kind"] in THROWN
+        emulator.w32(emulator.mu.reg_read(UC_X86_REG_EDX), AT_X + (0 if own else now["x"]))
+        emulator.w32(emulator.arg(0), AT_Y + (0 if own else now["y"]))
         return 1
 
     exe.hook(0x4C52E0, target, 1)
@@ -189,8 +233,10 @@ def game(path, exe_path):
                 exe.call(0x4F3A60, 1, AT_X + int(way_x), AT_Y + int(way_y), 0, ecx=unit, edx=0)
             elif kind == "fists":
                 exe.call(0x4F28A0, 556, AT_X + int(way_x), AT_Y + int(way_y), 4, 0, 1, ecx=unit, edx=AT_X + int(way_x))
+            elif kind == "hit50":
+                exe.call(0x4D0B90, 10, 15, 456, 423, regs={"eax": unit})
             else:
-                exe.call({"do4": 0x4D34E0, "do6": 0x4D3630, "do17": 0x4D44B0, "do20": 0x4D47F0, "do21": 0x4D48B0, "do22": 0x4D49F0, "do28": 0x4D5200,
+                exe.call({"do35": 0x4D72C0, "do42": 0x4D66E0, "hit39": 0x4D1EC0, "hit41": 0x4D1F50, "hit48": 0x4D2760, "do4": 0x4D34E0, "do6": 0x4D3630, "do17": 0x4D44B0, "do20": 0x4D47F0, "do21": 0x4D48B0, "do22": 0x4D49F0, "do28": 0x4D5200,
                           "do36": 0x4D7400, "hit3": 0x4CF300, "hit19": 0x4CFC80}[kind], ecx=unit)
             if kind in ("do20", "do22"):
                 signed = [value - (1 << 32) if value >> 31 else value for value in (now["x"] & MASK, now["y"] & MASK)]

@@ -30,6 +30,7 @@ struct LootChooser {
     void clear();
     [[nodiscard]] bool take_controller_close();
     void start(std::vector<LootChoice> items, bool use_touch);
+    [[nodiscard]] static int list_rows();   // as many 48-pixel rows as fit, six at most
     [[nodiscard]] static touch::Box list_box();
     [[nodiscard]] int touch_event(std::int64_t id, touch::Phase phase, float x, float y);
 };
