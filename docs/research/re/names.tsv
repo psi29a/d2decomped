@@ -3867,7 +3867,7 @@ address	name	evidence
 0065c7d0	param_split_9_5_8_8	9, 5, 8 and 8 bits (from bits 0, 9, 14, 22). Only caller FUN_0062cbe0 (unnamed-frontier.md)
 0065ca30	stat_param_decode	(193 bytes, no calls.) 5 callers, ported: FUN_00485ee0, FUN_004e4d80, FUN_00626200 (unnamed-frontier.md)
 0065cb10	param_split_9_5_7	9, 5 and 7 bits. Only caller FUN_0062cbe0 (unnamed-frontier.md)
-0065cb60	param_split_class_tab	The low 5 bits as (/ 3, % 3), the next 5 bits. Only caller FUN_0062cbe0 (unnamed-frontier.md)
+0065cb60	param_split_class_tab	Four stack words (`ret 0x10`), a packed word and three pointers: a null pointer takes the assert/report/exit block at line 0x1aa with DAT_006cc837 (the first test before PUSH EBX/ESI/EDI, the other two after); the word itself is never checked. The low 5 bits / 3 through IMUL with 0x55555556 go to the second pointer, the remainder to the third and (v >> 5) & 0x1f to the fourth; EAX, ECX and EDX keep those at the return. Only caller FUN_0062cbe0 at 0x62df5c (d2s-items.md)
 0065cbf0	stat_param_check	(176 bytes, asserts.) 14 callers, ported: FUN_0065ea50, FUN_0065f6a0, FUN_0065f870 (unnamed-frontier.md)
 0065f960	mod_min_damage_stat	Slot 15 of the func table at 0x7462f8 (drops.md): a stat whose low word is 0x15 goes to FUN_0065ecf0 with nine words, another stat to FUN_0065ea50 with seven; a null arg1 answers 0 (unnamed-frontier.md)
 0065f9d0	mod_max_damage_stat	Slot 16 of the func table at 0x7462f8 (drops.md): a stat whose low word is 0x16 goes to FUN_0065ee80 with nine words, another stat to FUN_0065ea50 with seven; the value comes from arg1 + 0xc; a null arg1 answers 0 (unnamed-frontier.md)
