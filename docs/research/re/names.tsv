@@ -1245,7 +1245,7 @@ address	name	evidence
 004aa0c0	hotkey_slot_store	Stdcall RET 0x8: [ECX*4+0x7c06c8] := EDX, [ECX*4+0x7c07b8] := arg1, [ECX*4+0x7c0768] := arg2 (the hotkey slot arrays; no bounds check). The scanner's only call site is 0x45e908, in a tail block after INT3 padding that nothing branches to; XrefsTo lists none. Verified hotkey_slot_store.py
 004aa160	hotkeys_default_fill	() binds up to 16 non-passive picker slots (of 60) to the next free hotkey slots via FUN_004aa0f0; empty list asserts (line 0x524); no caller in game-calls.tsv (cited); skills.md "Skill list accessors and the hotkey sweep"
 004aa8f0	clear_7c0c3c	Zeroes DAT_007c0c3c (frontier-ring.md)
-004aa900	skill_points_shown	0 with no player or without FUN_00639df0(player, 0x36), else DAT_007c0c3c. Only caller FUN_004abc30 (unnamed-frontier.md)
+004aa900	skill_points_shown	1 while the client's own player is in state 0x36, else DAT_007c0c3c with no player too; only caller FUN_004abc30 at 0x4abebb, whose C->S 0x3b send it can skip (unnamed-frontier.md); verified by skill_points_shown.py
 004aaaa0	skilltree_text_centred	A centred glyph line at 0x7a5220 − panel x. Only caller FUN_004aace0 (unnamed-frontier.md)
 004ab310	skilltree_tooltip_draw	(From its calls and data:) a box (d2d_gfx_rect_size_draw, colour FUN_004fb180) and centred strings near the mouse, kept on screen. Only caller FUN_004ac690 (unnamed-frontier.md)
 004ab630	skilltree_hover_tip	(From its calls and data:) a string at the mouse (FUN_00502280) when it is over a box from 0x724ce0 (FUN_004ab5f0). Only caller FUN_004ac690 (unnamed-frontier.md)
