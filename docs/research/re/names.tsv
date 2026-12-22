@@ -1090,6 +1090,7 @@ address	name	evidence
 00487b30	inv_mode_reset	Mode 0; 0x7bcc04, 0x7bce30, 0x7bca4c, 0x7bcbd8 cleared; the DC6 0x7bcb04 freed; 0x7bca48 = 0. Callers FUN_004b8730 and two more (unnamed-frontier.md)
 00487b70	set_dword_7bcc0c	Store 1 at 0x7bcc0c (source-leaf-routines.md)
 00487b80	inv_mode_use_item	0x7bcc04 = 0, mode 0x13. Only caller d2d_use_item_open (unnamed-frontier.md)
+00487ba0	shop_click_direct_dispatch	Direct shop-click dispatch wrapper around shop_click (0x004b3870) and FUN_00468070 (shop-click-direct-dispatch.md)
 00487be0	inv_mode_normal	Four tab slots cleared, mode 1, then FUN_0063c1e0 (the cursor item) and FUN_00468070. Callers FUN_004917c0 and two more (unnamed-frontier.md)
 00487c20	inv_mode_leave_trade	From mode 5 only: as inv_mode_normal. Callers FUN_004b2650, FUN_004b2e30 (unnamed-frontier.md)
 00487c60	inv_mode_trade_confirm	Mode 5 (else asserts, line 0x1ea1) to 6. Only caller FUN_004b2650 (unnamed-frontier.md)
