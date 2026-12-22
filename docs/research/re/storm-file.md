@@ -55,7 +55,8 @@ on them.
 
 ## Conventions read from the assembly
 
-- `FUN_00415950` and `FUN_00415930` are `__fastcall` and store ECX into the
+- `FUN_00415950` and `FUN_00415930` (sfile-handle-store.md proves the latter by oracle)
+  are `__fastcall` and store ECX into the
   slot EAX points at, then return 1. The handle accessors pass a stack
   slot and read the handle back from it: their own handle argument's
   (`FUN_00415f10`, `FUN_00416160`, `FUN_004161c0`, `FUN_004181f0`,
