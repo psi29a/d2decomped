@@ -1182,6 +1182,7 @@ address	name	evidence
 0049af60	party_tip_text	One tip box (FUN_0049aaf0) with one or two lines, by whether the short is 0. Only caller FUN_0049b330 (ui-module-frontier.md)
 0049c170	party_level_text	A label, two strings and the level (%2u) drawn at y EAX − the panel y. Only caller FUN_0049c270 (ui-module-frontier.md)
 0049c6a0	waypoint_ui_init	DAT_007bf081 = FUN_00660f30(0) (the client's waypoint record), DAT_007bf085 = 0. Only caller FUN_00456970 (ui-module-frontier.md)
+0049c6c0	waypoint_panel_close_send	Send 0x49 waypoint close packet once when player and room exist, setting DAT_007bf085 (waypoint-panel-close-send.md)
 0049c700	waypoint_ui_end	Once (DAT_007bf085), with the player in a room, FUN_004786a0(0); frees the waypoint record DAT_007bf081 (FUN_00660fd0); FUN_0049c650 frees the waypoint panel cels. Only caller FUN_00456d80 (ui-module-frontier.md)
 0049c760	waypoint_tab_clamp	EAX a waypoint tab: one at or past DAT_007224e4 becomes 0; tabs 1..4 fall back while their quest record isn't done (FUN_004b32d0(id, 0) then FUN_0065c310; records ... (frontier-ring.md)
 0049cec0	waypoint_panel_key_close	One stack argument (ret 4), a message record: message 0x102 with wParam 9 or 0x104 with wParam 0x73 leaves it untouched; else while DAT_0x7bf085 is 0 the client player twice, its room, then FUN_004786a0(CL 0x49, EDX DAT_0x7bf07d, push 0) sets the flag and FUN_00455f20(0x14, 1, 1) hides UI 0x14 (waypoint-panel-key-close.md)
