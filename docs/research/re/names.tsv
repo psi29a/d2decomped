@@ -4025,6 +4025,7 @@ address	name	evidence
 0068abac	crt_fputc	The CRT's character output to a stream. 10 callers (unnamed-frontier.md)
 0068b5a3	crt_output	The CRT's formatted output engine (printf core, locale). 8 callers (unnamed-frontier.md)
 0069a28d	crt_debugger_hook	_crt_debugger_hook: writes 0 to DAT_00993b20, the argument unread (crt.md)
+006b06f0	pkware_fill_decode_table	Fill 256-entry PKWARE explode decode table in reverse symbol order with step 1 << len[i] (pkware-fill-decode-table.md)
 006b0830	pkware_copy_bytes	cdecl (dst, src, count): copies count >> 2 dwords then count & 3 trailing bytes from src to dst (storm-file.md, replaced.tsv)
 006b0a10	implode_main_loop	PKWARE implode main loop over the work record: reads blocks, indexes, emits literals and matches with a lookahead weigh-in, slides between blocks (tools/emu/implode_main_loop.py, implode-main-loop.md)
 006b10d0	implode_append	Appends n bits of a word little-endian to the PKWARE implode output buffer (+0x1fca inside the work record, count at +4, bit offset at +8); above 8 bits one recursive call sends the low byte first; at count 0x800 the flush FUN_006b1210 runs on the record; EAX leaves as the post-recursion offset word or the flush's answer (tools/emu/implode_append.py, implode-append.md)
