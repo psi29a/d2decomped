@@ -7,7 +7,7 @@
 
 FUN_0043ea20 takes no arguments and answers nothing (71 bytes,
 0x43ea20..0x43ea66). chatdlg.md:26 describes it as the call that frees the
-chat screen's control stack, and `FUN_0043eb00` (the button handler a message
+chat screen's control stack, and `0x43eb00` (the button handler a message
 box falls back to) and `FUN_0043f8c0` (`chatdlg_close_all`) both call it. Four
 steps:
 
