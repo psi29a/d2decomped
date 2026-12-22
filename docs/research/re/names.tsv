@@ -2132,6 +2132,7 @@ address	name	evidence
 00527720	tbl_buffers_free	Frees 0x882b28, 0x882b24, 0x882b2c (delete[]). Only caller FUN_00524e40 (unnamed-frontier.md)
 00527790	load_font_map	Loads KAMAP ranges and entries from default.map; only the low bytes of entry pairs are stored (language.md; unicode_kamap.py).
 00527ae0	compare_unsigned_at_2	Compare unsigned fields at offset 2 by subtraction (source-leaf-routines.md)
+00528630	srp_context_free_numbers	Frees SRP context bignums [ctx+8] then [ctx+4] via FUN_0052a600 when [ctx]!=0 and clears [ctx] (srp-context-free-numbers.md)
 005286d0	srp_client_start	SRP client start: ECX the SRP context (both callers load 0x88273c), three stack words (record, user, password), ret 0xc: copies the user into record+0 and the password into record+0x20 with FUN_004135d0 (size 0x7fffffff, no cut), 32 pool bytes into the a slot at +0x40 (FUN_00527e70), imports a (FUN_0052a270), powers an empty number into g^a mod N (FUN_0052a590; g and N are the +4/+8 words of the structure the context's first word points at), deletes a (FUN_0052a600), exports A 32 bytes into +0x60 (FUN_0052a2a0) and deletes the result; the answer is what the second delete returned. Callers FUN_005221f0 (bnet_logon_srp_send, 0x5222ba) and FUN_00521f60 (0x521ff6) (XrefsTo, 2026-12-17) (srp-client-start.md)
 00529f50	sha1_init_b	The SHA-1 initial state and a zero count (the copy beside the SRP code). 7 callers (unnamed-frontier.md)
 0052a040	sha1_final_b	(From its calls:) the SHA-1 padding and digest through FUN_00529f80. 7 callers (unnamed-frontier.md)
