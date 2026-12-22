@@ -63,7 +63,7 @@ inline Npc npc(In& input) {
     return npc;
 }
 inline void unit(Out& out, const UnitState& unit_state) {
-    out.u32(unit_state.x.raw).u32(unit_state.y.raw).u8(unit_state.dir).u8(unit_state.walking).u8(unit_state.hidden).u8(unit_state.alert).u32(unit_state.mode_ms).i32(unit_state.rate_pct).str(unit_state.mode).u16(unit_state.says);
+    out.u32(unit_state.x.raw).u32(unit_state.y.raw).u8(unit_state.dir).u8(unit_state.walking).u8(unit_state.hidden).u8(unit_state.alert).u32(unit_state.mode_ms).i32(unit_state.rate_pct).str(unit_state.mode).u16(unit_state.says).u16(unit_state.jump.frames).i32(unit_state.jump.pull).u16(unit_state.jump_step);
 }
 inline UnitState unit(In& input) {
     UnitState unit;
@@ -73,6 +73,7 @@ inline UnitState unit(In& input) {
     unit.rate_pct = input.get<std::int32_t>();
     unit.mode = intern(input.str());
     unit.says = input.get<std::uint16_t>();
+    unit.jump.frames = input.get<std::uint16_t>(); unit.jump.pull = input.get<std::int32_t>(); unit.jump_step = input.get<std::uint16_t>();
     return unit;
 }
 // Items as their save form (d2s_write.hpp), then their unit ids and a byte:

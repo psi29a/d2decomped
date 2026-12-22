@@ -23,7 +23,8 @@ enum class InventoryCloseShuts { kInventory, kStash, kCube, kStore };
 
 // A close button's spot: buysellbtn 10 (11 held), bottom-left anchored.
 struct StorageClose { int left, bottom; };
-// 800x600: the left panels' x (0x7a2858) and their foot (H + 0x7a285c).
+// The left panels' x (0x7a2858) and their foot (H + 0x7a285c) at 800x600; d2d passes the
+// screen's own (screen.hpp panel_dx, panel_foot).
 inline constexpr int kStoragePanelX = 80, kStoragePanelFoot = 540;
 
 // The stash's close button (FUN_0048edf0 state 0xc): x + 0x113, bottom

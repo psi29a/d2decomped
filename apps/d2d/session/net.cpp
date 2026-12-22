@@ -583,7 +583,7 @@ auto ClientSession::net_items(const Command& command) -> bool {
             // (code 2 / 7), 0x1b / 0x1e.
             const int cls = hero.character.header.cls;
             const auto worn_by = d2d::game::wearer(*scene, cls, hero.character.items, hero.character.stats);
-            const auto& layout = scene->inv_layout[std::size_t(cls)];
+            const auto& layout = scene->layouts().inv_layout[std::size_t(cls)];
             auto trial_items = hero.character.items;
             auto trial_held = hero.held;
             if (!d2d::rules::equip(scene->rules, trial_items, trial_held, to_body->slot, worn_by, d2d::game::required_level(*scene, *hero.held, cls), layout.cols, layout.rows)) return true;

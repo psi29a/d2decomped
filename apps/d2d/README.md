@@ -25,6 +25,7 @@ Or use [the launcher](../launcher/README.md), which finds them for you.
 | Join an original game.exe host (your network only) | `d2d --join 192.168.50.68` |
 | Skip the intro movies | `--no-video` |
 | Bigger window | `--scale 2` |
+| game.exe's 640x480 game screen: a bigger HUD and panels, as on a phone | Video Options' Resolution in game, the launcher's Resolution, or `resolution = 0` in `d2d.cfg` |
 | Upscale filter (default `pixelart`; also in the launcher) | `--toggle scalemode=nearest` (or `linear`) |
 | Straight into a new character | `--start-screen charcreate --start-class 1 --start-name Test` (class 0..6: Amazon, Sorceress, Necromancer, Paladin, Barbarian, Druid, Assassin) |
 | Don't touch your saves | `--no-save` |

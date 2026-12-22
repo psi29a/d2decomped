@@ -35,6 +35,15 @@ struct Act3Ai : ThinkCtx {
         return other.type >= 0 && std::size_t(other.type) < game_data.monsters.types.size()
                  ? game_data.monsters.types[std::size_t(other.type)].base : -1;
     }
+    // A blowgun fetish's 0xe (FUN_005e1250): the corpse its shaman raises,
+    // while that unit is still about (FUN_00552f60 finds it by id; dead or raised).
+    void fetish_blowgun() {
+        if (*input.command == 14)
+            if (const auto raised = std::ranges::find_if(pack, [&](const Monster& other) { return other.id == monster.command_corpse && !other.gone; }); raised != pack.end()) {
+                input.command_unit = true;
+                kin = int(raised - pack.begin());
+            }
+    }
     // The Fetish Shaman's (FUN_005f9a80: FUN_005dd0b0 mode 1, filter
     // FUN_005f99a0): the closest corpse (DD, not gone) by squared distance
     // within aip5 squared, selectable, of BaseId 0x8d (or 0x18c unless aip2 is
@@ -155,12 +164,13 @@ struct Act3Ai : ThinkCtx {
     // north, the first he has a clear line to (FUN_006229f0: sight_blocked
     // from his subtile and size to a size-2 end, mask 0x3c01; the last taken
     // as it is), found once and kept in the record (its +2 flag). AI control
-    // +0x14 0 -> 1; a foe 20 or more off: stand 40. Under 20, state 1: walk
-    // there, state 2. State 2 at its end: within 2 of it, or after 3 more
-    // tries (+0x18), he dies (unit flag 0x20000, FUN_005ddfc0: collapse) and a3q7
-    // marks every player in act 3 (FUN_005bd4a0 -> FUN_005bd390, word 0x20
-    // bit 0); else walk again, a player's path (FUN_005de190(1, 0, 0): type
-    // 7). The afterglow he leaves: World::tick.
+    // +0x14 0 -> 1 (clearing +0x18 and +0x1c); a foe 20 or more off: stand 40.
+    // Under 20, state 1: walk there with default path, state 2. State 2 at its
+    // end: within 2 of it, or after 3 more tries (+0x18), he dies (unit flag
+    // 0x20000, FUN_005ddfc0: collapse) and a3q7 marks every player in act 3
+    // (FUN_005bd4a0 -> FUN_005bd390, word 0x20 bit 0); else walk again, a
+    // player's path (FUN_005de190(1, 0, 0): type 7). Any other state stands 40.
+    // The afterglow he leaves: World::tick.
     bool dark_wanderer() {
         if (!monster.wanderer_spot) {
             const int home_x = subtile(monster.home_x), home_y = subtile(monster.home_y);
@@ -177,13 +187,15 @@ struct Act3Ai : ThinkCtx {
             monster.wanderer_spot = std::pair{ spot_x, spot_y };
         }
         const auto [spot_x, spot_y] = *monster.wanderer_spot;
-        if (monster.ai_state == 0) { monster.ai_state = 1; monster.ai_state2 = 0; }
+        if (monster.ai_state == 0) { monster.ai_state = 1; monster.ai_state2 = 0; monster.ai_state3 = 0; }
         if (best >= 0x14) { idle(0x28); return true; }
         auto head_off = [&] { unit.goal_x = (float(spot_x) + 0.5f) / 5; unit.goal_y = (float(spot_y) + 0.5f) / 5; set_off(false, nullptr); };
-        if (monster.ai_state == 1) { head_off(); monster.ai_state = 2; return true; }
+        if (monster.ai_state == 1) { monster.next_path_type = 0; monster.next_path_steps = 0; head_off(); monster.ai_state = 2; return true; }
+        if (monster.ai_state != 2) { idle(0x28); return true; }
         if (d2d::rules::ai_distance(spot_x - x, spot_y - y) < 2 || monster.ai_state2 >= 3) { collapse(game_data, monster, now_ms); return true; }
         ++monster.ai_state2;
         monster.next_path_type = 7;
+        monster.next_path_steps = 0;
         head_off();
         return true;
     }
@@ -192,12 +204,14 @@ struct Act3Ai : ThinkCtx {
 constexpr auto kRows = std::to_array<AiRow>({
     { .ai_name = "ThornHulk", .prep = &part_as<Act3Ai, &Act3Ai::thorn_hulk> },
     { .ai_name = "Tentacle", .thinks_alone = true, .prep = &part_as<Act3Ai, &Act3Ai::tentacle> },
+    { .ai_name = "FetishBlowgun", .prep = &part_as<Act3Ai, &Act3Ai::fetish_blowgun> },
     { .ai_name = "FetishShaman", .prep = &part_as<Act3Ai, &Act3Ai::fetish_shaman> },
     { .ai_name = "FrogDemon", .thinks_after_miss = true, .prep = &part_as<Act3Ai, &Act3Ai::frog_demon> },
     { .ai_name = "ZakarumZealot", .prep = &part_as<Act3Ai, &Act3Ai::zakarum_zealot> },
     { .ai_name = "ZakarumPriest", .prep = &part_as<Act3Ai, &Act3Ai::zakarum_priest>, .aim = &part_as<ThinkCtx, &ThinkCtx::aim_map_point> },
     { .ai_name = "HighPriest", .prep = &part_as<Act3Ai, &Act3Ai::high_priest>, .aim = &part_as<ThinkCtx, &ThinkCtx::aim_map_point> },
     { .ai_name = "WillOWisp", .prep = &part_as<Act3Ai, &Act3Ai::will_o_wisp> },
+    { .ai_name = "Hydra", .thinks_alone = true },
     { .ai_name = "TentacleHead", .thinks_alone = true },
     { .ai_name = "DarkWanderer", .think_targeted = &part_as<Act3Ai, &Act3Ai::dark_wanderer> },
 });

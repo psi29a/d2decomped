@@ -94,7 +94,7 @@ the +0x1a byte by one that FNINIT before each call does not clear.
 ### Environment accessors
 
 `FUN_0061aa60(game)` returns the environment record at game `+4` and asserts
-on a null game. Two small wrappers consume it:
+on a null game. Three small wrappers consume it:
 
 - `FUN_0061c0b0(game, &r, &g, &b)` copies ambient RGB from environment
   `+0x18..+0x1a`. With no environment record it leaves all three destinations
@@ -103,6 +103,15 @@ on a null game. Two small wrappers consume it:
 - `FUN_0061c0e0(game)` returns environment `+0xc`, the current intensity, or 0
   with no environment record. `FUN_004ddef0` fills each ambient-only table
   entry with this intensity and the three bytes above.
+- `FUN_0061c100(game, &out)` (`env_phase_type`) answers environment `+4`, the
+  phase's type, and writes the quotient of the signed time at `+8` by the
+  signed scale at `+0x28` into `out`: a zero scale stores 0, and a quotient
+  that leaves the signed dword range takes the divide error at `0x61c135`
+  before any store. With no environment record it stores 0 into `out` when
+  `out` is not null and answers 0. `FUN_004bc5e0` reads the answer to pick an
+  object's mode (objects.md "Time of day (EnvEffect)") and passes a null `out`;
+  `FUN_004646c0` compares it with a cached dword before it walks the two object
+  hash lists. `tools/emu/env_phase_type.py` verifies it against game.exe.
 
 The combined 63-case original-code check described in drlg.md "Room lifecycle
 and LvlPrest accessors" covered both wrappers, including game forwarding,
