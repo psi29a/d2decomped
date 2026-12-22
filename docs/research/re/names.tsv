@@ -4215,3 +4215,4 @@ address	name	evidence
 0043b8e0	frontend_bnet_poll_a	Frontend poll callback (stdcall RET 4 -> 1): calls [vtbl+0x64](&tmp) -> FUN_004f9190 if nonzero, then invokes [vtbl+0x10] + FUN_004f9190 unless [0x77ac04]==0 && [vtbl+0x68]()!=0 && read_dword_779974()==0 (frontend-bnet-poll-a.md)
 0043b940	frontend_bnet_poll_b	Frontend poll callback (stdcall RET 4 -> 1): calls [vtbl+0xa0](&tmp) -> FUN_004f9190 if nonzero, then invokes [vtbl+0x10] + FUN_004f9190 unless [0x77ac04]==0 && [vtbl+0x68]()!=0 && read_dword_779974()==0 (frontend-bnet-poll-b.md)
 0045de10	scmd_23_set_skill	S2C 0x23 set skill (fastcall ECX=pkt, plain RET): finds player unit via client_unit_find([pkt+2], 0); dispatches FUN_00643bc0 (hand!=0, left) or FUN_00643c50 (hand==0, right) with (unit, u16 [pkt+7], u32 [pkt+9]) (scmd-23-set-skill.md)
+005264f0	utf16_strcmp	Fastcall (ECX=s1, EDX=s2, plain RET): unsigned UTF-16 NUL-terminated string compare returning -1, 0, or 1 (utf16-strcmp.md)
