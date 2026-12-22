@@ -34,6 +34,7 @@
 #include "common.hpp"
 #include "items/items.hpp"
 #include "scene.hpp"
+#include "screen.hpp"
 #include "skills/list.hpp"
 #include "skills/pad.hpp"
 #include "ui.hpp"
@@ -71,8 +72,9 @@ struct SkillBar {
     // Buttons: panel.cpp draws the left / right skill icons on the HUD bar
     // (game.exe positions not fully traced; d2d's guess). Picker: spellsel.cpp
     // FUN_004aa7e0 fans out from EDX = 0x50 / [screen width] - 0x80.
-    static constexpr int kButtonLeftX = 117, kButtonRightX = int(kScreenWidth) - 165;
-    static constexpr int kPickerLeftX = 80, kPickerRightX = int(kScreenWidth) - 128;
+    static constexpr int kButtonLeftX = 117, kPickerLeftX = 80;
+    [[nodiscard]] static int button_right_x() { return ui_width() - 165; }
+    [[nodiscard]] static int picker_right_x() { return ui_width() - 128; }
     static constexpr int kIcon = 48;
     static constexpr std::size_t kRows = 5;    // SkillDesc ListRow 0..4
 
@@ -156,8 +158,8 @@ struct SkillBar {
     // buttons' top edge), or {-1, -1}.
     [[nodiscard]] std::pair<int, int> picker_at(const std::vector<std::vector<Pick>>& rows, bool on_left, int row, int col) const {
         if (row < 0 || std::size_t(row) >= rows.size()) return { -1, -1 };
-        const int x = on_left ? kPickerLeftX + col * kIcon : kPickerRightX - col * kIcon;
-        return { x, int(kScreenHeight) - kIcon * (row + 1) };
+        const int x = on_left ? kPickerLeftX + col * kIcon : picker_right_x() - col * kIcon;
+        return { x, ui_height() - kIcon * (row + 1) };
     }
     // The skill under (mx, my) in the open picker, or skill -1.
     [[nodiscard]] Pick picked(int mouse_x, int mouse_y) const {
@@ -171,7 +173,7 @@ struct SkillBar {
             }
         return {};
     }
-    [[nodiscard]] static bool on_button(int mouse_x, int mouse_y, int x) { return mouse_x >= x && mouse_x < x + kIcon && mouse_y > int(kScreenHeight) - kIcon; }
+    [[nodiscard]] static bool on_button(int mouse_x, int mouse_y, int x) { return mouse_x >= x && mouse_x < x + kIcon && mouse_y > ui_height() - kIcon; }
 
     // A click: on a button, open (or close) its picker; in an open picker,
     // choose; elsewhere, close it. True when the bar took the click.
@@ -186,7 +188,7 @@ struct SkillBar {
         const int was = picking;
         picking = 0;
         if (on_button(mouse.x, mouse.y, kButtonLeftX)) { picking = was == 1 ? 0 : 1; return true; }
-        if (on_button(mouse.x, mouse.y, kButtonRightX)) { picking = was == 2 ? 0 : 2; return true; }
+        if (on_button(mouse.x, mouse.y, button_right_x())) { picking = was == 2 ? 0 : 2; return true; }
         return was != 0;
     }
     // Skill hotkey `slot` (0..15, the key config's Skill 1..16): with a
@@ -259,7 +261,7 @@ struct SkillBar {
             std::vector<TextLine> corner;   // a scroll's or tome's count, its own box first (FUN_004ed3f0)
             const int lvl = pick.item >= 0 ? level(pick) : env.level ? env.level(id) : 1;
             const auto lines = d2d::game::skill_button_tip(*scene, env, id, lvl, &corner);
-            if (!corner.empty()) draw_hover_text(framebuffer, *scene, corner, int(kScreenWidth) - 0x80, int(kScreenWidth) - 0x80, int(kScreenHeight) - 0x34, int(kScreenHeight) - 0x34);
+            if (!corner.empty()) draw_hover_text(framebuffer, *scene, corner, ui_width() - 0x80, ui_width() - 0x80, ui_height() - 0x34, ui_height() - 0x34);
             draw_hover_text(framebuffer, *scene, lines, x, x + kIcon, y, y - kIcon);
         };
         const auto& pal = scene->act_pal.entries().empty() ? scene->pal : scene->act_pal;
@@ -289,27 +291,28 @@ struct SkillBar {
             if (const auto charged = entry(pick); charged && charged->left > 0) {   // SPELLSEL_DrawSkillLevel: the charges left
                 std::string count = std::to_string(charged->left);
                 while (scene->font_small.measure(count) > 0x28) count.pop_back();
-                scene->font_small.draw_tinted(framebuffer, kScreenWidth, kScreenHeight, pal, x + 4, y - 1 - scene->font_small.line_height(), count,
+                scene->font_small.draw_tinted(framebuffer, std::uint32_t(ui_width()), std::uint32_t(ui_height()), pal, x + 4, y - 1 - scene->font_small.line_height(), count,
                                               d2d::game::kTxtBlue[0], d2d::game::kTxtBlue[1], d2d::game::kTxtBlue[2]);
             }
         };
-        icon(hand(true), kButtonLeftX, int(kScreenHeight));
-        icon(hand(false), kButtonRightX, int(kScreenHeight));
+        icon(hand(true), kButtonLeftX, ui_height());
+        icon(hand(false), button_right_x(), ui_height());
         const bool tray = mode_on && skillpad::tray_visible(legend_on, strip_on, wheel_on, picking);
         if (mode_on) {
             const auto& small = scene->font_small.line_height() > 0 ? scene->font_small : scene->font;
             const auto caption = [&](const std::string& words, int x, int y) {
-                small.draw_tinted(framebuffer, kScreenWidth, kScreenHeight, pal, x, y - small.line_height(), words, 199, 179, 119);
+                small.draw_tinted(framebuffer, std::uint32_t(ui_width()), std::uint32_t(ui_height()), pal, x, y - small.line_height(), words, 199, 179, 119);
             };
             if (tray) {
                 // On the flat stone fill (panels.cpp): the real bar is the bottom
                 // 55px, the fill is 74 above that. Icons sit in the fill with
-                // the glyph row under them, centered in x 165..635.
-                constexpr int kPitch = 48, kTrayLeft = 232;
-                const int kTrayBottom = int(kScreenHeight) - 55 - 20 - (panel_shortcuts_open ? 24 : 0);
+                // the glyph row under them, centered on the screen: seven slots.
+                constexpr int kPitch = 48;
+                const int kTrayLeft = (ui_width() - 7 * kPitch) / 2;
+                const int kTrayBottom = ui_height() - 55 - 20 - (panel_shortcuts_open ? 24 : 0);
                 auto plot = [&](int pixel_x, int pixel_y) {
-                    if (pixel_x < 0 || pixel_y < 0 || pixel_x >= int(kScreenWidth) || pixel_y >= int(kScreenHeight)) return;
-                    auto* pixel = &framebuffer[(std::size_t(pixel_y) * kScreenWidth + std::size_t(pixel_x)) * 4];
+                    if (pixel_x < 0 || pixel_y < 0 || pixel_x >= ui_width() || pixel_y >= ui_height()) return;
+                    auto* pixel = &framebuffer[(std::size_t(pixel_y) * std::size_t(ui_width()) + std::size_t(pixel_x)) * 4];
                     pixel[0] = 199; pixel[1] = 179; pixel[2] = 119; pixel[3] = 255;
                 };
                 // Active aura: a closed box. The wheel's highlighted skill, when it
@@ -360,7 +363,7 @@ struct SkillBar {
                     if (aura) caption("Aura: " + aura->name, 165, kTrayBottom + 32);
                 }
                 if (!wheel_on && !mode_hint.empty())
-                    caption(mode_hint, (int(kScreenWidth) - small.measure(mode_hint)) / 2, kTrayBottom - kIcon - 6);
+                    caption(mode_hint, (ui_width() - small.measure(mode_hint)) / 2, kTrayBottom - kIcon - 6);
             }
             if (strip_on && !strip_rows.empty()) {
                 if (!strip_prompt.empty()) caption(strip_prompt, 280, 148);
@@ -375,7 +378,7 @@ struct SkillBar {
                 for (int slot = 0; slot < page.shown; ++slot) {
                     const int index = page.start + slot;
                     const float angle = skillpad::wedge_center(slot, page.shown);
-                    const int x = int(kScreenWidth) / 2 + int(std::lround(std::cos(angle) * 120.f)) - kIcon / 2;
+                    const int x = ui_width() / 2 + int(std::lround(std::cos(angle) * 120.f)) - kIcon / 2;
                     const int y = 200 + int(std::lround(std::sin(angle) * 100.f));
                     const int shown_id = wheel_ids[std::size_t(index)];
                     if (const auto label = skillpad::action_label(shown_id, false); !label.empty()) caption(std::string(label), x, y);
@@ -400,16 +403,16 @@ struct SkillBar {
                 caption(mode_main_label + " . " + name_of(mode_main), 16, 254);
                 if (mode_aura > 0) caption("Aura: " + name_of(mode_aura), 16, 285);
                 const std::string line = wheel_prompt.empty() ? "Hit " + wheel_close + " to close" : wheel_prompt;
-                const int line_x = std::max(4, (int(kScreenWidth) - small.measure(line)) / 2);
+                const int line_x = std::max(4, (ui_width() - small.measure(line)) / 2);
                 caption(line, line_x, 330);
-                caption(wheel_controls, std::max(4, (int(kScreenWidth) - small.measure(wheel_controls)) / 2), 350);
-                caption(assignment_feedback, std::max(4, (int(kScreenWidth) - small.measure(assignment_feedback)) / 2), 375);
+                caption(wheel_controls, std::max(4, (ui_width() - small.measure(wheel_controls)) / 2), 350);
+                caption(assignment_feedback, std::max(4, (ui_width() - small.measure(assignment_feedback)) / 2), 375);
             }
         }
         if (picking == 3) return;
         if (!picking) {
-            if (on_button(mouse_x, mouse_y, kButtonLeftX)) tip(hand(true), kButtonLeftX, int(kScreenHeight));
-            if (on_button(mouse_x, mouse_y, kButtonRightX)) tip(hand(false), kButtonRightX, int(kScreenHeight));
+            if (on_button(mouse_x, mouse_y, kButtonLeftX)) tip(hand(true), kButtonLeftX, ui_height());
+            if (on_button(mouse_x, mouse_y, button_right_x())) tip(hand(false), button_right_x(), ui_height());
             return;
         }
         const bool on_left = picking == 1;
@@ -423,13 +426,13 @@ struct SkillBar {
                     if (bound(k) == row_list[row][column] && ((hotkey & 0x8000) != 0) == on_left) {
                         const auto& label = hotkey_names[k];
                         const int width = scene->font.measure(label);
-                        scene->font.draw_tinted(framebuffer, kScreenWidth, kScreenHeight, pal, icon_x + 0x22 + std::min(0, 13 - width),
+                        scene->font.draw_tinted(framebuffer, std::uint32_t(ui_width()), std::uint32_t(ui_height()), pal, icon_x + 0x22 + std::min(0, 13 - width),
                                                 icon_y - 0x23 - scene->font.line_height(), label, 199, 179, 119);
                     }
                 }
             }
         if (const auto pick = picked(mouse_x, mouse_y); pick.skill == kResurrectSkill)
-            scene->font.draw(framebuffer, kScreenWidth, kScreenHeight, pal, std::clamp(mouse_x - scene->font.measure("Resurrect") / 2, 0, int(kScreenWidth) - scene->font.measure("Resurrect")),
+            scene->font.draw(framebuffer, std::uint32_t(ui_width()), std::uint32_t(ui_height()), pal, std::clamp(mouse_x - scene->font.measure("Resurrect") / 2, 0, ui_width() - scene->font.measure("Resurrect")),
                              mouse_y - 30, "Resurrect");
         else if (pick.skill >= 0) tip(pick, mouse_x - kIcon / 2, mouse_y);
     }

@@ -307,11 +307,58 @@ address	replacement	doc
 004545c0	d2d has no Win32 window controls	ui-module-frontier.md `npc_dialog_window_flag`
 00454980	d2d has no Win32 window controls	ui-module-frontier.md `window_controls_set`
 0045f9f0	d2d's units own their state	game-frontier.md `unit_server_cmd_free`
+00463940	d2d keeps a game's units in vectors (Fight::monsters, World::npc_states), their draw state in Scene and their sounds in Cues and Audio: no id tables or per-unit records	units.md "Plumbing d2d replaces"
+004639b0	d2d keeps a game's units in vectors (Fight::monsters, World::npc_states), their draw state in Scene and their sounds in Cues and Audio: no id tables or per-unit records	units.md "Plumbing d2d replaces"
+00463c70	d2d keeps a game's units in vectors (Fight::monsters, World::npc_states), their draw state in Scene and their sounds in Cues and Audio: no id tables or per-unit records	units.md "Plumbing d2d replaces"
+00463e10	d2d keeps a game's units in vectors (Fight::monsters, World::npc_states), their draw state in Scene and their sounds in Cues and Audio: no id tables or per-unit records	units.md "Plumbing d2d replaces"
+00463e20	d2d keeps a game's units in vectors (Fight::monsters, World::npc_states), their draw state in Scene and their sounds in Cues and Audio: no id tables or per-unit records	units.md "Plumbing d2d replaces"
+00463e50	d2d keeps a game's units in vectors (Fight::monsters, World::npc_states), their draw state in Scene and their sounds in Cues and Audio: no id tables or per-unit records	units.md "Plumbing d2d replaces"
+00463e80	d2d keeps a game's units in vectors (Fight::monsters, World::npc_states), their draw state in Scene and their sounds in Cues and Audio: no id tables or per-unit records	units.md "Plumbing d2d replaces"
+00463eb0	d2d keeps a game's units in vectors (Fight::monsters, World::npc_states), their draw state in Scene and their sounds in Cues and Audio: no id tables or per-unit records	units.md "Plumbing d2d replaces"
 00464930	d2d holds game state in C++ containers that free themselves (no pool to allocate from or free to)	state-memory.md
+00465f00	d2d keeps a game's units in vectors (Fight::monsters, World::npc_states), their draw state in Scene and their sounds in Cues and Audio: no id tables or per-unit records	units.md "Plumbing d2d replaces"
 0046ac70	d2d reads SDL key events and keeps its keys in d2d.cfg	ui-module-frontier.md `keys_start`
 0046acb0	d2d has no Win32 window controls	unnamed-frontier.md `keys_stop`
+0046dcc0	d2d keeps its decoded sprites, COFs and tiles in its own maps (apps/d2d/scene.hpp, components/drlg/tile_pick.hpp)	gfx.md "Which of these d2d does"
+0046ddf0	d2d keeps its decoded sprites, COFs and tiles in its own maps (apps/d2d/scene.hpp, components/drlg/tile_pick.hpp)	gfx.md "Which of these d2d does"
+0046e570	d2d keeps its decoded sprites, COFs and tiles in its own maps (apps/d2d/scene.hpp, components/drlg/tile_pick.hpp)	gfx.md "Which of these d2d does"
+0046e5a0	d2d keeps its decoded sprites, COFs and tiles in its own maps (apps/d2d/scene.hpp, components/drlg/tile_pick.hpp)	gfx.md "Which of these d2d does"
+0046e610	d2d keeps its decoded sprites, COFs and tiles in its own maps (apps/d2d/scene.hpp, components/drlg/tile_pick.hpp)	gfx.md "Which of these d2d does"
+0046e690	d2d keeps its decoded sprites, COFs and tiles in its own maps (apps/d2d/scene.hpp, components/drlg/tile_pick.hpp)	gfx.md "Which of these d2d does"
+0046e740	d2d keeps its decoded sprites, COFs and tiles in its own maps (apps/d2d/scene.hpp, components/drlg/tile_pick.hpp)	gfx.md "Which of these d2d does"
+0046e8d0	d2d keeps its decoded sprites, COFs and tiles in its own maps (apps/d2d/scene.hpp, components/drlg/tile_pick.hpp)	gfx.md "Which of these d2d does"
+0046e980	d2d keeps its decoded sprites, COFs and tiles in its own maps (apps/d2d/scene.hpp, components/drlg/tile_pick.hpp)	gfx.md "Which of these d2d does"
+0046eac0	d2d keeps its decoded sprites, COFs and tiles in its own maps (apps/d2d/scene.hpp, components/drlg/tile_pick.hpp)	gfx.md "Which of these d2d does"
+0046eb70	d2d keeps its decoded sprites, COFs and tiles in its own maps (apps/d2d/scene.hpp, components/drlg/tile_pick.hpp)	gfx.md "Which of these d2d does"
+0046ebb0	d2d keeps its decoded sprites, COFs and tiles in its own maps (apps/d2d/scene.hpp, components/drlg/tile_pick.hpp)	gfx.md "Which of these d2d does"
+0046ec10	d2d keeps its decoded sprites, COFs and tiles in its own maps (apps/d2d/scene.hpp, components/drlg/tile_pick.hpp)	gfx.md "Which of these d2d does"
+0046ec80	d2d keeps its decoded sprites, COFs and tiles in its own maps (apps/d2d/scene.hpp, components/drlg/tile_pick.hpp)	gfx.md "Which of these d2d does"
+0046ece0	d2d keeps its decoded sprites, COFs and tiles in its own maps (apps/d2d/scene.hpp, components/drlg/tile_pick.hpp)	gfx.md "Which of these d2d does"
+0046f000	d2d keeps its decoded sprites, COFs and tiles in its own maps (apps/d2d/scene.hpp, components/drlg/tile_pick.hpp)	gfx.md "Which of these d2d does"
+0046f020	d2d keeps its decoded sprites, COFs and tiles in its own maps (apps/d2d/scene.hpp, components/drlg/tile_pick.hpp)	gfx.md "Which of these d2d does"
+0046f060	d2d keeps its decoded sprites, COFs and tiles in its own maps (apps/d2d/scene.hpp, components/drlg/tile_pick.hpp)	gfx.md "Which of these d2d does"
+0046f070	d2d keeps its decoded sprites, COFs and tiles in its own maps (apps/d2d/scene.hpp, components/drlg/tile_pick.hpp)	gfx.md "Which of these d2d does"
+0046f280	d2d keeps its decoded sprites, COFs and tiles in its own maps (apps/d2d/scene.hpp, components/drlg/tile_pick.hpp)	gfx.md "Which of these d2d does"
+0046f310	d2d keeps its decoded sprites, COFs and tiles in its own maps (apps/d2d/scene.hpp, components/drlg/tile_pick.hpp)	gfx.md "Which of these d2d does"
 0046f370	d2d keeps its decoded sprites, COFs and tiles in its own maps (apps/d2d/scene.hpp, components/drlg/tile_pick.hpp)	src-frontier.md "The sprite cache, tile getters and the DC6 row writers"
 0046f440	d2d keeps its decoded sprites, COFs and tiles in its own maps (apps/d2d/scene.hpp, components/drlg/tile_pick.hpp)	src-frontier.md "The sprite cache, tile getters and the DC6 row writers"
+0046f650	d2d keeps its decoded sprites, COFs and tiles in its own maps (apps/d2d/scene.hpp, components/drlg/tile_pick.hpp)	gfx.md "Which of these d2d does"
+0046f870	d2d keeps its decoded sprites, COFs and tiles in its own maps (apps/d2d/scene.hpp, components/drlg/tile_pick.hpp)	gfx.md "Which of these d2d does"
+0046f980	d2d keeps its decoded sprites, COFs and tiles in its own maps (apps/d2d/scene.hpp, components/drlg/tile_pick.hpp)	gfx.md "Which of these d2d does"
+0046f990	d2d keeps its decoded sprites, COFs and tiles in its own maps (apps/d2d/scene.hpp, components/drlg/tile_pick.hpp)	gfx.md "Which of these d2d does"
+0046f9a0	d2d keeps its decoded sprites, COFs and tiles in its own maps (apps/d2d/scene.hpp, components/drlg/tile_pick.hpp)	gfx.md "Which of these d2d does"
+0046f9d0	d2d keeps its decoded sprites, COFs and tiles in its own maps (apps/d2d/scene.hpp, components/drlg/tile_pick.hpp)	gfx.md "Which of these d2d does"
+0046f9e0	d2d keeps its decoded sprites, COFs and tiles in its own maps (apps/d2d/scene.hpp, components/drlg/tile_pick.hpp)	gfx.md "Which of these d2d does"
+0046fa80	d2d keeps its decoded sprites, COFs and tiles in its own maps (apps/d2d/scene.hpp, components/drlg/tile_pick.hpp)	gfx.md "Which of these d2d does"
+0046fb60	d2d keeps its decoded sprites, COFs and tiles in its own maps (apps/d2d/scene.hpp, components/drlg/tile_pick.hpp)	gfx.md "Which of these d2d does"
+0046fda0	d2d keeps its decoded sprites, COFs and tiles in its own maps (apps/d2d/scene.hpp, components/drlg/tile_pick.hpp)	gfx.md "Which of these d2d does"
+0046feb0	d2d keeps its decoded sprites, COFs and tiles in its own maps (apps/d2d/scene.hpp, components/drlg/tile_pick.hpp)	gfx.md "Which of these d2d does"
+0046ff50	d2d keeps its decoded sprites, COFs and tiles in its own maps (apps/d2d/scene.hpp, components/drlg/tile_pick.hpp)	gfx.md "Which of these d2d does"
+00470070	d2d keeps its decoded sprites, COFs and tiles in its own maps (apps/d2d/scene.hpp, components/drlg/tile_pick.hpp)	gfx.md "Which of these d2d does"
+00470200	d2d keeps its decoded sprites, COFs and tiles in its own maps (apps/d2d/scene.hpp, components/drlg/tile_pick.hpp)	gfx.md "Which of these d2d does"
+00470290	d2d keeps its decoded sprites, COFs and tiles in its own maps (apps/d2d/scene.hpp, components/drlg/tile_pick.hpp)	gfx.md "Which of these d2d does"
+00470350	d2d keeps its decoded sprites, COFs and tiles in its own maps (apps/d2d/scene.hpp, components/drlg/tile_pick.hpp)	gfx.md "Which of these d2d does"
+00470b70	d2d keeps its decoded sprites, COFs and tiles in its own maps (apps/d2d/scene.hpp, components/drlg/tile_pick.hpp)	gfx.md "Which of these d2d does"
 004743d0	d2d holds game state in C++ containers that free themselves (no pool to allocate from or free to)	state-memory.md
 00475eb0	d2d keeps its decoded sprites, COFs and tiles in its own maps (apps/d2d/scene.hpp, components/drlg/tile_pick.hpp)	src-frontier.md "The sprite cache, tile getters and the DC6 row writers"
 00478a50	d2d holds game state in C++ containers that free themselves (no pool to allocate from or free to)	state-memory.md
@@ -347,7 +394,11 @@ address	replacement	doc
 004b7b50	d2d's sprites are owned values	ui-module-frontier.md `dialogs_free`
 004be060	d2d's sprites are owned values	unnamed-frontier.md `ui_cel_free_7c546c`
 004c0100	d2d's sprites are owned values	ui-module-frontier.md `ui_cels_free_7c5494`
+004ca8a0	d2d keeps a game's units in vectors (Fight::monsters, World::npc_states), their draw state in Scene and their sounds in Cues and Audio: no id tables or per-unit records	units.md "Plumbing d2d replaces"
 004da080	d2d holds game state in C++ containers that free themselves (no pool to allocate from or free to)	state-memory.md
+004da790	d2d keeps its decoded sprites, COFs and tiles in its own maps (apps/d2d/scene.hpp, components/drlg/tile_pick.hpp)	gfx.md "Which of these d2d does"
+004db1a0	d2d keeps its decoded sprites, COFs and tiles in its own maps (apps/d2d/scene.hpp, components/drlg/tile_pick.hpp)	gfx.md "Which of these d2d does"
+004db1c0	d2d keeps its decoded sprites, COFs and tiles in its own maps (apps/d2d/scene.hpp, components/drlg/tile_pick.hpp)	gfx.md "Which of these d2d does"
 004dc0c0	d2d holds game state in C++ containers that free themselves (no pool to allocate from or free to)	state-memory.md
 004e4130	the standard library	unnamed-frontier.md `sqrt_float`
 004e5a20	d2d assembles panel text in C++	source-detail-query-dispatch.md `detail_query_dispatch`
@@ -554,7 +605,26 @@ address	replacement	doc
 00534a50	d2d holds game state in C++ containers that free themselves (no pool to allocate from or free to)	state-memory.md
 00537730	d2d holds game state in C++ containers that free themselves (no pool to allocate from or free to)	state-memory.md
 00537ac0	d2d holds game state in C++ containers that free themselves (no pool to allocate from or free to)	state-memory.md
+005382b0	d2d's host keeps each joined client in Host::Client (components/net/lan.hpp) and the player's act, class and name in the World: no client record, id or name tables	net-join.md "Client record accessors"
+005382e0	d2d's host keeps each joined client in Host::Client (components/net/lan.hpp) and the player's act, class and name in the World: no client record, id or name tables	net-join.md "Client record accessors"
+00538590	d2d's host keeps each joined client in Host::Client (components/net/lan.hpp) and the player's act, class and name in the World: no client record, id or name tables	net-join.md "Client record accessors"
+005385f0	d2d's host keeps each joined client in Host::Client (components/net/lan.hpp) and the player's act, class and name in the World: no client record, id or name tables	net-join.md "Client record accessors"
+00538620	d2d's host keeps each joined client in Host::Client (components/net/lan.hpp) and the player's act, class and name in the World: no client record, id or name tables	net-join.md "Client record accessors"
+00538630	d2d's host keeps each joined client in Host::Client (components/net/lan.hpp) and the player's act, class and name in the World: no client record, id or name tables	net-join.md "Client record accessors"
+00538700	d2d's host keeps each joined client in Host::Client (components/net/lan.hpp) and the player's act, class and name in the World: no client record, id or name tables	net-join.md "Client record accessors"
+00538760	d2d's host keeps each joined client in Host::Client (components/net/lan.hpp) and the player's act, class and name in the World: no client record, id or name tables	net-join.md "Client record accessors"
+00538790	d2d's host keeps each joined client in Host::Client (components/net/lan.hpp) and the player's act, class and name in the World: no client record, id or name tables	net-join.md "Client record accessors"
+005387c0	d2d's host keeps each joined client in Host::Client (components/net/lan.hpp) and the player's act, class and name in the World: no client record, id or name tables	net-join.md "Client record accessors"
+00538830	d2d's host keeps each joined client in Host::Client (components/net/lan.hpp) and the player's act, class and name in the World: no client record, id or name tables	net-join.md "Client record accessors"
+005388c0	d2d's host keeps each joined client in Host::Client (components/net/lan.hpp) and the player's act, class and name in the World: no client record, id or name tables	net-join.md "Client record accessors"
+00538930	d2d's host keeps each joined client in Host::Client (components/net/lan.hpp) and the player's act, class and name in the World: no client record, id or name tables	net-join.md "Client record accessors"
+00538b70	d2d's host keeps each joined client in Host::Client (components/net/lan.hpp) and the player's act, class and name in the World: no client record, id or name tables	net-join.md "Client record accessors"
+00538c60	d2d's host keeps each joined client in Host::Client (components/net/lan.hpp) and the player's act, class and name in the World: no client record, id or name tables	net-join.md "Client record accessors"
+00538e00	d2d's host keeps each joined client in Host::Client (components/net/lan.hpp) and the player's act, class and name in the World: no client record, id or name tables	net-join.md "Client record accessors"
+00538e30	d2d's host keeps each joined client in Host::Client (components/net/lan.hpp) and the player's act, class and name in the World: no client record, id or name tables	net-join.md "Client record accessors"
 00538f10	d2d holds game state in C++ containers that free themselves (no pool to allocate from or free to)	state-memory.md
+00539240	d2d's host keeps each joined client in Host::Client (components/net/lan.hpp) and the player's act, class and name in the World: no client record, id or name tables	net-join.md "Client record accessors"
+005392d0	d2d's host keeps each joined client in Host::Client (components/net/lan.hpp) and the player's act, class and name in the World: no client record, id or name tables	net-join.md "Client record accessors"
 0053f500	d2d holds game state in C++ containers that free themselves (no pool to allocate from or free to)	state-memory.md
 0053f530	d2d holds game state in C++ containers that free themselves (no pool to allocate from or free to)	state-memory.md
 0053f580	d2d holds game state in C++ containers that free themselves (no pool to allocate from or free to)	state-memory.md
@@ -739,6 +809,9 @@ address	replacement	doc
 00640f20	d2d reads the tables into its own containers (components/txt, gamedata_load): no loader to match	objgroup-txt-load.md
 00641320	d2d reads the tables into its own containers (components/txt, gamedata_load): no loader to match	unnamed-frontier.md `shrines_txt_load`
 00641510	d2d holds game state in C++ containers that free themselves (no pool to allocate from or free to)	state-memory.md
+00642010	d2d keeps its levels, rooms, grids and DS1s in vectors for the game's life: nothing to allocate, free or rebuild	drlg.md "Oracle-only helpers d2d does the same"
+00642190	d2d keeps its levels, rooms, grids and DS1s in vectors for the game's life: nothing to allocate, free or rebuild	drlg.md "Oracle-only helpers d2d does the same"
+00642390	d2d keeps its levels, rooms, grids and DS1s in vectors for the game's life: nothing to allocate, free or rebuild	drlg.md "Oracle-only helpers d2d does the same"
 00643a60	d2d holds game state in C++ containers that free themselves (no pool to allocate from or free to)	state-memory.md
 0064a100	d2d holds game state in C++ containers that free themselves (no pool to allocate from or free to)	state-memory.md
 0064a150	d2d holds game state in C++ containers that free themselves (no pool to allocate from or free to)	state-memory.md
@@ -791,6 +864,15 @@ address	replacement	doc
 00665740	d2d holds game state in C++ containers that free themselves (no pool to allocate from or free to)	state-memory.md
 00665f40	d2d keeps its decoded sprites, COFs and tiles in its own maps (apps/d2d/scene.hpp, components/drlg/tile_pick.hpp)	src-frontier.md "The sprite cache, tile getters and the DC6 row writers"
 00666130	d2d holds game state in C++ containers that free themselves (no pool to allocate from or free to)	state-memory.md
+00666520	d2d keeps its levels, rooms, grids and DS1s in vectors for the game's life: nothing to allocate, free or rebuild	drlg.md "Oracle-only helpers d2d does the same"
+006665b0	d2d keeps its levels, rooms, grids and DS1s in vectors for the game's life: nothing to allocate, free or rebuild	drlg.md "Oracle-only helpers d2d does the same"
+00666610	d2d keeps its levels, rooms, grids and DS1s in vectors for the game's life: nothing to allocate, free or rebuild	drlg.md "Oracle-only helpers d2d does the same"
+00666630	d2d keeps its levels, rooms, grids and DS1s in vectors for the game's life: nothing to allocate, free or rebuild	drlg.md "Oracle-only helpers d2d does the same"
+006674d0	d2d keeps its levels, rooms, grids and DS1s in vectors for the game's life: nothing to allocate, free or rebuild	drlg.md "Oracle-only helpers d2d does the same"
+006675d0	d2d keeps its levels, rooms, grids and DS1s in vectors for the game's life: nothing to allocate, free or rebuild	drlg.md "Oracle-only helpers d2d does the same"
+00668240	d2d keeps its levels, rooms, grids and DS1s in vectors for the game's life: nothing to allocate, free or rebuild	drlg.md "Oracle-only helpers d2d does the same"
+00668300	d2d keeps its levels, rooms, grids and DS1s in vectors for the game's life: nothing to allocate, free or rebuild	drlg.md "Oracle-only helpers d2d does the same"
+006683d0	d2d keeps its levels, rooms, grids and DS1s in vectors for the game's life: nothing to allocate, free or rebuild	drlg.md "Oracle-only helpers d2d does the same"
 0066a1a0	d2d holds game state in C++ containers that free themselves (no pool to allocate from or free to)	state-memory.md
 0066a260	d2d holds game state in C++ containers that free themselves (no pool to allocate from or free to)	state-memory.md
 0066a420	d2d reads the tables into its own containers (components/txt, gamedata_load): no free to match	datatbls.md "Where d2d does the same"
@@ -799,9 +881,28 @@ address	replacement	doc
 0066a540	d2d reads the tables into its own containers (components/txt, gamedata_load): no free to match	datatbls.md "Where d2d does the same"
 0066a770	d2d reads the tables into its own containers (components/txt, gamedata_load): no loader to match	datatbls.md "Where d2d does the same"
 0066a830	d2d reads the tables into its own containers (components/txt, gamedata_load): no free to match	datatbls.md "Where d2d does the same"
+0066b4f0	d2d keeps its levels, rooms, grids and DS1s in vectors for the game's life: nothing to allocate, free or rebuild	drlg.md "Oracle-only helpers d2d does the same"
+0066b530	d2d keeps its levels, rooms, grids and DS1s in vectors for the game's life: nothing to allocate, free or rebuild	drlg.md "Oracle-only helpers d2d does the same"
+0066b610	d2d keeps its levels, rooms, grids and DS1s in vectors for the game's life: nothing to allocate, free or rebuild	drlg.md "Oracle-only helpers d2d does the same"
+0066c6e0	d2d keeps its levels, rooms, grids and DS1s in vectors for the game's life: nothing to allocate, free or rebuild	drlg.md "Oracle-only helpers d2d does the same"
+0066ece0	d2d keeps its levels, rooms, grids and DS1s in vectors for the game's life: nothing to allocate, free or rebuild	drlg.md "Oracle-only helpers d2d does the same"
+0066edb0	d2d keeps its levels, rooms, grids and DS1s in vectors for the game's life: nothing to allocate, free or rebuild	drlg.md "Oracle-only helpers d2d does the same"
 0066eea0	d2d holds game state in C++ containers that free themselves (no pool to allocate from or free to)	state-memory.md
 0066eee0	BuiltRoom::tiles, a vector	drlg.md "Room tiles (RoomTile.cpp)"
+0066efb0	d2d keeps its levels, rooms, grids and DS1s in vectors for the game's life: nothing to allocate, free or rebuild	drlg.md "Oracle-only helpers d2d does the same"
+0066f050	d2d keeps its levels, rooms, grids and DS1s in vectors for the game's life: nothing to allocate, free or rebuild	drlg.md "Oracle-only helpers d2d does the same"
+0066f0b0	d2d keeps its levels, rooms, grids and DS1s in vectors for the game's life: nothing to allocate, free or rebuild	drlg.md "Oracle-only helpers d2d does the same"
 00670630	d2d holds game state in C++ containers that free themselves (no pool to allocate from or free to)	state-memory.md
+00673fe0	d2d keeps its levels, rooms, grids and DS1s in vectors for the game's life: nothing to allocate, free or rebuild	drlg.md "Oracle-only helpers d2d does the same"
+00675320	d2d keeps its levels, rooms, grids and DS1s in vectors for the game's life: nothing to allocate, free or rebuild	drlg.md "Oracle-only helpers d2d does the same"
+006754c0	d2d keeps its levels, rooms, grids and DS1s in vectors for the game's life: nothing to allocate, free or rebuild	drlg.md "Oracle-only helpers d2d does the same"
+0067cd90	d2d keeps its levels, rooms, grids and DS1s in vectors for the game's life: nothing to allocate, free or rebuild	drlg.md "Oracle-only helpers d2d does the same"
+0067cdc0	d2d keeps its levels, rooms, grids and DS1s in vectors for the game's life: nothing to allocate, free or rebuild	drlg.md "Oracle-only helpers d2d does the same"
+0067cdd0	d2d keeps its levels, rooms, grids and DS1s in vectors for the game's life: nothing to allocate, free or rebuild	drlg.md "Oracle-only helpers d2d does the same"
+0067d1e0	d2d keeps its levels, rooms, grids and DS1s in vectors for the game's life: nothing to allocate, free or rebuild	drlg.md "Oracle-only helpers d2d does the same"
+0067d610	d2d keeps its levels, rooms, grids and DS1s in vectors for the game's life: nothing to allocate, free or rebuild	drlg.md "Oracle-only helpers d2d does the same"
+0067d680	d2d keeps its levels, rooms, grids and DS1s in vectors for the game's life: nothing to allocate, free or rebuild	drlg.md "Oracle-only helpers d2d does the same"
+0067d6d0	d2d keeps its levels, rooms, grids and DS1s in vectors for the game's life: nothing to allocate, free or rebuild	drlg.md "Oracle-only helpers d2d does the same"
 006b01b0	d2d reads the MPQs through StormLib (components/mpq)	storm-file.md "Reached code"
 006b0330	d2d reads the MPQs through StormLib (components/mpq)	storm-file.md "PKWARE implode and explode (`0x6b01b0..0x6b1290`)"
 006b0430	d2d reads the MPQs through StormLib (components/mpq)	storm-file.md "PKWARE implode and explode (`0x6b01b0..0x6b1290`)"

@@ -237,6 +237,15 @@ d2d::rules::MonStats monster_shot_stats(const GameData::MissileInfo& info, d2d::
 // `info` from (x, y) cells along (dx, dy), as `from`'s (its owner, level, monster level), with its own row's
 // blow.
 Missile missile_from(const Missile& from, const GameData::MissileInfo& info, float x, float y, float dx, float dy, std::uint32_t now_ms);
+// Sent to land where it's aimed: its Range the frames there.
+void land_at_aim(Missile& missile);
+// Drawn `height` pixels up, over and down as its Range runs.
+void toss(const Level& level, Missile& missile, int height);
+// Both, as a lobbed skill (Skills.txt lob), a throwing potion and the scatters are sent.
+inline constexpr int kLobHeight = 30;
+void lob(const Level& level, Missile& missile, int height = kLobHeight);
+// A catapult's ball, coming down on its spot.
+void catapult_fall(Missile& ball, int trans_lvl, int fall);
 // A do 31 maker's way (its data +0x28 / +0x2c): across the line it's sent on; the subtile it starts in.
 void maker_way(Missile& maker);
 // What a Meteor-like centre's client do 9 and hit 18 take from the skill that made it (`calc1` its calc1 at `lvl`).
