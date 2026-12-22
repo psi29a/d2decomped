@@ -1140,6 +1140,7 @@ address	name	evidence
 00493100	hireable_level_draw	decimal level, width <= 46, font 6, colour 0x37 (ui-hireables-frontier.md)
 004934d0	hireable_item_eligible	item stats, merc class exceptions, common wear check (ui-hireables-frontier.md)
 00493b00	portrait_name_draw	EAX unit: its name (FUN_00464a60, 0x20 characters) drawn under the portrait (FUN_00492fa0). Only caller the merc portrait FUN_00493ce0 (ui-module-frontier.md)
+004942d0	help_menu_option_get	Lazy-loads Help Menu option DAT_00722310 from registry "Diablo II" / "Help Menu" when -1 (help-menu-option-get.md)
 00494ee0	ui_cels_free_7beeec	Frees the DC6s at 0x7beeec, 0x7beef0, 0x7beef4. Only caller the client UI teardown FUN_00456d80 (ui-module-frontier.md)
 00494ff0	cursor_in_offset_rect	EAX left edge and EBX bottom edge in registers, two stack dwords (ret 8): a width and a margin. Reads the cursor through FUN_00468730 / FUN_00468740 and returns 1 only when left <= x <= left + width and bottom - margin <= y <= bottom, signed and inclusive; otherwise 0. ECX unused. XrefsTo: nothing (measured 2026-12-09) - see cursor-in-offset-rect.md
 00495030	help_button_caption	No argument: "Help" (0x1051) and " (%s)" (0x1052) with each key bound to Help (function 6), slot 1 then 0, drawn centred at width - 0x3a, height - 0xc5. Only caller minipanel_button_draw (ui-module-frontier.md)
