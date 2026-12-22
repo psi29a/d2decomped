@@ -2821,6 +2821,7 @@ address	name	evidence
 005a02e0	monster_umod_add	EAX monster, byte mod: the first free of 9 mod bytes (+0x1c of its record) set. Only caller d2d_uniques_roll_boss (unnamed-frontier.md)
 005a0380	monster_data_byte1c	ECX: a monster's data byte +0x1c ≠ 0; false for anything else (frontier-ring.md)
 005a0930	monster_boss_setup	(From its data, 167 bytes.) Only caller FUN_005a0c00 (unnamed-frontier.md)
+005a1330	mon_umod_41_always_run_ai_init	MonUMod 41 always_run_ai init (ECX=unit, unused, RET 4): requires unit!=0, [unit]==1, game=unit_game(unit)!=0; queues event 7 at [game+0xa8]+0x4b via FUN_005417d0(ECX=game, EDX=unit, 7, frame+0x4b, 0, 0) (mon-umod-41-always-run-ai-init.md)
 005a23d0	boss_curse_apply	Cursed mod's per-enemy callback: Amplify Damage record 0x42 calcs, d2d_states_put_state, five stat slots set; monster-ai.md "Boss mods in the hit"
 005a2d80	unit_damage_shift	fastcall (_, unit): when stat 0x16 > 0 and class id (+4) != 0x10f, stat 0x15 = max(0, s15 - 1 + s17), 0x16 = max(0, s16 - 1 + s18) in the flag-1 list; no direct caller; skills.md "Stat-list helpers and skill starts"
 005a2e00	secondary_damage_apply	owner ECX, holder P in EDX, two unused stack args, ret 8: [P]==3 and unit_stat_value(P,0x16,0)>0 signed gate FUN_00552fd0(owner,P) returning X with [X+4]==0x10f; then v15/v16 (stats 0x15/0x16) gain (stat 0x17 / 0x18 of X shifted <<8 minus 0x100), negatives clamped to zero, written back via FUN_00627260(P, stat, value, 0). tools/emu/secondary_damage_apply.py
