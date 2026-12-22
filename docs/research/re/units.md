@@ -302,7 +302,8 @@ The remaining dispatch is by unit type:
 
 - player (0): `FUN_00460bf0` builds its path, inventory/stats/skills and
   collision, seeds path direction for a non-control unit, then the common
-  light allocation (`FUN_004dc510`) and animation-rate setup
+  graphics record init (`FUN_004dc510`, which stores `FUN_0046ebb0`'s answer at
+  `+0x54`; it is not a light) and animation-rate setup
   (`FUN_00623f50`);
 - monster (1): fatal line `0x202`; this constructor path does not accept it;
 - object (2): `FUN_00623520`, then `FUN_004bc720` allocates/clears the
