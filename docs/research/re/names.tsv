@@ -1025,6 +1025,7 @@ address	name	evidence
 0047e860	cel_descriptor_draw	Zeroes a 0x48-byte local, stores the first stack word at +0 and the dword at 0x7bc964 (one of the gamemenu_slider_draw slider cels) at +0x34, then calls FUN_004f6480, renderer slot +0x84, with the local, the second and third stack words, -1, 5 and 0; answers the slot (ret 0xc). 0 references (cel-descriptor-draw.md)
 0047e9a0	gamemenu_slider_draw	(From its calls and data:) draws the option slider cels (d2d_gamemenu_cel) from 0x7bc898..0x7bc978. Only caller FUN_0047f710 (unnamed-frontier.md)
 0047f0c0	minipanel_cels_load	Game type 0 loads Panel\minipanel_s and sets 0x7bc978 = 1, else Panel\minipanel, flag 0; Panel\minipanelbtn; clears 7 or 8 button dwords at 0x7bc8f8. Only caller FUN_00456970 (ui-module-frontier.md)
+0047f190	hud_mini_panel_hit_test	Hit-test (x, y) against open rectangle around bottom-center HUD mini-panel row (hud-mini-panel-hit-test.md)
 0047f1d0	resolution_apply	Reads Diablo II\Resolution (FUN_00414f10; missing gives 1, which isn't used), then the screen size set FUN_0044ba20 (automap.md) (frontier-ring.md)
 0047f210	minipanel_row_hit	1 when FUN_004538d0(0x14) and FUN_004538d0(0x15) hold and the cursor (FUN_00468730, FUN_00468740) is strictly inside the mini-panel's button row: x from W/2 + 0x38 ... (frontier-ring.md)
 0047f8c0	rc4_crypt	ECX state (0x102 bytes), stack buffer, length: RC4 keystream xor in place; verified by warden_client.py
