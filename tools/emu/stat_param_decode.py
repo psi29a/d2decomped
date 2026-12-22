@@ -112,7 +112,8 @@ def fixed_cases():
     `a` values that land the mirror arm, and a case with output pointers null.
     The last four drive the +7 step, the mirror threshold, the quadrant scale
     and the sign fixup of the second divide."""
-    angle = lambda hi, lo: (((hi & 0x3FF) << 12) | ((lo & 0x3FF) << 2))
+    def angle(hi, lo):
+        return ((hi & 0x3FF) << 12) | ((lo & 0x3FF) << 2)
     return [
         (0, 0, 1, 1, 1, 0),
         (0xFFFFFFFF, 1000, 1, 1, 1, 1),
