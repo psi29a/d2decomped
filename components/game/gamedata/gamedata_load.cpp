@@ -74,7 +74,12 @@ namespace {
 // row (FUN_004d14a0: 0x158 from 0x110, else 0x159) and do 36's fall (FUN_004d7400: 0x2a, 0x16c).
 template <class IdOf>
 std::vector<int> client_rows(const GameData::MissileInfo& info, IdOf&& id_of) {
+    if (info.clt_do == 35) return { 0x162 };
     if (info.clt_do == 36) return { 0x2a, 0x16c };
+    if (info.clt_do == 42) return { 0x17c, 0x17e };
+    if (info.clt_hit == 39) return { info.id + 1, info.id + 2 };
+    if (info.clt_hit == 41) return { 0x16d, 0x16e };
+    if (info.clt_hit == 48) return { 0x58, 0x59, 0x1a1 };
     if (info.clt_hit == 31) return { info.id == 0x110 ? 0x158 : 0x159 };
     if (info.clt_hit != 3 && info.clt_hit != 19) return {};
     const std::size_t from = info.clt_hit == 3 ? 1 : 0;
@@ -393,7 +398,7 @@ void load_monsters(GameData& game_data, const d2d::mpq::Stack& mpqs) {
     for (const auto name : d2d::rules::kShatterRows) skill_missiles.emplace(name);
     for (const char* name : { "arrow", "denofevillight", "cairnstones", "orbmist", "radamentdeath", "radamenthandofgod", "mephistodeathcontrol", "mephistofirewallmaker",
                               "mephistoholedelay", "mephistodonotdraw", "ancient death center", "ancient death cloud", "towermist", "towerchestspawner",
-                              "brdeathcontrol", "brdeathspirits1", "brdeathsmokes1", "durieldeathcontrol", "cursecenter" })
+                              "brdeathcontrol", "brdeathspirits1", "brdeathsmokes1", "durieldeathcontrol", "queendeathcenter", "izual control", "cursecenter" })
         skill_missiles.emplace(name);
     skill_missiles.erase("");
     std::map<int, std::string> missile_names;           // Id -> Missile

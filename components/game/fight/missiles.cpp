@@ -2060,7 +2060,14 @@ auto Fight::burst(Missile& missile, std::uint32_t now_ms, int struck) -> void {
                         bolt.way_x = aim_x; bolt.way_y = aim_y;
                     }
                 break;
-            case 48: if (sub) sub_at(missile.x, missile.y, missile.target_x - missile.x, missile.target_y - missile.y); break;
+            case 48:
+                if (sub) {
+                    auto& boulder = sub_at(missile.x, missile.y, missile.target_x - missile.x, missile.target_y - missile.y);
+                    // The client's hit 53 (FUN_004d0eb0): up over cHitPar3 frames, then cHitPar1 bounces at cHitPar2 % each.
+                    const auto& [bounces, keep, frames] = missile_info.clt_hit_pars;
+                    if (missile_info.clt_hit == 53) boulder.motion.toss = { 0, std::max(frames, 1), 0, false, bounces, keep };
+                }
+                break;
             default: break;
         }
     }

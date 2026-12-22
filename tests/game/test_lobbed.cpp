@@ -1,8 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // test-links: game
 // What's thrown in an arc, with the game data: a throwing potion and a lobbed skill (Skills.txt lob) land where they're
-// aimed (FUN_0056ee90, drawn as FUN_004cdc30's) and not at their Range, and a
-// catapult's ball falls on its spot (FUN_004f01f0).
+// aimed (FUN_0056ee90, drawn as FUN_004cdc30's) and not at their Range, Molten Boulder comes up and bounces
+// (FUN_004d0eb0), a catapult's ball falls on its spot (FUN_004f01f0), Izual and the Maggot Queen go with their sights
+// (FUN_0046bc10, FUN_0046bb10).
 
 #include <ai.hpp>
 #include <ai/internal.hpp>
@@ -19,12 +20,14 @@
 #include <skills.hpp>
 #include <world.hpp>
 
+#include <algorithm>
 #include <cassert>
 #include <cstdint>
 #include <cstdio>
 #include <cstdlib>
 #include <exception>
 #include <filesystem>
+#include <tuple>
 #include <utility>
 
 using namespace d2d::game;
@@ -101,6 +104,21 @@ int main() try {
     fight.fire(*blast, 0, { .x = actor.player.x, .y = actor.player.y, .level = 1, .to_x = actor.player.x, .to_y = actor.player.y });
     assert(!fight.pending.empty() && fight.pending.back().dies - fight.pending.back().born == 40);
 
+    // Molten Boulder: the emerging one's end sends the rolling one, which bounces twice at half its speed each.
+    const auto* boulders = data->skills.get(skill_id(*data, "Molten Boulder"));
+    assert(boulders);
+    const auto& emerging = data->missiles.at("moltenboulderemerge");
+    fight.pending.clear();
+    auto& emerged = fight.launch(emerging, *boulders, 1, actor.player.x, actor.player.y, 3.f, 0, emerging.range, 0);
+    emerged.target_x = actor.player.x + 3.f; emerged.target_y = actor.player.y;
+    Missile ended = emerged;
+    fight.pending.clear();
+    fight.burst(ended, 200);
+    const auto rolling = std::ranges::find_if(fight.pending, [](const Missile& made) { return made.info->name == "moltenboulder"; });
+    assert(rolling != fight.pending.end());
+    assert((rolling->motion.toss == d2d::rules::Toss{ 0, 10, 0, false, 2, 50 }) && rolling->motion.ahead == 0);
+    assert(d2d::rules::motion_after(rolling->motion, 5).bounces == 2 && d2d::rules::motion_after(rolling->motion, 30).bounces == 0);
+
     // A catapult's ball: level with its spot across as it lands, from cltcalc1 (16) a frame up.
     const auto& cold_ball = data->missiles.at("catapult cold ball");
     for (const int side : { 0, 1, 2, 3 }) {
@@ -113,7 +131,20 @@ int main() try {
         assert(down.x == 0 && down.y == 0 && down.z == 0);
     }
 
-    std::printf("OK: thrown to land, and falling\n");
+    // The deaths: a sight on each, and its first frame's.
+    for (const auto& [bin_row, name, laid] : { std::tuple{ 0x100, "izual control", "izual mist loop" }, std::tuple{ 0x11c, "queendeathcenter", "queendeathglob" } }) {
+        Monster boss;
+        boss.type = int(data->mon_bin.at(std::size_t(bin_row)));
+        boss.unit.x = actor.player.x; boss.unit.y = actor.player.y;
+        boss.unit.dir = 6;                                   // up the screen, 32 of a missile's 64
+        fight.missiles.clear();
+        fight.quest_death(boss, 0);
+        const auto sight = std::ranges::find_if(fight.missiles, [&](const Missile& made) { return made.info->name == name; });
+        assert(sight != fight.missiles.end() && sight->visual_only && sight->dir == 32 && !sight->info->clt_rows.empty() && sight->info->clt_rows[0]->name == laid);
+    }
+    fight.missiles.clear();
+
+    std::printf("OK: thrown to land, bouncing, falling, dying\n");
     return 0;
 } catch (const std::exception& error) {
     std::fprintf(stderr, "test_lobbed: %s\n", error.what());

@@ -26,6 +26,7 @@
 #include <merc.hpp>
 #include <missile_hits.hpp>
 #include <monsters.hpp>
+#include <motion.hpp>
 #include <overlays.hpp>
 #include <points.hpp>
 #include <quests.hpp>
@@ -801,8 +802,12 @@ auto Fight::world(bool in_moor, std::uint32_t now_ms, float elapsed, const Crowd
                 // first stopping one playing on it (no do-9 row has a TravelSound); do 51's recycler blast at its birth
                 // (missiles_update); the Andariel control's columns (FUN_004d5310 -> FUN_004ce850 at age 0x13b), which
                 // d2d doesn't make.
-                // ponytail: moltenboulder's (do 47, FUN_004d5950) on each bounce, as its motion target (FUN_004da2f0's
-                // count from hit 53, FUN_004d0eb0) falls a ground hit: the motion record's throw and bounce aren't ported.
+                // Molten Boulder's (do 47, FUN_004d5950) as each bounce comes off its count (FUN_004da320).
+                if (const int age = int(now_ms - missile.born) / 40; missile.info->clt_do == 47 && missile.info->prog_sound > 0 && age > 0 && age != missile.prog_sound_phase
+                    && d2d::rules::motion_after(missile.motion, age).bounces < d2d::rules::motion_after(missile.motion, age - 1).bounces) {
+                    cues.cue_on(missile.sound ? unit_key(kSoundOnMissile, missile.sound) : 0, missile.info->prog_sound, now_ms, missile.x, missile.y);
+                    missile.prog_sound_phase = age;
+                }
                 if (missile.info->clt_do == 9) {
                     const int age = int(now_ms - missile.born) / 40;
                     if (missile.info->prog_sound > 0 && missile.clt_light_to > 0 && age == std::max(missile.info->clt_params[0], 1) - 2 && age != missile.prog_sound_phase) {
