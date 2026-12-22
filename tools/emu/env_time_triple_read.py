@@ -124,7 +124,8 @@ class World:
 def fixed_cases(machine):
     """The cases that pin each part of the reading."""
     rng = random.Random(20261219)
-    word = lambda: rng.randrange(1, 1 << 30)
+    def word():
+        return rng.randrange(1, 1 << 30)
     return [
         Case(machine, game=0x20010000, words=(word(), word(), word())),
         Case(machine, game=0, words=(word(), word(), word())),
