@@ -3243,6 +3243,7 @@ address	name	evidence
 0061a1b0	room_level_id	stdcall (room): 0 for null, else FUN_0066bab0 of room +0x10 (*(*(r + 0x58) + 0x1d0), the level id) (drops.md "A room's level id")
 0061ad30	room_area_cell	stack room1/x/y: FUN_0066ceb0 with ECX room1 +0x10, EDX x, stack y; propagates EAX (cited-core.md)
 0061b490	room_depth_visit	EDI room2, BL depth; FUN_0061b390([[room+0x58]+0x1b4]+0x478, room, depth+1) walks one deeper, then status byte +0x44 >= depth and counters +0xc (u16 per depth) clear from 0 to depth: callback table 0x744384[depth](room); counter +0xc+2*depth += 1 on every path; plain RET (drlg.md:1548; room-depth-visit.md)
+0061b4f0	room_status_recompute	EAX room: if byte[room+0x44] < 4 and word[room+status*2+0xc] != 0 returns; else finds lowest i in 0..3 with word[room+i*2+0xc] != 0 (or 4), calls FUN_0061b210(EAX=room, BL=i) and stores byte[room+0x44]=i (drlg.md)
 0061b530	call_61b4f0	FUN_0061b4f0(). Callers FUN_0061b6f0 and one more (unnamed-frontier.md)
 0061b540	call_61b4f0_b	The same seven bytes as FUN_0061b530: MOV EAX,ECX then JMP 0x0061b4f0, no frame at all, and the target takes no stack word (bare RET at 0x61b52c). Reached through the hook table slot 0x744398 and a computed call in d2d_room_tile_ref_dec (unnamed-frontier.md)
 0061b640	room_tile_ref_inc_if_zero	(rooms, level, …, room): the room entry (FUN_00642bb0, FUN_00642c30; a room from another level counts as none); an entry with count +0xe 0 gets FUN_0061b490. Only caller FUN_0061a070 (unnamed-frontier.md)
