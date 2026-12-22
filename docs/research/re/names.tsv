@@ -2048,6 +2048,7 @@ address	name	evidence
 0051e270	slot_string_pair_check	argument-free: selector FUN_00523ab0 (key 0 -> [0x882744], else [0x88274c]) gives two registered strings; real strlen must give 0x10 (hex fill FUN_0051ddd0 over locals -0x14/-0x18/-0x1c, its dword becomes the result) or 0x1a (residue decode FUN_00522ae0, sets one) else fail with zero; expansion test FUN_0051bec0 between halves gates the second string, zero ending the run with the first half's carry; bookends FUN_005234d0/FUN_005239c0 (slot-string-pair-check.md); tools/emu/slot_string_pair_check.py
 0051e370	bnftp_store_patch_name	EnterCriticalSection on 0x881f64, storm_mem_copy(0x881d60, ECX, EDX), DAT_00881c50 = 0, LeaveCriticalSection, answers 1 (bnftp-store-patch-name.md)
 0051e3b0	bounded_string_store	PUSH 0x104, PUSH ECX, PUSH 0x881e60, CALL FUN_004135d0 (dst 0x881e60, src ECX, size 0x104, RET 0xc at 0x4135f5), then MOV EAX,1 and RET; callers FUN_00521220 at 0x521291 and a site in FUN_00520e50 (src-bounded-string-store.md)
+0051e440	bnclient_write_cached_file	79 bytes, custom(ECX=path, EDI=filetime, stack0=data, stack1=len, ret 8): creates file (FUN_00406960), if !=-1 writes buffer (FUN_004069d0), calls SetFileTime(h, ft, ft, ft), closes handle (FUN_004069a0); oracle bnclient_write_cached_file.py
 0051e5d0	bnftp_cancel	API +0x70: DAT_00881c54 = 1
 0051e5e0	bnftp_busy	DAT_00881d5c > 0 (download threads)
 0051e5f0	bnftp_recv_all	ws2 ordinal 16 (recv) until EDI bytes
