@@ -1689,6 +1689,7 @@ address	name	evidence
 004f89f0	tile_blit_clip_lit	As tile_blit_clip through tile_blit_iso_lit. Only caller FUN_004f8b80 (unnamed-frontier.md)
 004f8de0	view_box_state_commit	ECX, EDX, two stack words (ret 8): the four stored at 0x7d5448..0x7d5454; when EDX differs from 0x7d557c it is stored there and view_step_fill runs, when 0x7c8cc4 differs from 0x72dbfc view_box_set(EDX, word 1) runs; verified view_box_state_commit.py (unnamed-frontier.md)
 004f8fc0	set_7d55d8	DAT_007d55d8 = the value; 1. Only caller the app start FUN_0044b8a0 (unnamed-frontier.md)
+004f9050	renderer_cutscene_mode_forward	Clears DAT_007d55b8 (the cutscene mode word renderer_mode_apply stores) and tail-jumps to renderer_cutscene_mode 0x4f5d60; d2d_cinematic_play calls it with video on. Verified tools/emu/renderer_cutscene_mode_forward.py (renderer-cutscene-mode-forward.md)
 004f9060	renderer_mode_apply	DAT_007d55b8 = mode; mode 1: spritecache_reset(mode) then pass (0, 0x800000, 0x7d000, 0); FUN_004f6080(mode) for the mode value (renderer-mode-apply.md)
 004f9130	renderer_slot_d4	The renderer's slot +0xd4. Only caller FUN_0044f360 (unnamed-frontier.md)
 004f9140	set_7d55b0	DAT_007d55b0 = the value; 1. 4 callers, among them FUN_0043b080 (unnamed-frontier.md)
