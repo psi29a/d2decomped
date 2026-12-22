@@ -1567,6 +1567,7 @@ address	name	evidence
 004eda80	skill_attack_rating	(player, hand): the hand's skill -> SkillDesc descatt (+0x14) handler in table 0x72d7f8, returns its first rating; 0 if none
 004efc20	row_23c_field_332	Check signed index and read offset 332 at stride 572 or return zero (source-leaf-routines.md)
 004efc50	missile_row_150	Fastcall index: the Missiles.txt row's +0x150 (0x23c bytes a row), the unchecked row for an index out of range. Callers d2d_rules_find_potion, d2d_skills_calc_operand and one more (unnamed-frontier.md)
+004f2160	skill_charge_consume_scale	76 bytes, __thiscall(ECX=unit, stack0=unused): gets ctx via FUN_00620250 and checks FUN_004648f0 (0 on fail); decrements FUN_006444a0(ctx) and if >0 calls FUN_00644560 and FUN_004c76d0(unit,0x64); returns 1; oracle skill_charge_consume_scale.py
 004f4110	row_23c_field_348	Check signed index and read offset 348 at stride 572 or return zero (source-leaf-routines.md)
 004f4f40	monster_skill_sound	Disasm 0x4f4f40..0x4f4fd1 + jump table 0x4f4fd4; tools/emu/monster_skill_sound.py
 004f21b0	skill_charge_missile_pick	ECX unit, EDX the Skills row index: cltmissilea/b/c (row +0xea/+0xec/+0xee) picked by the charge count of the row's aurastate (+0x80) and aurastat1 (+0x54), else cltmissilea; -1 with no row (skill-functions.md). Called by d2d_client_skill_missile_short (004e3720) and the client skill entries near 0x4efcf0..0x4f4d90
