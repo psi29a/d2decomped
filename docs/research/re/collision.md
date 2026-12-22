@@ -3575,7 +3575,7 @@ is null.
   unit (mouse `+4`, type 0) with no confirmed target (`0x4648f0`): mode 2
   or 6 calls `FUN_00461840` with x (`+0xc`, ECX), y (`+0x10`, EAX) and stack
   1; mode 3 calls it with stack 3; other modes do nothing. Caller:
-  `0x462b40`.
+  `0x462b40` (oracle `tools/emu/held_walk_resend.py`).
 - `FUN_00463810` (fastcall ECX unit): for a monster (type 1) with unit data,
   returns the data field at `+0x2c` (a name pointer); else null. Caller
   `0x464a60`.

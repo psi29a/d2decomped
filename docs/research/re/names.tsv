@@ -698,7 +698,7 @@ address	name	evidence
 00461b40	click_skill_walk_in_range	EAX id, ECX type, EDX click record: shift or in range casts (FUN_00461700(1)), else queues 6 / 0xd and walks to distance - range; asserts 0x52f, 0x530, 0x548, 0x549 (unit-player-trace.md)
 00461d60	pending_interact_is	stack type, id, RET 8: 1 when the local player's pending action is 0x13 on that type and id (unit-player-trace.md)
 00461dc0	click_unit_interact	EAX click record, stack type, id, RET 8: per target type reach, line, held and timer gates, then send 0x13 or walk and queue it (unit-player-trace.md)
-00462370	held_walk_resend	ESI click record: a player in mode 2 / 6 walks (1), mode 3 runs (3) to the spot through FUN_00461840 (unit-player-trace.md)
+00462370	held_walk_resend	ESI click record, plain RET: the unit at +4 must exist, carry type 0 and have no confirmed target (unit_target_checked, FUN_004648f0); then mode +0x10 of 2 or 6 walks with the action 1, mode 3 runs with the action 3 through FUN_00461840 (x +0xc in ECX, y +0x10 in EAX, the action as one stack word), and any other mode sends nothing with EAX keeping mode - 6. The oracle hooks both helpers (held_walk_resend.py) (unit-player-trace.md)
 00462560	skill_row_byte5_bit0	EAX skill node: Skills row byte +5 bit 0 as 0/1; 0 for a null node; no null-row check (unit-player-trace.md)
 00462920	click_frame_latch_clear	no args: 0x7a5264 = 0, the word FUN_00462d00 sets once per frame (unit-player-trace.md)
 00463260	client_run_stamina_stop	EAX unit, from FUN_00463390 in mode 3: the local player at stat 10 (stamina) 0 re-walks to its target or spot in walk mode (collision.md "The client's command switch")
