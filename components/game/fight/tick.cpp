@@ -785,6 +785,7 @@ auto Fight::world(bool in_moor, std::uint32_t now_ms, float elapsed, const Crowd
                 rebind_pet_foes(std::span(foes).subspan(side.pets, side.pets_end - side.pets), actor->pets);
                 player_shots(now_ms);
                 hurricane_debris(now_ms);                    // the client player tick's state funcs (FUN_004c72f0)
+                sanctuary_gleams(now_ms);
             }
             missile_tick(now_ms);
             // The merc's arrows strike the first live monster they reach.

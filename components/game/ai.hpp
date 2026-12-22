@@ -237,6 +237,8 @@ d2d::rules::MonStats monster_shot_stats(const GameData::MissileInfo& info, d2d::
 // `info` from (x, y) cells along (dx, dy), as `from`'s (its owner, level, monster level), with its own row's
 // blow.
 Missile missile_from(const Missile& from, const GameData::MissileInfo& info, float x, float y, float dx, float dy, std::uint32_t now_ms);
+// A do 31 maker's way (its data +0x28 / +0x2c): across the line it's sent on; the subtile it starts in.
+void maker_way(Missile& maker);
 // What a Meteor-like centre's client do 9 and hit 18 take from the skill that made it (`calc1` its calc1 at `lvl`).
 void meteor_centre(Missile& centre, const d2d::rules::Skill& skill, int calc1, int lvl);
 

@@ -15,6 +15,7 @@
 #include <d2s_items.hpp>
 #include <item_gen.hpp>
 #include <level_ids.hpp>
+#include <missiles.hpp>
 #include <mon_equip.hpp>
 #include <monsters.hpp>
 #include <pets.hpp>
@@ -90,6 +91,7 @@ auto Fight::cast_summon(int skill, float target_x, float target_y, std::uint32_t
         pay(*skill_row, lvl);
         actor->swing_skill = skill;
         actor->cast_x = target_x; actor->cast_y = target_y;
+        if (corpse >= 0) revive_sight(*skill_row, lvl, monsters[std::size_t(corpse)], now_ms);
         actor->cast_item = item;
         actor->attack_mon = actor->attack_player = -1;
         turn_toward(target_x, target_y);
@@ -762,10 +764,11 @@ auto Fight::trap_fire_at(Pet& pet, float at_x, float at_y, std::uint32_t now_ms)
         for (int j = 0; j < count; ++j) {
             const float aim_x = dx, aim_y = dy;
             Missile x{ &missile_info, monster.unit.x, monster.unit.y, aim_x / dist * speed, aim_y / dist * speed, missile_facing(monster.unit.x, monster.unit.y, aim_x, aim_y), now_ms,
-                       now_ms + std::uint32_t(std::max(missile_info.range, 1)) * 40, {} };
+                       now_ms + std::uint32_t(std::max(d2d::rules::missile_range(missile_info.range, missile_info.lev_range, pet.shot_level), 1)) * 40, {} };
             x.friendly = true; x.caster = actor->id; x.level = pet.shot_level; x.pet = monster.id;
             x.skill = owner != game_data->skills.by_name.end() ? owner->second : skill->id;
             x.aim_at = { at_x, at_y };
+            maker_way(x);                                            // Wake of Fire's
             if (bolts) x.bolt = j;
             seed_made(x);
             missiles.push_back(std::move(x));

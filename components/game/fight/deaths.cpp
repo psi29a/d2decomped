@@ -98,6 +98,7 @@ auto Fight::dragon_tail(const d2d::rules::Skill& skill, const UnitState& centre,
         const int fire_pierce = pierce()[0];
         const int center_x = centre.x.subtile(), center_y = centre.y.subtile();
         const float origin_x = centre.x, origin_y = centre.y;
+        lay_sight(skill.clt_missile_abc[0], lvl, centre.x, centre.y, now_ms);   // the client's do 7 (FUN_004f2720): dragontail missile on it
         for (std::size_t i = 0; i < monsters.size(); ++i) {
             if (!d2d::rules::area_reach(monsters[i].unit.x.subtile() - center_x, monsters[i].unit.y.subtile() - center_y, radius)
                 || !filter_takes(0x8583u, monsters[i], origin_x, origin_y, monsters[i].align == 2)) continue;
@@ -357,6 +358,25 @@ auto Fight::quest_death(Monster& boss, std::uint32_t now_ms) -> void {
             death.level = 1;
             death.seed = d2d::rules::Rng{ spawning.game.next() };     // FUN_0059fa30: a server missile's step
             missiles.push_back(std::move(death));
+        }
+        // Sights the hook makes on the dying unit at level 1 (FUN_004cd540): Blood Raven's (class 0x10b, FUN_0046b680:
+        // her bolts' control, its first due in 50 frames, a smoke and a spirit), Duriel's (0xd3, FUN_0046bb90: the
+        // cave-in) and the rest of Mephisto's (FUN_0046b9a0: the hole, and the blasts over his body).
+        // ponytail: client hit 34 (0x4ccca0) hides Mephisto's corpse as mephistodonotdraw ends; d2d still draws it.
+        struct Sight { int bin_row; const char* name; int count; };
+        static constexpr std::array<Sight, 6> kSights{ { { 0x10b, "brdeathcontrol", 50 }, { 0x10b, "brdeathspirits1", 0 }, { 0x10b, "brdeathsmokes1", 0 },
+                                                         { 0xd3, "durieldeathcontrol", 0 }, { 0xf2, "mephistoholedelay", 0 }, { 0xf2, "mephistodonotdraw", 0 } } };
+        for (const auto& sight : kSights) {
+            const auto found = game_data->missiles.find(sight.name);
+            if (boss.type != row(sight.bin_row) || found == game_data->missiles.end()) continue;
+            auto& made = missiles.emplace_back();
+            made.info = &found->second;
+            made.x = boss.unit.x; made.y = boss.unit.y;
+            made.born = now_ms; made.dies = now_ms + std::uint32_t(std::max(found->second.range, 1)) * 40;
+            made.visual_only = true;
+            made.owner = boss.id;
+            made.level = 1;
+            made.clt_count[0] = sight.count;
         }
         const auto subtile = [](float value) { return int(std::floor(value * 5)); };
         // The Countess (class 0x2d, corruptrogue3): the hook's case 0x2d (FUN_0046b710) at her treasure chest

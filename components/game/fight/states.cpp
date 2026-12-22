@@ -567,7 +567,10 @@ auto Fight::buff_tick(std::uint32_t now_ms) -> void {
                 const auto spot = d2d::rules::armageddon_spot(actor->seed, actor->armageddon_word, radius, from_x, from_y, [&](int spot_x, int spot_y) {
                     return !d2d::rules::sight_blocked(from_x, from_y, 0, spot_x, spot_y, 0, wall) && !level->blocked((float(spot_x) + 0.5f) / 5, (float(spot_y) + 0.5f) / 5, 0x01);
                 });
-                if (spot) launch(found->second, *skill, armageddon->level, (float(spot->first) + 0.5f) / 5, (float(spot->second) + 0.5f) / 5, 0, 0, found->second.range, now_ms);
+                if (spot) {
+                    launch(found->second, *skill, armageddon->level, (float(spot->first) + 0.5f) / 5, (float(spot->second) + 0.5f) / 5, 0, 0, found->second.range, now_ms);
+                    falling_rock(*skill, armageddon->level, (float(spot->first) + 0.5f) / 5, (float(spot->second) + 0.5f) / 5, now_ms);
+                }
             }
         }
         if (const auto* state = state_of("hurricane"); state && now_ms >= actor->hurricane_next) {
@@ -902,6 +905,7 @@ auto Fight::prg(const d2d::rules::Skill& skill, ServerDoFunction func, int count
             if (damage.etype >= 0 && damage.etype <= 4 && damage.ehi > 0)
                 roll.element = d2d::rules::aura_element_roll(damage.elo, damage.ehi, seed);
             if (area_radius <= 0) return;
+            release_sights(skill, lvl, area_radius, target_x, target_y, now_ms);
             const std::array<int, 4> pierce{ int(actor->psum[d2d::d2s::kPassiveFirePierce]), int(actor->psum[d2d::d2s::kPassiveLightningPierce]), int(actor->psum[d2d::d2s::kPassiveColdPierce]), int(actor->psum[d2d::d2s::kPassivePoisonPierce]) };
             const int center_x = int(std::floor(target_x * 5)), center_y = int(std::floor(target_y * 5));
             for (std::size_t i = 0; i < monsters.size(); ++i)
@@ -960,6 +964,9 @@ auto Fight::prg(const d2d::rules::Skill& skill, ServerDoFunction func, int count
         // FUN_005d4680 lays 143's a wobbling route (rules::wobble_route) on the
         // missile's seed (unit +0x20: Missile::seed, which launch takes off the game seed).
         if (!missile_info) return;
+        // The client's own releases send the same: 36's ring (prg 10, FUN_004f2e90 -> FUN_004c70d0), 37's (prg 11,
+        // FUN_004f2f20 -> FUN_004f2b20, the callback FUN_004f2ac0), 143's (prg 83, FUN_004f2fe0 -> FUN_004f2dd0, the
+        // route FUN_004f2be0), 40's (prg 14, FUN_004f33b0), 41's (prg 15, FUN_004f3430 -> FUN_004f3290) and 39's (prg 9).
         if (func == ServerDoFunction::kReleaseAtTarget) { launch(*missile_info, skill, lvl, target_x, target_y, 0, 0, missile_info->range, now_ms); return; }
         if (func == ServerDoFunction::kReleaseSpread) {
             // FUN_005d5080 steps the caster's seed (EDX, 0x5d508a) and draws on {that low, 666} (0x5d50ae).

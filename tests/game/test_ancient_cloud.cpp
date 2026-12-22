@@ -79,23 +79,29 @@ int main() try {
     d2d::rules::Rng ancient_seed{ second_step };
     const int second_off_x = int(ancient_seed.next() % 20) - 10;
     assert(pair.size() == 3 && pair[2].aim_at && std::abs(pair[2].aim_at->first - pair[2].x - float(second_off_x) / 5) < 1e-4f);
-    // A child copied whole from its maker (do 31's trail: Baal's cold missiles) is a new client unit: it takes
-    // its own seed as made, the room's next step, not its maker's.
+    // A maker's trail (do 31, FUN_005b01f0: Baal's cold missiles) on a new subtile: two, its way and the other. Each is
+    // a new client unit: it takes its own seed as made, the room's next step, not its maker's.
     Level trail_level = std::move(shared);
     trail_level.client_rooms.clear();
     trail_level.client_room_starts.clear();
     GameData::MissileInfo maker_row, trail_row;
     maker_row.srv_do = 31;
+    trail_row.vel = 8;
     Missile maker;
     maker.info = &maker_row;
     maker.sub = &trail_row;
     maker.x = maker.y = 4.1f;
+    maker.velocity_x = 6;
+    maker.aim_at = { 7.1f, 4.1f };
+    maker.way_x = 0; maker.way_y = 15;                                   // across the line it was sent on
     maker.born = 0; maker.dies = 100000;
     std::vector<Missile> trailing;
     trailing.push_back(std::move(maker));
     missiles_update(trail_level, trailing, foes, rng, 40, [](float, float) { return std::vector<std::array<int, 4>>{}; },
                     [](Missile&) { return false; }, [](int) { return true; }, [](Missile&) {});
-    assert(trailing.size() == 2 && trailing[1].info == &trail_row);
+    assert(trailing.size() == 3 && trailing[1].info == &trail_row && trailing[2].info == &trail_row);
+    assert(trailing[1].velocity_y > 0 && trailing[2].velocity_y < 0 && std::abs(trailing[1].velocity_x) < trailing[1].velocity_y / 10);
+    trailing[0].velocity_x = 0;                                          // it lays no more
     missiles_update(trail_level, trailing, foes, rng, 40, [](float, float) { return std::vector<std::array<int, 4>>{}; },
                     [](Missile&) { return false; }, [](int) { return true; }, [](Missile&) {});
     d2d::rules::Rng trail_stream{ 77 };

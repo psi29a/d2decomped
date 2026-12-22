@@ -593,6 +593,19 @@ struct Fight {
     // Impact and the class cry.
     void play_player_hit(std::uint32_t now_ms);
     void do_sounds(std::uint32_t now_ms);           // the skill's do: its dosound, and tgtsound on its target
+    // What only a client shows of a cast (client_casts.cpp): its cltstfunc's and cltdofunc's own missiles.
+    Missile* lay_sight(const std::string& name, int lvl, float x, float y, std::uint32_t now_ms);
+    static void send_sight(Missile& made, int off_x, int off_y);
+    void start_sights(const d2d::rules::Skill& skill, int lvl, float x, float y, float to_x, float to_y, std::uint32_t now_ms);
+    void revive_sight(const d2d::rules::Skill& skill, int lvl, const Monster& corpse, std::uint32_t now_ms);
+    void scatter_gore(const std::string& name, int lvl, float& x, float& y, int spread, int count, d2d::rules::Rng& seed, std::uint32_t now_ms);
+    void corpse_sights(const d2d::rules::Skill& skill, int lvl, const Monster& corpse, d2d::rules::Rng& seed, std::uint32_t now_ms);
+    void ring_sight(const d2d::rules::Skill& skill, int lvl, int range, float to_x, float to_y, std::uint32_t now_ms);
+    void blood_sight(const d2d::rules::Skill& skill, int lvl, const UnitState& unit, int kinds, d2d::rules::Rng& seed, std::uint32_t now_ms);
+    void do_sights(const d2d::rules::Skill& skill, std::uint32_t now_ms);
+    void sanctuary_gleams(std::uint32_t now_ms);
+    void falling_rock(const d2d::rules::Skill& skill, int lvl, float x, float y, std::uint32_t now_ms);
+    void release_sights(const d2d::rules::Skill& skill, int lvl, int radius, float x, float y, std::uint32_t now_ms);
     [[nodiscard]] bool dead() const;
     // State 0x36 (uninterruptable, FUN_005544b0) on the player: a Whirlwind,
     // Leap or Leap Attack under way (their starts set it, their ends clear it).

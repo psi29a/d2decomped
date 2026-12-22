@@ -69,6 +69,22 @@ namespace d2d::game {
 
 namespace {
 
+// The rows a missile's client function takes by number, not by a column of its own: hit 3's debris
+// (CltHitSubMissile2..3, FUN_004cc790), hit 19's impacts (CltHitSubMissile1..2, 0x4cfc80), hit 31's melt by its own
+// row (FUN_004d14a0: 0x158 from 0x110, else 0x159) and do 36's fall (FUN_004d7400: 0x2a, 0x16c).
+template <class IdOf>
+std::vector<int> client_rows(const GameData::MissileInfo& info, IdOf&& id_of) {
+    if (info.clt_do == 36) return { 0x2a, 0x16c };
+    if (info.clt_hit == 31) return { info.id == 0x110 ? 0x158 : 0x159 };
+    if (info.clt_hit != 3 && info.clt_hit != 19) return {};
+    const std::size_t from = info.clt_hit == 3 ? 1 : 0;
+    const int first = id_of(info.clt_hit_sub_names[from]), last = id_of(info.clt_hit_sub_names[from + 1]);
+    std::vector<int> rows;
+    if (first >= 0) rows.push_back(first);
+    for (int row = first + 1; first >= 0 && row <= last; ++row) rows.push_back(row);
+    return rows;
+}
+
 // A calc column read as the number it is (every 1.14d row of misc's len, calc1..3 and spelldesccalc is one):
 // the one constant game.exe folds it to (FUN_006c1ae0), as read from a .bin's bytes (txtbin) or the text.
 int calc_number(std::string_view text) {
@@ -366,21 +382,20 @@ void load_monsters(GameData& game_data, const d2d::mpq::Stack& mpqs) {
             for (std::size_t row_index = 0; row_index < missiles_table.size(); ++row_index)
                 if (num(missiles_table.get(row_index, "Id")) == id) game_data.thrown[code] = std::string(missiles_table.get(row_index, "Missile"));
     }
-    // and the rows those spawn (SubMissile1, HitSubMissile1: Fire Wall's
-    // flames, Meteor's fire, Blizzard's shards), to a fixed point.
-    for (bool more = true; more;) {
-        more = false;
-        for (std::size_t row_index = 0; row_index < missiles_table.size(); ++row_index)
-            if (skill_missiles.contains(std::string(missiles_table.get(row_index, "Missile"))))
-                for (const char* column : { "SubMissile1", "SubMissile2", "HitSubMissile1" })
-                    if (const std::string name(missiles_table.get(row_index, column)); !name.empty()) more |= skill_missiles.emplace(name).second;
-    }
-    // A second pass loads the ExplosionMissile rows the first pass's name
-    // (Missiles.txt +0x16: fireexplode after a fire bolt) and their
-    // CltSubMissile1 / 2 (+0x1e: lightninghit, client do 8's trail; +0x20: client do 26's rocks)
-    // and CltHitSubMissile1 / 2 (Glacial Spike's impact).
-    // With the rows by Id between CltSubMissile1 and 2 (client do 13 picks one: blizzard1..4).
-    std::unordered_set<std::string> explosions;
+    // A monster's own (its pass took MissA1, MissA2 and MissS1), a chest trap's, a unique's mods', a shattered death's
+    // ice (FUN_004afc10), and the rows game.exe makes by number: the rogue merc's arrow, the Den's light beams, the
+    // Cairn Stones' dip (0x46aee0), the compelling orb's break (FUN_005dfee0), the deaths' (the questcomplete hook
+    // 0x4ad2f0 and its makers; FUN_0058c8d0 an Ancient's) and a curse's centre (FUN_004f3530).
+    for (const auto& type_info : monsters.types)
+        for (const auto* fired : { &type_info.miss_a1, &type_info.miss_a2 }) skill_missiles.emplace(*fired);
+    for (const auto name : d2d::rules::kTrapMissile) skill_missiles.emplace(name);
+    for (const auto name : d2d::rules::kBossMissile) skill_missiles.emplace(name);
+    for (const auto name : d2d::rules::kShatterRows) skill_missiles.emplace(name);
+    for (const char* name : { "arrow", "denofevillight", "cairnstones", "orbmist", "radamentdeath", "radamenthandofgod", "mephistodeathcontrol", "mephistofirewallmaker",
+                              "mephistoholedelay", "mephistodonotdraw", "ancient death center", "ancient death cloud", "towermist", "towerchestspawner",
+                              "brdeathcontrol", "brdeathspirits1", "brdeathsmokes1", "durieldeathcontrol", "cursecenter" })
+        skill_missiles.emplace(name);
+    skill_missiles.erase("");
     std::map<int, std::string> missile_names;           // Id -> Missile
     std::unordered_map<std::string, int> missile_ids;
     for (std::size_t row_index = 0; row_index < missiles_table.size(); ++row_index) {
@@ -390,30 +405,31 @@ void load_monsters(GameData& game_data, const d2d::mpq::Stack& mpqs) {
         missile_ids.emplace(name, id);
     }
     const auto id_of = [&](const std::string& name) { const auto found = missile_ids.find(name); return found == missile_ids.end() ? -1 : found->second; };
-    for (int pass = 0; pass < 2; ++pass)
+    // and the rows those name in turn, to a fixed point: every sub, hit and explosion column, the server's and the
+    // client's, and the ones a client function takes by number (client do 13's between CltSubMissile1 and 2: blizzard1..4;
+    // client_rows).
+    for (bool more = true; more;) {
+        more = false;
+        for (std::size_t row_index = 0; row_index < missiles_table.size(); ++row_index) {
+            if (!skill_missiles.contains(std::string(missiles_table.get(row_index, "Missile")))) continue;
+            const auto cell = [&](const char* column) { return std::string(missiles_table.get(row_index, column)); };
+            for (const char* column : { "ExplosionMissile", "SubMissile1", "SubMissile2", "SubMissile3", "HitSubMissile1", "HitSubMissile2", "HitSubMissile3", "HitSubMissile4",
+                                        "CltSubMissile1", "CltSubMissile2", "CltSubMissile3", "CltHitSubMissile1", "CltHitSubMissile2", "CltHitSubMissile3", "CltHitSubMissile4" })
+                if (const auto name = cell(column); !name.empty()) more |= skill_missiles.emplace(name).second;
+            GameData::MissileInfo by_number;
+            by_number.id = num(cell("Id")); by_number.clt_do = num(cell("pCltDoFunc")); by_number.clt_hit = num(cell("pCltHitFunc"));
+            for (std::size_t slot = 0; slot < by_number.clt_hit_sub_names.size(); ++slot) by_number.clt_hit_sub_names[slot] = cell(("CltHitSubMissile" + std::to_string(slot + 1)).c_str());
+            auto numbered = client_rows(by_number, id_of);
+            if (const int from = id_of(cell("CltSubMissile1")); from >= 0)
+                for (int number = from; number <= id_of(cell("CltSubMissile2")); ++number) numbered.push_back(number);
+            for (const int number : numbered)
+                if (const auto found = missile_names.find(number); found != missile_names.end()) more |= skill_missiles.emplace(found->second).second;
+        }
+    }
     for (std::size_t row_index = 0; row_index < missiles_table.size(); ++row_index) {
         auto number = [&](const std::string& column) { return num(missiles_table.get(row_index, column)); };
         const std::string name(missiles_table.get(row_index, "Missile"));
-        bool used = name == "arrow" || name == "denofevillight" || skill_missiles.contains(name)    // the rogue merc's, the Den's light beams, skills',
-                 || name == "cairnstones"                                                    // the Cairn Stones' dip frames (0x46aee0)
-                 || name == "orbmist"                                                        // the compelling orb's break (FUN_005dfee0, row 0x170)
-                 || name == "radamentdeath" || name == "radamenthandofgod"                  // Radament's death (FUN_0056ede0) and its client do 32's (row 0x15c)
-                 || name == "mephistodeathcontrol" || name == "mephistofirewallmaker"       // Mephisto's death (FUN_005dfdb0), its maker's fire (do 27)
-                 || name == "ancient death center" || name == "ancient death cloud"           // an Ancient's death (FUN_0058c8d0) and its trail
-                 || std::ranges::contains(d2d::rules::kTrapMissile, std::string_view(name))    // chest traps
-                 || std::ranges::contains(d2d::rules::kBossMissile, std::string_view(name))    // a unique's mods
-                 || std::ranges::contains(d2d::rules::kShatterRows, std::string_view(name));   // a shattered death's ice (FUN_004afc10)
-        for (const auto& type_info : monsters.types) used = used || type_info.miss_a1 == name || type_info.miss_a2 == name || type_info.miss_s1 == name;
-        if (pass == 1) used = explosions.contains(name) && !game_data.missiles.contains(name);
-        if (!used) continue;
-        if (pass == 0)
-            for (const char* column : { "ExplosionMissile", "CltSubMissile1", "CltSubMissile2", "CltHitSubMissile1", "CltHitSubMissile2" })
-                if (const std::string named(missiles_table.get(row_index, column)); !named.empty()) explosions.insert(named);
-        if (pass == 0)
-            if (const int from = id_of(std::string(missiles_table.get(row_index, "CltSubMissile1"))); from >= 0) {
-                const int last = id_of(std::string(missiles_table.get(row_index, "CltSubMissile2")));
-                for (auto by_id = missile_names.lower_bound(from); by_id != missile_names.end() && by_id->first <= last; ++by_id) explosions.insert(by_id->second);
-            }
+        if (!skill_missiles.contains(name)) continue;
         GameData::MissileInfo missile_info;
         missile_info.name = name;
         missile_info.id = number("Id");
@@ -437,7 +453,8 @@ void load_monsters(GameData& game_data, const d2d::mpq::Stack& mpqs) {
         missile_info.missile_skill = number("MissileSkill") == 1;
         missile_info.sub = missiles_table.get(row_index, "SubMissile1"); missile_info.sub2 = missiles_table.get(row_index, "SubMissile2"); missile_info.hit_sub = missiles_table.get(row_index, "HitSubMissile1");
         missile_info.clt_sub = missiles_table.get(row_index, "CltSubMissile1"); missile_info.init_steps = number("InitSteps");
-        missile_info.clt_sub2 = missiles_table.get(row_index, "CltSubMissile2");
+        missile_info.clt_sub2 = missiles_table.get(row_index, "CltSubMissile2"); missile_info.clt_sub3 = missiles_table.get(row_index, "CltSubMissile3");
+        missile_info.rand_start = number("RandStart");
         missile_info.clt_hit = number("pCltHitFunc");
         for (std::size_t slot = 0; slot < missile_info.clt_hit_sub_names.size(); ++slot)
             missile_info.clt_hit_sub_names[slot] = missiles_table.get(row_index, "CltHitSubMissile" + std::to_string(slot + 1));
@@ -467,6 +484,7 @@ void load_monsters(GameData& game_data, const d2d::mpq::Stack& mpqs) {
         for (auto [wanted, into] : { std::pair{ &missile_info.explosion_name, &missile_info.explosion }, std::pair{ &missile_info.sub, &missile_info.subs[0] },
                                   std::pair{ &missile_info.sub2, &missile_info.subs[1] }, std::pair{ &missile_info.hit_sub, &missile_info.hit_sub_info },
                                   std::pair{ &missile_info.clt_sub, &missile_info.clt_sub_info }, std::pair{ &missile_info.clt_sub2, &missile_info.clt_sub2_info },
+                                  std::pair{ &missile_info.clt_sub3, &missile_info.clt_sub3_info },
                                   std::pair{ &missile_info.clt_hit_sub_names[0], &missile_info.clt_hit_subs[0] },
                                   std::pair{ &missile_info.clt_hit_sub_names[1], &missile_info.clt_hit_subs[1] },
                                   std::pair{ &missile_info.clt_hit_sub_names[2], &missile_info.clt_hit_subs[2] },
@@ -480,6 +498,8 @@ void load_monsters(GameData& game_data, const d2d::mpq::Stack& mpqs) {
             const auto found = loaded_by_id.find(row_id);
             missile_info.clt_sub_rows.push_back(found == loaded_by_id.end() ? nullptr : found->second);
         }
+        for (const int row_id : client_rows(missile_info, id_of))
+            if (const auto found = loaded_by_id.find(row_id); found != loaded_by_id.end()) missile_info.clt_rows.push_back(found->second);
     }
     // SuperUniques.txt: name (string key), Class, minions. Replaceable and
     // EClass are never read by game.exe (docs/research/re/superuniques.md).

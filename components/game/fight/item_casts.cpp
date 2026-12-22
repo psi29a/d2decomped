@@ -45,7 +45,7 @@ using d2d::rules::ServerDoFunction;
 // ItemEffect over 1 with the flag; a srvmissile goes too, aimed through the target with the flag. Nothing is paid
 // and no delay starts. ItemEffect 36 (FUN_005d4db0, Nova and Frost Nova) is the ring of srvmissilea (FUN_0056d400)
 // centred on the target, the caster its owner (EDX at 0x5d4e53, the target the first stack word), none without
-// one; 151 (FUN_005ca260, Chain Lightning) is do 26's bolt at the target (dx, dy = target - caster where do 26
+// one; 151 (FUN_005ca260, the client's own do 96 FUN_004e37c0, Chain Lightning) is do 26's bolt at the target (dx, dy = target - caster where do 26
 // passes 0, 0). With flag 0 (a cast when struck, or by the struck unit) the do is srvdofunc's, so a Nova is the
 // caster's own.
 // ItemTarget 2's point test is FUN_0064d870 with the caster's pattern (FUN_00649180) and its path's mask

@@ -1,0 +1,134 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// test-links: game
+// A player's casts lay what only a client shows (components/game/fight/client_casts.cpp), on the real tables: a curse's
+// ring and Mind Blast's from their do, the necromancer's flashes from their start, Sanctuary's gleams each frame. What
+// each lays where is test_client_missiles', against game.exe.
+
+#include <ai/units.hpp>
+#include <character.hpp>
+#include <character_store.hpp>
+#include <fight.hpp>
+#include <gamedata.hpp>
+#include <gamedata_load.hpp>
+#include <level.hpp>
+#include <level_ids.hpp>
+#include <rules.hpp>
+#include <spawning.hpp>
+#include <world.hpp>
+
+#include <algorithm>
+#include <cassert>
+#include <cmath>
+#include <cstddef>
+#include <cstdint>
+#include <cstdio>
+#include <cstdlib>
+#include <exception>
+#include <filesystem>
+#include <tuple>
+#include <vector>
+
+using namespace d2d::game;
+
+namespace {
+
+constexpr std::uint32_t kFrame = 40;
+
+}  // namespace
+
+int main() try {
+    const char* mpqs = std::getenv("D2_MPQ_DIR");
+    if (!mpqs || !fs::exists(fs::path(mpqs) / "d2data.mpq")) { std::puts("SKIP: set D2_MPQ_DIR"); return D2D_TEST_SKIPPED; }
+    const char* patch = std::getenv("D2_PATCH_INSTALLER");
+    auto data = load_game_data(mpqs, patch ? fs::path(patch) : fs::path{}, 0x1234);
+    assert(data);
+    if (!data->patched) { std::puts("SKIP: needs the 1.14d data (D2_PATCH_INSTALLER)"); return D2D_TEST_SKIPPED; }
+    d2d::rules::Rng rng(7);
+    constexpr int kSorceress = 1;
+    const auto made = new_character(*data, kSorceress, "Headless", false, true, rng);
+    Character character;
+    character.character_class = kSorceress;
+    character.name = "Headless";
+    character.header = made.header;
+    character.stats = made.stats;
+    character.items = made.items;
+    character.panel = panel_stats(*data, character.header, character.items, character.stats);
+    World world(&*data, -1, -1);
+    world.enter(character);
+    Level open = *data->level(d2d::rules::level_ids::kBloodMoor);
+    std::ranges::fill(open.walk, std::uint16_t(0));
+    world.level = &open;
+    world.fight.enter(&open);
+    auto& fight = world.fight;
+    const Crowd crowd;
+    std::uint32_t now = 1000 * kFrame;
+    fight.monsters.clear();
+    // A room with others round it.
+    float from = 0;
+    for (int cell = 20; cell < 60 && from == 0; ++cell)
+        if (missile_rooms(*data, open, float(cell) + 0.5f, float(cell) + 0.5f).size() > 4) from = float(cell) + 0.5f;
+    assert(from > 0);
+    world.actor->player.x = world.actor->player.y = from;
+    const auto count = [&](const std::vector<Missile>& missiles, const char* name) {
+        return std::ranges::count_if(missiles, [&](const Missile& missile) { return missile.info && missile.info->name == name; });
+    };
+    const auto tick = [&] {
+        now += kFrame;
+        fight.monsters.clear();
+        fight.world(true, now, 0.04f, crowd);
+    };
+    auto& hero = *world.actor;
+    const auto cast = [&](const char* name) {
+        const auto found = data->skills.by_name.find(name);
+        assert(found != data->skills.by_name.end());
+        fight.missiles.clear(); fight.pending.clear();
+        fight.missile_frame = -1;
+        hero.swing_skill = found->second;
+        hero.cast_x = from + 2; hero.cast_y = from;
+        fight.do_sounds(now);
+    };
+
+    // A curse (client do 30, then the centre's do 17): rings of its area's cel over six frames, on no monster.
+    for (const auto& [skill, middle, laid] : { std::tuple{ "Amplify Damage", "cursecenter", "curseamplifydamage" }, std::tuple{ "Mind Blast", "mindblast center", "mindblast hit" } }) {
+        cast(skill);
+        assert(count(fight.pending, middle) == 1);
+        std::ptrdiff_t most = 0;
+        bool gone = false;
+        for (int frame = 0; frame < 14; ++frame) {
+            tick();
+            most = std::max(most, count(fight.missiles, laid));
+            gone = count(fight.missiles, middle) == 0;
+        }
+        assert(most >= 3 && gone);
+        assert(std::ranges::all_of(fight.missiles, [](const Missile& missile) { return missile.visual_only; }));
+        std::printf("OK: %s: %td of %s at most\n", skill, most, laid);
+    }
+
+    // Teeth's start (client start 19): bonecast two subtiles toward the target, facing it.
+    fight.pending.clear();
+    fight.start_sights(*data->skills.get(data->skills.by_name.at("Teeth")), 1, from, from, from + 2, from, now);
+    assert(fight.pending.size() == 1 && fight.pending[0].info->name == "bonecast");
+    assert(std::abs(fight.pending[0].x - (std::floor(from * 5) + 2.5f) / 5) < 1e-4f);
+    // The curses' (18): cursecast from the caster.
+    fight.pending.clear();
+    fight.start_sights(*data->skills.get(data->skills.by_name.at("Weaken")), 1, from, from, from + 2, from, now);
+    assert(fight.pending.size() == 1 && fight.pending[0].info->name == "cursecast" && fight.pending[0].velocity_x > 0);
+
+    // Sanctuary (its state's client function 86): gleams within its reach while it's on.
+    fight.missiles.clear(); fight.pending.clear();
+    hero.aura = data->skills.by_name.at("Sanctuary");
+    fight.skill_level = [](int) { return 6; };                                    // reach 10, so up to four tries a frame
+    std::ptrdiff_t gleams = 0;
+    for (int frame = 0; frame < 200; ++frame) {
+        fight.pending.clear();
+        fight.sanctuary_gleams(now);
+        gleams += count(fight.pending, "sanctuarybolt");
+        for (const auto& gleam : fight.pending) assert(std::hypot(gleam.x - from, gleam.y - from) < 4);
+    }
+    assert(gleams > 0);
+    std::printf("OK: the start flashes; %td gleams in 200 frames of Sanctuary\n", gleams);
+    return 0;
+} catch (const std::exception& error) {
+    std::fprintf(stderr, "test_cast_sights: %s\n", error.what());
+    return 1;
+}
