@@ -174,7 +174,7 @@ def main():
 
     machine = emu.Emu(str(exe_path))
     addrs = (machine.alloc(SRC_MAX), machine.alloc(DST_MAX))
-    pal = bytes(((i * 73 + 19) & 0xFF) for i in range(256 * 4))
+    pal = bytes(((idx * 73 + c * 19 + 0x11) & 0xFF) for idx in range(256) for c in range(4))
     cases = build_cases(args.count, args.seed)
     run_suite(machine, addrs, cases, pal)
     print(f"FUN_006c7ef0 (gdi_frame_to_rgb24): {len(cases)} cases ok")
