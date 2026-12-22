@@ -40,7 +40,6 @@ TBL1 = 0x007A5E70
 TBL2 = 0x007A5270
 TYPE_ORDER = (1, 0, 2, 3, 4, 5)
 BUCKETS = 0x80
-NEXT_OFF = 0xE4
 NODE_STRIDE = 0xF0
 CALL_LIMIT = 500000
 
@@ -126,7 +125,7 @@ def verify(machine, log, entries1, entries2, claim=None):
             machine.w32(slot, chain[0])
             for i, addr in enumerate(chain):
                 nxt = chain[i + 1] if i + 1 < len(chain) else 0
-                machine.w32(addr + NEXT_OFF, nxt)
+                machine.view("unit", addr).player_next = nxt
 
     log.clear()
     want_calls, want_cleared = simulate(entries1, entries2, claim)
