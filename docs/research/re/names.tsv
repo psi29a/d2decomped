@@ -2783,6 +2783,7 @@ address	name	evidence
 0058fb80	quest_record_zero_init	thiscall (ECX a fresh record, plain ret): row 0's initializer of the quest init table at 0x731510 — clears the callback block from +0xa0 (0x3c), stores +0xa0/+0xcc/+0xdc/+0xe8/+0xec hooks, zeroes +0xb/+0xc/+0x18/+0xe0, sets the open byte +0xa to 1; no +0xc8 hook and quest number stays 0 (quests.md). Verified tools/emu/quest_record_zero_init.py
 005901e0	quest_data88_get	record ECX: dword at data +0x88
 00591cd0	quest_item_party_check	checks item code 0x206d6468 then party callback and quest data +0xa0
+00592880	quest_a1_cain_send_state_pkt	ECX unit: resolves client via FUN_005531c0(unit, a1q4.cpp, 0x265) and sends 6-byte S->C 0x5D packet {0x5d, 0x04, 0x01, 0, 0, 0} via FUN_0053d710 (quests-act1.md, town-npcs.md)
 00592f80	mark_and_copy_28	Set byte +73 and copy argument field +12 or minus one into +40 (source-leaf-routines.md)
 00594360	quest_cain_portal_coords	Stack-argument getter (out pointer at [EBP+8], ret 4; ECX the game context inherited from its caller): record 4 of FUN_00543640 gated on byte +9 and data bytes +0x96 set with +0x92 clear, then portal x/y of data +0xa8/+0xac copy to [out]/[out+4], answer 1 else 0; only caller FUN_005e7130 (quests-act1.md "Tristram Cain AI"; tools/emu/quest_cain_portal_coords.py)
 00597a20	invmode_changed_pending	unit +0xc8 bits 0x16/0x17, or a changed-list id that FUN_00552f60 still finds
