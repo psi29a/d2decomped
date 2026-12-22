@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: MIT
-"""FUN_004fb950: Validate textbox widget (non-null, type 4) and return [ECX+0x58].
+"""FUN_004fb950: Validate textbox widget (non-null, type 4) and return [ECX+0x58] top-row index (+0x54 is line count).
 
     cd tools/emu && .venv/bin/python textbox_line_count_58_get.py \
         --exe /path/to/game.exe --mutation-check
