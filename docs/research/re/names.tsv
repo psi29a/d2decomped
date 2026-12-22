@@ -2874,6 +2874,7 @@ address	name	evidence
 005b3570	spawn_random_monster	Caller is the message-39 handler FUN_005ac1d0; fastcall ECX unit EDX room with two stack words (ret 8), level record from FUN_0061a1b0/FUN_0061db70, one seed_rand_below draw picks the entry slot and mode bit 0 against [0x6ce268] selects it for FUN_005b2a00 (spawn-random-monster.md); tools/emu/spawn_random_monster.py
 005b3750	act4_opening_alert	NPC 0x16f and word 0x18 bit 0 gate the low-byte result
 005b43f0	izual_search_gate	quest 0x16 data gate and player iteration
+005b4a30	a4q2_init_pandemonium_send_state	69 bytes (0x005b4a30..0x005b4a74), custom (ECX=game, ESI=player), plain RET: calls FUN_0053aec0(game, player, 0x67, 0), resolves client via FUN_005531c0(player, 0x6e2da4, 0x1b8), and sends 6-byte packet 5d 17 01 00 00 00 via FUN_0053d710. Measured 2026-12-22.
 005b4da0	diablo_act4_share_gate	quest bit, room and act gate player share callback
 005b4ff0	quest_activate_waypoint_6d	level 0x6d index sets current difficulty player waypoint buffer
 005b5210	quest17_data13_get	quest 0x17 data byte +0x13 or zero
