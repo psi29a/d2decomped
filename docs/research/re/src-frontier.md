@@ -173,7 +173,7 @@ music").
 | `FUN_00507ef0` | `scrollbar_range` | Fastcall ECX a control: answers the dword at `+0x48`. The kind check compares the whole dword at `+0`, so a control whose kind is not 5 runs `FUN_00408090` (line `0x4b`) into `FUN_00408a60` and the fatal exit; callers `0x4fcbb2` in `FUN_004fc9b0` and `0x4fa3aa` in `FUN_004fa340` (the wheel). Verified `tools/emu/scrollbar_range.py` | not compared |
 | `FUN_00507f20` | `scrollbar_set_range` | Kind 5: `+0x48` = the value (negative as 0); 1 | not compared |
 | `FUN_00507f60` | `scrollbar_set_pos` | Kind 5: `+0x4c` = the value, at most the range; 1 | not compared |
-| `FUN_00507fa0` | `scrollbar_pos` | Kind 5: `+0x4c` | not compared |
+| `FUN_00507fa0` | `scrollbar_pos` | Fastcall ECX a control: answers the dword at `+0x4c`, clamping nothing — `FUN_00507f60` is what clamps a position to the range. A kind that is not 5 runs `FUN_00408090` (line `0x74`) into `FUN_00408a60` and the fatal exit; callers `0x4fcbbc` and `0x4fcbe5` in `FUN_004fc9b0` and `0x4fc655` in `FUN_004fc620`. Verified `tools/emu/scrollbar_pos.py` | not compared |
 | `FUN_00507fd0` | `scrollbar_set_54` | Kind 5: `+0x54` = the value; 1. Callers `FUN_004fc6a0`, `FUN_004fc7a0` | not compared |
 | `FUN_00508000` | `scrollbar_set_5c` | Fastcall ECX a kind-5 control, EDX the value: requires the dword at `[p]` to be exactly 5, then stores EDX at `[p+0x5c]` and returns 1; any other value asserts in `DAT_0x6cc837` at line 0x8b followed by the fatal exit, with no write. Only caller `FUN_004fc6e0` at `0x4fc715` (measured 2026-12-04) | not compared |
 | `FUN_005080c0` | `scrollbar_set_step` | Kind 5: `+0x50` = the value (the page step). Only caller `FUN_004fc7a0` | not compared |

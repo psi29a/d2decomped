@@ -1837,7 +1837,7 @@ address	name	evidence
 00507ef0	scrollbar_range	Fastcall ECX a control, answers the dword at +0x48; CMP on the whole kind word at +0, so a kind whose low byte is 5 but is not 5 (0x105) takes the error path; that path runs FUN_00408090(0x4b), FUN_00408a60(&DAT_006cc837, what it returned), then exit(-1) at line 0x4b (never returns in play). Callers 0x4fcbb2 in FUN_004fc9b0 and 0x4fa3aa in FUN_004fa340 (the wheel, d2win-messages.md:214). Verified tools/emu/scrollbar_range.py
 00507f20	scrollbar_set_range	Kind 5: +0x48 = the value (negative as 0); 1 (src-frontier.md)
 00507f60	scrollbar_set_pos	Kind 5: +0x4c = the value, at most the range; 1 (src-frontier.md)
-00507fa0	scrollbar_pos	Kind 5: +0x4c (src-frontier.md)
+00507fa0	scrollbar_pos	Fastcall ECX a control, answers the dword at +0x4c and clamps nothing; CMP on the whole kind word at +0, so a kind whose low byte is 5 but is not 5 (0x105) takes the error path: FUN_00408090(0x74), FUN_00408a60(&DAT_006cc837, what it returned), then exit(-1) at line 0x74 (never returns in play). Callers 0x4fcbbc and 0x4fcbe5 in FUN_004fc9b0 plus 0x4fc655 in FUN_004fc620. Verified tools/emu/scrollbar_pos.py
 00507fd0	scrollbar_set_54	Kind 5: +0x54 = the value; 1. Callers FUN_004fc6a0, FUN_004fc7a0 (src-frontier.md)
 00508000	scrollbar_set_5c	Fastcall ECX a kind-5 control, EDX the value: requires the dword at [p] to be exactly 5, then stores EDX at [p+0x5c] and returns 1; any other value asserts in DAT_0x6cc837 at line 0x8b then the fatal exit. Only caller FUN_004fc6e0 at 0x4fc715 (measured 2026-12-04). Verified scrollbar_set_5c.py
 005080c0	scrollbar_set_step	Kind 5: +0x50 = the value (the page step). Only caller FUN_004fc7a0 (src-frontier.md)
