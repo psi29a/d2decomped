@@ -616,7 +616,9 @@ void missiles_update(const Level& level, std::vector<Missile>& ms_, std::span<Fo
         // A LastCollide cloud (rules' last_unit_rule) strikes one foe a frame, never the one it struck
         // last (FUN_005a8730, FUN_0064a400): two in it take turns. Spent only with CollideKill: each hit
         // function returns 3 (end) for it, else 2 (FUN_005adf10).
-        const bool last_unit = missile.info && missile.info->last_unit_rule();
+        static const GameData::MissileInfo kNoRow{};
+        const auto& info = missile.info ? *missile.info : kNoRow;   // no row: no hit function, ends on the unit (CollideKill's default)
+        const bool last_unit = info.last_unit_rule();
         if (last_unit && missile.last_hit_ms == now_ms) return false;
         for (auto& foe : foes) {
             if (!foe.alive || (moving ? !missile_struck(level, missile, foe.x, foe.y, foe.size) : !standing_struck(missile, foe.x, foe.y, foe.size))) continue;
@@ -632,7 +634,7 @@ void missiles_update(const Level& level, std::vector<Missile>& ms_, std::span<Fo
             }
             // Its hit function before the damage's roll (FUN_005adf10: the hit's return decides it). None of
             // these rows rolls ToHit, which would come first.
-            const int hit_func = missile.info ? missile.info->hit_func : 0;
+            const int hit_func = info.hit_func;
             if (hit_func == 1) {                              // returns 1: the area takes the unit in, no blow of its own
                 area_hit(missile);
                 return true;
@@ -643,13 +645,13 @@ void missiles_update(const Level& level, std::vector<Missile>& ms_, std::span<Fo
             if (hit_func == 43) {
                 if (!missile.heal) return true;
                 heal(foe, missile, missile_seed(missile, game_seed));
-                return missile.info->collide_kill;
+                return info.collide_kill;
             }
             if (hit_func == 31 && missile.owner >= 0) leech(missile.owner, element_roll(missile));
             if (hit_func == 25) eight_ring(missile, int(std::floor(foe.x * 5)), int(std::floor(foe.y * 5)));
             if (hit_func == 55) {
                 const bool player = !foe.monster && !foe.pet;   // unit type 0 (the merc is a monster)
-                const int hit_par1 = missile.info->hit_par1;
+                const int hit_par1 = info.hit_par1;
                 const int returned = d2d::rules::inferno_return(player, foe.mana, hit_par1);
                 if (const auto left = d2d::rules::inferno_mana(player, foe.mana, hit_par1)) {
                     foe.mana_drop += foe.mana - *left;
@@ -671,25 +673,25 @@ void missiles_update(const Level& level, std::vector<Missile>& ms_, std::span<Fo
                 auto taken = d2d::rules::monster_blow(foe.fighter, foe.level, foe.motion(), missile.src, true, owner_unit ? *owner_unit : game_seed,
                                                       true, false, false, foe.seed,
                                                       missile.seed ? &*missile.seed : nullptr);
-                taken.struck_event = missile.info->weapon_share > 0 || missile.skill_share > 0;
+                taken.struck_event = info.weapon_share > 0 || missile.skill_share > 0;
                 const std::size_t records = foe.blows.size();
                 foe.take(taken, missile.owner);
                 // Hit 55's drain goes with its record: Energy Shield charges the frame's records in order (Fight::absorb).
                 if (hit_func == 55 && !foe.monster && !foe.pet && foe.blows.size() > records) {
-                    foe.blows.back().inferno_pct = missile.info->hit_par1;
+                    foe.blows.back().inferno_pct = info.hit_par1;
                     foe.blows.back().inferno_born = missile.born;
                 }
                 if (taken.hit && missile.owner >= 0) foe.shot_by.push_back(missile.owner);
-                if (taken.hit && missile.info) foe.struck_by(missile.info->hit_class);
+                if (taken.hit && missile.info) foe.struck_by(info.hit_class);
             }
-            if (missile.info && missile.info->hit_func == 19 && missile.skill >= 0) foe.marked = { missile.skill, missile.level };   // FUN_005ab110
-            if (missile.info && missile.info->return_fire && missile.owner >= 0) foe.fired_by.push_back(missile.owner);
+            if (hit_func == 19 && missile.skill >= 0) foe.marked = { missile.skill, missile.level };   // FUN_005ab110
+            if (info.return_fire && missile.owner >= 0) foe.fired_by.push_back(missile.owner);
             // Hit 55 returns 2 whatever its CollideKill (FUN_005acb60): on through.
-            const bool ends = !missile.info || (hit_func != 55 && missile.info->collide_kill);
+            const bool ends = hit_func != 55 && info.collide_kill;
             // The client's copy meets the unit too (ClientCol, FUN_004d30c0 -> FUN_004d2d70): with
             // CollideKill 0 it flies on, but its ExplosionMissile goes off at its spot first.
-            if (!ends && moving && missile.info->client_col && missile.info->explosion && !missile.visual_only) {
-                const auto* explosion = missile.info->explosion;
+            if (!ends && moving && info.client_col && info.explosion && !missile.visual_only) {
+                const auto* explosion = info.explosion;
                 Missile burst{ explosion, missile.x, missile.y, 0, 0, 0, now_ms, now_ms + std::uint32_t(std::max(explosion->range, 1)) * 40, {} };
                 burst.visual_only = true;
                 laid.push_back(std::move(burst));

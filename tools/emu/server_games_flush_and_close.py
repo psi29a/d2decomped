@@ -424,8 +424,8 @@ def main():
     parser.add_argument("--count", type=int, default=60)
     parser.add_argument("--mutation-check", action="store_true")
     options = parser.parse_args()
-    exe = options.exe or Path(os.environ.get("D2_GAME_EXE", "")) \
-        or Path(emu.data_path()) / "bin" / "game.exe"
+    exe = options.exe or Path(os.environ.get("D2_GAME_EXE")
+                              or Path(emu.data_path()) / "bin" / "game.exe")
     if not Path(exe).is_file():
         raise SystemExit("pass --exe /path/to/game.exe (1.14d)")
     if hashlib.sha256(Path(exe).read_bytes()).hexdigest() != SHA256:

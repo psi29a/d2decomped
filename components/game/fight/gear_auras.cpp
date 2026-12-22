@@ -149,7 +149,7 @@ auto Fight::gear_aura_changed(int skill, bool merc, int item, int total, std::ui
 // in the inventory's order, so each aura item's change comes twice, the sum without it, then with it. The player's
 // only: the merc's level-up (FUN_00572840) sets its stats and relinks nothing (game-calls.tsv lists its callees).
 auto Fight::gear_auras_relinked(std::uint32_t now_ms) -> void {
-        const auto sources = actor->gear_aura_sources;
+        const std::vector<Hero::GearAuraSource> sources = actor->gear_aura_sources;   // kept: a cast's kill can level the player, and gear_worn files the list again
         for (const auto& source : sources) {
             if (source.merc) continue;
             int sum = 0;

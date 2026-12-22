@@ -771,7 +771,8 @@ auto ClientSession::warp_under_cursor(int hover_x, int hover_y, float view_x, fl
         best = apart;
         under = int(index);
     }
-    return under < 0 ? label : warp_label_of(under, view_x, view_y);
+    if (under < 0) return label;
+    return warp_label_of(under, view_x, view_y);
 }
 
 // A warp's name and where it's drawn (rules::warp_label_string / warp_label_spot): the text empty past

@@ -214,6 +214,7 @@ auto Fight::new_game(int difficulty) -> void {
         actor->slow_until = 0;
         kept.clear();
         kept_missiles.clear();
+        kept_pending.clear();
         spawning.next_monster_id = 1;
         revived_ids.clear();                                   // the ids start over
         if (actor->merc) actor->merc->id = spawning.next_monster_id++;   // the save's merc, made as the player loads (merc_joins)

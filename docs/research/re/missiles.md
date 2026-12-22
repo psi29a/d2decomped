@@ -1736,7 +1736,7 @@ then the hit functions, in id order):
 
 | Function | id | What it lays |
 |---|---|---|
-| `FUN_004d34e0`, `FUN_004d56b0` through `FUN_004ce140` | do 4, 45 | on rand(CltParam1) 0 and its last frame, CltParam2 CltSubMissile1, each sent CltParam3 + rand(CltParam3) subtiles off each way |
+| `FUN_004d34e0`, `FUN_004d56b0` through `FUN_004ce140` | do 4, 45 | on rand(CltParam1) 0 (or no frames left, a Range of 0 only: `FUN_004d30c0` takes a missile off in the step its count reaches 0), CltParam2 CltSubMissile1, each sent CltParam3 + rand(CltParam3) subtiles off each way |
 | `FUN_004d4590` | do 18 | a bone spear's trail, a subtile at a time from age InitSteps |
 | `FUN_004d48b0`, `FUN_004cc910` | do 21 | Blood Raven's bolts: the next in 25 frames, 10 from age 125, 3 from 175, 15 from 300 |
 | `FUN_004d49f0` | do 22 | such a bolt's sparks, its way turned an eighth every CltParam1 frames |

@@ -2219,7 +2219,7 @@ auto Fight::player_aura_pulse(const d2d::rules::Skill& skill_row, int lvl, std::
 auto Fight::redemption_pulse(const d2d::rules::Skill& skill, int lvl, bool merc) -> void {
         using namespace d2d::d2s;
         if (in_town(level) || (merc && !actor->merc)) return;
-        const auto env = merc ? merc_calc_env() : calc_env();
+        const d2d::rules::CalcEnv env = merc ? merc_calc_env() : calc_env();
         const auto calc_at = [&](const d2d::rules::Calc& expr) { return d2d::rules::eval_calc(game_data->skills, expr, env, skill.id, lvl); };
         const int radius = calc_at(skill.aurarange);
         if (radius <= 0) return;
