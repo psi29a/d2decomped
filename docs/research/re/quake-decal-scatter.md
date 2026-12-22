@@ -43,7 +43,9 @@ The body is a gate chain followed by one randomised spawn attempt loop:
   row's words, doubled (velocity negated) when the magnitude is 6.
 
 The seed state after the run is observable: each draw steps the missile's own
-pair in memory, and an exit before the loop leaves it untouched.
+pair in memory. Exits before the row draw leave it untouched; the
+`drawn_row_out_of_range` exit advances it once during row selection and then
+stops before the trial loop.
 
 ## The oracle
 
