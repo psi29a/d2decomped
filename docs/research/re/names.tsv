@@ -23,6 +23,7 @@ address	name	evidence
 00407360	ptr_74d88c_if_set	&DAT_0074d88c when it's nonzero, else 0 (frontier-ring.md)
 00407970	crash_app	Writes 0 to address 0 (XOR EAX,EAX; MOV [EAX],EAX) (frontier-ring.md)
 00407ff0	crash_handler_active	returns DAT_0074f0c8, set while Fog's crash handler FUN_004082e0 writes Crash.txt (runtime-support.md)
+00408000	error_source_path_strip	Strip cached source-root prefix from ErrorManager.cpp file paths (error-source-path-strip.md)
 00408090	assert_caller_address	4 bytes: returns its own return address (decompile unaff_retaddr); an argument pushed at the call, 0x44 / 199 / 0x261, is not read (runtime-support.md "The internal-error path")
 004088c0	error_reentry_log	ErrorManager.cpp: while DAT_0074f0c8 (Crash.txt being written, FUN_00407ff0) is set, logs ***** ENCOUNTERED ERROR DURING ERROR HANDLING!!! with FUN_00408000(EDX, ... (frontier-ring.md)
 00408900	error_class_report	Cdecl (class, file, line, format, then the format's arguments): class 0xa takes the file from 0x6cd068; error_reentry_log answering nonzero stops the body; DAT_0074f0c8 = 1 while it runs, kept for the classes 2/5/6; IsDebuggerPresent (FUN_004013a0) skips the report; the reason format fills [EBP-0x1004], "[%s] (%s) failed at %s(%i)" (0x6cd25c) fills [EBP-0x2004] from the class table at 0x706654, the reason and the FUN_00408000 file tail, then FUN_00408660 (ret 0x10) takes both. Checked directly by tools/emu/error_class_report.py --mutation-check (runtime-support.md "The report body")
