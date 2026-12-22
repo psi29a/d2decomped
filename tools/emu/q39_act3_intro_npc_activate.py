@@ -120,13 +120,13 @@ def verify(machine, state, ptrs, case, claim=None):
     ev_ptr, npc_ptr, player_ptr = ptrs
     quest, game, has_npc, npc_id, has_player, pclass, msg_list, spoken = case
     mu = machine.mu
-    mu.mem_write(ev_ptr, b"\x00" * 0x20)
-    machine.w32(ev_ptr + 0, game)
-    machine.w32(ev_ptr + 8, npc_ptr if has_npc else 0)
-    machine.w32(ev_ptr + 0xC, player_ptr if has_player else 0)
-    machine.w32(ev_ptr + 0x14, msg_list)
-    machine.w32(npc_ptr + 4, npc_id)
-    machine.w32(player_ptr + 4, pclass)
+    event = machine.view("quest_event", ev_ptr)
+    event.game = game
+    event.npc = npc_ptr if has_npc else 0
+    event.player = player_ptr if has_player else 0
+    event.msg_list = msg_list
+    machine.view("unit", npc_ptr)["class"] = npc_id
+    machine.view("unit", player_ptr)["class"] = pclass
 
     state["checks"].clear()
     state["gossips"].clear()
