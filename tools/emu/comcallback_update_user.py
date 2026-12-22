@@ -112,7 +112,7 @@ def verify(machine, calls, node_pool, name_ptr, case, claim=None):
         ptr = node_pool[i]
         mu.mem_write(ptr + 4, nm + b"\x00")
         nxt = node_pool[i + 1] if i + 1 < len(names) else 0
-        machine.w32(ptr + 0xB0, nxt)
+        machine.view("comcallback_node", ptr).next = nxt
         nodes.append((ptr, nm))
     machine.w32(HEAD_ADDR, nodes[0][0] if nodes else 0)
     calls.clear()
