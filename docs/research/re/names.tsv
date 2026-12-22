@@ -1172,6 +1172,7 @@ address	name	evidence
 0049abd0	party_hover_tips	The Party screen's tooltips: the button at panel x + 0xe3..0x118, y 0x18..0x23 (string 0x1018); then each roster row's button (0x35 wide, 0x14 high) by its state: 0 strings 0x1004, 2 0x1006, 4 0x1008, two lines at y ... (ui-module-frontier.md)
 0049af60	party_tip_text	One tip box (FUN_0049aaf0) with one or two lines, by whether the short is 0. Only caller FUN_0049b330 (ui-module-frontier.md)
 0049c170	party_level_text	A label, two strings and the level (%2u) drawn at y EAX − the panel y. Only caller FUN_0049c270 (ui-module-frontier.md)
+0049c650	waypoint_ui_free_sprites	Waypoint UI sprite teardown (76B, void(void), plain RET): frees nonzero pointers in DAT_007bf071, DAT_007bf075, and DAT_007bf079 via FUN_00478a00(ECX=ptr) in order and zeroes each global (waypoint-ui-free-sprites.md)
 0049c6a0	waypoint_ui_init	DAT_007bf081 = FUN_00660f30(0) (the client's waypoint record), DAT_007bf085 = 0. Only caller FUN_00456970 (ui-module-frontier.md)
 0049c700	waypoint_ui_end	Once (DAT_007bf085), with the player in a room, FUN_004786a0(0); frees the waypoint record DAT_007bf081 (FUN_00660fd0); FUN_0049c650 frees the waypoint panel cels. Only caller FUN_00456d80 (ui-module-frontier.md)
 0049c760	waypoint_tab_clamp	EAX a waypoint tab: one at or past DAT_007224e4 becomes 0; tabs 1..4 fall back while their quest record isn't done (FUN_004b32d0(id, 0) then FUN_0065c310; records ... (frontier-ring.md)
