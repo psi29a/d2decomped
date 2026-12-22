@@ -3931,6 +3931,7 @@ address	name	evidence
 006690b0	cubemain_output_column	As cubemain_input_column for output slot i (d2d_cube_compile_cube_output, record + 0x4c + 0x54 i) (frontier-ring.md)
 0066a1a0	table_96d628_free	Frees 0x96d628. Only caller d2d_tables_unload_all (unnamed-frontier.md)
 0066a200	cube_recipe_count	Returns DAT_0096d62c. Only caller d2d_cube_cube_recipe (unnamed-frontier.md)
+0066a260	player_data_release_noop	One-byte RET, changes nothing; the release step player_data_free calls at 0x6220c6 after its handle-pair releases and before the block free (Units.cpp 0xf76; units.md:76). Verified with tools/emu/player_data_release_noop.py
 0066a270	stub_66a270	Returns. Only caller FUN_00619300 (unnamed-frontier.md)
 0066a280	stub_66a280	Returns. Only caller d2d_tables_unload_all (unnamed-frontier.md)
 0066a2b0	expfield_init	FieldTbls.cpp 0x3e, 0x40; verified by fieldtbls.py
