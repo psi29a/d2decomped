@@ -2145,6 +2145,7 @@ address	name	evidence
 0052b610	qs_client_value_forward	One stack word (the client id), ret 4: a clear id answers with DAT_00882d0c, the value FUN_0052b5e0 keeps for client 0; any other id is pushed with the server handle from DAT_00882d08 and goes to qs_client_value (006bf0c0). Six call sites 0x52fee5..0x5303e8 (qs-client-value.md)
 0052b780	c2s_send_af	Fastcall: the two-byte C->S [AF xx] (FUN_0052b330). Only caller FUN_0052a750 (src-frontier.md)
 0052b810	net_store_882d10	Stores ECX at 0x882d10. Only caller FUN_0052a750 (src-frontier.md)
+0052b8b0	net_queue_free	62 bytes, __fastcall(ECX=crit_sec,EDX=head_ptr) RET: enters critical section, pops and frees every node (next at +0x20c) via FUN_0040b3c0(node, '.\\SRC\\D2Net.cpp', 0x5d, 0), leaves critical section, returns 1; oracle net_queue_free.py
 0052be20	stub_52be20	Returns. 6 callers, among them FUN_0052d440 (unnamed-frontier.md)
 0052c060	client_slot_get	Fastcall id: under 0x882d18, the client slot 0x882d34[id] unless 0 or -1. Callers FUN_0053eff0 and one more (unnamed-frontier.md)
 0052c110	client_slot_set	Slot id = the value unless it is -1 (reserved). Callers FUN_00530930 and one more (unnamed-frontier.md)
