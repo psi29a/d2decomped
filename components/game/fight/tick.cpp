@@ -949,6 +949,10 @@ auto Fight::world(bool in_moor, std::uint32_t now_ms, float elapsed, const Crowd
             for (const auto& flown : flying)
                 if (now_ms < flown.dies && !std::ranges::contains(missiles, flown.sound, &Missile::sound))
                     cues.cue_on(unit_key(kSoundOnMissile, flown.sound), flown.hit_sound, now_ms, flown.x, flown.y);
+            for (auto& monster : monsters) {
+                if (near_players(monster.unit.x, monster.unit.y)) monster_sounds(monster, now_ms);
+                else { monster.seq_sounds = 0; monster.skill_sound = -1; }   // a far Jab's event-3 rows and skill start go unheard, not saved for later
+            }
             std::ranges::move(pending, std::back_inserter(missiles));
             pending.clear();
             // Each missile its sound id (its identity on the client: View::Shot::sound) before any view sees
@@ -959,10 +963,6 @@ auto Fight::world(bool in_moor, std::uint32_t now_ms, float elapsed, const Crowd
                     cues.cue_on(unit_key(kSoundOnMissile, missile.sound), missile.info->travel_sound, now_ms, missile.x, missile.y, missile.sound);
                     if (missile.birth_sound > 0) cues.cue_on(unit_key(kSoundOnMissile, missile.sound), missile.birth_sound, now_ms, missile.x, missile.y);   // FUN_004b9a00 on it, no delay
                 }
-            for (auto& monster : monsters) {
-                if (near_players(monster.unit.x, monster.unit.y)) monster_sounds(monster, now_ms);
-                else { monster.seq_sounds = 0; monster.skill_sound = -1; }   // a far Jab's event-3 rows and skill start go unheard, not saved for later
-            }
             for (const auto& side : sides) {
                 act_as(*side.hero);
                 hurt_side(std::span(foes).subspan(side.at, 2), now_ms);
@@ -1956,6 +1956,8 @@ auto Fight::enter(const Level* destination) -> void {
         }
         mon_level = destination;
         missiles.clear();
+        pending.clear();
+        kept_pending.erase(destination);
         kept_missiles.erase(destination);   // what a turn of its own left in flight (take_turn): nothing follows here either
         actor->attack_mon = actor->merc_target = -1;
         actor->hit_records.drop_self(player_key());   // FUN_00553570 -> FUN_0057c980: drop records on area change
@@ -1964,10 +1966,11 @@ auto Fight::enter(const Level* destination) -> void {
 
 auto Fight::take_turn(const Level* destination) -> void {
         if (destination == mon_level) return;
-        if (mon_level) { kept[mon_level] = std::move(monsters); kept_missiles[mon_level] = std::move(missiles); }
-        monsters.clear(); missiles.clear();
+        if (mon_level) { kept[mon_level] = std::move(monsters); kept_missiles[mon_level] = std::move(missiles); kept_pending[mon_level] = std::move(pending); }
+        monsters.clear(); missiles.clear(); pending.clear();
         if (const auto found = kept.find(destination); found != kept.end()) { monsters = std::move(found->second); kept.erase(found); }
         if (const auto found = kept_missiles.find(destination); found != kept_missiles.end()) { missiles = std::move(found->second); kept_missiles.erase(found); }
+        if (const auto found = kept_pending.find(destination); found != kept_pending.end()) { pending = std::move(found->second); kept_pending.erase(found); }
         mon_level = destination;
     }
 
