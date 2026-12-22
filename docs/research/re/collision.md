@@ -3143,13 +3143,18 @@ Re-check: `python3 tools/ghidra/fn.py 004ad970`; disassemble `004ad970`..`004adb
   `monsters.md` marks as unreachable on the server) and the function at `004d93a0`
   (a state-removal function; not read here).
 - **`FUN_004ae3c0`** (0x39 bytes, `004ae3c0`..`004ae3f8`, fastcall ECX
-  unit, plain `RET`): `FUN_004639d0(unit)` (the owner); null returns. A
-  non-missile owner (`*owner != 3`) raises the internal-error path with
-  line `0x161` (the `FUN_00408090` / `FUN_00408a60` / exit sequence; the
-  string argument at `0x6cc837` is an empty string, so no file name is
-  given). Otherwise `FUN_004d2d70(owner, 0, 0)`, the client's
-  hit and explosion (`missiles.md`). Callers: inside `FUN_004af2e0`
-  (`004af3ac`) and `FUN_004af6a0` (`004af7f0`).
+  unit, plain `RET`; names.tsv `owner_missile_hit`): `FUN_004639d0(unit)`
+  (the owner); null returns. A non-missile owner (`*owner != 3`) raises
+  the internal-error path with line `0x161` (the `FUN_00408090` /
+  `FUN_00408a60` / exit sequence; the string argument at `0x6cc837` is an
+  empty string, so no file name is given). `FUN_00408090` is `MOV EAX,[ESP];
+  RET`, so the diagnostic is handed the empty string, that call's return
+  address and the pushed line as three words its own `ADD ESP,0xc` then
+  pops. Otherwise `FUN_004d2d70(owner, 0)` behind one stack word, the
+  client's hit and explosion (`missiles.md`); that callee ends `RET 0x4`.
+  Callers: inside `FUN_004af2e0` (`004af3ac`) and `FUN_004af6a0`
+  (`004af7f0`). **Verified**:
+  `cd tools/emu && .venv/bin/python owner_missile_hit.py --exe /path/to/game.exe --mutation-check`.
 
 d2d: not ported as functions; no comparison made.
 
