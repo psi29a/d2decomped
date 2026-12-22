@@ -1,7 +1,7 @@
 # Storm SCmd seen flag lookup by id (`FUN_006c4ca0`) — game.exe 1.14d
 
 Row of `build/gaps/functions.tsv` carrying status `cited` on 2026-12-22
-(`python3 tools/gaps.py`): `006c4ca0` (64 bytes in gaps table, full body 70 bytes `0x006c4ca0..0x006c4ce5`; cited in `docs/research/re/storm-cmd.md` and `docs/research/re/stubs.md`).
+(`python3 tools/gaps.py`): `006c4ca0` (64 bytes in gaps table, measured body 70 bytes `0x006c4ca0..0x006c4ce5`; cited in `docs/research/re/storm-cmd.md` and `docs/research/re/stubs.md`).
 
 | Address | Name | Reading | d2d |
 |---|---|---|---|

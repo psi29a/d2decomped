@@ -1,4 +1,4 @@
-# Storm SFile: List unlink-all (`FUN_00418940`) — game.exe 1.14d
+# Storm SFile: List unlink (`FUN_00418940`) — game.exe 1.14d
 
 Row of `build/gaps/functions.tsv` carrying status `cited` on 2026-12-22
 (`python3 tools/gaps.py`): `00418940` (61 bytes; cited in
