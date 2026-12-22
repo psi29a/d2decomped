@@ -6,7 +6,7 @@ Row of `build/gaps/functions.tsv` carrying status `cited` on 2026-12-22
 
 | Address | Name | Reading | d2d |
 |---|---|---|---|
-| `FUN_006c7fa0` | `gdi_palette_apply` | 84 bytes (`0x006c7fa0..0x006c7ff3`), fastcall `ECX` 256-entry RGBQUAD array: copies 256 entries into `DAT_00989c40` with bytes 0 and 2 swapped (R/B swap, byte 3 untouched), calls `GDI32!SetPaletteEntries(DAT_0098a160, 0, 0x100, src)`, and copies all 256 dwords to `DAT_007c8cc8`. Verified by `tools/emu/gdi_palette_apply.py --mutation-check` | not ported |
+| `FUN_006c7fa0` | `gdi_palette_apply` | 84 bytes (`0x006c7fa0..0x006c7ff3`), fastcall `ECX` 256-entry RGBQUAD array: copies 256 entries into `DAT_00989c40` with bytes 0 and 2 swapped (R/B swap, byte 3 untouched), calls `GDI32!SetPaletteEntries(DAT_0098a160, 0, 0x100, src)`, and copies 256 dwords to `DAT_007c8cc8`. Verified by `tools/emu/gdi_palette_apply.py --mutation-check` | not ported |
 
 ## `FUN_006c7fa0` (`gdi_palette_apply`)
 
