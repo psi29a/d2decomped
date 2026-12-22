@@ -1235,6 +1235,7 @@ address	name	evidence
 004a6480	ui_cels_free_7c02dc	Frees the DC6s at 0x7c02dc, 0x7c02e0. Only caller FUN_00456d80 (ui-module-frontier.md)
 004a7080	centered_glyph_draw	ECX left, EDX colour, stack right/text/final: measures text and centres it in the inclusive range only when it fits, then FUN_00502320(text, x, colour, final, 0) (client-frontier.md)
 004a70c0	stat_15c_max_held	EAX unit: the largest value among its stat 0x15c layers (FUN_006261d0(unit, 0x15c, list, 0x20)) whose layer is 0 or names a skill one of its two hands' items holds ... (frontier-ring.md)
+004a7660	wide_split_first_line	Splits a UTF-16 string at the first LF (0x0a), NUL-terminating it and storing the remainder pointer in *EDX (wide-split-first-line.md)
 004a76c0	inv_click_left_half	ESI click: at 800 × 600 (d2d_renderer_resolution 2), no FUN_00498dc0, x at most width / 2, y above height − 0x2f: cursor state 6 runs FUN_00453ec0; marks the click handled (+0x18), FUN_00420290, 1. Callers ... (ui-module-frontier.md)
 004a7a90	set_flag_7c02ec	DAT_007c02ec = 1. Only caller FUN_00454150, case 0 (ui-module-frontier.md)
 004a89d0	skill_desc_record	Skills row index -> SkillDesc record: Skills +0x194 in [0, tables+0xb94), record tables+0xb8c + n*0x120, else 0 (char-panel.md)
