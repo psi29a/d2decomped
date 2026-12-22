@@ -728,7 +728,9 @@ the emulator.
 - **`FUN_0064a640`** (unit): missile data (unit +0x14) +8 as a short, 0 if
   the unit isn't type 3 or has no data. That is the "Range left > Range -
   Activate" test above: `FUN_005ae1f0` returns 1 (nothing yet) while
-  `FUN_0064a640` < `FUN_0064a380` (range left, data +0x10).
+  `FUN_0064a640` < `FUN_0064a380` (range left, data +0x10). That read is a
+  `MOVSX` of the word, so a negative Range left compares below any positive one.
+  `tools/emu/missile_activate_left.py` runs both branches of it.
 - **`FUN_005ae480`** (ECX game, EDX missile): path velocity non-zero ->
   `FUN_005ae1f0`. Else ORs 0x40 into the room word of the missile's
   subtile (`FUN_0064cb90`: room of `FUN_00620bb0`, x = path +2, y = path
