@@ -3,7 +3,7 @@
 // What's thrown in an arc, with the game data: a throwing potion and a lobbed skill (Skills.txt lob) land where they're
 // aimed (FUN_0056ee90, drawn as FUN_004cdc30's) and not at their Range, Molten Boulder comes up and bounces
 // (FUN_004d0eb0), a catapult's ball falls on its spot (FUN_004f01f0), Izual and the Maggot Queen go with their sights
-// (FUN_0046bc10, FUN_0046bb10).
+// (FUN_0046bc10, FUN_0046bb10), and a Leap is in the air (FUN_004c8670).
 
 #include <ai.hpp>
 #include <ai/internal.hpp>
@@ -22,6 +22,7 @@
 
 #include <algorithm>
 #include <cassert>
+#include <cmath>
 #include <cstdint>
 #include <cstdio>
 #include <cstdlib>
@@ -144,7 +145,34 @@ int main() try {
     }
     fight.missiles.clear();
 
-    std::printf("OK: thrown to land, bouncing, falling, dying\n");
+    // In the air half way through a Leap, out on the Blood Moor; on the ground after it.
+    const auto* moor = data->level(2);
+    assert(moor && moor->ds1.width() > 0);
+    const auto [spot_x, spot_y] = moor->nearest_free(float(moor->ds1.width()) / 2, float(moor->ds1.height()) / 2);
+    world.arrive(moor, spot_x, spot_y, "test");
+    fight.monsters.clear();
+    fight.skill_level = [](int) { return 10; };
+    actor.character.stats.values[d2d::d2s::kMana] = 100 << 8;
+    const int leap = skill_id(*data, "Leap");
+    const float from_x = actor.player.x, from_y = actor.player.y;
+    const bool started = fight.cast_missile(leap, from_x + 2.f, from_y, 1000);
+    assert(started && actor.last_paid == 2 << 8);
+    int flown = 0, highest = 0, last_z = 0;
+    for (std::uint32_t now = 1040; now <= 4000; now += 40) {
+        world.tick({}, now, now - 40);
+        const auto& jump = actor.player.jump;
+        if (jump.frames == 0) continue;
+        ++flown;
+        d2d::rules::MotionRecord arc;
+        arc.toss = jump;
+        last_z = -d2d::rules::motion_draw(arc, actor.player.jump_step).z;
+        highest = std::max(highest, last_z);
+        assert((jump == d2d::rules::leap_toss(10, data->run_velocity[4])));
+    }
+    // Off its feet for the ten subtiles' flight, up and back down, and there.
+    assert(flown >= 15 && flown <= 20 && highest > 60 && last_z <= highest / 4);
+    assert(!actor.leap && actor.player.jump.frames == 0 && std::abs(float(actor.player.x) - from_x - 2.f) < 0.21f);
+    std::printf("OK: thrown to land, bouncing, falling, dying and leaping\n");
     return 0;
 } catch (const std::exception& error) {
     std::fprintf(stderr, "test_lobbed: %s\n", error.what());

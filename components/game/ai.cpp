@@ -27,6 +27,7 @@
 #include <monsters.hpp>
 #include <montypes.hpp>
 #include <mosquito.hpp>
+#include <motion.hpp>
 #include <overlays.hpp>
 #include <pets.hpp>
 #include <points.hpp>
@@ -412,6 +413,7 @@ void set_mode(const GameData& game_data, Monster& monster, std::string_view mode
     const bool into_death = mode == "DT" && monster.mode != "DT";
     // DT's start (FUN_005a6ff0) puts the unit's id on its room's ring of four (FUN_0061afa0, 0x5a7042..0x5a704d).
     if (into_death) start_dying(monster);
+    monster.unit.jump = {};
     // A mode's start clears the unit's events 0 and 1 (FUN_005a7c20 -> FUN_00553990, 0x5a7de7): a breath's next run
     // with them, so a new mode (a get-hit, a knockback) ends the breath.
     monster.breath = -1;
@@ -3571,10 +3573,16 @@ bool monster_update(const GameData& game_data, const Level& level, Monster& mons
                 }
             }
         }
+        unit.jump = {};
         if (monster.leaping) {                                          // Leap's flight (do 77, FUN_005d9f70): from its takeoff to its landing
             const std::uint32_t lands = monster.leap_until ? monster.leap_until : monster.mode_until;
             const std::uint32_t off = std::max(unit.mode_ms, monster.leap_takeoff);
             const float done = now_ms < off ? 0.f : leap_done(monster, now_ms - off, std::max<std::uint32_t>(lands > off ? lands - off : 1, 1));
+            if (now_ms >= off) {                                       // its arc (client do 43 / 44, FUN_004c8670), at MonStats Run
+                const auto subtile = [](float cells) { return int(std::floor(cells * 5)); };
+                unit.jump = d2d::rules::leap_toss(d2d::rules::ai_distance(subtile(monster.leap_to_x) - subtile(monster.leap_from_x), subtile(monster.leap_to_y) - subtile(monster.leap_from_y)), type_info.run);
+                unit.jump_step = int(now_ms - off) / 40;
+            }
             unit.x = monster.leap_from_x + (monster.leap_to_x - monster.leap_from_x) * done;
             unit.y = monster.leap_from_y + (monster.leap_to_y - monster.leap_from_y) * done;
         }
@@ -3587,6 +3595,7 @@ bool monster_update(const GameData& game_data, const Level& level, Monster& mons
                 monster.leap_hold_row = -1;
             }
             monster.leaping = false; monster.leap_until = 0; unit.x = monster.leap_to_x; unit.y = monster.leap_to_y;
+            unit.jump = {};                                            // down (FUN_004c8970 puts its height at 0)
             // On it (FUN_005da120's landing branch): any monster but sandleaper1 (0x4e, FUN_005da020's own landing)
             // cuts a row off what's left of its sequence (+0x48 & ~0xff, less 0x100), so it ends a row sooner.
             if (type_info.base != 0x4e && monster.mode_until > now_ms) monster.mode_until -= std::min(leap_step, monster.mode_until - now_ms);

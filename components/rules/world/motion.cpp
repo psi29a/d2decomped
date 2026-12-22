@@ -61,4 +61,13 @@ MotionState motion_after(const MotionRecord& motion, int steps) {
     return out;
 }
 
+// FUN_004c8670: the frames there, less one; its pull 270 less a subtile than 8462 under 27 (0x6dae70), at least 500.
+Toss leap_toss(int apart, int velocity) {
+    if (velocity <= 0) return {};
+    apart = std::max(apart, 1);
+    const int frames = (apart << 16) / (velocity << 12);
+    const int pull = apart < 27 ? 8462 - 270 * apart : 1224 - 72 * apart;
+    return { 0, std::max(frames > 1 ? frames - 1 : frames, 1), -std::max(pull, 500) };
+}
+
 }  // namespace d2d::rules

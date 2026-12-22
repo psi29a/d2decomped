@@ -1381,6 +1381,18 @@ auto Fight::strike(std::uint32_t now_ms) -> void {
                     flight_part = 3;
                     continue;
                 }
+                // Leap's do (FUN_005da370): off on the first event, down on the second (FUN_005da120): not there yet, it
+                // waits the row before (FUN_00553dc0: frame 10) and comes again.
+                if (const auto* skill = game_data->skills.get(actor->swing_skill); skill && skill->srvdofunc == ServerDoFunction::kLeap) {
+                    if (actor->seq_struck == 1) { do_sounds(now_ms); spot(*skill, now_ms); start_delay(now_ms); }   // paid for at its start
+                    else if (actor->seq_struck == 2 && actor->leap && now_ms < actor->leap->lands) {
+                        --actor->seq_struck;
+                        actor->player.mode_ms += actor->seq_frame_ms;
+                        actor->pmode_until += actor->seq_frame_ms;
+                        break;
+                    }
+                    continue;
+                }
                 // Frenzy's and Double Swing's second hand looks for another
                 // target (FUN_0056bd10 on the odd frame, FUN_005d8e00 /
                 // FUN_005d8470).
@@ -2608,6 +2620,7 @@ auto Fight::move_event(const d2d::rules::Skill& skill, std::uint32_t now_ms) -> 
             std::uint32_t air = actor->seq_frame_ms;
             for (std::size_t k = seq_at(now_ms) + 1; k < actor->seq.size() && actor->seq[k].event != 1; ++k) air += actor->seq_frame_ms;
             actor->smove = { actor->player.x + dx / distance * land, actor->player.y + dy / distance * land, land / (float(air) / 1000.f), land > 0.f, true };
+            actor->smove.from_x = actor->player.x; actor->smove.from_y = actor->player.y; actor->smove.took_off = now_ms;
             face(actor->player, direction16(dx, dy));
         } else if (actor->seq_struck == 2) {
             if (actor->smove.active) { actor->player.x = actor->smove.target_x; actor->player.y = actor->smove.target_y; }

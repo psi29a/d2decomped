@@ -2,7 +2,7 @@
 // test-links: rules
 // A client missile's motion record, launched and stepped (FUN_004da350), against stock 1.14d's own
 // run by tools/emu/motion_draw.py (motion_draw_cases.inc): Meteor's fall, Blizzard's shards and
-// random launches; and its throws (motion_toss_cases.inc, --toss). Then where the draws put the offsets, without perspective.
+// random launches; and its throws (motion_toss_cases.inc, --toss) and a leap's (motion_leap_cases.inc, --leap). Then where the draws put the offsets, without perspective.
 #include <motion.hpp>
 
 #include <cassert>
@@ -32,6 +32,11 @@ int main() try {
         motion.ahead = 1;
         assert(row.steps == 0 || d2d::rules::motion_draw(motion, row.steps - 1).z == row.draw_z);
     }
+    struct Leap { int apart, velocity, frames, pull; };
+    const Leap leaps[] = {
+#include "motion_leap_cases.inc"
+    };
+    for (const auto& row : leaps) assert((d2d::rules::leap_toss(row.apart, row.velocity) == d2d::rules::Toss{ 0, row.frames, row.pull }));
     // Meteor's first frame: the sprite its whole height up (FUN_00471ec0), a shadow half of it, truncated, on both
     // screen axes (FUN_00471620).
     const auto first = d2d::rules::motion_screen({ -435, -218, -1450 });

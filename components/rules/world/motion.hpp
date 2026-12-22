@@ -39,6 +39,9 @@ struct MotionState { MotionDraw draw; int bounces = 0; };
 [[nodiscard]] MotionState motion_after(const MotionRecord& motion, int steps);
 [[nodiscard]] inline MotionDraw motion_draw(const MotionRecord& motion, int steps) { return motion_after(motion, steps).draw; }
 
+// A leap `apart` subtiles off (FUN_006417f0's distance) at `velocity`, whole 1/16 subtiles a frame.
+[[nodiscard]] Toss leap_toss(int apart, int velocity);
+
 // Where it's drawn, off its spot's place on the screen: a height straight up.
 struct ScreenShift { int x = 0, y = 0; };
 [[nodiscard]] constexpr ScreenShift motion_screen(const MotionDraw& drawn) { return { drawn.x, drawn.y + drawn.z }; }
