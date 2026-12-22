@@ -47,11 +47,10 @@ net-join.md:973's front-end `Sleep(0)` wait sits between this call and
 The oracle writes its own eight key blocks and the two globals, runs the real
 code with the real `sample_key_get` behind it, and hooks `FUN_00515c60` to
 record the sample, the target and the time each busy slot is stopped with.
-Observables of a case: the pointers handed to the key getter, the ramp calls,
-the 36 bytes of globals, `ESI` across the `PUSH`/`POP`, `ESP` after the `RET`
-and `EIP == emu.RET_MAGIC`. Every global is preset dirty before each run, so a
-store that does not fire shows up as residue. The stock body is checked byte
-for byte first. `--mutation-check` plants one defect at a time in the model.
+A case checks the pointers handed to the key getter, the ramp calls, `ESI`
+across the `PUSH`/`POP`, `ESP` after the `RET` and `EIP == emu.RET_MAGIC`.
+The stock body is checked byte for byte first. `--mutation-check` plants one
+defect at a time in the model.
 
 `d2d` has no counterpart of this function (not compared): d2d has no
 DirectSound UI sample list.
