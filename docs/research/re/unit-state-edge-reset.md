@@ -14,7 +14,7 @@ Row of `build/gaps/functions.tsv` carrying status `cited` on 2026-12-22
 |---|---|---|
 | `0x004d9ad0..0x004d9ad6` | `FUN_0046f000(esi)` | pre-reset hook |
 | `0x004d9ad7..0x004d9af9` | type/mode check; `type==0 && mode==0x12` returns; `type in (0,1)` calls `FUN_00480e70(esi, 1)` | player/monster overlay edge reset |
-| `0x004d9afa..0x004d9b1b` | `FUN_00470610(esi, 1)`, `FUN_00624390(esi)`, `[esi+0x44]=0`, `FUN_00620210(esi, 0)` | clear frame-rate field and finalize reset |
+| `0x004d9afa..0x004d9b1b` | `FUN_00470610(esi, 1)`, `FUN_00624390(esi)`, `[esi+0x44]=0`, `FUN_00620210(esi, 0)` | clear animation-position field and finalize reset |
 
 ## Verification
 
