@@ -371,6 +371,9 @@ inline std::vector<std::byte> write_save(std::span<const std::byte> original, co
         }
         bytes.insert(bytes.end(), original.begin() + std::ptrdiff_t(after), original.end());
     } else {                                                 // fresh: no golem
+        // ponytail: FUN_00569a00 writes "kf", a byte and the Iron Golem's
+        // item (pet type 3, class 0x123, FUN_005316d0) when the player has
+        // one; d2d keeps the template's golem or writes none.
         if (corpse) corpse_list();
         else for (const char letter : { 'J', 'M', '\0', '\0' }) bytes.push_back(std::byte(letter));
         if (header.expansion()) {
