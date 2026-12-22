@@ -1767,7 +1767,7 @@ address	name	evidence
 004f89f0	tile_blit_clip_lit	As tile_blit_clip through tile_blit_iso_lit. Only caller FUN_004f8b80 (unnamed-frontier.md)
 004f8de0	view_box_state_commit	ECX, EDX, two stack words (ret 8): the four stored at 0x7d5448..0x7d5454; when EDX differs from 0x7d557c it is stored there and view_step_fill runs, when 0x7c8cc4 differs from 0x72dbfc view_box_set(EDX, word 1) runs; verified view_box_state_commit.py (unnamed-frontier.md)
 004f8fc0	set_7d55d8	DAT_007d55d8 = the value; 1. Only caller the app start FUN_0044b8a0 (unnamed-frontier.md)
-004f8fe0	d2win_screen_setup	77 bytes, uint32(): calls FUN_00502c60, FUN_00502ef0(1), FUN_005070d0, item_palettes_load, zeroes [0x7d55d8], registers 0x72dc48 on msg 0x21 via FUN_00506da0(window_handle_get()), calls FUN_004fb480(0), zeroes [0x7d55ec], returns 1; oracle d2win_screen_setup.py
+004f8fe0	d2win_screen_setup	77 bytes, uint32(): calls FUN_00502c60, FUN_00502ef0(1), FUN_005070d0, item_palettes_load, zeroes [0x7d55d8], registers the 33-row handler table 0x72dc48 (count 0x21) via FUN_00506da0(window_handle_get()), calls FUN_004fb480(0), zeroes [0x7d55ec], returns 1; oracle d2win_screen_setup.py
 004f9060	renderer_mode_apply	DAT_007d55b8 = mode; mode 1: spritecache_reset(mode) then pass (0, 0x800000, 0x7d000, 0); FUN_004f6080(mode) for the mode value (renderer-mode-apply.md)
 004f9130	renderer_slot_d4	The renderer's slot +0xd4. Only caller FUN_0044f360 (unnamed-frontier.md)
 004f9140	set_7d55b0	DAT_007d55b0 = the value; 1. 4 callers, among them FUN_0043b080 (unnamed-frontier.md)
@@ -1803,7 +1803,7 @@ address	name	evidence
 004fb6a0	textbox_line_list_clear	Kind 4: frees the +0x48 line chain (five members at +0..+0x10 with line 0xe7, node with line 0xe9, file 0x6dc840), zeroes +0x50/+0x48/+0x4c/+0x54/+0x58, returns 1; a null control returns 0 (textbox-line-list-clear.md)
 004fb740	textlist_set_extra	Kind 4: +0xa0, +0xa4 = the two values; 1. Callers FUN_00431c90, FUN_00435580, FUN_004380f0, FUN_00438560 (src-frontier.md)
 004fb910	textbox_line_count_54_get	Validates textbox (non-null 0x23e, type 4 0x23f) and returns [ECX+0x54] (textbox-line-count-54-get.md)
-004fb950	textbox_line_count_58_get	Validates textbox (non-null 0x24a, type 4 0x24b) and returns [ECX+0x58] (textbox-line-count-58-get.md)
+004fb950	textbox_top_row_58_get	Validates textbox (non-null 0x24a, type 4 0x24b) and returns [ECX+0x58] top-row index, +0x54 is line count (textbox-line-count-58-get.md)
 004fb990	textbox_selected_line_get	Validates textbox (non-null 0x256, type 4 0x257) and returns [ECX+0x60] (textbox-selected-line-get.md)
 004fba30	textbox_set_top	kind 4 control ECX, top row index EDX: clamps the top to the +0x54 count, caches the min(top, count) row node behind +0x50/+0x58 (the +0x48 chain walked through +0x1c) and runs scrollbar_set_pos on the +0x90 bar with the clamped value; a null control asserts line 625 and another kind 626. Callers include textbox_list_key FUN_004fc3f0 and d2d_scrollbar_mouse (frontier-ring.md); chatdlg scrolls its boxes with it (chatdlg.md); verified by textbox_set_top.py
 004fbe90	textlist_count	EAX kind 4: the number of lines on its list (+0x50, next +0x1c). Only caller FUN_004fc9b0 (src-frontier.md)
@@ -2023,7 +2023,6 @@ address	name	evidence
 00514ec0	ui_sound_play	Fastcall name: the list's record with that name (case-sensitive), then the first of the eight samples with the same channel count that isn't busy (FUN_00515710): reset, loaded, mixed, played. Callers FUN_00433bf0, ... (src-frontier.md)
 00514fb0	ui_sounds_busy	No argument: 0 while DAT_008817fc is clear, else 1 when one of the eight pointers at 0x8817dc has a nonzero sample_key_get key (+0x1c); the loop bound is the immediate 0x8817fc. Caller d2d_frontend_screen_run (net-join.md:973). Verified ui_sounds_busy.py (ui_sounds_busy.md)
 00515020	ui_sounds_stop_busy	No argument: while DAT_008817fc is set, each of the eight sample pointers at 0x8817dc whose sample_key_get key (+0x1c) is nonzero is stopped with FUN_00515c60(sample, 0, 0xc8); the flag clear skips the walk (src-frontier.md; tools/emu/ui_sounds_stop_busy.py)
-00515020	ui_sounds_fade_all	Fade out all active UI sound slots (0x8817dc..0x8817f8) over 200 ms when enabled (ui-sounds-fade-all.md)
 00515060	read_dword_8817fc	Return the dword at 0x8817fc (source-leaf-routines.md)
 00515070	ui_sounds_shutdown	Flag-gated UI-sounds teardown: stops and frees the eight slots at 0x8817dc, drains the WAV chain at 0x881800 via SMemFree (lines 0x62/0x63, .\Src\D2SoundFast.cpp), clears the flag, DeleteCriticalSection on the 0x8817c4 section. Callers d2d_frontend_screen_run 0x435c7e and FUN_00441b70 0x442012 (ui-sounds-shutdown.md); verified ui_sounds_shutdown.py
 00515180	sample_stream_fill	Fastcall (sample, source offset, buffer offset, bytes): locks the buffer (+0x2c) and copies from the sample data, wrapping to the loop start (+0x44) when looping (+0x40), the rest zeroed; unlocks (+0x4c); a finished ... (src-frontier.md)
