@@ -27,7 +27,10 @@ struct Box {
 struct SafeInset { float left = 0, top = 0, right = 0, bottom = 0; };
 inline SafeInset safe_inset;
 inline float viewport_width = 800.f;
-inline float legacy_offset() { return float((int(viewport_width) - 800) / 2); }
+// The UI's band in the viewport (main.cpp): the in-game screen's width and height (screen.hpp), 800 x 600
+// or 640 x 480; a widescreen viewport is wider than the band, centred on it.
+inline float band_width = 800.f, viewport_height = 600.f;
+inline float legacy_offset() { return float((int(viewport_width) - int(band_width)) / 2); }
 inline float to_legacy_x(float point_x) { return point_x - legacy_offset(); }
 inline float to_viewport_x(float point_x) { return point_x + legacy_offset(); }
 inline Box translate_legacy_box(Box box) { box.x = to_viewport_x(box.x); return box; }
@@ -61,20 +64,20 @@ inline constexpr float kBeltSize = 48.f, kBeltGap = 6.f, kSkillSize = 72.f, kAtt
 inline constexpr int kSkillButtons = 4, kAttackBind = 4;
 /** Life, then stamina|XP, then mana sit this far under the 2x2 chip block, as a fraction of chip height (¼–½). */
 inline constexpr float kBarGapChip = 0.35f, kBarBlockH = 64.f;
-inline constexpr int kTouchStorePanelX = 400;
 inline constexpr float kMoveHitW = 200.f, kMoveHitH = 220.f, kMoveVisualW = 100.f, kMoveVisualH = 110.f;
 /** Finger movement that turns an item tap into a drag-and-drop pickup. */
 inline constexpr float kItemDragSlop = 14.f;
 inline constexpr std::uint32_t kBeltDoubleTapMs = 280;
 inline constexpr std::uint32_t kMoveDoubleTapMs = 320, kTreeDoubleTapMs = 320;
 inline constexpr float kMoveTapSlop = 18.f;
-inline constexpr Box kTreeLearnConfirm{ 16.f, 490.f, 110.f, 44.f }, kTreeLearnCancel{ 136.f, 490.f, 110.f, 44.f };
-inline constexpr Box kTreeAssign{ 16.f, 545.f, 240.f, 50.f };
+[[nodiscard]] inline Box tree_learn_confirm() { return { 16.f, viewport_height - 110.f, 110.f, 44.f }; }
+[[nodiscard]] inline Box tree_learn_cancel() { return { 136.f, viewport_height - 110.f, 110.f, 44.f }; }
+[[nodiscard]] inline Box tree_assign() { return { 16.f, viewport_height - 55.f, 240.f, 50.f }; }
 
 /** Confirm, Cancel, or Assign while those buttons are shown (not a tree miss). */
 [[nodiscard]] inline bool tree_preview_chrome_hit(float x, float y, bool show_learn, bool show_assign) {
-    if (show_learn && (kTreeLearnConfirm.contains(x, y) || kTreeLearnCancel.contains(x, y))) return true;
-    return show_assign && kTreeAssign.contains(x, y);
+    if (show_learn && (tree_learn_confirm().contains(x, y) || tree_learn_cancel().contains(x, y))) return true;
+    return show_assign && tree_assign().contains(x, y);
 }
 
 /** Two taps of the same control: close in time and in place, not a drag. */
@@ -189,7 +192,7 @@ inline ItemSheet make_item_sheet(bool can_use, bool can_sell, bool can_buy, bool
     sheet.show_buy = can_buy;
     sheet.show_fill = can_fill;
     constexpr float kWidth = 220.f, kHeight = 40.f, kGap = 8.f;
-    float left = 290.f, top = 188.f;
+    float left = band_width * .5f - 110.f, top = viewport_height * .5f - 112.f;
     const auto place = [&](Box& box, bool shown) {
         if (!shown) { box = {}; return; }
         box = { left, top, kWidth, kHeight };
@@ -212,7 +215,7 @@ inline ItemSheet make_confirm_sheet() {
     sheet.open = true;
     sheet.identifying_target = true;
     constexpr float kHeight = 40.f;
-    float left = 290.f, top = 188.f;
+    float left = band_width * .5f - 110.f, top = viewport_height * .5f - 112.f;
     sheet.confirm = { left, top, 100.f, kHeight };
     sheet.cancel = { left + 120.f, top, 100.f, kHeight };
     return sheet;
@@ -224,7 +227,7 @@ inline Box anchor_box(float width, float height, bool left, bool top) {
     if (left) box.x = safe_inset.left + kPad;
     else box.x = viewport_width - safe_inset.right - width - kPad;
     if (top) box.y = safe_inset.top + kPad;
-    else box.y = 600.f - safe_inset.bottom - height - kPad;
+    else box.y = viewport_height - safe_inset.bottom - height - kPad;
     return box;
 }
 
@@ -233,7 +236,7 @@ inline Box placed(Box box) {
     if (box.x < kEdge) box.x += safe_inset.left;
     if (box.y < kEdge) box.y += safe_inset.top;
     if (box.x + box.width > viewport_width - kEdge) box.x -= safe_inset.right;
-    if (box.y + box.height > 600.f - kEdge) box.y -= safe_inset.bottom;
+    if (box.y + box.height > viewport_height - kEdge) box.y -= safe_inset.bottom;
     return box;
 }
 
@@ -259,6 +262,12 @@ inline Layout layout_boxes() {
     out.map = { out.done.x + ui_scale(12.f), out.done.y + ui_scale(68.f), ui_scale(52.f), ui_scale(48.f) };
     const float track_y = out.bind.y + out.bind.height + bar_gap() + kBarBlockH;
     out.quest_track = { safe_inset.left + 6.f, track_y, ui_scale(172.f), 88.f };
+    // On a low screen with deep insets it would lie on the stick: beside the chips instead.
+    if (track_y + out.quest_track.height > out.move_visual.y + (out.move_visual.height - ui_scale(44.f)) * .5f) {
+        out.quest_track.x = out.stats.x + chip + gap;
+        out.quest_track.y = out.menu.y;
+        out.quest_track.width = std::clamp(out.done.x - gap - out.quest_track.x, 0.f, out.quest_track.width);
+    }
     // Large thumb targets fan left and upward from the main attack target.
     constexpr float skill_hit = 80.f;
     const float attack_cx = attack_x + attack * .5f, attack_cy = attack_y + attack * .5f;
@@ -284,14 +293,14 @@ inline Layout layout_boxes() {
     out.interact = { potion_x, attack_cy - 216.f, 64.f, 64.f };
     out.mana = { potion_x, attack_cy - 136.f, 64.f, 64.f };
     out.healing = { potion_x, attack_cy - 56.f, 64.f, 64.f };
-    const float orb_bottom = 600.f - safe_inset.bottom - 6.f;
+    const float orb_bottom = viewport_height - safe_inset.bottom - 6.f;
     const float orb_center = viewport_width * .5f;
     const float mana_x = std::min(orb_center - 13.f, out.healing.x - 90.f);
     out.life_orb = { mana_x - 110.f, orb_bottom - 100.f, 82.f, 100.f };
     out.mana_orb = { mana_x, orb_bottom - 100.f, 82.f, 100.f };
     const float left_controls = std::min({ out.skills[0].x, out.mana.x, out.healing.x });
     out.move.width = std::max(out.move.width, std::min(left_controls - 8.f, viewport_width * .55f) - out.move.x);
-    out.move.height = std::max(out.move.height, 600.f - safe_inset.bottom - out.move.y);
+    out.move.height = std::max(out.move.height, viewport_height - safe_inset.bottom - out.move.y);
     return out;
 }
 
@@ -510,7 +519,7 @@ public:
             aim_x = x; aim_y = y;
             dragged = dragged || (!stationary && std::hypot(x - origin_x, y - origin_y) > 10);
             if (phase == Phase::Up) {
-                const bool in_band = x >= 0 && x < viewport_width && y >= 0 && y < 600;
+                const bool in_band = x >= 0 && x < viewport_width && y >= 0 && y < viewport_height;
                 const bool accepted = in_band && preview.valid;
                 if (accepted && !release_consumed_) casts.push_back(preview);
                 if (skill_feedback_ >= 0) {

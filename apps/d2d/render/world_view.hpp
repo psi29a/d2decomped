@@ -80,6 +80,8 @@ struct Unit {
     int missile_rate = 0;                // a missile's own, in 256ths of a frame a tick (unit +0x4c); 0: its AnimSpeed
     int missile_z = 0;                   // ... and its motion z, pixels down the screen (View::Shot::motion_z)
     d2d::rules::MotionRecord missile_motion;   // ... and its motion record as launched (View::Shot::motion)
+    d2d::rules::Toss jump;               // a leaper's arc (UnitState::jump), and the frames it has been in it
+    int jump_step = 0;
     std::uint32_t missile_dies = 0;      // ... and when its Range runs out (View::Shot::dies), 0 unknown
     std::uint32_t missile_born_key = 0;  // ... and its birth as the host stamped it (View::Shot::host_born): its fire's seed key
     std::optional<d2d::rules::Rng> missile_seed;   // ... and its client unit's seed as made (View::Shot::client_seed)

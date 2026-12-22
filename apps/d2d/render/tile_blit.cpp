@@ -38,7 +38,7 @@ void blit_tile_pixels(std::vector<std::uint8_t>& framebuffer, const d2d::dt1::Ti
                       int screen_x, int screen_y, int alpha_all, const Hole* hole, Rows rows, ColourAt colour_at) {
     const int screen_w = fb_width(framebuffer);
     const int x_begin = std::max(0, -screen_x), x_end = std::min(tile.width, screen_w - screen_x);
-    const int y_begin = std::max(0, rows.begin - screen_y), y_end = std::min(std::abs(tile.height), std::min(int(kScreenHeight), rows.end) - screen_y);
+    const int y_begin = std::max(0, rows.begin - screen_y), y_end = std::min(std::abs(tile.height), std::min(fb_height(), rows.end) - screen_y);
     if (x_begin >= x_end) return;
     const bool opaque = !hole && alpha_all >= 255;
     if (!hole && alpha_all < 0x40) return;
@@ -84,7 +84,7 @@ void blit_dt1_tile(std::vector<std::uint8_t>& framebuffer,
     if (!hole && alpha_all >= 255) {
         const int screen_w = fb_width(framebuffer);
         const int x_begin = std::max(0, -screen_x), x_end = std::min(tile.width, screen_w - screen_x);
-        const int y_begin = std::max(0, rows.begin - screen_y), y_end = std::min(std::abs(tile.height), std::min(int(kScreenHeight), rows.end) - screen_y);
+        const int y_begin = std::max(0, rows.begin - screen_y), y_end = std::min(std::abs(tile.height), std::min(fb_height(), rows.end) - screen_y);
         if (x_begin >= x_end) return;
         std::array<std::uint32_t, 256> lut{};
         for (std::size_t i = 0; i < 256; ++i) {
@@ -109,7 +109,7 @@ void blit_dt1_shadow(std::vector<std::uint8_t>& framebuffer, const d2d::dt1::Til
                      const d2d::palette::Palette& pal, int screen_x, int screen_y) {
     const int screen_w = fb_width(framebuffer);
     const int x_begin = std::max(0, -screen_x), x_end = std::min(tile.width, screen_w - screen_x);
-    const int y_begin = std::max(0, -screen_y), y_end = std::min(std::abs(tile.height), int(kScreenHeight) - screen_y);
+    const int y_begin = std::max(0, -screen_y), y_end = std::min(std::abs(tile.height), fb_height() - screen_y);
     if (x_begin >= x_end) return;
     for (int y = y_begin; y < y_end; ++y) {
         const auto* row = tile.pixels.data() + std::size_t(y) * std::size_t(tile.width);
@@ -224,7 +224,7 @@ void blit_dt1_wall_lit(std::vector<std::uint8_t>& framebuffer, const d2d::dt1::T
 }
 
 void draw_in_bands(int bands, const std::function<void(Rows)>& draw) {
-    const int band_height = (int(kScreenHeight) + bands - 1) / bands;
+    const int band_height = (fb_height() + bands - 1) / bands;
     const std::function<void(int)> band = [&](int index) { draw({ index * band_height, (index + 1) * band_height }); };
     if (bands <= 1) { band(0); return; }
     // Made on the first call and never destroyed: at exit a static pool's

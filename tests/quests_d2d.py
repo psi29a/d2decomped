@@ -985,8 +985,13 @@ def act5():
     until("on the Throne of Destruction", lambda: level() == 131, 60)
     cmd("debug warp 18 12"); time.sleep(1)
     expired = game_deadline(240)
+    stepped_up = False
     while not expired() and "Baal goes into the Worldstone Chamber" not in log_text():
         cmd("debug kill spare baalthrone within 60"); time.sleep(1)
+        # Off his throne he walks only with a foe within 35 subtiles (BaalToStairs' search type 1, 0x73d2b8).
+        if not stepped_up and "Baal leaves his throne" in log_text():
+            cmd("debug warp 18 6"); stepped_up = True
+    assert "Baal goes into the Worldstone Chamber" in log_text(), "Baal stays"
     assert log_text().count("Eve of Destruction: wave") == 5, "five waves"
     portal = objects(70)
     assert portal, "no Chamber portal"

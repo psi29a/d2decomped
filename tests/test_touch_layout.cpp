@@ -39,7 +39,19 @@ int main() try {
         press.event(11, Phase::Down, box.x + 2, box.y + 2, box);
         assert(!press.event(11, Phase::Cancel, box.x + 2, box.y + 2, box) && !press.owns(11));
     }
-    viewport_width = 800.f; safe_inset = {};
+    // 640x480: a press on the stick's centre is the stick's, the quest line's own place on the screen and clear of the chips.
+    viewport_width = band_width = 640.f; viewport_height = 480.f;
+    for (const float inset : { 0.f, 24.f, 48.f, 96.f }) {
+        safe_inset = { inset, inset, inset, inset };
+        const auto layout = layout_boxes();
+        const auto& track = layout.quest_track;
+        assert(!track.contains(layout.move_visual.x + layout.move_visual.width * .5f, layout.move_visual.y + layout.move_visual.height * .5f));
+        assert(track.x >= inset && track.x + track.width <= layout.done.x && track.y >= inset);
+        for (const auto* chip : { &layout.menu, &layout.skills_bar, &layout.stats, &layout.quest, &layout.bind })
+            assert(!track.contains(chip->x + chip->width * .5f, chip->y + chip->height * .5f));
+        assert(tree_learn_confirm().y + 44.f < tree_assign().y && tree_assign().y + tree_assign().height <= 480.f);
+    }
+    viewport_width = band_width = 800.f; viewport_height = 600.f; safe_inset = {};
     return 0;
 } catch (const std::exception& error) {
     std::fprintf(stderr, "%s\n", error.what());
