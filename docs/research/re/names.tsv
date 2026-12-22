@@ -3680,6 +3680,7 @@ address	name	evidence
 00643580	skill_param_by_level	Fastcall (skill, level ≥ 1): +0x160 + (level − 1) × +0x164 of its Skills.txt row (data tables +0xb98, 0x23c bytes, count +0xba0); 0 otherwise. Only caller d2d_skills_calc_operand (unnamed-frontier.md)
 00643620	unit_state_list_set	stack on, EDI unit, EBX state: on makes or finds the state's stat list (FUN_006256b0 / FUN_006251f0, FUN_00626e10), off detaches and frees it
 00643690	skill_passivestate	(skill id) -> Skills record +0x94 passivestate if > 0, else 0 (also for an id outside [0, [0x744304]+0xba0)); skills.md "Skill accessors"
+00643700	skill_calc_rand	Skill calc rand(a, b) builtin (ECX=lo, EDX=hi, unused, ctx, RET 8): returns 0 if ctx==0, returns lo if signed lo>=hi, else lo + seed_rand_below([ctx]+0x20, hi-lo+1) (skill-calc-rand.md)
 00643890	signed_byte_at_14	One stack pointer (ret 4): 0 for a null pointer or a null slot, else the sign-extended byte at (**p + 0x14). Leaf measured 2026-12-05.
 006438f0	skill_node_next	(node) -> node +4, 0 for a null node; same body as FUN_00643910; skills.md "Skill accessors"
 00643910	skill_list_first	(list header) -> header +4 (the first node), 0 for null; same body as FUN_006438f0; skills.md "Skill accessors"
