@@ -5,7 +5,10 @@
 the disassembly of `0x410b70..0x410b8d` (12 instructions), `0x410b90..0x410c3a`
 (68 instructions), `0x410c40..0x410cea` (68 instructions) and
 `0x410cf0..0x410d80` (60 instructions) with the Ghidra
-`Disasm` script, 2026-12-04.  These are the small single-bit and byte-run helpers of the
+`Disasm` script, 2026-12-04.  `FUN_00410B10`'s own reading, its call sites and
+its oracle were added on 2026-12-21 (the same `Disasm` script over
+`0x410b10..0x410b2d`, 12 instructions, and `XrefsTo`).  These are the small
+single-bit and byte-run helpers of the
 `0x410b10..0x410cf0` block, next to the bit reader/writer documented in
 `bit-buffer.md` (`0x410e40` upwards).  No source-file assert names the module
 and game.exe has no symbol for any of them, so the names below are the ones the
@@ -14,6 +17,7 @@ tracing agent chose; `bits_set` and `bits_clear` are the rows already in
 
 ```sh
 cd tools/emu
+.venv/bin/python bits_set.py --exe /path/to/game.exe --mutation-check
 .venv/bin/python bits_toggle.py --exe /path/to/game.exe --mutation-check
 .venv/bin/python bits_and_or.py --exe /path/to/game.exe --mutation-check
 .venv/bin/python bits_not.py --exe /path/to/game.exe --mutation-check
@@ -24,12 +28,87 @@ d2d has no counterpart of the rows below (its bit stream port is
 
 | Address | Name | Reading | d2d |
 |---|---|---|---|
-| `FUN_00410B10` | `bits_set` | ORs byte `arg1[n >> 3]` with `0x6ce268[n & 7]` (`names.tsv`).  Callers `FUN_00572360`, `FUN_00572420`, `FUN_0065C360`, `FUN_0065C4D0`, `FUN_006BD780` (`game-calls.tsv`, 2026-12-04) | no counterpart |
+| `FUN_00410B10` | `bits_set` | ORs byte `arg1[n >> 3]` with `0x6ce268[n & 7]` (`names.tsv`).  Seven call sites in `FUN_00572360`, `FUN_00572420`, `FUN_0065C360`, `FUN_0065C4D0`, `FUN_006BD780` (`XrefsTo`, 2026-12-21, below) | no counterpart |
 | `FUN_00410B50` | `bits_clear` | ANDs byte `arg1[n >> 3]` with `0x6ce2e8[n & 7]`, the complement table (`names.tsv`).  Callers `FUN_005724C0`, `FUN_0065C3A0`, `FUN_0065C3E0`, `FUN_0065C4D0`, `FUN_006BD780` (`game-calls.tsv`, 2026-12-04) | no counterpart |
 | `FUN_00410B70` | `bits_toggle` | Two stack arguments (byte address, index), removed by the callee (`ret 8`): XORs byte `address + (index >> 3)` with the table byte `0x6ce268[index & 7]`, returns that mask.  XrefsTo: 0 (2026-12-04) | no counterpart |
 | `FUN_00410B90` | `bits_and` | Four stack arguments (first source, second source, destination, count), removed by the callee (`ret 0x10`): `dst[i] = a[i] AND b[i]` for `i < ceil(count / 8)`, the first `4 * trunc(ceil(count / 8) / 4)` bytes as dwords and the left bytes one by one; the fourth argument slot is overwritten with `trunc((count + 7) / 8)`.  XrefsTo: 0 (2026-12-04) | no counterpart |
 | `FUN_00410C40` | `bits_or` | The twin of `bits_and` with OR for AND: the same 68 instructions at the same relative offsets, `dst[i] = a[i] OR b[i]` for `i < ceil(count / 8)`, the count slot overwritten with `trunc((count + 7) / 8)`; `ret 0x10`.  XrefsTo: 0 (2026-12-04) | no counterpart |
 | `FUN_00410CF0` | `bits_not` | Three stack arguments (source, destination, count), removed by the callee (`ret 0xc`): `dst[i] = NOT src[i]` for `i < ceil(count / 8)`, the first `4 * trunc(ceil(count / 8) / 4)` bytes as dwords and the left bytes one by one; the count slot is overwritten with `4 * trunc(qw / 4)` only when the dword loop runs.  XrefsTo: 0 (2026-12-04) | no counterpart |
+
+## The disassembly of `FUN_00410B10`
+
+```text
+00410b10  PUSH EBP
+00410b11  MOV EBP,ESP
+00410b13  MOV EAX,dword ptr [EBP + 0xc]
+00410b16  MOV EDX,dword ptr [EBP + 0x8]
+00410b19  MOV ECX,EAX
+00410b1b  SAR ECX,0x3
+00410b1e  AND EAX,0x7
+00410b21  MOV AL,byte ptr [EAX*0x4 + 0x6ce268]
+00410b28  ADD ECX,EDX
+00410b2a  OR byte ptr [ECX],AL
+00410b2c  POP EBP
+00410b2d  RET 0x8
+```
+
+Two stack arguments, the same pair `bits_toggle` takes: `[EBP+0x8]` is the byte
+address and `[EBP+0xc]` the index.  The index splits the same way — `SAR ECX,3`
+gives the signed byte offset, which walks below the address for a negative index,
+and `AND EAX,7` gives the bit — and the mask comes from the same dword table at
+`0x6ce268` (`docs/research/re/runtime-support.md`: `FUN_00408ce0`'s init
+self-check, line 0x576, requires `0x6ce268[i]` to be `1 << i`).  The one
+difference from `bits_toggle` is the operation: `OR byte ptr [ECX],AL` at
+`0x410b2a`, where `0x410b8a` XORs.  Against `bits_clear` (`0x410b50`) the
+difference is that table plus AND, the complement bytes at `0x6ce2e8`.
+
+So the bit is set and left set: a second call with the same index changes nothing,
+which is what the callers below want.  EAX at the `ret` is the mask byte (the
+upper bits came from `AND EAX,7` and `MOV AL,..` replaced the low one), and
+`POP EBP; RET 8` leaves ESP 12 bytes above the entry ESP.  There is no guard on
+the address: a null one writes at `[index >> 3]` and faults.
+
+### Its call sites
+
+`XrefsTo 00410B10`, 2026-12-21, lists seven sites in five functions:
+
+| Caller | Sites | What it sets |
+|---|---|---|
+| `FUN_00572360` | `0x57239b`, `0x5723b2` | the player's NPC-introduction bit, `pcdata + 0x60 + difficulty * 4`, from the `{class, bit}` table at `0x732738` (count at `0x732734`) — the row's bit when the class is in it (`0x5723a5`), else bit 0 (`0x572393`).  `quests-act5.md:52` |
+| `FUN_00572420` | `0x572449`, `0x57245e` | the same table, for a player's congratulations bit (`unit-sounds.md:640`); the row's bit at `0x572450`, else bit 0 at `0x572440` |
+| `FUN_0065C360` | `0x65c393` | a quest flag, bit `q * 16 + b` of the difficulty's block (`quests.md:11`) |
+| `FUN_0065C4D0` | `0x65c53f` | inside the loop that copies a difficulty's quest words on load (`rep movsd` at `0x65c50a`, `esi` from `0xe` to `0x2ae`): the word's own bit after two `bits_clear` calls and one `0x410b30` test (`quests.md:15`) |
+| `FUN_006BD780` | `0x6bde88` | a `.txt` column's flag: the bit is set when the parsed value is nonzero, and cleared by `bits_clear` at `0x6bde9a` when it is zero (`components/txtbin/bin_table.cpp`) |
+
+The two callers that take the table each have a site for the row's own bit and
+one for the fallback bit 0, which is why five functions hold seven sites.
+
+## The oracle of `FUN_00410B10`
+
+`tools/emu/bits_set.py` runs game.exe's own code (a leaf: no hook) and compares
+the runs with a Python model written from the disassembly above.  Each case
+writes a 96-byte buffer with a 16-byte guard on either side, calls the function
+with junk in ECX, EAX, EBX, ESI and EDI, and compares the three blocks, the
+returned EAX, the ESP after the `ret` and EIP == `emu.RET_MAGIC`.  `nat` cases
+pass the buffer itself so the byte touched is `buffer + (index >> 3)`, which
+keeps the signed shift observable; `mid` cases move the pointer so a chosen slot
+is written for any index, which lets `0x7fffffff`, `0x80000000` and
+`0xffffffff` run inside the buffer.
+
+The fixed cases list each of the eight bits once, the same index with its bit
+already set and with it clear (what tells an OR from the XOR, the AND and the add
+it could be read for), other bits of the target byte set (`0x55`, `0xaa`,
+`0x7f`, `0xff`), the indices `-1`, `-8`, `-9`, `-127`, `-128` and `0x370`, the
+first and last buffer slot, and both sides of each test.  `--mutation-check`
+plants one defect at a time in the model — an XOR, AND, store or add for the OR,
+the mask from `bits_clear`'s table or from the offset, the offset shifted by 2,
+taken unsigned or moved by one or folded with the incoming ECX or EBX, the write
+dropped, a second byte written, a guard block touched, three wrong return values,
+the frame not popped, a plain `ret` — and each of them must be caught.
+
+```sh
+cd tools/emu && .venv/bin/python bits_set.py --mutation-check | grep -c '^caught'
+```
 
 ## The disassembly of `FUN_00410B70`
 
