@@ -113,12 +113,12 @@ def main():
         got_pred_next = machine.r32(pred + 4)
         got_succ_prev = machine.r32(pred if is_last else succ_link)
 
-        def sym_n0(v):
+        def sym_n0(v, pred=pred):
             if v == 0:
                 return 0
             return "pred" if v == pred else f"0x{v:x}"
 
-        def sym_n4(v):
+        def sym_n4(v, sentinel=sentinel, succ_obj=succ_obj):
             if v == 0:
                 return 0
             if v == 0x33333333:
@@ -127,14 +127,14 @@ def main():
                 return "sentinel"
             return "succ" if v == succ_obj else f"0x{v:x}"
 
-        def sym_pn(v):
+        def sym_pn(v, obj_base=obj_base, sentinel=sentinel, succ_obj=succ_obj):
             if v == (obj_base & 0xFFFFFFFF):
                 return "orig"
             if v == sentinel:
                 return "sentinel"
             return "succ" if v == succ_obj else f"0x{v:x}"
 
-        def sym_sp(v):
+        def sym_sp(v, pred=pred):
             if v == pred:
                 return "pred"
             if v in (0x11111111, node):
