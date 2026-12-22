@@ -155,6 +155,7 @@ struct ItemTables {
     // (book): their 5 bits. Empty without ItemTypes.
     std::unordered_set<std::string> charms, body_parts, books;
     static constexpr int kCharmType = 13, kBodyPartType = 40, kPlayerBodyPartType = 7, kScrollType = 22, kBookType = 18;
+    int max_level = 99;   // Experience.txt MaxLvl's Amazon: the most a written skill byte holds (write_save)
 
     static ItemTables from(const txt::Table& isc, const txt::Table& armor_t,
                            const txt::Table& weapons_t, const txt::Table& misc_t,
