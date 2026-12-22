@@ -134,7 +134,7 @@ def main():
                 return "sentinel"
             return "succ" if v == succ_obj else f"0x{v:x}"
 
-        def sym_sp(v, pred=pred):
+        def sym_sp(v, pred=pred, node=node):
             if v == pred:
                 return "pred"
             if v in (0x11111111, node):
