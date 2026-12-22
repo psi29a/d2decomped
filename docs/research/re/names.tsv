@@ -2144,6 +2144,7 @@ address	name	evidence
 0052b780	c2s_send_af	Fastcall: the two-byte C->S [AF xx] (FUN_0052b330). Only caller FUN_0052a750 (src-frontier.md)
 0052b810	net_store_882d10	Stores ECX at 0x882d10. Only caller FUN_0052a750 (src-frontier.md)
 0052be20	stub_52be20	Returns. 6 callers, among them FUN_0052d440 (unnamed-frontier.md)
+0052c030	server_subsystem_shutdown	Calls FUN_00537730, DeleteCriticalSection(0x882d18), FUN_00537120, clears 0x883d38/0x883d44, sets word 0x731000=1 (server-subsystem-shutdown.md)
 0052c060	client_slot_get	Fastcall id: under 0x882d18, the client slot 0x882d34[id] unless 0 or -1. Callers FUN_0053eff0 and one more (unnamed-frontier.md)
 0052c110	client_slot_set	Slot id = the value unless it is -1 (reserved). Callers FUN_00530930 and one more (unnamed-frontier.md)
 0052c170	client_slot_alloc	(From its calls and data:) under the lock, a free slot of 0x882d34 up to DAT_00731000. Callers FUN_00530930 and one more (unnamed-frontier.md)
