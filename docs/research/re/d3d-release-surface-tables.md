@@ -13,7 +13,7 @@ Row of `build/gaps/functions.tsv` carrying status `cited` on 2026-12-22
 |---|---|---|
 | `0x006b7250..0x006b726d` | `eax = [esi+0x9712d0]`; if non-null call `[[eax]+8](eax)` and zero slot | release COM surface in primary table |
 | `0x006b726e..0x006b7285` | `eax = [esi+0x971150]`; if non-null call `[[eax]+8](eax)` and zero slot | release COM surface in secondary table |
-| `0x006b7286..0x006b7293` | `add esi, 4`; `cmp esi, 0x180`; `jl 0x6b7256`; `ret` | repeat for all 96 slots |
+| `0x006b7286..0x006b7293` | `add esi, 4`; `cmp esi, 0x180`; `jl 0x6b7256`; `ret` | repeat across the 96 slots |
 
 ## Verification
 

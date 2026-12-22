@@ -1,4 +1,4 @@
-# D2Win: editbox select all (`FUN_004fdd00`) — game.exe 1.14d
+# D2Win: editbox full selection (`FUN_004fdd00`) — game.exe 1.14d
 
 Row of `build/gaps/functions.tsv` carrying status `cited` on 2026-12-22
 (`python3 tools/gaps.py`): `004fdd00` (70 bytes; cited in `docs/research/re/d2win-messages.md` and `tools/emu/editbox_key.py`).

@@ -12,7 +12,7 @@ Row of `build/gaps/functions.tsv` carrying status `cited` on 2026-12-22
 | Range | Instructions | Meaning |
 |---|---|---|
 | `0x0041d110..0x0041d12c` | `call 0x41c1a0`; load `[0x708428]`, clamp `<= 0` to `0`, skip loop if `<= 0` | lock list and check non-empty head |
-| `0x0041d12d..0x0041d14a` | loop while `eax > 0`: if `[eax+8] == key` call `FUN_0041ca10(0x708420, eax)` else `eax = [eax+4]` | delete all matching handler records |
+| `0x0041d12d..0x0041d14a` | loop while `eax > 0`: if `[eax+8] == key` call `FUN_0041ca10(0x708420, eax)` else `eax = [eax+4]` | delete matching handler records |
 | `0x0041d14b..0x0041d151` | `call 0x41c1e0`; `pop ebp`; `ret 4` | release lock and return |
 
 ## Verification
