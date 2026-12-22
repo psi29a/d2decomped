@@ -16,20 +16,21 @@
 
 namespace d2d::client {
 
-// The right panel's right edge and bottom at 800x600 (game.exe works from
-// W - panel x and panel y + H - 480).
-constexpr int kTreeR = 720, kTreeB = 540;
+// The right panel's right edge and bottom (game.exe works from W - panel x
+// and panel y + H - 480): (720, 540) at 800x600, the screen's corner at 640x480.
+[[nodiscard]] inline int tree_right() { return ui_width() - panel_dx(); }
+[[nodiscard]] inline int tree_bottom() { return ui_height() - panel_dy(); }
 
 // A skill's icon box {left, bottom} (FUN_004aaa50 columns, FUN_004aa9c0
 // rows); icons are 48x48.
-std::pair<int, int> skill_icon_at(const d2d::rules::ClassSkill& class_skill, int panel_right = kTreeR);
+std::pair<int, int> skill_icon_at(const d2d::rules::ClassSkill& class_skill, int panel_right = tree_right());
 
 // The class skill (0..29) whose icon on tab `tab` is under (mx, my), or -1.
-int skill_at(const Scene& scene, int cls, int tab, int mouse_x, int mouse_y, int panel_right = kTreeR);
+int skill_at(const Scene& scene, int cls, int tab, int mouse_x, int mouse_y, int panel_right = tree_right());
 
 // The tab under (mx, my): the strip x R-88..R, split into bands bottom
 // (1) to top (3) (FUN_004ab7e0), or 0.
-int skill_tab_at(int mouse_x, int mouse_y, int panel_right = kTreeR);
+int skill_tab_at(int mouse_x, int mouse_y, int panel_right = tree_right());
 
 // Tab labels, as FUN_004aace0 draws them: font16, centred in R-90..R, at
 // baseline 60 + y; "Skill Choices Remaining" (0x1083..0x1085) for every
@@ -64,7 +65,7 @@ const std::vector<TreeLabel> kTreeTabs[7] = {
 struct SkillTreeTip { std::vector<TextLine> lines; std::array<int, 4> box{}; };
 void draw_skill_tree(std::vector<std::uint8_t>& framebuffer, const Scene& scene, int cls, int tab,
                      const std::array<std::uint8_t, 30>& levels, const d2d::d2s::Stats& stats, const std::array<int, 4>& attributes,
-                     const d2d::rules::CalcEnv& env, int pressed, int mouse_x, int mouse_y, int panel_right = kTreeR,
+                     const d2d::rules::CalcEnv& env, int pressed, int mouse_x, int mouse_y, int panel_right = tree_right(),
                      SkillTreeTip* late_tip = nullptr);
 void draw_skill_tree_tip(std::vector<std::uint8_t>& framebuffer, const Scene& scene, const SkillTreeTip& tip);
 

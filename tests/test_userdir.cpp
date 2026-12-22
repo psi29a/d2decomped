@@ -62,6 +62,24 @@ int main() try {
         const std::string text((std::istreambuf_iterator<char>(back)), std::istreambuf_iterator<char>());
         assert(text == "data = /b c\n# mine\nscale = 2\n");
     }
+    const auto files_in = [](const fs::path& folder) { return std::distance(fs::directory_iterator(folder), fs::directory_iterator{}); };
+    assert(files_in(dir / "sub") == 1);
+    // One it can't replace stays as it was, and nothing's left beside it.
+    fs::create_directories(dir / "folder.cfg" / "inside");
+    const auto before = files_in(dir);
+    const bool over_folder = d2d::userdir::save_cfg(dir / "folder.cfg", { { "data", "/a" } });
+    assert(!over_folder && fs::exists(dir / "folder.cfg" / "inside") && files_in(dir) == before);
+#ifndef _WIN32
+    // A link to it stays a link, and its owner's alone stays that.
+    fs::permissions(written, fs::perms::owner_read | fs::perms::owner_write);
+    fs::create_symlink(written, dir / "link.cfg");
+    const bool through_link = d2d::userdir::save_cfg(dir / "link.cfg", { { "scale", "3" } });
+    assert(through_link && fs::is_symlink(dir / "link.cfg"));
+    assert(fs::status(written).permissions() == (fs::perms::owner_read | fs::perms::owner_write));
+    saved.clear();
+    d2d::userdir::load_cfg(written, saved);
+    assert(saved.at("scale") == "3");
+#endif
     fs::remove_all(dir);
 
     set_env("D2D_USER_DIR", "");                       // empty: not set

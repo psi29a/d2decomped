@@ -64,6 +64,26 @@ int main() try {
         assert(std::ranges::all_of(camp.room_seeds, [](const d2d::rules::Rng& seed) { return seed.low != 0; }));
         std::printf("OK: the camp keeps %zu room seeds\n", camp.room_seeds.size());
     }
+    {
+        // inventory.txt's and belts.txt's two halves (FUN_0065c1f0 record + 0x10, FUN_00660cb0 row + 7, by the
+        // resolution flag): the 640x480 panels sit 0x50 left and 0x3c up of the 800x600 ones, the belt 0x50 left
+        // and 0x78 up, the same grids.
+        const ScreenLayouts& small = data->small_screen;
+        const ScreenLayouts& large = *data;
+        for (std::size_t cls = 0; cls < 7; ++cls) {
+            const auto& small_inv = small.inv_layout[cls];
+            const auto& large_inv = large.inv_layout[cls];
+            assert(small_inv.panel_x == 320 && small_inv.panel_y == 0 && large_inv.panel_x == 400 && large_inv.panel_y == 60);
+            assert(small_inv.grid_x == large_inv.grid_x - 0x50 && small_inv.grid_y == large_inv.grid_y - 0x3c && small_inv.cols == large_inv.cols && small_inv.rows == large_inv.rows);
+            assert(small_inv.slots[1][0] == large_inv.slots[1][0] - 0x50 && small_inv.slots[1][1] == large_inv.slots[1][1] - 0x3c);
+            assert(small.belts[cls].boxes == large.belts[cls].boxes);
+            assert(small.belts[cls].box[0][0] == large.belts[cls].box[0][0] - 0x50 && small.belts[cls].box[0][2] == large.belts[cls].box[0][2] - 0x78);
+        }
+        for (std::size_t bank = 0; bank < 2; ++bank)
+            assert(small.stash_layout[bank].grid_x == large.stash_layout[bank].grid_x - 0x50 && small.stash_layout[bank].rows == large.stash_layout[bank].rows);
+        assert(small.cube_layout.grid_y == large.cube_layout.grid_y - 0x3c && small.trade_layout[1].grid_y == large.trade_layout[1].grid_y - 0x3c);
+        std::printf("OK: inventory.txt and belts.txt's 640x480 rows load beside the 800x600 ones\n");
+    }
     if (data->patched) {
         // The antidote's and thawing's states (misc.txt pSpell 6, FUN_005beda0): +50 resist, +10 max,
         // for len 750, as calcs (FUN_00631530), and the states they end and put on.

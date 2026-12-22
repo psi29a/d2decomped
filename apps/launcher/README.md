@@ -27,10 +27,11 @@ Pick your Diablo II install from the list, then press **Launch**.
 | Install from discs | **Install Diablo II** → **Add ISO files...** → pick a destination |
 | Use a non-1.14d install | **Fix: use LODPatch_114d.exe...**, or **Fetch patch...** to download it |
 | Start fullscreen | tick **Fullscreen** |
+| Bigger HUD and panels (a phone, a small screen) | **Resolution**: 640x480, as the game's Video Options (d2d.cfg `resolution = 0`) |
 | Play it from Steam (Linux, Steam Deck) | exit Steam, then **Add to Steam**: adds or updates the shortcut and its library art |
 | Send crash reports | tick the crash-reports box (off by default) |
 | Update D2D | **Check for updates**: asks GitHub for the latest release only when you click it. From the Windows zip, the Linux tar.gz or the macOS .dmg's D2D.app it downloads the new package, checks its SHA-256, replaces D2D's files and starts again; your saves and settings stay. An AppImage, the Flatpak or a distro's package gets the release page ([self-update.md](../../docs/design/self-update.md)) |
-| Check where things went | the settings are in `d2d.cfg`: `data =`, `patch =`, `fullscreen =` (folder per OS: [d2d's README](../d2d/README.md)) |
+| Check where things went | the settings are in `d2d.cfg`: `data =`, `patch =`, `fullscreen =`, `resolution =` (folder per OS: [d2d's README](../d2d/README.md)) |
 
 ## When it breaks
 
