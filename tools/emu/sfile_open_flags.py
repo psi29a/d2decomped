@@ -15,12 +15,10 @@ bit 1 when its bit 1 is set, each through its own TEST/JZ pair, so the answer
 carries exactly those two bits of that word.
 
 Then the archive head decides a third time: ECX := DAT_0070835c, the first
-archive record of Storm's list. A head greater than zero (JLE not taken) with
-a nonzero DAT_00779058 leaves the answer as it is. A head of zero or negative
-falls to the second test, and there a zero DAT_00779058 ORs bit 0 in as well:
-a build with no archive open reads loose files whatever the flags word says.
-The two tests share one target, so a nonzero head with a zero flags word also
-lands there and ORs bit 0 in.
+archive record of Storm's list. Only when the signed head is zero or negative
+and the entire DAT_00779058 flags word is zero does the answer gain bit 0 (the
+loose-file fallback); a positive head or a nonzero flags word leaves the answer
+as it is.
 
 Five callers ask it (XrefsTo, measured 2026-12-19): FUN_00419980 (SFileOpenFile)
 at 0x419987, FUN_0041b650 at 0x41b659, FUN_00418b80 at 0x418b83 and
