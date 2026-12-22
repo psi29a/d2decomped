@@ -179,6 +179,45 @@ have no `names.tsv` name yet, so they are cited by address:
 5. `handle->[+0x18] += n - arg2` (`ADD dword ptr [EBX+0x18],EAX`), and EAX at
    the `ret` is `n - arg2`.  With the helpers hooked no write reaches `P`.
 
+## FUN_004122f0: SMemFindNextBlock, the block iterator
+
+Traced with an oracle (`tools/emu/storm_find_next_block.py`, 2026-12-16); d2d:
+not ported. 439 bytes (`0x4122f0..0x4124a6`, `ret 0x10`), four stack words:
+the block hash, the stop cursor of the previous round (0 on the first), the
+cursor slot and the info struct. The error string `"SMemFindNextBlock()"` sits
+at `0x6ced04`; `archive_mem_dump` walks the blocks with it (archive-mem-dump.md).
+
+1. `DAT_007788d0` is 0: run `FUN_00411cd0`; still 0: `FUN_004117a0` with ESI
+   `0x8510007d` and the words `"SMemFindNextBlock()"` and -1, return 0.
+2. arg0 non-zero, arg2 non-zero and `[arg3] == 0x1c`: a miss pushes 0x57 and
+   calls `FUN_0041c340`, return 0.
+3. `FUN_0041d300(info + 4, 0x18)` zero-fills the struct tail; the
+   `CRITICAL_SECTION` at `DAT_00776cc0 + (hash & 0xff) * 0x18` is entered
+   through the import slot `0x6cc218`; the bucket list head is
+   `DAT_007768b8[bucket]`, and a null head zeroes the cursor slot and answers 0
+   after the leave.
+4. The stop cursor (a chunk data pointer) derives the compare value: 0 when it
+   is 0; else the chunk header at arg1 - 8, or the dword at arg1 - 12 when
+   `byte [arg1 - 5] & 8` — the aligned-allocation indirection SMemFree step 3
+   uses.
+5. The walk descends the `[0]` next chain to the tail, then climbs back — each
+   step re-finds the current node's parent by walking the chain from the head —
+   and processes the nodes tail first. A node whose `[+4]` equals the hash
+   scans its chunk run `[+0x1c]..[+0x20]` (length-prefixed chunks, the u16 at
+   their start) with a carried previous-position register (ESI, 0 at the walk
+   start, persisting across nodes): the compare fires when the carried
+   position equals the derived value and the store uses the chunk one further;
+   the last chunk start is not compared.
+6. The head processed without a fire: the cursor slot is zeroed and 0 comes
+   back after the leave. The fire stores from the cursor: the data pointer is
+   `[chunk + 8]` when `byte [chunk + 3] & 4`, else chunk + 8; `*arg2` and
+   `[info + 4]` receive it, `[info + 8]` receives `~(flags >> 1) & 1`,
+   `FUN_00411910(data, 0, 0)` answers into `[info + 0xc]`, then
+   `FUN_00411b90` (`record_extents`, fastcall) runs with the chunk, info + 0x14,
+   the data pointer and info + 0x10; leave and return 1.
+
+Callers: `0045bf00` (`archive_mem_dump`).
+
 ## FUN_00412650: SMemFree(ptr, file, line, flags)
 
 Cited; d2d: not ported (mpq-archives.md and gateway-ini.md already name it
