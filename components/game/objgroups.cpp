@@ -77,6 +77,7 @@ struct ObjectRooms {
     bool quest_records = true;                           // Spawning's
     int tombs_state = 0;                                 // Spawning's
     bool orb_smashed = false;                            // Spawning's
+    bool seals_broken = false;                           // Spawning's
     bool wanderer_seen = false;                          // Spawning's
     std::bitset<128> superuniques;                      // made (game +0x1d30)
     std::vector<std::array<int, 3>> rescue_cages;       // Spawning's
@@ -846,6 +847,7 @@ struct ObjectRooms {
     void populate(bool none) {
         ++pop.rooms_done;
         const int density = std::min(level.mon.density[std::size_t(pop.difficulty)], 10000);
+        if (level.id == d2d::rules::level_ids::kChaosSanctuary && seals_broken) return;   // 0x54ec4e: a4q2 data +0x13
         if (none || density <= 0 || pop.rooms_total == 0 || index >= level.room_areas.size()) return;
         for (const auto& room_area : level.room_areas[index]) {
             if (!room_area.id || room_area.skip || (!room_area.left && !room_area.right)) continue;
@@ -1421,6 +1423,7 @@ void ObjectRooms::load(Spawning& spawning, std::size_t room_index) {
     quest_records = spawning.quest_records;
     tombs_state = spawning.tombs_state;
     orb_smashed = spawning.orb_smashed;
+    seals_broken = spawning.seals_broken;
     wanderer_seen = spawning.wanderer_seen;
     larzuk_made = spawning.marker_records.larzuk_made;
     region = std::size_t(level.id) < spawning.regions.size() ? spawning.regions[std::size_t(level.id)] : d2d::rules::Region{};

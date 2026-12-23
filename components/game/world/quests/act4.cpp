@@ -247,6 +247,7 @@ auto World::act4_kill(const Fight::Kill& kill, std::uint32_t now_ms) -> void {
 auto World::diablo_release(std::uint32_t now_ms) -> void {
         if (terror.released) return;
         terror.released = true;
+        fight.spawning.seals_broken = true;
         // FUN_005b5230 broadcasts the quest flag; FUN_0046b290 starts
         // diablo appears only for clients in the Chaos Sanctuary.
         if (level->id == d2d::rules::level_ids::kChaosSanctuary)
