@@ -293,13 +293,15 @@ auto Fight::cast(int skill, std::uint32_t now_ms, std::optional<std::pair<float,
     }
 
 // Frenzy's state (FUN_005d8c70): each hit that lands raises it a level,
-// up to the skill's, for auralencalc ticks; its aurastats (velocitypercent
+// up to the skill's (Feral Rage's and Maul's, FUN_005c77c0: up to their
+// calc2, level / 2 + 3), for auralencalc ticks; its aurastats (velocitypercent
 // dm34, attackrate dm56) are taken at that level.
 auto Fight::frenzy(const d2d::rules::Skill& skill, std::uint32_t now_ms) -> void {
         const int lvl = skill_level ? skill_level(skill.id) : 1;
         const auto env = calc_env();
         const auto found = std::ranges::find(actor->self_states, skill.id, &SelfState::skill);
-        const int frenzy_charges = std::min(found == actor->self_states.end() ? 1 : found->level + 1, lvl);
+        const int most = skill.srvdofunc == ServerDoFunction::kStackingStrike ? d2d::rules::eval_calc(game_data->skills, skill.calc[1], env, skill.id, lvl) : lvl;
+        const int frenzy_charges = std::min(found == actor->self_states.end() ? 1 : found->level + 1, most);
         const auto until = now_ms + std::uint32_t(std::max(d2d::rules::eval_calc(game_data->skills, skill.auralen, env, skill.id, lvl), 1)) * 40;
         if (found == actor->self_states.end()) actor->self_states.push_back({ skill.id, frenzy_charges, until, actor->next_effect_instance() });
         else *found = { skill.id, frenzy_charges, until, found->instance };
