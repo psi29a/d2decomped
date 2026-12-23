@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: MIT
-"""FUN_0064a5a0: Return uint8 byte at +0x94 of a missile unit's txt record.
+"""FUN_0064a5a0: Return uint8 Missiles.txt HitClass at +0x94 of a missile unit's txt record.
 
-    cd tools/emu && .venv/bin/python missile_unit_get_sub_flag.py \
+    cd tools/emu && .venv/bin/python missile_unit_get_hit_class.py \
         --exe /path/to/game.exe --mutation-check
 
 # gaps-runs: 0064a5a0
