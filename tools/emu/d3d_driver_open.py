@@ -89,6 +89,7 @@ def main():
 
     machine = emu.Emu(args.exe)
     cfg = machine.alloc(0x20)
+    cfg_view = machine.view("d3d_config", cfg)
     com_obj = machine.alloc(0x10)
     vtable = machine.alloc(0x40)
     machine.w32(G_CFG_PTR, cfg)
@@ -121,7 +122,7 @@ def main():
         state["init_ret"] = init_ret
         state["events"].clear()
         machine.w32(G_CUTSCENE, cutscene)
-        machine.w32(cfg + 0x10, cfg_flag)
+        cfg_view.mode_flag = cfg_flag
         ret = machine.call(FUNC, ecx=a0, edx=a1, limit=CALL_LIMIT)
         actuals.append((ret, tuple(state["events"])))
 
