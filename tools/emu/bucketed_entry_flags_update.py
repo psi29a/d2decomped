@@ -116,12 +116,14 @@ def main():
         return state["ret"]
 
     machine.hook(BUCKETED_ENTRY_NODE_FIND, h_find, 0)
+    entry_view = machine.view("bucketed_entry", entry)
+    node_view = machine.view("bucketed_entry_node", node)
 
     cases = gen_cases(args.count, args.seed)
     actuals = []
     for has_table, has_entry, kind, found, init_flags, mask, enable in cases:
-        machine.w32(entry, kind)
-        machine.w32(node + 4, init_flags)
+        entry_view.kind = kind
+        node_view.flags = init_flags
         state["events"].clear()
         state["ret"] = node if found else 0
         machine.call(
@@ -132,7 +134,7 @@ def main():
             edx=entry if has_entry else 0,
             limit=CALL_LIMIT,
         )
-        actuals.append((machine.r32(node + 4), tuple(state["events"])))
+        actuals.append((node_view.flags, tuple(state["events"])))
 
     for idx, (c, act) in enumerate(zip(cases, actuals, strict=True)):
         exp = model(*c, entry, table)
