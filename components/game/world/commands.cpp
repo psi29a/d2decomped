@@ -424,6 +424,18 @@ auto World::deal(const Command& command, std::uint32_t now_ms) -> bool {
             const auto cls = std::size_t(std::clamp<int>(actor->character.header.cls, 0, 6));
             const auto& start = game_data->class_start[cls];
             d2d::rules::respec(actor->character.stats, { start.str, start.ene, start.dex, start.vit }, game_data->class_gains[cls]);
+            // Each skill's node goes (FUN_00647280 -> FUN_00646fd0), and a hand on it takes Attack; one an item still gives stays.
+            auto& hands = actor->character.header;
+            const auto lost = [&](std::uint32_t skill) {
+                const auto* row = game_data->skills.get(int(skill));
+                return row && !row->cls.empty() && (!fight.skill_level || fight.skill_level(int(skill)) < 1);
+            };
+            if (lost(hands.left_skill)) hands.left_skill = 0;
+            if (lost(hands.right_skill)) {
+                hands.right_skill = 0;
+                right_skill_set(*actor, 0);
+                actor->aura = 0;
+            }
             d2d::rules::quest::set(quests(), d2d::rules::kRespecQuest, 0);
             d2d::rules::quest::set(quests(), d2d::rules::kRespecQuest, 1, false);
             d2d::log::info("Akara reset the stat and skill points");
