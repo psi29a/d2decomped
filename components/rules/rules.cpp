@@ -1219,6 +1219,21 @@ void wield_leaves(const Tables& tables, std::vector<d2d::d2s::Item>& items, d2d:
     if (const int index = hand_index(items, other); index >= 0 && item_usable(items[std::size_t(index)])) wield(items, items[std::size_t(index)]);
 }
 
+// FUN_005317b0 (its count FUN_00531750, each item FUN_005316d0): the inventory's list less the hands' two, then the
+// wielded weapon's hand and the other one, slot 4 then 5 with none wielded; a loaded pair is wielded the same way
+// again (wield_settle). The cursor's item, last there, is back in the bags by now (World::save_header).
+// tools/emu/save_item_order.py runs it.
+std::vector<d2d::d2s::Item> save_order(const Tables& tables, std::vector<d2d::d2s::Item> items) {
+    const auto* wielded = wielded_weapon(tables, items);
+    const int first = wielded && wielded->slot == d2d::d2s::body_location::kLeftArm ? wielded->slot : d2d::d2s::body_location::kRightArm;
+    std::ranges::stable_sort(items, {}, [first](const d2d::d2s::Item& item) {
+        const bool in_hand = item.location == d2d::d2s::item_location::kEquipped
+                             && (item.slot == d2d::d2s::body_location::kRightArm || item.slot == d2d::d2s::body_location::kLeftArm);
+        return !in_hand ? 0 : item.slot == first ? 1 : 2;
+    });
+    return items;
+}
+
 // A loaded character's hands: each item enters in the save's order
 // (FUN_005335e0 -> FUN_00531210, a worn one through FUN_005606b0 with the
 // requirements skipped, which calls FUN_0063d1d0 for slots 4 / 5); a new

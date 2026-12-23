@@ -218,6 +218,9 @@ void wield_enters(const Tables& tables, std::vector<d2d::d2s::Item>& items, d2d:
 // not only a weapon), becomes it.
 void wield_leaves(const Tables& tables, std::vector<d2d::d2s::Item>& items, d2d::d2s::Item& leaving);
 
+// The order one inventory's items are saved in: the hands' last, the wielded weapon's first of them.
+std::vector<d2d::d2s::Item> save_order(const Tables& tables, std::vector<d2d::d2s::Item> items);
+
 // A loaded character's hands.
 int wield_settle(const Tables& tables, std::vector<d2d::d2s::Item>& items);
 
