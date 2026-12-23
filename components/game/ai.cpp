@@ -4022,7 +4022,8 @@ void make_boss(const GameData& game_data, Monster& monster, d2d::rules::Boss kin
     if (gear) wear_gear(monster.stats, *gear);
     monster.boss = kind;
     // A minion takes its leader's mods' inits (FUN_005a2120's party callback FUN_0058f380 ->
-    // FUN_005a2100, flag 0), not their bytes (+0x1c): none of the mods' events are its own.
+    // FUN_005a2100, flag 0). It has the xfer ones' bytes too (FUN_005a0930), but the mods'
+    // events want the unique flag, so none are its own.
     monster.mods = kind == d2d::rules::Boss::minion ? std::vector<int>{} : mods;
     monster.super = super;
     monster.name_seed = name_seed;
