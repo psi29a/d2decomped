@@ -93,6 +93,8 @@ def main():
     out_buf = machine.alloc(0x10)
     entry = machine.alloc(0x140)
     block = machine.alloc(0x20)
+    entry_view = machine.view("sfile_record", entry)
+    block_view = machine.view("sfile_block", block)
     locks = []
     cur_ok = [0]
 
@@ -121,10 +123,10 @@ def main():
         locks.clear()
         cur_ok[0] = lookup_ok
         machine.w32(out_buf, init_out)
-        machine.w32(entry + 0x110, field_110)
-        machine.w32(entry + 0x118, block)
-        machine.w32(block, blk_0)
-        machine.w32(block + 4, blk_4)
+        entry_view.handle = field_110
+        entry_view.block = block
+        block_view.offset = blk_0
+        block_view.size = blk_4
         eax = machine.call(FUNC, handle, out_buf if has_out else 0, limit=CALL_LIMIT)
         actuals.append((eax & 0xFFFFFFFF, machine.r32(out_buf) if has_out else None, tuple(locks)))
 
