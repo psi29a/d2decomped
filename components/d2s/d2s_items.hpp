@@ -90,11 +90,13 @@ struct Item {
     int  durability = 0, max_durability = 0;   // max 0: indestructible / none
     int  set_id = -1, unique_id = -1;
     int  qsub = 0;                     // low (0 crude..3) / superior subtype; a normal body part's 10 bits (FUN_00629df0)
+    // 0x6283f0: its picture read.
     int  picture = -1;                 // ItemTypes InvGfx index (rings, charms, jewels ...)
     int  prefix = 0, suffix = 0;       // magic: MagicPrefix/MagicSuffix row (0 = none)
     int  rare1 = 0, rare2 = 0;         // rare/crafted name: RarePrefix/RareSuffix IDs
     std::array<int, 6> affixes{};      // rare/crafted: prefix, suffix, prefix, ... (0 = none)
     int  runeword_id = -1;
+    // 0x628340, 0x628370: its owner read and set.
     std::string owner;                 // personalized
     std::uint32_t uid = 0;                    // the item's seed (FUN_0062cbe0 seeds the unit with it); 0 in a packet
     std::vector<ItemProp> props;       // main list, runeword list appended
@@ -120,10 +122,12 @@ struct Item {
     std::uint32_t seed_low = 0, seed_high = 0;
     bool seed_kept = false;
     std::uint32_t flags = 0;
+    // 0x627f50: the class affix read.
     int version = 101, class_affix = -1, rw_extra = 0, tome = -1, set_lists = 0;
     bool charm_prefix = false;         // a normal charm's 1 bit: its 11 are the prefix (set) or the suffix
     std::size_t main_props = 0;
     std::vector<std::size_t> set_list_sizes;
+    // 0x6283d0: the ear level read.
     int ear_class = 0, ear_level = 0;
     // A compact questdiffcheck item's difficulty (stat 0x164, -1 none) and
     // the realm data a save may give an item (2 or 3 words).
@@ -299,6 +303,7 @@ struct Bits {
     std::size_t pos = 0;   // in bits
     // The save's version (header +4), what game.exe's version checks read
     // (FUN_0062cbe0's last argument); a client reads packets as 0x60.
+    // 0x62e410: a packet's header at 0x60.
     std::uint32_t file_version = 0x60;
     std::uint32_t read(int count) {
         std::uint32_t value = 0;
@@ -388,6 +393,7 @@ inline void realm(Bits& bits, Item& parsed) {
 }
 inline Item item(Bits& bits, const ItemTables& item_tables, NetPlace* net = nullptr, int depth = 0) {
     if (!net && (bits.pos % 8 || bits.read(16) != 0x4d4a)) throw std::runtime_error("d2s items: missing JM");
+    // 0x62ae20: the header read once more for its code and place.
     Item parsed;
     const std::uint32_t flags = bits.read(32);
     parsed.flags = flags;

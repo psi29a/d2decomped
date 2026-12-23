@@ -82,6 +82,7 @@ auto Rain::floors(bool mud) -> void {
     threshold = int(double(volume()) * 1000.0);
     splash_pass = bubble_pass = false;
     if (splash_at + 3 < clock) { splash_at = clock; splash_pass = threshold != 0; }
+    // 0x473770: Levels.txt Mud of the player's level.
     if (mud && bubble_at + 25 < clock) { bubble_at = clock; bubble_pass = true; }
 }
 

@@ -83,6 +83,7 @@ Scene::PlayerAnim load_composite(const d2d::mpq::Stack& mpqs,
             }
             std::string weapon_class = layer.weapon_class;
             for (auto* text : { &code, &weapon_class }) for (auto& letter : *text) letter = char(std::toupper(letter));
+            // 0x5fe2b0: the file's name, a part at a time.
             std::snprintf(path, sizeof(path), R"(data\global\CHARS\%s\%s\%s%s%s%s%s.dcc)",
                           class_code, kLayerCode[layer.type], class_code, kLayerCode[layer.type], code.c_str(),
                           kModeCode[mode], weapon_class.c_str());
@@ -115,6 +116,7 @@ Scene::PlayerAnim load_npc_composite(const d2d::mpq::Stack& mpqs, const Npc& npc
             std::string comp = npc.comp[layer.type].empty() ? "lit" : npc.comp[layer.type];   // 0x503740
             std::string weapon_class = layer.weapon_class;
             for (auto* text : { &comp, &weapon_class }) for (auto& letter : *text) letter = char(std::toupper(letter));
+            // 0x4daa00: a unit's token.
             std::snprintf(path, sizeof(path), R"(data\global\%s\%s\%s\%s%s%s%s%s.dcc)",
                           npc.root.c_str(), npc.code.c_str(), kLayerCode[layer.type], npc.code.c_str(),
                           kLayerCode[layer.type], comp.c_str(), mode.c_str(), weapon_class.c_str());
@@ -224,6 +226,7 @@ void load_ui_sprites(Scene& scene, const d2d::mpq::Stack& mpqs) {
         };
         for (std::size_t row = 0; row < automap_table.size(); ++row) {
             Scene::AutomapRule rule;
+            // 0x61fc10, 0x61fc80: the two name tables, "0" the first.
             rule.level_type = idx(kLevelTypeName, automap_table.get(row, "LevelName"));
             rule.orientation = idx(kOrientName, automap_table.get(row, "TileName"));
             if (rule.level_type < 0 || rule.orientation < 0) continue;

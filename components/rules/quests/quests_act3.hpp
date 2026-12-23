@@ -667,6 +667,7 @@ struct BlackenedTempleQuest {
     static constexpr int kCauseway = 82, kDocks = 75;
     static constexpr std::array<int, 3> kCouncil{ 26, 27, 29 };   // SuperUniques rows
     static constexpr const char *kFlail = "qf1", *kCube = "box";
+    // 0x5bbeb0: the record as a game starts: open, all else 0.
     bool open = true;              // +9
     int state = 0;                 // +0xc
     int log = 0;                   // +0xb
@@ -674,6 +675,7 @@ struct BlackenedTempleQuest {
     bool flail_dropped = false;    // data+0xd
     bool cube_dropped = false;     // data+0xe
     int orb_hits = 0;              // data+0x38
+    // 0x5bbf80: asked for the flail's parts.
     bool orb_broken = false;       // data+0xc
     bool closing = false;          // +0xa8: LAB_005bb0c0 armed (into the Causeway at state 0), till it fires
     bool told_pending = false;     // data+4: Ormus's 594, log 2 on his talk's close

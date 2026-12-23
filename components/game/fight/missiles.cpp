@@ -160,6 +160,7 @@ auto Fight::other_target() -> void {
 // Its index in the items with some left, or -1; at -1 the cast is
 // refused and a spent stack in hand swapped out (FUN_005da8b0 ->
 // FUN_00580310, cast_missile).
+// 0x4c54f0: the client's.
 auto Fight::ammo_index() const -> int {
         using namespace d2d::d2s;
         const auto& tables = game_data->rules;
@@ -945,6 +946,8 @@ auto Fight::fire(const d2d::rules::Skill& skill, std::uint32_t now_ms, const Cas
                 }
             }
         } else {
+            // 0x4c5470: the client's, to the clicked spot.
+            // 0x4e3a30: the client's Frozen Orb.
             auto& sent = send(dx, dy, range);
             if (skill.lob && level) lob(*level, sent);
         }
@@ -968,6 +971,7 @@ auto Fight::fire(const d2d::rules::Skill& skill, std::uint32_t now_ms, const Cas
 // A guided one cast at nothing (do 10) flies to the point and looks for a unit there (guide_arrives).
 // The acting player's own shots this frame: Strafe's arrows due, a
 // channelled skill's (Inferno, Blade Fury).
+// 0x5aa180: 8's test: Blaze's flames pass their own caster.
 auto Fight::player_shots(std::uint32_t now_ms) -> void {
         const int frame = int(now_ms / 40);
         if (frame == actor->last_frame) return;
@@ -1350,6 +1354,7 @@ auto Fight::missile_tick(std::uint32_t now_ms) -> void {
             }
             // 35 (FUN_005b0640, Royal Strike's chaos ice; the client's own do 58): every Param1 frames its way swerves
             // and it's re-aimed at its subtile plus that. Its first run is at age 0, as 16's.
+            // 0x4d63e0: the client's.
             if (missile_info.srv_do == 35 && (age - 1) % std::max(missile_info.param1, 1) == 0) {
                 d2d::rules::Rng turn{ missile.way_seed };
                 std::tie(missile.way_x, missile.way_y) = d2d::rules::swerved_way({ missile.way_x, missile.way_y }, turn);

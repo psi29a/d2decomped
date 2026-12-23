@@ -385,6 +385,7 @@ std::vector<d2d::d2s::ItemProp> socket_props(const Tables& tables, const d2d::d2
     if (found == tables.gem_props.end() || base == tables.item_base.end()) return out;
     const int apply_type = base->second.gem_apply_type;
     if (apply_type < 0 || std::size_t(apply_type) >= found->second.size()) return out;
+    // 0x65c660, 0x65c730: a gem's three mods by that type.
     const auto& add = found->second[std::size_t(apply_type)];
     out.insert(out.end(), add.begin(), add.end());
     return out;
@@ -629,6 +630,7 @@ std::optional<int> store_repair_all(const Tables& tables, const Store& store, st
         if (!repair_all_takes(tables, item)) continue;
         const bool was_broken = broken(item);
         mended += int(mend(tables, item));
+        // 0x4c12f0: the client's.
         if (was_broken && !broken(item)) wield_enters(tables, items, item);   // FUN_0055f900 -> FUN_0063d1d0
     }
     return mended;
@@ -917,6 +919,7 @@ int hands_wield(const Tables& tables, const d2d::d2s::Item* first, const d2d::d2
 // (0x1b); an empty one picks `first` only in panel mode 4 (0x7bcbf0: a
 // store's repair button on), else nothing (0x7bcbf4 = 0).
 // tools/emu/arm_box.py runs it.
+// 0x63e490: an empty hand under a two-hander gives the other's.
 const d2d::d2s::Item* arm_box_item(const Tables& tables, int slot, const d2d::d2s::Item* in_slot, const d2d::d2s::Item* right,
                                    const d2d::d2s::Item* left, bool barbarian, bool repairing) {
     namespace body = d2d::d2s::body_location;
@@ -1903,6 +1906,7 @@ int classic_set_pick(const Tables& tables, const std::string& code, Rng& rng, in
 // from a 0 byte, its throw pair through FUN_005c0d40): Item::fresh, set here and
 // left off by a load, picks it in weapon_base_damage. A code with no ItemBase row
 // gets stand-in affix counts: game.exe has no such item to make.
+// 0x5c2940, 0x5c2ad0, 0x5c2fb0: the version asked for each of them.
 d2d::d2s::Item roll_item(const Tables& tables, const std::string& code, int ilvl, int quality, Rng& rng,
                          Rng* unit_seed, std::vector<bool>* found_uniques, bool bovine,
                          int difficulty, int special_wanted, bool classic, int record_flags, const ForcedAffixes* forced) {
@@ -2285,6 +2289,7 @@ d2d::d2s::Item roll_item(const Tables& tables, const std::string& code, int ilvl
     // item: none on a stackable or throwable one), at most 0x1ff of them;
     // rand(count) over them, no weights, no max level, rare column, class
     // or group test.
+    // 0x5c0d00, 0x5c18e0, 0x5c1940: a row and its weight added; version 0 comes here, any other to FUN_005c1560.
     auto choose_classic = [&](const std::vector<Affix>& list, bool must) {
         const auto coin = rng.next();
         if (!(coin & 1) && !must) return 0;
@@ -2323,6 +2328,7 @@ d2d::d2s::Item roll_item(const Tables& tables, const std::string& code, int ilvl
     if (quality == 8 && classic) quality = 6;              // no classic crafted (cubemain's crafted rows are version 100)
     if (quality == 8 && base) {
         item.quality = 8;
+        // 0x5c19a0, 0x5c1bc0: a name row of the item's type, by its version.
         auto crafted_name = [&](const std::vector<Tables::RareName>& names, int first) {
             std::vector<int> fits;
             for (std::size_t row = 0; row < names.size(); ++row) {

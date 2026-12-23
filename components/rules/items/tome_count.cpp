@@ -56,6 +56,7 @@ constexpr int kStashPage = 4;
 // the count (books.txt is loaded by FUN_00637320: scrollskill at +8,
 // bookskill at +0xc). A scroll takes ScrollSkill, else a book BookSkill;
 // the scroll test comes first.
+// 0x55e050: Books.txt's skill of a book, else of a scroll.
 int tome_skill(const Tables& tables, const d2d::d2s::Item& item) {
     const bool scroll = of_type(tables, item, "scro");
     if (!scroll && !of_type(tables, item, "book")) return -1;

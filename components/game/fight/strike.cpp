@@ -292,6 +292,7 @@ auto Fight::update_fighters(std::uint32_t now_ms) -> void {
                 if (const auto* skill = game_data->skills.get(state.skill); skill && skill->aurastate == name) return true;
             return false;
         };
+        // 0x56dfa0: each skill's passive state.
         const auto passives = d2d::rules::passive_stats(game_data->skills, env, has_active_state);
         actor->character.panel = panel_stats(*game_data, actor->character.header, actor->character.items, actor->character.stats, &passives);
         auto states = actor->self_states;
@@ -399,11 +400,14 @@ auto Fight::update_fighters(std::uint32_t now_ms) -> void {
                 auto& maximum = actor->character.stats.values[std::size_t(kMax[k].first)];
                 auto& current = actor->character.stats.values[std::size_t(kMax[k].second)];
                 std::int64_t want = actor->character.panel.bonus[kBonus[k]] * 256 + actor->character.panel.per_level_max[k];
+                // 0x65ce40: those stats in 256ths.
                 if (k < 2) {                              // Miriam: (409 + 466) mana +42% + 54 = the host's 1296
                     const std::int64_t raw = maximum - actor->item_max[k] - *bo_share[k] + actor->character.panel.max_flat[k] * 256;
                     const std::int64_t item_share = raw * actor->character.panel.max_percent[k] / 100;
                     const std::int64_t orders = raw * (actor->character.panel.max_percent[k] + st_sum[kPercent[k]]) / 100 - item_share;
                     maximum += orders - *bo_share[k];
+                    // 0x56b6c0: cut as a state's stats go.
+                    // 0x6275b0: cut to a lower maximum.
                     current = std::min(current + std::max<std::int64_t>(orders - *bo_share[k], 0), maximum);
                     *bo_share[k] = orders;
                     want += item_share;
@@ -606,6 +610,8 @@ auto Fight::update_fighters(std::uint32_t now_ms) -> void {
 // and passives pass, that hook); a cap depends on the list alone, so once
 // a frame gives the same pets. tools/emu has no oracle for it: Redivivus's
 // byte-matched source (PlayerPets.cpp, MATCH at 0x575900) read.
+// 0x56de40, 0x583bd0: after the passives.
+// 0x575a80: each type's basemax.
 auto Fight::pets_recap() -> void {
         if (actor->pets.empty() || !skill_level) return;
         // A cast from a charge reads its entry's level through skill_level: the skill's own node is asked with that
@@ -940,6 +946,8 @@ auto Fight::hold_landing(std::pair<int, int> spot) -> void {
 // Whirlwind (FUN_005d8f50, the client's FUN_004c9120): a target in melee reach takes a plain attack (FUN_0056e230), the cost
 // paid all the same; no path refuses it. Leap Attack (FUN_005da540) at a unit: no landing (FUN_00645ca0) is a plain
 // attack in reach, else refused; found, it's held till it lands.
+// 0x4c7630: the client's: a plain attack at a unit in reach.
+// 0x4c8d90: the client's Leap Attack start, the spot held as its landing.
 auto Fight::move_start(const d2d::rules::Skill& skill) -> MoveStart {
         const bool whirl = skill.srvstfunc == ServerStartFunction::kWhirlwind;
         if (!whirl && skill.srvstfunc != ServerStartFunction::kLeapAttack) return MoveStart::kMove;
@@ -1198,6 +1206,7 @@ void apply_monster_foe_poison(Monster& target, int poison, int poison_ticks, std
 // `striker`: the Foe::id it came from (-1 none), kept even on a miss or
 
 // MonStats BaseId sandleaper1 (mon_bin[0x4e], FUN_00463860).
+// 0x63e8d0: asked again as it dies.
 static bool sand_leaper(const GameData& game_data, const Monster& monster) {
         if (monster.type < 0 || std::size_t(monster.type) >= game_data.monsters.types.size()) return false;
         constexpr std::size_t kSandLeaperBinId = 0x4e;
@@ -1560,6 +1569,7 @@ auto Fight::throw_hand(const d2d::rules::Skill& skill, int lvl, int slot, std::u
 // Dragon Talon's do (FUN_005d5a30), on the action frame: the kick its start built, if this is the first swing, then,
 // with kicks left, the next one built and landed at once; with more still, the swing starts over now (FUN_0056e210,
 // 100: from frame 0). So the first two land together, and calc1 kicks take calc1 - 1 swings.
+// 0x4f2160: the client's: a kick fewer, the swing from frame 0 while any are left.
 // ponytail: game.exe kicks on at a dead one till they run out; d2d stops there.
 auto Fight::talon_kicks(std::uint32_t now_ms) -> void {
         const auto aimed = [this] {
@@ -1740,6 +1750,7 @@ auto Fight::hit(std::uint32_t now_ms, float reach ) -> void {
         const auto target_view = target_of(target);
         const auto frozen = freeze_on(target, target_view, blow, made.freeze_len);
         // Attack lets its charges go before its blow lands (FUN_0056f070: FUN_005d5220, then FUN_0057d4f0).
+        // 0x56f115: its part on a unit.
         const bool released = finishing && blow.hit && actor->swing_skill == 0;
         if (released) release(target, now_ms);
         // Event 7 (land's attack_event) on the striker, hit or not, with the swing's record (hit flag 0x20): its skill
@@ -2012,6 +2023,7 @@ auto Fight::strike_bolts(const d2d::rules::Skill& skill, const UnitState& centre
         }
         // The bolt's unit is a ring pick from the struck one's id (rules::ring_pick, 0x5dbeb8: flags 3 | 0xa783): the
         // lowest id above it, else the lowest of all, the struck one itself with no other about.
+        // 0x4f4d90: the client's Lightning Strike.
         const int reach = calc(skill, skill.calc[0], lvl), at_x = x.subtile(), at_y = y.subtile();
         std::vector<int> ids;
         std::vector<const UnitState*> units;
@@ -2129,6 +2141,7 @@ auto Fight::spot(const d2d::rules::Skill& skill, std::uint32_t now_ms, const Cas
                 if (monsters[j].targetable() && d2d::rules::area_reach(monsters[j].unit.x.subtile() - centre_x, monsters[j].unit.y.subtile() - centre_y, radius)) each(j);
         };
         switch (skill.srvdofunc) {
+            // 0x4f2010, 0x4f2060: the client's start and do.
             case ServerDoFunction::kPsychicHammer:
                 // FUN_005d3140 asks FUN_005d30f0 first (0x5d318a): the unit cast at found (FUN_00553540), neither its
                 // room nor the caster's in town (FUN_0061ab00), and a player or monster (type < 2). d2d's caster is
@@ -2783,6 +2796,7 @@ auto Fight::move_event(const d2d::rules::Skill& skill, std::uint32_t now_ms) -> 
         } else if (actor->seq_struck == 2) {
             if (actor->smove.active) { actor->player.x = actor->smove.target_x; actor->player.y = actor->smove.target_y; }
             actor->smove = {};
+            // 0x4c8890: the client takes the landing's mark off.
             actor->landing_held = false;
         } else if (actor->seq_struck >= 3) {
             hit(now_ms, kMeleeReach + 0.5f);   // Charge and Leap Attack: their own landing is not traced (FUN_0057ec10 applies to them too)

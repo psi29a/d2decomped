@@ -1371,6 +1371,7 @@ auto CainQuest::portal_mode(int frame, int closed) -> int {
 }
 
 // FUN_006616e0, an insertion sort (FUN_006615f0) on LAB_006615d0.
+// 0x6612f0: a message put in the list.
 void sort_messages(std::vector<QuestMsg>& messages) { std::ranges::stable_sort(messages, {}, &QuestMsg::string); }
 
 auto CainQuest::cow_king_slain(QuestBits& quest_bits, bool expansion) -> bool {

@@ -224,6 +224,7 @@ void render_charselect(std::vector<std::uint8_t>& framebuffer,
         // A dead hardcore one is the ghost: class 8 (female) / 9 (male),
         // both token RH in 0x72e050, and past class 6 the root is monsters:
         // monsters\RH, TN, one TR layer.
+        // 0x438030: the dead hardcore figure's class.
         if (header.hardcore() && header.died()) {
             static const Npc ghost = [] { Npc npc; npc.root = "monsters"; npc.code = "RH"; npc.base_w = "HTH"; npc.comp[1] = "lit"; return npc; }();
             draw_composite(framebuffer, scene.npc_anim(ghost, "TN"), pal, 0, elapsed_ms, x + 30, y + kSlotH - 1 - 13);

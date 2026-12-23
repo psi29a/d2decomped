@@ -1767,6 +1767,7 @@ auto Fight::blade_shield(const d2d::rules::Skill& skill, int lvl, float x, float
         d2d::rules::Swing swing;
         swing.sure_hit = (skill.result_flags & 1) != 0;
         if (!swing.sure_hit) swing.ar_pct = d2d::rules::skill_tohit(game_data->skills, skill, env, lvl);
+        // 0x56e6f0: the pulse's roll: none with bit 0, the flags kept on a hit.
         swing.knockback = (skill.result_flags & 8) != 0;
         swing.hit_class = skill.hit_class;
         swing.srcdam = skill.srcdam;

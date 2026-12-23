@@ -177,6 +177,7 @@ MercAct hireable_think(const MercView& view, Rng& seed, AreaAt&& area_at, TryMov
 // (level - the row's Level) >> 5), 1..32, each skill from its required
 // level on (`reqlevel(id)`); 0 none. `ids`: Skill1..6 as Skills.txt ids
 // (0 none); a missing one or a Mode over 15 ends the list.
+// 0x4b1090: the client's merc.
 template <class ReqLevel>
 std::array<int, 6> merc_skill_levels(const Hireling& row, const std::array<int, 6>& ids, int level, ReqLevel&& reqlevel) {
     std::array<int, 6> levels{};

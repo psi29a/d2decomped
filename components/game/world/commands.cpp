@@ -172,6 +172,7 @@ auto World::spill_belt(std::uint32_t now_ms) -> void {
 // status 2 or 7) takes the kept one back when that one isn't refused
 // (FUN_0055c4f0, which reads it with FUN_00623060 right / FUN_006230c0 left). d2d's hand skills are ids: the kept entry's owner item
 // (+0x7c / +0x78) is the charged entry the cast reads (Fight::ask).
+// 0x55c4d0: usable: not status 2 or 7.
 auto World::hand_skills(std::uint32_t now_ms) -> void {
         constexpr int kThrow = 2;
         const auto& tables = game_data->rules;
@@ -394,6 +395,7 @@ auto World::deal(const Command& command, std::uint32_t now_ms) -> bool {
             const int merc_level = d2d::rules::merc_stats(game_data->rules, header.merc_type, header.merc_exp).level;
             const auto result = d2d::rules::resurrect_merc(merc_level, header, actor->character.stats);
             if (result == d2d::rules::Trade::hireling) {
+                // 0x574ab0: the merc's node loses its dead bit.
                 spawn_merc();
                 d2d::log::info("the merc is back");
             }
@@ -713,6 +715,7 @@ auto World::apply(const Command& command, std::uint32_t now_ms) -> void {
         // one no longer usable (FUN_00647960 says 2 or 7) gives way to the
         // skill list's current one (+8 / +0xc: FUN_00620190 / FUN_006201d0),
         // the one before the switch. Not while dying or dead (FUN_005541b0).
+        // 0x623300, 0x623350: the kept pair, read and set.
         if (std::holds_alternative<cmd::SwapWeapons>(command)) {
             namespace body = d2d::d2s::body_location;
             if (!actor->character.expansion || fight.dead()) return;
@@ -1194,6 +1197,7 @@ auto World::apply(const Command& command, std::uint32_t now_ms) -> void {
         // place with shift) and a held attack never targets it (cursor-units.md "The click's own
         // path"); the hover is FUN_00465c60's.
         const auto* target = monster_index >= 0 ? &fight.monsters[std::size_t(monster_index)] : nullptr;
+        // 0x4c58a0: the client's: no skill at a dead target but a corpse skill.
         const bool live = target && target->targetable() && !target->ally_not_interact(*game_data, level->id);
         // Shift held at a monster or a hostile player out of reach: a melee skill swings where the player stands
         // and nothing walks (the branch below).

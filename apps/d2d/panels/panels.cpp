@@ -438,6 +438,7 @@ void draw_hud(std::vector<std::uint8_t>& framebuffer, const Scene& scene, const 
     // preview goes first (FUN_00496f80 / FUN_00497110): its state's regen
     // x 80 / 100 rows, at most 80, in frame 0 / 1 (not poison's 2) at 25 %
     // over what's there (draw mode 0), the rows above the fill's.
+    // 0x4f64e0: the renderer's slot of it.
     auto blit_rows = [&](int frame, int x, int from_row, int to_row, bool quarter) {   // 0x5121a0
         if (frame >= int(scene.globes.frames_per_direction())) return;
         const auto& frame_ref = scene.globes.frame(0, std::uint32_t(frame));

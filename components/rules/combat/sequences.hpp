@@ -8,6 +8,7 @@
 // before some of Jab's and Charge's hits (Jab's dosound, FUN_004f4590). Higher
 // seqnums are monsters' (MonStats, FUN_00659e30).
 // Generated from the 1.14d dump (docs/research/re/skills.md, "Sequences").
+// 0x6633b0, 0x6633d0, 0x6633f0: an entry's frames, count and start.
 #pragma once
 
 #include <array>
@@ -20,6 +21,7 @@ namespace d2d::rules {
 
 struct SeqFrame { std::uint8_t mode, frame, event; };   // mode: the player mode id (A1 7, S3 15, RN 3, SC 10, ...)
 
+// 0x64f020: a token's place in the order.
 inline constexpr std::array<std::string_view, 14> kSeqWClass = { "hth", "1ht", "2ht", "1hs", "2hs", "bow", "xbw",
                                                                  "stf", "1js", "1jt", "1ss", "1st", "ht1", "ht2" };
 

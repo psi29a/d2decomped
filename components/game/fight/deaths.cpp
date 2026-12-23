@@ -163,6 +163,7 @@ auto Fight::dragon_tail(const d2d::rules::Skill& skill, const UnitState& centre,
 // most every 10 frames; 4 frames after it dies (the event 7 its death
 // queues), Fire Enchanted's blast and Cold Enchanted's nova
 // (FUN_005a2bd0: coldunique, level mlvl / 2).
+// 0x5a25f0: fire enchanted's as it dies: its blast four frames on.
 
 // A hit taken in GH fires the bolts 2 frames on (event 7,
 // FUN_005a37d0).
@@ -171,6 +172,7 @@ auto Fight::boss_events(std::span<Foe> foes, std::uint32_t now_ms) -> void {
         using d2d::rules::Boss;
         for (auto& monster : monsters) {
             const bool boss = monster.boss == Boss::unique || monster.boss == Boss::superunique;
+            // 0x5a0120, 0x5a0380: the nine mods, and whether it has any.
             const auto has = [&](int id) { return boss && std::ranges::contains(monster.mods, id); };
             const auto* type_info = mon_type_at(*game_data, monster.type);
             const auto family = d2d::rules::family_mods(type_info ? mon_bin_id_of(*game_data, type_info->base) : -1);
@@ -595,6 +597,7 @@ auto Fight::killed(std::size_t monster_index, std::uint32_t now_ms, bool credit,
             const auto merc_sum = merc_blow ? merc_gear().sum : d2d::rules::StatSum{};
             loot.drop(monster, spawning.game, now_ms, players, nearby, int(merc_sum[std::size_t(d2d::d2s::kMagicFind)]), int(merc_sum[std::size_t(d2d::d2s::kGoldFind)]));
         }
+        // 0x5a01e0, 0x5a0200, 0x5a03a0: the SuperUniques row, -1 for any other.
         kills.push_back({ monster.type, monster.unit.x, monster.unit.y, monster.stats.level, monster.super, monster.id, killer.id });
     }
 

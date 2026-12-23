@@ -288,6 +288,7 @@ auto World::act5_kill(const Fight::Kill& kill, std::uint32_t now_ms) -> void {
         // done here (record +0x88), each 1500..2999 + 6000 x difficulty on
         // the quest seed (FUN_005438b0 -> FUN_004bc500, FUN_0055b030); then
         // the game saved (FUN_0052e2a0).
+        // 0x58de30: each player with bit 13 told of the end.
         if (kill.type == int(game_data->mon_bin[std::size_t(d2d::rules::EveQuest::kBaal)]) && eve.state != 5) {
             eve.killed();
             const auto killer = std::ranges::find(players, kill.killer, [](const auto& player) { return player->id; });
@@ -437,6 +438,7 @@ auto World::act5_hide() -> void {
             const auto& npc = level->npcs[i];
             if (level->id == d2d::rules::level_ids::kHarrogath && npc.hc_idx == d2d::rules::act5_detail::kNihlathak) npc_states[i].hidden = prison.town_left;
             if (npc.object_id == d2d::rules::PrisonQuest::kFana) npc_states[i].hidden = prison.anya != 0 && !prison.thawing;
+            // 0x589540: the frozen one's unit gone once she is home.
             if (npc.hc_idx == d2d::rules::PrisonQuest::kFrozen) npc_states[i].hidden = prison.anya == 2;
         }
     }
@@ -454,6 +456,7 @@ auto World::prison_update(std::uint32_t now_ms) -> void {
             return made_rooms != fight.spawning.levels.end() && room >= 0 && std::ranges::contains(made_rooms->second.order, std::size_t(room));
         };
         const auto marker = [&](int object_id) { return std::ranges::find(level->npcs, object_id, &Npc::object_id); };
+        // 0x58a5b0: the marker's own InitFn.
         if (const auto river = marker(d2d::rules::PrisonQuest::kRiverMarker); river != level->npcs.end() && prison.open && !prison.fana_made && room_up(*river)) {
             if (!fana_at) fana_at = now_ms + d2d::rules::PrisonQuest::kFanaFrames * kTickMs;
             else if (now_ms >= fana_at && game_data->builder) {
@@ -530,6 +533,7 @@ auto World::rite_update(std::uint32_t now_ms) -> void {
     }
 
 // FUN_0058c000 in the world: the Ancients gone, the statues and the altar to mode 0.
+// 0x58bec0, 0x58bf40: the Ancients, then the statues.
 auto World::rite_put_back(std::uint32_t now_ms) -> void {
         const auto object_index = [&](int object_id) { return int(std::ranges::find(level->npcs, object_id, &Npc::object_id) - level->npcs.begin()); };
         for (auto& monster : fight.monsters)
@@ -565,6 +569,7 @@ auto World::eve_update(std::uint32_t now_ms) -> void {
             if (std::exchange(monster.baal_in, false)) { eve.baal_gone_in(); d2d::log::info("Eve of Destruction: Baal goes into the Worldstone Chamber"); }
         }
         for (auto& monster : born) fight.add_monster(std::move(monster), level);
+        // 0x5ad970, 0x5b0a40: missile 625 sends him, at its end or with 0x64 frames left.
         if (tyrael_at && now_ms >= tyrael_at) {
             tyrael_at = 0;
             const Level* chamber = game_data->level(d2d::rules::EveQuest::kChamber);
@@ -695,6 +700,7 @@ auto World::act5_update(std::uint32_t now_ms) -> void {
             if (anya != level->npcs.end() && index < npc_states.size() && npc_states[index].filed && anya_think_ms == 0)
                 anya_think_ms = npc_states[index].wait_until + kAnyaHomeStand * kTickMs;
             if (anya == level->npcs.end()) anya_think_ms = 0;
+            // 0x58b940: tried again when it isn't made.
             if (anya_think_ms != 0 && now_ms >= anya_think_ms && anya_portal(now_ms)) betrayal.portal_again = false;
         }
         rescue_update(now_ms);

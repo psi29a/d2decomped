@@ -853,6 +853,7 @@ auto ClientSession::update(std::vector<std::uint8_t>& framebuffer, const Mouse& 
         // Ambience, Day / Night Event). Day is the day's phases 1..3
         // (FUN_004e42e0 via FUN_0061c220), 0° to 180°; else night.
         const bool day = view.day.phase >= 1 && view.day.phase <= 3;
+        // 0x4817f0, 0x481800, 0x481810: the row's words read alone.
         const int amb = day ? level->ambience : level->night_ambience;   // 0x481780, 0x4817a0, 0x481920: the level's SoundEnviron row
         audio.quest_music_tick(*scene, frame_ms);
         if (audio.music.sound == 0 && audio.ambience.sound != amb) {
@@ -989,6 +990,7 @@ auto ClientSession::update(std::vector<std::uint8_t>& framebuffer, const Mouse& 
                 }
             }
         };
+        // 0x4a0770: the speech over: its voice cut, then the menu.
         if (speech.npc >= 0 && (speech.done(frame_ms) || mouse.press_this_frame)) {
             menu_click = mouse.press_this_frame;          // a click skips the speech
             speech = {};
@@ -1254,6 +1256,7 @@ auto ClientSession::update(std::vector<std::uint8_t>& framebuffer, const Mouse& 
         // Screen Shot (FUN_004fa7a0): at most one a second, Screenshot%03d,
         // the first number free. d2d writes PNG in its screenshots folder
         // (deviations.md), game.exe JPEG in the game's.
+        // 0x4fa840: the Print Screen key's.
         if (std::exchange(screenshot_wanted, false) && !shot_dir.empty() && wall_ms - last_shot_ms >= 1000) {
             last_shot_ms = wall_ms;            // wall time: a paused game's clock would hold the next one back
             for (int number = 0; number < 1000; ++number) {   // 0x4f9fb0

@@ -241,6 +241,7 @@ std::unordered_map<std::string, std::size_t> id_rows(const d2d::txt::Table& tabl
 // A level's own light (FUN_00474550 via FUN_00619d70 -> FUN_0066bfd0, LevelDefs
 // +0x88..+0x8b): when any of Levels.txt
 // Intensity / Red / Green / Blue is set its Intensity replaces the day's.
+// 0x4ded20: the view's light, the level's own colour first.
 int level_light(std::string_view intensity, std::string_view red, std::string_view green, std::string_view blue) {
     auto number = [](std::string_view text) { return std::atoi(std::string(text).c_str()); };
     return number(intensity) || number(red) || number(green) || number(blue) ? number(intensity) : -1;
@@ -618,6 +619,7 @@ std::uint32_t area_id_at(const GameData& game_data, const Level& level, float fr
 
 // The near list (room2 +8, FUN_0066c370) of the room holding (x, y) cells:
 // each (level, room index) in game.exe's order; empty outside every room.
+// 0x65a590: whether a unit's room is in another's.
 std::vector<std::pair<const Level*, int>> near_rooms(const GameData& game_data, const Level& level, float x, float y) {
     std::vector<std::pair<const Level*, int>> rooms;
     const int room = room_holding(room_rects(level), level, x, y);
@@ -1121,6 +1123,7 @@ void add_object(const GameData& game_data, const d2d::txt::Table& objects, const
 // game.exe's floor pass (FUN_004de730) runs room by room over the near list of the player's room (FUN_004646a0),
 // each room's floor array (FUN_00619660) in index order for group 1, then again for group 2 (FUN_004de410 per tile).
 // world_view's floor pass walks the player's near rooms that way (Level::room_tiles, Level::Pick::group).
+// 0x66d750: a new room takes the near ones' frame: all run in step.
 const d2d::dt1::Tile* animated_tile(std::span<const Level::Pick> picks, std::size_t index, std::uint32_t elapsed_ms) {
     const auto& pick = picks[index];
     if (pick.frames == 0) return pick.tile;
@@ -1162,6 +1165,7 @@ void walk_cell(Level& level, int cell_x, int cell_y) {
         if (!pick.stamp) continue;
         if (pick.layer == 1 || pick.layer == 2 || (pick.layer == 0 && pick.orient != 13 && pick.orient != 15))
             for (int k = 0; k < 25; ++k)
+                // 0x64c700: the entry's flags on.
                 level.walk[std::size_t(cell_y * 5 + 4 - k / 5) * std::size_t(walk_width) + std::size_t(cell_x * 5 + k % 5)] |= pick.stamp->subtile_flags[std::size_t(k)];
         for (int k = 0; k < 25 && pick.cell; ++k) level.walk[std::size_t(cell_y * 5 + k / 5) * std::size_t(walk_width) + std::size_t(cell_x * 5 + k % 5)] |= pick.cell;
     }
@@ -1172,6 +1176,7 @@ void walk_patch(Level& level, const Level::Patch& patch) {
     const int walk_width = level.ds1.width() * 5;
     for (int k = 0; k < 25; ++k) {
         auto& walk_cell = level.walk[std::size_t(patch.y * 5 + 4 - k / 5) * std::size_t(walk_width) + std::size_t(patch.x * 5 + k % 5)];
+        // 0x64c580: the old tile's flags off.
         if (patch.old_tile) walk_cell &= std::uint8_t(~patch.old_tile->subtile_flags[std::size_t(k)]);
         if (patch.tile) walk_cell |= patch.tile->subtile_flags[std::size_t(k)];
     }

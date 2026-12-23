@@ -133,6 +133,7 @@ auto World::view() const -> View {
                 if (const auto base = game_data->rules.item_base.find(gear.weapon->code); base != game_data->rules.item_base.end()) sheet_unit.weapon_min = base->second.min_1h;
             // Its PanelColour bits from every state on it: the auras over it, a monster's curse, its potions',
             // its gear's casts', its own cast's and a war cry's, its poison.
+            // 0x63a380, 0x63a3a0, 0x63a3c0, 0x63a3e0, 0x63a5f0: whether any is on it, a colour each.
             std::vector<std::string_view> merc_states = view.merc->states;
             const auto skill_state = [&](int skill_id, std::uint32_t until, bool target) {
                 if (now >= until) return;
@@ -224,6 +225,7 @@ auto World::view() const -> View {
             const int life = most != 0 ? int((values[d2d::d2s::kLife] >> 8) * 100 / most) : 0;
             view.roster.push_back({ std::uint32_t(player.id), player.character.name, std::max(player.character.character_class, 0), int(player.character.stats.get(d2d::d2s::kLevel)),
                                     player.party, same_party(player, *actor) && theirs ? theirs->id : 0, actor->relations.party_state(actor->id, player.id), life,
+                                    // 0x55b350: the node's flags, 0 for oneself or no node.
                                     actor->relations.get(actor->id, player.id, 0xffff) });
         };
         for (const auto& player : players) roster_row(*player);

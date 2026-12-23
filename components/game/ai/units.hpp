@@ -119,6 +119,7 @@ struct UnitState {
 // mover's own stamp first (FUN_00649970). So a player (0x1c09) walks
 // through its merc; monsters (0x3c01) don't. Own bits (0x80 player, 0x100
 // monster) are in no walker's mask, so aren't kept.
+// 0x64ec10, 0x64ee70, 0x64eed0, 0x64efa0: a stamp lifted, moved, tested as it moves, by pattern.
 struct Crowd {
     std::vector<const UnitState*> units;
     // Marks that count while their flag is on: a monster's leap landing (Monster::landing_mark while

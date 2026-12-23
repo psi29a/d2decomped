@@ -51,6 +51,7 @@ BossInfo roll_boss(const UMods& umods, const MonType& type, int difficulty, bool
         });
         if (!id) break;
         boss.mods.push_back(id);
+    // 0x5a0260, 0x5a02e0: the mods counted, one more in the first empty place.
     }
     if (name) boss.name_seed = int(seed.next() & 0xffff);    // FUN_005a2120's fixed mods: 1 rndname first (after its minions)
     return boss;
@@ -121,6 +122,7 @@ std::vector<std::pair<std::string, int>> ancient_gear(const Tables& tables, int 
 
 // FUN_00454ad0's two flag tests: FUN_004ae360 (+0x16 & 8, which FUN_005a0320 sets on every unique,
 // champion and superunique placed, never a minion) gold, then FUN_004ae320 (& 4, a champion) blue.
+// 0x4554b0: the hovered monster's name in it.
 int bar_name_colour(Boss kind, std::string_view monstats_id) {
     static constexpr std::array<std::string_view, 13> kGoldRows{ "diablo", "diabloclone", "mephisto", "duriel", "baalcrab", "baalclone", "radament",
                                                                  "uberduriel", "uberandariel", "uberizual", "uberdiablo", "uberbaal", "ubermephisto" };

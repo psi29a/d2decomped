@@ -513,6 +513,7 @@ auto Fight::put_drink_state(std::vector<PotionState>& states, const GameData::St
 // gets its life filled and its poison and curse cleared (FUN_00578ca0 /
 // FUN_005856a0). True when anything was: for a well (`well`) a pet's or
 // the merc's life only, as FUN_005856a0 counts.
+// 0x63a460: whether a state is flagged there.
 auto Fight::cure(std::uint32_t now_ms, bool well) -> bool {
         bool counts = now_ms < actor->curses[0].until;
         counts |= std::erase_if(actor->regen, [](const Regen& regen_entry) { return regen_entry.poison; }) > 0;
@@ -1010,6 +1011,7 @@ auto Fight::die(std::uint32_t now_ms) -> void {
     actor->kicks_left = 0;
     // FUN_0057f330 -> FUN_00639fb0 (a player, boss 0): each covered state whose States.txt row does not mark
     // plrstaydeath leaves the player's bitmap. The merc is a separate, living unit and is not passed to this call.
+    // 0x63a4a0: whether a state stays, a player's or a monster's.
     std::vector<std::uint32_t> held_bits((game_data->state_names.size() + 31) / 32), parked_bits(held_bits.size()), stay_mask(held_bits.size());
     for (const auto& [state_name, info] : game_data->states)
         if (info.plr_stay_death && info.row >= 0) stay_mask[std::size_t(info.row) / 32] |= 1u << (info.row % 32);

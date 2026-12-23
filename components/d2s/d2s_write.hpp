@@ -44,6 +44,7 @@ struct BitWriter {
         for (int i = 0; i < count; ++i) write(std::uint32_t(value >> std::min(i, 31)) & 1, 1);
     }
     // A field its value doesn't fit takes all ones (FUN_0062fff0's test is unsigned, so a negative value too).
+    // 0x62af50: the field held to its bits.
     void write_held(std::uint32_t value, int count) {
         write(count < 32 ? std::min(value, (1u << count) - 1) : value, count);
     }
@@ -54,6 +55,7 @@ struct BitWriter {
 };
 
 // The realm data after a save's item (d2s_items.hpp detail::realm): the third word is always 0.
+// 0x629e40: the two words read.
 inline void write_realm(BitWriter& writer, const Item& item, std::uint32_t file_version) {
     if (file_version <= 86) return;
     writer.write(!item.realm.empty(), 1);

@@ -196,6 +196,7 @@ auto World::operate(int npc_index, std::uint32_t now_ms, int force ) -> void {  
         if (object.operate_fn == d2d::rules::operate_fn::kWell) {               // a well (FUN_005858a0): 2 x Parm2 drinks (InitFn 16), NU -> OP -> ON
             auto& well = doors.try_emplace({ level, npc_index }, Door{ 0, 0 }).first->second;
             auto& stat_values = actor->character.stats.values;
+            // 0x552aa0, 0x552ab0: a well's drinks (Parm2 x 2) and its last mode, 2.
             if (well.mode >= 2) return;
             const bool drank = d2d::rules::well_drink(stat_values[kLife], stat_values[kMaxLife], stat_values[kMana], stat_values[kMaxMana],
                                                       stat_values[kStamina], stat_values[kMaxStamina]);

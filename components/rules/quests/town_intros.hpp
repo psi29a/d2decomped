@@ -11,6 +11,7 @@
 
 namespace d2d::rules {
 
+// 0x5985b0: the introductions have no log.
 struct TownIntros {
     static constexpr int kWarriv = monster_ids::kWarriv, kAkara = monster_ids::kAkara, kCain = monster_ids::kCainAct3;
     // `intros`: the save's word for the difficulty. Warriv's in act 1 is quest word 0 bit 0 instead.

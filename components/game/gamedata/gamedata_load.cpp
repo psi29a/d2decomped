@@ -1504,6 +1504,7 @@ void load_tables(GameData& game_data, const d2d::mpq::Stack& mpqs) {
             for (std::uint32_t i = 0; i < count && at + 160 <= bytes->size(); ++i, at += 160) {
                 std::string name(reinterpret_cast<const char*>(bytes->data() + at), 8);
                 name.resize(std::strlen(name.c_str()));
+                // 0x66a8f0, 0x66aa80: a record found by name, its first frame with an event.
                 for (auto& letter : name) letter = char(std::toupper(letter));
                 GameData::AnimInfo anim;
                 std::memcpy(&anim.frames, bytes->data() + at + 8, 4);

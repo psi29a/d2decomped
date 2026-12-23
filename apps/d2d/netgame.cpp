@@ -696,6 +696,7 @@ auto NetGame::handle(const d2d::net::Bytes& packet) -> void {
         if (size >= 11 && packet[1] == 0 && read_u32(packet, 2) == self_id && packet[6] == 8) died = true;
         break;
     case 0x8c:   // player relation: +1 the player, +5 toward whom, +9 u16 flags (1 loot, 2 not heard, 4 squelched, 8 hostile)
+        // 0x4dc4c0: the flags replaced.
         if (size >= 11 && read_u32(packet, 1) == self_id) {
             unit_at(0, read_u32(packet, 5)).flags = read_u16(packet, 9);
             if (auto* record = roster.find(read_u32(packet, 5))) record->flags = read_u16(packet, 9);

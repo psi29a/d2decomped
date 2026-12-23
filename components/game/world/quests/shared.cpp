@@ -276,6 +276,7 @@ auto World::mephisto_bridge(std::uint32_t now_ms) -> void {
         if (!guardian.dead || level->id != d2d::rules::level_ids::kDuranceOfHateLevel3) return;
         for (std::size_t i = 0; i < level->npcs.size(); ++i) {
             const auto& gate = level->npcs[i];
+            // 0x5bcb90, 0x5bcbf0: the bridge's InitFn and the hellgate's.
             if (gate.object_id == d2d::rules::object_ids::kHellgate && !doors.contains({ level, int(i) })) doors[{ level, int(i) }] = Door{ 2, now_ms };   // InitFn 44: the record's 2 at a join
             const auto state = doors.find({ level, int(i) });
             if (gate.object_id == d2d::rules::object_ids::kHellgate && state != doors.end() && state->second.mode == 1
@@ -494,6 +495,7 @@ auto World::kashya_merc() -> void {
 // bit 0, bits 13 and 0 (LAB_005953d0 -> LAB_00595370).
 // Her drop is her SuperUniques TC's (negative picks: an item and a rune roll).
 auto World::countess_died(std::uint32_t now_ms) -> void {
+        // 0x595420: bits 13 and 0 to each listed player without them.
         bool quest_kill = false;
         std::vector<const Player*> took_part;
         each_player([&](Player& player) {
@@ -522,6 +524,7 @@ auto World::countess_died(std::uint32_t now_ms) -> void {
 // came up), none for one listed after.
 // The invisible owner (monster 326 at her death spot, FUN_005b2f20)
 // only owns the spawners, which d2d plays without one.
+// 0x5956c0: its timer, till they are made.
 auto World::tower_treasure_made() -> void {
         const Level* cellar = game_data->level(d2d::rules::TowerQuest::kCellar);
         if (!tower.dead || tower.treasure || tower.chests.empty() || !cellar) return;
@@ -633,6 +636,7 @@ auto World::cain_step(std::uint32_t now_ms, float /* elapsed: a step is a frame 
             unit.path.clear();
         }
         if (now_ms < cain_walk.next) return;
+        // 0x5def30: the walk asked for.
         const auto cell = [](int subtile) { return (float(subtile) + 0.5f) / 5; };
         const int at_x = int(std::floor(unit.x * 5)), at_y = int(std::floor(unit.y * 5));
         const auto walk = [&](int x, int y) {
@@ -939,6 +943,7 @@ auto World::cain_operate(int npc_index, std::uint32_t now_ms) -> void {
         // FUN_00593710 ends with FUN_0056ede0(.., 1, 0x120, x + 6, y - 3): missile
         // 288 (cairnstones) made at that spot (FUN_0059fa30 flag 1), its Range in frames.
         // Its do 17 (FUN_005af240) opens the portal with Param1 + Param5 of those left.
+        // 0x5abe50: its end makes the portal.
         // ponytail: it also drops a cairnstonessky (1 to 6 lightning, 5 frames) within Param3 subtiles every Param2
         // frames between its first and last Param1; d2d draws the client's bolts and strikes no one.
         tristram_due = { level, spot_x, spot_y, now_ms };

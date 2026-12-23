@@ -700,6 +700,7 @@ auto Fight::world(bool in_moor, std::uint32_t now_ms, float elapsed, const Crowd
             // A monster has no mana (FUN_00573cb0 sets no stat 8), so a Mana Burn
             // on one takes nothing, as here.
             // A poison or bleeding kill is its state's owner's (Monster::poison_owner, monster_dots).
+            // 0x63a690: whether it is under one.
             const std::size_t allies = foes.size();
             // `for_missiles`: a monster's CollideFriend missile in flight (FUN_005a8730) strikes its owner's
             // friends, so the monsters are foes then too, aligned or not.
@@ -1447,6 +1448,7 @@ auto Fight::hurt_side(std::span<Foe> side, std::uint32_t now_ms) -> void {
         // FUN_00580c20): the path's end is the mode's (FUN_0057f020, NU), so
         // it lasts the slide, not FHR's get-hit.
         // In the air (client do 43 / 44, FUN_004c8670), at the class's run velocity (FUN_004c85b0).
+        // 0x4c8c60: the client's Leap, event by event.
         const auto airborne = [&](float from_x, float from_y, float to_x, float to_y, std::uint32_t took_off) {
             const auto subtile = [](float cells) { return int(std::floor(cells * 5)); };
             actor->player.jump = d2d::rules::leap_toss(d2d::rules::ai_distance(subtile(to_x) - subtile(from_x), subtile(to_y) - subtile(from_y)),
@@ -1920,6 +1922,7 @@ auto Fight::shrine_missiles(int code, float x, float y, int clvl, std::uint32_t 
 // Range plus sHitPar3 x (SubStop - SubStart) frames; a cloud's own row (its
 // poison, at the potion's level) on each monster it reaches, once
 // (LastCollide).
+// 0x5a9f90: 3's: nothing on a touch, the burst at the end.
 auto Fight::shrine_potion_burst(Missile& missile, std::uint32_t now_ms) -> void {
         if (!missile.info || !missile.row || missile.frame >= 0) return;
         missile.frame = int(now_ms / 40);

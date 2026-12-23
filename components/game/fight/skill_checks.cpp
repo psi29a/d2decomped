@@ -67,6 +67,7 @@ bool skill_built(const d2d::rules::Skill& skill) {
 // Venom), 23 (Energy Shield, Blaze), 25 (Enchant, on the caster or
 // Fight::enchant_unit's), 29 (Thunder Storm), 47 (Cloak of Shadows). Cast
 // the same way with no state: 4 (Unsummon).
+// 0x5d7a00: Blade Shield's start.
 bool self_cast(const d2d::rules::Skill& skill) {
     if (skill.srvdofunc == ServerDoFunction::kUnsummon) return true;
     return (skill.srvstfunc == ServerStartFunction::kHolyShield || skill.srvstfunc == ServerStartFunction::kNone || skill.srvstfunc == ServerStartFunction::kThunderStorm
@@ -96,6 +97,7 @@ bool throwing_potion(const GameData& game_data, const std::string& code) {
 // (Fight::out_of_ammo), so it can't throw. docs/research/re/throw.md.
 // No 1.14d item rolls stat 125 (stubs.md), so the launch takes only a
 // throwable.
+// 0x4c5f70: the client's Throw.
 bool throw_ready(const GameData& game_data, const Character& character) {
     bool wielded = false;
     const int index = d2d::rules::throw_hand(game_data.rules, character.items, &wielded);

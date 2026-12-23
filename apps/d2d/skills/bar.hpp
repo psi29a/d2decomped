@@ -162,6 +162,7 @@ struct SkillBar {
         return { x, ui_height() - kIcon * (row + 1) };
     }
     // The skill under (mx, my) in the open picker, or skill -1.
+    // 0x4a9a00: an icon kept with its skill and item, the next 0x30 on.
     [[nodiscard]] Pick picked(int mouse_x, int mouse_y) const {
         if (!picking) return {};
         const bool on_left = picking == 1;

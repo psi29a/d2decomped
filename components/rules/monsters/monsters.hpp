@@ -496,6 +496,7 @@ std::pair<int, int> knockback_point(int x, int y, int from_x, int from_y, int di
 // `blocked` asks the unit's collision (FUN_0064d910).
 // tools/emu/moves.py checks it against game.exe.
 template <class Blocked>
+// 0x679a60: the straight line first, nothing without a velocity.
 std::vector<std::pair<int, int>> toward_path(int x, int y, int to_x, int to_y, int steps, int nearby, Blocked&& blocked) {
     using P = std::pair<int, int>;
     P end{ to_x, to_y };

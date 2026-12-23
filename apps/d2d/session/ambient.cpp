@@ -183,6 +183,7 @@ auto ClientSession::critter_tick(std::uint32_t frame_ms) -> void {
             const int across = std::max(std::abs(int(std::lround((to_x - from_x) * 5))) - 1, 0), down = std::max(std::abs(int(std::lround((to_y - from_y) * 5))) - 1, 0);
             return (std::min(across, down) + 2 * std::max(across, down)) / 2;
         };
+        // 0x46cab0, 0x46cb40: stand where it is.
         auto stand = [&](Critter& critter, int frames) {
             critter.wait = frames;
             if (critter.walking) critter.mode_ms = frame_ms;
@@ -207,6 +208,7 @@ auto ClientSession::critter_tick(std::uint32_t frame_ms) -> void {
         // No path: neutral (LAB_004b0d33), the wait unset. The critter's step
         // makers (FUN_0046c770, FUN_0046c7d0, FUN_0046c960) hand that command
         // its path's own type and steps (FUN_00648e30, FUN_00648ea0).
+        // 0x46ca60: walk there.
         auto walk_to = [&](Critter& critter, float x, float y, int after) {
             const int from_x = int(std::floor(critter.x * 5)), from_y = int(std::floor(critter.y * 5));
             const int to_x = int(std::floor(x * 5)), to_y = int(std::floor(y * 5));

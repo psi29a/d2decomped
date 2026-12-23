@@ -127,6 +127,7 @@ auto World::act3_said(int hc_idx, int message_string) -> void {
         if (bird.takes_figurine) take_carried(Bird::kFigurine);
         if (bird.gives_bird) { give_item(Bird::kBird, now); d2d::log::info("The Golden Bird: Meshif's golden bird"); }
         if (bird.takes_bird) take_carried(Bird::kBird);
+        // 0x5ba2f0: the stage's bit to the talker's party.
         if (bird.party_bit != 0) {
             const Player& talker = *actor;
             each_in_game([&](Player& player, int) { if (&player != &talker && same_party(player, talker)) Bird::party_heard(quests(), bird.party_bit); });

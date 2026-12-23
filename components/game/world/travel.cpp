@@ -371,6 +371,7 @@ auto World::owe_returns(const Level& town) -> void {
 
 // Dying (FUN_00580ec0 → FUN_00535ab0), killed by a monster:
 // - experience (FUN_005359f0): DifficultyLevels DeathExpPenalty % of the
+// 0x57f070: modes 0 and 0x11 do nothing.
 
 //   level's span (0 / 5 / 10), never below the level's start + 1;
 // - gold (FUN_005357d0): min(level, 20) % of carried and stashed gold,
@@ -414,6 +415,7 @@ auto World::death_penalty(std::uint32_t now_ms) -> void {
         if (dropped > 0 && !fight.remote_monsters) {          // a joined game: the host drops it (0x9c)
             const auto before = loot.ground.size();
             loot.put({ .code = "gld", .gold = int(dropped) }, actor->player.x, actor->player.y, 1, fight.spawning.game, now_ms);
+            // 0x57f390: the pile its owner's.
             if (loot.ground.size() > before) loot.ground.back().owner = actor->id;   // FUN_00535510: the player's own
         }
         stat_values[kGold] = by_player ? purse - lost : 0;
@@ -714,6 +716,7 @@ auto World::open_portal_at(float portal_x, float portal_y, std::uint32_t now_ms,
 // either end takes the player out by the other (use_portal).
 auto World::red_portal_made(std::size_t npc_index, std::uint32_t now_ms) -> bool {
     const int destination = d2d::rules::object_ids::red_portal_destination(level->id);
+    // 0x553590: each end holds the other's spot.
     if (destination == 0 || npc_index >= level->npcs.size()) return false;
     const Level* hell = game_data->level(destination);
     if (!hell || hell->ds1.width() == 0) { d2d::log::info("not implemented: level {} (a red portal's far end)", destination); return false; }
@@ -791,6 +794,7 @@ auto World::use_portal(std::uint32_t now_ms) -> void {
             return;
         }
         if (actor->take_portal == 6) {                       // down to Duriel (OperateFn 43: into level 73)
+            // 0x584d00: object 100 to level 0x49's spawn tile.
             actor->take_portal = -1;
             const Level* lair = game_data->level(d2d::rules::SevenTombsQuest::kLair);
             if (!lair || lair->ds1.width() == 0) { d2d::log::info("not implemented: level 73 (Duriel's Lair)"); return; }

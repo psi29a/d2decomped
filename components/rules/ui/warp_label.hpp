@@ -68,6 +68,7 @@ struct CursorUnit {
         const std::size_t axis = door.door_on_y ? 1 : 0;
         const int door_at = axis ? door.sub_y : door.sub_x, player = player_sub[axis], other_at = axis ? other.sub_y : other.sub_x;
         const bool door_wins = door.door_open || (player < door_at && door_at < other_at) || (other_at < door_at && door_at < player);
+        // 0x467310: a closed door between, on x or on y with Orientation 1.
         return door_wins == candidate.object;
     }
     if (candidate.rank != best.rank) return candidate.rank > best.rank;

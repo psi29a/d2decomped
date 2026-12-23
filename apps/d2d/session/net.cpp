@@ -94,6 +94,7 @@ d2d::game::Missile host_missile(const d2d::game::GameData::MissileInfo& row, int
 void ClientSession::net_launch_missile(const NetGame::Unit& caster, const std::string& name, int skill_level, std::uint32_t born) {
     // FUN_004c6680 uses CltMissile and FUN_004af2e0 uses the mode's
     // missile field. Both send the client missile toward its current target.
+    // 0x4c57b0: the row's CltMissile, sent at the do.
     const auto row = scene->missiles.find(name);
     if (!caster.attack_aim || row == scene->missiles.end() || row->second.clt_do != 1) return;
     auto aim = *caster.attack_aim;

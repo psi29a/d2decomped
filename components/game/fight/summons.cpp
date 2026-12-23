@@ -764,6 +764,7 @@ auto Fight::trap_fire_at(Pet& pet, float at_x, float at_y, std::uint32_t now_ms)
         if (!skill) return;
         // Inferno Sentry's breath (srvst FUN_005cc240: its end calc2 frames on, at least 1, the skill record's
         // +0x18, state 0xc; do 95, FUN_005cc4e0): its first flame now, the rest pet_breath's.
+        // 0x4f0ab0: the client's, its end max(calc2, 1) frames on.
         if (skill->srvdofunc == ServerDoFunction::kMonsterBreath) {
             if (monster.breath >= 0) return;                         // one under way: its mode holds
             monster.breath = skill->id;

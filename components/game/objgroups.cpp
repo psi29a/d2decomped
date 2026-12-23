@@ -733,6 +733,7 @@ struct ObjectRooms {
     // (FUN_005a09e0, then FUN_005b2f20 there), a unique (FUN_005a0760, no
     // champion roll: its mods on its own seed), 3..6 minions at radius 3
     // (FUN_005a0c00, own seed); 3 a champion (at the spot) and own(3) + 1 more at radius 4 (FUN_0054e1e0).
+    // 0x5b2f70, 0x5b30e0: at a unit's own spot, and for a quest's pack.
     void monster(int row, int x, int y, int retry, int superunique = -1, int pack = 0) {
         using d2d::rules::Boss;
         const auto& types = game_data.monsters.types;
@@ -1391,6 +1392,7 @@ ObjectRooms& rooms_of(const GameData& game_data, Spawning& spawning, const Level
     // every such level but the towns has just one (drlg.md "Spawn tiles and the start
     // spot"), so the first; the level-seed draw each check makes isn't kept, as nothing
     // after the build draws on that seed.
+    // 0x66b1f0, 0x66baa0: whether a room has a warp, a waypoint.
     if (position && !level.starts.empty()) pop.ways.push_back({ level.starts.front().first * 5, level.starts.front().second * 5 });
     else if (pop.ways.empty()) centre(level.ds1.width() / 2 - 2, level.ds1.height() / 2 - 2);
     int total = 0;

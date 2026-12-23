@@ -1494,6 +1494,7 @@ int run_windowed(std::vector<std::uint8_t>& framebuffer,
                     Screen dummy = screen;
                     update_button(entry, mouse, dummy, quit);
                     if (entry.clicked && video_mpqs.contains(cinematic_video[std::size_t(i)])) {
+                        // 0x431870: a button's video.
                         video_queue = { cinematic_video[std::size_t(i)] };
                         video_return = Screen::Cinematics;
                         audio.stop(audio.music);

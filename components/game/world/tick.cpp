@@ -265,6 +265,7 @@ auto World::walk_percent(const Player& player, std::uint32_t now_ms) const -> in
 // The end percents FUN_00548760 works out (FUN_005485b0 / FUN_00548640)
 // from the healthpot / manapot states (Fight::Regen: 8.8 a ms), then the
 // update's own rule; what 0x18 last carried stays in `life_sent`.
+// 0x463260: the client's own player at 0.
 auto World::life_update_frame(std::uint32_t tick_ms) -> void {
         namespace d2s = d2d::d2s;
         const auto& values = actor->character.stats.values;
@@ -592,6 +593,7 @@ auto World::tick_level(std::span<const Order> orders, std::uint32_t now_ms, std:
         for (const std::uint32_t frame_at : day_frames) {
             day_at = frame_at;
             if (first_turn) {
+                // 0x61bfc0: the client's.
                 day.step(act(), level->id);
                 replenish_ground_frame();
                 const bool quest_step = quest_clock.frame_step();   // the quest timers: every 20th frame (FUN_0052d870)
@@ -646,6 +648,7 @@ auto World::tick_level(std::span<const Order> orders, std::uint32_t now_ms, std:
                 npc_states[npc_index].mode_ms = back ? now_ms : opening ? when_ms : on_ms;   // its animation runs from the mode's start
                 // Its message overhead (ShrMsgN, 3683 + row: FUN_00661110 on
                 // "%d", 4 chars x 8 + 125 frames).
+                // 0x581620: an object's line over at its frame.
                 npc_states[npc_index].says = std::uint16_t(npc.operate_fn == d2d::rules::operate_fn::kShrine && !back && now_ms - when_ms < 157u * kTickMs ? 3683 + npc.shrine : 0);
             }
             entry = back ? operated.erase(entry) : std::next(entry);
@@ -798,6 +801,7 @@ auto World::tick_level(std::span<const Order> orders, std::uint32_t now_ms, std:
                     if (operable(npc.operate_fn) || npc.operate_fn == d2d::rules::operate_fn::kMoldyTome || npc.operate_fn == d2d::rules::ToolsQuest::kStand || quest_object(npc.operate_fn)) {
                         credit_party([&] { operate(actor->interact_npc, now_ms); });
                     } else if (npc.operate_fn == d2d::rules::operate_fn::kStash) {
+                        // 0x564cd0: OperateFn 32's.
                         tome_rebuild();   // the stash's operate (FUN_005bf0c0, object 0x10b): interaction 4, then FUN_0055fa40
                         actor->events.push_back(ev::OpenUI{ ev::OpenUI::stash, actor->interact_npc });
                     } else if (npc.operate_fn == d2d::rules::operate_fn::kWaypoint) {

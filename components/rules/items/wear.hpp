@@ -268,6 +268,7 @@ inline void settle_requirements(const Tables& tables, std::vector<d2d::d2s::Item
         for (auto& item : items)
             if (worn(item) && item.slot == slot && item_usable(item) && !requirements_hold(tables, items, item, wearer(), level(item))) {
                 item.flags |= 0x4000u;
+                // 0x4c1290: the client's.
                 wield_leaves(tables, items, item);
             }
     for (bool changed = true; changed;) {

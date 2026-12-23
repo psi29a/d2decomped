@@ -834,6 +834,7 @@ AttackLine attack_line(const SkillTables& skill_tables, const Skill& skill, cons
     // throw takes none.
     const int progressive = skill.finishing && skill.descatt != 3 ? unit.progressive_tohit : 0;
     const int tohit = skill_tohit(skill_tables, skill, env, lvl) + progressive;
+    // 0x4eda80: the hand's skill by its descatt, 0 with none.
     const auto rating = [](const Fighter& hand, int pct) { return int(std::int64_t(hand.ar_base) * pct / 100 + hand.ar_base); };
     // FUN_004e8ec0 on one hand: its rating with its weapon's mastery (342, FUN_00645830 flag 0), 0 for a
     // throwing potion (type 0x26, FUN_0062b400).
@@ -854,6 +855,7 @@ AttackLine attack_line(const SkillTables& skill_tables, const Skill& skill, cons
         } else {
             line.attack_rating = weapon_rating(fighter, unit.thrown);
         }
+    // 0x4e9590: the descatt entry.
     } else if (skill.descatt == 3) {
         // FUN_004e9160: the throw mastery's to-hit (FUN_00645830 flag 0 under state throwingmastery) for the
         // melee one; 0 for a throwing potion.
@@ -1053,7 +1055,9 @@ int run_calc(const SkillTables& skill_tables, const Calc& calc, const CalcEnv& e
                 switch (instruction.operand1) {
                     case kCalcMin: stack.push_back(std::min(left, right)); break;
                     case kCalcMax: stack.push_back(std::max(left, right)); break;
+                    // 0x627b70, 0x643700, 0x64b720: rand(a, b), the items', skills' and missiles'.
                     case kCalcRand: stack.push_back(env.rng ? env.rng->range(left, right) : left); break;
+                    // 0x646c00, 0x64b760: skill(id, operand), the skills' and missiles'.
                     case kCalcSkill: {                 // skill(id, operand): that skill's operand at the unit's level in it
                         const Skill* other = skill_tables.get(left);
                         const int level = right == 41 ? (env.base_level ? env.base_level(left) : 0) : env.level ? env.level(left) : 0;
@@ -1166,6 +1170,7 @@ ChargeBonus charge_bonus(const SkillTables& skill_tables, const Skill& skill, co
 // which d2d adds as stat 127 (World's fight.skill_level, the client's
 // skillbar.extra).
 int item_skill_bonus(const Skill& skill, int cls, std::span<const d2d::d2s::ItemProp> props) {
+    // 0x644300: the bonus of a skill of the unit's own.
     static constexpr std::array<int, 5> kGameEType{ 1, 2, 4, 5, 3 };   // d2d's fire, lightning, cold, poison, magic
     const bool own = !skill.cls.empty() && skill.cls == kClassCode[std::size_t(cls)];
     const int etype = skill.etype >= 0 && skill.etype < 5 ? kGameEType[std::size_t(skill.etype)] : 0;
