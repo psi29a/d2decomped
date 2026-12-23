@@ -1147,6 +1147,17 @@ void apply_monster_foe_poison(Monster& target, int poison, int poison_ticks, std
 // (the player's), poison and bleeding over time, a chill, a knockback.
 // `striker`: the Foe::id it came from (-1 none), kept even on a miss or
 
+// MonStats BaseId sandleaper1 (mon_bin[0x4e], FUN_00463860).
+static bool sand_leaper(const GameData& game_data, const Monster& monster) {
+        if (monster.type < 0 || std::size_t(monster.type) >= game_data.monsters.types.size()) return false;
+        constexpr std::size_t kSandLeaperBinId = 0x4e;
+        const int sandleaper_base = kSandLeaperBinId < game_data.mon_bin.size() ? int(game_data.mon_bin[kSandLeaperBinId])
+                                  : game_data.mon_bin.empty()                   ? int(kSandLeaperBinId)
+                                                                                 : -1;
+        const int base = game_data.monsters.types[std::size_t(monster.type)].base;
+        return base >= 0 && base == sandleaper_base;
+    }
+
 // A hit on monster i (the player's or the merc's): blocked, it blocks;
 // otherwise the damage, life/mana leech (the player's), poison and
 // bleeding over time, a chill, a knockback. A kill counts. False when
@@ -1267,8 +1278,10 @@ auto Fight::land(std::size_t monster_index, const d2d::rules::Blow& blow, bool b
         // velocity 0x1000) till the path's end or the KB mode's (LAB_005a8630),
         // then plays GH (FUN_005a8520; a Sand Leaper thinks 15 frames on, 45
         // stunned): monster_update.
-        if (blow.knockback) knock_back(target, actor->player.x, actor->player.y, now_ms);
-        struck_event(target, blow.knockback);
+        // Any hit that has a get-hit throws a Sand Leaper back (FUN_005a54f0), unless it's frozen.
+        const bool knocked = blow.knockback || (!blow.no_get_hit && now_ms >= target.frozen_until && sand_leaper(*game_data, target));
+        if (knocked) knock_back(target, actor->player.x, actor->player.y, now_ms);
+        struck_event(target, knocked);
         return true;
     }
 
@@ -1312,11 +1325,7 @@ auto Fight::knock_back(Monster& target, float from_x, float from_y, std::uint32_
         if (target.type < 0 || std::size_t(target.type) >= game_data->monsters.types.size()) return;
         const auto& type_info = game_data->monsters.types[std::size_t(target.type)];
         if (!type_info.can_get_hit || !type_info.can_knock_back || target.mode == "DT") return;
-        constexpr std::size_t kSandLeaperBinId = 0x4e;
-        const int sandleaper_base = kSandLeaperBinId < game_data->mon_bin.size() ? int(game_data->mon_bin[kSandLeaperBinId])
-                                  : game_data->mon_bin.empty()                   ? int(kSandLeaperBinId)
-                                                                                 : -1;
-        const int distance = type_info.base >= 0 && type_info.base == sandleaper_base ? 10 : 5;
+        const int distance = sand_leaper(*game_data, target) ? 10 : 5;
         const int x = int(std::floor(target.unit.x * 5)), y = int(std::floor(target.unit.y * 5));
         auto end = d2d::rules::knockback_point(x, y, int(std::floor(from_x * 5)), int(std::floor(from_y * 5)), distance);
         // game.exe's subtiles are never negative; a monster carried across
