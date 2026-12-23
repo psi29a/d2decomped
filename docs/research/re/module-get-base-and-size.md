@@ -5,7 +5,7 @@ Row of `build/gaps/functions.tsv` carrying status `cited` on 2026-12-22
 
 | Address | Name | Reading | d2d |
 |---|---|---|---|
-| `FUN_00402a90` | `module_get_base_and_size` | 70 bytes (0x00402a90..0x00402ad5), __stdcall bool(out_base, out_size), RET 8. Returns 0 if DAT_0098a680==0; otherwise calls GetModuleInformation(GetCurrentProcess(), DAT_0098a680, &mi, 0xc), stores lpBaseOfDll and SizeOfImage on success and returns 1. Verified by tools/emu/module_get_base_and_size.py --mutation-check | not ported |
+| `FUN_00402a90` | `module_get_base_and_size` | 70 bytes (0x00402a90..0x00402ad5), __stdcall bool(out_base, out_size), RET 8. Returns 0 if DAT_0098a680==0; otherwise calls GetModuleInformation(GetCurrentProcess(), DAT_0098a680, &mi, 0xc); if it returns 0, returns 0 leaving both outputs unchanged, otherwise stores lpBaseOfDll and SizeOfImage and returns 1. Verified by tools/emu/module_get_base_and_size.py --mutation-check | not ported |
 
 ## `FUN_00402a90` (`module_get_base_and_size`)
 
@@ -13,7 +13,7 @@ Row of `build/gaps/functions.tsv` carrying status `cited` on 2026-12-22
 |---|---|---|
 | `0x00402a90..0x00402aa6` | `eax = [0x98a680]; test eax, eax; jz return 0` | bail out when cached HMODULE is null |
 | `0x00402aa7..0x00402abd` | `GetModuleInformation(GetCurrentProcess(), eax, &mi, 0xc)` | query 12-byte MODULEINFO |
-| `0x00402abe..0x00402ad5` | `*out_base = mi.lpBaseOfDll; *out_size = mi.SizeOfImage; return 1` | write base and size, return true |
+| `0x00402abe..0x00402ad5` | if `GetModuleInformation` returned 0 return 0 (outputs unchanged); else `*out_base = mi.lpBaseOfDll; *out_size = mi.SizeOfImage; return 1` | write base and size only on success |
 
 ## Verification
 
