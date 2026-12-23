@@ -481,6 +481,8 @@ auto ClientSession::send(const Command& command) -> void {
             const NetGame::Unit* unit = npc.root == "objects" ? net_game->nearest(2, -1, subtile_x(npc.x), subtile_y(npc.y), 4.f) : net_npc(heard->npc);
             if (unit) net_game->send_items({ d2d::net::d2gs::c2s::quest_message(unit->id, std::uint32_t(heard->string)) });
             else net_game->log.note(std::format("no host unit for {}'s quest message {}", npc.name, heard->string));
+        } else if (const auto* watched = std::get_if<cmd::QuestWatched>(&command)) {
+            net_game->send_items({ d2d::net::d2gs::c2s::quest_watched(std::uint16_t(watched->quest)) });
         } else if (std::holds_alternative<cmd::Resurrect>(command)) {
             net_game->send_items({ d2d::net::d2gs::c2s::resurrect() });   // the host respawns us in town (0x15)
         } else if (const auto* travel = std::get_if<cmd::Waypoint>(&command); travel && travel->npc >= 0 && std::size_t(travel->npc) < level->npcs.size()) {

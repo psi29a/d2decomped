@@ -621,6 +621,10 @@ auto World::deal(const Command& command, std::uint32_t now_ms) -> bool {
                 operated.try_emplace({ destination, int(found - destination->npcs.begin()) }, now);
             return true;
         }
+        if (const auto* watched = std::get_if<cmd::QuestWatched>(&command)) {
+            if (watched->quest >= 0 && watched->quest < d2d::rules::quest::kWatchable) d2d::rules::quest::set(quests(), watched->quest, d2d::rules::quest::kDoneWatched);
+            return true;
+        }
         if (const auto* message = std::get_if<cmd::QuestMessage>(&command)) {   // only what that NPC has to say; 0x54ba90
             if (hosted_quests || std::size_t(message->npc) >= level->npcs.size()) return true;
             if (level->npcs[std::size_t(message->npc)].operate_fn == d2d::rules::operate_fn::kJournal) {     // the journal's 396 (a2q4's +0xcc: no NPC)

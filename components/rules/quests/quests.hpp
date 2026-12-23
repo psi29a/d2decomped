@@ -38,6 +38,7 @@ using QuestGameFlags = std::array<std::uint16_t, kQuestFlagCount>;
 void quest_bits_loaded(QuestBits& quest_bits);
 // Quest word `quest`'s flag `bit`: tested, set or cleared.
 namespace quest {
+inline constexpr int kDoneWatched = 12, kWatchable = 0x2a;   // the log's done animation has played; the quests it's kept for
 [[nodiscard]] bool bit(const QuestBits& quest_bits, int quest, int bit);
 void set(QuestBits& quest_bits, int quest, int bit, bool set = true);
 // A record's state (+0xc) moves to `value`, kept as the record's unsigned byte (FUN_00544350; its

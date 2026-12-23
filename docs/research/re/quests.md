@@ -788,7 +788,9 @@ combinations and quest states.
 - **The done animation:** a finished quest whose bit 12 is clear plays
   frames 0..24, one a 100 ms (`GetTickCount`), cursor_questdone (Sounds.txt
   14) at frame 1; then bit 12 is set in the client's copy of the flags
-  (0x4a3943), which the server doesn't save: once a game.
+  (0x4a3943) and C->S 0x58 sent with the quest (0x4a38ae; 0x4a278f for each
+  still to play as the log shuts): `FUN_0054c9c0` sets it in the server's,
+  which the save writes. Once a character. d2d: `cmd::QuestWatched`.
 - **Buttons** (bottoms 58 above the screen's, panel y + 422): close, the
   store buttons' frames 10 / 11 at x 0x116 (hit 0x24 x 0x22); questlast at
   0xe2 (hit from 0xe6, 0x1e x 0x21), which plays the quest's message again.

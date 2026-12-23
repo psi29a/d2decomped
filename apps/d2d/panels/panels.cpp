@@ -1212,7 +1212,8 @@ static void quest_log_select(QuestLog& quest_log, const d2d::rules::QuestBits& q
 // The tab's done animations still to play count as seen (FUN_004a2760).
 static void quest_log_mark_seen(QuestLog& quest_log, const d2d::rules::QuestBits& quest_bits, const QuestState& quest_state) {
     for (const auto& entry : kQuestLog)
-        if (entry.act == quest_log.act && quest_text(quest_bits, entry.quest, quest_state).shown == 0) quest_log.seen[std::size_t(entry.quest)] = true;
+        if (entry.act == quest_log.act && !quest_log.seen[std::size_t(entry.quest)] && quest_text(quest_bits, entry.quest, quest_state).shown == 0)
+            quest_log.watch(entry.quest);
 }
 
 void quest_log_open(QuestLog& quest_log, const d2d::rules::QuestBits& quest_bits, const QuestState& quest_state, int player_act) {
@@ -1301,7 +1302,7 @@ bool draw_quest_log(std::vector<std::uint8_t>& framebuffer, const Scene& scene, 
                 quest_log.frame_ms[quest_index] = now_ms;
                 if (++quest_log.frame[quest_index] == 1) sound = true;
             }
-            if (quest_log.frame[quest_index] > 24) { quest_log.frame[quest_index] = 24; quest_log.seen[quest_index] = true; }
+            if (quest_log.frame[quest_index] > 24) { quest_log.frame[quest_index] = 24; quest_log.watch(entry.quest); }
             bottom(icon, std::uint32_t(quest_log.frame[quest_index]), slot.x, slot.y);
         } else if (text.shown <= 1) {
             if (held) bottom(scene.quest_done, std::uint32_t(entry.icon), slot.x, slot.y - 1);

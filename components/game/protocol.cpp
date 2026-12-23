@@ -29,6 +29,7 @@ std::vector<std::uint8_t> encode(const Command& command) {
         else if constexpr (std::is_same_v<T, cmd::Transmute>) out.u8(opcode::kButton).u16(0x18);
         else if constexpr (std::is_same_v<T, cmd::CloseStorage>) out.u8(opcode::kButton).u16(message.cube ? 0x17 : 0x12);
         else if constexpr (std::is_same_v<T, cmd::DropGold>) out.u8(opcode::kDropGold).i32(message.amount);
+        else if constexpr (std::is_same_v<T, cmd::QuestWatched>) out.u8(opcode::kQuestWatched).u16(std::uint16_t(message.quest));
         else if constexpr (std::is_same_v<T, cmd::StashGold>) out.u8(opcode::kButton).u16(message.deposit ? 0x14 : 0x13).i32(message.amount);
         else if constexpr (std::is_same_v<T, cmd::StatPoint>) out.u8(opcode::kStatPoint).i32(message.stat).i32(message.count);
         else if constexpr (std::is_same_v<T, cmd::SkillPoint>) out.u8(opcode::kSkillPoint).i32(message.skill);
@@ -118,6 +119,7 @@ std::optional<Command> decode(std::span<const std::uint8_t> bytes) {
         case opcode::kEquipFromBag: command = cmd::EquipFromBag{ i32() }; break;
         case opcode::kDismissEffect: { const int kind = byte(); if (kind > 1) return std::nullopt; const auto low = input.get<std::uint32_t>(); const auto high = input.get<std::uint32_t>(); command = cmd::DismissEffect{ kind, std::uint64_t(low) | (std::uint64_t(high) << 32) }; break; }
         case opcode::kDropGold: command = cmd::DropGold{ i32() }; break;
+        case opcode::kQuestWatched: command = cmd::QuestWatched{ input.get<std::uint16_t>() }; break;
         case opcode::kSocket: command = cmd::Socket{ i32() }; break;
         case opcode::kScrollToBook: command = cmd::ScrollToBook{ i32() }; break;
         case opcode::kStack: command = cmd::Stack{ i32() }; break;

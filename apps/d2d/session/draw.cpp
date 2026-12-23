@@ -609,6 +609,7 @@ auto ClientSession::draw_view(std::vector<std::uint8_t>& framebuffer, std::vecto
         quest_log_was_open = quest_log.open;
         if (quest_log.open && draw_quest_log(framebuffer, *scene, quest_log, quest_bits(), quest_state(), frame_ms, character.expansion, mouse.x, mouse.y))
             questdone_sound = true;                    // cursor_questdone
+        for (const int quest : std::exchange(quest_log.watched, {})) send(cmd::QuestWatched{ quest });
         const int tree_panel_right = tree_right();
         if (tree_open && pad_playing && !skillbar.picking) {
             const int tree_class = std::max(character.character_class, 0);
