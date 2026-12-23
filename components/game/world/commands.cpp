@@ -1309,10 +1309,8 @@ auto World::apply(const Command& command, std::uint32_t now_ms) -> void {
             if (target) sight = std::pair{ target->unit.x, target->unit.y };
             else if (struck_player) sight = std::pair{ struck_player->player.x, struck_player->player.y };
             if (fight.cast_missile(use_skill.skill, use_skill.x, use_skill.y, now_ms, sight)) {
-                if (skill->srvdofunc == ServerDoFunction::kFistOfTheHeavens) {
-                    actor->attack_mon = -1;
-                    if (pvp) actor->cast_player = struck_player->id;
-                }
+                if (pvp && (skill->srvdofunc == ServerDoFunction::kFistOfTheHeavens || skill->srvdofunc == ServerDoFunction::kGuidedMissile)) actor->cast_player = struck_player->id;
+                if (skill->srvdofunc == ServerDoFunction::kFistOfTheHeavens) actor->attack_mon = -1;
                 actor->player.walking = false;
                 if (direct && use_skill.x == actor->player.x && use_skill.y == actor->player.y) actor->player.facing = facing;   // no turn at its own spot
             }

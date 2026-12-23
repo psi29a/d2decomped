@@ -1733,15 +1733,21 @@ hooked: `tools/emu/skills_combat_helpers.py`. No d2d comparison.
   0x73c840, pSrvDmgFunc 0x73c960 (4-byte entries, index = the column).
 - **Do 10** (FUN_005db6d0: Guided Arrow, Bone Spirit): srvmissilea at the
   target unit (flags 0x20; 0x420 with none: flag 0x400, FUN_0056ee90, its
-  range the frames to the point, so it ends there; nothing seeks one, do 7
-  steering only at the unit it was given; `test_guided_no_target`); calc1 through the callback
+  range the frames to the point; its data +0x28 is 2, 1 at a unit, and +0x2c
+  the offset it was sent; `test_guided_no_target`); calc1 through the callback
   **0x5db6a0**, which adds it to the missile's stat 25 (damage %). Missile
   do **7** (FUN_005ae780) ends (returns 2, no step) with its owner gone or
   dead or its room a town's; else it re-aims at a live hostile target when
   its frames left (FUN_0064a380, ticked down after by the step
   FUN_005ae1f0) are a multiple of Param1 (at most 0: 5) and it's 4..24 off
   (FUN_006416d0; `rules::guided_frame`, `tools/emu/guided.py`); hit
-  **10** (FUN_005aa650) lets a guided one pass all but its target.
+  **10** (FUN_005aa650) lets a guided one pass all but its target. One sent
+  at a point passes every unit; on its last frame FUN_005adf10 calls hit 10
+  with no unit, and FUN_005aa5b0 picks the lowest id within Param2 (15,
+  FUN_0056bd10) as its target (+0x28 5), or FUN_005aa460 sends it on by the
+  offset (6, any unit is struck then), with its whole Range again, once
+  (`tools/emu/guided_arrives.py`, 120 cases; the client's FUN_004ccbe0,
+  FUN_004ccb50 and FUN_004cca00 the same).
 - **St 8** (FUN_005dacd0, Strafe): n = the monsters within aurarange,
   clamped to [min(calc3, calc1), calc1]; **do 12** (FUN_005dba40) shoots one
   at the next (FUN_0056bd10) per call, calc2 as its damage % (0x5db6a0);

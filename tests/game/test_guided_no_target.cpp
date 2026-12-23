@@ -4,7 +4,9 @@
 // range is the frames to reach the point (flag 0x400, FUN_0056ee90:
 // FUN_006417f0's subtile distance << 16 over velocity << 4) and its do (7,
 // FUN_005ae780) steers only at a unit, so Bone Spirit flies to the point,
-// past a monster beside its line, and ends there. Needs the game data.
+// past a monster beside its line. There (FUN_005aa650, tools/emu/guided_arrives.py)
+// it takes the foe of the lowest id within Param2, or flies on, with its
+// whole Range again. Needs the game data.
 
 #include <ai/units.hpp>
 #include <character.hpp>
@@ -30,6 +32,7 @@
 #include <cstdlib>
 #include <exception>
 #include <filesystem>
+#include <memory>
 #include <string_view>
 #include <utility>
 
@@ -69,6 +72,7 @@ int main() try {
     const auto zombie = std::ranges::find(data->monsters.types, std::string_view("zombie1"), &MonType::id);
     assert(zombie != data->monsters.types.end());
     Monster foe;
+    foe.id = 5;
     foe.type = int(zombie - data->monsters.types.begin());
     foe.hit_points = foe.stats.hit_points = 100000;
     foe.unit.x = actor->player.x + 2.f; foe.unit.y = actor->player.y + 2.f;      // off the line east
@@ -91,9 +95,31 @@ int main() try {
     std::printf("Bone Spirit at nothing: %u frames (want %d), heading %.2f, %.2f\n", (flown->dies - flown->born) / kTickMs, frames, flown->velocity_x, flown->velocity_y);
     assert(int((flown->dies - flown->born) / kTickMs) == frames && flown->target < 0 && std::abs(flown->velocity_y) < 1e-3f);
     const auto born = flown->born;
+    const auto flown_copy = std::make_unique<Missile>(*flown);
     for (int frame = 0; frame < frames - 2; ++frame) { now += kTickMs; world.tick({}, now, now - kTickMs); }
     for (const auto& missile : fight.missiles)
         if (missile.friendly && missile.skill == spirit && missile.born == born) assert(std::abs(missile.velocity_y) < 1e-3f);   // never turned to the zombie
+    const auto same = [&]() -> const Missile* {
+        const auto found = std::ranges::find_if(fight.missiles, [&](const Missile& missile) { return missile.friendly && missile.skill == spirit && missile.born == born; });
+        return found == fight.missiles.end() ? nullptr : &*found;
+    };
+    const auto step = [&] { now += kTickMs; world.tick({}, now, now - kTickMs); };
+    fight.monsters[0].unit.x = to_x + 1.f; fight.monsters[0].unit.y = to_y + 1.f;      // in the caster's sight
+    for (int frame = 0; frame < 3 && same() && same()->target < 0; ++frame) step();
+    assert(same() && same()->target == 0 && same()->velocity_y > 0 && int((same()->dies - now) / kTickMs) >= row.range - 2);
+    for (int frame = 0; frame < row.range && fight.monsters[0].hit_points == 100000; ++frame) step();
+    assert(fight.monsters[0].hit_points < 100000);
+
+    // None there: on past the point the way it was sent, striking whoever it meets.
+    fight.missiles.clear(); fight.pending.clear();
+    fight.monsters[0].unit.x = actor->player.x - 12.f;
+    auto& onward = fight.missiles.emplace_back(*flown_copy);
+    onward.born = now; onward.dies = now + 2 * kTickMs;
+    onward.x = to_x; onward.y = to_y;
+    const auto way = onward.velocity_x;
+    for (int frame = 0; frame < 4; ++frame) step();
+    assert(!fight.missiles.empty() && fight.missiles.back().guide == Missile::Guide::kOnward && fight.missiles.back().target < 0);
+    assert(std::abs(fight.missiles.back().velocity_x - way) < 1e-3f && fight.missiles.back().x > to_x);
     std::printf("test_guided_no_target: ok\n");
     return 0;
 } catch (const std::exception& error) {

@@ -1052,6 +1052,7 @@ struct Fight {
     // down at its target: its range is the frames to get there.
     // Once a frame for the player's skill missiles (their pSrvDoFunc).
     void player_shots(std::uint32_t now_ms);
+    void guide_arrives(Missile& missile, std::uint32_t now_ms);
     void breath_do(const d2d::rules::Skill& skill, std::uint32_t now_ms);   // one do of Inferno's channel (FUN_005c8ca0)
     bool breath_again(const d2d::rules::Skill& skill, float target_x, float target_y, std::uint32_t now_ms);   // a held re-cast while it burns
     // A sequence a new command may cut (its skill has a seqinput: FUN_0057ed90), and the cut.

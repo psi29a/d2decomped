@@ -818,13 +818,16 @@ auto Fight::fire(const d2d::rules::Skill& skill, std::uint32_t now_ms, const Cas
             // (flag 0x400, FUN_0056ee90: FUN_006417f0's subtile distance, at least 1, << 16 over velocity << 4),
             // and nothing to seek (do 7 steers only at a unit).
             int reach = range;
-            if (target < 0) {
+            const bool at_player = target < 0 && caster.target_player >= 0;
+            if (target < 0 && !at_player) {
                 const int velocity = d2d::rules::missile_velocity(missile_info.vel, missile_info.vel_lev, lvl);
                 const int apart = std::max(d2d::rules::ai_distance(int(std::floor(caster.to_x * 5)) - int(std::floor(caster.x * 5)), int(std::floor(caster.to_y * 5)) - int(std::floor(caster.y * 5))), 1);
                 if (velocity > 0) reach = std::max(int((std::int64_t(apart) << 16) / (std::int64_t(velocity) << 4)), 1);
             }
             auto& missile = send(dx, dy, reach);
             missile.target = target; missile.ed_pct = calc1;
+            if (at_player) missile.hunted = caster.target_player;
+            else if (target < 0) missile.guide = Missile::Guide::kToPoint;
         } else if (skill.srvdofunc == ServerDoFunction::kStrafe) {
             // St 8 (FUN_005dacd0): the clicked unit, else FUN_0056bd10's pick from -1 within aurarange; as many
             // arrows as monsters there, held between min(calc3, calc1) and calc1.
@@ -957,7 +960,7 @@ auto Fight::fire(const d2d::rules::Skill& skill, std::uint32_t now_ms, const Cas
 // sHitPar2th; FUN_005aaa90), each burning Param3 + Param4 x (level - 1)
 // 256ths a frame (FUN_004cc7c0).
 // Also Strafe's queued arrows and Inferno's flames.
-// A guided one cast at nothing (do 10) flies to the point and ends there.
+// A guided one cast at nothing (do 10) flies to the point and looks for a unit there (guide_arrives).
 // The acting player's own shots this frame: Strafe's arrows due, a
 // channelled skill's (Inferno, Blade Fury).
 auto Fight::player_shots(std::uint32_t now_ms) -> void {
@@ -1063,6 +1066,26 @@ static void aim_way(Missile& missile) {
         missile.dir = missile_facing(missile.x, missile.y, missile.velocity_x, missile.velocity_y);
     }
 
+// The point reached with no unit struck (FUN_005aa650 -> FUN_005aa5b0, the client's FUN_004ccbe0 -> FUN_004ccb50): of
+// the foes within Param2 of it the lowest id (FUN_0056bd10 from -1) becomes its target, else it flies on the way it was
+// sent; either with its whole Range again, once (FUN_005aa460, the client's FUN_004cca00).
+auto Fight::guide_arrives(Missile& missile, std::uint32_t now_ms) -> void {
+        const int at_x = int(std::floor(missile.x * 5)), at_y = int(std::floor(missile.y * 5));
+        std::vector<int> about;
+        for (std::size_t i = 0; i < monsters.size(); ++i)
+            if (monsters[i].targetable() && d2d::rules::area_reach(monsters[i].unit.x.subtile() - at_x, monsters[i].unit.y.subtile() - at_y, missile.info->param2)
+                && filter_takes(0xa783, monsters[i], actor->player.x, actor->player.y, monsters[i].align == 2)) about.push_back(int(i));
+        missile.target = pick_after(about, -1);
+        missile.guide = missile.target >= 0 ? Missile::Guide::kFound : Missile::Guide::kOnward;
+        missile.dies = now_ms + std::uint32_t(missile.info->range + missile.info->lev_range * (missile.level - 1)) * 40;
+        if (missile.target < 0) return;
+        const auto& found = monsters[std::size_t(missile.target)].unit;
+        const float speed = std::hypot(missile.velocity_x, missile.velocity_y), dx = found.x - missile.x, dy = found.y - missile.y, distance = std::max(std::hypot(dx, dy), 0.01f);
+        missile.velocity_x = dx / distance * speed; missile.velocity_y = dy / distance * speed;
+        missile.dir = missile_facing(missile.x, missile.y, dx, dy);
+        missile.retarget = std::pair{ found.x, found.y };
+    }
+
 // FUN_005ae520 -> FUN_005ae1f0: update standing burners, including
 // LAB_005a8850 -> FUN_005a8730's unit and hostility filter.
 auto Fight::missile_tick(std::uint32_t now_ms) -> void {
@@ -1128,19 +1151,23 @@ auto Fight::missile_tick(std::uint32_t now_ms) -> void {
             // 7 (FUN_005ae780, Guided Arrow / Bone Spirit): rules::guided_frame, at its target's FUN_006416d0
             // distance (the missile's Size 1 halves to 0); when it ends, the server half goes and the drawn half flies on.
             if (missile_info.srv_do == 7) {
-                const Monster* target = missile.target >= 0 && std::size_t(missile.target) < monsters.size() ? &monsters[std::size_t(missile.target)] : nullptr;
-                const int size = target && target->type >= 0 ? game_data->monsters.types[std::size_t(target->type)].size : 0;
-                const int apart = target ? d2d::rules::unit_range(int(std::floor(target->unit.x * 5)) - int(std::floor(missile.x * 5)),
-                                                                  int(std::floor(target->unit.y * 5)) - int(std::floor(missile.y * 5)), 0, size) : 0;
+                const Monster* monster = missile.target >= 0 && std::size_t(missile.target) < monsters.size() ? &monsters[std::size_t(missile.target)] : nullptr;
+                const Hero* hunted = missile.hunted >= 0 ? hero_of(missile.hunted) : nullptr;
+                const UnitState* target = monster ? &monster->unit : hunted ? &hunted->player : nullptr;
+                const bool foe = monster ? monster->alive() : hunted && may_strike(*hunted);
+                const int size = hunted ? 2 : monster && monster->type >= 0 ? game_data->monsters.types[std::size_t(monster->type)].size : 0;
+                const int apart = target ? d2d::rules::unit_range(int(std::floor(target->x * 5)) - int(std::floor(missile.x * 5)),
+                                                                  int(std::floor(target->y * 5)) - int(std::floor(missile.y * 5)), 0, size) : 0;
                 // Made on frame N, game.exe first runs it on N + 1 with all its frames left; d2d's first run is at age 1.
                 const int frames_left = int(missile.dies - missile.born) / 40 - age + 1;
                 const bool owner_alive = missile.by_merc ? actor->merc && actor->merc->alive() : !dead();
-                const auto guided = d2d::rules::guided_frame(owner_alive, d2d::rules::level_ids::is_town(level->id), target && target->alive(), missile_info.param1, frames_left, apart);
+                const auto guided = d2d::rules::guided_frame(owner_alive, d2d::rules::level_ids::is_town(level->id), foe, missile_info.param1, frames_left, apart);
                 if (guided == d2d::rules::GuidedFrame::ends) { missile.visual_only = true; continue; }
+                if (missile.guide == Missile::Guide::kToPoint && now_ms + 40 >= missile.dies) { guide_arrives(missile, now_ms); continue; }
                 if (guided == d2d::rules::GuidedFrame::turns) {
-                    const float speed = std::hypot(missile.velocity_x, missile.velocity_y), dx = target->unit.x - missile.x, dy = target->unit.y - missile.y, distance = std::max(std::hypot(dx, dy), 0.01f);
+                    const float speed = std::hypot(missile.velocity_x, missile.velocity_y), dx = target->x - missile.x, dy = target->y - missile.y, distance = std::max(std::hypot(dx, dy), 0.01f);
                     missile.velocity_x = dx / distance * speed; missile.velocity_y = dy / distance * speed; missile.dir = missile_facing(missile.x, missile.y, dx, dy);
-                    missile.retarget = std::pair{ target->unit.x, target->unit.y };
+                    missile.retarget = std::pair{ target->x, target->y };
                 }
             }
             const auto sub = missile_info.sub.empty() ? game_data->missiles.end() : game_data->missiles.find(missile_info.sub);
@@ -1406,8 +1433,9 @@ auto Fight::skill_missile_hits(Missile& missile, std::size_t monster_index, std:
         // 30 (rabiesplague): owned by the unit it rides (FUN_005c7ce0), its record empty (no Skill, no damage
         // columns, SrcDamage 0: FUN_0064b860's plain branch), so its touch gives nothing.
         if (missile_info.srv_do == 30) return false;
-        // Hit function 10 (FUN_005aa650): a guided one passes by all but its target.
-        if (missile_info.hit_func == 10 && missile.target >= 0 && missile.target != int(monster_index) && monsters[std::size_t(missile.target)].alive()) return false;
+        // Hit function 10 (FUN_005aa650): a guided one passes by all but its target, dead or gone too.
+        if (missile_info.hit_func == 10 && (missile.guide == Missile::Guide::kToPoint || missile.hunted >= 0
+                                            || (missile.target >= 0 && missile.target != int(monster_index)))) return false;
         // 36 (FUN_005abf70: Fire Blast, Shock Web in the air), 14 / 22 / 29 /
         // 48 (Meteor, Fist of the Heavens, Frozen Orb, Molten Boulder rising)
         // pass over units and act where they come down.
@@ -1611,7 +1639,8 @@ auto Fight::player_missile_hits(Missile& missile, Hero& struck, std::uint32_t no
         }
         if (!missile.info || missile.info->srv_do == 5 || missile.info->srv_do == 30 || std::ranges::contains(kPasses, missile.info->hit_func) || vine_wilts(missile, now_ms)) return false;
         if (missile.info->hit_func == 7 && missile.info->hit_par2 != 0) return false;
-        if (missile.info->hit_func == 10 && missile.target >= 0 && std::size_t(missile.target) < monsters.size() && monsters[std::size_t(missile.target)].alive()) return false;
+        if (missile.info->hit_func == 10 && (missile.guide == Missile::Guide::kToPoint || missile.target >= 0
+                                             || (missile.hunted >= 0 && missile.hunted != struck.id))) return false;
         if (std::ranges::contains(*missile.struck, key)) return false;
         if (missile.info->hit_func == 21) {
             const auto* skill = game_data->skills.get(missile.skill);
