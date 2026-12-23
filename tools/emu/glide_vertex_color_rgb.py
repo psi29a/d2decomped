@@ -91,15 +91,16 @@ def main():
     machine.mu.mem_write(tbl_addr, table)
     machine.w32(DAT_TBL, tbl_addr)
     vtx = machine.alloc(0x20)
+    vtx_view = machine.view("glide_vertex", vtx)
 
     cases = gen_cases(args.count, args.seed)
     actuals = []
     for edx, ir, ig, ib in cases:
         machine.mu.mem_write(DAT_G, bytes([ig, ib, ir]))
-        machine.w32(vtx + 8, 0xDEADBEEF)
+        vtx_view.argb = 0xDEADBEEF
         machine.w32(vtx + 12, 0xDEADBEEF)
         machine.call(FUNC, ecx=vtx, edx=edx, limit=CALL_LIMIT)
-        actuals.append((machine.r32(vtx + 8), machine.r32(vtx + 12)))
+        actuals.append((vtx_view.argb, machine.r32(vtx + 12)))
 
     for idx, (c, act) in enumerate(zip(cases, actuals, strict=True)):
         exp = model(table, *c)
