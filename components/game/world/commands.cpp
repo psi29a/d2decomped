@@ -385,6 +385,7 @@ auto World::deal(const Command& command, std::uint32_t now_ms) -> bool {
         // (0x579d50): 9 for another NPC or no dead merc, 0xc short of gold,
         // 5 with it back.
         if (const auto* resurrect = std::get_if<cmd::ResurrectMerc>(&command)) {
+            if (!actor->character.expansion) return true;                                   // FUN_0054bc00: no answer
             auto& header = actor->character.header;
             if (std::size_t(resurrect->npc) >= level->npcs.size() || std::ranges::find(d2d::rules::kMercNpcs, level->npcs[std::size_t(resurrect->npc)].hc_idx) == d2d::rules::kMercNpcs.end()) {
                 actor->events.push_back(ev::TradeResult{ d2d::rules::Trade::refused, resurrect->npc });
@@ -781,7 +782,8 @@ auto World::apply(const Command& command, std::uint32_t now_ms) -> void {
         }
         if (const auto* drop = std::get_if<cmd::DropGold>(&command)) {        // FUN_00535510
             auto& carried = actor->character.stats.values[d2d::d2s::kGold];
-            if (drop->amount > 0 && drop->amount <= carried && !fight.dead()) {
+            const std::int64_t most = actor->character.stats.values[d2d::d2s::kLevel] * 10000;
+            if (drop->amount > 0 && drop->amount <= carried && drop->amount <= most && !fight.dead()) {
                 carried -= drop->amount;
                 loot.enter(level);
                 const auto before = loot.ground.size();
