@@ -11,8 +11,8 @@
 import argparse
 import hashlib
 import random
-import sys
 import struct
+import sys
 from pathlib import Path
 
 import emu
