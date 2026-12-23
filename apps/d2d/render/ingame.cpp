@@ -356,13 +356,13 @@ void render_ingame(std::vector<std::uint8_t>& framebuffer,
         }
         auto overhead_slots = overhead_frame_slots(speech_box);
         const auto speakers = overhead_order(std::span<const Unit>(units), [](const Unit& unit) { return unit.says || !unit.said.empty(); },
-                                             [](const Unit& unit) { return unit.npc == -1 || unit.npc <= -4000 ? 0 : unit.object ? 2 : 1; },
+                                             [](const Unit& unit) { return unit.npc == -1 || (unit.npc <= -4000 && unit.npc > kOwnPetNpc) ? 0 : unit.object ? 2 : 1; },
                                              [](const Unit& unit) { return unit.id; });
         const auto& chat_font = scene.font_chat.line_height() > 0 ? scene.font_chat : scene.font;
         const auto& says_pal = scene.act_pal.entries().empty() ? scene.pal : scene.act_pal;
         for (const Unit* speaker : speakers) {
             const auto& unit = *speaker;
-            const bool player = unit.npc == -1 || unit.npc <= -4000;
+            const bool player = unit.npc == -1 || (unit.npc <= -4000 && unit.npc > kOwnPetNpc);
             // Each point projected as game.exe does (32 to a subtile, FUN_00643290), less the camera's.
             const auto thirty_seconds = [](float cells) { return int(std::floor(cells * 5 * 32)); };
             const auto [unit_px, unit_py] = pair_project(thirty_seconds(unit.x), thirty_seconds(unit.y));

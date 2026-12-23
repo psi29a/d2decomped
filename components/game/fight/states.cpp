@@ -160,13 +160,59 @@ auto Fight::skill_element(d2d::rules::Fighter& fighter, const d2d::rules::Skill&
 
 // A state of the same States.txt group goes off as this one comes on (FUN_0056c740).
 auto Fight::add_state(const d2d::rules::Skill& skill, int lvl, std::uint32_t until) -> void {
-        const auto group_of = [&](const d2d::rules::Skill& row) { return state_group(row.aurastate); };
-        const int group = group_of(skill);
-        std::erase_if(actor->self_states, [&](const SelfState& state) {
+        replace_state(actor->self_states, skill, { skill.id, lvl, until, actor->next_effect_instance() });
+    }
+
+auto Fight::replace_state(std::vector<SelfState>& states, const d2d::rules::Skill& skill, SelfState next) const -> void {
+        const int group = state_group(skill.aurastate);
+        std::erase_if(states, [&](const SelfState& state) {
             const auto* other = game_data->skills.get(state.skill);
-            return state.skill == skill.id || (group != 0 && other && other->aurastate != skill.aurastate && group_of(*other) == group);
+            return state.skill == skill.id || (group != 0 && other && other->aurastate != skill.aurastate && state_group(other->aurastate) == group);
         });
-        actor->self_states.push_back({ skill.id, lvl, until, actor->next_effect_instance() });
+        states.push_back(std::move(next));
+    }
+
+auto Fight::state_stat(const d2d::rules::Skill& skill, const SelfState& state, std::size_t index, const d2d::rules::CalcEnv& env) const -> int {
+        return state.given ? (*state.given)[index] : d2d::rules::eval_calc(game_data->skills, skill.aura_calc[index], env, skill.id, state.level);
+    }
+
+// 0x56cba0 and the client's FUN_004c5fa0: a monster the caster owns (FUN_0058f0d0), its PetType row (FUN_00574a20) with unsummon.
+auto Fight::unsummonable(int id) -> Pet* {
+        const auto pet = std::ranges::find_if(actor->pets, [&](const Pet& owned) { return owned.monster.id == id && owned.monster.alive() && owned.where == level && !owned.unlisted; });
+        if (pet == actor->pets.end()) return nullptr;
+        const auto* skill = game_data->skills.get(pet->skill);
+        const auto* type = skill ? game_data->pet_type(skill->pettype) : nullptr;
+        return type && type->unsummon ? &*pet : nullptr;
+    }
+
+// FUN_005ca030 (do 25): on the target when FUN_00554de0 takes it and the caster for one side, a merc or a pet standing for
+// its owner: the caster's own, or both players in one party. The state's length and stats are the caster's.
+auto Fight::enchant_unit(const d2d::rules::Skill& skill, int lvl, std::uint32_t now_ms) -> bool {
+        const auto env = calc_env();
+        const int len = d2d::rules::eval_calc(game_data->skills, skill.auralen, env, skill.id, lvl);
+        SelfState state{ skill.id, lvl, len > 0 ? now_ms + std::uint32_t(len) * 40 : ~0u };
+        auto& given = state.given.emplace();
+        for (std::size_t i = 0; i < given.size(); ++i) given[i] = d2d::rules::eval_calc(game_data->skills, skill.aura_calc[i], env, skill.id, lvl);
+        for (Hero* hero : heroes) {
+            if (hero != actor && (actor->party < 0 || hero->party != actor->party)) continue;
+            state.instance = hero->next_effect_instance();
+            if (actor->cast_unit_type == 0) {
+                if (hero == actor || int(hero->id) != actor->cast_unit) continue;
+                replace_state(hero->self_states, skill, std::move(state));
+                return true;
+            }
+            if (hero->merc && hero->merc->alive() && hero->merc->id == actor->cast_unit) {
+                replace_state(hero->merc_self_states, skill, std::move(state));
+                return true;
+            }
+            for (auto& pet : hero->pets)
+                if (pet.monster.id == actor->cast_unit && pet.monster.alive() && pet.where == level) {
+                    replace_state(pet.buffs, skill, std::move(state));
+                    pet_buffs(pet);
+                    return true;
+                }
+        }
+        return false;
     }
 
 // FUN_005c9480 (do 18), FUN_005c9c10 (do 23) and do 25 on the merc, the caster an item's cast (FUN_0056f7f0 with the
@@ -181,12 +227,7 @@ auto Fight::merc_add_state(const d2d::rules::Skill& skill, int lvl, std::uint32_
         if (std::ranges::any_of(skill.aura_event, [](const std::string& event) { return !event.empty(); })) return false;
         const int len = d2d::rules::eval_calc(game_data->skills, skill.auralen, merc_calc_env(), skill.id, lvl);
         const std::uint32_t until = len > 0 ? now_ms + std::uint32_t(len) * 40 : ~0u;
-        const int group = state_group(skill.aurastate);
-        std::erase_if(actor->merc_self_states, [&](const SelfState& state) {
-            const auto* other = game_data->skills.get(state.skill);
-            return state.skill == skill.id || (group != 0 && other && other->aurastate != skill.aurastate && state_group(other->aurastate) == group);
-        });
-        actor->merc_self_states.push_back({ skill.id, lvl, until, actor->next_effect_instance() });
+        replace_state(actor->merc_self_states, skill, { skill.id, lvl, until, actor->next_effect_instance() });
         return true;
     }
 

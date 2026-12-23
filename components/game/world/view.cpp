@@ -154,13 +154,22 @@ auto World::view() const -> View {
             sheet.colour = d2d::rules::merc_sheet_colours(sheet_unit);
             view.merc_sheet = sheet;
         }
+        const auto pet_states = [&](const Fight::Pet& pet, const Player& owner) {
+            std::vector<std::string_view> states;
+            if (!pet.monster.alive()) return states;
+            states = states_over(pet.monster.unit.x, pet.monster.unit.y, pet.aura, owner, &pet.monster, false);
+            for (const auto& buff : pet.buffs)
+                if (const auto* skill = now < buff.until ? game_data->skills.get(buff.skill) : nullptr; skill && !std::ranges::contains(states, std::string_view(skill->aurastate)))
+                    states.push_back(skill->aurastate);
+            return states;
+        };
         for (const auto& pet : actor->pets)
             if (pet.where == level) {
                 const auto* skill = game_data->skills.get(pet.skill);
                 view.pets.push_back({ pet.monster.npc, pet.monster.unit, pet.monster.mode, skill ? std::string_view(skill->pettype) : std::string_view{},
                                       std::clamp(pet.monster.hit_points * 100 / std::max(pet.monster.stats.hit_points, 1), 0, 100),
                                       pet.monster.one_shots, 0,
-                                      pet.monster.alive() ? states_over(pet.monster.unit.x, pet.monster.unit.y, pet.aura, *actor, &pet.monster, false) : std::vector<std::string_view>{},
+                                      pet_states(pet, *actor),
                                       pet.monster.id, std::uint32_t(actor->id), pet.monster.type });
             }
         for (const auto& player : players) {                  // the party's mercs and summons, as ours
@@ -177,7 +186,7 @@ auto World::view() const -> View {
                     const auto* skill = game_data->skills.get(pet.skill);
                     view.party_pets.push_back({ pet.monster.npc, pet.monster.unit, pet.monster.mode, skill ? std::string_view(skill->pettype) : std::string_view{},
                                                 std::clamp(pet.monster.hit_points * 100 / std::max(pet.monster.stats.hit_points, 1), 0, 100), pet.monster.one_shots, 0,
-                                                pet.monster.alive() ? states_over(pet.monster.unit.x, pet.monster.unit.y, pet.aura, *player, &pet.monster, false) : std::vector<std::string_view>{},
+                                                pet_states(pet, *player),
                                                 pet.monster.id, std::uint32_t(player->id), pet.monster.type });
                 }
         }

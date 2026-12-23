@@ -131,7 +131,20 @@ int main() try {
     bad_magic[0] = std::byte{0};
     assert(throws(bad_magic));
     assert(throws(make_save(97, "a", 0, 0, 1)));    // D2R layout
-    assert(throws(make_save(71, "a", 0, 0, 1)));    // pre-1.09
+    for (const std::uint32_t version : { 71u, 87u, 92u, 94u }) assert(throws(make_save(version, "a", 0, 0, 1)));   // before 1.10
+    assert(!throws(make_save(95, "a", 0, 0, 1)));
+    // Those are still read far enough to be listed (FUN_0043c8a0), and nothing else is.
+    {
+        const auto late = d2d::d2s::unsupported_save_header(make_save(92, "Nine", 0x20, 5, 33));
+        assert(late && late->name == "Nine" && late->cls == 5 && late->level == 33 && late->expansion() && d2d::d2s::too_old(*late));
+        auto bytes = make_save(71, "", 0, 0, 0);
+        std::memcpy(bytes.data() + 0x08, "Early", 6);
+        bytes[0x18] = std::byte{ 0x04 }; bytes[0x22] = std::byte{ 3 }; bytes[0x24] = std::byte{ 12 };
+        const auto early = d2d::d2s::unsupported_save_header(bytes);
+        assert(early && early->name == "Early" && early->cls == 3 && early->level == 12 && early->hardcore());
+        assert(!d2d::d2s::unsupported_save_header(make_save(96, "a", 0, 0, 1)) && !d2d::d2s::unsupported_save_header(make_save(97, "a", 0, 0, 1)));
+        assert(!d2d::d2s::unsupported_save_header(std::span(bytes).first(0x81)));
+    }
     assert(throws(make_save(96, "a", 0, 7, 1)));    // no class 7
     assert(throws(make_save(96, "",  0, 0, 1)));
     assert(throws(std::vector<std::byte>(0x20)));   // truncated

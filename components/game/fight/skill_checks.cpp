@@ -37,6 +37,7 @@ namespace d2d::game {
 // Every other skill swings a plain attack for now.
 // Skills that move the player: Whirlwind (38 / 76), Charge (31 / 67),
 // Leap Attack (41 / 78).
+bool channelled(const d2d::rules::Skill& skill) { return skill.srvdofunc == ServerDoFunction::kBreath || skill.srvdofunc == ServerDoFunction::kBladeFury; }
 bool moving_skill(const d2d::rules::Skill& skill) {
     return runs(skill, ServerStartFunction::kWhirlwind, ServerDoFunction::kWhirlwind) || runs(skill, ServerStartFunction::kCharge, ServerDoFunction::kCharge)
         || runs(skill, ServerStartFunction::kLeapAttack, ServerDoFunction::kLeapAttack);
@@ -63,9 +64,11 @@ bool skill_built(const d2d::rules::Skill& skill) {
 // Self casts (right click, no target): their aurastate on the caster for
 // auralen frames with its aurastats — do 18 (FUN_005c9480: Holy Shield,
 // the Sorceress's armors, Bone Armor, Cyclone Armor, Burst of Speed, Fade,
-// Venom), 23 (Energy Shield, Blaze), 25 (Enchant, on the caster), 29
-// (Thunder Storm), 47 (Cloak of Shadows).
+// Venom), 23 (Energy Shield, Blaze), 25 (Enchant, on the caster or
+// Fight::enchant_unit's), 29 (Thunder Storm), 47 (Cloak of Shadows). Cast
+// the same way with no state: 4 (Unsummon).
 bool self_cast(const d2d::rules::Skill& skill) {
+    if (skill.srvdofunc == ServerDoFunction::kUnsummon) return true;
     return (skill.srvstfunc == ServerStartFunction::kHolyShield || skill.srvstfunc == ServerStartFunction::kNone || skill.srvstfunc == ServerStartFunction::kThunderStorm
             || skill.srvstfunc == ServerStartFunction::kBladeShield) && !skill.aurastate.empty()
         && (skill.srvdofunc == ServerDoFunction::kSelfState || skill.srvdofunc == ServerDoFunction::kEnchant || skill.srvdofunc == ServerDoFunction::kThunderStorm

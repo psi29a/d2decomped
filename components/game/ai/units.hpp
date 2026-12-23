@@ -309,6 +309,8 @@ struct Monster {
     std::uint8_t looks = 0;                      // its thinks' states: 0x5a "blue" (bit 1), 0x5b "red" (bit 2)
     d2d::rules::OneShots one_shots;              // its one-shot overlays: its thinks' (FUN_00621e40), its casts'
     std::uint32_t aura_next = 0;
+    int given_to_hit = 0;                      // a revived pet's from a state on it (Enchant): item_tohit_percent, and the fire its blows add
+    std::pair<int, int> given_fire{};
     int aura_dmg = 0, aura_th = 0, aura_rate = 0;   // a boss's aura over it: damagepercent, item_tohit_percent, attackrate (Fanaticism)
     // Skills' states on it (their auratargetstate): one curse state at a time
     // (Amplify Damage .. Lower Resist, Confuse, Attract, Battle Cry, Taunt,
@@ -732,6 +734,11 @@ struct Missile {
     // row's own is replaced (-1: its row's or skill's), the last frame a
     // spawner or burner ran.
     int target = -1, hops = 0, ed_pct = 0, ar_pct = 0, fixed = -1, frame = -1;
+    // A guided one with no unit named (its +0x28): on its way to the point, passing every unit by, then with its second
+    // life, after the unit it found there or on past it.
+    enum class Guide : std::uint8_t { kNone, kToPoint, kFound, kOnward };
+    Guide guide = Guide::kNone;
+    int hunted = -1;                          // the hostile player a guided one was sent at (Fight::Hero::id), as `target`
     int influence = 0;                        // Blessed Hammer's: the caster's Concentration share of its damage, % (FUN_006461d0)
     int target_id = -1;                       // its target's Foe::id: the foes are rebuilt each frame, pets come and go
     int anim_rate = 0;                        // its animation in 256ths of a frame a tick (unit +0x4c, FUN_00621780), 0 its row's AnimSpeed

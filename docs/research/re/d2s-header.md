@@ -28,7 +28,10 @@ are the code's and 21 real 1.14d saves agree with them.
 ## Read (`FUN_0056a090`)
 
 In order: the checksum (+0x0c, the sum computed with the field zeroed),
-the file size (+0x08), the version (accepted 0x5c to 0x60), the name
+the file size (+0x08), the version (accepted 0x5c to 0x60;
+`FUN_00534330` sends an older save to a reader of its own, and below 0x5f
+`FUN_0056a620` reads the stats as a bit mask and dwords: d2d has neither
+yet, so it loads 0x5f and 0x60 only), the name
 against the client's (`_stricmp`; byte 15 forced to 0), the status's low
 16 bits (`FUN_00569d80`), the class (above 7 refused). Status bit 0
 returns 2 before anything else is read. Then the act: the played
