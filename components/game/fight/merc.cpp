@@ -475,7 +475,7 @@ auto Fight::merc_turn(std::uint32_t now_ms, float /* elapsed: a turn is a frame 
                         if (!retained) retained = std::make_shared<d2d::rules::Rng>(actor->merc->seed);
                         missile.owner_unit_seed = retained;
                     }
-                actor->merc.reset(); actor->character.header.merc_dead = true; d2d::log::info("the merc died");
+                merc_lost();
             }
             return;
         }

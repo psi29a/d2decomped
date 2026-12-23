@@ -1237,6 +1237,8 @@ struct Fight {
     void reanimate_rise(std::uint32_t now_ms, const Crowd& crowd);
     // The player moved from `from` to (x, y) on `destination` (a warp, a portal, a waypoint): each pet by
     // its PetType (rules::relocated_pet); those that come along cross as pets_cross.
+    void pets_die(std::uint32_t now_ms);                             // every pet on a PetType's list, and the merc (FUN_00575bc0)
+    void merc_lost();                                                // dead and gone, to be paid for
     void pets_relocate(const Level* from, const Level* destination, float dx, float dy, float x, float y);
     // The player's pets cut to each pet type's cap at the skills' current levels (oldest first).
     void pets_recap();

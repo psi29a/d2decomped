@@ -257,6 +257,32 @@ auto Fight::pets_cross(const Level* from, const Level* destination, float dx, fl
             }
     }
 
+// The player's death played out, or an act change in a classic game (FUN_0057fca0, FUN_0053acc0 -> FUN_00575bc0): for
+// each PetType row from 1 its list is emptied, every pet of it dying with no killer (FUN_00574570 -> FUN_00574450:
+// mode 0), and the hireling's (row 7) one, not dead yet, dies too and waits to be paid for.
+auto Fight::pets_die(std::uint32_t now_ms) -> void {
+        for (auto& pet : actor->pets) {
+            if (!pet.monster.alive() || pet.monster.mode == "DT" || pet.unlisted) continue;
+            const auto* skill = game_data->skills.get(pet.skill);
+            const auto* type = skill ? game_data->pet_type(skill->pettype) : nullptr;
+            if (!type || type == game_data->pet_types.data()) continue;             // no row, or row 0 ("none")
+            pet.monster.hit_points = 0;
+            set_mode(*game_data, pet.monster, "DT", now_ms);
+        }
+        if (auto& merc = actor->merc; merc && merc->mode != "DT") {
+            merc->hit_points = 0;
+            start_dying(*merc);
+            merc->mode = "DT"; merc->unit.mode_ms = now_ms; merc->unit.walking = false; merc->unit.path.clear();
+            merc->mode_until = now_ms + game_data->npc_timing(merc->npc, "DT").length_ms();
+        }
+    }
+
+auto Fight::merc_lost() -> void {
+        actor->merc.reset();
+        actor->character.header.merc_dead = true;
+        d2d::log::info("the merc died");
+    }
+
 auto Fight::pets_relocate(const Level* from, const Level* destination, float dx, float dy, float x, float y) -> void {
         std::erase_if(actor->pets, [&](const Pet& pet) {
             const auto* skill = game_data->skills.get(pet.skill);

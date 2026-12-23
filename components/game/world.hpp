@@ -973,6 +973,7 @@ struct World {
     void swap_npcs(const Level* from);
     // The party left `from`: a town's vendors restock at their next opening.
     void leave_town(const Level* from);
+    void classic_act_change();
     void swap_npc_states(const Level* from);         // swap_npcs without the players' level change hooks
     void stones_up();                      // the Cairn Stones as their room comes up (InitFn 6)
     void stones_portal();                  // their timer's run (FUN_00592d50): the portal to Tristram

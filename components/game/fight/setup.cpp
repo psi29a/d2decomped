@@ -319,6 +319,7 @@ auto Fight::revive(std::uint32_t now_ms) -> void {
         actor->curses[0] = {}; actor->marks[0] = {};
         actor->stunned = 0;
         actor->pmode = -1; actor->player.mode_ms = now_ms; actor->attack_mon = actor->attack_player = -1;
+        if (actor->merc && actor->merc->mode == "DT") merc_lost();   // it died with its master (pets_die)
         if (actor->merc) { actor->merc->unit.x = actor->player.x + 1; actor->merc->unit.y = actor->player.y + 1; actor->merc->unit.path.clear(); actor->merc->mode = "NU"; actor->merc_target = -1; }
     }
 
