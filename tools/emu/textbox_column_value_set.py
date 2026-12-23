@@ -22,6 +22,7 @@ ASSERT_REPORT = 0x00408A60
 EXIT_FN = 0x00681E09
 EMPTY_STR = 0x006CC837
 CALL_LIMIT = 20000
+COLUMN_FIELDS = ("column_0", "column_1", "column_2", "column_3", "column_4")
 
 CLAIMS = (
     "wrong_null_line",
@@ -99,6 +100,7 @@ def main():
 
     machine = emu.Emu(args.exe)
     box = machine.alloc(0xA0)
+    box_view = machine.view("textbox", box)
     state = {"fatal": None, "exited": False}
 
     def hook_caller(_e):
@@ -125,10 +127,10 @@ def main():
     for has_box, box_type, max_cols, col, val, init_cols in cases:
         state["fatal"] = None
         state["exited"] = False
-        machine.w32(box + 0x00, box_type)
-        machine.w32(box + 0x64, max_cols)
-        for i, iv in enumerate(init_cols):
-            machine.w32(box + 0x68 + i * 4, iv)
+        box_view.type = box_type
+        box_view.max_cols = max_cols
+        for field, iv in zip(COLUMN_FIELDS, init_cols, strict=True):
+            setattr(box_view, field, iv)
         machine.call(
             FUNC,
             val & 0xFFFFFFFF,
@@ -136,7 +138,7 @@ def main():
             edx=col & 0xFFFFFFFF,
             limit=CALL_LIMIT,
         )
-        out_cols = tuple(machine.r32(box + 0x68 + i * 4) for i in range(5))
+        out_cols = tuple(getattr(box_view, field) for field in COLUMN_FIELDS)
         if state["fatal"] is not None:
             assert state["exited"], "fatal report without exit hook"
         status = ("fatal", state["fatal"]) if state["fatal"] is not None else ("ok",)
