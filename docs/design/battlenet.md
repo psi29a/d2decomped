@@ -1,6 +1,7 @@
 # Battle.net — layers, servers and a path for d2d
 
-Status: research, 2026-09-30. Nothing built. Addresses are game.exe 1.14d
+Status: research, 2026-09-30. Nothing built, and out of scope for now
+(AGENTS.md section 2; the functions are in docs/research/re/out-of-scope.tsv). Addresses are game.exe 1.14d
 (Ghidra headless, main repo project) unless marked *unconfirmed*. Packet
 names follow BNetDocs; where game.exe gives no string, the name is theirs,
 not ours. Depends on the TCP/IP join work (net-join.md, net-packets.md,
