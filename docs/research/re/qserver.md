@@ -177,8 +177,8 @@ thread when `+0xc18` is set).
 
 | Address | What |
 |---|---|
-| `FUN_006c3410` | Send: one `send` |
 | `FUN_006c33d0` | Stop (`FUN_006c0170`, with server `+0` at 0): sets the flag, waits 2 s for the thread; the NT path's is `FUN_006c2110` |
+| `FUN_006c3410` | Send: one `send` |
 | `FUN_006c3440` | Adds a client and runs the connect callback |
 
 ## Plumbing d2d does its own way
