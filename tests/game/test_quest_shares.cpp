@@ -7,10 +7,12 @@
 // (FUN_00593e70). Act 5: the Ancients for a party member in Harrogath
 // (FUN_0058c6d0). The log's done animation kept (FUN_0054c9c0). No game data.
 #include <character.hpp>
+#include <d2s_items.hpp>
 #include <ds1.hpp>
 #include <fight.hpp>
 #include <level.hpp>
 #include <level_ids.hpp>
+#include <protocol.hpp>
 #include <quests.hpp>
 #include <quests_act3.hpp>
 #include <quests_act5.hpp>

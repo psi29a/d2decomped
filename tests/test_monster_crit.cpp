@@ -4,6 +4,7 @@
 // rolls (tools/emu/monster_crit.py). One that lands doubles the record's
 // damage before the struck unit's reductions, and its draw is the last.
 #include <combat/combat.hpp>
+#include <monsters.hpp>
 #include <rules.hpp>
 
 #include <cstdint>

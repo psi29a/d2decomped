@@ -3,11 +3,13 @@
 // The order an inventory is saved in: tests/save_item_order_cases.inc is
 // FUN_005317b0's own (tools/emu/save_item_order.py). The hands come last,
 // the wielded weapon's first, so a dual wielder loads with the same one.
+#include <d2s_items.hpp>
 #include <items/wear.hpp>
 #include <rules.hpp>
 
 #include <cstdio>
 #include <exception>
+#include <utility>
 #include <vector>
 
 namespace {

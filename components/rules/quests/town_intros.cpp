@@ -3,8 +3,12 @@
 // FUN_005985d0, act 3's FUN_005b6e60, and Warriv's own FUN_0058fb80 (word 0).
 #include "town_intros.hpp"
 
+#include "quests.hpp"
+
 #include <algorithm>
 #include <array>
+#include <cstdint>
+#include <vector>
 
 namespace d2d::rules {
 namespace {

@@ -4,6 +4,7 @@
 // items and the bytes game.exe made of them (tools/emu/item_write.py). Values
 // that don't fit take all ones, the item level is held to 1..99, and a run's
 // missing partner is a 0 in its place, not the next stat in the list.
+#include <d2s.hpp>
 #include <d2s_items.hpp>
 #include <d2s_write.hpp>
 

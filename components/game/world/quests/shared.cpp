@@ -43,6 +43,7 @@
 #include <cstdlib>
 #include <ctime>
 #include <format>
+#include <iterator>
 #include <optional>
 #include <ranges>
 #include <string>

@@ -12,6 +12,7 @@
 #include "log.hpp"
 #include "npc.hpp"
 
+#include <chat_commands.hpp>
 #include <combat.hpp>
 #include <d2s.hpp>
 #include <d2s_items.hpp>

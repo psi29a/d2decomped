@@ -210,9 +210,8 @@ int main() try {
         const auto flying = std::ranges::find(fight.missiles, ice, &Missile::info);
         assert(flying != fight.missiles.end());
         if (frame % 3 == 0) {
-            d2d::rules::Rng step{ expected_seed.low };
-            expected = d2d::rules::swerved_way(expected, step);
-            expected_seed = step;
+            expected_seed = d2d::rules::Rng{ expected_seed.low };
+            expected = d2d::rules::swerved_way(expected, expected_seed);
             ++swerves;
         }
         assert(std::pair(flying->way_x, flying->way_y) == expected);

@@ -3,7 +3,6 @@
 // A shifted druid's Attack strikes with the to-hit of the skill behind its shape, at Attack's level, not the
 // shape's (FUN_005c8980): Werewolf's 50 + 15 a level is 50 % on a level 1 Attack.
 #include <fight.hpp>
-#include <gamedata.hpp>
 #include <skills.hpp>
 #include <test_data.hpp>
 #include <world.hpp>

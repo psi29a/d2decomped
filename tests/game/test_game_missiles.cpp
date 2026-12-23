@@ -583,10 +583,10 @@ int main() try {
             beside.id += int(world.fight.monsters.size() - row_of);
             beside.unit.x = world.actor->player.x + 1 + off;
         }
-        for (const auto& [from, to] : { std::pair{ 0, 1 }, std::pair{ 1, 2 }, std::pair{ 2, 0 } }) {
+        for (const auto& [from, next] : { std::pair{ 0, 1 }, std::pair{ 1, 2 }, std::pair{ 2, 0 } }) {
             world.fight.strike_bolts(lightning, row_of + std::size_t(from), 5000 * kTickMs);
             assert(world.fight.pending.size() == 1);
-            const float way = world.fight.monsters[row_of + std::size_t(to)].unit.x - world.fight.monsters[row_of + std::size_t(from)].unit.x;
+            const float way = world.fight.monsters[row_of + std::size_t(next)].unit.x - world.fight.monsters[row_of + std::size_t(from)].unit.x;
             assert(world.fight.pending[0].velocity_x * way > 0);
             world.fight.pending.clear();
         }
