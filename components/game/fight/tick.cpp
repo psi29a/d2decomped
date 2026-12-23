@@ -827,8 +827,8 @@ auto Fight::world(bool in_moor, std::uint32_t now_ms, float elapsed, const Crowd
                 // A row's ProgSound (+0x34) plays only where a client function plays it, never on a loop of its
                 // animation: do 9 (FUN_004d39c0, Meteor's centre with its skill) once at age CltParam1 - 2, FUN_004ba790
                 // first stopping one playing on it (no do-9 row has a TravelSound); do 51's recycler blast at its birth
-                // (missiles_update); the Andariel control's columns (FUN_004d5310 -> FUN_004ce850 at age 0x13b), which
-                // d2d doesn't make.
+                // (missiles_update).
+                // ponytail: the Andariel control's columns (0x4d5310 -> 0x4ce850 at age 0x13b) aren't made.
                 // Molten Boulder's (do 47, FUN_004d5950) as each bounce comes off its count (FUN_004da320).
                 if (const int age = int(now_ms - missile.born) / 40; missile.info->clt_do == 47 && missile.info->prog_sound > 0 && age > 0 && age != missile.prog_sound_phase
                     && d2d::rules::motion_after(missile.motion, age).bounces < d2d::rules::motion_after(missile.motion, age - 1).bounces) {
