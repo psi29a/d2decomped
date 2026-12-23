@@ -1044,7 +1044,17 @@ auto Fight::swing_mode() const -> int {
 // Berserk's).
 auto Fight::swing() -> d2d::rules::Swing {
         const auto* skill = game_data->skills.get(actor->swing_skill);
-        if (!skill || actor->swing_skill == 0) return {};
+        if (!skill) return {};
+        if (actor->swing_skill == 0) {
+            // In a wolf's or bear's shape Attack's start (FUN_0056ca40, FUN_005c8980) makes the blow with the to-hit of
+            // each skill that put a shape on, at Attack's level (1: nothing enhances it).
+            d2d::rules::Swing shaped;
+            const auto env = calc_env();
+            for (const auto& state : actor->self_states)
+                if (const auto* shape = game_data->skills.get(state.skill); shape && shape->srvdofunc == ServerDoFunction::kShapeShift)
+                    shaped.ar_pct += d2d::rules::skill_tohit(game_data->skills, *shape, env, 1);
+            return shaped;
+        }
         return skill_swing(*skill, skill_level ? skill_level(actor->swing_skill) : 1, calc_env(), true);
     }
 
