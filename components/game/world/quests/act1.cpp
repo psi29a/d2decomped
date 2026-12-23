@@ -208,6 +208,10 @@ auto World::act1_said(int hc_idx, int message_string) -> void {
     }
 
 auto World::act1_tick() -> void {
+        if (tristram_due.level && now >= tristram_due.born) {      // FUN_005a9930
+            portal[2] = std::exchange(tristram_due, {});
+            cues.cue("object_townportal", now, portal[2].x, portal[2].y);
+        }
         tower_treasure(day_at);
     }
 

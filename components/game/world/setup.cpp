@@ -565,6 +565,7 @@ auto World::new_game() -> void {
         den_left = -1;
         den_log_in = 0;
         stones_portal_in = 0;
+        tristram_due = {};
         actor->voice_found.reset();               // FUN_004ca280: a new game's find lines
         actor->voice_checked = 0;
         operated.clear();

@@ -372,7 +372,8 @@ while n < 5:
 
 ### Tristram portal
 
-- CairnStones server functions FUN_005abe50 / FUN_005af240 call **FUN_005a9930**(level = missile record +0x44).
+- CairnStones server functions FUN_005abe50 / FUN_005af240 call **FUN_005a9930**(level = missile record +0x44): do 17
+  (`FUN_005af240`) once, at Param1 + Param5 (140) frames left of its 300, if data +0x28 is 0.
 - FUN_005a9930 calls `FUN_0056d130(room, x, y, level, 0, 0x3c, 1)`: object 60, permanent red portal. Then FUN_0061aed0(room, 1).
 - The level should be 38 (0x26) from the missiles.bin param. This is inferred: the extracted Missiles.txt lacks the func columns.
 

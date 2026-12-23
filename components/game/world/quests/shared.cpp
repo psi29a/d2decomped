@@ -935,11 +935,14 @@ auto World::cain_operate(int npc_index, std::uint32_t now_ms) -> void {
         party_bits(Cain::kQuest, { 4 });                      // the party in Act 1 (LAB_005936b0)
         const auto lambda = std::ranges::find(level->npcs, 21, &Npc::object_id);
         const auto [spot_x, spot_y] = level->nearest_free(lambda == level->npcs.end() ? object.x : lambda->x + 6 / 5.f, lambda == level->npcs.end() ? object.y : lambda->y - 3 / 5.f);   // subtiles: a tile is 5
-        portal[2] = { level, spot_x, spot_y, now_ms };
-        cues.cue("object_townportal", now_ms, spot_x, spot_y);
         // FUN_00593710 ends with FUN_0056ede0(.., 1, 0x120, x + 6, y - 3): missile
         // 288 (cairnstones) made at that spot (FUN_0059fa30 flag 1), its Range in frames.
+        // Its do 17 (FUN_005af240) opens the portal with Param1 + Param5 of those left.
+        // ponytail: it also drops a cairnstonessky (1 to 6 lightning, 5 frames) within Param3 subtiles every Param2
+        // frames between its first and last Param1; d2d draws the client's bolts and strikes no one.
+        tristram_due = { level, spot_x, spot_y, now_ms };
         if (const auto stones = game_data->missiles.find("cairnstones"); stones != game_data->missiles.end()) {
+            tristram_due.born += std::uint32_t(std::max(stones->second.range - stones->second.param1 - stones->second.param5, 0)) * kTickMs;
             Missile flash{ &stones->second, spot_x, spot_y, 0, 0, 0, now_ms, now_ms + std::uint32_t(std::max(stones->second.range, 1)) * kTickMs, {} };
             flash.visual_only = true;
             flash.seed = d2d::rules::Rng{ fight.spawning.game.next() };   // FUN_0056ede0 -> FUN_0059fa30: a server missile's step
