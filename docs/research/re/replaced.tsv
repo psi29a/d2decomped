@@ -58,7 +58,7 @@ address	replacement	doc
 00406c40	d2d's own error reporting, allocator and logging (no Windows error box, no pool list)	runtime-support.md
 00406d30	d2d's own error reporting, allocator and logging (no Windows error box, no pool list)	runtime-support.md
 00406de0	d2d keeps its saves in its own user folder (components/userdir)	save-path-resolve.md
-00407050	d2d's own error reporting, allocator and logging (no Windows error box, no pool list)	runtime-support.md
+00407050	d2d keeps its saves in its own user folder (components/userdir)	save-path-resolve.md
 004076b0	d2d's own error reporting, allocator and logging (no Windows error box, no pool list)	runtime-support.md
 00407960	d2d logs through d2d::log to its own d2d.log	log-manager.md "The log files"
 00407a80	d2d's crash reports are Sentry's (off unless turned on)	crash-report.md
