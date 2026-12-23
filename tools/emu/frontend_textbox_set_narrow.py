@@ -95,12 +95,15 @@ def main():
 
     machine.hook(NARROW_TO_WIDE, h_widen, 1)
     machine.hook(SET_WIDE, h_set_wide, 2)
+    local_buf_addr = emu.STACK + emu.STACK_SIZE - 0x1000 - 0x810
+    stack_poison = bytes([0xA5]) * 0x800
 
     cases = gen_cases(args.count, args.seed)
     actuals = []
     for box, narrow_ptr, line, col in cases:
         state["buf"] = None
         events.clear()
+        machine.mu.mem_write(local_buf_addr, stack_poison)
         machine.call(FUNC, line, col, ecx=box, edx=narrow_ptr, limit=CALL_LIMIT)
         actuals.append(tuple(events))
 
