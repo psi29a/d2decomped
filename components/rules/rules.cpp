@@ -2156,7 +2156,7 @@ d2d::d2s::Item roll_item(const Tables& tables, const std::string& code, int ilvl
         int special_row = picked;
         // FUN_005566b0 tests the one-per-game bit (FUN_005564a0: game +0x1b24;
         // an id over 0x1000, past UniqueItems' rows, reads as found), but for a quest item;
-        // FUN_00556530 then sets it unless nolimit (UniqueItems +0x2c bit
+        // FUN_00556530 then sets it unless nolimit (UniqueItems +0x2c mask
         // 2), a quest item's too.
         if (!classic && quality == 7 && special_row >= 0 && found_uniques && base) {
             if (found_uniques->size() <= std::size_t(special_row)) found_uniques->resize(std::size_t(special_row) + 1);
