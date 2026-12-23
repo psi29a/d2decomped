@@ -13,7 +13,7 @@ Row of `build/gaps/functions.tsv` carrying status `cited` on 2026-12-22
 | Range | Instructions | Meaning |
 |---|---|---|
 | `0x0041d9e0..0x0041d9f9` | `node = [ecx + sym*4 + 0x306c]`; `parent = [node+0x10]`; init `esi = edi = 0` | fetch leaf and first parent |
-| `0x0041da00..0x0041da1a` | loop while `parent != 0`: `esi = (esi << 1) | ([parent+0x14] != node)`, `edi++` | accumulate reversed code bits and depth |
+| `0x0041da00..0x0041da1a` | loop while `parent != 0`: `esi = (esi << 1) \| ([parent+0x14] != node)`, `edi++` | accumulate reversed code bits and depth |
 | `0x0041da1b..0x0041da2a` | `storm_bits_put(bitwriter, esi, edi)`; `ret 8` | emit code bits to bit writer |
 
 ## Verification
