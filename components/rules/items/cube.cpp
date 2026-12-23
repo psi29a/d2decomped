@@ -346,6 +346,11 @@ CubeMade cube_make(const Tables& tables, const CubeRecipe& recipe, const CubeMat
             if (output.flags & kRemove)
                 for (auto gem : item.socketed_items) { gem.location = d2d::d2s::item_location::kStored; out.items.push_back(std::move(gem)); }
             item.socketed_items.clear();
+            if (std::exchange(item.runeword, false)) {              // FUN_00558c50: its flag, name and the runeword's stats
+                item.runeword_id = -1;
+                item.rw_extra = 0;
+                item.props.resize(std::min(item.props.size(), item.main_props));
+            }
         }
         // The mods land on the item (FUN_00660240 with the item: sock opens
         // sockets, ac% lifts an armor's defence). A chance 1..99 draws
