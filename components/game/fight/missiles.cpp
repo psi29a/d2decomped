@@ -1014,6 +1014,15 @@ auto Fight::bolt_heals_ally(Missile& missile, std::uint32_t now_ms) -> bool {
         return false;
     }
 
+// Re-aimed at its subtile plus its way (FUN_00648ad0, FUN_00649970).
+static void aim_way(Missile& missile) {
+        const int at_x = int(std::floor(missile.x * 5)), at_y = int(std::floor(missile.y * 5));
+        missile.retarget = std::pair{ (float(at_x + missile.way_x) + 0.5f) / 5, (float(at_y + missile.way_y) + 0.5f) / 5 };
+        const float speed = std::hypot(missile.velocity_x, missile.velocity_y), length = std::max(std::hypot(float(missile.way_x), float(missile.way_y)), 0.01f);
+        missile.velocity_x = float(missile.way_x) / length * speed; missile.velocity_y = float(missile.way_y) / length * speed;
+        missile.dir = missile_facing(missile.x, missile.y, missile.velocity_x, missile.velocity_y);
+    }
+
 // FUN_005ae520 -> FUN_005ae1f0: update standing burners, including
 // LAB_005a8850 -> FUN_005a8730's unit and hostility filter.
 auto Fight::missile_tick(std::uint32_t now_ms) -> void {
@@ -1247,15 +1256,20 @@ auto Fight::missile_tick(std::uint32_t now_ms) -> void {
                            sub->second.range + sub->second.lev_range * missile.level, now_ms).aim_at = aim;
                 }
             }
+            // 35 (FUN_005b0640, Royal Strike's chaos ice; the client's own do 58): every Param1 frames its way swerves
+            // and it's re-aimed at its subtile plus that. Its first run is at age 0, as 16's.
+            if (missile_info.srv_do == 35 && (age - 1) % std::max(missile_info.param1, 1) == 0) {
+                d2d::rules::Rng turn{ missile.way_seed };
+                std::tie(missile.way_x, missile.way_y) = d2d::rules::swerved_way({ missile.way_x, missile.way_y }, turn);
+                missile.way_seed = turn.low;
+                aim_way(missile);
+            }
             // 16 (FUN_005af170, the Frozen Orb's last ring; the client's own do 20, FUN_004d47f0): under age Param1,
             // every Param2 frames its way (data +0x28 / +0x2c) turns an eighth and it's re-aimed at its subtile plus that.
             // game.exe's first run is at age 0, d2d's at 1 (do 7's note above).
             if (missile_info.srv_do == 16 && age - 1 < missile_info.param1 && (age - 1) % std::max(missile_info.param2, 1) == 0) {
                 std::tie(missile.way_x, missile.way_y) = d2d::rules::curled_way(missile.way_x, missile.way_y);
-                missile.retarget = std::pair{ (float(at_x + missile.way_x) + 0.5f) / 5, (float(at_y + missile.way_y) + 0.5f) / 5 };
-                const float speed = std::hypot(missile.velocity_x, missile.velocity_y), length = std::max(std::hypot(float(missile.way_x), float(missile.way_y)), 0.01f);
-                missile.velocity_x = float(missile.way_x) / length * speed; missile.velocity_y = float(missile.way_y) / length * speed;
-                missile.dir = missile_facing(missile.x, missile.y, missile.velocity_x, missile.velocity_y);
+                aim_way(missile);
             }
             // 27 (FUN_005afa30, Tornado): every Param1 (else calc4) frames its
             // damage within Param2 (else aurarange) subtiles.

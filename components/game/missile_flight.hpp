@@ -232,7 +232,7 @@ void missiles_update(const Level& level, std::vector<Missile>& ms_, std::span<Fo
     // (FUN_00649970, 0x5ae879) comes before the step (FUN_005ae1f0, 0x5ae886): that frame moves toward the foe.
     const auto guide = [&](Missile& missile) {
         if (missile.friendly || missile.visual_only || (missile.info && int(now_ms - missile.born) < missile.info->activate * 40)) return;
-        if (missile.info && missile.info->srv_do == 7 && missile.target >= 2) {          // past the player and merc: found again by id, or lost
+        if (missile.info && (missile.info->srv_do == 7 || missile.info->srv_do == 11) && missile.target >= 2) {          // past the player and merc: found again by id, or lost
             const auto found = std::ranges::find(foes, missile.target_id, &Foe::id);
             missile.target = found == foes.end() ? -1 : int(found - foes.begin());
         }
@@ -250,6 +250,23 @@ void missiles_update(const Level& level, std::vector<Missile>& ms_, std::span<Fo
                     break;
                 }
                 case d2d::rules::GuidedFrame::flies: break;
+            }
+        }
+        // The Finger Mages' bolt (do 11, FUN_005aeb60): a step an axis toward its target, near it.
+        if (missile.info && missile.info->srv_do == 11 && missile.target >= 0 && std::size_t(missile.target) < foes.size()) {
+            const Foe& foe = foes[std::size_t(missile.target)];
+            const auto homing = d2d::rules::homing(missile.info->param1, missile.info->param3);
+            const int at_x = int(std::floor(missile.x * 5)), at_y = int(std::floor(missile.y * 5));
+            const int off_x = int(std::floor(foe.x * 5)) - at_x, off_y = int(std::floor(foe.y * 5)) - at_y;
+            const int frames_left = int(missile.dies - now_ms) / 40;
+            if (frames_left % homing.every == 0 && d2d::rules::unit_range(off_x, off_y, 0, foe.size) <= missile.info->param2) {
+                const int step_x = ((off_x > 0) - (off_x < 0)) * homing.step, step_y = ((off_y > 0) - (off_y < 0)) * homing.step;
+                if (step_x != 0 || step_y != 0) {
+                    const float speed = std::hypot(missile.velocity_x, missile.velocity_y), length = std::hypot(float(step_x), float(step_y));
+                    missile.velocity_x = float(step_x) / length * speed; missile.velocity_y = float(step_y) / length * speed;
+                    missile.dir = missile_facing(missile.x, missile.y, float(step_x), float(step_y));
+                }
+                missile.retarget = std::pair{ (float(at_x + step_x) + 0.5f) / 5, (float(at_y + step_y) + 0.5f) / 5 };
             }
         }
     };
@@ -535,6 +552,21 @@ void missiles_update(const Level& level, std::vector<Missile>& ms_, std::span<Fo
                 trail.aim_at = std::pair{ aim_x, aim_y };
                 laid.push_back(std::move(trail));
             }
+        }
+        // MonBlizzard's centre (do 8, FUN_005ae8a0 -> FUN_005a9820): SubMissile1 at a random spot round it, on a seed of
+        // {its subtile x + its age, 666}, none where a wall or mask 1 is. It hurts no one itself (CollideType 0).
+        // ponytail: the client's own do 10 picks each shard's row between CltSubMissile1 and 2 by its own seed; d2d shows the server's.
+        if (missile.info && missile.info->srv_do == 8 && missile.info->subs[0]) {
+            const int age = int(now_ms - missile.born) / 40;
+            if (missile.frame == frame) return false;
+            missile.frame = frame;
+            const auto shards = d2d::rules::monster_shards(missile.level, missile.info->param1, missile.info->param2, missile.info->param3);
+            if (missile.owner < 0 || age % shards.every != 0) return false;
+            d2d::rules::Rng drop{ std::uint32_t(level.world_x * 5 + int(std::floor(missile.x * 5)) + age) };
+            const int reach_out = shards.radius - 1;
+            const float at_x = missile.x + float(drop(2 * reach_out) - reach_out) / 5, at_y = missile.y + float(drop(2 * reach_out) - reach_out) / 5;
+            if (!level.blocked(at_x, at_y, 0x05)) laid.push_back(missile_from(missile, *missile.info->subs[0], at_x, at_y, 0, 0, now_ms));
+            return false;
         }
         // A control (do 34, FUN_005b04a0: Baal Taunt's): from its Param1'th
         // frame, each frame one of SubMissile1 / 2 by rand (those with a
