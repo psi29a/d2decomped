@@ -514,7 +514,7 @@ address	name	evidence
 00436ea0	read_dword_7799d8	Return the dword at 0x7799d8 (source-leaf-routines.md)
 00437a20	realm_known	EDI name: 1 when it matches (case-insensitive, FUN_00413590) one of the realm names, else 0. Callers FUN_0043a0d0, FUN_0043b080 (src-frontier.md)
 00437d00	char_select_block_addr	No arg, no frame: the six bytes b8 40 9a 77 00 c3 are MOV EAX,0x00779a40 then RET, so the answer is that immediate with no read and no write; two call sites inside FUN_00435e10 (XrefsTo 2026-12-05).
-00437d20	char_select_strings_init	Once (DAT_00779da8): seven strings converted, then the 0x80-word slots from 0x779df0 to 0x77abf0 filled (FUN_005264f0), 1 at the first failure. Only caller FUN_00438ad0 (src-frontier.md)
+00437d20	beta_realm_names_init	Once (DAT_00779da8): seven beta realms' names (0x6d4dd0) converted, then the 0x80-word slots from 0x779df0 to 0x77abf0 filled (FUN_005264f0), 1 at the first failure. Only caller FUN_00438ad0 (src-frontier.md)
 00437f60	char_class_name	EAX class 0..6: that class's string (other values a default) copied out. Callers FUN_004380f0, FUN_00438560, FUN_00439210 (src-frontier.md)
 00438030	char_select_flag_lookup	EAX index: for 0..9 the byte at 0x438054[index] picks 0 or 1 through the two dwords at 0x43804c, above 9 the answer is 1; one call site in FUN_00439210 (XrefsTo 2026-12-05).
 004380b0	char_select_days_ahead	One EAX argument (plain ret, the frame torn down with MOV ESP,EBP): PUSH ECX / PUSH ESI keep ECX and ESI, 0x6850e6 is called with the address of the ECX slot and answers in EAX storing that answer there; with the argument above the answer (unsigned ja) the result is bits 48..63 of 0xc22e4507 * (argument - answer), at or below it 0. (src-frontier.md)
@@ -945,8 +945,8 @@ address	name	evidence
 0046bfd0	countdown_start	A positive value with none running: DAT_007a7464 = now (FUN_00410a80) + value. Only caller FUN_004a2cb0 (unnamed-frontier.md)
 0046c130	countdown_draw	A thunk to FUN_0046c060: while the countdown runs, unless its unit is gone, in mode 0xc, or within 0x46 of the end: a string (by id) with the time left drawn at (0x177, 9). Only caller d2d_panel_draw_order (unnamed-frontier.md)
 0046c720	critter_nearest_live_player	75 bytes, custom(EDI=dist_ptr, stack=unit): scans 8 player slots at 0x7a7470 skipping null/mode 0/mode 0xc, calling FUN_006416d0(unit,p) and returning closest player < *dist_ptr; oracle critter_nearest_live_player.py
-0046ca60	unit_sound_at	EDI unit: a sound request at its path's x, y (FUN_00648e30, FUN_00648ea0) and the argument (FUN_004aff60). Only caller FUN_0046ce40 (unnamed-frontier.md)
-0046cab0	unit_sound_request	ESI unit: a sound request (seven dwords) at its position (static path for types 2, 4, 5; dynamic otherwise). 4 callers, ported: the ambient sounds FUN_0046d070, FUN_0046d110, FUN_0046d280 (unnamed-frontier.md)
+0046ca60	critter_walk_order	EDI unit: command 1 (FUN_004aff60) with its path's own type and steps (FUN_00648e30, FUN_00648ea0) and the argument (FUN_004aff60). Only caller FUN_0046ce40 (unnamed-frontier.md)
+0046cab0	critter_stand_order	ESI unit: command 7 (FUN_004aff60, seven dwords) at its position (static path for types 2, 4, 5; dynamic otherwise). 4 callers, ported: the ambient sounds FUN_0046d070, FUN_0046d110, FUN_0046d280 (unnamed-frontier.md)
 0046d750	clear_7a7470	Zeroes the eight dwords 0x7a7470..0x7a748c (frontier-ring.md)
 0046dbf0	path_base_name	copies the base name between the last \ and the extension via _strncpy (chat.md)
 0046dc40	gfx_find_by_name	Gfx.cpp graphic lookup: base name, __strlwr, 512-bucket hash chain (chat.md)
@@ -2448,7 +2448,6 @@ address	name	evidence
 0052df40	server_game_unlock	Game.cpp: LeaveCriticalSection on the lock at DAT_00882d34 +0x18; asserts no game (line 0x1063) or no lock (0x1064) (frontier-ring.md)
 0052dfa0	publish_arg_883d44	Copy the stack argument to 0x883d44 and EAX (source-leaf-routines.md)
 0052ded0	client_list_each	__fastcall(this, callback) with one pushed packet word: a null this reports line 0x1578 and a callback that IsBadCodePtr rejects reports 0x1579, each ending in exit -1; the walk reads the list at [this + 0x88] through +0x4a8 and calls callback(node in ECX, packet in EDX) for nodes whose dword +4 is 4; RET 4 (client-list-each.md)
-0052df40	server_game_unlock	Game.cpp: LeaveCriticalSection on the lock at DAT_00882d34 +0x18; asserts no game (line 0x1063) or no lock (0x1064) (frontier-ring.md)
 0052e110	client_save_send	ESI a client plus one stack argument that only the drop path consumes (RET 4): gates on client_save_ready, then sends the buffered save as opcode-0xb3 chunks — counter at +0x184 reloads to 5, length clamps signed-below-256, first-chunk flag and total size in the seven-byte header; success moves the +0x188 accumulator, clears +0x1c4 and frees once fully flushed, failures step +0x1c4 into a drop (FUN_0052caf0) at three. Callers FUN_0052e9c0, FUN_0052e320, FUN_0052e2a0, FUN_005303d0 (client-save-send.md) Oracle client_save_send.py
 0052e530	tslist_node_next_or_head	ECX list, stack node (ret 4): reads [node+[list]+4] when node != 0 else [list+8], returning value if signed > 0 else 0 (net-join.md, stubs.md)
 0052e600	storm_list_unlink_and_free	68 bytes (0x0052e600..0x0052e643), __thiscall (ECX=list, item), RET 4: reads next from [item+[list]+4] (or [list+8] if null), clamps <=0 to 0, calls FUN_0044f820(item) and FUN_00412650(item, 0x70f56c, -2, 0), returns next. Measured 2026-12-22.
@@ -4509,7 +4508,7 @@ address	name	evidence
 006c30d0	qsnt_pump_all	each listener when +0xc18 is 0
 006c3120	qsnt_init	"QSNTInit failed on socket() / bind() / listen()", backlog 0xfa
 006c3360	qsnt_start	+0x884 = 1, WSAStartup, FUN_006c3120
-006c33d0	qsnt_stop	+0xbf8 = 1, waits 2000 ms
+006c33d0	qs98_stop	The 98 path's stop (FUN_006c0170 calls it with server +0 at 0): +0xbf8 = 1, waits 2000 ms
 006c3410	qs98_send	one send()
 006c3440	qs98_add_client	FUN_006bfb70, +0xbc4 with QServer98.cpp 0x91
 006c4430	scmd_list_dtor	60 bytes, __thiscall(ECX=list) RET: calls FUN_006c43f0(list) to unlink all nodes, then unlinks terminator at list+4 when nonzero (negative NOT / non-negative offset decode) and zeroes list+4..+8; oracle scmd_list_dtor.py

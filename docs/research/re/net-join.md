@@ -139,7 +139,7 @@ config +0x19) is the only write to the word in the code.
   - `FUN_0052b0e0` is the local delivery.
 
   In a TCP mode `FUN_006bf760` calls
-  `WSAStartup`, then `FUN_006c3b50` (or `FUN_006c3360` when `FUN_00410960` says so). `FUN_006c3b50` makes the listening socket:
+  `WSAStartup`, then `FUN_006c3b50` (never `FUN_006c3360`: the 98 path is always forced, qserver.md). `FUN_006c3b50` makes the listening socket:
   - `socket(2,1,0)`;
   - `TCP_NODELAY`, `SO_KEEPALIVE` and `SO_REUSEADDR` all on, and `FIONBIO` (non-blocking);
   - `bind(INADDR_ANY:4000)` and `listen(backlog 25)`;
@@ -807,7 +807,7 @@ The host (`FUN_0053f100`, case 0x68; log "[JOIN 1] %d clientid - Begin") checks 
 - fewer than 2 or more than 15 characters, or no NUL in the 16-byte field → error
 - the name is already in use in the game → 6
 
-A failure is sent as `[B4, u32 reason]` (5 bytes, `FUN_0053b260`), and then the client is dropped (`FUN_0052b4f0`).
+A failure is sent as `[B4, u32 reason]` (5 bytes, `FUN_0053b260`), and then `FUN_0052b4f0` is called, which does nothing (the hacklist is off, qserver.md).
 
 **Stage 2**: `FUN_0052c690` checks that the name is terminated and the class is < 7. At `0052c726` it sets EDI to 0x10 for `FUN_0052c5b0`, which checks the name in EDX. The jump table at `0052c600` / `0052c610` accepts ASCII letters and apostrophe (`'`), hyphen (`-`) and underscore (`_`); spaces, digits and non-ASCII bytes are rejected. At `0052c5d9`..`0052c5e6`, a mark is rejected if another mark was seen, if it is first, or if the next byte is NUL.
 
@@ -1216,6 +1216,10 @@ Nothing to port: `replaced.tsv` has a row for each.
 
 | Functions | What | In d2d |
 |---|---|---|
+| `FUN_0044b7a0` | the launch record's address | starts the picked character from CharSelectUI (apps/d2d/main.cpp): no launch record |
+| `FUN_0044bba0`, `FUN_0044da30` | flags of leaving, quitting and the last act's end, and their reads | its own loop runs the game (apps/d2d/main.cpp): no run states |
+| `FUN_0044bd20` | the loading screen's step: one packet pumped, done when 0x7a0618 clears or 10,001 ms after the start | reaches a game host through TcpConnection and JoinSession (components/net), single player through LocalTransport: no connect thread, no packet queues |
+| `FUN_0044c6e0` | both packet queues emptied once the game's left | its NetGame applies each packet as it arrives (netgame.cpp): no per-unit queue |
 | `FUN_0052b780`, `FUN_0052b810` | game.exe's client link: connect thread, socket send, 500 ms lag queue, close | reaches a game host through TcpConnection and JoinSession (components/net), single player through LocalTransport: no connect thread, no packet queues |
 | `FUN_0052c030`, `FUN_0052c060`, `FUN_0052c110`, `FUN_0052c170`, `FUN_0052c320` | the 1024 game slots 0x882d34: get, set, allocate, the table pointer, the server's stop | its host runs one game, its World, on one thread: no table of games, no keys, names or locks |
 | `FUN_0052f6e0`, `FUN_00534650` | the server's hash table of games (0x883d38): lookup, insert, grow, unlink, next key, lock, close, list; touches no game rule | its host runs one game, its World, on one thread: no table of games, no keys, names or locks |
