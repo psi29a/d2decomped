@@ -239,6 +239,7 @@ struct GameData : ScreenLayouts {
     struct PetType {
         std::string type;                                // its "pet type"
         bool automap = false, draw_life = false;
+        bool unsummon = false;                           // Unsummon takes it (+4 bit 3)
         bool warp = false, range = false;                // what a relocation of its owner does with it (rules::relocated_pet)
         int group = 0;                                   // group: mutually exclusive PetType rows (> 0, FUN_00575720)
         int base_max = 0;                                // basemax: its cap when no skill of the owner's names it (FUN_00575900)

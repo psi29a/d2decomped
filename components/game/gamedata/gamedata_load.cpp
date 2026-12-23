@@ -1146,6 +1146,7 @@ void load_tables(GameData& game_data, const d2d::mpq::Stack& mpqs) {
             pet.type = std::string(pet_table.get(row, "pet type"));
             const auto get = [&](const std::string& column) { return std::string(pet_table.get(row, column)); };
             pet.automap = get("automap") == "1";
+            pet.unsummon = get("unsummon") == "1";
             pet.warp = get("warp") == "1";
             pet.range = get("range") == "1";
             pet.group = std::atoi(get("group").c_str());

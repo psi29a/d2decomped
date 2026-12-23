@@ -241,7 +241,7 @@ void rank_ground_labels(const GameData& game_data, const Level& level, float x, 
 
 void view_units(const Scene& scene, const View& view, float camera_x, float camera_y, const std::string* merc_label, std::vector<Unit>& out,
                 std::span<const View::Shot> effects , std::uint32_t now_ms , const std::string* corpse_name , int cls ,
-                StateClock* clk) {
+                StateClock* clk, const TargetHands& target_hands) {
     auto in_view = [&](float x, float y) { return std::abs(x - camera_x) < 14 && std::abs(y - camera_y) < 14; };
     for (std::size_t i = 0; i < view.ground.size(); ++i) {
         const auto& ground_item = view.ground[i];
@@ -307,7 +307,12 @@ void view_units(const Scene& scene, const View& view, float camera_x, float came
     int unkeyed = 0;
     for (const auto* pets : { &view.pets, &view.party_pets })
         for (const auto& pet : *pets) {
-            out.push_back({ pet.unit.x, pet.unit.y, &scene.npc_anim(pet.npc, pet.mode), pet.unit.dir, nullptr, pet.unit.mode_ms, -3 });
+            // The cursor takes one for a hand whose skill does (FUN_00464ec0 TargetPet, FUN_00464f70 TargetAlly).
+            const bool taken = pet.mode != "DT" && (pets == &view.pets ? target_hands.pet : target_hands.ally && view.party >= 0);
+            const int index = int(&pet - pets->data());
+            out.push_back({ pet.unit.x, pet.unit.y, &scene.npc_anim(pet.npc, pet.mode), pet.unit.dir, taken ? &pet.npc.name : nullptr, pet.unit.mode_ms,
+                            !taken ? -3 : pets == &view.pets ? kOwnPetNpc - index : kPartyPetNpc - index });
+            out.back().id = std::uint32_t(pet.id);
             out.back().hold = pet.mode == "DT";
             out.back().jump = pet.unit.jump; out.back().jump_step = pet.unit.jump_step;
             play_rate(out.back(), pet.unit, pet.mode);

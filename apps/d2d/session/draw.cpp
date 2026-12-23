@@ -259,7 +259,10 @@ auto ClientSession::draw_view(std::vector<std::uint8_t>& framebuffer, std::vecto
             if (frame_ms - cairn_flash->born < lifetime) client_effects.push_back(*cairn_flash);
             else cairn_flash.reset();
         }
-        view_units(*scene, view, cam_x, cam_y, &merc_label, extra, client_effects, frame_ms, &character.name, std::max(character.character_class, 0), &state_clock);
+        TargetHands target_hands;
+        for (const int hand : { skillbar.left, skillbar.right })
+            if (const auto* row = scene->skills.get(hand)) { target_hands.pet |= row->target_pet; target_hands.ally |= row->target_ally; }
+        view_units(*scene, view, cam_x, cam_y, &merc_label, extra, client_effects, frame_ms, &character.name, std::max(character.character_class, 0), &state_clock, target_hands);
         if (view.level) {
             if (ground_arrival_level != view.level) { ground_arrival.clear(); ground_arrival_level = view.level; }
             std::vector<std::pair<int, int>> lying;

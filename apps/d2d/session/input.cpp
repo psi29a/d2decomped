@@ -113,6 +113,7 @@ auto ClientSession::input(const Mouse& mouse, bool over_ui) const -> std::vector
             const bool stand = function_held(keys::kStandStill);
             int unit_type = unit_kind;
             float at_x = world_x, at_y = world_y;
+            if (const auto ally = unit < 0 ? hovered_ally(skill) : std::nullopt) std::tie(unit_type, unit) = *ally;
             const std::uint32_t flags = (held_frame ? d2d::rules::kClickHeld : d2d::rules::kClickPress) | (left ? d2d::rules::kClickLeft : 0) | (stand ? d2d::rules::kClickShift : 0);
             if (d2d::rules::skill_search_goes(flags, view.player.walking) && view.hand_status[left ? 0 : 1] == 0 && !near_pick(skill, unit, unit_type, at_x, at_y)) {
                 if (unit < 0 && d2d::rules::search_near(flags, false)) unit = shift_pick(skill);   // shift, or the right button
@@ -180,6 +181,22 @@ auto ClientSession::input(const Mouse& mouse, bool over_ui) const -> std::vector
         if (mouse.rpress_this_frame) right_press();
         else if (mouse.rdown && right_hold && skillbar.right != kResurrectSkill) hold_hand(false);
         return out;
+    }
+
+// The merc, a pet or a party member under the cursor, for a hand whose skill takes one: its type and id.
+auto ClientSession::hovered_ally(int skill) const -> std::optional<std::pair<int, int>> {
+        const auto* row = scene ? scene->skills.get(skill) : nullptr;
+        if (!row) return std::nullopt;
+        const auto at = [this](int first, std::size_t count) { return hovered_npc <= first && std::size_t(first - hovered_npc) < count ? first - hovered_npc : -1; };
+        if (row->target_pet) {
+            if (hovered_npc == -2 && view.merc) return std::pair{ 1, view.merc->id };
+            if (const int index = at(kOwnPetNpc, view.pets.size()); index >= 0) return std::pair{ 1, view.pets[std::size_t(index)].id };
+        }
+        if (row->target_ally) {
+            if (const int index = at(kPartyPetNpc, view.party_pets.size()); index >= 0) return std::pair{ 1, view.party_pets[std::size_t(index)].id };
+            if (const int index = at(-4000, view.others.size()); index >= 0) return std::pair{ 0, int(view.others[std::size_t(index)].id) };
+        }
+        return std::nullopt;
     }
 
 // A shift-click at the ground with a SearchEnemyXY skill (Attack, Bash, Jab, Zeal...): game.exe's

@@ -453,7 +453,8 @@ auto Fight::pet_swing(const Pet& pet) const -> d2d::rules::Fighter {
         unscaled.a1_min = pet.a1_unscaled[0]; unscaled.a1_max = pet.a1_unscaled[1];
         if (pet.monster.classic) d2d::rules::classic_swing(unscaled, pet.monster.difficulty, pet.monster.row_align);
         const bool own_range = pet.a1_unscaled[1] > 0;
-        auto fighter = d2d::rules::simple_fighter(own_range ? unscaled.a1_min : swung.a1_min, own_range ? unscaled.a1_max : swung.a1_max, swung.to_hit);
+        auto fighter = d2d::rules::simple_fighter(own_range ? unscaled.a1_min : swung.a1_min, own_range ? unscaled.a1_max : swung.a1_max,
+                                                  swung.to_hit + swung.to_hit * pet_buff_stat(pet, d2d::d2s::kToHitPercent) / (100 + pet.to_hit_pct));   // stat 119 whole: its own and Enchant's
         int low = fighter.min << 8, high = fighter.max << 8;
         if (low < 1) low = 0x100;
         if (high <= low) high = low + 0x100;
@@ -696,7 +697,7 @@ auto Fight::pets_turn(std::uint32_t now_ms, float elapsed, const Crowd& crowd, b
                         auto& struck_seed = monsters[monster_index].seed;
                         auto blow = pet.mirror ? d2d::rules::player_blow(shadow_fighter(pet, shadow_gear_fighter(pet, false)), target, monster.stats.level, monster.seed, {}, nullptr, &struck_seed)
                                                : d2d::rules::player_blow(pet_swing(pet), target, monster.stats.level, monster.seed, {}, nullptr, &struck_seed);
-                        if (blow.hit && pet.fire_hi > 0) blow.damage += d2d::rules::resisted(monster.seed.range(pet.fire_lo, pet.fire_hi), target.res[2]);   // Fire Golem
+                        if (const auto [fire_lo, fire_hi] = pet_fire(pet); blow.hit && fire_hi > 0) blow.damage += d2d::rules::resisted(monster.seed.range(fire_lo, fire_hi), target.res[2]);
                         pet_strike(pet, monster_index, blow, now_ms);
                     }
                 }
@@ -1041,7 +1042,7 @@ auto Fight::pet_attack_player(Pet& pet, Hero& struck, std::uint32_t now_ms) -> v
         const auto target = player_struck(struck);
         auto blow = pet.mirror ? d2d::rules::player_blow(shadow_fighter(pet, shadow_gear_fighter(pet, false)), target, monster.stats.level, monster.seed, {}, nullptr, &struck.seed)
                                : d2d::rules::player_blow(pet_swing(pet), target, monster.stats.level, monster.seed, {}, nullptr, &struck.seed);
-        if (blow.hit && pet.fire_hi > 0) blow.damage += d2d::rules::resisted(monster.seed.range(pet.fire_lo, pet.fire_hi), target.res[2]);   // Fire Golem
+        if (const auto [fire_lo, fire_hi] = pet_fire(pet); blow.hit && fire_hi > 0) blow.damage += d2d::rules::resisted(monster.seed.range(fire_lo, fire_hi), target.res[2]);
         pet_hits_player(pet, struck, blow, now_ms, true);
     }
 
@@ -1785,13 +1786,19 @@ auto Fight::pet_speeds(Pet& pet) -> void {
         monster.anim_pct = pet_buff_stat(pet, kOtherAnimRate);
     }
 
-// What a Shadow's self states give it: their aurastats at their levels,
+auto Fight::pet_fire(const Pet& pet) -> std::pair<int, int> {
+        const int low = pet.fire_lo + pet_buff_stat(pet, d2d::d2s::kFireMinDamage);
+        return { low, std::max(pet.fire_hi + pet_buff_stat(pet, d2d::d2s::kFireMaxDamage), low) };
+    }
+
+// What a pet's states give it (a Shadow's own, Enchant): their aurastats at their levels,
 // summed again as one starts or ends.
 auto Fight::pet_buffs(Pet& pet) -> void {
         pet.buff_stats.clear();
         const auto env = calc_env();
-        auto add = [&](int skill_id, int lvl) {
-            const auto* skill = game_data->skills.get(skill_id);
+        auto add = [&](const SelfState& buff) {
+            const auto* skill = game_data->skills.get(buff.skill);
+            const int lvl = buff.level;
             if (!skill) return;
             if (skill->srvdofunc == ServerDoFunction::kCloakOfShadows) {
                 for (std::size_t k = 0; k < skill->passive_stat.size(); ++k) {
@@ -1803,9 +1810,9 @@ auto Fight::pet_buffs(Pet& pet) -> void {
                 return;
             }
             for (std::size_t k = 0; k < skill->aurastat.size(); ++k)
-                if (skill->aurastat[k] >= 0) pet.buff_stats[skill->aurastat[k]] += d2d::rules::eval_calc(game_data->skills, skill->aura_calc[k], env, skill->id, lvl);
+                if (skill->aurastat[k] >= 0) pet.buff_stats[skill->aurastat[k]] += state_stat(*skill, buff, k, env);
         };
-        for (const auto& buff : pet.buffs) add(buff.skill, buff.level);
+        for (const auto& buff : pet.buffs) add(buff);
         for (const auto& [id, value] : curse_stats(pet.curse, env)) if (id >= 0) pet.buff_stats[id] += value;
         // Battle Orders' maxhp percent on its life, as the player's (bo_life).
         auto& stats = pet.monster.stats;

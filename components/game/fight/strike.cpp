@@ -314,7 +314,7 @@ auto Fight::update_fighters(std::uint32_t now_ms) -> void {
             }
             for (std::size_t i = 0; i < skill->aurastat.size(); ++i)
                 if (const int id = skill->aurastat[i]; id >= 0 && id != kLife && std::size_t(id) < st_sum.size()) {
-                    const auto value = d2d::rules::eval_calc(game_data->skills, skill->aura_calc[i], env, skill->id, state.level);
+                    const auto value = state_stat(*skill, state, i, env);
                     st_sum[std::size_t(id)] += value;
                     if (id == kAttackRate) st_sum[kOtherAnimRate] += value;   // FUN_005c6cc0: 0x44 also as 0x45
                 }
@@ -2490,6 +2490,13 @@ auto Fight::player_modes(bool held, std::uint32_t now_ms, float elapsed) -> bool
                     actor->reassigned = actor->reassigned || was_reassigned;
                 } else if (skill && summon_skill(*skill)) {
                     summon(*skill, now_ms);
+                } else if (skill && skill->srvdofunc == ServerDoFunction::kUnsummon) {
+                    if (Pet* pet = unsummonable(actor->cast_unit)) {
+                        pet->monster.hit_points = 0;
+                        set_mode(*game_data, pet->monster, "DT", now_ms);
+                    }
+                } else if (skill && skill->srvdofunc == ServerDoFunction::kEnchant && enchant_unit(*skill, skill_level ? skill_level(skill->id) : 1, now_ms)) {
+                    // on the unit named
                 } else if (skill) {
                     // FUN_005d6630 returns 0 when Cloak of Shadows is already active; FUN_0056f7f0 stops before payment (0x56fa3d).
                     if (!start_state(*skill, skill_level ? skill_level(skill->id) : 1, now_ms))

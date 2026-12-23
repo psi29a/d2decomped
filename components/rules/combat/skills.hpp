@@ -124,6 +124,7 @@ enum class ServerDoFunction : int {
     kAttack = 1,                   // FUN_0056f070: the plain attack
     kResolveHit = 2,               // FUN_0056f1f0: the skill's states, then the record its start built
     kThrow = 3,                    // FUN_0056f460: the throwable in hand flies as its missile
+    kUnsummon = 4,                 // 0x56cc20: the pet its start (0x56cba0) took goes
     kStateAroundCaster = 6,        // FUN_005db1c0: Inner Sight, Slow Missiles
     kJab = 7,                      // FUN_005db2d0
     kMissileFan = 8,               // FUN_005db410: Multiple Shot, Teeth, Shock Wave

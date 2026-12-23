@@ -272,13 +272,15 @@ auto Fight::settle_cast() -> void {
 
 // Its row has no auraevent and no passivestat, so the aura events
 // (+0x84) and the passive part (FUN_005c6dc0) add nothing (skills.md).
-auto Fight::cast(int skill, std::uint32_t now_ms, std::optional<std::pair<float, float>> point) -> bool {
+auto Fight::cast(int skill, std::uint32_t now_ms, std::optional<std::pair<float, float>> point, int unit, int unit_type) -> bool {
         const auto* skill_row = game_data->skills.get(skill);
         if (!skill_row || dead() || actor->pmode >= 0 || !self_cast(*skill_row)) return false;
         if (ask(skill, now_ms) != skill) return false;
         // Armageddon's line runs from the point the command names (the path's, FUN_0056d2c0).
         const auto [at_x, at_y] = point.value_or(std::pair{ actor->player.x, actor->player.y });
         if (!start_sight_open(*skill_row, at_x, at_y)) return false;
+        if (skill_row->srvdofunc == ServerDoFunction::kUnsummon && (unit_type != 1 || !unsummonable(unit))) return false;
+        actor->cast_unit = unit; actor->cast_unit_type = unit_type;
         // Thunder Storm's start (srvstfunc 13, FUN_005c91c0): the skill record's +0x18 (the last struck unit's id,
         // storm_last) back to -1 and its +0x1c to 1, which makes the cast's do (FUN_005ca4d0) put the state on, the
         // periodic runs having +0x1c 0 strike instead. So a fresh cast starts the bolts' ring over (rules::ring_pick).
