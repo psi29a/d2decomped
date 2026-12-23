@@ -127,10 +127,10 @@ def main():
         state["party_ret"] = party_ret
         state["events"].clear()
         if has_a:
-            machine.w32(unit_a + 0x0C, id_a)
+            machine.view("unit", unit_a).id = id_a & 0xFFFFFFFF
         if has_b:
-            machine.w32(unit_b + 0x00, type_b)
-            machine.w32(unit_b + 0x0C, id_b)
+            machine.view("unit", unit_b).type = type_b
+            machine.view("unit", unit_b).id = id_b & 0xFFFFFFFF
         ret = machine.call(
             FUNC,
             ecx=unit_a if has_a else 0,
