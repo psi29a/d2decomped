@@ -1056,6 +1056,15 @@ auto Fight::die(std::uint32_t now_ms) -> void {
     d2d::log::info("the player died");
 }
 
+// FUN_00646020, before an act change (FUN_0053acc0 0x53ad68): each States.txt disguise state off, with its list.
+auto Fight::end_disguise(std::uint32_t now_ms) -> void {
+    const bool ended = end_player_states([&](std::string_view state_name) {
+        const auto info = game_data->states.find(std::string(state_name));
+        return info != game_data->states.end() && std::ranges::contains(game_data->disguise_rows, info->second.row);
+    });
+    if (ended) update_fighters(now_ms);
+}
+
 // The player's lists by state: its self casts' and charges' (aurastate), its
 // aura, a monster's curse and mark (auratarget), its potions' (healthpot,
 // manapot, poison, staminapot and the pSpell 6 ones), the chill (cold), the

@@ -53,6 +53,9 @@ int main() try {
     test.monster(1, "wolf");
     test.skill(kWolfSkill, "Summon Wolf").pettype = "wolf";
     test.skill(kLooseSkill, "Summon Loose").pettype = "none";
+    test.data.skills.rows[kWolfSkill].aurastate = "wolf";
+    test.state("wolf").row = 3;
+    test.data.disguise_rows = { 3 };
     test.data.pet_types.resize(2);
     test.data.pet_types[0].type = "none";
     test.data.pet_types[1].type = "wolf";
@@ -82,8 +85,11 @@ int main() try {
         world.level = &camp;
         world.fight.enter(&camp);
         world.fight.game_expansion = expansion;
+        world.fight.skill_level = world.fight.skill_base = [](int) { return 1; };
         give_company(world, camp);
-        world.classic_act_change();
+        world.actor->self_states.push_back({ kWolfSkill, 1, ~0u });
+        world.act_change();
+        assert(world.actor->self_states.empty());                  // the shape goes in either (FUN_00646020)
         const auto& hero = *world.actor;
         assert(hero.pets[0].monster.alive() == expansion);
         assert(hero.merc.has_value() == expansion && hero.character.header.merc_dead != expansion);

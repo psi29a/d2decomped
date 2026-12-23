@@ -582,6 +582,7 @@ struct Fight {
                                                      const d2d::rules::CalcEnv& env, std::uint32_t now_ms);
     // Every state of the player's that `ends` names leaves it, whichever list holds it: true when one did.
     bool end_player_states(const std::function<bool(std::string_view)>& ends);
+    void end_disguise(std::uint32_t now_ms);                 // the wolf's or bear's shape off (FUN_00646020)
     // Potions and poison, then the steady regeneration: replenish life (hpregen, N/256 a tick) and mana.
     void apply_regen(std::uint32_t now_ms, std::uint32_t last_ms);
     // A monster's new mode sounds off (MonSounds.txt): an attack's cry (at

@@ -169,7 +169,7 @@ auto World::go_alone(const Level* destination, float arrive_x, float arrive_y, c
             const auto [near_x, near_y] = traveller == mover ? std::pair{ arrive_x, arrive_y } : std::pair{ arrive_x + kAround[around % 4].first, arrive_y + kAround[around % 4].second };
             if (traveller != mover) ++around;
             const auto [free_x, free_y] = destination->nearest_free(near_x, near_y);
-            if (d2d::rules::level_ids::act_of(destination->id) != d2d::rules::level_ids::act_of(from->id)) classic_act_change();
+            if (d2d::rules::level_ids::act_of(destination->id) != d2d::rules::level_ids::act_of(from->id)) act_change();
             fight.pets_relocate(from, destination, actor->player.x - free_x, actor->player.y - free_y, free_x, free_y);
             actor->events.push_back(ev::LevelChanged{ from, true, true, current_skill_warps(*game_data, fight) });
             act1_enter(*from, *destination); act2_enter(*from, *destination); act3_enter(*from, *destination); act4_enter(*from, *destination); act5_enter(*from, *destination);   // swap_npcs' hooks, theirs alone
@@ -299,7 +299,7 @@ auto World::arrive(const Level* destination, float arrive_x, float arrive_y, con
         if (split_levels) { go_alone(destination, arrive_x, arrive_y, how); return; }
         const auto [free_x, free_y] = destination->nearest_free(arrive_x, arrive_y);
         const float dx = actor->player.x - free_x, dy = actor->player.y - free_y;
-        if (d2d::rules::level_ids::act_of(destination->id) != d2d::rules::level_ids::act_of(level->id)) each_player([&](Player&) { classic_act_change(); });
+        if (d2d::rules::level_ids::act_of(destination->id) != d2d::rules::level_ids::act_of(level->id)) each_player([&](Player&) { act_change(); });
         fight.pets_relocate(level, destination, dx, dy, free_x, free_y);
         actor->events.push_back(ev::LevelChanged{ level, true, true, current_skill_warps(*game_data, fight) });
         const Level* from = level;
@@ -339,8 +339,10 @@ auto World::arrive(const Level* destination, float arrive_x, float arrive_y, con
         d2d::log::info("level: {} at ({:.1f}, {:.1f}), through {} from {}", level_name(*level), free_x, free_y, how, level_name(*from));
     }
 
-// Another act of a classic game (0x53ad4c: game +0x70 0): the pets die where they are and the merc with them.
-auto World::classic_act_change() -> void {
+// Leaving for another act (FUN_0053acc0): in a classic game (+0x70 0) the pets die where they are and the merc with
+// them; a disguise comes off in either.
+auto World::act_change() -> void {
+        fight.end_disguise(now);
         if (fight.game_expansion) return;
         fight.pets_die(now);
         if (actor->merc) fight.merc_lost();
