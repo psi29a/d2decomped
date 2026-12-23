@@ -59,3 +59,11 @@ faults (`pair_order_swapped`, `first_pair_missing`, `last_pair_missing`,
 `index_not_passed`, `handle_not_passed`, `table_off_by_one`,
 `getter_skipped`); each is caught at the default count and at `--count 1`
 (measured 2026-12-16).
+
+## Plumbing d2d does its own way
+
+Nothing to port: `replaced.tsv` has a row for each.
+
+| Functions | What | In d2d |
+|---|---|---|
+| `FUN_00451f10`, `FUN_00451f20`, `FUN_00453640`, `FUN_00468170`, `FUN_00469230`, `FUN_00469270`, `FUN_004692b0`, `FUN_004692f0`, `FUN_00469330`, `FUN_00469370`, `FUN_004693b0`, `FUN_0046aa20` | registers / unregisters {kind,key,handler} rows on the window through Storm SMsg (0x420bf0..0x420c50) | has no Win32 window controls: SDL events go to each panel's own input function (session/update.cpp) |

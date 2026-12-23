@@ -26,8 +26,9 @@ stubs.md, the Win32 wrappers in win32.tsv (tools/ghidra/win32.py: plumbing
 SDL3 and the C++ library replace) and the library code Ghidra didn't name, by
 the ranges in library.tsv (zlib, the rest of the CRT), and the plumbing in
 replaced.tsv (game.exe's own allocators, logging, caches and the like, where a
-doc row says what of d2d's own replaces it), are kept out of the totals; a
-function in one of those ranges, or in replaced.tsv, that d2d ports counts again. The
+doc row says what of d2d's own replaces it), and what the maintainer has put off
+limits in out-of-scope.tsv (Warden: AGENTS.md section 2), are kept out of the totals; a
+function in one of those ranges, or in replaced.tsv or out-of-scope.tsv, that d2d ports counts again. The
 frontier is every untouched function that a ported or verified one calls: the
 best next things to read. Blocking is every function not verified yet that
 listed gaps name, the most first.
@@ -47,6 +48,7 @@ import ast
 import warnings
 
 RE_DIR = "docs/research/re"
+OUT_OF_SCOPE = ("library", "dead", "platform", "unnamed_library", "replaced", "off_limits")
 LEVELS = ("untouched", "cited", "oracle", "ported", "verified")
 ADDRESS = re.compile(r"(?i)\b(?:thunk_FUN_|FUN_|LAB_|0x)(?:00)?([4-7][0-9a-f]{5})\b|\b00([4-7][0-9a-f]{5})\b")
 # What a gap's text says it waits on, so the cheap ones show (a ponytail note's own words).
@@ -265,6 +267,11 @@ def replaced_by_d2d(address, status, replaced):
     return status not in ("ported", "verified") and address in replaced
 
 
+def off_limits_for_now(address, status, listed):
+    """In out-of-scope.tsv and not ported: off limits until the maintainer says otherwise."""
+    return status not in ("ported", "verified") and address in listed
+
+
 def module_of(path):
     head, _, tail = path.rpartition("/")
     return (head or tail).upper()
@@ -378,6 +385,7 @@ def build(with_issues):
     platform = {int(a, 16) for a, *_ in read_tsv("win32.tsv", optional=True)}
     library_ranges = [(int(first, 16), int(last, 16)) for first, last, *_ in read_tsv("library.tsv", optional=True)]
     replaced = {int(a, 16) for a, *_ in read_tsv("replaced.tsv", optional=True)}
+    listed = {int(a, 16) for a, *_ in read_tsv("out-of-scope.tsv", optional=True)}
 
     # Per function.
     records = []
@@ -390,29 +398,26 @@ def build(with_issues):
         out = library or a in dead | platform   # left out already, so not counted again as unnamed library code
         unnamed = not out and unnamed_library(a, status, library_ranges)
         d2d_replaces = not out and not unnamed and replaced_by_d2d(a, status, replaced)
+        off_limits = not out and not unnamed and not d2d_replaces and off_limits_for_now(a, status, listed)
         records.append({
             "address": f"{a:08x}", "size": entry["size"], "status": status,
             "library": library, "dead": a in dead, "platform": a in platform,
-            "unnamed_library": unnamed, "replaced": d2d_replaces,
+            "unnamed_library": unnamed, "replaced": d2d_replaces, "off_limits": off_limits,
             "file": path, "file_inferred": a not in files and bool(path), "module": module_of(path) if path else "",
             "callers": len(callers[a]), "callees": len(callees[a]), "ported_callers": ported_callers,
-            "frontier": status == "untouched" and not out and not unnamed and not d2d_replaces and ported_callers > 0,
+            "frontier": status == "untouched" and not out and not unnamed and not d2d_replaces and not off_limits and ported_callers > 0,
             "refs": entry["refs"], "gaps": entry["gaps"],
             # Two d2d functions citing one address: neither name is the whole of it.
             "d2d_name": f"d2d_{traced[a]}" if a in traced else next(iter(entry["d2d"])) if len(entry["d2d"]) == 1 else "",
         })
 
-    counted = [r for r in records
-               if not r["library"] and not r["dead"] and not r["platform"] and not r["unnamed_library"] and not r["replaced"]]
+    counted = [r for r in records if not any(r[reason] for reason in OUT_OF_SCOPE)]
     totals = {s: {"functions": sum(1 for r in counted if r["status"] == s),
                   "bytes": sum(r["size"] for r in counted if r["status"] == s)} for s in LEVELS}
-    totals["library"] = sum(1 for r in records if r["library"])
-    totals["dead"] = sum(1 for r in records if r["dead"])
-    totals["platform"] = sum(1 for r in records if r["platform"])
-    totals["unnamed_library"] = sum(1 for r in records if r["unnamed_library"])
-    totals["replaced"] = sum(1 for r in records if r["replaced"])
-    # Left out on purpose (the five above): counted as done, its own band on the page.
-    out_of_scope = [r for r in records if r["library"] or r["dead"] or r["platform"] or r["unnamed_library"] or r["replaced"]]
+    for reason in OUT_OF_SCOPE:
+        totals[reason] = sum(1 for r in records if r[reason])
+    # Left out on purpose: counted as done, its own band on the page.
+    out_of_scope = [r for r in records if any(r[reason] for reason in OUT_OF_SCOPE)]
     totals["out_of_scope"] = {"functions": len(out_of_scope), "bytes": sum(r["size"] for r in out_of_scope)}
     modules = collections.defaultdict(lambda: dict.fromkeys(LEVELS, 0))
     for r in counted:
@@ -428,6 +433,7 @@ def build(with_issues):
                        key=lambda r: (-len(r["gaps"]), -r["ported_callers"], r["size"]))
     # Only Win32 plumbing is out of scope: the renderers, Storm and Battle.net stay counted (Bret, 2026-11-16);
     # and plumbing a doc row shows d2d replacing (replaced.tsv), from any of them (Bret, 2026-12-17).
+    # Warden is out until the maintainer says otherwise (out-of-scope.tsv; Bret, 2026-12-22).
     # Library code Ghidra didn't name (library.tsv) is out too, like the CRT it did name (#998).
     remaining = {"gaps": sum(g["gap"] for g in gaps), "frontier": len(frontier),
                  "untouched": totals["untouched"]["functions"], "cited": totals["cited"]["functions"],
@@ -577,7 +583,7 @@ def write(out, summary, records, frontier):
     with open(os.path.join(out, "gaps.json"), "w", encoding="utf-8") as f:
         json.dump(summary, f, indent=1)
     columns = ("address", "size", "status", "module", "file", "callers", "callees", "ported_callers",
-               "frontier", "library", "dead", "platform", "unnamed_library", "replaced", "gaps", "refs")
+               "frontier", "library", "dead", "platform", "unnamed_library", "replaced", "off_limits", "gaps", "refs")
     # For tools/ghidra/scripts/ApplySymbols.java: a name where d2d has one, a comment where d2d cites it.
     taken = collections.Counter(r["d2d_name"] for r in records if r["d2d_name"])
     with open(os.path.join(out, "symbols.tsv"), "w", encoding="utf-8") as f:
@@ -615,8 +621,9 @@ def write(out, summary, records, frontier):
               f"counted as done and not in the table above): {t['library']:,} library functions (named by Ghidra's signatures), "
               f"{t['dead']} stubs/orphans ([stubs.md]({repo}{RE_DIR}/stubs.md)), {t['platform']} Win32 wrappers "
               f"([win32.tsv]({repo}{RE_DIR}/win32.tsv)), {t['unnamed_library']} functions of library code Ghidra "
-              f"didn't name ([library.tsv]({repo}{RE_DIR}/library.tsv)) and {t.get('replaced', 0)} functions of "
-              f"plumbing d2d replaces ([replaced.tsv]({repo}{RE_DIR}/replaced.tsv)). \"Cited\" means someone "
+              f"didn't name ([library.tsv]({repo}{RE_DIR}/library.tsv)), {t.get('replaced', 0)} functions of "
+              f"plumbing d2d replaces ([replaced.tsv]({repo}{RE_DIR}/replaced.tsv)) and {t.get('off_limits', 0)} functions "
+              f"off limits for now, Warden's ([out-of-scope.tsv]({repo}{RE_DIR}/out-of-scope.tsv)). \"Cited\" means someone "
               f"wrote the address down, not that it's understood; \"oracle\" that an oracle or test runs it "
               f"but no d2d code cites it, so it isn't done.\n")
     md.append(done_line(summary["remaining"]) + "\n")

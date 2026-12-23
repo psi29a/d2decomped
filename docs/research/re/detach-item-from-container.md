@@ -75,3 +75,11 @@ documented but not ported here as a callback pair.
 cd tools/emu
 .venv/bin/python detach_item_from_container.py --exe /path/to/game.exe --mutation-check
 ```
+
+## Plumbing d2d does its own way
+
+Nothing to port: `replaced.tsv` has a row for each.
+
+| Functions | What | In d2d |
+|---|---|---|
+| `FUN_00557ff0` | walk of an inventory's item list to unlink one, or find one by pointer; the free is FUN_00555600. d2d erases from or searches std::vector<d2s::Item> | holds game state in C++ containers that free themselves (no pool to allocate from or free to) |

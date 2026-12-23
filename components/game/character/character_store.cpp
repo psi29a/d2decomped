@@ -95,7 +95,7 @@ NewCharacter new_character(const GameData& game_data, int cls, const std::string
     stats.values[kStr] = start.str; stats.values[kDex] = start.dex; stats.values[kEne] = start.ene; stats.values[kVit] = start.vit;
     stats.values[kLife] = stats.values[kMaxLife] = std::int64_t(start.vit + start.hpadd) << 8;
     stats.values[kMana] = stats.values[kMaxMana] = std::int64_t(start.ene) << 8;
-    stats.values[kStamina] = stats.values[kMaxStamina] = std::int64_t(start.stamina) << 8;
+    stats.values[kStamina] = stats.values[kMaxStamina] = std::int64_t(start.stamina) << 8;   // 0x5706d0
     stats.values[kLevel] = 1;
     int start_skill = -1;
     if (!start.start_skill.empty()) {

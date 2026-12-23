@@ -188,3 +188,11 @@ Re-check: `cd tools/emu && uv run python ui_state.py`.
   `data\local\sfx\` (d2speech / d2xtalk); effects are in
   `data\global\sfx\`. d2d stops the voice when the box closes.
 - A click or Esc skips the speech.
+
+## Plumbing d2d does its own way
+
+Nothing to port: `replaced.tsv` has a row for each.
+
+| Functions | What | In d2d |
+|---|---|---|
+| `FUN_0049e8b0` | 0x7a6a7c..0x7a6a9c: the speech text's rectangle, kept so the cursor code skips it; the unit it belongs to | draws a hovered speech target from its own hover |

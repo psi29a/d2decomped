@@ -40,8 +40,8 @@ namespace {
 // 6c10: the seal's spot plus these subtiles; [0x744304]+0xb28..).
 struct SealBoss { int operate_fn, superunique, off_x, off_y; };
 constexpr std::array<SealBoss, 3> kSealBosses{ { { d2d::rules::operate_fn::kSealInfector, 0x24, -12, -52 },
-                                                 { d2d::rules::operate_fn::kSealDeSeis, 0x25, -39, 33 },
-                                                 { d2d::rules::operate_fn::kSealVizier, 0x26, 32, 16 } } };
+                                                 { d2d::rules::operate_fn::kSealDeSeis, 0x25, -39, 33 },   // 0x5b6bc0
+                                                 { d2d::rules::operate_fn::kSealVizier, 0x26, 32, 16 } } };   // 0x5b6c10
 constexpr std::uint32_t kFlashFrames = 27;   // object 131's InitFn 59: event 7 at +0x1b frames
 }  // namespace
 
@@ -143,6 +143,7 @@ auto World::act4_talk(std::vector<d2d::rules::QuestMsg>& out, int hc_idx) -> voi
         std::ranges::copy(izual.talk(quests(), hc_idx, actor->id), std::back_inserter(out));
         std::ranges::copy(hellforge.talk(quests(), hc_idx, carries(d2d::rules::HellforgeQuest::kStone), actor->id), std::back_inserter(out));
         std::ranges::copy(terror.talk(quests(), hc_idx, actor->character.header.expansion()), std::back_inserter(out));
+        std::ranges::copy(d2d::rules::Hadriel::talk(quests(), hc_idx, terror.dead), std::back_inserter(out));
     }
 
 auto World::act4_said(int hc_idx, int message_string) -> void {
@@ -170,7 +171,7 @@ auto World::act4_said(int hc_idx, int message_string) -> void {
 
 auto World::act4_alert(int hc_idx) -> bool {
         return d2d::rules::Act4Opening::alert(quests(), hc_idx) || izual.alert(quests(), hc_idx) || hellforge.alert(quests(), hc_idx)
-            || terror.alert(quests(), hc_idx, actor->character.header.expansion());
+            || terror.alert(quests(), hc_idx, actor->character.header.expansion()) || d2d::rules::Hadriel::alert(quests(), hc_idx);
     }
 
 auto World::act4_kill(const Fight::Kill& kill, std::uint32_t now_ms) -> void {

@@ -1209,3 +1209,17 @@ That is roughly 2–3 days on top of the server work in multiplayer.md.
 - The game events that trigger an in-game save (callers of `FUN_00532400`).
 - Where B2 is sent, and whether TCP ever sends it.
 - `FUN_006c3360`, the other listen path picked by `FUN_00410960`, is the I/O completion port path: qserver.md "The NT path".
+
+## Plumbing d2d does its own way
+
+Nothing to port: `replaced.tsv` has a row for each.
+
+| Functions | What | In d2d |
+|---|---|---|
+| `FUN_0052b780`, `FUN_0052b810` | game.exe's client link: connect thread, socket send, 500 ms lag queue, close | reaches a game host through TcpConnection and JoinSession (components/net), single player through LocalTransport: no connect thread, no packet queues |
+| `FUN_0052c030`, `FUN_0052c060`, `FUN_0052c110`, `FUN_0052c170`, `FUN_0052c320` | the 1024 game slots 0x882d34: get, set, allocate, the table pointer, the server's stop | its host runs one game, its World, on one thread: no table of games, no keys, names or locks |
+| `FUN_0052f6e0`, `FUN_00534650` | the server's hash table of games (0x883d38): lookup, insert, grow, unlink, next key, lock, close, list; touches no game rule | its host runs one game, its World, on one thread: no table of games, no keys, names or locks |
+| `FUN_005378e0`, `FUN_00537970`, `FUN_005379a0` | reads / writes / links one field of the 0x518-byte client record, or walks its lists | its host keeps each joined client in Host::Client (components/net/lan.hpp) and the player's act, class and name in the World: no client record, id or name tables |
+| `FUN_0053f4b0`, `FUN_0053f5d0`, `FUN_0053fca0`, `FUN_0053fce0` | makes or reads the game's flag word; difficulty, expansion and hardcore are World fields. Bit 2 (arena) comes only from -arena | its host runs one game, its World, on one thread: no table of games, no keys, names or locks |
+| `FUN_00564250`, `FUN_005642e0`, `FUN_00564340`, `FUN_00564400`, `FUN_00564460`, `FUN_00564a00` | Task.cpp: the 32 locked timer queues that share the server's games between worker threads (rings at 0x88c788, locks 0x88c7a8) | its host has one thread |
+| `FUN_0061a550`, `FUN_0061a5a0` | a room's client pointer array checked and bubble-sorted | its host keeps each joined client in Host::Client (components/net/lan.hpp) and the player's act, class and name in the World: no client record, id or name tables |

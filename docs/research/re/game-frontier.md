@@ -76,3 +76,13 @@ and 1 before 3), so an operate's draw of the object seed comes first (`World::fi
 | `FUN_00541400` | `events_free` | Frees each node block (line 0x314) and the 0xa20 block (line 0x317), clears game `+0xb8`. Callers the game free `FUN_0052c7f0` and `FUN_00541470` | no counterpart |
 | `FUN_005415e0` | `event_add_untimed` | `EBX` event id (< 15), `EAX` unit, `EDI` game: a node (`FUN_00540df0`) flagged 4, frame -1, callback and both arguments, pushed on the unit class's untimed list. Callers `FUN_00541650`, `FUN_00541680` and `FUN_005416b0` with frame -1 | no counterpart (as `event_block_alloc`) |
 | `FUN_005b1a20` | `targets_free` | Fastcall (game, unit): for a player or monster whose `+0xd0` isn't 0xb, frees the target list at game `+0x10f8 + (its +0xd0) * 4` (line 0xe8), setting each listed unit's `+0xd0` to 0xb. Callers the unit removal `FUN_00555600` and `ten_slot_targets_free` (`FUN_005b1b70`, ten-slot-targets-free.md) | no counterpart |
+
+## Plumbing d2d does its own way
+
+Nothing to port: `replaced.tsv` has a row for each.
+
+| Functions | What | In d2d |
+|---|---|---|
+| `FUN_00540ea0` | drops a unit's events of one kind and callback | keeps a unit's timers on the unit |
+| `FUN_00541800` | the event manager's nodes: fetch, make, release, unlink; or the class 2 / 3 twin of FUN_00540f60 | keeps a unit's timers on the unit |
+| `FUN_00553f00` | a mode's start clears the unit's queued event 0 and refiles from the mode's frames: d2d works action frames out from mode_ms | keeps a unit's timers on the unit |

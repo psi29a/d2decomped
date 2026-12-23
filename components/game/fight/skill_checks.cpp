@@ -166,6 +166,7 @@ bool weapon_gate(const GameData& game_data, const Character& character, const d2
 // throw_ready alone answers the same. skills.md "Can the skill go now".
 // FUN_00647960's other statuses are Fight::skill_status's. Throw's gate takes a dual-wielder's
 // primary hand (FUN_006235a0).
+// 0x461070 asks the table.
 bool skill_refused(const GameData& game_data, const Character& character, int id) {
     const auto* skill = game_data.skills.get(id);
     if (!skill) return false;

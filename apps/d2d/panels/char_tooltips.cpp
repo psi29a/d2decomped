@@ -61,7 +61,7 @@ void draw_char_tooltips(std::vector<std::uint8_t>& framebuffer, const Scene& sce
     if (const auto* type_info = monster(hud.tohit_class)) {
         const auto held = stats_of(hud.tohit_class);
         int defense = held.armor_class;
-        if (type_info->align != 1 && classic && difficulty != 0) defense = defense * 10 / 12;
+        if (type_info->align != 1 && classic && difficulty != 0) defense = defense * 10 / 12;   // 0x4a7354
         const auto pct_of = [&](int rating) { return rating > 0 ? d2d::rules::panel_hit_chance(rating, defense, clvl, held.level) : 0; };
         const int pcts[2] = { pct_of(panel.attack[0].attack_rating), pct_of(panel.attack[1].attack_rating) };
         static constexpr std::array<std::array<int, 6>, 2> kSpots{ { { 154, 115, 159, 128, 159, 140 }, { 154, 130, 159, 143, 159, 155 } } };

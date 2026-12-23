@@ -119,7 +119,7 @@ const Token* match_token(std::string_view word, std::string_view& leftover) {
 }
 
 bool same_token(std::string_view typed, std::string_view token_name) {
-    if (typed.empty() || typed[0] != '-') return false;
+    if (typed.empty() || typed[0] != '-') return false;   // 0x405570
     typed.remove_prefix(1);
     if (typed.size() != token_name.size()) return false;
     for (std::size_t index = 0; index < typed.size(); ++index) {

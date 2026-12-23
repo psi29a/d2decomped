@@ -235,7 +235,7 @@ void load_monsters(GameData& game_data, const d2d::mpq::Stack& mpqs) {
         type_info.sparse = num(text("sparsePopulate")); type_info.rarity = num(text("Rarity"));
         type_info.tc_quest_id = num(text("TCQuestId")); type_info.tc_quest_cp = num(text("TCQuestCP"));
         type_info.no_ratio = text("noRatio") == "1";
-        type_info.boss_column = text("boss") == "1"; type_info.prime_evil = text("primeevil") == "1";
+        type_info.boss_column = text("boss") == "1"; type_info.prime_evil = text("primeevil") == "1"; type_info.crit = num(text("Crit"));
         type_info.tc_fixed = type_info.no_ratio || type_info.boss_column;
         type_info.minion = { row(text("minion1")), row(text("minion2")) };
         type_info.place_spawn = text("placespawn") == "1" ? row(text("spawn")) : -1;
@@ -1027,7 +1027,8 @@ void load_tables(GameData& game_data, const d2d::mpq::Stack& mpqs) {
                            d2d::compcode::gem_colours(types, misc, txt("gems")), col("UniqueItems", "invtransform", false),
                            col("SetItems", "invtransform", false) };
     int transform = 1;
-    for (const char* name : { "grey", "grey2", "gold", "brown", "greybrown", "invgrey", "invgrey2", "invgreybrown" })
+    for (const char* name : { "grey", "grey2", "gold", "brown", "greybrown", "invgrey", "invgrey2", "invgreybrown" })   // 0x600b80
+        // 0x505470, 0x505550, 0x6009c0
         if (auto bytes = mpqs.try_read(std::string(R"(data\global\items\palette\)") + name + ".dat"); bytes && bytes->size() >= 21 * 256) {
             const auto* colormap = reinterpret_cast<const std::uint8_t*>(bytes->data());
             game_data.colormaps[std::size_t(transform++)].assign(colormap, colormap + 21 * 256);
@@ -1171,8 +1172,10 @@ void load_tables(GameData& game_data, const d2d::mpq::Stack& mpqs) {
         }
 
     // Items. ItemStatCost.txt only exists in the 1.14d patch data.
-    if (const auto isc = txt("ItemStatCost"); isc.size() > 0)
+    if (const auto isc = txt("ItemStatCost"); isc.size() > 0) {
         game_data.item_tables = d2d::d2s::ItemTables::from(isc, armor, weapons, misc, &types);
+        game_data.item_tables->max_level = game_data.max_level;
+    }
     for (const auto* table : { &weapons, &armor, &misc })
         for (std::size_t row = 0; row < table->size(); ++row)
             game_data.rules.item_info[std::string(table->get(row, "code"))] = {
@@ -1513,7 +1516,7 @@ void load_tables(GameData& game_data, const d2d::mpq::Stack& mpqs) {
     if (const auto belts_table = txt("belts"); belts_table.size() >= 14)
         for (std::size_t row = 0; row < 14; ++row) {
             const std::size_t belt_index = row % 7;
-            auto& belt = (row < 7 ? game_data.small_screen : static_cast<ScreenLayouts&>(game_data)).belts[belt_index];
+            auto& belt = (row < 7 ? game_data.small_screen : static_cast<ScreenLayouts&>(game_data)).belts[belt_index];   // 0x660d10
             belt.boxes = std::clamp(std::atoi(std::string(belts_table.get(row, "numboxes")).c_str()), 0, 16);
             for (int i = 0; i < belt.boxes; ++i)
                 for (int k = 0; k < 4; ++k) {
@@ -1541,7 +1544,7 @@ void load_tables(GameData& game_data, const d2d::mpq::Stack& mpqs) {
             game_data.den_titles[std::size_t(open)] = text ? u16_to_utf8(*text) : std::string{};
         }
         for (std::size_t row = 0; row < levels_table.size(); ++row) {
-            const auto waypoint = levels_table.get(row, "Waypoint");
+            const auto waypoint = levels_table.get(row, "Waypoint");   // 0x660d90
             const int act = std::atoi(std::string(levels_table.get(row, "Act")).c_str());
             if (waypoint.empty() || waypoint == "255" || act < 0 || act > 4) continue;
             game_data.waypoint_levels[std::size_t(act)].push_back({ std::atoi(std::string(waypoint).c_str()),
@@ -1963,10 +1966,11 @@ void load_tables(GameData& game_data, const d2d::mpq::Stack& mpqs) {
                 }
             } else if (const auto found = std::ranges::find(names.classes, cls); found != names.classes.end()) {
                 auto& layout = screen.inv_layout[std::size_t(found - names.classes.begin())];
-                layout.panel_x = num("invLeft"); layout.panel_y = num("invTop");
+                layout.panel_x = num("invLeft"); layout.panel_y = num("invTop");   // 0x65c180
                 grid(layout);
                 for (auto slot = std::size_t(d2d::d2s::body_location::kFirst); slot <= std::size_t(d2d::d2s::body_location::kLast); ++slot) {
                     const std::string column = kSlotCol[slot];
+                    // 0x65c270
                     layout.slots[slot] = { num(column + "Left"), num(column + "Top"), num(column + "Width"), num(column + "Height") };
                 }
             }
@@ -1990,7 +1994,7 @@ void load_tables(GameData& game_data, const d2d::mpq::Stack& mpqs) {
             auto& list = game_data.rules.class_skills[class_index];
             std::vector<std::string> names;
             for (std::size_t row = 0; row < skills.size(); ++row) {
-                if (skills.get(row, "charclass") != d2d::rules::kClassCode[class_index]) continue;
+                if (skills.get(row, "charclass") != d2d::rules::kClassCode[class_index]) continue;   // 0x645080
                 d2d::rules::ClassSkill class_skill;
                 class_skill.req_level = std::max(1, num(skills.get(row, "reqlevel")));
                 class_skill.in_game = num(skills.get(row, "InGame")) != 0;

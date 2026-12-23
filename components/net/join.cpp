@@ -83,7 +83,7 @@ auto JoinSession::handle(const Bytes& packet, std::vector<Bytes>& to_send) -> vo
     case 0xaf:   // the host's hello, raw: the join and the whole save at once
         if (state_ == JoinState::Connecting) {
             to_send.push_back(d2gs::c2s::join_request(character_class_, name_, language_));
-            for (auto& chunk : d2gs::c2s::save_chunks(save_)) to_send.push_back(std::move(chunk));
+            for (auto& chunk : d2gs::c2s::save_chunks(save_)) to_send.push_back(std::move(chunk));   // 0x478040, 0x4781d0
             state_ = JoinState::Uploading;
         }
         break;

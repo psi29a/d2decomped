@@ -92,3 +92,11 @@ through EDX instead of the value the load returns after the first store, which
 the fixed case with ECX on the `DAT_007b8d20` slot caught immediately.
 
 `d2d` has no counterpart of this function (not compared).
+
+## Plumbing d2d does its own way
+
+Nothing to port: `replaced.tsv` has a row for each.
+
+| Functions | What | In d2d |
+|---|---|---|
+| `FUN_00475ff0`, `FUN_00476070`, `FUN_004760a0`, `FUN_004760c0` | reads or writes the kept view record (rect +4..+0x10, origin +0x24 / +0x28, dirty bit 0) or its shake triple 0x7b9534 / 0x7b9538 / 0x7b8d20 | its view is worked out each frame from the player's spot (render_ingame's camera): no kept view record |

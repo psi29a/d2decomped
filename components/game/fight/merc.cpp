@@ -230,6 +230,7 @@ auto Fight::merc_fighter() const -> d2d::rules::Fighter {
         if (const auto found = shield && actor->merc_npc && actor->merc_npc->hc_idx != 0x167 ? game_data->rules.item_base.find(shield->code) : game_data->rules.item_base.end();
             found != game_data->rules.item_base.end())
             fighter.block = int(std::clamp<std::int64_t>(found->second.block + sum[kToBlock], 0, 75));
+        if (const int row = actor->merc ? actor->merc->type : -1; row >= 0 && std::size_t(row) < game_data->monsters.types.size()) fighter.monster_crit = game_data->monsters.types[std::size_t(row)].crit;
         return fighter;
     }
 
@@ -317,6 +318,7 @@ auto Fight::merc_mana_back(int points) -> void {
 // FUN_005ce1b0: the row from FUN_00645f00 for a unit not a player (0x645f17..0x645f5c): magicarrow (0x1b) at its
 // stat 157's value when that's over 0, else explodingarrow (0x29) at stat 158's, else none, and then the skill's
 // srvmissilea (+0x48, rogue1) at the skill's level. tools/emu/merc_shot.py runs it.
+// 0x4e2c20: the client's.
 auto Fight::merc_shot(const d2d::rules::Skill& skill, int magic, int exploding, int skill_lvl) const -> MercShot {
         const auto row = [&](std::string_view name, int row_level) {
             const auto found = game_data->missiles.find(std::string(name));

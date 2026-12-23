@@ -61,3 +61,11 @@ so the work buffer is taken, which is the layout a caller reaches in practice.
 `XrefsTo 0x41e570` on 2026-12-13 reports no call, jump or pointer reference:
 the function is an orphan, listed in `stubs.md` beside the other SCOMP.CPP
 entries. `storm-file.md` carries the same function in its "Fifteen more" table.
+
+## Plumbing d2d does its own way
+
+Nothing to port: `replaced.tsv` has a row for each.
+
+| Functions | What | In d2d |
+|---|---|---|
+| `FUN_0041d880`, `FUN_0041d920`, `FUN_0041d940`, `FUN_0041d950`, `FUN_0041d9a0`, `FUN_0041d9e0`, `FUN_0041dec0`, `FUN_0041df00`, `FUN_0041e000`, `FUN_0041ebc0`, `FUN_0041ef20`, `FUN_0041f350`, `FUN_0041f4a0`, `FUN_0041f510`, `FUN_0041f6a0`, `FUN_0041f740`, `FUN_0041f850`, `FUN_0041f950`, `FUN_0041f9e0` | SCOMP.CPP method: ADPCM / explode / Huffman entries of the tables at 0x6cfe9c and 0x6cfed8, and the adaptive Huffman tree and bit stream only they use; StormLib has the same codecs | reads the MPQs through StormLib (components/mpq) |

@@ -51,7 +51,7 @@ struct LamEsenQuest {
     static constexpr int kQuest = 0x11, kAlkor = monster_ids::kAlkor, kInit = 549, kSuccess = 564;
     static constexpr int kLowerKurast = 79, kDocks = 75, kStatPoints = 5;
     static constexpr const char* kTome = "bbb";
-    bool open = true;              // +9
+    bool open = true;              // +9; 0x5b7e90: its init
     int state = 0;                 // +0xc: 0 not yet, 1 given out, 2 told, 3 under way, 4 tome carried, 5 done
     bool first = true;             // data+0: the first hand-in pays everyone in act 3
     bool stand_taken = false;      // data+0x18 2: the stand's mode (InitFn 23)
@@ -196,7 +196,7 @@ struct GoldenBirdQuest {
     static constexpr int kCainFigurine = 527, kMeshifSwap = 529, kCainBird = 531, kAlkorTakes = 534, kAlkorPotion = 538;
     static constexpr const char *kFigurine = "j34", *kBird = "g34", *kPotion = "xyz";
     static constexpr int kLifeBonus = 20;
-    bool open = true;              // +9
+    bool open = true;              // +9; 0x5baa70: its init
     int state = 0;                 // +0xc: 1 figurine, 2 Cain told, 3 the bird, 4 Alkor has it, 5 done
     int log = 0;                   // +0xb
     bool armed = true;             // data+1: the next boss made in act 3 carries it
@@ -281,17 +281,19 @@ struct GoldenBirdQuest {
     }
     // The player heard `string` from `npc` (FUN_005ba320): what changes hands, and what the talk's close logs
     // (data+8 .. +0xb, the hook +0xa8 armed at 0x5ba3aa, 0x5ba4d5, 0x5ba631 and 0x5ba688; not by Cain's 531).
-    struct Heard { bool takes_figurine = false, gives_bird = false, takes_bird = false, gives_potion = false; };
+    // `party_bit`: the stage each of the talker's party gets too (party_heard), 0 none.
+    struct Heard { bool takes_figurine = false, gives_bird = false, takes_bird = false, gives_potion = false; int party_bit = 0; };
     Heard said(QuestBits& quest_bits, QuestBits& game_bits, int npc, int string, bool has_figurine, bool has_bird, int player) {
         Heard out;
         if (quest::bit(quest_bits, kQuest, 0)) return out;
-        if (npc == kCain && string == kCainFigurine) { quest::set(quest_bits, kQuest, 2); if (state == 1) { quest::state_to(state, 2); cain_told = closing = true; } }
-        if (npc == kCain && string == kCainBird) { quest::set(quest_bits, kQuest, 4); cain_bird = true; }
+        if (npc == kCain && string == kCainFigurine) { out.party_bit = 2; quest::set(quest_bits, kQuest, 2); if (state == 1) { quest::state_to(state, 2); cain_told = closing = true; } }
+        if (npc == kCain && string == kCainBird) { out.party_bit = 4; quest::set(quest_bits, kQuest, 4); cain_bird = true; }
         if (npc == kMeshif && string == kMeshifSwap && has_figurine) { out.takes_figurine = out.gives_bird = true; quest::state_to(state, 3); meshif_swapped = closing = true; }
         if (npc == kAlkor && string == kAlkorTakes && has_bird && !quest::bit(quest_bits, kQuest, 1)) {
             out.takes_bird = true;
             if (open && state != 4) quest::state_to(state, 4);
             quest::set(quest_bits, kQuest, 1);
+            out.party_bit = 1;
             alkor_took = closing = true;
         }
         if (npc == kAlkor && string == kAlkorPotion && quest::bit(quest_bits, kQuest, 1)) {
@@ -305,6 +307,11 @@ struct GoldenBirdQuest {
             quest::set(game_bits, kQuest, 13);
         }
         return out;
+    }
+    // A member of the talker's party (FUN_005ba290, data +0x18's bit), wherever they are: with bit 1 Alkor has a potion
+    // for them too.
+    static void party_heard(QuestBits& quest_bits, int bit) {
+        if (!quest::bit(quest_bits, kQuest, 0) && !quest::bit(quest_bits, kQuest, 1)) quest::set(quest_bits, kQuest, bit);
     }
     // The talk with `npc` closed (LAB_005ba0b0, once armed): Alkor's log 5 (0x5ba0e9); Cain's 2 (0x5ba114),
     // then 4 (0x5ba134); Meshif's 3 (0x5ba15c).
@@ -393,6 +400,17 @@ struct BladeQuest {
         if (quest::bit(quest_bits, kQuest, 5)) { state = 3; log = 2; }
         if (quest::bit(quest_bits, kQuest, 4) || quest::bit(quest_bits, kQuest, 3)) { state = 2; log = 2; }
         else if (quest::bit(quest_bits, kQuest, 2)) { state = 3; log = 1; }
+    }
+    // The Golden Bird's done (FUN_005ba7b0 -> FUN_005b9610), as Khalim's Will's chain.
+    bool chain() {
+        if (!open || state == 5) return false;
+        if (state == 0) state = 1;
+        return true;
+    }
+    // Ormus has the Gidbinn (FUN_005b9130 over the game's players): 14 for one with no part in it.
+    static void missed(QuestBits& quest_bits, bool has_gidbinn) {
+        for (const int bit : { 0, 6, 8, 7 }) if (quest::bit(quest_bits, kQuest, bit)) return;
+        if (!has_gidbinn) quest::set(quest_bits, kQuest, 14);
     }
     // A level change (LAB_005b9090).
     void enter(QuestBits& quest_bits, int from, int into, bool has_gidbinn) {
@@ -527,7 +545,7 @@ struct KhalimQuest {
     static constexpr int kQuest = 0x12, kCain = monster_ids::kCainAct3, kGreatMarsh = 77;
     static constexpr int kTells = 543, kHeart = 544, kEye = 545, kBrain = 546, kFlail = 547, kWill = 548;
     static constexpr const char *kEyeCode = "qey", *kBrainCode = "qbr", *kHeartCode = "qhr", *kFlailCode = "qf1", *kWillCode = "qf2";
-    struct Parts { bool eye = false, brain = false, heart = false, flail = false, will = false; };
+    struct Parts { bool eye = false, brain = false, heart = false, flail = false, will = false; };   // 0x5bda30: its init
     bool open = true;              // +9
     int state = 0;                 // +0xc: 1 given out, 2 told
     int log = 0;                   // +0xb
@@ -539,6 +557,12 @@ struct KhalimQuest {
         if (quest::bit(quest_bits, kQuest, 0)) { open = false; stairs_open = true; return; }
         const bool any = parts.eye || parts.brain || parts.heart || parts.flail || parts.will;
         if (quest::bit(quest_bits, kQuest, 7) || quest::bit(quest_bits, kQuest, 2) || any) { state = 2; log = 7; }
+    }
+    // The Golden Bird's done (FUN_005ba7b0 -> LAB_005b8150): given out without the Great Marsh. False: done or shut.
+    bool chain() {
+        if (!open || state == 5) return false;
+        if (state == 0) state = 1;
+        return true;
     }
     // A level change (LAB_005b7ff0): into the Great Marsh, given out.
     void enter(int into) { if (into == kGreatMarsh && open && state < 3) quest::state_to(state, 1); }
@@ -646,7 +670,7 @@ struct BlackenedTempleQuest {
     bool open = true;              // +9
     int state = 0;                 // +0xc
     int log = 0;                   // +0xb
-    int council = 3;               // data+0x34: Council members left
+    int council = 0;               // data+0x34: Council members left, the number made so far at each new one (FUN_005bb550)
     bool flail_dropped = false;    // data+0xd
     bool cube_dropped = false;     // data+0xe
     int orb_hits = 0;              // data+0x38
@@ -689,6 +713,7 @@ struct BlackenedTempleQuest {
         council_seen = true;
         if (council_made.size() >= 6 || std::ranges::contains(council_made, unit_id)) return false;
         council_made.push_back(unit_id);
+        council = int(council_made.size());
         const int shown = state <= 1 ? 1 : 3;
         if (log != shown) { log = shown; news = true; }
         quest::state_to(state, tome_done ? 4 : 5);
@@ -807,7 +832,7 @@ struct BlackenedTempleQuest {
 struct GuardianQuest {
     static constexpr int kQuest = 0x16, kOrmus = monster_ids::kOrmus, kTells = 628, kReportFirst = 657, kReportLast = 663;
     static constexpr int kDocks = 75, kDuranceOfHate1 = 100, kDuranceOfHate3 = 102;
-    bool open = true;              // +9
+    bool open = true;              // +9; 0x5bcdc0: its init
     int state = 0;                 // +0xc
     int log = 0;                   // +0xb
     bool dead = false;             // data+0xc 2: Mephisto's dead

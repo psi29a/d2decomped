@@ -244,12 +244,13 @@ def open_menu(name):
     npc = find_npc(name)
     cmd(f"debug warp {float(npc[0][5]) + 0.9} {float(npc[0][6]) + 0.7}")
     cmd(f"cmd interact {npc[0][4]}")
-    until(f"{name}'s menu", lambda: state()["menu"] != "0" or state()["speech"] != "0")
-    if state()["speech"] != "0":
+    for _ in range(4):                               # a greeting a talk (talk_until), then the menu
+        until(f"{name}'s menu", lambda: state()["menu"] != "0" or state()["speech"] != "0")
+        if state()["speech"] == "0": return
         cmd("key Escape")
         until(f"{name}'s talk closes", lambda: state()["speech"] == "0")
         cmd(f"cmd interact {npc[0][4]}")
-        until(f"{name}'s menu", lambda: state()["menu"] != "0")
+    raise AssertionError(f"{name} never came to the menu")
 
 
 def topic(name):
@@ -286,8 +287,7 @@ def operate(index, seconds=4):
 
 def act1():
     # The Den of Evil (quest 1).
-    talk("Akara")
-    assert bits(1) & 0x4, f"Akara didn't give the Den: {bits(1):#x}"
+    talk_until("Akara", lambda: bits(1) & 0x4, "didn't give the Den")   # she introduces herself first
     go(8)
     sweep(48, 48)
     until("the Den cleared", lambda: bits(1) & 0x2002 == 0x2002)
@@ -298,8 +298,7 @@ def act1():
     print("OK: The Den of Evil")
 
     # Sisters' Burial Grounds (quest 2): the chain opens it once the Den's done.
-    talk("Kashya")
-    assert bits(2) & 0x4, f"Kashya didn't give quest 2: {bits(2):#x}"
+    talk_until("Kashya", lambda: bits(2) & 0x4, "didn't give quest 2")
     go(17)
     until("Blood Raven's death counts", lambda: bits(2) & 0x2002 == 0x2002)
     go(1)

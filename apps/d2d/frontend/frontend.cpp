@@ -153,7 +153,7 @@ int charselect_max_scroll(int count) {
     return std::max(0, (count + 1) / 2 * 2 - kSlots);
 }
 
-std::string class_name(const Scene& scene, int save_cls) {
+std::string class_name(const Scene& scene, int save_cls) {   // 0x437f60
     const int class_index = kSaveClassToUi[std::clamp(save_cls, 0, 6)];
     if (auto found = lookup_string(scene, kClassKey[class_index])) return u16_to_utf8(*found);
     return kClassKey[class_index];
@@ -469,6 +469,7 @@ void handle_charcreate_click(CharCreateUI& create_ui,
     // A class click (FUN_00433bf0, then the control's push, FUN_00500790): refused while any class steps
     // (d2d_anim_advance returns 0 for fw and bw); else every selected class steps back, and the clicked one steps
     // forward from hovered and is picked, or, when it was the one picked, nothing is.
+    // 0x500310, 0x500340.
     const int picked = create_ui.hovered;
     if (picked < 0) return;
     if (std::ranges::any_of(create_ui.classes, [](const ClassUI& class_ui) {
@@ -559,6 +560,7 @@ void render_charcreate(std::vector<std::uint8_t>& framebuffer,
     // at 0x4307c1 / 0x4307e7 before FUN_004fc9b0).
     const int shown_class = create_ui.selected >= 0 ? create_ui.selected : create_ui.hovered;
     if (shown_class >= 0) {
+        // 0x430840, 0x430870, 0x4308a0, 0x4308e0, 0x430920, 0x430950, 0x430980: a class's hover each.
         static constexpr std::uint16_t kName[7] = { 0xfa7, 0xfa9, 0xfa8, 0xfab, 0xfaa, 0x2771, 0x2772 };   // BA NE PA AM SO DZ AS
         static constexpr std::uint16_t kDesc[7] = { 0x140a, 0x1409, 0x140c, 0x1408, 0x140b, 0x57f6, 0x57f7 };
         const auto class_index = std::size_t(shown_class);
@@ -759,6 +761,7 @@ void render_endgame(std::vector<std::uint8_t>& framebuffer, const Scene& scene, 
         const auto spot = d2d::client::endgame_cel(endgame.expansion, cel, kWidth, kHeight);
         blit_sprite(framebuffer, frame, endgame.pal, spot.left, spot.bottom - int(frame.height));
     }
+    // 0x44d390
     auto centred = [&](const d2d::font::Font& font, const std::string& text, int baseline, const std::uint8_t* tint, int shift = 0) {
         font.draw_tinted(framebuffer, kScreenWidth, kScreenHeight, endgame.pal, kWidth / 2 - font.measure(text) / 2 - shift,
                          baseline - font.line_height() + 1, text, tint[0], tint[1], tint[2]);

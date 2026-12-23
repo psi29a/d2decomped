@@ -22,3 +22,11 @@ cited in `docs/research/re/close-expansion-mpqs.md`).
 cd tools/emu
 .venv/bin/python cinematic_play_d2x_intro.py --exe /path/to/game.exe --mutation-check
 ```
+
+## Plumbing d2d does its own way
+
+Nothing to port: `replaced.tsv` has a row for each.
+
+| Functions | What | In d2d |
+|---|---|---|
+| `FUN_00482e30` | tries the film's archive under the language folder, then the default one | opens each film by name from its MPQs (apps/d2d/frontend/video.hpp) |

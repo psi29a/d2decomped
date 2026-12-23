@@ -331,3 +331,13 @@ from the disassembly:
 
 d2d has no out-of-memory report (it uses the C++ allocator), so nothing
 ports it.
+
+## Plumbing d2d does its own way
+
+Nothing to port: `replaced.tsv` has a row for each.
+
+| Functions | What | In d2d |
+|---|---|---|
+| `FUN_005173d3` | swaps the exit hook 0x881834 | its own error reporting, allocator and logging (no Windows error box, no pool list) |
+| `FUN_005174c0`, `FUN_005174e2`, `FUN_0051752f`, `FUN_0051755c`, `FUN_005175f1`, `FUN_0051763c`, `FUN_00517669`, `FUN_005176b4`, `FUN_005176f8`, `FUN_005177b2`, `FUN_00517804`, `FUN_0051793e` | the TMESSAGESOURCE list behind the fault text, and the fault box's wrapper | its own error reporting, allocator and logging (no Windows error box, no pool list) |
+| `FUN_00624780`, `FUN_006248e0` | a log line with time and ids, under a lock | its own error reporting, allocator and logging (no Windows error box, no pool list) |

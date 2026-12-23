@@ -75,7 +75,7 @@ auto ClientSession::publish() -> void {
 
 // Applies a replicated View; a change in its quest-log state stands in for the log sends not made at their own sites (FUN_00544190).
 auto ClientSession::take_view(std::span<const std::uint8_t> bytes, const View* local) -> bool {
-        const auto previous_portals = view.portals;
+        const std::vector<View::Portal> previous_portals = view.portals;   // apply_view writes over them
         const auto* previous_level = view.level;
         if (!apply_view(*scene, bytes, view)) {
             d2d::log::warn("a View didn't apply ({} bytes)", bytes.size());
