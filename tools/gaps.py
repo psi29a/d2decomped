@@ -27,7 +27,7 @@ SDL3 and the C++ library replace) and the library code Ghidra didn't name, by
 the ranges in library.tsv (zlib, the rest of the CRT), and the plumbing in
 replaced.tsv (game.exe's own allocators, logging, caches and the like, where a
 doc row says what of d2d's own replaces it), and what the maintainer has put off
-limits in out-of-scope.tsv (Warden: AGENTS.md section 2), are kept out of the totals; a
+limits in out-of-scope.tsv (Battle.net and Warden: AGENTS.md section 2), are kept out of the totals; a
 function in one of those ranges, or in replaced.tsv or out-of-scope.tsv, that d2d ports counts again. The
 frontier is every untouched function that a ported or verified one calls: the
 best next things to read. Blocking is every function not verified yet that
@@ -431,9 +431,9 @@ def build(with_issues):
     # loaders (DATATBLS, EXCEL): d2d reads the tables its own way.
     port_next = sorted((r for r in counted if r["status"] == "oracle" and r["module"].split("/")[0] not in ("DATATBLS", "EXCEL")),
                        key=lambda r: (-len(r["gaps"]), -r["ported_callers"], r["size"]))
-    # Only Win32 plumbing is out of scope: the renderers, Storm and Battle.net stay counted (Bret, 2026-11-16);
+    # Only Win32 plumbing is out of scope: the renderers and Storm stay counted (Bret, 2026-11-16);
     # and plumbing a doc row shows d2d replacing (replaced.tsv), from any of them (Bret, 2026-12-17).
-    # Warden is out until the maintainer says otherwise (out-of-scope.tsv; Bret, 2026-12-22).
+    # Warden and Battle.net are out until the maintainer says otherwise (out-of-scope.tsv; Bret, 2026-12-22 and -23).
     # Library code Ghidra didn't name (library.tsv) is out too, like the CRT it did name (#998).
     remaining = {"gaps": sum(g["gap"] for g in gaps), "frontier": len(frontier),
                  "untouched": totals["untouched"]["functions"], "cited": totals["cited"]["functions"],
@@ -623,7 +623,7 @@ def write(out, summary, records, frontier):
               f"([win32.tsv]({repo}{RE_DIR}/win32.tsv)), {t['unnamed_library']} functions of library code Ghidra "
               f"didn't name ([library.tsv]({repo}{RE_DIR}/library.tsv)), {t.get('replaced', 0)} functions of "
               f"plumbing d2d replaces ([replaced.tsv]({repo}{RE_DIR}/replaced.tsv)) and {t.get('off_limits', 0)} functions "
-              f"off limits for now, Warden's ([out-of-scope.tsv]({repo}{RE_DIR}/out-of-scope.tsv)). \"Cited\" means someone "
+              f"off limits for now, Battle.net's and Warden's ([out-of-scope.tsv]({repo}{RE_DIR}/out-of-scope.tsv)). \"Cited\" means someone "
               f"wrote the address down, not that it's understood; \"oracle\" that an oracle or test runs it "
               f"but no d2d code cites it, so it isn't done.\n")
     md.append(done_line(summary["remaining"]) + "\n")
