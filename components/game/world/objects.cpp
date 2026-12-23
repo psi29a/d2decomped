@@ -202,6 +202,7 @@ auto World::operate(int npc_index, std::uint32_t now_ms, int force ) -> void {  
             if (!fight.cure(now_ms, true) && !drank) return;   // a cure counts as a drink too
             well = { well.mode + 1, now_ms };
             to_mode(well.mode);
+            object_events.push_back({ level, npc_index, now_ms + std::uint32_t(object.parm[0] + 1) * kTickMs });
             d2d::log::info("well {}: mode {}", npc_index, kObjectModes[std::size_t(well.mode)]);
             return;
         }

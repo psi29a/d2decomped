@@ -907,6 +907,9 @@ struct World {
     bool object_round(const Npc& object, std::uint32_t now_ms);
     // A trapped soul's fire blast on the players about it.
     void soul_burn(const Npc& soul);
+    // The living players of `object`'s room within `reach` subtiles of it, the room's list order.
+    std::vector<Player*> room_players_by(const Npc& object, int reach);
+    int spike_strike(const Npc& spikes, bool sprung);
     // An evil urn's champion or unique pack, in its room.
     void raise_pack(const Npc& urn);
     // An object's blast on a unit at (x, y) of `size` (rules::object_blast

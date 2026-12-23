@@ -101,6 +101,8 @@ auto World::init_new_objects() -> void {
             if ((operate_fn == d2d::rules::operate_fn::kSewerStairs && (!khalim.open || khalim.stairs_open))
                 || (operate_fn == d2d::rules::operate_fn::kDuranceStairs && temple.orb_broken))
                 doors.try_emplace({ level, int(seen) }, Door{ 2, now });
+            if (made.object_id == d2d::rules::object_ids::kArcaneSpikes || made.object_id == d2d::rules::object_ids::kTombSpikes)
+                object_events.push_back({ level, int(seen), now + 25 * kTickMs });   // InitFn 24 (0x54fb90)
             if (made.object_id == d2d::rules::object_ids::kLastPortal)
                 doors.try_emplace({ level, int(seen) }, Door{ std::exchange(last_portal_made, true) ? 2 : 1, now });
             if (made.object_id == d2d::rules::object_ids::kGidbinnStand && blade.stand_done) doors.try_emplace({ level, int(seen) }, Door{ 2, now });
