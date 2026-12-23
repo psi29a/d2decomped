@@ -121,40 +121,45 @@ def main():
     n_b = machine.alloc(0x20)
     n_n = machine.alloc(0x20)
     names = {0: 0, n_h: "H", n_p: "P", n_b: "B", n_n: "N"}
+    pool_view = machine.view("pool", pool)
+    h_view = machine.view("pool_block", n_h)
+    p_view = machine.view("pool_block", n_p)
+    b_view = machine.view("pool_block", n_b)
+    n_view = machine.view("pool_block", n_n)
 
     cases = gen_cases(args.count, args.seed)
     actuals = []
     for has_prev, has_next, prev_cnt, thresh in cases:
-        machine.w32(pool + 0x1C, thresh & 0xFFFFFFFF)
-        machine.w32(n_p + 0x08, prev_cnt & 0xFFFFFFFF)
+        pool_view.threshold = thresh
+        p_view.count = prev_cnt
         if not has_prev:
-            machine.w32(pool + 0x28, n_b)
-            machine.w32(pool + 0x2C, n_n if has_next else n_b)
-            machine.w32(n_b + 0x0C, 0)
-            machine.w32(n_b + 0x10, n_n if has_next else 0)
-            machine.w32(n_n + 0x0C, n_b)
-            machine.w32(n_h + 0x0C, 0x11111111)
-            machine.w32(n_p + 0x10, 0x22222222)
+            pool_view.head = n_b
+            pool_view.tail = n_n if has_next else n_b
+            b_view.prev = 0
+            b_view.next = n_n if has_next else 0
+            n_view.prev = n_b
+            h_view.prev = 0x11111111
+            p_view.next = 0x22222222
         else:
-            machine.w32(pool + 0x28, n_h)
-            machine.w32(pool + 0x2C, n_n if has_next else n_b)
-            machine.w32(n_h + 0x0C, 0)
-            machine.w32(n_h + 0x10, n_p)
-            machine.w32(n_p + 0x0C, n_h)
-            machine.w32(n_p + 0x10, n_b)
-            machine.w32(n_b + 0x0C, n_p)
-            machine.w32(n_b + 0x10, n_n if has_next else 0)
-            machine.w32(n_n + 0x0C, n_b)
+            pool_view.head = n_h
+            pool_view.tail = n_n if has_next else n_b
+            h_view.prev = 0
+            h_view.next = n_p
+            p_view.prev = n_h
+            p_view.next = n_b
+            b_view.prev = n_p
+            b_view.next = n_n if has_next else 0
+            n_view.prev = n_b
 
         machine.call(FUNC, regs={"eax": n_b, "edx": pool}, limit=CALL_LIMIT)
 
-        got_h = names.get(machine.r32(pool + 0x28), "?")
-        got_t = names.get(machine.r32(pool + 0x2C), "?")
-        got_bp = names.get(machine.r32(n_b + 0x0C), "?")
-        got_bn = names.get(machine.r32(n_b + 0x10), "?")
-        got_hp = "H_unchanged" if not has_prev else names.get(machine.r32(n_h + 0x0C), "?")
-        got_pn = "P_unchanged" if not has_prev else names.get(machine.r32(n_p + 0x10), "?")
-        got_np = names.get(machine.r32(n_n + 0x0C), "?") if has_next else "N_none"
+        got_h = names.get(pool_view.head, "?")
+        got_t = names.get(pool_view.tail, "?")
+        got_bp = names.get(b_view.prev, "?")
+        got_bn = names.get(b_view.next, "?")
+        got_hp = "H_unchanged" if not has_prev else names.get(h_view.prev, "?")
+        got_pn = "P_unchanged" if not has_prev else names.get(p_view.next, "?")
+        got_np = names.get(n_view.prev, "?") if has_next else "N_none"
         actuals.append((got_h, got_t, got_bp, got_bn, got_hp, got_pn, got_np))
 
     for idx, (c, act) in enumerate(zip(cases, actuals, strict=True)):
