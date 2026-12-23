@@ -18,6 +18,7 @@
 #include <rules.hpp>
 #include <world.hpp>
 
+#include <algorithm>
 #include <cassert>
 #include <cstdint>
 #include <cstdio>
@@ -130,6 +131,29 @@ int main() try {
     assert(!actor.hit_records.find(fight.player_key(), { 1, fight.monsters[1].id }));
     assert(fight.monsters[0].hit_points == 50000 && fight.monsters[2].hit_points == 50000);
     std::printf("OK: Dragon Talon's %d kicks take %d swings\n", kicks, kicks - 1);
+
+    // Impale's price is rolled as it starts (FUN_005dab40), when that start's to-hit hits; none as the blow lands.
+    const auto weapon = std::ranges::find_if(actor.character.items, [](const d2d::d2s::Item& item) { return item.location == d2d::d2s::item_location::kEquipped && item.slot == d2d::d2s::body_location::kRightArm; });
+    assert(weapon != actor.character.items.end());
+    weapon->code = "spr";
+    weapon->max_durability = 200; weapon->durability = 200;
+    actor.character.stats.values[d2d::d2s::kStr] = actor.character.stats.values[d2d::d2s::kDex] = 200;
+    const int impale = data->skills.by_name.at("Impale");
+    int worn_at_start = 0;
+    for (int cast = 0; cast < 40; ++cast) {
+        place(1);
+        actor.character.stats.values[d2d::d2s::kMana] = 100 << 8;
+        actor.attack_skill = impale; actor.attack_mon = 0; actor.pmode = -1;
+        now += 40;
+        const int before = weapon->durability;
+        const bool started = fight.start_swing(now);
+        assert(started && actor.swing_skill == impale && before - weapon->durability <= 1);
+        worn_at_start += before - weapon->durability;
+        actor.pmode = -1; actor.seq = {};
+        actor.hit_records = {};
+    }
+    assert(worn_at_start > 0 && worn_at_start < 40);
+    std::printf("OK: Impale wore the weapon on %d of 40 starts\n", worn_at_start);
     return 0;
 } catch (const std::exception& error) {
     std::printf("test_zeal_chain: %s\n", error.what());

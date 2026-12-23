@@ -282,4 +282,8 @@ inline constexpr BossAuraRow kRows[7] = { { 0, 0, 1, 6, 98 }, { 0, 0, 1, 6, 102 
                                           { 0, 0, 1, 8, 123 }, { 0, 0, 1, 8, 122 }, { 20, 0, 1, 8, 118 } };
 BossAura boss_aura(int mlvl, int name_seed, int super);
 
+// Multiple Shots' two more missiles (FUN_005a3610): the subtiles they're aimed at, a step to either side of the target
+// across the way to it. The mummies' rows 63..66 take no step.
+std::array<std::pair<int, int>, 2> multishot_aims(int x, int y, int target_x, int target_y, int missile_row);
+
 }  // namespace d2d::rules
