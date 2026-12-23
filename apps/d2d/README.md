@@ -33,6 +33,7 @@ Or use [the launcher](../launcher/README.md), which finds them for you.
 | Turn a d2d extra off | `--toggle autoloot=off,trans_roof=off,autoparty=off` |
 | Draw the hand into the frame, as game.exe (not the OS cursor) | `--toggle hwcursor=off` |
 | Attack or cast from a mouse's extra buttons | Configure Controls' first two rows, Attack / Use and Right-hand Skill (`--toggle click_keys=off` hides them) |
+| Step the game one 40 ms tick a frame, not by the wall (headless) | `--headless --devctl /tmp/d2d.sock --frame-clock stepping` (channel: [docs/control_channel.md](../../docs/control_channel.md); the script must enter a game for World ticks to advance) |
 | Cap the frame rate (default: the display's refresh; 60 where no refresh is known) | `--fps-cap 60` (or `fps_cap = 60` in `d2d.cfg`) |
 | More log detail | `--log-level debug` |
 | Drive it from a script, no window | `--headless --devctl /tmp/d2d.sock` (verbs: [docs/control_channel.md](../../docs/control_channel.md)) |
