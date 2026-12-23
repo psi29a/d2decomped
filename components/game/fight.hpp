@@ -736,9 +736,8 @@ struct Fight {
     // Charged Strike: calc1 of its missile from the monster struck, on away from the player (to twice its spot
     // less the player's), each wandering as Charged Bolt's.
     void strike_bolts(const d2d::rules::Skill& skill, std::size_t monster_index, std::uint32_t now_ms);
-    // The same from the unit struck at `centre`: `struck_key` its key in the missiles' struck lists (Missile::struck),
-    // `skip` a monster Lightning Strike's hop passes by (-1 none).
-    void strike_bolts(const d2d::rules::Skill& skill, const UnitState& centre, int struck_key, int skip, std::uint32_t now_ms);
+    // The same from the unit struck at `centre`: `struck_key` its key in the missiles' struck lists (Missile::struck).
+    void strike_bolts(const d2d::rules::Skill& skill, const UnitState& centre, int struck_key, std::uint32_t now_ms);
     // A monster Conversion or Mind Blast turned (its state already on): good,
     // no target, and down to the caster's level when above it.
     void turn_good(Monster& turned, int caster_level);

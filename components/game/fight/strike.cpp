@@ -1741,7 +1741,7 @@ auto Fight::hit_player(std::uint32_t now_ms, float reach) -> void {
         if (skill && skill->srvstfunc == ServerStartFunction::kImpale) impale_wear(*skill, now_ms);
         wear_weapon(now_ms);
         if (skill && (skill->srvdofunc == ServerDoFunction::kChargedStrike || skill->srvdofunc == ServerDoFunction::kLightningStrike))
-            strike_bolts(*skill, struck->player, -2 - 2 * struck->id, -1, now_ms);
+            strike_bolts(*skill, struck->player, -2 - 2 * struck->id, now_ms);
     }
 
 // A blow's record in the struck player's frame: its total before the clamp (`sum`, so an absorb that empties a
@@ -1905,14 +1905,14 @@ auto Fight::turn_good(Monster& turned, int caster_level) -> void {
 // another within calc1 subtiles (FUN_0056bd10), a hostile player too, carrying calc2 hops
 // (Chain Lightning's hit 12).
 auto Fight::strike_bolts(const d2d::rules::Skill& skill, std::size_t monster_index, std::uint32_t now_ms) -> void {
-        strike_bolts(skill, monsters[monster_index].unit, int(monster_index), int(monster_index), now_ms);
+        strike_bolts(skill, monsters[monster_index].unit, int(monster_index), now_ms);
     }
 
-auto Fight::strike_bolts(const d2d::rules::Skill& skill, const UnitState& centre, int struck_key, int skip, std::uint32_t now_ms) -> void {
+auto Fight::strike_bolts(const d2d::rules::Skill& skill, const UnitState& centre, int struck_key, std::uint32_t now_ms) -> void {
         const auto found = game_data->missiles.find(skill.srvmissilea);
         if (found == game_data->missiles.end()) return;
         const int lvl = skill_level ? skill_level(skill.id) : 1;
-        const float x = centre.x, y = centre.y;
+        const auto x = centre.x, y = centre.y;
         if (skill.srvdofunc == ServerDoFunction::kChargedStrike) {
             // Charged Bolt's (flags 0x21, FUN_005c9290 with each one's index) at the
             // subtile twice the struck unit's less the player's.
@@ -1925,19 +1925,27 @@ auto Fight::strike_bolts(const d2d::rules::Skill& skill, const UnitState& centre
             }
             return;
         }
-        const int reach = calc(skill, skill.calc[0], lvl);
-        const UnitState* best = nullptr; float best_distance = 1e9f;
-        for (std::size_t j = 0; j < monsters.size(); ++j)
-            if (const float distance = std::hypot(monsters[j].unit.x - x, monsters[j].unit.y - y); int(j) != skip && monsters[j].targetable() && distance * 5 <= float(reach) && distance < best_distance) {
-                best_distance = distance; best = &monsters[j].unit;
+        // The bolt's unit is a ring pick from the struck one's id (rules::ring_pick, 0x5dbeb8: flags 3 | 0xa783): the
+        // lowest id above it, else the lowest of all, the struck one itself with no other about.
+        const int reach = calc(skill, skill.calc[0], lvl), at_x = x.subtile(), at_y = y.subtile();
+        std::vector<int> ids;
+        std::vector<const UnitState*> units;
+        for (const auto& monster : monsters)
+            if (reach > 0 && monster.targetable() && d2d::rules::area_reach(monster.unit.x.subtile() - at_x, monster.unit.y.subtile() - at_y, reach)
+                && filter_takes(0xa783, monster, actor->player.x, actor->player.y, monster.align == 2)) {
+                ids.push_back(monster.id); units.push_back(&monster.unit);
             }
-        // FUN_0056bd10 walks units, not monsters alone: a player hostile to the striker (may_strike) is one, the struck one not.
+        // FUN_0056bd10 walks units, not monsters alone: a player hostile to the striker (may_strike) is one too.
         for (const Hero* other : heroes)
-            if (const float distance = std::hypot(other->player.x - x, other->player.y - y); -2 - 2 * other->id != struck_key && may_strike(*other) && distance * 5 <= float(reach) && distance < best_distance) {
-                best_distance = distance; best = &other->player;
+            if (reach > 0 && may_strike(*other) && d2d::rules::area_reach(other->player.x.subtile() - at_x, other->player.y.subtile() - at_y, reach)) {
+                ids.push_back(other->id); units.push_back(&other->player);
             }
-        if (!best) return;
-        launch(found->second, skill, lvl, x, y, best->x - x, best->y - y, found->second.range, now_ms).hops = calc(skill, skill.calc[1], lvl);
+        const int struck_id = struck_key <= -2 ? (-2 - struck_key) / 2 : struck_key >= 0 ? monsters[std::size_t(struck_key)].id : -1;
+        const int picked = d2d::rules::ring_pick(ids, struck_id);
+        if (picked < 0) return;
+        const auto& best = *units[std::size_t(std::ranges::find(ids, picked) - ids.begin())];
+        const bool still = best.x.subtile() == at_x && best.y.subtile() == at_y;      // its own subtile: FUN_0059fa30 aims a subtile on
+        launch(found->second, skill, lvl, x, y, still ? 0.2f : best.x - x, still ? 0.2f : best.y - y, found->second.range, now_ms).hops = calc(skill, skill.calc[1], lvl);
     }
 
 // Corpse i goes up (Corpse Explosion, Death Sentry's 'mon death
