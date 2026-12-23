@@ -453,7 +453,8 @@ auto Fight::pet_swing(const Pet& pet) const -> d2d::rules::Fighter {
         unscaled.a1_min = pet.a1_unscaled[0]; unscaled.a1_max = pet.a1_unscaled[1];
         if (pet.monster.classic) d2d::rules::classic_swing(unscaled, pet.monster.difficulty, pet.monster.row_align);
         const bool own_range = pet.a1_unscaled[1] > 0;
-        auto fighter = d2d::rules::simple_fighter(own_range ? unscaled.a1_min : swung.a1_min, own_range ? unscaled.a1_max : swung.a1_max, swung.to_hit);
+        auto fighter = d2d::rules::simple_fighter(own_range ? unscaled.a1_min : swung.a1_min, own_range ? unscaled.a1_max : swung.a1_max,
+                                                  swung.to_hit + swung.to_hit * pet_buff_stat(pet, d2d::d2s::kToHitPercent) / (100 + pet.to_hit_pct));   // stat 119 whole: its own and Enchant's
         int low = fighter.min << 8, high = fighter.max << 8;
         if (low < 1) low = 0x100;
         if (high <= low) high = low + 0x100;
@@ -475,6 +476,9 @@ auto Fight::shadow_fighter(const Pet& pet, d2d::rules::Fighter fighter) -> d2d::
         const int percent = pet_buff_stat(pet, d2d::d2s::kDamagePercent);
         fighter.phys_pct = std::max(fighter.phys_pct + percent, -90);
         fighter.kick_pct += percent;
+        // Enchant on it: its record rolls the unit's whole stats 48 / 49 (FUN_0057b7d0), as its gear's.
+        const std::pair fire{ pet_buff_stat(pet, d2d::d2s::kFireMinDamage), pet_buff_stat(pet, d2d::d2s::kFireMaxDamage) };
+        for (auto* pair : { &fighter.elem[0], &fighter.elem_stats[0] }) { pair->first += fire.first; pair->second += fire.second; }
         if (const int length = pet_buff_stat(pet, d2d::d2s::kPoisonOverrideLength); length > 0) {
             const auto total = [&](int rate) { return int(std::int64_t(rate) * length / 256 * (100 + fighter.poison_mastery) / 100); };
             auto& rate = fighter.elem_stats[3];
@@ -511,7 +515,7 @@ auto Fight::shadow_gear_fighter(const Pet& pet, bool kick) const -> d2d::rules::
         const auto gear = worn_gear(pet.gear, monster.stats.level, kick ? Hands::none : Hands::one, swinging);
         auto sum = gear.sum;
         sum[kToHit] += pet.to_hit_unscaled - all.sum[kToHit];
-        sum[kToHitPercent] += pet.to_hit_pct - all.sum[kToHitPercent];
+        sum[kToHitPercent] += pet.to_hit_pct + pet_buff_stat(pet, kToHitPercent) - all.sum[kToHitPercent];
         const auto listed_level = [&](int skill) {
             const auto found = std::ranges::find(pet.skill_list, skill, &d2d::rules::ShadowListed::id);
             return found == pet.skill_list.end() ? 0 : found->level;
@@ -696,7 +700,7 @@ auto Fight::pets_turn(std::uint32_t now_ms, float elapsed, const Crowd& crowd, b
                         auto& struck_seed = monsters[monster_index].seed;
                         auto blow = pet.mirror ? d2d::rules::player_blow(shadow_fighter(pet, shadow_gear_fighter(pet, false)), target, monster.stats.level, monster.seed, {}, nullptr, &struck_seed)
                                                : d2d::rules::player_blow(pet_swing(pet), target, monster.stats.level, monster.seed, {}, nullptr, &struck_seed);
-                        if (blow.hit && pet.fire_hi > 0) blow.damage += d2d::rules::resisted(monster.seed.range(pet.fire_lo, pet.fire_hi), target.res[2]);   // Fire Golem
+                        add_pet_fire(pet, blow, target.res[2]);
                         pet_strike(pet, monster_index, blow, now_ms);
                     }
                 }
@@ -845,6 +849,8 @@ auto Fight::pets_turn(std::uint32_t now_ms, float elapsed, const Crowd& crowd, b
             // the swing); its damagepercent and to-hit % are in its stats already (summon_one).
             monster.speed_pct = pet.speed_pct;
             monster.dmg_pct = std::max(pet_buff_stat(pet, d2d::d2s::kDamagePercent), -90);
+            monster.given_to_hit = pet_buff_stat(pet, d2d::d2s::kToHitPercent);
+            monster.given_fire = { pet_buff_stat(pet, d2d::d2s::kFireMinDamage), pet_buff_stat(pet, d2d::d2s::kFireMaxDamage) };
             (void)monster_update(*game_data, *level, monster, foes, rng, now_ms, elapsed, crowd, missiles, monsters, &born, &area_seen, &open_door,
                                  &spawning.levels[level], game_players(), &spawning);
             pet.target = monster.searched >= 0 && std::size_t(monster.searched) < monsters.size() ? monster.searched : -1;   // its think's search pick, a monster
@@ -1041,7 +1047,7 @@ auto Fight::pet_attack_player(Pet& pet, Hero& struck, std::uint32_t now_ms) -> v
         const auto target = player_struck(struck);
         auto blow = pet.mirror ? d2d::rules::player_blow(shadow_fighter(pet, shadow_gear_fighter(pet, false)), target, monster.stats.level, monster.seed, {}, nullptr, &struck.seed)
                                : d2d::rules::player_blow(pet_swing(pet), target, monster.stats.level, monster.seed, {}, nullptr, &struck.seed);
-        if (blow.hit && pet.fire_hi > 0) blow.damage += d2d::rules::resisted(monster.seed.range(pet.fire_lo, pet.fire_hi), target.res[2]);   // Fire Golem
+        add_pet_fire(pet, blow, target.res[2]);
         pet_hits_player(pet, struck, blow, now_ms, true);
     }
 
@@ -1785,13 +1791,24 @@ auto Fight::pet_speeds(Pet& pet) -> void {
         monster.anim_pct = pet_buff_stat(pet, kOtherAnimRate);
     }
 
-// What a Shadow's self states give it: their aurastats at their levels,
+auto Fight::add_pet_fire(Pet& pet, d2d::rules::Blow& blow, int resistance) -> void {
+        if (pet.mirror || !blow.hit) return;                       // a Shadow's is in its fighter (shadow_fighter)
+        if (const auto [fire_lo, fire_hi] = pet_fire(pet); fire_hi > 0) blow.damage += d2d::rules::resisted(pet.monster.seed.range(fire_lo, fire_hi), resistance);
+    }
+
+auto Fight::pet_fire(const Pet& pet) -> std::pair<int, int> {
+        const int low = pet.fire_lo + pet_buff_stat(pet, d2d::d2s::kFireMinDamage);
+        return { low, std::max(pet.fire_hi + pet_buff_stat(pet, d2d::d2s::kFireMaxDamage), low) };
+    }
+
+// What a pet's states give it (a Shadow's own, Enchant): their aurastats at their levels,
 // summed again as one starts or ends.
 auto Fight::pet_buffs(Pet& pet) -> void {
         pet.buff_stats.clear();
         const auto env = calc_env();
-        auto add = [&](int skill_id, int lvl) {
-            const auto* skill = game_data->skills.get(skill_id);
+        auto add = [&](const SelfState& buff) {
+            const auto* skill = game_data->skills.get(buff.skill);
+            const int lvl = buff.level;
             if (!skill) return;
             if (skill->srvdofunc == ServerDoFunction::kCloakOfShadows) {
                 for (std::size_t k = 0; k < skill->passive_stat.size(); ++k) {
@@ -1803,9 +1820,9 @@ auto Fight::pet_buffs(Pet& pet) -> void {
                 return;
             }
             for (std::size_t k = 0; k < skill->aurastat.size(); ++k)
-                if (skill->aurastat[k] >= 0) pet.buff_stats[skill->aurastat[k]] += d2d::rules::eval_calc(game_data->skills, skill->aura_calc[k], env, skill->id, lvl);
+                if (skill->aurastat[k] >= 0) pet.buff_stats[skill->aurastat[k]] += state_stat(*skill, buff, k, env);
         };
-        for (const auto& buff : pet.buffs) add(buff.skill, buff.level);
+        for (const auto& buff : pet.buffs) add(buff);
         for (const auto& [id, value] : curse_stats(pet.curse, env)) if (id >= 0) pet.buff_stats[id] += value;
         // Battle Orders' maxhp percent on its life, as the player's (bo_life).
         auto& stats = pet.monster.stats;
@@ -2078,9 +2095,12 @@ auto Fight::pet_cast(Pet& pet, std::uint32_t now_ms, const Crowd& crowd) -> void
             return;
         }
         if (!alive) { monsters[std::size_t(target)].corpse_used = true; return; }
-        if (std::hypot(monsters[std::size_t(target)].unit.x - monster.unit.x, monsters[std::size_t(target)].unit.y - monster.unit.y) <= kMeleeReach + 0.3f)
-            pet_strike(pet, std::size_t(target), d2d::rules::player_blow(pet_swing(pet), target_of(std::size_t(target)), monster.stats.level, monster.seed, {}, nullptr,
-                                                                         &monsters[std::size_t(target)].seed), now_ms);
+        if (std::hypot(monsters[std::size_t(target)].unit.x - monster.unit.x, monsters[std::size_t(target)].unit.y - monster.unit.y) <= kMeleeReach + 0.3f) {
+            const auto struck = target_of(std::size_t(target));
+            auto blow = d2d::rules::player_blow(pet_swing(pet), struck, monster.stats.level, monster.seed, {}, nullptr, &monsters[std::size_t(target)].seed);
+            add_pet_fire(pet, blow, struck.res[2]);
+            pet_strike(pet, std::size_t(target), blow, now_ms);
+        }
     }
 
 }  // namespace d2d::game

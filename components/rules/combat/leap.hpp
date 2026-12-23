@@ -37,4 +37,18 @@ std::optional<std::pair<int, int>> leap_landing(int caster_x, int caster_y, int 
     return std::nullopt;
 }
 
+// Leap Attack's landing by its target (FUN_00645ca0), in subtiles: two past it on the way there, over the AI distance;
+// the free spot nearest the target when that one is blocked; then a clear line (mask 0x804) from the caster. None on
+// the target's own subtile. Its reach and town tests are the caller's.
+template <class Blocked, class FreeSpot, class LineClear>
+std::optional<std::pair<int, int>> leap_attack_landing(int caster_x, int caster_y, int target_x, int target_y, Blocked&& blocked, FreeSpot&& free_spot,
+                                                       LineClear&& line_clear) {
+    const int span = ai_distance(target_x - caster_x, target_y - caster_y);
+    if (span == 0) return std::nullopt;
+    std::optional spot = std::pair{ (target_x - caster_x) * 2 / span + target_x, (target_y - caster_y) * 2 / span + target_y };
+    if (blocked(spot->first, spot->second)) spot = free_spot(target_x, target_y);
+    if (spot && !line_clear(spot->first, spot->second)) spot.reset();
+    return spot;
+}
+
 }  // namespace d2d::rules

@@ -2,7 +2,7 @@
 // D2Decomp .d2s character-save header parser.
 //
 // Reads only the fixed header the char-select screen needs: name, class,
-// level, status flags. Stable from 1.09 (version 92) through 1.14d (96).
+// level, status flags. The same from 1.09 (version 92) through 1.14d (96); d2d loads 1.10 (95) up.
 // game.exe writes it with FUN_00568f20 and reads it with FUN_0056a090
 // (docs/research/re/d2s-header.md); 21 real 1.14d saves agree (test_d2s).
 //   +0x00 u32  magic 0xAA55AA55
@@ -58,6 +58,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <cstring>
+#include <optional>
 #include <span>
 #include <stdexcept>
 #include <string>
@@ -68,8 +69,11 @@ inline constexpr std::uint32_t kMagic = 0xAA55AA55;
 // The class id (header +0x28): charstats.txt's row order. Plain, so it
 // indexes the per-class tables.
 enum PlayerClass : int { kAmazon, kSorceress, kNecromancer, kPaladin, kBarbarian, kDruid, kAssassin };
-// D2R (97+) moved the name field; pre-1.09 used a different header.
-inline constexpr std::uint32_t kMinVersion = 92;
+// D2R (97+) moved the name field. Below 95 (0x5f) the character's stats are in an older layout (FUN_0056a620), below 92
+// the whole save is (FUN_00534330): not read yet, only listed (unsupported_save_header).
+inline constexpr std::uint32_t kMinVersion = 95;
+inline constexpr std::uint32_t kOldestVersion = 0x47, kOldLayoutEnd = 0x5c;
+inline constexpr const char* kTooOldReason = "Saved before patch 1.10. d2d can't load it yet. The save is unchanged.";
 inline constexpr std::uint32_t kMaxVersion = 96;
 
 struct Header {
@@ -133,7 +137,31 @@ struct Header {
     [[nodiscard]] bool expansion() const noexcept { return status & 0x20; }
 };
 
-// Throws std::runtime_error on anything that isn't a 1.09–1.14d save.
+[[nodiscard]] inline bool too_old(const Header& header) noexcept { return header.version < kMinVersion; }
+
+// What the character list shows of a save too old to load: its name, class, level and look, as FUN_0043c8a0 reads them.
+// None for any other file.
+inline std::optional<Header> unsupported_save_header(std::span<const std::byte> bytes) {
+    if (bytes.size() < 0x82) return std::nullopt;
+    const auto rd32 = [&](std::size_t off) { std::uint32_t value; std::memcpy(&value, bytes.data() + off, 4); return value; };
+    Header header;
+    header.version = rd32(0x04);
+    if (rd32(0x00) != kMagic || header.version < kOldestVersion || header.version >= kMinVersion) return std::nullopt;
+    const bool old_layout = header.version < kOldLayoutEnd;
+    if (!old_layout && bytes.size() < 0x14f) return std::nullopt;
+    const auto* name = reinterpret_cast<const char*>(bytes.data() + (old_layout ? 0x08 : 0x14));
+    header.name.assign(name, strnlen(name, 16));
+    header.status      = std::uint8_t(bytes[old_layout ? 0x18 : 0x24]);
+    header.progression = std::uint8_t(bytes[old_layout ? 0x19 : 0x25]);
+    header.cls         = std::uint8_t(bytes[old_layout ? 0x22 : 0x28]);
+    header.level       = std::uint8_t(bytes[old_layout ? 0x24 : 0x2B]);
+    std::memcpy(header.appearance.data(), bytes.data() + (old_layout ? 0x26 : 0x88), 16);
+    std::memcpy(header.tints.data(),      bytes.data() + (old_layout ? 0x36 : 0x98), 16);
+    if (header.name.empty() || header.cls > kAssassin) return std::nullopt;
+    return header;
+}
+
+// Throws std::runtime_error on anything that isn't a 1.10–1.14d save.
 // Saves are user-supplied files: validate before trusting any field.
 inline Header parse_header(std::span<const std::byte> bytes) {
     constexpr std::size_t kHeaderEnd = 0xBF;   // through the merc fields
@@ -145,6 +173,8 @@ inline Header parse_header(std::span<const std::byte> bytes) {
 
     Header header;
     header.version = rd32(0x04);
+    if (header.version >= kOldestVersion && header.version < kMinVersion)
+        throw std::runtime_error(std::string("d2s: version ") + std::to_string(header.version) + ": " + kTooOldReason);
     if (header.version < kMinVersion || header.version > kMaxVersion)
         throw std::runtime_error("d2s: unsupported version "
                                  + std::to_string(header.version));

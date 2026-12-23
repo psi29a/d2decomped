@@ -1068,7 +1068,7 @@ auto World::apply(const Command& command, std::uint32_t now_ms) -> void {
             if (!fight.sequence_open() || !fight.press_open(now_ms)) return;
             const auto* again = std::get_if<cmd::UseSkill>(&command);
             const auto* again_row = again ? game_data->skills.get(again->skill) : nullptr;
-            const bool breath = again_row && again_row->srvdofunc == ServerDoFunction::kBreath && actor->swing_skill == again->skill
+            const bool breath = again_row && channelled(*again_row) && actor->swing_skill == again->skill
                              && actor->channel == again->skill && now_ms < actor->burning;
             // A charged entry that's gone starts nothing (below), so it cuts nothing either: the sequence plays on.
             if (again && again->item >= 0 && std::ranges::none_of(charged_skills(actor->character.items), [&](const ChargedSkill& had) {
@@ -1253,7 +1253,7 @@ auto World::apply(const Command& command, std::uint32_t now_ms) -> void {
         const bool zeal = skill && skill->srvstfunc == ServerStartFunction::kRepeatedHit;
         // A held Inferno / Arctic Blast while it burns, at the ground or a unit (C->S 0x0f / 0x10, both on to
         // FUN_005809d0 and the skill's start): its next cast, from where the player stands (Fight::breath_again).
-        if (skill && skill->srvdofunc == ServerDoFunction::kBreath && actor->pmode >= 0 && actor->channel == use_skill.skill && now_ms < actor->burning) {
+        if (skill && channelled(*skill) && actor->pmode >= 0 && actor->channel == use_skill.skill && now_ms < actor->burning) {
             if (fight.cast_missile(use_skill.skill, live ? target->unit.x : use_skill.x, live ? target->unit.y : use_skill.y, now_ms)) ++actor->pierce_idx;   // its ask passed: a packet
             return;
         }
@@ -1283,7 +1283,7 @@ auto World::apply(const Command& command, std::uint32_t now_ms) -> void {
             if (fight.sound_rng(2)) class_cue("not_in_town_1", now_ms);
             else class_cue("not_in_town_2", now_ms);
         } else if (skill && self_cast(*skill)) {                                            // Holy Shield: where the player stands
-            if (fight.cast(use_skill.skill, now_ms, std::pair{ use_skill.x, use_skill.y })) { actor->player.walking = false; actor->interact_npc = -1; }
+            if (fight.cast(use_skill.skill, now_ms, std::pair{ use_skill.x, use_skill.y }, use_skill.unit, use_skill.unit_type)) { actor->player.walking = false; actor->interact_npc = -1; }
         } else if (skill && direct && (skill->srvdofunc == ServerDoFunction::kCharge || skill->srvdofunc == ServerDoFunction::kLeapAttack)) {
             if (actor->pmode >= 0 || (skill->srvdofunc == ServerDoFunction::kLeapAttack && level->unit_blocked(use_skill.x, use_skill.y))) return;
             actor->move_x = use_skill.x; actor->move_y = use_skill.y;
@@ -1309,10 +1309,8 @@ auto World::apply(const Command& command, std::uint32_t now_ms) -> void {
             if (target) sight = std::pair{ target->unit.x, target->unit.y };
             else if (struck_player) sight = std::pair{ struck_player->player.x, struck_player->player.y };
             if (fight.cast_missile(use_skill.skill, use_skill.x, use_skill.y, now_ms, sight)) {
-                if (skill->srvdofunc == ServerDoFunction::kFistOfTheHeavens) {
-                    actor->attack_mon = -1;
-                    if (pvp) actor->cast_player = struck_player->id;
-                }
+                if (pvp && (skill->srvdofunc == ServerDoFunction::kFistOfTheHeavens || skill->srvdofunc == ServerDoFunction::kGuidedMissile)) actor->cast_player = struck_player->id;
+                if (skill->srvdofunc == ServerDoFunction::kFistOfTheHeavens) actor->attack_mon = -1;
                 actor->player.walking = false;
                 if (direct && use_skill.x == actor->player.x && use_skill.y == actor->player.y) actor->player.facing = facing;   // no turn at its own spot
             }

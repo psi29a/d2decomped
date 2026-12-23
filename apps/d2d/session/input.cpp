@@ -113,6 +113,7 @@ auto ClientSession::input(const Mouse& mouse, bool over_ui) const -> std::vector
             const bool stand = function_held(keys::kStandStill);
             int unit_type = unit_kind;
             float at_x = world_x, at_y = world_y;
+            if (const auto ally = unit < 0 ? hovered_ally(skill) : std::nullopt) std::tie(unit_type, unit) = *ally;
             const std::uint32_t flags = (held_frame ? d2d::rules::kClickHeld : d2d::rules::kClickPress) | (left ? d2d::rules::kClickLeft : 0) | (stand ? d2d::rules::kClickShift : 0);
             if (d2d::rules::skill_search_goes(flags, view.player.walking) && view.hand_status[left ? 0 : 1] == 0 && !near_pick(skill, unit, unit_type, at_x, at_y)) {
                 if (unit < 0 && d2d::rules::search_near(flags, false)) unit = shift_pick(skill);   // shift, or the right button
@@ -180,6 +181,36 @@ auto ClientSession::input(const Mouse& mouse, bool over_ui) const -> std::vector
         if (mouse.rpress_this_frame) right_press();
         else if (mouse.rdown && right_hold && skillbar.right != kResurrectSkill) hold_hand(false);
         return out;
+    }
+
+// Whether a player is in our party: the roster in a d2d LAN game, the units a game.exe host sent, always on one screen.
+auto ClientSession::in_our_party(std::uint32_t player_id) const -> bool {
+        if (lan_game()) {                                          // a d2d LAN game: the View's roster
+            const auto row = std::ranges::find(view.roster, player_id, &View::RosterRow::id);
+            return row != view.roster.end() && view.party >= 0 && row->party == view.party;
+        }
+        if (!net_game) return true;
+        const auto self = net_game->units.find(std::uint64_t(net_game->self_id));
+        const auto other = net_game->units.find(std::uint64_t(player_id));
+        return self != net_game->units.end() && other != net_game->units.end()
+            && self->second.party != 0xffff && self->second.party == other->second.party;
+    }
+
+// The merc, a pet or a party member under the cursor, for a hand whose skill takes one: its type and id.
+auto ClientSession::hovered_ally(int skill) const -> std::optional<std::pair<int, int>> {
+        const auto* row = scene ? scene->skills.get(skill) : nullptr;
+        if (!row) return std::nullopt;
+        const auto index_from = [this](int first, std::size_t count) { return hovered_npc <= first && std::size_t(first - hovered_npc) < count ? first - hovered_npc : -1; };
+        if (row->target_pet) {
+            if (hovered_npc == -2 && view.merc)                     // a joined game's by the host's id (net_overlay keeps it out of net_monsters)
+                return net_game ? net_game->merc_id != 0 ? std::optional(std::pair{ 1, int(net_game->merc_id) }) : std::nullopt : std::pair{ 1, view.merc->id };
+            if (const int index = index_from(kOwnPetNpc, view.pets.size()); index >= 0) return std::pair{ 1, view.pets[std::size_t(index)].id };
+        }
+        if (row->target_ally) {
+            if (const int index = index_from(kPartyPetNpc, view.party_pets.size()); index >= 0) return std::pair{ 1, view.party_pets[std::size_t(index)].id };
+            if (const int index = index_from(-4000, view.others.size()); index >= 0 && in_our_party(view.others[std::size_t(index)].id)) return std::pair{ 0, int(view.others[std::size_t(index)].id) };
+        }
+        return std::nullopt;
     }
 
 // A shift-click at the ground with a SearchEnemyXY skill (Attack, Bash, Jab, Zeal...): game.exe's
@@ -288,17 +319,6 @@ auto ClientSession::near_pick(int skill, int& unit, int& unit_type, float& at_x,
         std::vector<d2d::rules::RoomUnit> listed;
         units.reserve(view.monsters.size() + view.others.size() + (iron_golem ? view.ground.size() : 0) + pets.size());
         listed.reserve(units.capacity());
-        const auto same_party = [&](std::uint32_t player_id) {
-            if (lan_game()) {                                          // a d2d LAN game: the View's roster
-                const auto row = std::ranges::find(view.roster, player_id, &View::RosterRow::id);
-                return row != view.roster.end() && view.party >= 0 && row->party == view.party;
-            }
-            if (!net_game) return true;
-            const auto self = net_game->units.find(std::uint64_t(net_game->self_id));
-            const auto other = net_game->units.find(std::uint64_t(player_id));
-            return self != net_game->units.end() && other != net_game->units.end()
-                && self->second.party != 0xffff && self->second.party == other->second.party;
-        };
         // We, as FUN_00464f70 sees our own pet's owner: FUN_0047a520(us, us), in a party.
         const auto in_party = [&] {
             if (lan_game()) return view.party >= 0;
@@ -309,7 +329,7 @@ auto ClientSession::near_pick(int skill, int& unit, int& unit_type, float& at_x,
         const bool town = d2d::rules::level_ids::is_town(level_id);
         const auto pet_hit = [&](bool own, std::uint32_t owner) {
             return d2d::client::pet_hit(town, own, d2d::client::player_hostile(view, owner), target_pet, target_ally,
-                                        own ? in_party() : same_party(owner));
+                                        own ? in_party() : in_our_party(owner));
         };
         for (const auto& monster : view.monsters) {
             const bool alive = monster.alive();
@@ -334,7 +354,7 @@ auto ClientSession::near_pick(int skill, int& unit, int& unit_type, float& at_x,
         std::vector<std::uint32_t> allied_players;
         if (target_ally)
             for (const auto& other : view.others)
-                if (same_party(other.id)) allied_players.push_back(other.id);
+                if (in_our_party(other.id)) allied_players.push_back(other.id);
         add_near_players(view, level, units, listed, allied_players, &unit_filing);
         if (iron_golem)
             for (std::size_t item = 0; item < view.ground.size(); ++item) {

@@ -476,6 +476,11 @@ void load_saves(Scene& scene, const fs::path& dir) {
         std::ifstream file(entry.path(), std::ios::binary);
         std::vector<char> raw{std::istreambuf_iterator<char>(file), {}};
         const auto bytes = std::as_bytes(std::span(raw));
+        if (auto old = d2d::d2s::unsupported_save_header(bytes)) {    // listed, so its owner sees why it can't be played
+            d2d::log::warn("{}: version {}: {}", entry.path().string(), old->version, d2d::d2s::kTooOldReason);
+            out.push_back({ std::move(*old), {}, {}, {}, {}, write_time });
+            continue;
+        }
         try {
             Entry save_entry{ d2d::d2s::parse_header(bytes), {}, {}, {}, {}, write_time };
             if (scene.item_tables) {

@@ -20,6 +20,7 @@
 #include <combat.hpp>
 #include <d2s_items.hpp>
 #include <item_price.hpp>
+#include <leap.hpp>
 #include <level_ids.hpp>
 #include <missile_damage.hpp>
 #include <missile_hits.hpp>
@@ -382,7 +383,7 @@ auto Fight::wear_armor(std::uint32_t now_ms) -> void {
         }
     }
 
-// Impale's price (FUN_005daa40): calc2 % of the time the weapon loses
+// Impale's price (FUN_005daa40), at its start when the to-hit rolled there hits (FUN_005dab40): calc2 % of the time the weapon loses
 // calc3 durability (stat 72); a throwing weapon (FUN_006289f0) one of
 // its quantity (stat 70, FUN_0056c3f0) instead. The roll, `% 100` on the
 // player's own seed (ESI +0x20, 0x5daa70 / 0x5daabc), comes only for a
@@ -473,7 +474,7 @@ auto Fight::missile_skill(const d2d::rules::Skill& skill) const -> bool { return
 auto Fight::cast_missile(int skill, float target_x, float target_y, std::uint32_t now_ms, std::optional<std::pair<float, float>> sight) -> bool {
         using namespace d2d::d2s;
         const auto* skill_row = game_data->skills.get(skill);
-        if (skill_row && !dead() && skill_row->srvdofunc == ServerDoFunction::kBreath && actor->pmode >= 0 && actor->swing_skill == skill
+        if (skill_row && !dead() && channelled(*skill_row) && actor->pmode >= 0 && actor->swing_skill == skill
             && actor->channel == skill && now_ms < actor->burning)
             return breath_again(*skill_row, target_x, target_y, now_ms);
         if (!skill_row || dead() || actor->pmode >= 0 || (!missile_skill(*skill_row) && !spot_skill(*skill_row))) return false;
@@ -524,10 +525,18 @@ auto Fight::cast_missile(int skill, float target_x, float target_y, std::uint32_
             && !leap_point_open(*game_data, *level, actor->player.x, actor->player.y, int(std::floor(target_x * 5)), int(std::floor(target_y * 5)),
                                 skill_row->in_town, &spawning))
             return false;
+        // Then its landing (FUN_005d9a10), held till it's down; none fails the start too, and the client says so (FUN_004c83c0).
+        if (skill_row->srvstfunc == d2d::rules::ServerStartFunction::kLeap && level && !in_town(level)) {
+            const auto spot = leap_spot(*skill_row, lvl, target_x, target_y);
+            if (!spot) { impossible(now_ms); return false; }
+            hold_landing(*spot);
+        }
         owe(*skill_row, lvl);
         // Inferno's start (srvstfunc 11 -> FUN_005c8e30) with state 0xc off: the state's list for 20 frames
         // and the skill entry's +0x18 at 0, so its first do makes no flame (breath_do).
         if (skill_row->srvdofunc == ServerDoFunction::kBreath) { actor->burning = now_ms + 20 * 40; actor->channel_armed = false; }
+        // Blade Fury's (srvstfunc 26 -> FUN_005d69d0): 21 frames, and its first do throws.
+        if (skill_row->srvdofunc == ServerDoFunction::kBladeFury) { actor->burning = now_ms + 21 * 40; actor->blade_wait = 0; }
         actor->swing_skill = skill;
         actor->cast_player = -1;
         actor->cast_x = target_x; actor->cast_y = target_y;
@@ -542,6 +551,18 @@ auto Fight::cast_missile(int skill, float target_x, float target_y, std::uint32_
         if (attack_sequence) start_sequence(now_ms);
         actor->pstruck = false;
         return true;
+    }
+
+auto Fight::leap_spot(const d2d::rules::Skill& skill, int lvl, float x, float y) -> std::optional<std::pair<int, int>> {
+        const int from_x = actor->player.x.subtile(), from_y = actor->player.y.subtile();
+        Crowd around;
+        crowd_around(around, actor->player.x, actor->player.y);
+        return d2d::rules::leap_landing(from_x, from_y, int(std::floor(x * 5)), int(std::floor(y * 5)), calc(skill, skill.aurarange, lvl),
+            [&](int at_x, int at_y) { return free_spot_near(*level, around, &actor->player, at_x, at_y, 2, 0x1c09); },
+            [&](int at_x, int at_y) {
+                return !d2d::rules::sight_blocked(from_x, from_y, 0, at_x, at_y, 0,
+                                                  [this](int wall_x, int wall_y) { return level->blocked((float(wall_x) + 0.5f) / 5, (float(wall_y) + 0.5f) / 5, 0x804); });
+            });
     }
 
 // A skill missile of row `mi` from (x, y) toward (x + dx, y + dy) for
@@ -798,14 +819,19 @@ auto Fight::fire(const d2d::rules::Skill& skill, std::uint32_t now_ms, const Cas
             // Do 10 (FUN_005db6d0; the client's own do 18, FUN_004f47b0): at its unit; with none, flags 0x420, its range the frames to the point
             // (flag 0x400, FUN_0056ee90: FUN_006417f0's subtile distance, at least 1, << 16 over velocity << 4),
             // and nothing to seek (do 7 steers only at a unit).
+            // Named at the cast, its unit is the target yet though it died before the do: the corpse is still a unit (FUN_00553540).
+            const int named = caster.target >= 0 && !monsters[std::size_t(caster.target)].gone ? caster.target : -1;
             int reach = range;
-            if (target < 0) {
+            const bool at_player = named < 0 && caster.target_player >= 0;
+            if (named < 0 && !at_player) {
                 const int velocity = d2d::rules::missile_velocity(missile_info.vel, missile_info.vel_lev, lvl);
                 const int apart = std::max(d2d::rules::ai_distance(int(std::floor(caster.to_x * 5)) - int(std::floor(caster.x * 5)), int(std::floor(caster.to_y * 5)) - int(std::floor(caster.y * 5))), 1);
                 if (velocity > 0) reach = std::max(int((std::int64_t(apart) << 16) / (std::int64_t(velocity) << 4)), 1);
             }
             auto& missile = send(dx, dy, reach);
-            missile.target = target; missile.ed_pct = calc1;
+            missile.target = named; missile.ed_pct = calc1;
+            if (at_player) missile.hunted = caster.target_player;
+            else if (named < 0) missile.guide = Missile::Guide::kToPoint;
         } else if (skill.srvdofunc == ServerDoFunction::kStrafe) {
             // St 8 (FUN_005dacd0): the clicked unit, else FUN_0056bd10's pick from -1 within aurarange; as many
             // arrows as monsters there, held between min(calc3, calc1) and calc1.
@@ -837,6 +863,7 @@ auto Fight::fire(const d2d::rules::Skill& skill, std::uint32_t now_ms, const Cas
             else {
                 actor->channel = skill.id;
                 if (skill.srvdofunc == ServerDoFunction::kBreath) breath_do(skill, now_ms);   // the action frame's do
+                else static_cast<void>(blade_do(skill, now_ms));                              // paid as the cast's (settle_cast)
             }
         } else if (skill.srvdofunc == ServerDoFunction::kBlessedHammer) {                      // Blessed Hammer (FUN_005d0040; the client's own do 35, FUN_004c95e0): path 14, a spiral out
             // Its path ignores the aim; a click on the caster aims one subtile on each axis (FUN_0059fa30's
@@ -938,7 +965,7 @@ auto Fight::fire(const d2d::rules::Skill& skill, std::uint32_t now_ms, const Cas
 // sHitPar2th; FUN_005aaa90), each burning Param3 + Param4 x (level - 1)
 // 256ths a frame (FUN_004cc7c0).
 // Also Strafe's queued arrows and Inferno's flames.
-// A guided one cast at nothing (do 10) flies to the point and ends there.
+// A guided one cast at nothing (do 10) flies to the point and looks for a unit there (guide_arrives).
 // The acting player's own shots this frame: Strafe's arrows due, a
 // channelled skill's (Inferno, Blade Fury).
 auto Fight::player_shots(std::uint32_t now_ms) -> void {
@@ -949,13 +976,10 @@ auto Fight::player_shots(std::uint32_t now_ms) -> void {
             const auto* skill = game_data->skills.get(actor->channel);
             if (!skill || (actor->pmode != kModeSC && !attack_mode(actor->pmode)) || actor->swing_skill != actor->channel) actor->channel = -1;   // Inferno's sequence plays as SQ (an attack mode)
             else {
-                const int lvl = skill_level ? skill_level(skill->id) : 1;
-                const auto& missile_info = *skill_missile(*skill);
-                if (skill->srvdofunc == ServerDoFunction::kBreath) {
-                    if (now_ms < actor->burning) breath_do(*skill, now_ms);   // the do FUN_00553c70 filed a tick on
-                    else actor->channel = -1;                  // the state's list is over: the rest of the sequence plays out
-                } else if (frame % 3 == 0)                     // Blade Fury (FUN_005d68a0): one per attack frame
-                    launch(missile_info, *skill, lvl, actor->player.x, actor->player.y, actor->cast_x - actor->player.x, actor->cast_y - actor->player.y, missile_info.range, now_ms);
+                if (now_ms >= actor->burning) actor->channel = -1;                          // the state's list is over: the rest of the sequence plays out
+                else if (skill->srvdofunc == ServerDoFunction::kBreath) breath_do(*skill, now_ms);   // the do FUN_00553c70 filed a tick on
+                else if (!can_pay(*skill)) actor->channel = -1;                              // no do, and none filed after it
+                else if (blade_do(*skill, now_ms)) pay(*skill, cast_level(skill->id));
             }
         }
     }
@@ -988,6 +1012,21 @@ auto Fight::breath_do(const d2d::rules::Skill& skill, std::uint32_t now_ms) -> v
         flame.anim_rate = missile_info.anim_len * 256 / frames;
     }
 
+// Blade Fury's do (srvdofunc 48, FUN_005d68a0): past the wait it throws a blade and waits prgcalc1 - 1 frames more (a
+// blade in five), costing its mana only then (usemanaondo); while the state is on the mode stands a tick on
+// (FUN_00553c70(1)), so it comes again next tick, as Inferno's.
+auto Fight::blade_do(const d2d::rules::Skill& skill, std::uint32_t now_ms) -> bool {
+        const int frame = int(now_ms / 40);
+        actor->last_frame = frame;
+        if (now_ms < actor->burning) { actor->player.mode_ms += 40; actor->pmode_until += 40; }
+        const int lvl = skill_level ? skill_level(skill.id) : 1, wait = calc(skill, skill.prgcalc[0], lvl);
+        if (wait < 2 || frame <= actor->blade_wait) return false;
+        const auto& missile_info = *skill_missile(skill);
+        launch(missile_info, skill, lvl, actor->player.x, actor->player.y, actor->cast_x - actor->player.x, actor->cast_y - actor->player.y, missile_info.range, now_ms);
+        actor->blade_wait = frame + wait - 1;
+        return true;
+    }
+
 // A held Inferno's next cast while its state is on (C->S 0x0c / 0x0f): from SQ the server's mode switch
 // takes it while a mode-end event is queued (FUN_0057edd0), as a channel always has one. Its start
 // (FUN_0056f640 -> srvstfunc 11 FUN_005c8fa0 -> FUN_005c8e30) finds the state's list: the list 6 frames
@@ -995,6 +1034,14 @@ auto Fight::breath_do(const d2d::rules::Skill& skill, std::uint32_t now_ms) -> v
 // 0x56f72b). A cast the ask refuses (no mana) sends nothing: the channel runs on till the list ends.
 auto Fight::breath_again(const d2d::rules::Skill& skill, float target_x, float target_y, std::uint32_t now_ms) -> bool {
         if (ask(skill.id, now_ms) != skill.id) return false;
+        if (skill.srvdofunc == ServerDoFunction::kBladeFury) {     // FUN_005d69d0: 7 frames on, its do at once when it's due
+            actor->cast_x = target_x; actor->cast_y = target_y;
+            turn_toward(target_x, target_y);
+            actor->burning = now_ms + 7 * 40;
+            actor->pstruck = true;
+            if (blade_do(skill, now_ms)) pay(skill, cast_level(skill.id));
+            return true;
+        }
         if (skill.clt_st_func == 15) inferno_client_start(skill, now_ms);   // the client's start: the list on, 7 frames
         actor->cast_x = target_x; actor->cast_y = target_y;
         turn_toward(target_x, target_y);
@@ -1042,6 +1089,26 @@ static void aim_way(Missile& missile) {
         const float speed = std::hypot(missile.velocity_x, missile.velocity_y), length = std::max(std::hypot(float(missile.way_x), float(missile.way_y)), 0.01f);
         missile.velocity_x = float(missile.way_x) / length * speed; missile.velocity_y = float(missile.way_y) / length * speed;
         missile.dir = missile_facing(missile.x, missile.y, missile.velocity_x, missile.velocity_y);
+    }
+
+// The point reached with no unit struck (FUN_005aa650 -> FUN_005aa5b0, the client's FUN_004ccbe0 -> FUN_004ccb50): of
+// the foes within Param2 of it the lowest id (FUN_0056bd10 from -1) becomes its target, else it flies on the way it was
+// sent; either with its whole Range again, once (FUN_005aa460, the client's FUN_004cca00).
+auto Fight::guide_arrives(Missile& missile, std::uint32_t now_ms) -> void {
+        const int at_x = int(std::floor(missile.x * 5)), at_y = int(std::floor(missile.y * 5));
+        std::vector<int> about;
+        for (std::size_t i = 0; i < monsters.size(); ++i)
+            if (monsters[i].targetable() && d2d::rules::area_reach(monsters[i].unit.x.subtile() - at_x, monsters[i].unit.y.subtile() - at_y, missile.info->param2)
+                && filter_takes(0xa783, monsters[i], actor->player.x, actor->player.y, monsters[i].align == 2)) about.push_back(int(i));
+        missile.target = pick_after(about, -1);
+        missile.guide = missile.target >= 0 ? Missile::Guide::kFound : Missile::Guide::kOnward;
+        missile.dies = now_ms + std::uint32_t(missile.info->range + missile.info->lev_range * (missile.level - 1)) * 40;
+        if (missile.target < 0) return;
+        const auto& found = monsters[std::size_t(missile.target)].unit;
+        const float speed = std::hypot(missile.velocity_x, missile.velocity_y), dx = found.x - missile.x, dy = found.y - missile.y, distance = std::max(std::hypot(dx, dy), 0.01f);
+        missile.velocity_x = dx / distance * speed; missile.velocity_y = dy / distance * speed;
+        missile.dir = missile_facing(missile.x, missile.y, dx, dy);
+        missile.retarget = std::pair{ found.x, found.y };
     }
 
 // FUN_005ae520 -> FUN_005ae1f0: update standing burners, including
@@ -1109,19 +1176,23 @@ auto Fight::missile_tick(std::uint32_t now_ms) -> void {
             // 7 (FUN_005ae780, Guided Arrow / Bone Spirit): rules::guided_frame, at its target's FUN_006416d0
             // distance (the missile's Size 1 halves to 0); when it ends, the server half goes and the drawn half flies on.
             if (missile_info.srv_do == 7) {
-                const Monster* target = missile.target >= 0 && std::size_t(missile.target) < monsters.size() ? &monsters[std::size_t(missile.target)] : nullptr;
-                const int size = target && target->type >= 0 ? game_data->monsters.types[std::size_t(target->type)].size : 0;
-                const int apart = target ? d2d::rules::unit_range(int(std::floor(target->unit.x * 5)) - int(std::floor(missile.x * 5)),
-                                                                  int(std::floor(target->unit.y * 5)) - int(std::floor(missile.y * 5)), 0, size) : 0;
+                const Monster* monster = missile.target >= 0 && std::size_t(missile.target) < monsters.size() ? &monsters[std::size_t(missile.target)] : nullptr;
+                const Hero* hunted = missile.hunted >= 0 ? hero_of(missile.hunted) : nullptr;
+                const UnitState* target = monster ? &monster->unit : hunted ? &hunted->player : nullptr;
+                const bool foe = monster ? monster->alive() : hunted && may_strike(*hunted);
+                const int size = hunted ? 2 : monster && monster->type >= 0 ? game_data->monsters.types[std::size_t(monster->type)].size : 0;
+                const int apart = target ? d2d::rules::unit_range(int(std::floor(target->x * 5)) - int(std::floor(missile.x * 5)),
+                                                                  int(std::floor(target->y * 5)) - int(std::floor(missile.y * 5)), 0, size) : 0;
                 // Made on frame N, game.exe first runs it on N + 1 with all its frames left; d2d's first run is at age 1.
                 const int frames_left = int(missile.dies - missile.born) / 40 - age + 1;
                 const bool owner_alive = missile.by_merc ? actor->merc && actor->merc->alive() : !dead();
-                const auto guided = d2d::rules::guided_frame(owner_alive, d2d::rules::level_ids::is_town(level->id), target && target->alive(), missile_info.param1, frames_left, apart);
+                const auto guided = d2d::rules::guided_frame(owner_alive, d2d::rules::level_ids::is_town(level->id), foe, missile_info.param1, frames_left, apart);
                 if (guided == d2d::rules::GuidedFrame::ends) { missile.visual_only = true; continue; }
+                if (missile.guide == Missile::Guide::kToPoint && now_ms + 40 >= missile.dies) { guide_arrives(missile, now_ms); continue; }
                 if (guided == d2d::rules::GuidedFrame::turns) {
-                    const float speed = std::hypot(missile.velocity_x, missile.velocity_y), dx = target->unit.x - missile.x, dy = target->unit.y - missile.y, distance = std::max(std::hypot(dx, dy), 0.01f);
+                    const float speed = std::hypot(missile.velocity_x, missile.velocity_y), dx = target->x - missile.x, dy = target->y - missile.y, distance = std::max(std::hypot(dx, dy), 0.01f);
                     missile.velocity_x = dx / distance * speed; missile.velocity_y = dy / distance * speed; missile.dir = missile_facing(missile.x, missile.y, dx, dy);
-                    missile.retarget = std::pair{ target->unit.x, target->unit.y };
+                    missile.retarget = std::pair{ target->x, target->y };
                 }
             }
             const auto sub = missile_info.sub.empty() ? game_data->missiles.end() : game_data->missiles.find(missile_info.sub);
@@ -1387,8 +1458,9 @@ auto Fight::skill_missile_hits(Missile& missile, std::size_t monster_index, std:
         // 30 (rabiesplague): owned by the unit it rides (FUN_005c7ce0), its record empty (no Skill, no damage
         // columns, SrcDamage 0: FUN_0064b860's plain branch), so its touch gives nothing.
         if (missile_info.srv_do == 30) return false;
-        // Hit function 10 (FUN_005aa650): a guided one passes by all but its target.
-        if (missile_info.hit_func == 10 && missile.target >= 0 && missile.target != int(monster_index) && monsters[std::size_t(missile.target)].alive()) return false;
+        // Hit function 10 (FUN_005aa650): a guided one passes by all but its target, dead or gone too.
+        if (missile_info.hit_func == 10 && (missile.guide == Missile::Guide::kToPoint || missile.hunted >= 0
+                                            || (missile.target >= 0 && missile.target != int(monster_index)))) return false;
         // 36 (FUN_005abf70: Fire Blast, Shock Web in the air), 14 / 22 / 29 /
         // 48 (Meteor, Fist of the Heavens, Frozen Orb, Molten Boulder rising)
         // pass over units and act where they come down.
@@ -1592,7 +1664,8 @@ auto Fight::player_missile_hits(Missile& missile, Hero& struck, std::uint32_t no
         }
         if (!missile.info || missile.info->srv_do == 5 || missile.info->srv_do == 30 || std::ranges::contains(kPasses, missile.info->hit_func) || vine_wilts(missile, now_ms)) return false;
         if (missile.info->hit_func == 7 && missile.info->hit_par2 != 0) return false;
-        if (missile.info->hit_func == 10 && missile.target >= 0 && std::size_t(missile.target) < monsters.size() && monsters[std::size_t(missile.target)].alive()) return false;
+        if (missile.info->hit_func == 10 && (missile.guide == Missile::Guide::kToPoint || missile.target >= 0
+                                             || (missile.hunted >= 0 && missile.hunted != struck.id))) return false;
         if (std::ranges::contains(*missile.struck, key)) return false;
         if (missile.info->hit_func == 21) {
             const auto* skill = game_data->skills.get(missile.skill);
