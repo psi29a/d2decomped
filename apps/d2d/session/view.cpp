@@ -308,7 +308,7 @@ void view_units(const Scene& scene, const View& view, float camera_x, float came
     for (const auto* pets : { &view.pets, &view.party_pets })
         for (const auto& pet : *pets) {
             // The cursor takes one for a hand whose skill does (FUN_00464ec0 TargetPet, FUN_00464f70 TargetAlly).
-            const bool taken = pet.mode != "DT" && (pets == &view.pets ? target_hands.pet : target_hands.ally && view.party >= 0);
+            const bool taken = pet.mode != "DT" && (pets == &view.pets ? target_hands.pet : target_hands.ally && std::ranges::contains(target_hands.party, pet.owner));
             const int index = int(&pet - pets->data());
             out.push_back({ pet.unit.x, pet.unit.y, &scene.npc_anim(pet.npc, pet.mode), pet.unit.dir, taken ? &pet.npc.name : nullptr, pet.unit.mode_ms,
                             !taken ? -3 : pets == &view.pets ? kOwnPetNpc - index : kPartyPetNpc - index });

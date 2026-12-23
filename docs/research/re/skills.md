@@ -655,8 +655,9 @@ flag 0x2000, set by what isn't traced.
   (FUN_00645ca0 finds the landing spot, held with bits 0x80 till it lands),
   flags 0x1080; no spot is FUN_0056e230's plain attack in reach (paid all
   the same: FUN_0056f640 pays any start that returned nonzero), else the
-  start fails. The client's twins FUN_004c8890, FUN_004c8d90 and (Leap)
-  FUN_004c83c0 ask the same first. Do 78 (FUN_005da7e0)
+  start fails. The client's FUN_004c8d90 (Leap Attack) and
+  FUN_004c83c0 (Leap) ask the same first; FUN_004c8890 takes the hold off
+  again, as it lands. Do 78 (FUN_005da7e0)
   per event, by flags: take off (0x100: FUN_005da120 / 005da490), land,
   strike (0x200: FUN_005da660: toht, **knockback** (flags | 8), flags 0x20,
   ED calc1 (ln34 + Leap's level × par8), the element; a stun on the target
@@ -3605,9 +3606,10 @@ No bug found in this batch; the oracles are the evidence (bugs.md unchanged).
 ### Skill HUD (SkillsBar / SkillsPal)
 
 The `.\\SKILLS\\SkillsBar.cpp` / `.\\SKILLS\\SkillsPal.cpp` asserts sit in
-the SERVER-side skill-use path (D2Game, 004c83c0..004c9b40), not the
-client HUD. They gate can-cast, pick a slot in world space, and emit the
-"cast this" command. Line numbers seen: Bar 0x1ba (FUN_004c83c0), 0x237
+the CLIENT's skill starts and dos (004c83c0..004c9b40: Barbarian,
+Paladin), not the HUD: FUN_004c83c0 and FUN_004c8d90 compare the unit
+with the client's own player (d2d_client_player). An earlier reading
+here called them the server's. Line numbers seen: Bar 0x1ba (FUN_004c83c0), 0x237
 (FUN_004c85b0), 0x3a2 (FUN_004c8d90), 0x469 / 0x499 / 0x49f (FUN_004c9120);
 Pal 0x176 / 0x1ca (FUN_004c9b40). None of them draws icons.
 

@@ -183,6 +183,11 @@ struct Fight {
         // Leap in flight (do 77): from, to, its start and landing, its skill and level.
         struct Leap { float from_x = 0, from_y = 0, to_x = 0, to_y = 0; std::uint32_t start = 0, lands = 0; int skill = -1, level = 1; };
         std::optional<Leap> leap;
+        // Leap Attack ends where it is: its flight, the rest of its sequence, its landing's hold.
+        void stop_leap() {
+            if (landing_held && !leap) { smove = {}; seq = {}; seq_loop = false; pmode = -1; attack_mon = attack_player = -1; }
+            landing_held = false;
+        }
         UnitState landing_mark;                // Leap's and Leap Attack's landing, no other unit's while `landing_held`
         bool landing_held = false;             // from the start (FUN_005d9d50, FUN_005da540) till it lands (FUN_005da120)
         bool  pstruck = false;                 // this swing's hit is resolved
@@ -1163,6 +1168,7 @@ struct Fight {
     // Blade Sentinel's do 44: its bladecreeper on the caster (at `from`, of level `caster_level`), its line to the point.
     void blade_sentinel(const d2d::rules::Skill& skill, int lvl, float from_x, float from_y, float to_x, float to_y, int caster_level, std::uint32_t now_ms);
     void pet_blade(Pet& pet, std::uint32_t now_ms);   // its think's blade, riding it (do 20)
+    static void add_pet_fire(Pet& pet, d2d::rules::Blow& blow, int resistance);
     [[nodiscard]] static std::pair<int, int> pet_fire(const Pet& pet);   // its blows' fire: the Fire Golem's own, Enchant's
     [[nodiscard]] static int pet_buff_stat(const Pet& pet, int stat) { const auto found = pet.buff_stats.find(stat); return found == pet.buff_stats.end() ? 0 : found->second; }
     // Its IAS, FCR, FHR and stats 68 / 69 on its monster: as made, then its buffs' (its mode rates read them).

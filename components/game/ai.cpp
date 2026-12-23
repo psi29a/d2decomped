@@ -1122,6 +1122,12 @@ bool castable(const d2d::rules::Skill& skill) {
                                                                           kBaalColdMissiles, kBaalTentacle, kBaalCorpseExplode, kImpInferno, kImpTeleport, kImpFireMissile,
                                                                           kCryHelp, kOverseerWhip, kImpregnate, kSiegeBeastStomp, kWarCry, kCorpseExplosion, kMinionSpawner }, skill.srvdofunc);
 }
+
+// Whole-point fire on every hit (stats 48 / 49, Enchant's), in the first element this swing doesn't roll.
+static void add_fire(d2d::rules::MonStats& stats, std::pair<int, int> fire) {
+    const auto spare = std::ranges::find_if(stats.elements, [](const auto& element) { return element.type < 0 || element.mode != "A1"; });
+    if (spare != stats.elements.end()) *spare = { d2d::rules::el_type_of_skill(0), 100, fire.first, std::max(fire.second, fire.first), 0, "A1" };
+}
 }  // namespace
 
 // A monster's skill strike (Whirlwind's do 76, Leap Attack's FUN_005da660):
@@ -3531,7 +3537,8 @@ bool monster_update(const GameData& game_data, const Level& level, Monster& mons
                             if (element.type < 0) { element = { d2d::rules::el_type_of_skill(added.etype), 100, added.elo >> 8, added.ehi >> 8, added.elen, "A1" }; break; }
                 }
                 for (int* damage : { &stats.a1_min, &stats.a1_max }) *damage = std::max(*damage * (100 + monster.dmg_pct + monster.aura_dmg) / 100, 0);
-                stats.to_hit += stats.to_hit * monster.aura_th / 100;
+                stats.to_hit += stats.to_hit * (monster.aura_th + monster.given_to_hit) / 100;
+                if (monster.given_fire.second > 0) add_fire(stats, monster.given_fire);
                 const bool charge = struck_with && struck_with->srvdofunc == d2d::rules::ServerDoFunction::kCharge;
                 stats.mana_burn_min = monster.mana_lo; stats.mana_burn_max = monster.mana_hi;
                 const auto taken = d2d::rules::monster_blow(foe.fighter, foe.level, foe.motion(), stats, false, monster.seed, false, charge, false, foe.seed);

@@ -224,7 +224,7 @@ inline std::vector<std::string_view> player_states(const Scene& scene, const Vie
 }
 constexpr std::uint32_t kPortalOpenMs = 15 * 40 * 256 / 200;
 // Whether either hand's skill takes a pet of ours / of our party (Skills.txt TargetPet, TargetAlly).
-struct TargetHands { bool pet = false, ally = false; };
+struct TargetHands { bool pet = false, ally = false; std::vector<std::uint32_t> party{}; };   // party: whose pets `ally` takes
 void view_units(const Scene& scene, const View& view, float camera_x, float camera_y, const std::string* merc_label, std::vector<Unit>& out,
                 std::span<const View::Shot> effects = {}, std::uint32_t now_ms = 0, const std::string* corpse_name = nullptr, int cls = 0,
                 StateClock* clk = nullptr, const TargetHands& target_hands = {});
@@ -889,6 +889,7 @@ struct ClientSession {
 
     // The monster / ground item under the cursor (hovered_npc -10 - i / -1000 - i), or -1.
     [[nodiscard]] int hovered_monster() const;
+    [[nodiscard]] bool in_our_party(std::uint32_t player_id) const;
     [[nodiscard]] std::optional<std::pair<int, int>> hovered_ally(int skill) const;
     [[nodiscard]] int shift_pick(int skill) const;   // a shift-click's SearchEnemyXY monster (FUN_00467660), or -1
     // A SearchEnemyNear skill's unit nearest the click (FUN_00467490): false for another skill, else

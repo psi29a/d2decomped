@@ -1501,7 +1501,7 @@ auto Fight::strike(std::uint32_t now_ms) -> void {
             }
             return;
         }
-        if (actor->pstruck || (actor->attack_mon < 0 && !actor->direct_swing)
+        if (actor->pstruck || (actor->attack_mon < 0 && actor->attack_player < 0 && !actor->direct_swing)
             || now_ms < actor->player.mode_ms + action_at()) return;
         actor->pstruck = true;
         do_sounds(now_ms);

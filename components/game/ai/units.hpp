@@ -309,6 +309,8 @@ struct Monster {
     std::uint8_t looks = 0;                      // its thinks' states: 0x5a "blue" (bit 1), 0x5b "red" (bit 2)
     d2d::rules::OneShots one_shots;              // its one-shot overlays: its thinks' (FUN_00621e40), its casts'
     std::uint32_t aura_next = 0;
+    int given_to_hit = 0;                      // a revived pet's from a state on it (Enchant): item_tohit_percent, and the fire its blows add
+    std::pair<int, int> given_fire{};
     int aura_dmg = 0, aura_th = 0, aura_rate = 0;   // a boss's aura over it: damagepercent, item_tohit_percent, attackrate (Fanaticism)
     // Skills' states on it (their auratargetstate): one curse state at a time
     // (Amplify Damage .. Lower Resist, Confuse, Attract, Battle Cry, Taunt,

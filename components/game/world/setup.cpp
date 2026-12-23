@@ -224,7 +224,7 @@ auto World::leash(std::span<const std::pair<float, float>> before) -> void {
             auto& unit = players[slot]->player;
             std::tie(unit.x, unit.y) = before[slot];
             unit.walking = false; unit.path.clear();
-            players[slot]->landing_held = false;
+            players[slot]->stop_leap();
             players[slot]->leap.reset();                  // a leap or a knockback cut off where it was
             unit.jump = {};
             players[slot]->knock.reset();
