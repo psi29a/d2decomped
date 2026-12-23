@@ -381,6 +381,12 @@ storm_message	0x18	u32	handled	record +0x18: the first out value of FUN_00420b00
 storm_message	0x1c	u32	result	record +0x1c: the second out value of FUN_00420b00, which the window procedure returns; the D2Win handlers store 0 here	docs/research/re/d2win-messages.md:33
 textbox	0x00	u32	type	control type; 4 is a frontend text box	docs/research/re/frontend-textbox-line-count-minus1.md:8
 textbox	0x48	ptr	first_line	first line node in the text box	docs/research/re/frontend-textbox-line-count-minus1.md:8
+textbox	0x64	u32	max_cols	column count checked by FUN_004fbc80 (valid columns 0..max_cols-1)	docs/research/re/frontend-text-box.md:67
+textbox	0x68	u32	column_0	first per-column value written by FUN_004fbc80	docs/research/re/frontend-text-box.md:68
+textbox	0x6c	u32	column_1	second per-column value written by FUN_004fbc80	docs/research/re/frontend-text-box.md:68
+textbox	0x70	u32	column_2	third per-column value written by FUN_004fbc80	docs/research/re/frontend-text-box.md:68
+textbox	0x74	u32	column_3	fourth per-column value written by FUN_004fbc80	docs/research/re/frontend-text-box.md:68
+textbox	0x78	u32	column_4	fifth per-column value written by FUN_004fbc80	docs/research/re/frontend-text-box.md:68
 textbox_line	0x1c	ptr	next	next line node	docs/research/re/frontend-textbox-line-count-minus1.md:8
 ts_link	0x00	ptr	next	next link in a TSLink ring	docs/research/re/sgamedata-list-new-node-a.md:9
 ts_link	0x04	ptr	prev	previous link in a TSLink ring	docs/research/re/sgamedata-list-new-node-a.md:9
