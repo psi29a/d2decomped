@@ -43,6 +43,7 @@ damage	0x30	i32	cold_len	cold chill length in frames (FUN_0056e0c0)	tools/emu/re
 damage	0x48	i32	absorbed	gear absorb heal total, in 256ths (FUN_0057bf10)	tools/emu/death_blast_thorns.py:14
 damage	0x4c	i32	total	the record's total after the absorb and the reduction, in 256ths	docs/research/re/combat.md:274
 data_tables	0xc4	u32	state_count	number of States.txt rows	docs/research/re/monster-ai.md:1263
+data_tables	0x148	ptr	state_bitset	the States.txt state bitset pointer tested by FUN_0063a710	docs/research/re/state-mask-148-test.md:9
 data_tables	0xa78	ptr	monstats	MonStats.txt table pointer, stride 0x1a8	tools/emu/enemy_aura_pulse.py:14
 data_tables	0xa80	u32	spawn_class_count	bound for the AI spawner's class selection	docs/research/re/ai-control.md:41
 data_tables	0xa90	ptr	monstats2	MonStats2.txt table pointer, stride 0x134	tools/emu/act5_search_filters.py:1
@@ -112,6 +113,12 @@ game	0xd0	u32	seed	the game seed: one step per unit made (FUN_00552df0)	docs/res
 game	0x10f4	ptr	quest_state	the quest state: record list head at +0, started flag at +8, buffer at +0xc (FUN_00543640)	docs/research/re/quests.md:173
 game	0x10f8	u32	unit_lists	10 list heads of {unit, ?, next +8, prev +0xc} nodes	docs/research/re/monster-ai.md:57
 game	0x1120	ptr	player_buckets	the game's player table: 128 bucket heads, chained by unit +0xe4 (FUN_005537d0)	docs/research/re/quests.md:309
+gif_lzw_state	0x00	u32	cur_bits	current code bit width, reset from +0x08	docs/research/re/gif-lzw-table-clear.md:9
+gif_lzw_state	0x04	u32	max_code	maximum code (1 << bits) - 1	docs/research/re/gif-lzw-table-clear.md:9
+gif_lzw_state	0x08	u32	bits	initial code bit width	docs/research/re/gif-lzw-table-clear.md:9
+gif_lzw_state	0x1c	u32	clear_code	clear code stored by the fixture and used for next_free	docs/research/re/gif-lzw-table-clear.md:9
+gif_lzw_state	0x24	u32	next_free	next free table code, set to clear_code + 2	docs/research/re/gif-lzw-table-clear.md:9
+gif_lzw_state	0x28	ptr	table	table base zeroed by the routine	docs/research/re/gif-lzw-table-clear.md:9
 grid	0x00	u32	x	the room's first subtile column, as FUN_0061a010 returns the grid	tools/emu/sk_tele_spot.py:64
 grid	0x04	u32	y	its first subtile row	tools/emu/sk_tele_spot.py:64
 grid	0x08	u32	w	its width in subtiles	tools/emu/sk_tele_spot.py:64
@@ -237,6 +244,7 @@ preset_block	0x38	u16	flags	the flag word the entry clears, then sets from the r
 preset_unit	0x0c	ptr	next	the next preset unit of the room's chain	docs/research/re/act1-end.md:862
 preset_unit	0x14	u32	kind	a preset unit whose kind is 5 ends the walk	tools/emu/level_pair_link.py:26
 quest_buffer	0x00	ptr	words	player quest flags, one 16-bit word per quest (0x59d4f0)	tools/emu/duriel_prison.py:60
+quest_data	0x0b	u8	q14_stairs_open	Act 2 Q14 tomb stairs gate byte; non-zero permits the warp	docs/research/re/q14-operate-stairs-to-tombs.md:9
 quest_data	0x30	u32	statue_mode_0	Talic statue animation mode	docs/research/re/a5q5-set-statue-anim-mode.md:9
 quest_data	0x34	u32	statue_mode_1	Korlic statue animation mode	docs/research/re/a5q5-set-statue-anim-mode.md:9
 quest_data	0x38	u32	statue_mode_2	Madawc statue animation mode	docs/research/re/a5q5-set-statue-anim-mode.md:9
@@ -245,6 +253,11 @@ quest_data	0x50	u8	inifuss_respawn	flag forcing the Inifuss tree mode to 1	docs/
 quest_data	0x58	u32	inifuss_mode	stored animation mode for the Inifuss tree	docs/research/re/a1q4-inifuss-tree-init.md:9
 quest_data	0xa4	u8	drehya_spawn_flag	Drehya start spawn flag checked by the InitFn	docs/research/re/a5q3-drehya-start-init.md:9
 quest_data	0xf8	u32	drehya_obj_id	recorded Drehya object id	docs/research/re/a5q3-drehya-start-init.md:9
+quest_data_act5	0x14	u32	statue_guid_0	Ancient statue slot 0 GUID	docs/research/re/quest-a5-ancient-statue2-init.md:9
+quest_data_act5	0x18	u32	statue_guid_1	Ancient statue slot 1 GUID	docs/research/re/quest-a5-ancient-statue3-init.md:9
+quest_data_act5	0x1c	u32	statue_guid_2	Ancient statue slot 2 GUID	docs/research/re/quest-a5-ancient-statue1-init.md:9
+quest_data_act5	0x4c	u32	altar_mode	altar mode applied by FUN_00624690	docs/research/re/objects-init-fn72-ancients-altar.md:9
+quest_data_act5	0x50	u32	altar_guid	recorded altar object GUID, or 0xffffffff	docs/research/re/objects-init-fn72-ancients-altar.md:9
 quest_event	0x00	ptr	game	game supplied to the quest callback (FUN_0059d050)	tools/emu/duriel_prison.py:77
 quest_event	0x08	ptr	npc	NPC unit pointer in the quest event context	docs/research/re/q39-act3-intro-npc-activate.md:9
 quest_event	0x0c	ptr	player	joining player (0x59d4f0)	tools/emu/duriel_prison.py:60
@@ -259,8 +272,15 @@ quest_record	0xf4	ptr	next	next record (FUN_00543640)	tools/emu/council_rounds.p
 quest_state	0x00	ptr	records	first quest record; records chain by +0xf4 (FUN_00543640)	tools/emu/council_rounds.py:26
 quest_state	0x08	u32	started	started flag, set by the first player's join (FUN_00546270)	docs/research/re/quests.md:173
 quest_state	0x0c	ptr	buffer	buffer freed by FUN_00543800	docs/research/re/quests.md:597
+room	0x0c	u16	counter_0	depth-0 reference counter	docs/research/re/drlg.md:1547
+room	0x0e	u16	counter_1	depth-1 reference counter	docs/research/re/drlg.md:1547
+room	0x10	u16	counter_2	depth-2 reference counter	docs/research/re/drlg.md:1547
+room	0x12	u16	counter_3	depth-3 reference counter	docs/research/re/drlg.md:1547
+room	0x14	u16	counter_4	depth-4 reference counter	docs/research/re/drlg.md:1547
 room	0x24	ptr	next	the next room of the level's room chain	docs/research/re/drlg-barracks.md:9
 room	0x28	u32	mask	the bit 1 << (index + 4) that marks the room chosen for a level	tools/emu/level_pair_link.py:23
+room	0x44	u8	status	the shallowest depth holding the room, 4 none	docs/research/re/drlg.md:1545
+room	0x48	u32	type	room type; 2 marks a preset room	docs/research/re/room-depth3-load.md:10
 room	0x4c	u32	x	the room's first subtile column	docs/research/re/act1-end.md:737
 room	0x50	u32	y	its first subtile row	docs/research/re/act1-end.md:737
 room	0x54	u32	w	its width in subtiles	docs/research/re/act1-end.md:737
@@ -331,6 +351,12 @@ skill_entry	0x28	u32	level	the stored base level (FUN_006442a0, FUN_00647540)	to
 skill_entry	0x30	u32	quantity	a scroll or tome's count (FUN_00647640: usable above 0)	tools/emu/skill_status.py:119
 skill_entry	0x34	i32	item	the charged item's id, -1 for the character's own skill	tools/emu/skill_status.py:120
 skill_entry	0x38	u32	charges	an item entry's charges (FUN_00647540: usable above 0)	tools/emu/skill_status.py:121
+slog_record	0x04	u32	init_flag	dword set to 1 by slog_record_init	docs/research/re/source-slog-record.md:26
+slog_record	0x08	ptr	file_handle	Win32 file handle flushed and closed by the SLog routines	docs/research/re/slog-close.md:9
+slog_record	0x0c	u32	total_len	buffered total length	docs/research/re/slog-record-flush.md:9
+slog_record	0x10	u32	committed_len	committed length	docs/research/re/slog-record-flush.md:9
+sparse_fields_808	0x00	ptr	vtable	vtable pointer installed as 0x006ff984	docs/research/re/sparse-fields-808-scalar-dtor.md:9
+sparse_fields_808	0x04	ptr	member	member buffer passed to free and cleared	docs/research/re/sparse-fields-808-scalar-dtor.md:9
 stat_list	0x10	u32	flags	bit 31: the list's queued-delta path reads it	docs/research/re/stats.md:20
 static_light	0x00	u32	unit_type	unit type or 6 for none	docs/research/re/lighting.md:417
 static_light	0x04	u32	unit_id	unit id	docs/research/re/lighting.md:417
@@ -366,6 +392,11 @@ storm_message	0x18	u32	handled	record +0x18: the first out value of FUN_00420b00
 storm_message	0x1c	u32	result	record +0x1c: the second out value of FUN_00420b00, which the window procedure returns; the D2Win handlers store 0 here	docs/research/re/d2win-messages.md:33
 ts_link	0x00	ptr	next	next link in a TSLink ring	docs/research/re/sgamedata-list-new-node-a.md:9
 ts_link	0x04	ptr	prev	previous link in a TSLink ring	docs/research/re/sgamedata-list-new-node-a.md:9
+ts_list	0x00	u32	link_offset	offset from a node base to its TSLink link	docs/research/re/tslist-node-next-or-head.md:9
+ts_list	0x04	ptr	head_prev	head link previous field	docs/research/re/storm-file.md:70
+ts_list	0x08	ptr	head_next	head link next item	docs/research/re/tslist-node-next-or-head.md:16
+tslist_link	0x00	ptr	prev	previous link of a TSList node	docs/research/re/storm-file.md:70
+tslist_link	0x04	ptr	next	next item link of a TSList node	docs/research/re/tslist-node-next-or-head.md:9
 unit	0x00	u32	type	0 player, 1 monster, 2 object, 3 missile, 4 item, 5 warp	components/rules/world/object_ids.hpp:10
 unit	0x04	u32	class	its row: MonStats, objects.txt, Missiles, ...	tools/emu/life_apply.py:50
 unit	0x0c	u32	id	unit ID used in a minion list	docs/research/re/ai-control.md:81
@@ -402,6 +433,9 @@ unit	0xd0	u32	unit_list	which of game +0x10f8's lists holds it, 0xb none	docs/re
 unit	0xd4	u32	operate_time	an object's last change, ms	components/rules/world/shrines.hpp:157
 unit	0xe4	ptr	player_next	next player in the bucket chain (FUN_005537d0)	tools/emu/council_rounds.py:37
 unit	0xe8	ptr	room_next	next unit in the room's unit list (FUN_0056b7e0)	tools/emu/thunder_storm.py:16
+unit_event_node	0x20	ptr	prev	previous event node link	docs/research/re/event-node-release.md:20
+unit_event_node	0x24	ptr	next	next node in the unit event chain	docs/research/re/unit-event-list-drop-by-type-and-arg.md:10
+unit_event_node	0x2c	u32	match_arg	argument matched against match_2c	docs/research/re/unit-event-list-drop-by-type-and-arg.md:10
 vulture_search_ctx	0x00	ptr	best_unit	closest matching living weak unit (FUN_005f30f0)	tools/emu/vulture_vilemother_search.py:1
 vulture_search_ctx	0x04	u32	best_dist_sq	squared distance bound (initial 0x79) updated on match	tools/emu/vulture_vilemother_search.py:1
 vulture_search_ctx	0x08	u32	life_pct	aip3 threshold percentage compared against (max_256 / 100) * aip3	tools/emu/vulture_vilemother_search.py:1
