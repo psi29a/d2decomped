@@ -115,6 +115,11 @@ auto Fight::cast_level(int skill) const -> int {
         return skill_level ? skill_level(skill) : 0;
     }
 
+auto Fight::can_pay(const d2d::rules::Skill& skill) const -> bool {
+        if (from_charges(skill.id)) return charge_live();
+        return actor->character.stats.values[blood_mana() ? d2d::d2s::kLife : d2d::d2s::kMana] >= cost_of(skill, cast_level(skill.id));
+    }
+
 auto Fight::cost_of(const d2d::rules::Skill& skill, int lvl) const -> int { return from_charges(skill.id) ? 0 : d2d::rules::mana_formula(skill, lvl); }
 
 // Whether the player's skill can go now (FUN_00647960), game.exe's status: 0, or the first
@@ -248,14 +253,14 @@ auto Fight::blood_pay(std::int64_t cost) -> bool {
 // A skill with no start function pays in its do, on the cast mode's action frame (FUN_0056f7f0 ->
 // FUN_0056bfe0): a cast cut off before it costs nothing, and short of the mana by then it pays nothing
 // (mana_paid) and stands. A start function pays at the command unless the row has UseManaOnDo
-// (FUN_0056f640, 0x56f78c; V read): Plague Javelin and Blade Fury have both and pay in the do, not
-// modelled here. cast_summon and start_swing still pay at the command through pay(); in game.exe
+// (FUN_0056f640, 0x56f78c; V read): Plague Javelin and Blade Fury have both and pay in the do.
+// cast_summon and start_swing still pay at the command through pay(); in game.exe
 // their srvstfunc-none rows (summons, Smite, Frenzy, Double Swing, Hunger) also pay in the do
 // (0x56f773, 0x56fa57; V read): not moved, not claimed.
 // A get-hit start clears the queued event (FUN_0057fe30 -> FUN_00553990 -> FUN_00540e60 at
 // 0x57fe78; V read), so a cut cast pays nothing; the oracle models that, it does not run it.
 auto Fight::owe(const d2d::rules::Skill& skill, int lvl) -> void {
-        if (skill.srvstfunc == ServerStartFunction::kNone) actor->owed = { skill.id, lvl };
+        if (skill.srvstfunc == ServerStartFunction::kNone || skill.use_mana_on_do) actor->owed = { skill.id, lvl };
         else pay(skill, lvl);
     }
 
@@ -272,13 +277,15 @@ auto Fight::settle_cast() -> void {
 
 // Its row has no auraevent and no passivestat, so the aura events
 // (+0x84) and the passive part (FUN_005c6dc0) add nothing (skills.md).
-auto Fight::cast(int skill, std::uint32_t now_ms, std::optional<std::pair<float, float>> point) -> bool {
+auto Fight::cast(int skill, std::uint32_t now_ms, std::optional<std::pair<float, float>> point, int unit, int unit_type) -> bool {
         const auto* skill_row = game_data->skills.get(skill);
         if (!skill_row || dead() || actor->pmode >= 0 || !self_cast(*skill_row)) return false;
         if (ask(skill, now_ms) != skill) return false;
         // Armageddon's line runs from the point the command names (the path's, FUN_0056d2c0).
         const auto [at_x, at_y] = point.value_or(std::pair{ actor->player.x, actor->player.y });
         if (!start_sight_open(*skill_row, at_x, at_y)) return false;
+        if (skill_row->srvdofunc == ServerDoFunction::kUnsummon && (unit_type != 1 || !unsummonable(unit))) return false;
+        actor->cast_unit = unit; actor->cast_unit_type = unit_type;
         // Thunder Storm's start (srvstfunc 13, FUN_005c91c0): the skill record's +0x18 (the last struck unit's id,
         // storm_last) back to -1 and its +0x1c to 1, which makes the cast's do (FUN_005ca4d0) put the state on, the
         // periodic runs having +0x1c 0 strike instead. So a fresh cast starts the bolts' ring over (rules::ring_pick).
@@ -434,9 +441,11 @@ auto Fight::crowd(Crowd& crowd_out) -> void {
             if (monster.targetable() && std::abs(monster.unit.x - actor->player.x) < 12 && std::abs(monster.unit.y - actor->player.y) < 12) {
                 crowd_out.units.push_back(&monster.unit);
                 crowd_out.held.emplace_back(&monster.landing_mark, &monster.leaping);   // its landing while it leaps (FUN_005d9d50), one taken this frame too
+                crowd_out.held.emplace_back(&monster.landing_mark, &monster.nesting);
             }
         for (auto& pet : actor->pets)                                 // pets stand in the way too (Bone Wall)
             if (pet.monster.alive() && pet.where == level) crowd_out.units.push_back(&pet.monster.unit);
+        for (auto* hero : heroes) crowd_out.held.emplace_back(&hero->landing_mark, &hero->landing_held);
     }
 
 // The same about (x, y): the monsters within 12 of it and every hero's pets on the level (FUN_0064d870's
@@ -446,10 +455,13 @@ auto Fight::crowd_around(Crowd& crowd_out, float x, float y) -> void {
             if (monster.targetable() && std::abs(monster.unit.x - x) < 12 && std::abs(monster.unit.y - y) < 12) {
                 crowd_out.units.push_back(&monster.unit);
                 crowd_out.held.emplace_back(&monster.landing_mark, &monster.leaping);   // its landing while it leaps (FUN_005d9d50), one taken this frame too
+                crowd_out.held.emplace_back(&monster.landing_mark, &monster.nesting);
             }
-        for (auto* hero : heroes)
+        for (auto* hero : heroes) {
+            crowd_out.held.emplace_back(&hero->landing_mark, &hero->landing_held);
             for (auto& pet : hero->pets)
                 if (pet.monster.alive() && pet.where == level) crowd_out.units.push_back(&pet.monster.unit);
+        }
     }
 
 auto Fight::player_foe(std::uint32_t now_ms) -> Foe {
@@ -1206,6 +1218,7 @@ auto Fight::cancel_swing() -> void {
         actor->seq = {};
         actor->seq_loop = false;
         actor->smove = {};
+        actor->landing_held = false;
         actor->charge_next_do = 0;
         actor->item_charge = {};
     }
@@ -1458,6 +1471,7 @@ auto Fight::hurt_side(std::span<Foe> side, std::uint32_t now_ms) -> void {
                 }
                 if (actor->character.character_class == 4) cues.cue_on(unit_key(kSoundOnPlayer, actor->id), "barbarian_leap_land", now_ms, actor->player.x, actor->player.y);
                 actor->leap.reset();
+                actor->landing_held = false;
                 actor->player.jump = {};                                   // down (FUN_004c8970 puts its height at 0)
             }
         }

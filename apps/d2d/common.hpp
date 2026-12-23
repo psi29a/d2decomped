@@ -80,6 +80,7 @@ struct WarpLabel {
 };
 // The cursor's unit as the next frame finds it again: a monster (npc -10 - i), ground item (-1000 - i) or other
 // player (-4000 - i) by its unit id, as that npc number is its place in this frame's list; the rest by npc number.
+inline constexpr int kOwnPetNpc = -5000, kPartyPetNpc = -6000;   // View::pets, View::party_pets
 struct CursorPick {
     int band = 0;
     std::uint32_t id = 0;
@@ -88,7 +89,8 @@ struct CursorPick {
 inline CursorPick cursor_pick(int npc, std::uint32_t id) {
     if (npc <= -10 && npc > -1000) return { -10, id };
     if (npc <= -1000 && npc > -2000) return { -1000, id };
-    if (npc <= -4000 && npc > -5000) return { -4000, id };
+    if (npc <= -4000 && npc > kOwnPetNpc) return { -4000, id };
+    if (npc <= kOwnPetNpc) return { kOwnPetNpc, id };
     return { npc, 0 };
 }
 struct Drawn {
