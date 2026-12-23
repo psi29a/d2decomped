@@ -472,6 +472,7 @@ struct GameData : ScreenLayouts {
                          std::array<int, 5> emin_lev{}, emax_lev{}; std::array<int, 3> elen_lev{};
                          std::array<int, 5> min_lev{}, max_lev{};   // MinLevDam1..5 / MaxLevDam1..5: the physical part's level brackets (FUN_00644b70 via FUN_0064af20 / FUN_0064aff0)
                          std::string dmg_sym_text; d2d::rules::Calc dmg_sym;     // DmgSymPerCalc (+0xe0), compiled with the skills
+                         bool apply_mastery = false;             // ApplyMastery (+5 bit 0): the owner's element mastery on its own element (Fight::row_damage)
                          std::string edmg_sym_text; d2d::rules::Calc edmg_sym;   // EDmgSymPerCalc (+0x118), compiled with the skills
                          std::string hit_calc_text; d2d::rules::Calc hit_calc;   // SHitCalc1 (+0x88): Immolation Arrow's fire length
                          std::string srv_calc_text; d2d::rules::Calc srv_calc;   // SrvCalc1 (+0x80): do 2's, over 0 its trail loops (FUN_005ae400)

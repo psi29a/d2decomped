@@ -471,6 +471,7 @@ void load_monsters(GameData& game_data, const d2d::mpq::Stack& mpqs) {
         static constexpr std::array<std::string_view, 13> kElemCodes = { "", "fire", "ltng", "mag", "cold", "pois", "life", "mana", "stam", "stun", "rand", "burn", "frze" };
         if (const auto code = std::ranges::find(kElemCodes, missiles_table.get(row_index, "EType")); code != kElemCodes.end()) missile_info.elem_code = int(code - kElemCodes.begin());
         missile_info.emin = number("EMin"); missile_info.emax = number("Emax"); missile_info.hitshift = number("HitShift"); missile_info.hit_class = number("HitClass");
+        missile_info.apply_mastery = number("ApplyMastery") != 0;
         for (auto [column, into] : { std::pair{ "TravelSound", &missile_info.travel_sound }, std::pair{ "HitSound", &missile_info.hit_sound },
                                     std::pair{ "ProgSound", &missile_info.prog_sound } })
             if (const auto found = game_data.sound_index.find(std::string(missiles_table.get(row_index, column))); found != game_data.sound_index.end()) *into = found->second;
@@ -703,6 +704,7 @@ void load_skills(GameData& game_data, const d2d::mpq::Stack& mpqs) {
         skill_row.st_success_only = text("stsuccessonly") == "1";   // FUN_004c6140: a failed cltstfunc mutes the start
         skill_row.hit_class = number("HitClass"); skill_row.hitshift = number("HitShift"); skill_row.srcdam = text("SrcDam").empty() ? 128 : number("SrcDam"); skill_row.srcdam_raw = number("SrcDam");
         skill_row.weapsel = number("weapsel");
+        skill_row.kick = text("Kick") == "1";
         skill_row.lob = number("lob") != 0; skill_row.decquant = number("decquant") != 0; skill_row.noammo = number("noammo") != 0; skill_row.srvmissile = text("srvmissile"); skill_row.srvmissilea = text("srvmissilea"); skill_row.perdelay = number("perdelay"); skill_row.perdelay_calc = calc("perdelay");
         skill_row.summon = text("summon"); skill_row.summode = text("summode"); skill_row.pettype = text("pettype"); skill_row.petmax = calc("petmax"); skill_row.sumumod = number("sumumod"); skill_row.target_ally = text("TargetAlly") == "1"; skill_row.target_corpse = text("TargetCorpse") == "1"; skill_row.target_pet = text("TargetPet") == "1"; skill_row.use_mana_on_do = text("usemanaondo") == "1"; skill_row.select_proc = number("SelectProc"); skill_row.targetable_only = text("TargetableOnly") == "1"; skill_row.search_enemy_xy = text("SearchEnemyXY") == "1"; skill_row.search_enemy_near = text("SearchEnemyNear") == "1"; skill_row.search_open_xy = text("SearchOpenXY") == "1";
         for (int i = 0; i < 5; ++i) {

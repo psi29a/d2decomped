@@ -322,6 +322,7 @@ struct Skill {
     Calc tohit_calc;
     std::array<Calc, 4> calc;              // calc1..4
     std::array<int, 8> par{};              // Param1..8 (0x4c9460 reads the first)
+    bool kick = false;                     // Kick (+5 bit 1): its own damage is the kicker's strength and dexterity (skill_phys)
     int hitshift = 8, srcdam = 128;
     int hit_class = 0;                     // HitClass (+0x134): OR-ed into the hit's (its element's impact layer)
     // Its sounds (Sounds.txt rows, 0 none; docs/research/re/unit-sounds.md): stsound (+0xfc),
@@ -497,6 +498,7 @@ struct CalcEnv {
     std::function<int(int stat)> base_stat;
     // stat('tohit') in either: the unit's attack rating, not the stat. Unset: 0.
     std::function<int()> attack_rating;
+    int monster_level = 0;                      // the unit is a monster (a Shadow) of this level; 0 a player
 };
 
 // An item's calc (compiled with CalcNames::items) on the unit using it:

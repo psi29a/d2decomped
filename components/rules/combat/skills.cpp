@@ -353,6 +353,12 @@ int elem_length(const SkillTables& skill_tables, const Skill& skill, const CalcE
 // The skill's own physical damage in 256ths (FUN_00647bc0 without the
 // weapon share): (MinDam + brackets) plus DmgSymPerCalc percent, << HitShift.
 int skill_phys(const SkillTables& skill_tables, const Skill& skill, const CalcEnv& env, int lvl, bool max, int depth) {
+    // A kick's (0x647bd5): a quarter to a third of strength + dexterity - 20, a monster's of its level x 3, at least 1
+    // before the division; no brackets and no synergy. tools/emu/kick_base.py.
+    if (skill.kick && (env.stat || env.monster_level > 0)) {
+        const int base = env.monster_level > 0 ? env.monster_level * 3 : env.stat(d2d::d2s::kStr) + env.stat(d2d::d2s::kDex) - 20;
+        return (std::max(base, 1) / (max ? 3 : 4)) << 8;
+    }
     if (lvl < 1) return 0;
     int damage = (max ? skill.maxdam : skill.mindam) + level_bonus(max ? skill.maxdam_lev : skill.mindam_lev, lvl);
     if (!skill.dmg_sym.empty()) damage += damage * eval_calc(skill_tables, skill.dmg_sym, env, skill.id, lvl, depth + 1) / 100;

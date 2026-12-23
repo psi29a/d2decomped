@@ -1117,6 +1117,8 @@ auto Fight::skill_swing(const d2d::rules::Skill& skill_row, int lvl, const d2d::
         if (skill->srvstfunc == ServerStartFunction::kChargeUp) return swing;                   // a charge-up: a plain hit at its to-hit (FUN_005d3490)
         if (skill->srvstfunc == ServerStartFunction::kDragonTail) {                            // Dragon Tail: a kick (FUN_005d7090 -> FUN_005d54b0)
             swing.kick = true;
+            swing.skill_lo = d2d::rules::skill_phys(skill_tables, *skill, env, lvl, false);
+            swing.skill_hi = d2d::rules::skill_phys(skill_tables, *skill, env, lvl, true);
             return swing;
         }
         if (skill->srvstfunc == ServerStartFunction::kDragonTalon || skill->srvdofunc == ServerDoFunction::kDragonFlight) {

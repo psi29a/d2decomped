@@ -1908,6 +1908,8 @@ auto Fight::shadow_cast(Pet& pet, std::uint32_t now_ms, const Crowd& crowd, int 
         if (!skill) return;
         const auto listed = std::ranges::find(pet.skill_list, skill->id, &d2d::rules::ShadowListed::id);
         const int lvl = std::max(listed == pet.skill_list.end() ? 1 : listed->level, 1);
+        auto own_env = calc_env();
+        own_env.monster_level = std::max(pet.monster.stats.level, 1);   // a kick's base is the Shadow's own (skill_phys)
         const int target = pet.target >= 0 && monsters[std::size_t(pet.target)].alive() ? pet.target : -1;
         Hero* const struck = pet.target_hero >= 0 ? hero_of(pet.target_hero) : nullptr;
         const bool at_player = struck && may_strike(*struck);           // a hostile player: its missiles and spots at them
@@ -1970,7 +1972,7 @@ auto Fight::shadow_cast(Pet& pet, std::uint32_t now_ms, const Crowd& crowd, int 
             if (skill->id != 0 && skill->srvdofunc != ServerDoFunction::kDragonFlight && skill_kind(*skill, missile_weapon(*game_data, game_data->look_of(pet.gear))) != 1) return;
             if (std::hypot(foe.x - monster.unit.x, foe.y - monster.unit.y) > kMeleeReach + 0.3f) return;
             const bool flight = skill->srvdofunc == ServerDoFunction::kDragonFlight;
-            auto swing = skill->id == 0 ? d2d::rules::Swing{} : skill_swing(*skill, lvl, calc_env(), false);
+            auto swing = skill->id == 0 ? d2d::rules::Swing{} : skill_swing(*skill, lvl, own_env, false);
             if (skill->srvdofunc == ServerDoFunction::kDragonTalon)
                 swing.knockback = d2d::rules::knockback_roll(calc(*skill, skill->calc[std::size_t(d2d::rules::knockback_calc(true, false, false))], lvl), monster.seed);
             auto fighter = shadow_fighter(pet, shadow_gear_fighter(pet, flight || swing.kick));
@@ -1994,7 +1996,7 @@ auto Fight::shadow_cast(Pet& pet, std::uint32_t now_ms, const Crowd& crowd, int 
             }
             if (!(dragon_part & 2) || target < 0) return;
             auto fighter = shadow_fighter(pet, shadow_gear_fighter(pet, true));
-            auto swing = skill_swing(*skill, lvl, calc_env(), false);
+            auto swing = skill_swing(*skill, lvl, own_env, false);
             add_charges(pet.charges, fighter, swing, false);
             const auto target_view = target_of(std::size_t(target));
             auto blow = d2d::rules::player_blow(fighter, target_view, monster.stats.level, monster.seed, swing, nullptr, &monsters[std::size_t(target)].seed);
@@ -2008,7 +2010,7 @@ auto Fight::shadow_cast(Pet& pet, std::uint32_t now_ms, const Crowd& crowd, int 
         if (std::hypot(foe.x - monster.unit.x, foe.y - monster.unit.y) > kMeleeReach + 0.3f) return;
         // As the player's hit: a charge-up's hit adds a charge, a finisher
         // takes the charges' bonus and releases them on a hit.
-        auto swing = skill->id == 0 ? d2d::rules::Swing{} : skill_swing(*skill, lvl, calc_env(), false);
+        auto swing = skill->id == 0 ? d2d::rules::Swing{} : skill_swing(*skill, lvl, own_env, false);
         // A shadow's Talon kicks once here, so as the last (FUN_005d5a30): its knockback on its own seed.
         if (skill->srvdofunc == ServerDoFunction::kDragonTalon) swing.knockback = knockback_on(*skill, lvl, std::size_t(target), true, monster.seed);
         auto fighter = shadow_fighter(pet, shadow_gear_fighter(pet, swing.kick));
