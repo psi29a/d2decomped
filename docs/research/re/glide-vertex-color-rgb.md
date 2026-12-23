@@ -5,7 +5,7 @@ Row of `build/gaps/functions.tsv` carrying status `cited` on 2026-12-22
 
 | Address | Name | Reading | d2d |
 |---|---|---|---|
-| `FUN_0050dbe0` | `glide_vertex_color_rgb` | 67 bytes (0x0050dbe0..0x0050dc22), fastcall (ECX vertex, EDX light_index, ret). Indexes [0x880b5c] + (dl << 8) using byte offsets [0x880b5a] (R), [0x880b58] (G), [0x880b59] (B) and stores 0xFF000000 | (R<<16) | (G<<8) | B into [ECX+8]. Verified by `tools/emu/glide_vertex_color_rgb.py --mutation-check` | not ported |
+| `FUN_0050dbe0` | `glide_vertex_color_rgb` | 67 bytes (0x0050dbe0..0x0050dc22), fastcall (ECX vertex, EDX light_index, ret). Indexes [0x880b5c] + (dl << 8) using byte offsets [0x880b5a] (R), [0x880b58] (G), [0x880b59] (B) and stores 0xFF000000 \| (R<<16) \| (G<<8) \| B into [ECX+8]. Verified by `tools/emu/glide_vertex_color_rgb.py --mutation-check` | not ported |
 
 ## Verification
 
