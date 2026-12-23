@@ -98,6 +98,9 @@ def main():
     prev_buf = machine.alloc(0x20)
     next_node = machine.alloc(0x20)
     link_addr = lst + 4
+    head_link = machine.view("ts_link", head_slot)
+    link = machine.view("ts_link", link_addr)
+    next_link = machine.view("ts_link", next_node)
 
     state = {"cleared": False}
 
@@ -111,31 +114,31 @@ def main():
     cases = fixed_cases() + gen_cases(args.count, args.seed)
     actuals = []
     for kind, off, extra in cases:
-        machine.w32(head_slot, 0xDEADBEEF)
+        head_link.next = 0xDEADBEEF
         machine.w32(prev_buf + 0, 0x11111111)
         machine.w32(prev_buf + 4, 0x22222222)
         machine.w32(prev_buf + 8, 0x33333333)
         if kind == "null_next":
-            machine.w32(link_addr + 0, 0)
-            machine.w32(link_addr + 4, extra)
-            machine.w32(next_node + 4, 0x44444444)
+            link.next = 0
+            link.prev = extra
+            next_link.prev = 0x44444444
         elif kind == "sentinel":
-            machine.w32(link_addr + 0, next_node)
-            machine.w32(link_addr + 4, (~head_slot) & 0xFFFFFFFF)
-            machine.w32(next_node + 4, 0x44444444)
+            link.next = next_node
+            link.prev = (~head_slot) & 0xFFFFFFFF
+            next_link.prev = 0x44444444
         else:
-            machine.w32(link_addr + 0, next_node)
-            machine.w32(link_addr + 4, prev_buf)
-            machine.w32(next_node + 4, (link_addr - off) & 0xFFFFFFFF)
+            link.next = next_node
+            link.prev = prev_buf
+            next_link.prev = (link_addr - off) & 0xFFFFFFFF
         state["cleared"] = False
         machine.call(FUNC, ecx=lst, limit=CALL_LIMIT)
         actuals.append((
             state["cleared"],
-            machine.r32(link_addr + 0),
-            machine.r32(link_addr + 4),
-            machine.r32(head_slot),
+            link.next,
+            link.prev,
+            head_link.next,
             (machine.r32(prev_buf), machine.r32(prev_buf + 4), machine.r32(prev_buf + 8)),
-            machine.r32(next_node + 4),
+            next_link.prev,
         ))
 
     for idx, (c, act) in enumerate(zip(cases, actuals, strict=True)):

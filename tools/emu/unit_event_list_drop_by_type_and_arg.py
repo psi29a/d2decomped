@@ -122,9 +122,10 @@ def main():
             addr = node_addrs[i]
             nxt = node_addrs[i + 1] if i + 1 < len(nodes) else 0
             machine.w32(addr, w0)
-            machine.w32(addr + 0x20, 0)
-            machine.w32(addr + 0x24, nxt)
-            machine.w32(addr + 0x2C, a2c)
+            node_view = machine.view("unit_event_node", addr)
+            node_view.prev = 0
+            node_view.next = nxt
+            node_view.match_arg = a2c
         state["head"] = node_addrs[0] if nodes else 0
         state["events"].clear()
         machine.call(FUNC, want_t, want_a, ecx=ctx, edx=unit, limit=CALL_LIMIT)
