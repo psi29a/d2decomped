@@ -56,6 +56,8 @@ bool moving_skill(const d2d::rules::Skill& skill);
 bool skill_built(const d2d::rules::Skill& skill);
 // A self cast (right click, no target): its aurastate on the caster.
 bool self_cast(const d2d::rules::Skill& skill);
+// A skill held on state inferno (0xc), its do a tick apart: Inferno, Arctic Blast, Blade Fury.
+bool channelled(const d2d::rules::Skill& skill);
 // A throwable: a stacking weapon with a weapons.txt missiletype.
 bool throwable(const GameData& game_data, const std::string& code);
 bool throwing_potion(const GameData& game_data, const std::string& code);
@@ -154,6 +156,7 @@ struct Fight {
         std::uint32_t slow_until = 0;
         int strafe_left = 0, strafe_at = -1;       // Strafe's arrows to come (one a restarted swing) and the next one's target
         int channel = -1, last_frame = -1;     // Inferno's skill while its cast lasts
+        int blade_wait = 0;                    // Blade Fury throws once the frame is past it (the skill entry's +0x18)
         bool channel_armed = false;            // its do has run once (the skill entry's +0x18, FUN_005c8ca0): a flame each do from then
         // The monster being attacked (walked up to, then struck), the player's
         // non-walking mode (A1 attack, GH get-hit, BL block, DT dying, DD dead;
@@ -1053,6 +1056,7 @@ struct Fight {
     // Once a frame for the player's skill missiles (their pSrvDoFunc).
     void player_shots(std::uint32_t now_ms);
     void guide_arrives(Missile& missile, std::uint32_t now_ms);
+    bool blade_do(const d2d::rules::Skill& skill, std::uint32_t now_ms);   // one do of Blade Fury's channel; true when it threw
     void breath_do(const d2d::rules::Skill& skill, std::uint32_t now_ms);   // one do of Inferno's channel (FUN_005c8ca0)
     bool breath_again(const d2d::rules::Skill& skill, float target_x, float target_y, std::uint32_t now_ms);   // a held re-cast while it burns
     // A sequence a new command may cut (its skill has a seqinput: FUN_0057ed90), and the cut.

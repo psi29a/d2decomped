@@ -2077,7 +2077,9 @@ at row 10, two rows on (`Fight::press_open`, `inferno_client_start`).
   Twister / Tornado): calc1 of them (FUN_005c7040). **123** (FUN_005c8080,
   Volcano): at the point. **43** (FUN_005d5d70 -> FUN_005d5bf0, Shock
   Web): prgcalc of them scattered within aurarange. **48** (FUN_005d68a0,
-  Blade Fury): one per attack frame while it's held. **33**
+  Blade Fury): past its entry's +0x18, which it sets prgcalc1 - 1 (4) frames
+  on, so one in five while state 0xc is on (start 26, FUN_005d69d0: 21
+  frames, 7 more a held press), its mana paid as each leaves (usemanaondo). **33**
   (FUN_005d3140, Psychic Hammer): the skill's damage on the unit, knockback
   at calc1 % (calc2 a champion or a plain unique, calc3 a MonStats boss,
   calc4 a player or a hireling: as Talon's last kick), its rand(100) on

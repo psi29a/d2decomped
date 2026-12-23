@@ -248,14 +248,14 @@ auto Fight::blood_pay(std::int64_t cost) -> bool {
 // A skill with no start function pays in its do, on the cast mode's action frame (FUN_0056f7f0 ->
 // FUN_0056bfe0): a cast cut off before it costs nothing, and short of the mana by then it pays nothing
 // (mana_paid) and stands. A start function pays at the command unless the row has UseManaOnDo
-// (FUN_0056f640, 0x56f78c; V read): Plague Javelin and Blade Fury have both and pay in the do, not
-// modelled here. cast_summon and start_swing still pay at the command through pay(); in game.exe
+// (FUN_0056f640, 0x56f78c; V read): Plague Javelin and Blade Fury have both and pay in the do.
+// cast_summon and start_swing still pay at the command through pay(); in game.exe
 // their srvstfunc-none rows (summons, Smite, Frenzy, Double Swing, Hunger) also pay in the do
 // (0x56f773, 0x56fa57; V read): not moved, not claimed.
 // A get-hit start clears the queued event (FUN_0057fe30 -> FUN_00553990 -> FUN_00540e60 at
 // 0x57fe78; V read), so a cut cast pays nothing; the oracle models that, it does not run it.
 auto Fight::owe(const d2d::rules::Skill& skill, int lvl) -> void {
-        if (skill.srvstfunc == ServerStartFunction::kNone) actor->owed = { skill.id, lvl };
+        if (skill.srvstfunc == ServerStartFunction::kNone || skill.use_mana_on_do) actor->owed = { skill.id, lvl };
         else pay(skill, lvl);
     }
 

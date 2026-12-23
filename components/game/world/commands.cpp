@@ -1068,7 +1068,7 @@ auto World::apply(const Command& command, std::uint32_t now_ms) -> void {
             if (!fight.sequence_open() || !fight.press_open(now_ms)) return;
             const auto* again = std::get_if<cmd::UseSkill>(&command);
             const auto* again_row = again ? game_data->skills.get(again->skill) : nullptr;
-            const bool breath = again_row && again_row->srvdofunc == ServerDoFunction::kBreath && actor->swing_skill == again->skill
+            const bool breath = again_row && channelled(*again_row) && actor->swing_skill == again->skill
                              && actor->channel == again->skill && now_ms < actor->burning;
             // A charged entry that's gone starts nothing (below), so it cuts nothing either: the sequence plays on.
             if (again && again->item >= 0 && std::ranges::none_of(charged_skills(actor->character.items), [&](const ChargedSkill& had) {
@@ -1253,7 +1253,7 @@ auto World::apply(const Command& command, std::uint32_t now_ms) -> void {
         const bool zeal = skill && skill->srvstfunc == ServerStartFunction::kRepeatedHit;
         // A held Inferno / Arctic Blast while it burns, at the ground or a unit (C->S 0x0f / 0x10, both on to
         // FUN_005809d0 and the skill's start): its next cast, from where the player stands (Fight::breath_again).
-        if (skill && skill->srvdofunc == ServerDoFunction::kBreath && actor->pmode >= 0 && actor->channel == use_skill.skill && now_ms < actor->burning) {
+        if (skill && channelled(*skill) && actor->pmode >= 0 && actor->channel == use_skill.skill && now_ms < actor->burning) {
             if (fight.cast_missile(use_skill.skill, live ? target->unit.x : use_skill.x, live ? target->unit.y : use_skill.y, now_ms)) ++actor->pierce_idx;   // its ask passed: a packet
             return;
         }

@@ -37,6 +37,7 @@ namespace d2d::game {
 // Every other skill swings a plain attack for now.
 // Skills that move the player: Whirlwind (38 / 76), Charge (31 / 67),
 // Leap Attack (41 / 78).
+bool channelled(const d2d::rules::Skill& skill) { return skill.srvdofunc == ServerDoFunction::kBreath || skill.srvdofunc == ServerDoFunction::kBladeFury; }
 bool moving_skill(const d2d::rules::Skill& skill) {
     return runs(skill, ServerStartFunction::kWhirlwind, ServerDoFunction::kWhirlwind) || runs(skill, ServerStartFunction::kCharge, ServerDoFunction::kCharge)
         || runs(skill, ServerStartFunction::kLeapAttack, ServerDoFunction::kLeapAttack);

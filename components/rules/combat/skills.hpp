@@ -347,6 +347,7 @@ struct Skill {
     int sumumod = 0;                       // +0xe4: the MonUMod its summon gets (FUN_005c4470)
     bool target_ally = false;             // TargetAlly (flag bit 0x1a, record +7 & 4): FUN_00554d20
     bool target_corpse = false;            // TargetCorpse: raised from a corpse
+    bool use_mana_on_do = false;          // usemanaondo (+8 bit 5): paid by the do, a start function or not
     bool target_pet = false;               // TargetPet (flag bit 0x19, record +7 & 2): FUN_005542c0
     int select_proc = 0;                   // SelectProc (record +0x15): the cursor's corpse test, FUN_004642b0
     bool targetable_only = false;          // TargetableOnly (flag bit 0x14, record +6 & 0x10)
