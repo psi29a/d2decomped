@@ -828,8 +828,8 @@ auto Fight::world(bool in_moor, std::uint32_t now_ms, float elapsed, const Crowd
                 // animation: do 9 (FUN_004d39c0, Meteor's centre with its skill) once at age CltParam1 - 2, FUN_004ba790
                 // first stopping one playing on it (no do-9 row has a TravelSound); do 51's recycler blast at its birth
                 // (missiles_update).
-                // ponytail: the Andariel control's columns (0x4d5310 -> 0x4ce850 at age 0x13b) aren't made.
                 // Molten Boulder's (do 47, FUN_004d5950) as each bounce comes off its count (FUN_004da320).
+                // ponytail: the Andariel control's columns (0x4d5310 -> 0x4ce850 at age 0x13b) aren't made.
                 if (const int age = int(now_ms - missile.born) / 40; missile.info->clt_do == 47 && missile.info->prog_sound > 0 && age > 0 && age != missile.prog_sound_phase
                     && d2d::rules::motion_after(missile.motion, age).bounces < d2d::rules::motion_after(missile.motion, age - 1).bounces) {
                     cues.cue_on(missile.sound ? unit_key(kSoundOnMissile, missile.sound) : 0, missile.info->prog_sound, now_ms, missile.x, missile.y);

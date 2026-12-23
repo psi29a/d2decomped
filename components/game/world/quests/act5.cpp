@@ -203,7 +203,7 @@ auto World::rite_experience(int difficulty, std::uint32_t now_ms) -> void {
 }
 
 // The Ancients' share: those on the Summit (FUN_0058c7e0), then each one's party anywhere in Act 5
-// (FUN_0058c6d0), then bit 14 for the rest (FUN_0058c780).
+// (FUN_0058c6d0), then bit 14 for the rest (LAB_0058c780).
 auto World::rite_shares(std::uint32_t now_ms) -> void {
         const auto share = [&](Player&, bool counts) {
             const int diff = std::clamp(actor->character.header.active_difficulty(), 0, 2);
@@ -248,7 +248,7 @@ auto World::act5_kill(const Fight::Kill& kill, std::uint32_t now_ms) -> void {
         }
         // The Ancients (FUN_0058c9a0): the last dead wins the Rite for the
         // players on the Summit of the level (FUN_0058c7e0: bits 13 and 0, the
-        // experience FUN_0058c5c0), the rest bit 14 (FUN_0058c780); the chain.
+        // experience FUN_0058c5c0), the rest bit 14 (LAB_0058c780); the chain.
         // Each while they're up: its statue due back, and its death missile
         // (FUN_0058c8d0: "ancient death center", flags 0x420) from where it
         // fell to its statue, its range the frames to get there (flag 0x400,
