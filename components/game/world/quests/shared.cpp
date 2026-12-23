@@ -258,6 +258,19 @@ auto World::mephisto_died(const Fight::Kill& kill, std::uint32_t now_ms) -> void
             open_act(3);
             owed += had_stone ? 0 : 1;
         });
+        // Then the party of each player with bit 0xd now (LAB_005bc7c0 -> FUN_005bc750): a member in Act 3 without bit 0
+        // gets the same and owes one more stone, held or not; then bit 14 for whoever has neither bit 0 nor 0xb (LAB_005bc810).
+        std::vector<int> credited;
+        each_in_game([&](Player& player, int) { if (player.party >= 0 && d2d::rules::quest::bit(quests(), 0x16, 0xd)) credited.push_back(player.party); });
+        each_in_game([&](Player& player, int their_act) {
+            if (their_act != 2 || !std::ranges::contains(credited, player.party) || d2d::rules::quest::bit(quests(), 0x16, 0)) return;
+            for (const int bit : { 0xd, 0, 0xb }) d2d::rules::quest::set(quests(), 0x16, bit);
+            open_act(3);
+            ++owed;
+        });
+        each_in_game([&](Player&, int) {
+            if (!d2d::rules::quest::bit(quests(), 0x16, 0) && !d2d::rules::quest::bit(quests(), 0x16, 0xb)) d2d::rules::quest::set(quests(), 0x16, 14);
+        });
         for (int stone = 0; stone < owed; ++stone) loot.put({ .code = "mss" }, kill.x, kill.y, kill.level, fight.spawning.game, now_ms);
         if (const Level* durance = game_data->level(d2d::rules::level_ids::kDuranceOfHateLevel3)) {
             const auto gate = std::ranges::find(durance->npcs, d2d::rules::object_ids::kHellgate, &Npc::object_id);

@@ -205,21 +205,26 @@ auto World::act4_kill(const Fight::Kill& kill, std::uint32_t now_ms) -> void {
         if (kill.type == d2d::rules::TerrorQuest::kDiablo && !terror.dead) {   // FUN_005b52e0 -> FUN_005b4d20
             const bool expansion = actor->character.header.expansion();
             // Every player in his room or one next to it (FUN_005b5140), not
-            // done, takes part (FUN_005b4d20); the rest bit 14 (LAB_005b4970).
+            // done, takes part (FUN_005b4d20), then the party of each with bit 13,
+            // its members in Act 4 (FUN_005b4da0); the rest bit 14 (LAB_005b4970).
             // Classic: the next difficulty opens (FUN_00538680); with bit 13 the
             // client plays the end on leaving (S->C 0x5d -> FUN_004a2cb0: DAT_007a0604);
             // the 90 / 95 s timer runs (act4_update). LoD goes on to Tyrael's portal.
             namespace quest = d2d::rules::quest;
             constexpr int kTerrorQuest = d2d::rules::TerrorQuest::kQuest;
-            each_player([&](Player& player) {
-                auto& bits = quests();
-                if (near_room(kill.x, kill.y, player.player.x, player.player.y)) {
-                    const bool was_done = quest::bit(bits, kTerrorQuest, 0) || quest::bit(bits, kTerrorQuest, 1);
-                    const bool their_expansion = player.character.header.expansion();
-                    terror.diablo_died(bits, their_expansion, player.id);
-                    if (!was_done && !their_expansion) open_act(4);
-                } else if (!quest::bit(bits, kTerrorQuest, 0) && !quest::bit(bits, kTerrorQuest, 1)) quest::set(bits, kTerrorQuest, 14);
+            const auto done = [&] { return quest::bit(quests(), kTerrorQuest, 0) || quest::bit(quests(), kTerrorQuest, 1); };
+            const auto takes_part = [&](const Player& player) {
+                const bool was_done = done(), their_expansion = player.character.header.expansion();
+                terror.diablo_died(quests(), their_expansion, player.id);
+                if (!was_done && !their_expansion) open_act(4);
+            };
+            each_player([&](Player& player) { if (near_room(kill.x, kill.y, player.player.x, player.player.y)) takes_part(player); });
+            std::vector<int> credited;
+            each_in_game([&](Player& player, int) { if (player.party >= 0 && quest::bit(quests(), kTerrorQuest, 13)) credited.push_back(player.party); });
+            each_in_game([&](Player& player, int their_act) {
+                if (their_act == 3 && std::ranges::contains(credited, player.party) && !quest::bit(quests(), kTerrorQuest, 0)) takes_part(player);
             });
+            each_in_game([&](Player&, int) { if (!done()) quest::set(quests(), kTerrorQuest, 14); });
             if (!terror.dead) { terror.dead = true; if (terror.open) { terror.log = 13; terror.news = true; } }   // no one by him: the record's death all the same
             // FUN_005b49c0: each player with bit 13 gets unit event 0x4b, the client's
             // quest music (act4_kill_diablo, music_quest_diablo; rules::QuestMusic).
