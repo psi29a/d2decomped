@@ -92,6 +92,10 @@ def main():
     prev_node = machine.alloc(0x10)
     node = machine.alloc(0x10)
     next_node = machine.alloc(0x10)
+    head_link = machine.view("storm_list_node", head_slot)
+    prev_link = machine.view("storm_list_node", prev_node)
+    link = machine.view("storm_list_node", node)
+    next_link = machine.view("storm_list_node", next_node)
     frees = []
 
     def h_free(e):
@@ -104,30 +108,30 @@ def main():
     actuals = []
     for linked, neg_prev, flags in cases:
         frees.clear()
-        machine.w32(head_slot, 0xAAAA)
-        machine.w32(prev_node, 0xBBBB)
-        machine.w32(next_node, 0)
+        head_link.next = 0xAAAA
+        prev_link.next = 0xBBBB
+        next_link.next = 0
         if linked:
-            machine.w32(node, next_node)
+            link.next = next_node
             if neg_prev:
                 prev_val = (~head_slot) & 0xFFFFFFFF
-                machine.w32(node + 4, prev_val)
-                machine.w32(next_node + 4, node)
-                target_slot = head_slot
+                link.prev = prev_val
+                next_link.prev = node
+                target_link = head_link
             else:
                 prev_val = prev_node
-                machine.w32(node + 4, prev_val)
-                machine.w32(next_node + 4, node)
-                target_slot = prev_node
+                link.prev = prev_val
+                next_link.prev = node
+                target_link = prev_link
         else:
             prev_val = 0
-            target_slot = head_slot
-            machine.w32(node, 0)
-            machine.w32(node + 4, 0)
+            target_link = head_link
+            link.next = 0
+            link.prev = 0
         eax = machine.call(FUNC, flags, ecx=node, limit=CALL_LIMIT)
-        prev_updated = machine.r32(target_slot) == next_node if linked else False
-        next_prev_ok = machine.r32(next_node + 4) == prev_val if linked else False
-        zeroed = machine.r32(node) == 0 and machine.r32(node + 4) == 0
+        prev_updated = target_link.next == next_node if linked else False
+        next_prev_ok = next_link.prev == prev_val if linked else False
+        zeroed = link.next == 0 and link.prev == 0
         freed = tuple(frees)
         actuals.append((eax == node, prev_updated, next_prev_ok, zeroed, freed))
 
