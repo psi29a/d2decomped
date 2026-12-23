@@ -143,6 +143,7 @@ auto World::act4_talk(std::vector<d2d::rules::QuestMsg>& out, int hc_idx) -> voi
         std::ranges::copy(izual.talk(quests(), hc_idx, actor->id), std::back_inserter(out));
         std::ranges::copy(hellforge.talk(quests(), hc_idx, carries(d2d::rules::HellforgeQuest::kStone), actor->id), std::back_inserter(out));
         std::ranges::copy(terror.talk(quests(), hc_idx, actor->character.header.expansion()), std::back_inserter(out));
+        std::ranges::copy(d2d::rules::Hadriel::talk(quests(), hc_idx, terror.dead), std::back_inserter(out));
     }
 
 auto World::act4_said(int hc_idx, int message_string) -> void {
@@ -170,7 +171,7 @@ auto World::act4_said(int hc_idx, int message_string) -> void {
 
 auto World::act4_alert(int hc_idx) -> bool {
         return d2d::rules::Act4Opening::alert(quests(), hc_idx) || izual.alert(quests(), hc_idx) || hellforge.alert(quests(), hc_idx)
-            || terror.alert(quests(), hc_idx, actor->character.header.expansion());
+            || terror.alert(quests(), hc_idx, actor->character.header.expansion()) || d2d::rules::Hadriel::alert(quests(), hc_idx);
     }
 
 auto World::act4_kill(const Fight::Kill& kill, std::uint32_t now_ms) -> void {

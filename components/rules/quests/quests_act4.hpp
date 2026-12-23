@@ -38,6 +38,14 @@ struct Act4Opening {
     static void said(QuestBits& quest_bits, int npc, int string) { if (npc == kTyrael && string == kWelcome) quest::set(quest_bits, kQuest, 0); }
 };
 
+// Hadriel on the bridge to the Sanctuary (malachai, record 0x1d, FUN_005b6a70): nothing is kept of what he
+// has said (0x5b69e0).
+struct Hadriel {
+    static constexpr int kNpc = 408, kForgeUnbroken = 668, kDiabloLives = 669;
+    static std::vector<QuestMsg> talk(const QuestBits& quest_bits, int npc, bool diablo_dead);
+    static bool alert(const QuestBits& quest_bits, int npc);
+};
+
 // The Fallen Angel (a4q1.cpp, word 0x19, FUN_005b42b0). State (+0xc): 1 open
 // (its init), 2 Tyrael told (670), 3 in the fortress after (0x23b), 4 Izual
 // dead (0x201), 5 rewarded (676). Bits: 0 done, 1 reward due, 2 / 3 / 4 its
