@@ -243,6 +243,7 @@ auto World::act5_kill(const Fight::Kill& kill, std::uint32_t now_ms) -> void {
             const auto center = game_data->missiles.find("ancient death center"), cloud = game_data->missiles.find("ancient death cloud");
             if (statue_at != level->npcs.end() && center != game_data->missiles.end() && cloud != game_data->missiles.end()) {
                 const int velocity = d2d::rules::missile_velocity(center->second.vel, center->second.vel_lev, 1);
+                // 0x46b530
                 const float dx = statue_at->x - kill.x, dy = statue_at->y - kill.y, length = std::max(std::hypot(dx, dy), 0.01f), speed = missile_speed(velocity);
                 const int apart = std::max(d2d::rules::ai_distance(subtile(statue_at->x) - subtile(kill.x), subtile(statue_at->y) - subtile(kill.y)), 1);
                 const auto frames = velocity > 0 ? std::uint32_t((std::int64_t(apart) << 16) / (std::int64_t(velocity) << 4)) : 0u;

@@ -328,6 +328,7 @@ auto World::view() const -> View {
             }
             for (const auto& event : actor->events)
                 if (const auto* news = std::get_if<ev::QuestNews>(&event);
+                    // 0x545920
                     news && news->quest > 0 && std::size_t(news->quest) < actor->sent_log.size() && d2d::rules::quest_log_send_in_act(news->quest, act()))
                     actor->sent_log[std::size_t(news->quest)] = news->state >= 0 ? std::uint8_t(news->state) : worked_out[std::size_t(news->quest)];
             view.quest_log = actor->sent_log;

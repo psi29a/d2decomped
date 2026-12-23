@@ -67,7 +67,7 @@ public:
 
     // Draw priority for (direction, frame): a run of `layers()` bytes,
     // each byte a composite type enum. Row-major (direction-major, frame).
-    [[nodiscard]] std::span<const std::uint8_t>
+    [[nodiscard]] std::span<const std::uint8_t>   // 0x5032b0
     priority(std::size_t dir, std::size_t frame) const {
         if (dir >= num_dirs_ || frame >= frames_per_dir_)
             throw std::out_of_range("COF: bad (dir, frame)");
@@ -111,7 +111,7 @@ private:
             layer.type        = std::uint8_t(bytes[offset + 0]);
             layer.shadow      = std::uint8_t(bytes[offset + 1]);
             layer.selectable  = std::uint8_t(bytes[offset + 2]) != 0;
-            layer.transparent = std::uint8_t(bytes[offset + 3]) != 0;
+            layer.transparent = std::uint8_t(bytes[offset + 3]) != 0;   // 0x4db050, 0x4db0d0: a layer's bytes by its id
             layer.draw_effect = std::uint8_t(bytes[offset + 4]);
             // 4-byte weapon class code, NUL-padded (D2 codes are 1..3 chars).
             for (std::size_t k = 0; k < 4; ++k) {

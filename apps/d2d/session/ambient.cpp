@@ -60,7 +60,7 @@ auto ClientSession::den_tick(std::uint32_t frame_ms) -> void {
         den_seen = view.den_cleared;
         if (!view.den_cleared) { den_flash = -1; den_lit = false; den_beams.clear(); return; }
         if (!den_lit && den_flash >= 0 && ++den_flash > 29) den_lit = true;
-        if (!level || level->id != d2d::rules::DenQuest::kDen) { den_beams.clear(); return; }
+        if (!level || level->id != d2d::rules::DenQuest::kDen) { den_beams.clear(); return; }   // 0x46be60
         if (!den_lit || !den_beams.empty()) return;
         const auto found = scene->missiles.find("denofevillight");
         if (found == scene->missiles.end()) return;
@@ -69,7 +69,7 @@ auto ClientSession::den_tick(std::uint32_t frame_ms) -> void {
                 const int subtile_x = room.x * 5 + rain.rng(room.width * 5), subtile_y = room.y * 5 + rain.rng(room.height * 5);
                 const float x = (float(subtile_x) + 0.5f) / 5, y = (float(subtile_y) + 0.5f) / 5;
                 if (level->blocked_here(x, y, 0x05)) continue;
-                den_beams.push_back({ &found->second, x, y, 0, frame_ms });
+                den_beams.push_back({ &found->second, x, y, 0, frame_ms });   // 0x4d4b80: they never end
                 ++made;
             }
         d2d::log::info("Den of Evil: {} light beams in {} rooms", den_beams.size(), level->rooms.size());

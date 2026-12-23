@@ -117,7 +117,7 @@ std::vector<std::string> prop_lines(const GameData& game_data, std::vector<d2d::
         done.insert(17); done.insert(18);
     }
     // dgrp groups.
-    std::unordered_map<int, std::vector<int>> groups;
+    std::unordered_map<int, std::vector<int>> groups;   // 0x4e4ce0
     for (std::size_t i = 0; i < game_data.stat_desc.size(); ++i)
         if (game_data.stat_desc[i].dgrp) groups[game_data.stat_desc[i].dgrp].push_back(int(i));
     for (const auto& [group, members] : groups) {
@@ -694,7 +694,7 @@ std::vector<TextLine> item_lines(const GameData& game_data, const d2d::d2s::Item
             const auto [low_end, high_end] = d2d::rules::weapon_base_damage(desc.dam[pair * 2], desc.dam[pair * 2 + 1], item.quality == 1, item.ethereal, pair == 2, item.fresh, throwable, item.ethereal_mods);
             return index % 2 ? high_end : low_end;
         };
-        auto damage = [&](int kind, bool max_over_min, int label, bool blue_mods) {
+        auto damage = [&](int kind, bool max_over_min, int label, bool blue_mods) {   // 0x485240
             static constexpr int kStat[3][2] = { { d2d::d2s::kMinDamage, d2d::d2s::kMaxDamage },
                                                  { d2d::d2s::kSecondaryMinDamage, d2d::d2s::kSecondaryMaxDamage },
                                                  { d2d::d2s::kThrowMinDamage, d2d::d2s::kThrowMaxDamage } };
@@ -740,7 +740,7 @@ std::vector<TextLine> item_lines(const GameData& game_data, const d2d::d2s::Item
             out.push_back({ std::string{}, kTextWhite });
             static constexpr std::pair<int, std::size_t> kKinds[4] = { { 11075, 0 }, { 11076, 1 }, { 11073, 1 }, { 11074, 2 } };
             for (const auto& [label, kind] : kKinds) {
-                auto kind_lines = prop_lines(game_data, gem->second[kind], clvl);
+                auto kind_lines = prop_lines(game_data, gem->second[kind], clvl);   // 0x4e6720, 0x4e67d0: a gem's, a rune's
                 if (kind_lines.empty()) kind_lines.emplace_back();
                 kind_lines.front() = string_id(game_data, std::uint16_t(label)) + space + kind_lines.front();
                 for (auto& kind_line : kind_lines) out.push_back({ std::move(kind_line), kTextWhite });

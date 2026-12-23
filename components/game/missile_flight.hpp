@@ -532,7 +532,7 @@ void missiles_update(const Level& level, std::vector<Missile>& ms_, std::span<Fo
         // delay, Param2 / Param3), laid where it is when its age divides by
         // that delay. The pick is on its seed (+0x20) set each frame to {its
         // subtile x, 666} (0x5b0561).
-        if (missile.info && missile.info->srv_do == 34) {
+        if (missile.info && missile.info->srv_do == 34) {   // 0x4d6130: the client's do 56
             const int age = int(now_ms - missile.born) / 40;
             if (missile.frame == frame || age < missile.info->param1) return false;
             missile.frame = frame;
@@ -731,6 +731,7 @@ void missiles_update(const Level& level, std::vector<Missile>& ms_, std::span<Fo
     // on its own seed; each spot gets one HitSubMissile1 from it (flags 0x420: from its spot, the target
     // as is), its Range the frames to get there (flag 0x400, FUN_0056ee90: FUN_006417f0's distance, at least
     // 1, << 16 over the path velocity << 4).
+    // 0x4ccd20 and its star 0x4c71f0: the client's hit 46.
     const auto hit_spawn = [&](Missile& missile) {
         const auto* sub = missile.info ? missile.info->hit_sub_info : nullptr;
         if (!sub) return;

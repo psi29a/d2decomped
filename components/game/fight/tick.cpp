@@ -323,7 +323,7 @@ auto Fight::weapon_range() const -> int {
         return 0;
     }
 
-auto Fight::in_reach() const -> std::vector<int> {
+auto Fight::in_reach() const -> std::vector<int> {   // 0x4c7bd0: melee range + 4
         std::vector<int> out;
         if (d2d::rules::level_ids::is_town(level->id)) return out;
         auto sub = [](float cells) { return int(std::floor(cells * 5)); };
@@ -372,6 +372,7 @@ auto Fight::engage(std::uint32_t now_ms) -> std::optional<std::pair<float, float
         const auto& target = monsters[std::size_t(actor->attack_mon)];
         // Dead, or turned to the player's side while the button was held (Conversion): dropped, as
         // World::apply turns a fresh command on it away.
+        // 0x4814a0
         if (!target.alive() || target.ally_not_interact(*game_data, mon_level ? mon_level->id : 0)) { actor->attack_mon = -1; return std::nullopt; }
         const auto* skill = game_data->skills.get(actor->attack_skill);
         if (skill && (missile_skill(*skill) || spot_skill(*skill))) {   // from here, at it

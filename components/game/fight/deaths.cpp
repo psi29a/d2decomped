@@ -184,6 +184,7 @@ auto Fight::boss_events(std::span<Foe> foes, std::uint32_t now_ms) -> void {
             // Their 8 charged bolts (FUN_005a29a0 / FUN_005a2ee0): 2 at the subtile
             // beside it each way (0x6e2188 / 0x6e2178), wandering as Charged
             // Bolt's (flags 0x21, FUN_005c9290 with 0 and 1).
+            // 0x4ad6e0, 0x4ad890, 0x4ad8e0, 0x4ad920: the client's own, by umod.
             auto charged_bolts = [&](const char* name, int bolt_level) {
                 const auto ring = std::make_shared<std::vector<int>>();
                 for (const auto& [dir_x, dir_y] : kCompass)
@@ -328,6 +329,7 @@ auto Fight::boss_events(std::span<Foe> foes, std::uint32_t now_ms) -> void {
                     // the one it struck last (missiles_update's last_unit_rule; tools/emu/standing_rehit.py).
                     if (mummy) {
                         d2d::log::info("{} leaves a poison cloud", monster.npc.name);
+                        // 0x4ad510: the client's.
                         boss_missile(monster, "corpsepoisoncloud", 0, 0, std::make_shared<std::vector<int>>(), now_ms, mlvl);
                     }
                     if (has(d2d::rules::umod::fire)) fire_blast(monster, foes, now_ms);
@@ -370,6 +372,7 @@ auto Fight::quest_death(Monster& boss, std::uint32_t now_ms) -> void {
         const auto radament = game_data->missiles.find("radamentdeath");
         if (const auto hands = game_data->missiles.find("radamenthandofgod");
             boss.type == row(0xe5) && radament != game_data->missiles.end() && hands != game_data->missiles.end()) {
+            // 0x46ba90: the client's.
             Missile death{ &radament->second, boss.unit.x, boss.unit.y, 0, 0, 0, now_ms, now_ms + std::uint32_t(std::max(radament->second.range, 1)) * 40, {} };
             death.visual_only = true;                               // a server do 19 / client do 32 row with no cel of its own: what shows is the client's
             death.sub = &hands->second;

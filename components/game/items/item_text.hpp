@@ -129,6 +129,7 @@ int required_level(const GameData& game_data, const d2d::d2s::Item& item, int cl
 // picked up): misc / armor / weapons.txt's, then a unique's or set item's
 // own row instead. A row counts only when its dropsound is set, for the
 // usesound too.
+// FUN_004c1e20 is the use sound's thunk.
 std::string item_sound(const GameData& game_data, const d2d::d2s::Item& item, bool use);
 // The flippy's drop sound and the frame it plays at (FUN_004c16d0): the
 // same rows, each row's dropsfxframe where it's set (12 by default).

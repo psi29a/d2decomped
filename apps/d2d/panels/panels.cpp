@@ -344,7 +344,7 @@ void draw_char_panel(std::vector<std::uint8_t>& framebuffer, const Scene& scene,
         if (!skill) continue;
         const auto* rec = &kAttackBlock[block * 6];
         std::string skill_name;
-        if (auto found = lookup_string(scene, skill->str_alt)) skill_name = u16_to_utf8(*found);
+        if (auto found = lookup_string(scene, skill->str_alt)) skill_name = u16_to_utf8(*found);   // 0x4e6e30
         else if (auto fallback = lookup_string(scene, std::uint16_t(0x1506))) skill_name = u16_to_utf8(*fallback);
         for (auto& letter : skill_name) letter = char(std::toupper(static_cast<unsigned char>(letter)));
         text(font6, rec[0].left, rec[0].right, rec[0].y - (raised ? 1 : 0), skill_name);
@@ -438,7 +438,7 @@ void draw_hud(std::vector<std::uint8_t>& framebuffer, const Scene& scene, const 
     // preview goes first (FUN_00496f80 / FUN_00497110): its state's regen
     // x 80 / 100 rows, at most 80, in frame 0 / 1 (not poison's 2) at 25 %
     // over what's there (draw mode 0), the rows above the fill's.
-    auto blit_rows = [&](int frame, int x, int from_row, int to_row, bool quarter) {
+    auto blit_rows = [&](int frame, int x, int from_row, int to_row, bool quarter) {   // 0x5121a0
         if (frame >= int(scene.globes.frames_per_direction())) return;
         const auto& frame_ref = scene.globes.frame(0, std::uint32_t(frame));
         const int cel_height = int(frame_ref.height), top = height - 13 - cel_height;
@@ -1103,7 +1103,7 @@ void draw_automap(std::vector<std::uint8_t>& framebuffer, const Scene& scene, co
     mark(player_x, player_y, nearest(0, 0, 0xff));                  // you: blue
     // The top right's lines (FUN_0045ad60): font16 in gold, right-aligned
     // 16 in from the edge, baselines from 0x18 every 0x10.
-    int baseline = 0x18;
+    int baseline = 0x18;   // 0x459ff0
     for (const auto& line : automap.lines) {
         scene.font.draw_tinted(framebuffer, std::uint32_t(ui_width()), std::uint32_t(ui_height()), pal, screen_w - scene.font.measure(line) - 0x10, baseline - scene.font.line_height() + 1,
                                line, 199, 179, 119);

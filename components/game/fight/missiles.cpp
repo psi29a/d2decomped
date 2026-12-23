@@ -193,7 +193,7 @@ auto Fight::ammo_index() const -> int {
 auto Fight::weapon_missile(int* shot_level) const -> const GameData::MissileInfo* {
         using namespace d2d::d2s;
         const auto& tables = game_data->rules;
-        bool crossbow = false, bow = false;
+        bool crossbow = false, bow = false;   // 0x4c6030: the client's Attack
         for (const auto& item : actor->character.items)
             if (item.location == item_location::kEquipped && (item.slot == body_location::kRightArm || item.slot == body_location::kLeftArm))
                 if (const auto found = tables.item_info.find(item.code); found != tables.item_info.end()) {
@@ -684,7 +684,7 @@ auto Fight::foes_within(int radius) -> std::vector<int> {
 
 // FUN_0056bd10's callback (0x56bcd0, rules::ring_pick) compares the units' ids (+0xc, unsigned), not where d2d
 // keeps them: the ids go in and the pick comes back as its index.
-auto Fight::pick_after(std::span<const int> found, int last) const -> int {
+auto Fight::pick_after(std::span<const int> found, int last) const -> int {   // 0x4c5eb0: the client's
         std::vector<int> ids;
         ids.reserve(found.size());
         for (const int index : found) ids.push_back(monsters[std::size_t(index)].id);
@@ -701,7 +701,7 @@ auto Fight::pick_after(std::span<const int> found, int last) const -> int {
 // Do 12 (FUN_005dba40): the unit it keeps by id (FUN_00552f60), gone or dead the pick from it
 // (FUN_0056bd10, aurarange, flags 3); none: no arrow. The arrow at it (faced, FUN_00620c10), one fewer;
 // with some left the next pick from it is kept, and only then does the swing start over (FUN_0056e210).
-auto Fight::strafe_shot(const d2d::rules::Skill& skill, std::uint32_t now_ms) -> void {
+auto Fight::strafe_shot(const d2d::rules::Skill& skill, std::uint32_t now_ms) -> void {   // 0x4f4a30: the client's
         if (actor->strafe_left <= 0) return;
         const int lvl = skill_level ? skill_level(skill.id) : 1;
         int target = actor->strafe_at;
@@ -808,9 +808,9 @@ auto Fight::fire(const d2d::rules::Skill& skill, std::uint32_t now_ms, const Cas
         } else if (skill.srvdofunc == ServerDoFunction::kStrafe) {
             // St 8 (FUN_005dacd0): the clicked unit, else FUN_0056bd10's pick from -1 within aurarange; as many
             // arrows as monsters there, held between min(calc3, calc1) and calc1.
-            const auto nearby = strafe_reach(skill, lvl);
+            const auto nearby = strafe_reach(skill, lvl);   // 0x4c5e30: the client's
             const int high = calc1, low = std::min(calc(skill, skill.calc[2], lvl), high);
-            actor->strafe_left = std::clamp(int(nearby.size()), low, high);
+            actor->strafe_left = std::clamp(int(nearby.size()), low, high);   // 0x4f4170: the client's
             actor->strafe_at = target >= 0 ? target : pick_after(nearby, -1);
             strafe_shot(skill, now_ms);                         // the first on this action frame, the rest each restart's
         } else if (skill.srvdofunc == ServerDoFunction::kChainLightning) {
@@ -1486,7 +1486,7 @@ auto Fight::skill_missile_hits(Missile& missile, std::size_t monster_index, std:
         // missile (ESI, 0x5aa7a3) and is aimed at the picked unit's x / y
         // (EDI, 0x5aa855: request +0x1c / +0x20); the skill's radius is at
         // least 1 (0x5aa7f0).
-        if (missile_info.hit_func == 12 && missile.hops > 1) {
+        if (missile_info.hit_func == 12 && missile.hops > 1) {   // 0x4cf800: the client's hit 16
             const int radius = missile_info.hit_par1 > 0 ? missile_info.hit_par1 : std::max(calc(*skill, skill->aurarange, missile.level), 1);
             auto sub = [](float cells) { return int(std::floor(cells * 5)); };
             const auto wall = [&](int at_x, int at_y) { return level->blocked((float(at_x) + 0.5f) / 5, (float(at_y) + 0.5f) / 5, 0x04); };
@@ -1895,7 +1895,7 @@ auto Fight::burst(Missile& missile, std::uint32_t now_ms, int struck) -> void {
             // 51 (FUN_005ac870, volcano debris 2 at its end): HitSubMissile1..3 that are set, each from the missile
             // (tools/emu/missmode.py); its row (481) sets the first alone.
             case 4: case 36: case 51: if (sub) sub_at(missile.x, missile.y, 0, 0); break;
-            case 26:
+            case 26:   // 0x4d0380: the client's hit 29
                 // Grim Ward's start (FUN_005ab8d0): one sub-missile on the spot, flags 0x8001, its
                 // Range sHitPar1, else calc1 at least 5 (tools/emu/hit_grim_ward.py).
                 if (sub) sub_at(missile.x, missile.y, 0, 0, missile_info.hit_par1 > 0 ? missile_info.hit_par1 : std::max(calc(*skill, skill->calc[0], missile.level), 5));

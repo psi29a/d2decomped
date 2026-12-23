@@ -93,7 +93,7 @@ std::optional<Command> decode(std::span<const std::uint8_t> bytes) {
         case opcode::kResurrect: command = cmd::Resurrect{}; break;
         case opcode::kSwapWeapons: command = cmd::SwapWeapons{}; break;
         case opcode::kMercItem: command = cmd::MercItem{ i32() }; break;
-        case opcode::kButton: {
+        case opcode::kButton: {   // 0x54c7c0
             const auto button = input.get<std::uint16_t>();
             if (button == 0x18) command = cmd::Transmute{};
             else if (button == 0x12 || button == 0x17) command = cmd::CloseStorage{ button == 0x17 };

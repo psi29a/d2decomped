@@ -274,9 +274,11 @@ inline std::vector<std::byte> write_save(std::span<const std::byte> original, co
     std::memcpy(bytes.data() + 0x98, header.tints.data(), 16);
     std::memcpy(bytes.data() + 0xA8, header.difficulty.data(), 3);
     w32(0xAB, header.map_id);
+    // 0x568e60
     w16(0xB1, header.merc_dead ? 1 : 0); w32(0xB3, header.merc_seed); w16(0xB7, header.merc_name); w16(0xB9, header.merc_type); w32(0xBB, header.merc_exp);
     // Quests (FUN_00569320): "Woo!", 6, 0x12a, then each difficulty's 96 flag bytes.
     std::memcpy(bytes.data() + 0x14F, "Woo!", 4); w32(0x153, 6); w16(0x157, 298);
+    // 0x65c560
     for (std::size_t difficulty = 0; difficulty < 3; ++difficulty) std::memcpy(bytes.data() + 0x159 + difficulty * 96, header.quests[difficulty].data(), 96);
     // Waypoints (FUN_005693e0): "WS", 1, 0x50, then per difficulty a 24-byte
     // slot: the 16-byte record, whose first word FUN_006610b0 makes 0x102,

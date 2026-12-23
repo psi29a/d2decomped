@@ -521,7 +521,7 @@ inline Stats parse_stats(std::span<const std::byte> save, const ItemTables& item
         throw std::runtime_error("d2s: no stats section");
     Stats stats;
     detail::Bits bits{ save, (kGf + 2) * 8 };
-    for (;;) {
+    for (;;) {   // 0x56a4f0
         const int id = int(bits.read(9));
         if (id == 0x1ff) break;
         if (std::size_t(id) >= item_tables.stats.size() || item_tables.stats[std::size_t(id)].csv_bits == 0)

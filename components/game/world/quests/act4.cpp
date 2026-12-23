@@ -40,8 +40,8 @@ namespace {
 // 6c10: the seal's spot plus these subtiles; [0x744304]+0xb28..).
 struct SealBoss { int operate_fn, superunique, off_x, off_y; };
 constexpr std::array<SealBoss, 3> kSealBosses{ { { d2d::rules::operate_fn::kSealInfector, 0x24, -12, -52 },
-                                                 { d2d::rules::operate_fn::kSealDeSeis, 0x25, -39, 33 },
-                                                 { d2d::rules::operate_fn::kSealVizier, 0x26, 32, 16 } } };
+                                                 { d2d::rules::operate_fn::kSealDeSeis, 0x25, -39, 33 },   // 0x5b6bc0
+                                                 { d2d::rules::operate_fn::kSealVizier, 0x26, 32, 16 } } };   // 0x5b6c10
 constexpr std::uint32_t kFlashFrames = 27;   // object 131's InitFn 59: event 7 at +0x1b frames
 }  // namespace
 

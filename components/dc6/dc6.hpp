@@ -64,7 +64,7 @@ private:
         std::uint32_t value; std::memcpy(&value, source, 4); return value;
     }
 
-    void parse(std::span<const std::byte> bytes) {
+    void parse(std::span<const std::byte> bytes) {   // 0x601340
         constexpr std::size_t kFileHdr = 24;
         constexpr std::size_t kFrameHdr = 32;
         if (bytes.size() < kFileHdr) throw std::runtime_error("DC6: truncated header");
@@ -95,9 +95,9 @@ private:
             Frame frame;
             frame.flipped  = rd32(frame_header + 0)  != 0;
             frame.width    = rd32(frame_header + 4);
-            frame.height   = rd32(frame_header + 8);
+            frame.height   = rd32(frame_header + 8);   // 0x6018c0, 0x6018f0
             frame.offset_x = static_cast<std::int32_t>(rd32(frame_header + 12));
-            frame.offset_y = static_cast<std::int32_t>(rd32(frame_header + 16));
+            frame.offset_y = static_cast<std::int32_t>(rd32(frame_header + 16));   // 0x601920, 0x601950
             // fh + 20: unknown/reserved
             // fh + 24: next-block offset (unused here — the pointer table
             //          already tells us where each frame starts)

@@ -244,6 +244,7 @@ auto Fight::new_game(int difficulty) -> void {
 // inner loop), as are the corpse's and the merc's lists'.
 // The save's merc (FUN_00533c70 -> FUN_005774f0) is made after the player's lists, its own list
 // (FUN_005337f0) after it.
+// FUN_00532520, the old saves' loader, makes the same calls.
 auto Fight::player_joins(std::size_t own_records, std::size_t merc_records) -> void {
         actor->seed = d2d::rules::Rng{ spawning.game.next() };
         for (std::size_t record = 0; record < own_records; ++record) { spawning.game.next(); spawning.game.next(); }
@@ -641,7 +642,7 @@ auto Fight::monster_sounds(Monster& monster, std::uint32_t now_ms) -> void {
         // cltstfunc fails (FUN_004c6140 at 0x4c649e).
         if (const int started = std::exchange(monster.skill_sound, -1); started >= 0 && monster.alive())
             if (const auto* skill = game_data->skills.get(started)) {
-                d2d::rules::ClientStartContext context;
+                d2d::rules::ClientStartContext context;   // 0x4c6660: every client start
                 if (skill->clt_st_func == 17) {                       // Hydra's FUN_004e39a0
                     context.caster_has_room = room_of(*level, monster.unit.x, monster.unit.y) >= 0;
                     context.target_has_room = room_of(*level, (float(monster.skill_x) + 0.5f) / 5, (float(monster.skill_y) + 0.5f) / 5) >= 0;
@@ -663,7 +664,7 @@ auto Fight::monster_sounds(Monster& monster, std::uint32_t now_ms) -> void {
             }
         if (monster.mode != monster.last_mode) {
             monster.last_mode = monster.mode;
-            monster.sound_ms = now_ms;                  // a mode's sound (unit +0x7c: FUN_004cb6a0, FUN_004cc410, FUN_004cb890)
+            monster.sound_ms = now_ms;                  // a mode's sound (unit +0x7c: FUN_004cb6a0, FUN_004cc410, FUN_004cb890); 0x4cab30, 0x4cab60: read, set
             // Struck (FUN_004cc410): the hit's impact and its element's layer, but a critter's.
             // Its state 0x92 skip needs no test: only a gone Baal (FUN_005ef620) and
             // the Ancients' statues (FUN_0063efa0 case 0x219, objects here) take it.
@@ -720,7 +721,7 @@ auto Fight::monster_sounds(Monster& monster, std::uint32_t now_ms) -> void {
         if (sounds->neutral > 0 && !town && by_player && now_ms - neutral_ms >= neutral_gap * 40 && now_ms - monster.sound_ms >= own
             && now_ms - monster.neutral_ms >= own && now_ms / 40 != monster.sound_tick && (monster.sound_tick = now_ms / 40, sound_rng(15) == 0)) {
             play(sounds->neutral, now_ms);
-            monster.neutral_ms = neutral_ms = now_ms;
+            monster.neutral_ms = neutral_ms = now_ms;   // 0x4cab90, 0x4cabc0: read, set
             neutral_gap = 30 + sound_rng(90);
         }
         // Its footsteps walking or running (FUN_004caf60): FsCnt a cycle from FsOff, the
@@ -733,7 +734,7 @@ auto Fight::monster_sounds(Monster& monster, std::uint32_t now_ms) -> void {
         const int pos = int((now_ms - monster.unit.mode_ms) / 40) * rate % length;
         if (now_ms / 40 == monster.step_ms / 40 || !d2d::rules::sound_ids::footfall(pos, rate, length, sounds->fs_count, sounds->fs_offset << 8)) return;
         if (sounds->fs_count > 1 && now_ms - monster.step_ms < std::uint32_t(2 * length / (sounds->fs_count * rate) / 3) * 40) return;
-        monster.step_ms = now_ms;
+        monster.step_ms = now_ms;   // 0x4cac30
         play(d2d::rules::sound_ids::footstep(sounds->footstep, floor_material_at(monster.unit.x, monster.unit.y), monster.mode == "RN"), now_ms);
         if (sounds->footstep_layer > 0 && int(sound_rng(100)) < sounds->fs_chance) play(sounds->footstep_layer, now_ms);
     }

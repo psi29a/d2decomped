@@ -439,6 +439,7 @@ inline constexpr std::array<QuestSlot, 6> kQuestSlot = { { { 26, 121, 32, 65 }, 
 inline constexpr std::array<int, 5> kQuestTabX = { 5, 0x43, 0x81, 0xbf, 0xfd };
 inline constexpr std::array<int, 4> kQuestTabXClassic = { 5, 0x52, 0x9f, 0xec };
 // The log's client state (QuestLog.cpp's globals).
+// 0x4a3000, 0x4a3020, 0x4a3050, 0x4a3410: emptied as a game starts.
 struct QuestLog {
     touch::QuestNotice touch_notice;
     bool open = false;                       // UI 0xf

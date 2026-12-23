@@ -144,7 +144,7 @@ auto Loot::land(GroundItem ground_item, std::uint32_t now_ms, const Level* onto)
         info == game_data->rules.item_info.end() || info->second.flippy.empty()) return;   // nothing to show on the ground
     number(ground_item);
     if (onto && onto != ground_level) { kept[onto].push_back(std::move(ground_item)); return; }
-    cues.cue("item_flippy", now_ms, ground_item.x, ground_item.y);
+    cues.cue("item_flippy", now_ms, ground_item.x, ground_item.y);   // 0x4c18b0
     const auto [sound, frame] = flippy_sound(*game_data, ground_item.item);
     cues.cue(sound, now_ms + std::uint32_t(frame) * 40, ground_item.x, ground_item.y);
     ground.push_back(std::move(ground_item));

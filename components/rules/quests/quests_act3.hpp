@@ -51,7 +51,7 @@ struct LamEsenQuest {
     static constexpr int kQuest = 0x11, kAlkor = monster_ids::kAlkor, kInit = 549, kSuccess = 564;
     static constexpr int kLowerKurast = 79, kDocks = 75, kStatPoints = 5;
     static constexpr const char* kTome = "bbb";
-    bool open = true;              // +9
+    bool open = true;              // +9; 0x5b7e90: its init
     int state = 0;                 // +0xc: 0 not yet, 1 given out, 2 told, 3 under way, 4 tome carried, 5 done
     bool first = true;             // data+0: the first hand-in pays everyone in act 3
     bool stand_taken = false;      // data+0x18 2: the stand's mode (InitFn 23)
@@ -196,7 +196,7 @@ struct GoldenBirdQuest {
     static constexpr int kCainFigurine = 527, kMeshifSwap = 529, kCainBird = 531, kAlkorTakes = 534, kAlkorPotion = 538;
     static constexpr const char *kFigurine = "j34", *kBird = "g34", *kPotion = "xyz";
     static constexpr int kLifeBonus = 20;
-    bool open = true;              // +9
+    bool open = true;              // +9; 0x5baa70: its init
     int state = 0;                 // +0xc: 1 figurine, 2 Cain told, 3 the bird, 4 Alkor has it, 5 done
     int log = 0;                   // +0xb
     bool armed = true;             // data+1: the next boss made in act 3 carries it
@@ -527,7 +527,7 @@ struct KhalimQuest {
     static constexpr int kQuest = 0x12, kCain = monster_ids::kCainAct3, kGreatMarsh = 77;
     static constexpr int kTells = 543, kHeart = 544, kEye = 545, kBrain = 546, kFlail = 547, kWill = 548;
     static constexpr const char *kEyeCode = "qey", *kBrainCode = "qbr", *kHeartCode = "qhr", *kFlailCode = "qf1", *kWillCode = "qf2";
-    struct Parts { bool eye = false, brain = false, heart = false, flail = false, will = false; };
+    struct Parts { bool eye = false, brain = false, heart = false, flail = false, will = false; };   // 0x5bda30: its init
     bool open = true;              // +9
     int state = 0;                 // +0xc: 1 given out, 2 told
     int log = 0;                   // +0xb
@@ -807,7 +807,7 @@ struct BlackenedTempleQuest {
 struct GuardianQuest {
     static constexpr int kQuest = 0x16, kOrmus = monster_ids::kOrmus, kTells = 628, kReportFirst = 657, kReportLast = 663;
     static constexpr int kDocks = 75, kDuranceOfHate1 = 100, kDuranceOfHate3 = 102;
-    bool open = true;              // +9
+    bool open = true;              // +9; 0x5bcdc0: its init
     int state = 0;                 // +0xc
     int log = 0;                   // +0xb
     bool dead = false;             // data+0xc 2: Mephisto's dead

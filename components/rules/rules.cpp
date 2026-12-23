@@ -146,7 +146,7 @@ int store_tab_for(const Tables& tables, const std::string& code) {
     return kind == 1 ? 0 : kind == 2 ? 1 : 3;
 }
 
-int vendor_index(int hc_idx) {
+int vendor_index(int hc_idx) {   // 0x536f80
     switch (hc_idx) {
         case 0x94: return 0;  case 0x93: return 1;  case 0x9a: return 2;  case 0xb2: return 3;
         case 0xca: return 4;  case 0xb1: return 5;  case 0xfd: return 6;  case 0xfe: return 7;
@@ -785,6 +785,7 @@ std::int64_t store_sell(const Tables& tables, Store& store, std::size_t index, s
     const auto cap = stats.get(d2d::d2s::kLevel) * 10000, purse = stats.get(d2d::d2s::kGold);
     const auto over = std::max<std::int64_t>(purse + price - std::max(cap, purse), 0);
     stats.values[d2d::d2s::kGold] = purse + price - over;
+    // 0x575fa0
     const bool kept = !(sold.quality == 1 && sold.qsub == 1) && !(sold.flags & 0x100u) && sold.quality != 7 && !sold.personalized && !sold.ethereal
                       && sold.socketed_items.empty() && !store.gamble && !store_perm(store, sold.code);
     if (kept) {
@@ -1567,6 +1568,7 @@ void respec(d2d::d2s::Stats& stats, const std::array<int, 4>& base, const ClassG
 // (2), energy (1) and vitality (3), read whole (FUN_00625480), at reqstr
 // (+0x176), reqdex (+0x178), reqint (+0x17a) and reqvit (+0x17c). The client's
 // greying (FUN_004ac200) calls the same FUN_00644920.
+// 0x56c700.
 bool can_learn(const Tables& tables, int cls, int skill_index, const std::array<std::uint8_t, 30>& levels, int clvl,
                const std::array<int, 4>& attributes) {
     if (cls < 0 || cls > 6 || skill_index < 0 || std::size_t(skill_index) >= tables.class_skills[std::size_t(cls)].size()) return false;
@@ -1578,7 +1580,7 @@ bool can_learn(const Tables& tables, int cls, int skill_index, const std::array<
     return true;
 }
 
-bool learn_skill(const Tables& tables, int cls, int skill_index, std::array<std::uint8_t, 30>& levels, d2d::d2s::Stats& stats,
+bool learn_skill(const Tables& tables, int cls, int skill_index, std::array<std::uint8_t, 30>& levels, d2d::d2s::Stats& stats,   // 0x570080
                  const std::array<int, 4>& attributes) {
     if (stats.get(d2d::d2s::kSkillPts) <= 0 || !can_learn(tables, cls, skill_index, levels, int(stats.get(d2d::d2s::kLevel)), attributes)) return false;
     ++levels[std::size_t(skill_index)];
@@ -1678,8 +1680,8 @@ void apply_mod(const Tables& tables, const Mod& mod, std::vector<d2d::d2s::ItemP
             target->item->defense = std::max(target->item->defense + 1, target->base->maxac + 1);
         int result = 0;
         switch (func) {
-            case 1: case 2: result = put(stat, 0, draw()); break;
-            case 3: case 4: case 8: result = put(stat, 0, value()); break;
+            case 1: case 2: result = put(stat, 0, draw()); break;   // 0x65eb30, 0x65eba0
+            case 3: case 4: case 8: result = put(stat, 0, value()); break;   // 0x65ec10, 0x65f2b0
             case 5: result = damage(kMinDamage, kSecondaryMinDamage, kThrowMinDamage, value(), true); break;
             case 6: result = damage(kMaxDamage, kSecondaryMaxDamage, kThrowMaxDamage, value(), true); break;
             case 7:
@@ -1688,9 +1690,9 @@ void apply_mod(const Tables& tables, const Mod& mod, std::vector<d2d::d2s::ItemP
                 else { put(kMinDamagePercent, 0, result); put(kMaxDamagePercent, 0, result); }
                 break;
             case 9: if (const int amount = value(); amount != 0) result = put(stat, par, amount); break;
-            case 10: if (const int amount = value(); amount != 0) result = put(stat, par % 3 + par / 3 * 8, amount); break;
+            case 10: if (const int amount = value(); amount != 0) result = put(stat, par % 3 + par / 3 * 8, amount); break;   // 0x65f3f0
             case 11: result = put(stat, par * 64 + (skill_level() & 63), mod.min < 1 ? 5 : mod.min); break;
-            case 12: result = put(stat, draw(), par); break;
+            case 12: result = put(stat, draw(), par); break;   // 0x65fc40
             case 13:
                 result = put(stat, 0, draw());
                 if (target && result != 0) {
@@ -1722,9 +1724,11 @@ void apply_mod(const Tables& tables, const Mod& mod, std::vector<d2d::d2s::ItemP
                 result = sockets;
                 break;
             }
+            // 0x65f960
             case 15: result = mod.min; if (stat == kMinDamage) damage(kMinDamage, kSecondaryMinDamage, kThrowMinDamage, result); else put(stat, 0, result); break;
+            // 0x65f9d0
             case 16: result = mod.max; if (stat == kMaxDamage) damage(kMaxDamage, kSecondaryMaxDamage, kThrowMaxDamage, result); else put(stat, 0, result); break;
-            case 17:
+            case 17:   // 0x65fa40
                 result = par != 0 ? par : draw();
                 if (result != 0 && stat == kMaxDamage) damage(kMaxDamage, kSecondaryMaxDamage, kThrowMaxDamage, result);
                 else put(stat, 0, result);
@@ -1745,18 +1749,18 @@ void apply_mod(const Tables& tables, const Mod& mod, std::vector<d2d::d2s::ItemP
                 result = charges;
                 break;
             }
-            case 20: if (target) result = put(kIndestructible, 0, 1); break;
-            case 21: result = put(stat, property_func.val, draw()); break;
-            case 22: result = put(stat, par, draw()); break;
-            case 23:
+            case 20: if (target) result = put(kIndestructible, 0, 1); break;   // 0x65fae0
+            case 21: result = put(stat, property_func.val, draw()); break;   // 0x65fb50
+            case 22: result = put(stat, par, draw()); break;   // 0x65fbf0
+            case 23:   // 0x65fd20
                 if (target && !target->item->ethereal && target->item->max_durability > 0) {   // FUN_0065e4d0
                     target->item->ethereal = true;
                     if (target->kind == 1) target->item->defense = target->item->defense * 3 / 2;   // durability as it was (FUN_00556ca0 halves it, not this)
                     result = 1;
                 }
                 break;
-            case 24: result = put(stat, par, value()); break;
-            case 36: result = put(stat, draw(), property_func.val); break;
+            case 24: result = put(stat, par, value()); break;   // 0x65f390
+            case 36: result = put(stat, draw(), property_func.val); break;   // 0x65fba0
             default: break;
         }
         if (k == 0) first = result;
@@ -2716,6 +2720,7 @@ Store open_gamble(const Tables& tables, std::string npc_id, int hc_idx, int clvl
 // (FUN_00629370 on its code; carried gold, then the stash) and takes it
 // into the inventory, identified (C->S 37 -> FUN_00578640). False if it
 // can't be paid for or doesn't fit.
+// 0x54bc30.
 Trade store_gamble(const Tables& tables, Store& store, int index, std::vector<d2d::d2s::Item>& items, d2d::d2s::Stats& stats, int cols, int rows) {
     auto& tab = store.tabs[std::size_t(store.tab)];
     auto item = tab[std::size_t(index)];
@@ -2807,7 +2812,7 @@ MercStats merc_stats(const Tables& tables, int id, std::uint32_t exp) {
         if (hireling.version == 100 && hireling.id == id) { first = &hireling; break; }
     if (!first) return merc;
     for (int level = 1; level < 99; ++level)
-        if ((long long)(level + 1) * first->exp_per_level * level * level <= (long long)exp) merc.level = level;
+        if ((long long)(level + 1) * first->exp_per_level * level * level <= (long long)exp) merc.level = level;   // 0x663790
     const Hireling* row = first;
     for (const auto& hireling : tables.hirelings) {
         if (hireling.version != 100 || hireling.id != id) continue;

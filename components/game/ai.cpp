@@ -2160,6 +2160,7 @@ bool think(const GameData& game_data, const Level& level, Monster& monster, std:
                 if (!spot) { ctx.idle(0); return true; }
                 unit.x = Fine::centre(spot->first); unit.y = Fine::centre(spot->second);
                 monster.buried = false;
+            // 0x4e0bd0
             } else if (start && (start->srvstfunc == d2d::rules::ServerStartFunction::kMaggotDown || start->srvstfunc == d2d::rules::ServerStartFunction::kSubmerge)) {
                 monster.buried = true;
             } else if (start && start->srvstfunc == d2d::rules::ServerStartFunction::kEmerge) {
@@ -2577,7 +2578,7 @@ bool monster_update(const GameData& game_data, const Level& level, Monster& mons
             }
             return false;
         }
-        if (monster.diab_run == 2) {
+        if (monster.diab_run == 2) {   // 0x4e1e50: the client's own
             const int loop = std::max(par[3] - par[5] + 1, 1);
             monster.seq_frame = par[2] + frames <= par[3] ? par[2] + frames : par[5] + (par[2] + frames - par[5]) % loop;
             const float chill = now_ms < monster.chill_until ? float(100 + type_info.diff[std::size_t(monster.difficulty)].cold_effect) / 100.f : 1.f;
@@ -2656,7 +2657,7 @@ bool monster_update(const GameData& game_data, const Level& level, Monster& mons
     // the target stood, srvdofunc 88 FUN_005cb580 fires): SC frames 4..12
     // (MonSeq seq_andarielspray's events; AnimData ANSCHTH's agree) each
     // send one andarielspray from her at rules::andariel_spray_aim.
-    if (monster.mode == "SC" && monster.skill == d2d::rules::kAndrialSpray) {
+    if (monster.mode == "SC" && monster.skill == d2d::rules::kAndrialSpray) {   // 0x4e0c90: the client's start
         const int frame = int((now_ms - unit.mode_ms) / game_data.npc_timing(monster.npc, "SC").ms_per_frame());
         const int x = subtile(unit.x), y = subtile(unit.y);
         while (monster.skill_frame < std::min(frame, 12))
@@ -2953,6 +2954,7 @@ bool monster_update(const GameData& game_data, const Level& level, Monster& mons
             } else if (const int fireball = skill_id(game_data, "VampireFireball"); monster.skill >= 0 && (monster.skill == fireball || monster.skill == skill_id(game_data, "VampireMissile"))) {
                 // srvmissile vampirefireball / firehead at the target.
                 andariel_missile(game_data, monster, monster.skill == fireball ? "vampirefireball" : "firehead", dx, dy, now_ms, missiles, skill_level(game_data, monster, monster.skill));
+            // 0x4e2320, 0x4e2410: the client's start and do.
             } else if (const auto* bite_skill = seq ? active_skill : nullptr; bite_skill && bite_skill->srvdofunc == d2d::rules::ServerDoFunction::kMosquito) {
                 // The Mosquito's bite (do 107, FUN_005cda00) on its event-1 row: at the unit its cast started on (the
                 // node's +0x1c, FUN_00552f60), in melee (FUN_00622c40), a sure hit of the skill's record
@@ -3210,6 +3212,7 @@ bool monster_update(const GameData& game_data, const Level& level, Monster& mons
                     const auto taken = d2d::rules::monster_blow(foe.fighter, foe.level, foe.motion(), stats, false, monster.seed, false, true, true);   // the record is min == max, not FUN_0057b420's roll
                     foe.take(taken, monster.id);
                     if (taken.hit) foe.struck_by(type_info.hit_class);
+                // 0x4e2a40: the client's own.
                 } else if (cast->srvdofunc == ServerDoFunction::kFingerMageSpider || cast->srvdofunc == ServerDoFunction::kDoomKnightMissile
                            || cast->srvdofunc == ServerDoFunction::kGuidedMissile) {
                     // FUN_005ccfa0 / FUN_005cdfb0 / do 10: one srvmissilea at the target;
@@ -3291,7 +3294,7 @@ bool monster_update(const GameData& game_data, const Level& level, Monster& mons
                     // +0x14 / +0x18), heading a subtile on at (+1, +1); every shipped
                     // row (Vel 0) stands.
                     const float aim_x = monster.at_point ? (float(monster.skill_x) + 0.5f) / 5 - unit.x : dx, aim_y = monster.at_point ? (float(monster.skill_y) + 0.5f) / 5 - unit.y : dy;
-                    const auto meteor = game_data.missiles.find(cast->srvmissilea);
+                    const auto meteor = game_data.missiles.find(cast->srvmissilea);   // 0x4c7b20
                     const int size = meteor == game_data.missiles.end() ? 1 : std::max(meteor->second.size, 1);
                     const int point_x = subtile(unit.x + aim_x), point_y = subtile(unit.y + aim_y);
                     bool clear = true;

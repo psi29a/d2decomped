@@ -164,7 +164,7 @@ auto ClientSession::input(const Mouse& mouse, bool over_ui) const -> std::vector
             if (mouse.press_this_frame || mouse.down) ground_move(mouse.press_this_frame, out);
             return out;
         }
-        if (mouse.press_this_frame) {
+        if (mouse.press_this_frame) {   // 0x44bf40: the field's press: 8 a run, 4 standing still
             if (live) use_hand(true, view.monsters[std::size_t(hovered_monster_index)].id);
             else if (hostile_player) use_hand(true, int(hostile_player->id), false, 0);
             else if (hovered_ground() >= 0) out.push_back(cmd::Pickup{ view.ground[std::size_t(hovered_ground())].id });

@@ -37,12 +37,12 @@ void quest_bits_loaded(QuestBits& quest_bits) {
 }
 namespace quest {
 
-bool bit(const QuestBits& quest_bits, int quest, int bit) {
+bool bit(const QuestBits& quest_bits, int quest, int bit) {   // 0x410b30
     const int bit_index = quest * 16 + bit;
     return quest_bits[std::size_t(bit_index >> 3)] >> (bit_index & 7) & 1;
 }
 
-void set(QuestBits& quest_bits, int quest, int bit, bool set) {
+void set(QuestBits& quest_bits, int quest, int bit, bool set) {   // 0x410b10, 0x410b50
     const int bit_index = quest * 16 + bit;
     const auto mask = std::uint8_t(1u << (bit_index & 7));
     auto& byte = quest_bits[std::size_t(bit_index >> 3)];

@@ -827,9 +827,12 @@ auto Fight::start_swing(std::uint32_t now_ms, bool shown) -> bool {
                 const int lvl = cast_level(asked);
                 pay(*skill, lvl);
                 actor->swing_skill = actor->attack_skill;
+                // 0x4f20c0: the client's Dragon Talon.
                 if (skill->srvstfunc == ServerStartFunction::kDragonTalon || skill->srvstfunc == ServerStartFunction::kRepeatedHit || skill->srvstfunc == ServerStartFunction::kFend) {   // Talon's kicks (FUN_005d5970), Zeal's hits (FUN_005daf40)
                     const auto env = calc_env();
+                    // 0x4f4450: the client's Zeal and Fury.
                     int value = d2d::rules::eval_calc(game_data->skills, skill->calc[0], env, skill->id, lvl);
+                    // 0x4f42e0: the client's.
                     if (skill->srvstfunc == ServerStartFunction::kFend) value = std::min(value, int(in_reach().size()));   // Fend (FUN_005dae30): one per enemy in reach (FUN_0056bc80), at most calc1
                     actor->kicks_left = std::max(value, 1) - 1;
                 }
@@ -1372,6 +1375,7 @@ auto Fight::strike(std::uint32_t now_ms) -> void {
                 const bool strafing = skill->srvdofunc == ServerDoFunction::kStrafe && actor->strafe_left > 0;
                 if (strafing) strafe_shot(*skill, now_ms);
                 else { settle_cast(); do_sounds(now_ms); fire(*skill, now_ms); start_delay(now_ms); }
+                // 0x4c76d0
                 if (skill->srvdofunc == ServerDoFunction::kStrafe && actor->strafe_left > 0) restart_swing(skill->par[5], now_ms);
             }
             return;

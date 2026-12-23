@@ -120,6 +120,7 @@ void PartyPanel::draw(std::vector<std::uint8_t>& framebuffer, const Scene& scene
             if (word) put(font8, string_id(scene, word), 0xbe + 0x1b, bottom - 2, 0, true);
         }
         for (const auto& box : kBoxes) {
+            // 0x479c20, 0x479c60, 0x479ca0, 0x479ce0
             cel(scene.party_boxes, (row.flags & box.flag) ? box.on : box.off, box.x, bottom + box.dy);
             if (box.flag == 8 && !hostile_allowed(row, own))
                 for (int y = panel_dy() + bottom + box.dy - 0x14; y < panel_dy() + bottom + box.dy && y < height; ++y)

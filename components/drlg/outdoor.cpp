@@ -623,7 +623,7 @@ struct Gen {
         if (flags & 0x10) {
             for (int y = 0; y < cells_high; ++y)
                 for (int x = 1; x < cells_wide - 1; ++x)
-                    if (g04.get(x, y) == 28 && ((g2c.get(x, y) >> 16) & 0xf) == 1) {
+                    if (g04.get(x, y) == 28 && ((g2c.get(x, y) >> 16) & 0xf) == 1) {   // 0x67fb90, 0x67fc20
                         const int hub_x = level.rect.x + 3 + x * 8;
                         for (int i = 0; i < ends; ++i) {
                             auto& hub = hub_points[std::size_t(i)];
@@ -695,7 +695,7 @@ struct Gen {
                 const auto& node = pool[std::size_t(cur)];
                 if (node.x == goal_x && node.y == goal_y) { found = cur; break; }
                 const int next_x = node.x + kStepX[std::size_t(node.dir)], next_y = node.y + kStepY[std::size_t(node.dir)];
-                bool ok = next_x == goal_x && next_y == goal_y;
+                bool ok = next_x == goal_x && next_y == goal_y;   // 0x6815c0
                 if (!ok && g2c.in(next_x, next_y) && !(g2c.get(next_x, next_y) & 0x200)) {
                     ok = true;
                     for (int step = cur; step >= 0; step = pool[std::size_t(step)].parent)
@@ -1303,7 +1303,7 @@ inline void room_tiles(Room& room, const OutdoorData& data, const OutdoorLevel& 
     const bool desert = level.rect.level >= level_ids::kRockyWaste && level.rect.level <= level_ids::kCanyonOfTheMagi;
     std::array<std::uint8_t, 121> mask{};
     const int origin_x = level.rect.x + room.x - 1, origin_y = level.rect.y + room.y - 1;
-    auto dot = [&](int x, int y) {
+    auto dot = [&](int x, int y) {   // 0x680a70
         x -= origin_x; y -= origin_y;
         if (x >= 0 && y >= 0 && x < 11 && y < 11) mask[std::size_t(y * 11 + x)] = 1;
     };
@@ -1335,6 +1335,7 @@ inline void room_tiles(Room& room, const OutdoorData& data, const OutdoorLevel& 
     for (int x = 1; x <= 9; ++x)
         for (int y = 9; y >= 1; --y) {
             if (!masked(x, y)) continue;
+            // 0x6809c0, 0x680b10
             const int idx = masked(x - 1, y + 1) | masked(x - 1, y) << 1 | masked(x - 1, y - 1) << 2 | masked(x, y + 1) << 3
                           | masked(x, y - 1) << 4 | masked(x + 1, y + 1) << 5 | masked(x + 1, y) << 6 | masked(x + 1, y - 1) << 7;
             if (idx && kRoad[std::size_t(idx)])

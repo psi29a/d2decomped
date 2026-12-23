@@ -607,7 +607,7 @@ AndarielAct andariel_think(bool in_melee, const std::array<bool, 3>& skill, cons
 // from her, facing `dir64` (FUN_005cb580): the radius-3 ring point that
 // way (0x6e3188 into the DIR32 ring table FUN_0063e7e0), then frames 4..12
 // sweep across it (0x6e3140, 99 = no offset; frame 8 aims at the ring point).
-std::pair<int, int> andariel_spray_aim(int dir64, int frame) {
+std::pair<int, int> andariel_spray_aim(int dir64, int frame) {   // 0x4e0d40: the client's
     static constexpr std::array<int, 32> kDx{ 0, -1, -1, -1, 0, 1, 1, 1, 0, -1, -2, -2, -2, -2, -2, -1, 0, 1, 2, 2, 2, 2, 2, 1, 0, -3, -3, -3, 0, 3, 3, 3 };
     static constexpr std::array<int, 32> kDy{ -1, -1, 0, 1, 1, 1, 0, -1, -2, -2, -2, -1, 0, 1, 2, 2, 2, 2, 2, 1, 0, -1, -2, -2, -3, -3, 0, 3, 3, 3, 0, -3 };
     const auto octant = std::size_t(((dir64 + 4) >> 3) & 7);
