@@ -592,7 +592,7 @@ auto Fight::update_fighters(std::uint32_t now_ms) -> void {
                                                           skill_status(skill->id, now_ms), panel_unit);   // FUN_004d9fc0: 0, 1, 6, 8 draw
             }
         }
-        pets_recap();
+        pets_recap(now_ms);
     }
 
 // The player's pet caps (FUN_00575900): each pet type a node of the player's
@@ -612,7 +612,7 @@ auto Fight::update_fighters(std::uint32_t now_ms) -> void {
 // byte-matched source (PlayerPets.cpp, MATCH at 0x575900) read.
 // 0x56de40, 0x583bd0: after the passives.
 // 0x575a80: each type's basemax.
-auto Fight::pets_recap() -> void {
+auto Fight::pets_recap(std::uint32_t now_ms) -> void {
         if (actor->pets.empty() || !skill_level) return;
         // A cast from a charge reads its entry's level through skill_level: the skill's own node is asked with that
         // entry set aside (its own node is in charged_skills).
@@ -643,14 +643,14 @@ auto Fight::pets_recap() -> void {
         std::vector<std::string_view> types;
         types.reserve(actor->pets.size());
         for (const auto& pet : actor->pets) {
-            const auto* row = game_data->skills.get(pet.skill);
+            const auto* row = pet.unlisted || pet.monster.mode == "DT" ? nullptr : game_data->skills.get(pet.skill);   // a dead one is off its list
             types.emplace_back(row ? std::string_view(row->pettype) : std::string_view{});
         }
         std::vector<std::pair<std::string_view, int>> capped;
         capped.reserve(caps.size());
         for (const auto& [type, cap] : caps) capped.emplace_back(type, cap);
         const auto cut = d2d::rules::pets_over_caps(types, capped);
-        for (auto index = cut.rbegin(); index != cut.rend(); ++index) actor->pets.erase(actor->pets.begin() + std::ptrdiff_t(*index));
+        for (const auto index : cut) drop_pet(actor->pets[index], now_ms);
     }
 
 // The unit's stats are live in game.exe: a command that moves gear changes them before the next command

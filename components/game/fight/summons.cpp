@@ -323,18 +323,18 @@ auto Fight::summon_one(const d2d::rules::Skill& skill, int type, int lvl, const 
                           && (game_data->pet_types.empty() || (new_pet_type && new_pet_type != game_data->pet_types.data()));
         if (tracked) {
             if (new_pet_type && new_pet_type->group > 0) {
-                std::erase_if(actor->pets, [&](const Pet& pet) {
-                    if (pet.unlisted) return false;
+                for (auto& pet : actor->pets) {
+                    if (pet.unlisted || pet.monster.mode == "DT") continue;
                     const auto* pet_skill = game_data->skills.get(pet.skill);
-                    if (!pet_skill || pet_skill->pettype == skill.pettype) return false;
+                    if (!pet_skill || pet_skill->pettype == skill.pettype) continue;
                     const auto* pet_type = game_data->pet_type(pet_skill->pettype);
-                    return pet_type && pet_type != game_data->pet_types.data() && pet_type->group == new_pet_type->group;
-                });
+                    if (pet_type && pet_type != game_data->pet_types.data() && pet_type->group == new_pet_type->group) drop_pet(pet, now_ms);
+                }
             }
             auto same = [&](const Pet& pet) {
-                return !pet.unlisted && game_data->skills.get(pet.skill) && game_data->skills.get(pet.skill)->pettype == skill.pettype;
+                return !pet.unlisted && pet.monster.mode != "DT" && game_data->skills.get(pet.skill) && game_data->skills.get(pet.skill)->pettype == skill.pettype;
             };
-            while (std::ranges::count_if(actor->pets, same) >= max) actor->pets.erase(std::ranges::find_if(actor->pets, same));
+            while (std::ranges::count_if(actor->pets, same) >= max) drop_pet(*std::ranges::find_if(actor->pets, same), now_ms);
         }
         const int clvl = int(actor->character.stats.get(d2d::d2s::kLevel));
         // FUN_005c49e0 (the level, then MonLvl's defense and attack rating added): Raise (0x5c4c5e), the golems

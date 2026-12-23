@@ -263,6 +263,13 @@ auto Fight::pets_cross(const Level* from, const Level* destination, float dx, fl
             }
     }
 
+auto Fight::drop_pet(Pet& pet, std::uint32_t now_ms) -> void {
+        pet.monster.hit_points = 0;
+        pet.monster.life_frac = 0;
+        pet.unlisted = true;
+        set_mode(*game_data, pet.monster, "DT", now_ms);
+    }
+
 // The player's death played out, or an act change in a classic game (FUN_0057fca0, FUN_0053acc0 -> FUN_00575bc0): for
 // each PetType row from 1 its list is emptied, every pet of it dying with no killer (FUN_00574570 -> FUN_00574450:
 // mode 0), and the hireling's (row 7) one, not dead yet, dies too and waits to be paid for.
@@ -272,8 +279,7 @@ auto Fight::pets_die(std::uint32_t now_ms) -> void {
             const auto* skill = game_data->skills.get(pet.skill);
             const auto* type = skill ? game_data->pet_type(skill->pettype) : nullptr;
             if (!type || type == game_data->pet_types.data()) continue;             // no row, or row 0 ("none")
-            pet.monster.hit_points = 0;
-            set_mode(*game_data, pet.monster, "DT", now_ms);
+            drop_pet(pet, now_ms);
         }
         if (auto& merc = actor->merc; merc && merc->mode != "DT") {
             merc->hit_points = 0;

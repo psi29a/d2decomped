@@ -1244,7 +1244,8 @@ struct Fight {
     void merc_lost();                                                // dead and gone, to be paid for
     void pets_relocate(const Level* from, const Level* destination, float dx, float dy, float x, float y);
     // The player's pets cut to each pet type's cap at the skills' current levels (oldest first).
-    void pets_recap();
+    void pets_recap(std::uint32_t now_ms);
+    void drop_pet(Pet& pet, std::uint32_t now_ms);          // off its list and dead, with no killer (FUN_00574850 -> FUN_00574450)
     // Walking over an edge into `destination` (shifted by dx, dy): the monsters
     // near the players come along, as game.exe's walk from room to room does.
     // `movers` (stage 9: the players who crossed, already shifted): those near
