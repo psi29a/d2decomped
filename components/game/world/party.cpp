@@ -37,6 +37,16 @@ void set_state(World::Player& self, const World::Player& other, int value) { sel
 
 }  // namespace
 
+// A joiner and each player already in get a node of each other (FUN_0055b620 -> FUN_0055b540): theirs of the joiner
+// INVITE, the joiner's of one in a party no button.
+auto World::relations_join(Player& joiner) -> void {
+    each_player_anywhere([&](Player& other) {
+        if (&other == &joiner) return;
+        link(other, joiner);
+        link(joiner, other);
+    });
+}
+
 auto World::player_by_id(int id) -> Player* {
     for (auto& player : players) if (player->id == id) return player.get();
     for (Player* player : elsewhere) if (player->id == id) return player;

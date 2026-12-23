@@ -410,6 +410,7 @@ auto World::join(const Character& entering, bool own_screen) -> Player& {
         lay_save_corpse(entering);
         item_ids();
         d2d::log::info("{} joins the game (player {})", player.character.name, player.id);
+        relations_join(player);
         // d2d (deviations.md 7): as if the first player invited them and they accepted (world/party.cpp).
         if (!own_screen || auto_party) {
             act_as(lead());

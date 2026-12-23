@@ -5,7 +5,7 @@
 // but in no party with them takes none. The Countess's quest reaches her killer's party anywhere in Act 1
 // (LAB_005953d0 -> LAB_00595370), a partner in camp on another level's turn too. Made-up rows
 // (test_data.hpp): the rule, not the game's numbers. Mephisto's and Diablo's kills reach the party in their act
-// (FUN_005bc750, FUN_005b4da0), and a stranger there takes bit 14.
+// (FUN_005bc750, FUN_005b4da0), and a stranger there takes bit 14. A joiner's party buttons.
 
 #include <ai/units.hpp>
 #include <character.hpp>
@@ -126,6 +126,22 @@ int main() try {
         }
         world.elsewhere.clear();
         std::printf("%s: the partner in town shares it, the stranger beside them doesn't\n", mephisto ? "Mephisto" : "Diablo");
+    }
+    {   // A joiner's nodes (FUN_0055b540): INVITE at them for everyone in, no button at one who has a party.
+        World world(&test.data, -1, -1);
+        Level camp;
+        camp.id = d2d::rules::level_ids::kRogueEncampment;
+        camp.ds1 = d2d::ds1::Map(8, 8, 1, 1);
+        world.level = &camp;
+        world.actor->character = character;
+        world.auto_party = false;
+        auto& alone = world.join(character, true);
+        world.lead().party = 3;
+        auto& joiner = world.join(character, true);
+        const auto button = [](const World::Player& self, const World::Player& other) { return self.relations.party_state(self.id, other.id); };
+        assert(joiner.relations.entries().size() == 2 && alone.relations.entries().size() == 2);
+        assert(button(joiner, world.lead()) == 1 && button(joiner, alone) == 0);
+        assert(button(world.lead(), joiner) == 0 && button(alone, joiner) == 0);
     }
     std::puts("test_party_rewards: ok");
     return 0;

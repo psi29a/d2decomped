@@ -404,6 +404,7 @@ struct World {
     std::vector<Party> parties;
     std::uint16_t party_counter = 0;
     int new_party();                                  // FUN_00540100 / FUN_005400b0: its id
+    void relations_join(Player& joiner);
     void add_to_party(int party, Player& player);     // FUN_00540320
     // `each` for every player in the game, on any level (FUN_005538d0's walk), not acting as them.
     template <class Each> void each_player_anywhere(Each&& each) {
