@@ -3,6 +3,7 @@
 #include "uniques.hpp"
 
 #include "montypes.hpp"
+#include "points.hpp"
 #include "rules.hpp"
 
 #include <algorithm>
@@ -333,8 +334,16 @@ int shadow_nova_level(int shadow_warrior_level, int life_percent) {
     return life_percent > 10 ? 1 : level;
 }
 
+namespace {
+constexpr int kCE[3] = { 50, 35, 20 };   // MonsterCEDamagePercent
+}
+
+std::pair<int, int> doll_blast(int row_max_life, int difficulty) {
+    const int value = mul_div(row_max_life, kCE[std::clamp(difficulty, 0, 2)], 100);
+    return { value * 60 / 100, value };
+}
+
 std::pair<int, int> fire_blast(int max_life, int difficulty) {
-    static constexpr int kCE[3] = { 50, 35, 20 };
     const int difficulty_index = std::clamp(difficulty, 0, 2);
     int value = max_life * kCE[difficulty_index] / 100;
     value = difficulty_index == 0 ? value - value / 4 : difficulty_index == 1 ? value - value / 3 : value / 8;

@@ -210,6 +210,7 @@ auto Fight::boss_events(std::span<Foe> foes, std::uint32_t now_ms) -> void {
                 if (clouds) charged_bolts("queenpoisoncloud", mlvl);
             const bool questcomplete = std::ranges::contains(monster.mods, d2d::rules::umod::questcomplete) || std::ranges::contains(family, d2d::rules::umod::questcomplete);
             if (questcomplete && monster.mode != monster.fx_mode && monster.mode == "DT") quest_death(monster, now_ms);
+            if (monster.mode != monster.fx_mode && monster.mode == "DT") death_damage(monster, foes, now_ms);
             // Shatter_on_death (MonUMod 35, every frozenhorror1 by FUN_005b21b0):
             // hook 1 0x5a3a80 puts state 107 (shatter) on it as it dies (mode
             // 0), whatever the kill: no corpse to raise or blow up.
@@ -547,12 +548,84 @@ auto Fight::fire_blast(Monster& monster, std::span<Foe> foes, std::uint32_t now_
             const int hurt = d2d::rules::monster_crit(monster.stats.crit, monster.seed) ? fine * 2 : fine;   // FUN_005ad730
             foe.take(d2d::rules::blast_damage(foe.fighter, hurt, 0, hurt, 0, monster.stats.prime_evil), monster.id);
         }
-        if (const auto found = game_data->missiles.find("monstercorpseexplode"); found != game_data->missiles.end()) {
-            Missile x{ &found->second, monster.unit.x, monster.unit.y, 0, 0, 0, now_ms, now_ms + std::uint32_t(std::max(found->second.range, 1)) * 40, {} };
-            x.visual_only = true;
-            pending.push_back(std::move(x));
-        }
+        corpse_guts(monster, now_ms);
         d2d::log::info("{} explodes ({} fire, {} physical)", monster.npc.name, fine >> 8, fine >> 8);
+    }
+
+auto Fight::corpse_guts(const Monster& monster, std::uint32_t now_ms) -> void {
+        const auto found = game_data->missiles.find("monstercorpseexplode");
+        if (found == game_data->missiles.end()) return;
+        Missile guts{ &found->second, monster.unit.x, monster.unit.y, 0, 0, 0, now_ms, now_ms + std::uint32_t(std::max(found->second.range, 1)) * 40, {} };
+        guts.visual_only = true;
+        pending.push_back(std::move(guts));
+    }
+
+// MonStats deathDmg at the death mode's start (FUN_005a6ff0 0x5a7053), by BaseId:
+// - 0xd4, the Undead Stygian Dolls: rules::doll_blast on every player within 5 subtiles in a clear line
+//   (FUN_0057e090, filter 0x581), and their guts;
+// - 0x1b9, the siege beasts (FUN_005a6eb0): the imp riding it casts its Skill1 (Imp Teleport) at the free spot nearest,
+//   which lets it off; no such spot, or an imp no longer evil, and it dies too (FUN_0057ccb0);
+// - any other (the windows, Baal's clone: FUN_005a6df0): a 32nd of the life of each player in its room, under 3 off and
+//   in sight of it (mask 0x3c01).
+auto Fight::death_damage(Monster& monster, std::span<Foe> foes, std::uint32_t now_ms) -> void {
+        const auto* type_info = mon_type_at(*game_data, monster.type);
+        if (!type_info || !type_info->death_dmg) return;
+        constexpr std::size_t kUndeadDoll = 0xd4, kSiegeBeast = 0x1b9;
+        const auto is_player = [](const Foe& foe) { return foe.alive && !foe.pet && !foe.monster; };
+        if (type_info->base == mon_bin_row(*game_data, kUndeadDoll)) {
+            const int difficulty = std::clamp(monster.difficulty, 0, 2);
+            const int most = type_info->diff[std::size_t(difficulty)].max_hp;
+            const auto& levels = game_data->monsters.lvl;
+            if (levels.empty()) return;
+            const auto& row = levels[std::min(std::size_t(std::max(monster.stats.level, 0)), levels.size() - 1)];
+            const auto [low, high] = d2d::rules::doll_blast(type_info->no_ratio ? most : d2d::rules::mul_div(row.hit_points[std::size_t(difficulty)], most, 100), difficulty);
+            const int fine = (low + monster.seed(high - low)) << 7;
+            for (auto& foe : foes) {
+                if (!is_player(foe) || !blast_reaches(monster, foe, 5)) continue;
+                const int hurt = d2d::rules::monster_crit(monster.stats.crit, monster.seed) ? fine * 2 : fine;
+                foe.take(d2d::rules::blast_damage(foe.fighter, hurt, -1, 0, 0, monster.stats.prime_evil), monster.id);
+            }
+            corpse_guts(monster, now_ms);
+            d2d::log::info("{} blows up ({} physical)", monster.npc.name, fine >> 8);
+            return;
+        }
+        if (type_info->base == mon_bin_row(*game_data, kSiegeBeast)) {
+            if (monster.bound < 0 || std::size_t(monster.bound) >= monsters.size()) return;
+            auto& rider = monsters[std::size_t(monster.bound)];
+            const auto* rider_type = mon_type_at(*game_data, rider.type);
+            if (!rider.riding || !mode_live(rider) || !rider_type) return;
+            const auto skill = game_data->skills.by_name.find(rider_type->skill[0]);
+            const auto* where = mon_level ? mon_level : level;
+            Crowd around;
+            crowd_around(around, rider.unit.x, rider.unit.y);
+            const auto spot = where ? free_spot_near(*where, around, &rider.unit, rider.unit.x.subtile(), rider.unit.y.subtile(), rider.unit.shape.size, 0x3c01) : std::nullopt;
+            if (rider.align == 0 && spot && skill != game_data->skills.by_name.end()) {
+                rider.skill = rider.skill_sound = skill->second;
+                rider.skill_x = spot->first; rider.skill_y = spot->second; rider.skill_unit = -1; rider.at_point = true;
+                rider.unit.walking = false;
+                set_mode(*game_data, rider, rider_type->sk_mode[0].empty() ? "S1" : std::string_view(rider_type->sk_mode[0]), now_ms);
+                rider.struck = false;
+            } else {
+                rider.hit_points = 0;
+                set_mode(*game_data, rider, "DT", now_ms);
+                killed(std::size_t(monster.bound), now_ms, false);
+            }
+            return;
+        }
+        const Level* here = mon_level ? mon_level : level;
+        if (!here) return;
+        const int from_x = monster.unit.x.subtile(), from_y = monster.unit.y.subtile(), size = type_info->size;
+        const auto wall = [&](int at_x, int at_y) { return here->blocked((float(at_x) + 0.5f) / 5, (float(at_y) + 0.5f) / 5, 0x3c01); };
+        for (auto& foe : foes) {
+            if (!is_player(foe) || room_of(*here, foe.x, foe.y) != room_of(*here, monster.unit.x, monster.unit.y)) continue;
+            const int to_x = int(std::floor(foe.x * 5)), to_y = int(std::floor(foe.y * 5));
+            if (d2d::rules::unit_distance(to_x - from_x, to_y - from_y, size, foe.size) >= 3
+                || d2d::rules::sight_blocked(to_x, to_y, foe.size, from_x, from_y, size, wall)) continue;
+            const auto struck = std::ranges::find_if(heroes, [&](const Hero* hero) { return -2 - 2 * hero->id == foe.id; });
+            if (struck == heroes.end()) continue;
+            const int hurt = int((*struck)->character.stats.values[d2d::d2s::kLife] >> 5);
+            foe.take(d2d::rules::blast_damage(foe.fighter, hurt, -1, 0, 0, monster.stats.prime_evil), monster.id);
+        }
     }
 
 auto Fight::killed(std::size_t monster_index, std::uint32_t now_ms, bool credit, KillRecord record) -> void {

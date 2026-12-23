@@ -871,6 +871,8 @@ struct Fight {
     // Fire Enchanted's death blast (uniques.hpp fire_blast): physical and fire, each a 64th of the roll in
     // 256ths, on everyone within difficulty + 4 subtiles; the corpse's guts (monstercorpseexplode).
     void fire_blast(Monster& monster, std::span<Foe> foes, std::uint32_t now_ms);
+    void death_damage(Monster& monster, std::span<Foe> foes, std::uint32_t now_ms);   // MonStats deathDmg, as its death starts
+    void corpse_guts(const Monster& monster, std::uint32_t now_ms);                   // monstercorpseexplode on it, looks alone
     // Umod 33's (a suicide minion's) death blast: its A1 roll as physical
     // and its aip1's element, within its aip4 (fight/).
     void suicide_blast(Monster& monster, std::span<Foe> foes, std::uint32_t now_ms);

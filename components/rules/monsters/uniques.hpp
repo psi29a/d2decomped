@@ -262,6 +262,9 @@ std::array<KillSelf, 5> killself_hooks(int radamentdeath_range);
 int shadow_nova_level(int shadow_warrior_level, int life_percent);
 
 std::pair<int, int> fire_blast(int max_life, int difficulty);
+// An Undead Stygian Doll's as it dies (FUN_005a6ff0, MonStats deathDmg): its row's most life by
+// MonsterCEDamagePercent, 60 % of it up to it, rolled; half a point of physical each.
+std::pair<int, int> doll_blast(int row_max_life, int difficulty);
 // What a Mana Burn monster's landed hit takes off a player's mana, in 256ths.
 int mana_burn_fine(int least, int most, Rng& rng);
 // Spectral hit (FUN_005a3040 / FUN_005a21d0): each attack, one of five
