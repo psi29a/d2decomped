@@ -613,6 +613,9 @@ Lighting frame_light(const Scene& scene, const View& view, float cam_x, float ca
 // game.exe keeps them in the registry) and this frame's marks.
 auto ClientSession::automap_frame() -> void {
         const auto& values = game_menu.value[4];
+        // 0x4576f0, 0x457740, 0x457750, 0x457780, 0x4577b0, 0x4577c0, 0x4577e0, 0x4577f0, 0x45a710, 0x45a720,
+        // 0x47d370, 0x47d3b0, 0x47d3f0, 0x47d430, 0x47d480, 0x47d4a0, 0x47d4d0: the options' getters and
+        // setters, out of range 0.
         automap.mini = character.expansion ? values[1] : 0;
         automap.fade = values[2];
         automap.center = values[3] != 0;
@@ -709,7 +712,7 @@ auto ClientSession::automap_frame() -> void {
             const std::string* title = level_title(*scene, view, level->id);
             automap.lines.push_back(title ? *title : level->name);
         }
-        automap.lines.emplace_back("v 1.14d");
+        automap.lines.emplace_back("v 1.14d");   // 0x45a0a0, 0x45a190
         if (const int difficulty = net_game ? net_game->difficulty : character.header.active_difficulty(); difficulty == 1 || difficulty == 2) {
             auto line = string_id(*scene, 0x1057);
             if (const auto spot = line.find("%s"); spot != std::string::npos) line.replace(spot, 2, string_id(*scene, difficulty == 1 ? 0x1423 : 0x1422));
@@ -771,7 +774,8 @@ auto ClientSession::warp_under_cursor(int hover_x, int hover_y, float view_x, fl
         best = apart;
         under = int(index);
     }
-    return under < 0 ? label : warp_label_of(under, view_x, view_y);
+    if (under < 0) return label;
+    return warp_label_of(under, view_x, view_y);
 }
 
 // A warp's name and where it's drawn (rules::warp_label_string / warp_label_spot): the text empty past

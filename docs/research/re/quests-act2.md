@@ -608,5 +608,5 @@ quests move along; neither shows in the quest log or touches a player's
   "finished or never started" read `Q16_Callback00_NpcActivate` uses on
   its own quest-data pointer.
 
-Not ported — d2d has no act-progression NPC gossip; `rules::DenQuest`-
-style journal quests are unaffected either way.
+Nothing to port: neither guard is in a DS1 that LvlPrest or LvlSub names,
+and no code spawns one, so nobody can be asked (stubs.md).

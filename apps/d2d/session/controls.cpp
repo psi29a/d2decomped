@@ -80,7 +80,7 @@ auto ClientSession::load_keys() -> void {
 
 // <name>.key, and with `shared` the save folder's default.key (Accept,
 // FUN_00469780).
-auto ClientSession::save_keys(bool shared) const -> void {
+auto ClientSession::save_keys(bool shared) const -> void {   // 0x469650
         if (key_dir.empty()) return;
         const auto write = [](const std::filesystem::path& path, const std::vector<std::uint8_t>& bytes) {
             std::ofstream file(path, std::ios::binary);
@@ -154,7 +154,7 @@ auto ClientSession::skill_hotkey(int slot, int mouse_x, int mouse_y) -> void {
         if (!packets.empty()) net_game->send_items(packets);
     }
 
-auto ClientSession::function_held(int action) const -> bool {
+auto ClientSession::function_held(int action) const -> bool {   // 0x44ce90
         return key_held(keys::key_of(key_table, action, 0)) || key_held(keys::key_of(key_table, action, 1));
     }
 

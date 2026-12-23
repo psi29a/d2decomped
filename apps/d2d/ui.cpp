@@ -63,7 +63,7 @@ NpcMenuState open_npc_menu(const Scene& scene, const Level& level, int npc, int 
     menu.lines.push_back({ npc_info.name, 21, 0, 0, true });
     auto entries = found->entries;
     namespace monster_ids = d2d::rules::monster_ids;
-    if (npc_info.hc_idx == monster_ids::kKashya && clvl > 7) entries = { 0xd35, 0xd45 };
+    if (npc_info.hc_idx == monster_ids::kKashya && clvl > 7) entries = { 0xd35, 0xd45 };   // 0x4b19a0, 0x4b2250
     if (npc_info.hc_idx == monster_ids::kAkara && respec) entries[2] = 0x2ba0;
     if (npc_info.hc_idx == monster_ids::kWarriv && east) entries = { 0xd35, 0xd36 };   // FUN_004b65f0: go east
     if (npc_info.hc_idx == monster_ids::kMeshif && east) entries = { 0xd35, 0xd38 };   // FUN_004b6620: sail east
@@ -198,6 +198,7 @@ int talk_topic(const NpcTalk& talk, bool intro, int cls, d2d::rules::Rng& rng,
     return std::min(2, count - 1);
 }
 
+// 0x4a0320: the scroll rate, then a line each.
 Speech start_speech(const Scene& scene, int npc, std::uint16_t string, std::uint32_t now_ms) {
     Speech speech;
     speech.npc = npc;

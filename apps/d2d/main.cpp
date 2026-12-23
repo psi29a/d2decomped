@@ -811,7 +811,7 @@ int run_windowed(std::vector<std::uint8_t>& framebuffer,
         csu.delete_label2  = tbl_label(0x5524, "CHARACTER");
         csu.cancel_label = tbl_label(0x13ed, "EXIT");
         csu.ok_label     = tbl_label(0x13ee, "OK");
-        csu.create_btn = Button{ 33, rec_top(528, 60), 168, 60, csu.create_label.c_str(),
+        csu.create_btn = Button{ 33, rec_top(528, 60), 168, 60, csu.create_label.c_str(),   // 0x435e00
                                  &scene->tall_button,
                                  Screen::CharCreate, /*do_switch=*/true };
         csu.create_btn.label2 = csu.create_label2.c_str();
@@ -1679,7 +1679,7 @@ int run_windowed(std::vector<std::uint8_t>& framebuffer,
                     Screen stay = screen;
                     for (auto& button : csu.difficulty_btn) update_button(button, mouse, stay, quit);
                     static constexpr SDL_Keycode kDifficultyKey[3] = { SDLK_R, SDLK_N, SDLK_H };   // records 0xa8..0xaa
-                    for (int index = 0; index < 3; ++index)
+                    for (int index = 0; index < 3; ++index)   // 0x439b80, 0x439ba0, 0x439bc0: Normal, Nightmare, Hell
                         if ((index < 2 || csu.hell_open)
                             && (csu.difficulty_btn[std::size_t(index)].clicked
                                 || std::ranges::find(keys_this_frame, kDifficultyKey[index]) != keys_this_frame.end()))
@@ -1715,7 +1715,7 @@ int run_windowed(std::vector<std::uint8_t>& framebuffer,
                             rows = 1;
                     }
                 }
-                csu.scroll = std::clamp(csu.scroll + 2 * rows, 0, max_scroll);
+                csu.scroll = std::clamp(csu.scroll + 2 * rows, 0, max_scroll);   // 0x439e60
                 const bool pad_start = session.pad_a_edge && csu.popup.empty() && !csu.confirm_delete && !csu.confirm_convert && !csu.pick_difficulty;
                 if (pad_start) {
                     const auto over = [&](const Button& button) {
@@ -1856,7 +1856,7 @@ int run_windowed(std::vector<std::uint8_t>& framebuffer,
                         for (const auto& desc : scene->stat_desc) send_bits.emplace_back(desc.send_bits, desc.send_param);
                         std::vector<std::array<std::uint8_t, 16>> monster_parts;
                         for (const auto& type_info : scene->monsters.types) monster_parts.push_back(type_info.choices);
-                        auto joined = NetGame::join(g_join_host, g_game_exe, std::move(save), log_path, 10000,
+                        auto joined = NetGame::join(g_join_host, g_game_exe, std::move(save), log_path, 10000,   // 0x44bad0: 10,000 ms
                                                     scene->item_tables ? &*scene->item_tables : nullptr, g_autoparty, std::move(send_bits), std::move(monster_parts),
                                                     std::uint8_t(scene->language));
                         if (!joined) {
@@ -2060,7 +2060,7 @@ int run_windowed(std::vector<std::uint8_t>& framebuffer,
             const int cursor_dx = win.ui_offset();
             bool os_cursor = false;   // the OS shows the gauntlet this frame (hw_cursor.hpp)
             if (screen == Screen::InGame && session.held && !session.use_item.placed()) {   // placed in an item panel: the hand (FUN_00468070(0))
-                draw_held(framebuffer, *scene, *session.held, mouse.x + cursor_dx, mouse.y);
+                draw_held(framebuffer, *scene, *session.held, mouse.x + cursor_dx, mouse.y);   // 0x4684c0
             } else if (screen == Screen::InGame && session.identify_with >= 0 && scene->cursor_buysell.frames_per_direction() > 0) {
                 // An identify pick: cursor state 6, buysell's frame = Books.txt
                 // SpellIcon (0; S->C 0x3f, FUN_00468010), bottom 0x21 below the

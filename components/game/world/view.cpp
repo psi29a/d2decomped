@@ -328,6 +328,7 @@ auto World::view() const -> View {
             }
             for (const auto& event : actor->events)
                 if (const auto* news = std::get_if<ev::QuestNews>(&event);
+                    // 0x545920
                     news && news->quest > 0 && std::size_t(news->quest) < actor->sent_log.size() && d2d::rules::quest_log_send_in_act(news->quest, act()))
                     actor->sent_log[std::size_t(news->quest)] = news->state >= 0 ? std::uint8_t(news->state) : worked_out[std::size_t(news->quest)];
             view.quest_log = actor->sent_log;
@@ -388,8 +389,10 @@ auto World::save_bytes(std::span<const std::byte> raw) -> std::expected<std::vec
         std::swap(items, actor->character.items);
         actor->held = std::move(held);
         try {
-            auto out = d2d::d2s::write_save(raw, header, fight.own_stats(), items, *game_data->item_tables,
-                                            saved_corpse(), &actor->character.merc_items);
+            const auto& rules = game_data->rules;
+            const auto corpse = d2d::rules::save_order(rules, *saved_corpse()), merc = d2d::rules::save_order(rules, actor->character.merc_items);
+            auto out = d2d::d2s::write_save(raw, header, fight.own_stats(), d2d::rules::save_order(rules, std::move(items)), *game_data->item_tables,
+                                            &corpse, &merc);
             actor->character.header.last_played = header.last_played;
             return out;
         } catch (const std::exception& error) {
@@ -403,7 +406,9 @@ auto World::save_bytes(std::span<const std::byte> raw) -> std::expected<std::vec
 auto World::save() -> std::string {
         if (!characters) return "no character store";
         const auto header = save_header();
-        const auto err = characters->save(header, fight.own_stats(), actor->character.items, saved_corpse(), &actor->character.merc_items);
+        const auto& rules = game_data->rules;
+        const auto corpse = d2d::rules::save_order(rules, *saved_corpse()), merc = d2d::rules::save_order(rules, actor->character.merc_items);
+        const auto err = characters->save(header, fight.own_stats(), d2d::rules::save_order(rules, actor->character.items), &corpse, &merc);
         if (err.empty()) actor->character.header.last_played = header.last_played;
         d2d::log::info("save {}: {}", header.name, err.empty() ? "written" : err);
         return err;

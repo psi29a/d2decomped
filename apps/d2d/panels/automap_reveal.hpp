@@ -79,6 +79,7 @@ bool automap_all(const Scene& scene, const GameData& game_data, const Level& lev
 // whole as the level comes up: the Rogue Encampment and the Kurast Docks
 // (d2d grows the Docks with the jungle: its generated rooms, then).
 // The level's list order (newest first), once a game.
+// 0x459150
 void automap_whole(const Scene& scene, const GameData& game_data, const Level& level, Automap& automap, AutomapReveal& reveal);
 
 }  // namespace d2d::client

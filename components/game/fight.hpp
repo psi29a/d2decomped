@@ -320,7 +320,7 @@ struct Fight {
         // Who last hurt the player (FUN_0057cee0's attacker; kind 1 a monster, id its Monster::id;
         // 2 an object, id its Objects.txt row, at x / y cells; 0 a player, id its Hero::id; -1 none), and so who
         // killed them (FUN_00580ec0's killer, the slain message FUN_0054d8a0 names).
-        struct Striker { int kind = -1, id = -1; float x = 0, y = 0; } struck_by, killer;
+        struct Striker { int kind = -1, id = -1; float x = 0, y = 0; bool player_owned = false; } struck_by, killer;   // player_owned: a monster killer a player owns, fixed when the life is lost (die)
         int merc_hurt = 0;                     // life the merc lost besides the hits (thorns on its swings, its poison), taken with the monsters' hits
         // An SQ skill's sequence while it plays (sequences.hpp, for the weapon
         // class): its frames, each seq_frame_ms long, and the hits (event 1)
@@ -498,15 +498,16 @@ struct Fight {
     // set, never reset, so a later game keeps it (new_game leaves it).
     int players_setting = 0;
     // During a split-level turn (World::tick): the players on the other
-    // levels, whom `heroes` (this level's) leaves out; 0 otherwise.
+    // levels who aren't dead, whom `heroes` (this level's) leaves out; 0 otherwise.
     int players_elsewhere = 0;
     // The players a monster's life and experience and NoDrop count
-    // (FUN_00535790): every player in the game, or the /players count when
-    // it's larger.
-    [[nodiscard]] int game_players() const { return d2d::rules::game_players(int(heroes.size()) + players_elsewhere, players_setting); }
+    // (FUN_00535790): every player in the game who isn't dead, or the /players
+    // count when it's larger.
+    [[nodiscard]] int game_players() const;
 
     std::unordered_map<const Level*, std::vector<Monster>> kept;   // the other levels', while the player is away
     std::unordered_map<const Level*, std::vector<Missile>> kept_missiles;   // a level's in flight while another has its turn (World::swap_to)
+    std::unordered_map<const Level*, std::vector<Missile>> kept_pending;    // and its `pending`
     Spawning spawning;                                   // the game's rooms in play and what they spawned (new_game)
     std::vector<Missile> missiles;         // in flight in the Blood Moor
     int missile_sounds = 0;                // the last Missile::sound handed out
@@ -735,9 +736,8 @@ struct Fight {
     // Charged Strike: calc1 of its missile from the monster struck, on away from the player (to twice its spot
     // less the player's), each wandering as Charged Bolt's.
     void strike_bolts(const d2d::rules::Skill& skill, std::size_t monster_index, std::uint32_t now_ms);
-    // The same from the unit struck at `centre`: `struck_key` its key in the missiles' struck lists (Missile::struck),
-    // `skip` a monster Lightning Strike's hop passes by (-1 none).
-    void strike_bolts(const d2d::rules::Skill& skill, const UnitState& centre, int struck_key, int skip, std::uint32_t now_ms);
+    // The same from the unit struck at `centre`: `struck_key` its key in the missiles' struck lists (Missile::struck).
+    void strike_bolts(const d2d::rules::Skill& skill, const UnitState& centre, int struck_key, std::uint32_t now_ms);
     // A monster Conversion or Mind Blast turned (its state already on): good,
     // no target, and down to the caster's level when above it.
     void turn_good(Monster& turned, int caster_level);
@@ -1217,7 +1217,7 @@ struct Fight {
     void item_freeze(std::size_t monster_index, const d2d::rules::Blow& blow, bool by_merc, std::uint32_t now_ms);
     void item_howl(std::size_t monster_index, const d2d::rules::Blow& blow, bool by_merc, std::uint32_t now_ms);
     // The killer's other kill events (9): its gear's mana after kill, heal after kill and after a demon's.
-    void kill_events(const Monster& monster, KillRecord record, std::uint32_t now_ms);
+    void kill_events(Monster& monster, KillRecord record, std::uint32_t now_ms);
     void reanimate_rise(std::uint32_t now_ms, const Crowd& crowd);
     // The player moved from `from` to (x, y) on `destination` (a warp, a portal, a waypoint): each pet by
     // its PetType (rules::relocated_pet); those that come along cross as pets_cross.
@@ -1312,8 +1312,10 @@ struct Fight {
     void frenzy(const d2d::rules::Skill& skill, std::uint32_t now_ms);
     // Who the next strike of a chain goes for: Zeal's and Fend's next hit
     // (do 13) the next in reach by FUN_0056bd10's pick (other_target);
-    // the rest (Talon's next kick) stay on their monster while it lives.
+    // the rest stay on their monster while it lives.
     bool next_target();
+    // Dragon Talon's kicks on a swing's action frame: two on the first, one on each after it.
+    void talon_kicks(std::uint32_t now_ms);
     // Do 13's next hit, on the hit's action frame.
     void repeat_hit(int struck, std::uint32_t now_ms);
     void repeat_hit_player(int struck_player, std::uint32_t now_ms);   // the same after a hit at a hostile player

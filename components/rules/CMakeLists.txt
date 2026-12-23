@@ -50,6 +50,7 @@ add_library(rules STATIC
     quests/quests_act4.cpp
     quests/quests_act5.cpp
     quests/stone_scroll.cpp
+    quests/town_intros.cpp
     rules.cpp
     sound/object_sounds.cpp
     sound/sound_ids.cpp

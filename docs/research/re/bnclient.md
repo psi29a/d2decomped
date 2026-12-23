@@ -300,6 +300,11 @@ former still writes the id and removes the node.
 
 ## WardenClient.cpp
 
+Out of scope: no new work on Warden without the maintainer's yes
+(AGENTS.md section 2). `out-of-scope.tsv` lists its functions, and the gap map
+counts them as out of scope. The SHA-1 and big-number code Warden calls
+is listed with Battle.net's, which is out of scope too.
+
 The Warden module manager. It rides D2GS (S→C 0xAE, C→S 0x66), not BNCS.
 Globals: saved buffer `0x7bc988` / size `0x7bc98c`, running module
 `0x7bc990`, loaded module `0x7bc994`, Bnclient API `0x7bc998`, seed

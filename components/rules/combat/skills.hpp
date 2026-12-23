@@ -319,7 +319,7 @@ struct Skill {
     int tohit = 0, levtohit = 0;
     Calc tohit_calc;
     std::array<Calc, 4> calc;              // calc1..4
-    std::array<int, 8> par{};              // Param1..8
+    std::array<int, 8> par{};              // Param1..8 (0x4c9460 reads the first)
     int hitshift = 8, srcdam = 128;
     int hit_class = 0;                     // HitClass (+0x134): OR-ed into the hit's (its element's impact layer)
     // Its sounds (Sounds.txt rows, 0 none; docs/research/re/unit-sounds.md): stsound (+0xfc),
@@ -634,6 +634,7 @@ int start_attack_rate(const SkillTables& skill_tables, const Skill& skill, const
 // armblue 0x13 / armred 0x19, rfblue 0x14 / rfred 0x1a, rcblue 0x15 /
 // rcred 0x1b, rlblue 0x16 / rlred 0x1c, rpblue 0x17 / rpred 0x1d, damblue
 // 7 / damred 8, attblue 9 / attred 0xa.
+// 0x4a7300.
 enum PanelColour : std::uint8_t {
     kPanelDefense = 1, kPanelFire = 2, kPanelCold = 4, kPanelLightning = 8, kPanelPoison = 16, kPanelAttack = 32, kPanelDamage = 64,
 };

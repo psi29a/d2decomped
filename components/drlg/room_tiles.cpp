@@ -37,7 +37,7 @@ RoomLayer::RoomLayer(const std::vector<Outdoor::RoomSeed>& made, const std::vect
     lists_.resize(own_);
 }
 
-void RoomLayer::add_outside(BuiltRoom room, std::optional<std::size_t> step) {
+void RoomLayer::add_outside(BuiltRoom&& room, std::optional<std::size_t> step) {
     rngs_.push_back(room.tile_seed);
     lists_.push_back(room.tile_dt1s);
     if (step) room.upper = false;

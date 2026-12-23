@@ -270,3 +270,14 @@ clipped one takes the left and right edges). "Blend" is
 | `FUN_00607f60` | `dc6_rows_map_b_clip` | Clipped `dc6_rows_map_b` | not compared |
 | `FUN_006082e0` | `dc6_rows_blend_clip` | Clipped blend with no map: `blend[dst × 256 + src]` over the columns between the two edges | matches: `blit_half_at_anchor` (apps/d2d/common.cpp) blends through the act's tables (`palette::blend`, blend.hpp), its sprite and screen colours found back as indices |
 | `FUN_0060ab10` | `gfx_pair_unlink` | A record's `+0x28` and `+0x2c` are a linked pair: the first link's `+0x2c` takes the second and the second link's `+0x28` takes the first, each behind its own null test, so a record with one link set unwires that side only. A null record asserts (line 0x141) and exits. Then `FUN_0060a9d0` (`GfxHash.cpp`, celcmp.md) runs with `EDX` in `ECX` and two words, the incoming `ECX` and the record. `XrefsTo 0x60ab10` on 2026-12-10 lists one unconditional call, at `005fe1bb`, which Ghidra leaves outside a function. `tools/emu/gfx_pair_unlink.py` hooks the release and the assert trio | not compared |
+
+## Plumbing d2d does its own way
+
+Nothing to port: `replaced.tsv` has a row for each.
+
+| Functions | What | In d2d |
+|---|---|---|
+| `FUN_005015f0`, `FUN_00505100` | font table / composite nodes and their COF list freed | keeps its decoded sprites, COFs and tiles in its own maps (apps/d2d/scene.hpp) |
+| `FUN_00513a20`, `FUN_00514530`, `FUN_00515060`, `FUN_00515740`, `FUN_00516a10`, `FUN_00516a70`, `FUN_00516ca0` | DirectSound probe, sample buffer, list or flag getter | loads, caches and plays its sounds through SDL itself (apps/d2d/audio) |
+| `FUN_00516720` | flag or state getter, sample free, or the PCM format record | loads, caches and plays its sounds through SDL itself (apps/d2d/audio) |
+| `FUN_005fe060`, `FUN_005fe070`, `FUN_005fe990`, `FUN_005fec50`, `FUN_00600cb0`, `FUN_0060ace0`, `FUN_0060adc0`, `FUN_0060af90`, `FUN_0060b010`, `FUN_0060cd30` | SpriteCache.cpp / GfxHash.cpp / CelDataHash.cpp: hash find and insert, cache init and reset, a layer's cells found, queued async or linked (asserts name the files); picks which directions to load into the cache, d2d decodes them all | keeps its decoded sprites, COFs and tiles in its own maps (apps/d2d/scene.hpp, components/drlg/tile_pick.hpp) |

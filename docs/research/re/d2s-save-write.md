@@ -92,3 +92,11 @@ count and at `--count 1` (runs of 2026-12-21: ok 1012 and ok 13 cases; each
 mutation printed "caught").
 
 Run: `cd tools/emu && .venv/bin/python d2s_save_write.py --exe /path/to/game.exe --mutation-check`
+
+## Plumbing d2d does its own way
+
+Nothing to port: `replaced.tsv` has a row for each.
+
+| Functions | What | In d2d |
+|---|---|---|
+| `FUN_005343a0`, `FUN_005344b0` | fopen, 0x2000 bytes at most, fclose, then the reader / writer; no other rule | reads and writes its saves whole and atomically (components/d2s/save_file.hpp) |
