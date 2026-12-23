@@ -562,7 +562,7 @@ struct World {
     // A level's fissures this frame, `states` its objects' (npc_states, or other_npcs over the edge); `kept`: its
     // rooms are in play (a level with no room list: all of them).
     void fissure_frame(const Level& fissure_level, std::vector<UnitState>& states, bool kept, std::uint32_t now_ms);
-    // Event 9 of a trapped soul, event 10 of a stash; `count` the soul's burns.
+    // Event 9 of a trapped soul, 10 of a stash, 3 of floor spikes, 2 of a well; `count` the soul's burns or the spikes' state.
     struct ObjectEvent { const Level* level = nullptr; int npc = -1; std::uint32_t due = 0; std::uint8_t count = 0; };
     std::vector<ObjectEvent> object_events;
     void object_events_frame(std::uint32_t now_ms);
@@ -748,6 +748,11 @@ struct World {
     void act4_join();
     void act5_join();
     void act5_chain();                     // the records' +0xf0 down a5q1 -> a5q2 -> a5q3 -> a5q4
+    void act3_chain();
+    // The save's word of who introduced themselves to the actor on this difficulty.
+    std::uint64_t& town_intros();
+    void rite_shares(std::uint32_t now_ms);
+    void cow_king_died(const Fight::Kill& kill, std::uint32_t now_ms);
     void act4_chain();                     // the records' +0xf0 down a4q1 -> a4q3 -> a4q2
     // A quest's object `oid` made at subtile (x, y) of `into` (FUN_00555230): a game seed step its unit seed, its init on the object seed.
     void make_quest_object(const Level& into, int oid, int spot_x, int spot_y);
@@ -814,6 +819,8 @@ struct World {
     void drop_new_gold();
     void act4_kill(const Fight::Kill& kill, std::uint32_t now_ms);
     void act5_kill(const Fight::Kill& kill, std::uint32_t now_ms);
+    // The acting player's Rite of Passage experience on `difficulty` (0..2), the reward theirs (RiteQuest::reward).
+    void rite_experience(int difficulty, std::uint32_t now_ms);
     // A World tick, after the kills.
     void act1_update();
     void act2_update();
@@ -905,6 +912,9 @@ struct World {
     bool object_round(const Npc& object, std::uint32_t now_ms);
     // A trapped soul's fire blast on the players about it.
     void soul_burn(const Npc& soul);
+    // The living players of `object`'s room within `reach` subtiles of it, the room's list order.
+    std::vector<Player*> room_players_by(const Npc& object, int reach);
+    int spike_strike(const Npc& spikes, bool sprung);
     // An evil urn's champion or unique pack, in its room.
     void raise_pack(const Npc& urn);
     // An object's blast on a unit at (x, y) of `size` (rules::object_blast
@@ -967,6 +977,7 @@ struct World {
     void stones_up();                      // the Cairn Stones as their room comes up (InitFn 6)
     void stones_portal();                  // their timer's run (FUN_00592d50): the portal to Tristram
     bool stones_pending = false;           // on Stony Field, the stones not up yet
+    Portal tristram_due;                   // the stones' portal, `born` when it opens (missile 288's do)
     int stones_portal_in = 0;              // quest steps to the stones' portal: 1 tick (0x59366e -> FUN_00592d50), 0 none
 
     // Leaving the level: past its edge, collision and drawing already use the level next to it in the act
@@ -1129,6 +1140,7 @@ struct World {
     // A town portal pair `pair` closes: an end on the Summit counts out of the Rite (RiteQuest::portal_closed);
     // a player walking to either end stops taking it (take_portal -1).
     void close_portal_pair(std::size_t pair);
+    bool portal_lets_in(std::size_t end, std::uint32_t now_ms);   // the actor through this World::portal
     bool open_portal_at(float portal_x, float portal_y, std::uint32_t now_ms, int pair = -1);   // -1: the actor's own pair
     // FUN_0056d130's spot (FUN_0064e810, field_spot): from (x, y) cells, a
     // 3 x 3 box (size 3) clear of 0x3e01 and expfield.d2's walk back clear of

@@ -26,7 +26,7 @@ const std::uint8_t* Scene::monster_map(const Npc& npc) const {
     if (npc.colour < 2 || npc.colour > 7 || npc.code.empty()) return nullptr;
     auto [found, fresh] = palshifts.try_emplace(npc.code);
     if (fresh)
-        if (auto bytes = mpqs.try_read(R"(data\global\monsters\)" + npc.code + R"(\COF\palshift.dat)"))
+        if (auto bytes = mpqs.try_read(R"(data\global\monsters\)" + npc.code + R"(\COF\palshift.dat)"))   // 0x477030, 0x477170
             found->second.assign(reinterpret_cast<const std::uint8_t*>(bytes->data()), reinterpret_cast<const std::uint8_t*>(bytes->data()) + bytes->size());
     return found->second.size() >= std::size_t(npc.colour + 1) * 256 ? found->second.data() + npc.colour * 256 : nullptr;
 }
@@ -88,7 +88,7 @@ const d2d::dc6::Sprite* Scene::item_sprite(const d2d::d2s::Item& item) const {
                      : item.quality == 5 ? pick(set_inv, item.set_id) : std::string{};
     if (file.empty() && item.picture >= 0 && item.picture < 6)
         if (const auto found = type_invgfx.find(info->second.type); found != type_invgfx.end())
-            file = found->second[std::size_t(item.picture)];
+            file = found->second[std::size_t(item.picture)];   // 0x62e920
     if (file.empty()) file = info->second.invfile;
     if (file.empty()) return nullptr;
     auto [found, fresh] = item_sprites.try_emplace(file);

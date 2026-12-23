@@ -168,3 +168,11 @@ files, which need the MPQ folder this checkout has none of. Verified by
 `test_game --skill-tips [levels] [difficulty]` prints d2d's the same way.
 All 17 lines of every skill at levels 1..20 match on all three
 difficulties (22,800 lines each).
+
+## Plumbing d2d does its own way
+
+Nothing to port: `replaced.tsv` has a row for each.
+
+| Functions | What | In d2d |
+|---|---|---|
+| `FUN_004a9ae0`, `FUN_004a9b30`, `FUN_004a9b80` | the unit's node of one skill with a count of 1 or more | asks CalcEnv for a skill's level or count as it writes the line |

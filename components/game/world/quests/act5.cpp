@@ -24,6 +24,7 @@
 #include <quests.hpp>
 #include <quests_act5.hpp>
 #include <rules.hpp>
+#include <sound_ids.hpp>
 #include <tuple>
 #include <utility>
 #include <vector>
@@ -187,6 +188,38 @@ auto World::act5_alert(int hc_idx) -> bool {
             || prison.alert(quests(), hc_idx, carries(d2d::rules::PrisonQuest::kPotionCode)) || betrayal.alert(quests(), hc_idx) || rite.alert(quests(), hc_idx) || d2d::rules::EveQuest::alert(quests(), hc_idx);
     }
 
+// The acting player's Rite of Passage experience on `difficulty` (FUN_0058c5c0, rules::rite_award), each step's
+// level-up FUN_00570880's: the refill (Fight::levelled_up) and the unit sound event 2 (0x5709ed: cursor_level_up).
+auto World::rite_experience(int difficulty, std::uint32_t now_ms) -> void {
+    auto& stats = actor->character.stats;
+    const auto save_class = std::size_t(std::clamp(actor->character.character_class, 0, 6));
+    const auto before = stats;
+    const std::int64_t exp = stats.values[d2d::d2s::kExp];
+    if (d2d::rules::rite_award(stats, d2d::rules::RiteQuest::kExperience[std::size_t(difficulty)], game_data->exp_next, game_data->class_gains[save_class], game_data->max_level)) {
+        fight.levelled_up(before, now_ms);
+        cues.cue(d2d::rules::sound_ids::kCursorLevelUp, now_ms, actor->player.x, actor->player.y);
+    }
+    d2d::log::info("Rite of Passage: +{} exp", stats.values[d2d::d2s::kExp] - exp);
+}
+
+// The Ancients' share: those on the Summit (FUN_0058c7e0), then each one's party anywhere in Act 5
+// (FUN_0058c6d0), then bit 14 for the rest (LAB_0058c780).
+auto World::rite_shares(std::uint32_t now_ms) -> void {
+        const auto share = [&](Player&, bool counts) {
+            const int diff = std::clamp(actor->character.header.active_difficulty(), 0, 2);
+            const bool paid = rite.reward(quests(), counts, int(actor->character.stats.get(d2d::d2s::kLevel)), diff);
+            if (paid) rite_experience(diff, now_ms);
+            return paid;
+        };
+        const auto done_already = [&] { return d2d::rules::quest::bit(quests(), d2d::rules::RiteQuest::kQuest, 0); };
+        std::vector<const Player*> on_summit;
+        each_in_game([&](Player& player, int) { if (level_of(player)->id == d2d::rules::RiteQuest::kSummit && !done_already() && share(player, true)) on_summit.push_back(&player); });
+        each_in_game([&](Player& player, int their_act) {
+            const bool partied = std::ranges::any_of(on_summit, [&](const Player* other) { return other != &player && same_party(player, *other); });
+            if (!done_already()) share(player, their_act == 4 && partied);
+        });
+    }
+
 auto World::act5_kill(const Fight::Kill& kill, std::uint32_t now_ms) -> void {
         if (hosted_quests) return;
         // Shenk the Overseer (superunique 0x2a, bound to 0x1f: FUN_00587330).
@@ -215,7 +248,7 @@ auto World::act5_kill(const Fight::Kill& kill, std::uint32_t now_ms) -> void {
         }
         // The Ancients (FUN_0058c9a0): the last dead wins the Rite for the
         // players on the Summit of the level (FUN_0058c7e0: bits 13 and 0, the
-        // experience FUN_0058c5c0), the rest bit 14 (FUN_0058c780); the chain.
+        // experience FUN_0058c5c0), the rest bit 14 (LAB_0058c780); the chain.
         // Each while they're up: its statue due back, and its death missile
         // (FUN_0058c8d0: "ancient death center", flags 0x420) from where it
         // fell to its statue, its range the frames to get there (flag 0x400,
@@ -228,6 +261,7 @@ auto World::act5_kill(const Fight::Kill& kill, std::uint32_t now_ms) -> void {
             const auto center = game_data->missiles.find("ancient death center"), cloud = game_data->missiles.find("ancient death cloud");
             if (statue_at != level->npcs.end() && center != game_data->missiles.end() && cloud != game_data->missiles.end()) {
                 const int velocity = d2d::rules::missile_velocity(center->second.vel, center->second.vel_lev, 1);
+                // 0x46b530
                 const float dx = statue_at->x - kill.x, dy = statue_at->y - kill.y, length = std::max(std::hypot(dx, dy), 0.01f), speed = missile_speed(velocity);
                 const int apart = std::max(d2d::rules::ai_distance(subtile(statue_at->x) - subtile(kill.x), subtile(statue_at->y) - subtile(kill.y)), 1);
                 const auto frames = velocity > 0 ? std::uint32_t((std::int64_t(apart) << 16) / (std::int64_t(velocity) << 4)) : 0u;
@@ -239,21 +273,7 @@ auto World::act5_kill(const Fight::Kill& kill, std::uint32_t now_ms) -> void {
             }
         }
         if (statue >= 0 && rite.ancient_died()) {
-            each_player([&](Player&) {
-                const int diff = std::clamp(actor->character.header.active_difficulty(), 0, 2);
-                auto& stats = actor->character.stats;
-                if (!rite.reward(quests(), level->id == d2d::rules::RiteQuest::kSummit, int(stats.get(d2d::d2s::kLevel)), diff)) return;
-                const auto clvl = std::size_t(std::max<std::int64_t>(stats.get(d2d::d2s::kLevel), 1));
-                const auto& next = game_data->exp_next;
-                std::int64_t exp = d2d::rules::RiteQuest::kExperience[std::size_t(diff)];
-                if (clvl + 1 < next.size()) exp = std::min(exp, next[clvl + 1] - next[clvl]);   // FUN_00611800 rows clvl+1 and clvl
-                else exp = 0;
-                const auto save_class = std::size_t(std::max(actor->character.character_class, 0));
-                const auto before = stats;
-                if (exp > 0 && d2d::rules::gain_exp(stats, exp, next, game_data->class_gains[save_class], game_data->max_level))
-                    fight.levelled_up(before, now_ms);
-                d2d::log::info("Rite of Passage: +{} exp", exp);
-            });
+            rite_shares(now_ms);
             // Object 561 where the last fell (FUN_00555230): OperateFn 69, their farewell.
             if (game_data->builder) {
                 make_quest_object(*level, d2d::rules::RiteQuest::kFarewell, subtile(kill.x), subtile(kill.y));

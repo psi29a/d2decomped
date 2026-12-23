@@ -1570,3 +1570,11 @@ unit, unit)` is above 0x32 (signed): +1 is `[unit+0xc]`, +5 is
 
 Re-check: `python3 tools/ghidra/fn.py 0053cdf0 0053d220 0053db90`, and read
 the same addresses in the disassembly (`ret n` and the stores).
+
+## Plumbing d2d does its own way
+
+Nothing to port: `replaced.tsv` has a row for each.
+
+| Functions | What | In d2d |
+|---|---|---|
+| `FUN_00478f20`, `FUN_00479120`, `FUN_00479180` | walk of the pet list 0x7bb5bc for one id, owner or type | keeps the pets in NetGame::pets and View::pets, looked up with std::ranges::find |

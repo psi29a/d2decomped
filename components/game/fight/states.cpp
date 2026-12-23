@@ -973,7 +973,9 @@ auto Fight::prg(const d2d::rules::Skill& skill, ServerDoFunction func, int count
             d2d::rules::Rng spread{ seed.next() };
             for (int k = 0; k < std::max(radius, 1); ++k) {
                 const auto [offset_x, offset_y] = d2d::rules::release_spread_offset(spread);
-                launch(*missile_info, skill, lvl, target_x, target_y, float(offset_x) / 5, float(offset_y) / 5, missile_info->range + missile_info->lev_range * lvl, now_ms);
+                auto& released = launch(*missile_info, skill, lvl, target_x, target_y, float(offset_x) / 5, float(offset_y) / 5, missile_info->range + missile_info->lev_range * lvl, now_ms);
+                released.way_x = offset_x; released.way_y = offset_y;
+                released.way_seed = spread.low;
             }
             return;
         }

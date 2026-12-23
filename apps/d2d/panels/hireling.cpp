@@ -144,7 +144,7 @@ void HirelingPanel::draw(std::vector<std::uint8_t>& framebuffer, const Scene& sc
     std::string shown = name;
     while (!shown.empty() && font16.measure(shown) > 0xa0) shown.pop_back();
     put(font16, shown, 0xf, 0, 0xd6, 0, false);
-    for (const auto& label : kLabels) {
+    for (const auto& label : kLabels) {   // 0x48a890, 0x4a7660
         const std::string words = string_id(scene, label.id);
         if (const auto newline = words.find('\n'); newline != std::string::npos) {
             put(font6, words.substr(0, newline), label.x, label.x2, label.y - 4, 0, false);

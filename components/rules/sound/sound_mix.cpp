@@ -9,6 +9,7 @@ namespace d2d::rules {
 
 SoundMix sound_mix_pixels(int volume, int falloff, float screen_x, float screen_y2, bool positional) {
     const auto [near_px, far_px] = falloff_range(falloff);
+    // 0x4b93a0, 0x4b98f0
     const float clamped_x = std::clamp(screen_x, -2000.f, 2000.f), clamped_y = std::clamp(screen_y2, -2000.f, 2000.f);
     SoundMix mix;
     mix.audible = clamped_x * clamped_x + clamped_y * clamped_y <= far_px * far_px;

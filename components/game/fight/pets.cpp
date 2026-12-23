@@ -459,6 +459,7 @@ auto Fight::pet_swing(const Pet& pet) const -> d2d::rules::Fighter {
         if (high <= low) high = low + 0x100;
         fighter.phys_lo = low; fighter.phys_hi = high;
         fighter.phys_pct = (own_range ? pet.damage_pct : 0) + curse;
+        fighter.monster_crit = pet.monster.stats.crit;
         return fighter;
     }
 
@@ -2033,6 +2034,7 @@ auto Fight::pet_cast(Pet& pet, std::uint32_t now_ms, const Crowd& crowd) -> void
         if (const auto* pet_skill = game_data->skills.get(pet.skill); skill->srvdofunc == ServerDoFunction::kCorpseExplosion || (pet_skill && pet_skill->name == "Death Sentry" && !alive)) {
             if (pet_skill)
                 for (std::size_t k = 0; k < 5; ++k)
+                    // 0x4f0c20: the client's start.
                     if (const auto* bone_skill = skill_named(pet_skill->sumskill[k]); bone_skill && bone_skill->srvdofunc == ServerDoFunction::kCorpseExplosion && !monsters[std::size_t(target)].corpse_used) {
                         corpse_blast(*bone_skill, pet.shot_level, std::size_t(target), pet.monster.stats.level, 0, now_ms);
                         // Its client do, cltdofunc 78 (FUN_004f0cd0): the prgsound on the cltmissile it makes

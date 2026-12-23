@@ -123,7 +123,7 @@ auto ClientSession::update(std::vector<std::uint8_t>& framebuffer, const Mouse& 
             if (!gold_box->amount.empty()) gold_box->amount = std::to_string(amount());
             const auto part = gold_box_at(mouse.x, mouse.y);
             if (mouse.press_this_frame) {
-                gold_box->spin = part == GoldBoxPart::kUp ? 1 : part == GoldBoxPart::kDown ? -1 : 0;
+                gold_box->spin = part == GoldBoxPart::kUp ? 1 : part == GoldBoxPart::kDown ? -1 : 0;   // 0x4bc0a0, 0x4bc160
                 gold_box->spin_ms = frame_ms;
                 if (gold_box->spin != 0) gold_box->amount = std::to_string(std::clamp<std::int64_t>(amount() + gold_box->spin, 0, most));   // a click: one step
                 gold_box->next_ms = frame_ms;
@@ -268,7 +268,7 @@ auto ClientSession::update(std::vector<std::uint8_t>& framebuffer, const Mouse& 
                     box_took_enter = true;
                     if (!takers.chat) continue;
                 }
-                if (!chat_typing) { if (keys::bound(key_table, keys::kChat, virtual_key(key))) chat_typing = std::string{}; continue; }   // the key config's Chat (Enter)
+                if (!chat_typing) { if (keys::bound(key_table, keys::kChat, virtual_key(key))) chat_typing = std::string{}; continue; }   // the key config's Chat (Enter); 0x47bdc0
                 if (key != SDLK_RETURN && key != SDLK_KP_ENTER) continue;
                 if (const std::string_view line = *chat_typing; !line.empty()) {
                     std::string_view target, message = line;
@@ -338,7 +338,7 @@ auto ClientSession::update(std::vector<std::uint8_t>& framebuffer, const Mouse& 
             if (fires(keys::kInventory)) toggle_inventory();
             if (fires(keys::kSkillTree)) toggle_skill_tree();   // both right-hand panels
             if (fires(keys::kToggleRun)) send(cmd::Run{ !view.running });
-            if (fires(keys::kSwapWeapons) && character.expansion) send(cmd::SwapWeapons{});
+            if (fires(keys::kSwapWeapons) && character.expansion) send(cmd::SwapWeapons{});   // 0x492770
             for (int slot = 0; slot < 16; ++slot)
                 if (fires(slot < 8 ? keys::kSkill1 + slot : keys::kSkill9 + slot - 8)) skill_hotkey(slot, mouse.x, mouse.y);
             if (fires(keys::kShowBelt)) belt_open = !belt_open;
@@ -352,7 +352,7 @@ auto ClientSession::update(std::vector<std::uint8_t>& framebuffer, const Mouse& 
                 if (fires(phrase < 7 ? keys::kSay1 + phrase : int(keys::kSayRetreat))) say(phrase);
             if (fires(keys::kRun) && !view.running) { send(cmd::Run{ true }); run_held = true; }   // 0x469000: run while held
             if (fires(keys::kClearScreen)) clear_screen();
-            if (fires(keys::kClearMessages)) chat_lines.clear();   // FUN_004a01e0: every line's time out
+            if (fires(keys::kClearMessages)) chat_lines.clear();   // FUN_004a01e0: every line's time out; 0x452090
             if (fires(keys::kPreviousSkill)) skillbar.cycle(-1);
             if (fires(keys::kNextSkill)) skillbar.cycle(1);
             if (fires(keys::kScreenShot)) screenshot_wanted = true;
@@ -378,6 +378,8 @@ auto ClientSession::update(std::vector<std::uint8_t>& framebuffer, const Mouse& 
             // Esc (0x4690b0): the NPC's windows first, then the game menu
             // closes, else every Esc-closable panel at once (FUN_00456300;
             // not the automap or the mini-panel), else the menu opens.
+            // 0x488910, 0x488df0, 0x488e70, 0x4897a0, 0x489ce0, 0x48a3e0: Esc over a store, the stash, the Cube
+            // or a trade.
             if (key == SDLK_ESCAPE) {
                 if (touch_effect.modal) { touch_effect.cancel(); continue; }
                 if (chat_typing) chat_typing.reset();                         // a chat line being typed first
@@ -392,6 +394,7 @@ auto ClientSession::update(std::vector<std::uint8_t>& framebuffer, const Mouse& 
                 else if (npc_menu.npc >= 0) npc_menu = {};          // then the menu
                 else if (game_menu.open) close_game_menu();
                 else if (help.open) toggle_help();                    // then the Help screen
+                // 0x4a2840: the quest log's Esc.
                 else if (inv_open || char_open || stash_open || cube_open || tree_open || quest_log.open || hireling.open || party.open || scroll.open) {   // then panels
                     inv_open = char_open = stash_open = cube_open = tree_open = quest_log.open = hireling.open = party.open = scroll.open = false;
                     cursor_follows = true;
@@ -850,7 +853,7 @@ auto ClientSession::update(std::vector<std::uint8_t>& framebuffer, const Mouse& 
         // Ambience, Day / Night Event). Day is the day's phases 1..3
         // (FUN_004e42e0 via FUN_0061c220), 0° to 180°; else night.
         const bool day = view.day.phase >= 1 && view.day.phase <= 3;
-        const int amb = day ? level->ambience : level->night_ambience;
+        const int amb = day ? level->ambience : level->night_ambience;   // 0x481780, 0x4817a0, 0x481920: the level's SoundEnviron row
         audio.quest_music_tick(*scene, frame_ms);
         if (audio.music.sound == 0 && audio.ambience.sound != amb) {
             audio.play(audio.ambience, *scene, amb);   // under a quest's hold too
@@ -1058,10 +1061,10 @@ auto ClientSession::update(std::vector<std::uint8_t>& framebuffer, const Mouse& 
                         topic = talk_topic(*found, true, cls, rng, done);
                     } else {
                         if (gossip_pick[std::size_t(who)] < 0)
-                            gossip_pick[std::size_t(who)] = talk_topic(*found, false, cls, rng, done);
+                            gossip_pick[std::size_t(who)] = talk_topic(*found, false, cls, rng, done);   // 0x4b17a0
                         topic = gossip_pick[std::size_t(who)];
                     }
-                    speech = start_speech(*scene, who, found->topics[std::size_t(topic)].string, frame_ms);
+                    speech = start_speech(*scene, who, found->topics[std::size_t(topic)].string, frame_ms);   // 0x4b40d0, 0x4b5bc0
                 }
             }
             menu_click = true;
@@ -1253,7 +1256,7 @@ auto ClientSession::update(std::vector<std::uint8_t>& framebuffer, const Mouse& 
         // (deviations.md), game.exe JPEG in the game's.
         if (std::exchange(screenshot_wanted, false) && !shot_dir.empty() && wall_ms - last_shot_ms >= 1000) {
             last_shot_ms = wall_ms;            // wall time: a paused game's clock would hold the next one back
-            for (int number = 0; number < 1000; ++number) {
+            for (int number = 0; number < 1000; ++number) {   // 0x4f9fb0
                 const auto path = shot_dir / std::format("Screenshot{:03}.png", number);
                 if (std::filesystem::exists(path)) continue;
                 try {

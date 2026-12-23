@@ -888,3 +888,14 @@ call site sets ECX, so the value the getter runs with comes from the preceding
 call; that getter reads its stack argument only. 38 defects are planted and caught
 (run 2026-12-15: `cd tools/emu && .venv/bin/python client_item_free.py --exe
 /path/to/game.exe --mutation-check`, and the same at `--count 1`).
+
+## Plumbing d2d does its own way
+
+Nothing to port: `replaced.tsv` has a row for each.
+
+| Functions | What | In d2d |
+|---|---|---|
+| `FUN_0045c4f0` | row x 0x144 bounds-checked | reads the ItemStatCost row by index from its vector (game::GameData) |
+| `FUN_004c0ec0` | the list off unless broken or forced, then freed | sums a wearer's stats from the items worn (item_text.cpp gear_props), no per-item stat lists to take off |
+| `FUN_004c1c50` | puts an item in a body slot, the old one out | keeps items as values with a slot |
+| `FUN_0055fde0` | the requirement and set lists refreshed (FUN_0055dbc0), the unit marked changed when asked | settle_requirements runs after each stat change |

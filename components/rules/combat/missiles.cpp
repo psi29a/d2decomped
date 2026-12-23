@@ -47,7 +47,7 @@ GuidedFrame guided_frame(bool owner_alive, bool town, bool target_foe, int param
 
 // Draws on {the owner's stat 0x148 (pierce_idx), 666} count while each
 // lands under `chance` (skill_pierce + item_pierce), 4 at most.
-int pierce_charges(int chance, std::uint32_t seed) {
+int pierce_charges(int chance, std::uint32_t seed) {   // 0x4cd420: the client's
     Rng roll{ seed };
     int charges = 0;
     while (charges < 4 && roll(100) < chance) ++charges;

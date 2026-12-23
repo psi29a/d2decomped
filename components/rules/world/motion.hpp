@@ -22,6 +22,7 @@ struct Toss {
 // them << 11 into the record's 21.11), which a toss replaces; arrival
 // limits 0 (FUN_004da000 zeroes them). `ahead`: the steps its maker runs
 // before its first tick (FUN_004cd540's flag 0x100 runs one).
+// 0x4da0b0, 0x4da0d0, 0x4da0f0, 0x4da110, 0x4da130, 0x4da150, 0x4da1b0: its getters.
 struct MotionRecord {
     std::array<std::int32_t, 3> position{}, velocity{};
     Toss toss;

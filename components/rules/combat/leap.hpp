@@ -19,6 +19,7 @@ namespace d2d::rules {
 // FUN_00645910 -> FUN_0064e260, mask 0x804, no sizes) and within range.
 // The first that passes; none, no leap.
 template <class FreeSpot, class LineClear>
+// 0x4c80d0: the client's.
 std::optional<std::pair<int, int>> leap_landing(int caster_x, int caster_y, int point_x, int point_y, int range, FreeSpot&& free_spot, LineClear&& line_clear) {
     const int span = std::max(ai_distance(point_x - caster_x, point_y - caster_y), 1);
     if (range < span) {

@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: MIT
-"""FUN_0061dc20: LvlPrest KillEdge (+6) byte accessor.
+"""FUN_0061dc20: Levels.txt Mud (+6) byte accessor.
 
     cd tools/emu && .venv/bin/python lvlprest_kill_edge.py \
         --exe /path/to/game.exe --mutation-check

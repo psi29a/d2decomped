@@ -539,6 +539,7 @@ auto ClientSession::draw_view(std::vector<std::uint8_t>& framebuffer, std::vecto
         // first (FUN_00455510): its frames side by side, centred at W/2 - 1,
         // bottom at H/2 - 140, in text colour 1, red (FUN_00502680's shift); the Den's / the Tower's quest art while that
         // quest's open in this game (FUN_004b92e0: neither done nor closed).
+        // 0x44dff0: the 2 s are up.
         if (level->id != entry_level) { entry_until = entry_level != 0 ? frame_ms + 2000 : 0; entry_level = level->id; }
         if (frame_ms < entry_until) {
             static constexpr std::array<std::pair<int, int>, 2> kQuestArt{ { { 8, 1 }, { 20, 5 } } };   // level, quest
@@ -608,6 +609,7 @@ auto ClientSession::draw_view(std::vector<std::uint8_t>& framebuffer, std::vecto
         quest_log_was_open = quest_log.open;
         if (quest_log.open && draw_quest_log(framebuffer, *scene, quest_log, quest_bits(), quest_state(), frame_ms, character.expansion, mouse.x, mouse.y))
             questdone_sound = true;                    // cursor_questdone
+        for (const int quest : std::exchange(quest_log.watched, {})) send(cmd::QuestWatched{ quest });
         const int tree_panel_right = tree_right();
         if (tree_open && pad_playing && !skillbar.picking) {
             const int tree_class = std::max(character.character_class, 0);
@@ -994,7 +996,7 @@ auto ClientSession::draw_portraits(std::vector<std::uint8_t>& framebuffer, bool 
             while (!text.empty() && font.measure(text) > 0x2e) text.pop_back();
             font.draw(framebuffer, std::uint32_t(ui_width()), std::uint32_t(ui_height()), pal, x + 8, 0x37 - font.line_height() + 1, text);
         }
-        while (!name.empty() && font.measure(name) > 0x42) d2d::tbl::pop_unit(name);   // whole units of the UTF-8 name
+        while (!name.empty() && font.measure(name) > 0x42) d2d::tbl::pop_unit(name);   // whole units of the UTF-8 name; 0x493b00
         font.draw(framebuffer, std::uint32_t(ui_width()), std::uint32_t(ui_height()), pal, std::max(x + 0x16 - font.measure(name) / 2, 0), name_y - font.line_height() + 1, name);
         name_y = name_y == 0x48 ? 0x52 : 0x48;
         x += 0x38;

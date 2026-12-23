@@ -116,7 +116,7 @@ void paint_test_pattern(std::vector<std::uint8_t>& framebuffer) {
     }
 }
 
-void blit_dc6_grid(std::vector<std::uint8_t>& framebuffer,
+void blit_dc6_grid(std::vector<std::uint8_t>& framebuffer,   // 0x4fd1f0
                    const d2d::dc6::Sprite& spr,
                    const d2d::palette::Palette& pal,
                    int origin_x, int origin_y,

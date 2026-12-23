@@ -1309,3 +1309,12 @@ Approximated (`ponytail:` in ai.cpp, fight/, monsters.hpp):
 - An untraced AI (none in Acts 1 and 2) goes at what it found from the next frame on.
 - A pace (`ThinkIn::pace` → `Monster::move_pct`) adds to the move's speed %; Spider Lay's −100 % leaves it creeping at the 10 % floor, and its slowed state on those about is left out. A foe's life % (`Foe::life_pct`) is the player's only.
 - VampireFirewall / VampireMeteor stand (no Act 1 vampire casts them). The Fetish's leader commands never come; its pathers 2 / 0xd are `path_to`'s type 0.
+
+## Plumbing d2d does its own way
+
+Nothing to port: `replaced.tsv` has a row for each.
+
+| Functions | What | In d2d |
+|---|---|---|
+| `FUN_00573100`, `FUN_005734e0`, `FUN_005b0d70` | plain field access: the three scratch words +0x14 / +0x18 / +0x1c by number or all set (-0x29a leaves one), the last command +0x54 (1 for a non-monster), the skill-set target +0x34 | a monster's AI control and data are struct Monster's members (components/game/ai/units.hpp: ai_state, ai_state2, ai_state3, left_mode, set_id) |
+| `FUN_0058f000`, `FUN_005a6190`, `FUN_005a61f0`, `FUN_005b0d60`, `FUN_005dd250` | plain field access: the path block's address and its three words cleared, flag word +8 tested or bit 0x20 set, the special-AI word | a monster's AI control and data are struct Monster's members (components/game/ai/units.hpp: ai_state, ai_state2, ai_state3, left_mode, set_id) |

@@ -157,7 +157,7 @@ auto World::operate(int npc_index, std::uint32_t now_ms, int force ) -> void {  
             return std::pair{ opened, drops.size() };
         };
         auto to_mode = [&](int mode) {               // FUN_00624690 and its footprint (FUN_00623830); its sound is the client's (ClientSession::object_sounds)
-            set_footprint(*level, object, object.collision >> mode & 1);
+            set_footprint(*level, object, object.collision >> mode & 1);   // 0x6219c0
         };
         // Wirt's body (FUN_00583e70) drops the leg once and starts event 7.
         if (object.operate_fn == d2d::rules::operate_fn::kWirtBody) {
@@ -202,6 +202,7 @@ auto World::operate(int npc_index, std::uint32_t now_ms, int force ) -> void {  
             if (!fight.cure(now_ms, true) && !drank) return;   // a cure counts as a drink too
             well = { well.mode + 1, now_ms };
             to_mode(well.mode);
+            object_events.push_back({ level, npc_index, now_ms + std::uint32_t(object.parm[0] + 1) * kTickMs });
             d2d::log::info("well {}: mode {}", npc_index, kObjectModes[std::size_t(well.mode)]);
             return;
         }

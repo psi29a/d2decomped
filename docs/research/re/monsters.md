@@ -413,8 +413,9 @@ Modelled by tools/emu/place_monster_at_unit.py.
     minion rows answer flag 0 (strong 14 / 12, the elemental 16..21, mana
     burn 0x10 / 0x13); FUN_005a1370 (resists, stone skin's defence),
     teleport (FUN_005a1600) and the aura (FUN_005a1650) return at once on
-    it. The minion's mod bytes stay empty, so none of the fight's events
-    (below) are its own. d2d: objgroups.cpp and the Act 4 seals hand the
+    it. The minion does get the leader's mod bytes that MonUMod's xfer (+7)
+    allows (`FUN_005a0930`, from `FUN_005a0c00` as it's made), but the
+    fight's events (below) ask for the unique flag, so none are its own. d2d: objgroups.cpp and the Act 4 seals hand the
     leader's mods to make_boss, which keeps `Monster::mods` empty for a
     minion; `tools/emu/umod_stats.py` (kind m) checks the stats.
   - FUN_005a1370, unless the monster already has two immunities: 8 magic
@@ -1017,3 +1018,11 @@ unit type 1 (monster, at `+0`; not mode — mode is `+0x10`) and has data
 (`+0x14`, index 5); otherwise it
 passes a null cell, so `FUN_00572e00` does nothing and only the reset
 happens. Not traced: what its two callers (`005350f0`, `005351c0`) are.
+
+## Plumbing d2d does its own way
+
+Nothing to port: `replaced.tsv` has a row for each.
+
+| Functions | What | In d2d |
+|---|---|---|
+| `FUN_004add90`, `FUN_004ade40`, `FUN_004ade50`, `FUN_004ade60`, `FUN_004ade70`, `FUN_004ade80` | walks the monster's 9 modifier bytes and calls the client table 0x724e28 + mod x 0x14 at slot 0..4 | its rules::umod handling runs each modifier where its event happens (fight/deaths.cpp, fight/uniques.cpp) |

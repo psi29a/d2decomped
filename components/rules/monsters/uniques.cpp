@@ -214,7 +214,7 @@ BossStats boss_stats(const UMods& umods, const MonType& type, Boss kind, const s
         stats.dmg_pct += bonus / damage_divisor;
         stats.tohit_pct += bonus;
     }
-    auto resist = [&](int id) {                                          // FUN_005a1370
+    auto resist = [&](int id) {                                          // FUN_005a1370; 0x4acdb0: the client's
         if (kind == Boss::minion) return;                                // its flag 0: a minion takes no resist, no stone skin
         auto& resist_add = stats.res_add;
         auto base = [&](int index) { return type.diff[std::size_t(difficulty_index)].res[std::size_t(index)] + resist_add[std::size_t(index)]; };

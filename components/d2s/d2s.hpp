@@ -128,7 +128,7 @@ struct Header {
         return act >= 5 ? 0 : act;
     }
 
-    [[nodiscard]] bool hardcore()  const noexcept { return status & 0x04; }
+    [[nodiscard]] bool hardcore()  const noexcept { return status & 0x04; }   // 0x44b850
     [[nodiscard]] bool died()      const noexcept { return status & 0x08; }
     [[nodiscard]] bool expansion() const noexcept { return status & 0x20; }
 };
@@ -149,7 +149,7 @@ inline Header parse_header(std::span<const std::byte> bytes) {
         throw std::runtime_error("d2s: unsupported version "
                                  + std::to_string(header.version));
 
-    const auto* name = reinterpret_cast<const char*>(bytes.data() + 0x14);
+    const auto* name = reinterpret_cast<const char*>(bytes.data() + 0x14);   // 0x568d80
     header.name.assign(name, strnlen(name, 16));
     if (header.name.empty()) throw std::runtime_error("d2s: empty name");
 
@@ -177,7 +177,7 @@ inline Header parse_header(std::span<const std::byte> bytes) {
         for (std::size_t difficulty = 0; difficulty < 3; ++difficulty) std::memcpy(header.waypoints[difficulty].data(), bytes.data() + 0x283 + difficulty * 24, 5);
     if (bytes.size() >= 0x2FD && bytes[0x2CA] == std::byte{ 'w' })
         for (std::size_t difficulty = 0; difficulty < 3; ++difficulty) {
-            std::memcpy(&header.intros[difficulty], bytes.data() + 0x2CD + difficulty * 8, 8);
+            std::memcpy(&header.intros[difficulty], bytes.data() + 0x2CD + difficulty * 8, 8);   // 0x572540, 0x572550
             std::memcpy(&header.congrats[difficulty], bytes.data() + 0x2E5 + difficulty * 8, 8);
         }
     if (header.cls > 6) throw std::runtime_error("d2s: bad class " + std::to_string(header.cls));
