@@ -45,7 +45,7 @@ int main() try {
     character.name = "Headless";
     character.header = made.header;
     character.stats = made.stats;
-    character.items = made.items;
+    character.items = std::move(made.items);
     character.panel = panel_stats(*data, character.header, character.items, character.stats);
     World world(&*data, -1, -1);
     world.enter(character);
@@ -79,7 +79,8 @@ int main() try {
     const int enchant = data->skills.by_name.at("Enchant");
     const auto& row = *data->skills.get(enchant);
     pet_of("Raise Skeleton", 7001);
-    assert(cast_at(enchant, 7001, 1));
+    const bool on_pet = cast_at(enchant, 7001, 1);
+    assert(on_pet);
     assert(caster.self_states.empty() && caster.pets[0].buffs.size() == 1);
     const auto& buff = caster.pets[0].buffs[0];
     assert(buff.given && buff.level == 5 && buff.until > now);
@@ -89,24 +90,33 @@ int main() try {
     assert(fire_low == (*buff.given)[0] && fire_high == (*buff.given)[1] && fire_low > 0);
     assert(fight.pet_swing(caster.pets[0]).ar_base == 200 + 200 * (*buff.given)[2] / 100);
 
-    assert(cast_at(enchant, partner.id, 0));                    // no party: the caster
+    const bool with_no_party = cast_at(enchant, partner.id, 0);
+    assert(with_no_party);                    // no party: the caster
     assert(partner.self_states.empty() && caster.self_states.size() == 1 && !caster.self_states[0].given);
     caster.self_states.clear();
     caster.party = partner.party = 3;
-    assert(cast_at(enchant, partner.id, 0));
+    const bool on_partner = cast_at(enchant, partner.id, 0);
+    assert(on_partner);
     assert(caster.self_states.empty() && partner.self_states.size() == 1 && partner.self_states[0].given == buff.given);
-    assert(cast_at(enchant, partner.id, 0) && partner.self_states.size() == 1);
+    const bool on_partner_again = cast_at(enchant, partner.id, 0);
+    assert(on_partner_again && partner.self_states.size() == 1);
     std::puts("OK: Enchant goes on a pet or a party member with the caster's stats");
 
     const int unsummon = data->skills.by_name.at("Unsummon");
     pet_of("Hydra", 7002);                                        // its row has no unsummon
-    assert(!cast_at(unsummon, -1, 1) && !cast_at(unsummon, 7002, 1) && !cast_at(unsummon, partner.id, 0));
+    const bool at_nothing = cast_at(unsummon, -1, 1);
+    const bool on_hydra = cast_at(unsummon, 7002, 1);
+    const bool on_player = cast_at(unsummon, partner.id, 0);
+    assert(!at_nothing && !on_hydra && !on_player);
     std::swap(caster.pets, partner.pets);                        // another's
-    assert(!cast_at(unsummon, 7001, 1));
+    const bool on_anothers = cast_at(unsummon, 7001, 1);
+    assert(!on_anothers);
     std::swap(caster.pets, partner.pets);
-    assert(cast_at(unsummon, 7001, 1));
+    const bool on_own = cast_at(unsummon, 7001, 1);
+    assert(on_own);
     const auto gone = std::ranges::find(caster.pets, 7001, [](const Fight::Pet& pet) { return pet.monster.id; });
-    assert(gone->monster.mode == "DT" && !gone->monster.alive() && !cast_at(unsummon, 7001, 1));
+    const bool on_corpse = cast_at(unsummon, 7001, 1);
+    assert(gone != caster.pets.end() && gone->monster.mode == "DT" && !gone->monster.alive() && !on_corpse);
     std::puts("OK: Unsummon takes the caster's own pet");
     return 0;
 } catch (const std::exception& error) {

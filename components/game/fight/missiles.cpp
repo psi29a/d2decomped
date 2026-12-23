@@ -819,17 +819,19 @@ auto Fight::fire(const d2d::rules::Skill& skill, std::uint32_t now_ms, const Cas
             // Do 10 (FUN_005db6d0; the client's own do 18, FUN_004f47b0): at its unit; with none, flags 0x420, its range the frames to the point
             // (flag 0x400, FUN_0056ee90: FUN_006417f0's subtile distance, at least 1, << 16 over velocity << 4),
             // and nothing to seek (do 7 steers only at a unit).
+            // Named at the cast, its unit is the target yet though it died before the do: the corpse is still a unit (FUN_00553540).
+            const int named = caster.target >= 0 && !monsters[std::size_t(caster.target)].gone ? caster.target : -1;
             int reach = range;
-            const bool at_player = target < 0 && caster.target_player >= 0;
-            if (target < 0 && !at_player) {
+            const bool at_player = named < 0 && caster.target_player >= 0;
+            if (named < 0 && !at_player) {
                 const int velocity = d2d::rules::missile_velocity(missile_info.vel, missile_info.vel_lev, lvl);
                 const int apart = std::max(d2d::rules::ai_distance(int(std::floor(caster.to_x * 5)) - int(std::floor(caster.x * 5)), int(std::floor(caster.to_y * 5)) - int(std::floor(caster.y * 5))), 1);
                 if (velocity > 0) reach = std::max(int((std::int64_t(apart) << 16) / (std::int64_t(velocity) << 4)), 1);
             }
             auto& missile = send(dx, dy, reach);
-            missile.target = target; missile.ed_pct = calc1;
+            missile.target = named; missile.ed_pct = calc1;
             if (at_player) missile.hunted = caster.target_player;
-            else if (target < 0) missile.guide = Missile::Guide::kToPoint;
+            else if (named < 0) missile.guide = Missile::Guide::kToPoint;
         } else if (skill.srvdofunc == ServerDoFunction::kStrafe) {
             // St 8 (FUN_005dacd0): the clicked unit, else FUN_0056bd10's pick from -1 within aurarange; as many
             // arrows as monsters there, held between min(calc3, calc1) and calc1.
@@ -976,6 +978,7 @@ auto Fight::player_shots(std::uint32_t now_ms) -> void {
             else {
                 if (now_ms >= actor->burning) actor->channel = -1;                          // the state's list is over: the rest of the sequence plays out
                 else if (skill->srvdofunc == ServerDoFunction::kBreath) breath_do(*skill, now_ms);   // the do FUN_00553c70 filed a tick on
+                else if (!can_pay(*skill)) actor->channel = -1;                              // no do, and none filed after it
                 else if (blade_do(*skill, now_ms)) pay(*skill, cast_level(skill->id));
             }
         }

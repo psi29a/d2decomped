@@ -120,6 +120,16 @@ int main() try {
     for (int frame = 0; frame < 4; ++frame) step();
     assert(!fight.missiles.empty() && fight.missiles.back().guide == Missile::Guide::kOnward && fight.missiles.back().target < 0);
     assert(std::abs(fight.missiles.back().velocity_x - way) < 1e-3f && fight.missiles.back().x > to_x);
+
+    // Its unit dead before it leaves: still its target (the corpse is a unit), so it picks no other and has its whole Range.
+    fight.missiles.clear(); fight.pending.clear();
+    fight.monsters[0].hit_points = 0;
+    Fight::Caster caster;
+    caster.x = actor->player.x; caster.y = actor->player.y; caster.level = 1;
+    caster.to_x = to_x; caster.to_y = to_y; caster.target = 0;
+    fight.fire(*data->skills.get(spirit), now, caster);
+    assert(fight.pending.size() == 1 && fight.pending[0].target == 0 && fight.pending[0].guide == Missile::Guide::kNone);
+    assert(int((fight.pending[0].dies - fight.pending[0].born) / kTickMs) == row.range + row.lev_range);
     std::printf("test_guided_no_target: ok\n");
     return 0;
 } catch (const std::exception& error) {

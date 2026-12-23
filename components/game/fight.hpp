@@ -1294,6 +1294,7 @@ struct Fight {
     // The acting player's pet of that id that Unsummon takes, else null.
     [[nodiscard]] Pet* unsummonable(int id);
     // Where a Leap at the point lands (FUN_005d9a10), in subtiles, or none.
+    [[nodiscard]] bool can_pay(const d2d::rules::Skill& skill) const;   // its cost now, in mana, life (Blood Mana) or a charge
     [[nodiscard]] std::optional<std::pair<int, int>> leap_spot(const d2d::rules::Skill& skill, int lvl, float x, float y);
     void hold_landing(std::pair<int, int> spot);
     [[nodiscard]] std::vector<std::pair<float, float>> whirl_route() const;

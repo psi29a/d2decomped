@@ -1433,6 +1433,7 @@ auto Fight::strike(std::uint32_t now_ms) -> void {
                 // starts over (FUN_0056e210, Param6 +0x15c through FUN_004f4110: 50 % of the frames kept).
                 const bool strafing = skill->srvdofunc == ServerDoFunction::kStrafe && actor->strafe_left > 0;
                 if (strafing) strafe_shot(*skill, now_ms);
+                else if (skill->use_mana_on_do && !can_pay(*skill)) actor->owed = {};   // no do without its mana (FUN_0056f7f0)
                 else { settle_cast(); do_sounds(now_ms); fire(*skill, now_ms); start_delay(now_ms); }
                 // 0x4c76d0
                 if (skill->srvdofunc == ServerDoFunction::kStrafe && actor->strafe_left > 0) restart_swing(skill->par[5], now_ms);

@@ -115,6 +115,11 @@ auto Fight::cast_level(int skill) const -> int {
         return skill_level ? skill_level(skill) : 0;
     }
 
+auto Fight::can_pay(const d2d::rules::Skill& skill) const -> bool {
+        if (from_charges(skill.id)) return charge_live();
+        return actor->character.stats.values[blood_mana() ? d2d::d2s::kLife : d2d::d2s::kMana] >= cost_of(skill, cast_level(skill.id));
+    }
+
 auto Fight::cost_of(const d2d::rules::Skill& skill, int lvl) const -> int { return from_charges(skill.id) ? 0 : d2d::rules::mana_formula(skill, lvl); }
 
 // Whether the player's skill can go now (FUN_00647960), game.exe's status: 0, or the first

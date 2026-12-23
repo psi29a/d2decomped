@@ -135,7 +135,8 @@ int main() try {
         const bool ended = fight.player_missile_hits(missile, struck, 1200);
         assert(!ended && struck.player_blows.empty());
         fight.monsters.back().hit_points = 0;
-        assert(!fight.player_missile_hits(missile, struck, 1220) && struck.player_blows.empty());
+        const bool ended_dead = fight.player_missile_hits(missile, struck, 1220);
+        assert(!ended_dead && struck.player_blows.empty());
         for (const bool hunted : { true, false }) {
         bool landed = false;
         for (std::uint32_t when = 1240; when < 1240 + 100 * 40 && !landed; when += 40) {

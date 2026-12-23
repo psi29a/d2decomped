@@ -1747,7 +1747,8 @@ hooked: `tools/emu/skills_combat_helpers.py`. No d2d comparison.
   with no unit, and FUN_005aa5b0 picks the lowest id within Param2 (15,
   FUN_0056bd10) as its target (+0x28 5), or FUN_005aa460 sends it on by the
   offset (6, any unit is struck then), with its whole Range again, once
-  (`tools/emu/guided_arrives.py`, 120 cases; the client's FUN_004ccbe0,
+  (`tools/emu/guided_arrives.py check`: 0 differ,
+  2026-12-23; the client's FUN_004ccbe0,
   FUN_004ccb50 and FUN_004cca00 the same).
 - **St 8** (FUN_005dacd0, Strafe): n = the monsters within aurarange,
   clamped to [min(calc3, calc1), calc1]; **do 12** (FUN_005dba40) shoots one

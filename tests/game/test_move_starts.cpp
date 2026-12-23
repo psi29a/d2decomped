@@ -74,24 +74,28 @@ struct Rig {
 int main() try {
     {
         Rig rig;
-        assert(rig.swing(kWhirl, 4.5f));
+        const bool started_1 = rig.swing(kWhirl, 4.5f);
+        assert(started_1);
         assert(rig.world.actor->swing_skill == 0 && rig.world.actor->pmode == kModeA1 && rig.mana() == 15);
     }
     {
         Rig rig;
-        assert(rig.swing(kWhirl, 7.1f) && rig.world.actor->swing_skill == kWhirl && rig.world.actor->smove.active && rig.mana() == 15);
+        const bool started_2 = rig.swing(kWhirl, 7.1f);
+        assert(started_2 && rig.world.actor->swing_skill == kWhirl && rig.world.actor->smove.active && rig.mana() == 15);
     }
     {
         Rig rig;                                                       // shut in
         for (int y = 19; y <= 21; ++y)
             for (int x = 19; x <= 21; ++x) if (x != 20 || y != 20) rig.field.walk[std::size_t(y * kSide + x)] = 0xc01;
-        assert(!rig.swing(kWhirl, 7.1f) && rig.mana() == 20 && rig.world.actor->pmode < 0);
+        const bool started_3 = rig.swing(kWhirl, 7.1f);
+        assert(!started_3 && rig.mana() == 20 && rig.world.actor->pmode < 0);
     }
     std::puts("OK: Whirlwind's start");
 
     {
         Rig rig;                                                       // the foe at 35, 20: down at 37, 20, two past it
-        assert(rig.swing(kLeapAttack, 7.1f));
+        const bool started_4 = rig.swing(kLeapAttack, 7.1f);
+        assert(started_4);
         auto& actor = *rig.world.actor;
         assert(actor.swing_skill == kLeapAttack && actor.landing_held && rig.mana() == 15);
         assert(actor.landing_mark.x.subtile() == 37 && actor.landing_mark.y.subtile() == 20);
@@ -101,9 +105,11 @@ int main() try {
     {
         Rig rig;
         rig.wall(28);
-        assert(!rig.swing(kLeapAttack, 7.1f) && rig.mana() == 20 && !rig.world.actor->landing_held);
+        const bool started_5 = rig.swing(kLeapAttack, 7.1f);
+        assert(!started_5 && rig.mana() == 20 && !rig.world.actor->landing_held);
         rig.world.fight.monsters.clear();
-        assert(rig.swing(kLeapAttack, 4.5f) && rig.world.actor->swing_skill == 0);   // in reach: a plain attack
+        const bool started_6 = rig.swing(kLeapAttack, 4.5f);
+        assert(started_6 && rig.world.actor->swing_skill == 0);   // in reach: a plain attack
     }
     const auto none = [](int, int) { return std::optional<std::pair<int, int>>{}; };
     const auto yes = [](int, int) { return true; };
@@ -118,9 +124,11 @@ int main() try {
         second.character.stats.values[d2d::d2s::kMana] = 20 * 256;
         second.player.x = 4.1f; second.player.y = 6.1f;
         rig.world.act_as(first);
-        assert(rig.world.fight.cast_missile(kLeap, 6.1f, 5.1f, 1000) && first.landing_held);
+        const bool started_7 = rig.world.fight.cast_missile(kLeap, 6.1f, 5.1f, 1000);
+        assert(started_7 && first.landing_held);
         rig.world.act_as(second);
-        assert(rig.world.fight.cast_missile(kLeap, 6.1f, 5.1f, 1000) && second.landing_held);
+        const bool started_8 = rig.world.fight.cast_missile(kLeap, 6.1f, 5.1f, 1000);
+        assert(started_8 && second.landing_held);
         assert(first.landing_mark.x.subtile() != second.landing_mark.x.subtile() || first.landing_mark.y.subtile() != second.landing_mark.y.subtile());
     }
     {

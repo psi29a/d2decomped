@@ -25,6 +25,7 @@
 #include <exception>
 #include <filesystem>
 #include <memory>
+#include <utility>
 #include <vector>
 
 using namespace d2d::game;
@@ -45,9 +46,9 @@ struct Rig {
         auto made = new_character(data, 6, "Headless", false, true, rng);
         character.character_class = 6;
         character.name = "Headless";
-        character.header = made.header;
-        character.stats = made.stats;
-        character.items = made.items;
+        character.header = std::move(made.header);
+        character.stats = std::move(made.stats);
+        character.items = std::move(made.items);
         character.panel = panel_stats(data, character.header, character.items, character.stats);
         world = std::make_unique<World>(&data, -1, -1);
         world->enter(character);
@@ -98,7 +99,8 @@ int main() try {
         Rig rig(*data);
         const auto start = rig.now;
         const auto before = rig.mana();
-        assert(rig.cast() && rig.mana() == before);                   // nothing paid at the start
+        const bool started = rig.cast();
+        assert(started && rig.mana() == before);                      // nothing paid at the start
         std::vector<int> ticks_thrown;
         auto had = before;
         for (int tick = 0; tick < ticks && rig.world->actor->pmode >= 0; ++tick) {
@@ -118,6 +120,17 @@ int main() try {
     const auto held = thrown(true, 60);
     assert(held.front() == once.front() && held.back() > 50);
     for (std::size_t i = 1; i < held.size(); ++i) assert(held[i] - held[i - 1] == 5);
+    // Short of the mana, no do runs (FUN_0056f7f0): no blade, and the channel's over.
+    {
+        Rig rig(*data);
+        const bool started = rig.cast();
+        assert(started);
+        while (!rig.threw()) rig.step();
+        rig.world->actor->character.stats.values[d2d::d2s::kMana] = 0;
+        rig.world->actor->character.stats.values[d2d::d2s::kMaxMana] = 0;
+        for (int tick = 0; tick < 12; ++tick) { rig.step(); assert(!rig.threw()); }
+        assert(rig.world->actor->channel != kBladeFury);
+    }
     std::printf("OK: Blade Fury throws every 5 frames: %zu let go, %zu held for 60\n", once.size(), held.size());
     return 0;
 } catch (const std::exception& error) {
