@@ -427,6 +427,7 @@ void set_mode(const GameData& game_data, Monster& monster, std::string_view mode
     const bool into_death = mode == "DT" && monster.mode != "DT";
     // DT's start (FUN_005a6ff0) puts the unit's id on its room's ring of four (FUN_0061afa0, 0x5a7042..0x5a704d).
     if (into_death) start_dying(monster);
+    if (mode != "GH" && mode != "DD") ++monster.mode_starts;
     monster.unit.jump = {};
     // A mode's start clears the unit's events 0 and 1 (FUN_005a7c20 -> FUN_00553990, 0x5a7de7): a breath's next run
     // with them, so a new mode (a get-hit, a knockback) ends the breath.

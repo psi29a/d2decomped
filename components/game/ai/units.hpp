@@ -194,6 +194,7 @@ struct Monster {
         return cut;
     }
     std::string_view fx_mode = "NU";         // its mode as of the last boss_events (a scarab's GH / DT comes once)
+    int mode_starts = 0, clouds_made = 0;    // modes asked for but GH and DD (hook 0 runs at each), and those poisonhit has answered
     std::vector<std::uint32_t> scarab_due;    // when a scarab's bolts are due, one a GH / DT (game.exe queues each event 7)
     int mana_lo = 0, mana_hi = 0;
     d2d::rules::Boss boss = d2d::rules::Boss::none;   // champion, unique, superunique, minion

@@ -203,6 +203,11 @@ auto Fight::boss_events(std::span<Foe> foes, std::uint32_t now_ms) -> void {
             // Scarab (FUN_005a2eb0 / FUN_005a2ee0): into GH or DT, 2 frames on,
             // 8 buglightning (4 ways x 2) at its level, steered as lightning enchanted's.
             if (scarab && monster.mode != monster.fx_mode && (monster.mode == "GH" || monster.mode == "DT")) monster.scarab_due.push_back(now_ms + 2 * 40);
+            // Poisonhit (MonUMod 23: the Maggot Queen, uber Andariel), hook 0 (FUN_005a4350 -> FUN_005a3490) at the start
+            // of every mode asked for but a get-hit, no unique flag needed: the same 4 x 2 of queenpoisoncloud, at its level.
+            const bool clouds = std::ranges::contains(monster.mods, d2d::rules::umod::poisonhit);
+            for (; monster.clouds_made < monster.mode_starts; ++monster.clouds_made)
+                if (clouds) charged_bolts("queenpoisoncloud", mlvl);
             const bool questcomplete = std::ranges::contains(monster.mods, d2d::rules::umod::questcomplete) || std::ranges::contains(family, d2d::rules::umod::questcomplete);
             if (questcomplete && monster.mode != monster.fx_mode && monster.mode == "DT") quest_death(monster, now_ms);
             // Shatter_on_death (MonUMod 35, every frozenhorror1 by FUN_005b21b0):
