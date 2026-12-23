@@ -82,6 +82,7 @@ def main():
 
     machine = emu.Emu(args.exe)
     box = machine.alloc(0x60)
+    box_view = machine.view("textbox", box)
     nodes = [machine.alloc(0x24) for _ in range(12)]
     fatal_info = {"hit": False, "line": None}
 
@@ -104,10 +105,10 @@ def main():
     cases = gen_cases(args.count, args.seed)
     actuals = []
     for present, box_type, n_lines in cases:
-        machine.w32(box, box_type)
+        box_view.type = box_type
         for i in range(n_lines):
-            machine.w32(nodes[i] + 0x1C, nodes[i + 1] if i + 1 < n_lines else 0)
-        machine.w32(box + 0x48, nodes[0] if n_lines > 0 else 0)
+            machine.view("textbox_line", nodes[i]).next = nodes[i + 1] if i + 1 < n_lines else 0
+        box_view.first_line = nodes[0] if n_lines > 0 else 0
         fatal_info["hit"] = False
         fatal_info["line"] = None
         ret = machine.call(FUNC, ecx=(box if present else 0), limit=CALL_LIMIT)
