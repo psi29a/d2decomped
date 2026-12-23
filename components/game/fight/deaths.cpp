@@ -627,6 +627,12 @@ auto Fight::reanimate_roll(Monster& monster) -> void {
         }
     }
 
+// FUN_00535760 passes over one dying or dead (FUN_005541b0).
+auto Fight::game_players() const -> int {
+        const auto living = std::ranges::count_if(heroes, [](const Hero* hero) { return hero->character.stats.values[d2d::d2s::kLife] > 0; });
+        return d2d::rules::game_players(int(living) + players_elsewhere, players_setting);
+    }
+
 // The death (FUN_005a6920) raises event 10 on the victim, then event 9 (kill) on its killer with the victim as the
 // other and no record (0x5a6af4..0x5a6aff): a poison's kill too. A hit's kill raises them in FUN_0057c6c0 with the
 // hit's record (0x57c945..0x57c970), and none for a record whose result flags have 0x20 (a reflected one: Iron

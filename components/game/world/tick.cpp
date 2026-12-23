@@ -476,7 +476,9 @@ auto World::tick(std::span<const Order> orders, std::uint32_t now_ms, std::uint3
             for (const auto slot : slots) { ticked[slot] = true; fight.heroes.push_back(everyone[slot].get()); players.push_back(std::move(everyone[slot])); }
             elsewhere.clear();
             for (const auto& other : everyone) if (other) elsewhere.push_back(other.get());
-            fight.players_elsewhere = int(elsewhere.size());   // game_players: the whole game's, not this level's
+            fight.players_elsewhere = int(std::ranges::count_if(elsewhere, [](const Player* other) {   // game_players: the whole game's, not this level's
+                return other->character.stats.values[d2d::d2s::kLife] > 0;
+            }));
             swap_to(turn);
             if (turn == lead_level) fight.kills.insert(fight.kills.begin(), between.begin(), between.end());
             act_as(*players.front());
