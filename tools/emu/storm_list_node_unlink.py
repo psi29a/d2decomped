@@ -92,26 +92,29 @@ def main():
         succ_link = succ_obj + link_off
         sentinel = (~pred) & 0xFFFFFFFF
 
-        # Setup pred (a TSLink at pred: +0 prevlink, +4 next)
-        machine.w32(pred, 0x11111111)
-        machine.w32(pred + 4, obj_base & 0xFFFFFFFF)
+        # Setup pred (a Storm link at pred: +0 prevlink, +4 next object)
+        pred_view = machine.view("storm_link", pred)
+        pred_view.prevlink = 0x11111111
+        pred_view.next = obj_base & 0xFFFFFFFF
         # Setup succ_link
-        machine.w32(succ_link, node)
-        machine.w32(succ_link + 4, 0x22222222)
+        succ_view = machine.view("storm_link", succ_link)
+        succ_view.prevlink = node
+        succ_view.next = 0x22222222
         # Setup node
+        node_view = machine.view("storm_link", node)
         if linked:
-            machine.w32(node, pred)
-            machine.w32(node + 4, sentinel if is_last else succ_obj)
+            node_view.prevlink = pred
+            node_view.next = sentinel if is_last else succ_obj
         else:
-            machine.w32(node, 0)
-            machine.w32(node + 4, 0x33333333)
+            node_view.prevlink = 0
+            node_view.next = 0x33333333
 
         machine.call(FUNC, node if use_arg else 0, ecx=owner, limit=CALL_LIMIT)
 
-        got_n0 = machine.r32(node)
-        got_n4 = machine.r32(node + 4)
-        got_pred_next = machine.r32(pred + 4)
-        got_succ_prev = machine.r32(pred if is_last else succ_link)
+        got_n0 = node_view.prevlink
+        got_n4 = node_view.next
+        got_pred_next = pred_view.next
+        got_succ_prev = machine.view("storm_link", pred if is_last else succ_link).prevlink
 
         def sym_n0(v, pred=pred):
             if v == 0:
