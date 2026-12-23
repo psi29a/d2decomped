@@ -20,6 +20,7 @@
 #include <quests.hpp>
 #include <quests_act5.hpp>
 #include <string_view>
+#include <town_intros.hpp>
 #include <tuple>
 #include <utility>
 #include <vector>
@@ -236,7 +237,8 @@ auto World::act1_update() -> void {
     }
 
 auto World::act1_alert(int hc_idx) -> bool {
-        return den.alert(quests(), hc_idx)
+        return d2d::rules::TownIntros::alert(quests(), town_intros(), hc_idx)
+            || den.alert(quests(), hc_idx)
             || andy.alert(quests(), hc_idx, actor->id)
             || burial.alert(quests(), hc_idx)
             || tower.alert(quests(), hc_idx, actor->id)

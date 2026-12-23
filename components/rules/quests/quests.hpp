@@ -66,6 +66,9 @@ inline constexpr int kRespecQuest = 41;
 // id; `greet` plays as the NPC is clicked (kind 0), else it's a talk topic
 // (kind 2) under the quest's name.
 struct QuestMsg { int string = 0; bool greet = false; };
+// An NPC's lines as the client takes them, whatever quest each is of: by string id (FUN_006616e0), so the lowest greeting
+// is the one spoken.
+void sort_messages(std::vector<QuestMsg>& messages);
 
 // The quest log's state the server sends a player for a quest whose record has no log function of its own.
 [[nodiscard]] int quest_log(const QuestBits& quest_bits, int quest, int state, int log, int done);

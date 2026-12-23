@@ -900,9 +900,10 @@ auto ClientSession::net_overlay() -> void {
     }
 
 // A quest message for the player plays at once (FUN_004a10e0 on the first
-// kind-0 one; hearing it is what the server acts on), the menu after it.
+// kind-0 one, FUN_00661400; hearing it is what the server acts on), the menu after it.
 auto ClientSession::take_npc_quest(int npc, std::vector<d2d::rules::QuestMsg> lines, std::uint32_t frame_ms) -> void {
         npc_quest = std::move(lines);
+        d2d::rules::sort_messages(npc_quest);
         for (const auto& message : npc_quest)
             if (message.greet) {
                 npc_menu = {};

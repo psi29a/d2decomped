@@ -1369,6 +1369,9 @@ auto CainQuest::portal_mode(int frame, int closed) -> int {
     if (closed > 0 && frame >= closed - kStep) return 3;
     return frame < kStep ? 1 : 2;
 }
+// FUN_006616e0, an insertion sort (FUN_006615f0) on LAB_006615d0.
+void sort_messages(std::vector<QuestMsg>& messages) { std::ranges::stable_sort(messages, {}, &QuestMsg::string); }
+
 
 // The Cube's Cow Portal (output kind 1, FUN_00594140): none opened this
 // game yet (record 0xb's flag, FUN_00544760), the Cow King alive (bit

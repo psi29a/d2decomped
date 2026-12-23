@@ -23,6 +23,7 @@
 #include <quests_act3.hpp>
 #include <rules.hpp>
 #include <shrines.hpp>
+#include <town_intros.hpp>
 #include <tuple>
 #include <uniques.hpp>
 #include <utility>
@@ -167,8 +168,20 @@ auto World::act3_said(int hc_idx, int message_string) -> void {
         }
     }
 
+// The Golden Bird's +0xf0 (FUN_005ba7b0): Khalim's Will and the Blade. One done or shut hands it on to Lam Esen's Tome,
+// that to the Blackened Temple, that to the Guardian (record +0x10: 0xf, FUN_005b7cd0; 0x13, FUN_005bb410; 0x14).
+auto World::act3_chain() -> void {
+        const auto onward = [&] {
+            if ((lam_esen.open && lam_esen.state != 5) || (temple.open && temple.state != 7)) return;
+            guardian.chain();
+        };
+        if (!khalim.chain()) onward();
+        if (!blade.chain()) onward();
+    }
+
 auto World::act3_alert(int hc_idx) -> bool {
-        return d2d::rules::HratliGreeting::alert(quests(), hc_idx)
+        return d2d::rules::TownIntros::alert(quests(), town_intros(), hc_idx)
+            || d2d::rules::HratliGreeting::alert(quests(), hc_idx)
             || lam_esen.alert(quests(), hc_idx, carries(d2d::rules::LamEsenQuest::kTome))
             || khalim.alert(quests(), hc_idx, khalim_parts(), !temple.orb_broken)
             || temple.alert(quests(), hc_idx)

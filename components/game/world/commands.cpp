@@ -38,6 +38,7 @@
 #include <sound_ids.hpp>
 #include <text_units.hpp>
 #include <tome_count.hpp>
+#include <town_intros.hpp>
 #include <town_npcs.hpp>
 #include <vendor.hpp>
 #include <waypoint_refusal.hpp>
@@ -637,6 +638,7 @@ auto World::deal(const Command& command, std::uint32_t now_ms) -> bool {
             act3_said(hc_idx, message->string);
             act4_said(hc_idx, message->string);
             act5_said(hc_idx, message->string);
+            d2d::rules::TownIntros::said(quests(), town_intros(), hc_idx, message->string);
             return true;
         }
         return false;

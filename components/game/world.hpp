@@ -562,7 +562,7 @@ struct World {
     // A level's fissures this frame, `states` its objects' (npc_states, or other_npcs over the edge); `kept`: its
     // rooms are in play (a level with no room list: all of them).
     void fissure_frame(const Level& fissure_level, std::vector<UnitState>& states, bool kept, std::uint32_t now_ms);
-    // Event 9 of a trapped soul, event 10 of a stash; `count` the soul's burns.
+    // Event 9 of a trapped soul, 10 of a stash, 3 of floor spikes, 2 of a well; `count` the soul's burns or the spikes' state.
     struct ObjectEvent { const Level* level = nullptr; int npc = -1; std::uint32_t due = 0; std::uint8_t count = 0; };
     std::vector<ObjectEvent> object_events;
     void object_events_frame(std::uint32_t now_ms);
@@ -748,6 +748,11 @@ struct World {
     void act4_join();
     void act5_join();
     void act5_chain();                     // the records' +0xf0 down a5q1 -> a5q2 -> a5q3 -> a5q4
+    void act3_chain();
+    // The save's word of who introduced themselves to the actor on this difficulty.
+    std::uint64_t& town_intros();
+    void rite_shares(std::uint32_t now_ms);
+    void cow_king_died(const Fight::Kill& kill, std::uint32_t now_ms);
     void act4_chain();                     // the records' +0xf0 down a4q1 -> a4q3 -> a4q2
     // A quest's object `oid` made at subtile (x, y) of `into` (FUN_00555230): a game seed step its unit seed, its init on the object seed.
     void make_quest_object(const Level& into, int oid, int spot_x, int spot_y);

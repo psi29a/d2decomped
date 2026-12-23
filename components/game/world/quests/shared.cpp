@@ -32,6 +32,7 @@
 #include <rules.hpp>
 #include <shrines.hpp>
 #include <sound_ids.hpp>
+#include <town_intros.hpp>
 #include <wear.hpp>
 
 #include <algorithm>
@@ -74,6 +75,10 @@ auto World::make_quest_object(const Level& into, int oid, int spot_x, int spot_y
         if (level_into.npcs.size() > before) level_into.npcs.back().seed = d2d::rules::Rng{ unit_seed };
     }
 
+auto World::town_intros() -> std::uint64_t& {
+        return actor->character.header.intros[std::size_t(std::clamp(actor->character.header.active_difficulty(), 0, 2))];
+    }
+
 auto World::quest_talk(int hc_idx, bool fresh) -> std::vector<d2d::rules::QuestMsg> {
         if (hosted_quests) return {};
         std::vector<d2d::rules::QuestMsg> out;
@@ -82,6 +87,7 @@ auto World::quest_talk(int hc_idx, bool fresh) -> std::vector<d2d::rules::QuestM
         act3_talk(out, hc_idx);
         act4_talk(out, hc_idx);
         act5_talk(out, hc_idx);
+        std::ranges::copy(d2d::rules::TownIntros::talk(quests(), town_intros(), hc_idx, actor->character.header.cls), std::back_inserter(out));
         return out;
     }
 
