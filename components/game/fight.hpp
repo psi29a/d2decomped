@@ -1312,8 +1312,10 @@ struct Fight {
     void frenzy(const d2d::rules::Skill& skill, std::uint32_t now_ms);
     // Who the next strike of a chain goes for: Zeal's and Fend's next hit
     // (do 13) the next in reach by FUN_0056bd10's pick (other_target);
-    // the rest (Talon's next kick) stay on their monster while it lives.
+    // the rest stay on their monster while it lives.
     bool next_target();
+    // Dragon Talon's kicks on a swing's action frame: two on the first, one on each after it.
+    void talon_kicks(std::uint32_t now_ms);
     // Do 13's next hit, on the hit's action frame.
     void repeat_hit(int struck, std::uint32_t now_ms);
     void repeat_hit_player(int struck_player, std::uint32_t now_ms);   // the same after a hit at a hostile player

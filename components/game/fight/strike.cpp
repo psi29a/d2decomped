@@ -846,22 +846,25 @@ auto Fight::start_swing(std::uint32_t now_ms, bool shown) -> bool {
         // FUN_005d0350 / FUN_005ce8e0). FUN_005ce790 checks melee reach at start (FUN_00622c40 extra 0, 0x5ce7ec)
         // and stores no record when out of reach; FUN_005d7ea0 stores a miss with no roll when the monster is no
         // foe (FUN_00554200) or out of reach (FUN_0057ec10 returns 0 before its to-hit draw); before the self state.
+        // Dragon Talon's first kick (FUN_005d5970) as Sacrifice's: in reach or none, nor any after it.
         if (used && actor->swing_skill != 0
             && (used->srvdofunc == ServerDoFunction::kResolveHit || used->srvdofunc == ServerDoFunction::kConversion
-                || used->srvdofunc == ServerDoFunction::kSacrifice)
+                || used->srvdofunc == ServerDoFunction::kSacrifice || used->srvdofunc == ServerDoFunction::kDragonTalon)
             && !shown && actor->attack_mon >= 0 && std::size_t(actor->attack_mon) < monsters.size()) {
             const auto struck = std::size_t(actor->attack_mon);
             const auto& target = monsters[struck];
-            if (used->srvdofunc != ServerDoFunction::kSacrifice || melee_reach_to(target, false, false)) {
+            const bool asks_reach = used->srvdofunc == ServerDoFunction::kSacrifice || used->srvdofunc == ServerDoFunction::kDragonTalon;
+            if (asks_reach && !melee_reach_to(target, false, false)) actor->kicks_left = 0;
+            else {
                 const bool foe = target.targetable() && target.align != 2 && melee_reach_to(target, true);
                 actor->hit_records.add(player_key(), { 1, target.id }, foe ? build_blow(struck) : Hero::BuiltBlow{});
             }
         } else if (used && actor->swing_skill != 0
                    && (used->srvdofunc == ServerDoFunction::kResolveHit || used->srvdofunc == ServerDoFunction::kConversion
-                       || used->srvdofunc == ServerDoFunction::kSacrifice)
+                       || used->srvdofunc == ServerDoFunction::kSacrifice || used->srvdofunc == ServerDoFunction::kDragonTalon)
                    && !shown && actor->attack_mon < 0 && actor->attack_player >= 0) {
             // At a hostile player the same, its record keyed by unit type 0 (FUN_0057dbf0 takes the target's type and id).
-            if (Hero* struck = hero_of(actor->attack_player); struck && (used->srvdofunc != ServerDoFunction::kSacrifice || melee_reach_to(*struck, false))) {
+            if (Hero* struck = hero_of(actor->attack_player); struck && ((used->srvdofunc != ServerDoFunction::kSacrifice && used->srvdofunc != ServerDoFunction::kDragonTalon) || melee_reach_to(*struck, false))) {
                 const bool foe = may_strike(*struck) && melee_reach_to(*struck, true);
                 actor->hit_records.add(player_key(), { 0, struck->id },
                                        foe ? build_blow(player_struck(*struck), struck->seed, d2d::rules::knockback_calc(true, false, false)) : Hero::BuiltBlow{});
@@ -1467,6 +1470,11 @@ auto Fight::strike(std::uint32_t now_ms) -> void {
         do_sounds(now_ms);
         const int struck = actor->attack_mon;
         const int struck_player = struck < 0 ? actor->attack_player : -1;
+        if (const auto* skill = game_data->skills.get(actor->swing_skill); skill && actor->swing_skill != 0 && skill->srvdofunc == ServerDoFunction::kDragonTalon) {
+            start_delay(now_ms);
+            talon_kicks(now_ms);
+            return;
+        }
         hit(now_ms);
         start_delay(now_ms);
         if (const auto* skill = game_data->skills.get(actor->swing_skill); skill && actor->swing_skill != 0 && skill->srvdofunc == ServerDoFunction::kRepeatedHit) {
@@ -1509,6 +1517,28 @@ auto Fight::throw_hand(const d2d::rules::Skill& skill, int lvl, int slot, std::u
         thrown.ed_pct = calc(skill, skill.calc[0], lvl);
         thrown.ar_pct = d2d::rules::skill_tohit(game_data->skills, skill, calc_env(), lvl);
         spend_ammo(int(hand - items.begin()));   // FUN_0056ecb0 -> FUN_0056c3f0 -> FUN_0056c310
+    }
+
+// Dragon Talon's do (FUN_005d5a30), on the action frame: the kick its start built, if this is the first swing, then,
+// with kicks left, the next one built and landed at once; with more still, the swing starts over now (FUN_0056e210,
+// 100: from frame 0). So the first two land together, and calc1 kicks take calc1 - 1 swings.
+// ponytail: game.exe kicks on at a dead one till they run out; d2d stops there.
+auto Fight::talon_kicks(std::uint32_t now_ms) -> void {
+        const auto aimed = [this] {
+            if (actor->attack_mon >= 0) return std::size_t(actor->attack_mon) < monsters.size();
+            return actor->attack_player >= 0;
+        };
+        if (aimed()) {
+            const d2d::rules::UnitKey struck = actor->attack_mon >= 0 ? d2d::rules::UnitKey{ 1, monsters[std::size_t(actor->attack_mon)].id }
+                                                                      : d2d::rules::UnitKey{ 0, actor->attack_player };
+            if (actor->hit_records.find(player_key(), struck)) hit(now_ms);
+        }
+        if (!aimed() || dead()) actor->kicks_left = 0;
+        if (actor->kicks_left <= 0) return;
+        --actor->kicks_left;
+        hit(now_ms);
+        if (!aimed() || dead()) actor->kicks_left = 0;
+        if (actor->kicks_left > 0) restart_swing(100, now_ms);
     }
 
 // Do 13's next hit (FUN_005dbc60), on the hit's action frame: one hit
@@ -1652,6 +1682,13 @@ auto Fight::hit(std::uint32_t now_ms, float reach ) -> void {
             built = *record;
             actor->hit_records.drop(player_key(), struck);
         }
+        if (skill && actor->swing_skill != 0 && skill->srvdofunc == ServerDoFunction::kDragonTalon) {
+            const d2d::rules::UnitKey struck{ 1, target_monster.id };
+            if (const auto* record = actor->hit_records.find(player_key(), struck)) {
+                built = *record;
+                actor->hit_records.drop(player_key(), struck);
+            }
+        }
         // Converted while the swing was on: no foe of the player's side (FUN_00554200, as land),
         // so no blow, and no charge, Frenzy or wear off it.
         if (!target_monster.targetable() || target_monster.align == 2
@@ -1727,6 +1764,13 @@ auto Fight::hit_player(std::uint32_t now_ms, float reach) -> void {
             if (!in_reach) return;
             if (const int overlay = game_data->overlay_row(skill->srvoverlay); skill->srvdofunc == ServerDoFunction::kResolveHit && built->blow.hit && overlay > 0)
                 d2d::rules::add_one_shot(struck->one_shots, overlay, now_ms);
+        }
+        if (skill && skill->srvdofunc == ServerDoFunction::kDragonTalon) {
+            const d2d::rules::UnitKey key{ 0, struck->id };
+            if (const auto* record = actor->hit_records.find(player_key(), key)) {
+                built = *record;
+                actor->hit_records.drop(player_key(), key);
+            }
         }
         if (!in_reach) return;
         const bool charging = skill && skill->srvstfunc == ServerStartFunction::kChargeUp, finishing = finisher(skill);
@@ -2405,7 +2449,7 @@ auto Fight::player_modes(bool held, std::uint32_t now_ms, float elapsed) -> bool
             while (actor->charge_next_do != 0 && now_ms >= actor->charge_next_do) charge_do(actor->charge_next_do, false);
             if (now_ms >= actor->pmode_until) {
                 if (actor->kicks_left > 0 && next_target()) {
-                    --actor->kicks_left;                            // Talon's next kick (FUN_005d5a30); do 13's go on the action frame (repeat_hit)
+                    --actor->kicks_left;                            // a chain whose swing never struck; else the hits go on the action frame (repeat_hit, talon_kicks)
                     set_pmode(swing_mode(), now_ms);
                     actor->pstruck = false;
                     return false;
