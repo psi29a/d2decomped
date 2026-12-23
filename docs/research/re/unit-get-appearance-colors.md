@@ -11,7 +11,7 @@ Row of `build/gaps/functions.tsv` carrying status `cited` on 2026-12-22
 
 | Range | Instructions | Meaning |
 |---|---|---|
-| `0x00463130..0x00463149` | `eax = FUN_00463dd0(); if (buf_len < 0x10 || !eax) return 0` | validate buffer length and unit |
+| `0x00463130..0x00463149` | `eax = FUN_00463dd0(); if (buf_len < 0x10 \|\| !eax) return 0` | validate buffer length and unit |
 | `0x0046314a..0x00463157` | `fill 4 dwords of out_buf with 0xFFFFFFFF` | prefill output array |
 | `0x00463158..0x00463175` | `FUN_0063e510(unit, &scratch, out_buf); return 1` | populate appearance colors and return 1 |
 
