@@ -55,7 +55,7 @@ std::optional<MercOffer> merc_offer(const Tables& tables, bool expansion, int ac
 
 // The save's mercenary (hireling Id, experience) as it fights: its level
 // is the highest whose experience ((level + 1) * Exp/Lvl * level^2, as
-// hiring sets it) it has, its row the LoD band (Version 100) of that Id the
+// hiring sets it) it has, 99 at most (FUN_0056aa50), its row the band (Version 100, a classic game's 0) of that Id the
 // last at or below that level (FUN_006562f0), its stats as the level-up
 // sets them (FUN_00572840, d = level - the row's Level): life HP + HP/Lvl
 // x d (40 at least), defence and attack rating + per level x d (0 at
@@ -67,7 +67,7 @@ std::optional<MercOffer> merc_offer(const Tables& tables, bool expansion, int ac
 // (Fight::merc_fighter, merc_gear).
 struct MercStats { int level = 1, life = 40, def = 0, dmg_min = 1, dmg_max = 2, attack_rating = 0, resist = 0, str = 10, dex = 10; };
 
-MercStats merc_stats(const Tables& tables, int id, std::uint32_t exp);
+MercStats merc_stats(const Tables& tables, bool expansion, int id, std::uint32_t exp);
 
 // The merc's share of its owner's kill.
 // `award` is the kill's experience at the merc's level;

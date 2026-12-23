@@ -2826,17 +2826,18 @@ std::optional<MercOffer> merc_offer(const Tables& tables, bool expansion, int ac
     return offer;
 }
 
-MercStats merc_stats(const Tables& tables, int id, std::uint32_t exp) {
+MercStats merc_stats(const Tables& tables, bool expansion, int id, std::uint32_t exp) {
     MercStats merc;
+    const int version = expansion ? 100 : 0;
     const Hireling* first = nullptr;
     for (const auto& hireling : tables.hirelings)
-        if (hireling.version == 100 && hireling.id == id) { first = &hireling; break; }
+        if (hireling.version == version && hireling.id == id) { first = &hireling; break; }
     if (!first) return merc;
-    for (int level = 1; level < 99; ++level)
+    for (int level = 1; level <= 99; ++level)
         if ((long long)(level + 1) * first->exp_per_level * level * level <= (long long)exp) merc.level = level;   // 0x663790
     const Hireling* row = first;
     for (const auto& hireling : tables.hirelings) {
-        if (hireling.version != 100 || hireling.id != id) continue;
+        if (hireling.version != version || hireling.id != id) continue;
         if (&hireling != first && merc.level < hireling.level) break;
         row = &hireling;
     }

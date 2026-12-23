@@ -392,7 +392,7 @@ auto World::deal(const Command& command, std::uint32_t now_ms) -> bool {
                 actor->events.push_back(ev::TradeResult{ d2d::rules::Trade::refused, resurrect->npc });
                 return true;
             }
-            const int merc_level = d2d::rules::merc_stats(game_data->rules, header.merc_type, header.merc_exp).level;
+            const int merc_level = d2d::rules::merc_stats(game_data->rules, header.expansion(), header.merc_type, header.merc_exp).level;
             const auto result = d2d::rules::resurrect_merc(merc_level, header, actor->character.stats);
             if (result == d2d::rules::Trade::hireling) {
                 // 0x574ab0: the merc's node loses its dead bit.
@@ -875,7 +875,7 @@ auto World::apply(const Command& command, std::uint32_t now_ms) -> void {
             const auto& merc_row = actor->merc_st;
             const auto gear = fight.merc_gear();
             const int merc_str = int(merc_row.str + gear.sum[std::size_t(d2d::d2s::kStr)]), merc_dex = int(merc_row.dex + gear.sum[std::size_t(d2d::d2s::kDex)]);
-            const auto* hireling = d2d::rules::hireling_row(game_data->rules, int(actor->character.header.merc_type), merc_row.level);
+            const auto* hireling = d2d::rules::hireling_row(game_data->rules, actor->character.header.expansion(), int(actor->character.header.merc_type), merc_row.level);
             const int slot = hireling ? d2d::rules::merc_slot(game_data->rules, *actor->held, hireling->cls, merc_str, merc_dex, merc_row.level) : 0;
             if (slot == 0) return;                                                         // FUN_00553380: no
             cues.cue(item_sound(*game_data, *actor->held, false), now_ms, actor->player.x, actor->player.y);   // FUN_0048b7c0: its dropsound

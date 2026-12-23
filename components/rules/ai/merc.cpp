@@ -19,10 +19,10 @@ int merc_gap(int x, int y, int size, int to_x, int to_y) {
     return (across > down ? down + across * 2 : across + down * 2) / 2;
 }
 
-const Hireling* hireling_row(const Tables& tables, int id, int level) {
+const Hireling* hireling_row(const Tables& tables, bool expansion, int id, int level) {
     const Hireling* found = nullptr;
     for (const auto& row : tables.hirelings) {
-        if (row.version != 100 || row.id != id) continue;
+        if (row.version != (expansion ? 100 : 0) || row.id != id) continue;
         if (found && level < row.level) return found;
         found = &row;
     }

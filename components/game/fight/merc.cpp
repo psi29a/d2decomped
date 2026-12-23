@@ -651,7 +651,7 @@ auto Fight::merc_turn(std::uint32_t now_ms, float /* elapsed: a turn is a frame 
                 .melee = d2d::rules::melee_reach(d2d::rules::unit_distance(foe_x - merc_x, foe_y - merc_y, type_info->size, target_size),
                                                  type_info->melee_rng, tentacle, 0,
                                                  [&] { return d2d::rules::sight_blocked(merc_x, merc_y, type_info->size, foe_x, foe_y, target_size, wall804); }),
-                .row = d2d::rules::hireling_row(game_data->rules, actor->character.header.merc_type, actor->merc_st.level), .ids = actor->merc_ids, .levels = actor->merc_levels,
+                .row = d2d::rules::hireling_row(game_data->rules, actor->character.header.expansion(), actor->character.header.merc_type, actor->merc_st.level), .ids = actor->merc_ids, .levels = actor->merc_levels,
                 .skill1 = skill1 ? skill1->id : -1, .sk1mode = monster_mode(type_info->sk_mode[0], 4) };
             for (std::size_t k = 0; k < actor->merc_ids.size(); ++k) {
                 const auto* skill = game_data->skills.get(actor->merc_ids[k]);

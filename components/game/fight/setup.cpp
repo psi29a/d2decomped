@@ -289,9 +289,9 @@ auto Fight::merc_joins(bool from_save) -> void {
 // The merc's stats and skill levels for its experience (FUN_00572840).
 auto Fight::merc_level_stats() -> void {
         const auto& header = actor->character.header;
-        actor->merc_st = d2d::rules::merc_stats(game_data->rules, header.merc_type, header.merc_exp);
+        actor->merc_st = d2d::rules::merc_stats(game_data->rules, header.expansion(), header.merc_type, header.merc_exp);
         actor->merc_ids = {}; actor->merc_levels = {};
-        if (const auto* row = d2d::rules::hireling_row(game_data->rules, header.merc_type, actor->merc_st.level)) {
+        if (const auto* row = d2d::rules::hireling_row(game_data->rules, header.expansion(), header.merc_type, actor->merc_st.level)) {
             for (std::size_t k = 0; k < actor->merc_ids.size(); ++k)
                 if (const auto* skill = skill_named(row->skills[k].name)) actor->merc_ids[k] = skill->id;
             actor->merc_levels = d2d::rules::merc_skill_levels(*row, actor->merc_ids, actor->merc_st.level, [&](int id) {

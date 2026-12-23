@@ -178,6 +178,7 @@ void run_case(const ReachCase& row) {
     hero.id = 1;
     hero.player.x = subtile_center(kMercX);
     hero.player.y = subtile_center(kMercY);
+    hero.character.header.status = 0x20;                        // the expansion rows
     hero.character.header.merc_type = 0;
     hero.merc_npc = &data.mon_npc[kMercRow];
     hero.merc_st.level = 50;
@@ -253,6 +254,7 @@ void run_extra_checks() {
         hero.id = 1;
         hero.player.x = subtile_center(kMercX);
         hero.player.y = subtile_center(kMercY);
+        hero.character.header.status = 0x20;                        // the expansion rows
         hero.character.header.merc_type = 0;
         hero.merc_npc = &data.mon_npc[kMercRow];
         hero.merc_st.level = 50;

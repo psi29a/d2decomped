@@ -103,7 +103,7 @@ auto ClientSession::open_menu(int npc) -> void {
                                         : npc_info.hc_idx == d2d::rules::BetrayalQuest::kAnya ? d2d::rules::BetrayalQuest::kQuest : d2d::rules::ToolsQuest::kQuest, 1),
             character.header.merc_seed != 0 && character.header.merc_dead
                 ? resurrect_line(*scene, character.header.merc_type, character.header.merc_name,
-                                 d2d::rules::merc_resurrect_cost(d2d::rules::merc_stats(scene->rules, character.header.merc_type, character.header.merc_exp).level))
+                                 d2d::rules::merc_resurrect_cost(d2d::rules::merc_stats(scene->rules, character.header.expansion(), character.header.merc_type, character.header.merc_exp).level))
                 : std::string());
         if (touch_enabled) layout_npc_menu_touch(*scene, npc_menu);
     }

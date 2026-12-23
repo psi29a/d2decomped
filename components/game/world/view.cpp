@@ -121,9 +121,9 @@ auto World::view() const -> View {
             sheet.min = fighter.min; sheet.max = fighter.max; sheet.defense = fighter.defense; sheet.res = fighter.res;
             sheet.life = actor->merc->hit_points; sheet.max_life = fight.merc_max_life();
             sheet.exp = actor->character.header.merc_exp;
-            if (const auto* row = d2d::rules::hireling_row(game_data->rules, int(actor->character.header.merc_type), 1)) {
+            if (const auto* row = d2d::rules::hireling_row(game_data->rules, actor->character.header.expansion(), int(actor->character.header.merc_type), 1)) {
                 sheet.next = std::int64_t(stats.level + 2) * row->exp_per_level * (stats.level + 1) * (stats.level + 1);   // the merc_stats level rule's next step
-                if (const auto* at_level = d2d::rules::hireling_row(game_data->rules, int(actor->character.header.merc_type), stats.level)) sheet.cls = at_level->cls;
+                if (const auto* at_level = d2d::rules::hireling_row(game_data->rules, actor->character.header.expansion(), int(actor->character.header.merc_type), stats.level)) sheet.cls = at_level->cls;
             }
             // FUN_0048a990 reads the unit's whole stats against its base: its states' lists count with its gear's.
             auto added = gear.sum;
