@@ -88,6 +88,7 @@ def main():
     machine = emu.Emu(args.exe)
     ctx = machine.alloc(0x3100)
     nodes = [machine.alloc(0x20) for _ in range(16)]
+    node_views = [machine.view("huffman_node", node) for node in nodes]
     recorded = []
 
     def hook_put(e):
@@ -101,12 +102,11 @@ def main():
     actuals = []
     for bw, sym, path in cases:
         for i in range(len(path) + 1):
-            machine.w32(nodes[i] + 0x10, nodes[i + 1] if i < len(path) else 0)
-            machine.w32(nodes[i] + 0x14, 0)
+            node_views[i].parent = nodes[i + 1] if i < len(path) else 0
+            node_views[i].parent_child = 0
         for i, is_ne in enumerate(path):
-            parent = nodes[i + 1]
             child = nodes[i]
-            machine.w32(parent + 0x14, (child ^ 0x100) if is_ne else child)
+            node_views[i + 1].parent_child = (child ^ 0x100) if is_ne else child
         machine.w32(ctx + 0x306C + sym * 4, nodes[0])
         recorded.clear()
         machine.call(FUNC, bw, sym, ecx=ctx, limit=CALL_LIMIT)
