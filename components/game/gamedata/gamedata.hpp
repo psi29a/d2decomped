@@ -173,6 +173,7 @@ struct GameData : ScreenLayouts {
         int pri = 0, shift = -1, item_colour = -1;
         int group = 0;                     // States.txt group (+0x1e): states of one group switch each other off (FUN_0056c740)
         bool curse = false;                // States.txt curse (bit set 11, game +0xf8): its stat list is flagged 0x20, one such at a time (FUN_0056e970)
+        bool remhit = false;               // States.txt remhit (+0xe4): a hit on a monster takes it off (FUN_005d6410; Cloak of Shadows alone)
         bool restrict_form = false;        // States.txt restrict (wolf, bear, delerium): a skill's restrict asks for it (FUN_0063a510, FUN_00644060)
         bool melee_only = false;           // States.txt meleeonly (bit 0x26): a disguised player swings at its weapon's rate (FUN_00623f50)
         int row = -1;                      // its States.txt row, the state id

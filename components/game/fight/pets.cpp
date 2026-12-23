@@ -223,6 +223,12 @@ auto Fight::pet_hurt(Pet& pet, int damage, std::uint32_t now_ms, int hit_class, 
         if ((damage > 0 || fraction > 0 || pet.monster.lifeless) && pet.monster.mode != "DT") {
             (void)hurt(*game_data, pet.monster, damage, now_ms, fraction, hit_class, marked, 0, rolls_get_hit);
             if (pet.monster.alive() && pet.monster.stats.regen > 0) pet.monster.regen_from = now_ms + 40;
+            if (pet.monster.alive())
+                std::erase_if(pet.buffs, [&](const SelfState& buff) {              // 0x57c93b: its remhit states go
+                    const auto* skill = game_data->skills.get(buff.skill);
+                    const auto state = skill ? game_data->states.find(skill->aurastate) : game_data->states.end();
+                    return state != game_data->states.end() && state->second.remhit;
+                });
         }
     }
 
