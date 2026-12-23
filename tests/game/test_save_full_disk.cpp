@@ -8,6 +8,7 @@
 // renamed over the live save and the save reported success.
 
 #include <character_store.hpp>
+#include <d2s.hpp>
 #include <gamedata.hpp>
 #include <gamedata_load.hpp>
 #include <rules.hpp>
@@ -20,6 +21,7 @@
 #include <fstream>
 #include <ios>
 #include <iterator>
+#include <span>
 #include <string>
 #include <vector>
 
@@ -62,6 +64,16 @@ int main() try {
     const auto file = store.path("Fulldisk");
     const auto before = read_all(file);
     assert(before.size() > 64);
+
+    // A save from before 1.10 by that name stays as it is, whoever writes.
+    auto old_save = before;
+    old_save[4] = 92;
+    const auto put = [&](const std::vector<char>& bytes) { std::ofstream(file, std::ios::binary).write(bytes.data(), std::streamsize(bytes.size())); };
+    put(old_save);
+    const auto refused = store.save(made.header, made.stats, made.items);
+    const auto refused_bytes = store.save_bytes("Fulldisk", std::as_bytes(std::span(before)));
+    assert(refused == d2d::d2s::kTooOldReason && refused_bytes == refused && read_all(file) == old_save);
+    put(before);
 
     std::signal(SIGXFSZ, SIG_IGN);
     rlimit old{};
