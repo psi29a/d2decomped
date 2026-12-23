@@ -1017,3 +1017,11 @@ unit type 1 (monster, at `+0`; not mode — mode is `+0x10`) and has data
 (`+0x14`, index 5); otherwise it
 passes a null cell, so `FUN_00572e00` does nothing and only the reset
 happens. Not traced: what its two callers (`005350f0`, `005351c0`) are.
+
+## Plumbing d2d does its own way
+
+Nothing to port: `replaced.tsv` has a row for each.
+
+| Functions | What | In d2d |
+|---|---|---|
+| `FUN_004add90`, `FUN_004ade40`, `FUN_004ade50`, `FUN_004ade60`, `FUN_004ade70`, `FUN_004ade80` | walks the monster's 9 modifier bytes and calls the client table 0x724e28 + mod x 0x14 at slot 0..4 | its rules::umod handling runs each modifier where its event happens (fight/deaths.cpp, fight/uniques.cpp) |

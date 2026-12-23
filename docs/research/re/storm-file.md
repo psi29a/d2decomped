@@ -451,3 +451,15 @@ The archive search, sector decompression, request-queue worker, checksum
 arithmetic, the I/O-error retry modes 0 and 1 of `FUN_004154b0`, the
 allocation-failure paths of `FUN_004208e0` and the interlocked races of
 `FUN_0041c1a0` are not traced or not run.
+
+## Plumbing d2d does its own way
+
+Nothing to port: `replaced.tsv` has a row for each.
+
+| Functions | What | In d2d |
+|---|---|---|
+| `FUN_004068e0`, `FUN_004068f0`, `FUN_00406900`, `FUN_00406930`, `FUN_00406940` | Fog's forwarders to SFileOpen / Close / Read / GetSize / SetFilePointer | reads the MPQs through StormLib (components/mpq) |
+| `FUN_00415f90`, `FUN_004166b0`, `FUN_0041bfc0` | Storm start-up options set by FUN_00406870 only (IO flags, error mode, SStorm options) | reads the MPQs through StormLib (components/mpq) |
+| `FUN_0041af60`, `FUN_0041b050` | SFILE.CPP archive hash lookup, block entry, file load / read / open flags | reads the MPQs through StormLib (components/mpq) |
+| `FUN_00420320`, `FUN_00420360`, `FUN_00420a10`, `FUN_00420ab0`, `FUN_00420b00`, `FUN_00420c70`, `FUN_00420c90`, `FUN_00420cb0`, `FUN_00420cd0`, `FUN_00426180`, `FUN_00426210`, `FUN_00426370`, `FUN_00426720`, `FUN_00426810`, `FUN_004269c0`, `FUN_00426c80`, `FUN_00426e80`, `FUN_00426f20` | SMsg/SEvt handler tables: register, unregister, push / pop, break command and dispatch by 0x534d5347..4a | its front end and game read SDL events themselves (apps/d2d/frontend, apps/d2d/input) |
+| `FUN_00516e46`, `FUN_00516e84`, `FUN_00517079`, `FUN_00517128`, `FUN_00517332`, `FUN_005173ac` | file open / close / read whole, the archive open and its CD-drive retry, the archive close | reads the MPQs through StormLib (components/mpq) |

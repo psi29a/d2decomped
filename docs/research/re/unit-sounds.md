@@ -831,3 +831,12 @@ audio backend; it does not establish live visual or by-ear parity.
 Not done: the control missiles' fire/debris visuals, horadricstaff (31),
 durieldeathcontrol (36), anya center (54), royalstrikechaosice (58), skill
 client function 145 and the Diablo Walks the Earth realm event's shake.
+
+## Plumbing d2d does its own way
+
+Nothing to port: `replaced.tsv` has a row for each.
+
+| Functions | What | In d2d |
+|---|---|---|
+| `FUN_004df630`, `FUN_004df800`, `FUN_004df870`, `FUN_004df880`, `FUN_004df890`, `FUN_004df900`, `FUN_004df9b0`, `FUN_004df9d0`, `FUN_004df9e6`, `FUN_004dfa40`, `FUN_004dfa60`, `FUN_004e0050`, `FUN_004e00c0` | the 16 sample slots 0x7c8a78 and their getters | its mixer owns its channels (apps/d2d/audio/audio.hpp: OpenAL sources; play_sfx picks a free one, keep-by-priority as sound_ids.hpp:93) |
+| `FUN_004e4240` | six volume ticks at once | its mixer steps its fades by time |

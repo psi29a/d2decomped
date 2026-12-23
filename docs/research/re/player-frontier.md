@@ -184,3 +184,11 @@ field writes, not that the pet enters the room list or that event 2 queues.
 | `FUN_005a5b30` | `party_cancel_invite` | C->S 0x5e type 7 (cancel the invite, party.md "Clicks"): entry 7 of `FUN_005a6000`'s table `0x6e2218`. Fastcall (_, player, other): `FUN_0055b140` on both; when the relation (`FUN_0055b3f0`) is 4, each side's flag is set from being in a party (`FUN_00554630` ≠ −1, `FUN_0055b3a0`) and an S->C goes out (`FUN_005a5690(other's id, 6)`); then `FUN_0055b440` on both | verified: `components/game/world/party.cpp`, `tests/game/test_lan_party.cpp` (gaps.py, 2026-12-18) |
 | `FUN_005a5d20` | `party_each_client` | Declarer EDX: `FUN_00554630`, then `FUN_00540510(FUN_005a5c70, declarer)` and `FUN_005407a0`. Callers the party command `FUN_005a5e50`, `FUN_006c9900` | `World::toggle_hostility`: removes a declarer in the target's party; S→C type 9 remains unported |
 | `FUN_005a5dc0` | `party_hostile_check` | EAX declarer, EDI other: an other without a party gets hostile bit 8 both ways; otherwise a level-9+ declarer walks the other's party through `FUN_005a5d50`, which sets both directions for each level-9+ member other than the declarer. Type 3 follows each pair. Only caller `FUN_005a5e50` | `World::toggle_hostility`; S→C type 3 remains unported (`tools/emu/hostile_party.py`) |
+
+## Plumbing d2d does its own way
+
+Nothing to port: `replaced.tsv` has a row for each.
+
+| Functions | What | In d2d |
+|---|---|---|
+| `FUN_00574bd0` | finds a pet's record (seed, name, type) in the owner's lists by unit id; the only record with data is the hireling's | its pets are owned values |

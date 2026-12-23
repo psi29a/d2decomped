@@ -1943,3 +1943,12 @@ qualify, and the undead restriction applies to monsters. See
 
 Oracle: `tools/emu/fist_of_heavens.py` (`PASS 15/15`, `MUTATION PASS 10/10`, frozen into `tests/fist_of_heavens_cases.inc`).
 d2d: `Fight::burst` case 22 (`components/game/fight/missiles.cpp`), verified by `tests/game/test_fist_of_heavens.cpp`.
+
+## Plumbing d2d does its own way
+
+Nothing to port: `replaced.tsv` has a row for each.
+
+| Functions | What | In d2d |
+|---|---|---|
+| `FUN_0064a190`, `FUN_0064a1c0`, `FUN_0064a4e0`, `FUN_0064a510`, `FUN_0064a540`, `FUN_0064a570`, `FUN_0064a5f0`, `FUN_0064a690`, `FUN_0064a6f0`, `FUN_0064a780` | plain field access with a type check: words +4 / +6 (a client count pair), activate +8, flags +0x14, the target pair +0x2c, +0x30, the animation rate; the setters hold to a short | a missile's record is struct Missile's members (components/game/ai/units.hpp: info, level, born, dies) |
+| `FUN_0064a1e0`, `FUN_0064a240`, `FUN_0064a5a0` | plain field access with a type check: level +0xc, range +0xa held to 0..0x7fff, total frames +0xe, the row, the row's HitClass (+0x94: MissileInfo::hit_class) | a missile's record is struct Missile's members (components/game/ai/units.hpp: info, level, born, dies) |

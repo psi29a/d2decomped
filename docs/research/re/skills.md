@@ -3900,3 +3900,11 @@ Re-check: `python3 tools/ghidra/fn.py 006c1820`; disassemble `006c1820`..
 `006c1867` and read the table bytes at `0x6c186c` (five dwords) and `0x6c1880`
 (22 bytes); oracle with
 `cd tools/emu && .venv/bin/python calc_tag_arity.py --exe <game.exe> --mutation-check`.
+
+## Plumbing d2d does its own way
+
+Nothing to port: `replaced.tsv` has a row for each.
+
+| Functions | What | In d2d |
+|---|---|---|
+| `FUN_00643860`, `FUN_00643ad0`, `FUN_00644340`, `FUN_006444d0`, `FUN_00644500`, `FUN_00644530`, `FUN_00647530` | skill node list access: find by id (the best item-given one), first, next, left, right, current, the node's scratch words +0x18..+0x24, flags, owner item +0x34 | keeps a character's skill levels in an array (d2s::Stats::skills), its item skills on the items and a cast's own words on the player or monster: no skill node list |

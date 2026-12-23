@@ -571,3 +571,15 @@ column list given); d2d reads the same files with its own loaders.
 | `FUN_006c9a38` | `str_len` | `strlen`. Callers `d2d_units_ds1_units` and one more | no counterpart (the standard library) |
 | `FUN_006c9aff` | `byte_find_char` | 24 bytes, no callee: `PUSH ESI`, `MOV ESI,ECX`, the first byte into `CL`, `XOR EAX,EAX`, a `JMP` into the `TEST CL,CL` at the foot, then the loop `CMP CL,DL` / `JNZ` past a `MOV EAX,ESI`, `INC ESI`, the next byte into `CL` and `JNZ` back, ending in `POP ESI` and `RET`. `MOV EAX,ESI` runs on each match and nothing clears `EAX` again, so the answer is the pointer of the last byte equal to `DL` and 0 when the body holds none, 0 for a `DL` of 0 as well. Each step writes only `CL`, so `ECX` comes back as the body pointer with its low byte cleared by the terminating read. `XrefsTo 0x6c9aff` on 2026-12-10 lists no reference; the rows around it are the GDI driver thunks and `006c9a38` (`str_len`). `tools/emu/byte_find_char.py` runs the original code. | no counterpart |
 | `FUN_006ca700` | `log_lock_init` | The log lock `0x75e838` and an `atexit`. Callers `FUN_00681c95`, `FUN_006ca740` | no counterpart |
+
+## Plumbing d2d does its own way
+
+Nothing to port: `replaced.tsv` has a row for each.
+
+| Functions | What | In d2d |
+|---|---|---|
+| `FUN_004134d0`, `FUN_00413590`, `FUN_00413750`, `FUN_00413800`, `FUN_0041d2a0`, `FUN_0041d2c0` | thin null-guarded string / memory helper: strrchr, _strnicmp, strncpy, strlen, strncat, snprintf, strdup, memcpy, memset, zero | the standard library |
+| `FUN_00414930` | registry plumbing: key prefix, delete value, load value / string / dword, set value | keeps settings in d2d.cfg |
+| `FUN_00472bd0`, `FUN_0048a500`, `FUN_0048a600`, `FUN_00492ec0`, `FUN_0049c0f0`, `FUN_0049c650`, `FUN_0049fe10`, `FUN_004a8c00`, `FUN_004aa980` | FUN_00478a00 on a cel slot and the slot zeroed, nothing else | its sprites are owned values |
+| `FUN_00517abb`, `FUN_00526f70` | lowest set bit + 1; UTF-16 cut to bytes | the standard library |
+| `FUN_005264f0`, `FUN_005267e0`, `FUN_00526800` | UTF-16 copy, append, length, compare: d2d's text is std::string / std::u16string | the standard library |

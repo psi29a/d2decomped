@@ -1232,3 +1232,12 @@ Natalya): `PLAYER_CheckIfSpokenWithNPC` gates a first-talk-only
 class-matched slot (Asheara, player class 0, the Amazon) and 0 for every
 other first meeting. Flavor text only; no quest-record reads or writes.
 Not ported — d2d has no first-meeting NPC gossip of its own yet.
+
+## Plumbing d2d does its own way
+
+Nothing to port: `replaced.tsv` has a row for each.
+
+| Functions | What | In d2d |
+|---|---|---|
+| `FUN_0054c0c0` | resends the quest words (0x28), and the game's flag byte (0x89) or all of them on C->S 0x40 | its View carries each player's quest words and log every tick: no quest packets to resend |
+| `FUN_005991b0`, `FUN_0059c3b0` | empty callbacks (a bare ret) in a quest record | its quest classes hold their own state (components/rules/quests) |

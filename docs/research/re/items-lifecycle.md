@@ -125,3 +125,11 @@ the whole 32-bit range of the frame and the deadline matched (2026-12-05).
 
 Re-check: `python3 tools/ghidra/fn.py 00558a10 0052d310 00558b90 00542ac0 00541ac0 00541990`;
 the command block at the top of `tools/emu/ground_expiry.py`.
+
+## Plumbing d2d does its own way
+
+Nothing to port: `replaced.tsv` has a row for each.
+
+| Functions | What | In d2d |
+|---|---|---|
+| `FUN_0057f690` | ids no longer in the game dropped from the list, the rest counted | a player's corpses are a vector (Player::corpses), erased as each goes |
