@@ -1218,7 +1218,7 @@ struct Fight {
     void item_freeze(std::size_t monster_index, const d2d::rules::Blow& blow, bool by_merc, std::uint32_t now_ms);
     void item_howl(std::size_t monster_index, const d2d::rules::Blow& blow, bool by_merc, std::uint32_t now_ms);
     // The killer's other kill events (9): its gear's mana after kill, heal after kill and after a demon's.
-    void kill_events(const Monster& monster, KillRecord record, std::uint32_t now_ms);
+    void kill_events(Monster& monster, KillRecord record, std::uint32_t now_ms);
     void reanimate_rise(std::uint32_t now_ms, const Crowd& crowd);
     // The player moved from `from` to (x, y) on `destination` (a warp, a portal, a waypoint): each pet by
     // its PetType (rules::relocated_pet); those that come along cross as pets_cross.

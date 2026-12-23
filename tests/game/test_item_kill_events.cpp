@@ -3,7 +3,7 @@
 // The kill event's item stats on the player (FUN_005a6920 raises event 9 on the killer): mana after kill
 // (stat 138, FUN_005c0130) tops up mana by its points on any kill, heal after kill (stat 86, FUN_005c01d0) life
 // on any kill, heal after demon kill (stat 139, FUN_005c0260) life on a demon's too, none past the maximum; each
-// plays its overlay (0x98 / 0x97). A kill that
+// plays its overlay (0x98 / 0x97); rest in peace (stat 108, FUN_005c0770) keeps its victim's corpse from use. A kill that
 // raises no event 9 on the player (a reflected record's, FUN_0057c6c0 0x57c949; a pet's) tops up nothing. Needs the game data; SKIPs without it.
 
 #include <ai.hpp>
@@ -109,6 +109,14 @@ int main() try {
     values[d2d::d2s::kLife] = max_life;
     kill("fallen1");
     assert(values[d2d::d2s::kMana] == max_mana && values[d2d::d2s::kLife] == max_life && shown(0x98) && !shown(0x97));
+    // Slain monsters rest in peace (stat 108, FUN_005c0770): the body stays, for no one's use.
+    assert(!fight.monsters[0].corpse_used);
+    actor->character.items.front().props.push_back(d2d::d2s::ItemProp{ .stat = d2d::rules::kStatRestInPeace, .value = 1 });
+    actor->character.items.front().location = d2d::d2s::item_location::kEquipped;
+    actor->character.items.front().slot = d2d::d2s::body_location::kLeftArm;
+    kill("fallen1");
+    set_mode(data, fight.monsters[0], "DD", now);
+    assert(fight.monsters[0].corpse_used && !fight.monsters[0].usable_corpse() && now + 100000 < fight.monsters[0].corpse_hide_at);
     std::puts("OK: mana after kill, heal after kill and after a demon's top up the killer (FUN_005c0130, FUN_005c01d0, FUN_005c0260)");
     return 0;
 } catch (const std::exception& error) {

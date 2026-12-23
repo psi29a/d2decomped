@@ -18,7 +18,7 @@
 namespace d2d::rules {
 
 // ItemStatCost rows that carry an item event.
-inline constexpr int kStatHealAfterKill = 86, kStatHowl = 112, kStatStupidity = 113, kStatDamageToMana = 114, kStatFreeze = 134, kStatManaAfterKill = 138,
+inline constexpr int kStatHealAfterKill = 86, kStatRestInPeace = 108, kStatHowl = 112, kStatStupidity = 113, kStatDamageToMana = 114, kStatFreeze = 134, kStatManaAfterKill = 138,
                      kStatHealAfterDemonKill = 139, kStatSkillOnAttack = 195, kStatSkillOnKill = 196,
                      kStatSkillOnDeath = 197, kStatSkillOnHit = 198, kStatSkillOnLevelUp = 199,
                      kStatSkillOnGetHit = 201;

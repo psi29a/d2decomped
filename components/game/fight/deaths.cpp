@@ -633,13 +633,13 @@ auto Fight::reanimate_roll(Monster& monster) -> void {
 // Maiden's, thorns'); the killer of a monster's or a pet's kill is that unit, with no gear (KillRecord::none).
 // Three of its item handlers top up a pool: item_manaafterkill (stat 138, FUN_005c0130) only on a player killer's mana (0x5c0145);
 // item_healafterkill (stat 86, FUN_005c01d0) on any killer's life; item_healafterdemonkill (stat 139, FUN_005c0260) the
-// same, the victim a demon (FUN_0063e940: MonStats +0xd & 0x20). Each
+// same, the victim a demon (FUN_0063e940: MonStats +0xd & 0x20); item_restinpeace (stat 108, FUN_005c0770) marks the victim. Each
 // value is its stat over the killer's gear (rules::event_value), the new pool rules::pool_after_kill, its
 // overlay 0x98 (stealmana) / 0x97 (steallife) on the killer (FUN_00621e40).
 // Skill on kill (stat 196, FUN_005c0470) rolls with the record the kill carries: none (rolls), a weapon's (hit flag
 // 0x20: rolls), another's (none rolled), the victim the other. All four run as the killer's event-9 hooks do, the
 // newest key first (worn_hooks; skills.md "Item stats").
-auto Fight::kill_events(const Monster& monster, KillRecord record, std::uint32_t now_ms) -> void {
+auto Fight::kill_events(Monster& monster, KillRecord record, std::uint32_t now_ms) -> void {
         constexpr int kStealLife = 0x97, kStealMana = 0x98;
         if (merc_blow && (!actor->merc || !actor->merc->alive())) return;
         const auto props = gear_props(*game_data, merc_blow ? actor->character.merc_items : actor->character.items);
@@ -658,7 +658,7 @@ auto Fight::kill_events(const Monster& monster, KillRecord record, std::uint32_t
         };
         const auto* type_info = mon_type_at(*game_data, monster.type);
         const bool demon = type_info && type_info->demon;
-        const std::array stats{ d2d::rules::kStatManaAfterKill, d2d::rules::kStatSkillOnKill, d2d::rules::kStatHealAfterKill, d2d::rules::kStatHealAfterDemonKill };
+        const std::array stats{ d2d::rules::kStatManaAfterKill, d2d::rules::kStatSkillOnKill, d2d::rules::kStatRestInPeace, d2d::rules::kStatHealAfterKill, d2d::rules::kStatHealAfterDemonKill };
         for (const auto& hook : worn_hooks(merc_blow, stats)) {
             if (hook.stat == d2d::rules::kStatSkillOnKill)
                 item_event_skill(d2d::rules::event_skill(hook), merc_blow, int(&monster - monsters.data()), record != KillRecord::no_record, record == KillRecord::weapon, now_ms);
@@ -668,6 +668,12 @@ auto Fight::kill_events(const Monster& monster, KillRecord record, std::uint32_t
                     values[d2d::d2s::kMana] = *mana;
                     d2d::rules::add_one_shot(actor->one_shots, kStealMana, now_ms);
                 }
+            } else if (hook.stat == d2d::rules::kStatRestInPeace) {
+                // Slain monsters rest in peace (FUN_005c0770): state 172, udead but not hidden, so the body lies there
+                // and nothing raises, eats or explodes it.
+                // ponytail: the state's look isn't made (setfunc 17: redemption's missile, paladin_redeemed_soul).
+                monster.corpse_used = true;
+                monster.corpse_hide_at = std::numeric_limits<std::uint32_t>::max();
             } else if (hook.stat == d2d::rules::kStatHealAfterKill) top_up_life(d2d::rules::event_value(props, d2d::rules::kStatHealAfterKill));
             else if (hook.stat == d2d::rules::kStatHealAfterDemonKill && demon) top_up_life(d2d::rules::event_value(props, d2d::rules::kStatHealAfterDemonKill));
         }
