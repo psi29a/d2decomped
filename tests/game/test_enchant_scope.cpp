@@ -8,6 +8,7 @@
 #include "../test_data.hpp"
 
 #include <ai/units.hpp>
+#include <combat.hpp>
 #include <compcode.hpp>
 #include <d2s_items.hpp>
 #include <ds1.hpp>
@@ -24,6 +25,7 @@
 #include <cstdint>
 #include <cstdio>
 #include <exception>
+#include <utility>
 
 namespace {
 using namespace d2d::game;

@@ -258,10 +258,9 @@ Otherwise it asks through the object at `0x77abf0` (its +0x68), and sets
 d2d (`load_saves`, apps/d2d/load.cpp) lists each `.d2s` whose header
 `parse_header` accepts (the magic, versions 0x5f to 0x60, a name), and
 each older one (0x47 up) by `unsupported_save_header`, which is only shown:
-picking it says why it can't be played, and nothing writes over it. They go with
-the name from its header (+0x14), and sorts newest first by the header's
-+0x30, not the file's last write time. The classic list isn't left in
-folder order.
+picking it says why it can't be played, and nothing writes over it. The name is
+the header's: +0x14, or +0x08 below version 0x5c. Expansion characters sort
+newest first by the file's last write time (`retail_sort_saves`).
 
 ## Input
 
