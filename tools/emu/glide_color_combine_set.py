@@ -11,9 +11,13 @@
 import argparse
 import hashlib
 import random
+import sys
 from pathlib import Path
 
 import emu
+
+if not __debug__:
+    sys.exit("glide_color_combine_set.py requires assertions; do not use python -O")
 
 GAME_SHA256 = "631066c1649c4ea9ffe48bf97e24c00bca1f7a6759c21150f1a79982589adaaf"
 FUNC = 0x005094B0
