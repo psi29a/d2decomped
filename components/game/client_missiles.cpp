@@ -400,6 +400,9 @@ void client_missile_hit(const ClientMissiles& client, Missile& missile, bool on_
             here(subs[0]);
             disc(client, missile, subs[1], info.clt_hit_pars[0], info.clt_hit_pars[1]);
             break;
+        case 34:                                   // 0x4ccca0 (mephistodonotdraw, as it ends): its unit (FUN_004639d0) not drawn
+            if (missile.owner >= 0) client.undrawn.push_back(missile.owner);
+            break;
         case 36:                                   // 0x4d0920 (hellmeteordown): fires (0x72a33c: rows 69, 104, 105, its three subs) three in four
             if (!on_unit && !client.level.blocked(missile.x, missile.y, 0x01)) scatter(client, missile, subs, 3, info.param1, 25, 75);
             break;
