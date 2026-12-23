@@ -1369,9 +1369,15 @@ auto CainQuest::portal_mode(int frame, int closed) -> int {
     if (closed > 0 && frame >= closed - kStep) return 3;
     return frame < kStep ? 1 : 2;
 }
+
 // FUN_006616e0, an insertion sort (FUN_006615f0) on LAB_006615d0.
 void sort_messages(std::vector<QuestMsg>& messages) { std::ranges::stable_sort(messages, {}, &QuestMsg::string); }
 
+auto CainQuest::cow_king_slain(QuestBits& quest_bits, bool expansion) -> bool {
+    if (quest::bit(quest_bits, kQuest, kCowKingBit) || !quest::bit(quest_bits, expansion ? 0x28 : 0x1a, 0)) return false;
+    quest::set(quest_bits, kQuest, kCowKingBit);
+    return true;
+}
 
 // The Cube's Cow Portal (output kind 1, FUN_00594140): none opened this
 // game yet (record 0xb's flag, FUN_00544760), the Cow King alive (bit
@@ -1382,7 +1388,7 @@ void sort_messages(std::vector<QuestMsg>& messages) { std::ranges::stable_sort(m
 // Finale portals (kinds 2 / 3: FUN_00594270 / FUN_00594280) are a bare
 // `return 0` in 1.14d, so their keys and organs stay too.
 auto CainQuest::cow_portal_opens(const QuestBits& quest_bits, bool opened, bool expansion, int level_id) -> bool {
-    return !opened && !quest::bit(quest_bits, kQuest, 10) && quest::bit(quest_bits, expansion ? 0x28 : 0x1a, 0) && level_id == level_ids::kRogueEncampment;
+    return !opened && !quest::bit(quest_bits, kQuest, kCowKingBit) && quest::bit(quest_bits, expansion ? 0x28 : 0x1a, 0) && level_id == level_ids::kRogueEncampment;
 }
 
 // The player joins (LAB_00595860).

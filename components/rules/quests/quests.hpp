@@ -852,6 +852,9 @@ struct CainQuest {
     // The portal's mode at `frame` from its opening, mode 4 at `closed` (portal_closed_frame.
     [[nodiscard]] static int portal_mode(int frame, int closed);
     // The Cube's Cow Portal.
+    static constexpr int kCowKing = 0x27, kCowKingBit = 10;   // his SuperUniques row; the killer's bit
+    // His killer's part (FUN_00593e70): false with the bit already or the last act of theirs not won.
+    static bool cow_king_slain(QuestBits& quest_bits, bool expansion);
     [[nodiscard]] static bool cow_portal_opens(const QuestBits& quest_bits, bool opened, bool expansion, int level_id);
 };
 

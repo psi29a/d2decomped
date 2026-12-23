@@ -593,6 +593,7 @@ Mapping by state: 1 -> blk 0, 2 -> blk 1, 3 -> blk 2, 4 -> blk 3 (with scroll) o
   3. Set the killer's bit 10. LAB_00593e30 sets bit 10 for every player in level 0x27. FUN_00545990 is a no-op.
   4. unit+0xb8 = 'vps ', then FUN_00559a30(game, unit, 0, ...) x8.
   5. With no killer guid, it skips straight to the level-0x27 iteration.
+  d2d: `World::cow_king_died`, `CainQuest::cow_king_slain`.
 - **Cow portal, FUN_00594140** (no static xrefs; cube recipe):
   - fails if game flag (4, 11) or bit 10 is set;
   - requires Diablo/Baal done and the player in level 1;

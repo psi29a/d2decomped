@@ -254,6 +254,22 @@ auto World::act1_kill(const Fight::Kill& kill, std::uint32_t now_ms) -> void {
         }   // a pet's kill too, the player dead
         if (kill.type == d2d::rules::monster_ids::kBloodRaven) blood_raven_died(now_ms);
         if (kill.super == d2d::rules::TowerQuest::kCountess) countess_died(now_ms);
+        if (kill.super == d2d::rules::CainQuest::kCowKing) cow_king_died(kill, now_ms);
+    }
+
+// The Cow King (FUN_00593e70, bound to a1q4): for a killer with the game won here and bit 10 clear, bit 10 for them
+// and for everyone on the farm, which closes the portal to them (cow_portal_opens), and 8 stamina potions. With no
+// player to thank the farm gets the bit and the potions all the same.
+auto World::cow_king_died(const Fight::Kill& kill, std::uint32_t now_ms) -> void {
+        if (hosted_quests) return;
+        bool first = true;
+        each_in_game([&](Player& player, int) {
+            if (player.id == kill.killer) first = d2d::rules::CainQuest::cow_king_slain(quests(), actor->character.expansion);
+        });
+        if (!first) return;
+        each_player([&](Player&) { d2d::rules::quest::set(quests(), d2d::rules::CainQuest::kQuest, d2d::rules::CainQuest::kCowKingBit); });   // LAB_00593e30
+        for (int potion = 0; potion < 8; ++potion) loot.put({ .code = "vps" }, kill.x, kill.y, kill.level, fight.spawning.game, now_ms);
+        d2d::log::info("the Cow King is dead");
     }
 
 }  // namespace d2d::game

@@ -127,6 +127,11 @@ auto World::act3_said(int hc_idx, int message_string) -> void {
         if (bird.takes_figurine) take_carried(Bird::kFigurine);
         if (bird.gives_bird) { give_item(Bird::kBird, now); d2d::log::info("The Golden Bird: Meshif's golden bird"); }
         if (bird.takes_bird) take_carried(Bird::kBird);
+        if (bird.party_bit != 0) {
+            const Player& talker = *actor;
+            each_in_game([&](Player& player, int) { if (&player != &talker && same_party(player, talker)) Bird::party_heard(quests(), bird.party_bit); });
+        }
+        if (bird.gives_potion) act3_chain();
         if (bird.gives_potion) { give_item(Bird::kPotion, now); d2d::log::info("The Golden Bird: Alkor's Potion of Life"); }
         // Khalim's Will (FUN_005b8060): Cain's bits; the Blackened Temple
         // (FUN_005bb210): Cain's done, Khalim's parts gone once his Will's done.
@@ -147,6 +152,7 @@ auto World::act3_said(int hc_idx, int message_string) -> void {
             take_carried(Blade::kGidbinn);
             const Player& giver = *actor;          // the party's share (local co-op: everyone's the party)
             each_player([&](Player& player) { if (&player != &giver && same_party(player, giver)) Blade::party_credit(quests(), d2d::rules::level_act(level->id) == 2); });
+            each_in_game([&](Player&, int) { Blade::missed(quests(), carries(Blade::kGidbinn)); });
             d2d::log::info("The Blade of the Old Religion: the Gidbinn to Ormus");
         }
         if (blade_heard.ring) {
