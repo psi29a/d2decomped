@@ -459,6 +459,7 @@ auto Fight::pet_swing(const Pet& pet) const -> d2d::rules::Fighter {
         if (high <= low) high = low + 0x100;
         fighter.phys_lo = low; fighter.phys_hi = high;
         fighter.phys_pct = (own_range ? pet.damage_pct : 0) + curse;
+        fighter.monster_crit = pet.monster.stats.crit;
         return fighter;
     }
 

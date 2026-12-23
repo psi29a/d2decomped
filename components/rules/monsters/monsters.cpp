@@ -279,6 +279,7 @@ MonStats monster_stats(const Monsters& monsters, int type, int difficulty, Rng& 
     if (type < 0 || std::size_t(type) >= monsters.types.size()) return stats;
     const auto& type_info = monsters.types[std::size_t(type)];
     stats.prime_evil = type_info.prime_evil;
+    stats.crit = type_info.crit;
     if (type_info.align != 0) players = 1;
     const int difficulty_index = std::clamp(difficulty, 0, 2);
     // A MonStats Level of 0 is kept (stat 0xc as read, FUN_00573cb0 0x573e18..0x573e70)

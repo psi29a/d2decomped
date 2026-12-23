@@ -1202,7 +1202,7 @@ int pair_fine(int field, int pct) {
     return field > 0 && pct != 100 ? mul_div(field, pct, 100) : field;
 }
 
-Blow player_blow(const Fighter& attacker, const Target& struck, int clvl, Rng& rng, const Swing& swing, Rng* damage_rng, Rng* defender_rng) {
+static Blow player_record(const Fighter& attacker, const Target& struck, int clvl, Rng& rng, const Swing& swing, Rng* damage_rng, Rng* defender_rng) {
     std::optional<Fighter> shared;
     if (swing.missile) shared = missile_owner_share(attacker, swing);
     const Fighter& fighter = shared ? *shared : attacker;
@@ -1479,6 +1479,26 @@ Blow player_blow(const Fighter& attacker, const Target& struck, int clvl, Rng& r
     return blow;
 }
 
+// A pet's or a hireling's swing may be its MonStats' critical hit: the record's draws again, each field doubled where
+// the pair's percent is taken (a missile's is its caller's, Fight::missile_hit_blow).
+Blow player_blow(const Fighter& attacker, const Target& struck, int clvl, Rng& rng, const Swing& swing, Rng* damage_rng, Rng* defender_rng) {
+    if (swing.missile || attacker.monster_crit <= 0) return player_record(attacker, struck, clvl, rng, swing, damage_rng, defender_rng);
+    const Rng rng_before = rng, defender_before = defender_rng ? *defender_rng : Rng{}, damage_before = damage_rng ? *damage_rng : Rng{};
+    auto plain = player_record(attacker, struck, clvl, rng, swing, damage_rng, defender_rng);
+    if (!plain.hit || !monster_crit(attacker.monster_crit, rng)) return plain;
+    const Rng rng_after = rng, defender_after = defender_rng ? *defender_rng : Rng{}, damage_after = damage_rng ? *damage_rng : Rng{};
+    rng = rng_before;
+    if (defender_rng) *defender_rng = defender_before;
+    if (damage_rng) *damage_rng = damage_before;
+    Target twice = struck;
+    twice.pair_pct *= 2;
+    auto doubled = player_record(attacker, twice, clvl, rng, swing, damage_rng, defender_rng);
+    rng = rng_after;
+    if (defender_rng) *defender_rng = defender_after;
+    if (damage_rng) *damage_rng = damage_after;
+    return doubled;
+}
+
 // A monster's attack on the player (`motion`: its mode, standing, WL or RN;
 // `missile`: a spike rather than a swing): hit chance against defense plus
 // the vs-melee / vs-missile bonus, but a swing at a running player always
@@ -1517,8 +1537,11 @@ Defended defender_rolls(const Fighter& defender, Motion motion, bool missile, bo
     return {};
 }
 
-Taken monster_blow(const Fighter& defender, int dlvl, Motion motion, const MonStats& attacker, bool second_attack, Rng& rng,
-                   bool missile, bool sure, bool exact, Rng* defender_rng, Rng* damage_rng) {
+bool monster_crit(int chance, Rng& attacker_seed) { return chance > 0 && int(attacker_seed(100)) < chance; }
+
+// `record_scale`: 2 when its critical hit landed.
+static Taken monster_record(const Fighter& defender, int dlvl, Motion motion, const MonStats& attacker, bool second_attack, Rng& rng,
+                            bool missile, bool sure, bool exact, Rng* defender_rng, Rng* damage_rng, int record_scale) {
     Taken taken;
     const bool running = motion == Motion::running;
     Rng& defence = defender_rng ? *defender_rng : rng;
@@ -1562,7 +1585,7 @@ Taken monster_blow(const Fighter& defender, int dlvl, Motion motion, const MonSt
     // the merc's own blows take it through Target::pair_pct (Fight::merc_target).
     const int pair_pct = attacker.prime_evil ? defender.prime_evil_pct : 100;
     const auto pair_scaled = [&](int fine) { return pair_pct != 100 && fine > 0 ? int(std::int64_t(fine) * pair_pct / 100) : fine; };
-    taken.raw = pair_scaled(taken.raw);
+    taken.raw = pair_scaled(taken.raw * record_scale);
     // FUN_0057bf80, per field of the record: the flat reduction (physical: stat 34 then the percent; the elements and magic: the magic damage
     // reduction) comes off FIRST, then the resistance on what is still above 0; a field left under 0 is stored and summed into the record total
     // (+0x4c), which is clamped once (0057c852). A type's rows are one field of the record.
@@ -1576,7 +1599,7 @@ Taken monster_blow(const Fighter& defender, int dlvl, Motion motion, const MonSt
         switch (element.type) {
             case 2: if (roll > 0) taken.chill_ticks = std::max(taken.chill_ticks, chill_length(defender, element.dur)); [[fallthrough]];
             case 0: case 1: case 4: if (roll > 0) taken.element_raw[std::size_t(element.type)] += roll; break;
-            case 3: if (const int per = resisted(pair_scaled(roll * 10), defender.res[3]); per >= taken.poison) { taken.poison = per; taken.poison_ticks = resisted(element.dur * 2, defender.plr); } break;
+            case 3: if (const int per = resisted(pair_scaled(roll * 10 * record_scale), defender.res[3]); per >= taken.poison) { taken.poison = per; taken.poison_ticks = resisted(element.dur * 2, defender.plr); } break;
             default: break;
         }
     }
@@ -1611,9 +1634,10 @@ Taken monster_blow(const Fighter& defender, int dlvl, Motion motion, const MonSt
             taken.element_raw[type] += roll;
         }
     for (const int type : { 0, 1, 2, 4 }) {
+        taken.element_raw[std::size_t(type)] *= record_scale;
         if (pair_pct != 100) taken.element_raw[std::size_t(type)] = pair_scaled(taken.element_raw[std::size_t(type)] * 256) >> 8;   // 200 / 400: whole points stay whole
         const int roll = taken.element_raw[std::size_t(type)];
-        const int moved = pair_scaled(moved_fine[std::size_t(type)]);
+        const int moved = pair_scaled(moved_fine[std::size_t(type)] * record_scale);
         if (roll <= 0 && moved <= 0) continue;
         const int field = std::max(roll, 0) * 256 + moved;
         taken.element_moved[std::size_t(type)] = moved;
@@ -1631,10 +1655,30 @@ Taken monster_blow(const Fighter& defender, int dlvl, Motion motion, const MonSt
     taken.damage = int(total >> 8);
     taken.frac = int(total & 255);
     if (attacker.poison_max > 0)
-        if (const int per = resisted(pair_scaled(rolled.range(attacker.poison_min, attacker.poison_max)), defender.res[3]); per >= taken.poison) {
+        if (const int per = resisted(pair_scaled(rolled.range(attacker.poison_min, attacker.poison_max) * record_scale), defender.res[3]); per >= taken.poison) {
             taken.poison = per; taken.poison_ticks = resisted(attacker.poison_len, defender.plr);
         }
     return taken;
+}
+
+// The critical hit's draw comes after every other of the record's, so it's built again from the same seeds when it
+// lands. A missile's record gets the draw though the unit blocked or dodged it (FUN_005ad730 at 0x5ad884).
+Taken monster_blow(const Fighter& defender, int dlvl, Motion motion, const MonStats& attacker, bool second_attack, Rng& rng,
+                   bool missile, bool sure, bool exact, Rng* defender_rng, Rng* damage_rng) {
+    if (exact || attacker.crit <= 0) return monster_record(defender, dlvl, motion, attacker, second_attack, rng, missile, sure, exact, defender_rng, damage_rng, 1);
+    const Rng rng_before = rng, defender_before = defender_rng ? *defender_rng : Rng{}, damage_before = damage_rng ? *damage_rng : Rng{};
+    const auto plain = monster_record(defender, dlvl, motion, attacker, second_attack, rng, missile, sure, exact, defender_rng, damage_rng, 1);
+    if (!plain.hit && !(missile && (plain.blocked || plain.dodged))) return plain;
+    if (!monster_crit(attacker.crit, rng) || !plain.hit) return plain;
+    const Rng rng_after = rng, defender_after = defender_rng ? *defender_rng : Rng{}, damage_after = damage_rng ? *damage_rng : Rng{};
+    rng = rng_before;
+    if (defender_rng) *defender_rng = defender_before;
+    if (damage_rng) *damage_rng = damage_before;
+    auto doubled = monster_record(defender, dlvl, motion, attacker, second_attack, rng, missile, sure, exact, defender_rng, damage_rng, 2);
+    rng = rng_after;
+    if (defender_rng) *defender_rng = defender_after;
+    if (damage_rng) *damage_rng = damage_after;
+    return doubled;
 }
 
 Taken blast_damage(const Fighter& defender, int phys_fine, int elem_type, int elem_fine, int chill_frames, bool prime_evil) {

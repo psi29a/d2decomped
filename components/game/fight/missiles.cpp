@@ -1692,47 +1692,65 @@ auto Fight::missile_hit_blow(Missile& missile, const d2d::rules::Target& target,
         // the block on the struck unit's (FUN_0057dd60).
         auto& owner = owner_seed(missile);
         auto& own_seed = missile_seed(missile, spawning.game);
-        d2d::rules::Blow blow{ .hit = true };
-        if (damage.srcdam > 0) {
-            d2d::rules::Swing swing;
-            swing.srcdam = damage.srcdam;
-            swing.half_2h_src = missile.info->half_2h_src;   // FUN_0064b860 0x64bafa
-            swing.ed_pct = missile.ed_pct;
-            swing.ar_pct = missile.ar_pct;
-            swing.missile = true;
-            swing.crit = missile.crit;
-            // One roll with the weapon's (FUN_0064b860, 0x64bdf7); a burst rolls that record once (FUN_005a8c70) and each
-            // unit it takes in gets a copy: its first unit's draw (roll->phys) for the rest.
-            d2d::rules::row_into_record(damage, swing);
-            if (roll && roll->phys < 0) {                            // drawn as the record is, before any unit's to-hit
-                const auto physical = d2d::rules::missile_physical(fighter, target, swing);
-                roll->phys = int(physical.high > physical.low ? physical.low + own_seed(int(physical.high - physical.low)) : physical.low);
+        const auto built = [&](d2d::rules::MissileDamage hurts, const d2d::rules::Target& struck) {
+            d2d::rules::Blow blow{ .hit = true };
+            if (hurts.srcdam > 0) {
+                d2d::rules::Swing swing;
+                swing.srcdam = hurts.srcdam;
+                swing.half_2h_src = missile.info->half_2h_src;   // FUN_0064b860 0x64bafa
+                swing.ed_pct = missile.ed_pct;
+                swing.ar_pct = missile.ar_pct;
+                swing.missile = true;
+                swing.crit = missile.crit;
+                // One roll with the weapon's (FUN_0064b860, 0x64bdf7); a burst rolls that record once (FUN_005a8c70) and each
+                // unit it takes in gets a copy: its first unit's draw (roll->phys) for the rest.
+                d2d::rules::row_into_record(hurts, swing);
+                if (roll && roll->phys < 0) {                            // drawn as the record is, before any unit's to-hit
+                    const auto physical = d2d::rules::missile_physical(fighter, struck, swing);
+                    roll->phys = int(physical.high > physical.low ? physical.low + own_seed(int(physical.high - physical.low)) : physical.low);
+                }
+                if (roll) swing.rolled = roll->phys;
+                // The skill's element is in the record with the owner's (missile_record), rolled once with them;
+                // a stun's length and Blessed Hammer's classes stay the skill's own (missile_blow).
+                if (hurts.etype >= 0 && hurts.etype < 5 && hurts.undead_pct == 0 && hurts.demon_pct == 0) {
+                    swing.element = hurts;
+                    hurts.etype = -1;
+                }
+                swing.pierce = missile_pierce(missile);
+                swing.shared = roll;
+                swing.function = function;
+                swing.sure_hit = !missile.info->to_hit;
+                swing.hit_poison_len = lengths.poison;          // written over the filled record (FUN_005aa8b0)
+                blow = d2d::rules::player_blow(fighter, struck, clvl, owner, swing, &own_seed, &struck_seed);
+            } else if (missile.info->to_hit) {
+                const auto [attack_rating, defense] = d2d::rules::player_to_hit(fighter, struck, 0);
+                blow.hit = int(owner(100)) < d2d::rules::hit_chance(attack_rating, defense, clvl, struck.level);
+                blow.prevent_heal = blow.hit && fighter.prevent_heal;
             }
-            if (roll) swing.rolled = roll->phys;
-            // The skill's element is in the record with the owner's (missile_record), rolled once with them;
-            // a stun's length and Blessed Hammer's classes stay the skill's own (missile_blow).
-            if (damage.etype >= 0 && damage.etype < 5 && damage.undead_pct == 0 && damage.demon_pct == 0) {
-                swing.element = damage;
-                damage.etype = -1;
-            }
-            swing.pierce = missile_pierce(missile);
-            swing.shared = roll;
-            swing.function = function;
-            swing.sure_hit = !missile.info->to_hit;
-            swing.hit_poison_len = lengths.poison;          // written over the filled record (FUN_005aa8b0)
-            blow = d2d::rules::player_blow(fighter, target, clvl, owner, swing, &own_seed, &struck_seed);
-        } else if (missile.info->to_hit) {
-            const auto [attack_rating, defense] = d2d::rules::player_to_hit(fighter, target, 0);
-            blow.hit = int(owner(100)) < d2d::rules::hit_chance(attack_rating, defense, clvl, target.level);
-            blow.prevent_heal = blow.hit && fighter.prevent_heal;
-        }
-        // The record's bypass flags (FUN_0064b860 sets them on its SrcDamage path, 0x64bcbb..) take its every
-        // field in FUN_0057c1e0, the skill's elements as the weapon's.
-        const d2d::rules::Target resisting = damage.srcdam > 0 ? d2d::rules::bypassed(target, fighter.bypass) : target;
-        const auto owners_pierce = missile_pierce(missile);
-        if (blow.hit) blow = d2d::rules::missile_blow(damage, resisting, owners_pierce, own_seed, blow, roll);
-        d2d::rules::record_lengths(blow, lengths.chill, lengths.stun, resisting, owners_pierce[2]);
-        blow.hit_class = missile.info->hit_class | skill->hit_class;
+            // The record's bypass flags (FUN_0064b860 sets them on its SrcDamage path, 0x64bcbb..) take its every
+            // field in FUN_0057c1e0, the skill's elements as the weapon's.
+            const d2d::rules::Target resisting = hurts.srcdam > 0 ? d2d::rules::bypassed(struck, fighter.bypass) : struck;
+            const auto owners_pierce = missile_pierce(missile);
+            if (blow.hit) blow = d2d::rules::missile_blow(hurts, resisting, owners_pierce, own_seed, blow, roll);
+            d2d::rules::record_lengths(blow, lengths.chill, lengths.stun, resisting, owners_pierce[2]);
+            blow.hit_class = missile.info->hit_class | skill->hit_class;
+            return blow;
+        };
+        // A pet's missile may be the pet's critical hit (FUN_005ad730 at 0x5ad884), drawn on the pet's seed after all of
+        // the record's; it has the draw though the unit blocked it. A burst's roll is kept as drawn for its next unit.
+        const int crit = shooter ? shooter->monster.stats.crit : 0;
+        if (crit <= 0) return built(damage, target);
+        const auto owner_before = owner, own_before = own_seed, struck_before = struck_seed;
+        const auto roll_before = roll ? *roll : d2d::rules::MissileRoll{};
+        auto blow = built(damage, target);
+        if (!(blow.hit || blow.blocked) || !d2d::rules::monster_crit(crit, owner) || !blow.hit) return blow;
+        const auto owner_after = std::exchange(owner, owner_before), own_after = std::exchange(own_seed, own_before),
+                   struck_after = std::exchange(struck_seed, struck_before);
+        if (roll) *roll = roll_before;
+        auto twice = target;
+        twice.pair_pct *= 2;
+        blow = built(damage, twice);
+        owner = owner_after; own_seed = own_after; struck_seed = struck_after;
         return blow;
     }
 

@@ -163,6 +163,13 @@ void missiles_update(const Level& level, std::vector<Missile>& ms_, std::span<Fo
         const int low = element.min << 8, high = element.max << 8;
         return low > 0 && high > 0 ? low + int(own(high - low)) : 0;
     };
+    // A missile's owner's unit seed, nullptr with no owner left.
+    const auto unit_seed = [&](const Missile& missile) -> d2d::rules::Rng* {
+        const auto owner_foe = std::ranges::find_if(foes, [&](const Foe& other) { return other.monster && other.monster->id == missile.owner; });
+        return owner_foe != foes.end() && owner_foe->seed ? owner_foe->seed
+               : missile.owner_unit_seed                  ? missile.owner_unit_seed.get()
+                                                          : owner_seed(missile.owner);
+    };
     // A monster's hit 1 (FUN_005a9a70: impfireball, vampirefireball, desertfireball), on the unit it struck or
     // where its flight ended: its record rolled once (element_roll) with ResultFlags OR-ed in (row +0xac), handed
     // to each unit the walk finds (FUN_0056bad0, filter 0x8583: the owner's foes) within the radius of the
@@ -183,9 +190,11 @@ void missiles_update(const Level& level, std::vector<Missile>& ms_, std::span<Fo
             if (!foe.alive || !hostile(missile, foe)
                 || !d2d::rules::area_reach(int(std::floor(foe.x * 5)) - at_x, int(std::floor(foe.y * 5)) - at_y, radius)) continue;
             const auto defended = d2d::rules::defender_rolls(foe.fighter, foe.motion(), true, false, foe.seed ? *foe.seed : game_seed);
+            auto* const owner_unit = unit_seed(missile);
+            const int scale = owner_unit && d2d::rules::monster_crit(missile.src.crit, *owner_unit) ? 2 : 1;
             d2d::rules::Taken taken;
             if (d2d::rules::area_hit_lands(flags, defended.any()))
-                taken = d2d::rules::blast_damage(foe.fighter, 0, element.type, rolled, element.type == 2 ? element.dur : 0, missile.src.prime_evil);
+                taken = d2d::rules::blast_damage(foe.fighter, 0, element.type, rolled * scale, element.type == 2 ? element.dur : 0, missile.src.prime_evil);
             taken.blocked = defended.blocked;
             taken.dodged = defended.dodged;
             foe.take(taken, missile.owner);
@@ -661,16 +670,15 @@ void missiles_update(const Level& level, std::vector<Missile>& ms_, std::span<Fo
             }
             // Its to-hit on its owner's seed (FUN_0057d9b0, ECX the owner), its damage on its own, the block,
             // avoid and evade on the struck unit's.
-            const auto owner_foe = std::ranges::find_if(foes, [&](const Foe& other) { return other.monster && other.monster->id == missile.owner; });
             // The owner is a foe only while the monsters are (Fight::world's gate); else a unit d2d doesn't keep
             // (Missile::owner_unit_seed, stamped on a pet's in-flight missiles as it's dropped at its DT's end:
             // Fight::pets_turn), else its seed by its id. With no owner FUN_005ad730 makes no record at
             // all (its FUN_00552fd0 on the missile, 0x5ad750): the unit takes nothing.
-            d2d::rules::Rng* const owner_unit = owner_foe != foes.end() && owner_foe->seed ? owner_foe->seed
-                                                : missile.owner_unit_seed                  ? missile.owner_unit_seed.get()
-                                                                                           : owner_seed(missile.owner);
+            d2d::rules::Rng* const owner_unit = unit_seed(missile);
             if (owner_unit || missile.owner >= 0) {
-                auto taken = d2d::rules::monster_blow(foe.fighter, foe.level, foe.motion(), missile.src, true, owner_unit ? *owner_unit : game_seed,
+                std::optional<d2d::rules::MonStats> unowned;   // its critical hit is the owner's: none with no unit left
+                if (!owner_unit && missile.src.crit > 0) { unowned = missile.src; unowned->crit = 0; }
+                auto taken = d2d::rules::monster_blow(foe.fighter, foe.level, foe.motion(), unowned ? *unowned : missile.src, true, owner_unit ? *owner_unit : game_seed,
                                                       true, false, false, foe.seed,
                                                       missile.seed ? &*missile.seed : nullptr);
                 taken.struck_event = info.weapon_share > 0 || missile.skill_share > 0;

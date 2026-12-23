@@ -230,6 +230,7 @@ auto Fight::merc_fighter() const -> d2d::rules::Fighter {
         if (const auto found = shield && actor->merc_npc && actor->merc_npc->hc_idx != 0x167 ? game_data->rules.item_base.find(shield->code) : game_data->rules.item_base.end();
             found != game_data->rules.item_base.end())
             fighter.block = int(std::clamp<std::int64_t>(found->second.block + sum[kToBlock], 0, 75));
+        if (const int row = actor->merc ? actor->merc->type : -1; row >= 0 && std::size_t(row) < game_data->monsters.types.size()) fighter.monster_crit = game_data->monsters.types[std::size_t(row)].crit;
         return fighter;
     }
 
