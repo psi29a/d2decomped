@@ -100,7 +100,11 @@ def main():
     quest = machine.alloc(0x30)
     qdata = machine.alloc(0x80)
     obj = machine.alloc(0x20)
-    machine.w32(quest + 0x18, qdata)
+    init_arg_view = machine.view("init_ctx", init_arg)
+    quest_view = machine.view("quest_record", quest)
+    qdata_view = machine.view("quest_data_act5", qdata)
+    obj_view = machine.view("unit", obj)
+    quest_view.data = qdata
     state = {"events": [], "has_quest": False}
 
     def on_quest(e):
@@ -122,17 +126,17 @@ def main():
     actuals = []
     for c in cases:
         game_ptr, has_quest, has_obj, obj_guid, qdata_4c, init_50 = c
-        machine.w32(init_arg, game_ptr)
-        machine.w32(init_arg + 4, obj if has_obj else 0)
-        machine.w32(obj + 0xC, obj_guid)
-        machine.w32(qdata + 0x4C, qdata_4c)
-        machine.w32(qdata + 0x50, init_50)
+        init_arg_view.game = game_ptr
+        init_arg_view.obj = obj if has_obj else 0
+        obj_view.id = obj_guid
+        qdata_view.altar_mode = qdata_4c
+        qdata_view.altar_guid = init_50
         state["events"].clear()
         state["has_quest"] = has_quest
         machine.call(FUNC, ecx=init_arg, limit=CALL_LIMIT)
         actuals.append((
-            machine.r32(qdata + 0x4C),
-            machine.r32(qdata + 0x50),
+            qdata_view.altar_mode,
+            qdata_view.altar_guid,
             tuple(state["events"]),
         ))
 

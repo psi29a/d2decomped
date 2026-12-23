@@ -30,6 +30,7 @@ CLAIMS = (
     "wrong_unit_id_offset",
     "wrong_slot_offset",
     "wrong_tail_arg",
+    "wrong_tail_edx_arg",
     "zero_return_value",
 )
 
@@ -44,8 +45,9 @@ def model(game, has_unit, unit_id, unit_alt, tail_ret, defect=None):
     idx = 0 if defect == "wrong_slot_offset" else 1
     slots[idx] = guid & 0xFFFFFFFF
     tail_ok = defect != "wrong_tail_arg"
+    tail_edx_ok = defect != "wrong_tail_edx_arg"
     ret = 0 if defect == "zero_return_value" else (tail_ret & 0xFFFFFFFF)
-    return (ret, tuple(slots), (("quest", game, qid), ("tail", tail_ok)))
+    return (ret, tuple(slots), (("quest", game, qid), ("tail", tail_ok, tail_edx_ok)))
 
 
 def fixed_cases():
@@ -86,7 +88,11 @@ def main():
     unit = machine.alloc(0x20)
     qinfo = machine.alloc(0x20)
     qdata = machine.alloc(0x40)
-    machine.w32(qinfo + 0x18, qdata)
+    ctx_view = machine.view("init_ctx", ctx)
+    unit_view = machine.view("unit", unit)
+    quest_view = machine.view("quest_record", qinfo)
+    qdata_view = machine.view("quest_data_act5", qdata)
+    quest_view.data = qdata
     state = {"events": [], "tail_ret": 0}
 
     def on_quest(e):
@@ -98,7 +104,11 @@ def main():
         return qinfo
 
     def on_tail(e):
-        state["events"].append(("tail", e.mu.reg_read(UC_X86_REG_EAX) == ctx))
+        state["events"].append((
+            "tail",
+            e.mu.reg_read(UC_X86_REG_EAX) == ctx,
+            e.mu.reg_read(UC_X86_REG_EDX) == qdata,
+        ))
         return state["tail_ret"]
 
     machine.hook(GET_QUEST, on_quest, 0)
@@ -109,18 +119,18 @@ def main():
     for game, has_unit, unit_id, unit_alt, tail_ret in cases:
         state["events"].clear()
         state["tail_ret"] = tail_ret
-        machine.w32(ctx, game)
-        machine.w32(ctx + 4, unit if has_unit else 0)
+        ctx_view.game = game
+        ctx_view.obj = unit if has_unit else 0
         machine.w32(unit + 0x8, unit_alt)
-        machine.w32(unit + 0xC, unit_id)
-        machine.w32(qdata + 0x14, 0x11111111)
-        machine.w32(qdata + 0x18, 0x22222222)
-        machine.w32(qdata + 0x1C, 0x33333333)
+        unit_view.id = unit_id
+        qdata_view.statue_guid_0 = 0x11111111
+        qdata_view.statue_guid_1 = 0x22222222
+        qdata_view.statue_guid_2 = 0x33333333
         eax = machine.call(FUNC, ecx=ctx, limit=CALL_LIMIT)
         slots = (
-            machine.r32(qdata + 0x14),
-            machine.r32(qdata + 0x18),
-            machine.r32(qdata + 0x1C),
+            qdata_view.statue_guid_0,
+            qdata_view.statue_guid_1,
+            qdata_view.statue_guid_2,
         )
         actuals.append((eax & 0xFFFFFFFF, slots, tuple(state["events"])))
 

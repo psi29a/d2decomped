@@ -101,7 +101,11 @@ def main():
     quest = machine.alloc(0x30)
     qdata = machine.alloc(0x30)
     unit = machine.alloc(0x30)
-    machine.w32(quest + 0x18, qdata)
+    op_arg_view = machine.view("init_ctx", op_arg)
+    quest_view = machine.view("quest_record", quest)
+    qdata_view = machine.view("quest_data", qdata)
+    unit_view = machine.view("unit", unit)
+    quest_view.data = qdata
     state = {"events": [], "has_quest": False}
 
     def on_quest(e):
@@ -123,11 +127,11 @@ def main():
     actuals = []
     for c in cases:
         game_ptr, has_quest, q_active, qdata_flag, has_unit, unit_mode = c
-        machine.w32(op_arg, game_ptr)
-        machine.w32(op_arg + 4, unit if has_unit else 0)
-        machine.mu.mem_write(quest + 9, bytes([q_active & 0xFF]))
-        machine.mu.mem_write(qdata + 0xB, bytes([qdata_flag & 0xFF]))
-        machine.w32(unit + 0x10, unit_mode)
+        op_arg_view.game = game_ptr
+        op_arg_view.obj = unit if has_unit else 0
+        quest_view.open = q_active & 0xFF
+        qdata_view.q14_stairs_open = qdata_flag & 0xFF
+        unit_view.mode = unit_mode
         state["events"].clear()
         state["has_quest"] = has_quest
         eax = machine.call(FUNC, ecx=op_arg, limit=CALL_LIMIT)
