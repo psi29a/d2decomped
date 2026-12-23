@@ -13,7 +13,6 @@
 #include <gamedata_load.hpp>
 #include <level.hpp>
 #include <level_ids.hpp>
-#include <protocol.hpp>
 #include <rules.hpp>
 #include <skills.hpp>
 #include <world.hpp>
@@ -100,18 +99,18 @@ int main() try {
         const auto start = rig.now;
         const auto before = rig.mana();
         assert(rig.cast() && rig.mana() == before);                   // nothing paid at the start
-        std::vector<int> at;
+        std::vector<int> ticks_thrown;
         auto had = before;
         for (int tick = 0; tick < ticks && rig.world->actor->pmode >= 0; ++tick) {
             rig.step();
             if (held && rig.world->actor->channel == kBladeFury) static_cast<void>(rig.cast());
-            if (rig.threw()) at.push_back(int((rig.now - start) / kTickMs));
+            if (rig.threw()) ticks_thrown.push_back(int((rig.now - start) / kTickMs));
             // A blade's mana goes as it's thrown, and on no other tick (which only regenerate).
             assert(rig.threw() ? had - rig.mana() > cost / 2 && had - rig.mana() <= cost : rig.mana() >= had);
             had = rig.mana();
         }
         assert(held || rig.world->actor->pmode < 0);
-        return at;
+        return ticks_thrown;
     };
     const auto once = thrown(false, 200);
     assert(once.size() >= 2 && once.back() < 21);

@@ -187,14 +187,14 @@ auto ClientSession::input(const Mouse& mouse, bool over_ui) const -> std::vector
 auto ClientSession::hovered_ally(int skill) const -> std::optional<std::pair<int, int>> {
         const auto* row = scene ? scene->skills.get(skill) : nullptr;
         if (!row) return std::nullopt;
-        const auto at = [this](int first, std::size_t count) { return hovered_npc <= first && std::size_t(first - hovered_npc) < count ? first - hovered_npc : -1; };
+        const auto index_from = [this](int first, std::size_t count) { return hovered_npc <= first && std::size_t(first - hovered_npc) < count ? first - hovered_npc : -1; };
         if (row->target_pet) {
             if (hovered_npc == -2 && view.merc) return std::pair{ 1, view.merc->id };
-            if (const int index = at(kOwnPetNpc, view.pets.size()); index >= 0) return std::pair{ 1, view.pets[std::size_t(index)].id };
+            if (const int index = index_from(kOwnPetNpc, view.pets.size()); index >= 0) return std::pair{ 1, view.pets[std::size_t(index)].id };
         }
         if (row->target_ally) {
-            if (const int index = at(kPartyPetNpc, view.party_pets.size()); index >= 0) return std::pair{ 1, view.party_pets[std::size_t(index)].id };
-            if (const int index = at(-4000, view.others.size()); index >= 0) return std::pair{ 0, int(view.others[std::size_t(index)].id) };
+            if (const int index = index_from(kPartyPetNpc, view.party_pets.size()); index >= 0) return std::pair{ 1, view.party_pets[std::size_t(index)].id };
+            if (const int index = index_from(-4000, view.others.size()); index >= 0) return std::pair{ 0, int(view.others[std::size_t(index)].id) };
         }
         return std::nullopt;
     }

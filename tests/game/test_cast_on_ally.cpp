@@ -6,11 +6,10 @@
 
 #include <character.hpp>
 #include <character_store.hpp>
+#include <d2s_items.hpp>
 #include <fight.hpp>
 #include <gamedata.hpp>
 #include <gamedata_load.hpp>
-#include <level.hpp>
-#include <protocol.hpp>
 #include <rules.hpp>
 #include <skills.hpp>
 #include <world.hpp>
@@ -22,6 +21,7 @@
 #include <cstdlib>
 #include <exception>
 #include <filesystem>
+#include <optional>
 #include <utility>
 
 namespace fs = std::filesystem;
