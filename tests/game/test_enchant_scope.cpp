@@ -3,7 +3,7 @@
 // Who Enchant and Unsummon take, on made-up rows (test_cast_on_ally has the game's): Enchant one's own pet or merc, a
 // party member and their pets, never anyone outside the party (FUN_00554de0); Unsummon one's own pet whose PetType
 // row has unsummon (0x56cba0). What Enchant gives reaches a summon's blows, a Shadow's and a revived monster's.
-// Leap Attack at a hostile player in reach strikes them plainly, and one pulled back by co-op's leash ends.
+// Leap Attack at a spot strikes the lowest id in melee reach where it lands (FUN_005da490); at a hostile player in reach strikes them plainly, and one pulled back by co-op's leash ends.
 
 #include "../test_data.hpp"
 
@@ -20,6 +20,7 @@
 #include <skills.hpp>
 #include <world.hpp>
 
+#include <algorithm>
 #include <array>
 #include <cassert>
 #include <cstdint>
@@ -157,6 +158,31 @@ int main() try {
         leaper.stop_leap();
         assert(!leaper.landing_held && leaper.pmode < 0 && leaper.seq.empty() && !leaper.smove.active);
         std::puts("OK: Leap Attack at a player in reach, and one cut off");
+    }
+    for (const bool foe_there : { true, false }) {
+        Rig rig;
+        auto& leaper = *rig.caster;
+        auto& fight = rig.world.fight;
+        rig.field.rooms.push_back({ .x = 0, .y = 0, .width = 16, .height = 16 });
+        fight.monsters.clear();
+        for (const auto& [unit_id, x] : { std::pair{ 90, 7.3f }, std::pair{ 88, 7.3f }, std::pair{ 80, 12.f } }) {
+            auto& monster = fight.monsters.emplace_back();
+            monster.type = 0; monster.id = unit_id;
+            monster.unit.x = foe_there ? x : 14.f; monster.unit.y = 4.1f;
+            monster.hit_points = monster.stats.hit_points = 100000;
+        }
+        leaper.character.stats.values[d2d::d2s::kLevel] = 20;
+        leaper.attack_mon = leaper.attack_player = -1; leaper.attack_skill = kLeapAttack;
+        leaper.move_x = 7.1f; leaper.move_y = 4.1f;
+        const bool leapt = fight.start_direct_swing(1000);
+        assert(leapt);
+        int picked = -1;
+        for (std::uint32_t now = 1000; leaper.pmode >= 0 && now < 5000; now += kTickMs) {
+            fight.player_modes(false, now, float(kTickMs) / 1000.f);
+            if (leaper.pmode >= 0) picked = std::max(picked, leaper.attack_mon);
+        }
+        assert(picked == (foe_there ? 1 : -1));
+        std::printf("OK: Leap Attack at a spot, %s\n", foe_there ? "the lowest id beside it struck" : "nobody by it");
     }
     return 0;
 } catch (const std::exception& error) {

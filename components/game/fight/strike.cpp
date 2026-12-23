@@ -2799,7 +2799,17 @@ auto Fight::move_event(const d2d::rules::Skill& skill, std::uint32_t now_ms) -> 
             // 0x4c8890: the client takes the landing's mark off.
             actor->landing_held = false;
         } else if (actor->seq_struck >= 3) {
-            hit(now_ms, kMeleeReach + 0.5f);   // Charge and Leap Attack: their own landing is not traced (FUN_0057ec10 applies to them too)
+            // FUN_005da490 (the client's FUN_004c8ed0): the unit aimed at, there or not (out of reach FUN_0057ec10 misses);
+            // at a spot, the lowest id FUN_0056bd10 finds in melee reach (flags 0x20003, the weapon's range + 4); none, no
+            // strike (FUN_005da660).
+            if (actor->attack_mon < 0 && !hero_of(actor->attack_player)) {
+                actor->attack_mon = pick_after(in_reach(), -1);
+                actor->attack_player = -1;
+                if (actor->attack_mon < 0)
+                    for (const Hero* other : heroes)
+                        if (may_strike(*other) && melee_reach_to(*other, false) && (actor->attack_player < 0 || other->id < actor->attack_player)) actor->attack_player = other->id;
+            }
+            hit(now_ms, -1.f);
         }
     }
 
