@@ -1521,8 +1521,9 @@ hooked to check wrapper forwarding; no d2d parity claim is made.
   calls it when changing rooms and when refreshing object positions. A null
   room1 asserts.
 - `FUN_0061dba0`, `FUN_0061dc20`, and `FUN_0061dbe0` respectively read the
-  `Animate`, `KillEdge`, and `FillBlanks` bytes at offsets `+5`, `+6`, and `+7`
-  of a LvlPrest row. The rows are `0x220` bytes at
+  Rain, Mud and NoPer bytes at offsets `+5`, `+6`, and `+7` of a Levels.txt
+  row (all 137 rows of `levels.bin` equal the columns; their old names here
+  called it LvlPrest's Animate, KillEdge and FillBlanks). The rows are `0x220` bytes at
   `[0x744304]->+0xc58`, with count at `+0xc5c`. Ids outside the signed range
   `1..count-1` produce `id & 0xffffff00`. A valid id returns
   `((id * 0x220) & 0xffffff00) | row_byte`: the original `MOV AL` leaves the
@@ -1530,7 +1531,7 @@ hooked to check wrapper forwarding; no d2d parity claim is made.
   `tools/emu/lvlprest_animate.py` runs the stock getter on synthetic rows with
   one extra row past the count, so an off-by-one bound or a dropped signed
   check claims a byte where the real code returns `AL = 0`; its five planted
-  defects are each caught by one fixed case. Its FillBlanks sibling
+  defects are each caught by one fixed case. Its NoPer sibling
   `FUN_0061dbe0` is oracled by tools/emu/lvlprest_fill_blanks.py
   (lvlprest-fill-blanks.md, added 2026-12-17): same range rules, the byte at
   +7, and the same five defect shapes.

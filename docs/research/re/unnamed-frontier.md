@@ -91,7 +91,7 @@ A caller list gives the count and the callers d2d ports.
 | `FUN_0046c130` | `countdown_draw` | A thunk to `FUN_0046c060`: while the countdown runs, unless its unit is gone, in mode 0xc, or within 0x46 of the end: a string (by id) with the time left drawn at (0x177, 9). Only caller `d2d_panel_draw_order` | not compared |
 | `FUN_0046ca60` | `unit_sound_at` | `EDI` unit: a sound request at its path's x, y (`FUN_00648e30`, `FUN_00648ea0`) and the argument (`FUN_004aff60`). Only caller `FUN_0046ce40` | not compared |
 | `FUN_0046cab0` | `unit_sound_request` | `ESI` unit: a sound request (seven dwords) at its position (static path for types 2, 4, 5; dynamic otherwise). 4 callers, ported: the ambient sounds `FUN_0046d070`, `FUN_0046d110`, `FUN_0046d280` | not compared |
-| `FUN_00473770` | `player_level_flag` | With the client's player: its level's `FUN_0061dc20` byte (after `FUN_0061dba0`) is nonzero. Only caller `FUN_004de730` | not compared |
+| `FUN_00473770` | `player_level_mud` | With the client's player: its level's Mud (`FUN_0061dc20`) is nonzero; Rain (`FUN_0061dba0`) is asked and dropped. Only caller `FUN_004de730` | not compared |
 | `FUN_00473c80` | `get_float_7a89a0` | Returns the float `0x7a89a0`. Callers `FUN_004de730`, `FUN_004e42e0` | not compared |
 | `FUN_00473c90` | `set_7a8a10` | Fastcall: `0x7a8a10` = ECX. Only caller `FUN_00460e70` | not compared |
 | `FUN_004742d0` | `light_set_radius` | Fastcall (light, radius): a radius above 0 (at most 0x12) becomes `+0x18` and `+0x1c` = radius × 8; a kind-2 light (`+0xc`) also clears `+0x2c` and frees `+0x30` (line 0x14a). Callers `FUN_00460930` and two more | not compared |
