@@ -53,8 +53,8 @@ uber levels. See the [open gaps](docs/research/re/todo.md) and
 The badge is the [gap map](https://psi29a.github.io/d2decomped/gaps.html)'s
 estimate of the share of game.exe 1.14d function bytes marked ported or
 verified, based on address citations in the repository, plus the library
-code, stubs, Win32 wrappers and plumbing d2d replaces (docs/research/re/replaced.tsv)
-left out of scope on purpose (counted as done, shown as their own band); it
+code, stubs, Win32 wrappers, plumbing d2d replaces (docs/research/re/replaced.tsv)
+and Warden (docs/research/re/out-of-scope.tsv) left out of scope on purpose (counted as done, shown as their own band); it
 is not a measure of gameplay
 completeness or a guarantee of correctness. It updates when the gap map is
 published after a push to `main`.
