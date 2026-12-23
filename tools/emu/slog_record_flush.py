@@ -81,6 +81,7 @@ def main():
 
     machine = emu.Emu(args.exe)
     rec = machine.alloc(0x80)
+    record = machine.view("slog_record", rec)
     wf_stub = machine.alloc(0x10)
     fb_stub = machine.alloc(0x10)
     machine.w32(IAT_WRITE_FILE, wf_stub)
@@ -109,15 +110,15 @@ def main():
     cases = fixed_cases() + gen_cases(args.count, args.seed)
     actuals = []
     for hfile, total_len, comm_len in cases:
-        machine.w32(rec + 0x08, hfile)
-        machine.w32(rec + 0x0C, total_len)
-        machine.w32(rec + 0x10, comm_len)
+        record.file_handle = hfile
+        record.total_len = total_len
+        record.committed_len = comm_len
         events.clear()
         machine.call(FUNC, regs={"esi": rec}, limit=CALL_LIMIT)
         actuals.append((
             tuple(events),
-            machine.r32(rec + 0x0C),
-            machine.r32(rec + 0x10),
+            record.total_len,
+            record.committed_len,
         ))
 
     for idx, (c, act) in enumerate(zip(cases, actuals, strict=True)):

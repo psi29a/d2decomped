@@ -83,6 +83,7 @@ def main():
 
     machine = emu.Emu(args.exe)
     obj = machine.alloc(0x20)
+    obj_view = machine.view("sparse_fields_808", obj)
     events = []
 
     def on_free(e):
@@ -99,11 +100,11 @@ def main():
     cases = gen_cases(args.count, args.seed)
     actuals = []
     for init_vt, member, flags in cases:
-        machine.w32(obj, init_vt)
-        machine.w32(obj + 4, member)
+        obj_view.vtable = init_vt
+        obj_view.member = member
         events.clear()
         eax = machine.call(FUNC, flags, ecx=obj, limit=CALL_LIMIT)
-        actuals.append((eax & 0xFFFFFFFF, machine.r32(obj), machine.r32(obj + 4), tuple(events)))
+        actuals.append((eax & 0xFFFFFFFF, obj_view.vtable, obj_view.member, tuple(events)))
 
     for idx, (c, act) in enumerate(zip(cases, actuals, strict=True)):
         exp = model(obj, *c)

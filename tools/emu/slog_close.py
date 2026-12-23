@@ -86,6 +86,7 @@ def main():
 
     machine = emu.Emu(args.exe)
     node = machine.alloc(0x20)
+    record = machine.view("slog_record", node)
     close_stub = 0x00401000
     machine.w32(IAT_CLOSE_HANDLE, close_stub)
     state = {"events": [], "found": False, "bucket": 0}
@@ -123,8 +124,8 @@ def main():
     actuals = []
     for c in cases:
         handle_in, found, bucket_out, h4, h8 = c
-        machine.w32(node + 4, h4)
-        machine.w32(node + 8, h8)
+        record.init_flag = h4
+        record.file_handle = h8
         state["events"].clear()
         state["found"] = found
         state["bucket"] = bucket_out
