@@ -87,6 +87,7 @@ def main():
     machine = emu.Emu(args.exe)
     lst = machine.alloc(0x40)
     node = machine.alloc(0x80)
+    link = machine.view("sfile_list_link", node)
     state = {"events": [], "alloc_ok": True}
 
     def on_alloc(e):
@@ -106,14 +107,14 @@ def main():
     for link_mode, extra, flags, alloc_ok in cases:
         state["events"].clear()
         state["alloc_ok"] = alloc_ok
-        machine.w32(node + 0x00, 0xDEAD)
-        machine.w32(node + 0x04, 0xBEEF)
+        link.prev = 0xDEAD
+        link.next = 0xBEEF
 
         ret = machine.call(FUNC, link_mode, extra, flags, ecx=lst, limit=CALL_LIMIT)
         got = (
             tuple(state["events"]),
-            machine.r32(node + 0x00),
-            machine.r32(node + 0x04),
+            link.prev,
+            link.next,
             ret,
         )
         want = model(link_mode, extra, flags, alloc_ok, node)
