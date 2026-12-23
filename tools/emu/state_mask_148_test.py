@@ -96,12 +96,13 @@ def main():
     tables = machine.alloc(0x200)
     bitset = machine.alloc((NUM_WORDS + 2) * 4)
     machine.w32(G_DATA_TABLES, tables)
-    machine.w32(tables + BITSET_OFF, bitset)
+    tables_view = machine.view("data_tables", tables)
+    tables_view.state_bitset = bitset
 
     cases = gen_cases(args.count, args.seed)
     actuals = []
     for sid, lim, words in cases:
-        machine.w32(tables + LIMIT_OFF, lim)
+        tables_view.state_count = lim
         for i, val in enumerate(words):
             machine.w32(bitset + i * 4, val)
         eax = machine.call(FUNC, sid & 0xFFFFFFFF, limit=CALL_LIMIT)

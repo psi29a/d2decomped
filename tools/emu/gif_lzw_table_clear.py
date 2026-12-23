@@ -111,21 +111,22 @@ def main():
     machine.hook(ZERO_MEM, on_zero, 2)
     machine.hook(SEND_CODE, on_send, 0)
 
+    state_view = machine.view("gif_lzw_state", state_buf)
     cases = gen_cases(args.count, args.seed)
     actuals = []
     for out_ptr, init_cur_bits, init_bits, clear_code, table_ptr in cases:
-        machine.w32(state_buf + 0x00, init_cur_bits)
-        machine.w32(state_buf + 0x04, 0xDEADBEEF)
-        machine.w32(state_buf + 0x08, init_bits)
-        machine.w32(state_buf + 0x1C, clear_code)
-        machine.w32(state_buf + 0x24, 0xCAFEBABE)
-        machine.w32(state_buf + 0x28, table_ptr)
+        state_view.cur_bits = init_cur_bits
+        state_view.max_code = 0xDEADBEEF
+        state_view.bits = init_bits
+        state_view.clear_code = clear_code
+        state_view.next_free = 0xCAFEBABE
+        state_view.table = table_ptr
         events.clear()
         machine.call(FUNC, out_ptr, regs={"esi": state_buf}, limit=CALL_LIMIT)
         actuals.append((
-            machine.r32(state_buf + 0x00),
-            machine.r32(state_buf + 0x04),
-            machine.r32(state_buf + 0x24),
+            state_view.cur_bits,
+            state_view.max_code,
+            state_view.next_free,
             tuple(events),
         ))
 

@@ -95,16 +95,18 @@ def main():
     machine = emu.Emu(args.exe)
     lst = machine.alloc(0x20)
     node = machine.alloc(0x40)
+    lst_view = machine.view("ts_list", lst)
 
     cases = gen_cases(args.count, args.seed)
     actuals = []
     for has_node, link_off, head4, head8, node_prev, node_next, node_alt in cases:
-        machine.w32(lst, link_off)
-        machine.w32(lst + 4, head4)
-        machine.w32(lst + 8, head8)
+        lst_view.link_offset = link_off
+        lst_view.head_prev = head4
+        lst_view.head_next = head8
         machine.w32(node + 4, node_alt)
-        machine.w32(node + link_off, node_prev)
-        machine.w32(node + link_off + 4, node_next)
+        node_link = machine.view("tslist_link", node + link_off)
+        node_link.prev = node_prev
+        node_link.next = node_next
         eax = machine.call(FUNC, (node if has_node else 0), ecx=lst, limit=CALL_LIMIT)
         actuals.append(eax & 0xFFFFFFFF)
 
