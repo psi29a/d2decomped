@@ -1028,6 +1028,13 @@ auto Fight::bolt_heals_ally(Missile& missile, std::uint32_t now_ms) -> bool {
         return false;
     }
 
+// Hit 50 (FUN_005ac800, Poison Creeper's trail): it strikes (2) but for its last sHitPar1 frames (0).
+static bool vine_wilts(const Missile& missile, std::uint32_t now_ms) {
+        if (!missile.info || missile.info->hit_func != 50) return false;
+        const int flown = int(now_ms - missile.born) / 40 - 1, total = int(missile.dies - missile.born) / 40;
+        return flown >= total - missile.info->hit_par1;
+    }
+
 // Re-aimed at its subtile plus its way (FUN_00648ad0, FUN_00649970).
 static void aim_way(Missile& missile) {
         const int at_x = int(std::floor(missile.x * 5)), at_y = int(std::floor(missile.y * 5));
@@ -1453,7 +1460,7 @@ auto Fight::skill_missile_hits(Missile& missile, std::size_t monster_index, std:
             missile.struck->push_back(int(monster_index));
             return false;
         }
-        if (missile_info.hit_func == 26) return false;                 // Grim Ward's start: it lands (burst)
+        if (missile_info.hit_func == 26 || vine_wilts(missile, now_ms)) return false;                 // Grim Ward's start: it lands (burst)
         // 53 (FUN_005aca50, Rabies' contagion): with frames left to give it infects the monster and strikes (dmg 11 the
         // poison's length), else it ends there unstruck (contagion_left).
         if (missile_info.hit_func == 53) {
@@ -1583,7 +1590,7 @@ auto Fight::player_missile_hits(Missile& missile, Hero& struck, std::uint32_t no
             shrine_potion_burst(missile, now_ms);
             return true;
         }
-        if (!missile.info || missile.info->srv_do == 5 || missile.info->srv_do == 30 || std::ranges::contains(kPasses, missile.info->hit_func)) return false;
+        if (!missile.info || missile.info->srv_do == 5 || missile.info->srv_do == 30 || std::ranges::contains(kPasses, missile.info->hit_func) || vine_wilts(missile, now_ms)) return false;
         if (missile.info->hit_func == 7 && missile.info->hit_par2 != 0) return false;
         if (missile.info->hit_func == 10 && missile.target >= 0 && std::size_t(missile.target) < monsters.size() && monsters[std::size_t(missile.target)].alive()) return false;
         if (std::ranges::contains(*missile.struck, key)) return false;
