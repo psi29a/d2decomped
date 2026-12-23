@@ -54,6 +54,7 @@ def model(count, lengths, codes, defect=None):
 def fixed_cases():
     return [
         (0, (), ()),
+        (-1, (), ()),
         (2, (1, 1), (0, 1)),
         (2, (2, 2), (1, 1)),  # colliding codes test reverse vs forward priority
         (3, (2, 3, 4), (3, 7, 15)),  # hits index 0xFF
