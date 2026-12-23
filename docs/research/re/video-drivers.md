@@ -672,8 +672,10 @@ Nothing to port: `replaced.tsv` has a row for each.
 
 | Functions | What | In d2d |
 |---|---|---|
+| `FUN_00471a30` | the hit silhouette: 3 frames set on a hit or a block, counted down, its colour by life (over 65 % green, over 32 % yellow, else red, blue for an NPC), drawn through FUN_004f6570 alone | draws as the DirectDraw driver, whose slot +0x94 is empty (0x5123a0, ret 8) |
 | `FUN_00476b10` | View object made with its rect and three ramp tables | its view is values passed to the frame draw |
 | `FUN_004776e0`, `FUN_00477750` | 0x712ccc: which video driver's copy routines run | its renderer picks its own output; no driver copy set |
 | `FUN_004f8e40`, `FUN_004f9030`, `FUN_004f9130`, `FUN_004fb0c0`, `FUN_004fb0d0`, `FUN_004fb130`, `FUN_004fb1c0` | window closed, mode changed, the palette handed to the driver again, PL2 tables copied | draws through its own renderer (docs/design/rendering.md) |
 | `FUN_0050fd10` | Glide driver internals: a sprite through its texture path; one Smacker / Bink frame to the framebuffer (table 0x72f178 slot 0x72f1bc); d2d plays videos through FFmpeg | draws through its own renderer (docs/design/rendering.md) |
+| `FUN_00512a50` | DirectDraw's rectangle outline and its line walk; only the debug boxes over the automap (0x45b1a0, 0x45b1e0, 0x45b4f0, 0x45b5f0) use them | draws through its own renderer (docs/design/rendering.md) |
 | `FUN_006b3fd0` | Direct3D 7 driver internal: device calls through 0x970e78 / the DirectDraw7 display-mode enum callback (0x970e60) | draws through its own renderer (docs/design/rendering.md) |

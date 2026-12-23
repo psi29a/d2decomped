@@ -441,3 +441,11 @@ the World doesn't tick while the menu is open without a host.
   `<user dir>/d2d.cfg`. The master scales each game sound, not the
   cinematics, as game.exe (sound.md "The master volume reaches nothing
   else").
+
+## Plumbing d2d does its own way
+
+Nothing to port: `replaced.tsv` has a row for each.
+
+| Functions | What | In d2d |
+|---|---|---|
+| `FUN_004549b0`, `FUN_004a02f0`, `FUN_004b69e0` | at a resolution change the message log and an NPC's list are shut | lays its windows out for the new size (ui_width()), and Esc shuts the message log or the hire list before the options can open (session/update.cpp) |

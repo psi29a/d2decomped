@@ -235,3 +235,12 @@ scan, not by the literal scan's own flag. Callers: `FUN_00606b50` and
 
 It exits non-zero on a disagreement and, with `--mutation-check`, on a defect
 its cases miss.  The runs it calls are covered in [subtile.md](subtile.md).
+
+## Plumbing d2d does its own way
+
+Nothing to port: `replaced.tsv` has a row for each.
+
+| Functions | What | In d2d |
+|---|---|---|
+| `FUN_005fe1f0`, `FUN_005fe280`, `FUN_00600c00` | the CompressedData setting and the cel context's compression mode 1..5: how game.exe packs sprites in its cache | keeps its decoded sprites, COFs and tiles in its own maps (apps/d2d/scene.hpp, components/drlg/tile_pick.hpp) |
+| `FUN_00601730`, `FUN_00601840` | CelCmp.cpp's clipped cel draws by frame rows into an 8-bit buffer, and a DC6's frame by direction and number | draws through its own renderer (docs/design/rendering.md) |

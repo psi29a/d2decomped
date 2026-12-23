@@ -188,3 +188,13 @@ eight caught negative controls. The rows go in call order.
 | `FUN_004ecb80` | `skilldesc_line_45` | Kind 0x45: `FUN_004e73e0`'s value, five strings, one more when the third argument is set, then one | no counterpart (as `skilldesc_line_40`: kind 69) |
 | `FUN_004ecc80` | `skilldesc_line_42` | Kind 0x42: a string formatted (`FUN_005269d0`, 0x100 characters) with the argument, then two | matches: d2d's case 66 (components/game/skill_text.hpp) |
 | `FUN_004ed0d0` | `skilldesc_line_2d` | Kind 0x2d: for a value above 1, `FUN_004e7c30(0x10d5, 0)` and two strings; 1 | no counterpart (as `skilldesc_line_40`: kind 45) |
+
+## Plumbing d2d does its own way
+
+Nothing to port: `replaced.tsv` has a row for each.
+
+| Functions | What | In d2d |
+|---|---|---|
+| `FUN_0044c060`, `FUN_0044c370` | left and right button up: the held flags cleared, then FUN_00462d00 with the release | keeps the mouse's buttons in its own per-frame state (Mouse, apps/d2d/ui.hpp) |
+| `FUN_00462370` | a held click with no target: walking or running, the same command to the pointer again | a held button is d2d's Mouse (apps/d2d/ui.hpp), sent again by the session while it's down (session/walk.cpp) |
+| `FUN_004a0680` | the speech, message log, subtitles and overhead lines freed as the game ends | its UI state is plain members of ClientSession and the panels' state structs (session.hpp), read and set in place |

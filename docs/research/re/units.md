@@ -451,3 +451,11 @@ Nothing to port: `replaced.tsv` has a row for each.
 | `FUN_004cd170` | frees a client missile's sound, data, motion, gfx record | keeps missiles as values (Fight::missiles) |
 | `FUN_004dc270`, `FUN_004dc2b0`, `FUN_004dc320` | list head zeroed / freed, a zeroed pair node added once | keeps the roster's records and our relation flags as values (NetGame::roster), no per-player relation lists |
 | `FUN_00541860`, `FUN_00546fb0`, `FUN_00547bb0`, `FUN_00548a80` | reads one field of a unit's or level's record, or compares two units' acts (d2d names a unit by its place in the player's own level) | keeps a game's units in vectors (Fight::monsters, World::npc_states), their draw state in Scene and their sounds in Cues and Audio: no id tables or per-unit records |
+| `FUN_0055b7e0` | a monster's MonStats row off its data, 0 for another unit | its units, items and roster entries are C++ structs read by field |
+| `FUN_005a0000` | MonLvl row getter (tables +0xb70, count +0xb74, stride 0x78), 0 out of range | its txt tables are vectors of its own row structs, indexed with a bounds check |
+| `FUN_005a4ee0` | returns unit type == 1 | its units, items and roster entries are C++ structs read by field |
+| `FUN_005d30a0` | a class's MonEquip row by its first index (+0x2a): mon_equip_first | its txt tables are vectors of its own row structs, indexed with a bounds check |
+| `FUN_006117d0` | a picture code by its index (0 past the end) | its txt tables are vectors of its own row structs, indexed with a bounds check |
+| `FUN_00621b30` | an object's Objects row off its data | its units, items and roster entries are C++ structs read by field |
+| `FUN_00628140`, `FUN_00628170` | item data +0x14, the flags that tell the client what an action was: no such words in d2d's View | its units, items and roster entries are C++ structs read by field |
+| `FUN_006282d0`, `FUN_006282f0`, `FUN_00628320` | item data +0x46 / +0x47, a place kept for the next packet: d2s::Item has its own location, slot, column and row | its units, items and roster entries are C++ structs read by field |

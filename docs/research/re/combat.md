@@ -1404,3 +1404,7 @@ Nothing to port: `replaced.tsv` has a row for each.
 | Functions | What | In d2d |
 |---|---|---|
 | `FUN_004af6a0`, `FUN_004afbc0` | rows {walk?, stat, kind} by mode, 3 tables 0x725220 / 0x7252e0 / 0x725328; end-of-mode: stand again unless the class keeps its mode | its monsters have one mode, the World's (Monster::set_mode): no client table of what each mode does |
+| `FUN_0057fdc0` | target set, mode, rate and action event filed, the used skill cleared (block has none), then FUN_0056faf0 | its players take a mode through Fight::set_pmode and start their skill there: no table of mode entries by target kind (0x6e1740) |
+| `FUN_005a78a0` | picks a mode's row of functions (0x6e2260), with rows of their own for the Diablos, Baals, trapped souls and the Shadows' modes | its World steps each monster's mode itself (monster_update, Monster::set_mode): no table of per-mode start / action / end functions |
+| `FUN_005a7b30`, `FUN_005a7ba0`, `FUN_005a7be0` | calls the mode's entry 1 or 2 of FUN_005a78a0's row, or clears the used skill and goes back to standing | its World steps each monster's mode itself (monster_update, Monster::set_mode): no table of per-mode start / action / end functions |
+| `FUN_00621870`, `FUN_00621920` | +0x44 / +0x48 and AnimData's byte + 0x10 + frame, or a sequence's event; an object's length from its row's FrameCnt | works a unit's frame, length and frame events out from AnimData and the MonSeq rows at the time asked (mode_ms, action_due_ms, d2d::rules::sequence): no frame words on the unit |

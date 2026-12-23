@@ -3925,4 +3925,6 @@ Nothing to port: `replaced.tsv` has a row for each.
 
 | Functions | What | In d2d |
 |---|---|---|
+| `FUN_005c6bf0`, `FUN_005c6c50` | a shape's end gives the skill node of stat 0x15e its human mode back (FUN_00645270 of a player's own mode) | keeps a character's skill levels in an array (d2s::Stats::skills), its item skills on the items and a cast's own words on the player or monster: no skill node list |
 | `FUN_00643860`, `FUN_00643ad0`, `FUN_00644340`, `FUN_006444d0`, `FUN_00644500`, `FUN_00644530`, `FUN_00647530` | skill node list access: find by id (the best item-given one), first, next, left, right, current, the node's scratch words +0x18..+0x24, flags, owner item +0x34 | keeps a character's skill levels in an array (d2s::Stats::skills), its item skills on the items and a cast's own words on the player or monster: no skill node list |
+| `FUN_00647b20` | the client adds S->C 0x21's bonus to its node +0x2c, floor 0, a node made when missing, for rows with Skills +6 bit 1 | keeps a character's skill levels in an array (d2s::Stats::skills), its item skills on the items and a cast's own words on the player or monster: no skill node list |

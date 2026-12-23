@@ -88,3 +88,11 @@ and **`FUN_0040e200`** (`FIONBIO` 1 and 0).
 python3 tools/ghidra/fn.py 0040d8e0 0040dbd0 0040dc60 0040dd80 0040ddf0
 uv run --project tools/emu python tools/emu/disasm.py 40d8e0   # xor eax,eax after each free; mov eax,esi; ret 0x10
 ```
+
+## Plumbing d2d does its own way
+
+Nothing to port: `replaced.tsv` has a row for each.
+
+| Functions | What | In d2d |
+|---|---|---|
+| `FUN_0040e0d0` | dotted quad or gethostbyname, callers FUN_00434790 and FUN_0052a680 (both the TCP/IP join); d2d: TcpConnection::connect's getaddrinfo, AF_INET, first address (tcp.cpp) | opens, names and closes sockets in components/net/tcp.cpp (TcpConnection, TcpListener) |

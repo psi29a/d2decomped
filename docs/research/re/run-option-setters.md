@@ -21,3 +21,11 @@ Row of `build/gaps/functions.tsv` carrying status `cited` on 2026-12-22
 cd tools/emu
 .venv/bin/python run_option_setters.py --exe /path/to/game.exe --mutation-check
 ```
+
+## Plumbing d2d does its own way
+
+Nothing to port: `replaced.tsv` has a row for each.
+
+| Functions | What | In d2d |
+|---|---|---|
+| `FUN_0044d760` | 52 setters run over the switches' record; the windowed one's copy of the driver | its switches are game.exe's own table, read by components/switches and CLI11; it has no registry default command line |

@@ -191,4 +191,5 @@ Nothing to port: `replaced.tsv` has a row for each.
 
 | Functions | What | In d2d |
 |---|---|---|
+| `FUN_00534ad0` | mode 1, then files player event 3 (table 0x6e1810[3] = 580810, the regen, refiled each frame) one frame on and event 0xb (0x580be0: FUN_00575630, the pets' life packets, refiled every 30) 250 on | its World runs a player's regen and pets each tick (components/game/fight/setup.cpp, pets.cpp): no timer to file |
 | `FUN_00574bd0` | finds a pet's record (seed, name, type) in the owner's lists by unit id; the only record with data is the hireling's | its pets are owned values |

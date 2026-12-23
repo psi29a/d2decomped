@@ -1317,4 +1317,7 @@ Nothing to port: `replaced.tsv` has a row for each.
 | Functions | What | In d2d |
 |---|---|---|
 | `FUN_00573100`, `FUN_005734e0`, `FUN_005b0d70` | plain field access: the three scratch words +0x14 / +0x18 / +0x1c by number or all set (-0x29a leaves one), the last command +0x54 (1 for a non-monster), the skill-set target +0x34 | a monster's AI control and data are struct Monster's members (components/game/ai/units.hpp: ai_state, ai_state2, ai_state3, left_mode, set_id) |
+| `FUN_00573500`, `FUN_00573520`, `FUN_00573540`, `FUN_00573570` | monster data +0x58 and the +0x5c flag word read, set and tested for the level's monster counts and the hireling / boss marks | a monster's AI control and data are struct Monster's members (components/game/ai/units.hpp: ai_state, ai_state2, ai_state3, left_mode, set_id) |
 | `FUN_0058f000`, `FUN_005a6190`, `FUN_005a61f0`, `FUN_005b0d60`, `FUN_005dd250` | plain field access: the path block's address and its three words cleared, flag word +8 tested or bit 0x20 set, the special-AI word | a monster's AI control and data are struct Monster's members (components/game/ai/units.hpp: ai_state, ai_state2, ai_state3, left_mode, set_id) |
+| `FUN_005a0140` | reads monster data +0x14, the name seed (0x1506 for a non-monster) | a monster's AI control and data are struct Monster's members (components/game/ai/units.hpp: ai_state, ai_state2, ai_state3, left_mode, set_id) |
+| `FUN_005dd280` | one call, no code of its own: four thinks' life percent | a forwarder to FUN_00621f20 |

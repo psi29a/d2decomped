@@ -344,3 +344,11 @@ the one-letter option.
 - Whether `CmdLine`, `UseCmdLine`, and `SvcCmdLine` are registry values
   or a file.
 - What command line is used when only the program name is passed.
+
+## Plumbing d2d does its own way
+
+Nothing to port: `replaced.tsv` has a row for each.
+
+| Functions | What | In d2d |
+|---|---|---|
+| `FUN_00407360`, `FUN_00407970` | the run's settings record when it's filled; -crash, which writes to address 0 | its switches are game.exe's own table, read by components/switches and CLI11; it has no registry default command line |

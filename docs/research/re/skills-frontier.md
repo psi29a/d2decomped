@@ -139,3 +139,11 @@ is returned (the oracle records that call without running its body).
 `tools/emu/unit_target_point.py` checks branch order, getter inputs and both
 output words; its `--mutation-check` prints one `caught` line per planted
 defect.
+
+## Plumbing d2d does its own way
+
+Nothing to port: `replaced.tsv` has a row for each.
+
+| Functions | What | In d2d |
+|---|---|---|
+| `FUN_004c7950` | a 50-frame list whose end (0x4c7890) clears the client's own Charge, Whirlwind or Leap when the server's word never came | its units turn and move by World's tick; no second client mode machine |

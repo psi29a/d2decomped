@@ -1117,3 +1117,6 @@ Nothing to port: `replaced.tsv` has a row for each.
 | Functions | What | In d2d |
 |---|---|---|
 | `FUN_004bd650` | object command 3 / 0x15 -> the shrine row's function and sound from 0x6da8c0 | calls the effect where the object is operated (World::operate): no {fnA, fnB, overlay, overlay, sound} table |
+| `FUN_00550140` | InitFn 11: the portal object's data names its act's town, mode 1's end filed; d2d's portal_mode by time | its portals are pairs in World::portal (an end's twin is end ^ 1): no unit link, no state 0x62 with stats 0x161 / 0x162 |
+| `FUN_00553720` | a portal's twin unit by +0x98, its room brought up first | its portals are pairs in World::portal (an end's twin is end ^ 1): no unit link, no state 0x62 with stats 0x161 / 0x162 |
+| `FUN_00621c30` | sets unit +0x94 / +0x98 and the state that tells the client | its portals are pairs in World::portal (an end's twin is end ^ 1): no unit link, no state 0x62 with stats 0x161 / 0x162 |
