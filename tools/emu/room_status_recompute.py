@@ -11,7 +11,6 @@
 import argparse
 import hashlib
 import random
-import struct
 from pathlib import Path
 
 from unicorn.x86_const import UC_X86_REG_EAX, UC_X86_REG_EBX
@@ -87,6 +86,7 @@ def main():
 
     machine = emu.Emu(args.exe)
     room = machine.alloc(0x60)
+    room_view = machine.view("room", room)
     state = {"events": []}
 
     def on_cb(e):
@@ -102,10 +102,14 @@ def main():
     actuals = []
     for cur_status, counts in cases:
         state["events"].clear()
-        machine.mu.mem_write(room + 0x44, bytes([cur_status]))
-        machine.mu.mem_write(room + 0x0C, struct.pack("<5H", *counts))
+        room_view.status = cur_status
+        room_view.counter_0 = counts[0]
+        room_view.counter_1 = counts[1]
+        room_view.counter_2 = counts[2]
+        room_view.counter_3 = counts[3]
+        room_view.counter_4 = counts[4]
         machine.call(FUNC, regs={"eax": room}, limit=CALL_LIMIT)
-        out_status = machine.mu.mem_read(room + 0x44, 1)[0]
+        out_status = room_view.status
         actuals.append((out_status, tuple(state["events"])))
 
     for idx, (c, act) in enumerate(zip(cases, actuals, strict=True)):

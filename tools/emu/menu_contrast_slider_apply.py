@@ -111,11 +111,12 @@ def main():
     machine.hook(RENDERER_SET_OPTION, on_opt, 0)
     machine.hook(RENDERER_SET_GAMMA, on_gamma, 1)
 
+    widget_view = machine.view("menu_row", widget)
     cases = fixed_cases() + gen_cases(args.count, args.seed)
     actuals = []
     for scaled_ret, val_124, val_120 in cases:
-        machine.w32(widget + 0x120, val_120)
-        machine.w32(widget + 0x124, val_124)
+        widget_view.limit = val_120
+        widget_view.value = val_124
         state["events"].clear()
         state["scaled_ret"] = scaled_ret
         machine.call(FUNC, ecx=widget, limit=CALL_LIMIT)

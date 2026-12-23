@@ -93,6 +93,7 @@ def main():
 
     machine = emu.Emu(args.exe)
     room = machine.alloc(0x80)
+    room_view = machine.view("room", room)
     events = []
 
     def on_dt1(e):
@@ -118,9 +119,9 @@ def main():
     cases = gen_cases(args.count, args.seed)
     actuals = []
     for flags, rtype, depth in cases:
-        machine.w32(room + 0x28, flags)
-        machine.w32(room + 0x48, rtype)
-        machine.mu.mem_write(room + 0x44, bytes([depth & 0xFF]))
+        room_view.mask = flags
+        room_view.type = rtype
+        room_view.status = depth & 0xFF
         events.clear()
         machine.call(FUNC, ecx=room, limit=CALL_LIMIT)
         actuals.append(tuple(events))

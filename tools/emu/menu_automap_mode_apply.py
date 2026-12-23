@@ -95,13 +95,14 @@ def main():
     machine.hook(AUTOMAP_SIZE_OPTION, on_opt, 0)
     machine.hook(REG_WRITE, on_reg, 4)
 
+    widget_view = machine.view("menu_row", widget)
     cases = fixed_cases() + gen_cases(args.count, args.seed)
     actuals = []
     for val in cases:
-        machine.w32(widget + 0x124, val)
+        widget_view.value = val
         events.clear()
         machine.call(FUNC, ecx=widget, limit=CALL_LIMIT)
-        actuals.append((machine.r32(widget + 0x124), tuple(events)))
+        actuals.append((widget_view.value, tuple(events)))
 
     for idx, (c, act) in enumerate(zip(cases, actuals, strict=True)):
         exp = model(c)
