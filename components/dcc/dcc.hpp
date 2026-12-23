@@ -173,7 +173,7 @@ private:
 
     void parse(std::span<const std::byte> bytes) {
         if (bytes.size() < 15) throw std::runtime_error("DCC: truncated header");
-        if (std::uint8_t(bytes[0]) != 0x74)
+        if (std::uint8_t(bytes[0]) != 0x74)   // 0x60bf20
             throw std::runtime_error("DCC: bad signature");
         // b[1] version — accept anything.
         dirs_          = std::uint8_t(bytes[2]);

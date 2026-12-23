@@ -92,7 +92,7 @@ public:
 
     // `text`'s width as game.exe measures it (FUN_00501840): its widest
     // line, the colour codes taking no room (tbl::text_width).
-    [[nodiscard]] int measure(std::string_view text) const {
+    [[nodiscard]] int measure(std::string_view text) const {   // 0x5017d0
         return d2d::tbl::text_width(text, [&](char16_t unit) {
             const auto* glyph = find(unit);
             return glyph ? int(glyph->width) : 0;

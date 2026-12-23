@@ -218,9 +218,13 @@ def hydra(rig, rng):
                 if point_room:
                     order.append(0x61AB00)
         equal([entry[0] for entry in rig.log], order, 'hydra call order')
-        if len(order) > 2:
-            lookup = rig.log[2]
-            equal((lookup[1], lookup[2], lookup[3]), (room, x, (y,)), 'hydra room lookup args')
+        fastcalls = {0x56D2C0: (game, unit), 0x463740: (room, x)}
+        stacks = {0x620BB0: (unit if MUTATION != 'hydra-unit' else game,), 0x463740: (y,), 0x61AB00: (point_room if MUTATION != 'hydra-room' else room,)}
+        if MUTATION == 'hydra-point':
+            fastcalls[0x56D2C0] = (unit, game)
+        for addr, ecx, edx, args in rig.log:
+            equal((ecx, edx), fastcalls.get(addr, (ecx, edx)), f'hydra {addr:x} registers')
+            equal(args, stacks.get(addr, ()), f'hydra {addr:x} args')
         open_point = room and found and point_room and (town == 0 or MUTATION == 'hydra-town')
         equal(got, int(bool(open_point)), 'hydra result')
     return CASES
@@ -283,7 +287,8 @@ def main():
     if options.mutation_check:
         global MUTATION
         for mutation, group, label in (('jab-any', jab, 'jab result'), ('ls-max', lightning_strike, 'lightning strike record'),
-                                       ('hydra-town', hydra, 'hydra result'), ('inferno-bound', inferno_slot, 'inferno slot'),
+                                       ('hydra-town', hydra, 'hydra result'), ('hydra-unit', hydra, 'hydra 620bb0 args'),
+                                       ('hydra-point', hydra, 'hydra 56d2c0 registers'), ('hydra-room', hydra, 'hydra 61ab00 args'), ('inferno-bound', inferno_slot, 'inferno slot'),
                                        ('storm-zero', thunder_storm, 'thunder storm calls')):
             MUTATION = mutation
             try:

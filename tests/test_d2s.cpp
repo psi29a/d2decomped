@@ -196,7 +196,7 @@ int main() try {
     }
     // An extended item's realm flag (FUN_0062cbe0, save version > 0x56): set,
     // three words follow past 0x5d, and the next item still starts on its
-    // own "JM". Read, then written back bit for bit.
+    // own "JM". Read, then written back, its third word 0.
     {
         std::vector<std::byte> bytes(0x2FD + 4 + 64);
         bytes[4] = std::byte{ 0x60 };
@@ -217,7 +217,9 @@ int main() try {
         put(5, 7); put(2, 4);                // ilvl 5, normal
         put(0, 1); put(0, 1);                // no picture, no class affix
         put(1, 1);                           // realm data
-        put(0xaaaaaaaa, 32); put(0xbbbbbbbb, 32); put(0xcccccccc, 32);
+        put(0xaaaaaaaa, 32); put(0xbbbbbbbb, 32);
+        const std::size_t third_word = bit;
+        put(0xcccccccc, 32);
         put(0x1ff, 9);                       // no properties
         align();
         const std::size_t first_end = bit / 8;
@@ -233,7 +235,9 @@ int main() try {
         d2d::d2s::detail::BitWriter writer;
         d2d::d2s::detail::write_item(writer, items[0], d2d::d2s::ItemTables{}, 0x60);
         writer.align();
-        assert(std::ranges::equal(writer.out, std::span(bytes).subspan(0x2FD + 4, first_end - (0x2FD + 4))));
+        auto wanted = bytes;                 // FUN_0062fff0 writes the third word as 0
+        for (std::size_t at = third_word; at < third_word + 32; ++at) wanted[at >> 3] &= ~std::byte(1 << (at & 7));
+        assert(std::ranges::equal(writer.out, std::span(wanted).subspan(0x2FD + 4, first_end - (0x2FD + 4))));
     }
     // Durability is 8 bits up to save version 0x5f, 9 from 0x60 (FUN_0062cbe0):
     // a version 95 armour's next field starts right after the 8.

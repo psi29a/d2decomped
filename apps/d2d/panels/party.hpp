@@ -105,6 +105,7 @@ struct PartyRoster {
     // list (+0x80).
     struct Record { std::uint32_t id = 0; std::string name; int cls = 0, level = 0, party = 0xffff, area = 0, relation = 0, flags = 0, sort_key = 0; };
     std::vector<Record> records;
+    // 0x479320, 0x479b80, 0x479bb0, 0x47a150, 0x47a1f0, 0x47a310: its fields, each read by id.
     [[nodiscard]] Record* find(std::uint32_t id) {
         const auto found = std::ranges::find(records, id, &Record::id);
         return found == records.end() ? nullptr : &*found;

@@ -81,8 +81,10 @@ auto World::operate_clickable(int npc_index, std::uint32_t now_ms) -> void {
     d2d::log::info("opened object {} (op {})", npc_index, object.operate_fn);
 }
 
-// Event 9 of a trapped soul (FUN_00585ce0) and event 10 of a stash
-// (LAB_00586850: a round). They come only while the game runs the object's
+// Event 9 of a trapped soul (FUN_00585ce0), event 10 of a stash
+// (LAB_00586850: a round), event 3 of floor spikes (FUN_005818b0) and event 2
+// of a well (FUN_00581510: the drink Parm0 + 1 frames ago is back; Parm2 is 1
+// in every row, so its mode is the drinks still gone). They come only while the game runs the object's
 // room; one due while it wasn't comes as it's run again.
 auto World::object_events_frame(std::uint32_t now_ms) -> void {
     for (std::size_t index = 0; index < object_events.size();) {
@@ -103,12 +105,27 @@ auto World::object_events_frame(std::uint32_t now_ms) -> void {
             loot.standing = was_standing;
             return made;
         };
+        const auto known = doors.find({ level, event.npc });
+        const int mode = known == doors.end() ? 0 : known->second.mode;
+        if (object.operate_fn == d2d::rules::operate_fn::kWell) {
+            if (mode > 0) set_door_mode(event.npc, mode - 1, at_ms);
+            continue;
+        }
+        if (object.object_id == d2d::rules::object_ids::kArcaneSpikes || object.object_id == d2d::rules::object_ids::kTombSpikes) {
+            const bool touched = event.count < 2 && spike_strike(object, event.count == 1) > 0;
+            const auto step = d2d::rules::spike_step(event.count, mode, touched, int(object.frames[1]));
+            if (step.mode >= 0) set_door_mode(event.npc, step.mode, at_ms);
+            event.count = std::uint8_t(step.state);
+            event.due = at_ms + std::uint32_t(step.next_frames) * kTickMs;
+            object_events.insert(object_events.begin() + std::ptrdiff_t(index), event);
+            ++index;
+            continue;
+        }
         if (object.operate_fn != d2d::rules::operate_fn::kBurningSoul) {
             if (!fight.remote_monsters) timed_round();
             continue;
         }
-        const auto state = doors.find({ level, event.npc });
-        const auto step = d2d::rules::soul_event(state == doors.end() ? 0 : state->second.mode, event.count, int(object.frames[3]),
+        const auto step = d2d::rules::soul_event(mode, event.count, int(object.frames[3]),
                                                  [&] { soul_burn(object); }, [&] { return timed_round(); });
         if (step.mode >= 0) set_door_mode(event.npc, step.mode, at_ms);
         if (step.next_frames) {
@@ -119,13 +136,9 @@ auto World::object_events_frame(std::uint32_t now_ms) -> void {
     }
 }
 
-// A soul's burn (FUN_00581680): every player of its room not dead (mode 0x11)
-// within Parm0 + 1 subtiles (FUN_006416d0) takes a fire blast (FUN_005dfa00
-// type 1) on its seed, the room's list newest first.
-auto World::soul_burn(const Npc& soul) -> void {
-    using namespace d2d::d2s;
+auto World::room_players_by(const Npc& object, int reach) -> std::vector<Player*> {
     fight.restamp();
-    const int room = room_of(*level, soul.x, soul.y);
+    const int room = room_of(*level, object.x, object.y);
     std::vector<Player*> listed;
     std::vector<d2d::rules::RoomUnit> order;
     each_player([&](Player& player) {
@@ -135,17 +148,46 @@ auto World::soul_burn(const Npc& soul) -> void {
     });
     const auto subtile = [](float cells) { return int(std::floor(cells * 5)); };
     const std::vector<int> one_room{ 0 };
+    std::vector<Player*> reached;
     for (const int listed_at : d2d::rules::room_order(order, one_room)) {
         auto& player = *listed[std::size_t(listed_at)];
-        auto& life = player.character.stats.values[kLife];
-        if (life <= 0) continue;
-        if (d2d::rules::unit_range(subtile(player.player.x) - subtile(soul.x), subtile(player.player.y) - subtile(soul.y), soul.size_x, 2) > soul.parm[0] + 1) continue;
-        const auto& fighter = player.player_combat;
-        const int damage = blast(soul, player.player.x, player.player.y, 2, life, int(player.character.stats.get(kLevel)),
-                                 int(player.character.stats.get(kDex) + player.psum[kDex]), fighter.defense);
-        take_fire_blast(life, player.character.stats.values[kMaxLife], damage, fighter.mdr, fighter.res[0], fighter.absorb_pct[0], fighter.absorb_flat[0]);
-        player.struck_by = { 2, soul.object_id, soul.x, soul.y };
+        if (player.character.stats.values[d2d::d2s::kLife] <= 0) continue;
+        if (d2d::rules::unit_range(subtile(player.player.x) - subtile(object.x), subtile(player.player.y) - subtile(object.y), object.size_x, 2) <= reach)
+            reached.push_back(&player);
     }
+    return reached;
+}
+
+// A soul's burn (FUN_00581680): every player of its room not dead (mode 0x11)
+// within Parm0 + 1 subtiles (FUN_006416d0) takes a fire blast (FUN_005dfa00
+// type 1) on its seed, the room's list newest first.
+auto World::soul_burn(const Npc& soul) -> void {
+    using namespace d2d::d2s;
+    for (auto* player : room_players_by(soul, soul.parm[0] + 1)) {
+        auto& life = player->character.stats.values[kLife];
+        const auto& fighter = player->player_combat;
+        const int damage = blast(soul, player->player.x, player->player.y, 2, life, int(player->character.stats.get(kLevel)),
+                                 int(player->character.stats.get(kDex) + player->psum[kDex]), fighter.defense);
+        take_fire_blast(life, player->character.stats.values[kMaxLife], damage, fighter.mdr, fighter.res[0], fighter.absorb_pct[0], fighter.absorb_flat[0]);
+        player->struck_by = { 2, soul.object_id, soul.x, soul.y };
+    }
+}
+
+// Floor spikes' walk (FUN_005818b0): who stands on them, struck by a physical blast (FUN_005dfa00 type 0) once
+// `sprung`; before, each gets unit event 0, which the client answers with nothing (0x711ddc's first row).
+auto World::spike_strike(const Npc& spikes, bool sprung) -> int {
+    using namespace d2d::d2s;
+    const auto standing = room_players_by(spikes, 0);
+    for (auto* player : standing) {
+        if (!sprung) break;
+        auto& life = player->character.stats.values[kLife];
+        const auto& fighter = player->player_combat;
+        const int damage = blast(spikes, player->player.x, player->player.y, 2, life, int(player->character.stats.get(kLevel)),
+                                 int(player->character.stats.get(kDex) + player->psum[kDex]), fighter.defense);
+        take_blast(life, d2d::rules::blast_taken(damage, fighter.dr_flat, fighter.dr_pct));
+        player->struck_by = { 2, spikes.object_id, spikes.x, spikes.y };
+    }
+    return int(standing.size());
 }
 
 // An urn's pack (FUN_00586520, FUN_005a43e0 with champions allowed): the first

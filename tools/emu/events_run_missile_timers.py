@@ -155,7 +155,7 @@ def plant(machine, cfg):
         flags = _u32(node["flags"]) & 0xFFFF
         image[2:4] = (flags.to_bytes(2, "little"))
         succ = NODES + 0x30 * (i + 1) if i + 1 < cfg["n_nodes"] else 0
-        for off, value in ((4, _u32(cfg["frame"]) + node["frame_off"]),
+        for off, value in ((4, _u32(cfg["frame"] + node["frame_off"])),
                            (8, _u32(node["owner"])), (0x14, _u32(node["arg1"])),
                            (0x18, _u32(node["arg2"])), (0x1C, succ),
                            (0x2C, _u32(node["cb"]))):

@@ -72,14 +72,14 @@ void draw_skill_tree(std::vector<std::uint8_t>& framebuffer, const Scene& scene,
         blit_sprite(framebuffer, frame_ref, colour ? *colour : pal, x, y - int(frame_ref.height) + 1);
     };
     const auto& background = scene.skill_tree_bg[std::size_t(cls)];
-    for (const int base : { 0, 4 * tab }) {
+    for (const int base : { 0, 4 * tab }) {   // 0x4aaae0
         dc6(background, base + 0, panel_right - 0x140, tree_bottom() - 0xe0);
         dc6(background, base + 1, panel_right - 0x40, tree_bottom() - 0xe0);
         dc6(background, base + 2, panel_right - 0x140, tree_bottom() - 0x30);
         dc6(background, base + 3, panel_right - 0x40, tree_bottom() - 0x30);
     }
     // `y` as 800x600 has it, the panel's foot at 540.
-    auto centred = [&](const d2d::font::Font& font, int left, int right, int y, const std::string& text) {
+    auto centred = [&](const d2d::font::Font& font, int left, int right, int y, const std::string& text) {   // 0x4a7080
         const int width = font.measure(text);
         const int x = width < right - left + 1 ? left + (right - left + 1 - width) / 2 : left;
         font.draw(framebuffer, std::uint32_t(ui_width()), std::uint32_t(ui_height()), pal, x, y + tree_bottom() - 540 - int(font.sheet().frame(0, 0).height) + 1, text);
@@ -87,6 +87,7 @@ void draw_skill_tree(std::vector<std::uint8_t>& framebuffer, const Scene& scene,
     for (const auto& list : { std::vector<TreeLabel>(std::begin(kTreeHeader), std::end(kTreeHeader)),
                               kTreeTabs[std::size_t(cls)] })
         for (const auto& label : list)
+            // 0x4aaaa0
             if (auto found = lookup_string(scene, label.id)) centred(scene.font, panel_right - 0x5a, panel_right, label.y, u16_to_utf8(*found));
     const auto pts = stats.get(d2d::d2s::kSkillPts);
     centred(scene.font, panel_right - 0x41, panel_right - 0x19, 140, std::to_string(pts));
@@ -100,6 +101,7 @@ void draw_skill_tree(std::vector<std::uint8_t>& framebuffer, const Scene& scene,
         const auto [icon_x, icon_y] = skill_icon_at(class_skill, panel_right);
         const bool over_icon = mouse_x > icon_x && mouse_x < icon_x + 0x30 && mouse_y > icon_y - 0x30 && mouse_y < icon_y;
         // Points left: grey what can't take one. None left: grey every unlearned icon. Hover wins (colour 3).
+        // 0x4ac4d0
         const bool greyed = pts > 0 ? !d2d::rules::can_learn(scene.rules, cls, int(i), levels, clvl, attributes) : levels[i] == 0;
         const auto& icon_palette = palette_for(over_icon ? 3 : greyed ? 5 : 0);
         dc6(scene.skill_icons[std::size_t(cls)], class_skill.icon + (int(i) == pressed ? 1 : 0), icon_x, icon_y, &icon_palette);

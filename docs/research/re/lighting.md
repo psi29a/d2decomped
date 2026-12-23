@@ -553,3 +553,12 @@ The oracle requires the 1.14d executable hash and catches four planted model
 mutations. It needs no MPQs. d2d's cache (`frame_light`'s `shades`) follows the build-once,
 rebuild-on-radius rule above; it starts from a zeroed square, so the stale-scratch
 case isn't reproduced, and no d2d-vs-oracle diff runs.
+
+## Plumbing d2d does its own way
+
+Nothing to port: `replaced.tsv` has a row for each.
+
+| Functions | What | In d2d |
+|---|---|---|
+| `FUN_00473c80` | one float read | its rain amount is Rain's own field (rules::Rain) |
+| `FUN_004dcf10`, `FUN_004dcf30`, `FUN_004dddf0` | the view's Wall2 grid zeroed / freed, and a bare return | its view has no kept grid to free (draw lists are built each frame, apps/d2d/render/world_view.cpp) |

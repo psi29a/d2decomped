@@ -12,6 +12,7 @@
 #include "log.hpp"
 #include "npc.hpp"
 
+#include <chat_commands.hpp>
 #include <combat.hpp>
 #include <d2s.hpp>
 #include <d2s_items.hpp>
@@ -51,6 +52,30 @@
 namespace d2d::game {
 
 namespace {
+
+// FUN_005541b0 == 0 for monsters: not gone and not in DT (0) or DD (12).
+bool mode_live(const Monster& monster) {
+    return !monster.gone && monster.mode != "DT" && monster.mode != "DD";
+}
+
+int mon_bin_row(const GameData& game_data, std::size_t bin_id) {
+    if (bin_id < game_data.mon_bin.size()) return int(game_data.mon_bin[bin_id]);
+    return game_data.mon_bin.empty() ? int(bin_id) : -1;
+}
+
+int mon_bin_id_of(const GameData& game_data, int row) {
+    if (row < 0) return -1;
+    if (game_data.mon_bin.empty()) return row;
+    const auto target = std::size_t(row);
+    if (target < game_data.mon_bin.size() && game_data.mon_bin[target] == target) return row;
+    if (target > 0 && target - 1 < game_data.mon_bin.size() && game_data.mon_bin[target - 1] == target) return row - 1;
+    const auto found = std::ranges::find(game_data.mon_bin, target);
+    return found != game_data.mon_bin.end() ? int(found - game_data.mon_bin.begin()) : -1;
+}
+
+const d2d::rules::MonType* mon_type_at(const GameData& game_data, int type) {
+    return type >= 0 && std::size_t(type) < game_data.monsters.types.size() ? &game_data.monsters.types[std::size_t(type)] : nullptr;
+}
 
 // Up, right, down, left: where a boss's ring of bolts leaves.
 constexpr std::pair<float, float> kCompass[] = { { 0.f, -1.f }, { 1.f, 0.f }, { 0.f, 1.f }, { -1.f, 0.f } };
@@ -147,18 +172,20 @@ auto Fight::boss_events(std::span<Foe> foes, std::uint32_t now_ms) -> void {
         for (auto& monster : monsters) {
             const bool boss = monster.boss == Boss::unique || monster.boss == Boss::superunique;
             const auto has = [&](int id) { return boss && std::ranges::contains(monster.mods, id); };
-            const auto family = d2d::rules::family_mods(monster.type >= 0 ? game_data->monsters.types[std::size_t(monster.type)].base : -1);
+            const auto* type_info = mon_type_at(*game_data, monster.type);
+            const auto family = d2d::rules::family_mods(type_info ? mon_bin_id_of(*game_data, type_info->base) : -1);
             const bool scarab = std::ranges::contains(family, d2d::rules::umod::scarab), mummy = std::ranges::contains(family, d2d::rules::umod::poisondead);
             // Suicideminion (umod 33, every BaseId 0x1cd by FUN_005b21b0, a whipped
             // minion by its sumumod): hook 1 (FUN_005a3e70) puts it from GH
             // straight into death (FUN_005a7e60 mode 0: no credit); dead, its
             // event 7 four frames on is the blast (FUN_005a3ef0).
             const bool suicide = std::ranges::contains(family, d2d::rules::umod::suicideminion) || std::ranges::contains(monster.mods, d2d::rules::umod::suicideminion);
-            if (suicide && monster.alive() && monster.mode == "GH") { monster.hit_points = 0; set_mode(*game_data, monster, "DT", now_ms); }
+            if (suicide && !monster.gone && monster.mode == "GH") { monster.hit_points = 0; set_mode(*game_data, monster, "DT", now_ms); }
             const int mlvl = std::max(monster.stats.level, 1);
             // Their 8 charged bolts (FUN_005a29a0 / FUN_005a2ee0): 2 at the subtile
             // beside it each way (0x6e2188 / 0x6e2178), wandering as Charged
             // Bolt's (flags 0x21, FUN_005c9290 with 0 and 1).
+            // 0x4ad6e0, 0x4ad890, 0x4ad8e0, 0x4ad920: the client's own, by umod.
             auto charged_bolts = [&](const char* name, int bolt_level) {
                 const auto ring = std::make_shared<std::vector<int>>();
                 for (const auto& [dir_x, dir_y] : kCompass)
@@ -186,12 +213,11 @@ auto Fight::boss_events(std::span<Foe> foes, std::uint32_t now_ms) -> void {
             // takes skill 0x125 in S1: life full, flags 0x4020000 off, scratch + 1, its think 0x33 frames on
             // (`next_act`); a blocked spot tries again aip1 x 10 + 1 frames on. Srvstfunc 61 (0x5d1bf0)
             // takes the unit flags 0xe off (`rising`); its think (FUN_005e1540) puts them back.
-            if (std::ranges::contains(family, d2d::rules::umod::ai_after_death) && monster.type >= 0) {
-                const auto& type_info = game_data->monsters.types[std::size_t(monster.type)];
-                const auto& per_difficulty = type_info.diff[std::size_t(std::clamp(monster.difficulty, 0, 2))];
+            if (type_info && std::ranges::contains(family, d2d::rules::umod::ai_after_death)) {
+                const auto& per_difficulty = type_info->diff[std::size_t(std::clamp(monster.difficulty, 0, 2))];
                 // A death animation that ran out while no hero was near (monster_update, which ends it, is not
                 // called out of range) is over before event 7 is delivered: the corpse is in DD, as FUN_005a3910 finds it.
-                if (monster.mode == "DT" && !monster.alive() && now_ms >= monster.mode_until) set_mode(*game_data, monster, "DD", now_ms);
+                if (!monster.gone && monster.mode == "DT" && now_ms >= monster.mode_until) set_mode(*game_data, monster, "DD", now_ms);
                 if (monster.rise_at && now_ms >= monster.rise_at) {
                     monster.rise_at = 0;
                     Crowd crowd_now;
@@ -201,7 +227,7 @@ auto Fight::boss_events(std::span<Foe> foes, std::uint32_t now_ms) -> void {
                         .dead = monster.mode == "DT" || monster.mode == "DD", .hidden = monster.corpse_used || monster.shatter,
                         .unique = monster.boss == Boss::unique || monster.boss == Boss::superunique,
                         .blocked = rise_spot_blocked(mon_level ? mon_level : level, crowd_now, foes, monster.unit),
-                        .can_raise = corpse && type_info.corpse_sel && type_info.velocity != 0,
+                        .can_raise = corpse && type_info->corpse_sel && type_info->velocity != 0,
                         .alignment = monster.align, .scratch = monster.ai_state, .aip1 = per_difficulty.aip[0] });
                     if (rise.kind == d2d::rules::RiseKind::again) monster.rise_at = now_ms + std::uint32_t(rise.frames) * 40;
                     if (rise.kind == d2d::rules::RiseKind::rise) {
@@ -226,7 +252,7 @@ auto Fight::boss_events(std::span<Foe> foes, std::uint32_t now_ms) -> void {
                 for (auto& other : monsters)
                     if ((other.party_owner == owner || other.id == owner) && &other != &monster) {
                         if (other.party_owner == owner) other.party_owner = -1;
-                        if (other.alive()) { other.hit_points = 0; set_mode(*game_data, other, "DT", now_ms); }
+                        if (mode_live(other)) { other.hit_points = 0; set_mode(*game_data, other, "DT", now_ms); }
                     }
             }
             // A shattered death (the client's unit command 8, FUN_004aff60 from LAB_004b053e):
@@ -260,11 +286,13 @@ auto Fight::boss_events(std::span<Foe> foes, std::uint32_t now_ms) -> void {
             // which FUN_005dfbf0's evil-only pick never gives it.
             if (monster.killself_at && now_ms >= monster.killself_at) {
                 monster.killself_at = 0;
-                if (monster.uninterruptable()) monster.killself_at = now_ms + 3 * 40;
-                else if (monster.alive()) {
-                    monster.hit_points = 0;
-                    set_mode(*game_data, monster, "DT", now_ms);
-                    killed(std::size_t(&monster - monsters.data()), now_ms, false);
+                if (mode_live(monster)) {
+                    if (monster.uninterruptable()) monster.killself_at = now_ms + 3 * 40;
+                    else {
+                        monster.hit_points = 0;
+                        set_mode(*game_data, monster, "DT", now_ms);
+                        killed(std::size_t(&monster - monsters.data()), now_ms, false);
+                    }
                 }
             }
             const bool into_gh = monster.mode != monster.fx_mode && monster.mode == "GH";
@@ -274,7 +302,7 @@ auto Fight::boss_events(std::span<Foe> foes, std::uint32_t now_ms) -> void {
                 d2d::log::info("{} lets off its bugs' lightning", monster.npc.name);
                 charged_bolts("buglightning", mlvl);
             }
-            if (monster.alive()) {
+            if (mode_live(monster)) {
                 // Into GH, hook 1 (FUN_005a37d0, after the mode change) queues event 7
                 // two frames on. Struck otherwise (event 4: FUN_0057cee0's soft path, a
                 // burner's soft hit too), hook 4 (FUN_005a2ba0) fires at once, but not
@@ -293,7 +321,7 @@ auto Fight::boss_events(std::span<Foe> foes, std::uint32_t now_ms) -> void {
                     d2d::log::info("{} lets off charged bolts", monster.npc.name);
                     charged_bolts("lightunique", 0);
                 }
-            } else if ((boss || mummy || suicide) && !monster.fx_done) {
+            } else if (!monster.gone && (boss || mummy || suicide) && !monster.fx_done) {
                 if (!monster.fx_at) monster.fx_at = now_ms + 4 * 40;
                 else if (now_ms >= monster.fx_at) {
                     monster.fx_done = true;
@@ -302,6 +330,7 @@ auto Fight::boss_events(std::span<Foe> foes, std::uint32_t now_ms) -> void {
                     // the one it struck last (missiles_update's last_unit_rule; tools/emu/standing_rehit.py).
                     if (mummy) {
                         d2d::log::info("{} leaves a poison cloud", monster.npc.name);
+                        // 0x4ad510: the client's.
                         boss_missile(monster, "corpsepoisoncloud", 0, 0, std::make_shared<std::vector<int>>(), now_ms, mlvl);
                     }
                     if (has(d2d::rules::umod::fire)) fire_blast(monster, foes, now_ms);
@@ -340,10 +369,11 @@ auto Fight::boss_events(std::span<Foe> foes, std::uint32_t now_ms) -> void {
 // Hands of God; Mephisto's mephistodeathcontrol on him (FUN_005dfdb0), its client do 26 the fire wall
 // makers (do 27, laying their fires) and the flying rocks.
 auto Fight::quest_death(Monster& boss, std::uint32_t now_ms) -> void {
-        const auto row = [&](int bin_row) { return std::size_t(bin_row) < game_data->mon_bin.size() ? int(game_data->mon_bin[std::size_t(bin_row)]) : -1; };
+        const auto row = [&](int bin_row) { return bin_row >= 0 ? mon_bin_row(*game_data, std::size_t(bin_row)) : -1; };
         const auto radament = game_data->missiles.find("radamentdeath");
         if (const auto hands = game_data->missiles.find("radamenthandofgod");
             boss.type == row(0xe5) && radament != game_data->missiles.end() && hands != game_data->missiles.end()) {
+            // 0x46ba90: the client's.
             Missile death{ &radament->second, boss.unit.x, boss.unit.y, 0, 0, 0, now_ms, now_ms + std::uint32_t(std::max(radament->second.range, 1)) * 40, {} };
             death.visual_only = true;                               // a server do 19 / client do 32 row with no cel of its own: what shows is the client's
             death.sub = &hands->second;
@@ -463,7 +493,9 @@ auto Fight::boss_missile(const Monster& monster, const char* name, float dx, flo
 // (0x5a4002..0x5a414b); everyone within its aip4 (+0x68) subtiles
 // (FUN_0057e090, flags 0x581). Every suicideminion row has aip1 15: cold.
 auto Fight::suicide_blast(Monster& monster, std::span<Foe> foes, std::uint32_t now_ms) -> void {
-        const auto& aip = game_data->monsters.types[std::size_t(monster.type)].diff[std::size_t(std::clamp(monster.difficulty, 0, 2))].aip;
+        const auto* type_info = mon_type_at(*game_data, monster.type);
+        if (!type_info) return;
+        const auto& aip = type_info->diff[std::size_t(std::clamp(monster.difficulty, 0, 2))].aip;
         const int low = monster.stats.a1_min, high = monster.stats.a1_max;
         const int pts = high > low ? low + monster.seed(high - low) : low;
         const int element = aip[0];
@@ -472,7 +504,8 @@ auto Fight::suicide_blast(Monster& monster, std::span<Foe> foes, std::uint32_t n
         const int chill = element >= 2 ? element : 0;
         for (auto& foe : foes) {
             if (!blast_reaches(monster, foe, aip[3])) continue;
-            foe.take(d2d::rules::blast_damage(foe.fighter, pts << 8, elem_type, elem_fine, chill, monster.stats.prime_evil), monster.id);
+            const int scale = d2d::rules::monster_crit(monster.stats.crit, monster.seed) ? 2 : 1;   // FUN_005ad730
+            foe.take(d2d::rules::blast_damage(foe.fighter, (pts << 8) * scale, elem_type, elem_fine * scale, chill, monster.stats.prime_evil), monster.id);
         }
         const char* const look = element == 1 ? "suicidefireexplode" : element >= 2 ? "suicideiceexplode" : "suicidecorpseexplode";
         if (const auto found = game_data->missiles.find(look); found != game_data->missiles.end()) {
@@ -504,7 +537,8 @@ auto Fight::fire_blast(Monster& monster, std::span<Foe> foes, std::uint32_t now_
         const int fine = (low + monster.seed(high - low)) << 6;   // FUN_005a2620: rand(high - low) on its seed (0x5a27d6), << 6 at 0x5a2819
         for (auto& foe : foes) {
             if (!blast_reaches(monster, foe, monster.difficulty + 4)) continue;
-            foe.take(d2d::rules::blast_damage(foe.fighter, fine, 0, fine, 0, monster.stats.prime_evil), monster.id);
+            const int hurt = d2d::rules::monster_crit(monster.stats.crit, monster.seed) ? fine * 2 : fine;   // FUN_005ad730
+            foe.take(d2d::rules::blast_damage(foe.fighter, hurt, 0, hurt, 0, monster.stats.prime_evil), monster.id);
         }
         if (const auto found = game_data->missiles.find("monstercorpseexplode"); found != game_data->missiles.end()) {
             Missile x{ &found->second, monster.unit.x, monster.unit.y, 0, 0, 0, now_ms, now_ms + std::uint32_t(std::max(found->second.range, 1)) * 40, {} };
@@ -518,7 +552,7 @@ auto Fight::killed(std::size_t monster_index, std::uint32_t now_ms, bool credit,
         auto& monster = monsters[monster_index];
         const auto [players, nearby] = drop_counts();
         if (!credit) {                                      // a monster's kill (FUN_0057e7b0: no player behind it)
-            if (!monster.no_drop) loot.drop(monster, spawning.game, now_ms, players, nearby);
+            if (!monster.no_drop && mon_type_at(*game_data, monster.type)) loot.drop(monster, spawning.game, now_ms, players, nearby);
             kills.push_back({ monster.type, monster.unit.x, monster.unit.y, monster.stats.level, monster.super, monster.id, 0 });
             return;
         }
@@ -557,7 +591,7 @@ auto Fight::killed(std::size_t monster_index, std::uint32_t now_ms, bool credit,
             reanimate_roll(monster);
             kill_events(monster, record, now_ms);
         }
-        if (!monster.no_drop) {
+        if (!monster.no_drop && mon_type_at(*game_data, monster.type)) {
             const auto merc_sum = merc_blow ? merc_gear().sum : d2d::rules::StatSum{};
             loot.drop(monster, spawning.game, now_ms, players, nearby, int(merc_sum[std::size_t(d2d::d2s::kMagicFind)]), int(merc_sum[std::size_t(d2d::d2s::kGoldFind)]));
         }
@@ -594,19 +628,25 @@ auto Fight::reanimate_roll(Monster& monster) -> void {
         }
     }
 
+// FUN_00535760 passes over one dying or dead (FUN_005541b0).
+auto Fight::game_players() const -> int {
+        const auto living = std::ranges::count_if(heroes, [](const Hero* hero) { return hero->character.stats.values[d2d::d2s::kLife] > 0; });
+        return d2d::rules::game_players(int(living) + players_elsewhere, players_setting);
+    }
+
 // The death (FUN_005a6920) raises event 10 on the victim, then event 9 (kill) on its killer with the victim as the
 // other and no record (0x5a6af4..0x5a6aff): a poison's kill too. A hit's kill raises them in FUN_0057c6c0 with the
 // hit's record (0x57c945..0x57c970), and none for a record whose result flags have 0x20 (a reflected one: Iron
 // Maiden's, thorns'); the killer of a monster's or a pet's kill is that unit, with no gear (KillRecord::none).
 // Three of its item handlers top up a pool: item_manaafterkill (stat 138, FUN_005c0130) only on a player killer's mana (0x5c0145);
 // item_healafterkill (stat 86, FUN_005c01d0) on any killer's life; item_healafterdemonkill (stat 139, FUN_005c0260) the
-// same, the victim a demon (FUN_0063e940: MonStats +0xd & 0x20). Each
+// same, the victim a demon (FUN_0063e940: MonStats +0xd & 0x20); item_restinpeace (stat 108, FUN_005c0770) marks the victim. Each
 // value is its stat over the killer's gear (rules::event_value), the new pool rules::pool_after_kill, its
 // overlay 0x98 (stealmana) / 0x97 (steallife) on the killer (FUN_00621e40).
 // Skill on kill (stat 196, FUN_005c0470) rolls with the record the kill carries: none (rolls), a weapon's (hit flag
 // 0x20: rolls), another's (none rolled), the victim the other. All four run as the killer's event-9 hooks do, the
 // newest key first (worn_hooks; skills.md "Item stats").
-auto Fight::kill_events(const Monster& monster, KillRecord record, std::uint32_t now_ms) -> void {
+auto Fight::kill_events(Monster& monster, KillRecord record, std::uint32_t now_ms) -> void {
         constexpr int kStealLife = 0x97, kStealMana = 0x98;
         if (merc_blow && (!actor->merc || !actor->merc->alive())) return;
         const auto props = gear_props(*game_data, merc_blow ? actor->character.merc_items : actor->character.items);
@@ -623,8 +663,9 @@ auto Fight::kill_events(const Monster& monster, KillRecord record, std::uint32_t
                 d2d::rules::add_one_shot(actor->one_shots, kStealLife, now_ms);
             }
         };
-        const bool demon = monster.type >= 0 && game_data->monsters.types[std::size_t(monster.type)].demon;
-        const std::array stats{ d2d::rules::kStatManaAfterKill, d2d::rules::kStatSkillOnKill, d2d::rules::kStatHealAfterKill, d2d::rules::kStatHealAfterDemonKill };
+        const auto* type_info = mon_type_at(*game_data, monster.type);
+        const bool demon = type_info && type_info->demon;
+        const std::array stats{ d2d::rules::kStatManaAfterKill, d2d::rules::kStatSkillOnKill, d2d::rules::kStatRestInPeace, d2d::rules::kStatHealAfterKill, d2d::rules::kStatHealAfterDemonKill };
         for (const auto& hook : worn_hooks(merc_blow, stats)) {
             if (hook.stat == d2d::rules::kStatSkillOnKill)
                 item_event_skill(d2d::rules::event_skill(hook), merc_blow, int(&monster - monsters.data()), record != KillRecord::no_record, record == KillRecord::weapon, now_ms);
@@ -634,6 +675,12 @@ auto Fight::kill_events(const Monster& monster, KillRecord record, std::uint32_t
                     values[d2d::d2s::kMana] = *mana;
                     d2d::rules::add_one_shot(actor->one_shots, kStealMana, now_ms);
                 }
+            } else if (hook.stat == d2d::rules::kStatRestInPeace) {
+                // Slain monsters rest in peace (FUN_005c0770): state 172, udead but not hidden, so the body lies there
+                // and nothing raises, eats or explodes it.
+                // ponytail: the state's look isn't made (setfunc 17: redemption's missile, paladin_redeemed_soul).
+                monster.corpse_used = true;
+                monster.corpse_hide_at = std::numeric_limits<std::uint32_t>::max();
             } else if (hook.stat == d2d::rules::kStatHealAfterKill) top_up_life(d2d::rules::event_value(props, d2d::rules::kStatHealAfterKill));
             else if (hook.stat == d2d::rules::kStatHealAfterDemonKill && demon) top_up_life(d2d::rules::event_value(props, d2d::rules::kStatHealAfterDemonKill));
         }
@@ -800,6 +847,7 @@ auto Fight::player_thorns(std::size_t target, const d2d::rules::Blow& blow) -> v
 
 // A curse's damagepercent (Weaken) is in the blow before its roll: pet_swing's, or a Shadow's shadow_fighter.
 auto Fight::pet_strike(Pet& pet, std::size_t target, const d2d::rules::Blow& blow, std::uint32_t now_ms) -> void {
+        if (target >= monsters.size() || !mon_type_at(*game_data, monsters[target].type)) return;
         const int thorns = monsters[target].props.thorns;
         const int target_life = monsters[target].life_fine();               // as FUN_005c6530 reads it: before the blow's loss
         const bool landed = land(target, blow, false, now_ms, pet.monster.id);
@@ -809,7 +857,8 @@ auto Fight::pet_strike(Pet& pet, std::size_t target, const d2d::rules::Blow& blo
             for (std::size_t event = 0; event < 3; ++event) {
                 if (skill->aura_event[event] != "domeleedamage" || skill->aura_event_func[event] != 23) continue;
                 const auto& victim = monsters[target];
-                const int drain = game_data->monsters.types[std::size_t(victim.type)].diff[std::size_t(victim.difficulty)].drain;
+                const auto* victim_type = mon_type_at(*game_data, victim.type);
+                const int drain = victim_type ? victim_type->diff[std::size_t(std::clamp(victim.difficulty, 0, 2))].drain : 0;
                 const int owner_max = int(actor->character.stats.values[d2d::d2s::kMaxLife]);
                 // The steal reads blow.phys_fine, the swing's physical with any Weaken in it (pet_swing, FUN_0057b420).
                 const auto lives = d2d::rules::blood_golem_steal(true, drain, victim.align == 0, blow.phys_fine, target_life,
@@ -822,11 +871,12 @@ auto Fight::pet_strike(Pet& pet, std::size_t target, const d2d::rules::Blow& blo
         }
         // Its item_slow's domeleedamage (func 19, FUN_005c0310; Clay Golem's aurastat, hooked by FUN_005c4470
         // 0x5c4686..0x5c46f2): the struck monster slowed (rules::item_slow, put_slow).
-        if (auto& victim = monsters[target]; landed && pet.slow != 0 && victim.type >= 0) {
-            const bool boss = game_data->monsters.types[std::size_t(victim.type)].boss_column;
-            if (const int slow = d2d::rules::item_slow(pet.slow, 1, victim.target(*game_data).special, boss, false, victim.boss == d2d::rules::Boss::superunique))
-                put_slow(*game_data, victim, slow, now_ms);
-        }
+        if (auto& victim = monsters[target]; landed && pet.slow != 0)
+            if (const auto* victim_type = mon_type_at(*game_data, victim.type)) {
+                const bool boss = victim_type->boss_column;
+                if (const int slow = d2d::rules::item_slow(pet.slow, 1, victim.target(*game_data).special, boss, false, victim.boss == d2d::rules::Boss::superunique))
+                    put_slow(*game_data, victim, slow, now_ms);
+            }
         // Its stupidity's domeleedamage (stat 113 func 9, FUN_005bfaa0; the Raven's MonProp, druidhawk's -1), on
         // its own seed against the struck monster's level (rules::stupidity_level). A level gives FUN_005c39c0's
         // Dim Vision (Skills.txt row 71, 0x47): its auralen (+0x60) at that level over the difficulty's

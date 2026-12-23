@@ -363,8 +363,11 @@ flag 0x2000, set by what isn't traced.
 
 ### Kicks — Dragon Talon (srvstfunc 24 / srvdofunc 42)
 - Start (FUN_005d5970): in reach, the kick count = **calc1**
-  (`lvl/6+1`); the first kick lands now, the rest on the following action
-  frames (FUN_005d5a30).
+  (`lvl/6+1`), one less kept, and the first kick's record built.
+- Do (FUN_005d5a30), on the action frame: that record lands, then with kicks
+  left the next is built and lands at once, and with more the swing starts
+  over from frame 0 (FUN_0056e210, 100). So kicks 1 and 2 land together and
+  calc1 kicks take calc1 - 1 swings (d2d: `Fight::talon_kicks`).
 - Each kick (FUN_005d5880): to hit with toht + stat 325; the record's
   enhanced damage = `ln12`; the last kick adds flags 0x0c.
 - Damage (FUN_005d54b0): the skill's own physical damage (FUN_00647bc0:
@@ -3900,3 +3903,11 @@ Re-check: `python3 tools/ghidra/fn.py 006c1820`; disassemble `006c1820`..
 `006c1867` and read the table bytes at `0x6c186c` (five dwords) and `0x6c1880`
 (22 bytes); oracle with
 `cd tools/emu && .venv/bin/python calc_tag_arity.py --exe <game.exe> --mutation-check`.
+
+## Plumbing d2d does its own way
+
+Nothing to port: `replaced.tsv` has a row for each.
+
+| Functions | What | In d2d |
+|---|---|---|
+| `FUN_00643860`, `FUN_00643ad0`, `FUN_00644340`, `FUN_006444d0`, `FUN_00644500`, `FUN_00644530`, `FUN_00647530` | skill node list access: find by id (the best item-given one), first, next, left, right, current, the node's scratch words +0x18..+0x24, flags, owner item +0x34 | keeps a character's skill levels in an array (d2s::Stats::skills), its item skills on the items and a cast's own words on the player or monster: no skill node list |

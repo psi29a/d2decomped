@@ -164,7 +164,7 @@ int ControlsUI::row_action(int row) const {
 // The thumb's divisor: the last first row, at least 1 (no list here is 15 rows or fewer; the pad page is 34).
 static int thumb_span(int rows) { return std::max(controls::last_first_row(rows), 1); }
 
-int ControlsUI::thumb_y() const {
+int ControlsUI::thumb_y() const {   // 0x4a43e0
     const int thumb = expansion && !pad_page ? 5 : 6;   // FUN_004a5190's thumb rows (0x7c0278)
     return (0xf6 - thumb * 12) * scroll / thumb_span(count()) + 0x2f + panel_top();
 }
@@ -361,7 +361,7 @@ void ControlsUI::mouse_frame(const Scene& scene, const Mouse& mouse, std::uint32
         repeat_ms = 0;
     }
     if (mouse.down) {
-        if (press == kList) {
+        if (press == kList) {   // 0x4a5980, 0x4a5f10
             if (mouse_y < panel_top() + 0x28 && repeat) { move(-1); repeat_ms = now_ms; }
             if (mouse_y > panel_top() + 0x136 && repeat) { move(1); repeat_ms = now_ms; }
             if (in_list) {

@@ -1,13 +1,13 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
-"""Verify FUN_0061dbe0 (lvlprest_fill_blanks) in stock game.exe 1.14d.
+"""Verify FUN_0061dbe0 (levels_noper) in stock game.exe 1.14d.
 
     cd tools/emu && .venv/bin/python lvlprest_fill_blanks.py --exe /path/to/game.exe --mutation-check
 
 # gaps-runs: 0061dbe0
 
-FUN_0061dbe0 reads the `FillBlanks` byte of a LvlPrest row (drlg.md's "Room
+FUN_0061dbe0 reads the NoPer byte of a Levels.txt row (drlg.md's "Room
 lifecycle and LvlPrest accessors"; its siblings FUN_0061dba0 / FUN_0061dc20
-read Animate / KillEdge at +5 / +6). One stack word, stdcall `RET 4`: a signed
+read Rain / Mud at +5 / +6). One stack word, stdcall `RET 4`: a signed
 id <= 0 or >= the count at [0x744304]+0xc5c leaves AL as 0 with the scaled
 id's upper bits untouched; inside the range it returns the byte at
 [[0x744304]+0xc58] + id*0x220 + 7 through `MOV AL`, keeping EAX's upper 24
@@ -107,7 +107,7 @@ MUTATIONS = [
     ("upper_bound_off_by_one", "id == count reads one row past the table"),
     ("signed_check_dropped", "negative ids reach the table arithmetic"),
     ("stride_is_0x228", "the rows are spaced 0x228 instead of 0x220"),
-    ("field_at_offset_six", "the getter reads KillEdge (+6) instead of FillBlanks (+7)"),
+    ("field_at_offset_six", "the getter reads Mud (+6) instead of NoPer (+7)"),
     ("zero_index_reads_row_zero", "id 0 passes the range check"),
 ]
 

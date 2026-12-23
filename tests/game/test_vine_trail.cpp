@@ -88,6 +88,18 @@ int main() try {
     fight.monsters.push_back(std::move(foe));
     for (int frame = 0; frame < 4; ++frame) { now += kTickMs; world.tick({}, now, now - kTickMs); }
     assert(fight.monsters[0].poison_until > now);
+    // A piece strikes no one in its last sHitPar1 (15) frames (hit 50, FUN_005ac800).
+    const auto& trail = data->missiles.at("plague vines trail");
+    assert(trail.hit_func == 50 && trail.hit_par1 == 15);
+    for (const auto& [frames_old, strikes] : { std::pair{ trail.range - 15, true }, std::pair{ trail.range - 14, false } }) {
+        fight.monsters[0].poison_until = 0;
+        fight.missiles.clear(); fight.pending.clear();
+        fight.launch(trail, *data->skills.get(poppy), 5, trail_x, trail_y, 0, 0, trail.range, now - std::uint32_t(frames_old - 1) * kTickMs);
+        for (auto& missile : std::exchange(fight.pending, {})) fight.missiles.push_back(std::move(missile));
+        now += kTickMs;
+        world.tick({}, now, now - kTickMs);
+        assert((fight.monsters[0].poison_until > now) == strikes);
+    }
     std::printf("test_vine_trail: ok\n");
     return 0;
 } catch (const std::exception& error) {

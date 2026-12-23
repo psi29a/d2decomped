@@ -20,6 +20,7 @@
 #include <quests.hpp>
 #include <quests_act5.hpp>
 #include <string_view>
+#include <town_intros.hpp>
 #include <tuple>
 #include <utility>
 #include <vector>
@@ -101,6 +102,8 @@ auto World::init_new_objects() -> void {
             if ((operate_fn == d2d::rules::operate_fn::kSewerStairs && (!khalim.open || khalim.stairs_open))
                 || (operate_fn == d2d::rules::operate_fn::kDuranceStairs && temple.orb_broken))
                 doors.try_emplace({ level, int(seen) }, Door{ 2, now });
+            if (made.object_id == d2d::rules::object_ids::kArcaneSpikes || made.object_id == d2d::rules::object_ids::kTombSpikes)
+                object_events.push_back({ level, int(seen), now + 25 * kTickMs });   // InitFn 24 (0x54fb90)
             if (made.object_id == d2d::rules::object_ids::kLastPortal)
                 doors.try_emplace({ level, int(seen) }, Door{ std::exchange(last_portal_made, true) ? 2 : 1, now });
             if (made.object_id == d2d::rules::object_ids::kGidbinnStand && blade.stand_done) doors.try_emplace({ level, int(seen) }, Door{ 2, now });
@@ -205,6 +208,10 @@ auto World::act1_said(int hc_idx, int message_string) -> void {
     }
 
 auto World::act1_tick() -> void {
+        if (tristram_due.level && now >= tristram_due.born) {      // FUN_005a9930
+            portal[2] = std::exchange(tristram_due, {});
+            cues.cue("object_townportal", now, portal[2].x, portal[2].y);
+        }
         tower_treasure(day_at);
     }
 
@@ -234,7 +241,8 @@ auto World::act1_update() -> void {
     }
 
 auto World::act1_alert(int hc_idx) -> bool {
-        return den.alert(quests(), hc_idx)
+        return d2d::rules::TownIntros::alert(quests(), town_intros(), hc_idx)
+            || den.alert(quests(), hc_idx)
             || andy.alert(quests(), hc_idx, actor->id)
             || burial.alert(quests(), hc_idx)
             || tower.alert(quests(), hc_idx, actor->id)
@@ -250,6 +258,22 @@ auto World::act1_kill(const Fight::Kill& kill, std::uint32_t now_ms) -> void {
         }   // a pet's kill too, the player dead
         if (kill.type == d2d::rules::monster_ids::kBloodRaven) blood_raven_died(now_ms);
         if (kill.super == d2d::rules::TowerQuest::kCountess) countess_died(now_ms);
+        if (kill.super == d2d::rules::CainQuest::kCowKing) cow_king_died(kill, now_ms);
+    }
+
+// The Cow King (FUN_00593e70, bound to a1q4): for a killer with the game won here and bit 10 clear, bit 10 for them
+// and for everyone on the farm, which closes the portal to them (cow_portal_opens), and 8 stamina potions. With no
+// player to thank the farm gets the bit and the potions all the same.
+auto World::cow_king_died(const Fight::Kill& kill, std::uint32_t now_ms) -> void {
+        if (hosted_quests) return;
+        bool first = true;
+        each_in_game([&](Player& player, int) {
+            if (player.id == kill.killer) first = d2d::rules::CainQuest::cow_king_slain(quests(), actor->character.expansion);
+        });
+        if (!first) return;
+        each_player([&](Player&) { d2d::rules::quest::set(quests(), d2d::rules::CainQuest::kQuest, d2d::rules::CainQuest::kCowKingBit); });   // LAB_00593e30
+        for (int potion = 0; potion < 8; ++potion) loot.put({ .code = "vps" }, kill.x, kill.y, kill.level, fight.spawning.game, now_ms);
+        d2d::log::info("the Cow King is dead");
     }
 
 }  // namespace d2d::game

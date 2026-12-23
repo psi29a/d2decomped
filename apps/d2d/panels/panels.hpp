@@ -439,6 +439,7 @@ inline constexpr std::array<QuestSlot, 6> kQuestSlot = { { { 26, 121, 32, 65 }, 
 inline constexpr std::array<int, 5> kQuestTabX = { 5, 0x43, 0x81, 0xbf, 0xfd };
 inline constexpr std::array<int, 4> kQuestTabXClassic = { 5, 0x52, 0x9f, 0xec };
 // The log's client state (QuestLog.cpp's globals).
+// 0x4a3000, 0x4a3020, 0x4a3050, 0x4a3410: emptied as a game starts.
 struct QuestLog {
     touch::QuestNotice touch_notice;
     bool open = false;                       // UI 0xf
@@ -448,12 +449,14 @@ struct QuestLog {
     std::array<int, 5> pending{ -1, -1, -1, -1, -1 };      // the Quest Log button's quest, by tab (0x7bf280)
     std::array<int, 41> last_state{};        // each quest's state last read (0x7bf380): a change is news
     // Each finished quest's done animation (frames 1..24, 100 ms each,
-    // cursor_questdone at the first), once a game: its end, or the log
-    // shutting on it, sets the client's copy of the quest's bit 12
-    // (0x4a3943, FUN_004a2760), which the server never saves.
+    // cursor_questdone at the first), once a character: its end, or the log
+    // shutting on it, sets the quest's bit 12 in the client's copy (0x4a3943,
+    // FUN_004a2760) and tells the server (C->S 0x58), which saves it.
     std::array<int, 41> frame{};
     std::array<std::uint32_t, 41> frame_ms{};
     std::array<bool, 41> seen{};
+    std::vector<int> watched;                // seen since they were last sent (cmd::QuestWatched)
+    void watch(int quest) { seen[std::size_t(quest)] = true; watched.push_back(quest); }
     bool close_down = false, last_down = false;   // 0x7bf2b2, 0x7bf2b4
     // 0x7bf2b3: questlast replayed the picked quest's message (FUN_004a27d0);
     // till the log shuts (FUN_00455ae0 case 0xf) its presses do nothing and

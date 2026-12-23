@@ -15,7 +15,7 @@ namespace d2d::rules {
 namespace aura_filter {
 inline constexpr std::uint32_t kDefault = 0x583;          // FUN_0056b7e0: a filter of 0
 inline constexpr std::uint32_t kPlayers = 0x1;            // unit type 0
-inline constexpr std::uint32_t kMonsters = 0x2;           // unit type 1
+inline constexpr std::uint32_t kMonsters = 0x2;           // unit type 1; 0x4c5960: the client's copy of the test
 inline constexpr std::uint32_t kUndead = 0x4;             // FUN_0063e990: MonStats +0xd & 8 or & 0x10 (lUndead, hUndead)
 inline constexpr std::uint32_t kUnitFlag4 = 0x80;         // only a unit with flags +0xc4 & 4
 inline constexpr std::uint32_t kNotInTown = 0x100;        // not in a town room (FUN_0061ab00 of FUN_00620bb0)
@@ -56,5 +56,5 @@ struct AuraFilterMonster {
 // The walk's own part (FUN_0056b7e0): a filter of 0 is kDefault, and
 // kSkipTownRooms passes over a town room's units before FUN_0056b3e0.
 [[nodiscard]] bool aura_walk_takes(std::uint32_t filter, const AuraFilterMonster& monster);
-
+   // 0x4c5c40: the client's walk
 }  // namespace d2d::rules

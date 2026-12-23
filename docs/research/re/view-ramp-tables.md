@@ -279,3 +279,11 @@ entered with, the five slot words, the four image words around the slots, the
 word at `0x7b9548`, the return value in `EAX`, the six registers and the `ESP`
 the `RET` leaves. `--mutation-check` plants one defect at a time and the run
 names the count.
+
+## Plumbing d2d does its own way
+
+Nothing to port: `replaced.tsv` has a row for each.
+
+| Functions | What | In d2d |
+|---|---|---|
+| `FUN_00475ef0` | tables of rows*cols interpolation bytes/dwords for the software light blitters (0x7b953c..0x7b9550) and their free | draws through its own renderer (docs/design/rendering.md) |

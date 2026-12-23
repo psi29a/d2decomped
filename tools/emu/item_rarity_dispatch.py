@@ -12,7 +12,7 @@ the level in EDI, `RET 0x14`. The first call caches item_code_to_class("gld ")
 into the dword at 0x8846ec behind a flag byte at 0x8846f0; a cached -1 or 0
 reports through assert_caller_address and FUN_00408a60, then enters the no-return
 tail PUSH -1 / FUN_00681e09 — this oracle answers that tail with scripted values
-so the TEST-after-tail control flow becomes observable. Levels above 64 report
+so the TEST-after-tail control flow becomes observable. Levels above 65 report
 line 0x180 and cycle the two report sites; that path does not return and is
 checked as a log prefix plus a run that stops on an exhausted script. Otherwise
 seed_roll_base (0x472280) rolls one word of the state block mod 100 — it runs
@@ -67,7 +67,7 @@ MUTATIONS = (
     "init_skipped",                 # the first-call cache is neither read nor written
     "zero_class_gate_dropped",      # a cached 0 walks on as if it were normal
     "minus_one_report_wrong_line",  # the -1 site reports another line number
-    "level_limit_off_by_one",       # the >64 gate reads 65 instead of 64
+    "level_limit_off_by_one",       # the >65 gate reads 64 instead of 65
     "threshold_parity_dropped",     # t forgets the odd-level +1
     "gate2_uses_one",               # the g comparison reads 1 instead of g
     "gate1_bound_off_by_one",       # the first band ends one roll early
@@ -135,7 +135,7 @@ def fixed_cases():
     # a cached -1 reports line 380; the tail answering nonzero sends it to dispatch,
     # where a small roll returns — of the -1 class, re-read from the global
     add(2, 0x01, 0xFFFF_FFFF, 0x2B17, 60, [3], "cached -1 reports, then returns it")
-    # a zero cache reports line 391 and loops once on a zero tail answer
+    # a zero cache reports line 383 and loops once on a zero tail answer
     add(4, 0x01, 0x0000_0000, 0x2B17, 61, [0, 5], "cached 0: one report, one loop")
     # level 65 still walks (the gate reads 0x41 with JLE): half=32, esi=0, so the
     # roll passes the first band at esi=0 and lands below g=37 in helper A

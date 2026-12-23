@@ -91,7 +91,7 @@ A caller list gives the count and the callers d2d ports.
 | `FUN_0046c130` | `countdown_draw` | A thunk to `FUN_0046c060`: while the countdown runs, unless its unit is gone, in mode 0xc, or within 0x46 of the end: a string (by id) with the time left drawn at (0x177, 9). Only caller `d2d_panel_draw_order` | not compared |
 | `FUN_0046ca60` | `unit_sound_at` | `EDI` unit: a sound request at its path's x, y (`FUN_00648e30`, `FUN_00648ea0`) and the argument (`FUN_004aff60`). Only caller `FUN_0046ce40` | not compared |
 | `FUN_0046cab0` | `unit_sound_request` | `ESI` unit: a sound request (seven dwords) at its position (static path for types 2, 4, 5; dynamic otherwise). 4 callers, ported: the ambient sounds `FUN_0046d070`, `FUN_0046d110`, `FUN_0046d280` | not compared |
-| `FUN_00473770` | `player_level_flag` | With the client's player: its level's `FUN_0061dc20` byte (after `FUN_0061dba0`) is nonzero. Only caller `FUN_004de730` | not compared |
+| `FUN_00473770` | `player_level_mud` | With the client's player: its level's Mud (`FUN_0061dc20`) is nonzero; Rain (`FUN_0061dba0`) is asked and dropped. Only caller `FUN_004de730` | not compared |
 | `FUN_00473c80` | `get_float_7a89a0` | Returns the float `0x7a89a0`. Callers `FUN_004de730`, `FUN_004e42e0` | not compared |
 | `FUN_00473c90` | `set_7a8a10` | Fastcall: `0x7a8a10` = ECX. Only caller `FUN_00460e70` | not compared |
 | `FUN_004742d0` | `light_set_radius` | Fastcall (light, radius): a radius above 0 (at most 0x12) becomes `+0x18` and `+0x1c` = radius × 8; a kind-2 light (`+0xc`) also clears `+0x2c` and frees `+0x30` (line 0x14a). Callers `FUN_00460930` and two more | not compared |
@@ -461,8 +461,8 @@ column list given); d2d reads the same files with its own loaders.
 | `FUN_0064b760` | `record_skill_level_then_row` | 87 bytes, two stack words and `RET 0x8`: `ECX` is kept in `EBX`, `EDX` in the frame slot at `[EBP-0x4]` over the `PUSH ECX` the prologue left there, `[EBP+0x8]` is read by nothing and `[EBP+0xc]` is a holder whose `+4` is a record. A null holder answers 0 with `EDI` never pushed; else `FUN_006439f0` (a thunk on `FUN_00643810`, bare `RET`) runs on the record with `EBX`, and when that answers non-zero `skill_level` (`FUN_006442a0`) runs on the record with the entry, the entry and 1, and its answer becomes `EDI`. `FUN_00646460` then runs with `ECX` the kept `EDX`, `EDX` the record and the four words record, kept `EDX`, `EBX` and `EDI`, on both record arms, and the function answers what it answered. XrefsTo lists no caller | `tools/emu/record_skill_level_then_row.py` |
 | `FUN_0064c1b0` | `path_free_part` | (163 bytes, asserts.) Only caller `FUN_0064c370` | not compared |
 | `FUN_0064c450` | `unit_path_free` | A unit of a dynamic-path type: `FUN_0064fc20` on its path, `FUN_0064c370` and the path's first word cleared. Callers `FUN_004c1910`, `FUN_005431f0`, `FUN_005433f0` and one more | not compared |
-| `FUN_0064c580` | `room_tile_flags_or` | (From its calls:) ORs a tile's subtile flags (`tile_get_28_ptr`) into the collision grid. Only caller `FUN_0064c860` | not compared |
-| `FUN_0064c640` | `room_tile_flags_andnot` | As `room_tile_flags_or`, clearing. Only caller `FUN_0064c790` | not compared |
+| `FUN_0064c580` | `room_tile_flags_clear` | Takes a tile's 5 x 5 subtile flags (`tile_get_28_ptr`, bottom row first) off the collision grid (`&= ~`). Only caller `FUN_0064c860` | not compared |
+| `FUN_0064c640` | `room_tile_flags_set` | Puts them there in place of what was (`=`). Only caller `FUN_0064c790` | not compared |
 | `FUN_0064c700` | `room_tile_entry_flags_or` | `RET 8`, two stack words — the grid record and the flag word; EAX the subtile row and ECX the column, each clamped at 0 with a signed guard on the +5 wrap and -4..-1 trimming the run. ORs the word over the tile's 5x5 subtile region, stride at record +8, cells at +0x20; a null record or cells is a no-op. Only caller `FUN_0064c790` | `tools/emu/room_tile_entry_flags_or.py` |
 | `FUN_0064caa0` | `coll_cell_clear` | (x in arg, `EBX` y, `AX` mask): the room's collision grid (`d2d_room_collision_grid_get`) cell's mask bits cleared; the cell. Only caller `FUN_0064dc00` | not compared |
 | `FUN_0064cff0` | `coll_cell_clear_rec` | Clears a cell and its neighbours through `FUN_0064cce0`, recursing `FUN_0064cdf0` − 1 times. 3 callers, among them `FUN_0064dc00` | not compared |
@@ -571,3 +571,15 @@ column list given); d2d reads the same files with its own loaders.
 | `FUN_006c9a38` | `str_len` | `strlen`. Callers `d2d_units_ds1_units` and one more | no counterpart (the standard library) |
 | `FUN_006c9aff` | `byte_find_char` | 24 bytes, no callee: `PUSH ESI`, `MOV ESI,ECX`, the first byte into `CL`, `XOR EAX,EAX`, a `JMP` into the `TEST CL,CL` at the foot, then the loop `CMP CL,DL` / `JNZ` past a `MOV EAX,ESI`, `INC ESI`, the next byte into `CL` and `JNZ` back, ending in `POP ESI` and `RET`. `MOV EAX,ESI` runs on each match and nothing clears `EAX` again, so the answer is the pointer of the last byte equal to `DL` and 0 when the body holds none, 0 for a `DL` of 0 as well. Each step writes only `CL`, so `ECX` comes back as the body pointer with its low byte cleared by the terminating read. `XrefsTo 0x6c9aff` on 2026-12-10 lists no reference; the rows around it are the GDI driver thunks and `006c9a38` (`str_len`). `tools/emu/byte_find_char.py` runs the original code. | no counterpart |
 | `FUN_006ca700` | `log_lock_init` | The log lock `0x75e838` and an `atexit`. Callers `FUN_00681c95`, `FUN_006ca740` | no counterpart |
+
+## Plumbing d2d does its own way
+
+Nothing to port: `replaced.tsv` has a row for each.
+
+| Functions | What | In d2d |
+|---|---|---|
+| `FUN_004134d0`, `FUN_00413590`, `FUN_00413750`, `FUN_00413800`, `FUN_0041d2a0`, `FUN_0041d2c0` | thin null-guarded string / memory helper: strrchr, _strnicmp, strncpy, strlen, strncat, snprintf, strdup, memcpy, memset, zero | the standard library |
+| `FUN_00414930` | registry plumbing: key prefix, delete value, load value / string / dword, set value | keeps settings in d2d.cfg |
+| `FUN_00472bd0`, `FUN_0048a500`, `FUN_0048a600`, `FUN_00492ec0`, `FUN_0049c0f0`, `FUN_0049c650`, `FUN_0049fe10`, `FUN_004a8c00`, `FUN_004aa980` | FUN_00478a00 on a cel slot and the slot zeroed, nothing else | its sprites are owned values |
+| `FUN_00517abb`, `FUN_00526f70` | lowest set bit + 1; UTF-16 cut to bytes | the standard library |
+| `FUN_005264f0`, `FUN_005267e0`, `FUN_00526800` | UTF-16 copy, append, length, compare: d2d's text is std::string / std::u16string | the standard library |

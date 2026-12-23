@@ -114,6 +114,7 @@ private:
     }
 
     void parse(std::span<const std::byte> bytes, Pixels pixels) {
+        // 0x5fdea0, 0x5fdf80, 0x60a4c0: header, block table, its offsets.
         if (bytes.size() < 0x114) throw std::runtime_error("DT1: truncated header");
 
         const auto major = rd_i32(bytes.data());
@@ -140,7 +141,7 @@ private:
             tile.direction          = rd_i32(header + 0);
             tile.roof_height        = rd_i16(header + 4);
             tile.material_flags     = rd_u16(header + 6);
-            tile.height             = rd_i32(header + 8);
+            tile.height             = rd_i32(header + 8);   // 0x604cb0
             tile.width              = rd_i32(header + 12);
             // h + 16: 4 bytes padding
             tile.type               = rd_i32(header + 20);
@@ -149,7 +150,7 @@ private:
             tile.rarity_frame_index = rd_i32(header + 32);
             // h + 36: 4 bytes padding
             for (int k = 0; k < 25; ++k)
-                tile.subtile_flags[k] = std::uint8_t(header[40 + k]);
+                tile.subtile_flags[k] = std::uint8_t(header[40 + k]);   // 0x604ce0
             // h + 65: 7 bytes padding
             const auto blkHdrPtr   = rd_i32(header + 72);
             // h + 76: blockHeaderSize (unused)
