@@ -6,7 +6,7 @@ Row of `build/gaps/functions.tsv` carrying status `cited` on 2026-12-22
 
 | Address | Name | Reading | d2d |
 |---|---|---|---|
-| `FUN_00541cd0` | `inactive_monster_list_clear` | 75 bytes (`0x00541cd0..0x00541d1a`), custom `void(EAX=node, EBX=game)`, `RET`. Walks the singly linked list starting at `[node+0x0c]` (next link `[rec+0x58]`). For each record calls `FUN_0058f350(game, [rec+0x20])`, calls `FUN_00666130([game+0x1c], [rec+0x24])` when `[rec+0x24] != 0`, and frees the record via `FUN_0040b480([game+0x1c], rec, 0x006e0bc8, 0x8c, 0)`. Verified by `tools/emu/inactive_monster_list_clear.py --mutation-check` | not ported |
+| `FUN_00541cd0` | `inactive_monster_list_clear` | 75 bytes (`0x00541cd0..0x00541d1a`), custom `void(EAX=node, EBX=game)`, `RET`. Walks the singly linked list starting at `[node+0x0c]` (next link `[rec+0x58]`). For each record calls `FUN_0058f350(game, [rec+0x20])`, calls `FUN_00666130([game+0x1c], [rec+0x24])` when `[rec+0x24] != 0`, and frees the record via `FUN_0040b480([game+0x1c], rec, 0x006e0bc8, 0x8c, 0)`. When the list is nonempty, `node+0xc` is left pointing to the freed first record (`collision.md:5269-5272`), so the node is not an empty reusable list. Verified by `tools/emu/inactive_monster_list_clear.py --mutation-check` | not ported |
 
 ## `FUN_00541cd0` (`inactive_monster_list_clear`)
 
