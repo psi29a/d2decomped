@@ -286,8 +286,8 @@ auto World::deal(const Command& command, std::uint32_t now_ms) -> bool {
             const bool worn = !from_hand && found->location == d2d::d2s::item_location::kEquipped;
             if ((!from_hand && found->location == d2d::d2s::item_location::kBelt) || (worn && actor->held)) return true;
             const bool belt = worn && found->slot == d2d::d2s::body_location::kBelt;
-            // A sold scroll or tome leaves its count as it was (FUN_00579510 calls no FUN_0055c6e0);
-            // one sold from the hand left it at the lift (FUN_00560420).
+            // A scroll or tome sold from the grid takes its count along; one sold from the hand left it at the lift (FUN_00560420).
+            if (!from_hand && !worn) tome_apply(d2d::rules::tome_sold(item_rules, actor->tomes, *found));
             if (!from_hand) d2d::rules::wield_leaves(item_rules, actor->character.items, *found);   // FUN_00560cd0 -> FUN_0063d2b0
             if (const auto over = d2d::rules::store_sell(item_rules, actor->store, std::size_t(found - actor->character.items.begin()), actor->character.items, actor->character.stats); over > 0) {
                 loot.enter(level);
