@@ -117,7 +117,7 @@ auto Fight::merc_state_stats(d2d::rules::StatSum& sum) const -> void {
             if (const auto* skill = game_data->skills.get(state.skill))
                 for (std::size_t i = 0; i < skill->aurastat.size(); ++i)
                     if (const int id = skill->aurastat[i]; id >= 0 && id != kLife && std::size_t(id) < sum.size())
-                        sum[std::size_t(id)] += d2d::rules::eval_calc(game_data->skills, skill->aura_calc[i], merc_env(*actor), skill->id, state.level);
+                        sum[std::size_t(id)] += state_stat(*skill, state, i, merc_env(*actor));
         if (actor->merc)
             for (const auto& aura : friendly_auras(actor->merc->unit.x, actor->merc->unit.y)) {
                 std::vector<std::pair<int, int>> entries;
