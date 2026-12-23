@@ -6,7 +6,7 @@ Row of `build/gaps/functions.tsv` carrying status `cited` on 2026-12-22
 
 | Address | Name | Reading | d2d |
 |---|---|---|---|
-| `FUN_00436cf0` | `email_reg_update_button` | 75 bytes (`0x00436cf0..0x00436d3a`), no arguments. Reads text from editboxes `DAT_007799cc` and `DAT_007799d0` via `editbox_text` (`FUN_004fdd90`), measures each with `wide_length` (`FUN_00526800`), computes `(len1 > 0) | (len2 > 0)` (signed), and tail-jumps to `FUN_004f96f0(DAT_007799d4, enabled)`. Verified by `tools/emu/email_reg_update_button.py --mutation-check` | not ported |
+| `FUN_00436cf0` | `email_reg_update_button` | 75 bytes (`0x00436cf0..0x00436d3a`), no arguments. Reads text from editboxes `DAT_007799cc` and `DAT_007799d0` via `editbox_text` (`FUN_004fdd90`), measures each with `wide_length` (`FUN_00526800`), computes `(len1 > 0) \| (len2 > 0)` (signed), and tail-jumps to `FUN_004f96f0(DAT_007799d4, enabled)`. Verified by `tools/emu/email_reg_update_button.py --mutation-check` | not ported |
 
 ## `FUN_00436cf0` (`email_reg_update_button`)
 
