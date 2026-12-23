@@ -86,10 +86,10 @@ int made_quality(const Tables& tables, const std::string& code, int quality) {
     const auto type_found = tables.types.find(info->second.type);
     if (type_found == tables.types.end()) return 2;
     const auto& type = type_found->second;
-    if (type.always_magic) quality = base->second.quest ? 7 : quality >= 4 && quality <= 9 ? quality : 4;
+    if (type.always_magic) quality = base->second.quest ? 7 : quality >= 4 && quality <= 9 ? quality : 4;   // 0x62e9e0
     if (!type.can_rare && quality == 6) quality = 4;
     if (base->second.only_unique) quality = 7;
-    return type.always_normal ? 2 : quality;
+    return type.always_normal ? 2 : quality;   // 0x62ea30
 }
 
 // A stand's item's quality (FUN_00556f60, nothing asked for), the first

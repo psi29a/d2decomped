@@ -5444,3 +5444,15 @@ Its caller `FUN_0064de30` (`grid_set_footprint_bits`) takes this branch for a 1 
 
 Re-check: disassemble `0064caf0`..`0064cb2e`; oracle with
 `cd tools/emu && .venv/bin/python collision_cell_word_or.py --exe /path/to/game.exe --mutation-check`.
+
+## Plumbing d2d does its own way
+
+Nothing to port: `replaced.tsv` has a row for each.
+
+| Functions | What | In d2d |
+|---|---|---|
+| `FUN_0044bf30`, `FUN_0044da70` | reads or clears the button phase / press-taken words 0x70f234, 0x70f2bc, 0x7a0650..0x7a0670 | keeps the mouse's buttons in its own per-frame state (Mouse, apps/d2d/ui.hpp) |
+| `FUN_004dc110`, `FUN_004dc190` | unit event node add / remove / dispatch (+0x90) | a client unit's event list: d2d asks the states themselves (Fight::states) |
+| `FUN_00620b50`, `FUN_00620fa0` | a static unit's path record filled (room, x, y, screen position), its room dropped, path flag 2 read and set | holds game state in C++ containers that free themselves (no pool to allocate from or free to) |
+| `FUN_00647fb0`, `FUN_00648020`, `FUN_00648730`, `FUN_00648770`, `FUN_00648940`, `FUN_00648970`, `FUN_006489a0`, `FUN_006489b0`, `FUN_00648a40`, `FUN_00648a60`, `FUN_00648a80`, `FUN_00648a90`, `FUN_00648aa0`, `FUN_00648ab0`, `FUN_00648b30`, `FUN_00648b40`, `FUN_00648cd0`, `FUN_00648e60`, `FUN_006490a0`, `FUN_0064fc20` | path record fields read or set: precise x / y, points left, end point, room, last room, flags 1 / 2 / 0x20, step counts, reset | keeps a unit's place, path and target on the unit itself (Unit x, y, path): no path record |
+| `FUN_0064a0e0`, `FUN_0064c0c0`, `FUN_0064c160`, `FUN_0064c1b0`, `FUN_0064c260`, `FUN_0064c450` | a unit put in or taken out of its room's lists (sorted by y for the draw, changed list), its path or static record dropped, the room's collision grid freed | holds game state in C++ containers that free themselves (no pool to allocate from or free to) |

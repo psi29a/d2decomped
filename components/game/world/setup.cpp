@@ -131,7 +131,7 @@ auto World::add_player() -> Player& {
     // so the second player's portal gets town portal timing and appearance.
     for (std::size_t pair = kGamePortals + 2; players.size() > 1; pair += 2)
         if (std::ranges::none_of(players, [&](const auto& other) { return other.get() != &player && other->portal_pair == pair; })) {
-            player.portal_pair = pair;
+            player.portal_pair = pair;   // 0x5353b0
             if (portal.size() < pair + 2) portal.resize(pair + 2);
             break;
         }
@@ -565,6 +565,7 @@ auto World::new_game() -> void {
         den_left = -1;
         den_log_in = 0;
         stones_portal_in = 0;
+        tristram_due = {};
         actor->voice_found.reset();               // FUN_004ca280: a new game's find lines
         actor->voice_checked = 0;
         operated.clear();
@@ -624,7 +625,7 @@ auto World::spawn_merc(bool from_save) -> void {
     }
 
 auto World::swap_npcs(const Level* from) -> void {
-        if (from && from != level)                           // each player's level change (event 3): the party moved too (bring_party)
+        if (from && from != level)                           // each player's level change (event 3): the party moved too (bring_party); 0x543b90
             each_player([&](Player&) { act1_enter(*from, *level); act2_enter(*from, *level); act3_enter(*from, *level); act4_enter(*from, *level); act5_enter(*from, *level); });
         swap_npc_states(from);
     }

@@ -178,7 +178,7 @@ void render_world(std::vector<std::uint8_t>& framebuffer,
     auto blit_cell = [&](int cell_x, int cell_y, const d2d::dt1::Tile& tile, int layer, const void* source, int alpha = 255, bool in_front = false) -> bool {
         const auto [iso_x, iso_y] = iso(cell_x, cell_y);
         const int tile_height = std::abs(tile.height);
-        const int screen_x = iso_x - kIsoW / 2;         // block x counts from the cell's left corner, whatever the tile's width
+        const int screen_x = iso_x - kIsoW / 2;         // block x counts from the cell's left corner, whatever the tile's width; 0x5132c0
         // Walls: one origin for upper and lower walls (16..19: the Arcane
         // Sanctuary's walkway sides, Act 5's cliffs), wall_screen_y. Every
         // upper wall of LvlTypes' DT1s (4,454) has y_shift = |height| - 32,
@@ -187,7 +187,7 @@ void render_world(std::vector<std::uint8_t>& framebuffer,
         const bool drawn = layer == 1 ? floor_drawn(screen_x, screen_y) : layer == 0 && wall_drawn(screen_x, screen_y, tile);
         if (drawn) g_drawn.cells.push_back({ cell_x, cell_y, source });
         if (layer == 1) { floors.push_back({ &tile, screen_x, screen_y, cell_x, cell_y }); return drawn; }   // drawn after the sweep, below
-        if (layer == 2) blit_dt1_shadow(framebuffer, tile, pal, screen_x, screen_y);
+        if (layer == 2) blit_dt1_shadow(framebuffer, tile, pal, screen_x, screen_y);   // 0x512f90
         else if (light && layer == 0) blit_dt1_wall_lit(framebuffer, tile, *light, screen_x, screen_y, cell_x, cell_y, in_front, alpha);
         else if (light) blit_dt1_tile_lit(framebuffer, tile, *light, screen_x, screen_y, cell_x, cell_y, alpha);
         else blit_dt1_tile(framebuffer, tile, pal, screen_x, screen_y, alpha);
@@ -575,11 +575,12 @@ void render_world(std::vector<std::uint8_t>& framebuffer,
             // A state's colour shift wins over the unit's own colour
             // (a monster's palshift / RandTransforms, an item's colormap).
             const auto* umap = unit.shift ? unit.shift : unit.cmap;
+            // 0x6072f0, 0x607480: the rows through both maps, whole and clipped.
             const auto spal = umap ? Scene::mapped(lpal, umap) : d2d::palette::Palette{};
             const auto& upal = umap ? spal : lpal;
             // Its overlays: PreDraw ones behind it, the rest in front
             // (FUN_00470390: AnimRate x 16 / 256 frames a tick).
-            auto draw_overs = [&](bool pre) {
+            auto draw_overs = [&](bool pre) {   // 0x46e300
                 for (const auto& overlay : unit.overs) {
                     if (overlay.overlay->predraw != pre) continue;
                     const auto* spr = scene.overlay_sprite(*overlay.overlay);
@@ -629,6 +630,7 @@ void render_world(std::vector<std::uint8_t>& framebuffer,
                 // Lit as any unit, Trans or not: FUN_004df510 hands FUN_004dc7b0 the unit's light (FUN_00475aa0), and the cel
                 // draw (0x511fb0) takes its light table [light >> 3] under the draw mode's blend (FUN_00471ec0: Trans 1 / 2 ->
                 // draw mode 3 / 4).
+                // 0x512410.
                 if (blit_dcc_frame(framebuffer, spr.frame(d2d::game::missile_direction(unit.dir, int(dirs)), std::uint8_t(frame)), upal, anchor_x, anchor_y, unit.missile->trans))
                     Scene::note_drawn("missiles", unit.missile->cel_file);
                 continue;
@@ -736,7 +738,7 @@ void render_world(std::vector<std::uint8_t>& framebuffer,
     }
 }
 
-bool blit_dcc_frame(std::vector<std::uint8_t>& framebuffer,
+bool blit_dcc_frame(std::vector<std::uint8_t>& framebuffer,   // 0x608540: picks the rows by map, blend and clip
                     const d2d::dcc::Frame& frame,
                     const d2d::palette::Palette& pal,
                     int anchor_x, int anchor_y, int trans) {
@@ -761,6 +763,7 @@ bool blit_dcc_frame(std::vector<std::uint8_t>& framebuffer,
                 // +0x13500 / +0x3500); 6 weighted by the colour's greatest channel (+0x5b500).
                 using d2d::palette::Blend;
                 constexpr Blend kModes[]{ Blend::kAdditive, Blend::kMultiply, Blend::kAlpha25, Blend::kAlpha50, Blend::kAlpha75, Blend::kMaxComponent };
+                // 0x606e40, 0x607060, 0x607970, 0x607b90: the blending rows, whole and clipped.
                 const auto mixed = d2d::palette::blend(kModes[trans - 1], under, colour);
                 pixel[0] = mixed.r; pixel[1] = mixed.g; pixel[2] = mixed.b;
             }

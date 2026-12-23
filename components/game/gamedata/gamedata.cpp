@@ -158,6 +158,7 @@ CofAnim player_cof(const d2d::mpq::Stack& mpqs, const std::vector<d2d::compcode:
                    const std::array<std::uint8_t, 32>& gfx, std::string_view unit_class) {
     const char* class_code = kCharCode[cls];
     const std::string weapon_class(!unit_class.empty() ? unit_class : comp.empty() ? std::string_view{} : d2d::compcode::weapon_class(cls, comp, gfx[5], gfx[6], gfx[7]));
+    // 0x5034b0: the path for all.
     auto path = [&](std::string_view weapon) { return std::format(R"(data\global\CHARS\{}\COF\{}{}{}.cof)", class_code, class_code, kModeCode[mode], weapon); };
     if (auto cof = open_cof(mpqs, path(weapon_class.empty() ? "hth" : weapon_class)); cof.ok) return cof;
     return open_cof(mpqs, path("hth"));
@@ -686,6 +687,7 @@ std::optional<NearHolder> near_room_holder(const GameData& game_data, const Leve
 // its near list (FUN_00463740), and that room's level not a town
 // (FUN_0061ab00: FUN_006426a0 on its level id, levels 1, 40, 75, 103, 109)
 // unless the row's InTown (+5 bit 0). A refusal fails the start.
+// 0x4c8350
 bool leap_point_open(const GameData& game_data, const Level& level, float from_x, float from_y, int to_x, int to_y, bool skill_in_town,
                      const Spawning* spawning) {
     const int from = room_holding(room_rects(level), level, from_x, from_y);
@@ -2478,8 +2480,8 @@ std::unique_ptr<Level> build_level(const GameData& game_data, GameData::LevelBui
         auto text = [&](const std::string& column) { return builder.levels.get(row_index, column); };
         level->layer = num(text("Layer"));   // the LevelDefs row's +8 (FUN_0061e470), as the automap reads it
         level->light = level_light(text("Intensity"), text("Red"), text("Green"), text("Blue"));
-        level->rain = text("Rain") == "1";
-        level->mud = text("Mud") == "1";
+        level->rain = text("Rain") == "1";   // 0x61dba0
+        level->mud = text("Mud") == "1";   // 0x61dc20
         level->teleport = d2d::drlg::to_int(text("Teleport"), 1);
         level->critters = level_critters(game_data.monsters, text);
         for (std::size_t env_row = 0; env_row < builder.sound_env.size(); ++env_row)
@@ -2742,7 +2744,7 @@ std::uint8_t missile_direction(int dir64, int dirs) {
 // death (DT) and dead (DD) are hth unless MonStats2 compositeDeath
 // (FUN_004638a0 bit 0x10, the MonStats2 loader names it at 0x658197); other modes BaseW.
 std::string_view cof_weapon_class(const Npc& npc, std::string_view mode) {
-    if (npc.root == "monsters" && !npc.composite_death && (mode == "DT" || mode == "DD")) return "hth";
+    if (npc.root == "monsters" && !npc.composite_death && (mode == "DT" || mode == "DD")) return "hth";   // 0x46f490
     return npc.base_w;
 }
 

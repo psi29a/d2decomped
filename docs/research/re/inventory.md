@@ -160,3 +160,12 @@ calls (stack and register arguments) compared:
   else the item leaves its inventory (`FUN_0063aaf0`), joins this one's list
   (`FUN_0063af20`), gets item data `+0x68` = 0 and `+0x69` = 1 and the count
   `+0x28` goes up by one.
+
+## Plumbing d2d does its own way
+
+Nothing to port: `replaced.tsv` has a row for each.
+
+| Functions | What | In d2d |
+|---|---|---|
+| `FUN_00566e20` | any item on page 3, the Cube | keeps an inventory's items in a vector, each with its location, page, column and row (d2s::Item): no item links, grid cells or inventory record |
+| `FUN_0063a7e0`, `FUN_0063a910`, `FUN_0063abd0` | Inventory.cpp: link and unlink an item in the inventory's and a grid's lists, fill or clear its cells, make, empty and free the record; the placement rules (FUN_0063b950, 0063afd0's checks) are ported | keeps an inventory's items in a vector, each with its location, page, column and row (d2s::Item): no item links, grid cells or inventory record |

@@ -162,6 +162,7 @@ struct Scene : GameData {
         return colour < 0 || colour >= 21 ? nullptr : colormaps[std::size_t(transform)].data() + colour * 256;
     }
     // pal through a colormap (null: pal itself): game.exe's map rows write map[src] (FUN_00607680, clipped FUN_006077c0).
+    // 0x607e20, 0x607f60: as FUN_00607680, whole and clipped.
     [[nodiscard]] static d2d::palette::Palette mapped(const d2d::palette::Palette& base, const std::uint8_t* map) {
         if (!map) return base;
         std::array<d2d::palette::Rgba, 256> entries;

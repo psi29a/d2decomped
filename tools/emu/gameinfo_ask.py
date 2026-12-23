@@ -16,8 +16,8 @@ buffer FUN_00442dd0 filled, and EDX = that id (the sender keeps the low word
 as DAT_00798f8c, the request id the 0x05/0x06 replies compare against), then
 stores the id's low word at DAT_0077bbe0 — the word the chat loop's state-3
 block switches on to show a game's details (FUN_00442eb0) — and clears
-DAT_0070ebd8 to -1, so the ask goes out once. EAX keeps whatever the sender
-answered on both paths.
+DAT_0070ebd8 to -1, so the ask goes out once. The ask path leaves the sender's
+answer in EAX with the id's low word over its own; the idle path leaves EAX alone.
 
 The only caller is the chat loop FUN_00441500 at 0x4418e3: the timer at
 DAT_0077bdb8 fires once its 0x3e8 ms are up, which sets the work flag and
@@ -90,8 +90,8 @@ def model(case, claim=None):
     """What the call leaves behind: (sender calls, DAT_0077bbe0, DAT_0070ebd8, EAX).
 
     Computed from the case alone, independent of what the run recorded. EAX is the
-    incoming one on the idle path and the sender's answer on the ask path; the tail
-    writes memory only and loads no register.
+    incoming one on the idle path; on the ask path the sender's answer, its low word
+    replaced by the id's (the tail's MOV AX).
     """
     idle = case.queued == IDLE
     if claim == "idle_test_inverted":

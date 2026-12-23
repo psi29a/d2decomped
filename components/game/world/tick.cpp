@@ -476,7 +476,9 @@ auto World::tick(std::span<const Order> orders, std::uint32_t now_ms, std::uint3
             for (const auto slot : slots) { ticked[slot] = true; fight.heroes.push_back(everyone[slot].get()); players.push_back(std::move(everyone[slot])); }
             elsewhere.clear();
             for (const auto& other : everyone) if (other) elsewhere.push_back(other.get());
-            fight.players_elsewhere = int(elsewhere.size());   // game_players: the whole game's, not this level's
+            fight.players_elsewhere = int(std::ranges::count_if(elsewhere, [](const Player* other) {   // game_players: the whole game's, not this level's
+                return other->character.stats.values[d2d::d2s::kLife] > 0;
+            }));
             swap_to(turn);
             if (turn == lead_level) fight.kills.insert(fight.kills.begin(), between.begin(), between.end());
             act_as(*players.front());
@@ -507,7 +509,7 @@ auto World::tick(std::span<const Order> orders, std::uint32_t now_ms, std::uint3
 // players (player-frontier.md, FUN_00566b30).
 auto World::hand_out_announced() -> void {
         if (announced.empty()) return;
-        for (auto& player : players)
+        for (auto& player : players)   // 0x54aa40
             for (const auto& message : announced) {
                 if (message.speaker >= 0 && message.speaker != player->id) {
                     const Player* speaker = player_by_id(message.speaker);
@@ -715,7 +717,7 @@ auto World::tick_level(std::span<const Order> orders, std::uint32_t now_ms, std:
                 if (actor->pmode == kModeDT) {
                     death_penalty(now_ms);
                     actor->interact_npc = -1;
-                    actor->character.header.status |= 0x08;   // the save's died bit (FUN_00580ec0: FUN_00538650 with 8 at 00580f7c)
+                    actor->character.header.status |= 0x08;   // the save's died bit (FUN_00580ec0: FUN_00538650 with 8 at 00580f7c); 0x44b860
                     // The slain message (FUN_00580ec0 -> FUN_0054d8a0) goes out only with a killer, named as
                     // the client's FUN_0049eb10 shows it: a monster's MonStats NameStr or its SuperUnique's
                     // name, an object's Objects.txt Name ("an Exploding Barrel", 0xc98, for object 0xb).
@@ -850,7 +852,7 @@ auto World::tick_level(std::span<const Order> orders, std::uint32_t now_ms, std:
                                 if (!(gated && std::ranges::contains(actor->greeted, npc.hc_idx))) {
                                     if (gated) actor->greeted.push_back(npc.hc_idx);
                                     cues.cue_on(unit_key(kSoundOnMonster, -1 - actor->interact_npc), greet_sound(npc, kind), now_ms, actor->player.x, actor->player.y);
-                                    if (kind == 2) d2d::rules::NpcReturns::heard(congrats(), npc.hc_idx);
+                                    if (kind == 2) d2d::rules::NpcReturns::heard(congrats(), npc.hc_idx);   // 0x54c690
                                 }
                             }
                             actor->events.push_back(ev::OpenUI{ ev::OpenUI::talk, actor->interact_npc, std::move(lines) });
@@ -858,7 +860,7 @@ auto World::tick_level(std::span<const Order> orders, std::uint32_t now_ms, std:
                     }
                     actor->player.walking = false; actor->interact_npc = -1;
                 } else if (state.hidden || (!busy && !actor->player.walking && from_x == to_x && from_y == to_y)) {
-                    actor->interact_npc = -1;                         // the target's gone (FUN_00481600, LAB_00481697), or it's here and out of reach
+                    actor->interact_npc = -1;                         // the target's gone (FUN_00481600, LAB_00481697), or it's here and out of reach; 0x4815a0
                     if (state.hidden) { actor->player.walking = false; actor->player.path.clear(); }
                 } else {
                     actor->target_x = npc_x; actor->target_y = npc_y;              // follow a walking NPC

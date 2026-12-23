@@ -246,3 +246,11 @@ closed Smacker (`+4`, before the call) succeeds; the check does not guard that
 read, and whether it faults on freed memory is not traced. Not run: whether a frame number
 reaches the frame count under this check, and whether the palette flag is
 set by then, is not read from the Smacker library.
+
+## Plumbing d2d does its own way
+
+Nothing to port: `replaced.tsv` has a row for each.
+
+| Functions | What | In d2d |
+|---|---|---|
+| `FUN_006c8000`, `FUN_006c8020`, `FUN_006c82d0`, `FUN_006c8380`, `FUN_006c84b0`, `FUN_006c85a0`, `FUN_006c86a0`, `FUN_006c8750`, `FUN_006c87e0`, `FUN_006c8910`, `FUN_006c8970`, `FUN_006c8a50`, `FUN_006c8a60`, `FUN_006c8c00`, `FUN_006c8da0`, `FUN_006c8f70`, `FUN_006c9030`, `FUN_006c90e0`, `FUN_006c91d0`, `FUN_006c9290`, `FUN_006c94b0` | GDI driver internal, reached only through the GDI table 0x74c4a8 or its own helpers (driver 1, software); writes the 8-bit DIB DAT_007c9154 | draws through its own renderer (docs/design/rendering.md) |

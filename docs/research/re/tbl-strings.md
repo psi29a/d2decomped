@@ -367,3 +367,11 @@ each be below `end`, or it halts at `0xe0` and `0xe1` respectively. It returns
 the buffer after the loop. It does not check that those offsets point to
 terminated strings or validate the key/value contents. The oracle uses a
 synthetic one-node table and checks the valid path plus the three fatal lines.
+
+## Plumbing d2d does its own way
+
+Nothing to port: `replaced.tsv` has a row for each.
+
+| Functions | What | In d2d |
+|---|---|---|
+| `FUN_005249e0` | the .tbl hash nodes walked by the key's hash | looks a key up in its own map (components/tbl/tbl.hpp) |

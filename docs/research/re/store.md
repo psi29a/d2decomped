@@ -629,3 +629,15 @@ else rare.
     (`FUN_00560200`), so a fill doesn't spill there. Gold running out
     after one answers 12 (0x8d4).
   d2d: `rules::store_buy`'s `fill`, `cmd::Buy::fill`.
+
+## Plumbing d2d does its own way
+
+Nothing to port: `replaced.tsv` has a row for each.
+
+| Functions | What | In d2d |
+|---|---|---|
+| `FUN_00486ae0` | the x of the inventory's hint line: panel + 0x110, or + 0x113 classic | lays the text out from its panel's left edge (panels.cpp draw_inventory) |
+| `FUN_00487ea0` | fills one of the four 20-byte button records: string 0xd07 Buy / 0xd08 Sell, mode, frame, or empties it | works the four store buttons out from the vendor as it draws (store_button_frames) |
+| `FUN_00489920` | in the gold button: PX+0x49..0x96, y H+PY-0x1c7..-0x1b6, classic -0x103..-0xf2 | opens the gold box from its own button test (update.cpp:112) |
+| `FUN_00535f10`, `FUN_00536b20` | finds a vendor record by hcIdx, or reads / empties one of its lists | keeps the vendors' stock, gamble lists and talkers in maps by NPC (World::stocks, kept_gambles, npc_talkers): no vendor records |
+| `FUN_00535f30`, `FUN_00536850` | puts a node on the record's queue (+0x14); only FUN_005367b0 / FUN_005368f0 act on it, both orphans, and FUN_00536580 frees it | keeps the vendors' stock, gamble lists and talkers in maps by NPC (World::stocks, kept_gambles, npc_talkers): no vendor records |

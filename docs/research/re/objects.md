@@ -1109,3 +1109,11 @@ does; `tools/emu/<name>.py` is the oracle.
 | 10 | `FUN_004bdb00` | `clientfn_rearm_3s` | the same body as ClientFn 7 with `time + 0xbb8` and `[0x9c4, 0x1d4c)` | `clientfn_rearm_3s.py` |
 | 13 | `FUN_004bdc10` | `clientfn_release_object` | five gates (a busy state, a null client player, the two `0x4b32d0(0x27, 0/4)` handles, and a `0x6416d0` distance of 0x19 or more), then the player's `+0x2c` freed, `0x481030(0x13, player, 2, handle, 0)` and the pair with 2 | `clientfn_release_object.py` |
 | 16 | `FUN_004bde00` | `clientfn_compare_advance` | in state 1 only, `+0x44` equal to the record's `+0x12a` shifted into the high byte moves the object to state 2, clears `+0x44` and calls the pair (0, then the mode call) | `clientfn_compare_advance.py` |
+
+## Plumbing d2d does its own way
+
+Nothing to port: `replaced.tsv` has a row for each.
+
+| Functions | What | In d2d |
+|---|---|---|
+| `FUN_004bd650` | object command 3 / 0x15 -> the shrine row's function and sound from 0x6da8c0 | calls the effect where the object is operated (World::operate): no {fnA, fnB, overlay, overlay, sound} table |

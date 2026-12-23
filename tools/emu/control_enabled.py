@@ -12,11 +12,11 @@ plain `RET` (45 bytes, 0x4f9710..0x4f973c; frontend-mainmenus.md "A control's
 +8 bit 0"): ECX the control. A null control takes the abort trio of
 runtime-support.md "The internal-error path" — `FUN_00408090` with the source
 line 0x33f pushed, `FUN_00408a60` with that result and the empty string at
-0x6cc837, `ADD ESP,0xc`, then `FUN_00681e09(-1)` — and EAX comes back whatever
-the exit hook answers. Past that it reads the dword at `[ECX+8]`, ANDs it with
+0x6cc837, `ADD ESP,0xc`, then `FUN_00681e09(-1)` — and does not come back.
+Past that it reads the dword at `[ECX+8]`, ANDs it with
 the mask table at 0x6ce268 (the dwords 1, 2, 4, 8, 0x10, 0x20, 0x40, 0x80, so
-bit 0 of the control's flags) and returns it. The answer is therefore the flag
-word itself when bit 0 is set and 0 when it is not.
+bit 0 of the control's flags) and returns it. The answer is therefore
+`flags & 1`: 1 when bit 0 is set, whatever the other bits, else 0.
 
 Seven callers ask a control with it (XrefsTo, measured 2026-12-19): the four
 account handlers `FUN_004361b0`, `FUN_004369f0`, `FUN_00437730` and
@@ -25,8 +25,8 @@ account handlers `FUN_004361b0`, `FUN_004369f0`, `FUN_00437730` and
 panel's create button, create_game_activate.md).
 
 The oracle hooks the three abort callees and builds a control block per case.
-Observables: the three call records of the abort arm, EAX on both arms, ESP
-after the return and the control block left untouched. The mutants invert the
+Observables: the three call records of the abort arm, EAX and ESP after a
+non-null control's return, and the control block left untouched. The mutants invert the
 null test, read the wrong field offset, mask with a neighbour of the table,
 return the flag word unmasked, skip the abort and return the raw field, or
 hand the diagnostic the wrong string. Checks game.exe only: d2d has no

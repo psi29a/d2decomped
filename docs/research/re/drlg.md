@@ -1521,8 +1521,9 @@ hooked to check wrapper forwarding; no d2d parity claim is made.
   calls it when changing rooms and when refreshing object positions. A null
   room1 asserts.
 - `FUN_0061dba0`, `FUN_0061dc20`, and `FUN_0061dbe0` respectively read the
-  `Animate`, `KillEdge`, and `FillBlanks` bytes at offsets `+5`, `+6`, and `+7`
-  of a LvlPrest row. The rows are `0x220` bytes at
+  Rain, Mud and NoPer bytes at offsets `+5`, `+6`, and `+7` of a Levels.txt
+  row (all 137 rows of `levels.bin` equal the columns; their old names here
+  called it LvlPrest's Animate, KillEdge and FillBlanks). The rows are `0x220` bytes at
   `[0x744304]->+0xc58`, with count at `+0xc5c`. Ids outside the signed range
   `1..count-1` produce `id & 0xffffff00`. A valid id returns
   `((id * 0x220) & 0xffffff00) | row_byte`: the original `MOV AL` leaves the
@@ -1530,7 +1531,7 @@ hooked to check wrapper forwarding; no d2d parity claim is made.
   `tools/emu/lvlprest_animate.py` runs the stock getter on synthetic rows with
   one extra row past the count, so an off-by-one bound or a dropped signed
   check claims a byte where the real code returns `AL = 0`; its five planted
-  defects are each caught by one fixed case. Its FillBlanks sibling
+  defects are each caught by one fixed case. Its NoPer sibling
   `FUN_0061dbe0` is oracled by tools/emu/lvlprest_fill_blanks.py
   (lvlprest-fill-blanks.md, added 2026-12-17): same range rules, the byte at
   +7, and the same five defect shapes.
@@ -2703,3 +2704,13 @@ only; game.exe's FUN_0064d910 also counts the units standing there.
 Path types 0 and 16 (FUN_0067ad00, with FUN_0067aaa0, FUN_0067a740,
 FUN_0067a690, FUN_0067a9f0 and FUN_0067a4a0) have no d2d counterpart and
 weren't compared here.
+
+## Plumbing d2d does its own way
+
+Nothing to port: `replaced.tsv` has a row for each.
+
+| Functions | What | In d2d |
+|---|---|---|
+| `FUN_0053afb0` | builds an act's map the first time a player needs it, from the game's seed and the act's town | keeps its levels, rooms, grids and DS1s in vectors for the game's life: nothing to allocate, free or rebuild |
+| `FUN_0061b530`, `FUN_0061b640`, `FUN_0061b690` | a room's four load stages counted by who needs it (client near, in sight; table 0x744384 up, 0x744394 down); d2d lays a level's rooms once and keeps them. What the server's rooms do as they come up is ported apart (rooms_up) | keeps its levels, rooms, grids and DS1s in vectors for the game's life: nothing to allocate, free or rebuild |
+| `FUN_0061b7b0` | one field of an act or room record read (null asserts): act +0x5c, +0x0c, +0x10, +0x08, room +0x18, tile grid sizes; d2d reads the Level / room struct member | keeps its levels, rooms, grids and DS1s in vectors for the game's life: nothing to allocate, free or rebuild |

@@ -91,11 +91,11 @@ CursorClick item_cursor_command(const Scene& scene, const std::vector<d2d::d2s::
         }
     // Belt boxes: row 1 on the HUD strip, the rest with the popup open.
     const auto& belt = scene.layouts().belts[std::size_t(belt_index(scene, items))];
-    for (int box = 0; box < belt.boxes && box < int(belt.box.size()); ++box) {
+    for (int box = 0; box < belt.boxes && box < int(belt.box.size()); ++box) {   // 0x4987e0
         if (box > 3 && !open.belt_popup) break;
         const auto& rect = belt.box[std::size_t(box)];
         if (rect[1] <= rect[0] || mouse_x < rect[0] || mouse_x > rect[1] || mouse_y < rect[2] || mouse_y > rect[3]) continue;
-        if (held) return { true, cmd::ToBelt{ box } };
+        if (held) return { true, cmd::ToBelt{ box } };   // 0x498870
         for (const auto& item : items)
             if (item.location == d2d::d2s::item_location::kBelt && item.column == box) return { true, cmd::ToCursor{ item.id } };
         return {};                                         // empty box: the strip toggles the popup

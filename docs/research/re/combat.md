@@ -1396,3 +1396,11 @@ Re-check: `python3 tools/ghidra/fn.py 00553980`.
 
 Oracle: `tools/emu/hurricane_pulse.py` (`PASS 15/15`, `MUTATION PASS 5/5`, frozen into `tests/hurricane_pulse_cases.inc`).
 d2d: `Fight::buff_tick` (`components/game/fight/states.cpp`), verified by `tests/game/test_hurricane_pulse.cpp`.
+
+## Plumbing d2d does its own way
+
+Nothing to port: `replaced.tsv` has a row for each.
+
+| Functions | What | In d2d |
+|---|---|---|
+| `FUN_004af6a0`, `FUN_004afbc0` | rows {walk?, stat, kind} by mode, 3 tables 0x725220 / 0x7252e0 / 0x725328; end-of-mode: stand again unless the class keeps its mode | its monsters have one mode, the World's (Monster::set_mode): no client table of what each mode does |
