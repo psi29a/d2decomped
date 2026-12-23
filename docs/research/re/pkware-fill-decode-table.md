@@ -12,7 +12,7 @@ Row of `build/gaps/functions.tsv` carrying status `cited` on 2026-12-22
 
 | Range | Instructions | Meaning |
 |---|---|---|
-| `0x006b06f0..0x006b06fa` | `ebx = count - 1; js ret` | guard negative `count - 1` (all non-positive counts except `INT_MIN` wrap) |
+| `0x006b06f0..0x006b06fa` | `ebx = count - 1; js ret` | guard negative `count - 1` (non-positive count except the `INT_MIN` wrap) |
 | `0x006b06fb..0x006b0729` | outer `ebx` down to `0`; inner `out[idx] = bl; idx += 1 << len[ebx]` while `< 0x100` | populate 256-entry lookup table in reverse symbol order |
 
 ## Verification
