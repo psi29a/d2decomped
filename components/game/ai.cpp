@@ -16,6 +16,7 @@
 #include <combat.hpp>
 #include <d2s_items.hpp>
 #include <item_gen.hpp>
+#include <leap.hpp>
 #include <leap_wait.hpp>
 #include <level_ids.hpp>
 #include <melee_reach.hpp>
@@ -834,6 +835,24 @@ std::optional<std::pair<int, int>> free_spot_near(const Level& level, const Crow
         const float cell_x = (float(at_x) + 0.5f) / 5, cell_y = (float(at_y) + 0.5f) / 5;
         return !level.unit_blocked(cell_x, cell_y, probe) && !crowd.at(cell_x, cell_y, probe, self);
     });
+}
+
+std::optional<std::pair<int, int>> leap_attack_spot(const Level& level, const Crowd& crowd, const UnitState& unit, int target_x, int target_y) {
+    const auto centre = [](int subtile) { return (float(subtile) + 0.5f) / 5; };
+    const int x = unit.x.subtile(), y = unit.y.subtile();
+    return d2d::rules::leap_attack_landing(x, y, target_x, target_y,
+        [&](int at_x, int at_y) { return level.unit_blocked(centre(at_x), centre(at_y), unit.shape) || crowd.at(centre(at_x), centre(at_y), &unit); },
+        [&](int at_x, int at_y) { return free_spot_near(level, crowd, &unit, at_x, at_y, unit.shape.size, 0x1c09); },
+        [&](int at_x, int at_y) {
+            return !d2d::rules::sight_blocked(x, y, 0, at_x, at_y, 0, [&](int wall_x, int wall_y) { return level.blocked(centre(wall_x), centre(wall_y), 0x804); });
+        });
+}
+
+UnitState landing_stamp(float x, float y, std::uint16_t mask) {
+    UnitState stamp;
+    stamp.x = x; stamp.y = y;
+    stamp.shape = UnitShape{ 1, 1, mask };   // its centre subtile alone (pattern 1's point)
+    return stamp;
 }
 
 // A monster move's path to subtile (to_x, to_y) (FUN_00649970) by its
@@ -2028,6 +2047,8 @@ bool think(const GameData& game_data, const Level& level, Monster& monster, std:
                 if (seq) monster.mode_until = now_ms + std::uint32_t(seq->size()) * sequence_step_ms(anim_rate_pct(game_data, monster, "SQ"));
                 monster.skill_x = lay_x; monster.skill_y = lay_y;
                 monster.nesting = true;
+                // FUN_005cbd10 stamps it (pattern 1, bits 0x100) till the young is out (FUN_005cbe00).
+                monster.landing_mark = landing_stamp((float(lay_x) + 0.5f) / 5, (float(lay_y) + 0.5f) / 5, unit.shape.mask);
                 return true;
             }
             if (act.n == 0) { set_mode(game_data, monster, "S1", now_ms); return true; }   // FUN_005de440: mode 8 where she stands
@@ -2181,15 +2202,7 @@ bool think(const GameData& game_data, const Level& level, Monster& monster, std:
                 landing = free_spot_near(level, crowd, &unit, 2 * target_x - x, 2 * target_y - y, unit.shape.size, 0x3c01);
                 if (!landing) { ctx.idle(0); return true; }
             } else if (leap && leap->srvstfunc == d2d::rules::ServerStartFunction::kLeapAttack && seq) {
-                if (const int span = d2d::rules::ai_distance(target_x - x, target_y - y); span != 0) {
-                    std::pair spot{ (target_x - x) * 2 / span + target_x, (target_y - y) * 2 / span + target_y };
-                    const float spot_cx = (float(spot.first) + 0.5f) / 5, spot_cy = (float(spot.second) + 0.5f) / 5;
-                    landing = spot;
-                    if (level.unit_blocked(spot_cx, spot_cy, unit.shape) || crowd.at(spot_cx, spot_cy, &unit))
-                        landing = free_spot_near(level, crowd, &unit, target_x, target_y, unit.shape.size, 0x1c09);
-                    const auto wall804 = [&](int at_x, int at_y) { return level.blocked((float(at_x) + 0.5f) / 5, (float(at_y) + 0.5f) / 5, 0x804); };
-                    if (landing && (d2d::rules::sight_blocked(x, y, 0, landing->first, landing->second, 0, wall804) || in_town(&level))) landing.reset();
-                }
+                if (!in_town(&level)) landing = leap_attack_spot(level, crowd, unit, target_x, target_y);
                 if (!landing) {
                     if (input.in_melee) { ctx.use("A1", -1); return true; }
                     ctx.idle(0);
@@ -2231,9 +2244,7 @@ bool think(const GameData& game_data, const Level& level, Monster& monster, std:
                 monster.leap_takeoff = 0; monster.leap_until = 0;
                 monster.leap_from_x = unit.x; monster.leap_from_y = unit.y;
                 monster.leap_to_x = (float(landing->first) + 0.5f) / 5; monster.leap_to_y = (float(landing->second) + 0.5f) / 5;
-                monster.landing_mark = {};
-                monster.landing_mark.x = monster.leap_to_x; monster.landing_mark.y = monster.leap_to_y;
-                monster.landing_mark.shape = UnitShape{ 1, 1, unit.shape.mask };   // its centre subtile alone (pattern 1's point)
+                monster.landing_mark = landing_stamp(monster.leap_to_x, monster.leap_to_y, unit.shape.mask);
                 monster.leap_pace = leap_cells_per_frame(type_info.run);
             }
             // The do (77 Leap, 78 Leap Attack) runs on the sequence's event-1 rows: the first the takeoff (FUN_005d9f70),

@@ -436,9 +436,11 @@ auto Fight::crowd(Crowd& crowd_out) -> void {
             if (monster.targetable() && std::abs(monster.unit.x - actor->player.x) < 12 && std::abs(monster.unit.y - actor->player.y) < 12) {
                 crowd_out.units.push_back(&monster.unit);
                 crowd_out.held.emplace_back(&monster.landing_mark, &monster.leaping);   // its landing while it leaps (FUN_005d9d50), one taken this frame too
+                crowd_out.held.emplace_back(&monster.landing_mark, &monster.nesting);
             }
         for (auto& pet : actor->pets)                                 // pets stand in the way too (Bone Wall)
             if (pet.monster.alive() && pet.where == level) crowd_out.units.push_back(&pet.monster.unit);
+        for (auto* hero : heroes) crowd_out.held.emplace_back(&hero->landing_mark, &hero->landing_held);
     }
 
 // The same about (x, y): the monsters within 12 of it and every hero's pets on the level (FUN_0064d870's
@@ -448,10 +450,13 @@ auto Fight::crowd_around(Crowd& crowd_out, float x, float y) -> void {
             if (monster.targetable() && std::abs(monster.unit.x - x) < 12 && std::abs(monster.unit.y - y) < 12) {
                 crowd_out.units.push_back(&monster.unit);
                 crowd_out.held.emplace_back(&monster.landing_mark, &monster.leaping);   // its landing while it leaps (FUN_005d9d50), one taken this frame too
+                crowd_out.held.emplace_back(&monster.landing_mark, &monster.nesting);
             }
-        for (auto* hero : heroes)
+        for (auto* hero : heroes) {
+            crowd_out.held.emplace_back(&hero->landing_mark, &hero->landing_held);
             for (auto& pet : hero->pets)
                 if (pet.monster.alive() && pet.where == level) crowd_out.units.push_back(&pet.monster.unit);
+        }
     }
 
 auto Fight::player_foe(std::uint32_t now_ms) -> Foe {
@@ -1208,6 +1213,7 @@ auto Fight::cancel_swing() -> void {
         actor->seq = {};
         actor->seq_loop = false;
         actor->smove = {};
+        actor->landing_held = false;
         actor->charge_next_do = 0;
         actor->item_charge = {};
     }
@@ -1460,6 +1466,7 @@ auto Fight::hurt_side(std::span<Foe> side, std::uint32_t now_ms) -> void {
                 }
                 if (actor->character.character_class == 4) cues.cue_on(unit_key(kSoundOnPlayer, actor->id), "barbarian_leap_land", now_ms, actor->player.x, actor->player.y);
                 actor->leap.reset();
+                actor->landing_held = false;
                 actor->player.jump = {};                                   // down (FUN_004c8970 puts its height at 0)
             }
         }

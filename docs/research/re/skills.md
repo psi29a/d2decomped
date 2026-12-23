@@ -652,7 +652,11 @@ flag 0x2000, set by what isn't traced.
   target within **5** (round by id): toht, ResultFlags, ED calc1, the
   element. It ends at the point.
 - **Leap Attack**, start 41 (FUN_005da540): the leap's path to the target
-  (FUN_00645ca0 finds the landing spot), flags 0x1080. Do 78 (FUN_005da7e0)
+  (FUN_00645ca0 finds the landing spot, held with bits 0x80 till it lands),
+  flags 0x1080; no spot is FUN_0056e230's plain attack in reach (paid all
+  the same: FUN_0056f640 pays any start that returned nonzero), else the
+  start fails. The client's twins FUN_004c8890, FUN_004c8d90 and (Leap)
+  FUN_004c83c0 ask the same first. Do 78 (FUN_005da7e0)
   per event, by flags: take off (0x100: FUN_005da120 / 005da490), land,
   strike (0x200: FUN_005da660: toht, **knockback** (flags | 8), flags 0x20,
   ED calc1 (ln34 + Leap's level × par8), the element; a stun on the target

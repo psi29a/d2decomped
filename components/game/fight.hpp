@@ -180,6 +180,8 @@ struct Fight {
         // Leap in flight (do 77): from, to, its start and landing, its skill and level.
         struct Leap { float from_x = 0, from_y = 0, to_x = 0, to_y = 0; std::uint32_t start = 0, lands = 0; int skill = -1, level = 1; };
         std::optional<Leap> leap;
+        UnitState landing_mark;                // Leap's and Leap Attack's landing, no other unit's while `landing_held`
+        bool landing_held = false;             // from the start (FUN_005d9d50, FUN_005da540) till it lands (FUN_005da120)
         bool  pstruck = false;                 // this swing's hit is resolved
         struct Owed { int skill = -1, lvl = 0; } owed;   // a cast's mana, taken on its action frame (FUN_0056f7f0)
         std::int64_t last_paid = 0;                      // what the last pay() took (a refused Teleport gives it back)
@@ -1280,6 +1282,13 @@ struct Fight {
     bool cast(int skill, std::uint32_t now_ms, std::optional<std::pair<float, float>> point = std::nullopt, int unit = -1, int unit_type = 1);
     // The acting player's pet of that id that Unsummon takes, else null.
     [[nodiscard]] Pet* unsummonable(int id);
+    // Where a Leap at the point lands (FUN_005d9a10), in subtiles, or none.
+    [[nodiscard]] std::optional<std::pair<int, int>> leap_spot(const d2d::rules::Skill& skill, int lvl, float x, float y);
+    void hold_landing(std::pair<int, int> spot);
+    [[nodiscard]] std::vector<std::pair<float, float>> whirl_route() const;
+    // What a moving skill's start makes of its target, before the cost.
+    enum class MoveStart : std::uint8_t { kRefused, kPlainAttack, kMove };
+    [[nodiscard]] MoveStart move_start(const d2d::rules::Skill& skill);
     // Enchant at the unit the cast names; false when it goes on the caster.
     bool enchant_unit(const d2d::rules::Skill& skill, int lvl, std::uint32_t now_ms);
     void replace_state(std::vector<SelfState>& states, const d2d::rules::Skill& skill, SelfState next) const;

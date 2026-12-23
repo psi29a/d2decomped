@@ -20,6 +20,7 @@
 #include <combat.hpp>
 #include <d2s_items.hpp>
 #include <item_price.hpp>
+#include <leap.hpp>
 #include <level_ids.hpp>
 #include <missile_damage.hpp>
 #include <missile_hits.hpp>
@@ -524,6 +525,12 @@ auto Fight::cast_missile(int skill, float target_x, float target_y, std::uint32_
             && !leap_point_open(*game_data, *level, actor->player.x, actor->player.y, int(std::floor(target_x * 5)), int(std::floor(target_y * 5)),
                                 skill_row->in_town, &spawning))
             return false;
+        // Then its landing (FUN_005d9a10), held till it's down; none fails the start too, and the client says so (FUN_004c83c0).
+        if (skill_row->srvstfunc == d2d::rules::ServerStartFunction::kLeap && level && !in_town(level)) {
+            const auto spot = leap_spot(*skill_row, lvl, target_x, target_y);
+            if (!spot) { impossible(now_ms); return false; }
+            hold_landing(*spot);
+        }
         owe(*skill_row, lvl);
         // Inferno's start (srvstfunc 11 -> FUN_005c8e30) with state 0xc off: the state's list for 20 frames
         // and the skill entry's +0x18 at 0, so its first do makes no flame (breath_do).
@@ -542,6 +549,18 @@ auto Fight::cast_missile(int skill, float target_x, float target_y, std::uint32_
         if (attack_sequence) start_sequence(now_ms);
         actor->pstruck = false;
         return true;
+    }
+
+auto Fight::leap_spot(const d2d::rules::Skill& skill, int lvl, float x, float y) -> std::optional<std::pair<int, int>> {
+        const int from_x = actor->player.x.subtile(), from_y = actor->player.y.subtile();
+        Crowd around;
+        crowd_around(around, actor->player.x, actor->player.y);
+        return d2d::rules::leap_landing(from_x, from_y, int(std::floor(x * 5)), int(std::floor(y * 5)), calc(skill, skill.aurarange, lvl),
+            [&](int at_x, int at_y) { return free_spot_near(*level, around, &actor->player, at_x, at_y, 2, 0x1c09); },
+            [&](int at_x, int at_y) {
+                return !d2d::rules::sight_blocked(from_x, from_y, 0, at_x, at_y, 0,
+                                                  [this](int wall_x, int wall_y) { return level->blocked((float(wall_x) + 0.5f) / 5, (float(wall_y) + 0.5f) / 5, 0x804); });
+            });
     }
 
 // A skill missile of row `mi` from (x, y) toward (x + dx, y + dy) for

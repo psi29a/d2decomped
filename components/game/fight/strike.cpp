@@ -24,7 +24,6 @@
 #include <hit_records.hpp>
 #include <item_events.hpp>
 #include <item_price.hpp>
-#include <leap.hpp>
 #include <monsters.hpp>
 #include <montypes.hpp>
 #include <overlays.hpp>
@@ -825,8 +824,10 @@ auto Fight::start_swing(std::uint32_t now_ms, bool shown) -> bool {
                 }
             } else if (asked == actor->attack_skill) {
                 const int lvl = cast_level(asked);
+                const auto started = shown ? MoveStart::kMove : move_start(*skill);
+                if (started == MoveStart::kRefused) { actor->attack_mon = actor->attack_player = -1; return false; }
                 pay(*skill, lvl);
-                actor->swing_skill = actor->attack_skill;
+                if (started == MoveStart::kMove) actor->swing_skill = actor->attack_skill;
                 // 0x4f20c0: the client's Dragon Talon.
                 if (skill->srvstfunc == ServerStartFunction::kDragonTalon || skill->srvstfunc == ServerStartFunction::kRepeatedHit || skill->srvstfunc == ServerStartFunction::kFend) {   // Talon's kicks (FUN_005d5970), Zeal's hits (FUN_005daf40)
                     const auto env = calc_env();
@@ -920,6 +921,39 @@ auto Fight::skill_sequence() const -> std::span<const d2d::rules::SeqFrame> {
 // percent, 50) + par1) / 100 (velocitypercent: 100 + Fighter::velocity_pct,
 // FUN_00620e80's run bonus, chill's -50, Burst of Speed, Holy Freeze's
 // slow, ...); Leap Attack (FUN_005da540) waits for its takeoff event.
+auto Fight::whirl_route() const -> std::vector<std::pair<float, float>> {
+        UnitState walker = actor->player;
+        walker.shape.mask = 0xc01;
+        return player_walk(*level, actor->player.x, actor->player.y, actor->move_x, actor->move_y, false, Crowd{}, &walker, nullptr);
+    }
+
+auto Fight::hold_landing(std::pair<int, int> spot) -> void {
+        actor->landing_mark = landing_stamp((float(spot.first) + 0.5f) / 5, (float(spot.second) + 0.5f) / 5, actor->player.shape.mask);
+        actor->landing_held = true;
+    }
+
+// Whirlwind (FUN_005d8f50, the client's FUN_004c9120): a target in melee reach takes a plain attack (FUN_0056e230), the cost
+// paid all the same; no path refuses it. Leap Attack (FUN_005da540) at a unit: no landing (FUN_00645ca0) is a plain
+// attack in reach, else refused; found, it's held till it lands.
+auto Fight::move_start(const d2d::rules::Skill& skill) -> MoveStart {
+        const bool whirl = skill.srvstfunc == ServerStartFunction::kWhirlwind;
+        if (!whirl && skill.srvstfunc != ServerStartFunction::kLeapAttack) return MoveStart::kMove;
+        const bool at_monster = actor->attack_mon >= 0 && std::size_t(actor->attack_mon) < monsters.size();
+        const Hero* struck = at_monster ? nullptr : hero_of(actor->attack_player);
+        const bool in_reach = at_monster ? melee_reach_to(monsters[std::size_t(actor->attack_mon)], false, false) : struck && melee_reach_to(*struck, false);
+        if (in_reach) return MoveStart::kPlainAttack;
+        if (whirl) return whirl_route().empty() ? MoveStart::kRefused : MoveStart::kMove;
+        const auto* target = at_monster ? &monsters[std::size_t(actor->attack_mon)].unit : struck ? &struck->player : nullptr;
+        if (!target) return MoveStart::kMove;                     // direct input's own point
+        if (in_town(level)) return MoveStart::kRefused;
+        Crowd around;
+        crowd_around(around, actor->player.x, actor->player.y);
+        const auto spot = leap_attack_spot(*level, around, actor->player, target->x.subtile(), target->y.subtile());
+        if (!spot) return MoveStart::kRefused;
+        hold_landing(*spot);
+        return MoveStart::kMove;
+    }
+
 auto Fight::start_move(const d2d::rules::Skill& skill, std::uint32_t now_ms) -> void {
         actor->smove = {};
         actor->seq_loop = false;
@@ -928,9 +962,7 @@ auto Fight::start_move(const d2d::rules::Skill& skill, std::uint32_t now_ms) -> 
         actor->whirl_begun = actor->whirl_left = false;          // FUN_005d8f50: flags 1, +0x24 0
         const auto cls = std::size_t(std::max(actor->character.character_class, 0));
         if (skill.srvdofunc == ServerDoFunction::kWhirlwind) {
-            UnitState walker = actor->player;
-            walker.shape.mask = 0xc01;
-            auto route = player_walk(*level, actor->player.x, actor->player.y, actor->move_x, actor->move_y, false, Crowd{}, &walker, nullptr);
+            auto route = whirl_route();
             const auto end = route.empty() ? std::pair{ float(actor->player.x), float(actor->player.y) } : route.back();
             actor->smove = { end.first, end.second, cells_per_sec(float(game_data->walk_velocity[cls])), true, false, std::move(route) };
             actor->seq_loop = true;
@@ -2199,7 +2231,6 @@ auto Fight::spot(const d2d::rules::Skill& skill, std::uint32_t now_ms, const Cas
                 const int tgt = actor->attack_mon >= 0 && monsters[std::size_t(actor->attack_mon)].alive() ? actor->attack_mon : -1;
                 const int from_x = int(std::floor(actor->player.x * 5)), from_y = int(std::floor(actor->player.y * 5));
                 const auto wall = [&](int at_x, int at_y) { return level->blocked((float(at_x) + 0.5f) / 5, (float(at_y) + 0.5f) / 5, 0x804); };
-                const auto clear_to = [&](int to_x, int to_y) { return !d2d::rules::sight_blocked(from_x, from_y, 0, to_x, to_y, 0, wall); };
                 const auto clear_line = [&](float to_x, float to_y) {
                     return !d2d::rules::sight_blocked(from_x, from_y, 2, int(std::floor(to_x * 5)), int(std::floor(to_y * 5)), 2, wall);
                 };
@@ -2226,12 +2257,12 @@ auto Fight::spot(const d2d::rules::Skill& skill, std::uint32_t now_ms, const Cas
                 }
                 if (skill.srvdofunc == ServerDoFunction::kLeap) {
                     if (in_town(level)) break;
-                    Crowd crowd_now;
-                    crowd(crowd_now);
-                    const auto landing = d2d::rules::leap_landing(from_x, from_y, int(std::floor(target_x * 5)), int(std::floor(target_y * 5)), calc(skill, skill.aurarange, lvl),
-                        [&](int at_x, int at_y) { return free_spot_near(*level, crowd_now, &actor->player, at_x, at_y, 2, 0x1c09); }, clear_to);
-                    if (!landing) break;
-                    target_x = (float(landing->first) + 0.5f) / 5; target_y = (float(landing->second) + 0.5f) / 5;
+                    if (!actor->landing_held) {                      // no start of its own (a swing for show)
+                        const auto spot = leap_spot(skill, lvl, target_x, target_y);
+                        if (!spot) break;
+                        hold_landing(*spot);
+                    }
+                    target_x = actor->landing_mark.x; target_y = actor->landing_mark.y;
                     const float speed = cells_per_sec(float(game_data->run_velocity[std::size_t(std::max(actor->character.character_class, 0))]));
                     const auto flight = std::uint32_t(std::hypot(target_x - actor->player.x, target_y - actor->player.y) / std::max(speed, 0.1f) * 1000);
                     actor->leap = Leap{ actor->player.x, actor->player.y, target_x, target_y, now_ms, now_ms + flight, skill.id, lvl };
@@ -2458,6 +2489,7 @@ auto Fight::player_modes(bool held, std::uint32_t now_ms, float elapsed) -> bool
                 actor->strafe_left = 0;                             // arrows left when the swing ends are lost
                 actor->seq = {};
                 actor->smove = {};
+                if (!actor->leap) actor->landing_held = false;
                 actor->charge_next_do = 0;
                 actor->direct_swing = false;
                 actor->seq_loop = false;
@@ -2504,7 +2536,7 @@ auto Fight::player_modes(bool held, std::uint32_t now_ms, float elapsed) -> bool
                 }
                 start_delay(now_ms);
             }
-            if (now_ms >= actor->pmode_until) { actor->pmode = -1; actor->player.mode_ms = now_ms; actor->item_charge = {}; if (!held) actor->attack_mon = actor->attack_player = -1; }
+            if (now_ms >= actor->pmode_until) { actor->pmode = -1; actor->player.mode_ms = now_ms; actor->item_charge = {}; if (!actor->leap) actor->landing_held = false; if (!held) actor->attack_mon = actor->attack_player = -1; }
         } else if ((actor->pmode == kModeGH || actor->pmode == kModeBL) && now_ms >= actor->pmode_until) {
             actor->pmode = -1; actor->player.mode_ms = now_ms;
         }
@@ -2728,11 +2760,12 @@ auto Fight::move_event(const d2d::rules::Skill& skill, std::uint32_t now_ms) -> 
         const Hero* leap_player = actor->attack_mon < 0 ? hero_of(actor->attack_player) : nullptr;
         if (actor->seq_struck == 1 && (actor->attack_mon >= 0 || leap_player || actor->smove.at_point)) {
             const auto* target = actor->attack_mon >= 0 ? &monsters[std::size_t(actor->attack_mon)].unit : leap_player ? &leap_player->player : nullptr;
-            const float target_x = target ? target->x : actor->move_x, target_y = target ? target->y : actor->move_y;
+            const bool held = actor->landing_held;                // its start's spot, wherever the target has gone since
+            const float target_x = held ? actor->landing_mark.x : target ? target->x : actor->move_x, target_y = held ? actor->landing_mark.y : target ? target->y : actor->move_y;
             if (!target && level->unit_blocked(target_x, target_y)) return;
             const float dx = target_x - actor->player.x, dy = target_y - actor->player.y;
             const float distance = std::max(std::hypot(dx, dy), 0.01f);
-            const float land = std::max(distance - (target ? kMeleeReach * 0.8f : 0.f), 0.f);
+            const float land = std::max(distance - (target && !held ? kMeleeReach * 0.8f : 0.f), 0.f);
             std::uint32_t air = actor->seq_frame_ms;
             for (std::size_t k = seq_at(now_ms) + 1; k < actor->seq.size() && actor->seq[k].event != 1; ++k) air += actor->seq_frame_ms;
             actor->smove = { actor->player.x + dx / distance * land, actor->player.y + dy / distance * land, land / (float(air) / 1000.f), land > 0.f, true };
@@ -2741,6 +2774,7 @@ auto Fight::move_event(const d2d::rules::Skill& skill, std::uint32_t now_ms) -> 
         } else if (actor->seq_struck == 2) {
             if (actor->smove.active) { actor->player.x = actor->smove.target_x; actor->player.y = actor->smove.target_y; }
             actor->smove = {};
+            actor->landing_held = false;
         } else if (actor->seq_struck >= 3) {
             hit(now_ms, kMeleeReach + 0.5f);   // Charge and Leap Attack: their own landing is not traced (FUN_0057ec10 applies to them too)
         }
