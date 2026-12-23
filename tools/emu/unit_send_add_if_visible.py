@@ -34,8 +34,9 @@ CLAIMS = (
 )
 
 
-def model(has_unit, ctx, pred_ret, flags, defect=None):
-    events = [("pred", has_unit)]
+def model(has_unit, ctx, pred_ret, flags, unit, defect=None):
+    unit_ptr = unit if has_unit else 0
+    events = [("pred", unit_ptr)]
     pred_ok = (
         True
         if defect == "skip_pred_check"
@@ -52,9 +53,9 @@ def model(has_unit, ctx, pred_ret, flags, defect=None):
         if blocked:
             return tuple(events)
     if defect == "swap_send_regs":
-        events.append(("send", has_unit, ctx))
+        events.append(("send", unit_ptr, ctx))
     else:
-        events.append(("send", ctx, has_unit))
+        events.append(("send", ctx, unit_ptr))
     return tuple(events)
 
 
@@ -97,14 +98,14 @@ def main():
     state = {"events": [], "pred_ret": 0}
 
     def on_pred(e):
-        state["events"].append(("pred", e.arg(0) == unit))
+        state["events"].append(("pred", e.arg(0)))
         return state["pred_ret"]
 
     def on_send(e):
         state["events"].append((
             "send",
             e.mu.reg_read(UC_X86_REG_ECX),
-            e.mu.reg_read(UC_X86_REG_EDX) == unit,
+            e.mu.reg_read(UC_X86_REG_EDX),
         ))
         return 0
 
@@ -121,13 +122,13 @@ def main():
         actuals.append(tuple(state["events"]))
 
     for idx, (c, act) in enumerate(zip(cases, actuals, strict=True)):
-        exp = model(*c)
+        exp = model(*c, unit=unit)
         assert act == exp, f"case {idx} mismatch: actual={act} expected={exp}"
 
     if args.mutation_check:
         for defect in CLAIMS:
             caught = any(
-                act != model(*c, defect=defect)
+                act != model(*c, unit=unit, defect=defect)
                 for c, act in zip(cases, actuals, strict=True)
             )
             assert caught, f"mutation not caught: {defect}"
