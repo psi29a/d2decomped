@@ -88,6 +88,30 @@ int main() try {
         }
     }
     assert(rows == 3 && checked == 3 * 60);
+
+    // The cast (FUN_005d89b0): no totem without a corpse, else the start row by the corpse's size, on it, and it's used up.
+    for (const auto& [large, small, row] : { std::tuple{ false, false, "grimwardmediumstart" }, std::tuple{ false, true, "grimwardsmallstart" },
+                                             std::tuple{ true, false, "grimwardlargestart" } }) {
+        const auto& types = data->monsters.types;
+        const auto sized = std::ranges::find_if(types, [&](const auto& type) { return type.corpse_sel && type.large == large && type.small == small; });
+        assert(sized != types.end());
+        fight.monsters.clear(); fight.pending.clear();
+        Fight::Caster caster;
+        caster.x = caster.y = 20.1f; caster.level = 1;
+        caster.to_x = caster.to_y = 21.1f;
+        fight.fire(skill, now, caster);
+        assert(fight.pending.empty());
+        auto& corpse = fight.monsters.emplace_back();
+        corpse.type = int(sized - types.begin());
+        corpse.mode = "DD";
+        corpse.unit.x = corpse.unit.y = 21.1f;
+        fight.fire(skill, now, caster);
+        assert(fight.pending.size() == 1 && fight.pending.front().info == &data->missiles.at(row));
+        assert(std::abs(fight.pending.front().x - 21.1f) < 0.21f && fight.monsters.front().corpse_used);
+        fight.pending.clear();
+        fight.fire(skill, now, caster);
+        assert(fight.pending.empty());
+    }
     std::printf("OK: Grim Ward's start lasts sHitPar1, else calc1 at least 5, as game.exe's (FUN_005ab8d0)\n");
     return 0;
 } catch (const std::exception& error) {

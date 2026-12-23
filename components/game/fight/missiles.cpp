@@ -513,9 +513,10 @@ auto Fight::cast_missile(int skill, float target_x, float target_y, std::uint32_
             actor->attack_mon = -1;
             return false;
         }
-        // Corpse / Poison Explosion's start (srvstfunc 17, LAB_005c31c0) refuses a cast with no corpse its test passes,
-        // before any cost.
-        if (skill_row->srvstfunc == d2d::rules::ServerStartFunction::kCorpseBlast && corpse_near(target_x, target_y, skill_row->srvstfunc) < 0) return false;
+        // Corpse / Poison Explosion's start (srvstfunc 17, LAB_005c31c0) and Grim Ward's (33, 0x5d80c0) refuse a cast
+        // with no corpse their test passes, before any cost.
+        if ((skill_row->srvstfunc == d2d::rules::ServerStartFunction::kCorpseBlast || skill_row->srvdofunc == ServerDoFunction::kGrimWard)
+            && corpse_near(target_x, target_y, skill_row->srvstfunc) < 0) return false;
         // Leap's start (srvstfunc 40, FUN_005d9d50) asks FUN_005d9ce0 of the point as sent, before it's pulled back:
         // in the caster's room or its near list, not a town room (leap_point_open). A refusal fails the start, and
         // FUN_0056f640 returns before the cost (FUN_0056bfe0): nothing paid, no cast mode.
@@ -881,8 +882,21 @@ auto Fight::fire(const d2d::rules::Skill& skill, std::uint32_t now_ms, const Cas
             }
         } else if (skill.srvdofunc == ServerDoFunction::kBladeSentinel) {                      // Blade Sentinel (FUN_005d6020): its bladecreeper
             blade_sentinel(skill, lvl, caster.x, caster.y, caster.to_x, caster.to_y, int(actor->character.stats.get(d2d::d2s::kLevel)), now_ms);
-        } else if (skill.srvdofunc == ServerDoFunction::kGrimWard) {                      // Grim Ward: its start row at the point
-            launch(missile_info, skill, lvl, caster.to_x, caster.to_y, 0, 0, missile_info.range, now_ms);
+        } else if (skill.srvdofunc == ServerDoFunction::kGrimWard) {
+            // Grim Ward (FUN_005d89b0; the client's own FUN_004c7f50): the corpse, used up, becomes the totem: its
+            // start row by the corpse's size, on the free spot nearest it.
+            const int used = corpse_near(caster.to_x, caster.to_y, skill.srvstfunc);
+            if (used < 0 || !level) return;
+            auto& corpse = monsters[std::size_t(used)];
+            const auto& type_info = game_data->monsters.types[std::size_t(corpse.type)];
+            const auto& row = type_info.large ? skill.srvmissilec : type_info.small ? skill.srvmissileb : skill.srvmissilea;
+            const auto found = game_data->missiles.find(row);
+            const Crowd nobody;
+            const auto spot = free_spot_near(*level, frame_crowd ? *frame_crowd : nobody, nullptr,
+                                             int(std::floor(corpse.unit.x * 5)), int(std::floor(corpse.unit.y * 5)), 2, 0x1000);
+            if (found == game_data->missiles.end() || !spot) return;
+            launch(found->second, skill, lvl, (float(spot->first) + 0.5f) / 5, (float(spot->second) + 0.5f) / 5, 0, 0, found->second.range, now_ms);
+            corpse.corpse_used = true;
         } else if (skill.srvdofunc == ServerDoFunction::kVolcano) {                     // Volcano (FUN_005c8080): at the target point
             // rand(0x100) on the caster's seed (0x5c8100) as its data +0x28, the seed of its throws.
             const auto throws = std::uint32_t(caster_seed(caster)(0x100));
