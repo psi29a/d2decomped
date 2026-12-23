@@ -99,7 +99,7 @@ def main():
 
     machine = emu.Emu(args.exe)
     box = machine.alloc(0xA0)
-    state = {"fatal": None}
+    state = {"fatal": None, "exited": False}
 
     def hook_caller(_e):
         return 0xCAFEBABE
@@ -112,6 +112,7 @@ def main():
 
     def hook_exit(e):
         assert e.arg(0) == 0xFFFFFFFF
+        state["exited"] = True
         e.mu.emu_stop()
         return 0
 
@@ -123,6 +124,7 @@ def main():
     actuals = []
     for has_box, box_type, max_cols, col, val, init_cols in cases:
         state["fatal"] = None
+        state["exited"] = False
         machine.w32(box + 0x00, box_type)
         machine.w32(box + 0x64, max_cols)
         for i, iv in enumerate(init_cols):
@@ -135,6 +137,8 @@ def main():
             limit=CALL_LIMIT,
         )
         out_cols = tuple(machine.r32(box + 0x68 + i * 4) for i in range(5))
+        if state["fatal"] is not None:
+            assert state["exited"], "fatal report without exit hook"
         status = ("fatal", state["fatal"]) if state["fatal"] is not None else ("ok",)
         actuals.append((out_cols, status))
 
