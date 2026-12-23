@@ -13,7 +13,7 @@ Row of `build/gaps/functions.tsv` carrying status `cited` on 2026-12-22
 | Range | Instructions | Meaning |
 |---|---|---|
 | `0x00418c60..0x00418c67` | `call FUN_00418900` | empty list elements |
-| `0x00418c68..0x00418c82` | `lea eax, [esi+4]; test [eax]; not edx / add edx, eax-[esi+4]` | compute predecessor slot (sentinel vs node link) |
+| `0x00418c68..0x00418c82` | `lea eax, [esi+4]; mov esi, [eax]; test esi; ... not edx / add edx, eax-[esi+4]` (after the load ESI is next, so `[esi+4]` is `[next+4]`) | compute predecessor slot (sentinel vs node link) |
 | `0x00418c83..0x00418c9b` | `[edx]=next; [next+4]=prev; [eax]=0; [eax+4]=0` | unlink head and clear link fields |
 
 ## Verification
