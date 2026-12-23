@@ -858,7 +858,10 @@ auto Fight::start_swing(std::uint32_t now_ms, bool shown) -> bool {
             if (asks_reach && !melee_reach_to(target, false, false)) actor->kicks_left = 0;
             else {
                 const bool foe = target.targetable() && target.align != 2 && melee_reach_to(target, true);
-                actor->hit_records.add(player_key(), { 1, target.id }, foe ? build_blow(struck) : Hero::BuiltBlow{});
+                auto built = foe ? build_blow(struck) : Hero::BuiltBlow{};
+                const bool hits = built.blow.hit;
+                actor->hit_records.add(player_key(), { 1, target.id }, std::move(built));
+                if (hits && used->srvstfunc == ServerStartFunction::kImpale) impale_wear(*used, now_ms);
             }
         } else if (used && actor->swing_skill != 0
                    && (used->srvdofunc == ServerDoFunction::kResolveHit || used->srvdofunc == ServerDoFunction::kConversion
@@ -867,8 +870,10 @@ auto Fight::start_swing(std::uint32_t now_ms, bool shown) -> bool {
             // At a hostile player the same, its record keyed by unit type 0 (FUN_0057dbf0 takes the target's type and id).
             if (Hero* struck = hero_of(actor->attack_player); struck && ((used->srvdofunc != ServerDoFunction::kSacrifice && used->srvdofunc != ServerDoFunction::kDragonTalon) || melee_reach_to(*struck, false))) {
                 const bool foe = may_strike(*struck) && melee_reach_to(*struck, true);
-                actor->hit_records.add(player_key(), { 0, struck->id },
-                                       foe ? build_blow(player_struck(*struck), struck->seed, d2d::rules::knockback_calc(true, false, false)) : Hero::BuiltBlow{});
+                auto built = foe ? build_blow(player_struck(*struck), struck->seed, d2d::rules::knockback_calc(true, false, false)) : Hero::BuiltBlow{};
+                const bool hits = built.blow.hit;
+                actor->hit_records.add(player_key(), { 0, struck->id }, std::move(built));
+                if (hits && used->srvstfunc == ServerStartFunction::kImpale) impale_wear(*used, now_ms);
             }
         }
         if (used && actor->swing_skill != 0 && used->srvdofunc == ServerDoFunction::kResolveHit && used->aurastat[0] >= 0) self_state(*used, now_ms);
@@ -1733,15 +1738,17 @@ auto Fight::hit(std::uint32_t now_ms, float reach ) -> void {
         auto& blow = made.blow;
         const auto target_view = target_of(target);
         const auto frozen = freeze_on(target, target_view, blow, made.freeze_len);
+        // Attack lets its charges go before its blow lands (FUN_0056f070: FUN_005d5220, then FUN_0057d4f0).
+        const bool released = finishing && blow.hit && actor->swing_skill == 0;
+        if (released) release(target, now_ms);
         // Event 7 (land's attack_event) on the striker, hit or not, with the swing's record (hit flag 0x20): its skill
         // on attack (195, FUN_005c0470).
         if (land(target, blow, true, now_ms, player_foe_id(), true)) player_thorns(target, blow);
         stand(target, frozen, now_ms);
         if (blow.hit && charging) charge(*skill, now_ms);
-        if (blow.hit && finishing) release(target, now_ms);
+        if (blow.hit && finishing && !released) release(target, now_ms);
         if (blow.hit && skill && skill->srvdofunc == ServerDoFunction::kDragonTail) dragon_tail(*skill, target, blow.phys, now_ms);
         if (blow.hit && skill && (skill->srvdofunc == ServerDoFunction::kFrenzy || skill->srvdofunc == ServerDoFunction::kStackingStrike)) frenzy(*skill, now_ms);   // Feral Rage / Maul stack as Frenzy
-        if (blow.hit && skill && skill->srvstfunc == ServerStartFunction::kImpale) impale_wear(*skill, now_ms);
         if (blow.hit) wear_weapon(now_ms);
         if (blow.hit && skill && (skill->srvdofunc == ServerDoFunction::kChargedStrike || skill->srvdofunc == ServerDoFunction::kLightningStrike)) strike_bolts(*skill, target, now_ms);
         if (blow.hit && skill && skill->srvdofunc == ServerDoFunction::kRabies) {   // FUN_005c8ad0: the disease (rabies_infect)
@@ -1809,12 +1816,13 @@ auto Fight::hit_player(std::uint32_t now_ms, float reach) -> void {
         std::erase_if(actor->charges, [&](const Charge& charge) { return now_ms >= charge.until; });
         const auto made = built ? *built : build_blow(player_struck(*struck), struck->seed, d2d::rules::knockback_calc(true, false, false));
         const auto& blow = made.blow;
+        const bool released = finishing && blow.hit && actor->swing_skill == 0;      // before the blow, as at a monster
+        if (released) release(actor->charges, struck->player.x, struck->player.y, now_ms, true, actor->seed);
         if (!land_on_player(*struck, blow)) return;
         if (charging) charge(*skill, now_ms);
-        if (finishing) release(actor->charges, struck->player.x, struck->player.y, now_ms, true, actor->seed);
+        if (finishing && !released) release(actor->charges, struck->player.x, struck->player.y, now_ms, true, actor->seed);
         if (skill && skill->srvdofunc == ServerDoFunction::kDragonTail) dragon_tail(*skill, struck->player, blow.phys, now_ms);
         if (skill && (skill->srvdofunc == ServerDoFunction::kFrenzy || skill->srvdofunc == ServerDoFunction::kStackingStrike)) frenzy(*skill, now_ms);
-        if (skill && skill->srvstfunc == ServerStartFunction::kImpale) impale_wear(*skill, now_ms);
         wear_weapon(now_ms);
         if (skill && (skill->srvdofunc == ServerDoFunction::kChargedStrike || skill->srvdofunc == ServerDoFunction::kLightningStrike))
             strike_bolts(*skill, struck->player, -2 - 2 * struck->id, now_ms);

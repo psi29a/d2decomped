@@ -460,6 +460,7 @@ struct GameData : ScreenLayouts {
                          bool to_hit = false, collide_kill = true, pierce = false;
                          bool half_2h_src = false;                              // Half2HSrc (+4 bit 14): SrcDamage halved from a two-hander (FUN_0064b860)
                          bool return_fire = false;   // ReturnFire (record flag bit 9, +5 & 2): Chilling Armor answers it (FUN_005cab40)
+                         bool no_multishot = false;     // NoMultiShot (+5 bit 4)
                          bool collide_friend = false;   // CollideFriend (+0x187): it strikes its owner's friends too (FUN_005a8730)
                          int src_miss_dmg = 0;          // SrcMissDmg (+0x12e): a SrcDamage-0 row's share of its parent missile's physical, of 128
                          bool can_slow = false;         // CanSlow (+4 bit 8): its owner's Slow Missiles slows it (FUN_0059fa30)

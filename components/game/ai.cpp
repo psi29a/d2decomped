@@ -2752,12 +2752,11 @@ bool monster_update(const GameData& game_data, const Level& level, Monster& mons
                 };
                 sling(x);
                 missiles.push_back(x);
-                // Multishot (FUN_005a3610, the missile hook): two more, aimed a
-                // subtile to either side.
+                // Multishot (FUN_005a3610, the missile hook; the client's FUN_004ad970): two more.
                 using d2d::rules::Boss;
-                if ((monster.boss == Boss::unique || monster.boss == Boss::superunique) && std::ranges::contains(monster.mods, d2d::rules::umod::multishot))
-                    for (const float side : { 0.2f, -0.2f }) {
-                        const float side_x = dx - dy / std::max(dist, 0.01f) * side, side_y = dy + dx / std::max(dist, 0.01f) * side;
+                if ((monster.boss == Boss::unique || monster.boss == Boss::superunique) && std::ranges::contains(monster.mods, d2d::rules::umod::multishot) && !missile_info.no_multishot)
+                    for (const auto& [to_x, to_y] : d2d::rules::multishot_aims(unit.x.subtile(), unit.y.subtile(), int(std::floor((unit.x + aim_x) * 5)), int(std::floor((unit.y + aim_y) * 5)), missile_info.id)) {
+                        const float side_x = (float(to_x) + 0.5f) / 5 - unit.x, side_y = (float(to_y) + 0.5f) / 5 - unit.y;
                         const float side_distance = std::max(std::hypot(side_x, side_y), 0.01f);
                         Missile y = x;
                         y.velocity_x = side_x / side_distance * speed; y.velocity_y = side_y / side_distance * speed; y.dir = missile_facing(unit.x, unit.y, side_x, side_y);

@@ -11,6 +11,7 @@
 #include <montypes.hpp>
 #include <uniques.hpp>
 
+#include <array>
 #include <cassert>
 #include <cstdio>
 #include <cstdlib>
@@ -21,6 +22,11 @@
 namespace fs = std::filesystem;
 
 int main(int argc, char** argv) try {
+    // Multiple Shots' other two: a subtile across the way, diagonally from afar; rows 63..66 straight.
+    using Aims = std::array<std::pair<int, int>, 2>;
+    assert((d2d::rules::multishot_aims(10, 10, 20, 10, 1) == Aims{ { { 20, 9 }, { 20, 11 } } }));
+    assert((d2d::rules::multishot_aims(10, 10, 20, 4, 1) == Aims{ { { 19, 3 }, { 21, 5 } } }));
+    assert((d2d::rules::multishot_aims(10, 10, 20, 4, 64) == Aims{ { { 20, 4 }, { 20, 4 } } }));
     const char* mpq_dir = std::getenv("D2_MPQ_DIR");
     const char* home = std::getenv("HOME");
     const fs::path data_dir = mpq_dir ? fs::path(mpq_dir) : fs::path(home ? home : "") / "Workspace/private/diablo2";
