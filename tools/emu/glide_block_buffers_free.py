@@ -11,11 +11,15 @@
 import argparse
 import hashlib
 import random
+import sys
 from pathlib import Path
 
 from unicorn.x86_const import UC_X86_REG_ECX, UC_X86_REG_EDX
 
 import emu
+
+if not __debug__:
+    sys.exit("glide_block_buffers_free.py requires assertions; do not use python -O")
 
 GAME_SHA256 = "631066c1649c4ea9ffe48bf97e24c00bca1f7a6759c21150f1a79982589adaaf"
 FUNC = 0x0050F8C0
