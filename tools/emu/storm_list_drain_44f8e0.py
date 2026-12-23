@@ -85,33 +85,36 @@ def main():
     head_link = head + 4
     sentinel = (~head_link) & 0xFFFFFFFF
 
+    head_list = machine.view("storm_list", head)
+    head_link_view = machine.view("storm_link", head_link)
+
     cases = gen_cases(args.count, args.seed)
     actuals = []
     for n_items, link_off in cases:
-        machine.w32(head, link_off)
+        head_list.link_offset = link_off
         if n_items == 0:
-            machine.w32(head_link, head_link)
-            machine.w32(head_link + 4, sentinel)
+            head_link_view.prevlink = head_link
+            head_link_view.next = sentinel
         else:
-            machine.w32(head_link, items[n_items - 1] + link_off)
-            machine.w32(head_link + 4, items[0])
+            head_link_view.prevlink = items[n_items - 1] + link_off
+            head_link_view.next = items[0]
             for i in range(n_items):
-                lnk = items[i] + link_off
+                link_view = machine.view("storm_link", items[i] + link_off)
                 prev_l = head_link if i == 0 else (items[i - 1] + link_off)
                 next_o = sentinel if i == n_items - 1 else items[i + 1]
-                machine.w32(lnk, prev_l)
-                machine.w32(lnk + 4, next_o)
+                link_view.prevlink = prev_l
+                link_view.next = next_o
 
         machine.call(FUNC, ecx=head, limit=CALL_LIMIT)
 
-        h_prev_v = machine.r32(head_link)
-        h_next_v = machine.r32(head_link + 4)
+        h_prev_v = head_link_view.prevlink
+        h_next_v = head_link_view.next
         h_next = "head_sentinel" if h_next_v == sentinel else "non_empty"
         h_prev = "head_self" if h_prev_v == head_link else "other"
         nodes = tuple(
             (
-                0 if machine.r32(items[i] + link_off) == 0 else "linked",
-                0 if machine.r32(items[i] + link_off + 4) == 0 else "linked",
+                0 if machine.view("storm_link", items[i] + link_off).prevlink == 0 else "linked",
+                0 if machine.view("storm_link", items[i] + link_off).next == 0 else "linked",
             )
             for i in range(n_items)
         )
