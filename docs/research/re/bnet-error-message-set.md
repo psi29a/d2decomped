@@ -5,7 +5,7 @@ Row of `build/gaps/functions.tsv` carrying status `cited` on 2026-12-22
 
 | Address | Name | Reading | d2d |
 |---|---|---|---|
-| `FUN_005204d0` | `bnet_error_message_set` | 67 bytes (`0x005204d0..0x00520512`), `__fastcall` (`ECX` = error code, `EDX` = message string), plain `RET`. Acquires `CRITICAL_SECTION` `DAT_00882004`; if `DAT_0088201c == 0`, stores `ECX` in `DAT_0088201c` and copies up to `0x80` bytes of `EDX` into `DAT_00881f80` via `FUN_004135d0`; releases the lock and returns `1`. Verified by `tools/emu/bnet_error_message_set.py --mutation-check` | not ported |
+| `FUN_005204d0` | `bnet_error_message_set` | 67 bytes (`0x005204d0..0x00520512`), `__fastcall` (`ECX` = error code, `EDX` = message string), plain `RET`. Acquires `CRITICAL_SECTION` `DAT_00882004`; if `DAT_0088201c == 0`, stores `ECX` in `DAT_0088201c` and copies `EDX` into `DAT_00881f80` with destination capacity `0x80` via `FUN_004135d0`, which writes at most `0x7f` message bytes and appends a NUL terminator; releases the lock and returns `1`. Verified by `tools/emu/bnet_error_message_set.py --mutation-check` | not ported |
 
 ## `FUN_005204d0` (`bnet_error_message_set`)
 
