@@ -232,7 +232,8 @@ void four_blasts(const ClientMissiles& client, const Missile& missile) {
 // FUN_004d7400 (client do 36: durieldeathcontrol), by its frames left: 0x6db8cc's first entry under them gives how
 // often an explodingarrowexp (row 42) goes off and a durieldeathrock (row 364) falls (z 150, 10 a frame, its
 // animation at half speed), each rand(40) - 20 off it across then down, facing rand(64) on its own seed.
-// ponytail: its quake with 325 frames left (FUN_00476a80(6000, 0)) isn't made.
+// Its quake with 325 frames left (0x4d741e: FUN_00476a80 strength 0x14, no ramp, 6000 held, no fade) is the
+// session's (rules::QuestQuake::duriel, from the World's ev::QuestQuake at the kill).
 void cave_in(const ClientMissiles& client, Missile& missile) {
     static constexpr std::array<std::array<int, 3>, 5> kFalls{ { { 350, 3, 5 }, { 300, 2, 3 }, { 200, 3, 2 }, { 175, 5, 1 }, { 0, 100, 5 } } };
     const int left = frames_left(client, missile);

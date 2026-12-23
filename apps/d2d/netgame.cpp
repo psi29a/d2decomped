@@ -609,6 +609,8 @@ auto NetGame::handle(const d2d::net::Bytes& packet) -> void {
             if (command->correction) place(unit, command->correction->first, command->correction->second);
             if (command->command == 8 && unit.mode != 8 && unit.mode != 9 && unit.cls == d2d::rules::monster_ids::kAndariel)
                 quest_quakes.push_back(d2d::rules::QuestQuake::andariel);
+            if (command->command == 8 && unit.mode != 8 && unit.mode != 9 && unit.cls == d2d::rules::monster_ids::kDuriel)
+                quest_quakes.push_back(d2d::rules::QuestQuake::duriel);   // the death hook's (0x4ad368), as Andariel's
             unit.mode = command->command;
             unit.mode_ms = steady_ms();
             unit.attack_pose = {};

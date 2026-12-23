@@ -1742,7 +1742,7 @@ then the hit functions, in id order):
 | `FUN_004d49f0` | do 22 | such a bolt's sparks, its way turned an eighth every CltParam1 frames |
 | `FUN_004d5200` | do 28 | four blasts round Mephisto's body |
 | `FUN_004d72c0` | do 35 | the Maggot Queen's gore, thrown, every fourth frame |
-| `FUN_004d7400` | do 36 | Duriel's cave-in, by the frames left (`0x6db8cc`) |
+| `FUN_004d7400` | do 36 | Duriel's cave-in, by the frames left (`0x6db8cc`); at 325 left (`0x4d741e`) a quake, strength 0x14, held 6000 ms (unit-sounds.md) |
 | `FUN_004d66e0` with `FUN_004d1300` | do 42 | Izual's mist, and his lightning thrown at a random pull |
 | `FUN_004cf250` through `FUN_004cef50` | hit 1 | a disc of fireexplosion2, each starting rand(RandStart) frames in |
 | `FUN_004cf300` | hit 3 | a fire potion's blast and one of its debris rows |
