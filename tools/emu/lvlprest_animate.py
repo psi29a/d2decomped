@@ -1,13 +1,13 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
-"""Verify FUN_0061dba0 (lvlprest_animate) in stock game.exe 1.14d.
+"""Verify FUN_0061dba0 (levels_rain) in stock game.exe 1.14d.
 
     cd tools/emu && .venv/bin/python lvlprest_animate.py --exe /path/to/game.exe --mutation-check
 
 # gaps-runs: 0061dba0
 
-FUN_0061dba0 reads the `Animate` byte of a LvlPrest row (drlg.md's "Room
+FUN_0061dba0 reads the Rain byte of a Levels.txt row (drlg.md's "Room
 lifecycle and LvlPrest accessors"; its siblings FUN_0061dc20 / FUN_0061dbe0
-read KillEdge / FillBlanks at +6 / +7). One stack word, stdcall `RET 4`: a
+read Mud / NoPer at +6 / +7). One stack word, stdcall `RET 4`: a
 signed id <= 0 or >= the count at [0x744304]+0xc5c leaves AL as 0; inside the
 range it returns the byte at [[0x744304]+0xc58] + id*0x220 + 5 through `MOV
 AL`, keeping EAX's upper 24 bits of the scaled id. Callers: d2d_player_level_flag
@@ -105,7 +105,7 @@ MUTATIONS = [
     ("upper_bound_off_by_one", "id == count reads one row past the table"),
     ("signed_check_dropped", "negative ids reach the table arithmetic"),
     ("stride_is_0x228", "the rows are spaced 0x228 instead of 0x220"),
-    ("field_at_offset_six", "the getter reads KillEdge (+6) instead of Animate (+5)"),
+    ("field_at_offset_six", "the getter reads Mud (+6) instead of Rain (+5)"),
     ("zero_index_reads_row_zero", "id 0 passes the range check"),
 ]
 

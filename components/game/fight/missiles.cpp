@@ -193,7 +193,7 @@ auto Fight::ammo_index() const -> int {
 auto Fight::weapon_missile(int* shot_level) const -> const GameData::MissileInfo* {
         using namespace d2d::d2s;
         const auto& tables = game_data->rules;
-        bool crossbow = false, bow = false;
+        bool crossbow = false, bow = false;   // 0x4c6030: the client's Attack
         for (const auto& item : actor->character.items)
             if (item.location == item_location::kEquipped && (item.slot == body_location::kRightArm || item.slot == body_location::kLeftArm))
                 if (const auto found = tables.item_info.find(item.code); found != tables.item_info.end()) {
@@ -513,9 +513,10 @@ auto Fight::cast_missile(int skill, float target_x, float target_y, std::uint32_
             actor->attack_mon = -1;
             return false;
         }
-        // Corpse / Poison Explosion's start (srvstfunc 17, LAB_005c31c0) refuses a cast with no corpse its test passes,
-        // before any cost.
-        if (skill_row->srvstfunc == d2d::rules::ServerStartFunction::kCorpseBlast && corpse_near(target_x, target_y, skill_row->srvstfunc) < 0) return false;
+        // Corpse / Poison Explosion's start (srvstfunc 17, LAB_005c31c0) and Grim Ward's (33, 0x5d80c0) refuse a cast
+        // with no corpse their test passes, before any cost.
+        if ((skill_row->srvstfunc == d2d::rules::ServerStartFunction::kCorpseBlast || skill_row->srvdofunc == ServerDoFunction::kGrimWard)
+            && corpse_near(target_x, target_y, skill_row->srvstfunc) < 0) return false;
         // Leap's start (srvstfunc 40, FUN_005d9d50) asks FUN_005d9ce0 of the point as sent, before it's pulled back:
         // in the caster's room or its near list, not a town room (leap_point_open). A refusal fails the start, and
         // FUN_0056f640 returns before the cost (FUN_0056bfe0): nothing paid, no cast mode.
@@ -684,7 +685,7 @@ auto Fight::foes_within(int radius) -> std::vector<int> {
 
 // FUN_0056bd10's callback (0x56bcd0, rules::ring_pick) compares the units' ids (+0xc, unsigned), not where d2d
 // keeps them: the ids go in and the pick comes back as its index.
-auto Fight::pick_after(std::span<const int> found, int last) const -> int {
+auto Fight::pick_after(std::span<const int> found, int last) const -> int {   // 0x4c5eb0: the client's
         std::vector<int> ids;
         ids.reserve(found.size());
         for (const int index : found) ids.push_back(monsters[std::size_t(index)].id);
@@ -701,7 +702,7 @@ auto Fight::pick_after(std::span<const int> found, int last) const -> int {
 // Do 12 (FUN_005dba40): the unit it keeps by id (FUN_00552f60), gone or dead the pick from it
 // (FUN_0056bd10, aurarange, flags 3); none: no arrow. The arrow at it (faced, FUN_00620c10), one fewer;
 // with some left the next pick from it is kept, and only then does the swing start over (FUN_0056e210).
-auto Fight::strafe_shot(const d2d::rules::Skill& skill, std::uint32_t now_ms) -> void {
+auto Fight::strafe_shot(const d2d::rules::Skill& skill, std::uint32_t now_ms) -> void {   // 0x4f4a30: the client's
         if (actor->strafe_left <= 0) return;
         const int lvl = skill_level ? skill_level(skill.id) : 1;
         int target = actor->strafe_at;
@@ -808,9 +809,9 @@ auto Fight::fire(const d2d::rules::Skill& skill, std::uint32_t now_ms, const Cas
         } else if (skill.srvdofunc == ServerDoFunction::kStrafe) {
             // St 8 (FUN_005dacd0): the clicked unit, else FUN_0056bd10's pick from -1 within aurarange; as many
             // arrows as monsters there, held between min(calc3, calc1) and calc1.
-            const auto nearby = strafe_reach(skill, lvl);
+            const auto nearby = strafe_reach(skill, lvl);   // 0x4c5e30: the client's
             const int high = calc1, low = std::min(calc(skill, skill.calc[2], lvl), high);
-            actor->strafe_left = std::clamp(int(nearby.size()), low, high);
+            actor->strafe_left = std::clamp(int(nearby.size()), low, high);   // 0x4f4170: the client's
             actor->strafe_at = target >= 0 ? target : pick_after(nearby, -1);
             strafe_shot(skill, now_ms);                         // the first on this action frame, the rest each restart's
         } else if (skill.srvdofunc == ServerDoFunction::kChainLightning) {
@@ -881,8 +882,21 @@ auto Fight::fire(const d2d::rules::Skill& skill, std::uint32_t now_ms, const Cas
             }
         } else if (skill.srvdofunc == ServerDoFunction::kBladeSentinel) {                      // Blade Sentinel (FUN_005d6020): its bladecreeper
             blade_sentinel(skill, lvl, caster.x, caster.y, caster.to_x, caster.to_y, int(actor->character.stats.get(d2d::d2s::kLevel)), now_ms);
-        } else if (skill.srvdofunc == ServerDoFunction::kGrimWard) {                      // Grim Ward: its start row at the point
-            launch(missile_info, skill, lvl, caster.to_x, caster.to_y, 0, 0, missile_info.range, now_ms);
+        } else if (skill.srvdofunc == ServerDoFunction::kGrimWard) {
+            // Grim Ward (FUN_005d89b0; the client's own FUN_004c7f50): the corpse, used up, becomes the totem: its
+            // start row by the corpse's size, on the free spot nearest it.
+            const int used = corpse_near(caster.to_x, caster.to_y, skill.srvstfunc);
+            if (used < 0 || !level) return;
+            auto& corpse = monsters[std::size_t(used)];
+            const auto& type_info = game_data->monsters.types[std::size_t(corpse.type)];
+            const auto& row = type_info.large ? skill.srvmissilec : type_info.small ? skill.srvmissileb : skill.srvmissilea;
+            const auto found = game_data->missiles.find(row);
+            const Crowd nobody;
+            const auto spot = free_spot_near(*level, frame_crowd ? *frame_crowd : nobody, nullptr,
+                                             int(std::floor(corpse.unit.x * 5)), int(std::floor(corpse.unit.y * 5)), 2, 0x1000);
+            if (found == game_data->missiles.end() || !spot) return;
+            launch(found->second, skill, lvl, (float(spot->first) + 0.5f) / 5, (float(spot->second) + 0.5f) / 5, 0, 0, found->second.range, now_ms);
+            corpse.corpse_used = true;
         } else if (skill.srvdofunc == ServerDoFunction::kVolcano) {                     // Volcano (FUN_005c8080): at the target point
             // rand(0x100) on the caster's seed (0x5c8100) as its data +0x28, the seed of its throws.
             const auto throws = std::uint32_t(caster_seed(caster)(0x100));
@@ -1012,6 +1026,22 @@ auto Fight::bolt_heals_ally(Missile& missile, std::uint32_t now_ms) -> bool {
             return true;
         }
         return false;
+    }
+
+// Hit 50 (FUN_005ac800, Poison Creeper's trail): it strikes (2) but for its last sHitPar1 frames (0).
+static bool vine_wilts(const Missile& missile, std::uint32_t now_ms) {
+        if (!missile.info || missile.info->hit_func != 50) return false;
+        const int flown = int(now_ms - missile.born) / 40 - 1, total = int(missile.dies - missile.born) / 40;
+        return flown >= total - missile.info->hit_par1;
+    }
+
+// Re-aimed at its subtile plus its way (FUN_00648ad0, FUN_00649970).
+static void aim_way(Missile& missile) {
+        const int at_x = int(std::floor(missile.x * 5)), at_y = int(std::floor(missile.y * 5));
+        missile.retarget = std::pair{ (float(at_x + missile.way_x) + 0.5f) / 5, (float(at_y + missile.way_y) + 0.5f) / 5 };
+        const float speed = std::hypot(missile.velocity_x, missile.velocity_y), length = std::max(std::hypot(float(missile.way_x), float(missile.way_y)), 0.01f);
+        missile.velocity_x = float(missile.way_x) / length * speed; missile.velocity_y = float(missile.way_y) / length * speed;
+        missile.dir = missile_facing(missile.x, missile.y, missile.velocity_x, missile.velocity_y);
     }
 
 // FUN_005ae520 -> FUN_005ae1f0: update standing burners, including
@@ -1247,15 +1277,20 @@ auto Fight::missile_tick(std::uint32_t now_ms) -> void {
                            sub->second.range + sub->second.lev_range * missile.level, now_ms).aim_at = aim;
                 }
             }
+            // 35 (FUN_005b0640, Royal Strike's chaos ice; the client's own do 58): every Param1 frames its way swerves
+            // and it's re-aimed at its subtile plus that. Its first run is at age 0, as 16's.
+            if (missile_info.srv_do == 35 && (age - 1) % std::max(missile_info.param1, 1) == 0) {
+                d2d::rules::Rng turn{ missile.way_seed };
+                std::tie(missile.way_x, missile.way_y) = d2d::rules::swerved_way({ missile.way_x, missile.way_y }, turn);
+                missile.way_seed = turn.low;
+                aim_way(missile);
+            }
             // 16 (FUN_005af170, the Frozen Orb's last ring; the client's own do 20, FUN_004d47f0): under age Param1,
             // every Param2 frames its way (data +0x28 / +0x2c) turns an eighth and it's re-aimed at its subtile plus that.
             // game.exe's first run is at age 0, d2d's at 1 (do 7's note above).
             if (missile_info.srv_do == 16 && age - 1 < missile_info.param1 && (age - 1) % std::max(missile_info.param2, 1) == 0) {
                 std::tie(missile.way_x, missile.way_y) = d2d::rules::curled_way(missile.way_x, missile.way_y);
-                missile.retarget = std::pair{ (float(at_x + missile.way_x) + 0.5f) / 5, (float(at_y + missile.way_y) + 0.5f) / 5 };
-                const float speed = std::hypot(missile.velocity_x, missile.velocity_y), length = std::max(std::hypot(float(missile.way_x), float(missile.way_y)), 0.01f);
-                missile.velocity_x = float(missile.way_x) / length * speed; missile.velocity_y = float(missile.way_y) / length * speed;
-                missile.dir = missile_facing(missile.x, missile.y, missile.velocity_x, missile.velocity_y);
+                aim_way(missile);
             }
             // 27 (FUN_005afa30, Tornado): every Param1 (else calc4) frames its
             // damage within Param2 (else aurarange) subtiles.
@@ -1425,7 +1460,7 @@ auto Fight::skill_missile_hits(Missile& missile, std::size_t monster_index, std:
             missile.struck->push_back(int(monster_index));
             return false;
         }
-        if (missile_info.hit_func == 26) return false;                 // Grim Ward's start: it lands (burst)
+        if (missile_info.hit_func == 26 || vine_wilts(missile, now_ms)) return false;                 // Grim Ward's start: it lands (burst)
         // 53 (FUN_005aca50, Rabies' contagion): with frames left to give it infects the monster and strikes (dmg 11 the
         // poison's length), else it ends there unstruck (contagion_left).
         if (missile_info.hit_func == 53) {
@@ -1486,7 +1521,7 @@ auto Fight::skill_missile_hits(Missile& missile, std::size_t monster_index, std:
         // missile (ESI, 0x5aa7a3) and is aimed at the picked unit's x / y
         // (EDI, 0x5aa855: request +0x1c / +0x20); the skill's radius is at
         // least 1 (0x5aa7f0).
-        if (missile_info.hit_func == 12 && missile.hops > 1) {
+        if (missile_info.hit_func == 12 && missile.hops > 1) {   // 0x4cf800: the client's hit 16
             const int radius = missile_info.hit_par1 > 0 ? missile_info.hit_par1 : std::max(calc(*skill, skill->aurarange, missile.level), 1);
             auto sub = [](float cells) { return int(std::floor(cells * 5)); };
             const auto wall = [&](int at_x, int at_y) { return level->blocked((float(at_x) + 0.5f) / 5, (float(at_y) + 0.5f) / 5, 0x04); };
@@ -1555,7 +1590,7 @@ auto Fight::player_missile_hits(Missile& missile, Hero& struck, std::uint32_t no
             shrine_potion_burst(missile, now_ms);
             return true;
         }
-        if (!missile.info || missile.info->srv_do == 5 || missile.info->srv_do == 30 || std::ranges::contains(kPasses, missile.info->hit_func)) return false;
+        if (!missile.info || missile.info->srv_do == 5 || missile.info->srv_do == 30 || std::ranges::contains(kPasses, missile.info->hit_func) || vine_wilts(missile, now_ms)) return false;
         if (missile.info->hit_func == 7 && missile.info->hit_par2 != 0) return false;
         if (missile.info->hit_func == 10 && missile.target >= 0 && std::size_t(missile.target) < monsters.size() && monsters[std::size_t(missile.target)].alive()) return false;
         if (std::ranges::contains(*missile.struck, key)) return false;
@@ -1692,47 +1727,65 @@ auto Fight::missile_hit_blow(Missile& missile, const d2d::rules::Target& target,
         // the block on the struck unit's (FUN_0057dd60).
         auto& owner = owner_seed(missile);
         auto& own_seed = missile_seed(missile, spawning.game);
-        d2d::rules::Blow blow{ .hit = true };
-        if (damage.srcdam > 0) {
-            d2d::rules::Swing swing;
-            swing.srcdam = damage.srcdam;
-            swing.half_2h_src = missile.info->half_2h_src;   // FUN_0064b860 0x64bafa
-            swing.ed_pct = missile.ed_pct;
-            swing.ar_pct = missile.ar_pct;
-            swing.missile = true;
-            swing.crit = missile.crit;
-            // One roll with the weapon's (FUN_0064b860, 0x64bdf7); a burst rolls that record once (FUN_005a8c70) and each
-            // unit it takes in gets a copy: its first unit's draw (roll->phys) for the rest.
-            d2d::rules::row_into_record(damage, swing);
-            if (roll && roll->phys < 0) {                            // drawn as the record is, before any unit's to-hit
-                const auto physical = d2d::rules::missile_physical(fighter, target, swing);
-                roll->phys = int(physical.high > physical.low ? physical.low + own_seed(int(physical.high - physical.low)) : physical.low);
+        const auto built = [&](d2d::rules::MissileDamage hurts, const d2d::rules::Target& struck) {
+            d2d::rules::Blow blow{ .hit = true };
+            if (hurts.srcdam > 0) {
+                d2d::rules::Swing swing;
+                swing.srcdam = hurts.srcdam;
+                swing.half_2h_src = missile.info->half_2h_src;   // FUN_0064b860 0x64bafa
+                swing.ed_pct = missile.ed_pct;
+                swing.ar_pct = missile.ar_pct;
+                swing.missile = true;
+                swing.crit = missile.crit;
+                // One roll with the weapon's (FUN_0064b860, 0x64bdf7); a burst rolls that record once (FUN_005a8c70) and each
+                // unit it takes in gets a copy: its first unit's draw (roll->phys) for the rest.
+                d2d::rules::row_into_record(hurts, swing);
+                if (roll && roll->phys < 0) {                            // drawn as the record is, before any unit's to-hit
+                    const auto physical = d2d::rules::missile_physical(fighter, struck, swing);
+                    roll->phys = int(physical.high > physical.low ? physical.low + own_seed(int(physical.high - physical.low)) : physical.low);
+                }
+                if (roll) swing.rolled = roll->phys;
+                // The skill's element is in the record with the owner's (missile_record), rolled once with them;
+                // a stun's length and Blessed Hammer's classes stay the skill's own (missile_blow).
+                if (hurts.etype >= 0 && hurts.etype < 5 && hurts.undead_pct == 0 && hurts.demon_pct == 0) {
+                    swing.element = hurts;
+                    hurts.etype = -1;
+                }
+                swing.pierce = missile_pierce(missile);
+                swing.shared = roll;
+                swing.function = function;
+                swing.sure_hit = !missile.info->to_hit;
+                swing.hit_poison_len = lengths.poison;          // written over the filled record (FUN_005aa8b0)
+                blow = d2d::rules::player_blow(fighter, struck, clvl, owner, swing, &own_seed, &struck_seed);
+            } else if (missile.info->to_hit) {
+                const auto [attack_rating, defense] = d2d::rules::player_to_hit(fighter, struck, 0);
+                blow.hit = int(owner(100)) < d2d::rules::hit_chance(attack_rating, defense, clvl, struck.level);
+                blow.prevent_heal = blow.hit && fighter.prevent_heal;
             }
-            if (roll) swing.rolled = roll->phys;
-            // The skill's element is in the record with the owner's (missile_record), rolled once with them;
-            // a stun's length and Blessed Hammer's classes stay the skill's own (missile_blow).
-            if (damage.etype >= 0 && damage.etype < 5 && damage.undead_pct == 0 && damage.demon_pct == 0) {
-                swing.element = damage;
-                damage.etype = -1;
-            }
-            swing.pierce = missile_pierce(missile);
-            swing.shared = roll;
-            swing.function = function;
-            swing.sure_hit = !missile.info->to_hit;
-            swing.hit_poison_len = lengths.poison;          // written over the filled record (FUN_005aa8b0)
-            blow = d2d::rules::player_blow(fighter, target, clvl, owner, swing, &own_seed, &struck_seed);
-        } else if (missile.info->to_hit) {
-            const auto [attack_rating, defense] = d2d::rules::player_to_hit(fighter, target, 0);
-            blow.hit = int(owner(100)) < d2d::rules::hit_chance(attack_rating, defense, clvl, target.level);
-            blow.prevent_heal = blow.hit && fighter.prevent_heal;
-        }
-        // The record's bypass flags (FUN_0064b860 sets them on its SrcDamage path, 0x64bcbb..) take its every
-        // field in FUN_0057c1e0, the skill's elements as the weapon's.
-        const d2d::rules::Target resisting = damage.srcdam > 0 ? d2d::rules::bypassed(target, fighter.bypass) : target;
-        const auto owners_pierce = missile_pierce(missile);
-        if (blow.hit) blow = d2d::rules::missile_blow(damage, resisting, owners_pierce, own_seed, blow, roll);
-        d2d::rules::record_lengths(blow, lengths.chill, lengths.stun, resisting, owners_pierce[2]);
-        blow.hit_class = missile.info->hit_class | skill->hit_class;
+            // The record's bypass flags (FUN_0064b860 sets them on its SrcDamage path, 0x64bcbb..) take its every
+            // field in FUN_0057c1e0, the skill's elements as the weapon's.
+            const d2d::rules::Target resisting = hurts.srcdam > 0 ? d2d::rules::bypassed(struck, fighter.bypass) : struck;
+            const auto owners_pierce = missile_pierce(missile);
+            if (blow.hit) blow = d2d::rules::missile_blow(hurts, resisting, owners_pierce, own_seed, blow, roll);
+            d2d::rules::record_lengths(blow, lengths.chill, lengths.stun, resisting, owners_pierce[2]);
+            blow.hit_class = missile.info->hit_class | skill->hit_class;
+            return blow;
+        };
+        // A pet's missile may be the pet's critical hit (FUN_005ad730 at 0x5ad884), drawn on the pet's seed after all of
+        // the record's; it has the draw though the unit blocked it. A burst's roll is kept as drawn for its next unit.
+        const int crit = shooter ? shooter->monster.stats.crit : 0;
+        if (crit <= 0) return built(damage, target);
+        const auto owner_before = owner, own_before = own_seed, struck_before = struck_seed;
+        const auto roll_before = roll ? *roll : d2d::rules::MissileRoll{};
+        auto blow = built(damage, target);
+        if (!(blow.hit || blow.blocked) || !d2d::rules::monster_crit(crit, owner) || !blow.hit) return blow;
+        const auto owner_after = std::exchange(owner, owner_before), own_after = std::exchange(own_seed, own_before),
+                   struck_after = std::exchange(struck_seed, struck_before);
+        if (roll) *roll = roll_before;
+        auto twice = target;
+        twice.pair_pct *= 2;
+        blow = built(damage, twice);
+        owner = owner_after; own_seed = own_after; struck_seed = struck_after;
         return blow;
     }
 
@@ -1895,7 +1948,7 @@ auto Fight::burst(Missile& missile, std::uint32_t now_ms, int struck) -> void {
             // 51 (FUN_005ac870, volcano debris 2 at its end): HitSubMissile1..3 that are set, each from the missile
             // (tools/emu/missmode.py); its row (481) sets the first alone.
             case 4: case 36: case 51: if (sub) sub_at(missile.x, missile.y, 0, 0); break;
-            case 26:
+            case 26:   // 0x4d0380: the client's hit 29
                 // Grim Ward's start (FUN_005ab8d0): one sub-missile on the spot, flags 0x8001, its
                 // Range sHitPar1, else calc1 at least 5 (tools/emu/hit_grim_ward.py).
                 if (sub) sub_at(missile.x, missile.y, 0, 0, missile_info.hit_par1 > 0 ? missile_info.hit_par1 : std::max(calc(*skill, skill->calc[0], missile.level), 5));

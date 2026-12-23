@@ -112,7 +112,7 @@ Scene::PlayerAnim load_npc_composite(const d2d::mpq::Stack& mpqs, const Npc& npc
         static_cast<GameData::AnimTiming&>(out) = std::move(cof.timing);
         for (const auto& layer : out.cof.layer_defs()) {
             if (layer.type >= 16) continue;
-            std::string comp = npc.comp[layer.type].empty() ? "lit" : npc.comp[layer.type];
+            std::string comp = npc.comp[layer.type].empty() ? "lit" : npc.comp[layer.type];   // 0x503740
             std::string weapon_class = layer.weapon_class;
             for (auto* text : { &comp, &weapon_class }) for (auto& letter : *text) letter = char(std::toupper(letter));
             std::snprintf(path, sizeof(path), R"(data\global\%s\%s\%s\%s%s%s%s%s.dcc)",
@@ -136,7 +136,7 @@ namespace {
 std::string font_path(const Scene& scene, std::string_view name, std::string_view ext) {
     const auto folder = name == "fontingamechat" ? game::language_chat_font_folder(scene.language)
                                                  : game::language_font_folder(scene.language);
-    return std::format(R"(data\local\FONT\{}\{}.{})", folder, name, ext);
+    return std::format(R"(data\local\FONT\{}\{}.{})", folder, name, ext);   // 0x501490, 0x501580
 }
 
 std::string ui_path(const Scene& scene, std::string_view rest) {
@@ -245,7 +245,7 @@ void load_ui_sprites(Scene& scene, const d2d::mpq::Stack& mpqs) {
             if (auto bytes = mpqs.try_read(base + "S.dc6")) scene.automap_miniatures_small[file] = d2d::dc6::Sprite(*bytes);
         }
     }
-    sprite(R"(data\global\ui\menu\waygatebackground.dc6)", scene.wp_bg);
+    sprite(R"(data\global\ui\menu\waygatebackground.dc6)", scene.wp_bg);   // 0x49c580
     sprite(R"(data\global\ui\menu\waygateicons.dc6)", scene.wp_icons);
     sprite(R"(data\global\ui\menu\waygatetabs.dc6)", scene.wp_tabs[0]);
     sprite(R"(data\global\ui\menu\expwaygatetabs.dc6)", scene.wp_tabs[1]);
@@ -254,14 +254,14 @@ void load_ui_sprites(Scene& scene, const d2d::mpq::Stack& mpqs) {
     if (auto loaded = try_font(scene, mpqs, "fontingamechat")) scene.font_chat = std::move(*loaded);
     if (auto loaded = try_font(scene, mpqs, "font30")) scene.font30 = std::move(*loaded);
     sprite(ui_path(scene, "youdiedhardcore.dc6"), scene.you_died);
-    sprite(ui_path(scene, "youdiedinst.dc6"), scene.you_died_inst);
+    sprite(ui_path(scene, "youdiedinst.dc6"), scene.you_died_inst);   // 0x47dbb0
     for (const auto name : game_menu_images())
         if (!scene.menu_text.contains(std::string(name)))
             if (auto bytes = mpqs.try_read(ui_path(scene, std::string(name) + ".dc6")))
                 scene.menu_text.emplace(std::string(name), d2d::dc6::Sprite(*bytes));
     sprite(R"(data\global\ui\CURSOR\pentspin.dc6)", scene.pentspin);
     sprite(R"(data\global\ui\menu\boxpieces.dc6)", scene.boxpieces);
-    sprite(R"(data\global\ui\menu\textslid.dc6)", scene.textslid);
+    sprite(R"(data\global\ui\menu\textslid.dc6)", scene.textslid);   // 0x4be020
     sprite(R"(data\global\ui\Menu\800helpborder.dc6)", scene.help_border);
     sprite(R"(data\global\ui\Menu\helpborder.dc6)", scene.help_border_small);
     sprite(R"(data\global\ui\MENU\scroin.dc6)", scene.scroll);
@@ -269,7 +269,7 @@ void load_ui_sprites(Scene& scene, const d2d::mpq::Stack& mpqs) {
     sprite(R"(data\global\ui\MENU\scroin3.dc6)", scene.scroll_glow);
     sprite(R"(data\global\ui\PANEL\NPCInv.dc6)", scene.npc_inv);
     sprite(R"(data\global\ui\Menu\party.dc6)", scene.party_panel);
-    sprite(R"(data\global\ui\Menu\partybuttons.dc6)", scene.party_buttons);
+    sprite(R"(data\global\ui\Menu\partybuttons.dc6)", scene.party_buttons);   // 0x49c0a0
     sprite(R"(data\global\ui\Menu\partyboxes.dc6)", scene.party_boxes);
     sprite(R"(data\global\ui\Menu\partybar.dc6)", scene.party_bar);
     sprite(R"(data\global\ui\PANEL\inv_armor.dc6)", scene.inv_armor);
@@ -333,7 +333,7 @@ void load_ui_sprites(Scene& scene, const d2d::mpq::Stack& mpqs) {
     sprite(R"(data\global\ui\PANEL\inv_boots.dc6)", scene.inv_boots);
     sprite(R"(data\global\ui\PANEL\inv_ring_amulet.dc6)", scene.inv_ring_amulet);
     sprite(R"(data\global\ui\PANEL\level.dc6)", scene.level_button);
-    sprite(R"(data\global\ui\PANEL\levelsocket.dc6)", scene.level_socket);
+    sprite(R"(data\global\ui\PANEL\levelsocket.dc6)", scene.level_socket);   // 0x4a6460
     sprite(R"(data\global\ui\PANEL\DuroIcon.dc6)", scene.duro_icon);
     sprite(R"(data\global\ui\PANEL\Invwarn.dc6)", scene.ammo_icon);
     sprite(R"(data\global\ui\PANEL\skillpoints.dc6)", scene.points_box);
@@ -341,6 +341,7 @@ void load_ui_sprites(Scene& scene, const d2d::mpq::Stack& mpqs) {
     sprite(R"(data\global\ui\PANEL\TradeStash.dc6)", scene.stash_panel[1]);
     sprite(R"(data\global\ui\PANEL\trade.dc6)", scene.trade_panel);
     sprite(R"(data\global\ui\PANEL\tradebtn.dc6)", scene.trade_button);
+    // 0x492c20
     static constexpr const char* kClassIcon[7] = { "Amazon", "Sorceress", "Necromancer", "Paladin", "Barbarian", "Druid", "Assassin" };
     for (std::size_t class_index = 0; class_index < 7; ++class_index)
         if (auto bytes = mpqs.try_read(std::string(R"(data\global\ui\Hireables\)") + kClassIcon[class_index] + "Icon.dc6"))
@@ -355,9 +356,9 @@ void load_ui_sprites(Scene& scene, const d2d::mpq::Stack& mpqs) {
     static constexpr const char* kIcons[7] = { "Am", "So", "Ne", "Pa", "Ba", "Dr", "As" };
     for (std::size_t class_index = 0; class_index < 7; ++class_index) {
         if (auto bytes = mpqs.try_read(std::string(R"(data\global\ui\SPELLS\skltree_)") + kTree[class_index] + "_back.dc6"))
-            scene.skill_tree_bg[class_index] = d2d::dc6::Sprite(*bytes);
+            scene.skill_tree_bg[class_index] = d2d::dc6::Sprite(*bytes);   // 0x4aa920
         if (auto bytes = mpqs.try_read(std::string(R"(data\global\ui\SPELLS\)") + kIcons[class_index] + "Skillicon.dc6"))
-            scene.skill_icons[class_index] = d2d::dc6::Sprite(*bytes);
+            scene.skill_icons[class_index] = d2d::dc6::Sprite(*bytes);   // 0x4a8a30, 0x4a8c80: loaded once a class
     }
     if (auto bytes = mpqs.try_read(R"(data\global\ui\SPELLS\Skillicon.dc6)")) scene.generic_skill_icons = d2d::dc6::Sprite(*bytes);
     sprite(R"(data\global\ui\menu\questbackground.dc6)", scene.quest_bg);

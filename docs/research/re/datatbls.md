@@ -996,3 +996,15 @@ above said a file named `0` is skipped, where it ends the row.
 | Oracle | Functions |
 |---|---|
 | `datatbls_finish.py` | `FUN_006118b0`, `00611bd0`, `00611c70`, `00611ee0`, `00611f40`, `00611fa0`, `00611fe0`, `00612030`, `00613d30`, `00617c30`, `00618c90`, `00619140`, `0061e520`, `0061fae0` |
+
+## Plumbing d2d does its own way
+
+Nothing to port: `replaced.tsv` has a row for each.
+
+| Functions | What | In d2d |
+|---|---|---|
+| `FUN_006121f0` | writes a compiled table to DATA\GLOBAL\EXCEL\<name>.bin (the -txt compile step), only caller CompileTxt FUN_006122f0 | reads the tables into its own containers (components/txt, gamedata_load): no loader to match |
+| `FUN_00633ed0`, `FUN_006412f0`, `FUN_006414b0`, `FUN_00641500`, `FUN_00646140`, `FUN_0065b480`, `FUN_0065b500`, `FUN_0065b570`, `FUN_0065b5e0`, `FUN_0065b620`, `FUN_00664ab0` | a loaded table's row n, row count or address, with a bounds check: no rule | reads the tables into its own containers (components/txt, gamedata_load): no loader to match |
+| `FUN_00650eb0`, `FUN_006617b0`, `FUN_00668510` | a table code padded with spaces to four characters; d2d keeps codes trimmed | reads the tables into its own containers (components/txt, gamedata_load): no loader to match |
+| `FUN_00651040`, `FUN_006619a0`, `FUN_006685c0`, `FUN_00669080`, `FUN_006690b0` | loader steps: monster type nesting depths, a calc column compiled into the code buffer, cubemain.txt's input and output columns split | reads the tables into its own containers (components/txt, gamedata_load): no loader to match |
+| `FUN_00663750` | the next Hireling row of an Id, or holding a name string (+0x114..+0x116), of Version 0 (classic) or 100, and its Act - 1: d2d walks rules.hirelings | reads the tables into its own containers (components/txt, gamedata_load): no loader to match |

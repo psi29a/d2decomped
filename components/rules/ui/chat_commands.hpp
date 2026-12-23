@@ -16,7 +16,7 @@ namespace d2d::rules {
 std::optional<int> players_command(std::string_view line);
 
 // The players a monster's life, experience (FUN_00573930) and NoDrop
-// (FUN_0055a6d0) count (FUN_00535790): those in the game, or the /players
+// (FUN_0055a6d0) count (FUN_00535790): those in the game and not dead, or the /players
 // setting (DAT_00883d70, 0 until set) when it's larger. game.exe takes the
 // setting only in a game its own process serves (game +0x6a 1..3: single
 // player, a TCP or open-game host), the only games d2d's World runs.

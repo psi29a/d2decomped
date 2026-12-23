@@ -30,7 +30,7 @@ namespace d2d::rules {
 
 // The game's found-uniques bit for UniqueItems `row` (game +0x1b24); a row over 0x1000, or a negative one read
 // unsigned, counts as found.
-inline bool unique_found(const std::vector<bool>& found, int row) {
+inline bool unique_found(const std::vector<bool>& found, int row) {   // 0x5564d0
     if (unsigned(row) > 0x1000u) return true;
     return std::size_t(row) < found.size() && found[std::size_t(row)];
 }

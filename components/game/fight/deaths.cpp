@@ -12,6 +12,7 @@
 #include "log.hpp"
 #include "npc.hpp"
 
+#include <chat_commands.hpp>
 #include <combat.hpp>
 #include <d2s.hpp>
 #include <d2s_items.hpp>
@@ -184,6 +185,7 @@ auto Fight::boss_events(std::span<Foe> foes, std::uint32_t now_ms) -> void {
             // Their 8 charged bolts (FUN_005a29a0 / FUN_005a2ee0): 2 at the subtile
             // beside it each way (0x6e2188 / 0x6e2178), wandering as Charged
             // Bolt's (flags 0x21, FUN_005c9290 with 0 and 1).
+            // 0x4ad6e0, 0x4ad890, 0x4ad8e0, 0x4ad920: the client's own, by umod.
             auto charged_bolts = [&](const char* name, int bolt_level) {
                 const auto ring = std::make_shared<std::vector<int>>();
                 for (const auto& [dir_x, dir_y] : kCompass)
@@ -328,6 +330,7 @@ auto Fight::boss_events(std::span<Foe> foes, std::uint32_t now_ms) -> void {
                     // the one it struck last (missiles_update's last_unit_rule; tools/emu/standing_rehit.py).
                     if (mummy) {
                         d2d::log::info("{} leaves a poison cloud", monster.npc.name);
+                        // 0x4ad510: the client's.
                         boss_missile(monster, "corpsepoisoncloud", 0, 0, std::make_shared<std::vector<int>>(), now_ms, mlvl);
                     }
                     if (has(d2d::rules::umod::fire)) fire_blast(monster, foes, now_ms);
@@ -370,6 +373,7 @@ auto Fight::quest_death(Monster& boss, std::uint32_t now_ms) -> void {
         const auto radament = game_data->missiles.find("radamentdeath");
         if (const auto hands = game_data->missiles.find("radamenthandofgod");
             boss.type == row(0xe5) && radament != game_data->missiles.end() && hands != game_data->missiles.end()) {
+            // 0x46ba90: the client's.
             Missile death{ &radament->second, boss.unit.x, boss.unit.y, 0, 0, 0, now_ms, now_ms + std::uint32_t(std::max(radament->second.range, 1)) * 40, {} };
             death.visual_only = true;                               // a server do 19 / client do 32 row with no cel of its own: what shows is the client's
             death.sub = &hands->second;
@@ -500,7 +504,8 @@ auto Fight::suicide_blast(Monster& monster, std::span<Foe> foes, std::uint32_t n
         const int chill = element >= 2 ? element : 0;
         for (auto& foe : foes) {
             if (!blast_reaches(monster, foe, aip[3])) continue;
-            foe.take(d2d::rules::blast_damage(foe.fighter, pts << 8, elem_type, elem_fine, chill, monster.stats.prime_evil), monster.id);
+            const int scale = d2d::rules::monster_crit(monster.stats.crit, monster.seed) ? 2 : 1;   // FUN_005ad730
+            foe.take(d2d::rules::blast_damage(foe.fighter, (pts << 8) * scale, elem_type, elem_fine * scale, chill, monster.stats.prime_evil), monster.id);
         }
         const char* const look = element == 1 ? "suicidefireexplode" : element >= 2 ? "suicideiceexplode" : "suicidecorpseexplode";
         if (const auto found = game_data->missiles.find(look); found != game_data->missiles.end()) {
@@ -532,7 +537,8 @@ auto Fight::fire_blast(Monster& monster, std::span<Foe> foes, std::uint32_t now_
         const int fine = (low + monster.seed(high - low)) << 6;   // FUN_005a2620: rand(high - low) on its seed (0x5a27d6), << 6 at 0x5a2819
         for (auto& foe : foes) {
             if (!blast_reaches(monster, foe, monster.difficulty + 4)) continue;
-            foe.take(d2d::rules::blast_damage(foe.fighter, fine, 0, fine, 0, monster.stats.prime_evil), monster.id);
+            const int hurt = d2d::rules::monster_crit(monster.stats.crit, monster.seed) ? fine * 2 : fine;   // FUN_005ad730
+            foe.take(d2d::rules::blast_damage(foe.fighter, hurt, 0, hurt, 0, monster.stats.prime_evil), monster.id);
         }
         if (const auto found = game_data->missiles.find("monstercorpseexplode"); found != game_data->missiles.end()) {
             Missile x{ &found->second, monster.unit.x, monster.unit.y, 0, 0, 0, now_ms, now_ms + std::uint32_t(std::max(found->second.range, 1)) * 40, {} };
@@ -622,19 +628,25 @@ auto Fight::reanimate_roll(Monster& monster) -> void {
         }
     }
 
+// FUN_00535760 passes over one dying or dead (FUN_005541b0).
+auto Fight::game_players() const -> int {
+        const auto living = std::ranges::count_if(heroes, [](const Hero* hero) { return hero->character.stats.values[d2d::d2s::kLife] > 0; });
+        return d2d::rules::game_players(int(living) + players_elsewhere, players_setting);
+    }
+
 // The death (FUN_005a6920) raises event 10 on the victim, then event 9 (kill) on its killer with the victim as the
 // other and no record (0x5a6af4..0x5a6aff): a poison's kill too. A hit's kill raises them in FUN_0057c6c0 with the
 // hit's record (0x57c945..0x57c970), and none for a record whose result flags have 0x20 (a reflected one: Iron
 // Maiden's, thorns'); the killer of a monster's or a pet's kill is that unit, with no gear (KillRecord::none).
 // Three of its item handlers top up a pool: item_manaafterkill (stat 138, FUN_005c0130) only on a player killer's mana (0x5c0145);
 // item_healafterkill (stat 86, FUN_005c01d0) on any killer's life; item_healafterdemonkill (stat 139, FUN_005c0260) the
-// same, the victim a demon (FUN_0063e940: MonStats +0xd & 0x20). Each
+// same, the victim a demon (FUN_0063e940: MonStats +0xd & 0x20); item_restinpeace (stat 108, FUN_005c0770) marks the victim. Each
 // value is its stat over the killer's gear (rules::event_value), the new pool rules::pool_after_kill, its
 // overlay 0x98 (stealmana) / 0x97 (steallife) on the killer (FUN_00621e40).
 // Skill on kill (stat 196, FUN_005c0470) rolls with the record the kill carries: none (rolls), a weapon's (hit flag
 // 0x20: rolls), another's (none rolled), the victim the other. All four run as the killer's event-9 hooks do, the
 // newest key first (worn_hooks; skills.md "Item stats").
-auto Fight::kill_events(const Monster& monster, KillRecord record, std::uint32_t now_ms) -> void {
+auto Fight::kill_events(Monster& monster, KillRecord record, std::uint32_t now_ms) -> void {
         constexpr int kStealLife = 0x97, kStealMana = 0x98;
         if (merc_blow && (!actor->merc || !actor->merc->alive())) return;
         const auto props = gear_props(*game_data, merc_blow ? actor->character.merc_items : actor->character.items);
@@ -653,7 +665,7 @@ auto Fight::kill_events(const Monster& monster, KillRecord record, std::uint32_t
         };
         const auto* type_info = mon_type_at(*game_data, monster.type);
         const bool demon = type_info && type_info->demon;
-        const std::array stats{ d2d::rules::kStatManaAfterKill, d2d::rules::kStatSkillOnKill, d2d::rules::kStatHealAfterKill, d2d::rules::kStatHealAfterDemonKill };
+        const std::array stats{ d2d::rules::kStatManaAfterKill, d2d::rules::kStatSkillOnKill, d2d::rules::kStatRestInPeace, d2d::rules::kStatHealAfterKill, d2d::rules::kStatHealAfterDemonKill };
         for (const auto& hook : worn_hooks(merc_blow, stats)) {
             if (hook.stat == d2d::rules::kStatSkillOnKill)
                 item_event_skill(d2d::rules::event_skill(hook), merc_blow, int(&monster - monsters.data()), record != KillRecord::no_record, record == KillRecord::weapon, now_ms);
@@ -663,6 +675,12 @@ auto Fight::kill_events(const Monster& monster, KillRecord record, std::uint32_t
                     values[d2d::d2s::kMana] = *mana;
                     d2d::rules::add_one_shot(actor->one_shots, kStealMana, now_ms);
                 }
+            } else if (hook.stat == d2d::rules::kStatRestInPeace) {
+                // Slain monsters rest in peace (FUN_005c0770): state 172, udead but not hidden, so the body lies there
+                // and nothing raises, eats or explodes it.
+                // ponytail: the state's look isn't made (setfunc 17: redemption's missile, paladin_redeemed_soul).
+                monster.corpse_used = true;
+                monster.corpse_hide_at = std::numeric_limits<std::uint32_t>::max();
             } else if (hook.stat == d2d::rules::kStatHealAfterKill) top_up_life(d2d::rules::event_value(props, d2d::rules::kStatHealAfterKill));
             else if (hook.stat == d2d::rules::kStatHealAfterDemonKill && demon) top_up_life(d2d::rules::event_value(props, d2d::rules::kStatHealAfterDemonKill));
         }

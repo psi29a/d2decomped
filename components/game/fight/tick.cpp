@@ -293,13 +293,15 @@ auto Fight::cast(int skill, std::uint32_t now_ms, std::optional<std::pair<float,
     }
 
 // Frenzy's state (FUN_005d8c70): each hit that lands raises it a level,
-// up to the skill's, for auralencalc ticks; its aurastats (velocitypercent
+// up to the skill's (Feral Rage's and Maul's, FUN_005c77c0: up to their
+// calc2, level / 2 + 3), for auralencalc ticks; its aurastats (velocitypercent
 // dm34, attackrate dm56) are taken at that level.
 auto Fight::frenzy(const d2d::rules::Skill& skill, std::uint32_t now_ms) -> void {
         const int lvl = skill_level ? skill_level(skill.id) : 1;
         const auto env = calc_env();
         const auto found = std::ranges::find(actor->self_states, skill.id, &SelfState::skill);
-        const int frenzy_charges = std::min(found == actor->self_states.end() ? 1 : found->level + 1, lvl);
+        const int most = skill.srvdofunc == ServerDoFunction::kStackingStrike ? d2d::rules::eval_calc(game_data->skills, skill.calc[1], env, skill.id, lvl) : lvl;
+        const int frenzy_charges = std::min(found == actor->self_states.end() ? 1 : found->level + 1, most);
         const auto until = now_ms + std::uint32_t(std::max(d2d::rules::eval_calc(game_data->skills, skill.auralen, env, skill.id, lvl), 1)) * 40;
         if (found == actor->self_states.end()) actor->self_states.push_back({ skill.id, frenzy_charges, until, actor->next_effect_instance() });
         else *found = { skill.id, frenzy_charges, until, found->instance };
@@ -323,7 +325,7 @@ auto Fight::weapon_range() const -> int {
         return 0;
     }
 
-auto Fight::in_reach() const -> std::vector<int> {
+auto Fight::in_reach() const -> std::vector<int> {   // 0x4c7bd0: melee range + 4
         std::vector<int> out;
         if (d2d::rules::level_ids::is_town(level->id)) return out;
         auto sub = [](float cells) { return int(std::floor(cells * 5)); };
@@ -372,6 +374,7 @@ auto Fight::engage(std::uint32_t now_ms) -> std::optional<std::pair<float, float
         const auto& target = monsters[std::size_t(actor->attack_mon)];
         // Dead, or turned to the player's side while the button was held (Conversion): dropped, as
         // World::apply turns a fresh command on it away.
+        // 0x4814a0
         if (!target.alive() || target.ally_not_interact(*game_data, mon_level ? mon_level->id : 0)) { actor->attack_mon = -1; return std::nullopt; }
         const auto* skill = game_data->skills.get(actor->attack_skill);
         if (skill && (missile_skill(*skill) || spot_skill(*skill))) {   // from here, at it
@@ -824,9 +827,9 @@ auto Fight::world(bool in_moor, std::uint32_t now_ms, float elapsed, const Crowd
                 // A row's ProgSound (+0x34) plays only where a client function plays it, never on a loop of its
                 // animation: do 9 (FUN_004d39c0, Meteor's centre with its skill) once at age CltParam1 - 2, FUN_004ba790
                 // first stopping one playing on it (no do-9 row has a TravelSound); do 51's recycler blast at its birth
-                // (missiles_update); the Andariel control's columns (FUN_004d5310 -> FUN_004ce850 at age 0x13b), which
-                // d2d doesn't make.
+                // (missiles_update).
                 // Molten Boulder's (do 47, FUN_004d5950) as each bounce comes off its count (FUN_004da320).
+                // ponytail: the Andariel control's columns (0x4d5310 -> 0x4ce850 at age 0x13b) aren't made.
                 if (const int age = int(now_ms - missile.born) / 40; missile.info->clt_do == 47 && missile.info->prog_sound > 0 && age > 0 && age != missile.prog_sound_phase
                     && d2d::rules::motion_after(missile.motion, age).bounces < d2d::rules::motion_after(missile.motion, age - 1).bounces) {
                     cues.cue_on(missile.sound ? unit_key(kSoundOnMissile, missile.sound) : 0, missile.info->prog_sound, now_ms, missile.x, missile.y);

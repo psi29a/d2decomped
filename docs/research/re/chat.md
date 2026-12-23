@@ -275,3 +275,11 @@ formatting, callbacks and actual platform IME behavior are outside these
 checks. Re-check the instruction-level calling conventions with
 `tools/emu/disasm.py` and the three addresses; Ghidra omits register arguments
 and attributes the pushed handler count to the window getter.
+
+## Plumbing d2d does its own way
+
+Nothing to port: `replaced.tsv` has a row for each.
+
+| Functions | What | In d2d |
+|---|---|---|
+| `FUN_0047b4f0`, `FUN_0047b5c0` | the IME's candidate list ('1: ...') and composition line under the chat box | takes typed text from SDL's text input (apps/d2d/window.cpp), the system's IME composing it |

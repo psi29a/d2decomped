@@ -73,7 +73,7 @@ void draw_rain(std::vector<std::uint8_t>& framebuffer, const d2d::rules::Rain& r
         auto* pixel = framebuffer.data() + (std::size_t(y) * std::size_t(screen_w) + std::size_t(x)) * 4;
         pixel[0] = colour.r; pixel[1] = colour.g; pixel[2] = colour.b;
     };
-    const auto line = [&](int x, int y, int to_x, int to_y, std::uint8_t index) {   // FUN_006c8c80
+    const auto line = [&](int x, int y, int to_x, int to_y, std::uint8_t index) {   // FUN_006c8c80; 0x512930
         int run_x = to_x - x, run_y = to_y - y;
         const int step_x = run_x < 0 ? -1 : 1, step_y = run_y < 0 ? -1 : 1;
         run_x = std::abs(run_x); run_y = std::abs(run_y);

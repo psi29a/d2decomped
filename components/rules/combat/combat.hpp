@@ -65,6 +65,7 @@ struct Fighter {
     int demon_tohit = 0, undead_tohit = 0;          // stats 123 / 124: attack rating against demons / the undead
     std::array<std::pair<int, int>, 5> elem{};      // added damage (poison: its total over poison_len)
     int cold_len = 0, poison_len = 0;               // ticks
+    int monster_crit = 0;                           // a pet's or hireling's MonStats Crit (rules::monster_crit)
     // The gear's element stats as summed, before the masteries: fire 48 / 49, lightning 50 / 51, cold 54 / 55
     // (whole points), poison 57 / 58 (256ths a frame, before poison_len), magic 52 / 53; a missile's record
     // takes them (missile_record), with stat 101 else 59 as its poison length (record_poison_len).
@@ -704,6 +705,9 @@ Defended defender_rolls(const Fighter& defender, Motion motion, bool missile, bo
 // `rng` is the attacker's seed (the to-hit, the damage), `defender_rng` the defender's (the block,
 // Weapon Block, dodge, avoid, evade: FUN_0057dd60), `damage_rng` a missile's own (its damage rolls,
 // FUN_005a89a0); either missing rolls on `rng`.
+// A monster's critical hit (FUN_005a5560), last in its record on its own seed: MonStats Crit % doubles every damage
+// field. No draw without a Crit.
+bool monster_crit(int chance, Rng& attacker_seed);
 Taken monster_blow(const Fighter& defender, int dlvl, Motion motion, const MonStats& attacker, bool second_attack, Rng& rng,
                    bool missile = false, bool sure = false, bool exact = false, Rng* defender_rng = nullptr, Rng* damage_rng = nullptr);
 // Physical + optional single-element death blast (FUN_005a2620 Fire Enchanted,

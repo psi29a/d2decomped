@@ -38,6 +38,7 @@
 #include <sound_ids.hpp>
 #include <text_units.hpp>
 #include <tome_count.hpp>
+#include <town_intros.hpp>
 #include <town_npcs.hpp>
 #include <vendor.hpp>
 #include <waypoint_refusal.hpp>
@@ -128,7 +129,7 @@ auto World::toggle_hostility(Player& other, std::uint32_t requested, std::uint32
     } else {
         const auto party_member = [&](Player& member) {
             if (&member != actor && member.party == other.party
-                && member.character.stats.get(d2d::d2s::kLevel) >= d2d::rules::kHostileMinLevel) set_both(member);
+                && member.character.stats.get(d2d::d2s::kLevel) >= d2d::rules::kHostileMinLevel) set_both(member);   // 0x5a5d50, 0x5a60e0
         };
         each_player_anywhere(party_member);
     }
@@ -268,7 +269,7 @@ auto World::deal(const Command& command, std::uint32_t now_ms) -> bool {
             store_ids();
             return true;
         }
-        if (const auto* sell = std::get_if<cmd::Sell>(&command)) {
+        if (const auto* sell = std::get_if<cmd::Sell>(&command)) {   // 0x54bb20
             if (actor->store.npc < 0) return true;
             // The cursor's item (mode 4) leaves by FUN_0055eea0, wherever it was lifted from: it
             // already left its belt box or body slot at the lift (C->S 0x24, FUN_00560cd0).
@@ -295,7 +296,7 @@ auto World::deal(const Command& command, std::uint32_t now_ms) -> bool {
             if (belt) spill_belt(now_ms);                                          // FUN_00560cd0 -> FUN_005608c0
             return true;
         }
-        if (const auto* repair = std::get_if<cmd::Repair>(&command)) {
+        if (const auto* repair = std::get_if<cmd::Repair>(&command)) {   // 0x54bb60
             if (actor->store.npc < 0) return true;
             actor->store.reduced = reduced_prices();
             if (repair->item < 0) {
@@ -319,7 +320,7 @@ auto World::deal(const Command& command, std::uint32_t now_ms) -> bool {
         // Cain's identify (FUN_00578460): 100 gold an item, all at once, unless
         // quest 4's done or its reward's due; paid purse first, then the stash
         // (FUN_00576d90).
-        if (std::holds_alternative<cmd::Identify>(command)) {
+        if (std::holds_alternative<cmd::Identify>(command)) {   // 0x54bba0
             const bool any = d2d::rules::unidentified(actor->character.items) > 0;
             const int fee = d2d::rules::quest::bit(quests(), 4, 0) || d2d::rules::quest::bit(quests(), 4, 1) ? 0 : d2d::rules::unidentified(actor->character.items) * 100;
             if (!d2d::rules::pay(actor->character.stats, fee)) return true;
@@ -384,6 +385,7 @@ auto World::deal(const Command& command, std::uint32_t now_ms) -> bool {
         // (0x579d50): 9 for another NPC or no dead merc, 0xc short of gold,
         // 5 with it back.
         if (const auto* resurrect = std::get_if<cmd::ResurrectMerc>(&command)) {
+            if (!actor->character.expansion) return true;                                   // FUN_0054bc00: no answer
             auto& header = actor->character.header;
             if (std::size_t(resurrect->npc) >= level->npcs.size() || std::ranges::find(d2d::rules::kMercNpcs, level->npcs[std::size_t(resurrect->npc)].hc_idx) == d2d::rules::kMercNpcs.end()) {
                 actor->events.push_back(ev::TradeResult{ d2d::rules::Trade::refused, resurrect->npc });
@@ -543,6 +545,7 @@ auto World::deal(const Command& command, std::uint32_t now_ms) -> bool {
             put_back();
             return answer(true);
         }
+        // 0x54c940, 0x54c990: to a run, to a walk.
         if (const auto* run = std::get_if<cmd::Run>(&command)) { actor->running = run->running; return true; }
         if (const auto* chat = std::get_if<cmd::Chat>(&command)) {
             // The talker list: the old talk's end (FUN_00572f20, C->S 0x30), the
@@ -600,6 +603,7 @@ auto World::deal(const Command& command, std::uint32_t now_ms) -> bool {
             }
             const int index = waypoint_index(*game_data, travel->level);
             if (std::size_t(travel->npc) >= level->npcs.size() || level->npcs[std::size_t(travel->npc)].operate_fn != d2d::rules::operate_fn::kWaypoint
+                // 0x547f50
                 || travel->level == level->id || !actor->character.header.waypoint(actor->character.header.active_difficulty(), index)) return true;
             if (host_warps) return true;                       // joined: the host's 0x49 moves us, its reassign brings us
             const Level* destination = game_data->level(travel->level);
@@ -614,10 +618,15 @@ auto World::deal(const Command& command, std::uint32_t now_ms) -> bool {
             const float arrive_y = known ? std::floor((float(unit->y) + 0.5f) / 5) + 0.6f : float(destination->ds1.height()) / 2;
             arrive(destination, arrive_x, arrive_y, "a waypoint");
             if (const auto found = std::ranges::find(destination->npcs, 23, &Npc::operate_fn); found != destination->npcs.end() && found->mode == "NU")
+                // 0x547170, 0x547210: queued, and lit as its room comes up.
                 operated.try_emplace({ destination, int(found - destination->npcs.begin()) }, now);
             return true;
         }
-        if (const auto* message = std::get_if<cmd::QuestMessage>(&command)) {   // only what that NPC has to say
+        if (const auto* watched = std::get_if<cmd::QuestWatched>(&command)) {
+            if (watched->quest >= 0 && watched->quest < d2d::rules::quest::kWatchable) d2d::rules::quest::set(quests(), watched->quest, d2d::rules::quest::kDoneWatched);
+            return true;
+        }
+        if (const auto* message = std::get_if<cmd::QuestMessage>(&command)) {   // only what that NPC has to say; 0x54ba90
             if (hosted_quests || std::size_t(message->npc) >= level->npcs.size()) return true;
             if (level->npcs[std::size_t(message->npc)].operate_fn == d2d::rules::operate_fn::kJournal) {     // the journal's 396 (a2q4's +0xcc: no NPC)
                 if (arcane.said(quests(), game_bits, -1, message->string, room_of(*level, actor->player.x, actor->player.y), actor->id)) canyon_portal(now);
@@ -634,6 +643,7 @@ auto World::deal(const Command& command, std::uint32_t now_ms) -> bool {
             act3_said(hc_idx, message->string);
             act4_said(hc_idx, message->string);
             act5_said(hc_idx, message->string);
+            d2d::rules::TownIntros::said(quests(), town_intros(), hc_idx, message->string);
             return true;
         }
         return false;
@@ -689,7 +699,7 @@ auto World::apply(const Command& command, std::uint32_t now_ms) -> void {
                                           game_data->class_gains[std::size_t(actor->character.header.cls)]);
             return;
         }
-        if (const auto* skill_point = std::get_if<cmd::SkillPoint>(&command)) {
+        if (const auto* skill_point = std::get_if<cmd::SkillPoint>(&command)) {   // 0x54bd90
             const auto attributes = fight.attribute_totals();
             if (actor->character.stats.get(d2d::d2s::kSkillPts) > 0
                 && d2d::rules::can_learn(game_data->rules, actor->character.header.cls, skill_point->skill, actor->character.stats.skills, int(actor->character.stats.get(d2d::d2s::kLevel)), attributes))
@@ -772,7 +782,8 @@ auto World::apply(const Command& command, std::uint32_t now_ms) -> void {
         }
         if (const auto* drop = std::get_if<cmd::DropGold>(&command)) {        // FUN_00535510
             auto& carried = actor->character.stats.values[d2d::d2s::kGold];
-            if (drop->amount > 0 && drop->amount <= carried && !fight.dead()) {
+            const std::int64_t most = actor->character.stats.values[d2d::d2s::kLevel] * 10000;
+            if (drop->amount > 0 && drop->amount <= carried && drop->amount <= most && !fight.dead()) {
                 carried -= drop->amount;
                 loot.enter(level);
                 const auto before = loot.ground.size();
@@ -878,6 +889,7 @@ auto World::apply(const Command& command, std::uint32_t now_ms) -> void {
         // The put_* calls move the held item away, so its name is read first.
         const auto sound_cue = [&](std::string_view sound) { cues.cue(sound, now_ms, actor->player.x, actor->player.y); };
         const auto item_cue = [&](const d2d::d2s::Item& item, bool use) { sound_cue(item_sound(*game_data, item, use)); };
+        // 0x549150, 0x5492f0, 0x54acd0, 0x54aec0, 0x54b450: C->S item to the cursor: stored, worn, belt.
         if (const auto* to_cursor = std::get_if<cmd::ToCursor>(&command)) {
             const auto found = std::ranges::find(actor->character.items, to_cursor->item, &d2d::d2s::Item::id);
             const bool belt = found != actor->character.items.end() && found->location == d2d::d2s::item_location::kEquipped && found->slot == d2d::d2s::body_location::kBelt;
@@ -916,7 +928,7 @@ auto World::apply(const Command& command, std::uint32_t now_ms) -> void {
             }
             return;
         }
-        if (const auto* to_grid = std::get_if<cmd::ToGrid>(&command)) {
+        if (const auto* to_grid = std::get_if<cmd::ToGrid>(&command)) {   // 0x54b0f0
             const auto* layout = to_grid->panel == d2d::d2s::item_panel::kInventory ? &game_data->inv_layout[std::size_t(cls)] : to_grid->panel == d2d::d2s::item_panel::kCube ? &game_data->cube_layout
                           : to_grid->panel == d2d::d2s::item_panel::kStash ? &game_data->stash_layout[actor->character.expansion ? 1 : 0] : nullptr;
             if (actor->held && layout) {
@@ -948,6 +960,7 @@ auto World::apply(const Command& command, std::uint32_t now_ms) -> void {
             }
             return;
         }
+        // 0x54ad90, 0x54ae30, 0x54af50, 0x54b030: worn, swapped, other hand.
         if (const auto* to_body = std::get_if<cmd::ToBody>(&command)) {
             if (actor->held && to_body->slot >= d2d::d2s::body_location::kFirst && to_body->slot <= d2d::d2s::body_location::kLast) {
                 const auto sound = item_sound(*game_data, *actor->held, false);
@@ -1031,7 +1044,7 @@ auto World::apply(const Command& command, std::uint32_t now_ms) -> void {
             if (!actor->held) (void)d2d::rules::auto_belt(tables, actor->character.items, auto_belt->item, belt.boxes);
             return;
         }
-        if (const auto* to_belt = std::get_if<cmd::ToBelt>(&command)) {
+        if (const auto* to_belt = std::get_if<cmd::ToBelt>(&command)) {   // 0x54b3e0, 0x54b4e0: a box, a swap
             const auto& belt = game_data->belts[std::size_t(belt_index(*game_data, actor->character.items))];
             if (actor->held && to_belt->box >= 0 && to_belt->box < belt.boxes) {
                 const auto sound = item_sound(*game_data, *actor->held, false);
@@ -1078,7 +1091,7 @@ auto World::apply(const Command& command, std::uint32_t now_ms) -> void {
                 actor->attack_mon = actor->attack_player = actor->pick_item = actor->take_warp = -1;
                 return;
             }
-            actor->player.path.clear();                                             // a click: a new path (FUN_006503f0 re-plans only a moved unit's)
+            actor->player.path.clear();                                             // a click: a new path (FUN_006503f0 re-plans only a moved unit's); 0x461840
             actor->walk_pending = true;                                             // FUN_00548a50 sets it with the walk (LAB_00641f37)
             actor->attack_mon = actor->attack_player = actor->pick_item = -1;
             actor->take_warp = -1;                                                  // a click on a warp: go through it
@@ -1105,7 +1118,7 @@ auto World::apply(const Command& command, std::uint32_t now_ms) -> void {
             return;
         }
         if (std::holds_alternative<cmd::UseSkill>(command)) actor->raising = -1;
-        if (const auto* pickup = std::get_if<cmd::Pickup>(&command)) {                  // walk to it, pick it up
+        if (const auto* pickup = std::get_if<cmd::Pickup>(&command)) {                  // walk to it, pick it up; 0x54aad0
             const int ground_index = loot.index_of(pickup->item);
             if (ground_index < 0) return;
             walk_to(loot.ground[std::size_t(ground_index)].x, loot.ground[std::size_t(ground_index)].y, true);
@@ -1113,7 +1126,7 @@ auto World::apply(const Command& command, std::uint32_t now_ms) -> void {
             actor->pick_to_cursor = pickup->to_cursor;
             return;
         }
-        if (const auto* interact = std::get_if<cmd::Interact>(&command)) {               // walk to it; operate or talk on arrival
+        if (const auto* interact = std::get_if<cmd::Interact>(&command)) {               // walk to it; operate or talk on arrival; 0x54aa90
             actor->raising = -1;
             if (interact->npc <= -3000 && interact->npc > -3000 - int(actor->corpses.size())) {   // one's corpse (-3000 - k)
                 const auto& body = actor->corpses[std::size_t(-3000 - interact->npc)];
@@ -1266,7 +1279,7 @@ auto World::apply(const Command& command, std::uint32_t now_ms) -> void {
             // Attack in the skill's place goes at the spot; a refusal swings nothing.
             actor->attack_mon = actor->attack_player = -1;
             if (goes == 0 && use_skill.unit < 0) attack_spot();
-        } else if (skill && !skill->in_town && !in_moor) {
+        } else if (skill && !skill->in_town && !in_moor) {   // 0x462560
             if (fight.sound_rng(2)) class_cue("not_in_town_1", now_ms);
             else class_cue("not_in_town_2", now_ms);
         } else if (skill && self_cast(*skill)) {                                            // Holy Shield: where the player stands

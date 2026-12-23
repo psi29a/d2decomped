@@ -43,20 +43,22 @@ struct BitWriter {
     void write_signed(std::int32_t value, int count) {
         for (int i = 0; i < count; ++i) write(std::uint32_t(value >> std::min(i, 31)) & 1, 1);
     }
+    // A field its value doesn't fit takes all ones (FUN_0062fff0's test is unsigned, so a negative value too).
+    void write_held(std::uint32_t value, int count) {
+        write(count < 32 ? std::min(value, (1u << count) - 1) : value, count);
+    }
     void align() {
         pos = (pos + 7) & ~std::size_t(7);
         out.resize(pos >> 3);
     }
 };
 
-// One property list: runs of stats that travel together (17/18, the
-// elemental min / max / length) are written under their first id.
-// The realm data after a save's item (d2s_items.hpp detail::realm).
+// The realm data after a save's item (d2s_items.hpp detail::realm): the third word is always 0.
 inline void write_realm(BitWriter& writer, const Item& item, std::uint32_t file_version) {
     if (file_version <= 86) return;
     writer.write(!item.realm.empty(), 1);
     if (!item.realm.empty())
-        for (std::size_t word = 0; word < (file_version > 93 ? 3u : 2u); ++word) writer.write(word < item.realm.size() ? item.realm[word] : 0, 32);
+        for (std::size_t word = 0; word < (file_version > 93 ? 3u : 2u); ++word) writer.write(word < std::min<std::size_t>(item.realm.size(), 2) ? item.realm[word] : 0, 32);
 }
 
 // One entry of a unit's stat list, as FUN_00625c90 copies it out.
@@ -86,11 +88,12 @@ inline void write_stat_list(BitWriter& writer, const ItemTables& item_tables, st
     writer.write(0x1ff, 9);
 }
 
+// One property list (FUN_0062fff0 from 0x630e3b): each stat with Save Bits (poison_count, 326, has none) in
+// stat order, those of value 0 left out. A run (17/18, the elemental min / max / length) goes under its first id,
+// a partner the list doesn't have as 0; a partner's own entry is then written only when the run didn't say it.
 // `file_version`: the save's; below 0x5d the 1.09 widths, as the reader takes them (detail::width).
+// tools/emu/item_write.py runs FUN_0062fff0 on the same items.
 inline void write_props(BitWriter& writer, const ItemTables& item_tables, const ItemProp* all_props, std::size_t all_count, std::uint32_t file_version = kMaxVersion) {
-    // Only stats with Save Bits go in (poison_count, 326, is the game's
-    // alone: it's left out), in stat order as the game's stat list keeps
-    // them, so a run's partners follow its first (17 then 18, 57 / 58 / 59).
     std::vector<ItemProp> saved;
     for (std::size_t i = 0; i < all_count; ++i)
         if (all_props[i].stat >= 0 && std::size_t(all_props[i].stat) < item_tables.stats.size() && item_tables.stats[std::size_t(all_props[i].stat)].save_bits)
@@ -102,25 +105,36 @@ inline void write_props(BitWriter& writer, const ItemTables& item_tables, const 
     for (const auto& prop : saved)
         if (!merged.empty() && merged.back().stat == prop.stat && merged.back().param == prop.param) merged.back().value += prop.value;
         else merged.push_back(prop);
-    saved = std::move(merged);
-    const ItemProp* props = saved.data();
-    const std::size_t count = saved.size();
-    for (std::size_t i = 0; i < count;) {
-        const int id = props[i].stat;
-        const std::size_t run = id == kMaxDamagePercent || id == kFireMinDamage || id == kLightningMinDamage || id == kMagicMinDamage ? 2
-                                : id == kColdMinDamage || id == kPoisonMinDamage                                                   ? 3
-                                                                                                                                   : 1;
-        writer.write(std::uint32_t(id), 9);
-        for (std::size_t k = 0; k < run && i < count; ++k, ++i) {
-            const auto width = detail::width(item_tables.stats[std::size_t(props[i].stat)], file_version);
-            if (width.param) writer.write(std::uint32_t(props[i].param), width.param);
-            if (width.bits) writer.write(std::uint32_t(props[i].value + width.add), width.bits);
+    const auto put = [&](int stat, int value) {
+        if (std::size_t(stat) >= item_tables.stats.size()) return;
+        const auto width = detail::width(item_tables.stats[std::size_t(stat)], file_version);
+        writer.write_held(std::uint32_t(value + width.add), width.bits);
+    };
+    std::array<int, kPoisonLength + 1> said{};                // what a run wrote for a partner
+    for (const auto& prop : merged) {
+        const bool in_run = std::size_t(prop.stat) < said.size();
+        if (prop.value == 0 || (in_run && said[std::size_t(prop.stat)] == prop.value)) continue;
+        const int partners = prop.stat == kMaxDamagePercent || prop.stat == kFireMinDamage || prop.stat == kLightningMinDamage || prop.stat == kMagicMinDamage ? 1
+                             : prop.stat == kColdMinDamage || prop.stat == kPoisonMinDamage                                                             ? 2
+                                                                                                                                                        : 0;
+        writer.write(std::uint32_t(prop.stat), 9);
+        if (partners == 0) {
+            const auto width = detail::width(item_tables.stats[std::size_t(prop.stat)], file_version);
+            if (width.param) writer.write_held(std::uint32_t(prop.param & 0xffff), width.param);
+        }
+        put(prop.stat, prop.value);
+        for (int partner = prop.stat + 1; partner <= prop.stat + partners; ++partner) {
+            const auto found = std::ranges::find_if(merged, [&](const ItemProp& other) { return other.stat == partner && other.param == 0; });
+            const int value = found == merged.end() ? 0 : found->value;
+            put(partner, value);
+            said[std::size_t(partner)] = value;
         }
     }
     writer.write(0x1ff, 9);
 }
 
 // `file_version`: the save's (header +4), which decides the realm data's words.
+// FUN_006312b0 -> FUN_0062fff0 for a save; its packet form (is_save 0) has no caller here.
 inline void write_item(BitWriter& writer, const Item& original, const ItemTables& item_tables, std::uint32_t file_version = 0x60) {
     writer.write(0x4d4a, 16);
     Item item = original;
@@ -132,9 +146,9 @@ inline void write_item(BitWriter& writer, const Item& original, const ItemTables
     flag(22, item.ethereal); flag(24, item.personalized); flag(26, item.runeword);
     flags |= 1u << 23;                                        // set on every item in the real saves
     writer.write(flags, 32);
-    writer.write(std::uint32_t(item.version), 10);
-    writer.write(std::uint32_t(item.location), 3); writer.write(std::uint32_t(item.slot), 4);
-    writer.write(std::uint32_t(item.column), 4); writer.write(std::uint32_t(item.row), 4); writer.write(std::uint32_t(item.panel), 3);
+    writer.write_held(std::uint32_t(item.version), 10);
+    writer.write_held(std::uint32_t(item.location), 3); writer.write_held(std::uint32_t(item.slot), 4);
+    writer.write_held(std::uint32_t(item.column), 4); writer.write_held(std::uint32_t(item.row), 4); writer.write_held(std::uint32_t(item.panel), 3);
     if (ear) {
         writer.write(std::uint32_t(item.ear_class), 3); writer.write(std::uint32_t(item.ear_level), 7);
         for (const char letter : item.owner) writer.write(std::uint8_t(letter), 7);
@@ -149,47 +163,52 @@ inline void write_item(BitWriter& writer, const Item& original, const ItemTables
         }
         write_realm(writer, item, file_version);
     } else {
-        writer.write(std::uint32_t(item.socketed_items.size()), 3);
-        writer.write(item.uid, 32); writer.write(std::uint32_t(item.ilvl), 7); writer.write(std::uint32_t(item.quality), 4);
-        writer.write(item.picture >= 0, 1); if (item.picture >= 0) writer.write(std::uint32_t(item.picture), 3);
-        writer.write(item.class_affix >= 0, 1); if (item.class_affix >= 0) writer.write(std::uint32_t(item.class_affix), 11);
-        switch (item.quality) {
-            case 1: case 3: writer.write(std::uint32_t(item.qsub), 3); break;
-            case 4: writer.write(std::uint32_t(item.prefix), 11); writer.write(std::uint32_t(item.suffix), 11); break;
-            case 5: writer.write(std::uint32_t(item.set_id), 12); break;
-            case 7: writer.write(std::uint32_t(item.unique_id), 12); break;
+        writer.write_held(std::uint32_t(item.socketed_items.size()), 3);   // FUN_0062a900
+        writer.write(item.uid, 32); writer.write(std::uint32_t(std::clamp(item.ilvl, 1, 99)), 7); writer.write_held(std::uint32_t(item.quality), 4);
+        const bool pictured = item.picture >= 0 || item_tables.pictured.contains(item.code);
+        writer.write(pictured, 1); if (pictured) writer.write_held(std::uint32_t(std::max(item.picture, 0)), 3);
+        writer.write(item.class_affix > 0, 1); if (item.class_affix > 0) writer.write_held(std::uint32_t(item.class_affix), 11);
+        // An unknown quality goes in as it is, the rest as normal's, its lists empty (FUN_0062fff0's default).
+        const bool known = item.quality >= 1 && item.quality <= 9;
+        if (!known) { item.props.clear(); item.main_props = 0; }
+        switch (known ? item.quality : 2) {
+            case 1: case 3: writer.write_held(std::uint32_t(item.qsub), 3); break;
+            case 4: writer.write_held(std::uint32_t(item.prefix), 11); writer.write_held(std::uint32_t(item.suffix), 11); break;
+            case 5: writer.write_held(std::uint32_t(item.set_id), 12); break;
+            case 7: writer.write_held(std::uint32_t(item.unique_id), 12); break;
             case 6: case 8:
-                writer.write(std::uint32_t(item.rare1), 8); writer.write(std::uint32_t(item.rare2), 8);
-                for (const int affix : item.affixes) { writer.write(affix != 0, 1); if (affix) writer.write(std::uint32_t(affix), 11); }
+                writer.write_held(std::uint32_t(item.rare1), 8); writer.write_held(std::uint32_t(item.rare2), 8);
+                for (const int affix : item.affixes) { writer.write(affix != 0, 1); if (affix) writer.write_held(std::uint32_t(affix), 11); }
                 break;
+            case 9: writer.write_held(std::uint32_t(item.rare1), 8); writer.write_held(std::uint32_t(item.rare2), 8); break;
             case 2:
                 if (item_tables.charms.contains(item.code)) {
                     writer.write(item.charm_prefix, 1);
-                    writer.write(std::uint32_t(item.charm_prefix ? item.prefix : item.suffix), 11);
+                    writer.write_held(std::uint32_t(item.charm_prefix ? item.prefix : item.suffix), 11);
                     }
-                    if (item_tables.body_parts.contains(item.code)) writer.write(std::uint32_t(item.qsub), 10);
-                    if (item_tables.books.contains(item.code)) writer.write(std::uint32_t(std::max(item.tome, 0)), 5);
+                    if (item_tables.body_parts.contains(item.code)) writer.write_held(std::uint32_t(item.qsub), 10);
+                    if (item_tables.books.contains(item.code)) writer.write_held(std::uint32_t(std::max(item.tome, 0)), 5);
                     break;
                 default: break;
             }
-            if (item.runeword) { writer.write(std::uint32_t(item.runeword_id), 12); writer.write(std::uint32_t(item.rw_extra), 4); }
+            if (item.runeword) { writer.write_held(std::uint32_t(item.runeword_id), 12); writer.write_held(std::uint32_t(item.rw_extra), 4); }
             if (item.personalized) { for (const char letter : item.owner) writer.write(std::uint8_t(letter), 7); writer.write(0, 7); }
             write_realm(writer, item, file_version);
             // The widths the parser reads them with (detail::field_width).
             if (item_tables.armor.contains(item.code)) {
                 const auto width = detail::field_width(item_tables, kArmorClass, file_version);
-                writer.write(std::uint32_t(item.defense + width.add), width.bits);
+                writer.write_held(std::uint32_t(item.defense + width.add), width.bits);
             }
             if (item_tables.armor.contains(item.code) || item_tables.weapons.contains(item.code)) {
                 const auto max_width = detail::field_width(item_tables, kMaxDurability, file_version);
-                writer.write(std::uint32_t(item.max_durability + max_width.add), max_width.bits);
+                writer.write_held(std::uint32_t(item.max_durability + max_width.add), max_width.bits);
                 if (item.max_durability) {
                     const auto width = detail::field_width(item_tables, kDurability, file_version);
-                    writer.write(std::uint32_t(item.durability + width.add), width.bits);
+                    writer.write_held(std::uint32_t(item.durability + width.add), width.bits);
                 }
             }
-            if (item_tables.stackable.contains(item.code)) writer.write(std::uint32_t(std::max(item.quantity, 0)), 9);
-            if (item.socketed) writer.write(std::uint32_t(item.sockets), detail::field_width(item_tables, detail::kNumSocketsRow, file_version).bits);
+            if (item_tables.stackable.contains(item.code)) writer.write_held(std::uint32_t(std::max(item.quantity, 0)), 9);
+            if (item.socketed) writer.write_held(std::uint32_t(item.sockets), detail::field_width(item_tables, detail::kNumSocketsRow, file_version).bits);
             if (item.quality == 5) writer.write(std::uint32_t(item.set_lists), 5);
             // Items made in d2d have no runeword list: all of props is the main one.
             const std::size_t main = item.runeword ? std::min(item.main_props, item.props.size()) : item.props.size();
@@ -274,9 +293,11 @@ inline std::vector<std::byte> write_save(std::span<const std::byte> original, co
     std::memcpy(bytes.data() + 0x98, header.tints.data(), 16);
     std::memcpy(bytes.data() + 0xA8, header.difficulty.data(), 3);
     w32(0xAB, header.map_id);
+    // 0x568e60
     w16(0xB1, header.merc_dead ? 1 : 0); w32(0xB3, header.merc_seed); w16(0xB7, header.merc_name); w16(0xB9, header.merc_type); w32(0xBB, header.merc_exp);
     // Quests (FUN_00569320): "Woo!", 6, 0x12a, then each difficulty's 96 flag bytes.
     std::memcpy(bytes.data() + 0x14F, "Woo!", 4); w32(0x153, 6); w16(0x157, 298);
+    // 0x65c560
     for (std::size_t difficulty = 0; difficulty < 3; ++difficulty) std::memcpy(bytes.data() + 0x159 + difficulty * 96, header.quests[difficulty].data(), 96);
     // Waypoints (FUN_005693e0): "WS", 1, 0x50, then per difficulty a 24-byte
     // slot: the 16-byte record, whose first word FUN_006610b0 makes 0x102,

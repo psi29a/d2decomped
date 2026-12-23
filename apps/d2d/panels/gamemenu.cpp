@@ -227,6 +227,7 @@ void GameMenu::changed(Audio& audio, int row) {
         if (name == "Gamma")                     // FUN_0047d230 -> FUN_004776c0 (0x47d29c): the renderer's gamma
             d2d::palette::Palette::set_ramp(d2d::palette::slider_value(steps, d2d::palette::kGammaMin, d2d::palette::kGammaMax, position), d2d::palette::Palette::contrast());
         else
+            // 0x47d2b0
             d2d::palette::Palette::set_ramp(d2d::palette::Palette::gamma(), d2d::palette::slider_value(steps, d2d::palette::kContrastMin, d2d::palette::kContrastMax, position));
         video_changed = true;
         return;
@@ -254,7 +255,7 @@ GameMenu::Action GameMenu::activate(const Scene& scene, Audio& audio) {
     else if (row.name == "ReturnToGame") action = kClose;     // 0x47f300
     else if (row.name == "SoundOptions") {                    // 0x47f310; the sliders' init 47cdc0 / 47ce10
         value[2][1] = (audio.master_volume + 1) * 20 / 100;
-        value[2][2] = (audio.music_volume + 1) * 20 / 100;
+        value[2][2] = (audio.music_volume + 1) * 20 / 100;   // 0x47cdc0, 0x47ce10
         three_d = audio.three_d();
         value[2][3] = three_d ? 1 : 0;
         value[2][4] = audio.sound_mixer == 2 ? 1 : 0;
@@ -307,14 +308,14 @@ GameMenu::Action GameMenu::input(const Scene& scene, Audio& audio, const Mouse& 
     const auto shown = rows();
     const int count = int(shown.size());
     for (const auto key : keys) {
-        if (key == SDLK_DOWN || key == SDLK_UP) {          // 47d8a0 / 47d920: past titles and greyed rows
+        if (key == SDLK_DOWN || key == SDLK_UP) {          // 0x47d8a0 / 0x47d920: past titles and greyed rows
             const int dir = key == SDLK_DOWN ? 1 : count - 1;
             int next = sel;
             do next = (next + dir) % count;
             while (next != sel && (kMenus[menu].rows[std::size_t(shown[std::size_t(next)])].type == -1 || !enabled(shown[std::size_t(next)])));
             sel = next;
             audio.play_sfx(scene, d2d::rules::sound_ids::kCursorPass, 1.f, 0);
-        } else if (key == SDLK_LEFT || key == SDLK_RIGHT) {   // 47d9a0 / 47da90
+        } else if (key == SDLK_LEFT || key == SDLK_RIGHT) {   // 0x47d9a0 / 0x47da90
             const int row_index = shown[std::size_t(sel)];
             const auto& row = kMenus[menu].rows[std::size_t(row_index)];
             auto& val = value[std::size_t(menu)][std::size_t(row_index)];
@@ -323,16 +324,16 @@ GameMenu::Action GameMenu::input(const Scene& scene, Audio& audio, const Mouse& 
             if (row.type == 1) val = key == SDLK_LEFT ? (val == 0 ? row.count - 1 : val - 1) : (val + 1 > row.count - 1 ? 0 : val + 1);
             else if (row.type == 2) val = std::clamp(val + (key == SDLK_LEFT ? -1 : 1), 0, row.count - 1);
             if (val != old) { changed(audio, row_index); audio.play_sfx(scene, d2d::rules::sound_ids::kCursorPass, 1.f, 0); }
-        } else if (key == SDLK_RETURN || key == SDLK_KP_ENTER) {   // 47db80
+        } else if (key == SDLK_RETURN || key == SDLK_KP_ENTER) {   // 0x47db80
             if (const auto done = activate(scene, audio); done != kNone) return done;
         }
     }
-    if (mouse.press_this_frame) {                          // 47d7f0
+    if (mouse.press_this_frame) {                          // 0x47d7f0
         if (const int over = hit(mouse.y); over != -1) sel = over;
         slide(scene, audio, mouse.x, mouse.y);
         held = true;
     }
-    if (mouse.release_this_frame) {                        // 47d840
+    if (mouse.release_this_frame) {                        // 0x47d840
         if (held && hit(mouse.y) == sel) action = activate(scene, audio);
         held = drag = false;
     }
@@ -459,6 +460,7 @@ void MiniPanel::draw(std::vector<std::uint8_t>& framebuffer, const Scene& scene,
         const auto actions = mini_panel::buttons(party);
         const int buttons_x = mini_panel::first_button_x(ui_width(), left, right, party);
         for (std::size_t i = 0; i < actions.size(); ++i)
+            // 0x47e9a0
             cel(framebuffer, scene, scene.minipanel_btn, 2 * actions[i] + (down[i] ? 1 : 0), buttons_x + 0x15 * int(i), mini_panel::button_y(ui_height()), false);
     }
     // FUN_004977c0: frames 0 / 1 closed, 2 / 3 open, the odd one held down.

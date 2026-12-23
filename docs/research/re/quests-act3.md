@@ -145,7 +145,7 @@ the altar's mode.
   Step0x06/0x07/0x08 and the player no longer holds the Gidbinn
   (`g33`/0x20333367), sets `QUESTSTATE_CannotCompleteQuestInGame`. Run
   after the item's consumed elsewhere, so whoever never picked it up
-  can't still finish this game.
+  can't still finish this game. d2d: `BladeQuest::missed`.
 - **The sequence filter** (`Q20_SequenceFilter`, `FUN_005b9610`): the
   chain pattern (`quests.md`); below state 5 it bumps `nStateFlag` 0→1
   itself (the only SequenceFilter instance seen doing a state write of
@@ -208,7 +208,11 @@ figurine due (both 1 at init), +4 its carrier, +0x10 items carried.
   chain pattern (`quests.md`); at state 5 or still before intro it
   chains through *both* `nSequenceQuestId` (`QUESTINT_SpokeToHratli`) and, in
   the same call, `QUESTINT_BladeOfTheOldReligion` — the only
-  SequenceFilter instance seen chaining two quests instead of one.
+  SequenceFilter instance seen chaining two quests instead of one. Each
+  (`LAB_005b8150`, `FUN_005b9610`) goes from state 0 to 1, so Cain and Hratli
+  tell of theirs without the Great Marsh or the Flayer Jungle; one done or
+  shut hands on to Lam Esen's Tome, the Blackened Temple, the Guardian.
+  d2d: `World::act3_chain`.
 
 - **The record's log** (+0xb, `FUN_005ba170`'s last case: the record open and
   the player carrying neither item, done or bit 1) moves at its `FUN_00544300`

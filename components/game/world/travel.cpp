@@ -23,6 +23,7 @@
 #include <level_ids.hpp>
 #include <monsters.hpp>
 #include <object_ids.hpp>
+#include <player_relations.hpp>
 #include <quests.hpp>
 #include <quests_act3.hpp>
 #include <quests_act5.hpp>
@@ -190,7 +191,7 @@ auto World::go_alone(const Level* destination, float arrive_x, float arrive_y, c
             actor->attack_mon = actor->merc_target = -1;     // the level's monsters stay behind (Fight::enter): an index into another level's isn't a target
             for (auto& pet : actor->pets) pet.target = -1;
             actor->store = {};                               // a trip ends the trade (leave_town); the town's stock stays for those still in it
-            drop_talker(actor->id);                          // and its talk: off the NPC's talkers
+            drop_talker(actor->id);                          // and its talk: off the NPC's talkers; 0x536b50
             if (destination->id == d2d::rules::DenQuest::kDen) den.enter_den(quests());
             d2d::log::info("{}: level {} at ({:.1f}, {:.1f}), through {} from {}", actor->character.name, level_name(*destination), free_x, free_y, how, level_name(*from));
         }
@@ -735,6 +736,26 @@ auto World::hide_paired_red_portals() -> void {
         if (level->npcs[index].root == "objects" && level->npcs[index].object_id == d2d::rules::object_ids::kPermanentPortal) npc_states[index].hidden = true;
 }
 
+// Who may (0x58488f..0x58493d): while anyone is hostile with the actor (FUN_00535b10, FUN_00535af0) only their own town
+// portal; none for 5 seconds after they declared hostility; another's town portal only in its owner's party, or in any
+// once the owner has left the game. The last two say it's impossible (event 0x13), the first nothing.
+// ponytail: the far level's quest (Levels.txt Quest / QuestEx, bit 0) isn't asked of another's portal.
+auto World::portal_lets_in(std::size_t end, std::uint32_t now_ms) -> bool {
+        const std::size_t pair = end & ~std::size_t(1);
+        const bool own = pair == actor->portal_pair, town_portal = portal_object(end) == 59;
+        const Player& asker = *actor;
+        bool hostilities = false, stranger = false;
+        each_in_game([&](Player& other, int) {
+            if (other.id == asker.id) return;
+            if (asker.relations.get(asker.id, other.id, d2d::rules::kRelationHostile) != 0) hostilities = true;
+            if (town_portal && other.portal_pair == pair && !same_party(asker, other)) stranger = true;
+        });
+        if (hostilities && !own) return false;
+        const bool declared = asker.hostile_at && now_ms < *asker.hostile_at + 5000u;
+        if (declared || (!own && stranger)) { fight.impossible(now_ms); return false; }
+        return true;
+    }
+
 // Walking into one: out by the other (OperateFn 15, FUN_00584870).
 auto World::use_portal(std::uint32_t now_ms) -> void {
         if (actor->take_portal < 0 || !portal[std::size_t(actor->take_portal)].level) return;
@@ -744,6 +765,7 @@ auto World::use_portal(std::uint32_t now_ms) -> void {
             return;
         }
         if (host_warps) { actor->take_portal = -1; return; }   // joined: the host's portal moves us (it may refuse: a quest's level), its reassign brings us
+        if (!portal_lets_in(std::size_t(actor->take_portal), now_ms)) { actor->take_portal = -1; return; }
         cues.cue_on(unit_key(kSoundOnPlayer, actor->id), "player_townportal_enter", now_ms, actor->player.x, actor->player.y);
         if (actor->take_portal == 2) {                       // to Tristram, by its own portal back (object 60)
             actor->take_portal = -1;

@@ -37,12 +37,12 @@ void quest_bits_loaded(QuestBits& quest_bits) {
 }
 namespace quest {
 
-bool bit(const QuestBits& quest_bits, int quest, int bit) {
+bool bit(const QuestBits& quest_bits, int quest, int bit) {   // 0x410b30
     const int bit_index = quest * 16 + bit;
     return quest_bits[std::size_t(bit_index >> 3)] >> (bit_index & 7) & 1;
 }
 
-void set(QuestBits& quest_bits, int quest, int bit, bool set) {
+void set(QuestBits& quest_bits, int quest, int bit, bool set) {   // 0x410b10, 0x410b50
     const int bit_index = quest * 16 + bit;
     const auto mask = std::uint8_t(1u << (bit_index & 7));
     auto& byte = quest_bits[std::size_t(bit_index >> 3)];
@@ -1370,6 +1370,15 @@ auto CainQuest::portal_mode(int frame, int closed) -> int {
     return frame < kStep ? 1 : 2;
 }
 
+// FUN_006616e0, an insertion sort (FUN_006615f0) on LAB_006615d0.
+void sort_messages(std::vector<QuestMsg>& messages) { std::ranges::stable_sort(messages, {}, &QuestMsg::string); }
+
+auto CainQuest::cow_king_slain(QuestBits& quest_bits, bool expansion) -> bool {
+    if (quest::bit(quest_bits, kQuest, kCowKingBit) || !quest::bit(quest_bits, expansion ? 0x28 : 0x1a, 0)) return false;
+    quest::set(quest_bits, kQuest, kCowKingBit);
+    return true;
+}
+
 // The Cube's Cow Portal (output kind 1, FUN_00594140): none opened this
 // game yet (record 0xb's flag, FUN_00544760), the Cow King alive (bit
 // 10), the last act's boss down in this difficulty (expansion: quest
@@ -1379,7 +1388,7 @@ auto CainQuest::portal_mode(int frame, int closed) -> int {
 // Finale portals (kinds 2 / 3: FUN_00594270 / FUN_00594280) are a bare
 // `return 0` in 1.14d, so their keys and organs stay too.
 auto CainQuest::cow_portal_opens(const QuestBits& quest_bits, bool opened, bool expansion, int level_id) -> bool {
-    return !opened && !quest::bit(quest_bits, kQuest, 10) && quest::bit(quest_bits, expansion ? 0x28 : 0x1a, 0) && level_id == level_ids::kRogueEncampment;
+    return !opened && !quest::bit(quest_bits, kQuest, kCowKingBit) && quest::bit(quest_bits, expansion ? 0x28 : 0x1a, 0) && level_id == level_ids::kRogueEncampment;
 }
 
 // The player joins (LAB_00595860).

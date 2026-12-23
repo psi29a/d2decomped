@@ -788,7 +788,9 @@ combinations and quest states.
 - **The done animation:** a finished quest whose bit 12 is clear plays
   frames 0..24, one a 100 ms (`GetTickCount`), cursor_questdone (Sounds.txt
   14) at frame 1; then bit 12 is set in the client's copy of the flags
-  (0x4a3943), which the server doesn't save: once a game.
+  (0x4a3943) and C->S 0x58 sent with the quest (0x4a38ae; 0x4a278f for each
+  still to play as the log shuts): `FUN_0054c9c0` sets it in the server's,
+  which the save writes. Once a character. d2d: `cmd::QuestWatched`.
 - **Buttons** (bottoms 58 above the screen's, panel y + 422): close, the
   store buttons' frames 10 / 11 at x 0x116 (hit 0x24 x 0x22); questlast at
   0xe2 (hit from 0xe6, 0x1e x 0x21), which plays the quest's message again.
@@ -1232,3 +1234,12 @@ Natalya): `PLAYER_CheckIfSpokenWithNPC` gates a first-talk-only
 class-matched slot (Asheara, player class 0, the Amazon) and 0 for every
 other first meeting. Flavor text only; no quest-record reads or writes.
 Not ported — d2d has no first-meeting NPC gossip of its own yet.
+
+## Plumbing d2d does its own way
+
+Nothing to port: `replaced.tsv` has a row for each.
+
+| Functions | What | In d2d |
+|---|---|---|
+| `FUN_0054c0c0` | resends the quest words (0x28), and the game's flag byte (0x89) or all of them on C->S 0x40 | its View carries each player's quest words and log every tick: no quest packets to resend |
+| `FUN_005991b0`, `FUN_0059c3b0` | empty callbacks (a bare ret) in a quest record | its quest classes hold their own state (components/rules/quests) |

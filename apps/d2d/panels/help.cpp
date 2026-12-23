@@ -25,7 +25,7 @@ namespace {
 
 // The close button (FUN_00494e40), bottom 0x38; hit FUN_00494f30: a 0x21 square from (x, 0x18).
 constexpr int kCloseBottom = 0x38;
-[[nodiscard]] int close_x() { return large_screen() ? 0x2ad : 0x20d; }
+[[nodiscard]] int close_x() { return large_screen() ? 0x2ad : 0x20d; }   // 0x496720
 
 // The layouts below are tools/emu/help_layout.py's run of game.exe's draws at each resolution.
 // A white bullet's bottom-left and its line's top and bottom (FUN_00494a00 at 800x600, FUN_00494680 at

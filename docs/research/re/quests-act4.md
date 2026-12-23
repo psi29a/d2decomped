@@ -247,29 +247,13 @@ flag tests. `tools/emu/quest_hellforge_alert.py` checks 486 combinations with
 the flag helper hooked, including non-boolean values. The upper EAX bytes and
 helper internals are outside the check.
 
-## Tyrael's farewell gossip ("Spoke to Malachai", not a journal quest)
+## Hadriel (record 0x1d, not a journal quest)
 
-An internal pseudo-quest slot (namespace `A4Q4`,
-`nQuestIdReal = QUEST_SpokeToMalachai`), registered through
-`Q30_InitData` the same way Quest 39 is (`quests.md` "Quest slot 39"),
-drives Tyrael's (MonStats 0x198) Act 4 → Act 5 transition chatter.
-`Q30_Callback00_NpcActivate` (`FUN_005b6940`) only fires for Tyrael:
-while the Hellforge (a4q3.cpp, word 0x1b, above) is not yet
-Completed/RewardAwaits/JustCompleted, it queues gossip line 0; once the
-forge is done, it checks `QUESTINT_TerrorsEnd`'s own
-`bDiabloKilledBroadcast` flag and, while Diablo isn't dead yet, queues
-line 1 instead. `Q30_ActiveFilter` (`FUN_005b69f0`) only shares the
-Hellforge gate, not the Diablo one: once the forge is done it checks
-the player's own `QUESTSTATE_JustCompleted` / `QUESTSTATE_Completed`
-bits on `QUEST_TerrorsEnd`, not the callback's game-wide
-`bDiabloKilledBroadcast` flag. The two can disagree: a player who
-already completed Terror's End in an earlier game carries those bits
-set, so the filter goes inactive, while a game where Diablo is still
-alive (`bDiabloKilledBroadcast` unset) would have the callback still
-queue line 1 if that player did talk to Tyrael. So Tyrael keeps a line
-of dialog for most of the act, but the option's visibility and the
-line it plays can come from different players' state. Flavor text
-only; reads `QuestRecord` but never writes it. Not ported.
+`FUN_005b6a70` sets up record 0x1d (word 0x21) for hcIdx 408 (malachai: Hadriel, on the bridge to the Sanctuary;
+Tyrael is 251). On a talk `FUN_005b6940` sends 668 while the player's word 0x1b (the Hellforge) has none of bits 0, 1
+and 0xd, else 669 unless Terror's End's data +0x14 (Diablo dead this game) is set (block 0x73e5c0, kind 1: a greeting).
+The "!" (`FUN_005b69f0`) has the same first test, else asks the player's word 0x1a for bits 0xd and 0, so it can show
+with no line left. Hearing one does nothing (`0x5b69e0`). d2d: `rules::Hadriel`, `tests/test_hadriel.cpp`.
 
 ## Act 4's other objects
 

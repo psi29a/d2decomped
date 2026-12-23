@@ -161,7 +161,7 @@ inline void dress(const Scene& scene, Unit& unit, int key, std::span<const std::
         const auto& state = found->second;
         // colorshift counts from 1: "blue" (108) is table 107, blue; 108
         // is purple. "red" (100) → 99 red, "poison" (104) → 103 green.
-        if (state.shift >= 1 && state.shift <= 111 && state.pri > pri && scene.colour_shifts.size() >= 111 * 256) {
+        if (state.shift >= 1 && state.shift <= 111 && state.pri > pri && scene.colour_shifts.size() >= 111 * 256) {   // 0x4d97f0
             pri = state.pri;
             unit.shift = scene.colour_shifts.data() + (state.shift - 1) * 256;
         }

@@ -338,7 +338,7 @@ void client_missile_do(const ClientMissiles& client, Missile& missile) {
     if (!missile.info || missile.unseen) return;
     switch (missile.info->clt_do) {
         case 2: splash(client, missile); break;
-        case 4: case 45: puffs(client, missile); break;
+        case 4: case 45: puffs(client, missile); break;   // 0x4d34e0
         case 17: ring(client, missile); break;
         case 18: spear_trail(client, missile); break;
         case 21: raven_bolts(client, missile); break;

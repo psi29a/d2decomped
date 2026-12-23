@@ -87,3 +87,11 @@ Trace date: 2026-12-13. Runs at default count and at `--count 1`, both green; se
 
 The update black box (`FUN_004c0d20`) is hooked inert here: its own behaviour is
 another item, as are the packet handlers that tail into FUN_004c1350.
+
+## Plumbing d2d does its own way
+
+Nothing to port: `replaced.tsv` has a row for each.
+
+| Functions | What | In d2d |
+|---|---|---|
+| `FUN_0045d3b0`, `FUN_0045e2a0`, `FUN_0045e2d0` | S->C 0x47 / 0x48 and the level-up event: run the requirement pass 0x4c1350 on that player | tests each worn item's requirements itself after a move or a level (game::settle_requirements) and as it draws |

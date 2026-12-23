@@ -570,6 +570,30 @@ int main() try {
         world.fight.monsters.pop_back();
         std::printf("OK: Charged Strike's bolts wander as Charged Bolt's\n");
 
+        // Lightning Strike's goes to the next id past the struck one's, round to the lowest, however near (FUN_005dbe50).
+        const auto& lightning = *data->skills.get(data->skills.by_name.at("Lightning Strike"));
+        Level open;                                                  // out of town, where the walk takes no one
+        open.id = 2;
+        open.ds1 = d2d::ds1::Map(200, 200, 0, 1);
+        open.walk.resize(1000 * 1000);
+        const Level* town = std::exchange(world.level, &open);
+        const std::size_t row_of = world.fight.monsters.size();
+        for (const float off : { 0.4f, 0.f, 0.8f }) {
+            auto& beside = world.fight.monsters.emplace_back(struck);
+            beside.id += int(world.fight.monsters.size() - row_of);
+            beside.unit.x = world.actor->player.x + 1 + off;
+        }
+        for (const auto& [from, next] : { std::pair{ 0, 1 }, std::pair{ 1, 2 }, std::pair{ 2, 0 } }) {
+            world.fight.strike_bolts(lightning, row_of + std::size_t(from), 5000 * kTickMs);
+            assert(world.fight.pending.size() == 1);
+            const float way = world.fight.monsters[row_of + std::size_t(next)].unit.x - world.fight.monsters[row_of + std::size_t(from)].unit.x;
+            assert(world.fight.pending[0].velocity_x * way > 0);
+            world.fight.pending.clear();
+        }
+        world.fight.monsters.resize(row_of);
+        world.level = town;
+        std::printf("OK: Lightning Strike's bolt takes the next id\n");
+
         // Lightning Enchanted's (FUN_005a29a0): 2 at the subtile beside it each way (0x6e2188 / 0x6e2178), wandering too.
         Monster enchanted = std::move(struck);
         enchanted.boss = d2d::rules::Boss::unique;

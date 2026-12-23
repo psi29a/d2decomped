@@ -126,6 +126,8 @@ struct ObjectRooms {
     [[nodiscard]] bool hit_shape(int x, int y, int size, int mask) const {
         return size == 2 ? hit(x, y, 3, 1, mask) || hit(x, y - 1, 1, 1, mask) || hit(x, y + 1, 1, 1, mask) : hit(x, y, size, size, mask);
     }
+    // 0x64caa0, 0x64caf0, 0x64cb90, 0x64cbe0, 0x64cff0, 0x64d060, 0x64da40, 0x64db70, 0x64dbc0, 0x64ddb0,
+    // 0x64ea00, 0x64eba0: by size, set and cleared.
     void stamp_shape(int x, int y, int size, std::uint16_t bits, bool clear = false) {
         if (size == 2) { stamp(x, y, 3, 1, bits, clear); stamp(x, y, 1, 3, bits, clear); }
         else if (size > 0) stamp(x, y, size, size, bits, clear);
@@ -424,7 +426,7 @@ struct ObjectRooms {
     }
     // FUN_005516c0: a well, 4 at most (and an eighth of the rooms), 100 subtiles off the others on both axes.
     void well(int id, int prob) {
-        if (wells.size() == 4 || int(wells.size()) > target / 8) return;
+        if (wells.size() == 4 || int(wells.size()) > target / 8) return;   // 0x547300
         if (prob < int(seed.next() % 100)) return;
         const int span_x = obj(id, "SizeX") * 2 + 1, span_y = obj(id, "SizeY") * 2 + 1;
         if (room.w < 2 || room.h < 2 || room.w <= span_x || room.h <= span_y) return;           // FUN_00550540, on the room seed
@@ -432,7 +434,7 @@ struct ObjectRooms {
             const int x = room.x + seed(room.w - span_x - 1), y = room.y + seed(room.h - span_y - 1);
             if (!inside(x, y) || hit(x, y, span_x + 6, span_y + 6, 0x3f11) || !apart(wells, x, y, 100)) continue;
             make(id, x, y, true);
-            wells.push_back({ x, y });
+            wells.push_back({ x, y });   // 0x547400
             return;
         }
     }
@@ -445,7 +447,7 @@ struct ObjectRooms {
         const int roll = int(seed.next() % 100);
         const bool forced = target > 0 && (counter << 7) / target > 0x60 && refills == 0;
         if (!forced && prob < roll) return;
-        if (shrines.size() == 10 || int(shrines.size()) > target / 8) return;
+        if (shrines.size() == 10 || int(shrines.size()) > target / 8) return;   // 0x547360
         for (int tries = forced ? 30 : 3; tries > 0; --tries) {
             if (size_x + 2 > room.w || size_y + 2 > room.h) return;
             for (int k = 0; k < 5; ++k) {                                                            // FUN_00550a30, on the room seed
@@ -455,7 +457,7 @@ struct ObjectRooms {
                 else { x = room.x + seed(room.w - size_x - 1); y = room.y + seed(room.h - size_y - 1); }
                 if (!inside(x, y) || hit(x, y, size_x + 6, size_y + 6, 0x3f11) || !apart(shrines, x, y, 50)) continue;
                 const int kind = make(id, x, y, true);
-                if (kind == 2) ++refills;
+                if (kind == 2) ++refills;   // 0x547390
                 else if (forced) {
                     std::vector<int> refill;
                     for (std::size_t row = 0; row < game_data.shrines.size(); ++row) if (game_data.shrines[row].effectclass == 2) refill.push_back(int(row));
@@ -466,7 +468,7 @@ struct ObjectRooms {
                     if (!level.npcs.empty() && level.npcs.back().object_id == id) level.npcs.back().shrine = 2;
                     ++refills;
                 }
-                shrines.push_back({ x, y });
+                shrines.push_back({ x, y });   // 0x547490
                 return;
             }
         }
@@ -936,6 +938,7 @@ struct ObjectRooms {
     // (FUN_0059d720), the table at 0x738fac less the true tomb's, in turn,
     // round again after six. FUN_0059d830's check for quest record 13 always
     // passes: FUN_00545d80 makes every record of 0x731510's 37 at game start.
+    // 0x54f430.
     int special(int id) {
         if (id < 580) return 136;
         if (id == 582) {
@@ -1112,7 +1115,7 @@ struct ObjectRooms {
     }
     void presets(std::size_t room_at) {
         presetting = true;
-        const int nmon = int(game_data.mon_bin.size()), nsu = int(game_data.superuniques.size());
+        const int nmon = int(game_data.mon_bin.size()), nsu = int(game_data.superuniques.size());   // 0x655710
         for (std::size_t i = 0; i < level.units.size(); ++i) {
             const auto& unit = level.units[i];
             if (level.unit_rooms[i] != int(room_at) || unit.type == d2d::rules::unit_type::kMonster || (unit.flags & 1) || uber_skips(unit)) continue;
@@ -1159,6 +1162,7 @@ struct ObjectRooms {
                 // (object 126) two points, Anya's (FUN_0058ad80, act5.cpp) and Nihlathak's none. Nihlathak's +0x88 / +0x92 are PrisonQuest::town_left and
                 // World::nihlathak_made. InitFns 66 / 67 / 69 are Act 5's quests'
                 // (world/quests/act5.cpp); 70 (LAB_00587830, Larzuk Greeting) is empty.
+                // 0x545c90.
                 if (init == 71) {
                     const auto row = game_data.mon_bin[0x1ff];
                     if (spawns) leader = int(spawns->size());
@@ -1169,6 +1173,7 @@ struct ObjectRooms {
                 }
                 if (init == 68) {
                     const auto& marker_room = level.rooms[room_at];
+                    // 0x643560
                     const std::array<int, 4> rect{ marker_room.x * 5, marker_room.y * 5, marker_room.width * 5, marker_room.height * 5 };
                     const auto row = game_data.mon_bin[0x202];
                     if (spawns) leader = int(spawns->size());
@@ -1311,7 +1316,7 @@ struct ObjectRooms {
                 case 2: shrine(id, 100); break;
                 case 3: scatter(id, density, 100); break;
                 case 4: barrels(density, 100); break;
-                case 6: companion(scatter(id, density, 100)); break;
+                case 6: companion(scatter(id, density, 100)); break;   // 0x551690
                 case 7: layout(id, 100); break;
                 case 8: well(id, 100); break;
                 case 9: single(id, density, 100); break;

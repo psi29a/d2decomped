@@ -7,12 +7,15 @@
 
 #include <character.hpp>
 #include <character_store.hpp>
+#include <d2s_items.hpp>
 #include <gamedata.hpp>
 #include <gamedata_load.hpp>
+#include <player_relations.hpp>
 #include <rules.hpp>
 #include <world.hpp>
 
 #include <cassert>
+#include <cstdint>
 #include <cstdio>
 #include <cstdlib>
 #include <exception>
@@ -64,9 +67,28 @@ int main() try {
     walker.take_portal = int(pair + 2);
     world.close_portal_pair(pair);
     assert(walker.take_portal == int(pair + 2));
-    const auto& partner = world.add_player();
+    auto& partner = world.add_player();
     assert(partner.portal_pair > World::kGamePortals && partner.portal_pair % 2 == 0);
     assert(World::portal_object(partner.portal_pair) == 59);
+
+    // Who a portal takes (0x58488f..0x58493d): its owner, their party, no one else; only the owner while anyone's
+    // hostile; no one for 5 seconds after declaring it.
+    constexpr std::uint32_t kNow = 100000;
+    world.act_as(walker);
+    assert(world.portal_lets_in(walker.portal_pair, kNow) && !world.portal_lets_in(partner.portal_pair, kNow));
+    walker.party = partner.party = 3;
+    assert(world.portal_lets_in(partner.portal_pair + 1, kNow));
+    walker.relations.add(walker.id, partner.id, true);
+    walker.relations.set(walker.id, partner.id, d2d::rules::kRelationHostile, true);
+    assert(world.portal_lets_in(walker.portal_pair, kNow) && !world.portal_lets_in(partner.portal_pair, kNow));
+    walker.declare_hostile(kNow - 4999);
+    assert(!world.portal_lets_in(walker.portal_pair, kNow) && world.portal_lets_in(walker.portal_pair, kNow + 1));
+
+    // The dead aren't counted in the game's players (FUN_00535760).
+    walker.character.stats.values[d2d::d2s::kLife] = partner.character.stats.values[d2d::d2s::kLife] = 256;
+    assert(world.fight.game_players() == 2);
+    partner.character.stats.values[d2d::d2s::kLife] = 0;
+    assert(world.fight.game_players() == 1);
     std::printf("OK: a closed pair drops a walk to either end, keeps another pair's\n");
     return 0;
 } catch (const std::exception& error) {

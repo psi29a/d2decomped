@@ -48,6 +48,7 @@ int main() try {
     character.character_class = kSorceress;
     character.name = "Headless";
     character.header = made.header;
+    character.header.intros.fill(~std::uint64_t{ 0 });                // the camp has introduced itself (rules::TownIntros)
     character.stats = made.stats;
     character.items = made.items;
     character.panel = panel_stats(*data, character.header, character.items, character.stats);
