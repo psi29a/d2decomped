@@ -85,12 +85,14 @@ def main():
 
     machine = emu.Emu(args.exe)
     cache = machine.alloc(0x20)
+    cache_view = machine.view("glide_floor_cache", cache)
     state = {"events": []}
 
     def on_evict(e):
         cptr = e.mu.reg_read(UC_X86_REG_ECX)
         state["events"].append(("evict", cptr))
-        e.w32(cptr + 8, max(0, e.r32(cptr + 8) - 1))
+        view = e.view("glide_floor_cache", cptr)
+        view.count = max(0, view.count - 1)
         return 0
 
     def on_free(e):
@@ -112,8 +114,8 @@ def main():
         state["events"].clear()
         for off in range(0, 0x20, 4):
             machine.w32(cache + off, 0xA5A50000 + off)
-        machine.w32(cache + 8, count_8)
-        machine.w32(cache + 0x1C, slots_1c)
+        cache_view.count = count_8
+        cache_view.slots = slots_1c
         machine.call(FUNC, ecx=cache, edx=evict_flag, limit=CALL_LIMIT)
         zeroed = machine.read(cache, 0x20) == bytes(0x20)
         actuals.append((zeroed, tuple(state["events"])))
