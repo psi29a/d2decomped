@@ -430,6 +430,7 @@ auto World::join(const Character& entering, bool own_screen) -> Player& {
 // Tristram's Cain goes without waiting for his talkers (FUN_005928c0 queues
 // FUN_00592880 while FUN_00572dc0 says one's listed).
 void World::drop_talker(int player_id) {
+    if (auto* player = player_by_id(player_id)) release_orifice(*player);   // FUN_005350f0 / FUN_00555500 end any interaction
     for (auto& [npc, list] : npc_talkers) list.remove(player_id);
     std::erase_if(npc_talkers, [](const auto& entry) { return entry.second.talkers.empty(); });
 }

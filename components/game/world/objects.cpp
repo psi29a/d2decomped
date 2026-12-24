@@ -531,6 +531,7 @@ auto World::operate(int npc_index, std::uint32_t now_ms, int force ) -> void {  
             if (operated.contains({ level, npc_index }) || hosted_quests) return;
             if (!carries("hst")) { d2d::log::info("I can't use this yet."); return; }
             operated[{ level, npc_index }] = now_ms;
+            actor->orifice = { level, npc_index };
             to_mode(1);
             actor->events.push_back(ev::ServiceResult{ npc_index, 0 });
             return;
@@ -557,6 +558,8 @@ auto World::operate(int npc_index, std::uint32_t now_ms, int force ) -> void {  
             const auto other = std::ranges::find(there->npcs, object.object_id, &Npc::object_id);
             const float to_x = other == there->npcs.end() ? float(there->ds1.width()) / 2 : other->x, to_y = other == there->npcs.end() ? float(there->ds1.height()) / 2 : other->y;
             const auto [spot_x, spot_y] = there->nearest_free(to_x, to_y + 0.6f);
+            // FUN_0059baf0: the first time through, the other end opens as its room comes up (InitFn 29, FUN_0059ba40).
+            if (other != there->npcs.end()) operated.try_emplace({ there, int(other - there->npcs.begin()) }, now_ms);
             arrive(there, spot_x, spot_y, "the Sanctuary's portal");
             return;
         }
@@ -764,6 +767,15 @@ auto World::reduced_prices() const -> int {
         return int(sum[d2d::d2s::kReducedPrices]);
     }
 
+// The panel let go of (FUN_005854d0, FUN_00585550): the orifice back in mode 0.
+auto World::release_orifice(Player& player) -> void {
+        const auto [where, index] = std::exchange(player.orifice, { nullptr, -1 });
+        if (!where || index < 0 || std::size_t(index) >= where->npcs.size() || operated.erase({ where, index }) == 0) return;
+        const auto& object = where->npcs[std::size_t(index)];
+        set_footprint(*where, object, object.collision & 1);
+        if (where == level && std::size_t(index) < npc_states.size()) npc_states[std::size_t(index)].mode = {};
+    }
+
 // C->S 0x44 (FUN_005852e0): action 2, the panel cancelled: S->C 0x58 kind 1, the orifice back to mode 0, the
 // player free. Action 3 with the item a staff ('hst '): kind 5, mode 1 then 2 (ON) and FUN_0059dd80: the staff
 // and its parts gone, the Horadric Staff done, the way down to Duriel after its timer; another item: kind 4.
@@ -773,9 +785,8 @@ auto World::object_item(const cmd::ObjectItem& given, std::uint32_t now_ms) -> v
         const auto used = operated.find({ level, given.npc });
         if (object.operate_fn != d2d::rules::operate_fn::kOrifice || used == operated.end() || tombs.staff_placed || tombs.lair_open) return;
         if (!given.place) {
-            operated.erase(used);
-            set_footprint(*level, object, object.collision & 1);
-            if (std::size_t(given.npc) < npc_states.size()) npc_states[std::size_t(given.npc)].mode = {};
+            actor->orifice = { level, given.npc };
+            release_orifice(*actor);
             actor->events.push_back(ev::ServiceResult{ given.npc, 1 });
             return;
         }
@@ -784,6 +795,7 @@ auto World::object_item(const cmd::ObjectItem& given, std::uint32_t now_ms) -> v
             return;
         }
         actor->events.push_back(ev::ServiceResult{ given.npc, 5 });
+        actor->orifice = { nullptr, -1 };
         actor->held.reset();
         for (const char* code : { "hst", "vip", "msf" })
             if (const auto part = std::ranges::find(actor->character.items, std::string(code), &d2d::d2s::Item::code); part != actor->character.items.end()) actor->character.items.erase(part);

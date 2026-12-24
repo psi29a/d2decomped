@@ -319,6 +319,7 @@ struct World {
         int   pick_item = -1;                  // the ground item being walked to (its unit id)
         bool  pick_to_cursor = false;          // ...into the hand (cmd::Pickup::to_cursor)
         int take_portal = -1;                  // the portal (0..3) the player is walking to
+        std::pair<const Level*, int> orifice{ nullptr, -1 };   // the Horadric orifice whose panel they have open
         // The player's corpses (FUN_0057f700): where they fell, what they wore
         // and had in hand, 75% of the experience the death took; at most 16
         // (a death past that makes none: World::make_corpse).
@@ -627,6 +628,7 @@ struct World {
     std::map<std::pair<int, int>, d2d::rules::NpcTalkers> npc_talkers;
     // A player off every talker list, as it leaves the level or the game.
     void drop_talker(int player_id);
+    void release_orifice(Player& player);              // its panel shut without the staff: shut again (FUN_005854d0)
     // The hire lists (FUN_00576070), one per act's hire NPC (Kashya, Greiz):
     // rolled when first asked for, a hired offer leaves it, and once none is
     // left it's rolled anew (FUN_00577010).

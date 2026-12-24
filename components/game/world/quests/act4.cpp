@@ -291,6 +291,24 @@ auto World::act4_update(std::uint32_t now_ms) -> void {
                     d2d::log::info("The Fallen Angel: Izual's ghost");
                 }
         }
+        // His ghost leaves (NpcStationary, FUN_005e73a0 class 0x196) once a player has heard it (675: data +0x12) and none
+        // is within 5 of it (FUN_005b43f0, FUN_005b43d0) or in a talk with it: into death for good, and unit event 0x4a to
+        // each player with bit 13 (FUN_005b4440).
+        if (izual.ghost_told && !hosted_quests)
+            for (std::size_t i = 0; i < level->npcs.size() && i < npc_states.size(); ++i) {
+                const auto& ghost = level->npcs[i];
+                auto& state = npc_states[i];
+                if (ghost.hc_idx != d2d::rules::IzualQuest::kGhost || state.mode == "DT" || state.mode == "DD") continue;
+                const auto holds = [&](const Player& player) {
+                    return level_of(player) == level
+                        && (player.talking[0] == int(i) || d2d::rules::unit_distance(int(std::floor(ghost.x * 5)) - player.player.x.subtile(), int(std::floor(ghost.y * 5)) - player.player.y.subtile(), ghost.size_x, 2) < 5);
+                };
+                if (std::ranges::any_of(players, [&](const auto& player) { return holds(*player); })
+                    || std::ranges::any_of(elsewhere, [&](const Player* player) { return holds(*player); })) continue;
+                npc_collapse(*game_data, ghost, state, now_ms);
+                each_in_game([&](Player&, int) { if (d2d::rules::quest::bit(quests(), d2d::rules::IzualQuest::kQuest, 13)) class_cue("act4_free_izual", now_ms); });
+                d2d::log::info("The Fallen Angel: Izual's ghost is gone");
+            }
         // A log moved with flag 1 (FUN_00544300): sent again (S->C 0x5d) to
         // each player its record's callback passes (FUN_005b3940, FUN_005b4e40, FUN_005b59c0).
         for (auto [news, quest, log] : { std::tuple{ &izual.news, d2d::rules::IzualQuest::kQuest, &izual.log }, std::tuple{ &hellforge.news, d2d::rules::HellforgeQuest::kQuest, &hellforge.log },

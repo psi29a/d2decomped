@@ -733,7 +733,7 @@ auto World::tick_level(std::span<const Order> orders, std::uint32_t now_ms, std:
                         d2d::log::info("{} was slain by {}", actor->character.name, killer);
                     }
                 }
-                if (actor->pmode == kModeDD) { if (shared_screen()) become_ghost(player); else make_corpse(now_ms); fight.pets_die(now_ms); }   // co-op (one screen): a ghost, the gear kept; a screen of one's own: a corpse, as game.exe
+                if (actor->pmode == kModeDD) { if (shared_screen()) become_ghost(player); else make_corpse(now_ms); fight.pets_die(now_ms); release_orifice(player); }   // co-op (one screen): a ghost, the gear kept; a screen of one's own: a corpse, as game.exe
                 actor->last_pmode = actor->pmode;
             }
             for (const auto& command : cmds) if (std::holds_alternative<cmd::Say>(command)) apply(command, now_ms);   // the dead chat too
