@@ -164,7 +164,7 @@ class Rig:
                                          current.r32(base + 8))
             self.log.append(("copy", destination, source, size))
             text = bytes(machine.read(source, 0x40)).split(b"\0")[0]
-            machine.mu.mem_write(destination, (text + b"\0")[:max(1, _u32(size))])
+            machine.mu.mem_write(destination, text[:max(0, _u32(size) - 1)] + b"\0")
             return 0
 
         def report(current):
@@ -193,8 +193,8 @@ class Rig:
 
 
 def expected_window(log, destination):
-    """The window the recorded copy leaves: its source string cut at the size it
-    was given and NUL terminated, over the poison fill (bnclient.md:185). The
+    """The window the recorded copy leaves: its source string cut at size - 1
+    bytes and NUL terminated, over the poison fill (bnclient.md:185). The
     window starts at the first mapped byte, so a zero destination lands at its
     start."""
     out = bytearray(bytes([POISON]) * (WINDOW + max(0, destination - BUFFER_BASE)))
@@ -202,7 +202,7 @@ def expected_window(log, destination):
         if entry[0] == "copy":
             _name, target, source, size = entry
             text = PREFIX_TEXT[source]
-            data = (text + b"\0")[:max(1, _u32(size))]
+            data = text[:max(0, _u32(size) - 1)] + b"\0"
             offset = target - BUFFER_BASE
             out[offset:offset + len(data)] = data
     return bytes(out)
