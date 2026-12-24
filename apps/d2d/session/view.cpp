@@ -19,6 +19,7 @@
 #include <combat.hpp>
 #include <cues.hpp>
 #include <d2s_items.hpp>
+#include <door_swing.hpp>
 #include <hover_box.hpp>
 #include <language.hpp>
 #include <level_ids.hpp>
@@ -811,6 +812,25 @@ auto ClientSession::warp_text(int destination) const -> std::string {
     if (name == scene->level_warp_names.end()) return {};
     const auto text = lookup_string(*scene, std::string_view(name->second));
     return text ? u16_to_utf8(*text) : name->second;
+}
+
+// `drawn_npcs`: a copy of the View's states, made here when a door is on its way and there's none yet.
+auto ClientSession::swing_doors(std::vector<UnitState>& drawn_npcs, std::uint32_t frame_ms) -> void {
+    if (!level) return;
+    if (std::exchange(doors_level, level) != level) doors_seen.clear();
+    for (std::size_t index = 0; index < level->npcs.size() && index < view.npc_states.size(); ++index) {
+        const auto& door = level->npcs[index];
+        if (!door.door) continue;
+        const auto& state = view.npc_states[index];
+        const int mode = game::mode_index(state.mode.empty() ? std::string_view(door.mode) : std::string_view(state.mode));
+        auto& seen = doors_seen.try_emplace(int(index), DoorSeen{ mode, mode, frame_ms }).first->second;
+        if (seen.mode != mode) seen = { mode, seen.mode, frame_ms };
+        const auto shown = d2d::rules::door_show(mode, seen.was, frame_ms - seen.since, { door.frames[1], door.frames[3], door.loop_from[3] });
+        if (shown.frame < 0) continue;
+        if (drawn_npcs.empty()) drawn_npcs = view.npc_states;
+        drawn_npcs[index].mode = shown.mode == 1 ? "OP" : "S1";
+        drawn_npcs[index].mode_ms = frame_ms - std::uint32_t(shown.frame) * 40;
+    }
 }
 
 auto ClientSession::object_name(std::size_t npc_index) const -> std::string {

@@ -498,6 +498,7 @@ auto ClientSession::draw_view(std::vector<std::uint8_t>& framebuffer, std::vecto
                 const auto* host_npc = net_npc(int(i));
                 npc_ids.push_back(host_npc ? host_npc->id : 0);
             }
+        swing_doors(said_npcs, frame_ms);
         std::vector<std::string> object_names;
         for (std::size_t npc_index = 0; npc_index < view.level->npcs.size(); ++npc_index) object_names.push_back(object_name(npc_index));
         // The cursor's warp: its name (render_ingame), and its record lit while the cursor stays on it (world_view).

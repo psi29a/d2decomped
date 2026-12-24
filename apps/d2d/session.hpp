@@ -813,6 +813,11 @@ struct ClientSession {
     const Level* alert_level = nullptr;     // reset on a level change and on enter (ClientSession is reused between games)
     // The level's objects' modes as last seen (ClientSession::object_sounds), by level->npcs index: "" not seen.
     std::vector<std::string_view> object_modes;
+    // The level's doors as last drawn, by level->npcs index: the mode, the one before it and when it changed (rules::door_show).
+    struct DoorSeen { int mode = 0, was = 0; std::uint32_t since = 0; };
+    std::map<int, DoorSeen> doors_seen;
+    const Level* doors_level = nullptr;
+    void swing_doors(std::vector<UnitState>& drawn_npcs, std::uint32_t frame_ms);
     std::vector<char> object_called;          // an object's call has played (unit +0x80: rules::object_call), by level->npcs index
     const Level* object_level = nullptr;
     std::vector<int> object_loops;          // the objects' loops wanted now (their owners, -1 - index)
