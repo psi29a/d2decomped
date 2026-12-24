@@ -220,6 +220,14 @@ void missiles_update(const Level& level, std::vector<Missile>& ms_, std::span<Fo
     // and level, and level - 1 in [0xd] (flag 8): a SubLoop sub's Range runs on by (SubStop - SubStart)
     // x it. It returns 3: the hit's damage, and it ends. tools/emu/missmode.py 5ab700 / 5ab820. The client's own
     // hit 28 (FUN_004d02e0 -> FUN_004d01d0) sends the same eight.
+    const auto leave_goo = [&](const Missile& missile) {
+        const auto* sub = missile.info->hit_sub_info;
+        if (!sub || missile.owner < 0) return;
+        Missile goo = missile_from(missile, *sub, missile.x, missile.y, 0, 0, now_ms);
+        goo.skill = missile.skill;
+        goo.goo_frames = missile.goo_frames;
+        laid.push_back(std::move(goo));
+    };
     const auto eight_ring = [&](const Missile& missile, int at_x, int at_y) {
         const auto* sub = missile.info ? missile.info->hit_sub_info : nullptr;
         if (!sub || missile.info->hit_func != 25 || missile.owner < 0) return;
@@ -698,6 +706,10 @@ void missiles_update(const Level& level, std::vector<Missile>& ms_, std::span<Fo
                 heal(foe, missile, missile_seed(missile, game_seed));
                 return info.collide_kill;
             }
+            // Hit 15 (FUN_005aad40: spidergoolay) leaves its goo and goes on; hit 16 (FUN_005aae10: the goo) holds who
+            // stands in it and stays. No blow.
+            if (hit_func == 15 && missile.goo_frames > 0) { leave_goo(missile); return false; }
+            if (hit_func == 16 && missile.goo_frames > 0) { foe.goo_frames = missile.goo_frames; return false; }
             if (hit_func == 31 && missile.owner >= 0) leech(missile.owner, element_roll(missile));
             if (hit_func == 25) eight_ring(missile, int(std::floor(foe.x * 5)), int(std::floor(foe.y * 5)));
             if (hit_func == 55) {
@@ -783,6 +795,7 @@ void missiles_update(const Level& level, std::vector<Missile>& ms_, std::span<Fo
     // 1, << 16 over the path velocity << 4).
     // 0x4ccd20 and its star 0x4c71f0: the client's hit 46.
     const auto hit_spawn = [&](Missile& missile) {
+        if (missile.info && missile.info->hit_func == 15 && missile.goo_frames > 0) { leave_goo(missile); return; }
         const auto* sub = missile.info ? missile.info->hit_sub_info : nullptr;
         if (!sub) return;
         const int hit_func = missile.info->hit_func;
@@ -932,7 +945,7 @@ void missiles_update(const Level& level, std::vector<Missile>& ms_, std::span<Fo
             meteor_hit(missile);
             client_missile_hit(client, missile, now_ms < missile.dies && !missile.flight_over);
         }
-        if (const auto* explosion = missile.info ? missile.info->explosion : nullptr; explosion && !missile.visual_only && (now_ms < missile.dies || missile.info->always_explode)) {
+        if (const auto* explosion = missile.info ? missile.info->explosion : nullptr; explosion && !missile.visual_only && missile.goo_frames == 0 && (now_ms < missile.dies || missile.info->always_explode)) {   // the goo itself is there
             Missile burst{ explosion, missile.x, missile.y, 0, 0, 0, now_ms, now_ms + std::uint32_t(std::max(explosion->range, 1)) * 40, {} };
             burst.visual_only = true;
             laid.push_back(std::move(burst));

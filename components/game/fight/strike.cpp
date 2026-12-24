@@ -8,6 +8,7 @@
 #include "character.hpp"
 #include "cues.hpp"
 #include "gamedata.hpp"
+#include "internal.hpp"
 #include "item_text.hpp"
 #include "level.hpp"
 #include "log.hpp"
@@ -1412,6 +1413,7 @@ auto Fight::take_blows(Monster& struck, const Foe& foe, std::uint32_t now_ms) ->
         // above is a total over its length, so the two paths intentionally
         // have different conversions to life per millisecond.
         apply_monster_foe_poison(struck, foe.poison, foe.poison_ticks, now_ms);
+        put_goo(struck, foe.goo_frames, now_ms);
         if (foe.flashed >= 0) d2d::rules::add_one_shot(struck.one_shots, foe.flashed, now_ms);
         for (const auto& blow : foe.blows) {
             const int taken = soak(struck, blow.physical << 8, blow.damage << 8);

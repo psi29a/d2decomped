@@ -93,6 +93,7 @@ void Foe::take_from(const Foe& other) {
     stamina_drain += other.stamina_drain;
     if (other.cursed.skill >= 0) cursed = other.cursed;
     if (other.marked.skill >= 0) marked = other.marked;
+    if (other.goo_frames > 0) goo_frames = other.goo_frames;
     if (other.flashed >= 0) flashed = other.flashed;
 }
 
@@ -3501,8 +3502,6 @@ bool monster_update(const GameData& game_data, const Level& level, Monster& mons
             } else if (monster.skill >= 0 && monster.skill == skill_id(game_data, "SpiderLay")) {
                 // srvdofunc 23 (FUN_005c9c10): its aurastate spiderlay for
                 // auralen 300 frames, aurastat velocitypercent -100.
-                // ponytail: while it's on, each new subtile it enters lays spidergoolay behind it (0x5a84bb), which
-                // leaves spidergoo (hit 15), and that puts slowed on who stands in it for 20 frames (hit 16).
                 monster.laid_until = now_ms + 300 * 40;
             } else if (attack && foe.alive && dist <= kMeleeReach + 0.3f) {
                 // Melee: block, reductions, resistances; a hit that lands
@@ -4213,6 +4212,28 @@ bool follow_path(const Level& level, UnitState& unit, int velocity, const Crowd&
 
 void block_anim(const GameData& game_data, Monster& monster, std::uint32_t now_ms) {
     if (monster.alive() && monster.mode != "A1" && monster.mode != "A2" && game_data.npc_timing(monster.npc, "BL").directions) set_mode(game_data, monster, "BL", now_ms);
+}
+
+// FUN_005ce4f0 (0x5a84bb, tools/emu/spider_goo.py): while Spider Lay's state is on, a walk frame that enters a new subtile
+// lays spidergoolay behind it (rules::spider_lay_offset), sent twice as far again.
+void spider_lays(const GameData& game_data, const Monster& monster, int from_x, int from_y, std::uint32_t now_ms, std::vector<Missile>& missiles) {
+    const auto& unit = monster.unit;
+    const int at_x = unit.x.subtile(), at_y = unit.y.subtile();
+    if (now_ms >= monster.laid_until || !monster.alive() || (monster.mode != "WL" && monster.mode != "RN") || (at_x == from_x && at_y == from_y)) return;
+    const auto* lay = game_data.skills.get(skill_id(game_data, "SpiderLay"));
+    const auto goo = game_data.missiles.find("spidergoolay");
+    if (!lay || goo == game_data.missiles.end()) return;
+    const auto [off_x, off_y] = d2d::rules::spider_lay_offset(unit.facing.now);
+    const int lvl = skill_level(game_data, monster, lay->id);
+    const float x = (float(at_x + off_x) + 0.5f) / 5, y = (float(at_y + off_y) + 0.5f) / 5, length = std::hypot(float(off_x), float(off_y));
+    const float speed = missile_speed(d2d::rules::missile_velocity(goo->second.vel, goo->second.vel_lev, lvl, slow_missiles_pct(game_data, monster, goo->second, now_ms)));
+    Missile laid{ &goo->second, x, y, float(off_x) / length * speed, float(off_y) / length * speed, missile_facing(x, y, float(off_x), float(off_y)), now_ms,
+                  now_ms + std::uint32_t(std::max(goo->second.range, 1)) * 40, {} };
+    laid.owner = monster.id; laid.owner_align = monster.align;
+    laid.skill = lay->id; laid.level = lvl;
+    laid.aim_at = { x + float(off_x) * 2 / 5, y + float(off_y) * 2 / 5 };
+    laid.goo_frames = std::max(d2d::rules::eval_calc(game_data.skills, lay->calc[3], {}, lay->id, lvl), 5);   // FUN_005aae10
+    missiles.push_back(std::move(laid));
 }
 
 // A monster's frame: finish an attack / get-hit / death; flee; notice the

@@ -633,6 +633,7 @@ struct Foe {
     struct Cast { int skill = -1, level = 0, pick = -1; };   // pick: a monster's random curse's (rules::monster_curse_stats), else -1
     Cast cursed;                              // a curse cast on it this frame (a Cursed boss's Amplify Damage, the Summoner's Weaken)
     Cast marked;                              // a missile's hit 19 state put on it this frame (the finger mage's spider)
+    int goo_frames = 0;                       // held in a spider's goo this frame, for so many (hit 16)
     int flashed = -1;                         // a one-shot overlay put on it this frame (an Overlay.txt row: Cry Help's srvoverlay)
     std::vector<std::string_view> states;     // the states on it a think reads (its curse's, its mark's: auratargetstate names)
     bool pet = false;                         // the merc, a summon: in the player's list
@@ -709,6 +710,7 @@ struct Missile {
     int caster = 0;                           // a friendly one's player (Fight::Hero::id), whose credit, leech and skills it carries
     int skill_share = 0;                      // a MissileSkill row's weapon share: its firing skill's SrcDam (FUN_0064a280, FUN_0064b860)
     bool by_merc = false;                     // a merc's skill: its weapon damage, attack rating and level, no synergies
+    int goo_frames = 0;                       // a laying spider's (hits 15 and 16): the frames its goo holds who steps in
     int hand = -1;                            // thrown with a weapon in each hand: from the right (0) or the left (1), whose stats alone it carries
     int striker = -1;                         // a summon's (a Shadow's): its Monster::id, whom its hits are struck by
     int pet = -1;                             // a pet's shot (its Monster::id): a player it strikes is struck by the pet

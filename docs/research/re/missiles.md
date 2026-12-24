@@ -792,8 +792,9 @@ the emulator.
     (`+0x24..+0x2a`) above 0 made at the missile, and when one is made and
     the row's `+0x4c` is above 0, `FUN_005adf10(unit, 1)`; returns 1.
   No Missiles.txt row has hit 11, and no Skills.txt, Missiles.txt or
-  MonStats.txt cell names the do 22, do 32 or hit 15 rows, so only do 12
-  runs in play; d2d ports only it.
+  MonStats.txt cell names the do 22 or do 32 rows, so they never run in
+  play. Hit 15's is named by code: a laying spider's walk (`FUN_005ce4f0`,
+  row 143). d2d ports do 12 and hit 15.
 - `FUN_00641cb0` (missile_touches) and `FUN_005ae1f0` read the same as
   d2d (`rules::missile_touches`, `standing_struck`) for missile sizes 1-3.
   Outside 1-3 `FUN_00641cb0` returns 0 (strikes no unit), while

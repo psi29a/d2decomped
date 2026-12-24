@@ -415,6 +415,7 @@ void attack_starts(const GameData& game_data, Monster& monster, std::string_view
 // game's player count (Fight::game_players: every level's, or the /players
 // count), for what it makes in play; 0 counts the players in `foes`.
 // `spawning`: every level's rooms come up (missile_rooms' near rooms).
+void spider_lays(const GameData& game_data, const Monster& monster, int from_x, int from_y, std::uint32_t now_ms, std::vector<Missile>& missiles);   // from: its subtile before this frame's walk
 bool monster_update(const GameData& game_data, const Level& level, Monster& monster, std::span<Foe> foes, d2d::rules::Rng& rng,
                     std::uint32_t now_ms, float elapsed, const Crowd& crowd, std::vector<Missile>& missiles, std::span<Monster> pack = {},
                     std::vector<Monster>* born = nullptr, AreaSeen* seen = nullptr, const OpenDoor* open_door = nullptr,

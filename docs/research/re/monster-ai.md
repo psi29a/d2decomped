@@ -1307,7 +1307,7 @@ Approximated (`ponytail:` in ai.cpp, fight/, monsters.hpp):
 - A place is 16.16 subtiles (`Fine`), but movement outside a walk (`monster_step`) steps in cells, blocked as it has it, rounded in; the target's +0x68 offset is taken as 0.
 - A dead pet is skipped (game.exe takes it off the list), and a dead monster leaves list 9.
 - An untraced AI (none in Acts 1 and 2) goes at what it found from the next frame on.
-- A pace (`ThinkIn::pace` → `Monster::move_pct`) adds to the move's speed %; Spider Lay's −100 % leaves it creeping at the 10 % floor, and its slowed state on those about is left out. A foe's life % (`Foe::life_pct`) is the player's only.
+- A pace (`ThinkIn::pace` → `Monster::move_pct`) adds to the move's speed %; Spider Lay's −100 % leaves it creeping at the 25 % floor; the goo it lays holds those who step in it (`spider_lays`, hits 15 and 16). A foe's life % (`Foe::life_pct`) is the player's only.
 - VampireFirewall / VampireMeteor stand (no Act 1 vampire casts them). The Fetish's leader commands never come; its pathers 2 / 0xd are `path_to`'s type 0.
 
 ## Plumbing d2d does its own way

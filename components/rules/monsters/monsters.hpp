@@ -1404,4 +1404,10 @@ struct ModeRateIn {
 };
 int monster_mode_rate(const ModeRateIn& rate_in);
 
+// Where a laying spider drops its goo, subtiles from its own, by its facing in 64 (FUN_005ce4f0, tools/emu/spider_goo.py).
+constexpr std::pair<int, int> spider_lay_offset(int facing) {
+    constexpr std::array<std::pair<int, int>, 8> kOffsets{ { { -2, -2 }, { 0, -2 }, { 2, -2 }, { 2, 0 }, { 2, 2 }, { 0, 2 }, { -2, 2 }, { -2, 0 } } };
+    return kOffsets[std::size_t(((facing + 4) & 63) / 8)];
+}
+
 }  // namespace d2d::rules

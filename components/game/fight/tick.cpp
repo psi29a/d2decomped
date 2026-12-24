@@ -721,8 +721,10 @@ auto Fight::world(bool in_moor, std::uint32_t now_ms, float elapsed, const Crowd
                 auto& monster = monsters[i];
                 if (!near_players(monster.unit.x, monster.unit.y)) continue;
                 const std::size_t made_from = missiles.size();
+                const int from_x = monster.unit.x.subtile(), from_y = monster.unit.y.subtile();
                 const bool thorns_kill = monster_update(*game_data, *level, monster, foes, rng, now_ms, elapsed, crowd, missiles, monsters, &born, &area_seen, &open_door,
                                                         rooms_in_play, game_players(), &spawning);
+                spider_lays(*game_data, monster, from_x, from_y, now_ms, missiles);
                 // What its think made takes its unit seed off the game seed now, in the order made, as game.exe
                 // seeds a missile as it's made (a visual-only one none).
                 seed_missiles(made_from);
@@ -814,6 +816,7 @@ auto Fight::world(bool in_moor, std::uint32_t now_ms, float elapsed, const Crowd
                     if (foe.knocked_from && pet.monster.alive()) knock_back(pet.monster, foe.knocked_from->first, foe.knocked_from->second, now_ms);
                     clay_slows(pet, foe, now_ms);
                     if (const auto curse = monster_curse(foe.cursed, now_ms); curse.skill >= 0 && pet.monster.alive()) { pet.curse = curse; pet_buffs(pet); }
+                    put_goo(pet.monster, foe.goo_frames, now_ms);
                     if (foe.flashed >= 0) d2d::rules::add_one_shot(pet.monster.one_shots, foe.flashed, now_ms);
                     pet_blows_taken[slot] = foe.blows.size();
                     pet_crushes_taken[slot] = foe.crushed.size();
@@ -1513,6 +1516,8 @@ auto Fight::hurt_side(std::span<Foe> side, std::uint32_t now_ms) -> void {
                 actor->curses[k] = curse;
                 d2d::log::info("{} cursed: skill {} level {}", k ? "the merc" : "the player", curse.skill, curse.level);
             }
+        put_goo(*actor, side[0].goo_frames, now_ms);
+        if (actor->merc) put_goo(*actor->merc, side[1].goo_frames, now_ms);
         if (side[0].flashed >= 0) d2d::rules::add_one_shot(actor->one_shots, side[0].flashed, now_ms);
         if (side[1].flashed >= 0 && actor->merc) d2d::rules::add_one_shot(actor->merc->one_shots, side[1].flashed, now_ms);
         for (std::size_t k = 0; k < 2; ++k)
