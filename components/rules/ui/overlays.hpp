@@ -28,6 +28,11 @@ constexpr int overlay_frame(std::uint32_t elapsed_ms, int rate, int frames, bool
     return int(frame % std::uint32_t(frames));
 }
 
+// How long one played once shows: till overlay_frame's first wrap.
+constexpr std::uint32_t overlay_once_ms(int rate, int frames) {
+    return rate <= 0 || frames <= 0 ? 0 : std::uint32_t((frames * 16 + rate - 1) / rate) * 40;
+}
+
 // A unit's one-shot overlays (FUN_00470390 kind 2, played once), newest first as its list at
 // unit +0x2c: a new one takes the one of its row off first (FUN_0046f0c0, the first found),
 // but rows 0x8c..0x8e and 0x9e, which stack; other rows play together. {Overlay.txt row, start}.

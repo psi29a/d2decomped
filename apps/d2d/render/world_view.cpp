@@ -10,6 +10,7 @@
 #include "screen.hpp"
 #include "watchdog.hpp"
 
+#include <ai/units.hpp>
 #include <blend.hpp>
 #include <cof.hpp>
 #include <combat.hpp>
@@ -25,6 +26,7 @@
 #include <room_tiles.hpp>
 #include <rules.hpp>
 #include <stars.hpp>
+#include <unit_copies.hpp>
 #include <weather.hpp>
 
 #include <algorithm>
@@ -66,6 +68,7 @@ d2d::rules::MotionDraw in_air(const Unit& unit, std::uint32_t elapsed_ms) {
         drawn.z += unit.missile_z;
         return drawn;
     }
+    if (unit.jump.frames == 0 && !unit.missile_motion.none()) return d2d::rules::motion_draw(unit.missile_motion, int((elapsed_ms - unit.motion_since) / 40u));
     if (unit.jump.frames == 0) return {};
     d2d::rules::MotionRecord leap;
     leap.toss = unit.jump;
@@ -77,6 +80,15 @@ bool past_cof(const Unit& unit, std::uint32_t elapsed) {
 }
 
 }  // namespace
+
+std::vector<d2d::rules::UnitCopy> rush_copies(const game::UnitState& unit) {
+    switch (unit.rush.kind) {
+        case game::Rush::charge: return d2d::rules::charge_copies(unit.rush.way_x, unit.rush.way_y, unit.rush.held);
+        case game::Rush::whirl: return d2d::rules::whirl_copies(unit.rush.facing);
+        case game::Rush::none: break;
+    }
+    return {};
+}
 
 const d2d::dc6::Frame* flippy_frame(const d2d::dc6::Sprite& sprite, std::uint32_t elapsed) {
     if (sprite.directions() == 0 || sprite.frames_per_direction() == 0) return nullptr;
@@ -101,6 +113,21 @@ std::array<int, 4> composite_bounds(const Scene::PlayerAnim& anim, int dir_want,
               std::max(bounds[2], anchor_x + frame_ref.box_right), std::max(bounds[3], anchor_y + frame_ref.box_bottom) };
     }
     return bounds;
+}
+
+// Where a loaded catapult's ball sits, off the unit's feet: its S7 layer's cel offset in the frame it shows, 10 down
+// (FUN_004706e0, FUN_004da350); catapult4 has no such layer, and its ball stays at its feet.
+static std::array<int, 2> ball_place(const Scene::PlayerAnim& anim, int dir_want, std::uint32_t elapsed_ms) {
+    constexpr std::size_t kS7 = 14;
+    constexpr int kDown = 10;
+    const auto dirs = anim.cof.directions();
+    const auto& spr = anim.layer(kS7);
+    if (dirs == 0 || anim.cof.frames_per_direction() == 0 || spr.directions() == 0) return { 0, kDown };
+    const auto frame = std::uint8_t((elapsed_ms / anim.ms_per_frame()) % anim.cof.frames_per_direction());
+    const auto layer_dir = cof_direction(dir_want, spr.directions());
+    if (layer_dir >= spr.directions() || frame >= spr.frames_per_direction()) return { 0, kDown };
+    const auto& cel = spr.frame(layer_dir, frame);
+    return { cel.x_offset, cel.y_offset + kDown };
 }
 
 // Draws the level's floors, walls, roofs and units into the framebuffer
@@ -595,7 +622,8 @@ void render_world(std::vector<std::uint8_t>& framebuffer,
                     const auto* spr = scene.overlay_sprite(*overlay.overlay);
                     if (!spr || elapsed_ms < overlay.start) continue;
                     const auto frames = std::uint32_t(std::min(overlay.overlay->frames, int(spr->frames_per_direction())));
-                    const int frame_index = d2d::rules::overlay_frame(elapsed_ms - overlay.start, overlay.overlay->rate, int(frames), overlay.once);
+                    int frame_index = d2d::rules::overlay_frame(elapsed_ms - overlay.start, overlay.overlay->rate, int(frames), overlay.once);
+                    if (frame_index < 0 && overlay.holds) frame_index = int(frames) - 1;
                     if (frame_index < 0 || !spr->directions()) continue;
                     if (blit_dcc_frame(framebuffer, spr->frame(std::uint8_t(std::uint32_t(unit.dir) % spr->directions()), std::int32_t(frame_index)), upal0,
                                        anchor_x + overlay.overlay->x, anchor_y + overlay.overlay->dy(unit.overlay_class), draw_mode(overlay.overlay->trans)))
@@ -661,8 +689,28 @@ void render_world(std::vector<std::uint8_t>& framebuffer,
                 elapsed = object_elapsed(unit, elapsed);
                 elapsed = get_hit_elapsed(unit, elapsed);
                 const bool blank = past_cof(unit, elapsed);
+                const auto draw_copies = [&](bool before) {
+                    const auto frame_ms = unit.anim->ms_per_frame();
+                    for (const auto& copy : unit.copies) {
+                        if (copy.before != before) continue;
+                        const auto older = (elapsed + 8 * frame_ms - std::uint32_t(copy.frames_back) * frame_ms) % std::max(frame_ms * 8, 1u);
+                        draw_composite(framebuffer, *unit.anim, upal, copy.facing >= 0 ? int(game::missile_direction(copy.facing, 16)) : unit.dir, copy.frames_back ? older : elapsed,
+                                       anchor_x + copy.x, anchor_y + copy.y);
+                    }
+                };
+                if (!blank) draw_copies(true);
                 if (!blank && unit.spirit) draw_composite(framebuffer, *unit.anim, tinted(upal, 205, 230, 255), unit.dir, elapsed, anchor_x, anchor_y, 4);   // half, pale
                 else if (!blank) draw_composite(framebuffer, *unit.anim, upal, unit.dir, elapsed, anchor_x, anchor_y);
+                if (!blank) draw_copies(false);
+                if (const auto cel = unit.ball ? scene.missile_cels.find(unit.ball->name) : scene.missile_cels.end(); cel != scene.missile_cels.end()) {
+                    const auto& spr = cel->second;
+                    if (const int frames = std::min(unit.ball->anim_len, int(spr.frames_per_direction())); spr.directions() && frames > 0) {
+                        const auto [off_x, off_y] = ball_place(*unit.anim, unit.dir, elapsed);
+                        const auto shown = (elapsed_ms - unit.ball_since) / 40u * std::uint32_t(unit.ball->anim_speed) / 16u % std::uint32_t(frames);
+                        if (blit_dcc_frame(framebuffer, spr.frame(0, std::uint8_t(shown)), upal, anchor_x + off_x, anchor_y + off_y, unit.ball->trans))
+                            Scene::note_drawn("missiles", unit.ball->cel_file);
+                    }
+                }
                 if (!blank && hits && unit.name && !unit.name->empty()) bounds = composite_bounds(*unit.anim, unit.dir, elapsed, anchor_x, anchor_y);
             }
             draw_overs(false);

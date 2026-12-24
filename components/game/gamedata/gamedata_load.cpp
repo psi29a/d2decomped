@@ -412,7 +412,8 @@ void load_monsters(GameData& game_data, const d2d::mpq::Stack& mpqs) {
     for (const char* name : { "arrow", "denofevillight", "cairnstones", "orbmist", "radamentdeath", "radamenthandofgod", "mephistodeathcontrol", "mephistofirewallmaker",
                               "mephistoholedelay", "mephistodonotdraw", "ancient death center", "ancient death cloud", "towermist", "towerchestspawner",
                               "brdeathcontrol", "brdeathspirits1", "brdeathsmokes1", "durieldeathcontrol", "queendeathcenter", "izual control", "cursecenter",
-                              "hfcontrol", "nehlithakcontrol", "nihlithak1", "baalfx control", "worldstone shake", "anya center", "overseercontrol", "taintedsuncontrol", "andycontrol0" })
+                              "blood1", "blood2", "bigblood1", "bigblood2", "explodingarrowexp", "fireexplosion", "baalteleport", "catapultchargedball on", "catapult spike ball on", "catapult cold ball on",
+                              "catapult plague ball on", "catapult meteor ball on", "hellmeteorball", "hellmeteorup", "hellmeteorlaunch1", "hellmeteorlaunch2", "hfcontrol", "nehlithakcontrol", "nihlithak1", "baalfx control", "worldstone shake", "anya center", "overseercontrol", "taintedsuncontrol", "andycontrol0" })
         skill_missiles.emplace(name);
     skill_missiles.erase("");
     std::map<int, std::string> missile_names;           // Id -> Missile
@@ -455,7 +456,7 @@ void load_monsters(GameData& game_data, const d2d::mpq::Stack& mpqs) {
         missile_info.size = number("Size");
         missile_info.vel_lev = number("VelLev"); missile_info.max_vel = number("MaxVel"); missile_info.accel = number("Accel"); missile_info.activate = number("Activate");
         missile_info.vel = number("Vel"); missile_info.range = number("Range"); missile_info.src_damage = number("SrcDamage"); missile_info.half_2h_src = number("Half2HSrc") != 0; missile_info.min = number("MinDamage"); missile_info.max = number("MaxDamage");
-        missile_info.anim_speed = std::max(number("AnimSpeed"), 1); missile_info.anim_len = std::max(number("AnimLen"), 1); missile_info.trans = number("Trans"); missile_info.light = number("Light");
+        missile_info.anim_speed = std::max(number("AnimSpeed"), 1); missile_info.anim_len = std::max(number("AnimLen"), 1); missile_info.trans = number("Trans"); missile_info.light = number("Light"); missile_info.flicker = number("Flicker");
         missile_info.skill = missiles_table.get(row_index, "Skill"); missile_info.lev_range = number("LevRange"); missile_info.hit_func = number("pSrvHitFunc"); missile_info.hit_par1 = number("sHitPar1");
         missile_info.prog_overlay = missiles_table.get(row_index, "ProgOverlay");
         missile_info.to_hit = number("ToHit") == 1; missile_info.collide_kill = number("CollideKill") == 1; missile_info.pierce = number("Pierce") == 1; missile_info.return_fire = number("ReturnFire") == 1;
@@ -1288,6 +1289,7 @@ void load_tables(GameData& game_data, const d2d::mpq::Stack& mpqs) {
                 if (table == &weapons) base.wclass = std::string(table->get(row, "wclass"));
                 if (table == &weapons) base.wclass2 = std::string(table->get(row, "2handedwclass"));
                 base.component = number("component");
+                base.light = number("lightradius");
                 base.auto_prefix = table == &misc ? 0 : number("auto prefix");
                 base.nightmare_upgrade = std::string(table->get(row, "NightmareUpgrade"));
                 base.hell_upgrade = std::string(table->get(row, "HellUpgrade"));

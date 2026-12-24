@@ -217,6 +217,7 @@ auto Fight::new_game(int difficulty) -> void {
         kept_pending.clear();
         spawning.next_monster_id = 1;
         revived_ids.clear();                                   // the ids start over
+        wounds_bled_ms = 0;
         if (actor->merc) actor->merc->id = spawning.next_monster_id++;   // the save's merc, made as the player loads (merc_joins)
         missiles.clear();
         actor->regen.clear();
@@ -651,6 +652,7 @@ auto Fight::monster_sounds(Monster& monster, std::uint32_t now_ms) -> void {
         // FUN_004cc380 itself only gates on the +0x80 timer, its caller untraced.
         if (!monster.sounded && monster.alive()) {
             monster.sounded = true;
+            if (monster.npc.hc_idx == 570) death_look("baalteleport", monster, now_ms);   // Baal's clone appears (FUN_004ae4f0)
             if (sounds && sounds->init > 0 && !town) {
                 play(sounds->init, now_ms);
                 monster.neutral_ms = neutral_ms = now_ms;
@@ -661,7 +663,9 @@ auto Fight::monster_sounds(Monster& monster, std::uint32_t now_ms) -> void {
         // the start sounds as a player's, on a monster (unit type 1, never a class sound),
         // and its castoverlay. A stsuccessonly start stops before both when its
         // cltstfunc fails (FUN_004c6140 at 0x4c649e).
-        if (const int started = std::exchange(monster.skill_sound, -1); started >= 0 && monster.alive())
+        const int started = std::exchange(monster.skill_sound, -1);
+        if (started >= 0 || monster.mode != monster.last_mode) monster.unit.cast_light = 0;
+        if (started >= 0 && monster.alive())
             if (const auto* skill = game_data->skills.get(started)) {
                 d2d::rules::ClientStartContext context;   // 0x4c6660: every client start
                 if (skill->clt_st_func == 17) {                       // Hydra's FUN_004e39a0
@@ -680,11 +684,17 @@ auto Fight::monster_sounds(Monster& monster, std::uint32_t now_ms) -> void {
                     for (const auto cue : d2d::rules::sound_ids::skill_start(start, 1, monster.type, monster.npc.hit_class, rate, false, false))
                         if (cue.sound > 0) play(cue.sound, now_ms + std::uint32_t(std::max(cue.ticks, 0)) * 40);
                     start_cast_overlay(*skill, false, monster.one_shots, now_ms);   // and its castoverlay (Resurrect's)
+                    monster.unit.cast_light = cast_light(*skill);
                     start_sights(*skill, 1, monster.unit.x, monster.unit.y, (float(monster.skill_x) + 0.5f) / 5, (float(monster.skill_y) + 0.5f) / 5, now_ms);
                 }
             }
+        if (now_ms < monster.bleed_until && now_ms > wounds_bled_ms) {   // openwounds' cltactivefunc 85 (FUN_004ca030)
+            wounds_bled_ms = now_ms + 5 * 40;
+            sheds_blood(monster, 1, false, now_ms);
+        }
         if (monster.mode != monster.last_mode) {
             monster.last_mode = monster.mode;
+            if (monster.mode == "GH") sheds_blood(monster, 1, false, now_ms);   // 0x4b03df
             monster.sound_ms = now_ms;                  // a mode's sound (unit +0x7c: FUN_004cb6a0, FUN_004cc410, FUN_004cb890); 0x4cab30, 0x4cab60: read, set
             // Struck (FUN_004cc410): the hit's impact and its element's layer, but a critter's.
             // Its state 0x92 skip needs no test: only a gone Baal (FUN_005ef620) and
@@ -930,6 +940,7 @@ auto Fight::set_pmode(int mode, std::uint32_t now_ms) -> void {
             actor->action_ms = std::uint32_t(d2d::rules::cast_action_ticks(action, int(anim.speed ? anim.speed : 256), actor->player_combat.fcr)) * 40;
         }
         actor->pmode_until = mode == kModeDD ? 0 : now_ms + len;
+        actor->player.cast_light = 0;
         // Struck or dying (FUN_004cc410). The get-hit cry is hushed while a speech line plays.
         if (mode == kModeGH || mode == kModeDT) {
             play_player_hit(now_ms);
@@ -961,6 +972,7 @@ auto Fight::set_pmode(int mode, std::uint32_t now_ms) -> void {
             if (!item && cls >= 0 && std::size_t(cls) < kClassCode.size() && skill->cls == kClassCode[std::size_t(cls)])
                 cues.cue_on(unit_key(kSoundOnPlayer, actor->id), skill->st_sound_class, start_at, actor->player.x, actor->player.y);
             start_cast_overlay(*skill, from_charges(skill->id), actor->one_shots, now_ms);   // its castoverlay, at once
+            actor->player.cast_light = cast_light(*skill);
             start_sights(*skill, skill_level ? skill_level(skill->id) : 1, actor->player.x, actor->player.y, actor->cast_x, actor->cast_y, now_ms);
             // Cltstfunc 15 (LAB_004e3060: Inferno, Arctic Blast). While state inferno (0xc) is off on the client's
             // unit, the prgsound on no unit (FUN_004b9a00, EDX 0: unplaced, the listener's). Then the state's list:
@@ -1001,6 +1013,7 @@ auto Fight::inferno_client_start(const d2d::rules::Skill& skill, std::uint32_t n
 // The skill's do (FUN_004c6680, its client do-function done): dosound on the
 // caster, tgtsound on its target (FUN_004648f0; none, no sound).
 auto Fight::do_sounds(std::uint32_t now_ms) -> void {
+        actor->player.cast_light = 0;
         const auto* skill = game_data->skills.get(actor->swing_skill);
         if (!skill) return;
         cues.cue_on(unit_key(kSoundOnPlayer, actor->id), skill->do_sound, now_ms, actor->player.x, actor->player.y);

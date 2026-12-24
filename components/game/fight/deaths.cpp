@@ -529,7 +529,8 @@ auto Fight::suicide_blast(Monster& monster, std::span<Foe> foes, std::uint32_t n
             const int scale = d2d::rules::monster_crit(monster.stats.crit, monster.seed) ? 2 : 1;   // FUN_005ad730
             foe.take(d2d::rules::blast_damage(foe.fighter, (pts << 8) * scale, elem_type, elem_fine * scale, chill, monster.stats.prime_evil), monster.id);
         }
-        death_look(element == 1 ? "suicidefireexplode" : element >= 2 ? "suicideiceexplode" : "suicidecorpseexplode", monster, now_ms);
+        if (element >= 1) death_look(element == 1 ? "suicidefireexplode" : "suicideiceexplode", monster, now_ms);
+        death_look("suicidecorpseexplode", monster, now_ms);   // the client's, on top (FUN_004adbc0)
         d2d::log::info("{} blows up ({} physical{})", monster.npc.name, pts, element == 1 ? " + fire" : element >= 2 ? " + cold" : "");
     }
 
@@ -813,6 +814,9 @@ auto Fight::reanimate_rise(std::uint32_t now_ms, const Crowd& crowd) -> void {
             if (!spawn_spot(*game_data, *level, crowd, &spawning.levels[level], row, from_x, from_y, -1, room_of(*level, corpse.unit.x, corpse.unit.y), at_x, at_y))
                 continue;
             corpse.corpse_used = true;
+            sheds_blood(corpse, 5, false, now_ms);                 // state 0xad's look (States setfunc 18, FUN_004d9740)
+            death_look("corpseexplosion", corpse, now_ms);
+            cues.cue_on(unit_key(kSoundOnMonster, corpse.id), "necromancer_corpseexp_1", now_ms, corpse.unit.x, corpse.unit.y);
             Pet& pet = owner->pets.emplace_back();
             pet.monster = make_monster(*game_data, row, (float(at_x) + 0.5f) / 5, (float(at_y) + 0.5f) / 5, rng, corpse.difficulty, true, game_players(), level->id,
                                        d2d::rules::Rng{ spawning.game.next() }, spawning.region(level->id));

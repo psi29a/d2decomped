@@ -33,6 +33,7 @@
 
 #include <algorithm>
 #include <array>
+#include <cmath>
 #include <cstddef>
 #include <cstdint>
 #include <cstdlib>
@@ -54,10 +55,36 @@ namespace d2d::game {
 
 // What a client draws this frame. Another player is hostile as our relation
 // flag 8 toward them says (FUN_004dc440).
+namespace {
+
+Rush charge_toward(const UnitState& unit, float to_x, float to_y, std::uint32_t now) {
+    const float off_x = to_x - unit.x, off_y = to_y - unit.y, length = std::hypot(off_x, off_y);
+    if (length <= 0) return {};
+    return { Rush::charge, std::int8_t(std::lround(off_x / length * 32)), std::int8_t(std::lround(off_y / length * 32)),
+             std::uint8_t(std::clamp(int(now - unit.mode_ms) / 40, 0, 2)) };
+}
+
+Rush rush_of(const GameData& game_data, const World::Player& player, std::uint32_t now) {
+    const auto& move = player.smove;
+    const auto* skill = move.active && !move.fly ? game_data.skills.get(player.swing_skill) : nullptr;
+    if (!skill) return {};
+    if (skill->srvdofunc == d2d::rules::ServerDoFunction::kWhirlwind) {
+        const auto& unit = player.player;
+        return { .kind = Rush::whirl, .facing = std::uint8_t(missile_facing(unit.x, unit.y, move.target_x - unit.x, move.target_y - unit.y)) };
+    }
+    if (skill->srvdofunc != d2d::rules::ServerDoFunction::kCharge) return {};
+    return move.route.empty() ? charge_toward(player.player, move.target_x, move.target_y, now)
+                              : charge_toward(player.player, move.route.front().first, move.route.front().second, now);
+}
+
+}  // namespace
+
 auto World::view() const -> View {
         View view;
         view.level = level;
         view.player = actor->player;
+        if (actor->pmode < 0) view.player.cast_light = 0;
+        view.player.rush = rush_of(*game_data, *actor, now);
         view.path_target_x = actor->target_x; view.path_target_y = actor->target_y;
         view.running = actor->running;
         view.dead = fight.dead();
@@ -107,8 +134,14 @@ auto World::view() const -> View {
                     if (!std::ranges::contains(states, state)) states.push_back(state);
             return states;
         };
+        // A merc's or pet's unit, its cast's light only till its do.
+        const auto cast_lit = [](const Monster& caster) {
+            auto unit = caster.unit;
+            if (caster.struck || std::ranges::contains(std::array<std::string_view, 6>{ "NU", "WL", "RN", "GH", "KB", "DT" }, std::string_view(caster.mode))) unit.cast_light = 0;
+            return unit;
+        };
         if (actor->merc && actor->merc_npc) {
-            view.merc = View::Merc{ actor->merc->unit, actor->merc_npc, actor->merc->mode, 0, actor->merc->one_shots, {}, actor->merc->id, actor->merc->type };
+            view.merc = View::Merc{ cast_lit(*actor->merc), actor->merc_npc, actor->merc->mode, 0, actor->merc->one_shots, {}, actor->merc->id, actor->merc->type };
             if (actor->merc->alive() && actor->merc->mode != "DT")   // its own aura runs while it lives (Fight::auras_at)
                 view.merc->states = states_over(actor->merc->unit.x, actor->merc->unit.y, actor->merc_aura, *actor, &*actor->merc, false, 1);
             const auto fighter = fight.merc_fighter();
@@ -168,7 +201,7 @@ auto World::view() const -> View {
         for (const auto& pet : actor->pets)
             if (pet.where == level) {
                 const auto* skill = game_data->skills.get(pet.skill);
-                view.pets.push_back({ pet.monster.npc, pet.monster.unit, pet.monster.mode, skill ? std::string_view(skill->pettype) : std::string_view{},
+                view.pets.push_back({ pet.monster.npc, cast_lit(pet.monster), pet.monster.mode, skill ? std::string_view(skill->pettype) : std::string_view{},
                                       std::clamp(pet.monster.hit_points * 100 / std::max(pet.monster.stats.hit_points, 1), 0, 100),
                                       pet.monster.one_shots, 0,
                                       pet_states(pet, *actor),
@@ -178,7 +211,7 @@ auto World::view() const -> View {
             if (player.get() == actor || !here(*player)) continue;   // split levels: this level's party
             if (player->merc && player->merc_npc) {                // its life isn't shown (our own pets' portraits only)
                 const bool live = player->merc->alive() && player->merc->mode != "DT";
-                view.party_pets.push_back({ player->merc->npc, player->merc->unit, player->merc->mode, "hireable", 100, {},
+                view.party_pets.push_back({ player->merc->npc, cast_lit(*player->merc), player->merc->mode, "hireable", 100, {},
                                             int(fight.merc_gear(*player).sum[std::size_t(d2d::d2s::kFasterGetHitRate)]),
                                             live ? states_over(player->merc->unit.x, player->merc->unit.y, player->merc_aura, *player, &*player->merc, false, 1) : std::vector<std::string_view>{},
                                             player->merc->id, std::uint32_t(player->id), player->merc->type });
@@ -186,7 +219,7 @@ auto World::view() const -> View {
             for (const auto& pet : player->pets)
                 if (pet.where == level) {
                     const auto* skill = game_data->skills.get(pet.skill);
-                    view.party_pets.push_back({ pet.monster.npc, pet.monster.unit, pet.monster.mode, skill ? std::string_view(skill->pettype) : std::string_view{},
+                    view.party_pets.push_back({ pet.monster.npc, cast_lit(pet.monster), pet.monster.mode, skill ? std::string_view(skill->pettype) : std::string_view{},
                                                 std::clamp(pet.monster.hit_points * 100 / std::max(pet.monster.stats.hit_points, 1), 0, 100), pet.monster.one_shots, 0,
                                                 pet_states(pet, *player),
                                                 pet.monster.id, std::uint32_t(player->id), pet.monster.type });
@@ -206,6 +239,8 @@ auto World::view() const -> View {
                                         player->ghost ? -1 : player->pmode, running(*player), std::move(states), player->ghost,
                                         actor->relations.get(actor->id, player->id, d2d::rules::kRelationHostile) != 0, false, walk_percent(*player, now),
                                         player->one_shots });
+                view.others.back().unit.rush = rush_of(*game_data, *player, now);
+                if (player->pmode < 0) view.others.back().unit.cast_light = 0;
             }
         // FUN_0047a560: any roster record whose relation to the local player has bit 8 (FUN_004dc440(record, local, 8)),
         // wherever that player is.
@@ -261,6 +296,11 @@ auto World::view() const -> View {
                 if (!monster.gone && in_client_rooms(monster)) {
                     view.monsters.push_back(monster);
                     view.monsters.back().npc.colour = monster_colour(monster);
+                    if (monster.charging >= 0 && monster.unit.walking && monster.step >= 0 && std::size_t(monster.step) < monster.steps.size()) {
+                        const auto [to_x, to_y] = monster.steps[std::size_t(monster.step)];
+                        view.monsters.back().unit.rush = charge_toward(monster.unit, (float(to_x) + 0.5f) / 5, (float(to_y) + 0.5f) / 5, now);
+                    }
+                    if (monster.whirl) view.monsters.back().unit.rush = { .kind = Rush::whirl, .facing = monster.unit.facing.now };   // FUN_004d84c0: a monster's too
                 }
             for (const auto& missile : fight.missiles)
                 if (missile.info && !missile.unseen)   // the server's alone (Blizzard's shards): the client shows its own

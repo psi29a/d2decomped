@@ -2,6 +2,8 @@
 // The bodies of light.hpp's functions, with the research behind each.
 #include "light.hpp"
 
+#include <rules.hpp>
+
 #include <algorithm>
 #include <cstddef>
 #include <cstdint>
@@ -12,13 +14,26 @@ namespace d2d::rules {
 
 // A light's radius in eighths at quality 0 (FUN_004748d0's head): another
 // player's (type 0, not the player's own unit) over 15 is 16, a type 1 one
-// (monsters', missiles') 8, a type 3 one 0 (not stamped). Other qualities
+// (missiles', a cast's) 8, a type 3 one 0 (not stamped). Other qualities
 // and types keep it.
 int light_radius8(int quality, int type, bool own, int radius8) {
     if (quality != 0 || radius8 <= 0) return radius8;              // 0: not stamped at all (radius - 1 over 0xfe)
     if (type == 0 && !own && radius8 > 15) return 16;
     if (type == 1) return 8;
     return type == 3 ? 0 : radius8;
+}
+
+// FUN_004ae210, then FUN_004ad020's fixed mod 3 (FUN_004acc70). Its colour (the row's, a champion's three draws) isn't drawn.
+int monster_light(int row_light, bool unique, bool evil_in_open_den) {
+    if (unique) return 7;
+    return evil_in_open_den ? 3 : row_light;
+}
+
+// FUN_004cd1c0, each frame of a missile whose row has a Flicker.
+int flicker_to(int radius, int heading, int light, int flicker, Rng& seed) {
+    if (flicker <= 0 || radius < light) return heading;
+    const int next = light + int(seed(flicker));
+    return next > 0 ? std::min(next, 18) : heading;
 }
 
 
