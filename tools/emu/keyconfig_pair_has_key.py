@@ -14,8 +14,8 @@ function and slot both equal the arguments. That record's key decides: 1 when
 the key is a real virtual key and 0 when it is the 0xffff "none". A pair with no
 record answers 0 too, so the answer reads "this pair has a key".
 
-The record just past the 114th sits at 0x7a740a and the loop bound
-(`CMP EAX,0x7a740a; JL`) keeps it out of the scan.
+The guard record just past the 114th sits at 0x7a7404; its slot field at
+0x7a740a is the loop bound (`CMP EAX,0x7a740a; JL`) that keeps it out of the scan.
 
 The oracle writes a random table per case, calls the function and compares the
 answer against a model computed from that table. It checks the answer, the
@@ -41,8 +41,8 @@ ENTRY = 10                                # bytes per record
 COUNT = 114
 FUNC_OFF, KEY_OFF, SLOT_OFF = 0x0, 0x4, 0x6
 KEY_NONE = 0xFFFF                         # "no key bound"
-END = TABLE + ENTRY * COUNT               # 0x7a740a: the loop bound, one record past the 114th
-GUARD = END                               # the record just past: written, and out of the scan
+END = TABLE + ENTRY * COUNT               # 0x7a7404: the guard record base, one past the 114th
+GUARD = END                               # written, and out of the scan; loop bound is GUARD + SLOT_OFF
 KEY_FIELD = TABLE + KEY_OFF               # 0x7a6f94, what the match leg reads through
 NONE = 0
 YES = 1
