@@ -280,7 +280,16 @@ necromancer's head, 16 none; the token table and the per-item writer are in
   crossbow on RH alone. d2d asks `rules::unit_weapon_class` with the
   player's class and `Fight::pmode` (`World::save_header`: a joined
   player's save sent back, a local co-op ghost's, a save on exit), checked
-  by `tools/emu/save_look.py`;
+  by `tools/emu/save_look.py`. `FUN_0063e510` walks the inventory's
+  list and `FUN_0063da70` writes each item's code, runs `FUN_0063d930`
+  (a hand item of component 5 or 6), then writes its tint; a
+  `FUN_0063d900` miss (0) sets the code and the tint to 0xff on the
+  item's own component layer (not its hand), and a miss on RH's item in
+  `FUN_0063d930` does the same to LH. d2d does all of it in one pass in
+  list order (`compcode::save_look`,
+  `tests/test_compcode_save_look.cpp`); no 1.14d head or hand item
+  misses with a layer (`tests/look_index.inc`: the quivers, component
+  16), so only made-up data shows it;
 - body armour: TR LG RA LA S1 S2 = 1 (lit) + its Torso, Legs, rArm, lArm,
   rSPad, lSPad tier (0..2);
 - nothing worn: the sprite uses lit for TR LG RA LA S1 S2. The save

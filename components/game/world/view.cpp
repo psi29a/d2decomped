@@ -402,6 +402,8 @@ auto World::view() const -> View {
         return view;
     }
 
+// The actor's save header: the held item stowed, Resurrect's hand undone, places, level, time, map and the look
+// (FUN_00568f20 -> FUN_0063e510 with the player's class and mode).
 auto World::save_header() -> d2d::d2s::Header {
         stow_held(*game_data, actor->character.header.cls, actor->character.items, actor->held);                  // the item in hand goes back first
         auto header = actor->character.header;

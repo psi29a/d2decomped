@@ -18,15 +18,17 @@ FUN_00633640 (no `lit ` row, as 1.14d), FUN_0063bde0 (the hand cells), FUN_0062a
 FUN_00628500 / FUN_00628530 (the item's weapon class, xbw or 1hs). The class table at 0x744304 is a fake whose rows
 answer "hth ". The torso branch (body location 3) is not run: composit_layers.py covers its layers.
 
-The model is d2d's: rules::unit_weapon_class for the crossbow (the hand cell, the mode gate) and compcode::look /
-compcode::tints for the bytes. Classes are drawn from Amazon, Sorceress, Necromancer, Paladin and Druid: the
-Barbarian's and Assassin's two-weapon branches never answer xbw (weapon_class_resolve.py checks them).
+The model is a Python copy of d2d's rules: rules::unit_weapon_class for the crossbow (the hand cell, the mode gate)
+and compcode::save_look for the bytes (one pass in list order; a FUN_0063d900 miss sets its component's code and
+tint to 0xff), with unlisted and extra head and hand items off 1.14d's data, as no stock item misses with a layer.
+Classes are drawn from Amazon, Sorceress, Necromancer, Paladin and Druid: the Barbarian's and Assassin's two-weapon
+branches never answer xbw (weapon_class_resolve.py checks them).
 `--mutation-check` breaks the model each way in MUTATIONS and requires every one to be caught.
 """
 import argparse
 import random
 
-from unicorn.x86_const import UC_X86_REG_EDI, UC_X86_REG_ESI
+from unicorn.x86_const import UC_X86_REG_EDI, UC_X86_REG_EIP, UC_X86_REG_ESI
 
 import emu
 
@@ -39,7 +41,8 @@ CLASSES = (0, 1, 2, 3, 5)
 DEATH_MODES = (0, 0x11)
 MODES = (0, 0x11, 0, 0x11, 1, 2, 3, 4, 7, 0xC)
 CASES = 2000
-MUTATIONS = ("no mode gate", "only DT", "no fix-up", "fix-up ignores usable")
+LIMIT = 400000               # instructions per FUN_0063e510 call
+MUTATIONS = ("no mode gate", "only DT", "no fix-up", "fix-up ignores usable", "no miss clear", "fix-up at the end")
 mutation = None
 
 
@@ -47,6 +50,7 @@ class Item:
     """One fake item: where it's worn, what the hooks answer for it."""
 
     def __init__(self, serial):
+        """A worn helm-like item with listed code and alternategfx words unique to serial."""
         self.serial = serial
         self.worn = True          # unit mode 1 (in a body cell)
         self.loc = 1              # FUN_00627d40
@@ -66,12 +70,14 @@ class Case:
     """A player (class, mode) and its items in inventory-list order."""
 
     def __init__(self, rng):
+        """A random player and worn list drawn from rng."""
         self.cls = rng.choice(CLASSES)
         self.mode = rng.choice(MODES)
         self.items = []
         serial = 1
 
         def add():
+            """A new item appended to the list."""
             nonlocal serial
             item = Item(serial)
             serial += 1
@@ -111,8 +117,11 @@ class Case:
         if rng.random() < 0.2:                 # an item in the list but not worn
             loose = add()
             loose.worn, loose.loc, loose.comp = False, rng.choice((1, 4, 5)), rng.choice((0, 5, 6))
+        for _ in range(rng.choice((0, 0, 1, 2))):   # off 1.14d's data: more head and hand items, some unlisted
+            stray = add()
+            stray.loc, stray.comp = rng.choice((1, 4, 5)), rng.choice((0, 6, 7, 10))
         for item in self.items:
-            item.index = rng.randint(1, 0xFE)
+            item.index = 0 if rng.random() < 0.2 else rng.randint(1, 0xFE)
             item.tint = rng.choice((None, rng.randint(0, 0xFE)))
             item.usable = rng.random() < 0.85
         rng.shuffle(self.items)
@@ -130,6 +139,7 @@ class Rig:
     """game.exe with the case's leaf answers hooked."""
 
     def __init__(self):
+        """Load game.exe, fake the class table at 0x744304 and hook the leaves."""
         self.e = e = emu.Emu()
         self.case = None
         self.by_unit = {}
@@ -235,7 +245,9 @@ class Rig:
         codes, tints = e.alloc(16), e.alloc(16)
         e.mu.mem_write(codes, b"\xff" * 16)
         e.mu.mem_write(tints, b"\xff" * 16)
-        e.call(0x63E510, player, codes, tints)
+        e.call(0x63E510, player, codes, tints, limit=LIMIT)
+        if e.mu.reg_read(UC_X86_REG_EIP) != emu.RET_MAGIC:
+            raise SystemExit(f"FAIL: FUN_0063e510 stopped at {e.mu.reg_read(UC_X86_REG_EIP):#x} without returning")
         return list(e.read(codes, 16)), list(e.read(tints, 16))
 
 
@@ -243,6 +255,7 @@ def crossbow(case):
     """rules::unit_weapon_class (FUN_0064f060) == "xbw": cell 4's usable item when component 5 or 6, else cell 5's
     usable item; the class's hth in DT and DD, with no such item, or one of another component."""
     def usable(loc):
+        """The worn item in body cell loc when FUN_0062a4e0 passes it."""
         found = case.cell(loc)
         return found if found and (found.usable or mutated("fix-up ignores usable")) else None
 
@@ -260,16 +273,24 @@ def mutated(name):
 
 
 def model(case):
-    """d2d: compcode::look (LookTarget::save) and compcode::tints over the worn items in list order."""
+    """d2d: compcode::save_look over the worn items in list order."""
     codes, tints = [0xFF] * 16, [0xFF] * 16
     right = case.by_hand(5)
+    xbw = crossbow(case)
     for item in case.items:
         if not item.worn or item.loc not in (1, 3, 4, 5) or item.circlet or item.comp >= 16:
             continue
+        if item.index == 0 and not mutated("no miss clear"):
+            codes[item.comp] = tints[item.comp] = 0xFF
+            continue
         layer = item.hand or (6 if item.comp == 5 and item.loc == 5 else item.comp)
         codes[layer] = item.index or 0xFF
+        if xbw and right and item.loc in (4, 5) and item.comp in (5, 6) and not mutated("no fix-up") and not mutated("fix-up at the end"):
+            codes[6] = right.index or 0xFF
+            if right.index == 0:
+                tints[6] = 0xFF
         tints[layer] = 0xFF if item.tint is None else (item.tint + 1) & 0xFF
-    if crossbow(case) and right and not mutated("no fix-up"):
+    if xbw and right and mutated("fix-up at the end"):
         codes[6] = right.index or 0xFF
     return codes, tints
 
@@ -277,7 +298,8 @@ def model(case):
 def check(rig, seed):
     """Every case's game.exe bytes against the model's; the coverage counts."""
     rng = random.Random(seed)
-    seen = {"death mode": 0, "death mode crossbow": 0, "live crossbow copied": 0, "unusable crossbow": 0}
+    seen = {"death mode": 0, "death mode crossbow": 0, "live crossbow copied": 0, "unusable crossbow": 0, "miss": 0,
+            "unlisted crossbow copied": 0}
     for number in range(CASES):
         case = Case(rng)
         game = rig.run(case)
@@ -289,8 +311,11 @@ def check(rig, seed):
         seen["death mode crossbow"] += bool(bow and bow.usable and case.mode in DEATH_MODES)
         seen["live crossbow copied"] += bool(bow and game[0][6] == bow.index and game[0][5] == bow.index)
         seen["unusable crossbow"] += bool(bow and not bow.usable)
+        seen["miss"] += any(item.worn and item.index == 0 and item.comp < 16 and item.loc in (1, 4, 5) for item in case.items)
+        seen["unlisted crossbow copied"] += bool(bow and bow.index == 0 and crossbow(case) and case.by_hand(6))
     missing = [name for name, count in seen.items() if not count]
-    assert not missing, f"the cases never reached: {missing}"
+    if missing:
+        raise SystemExit(f"FAIL: the cases never reached: {missing}")
     return seen
 
 

@@ -36,6 +36,7 @@ d2d::d2s::Item worn(std::string code, int slot, bool wielded = false) {
 
 }  // namespace
 
+// GameData::look_of's save codes for real 1.14d items; SKIPs without the game data.
 int main() try {
     const char* mpq_dir = std::getenv("D2_MPQ_DIR");
     if (!mpq_dir) { std::printf("SKIP: D2_MPQ_DIR\n"); return D2D_TEST_SKIPPED; }

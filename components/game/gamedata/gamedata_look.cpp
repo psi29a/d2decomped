@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // GameData::look_of: a character's 16 layer graphics and tints from what it
-// wears (compcode::look, compcode::tints).
+// wears (compcode::look, compcode::tints; the save's compcode::save_look).
 #include "gamedata.hpp"
 
 #include <compcode.hpp>
@@ -24,10 +24,12 @@ namespace d2d::game {
 // mode -1, so the unit's own mode (FUN_00621190), and FUN_0064f060 answers
 // (rules::unit_weapon_class): xbw for a usable crossbow in hand, but the
 // class's hth in DT (0) and DD (0x11), so a dying or dead player's crossbow
-// stays on RH alone (tools/emu/save_look.py).
-// ponytail: FUN_0063e510 runs FUN_0063da70 in inventory-list order, and a
-// FUN_0063d900 miss (0) clears that layer's tint too; compcode::tints
-// doesn't follow either (no 1.14d hand item is unlisted).
+// stays on RH alone (tools/emu/save_look.py). The codes and tints come
+// from one pass in list order (compcode::save_look), as FUN_0063e510's.
+// ponytail: FUN_0064f380 runs FUN_00645270 first when the unit's +0xc8 bit 3
+// is set (a States.txt gfxtype state: a shapeshift), which can swap in a
+// monster's type, class and mode before FUN_0064f060; d2d asks the player's
+// own (what the swapped unit answers isn't traced).
 auto GameData::look_of(const std::vector<d2d::d2s::Item>& items, std::span<const std::string_view> active_states,
                        d2d::compcode::LookTarget target, int player_class, int mode) const -> Appearance {
     const d2d::rules::WornItem* right = nullptr;
@@ -56,10 +58,16 @@ auto GameData::look_of(const std::vector<d2d::d2s::Item>& items, std::span<const
                     }
                 }
         const int hand = right && right->index == int(index) ? 5 : left && left->index == int(index) ? 6 : 0;
-        worn.push_back({ item.slot, item.code, colour, hand, crossbow && hand == 5 });   // compcode::look's fix-up copies RH's
+        worn.push_back({ item.slot, item.code, colour, hand, crossbow && hand == 5 });   // save_look's copy takes RH's
+    }
+    Appearance appearance;
+    if (target == d2d::compcode::LookTarget::save) {
+        const auto saved = d2d::compcode::save_look(comp, item_pieces, worn);
+        std::copy(saved.codes.begin(), saved.codes.end(), appearance.begin());
+        std::copy(saved.tints.begin(), saved.tints.end(), appearance.begin() + 16);
+        return appearance;
     }
     const auto look = d2d::compcode::look(comp, item_pieces, worn, target), tints = d2d::compcode::tints(item_pieces, worn);
-    Appearance appearance;
     std::copy(look.begin(), look.end(), appearance.begin());
     std::copy(tints.begin(), tints.end(), appearance.begin() + 16);
     return appearance;

@@ -77,6 +77,7 @@ bool place_start_item(const GameData& game_data, const std::vector<d2d::d2s::Ite
 
 }  // namespace
 
+// A new character of class `cls` with its CharStats starting gear placed, its save header's look from it.
 NewCharacter new_character(const GameData& game_data, int cls, const std::string& name, bool hardcore, bool expansion, d2d::rules::Rng& rng) {
     using namespace d2d::d2s;
     NewCharacter made;
