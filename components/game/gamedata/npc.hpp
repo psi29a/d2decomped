@@ -99,6 +99,7 @@ struct Npc {
     int shrine = 0;                      // a shrine's Shrines.txt row (roll_shrine)
     int trap = 0;                        // a chest's trap type (roll_chest), 0 none
     bool locked = false;                 // a locked chest: takes a key
+    bool shrine_class = false, open_warp = false;   // objects.txt SubClass & 1, OpenWarp: its name's (FUN_00464a60)
     bool sparkle = false;                // a sparkling chest (InitFn 57: unit +0x78 & 1)
     bool env_effect = false;             // objects.txt EnvEffect (+0x139): NU by day, OP at dusk, night and dawn (the client's FUN_004bc5e0)
     std::array<int, 8> parm{};           // objects.txt Parm0..7 (+0x178 ..)
@@ -121,6 +122,7 @@ struct Npc {
     bool group = false;                  // made by an object group (ObjectRooms::groups), after its room's presets
     bool preoperated = false;            // a PreOperate object that starts opened (ON)
     int light = 0;                       // a monster's light radius, subtiles (MonStats2 Light)
+    int bleed = 0;                       // MonStats2 bleed: how much blood it sheds
     int trans_lvl = 0;                   // MonStats TransLvl: its palshift.dat colour (Fallen 0, Carver 1 ...)
     bool no_unique_shift = false;        // MonStats2 noUniqueShift: a unique keeps its type's colour
     bool dead_col = false;               // MonStats2 deadCol (flag 19): its corpse keeps collision, never shatters

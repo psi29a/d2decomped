@@ -107,3 +107,11 @@ above. Nothing here changes d2d's output.
   nothing in the oracle produces that.
 
 Re-check: `cd tools/emu && uv sync && uv run python excel_fields.py`.
+
+## Plumbing d2d does its own way
+
+Nothing to port: `replaced.tsv` has a row for each.
+
+| Functions | What | In d2d |
+|---|---|---|
+| `FUN_006bcde0` | frees an Excel table / returns its row count field / lowercases a cell for a key lookup | reads the .txt tables itself (components/txt) |

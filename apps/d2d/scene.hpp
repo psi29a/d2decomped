@@ -4,6 +4,7 @@
 
 #include "common.hpp"
 #include "input/keyconfig.hpp"
+#include "screen.hpp"
 
 #include <blend.hpp>
 #include <cof.hpp>
@@ -44,6 +45,8 @@ struct Scene : GameData {
     // load_scene builds one in place from the tables (emplace): a constructor,
     // as Coverity's front end can't parse aggregate init through construct_at.
     explicit Scene(GameData&& tables) : GameData(std::move(tables)) {}
+    // The panels' places on the in-game screen: inventory.txt's and belts.txt's rows for its resolution.
+    [[nodiscard]] const ScreenLayouts& layouts() const { return large_screen() ? static_cast<const ScreenLayouts&>(*this) : small_screen; }
     keys::Table default_keys = keys::defaults();
     d2d::palette::Palette pal;                // Sky — title/credits palette
     d2d::palette::Palette charselect_pal;     // fechar — char-select/create palette
@@ -57,6 +60,7 @@ struct Scene : GameData {
     d2d::dc6::Sprite      btn_wide2;          // WideButtonBlank02
     d2d::dc6::Sprite      btn_narrow;         // NarrowButtonBlank
     d2d::dc6::Sprite      btn_short;          // ShortButtonBlank
+    d2d::dc6::Sprite      trademark;          // trademarkscreenEXP.dc6, else trademark.dc6 (record 2)
     d2d::dc6::Sprite      credits_bg;         // creditsbckgexpand.dc6 (or classic fallback)
     bool                   title_expansion = true; // FUN_004336c0 chooses title records 0x10..0x13 when true
     // Character-creation screen (loaded by FUN_004326f0). SP button hops here.
@@ -80,6 +84,9 @@ struct Scene : GameData {
     d2d::dc6::Sprite      popup_ok_cancel;    // FrontEnd\PopUpOKCancel2 (0x779784), 264x176 in 2 frames
     d2d::dc6::Sprite      cancel_button;      // FrontEnd\CancelButtonBlank (0x7797b4), 96x32, 2 frames
     d2d::dc6::Sprite      difficulty_levels;  // CharSelect\DifficultyLevels (0x77976c), 326x200 in 2 frames
+    d2d::dc6::Sprite      popup_warning;      // FrontEnd\PopUpOKCancel (0x779780), creation's warning; FrontEnd\PopUpOK2 below, its refusals
+    d2d::dc6::Sprite      popup_refusal;
+    d2d::dc6::Sprite      popup_button;       // FrontEnd\OkCancelButtonBlank (0x7797b0), theirs: cancel_button is drawn for the Sky palette
     d2d::dc6::Sprite      popup_ok;           // FrontEnd\PopUpOK (0x779798), 264x176 in 2 frames
     d2d::font::Font       font24;             // Font24 (font id 7): popup messages
     d2d::font::Font       font42;             // Font42 (font id 3): screen titles
@@ -130,13 +137,14 @@ struct Scene : GameData {
     d2d::font::Font       font_tiny;          // font6 — panel labels
     // Credits.txt / ExpansionCredits.txt parsed to UTF-8 lines.
     // A '*' prefix on a line marks a section header in D2's format.
-    std::vector<std::string> credits;
+    std::u16string credits;                      // Credits.txt's text
     // Character saves from <user dir>/save/*.d2s, most recently played first,
     // with each save's items (empty if they couldn't be parsed).
     std::vector<d2d::d2s::Header> saves;
     std::vector<std::vector<d2d::d2s::Item>> save_items;
     std::vector<d2d::d2s::Stats> save_stats;
     std::vector<std::vector<d2d::d2s::Item>> save_corpses;   // each save's corpse list (its items), empty: none
+    std::vector<std::optional<d2d::d2s::Item>> save_golems;  // each save's Iron Golem's item (after "kf")
     std::vector<std::vector<d2d::d2s::Item>> save_mercs;     // each save's merc's gear (after "jf")
     mutable std::unordered_map<std::string, std::optional<d2d::dc6::Sprite>> item_sprites;
     mutable std::unordered_map<std::string, std::optional<d2d::dc6::Sprite>> flippy_sprites;
@@ -159,6 +167,7 @@ struct Scene : GameData {
         return colour < 0 || colour >= 21 ? nullptr : colormaps[std::size_t(transform)].data() + colour * 256;
     }
     // pal through a colormap (null: pal itself): game.exe's map rows write map[src] (FUN_00607680, clipped FUN_006077c0).
+    // 0x607e20, 0x607f60: as FUN_00607680, whole and clipped.
     [[nodiscard]] static d2d::palette::Palette mapped(const d2d::palette::Palette& base, const std::uint8_t* map) {
         if (!map) return base;
         std::array<d2d::palette::Rgba, 256> entries;
@@ -191,6 +200,7 @@ struct Scene : GameData {
     // Char panel stat buttons (docs/research/re/char-panel.md): PANEL\level
     // (frame 1 pressed) on PANEL\levelsocket, the PANEL\skillpoints box.
     d2d::dc6::Sprite level_button, level_socket, points_box;
+    d2d::dc6::Sprite hostile_pic;   // PANEL\hostilepic (0x7bef28, rules::hostile_icon)
     d2d::dc6::Sprite duro_icon;   // PANEL\DuroIcon: the worn items' durability alerts (0x7bef60, rules::durability_icons)
     d2d::dc6::Sprite ammo_icon;   // PANEL\Invwarn: the hands' ammunition alerts (0x7bef24, rules::ammo_icons)
     // Skill tree (docs/research/re/skill-tree.md): SPELLS\skltree_<c>_back
@@ -205,6 +215,7 @@ struct Scene : GameData {
     d2d::dc6::Sprite quest_done;                        // ui\menu\questdone: a finished quest's plate while held, by its icon
     std::array<d2d::dc6::Sprite, 27> quest_icons;
     d2d::dc6::Sprite ctrl_panel, globes, globe_glass; // 800ctrlpnl7 / hlthmana / overlap
+    d2d::dc6::Sprite ctrl_panel_small;                 // Panel\CtrlPnl7: the bar at 640x480 (FUN_004983d0, 0x4983fe)
     d2d::dc6::Sprite run_button;                        // PANEL\runbutton (DAT_007bef0c)
     int                   bg_tiles_across{4};
 
@@ -235,6 +246,7 @@ struct Scene : GameData {
     d2d::dc6::Sprite pentspin, opt_bar, opt_bar_c, opt_skull, menu_button, minipanel, minipanel_wide, minipanel_btn;
     d2d::dc6::Sprite boxpieces, textslid;   // UI\menu\boxpieces (a menu box's frame, FUN_00452e50), textslid (a scroll bar)
     d2d::dc6::Sprite help_border, help_white_bullet, help_yellow_bullet;   // the Help screen: UI\Menu\800helpborder, helpwhitebullet, helpyellowbullet
+    d2d::dc6::Sprite help_border_small;                                    // UI\Menu\helpborder, its border at 640x480 (FUN_00494320)
     d2d::dc6::Sprite scroll, scroll_symbols, scroll_glow;   // the Scroll of Inifuss read: UI\MENU\scroin, scroin2 (the stones' symbols), scroin3 (their glow)
     // The Hireling screen (FUN_004868b0): PANEL\NPCInv, the empty slots' inv_armor, inv_helm_glove, inv_weapons.
     d2d::dc6::Sprite npc_inv, inv_armor, inv_helm_glove, inv_weapons;

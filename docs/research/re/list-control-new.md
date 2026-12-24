@@ -53,3 +53,11 @@ only CRT contact is the length gate's fatal tail at 0x5077cd (`PUSH 0x58`,
 | Address | Name | Evidence |
 |---|---|---|
 | `FUN_005075e0` | `list_control_new` | Disasm 0x5075e0..0x5077e8 and the kind-7 arm of `FUN_004f93c0` at 0x4f9504 (read 2026-12-15). ECX descriptor + 4, EDX descriptor + 8, four stack words (the width, the height, the row array, the style), `ret 0x10`. `FUN_0040b380` takes 0x6c bytes at line 0x2e and `FUN_00681ef0` zeroes them; `[control]` becomes 7, `[control+8]` the OR of `DAT_006ce268` and `DAT_006ce270`, and the four slots `+0x1c`/`+0x24`/`+0x2c`/`+0x30` take `FUN_00507160`, `list_click`, `list_key` and `list_message`. The style's first word is the font id at `+0x40`; `+0x44` reads the line height from the table at `0x6dd024`, `+0x48` its quarter, `+0x58` the height stack word (`IDIV` at 0x507691, dividend EAX untouched since 0x50762c) over that span minus one, and `+0x54` is -1. Per row: `FUN_0040b380` 0x224 bytes at line 0x56, `FUN_00524a30` on the entry's id word, `FUN_00526800` gated at 0x100 (line 0x58 fatal tail), `FUN_005267e0` the copy, `FUN_00502520` the pair, then the record block above, the count at `+0x50` bumped and the chain at `[control+0x64]` walked to its tail. `FUN_00502ef0` runs again with ECX 1, `[control+0x68]` takes the head and `FUN_004f9210` takes the control. Run: `tools/emu/list_control_new.py --mutation-check` (2026-12-15) |
+
+## Plumbing d2d does its own way
+
+Nothing to port: `replaced.tsv` has a row for each.
+
+| Functions | What | In d2d |
+|---|---|---|
+| `FUN_005070d0`, `FUN_00507140` | the spinning pentagram loaded and freed, for a list no screen makes | keeps its decoded sprites, COFs and tiles in its own maps (apps/d2d/scene.hpp) |

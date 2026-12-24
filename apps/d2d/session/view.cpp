@@ -13,22 +13,27 @@
 #include "render/tile_blit.hpp"
 #include "render/world_view.hpp"
 #include "scene.hpp"
+#include "screen.hpp"
 #include "ui.hpp"
 
 #include <combat.hpp>
 #include <cues.hpp>
 #include <d2s_items.hpp>
+#include <door_swing.hpp>
 #include <hover_box.hpp>
 #include <language.hpp>
+#include <level.hpp>
 #include <level_ids.hpp>
 #include <light.hpp>
 #include <log.hpp>
 #include <monsters.hpp>
 #include <object_ids.hpp>
+#include <object_label.hpp>
 #include <overlays.hpp>
 #include <panel_view.hpp>
 #include <quests.hpp>
 #include <rules.hpp>
+#include <sequences.hpp>
 #include <spawning.hpp>
 #include <uniques.hpp>
 #include <userdir.hpp>
@@ -70,7 +75,7 @@ void draw_monster_bar(std::vector<std::uint8_t>& framebuffer, const Scene& scene
     // (0x50, 0, 0) (FUN_004fb180) at half (draw mode 1), the rest black at a quarter (mode 2).
     const auto scales = d2d::game::language_font_scales(scene.language);
     const auto box = d2d::rules::monster_bar_box(span, scene.font.measure(bar_text), d2d::rules::hover_text_height(scene.font.tbl_height(), scales.line),
-                                                 int(kScreenWidth), int(kScreenHeight));
+                                                 ui_width(), ui_height());
     const int width = box[2] - box[0], height = box[3] - box[1];
     const int left = box[0], top = box[1];
     const int middle = (span[0] + span[1]) >> 1;
@@ -81,7 +86,7 @@ void draw_monster_bar(std::vector<std::uint8_t>& framebuffer, const Scene& scene
         if (const int distance = (entry.r - 0x50) * (entry.r - 0x50) + entry.g * entry.g + entry.b * entry.b; distance < best) { best = distance; red = { entry.r, entry.g, entry.b }; }
     for (int y = top; y < top + height; ++y)
         for (int x = left; x < left + width; ++x) {
-            auto* pixel = framebuffer.data() + (std::size_t(y) * kScreenWidth + std::size_t(x)) * 4;
+            auto* pixel = framebuffer.data() + (std::size_t(y) * std::size_t(ui_width()) + std::size_t(x)) * 4;
             for (std::size_t channel = 0; channel < 3; ++channel)
                 pixel[channel] = x - left < filled ? std::uint8_t((pixel[channel] + red[channel]) / 2) : std::uint8_t(pixel[channel] / 4);
         }
@@ -92,7 +97,7 @@ void draw_monster_bar(std::vector<std::uint8_t>& framebuffer, const Scene& scene
     // Centred in the box (FUN_00501a80's last argument 1), so 4 px in, on the baseline the .tbl height x the
     // language's lift / 10 over the box's bottom (rules::hover_text_baseline), as the ground names draw.
     const int name_baseline = d2d::rules::hover_text_baseline(box[3], scene.font.tbl_height(), scales.lift);
-    scene.font.draw_tinted_baseline(framebuffer, kScreenWidth, kScreenHeight, pal, left + 4, name_baseline, bar_text, tint[0], tint[1], tint[2]);
+    scene.font.draw_tinted_baseline(framebuffer, std::uint32_t(ui_width()), std::uint32_t(ui_height()), pal, left + 4, name_baseline, bar_text, tint[0], tint[1], tint[2]);
     // The label under it (FUN_00454ad0, 0x454da5..0x454e8b): FUN_00452580 -> FUN_004adea0 builds one
     // (d2d::rules::kUModLabel) for flag 8 or 0x10 (FUN_004ae360 / FUN_004ae380): Demon / Undead, then
     // its mods; a minion's "Minion". A champion (1 | 4 | 8) walks its mods too, but its one (16, 36..39)
@@ -137,8 +142,8 @@ void draw_monster_bar(std::vector<std::uint8_t>& framebuffer, const Scene& scene
     int baseline = frame_height + 0x27;
     if (!label.empty()) {
         const int label_x = middle - lines_font.measure(label) / 2 + 4;
-        if (plain_label) lines_font.draw_tinted(framebuffer, kScreenWidth, kScreenHeight, pal, label_x, glyph_top(lines_font, baseline), label, tint[0], tint[1], tint[2]);
-        else lines_font.draw(framebuffer, kScreenWidth, kScreenHeight, pal, label_x, glyph_top(lines_font, baseline), label);
+        if (plain_label) lines_font.draw_tinted(framebuffer, std::uint32_t(ui_width()), std::uint32_t(ui_height()), pal, label_x, glyph_top(lines_font, baseline), label, tint[0], tint[1], tint[2]);
+        else lines_font.draw(framebuffer, std::uint32_t(ui_width()), std::uint32_t(ui_height()), pal, label_x, glyph_top(lines_font, baseline), label);
         baseline += frame_height;
     }
     const int line_drop = lines_font.tbl_height() * d2d::game::language_font_scales(scene.language).pitch / 10;
@@ -152,7 +157,7 @@ void draw_monster_bar(std::vector<std::uint8_t>& framebuffer, const Scene& scene
     for (const auto& immunity : d2d::rules::immunity_lines(type_info.id, resists)) {
         const auto text = string_id(scene, immunity.string);
         const auto& rgb = kFontRgb[std::size_t(immunity.colour)];
-        lines_font.draw_tinted(framebuffer, kScreenWidth, kScreenHeight, pal, middle - lines_font.measure(text) / 2 + 4, glyph_top(lines_font, baseline), text, rgb[0], rgb[1], rgb[2]);
+        lines_font.draw_tinted(framebuffer, std::uint32_t(ui_width()), std::uint32_t(ui_height()), pal, middle - lines_font.measure(text) / 2 + 4, glyph_top(lines_font, baseline), text, rgb[0], rgb[1], rgb[2]);
         baseline += line_drop;
     }
 }
@@ -240,7 +245,7 @@ void rank_ground_labels(const GameData& game_data, const Level& level, float x, 
 
 void view_units(const Scene& scene, const View& view, float camera_x, float camera_y, const std::string* merc_label, std::vector<Unit>& out,
                 std::span<const View::Shot> effects , std::uint32_t now_ms , const std::string* corpse_name , int cls ,
-                StateClock* clk) {
+                StateClock* clk, const TargetHands& target_hands) {
     auto in_view = [&](float x, float y) { return std::abs(x - camera_x) < 14 && std::abs(y - camera_y) < 14; };
     for (std::size_t i = 0; i < view.ground.size(); ++i) {
         const auto& ground_item = view.ground[i];
@@ -306,14 +311,21 @@ void view_units(const Scene& scene, const View& view, float camera_x, float came
     int unkeyed = 0;
     for (const auto* pets : { &view.pets, &view.party_pets })
         for (const auto& pet : *pets) {
-            out.push_back({ pet.unit.x, pet.unit.y, &scene.npc_anim(pet.npc, pet.mode), pet.unit.dir, nullptr, pet.unit.mode_ms, -3 });
+            // The cursor takes one for a hand whose skill does (FUN_00464ec0 TargetPet, FUN_00464f70 TargetAlly).
+            const bool taken = pet.mode != "DT" && (pets == &view.pets ? target_hands.pet : target_hands.ally && std::ranges::contains(target_hands.party, pet.owner));
+            const int index = int(&pet - pets->data());
+            out.push_back({ pet.unit.x, pet.unit.y, &scene.npc_anim(pet.npc, pet.mode), pet.unit.dir, taken ? &pet.npc.name : nullptr, pet.unit.mode_ms,
+                            !taken ? -3 : pets == &view.pets ? kOwnPetNpc - index : kPartyPetNpc - index });
+            out.back().id = std::uint32_t(pet.id);
             out.back().hold = pet.mode == "DT";
+            out.back().jump = pet.unit.jump; out.back().jump_step = pet.unit.jump_step;
             play_rate(out.back(), pet.unit, pet.mode);
             if (pets == &view.party_pets && pet.pettype == "hireable" && pet.mode == "GH")
                 out.back().get_hit_rate = std::uint16_t(d2d::rules::get_hit_rate(int(out.back().anim->speed ? out.back().anim->speed : out.back().anim->cof_speed), pet.fhr));
             constexpr int kMercStateKey = -0x2000000;
             dress(scene, out.back(), pet.id >= 0 ? pet.id : kMercStateKey - 1 - unkeyed++, pet.states, clk);
             flash(scene, out.back(), pet.one_shots);
+            if (clk && pet.mode != "DT" && pet.id >= 0) born_look(scene, out.back(), pet.id, pet.npc.hc_idx, *clk);
         }
     // A joined game's other players, in what they wear (0x9d), walking,
     // standing or in a skill's mode.
@@ -326,6 +338,8 @@ void view_units(const Scene& scene, const View& view, float camera_x, float came
         out.push_back({ other.unit.x, other.unit.y, disguised ? disguised : &scene.composite(other.cls, mode, other.gfx), other.unit.dir, &other.name, other.unit.mode_ms, -4000 - int(i) });
         out.back().id = other.id;
         out.back().overlay_class = 1;                 // FUN_006223a0: a player's Height2
+        out.back().copies = rush_copies(other.unit);
+        out.back().jump = other.unit.jump; out.back().jump_step = other.unit.jump_step;
         // A walk, run or town walk plays at their walk's rate, as our own (FUN_00623f50).
         if (other.mode < 0 && !other.ghost && (mode == kModeWL || mode == kModeRN || mode == kModeTW))
             if (const auto& walk_anim = *out.back().anim; walk_anim.speed || walk_anim.cof_speed)
@@ -336,6 +350,8 @@ void view_units(const Scene& scene, const View& view, float camera_x, float came
         flash(scene, out.back(), other.one_shots);
     }
     auto shot = [&](const View::Shot& shot_state) {
+        if (int(now_ms - shot_state.born) < 0) return;                       // a trail's piece still to come
+        if (shot_state.info && shot_state.info->clt_do == 43) return;        // a catapult's ball: on the catapult (catapult_load)
         Unit unit{ shot_state.x, shot_state.y, nullptr, shot_state.dir, nullptr, shot_state.born, -1 };
         unit.missile = shot_state.info;
         unit.missile_rate = shot_state.anim_rate;
@@ -350,7 +366,7 @@ void view_units(const Scene& scene, const View& view, float camera_x, float came
     for (const auto& shot_state : effects) shot(shot_state);                 // the client's own (the Den's light beams)
     for (std::size_t i = 0; i < view.monsters.size(); ++i) {
         const auto& monster = view.monsters[i];
-        if ((monster.corpse_used && now_ms >= monster.corpse_hide_at) || !in_view(monster.unit.x, monster.unit.y)) continue;
+        if (monster.undrawn || (monster.corpse_used && now_ms >= monster.corpse_hide_at) || !in_view(monster.unit.x, monster.unit.y)) continue;
         // A buried maggot: S1 backwards (seq_maggotdown's rows), then held on its first frame; not hovered.
         // unverified (source: MonSeq seq_maggotdown): how game.exe's client draws one under the sand.
         const bool down = monster.buried, row = !down && monster.seq_frame >= 0;   // a sequence: its row's mode and frame
@@ -364,6 +380,8 @@ void view_units(const Scene& scene, const View& view, float camera_x, float came
                         row ? now_ms - mpf * std::uint32_t(monster.seq_frame) - mpf / 2 : down && monster.mode != "S1" ? 0u : monster.unit.mode_ms, -10 - int(i) });
         out.back().id = std::uint32_t(monster.id);
         out.back().reverse = down;
+        out.back().copies = rush_copies(monster.unit);
+        out.back().jump = monster.unit.jump; out.back().jump_step = monster.unit.jump_step;
         if (!row && !down && monster.mode != "GH") {
             if (monster.scheduled_anim_position)
                 out.back().composite_elapsed = (*monster.scheduled_anim_position / 256) * mpf;
@@ -376,7 +394,11 @@ void view_units(const Scene& scene, const View& view, float camera_x, float came
         out.back().cmap = scene.monster_map(monster.npc);
         out.back().ghostly = monster.alive() && std::ranges::find(monster.mods, d2d::rules::umod::ghostly) != monster.mods.end();
         dress(scene, out.back(), monster.id, monster_states(scene, monster, now_ms, view.aura), clk);
-        flash(scene, out.back(), monster.one_shots);   // its thinks' and casts' overlays
+        if (!clk || !duriel_splat(scene, out.back(), monster, mpf, *clk)) flash(scene, out.back(), monster.one_shots);   // its thinks' and casts' overlays
+        if (!clk) continue;
+        vulture_look(out.back(), monster, *clk);
+        if (monster.alive()) born_look(scene, out.back(), monster.id, monster.npc.hc_idx, *clk);
+        if (view.level) catapult_load(scene, *view.level, out.back(), monster, std::uint32_t(float(anim.action_ms()) / std::max(out.back().rate, 0.01f)), *clk);
     }
 }
 
@@ -392,8 +414,8 @@ void draw_raise_aura(std::vector<std::uint8_t>& framebuffer, int centre_x, int c
     const float radius_x = 34 + 18 * progress, radius_y = 15 + 8 * progress, column = 14 + 10 * progress;
     constexpr std::array<float, 3> kGold{ 255, 196, 72 };
     const auto add = [&](int x, int y, float light) {
-        if (x < 0 || x >= int(kScreenWidth) || y < 0 || y >= int(kScreenHeight) - 48 || light <= 0) return;   // not over the HUD
-        auto* pixel = &framebuffer[(std::size_t(y) * kScreenWidth + std::size_t(x)) * 4];
+        if (x < 0 || x >= ui_width() || y < 0 || y >= ui_height() - 48 || light <= 0) return;   // not over the HUD
+        auto* pixel = &framebuffer[(std::size_t(y) * std::size_t(ui_width()) + std::size_t(x)) * 4];
         for (std::size_t k = 0; k < 3; ++k) pixel[k] = std::uint8_t(std::min(255.f, float(pixel[k]) + kGold[k] * 1.1f * light));
     };
     for (int y = centre_y - 100; y <= centre_y + int(radius_y * 1.4f); ++y)
@@ -440,17 +462,17 @@ void view_overlays(std::vector<std::uint8_t>& framebuffer, const Scene& scene, c
     // (FUN_004f6480: offsets and all, as blit_at_anchor).
     if (view.pmode == kModeDD && (!view.ghost || view.all_dead)) {   // local co-op's ghost: no death screen while a partner lives
         const auto& pal = scene.act_pal.entries().empty() ? scene.pal : scene.act_pal;
-        int y = int(kScreenHeight) / 2 - 0x5e;
+        int y = ui_height() / 2 - 0x5e;
         for (const auto* spr : { &scene.you_died, &scene.you_died_inst }) {
             unsigned width = 0;
             for (std::uint32_t k = 0; k < spr->frames_per_direction(); ++k) width += spr->frame(0, k).width;
             for (std::uint32_t k = 0; k < spr->frames_per_direction(); ++k)
-                blit_at_anchor(framebuffer, spr->frame(0, k), pal, int(kScreenWidth) / 2 - 1 - int(width >> 1) + int(k) * 0x100, y);
+                blit_at_anchor(framebuffer, spr->frame(0, k), pal, ui_width() / 2 - 1 - int(width >> 1) + int(k) * 0x100, y);
             y += 0x30;
         }
         const auto& f30 = scene.font30.line_height() > 0 ? scene.font30 : scene.font;
         auto line = [&](const std::string& text) {
-            if (!text.empty()) f30.draw_tinted(framebuffer, kScreenWidth, kScreenHeight, pal, int(kScreenWidth) / 2 - f30.measure(text) / 2, y - f30.line_height() + 1, text, 255, 77, 77);
+            if (!text.empty()) f30.draw_tinted(framebuffer, std::uint32_t(ui_width()), std::uint32_t(ui_height()), pal, ui_width() / 2 - f30.measure(text) / 2, y - f30.line_height() + 1, text, 255, 77, 77);
             y += 0x30;
         };
         const bool hardcore = view.header.hardcore();
@@ -466,9 +488,18 @@ void view_overlays(std::vector<std::uint8_t>& framebuffer, const Scene& scene, c
 
 std::pair<int, std::uint32_t> view_seq(const Scene& scene, int cls, const View& view, std::uint32_t now_ms) {
     const auto frame_index = std::size_t((now_ms - view.player.mode_ms) / std::max<std::uint32_t>(view.seq_frame_ms, 1));
-    const auto& frame = view.seq[view.seq_loop ? frame_index % view.seq.size() : std::min(frame_index, view.seq.size() - 1)];
+    const auto& frame = view.seq[d2d::rules::seq_row(frame_index, view.seq.size(), view.seq_loop)];
     const auto mpf = scene.composite(cls, frame.mode, view.gfx).ms_per_frame();
     return { frame.mode, now_ms - mpf * frame.frame - mpf / 2 };
+}
+
+// The most light any of its pieces gives (FUN_0063ebd0: their items' lightradius): the Fallen's torch, a slinger's potion.
+static int gear_light(const Scene& scene, const Npc& npc) {
+    int most = 0;
+    for (const auto& piece : npc.comp)
+        if (const auto item = piece.empty() || piece == "lit" ? scene.rules.item_base.end() : scene.rules.item_base.find(piece); item != scene.rules.item_base.end())
+            most = std::max(most, item->second.light);
+    return most;
 }
 
 // The frame's light (FUN_00475800, session.hpp), with the environment's
@@ -482,7 +513,7 @@ Lighting frame_light(const Scene& scene, const View& view, float cam_x, float ca
     // plus half the height over 40, halved, in subtiles) and the widest light
     // (18) past them, not game.exe's 48 round the player (bugs.md #11;
     // --toggle light_grid=off for that).
-    const int half = (g_view_width / 2 / (kIsoW / 2) + (int(kScreenHeight) / 2 + kIsoH) / (kIsoH / 2)) * 5 / 2 + 18 + 1;
+    const int half = (g_view_width / 2 / (kIsoW / 2) + (ui_height() / 2 + kIsoH) / (kIsoH / 2)) * 5 / 2 + 18 + 1;
     const int event_light = ambient;
     if (ambient < 0) ambient = view.level->light >= 0 ? view.level->light : view.day.intensity();
     const auto [player_x, player_y] = player_at ? *player_at : std::pair{ cam_x, cam_y };
@@ -578,15 +609,55 @@ Lighting frame_light(const Scene& scene, const View& view, float cam_x, float ca
             const auto& npc = neighbour.level->npcs[i];
             lamp_static(7ull << 56 | std::uint64_t(neighbour.level->id) << 32 | i, npc.x + float(neighbour.dx), npc.y + float(neighbour.dy), std::min(lit(npc, {}), 18) * 8);
         }
-    for (const auto& monster : view.monsters) if (monster.alive()) lamp(4ull << 32 | std::uint32_t(monster.id), monster.unit.x + kHalf, monster.unit.y + kHalf, monster.npc.light, 1);
+    const bool open_den = view.level->id == d2d::rules::level_ids::kDenOfEvil && den_open(view);
+    // FUN_004ae210: every monster unit's, a merc's and a summon's too; type 0 (0x4ae2ea), so the walls shade it.
+    const auto monster_lamp = [&](int id, int type, const Npc& npc, const UnitState& unit, bool unique = false) {
+        const auto& types = scene.monsters.types;
+        const bool evil = type >= 0 && std::size_t(type) < types.size() && types[std::size_t(type)].align != 1 && types[std::size_t(type)].align != 2;
+        lamp(4ull << 32 | std::uint32_t(id), unit.x + kHalf, unit.y + kHalf, d2d::rules::monster_light(std::max(npc.light, gear_light(scene, npc)), unique, open_den && evil), 0);
+    };
+    for (const auto& monster : view.monsters)
+        if (monster.alive()) monster_lamp(monster.id, monster.type, monster.npc, monster.unit, monster.boss != d2d::rules::Boss::none && monster.boss != d2d::rules::Boss::minion);
+    const auto dying = [](std::string_view mode) { return mode == "DT" || mode == "DD"; };
+    if (view.merc && view.merc->npc && !dying(view.merc->mode)) monster_lamp(view.merc->id, view.merc->type, *view.merc->npc, view.merc->unit);
+    for (const auto* pets : { &view.pets, &view.party_pets })
+        for (const auto& pet : *pets) if (!dying(pet.mode)) monster_lamp(pet.id, pet.type, pet.npc, pet.unit);
+    const auto cast_lit = [&](std::uint64_t unit_key, const UnitState& unit) {   // from 1 up (FUN_004c5680)
+        const std::uint32_t start = unit.cast_lights > 0 ? unit.cast_lights : unit.mode_ms;   // a player's goes with its mode
+        if (unit.cast_light > 0) lamp(8ull << 56 ^ unit_key << 32 ^ start, unit.x + kHalf, unit.y + kHalf, unit.cast_light, 1, false, 1);
+    };
+    cast_lit(0xffffff, view.player);
+    for (const auto& other : view.others) cast_lit(0x800000ull | (other.id & 0x3fffffu), other.unit);
+    for (const auto& monster : view.monsters) if (monster.alive()) cast_lit(std::uint32_t(monster.id) & 0x3fffffu, monster.unit);
+    if (view.merc && !dying(view.merc->mode)) cast_lit(std::uint32_t(view.merc->id) & 0x3fffffu, view.merc->unit);
+    for (const auto* pets : { &view.pets, &view.party_pets })
+        for (const auto& pet : *pets) if (!dying(pet.mode)) cast_lit(std::uint32_t(pet.id) & 0x3fffffu, pet.unit);
     for (const auto& portal : view.portals) {                      // its mode's Lit (Lit1 while it opens, then Lit2 ...)
         const auto key = 5ull << 32 | std::uint32_t(portal.which);
         const int lit_now = int(portal_look(scene, portal.which).lit[std::size_t(d2d::game::mode_index(portal_mode(scene, portal, now).first))]) >> 1;
         lamp_static(key, portal.x, portal.y, eased(key, lit_now, lit_now), portal.born);
     }
     const auto shot_light = [](const View::Shot& missile) { return missile.light >= 0 ? missile.light : missile.info->light; };
-    for (const auto& missile : view.missiles) if (missile.info) stamp(missile.x, missile.y, shot_light(missile));
-    for (const auto& missile : effects) if (missile.info) stamp(missile.x, missile.y, shot_light(missile));
+    struct Flicker { int radius8 = 0, heading = 0; std::uint32_t ticked = 0, seen = 0; d2d::rules::Rng seed; };
+    static std::unordered_map<std::uint64_t, Flicker> flickers;   // by missile
+    const auto shine = [&](const View::Shot& missile) {
+        if (!missile.info) return;
+        const int light = shot_light(missile);
+        if (light <= 0 || missile.info->flicker <= 0) { stamp(missile.x, missile.y, light); return; }
+        const std::uint64_t key = std::uint64_t(missile.host_born) << 32 ^ std::uint64_t(std::uint32_t(missile.info->id)) << 20 ^ std::uint64_t(std::uint32_t(missile.dir)) << 8
+                                ^ (missile.motion.none() && missile.info->vel == 0 ? std::uint64_t(std::uint32_t(missile.x * 5)) << 14 ^ std::uint32_t(missile.y * 5) : 0u);
+        const auto [found, fresh] = flickers.try_emplace(key, Flicker{ std::min(light, 18) * 8, std::min(light, 18), now, now, d2d::rules::Rng{ std::uint32_t(key >> 32) ^ std::uint32_t(key) } });
+        auto& flame = found->second;
+        for (; now - flame.ticked >= 40; flame.ticked += 40) {
+            flame.heading = d2d::rules::flicker_to(flame.radius8 / 8, flame.heading, light, missile.info->flicker, flame.seed);
+            flame.radius8 += std::clamp(flame.heading * 8 - flame.radius8, -8, 8);
+        }
+        flame.seen = now;
+        typed8(missile.x, missile.y, flame.radius8, 1);
+    };
+    for (const auto& missile : view.missiles) shine(missile);
+    for (const auto& missile : effects) shine(missile);
+    std::erase_if(flickers, [&](const auto& entry) { return now - entry.second.seen > 2000; });
     // States' overlays light their unit (Overlay.txt: InitRadius growing to
     // Radius, FUN_00474160 / FUN_00474290); a plain light, its colour
     // dropped like every light's here.
@@ -609,6 +680,9 @@ Lighting frame_light(const Scene& scene, const View& view, float cam_x, float ca
 // game.exe keeps them in the registry) and this frame's marks.
 auto ClientSession::automap_frame() -> void {
         const auto& values = game_menu.value[4];
+        // 0x4576f0, 0x457740, 0x457750, 0x457780, 0x4577b0, 0x4577c0, 0x4577e0, 0x4577f0, 0x45a710, 0x45a720,
+        // 0x47d370, 0x47d3b0, 0x47d3f0, 0x47d430, 0x47d480, 0x47d4a0, 0x47d4d0: the options' getters and
+        // setters, out of range 0.
         automap.mini = character.expansion ? values[1] : 0;
         automap.fade = values[2];
         automap.center = values[3] != 0;
@@ -705,7 +779,7 @@ auto ClientSession::automap_frame() -> void {
             const std::string* title = level_title(*scene, view, level->id);
             automap.lines.push_back(title ? *title : level->name);
         }
-        automap.lines.emplace_back("v 1.14d");
+        automap.lines.emplace_back("v 1.14d");   // 0x45a0a0, 0x45a190
         if (const int difficulty = net_game ? net_game->difficulty : character.header.active_difficulty(); difficulty == 1 || difficulty == 2) {
             auto line = string_id(*scene, 0x1057);
             if (const auto spot = line.find("%s"); spot != std::string::npos) line.replace(spot, 2, string_id(*scene, difficulty == 1 ? 0x1423 : 0x1422));
@@ -749,10 +823,10 @@ auto ClientSession::rain_join() -> void {
 // squared pixels, the first kept on a tie). `hover_x` / `hover_y` the 800-wide view's, -1 none.
 auto ClientSession::warp_under_cursor(int hover_x, int hover_y, float view_x, float view_y) const -> WarpLabel {
     WarpLabel label;
-    const int side = automap.panel_side, half = int(kScreenWidth) / 2;
-    if (!level || hover_x < 0 || hover_y < 0 || hover_y > int(kScreenHeight) - 0x31 || automap.covered || (side == 1 && hover_x >= half) || (side == 2 && hover_x < half))
+    const int side = automap.panel_side, half = ui_width() / 2;
+    if (!level || hover_x < 0 || hover_y < 0 || hover_y > ui_height() - 0x31 || automap.covered || (side == 1 && hover_x >= half) || (side == 2 && hover_x < half))
         return label;
-    const float iso_u = float(hover_x - half) / (kIsoW / 2), iso_v = float(hover_y - kViewY) / (kIsoH / 2);
+    const float iso_u = float(hover_x - half) / (kIsoW / 2), iso_v = float(hover_y - camera_screen_y()) / (kIsoH / 2);
     const float at_x = view_x + (iso_u + iso_v) / 2, at_y = view_y + (iso_v - iso_u) / 2;
     const auto subtile = [](float cells) { return int(std::floor(cells * 5)); };
     const auto player_at = subtile_screen(subtile(view.player.x), subtile(view.player.y), view_x, view_y);
@@ -767,7 +841,8 @@ auto ClientSession::warp_under_cursor(int hover_x, int hover_y, float view_x, fl
         best = apart;
         under = int(index);
     }
-    return under < 0 ? label : warp_label_of(under, view_x, view_y);
+    if (under < 0) return label;
+    return warp_label_of(under, view_x, view_y);
 }
 
 // A warp's name and where it's drawn (rules::warp_label_string / warp_label_spot): the text empty past
@@ -778,22 +853,64 @@ auto ClientSession::warp_label_of(int warp_index, float view_x, float view_y) co
     WarpLabel label;
     if (!level || !scene || warp_index < 0 || std::size_t(warp_index) >= level->warps.size()) return label;
     const auto subtile = [](float cells) { return int(std::floor(cells * 5)); };
-    const int half = int(kScreenWidth) / 2;
+    const int half = ui_width() / 2;
     const auto& warp = level->warps[std::size_t(warp_index)];
     const auto unit_at = subtile_screen(subtile(warp.unit_x), subtile(warp.unit_y), view_x, view_y);
     label.warp = warp_index;
     label.sub = { subtile(warp.unit_x), subtile(warp.unit_y) };
-    const auto spot = d2d::rules::warp_label_spot(half + unit_at[0], kViewY + unit_at[1], warp.select);
+    const auto spot = d2d::rules::warp_label_spot(half + unit_at[0], camera_screen_y() + unit_at[1], warp.select);
     label.x = spot[0];
     label.y = spot[1];
     if (d2d::rules::unit_range(label.sub[0] - subtile(view.player.x), label.sub[1] - subtile(view.player.y), 0, 2) > d2d::rules::kWarpLabelRange) return label;
-    if (const int id = d2d::rules::warp_label_string(warp.destination, den_open(view))) {
-        label.text = string_id(*scene, std::uint16_t(id));
-    } else if (const auto name = scene->level_warp_names.find(warp.destination); name != scene->level_warp_names.end()) {
-        const auto text = lookup_string(*scene, std::string_view(name->second));
-        label.text = text ? u16_to_utf8(*text) : name->second;
-    }
+    label.text = warp_text(warp.destination);
     return label;
+}
+
+auto ClientSession::warp_text(int destination) const -> std::string {
+    if (const int id = d2d::rules::warp_label_string(destination, den_open(view))) return string_id(*scene, std::uint16_t(id));
+    const auto name = scene->level_warp_names.find(destination);
+    if (name == scene->level_warp_names.end()) return {};
+    const auto text = lookup_string(*scene, std::string_view(name->second));
+    return text ? u16_to_utf8(*text) : name->second;
+}
+
+// `drawn_npcs`: a copy of the View's states, made here when a door is on its way and there's none yet.
+auto ClientSession::swing_doors(std::vector<UnitState>& drawn_npcs, std::uint32_t frame_ms) -> void {
+    if (!level) return;
+    if (std::exchange(doors_level, level) != level) doors_seen.clear();
+    for (std::size_t index = 0; index < level->npcs.size() && index < view.npc_states.size(); ++index) {
+        const auto& door = level->npcs[index];
+        if (!door.door) continue;
+        const auto& state = view.npc_states[index];
+        const int mode = game::mode_index(state.mode.empty() ? std::string_view(door.mode) : std::string_view(state.mode));
+        auto& seen = doors_seen.try_emplace(int(index), DoorSeen{ mode, mode, frame_ms }).first->second;
+        if (seen.mode != mode) seen = { mode, seen.mode, frame_ms };
+        const auto shown = d2d::rules::door_show(mode, seen.was, frame_ms - seen.since, { door.frames[1], door.frames[3], door.loop_from[3] });
+        if (shown.frame < 0) continue;
+        if (drawn_npcs.empty()) drawn_npcs = view.npc_states;
+        drawn_npcs[index].mode = shown.mode == 1 ? "OP" : "S1";
+        drawn_npcs[index].mode_ms = frame_ms - std::uint32_t(shown.frame) * 40;
+    }
+}
+
+auto ClientSession::object_name(std::size_t npc_index) const -> std::string {
+    if (!level || !scene || npc_index >= level->npcs.size() || level->npcs[npc_index].root != "objects") return {};
+    const auto& object = level->npcs[npc_index];
+    const auto* state = npc_index < view.npc_states.size() ? &view.npc_states[npc_index] : nullptr;
+    const int mode = game::mode_index(state && !state->mode.empty() ? std::string_view(state->mode) : std::string_view(object.mode));
+    if (object.open_warp && mode == 2) {                         // the warp in its room, else in the rooms about it: the nearest
+        const int room = room_of(*level, object.x, object.y);
+        const auto under = std::ranges::min_element(level->warps, {}, [&](const auto& warp) { return std::pair(warp.room != room, std::hypot(warp.unit_x - object.x, warp.unit_y - object.y)); });
+        if (under != level->warps.end()) return warp_text(under->destination);
+    }
+    d2d::rules::LabelledObject labelled{ .door = object.door, .shrine = object.shrine_class, .locked = object.locked, .shrine_row = object.shrine };
+    if (net_game)
+        if (const auto* host_object = net_npc(int(npc_index))) {
+            labelled.locked = (host_object->object_data & 0x80) != 0;
+            labelled.shrine_row = host_object->object_data;
+        }
+    const int id = d2d::rules::object_label_string(labelled, mode);
+    return id != 0 ? string_id(*scene, std::uint16_t(id)) : std::string{};
 }
 
 }  // namespace d2d::client

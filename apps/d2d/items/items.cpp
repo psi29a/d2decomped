@@ -4,6 +4,7 @@
 
 #include "common.hpp"
 #include "scene.hpp"
+#include "screen.hpp"
 
 #include <colour_text.hpp>
 #include <font.hpp>
@@ -35,8 +36,8 @@ int draw_colour_text(std::vector<std::uint8_t>& target, int target_width, const 
                               && !scene.act_colours[index].entries().empty();
             const auto& run_pal = shifted ? scene.act_colours[index] : pal;
             const auto tint = tinted ? *lead_tint : shifted ? std::array<std::uint8_t, 3>{ 255, 255, 255 } : d2d::game::text_rgb(run.colour);
-            x = baseline ? glyphs.draw_tinted_baseline(target, std::uint32_t(target_width), kScreenHeight, run_pal, x, y, run.text, tint[0], tint[1], tint[2])
-                         : glyphs.draw_tinted(target, std::uint32_t(target_width), kScreenHeight, run_pal, x, y, run.text, tint[0], tint[1], tint[2]);
+            x = baseline ? glyphs.draw_tinted_baseline(target, std::uint32_t(target_width), std::uint32_t(ui_height()), run_pal, x, y, run.text, tint[0], tint[1], tint[2])
+                         : glyphs.draw_tinted(target, std::uint32_t(target_width), std::uint32_t(ui_height()), run_pal, x, y, run.text, tint[0], tint[1], tint[2]);
         }
     return x;
 }
@@ -59,19 +60,19 @@ void draw_hover_text(std::vector<std::uint8_t>& framebuffer, const Scene& scene,
     };
     const d2d::font::Font* font = &scene.font;
     for (const d2d::font::Font* smaller : { &scene.font_small, &scene.font_tiny })
-        if (line_height(*font) * int(lines.size()) > int(kScreenHeight) - 10 && smaller->tbl_height() > 0) font = smaller;
+        if (line_height(*font) * int(lines.size()) > ui_height() - 10 && smaller->tbl_height() > 0) font = smaller;
     const auto scales = d2d::game::language_font_scales(scene.language);
     const int pitch = font->tbl_height() * scales.pitch / 10;
     const int lift = font->tbl_height() * scales.lift / 10;
     int width = 0;
     for (const auto& line : lines) width = std::max(width, font->measure(line.text));
     const int height = line_height(*font) * int(lines.size());
-    int box_x = std::clamp((left + right) / 2 - width / 2 - 2, 0, std::max(0, int(kScreenWidth) - width - 4));
+    int box_x = std::clamp((left + right) / 2 - width / 2 - 2, 0, std::max(0, ui_width() - width - 4));
     int box_y = bottom - height - 2;
-    if (box_y < 0) box_y = std::min(top, int(kScreenHeight) - height - 4);
-    for (int y = std::max(0, box_y); y < std::min(int(kScreenHeight), box_y + height + 4); ++y)
-        for (int x = box_x; x < std::min(int(kScreenWidth), box_x + width + 4); ++x) {
-            auto* pixel = &framebuffer[(std::size_t(y) * kScreenWidth + std::size_t(x)) * 4];
+    if (box_y < 0) box_y = std::min(top, ui_height() - height - 4);
+    for (int y = std::max(0, box_y); y < std::min(ui_height(), box_y + height + 4); ++y)
+        for (int x = box_x; x < std::min(ui_width(), box_x + width + 4); ++x) {
+            auto* pixel = &framebuffer[(std::size_t(y) * std::size_t(ui_width()) + std::size_t(x)) * 4];
             pixel[0] = std::uint8_t(pixel[0] / 4); pixel[1] = std::uint8_t(pixel[1] / 4); pixel[2] = std::uint8_t(pixel[2] / 4);
         }
     // FUN_00503000 lifts the last line from the box bottom. FUN_00501a80
@@ -80,16 +81,16 @@ void draw_hover_text(std::vector<std::uint8_t>& framebuffer, const Scene& scene,
     for (const auto& line : lines) {
         const int line_width = font->measure(line.text);
         const int x = box_x + 2 + (width - line_width) / 2;
-        draw_colour_text(framebuffer, int(kScreenWidth), scene, x, y, line.text, line.colour, false, nullptr, font);
+        draw_colour_text(framebuffer, ui_width(), scene, x, y, line.text, line.colour, false, nullptr, font);
         y += pitch;
     }
 }
 
 void draw_hover_lines(std::vector<std::uint8_t>& framebuffer, const Scene& scene, const std::vector<TextLine>& lines, const std::array<int, 4>& box) {
     const auto [left, top, right, bottom] = box;
-    for (int y = std::max(0, top); y < std::min(int(kScreenHeight), bottom); ++y)
-        for (int x = std::max(0, left); x < std::min(int(kScreenWidth), right); ++x) {
-            auto* pixel = &framebuffer[(std::size_t(y) * kScreenWidth + std::size_t(x)) * 4];
+    for (int y = std::max(0, top); y < std::min(ui_height(), bottom); ++y)
+        for (int x = std::max(0, left); x < std::min(ui_width(), right); ++x) {
+            auto* pixel = &framebuffer[(std::size_t(y) * std::size_t(ui_width()) + std::size_t(x)) * 4];
             pixel[0] = std::uint8_t(pixel[0] / 4); pixel[1] = std::uint8_t(pixel[1] / 4); pixel[2] = std::uint8_t(pixel[2] / 4);
         }
     // A line break drops the font's height x DAT_0072e000 / 10 (FUN_00501a80): 16 for Font16 in the Latin languages.
@@ -97,7 +98,7 @@ void draw_hover_lines(std::vector<std::uint8_t>& framebuffer, const Scene& scene
     int y = top;
     for (const auto& line : lines) {
         const int x = left + (right - left - scene.font.measure(line.text)) / 2;
-        draw_colour_text(framebuffer, int(kScreenWidth), scene, x, y, line.text, line.colour);
+        draw_colour_text(framebuffer, ui_width(), scene, x, y, line.text, line.colour);
         y += pitch;
     }
 }

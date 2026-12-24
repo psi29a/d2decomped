@@ -169,6 +169,22 @@ inline auto phrase(std::uint16_t which) -> Bytes {
     return out;
 }
 
+// Points (FUN_004785b0): 1 to 32 on a stat (0 strength, 1 energy, 2 dexterity, 3 vitality; FUN_004a78c0), one on a skill by its
+// Skills.txt Id (0x4abec6).
+inline auto stat_points(std::uint8_t stat, int count) -> Bytes {
+    Bytes out;
+    put_u8(out, 0x3a);
+    put_u8(out, stat);
+    put_u8(out, std::uint8_t(count - 1));
+    return out;
+}
+inline auto skill_point(std::uint16_t skill) -> Bytes {
+    Bytes out;
+    put_u8(out, 0x3b);
+    put_u16(out, skill);
+    return out;
+}
+
 // The merc's items (FUN_0054d430): slot 0 gives it the cursor's item, 1..10 takes that one.
 inline auto merc_item(std::uint16_t slot) -> Bytes {
     Bytes out;
@@ -279,6 +295,13 @@ inline auto insert_socket(std::uint32_t id, std::uint32_t target) -> Bytes {
     return out;
 }
 // 0x29: the held scroll into tome `book` (FUN_0054b710).
+inline auto identify_with(std::uint32_t item, std::uint32_t scroll) -> Bytes {   // 0x4900cc: the item clicked, then the scroll or tome picked
+    Bytes out;
+    put_u8(out, 0x27);
+    put_u32(out, item);
+    put_u32(out, scroll);
+    return out;
+}
 inline auto scroll_to_book(std::uint32_t id, std::uint32_t book) -> Bytes {
     Bytes out;
     put_u8(out, 0x29); put_u32(out, id); put_u32(out, book);
@@ -357,6 +380,12 @@ inline auto button(std::uint16_t which, std::uint16_t first = 0, std::uint16_t s
 inline auto npc_action(std::uint32_t action, std::uint32_t id, std::uint32_t extra = 0) -> Bytes {
     Bytes out;
     put_u8(out, 0x38); put_u32(out, action); put_u32(out, id); put_u32(out, extra);
+    return out;
+}
+// 0x58: a finished quest's animation has played in the log (3 bytes: the quest; the host's FUN_0054c9c0 saves its bit 12).
+inline auto quest_watched(std::uint16_t quest) -> Bytes {
+    Bytes out;
+    put_u8(out, 0x58); put_u16(out, quest);
     return out;
 }
 // 0x3d: the door `id` under the cursor (FUN_00466de0 -> FUN_00478680, 5

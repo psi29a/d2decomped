@@ -116,3 +116,11 @@ clip on each side, the row-index stop, the rows that draw nothing, the fatal arm
 zero pair could be mistaken for; the 34 mutants each fire on a fixed case, so `--count 1` carries
 the whole mutation set. Trace date: 2026-12-18. Green at the default count and at `--count 1`;
 seed 7 at 400 cases passes too.
+
+## Plumbing d2d does its own way
+
+Nothing to port: `replaced.tsv` has a row for each.
+
+| Functions | What | In d2d |
+|---|---|---|
+| `FUN_004f8de0` | the software blitters clip box, row offsets and frame pointer globals | clips each tile to its own framebuffer once (apps/d2d/render/tile_blit.cpp blit_tile_pixels) |

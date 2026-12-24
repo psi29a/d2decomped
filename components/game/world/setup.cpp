@@ -17,6 +17,7 @@
 #include "npc.hpp"
 
 #include <d2s_items.hpp>
+#include <hotkey.hpp>
 #include <item_gen.hpp>
 #include <level_ids.hpp>
 #include <light.hpp>
@@ -131,7 +132,7 @@ auto World::add_player() -> Player& {
     // so the second player's portal gets town portal timing and appearance.
     for (std::size_t pair = kGamePortals + 2; players.size() > 1; pair += 2)
         if (std::ranges::none_of(players, [&](const auto& other) { return other.get() != &player && other->portal_pair == pair; })) {
-            player.portal_pair = pair;
+            player.portal_pair = pair;   // 0x5353b0
             if (portal.size() < pair + 2) portal.resize(pair + 2);
             break;
         }
@@ -224,7 +225,9 @@ auto World::leash(std::span<const std::pair<float, float>> before) -> void {
             auto& unit = players[slot]->player;
             std::tie(unit.x, unit.y) = before[slot];
             unit.walking = false; unit.path.clear();
+            players[slot]->stop_leap();
             players[slot]->leap.reset();                  // a leap or a knockback cut off where it was
+            unit.jump = {};
             players[slot]->knock.reset();
             players[slot]->interact_npc = -1;
             players[slot]->target_x = unit.x; players[slot]->target_y = unit.y;
@@ -246,17 +249,14 @@ auto World::bring_party(const Level* from, const Level* destination, float x, fl
         const auto [spot_x, spot_y] = destination->nearest_free(x + kAround[around % 4].first, y + kAround[around % 4].second);
         ++around;
         // Its pets by their PetType as the mover's (FUN_005754b0 for each player moved), from its own landing spot.
-        fight.pets_relocate(from, destination, player.player.x - spot_x, player.player.y - spot_y, spot_x, spot_y);
+        fight.pets_relocate(from, destination, spot_x, spot_y, now);
         if (tell) player.events.push_back(ev::LevelChanged{ from, keep_map, keep_map });   // arrive's warp keeps the map, a respawn doesn't
         player.player.x = spot_x; player.player.y = spot_y;
         player.player.walking = false; player.player.path.clear();
         player.target_x = spot_x; player.target_y = spot_y;
         player.player.goal_x = player.target_x; player.player.goal_y = player.target_y;   // the path's SP3 with it (Hero::target_x)
-        if (player.merc) {
-            player.merc->unit.path.clear();
-            std::tie(player.merc->unit.x, player.merc->unit.y) = destination->nearest_free(spot_x + 1, spot_y + 1);
-        }
         player.interact_npc = player.pick_item = player.take_warp = player.take_portal = -1;
+        player.just_portaled_until = 0;
     });
 }
 
@@ -308,6 +308,7 @@ auto World::take_character(const Character& entering) -> void {
         actor->character.character_class = entering.character_class; actor->character.name = entering.name;
         actor->character.appearance = entering.appearance; actor->character.items = entering.items; actor->character.stats = entering.stats; actor->character.panel = entering.panel;
         actor->character.expansion = entering.expansion; actor->character.header = entering.header; actor->character.merc_items = entering.merc_items;
+        actor->kept_golem = entering.golem_item;
         actor->character.fresh = entering.fresh;
         actor->sent_log = {};
         actor->sent_log_joined = false;
@@ -315,6 +316,10 @@ auto World::take_character(const Character& entering) -> void {
         for (auto& item : actor->character.items) item.id = -1;   // made anew in this game, each a new unit (FUN_00558cb0)
         const int kept = d2d::rules::wield_settle(game_data->rules, actor->character.items);
         item_ids();                                    // the kept weapon is its unit id (FUN_006233a0)
+        {                                              // FUN_0056af80: each place names the item now in it
+            const auto places = d2d::d2s::take_places(actor->character.header);
+            actor->charged = places_to_ids(places, actor->character.items);
+        }
         actor->kept_weapon = kept >= 0 ? actor->character.items[std::size_t(kept)].id : 0;
         actor->tomes = d2d::rules::tome_load(game_data->rules, actor->character.items);   // the save's items in (FUN_00531040)
         for (auto& item : actor->character.items) d2d::rules::replenish_arm(game_data->rules, item);   // each saved item made: FUN_00558cb0 -> FUN_00558530 / FUN_00558580
@@ -404,10 +409,11 @@ auto World::join(const Character& entering, bool own_screen) -> Player& {
         if (entering.fresh) {                          // FUN_00569f80, as World::enter: its seed, then its start items
             fight.player_joins(0, 0);
             start_items();
-        } else fight.player_joins(saved_records(entering.items) + saved_records(entering.corpse), saved_records(entering.merc_items));
+        } else fight.player_joins(saved_records(entering.items) + saved_records(entering.corpse), saved_records(entering.merc_items) + (entering.golem_item ? 1 + entering.golem_item->socketed_items.size() : 0));
         lay_save_corpse(entering);
         item_ids();
         d2d::log::info("{} joins the game (player {})", player.character.name, player.id);
+        relations_join(player);
         // d2d (deviations.md 7): as if the first player invited them and they accepted (world/party.cpp).
         if (!own_screen || auto_party) {
             act_as(lead());
@@ -417,6 +423,34 @@ auto World::join(const Character& entering, bool own_screen) -> Player& {
         }
         act_as(was);
         return player;
+    }
+
+// The save's Iron Golem as its player comes in (FUN_005394a0): the item at their feet, Iron Golem cast on it at their level
+// for nothing. d2d's own: one that can't be made leaves the item in the bags, else on the ground (game.exe refuses a save
+// whose player lost the skill).
+auto World::raise_golem(std::uint32_t now_ms) -> void {
+        if (!actor->kept_golem || fight.dead() || loot.ground_level != level) return;
+        constexpr int kIronGolem = 0x5a;
+        const auto* skill = game_data->skills.get(kIronGolem);
+        const int lvl = fight.skill_level(kIronGolem), id = loot.next_id++;
+        Loot::GroundItem laid;
+        laid.id = id;
+        laid.item = *std::exchange(actor->kept_golem, std::nullopt);
+        laid.item.id = id;
+        laid.item.location = 0; laid.item.slot = 0;
+        laid.x = actor->player.x; laid.y = actor->player.y; laid.now_ms = now_ms;
+        loot.ground.push_back(std::move(laid));
+        if (skill && lvl > 0) {
+            const int cast_item = std::exchange(actor->cast_item, id);
+            fight.summon(*skill, lvl, actor->player.x, actor->player.y, now_ms);
+            actor->cast_item = cast_item;
+        }
+        const int left = loot.index_of(id);
+        if (left < 0) return;
+        d2d::log::warn("{}'s Iron Golem can't stand: its item is back", actor->character.name);
+        std::optional<d2d::d2s::Item> item = loot.ground[std::size_t(left)].item;
+        if (!stow_in_bags(*game_data, actor->character.character_class, actor->character.items, item)) return;   // no room: it lies there
+        loot.ground.erase(loot.ground.begin() + left);
     }
 
 // A player leaves: their character saved (save's message, "" written),
@@ -431,6 +465,7 @@ auto World::join(const Character& entering, bool own_screen) -> Player& {
 // Tristram's Cain goes without waiting for his talkers (FUN_005928c0 queues
 // FUN_00592880 while FUN_00572dc0 says one's listed).
 void World::drop_talker(int player_id) {
+    if (auto* player = player_by_id(player_id)) release_orifice(*player);   // FUN_005350f0 / FUN_00555500 end any interaction
     for (auto& [npc, list] : npc_talkers) list.remove(player_id);
     std::erase_if(npc_talkers, [](const auto& entry) { return entry.second.talkers.empty(); });
 }
@@ -449,6 +484,8 @@ auto World::leave(int id) -> std::string {
         party_remove(**found);
         quests_left(id);   // the quest records' leave hooks (+0xc8)
         drop_talker(id);
+        if (const Level* town = level_of(**found); town && in_town(town) && town->id != d2d::rules::level_ids::kHarrogath)   // FUN_00537580: no case for Harrogath
+            town_left(*town, found->get());
         each_player_anywhere([&](Player& other) { other.relations.remove(other.id, id); });
         (*found)->relations = {};
         if (found == players.begin()) {
@@ -504,7 +541,7 @@ auto World::enter(const Character& entering) -> void {
         if (entering.fresh) {                          // FUN_00569f80: the player's seed (join init), then its start items
             fight.player_joins(0, 0);
             start_items();
-        } else fight.player_joins(saved_records(entering.items) + saved_records(entering.corpse), saved_records(entering.merc_items));
+        } else fight.player_joins(saved_records(entering.items) + saved_records(entering.corpse), saved_records(entering.merc_items) + (entering.golem_item ? 1 + entering.golem_item->socketed_items.size() : 0));
         act5_hide();                                  // a5q3's join: Anya home, Nihlathak gone (Anya's state grown in)
         grow_states(npc_states, *level);
         for (std::size_t i = 0; i < level->npcs.size() && i < npc_states.size(); ++i)
@@ -564,6 +601,7 @@ auto World::new_game() -> void {
         den_left = -1;
         den_log_in = 0;
         stones_portal_in = 0;
+        tristram_due = {};
         actor->voice_found.reset();               // FUN_004ca280: a new game's find lines
         actor->voice_checked = 0;
         operated.clear();
@@ -623,7 +661,7 @@ auto World::spawn_merc(bool from_save) -> void {
     }
 
 auto World::swap_npcs(const Level* from) -> void {
-        if (from && from != level)                           // each player's level change (event 3): the party moved too (bring_party)
+        if (from && from != level)                           // each player's level change (event 3): the party moved too (bring_party); 0x543b90
             each_player([&](Player&) { act1_enter(*from, *level); act2_enter(*from, *level); act3_enter(*from, *level); act4_enter(*from, *level); act5_enter(*from, *level); });
         swap_npc_states(from);
     }

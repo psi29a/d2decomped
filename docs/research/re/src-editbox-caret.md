@@ -20,8 +20,8 @@ the fatal exit follows. The offsets below are the ones this function reads; the
 | +0x0    | kind    | must read 1                                                     |
 | +0xc    | left    | the box left edge, and the origin the caret x is measured from   |
 | +0x10   | top     | the box top edge                                                 |
-| +0x14   | right   | the box right edge, with the width limit derived from it         |
-| +0x18   | bottom  | the box bottom edge, with the height limit derived from it       |
+| +0x14   | width   | the box's width, with the text's limit derived from it          |
+| +0x18   | height  | the box's height, with the rows' limit derived from it          |
 | +0x40   | pad_l   | the left padding, doubled into the width limit                   |
 | +0x44   | pad_r   | the right padding, doubled into the height limit                 |
 | +0x5c   | text    | the wide text, up to 0x100 16-bit units (0x200 bytes)            |

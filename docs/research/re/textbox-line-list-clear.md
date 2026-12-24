@@ -26,7 +26,7 @@ file=EDX, line=[EBP+8], 0)`, `RET 8`, which releases the block through
 | +0x0 | kind | must read 4 |
 | +0x48 | lines | the head of the line-node chain |
 | +0x4c | — | zeroed at the end |
-| +0x50 | count | what `textlist_count` (004fbe90) takes as the head of the chain it counts: a step per `+0x1c` load, the null one that ends the walk counted with them (`tools/emu/textlist_count.py`) |
+| +0x50 | count | the line count `textlist_count` (004fbe90) reads |
 | +0x54 | — | zeroed at the end |
 | +0x58 | — | zeroed at the end |
 

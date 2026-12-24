@@ -117,6 +117,11 @@ auto ClientSession::lan_remove(LanPlayer& lan_player, const std::string& why) ->
             world.announce({ ev::Message::left, (*found)->character.name, {} });
         world.leave(lan_player.id);
         world.characters = saved_store;
+        // FUN_0052c900: a player gone, everyone still in is saved too.
+        for (auto& other : lan_players)
+            if (&other != &lan_player) lan_send_save(other);
+        world.act_as(world.lead());
+        if (const auto unsaved = world.save(); !unsaved.empty()) d2d::log::warn("{}: {}", world.lead().character.name, unsaved);
         d2d::log::info("lan: player {} left ({})", lan_player.id, why);
     }
 
@@ -233,7 +238,7 @@ auto ClientSession::lan_client_frame(const Mouse& mouse, Audio& audio, std::uint
                 for (auto cue = cues.due.begin() + std::ptrdiff_t(queued); cue != cues.due.end(); ++cue) cue->when_ms += frame_ms;   // the host's delays, on our clock
                 const std::uint32_t to_ours = lan_host_clock.follow(view.clock_ms, frame_ms);   // the missiles' times too: their animation, motion and end
                 for (auto& shot : view.missiles) {
-                    shot.born = lan_host_clock.born(shot.host_born, frame_ms);
+                    shot.born = lan_host_clock.born(shot.host_born, view.clock_ms, frame_ms);
                     if (shot.dies != 0) shot.dies += to_ours;
                 }
                 if (std::getenv("D2D_LAN_SOUNDS") && cues.due.size() > queued) d2d::log::info("lan: {} sounds from the host", cues.due.size() - queued);

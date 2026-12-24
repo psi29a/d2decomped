@@ -29,6 +29,7 @@ os.makedirs(saves)
 for index, name in enumerate(["Alpha", "Beta", "Gamma"]):   # expansion softcore, newest first: Alpha
     b = bytearray(0x2FD)
     struct.pack_into("<III", b, 0, 0xAA55AA55, 96, len(b))
+    devctl_client.tag_sections(b)
     b[0x14:0x14 + len(name)] = name.encode()
     b[0x24], b[0x28], b[0x2B] = 0x20, index + 1, 10
     struct.pack_into("<I", b, 0x30, 1_000_000 - index)   # last played

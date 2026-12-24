@@ -442,8 +442,10 @@ way the own player's life, mana and stamina arrive.
 | 0x1f | 6 | +1 u8 stat, +2 u32 | stat = | `FUN_0053be40` |
 
 `FUN_0045d4b0`: stat 6 ≠ 0 while dead revives (as above); stat 12
-(level) fires the level-up event (`FUN_0045d3b0` → `FUN_004c1bc0(0x47)`,
-the own player also `FUN_0045d3e0`) and refreshes the panel
+(level) fires the level-up event (`FUN_0045d3b0`, which builds a block of
+0x47, the record's low byte, a byte it leaves alone and `[record + 0xc]` for
+`FUN_004c1bc0`, verified `tools/emu/level_up_event.py`; the own player also
+`FUN_0045d3e0`) and refreshes the panel
 (`FUN_004c1c10`); stats 0, 2 refresh the panel. **There is no level-up
 packet**: the level arrives as stat 12, the sound as 0x2C event 2
 (char-panel.md "Level up"). New stat / skill points presumably as stats
@@ -1579,3 +1581,17 @@ unit, unit)` is above 0x32 (signed): +1 is `[unit+0xc]`, +5 is
 
 Re-check: `python3 tools/ghidra/fn.py 0053cdf0 0053d220 0053db90`, and read
 the same addresses in the disassembly (`ret n` and the stores).
+
+## Plumbing d2d does its own way
+
+Nothing to port: `replaced.tsv` has a row for each.
+
+| Functions | What | In d2d |
+|---|---|---|
+| `FUN_00478f20`, `FUN_00479120`, `FUN_00479180` | walk of the pet list 0x7bb5bc for one id, owner or type | keeps the pets in NetGame::pets and View::pets, looked up with std::ranges::find |
+| `FUN_0055b440` | sends node +0xc's low byte to the player's client when it changed | its View carries every other player's roster row (World::view's roster_row: party button, relation flags) each tick: no 0x8b packet |
+| `FUN_0055d9d0`, `FUN_005801e0` | reads stats 6, 8, 10 and both hand skills' ids and owner items into the caller's words before a gear pass or an ammo spend | its View carries life, mana, stamina and the hand skills each tick: no snapshot to compare before a send |
+| `FUN_00570850`, `FUN_00571580`, `FUN_005715a0`, `FUN_00571600`, `FUN_00571620`, `FUN_00571740`, `FUN_005726c0`, `FUN_00573ae0`, `FUN_00574410`, `FUN_00574930`, `FUN_00574f80` | fills one S->C packet (0x99, 0x9a, 0x9e, 0xa3, 0xaa, 0xab, 0x11, 0x23, 0x7a, 0x81) or appends it to the unit's list +0xec | its host sends each client its View, encoded against what it was sent last (components/game/replication.cpp encode_view), and events in each player's own list (ev::*): no per-unit S->C packets or message queues |
+| `FUN_00575630`, `FUN_00580860`, `FUN_00581a20`, `FUN_00581ad0`, `FUN_00619f90`, `FUN_0061ab60`, `FUN_00639e30`, `FUN_00639ee0`, `FUN_00639f20`, `FUN_00639f70`, `FUN_0063a100` | the update pass and its dirty lists (unit +0xc4 / +0xc8 bits, the state words FUN_00625be0, room +0x1c); 00575630 is player event 11 (0x580be0): S->C 0x7f a pet's life, d2d's View::pets life | its host sends each client its View, encoded against what it was sent last (components/game/replication.cpp encode_view): no changed-unit list, changed-state words or per-client update pass |
+| `FUN_005805d0` | (life >> 8) x 128 / (max >> 8), 128 for full or none: only for S->C packets and the sent-life test at stat 0x160 | its View carries every unit's life: no life byte in a packet |
+| `FUN_005973f0`, `FUN_00597890`, `FUN_005979b0`, `FUN_00597a20`, `FUN_00597b00`, `FUN_00597c70`, `FUN_0059fee0` | InvMode.cpp / MonsterMsg.cpp / missile senders choose a packet by the item's transient flags (0x738c4c / 0x738c70 lists cleared after) | its host sends each client its View, encoded against what it was sent last (components/game/replication.cpp encode_view): no changed-item flags, no per-item, missile or monster packets |

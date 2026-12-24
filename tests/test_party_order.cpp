@@ -158,6 +158,9 @@ int main(int argc, char** argv) try {
         assert((order() == std::vector<std::uint32_t>{ 1, 2, 3 }));
         roster.regroup(99, false);                                        // nothing comes from the units: the same rows
         assert((order() == std::vector<std::uint32_t>{ 1, 2, 3 }) && roster.find(2)->name == "c" && roster.find(2)->party == 4);
+        const auto& back = roster.join(7, roster.find(3)->name);          // back under a new id: the same record
+        assert(&back == roster.find(7) && !roster.find(3));
+        roster.join(3, roster.find(7)->name);
         roster.join(99).party = 0xffff;                                   // ours: no party, so our record first
         roster.regroup(99, false);
         assert((order() == std::vector<std::uint32_t>{ 99, 1, 2, 3 }));

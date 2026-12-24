@@ -158,6 +158,7 @@ CofAnim player_cof(const d2d::mpq::Stack& mpqs, const std::vector<d2d::compcode:
                    const std::array<std::uint8_t, 32>& gfx, std::string_view unit_class) {
     const char* class_code = kCharCode[cls];
     const std::string weapon_class(!unit_class.empty() ? unit_class : comp.empty() ? std::string_view{} : d2d::compcode::weapon_class(cls, comp, gfx[5], gfx[6], gfx[7]));
+    // 0x5034b0: the path for all.
     auto path = [&](std::string_view weapon) { return std::format(R"(data\global\CHARS\{}\COF\{}{}{}.cof)", class_code, class_code, kModeCode[mode], weapon); };
     if (auto cof = open_cof(mpqs, path(weapon_class.empty() ? "hth" : weapon_class)); cof.ok) return cof;
     return open_cof(mpqs, path("hth"));
@@ -240,6 +241,7 @@ std::unordered_map<std::string, std::size_t> id_rows(const d2d::txt::Table& tabl
 // A level's own light (FUN_00474550 via FUN_00619d70 -> FUN_0066bfd0, LevelDefs
 // +0x88..+0x8b): when any of Levels.txt
 // Intensity / Red / Green / Blue is set its Intensity replaces the day's.
+// 0x4ded20: the view's light, the level's own colour first.
 int level_light(std::string_view intensity, std::string_view red, std::string_view green, std::string_view blue) {
     auto number = [](std::string_view text) { return std::atoi(std::string(text).c_str()); };
     return number(intensity) || number(red) || number(green) || number(blue) ? number(intensity) : -1;
@@ -266,6 +268,7 @@ Npc monster_npc(const GameData& game_data, const d2d::txt::Table& monstats, cons
     npc.shape = UnitShape::monster(npc.size_x, (monstats.get(row, "npc") == "1" || monstats.get(row, "inTown") == "1") && monstats.get(row, "interact") != "1",
                                    monstats.get(row, "flying") == "1", monstats.get(row, "opendoors") == "1");
     npc.light  = std::atoi(std::string(ms2.get(row2, "Light")).c_str());
+    npc.bleed  = std::atoi(std::string(ms2.get(row2, "bleed")).c_str());
     npc.overlay_class = std::atoi(std::string(ms2.get(row2, "OverlayHeight")).c_str()) - 1;
     npc.hit_class = std::atoi(std::string(ms2.get(row2, "HitClass")).c_str());
     npc.trans_lvl = std::atoi(std::string(monstats.get(row, "TransLvl")).c_str());
@@ -351,6 +354,8 @@ std::size_t room_count(const Level& level) {
     return level.rooms.empty() ? std::size_t((level.ds1.width() + 6) / 8) * std::size_t((level.ds1.height() + 6) / 8) : level.rooms.size();
 }
 
+// FUN_00642630: the level's first room holding the point, right and bottom edges out (FUN_0066b980).
+// game.exe walks its list newest first; rooms don't overlap, so the order doesn't matter.
 int room_holding(const std::vector<RoomRect>& rects, const Level& level, float x, float y) {
     const int tile_x = level.world_x + int(std::floor(x)), tile_y = level.world_y + int(std::floor(y));
     for (std::size_t i = 0; i < rects.size(); ++i)
@@ -615,6 +620,7 @@ std::uint32_t area_id_at(const GameData& game_data, const Level& level, float fr
 
 // The near list (room2 +8, FUN_0066c370) of the room holding (x, y) cells:
 // each (level, room index) in game.exe's order; empty outside every room.
+// 0x65a590: whether a unit's room is in another's.
 std::vector<std::pair<const Level*, int>> near_rooms(const GameData& game_data, const Level& level, float x, float y) {
     std::vector<std::pair<const Level*, int>> rooms;
     const int room = room_holding(room_rects(level), level, x, y);
@@ -684,6 +690,7 @@ std::optional<NearHolder> near_room_holder(const GameData& game_data, const Leve
 // its near list (FUN_00463740), and that room's level not a town
 // (FUN_0061ab00: FUN_006426a0 on its level id, levels 1, 40, 75, 103, 109)
 // unless the row's InTown (+5 bit 0). A refusal fails the start.
+// 0x4c8350
 bool leap_point_open(const GameData& game_data, const Level& level, float from_x, float from_y, int to_x, int to_y, bool skill_in_town,
                      const Spawning* spawning) {
     const int from = room_holding(room_rects(level), level, from_x, from_y);
@@ -807,7 +814,8 @@ std::vector<std::pair<const Level*, std::size_t>> player_moved(const GameData& g
 
 // FUN_0061b920, once a client frame per active act (FUN_0044c790 -> FUN_0061aa90 -> FUN_0061b920):
 // with two or more room1s made since the last frame (+0x98) it only clears the count. Else, each 5th
-// frame (+0x45c, 5 on the client), it walks the status-2 list from the cursor (+0x460; the head when
+// frame (+0x45c: 5 with the act's client flag, FUN_00642a00; 7 without, the server's ring, which
+// d2d doesn't have), it walks the status-2 list from the cursor (+0x460; the head when
 // that room left status 2) and makes the first room without a room1 (FUN_0061b190, which counts +0x98);
 // the walk stops once +0x98 is 1, so with one made already only the cursor's room is tried. The cursor
 // stays on the room after the last one looked at (past the tail: the list's own node at act +0x278,
@@ -1067,6 +1075,8 @@ std::optional<Npc> object_npc(const GameData& game_data, const d2d::txt::Table& 
     {                                                     // FUN_006209d0
         const bool blocks_vis = objects.get(row, "BlocksVis") == "1", block_missile = objects.get(row, "BlockMissile") == "1";
         const int subclass = std::atoi(std::string(objects.get(row, "SubClass")).c_str());
+        npc.shrine_class = (subclass & 1) != 0;
+        npc.open_warp = objects.get(row, "OpenWarp") == "1";
         npc.stamp = npc.door ? std::uint16_t(blocks_vis ? 0x806 : block_missile ? 0x804 : 0x400)
                              : std::uint16_t((subclass & 4) ? 0x8000 : block_missile ? 0x404 : 0x400);
     }
@@ -1116,6 +1126,7 @@ void add_object(const GameData& game_data, const d2d::txt::Table& objects, const
 // game.exe's floor pass (FUN_004de730) runs room by room over the near list of the player's room (FUN_004646a0),
 // each room's floor array (FUN_00619660) in index order for group 1, then again for group 2 (FUN_004de410 per tile).
 // world_view's floor pass walks the player's near rooms that way (Level::room_tiles, Level::Pick::group).
+// 0x66d750: a new room takes the near ones' frame: all run in step.
 const d2d::dt1::Tile* animated_tile(std::span<const Level::Pick> picks, std::size_t index, std::uint32_t elapsed_ms) {
     const auto& pick = picks[index];
     if (pick.frames == 0) return pick.tile;
@@ -1157,6 +1168,7 @@ void walk_cell(Level& level, int cell_x, int cell_y) {
         if (!pick.stamp) continue;
         if (pick.layer == 1 || pick.layer == 2 || (pick.layer == 0 && pick.orient != 13 && pick.orient != 15))
             for (int k = 0; k < 25; ++k)
+                // 0x64c700: the entry's flags on.
                 level.walk[std::size_t(cell_y * 5 + 4 - k / 5) * std::size_t(walk_width) + std::size_t(cell_x * 5 + k % 5)] |= pick.stamp->subtile_flags[std::size_t(k)];
         for (int k = 0; k < 25 && pick.cell; ++k) level.walk[std::size_t(cell_y * 5 + k / 5) * std::size_t(walk_width) + std::size_t(cell_x * 5 + k % 5)] |= pick.cell;
     }
@@ -1167,6 +1179,7 @@ void walk_patch(Level& level, const Level::Patch& patch) {
     const int walk_width = level.ds1.width() * 5;
     for (int k = 0; k < 25; ++k) {
         auto& walk_cell = level.walk[std::size_t(patch.y * 5 + 4 - k / 5) * std::size_t(walk_width) + std::size_t(patch.x * 5 + k % 5)];
+        // 0x64c580: the old tile's flags off.
         if (patch.old_tile) walk_cell &= std::uint8_t(~patch.old_tile->subtile_flags[std::size_t(k)]);
         if (patch.tile) walk_cell |= patch.tile->subtile_flags[std::size_t(k)];
     }
@@ -2325,7 +2338,8 @@ bool build_outdoor(const GameData& game_data, d2d::mpq::Stack& mpqs, d2d::drlg::
 // from the act's outdoor levels; its warps lead out.
 bool build_maze(const GameData& game_data, d2d::mpq::Stack& mpqs, d2d::drlg::OutdoorAssets& assets, Level& level, std::size_t row) {
     d2d::drlg::MazeDef maze;
-    for (std::size_t maze_row = 0; maze_row < assets.lvl_maze.size(); ++maze_row)   // FUN_0061f490: the level's first LvlMaze row
+    // FUN_0061f490: the level's first LvlMaze row, which FUN_00673b10 keeps at level +0x14.
+    for (std::size_t maze_row = 0; maze_row < assets.lvl_maze.size(); ++maze_row)
         if (d2d::drlg::to_int(assets.lvl_maze.get(maze_row, "Level"), -1) == level.id) {
             for (std::size_t k = 0; k < 3; ++k) maze.rooms[k] = d2d::drlg::to_int(assets.lvl_maze.get(maze_row, std::array{ "Rooms", "Rooms(N)", "Rooms(H)" }[k]));
             maze.width = d2d::drlg::to_int(assets.lvl_maze.get(maze_row, "SizeX"));
@@ -2474,8 +2488,8 @@ std::unique_ptr<Level> build_level(const GameData& game_data, GameData::LevelBui
         auto text = [&](const std::string& column) { return builder.levels.get(row_index, column); };
         level->layer = num(text("Layer"));   // the LevelDefs row's +8 (FUN_0061e470), as the automap reads it
         level->light = level_light(text("Intensity"), text("Red"), text("Green"), text("Blue"));
-        level->rain = text("Rain") == "1";
-        level->mud = text("Mud") == "1";
+        level->rain = text("Rain") == "1";   // 0x61dba0
+        level->mud = text("Mud") == "1";   // 0x61dc20
         level->teleport = d2d::drlg::to_int(text("Teleport"), 1);
         level->critters = level_critters(game_data.monsters, text);
         for (std::size_t env_row = 0; env_row < builder.sound_env.size(); ++env_row)
@@ -2635,6 +2649,7 @@ void GameData::poll_levels() const {
         } else ++job;
 }
 
+// FUN_00642bb0: the act's level with that id, made (FUN_00642ae0) when there is none.
 const Level* GameData::level(int id) const {
     if (id == town.id) return &town;
     if (const auto found = levels.find(id); found != levels.end()) return found->second.get();
@@ -2737,7 +2752,7 @@ std::uint8_t missile_direction(int dir64, int dirs) {
 // death (DT) and dead (DD) are hth unless MonStats2 compositeDeath
 // (FUN_004638a0 bit 0x10, the MonStats2 loader names it at 0x658197); other modes BaseW.
 std::string_view cof_weapon_class(const Npc& npc, std::string_view mode) {
-    if (npc.root == "monsters" && !npc.composite_death && (mode == "DT" || mode == "DD")) return "hth";
+    if (npc.root == "monsters" && !npc.composite_death && (mode == "DT" || mode == "DD")) return "hth";   // 0x46f490
     return npc.base_w;
 }
 

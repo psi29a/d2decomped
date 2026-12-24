@@ -210,6 +210,7 @@ inline std::string_view weapon_class(int d2s_class, const std::vector<Entry>& ta
 // FUN_0064f500 does (tools/emu/composit_layers.py).
 // Transform / InvTrans: the colormap sets its tint uses on the character /
 // in the inventory (compcode.md "Tints").
+// 0x6285f0: alternategfx, else the code.
 struct Piece { std::string gfx, type, type2; int component = 16, transform = 0, inv_transform = 0; std::array<int, 6> tiers{ -1, -1, -1, -1, -1, -1 }; };
 inline std::unordered_map<std::string, Piece> pieces(const txt::Table& weapons, const txt::Table& armor, const txt::Table& misc) {
     std::unordered_map<std::string, Piece> out;
@@ -306,6 +307,7 @@ inline std::array<std::uint8_t, 16> look(const std::vector<Entry>& table, const 
     tints.fill(0xff);
     if (target == LookTarget::sprite)
         for (int lit_layer : { 1, 2, 3, 4, 8, 9 }) tints[std::size_t(lit_layer)] = 1;
+    // 0x64f420: the parts the armour draws.
     auto index = [&](const std::string& gfx, const std::string& code) -> std::uint8_t {
         if (target == LookTarget::save) {
             const int found = look_index(table, gfx, code);
@@ -388,6 +390,7 @@ inline std::array<std::uint8_t, 16> tints(const std::unordered_map<std::string, 
 struct Tint { int transform = 0, colour = 0; };
 inline bool tint_of(std::uint8_t packed, Tint& tint) {
     if (packed == 0xff || packed == 0) return false;
+    // 0x62a250: packed so.
     tint.transform = (packed - 1) >> 5; tint.colour = (packed - 1) & 31;
     if (tint.transform == 0) tint.transform = 8;   // the wrap
     return tint.colour < 21 && tints_with(tint.transform);

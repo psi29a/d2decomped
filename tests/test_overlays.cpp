@@ -20,8 +20,18 @@ int main() try {
     // Zero frames must never reach the renderer's modulo. Long sessions
     // must not wrap the 32-bit product (old elapsed_ms * AnimRate).
     assert(d2d::rules::overlay_frame(100, 9, 0) == -1);
+    // What follows one played once starts as it's gone, no frame before or after (a Hydra's hydra_start, 16 at 16).
+    assert(d2d::rules::overlay_once_ms(16, 16) == 640 && d2d::rules::overlay_once_ms(9, 16) == 29 * 40);
+    for (const int rate : { 5, 8, 9, 16, 24 }) {
+        const auto over = d2d::rules::overlay_once_ms(rate, 16);
+        assert(d2d::rules::overlay_frame(over, rate, 16, true) == -1 && d2d::rules::overlay_frame(over - 40, rate, 16, true) >= 0);
+    }
     assert(d2d::rules::overlay_frame(4'000'000'000u, 16, 16) == 0);
     assert(d2d::rules::overlay_frame(4'000'000'000u, 16, 16, true) == -1);
+
+    // A layered hit's flash (FUN_00480d20): only with both halves of the hit class.
+    assert(d2d::rules::hit_overlay(0x11) == 0x36 && d2d::rules::hit_overlay(0x25) == 0x51 && d2d::rules::hit_overlay(0x94) == 0x71);
+    assert(d2d::rules::hit_overlay(0x20) == 0 && d2d::rules::hit_overlay(0x05) == 0 && d2d::rules::hit_overlay(0x51) == 0 && d2d::rules::hit_overlay(0) == 0);
 
     d2d::rules::OverlayClock first, second;
     first.set(true, 1000);

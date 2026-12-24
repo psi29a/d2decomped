@@ -37,8 +37,7 @@ the per-slot reader `FUN_005390d0` after rejecting skill ids at or above 0x8000
 (the `CMP EAX,0x8000 / JGE` at 0x5690f8; d2s-header.md records that same check
 as fatal at line 0x1eb), and passes the unit in EDX. The reading side has a
 mirror: hotkey_decode (names.tsv on 00569ec0) decodes each saved word pair as
-"skill = low 12 bits, left = bit 15, item = the second word (0 → -1)", with a pair of
-0xffff answering -1, 0 and -1 and its second word unread (tools/emu/hotkey_decode.py).
+"skill = low bits, item = the second word (0 → -1)".
 
 The three walkers carry names in collision.md — `FUN_0063b2c0` the first-item
 walker over an inventory head, `FUN_0063dfd0` turns a node into its carried

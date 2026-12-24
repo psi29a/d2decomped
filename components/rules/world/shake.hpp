@@ -10,6 +10,9 @@
 
 namespace d2d::rules {
 
+// One as it's asked for (FUN_00476a80): its power, and its rise, hold and fall in ms.
+struct Quake { int power = 0; std::uint32_t rise = 0, hold = 0, fall = 0; };
+
 struct ScreenShake {
     std::uint32_t born = 0, ramp = 0, hold = 0, fade = 0;
     int strength = 0;
@@ -42,11 +45,11 @@ struct ScreenShake {
 // per rendered frame, including the fade to silence after the shake ends.
 int quake_volume(int current, int strength);
 
-// Client-only parts of the quest control missiles (29, 37). Process crossed
+// Client-only parts of the quest control missiles (29, 37, 36). Process crossed
 // frames once even when rendering skips a game tick. Time starts on receipt,
 // as the original client starts its control missile, not on the host's clock.
 struct QuestQuake {
-    enum Kind { andariel, diablo } kind = andariel;
+    enum Kind { andariel, diablo, duriel } kind = andariel;
     std::uint32_t born = 0;
     bool taunted = false, shaken = false;
 
@@ -54,15 +57,18 @@ struct QuestQuake {
         const auto elapsed = std::uint32_t(now - born);
         // Diablo tests remaining frames (FUN_0064a380), not elapsed.
         if (kind == diablo && !taunted && elapsed >= (300 - 50) * 40) { taunted = true; taunt(); }
-        const auto delay = std::uint32_t(kind == andariel ? 90 : 150) * 40;
+        // Duriel's at 325 frames left of durieldeathcontrol's 400 (Range).
+        const auto delay = std::uint32_t(kind == andariel ? 90 : kind == diablo ? 150 : 400 - 325) * 40;
         if (!shaken && elapsed >= delay) {
             shaken = true;
             // FUN_004d5310: 7 seconds: 2 rise, 3 hold, 2 fall;
-            // FUN_004d6540: strength 25, hold 4000, no ramp or fade.
+            // FUN_004d6540: strength 25, hold 4000, no ramp or fade;
+            // FUN_004d7400: strength 20, hold 6000, no ramp or fade.
             if (kind == andariel) shake.start(8, 2000, 3000, 2000, born + delay);
-            else shake.start(25, 0, 4000, 0, born + delay);
+            else if (kind == diablo) shake.start(25, 0, 4000, 0, born + delay);
+            else shake.start(20, 0, 6000, 0, born + delay);
         }
-        return shaken && (kind == andariel || taunted);
+        return shaken && (kind != diablo || taunted);
     }
 };
 

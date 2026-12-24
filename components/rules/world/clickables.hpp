@@ -45,6 +45,11 @@ constexpr ObjectStep stash_opened(int frames_op, int parm1) {
     return { .mode = 1, .on_frames = frames_op + 1, .next_frames = parm1 + 1 };
 }
 
+// A floor spike trap's event 3 (FUN_005818b0): its state (object data +4) after it, a mode it goes to (-1 none) and
+// the frames to the next. 0 waits for someone on it, 1 is sprung and strikes who's still there, 2 is out.
+struct SpikeStep { int state = 0, mode = -1, next_frames = 15; };
+SpikeStep spike_step(int state, int mode, bool touched, int frames_op);
+
 // An evil urn that dropped something raises a pack: a step of the object seed
 // % 255 not over objects.txt Parm7 (255: always).
 bool urn_raises(Rng& objects, int parm7);

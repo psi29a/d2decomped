@@ -178,3 +178,19 @@ global, from `DAT_007a2858`, the sibling's `0xbe` or on the second draw only, th
 sibling's string ids and the second call's id, the two string answers swapped, a
 dropped draw or string call, a dropped restore of the font, a wrong ESP - and
 prints one `caught` line per defect it plants.
+
+## What the screen is: "Please Insert the Diablo II ... Disc"
+
+The band is one screen, the video player's disc prompt. `FUN_0045ffc0` reads
+strings 0x1430 "Please Insert the Diablo II" and, by `DAT_007a5238`, 0x5578
+"Expansion Disc" when it's set or 0x1432 "Cinematics Disc" when it's 0
+(string.tbl; the ids are the immediates at 0x45ffce, 0x460018 and 0x460011). `FUN_00460480` stores that word for the
+player `FUN_00482ef0`, just before it opens the video archive. The rest:
+
+- `FUN_00460190` draws a frame (step 2 of the table at `0x70ef0c`), `FUN_00460430` frees its cels.
+- Two buttons: press `FUN_004601f0`, release `FUN_004602e0`, a key `FUN_004603e0`.
+- One button: press `FUN_0045fe30`, release `FUN_0045fed0`, a key `FUN_0045ff70`.
+
+d2d plays the videos from the install's own MPQs, so it has no such screen
+(the maintainer's call, 2026-12-23). Re-check:
+`python3 tools/ghidra/fn.py 00482ef0 0045ffc0`.

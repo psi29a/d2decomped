@@ -185,3 +185,11 @@ it claims the allocator's size, tag, line and flag, the zeroing, the kind
 tag, the flag OR, the pair and argument stores, the two handler pointers,
 the callback slot, the two centering words (the halving truncating toward zero
 after dword wrapping), the append's word and the registers the `RET` keeps.
+
+## Plumbing d2d does its own way
+
+Nothing to port: `replaced.tsv` has a row for each.
+
+| Functions | What | In d2d |
+|---|---|---|
+| `FUN_00506990` | video closed, its temp file deleted | plays videos from the archives' bytes (apps/d2d/frontend/video.hpp) |

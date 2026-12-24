@@ -107,13 +107,14 @@ Cited from the decompile; it takes the file name in ESI and the line in EBX
 
 ## FUN_004117a0: Storm memory error report
 
-Cited from the decompile (no oracle run); d2d: not ported. 42 bytes. The
-message and code arrive in registers (the decompile shows ESI as an unnamed
-input). It calls `FUN_0041c340` (stores the code in `DAT_007790f4` and
-`SetLastError`), then, if `DAT_007784c0` is non-zero, `FUN_0041caf0(.., 0, 1,
-1)` (the error report; `FUN_00411620` calls the same function with 0, 0, 1 and
-then `ExitProcess`). It returns to its caller, so a bad free is reported, not
-fatal. Callers: `00411910`, `00411f00`, `004122f0`, `004124b0`, `00412650`
+Traced with tools/emu/storm_mem_error_report.py; d2d: not ported. 42 bytes.
+The code arrives in ESI (pushed as the single argument of `FUN_0041c340`,
+which stores it in `DAT_007790f4` and calls `SetLastError`, ret 4), param_1 is
+the source-module string and param_2 an integer line/kind. If `DAT_007784c0`
+is non-zero, `FUN_0041caf0(code, source, line, 0, 1, 1)` reports the error (see
+source-error-detail.md; `FUN_00411620` calls it with 0, 0, 1 and then
+`ExitProcess`). It returns to its caller, so a bad free is reported, not fatal.
+Callers: see storm-mem-error-report.md
 (which passes `"SMemFree()"` and -1).
 
 ## FUN_00411910: is this a live Storm block?
@@ -178,6 +179,45 @@ have no `names.tsv` name yet, so they are cited by address:
    set.  The oracle hooks it with a random return (read nowhere).
 5. `handle->[+0x18] += n - arg2` (`ADD dword ptr [EBX+0x18],EAX`), and EAX at
    the `ret` is `n - arg2`.  With the helpers hooked no write reaches `P`.
+
+## FUN_004122f0: SMemFindNextBlock, the block iterator
+
+Traced with an oracle (`tools/emu/storm_find_next_block.py`, 2026-12-16); d2d:
+not ported. 439 bytes (`0x4122f0..0x4124a6`, `ret 0x10`), four stack words:
+the block hash, the stop cursor of the previous round (0 on the first), the
+cursor slot and the info struct. The error string `"SMemFindNextBlock()"` sits
+at `0x6ced04`; `archive_mem_dump` walks the blocks with it (archive-mem-dump.md).
+
+1. `DAT_007788d0` is 0: run `FUN_00411cd0`; still 0: `FUN_004117a0` with ESI
+   `0x8510007d` and the words `"SMemFindNextBlock()"` and -1, return 0.
+2. arg0 non-zero, arg2 non-zero and `[arg3] == 0x1c`: a miss pushes 0x57 and
+   calls `FUN_0041c340`, return 0.
+3. `FUN_0041d300(info + 4, 0x18)` zero-fills the struct tail; the
+   `CRITICAL_SECTION` at `DAT_00776cc0 + (hash & 0xff) * 0x18` is entered
+   through the import slot `0x6cc218`; the bucket list head is
+   `DAT_007768b8[bucket]`, and a null head zeroes the cursor slot and answers 0
+   after the leave.
+4. The stop cursor (a chunk data pointer) derives the compare value: 0 when it
+   is 0; else the chunk header at arg1 - 8, or the dword at arg1 - 12 when
+   `byte [arg1 - 5] & 8` — the aligned-allocation indirection SMemFree step 3
+   uses.
+5. The walk descends the `[0]` next chain to the tail, then climbs back — each
+   step re-finds the current node's parent by walking the chain from the head —
+   and processes the nodes tail first. A node whose `[+4]` equals the hash
+   scans its chunk run `[+0x1c]..[+0x20]` (length-prefixed chunks, the u16 at
+   their start) with a carried previous-position register (ESI, 0 at the walk
+   start, persisting across nodes): the compare fires when the carried
+   position equals the derived value and the store uses the chunk one further;
+   the last chunk start is not compared.
+6. The head processed without a fire: the cursor slot is zeroed and 0 comes
+   back after the leave. The fire stores from the cursor: the data pointer is
+   `[chunk + 8]` when `byte [chunk + 3] & 4`, else chunk + 8; `*arg2` and
+   `[info + 4]` receive it, `[info + 8]` receives `~(flags >> 1) & 1`,
+   `FUN_00411910(data, 0, 0)` answers into `[info + 0xc]`, then
+   `FUN_00411b90` (`record_extents`, fastcall) runs with the chunk, info + 0x14,
+   the data pointer and info + 0x10; leave and return 1.
+
+Callers: `0045bf00` (`archive_mem_dump`).
 
 ## FUN_00412650: SMemFree(ptr, file, line, flags)
 
@@ -390,3 +430,13 @@ all nodes, a bucket array (12-byte lists at `+0x1c`, count `+0x18`), mask
 | `FUN_00610d60` | Inserts a name into the ignore table |
 | `FUN_00610eb0` | Ignore by key (`FUN_0060dff0`): new keys are inserted and written to the file |
 | `FUN_00610f90` | Ignore a name as given: inserted, and written to the file as `!name` (the loader `FUN_00611050` strips the `!`) |
+
+## Plumbing d2d does its own way
+
+Nothing to port: `replaced.tsv` has a row for each.
+
+| Functions | What | In d2d |
+|---|---|---|
+| `FUN_004133d0` | SMemReAlloc (0x4133d0): alloc, or lock + grow; std containers do this | owns its memory (no Storm heap) |
+| `FUN_0060eb70`, `FUN_0060f190`, `FUN_0060f1d0`, `FUN_0060f390`, `FUN_0060f9d0`, `FUN_0060fd90`, `FUN_0060fef0`, `FUN_0060ffa0`, `FUN_00610000`, `FUN_00610020`, `FUN_00610050`, `FUN_006100b0`, `FUN_006104a0`, `FUN_006106d0`, `FUN_00610aa0`, `FUN_00610b30` | storm\h\stpl.h template members over StringEntry / MappingEntry (list unlink, bucket array, grow check, rehash, node new / delete) | the standard library's containers (std::unordered_map, std::vector) for Storm's TSHashTable / TSExplicitList templates |
+| `FUN_0060f950` | TSExplicitList<MappingEntry> array freed | the standard library's containers (std::unordered_map, std::vector) for Storm's TSHashTable / TSExplicitList templates |

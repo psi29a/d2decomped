@@ -92,7 +92,7 @@ public:
 
     // `text`'s width as game.exe measures it (FUN_00501840): its widest
     // line, the colour codes taking no room (tbl::text_width).
-    [[nodiscard]] int measure(std::string_view text) const {
+    [[nodiscard]] int measure(std::string_view text) const {   // 0x5017d0
         return d2d::tbl::text_width(text, [&](char16_t unit) {
             const auto* glyph = find(unit);
             return glyph ? int(glyph->width) : 0;
@@ -138,6 +138,7 @@ public:
     // `multiply`: draw mode 4, the renderer's slot 0x42 (FUN_00511d70),
     // which FUN_004fb010 points at the PL2's multiplicative table: each
     // channel fg * bg / 255 (FUN_00605aa0). A button label draws so.
+    // 0x501c30: a label's glyphs, centred or from x.
     int draw_tinted_baseline(std::vector<std::uint8_t>& framebuffer,
                              std::uint32_t framebuffer_width, std::uint32_t framebuffer_height,
                              const palette::Palette& palette, int x, int baseline,

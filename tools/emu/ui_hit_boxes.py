@@ -11,6 +11,7 @@ as d2d draws them (skills/tree.hpp kTreeR 720, kTreeB 540). Each box is swept
 - FUN_00497440 (the run button, ECX mouse x, ESI mouse y);
 - FUN_004a6580 (the stats button, ECX 2 beside the right panel else 0, EDX mouse x, mouse y on the stack);
 - FUN_004a6630 (the skills button, ECX 1 beside the left panel else 0, the same);
+- FUN_004a65e0, FUN_004a6690 (the two on the 800x600 control panel, functions 7 and 8; the mouse from FUN_00468730, FUN_00468740);
 - FUN_004aaa50 / FUN_004aa9c0 (a skill icon's left for its column 1..3, its bottom for its row 1..6, in AL).
 
 - FUN_004a26f0 (the quest log's tab under a point in the panel: its y on the
@@ -50,6 +51,14 @@ def main():
     ys = around(HEIGHT - 0x8A, HEIGHT - 0x66, HEIGHT - 0x78)
     for mode, right in ((0, WIDTH), (1, WIDTH - WIDTH // 2)):
         rows += [(2, mode, x, y, e.call(0x4A6630, y, ecx=mode, edx=x)) for x in around(right - 0x49, right - 0x28, right - 0x38) for y in ys]
+    mouse_at = [0, 0]
+    e.hook(0x468730, lambda _e: mouse_at[0], 0)
+    e.hook(0x468740, lambda _e: mouse_at[1], 0)
+    for function, address, left in ((7, 0x4A65E0, WIDTH // 2 - 0xC2), (8, 0x4A6690, WIDTH // 2 + 0xA3)):
+        for x in around(left, left + 0x22, left + 0x11):
+            for y in around(HEIGHT - 0x2A, HEIGHT - 8, HEIGHT - 0x19):
+                mouse_at[:] = x, y
+                rows.append((function, x, y, 0, e.call(address)))
     rows += [(3, column, 0, 0, e.call(0x4AAA50, regs={"eax": column})) for column in range(1, 4)]
     rows += [(4, row, 0, 0, e.call(0x4AA9C0, regs={"eax": row})) for row in range(1, 7)]
     expansion, asked = [1], [0]

@@ -326,3 +326,11 @@ Only the vtables reach these.
 | `FUN_006acfc4` | a text-to-long-double entry | `FUN_006ac904` with its three middle flags 0, then `__ld12told`. No caller |
 | `FUN_006ad08a` | `$I10_OUTPUT` | (2,240 bytes, not followed) a 10-byte float to decimal digits, with `_strcpy_s`. Caller `__fltout2` |
 | `FUN_006afa8d` | `__crtsetenv` | (from its calls) a `NAME=value` string into the CRT's environment (`findenv`, `copy_environ`, `__mbschr`, `__malloc_crt` / `__recalloc_crt`) and into Windows (`SetEnvironmentVariableA`). Caller `___wtomb_environ` |
+
+## Plumbing d2d does its own way
+
+Nothing to port: `replaced.tsv` has a row for each.
+
+| Functions | What | In d2d |
+|---|---|---|
+| `FUN_00403040` | the compiler's vector constructor iterator: calls a ctor n times (std::vector / arrays construct themselves) | the C++ standard library |

@@ -13,6 +13,7 @@
 #include <light.hpp>
 #include <motion.hpp>
 #include <palette.hpp>
+#include <unit_copies.hpp>
 #include <weather.hpp>
 
 #include <algorithm>
@@ -79,7 +80,11 @@ struct Unit {
     std::optional<std::uint32_t> composite_elapsed = std::nullopt;   // elapsed equivalent of a simulated frame
     int missile_rate = 0;                // a missile's own, in 256ths of a frame a tick (unit +0x4c); 0: its AnimSpeed
     int missile_z = 0;                   // ... and its motion z, pixels down the screen (View::Shot::motion_z)
+    std::uint32_t motion_since = 0;      // a monster's birth motion (born_look): when it began
     d2d::rules::MotionRecord missile_motion;   // ... and its motion record as launched (View::Shot::motion)
+    d2d::rules::Toss jump;               // a leaper's arc (UnitState::jump), and the frames it has been in it
+    int jump_step = 0;
+    std::vector<d2d::rules::UnitCopy> copies;   // drawn with it under Charge or Whirlwind (rush_copies)
     std::uint32_t missile_dies = 0;      // ... and when its Range runs out (View::Shot::dies), 0 unknown
     std::uint32_t missile_born_key = 0;  // ... and its birth as the host stamped it (View::Shot::host_born): its fire's seed key
     std::optional<d2d::rules::Rng> missile_seed;   // ... and its client unit's seed as made (View::Shot::client_seed)
@@ -93,8 +98,10 @@ struct Unit {
     // the light) and overlays, each from when it started; `once` plays a
     // cast overlay through a single time.
     const std::uint8_t* shift = nullptr;
-    struct Over { const GameData::OverlayInfo* overlay = nullptr; std::uint32_t start = 0; bool once = false; };
+    struct Over { const GameData::OverlayInfo* overlay = nullptr; std::uint32_t start = 0; bool once = false, holds = false; };   // holds: stays on its last frame
     std::vector<Over> overs;
+    const Scene::MissileInfo* ball = nullptr;   // a loaded catapult's (rules::catapult_ball), since when
+    std::uint32_t ball_since = 0;
     bool highlight = false;              // under the cursor: drawn at twice its light (FUN_00471ec0)
     bool ghostly = false;                // umod::ghostly: same bright-alpha as `highlight` (unit_draw.c:193)
     int overlay_class = 0;               // Overlay.txt's Height: FUN_006223a0 (players 1, monsters OverlayHeight - 1)
@@ -109,7 +116,10 @@ struct Unit {
     // The cursor pick's weighing (rules::CursorUnit): its type's rank (0x711f98), and a door's mode and axis.
     int pick_rank = 0;
     bool door = false, door_open = false, door_on_y = false;
+    bool dim = false;                    // not drawn bright under the cursor (rules::stays_dim)
 };
+// A player's unit: our own (npc -1) or another player's (-4000 - i); not a monster with a player's overlay_class.
+[[nodiscard]] inline bool is_player_unit(const Unit& unit) { return unit.overlay_class == 1 && (unit.npc == -1 || (unit.npc <= -4000 && unit.npc > kOwnPetNpc)); }
 
 
 // The DC6 frame a ground item shows `elapsed` ms after it dropped.
@@ -155,7 +165,7 @@ bool blit_dcc_frame(std::vector<std::uint8_t>& framebuffer,
 // per 25 Hz tick, so one frame lasts 40 ms * 256 / speed (BA 80 -> 128 ms).
 // Shadows and transparent layers' effects are the callers' (layer_trans).
 // Each layer's frame of a composite at `elapsed_ms`, in the COF's
-// per-(direction, frame) draw order.
+// per-(direction, frame) draw order; `last_shown` false: it starts over at the last frame instead of drawing it.
 // The layer's COF record (its draw effect, whether it casts a shadow).
 inline const d2d::cof::Layer* cof_layer(const Scene::PlayerAnim& anim, std::uint8_t type) {
     for (const auto& layer : anim.cof.layer_defs()) if (layer.type == type) return &layer;
@@ -174,10 +184,11 @@ inline int draw_mode(int effect) {
     switch (effect) { case 0: return 3; case 1: return 4; case 2: return 5; case 3: return 1; case 4: return 2; case 6: return 6; default: return 0; }
 }
 inline int layer_trans(const d2d::cof::Layer* layer) { return layer && layer->transparent ? draw_mode(layer->draw_effect) : 0; }
-template <class Fn> void composite_frames(const Scene::PlayerAnim& anim, int dir_want, std::uint32_t elapsed_ms, Fn&& visit) {
+template <class Fn> void composite_frames(const Scene::PlayerAnim& anim, int dir_want, std::uint32_t elapsed_ms, Fn&& visit, bool last_shown = true) {
     const auto dirs = anim.cof.directions();
-    const auto fpd  = anim.cof.frames_per_direction();
-    if (dirs == 0 || fpd == 0) return;
+    const auto fpd  = std::max(anim.cof.frames_per_direction() - (last_shown ? 0u : 1u), 1u);
+    if (anim.cof.frames_per_direction() == 0) return;
+    if (dirs == 0) return;
     const auto dir = cof_direction(dir_want, dirs);
     // 25 ticks/s; each tick advances speed/256 frames.
     const auto ms_per_frame = anim.ms_per_frame();
@@ -195,10 +206,13 @@ template <class Fn> void composite_frames(const Scene::PlayerAnim& anim, int dir
     }
 }
 
+// A unit's copies `now_ms`: a charge holds one more each frame it runs, two at most.
+std::vector<d2d::rules::UnitCopy> rush_copies(const game::UnitState& unit);
+
 // `trans`: every layer's draw mode instead of its own (-1: its own).
 void draw_composite(std::vector<std::uint8_t>& framebuffer, const Scene::PlayerAnim& anim,
                     const d2d::palette::Palette& pal, int dir_want,
-                    std::uint32_t elapsed_ms, int anchor_x, int anchor_y, int trans = -1);
+                    std::uint32_t elapsed_ms, int anchor_x, int anchor_y, int trans = -1, bool last_shown = true);
 
 // A unit's shadow (driver +0x90, 0x5122e0 → FUN_00608d60): each frame
 // from its bottom row up, every other row, a row up and a pixel left each

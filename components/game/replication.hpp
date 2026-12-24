@@ -63,7 +63,10 @@ inline Npc npc(In& input) {
     return npc;
 }
 inline void unit(Out& out, const UnitState& unit_state) {
-    out.u32(unit_state.x.raw).u32(unit_state.y.raw).u8(unit_state.dir).u8(unit_state.walking).u8(unit_state.hidden).u8(unit_state.alert).u32(unit_state.mode_ms).i32(unit_state.rate_pct).str(unit_state.mode).u16(unit_state.says);
+    out.u32(unit_state.x.raw).u32(unit_state.y.raw).u8(unit_state.dir).u8(unit_state.walking).u8(unit_state.hidden).u8(unit_state.alert).u32(unit_state.mode_ms).i32(unit_state.rate_pct).str(unit_state.mode).u16(unit_state.says).u16(unit_state.jump.frames).i32(unit_state.jump.pull).u16(unit_state.jump_step);
+    out.u8(std::uint8_t(unit_state.cast_light)).u8(unit_state.cast_lights).u8(unit_state.rush.kind);
+    if (unit_state.rush.kind == Rush::charge) out.u8(std::uint8_t(unit_state.rush.way_x)).u8(std::uint8_t(unit_state.rush.way_y)).u8(unit_state.rush.held);
+    if (unit_state.rush.kind == Rush::whirl) out.u8(unit_state.rush.facing);
 }
 inline UnitState unit(In& input) {
     UnitState unit;
@@ -73,6 +76,11 @@ inline UnitState unit(In& input) {
     unit.rate_pct = input.get<std::int32_t>();
     unit.mode = intern(input.str());
     unit.says = input.get<std::uint16_t>();
+    unit.jump.frames = input.get<std::uint16_t>(); unit.jump.pull = input.get<std::int32_t>(); unit.jump_step = input.get<std::uint16_t>();
+    unit.cast_light = input.get<std::uint8_t>(); unit.cast_lights = input.get<std::uint8_t>();
+    unit.rush.kind = Rush::Kind(std::min(input.get<std::uint8_t>(), std::uint8_t(Rush::whirl)));
+    if (unit.rush.kind == Rush::charge) { unit.rush.way_x = std::int8_t(input.get<std::uint8_t>()); unit.rush.way_y = std::int8_t(input.get<std::uint8_t>()); unit.rush.held = input.get<std::uint8_t>(); }
+    if (unit.rush.kind == Rush::whirl) unit.rush.facing = input.get<std::uint8_t>();
     return unit;
 }
 // Items as their save form (d2s_write.hpp), then their unit ids and a byte:
@@ -167,7 +175,7 @@ inline d2d::rules::OneShots one_shots(In& input) {
     return list;
 }
 inline void monster_state(Out& out, const Monster& monster) {
-    out.i32(monster.hit_points).u8(monster.corpse_used).str(monster.mode);
+    out.i32(monster.hit_points).u8(monster.corpse_used).u8(monster.undrawn).str(monster.mode);
     unit(out, monster.unit);
     // What its states draw from (session.hpp monster_states): the timers change only as a state starts.
     out.u32(monster.poison_until).u32(monster.chill_until).u32(monster.stun_until).i32(monster.curse.skill).u32(monster.curse.until);
@@ -180,7 +188,7 @@ inline void monster_state(Out& out, const Monster& monster) {
     out.u32(monster.scheduled_anim_position.value_or(0xffffffffu));
 }
 inline void monster_state(In& input, Monster& monster) {
-    monster.hit_points = input.get<std::int32_t>(); monster.corpse_used = input.get<std::uint8_t>(); monster.mode = intern(input.str());
+    monster.hit_points = input.get<std::int32_t>(); monster.corpse_used = input.get<std::uint8_t>(); monster.undrawn = input.get<std::uint8_t>() != 0; monster.mode = intern(input.str());
     monster.unit = unit(input);
     monster.poison_until = input.get<std::uint32_t>(); monster.chill_until = input.get<std::uint32_t>(); monster.stun_until = input.get<std::uint32_t>();
     monster.curse.skill = input.get<std::int32_t>(); monster.curse.until = input.get<std::uint32_t>();

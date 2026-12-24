@@ -8,6 +8,7 @@
 #include "gamedata.hpp"
 #include "internal.hpp"
 #include "level.hpp"
+#include "spawning.hpp"
 
 #include <breath.hpp>
 #include <combat.hpp>
@@ -87,6 +88,13 @@ auto Fight::cast_summon(int skill, float target_x, float target_y, std::uint32_t
         if (ground >= 0) { sight_x = loot.ground[std::size_t(ground)].x; sight_y = loot.ground[std::size_t(ground)].y; }
         else if (corpse >= 0) { sight_x = monsters[std::size_t(corpse)].unit.x; sight_y = monsters[std::size_t(corpse)].unit.y; }
         if (!start_sight_open(*skill_row, sight_x, sight_y)) return false;
+        // Hydra's start (srvstfunc 14, FUN_005c9220): the caster in a room (FUN_00620bb0), the target point
+        // (FUN_0056d2c0) in that room or its near list (FUN_00463740) and that room not a town's (FUN_0061ab00),
+        // Leap's FUN_005d9ce0 without its InTown pass. A refusal fails the start before the cost: nothing paid.
+        if (skill_row->srvstfunc == d2d::rules::ServerStartFunction::kHydra && level
+            && !leap_point_open(*game_data, *level, actor->player.x, actor->player.y, int(std::floor(target_x * 5)), int(std::floor(target_y * 5)),
+                                false, &spawning))
+            return false;
         const int lvl = cast_level(skill);
         pay(*skill_row, lvl);
         actor->swing_skill = skill;
@@ -104,8 +112,10 @@ auto Fight::cast_summon(int skill, float target_x, float target_y, std::uint32_t
 // skill's srvstfunc; any other start takes any corpse.
 auto Fight::corpse_takes(d2d::rules::ServerStartFunction start, const Monster& corpse) const -> bool {
         using Start = d2d::rules::ServerStartFunction;
-        if (start != Start::kRaiseSkeleton && start != Start::kCorpseBlast && start != Start::kRevive) return true;
+        if (start != Start::kRaiseSkeleton && start != Start::kCorpseBlast && start != Start::kRevive && start != Start::kTargetCorpse) return true;
+        if (corpse.type < 0 || std::size_t(corpse.type) >= game_data->monsters.types.size()) return false;
         const auto& type_info = game_data->monsters.types[std::size_t(corpse.type)];
+        if (start == Start::kTargetCorpse) return type_info.corpse_sel;     // FUN_00645590
         const int flags = d2d::rules::monster_data_flags(corpse.boss);
         const d2d::rules::CorpseState state{ .mode = 0xc, .flags = flags, .targetable = false, .dying = false, .hidden = false,
                                              .uninterruptable = corpse.uninterruptable(), .attached = corpse.riding,
@@ -118,7 +128,7 @@ auto Fight::corpse_takes(d2d::rules::ServerStartFunction start, const Monster& c
 auto Fight::corpse_near(float x, float y, d2d::rules::ServerStartFunction start) const -> int {
         int best = -1; float best_distance = 2.f;
         for (std::size_t i = 0; i < monsters.size(); ++i)
-            if (const auto& corpse = monsters[i]; !corpse.alive() && !corpse.corpse_used && !corpse.shatter && corpse.mode == "DD" && corpse_takes(start, corpse))
+            if (const auto& corpse = monsters[i]; corpse.usable_corpse() && corpse_takes(start, corpse))
                 if (const float distance = std::hypot(corpse.unit.x - x, corpse.unit.y - y); distance < best_distance) { best_distance = distance; best = int(i); }
         return best;
     }
@@ -299,6 +309,11 @@ auto Fight::blade_sentinel(const d2d::rules::Skill& skill, int lvl, float from_x
 // Makes one pet of monster row `type` for `skill` at a spot: its AI control
 // starts as the AI's init does (the traced inits in the body), returns its id.
 auto Fight::summon_one(const d2d::rules::Skill& skill, int type, int lvl, const d2d::rules::CalcEnv& env, float x, float y, std::uint32_t now_ms, int corpse) -> int {
+        if (type < 0 || std::size_t(type) >= game_data->monsters.types.size()) return -1;
+        const auto bin_row = [&](std::size_t bin_id) -> int {
+            if (bin_id < game_data->mon_bin.size()) return int(game_data->mon_bin[bin_id]);
+            return game_data->mon_bin.empty() ? int(bin_id) : -1;
+        };
         const int max = std::max(d2d::rules::eval_calc(game_data->skills, skill.petmax, env, skill.id, lvl), 1);
         // FUN_00575d90 skips row 0 ("none") and out-of-range rows; otherwise it
         // releases every other PetType row sharing a positive group (FUN_00575720)
@@ -308,18 +323,18 @@ auto Fight::summon_one(const d2d::rules::Skill& skill, int type, int lvl, const 
                           && (game_data->pet_types.empty() || (new_pet_type && new_pet_type != game_data->pet_types.data()));
         if (tracked) {
             if (new_pet_type && new_pet_type->group > 0) {
-                std::erase_if(actor->pets, [&](const Pet& pet) {
-                    if (pet.unlisted) return false;
+                for (auto& pet : actor->pets) {
+                    if (pet.unlisted || pet.monster.mode == "DT") continue;
                     const auto* pet_skill = game_data->skills.get(pet.skill);
-                    if (!pet_skill || pet_skill->pettype == skill.pettype) return false;
+                    if (!pet_skill || pet_skill->pettype == skill.pettype) continue;
                     const auto* pet_type = game_data->pet_type(pet_skill->pettype);
-                    return pet_type && pet_type != game_data->pet_types.data() && pet_type->group == new_pet_type->group;
-                });
+                    if (pet_type && pet_type != game_data->pet_types.data() && pet_type->group == new_pet_type->group) drop_pet(pet, now_ms);
+                }
             }
             auto same = [&](const Pet& pet) {
-                return !pet.unlisted && game_data->skills.get(pet.skill) && game_data->skills.get(pet.skill)->pettype == skill.pettype;
+                return !pet.unlisted && pet.monster.mode != "DT" && game_data->skills.get(pet.skill) && game_data->skills.get(pet.skill)->pettype == skill.pettype;
             };
-            while (std::ranges::count_if(actor->pets, same) >= max) actor->pets.erase(std::ranges::find_if(actor->pets, same));
+            while (std::ranges::count_if(actor->pets, same) >= max) drop_pet(*std::ranges::find_if(actor->pets, same), now_ms);
         }
         const int clvl = int(actor->character.stats.get(d2d::d2s::kLevel));
         // FUN_005c49e0 (the level, then MonLvl's defense and attack rating added): Raise (0x5c4c5e), the golems
@@ -336,7 +351,7 @@ auto Fight::summon_one(const d2d::rules::Skill& skill, int type, int lvl, const 
         Pet pet;
         auto& monster = pet.monster;
         monster.type = type;
-        monster.npc = game_data->mon_npc[std::size_t(type)];
+        if (std::size_t(type) < game_data->mon_npc.size()) monster.npc = game_data->mon_npc[std::size_t(type)];
         // A pet: +0xc4 bit 31 (FUN_0056d8d0). Revive's corpse takes it once
         // it's the player's: FUN_005c56c0 -> FUN_00649ca0 -> FUN_00648580.
         monster.unit.shape = monster.npc.shape.owned();
@@ -369,9 +384,10 @@ auto Fight::summon_one(const d2d::rules::Skill& skill, int type, int lvl, const 
             auto look = d2d::rules::monster_look(sets, type_info.choices, monster.seed);
             // A raised skeleton's or mage's look and a mage's element (its S4 / S5, FUN_005ce0b0's +0xf: pos,
             // cld, fir, lht) after that: Raise's FUN_005c4430, on the owner's seed (rules::raised_look).
-            if (skill.srvdofunc == ServerDoFunction::kRaiseSkeleton && (type == 0x16b || type == 0x16c)) {
+            const int raise_skel_row = bin_row(0x16b), raise_mage_row = bin_row(0x16c);
+            if (skill.srvdofunc == ServerDoFunction::kRaiseSkeleton && (type == raise_skel_row || type == raise_mage_row)) {
                 const auto* mastery = skill_named("Skeleton Mastery");
-                const auto raise_look = d2d::rules::raised_look(look, type == 0x16c, mastery && skill_level ? skill_level(mastery->id) : 0, lvl, skill.par[0], actor->seed);
+                const auto raise_look = d2d::rules::raised_look(look, type == raise_mage_row, mastery && skill_level ? skill_level(mastery->id) : 0, lvl, skill.par[0], actor->seed);
                 look = raise_look.look;
                 pet.variant = raise_look.element;
             }
@@ -502,7 +518,7 @@ auto Fight::summon_one(const d2d::rules::Skill& skill, int type, int lvl, const 
             pet.gear = std::move(items);
             // A Shadow (MonStats 0x1a1 / 0x1a2, FUN_006235a0) swings slot 4's claw with slot 5's averaged in
             // (rules::dual_wield_rate): its stat 68 is slot 4's, the swinging one's (FUN_00623c80).
-            if (type == 0x1a1 || type == 0x1a2) {
+            if (const int shadow_war_row = bin_row(0x1a1), shadow_mst_row = bin_row(0x1a2); type == shadow_war_row || type == shadow_mst_row) {
                 const auto speed_in = [&](int slot) -> std::optional<int> {
                     for (const auto& item : pet.gear)
                         if (const auto base = game_data->rules.item_base.find(item.code); item.slot == slot && base != game_data->rules.item_base.end()
@@ -524,6 +540,7 @@ auto Fight::summon_one(const d2d::rules::Skill& skill, int type, int lvl, const 
             const auto item_type = info == game_data->rules.item_info.end() ? game_data->rules.types.end() : game_data->rules.types.find(info->second.type);
             item.location = d2d::d2s::item_location::kEquipped;
             item.slot = item_type == game_data->rules.types.end() ? 0 : item_type->second.body[0];
+            pet.golem_item = item;
             // Its sockets' stats go with it, as a worn item's do (socket_props, panel_stats).
             for (const auto& socketed : item.socketed_items)
                 for (const auto& prop : socket_props(*game_data, item, socketed)) item.props.push_back(prop);
@@ -699,7 +716,13 @@ auto Fight::pet_breath(Pet& pet, std::uint32_t now_ms) -> void {
         const int lvl = pet.shot_level;
         int foe_size = 0;
         const UnitState* foe_at = pet_foe_unit(pet, foe_size);           // its monster, or its hostile player (Pet::target_hero)
-        const bool made = foe_at && !(pet.target >= 0 && !monsters[std::size_t(pet.target)].alive());
+        const auto target_live = [&] {
+            if (pet.target_hero >= 0 || pet.target < 0) return true;
+            if (std::size_t(pet.target) >= monsters.size()) return false;
+            const auto& target = monsters[std::size_t(pet.target)];
+            return !target.gone && target.mode != "DT" && target.mode != "DD";
+        };
+        const bool made = foe_at && target_live();
         if (made) {
             const auto& missile_info = found->second;
             int range = d2d::rules::eval_calc(game_data->skills, skill->calc[0], calc_env(), skill->id, lvl);
@@ -742,6 +765,7 @@ auto Fight::trap_fire_at(Pet& pet, float at_x, float at_y, std::uint32_t now_ms)
         if (!skill) return;
         // Inferno Sentry's breath (srvst FUN_005cc240: its end calc2 frames on, at least 1, the skill record's
         // +0x18, state 0xc; do 95, FUN_005cc4e0): its first flame now, the rest pet_breath's.
+        // 0x4f0ab0: the client's, its end max(calc2, 1) frames on.
         if (skill->srvdofunc == ServerDoFunction::kMonsterBreath) {
             if (monster.breath >= 0) return;                         // one under way: its mode holds
             monster.breath = skill->id;

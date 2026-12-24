@@ -262,6 +262,9 @@ std::array<KillSelf, 5> killself_hooks(int radamentdeath_range);
 int shadow_nova_level(int shadow_warrior_level, int life_percent);
 
 std::pair<int, int> fire_blast(int max_life, int difficulty);
+// An Undead Stygian Doll's as it dies (FUN_005a6ff0, MonStats deathDmg): its row's most life by
+// MonsterCEDamagePercent, 60 % of it up to it, rolled; half a point of physical each.
+std::pair<int, int> doll_blast(int row_max_life, int difficulty);
 // What a Mana Burn monster's landed hit takes off a player's mana, in 256ths.
 int mana_burn_fine(int least, int most, Rng& rng);
 // Spectral hit (FUN_005a3040 / FUN_005a21d0): each attack, one of five
@@ -281,5 +284,9 @@ struct BossAuraRow { int min_lvl, add, mul, div, skill; };
 inline constexpr BossAuraRow kRows[7] = { { 0, 0, 1, 6, 98 }, { 0, 0, 1, 6, 102 }, { 0, 0, 1, 5, 108 }, { 0, 0, 1, 7, 114 },
                                           { 0, 0, 1, 8, 123 }, { 0, 0, 1, 8, 122 }, { 20, 0, 1, 8, 118 } };
 BossAura boss_aura(int mlvl, int name_seed, int super);
+
+// Multiple Shots' two more missiles (FUN_005a3610): the subtiles they're aimed at, a step to either side of the target
+// across the way to it. The mummies' rows 63..66 take no step.
+std::array<std::pair<int, int>, 2> multishot_aims(int x, int y, int target_x, int target_y, int missile_row);
 
 }  // namespace d2d::rules

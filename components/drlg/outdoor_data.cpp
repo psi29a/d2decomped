@@ -151,7 +151,7 @@ std::pair<std::array<int, 8>, std::array<int, 8>> level_vis(const d2d::txt::Tabl
     warp.fill(-1);
     const auto row = level_row(levels, id);
     if (!row) return { vis, warp };
-    for (int i = 0; i < 8; ++i) {
+    for (int i = 0; i < 8; ++i) {                    // FUN_00642860: LevelDefs Vis (+0x48) and Warp (+0x68)
         vis[std::size_t(i)] = to_int(levels.get(*row, "Vis" + std::to_string(i)));
         warp[std::size_t(i)] = to_int(levels.get(*row, "Warp" + std::to_string(i)), -1);
     }

@@ -40,6 +40,7 @@ NOT_IDS = {0x4C145E}   # FUN_004c1350 hands FUN_006280a0 (an item's flag test) 0
 TABLES = ("Skills MonStats MonStats2 Weapons Armor Misc Objects States ItemStatCost MonSeq Overlay MonUMod SuperUniques Levels Hireling "
           "Events Properties Gems UniqueItems SetItems Shrines MonAI PetType MonProp Critters LvlPrest").split()
 SLOTS = {"pCltDoFunc": 0x72A398, "pCltHitFunc": 0x72A508, "pSrvDoFunc": 0x73C768, "pSrvHitFunc": 0x73C840, "pSrvDmgFunc": 0x73C960}
+OPTIONAL = {"Critters"}   # not in 1.14d's MPQs
 CHILD = re.compile(r"(Clt)?(Hit)?SubMissile\d$|CltHitSubMissile\d$|ExplosionMissile$")
 # stubs.md's rows: a slot missing from the output is one a created row names after all.
 EXPECTED = {
@@ -53,8 +54,12 @@ def table(cache, name):
     try:
         raw = cache.read("data\\global\\excel\\" + name + ".txt")
     except (KeyError, FileNotFoundError):
-        return []
-    lines = (raw or b"").decode("latin-1").split("\r\n")
+        raw = None
+    if not raw:
+        if name in OPTIONAL:
+            return []
+        sys.exit(f"{name}.txt is missing or empty")
+    lines = raw.decode("latin-1").split("\r\n")
     head = lines[0].split("\t")
     return [dict(zip(head, line.split("\t"))) for line in lines[1:] if line and not line.startswith("Expansion")]
 

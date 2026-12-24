@@ -355,3 +355,11 @@ colormap set, a unique's / set item's `invtransform` for its colour
 the ground are drawn by the unit draw (`FUN_00471ec0`, unit type 4) with
 the character's colours (Transform, chrtransform). d2d: `Scene::item_map`.
 
+## Plumbing d2d does its own way
+
+Nothing to port: `replaced.tsv` has a row for each.
+
+| Functions | What | In d2d |
+|---|---|---|
+| `FUN_00503920` | a portrait's 64-step facing for its COF row by the table 0x6dca60; portraits all face row 0 | a figure's direction is composite_frames' argument (apps/d2d/render/world_view.cpp) |
+| `FUN_00504d60` | an old save's look bytes put in today's table: over 3 on TR LG RA LA, or no helm on HD. The writer (FUN_00568f20) gives 1 + a tier, and armor.txt's tiers are 0..2 (table read) | takes only saves from 1.10 on (components/d2s/d2s.hpp kMinVersion), whose body layers are 1..3 and head a helm's |

@@ -2,19 +2,23 @@
 // Menu screens: title, credits, char-select, char-create, cinematics.
 #pragma once
 
+#include "frontend/credits_rules.hpp"
 #include "scene.hpp"
 #include "ui.hpp"
 
 #include <d2s.hpp>
+#include <ui/scroll_bar.hpp>
 
 #include <array>
 #include <cstdint>
+#include <future>
 #include <span>
 #include <string>
 #include <vector>
 
 namespace d2d::client {
 
+void render_trademark(std::vector<std::uint8_t>& framebuffer, const Scene& scene, std::uint32_t elapsed_ms);
 void render_title(std::vector<std::uint8_t>& framebuffer,
                   const Scene& scene,
                   std::span<const Button> buttons,
@@ -72,6 +76,7 @@ struct CharSelectUI {
     std::array<Button, 3> difficulty_btn{};
     int selected = -1;           // index into Scene::saves, or -1
     int scroll = 0;              // index of the save in slot 0; always even
+    d2d::rules::ScrollBar bar;   // `scroll` in rows of two
     std::uint32_t last_click_ms = 0;   // double-click = OK (FUN_0043a9d0)
 };
 
@@ -108,12 +113,14 @@ void render_charselect(std::vector<std::uint8_t>& framebuffer,
                        const CharSelectUI& select_ui,
                        std::uint32_t elapsed_ms);
 
-// Full-screen credits background + scrolling text. The scroll starts with
-// the first line off the bottom of the screen and advances upward at ~1 px
-// per D2 tick (25 Hz). When the last line clears the top, the scroll loops.
-void render_credits(std::vector<std::uint8_t>& framebuffer,
-                    const Scene& scene,
-                    std::uint32_t elapsed_ms);
+// The credits (FUN_00431050): their boxes filled as the screen is come to, and EXIT (record 0x2a, Esc too), the one way out.
+struct CreditsUI {
+    CreditsColumns columns;
+    Button exit{};
+    std::string exit_label;
+};
+CreditsUI credits_ui(const Scene& scene);
+void render_credits(std::vector<std::uint8_t>& framebuffer, const Scene& scene, const CreditsUI& credits, std::uint32_t elapsed_ms);   // since it was come to
 
 // Character-creation screen — the iconic seven-classes-around-a-campfire
 // scene, loaded by FUN_004326f0. For MVP we blit each class's nu1 (idle)
@@ -207,14 +214,18 @@ struct TcpIpUI {
     Button box_cancel{}, box_ok{};        // 0x110, 0x111: the join box's
     std::string host_label, join_label, cancel_label, ok_label;
     std::string heading, ip_label, ip, host_text, join_text, prompt;
+    std::string no_address;               // "Cannot detect a valid TCP/IP address." (0x1404)
+    std::future<std::string> looked;      // the address looked for again (0x4fd8f0: a timer of 5 s), off the frame: it may ask a name server
+    std::uint32_t looked_ms = 0;
     bool has_ip = false;                  // not 127.0.0.1: HOST, JOIN and the label are live
     bool box_open = false;                // the join box is up
-    std::string address;                  // typed into it
+    EditField edit{ d2d::rules::EditBox(d2d::rules::kAddressEdit, 0x100, {}) };   // its address line
     std::string popup;                    // the test connect's failure (FUN_00433380), "" none
     std::string no_connect;               // "Cannot Connect to Server" (0x145b)
     Button popup_ok{};                    // its OK (0xe1)
 };
 TcpIpUI tcpip_ui(const Scene& scene, const std::string& own_ip);
+void tcpip_address(TcpIpUI& tcpip, const std::string& own_ip);
 void render_tcpip(std::vector<std::uint8_t>& framebuffer, const Scene& scene, const TcpIpUI& tcpip, std::uint32_t elapsed_ms);
 void render_tcpip_popup(std::vector<std::uint8_t>& framebuffer, const Scene& scene, const TcpIpUI& tcpip);
 // FUN_0042f6e0's Sky-palette popup while FUN_00434790 tests the connection.

@@ -34,7 +34,7 @@ From the constructor `FUN_004bbbb0` and the slots below, in offset order.
 | `+0x08`, `+0x0c` | x, y as given; `+0x10` = x + 1, `+0x14` = y | constructor |
 | `+0x18` | width: the argument, or (the width of `"0000000000"` / 10) × (max + 2) | constructor; slot `+0x40` |
 | `+0x1c` | lines: the argument, or 1 | constructor |
-| `+0x20` | digits only: the key handler tests `_isdigit` (`0x686f0f`) when set, else `FUN_00502550`. The constructor sets 1 | `0x4bb677`..`0x4bb68d`; slot `+0x48` |
+| `+0x20` | digits only: the key handler tests `_isdigit` (`0x686f0f`) when set, else `FUN_00502550` (`insertable_char`, which answers 1 for 0x20..0x7e, 0x91, 0x92 and 0xa0..0xfe; names.tsv). The constructor sets 1 | `0x4bb677`..`0x4bb68d`; slot `+0x48` |
 | `+0x24` | when 0, a key with bit 30 of the event's `+0xc` set (a repeat) is swallowed (`0x4bb62c`..`0x4bb63d`). The constructor sets 0 | slot `+0x44` |
 | `+0x28`, `+0x2c` | two text buffers of (max + 1) u16s, zeroed (alloc lines 0x5d, 0x5e; freed at 0x8e, 0x93) | constructor, destructor |
 | `+0x30` | the largest value | constructor; slot `+0x2c` |

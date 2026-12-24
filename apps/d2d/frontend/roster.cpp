@@ -47,9 +47,9 @@ Roster open_roster(const Scene& scene, std::span<const std::string> playing, con
     roster.expansion = lead.expansion();
     for (std::size_t i = 0; i < scene.saves.size(); ++i) {
         const auto& save = scene.saves[i];
-        const bool usable = !std::ranges::contains(playing, save.name) && save.hardcore() == lead.hardcore() && !(save.hardcore() && save.died()) && save.expansion() == lead.expansion()
+        const bool usable = !save.refused && !std::ranges::contains(playing, save.name) && save.hardcore() == lead.hardcore() && !(save.hardcore() && save.died()) && save.expansion() == lead.expansion()
                             && top_difficulty(save) >= lead.active_difficulty();
-        roster.entries.push_back({ save.name, level_class_line(scene, save), int(i), usable });
+        roster.entries.push_back({ save.name, save.refused ? (save.version < d2d::d2s::kMinVersion ? "saved before patch 1.10" : "a damaged save") : level_class_line(scene, save), int(i), usable });
     }
     roster.entries.push_back({ "New character", {}, -1, lead.active_difficulty() == 0 });   // a new one plays Normal only
     const auto first = std::ranges::find_if(roster.entries, &Roster::Entry::usable);

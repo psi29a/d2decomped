@@ -9,7 +9,7 @@ The reading (Ghidra `Disasm 0x52b610 0x52b635`, 2026-12-19) is: one stack word,
 the client id at [EBP+8]. A clear id answers with the dword at `DAT_00882d0c` —
 the value `FUN_0052b5e0` keeps there for client 0 (net-join.md's forwarder
 table) — and no call runs. Any other id is pushed with the server handle from
-`DAT_00882d08` and goes to `qs_client_value` (`FUN_006bf0c0`, cdecl `ret 8`:
+`DAT_00882d08` and goes to `qs_client_value` (`FUN_006bf0c0`, `ret 8`:
 a0 the server, a1 the id); its answer comes back in EAX untouched and the
 `ret 4` cleans the one word.
 
@@ -108,6 +108,8 @@ def simulate(case, claim=None):
     answer = 0
     if claim == "zero_id_goes_to_server":
         client = case.client or 1
+    if client and claim == "order_swapped":
+        handle, client = 0, case.handle              # an id names no server block: nothing found, no lock
     if client and claim != "call_dropped":
         lock = case.lock_address(bucket)
         if handle:
@@ -121,8 +123,6 @@ def simulate(case, claim=None):
             events.append((lock, 0))
     else:
         answer = 0 if claim == "zero_id_reads_server_value" else case.client_zero
-    if claim == "order_swapped":
-        events.reverse()
     words = () if not handle else chain_words(case, bucket)
     return words, bucket, events, answer
 

@@ -74,7 +74,8 @@ int main() try {
     // The added row's pet is made and capped by its own PetType row (petmax 1).
     const int first = fight.summon_one(added, 0, 1, fight.calc_env(), 12, 12, 1000);
     const int second = fight.summon_one(added, 0, 1, fight.calc_env(), 12, 12, 1000);
-    assert(first >= 0 && second >= 0 && hero.pets.size() == 1 && hero.pets.front().monster.id == second);
+    assert(first >= 0 && second >= 0 && hero.pets.size() == 2 && hero.pets.back().monster.id == second);
+    assert(hero.pets.front().monster.mode == "DT" && hero.pets.front().unlisted && !hero.pets.back().unlisted);   // off its list and dead (FUN_00574850)
     std::printf("OK: do 119 summons for any PetType row\n");
     return 0;
 } catch (const std::exception& error) {

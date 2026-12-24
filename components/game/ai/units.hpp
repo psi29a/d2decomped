@@ -70,18 +70,31 @@ struct Fine {
 
 // Where each world NPC is right now (index-aligned with Level::npcs):
 // patrolling NPCs walk their DS1 path, pausing at each point.
+// A unit under Charge or Whirlwind (mode SQ: FUN_004d84c0), whose client draws copies of it (FUN_004d8520 under it,
+// FUN_004d85c0 over it, by their thunks 0x4d85b0 and 0x4d8650): `way`, Charge's path
+// direction in 32nds.
+struct Rush {
+    enum Kind : std::uint8_t { none, charge, whirl } kind = none;
+    std::int8_t way_x = 0, way_y = 0;
+    std::uint8_t held = 0;       // Charge's copies out, up to two
+    std::uint8_t facing = 0;     // Whirlwind's, of 64
+};
+
 struct UnitState {
     Fine x, y;                        // cells, held in 16.16 subtiles (Fine)
     UnitShape shape;                  // its collision (gamedata.hpp); a player's by default
     int dir = 0;                      // its facing drawn, 16 directions in DCC order
     d2d::rules::Facing facing;        // a walk's facing in 64 (path +0x64 / +0x65 / +0x66)
     bool turns_on = false;            // a monster's: a turn still going when its walk ends goes on a step a frame (turn_frame)
+    Rush rush;
     bool walking = false;
     bool greets = false;              // a town NPC's think greeted the player just now (unit sound 0x12; World plays it)
     std::size_t next = 0;             // path point being walked to
     std::uint32_t wait_until = 0;     // ms; idle until then
     bool filed = false;               // a town NPC's first think is filed (npc_patrol: 2 frames after it's met)
     std::uint32_t mode_ms = 0;        // when the current mode (walk/idle) started
+    d2d::rules::Toss jump;            // a leap's arc while it's in the air (frames 0: it isn't), and the frames it has been
+    int jump_step = 0;
     int rate_pct = 0;                 // a merc's attack or cast: how much faster than its AnimData it plays, %
     std::uint32_t stuck_since = 0;    // ms the merc last got blocked, 0 = moving
     float goal_x = 0, goal_y = 0;     // where the route was planned to
@@ -106,6 +119,8 @@ struct UnitState {
     std::uint16_t says = 0;           // string id over its head (a shrine's message), 0 none
     std::vector<std::pair<float, float>> path;   // the route being followed, cells
     d2d::rules::NpcBrain brain;       // a town NPC's AI commands (town_npcs.hpp)
+    int cast_light = 0;               // the radius it's lit to while it casts, 0 none (Fight::cast_light)
+    std::uint8_t cast_lights = 0;     // how many it has had: a monster's outlasts its mode, and each new one grows from 1
     int shot_at = -1;                 // a town NPC's A1 target (a monster id) till its action frame shoots: Flavie's arrow
 };
 
@@ -117,6 +132,7 @@ struct UnitState {
 // mover's own stamp first (FUN_00649970). So a player (0x1c09) walks
 // through its merc; monsters (0x3c01) don't. Own bits (0x80 player, 0x100
 // monster) are in no walker's mask, so aren't kept.
+// 0x64ec10, 0x64ee70, 0x64eed0, 0x64efa0: a stamp lifted, moved, tested as it moves, by pattern.
 struct Crowd {
     std::vector<const UnitState*> units;
     // Marks that count while their flag is on: a monster's leap landing (Monster::landing_mark while
@@ -191,6 +207,7 @@ struct Monster {
         return cut;
     }
     std::string_view fx_mode = "NU";         // its mode as of the last boss_events (a scarab's GH / DT comes once)
+    int mode_starts = 0, clouds_made = 0;    // modes asked for but GH and DD (hook 0 runs at each), and those poisonhit has answered
     std::vector<std::uint32_t> scarab_due;    // when a scarab's bolts are due, one a GH / DT (game.exe queues each event 7)
     int mana_lo = 0, mana_hi = 0;
     d2d::rules::Boss boss = d2d::rules::Boss::none;   // champion, unique, superunique, minion
@@ -226,6 +243,8 @@ struct Monster {
     bool first_sight = false, taunt_sound = false;   // AI flag 0x10: its first-sight taunt (unit event 0x10) is sent
     bool help_sound = false;                  // a caged prisoner's cry (RescueQuest::kHelpMe)
     int skill_sound = -1;                     // the skill it just started (its start sounds, FUN_004c6140: Fight::monster_sounds), -1 none
+    struct Landed { int skill = -1, to_x = 0, to_y = 0; float from_x = 0, from_y = 0; };
+    Landed landed;                            // the skill whose do just ran, for what only a client shows of it (monster_shows.hpp)
     // In a game target list (+0xd0 not 0xb): an evil monster's search takes a
     // good one only from list 8. A prisoner (FUN_00588600's) is in none till its
     // think finds its door broken (FUN_005ee3c0 -> FUN_005b1990(8)).
@@ -282,6 +301,7 @@ struct Monster {
     // the player (Hero::id) it rises for; -1 none.
     int reanimate_row = -1, reanimate_for = -1;
     std::uint32_t corpse_hide_at = 0;         // a used corpse drawn till then (a recycler delay's explosion: client do 51); 0 at once
+    bool undrawn = false;                     // not drawn, used or not (+0xc8 bit 0x40000): Mephisto's body after client hit 34, Nihlathak's (nihlithak1 is what's seen)
     // Unit flags a skill's young carry (+0xc4): 0x4000000 no experience for
     // its kill (FUN_005a4ef0 skips FUN_0057e990), 0x20000 no drop
     // (FUN_005a6830 returns at once).
@@ -307,6 +327,8 @@ struct Monster {
     std::uint8_t looks = 0;                      // its thinks' states: 0x5a "blue" (bit 1), 0x5b "red" (bit 2)
     d2d::rules::OneShots one_shots;              // its one-shot overlays: its thinks' (FUN_00621e40), its casts'
     std::uint32_t aura_next = 0;
+    int given_to_hit = 0;                      // a revived pet's from a state on it (Enchant): item_tohit_percent, and the fire its blows add
+    std::pair<int, int> given_fire{};
     int aura_dmg = 0, aura_th = 0, aura_rate = 0;   // a boss's aura over it: damagepercent, item_tohit_percent, attackrate (Fanaticism)
     // Skills' states on it (their auratargetstate): one curse state at a time
     // (Amplify Damage .. Lower Resist, Confuse, Attract, Battle Cry, Taunt,
@@ -612,7 +634,10 @@ struct Foe {
     // hit: 0x56ba73, 0x5ad8c6).
     using Blow = d2d::rules::StruckBlow;
     std::vector<Blow> blows;
-    void struck_by(int blow_class) { hit_class = blow_class; if (!blows.empty()) blows.back().hit_class = blow_class; }
+    void struck_by(int blow_class, bool monster_crit = false) {
+        if (monster_crit && !d2d::rules::crit_mark(blow_class)) flashed = d2d::rules::kDoubleDamage;
+        hit_class = blow_class; if (!blows.empty()) blows.back().hit_class = blow_class;
+    }
     bool running = false;                     // the player in RN: always hit by a swing, block a third
     bool neutral = true;                      // in mode 1 (NU): not walking, swinging, casting or struck (BaalTaunt's still)
     [[nodiscard]] d2d::rules::Motion motion() const { return running ? d2d::rules::Motion::running : moving ? d2d::rules::Motion::walking : d2d::rules::Motion::standing; }
@@ -623,6 +648,7 @@ struct Foe {
     struct Cast { int skill = -1, level = 0, pick = -1; };   // pick: a monster's random curse's (rules::monster_curse_stats), else -1
     Cast cursed;                              // a curse cast on it this frame (a Cursed boss's Amplify Damage, the Summoner's Weaken)
     Cast marked;                              // a missile's hit 19 state put on it this frame (the finger mage's spider)
+    int goo_frames = 0;                       // held in a spider's goo this frame, for so many (hit 16)
     int flashed = -1;                         // a one-shot overlay put on it this frame (an Overlay.txt row: Cry Help's srvoverlay)
     std::vector<std::string_view> states;     // the states on it a think reads (its curse's, its mark's: auratargetstate names)
     bool pet = false;                         // the merc, a summon: in the player's list
@@ -699,6 +725,8 @@ struct Missile {
     int caster = 0;                           // a friendly one's player (Fight::Hero::id), whose credit, leech and skills it carries
     int skill_share = 0;                      // a MissileSkill row's weapon share: its firing skill's SrcDam (FUN_0064a280, FUN_0064b860)
     bool by_merc = false;                     // a merc's skill: its weapon damage, attack rating and level, no synergies
+    int goo_frames = 0;                       // a laying spider's (hits 15 and 16): the frames its goo holds who steps in
+    int hand = -1;                            // thrown with a weapon in each hand: from the right (0) or the left (1), whose stats alone it carries
     int striker = -1;                         // a summon's (a Shadow's): its Monster::id, whom its hits are struck by
     int pet = -1;                             // a pet's shot (its Monster::id): a player it strikes is struck by the pet
     bool visual_only = false;                          // only a sight (a death blast's guts): hits nothing
@@ -730,6 +758,11 @@ struct Missile {
     // row's own is replaced (-1: its row's or skill's), the last frame a
     // spawner or burner ran.
     int target = -1, hops = 0, ed_pct = 0, ar_pct = 0, fixed = -1, frame = -1;
+    // A guided one with no unit named (its +0x28): on its way to the point, passing every unit by, then with its second
+    // life, after the unit it found there or on past it.
+    enum class Guide : std::uint8_t { kNone, kToPoint, kFound, kOnward };
+    Guide guide = Guide::kNone;
+    int hunted = -1;                          // the hostile player a guided one was sent at (Fight::Hero::id), as `target`
     int influence = 0;                        // Blessed Hammer's: the caster's Concentration share of its damage, % (FUN_006461d0)
     int target_id = -1;                       // its target's Foe::id: the foes are rebuilt each frame, pets come and go
     int anim_rate = 0;                        // its animation in 256ths of a frame a tick (unit +0x4c, FUN_00621780), 0 its row's AnimSpeed
@@ -748,6 +781,7 @@ struct Missile {
     int subtile_x = 0, subtile_y = 0;         // a Bone Wall maker's (do 13) subtile as it last laid or started; `hops` its pieces left, `target_id` the first piece
     std::array<int, 2> clt_count{};           // client do 26's frames to its next CltSubMissile1 / 2 (missile data +0x28 / +0x2c); a rock's [0], its hit 33's count
     int way_x = 0, way_y = 0;                 // client do 27's way in subtiles (data +0x28 / +0x2c): its target is its spot plus it
+    std::uint32_t way_seed = 0;               // do 35's (data +0x28; its way is +0x2c / +0x2e)
     int pierce = 0;                           // the player's: pierce charges left (stat 0x148: FUN_0059f940 sets, FUN_005ada80 spends)
     int last_hit = -1;                        // the monster it last struck (missile data +0x1c, FUN_0064a400), -1 none
     bool flight_over = false;                 // its flight ended (missile_fly false): its hit with no unit goes off

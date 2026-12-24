@@ -94,7 +94,7 @@ the +0x1a byte by one that FNINIT before each call does not clear.
 ### Environment accessors
 
 `FUN_0061aa60(game)` returns the environment record at game `+4` and asserts
-on a null game. Two small wrappers consume it:
+on a null game. Three small wrappers consume it:
 
 - `FUN_0061c0b0(game, &r, &g, &b)` copies ambient RGB from environment
   `+0x18..+0x1a`. With no environment record it leaves all three destinations
@@ -103,6 +103,15 @@ on a null game. Two small wrappers consume it:
 - `FUN_0061c0e0(game)` returns environment `+0xc`, the current intensity, or 0
   with no environment record. `FUN_004ddef0` fills each ambient-only table
   entry with this intensity and the three bytes above.
+- `FUN_0061c100(game, &out)` (`env_phase_type`) answers environment `+4`, the
+  phase's type, and writes the quotient of the signed time at `+8` by the
+  signed scale at `+0x28` into `out`: a zero scale stores 0, and a quotient
+  that leaves the signed dword range takes the divide error at `0x61c135`
+  before any store. With no environment record it stores 0 into `out` when
+  `out` is not null and answers 0. `FUN_004bc5e0` reads the answer to pick an
+  object's mode (objects.md "Time of day (EnvEffect)") and passes a null `out`;
+  `FUN_004646c0` compares it with a cached dword before it walks the two object
+  hash lists. `tools/emu/env_phase_type.py` verifies it against game.exe.
 
 The combined 63-case original-code check described in drlg.md "Room lifecycle
 and LvlPrest accessors" covered both wrappers, including game forwarding,
@@ -544,3 +553,17 @@ The oracle requires the 1.14d executable hash and catches four planted model
 mutations. It needs no MPQs. d2d's cache (`frame_light`'s `shades`) follows the build-once,
 rebuild-on-radius rule above; it starts from a zeroed square, so the stale-scratch
 case isn't reproduced, and no d2d-vs-oracle diff runs.
+
+## Plumbing d2d does its own way
+
+Nothing to port: `replaced.tsv` has a row for each.
+
+| Functions | What | In d2d |
+|---|---|---|
+| `FUN_004609a0`, `FUN_00474390` | a unit light's red, green and blue from stat 0x5a or a state's row; only the 3D drivers read them | draws as the DirectDraw driver does: light is one intensity, no colour |
+| `FUN_00473c80` | one float read | its rain amount is Rain's own field (rules::Rain) |
+| `FUN_00474790`, `FUN_00475930`, `FUN_00475b40` | the start room's light; a kept light's shade made again when a room by it comes up; the table 0x10000 / n | its lights are worked out each frame from what stands there (frame_light, apps/d2d/session/view.cpp): no light records to keep or move between rooms |
+| `FUN_004dbd30` | how many of a unit's layers have a cel, for the shadow draw to go on; the lowest bottom it also works out is not used by either caller in the dump | shadow_composite takes each layer from its own bottom row (apps/d2d/render/world_view.cpp) |
+| `FUN_004dcf10`, `FUN_004dcf30`, `FUN_004dddf0` | the view's Wall2 grid zeroed / freed, and a bare return | its view has no kept grid to free (draw lists are built each frame, apps/d2d/render/world_view.cpp) |
+| `FUN_0061c040` | the server's frame of the day; 1 when the phase changed or the angle moved over 16 degrees, so 0x53 is sent | its host sends the Day with each View (components/game/replication.cpp): no change flag |
+| `FUN_0061c330` | reads of the environment record: colour bytes; phase and time / scale; the three words 0x53 carries | struct Day (components/rules/world/light.hpp) holds the phase, time and light as members |

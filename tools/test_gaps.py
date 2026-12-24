@@ -144,6 +144,13 @@ machine.call(0x4010c0)
         self.assertFalse(gaps.replaced_by_d2d(0x409ac0, "cited", replaced))
         self.assertFalse(gaps.replaced_by_d2d(0x409ab0, "cited", set()))        # a tree from before replaced.tsv
 
+    def test_off_limits_leaves_out_only_what_d2d_doesnt_port(self):
+        listed = {0x47fa20}
+        self.assertTrue(gaps.off_limits_for_now(0x47fa20, "oracle", listed))
+        self.assertFalse(gaps.off_limits_for_now(0x47fa20, "ported", listed))
+        self.assertFalse(gaps.off_limits_for_now(0x47fa30, "oracle", listed))
+        self.assertFalse(gaps.off_limits_for_now(0x47fa20, "oracle", set()))    # a tree from before out-of-scope.tsv
+
     def test_tables_skip_headers_and_stop_at_a_heading(self):
         lines = ["# Title", "| What | Where |", "|---|---|", "| a | FUN_00401000 |", "",
                  "## Traced", "| What |", "|---|", "| b |"]

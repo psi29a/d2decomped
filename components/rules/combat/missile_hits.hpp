@@ -16,6 +16,17 @@ struct Rng;
 // A spot or an offset in subtiles, {x, y}.
 using SubtileOffsets = std::vector<std::pair<int, int>>;
 
+// Do 8 (MonBlizzard's centre): a shard each `every` frames, under `radius` subtiles off it.
+struct MonsterShards { int every = 3, radius = 0; };
+MonsterShards monster_shards(int level, int param1, int param2, int param3);
+
+// Do 11 (the Finger Mages' bolt): each `every` frames, `step` subtiles an axis toward a target no more than Param2 off.
+struct Homing { int every = 5, step = 1; };
+Homing homing(int param1, int param3);
+
+// Do 35 (Royal Strike's chaos ice): its way turned a quarter's tangent to one side by the seed.
+std::pair<int, int> swerved_way(std::pair<int, int> way, Rng& seed);
+
 // Hit 1 (impfireball, vampirefireball, the arrows' blasts): the area's radius in subtiles,
 // sHitPar1 when over 0, else the missile's skill's calc1 at least 1; none with no skill.
 std::optional<int> area_hit_radius(int hit_par1, bool has_skill, int calc1);

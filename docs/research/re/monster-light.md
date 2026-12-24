@@ -24,8 +24,15 @@ and the second is bounds-checked below 0x25 (fatal 0x65). Unit flag 0x200000
 puts a unit in the client's own hash table (units.md), so the special case
 applies to the units the server sent.
 
-lighting.md lists this call site among `FUN_00474160`'s type-0 light callers,
-next to the player's. d2d's light radius comes from the monster's stats and
-its gear (`components/game/fight/`), and the port's boxes do not carry the
-Den's special case; the trace did not settle a difference in play, since a
-Den monster's MonStats2 radius already covers the ordinary path.
+lighting.md lists this call site among `FUN_00474160`'s type-0 light callers
+(`XOR EDX,EDX` at 0x4ae2ea), next to the player's, so walls shade it at light quality 2 and up (lighting.md). The guards ask for a monster unit
+and nothing of its side: a merc, a summon and a revived monster are lit as well. d2d: `rules::monster_light` (components/rules/world/light.cpp),
+the Den's 3 included. `FUN_004ad020` runs after it and, for a champion, a unique or
+a superunique (monster data `+0x16` & 8), its fixed mod 3 (`FUN_004acc70`) puts a
+light of 7 in its place: the row's colour, or a champion's from three draws. The gear light
+(`FUN_0063ebd0`: the most lightradius of its pieces' items) is `gear_light` (apps/d2d/session/view.cpp): of the stock
+rows, the Fallen's torch (6) and two slingers' potions (1).
+
+A started skill's cltmissile lights its caster too (`FUN_004c5680`, from 1 up to the row's Light) till its do
+(`FUN_004c6680`): `Fight::cast_light`. A player's next command puts it out too (`FUN_00461250`, 0x461260); a monster unit's
+(`FUN_004aff60`) doesn't, so one cut short stays lit through its plain actions till its next skill's do or lit start.

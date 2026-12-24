@@ -66,6 +66,7 @@ Cleanup excludes the return address. Sizes and cleanup are in bytes.
 | `FUN_0044c930` | `select_70ef0c_entry.py` | 19 | 0 | call `00460550` | Publish ECX and its indexed dword from 0x70ef0c. |
 | `FUN_0044ce40` | `set_dword_7a04fc.py` | 7 | 0 | call `004c6680` | Store ECX at 0x7a04fc. |
 | `FUN_0044ce50` | `read_dword_7a04fc.py` | 6 | 0 | call `004d9fc0` | Return the dword at 0x7a04fc. |
+| `FUN_0044ce60` | `read_dword_7a04a4.py` | 6 | 0 | calls `00477980`, `004804e0` | Return the dword at 0x7a04a4, the ping the debug overlay prints. |
 | `FUN_0044ce70` | `read_dword_7a04d0.py` | 6 | 0 | call `00477dd0` | Return the dword at 0x7a04d0. |
 | `FUN_0044d510` | `set_dword_7a062c.py` | 11 | 0 | call `00482ef0` | Store 1 at 0x7a062c. |
 | `FUN_0044d530` | `set_dword_7a0628.py` | 7 | 0 | call `00482ef0` | Store ECX at 0x7a0628. |
@@ -116,6 +117,7 @@ Cleanup excludes the return address. Sizes and cleanup are in bytes.
 | `FUN_004c1e30` | `clear_words_7c78a8.py` | 15 | 0 | call `00461010` | Clear words at 0x7c78a8 and 0x7c78ac. |
 | `FUN_004dcf10` | `clear_sparse_eab0.py` | 24 | 0 | call `00476b10` | Clear four dwords relative to ECX and return zero. |
 | `FUN_004df870` | `read_dword_7c8c78.py` | 6 | 0 | call `00482c20` | Return the dword at 0x7c8c78. |
+| `FUN_004df880` | `sound_enabled_get.py` | 6 | 0 | call `004ca92d` | Same six bytes as `FUN_004df870`: the sound-enabled flag `unit_sound_category_playing` tests first. |
 | `FUN_004e6c50` | `bound_index_a80.py` | 24 | 0 | call `0054e600` | Return index if nonnegative and below count at +0xa80 else minus one. |
 | `FUN_004efc20` | `row_23c_field_332.py` | 43 | 0 | call `004f2b20` | Check signed index and read offset 332 at stride 572 or return zero. |
 | `FUN_004f4110` | `row_23c_field_348.py` | 43 | 0 | call `004f4a30` | Check signed index and read offset 348 at stride 572 or return zero. |
@@ -162,3 +164,12 @@ Cleanup excludes the return address. Sizes and cleanup are in bytes.
 | `FUN_00659e30` | `bounded_row_96c7b4.py` | 40 | 4 | call `00663310` | Return base plus twelve times signed in-range argument else zero. |
 | `FUN_00661230` | `copy_second_byte_08.py` | 16 | 8 | call `0049f410` | Copy low byte of second argument to first plus eight. |
 | `FUN_0066ba70` | `select_mask_48.py` | 31 | 0 | call `0061aa40` | Selector one returns one, two returns mask 0x80000 from +40, others return zero. |
+
+## Plumbing d2d does its own way
+
+Nothing to port: `replaced.tsv` has a row for each.
+
+| Functions | What | In d2d |
+|---|---|---|
+| `FUN_0044daa0`, `FUN_0044dac0`, `FUN_0044dad0` | Shift and stand still held, a click that was spent on a unit, the frame's time, the last click's time and one word: each stored or read alone | its UI state is plain members of ClientSession and the panels' state structs (session.hpp), read and set in place |
+| `FUN_004dc0a0` | the held fade let go | its UI state is plain members of ClientSession and the panels' state structs (session.hpp), read and set in place |

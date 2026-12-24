@@ -68,6 +68,7 @@ struct Day {
         if (time >= 360 * kDayScale) time = 0;
         const auto& starts = !eclipse ? kDay : act == 3 ? kAct4Eclipse : kEclipse;
         const int next = (phase + 1) % 6;
+        // 0x61bdf0
         if (starts[std::size_t(next)].start * kDayScale < time) { phase = next; time = (eclipse ? kEclipse : kDay)[std::size_t(next)].start * kDayScale; }
         if (eclipse) dim();
         environment = act == 3 ? light_toward(environment, act4_light(level_id)) : intensity();
@@ -143,6 +144,14 @@ struct LightQuality {
 // A light's radius in eighths at quality 0: another player's (type 0, not the player's own unit) over 15 is 16,
 // a type 1 one (monsters', missiles') 8, a type 3 one 0 (not stamped).
 [[nodiscard]] int light_radius8(int quality, int type, bool own, int radius8);
+
+struct Rng;
+
+// A monster's light radius, subtiles. `unique`: a champion, a unique or a superunique, not a minion.
+[[nodiscard]] int monster_light(int row_light, bool unique, bool evil_in_open_den);
+
+// The radius a flickering missile's light heads for next (Missiles.txt Light and Flicker), from the one it has.
+[[nodiscard]] int flicker_to(int radius, int heading, int light, int flicker, Rng& seed);
 
 // One near room, in act tiles, and the light its subtiles take.
 struct BorderRoom { int x = 0, y = 0, width = 0, height = 0, light = 0; };

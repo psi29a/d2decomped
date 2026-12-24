@@ -68,6 +68,7 @@ auto World::read_skill_item(int skill, std::uint32_t now_ms) -> void {
             if (d2d::rules::tome_skill(tables, item) != skill) return false;
             const auto* info = d2d::rules::info_of(tables, item);
             const bool book = info && d2d::rules::type_is(tables, info->type, "book");
+            // 0x5bf3e9: the first book with a charge, or scroll, of the skill.
             return !book || item.quantity > 0;
         };
         const auto found = std::ranges::find_if(items, feeds);

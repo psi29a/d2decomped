@@ -77,6 +77,17 @@ void take_fire_blast(std::int64_t& life, std::int64_t max_life, int damage, int 
     }
 }
 
+// The Storm shrine's loss (FUN_00582da0, 0x582ea2..0x582ed1) on a unit's life (stat 6, 256ths): `pct` % of its
+// whole points, stat 6 >> 8, the fraction of a point kept.
+void storm_life(std::int64_t& life, int pct) { life -= (life >> 8) * pct / 100 << 8; }
+
+// The same on a monster (the merc is one), on its life in 256ths: hit_points is the ceiling of it.
+void storm_life(Monster& unit, int pct) {
+    std::int64_t life = unit.life_fine();
+    storm_life(life, pct);
+    unit.set_life_fine(int(life));
+}
+
 // Operating a shrine (FUN_00583c70: its Shrines.txt effect) or a chest
 // (FUN_00585f60 / FUN_00585b90: it opens, its act's chest treasure class
 // drops at the area level).
@@ -146,7 +157,7 @@ auto World::operate(int npc_index, std::uint32_t now_ms, int force ) -> void {  
             return std::pair{ opened, drops.size() };
         };
         auto to_mode = [&](int mode) {               // FUN_00624690 and its footprint (FUN_00623830); its sound is the client's (ClientSession::object_sounds)
-            set_footprint(*level, object, object.collision >> mode & 1);
+            set_footprint(*level, object, object.collision >> mode & 1);   // 0x6219c0
         };
         // Wirt's body (FUN_00583e70) drops the leg once and starts event 7.
         if (object.operate_fn == d2d::rules::operate_fn::kWirtBody) {
@@ -185,12 +196,14 @@ auto World::operate(int npc_index, std::uint32_t now_ms, int force ) -> void {  
         if (object.operate_fn == d2d::rules::operate_fn::kWell) {               // a well (FUN_005858a0): 2 x Parm2 drinks (InitFn 16), NU -> OP -> ON
             auto& well = doors.try_emplace({ level, npc_index }, Door{ 0, 0 }).first->second;
             auto& stat_values = actor->character.stats.values;
+            // 0x552aa0, 0x552ab0: a well's drinks (Parm2 x 2) and its last mode, 2.
             if (well.mode >= 2) return;
             const bool drank = d2d::rules::well_drink(stat_values[kLife], stat_values[kMaxLife], stat_values[kMana], stat_values[kMaxMana],
                                                       stat_values[kStamina], stat_values[kMaxStamina]);
             if (!fight.cure(now_ms, true) && !drank) return;   // a cure counts as a drink too
             well = { well.mode + 1, now_ms };
             to_mode(well.mode);
+            object_events.push_back({ level, npc_index, now_ms + std::uint32_t(object.parm[0] + 1) * kTickMs });
             d2d::log::info("well {}: mode {}", npc_index, kObjectModes[std::size_t(well.mode)]);
             return;
         }
@@ -320,6 +333,7 @@ auto World::operate(int npc_index, std::uint32_t now_ms, int force ) -> void {  
             if (!use.used) return;
             operated.try_emplace({ level, npc_index }, now_ms);
             to_mode(1);
+            fight.start_show("taintedsuncontrol", object.x, object.y, now_ms);     // S->C 0x89 event 6 (0x46b1e0)
             // The others: in the altar's room (FUN_0059a680) or the party
             // (0x59a040; local co-op is one party) in Act 2, their share and
             // voice; an amulet each who wants one (LAB_0059a770).
@@ -518,6 +532,7 @@ auto World::operate(int npc_index, std::uint32_t now_ms, int force ) -> void {  
             if (operated.contains({ level, npc_index }) || hosted_quests) return;
             if (!carries("hst")) { d2d::log::info("I can't use this yet."); return; }
             operated[{ level, npc_index }] = now_ms;
+            actor->orifice = { level, npc_index };
             to_mode(1);
             actor->events.push_back(ev::ServiceResult{ npc_index, 0 });
             return;
@@ -544,6 +559,8 @@ auto World::operate(int npc_index, std::uint32_t now_ms, int force ) -> void {  
             const auto other = std::ranges::find(there->npcs, object.object_id, &Npc::object_id);
             const float to_x = other == there->npcs.end() ? float(there->ds1.width()) / 2 : other->x, to_y = other == there->npcs.end() ? float(there->ds1.height()) / 2 : other->y;
             const auto [spot_x, spot_y] = there->nearest_free(to_x, to_y + 0.6f);
+            // FUN_0059baf0: the first time through, the other end opens as its room comes up (InitFn 29, FUN_0059ba40).
+            if (other != there->npcs.end()) operated.try_emplace({ there, int(other - there->npcs.begin()) }, now_ms);
             arrive(there, spot_x, spot_y, "the Sanctuary's portal");
             return;
         }
@@ -612,14 +629,13 @@ auto World::operate(int npc_index, std::uint32_t now_ms, int force ) -> void {  
                 for (const auto& [room_level, room] : near_rooms(*game_data, *level, object.x, object.y))
                     if (room_level == level) rooms.push_back(room);
             const auto about = [&](float x, float y) { return std::ranges::contains(rooms, room_of(*level, x, y)); };
-            const auto storm = [&](auto life) { return life - life * shrine.arg0 / 100; };
             for (const auto& player : players) {
-                if (auto& life = player->character.stats.values[kLife]; life > 0 && about(player->player.x, player->player.y)) life -= (life >> 8) * shrine.arg0 / 100 << 8;
-                if (player->merc && player->merc->hit_points > 0 && about(player->merc->unit.x, player->merc->unit.y)) player->merc->hit_points = storm(player->merc->hit_points);
+                if (auto& life = player->character.stats.values[kLife]; life > 0 && about(player->player.x, player->player.y)) storm_life(life, shrine.arg0);
+                if (player->merc && player->merc->hit_points > 0 && about(player->merc->unit.x, player->merc->unit.y)) storm_life(*player->merc, shrine.arg0);
             }
             if (fight.mon_level == level)
                 for (auto& monster : fight.monsters)
-                    if (monster.alive() && about(monster.unit.x, monster.unit.y)) monster.hit_points = storm(monster.hit_points);
+                    if (monster.alive() && about(monster.unit.x, monster.unit.y)) storm_life(monster, shrine.arg0);
         }
         // Exploding / Poison: Arg0 .. Arg1 - 1 exploding (opm) / choking gas
         // (gpm) potions at the player's feet (FUN_005830e0 / FUN_00583410), the
@@ -752,6 +768,15 @@ auto World::reduced_prices() const -> int {
         return int(sum[d2d::d2s::kReducedPrices]);
     }
 
+// The panel let go of (FUN_005854d0, FUN_00585550): the orifice back in mode 0.
+auto World::release_orifice(Player& player) -> void {
+        const auto [where, index] = std::exchange(player.orifice, { nullptr, -1 });
+        if (!where || index < 0 || std::size_t(index) >= where->npcs.size() || operated.erase({ where, index }) == 0) return;
+        const auto& object = where->npcs[std::size_t(index)];
+        set_footprint(*where, object, object.collision & 1);
+        if (where == level && std::size_t(index) < npc_states.size()) npc_states[std::size_t(index)].mode = {};
+    }
+
 // C->S 0x44 (FUN_005852e0): action 2, the panel cancelled: S->C 0x58 kind 1, the orifice back to mode 0, the
 // player free. Action 3 with the item a staff ('hst '): kind 5, mode 1 then 2 (ON) and FUN_0059dd80: the staff
 // and its parts gone, the Horadric Staff done, the way down to Duriel after its timer; another item: kind 4.
@@ -761,9 +786,8 @@ auto World::object_item(const cmd::ObjectItem& given, std::uint32_t now_ms) -> v
         const auto used = operated.find({ level, given.npc });
         if (object.operate_fn != d2d::rules::operate_fn::kOrifice || used == operated.end() || tombs.staff_placed || tombs.lair_open) return;
         if (!given.place) {
-            operated.erase(used);
-            set_footprint(*level, object, object.collision & 1);
-            if (std::size_t(given.npc) < npc_states.size()) npc_states[std::size_t(given.npc)].mode = {};
+            actor->orifice = { level, given.npc };
+            release_orifice(*actor);
             actor->events.push_back(ev::ServiceResult{ given.npc, 1 });
             return;
         }
@@ -772,6 +796,7 @@ auto World::object_item(const cmd::ObjectItem& given, std::uint32_t now_ms) -> v
             return;
         }
         actor->events.push_back(ev::ServiceResult{ given.npc, 5 });
+        actor->orifice = { nullptr, -1 };
         actor->held.reset();
         for (const char* code : { "hst", "vip", "msf" })
             if (const auto part = std::ranges::find(actor->character.items, std::string(code), &d2d::d2s::Item::code); part != actor->character.items.end()) actor->character.items.erase(part);
@@ -1241,9 +1266,13 @@ auto World::trap_think(const Trap& due) -> void {
         };
         const auto ring = std::make_shared<std::vector<int>>();
         if (trap == 3) {                               // PrimePoisonNova: 8 at Param1 << 6, 8 between at Param2 << 6
+            const auto named = game_data->skills.by_name.find("PrimePoisonNova");
+            const auto* nova = named == game_data->skills.by_name.end() ? nullptr : game_data->skills.get(named->second);
+            const int loops = nova ? missile_info.loop_frames(d2d::rules::eval_calc(game_data->skills, nova->calc[0], {}, nova->id, lvl)) : 0;   // flag 8, calc1
             for (std::size_t k = 0; k < d2d::rules::kPoisonNova.size(); ++k) {
                 const auto [offset_x, offset_y] = d2d::rules::kPoisonNova[k];
                 shoot(float(offset_x), float(offset_y), float(k % 2 ? missile_info.param2 : missile_info.param1) / 4, ring);   // << 6 of a Vel's << 8
+                fight.missiles.back().dies += std::uint32_t(loops) * 40;
             }
         } else if (trap == 4) {                        // Trap Nova (do 22): the nova's 64
             for (int k = 0; k < 64; ++k) {
