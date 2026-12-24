@@ -529,12 +529,7 @@ auto Fight::suicide_blast(Monster& monster, std::span<Foe> foes, std::uint32_t n
             const int scale = d2d::rules::monster_crit(monster.stats.crit, monster.seed) ? 2 : 1;   // FUN_005ad730
             foe.take(d2d::rules::blast_damage(foe.fighter, (pts << 8) * scale, elem_type, elem_fine * scale, chill, monster.stats.prime_evil), monster.id);
         }
-        const char* const look = element == 1 ? "suicidefireexplode" : element >= 2 ? "suicideiceexplode" : "suicidecorpseexplode";
-        if (const auto found = game_data->missiles.find(look); found != game_data->missiles.end()) {
-            Missile x{ &found->second, monster.unit.x, monster.unit.y, 0, 0, 0, now_ms, now_ms + std::uint32_t(std::max(found->second.range, 1)) * 40, {} };
-            x.visual_only = true;
-            pending.push_back(std::move(x));
-        }
+        death_look(element == 1 ? "suicidefireexplode" : element >= 2 ? "suicideiceexplode" : "suicidecorpseexplode", monster, now_ms);
         d2d::log::info("{} blows up ({} physical{})", monster.npc.name, pts, element == 1 ? " + fire" : element >= 2 ? " + cold" : "");
     }
 
@@ -553,7 +548,7 @@ auto Fight::blast_reaches(const Monster& monster, const Foe& foe, int radius) co
 
 // Fire Enchanted's death blast (uniques.hpp fire_blast): physical and
 // fire, each a 64th of the roll in 256ths, on everyone within
-// difficulty + 4 subtiles; the corpse's guts (monstercorpseexplode).
+// difficulty + 4 subtiles.
 auto Fight::fire_blast(Monster& monster, std::span<Foe> foes, std::uint32_t now_ms) -> void {
         const auto [low, high] = d2d::rules::fire_blast(monster.stats.hit_points, monster.difficulty);
         const int fine = (low + monster.seed(high - low)) << 6;   // FUN_005a2620: rand(high - low) on its seed (0x5a27d6), << 6 at 0x5a2819
@@ -562,7 +557,8 @@ auto Fight::fire_blast(Monster& monster, std::span<Foe> foes, std::uint32_t now_
             const int hurt = d2d::rules::monster_crit(monster.stats.crit, monster.seed) ? fine * 2 : fine;   // FUN_005ad730
             foe.take(d2d::rules::blast_damage(foe.fighter, hurt, 0, hurt, 0, monster.stats.prime_evil), monster.id);
         }
-        corpse_guts(monster, now_ms);
+        for (const char* const look : { "monstercorpseexplode", "fireexplosion" }) death_look(look, monster, now_ms, true);   // FUN_004ad1a0, with row 0x99a's sound
+        cues.cue_on(unit_key(kSoundOnMonster, monster.id), "necromancer_corpseexp_1", now_ms, monster.unit.x, monster.unit.y);
         d2d::log::info("{} explodes ({} fire, {} physical)", monster.npc.name, fine >> 8, fine >> 8);
     }
 
@@ -577,12 +573,17 @@ auto Fight::redeemed_look(const Monster& corpse, std::uint32_t now_ms) -> void {
         pending.push_back(std::move(soul));
     }
 
-auto Fight::corpse_guts(const Monster& monster, std::uint32_t now_ms) -> void {
-        const auto found = game_data->missiles.find("monstercorpseexplode");
+auto Fight::corpse_guts(const Monster& monster, std::uint32_t now_ms) -> void { death_look("monstercorpseexplode", monster, now_ms); }
+
+auto Fight::death_look(std::string_view missile, const Monster& monster, std::uint32_t now_ms, bool about) -> void {
+        const auto found = game_data->missiles.find(std::string(missile));
         if (found == game_data->missiles.end()) return;
-        Missile guts{ &found->second, monster.unit.x, monster.unit.y, 0, 0, 0, now_ms, now_ms + std::uint32_t(std::max(found->second.range, 1)) * 40, {} };
-        guts.visual_only = true;
-        pending.push_back(std::move(guts));
+        constexpr std::array<std::pair<int, int>, 5> kSpots{ { { 0, 0 }, { 1, 1 }, { 1, -1 }, { -1, 1 }, { -1, -1 } } };
+        for (const auto& [off_x, off_y] : std::span(kSpots).first(about ? kSpots.size() : 1)) {
+            Missile look{ &found->second, monster.unit.x + float(off_x) / 5, monster.unit.y + float(off_y) / 5, 0, 0, 0, now_ms, now_ms + std::uint32_t(std::max(found->second.range, 1)) * 40, {} };
+            look.visual_only = true;
+            pending.push_back(std::move(look));
+        }
     }
 
 // MonStats deathDmg at the death mode's start (FUN_005a6ff0 0x5a7053), by BaseId:

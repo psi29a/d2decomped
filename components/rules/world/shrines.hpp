@@ -212,9 +212,10 @@ bool well_drink(std::int64_t& life, std::int64_t max_life, std::int64_t& mana, s
 // primepoisoncloud), 4 trap-nova's Skill1 Trap Nova (a nova of trapnova);
 // 5 / 7 fires (FUN_00582380), 8 undead (FUN_005822f0).
 // The missiles a unique's mods fire (uniques.hpp): loaded with the rest.
-// A suicide minion's blast's look (FUN_005a3ef0: 426..428) too.
-inline constexpr std::array<const char*, 6> kBossMissile{ "lightunique", "coldunique", "monstercorpseexplode",
-                                                          "suicidecorpseexplode", "suicidefireexplode", "suicideiceexplode" };
+// The looks of a death (Fight::death_look) too.
+inline constexpr std::array<const char*, 8> kBossMissile{ "lightunique", "coldunique", "monstercorpseexplode",
+                                                          "suicidecorpseexplode", "suicidefireexplode", "suicideiceexplode",
+                                                          "fireexplosion", "pain worm appear" };
 inline constexpr std::array<const char*, 9> kTrapMissile{ "", "chainlightning", "trapfirebolt", "primepoisoncloud", "trapnova",
                                                           "", "trapfirebolt", "", "" };
 // The trap a chest's event 4 springs on level `level_id`.

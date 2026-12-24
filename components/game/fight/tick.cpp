@@ -744,6 +744,8 @@ auto Fight::world(bool in_moor, std::uint32_t now_ms, float elapsed, const Crowd
             for (auto& monster : monsters)
                 if (!monster.alive() && std::exchange(monster.impregnated, false)) {
                     const int skill_id = std::exchange(monster.impregnate_skill, -1);
+                    for (const char* const look : { "monstercorpseexplode", "pain worm appear" }) death_look(look, monster, now_ms);   // FUN_004adce0 as the state goes
+                    cues.cue_on(unit_key(kSoundOnMonster, monster.id), "necromancer_corpseexp_1", now_ms, monster.unit.x, monster.unit.y);
                     const int fallback_id = game_data->skills.by_name.contains("Impregnate") ? game_data->skills.by_name.at("Impregnate") : -1;
                     const auto* impregnate = game_data->skills.get(skill_id >= 0 ? skill_id : fallback_id);
                     int base_worm = -1;
@@ -1886,6 +1888,7 @@ auto Fight::monster_auras(std::vector<Foe>& foes, std::uint32_t now_ms) -> void 
 // subtiles (k 1..4, + for odd k), y 5, -10, 15, -20; the Exploding and
 // Poison Shrines' 6 potions (FUN_005830e0 / FUN_00583410, missiles 45 /
 // 48) toward (-6, 6), (-6, -6), (0, 6), (0, -6), (6, 6), (6, -6).
+// The client makes them all again for the eye (FUN_004bd0c0, FUN_004bd220, FUN_004bd360).
 
 // Each is the operator's (the maker's params +4, param_1[2]: FUN_0059fa30
 // takes only a player or monster there; +8, the shrine, is where it starts),

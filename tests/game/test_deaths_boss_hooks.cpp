@@ -35,6 +35,7 @@
 #include <uniques.hpp>
 #include <world.hpp>
 
+#include <algorithm>
 #include <array>
 #include <cassert>
 #include <cstddef>
@@ -159,6 +160,7 @@ void populate_identity_data(GameData& data) {
     add_missile(data, "suicidecorpseexplode");
     add_missile(data, "corpsepoisoncloud");
     add_missile(data, "monstercorpseexplode");
+    add_missile(data, "fireexplosion");
 }
 
 Monster make_monster_fixture(int type, int mode, int hit_points, int gone, int id = 1) {
@@ -401,7 +403,10 @@ void check_subpoint_and_gone_boss_blast() {
     fight.boss_events({}, kNowMs + 80);
     assert(fight.monsters[0].fx_at == kNowMs + 80 + 4 * 40);
     fight.boss_events({}, kNowMs + 80 + 4 * 40);
-    assert(fight.pending.size() == 1 && fight.pending[0].info->name == "monstercorpseexplode");
+    // The client's look (FUN_004ad1a0): five of each, on it and on its diagonals.
+    assert(fight.pending.size() == 10);
+    for (const char* const look : { "monstercorpseexplode", "fireexplosion" })
+        assert(std::ranges::count_if(fight.pending, [&](const auto& made) { return made.info->name == look && made.visual_only; }) == 5);
 }
 
 void check_oob_type_safety() {

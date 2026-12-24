@@ -452,11 +452,7 @@ auto Fight::golem_blast(Pet& pet, std::uint32_t now_ms) -> bool {
             blow.elemental = fire > 0;
             land(monster_index, blow, false, now_ms, golem.id);
         }
-        if (const auto found = game_data->missiles.find("monstercorpseexplode"); goboom && found != game_data->missiles.end()) {
-            Missile blast{ &found->second, golem.unit.x, golem.unit.y, 0, 0, 0, now_ms, now_ms + std::uint32_t(std::max(found->second.range, 1)) * 40, {} };
-            blast.visual_only = true;
-            pending.push_back(std::move(blast));
-        }
+        if (goboom) corpse_guts(golem, now_ms);
         d2d::log::info("{} blows up ({} physical, {} fire)", golem.npc.name, physical_fine >> 8, fire_fine >> 8);
         return true;
     }

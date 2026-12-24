@@ -882,6 +882,7 @@ struct Fight {
     void fire_blast(Monster& monster, std::span<Foe> foes, std::uint32_t now_ms);
     void death_damage(Monster& monster, std::span<Foe> foes, std::uint32_t now_ms);   // MonStats deathDmg, as its death starts
     void corpse_guts(const Monster& monster, std::uint32_t now_ms);                   // monstercorpseexplode on it, looks alone
+    void death_look(std::string_view missile, const Monster& monster, std::uint32_t now_ms, bool about = false);   // `about`: its four diagonals too
     void redeemed_look(const Monster& corpse, std::uint32_t now_ms);                  // the soul let go and its sound
     // Umod 33's (a suicide minion's) death blast: its A1 roll as physical
     // and its aip1's element, within its aip4 (fight/).
