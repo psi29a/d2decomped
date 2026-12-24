@@ -10,6 +10,7 @@
 #include "screen.hpp"
 #include "watchdog.hpp"
 
+#include <ai/units.hpp>
 #include <blend.hpp>
 #include <cof.hpp>
 #include <combat.hpp>
