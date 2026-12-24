@@ -96,11 +96,19 @@ def main():
 
         machine.hook(0x476a80, start_shake, 2)
         machine.hook(0x4b9a00, taunt, 3)
+        # Duriel's (FUN_004d7400) also lays its rocks and blasts: none made,
+        # and the missile's spot (0x64a280 / 0x64a210) is 0.
+        machine.hook(0x4cd540, lambda current: 0, 0)
+        machine.hook(0x64a280, lambda current: 0, 1)
+        machine.hook(0x64a210, lambda current: 0, 1)
         rows = []
-        for kind, address in ((0, 0x4d5310), (1, 0x4d6540)):
-            for frame in (0, 49, 50, 51, 89, 90, 91, 149, 150, 151, 249, 250, 251):
+        for kind, address in ((0, 0x4d5310), (1, 0x4d6540), (2, 0x4d7400)):
+            frames = (0, 49, 50, 51, 89, 90, 91, 149, 150, 151, 249, 250, 251)
+            if kind == 2:
+                frames = (0, 1, 74, 75, 76, 150, 399)
+            for frame in frames:
                 state.update(shake=(0, 0, 0, 0), taunt=0)
-                total = 350 if kind == 0 else 300
+                total = (350, 300, 400)[kind]  # andycontrol0, diablo's, durieldeathcontrol's Range
                 # Real getters: +0xe total, +0x10 remaining; 0x64a3b0
                 # subtracts them, while 0x64a380 reads remaining alone.
                 machine.w32(missile_data + 0xe, total | ((total - frame) << 16))
@@ -109,7 +117,7 @@ def main():
                     raise RuntimeError('control missile exceeded budget')
                 values = (kind, frame, *state['shake'], state['taunt'])
                 rows.append('    { ' + ', '.join(map(str, values)) + ' },')
-        print('// Stock game.exe 1.14d, FUN_004d5310/004d6540; tools/emu/shake.py --controls.')
+        print('// Stock game.exe 1.14d, FUN_004d5310/004d6540/004d7400; tools/emu/shake.py --controls.')
         print('// kind, elapsed frame, strength, ramp, hold, fade, taunt')
         print('\n'.join(rows))
         return
