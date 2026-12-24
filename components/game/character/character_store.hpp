@@ -60,7 +60,7 @@ struct CharacterStore {
             const auto bitems = d2d::d2s::parse_items(out, *tables);
             if (back.name != header.name || bst.get(d2d::d2s::kLevel) != stats.get(d2d::d2s::kLevel) || bitems.size() != items.size())
                 return "the written save didn't read back";
-            if (golem && header.expansion() && d2d::d2s::parse_golem(out, *tables).item.has_value() != golem->has_value()) return "the golem's item didn't read back";
+            if (golem && *golem && header.expansion() && !d2d::d2s::parse_golem(out, *tables).item) return "the golem's item didn't read back";
         } catch (const std::exception& error) {
             return std::string("write failed: ") + error.what();
         }

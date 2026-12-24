@@ -24,6 +24,9 @@
 #include <cstdlib>
 #include <exception>
 #include <filesystem>
+#include <fstream>
+#include <ios>
+#include <iterator>
 #include <optional>
 #include <span>
 #include <string_view>
@@ -109,6 +112,40 @@ int main() try {
     assert(written && !d2d::d2s::parse_golem(*written, *data->item_tables).item);
     assert(std::ranges::count(d2d::d2s::parse_items(*written, *data->item_tables), std::string_view("lsd"), &d2d::d2s::Item::code) == 1);
     std::puts("OK: a golem that can't stand gives its item back");
+
+    // A golem's item no one can read (another mod's, a damaged one) doesn't stop the rest from being saved: it stays as it
+    // was, till a new golem takes its place.
+    const fs::path dir = fs::temp_directory_path() / "d2d_test_golem_saved";
+    fs::remove_all(dir);
+    fs::create_directories(dir);
+    const CharacterStore store{ dir, &*data->item_tables };
+    const auto section = d2d::d2s::parse_golem(bytes, *data->item_tables);
+    assert(section.item);
+    bytes[section.begin + 3] = std::byte{ 'X' };
+    const auto unread = std::vector(bytes.begin() + std::ptrdiff_t(section.begin), bytes.end());
+    const auto on_disk = [&] {
+        std::ifstream file(store.path("Smith"), std::ios::binary);
+        const std::vector<char> raw{ std::istreambuf_iterator<char>(file), {} };
+        const auto view = std::as_bytes(std::span(raw));
+        return std::vector<std::byte>(view.begin(), view.end());
+    };
+    std::ofstream(store.path("Smith"), std::ios::binary).write(reinterpret_cast<const char*>(bytes.data()), std::streamsize(bytes.size()));
+    const std::vector<d2d::d2s::Item> none;
+    std::optional<d2d::d2s::Item> golem;
+    character.stats.values[d2d::d2s::kLevel] = 31;
+    const auto kept_error = store.save(character.header, character.stats, character.items, &none, &none, &golem);
+    std::printf("saved over an unread golem: \"%s\"\n", kept_error.c_str());
+    assert(kept_error.empty());
+    const auto kept_bytes = on_disk();
+    assert(d2d::d2s::parse_stats(kept_bytes, *data->item_tables).get(d2d::d2s::kLevel) == 31);
+    assert(std::ranges::equal(std::span(kept_bytes).last(unread.size()), unread));
+    golem = sword;
+    const auto new_error = store.save(character.header, character.stats, character.items, &none, &none, &golem);
+    assert(new_error.empty());
+    const auto replaced = d2d::d2s::parse_golem(on_disk(), *data->item_tables);
+    assert(replaced.item && replaced.item->code == "lsd");
+    fs::remove_all(dir);
+    std::puts("OK: an unread golem's item stops no save");
     return 0;
 } catch (const std::exception& error) {
     std::fprintf(stderr, "test_golem_saved: %s\n", error.what());

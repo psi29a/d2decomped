@@ -407,11 +407,14 @@ inline std::vector<std::byte> write_save(std::span<const std::byte> original, co
             } catch (const std::runtime_error&) {}
         }
         if (golem && header.expansion()) {
-            // One that doesn't parse was never made into a golem: it stays as it was.
+            // One whose item doesn't parse was never made into a golem: it stays as it was, till another golem stands.
             try {
-                if (const auto parsed_golem = parse_golem(original, item_tables); parsed_golem.has || parsed_golem.begin == original.size()) {
-                    bytes.insert(bytes.end(), original.begin() + std::ptrdiff_t(after), original.begin() + std::ptrdiff_t(parsed_golem.begin));
-                    after = parsed_golem.end;
+                const std::size_t begin = parse_merc(original, item_tables).end;
+                std::optional<GolemItem> parsed_golem;
+                try { parsed_golem = parse_golem(original, item_tables); } catch (const std::runtime_error&) {}
+                if (parsed_golem ? parsed_golem->has || begin == original.size() : golem->has_value()) {
+                    bytes.insert(bytes.end(), original.begin() + std::ptrdiff_t(after), original.begin() + std::ptrdiff_t(begin));
+                    after = parsed_golem ? parsed_golem->end : original.size();
                     golem_section();
                 }
             } catch (const std::runtime_error&) {}
