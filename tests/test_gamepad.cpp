@@ -330,6 +330,9 @@ int main() try {
     // name or a clash is reported and the default kept.
     {
         assert(clashes(Bindings{}).empty());
+        // Character select's last in a column steps down to the buttons; create's classes and tick boxes are two groups.
+        assert(!leaves_roster(0, 3, 1) && leaves_roster(2, 3, 1) && !leaves_roster(2, 3, -1) && leaves_roster(1, 3, 1) && leaves_roster(-1, 0, 1));
+        assert(create_step(false, false, true) && !create_step(false, true, true) && create_step(false, true, false) && !create_step(false, false, false) && create_step(true, false, false));
         assert(panel_free(Bindings{}, Button::Back) && !panel_free(Bindings{}, Button::South));   // View leaves a panel for the wheel
         Config config;
         config.bindings[Action::Inventory] = { Button::Back, Bindings::kNone };

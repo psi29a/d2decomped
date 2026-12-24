@@ -17,7 +17,13 @@
 namespace d2d::client {
 
 // The pad in hand and the prompts' size: 0 standard, 1 a handheld's, 2 a TV's. Set before the frame's draw.
-struct PadPrompts { pad::Family family = pad::Family::Xbox; int size = 0; bool twice = false; };
+struct PadPrompts {
+    pad::Family family = pad::Family::Xbox;
+    int size = 0;
+    bool twice = false;
+    bool menus = false;                                  // a pad plays the screens before the game
+    pad::Button confirm = pad::Button::South, back = pad::Button::East;   // there
+};
 inline PadPrompts g_pad_prompts;
 
 inline constexpr std::array<std::uint8_t, 3> kPromptGold{ 199, 179, 119 }, kPromptRed{ 255, 110, 96 },
@@ -46,6 +52,8 @@ void draw_enlarged(std::vector<std::uint8_t>& framebuffer, const std::array<int,
                    const std::function<void(std::vector<std::uint8_t>&)>& paint);
 // A bright two-pixel frame just inside the box, edged dark on both sides.
 void draw_frame(std::vector<std::uint8_t>& framebuffer, int left, int top, int width, int height, const std::array<std::uint8_t, 3>& tint);
+// A menu's button under a pad: brighter, in a frame.
+void draw_menu_light(std::vector<std::uint8_t>& framebuffer, const std::array<int, 4>& box);
 // The box's pixels at `kept` / 4 of their light.
 void darken_box(std::vector<std::uint8_t>& framebuffer, int left, int top, int width, int height, int kept = 1);
 

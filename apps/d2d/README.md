@@ -58,7 +58,7 @@ shoulders cast the skills put on them; in a panel they click and step.
 | Left trigger | Held: the second bank, whose skills show small above the first's. A short tap swaps weapons. With a panel open: the cursor to the other side | |
 | View (back) | The skill wheel: assign skills and actions | — |
 | Menu (start) | The panel list (Character, Inventory, Skill Tree, Automap, Quests, ...); in a panel, the game menu | Enter |
-| D-pad | Belt slots 1–4, with LT held for the mercenary; with a panel open the cursor hops from box to box: items, slots and the panel's buttons | Up, down, left, right |
+| D-pad | Belt slots 1–4, with LT held for the mercenary; with a panel open the cursor hops from box to box: items, slots and the panel's buttons | From button to button; the one it's on lights. In character select, down past the last character reaches Create, Convert and Delete |
 | Left stick click | Walk / run toggle; in a repair vendor's store: repair the item under the cursor, or hold it to repair everything. Both ask first, with the price | |
 
 Change it in game: Menu, Options, Configure Controls; opened with a pad it

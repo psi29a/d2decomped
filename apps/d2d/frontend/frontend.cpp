@@ -9,6 +9,9 @@
 #include "frontend/credits_rules.hpp"
 #include "frontend/edit_field.hpp"
 #include "frontend/title_rules.hpp"
+#include "input/gamepad_map.hpp"
+#include "input/pad_glyph.hpp"
+#include "panels/pad_prompt.hpp"
 #include "render/world_view.hpp"
 #include "scene.hpp"
 #include "ui.hpp"
@@ -99,6 +102,16 @@ static void draw_button_chrome(std::vector<std::uint8_t>& framebuffer, const d2d
                      ? std::max(button.height, int(button.chrome->frame(0, 0).height)) : button.height;
     draw_chrome(framebuffer, button.y, height, disabled,
                 [&] { blit_button_chrome(framebuffer, pal, *button.chrome, button.x, button.y, pressed); });
+}
+
+// A screen's Exit or OK on a pad: the button that does it, and its word. False with the mouse, whose button it draws.
+static bool draw_pad_button(std::vector<std::uint8_t>& framebuffer, const Scene& scene, const Button& button, pad::Button with, bool disabled) {
+    if (!g_pad_prompts.menus) return false;
+    const std::string words = pad::glyph(with) + " " + (button.label ? button.label : "");
+    const int size = std::max(g_pad_prompts.size, 1);
+    draw_prompt(framebuffer, scene, button.x + (button.width - prompt_width(scene, words, size)) / 2, button.y + (button.height - prompt_height(size)) / 2, words,
+                disabled ? std::array<std::uint8_t, 3>{ 96, 90, 76 } : kPromptGold, {}, size);
+    return true;
 }
 
 static void draw_logo(std::vector<std::uint8_t>& framebuffer, const Scene& scene, std::uint32_t elapsed_ms) {
@@ -330,8 +343,11 @@ void render_charselect(std::vector<std::uint8_t>& framebuffer,
     draw_tall(select_ui.convert_btn, !classic_pick);
     draw_tall(select_ui.delete_btn);
 
+    const bool asks = select_ui.confirm_delete || select_ui.confirm_convert || select_ui.pick_difficulty || !select_ui.popup.empty();
     for (const Button* button : {&select_ui.cancel_btn, &select_ui.ok_btn}) {
-        if (!button->chrome) continue;
+        if (g_pad_prompts.menus && asks) continue;           // the box has its own prompts
+        if (!button->chrome || draw_pad_button(framebuffer, scene, *button, button == &select_ui.ok_btn ? g_pad_prompts.confirm : g_pad_prompts.back,
+                                               button == &select_ui.ok_btn && !button->do_switch)) continue;
         // OK is disabled until a save is picked (do_switch is gated on that
         // each frame, before this draw).
         draw_button_chrome(framebuffer, pal, *button, button->hovered && button->pressed,
@@ -608,7 +624,6 @@ void render_charcreate(std::vector<std::uint8_t>& framebuffer,
             np_owned = u16_to_utf8(*found);
             if (!np_owned.empty()) nprompt = np_owned.c_str();
         }
-        constexpr int kNameTop = rec_top(519, 26);
         // FUN_00432ef0 moves the prompt (record 0xc9) six pixels up in
         // language 9. The name edit control stays at its original position.
         const int prompt_y = kNameTop - 14 - (scene.language == 9 ? 6 : 0);
@@ -656,6 +671,8 @@ void render_charcreate(std::vector<std::uint8_t>& framebuffer,
     for (const Button* button : {&create_ui.cancel_btn, &create_ui.ok_btn}) {
         const bool disabled = (button == &create_ui.ok_btn) && !create_ui.ok_live;
         if (!button->chrome || (button == &create_ui.ok_btn && !picked)) continue;
+        if (g_pad_prompts.menus && create_ui.ask != CreateAnswer::made) continue;
+        if (draw_pad_button(framebuffer, scene, *button, button == &create_ui.ok_btn ? pad::Button::Start : g_pad_prompts.back, disabled)) continue;
         draw_button_chrome(framebuffer, pal, *button, button->hovered && button->pressed, disabled);
         if (button->label)
             draw_button_label(framebuffer, scene, pal, *button, button->label, button->hovered && button->pressed);

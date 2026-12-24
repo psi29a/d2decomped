@@ -35,6 +35,7 @@
 #include "input/hw_cursor.hpp"
 #include "input/key_walk.hpp"
 #include "input/keyconfig.hpp"
+#include "input/pad_glyph.hpp"
 #include "input/pointer_events.hpp"
 #include "input/touch/input.hpp"
 #include "items/cursor.hpp"
@@ -764,6 +765,8 @@ int run_windowed(std::vector<std::uint8_t>& framebuffer,
     std::uint32_t pad_last_ms = std::uint32_t(SDL_GetTicks());
     int pad_focus_key = 0;
     bool roster_navigation = false;
+    int pad_menu_key = -1;                 // the menu a pad's cursor was last put on: its screen and box
+    bool pad_menu_snapped = false;         // and it sits on one of its buttons, which lights instead of the hand
     pad::HitShake hit_shake;
     bool pad_in_use = false, pad_was_field = false, pad_cursor_hidden = false;   // the pad was the last to act; its field mode
     TitleUI title = scene ? title_ui(*scene, g_coop_lobby) : TitleUI{};
@@ -1316,9 +1319,6 @@ int run_windowed(std::vector<std::uint8_t>& framebuffer,
             if (pad_focus && pad_focus->key != pad_focus_key) { mouse.x = pad_focus->x; mouse.y = pad_focus->y; session.pad_items.snapped = true; }
             pad_focus_key = pad_focus ? pad_focus->key : 0;
             if (screen != Screen::CharSelect || pad_actions.cursor_dx != 0 || pad_actions.cursor_dy != 0 || pad_actions.focus_step != 0) roster_navigation = false;
-            if (screen == Screen::CharSelect && !csu.confirm_delete && !csu.confirm_convert && !csu.pick_difficulty)
-                for (const auto key : pad_actions.keys)
-                    if (key == pad::Key::Up || key == pad::Key::Down || key == pad::Key::Left || key == pad::Key::Right) roster_navigation = true;
             pad_cursor_hidden = pad_field || roster_navigation || session.skillbar.picking == 3   // the wheel lights its own choice
                 || (pad_in_use && !session.pad_field() && screen == Screen::InGame && session.pad_items.snapped && session.pad_frames(mouse))   // and an item screen its box
                 || (session.touch_enabled && session.last_device == touch::LastDevice::Touch && !session.held);
@@ -1344,12 +1344,13 @@ int run_windowed(std::vector<std::uint8_t>& framebuffer,
             const auto menu_buttons = [&] {
                 std::vector<pad::Point> points;
                 const auto buttons = [&](std::initializer_list<const Button*> shown) {
-                    for (const Button* button : shown) points.push_back({ button->x + button->width / 2, button->y + button->height / 2 });
+                    for (const Button* button : shown) points.push_back(pad::middle({ button->x, button->y, button->width, button->height }));
                 };
                 if (screen == Screen::Title)                 for (const auto& button : title.buttons) buttons({ &button });
                 else if (screen == Screen::OtherMultiplayer) for (const auto& button : other_multiplayer.buttons) buttons({ &button });
                 else if (screen == Screen::TcpIp) {
-                    if (tcpip.box_open) buttons({ &tcpip.box_ok, &tcpip.box_cancel });
+                    if (!tcpip.popup.empty()) buttons({ &tcpip.popup_ok });
+                    else if (tcpip.box_open) buttons({ &tcpip.box_ok, &tcpip.box_cancel });
                     else buttons({ &tcpip.join, &tcpip.host, &tcpip.cancel });
                 } else if (screen == Screen::CharCreate) {
                     // Each figure's idle frame 0 box, its centre: where a click picks it (class_under, FUN_005003a0).
@@ -1365,24 +1366,79 @@ int run_windowed(std::vector<std::uint8_t>& framebuffer,
                         points.clear();
                         if (character.ask == CreateAnswer::warn_hardcore) buttons({ &character.ask_cancel, &character.ask_yes });
                         else buttons({ &character.ask_close });
-                    } else buttons({ &character.cancel_btn, &character.ok_btn });
+                    } else if (character.selected >= 0) {                     // Exit and OK are B and Start
+                        if (kUiToSaveClass[std::size_t(character.selected)] < 5) points.push_back(pad::middle(kExpansionTick));
+                        points.push_back(pad::middle(kHardcoreTick));
+                    }
                 } else if (screen == Screen::CharSelect) {
-                    if (csu.confirm_delete || csu.confirm_convert) buttons({ &csu.popup_no, &csu.popup_yes });
+                    if (!csu.popup.empty()) buttons({ &csu.popup_ok });
+                    else if (csu.confirm_delete || csu.confirm_convert) buttons({ &csu.popup_no, &csu.popup_yes });
                     else if (csu.pick_difficulty) buttons({ &csu.difficulty_btn[0], &csu.difficulty_btn[1], &csu.difficulty_btn[2] });
-                    else buttons({ &csu.create_btn, &csu.convert_btn, &csu.delete_btn, &csu.cancel_btn, &csu.ok_btn });
+                    else {                                                   // Exit and OK are B and A
+                        const auto* pick = scene && csu.selected >= 0 && csu.selected < int(scene->saves.size()) ? &scene->saves[std::size_t(csu.selected)] : nullptr;
+                        buttons({ &csu.create_btn });
+                        if (pick && !pick->expansion()) buttons({ &csu.convert_btn });
+                        if (pick) buttons({ &csu.delete_btn });
+                    }
                 } else if (screen == Screen::InGame && session.controls.open && scene) {
                     for (const auto& [point_x, point_y] : session.controls.buttons(*scene)) points.push_back({ point_x, point_y });
                 }
                 return points;
             };
+            // The menus on a pad: a new screen or box starts on its first choice, and the first press only shows where that is.
+            const bool plain_roster = screen == Screen::CharSelect && csu.popup.empty() && !csu.confirm_delete && !csu.confirm_convert && !csu.pick_difficulty;
+            const bool menus = screen != Screen::InGame && screen != Screen::Video && session.pad_playing && scene;
+            const int menu_key = !menus ? -1 : int(screen) * 100 + (screen == Screen::CharSelect ? (!csu.popup.empty() ? 1 : csu.confirm_delete ? 2 : csu.confirm_convert ? 3 : csu.pick_difficulty ? 4 : 0)
+                                                    : screen == Screen::CharCreate ? int(character.ask)
+                                                    : screen == Screen::TcpIp ? int(tcpip.box_open) + 2 * int(!tcpip.popup.empty()) : 0);
+            if (menu_key != std::exchange(pad_menu_key, menu_key) && menus) {
+                roster_navigation = plain_roster && !scene->saves.empty();
+                if (const auto points = menu_buttons(); !roster_navigation && !points.empty() && pad_actions.cursor_dx == 0 && pad_actions.cursor_dy == 0) {
+                    mouse.x = points.front().x; mouse.y = points.front().y;
+                    pad_menu_snapped = true;
+                }
+                pad_actions.snap_x = pad_actions.snap_y = pad_actions.focus_step = 0;
+                std::erase_if(pad_actions.keys, pad::steps);
+            }
+            if (!menus || pad_actions.cursor_dx != 0 || pad_actions.cursor_dy != 0) pad_menu_snapped = false;
+            // Character select: down past the last row of characters are its buttons, and up from them the characters again.
+            if (menus && plain_roster && (pad_actions.snap_x != 0 || pad_actions.snap_y != 0)) {
+                const int count = int(scene->saves.size());
+                if (roster_navigation || (!pad_menu_snapped && count > 0)) {
+                    if (roster_navigation && pad::leaves_roster(csu.selected, count, pad_actions.snap_y)) {
+                        roster_navigation = false;
+                        const auto& under = csu.selected % 2 == 0 ? csu.create_btn : csu.delete_btn;
+                        const auto spot = pad::middle({ under.x, under.y, under.width, under.height });
+                        mouse.x = spot.x; mouse.y = spot.y;
+                        pad_menu_snapped = true;
+                        std::erase_if(pad_actions.keys, pad::steps);
+                    } else {
+                        roster_navigation = true;
+                        pad_menu_snapped = false;
+                    }
+                } else {
+                    std::erase_if(pad_actions.keys, pad::steps);
+                    if (pad_actions.snap_y < 0 && count > 0) {
+                        roster_navigation = true;
+                        pad_menu_snapped = false;
+                    } else if (const auto points = menu_buttons(); !points.empty()) {
+                        if (const int pick = pad::snap_pick(mouse.x, mouse.y, pad_actions.snap_x, pad_actions.snap_y, points); pick >= 0) {
+                            mouse.x = points[std::size_t(pick)].x; mouse.y = points[std::size_t(pick)].y;
+                        }
+                        pad_menu_snapped = true;
+                    }
+                }
+            }
             if (pad_actions.snap_x != 0 || pad_actions.snap_y != 0) {
-                // Char select's d-pad steps its roster by key instead.
                 // Char select's d-pad steps its roster by key instead, as Configure Controls' steps its rows.
                 const bool by_key = (screen == Screen::CharSelect && !csu.confirm_delete && !csu.confirm_convert && !csu.pick_difficulty) || (screen == Screen::InGame && session.controls.open);
-                const std::vector<pad::Point> points = by_key || screen == Screen::InGame ? std::vector<pad::Point>{} : menu_buttons();
+                std::vector<pad::Point> points = by_key || screen == Screen::InGame ? std::vector<pad::Point>{} : menu_buttons();
+                if (screen == Screen::CharCreate && character.ask == CreateAnswer::made)
+                    std::erase_if(points, [&](const pad::Point& point) { return !pad::create_step(mouse.y > kNameTop, point.y > kNameTop, pad_actions.snap_x != 0); });
                 if (!by_key && screen == Screen::InGame) session.pad_snap(mouse, pad_actions.snap_x, pad_actions.snap_y);
                 else if (const int pick = pad::snap_pick(mouse.x, mouse.y, pad_actions.snap_x, pad_actions.snap_y, points); pick >= 0) {
                     mouse.x = points[std::size_t(pick)].x; mouse.y = points[std::size_t(pick)].y;
+                    pad_menu_snapped = menus;
                 }
             }
             if (pad_actions.focus_step != 0) {
@@ -1393,8 +1449,13 @@ int run_windowed(std::vector<std::uint8_t>& framebuffer,
                     const int next = current == points.end() ? (pad_actions.focus_step > 0 ? 0 : count - 1)
                                                         : (int(current - points.begin()) + pad_actions.focus_step + count) % count;
                     mouse.x = points[std::size_t(next)].x; mouse.y = points[std::size_t(next)].y;
+                    pad_menu_snapped = menus;
                 }
             }
+            pad_cursor_hidden = pad_cursor_hidden || pad_menu_snapped || (menus && roster_navigation);
+            g_pad_prompts.menus = menus;
+            g_pad_prompts.confirm = g_pad_config.swap_confirm ? pad::Button::East : pad::Button::South;
+            g_pad_prompts.back = g_pad_config.swap_confirm ? pad::Button::South : pad::Button::East;
             session.pad_a_edge = session.pad_a_down = session.pad_a_up = false;
             session.pad_south_down = session.pad_south_edge = session.pad_rt_down = session.pad_rt_edge = false;
             if (!mouse_took_over && !pad_field) {
@@ -2182,6 +2243,32 @@ int run_windowed(std::vector<std::uint8_t>& framebuffer,
                 render_charcreate(framebuffer, *scene, character, now_ms);
                 break;
             }
+            }
+            if (g_pad_prompts.menus && screen == prev_screen) {
+                // The button a pad is on, lit; and what its buttons do.
+                const bool busy = !csu.popup.empty() || csu.confirm_delete || csu.confirm_convert || csu.pick_difficulty;
+                std::vector<const Button*> lit;
+                if (screen == Screen::Title)                 for (const auto& button : title.buttons) lit.push_back(&button);
+                else if (screen == Screen::OtherMultiplayer) for (const auto& button : other_multiplayer.buttons) lit.push_back(&button);
+                else if (screen == Screen::TcpIp && !tcpip.popup.empty()) lit = { &tcpip.popup_ok };
+                else if (screen == Screen::TcpIp && tcpip.box_open)       lit = { &tcpip.box_ok, &tcpip.box_cancel };
+                else if (screen == Screen::TcpIp)                         lit = { &tcpip.join, &tcpip.host, &tcpip.cancel };
+                else if (screen == Screen::CharSelect && !csu.popup.empty()) lit = { &csu.popup_ok };
+                else if (screen == Screen::CharSelect && csu.pick_difficulty) lit = { &csu.difficulty_btn[0], &csu.difficulty_btn[1], &csu.difficulty_btn[2] };
+                else if (screen == Screen::CharSelect && busy)            lit = { &csu.popup_no, &csu.popup_yes };
+                else if (screen == Screen::CharSelect)                    lit = { &csu.create_btn, &csu.convert_btn, &csu.delete_btn };
+                else if (screen == Screen::CharCreate && character.ask != CreateAnswer::made) lit = { &character.ask_close, &character.ask_cancel, &character.ask_yes };
+                if (pad_menu_snapped) {
+                    for (const Button* button : lit)
+                        if (over_button(*button, mouse.x, mouse.y)) { draw_menu_light(framebuffer, { button->x, button->y, button->width, button->height }); break; }
+                    if (screen == Screen::CharCreate && character.ask == CreateAnswer::made && character.selected >= 0)
+                        for (const auto& tick : { kExpansionTick, kHardcoreTick })
+                            if (pad::middle(tick).x == mouse.x && pad::middle(tick).y == mouse.y) draw_menu_light(framebuffer, tick);
+                }
+                const std::string choose = pad::glyph(g_pad_prompts.confirm) + " Select", back = "      " + pad::glyph(g_pad_prompts.back) + " Back";
+                if (screen == Screen::Title || screen == Screen::OtherMultiplayer || screen == Screen::TcpIp || busy
+                    || (screen == Screen::CharCreate && character.ask != CreateAnswer::made))
+                    draw_prompt_plate(framebuffer, *scene, kScreenWidth / 2, int(kScreenHeight) - 24, choose + (screen == Screen::Title ? "" : back));
             }
             // D2's own cursor, drawn into the frame so it scales with the
             // game (the OS pointer is hidden). DC6 frames anchor bottom-

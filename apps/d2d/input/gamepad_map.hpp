@@ -438,6 +438,14 @@ inline constexpr float kStickyPull = 0.7f;        // steering, the held target's
 // direction, a spot off to the side counting double, so a press goes along
 // a grid's row or column before it leaves it. Index or -1.
 struct Point { int x = 0, y = 0; };
+// The middle of a box: its left, top, width and height.
+[[nodiscard]] constexpr Point middle(const std::array<int, 4>& box) { return { box[0] + box[2] / 2, box[1] + box[3] / 2 }; }
+// A d-pad's key in a menu.
+[[nodiscard]] constexpr bool steps(Key key) { return key == Key::Up || key == Key::Down || key == Key::Left || key == Key::Right; }
+// Character create: left and right go along the classes or stay on the tick boxes under them, up and down go between.
+[[nodiscard]] constexpr bool create_step(bool from_ticks, bool to_ticks, bool sideways) { return sideways ? from_ticks == to_ticks : from_ticks || to_ticks; }
+// Character select, two characters to a row: down with no one below goes to the buttons under them.
+[[nodiscard]] constexpr bool leaves_roster(int selected, int count, int step_y) { return step_y > 0 && selected + 2 >= count; }
 [[nodiscard]] inline int snap_pick(int from_x, int from_y, int dir_x, int dir_y, std::span<const Point> points) {
     int best = -1, best_score = 0;
     for (std::size_t i = 0; i < points.size(); ++i) {
