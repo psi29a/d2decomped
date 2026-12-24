@@ -34,4 +34,5 @@ light of 7 in its place: the row's colour, or a champion's from three draws. The
 rows, the Fallen's torch (6) and two slingers' potions (1).
 
 A started skill's cltmissile lights its caster too (`FUN_004c5680`, from 1 up to the row's Light) till its do
-(`FUN_004c6680`) or its next command: `Fight::cast_light`.
+(`FUN_004c6680`): `Fight::cast_light`. A player's next command puts it out too (`FUN_00461250`, 0x461260); a monster unit's
+(`FUN_004aff60`) doesn't, so one cut short stays lit through its plain actions till its next skill's do or lit start.

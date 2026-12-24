@@ -13,6 +13,7 @@
 #include <gamedata_load.hpp>
 #include <level.hpp>
 #include <level_ids.hpp>
+#include <monsters.hpp>
 #include <rules.hpp>
 #include <world.hpp>
 
@@ -85,13 +86,15 @@ int main() try {
     assert(laid("death mauler trail") > 0 && laid("death mauler") == 1);
     assert(actor->pets.back().monster.skill_sound == -1);        // its start's shown once
 
-    {   // A cast cut short and an action without a skill after it: the cast's light goes out.
+    {   // A cast cut short (FUN_004aff60): its light stays through the next modes, till a skill's do.
         auto& raised = actor->pets.back().monster;
         raised.unit.cast_light = 5;
         const auto was = raised.mode;
         for (int frame = 0; frame < 3000 && raised.mode == was; ++frame, now += 40) fight.pets_turn(now, 0.04f, crowd);
-        std::printf("light after %s then %s: %d\n", std::string(was).c_str(), std::string(raised.mode).c_str(), raised.unit.cast_light);
-        assert(raised.mode != was && raised.unit.cast_light == 0);
+        const int kept = raised.unit.cast_light;
+        for (int frame = 0; frame < 3000 && raised.unit.cast_light > 0; ++frame, now += 40) fight.pets_turn(now, 0.04f, crowd);
+        std::printf("light after %s: %d, after its next maul: %d\n", std::string(was).c_str(), kept, raised.unit.cast_light);
+        assert(kept == 5 && raised.unit.cast_light == 0 && raised.skill == data.skills.by_name.at("DeathMaul"));
     }
 
     const int imp = data.monsters.row("imp1"), tower = data.monsters.row("barricadetower"), hop = data.skills.by_name.at("Imp Teleport");
@@ -113,6 +116,27 @@ int main() try {
         std::printf("imp: skill %d at %d,%d\n", rider.landed.skill, rider.landed.to_x, rider.landed.to_y);
         assert(rider.landed.skill == hop);
         assert(rider.landed.to_x == (mounts ? pack[1].unit.x.subtile() : 92) && rider.landed.to_y == (mounts ? pack[1].unit.y.subtile() : 88));
+    }
+
+    {   // Andariel's bolt cut short leaves her lit; her spray's first do puts it out (LAB_004c67f9).
+        std::vector<Monster> pack;
+        pack.push_back(make_monster(data, data.monsters.row("andariel"), 20.f, 20.f, rng, 0));
+        auto& andariel = pack[0];
+        andariel.aware = true;
+        andariel.unit.cast_light = 5;
+        andariel.skill = d2d::rules::kAndrialSpray;
+        andariel.skill_frame = 0;
+        andariel.skill_x = 120; andariel.skill_y = 100;
+        set_mode(data, andariel, "SC", now);
+        std::array<Foe, 1> foes{};
+        foes[0].x = 24; foes[0].y = 20;
+        std::vector<Missile> missiles;
+        for (int frame = 1; frame < 60 && missiles.empty(); ++frame) {
+            assert(andariel.unit.cast_light == 5);
+            monster_update(data, open, andariel, foes, rng, now + std::uint32_t(frame) * 40, 0.04f, crowd, missiles, pack);
+        }
+        std::printf("andariel: %d sprays, light %d\n", int(missiles.size()), andariel.unit.cast_light);
+        assert(!missiles.empty() && andariel.unit.cast_light == 0);
     }
     return 0;
 } catch (const std::exception& error) {

@@ -120,6 +120,7 @@ struct UnitState {
     std::vector<std::pair<float, float>> path;   // the route being followed, cells
     d2d::rules::NpcBrain brain;       // a town NPC's AI commands (town_npcs.hpp)
     int cast_light = 0;               // the radius it's lit to while it casts, 0 none (Fight::cast_light)
+    std::uint8_t cast_lights = 0;     // how many it has had: a monster's outlasts its mode, and each new one grows from 1
     int shot_at = -1;                 // a town NPC's A1 target (a monster id) till its action frame shoots: Flavie's arrow
 };
 

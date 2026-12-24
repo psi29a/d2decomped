@@ -664,7 +664,6 @@ auto Fight::monster_sounds(Monster& monster, std::uint32_t now_ms) -> void {
         // and its castoverlay. A stsuccessonly start stops before both when its
         // cltstfunc fails (FUN_004c6140 at 0x4c649e).
         const int started = std::exchange(monster.skill_sound, -1);
-        if (started >= 0 || monster.mode != monster.last_mode) monster.unit.cast_light = 0;
         if (started >= 0 && monster.alive())
             if (const auto* skill = game_data->skills.get(started)) {
                 d2d::rules::ClientStartContext context;   // 0x4c6660: every client start
@@ -684,7 +683,7 @@ auto Fight::monster_sounds(Monster& monster, std::uint32_t now_ms) -> void {
                     for (const auto cue : d2d::rules::sound_ids::skill_start(start, 1, monster.type, monster.npc.hit_class, rate, false, false))
                         if (cue.sound > 0) play(cue.sound, now_ms + std::uint32_t(std::max(cue.ticks, 0)) * 40);
                     start_cast_overlay(*skill, false, monster.one_shots, now_ms);   // and its castoverlay (Resurrect's)
-                    monster.unit.cast_light = cast_light(*skill);
+                    light_monster_cast(monster, *skill);
                     start_sights(*skill, 1, monster.unit.x, monster.unit.y, (float(monster.skill_x) + 0.5f) / 5, (float(monster.skill_y) + 0.5f) / 5, now_ms);
                 }
             }

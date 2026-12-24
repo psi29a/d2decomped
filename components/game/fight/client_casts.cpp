@@ -69,10 +69,18 @@ auto Fight::monster_shows(Monster& monster, std::uint32_t now_ms) -> void {
 }
 
 // The end of FUN_004c6140, FUN_004c5680: a started skill's cltmissile lights its caster, from 1 up to the row's Light,
-// till its do (FUN_004c6680) or the unit's next command (FUN_00461250).
+// till its do (FUN_004c6680) or a player's next command (FUN_00461250).
 auto Fight::cast_light(const d2d::rules::Skill& skill) const -> int {
     const auto thrown = game_data->missiles.find(skill.clt_missile);
     return thrown == game_data->missiles.end() ? 0 : std::clamp(thrown->second.light, 0, 18);
+}
+
+// A monster's next command (FUN_004aff60) leaves the light on, and so does a start whose cltmissile has none.
+auto Fight::light_monster_cast(Monster& monster, const d2d::rules::Skill& skill) const -> void {
+    const int light = cast_light(skill);
+    if (light <= 0) return;
+    monster.unit.cast_light = light;
+    if (++monster.unit.cast_lights == 0) monster.unit.cast_lights = 1;   // 0 is a unit that never had one
 }
 
 // A cast's start from (x, y) at (to_x, to_y).
