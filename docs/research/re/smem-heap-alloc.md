@@ -33,8 +33,9 @@ There is no SEH frame or security cookie in this function. Under stock the two
 report calls leave the process inside FUN_00411620's ExitProcess, so the
 post-report body runs only when an environment stubs the report; chat-ignorelist.md's Step 5
 describes the same call from `storm_mem_alloc`'s side, which re-reads `[EBP+0x10]`
-afterwards and leaves the section itself when this function did not (the word
-reads -1). A null block faults on the low page in stock rather than answering 0.
+afterwards and leaves the section itself when this function did not — the word
+then still holds the bucket index, not -1. A null block faults on the low page in
+stock rather than answering 0.
 
 ## What the oracle covers
 
