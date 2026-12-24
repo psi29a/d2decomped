@@ -333,6 +333,7 @@ auto World::operate(int npc_index, std::uint32_t now_ms, int force ) -> void {  
             if (!use.used) return;
             operated.try_emplace({ level, npc_index }, now_ms);
             to_mode(1);
+            fight.start_show("taintedsuncontrol", object.x, object.y, now_ms);     // S->C 0x89 event 6 (0x46b1e0)
             // The others: in the altar's room (FUN_0059a680) or the party
             // (0x59a040; local co-op is one party) in Act 2, their share and
             // voice; an amulet each who wants one (LAB_0059a770).

@@ -6,6 +6,8 @@
 #include "ai/units.hpp"
 #include "level.hpp"
 
+#include <shake.hpp>
+
 #include <cstdint>
 #include <vector>
 
@@ -16,6 +18,8 @@ struct ClientMissiles {
     std::uint32_t now_ms = 0;
     std::vector<Missile>& laid;
     std::vector<int>& undrawn;   // the owners a hit 34 stops drawing (its unit's +0xc8 bit 0x40000), by id
+    const std::vector<Missile>* flying = nullptr;            // the level's missiles: a show's piece finds its control there
+    std::vector<d2d::rules::Quake>* quakes = nullptr;        // the shakes its shows ask of who sees them
 };
 
 // One client frame of its pCltDoFunc, after its step.

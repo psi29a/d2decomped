@@ -331,6 +331,10 @@ auto World::act5_kill(const Fight::Kill& kill, std::uint32_t now_ms) -> void {
         if (std::size_t(kill.type) < game_data->monsters.types.size() && game_data->monsters.types[std::size_t(kill.type)].base == d2d::rules::BetrayalQuest::kNihlathak) {
             bool timer = false;                        // each player by him (FUN_0058b7a0's pass)
             each_player([&](Player& player) { timer |= betrayal.killed(quests(), rooms_near(*game_data, *level, player.player.x, player.player.y, kill.x, kill.y)); });
+            // S->C 0x89 event 17 (0x46b4a0): he's torn apart, no corpse left.
+            fight.start_show("nehlithakcontrol", kill.x, kill.y, now_ms);
+            fight.start_show("nihlithak1", kill.x, kill.y, now_ms);
+            if (const int body = fight.monster_index(kill.id); body >= 0) fight.monsters[std::size_t(body)].undrawn = true;
             if (timer) betrayal_log_in = d2d::rules::quest_timer_steps(d2d::rules::BetrayalQuest::kLogTicks);
             d2d::log::info("Betrayal of Harrogath: Nihlathak is dead");
         }
@@ -577,10 +581,32 @@ auto World::eve_update(std::uint32_t now_ms) -> void {
             if (chamber && !tyrael.code.empty()) {
                 auto npc = tyrael;
                 std::tie(npc.x, npc.y) = chamber->nearest_free(baal_fell.first - 1.f, baal_fell.second - 1.f);
+                for (auto& missile : fight.missiles)                      // 0x46bff0: the roof comes down about him
+                    if (chamber == level && missile.info && missile.info->clt_do == 64) { missile.clt_count[1] = 1; missile.target_x = npc.x; missile.target_y = npc.y; }
                 const_cast<Level&>(*chamber).npcs.push_back(std::move(npc));   // GameData owns its levels mutable (gamedata.cpp)
                 d2d::log::info("Eve of Destruction: Tyrael comes");
             }
         }
+    }
+
+// FUN_0046bf30: with Baal dead a player in the Throne room's or the Chamber's level has the "worldstone shake" on them, which runs
+// on (its frames never count down) till they leave.
+auto World::worldstone_shakes(std::uint32_t now_ms) -> void {
+        constexpr int kShake = 66;                                  // its pCltDoFunc
+        const auto is_shake = [](const Missile& missile) { return missile.info && missile.info->clt_do == kShake; };
+        const bool shaking = eve.state == 5 && level && (level->id == d2d::rules::level_ids::kThroneOfDestruction || level->id == d2d::rules::level_ids::kWorldstoneChamber);
+        std::vector<int> here;
+        if (shaking)
+            each_player([&](Player& player) {
+                here.push_back(player.id);
+                const auto found = std::ranges::find_if(fight.missiles, [&](const Missile& missile) { return is_shake(missile) && missile.caster == player.id; });
+                auto* control = found != fight.missiles.end() ? &*found : fight.start_show("worldstone shake", player.player.x, player.player.y, now_ms);
+                if (!control) return;
+                control->caster = player.id;
+                control->x = player.player.x; control->y = player.player.y;
+                control->dies = now_ms + std::uint32_t(std::max(control->info->range, 1)) * 40;
+            });
+        std::erase_if(fight.missiles, [&](const Missile& missile) { return is_shake(missile) && !std::ranges::contains(here, missile.caster); });
     }
 
 // Frozen Anya (OperateFn 67, FUN_0058abc0): the potion taken, her thaw.
@@ -663,6 +689,7 @@ auto World::act5_operate(int npc_index, std::uint32_t now_ms) -> bool {
         if (!potion) actor->events.push_back(ev::Speech{ npc_index, d2d::rules::PrisonQuest::kNoPotion });
         if (prison.thaw(quests(), potion)) {
             take_carried(d2d::rules::PrisonQuest::kPotionCode);
+            fight.start_show("anya center", object.x, object.y, now_ms);      // S->C 0x89 event 16 (0x46b440)
             // LAB_00589aa0 (FUN_005537d0): the rest, bit 14.
             each_player([&](Player&) {
                 auto& bits = quests();

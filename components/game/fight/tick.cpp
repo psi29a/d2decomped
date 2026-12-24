@@ -943,7 +943,7 @@ auto Fight::world(bool in_moor, std::uint32_t now_ms, float elapsed, const Crowd
                 return pet ? &pet->seed : nullptr;
             }, [&](int owner, int rolled) { leech_shooter(owner, rolled); },
             [&](const Foe& foe, const Missile& missile, d2d::rules::Rng& seed) { vortex_heals(foe, missile, seed, now_ms); },
-            [&](int owner) { if (const int index = monster_index(owner); index >= 0) monsters[std::size_t(index)].undrawn = true; });
+            [&](int owner) { if (const int index = monster_index(owner); index >= 0) monsters[std::size_t(index)].undrawn = true; }, &quakes);
             if (actor) {                                         // an Inferno that finds no mana makes no record: out before the hooks read them
                 Hero& was_acting = *actor;
                 for (const auto& side : sides) {

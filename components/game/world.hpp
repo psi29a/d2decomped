@@ -87,6 +87,7 @@ struct Reassigned {};
 struct Lightning {};
 // Client control missile effects, started once on receipt (FUN_0046ba50,
 // FUN_0046b290); carried by the native view codec too.
+struct Quake { d2d::rules::Quake quake; };                 // the screen shakes (FUN_00476a80): a show's (client_shows.cpp)
 struct QuestQuake { d2d::rules::QuestQuake::Kind kind = d2d::rules::QuestQuake::andariel; };
 // Arrived at an object or NPC that opens a panel (game.exe's 0x58 "open
 // UI" and the NPC interaction).
@@ -130,7 +131,7 @@ struct UniqueEvent { int event = 0; };
 // read through its skill; the client picks the item to identify with it (C->S 0x27, FUN_005be230).
 struct UseCursor { int item = -1; };
 }  // namespace ev
-using Event = std::variant<ev::LevelChanged, ev::Reassigned, ev::Lightning, ev::QuestQuake, ev::OpenUI, ev::Speech, ev::QuestNews, ev::MusicCue, ev::TradeResult, ev::AmbientDip, ev::ServiceResult, ev::Message, ev::StoneOrder, ev::UniqueEvent, ev::UseCursor>;
+using Event = std::variant<ev::LevelChanged, ev::Reassigned, ev::Lightning, ev::QuestQuake, ev::OpenUI, ev::Speech, ev::QuestNews, ev::MusicCue, ev::TradeResult, ev::AmbientDip, ev::ServiceResult, ev::Message, ev::StoneOrder, ev::UniqueEvent, ev::UseCursor, ev::Quake>;
 
 // What a client is told after each tick (the S -> C side, network.md):
 // everything it draws and clicks on. In-process these are copies; a LAN
@@ -947,6 +948,7 @@ struct World {
     // A fresh game for the character: the Blood Moor's monsters at its
     // difficulty, no loot about.
     void enter(const Character& entering);
+    void worldstone_shakes(std::uint32_t now_ms);
     void raise_golem(std::uint32_t now_ms);
     [[nodiscard]] std::optional<d2d::d2s::Item> saved_golem();
     // Another player joins the game under way (docs/design/local-coop.md): their character (full life, as

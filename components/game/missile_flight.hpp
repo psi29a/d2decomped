@@ -145,10 +145,11 @@ template <class Reach, class HitsMonster, class OwnerAlive, class FlightOver, cl
           class Undrawn = NoUndrawn>
 void missiles_update(const Level& level, std::vector<Missile>& ms_, std::span<Foe> foes, d2d::rules::Rng& game_seed,
                      std::uint32_t now_ms, Reach&& reach, HitsMonster&& hits_monster, OwnerAlive&& owner_alive, FlightOver&& flight_over,
-                     OwnerSeed&& owner_seed = {}, Leech&& leech = {}, Heal&& heal = {}, Undrawn&& undrawn = {}) {
+                     OwnerSeed&& owner_seed = {}, Leech&& leech = {}, Heal&& heal = {}, Undrawn&& undrawn = {},
+                     std::vector<d2d::rules::Quake>* quakes = nullptr) {
     std::vector<Missile> laid;
     std::vector<int> unseen_owners;
-    const ClientMissiles client{ level, now_ms, laid, unseen_owners };
+    const ClientMissiles client{ level, now_ms, laid, unseen_owners, &ms_, quakes };
     const int frame = int(now_ms / 40);
     // FUN_005a8730, its unit filter: with an owner (EDI), only a unit hostile to it (FUN_00554200)
     // unless the row has CollideFriend (+0x187); never the owner itself (FUN_00554200 returns 0
@@ -288,12 +289,12 @@ void missiles_update(const Level& level, std::vector<Missile>& ms_, std::span<Fo
             }
         }
     };
-    // The client's do 60 (FUN_004d8400, Hurricane's debris): on an even frame of its age (FUN_0064a3b0) re-aimed a
+    // The client's do 60 (FUN_004d8400, Hurricane's debris; do 63, FUN_004d7880, Nihlathak's bones, every frame): on an even frame of its age (FUN_0064a3b0) re-aimed a
     // quarter turn on round its centre (data +0x28 / +0x2c: target_x / target_y), at its subtile plus (y - centre y,
     // centre x - x) (FUN_00648ad0, FUN_00649970), then do 1's step (FUN_004d30c0): it goes round. d2d turns its
     // drawn facing with it, as the guided turn above does (not traced in FUN_00649970).
     const auto circle = [&](Missile& missile) {
-        if (!missile.visual_only || !missile.info || missile.info->clt_do != 60 || int(now_ms - missile.born) / 40 % 2 != 0) return;
+        if (!missile.visual_only || !missile.info || (missile.info->clt_do != 63 && (missile.info->clt_do != 60 || int(now_ms - missile.born) / 40 % 2 != 0))) return;
         const int at_x = int(std::floor(missile.x * 5)), at_y = int(std::floor(missile.y * 5));
         const int centre_x = int(std::floor(missile.target_x * 5)), centre_y = int(std::floor(missile.target_y * 5));
         missile.retarget = std::pair{ (float(at_x + at_y - centre_y) + 0.5f) / 5, (float(at_y - at_x + centre_x) + 0.5f) / 5 };
@@ -432,12 +433,13 @@ void missiles_update(const Level& level, std::vector<Missile>& ms_, std::span<Fo
         // `sub`) where it stands (FUN_004cd540, flags 1).
         if (missile.info && missile.info->clt_do == 32 && missile.sub && missile.frame != frame) {
             missile.frame = frame;
-            static constexpr std::array<std::array<int, 2>, 6> kHands{ { { 300, 25 }, { 250, 10 }, { 100, 8 }, { 75, 6 }, { 30, 4 }, { 0, 100 } } };
+            static constexpr std::array<std::array<int, 3>, 6> kHands{ { { 300, 25, 1 }, { 250, 10, 3 }, { 100, 8, 4 }, { 75, 6, 4 }, { 30, 4, 3 }, { 0, 100, 0 } } };   // the last: its holy bolts (hit 37)
             const int left = int((missile.dies - std::min(now_ms, missile.dies)) / 40);
             const auto entry = std::ranges::find_if(kHands.begin(), kHands.end() - 1, [&](const auto& row) { return row[0] < left; });
             if (left % (*entry)[1] == 0) {
                 Missile hand = missile_from(missile, *missile.sub, missile.x, missile.y, 0, 0, now_ms);
                 hand.visual_only = true;
+                hand.clt_count = { (*entry)[2], left };
                 laid.push_back(std::move(hand));
             }
         }

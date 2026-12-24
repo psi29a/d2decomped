@@ -639,6 +639,7 @@ auto ClientSession::handle(const Event& event, Audio& audio, std::uint32_t frame
             d2d::rules::automap_pause(automap_reveal.step);
             return;
         }
+        if (const auto* shaken = std::get_if<ev::Quake>(&event)) { shake.start(shaken->quake.power, shaken->quake.rise, shaken->quake.hold, shaken->quake.fall, frame_ms); return; }
         if (const auto* quake = std::get_if<ev::QuestQuake>(&event)) { quest_quakes.push_back({ quake->kind, frame_ms }); return; }
         if (const auto* stones = std::get_if<ev::StoneOrder>(&event)) { scroll.order = stones->order; return; }   // 0x7bf098, 0x7bf254 = 0
         if (const auto* cursor = std::get_if<ev::UseCursor>(&event)) {   // S->C 0x3f: the identify cursor, as a right-click on the scroll

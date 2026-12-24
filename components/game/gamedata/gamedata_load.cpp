@@ -77,6 +77,19 @@ std::vector<int> client_rows(const GameData::MissileInfo& info, IdOf&& id_of) {
     if (info.clt_do == 35) return { 0x162 };
     if (info.clt_do == 36) return { 0x2a, 0x16c };
     if (info.clt_do == 42) return { 0x17c, 0x17e };
+    if (info.clt_do == 29) return { 312, 313, 314 };
+    if (info.clt_do == 33) return { 351 };
+    if (info.clt_do == 38) return { 374 };
+    if (info.clt_do == 40) return { 377 };
+    if (info.clt_do == 54) return { 532, 597, 615, 616 };
+    if (info.clt_do == 61) return { 416, 422 };
+    if (info.clt_do == 62) return { 607, 608, 609, 610, 611, 285, 618, 617 };
+    if (info.clt_do == 64) return { 626, 631, 632, 633, 634, 635, 636, 637 };
+    if (info.clt_do == 66) return { 635, 636, 637 };
+    if (info.clt_hit == 37) return { 349 };
+    if (info.clt_hit == 38) return { 352 };
+    if (info.clt_hit == 42) return { 375 };
+    if (info.clt_hit == 43) return { 376, 373 };
     if (info.clt_hit == 39) return { info.id + 1, info.id + 2 };
     if (info.clt_hit == 41) return { 0x16d, 0x16e };
     if (info.clt_hit == 48) return { 0x58, 0x59, 0x1a1 };
@@ -398,7 +411,8 @@ void load_monsters(GameData& game_data, const d2d::mpq::Stack& mpqs) {
     for (const auto name : d2d::rules::kShatterRows) skill_missiles.emplace(name);
     for (const char* name : { "arrow", "denofevillight", "cairnstones", "orbmist", "radamentdeath", "radamenthandofgod", "mephistodeathcontrol", "mephistofirewallmaker",
                               "mephistoholedelay", "mephistodonotdraw", "ancient death center", "ancient death cloud", "towermist", "towerchestspawner",
-                              "brdeathcontrol", "brdeathspirits1", "brdeathsmokes1", "durieldeathcontrol", "queendeathcenter", "izual control", "cursecenter" })
+                              "brdeathcontrol", "brdeathspirits1", "brdeathsmokes1", "durieldeathcontrol", "queendeathcenter", "izual control", "cursecenter",
+                              "hfcontrol", "nehlithakcontrol", "nihlithak1", "baalfx control", "worldstone shake", "anya center", "overseercontrol", "taintedsuncontrol", "andycontrol0" })
         skill_missiles.emplace(name);
     skill_missiles.erase("");
     std::map<int, std::string> missile_names;           // Id -> Missile

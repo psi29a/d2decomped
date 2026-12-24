@@ -1085,6 +1085,9 @@ auto World::tick_level(std::span<const Order> orders, std::uint32_t now_ms, std:
         }
         act_as(lead());
         fight.kills.clear();
+        worldstone_shakes(now_ms);
+        // d2d's own: to all on the level, not only those with the show in their near rooms.
+        for (const auto& quake : std::exchange(fight.quakes, {})) each_player([&](Player& player) { player.events.push_back(ev::Quake{ quake }); });
         cloak_dips();
         credit_party([&] {
             act1_update();

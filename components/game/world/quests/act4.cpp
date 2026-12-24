@@ -439,6 +439,7 @@ auto World::act4_operate(int npc_index, std::uint32_t now_ms) -> bool {
                 // S->C 0x89 event 14 (0x5b5dfc) to the game; its client entry (0x46b300)
                 // plays the jingle with the forge (object 376) near its player.
                 music_cue_near("music_quest_forge", object.x, object.y);
+                fight.start_show("hfcontrol", object.x, object.y, now_ms);
                 d2d::log::info("The Hellforge: the soulstone is shattered");
             }
             return true;

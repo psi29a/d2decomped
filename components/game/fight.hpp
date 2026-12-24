@@ -24,6 +24,7 @@
 #include <rules.hpp>
 #include <sequences.hpp>
 #include <shadows.hpp>
+#include <shake.hpp>
 #include <skills.hpp>
 #include <tome_count.hpp>
 
@@ -889,6 +890,8 @@ struct Fight {
     // MonUMod 22's death hook (rules::killself_hooks): killself on the
     // monsters about the boss; Radament's and Mephisto's death missiles.
     void quest_death(Monster& boss, std::uint32_t now_ms);
+    // A show's control (client_shows.cpp) at (x, y) cells, level 1; nullptr with no such row.
+    Missile* start_show(std::string_view name, float x, float y, std::uint32_t now_ms);
 
     // What the killer's kill event (9) carries for its gear: none raised (a reflected record, a monster's or a
     // pet's kill), no record (a death by its life alone), a weapon hit's record (hit flag 0x20), another's.
@@ -925,6 +928,7 @@ struct Fight {
     // the gear's skills on level-up.
     void levelled_up(const d2d::d2s::Stats& before, std::uint32_t now_ms);
     struct Kill { int type; float x, y; int level; int super = -1; int id = -1; int killer = 0; int align = 0; };   // align: the dead one's side; super: its SuperUniques row; id: its unit id; killer: the player's (Hero::id), 0 a monster's
+    std::vector<d2d::rules::Quake> quakes;         // the shows' since the World last took them
     std::vector<Kill> kills;                       // since the World last looked (its quests' death hooks)
     std::vector<int> cloaks;                       // Cloak of Shadows' state (153) put on a player or a Shadow since then: its auralen
 

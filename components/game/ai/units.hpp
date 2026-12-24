@@ -286,7 +286,7 @@ struct Monster {
     // the player (Hero::id) it rises for; -1 none.
     int reanimate_row = -1, reanimate_for = -1;
     std::uint32_t corpse_hide_at = 0;         // a used corpse drawn till then (a recycler delay's explosion: client do 51); 0 at once
-    bool undrawn = false;                     // not drawn, used or not (+0xc8 bit 0x40000): Mephisto's body after client hit 34
+    bool undrawn = false;                     // not drawn, used or not (+0xc8 bit 0x40000): Mephisto's body after client hit 34, Nihlathak's (nihlithak1 is what's seen)
     // Unit flags a skill's young carry (+0xc4): 0x4000000 no experience for
     // its kill (FUN_005a4ef0 skips FUN_0057e990), 0x20000 no drop
     // (FUN_005a6830 returns at once).

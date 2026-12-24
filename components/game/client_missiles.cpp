@@ -3,6 +3,7 @@
 
 #include "ai.hpp"
 #include "ai/units.hpp"
+#include "client_shows.hpp"
 #include "level.hpp"
 
 #include <gamedata.hpp>
@@ -336,7 +337,7 @@ void cold_burst(const ClientMissiles& client, Missile& missile) {
 }  // namespace
 
 void client_missile_do(const ClientMissiles& client, Missile& missile) {
-    if (!missile.info || missile.unseen) return;
+    if (!missile.info || missile.unseen || client_show_do(client, missile)) return;
     switch (missile.info->clt_do) {
         case 2: splash(client, missile); break;
         case 4: case 45: puffs(client, missile); break;   // 0x4d34e0
@@ -367,7 +368,7 @@ void fire_look(const Level& level, Missile& maker, Missile& fire) {
 }
 
 void client_missile_hit(const ClientMissiles& client, Missile& missile, bool on_unit) {
-    if (!missile.info || missile.unseen) return;
+    if (!missile.info || missile.unseen || client_show_hit(client, missile, on_unit)) return;
     const auto& info = *missile.info;
     const auto& subs = info.clt_hit_subs;
     const auto here = [&](const Row* row) -> Missile* {

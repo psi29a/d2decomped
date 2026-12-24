@@ -359,6 +359,17 @@ auto Fight::boss_events(std::span<Foe> foes, std::uint32_t now_ms) -> void {
         }
     }
 
+auto Fight::start_show(std::string_view name, float x, float y, std::uint32_t now_ms) -> Missile* {
+        const auto found = game_data->missiles.find(std::string(name));
+        if (found == game_data->missiles.end()) return nullptr;
+        auto& control = missiles.emplace_back();
+        control.info = &found->second;
+        control.x = x; control.y = y;
+        control.born = now_ms; control.dies = now_ms + std::uint32_t(std::max(found->second.range, 1)) * 40;
+        control.visual_only = true;
+        return &control;
+    }
+
 // FUN_005dfbf0: each monster the unit finder takes within radius subtiles
 // of the boss (flags 0x583: alive, unit +0xc4 & 4 and & 8, d2d's
 // targetable(); not in town, which no boss here is), evil (FUN_006259b0)
@@ -400,11 +411,13 @@ auto Fight::quest_death(Monster& boss, std::uint32_t now_ms) -> void {
         }
         // Sights the hook makes on the dying unit at level 1 (FUN_004cd540): Blood Raven's (class 0x10b, FUN_0046b680:
         // her bolts' control, its first due in 50 frames, a smoke and a spirit), Duriel's (0xd3, FUN_0046bb90: the
-        // cave-in), the Maggot Queen's (0x11c, FUN_0046bb10), Izual's (0x100, FUN_0046bc10) and the rest of Mephisto's (FUN_0046b9a0: the hole, and the blasts over his body).
+        // cave-in), the Maggot Queen's (0x11c, FUN_0046bb10), Izual's (0x100, FUN_0046bc10), the rest of Mephisto's (FUN_0046b9a0: the hole, and the blasts over his body),
+        // Andariel's (156, FUN_0046ba50), Shenk's (0x1df: his first ball in 25 frames, from the side of his TransLvl) and Baal's (0x220, 0x46bc90).
         // As mephistodonotdraw ends its client hit 34 (0x4ccca0) stops drawing Mephisto (Monster::undrawn).
         struct Sight { int bin_row; const char* name; int count; };
-        static constexpr std::array<Sight, 8> kSights{ { { 0x10b, "brdeathcontrol", 50 }, { 0x10b, "brdeathspirits1", 0 }, { 0x10b, "brdeathsmokes1", 0 },
-                                                         { 0xd3, "durieldeathcontrol", 0 }, { 0x11c, "queendeathcenter", 0 }, { 0x100, "izual control", 0 }, { 0xf2, "mephistoholedelay", 0 }, { 0xf2, "mephistodonotdraw", 0 } } };
+        static constexpr std::array<Sight, 11> kSights{ { { 0x10b, "brdeathcontrol", 50 }, { 0x10b, "brdeathspirits1", 0 }, { 0x10b, "brdeathsmokes1", 0 },
+                                                         { 0xd3, "durieldeathcontrol", 0 }, { 0x11c, "queendeathcenter", 0 }, { 0x100, "izual control", 0 }, { 0xf2, "mephistoholedelay", 0 }, { 0xf2, "mephistodonotdraw", 0 },
+                                                         { 156, "andycontrol0", 0 }, { 0x1df, "overseercontrol", 25 }, { 0x220, "baalfx control", 0 } } };
         if (missile_direction(boss.unit.facing.now, 16) != boss.unit.dir) face(boss.unit, boss.unit.dir);
         for (const auto& sight : kSights) {
             const auto found = game_data->missiles.find(sight.name);
@@ -417,7 +430,7 @@ auto Fight::quest_death(Monster& boss, std::uint32_t now_ms) -> void {
             made.owner = boss.id;
             made.level = 1;
             made.dir = boss.unit.facing.now;
-            made.clt_count[0] = sight.count;
+            made.clt_count = { sight.count, sight.bin_row == 0x1df ? boss.npc.trans_lvl : 0 };
         }
         const auto subtile = [](float value) { return int(std::floor(value * 5)); };
         // The Countess (class 0x2d, corruptrogue3): the hook's case 0x2d (FUN_0046b710) at her treasure chest
