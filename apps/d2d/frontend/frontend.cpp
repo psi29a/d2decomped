@@ -37,7 +37,7 @@ static void draw_text_box(std::vector<std::uint8_t>& framebuffer, const Scene& s
                           std::uint8_t shade = 255, int margin_x = 0, int margin_y = 0,
                           int flags = d2d::font::kTextBoxCentre) {
     const auto rows = d2d::font::text_box_rows(line, x, y, width, height, font.line_height(),
-        [&](std::string_view text) { return font.measure(text); }, margin_x, margin_y, 4, flags);
+        [&](std::string_view text) { return font.measure(text); }, margin_x, margin_y, d2d::font::text_row_space(scene.language, font.tbl_height()), flags);
     for (const auto& row : rows) {
         font.draw_tinted_baseline(framebuffer, kScreenWidth, kScreenHeight, scene.pal,
                                  row.x, row.baseline, row.text, shade, shade, shade);
@@ -257,7 +257,8 @@ void render_charselect(std::vector<std::uint8_t>& framebuffer,
         // Record 0x84+i: (x, bottom y + 92), 200x92, Font16, margins 76 / 3,
         // flags 0x20 (left-aligned, no wrap).
         const auto rows = d2d::font::text_box_rows(texts, x, y + kSlotH - 1, 200, 92, scene.font.line_height(),
-            [&](std::string_view text) { return scene.font.measure(text); }, 76, 3, 4, d2d::font::kTextBoxNoWrap);
+            [&](std::string_view text) { return scene.font.measure(text); }, 76, 3,
+            d2d::font::text_row_space(scene.language, scene.font.tbl_height(), true), d2d::font::kTextBoxNoWrap);
         for (std::size_t row = 0; row < rows.size(); ++row) {
             const std::uint8_t* rgb = lines[row].second;
             scene.font.draw_tinted_baseline(framebuffer, kScreenWidth, kScreenHeight, pal, rows[row].x, rows[row].baseline,
@@ -330,7 +331,8 @@ void render_charselect(std::vector<std::uint8_t>& framebuffer,
         const auto& font = scene.font_small;
         const auto gold = scene.sky_pl2.text_palette(pal, 4);
         const std::vector<std::string_view> texts(select_ui.convert_text.begin(), select_ui.convert_text.end());
-        for (const auto& row : d2d::font::text_box_rows(texts, 268, 310, 264, 120, font.line_height(), [&](std::string_view text) { return font.measure(text); }, 9, 0))
+        for (const auto& row : d2d::font::text_box_rows(texts, 268, 310, 264, 120, font.line_height(), [&](std::string_view text) { return font.measure(text); }, 9, 0,
+                                                           d2d::font::text_row_space(scene.language, font.tbl_height())))
             font.draw_tinted_baseline(framebuffer, kScreenWidth, kScreenHeight, gold, row.x, row.baseline, row.text, 255, 255, 255);
         for (const auto& [button, label] : { std::pair{ &select_ui.popup_no, &select_ui.no_label }, std::pair{ &select_ui.popup_yes, &select_ui.yes_label } }) {
             blit_button_chrome(framebuffer, pal, scene.cancel_button, button->x, button->y, button->hovered && button->pressed);

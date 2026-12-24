@@ -114,6 +114,13 @@ int main(int argc, char** argv) try {
     const auto untitled = d2d::font::text_box_rows({ "", "Name", "Level 1 Sorceress" },
                                                    37, 178, 200, 92, 10, measure, 76, 3, 4, d2d::font::kTextBoxNoWrap);
     assert(untitled.size() == 3 && untitled[0].text.empty() && untitled[1].text == "Name" && untitled[1].baseline == 113);
+    // One too long is cut where its width would reach the box's whole width, margins or not (FUN_004fbee0).
+    const auto cut = d2d::font::text_box_rows(std::vector<std::string_view>{ "abcdefghijklmnopqrstuvwxyz", "ab" }, 0, 100, 100, 92, 10, measure, 76, 3, 4, d2d::font::kTextBoxNoWrap);
+    assert(cut.size() == 2 && cut[0].text.size() == 19 && cut[1].text == "ab");
+    // The rows' space by language (FUN_004fb5a0), and the character list's.
+    using d2d::font::text_row_space;
+    assert(text_row_space(0, 16) == 4 && text_row_space(6, 16) == 4 && text_row_space(7, 16) == 8 && text_row_space(9, 13) == 7 && text_row_space(9, 7) == 6);
+    assert(text_row_space(0, 16, true) == 4 && text_row_space(6, 16, true) == -2 && text_row_space(10, 16, true) == -2 && text_row_space(9, 16, true) == 1 && text_row_space(7, 16, true) == 1);
     baseline_pixels();
     std::puts("text-box regression checks passed");
     return 0;
