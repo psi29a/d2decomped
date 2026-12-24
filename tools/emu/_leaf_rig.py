@@ -125,6 +125,10 @@ def check(image, entry, length, cleanup, model, count, seed, mutations):
     direct_load = length == 6 and code[0] == 0xa1 and code[-1] == 0xc3
     for index in range(count):
         case = Case(index, rng)
+        if direct_load and case.v == 0:
+            # A zero edge makes the byte-order variants indistinguishable,
+            # which a single-case run would then leave uncaught.
+            case.v = rng.getrandbits(32) | 1
         answer = model(case) & MASK
         saved = tuple(rng.getrandbits(32) for _ in range(4))
         for reg, value in zip(REGS, (case.a, case.c, case.d, *saved)):

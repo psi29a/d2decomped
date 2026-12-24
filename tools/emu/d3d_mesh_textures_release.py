@@ -11,7 +11,6 @@
 import argparse
 import hashlib
 import random
-import struct
 from pathlib import Path
 
 from unicorn.x86_const import UC_X86_REG_ECX, UC_X86_REG_EDX
@@ -93,6 +92,7 @@ def main():
     machine = emu.Emu(args.exe)
     obj = machine.alloc(0x80)
     arr = machine.alloc(0x14 * 16)
+    obj_view = machine.view("d3d_mesh_textures", obj)
     state = {"events": []}
 
     def on_main(e):
@@ -110,11 +110,12 @@ def main():
     actuals = []
     for main_w, sub_ws in cases:
         state["events"].clear()
-        machine.mu.mem_write(obj + 0x42, struct.pack("<h", s16(main_w)))
-        machine.w32(obj + 0x50, len(sub_ws))
-        machine.w32(obj + 0x54, arr)
+        obj_view.main_handle = s16(main_w)
+        obj_view.sub_count = len(sub_ws)
+        obj_view.sub_entries = arr
         for i, sw in enumerate(sub_ws):
-            machine.mu.mem_write(arr + i * 0x14 + 4, struct.pack("<h", s16(sw)))
+            entry = machine.view("d3d_mesh_texture_entry", arr + i * 0x14)
+            entry.handle = s16(sw)
         machine.call(FUNC, ecx=obj, limit=CALL_LIMIT)
         actuals.append(tuple(state["events"]))
 

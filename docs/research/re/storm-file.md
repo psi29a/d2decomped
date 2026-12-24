@@ -55,7 +55,8 @@ on them.
 
 ## Conventions read from the assembly
 
-- `FUN_00415950` and `FUN_00415930` are `__fastcall` and store ECX into the
+- `FUN_00415950` and `FUN_00415930` (sfile-handle-store.md proves the latter by oracle)
+  are `__fastcall` and store ECX into the
   slot EAX points at, then return 1. The handle accessors pass a stack
   slot and read the handle back from it: their own handle argument's
   (`FUN_00415f10`, `FUN_00416160`, `FUN_004161c0`, `FUN_004181f0`,
@@ -328,10 +329,11 @@ table as reached, so they stay counted until someone checks the table by hand.
 
 ## SCOMP.CPP: the compressed-sector unpacker
 
-`FUN_0041e340` is a thiscall forwarder to the unpacker core `FUN_0041e250`. The core is a real, complex function (security check, dereferences `ESI`), so the forwarder is traced on its own and the core is treated as a callee. Its only in-image reference is a data pointer in the SCOMP.CPP dispatch table at `0x6cfee0`; `FUN_0041e720` walks that table.
+`FUN_0041e340` is a thiscall forwarder to the unpacker core `FUN_0041e250`. Its only in-image reference is a data pointer in the SCOMP.CPP dispatch table at `0x6cfee0`; `FUN_0041e720` walks that table. The forwarder was traced on its own while the core stayed a callee; the core itself is traced now, in `storm-sector-inflate.md`, with its row below.
 
 | Function | What |
 |---|---|
+| `FUN_0041e250` | (ECX = compressed sector, ESI = pointer to an in/out size word, stack a0 output buffer, a1 input size; `ret 8`): the unpacker core, 230 bytes. It alloca's a 0xb7e0-byte stack pool through the probe at `0x6831b0`, builds a `z_stream` over it (next_in = ECX, avail_in = a1, next_out = a0, avail_out = the word at ESI, zalloc/zfree = the pool pair, opaque = a {next, size, base} record of 0xb798 bytes in the pool tail) and stores the security cookie at `[EBP-4]`. Then `inflateInit_(&stream, "1.1.3", 0x38)`; a nonzero result is returned at once. Otherwise one `inflate(&stream, Z_FINISH=4)`: stream end writes total_out back through *ESI and returns `inflateEnd`'s result; Z_OK runs `inflateEnd` first and answers -5 (`Z_BUF_ERROR`); any other result passes through raw after `inflateEnd`. Only in-image caller `FUN_0041e340` (at 0x41e34e, measured 2026-12-19). Verified by `tools/emu/storm_sector_inflate.py` |
 | `FUN_0041e340` | (thiscall, edx, a0, a1, a2; `ret 0xc`): a thiscall forwarder to the compressed-sector unpacker core `FUN_0041e250`. Reorders the args before the call: this = a0, esi = edx, arg0 = original this, arg1 = a1 (the core pops those two, `RET 8`). The forwarder's third stack arg `a2` is not read, only popped. Propagates the core's return unchanged. 24 bytes. No in-image CALL (data ref in the SCOMP.CPP dispatch table at `0x6cfee0`); `FUN_0041e720` walks that table (`0x6cfec8`..`0x6cfee4`) |
 
 ## SCOMP.CPP: the zlib compressor

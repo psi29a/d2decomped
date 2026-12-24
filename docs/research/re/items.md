@@ -889,6 +889,32 @@ call; that getter reads its stack argument only. 38 defects are planted and caug
 (run 2026-12-15: `cd tools/emu && .venv/bin/python client_item_free.py --exe
 /path/to/game.exe --mutation-check`, and the same at `--count 1`).
 
+### The saved-item constructor, FUN_004c0f20 (saved_item_create) — traced 2026-12-14
+
+The table's row for `004c0f20` gets its details here; the oracle is
+`tools/emu/saved_item_create.py` (fake packet and unit blocks behind scripted
+`unit_create` / `item_read_bitstream`, with the flag-word helpers running on
+real code). The convention: EBX a packet block — `[ebx+2]` a size byte whose
+minus 8 feeds both readers, `[ebx+4]` the unit id, `[ebx+8]` the bitstream
+buffer; EAX an already-parsed header pointer or 0; three stdcall stack words
+(x, y and a notify gate); plain `RET 0xc`.
+
+With no parsed header it calls `saved_item_header_60` (0x62e410) on
+`[ebx+8]` first. Then `unit_create(id, hdr+0 dword, x, y, type 4, hdr+8 byte)`
+builds the unit — the fixed 4 is the item unit type — and
+`item_read_bitstream(unit, [ebx+8], size-8, 0, 0, 0x60, &err)` loads it. A
+nonzero `err` takes the failure path: `unit_remove_table_a(id, 4)` (0x465ee0)
+and return 0. On success the unit's flag word (`[unit+0x14]+0x18`, the field
+the inventory docs call the item flags) drops bit 1 when `hdr+0xc` carries bit
+1, through the clear half of `FUN_006280d0`. With the third stack argument
+nonzero it then tests bit 0x10 of that word with `FUN_006280a0` and, while the
+bit is clear, asks FUN_00478680 (`CL 0x37`, EDX id; the upper ECX bits are
+caller leftovers) about the unidentified item. It returns the unit or 0. A
+null unit from `unit_create` reaches the same gates but touches nothing: only
+the query can fire, since both flag helpers refuse a null (or non-type-4)
+unit. The twelve call sites sit in the saved-item and cursor handlers of this
+section's table; units.md:223 lists it beside its `+0xd` sibling FUN_004c0ff0.
+
 ## Plumbing d2d does its own way
 
 Nothing to port: `replaced.tsv` has a row for each.

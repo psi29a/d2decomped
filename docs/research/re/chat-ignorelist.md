@@ -107,13 +107,14 @@ Cited from the decompile; it takes the file name in ESI and the line in EBX
 
 ## FUN_004117a0: Storm memory error report
 
-Cited from the decompile (no oracle run); d2d: not ported. 42 bytes. The
-message and code arrive in registers (the decompile shows ESI as an unnamed
-input). It calls `FUN_0041c340` (stores the code in `DAT_007790f4` and
-`SetLastError`), then, if `DAT_007784c0` is non-zero, `FUN_0041caf0(.., 0, 1,
-1)` (the error report; `FUN_00411620` calls the same function with 0, 0, 1 and
-then `ExitProcess`). It returns to its caller, so a bad free is reported, not
-fatal. Callers: `00411910`, `00411f00`, `004122f0`, `004124b0`, `00412650`
+Traced with tools/emu/storm_mem_error_report.py; d2d: not ported. 42 bytes.
+The code arrives in ESI (pushed as the single argument of `FUN_0041c340`,
+which stores it in `DAT_007790f4` and calls `SetLastError`, ret 4), param_1 is
+the source-module string and param_2 an integer line/kind. If `DAT_007784c0`
+is non-zero, `FUN_0041caf0(code, source, line, 0, 1, 1)` reports the error (see
+source-error-detail.md; `FUN_00411620` calls it with 0, 0, 1 and then
+`ExitProcess`). It returns to its caller, so a bad free is reported, not fatal.
+Callers: see storm-mem-error-report.md
 (which passes `"SMemFree()"` and -1).
 
 ## FUN_00411910: is this a live Storm block?

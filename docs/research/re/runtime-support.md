@@ -270,7 +270,8 @@ In address order. Read the same way (decompile; the date routines and
   + 4, links the result into its new bucket and returns result + 4. With
   the block not found it returns 0; a failed `_realloc` prints `"Unable
   to allocate free block of %s"` and is the internal error, line 0x421.
-- **`FUN_0040abe0`** returns 0; `FUN_00477980` calls it.
+- **`FUN_0040abe0`** returns 0; `FUN_00477980` calls it — the "Async Files"
+  line's constant counter, proven by oracle in async-files-zero-get.md.
 
 ### No caller
 
