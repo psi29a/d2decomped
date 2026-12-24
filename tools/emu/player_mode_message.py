@@ -57,7 +57,8 @@ a time in the model: `type_check_dropped`, `room_zero_goes_on`, `mode_one_reject
 `unit_flags_touched` and `stack_imbalanced`.
 
 The unit's type is never written here, so no case has one the call changes; the block is compared
-whole to show that.
+whole against the bytes planted before the call, and ESI is expected back as 0 for a null unit or
+the planted unit address otherwise.
 """
 import argparse
 import hashlib
@@ -147,7 +148,8 @@ class Rig:
         for offset, word in ((TYPE_WORD_OFF, case.kind), (MODE_OFF, case.mode),
                              (OTHER_WORD_OFF, OTHER_WORD)):
             data[offset:offset + 4] = (word & MASK32).to_bytes(4, "little")
-        machine.mu.mem_write(unit, bytes(data))
+        unit_before = bytes(data)
+        machine.mu.mem_write(unit, unit_before)
 
         self.events = ()
         self.room = case.room
@@ -158,6 +160,7 @@ class Rig:
         read = machine.mu.reg_read
         return {
             "unit": unit,
+            "unit_before": unit_before,
             "events": self.events,
             "eax": eax,
             "ecx": read(UC_X86_REG_ECX),
@@ -223,7 +226,7 @@ def model(case, got, mutation=None):
         "ecx": message_register(case, sends, mutation),
         "edx": unit_register(got, case, sends, mutation),
         "ebx": INCOMING_EBX,
-        "esi": got["esi"],
+        "esi": 0 if case.null_unit else got["unit"],
         "edi": INCOMING_EDI if mutation != "edi_not_restored" else (mode & MASK32),
         "ebp": INCOMING_EBP,
         "esp": ENTRY_SP + (4 if mutation == "stack_imbalanced" else 0),
@@ -258,8 +261,8 @@ def unit_register(got, case, sends, mutation=None):
 
 
 def _block(got, case, mutation=None):
-    """The unit's bytes afterwards: unchanged here, and a port that touches it shows."""
-    data = bytearray(got["unit_after"])
+    """The unit's bytes afterwards: unchanged from the planted block; a port that touches it shows."""
+    data = bytearray(got["unit_before"])
     if mutation == "unit_flags_touched":               # one that writes into the unit as well
         at = OTHER_WORD_OFF
         data[at:at + 4] = ((mode_word(case) if not case.null_unit else 0) & MASK32).to_bytes(4, "little")
