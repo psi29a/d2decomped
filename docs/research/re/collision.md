@@ -3268,9 +3268,11 @@ value equal to the unit's current life; the unit is already in mode 3, so
 the 1/3 gate always applies) and case 0x13 (the second hit message, the
 only throttled caller).
 
-Not traced: which MonStats2 column `+0x11d` is, stat 0x8c's row in
-ItemStatCost, missile 0x12's row. d2d: no equivalent (`git grep` finds no
-blood-trail code); not ported. **Verified**: `tools/emu/blood_trail.py` runs
+`+0x11d` is MonStats2 `bleed`; missiles 0x12..0x15 are `blood1`, `blood2`,
+`bigblood1`, `bigblood2`. Not traced: stat 0x8c's row in ItemStatCost. d2d:
+`blood_trail` (`components/game/monster_shows.cpp`), from a get-hit, Open Wounds
+(`FUN_004ca030`), Find Potion and Find Item; `tests/game/test_blood_trail.cpp`
+replays the oracle's `--inc` cases. **Verified**: `tools/emu/blood_trail.py` runs
 `004af890` for real, with the eight calls it makes hooked (the stat 0x8c read,
 the path-velocity test, the direction byte, the room, the two path
 coordinates, the collision-mask test and the missile spawn), the unit, its

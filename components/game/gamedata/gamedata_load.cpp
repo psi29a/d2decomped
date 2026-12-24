@@ -412,7 +412,7 @@ void load_monsters(GameData& game_data, const d2d::mpq::Stack& mpqs) {
     for (const char* name : { "arrow", "denofevillight", "cairnstones", "orbmist", "radamentdeath", "radamenthandofgod", "mephistodeathcontrol", "mephistofirewallmaker",
                               "mephistoholedelay", "mephistodonotdraw", "ancient death center", "ancient death cloud", "towermist", "towerchestspawner",
                               "brdeathcontrol", "brdeathspirits1", "brdeathsmokes1", "durieldeathcontrol", "queendeathcenter", "izual control", "cursecenter",
-                              "hellmeteorball", "hellmeteorup", "hellmeteorlaunch1", "hellmeteorlaunch2", "hfcontrol", "nehlithakcontrol", "nihlithak1", "baalfx control", "worldstone shake", "anya center", "overseercontrol", "taintedsuncontrol", "andycontrol0" })
+                              "blood1", "blood2", "bigblood1", "bigblood2", "explodingarrowexp", "fireexplosion", "baalteleport", "hellmeteorball", "hellmeteorup", "hellmeteorlaunch1", "hellmeteorlaunch2", "hfcontrol", "nehlithakcontrol", "nihlithak1", "baalfx control", "worldstone shake", "anya center", "overseercontrol", "taintedsuncontrol", "andycontrol0" })
         skill_missiles.emplace(name);
     skill_missiles.erase("");
     std::map<int, std::string> missile_names;           // Id -> Missile

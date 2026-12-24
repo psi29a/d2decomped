@@ -620,6 +620,8 @@ struct Fight {
     Missile* lay_sight(const std::string& name, int lvl, float x, float y, std::uint32_t now_ms);
     static void send_sight(Missile& made, int off_x, int off_y);
     void monster_shows(Monster& monster, std::uint32_t now_ms);
+    void sheds_blood(Monster& monster, int count, bool seldom, std::uint32_t now_ms);
+    std::uint32_t wounds_bled_ms = 0;               // Open Wounds' next drop, one for every bleeder (DAT_007c78b0)
     void start_sights(const d2d::rules::Skill& skill, int lvl, float x, float y, float to_x, float to_y, std::uint32_t now_ms);
     void revive_sight(const d2d::rules::Skill& skill, int lvl, const Monster& corpse, std::uint32_t now_ms);
     void corpse_sights(const d2d::rules::Skill& skill, int lvl, const Monster& corpse, d2d::rules::Rng& seed, std::uint32_t now_ms);

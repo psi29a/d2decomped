@@ -38,6 +38,16 @@ auto Fight::lay_sight(const std::string& name, int lvl, float x, float y, std::u
 
 auto Fight::send_sight(Missile& made, int off_x, int off_y) -> void { SightLayer::send(made, off_x, off_y); }
 
+auto Fight::sheds_blood(Monster& monster, int count, bool seldom, std::uint32_t now_ms) -> void {
+    if (!level) return;
+    auto& unit = monster.unit;
+    if (!unit.client_seeded) {
+        unit.client_seed = client_unit_seed(*level, room_of(*level, unit.x, unit.y));
+        unit.client_seeded = true;
+    }
+    blood_trail({ *game_data, *level, pending, now_ms }, { unit.x, unit.y, unit.facing.now, monster.npc.bleed, monster.mode == "GH", 0 }, count, seldom, unit.client_seed);
+}
+
 // A monster's cast that started or landed this frame, on its client unit's seed (monster_shows.hpp).
 auto Fight::monster_shows(Monster& monster, std::uint32_t now_ms) -> void {
     const auto landed = std::exchange(monster.landed, {});

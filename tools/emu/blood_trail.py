@@ -42,11 +42,12 @@ in both directions, the bleed byte at zero, a count of zero and of several,
 both slot formulas, the direction byte's shift, each of the eight offsets, the
 scan running out, the collision answer in both words, the roll for a power of
 two and for an odd bleed, and all three unit types that read the path's raw
-words. `--mutation-check` plants one defect at a time in the model, and
+words. `--inc FILE` writes what game.exe did for tests/test_blood_trail.cpp: the unit's mode, its bleed byte, seed, count, flag,
+stat 0x8c, whether it moves, its facing and the walls round it (a bit a slot); then each drop's x, y and missile id, and
+the seed after. `--mutation-check` plants one defect at a time in the model, and
 `CLAIMS` lists them.
 
-`d2d` has no blood-trail code (collision.md), so nothing is compared against a
-port.
+The port is `blood_trail` (components/game/monster_shows.cpp).
 """
 import argparse
 import hashlib
@@ -558,12 +559,31 @@ CLAIMS = (
 )
 
 
+def write_cases(rig, path):
+    """Monsters with a row, at (100, 100), over the walls of `blocked`."""
+    rng = random.Random(7)
+    out = "// Stock game.exe 1.14d; tools/emu/blood_trail.py --inc.\n// mode, bleed, seed, count, flag, stat, moves, facing, walls, { x, y, id }..., seed after\n"
+    for number in range(160):
+        walls = rng.choice((0, 0, rng.getrandbits(8), 0xFF))
+        cfg = build(number, type=1, mode=rng.choice((1, 2, 3)), cls=1, stats2_row=1, bleed=rng.choice((0, 1, 2)), count=rng.choice((1, 1, 3, 5)), flag=number % 4 == 0,
+                    stat=rng.choice((0, 0, 0, 2)), has_path=rng.choice((True, True, False)), direction=rng.choice((0, 7, 8, 23, 40, 63)), path=True, row_count=ROW_COUNT,
+                    seed_hi=rng.getrandbits(31))
+        cfg["path_x"] = cfg["path_y"] = 100
+        cfg["blocked"] = {(100 + OFFSETS_X[slot], 100 + OFFSETS_Y[slot]) for slot in range(8) if walls >> slot & 1}
+        got = rig.run(cfg)
+        drops = " ".join("{ %d, %d, %d }," % (event[3] - 100, event[4] - 100, event[2]) for event in got["events"] if event[0] == "missile")
+        out += "{ %d, %d, { %uu, %uu }, %d, %d, %d, %d, %d, %d, { %s }, { %uu, %uu } },\n" % (
+            cfg["mode"], cfg["bleed"], cfg["seed_lo"], cfg["seed_hi"], cfg["count"], cfg["flag"], cfg["stat"], cfg["has_path"], cfg["direction"], walls, drops, *got["seed"])
+    path.write_text(out, encoding="utf-8")
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--exe", type=Path, help="game.exe 1.14d")
     parser.add_argument("--count", type=int, default=48)
     parser.add_argument("--seed", type=int, default=20261215)
     parser.add_argument("--mutation-check", action="store_true")
+    parser.add_argument("--inc", type=Path)
     args = parser.parse_args()
     if args.count <= 0:
         raise SystemExit("--count must be greater than 0")
@@ -577,6 +597,9 @@ def main():
 
     machine = emu.Emu(str(exe))
     rig = Rig(machine)
+    if args.inc:
+        write_cases(rig, args.inc)
+        return
 
     made = 0
     for name, overrides in FIXED:

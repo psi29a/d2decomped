@@ -217,6 +217,7 @@ auto Fight::new_game(int difficulty) -> void {
         kept_pending.clear();
         spawning.next_monster_id = 1;
         revived_ids.clear();                                   // the ids start over
+        wounds_bled_ms = 0;
         if (actor->merc) actor->merc->id = spawning.next_monster_id++;   // the save's merc, made as the player loads (merc_joins)
         missiles.clear();
         actor->regen.clear();
@@ -683,8 +684,13 @@ auto Fight::monster_sounds(Monster& monster, std::uint32_t now_ms) -> void {
                     start_sights(*skill, 1, monster.unit.x, monster.unit.y, (float(monster.skill_x) + 0.5f) / 5, (float(monster.skill_y) + 0.5f) / 5, now_ms);
                 }
             }
+        if (now_ms < monster.bleed_until && now_ms > wounds_bled_ms) {   // openwounds' cltactivefunc 85 (FUN_004ca030)
+            wounds_bled_ms = now_ms + 5 * 40;
+            sheds_blood(monster, 1, false, now_ms);
+        }
         if (monster.mode != monster.last_mode) {
             monster.last_mode = monster.mode;
+            if (monster.mode == "GH") sheds_blood(monster, 1, false, now_ms);   // 0x4b03df
             monster.sound_ms = now_ms;                  // a mode's sound (unit +0x7c: FUN_004cb6a0, FUN_004cc410, FUN_004cb890); 0x4cab30, 0x4cab60: read, set
             // Struck (FUN_004cc410): the hit's impact and its element's layer, but a critter's.
             // Its state 0x92 skip needs no test: only a gone Baal (FUN_005ef620) and

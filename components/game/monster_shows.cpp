@@ -14,6 +14,7 @@
 #include <algorithm>
 #include <array>
 #include <cmath>
+#include <cstddef>
 #include <cstdint>
 #include <utility>
 #include <vector>
@@ -106,6 +107,28 @@ void SightLayer::scatter_gore(const std::string& row, int lvl, float& x, float& 
             send(*gore, off_x, off_y);
             gore->dir = int(way) * 16;                       // the callback 0x4c7470, on the next one's index
         }
+    }
+}
+
+// FUN_004af890: each drop on the first subtile round it that's clear of walls, from the one its seed and its facing pick.
+void blood_trail(const SightLayer& sights, const Bleeder& bleeder, int count, bool seldom, d2d::rules::Rng& seed) {
+    static constexpr std::array<int, 8> kRoundX{ 0, -1, -2, -1, 0, 1, 2, 1 }, kRoundY{ 2, 1, 0, -1, -2, -1, 0, 1 };
+    static constexpr std::array<const char*, 4> kBlood{ "blood1", "blood2", "bigblood1", "bigblood2" };
+    if (seldom && seed.next() % 25 != 0) return;
+    if (bleeder.struck && seed.next() % 3 != 0) return;
+    if (bleeder.bleed <= 0) return;
+    const int at_x = subtile(bleeder.x), at_y = subtile(bleeder.y);
+    for (int drop = 0; drop < (bleeder.extra != 0 ? bleeder.extra : count); ++drop) {
+        const std::uint32_t roll = seed.next();
+        const auto from = std::size_t((bleeder.moves ? roll % 7 + std::uint32_t(bleeder.facing >> 3) - 3 : roll) & 7);
+        std::size_t tried = 0;
+        while (tried < 7 && sights.level.blocked(centre(at_x + kRoundX[(from + tried) & 7]), centre(at_y + kRoundY[(from + tried) & 7]), 1)) ++tried;
+        if (tried == 7) return;
+        const auto spot = (from + tried) & 7;
+        const auto row = std::size_t(seed(2 * bleeder.bleed));
+        const auto onward = std::size_t(bleeder.facing >> 3 & 7);
+        if (auto* made = sights.lay(kBlood[std::min(row, kBlood.size() - 1)], 1, centre(at_x + kRoundX[spot]), centre(at_y + kRoundY[spot])))
+            SightLayer::send(*made, kRoundX[onward], kRoundY[onward]);   // sent nowhere: on by its facing (FUN_004c51e0)
     }
 }
 

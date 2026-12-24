@@ -37,6 +37,17 @@ struct MonsterCast {
     int level = 1, facing = 0;  // 0..63
 };
 
+struct Bleeder {
+    float x = 0, y = 0;
+    int facing = 0;              // 0..63
+    int bleed = 0;               // MonStats2 bleed
+    bool struck = false;         // in its get-hit: a third of the time
+    int extra = 0;               // stat 0x8c: the drops in place of the count
+    bool moves = true;           // its path has a velocity
+};
+// Blood round a monster (`seldom`: one time in 25).
+void blood_trail(const SightLayer& sights, const Bleeder& bleeder, int count, bool seldom, d2d::rules::Rng& seed);
+
 void monster_start_shows(const SightLayer& sights, const d2d::rules::Skill& skill, const MonsterCast& cast);
 void monster_do_shows(const SightLayer& sights, const d2d::rules::Skill& skill, const MonsterCast& cast, int anim_rate, d2d::rules::Rng& seed,
                       std::vector<d2d::rules::Quake>& quakes);
