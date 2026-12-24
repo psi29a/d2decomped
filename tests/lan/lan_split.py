@@ -114,15 +114,10 @@ try:
     check("Seat1 (Blood Moor) sees it", bool(got_1), got_1)
     check("Seat2 sees its own line", bool(saw(S2, "hello from the plains")), chat(S2))
 
-    print("8. a death heard everywhere: Seat1 dies in the Blood Moor")
-    seat1_id = next(l.split("\t")[0] for l in ctl(H, "debug players").splitlines() if "\tSeat1\t" in l)
-    ctl(H, f"debug die {seat1_id}")
-    death = None
-    for _ in range(20):
-        death = next((l for l in chat(S2) if l.startswith("Seat1") and "join" not in l and ":" not in l), None)
-        if death: break
-        time.sleep(0.5)
-    check("Seat2 (Cold Plains) hears Seat1 died", bool(death), death or chat(S2))
+    print("8. a death heard everywhere: Seat1 dies in the Blood Moor, by the host's hand")
+    ids = {r[1]: r[0] for r in (l.split("\t") for l in ctl(H, "debug players").splitlines()) if len(r) >= 2}
+    ctl(H, f"debug die {ids['Seat1']} {ids['Host']}")          # a death with no killer has no message (FUN_00580ec0)
+    check("Seat2 (Cold Plains) hears Seat1 died", bool(saw(S2, "Seat1 was slain by Host", 10)), chat(S2))
 
     print("9. party quest credit goes by act: the host clears the Den, Seat2 in the Cold Plains shares it")
     def den_bits(): return {r[1]: int(r[8], 16) for r in (l.split("\t") for l in ctl(H, "debug players 1").splitlines()) if len(r) >= 9}

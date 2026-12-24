@@ -17,6 +17,7 @@
 #include <missiles.hpp>
 #include <monsters.hpp>
 #include <pets.hpp>
+#include <points.hpp>
 #include <rules.hpp>
 #include <skills.hpp>
 #include <sound_ids.hpp>
@@ -160,13 +161,59 @@ auto Fight::skill_element(d2d::rules::Fighter& fighter, const d2d::rules::Skill&
 
 // A state of the same States.txt group goes off as this one comes on (FUN_0056c740).
 auto Fight::add_state(const d2d::rules::Skill& skill, int lvl, std::uint32_t until) -> void {
-        const auto group_of = [&](const d2d::rules::Skill& row) { return state_group(row.aurastate); };
-        const int group = group_of(skill);
-        std::erase_if(actor->self_states, [&](const SelfState& state) {
+        replace_state(actor->self_states, skill, { skill.id, lvl, until, actor->next_effect_instance() });
+    }
+
+auto Fight::replace_state(std::vector<SelfState>& states, const d2d::rules::Skill& skill, SelfState next) const -> void {
+        const int group = state_group(skill.aurastate);
+        std::erase_if(states, [&](const SelfState& state) {
             const auto* other = game_data->skills.get(state.skill);
-            return state.skill == skill.id || (group != 0 && other && other->aurastate != skill.aurastate && group_of(*other) == group);
+            return state.skill == skill.id || (group != 0 && other && other->aurastate != skill.aurastate && state_group(other->aurastate) == group);
         });
-        actor->self_states.push_back({ skill.id, lvl, until, actor->next_effect_instance() });
+        states.push_back(std::move(next));
+    }
+
+auto Fight::state_stat(const d2d::rules::Skill& skill, const SelfState& state, std::size_t index, const d2d::rules::CalcEnv& env) const -> int {
+        return state.given ? (*state.given)[index] : d2d::rules::eval_calc(game_data->skills, skill.aura_calc[index], env, skill.id, state.level);
+    }
+
+// 0x56cba0 and the client's FUN_004c5fa0: a monster the caster owns (FUN_0058f0d0), its PetType row (FUN_00574a20) with unsummon.
+auto Fight::unsummonable(int id) -> Pet* {
+        const auto pet = std::ranges::find_if(actor->pets, [&](const Pet& owned) { return owned.monster.id == id && owned.monster.alive() && owned.where == level && !owned.unlisted; });
+        if (pet == actor->pets.end()) return nullptr;
+        const auto* skill = game_data->skills.get(pet->skill);
+        const auto* type = skill ? game_data->pet_type(skill->pettype) : nullptr;
+        return type && type->unsummon ? &*pet : nullptr;
+    }
+
+// FUN_005ca030 (do 25): on the target when FUN_00554de0 takes it and the caster for one side, a merc or a pet standing for
+// its owner: the caster's own, or both players in one party. The state's length and stats are the caster's.
+auto Fight::enchant_unit(const d2d::rules::Skill& skill, int lvl, std::uint32_t now_ms) -> bool {
+        const auto env = calc_env();
+        const int len = d2d::rules::eval_calc(game_data->skills, skill.auralen, env, skill.id, lvl);
+        SelfState state{ skill.id, lvl, len > 0 ? now_ms + std::uint32_t(len) * 40 : ~0u };
+        auto& given = state.given.emplace();
+        for (std::size_t i = 0; i < given.size(); ++i) given[i] = d2d::rules::eval_calc(game_data->skills, skill.aura_calc[i], env, skill.id, lvl);
+        for (Hero* hero : heroes) {
+            if (hero != actor && (actor->party < 0 || hero->party != actor->party)) continue;
+            state.instance = hero->next_effect_instance();
+            if (actor->cast_unit_type == 0) {
+                if (hero == actor || int(hero->id) != actor->cast_unit) continue;
+                replace_state(hero->self_states, skill, std::move(state));
+                return true;
+            }
+            if (hero->merc && hero->merc->alive() && hero->merc->id == actor->cast_unit) {
+                replace_state(hero->merc_self_states, skill, std::move(state));
+                return true;
+            }
+            for (auto& pet : hero->pets)
+                if (pet.monster.id == actor->cast_unit && pet.monster.alive() && pet.where == level) {
+                    replace_state(pet.buffs, skill, std::move(state));
+                    pet_buffs(pet);
+                    return true;
+                }
+        }
+        return false;
     }
 
 // FUN_005c9480 (do 18), FUN_005c9c10 (do 23) and do 25 on the merc, the caster an item's cast (FUN_0056f7f0 with the
@@ -181,12 +228,7 @@ auto Fight::merc_add_state(const d2d::rules::Skill& skill, int lvl, std::uint32_
         if (std::ranges::any_of(skill.aura_event, [](const std::string& event) { return !event.empty(); })) return false;
         const int len = d2d::rules::eval_calc(game_data->skills, skill.auralen, merc_calc_env(), skill.id, lvl);
         const std::uint32_t until = len > 0 ? now_ms + std::uint32_t(len) * 40 : ~0u;
-        const int group = state_group(skill.aurastate);
-        std::erase_if(actor->merc_self_states, [&](const SelfState& state) {
-            const auto* other = game_data->skills.get(state.skill);
-            return state.skill == skill.id || (group != 0 && other && other->aurastate != skill.aurastate && state_group(other->aurastate) == group);
-        });
-        actor->merc_self_states.push_back({ skill.id, lvl, until, actor->next_effect_instance() });
+        replace_state(actor->merc_self_states, skill, { skill.id, lvl, until, actor->next_effect_instance() });
         return true;
     }
 
@@ -855,6 +897,12 @@ auto Fight::row_damage(const GameData::MissileInfo& missile_info, int lvl, const
             damage.elo = missile_elem(*game_data, missile_info, env, skill_id, lvl, false);
             damage.ehi = std::max(missile_elem(*game_data, missile_info, env, skill_id, lvl, true), damage.elo);
         }
+        // FUN_0064b860 0x64b94f (FUN_0064aba0): stat 329..332 by the element on each end; magic has none.
+        if (missile_info.apply_mastery && env.stat && damage.etype >= 0 && damage.etype <= 3) {
+            const int mastery = env.stat(d2d::d2s::kPassiveFireMastery + damage.etype);
+            damage.elo += d2d::rules::mul_div(damage.elo, mastery, 100);
+            damage.ehi += d2d::rules::mul_div(damage.ehi, mastery, 100);
+        }
         // FUN_0064b860's no-Skill branch (row +0x194 < 1): the row's own physical, FUN_0064af20 / FUN_0064aff0.
         damage.phys_lo = missile_phys(*game_data, missile_info, env, skill_id, lvl, false);
         damage.phys_hi = std::max(missile_phys(*game_data, missile_info, env, skill_id, lvl, true), damage.phys_lo);
@@ -973,7 +1021,9 @@ auto Fight::prg(const d2d::rules::Skill& skill, ServerDoFunction func, int count
             d2d::rules::Rng spread{ seed.next() };
             for (int k = 0; k < std::max(radius, 1); ++k) {
                 const auto [offset_x, offset_y] = d2d::rules::release_spread_offset(spread);
-                launch(*missile_info, skill, lvl, target_x, target_y, float(offset_x) / 5, float(offset_y) / 5, missile_info->range + missile_info->lev_range * lvl, now_ms);
+                auto& released = launch(*missile_info, skill, lvl, target_x, target_y, float(offset_x) / 5, float(offset_y) / 5, missile_info->range + missile_info->lev_range * lvl, now_ms);
+                released.way_x = offset_x; released.way_y = offset_y;
+                released.way_seed = spread.low;
             }
             return;
         }

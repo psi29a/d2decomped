@@ -37,6 +37,22 @@ struct OneShot {
     bool operator==(const OneShot&) const = default;
 };
 using OneShots = std::vector<OneShot>;
+
+// What a hit with a second layer flashes on the unit it knocks into a get-hit, back or down (FUN_00480d20: both halves of its
+// hit class set; tools/emu/unitmode_hit_overlay.py): an Overlay.txt row, 0 none.
+constexpr int hit_overlay(int hit_class) {
+    if ((hit_class & 0xf) == 0) return 0;
+    switch (hit_class & 0xf0) {
+        case 0x10: return 0x36;
+        case 0x20: return 0x51;
+        case 0x30: return 0x24;
+        case 0x40: return 0x01;
+        case 0x70: return 0x93;
+        case 0x80: return 0x15;
+        case 0x90: return 0x71;
+        default: return 0;
+    }
+}
 void add_one_shot(OneShots& list, int row, std::uint32_t start);
 
 // A skill start's cast overlay (FUN_004c6140): its castoverlay, or its ItemCastOverlay when cast

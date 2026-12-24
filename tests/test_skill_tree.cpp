@@ -240,7 +240,7 @@ int main() try {
     scene.strings = d2d::tbl::Table(one_string_tbl("SkillName", "1"));
     const auto hovered = [&](d2d::client::SkillTreeTip* late_tip) {
         std::fill(framebuffer.begin(), framebuffer.end(), 0x80);   // grey: the tooltip's darkened box shows on it
-        d2d::client::draw_skill_tree(framebuffer, scene, 0, 1, levels, stats, {}, {}, -1, icon_left + 8, icon_bottom - 8, d2d::client::kTreeR, late_tip);
+        d2d::client::draw_skill_tree(framebuffer, scene, 0, 1, levels, stats, {}, {}, -1, icon_left + 8, icon_bottom - 8, d2d::client::tree_right(), late_tip);
     };
     hovered(nullptr);
     const auto at_once = framebuffer;

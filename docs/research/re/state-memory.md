@@ -73,3 +73,30 @@ here: it stays counted.
 | `FUN_00666130` | `DRLG\Preset.cpp` 0x597, 0x598 | frees a preset's two blocks |
 | `FUN_0066a1a0` | | frees the table at `0x96d628` |
 | `FUN_0066eea0` | `DRLG\RoomTile.cpp` 0x533 | allocates a room's 0x2c-byte tile record (+0x54) zeroed, once |
+
+## Plumbing d2d does its own way
+
+Nothing to port: `replaced.tsv` has a row for each.
+
+| Functions | What | In d2d |
+|---|---|---|
+| `FUN_00451850`, `FUN_004723c0`, `FUN_004758d0`, `FUN_00475fd0`, `FUN_00476fb0`, `FUN_004794b0`, `FUN_0049a020`, `FUN_0049d370`, `FUN_0049d410`, `FUN_0049d490`, `FUN_0049d4d0`, `FUN_0049e300`, `FUN_004a0010` | walks a list and frees its nodes, then zeroes the head | holds game state in C++ containers that free themselves |
+| `FUN_004dc0b0` | an event node's next | holds game state in C++ containers that free themselves (no pool to allocate from or free to) |
+| `FUN_00524e40` | frees the string tables and the missing-key list, count dropped first | holds game state in C++ containers that free themselves (no pool to allocate from or free to) |
+| `FUN_00534800`, `FUN_00535fb0`, `FUN_00536640`, `FUN_00537120`, `FUN_00546e90`, `FUN_00547b50` | only allocates / copies / frees blocks | holds game state in C++ containers that free themselves (no pool to allocate from or free to) |
+| `FUN_00534970` | frees the leaver's corpses; d2d's are in Player::corpses and go with the player | holds game state in C++ containers that free themselves (no pool to allocate from or free to) |
+| `FUN_0053afd0`, `FUN_0053ff90` | frees each unit list; allocates the party control, first id 3 | holds game state in C++ containers that free themselves (no pool to allocate from or free to) |
+| `FUN_0054f520`, `FUN_0054f580` | allocates / frees the 8-byte object header chain, nothing else | holds game state in C++ containers that free themselves (no pool to allocate from or free to) |
+| `FUN_00552a00`, `FUN_00555770`, `FUN_00555ae0`, `FUN_00557ee0` | unit removal's frees: overhead text, unit data, event list, a chain's units, an owner's items (each off its grid / slot, then FUN_00555600) | holds game state in C++ containers that free themselves (no pool to allocate from or free to) |
+| `FUN_00552db0`, `FUN_00553060`, `FUN_005530f0`, `FUN_00555580` | the per-type unit hash chains (0x6e10e0 offsets, id & 0x7f, next +0xe4): insert, next, unlink; d2d's units sit in vectors | holds game state in C++ containers that free themselves (no pool to allocate from or free to) |
+| `FUN_00571f40`, `FUN_00572560`, `FUN_00572ba0`, `FUN_00572bc0`, `FUN_005736a0`, `FUN_00575af0` | allocates and zeroes, or frees, a player's intro words, an NPC's talker chain, a monster's data, the pet lists, a unit's message queue | holds game state in C++ containers that free themselves (no pool to allocate from or free to) |
+| `FUN_0058ebc0`, `FUN_0058ec90` | allocates a monster's AI control (0x40 bytes) / a node on its command ring | holds game state in C++ containers that free themselves (no pool to allocate from or free to) |
+| `FUN_0059f8a0`, `FUN_0059f8e0` | a missile's data allocated and its flags cleared / freed with its events | holds game state in C++ containers that free themselves (no pool to allocate from or free to) |
+| `FUN_005a6490`, `FUN_005a64d0`, `FUN_005b1880`, `FUN_005b1a20` | monster mode record and Targets.cpp per-player slots (8 at game +0x10f8): allocate, free | holds game state in C++ containers that free themselves (no pool to allocate from or free to) |
+| `FUN_00620150`, `FUN_00620210` | unit +0xa8's first node; its current one set | keeps a character's skill levels in an array (d2s::Stats::skills), its item skills on the items and a cast's own words on the player or monster: no skill node list |
+| `FUN_00627d00` | an item's data freed, off its inventory first | holds game state in C++ containers that free themselves (no pool to allocate from or free to) |
+| `FUN_0063d650`, `FUN_0063d670` | a corpse node's fields; d2d's World keeps corpses in a vector | holds game state in C++ containers that free themselves (no pool to allocate from or free to) |
+| `FUN_0063e810` | copies a monster's or a player's shown name (wide) onto its data +0x2c | holds game state in C++ containers that free themselves (no pool to allocate from or free to) |
+| `FUN_00650e60`, `FUN_00650e70` | a seed's two words read and set, round the charge release's one shown step (0x5d5220) | a seed is a value (d2d::rules::Rng), kept and put back by assignment |
+| `FUN_0065a900` | UnitFinds.cpp: the found list grows by 15 | holds game state in C++ containers that free themselves (no pool to allocate from or free to) |
+| `FUN_00660f30`, `FUN_006611a0`, `FUN_006611d0`, `FUN_006611e0`, `FUN_00661200`, `FUN_00661210`, `FUN_00661220`, `FUN_00661230`, `FUN_00661240`, `FUN_00661270`, `FUN_006612a0`, `FUN_00661480` | a waypoint record, an overhead chat text and an NPC's message list allocated, freed, one field read or set, copied out for the packet (at most 8) | holds game state in C++ containers that free themselves (no pool to allocate from or free to) |

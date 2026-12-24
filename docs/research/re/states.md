@@ -207,3 +207,11 @@ stay. Oracle: `tools/emu/state_death.py` (`--mutation-check`), against
 `bossstaydeath`: d2d's monsters keep no state bitmap), so `FUN_005a6520`'s call is
 not ported. `FUN_00627540`, which drops stat lists, is a separate claim
 (frontier-ring.md).
+
+## Plumbing d2d does its own way
+
+Nothing to port: `replaced.tsv` has a row for each.
+
+| Functions | What | In d2d |
+|---|---|---|
+| `FUN_004d9f40` | a state's end: its remfunc (12 of them) and Chilling Armor's event taken off | reads each unit's look from its own states where it draws (Scene::disguise_anim) |

@@ -38,6 +38,7 @@ os.makedirs(saves)
 for index, name in enumerate(["Alpha"]):   # expansion softcore, newest first: Alpha
     b = bytearray(0x2FD)
     struct.pack_into("<III", b, 0, 0xAA55AA55, 96, len(b))
+    devctl_client.tag_sections(b)
     b[0x14:0x14 + len(name)] = name.encode()
     b[0x24], b[0x28], b[0x2B] = 0x20, (3 if controller_ux else 2 if corpse_ux else 1), 10
     struct.pack_into("<I", b, 0x30, 1_000_000 - index)   # last played
@@ -197,13 +198,13 @@ if keyboard_ux:
     assert state()["screen"] == "charselect"
     cmd("key Return"); frames(30)
     assert bindings() == expected, "save/reload lost keyboard bindings"
-    # The stock New Stats notification is conditional, not a permanent HUD icon.
+    # The stock New Stats button on the control panel takes a click only while there are points (UI 6).
     cmd("debug statpts 0"); frames(3)
     cmd("click 222 578"); frames(3)
     assert state()["character_panel"] == "0", "invented permanent Character shortcut remains"
     cmd("debug statpts 5"); frames(3)
     screenshot("retail-new-stats.png")
-    cmd("click 55 480"); frames(4)
+    cmd("click 222 578"); frames(4)
     assert state()["character_panel"] == "1", "retail New Stats button did not open Character"
     cmd("key a"); frames(3)
     for tab, close_x in ((1, 415), (2, 415), (3, 571)):

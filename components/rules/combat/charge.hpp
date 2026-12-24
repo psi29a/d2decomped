@@ -7,6 +7,7 @@ namespace d2d::rules {
 
 // Charge's run: FUN_005cf8c0's 7 for its sequence (4: row 0's byte +5). A lap of the run is 7 frames, the attack's do starts the sequence at row 7, and
 // the run's reach at row 8.
+// 0x4c9d70: the frames of the run, from the sequence's first row.
 inline constexpr int kChargeRunFrames = 7;
 
 // What Charge's do (srvdofunc 67, FUN_005cf900) sees as it runs.

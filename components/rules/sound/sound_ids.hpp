@@ -191,4 +191,11 @@ std::array<StartCue, 3> skill_start(const SkillStart& skill, int unit_type, int 
 struct ChargeUp { int prg_sound = 0; bool progressive = false; int state = -1, states = 0, stat = -1, stats = 0; bool listed = false; int count = 0; bool untargeted = false; };
 std::optional<int> charge_up(const ChargeUp& skill);
 
+// The spoken phrases (C->S 0x3f 0x19..0x20: Say 1..7 and Retreat): the class's voice (FUN_004cb9c0), each in two takes.
+inline constexpr int kFirstPhrase = 0x19;
+constexpr int phrase(int cls, int which) {
+    constexpr std::array<int, 7> kChat{ 0xb79, 0xcb1, 0xc15, 0xc63, 0xbc7, 0xd4d, 0xcff };   // amazon_chat_a_1 ...
+    return kChat[std::size_t(std::clamp(cls, 0, 6))] + 2 * std::clamp(which, 0, 7);
+}
+
 }  // namespace d2d::rules::sound_ids

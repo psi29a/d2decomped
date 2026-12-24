@@ -96,3 +96,11 @@ diff -u build/tree-close-oracle.tsv build/tree-close-port.tsv
 ```
 
 The local run produced 21 rows on both sides with no differences.
+
+## Plumbing d2d does its own way
+
+Nothing to port: `replaced.tsv` has a row for each.
+
+| Functions | What | In d2d |
+|---|---|---|
+| `FUN_004a89d0` | the SkillDesc row of a skill id, 0 out of range | reads SkillDesc into Skill (GameData::skills) at load |

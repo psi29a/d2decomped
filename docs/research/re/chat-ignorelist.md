@@ -391,3 +391,13 @@ all nodes, a bucket array (12-byte lists at `+0x1c`, count `+0x18`), mask
 | `FUN_00610d60` | Inserts a name into the ignore table |
 | `FUN_00610eb0` | Ignore by key (`FUN_0060dff0`): new keys are inserted and written to the file |
 | `FUN_00610f90` | Ignore a name as given: inserted, and written to the file as `!name` (the loader `FUN_00611050` strips the `!`) |
+
+## Plumbing d2d does its own way
+
+Nothing to port: `replaced.tsv` has a row for each.
+
+| Functions | What | In d2d |
+|---|---|---|
+| `FUN_004133d0` | SMemReAlloc (0x4133d0): alloc, or lock + grow; std containers do this | owns its memory (no Storm heap) |
+| `FUN_0060eb70`, `FUN_0060f190`, `FUN_0060f1d0`, `FUN_0060f390`, `FUN_0060f9d0`, `FUN_0060fd90`, `FUN_0060fef0`, `FUN_0060ffa0`, `FUN_00610000`, `FUN_00610020`, `FUN_00610050`, `FUN_006100b0`, `FUN_006104a0`, `FUN_006106d0`, `FUN_00610aa0`, `FUN_00610b30` | storm\h\stpl.h template members over StringEntry / MappingEntry (list unlink, bucket array, grow check, rehash, node new / delete) | the standard library's containers (std::unordered_map, std::vector) for Storm's TSHashTable / TSExplicitList templates |
+| `FUN_0060f950` | TSExplicitList<MappingEntry> array freed | the standard library's containers (std::unordered_map, std::vector) for Storm's TSHashTable / TSExplicitList templates |

@@ -817,17 +817,30 @@ client function 37 (FUN_004d6540). FUN_0064a380 reads remaining frames: at 50 re
 10 seconds) it plays `monster_diablo_taunt_1` unplaced; at 150 remaining
 (elapsed 150) it starts strength 25, hold 4000, no ramp or fade.
 Andariel uses FUN_0064a3b0, which reads total minus remaining instead.
+Duriel's death hook (0x4ad368 → FUN_0046bb90) makes `durieldeathcontrol`,
+client function 36 (FUN_004d7400; Range 400). At 325 remaining (elapsed 75,
+0x4d741e) it starts strength 20, hold 6000, no ramp or fade. d2d starts it
+from the kill (`rules::QuestQuake::duriel`).
 The native view carries these effects once to the client; a stock joined
-host's 0x89 and Andariel dying mode also start them. Local co-op shares one
+host's 0x89 and Andariel's or Duriel's dying mode also start them. Local co-op shares one
 screen sequence. Crossing levels clears pending effects, offsets and loop.
 Skipped render ticks process crossed control frames once.
 
 `tools/emu/shake.py` captures the original envelope/mixer and, with
-`--controls`, both missile callbacks. `test_shake` consumes those fixtures.
+`--controls`, the three missile callbacks. `test_shake` consumes those fixtures.
 The executable SHA-256 is pinned by the oracle. This is instruction-level
 execution under Unicorn with stubbed clock, random offsets, unit lookup and
 audio backend; it does not establish live visual or by-ear parity.
 
 Not done: the control missiles' fire/debris visuals, horadricstaff (31),
-durieldeathcontrol (36), anya center (54), royalstrikechaosice (58), skill
+anya center (54), royalstrikechaosice (58), skill
 client function 145 and the Diablo Walks the Earth realm event's shake.
+
+## Plumbing d2d does its own way
+
+Nothing to port: `replaced.tsv` has a row for each.
+
+| Functions | What | In d2d |
+|---|---|---|
+| `FUN_004df630`, `FUN_004df800`, `FUN_004df870`, `FUN_004df880`, `FUN_004df890`, `FUN_004df900`, `FUN_004df9b0`, `FUN_004df9d0`, `FUN_004df9e6`, `FUN_004dfa40`, `FUN_004dfa60`, `FUN_004e0050`, `FUN_004e00c0` | the 16 sample slots 0x7c8a78 and their getters | its mixer owns its channels (apps/d2d/audio/audio.hpp: OpenAL sources; play_sfx picks a free one, keep-by-priority as sound_ids.hpp:93) |
+| `FUN_004e4240` | six volume ticks at once | its mixer steps its fades by time |

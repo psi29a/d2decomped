@@ -43,7 +43,9 @@ void preset_rooms(const OutdoorData& data, const Preset& preset, int def, int fi
 int preset_file(const OutdoorData& data, int level, d2d::rules::Rng& seed, int file_override) {
     // FUN_0061f0e0: the first LvlPrest row whose LevelId (+4) is the level.
     const auto found = std::ranges::find_if(data.presets, [&](const auto& entry) { return entry.second.level_id == level; });
-    const int file = found == data.presets.end() ? 0 : seed(found->second.files);   // FUN_00666ed0
+    // FUN_00666ed0, and a preset level's own pick (FUN_00667430: FUN_0045c3e0 on the level's seed;
+    // -1 when Files is 0, where this roll gives 0).
+    const int file = found == data.presets.end() ? 0 : seed(found->second.files);
     return file_override != -1 ? file_override : file;
 }
 
@@ -162,7 +164,9 @@ std::vector<Outdoor::RoomSeed> generate_maze(const OutdoorData& data, const Maze
     rooms[std::size_t(first)].y = (level_h - maze.height) / 2;
     add(first);
     // The Frozen River, Drifter Cavern and Icy Cellar: the first room alone,
-    // the Frozen River's def on a roll of the level seed (rand(2)).
+    // the Frozen River's def on a roll of the level seed (rand(2)). Their LvlMaze Rooms is 1 at
+    // every difficulty, the only type 33 rows so: FUN_006709b0's type 33 def adds 0x3ea only when
+    // it isn't (FUN_00670810).
     const bool one_room = maze.type == 33 && (level == level_ids::kFrozenRiver || level == level_ids::kDrifterCavern || level == level_ids::kIcyCellar);
     if (one_room) {
         auto& room = rooms[std::size_t(first)];

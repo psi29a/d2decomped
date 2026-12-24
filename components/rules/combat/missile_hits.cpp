@@ -13,6 +13,23 @@
 
 namespace d2d::rules {
 
+// FUN_005ae8a0 (tools/emu/missile_frame_shard_thunk.py).
+MonsterShards monster_shards(int level, int param1, int param2, int param3) {
+    const int levels = level / std::max(param3, 1);
+    return { .every = std::max(param2 - levels, 3), .radius = param1 + std::max(levels, 2) };
+}
+
+// FUN_005aeb60 (tools/emu/strike_approach_gate.py).
+Homing homing(int param1, int param3) { return { .every = param1 < 1 ? 5 : param1, .step = std::max(param3, 1) }; }
+
+// FUN_005b0640 (tools/emu/missile_goal_step.py): a quarter of (4x -+ y, 4y +- x), cut toward 0, never 0.
+std::pair<int, int> swerved_way(std::pair<int, int> way, Rng& seed) {
+    const auto [way_x, way_y] = way;
+    const int side = (seed.next() & 1) != 0 ? -1 : 1;
+    const int turned_x = (way_x * 4 + side * way_y) / 4, turned_y = (way_y * 4 - side * way_x) / 4;
+    return { turned_x == 0 ? 1 : turned_x, turned_y == 0 ? 1 : turned_y };
+}
+
 // FUN_005a9a70: sHitPar1 (+0x4c) over 0 is the radius with no skill read (0x5a9ad6); else the
 // missile's skill (FUN_0064a280) out of the table ends it with no walk (0x5a9ae8 / 0x5a9afa), and
 // its calc1 (skill +0x138, FUN_00646ca0) is the radius, at least 1 (0x5a9b28).

@@ -40,8 +40,8 @@ namespace {
 // 6c10: the seal's spot plus these subtiles; [0x744304]+0xb28..).
 struct SealBoss { int operate_fn, superunique, off_x, off_y; };
 constexpr std::array<SealBoss, 3> kSealBosses{ { { d2d::rules::operate_fn::kSealInfector, 0x24, -12, -52 },
-                                                 { d2d::rules::operate_fn::kSealDeSeis, 0x25, -39, 33 },
-                                                 { d2d::rules::operate_fn::kSealVizier, 0x26, 32, 16 } } };
+                                                 { d2d::rules::operate_fn::kSealDeSeis, 0x25, -39, 33 },   // 0x5b6bc0
+                                                 { d2d::rules::operate_fn::kSealVizier, 0x26, 32, 16 } } };   // 0x5b6c10
 constexpr std::uint32_t kFlashFrames = 27;   // object 131's InitFn 59: event 7 at +0x1b frames
 }  // namespace
 
@@ -143,6 +143,7 @@ auto World::act4_talk(std::vector<d2d::rules::QuestMsg>& out, int hc_idx) -> voi
         std::ranges::copy(izual.talk(quests(), hc_idx, actor->id), std::back_inserter(out));
         std::ranges::copy(hellforge.talk(quests(), hc_idx, carries(d2d::rules::HellforgeQuest::kStone), actor->id), std::back_inserter(out));
         std::ranges::copy(terror.talk(quests(), hc_idx, actor->character.header.expansion()), std::back_inserter(out));
+        std::ranges::copy(d2d::rules::Hadriel::talk(quests(), hc_idx, terror.dead), std::back_inserter(out));
     }
 
 auto World::act4_said(int hc_idx, int message_string) -> void {
@@ -170,7 +171,7 @@ auto World::act4_said(int hc_idx, int message_string) -> void {
 
 auto World::act4_alert(int hc_idx) -> bool {
         return d2d::rules::Act4Opening::alert(quests(), hc_idx) || izual.alert(quests(), hc_idx) || hellforge.alert(quests(), hc_idx)
-            || terror.alert(quests(), hc_idx, actor->character.header.expansion());
+            || terror.alert(quests(), hc_idx, actor->character.header.expansion()) || d2d::rules::Hadriel::alert(quests(), hc_idx);
     }
 
 auto World::act4_kill(const Fight::Kill& kill, std::uint32_t now_ms) -> void {
@@ -204,21 +205,26 @@ auto World::act4_kill(const Fight::Kill& kill, std::uint32_t now_ms) -> void {
         if (kill.type == d2d::rules::TerrorQuest::kDiablo && !terror.dead) {   // FUN_005b52e0 -> FUN_005b4d20
             const bool expansion = actor->character.header.expansion();
             // Every player in his room or one next to it (FUN_005b5140), not
-            // done, takes part (FUN_005b4d20); the rest bit 14 (LAB_005b4970).
+            // done, takes part (FUN_005b4d20), then the party of each with bit 13,
+            // its members in Act 4 (FUN_005b4da0); the rest bit 14 (LAB_005b4970).
             // Classic: the next difficulty opens (FUN_00538680); with bit 13 the
             // client plays the end on leaving (S->C 0x5d -> FUN_004a2cb0: DAT_007a0604);
             // the 90 / 95 s timer runs (act4_update). LoD goes on to Tyrael's portal.
             namespace quest = d2d::rules::quest;
             constexpr int kTerrorQuest = d2d::rules::TerrorQuest::kQuest;
-            each_player([&](Player& player) {
-                auto& bits = quests();
-                if (near_room(kill.x, kill.y, player.player.x, player.player.y)) {
-                    const bool was_done = quest::bit(bits, kTerrorQuest, 0) || quest::bit(bits, kTerrorQuest, 1);
-                    const bool their_expansion = player.character.header.expansion();
-                    terror.diablo_died(bits, their_expansion, player.id);
-                    if (!was_done && !their_expansion) open_act(4);
-                } else if (!quest::bit(bits, kTerrorQuest, 0) && !quest::bit(bits, kTerrorQuest, 1)) quest::set(bits, kTerrorQuest, 14);
+            const auto done = [&] { return quest::bit(quests(), kTerrorQuest, 0) || quest::bit(quests(), kTerrorQuest, 1); };
+            const auto takes_part = [&](const Player& player) {
+                const bool was_done = done(), their_expansion = player.character.header.expansion();
+                terror.diablo_died(quests(), their_expansion, player.id);
+                if (!was_done && !their_expansion) open_act(4);
+            };
+            each_player([&](Player& player) { if (near_room(kill.x, kill.y, player.player.x, player.player.y)) takes_part(player); });
+            std::vector<int> credited;
+            each_in_game([&](Player& player, int) { if (player.party >= 0 && quest::bit(quests(), kTerrorQuest, 13)) credited.push_back(player.party); });
+            each_in_game([&](Player& player, int their_act) {
+                if (their_act == 3 && std::ranges::contains(credited, player.party) && !quest::bit(quests(), kTerrorQuest, 0)) takes_part(player);
             });
+            each_in_game([&](Player&, int) { if (!done()) quest::set(quests(), kTerrorQuest, 14); });
             if (!terror.dead) { terror.dead = true; if (terror.open) { terror.log = 13; terror.news = true; } }   // no one by him: the record's death all the same
             // FUN_005b49c0: each player with bit 13 gets unit event 0x4b, the client's
             // quest music (act4_kill_diablo, music_quest_diablo; rules::QuestMusic).
@@ -241,6 +247,7 @@ auto World::act4_kill(const Fight::Kill& kill, std::uint32_t now_ms) -> void {
 auto World::diablo_release(std::uint32_t now_ms) -> void {
         if (terror.released) return;
         terror.released = true;
+        fight.spawning.seals_broken = true;
         // FUN_005b5230 broadcasts the quest flag; FUN_0046b290 starts
         // diablo appears only for clients in the Chaos Sanctuary.
         if (level->id == d2d::rules::level_ids::kChaosSanctuary)
@@ -284,6 +291,24 @@ auto World::act4_update(std::uint32_t now_ms) -> void {
                     d2d::log::info("The Fallen Angel: Izual's ghost");
                 }
         }
+        // His ghost leaves (NpcStationary, FUN_005e73a0 class 0x196) once a player has heard it (675: data +0x12) and none
+        // is within 5 of it (FUN_005b43f0, FUN_005b43d0) or in a talk with it: into death for good, and unit event 0x4a to
+        // each player with bit 13 (FUN_005b4440).
+        if (izual.ghost_told && !hosted_quests)
+            for (std::size_t i = 0; i < level->npcs.size() && i < npc_states.size(); ++i) {
+                const auto& ghost = level->npcs[i];
+                auto& state = npc_states[i];
+                if (ghost.hc_idx != d2d::rules::IzualQuest::kGhost || state.mode == "DT" || state.mode == "DD") continue;
+                const auto holds = [&](const Player& player) {
+                    return level_of(player) == level
+                        && (player.talking[0] == int(i) || d2d::rules::unit_distance(int(std::floor(ghost.x * 5)) - player.player.x.subtile(), int(std::floor(ghost.y * 5)) - player.player.y.subtile(), ghost.size_x, 2) < 5);
+                };
+                if (std::ranges::any_of(players, [&](const auto& player) { return holds(*player); })
+                    || std::ranges::any_of(elsewhere, [&](const Player* player) { return holds(*player); })) continue;
+                npc_collapse(*game_data, ghost, state, now_ms);
+                each_in_game([&](Player&, int) { if (d2d::rules::quest::bit(quests(), d2d::rules::IzualQuest::kQuest, 13)) class_cue("act4_free_izual", now_ms); });
+                d2d::log::info("The Fallen Angel: Izual's ghost is gone");
+            }
         // A log moved with flag 1 (FUN_00544300): sent again (S->C 0x5d) to
         // each player its record's callback passes (FUN_005b3940, FUN_005b4e40, FUN_005b59c0).
         for (auto [news, quest, log] : { std::tuple{ &izual.news, d2d::rules::IzualQuest::kQuest, &izual.log }, std::tuple{ &hellforge.news, d2d::rules::HellforgeQuest::kQuest, &hellforge.log },
@@ -414,6 +439,7 @@ auto World::act4_operate(int npc_index, std::uint32_t now_ms) -> bool {
                 // S->C 0x89 event 14 (0x5b5dfc) to the game; its client entry (0x46b300)
                 // plays the jingle with the forge (object 376) near its player.
                 music_cue_near("music_quest_forge", object.x, object.y);
+                fight.start_show("hfcontrol", object.x, object.y, now_ms);
                 d2d::log::info("The Hellforge: the soulstone is shattered");
             }
             return true;

@@ -9,10 +9,12 @@
 
 #include <d2s_items.hpp>
 #include <drops.hpp>
+#include <hotkey.hpp>
 #include <rules.hpp>
 #include <vendor.hpp>
 #include <wear.hpp>
 
+#include <algorithm>
 #include <cstddef>
 #include <optional>
 #include <utility>
@@ -51,18 +53,43 @@ inline void settle_requirements(const GameData& game_data, Character& character)
 // requirements has its stats on at once, not at the next item move.
 void charm_identified(const GameData& game_data, Character& character, d2d::d2s::Item& item);
 
-// Puts a held item back when the game is left: the first free spot of the
-// class's inventory grid, else it's kept as d2s location 4 (on the cursor) so it isn't lost.
-inline void stow_held(const GameData& game_data, int cls, std::vector<d2d::d2s::Item>& items, std::optional<d2d::d2s::Item>& held) {
-    if (!held) return;
+// A save's places as the ids of the items in them, and back by the order the save writes (rules::save_order: game.exe
+// counts them in the live list, so a weapon in hand can throw its own out, bugs.md).
+inline d2d::d2s::SkillPlaces places_to_ids(const d2d::d2s::SkillPlaces& places, const std::vector<d2d::d2s::Item>& items) {
+    const auto id_at = [&](int place) { return place > 0 && std::size_t(place) <= items.size() ? items[std::size_t(place) - 1].id : -1; };
+    d2d::d2s::SkillPlaces ids;
+    std::ranges::transform(places.hotkeys, ids.hotkeys.begin(), id_at);
+    ids.left = id_at(places.left);
+    ids.right = id_at(places.right);
+    return ids;
+}
+inline d2d::d2s::SkillPlaces ids_to_places(const d2d::d2s::SkillPlaces& ids, const std::vector<d2d::d2s::Item>& written) {
+    const auto place_of = [&](int id) {
+        const auto found = id < 0 ? written.end() : std::ranges::find(written, id, &d2d::d2s::Item::id);
+        return found == written.end() ? 0 : int(found - written.begin()) + 1;
+    };
+    d2d::d2s::SkillPlaces places;
+    std::ranges::transform(ids.hotkeys, places.hotkeys.begin(), place_of);
+    places.left = place_of(ids.left);
+    places.right = place_of(ids.right);
+    return places;
+}
+
+// Puts `held` in the first free spot of the class's inventory grid: false with no room, `held` kept.
+inline bool stow_in_bags(const GameData& game_data, int cls, std::vector<d2d::d2s::Item>& items, std::optional<d2d::d2s::Item>& held) {
+    if (!held) return false;
     std::vector<const d2d::d2s::Item*> inv;
     for (const auto& item : items) if (item.location == d2d::d2s::item_location::kStored && item.panel == d2d::d2s::item_panel::kInventory) inv.push_back(&item);
     const auto [width, height] = d2d::rules::item_size(game_data.rules, held->code);
     const auto& grid = game_data.inv_layout[std::size_t(cls % 7)];
     const int cols = grid.cols > 0 ? grid.cols : 10, rows = grid.rows > 0 ? grid.rows : 4;
-    if (const auto [column, row] = d2d::rules::free_spot(game_data.rules, inv, cols, rows, width, height, true);
-        column >= 0 && d2d::rules::put_in_grid(game_data.rules, items, held, d2d::d2s::item_panel::kInventory, cols, rows, column, row))
-        return;
+    const auto [column, row] = d2d::rules::free_spot(game_data.rules, inv, cols, rows, width, height, true);
+    return column >= 0 && d2d::rules::put_in_grid(game_data.rules, items, held, d2d::d2s::item_panel::kInventory, cols, rows, column, row);
+}
+
+// Puts a held item back when the game is left: in the bags, else it's kept as d2s location 4 (on the cursor) so it isn't lost.
+inline void stow_held(const GameData& game_data, int cls, std::vector<d2d::d2s::Item>& items, std::optional<d2d::d2s::Item>& held) {
+    if (!held || stow_in_bags(game_data, cls, items, held)) return;
     held->location = d2d::d2s::item_location::kCursor;
     items.push_back(std::move(*held));
     held.reset();

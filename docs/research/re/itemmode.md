@@ -239,3 +239,11 @@ with its count unchanged. d2d: `cmd::IdentifyWith`
 | `FUN_0062e7e0` / `FUN_0062e830` | ItemTypes bytes `+0x11` / `+0x12` of the item's type |
 | `FUN_0062e920` | The item type's cel variant n (`+0x24 + 32 n`, capped at `+0x23` − 1); `0x7446e4`'s string without one |
 | `FUN_0062ea80` | ItemTypes bytes `+0xa` / `+0xb` of the item's type |
+
+## Plumbing d2d does its own way
+
+Nothing to port: `replaced.tsv` has a row for each.
+
+| Functions | What | In d2d |
+|---|---|---|
+| `FUN_0054c760` | C->S 0x4c: the reply to the transmogrify prompt, which no 1.14d item opens | leaves out Misc.txt's Transmogrify: only its 11 "Not used" body parts set it, none with a rarity or a treasure class |

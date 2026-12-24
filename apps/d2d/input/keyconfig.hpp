@@ -76,7 +76,7 @@ using Table = std::array<Entry, kEntries>;
 }
 
 // The key of (action, slot), or kNone (FUN_00469aa0).
-[[nodiscard]] inline std::uint16_t key_of(const Table& table, int action, int slot) {
+[[nodiscard]] inline std::uint16_t key_of(const Table& table, int action, int slot) {   // 0x469d90
     for (const auto& entry : table) if (entry.action == action && entry.slot == slot) return entry.key;
     return kNone;
 }

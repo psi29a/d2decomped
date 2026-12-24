@@ -266,6 +266,17 @@ Not covered: the callees themselves (`FUN_004ac7e0`, `FUN_004add90`,
 `00464d90` (inventory walk), `FUN_00466820` / `004667f0` (preset units).
 No original bug found in these.
 
+### Plumbing d2d replaces
+
+d2d keeps a game's units in vectors (`Fight::monsters`, `World::npc_states`),
+their draw state in Scene and their sounds in `Cues` (by unit key) and
+`Audio` (channels), so these are listed in
+replaced.tsv: the two id tables' lookups, clear and unlink (`FUN_00463940`,
+`FUN_004639b0`, `FUN_00463c70`, `FUN_00465f00`), the graphics record getter
+`FUN_00463e10` and the null-checked jumps through it and the sound list
+(`FUN_00463e20`, `FUN_00463e50`, `FUN_00463e80`, `FUN_00463eb0`,
+`FUN_004ca8a0`).
+
 ### The hover-state reset — `FUN_004879d0` (`clear_hover_state`)
 
 When the table walk above unlinks a type 4 node it calls this function with
@@ -420,3 +431,31 @@ ponytail: the first player is `Hero::id` 0 and joiners take
 `World::next_player_id` (1 on, never reset for a new game); the merc is
 `merc_foe_id` (negative, where game.exe makes it a monster); missiles have
 no id.
+
+## Plumbing d2d does its own way
+
+Nothing to port: `replaced.tsv` has a row for each.
+
+| Functions | What | In d2d |
+|---|---|---|
+| `FUN_00451f60`, `FUN_00451f70`, `FUN_00457460`, `FUN_00463810`, `FUN_0046f1f0`, `FUN_0046f250`, `FUN_00474350`, `FUN_00480490`, `FUN_004ac740`, `FUN_004ac780`, `FUN_004ac7a0`, `FUN_004ac7c0`, `FUN_004ac810`, `FUN_004ac840`, `FUN_004ae170`, `FUN_004ae340`, `FUN_004bdfd0` | a null / type-checked read or write of one field of the unit, its data record or its light record; no rule in it | its units, items and roster entries are C++ structs read by field |
+| `FUN_00451f80`, `FUN_00452040`, `FUN_0045c460`, `FUN_00478a20`, `FUN_00481860`, `FUN_00481890`, `FUN_004833e0`, `FUN_00483440`, `FUN_00483470` | one table's row by index, null out of range (MonStats, States, PetType, CharStats, UniqueItems, SetItems, Sounds) or its count | its txt tables are vectors of its own row structs, indexed with a bounds check |
+| `FUN_00460d50`, `FUN_004659c0`, `FUN_00466cb0`, `FUN_004aed30`, `FUN_004bca50` | client unit teardown: record, inventory, light, path, skill nodes freed and unlinked | keeps a game's units in vectors, freed with the World: no id tables or per-unit frees |
+| `FUN_00461010` | one stat or flag of the unit's client mode set: selectable / dead bits kept on the unit, set again at each mode | its units, items and roster entries are C++ structs read by field |
+| `FUN_00463cc0`, `FUN_00466300` | walks / looks up / fills the client's 128-bucket unit tables | keeps a game's units in vectors (Fight::monsters, World::npc_states): no id tables |
+| `FUN_00463d90` | the client's own player pointer 0x7a6a70 set; the store's globals reset when it goes | its units, items and roster entries are C++ structs read by field |
+| `FUN_0046c6e0`, `FUN_0046c700`, `FUN_0046d750` | the 8 player slots 0x7a7470 filled, emptied and zeroed | its units, items and roster entries are C++ structs read by field |
+| `FUN_0046f220` | gfx record +0x34 / +0x38 (the monster's palette row and its saved one) | its units, items and roster entries are C++ structs read by field |
+| `FUN_004ae0a0` | monster data +0 = its MonStats row, +0x14 = its first word | its units, items and roster entries are C++ structs read by field |
+| `FUN_004ca990`, `FUN_004ca9c0`, `FUN_004caa10` | the unit's sound list: head, stop all, stop those voiced | keeps a game's units in vectors, their sounds in Cues and Audio: no per-unit node list |
+| `FUN_004cd170` | frees a client missile's sound, data, motion, gfx record | keeps missiles as values (Fight::missiles) |
+| `FUN_004dc270`, `FUN_004dc2b0`, `FUN_004dc320` | list head zeroed / freed, a zeroed pair node added once | keeps the roster's records and our relation flags as values (NetGame::roster), no per-player relation lists |
+| `FUN_00541860`, `FUN_00546fb0`, `FUN_00547bb0`, `FUN_00548a80` | reads one field of a unit's or level's record, or compares two units' acts (d2d names a unit by its place in the player's own level) | keeps a game's units in vectors (Fight::monsters, World::npc_states), their draw state in Scene and their sounds in Cues and Audio: no id tables or per-unit records |
+| `FUN_0055b7e0` | a monster's MonStats row off its data, 0 for another unit | its units, items and roster entries are C++ structs read by field |
+| `FUN_005a0000` | MonLvl row getter (tables +0xb70, count +0xb74, stride 0x78), 0 out of range | its txt tables are vectors of its own row structs, indexed with a bounds check |
+| `FUN_005a4ee0` | returns unit type == 1 | its units, items and roster entries are C++ structs read by field |
+| `FUN_005d30a0` | a class's MonEquip row by its first index (+0x2a): mon_equip_first | its txt tables are vectors of its own row structs, indexed with a bounds check |
+| `FUN_006117d0` | a picture code by its index (0 past the end) | its txt tables are vectors of its own row structs, indexed with a bounds check |
+| `FUN_00621b30` | an object's Objects row off its data | its units, items and roster entries are C++ structs read by field |
+| `FUN_00628140`, `FUN_00628170` | item data +0x14, the flags that tell the client what an action was: no such words in d2d's View | its units, items and roster entries are C++ structs read by field |
+| `FUN_006282d0`, `FUN_006282f0`, `FUN_00628320` | item data +0x46 / +0x47, a place kept for the next packet: d2s::Item has its own location, slot, column and row | its units, items and roster entries are C++ structs read by field |

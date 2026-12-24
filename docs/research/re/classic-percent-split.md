@@ -1,4 +1,8 @@
-# FUN_005c6870 — `classic_percent_split`
+# FUN_005c6870 — `blood_golem_potion_share`
+
+The name `classic_percent_split` was wrong: FUN_0044be50, which its callers ask, is the unit's type, so it runs for every
+player's drink that gives life, in any game. The list row is 3 (golem), the class 0x122 a Blood Golem, the word +0x15c
+Skills.txt Param6 (25). d2d: `Fight::golem_share`.
 
 A value-scaling helper the potion handlers reach on their classic path. It takes
 the value from its stack word and a unit in EDX, looks up one of its own units

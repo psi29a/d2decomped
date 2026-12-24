@@ -312,6 +312,7 @@ private:
 // when the walk is over: on its subtile's centre (FUN_006507b0), `point`
 // past the last. tools/emu/walk_step.py; tests/test_walk_step.cpp.
 template <class Blocked>
+// 0x650660: a unit's step.
 bool walk_frame(std::uint32_t& x, std::uint32_t& y, std::span<const std::pair<int, int>> points, std::size_t& point, int velocity,
                 Blocked&& blocked, bool* hit = nullptr) {
     MissileFlight flight;

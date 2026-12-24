@@ -222,7 +222,7 @@ bool cube_row_open(const CubeRecipe& recipe, int difficulty, bool expansion, int
 int cube_recipe(const Tables& tables, const std::vector<CubeRecipe>& recipes, const std::vector<const d2d::d2s::Item*>& cube, int difficulty,
                 bool expansion, int cls, CubeMatch& match) {
     if (cube.empty()) return -1;
-    for (std::size_t row = 0; row < recipes.size(); ++row) {
+    for (std::size_t row = 0; row < recipes.size(); ++row) {   // 0x66a1b0, 0x66a200
         const auto& recipe = recipes[row];
         // d2d's games are single player or a TCP/IP host: a ladder row is open.
         if (!cube_row_open(recipe, difficulty, expansion, cls, int(cube.size()), true) || (recipe.op >= 1 && recipe.op <= 14)) continue;
@@ -346,6 +346,11 @@ CubeMade cube_make(const Tables& tables, const CubeRecipe& recipe, const CubeMat
             if (output.flags & kRemove)
                 for (auto gem : item.socketed_items) { gem.location = d2d::d2s::item_location::kStored; out.items.push_back(std::move(gem)); }
             item.socketed_items.clear();
+            if (std::exchange(item.runeword, false)) {              // FUN_00558c50: its flag, name and the runeword's stats
+                item.runeword_id = -1;
+                item.rw_extra = 0;
+                item.props.resize(std::min(item.props.size(), item.main_props));
+            }
         }
         // The mods land on the item (FUN_00660240 with the item: sock opens
         // sockets, ac% lifts an armor's defence). A chance 1..99 draws

@@ -133,6 +133,24 @@ int main() try {
         assert(again.items[0].sockets == made_cap.sockets && replay.low == game.low);
     }
     for (int count = 1; count <= 4; ++count) assert(counts[std::size_t(count)] > 10);
+    {   // "uns" takes a runeword's flag, name and stats with its runes (FUN_00558c50).
+        CubeRecipe emptied{ .enabled = true, .numinputs = 1 };
+        emptied.inputs[0] = compile_cube_input(tables, "uap");
+        emptied.outputs[0] = compile_cube_output(tables, "\"useitem,uns\"");
+        const std::vector<CubeRecipe> unsocketing{ emptied };
+        d2d::d2s::Item word{ .code = "uap", .ilvl = 30, .defense = 15, .durability = 30, .max_durability = 30, .uid = 5 };
+        word.socketed = true; word.sockets = 1;
+        word.socketed_items.push_back({ .code = "r01" });
+        word.props = { { .stat = 16, .value = 1 }, { .stat = 0, .value = 9 } };
+        word.runeword = true; word.runeword_id = 27; word.main_props = 1;
+        const auto matched = cube_recipe(tables, unsocketing, { &word }, 0, true, 0, match);
+        assert(matched == 0);
+        const auto out = cube_make(tables, emptied, match, { &word }, 30, true, 0, game, nullptr);
+        assert(out.made && out.items.size() == 1);
+        const auto& plain = out.items[0];
+        assert(!plain.runeword && plain.runeword_id == -1 && plain.props.size() == 1 && plain.props[0].stat == 16 && plain.socketed_items.empty());
+        assert(word.runeword && word.props.size() == 2);
+    }
     d2d::d2s::Item ghost{ .code = "uap", .ilvl = 30, .defense = 20, .durability = 16, .max_durability = 16, .uid = 5 };
     ghost.ethereal = true;
     assert(cube_recipe(tables, socket_recipes, { &ghost }, 0, true, 0, match) == 0);

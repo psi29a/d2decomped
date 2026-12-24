@@ -32,6 +32,7 @@ template <class Bytes> Dt1File dt1_heads(std::string name, const Bytes& bytes) {
     const int count = read_i32(0x10c), off = read_i32(0x110);
     for (int i = 0; i < count; ++i) {
         const auto header = std::size_t(off) + std::size_t(i) * 0x60;
+        // 0x604b60, 0x604bc0, 0x604c20, 0x604c50
         file.tiles.push_back({ read_i32(header + 0x14), read_i32(header + 0x18), read_i32(header + 0x1c), read_i32(header + 0x20), (read_i32(header + 4) >> 16) & 0xffff });
     }
     index_dt1_keys(file);

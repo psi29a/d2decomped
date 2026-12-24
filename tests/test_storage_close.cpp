@@ -55,6 +55,9 @@ int main() try {
     // FUN_00488100: a classic game's stash coin bottom foot - 0xf4, the expansion's foot - 0x1b8.
     static_assert(540 - 0x1b8 + d2d::client::stash_gold_drop(false) == 540 - 0xf4 && d2d::client::stash_gold_drop(true) == 0);
     static_assert(d2d::client::cube_close().left == 80 + 0x113 && d2d::client::cube_close().bottom == 540 - 0x41);
+    // At 640x480 the left panels' x is 0 and their foot the screen's bottom (d2d_panel_draw_order).
+    static_assert(d2d::client::stash_close(true, 0, 480).left == 0x110 && d2d::client::stash_close(true, 0, 480).bottom == 480 - 0x40);
+    static_assert(d2d::client::stash_art_spot(2, 0, 480).left == 0 && d2d::client::stash_art_spot(2, 0, 480).bottom == 480 - 0x30);
     // FUN_0048edf0: the stash's most (FUN_00623460) at x + 0x4e, baseline foot - 0x19f; a classic
     // game's foot - 0xdb, as low again as its gold.
     static_assert(d2d::client::kStashGoldMax == 2500000);   // FUN_00623460: MOV EAX,0x2625a0; RET 4

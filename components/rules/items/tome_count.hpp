@@ -56,6 +56,10 @@ struct TomeChange {
 // cleared at 0.
 [[nodiscard]] std::optional<TomeChange> tome_used(TomeCounts& counts, int skill);
 
+// One sold from the grid (FUN_00579510 -> FUN_00576e40): a tome's charges or a scroll off its skill's count. Only the
+// right hand is cleared at 0.
+[[nodiscard]] std::optional<TomeChange> tome_sold(const Tables& tables, TomeCounts& counts, const d2d::d2s::Item& item);
+
 // The counts worked out again from the items (FUN_0055fa40).
 [[nodiscard]] std::vector<TomeChange> tome_rebuild(const Tables& tables, TomeCounts& counts, const std::vector<d2d::d2s::Item>& items);
 

@@ -57,11 +57,12 @@ void DebugVerbs::add_fight() {
         for (const auto& corpse : session.hero.corpses) out += std::format("{}\t{:.1f}\t{:.1f}\t{}\n", corpse.level ? corpse.level->id : -1, corpse.x, corpse.y, corpse.items.size());
         return out + std::format("ok view={} gfx_tr={}\n", session.view.corpses.size(), int(session.view.gfx[1]));
     });
-    add("die", [this](const Args& args) -> Reply {   // the player (or player <id>, local co-op) dies where they stand
+    add("die", [this](const Args& args) -> Reply {   // the player (or player <id>, local co-op) dies where they stand; [by]: player <by> the killer
         const int id = args.size() >= 3 ? std::atoi(args[2].c_str()) : session.hero.id;
         const auto found = std::ranges::find(session.world.players, id, [](const auto& player) { return player->id; });
         if (found == session.world.players.end()) return std::string("err no such player\n");
         session.world.act_as(**found);
+        (*found)->killer = args.size() >= 4 ? Fight::Hero::Striker{ .kind = 0, .id = std::atoi(args[3].c_str()) } : Fight::Hero::Striker{};
         (*found)->character.stats.values[d2d::d2s::kLife] = 0;
         session.world.fight.set_pmode(kModeDT, session.world.now);
         session.world.act_as(session.world.lead());

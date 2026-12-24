@@ -69,6 +69,7 @@ struct Rig {
     // percent more experience on its armour, its owner at `owner_level`.
     void make(int hid, std::uint32_t exp, int gear, int addexp, int owner_level) {
         auto& header = hero.character.header;
+        header.status = 0x20;                                           // an expansion character: the version 100 rows
         header.merc_seed = 1;
         header.merc_type = std::uint16_t(hid);
         header.merc_exp = exp;

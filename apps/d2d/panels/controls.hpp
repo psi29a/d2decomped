@@ -52,6 +52,7 @@ struct ControlsUI {
     int hover_button = kNoButton;          // 0x7c02b4: the button under the mouse (game.exe's none is 3)
 
     // Opening (FUN_004a5200): the keys now kept to go back to.
+    // 0x469d20, 0x469d50: the table kept, and put back on Cancel.
     void show(const keys::Table& keys_now, const pad::Config& pad_now, bool lod, const keys::Clicks& clicks_now = keys::kNoClicks);
     // One frame: keys as virtual keys, the mouse, a pad button just pressed
     // (Button::Count: none) for the pad page's edit.

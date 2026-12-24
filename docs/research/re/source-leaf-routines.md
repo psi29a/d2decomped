@@ -164,3 +164,12 @@ Cleanup excludes the return address. Sizes and cleanup are in bytes.
 | `FUN_00659e30` | `bounded_row_96c7b4.py` | 40 | 4 | call `00663310` | Return base plus twelve times signed in-range argument else zero. |
 | `FUN_00661230` | `copy_second_byte_08.py` | 16 | 8 | call `0049f410` | Copy low byte of second argument to first plus eight. |
 | `FUN_0066ba70` | `select_mask_48.py` | 31 | 0 | call `0061aa40` | Selector one returns one, two returns mask 0x80000 from +40, others return zero. |
+
+## Plumbing d2d does its own way
+
+Nothing to port: `replaced.tsv` has a row for each.
+
+| Functions | What | In d2d |
+|---|---|---|
+| `FUN_0044daa0`, `FUN_0044dac0`, `FUN_0044dad0` | Shift and stand still held, a click that was spent on a unit, the frame's time, the last click's time and one word: each stored or read alone | its UI state is plain members of ClientSession and the panels' state structs (session.hpp), read and set in place |
+| `FUN_004dc0a0` | the held fade let go | its UI state is plain members of ClientSession and the panels' state structs (session.hpp), read and set in place |

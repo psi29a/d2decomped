@@ -528,3 +528,11 @@ sets it, as game.exe's (d2d lit a line only under the mouse). Oracle:
 counts 0..10, selectable patterns, indices -3..11, the null window);
 `test_shop_action` gives d2d the cases, `test_npc_menu_select` the state. Not ported (ponytail): the keys (`FUN_004b7870` / `4b78f0` up and down,
 `FUN_004b79d0` Enter: the table at 0x7273e4) and the move's sound 0.
+
+## Plumbing d2d does its own way
+
+Nothing to port: `replaced.tsv` has a row for each.
+
+| Functions | What | In d2d |
+|---|---|---|
+| `FUN_004b1640`, `FUN_004b2110`, `FUN_004b23e0`, `FUN_004b2a80`, `FUN_004b32f0`, `FUN_004b3470`, `FUN_004b34a0`, `FUN_004b3610`, `FUN_004b3790`, `FUN_004b3830`, `FUN_004b3c20`, `FUN_004b3d10`, `FUN_004b3de0`, `FUN_004b3f10`, `FUN_004b4070`, `FUN_004b5c20` | shuts the open NPC windows (0x7c0d5f..0x7c0d7b), frees the store's items and the talk's globals, sends the end of the talk; one flag read of the same | its NPC windows are one NpcMenuState value, closed by assigning {} |

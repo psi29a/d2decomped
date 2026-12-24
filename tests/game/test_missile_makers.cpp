@@ -1,10 +1,13 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // test-links: game
-// Two missiles that steer what comes after them, cast on the real tables:
+// Missiles that steer, or steer what comes after them, on the real tables:
 // Wake of Fire's maker (missile do 31, FUN_005b01f0) lays two fires on each new subtile, one to each side of the
 // line it was sent on; the Frozen Orb's last ring (do 16, FUN_005af170) curls: its bolts' ways turn an eighth on
-// their first, third and fifth frames.
+// their first, third and fifth frames. Then a monster's: MonBlizzard's centre (do 8, FUN_005ae8a0) drops its shards
+// round it, the Finger Mages' bolt (do 11, FUN_005aeb60) closes in on its target; and Royal Strike's chaos ice (do 35,
+// FUN_005b0640) swerves.
 
+#include <ai.hpp>
 #include <ai/units.hpp>
 #include <character.hpp>
 #include <character_store.hpp>
@@ -13,6 +16,7 @@
 #include <gamedata_load.hpp>
 #include <level.hpp>
 #include <level_ids.hpp>
+#include <missile_hits.hpp>
 #include <missiles.hpp>
 #include <rules.hpp>
 #include <spawning.hpp>
@@ -145,6 +149,76 @@ int main() try {
     }
     assert(seen_turned > 0 && ways.front() == std::pair(-7, 7));                 // sent straight across, three eighths round
     std::printf("OK: the Frozen Orb's ring curls three eighths round\n");
+
+    // Shards: every 8 - level / 4 frames, at least 3, under 5 + max(level / 4, 2) subtiles off (0x5ae8f0..0x5ae92a).
+    using d2d::rules::monster_shards;
+    assert(monster_shards(1, 5, 8, 4).every == 8 && monster_shards(1, 5, 8, 4).radius == 7);
+    assert(monster_shards(12, 5, 8, 4).every == 5 && monster_shards(12, 5, 8, 4).radius == 8);
+    assert(monster_shards(40, 5, 8, 4).every == 3 && monster_shards(40, 5, 8, 4).radius == 15 && monster_shards(9, 5, 8, 0).radius == 14);
+    const auto monsters_own = [&](const char* row, float at_x, float speed_x, int level_of) {
+        fight.missiles.clear(); fight.pending.clear();
+        Missile from_it;
+        from_it.level = level_of; from_it.owner = 9100;
+        auto& missile = fight.missiles.emplace_back(missile_from(from_it, data->missiles.at(row), at_x, from, speed_x, 0, now));
+        missile.seed.emplace(5u);
+        return &missile;
+    };
+    static_cast<void>(monsters_own("monblizcenter", from, 0, 1));
+    world.actor->player.x = from + 8;                                             // out of the shards' way
+    const auto* shard_row = &data->missiles.at("monbliz1");
+    int shards = 0;
+    for (int frame = 0; frame < 39; ++frame) {
+        tick();
+        for (const auto& missile : fight.missiles) {
+            if (missile.info != shard_row || missile.born != now || missile.visual_only) continue;   // the client's are its own
+            ++shards;
+            assert(std::abs(subtile(missile.x) - subtile(from)) <= 6 && std::abs(subtile(missile.y) - subtile(from)) <= 6);
+        }
+    }
+    assert(shards == 4);                                                          // ages 8, 16, 24 and 32 of 40
+    std::printf("OK: MonBlizzard's centre drops %d shards\n", shards);
+
+    // Off its line by 6 subtiles, the bolt comes down on the player as it nears.
+    world.actor->player.x = from; world.actor->player.y = from + 1.2f;
+    const float bolt_speed = missile_speed(data->missiles.at("fingermagespider"), 1);
+    monsters_own("fingermagespider", from - 2, bolt_speed, 1)->target = 0;
+    float closest = 9;
+    for (int frame = 0; frame < 60 && !fight.missiles.empty(); ++frame) {
+        for (const auto& missile : fight.missiles) closest = std::min(closest, std::abs(missile.y - world.actor->player.y));
+        tick();
+    }
+    assert(closest < 0.7f);
+    std::printf("OK: the Finger Mages' bolt homes\n");
+
+    d2d::rules::Rng turn{ 1 };                                                    // 1 x 0x6ac690c5 + 666 is odd: the other side
+    assert(d2d::rules::swerved_way({ 20, 0 }, turn) == std::pair(20, 5));
+    d2d::rules::Rng even{ 2 };
+    assert(d2d::rules::swerved_way({ 20, 0 }, even) == std::pair(20, -5));
+    const auto* ice = &data->missiles.at("royalstrikechaosice");
+    fight.missiles.clear();
+    world.actor->player.x = world.actor->player.y = from;
+    {
+        auto& sent = fight.launch(*ice, *data->skills.get(280), 1, from, from, 4, 0, ice->range, now);
+        sent.way_x = 20; sent.way_seed = 77;
+    }
+    for (auto& sent : std::exchange(fight.pending, {})) fight.missiles.push_back(std::move(sent));
+    d2d::rules::Rng expected_seed{ 77 };
+    std::pair expected{ 20, 0 };
+    int swerves = 0;
+    for (int frame = 0; frame < 12; ++frame) {
+        tick();
+        const auto flying = std::ranges::find(fight.missiles, ice, &Missile::info);
+        assert(flying != fight.missiles.end());
+        if (frame % 3 == 0) {
+            expected_seed = d2d::rules::Rng{ expected_seed.low };
+            expected = d2d::rules::swerved_way(expected, expected_seed);
+            ++swerves;
+        }
+        assert(std::pair(flying->way_x, flying->way_y) == expected);
+        assert(flying->velocity_x * float(expected.second) - flying->velocity_y * float(expected.first) < 0.01f);
+    }
+    assert(swerves == 4);
+    std::printf("OK: Royal Strike's chaos ice swerves every third frame\n");
     return 0;
 } catch (const std::exception& error) {
     std::fprintf(stderr, "test_missile_makers: %s\n", error.what());

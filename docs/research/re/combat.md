@@ -203,7 +203,8 @@ FUN_005be3f0, for each of the item's stats (Items +0x9e, calc +0xa4):
   necromancer, druid ×2; others ×1). No HealthPotionPercent in 1.14d.
 - if vitality (life) / energy (mana) > 0: `r = rand(stat) >> 1`, and
   `rand(100) < r` doubles it (the unit seed, +0x20).
-- `<< ISC ValShift` (0 for both); classic only: FUN_005c6870.
+- `<< ISC ValShift` (0 for both); a player's life: a Blood Golem takes Param6 % (25) of it, to its own full
+  (FUN_005c6870; `Fight::golem_share`).
 - into the state (Items +0x98) for `len` (calc +0xb0) frames, joining
   what's left of it: `left = end − now`, per frame
   `(old × left + amount) / (left + len)`, lasting `left + len`; it ends
@@ -1208,8 +1209,9 @@ of life) / length, [0xc] cold length, [0xd] freeze length.
 - **Resurrecting** (C → S 0x41, `FUN_0054c0e0`): hardcore ends the game;
   otherwise life, mana and stamina full, and the player goes to the act's
   town at its start.
-- **Taking one's corpse** (`FUN_0057fb70`): its experience back to the
-  player; `FUN_00562f30` then runs two phases — Phase 1 repeats body
+- **Taking one's corpse** (`FUN_0057fb70`): its experience, when not 0, back to the
+  player as an award (`FUN_0057eab0` -> `FUN_0057e510`: lastexp, the cap, the level-up;
+  `tools/emu/corpse_exp.py`); `FUN_00562f30` then runs two phases — Phase 1 repeats body
   locations 1..12, deferring gear short of its requirements for a later
   pass while sending wearable gear whose slot is blocked straight to the
   inventory, and Phase 2 auto-equips/belts then stows whatever remains;
@@ -1395,3 +1397,15 @@ Re-check: `python3 tools/ghidra/fn.py 00553980`.
 
 Oracle: `tools/emu/hurricane_pulse.py` (`PASS 15/15`, `MUTATION PASS 5/5`, frozen into `tests/hurricane_pulse_cases.inc`).
 d2d: `Fight::buff_tick` (`components/game/fight/states.cpp`), verified by `tests/game/test_hurricane_pulse.cpp`.
+
+## Plumbing d2d does its own way
+
+Nothing to port: `replaced.tsv` has a row for each.
+
+| Functions | What | In d2d |
+|---|---|---|
+| `FUN_004af6a0`, `FUN_004afbc0` | rows {walk?, stat, kind} by mode, 3 tables 0x725220 / 0x7252e0 / 0x725328; end-of-mode: stand again unless the class keeps its mode | its monsters have one mode, the World's (Monster::set_mode): no client table of what each mode does |
+| `FUN_0057fdc0` | target set, mode, rate and action event filed, the used skill cleared (block has none), then FUN_0056faf0 | its players take a mode through Fight::set_pmode and start their skill there: no table of mode entries by target kind (0x6e1740) |
+| `FUN_005a78a0` | picks a mode's row of functions (0x6e2260), with rows of their own for the Diablos, Baals, trapped souls and the Shadows' modes | its World steps each monster's mode itself (monster_update, Monster::set_mode): no table of per-mode start / action / end functions |
+| `FUN_005a7b30`, `FUN_005a7ba0`, `FUN_005a7be0` | calls the mode's entry 1 or 2 of FUN_005a78a0's row, or clears the used skill and goes back to standing | its World steps each monster's mode itself (monster_update, Monster::set_mode): no table of per-mode start / action / end functions |
+| `FUN_00621870`, `FUN_00621920` | +0x44 / +0x48 and AnimData's byte + 0x10 + frame, or a sequence's event; an object's length from its row's FrameCnt | works a unit's frame, length and frame events out from AnimData and the MonSeq rows at the time asked (mode_ms, action_due_ms, d2d::rules::sequence): no frame words on the unit |

@@ -914,3 +914,17 @@ null unit from `unit_create` reaches the same gates but touches nothing: only
 the query can fire, since both flag helpers refuse a null (or non-type-4)
 unit. The twelve call sites sit in the saved-item and cursor handlers of this
 section's table; units.md:223 lists it beside its `+0xd` sibling FUN_004c0ff0.
+
+## Plumbing d2d does its own way
+
+Nothing to port: `replaced.tsv` has a row for each.
+
+| Functions | What | In d2d |
+|---|---|---|
+| `FUN_0045c4f0` | row x 0x144 bounds-checked | reads the ItemStatCost row by index from its vector (game::GameData) |
+| `FUN_004c0ec0` | the list off unless broken or forced, then freed | sums a wearer's stats from the items worn (item_text.cpp gear_props), no per-item stat lists to take off |
+| `FUN_004c1c50` | puts an item in a body slot, the old one out | keeps items as values with a slot |
+| `FUN_0055ed30` | callers FUN_00561e70 / the use handler only: re-sends the item in the cell it never left, asserts it is there | its drink leaves a refused item where it was (no lift before the use): nothing to put back in its cell |
+| `FUN_0055fde0` | the requirement and set lists refreshed (FUN_0055dbc0), the unit marked changed when asked | settle_requirements runs after each stat change |
+| `FUN_0062bb20` | only caller FUN_005be130, pSpell 1's client half: books.txt SpellIcon / misc.txt +0x134 into S->C 0x3f; pSpell 1 rows are Identify's scroll and tome only | its use cursor event names the item (ev::UseCursor), drawn as the Identify cursor: no spell icon number in a packet |
+| `FUN_006313e0` | starts a writer over the caller's buffer and gives the bytes used, 0 past its end | writes an item into a BitWriter that grows (components/d2s/d2s_write.hpp write_item) |

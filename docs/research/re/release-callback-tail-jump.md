@@ -67,9 +67,11 @@ an unconditional call.
 scripted through its import slot at `0x6cc34c`, the three report callees
 (`0x408090`, `0x408a60`, `0x681e09`) are replaced by recording stand-ins, and each
 of the three marker addresses gets a stub-slot handler, since jumping into the
-STUB region lands in emu's own return machinery.  A stand-in reports with the
-argument count the `ADD ESP,0xc` implies: two words for the reporter and none for
-the site helper, so the report path balances to the entry `ESP` on its own.
+STUB region lands in emu's own return machinery.  The site
+helper reads one word and the reporter two, and neither stand-in pops any: the
+site helper's word stays under the reporter's two until the caller's
+`ADD ESP,0xc` drops all three, so the report path balances to the entry `ESP` on
+its own.
 
 Each case checks the event log — the pointer handed to `IsBadCodePtr`, the line
 the site helper receives, the name and the site dword of the report, the exit

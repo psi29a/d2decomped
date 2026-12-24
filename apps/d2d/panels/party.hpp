@@ -12,6 +12,7 @@
 #include <cstdint>
 #include <iterator>
 #include <string>
+#include <string_view>
 #include <type_traits>
 #include <vector>
 
@@ -20,12 +21,12 @@ namespace d2d::client {
 struct PartyPanel {
     // A row (the roster, FUN_0049a1d0): the player, its class (d2s), level,
     // party (0xffff none), the party button's state, our flags toward it,
-    // where it is (a party member's level name, "" not shown), hostile to us,
-    // its sort key (record +0x18: S->C 0x65's signed word, set at 0x479b10).
-    struct Row { std::uint32_t id = 0; std::string name; int cls = 0, level = 0, party = 0xffff, relation = 0, flags = 0; std::string area; bool hostile = false; int sort_key = 0; };
+    // where it is (a party member's level name, "" not shown), hostile to us (its name red, 0x49c270),
+    // its sort key (record +0x18: S->C 0x65's signed word, set at 0x479b10), its flags toward us.
+    struct Row { std::uint32_t id = 0; std::string name; int cls = 0, level = 0, party = 0xffff, relation = 0, flags = 0; std::string area; bool hostile = false; int sort_key = 0, their_flags = 0; };
     // `fixed`: local co-op's one party, everyone in it from joining: no
-    // LEAVE, party buttons or boxes, only the close button takes a click.
-    struct Own { std::string name; int level = 0, party = 0xffff; bool in_town = false, fixed = false; };
+    // LEAVE, party buttons or boxes, only the close button takes a click. `hardcore`: the loot box shows.
+    struct Own { std::string name; int level = 0, party = 0xffff; bool in_town = false, fixed = false, hardcore = false; };
     // What a click asks for.
     struct Click { enum Kind { kNone, kClose, kButton, kFlag, kLeave } kind = kNone; std::uint32_t player = 0; int flag = 0; };
     // The roster's regroup (FUN_00479ab0, party.md "The party groups"), on `rows` in the roster
@@ -103,8 +104,9 @@ struct PartyRoster {
     // toward it (its +0x34 nodes), +0x18 sort key. Read by FUN_0047a0c0 (+0x10), FUN_00479ba0 (+0x1c),
     // FUN_00479b90 (+0x20), FUN_0047a1e0 (+0x24), FUN_00479d20 (+0x30), FUN_004795c0 (+0x66); FUN_004795a0 walks the
     // list (+0x80).
-    struct Record { std::uint32_t id = 0; std::string name; int cls = 0, level = 0, party = 0xffff, area = 0, relation = 0, flags = 0, sort_key = 0; };
+    struct Record { std::uint32_t id = 0; std::string name; int cls = 0, level = 0, party = 0xffff, area = 0, relation = 0, flags = 0, sort_key = 0, their_flags = 0; };
     std::vector<Record> records;
+    // 0x479320, 0x479b80, 0x479bb0, 0x47a150, 0x47a1f0, 0x47a310: its fields, each read by id.
     [[nodiscard]] Record* find(std::uint32_t id) {
         const auto found = std::ranges::find(records, id, &Record::id);
         return found == records.end() ? nullptr : &*found;
@@ -114,8 +116,13 @@ struct PartyRoster {
         return found == records.end() ? nullptr : &*found;
     }
     // 0x5b (FUN_0047a6f0): a new record, zeroed, at the list's head; one already there is kept.
-    Record& join(std::uint32_t id) {
-        if (auto* known = find(id)) return *known;
+    // The first in the list with that id or that name (FUN_00479360: a player back under a new id) is known.
+    Record& join(std::uint32_t id, std::string_view name = {}) {
+        const auto known = std::ranges::find_if(records, [&](const Record& record) { return record.id == id || (!name.empty() && record.name == name); });
+        if (known != records.end()) {
+            known->id = id;
+            return *known;
+        }
         return *records.insert(records.begin(), Record{ .id = id });
     }
     void leave(std::uint32_t id) { std::erase_if(records, [id](const Record& record) { return record.id == id; }); }

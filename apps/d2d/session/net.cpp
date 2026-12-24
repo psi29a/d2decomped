@@ -94,6 +94,7 @@ d2d::game::Missile host_missile(const d2d::game::GameData::MissileInfo& row, int
 void ClientSession::net_launch_missile(const NetGame::Unit& caster, const std::string& name, int skill_level, std::uint32_t born) {
     // FUN_004c6680 uses CltMissile and FUN_004af2e0 uses the mode's
     // missile field. Both send the client missile toward its current target.
+    // 0x4c57b0: the row's CltMissile, sent at the do.
     const auto row = scene->missiles.find(name);
     if (!caster.attack_aim || row == scene->missiles.end() || row->second.clt_do != 1) return;
     auto aim = *caster.attack_aim;
@@ -404,6 +405,20 @@ auto ClientSession::send(const Command& command) -> void {
             if (host_npc && item) net_game->send_items({ d2d::net::d2gs::c2s::npc_action(0, host_npc->id, item) });
             else net_game->log.note("an NPC service with no host NPC or cursor item: not sent");
             return;                                         // the host's item comes back to us
+        } else if (const auto* stat_point = std::get_if<cmd::StatPoint>(&command)) {
+            for (int left = stat_point->count; left > 0; left -= 32) net_game->send_plain({ d2d::net::d2gs::c2s::stat_points(std::uint8_t(stat_point->stat), std::min(left, 32)) });
+        } else if (const auto* skill_point = std::get_if<cmd::SkillPoint>(&command)) {
+            const auto& ids = scene->skills.class_ids[std::size_t(std::clamp(int(hero.character.header.cls), 0, 6))];
+            if (skill_point->skill >= 0 && std::size_t(skill_point->skill) < ids.size())
+                net_game->send_plain({ d2d::net::d2gs::c2s::skill_point(std::uint16_t(ids[std::size_t(skill_point->skill)])) });
+        } else if (const auto* identify = std::get_if<cmd::IdentifyWith>(&command)) {
+            const auto host_id = [&](int item_id) -> std::uint32_t {
+                const auto found = std::ranges::find(hero.character.items, item_id, &d2d::d2s::Item::id);
+                return found != hero.character.items.end() ? net_game->host_item(*found) : 0;
+            };
+            const auto target = host_id(identify->item), reader = host_id(identify->scroll);
+            if (!target || !reader) return;                       // the host can't: nor does the local World
+            net_game->send_items({ d2d::net::d2gs::c2s::identify_with(target, reader) });
         } else if (const auto* read = std::get_if<cmd::ReadScroll>(&command)) {
             // C->S 0x3e {u32 the item} (FUN_0049ff90); the host's order comes as S->C 0x50 subtype 4.
             const auto found = std::ranges::find(hero.character.items, read->item, &d2d::d2s::Item::id);
@@ -481,6 +496,8 @@ auto ClientSession::send(const Command& command) -> void {
             const NetGame::Unit* unit = npc.root == "objects" ? net_game->nearest(2, -1, subtile_x(npc.x), subtile_y(npc.y), 4.f) : net_npc(heard->npc);
             if (unit) net_game->send_items({ d2d::net::d2gs::c2s::quest_message(unit->id, std::uint32_t(heard->string)) });
             else net_game->log.note(std::format("no host unit for {}'s quest message {}", npc.name, heard->string));
+        } else if (const auto* watched = std::get_if<cmd::QuestWatched>(&command)) {
+            net_game->send_items({ d2d::net::d2gs::c2s::quest_watched(std::uint16_t(watched->quest)) });
         } else if (std::holds_alternative<cmd::Resurrect>(command)) {
             net_game->send_items({ d2d::net::d2gs::c2s::resurrect() });   // the host respawns us in town (0x15)
         } else if (const auto* travel = std::get_if<cmd::Waypoint>(&command); travel && travel->npc >= 0 && std::size_t(travel->npc) < level->npcs.size()) {
@@ -583,7 +600,7 @@ auto ClientSession::net_items(const Command& command) -> bool {
             // (code 2 / 7), 0x1b / 0x1e.
             const int cls = hero.character.header.cls;
             const auto worn_by = d2d::game::wearer(*scene, cls, hero.character.items, hero.character.stats);
-            const auto& layout = scene->inv_layout[std::size_t(cls)];
+            const auto& layout = scene->layouts().inv_layout[std::size_t(cls)];
             auto trial_items = hero.character.items;
             auto trial_held = hero.held;
             if (!d2d::rules::equip(scene->rules, trial_items, trial_held, to_body->slot, worn_by, d2d::game::required_level(*scene, *hero.held, cls), layout.cols, layout.rows)) return true;
@@ -900,9 +917,10 @@ auto ClientSession::net_overlay() -> void {
     }
 
 // A quest message for the player plays at once (FUN_004a10e0 on the first
-// kind-0 one; hearing it is what the server acts on), the menu after it.
+// kind-0 one, FUN_00661400; hearing it is what the server acts on), the menu after it.
 auto ClientSession::take_npc_quest(int npc, std::vector<d2d::rules::QuestMsg> lines, std::uint32_t frame_ms) -> void {
         npc_quest = std::move(lines);
+        d2d::rules::sort_messages(npc_quest);
         for (const auto& message : npc_quest)
             if (message.greet) {
                 npc_menu = {};
