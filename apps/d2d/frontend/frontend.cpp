@@ -220,18 +220,20 @@ void render_charselect(std::vector<std::uint8_t>& framebuffer,
         // Portrait: the character's own composite (FUN_00438ad0 builds it
         // from the save's appearance bytes; FUN_004380f0 parks it at slot
         // x + 30, slot bottom - 13). Town-neutral, or NU for a living
-        // LoD hardcore character. Direction 0 (FUN_005051a0(anim, 0)).
+        // LoD hardcore character. COF row 0 (FUN_005051a0(anim, 0)): facing 0 of 64, south, whose DCC direction is 4
+        // (tools/emu/select_figure.py). It starts over as its last frame would come (FUN_00503ba0).
         // A dead hardcore one is the ghost: class 8 (female) / 9 (male),
         // both token RH in 0x72e050, and past class 6 the root is monsters:
-        // monsters\RH, TN, one TR layer.
+        // monsters\RH, TN, one TR layer, half seen through.
         // 0x438030: the dead hardcore figure's class.
+        constexpr int kSouth = 4;
         if (header.hardcore() && header.died()) {
             static const Npc ghost = [] { Npc npc; npc.root = "monsters"; npc.code = "RH"; npc.base_w = "HTH"; npc.comp[1] = "lit"; return npc; }();
-            draw_composite(framebuffer, scene.npc_anim(ghost, "TN"), pal, 0, elapsed_ms, x + 30, y + kSlotH - 1 - 13);
+            draw_composite(framebuffer, scene.npc_anim(ghost, "TN"), pal, kSouth, elapsed_ms, x + 30, y + kSlotH - 1 - 13, draw_mode(1), false);
         } else {
             const bool is_ghost = header.hardcore() && (header.expansion() || header.cls < 5);
             draw_composite(framebuffer, scene.composite(header.cls, is_ghost ? kModeNU : kModeTN, header.look()),
-                           pal, 0, elapsed_ms, x + 30, y + kSlotH - 1 - 13);
+                           pal, kSouth, elapsed_ms, x + 30, y + kSlotH - 1 - 13, -1, false);
         }
         // One row each (FUN_004fcff0 / FUN_004fc9b0 append): the title alone
         // (0x4382b2; FUN_00505640 gives "" untitled, so the row is there,
