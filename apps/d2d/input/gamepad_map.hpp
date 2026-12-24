@@ -53,9 +53,8 @@ enum class Action { Primary, Back, GameMenu, Inventory, Character, SkillTree, Qu
 inline constexpr std::array<Action, 6> kSkillSlots = { Action::SkillSouth, Action::SkillEast, Action::SkillWest,
                                                        Action::SkillNorth, Action::SkillLeft, Action::SkillRight };
 
-// How long a left-trigger press may be and still count as a tap (weapon
-// swap). Longer than this, or a press that also casts, is the second skill set.
-inline constexpr float kSwapTapSeconds = 0.20f;
+// Start and the map's button do one thing let go sooner than this, and another held as long.
+inline constexpr float kHoldMenuSeconds = 0.45f;
 // A held d-pad outside the field: the first step is immediate, the next
 // waits this long, and later steps are this far apart. The field's belt
 // does not use it.
@@ -78,7 +77,7 @@ inline constexpr std::array<unsigned, std::size_t(Action::Count)> kWhere = {
     where::kAll,                                   // GameMenu (Esc)
     where::kPanel | where::kShop | where::kDialog, where::kPanel | where::kDialog, where::kPanel | where::kDialog,   // Inventory, Character, SkillTree
     where::kPanel | where::kShop | where::kDialog, where::kPanel | where::kDialog,   // QuestLog, Automap
-    where::kAll, where::kPanel | where::kShop | where::kDialog,   // ToggleRun, SwapWeapons (the field's is a short LT)
+    where::kAll, where::kPanel | where::kShop | where::kDialog,   // ToggleRun, SwapWeapons (the field's is FieldSwap, or swap_chord)
     where::kField,                                 // SkillPicker: the wheel (a panel's too, where its button does nothing else)
     where::kDialog,                                // Recentre: the cursor to the screen's middle
     where::kField, where::kField, where::kField, where::kField,   // Belt1..4
@@ -90,7 +89,7 @@ inline constexpr std::array<unsigned, std::size_t(Action::Count)> kWhere = {
     where::kPanel,                                 // DropItem: the inventory, not a shop
     where::kPanel | where::kShop,                  // UseItem: the item under the cursor
     where::kField,                                 // ShowItems: every drop's name, while held
-    where::kField, where::kField,                  // FieldAutomap, FieldSwap: those two in the field, on no button of the default layout
+    where::kField, where::kField,                  // FieldAutomap, FieldSwap: those two in the field
 };
 // Where the d-pad is the cursor's hops, so no action can have it.
 inline constexpr unsigned kDpadHops = where::kPanel | where::kShop | where::kDialog;
@@ -137,7 +136,7 @@ struct Bindings {
         put(Action::SkillSouth, South);             put(Action::SkillEast, East);       put(Action::SkillWest, West);
         put(Action::SkillNorth, North);             put(Action::SkillLeft, LeftShoulder);   put(Action::SkillRight, RightShoulder);
         put(Action::MainSkill, RightTrigger);       put(Action::Interact, RightStick);  put(Action::DropItem, West);
-        put(Action::UseItem, RightStick);
+        put(Action::UseItem, RightStick);           put(Action::FieldAutomap, Back);
     }
     [[nodiscard]] const Pair& operator[](Action action) const { return buttons[std::size_t(action)]; }
     Pair& operator[](Action action) { return buttons[std::size_t(action)]; }
@@ -153,10 +152,18 @@ struct Bindings {
             if (std::ranges::contains(bindings[kSkillSlots[slot]], button)) return int(slot);
     return -1;
 }
-// Two actions that can't have the same button: both work somewhere, and they aren't Interact and a slot.
+// Two actions that can't have the same button: both work somewhere, and they aren't Interact and a slot, or the map
+// (that button let go) and the skill wheel (held).
 [[nodiscard]] inline bool exclusive(Action first, Action second) {
+    if (std::minmax(first, second) == std::pair{ Action::SkillPicker, Action::FieldAutomap }) return false;
     if ((first == Action::Interact && std::ranges::contains(kSkillSlots, second)) || (second == Action::Interact && std::ranges::contains(kSkillSlots, first))) return false;
     return (kWhere[std::size_t(first)] & kWhere[std::size_t(second)]) != 0;
+}
+
+// The right stick's click with LT held swaps weapons, unless a swap or a skill of the second set has that click already.
+[[nodiscard]] inline bool swap_chord(const Bindings& bindings) {
+    const auto on_click = [&](Action action) { return std::ranges::contains(bindings[action], Button::RightStick); };
+    return !on_click(Action::FieldSwap) && !on_click(Action::MainSkill) && std::ranges::none_of(kSkillSlots, on_click);
 }
 
 // Diablo II: Resurrected's buttons in the field: A interacts, LB shows items, View is the map, the right stick's
@@ -308,6 +315,8 @@ template <class Lookup>
         config.bindings[Action::UseItem] = config.bindings[Action::Interact];
         if (!clashes(config.bindings).empty()) config.bindings[Action::UseItem] = defaults[Action::UseItem];
     }
+    // A file from before the map had a field button: its own use of that button stays.
+    if (!lookup("pad_field_automap") && !clashes(config.bindings).empty()) config.bindings[Action::FieldAutomap] = { Bindings::kNone, Bindings::kNone };
     if (const auto clashing = clashes(config.bindings); !clashing.empty()) {
         problems.push_back(std::string("pad bindings clash (") + std::string(kActionNames[std::size_t(clashing.front().first)]) + "): the default layout instead");
         config.bindings = defaults;
@@ -365,22 +374,22 @@ struct Actions {
     bool  interact_press = false;                  // use what is aimed at, no skill
     bool  show_items = false;                      // every drop's name, while held
     int   merc_belt = -1;                          // LT and a belt button: that column's potion to the mercenary
-    bool  swap_tap = false;                        // a short left trigger, with no cast during it
-    bool  panel_strip = false;                     // Start opens the panel list
-    bool  skill_busy = false;                      // a skill button, the modifier or the strip is down
+    bool  swap_press = false;                      // LT held and the right stick clicked (swap_chord)
+    bool  menus = false;                           // the field's Start, let go: the panel last open
+    bool  game_menu = false;                       // Start held, in the field or a panel
+    bool  skill_busy = false;                      // a skill button, the modifier or Start is down
     int   skill_slot = -1;                         // 0..5 just pressed, or -1
     bool  assign_skill = false;
     int   wheel_tab = 0;
     int   wheel_step = 0;                          // the wheel's d-pad, -1 or 1
-    int   strip_step = 0;                          // the panel list's d-pad, -1 or 1
-    bool  confirm = false, cancel = false;        // the panel list: South, and East or Start
+    bool  cancel = false;                          // the wheel's Start
     std::array<bool, 6> slot_down{};               // those slots held
     std::vector<Key> keys;
 };
 
 // What the pad is doing with the skill screens, on top of Context. None is
 // every other screen.
-enum class SkillUi { None, Wheel, Strip };
+enum class SkillUi { None, Wheel };
 
 // A screen direction as a world one: the inverse of the isometric projection
 // the cursor's click uses (ClientSession::input), normalised, times `reach` tiles.
@@ -487,11 +496,10 @@ public:
 
     // `seconds` since the last frame. A pad that went away is a default
     // Sample: every button lets go, so nothing stays held. `skill_ui` is
-    // the wheel or the panel strip; None is every other screen.
+    // the wheel; None is every other screen.
     /**
      * Translate one controller sample into context-specific actions and update edge/hold state.
-     * Skill UI consumes destination presses; LT skill chords suppress weapon swapping until the
-     * modifier is released.
+     * Skill UI consumes destination presses.
      */
     Actions step(const Sample& sample, Context context, float seconds, SkillUi skill_ui = SkillUi::None) {
         Actions out;
@@ -539,7 +547,7 @@ public:
         out.right_trigger_down = right_trigger_;
         out.right_trigger_press = right_trigger_ && !right_was;
         const bool game = here != 0;
-        const bool repeat_pad = wheel || skill_ui == SkillUi::Strip || !game || (here & kDpadHops) != 0;
+        const bool repeat_pad = wheel || !game || (here & kDpadHops) != 0;
         if (!repeat_pad) dpad_hold_.fill(0.f);
         else {
             const std::array<Button, 4> directions = { Button::DpadUp, Button::DpadDown, Button::DpadLeft, Button::DpadRight };
@@ -576,7 +584,13 @@ public:
         const float speed = config_.cursor_speed * tilt * tilt;   // gentle near the centre, quick at the edge
         out.cursor_dx = tilt_x * speed * seconds;
         out.cursor_dy = tilt_y * speed * seconds;
-        out.skill_picker = hit(Action::SkillPicker)
+        const bool open_field = context == Context::Game && skill_ui == SkillUi::None;
+        // The map's button is the wheel's too: let go early it's the map, held the wheel.
+        const bool shares_map = open_field && std::ranges::any_of(bindings[Action::FieldAutomap], [&](Button button) {
+            return button != Bindings::kNone && std::ranges::contains(bindings[Action::SkillPicker], button);
+        });
+        const Press map_press = map_hold_.step(shares_map, hit(Action::FieldAutomap), down(Action::FieldAutomap), seconds);
+        out.skill_picker = (shares_map ? map_press == Press::Held : hit(Action::SkillPicker))
             || (context == Context::Panel && skill_ui == SkillUi::None && std::ranges::any_of(bindings[Action::SkillPicker], [&](Button button) {
                     return button != Bindings::kNone && pressed(button) && panel_free(bindings, button);
                 }));
@@ -593,8 +607,12 @@ public:
             out.aim_x = face_x; out.aim_y = face_y;
             out.aim_magnitude = tilt_aim;
 
-            if (context == Context::Game && skill_ui == SkillUi::None && hit(Action::GameMenu)) out.panel_strip = true;
-            else key(Action::GameMenu, Key::Escape);
+            const bool start_holds = open_field || (context == Context::Panel && skill_ui == SkillUi::None);
+            const Press start = start_hold_.step(start_holds, hit(Action::GameMenu), down(Action::GameMenu), seconds);
+            if (!start_holds) key(Action::GameMenu, Key::Escape);
+            out.game_menu = start == Press::Held;
+            if (start == Press::Tapped && open_field) out.menus = true;
+            else if (start == Press::Tapped) out.keys.push_back(Key::Escape);
             key(Action::Back, Key::Escape);
             key(Action::Inventory, Key::Inventory);
             key(Action::QuestLog, Key::QuestLog);
@@ -603,7 +621,8 @@ public:
             key(Action::Character, Key::Character);
             key(Action::SkillTree, Key::SkillTree);
             key(Action::Automap, Key::Automap);
-            key(Action::FieldAutomap, Key::Automap);
+            if (!shares_map) key(Action::FieldAutomap, Key::Automap);
+            else if (map_press == Press::Tapped) out.keys.push_back(Key::Automap);
             key(Action::FieldSwap, Key::SwapWeapons);
             // With the second set in hand the belt is the mercenary's (game.exe's Shift + 1..4).
             const bool to_merc = context == Context::Game && (config_.second_set == 1 ? set_on_ : left_trigger_);
@@ -633,6 +652,10 @@ public:
                 // On a slot's button the slot's own press is it (ClientSession::played_sheet).
                 if (!wheel) out.interact_press = hit(Action::Interact) && interact_slot(bindings) < 0;
                 if (!wheel) out.show_items = down(Action::ShowItems);
+                if (open_field && left_trigger_ && pressed(Button::RightStick) && swap_chord(bindings)) {
+                    out.swap_press = true;
+                    out.interact_press = false;
+                }
             }
             if (here & kDpadHops) {
                 snap();
@@ -664,47 +687,15 @@ public:
             out.trade_press = false;
             out.tab_step = 0;
             if (pressed(Button::Start)) out.cancel = true;
-        } else if (skill_ui == SkillUi::Strip) {
-            // South confirms and East or Start cancels, whatever screen
-            // context the caller passed. The d-pad step does not depend on
-            // the panel hop, and neither does cancel depend on a key event.
-            out.cursor_dx = 0;
-            out.cursor_dy = 0;
-            out.skill_picker = false;
-            out.trade_press = false;
-            out.tab_step = 0;
-            out.keys.clear();
-            out.click_down = false;
-            out.click_press = false;
-            out.click_release = false;
-            out.rclick_press = false;
-            out.snap_x = 0;
-            out.snap_y = 0;
-            click_prev_ = false;
-            out.strip_step = int(dpad_on[1]) - int(dpad_on[0]);
-            out.confirm = pressed(Button::South);
-            out.cancel = pressed(Button::East) || pressed(Button::Start);
         }
-        const bool field = context == Context::Game && skill_ui == SkillUi::None;
-        const bool watching = field || wheel;
-        const bool down_trigger = left_trigger_;
-        // A chord counts even when LT was pressed after the skill, or
-        // released in the same frame as the skill's press.
-        if (watching && (down_trigger || swap_down_) &&
-            (out.main_skill_down || out.main_skill || out.skill_slot >= 0 ||
-             out.merc_belt >= 0 || std::ranges::any_of(out.slot_down, [](bool held_slot) { return held_slot; }))) swap_cast_ = true;
-        if (watching && down_trigger) {
-            swap_hold_ += std::max(seconds, 0.f);
-            if (out.skill_slot >= 0 || out.main_skill) swap_cast_ = true;
-            out.modifier_held = true;
-        }
-        if (config_.second_set == 1) {                 // a press changes the set, so no tap swaps weapons
-            if (watching && down_trigger && !swap_down_) set_on_ = !set_on_;
+        const bool watching = open_field || wheel;
+        out.modifier_held = watching && left_trigger_;
+        if (config_.second_set == 1) {                 // a press changes the set; one that swapped weapons changes it back
+            if (watching && ((left_trigger_ && !trigger_was_) || out.swap_press)) set_on_ = !set_on_;
             if (watching) out.modifier_held = set_on_;
-        } else if (swap_down_ && !down_trigger && field && swap_hold_ > 0.f && swap_hold_ <= kSwapTapSeconds && !swap_cast_) out.swap_tap = true;
-        if (!down_trigger || !watching) { swap_hold_ = 0.f; swap_cast_ = false; }
-        swap_down_ = watching && down_trigger;
-        out.skill_busy = out.modifier_held || out.main_skill_down || out.skill_slot >= 0 || out.interact_press || out.show_items || out.merc_belt >= 0 || out.panel_strip || out.swap_tap
+        }
+        trigger_was_ = watching && left_trigger_;
+        out.skill_busy = out.modifier_held || out.main_skill_down || out.skill_slot >= 0 || out.interact_press || out.show_items || out.merc_belt >= 0 || out.menus || out.game_menu || out.swap_press
                          || std::ranges::any_of(out.slot_down, [](bool held_slot) { return held_slot; });
         if (skill_ui != SkillUi::None) skill_handoff_ = true;
         else if (skill_handoff_) {
@@ -713,9 +704,8 @@ public:
             if (!std::ranges::any_of(held, [](bool pressed_button) { return pressed_button; })) skill_handoff_ = false;
             out.skill_slot = -1; out.slot_down.fill(false);
             out.merc_belt = -1;
-            out.main_skill = out.main_skill_down = out.interact_press = out.show_items = out.swap_tap = false;
+            out.main_skill = out.main_skill_down = out.interact_press = out.show_items = out.swap_press = out.menus = out.game_menu = false;
             out.keys.clear();
-            swap_hold_ = 0; swap_cast_ = true;
         }
         prev_ = held;
         if (modal_handoff_) {
@@ -747,12 +737,23 @@ private:
     std::array<bool, std::size_t(Button::Count)> prev_{};
     bool click_prev_ = false, left_trigger_ = false, right_trigger_ = false;
     std::array<float, 4> dpad_hold_{};             // up, down, left, right, while a menu d-pad is repeating
-    float swap_hold_ = 0.f;                        // how long the left trigger has been down
-    bool swap_cast_ = false;                       // a skill fired during that press
+    // A button that does one thing let go early and another held: neither until one of the two is so.
+    enum class Press { None, Tapped, Held };
+    struct TapOrHold {
+        float held_for = -1.f;                     // seconds, or -1 with no press of its own to follow
+        Press step(bool works, bool edge, bool down, float seconds) {
+            if (!works) held_for = -1.f;
+            else if (edge) held_for = 0.f;
+            else if (held_for >= 0.f && !down) { held_for = -1.f; return Press::Tapped; }
+            else if (held_for >= 0.f && (held_for += std::max(seconds, 0.f)) >= kHoldMenuSeconds) { held_for = -1.f; return Press::Held; }
+            return Press::None;
+        }
+    };
+    TapOrHold start_hold_, map_hold_;
     bool modal_handoff_ = false;
     bool skill_handoff_ = false;
     bool set_on_ = false;                          // Config::second_set's: the second set is in hand
-    bool swap_down_ = false;                       // the trigger was down last frame, in the field or the wheel
+    bool trigger_was_ = false;                     // the trigger was down last frame, in the field or the wheel
 };
 
 // Local co-op's seats (docs/design/local-coop.md): pads take seats 0..3 in

@@ -4,7 +4,9 @@
 #include "common.hpp"
 #include "input/pad_glyph.hpp"
 #include "input/pad_text.hpp"
+#include "panels/gamemenu.hpp"
 #include "screen.hpp"
+#include "skills/pad.hpp"
 
 #include <algorithm>
 #include <array>
@@ -112,6 +114,47 @@ void draw_prompt_bar(std::vector<std::uint8_t>& framebuffer, const Scene& scene,
         darken_box(framebuffer, left - 8, top - 2, widths[row] + 16, pitch);
         for (const auto* prompt : rows[row]) left = draw_prompt(framebuffer, scene, left, top, *prompt, kPromptGold, ring) + kGap;
     }
+}
+
+bool draw_action_icon(std::vector<std::uint8_t>& framebuffer, const Scene& scene, int action, int left, int top, int side, int light) {
+    const auto& pal = scene.act_pal.entries().empty() ? scene.pal : scene.act_pal;
+    const d2d::dc6::Sprite* art = nullptr;
+    std::uint32_t cel = 0;
+    d2d::d2s::Item cap;
+    cap.code = "cap";
+    if (action == skillpad::kInteract) art = &scene.cursor;
+    else if (action == skillpad::kShowItems) art = scene.item_sprite(cap);
+    else if (const int panel = skillpad::panel_index(action); panel >= 0) {
+        static constexpr std::array<int, 5> kButtons = { MiniPanel::kCharacter, MiniPanel::kInventory, MiniPanel::kSkills, MiniPanel::kAutomap, MiniPanel::kQuests };
+        art = &scene.minipanel_btn;
+        cel = 2 * std::uint32_t(kButtons[std::size_t(panel)]);
+    }
+    if (!art || cel >= art->frames_per_direction()) return false;
+    const auto& frame = art->frame(0, cel);
+    const int width = int(frame.width), height = int(frame.height), room = side - 4;
+    if (width <= 0 || height <= 0) return false;
+    // Whole steps up, so its pixels stay even; down by what fits, each pixel the mean of those it covers.
+    const int longest = std::max(width, height);
+    const int wide = longest <= room ? width * (room / longest) : width * room / longest, high = longest <= room ? height * (room / longest) : height * room / longest;
+    for (int row = 0; row < high; ++row)
+        for (int col = 0; col < wide; ++col) {
+            const int pixel_x = left + (side - wide) / 2 + col, pixel_y = top + (side - high) / 2 + row;
+            if (pixel_x < 0 || pixel_y < 0 || pixel_x >= ui_width() || pixel_y >= ui_height()) continue;
+            std::array<int, 3> sum{};
+            int solid = 0, covered = 0;
+            for (int from_y = row * height / high; from_y < std::max((row + 1) * height / high, row * height / high + 1); ++from_y)
+                for (int from_x = col * width / wide; from_x < std::max((col + 1) * width / wide, col * width / wide + 1); ++from_x) {
+                    ++covered;
+                    const std::uint8_t index = frame.pixels[std::size_t(from_y) * frame.width + std::size_t(from_x)];
+                    if (index == 0) continue;
+                    ++solid;
+                    sum[0] += pal[index].r; sum[1] += pal[index].g; sum[2] += pal[index].b;
+                }
+            if (solid * 2 < covered) continue;
+            auto* pixel = &framebuffer[(std::size_t(pixel_y) * std::size_t(ui_width()) + std::size_t(pixel_x)) * 4];
+            for (std::size_t channel = 0; channel < 3; ++channel) pixel[channel] = std::uint8_t(sum[channel] / solid * light / 4);
+        }
+    return true;
 }
 
 void draw_frame(std::vector<std::uint8_t>& framebuffer, int left, int top, int width, int height, const std::array<std::uint8_t, 3>& tint) {

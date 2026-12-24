@@ -455,13 +455,13 @@ auto ClientSession::click_goes(cmd::Move& move, std::uint32_t frame_ms) -> bool 
 auto ClientSession::pad_field() const -> bool {
         return have_world && !inv_open && !char_open && !tree_open && !stash_open && !cube_open && !belt_open && !belt_up.shown && !quest_log.open && !hireling.open && !help.open && !party.open
             && !game_menu.open && !controls.open && !waypoint.open && npc_menu.npc < 0 && speech.npc < 0 && store.npc < 0 && !held && identify_with < 0
-            && !skillbar.picking && skill_strip < 0 && touch_assign == skillpad::kUnset && touch_bind == TouchBindPhase::Off && !chat_typing && !gold_box
+            && !skillbar.picking && touch_assign == skillpad::kUnset && touch_bind == TouchBindPhase::Off && !chat_typing && !gold_box
             && !(net_game && net_game->trade.state != 0);
     }
 
 auto ClientSession::pad_walks() const -> bool {
         return have_world && !stash_open && !help.open && !game_menu.open && !controls.open && !waypoint.open && npc_menu.npc < 0 && speech.npc < 0 && store.npc < 0
-            && !use_item.open() && !skillbar.picking && skill_strip < 0 && !loot_chooser.open && !chat_typing && !coop_typing() && !gold_box
+            && !use_item.open() && !skillbar.picking && !loot_chooser.open && !chat_typing && !coop_typing() && !gold_box
             && touch_assign == skillpad::kUnset && touch_bind == TouchBindPhase::Off && !(net_game && net_game->trade.state != 0);
     }
 
@@ -724,7 +724,7 @@ auto ClientSession::coop_pad(int seat, const pad::Sample& sample, float seconds)
         const auto opens = field_play(coop_player.pad, coop_player.mapper, **in_world, sample, seconds,
                                       [&](const Command& command) { coop_player.orders.push_back(command); });
         // This pad's own flag. Another seat's field_play cannot clear it.
-        if (std::exchange(coop_player.pad.wants_strip, false) && focus_free()) { take_focus(coop_player.id); skill_strip = 0; return; }
+        if (std::exchange(coop_player.pad.wants_menus, false) && focus_free()) { take_focus(coop_player.id); open_pad_panel(pad_last_panel); return; }
         // A panel, the game menu or the skill picker: the screen is theirs, when no one else has it.
         if (opens.empty() || !focus_free()) return;
         take_focus(coop_player.id);
@@ -758,7 +758,7 @@ auto ClientSession::coop_choose(int seat, const RosterChoice& choice) -> bool {
 
 auto ClientSession::lead_pad(const pad::Sample& sample, float seconds) -> void {
         (void)field_play(lead_field, lead_mapper, hero, sample, seconds, [&](const Command& command) { lead_orders.push_back(command); });
-        lead_field.wants_strip = false;            // the lead's Start does not take the screen back
+        lead_field.wants_menus = false;            // the lead's Start does not take the screen back
     }
 
 /**
@@ -787,7 +787,8 @@ auto ClientSession::field_play(PadPlayer& player_pad, pad::Mapper& mapper, const
                 default: break;
             }
         if (actions.skill_picker) opens.push_back(pad::Key::Up);          // the wheel
-        player_pad.wants_strip = actions.panel_strip;
+        if (actions.game_menu) opens.push_back(pad::Key::Escape);
+        player_pad.wants_menus = actions.menus;
         const bool dead = hero_there.pmode == game::kModeDT || hero_there.pmode == game::kModeDD;
         const bool field = !game_menu.open;
         pad_walk(player_pad, hero_there.player, hero_there.running, dead && !hero_there.ghost, field, out);   // a ghost walks
@@ -907,6 +908,7 @@ auto ClientSession::pad_open_picker() -> void {
         if (!pad_field() && skillbar.picking != 0) return;
         if (!pad_field()) {                                              // from a panel: it closes (the tree comes back after)
             if (!pad_leaves_panel()) return;
+            if (help.open) toggle_help();
             inv_open = char_open = quest_log.open = party.open = hireling.open = false;
             sync_panel_cam();
         }

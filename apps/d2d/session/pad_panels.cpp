@@ -360,6 +360,12 @@ auto ClientSession::pad_buttons(pad::Actions& actions, Mouse& mouse) -> void {
         }
         actions.tab_step = 0;
     }
+    if (party.open && pad_leaves_panel() && actions.drop_press) {      // chat's place: the pad's keyboard opens on it (main.cpp)
+        party.open = false;
+        chat_typing = std::string{};
+        actions = {};
+        return;
+    }
     if (std::abs(actions.cursor_dx) >= 1.f || std::abs(actions.cursor_dy) >= 1.f) pad_items.snapped = false;
     pad_items.side_edge = actions.trade_press || actions.drop_press;
     pad_items.side_down = actions.side_down;
@@ -802,7 +808,7 @@ auto ClientSession::pad_bar_text() const -> std::string {
 // An NPC's menu has its buttons on its lines: Primary's by the lit one, Back's by the last, which closes it.
 // The other screens have them along the foot.
 auto ClientSession::draw_pad_menus(std::vector<std::uint8_t>& framebuffer) const -> void {
-    if (!scene || controls.open || help.open || gold_box || skillbar.picking || skill_strip >= 0) return;
+    if (!scene || controls.open || help.open || gold_box || skillbar.picking) return;
     const std::string choose = pad::glyph(pad_config.bindings, pad::Action::Primary), back = pad::glyph(pad_config.bindings, pad::Action::Back);
     if (npc_menu.npc >= 0) {
         const int last = int(npc_menu.lines.size()) - 1;
@@ -822,10 +828,11 @@ auto ClientSession::draw_pad_menus(std::vector<std::uint8_t>& framebuffer) const
     }
     std::string words;
     if (speech.npc >= 0) words = back + " Close";
-    else if (game_menu.open) words = choose + " Select    " + back + " Back";
-    else if (waypoint.open) words = choose + " Travel    " + back + " Close";
-    else if (tree_open) words = choose + " Learn    " + back + " Close";
-    else if (quest_log.open || party.open) words = choose + " Select    " + back + " Close";
+    else if (game_menu.open) words = choose + " Select        " + back + " Back";
+    else if (waypoint.open) words = choose + " Travel        " + back + " Close";
+    else if (tree_open) words = choose + " Learn        " + back + " Close";
+    else if (party.open) words = choose + " Select        " + pad::glyph(pad_config.bindings, pad::Action::DropItem) + " Chat        " + back + " Close";
+    else if (quest_log.open) words = choose + " Select        " + back + " Close";
     if (!words.empty()) draw_prompt_plate(framebuffer, *scene, ui_width() / 2, ui_height() - (ui_height() >= 600 ? 0x4a : 0x26) - prompt_height() - 6, words);
 }
 
@@ -833,7 +840,7 @@ auto ClientSession::draw_pad_hint(std::vector<std::uint8_t>& framebuffer) -> voi
     const auto screen = [&] {
         if (!scene || !pad_playing || pad_config.hints != 0 || view.dead || pad_items.ask || controls.open || help.open || game_menu.open || chat_typing) return pad::Hint::None;
         if (skillbar.picking == 3) return pad::Hint::Skills;
-        if (pad_field()) return pad::Hint::Field;
+        if (pad_field()) return pad::seen(pad_config.hints_seen, pad::Hint::Field) ? pad::Hint::Buttons : pad::Hint::Field;
         switch (pad_screen()) {
             case kPadStore: return pad_repairs() && !pad::seen(pad_config.hints_seen, pad::Hint::RepairShop) ? pad::Hint::RepairShop : pad::Hint::Shop;
             case kPadStash: return pad::Hint::Stash;
@@ -856,7 +863,7 @@ auto ClientSession::draw_pad_tabs(std::vector<std::uint8_t>& framebuffer) const 
     constexpr int kTabWidth = 79, kTabHeight = 26, kDrop = 4;
     std::vector<PadTab> tabs;
     for (const auto& tab : kPadTabs)
-        if (tab.panel != 6 || (character.expansion && view.merc_sheet)) tabs.push_back(tab);
+        if (pad_panel_there(tab.panel)) tabs.push_back(tab);
     const int count = int(tabs.size()), left = (ui_width() - count * kTabWidth) / 2;
     const auto& pal = scene->act_pal.entries().empty() ? scene->pal : scene->act_pal;
     const std::string previous = pad::glyph(pad_config.bindings, pad::Action::TabPrev), next = pad::glyph(pad_config.bindings, pad::Action::TabNext);
@@ -873,7 +880,6 @@ auto ClientSession::draw_pad_tabs(std::vector<std::uint8_t>& framebuffer) const 
             blit_sprite(framebuffer, frame, pal, tab_left, foot - int(frame.height));
         }
         if (!open) darken_box(framebuffer, tab_left, 0, kTabWidth, foot, 2);
-        else draw_frame(framebuffer, tab_left, -4, kTabWidth, foot + 4, kPromptFrame);
         draw_prompt_within(framebuffer, *scene, { tab_left + 4, open ? 1 : 0, kTabWidth - 8, foot }, tab.name, open ? kPromptFrame : std::array<std::uint8_t, 3>{ 150, 140, 116 });
     }
     draw_prompt(framebuffer, *scene, left - button_width - 5, button_top, previous, kPromptGold, {}, size);
@@ -982,8 +988,9 @@ auto ClientSession::pad_back(int mouse_x, int mouse_y) const -> bool {
  * Return the active panel in shoulder-navigation order, or -1 when none of those panels is open.
  */
 auto ClientSession::pad_panel() const -> int {
-        if (controls.open || stash_open || cube_open || store.npc >= 0 || waypoint.open || npc_menu.npc >= 0 || speech.npc >= 0 || help.open || skillbar.picking) return -1;
-        if (game_menu.open) return 5;
+        if (controls.open || stash_open || cube_open || store.npc >= 0 || waypoint.open || npc_menu.npc >= 0 || speech.npc >= 0 || skillbar.picking) return -1;
+        if (game_menu.open) return kPadGameMenu;
+        if (help.open) return 7;
         if (hireling.open) return 6;
         if (tree_open) return 4;
         if (inv_open) return 3;
@@ -991,6 +998,25 @@ auto ClientSession::pad_panel() const -> int {
         if (quest_log.open) return 1;
         if (party.open) return 0;
         return -1;
+    }
+
+auto ClientSession::pad_panel_there(int panel) const -> bool { return panel != 6 || (character.expansion && view.merc_sheet); }
+
+auto ClientSession::open_pad_panel(int panel) -> void {
+        if (!pad_panel_there(panel)) panel = kPadFirstPanel;
+        if (game_menu.open) close_game_menu();
+        if (help.open) toggle_help();
+        inv_open = char_open = tree_open = quest_log.open = party.open = hireling.open = false;
+        inv_close_down = char_close_down = tree_close_down = false;
+        if (panel == 0) party.open = true;
+        if (panel == 1) toggle_quest_log();
+        if (panel == 2) char_open = true;
+        if (panel == 3) inv_open = true;
+        if (panel == 4) tree_open = true;
+        if (panel == 6) hireling.open = inv_open = true;       // its gear beside the bag
+        if (panel == 7) toggle_help();
+        if (panel == kPadGameMenu) open_game_menu();
+        sync_panel_cam();
     }
 
 /**
@@ -1005,19 +1031,8 @@ auto ClientSession::pad_tab(int step) -> void {
             const int count = int(std::size(kPadTabs));
             int at = int(std::ranges::find(kPadTabs, current, &PadTab::panel) - std::begin(kPadTabs));
             do at = (at + (step > 0 ? 1 : count - 1)) % count;
-            while (kPadTabs[at].panel == 6 && !(character.expansion && view.merc_sheet));
-            const int next = kPadTabs[at].panel;
-            if (game_menu.open) close_game_menu();
-            inv_open = char_open = tree_open = quest_log.open = party.open = hireling.open = false;
-            inv_close_down = char_close_down = tree_close_down = false;
-            if (next == 0) party.open = true;
-            if (next == 1) toggle_quest_log();
-            if (next == 2) char_open = true;
-            if (next == 3) inv_open = true;
-            if (next == 4) tree_open = true;
-            if (next == 6) hireling.open = inv_open = true;       // its gear beside the bag
-            if (next == 5) { open_game_menu(); game_menu.show(1); }
-            sync_panel_cam();
+            while (!pad_panel_there(kPadTabs[at].panel));
+            open_pad_panel(kPadTabs[at].panel);
             return;
         }
         for (int i = 1; i < 4; ++i)

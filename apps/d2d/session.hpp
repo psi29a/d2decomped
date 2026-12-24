@@ -459,7 +459,7 @@ struct ClientSession {
         int aura_return = 0;                      // the non-aura right skill to restore when an aura toggles off
         std::array<bool, skillpad::kSlots + 1> used_hold{};  // a press used an object: don't replace its queued walk with an attack
         int wants_panel = -1;                     // an assigned panel action, consumed by this seat
-        bool wants_strip = false;                 // this pad's Start asked for the panel list
+        bool wants_menus = false;                 // this pad's Start asked for the last panel
     };
     LootChooser loot_chooser;
     bool open_loot_chooser(const PadPlayer& player_pad, const UnitState& unit, bool for_touch);
@@ -713,6 +713,8 @@ struct ClientSession {
     pad::HintTimer pad_hint;
     void draw_pad_tabs(std::vector<std::uint8_t>& framebuffer) const;   // the shoulders' row over an open panel
     void pad_tab(int step);
+    void open_pad_panel(int panel);                // one of kPadTabs, the others shut
+    [[nodiscard]] bool pad_panel_there(int panel) const;                // the mercenary's: only with one
     void pad_open_picker();
     // The pad's skill buttons. The sheet is <name>.padskills beside the .key;
     // an empty key_dir (--no-save) keeps it in memory only.
@@ -815,8 +817,8 @@ struct ClientSession {
     void cast_resolved(PadPlayer& player_pad, const touch::Target& target);
     pad::Actions skill_actions;
     std::map<std::string, skillpad::Sheet> skill_sheets;
-    int skill_strip = -1;                         // the panel list's row, or -1 closed
-    skillpad::MenuHandoff menu_handoff;           // the South press that closed the list is not the next screen's click
+    int pad_last_panel = kPadFirstPanel;          // the shoulders' screen Start opens (kPadTabs), the last one open but the game menu
+    skillpad::MenuHandoff menu_handoff;           // the South press that opened a panel is not the next screen's click
     bool wheel_actions = false, assignment_from_tree = false, touch_assignment_from_tree = false;
     std::string assignment_feedback;
     int wheel_at = 0;
@@ -840,7 +842,7 @@ struct ClientSession {
     [[nodiscard]] int portal_tome(std::string_view name, bool charged = true) const;
     [[nodiscard]] bool skill_known(std::string_view name, int skill) const;
     void drive_wheel(const pad::Actions& actions);
-    void drive_strip(const pad::Actions& actions);
+    void open_assigned_panel(int index);           // skillpad::panel_index's
     std::unordered_map<int, Automap> other_automaps;   // other Layers' maps, while elsewhere
     std::uint32_t level_ms = 0;            // when the player entered `level`
     bool have_world = false;

@@ -208,12 +208,11 @@ bool ClientSession::save_touch_sheet(const std::string& name, const skillpad::Sh
  */
 void ClientSession::cast_resolved(PadPlayer& player_pad, const touch::Target& target) {
     if (target.valid && skillpad::panel_index(target.skill) >= 0) {
-        skill_strip = skillpad::panel_index(target.skill);
         const std::array panels{ &char_open, &inv_open, &tree_open, &automap.open, &quest_log.open };
         const std::array clicks{ touch::UiClick::Stats, touch::UiClick::Inventory, touch::UiClick::Skills, touch::UiClick::Map, touch::UiClick::Quest };
-        const bool was_open = *panels[std::size_t(skill_strip)];
-        const auto index = std::size_t(skill_strip);
-        pad::Actions open; open.confirm = true; drive_strip(open);
+        const auto index = std::size_t(skillpad::panel_index(target.skill));
+        const bool was_open = *panels[index];
+        open_assigned_panel(int(index));
         if (was_open != *panels[index]) touch_play_ui_click(clicks[index], *panels[index]);
         touch_input.clear();
         return;

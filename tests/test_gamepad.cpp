@@ -153,7 +153,7 @@ int main() try {
         const Actions frame_14 = mapper.step(with(Button::LeftStick), Context::Game, 0.016f);
         assert(has(frame_14, Key::ToggleRun));
     }
-    // The D-pad: the belt in the game, arrows in the menus; Start is the panel list, the game menu in a panel, or Enter.
+    // The D-pad: the belt in the game, arrows in the menus; Start, let go, is the last panel, or closes one; held, the game menu; in the menus Enter.
     {
         Mapper mapper;
         const Actions frame_15 = mapper.step(with(Button::DpadLeft), Context::Game, 0.016f);
@@ -162,11 +162,35 @@ int main() try {
         const Actions frame_16 = mapper.step(with(Button::DpadLeft), Context::Menu, 0.016f);
         assert(has(frame_16, Key::Left));
         mapper.step(Sample{}, Context::Menu, 0.016f);
-        const Actions strip = mapper.step(with(Button::Start), Context::Game, 0.016f);
-        assert(strip.panel_strip && !has(strip, Key::Escape));
-        mapper.step(Sample{}, Context::Panel, 0.016f);
-        const Actions frame_17 = mapper.step(with(Button::Start), Context::Panel, 0.016f);
-        assert(has(frame_17, Key::Escape));
+        const Actions down = mapper.step(with(Button::Start), Context::Game, 0.016f);
+        assert(!down.menus && !down.game_menu && !has(down, Key::Escape));
+        const Actions let_go = mapper.step(Sample{}, Context::Game, 0.016f);
+        assert(let_go.menus && !has(let_go, Key::Escape));
+        (void)mapper.step(with(Button::Start), Context::Panel, 0.016f);
+        const Actions closes = mapper.step(Sample{}, Context::Panel, 0.016f);
+        assert(has(closes, Key::Escape) && !closes.menus);
+        for (const Context context : { Context::Game, Context::Panel }) {
+            (void)mapper.step(with(Button::Start), context, 0.016f);
+            const Actions held = mapper.step(with(Button::Start), context, kHoldMenuSeconds);
+            assert(held.game_menu && !held.menus && held.keys.empty());
+            // The menu it opened: the same press neither closes it nor counts again.
+            const Actions still = mapper.step(with(Button::Start), Context::Dialog, kHoldMenuSeconds);
+            const Actions after = mapper.step(Sample{}, Context::Dialog, 0.016f);
+            assert(!still.game_menu && still.keys.empty() && !after.menus && after.keys.empty());
+        }
+        // There a press closes it at once, and letting go in the field opens nothing.
+        assert(has(mapper.step(with(Button::Start), Context::Dialog, 0.016f), Key::Escape));
+        const Actions left = mapper.step(Sample{}, Context::Game, 0.016f);
+        assert(!left.menus && left.keys.empty());
+        // View: the map let go, the skill wheel held.
+        (void)mapper.step(with(Button::Back), Context::Game, 0.016f);
+        const Actions map = mapper.step(Sample{}, Context::Game, 0.016f);
+        assert(has(map, Key::Automap) && !map.skill_picker);
+        (void)mapper.step(with(Button::Back), Context::Game, 0.016f);
+        const Actions wheel = mapper.step(with(Button::Back), Context::Game, kHoldMenuSeconds);
+        assert(wheel.skill_picker && wheel.keys.empty());
+        const Actions wheel_after = mapper.step(Sample{}, Context::Panel, 0.016f, SkillUi::Wheel);
+        assert(!wheel_after.skill_picker && wheel_after.keys.empty());
         mapper.step(Sample{}, Context::Game, 0.016f);
         const Actions frame_18 = mapper.step(with(Button::Start), Context::Title, 0.016f);
         assert(has(frame_18, Key::Return));
@@ -435,7 +459,7 @@ int main() try {
         assert(has(south, Key::Escape) && !south.click_press);
     }
     // In the field A is a slot, RT is the main skill, the right stick's
-    // click interacts, and View opens the wheel. A panel still clicks with A.
+    // click interacts, and View held opens the wheel. A panel still clicks with A.
     {
         Mapper mapper;
         const Actions south = mapper.step(with(Button::South), Context::Game, 0.016f);
@@ -448,7 +472,8 @@ int main() try {
         const Actions interact = mapper.step(with(Button::RightStick), Context::Game, 0.016f);
         assert(interact.interact_press && !interact.skill_picker);
         (void)mapper.step(Sample{}, Context::Game, 0.016f);
-        const Actions wheel = mapper.step(with(Button::Back), Context::Game, 0.016f);
+        (void)mapper.step(with(Button::Back), Context::Game, 0.016f);
+        const Actions wheel = mapper.step(with(Button::Back), Context::Game, kHoldMenuSeconds);
         assert(wheel.skill_picker && !wheel.interact_press);
         (void)mapper.step(Sample{}, Context::Game, 0.016f);
         const Actions frame_28 = mapper.step(with(Button::South), Context::Panel, 0.016f);
@@ -457,72 +482,36 @@ int main() try {
         const Actions frame_29 = mapper.step(with(Button::RightShoulder), Context::Shop, 0.016f);
         assert(frame_29.tab_step == 1);
     }
-    // A left trigger shorter than the tap threshold swaps weapons. A longer
-    // one, or one that cast, does not. Holding it selects the second set and
-    // does not change RT.
+    // LT alone never swaps weapons, however short; LT held and the right stick's click does, and doesn't interact.
     {
-        const Config skill;
-        Sample held; held.left_trigger = 1.f;
-        const float slice = kSwapTapSeconds / 4.f;
-        Mapper tap{ skill };
-        const Actions frame_30 = tap.step(held, Context::Game, slice);
-        assert(frame_30.modifier_held);
-        const Actions frame_31 = tap.step(held, Context::Game, slice);
-        assert(frame_31.modifier_held);
-        const Actions frame_32 = tap.step(held, Context::Game, slice);
-        assert(frame_32.modifier_held);
-        const Actions released = tap.step(Sample{}, Context::Game, slice);
-        assert(released.swap_tap && !released.modifier_held && !has(released, Key::SwapWeapons));
-        Mapper longer{ skill };
-        const Actions frame_33 = longer.step(held, Context::Game, kSwapTapSeconds + 0.05f);
-        assert(frame_33.modifier_held);
-        const Actions frame_34 = longer.step(Sample{}, Context::Game, 0.016f);
-        assert(!frame_34.swap_tap);
-        Mapper leave{ skill };
-        const Actions frame_35 = leave.step(held, Context::Game, slice);
-        assert(frame_35.modifier_held);
-        const Actions frame_36 = leave.step(held, Context::Panel, slice);
-        assert(!frame_36.swap_tap);
-        const Actions frame_37 = leave.step(Sample{}, Context::Game, slice);
-        assert(!frame_37.swap_tap);
-        Mapper casting{ skill };
-        const Actions frame_38 = casting.step(held, Context::Game, 0.05f);
-        assert(frame_38.modifier_held);
-        Sample both = held;
-        both.held[std::size_t(Button::South)] = true;
-        const Actions fired = casting.step(both, Context::Game, 0.05f);
-        assert(fired.skill_slot == 0 && fired.modifier_held && !fired.swap_tap);
-        const Actions frame_39 = casting.step(Sample{}, Context::Game, 0.05f);
-        assert(!frame_39.swap_tap);
-        Mapper main_held{ skill };
-        Sample trigger = held;
-        trigger.right_trigger = 1.f;
-        const Actions together = main_held.step(trigger, Context::Game, 0.05f);
-        assert(together.main_skill && together.modifier_held);
-        const Actions frame_40 = main_held.step(Sample{}, Context::Game, 0.05f);
-        assert(!frame_40.swap_tap);
-    }
-    // The panel list does not use the panel hop or an Escape key. South
-    // confirms, East and Start cancel, and the d-pad steps in either context.
-    {
-        const Config skill;
-        for (const Context context : { Context::Panel, Context::Game }) {
-            Mapper mapper{ skill };
-            const Actions down = mapper.step(with(Button::DpadDown), context, 0.016f, SkillUi::Strip);
-            assert(down.strip_step == 1 && !down.confirm && !down.cancel && down.keys.empty() && down.snap_y == 0);
-            (void)mapper.step(Sample{}, context, 0.016f, SkillUi::Strip);
-            const Actions north = mapper.step(with(Button::DpadUp), context, 0.016f, SkillUi::Strip);
-            assert(north.strip_step == -1);
-            (void)mapper.step(Sample{}, context, 0.016f, SkillUi::Strip);
-            const Actions south = mapper.step(with(Button::South), context, 0.016f, SkillUi::Strip);
-            assert(south.confirm && !south.click_press && !south.cancel);
-            (void)mapper.step(Sample{}, context, 0.016f, SkillUi::Strip);
-            const Actions east = mapper.step(with(Button::East), context, 0.016f, SkillUi::Strip);
-            assert(east.cancel && !east.rclick_press && east.keys.empty());
-            (void)mapper.step(Sample{}, context, 0.016f, SkillUi::Strip);
-            const Actions start = mapper.step(with(Button::Start), context, 0.016f, SkillUi::Strip);
-            assert(start.cancel && start.keys.empty());
+        Sample trigger;
+        trigger.left_trigger = 1.f;
+        Sample both = trigger;
+        both.held[std::size_t(Button::RightStick)] = true;
+        for (const int second_set : { 0, 1 }) {
+            Config config;
+            config.second_set = second_set;
+            Mapper mapper{ config };
+            assert(mapper.step(trigger, Context::Game, 0.016f).modifier_held);
+            const Actions swapped = mapper.step(both, Context::Game, 0.016f);
+            assert(swapped.swap_press && !swapped.interact_press);
+            assert(!mapper.step(both, Context::Game, 0.016f).swap_press);     // one a click
+            const Actions done = mapper.step(Sample{}, Context::Game, 0.016f);
+            assert(!done.swap_press && !done.modifier_held && done.keys.empty());   // a set that a press changes is back too
         }
+        Mapper mapper;
+        const Actions tapped = mapper.step(trigger, Context::Game, 0.016f), let_go = mapper.step(Sample{}, Context::Game, 0.016f);
+        assert(!tapped.swap_press && !let_go.swap_press && !has(let_go, Key::SwapWeapons));
+        const Actions alone = mapper.step(with(Button::RightStick), Context::Game, 0.016f);
+        assert(alone.interact_press && !alone.swap_press);
+        (void)mapper.step(Sample{}, Context::Panel, 0.016f);
+        assert(!mapper.step(both, Context::Panel, 0.016f).swap_press);
+        // Not where that click has a swap or a second skill of its own.
+        assert(swap_chord(Bindings{}) && !swap_chord(resurrected_bindings()));
+        Bindings skill_there;
+        skill_there[Action::Interact] = { Bindings::kNone, Bindings::kNone };
+        skill_there[Action::SkillLeft] = { Button::RightStick, Bindings::kNone };
+        assert(!swap_chord(skill_there));
     }
     // A cfg that only sets the flag gets the defaults, including RT and the
     // slots. One the old layout saved (no flag, its own pad_primary) is
@@ -584,18 +573,18 @@ int main() try {
         const Actions elsewhere = skill.step(with(Button::LeftStick), Context::Panel, 0.016f);
         assert(!elsewhere.repair_press && !elsewhere.repair_down);
     }
-    // LT and the belt: the mercenary's potion, and that LT is no weapon swap.
+    // LT and the belt: the mercenary's potion.
     {
         Mapper mapper;
         Sample both = with(Button::DpadLeft);
         both.left_trigger = 1.f;
         const Actions fed = mapper.step(both, Context::Game, 0.016f);
         assert(fed.merc_belt == 2 && fed.keys.empty());
-        assert(!mapper.step(Sample{}, Context::Game, 0.016f).swap_tap);
+        (void)mapper.step(Sample{}, Context::Game, 0.016f);
         const Actions own = mapper.step(with(Button::DpadLeft), Context::Game, 0.016f);
         assert(own.merc_belt == -1 && has(own, Key::Belt3));
     }
-    // The second set by a press: on until the next one, and never a swap.
+    // The second set by a press: on until the next one.
     {
         Config config;
         config.second_set = 1;
@@ -604,7 +593,7 @@ int main() try {
         trigger.left_trigger = 1.f;
         assert(mapper.step(trigger, Context::Game, 0.016f).modifier_held);
         const Actions kept = mapper.step(Sample{}, Context::Game, 0.016f);
-        assert(kept.modifier_held && !kept.swap_tap && mapper.step(with(Button::DpadUp), Context::Game, 0.016f).merc_belt == 0);
+        assert(kept.modifier_held && mapper.step(with(Button::DpadUp), Context::Game, 0.016f).merc_belt == 0);
         assert(!mapper.step(trigger, Context::Game, 0.016f).modifier_held && !mapper.step(Sample{}, Context::Game, 0.016f).modifier_held);
     }
     // Who has the screen: in the game a moved mouse doesn't take it from the pad, a click or a key does.

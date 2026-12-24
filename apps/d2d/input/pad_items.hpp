@@ -40,7 +40,8 @@ inline constexpr int kPadToMerc = 100;
 
 // LB / RB's screens, left to right: ClientSession::pad_panel's number and its name.
 struct PadTab { int panel = 0; std::string_view name; };
-inline constexpr PadTab kPadTabs[] = { { 0, "Party" }, { 1, "Quest Log" }, { 2, "Character" }, { 3, "Inventory" }, { 6, "Mercenary" }, { 4, "Skill Tree" }, { 5, "Options" } };
+inline constexpr PadTab kPadTabs[] = { { 0, "Party" }, { 1, "Quest Log" }, { 2, "Character" }, { 3, "Inventory" }, { 6, "Mercenary" }, { 4, "Skill Tree" }, { 7, "Help" }, { 5, "Game Menu" } };
+inline constexpr int kPadFirstPanel = 3, kPadGameMenu = 5;   // Start's first, and the one it never comes back to
 struct PadSend { int panel = -1; std::string_view words; };
 
 struct PadItems {

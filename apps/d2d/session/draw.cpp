@@ -455,7 +455,7 @@ auto ClientSession::draw_view(std::vector<std::uint8_t>& framebuffer, std::vecto
         if (pad_target) hover_x = hover_y = -1;
         automap_frame();
         const bool touch_compact = touch_hides_classic_hud();
-        const bool pad_bar = pad_playing && skillbar.mode_on && skillpad::tray_visible(skillbar.legend_on, skillbar.strip_on, skillbar.wheel_on, skillbar.picking);
+        const bool pad_bar = pad_playing && skillbar.mode_on && skillpad::tray_visible(skillbar.legend_on, skillbar.wheel_on, skillbar.picking);
         const bool pad_tips = pad_playing && (pad_screen() != kPadNone || gold_box);   // descriptions stay in one place (draw_pad_tips)
         auto belt_names = belt_key_names;
         if (pad_bar) {
@@ -699,16 +699,17 @@ auto ClientSession::draw_view(std::vector<std::uint8_t>& framebuffer, std::vecto
         draw_skill_tree_tip(framebuffer, *scene, tree_tip);
         draw_hud_hovers(framebuffer, *scene, hud_hovers);
         if (game_menu.open) game_menu.draw(framebuffer, *scene);
-        if (pad_playing) {
-            draw_pad_tabs(framebuffer);
-        }
+        if (pad_playing) draw_pad_tabs(framebuffer);
         if (party.open && (net_game || lan_game() || coop_hud_hidden() || !party_preview.empty() || pad_playing)) party.draw(framebuffer, *scene, party_rows(), party_own(), mouse.x, mouse.y);
         if (hireling.open && view.merc_sheet)
             hireling.draw(framebuffer, *scene, *view.merc_sheet, merc_label, character.merc_items, held, mouse.x, mouse.y, pad_playing ? &item_tip : nullptr);
         if (pad_playing) { draw_pad_menus(framebuffer); draw_pad_items(framebuffer, mouse, item_tip); }
         draw_pad_hint(framebuffer);
         if (scroll.open) scroll_sound = scroll.draw(framebuffer, *scene, now_ms) || scroll_sound;
-        if (help.open) help.draw(framebuffer, *scene, key_table);
+        if (help.open) {
+            help.draw(framebuffer, *scene, key_table);
+            if (pad_playing) draw_pad_tabs(framebuffer);
+        }
         if (controls.open) controls.draw(framebuffer, *scene, wall_ms);
         // A joining pad's pick: down the left, clear of the action in the middle and of the portraits' column.
         const int spare = wide ? (fb_width(*wide) - ui_width()) / 2 : 0;

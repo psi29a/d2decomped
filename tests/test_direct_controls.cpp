@@ -35,8 +35,8 @@ int main() try {
         assert(mapper.step(sample, pad::Context::Game, .01f).skill_slot == 0);
         if (release_modifier_first) sample.left_trigger = 0;
         else sample.held[std::size_t(pad::Button::South)] = false;
-        assert(!mapper.step(sample, pad::Context::Game, .01f).swap_tap);
-        assert(!mapper.step({}, pad::Context::Game, .01f).swap_tap);
+        assert(!mapper.step(sample, pad::Context::Game, .01f).swap_press);
+        assert(!mapper.step({}, pad::Context::Game, .01f).swap_press);
     }
     pad::Mapper mapper{ config };
     pad::Sample south;
@@ -44,7 +44,7 @@ int main() try {
     (void)mapper.step(south, pad::Context::Game, .01f);
     pad::Sample both = south; both.left_trigger = 1;
     (void)mapper.step(both, pad::Context::Game, .01f);
-    assert(!mapper.step(south, pad::Context::Game, .01f).swap_tap);
+    assert(!mapper.step(south, pad::Context::Game, .01f).swap_press);
     (void)mapper.step({}, pad::Context::Game, .01f);
     pad::Sample east; east.held[std::size_t(pad::Button::East)] = true;
     const auto close = mapper.step(east, pad::Context::Panel, .01f);

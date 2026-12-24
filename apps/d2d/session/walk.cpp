@@ -512,12 +512,7 @@ auto ClientSession::walk(const Mouse& mouse, bool over_ui, Audio& audio, std::ui
             key_walk_frame(field && !coop_typing(), pad.walking || mouse_walks, to_world);
             apply_skill_pad(pad, focused().player, view.dead, !loot_chooser.open && pad_field(), focused().character.name, int(focused().character.header.right_skill),
                             focused().character.header.expansion(), skill_actions, to_world);
-            if (const int panel = std::exchange(pad.wants_panel, -1); panel >= 0) {
-                skill_strip = panel;
-                pad::Actions open;
-                open.confirm = true;
-                drive_strip(open);
-            }
+            if (const int panel = std::exchange(pad.wants_panel, -1); panel >= 0) open_assigned_panel(panel);
             drive_touch();
         }
         // Fixed ticks of kTickMs on the game clock (rules::GameClock: a stall, a pause

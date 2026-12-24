@@ -132,12 +132,12 @@ wide, tall = max(p[0] for p in iso) - min(p[0] for p in iso), max(p[1] for p in 
 assert wide <= 620 + 40 and tall <= 380 + 40, (spread, wide, tall)
 if os.environ.get("COOP_SHOT"): cmd("screenshot " + os.environ["COOP_SHOT"].replace(".png", "-leash.png"))
 
-# A partner's panel (one screen): Beta's Start, down and A open their inventory
-# from the panel list, the screen is Beta's while pad 0 still walks Alpha; B
+# A partner's panel (one screen): Beta's Start opens their inventory, the
+# screen is Beta's while pad 0 still walks Alpha; B
 # shuts it, the screen's Alpha's.
 def screen_name():
     return cmd("state").split(" name=")[1].split(" hardcore=")[0]
-press(2, "start"); press(2, "dpdown"); press(2, "a")
+press(2, "start")
 frames(5)
 assert screen_name() == "Beta", cmd("state")[:300]
 cmd("pad 2 axis rightx 0.6"); frames(15); cmd("pad 2 axis rightx 0")   # the cursor out over the inventory

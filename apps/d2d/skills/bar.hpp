@@ -255,18 +255,17 @@ struct SkillBar {
     // The pad's skill buttons, filled by ClientSession::present_skill_pad. The
     // mouse fan (picking 1 and 2) does not use these.
     bool panel_shortcuts_open = false;
-    bool mode_on = false, mode_modifier = false, wheel_on = false, strip_on = false, legend_on = false;
-    int mode_main = -1, mode_aura = 0, wheel_at = 0, wheel_page = 0, strip_at = 0;
+    bool mode_on = false, mode_modifier = false, wheel_on = false, legend_on = false;
+    int mode_main = -1, mode_aura = 0, wheel_at = 0, wheel_page = 0;
     std::array<int, 6> mode_slots{};
     std::array<int, 7> mode_other{};                 // the bank not in hand, its trigger last
     std::array<std::string, 6> mode_labels{};
-    std::string mode_main_label, mode_set, mode_hint, mode_note, wheel_close, wheel_prompt, wheel_controls, assignment_feedback, strip_prompt;
+    std::string mode_main_label, mode_set, mode_hint, mode_note, wheel_close, wheel_prompt, wheel_controls, assignment_feedback;
     std::array<std::string_view, 2> mode_corner_words{};   // what the corners' buttons do
     bool pad_corners = false;                        // a pad plays: the corners are its, whatever is open
     std::array<std::string, 2> mode_corners{};       // the menu's and the wheel's buttons, where the mouse's skills are
     bool portal_available = false;
     std::vector<int> wheel_ids;
-    std::vector<std::string> strip_rows;
 
     // The buttons, the open picker (hotkey labels on its icons) and the
     // hovered skill's name.
@@ -317,7 +316,7 @@ struct SkillBar {
                                               d2d::game::kTxtBlue[0], d2d::game::kTxtBlue[1], d2d::game::kTxtBlue[2]);
             }
         };
-        const bool tray = mode_on && skillpad::tray_visible(legend_on, strip_on, wheel_on, picking);
+        const bool tray = mode_on && skillpad::tray_visible(legend_on, wheel_on, picking);
         if (!tray && !pad_corners) {                     // the tray shows both already
             icon(hand(true), kButtonLeftX, ui_height());
             icon(hand(false), button_right_x(), ui_height());
@@ -394,8 +393,8 @@ struct SkillBar {
                     const int column_x = kTrayLeft + index * kPitch;
                     const bool aura = mode_aura > 0 && skill == mode_aura;
                     if (skillpad::binds_action(skill)) {
-                        const std::string words(skillpad::action_label(skill, false));
-                        draw_prompt_within(framebuffer, *scene, { column_x + 1, kTrayBottom - kIcon, kIcon - 2, kIcon }, words);
+                        if (!draw_action_icon(framebuffer, *scene, skill, column_x, kTrayBottom - kIcon, kIcon))
+                            draw_prompt_within(framebuffer, *scene, { column_x + 1, kTrayBottom - kIcon, kIcon - 2, kIcon }, std::string(skillpad::action_label(skill, false)));
                     } else if (skill >= 0) icon({ skill, -1 }, column_x, kTrayBottom);
                     if (skill >= 0 && skill_refused(*scene, character, skill))
                         for (int step = 4; step < kIcon - 4; ++step) plot(column_x + step, kTrayBottom - kIcon + step);
@@ -438,8 +437,8 @@ struct SkillBar {
                                     pixel[0] = 74; pixel[1] = 64; pixel[2] = 42;
                                 }
                         } else if (skillpad::binds_action(mode_other[index])) {
-                            const std::string words(skillpad::action_label(mode_other[index], false));
-                            draw_prompt_within(framebuffer, *scene, { column_x, other_top, kIcon, kIcon / 2 }, words, { 120, 108, 74 });
+                            if (!draw_action_icon(framebuffer, *scene, mode_other[index], column_x + kIcon / 4, other_top, kIcon / 2, 2))
+                                draw_prompt_within(framebuffer, *scene, { column_x, other_top, kIcon, kIcon / 2 }, std::string(skillpad::action_label(mode_other[index], false)), { 120, 108, 74 });
                         } else small_icon(mode_other[index], column_x + kIcon / 4, other_top);
                     }
                 if (mode_modifier) {
@@ -460,13 +459,6 @@ struct SkillBar {
                     if (!mode_note.empty()) draw_prompt_plate(framebuffer, *scene, ui_width() / 2, hint_top - prompt_height() - 10, mode_note, kPromptRed);
                 }
             }
-            if (strip_on && !strip_rows.empty()) {
-                if (!strip_prompt.empty()) caption(strip_prompt, 280, 148);
-                const int row = std::clamp(strip_at, 0, int(strip_rows.size()) - 1);
-                const int pitch = std::max(small.line_height(), prompt_height(caption_size) - 2);
-                for (int index = 0; index < int(strip_rows.size()); ++index)
-                    caption(std::string(index == row ? "> " : "  ") + strip_rows[std::size_t(index)], 280, 160 + index * pitch);
-            }
             if (wheel_on && !wheel_ids.empty()) {
                 const int count = int(wheel_ids.size());
                 const int highlight = std::clamp(wheel_at, 0, count - 1);
@@ -477,7 +469,9 @@ struct SkillBar {
                     const int x = ui_width() / 2 + int(std::lround(std::cos(angle) * 120.f)) - kIcon / 2;
                     const int y = 200 + int(std::lround(std::sin(angle) * 100.f));
                     const int shown_id = wheel_ids[std::size_t(index)];
-                    if (const auto label = skillpad::action_label(shown_id, false); !label.empty()) caption(std::string(label), x, y);
+                    if (const auto label = skillpad::action_label(shown_id, false); !label.empty()) {
+                        if (!draw_action_icon(framebuffer, *scene, shown_id, x, y - kIcon, kIcon)) caption(std::string(label), x, y);
+                    }
                     else icon({ shown_id, -1 }, x, y);
                     if (index == highlight) {
                         const int shown = shown_id;

@@ -136,6 +136,11 @@ def game_deadline(seconds):
             return time.time() - began >= seconds
         return now - start[0] >= seconds * 1000 or time.time() - began >= seconds * 10
     return expired
+def open_wheel():
+    """View held is the skill wheel; let go early it's the map (kHoldMenuSeconds, 0.45 s)."""
+    cmd("pad 0 back down")
+    until("View held opens the wheel", lambda: state()["picker"] == "3")
+    cmd("pad 0 back up"); frames(2)
 def until(what, test, seconds=20):
     expired = game_deadline(seconds)
     while not test():
@@ -321,11 +326,11 @@ if portal_ux:
     sys.exit(0)
 
 if controller_ux:
-    press("back")
+    open_wheel()
     assert state()["pad_south"] == "-3", "without saved hotkeys, A starts as Interact"
     press("a"); press("back")  # explicitly assign Attack/Use for the held-attack checks
     cmd("key i"); frames(5)
-    for expected in (4, 5, 0, 1, 2, 3):
+    for expected in (4, 7, 5, 0, 1, 2, 3):   # skills, help, the game menu, party, quests, character, inventory
         press("rightshoulder")
         assert int(state()["panel_tab"]) == expected, "RB panel cycle: " + cmd("state")
     press("leftshoulder")
@@ -432,7 +437,7 @@ if controller_ux:
                 break
         assert mode != shrine[-1], "Attack/Use did not activate the shrine"
     # Clear is explicit and survives subsequent assignments to other slots.
-    press("back"); press("dpright"); press("a"); press("back")
+    open_wheel(); press("dpright"); press("a"); press("back")
     assert state()["pad_south"] == "-1", "Clear was not preserved"
     print("ok: panel assignment, remapped glyphs, both banks, B closes panels, stationary held Might, held attack across kill, shrine use, explicit clear")
     sys.exit(0)
@@ -640,7 +645,7 @@ if touch_ux:
 
 if skill_buttons:
     # Issue #144: assign Inventory from the wheel, then open it without Start.
-    press("back")
+    open_wheel()
     press("dpright")  # Actions tab
     cmd("pad 0 axis rightx .382683"); cmd("pad 0 axis righty .923880"); frames(3)
     cmd("pad 0 axis rightx 0"); cmd("pad 0 axis righty 0"); frames(3)  # RS selects Inventory on Actions
@@ -770,8 +775,7 @@ if skill_buttons:
     assert state()["identify"] == "-1", cmd("state")
     press("b"); frames(5)
     assert state()["store"] == "-1", "B did not leave the store"
-    press("back")
-    assert state()["picker"] == "3", "field stayed blocked after trading: " + cmd("state")
+    open_wheel()   # the field isn't blocked after trading
     press("back")
 
 # The waypoint: RT opens it, the cursor on its first row; down and A travel.

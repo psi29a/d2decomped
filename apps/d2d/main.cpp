@@ -1320,8 +1320,7 @@ int run_windowed(std::vector<std::uint8_t>& framebuffer,
                                          : button == std::size_t(pad::Button::RightTrigger) ? first.right_trigger >= 0.5f : first.held[button];
             const bool controls_pad = screen == Screen::InGame && session.controls.open;
             const pad::SkillUi skill_ui = controls_pad ? pad::SkillUi::None
-                                         : session.skillbar.picking == 3 ? pad::SkillUi::Wheel
-                                         : session.skill_strip >= 0 ? pad::SkillUi::Strip : pad::SkillUi::None;
+                                         : session.skillbar.picking == 3 ? pad::SkillUi::Wheel : pad::SkillUi::None;
             const bool chooser_closed = session.loot_chooser.take_controller_close();
             if (chooser_closed) pad_mapper.consume_until_neutral();
             pad::Actions pad_actions = pad_capture ? (void(pad_mapper.step(first, pad_context, pad_dt, skill_ui)), pad::Actions{})

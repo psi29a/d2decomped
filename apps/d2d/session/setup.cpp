@@ -301,13 +301,13 @@ auto ClientSession::new_game() -> void {
 // FUN_0047e750 (from the game's UI end, FUN_00453de0) writes the run toggle
 // to the registry's "Always Run" beside FUN_0047f130's "Mini Panel".
 auto ClientSession::game_ended() -> void {
+        pad_last_panel = kPadFirstPanel;              // the next game's Start opens the inventory first
         if (!cfg_file.empty() && !d2d::userdir::save_cfg(cfg_file, { { "mini_panel", mini_panel::saved(game_menu.restore_mini) },
                                                                      { "always_run", always_run::saved(run_toggled(), run_held) } }))
             d2d::log::warn("d2d.cfg: mini_panel and always_run not saved");
     }
 
 auto ClientSession::open_game_menu() -> void {
-        skill_strip = -1;                             // Esc or the mini-panel must not leave the pad on a hidden strip
         if (help.open) toggle_help();                 // first: it may have brought the mini-panel up
         game_menu.restore_automap = automap.open;
         game_menu.restore_mini = mini.open;

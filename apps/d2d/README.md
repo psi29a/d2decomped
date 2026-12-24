@@ -52,16 +52,16 @@ shoulders cast the skills put on them; in a panel they click and step.
 | Pad | In game | In the menus |
 |---|---|---|
 | Left stick | Walk, with a panel open too; with the run toggle on, a slight tilt walks and a fuller one runs | Move the cursor |
-| Right stick | Aim: turn to the thing to hit or use, without walking; with a panel open, move the cursor; in the wheel, pick. Click: Interact, to talk, pick up or use what's highlighted (in a panel or a store: use the item under the cursor) | Move the cursor |
+| Right stick | Aim: turn to the thing to hit or use, without walking; with a panel open, move the cursor; in the wheel, pick. Click: Interact, to talk, pick up or use what's highlighted (in a panel or a store: use the item under the cursor); with LT held, swap weapons | Move the cursor |
 | A / B / X / Y, LB / RB | The skill on that button (LT held: the second bank). In a panel A clicks and B backs out; X moves the item to the other page, buys it or marks it to sell; Y compares; the shoulders step the panels or the store's tabs | A clicks, B backs out; the shoulders step the screen's buttons |
 | Right trigger | The main skill (Attack until you assign one): a fresh press also picks up, talks or uses | Left click |
-| Left trigger | Held: the second bank, whose skills show small above the first's. A short tap swaps weapons. With a panel open: the cursor to the other side | |
-| View (back) | The skill wheel: assign skills and actions | — |
-| Menu (start) | The panel list (Character, Inventory, Skill Tree, Automap, Quests, ...); in a panel, the game menu | Enter |
+| Left trigger | Held: the second bank, whose skills show small above the first's. With a panel open: the cursor to the other side | |
+| View (back) | Let go early: the automap. Held: the skill wheel, to assign skills and actions. In a panel: the skill wheel | — |
+| Menu (start) | The panel last open, the inventory at first; in a panel, closes it. Held: the game menu (options, save and exit) | Enter |
 | D-pad | Belt slots 1–4, with LT held for the mercenary; with a panel open the cursor hops from box to box: items, slots and the panel's buttons | From button to button; the one it's on lights. In character select, down past the last character reaches Create, Convert and Delete |
 | Left stick click | Walk / run toggle; in a repair vendor's store: repair the item under the cursor, or hold it to repair everything. Both ask first, with the price | |
 
-A name, an address to join and a chat line (the panel list's Chat) are typed
+A name, an address to join and a chat line (X on the party screen) are typed
 on an on-screen keyboard, laid out as the Steam Deck's. The d-pad and A pick a
 key; or tilt either stick to point at a key on its side, and that side's
 trigger types it. X deletes, Y is space, a click of the left stick is Caps,
@@ -109,10 +109,10 @@ their remapped destinations). Saved
 skill hotkeys fill available A/B/X/Y/LB positions, then alternate-bank positions,
 in saved order, skipping duplicates and unavailable skills. Existing files and
 explicit clears are preserved; a restart never reseeds them. LT holds the
-alternate bank; a short tap swaps weapons, but a skill chord never swaps.
+alternate bank; with it held, the right stick's click swaps weapons.
 
 In the skill panel, highlight a learned skill and press the north button
-(Y on Xbox) for **Assign to button**. View opens the editor from the field.
+(Y on Xbox) for **Assign to button**. View held opens the editor from the field.
 D-pad left/right selects Skills or Actions; up/down changes pages. The editor shows
 actual destination glyphs, current occupants and bank I/II. Hold LT to preview
 bank II. Press a destination to assign; the resulting binding is shown and
@@ -208,7 +208,7 @@ centre, preserving facing. Physical touch tests are unavailable; Sidecar is
 not a native multitouch validation device.
 
 Controller navigation: with Party, Quests,
-Character, Inventory, Skills or Options open, the configured previous/next
+Character, Inventory, Mercenary, Skills, Help or the Game Menu open, the configured previous/next
 shoulder inputs cycle that order with wraparound. The store's stone tabs along
 the top show them all, the open one lit. Held items, Identify, Imbue and gold confirmation block switching with
 a visible explanation. In a store the shoulders step its tabs. Offline Party is informational.
@@ -224,8 +224,7 @@ These are controller UX decisions, not newly traced original-game claims.
 First-time setup is stored in `<name>.padskills` with `initialized 1`. Existing
 files, including old one-RT layouts and deliberately cleared slots, count as
 already initialized and are never reseeded. Touch bindings remain separate.
-The open panel-shortcut strip stays visible while using a controller. The
-skill tree has a clickable close button as well as controller B-to-close.
+The skill tree has a clickable close button as well as controller B-to-close.
 
 The untraced permanent Character/Stats shortcut has been removed; the original
 HUD art and conditional New Stats notification are retained. Character remains

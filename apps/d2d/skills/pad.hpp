@@ -54,7 +54,7 @@ inline constexpr int kQuests = -9;
 inline constexpr std::array<int, 8> kActions = {
     kEmpty, kInteract, kShowItems, kInventory, kCharacter, kSkillTree, kAutomap, kQuests };
 
-// The same panel indices as the Start list below.
+// ClientSession::open_assigned_panel's numbers.
 /**
  * Translate a panel action ID to its index in the controller panel-shortcut list, or -1 when it is
  * not a panel action.
@@ -292,14 +292,13 @@ struct TriggerHold {
 };
 
 // The assigned-slot bar. It stays up in the field and while the wheel is open.
-// The Start list has the screen instead.
-[[nodiscard]] inline bool tray_visible(bool legend, bool strip, bool wheel, int picking) {
-    return legend && !strip && (picking == 0 || wheel);
+[[nodiscard]] inline bool tray_visible(bool legend, bool wheel, int picking) {
+    return legend && (picking == 0 || wheel);
 }
 
 // Escape respawns once the death screen is up. The pad uses Start for
-// the panel list, so that press respawns instead. A ghost with a partner
-// still alive keeps the list.
+// the panels, so that press respawns instead. A ghost with a partner
+// still alive keeps the panels.
 [[nodiscard]] inline bool start_respawns(bool start_pressed, bool dead, bool ghost, bool all_dead) {
     return start_pressed && dead && (!ghost || all_dead);
 }
@@ -315,9 +314,9 @@ struct AuraChoice { int next = 0; int remembered = 0; };
     return { pressed, memory };
 }
 
-// South confirmed the Start list. Drop pad clicks while that button is down,
+// South opened a panel (one bound to it). Drop pad clicks while that button is down,
 // and on the frame it goes up, so the release does not activate the screen
-// the list just opened. The next press, after it has been up, is a real click.
+// just opened. The next press, after it has been up, is a real click.
 struct MenuHandoff {
     bool armed = false;
     bool drop(bool south_down) {
@@ -326,9 +325,6 @@ struct MenuHandoff {
         return true;
     }
 };
-
-inline constexpr std::array<std::string_view, 10> kPanels = {
-    "Character", "Inventory", "Skill Tree", "Automap", "Quests", "Party", "Hireling", "Chat", "Help", "Menu" };
 
 // One line each: "main <id>", "amain <id>" when LT+RT was saved, "s0".."s5"
 // the first set, "a0".."a5" the second. A missing main stays unset. A missing
