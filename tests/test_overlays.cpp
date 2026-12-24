@@ -23,6 +23,10 @@ int main() try {
     assert(d2d::rules::overlay_frame(4'000'000'000u, 16, 16) == 0);
     assert(d2d::rules::overlay_frame(4'000'000'000u, 16, 16, true) == -1);
 
+    // A layered hit's flash (FUN_00480d20): only with both halves of the hit class.
+    assert(d2d::rules::hit_overlay(0x11) == 0x36 && d2d::rules::hit_overlay(0x25) == 0x51 && d2d::rules::hit_overlay(0x94) == 0x71);
+    assert(d2d::rules::hit_overlay(0x20) == 0 && d2d::rules::hit_overlay(0x05) == 0 && d2d::rules::hit_overlay(0x51) == 0 && d2d::rules::hit_overlay(0) == 0);
+
     d2d::rules::OverlayClock first, second;
     first.set(true, 1000);
     second.set(true, 1080);

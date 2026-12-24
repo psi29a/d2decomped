@@ -689,6 +689,8 @@ auto Fight::monster_sounds(Monster& monster, std::uint32_t now_ms) -> void {
             // Struck (FUN_004cc410): the hit's impact and its element's layer, but a critter's.
             // Its state 0x92 skip needs no test: only a gone Baal (FUN_005ef620) and
             // the Ancients' statues (FUN_0063efa0 case 0x219, objects here) take it.
+            if ((monster.mode == "GH" || monster.mode == "KB" || monster.mode == "DT") && d2d::rules::hit_overlay(monster.hit_class) > 0)
+                d2d::rules::add_one_shot(monster.one_shots, d2d::rules::hit_overlay(monster.hit_class), now_ms);
             if ((monster.mode == "GH" || monster.mode == "KB" || monster.mode == "DT") && monster.hit_class
                 && !(monster.type >= 0 && game_data->monsters.types[std::size_t(monster.type)].critter)) {
                 const auto impact = d2d::rules::sound_ids::impact(monster.hit_class, monster.mode == "DT");
@@ -836,6 +838,7 @@ auto Fight::shifted_rate(int from) const -> int {
 auto Fight::play_player_hit(std::uint32_t now_ms) -> void {
         const bool dying = actor->pmode == kModeDT || actor->pmode == kModeDD;
         const auto impact = d2d::rules::sound_ids::impact(actor->struck_class, dying);
+        if (const int overlay = d2d::rules::hit_overlay(actor->struck_class); overlay > 0 && (dying || actor->pmode == kModeGH)) d2d::rules::add_one_shot(actor->one_shots, overlay, now_ms);
         const auto key = unit_key(kSoundOnPlayer, actor->id);
         cues.cue_on(key, impact.impact, now_ms, actor->player.x, actor->player.y);
         cues.cue_on(key, impact.element, now_ms, actor->player.x, actor->player.y);
