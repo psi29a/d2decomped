@@ -505,6 +505,7 @@ auto ClientSession::walk(const Mouse& mouse, bool over_ui, Audio& audio, std::ui
                 to_world(cmd::Move{ focused().player.x, focused().player.y, true });
                 pad.walking = false;
             }
+            key_walk_frame(field && !coop_typing(), to_world);
             apply_skill_pad(pad, focused().player, view.dead, !loot_chooser.open && pad_field(), focused().character.name, int(focused().character.header.right_skill),
                             focused().character.header.expansion(), skill_actions, to_world);
             if (const int panel = std::exchange(pad.wants_panel, -1); panel >= 0) {

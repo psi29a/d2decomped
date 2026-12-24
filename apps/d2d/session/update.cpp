@@ -7,6 +7,7 @@
 #include "common.hpp"
 #include "input/gamepad_map.hpp"
 #include "input/hand_hold.hpp"
+#include "input/key_walk.hpp"
 #include "input/keyconfig.hpp"
 #include "input/spinner_step.hpp"
 #include "input/touch/input.hpp"
@@ -337,6 +338,8 @@ auto ClientSession::update(std::vector<std::uint8_t>& framebuffer, const Mouse& 
         for (const auto key : keys_this_frame) {
             if ((gold_box || chat_typing || coop_typing()) && key != SDLK_ESCAPE) continue;   // typing (a co-op roster's name too): no hotkeys
             if (game_menu.open && key != SDLK_ESCAPE) continue;   // the menu's input table (FUN_00467a70) has the keys
+            // The wasd_move toggle's walk keys fire no function (key_walk.hpp, deviations.md improvement 25).
+            if (key_walk::takes(wasd_move, virtual_key(key))) continue;
             // The key config's functions (docs/research/re/controls.md); Esc stays Esc.
             const auto fired = keys::actions_of(key_table, virtual_key(key));
             const auto fires = [&](int action) { return std::ranges::contains(fired, action); };
