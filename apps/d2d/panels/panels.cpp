@@ -887,7 +887,8 @@ void draw_belt(std::vector<std::uint8_t>& framebuffer, const Scene& scene, const
         if (const auto base = scene.rules.item_base.find(item.code); item.column < 4 && !keys[std::size_t(item.column)].empty() && base != scene.rules.item_base.end() && base->second.useable) {
             auto name = keys[std::size_t(item.column)];
             if (pad_bar) {                               // the pad's button, as its icon
-                draw_prompt(framebuffer, scene, box[0] + 1, box[3] - prompt_height() + 1, name);
+                const int size = fitting_size(scene, name, 22, 22);
+                draw_prompt(framebuffer, scene, box[0] + 1, box[3] - prompt_height(size) + 1, name, kPromptGold, {}, size);
                 name.clear();
             }
             while (!name.empty() && scene.font.measure(name) > 0x1c) name.pop_back();

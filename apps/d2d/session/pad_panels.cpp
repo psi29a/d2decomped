@@ -11,6 +11,7 @@
 #include "input/pad_hold.hpp"
 #include "input/pad_items.hpp"
 #include "input/pad_snap.hpp"
+#include "input/pad_text.hpp"
 #include "internal.hpp"
 #include "items/cursor.hpp"
 #include "items/equip_choice.hpp"
@@ -747,7 +748,8 @@ auto ClientSession::draw_pad_items(std::vector<std::uint8_t>& framebuffer, const
     for (const auto& box : boxes)
         if (box.item >= 0 && std::ranges::contains(pad_items.marked, box.item)) {
             draw_frame(framebuffer, box.x + 1, box.y + 1, box.width - 2, box.height - 2, kPromptRed);
-            draw_prompt(framebuffer, *scene, box.x + 3, box.y + box.height - prompt_height() - 1, "Sell", kPromptRed);
+            const int size = fitting_size(*scene, "Sell", box.width - 4, 22);
+            draw_prompt(framebuffer, *scene, box.x + 3, box.y + box.height - prompt_height(size) - 1, "Sell", kPromptRed, {}, size);
         }
     const int under = pad::box_at(boxes, mouse.x, mouse.y);
     if (under >= 0) draw_frame(framebuffer, boxes[std::size_t(under)].x, boxes[std::size_t(under)].y, boxes[std::size_t(under)].width, boxes[std::size_t(under)].height, kPromptFrame);
@@ -777,11 +779,32 @@ auto ClientSession::draw_pad_tips(std::vector<std::uint8_t>& framebuffer, int mo
     const auto [width, height] = hover_text_size(*scene, tip.lines);
     const auto [worn_width, worn_height] = worn_lines.empty() ? std::pair{ 0, 0 } : hover_text_size(*scene, worn_lines);
     const int half = ui_width() / 2, half_left = mouse_x >= half ? 0 : half;
+    // Above the action bar's two rows, on its half.
+    const int room = ui_height() - 0x4a - 2 * (prompt_height() + 4) - kTop;
+    const auto fit = pad::fit_tips(pad::text_scale(pad_config.text_size), half, room, { width, height }, { worn_width, worn_height }, kGap);
     const auto put = [&](const std::vector<TextLine>& lines, int left, int top, int size_x, int size_y) {
-        darken_box(framebuffer, left, top, size_x, size_y);              // over a panel's own words
-        draw_hover_text(framebuffer, *scene, lines, left + size_x / 2, left + size_x / 2, top, top + size_y);
+        if (fit.scale <= 1.f) {
+            darken_box(framebuffer, left, top, size_x, size_y);          // over a panel's own words
+            draw_hover_text(framebuffer, *scene, lines, left + size_x / 2, left + size_x / 2, top, top + size_y);
+            return;
+        }
+        darken_box(framebuffer, left, top, int(float(size_x) * fit.scale), int(float(size_y) * fit.scale));
+        draw_enlarged(framebuffer, { half - size_x / 2, 0, size_x, size_y }, left, top, fit.scale,
+                      [&](std::vector<std::uint8_t>& buffer) { draw_hover_text(buffer, *scene, lines, half, half, 0, size_y); });
     };
-    if (worn_lines.empty()) { put(tip.lines, half_left + (half - width) / 2, kTop, width, height); return; }
+    const auto large = [&](int size) { return int(float(size) * fit.scale); };
+    if (worn_lines.empty()) { put(tip.lines, half_left + (half - large(width)) / 2, kTop, width, height); return; }
+    if (fit.scale > 1.f && fit.stacked) {
+        put(worn_lines, half_left + (half - large(worn_width)) / 2, kTop, worn_width, worn_height);
+        put(tip.lines, half_left + (half - large(width)) / 2, kTop + large(worn_height + kGap), width, height);
+        return;
+    }
+    if (fit.scale > 1.f) {
+        const int left = half_left + (half - large(worn_width + kGap + width)) / 2;
+        put(worn_lines, left, kTop, worn_width, worn_height);
+        put(tip.lines, left + large(worn_width + kGap), kTop, width, height);
+        return;
+    }
     const int both = worn_width + kGap + width;
     if (both > half && worn_height + kGap + height <= ui_height() - 2 * kTop) {    // too wide: one above the other
         put(worn_lines, half_left + (half - worn_width) / 2, kTop, worn_width, worn_height);

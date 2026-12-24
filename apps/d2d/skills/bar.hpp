@@ -322,10 +322,11 @@ struct SkillBar {
         }
         if (mode_on) {
             const auto& small = scene->font_small.line_height() > 0 ? scene->font_small : scene->font;
+            const int caption_size = std::min(g_pad_prompts.size, 1);           // the lists' and the wheel's rows are no further apart
             const auto caption = [&](const std::string& words, int x, int y) {   // y: the text's baseline
-                draw_prompt(framebuffer, *scene, x, y - (prompt_height() + small.line_height()) / 2, words);
+                draw_prompt(framebuffer, *scene, x, y - (prompt_height(caption_size) + small.line_height()) / 2, words, kPromptGold, {}, caption_size);
             };
-            const auto measure = [&](const std::string& words) { return prompt_width(*scene, words); };
+            const auto measure = [&](const std::string& words) { return prompt_width(*scene, words, caption_size); };
             // The other bank's: a quarter of the size, and dim until its trigger brings it up.
             const auto small_icon = [&](int id, int x, int y) {
                 const auto* skill = scene->skills.get(id);
@@ -353,15 +354,15 @@ struct SkillBar {
             if (tray) {
                 for (const auto& [left_x, prompt, words] : { std::tuple{ kButtonLeftX, &mode_corners[0], std::string_view("Menus") }, std::tuple{ button_right_x(), &mode_corners[1], mode_corner_words } }) {
                     darken_box(framebuffer, left_x, ui_height() - kIcon, kIcon, kIcon, 1);
-                    draw_prompt(framebuffer, *scene, left_x + (kIcon - prompt_width(*scene, *prompt)) / 2, ui_height() - kIcon + 6, *prompt);
-                    draw_prompt(framebuffer, *scene, left_x + (kIcon - prompt_width(*scene, words)) / 2, ui_height() - prompt_height() - 6, words);
+                    draw_prompt_within(framebuffer, *scene, { left_x, ui_height() - kIcon + 3, kIcon, 22 }, *prompt);
+                    draw_prompt_within(framebuffer, *scene, { left_x, ui_height() - 25, kIcon, 22 }, words);
                 }
                 // On the flat stone fill (panels.cpp): the real bar is the bottom
                 // 55px, the fill is 74 above that. Icons sit in the fill with
                 // the glyph row under them, centered on the screen: seven slots.
                 constexpr int kPitch = 48;
                 const int kTrayLeft = (ui_width() - 7 * kPitch) / 2;
-                const int kTrayBottom = ui_height() - 55 - 20 - (panel_shortcuts_open ? 24 : 0);
+                const int kTrayBottom = ui_height() - 55 - 4 - prompt_height() - (panel_shortcuts_open ? 24 : 0);
                 auto plot = [&](int pixel_x, int pixel_y) {
                     if (pixel_x < 0 || pixel_y < 0 || pixel_x >= ui_width() || pixel_y >= ui_height()) return;
                     auto* pixel = &framebuffer[(std::size_t(pixel_y) * std::size_t(ui_width()) + std::size_t(pixel_x)) * 4];
@@ -391,13 +392,13 @@ struct SkillBar {
                     const bool aura = mode_aura > 0 && skill == mode_aura;
                     if (skillpad::binds_action(skill)) {
                         const std::string words(skillpad::action_label(skill, false));
-                        caption(words, column_x + (kIcon - measure(words)) / 2, kTrayBottom - kIcon / 2 + small.line_height() / 2);
+                        draw_prompt_within(framebuffer, *scene, { column_x + 1, kTrayBottom - kIcon, kIcon - 2, kIcon }, words);
                     } else if (skill >= 0) icon({ skill, -1 }, column_x, kTrayBottom);
                     if (skill >= 0 && skill_refused(*scene, character, skill))
                         for (int step = 4; step < kIcon - 4; ++step) plot(column_x + step, kTrayBottom - kIcon + step);
                     if (aura) box(column_x);
                     else if (focused >= 0 && skill == focused) corners(column_x);
-                    draw_prompt(framebuffer, *scene, column_x + (kIcon - measure(button)) / 2, kTrayBottom + 2, button);
+                    draw_prompt_within(framebuffer, *scene, { column_x, kTrayBottom + 2, kIcon, prompt_height() }, button);
                 };
                 // The tray's plate, and each place's edge, so an empty one still shows where it is.
                 darken_box(framebuffer, kTrayLeft - 4, kTrayBottom - kIcon - 4, 7 * kPitch + 8, kIcon + prompt_height() + 8, 2);
@@ -421,7 +422,7 @@ struct SkillBar {
                         const int column_x = kTrayLeft + int(index) * kPitch;
                         if (skillpad::binds_action(mode_other[index])) {
                             const std::string words(skillpad::action_label(mode_other[index], false));
-                            draw_prompt(framebuffer, *scene, column_x + (kIcon - measure(words)) / 2, other_top + (kIcon / 2 - prompt_height()) / 2, words, { 120, 108, 74 });
+                            draw_prompt_within(framebuffer, *scene, { column_x, other_top, kIcon, kIcon / 2 }, words, { 120, 108, 74 });
                         } else small_icon(mode_other[index], column_x + kIcon / 4, other_top);
                     }
                 if (mode_modifier) {
@@ -431,7 +432,7 @@ struct SkillBar {
                 }
                 if (!mode_set.empty() && (other_bank || mode_modifier))
                     pad::draw_button({ framebuffer, fb_width(framebuffer), ui_height() }, prompt_look(*scene), pad::Button::LeftTrigger,
-                                     kTrayLeft - measure(mode_set) - 10, other_top + (kIcon / 2 - prompt_height()) / 2, mode_modifier);
+                                     kTrayLeft - prompt_width(*scene, mode_set) - 10, other_top + (kIcon / 2 - prompt_height()) / 2, mode_modifier);
                 if (!wheel_on && mode_aura > 0) {
                     const auto* aura = scene->skills.get(mode_aura);
                     if (aura) draw_prompt_plate(framebuffer, *scene, kTrayLeft + 7 * kPitch + 70, kTrayBottom - prompt_height(), "Aura: " + aura->name);
@@ -445,8 +446,9 @@ struct SkillBar {
             if (strip_on && !strip_rows.empty()) {
                 if (!strip_prompt.empty()) caption(strip_prompt, 280, 148);
                 const int row = std::clamp(strip_at, 0, int(strip_rows.size()) - 1);
+                const int pitch = std::max(small.line_height(), prompt_height(caption_size) - 2);
                 for (int index = 0; index < int(strip_rows.size()); ++index)
-                    caption(std::string(index == row ? "> " : "  ") + strip_rows[std::size_t(index)], 280, 160 + index * small.line_height());
+                    caption(std::string(index == row ? "> " : "  ") + strip_rows[std::size_t(index)], 280, 160 + index * pitch);
             }
             if (wheel_on && !wheel_ids.empty()) {
                 const int count = int(wheel_ids.size());
@@ -481,7 +483,7 @@ struct SkillBar {
                 if (mode_aura > 0) caption("Aura: " + name_of(mode_aura), 16, 285);
                 const std::string line = wheel_prompt.empty() ? "Hit " + wheel_close + " to close" : wheel_prompt;
                 const int line_x = std::max(4, (ui_width() - measure(line)) / 2);
-                caption(line, line_x, 330);
+                caption(line, line_x, 326);
                 caption(wheel_controls, std::max(4, (ui_width() - measure(wheel_controls)) / 2), 350);
                 caption(assignment_feedback, std::max(4, (ui_width() - measure(assignment_feedback)) / 2), 375);
             }

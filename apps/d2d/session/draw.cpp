@@ -8,6 +8,7 @@
 #include "input/gamepad_map.hpp"
 #include "input/keyconfig.hpp"
 #include "input/pad_glyph.hpp"
+#include "input/pad_text.hpp"
 #include "internal.hpp"
 #include "items/cursor.hpp"
 #include "items/items.hpp"
@@ -536,6 +537,7 @@ auto ClientSession::draw_view(std::vector<std::uint8_t>& framebuffer, std::vecto
         // A pad's play names the items at hand without a button; Show Items names them all.
         const bool all_names = alt_held || pad_show_items || touch_show_loot_labels() || function_held(keys::kShowItems);
         const bool near_names = pad_target && !all_names;
+        g_drawn.name_scale = pad_target ? pad::text_scale(pad_config.text_size) : 1.f;
         g_drawn.named_items.reset();
         if (near_names) {
             constexpr float kNamedReach = 5.f;   // tiles
@@ -699,7 +701,7 @@ auto ClientSession::draw_view(std::vector<std::uint8_t>& framebuffer, std::vecto
         if (game_menu.open) game_menu.draw(framebuffer, *scene);
         if (pad_playing) {
             const auto label = [&](pad::Action action) { return pad::glyph(pad_config.bindings, action); };
-            if (pad_field()) draw_prompt(framebuffer, *scene, ui_width() / 2 - 166, ui_height() - 37, label(pad::Action::ToggleRun));   // by the run button
+            if (pad_field()) draw_prompt(framebuffer, *scene, ui_width() / 2 - 166, ui_height() - 37, label(pad::Action::ToggleRun), kPromptGold, {}, 0);   // by the run button
             if (const int active = pad_panel(); active >= 0) {
                 std::string tabs = label(pad::Action::TabPrev) + " < ";
                 for (const auto& tab : kPadTabs) {
@@ -715,7 +717,8 @@ auto ClientSession::draw_view(std::vector<std::uint8_t>& framebuffer, std::vecto
                         auto* pixel = &framebuffer[(std::size_t(pixel_y) * std::size_t(ui_width()) + std::size_t(pixel_x)) * 4];
                         pixel[0] /= 4; pixel[1] /= 4; pixel[2] /= 4;
                     }
-                draw_prompt(framebuffer, *scene, 12, 10, tabs);
+                const int tabs_size = fitting_size(*scene, tabs, ui_width() - 24, 28);
+                draw_prompt(framebuffer, *scene, 12, 18 - prompt_height(tabs_size) / 2, tabs, kPromptGold, {}, tabs_size);
                 if (held || identify_with >= 0 || use_item.open() || gold_box)
                     scene->font_small.draw(framebuffer, std::uint32_t(ui_width()), std::uint32_t(ui_height()), scene->pal, 12, 34, "Finish or cancel the item action to switch panels");
             }

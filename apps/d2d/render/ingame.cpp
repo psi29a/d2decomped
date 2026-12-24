@@ -7,6 +7,7 @@
 #include "common.hpp"
 #include "input/touch/input.hpp"
 #include "items/items.hpp"
+#include "panels/pad_prompt.hpp"
 #include "panels/panels.hpp"
 #include "panels/store.hpp"
 #include "render/overhead.hpp"
@@ -419,6 +420,7 @@ void render_ingame(std::vector<std::uint8_t>& framebuffer,
             std::string_view text;   // game.exe's text: its codes colour it, text_rgb what comes before the first
             int text_x = 0, text_y = 0;
             bool baseline = false;   // text_y is the baseline (FUN_00501a80), not the glyphs' top
+            float scale = 1.f;       // d2d's, a pad's text size: text_x, text_y is then the box's corner
         };
         std::vector<NameBox> name_boxes;
         // FUN_00503000's one-line text: the .tbl height at the language's scales (rules::hover_text_height), not the
@@ -437,6 +439,14 @@ void render_ingame(std::vector<std::uint8_t>& framebuffer,
                                                                                   : d2d::palette::blend(d2d::palette::Blend::kAlpha75, under, { 0, 0, 0, 0xFF });
                         pixel[0] = mixed.r; pixel[1] = mixed.g; pixel[2] = mixed.b;
                     }
+                if (name_box.scale > 1.f) {
+                    const int natural_w = scene.font.measure(name_box.text) + 8, natural_h = scene.font.tbl_height() * d2d::game::language_font_scales(scene.language).line / 10;
+                    constexpr int kFrom = 8;                       // room for a glyph over the box, as on the screen
+                    draw_enlarged(target, { 0, kFrom, natural_w, natural_h + 2 }, name_box.text_x - shift, name_box.text_y, name_box.scale, [&](std::vector<std::uint8_t>& buffer) {
+                        draw_colour_text(buffer, target_w, scene, 4, kFrom + natural_h - scene.font.tbl_height() * 3 / 10, name_box.text, 0, true, &name_box.text_rgb);
+                    });
+                    continue;
+                }
                 draw_colour_text(target, target_w, scene, name_box.text_x - shift, name_box.text_y, name_box.text, 0, name_box.baseline, &name_box.text_rgb);
             }
         };
@@ -470,13 +480,14 @@ void render_ingame(std::vector<std::uint8_t>& framebuffer,
             // h, the name's height (FUN_00502520 -> FUN_005019c0): the font's
             // .tbl byte 10 times DAT_0072e004 / 10 a line, DAT_0072e004 the
             // language's (FUN_00502c60): 0x10 for the Latin ones, 16 for Font16.
-            const int text_h = scene.font.tbl_height() * d2d::game::language_font_scales(scene.language).line / 10;
+            const float name_scale = g_drawn.name_scale;
+            const int text_h = int(float(scene.font.tbl_height() * d2d::game::language_font_scales(scene.language).line / 10) * name_scale);
             std::vector<d2d::rules::LabelItem> walk;
             std::ptrdiff_t cursor_item = -1;
             for (const auto& [unit, feet] : items) {
                 // Its spot: where the item stands, 16 up (rules::label_item); its height h as top = y - h + 4 has it.
                 if (hovered.first == unit || std::ranges::contains(g_drawn.pad_marks, cursor_pick(unit->npc, unit->id))) cursor_item = std::ptrdiff_t(walk.size());
-                walk.push_back(d2d::rules::label_item(feet[0], feet[1], scene.font.measure(*unit->name), text_h));
+                walk.push_back(d2d::rules::label_item(feet[0], feet[1], name_scale > 1.f ? int(float(scene.font.measure(*unit->name) + 8) * name_scale) - 8 : scene.font.measure(*unit->name), text_h));
             }
             // The columns: the screen, its left half less 0x20 with a right
             // panel open (FUN_0045ae90 1), its right half with a left one (2).
@@ -499,7 +510,7 @@ void render_ingame(std::vector<std::uint8_t>& framebuffer,
                 name_boxes.push_back({ { box_left, box_bottom - text_h, box_left + box_w, box_bottom }, label.lit ? 5 : 1,
                                        label.lit ? hover_blue : std::array<std::uint8_t, 3>{},
                                        label.lit ? std::array<std::uint8_t, 3>{ 255, 255, 255 } : unit->rgb, label.lit ? label_text.substr(lead.size()) : label_text,
-                                       box_left + 4, box_bottom - scene.font.tbl_height() * 3 / 10, true });
+                                       name_scale > 1.f ? box_left : box_left + 4, name_scale > 1.f ? box_bottom - text_h : box_bottom - scene.font.tbl_height() * 3 / 10, true, name_scale });
                 if (label.lit) {
                     label_hovered = true;
                     if (hovered_npc) *hovered_npc = unit->npc;

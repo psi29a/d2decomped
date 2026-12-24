@@ -179,7 +179,7 @@ void draw_button(const Canvas& canvas, const PromptLook& look, Button button, in
             }
         }
     if (shape.text.empty() || !look.font || !look.pal) return;
-    const int text_top = top + (look.size - look.font->line_height()) / 2;
+    const int text_top = top + (look.size - look.font->line_height()) / 2 - look.lift;
     look.font->draw_tinted(canvas.pixels, std::uint32_t(canvas.width), std::uint32_t(canvas.height), *look.pal,
                            left + (width - look.font->measure(shape.text) + 1) / 2, text_top, shape.text, ink[0], ink[1], ink[2]);
 }
@@ -195,7 +195,7 @@ int draw_prompt(const Canvas& canvas, const PromptLook& look, int left, int top,
     const auto words = [&](std::string_view text) {
         if (!look.font || !look.pal) return;
         left = look.font->draw_tinted(canvas.pixels, std::uint32_t(canvas.width), std::uint32_t(canvas.height), *look.pal, left,
-                                      top + (look.size - look.font->line_height()) / 2, text, look.tint[0], look.tint[1], look.tint[2]);
+                                      top + (look.size - look.font->line_height()) / 2 - look.lift, text, look.tint[0], look.tint[1], look.tint[2]);
     };
     walk_prompt(prompt, words,
         [&](Button button, bool hold) {

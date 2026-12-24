@@ -1329,6 +1329,7 @@ int run_windowed(std::vector<std::uint8_t>& framebuffer,
                             : gamepads.primary() ? gamepads.primary()->family : pad::Family::Xbox;
             if (g_pad_config.icons > 0) session.pad_family = pad::Family(g_pad_config.icons - 1);
             g_pad_prompts.family = session.pad_family;
+            g_pad_prompts.size = g_pad_config.text_size;
             g_pad_prompts.twice = g_pad_config.holds == 1;
             if (const float shake = hit_shake.step(screen == Screen::InGame && scene ? int(session.character.stats.get(d2d::d2s::kLife)) : 0,
                                                    screen == Screen::InGame && scene ? int(session.character.stats.get(d2d::d2s::kMaxLife)) : 0);

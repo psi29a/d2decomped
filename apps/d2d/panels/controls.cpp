@@ -45,9 +45,10 @@ enum PadRowKind { kSetting, kChoice, kPreset, kPadAction, kGap };
 struct PadRow { PadRowKind kind; int index; std::string_view name; };
 constexpr PadRow kPadRows[] = {
     { kSetting, 0, "Left-handed sticks" }, { kSetting, 1, "Swap confirm and back" }, { kSetting, 2, "Dead zone" },
-    { kSetting, 3, "Cursor speed" }, { kChoice, 1, pad::kChoices[1].name }, { kChoice, 0, pad::kChoices[0].name },
-    { kChoice, 2, pad::kChoices[2].name }, { kChoice, 3, pad::kChoices[3].name }, { kChoice, 4, pad::kChoices[4].name }, { kChoice, 5, pad::kChoices[5].name },
-    { kChoice, 6, pad::kChoices[6].name }, { kChoice, 7, pad::kChoices[7].name },
+    { kSetting, 3, "Cursor speed" },
+    { kChoice, 1, pad::kChoices[1].name }, { kChoice, 2, pad::kChoices[2].name }, { kChoice, 0, pad::kChoices[0].name }, { kChoice, 3, pad::kChoices[3].name },
+    { kChoice, 4, pad::kChoices[4].name }, { kChoice, 5, pad::kChoices[5].name }, { kChoice, 6, pad::kChoices[6].name }, { kChoice, 7, pad::kChoices[7].name },
+    { kChoice, 8, pad::kChoices[8].name },
     { kPreset, 0, "Right-handed layout" }, { kPreset, 1, "Left-handed layout" },
     { kPreset, 3, "D2 Resurrected layout" },
     { kPreset, 2, "Restore default controller" }, { kGap, 0, "" },
@@ -504,7 +505,7 @@ void ControlsUI::draw(std::vector<std::uint8_t>& framebuffer, const Scene& scene
             }
             const int left = panel_left() + 0x1e + (slot == 1 ? key_column() : 2 * key_column());
             if (pad_page && kPadRows[std::size_t(row)].kind == kPadAction && pad::plain(family, words) != words)
-                draw_prompt(framebuffer, scene, left, baseline - 14, words);
+                draw_prompt(framebuffer, scene, left, baseline - 14, words, kPromptGold, {}, 0);   // the list's rows are 18 apart
             else text(words, left, baseline, colour);
         }
     }

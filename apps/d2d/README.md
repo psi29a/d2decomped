@@ -84,6 +84,7 @@ stick, let go to cast. A tap casts at once at the target it finds itself.
 
 | Row | Values | `d2d.cfg` |
 |---|---|---|
+| Text size | Standard, Handheld or TV: larger prompts, drop names and descriptions while a pad plays, each as large as its place allows | `pad_text_size` 0–2 |
 | Play with | Automatic: whichever was used last. A click or a key takes the screen from the pad; moving the mouse alone doesn't. Controller: only a pad, while one is in. Mouse: a pad does nothing but answer this page | `pad_input_mode` 0–2 |
 | Holds in panels | Hold, or Press twice: every "Hold" on an item screen is two quick presses, and one press acts a moment later | `pad_holds` 0–1 |
 | Attack buttons | Hold, or Press to start, stop: a press keeps the skill going and the next ends it, Show Items too. Buffs, auras and Teleport stay as they are | `pad_held_skills` 0–1 |

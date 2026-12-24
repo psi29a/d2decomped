@@ -196,6 +196,7 @@ struct Config {
     bool  swap_sticks = false;        // left-handed: the right stick walks, the left one aims and moves the cursor
     bool  swap_confirm = false;       // the menus' confirm on east, back on south (a Nintendo pad's A / B)
     int   icons = 0;                  // the prompts' buttons: 0 the pad's own family's, else Family + 1
+    int   text_size = 0;              // prompts, drops' names and descriptions: 0 standard, 1 a handheld's, 2 a TV's
     int   input_mode = 0;             // 0 whichever was used last, 1 always the pad, 2 never the pad
     int   holds = 0;                  // a hold in a panel: 0 held, 1 pressed twice
     int   held_skills = 0;            // an attack: 0 while its button is held, 1 from one press to the next
@@ -216,6 +217,7 @@ struct Choice {
 };
 inline constexpr Choice kChoices[] = {
     { "pad_button_icons", "Button icons", &Config::icons, { "Automatic", "Xbox", "PlayStation", "Nintendo", "Steam Deck" } },
+    { "pad_text_size", "Text size", &Config::text_size, { "Standard", "Handheld", "TV" } },
     { "pad_input_mode", "Play with", &Config::input_mode, { "Automatic", "Controller", "Mouse" } },
     { "pad_holds", "Holds in panels", &Config::holds, { "Hold", "Press twice" } },
     { "pad_held_skills", "Attack buttons", &Config::held_skills, { "Hold", "Press to start, stop" } },
