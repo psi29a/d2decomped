@@ -56,8 +56,11 @@ bool moving_skill(const d2d::rules::Skill& skill);
 bool skill_built(const d2d::rules::Skill& skill);
 // A self cast (right click, no target): its aurastate on the caster.
 bool self_cast(const d2d::rules::Skill& skill);
+// A skill held on state inferno (0xc), its do a tick apart: Inferno, Arctic Blast, Blade Fury.
+bool channelled(const d2d::rules::Skill& skill);
 // A throwable: a stacking weapon with a weapons.txt missiletype.
 bool throwable(const GameData& game_data, const std::string& code);
+bool throwing_potion(const GameData& game_data, const std::string& code);
 // Throw's weapon gate: the item it would throw is a throwable.
 bool throw_ready(const GameData& game_data, const Character& character);
 // One hand's item (null: none) against one of a skill's item-type sets, `other` the other hand's.
@@ -153,6 +156,7 @@ struct Fight {
         std::uint32_t slow_until = 0;
         int strafe_left = 0, strafe_at = -1;       // Strafe's arrows to come (one a restarted swing) and the next one's target
         int channel = -1, last_frame = -1;     // Inferno's skill while its cast lasts
+        int blade_wait = 0;                    // Blade Fury throws once the frame is past it (the skill entry's +0x18)
         bool channel_armed = false;            // its do has run once (the skill entry's +0x18, FUN_005c8ca0): a flame each do from then
         // The monster being attacked (walked up to, then struck), the player's
         // non-walking mode (A1 attack, GH get-hit, BL block, DT dying, DD dead;
@@ -179,6 +183,13 @@ struct Fight {
         // Leap in flight (do 77): from, to, its start and landing, its skill and level.
         struct Leap { float from_x = 0, from_y = 0, to_x = 0, to_y = 0; std::uint32_t start = 0, lands = 0; int skill = -1, level = 1; };
         std::optional<Leap> leap;
+        // Leap Attack ends where it is: its flight, the rest of its sequence, its landing's hold.
+        void stop_leap() {
+            if (landing_held && !leap) { smove = {}; seq = {}; seq_loop = false; pmode = -1; attack_mon = attack_player = -1; }
+            landing_held = false;
+        }
+        UnitState landing_mark;                // Leap's and Leap Attack's landing, no other unit's while `landing_held`
+        bool landing_held = false;             // from the start (FUN_005d9d50, FUN_005da540) till it lands (FUN_005da120)
         bool  pstruck = false;                 // this swing's hit is resolved
         struct Owed { int skill = -1, lvl = 0; } owed;   // a cast's mana, taken on its action frame (FUN_0056f7f0)
         std::int64_t last_paid = 0;                      // what the last pay() took (a refused Teleport gives it back)
@@ -206,6 +217,7 @@ struct Fight {
         // FUN_00549d00), the seed of its missiles' pierce charges (FUN_0059f940).
         std::uint32_t pierce_idx = 0;
         float cast_x = 0, cast_y = 0;          // where a missile skill was sent
+        int cast_unit = -1, cast_unit_type = 1;   // the unit the cast names (cmd::UseSkill's), -1 none
         int cast_player = -1;                  // player id at cast start, independent of subsequent clicks
         int cast_item = -1;                    // a summon's target item (a unit of type 4: Iron Golem's), its unit id; -1 none
         int aura = 0;                          // the aura on (ClientSession: the right skill when it's one)
@@ -218,7 +230,8 @@ struct Fight {
         // A trap (do 45) shoots instead: its skill (a monster skill whose
         // missile carries the player's), at its level, `shots` times.
         struct Charge { int skill = 0, level = 0, count = 0; std::uint32_t until = 0; };   // see `charges`
-        struct SelfState { int skill = 0, level = 0; std::uint32_t until = 0; std::uint64_t instance = 0; };
+        // `given`: its aurastats as another unit's cast set them (Enchant), else they're the holder's own to work out.
+        struct SelfState { int skill = 0, level = 0; std::uint32_t until = 0; std::uint64_t instance = 0; std::optional<std::array<int, 6>> given{}; };
         struct Pet {
             Monster monster; int skill = 0, level = 0; int target = -1; int shot_skill = -1, shot_level = 0, shots = 0;   // level: its skill's at the cast
             int listed = 0;                     // Hero::list_serial when it entered the player's list
@@ -319,7 +332,7 @@ struct Fight {
         // Who last hurt the player (FUN_0057cee0's attacker; kind 1 a monster, id its Monster::id;
         // 2 an object, id its Objects.txt row, at x / y cells; 0 a player, id its Hero::id; -1 none), and so who
         // killed them (FUN_00580ec0's killer, the slain message FUN_0054d8a0 names).
-        struct Striker { int kind = -1, id = -1; float x = 0, y = 0; } struck_by, killer;
+        struct Striker { int kind = -1, id = -1; float x = 0, y = 0; bool player_owned = false; } struck_by, killer;   // player_owned: a monster killer a player owns, fixed when the life is lost (die)
         int merc_hurt = 0;                     // life the merc lost besides the hits (thorns on its swings, its poison), taken with the monsters' hits
         // An SQ skill's sequence while it plays (sequences.hpp, for the weapon
         // class): its frames, each seq_frame_ms long, and the hits (event 1)
@@ -334,7 +347,7 @@ struct Fight {
         // A skill that moves the player (Whirlwind, Charge, Leap Attack):
         // toward (tx, ty) at `speed` cells/s while `on`; `fly` ignores walls
         // (a leap); whirl_next is Whirlwind's next hit time (FUN_005d9320).
-        struct SkillMove { float target_x = 0, target_y = 0, speed = 0; bool active = false, fly = false; std::vector<std::pair<float, float>> route; bool at_point = false; };   // route: Whirlwind's points, cells
+        struct SkillMove { float target_x = 0, target_y = 0, speed = 0; bool active = false, fly = false; std::vector<std::pair<float, float>> route; bool at_point = false; float from_x = 0, from_y = 0; std::uint32_t took_off = 0; };   // route: Whirlwind's points, cells
         SkillMove smove;
         float move_x = 0, move_y = 0;          // where the click sent a moving skill
         std::uint32_t whirl_next = 0;
@@ -497,15 +510,16 @@ struct Fight {
     // set, never reset, so a later game keeps it (new_game leaves it).
     int players_setting = 0;
     // During a split-level turn (World::tick): the players on the other
-    // levels, whom `heroes` (this level's) leaves out; 0 otherwise.
+    // levels who aren't dead, whom `heroes` (this level's) leaves out; 0 otherwise.
     int players_elsewhere = 0;
     // The players a monster's life and experience and NoDrop count
-    // (FUN_00535790): every player in the game, or the /players count when
-    // it's larger.
-    [[nodiscard]] int game_players() const { return d2d::rules::game_players(int(heroes.size()) + players_elsewhere, players_setting); }
+    // (FUN_00535790): every player in the game who isn't dead, or the /players
+    // count when it's larger.
+    [[nodiscard]] int game_players() const;
 
     std::unordered_map<const Level*, std::vector<Monster>> kept;   // the other levels', while the player is away
     std::unordered_map<const Level*, std::vector<Missile>> kept_missiles;   // a level's in flight while another has its turn (World::swap_to)
+    std::unordered_map<const Level*, std::vector<Missile>> kept_pending;    // and its `pending`
     Spawning spawning;                                   // the game's rooms in play and what they spawned (new_game)
     std::vector<Missile> missiles;         // in flight in the Blood Moor
     int missile_sounds = 0;                // the last Missile::sound handed out
@@ -734,9 +748,8 @@ struct Fight {
     // Charged Strike: calc1 of its missile from the monster struck, on away from the player (to twice its spot
     // less the player's), each wandering as Charged Bolt's.
     void strike_bolts(const d2d::rules::Skill& skill, std::size_t monster_index, std::uint32_t now_ms);
-    // The same from the unit struck at `centre`: `struck_key` its key in the missiles' struck lists (Missile::struck),
-    // `skip` a monster Lightning Strike's hop passes by (-1 none).
-    void strike_bolts(const d2d::rules::Skill& skill, const UnitState& centre, int struck_key, int skip, std::uint32_t now_ms);
+    // The same from the unit struck at `centre`: `struck_key` its key in the missiles' struck lists (Missile::struck).
+    void strike_bolts(const d2d::rules::Skill& skill, const UnitState& centre, int struck_key, std::uint32_t now_ms);
     // A monster Conversion or Mind Blast turned (its state already on): good,
     // no target, and down to the caster's level when above it.
     void turn_good(Monster& turned, int caster_level);
@@ -1045,9 +1058,10 @@ struct Fight {
     void fire(const d2d::rules::Skill& skill, std::uint32_t now_ms, const Caster& caster);
     // A lobbed row that lands (hit function 36: Fire Blast, Shock Web) comes
     // down at its target: its range is the frames to get there.
-    [[nodiscard]] static int land_range(const GameData::MissileInfo& missile_info, float dx, float dy);
     // Once a frame for the player's skill missiles (their pSrvDoFunc).
     void player_shots(std::uint32_t now_ms);
+    void guide_arrives(Missile& missile, std::uint32_t now_ms);
+    bool blade_do(const d2d::rules::Skill& skill, std::uint32_t now_ms);   // one do of Blade Fury's channel; true when it threw
     void breath_do(const d2d::rules::Skill& skill, std::uint32_t now_ms);   // one do of Inferno's channel (FUN_005c8ca0)
     bool breath_again(const d2d::rules::Skill& skill, float target_x, float target_y, std::uint32_t now_ms);   // a held re-cast while it burns
     // A sequence a new command may cut (its skill has a seqinput: FUN_0057ed90), and the cut.
@@ -1154,6 +1168,8 @@ struct Fight {
     // Blade Sentinel's do 44: its bladecreeper on the caster (at `from`, of level `caster_level`), its line to the point.
     void blade_sentinel(const d2d::rules::Skill& skill, int lvl, float from_x, float from_y, float to_x, float to_y, int caster_level, std::uint32_t now_ms);
     void pet_blade(Pet& pet, std::uint32_t now_ms);   // its think's blade, riding it (do 20)
+    static void add_pet_fire(Pet& pet, d2d::rules::Blow& blow, int resistance);
+    [[nodiscard]] static std::pair<int, int> pet_fire(const Pet& pet);   // its blows' fire: the Fire Golem's own, Enchant's
     [[nodiscard]] static int pet_buff_stat(const Pet& pet, int stat) { const auto found = pet.buff_stats.find(stat); return found == pet.buff_stats.end() ? 0 : found->second; }
     // Its IAS, FCR, FHR and stats 68 / 69 on its monster: as made, then its buffs' (its mode rates read them).
     static void pet_speeds(Pet& pet);
@@ -1217,7 +1233,7 @@ struct Fight {
     void item_freeze(std::size_t monster_index, const d2d::rules::Blow& blow, bool by_merc, std::uint32_t now_ms);
     void item_howl(std::size_t monster_index, const d2d::rules::Blow& blow, bool by_merc, std::uint32_t now_ms);
     // The killer's other kill events (9): its gear's mana after kill, heal after kill and after a demon's.
-    void kill_events(const Monster& monster, KillRecord record, std::uint32_t now_ms);
+    void kill_events(Monster& monster, KillRecord record, std::uint32_t now_ms);
     void reanimate_rise(std::uint32_t now_ms, const Crowd& crowd);
     // The player moved from `from` to (x, y) on `destination` (a warp, a portal, a waypoint): each pet by
     // its PetType (rules::relocated_pet); those that come along cross as pets_cross.
@@ -1274,7 +1290,21 @@ struct Fight {
     void pet_breath(Pet& pet, std::uint32_t now_ms);
     // Holy Shield: the holyshield state for auralencalc ticks, its aurastats (toblock dm56) on the player.
     // `point` is the command's (the start's line test), else the player's own spot.
-    bool cast(int skill, std::uint32_t now_ms, std::optional<std::pair<float, float>> point = std::nullopt);
+    bool cast(int skill, std::uint32_t now_ms, std::optional<std::pair<float, float>> point = std::nullopt, int unit = -1, int unit_type = 1);
+    // The acting player's pet of that id that Unsummon takes, else null.
+    [[nodiscard]] Pet* unsummonable(int id);
+    // Where a Leap at the point lands (FUN_005d9a10), in subtiles, or none.
+    [[nodiscard]] bool can_pay(const d2d::rules::Skill& skill) const;   // its cost now, in mana, life (Blood Mana) or a charge
+    [[nodiscard]] std::optional<std::pair<int, int>> leap_spot(const d2d::rules::Skill& skill, int lvl, float x, float y);
+    void hold_landing(std::pair<int, int> spot);
+    [[nodiscard]] std::vector<std::pair<float, float>> whirl_route() const;
+    // What a moving skill's start makes of its target, before the cost.
+    enum class MoveStart : std::uint8_t { kRefused, kPlainAttack, kMove };
+    [[nodiscard]] MoveStart move_start(const d2d::rules::Skill& skill);
+    // Enchant at the unit the cast names; false when it goes on the caster.
+    bool enchant_unit(const d2d::rules::Skill& skill, int lvl, std::uint32_t now_ms);
+    void replace_state(std::vector<SelfState>& states, const d2d::rules::Skill& skill, SelfState next) const;
+    [[nodiscard]] int state_stat(const d2d::rules::Skill& skill, const SelfState& state, std::size_t index, const d2d::rules::CalcEnv& env) const;
     // A cast's cost: a charged entry's (Hero::charge, for that skill) is a charge and no mana, else the skill's
     // mana.
     [[nodiscard]] bool from_charges(int skill) const;
@@ -1312,8 +1342,10 @@ struct Fight {
     void frenzy(const d2d::rules::Skill& skill, std::uint32_t now_ms);
     // Who the next strike of a chain goes for: Zeal's and Fend's next hit
     // (do 13) the next in reach by FUN_0056bd10's pick (other_target);
-    // the rest (Talon's next kick) stay on their monster while it lives.
+    // the rest stay on their monster while it lives.
     bool next_target();
+    // Dragon Talon's kicks on a swing's action frame: two on the first, one on each after it.
+    void talon_kicks(std::uint32_t now_ms);
     // Do 13's next hit, on the hit's action frame.
     void repeat_hit(int struck, std::uint32_t now_ms);
     void repeat_hit_player(int struck_player, std::uint32_t now_ms);   // the same after a hit at a hostile player

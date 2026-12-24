@@ -457,3 +457,11 @@ Its arrows strike the monsters hostile to it and pass the players' side by: FUN_
 strikes only a unit hostile to the missile's owner (FUN_00554200) unless CollideFriend
 (missiles.md). Its A1 at the second target goes at that unit though it searched for none
 (ai.cpp's `at_second` makes the act targeted, so `ThinkCtx::use` chases it).
+
+## Plumbing d2d does its own way
+
+Nothing to port: `replaced.tsv` has a row for each.
+
+| Functions | What | In d2d |
+|---|---|---|
+| `FUN_00661390`, `FUN_006613c0`, `FUN_00661400`, `FUN_00661440` | the nth message of kind 2, 0 or 1 and the count of kind 2 | an NPC's messages are a vector of QuestMsg, walked by kind (apps/d2d/ui.cpp, apps/d2d/session/net.cpp) |

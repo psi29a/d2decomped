@@ -481,6 +481,8 @@ auto ClientSession::send(const Command& command) -> void {
             const NetGame::Unit* unit = npc.root == "objects" ? net_game->nearest(2, -1, subtile_x(npc.x), subtile_y(npc.y), 4.f) : net_npc(heard->npc);
             if (unit) net_game->send_items({ d2d::net::d2gs::c2s::quest_message(unit->id, std::uint32_t(heard->string)) });
             else net_game->log.note(std::format("no host unit for {}'s quest message {}", npc.name, heard->string));
+        } else if (const auto* watched = std::get_if<cmd::QuestWatched>(&command)) {
+            net_game->send_items({ d2d::net::d2gs::c2s::quest_watched(std::uint16_t(watched->quest)) });
         } else if (std::holds_alternative<cmd::Resurrect>(command)) {
             net_game->send_items({ d2d::net::d2gs::c2s::resurrect() });   // the host respawns us in town (0x15)
         } else if (const auto* travel = std::get_if<cmd::Waypoint>(&command); travel && travel->npc >= 0 && std::size_t(travel->npc) < level->npcs.size()) {
@@ -583,7 +585,7 @@ auto ClientSession::net_items(const Command& command) -> bool {
             // (code 2 / 7), 0x1b / 0x1e.
             const int cls = hero.character.header.cls;
             const auto worn_by = d2d::game::wearer(*scene, cls, hero.character.items, hero.character.stats);
-            const auto& layout = scene->inv_layout[std::size_t(cls)];
+            const auto& layout = scene->layouts().inv_layout[std::size_t(cls)];
             auto trial_items = hero.character.items;
             auto trial_held = hero.held;
             if (!d2d::rules::equip(scene->rules, trial_items, trial_held, to_body->slot, worn_by, d2d::game::required_level(*scene, *hero.held, cls), layout.cols, layout.rows)) return true;
@@ -900,9 +902,10 @@ auto ClientSession::net_overlay() -> void {
     }
 
 // A quest message for the player plays at once (FUN_004a10e0 on the first
-// kind-0 one; hearing it is what the server acts on), the menu after it.
+// kind-0 one, FUN_00661400; hearing it is what the server acts on), the menu after it.
 auto ClientSession::take_npc_quest(int npc, std::vector<d2d::rules::QuestMsg> lines, std::uint32_t frame_ms) -> void {
         npc_quest = std::move(lines);
+        d2d::rules::sort_messages(npc_quest);
         for (const auto& message : npc_quest)
             if (message.greet) {
                 npc_menu = {};

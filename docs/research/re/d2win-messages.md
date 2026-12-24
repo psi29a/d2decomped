@@ -316,3 +316,18 @@ python3 tools/ghidra/fn.py 004f9b60 004f9bf0 004fa760 004fa160 004fa860 004fa340
 uv run --project tools/emu python tools/emu/disasm.py 4fa160 30   # the Ctrl+M branches
 # the 0x72dc48 table: 33 dwords triples (kind, code, handler) in game.exe's .rdata
 ```
+
+## Plumbing d2d does its own way
+
+Nothing to port: `replaced.tsv` has a row for each.
+
+| Functions | What | In d2d |
+|---|---|---|
+| `FUN_00451ab0`, `FUN_00451bb0` | PeekMessage / GetMessage / TranslateAccelerator pump with an idle callback; WM_ACTIVATEAPP flag | has no GDI message loop: SDL_PollEvent in main.cpp |
+| `FUN_0047ad10`, `FUN_0049da10`, `FUN_004bfdb0` | marks the message handled, nothing else | reads clicks from the frame's mouse state (Mouse), no message to mark as taken |
+| `FUN_004f8fc0`, `FUN_004f9180`, `FUN_004f9190`, `FUN_004f9a80`, `FUN_004fa590`, `FUN_00506c40`, `FUN_00506cf0` | the window messages pumped (a frame each 40 ms), handler tables filled and emptied, start and stop | its front end reads SDL events itself in one loop (apps/d2d/main.cpp) |
+| `FUN_004f91a0`, `FUN_004f9200`, `FUN_004f9710`, `FUN_004f9740`, `FUN_004fa420`, `FUN_004fa460`, `FUN_004fa4b0`, `FUN_004fb6a0`, `FUN_004fb790`, `FUN_004fb870`, `FUN_004fb910`, `FUN_004fb950`, `FUN_004fb990`, `FUN_004fb9d0`, `FUN_004fbb30`, `FUN_004fbb90`, `FUN_004fbc80`, `FUN_004fbcd0`, `FUN_004fbd20`, `FUN_004fbde0`, `FUN_004fbe90`, `FUN_004fc5e0`, `FUN_004fc620`, `FUN_004fc660`, `FUN_004fc6a0`, `FUN_004fc6e0`, `FUN_004fcc40`, `FUN_004fcd40`, `FUN_004fcd90`, `FUN_004fcf80`, `FUN_004fd0b0`, `FUN_004fd0f0`, `FUN_004fd100`, `FUN_004fd110`, `FUN_004fd170`, `FUN_004fd1b0`, `FUN_004fd6c0`, `FUN_004fd770`, `FUN_004fd820`, `FUN_004fd830`, `FUN_00500300`, `FUN_00500810`, `FUN_00500850`, `FUN_00500930`, `FUN_00500960`, `FUN_005009a0`, `FUN_005009d0`, `FUN_00500a70`, `FUN_00500b20`, `FUN_00507db0`, `FUN_00507ee0`, `FUN_00507f20`, `FUN_00507f60`, `FUN_00507fa0`, `FUN_00507fd0`, `FUN_00508000`, `FUN_005080c0`, `FUN_00508310` | a field of one control read, written or cleared, or a row node added, found or freed; no behaviour of its own | its front end keeps its fields, rows and buttons as plain structs (apps/d2d/ui.hpp, frontend.hpp, text_box.hpp), no D2Win control list |
+| `FUN_004f9210`, `FUN_004f9250`, `FUN_004fc960`, `FUN_004fd9d0`, `FUN_00501290`, `FUN_00506a40`, `FUN_00506b70`, `FUN_00506e60`, `FUN_005075e0`, `FUN_00507850`, `FUN_00507af0`, `FUN_00507ca0`, `FUN_00507e50` | a control record allocated, filled with its handlers and listed, or unlisted and freed; no behaviour of its own | its front end keeps its fields and buttons as plain structs (apps/d2d/ui.hpp Button, frontend.hpp), no D2Win control list |
+| `FUN_004f95c0` | one control freed by its kind 1..13 and its pointer cleared: the other half of 004f93c0 | its front end keeps its fields, rows and buttons as plain structs (apps/d2d/ui.hpp, frontend.hpp, text_box.hpp), no D2Win control list |
+| `FUN_004fd5d0` | the click handed to the entry under the mouse; Esc handed to the Esc button | its front end keeps its fields and buttons as plain structs and tests each itself (apps/d2d/ui.hpp update_button), no D2Win control list |
+| `FUN_004fdaa0`, `FUN_005001d0` | edit box record: allocated, filled, listed; and freed | its front end keeps its fields and buttons as plain structs, no D2Win control list |

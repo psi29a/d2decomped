@@ -24,13 +24,25 @@ d2d: `apps/d2d/help.{hpp,cpp}`, opened from `session/`.
     names.
   - `FUN_00495410`: the labels. Their positions came from running the
     function in the emulator with the text calls hooked; the numbers are
-    in `help.cpp` `kLabels`. "Diablo II Help" (0x1066) is centred at
+    in `help.cpp` `kLabels` (`tools/emu/help_layout.py` prints them). "Diablo II Help" (0x1066) is centred at
     0x17c, baseline 0x11. "Close" (0x1030) is centred at 701, baseline
     0x49. Eight lines sit at x 117, baselines 78 + 20i. Five of them
     take a function's first key by name through `%s`: Run (0x1067),
     Show Items (0x1068), Stand Still (0x1069), Automap (0x106a) and
     this screen (0x106e). The rest are the control panel's labels,
     centred, in FontFormal12 (font 5), white.
+- At 640×480 it draws instead:
+  - `FUN_004943b0`: `helpborder`'s eight frames, bottoms (0, 256),
+    (256, 256), (0, 432), (256, 432), (320, 256), (576, 256),
+    (320, 432), (576, 432).
+  - `FUN_00494e40`'s close button at x 0x20d (its hit box too,
+    `FUN_00494f30`, `FUN_00496720`).
+  - `FUN_00494620`'s yellow bullets, as at 800×600.
+  - `FUN_00494680`: nine white bullets and their lines.
+  - `FUN_00495dc0`: the title centred at 0x131, Close at 0x21d, the same
+    eight lines, and 18 control panel labels: the skill buttons' (0xf92,
+    0xf93) aren't drawn. `help.cpp` `kSmallPointers` / `kSmallLabels`
+    are `tools/emu/help_layout.py`'s numbers.
 
 ## Input (FUN_00494f30)
 
@@ -41,5 +53,3 @@ and its release closes the screen. Every other click goes nowhere.
 
 - The title and Close are drawn in the font current before
   `FUN_00495410` sets font 5. That font isn't traced; d2d uses Font16.
-- 800×600 only. The 640×480 layout (`FUN_004943b0`, `FUN_00494680`,
-  `FUN_00495dc0`) isn't ported.

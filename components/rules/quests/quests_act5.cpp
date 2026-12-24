@@ -86,6 +86,7 @@ auto SiegeQuest::enter(QuestBits& quest_bits, int from, int into) -> void {
 // and 13, else 14; the log 3 if under.
 auto SiegeQuest::killed(QuestBits& quest_bits, bool about) -> void {
     if (!open) return;
+    // 0x587100
     if (about && !quest::bit(quest_bits, kQuest, 0)) { quest::set(quest_bits, kQuest, 1); quest::set(quest_bits, kQuest, 13); }
     else if (!quest::bit(quest_bits, kQuest, 0) && !quest::bit(quest_bits, kQuest, 1) && !quest::bit(quest_bits, kQuest, 13)) quest::set(quest_bits, kQuest, 14);
     if (log < 3) { log = 3; news = true; }

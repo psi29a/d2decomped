@@ -154,7 +154,9 @@ struct ItemTables {
     // (body part) but not row 7 (a player's), and rows 22 (scroll) or 18
     // (book): their 5 bits. Empty without ItemTypes.
     std::unordered_set<std::string> charms, body_parts, books;
+    std::unordered_set<std::string> pictured;       // whose ItemTypes row has VarInvGfx (+0x23): a picture is written
     static constexpr int kCharmType = 13, kBodyPartType = 40, kPlayerBodyPartType = 7, kScrollType = 22, kBookType = 18;
+    int max_level = 99;   // Experience.txt MaxLvl's Amazon: the most a written skill byte holds (write_save)
 
     static ItemTables from(const txt::Table& isc, const txt::Table& armor_t,
                            const txt::Table& weapons_t, const txt::Table& misc_t,
@@ -210,6 +212,8 @@ struct ItemTables {
                     item_tables.quest_difficulty.insert(code);
                 const auto type = tab.get(row, "type"), type2 = tab.get(row, "type2");
                 const auto item_is = [&](int ancestor) { return is_a(type, ancestor) || is_a(type2, ancestor); };
+                if (const auto type_row = type_rows.find(std::string(type)); type_row != type_rows.end()
+                    && num(itemtypes->get(std::size_t(type_row->second), "VarInvGfx")) != 0) item_tables.pictured.insert(code);
                 if (item_is(kCharmType)) item_tables.charms.insert(code);
                 if (item_is(kBodyPartType) && !item_is(kPlayerBodyPartType)) item_tables.body_parts.insert(code);
                 if (item_is(kScrollType) || item_is(kBookType)) item_tables.books.insert(code);
@@ -429,7 +433,7 @@ inline Item item(Bits& bits, const ItemTables& item_tables, NetPlace* net = null
         parsed.ilvl = int(bits.read(7)); parsed.quality = int(bits.read(4));
         if (bits.read(1)) parsed.picture = int(bits.read(3));
         if (bits.read(1)) parsed.class_affix = int(bits.read(11));   // class-specific auto affix
-        switch (parsed.quality) {
+        switch (parsed.quality >= 1 && parsed.quality <= 9 ? parsed.quality : 2) {
             case 1: case 3: parsed.qsub = int(bits.read(3)); break;
             case 4: parsed.prefix = int(bits.read(11)); parsed.suffix = int(bits.read(11)); break;
             case 5: parsed.set_id = int(bits.read(12)); break;
@@ -438,6 +442,7 @@ inline Item item(Bits& bits, const ItemTables& item_tables, NetPlace* net = null
                 parsed.rare1 = int(bits.read(8)); parsed.rare2 = int(bits.read(8));
                 for (auto& affix : parsed.affixes) affix = bits.read(1) ? int(bits.read(11)) : 0;
                 break;
+            case 9: parsed.rare1 = int(bits.read(8)); parsed.rare2 = int(bits.read(8)); break;
             case 2:   // a charm (identified, or a save's): 1 bit, then 11; a body part not a player's: 10; a book or scroll: 5
                 if (item_tables.charms.contains(parsed.code) && (!net || parsed.identified)) {
                     parsed.charm_prefix = bits.read(1) != 0;
@@ -520,7 +525,7 @@ inline Stats parse_stats(std::span<const std::byte> save, const ItemTables& item
         throw std::runtime_error("d2s: no stats section");
     Stats stats;
     detail::Bits bits{ save, (kGf + 2) * 8 };
-    for (;;) {
+    for (;;) {   // 0x56a4f0
         const int id = int(bits.read(9));
         if (id == 0x1ff) break;
         if (std::size_t(id) >= item_tables.stats.size() || item_tables.stats[std::size_t(id)].csv_bits == 0)

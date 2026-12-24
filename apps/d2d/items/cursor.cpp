@@ -26,10 +26,10 @@ CursorClick item_cursor_command(const Scene& scene, const std::vector<d2d::d2s::
     // Grids: the inventory (panel 1), and the stash (5) or cube (4) on the left.
     struct Grid { const Scene::InvLayout* layout; int panel; };
     std::vector<Grid> grids;
-    const auto& inv = scene.inv_layout[std::size_t(save_cls)];
+    const auto& inv = scene.layouts().inv_layout[std::size_t(save_cls)];
     if (open.inv) grids.push_back({ &inv, d2d::d2s::item_panel::kInventory });
-    if (open.cube) grids.push_back({ &scene.cube_layout, d2d::d2s::item_panel::kCube });
-    else if (open.stash) grids.push_back({ &scene.stash_layout[open.expansion ? 1 : 0], d2d::d2s::item_panel::kStash });
+    if (open.cube) grids.push_back({ &scene.layouts().cube_layout, d2d::d2s::item_panel::kCube });
+    else if (open.stash) grids.push_back({ &scene.layouts().stash_layout[open.expansion ? 1 : 0], d2d::d2s::item_panel::kStash });
     for (const auto& [layout, panel] : grids) {
         if (!inside(layout->grid_x, layout->grid_y, layout->cols * layout->box_w, layout->rows * layout->box_h)) continue;
         if (held) {
@@ -39,7 +39,7 @@ CursorClick item_cursor_command(const Scene& scene, const std::vector<d2d::d2s::
             const int col = int(std::floor((float(mouse_x - layout->grid_x) - float((width - 1) * layout->box_w) / 2.f) / float(layout->box_w)));
             const int row = int(std::floor((float(mouse_y - layout->grid_y) - float((height - 1) * layout->box_h) / 2.f) / float(layout->box_h)));
             using Drop = d2d::rules::HeldDrop;
-            const auto drop = d2d::rules::held_on_grid(tables, items, *held, panel, layout->cols, layout->rows, col, row, scene.cube_layout.cols, scene.cube_layout.rows);
+            const auto drop = d2d::rules::held_on_grid(tables, items, *held, panel, layout->cols, layout->rows, col, row, scene.layouts().cube_layout.cols, scene.layouts().cube_layout.rows);
             switch (drop.kind) {
                 case Drop::kPlace: return { true, cmd::ToGrid{ panel, col, row } };
                 case Drop::kStack: return { true, cmd::Stack{ drop.target } };
@@ -90,12 +90,12 @@ CursorClick item_cursor_command(const Scene& scene, const std::vector<d2d::d2s::
             if (rect[2] > 0 && mouse_x >= rect[0] && mouse_x <= rect[0] + rect[2] && mouse_y >= rect[1] - 0x18 && mouse_y < rect[1]) return { true, cmd::SwapWeapons{} };
         }
     // Belt boxes: row 1 on the HUD strip, the rest with the popup open.
-    const auto& belt = scene.belts[std::size_t(belt_index(scene, items))];
-    for (int box = 0; box < belt.boxes && box < int(belt.box.size()); ++box) {
+    const auto& belt = scene.layouts().belts[std::size_t(belt_index(scene, items))];
+    for (int box = 0; box < belt.boxes && box < int(belt.box.size()); ++box) {   // 0x4987e0
         if (box > 3 && !open.belt_popup) break;
         const auto& rect = belt.box[std::size_t(box)];
         if (rect[1] <= rect[0] || mouse_x < rect[0] || mouse_x > rect[1] || mouse_y < rect[2] || mouse_y > rect[3]) continue;
-        if (held) return { true, cmd::ToBelt{ box } };
+        if (held) return { true, cmd::ToBelt{ box } };   // 0x498870
         for (const auto& item : items)
             if (item.location == d2d::d2s::item_location::kBelt && item.column == box) return { true, cmd::ToCursor{ item.id } };
         return {};                                         // empty box: the strip toggles the popup

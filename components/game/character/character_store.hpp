@@ -50,6 +50,7 @@ struct CharacterStore {
         const auto file = path(header.name);
         std::vector<char> raw;
         if (std::ifstream file_in(file, std::ios::binary); file_in) raw.assign(std::istreambuf_iterator<char>(file_in), {});
+        if (d2d::d2s::unsupported_save_header(std::as_bytes(std::span(raw)))) return d2d::d2s::kTooOldReason;   // never over one
         std::vector<std::byte> out;
         try {
             out = d2d::d2s::write_save(std::as_bytes(std::span(raw)), header, stats, items, *tables, corpse, merc);
@@ -82,6 +83,7 @@ struct CharacterStore {
         const auto file = path(name);
         std::vector<char> raw;
         if (std::ifstream file_in(file, std::ios::binary); file_in) raw.assign(std::istreambuf_iterator<char>(file_in), {});
+        if (d2d::d2s::unsupported_save_header(std::as_bytes(std::span(raw)))) return d2d::d2s::kTooOldReason;
         return replace(file, raw, { bytes.begin(), bytes.end() });
     }
 

@@ -53,6 +53,8 @@ struct CloseStorage { bool cube = false; };
 struct StashGold { int amount = 0; bool deposit = false; };
 // 0x50 (FUN_0054c800 -> FUN_00535510): `amount` carried gold onto the ground at the feet.
 struct DropGold { int amount = 0; };
+// 0x58 (FUN_0054c9c0): a finished quest's animation in the log has played: its bit 12, saved.
+struct QuestWatched { int quest = 0; };
 // 0x3a: spend `count` stat points on a stat (0 str, 1 energy, 2 dex, 3 vit).
 struct StatPoint { int stat = 0, count = 1; };
 // 0x3b: spend a skill point on the class's skill `skill` (its index 0..29,
@@ -162,7 +164,7 @@ using Command = std::variant<cmd::Move, cmd::UseSkill, cmd::Interact, cmd::Picku
                              cmd::StatPoint, cmd::SkillPoint, cmd::SelectSkill, cmd::UseBelt, cmd::UseItem, cmd::ReadScroll,
                              cmd::ToCursor, cmd::Drop, cmd::ToGrid, cmd::ToBody, cmd::ToBelt, cmd::Socket, cmd::ScrollToBook, cmd::Stack, cmd::ToCube,
                              cmd::OpenTrade, cmd::OpenHire, cmd::Buy, cmd::Sell, cmd::Repair, cmd::Identify, cmd::IdentifyWith, cmd::Hire, cmd::ResurrectMerc, cmd::CloseTrade, cmd::Respec,
-                             cmd::Run, cmd::Chat, cmd::QuestMessage, cmd::Waypoint, cmd::Caravan, cmd::Imbue, cmd::ObjectItem, cmd::Transmute, cmd::CloseStorage, cmd::StashGold, cmd::DropGold, cmd::SwapWeapons, cmd::MercItem, cmd::AutoBelt, cmd::EquipFromBag, cmd::DismissEffect, cmd::Say, cmd::PartyScreen, cmd::DoorHover>;
+                             cmd::Run, cmd::Chat, cmd::QuestMessage, cmd::Waypoint, cmd::Caravan, cmd::Imbue, cmd::ObjectItem, cmd::Transmute, cmd::CloseStorage, cmd::StashGold, cmd::DropGold, cmd::SwapWeapons, cmd::MercItem, cmd::AutoBelt, cmd::EquipFromBag, cmd::DismissEffect, cmd::Say, cmd::PartyScreen, cmd::DoorHover, cmd::QuestWatched>;
 
 // The wire form of a command (what a transport carries): its id byte —
 // game.exe's packet id where there's one to match — then its fields,
@@ -253,6 +255,7 @@ inline constexpr std::uint8_t kWaypoint = 0x49;
 inline constexpr std::uint8_t kDropGold = 0x50;
 inline constexpr std::uint8_t kRunOn = 0x53;
 inline constexpr std::uint8_t kRunOff = 0x54;
+inline constexpr std::uint8_t kQuestWatched = 0x58;
 inline constexpr std::uint8_t kRelation = 0x5d;     // the Party screen's boxes
 inline constexpr std::uint8_t kPartyButton = 0x5e;  // its party button and LEAVE
 inline constexpr std::uint8_t kSwapWeapons = 0x60;

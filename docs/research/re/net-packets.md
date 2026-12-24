@@ -431,8 +431,10 @@ way the own player's life, mana and stamina arrive.
 | 0x1f | 6 | +1 u8 stat, +2 u32 | stat = | `FUN_0053be40` |
 
 `FUN_0045d4b0`: stat 6 ≠ 0 while dead revives (as above); stat 12
-(level) fires the level-up event (`FUN_0045d3b0` → `FUN_004c1bc0(0x47)`,
-the own player also `FUN_0045d3e0`) and refreshes the panel
+(level) fires the level-up event (`FUN_0045d3b0`, which builds a block of
+0x47, the record's low byte, a byte it leaves alone and `[record + 0xc]` for
+`FUN_004c1bc0`, verified `tools/emu/level_up_event.py`; the own player also
+`FUN_0045d3e0`) and refreshes the panel
 (`FUN_004c1c10`); stats 0, 2 refresh the panel. **There is no level-up
 packet**: the level arrives as stat 12, the sound as 0x2C event 2
 (char-panel.md "Level up"). New stat / skill points presumably as stats
@@ -1568,3 +1570,11 @@ unit, unit)` is above 0x32 (signed): +1 is `[unit+0xc]`, +5 is
 
 Re-check: `python3 tools/ghidra/fn.py 0053cdf0 0053d220 0053db90`, and read
 the same addresses in the disassembly (`ret n` and the stores).
+
+## Plumbing d2d does its own way
+
+Nothing to port: `replaced.tsv` has a row for each.
+
+| Functions | What | In d2d |
+|---|---|---|
+| `FUN_00478f20`, `FUN_00479120`, `FUN_00479180` | walk of the pet list 0x7bb5bc for one id, owner or type | keeps the pets in NetGame::pets and View::pets, looked up with std::ranges::find |

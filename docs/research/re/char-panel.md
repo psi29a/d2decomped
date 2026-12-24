@@ -762,3 +762,12 @@ The keyboard integration check verifies no invented Character action at the
 old added location with zero points, then verifies the New Stats button opens
 Character with points available. Retail skill-tree close placement is separately
 oracle-checked in skill-tree.md.
+
+## Plumbing d2d does its own way
+
+Nothing to port: `replaced.tsv` has a row for each.
+
+| Functions | What | In d2d |
+|---|---|---|
+| `FUN_00487990`, `FUN_004879d0` | the hover's kept item and box cleared | works the hovered item out again each frame |
+| `FUN_004a7aa0` | 0x724826's 15 label widths measured once | measures the character panel's labels as it draws them |

@@ -1208,8 +1208,9 @@ of life) / length, [0xc] cold length, [0xd] freeze length.
 - **Resurrecting** (C → S 0x41, `FUN_0054c0e0`): hardcore ends the game;
   otherwise life, mana and stamina full, and the player goes to the act's
   town at its start.
-- **Taking one's corpse** (`FUN_0057fb70`): its experience back to the
-  player; `FUN_00562f30` then runs two phases — Phase 1 repeats body
+- **Taking one's corpse** (`FUN_0057fb70`): its experience, when not 0, back to the
+  player as an award (`FUN_0057eab0` -> `FUN_0057e510`: lastexp, the cap, the level-up;
+  `tools/emu/corpse_exp.py`); `FUN_00562f30` then runs two phases — Phase 1 repeats body
   locations 1..12, deferring gear short of its requirements for a later
   pass while sending wearable gear whose slot is blocked straight to the
   inventory, and Phase 2 auto-equips/belts then stows whatever remains;
@@ -1395,3 +1396,11 @@ Re-check: `python3 tools/ghidra/fn.py 00553980`.
 
 Oracle: `tools/emu/hurricane_pulse.py` (`PASS 15/15`, `MUTATION PASS 5/5`, frozen into `tests/hurricane_pulse_cases.inc`).
 d2d: `Fight::buff_tick` (`components/game/fight/states.cpp`), verified by `tests/game/test_hurricane_pulse.cpp`.
+
+## Plumbing d2d does its own way
+
+Nothing to port: `replaced.tsv` has a row for each.
+
+| Functions | What | In d2d |
+|---|---|---|
+| `FUN_004af6a0`, `FUN_004afbc0` | rows {walk?, stat, kind} by mode, 3 tables 0x725220 / 0x7252e0 / 0x725328; end-of-mode: stand again unless the class keeps its mode | its monsters have one mode, the World's (Monster::set_mode): no client table of what each mode does |

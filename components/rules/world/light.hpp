@@ -68,6 +68,7 @@ struct Day {
         if (time >= 360 * kDayScale) time = 0;
         const auto& starts = !eclipse ? kDay : act == 3 ? kAct4Eclipse : kEclipse;
         const int next = (phase + 1) % 6;
+        // 0x61bdf0
         if (starts[std::size_t(next)].start * kDayScale < time) { phase = next; time = (eclipse ? kEclipse : kDay)[std::size_t(next)].start * kDayScale; }
         if (eclipse) dim();
         environment = act == 3 ? light_toward(environment, act4_light(level_id)) : intensity();

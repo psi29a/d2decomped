@@ -85,7 +85,8 @@ auto ClientSession::cairn_opened(std::uint32_t frame_ms) -> void {
 auto ClientSession::walk(const Mouse& mouse, bool over_ui, Audio& audio, std::uint32_t frame_ms, std::uint32_t last_ms) -> void {
         frame_now = frame_ms;
         if (net_game) {
-            net_game->pump(wall_ms, wall_ms - wall_last_ms);
+            // The transport's timeouts (heard_ms, kSilentMs) run on NetGame::steady_now(), the clock the join handshake started on, not the frame clock (which steps 40 ms a frame when headless).
+            net_game->pump(NetGame::steady_now(), wall_ms - wall_last_ms);
             // The host moved us (a correction, later warps and waypoints): there we are.
             // Only a spot on d2d's level: a warp's or waypoint's lands as d2d
             // takes it too (the same exit spot, FUN_005550b0).

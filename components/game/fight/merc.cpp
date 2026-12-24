@@ -14,6 +14,7 @@
 #include <combat.hpp>
 #include <d2s.hpp>
 #include <d2s_items.hpp>
+#include <melee_reach.hpp>
 #include <merc.hpp>
 #include <monsters.hpp>
 #include <per_level.hpp>
@@ -116,7 +117,7 @@ auto Fight::merc_state_stats(d2d::rules::StatSum& sum) const -> void {
             if (const auto* skill = game_data->skills.get(state.skill))
                 for (std::size_t i = 0; i < skill->aurastat.size(); ++i)
                     if (const int id = skill->aurastat[i]; id >= 0 && id != kLife && std::size_t(id) < sum.size())
-                        sum[std::size_t(id)] += d2d::rules::eval_calc(game_data->skills, skill->aura_calc[i], merc_env(*actor), skill->id, state.level);
+                        sum[std::size_t(id)] += state_stat(*skill, state, i, merc_env(*actor));
         if (actor->merc)
             for (const auto& aura : friendly_auras(actor->merc->unit.x, actor->merc->unit.y)) {
                 std::vector<std::pair<int, int>> entries;
@@ -229,6 +230,7 @@ auto Fight::merc_fighter() const -> d2d::rules::Fighter {
         if (const auto found = shield && actor->merc_npc && actor->merc_npc->hc_idx != 0x167 ? game_data->rules.item_base.find(shield->code) : game_data->rules.item_base.end();
             found != game_data->rules.item_base.end())
             fighter.block = int(std::clamp<std::int64_t>(found->second.block + sum[kToBlock], 0, 75));
+        if (const int row = actor->merc ? actor->merc->type : -1; row >= 0 && std::size_t(row) < game_data->monsters.types.size()) fighter.monster_crit = game_data->monsters.types[std::size_t(row)].crit;
         return fighter;
     }
 
@@ -316,6 +318,7 @@ auto Fight::merc_mana_back(int points) -> void {
 // FUN_005ce1b0: the row from FUN_00645f00 for a unit not a player (0x645f17..0x645f5c): magicarrow (0x1b) at its
 // stat 157's value when that's over 0, else explodingarrow (0x29) at stat 158's, else none, and then the skill's
 // srvmissilea (+0x48, rogue1) at the skill's level. tools/emu/merc_shot.py runs it.
+// 0x4e2c20: the client's.
 auto Fight::merc_shot(const d2d::rules::Skill& skill, int magic, int exploding, int skill_lvl) const -> MercShot {
         const auto row = [&](std::string_view name, int row_level) {
             const auto found = game_data->missiles.find(std::string(name));
@@ -478,16 +481,26 @@ auto Fight::merc_turn(std::uint32_t now_ms, float /* elapsed: a turn is a frame 
         }
         if (actor->merc->mode == "KB") { if (d2d::game::knock_slide(*actor->merc, now_ms)) return; set("GH"); }   // knocked back, then its get-hit (as a monster's)
         if (actor->merc->mode == "GH") { if (now_ms < actor->merc->mode_until) return; set("NU"); actor->merc->next_act = now_ms; }
+        const auto valid_target = [&] {
+            return actor->merc_target >= 0 && std::size_t(actor->merc_target) < monsters.size();
+        };
+        const auto mode_live = [](const Monster& mon) {
+            return !mon.gone && mon.mode != "DT" && mon.mode != "DD";
+        };
+        const auto bin_base = [&](std::size_t bin_id) -> int {
+            if (bin_id < game_data->mon_bin.size()) return int(game_data->mon_bin[bin_id]);
+            return game_data->mon_bin.empty() ? int(bin_id) : -1;
+        };
         const bool archer = actor->merc_npc && actor->merc_npc->id == "roguehire";
         const float reach = archer ? 6.f : kMeleeReach;
         if (actor->merc_seq && actor->merc->mode != "NU" && actor->merc->mode != "WL" && actor->merc->mode != "RN") {   // an SQ skill: a hit at each event-1 frame
             const auto frame_ms = sequence_step_ms(unit.rate_pct);
             const int reached = std::min(int((now_ms - unit.mode_ms) / frame_ms), int(actor->merc_seq->size()) - 1);
             for (; actor->merc_seq_done <= reached; ++actor->merc_seq_done) {
-                if ((*actor->merc_seq)[std::size_t(actor->merc_seq_done)].event != 1 || actor->merc_target < 0) continue;
+                if ((*actor->merc_seq)[std::size_t(actor->merc_seq_done)].event != 1 || !valid_target()) continue;
                 auto& target = monsters[std::size_t(actor->merc_target)];
                 const auto* skill = actor->merc_skill >= 0 ? game_data->skills.get(actor->merc_skill) : nullptr;
-                if (target.alive() && std::hypot(target.unit.x - unit.x, target.unit.y - unit.y) <= kMeleeReach + 0.3f) {
+                if (mode_live(target) && std::hypot(target.unit.x - unit.x, target.unit.y - unit.y) <= kMeleeReach + 0.3f) {
                     const auto swing_with = skill ? skill_swing(*skill, std::max(actor->merc_skill_level, 1), merc_calc_env(), false) : d2d::rules::Swing{};
                     merc_strike(std::size_t(actor->merc_target), swing_with, now_ms);
                 }
@@ -498,7 +511,7 @@ auto Fight::merc_turn(std::uint32_t now_ms, float /* elapsed: a turn is a frame 
             actor->merc->next_act = now_ms;
         }
         if (actor->merc->mode != "NU" && actor->merc->mode != "WL" && actor->merc->mode != "RN") {   // an attack: its skill (or blow) on the action frame
-            if (!actor->merc->struck && actor->merc_target >= 0 && now_ms >= actor->merc->scheduled_action_ms.value_or(unit.mode_ms + game_data->npc_timing(*actor->merc_npc, actor->merc->mode).action_ms())) {
+            if (!actor->merc->struck && valid_target() && now_ms >= actor->merc->scheduled_action_ms.value_or(unit.mode_ms + game_data->npc_timing(*actor->merc_npc, actor->merc->mode).action_ms())) {
                 actor->merc->struck = true;
                 auto& target = monsters[std::size_t(actor->merc_target)];
                 const auto* skill = actor->merc_skill >= 0 ? game_data->skills.get(actor->merc_skill) : nullptr;
@@ -526,7 +539,7 @@ auto Fight::merc_turn(std::uint32_t now_ms, float /* elapsed: a turn is a frame 
                     seed_pierce(missile, true);                             // FUN_0059f940: the maker's, for every missile of a Pierce row
                     seed_made(missile);
                     missiles.push_back(std::move(missile));
-                } else if (target.alive() && distance <= kMeleeReach + 0.3f) {
+                } else if (mode_live(target) && distance <= kMeleeReach + 0.3f) {
                     // A melee skill (Bash, Stun; Jab only off its sequence) builds
                     // its hit as the player's do (skill_swing) at the merc's skill
                     // level. act2hire's Jab plays seq_act2guardjab above, a hit at
@@ -540,9 +553,10 @@ auto Fight::merc_turn(std::uint32_t now_ms, float /* elapsed: a turn is a frame 
             set("NU");
             actor->merc->next_act = now_ms;
         }
-        const auto* type_info = actor->merc->type >= 0 ? &game_data->monsters.types[std::size_t(actor->merc->type)] : nullptr;
+        const auto* type_info = actor->merc->type >= 0 && std::size_t(actor->merc->type) < game_data->monsters.types.size()
+                              ? &game_data->monsters.types[std::size_t(actor->merc->type)] : nullptr;
         if ((actor->merc->mode == "WL" || actor->merc->mode == "RN") && actor->merc_chase) {       // at a foe: in reach (or it's gone), think again
-            const bool gone = actor->merc_target < 0 || !monsters[std::size_t(actor->merc_target)].alive();
+            const bool gone = !valid_target() || !mode_live(monsters[std::size_t(actor->merc_target)]);
             if (gone || std::hypot(monsters[std::size_t(actor->merc_target)].unit.x - unit.x, monsters[std::size_t(actor->merc_target)].unit.y - unit.y) <= reach) {
                 set("NU");
                 actor->merc_chase = false;
@@ -570,7 +584,7 @@ auto Fight::merc_turn(std::uint32_t now_ms, float /* elapsed: a turn is a frame 
             for (const auto& item : actor->character.merc_items)
                 if (item.location == d2d::d2s::item_location::kEquipped) states_pct -= armor_speed(*game_data, item);
             const int velocity = type_info ? type_info->velocity : 6;
-            const UnitState* foe = actor->merc_chase && actor->merc_target >= 0 ? &monsters[std::size_t(actor->merc_target)].unit : nullptr;
+            const UnitState* foe = actor->merc_chase && valid_target() ? &monsters[std::size_t(actor->merc_target)].unit : nullptr;
             const int frw = d2d::rules::effective_speed(int(merc_gear().sum[d2d::d2s::kFasterMoveVelocity]), 150);
             if (walk_on(*level, unit, path_velocity(velocity, std::max(kMonsterVelocityPct + actor->merc->move_pct + frw + states_pct, 25)), crowd, foe)) return;
             set("NU");
@@ -618,15 +632,25 @@ auto Fight::merc_turn(std::uint32_t now_ms, float /* elapsed: a turn is a frame 
             // FUN_005e3930 mode 3: room_teleport, then it stands 5.
             room_teleport(*game_data, *level, crowd, spawning, unit);
             actor->merc->next_act = now_ms + 5 * 40;
-        } else if (act.kind == Kind::attack && actor->merc_target >= 0 && type_info) {
+        } else if (act.kind == Kind::attack && valid_target() && type_info) {
             // The attack think (FUN_005e5050) and its skill pick (FUN_005e4d30).
             // FUN_005dead0 takes the row's mode directly; A1 below only replaces a missing COF.
             const auto& target = monsters[std::size_t(actor->merc_target)];
             const int foe_x = sub(target.unit.x), foe_y = sub(target.unit.y), difficulty = std::clamp(actor->character.header.active_difficulty(), 0, 2);
             const auto* skill1 = skill_named(type_info->skill[0]);
+            const auto* target_type = target.type >= 0 && std::size_t(target.type) < game_data->monsters.types.size()
+                                    ? &game_data->monsters.types[std::size_t(target.type)] : nullptr;
+            const int target_size = target_type ? target_type->size : 0;
+            const int target_base = target_type ? target_type->base : -1;
+            const int watcher_base = bin_base(0x102);
+            const int tentacle_base = bin_base(0x105);
+            const bool tentacle = target_base >= 0 && (target_base == watcher_base || target_base == tentacle_base);
+            const auto wall804 = [&](int at_x, int at_y) { return level->blocked(centre(at_x), centre(at_y), 0x804); };
             d2d::rules::MercFightView fight_view{ .cls = actor->merc_npc->hc_idx, .level = actor->merc_st.level, .aip1 = type_info->diff[std::size_t(difficulty)].aip[0],
                 .gap = d2d::rules::merc_gap(merc_x, merc_y, size, foe_x, foe_y), .distance = target_gap + 1,
-                .melee = d2d::rules::unit_distance(foe_x - merc_x, foe_y - merc_y, type_info->size, game_data->monsters.types[std::size_t(target.type)].size) <= type_info->melee_rng + 1,
+                .melee = d2d::rules::melee_reach(d2d::rules::unit_distance(foe_x - merc_x, foe_y - merc_y, type_info->size, target_size),
+                                                 type_info->melee_rng, tentacle, 0,
+                                                 [&] { return d2d::rules::sight_blocked(merc_x, merc_y, type_info->size, foe_x, foe_y, target_size, wall804); }),
                 .row = d2d::rules::hireling_row(game_data->rules, actor->character.header.merc_type, actor->merc_st.level), .ids = actor->merc_ids, .levels = actor->merc_levels,
                 .skill1 = skill1 ? skill1->id : -1, .sk1mode = monster_mode(type_info->sk_mode[0], 4) };
             for (std::size_t k = 0; k < actor->merc_ids.size(); ++k) {

@@ -17,15 +17,18 @@
 
 #include <belt_column.hpp>
 #include <click_spot.hpp>
+#include <combat.hpp>
 #include <d2s_items.hpp>
 #include <drlg.hpp>
 #include <level_ids.hpp>
 #include <monsters.hpp>
 #include <object_ids.hpp>
+#include <player_relations.hpp>
 #include <quests.hpp>
 #include <quests_act3.hpp>
 #include <quests_act5.hpp>
 #include <replenish.hpp>
+#include <sound_ids.hpp>
 #include <tome_count.hpp>
 #include <town_npcs.hpp>
 #include <wear.hpp>
@@ -188,7 +191,7 @@ auto World::go_alone(const Level* destination, float arrive_x, float arrive_y, c
             actor->attack_mon = actor->merc_target = -1;     // the level's monsters stay behind (Fight::enter): an index into another level's isn't a target
             for (auto& pet : actor->pets) pet.target = -1;
             actor->store = {};                               // a trip ends the trade (leave_town); the town's stock stays for those still in it
-            drop_talker(actor->id);                          // and its talk: off the NPC's talkers
+            drop_talker(actor->id);                          // and its talk: off the NPC's talkers; 0x536b50
             if (destination->id == d2d::rules::DenQuest::kDen) den.enter_den(quests());
             d2d::log::info("{}: level {} at ({:.1f}, {:.1f}), through {} from {}", actor->character.name, level_name(*destination), free_x, free_y, how, level_name(*from));
         }
@@ -383,7 +386,11 @@ auto World::death_penalty(std::uint32_t now_ms) -> void {
         const int difficulty = actor->character.header.active_difficulty();
         static constexpr int kDeathExp[3] = { 0, 5, 10 };
         actor->exp_lost = 0;
-        if (lvl > 1 && std::size_t(lvl) < game_data->exp_next.size()) {
+        // FUN_00535ab0 (0x535ac4..0x535adb) runs the experience penalty only when the killer is not a player unit (type 0, the
+        // dying player too) and not a monster a player owns (FUN_0058f0d0): a player's kill, or a pet's, takes none.
+        const bool owner_player = actor->killer.player_owned;   // classified when the life was lost (Fight::die), not from this tick's level-local hero list
+        const bool player_unit_killer = actor->killer.kind == 0 || owner_player;
+        if (!player_unit_killer && lvl > 1 && std::size_t(lvl) < game_data->exp_next.size()) {
             const auto low = game_data->exp_next[std::size_t(lvl - 1)], high = game_data->exp_next[std::size_t(lvl)];
             if (const auto loss = kDeathExp[std::clamp(difficulty, 0, 2)] * (high - low) / 100; loss > 0) {
                 const auto experience = std::max(stat_values[kExp] - loss, low + 1);
@@ -401,9 +408,8 @@ auto World::death_penalty(std::uint32_t now_ms) -> void {
         // rest of the purse kept (FUN_00535510 takes the piles off it; the purse isn't zeroed: 0x535934 -> 0x5359b4).
         // Any other death drops what's left after the loss, which is gone, and empties the purse (0x5359a8).
         // A monster killer whose owner is a player (FUN_0058f0d0, 0x535861: another player's pet, Fight::pet_owner)
-        // counts as that player.
-        const auto* owner_player = actor->killer.kind == 1 ? fight.pet_owner(actor->killer.id) : nullptr;
-        const bool by_player = (actor->killer.kind == 0 && actor->killer.id != actor->id) || owner_player != nullptr;
+        // counts as that player. Gold keeps the lookup at penalty time (only the experience share uses the snapshot of die()).
+        const bool by_player = (actor->killer.kind == 0 && actor->killer.id != actor->id) || (actor->killer.kind == 1 && fight.pet_owner(actor->killer.id) != nullptr);
         const std::int64_t dropped = by_player ? lost : purse - lost;
         if (dropped > 0 && !fight.remote_monsters) {          // a joined game: the host drops it (0x9c)
             const auto before = loot.ground.size();
@@ -486,7 +492,16 @@ auto World::take_corpse_items(std::size_t corpse_index, std::uint32_t now_ms) ->
         namespace body = d2d::d2s::body_location;
         auto& corpse = actor->corpses[corpse_index];
         const auto had = item_ids_now();
-        actor->character.stats.values[kExp] += corpse.exp;
+        // The corpse's experience, when not 0, comes back as an award (0x57fbb6: FUN_0057eab0 -> FUN_0057e510):
+        // lastexp, the cap and the level-up as a kill's (rules::gain_exp, Fight::gain_exp's effects).
+        if (corpse.exp != 0) {
+            const auto before = actor->character.stats;
+            const auto save_class = std::size_t(std::clamp(actor->character.character_class, 0, 6));
+            if (d2d::rules::gain_exp(actor->character.stats, corpse.exp, game_data->exp_next, game_data->class_gains[save_class], game_data->max_level)) {
+                fight.levelled_up(before, now_ms);
+                cues.cue(d2d::rules::sound_ids::kCursorLevelUp, now_ms, actor->player.x, actor->player.y);
+            }
+        }
         corpse.exp = 0;
         const auto& layout = game_data->inv_layout[std::size_t(actor->character.header.cls % 7)];
         const auto worn_in = [&](int slot) {
@@ -721,6 +736,26 @@ auto World::hide_paired_red_portals() -> void {
         if (level->npcs[index].root == "objects" && level->npcs[index].object_id == d2d::rules::object_ids::kPermanentPortal) npc_states[index].hidden = true;
 }
 
+// Who may (0x58488f..0x58493d): while anyone is hostile with the actor (FUN_00535b10, FUN_00535af0) only their own town
+// portal; none for 5 seconds after they declared hostility; another's town portal only in its owner's party, or in any
+// once the owner has left the game. The last two say it's impossible (event 0x13), the first nothing.
+// ponytail: the far level's quest (Levels.txt Quest / QuestEx, bit 0) isn't asked of another's portal.
+auto World::portal_lets_in(std::size_t end, std::uint32_t now_ms) -> bool {
+        const std::size_t pair = end & ~std::size_t(1);
+        const bool own = pair == actor->portal_pair, town_portal = portal_object(end) == 59;
+        const Player& asker = *actor;
+        bool hostilities = false, stranger = false;
+        each_in_game([&](Player& other, int) {
+            if (other.id == asker.id) return;
+            if (asker.relations.get(asker.id, other.id, d2d::rules::kRelationHostile) != 0) hostilities = true;
+            if (town_portal && other.portal_pair == pair && !same_party(asker, other)) stranger = true;
+        });
+        if (hostilities && !own) return false;
+        const bool declared = asker.hostile_at && now_ms < *asker.hostile_at + 5000u;
+        if (declared || (!own && stranger)) { fight.impossible(now_ms); return false; }
+        return true;
+    }
+
 // Walking into one: out by the other (OperateFn 15, FUN_00584870).
 auto World::use_portal(std::uint32_t now_ms) -> void {
         if (actor->take_portal < 0 || !portal[std::size_t(actor->take_portal)].level) return;
@@ -730,6 +765,7 @@ auto World::use_portal(std::uint32_t now_ms) -> void {
             return;
         }
         if (host_warps) { actor->take_portal = -1; return; }   // joined: the host's portal moves us (it may refuse: a quest's level), its reassign brings us
+        if (!portal_lets_in(std::size_t(actor->take_portal), now_ms)) { actor->take_portal = -1; return; }
         cues.cue_on(unit_key(kSoundOnPlayer, actor->id), "player_townportal_enter", now_ms, actor->player.x, actor->player.y);
         if (actor->take_portal == 2) {                       // to Tristram, by its own portal back (object 60)
             actor->take_portal = -1;

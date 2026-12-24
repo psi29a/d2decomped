@@ -367,3 +367,13 @@ Screen shake uses its own unplaced quake loop and instance-volume envelope;
 see [unit-sounds.md](unit-sounds.md#screen-shake-and-quest-control-missiles).
 Andariel death and Diablo arrival start it; Diablo also plays its arrival
 taunt. Other shake triggers and the control missiles' visuals remain open.
+
+## Plumbing d2d does its own way
+
+Nothing to port: `replaced.tsv` has a row for each.
+
+| Functions | What | In d2d |
+|---|---|---|
+| `FUN_00481820` | the sound tick counter 0x7bc9bc read | counts sound ticks from the frame's time (kTickMs) |
+| `FUN_004b93f0`, `FUN_004b94e0`, `FUN_004b9b20`, `FUN_004b9b50`, `FUN_004b9ca0`, `FUN_004b9d00`, `FUN_004b9d20` | sound slot pool: alloc / free / handle look-ups of 0x59-byte records and their chain 0x7c5458 | streams and mixes through OpenAL channels (apps/d2d/audio/audio.hpp) |
+| `FUN_004b9590`, `FUN_004b9610`, `FUN_004b9be0`, `FUN_004b9c60`, `FUN_004b9d50` | walk of the playing list 0x7c5458 for one handle / row / unit | its channels hold their own state (Audio::Channel) |

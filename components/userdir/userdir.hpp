@@ -21,6 +21,8 @@
 #include <cstdlib>
 #include <filesystem>
 #include <fstream>
+#include <ios>
+#include <random>
 #include <string>
 #include <string_view>
 #include <system_error>
@@ -143,10 +145,23 @@ inline bool save_cfg(const fs::path& file, const std::vector<std::pair<std::stri
         if (!written[i] && !values[i].second.empty()) out.push_back(values[i].first + " = " + values[i].second);
     std::error_code error;
     fs::create_directories(file.parent_path(), error);
-    std::ofstream output(file, std::ios::trunc);
+    // Written beside it and moved over it, so a write cut short leaves the old one whole; a link stays one.
+    const auto linked = fs::is_symlink(file, error) ? fs::weakly_canonical(file, error) : file;
+    const auto& target = linked.empty() ? file : linked;
+    const auto was = fs::status(target, error);
+    if (fs::exists(was) && !std::ofstream(target, std::ios::app)) return false;   // read-only, as it was before
+    auto staged = target;
+    staged += "." + std::to_string(std::random_device{}()) + ".tmp";              // the launcher and the game may both be saving
+    std::ofstream output(staged, std::ios::trunc);
+    if (fs::exists(was)) fs::permissions(staged, was.permissions(), error);       // before anything's in it to read
     for (const auto& line : out) output << line << '\n';
     output.close();   // a failed flush shows up here, not in the destructor
-    return bool(output);
+    if (!output) { fs::remove(staged, error); return false; }
+    fs::rename(staged, target, error);
+    if (!error) return true;
+    std::error_code ignored;
+    fs::remove(staged, ignored);
+    return false;
 }
 
 }  // namespace d2d::userdir

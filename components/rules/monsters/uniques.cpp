@@ -214,7 +214,7 @@ BossStats boss_stats(const UMods& umods, const MonType& type, Boss kind, const s
         stats.dmg_pct += bonus / damage_divisor;
         stats.tohit_pct += bonus;
     }
-    auto resist = [&](int id) {                                          // FUN_005a1370
+    auto resist = [&](int id) {                                          // FUN_005a1370; 0x4acdb0: the client's
         if (kind == Boss::minion) return;                                // its flag 0: a minion takes no resist, no stone skin
         auto& resist_add = stats.res_add;
         auto base = [&](int index) { return type.diff[std::size_t(difficulty_index)].res[std::size_t(index)] + resist_add[std::size_t(index)]; };
@@ -362,6 +362,11 @@ BossAura boss_aura(int mlvl, int name_seed, int super) {
     return { row.skill, std::clamp((row.add + mlvl) * row.mul / row.div, 1, 99) };
 }
 
-
+std::array<std::pair<int, int>, 2> multishot_aims(int x, int y, int target_x, int target_y, int missile_row) {
+    const bool straight = missile_row >= 63 && missile_row <= 66;
+    const auto sign = [&](int value) { return straight ? 0 : (value > 0) - (value < 0); };
+    const int step_x = sign(x - target_x), step_y = sign(y - target_y);
+    return { { { target_x - step_y, target_y + step_x }, { target_x + step_y, target_y - step_x } } };
+}
 
 }

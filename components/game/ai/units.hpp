@@ -82,6 +82,8 @@ struct UnitState {
     std::uint32_t wait_until = 0;     // ms; idle until then
     bool filed = false;               // a town NPC's first think is filed (npc_patrol: 2 frames after it's met)
     std::uint32_t mode_ms = 0;        // when the current mode (walk/idle) started
+    d2d::rules::Toss jump;            // a leap's arc while it's in the air (frames 0: it isn't), and the frames it has been
+    int jump_step = 0;
     int rate_pct = 0;                 // a merc's attack or cast: how much faster than its AnimData it plays, %
     std::uint32_t stuck_since = 0;    // ms the merc last got blocked, 0 = moving
     float goal_x = 0, goal_y = 0;     // where the route was planned to
@@ -282,6 +284,7 @@ struct Monster {
     // the player (Hero::id) it rises for; -1 none.
     int reanimate_row = -1, reanimate_for = -1;
     std::uint32_t corpse_hide_at = 0;         // a used corpse drawn till then (a recycler delay's explosion: client do 51); 0 at once
+    bool undrawn = false;                     // not drawn, used or not (+0xc8 bit 0x40000): Mephisto's body after client hit 34
     // Unit flags a skill's young carry (+0xc4): 0x4000000 no experience for
     // its kill (FUN_005a4ef0 skips FUN_0057e990), 0x20000 no drop
     // (FUN_005a6830 returns at once).
@@ -307,6 +310,8 @@ struct Monster {
     std::uint8_t looks = 0;                      // its thinks' states: 0x5a "blue" (bit 1), 0x5b "red" (bit 2)
     d2d::rules::OneShots one_shots;              // its one-shot overlays: its thinks' (FUN_00621e40), its casts'
     std::uint32_t aura_next = 0;
+    int given_to_hit = 0;                      // a revived pet's from a state on it (Enchant): item_tohit_percent, and the fire its blows add
+    std::pair<int, int> given_fire{};
     int aura_dmg = 0, aura_th = 0, aura_rate = 0;   // a boss's aura over it: damagepercent, item_tohit_percent, attackrate (Fanaticism)
     // Skills' states on it (their auratargetstate): one curse state at a time
     // (Amplify Damage .. Lower Resist, Confuse, Attract, Battle Cry, Taunt,
@@ -730,6 +735,11 @@ struct Missile {
     // row's own is replaced (-1: its row's or skill's), the last frame a
     // spawner or burner ran.
     int target = -1, hops = 0, ed_pct = 0, ar_pct = 0, fixed = -1, frame = -1;
+    // A guided one with no unit named (its +0x28): on its way to the point, passing every unit by, then with its second
+    // life, after the unit it found there or on past it.
+    enum class Guide : std::uint8_t { kNone, kToPoint, kFound, kOnward };
+    Guide guide = Guide::kNone;
+    int hunted = -1;                          // the hostile player a guided one was sent at (Fight::Hero::id), as `target`
     int influence = 0;                        // Blessed Hammer's: the caster's Concentration share of its damage, % (FUN_006461d0)
     int target_id = -1;                       // its target's Foe::id: the foes are rebuilt each frame, pets come and go
     int anim_rate = 0;                        // its animation in 256ths of a frame a tick (unit +0x4c, FUN_00621780), 0 its row's AnimSpeed
@@ -748,6 +758,7 @@ struct Missile {
     int subtile_x = 0, subtile_y = 0;         // a Bone Wall maker's (do 13) subtile as it last laid or started; `hops` its pieces left, `target_id` the first piece
     std::array<int, 2> clt_count{};           // client do 26's frames to its next CltSubMissile1 / 2 (missile data +0x28 / +0x2c); a rock's [0], its hit 33's count
     int way_x = 0, way_y = 0;                 // client do 27's way in subtiles (data +0x28 / +0x2c): its target is its spot plus it
+    std::uint32_t way_seed = 0;               // do 35's (data +0x28; its way is +0x2c / +0x2e)
     int pierce = 0;                           // the player's: pierce charges left (stat 0x148: FUN_0059f940 sets, FUN_005ada80 spends)
     int last_hit = -1;                        // the monster it last struck (missile data +0x1c, FUN_0064a400), -1 none
     bool flight_over = false;                 // its flight ended (missile_fly false): its hit with no unit goes off

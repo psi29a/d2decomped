@@ -510,7 +510,7 @@ The shrine effect table at 0x6e1850 has 12-byte entries {fn, stat, state},
 indexed by Shrines.txt Code, run from `FUN_00583c70`.
 
 - 17 portal: `FUN_00582a30` opens a town portal (`FUN_0056d130`, object 0x3b) from the nearest free spot to the player + 5 subtiles on each axis (collision 0x1c09, size 3). Built (server.hpp `open_portal_at`).
-- 19 storm: `FUN_00582da0`. Every player and monster found by the unit search over Arg1 (2000) loses Arg0 % (50) of its current life. Then 16 missile 62 (fireball) shots at level clvl / 5 (1..8):
+- 19 storm: `FUN_00582da0`. Every player and monster found by the unit search over Arg1 (2000) loses Arg0 % (50) of its current life's whole points (stat 6 >> 8, 0x582ea2..0x582ed1), its fraction of a point kept: a monster's and the merc's too (`storm_life`, `tools/emu/storm_shrine.py`). Then 16 missile 62 (fireball) shots at level clvl / 5 (1..8):
   - x offset ±5k subtiles for k = 1..4 (+ when k is odd);
   - y offset 5, −10, 15, −20.
 - 21 exploding / 22 poison: `FUN_005830e0` / `FUN_00583410`.
@@ -1109,3 +1109,11 @@ does; `tools/emu/<name>.py` is the oracle.
 | 10 | `FUN_004bdb00` | `clientfn_rearm_3s` | the same body as ClientFn 7 with `time + 0xbb8` and `[0x9c4, 0x1d4c)` | `clientfn_rearm_3s.py` |
 | 13 | `FUN_004bdc10` | `clientfn_release_object` | five gates (a busy state, a null client player, the two `0x4b32d0(0x27, 0/4)` handles, and a `0x6416d0` distance of 0x19 or more), then the player's `+0x2c` freed, `0x481030(0x13, player, 2, handle, 0)` and the pair with 2 | `clientfn_release_object.py` |
 | 16 | `FUN_004bde00` | `clientfn_compare_advance` | in state 1 only, `+0x44` equal to the record's `+0x12a` shifted into the high byte moves the object to state 2, clears `+0x44` and calls the pair (0, then the mode call) | `clientfn_compare_advance.py` |
+
+## Plumbing d2d does its own way
+
+Nothing to port: `replaced.tsv` has a row for each.
+
+| Functions | What | In d2d |
+|---|---|---|
+| `FUN_004bd650` | object command 3 / 0x15 -> the shrine row's function and sound from 0x6da8c0 | calls the effect where the object is operated (World::operate): no {fnA, fnB, overlay, overlay, sound} table |

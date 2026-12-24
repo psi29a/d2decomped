@@ -4,6 +4,7 @@
 
 #include "common.hpp"
 #include "input/keyconfig.hpp"
+#include "screen.hpp"
 
 #include <blend.hpp>
 #include <cof.hpp>
@@ -44,6 +45,8 @@ struct Scene : GameData {
     // load_scene builds one in place from the tables (emplace): a constructor,
     // as Coverity's front end can't parse aggregate init through construct_at.
     explicit Scene(GameData&& tables) : GameData(std::move(tables)) {}
+    // The panels' places on the in-game screen: inventory.txt's and belts.txt's rows for its resolution.
+    [[nodiscard]] const ScreenLayouts& layouts() const { return large_screen() ? static_cast<const ScreenLayouts&>(*this) : small_screen; }
     keys::Table default_keys = keys::defaults();
     d2d::palette::Palette pal;                // Sky — title/credits palette
     d2d::palette::Palette charselect_pal;     // fechar — char-select/create palette
@@ -159,6 +162,7 @@ struct Scene : GameData {
         return colour < 0 || colour >= 21 ? nullptr : colormaps[std::size_t(transform)].data() + colour * 256;
     }
     // pal through a colormap (null: pal itself): game.exe's map rows write map[src] (FUN_00607680, clipped FUN_006077c0).
+    // 0x607e20, 0x607f60: as FUN_00607680, whole and clipped.
     [[nodiscard]] static d2d::palette::Palette mapped(const d2d::palette::Palette& base, const std::uint8_t* map) {
         if (!map) return base;
         std::array<d2d::palette::Rgba, 256> entries;
@@ -205,6 +209,7 @@ struct Scene : GameData {
     d2d::dc6::Sprite quest_done;                        // ui\menu\questdone: a finished quest's plate while held, by its icon
     std::array<d2d::dc6::Sprite, 27> quest_icons;
     d2d::dc6::Sprite ctrl_panel, globes, globe_glass; // 800ctrlpnl7 / hlthmana / overlap
+    d2d::dc6::Sprite ctrl_panel_small;                 // Panel\CtrlPnl7: the bar at 640x480 (FUN_004983d0, 0x4983fe)
     d2d::dc6::Sprite run_button;                        // PANEL\runbutton (DAT_007bef0c)
     int                   bg_tiles_across{4};
 
@@ -235,6 +240,7 @@ struct Scene : GameData {
     d2d::dc6::Sprite pentspin, opt_bar, opt_bar_c, opt_skull, menu_button, minipanel, minipanel_wide, minipanel_btn;
     d2d::dc6::Sprite boxpieces, textslid;   // UI\menu\boxpieces (a menu box's frame, FUN_00452e50), textslid (a scroll bar)
     d2d::dc6::Sprite help_border, help_white_bullet, help_yellow_bullet;   // the Help screen: UI\Menu\800helpborder, helpwhitebullet, helpyellowbullet
+    d2d::dc6::Sprite help_border_small;                                    // UI\Menu\helpborder, its border at 640x480 (FUN_00494320)
     d2d::dc6::Sprite scroll, scroll_symbols, scroll_glow;   // the Scroll of Inifuss read: UI\MENU\scroin, scroin2 (the stones' symbols), scroin3 (their glow)
     // The Hireling screen (FUN_004868b0): PANEL\NPCInv, the empty slots' inv_armor, inv_helm_glove, inv_weapons.
     d2d::dc6::Sprite npc_inv, inv_armor, inv_helm_glove, inv_weapons;

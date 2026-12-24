@@ -223,3 +223,11 @@ belt potion sends it too, where game.exe sends 0x26 with the item's id.
 The field layouts of the gameplay packets (both directions), what the
 client works out for itself, and how they map onto d2d's View:
 net-packets.md.
+
+## Plumbing d2d does its own way
+
+Nothing to port: `replaced.tsv` has a row for each.
+
+| Functions | What | In d2d |
+|---|---|---|
+| `FUN_00478590`, `FUN_004785d0` | a 5-byte or 1-byte packet queued | sends each C->S packet through NetGame::send |

@@ -372,7 +372,8 @@ while n < 5:
 
 ### Tristram portal
 
-- CairnStones server functions FUN_005abe50 / FUN_005af240 call **FUN_005a9930**(level = missile record +0x44).
+- CairnStones server functions FUN_005abe50 / FUN_005af240 call **FUN_005a9930**(level = missile record +0x44): do 17
+  (`FUN_005af240`) once, at Param1 + Param5 (140) frames left of its 300, if data +0x28 is 0.
 - FUN_005a9930 calls `FUN_0056d130(room, x, y, level, 0, 0x3c, 1)`: object 60, permanent red portal. Then FUN_0061aed0(room, 1).
 - The level should be 38 (0x26) from the missiles.bin param. This is inferred: the extracted Missiles.txt lacks the func columns.
 
@@ -593,6 +594,7 @@ Mapping by state: 1 -> blk 0, 2 -> blk 1, 3 -> blk 2, 4 -> blk 3 (with scroll) o
   3. Set the killer's bit 10. LAB_00593e30 sets bit 10 for every player in level 0x27. FUN_00545990 is a no-op.
   4. unit+0xb8 = 'vps ', then FUN_00559a30(game, unit, 0, ...) x8.
   5. With no killer guid, it skips straight to the level-0x27 iteration.
+  d2d: `World::cow_king_died`, `CainQuest::cow_king_slain`.
 - **Cow portal, FUN_00594140** (no static xrefs; cube recipe):
   - fails if game flag (4, 11) or bit 10 is set;
   - requires Diablo/Baal done and the player in level 1;

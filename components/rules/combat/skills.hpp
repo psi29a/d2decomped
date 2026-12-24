@@ -79,7 +79,8 @@ enum class ServerStartFunction : int {
     kLightningStrike = 10,
     kCheckMana = 11,               // FUN_005c8fa0: Inferno, Arctic Blast
     kThunderStorm = 13,
-    kRaiseSkeleton = 15,           // LAB_005c3070: a corpse rules::raise_takes passes
+    kHydra = 14,                   // FUN_005c9220: the point in a near room that isn't a town's
+    kRaiseSkeleton = 15,          // LAB_005c3070: a corpse rules::raise_takes passes
     kPoisonDagger = 16,            // FUN_005c30a0
     kCorpseBlast = 17,             // LAB_005c31c0: Corpse / Poison Explosion, a corpse rules::blast_takes passes
     kRevive = 21,                  // LAB_005c3350: a corpse rules::revive_takes passes
@@ -123,6 +124,7 @@ enum class ServerDoFunction : int {
     kAttack = 1,                   // FUN_0056f070: the plain attack
     kResolveHit = 2,               // FUN_0056f1f0: the skill's states, then the record its start built
     kThrow = 3,                    // FUN_0056f460: the throwable in hand flies as its missile
+    kUnsummon = 4,                 // 0x56cc20: the pet its start (0x56cba0) took goes
     kStateAroundCaster = 6,        // FUN_005db1c0: Inner Sight, Slow Missiles
     kJab = 7,                      // FUN_005db2d0
     kMissileFan = 8,               // FUN_005db410: Multiple Shot, Teeth, Shock Wave
@@ -302,6 +304,7 @@ struct Skill {
     bool progressive = false;              // flags +4 bit 2: a charge-up
     Calc delay;                            // +0x190: frames before it may be used again
     bool leftskill = false, passive = false, aura = false, use_attack_rate = false, in_town = false;
+    bool lob = false;                      // lob: its missile lands where it's aimed, in an arc (+4 bit 2)
     bool decquant = false;                 // decquant: a shot spends one ammo (FUN_0056f7f0 -> FUN_0056c3f0)
     bool noammo = false;                   // noammo (flags bit 16, the field table built at 0x616969): a bow needs no quiver (FUN_00643d90)
     bool attack_no_mana = false;
@@ -317,7 +320,7 @@ struct Skill {
     int tohit = 0, levtohit = 0;
     Calc tohit_calc;
     std::array<Calc, 4> calc;              // calc1..4
-    std::array<int, 8> par{};              // Param1..8
+    std::array<int, 8> par{};              // Param1..8 (0x4c9460 reads the first)
     int hitshift = 8, srcdam = 128;
     int hit_class = 0;                     // HitClass (+0x134): OR-ed into the hit's (its element's impact layer)
     // Its sounds (Sounds.txt rows, 0 none; docs/research/re/unit-sounds.md): stsound (+0xfc),
@@ -344,6 +347,7 @@ struct Skill {
     int sumumod = 0;                       // +0xe4: the MonUMod its summon gets (FUN_005c4470)
     bool target_ally = false;             // TargetAlly (flag bit 0x1a, record +7 & 4): FUN_00554d20
     bool target_corpse = false;            // TargetCorpse: raised from a corpse
+    bool use_mana_on_do = false;          // usemanaondo (+8 bit 5): paid by the do, a start function or not
     bool target_pet = false;               // TargetPet (flag bit 0x19, record +7 & 2): FUN_005542c0
     int select_proc = 0;                   // SelectProc (record +0x15): the cursor's corpse test, FUN_004642b0
     bool targetable_only = false;          // TargetableOnly (flag bit 0x14, record +6 & 0x10)
@@ -632,6 +636,7 @@ int start_attack_rate(const SkillTables& skill_tables, const Skill& skill, const
 // armblue 0x13 / armred 0x19, rfblue 0x14 / rfred 0x1a, rcblue 0x15 /
 // rcred 0x1b, rlblue 0x16 / rlred 0x1c, rpblue 0x17 / rpred 0x1d, damblue
 // 7 / damred 8, attblue 9 / attred 0xa.
+// 0x4a7300.
 enum PanelColour : std::uint8_t {
     kPanelDefense = 1, kPanelFire = 2, kPanelCold = 4, kPanelLightning = 8, kPanelPoison = 16, kPanelAttack = 32, kPanelDamage = 64,
 };

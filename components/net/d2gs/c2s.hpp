@@ -359,6 +359,12 @@ inline auto npc_action(std::uint32_t action, std::uint32_t id, std::uint32_t ext
     put_u8(out, 0x38); put_u32(out, action); put_u32(out, id); put_u32(out, extra);
     return out;
 }
+// 0x58: a finished quest's animation has played in the log (3 bytes: the quest; the host's FUN_0054c9c0 saves its bit 12).
+inline auto quest_watched(std::uint16_t quest) -> Bytes {
+    Bytes out;
+    put_u8(out, 0x58); put_u16(out, quest);
+    return out;
+}
 // 0x3d: the door `id` under the cursor (FUN_00466de0 -> FUN_00478680, 5
 // bytes), at most each 500 ms; the host (54bf10 -> FUN_005845d0), within 10
 // subtiles, switches it between ON and S3 by its doorway.

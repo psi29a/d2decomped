@@ -121,6 +121,7 @@ void RoofPops::moved(const Level& level, int room, int x, int y, std::span<const
 // The draws' flags 0x408 from a pop: a kPopShown tile hidden (flag 8) until shown, and again once its timer passes
 // (not a roof: FUN_004dea70 never reads that timer); any other popped one at alpha 0 (0x400), but a lower wall
 // (16..19), whose draw keeps its alpha.
+// 0x4def80
 bool RoofPops::hidden(const Level& level, std::uint32_t cell, std::size_t index, const Level::Pick& pick, std::uint32_t now) const {
     const auto kept = levels_.find(&level);
     const Tile* tile = nullptr;

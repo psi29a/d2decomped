@@ -150,6 +150,7 @@ auto NetGame::trade_accept() -> void {
     trade.state = 7;
 }
 
+// 0x4787b0
 auto NetGame::say(std::string_view message, std::string_view target) -> void { send({ d2d::net::d2gs::c2s::chat(message, target, language) }); }
 auto NetGame::phrase(std::uint16_t which) -> void { send({ d2d::net::d2gs::c2s::phrase(which) }); }
 auto NetGame::merc_item(std::uint16_t slot) -> void {
@@ -157,7 +158,7 @@ auto NetGame::merc_item(std::uint16_t slot) -> void {
     send({ d2d::net::d2gs::c2s::merc_item(slot) });
 }
 
-auto NetGame::party_button(std::uint32_t player) -> void {
+auto NetGame::party_button(std::uint32_t player) -> void {   // 0x49bad0
     auto* record = roster.find(player);
     const auto unit = units.find(key(0, player));
     const int state = record ? record->relation : unit != units.end() ? unit->second.relation : 0;   // FUN_00479eb0: the record's +0x30
@@ -185,10 +186,10 @@ auto NetGame::leave_party() -> void {
 
 auto NetGame::regroup_roster() -> void { roster.regroup(self_id, d2d::net::d2gs::s2c::roster_by_sort_key(game_flags)); }
 
-auto NetGame::relation(std::uint32_t player, int flag) -> void {
+auto NetGame::relation(std::uint32_t player, int flag) -> void {   // 0x479da0, 0x479de0
     auto* record = roster.find(player);
     const auto unit = units.find(key(0, player));
-    const int flags = (record ? record->flags : unit != units.end() ? unit->second.flags : 0) ^ flag;   // FUN_00479d30
+    const int flags = (record ? record->flags : unit != units.end() ? unit->second.flags : 0) ^ flag;   // FUN_00479d30; 0x4dc3e0
     if (record) record->flags = flags;
     if (unit != units.end()) unit->second.flags = flags;
     send({ d2d::net::d2gs::c2s::relation(std::uint8_t(flag), (flags & flag) != 0, player) });
@@ -346,7 +347,7 @@ auto NetGame::handle(const d2d::net::Bytes& packet) -> void {
             player.name = std::string(read_name(packet, 8, 16));
             player.level = read_u16(packet, 0x18);
             player.party = read_u16(packet, 0x1a);
-            auto& record = roster.join(id);                                       // a new record zeroed at the head; a known one where it is
+            auto& record = roster.join(id);                                       // a new record zeroed at the head; a known one where it is; 0x4793c0
             record.cls = player.cls;
             record.name = player.name;
             record.level = player.level;
@@ -368,7 +369,7 @@ auto NetGame::handle(const d2d::net::Bytes& packet) -> void {
             place(unit, read_u16(packet, 0x16), read_u16(packet, 0x18));
         }
         break;
-    case 0x15:   // reassign: type, id, x, y
+    case 0x15:   // reassign: type, id, x, y; 0x45d160
         if (size >= 10) {
             auto& unit = unit_at(packet[1], read_u32(packet, 2));
             place(unit, read_u16(packet, 6), read_u16(packet, 8));
@@ -395,7 +396,7 @@ auto NetGame::handle(const d2d::net::Bytes& packet) -> void {
         break;
     case 0x95:   // our life, mana, stamina and place: bits 8 id, 15, 15, 15, 16 x, 16 y
     case 0x96:   // ... walk verify: 8 id, 15 stamina, 16 x, 16 y
-    case 0x18: { // ... 8 id, 15, 15, 15, 7, 7, 16 x, 16 y
+    case 0x18: { // ... 8 id, 15, 15, 15, 7, 7, 16 x, 16 y; 0x45da90, 0x45dbe0
         const std::size_t skip = packet[0] == 0x96 ? 23 : packet[0] == 0x95 ? 53 : 67;
         if (size * 8 < skip + 32) break;
         auto bits_at = [&](std::size_t first, int count) {
@@ -439,7 +440,7 @@ auto NetGame::handle(const d2d::net::Bytes& packet) -> void {
         const std::uint32_t id = read_u32(packet, 4);
         auto parsed = d2d::d2s::parse_net_item(std::as_bytes(std::span(packet)).subspan(8), *item_tables);
         if (!parsed) { log.note("item " + std::to_string(id) + " (0x9c action " + std::to_string(action) + ") didn't parse"); break; }
-        if (action == 0 || action == 2 || action == 3) {
+        if (action == 0 || action == 2 || action == 3) {   // 0x4c25b0, 0x4c26f0, 0x4c2810: actions 0, 2, 3
             own_items.erase(id);
             ground[id] = GroundItem{ id, std::move(parsed->item), parsed->x, parsed->y, parsed->gold };
         } else if (action == 0xb) {
@@ -474,6 +475,7 @@ auto NetGame::handle(const d2d::net::Bytes& packet) -> void {
                     return held.location == fresh.location && held.panel == fresh.panel && held.column == fresh.column && held.row == fresh.row && held.slot == fresh.slot;
                 });
             }
+            // 0x4c2540, 0x4c2ad0, 0x4c3e00, 0x4c4130, 0x4c43e0: into the bags, the belt or the hand.
             own_items[id] = std::move(parsed->item);
         }
         break;
@@ -493,12 +495,13 @@ auto NetGame::handle(const d2d::net::Bytes& packet) -> void {
         // The weapon switch (0x17, FUN_004c3980) is the same: the item's
         // old self and its slot's go, it goes in. Slots 0xb / 0xc aren't
         // drawn; game.exe redoes the look only for 4 / 5.
+        // 0x4c3b00.
         auto& worn = unit_at(0, owner).worn;
         std::erase_if(worn, [&](const auto& entry) { return entry.first == id || entry.second.slot == parsed->item.slot; });
         if (parsed->item.location == d2d::d2s::item_location::kEquipped) worn[id] = std::move(parsed->item);
         break;
     }
-    case 0x42:   // our cursor's item is gone
+    case 0x42:   // our cursor's item is gone; 0x45e270, 0x4c2050
         item_traffic_ms = steady_ms();
         std::erase_if(own_items, [](const auto& entry) { return entry.second.location == d2d::d2s::item_location::kCursor; });
         break;
@@ -510,7 +513,7 @@ auto NetGame::handle(const d2d::net::Bytes& packet) -> void {
             else tome_counts.emplace_back(skill, packet[9]);
         }
         break;
-    case 0x19: if (size >= 2) stat_changes.push_back({ 14, packet[1], true }); break;   // gold +=
+    case 0x19: if (size >= 2) stat_changes.push_back({ 14, packet[1], true }); break;   // gold +=; 0x45d780
     case 0x1a: if (size >= 2) stat_changes.push_back({ 13, packet[1], true }); break;   // experience +=
     case 0x1b: if (size >= 3) stat_changes.push_back({ 13, read_u16(packet, 1), true }); break;
     case 0x1c: if (size >= 5) stat_changes.push_back({ 13, read_u32(packet, 1), false }); break;
@@ -523,7 +526,7 @@ auto NetGame::handle(const d2d::net::Bytes& packet) -> void {
             if (const auto known = units.find(key(2, read_u32(packet, 2))); known != units.end()) known->second.object_mode = int(read_u32(packet, 8));
         }
         break;
-    case 0x50:   // quest special: subtype 4 the Cairn Stones' order (FUN_004b9210 -> 0x7bf098, five u16 at +3)
+    case 0x50:   // quest special: subtype 4 the Cairn Stones' order (FUN_004b9210 -> 0x7bf098, five u16 at +3); 0x45e370
         if (size >= 13 && read_u16(packet, 1) == 4) {
             std::array<int, 5> order{};
             for (std::size_t stone = 0; stone < order.size(); ++stone) order[stone] = read_u16(packet, 3 + 2 * stone);
@@ -537,7 +540,7 @@ auto NetGame::handle(const d2d::net::Bytes& packet) -> void {
         if (size >= 2 && packet[1] == 1) cairn_opened = true;
         if (size >= 2 && packet[1] == 3) unique_events.push_back(3);   // the staff in the orifice (0x46b100)
         break;
-    case 0x5d: {   // quest log news: +1 quest record, +2 flags (2: a sound), +3 log state, +4 s16 (quests.md)
+    case 0x5d: {   // quest log news: +1 quest record, +2 flags (2: a sound), +3 log state, +4 s16 (quests.md); 0x45e540
         // No flags: the record's log state (its row is its word) and the Quest
         // Log button; flags 0x20: record 0x20's (Rescue on Mount Arreat) its
         // count alone (0x7bf2ac), any other's the state and the count (FUN_004a2cb0).
@@ -553,7 +556,7 @@ auto NetGame::handle(const d2d::net::Bytes& packet) -> void {
     case 0x61:   // a cinematic (FUN_0053d940 -> the client's FUN_00482ef0): +1 its index
         if (size >= 2) movie = packet[1];
         break;
-    case 0x53:   // the act's day (FUN_0061c240): +1 u32 phase, +5 u32 time, +9 u8 eclipse
+    case 0x53:   // the act's day (FUN_0061c240): +1 u32 phase, +5 u32 time, +9 u8 eclipse; 0x45e300
         if (size >= 10) sky = Sky{ int(read_u32(packet, 1)), int(read_u32(packet, 5)), packet[9] != 0 };
         break;
     case 0x52:   // player quest info: 41 log states by quest word (FUN_004a40d0 -> 0x7bf355)
@@ -568,7 +571,7 @@ auto NetGame::handle(const d2d::net::Bytes& packet) -> void {
             std::copy_n(packet.begin() + 7, 96, quest_words->begin());
         } else if (size >= 2 && packet[1] != 6) npc_talk_opened = true;   // FUN_004b6dd0 takes the "!" off every NPC (FUN_004b2390)
         break;
-    case 0x27:   // NPC info: +1 mode, +2 unit id (the answer to an 0x13 on an NPC)
+    case 0x27:   // NPC info: +1 mode, +2 unit id (the answer to an 0x13 on an NPC); 0x45e0a0
         if (size >= 6) npc_info = read_u32(packet, 2);
         if (const auto lines = d2d::net::d2gs::s2c::npc_lines(packet)) {   // mode 1: its quest lines (built by the host's records, FUN_00543790)
             NpcQuest npc_quest{ .id = lines->id };
@@ -576,7 +579,7 @@ auto NetGame::handle(const d2d::net::Bytes& packet) -> void {
             npc_quests.push_back(std::move(npc_quest));
         }
         break;
-    case 0x8a:   // NPC interaction: +1 type, +2 id (the host's NPC think, LAB_00544660: one of its quests has something for us)
+    case 0x8a:   // NPC interaction: +1 type, +2 id (the host's NPC think, LAB_00544660: one of its quests has something for us); 0x45ea40
         if (size >= 6 && packet[1] == 1) npc_alerts.push_back(read_u32(packet, 2));
         break;
     case 0x7a:   // pet list: +1 add (else removed), +2 PetType row, +3 u16 MonStats class, +5 owner, +9 id
@@ -606,6 +609,8 @@ auto NetGame::handle(const d2d::net::Bytes& packet) -> void {
             if (command->correction) place(unit, command->correction->first, command->correction->second);
             if (command->command == 8 && unit.mode != 8 && unit.mode != 9 && unit.cls == d2d::rules::monster_ids::kAndariel)
                 quest_quakes.push_back(d2d::rules::QuestQuake::andariel);
+            if (command->command == 8 && unit.mode != 8 && unit.mode != 9 && unit.cls == d2d::rules::monster_ids::kDuriel)
+                quest_quakes.push_back(d2d::rules::QuestQuake::duriel);   // the death hook's (0x4ad368), as Andariel's
             unit.mode = command->command;
             unit.mode_ms = steady_ms();
             unit.attack_pose = {};
@@ -737,7 +742,7 @@ auto NetGame::handle(const d2d::net::Bytes& packet) -> void {
         default: break;
         }
         break;
-    case 0x78:   // trade with: +1 char[16] name, +0x11 u32 id (FUN_004b9010)
+    case 0x78:   // trade with: +1 char[16] name, +0x11 u32 id (FUN_004b9010); 0x45e810
         if (size >= 0x15) { trade.with_name = std::string(read_name(packet, 1, 16)); trade.with = read_u32(packet, 0x11); }
         break;
     case 0x79:   // trade gold: +1 1 ours / 0 theirs, +2 u32 (FUN_004b90d0)
@@ -833,7 +838,7 @@ auto NetGame::handle(const d2d::net::Bytes& packet) -> void {
         if (size >= 8 && packet[1] == 0 && read_u32(packet, 2) != self_id && unsigned(read_u16(packet, 6) - 0x19) < 8)
             if (const auto speaker = units.find(key(0, read_u32(packet, 2))); speaker != units.end()) phrases.push_back({ speaker->second.cls, read_u16(packet, 6) - 0x19, read_u32(packet, 2) });
         break;
-    case 0x26:   // chat / overhead: +1 type (1 to all, 2 a whisper, 5 overhead), +10 name\0, the message\0
+    case 0x26:   // chat / overhead: +1 type (1 to all, 2 a whisper, 5 overhead), +10 name\0, the message\0; 0x45dfc0
         if (size >= 12 && packet[1] == 5) {                   // +3 unit type, +4 id (FUN_0049f410)
             const auto* text = reinterpret_cast<const char*>(packet.data());
             const std::size_t message_at = 10 + strnlen(text + 10, size - 10) + 1;
@@ -884,7 +889,7 @@ auto NetGame::handle(const d2d::net::Bytes& packet) -> void {
         else if (size >= 10)   // a pet's (FUN_00479010): its list node's life (+0x1c)
             if (const auto pet = std::ranges::find(pets, read_u32(packet, 4), &Pet::id); pet != pets.end()) pet->life = read_u16(packet, 2);
         break;
-    case 0x5a:   // an event message (FUN_0049eb10)
+    case 0x5a:   // an event message (FUN_0049eb10); 0x45e070
         if (size >= 40) {
             const auto* text = reinterpret_cast<const char*>(packet.data());
             events.push_back({ packet[1], packet[2], packet[7], read_u32(packet, 3), std::string(text + 8, strnlen(text + 8, 16)),

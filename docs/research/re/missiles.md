@@ -1736,22 +1736,43 @@ then the hit functions, in id order):
 
 | Function | id | What it lays |
 |---|---|---|
-| `FUN_004d34e0`, `FUN_004d56b0` through `FUN_004ce140` | do 4, 45 | on rand(CltParam1) 0 and its last frame, CltParam2 CltSubMissile1, each sent CltParam3 + rand(CltParam3) subtiles off each way |
+| `FUN_004d34e0`, `FUN_004d56b0` through `FUN_004ce140` | do 4, 45 | on rand(CltParam1) 0 (or no frames left, a Range of 0 only: `FUN_004d30c0` takes a missile off in the step its count reaches 0), CltParam2 CltSubMissile1, each sent CltParam3 + rand(CltParam3) subtiles off each way |
 | `FUN_004d4590` | do 18 | a bone spear's trail, a subtile at a time from age InitSteps |
 | `FUN_004d48b0`, `FUN_004cc910` | do 21 | Blood Raven's bolts: the next in 25 frames, 10 from age 125, 3 from 175, 15 from 300 |
 | `FUN_004d49f0` | do 22 | such a bolt's sparks, its way turned an eighth every CltParam1 frames |
 | `FUN_004d5200` | do 28 | four blasts round Mephisto's body |
-| `FUN_004d7400` | do 36 | Duriel's cave-in, by the frames left (`0x6db8cc`) |
+| `FUN_004d72c0` | do 35 | the Maggot Queen's gore, thrown, every fourth frame |
+| `FUN_004d7400` | do 36 | Duriel's cave-in, by the frames left (`0x6db8cc`); at 325 left (`0x4d741e`) a quake, strength 0x14, held 6000 ms (unit-sounds.md) |
+| `FUN_004d66e0` with `FUN_004d1300` | do 42 | Izual's mist, and his lightning thrown at a random pull |
 | `FUN_004cf250` through `FUN_004cef50` | hit 1 | a disc of fireexplosion2, each starting rand(RandStart) frames in |
 | `FUN_004cf300` | hit 3 | a fire potion's blast and one of its debris rows |
 | `FUN_004cf500` through `FUN_004cddb0` | hit 12 | Immolation Arrow's fires: a random look each, the skill's frames -12..12 |
 | `0x4cfc80` | hit 19 | one of the impacts from CltHitSubMissile1 to 2 by number |
+| `0x4ccca0` | hit 34 | nothing: its unit (`FUN_004639d0`, the dying Mephisto `FUN_0046b9a0` handed it at `+4`) gains `+0xc8` bit 0x40000, not drawn; mephistodonotdraw's, at its Range's end (70, AlwaysExplode). d2d: `Monster::undrawn` |
 | `0x4d0920` through `FUN_004cddb0` | hit 36 | a Hell Meteor's fires, three in four, 25 frames -12..12 |
+| `FUN_004d1ec0` | hit 39 | half the Maggot Queen's gore leaves one of the two rows after its own |
+| `0x4d1f50` through `FUN_004c7700` | hit 41 | Duriel's rock: three pieces thrown apart, and smoke |
+| `FUN_004d2760` | hit 48 | a catapult's cold ball: eight chunks thrown round it, each at a random pace |
+| `0x4d0db0`, `FUN_004d0e00` through `FUN_004d0b90` | hit 50, 52 | a catapult's meteor and Molten Boulder: rocks thrown out, and their fires |
 | `FUN_004d11d0` | hit 57 | a disc round Baal's spawn |
+
+### Thrown missiles
+
+`FUN_004cd540`'s flag 0x100 throws what it makes: `FUN_004da5b0` over its Range
+from the height it's handed, one step of `FUN_004da350` run at once, facing its
+target's act subtile x + y (mod 64). With flag 0x400 that Range is the frames
+to the target, as the server's (`FUN_0056ee90`), so it lands there.
+`FUN_004cdc30` asks for both, from 30 up when it's handed no height. d2d:
+`toss`, `land_at_aim` and `lob` (ai.cpp), at a throwing potion (cltdo 2 and 42:
+`FUN_004c60a0`, `FUN_004c7e10`), a skill with Skills.txt `lob`
+(`FUN_004c6680`), Shock Web and the catapult's spikes (`FUN_004c7700`),
+Volcano's rocks (do 50, height CltParam5), Mephisto's rocks (do 26, hit 33:
+height 0) and the slingers' potions (`FUN_004af2e0`, whose server copy flies
+straight). `tests/game/test_lobbed.cpp`.
 
 A row with AlwaysExplode goes off at its Range's end too (`FUN_004d2d70`), so
 Blizzard's shards break on the ground. `tools/emu/client_missiles.py` runs
-eleven of these in game.exe and prints every `FUN_004cd540` request and the
+the kinds its `KINDS` lists in game.exe and prints every `FUN_004cd540` request and the
 seed after; `tests/game/test_client_missiles.cpp` gives the same lines.
 
 Several client functions send what the server's do or hit function sends too,
@@ -1794,20 +1815,20 @@ Recheck:
 | `FUN_004d0380` | Creates the row's primary missile at the owner's position; quantity comes from the row or skill calc, with a floor of 5 when the row quantity is zero. It copies the owner's animation and palette to the created unit. |
 | `FUN_004d06f0` | Creates the row's primary missile and optional `FUN_004cef50` group, then calls `FUN_00470390` with event code 2 once or twice depending on its input flag and row short `+0x36`. d2d: `client_missile_hit` 32 (client_missiles.cpp). |
 | `FUN_004d07e0` | Client hit 33 (mephistoflyingrocksbig, table `0x72a508`): its data `+0x28` (`FUN_0064a730`, the rand(5) do 26 gave it) CltHitSubMissile1s (word `+0x2c`), flags `0x102`, each drawing on its seed (`+0x20`) rand(5) + 1 for record `+0x30`, then x and y rand(2n + 1) − n (both 0: x rand(n) + 1), n = max(cHitPar1 `+0x6c`, 3). d2d: `missiles_update`'s `rock_shards`, `test_mephisto_death`. |
-| `FUN_004d0a80` | Computes a skill-scaled quantity from row fields / skill calc, calls `FUN_004c7700` with that quantity and its quarter, then optionally creates the row's secondary missile at a seeded offset. |
-| `FUN_004d0b90` | Generates a random set of candidate positions within a square around the missile, rejects positions whose collision query is at most 3, creates a type-`0x524` record at accepted points, and then creates children from a fixed 18-offset array when the second count is nonnegative. |
-| `FUN_004d0e00` | Optionally requires a target of unit type 1 and a successful helper check. If row short `+0x2c` is enabled, creates a missile toward the current owner/skill point; then delegates its row quantities and missile ids to `004d0b90`. |
-| `FUN_004d0eb0` | Builds a type-`0x21` record from row missile id, owner, current path location and target, plus path velocity/target values. After construction it writes the target and throw parameters to the new missile motion. |
+| `FUN_004d0a80` | Computes a skill-scaled quantity from row fields / skill calc, calls `FUN_004c7700` with that quantity and its quarter, then optionally creates the row's secondary missile at a seeded offset. d2d: `client_missile_hit` 47, the spikes thrown where the server's hit 40 sends them. |
+| `FUN_004d0b90` | Generates a random set of candidate positions within a square around the missile, rejects positions whose collision query is at most 3, creates a type-`0x524` record at accepted points, and then creates children from a fixed 18-offset array when the second count is nonnegative. The distance has to be over 3; the first row flies at the second argument a frame, thrown from height 0 (`FUN_004cd540` flags 0x524), and the last stands on the eighteen spots `0x6db540` / `0x6db588`. d2d: `rock_burst`. |
+| `FUN_004d0e00` | Optionally requires a target of unit type 1 and a successful helper check. If row short `+0x2c` is enabled, creates a missile toward the current owner/skill point; then delegates its row quantities and missile ids to `004d0b90`. The target must be a large monster (MonStats2 flag 11). d2d: `client_missile_hit` 52. |
+| `FUN_004d0eb0` | Builds a type-`0x21` record from row missile id, owner, current path location and target, plus path velocity/target values. After construction it writes the target and throw parameters to the new missile motion. cHitPar1 bounces at cHitPar2 % each, up over cHitPar3 frames. d2d: `Fight::burst`'s hit 48. |
 | `FUN_004d1040` | If the owner exists, creates one record for each enabled row short at `+0x2c`, `+0x2e`, and `+0x30`, using the row id and current owner/skill. d2d: `client_missile_hit` 55, less a sub the server's hit lays there too. |
 | `FUN_004d1110` | Creates the primary row missile at the current unit's position and copies the owner's animation state to it. d2d: `client_missile_hit` 56. |
 | `FUN_004d1240` | Creates the primary row missile and, when the secondary row field is enabled, creates a second missile and sets its vertical position from row `+0x6c`. |
-| `FUN_004d1300` | Uses two seed draws to choose signed x/y offsets within `[-param_1, param_1-1]`, then creates a type-`0x21` missile record at that point with the supplied missile id. |
+| `FUN_004d1300` | Uses two seed draws to choose signed x/y offsets within `[-param_1, param_1-1]`, then creates a type-`0x21` missile record at that point with the supplied missile id. d2d: `izual_storm`. |
 | `FUN_004d14a0` | Returns 0 for nonzero second argument. Otherwise queries `FUN_0064a3e0`, selects a local marker (`0x158` or `0x159` for two switch cases; default `-1`), obtains path target coordinates for path types 2 and 4–5 or current path coordinates otherwise, then calls `FUN_004639d0` and `FUN_004cdb40` with those coordinates, owner and skill. For a created missile it copies the source animation and sets flag `0x80`. The switch's semantic meaning is not established here. The rows are 0x158 for an icebreaksmall (0x110) and 0x159 for 0x111, 0x112 and 0x1a1 (byte table `0x4d15a0`). d2d: `client_missile_hit` 31. |
 | `FUN_004d16c0` | Finds a related client unit, computes the source-to-related-unit x/y delta, creates a missile from the source position, and sets the new missile's initial position, velocity, acceleration and two stored deltas. |
 | `FUN_004d1890` | Creates a type-`0x8005` missile with id `0x178` and a row-derived height; on success stores a row quantity and a seeded integer from 10 through 44 on the new missile (LCG result modulo 35, then +10). |
 | `FUN_004d19d0` | Runs fourteen creation attempts (`local_c` 0 through `0x34` by four) for type-`0x8102` records, assigns the passed missile id and stores a new seeded value (10–44, LCG result modulo 35 then +10) on each successful child. |
 | `FUN_004d1d70` | Only runs for mode 0 and when a related unit is found; creates type-`0xa021` using source and related-unit path coordinates, their missile id, skill and frame data, then stores the related unit's field `+0xc` on the child. |
-| `FUN_004d1ec0` | Advances the source seed and creates a child explosion only when the low seed bit is clear; copies animation and palette and sets child animation mode 0. |
+| `FUN_004d1ec0` | Advances the source seed and creates a child explosion only when the low seed bit is clear; copies animation and palette and sets child animation mode 0. The child is its own row's id + 1, + 1 more on the next seed bit. d2d: `client_missile_hit` 39. |
 
 ### Timed effects and trajectory callbacks
 
@@ -1856,7 +1877,7 @@ Recheck:
 | `FUN_004d56b0` | Calls `FUN_004ce140` with row values at `+0x5c/+0x60` and missile id `+0x1e`, then performs the standard step. |
 | `FUN_004d5710` | Requires a live missile and path; during the first two frames stores the difference between the path target and current path coordinates in missile data. When path flag 8 is set it emits two type-`0xb` records with opposite signed x/y offsets, then advances the ordinary missile step. |
 | `FUN_004d5880` | When row short `+0x1e` is nonzero and path flag 8 is set, creates a type-9 record at the current position, passing the row missile id and row `+0x58` value. |
-| `FUN_004d5950` | Copies motion target-x into missile data when the row's `+0x34` is positive; if current data differs, triggers sound `FUN_004b9a00`, then routes through `004d3630`. |
+| `FUN_004d5950` | Copies motion target-x into missile data when the row's `+0x34` is positive; if current data differs, triggers sound `FUN_004b9a00`, then routes through `004d3630`. The target-x is the bounces left (`FUN_004da320`), so it sounds on each bounce. d2d: `Fight::update`'s ProgSound, `fire_look`. |
 | `FUN_004d59e0` | At a skill-scaled interval, chooses a seeded collision-valid point near the owner, creates the row's primary missile there, and calls `d2d_unit_set_dead_flag` if creation succeeds; optionally creates a second row missile. The decompiler does not expose which object that no-argument helper mutates. |
 | `FUN_004d5ba0` | Calls `FUN_004ced20` on row-period intervals and then performs the ordinary missile step. d2d: `Fight::missile_tick` (do 26). |
 | `FUN_004d5c10` | Uses two skill calculations to choose count and period; between configured frame limits it makes a seeded child-spawn call to `FUN_004cdc30`, passing the owner, skill and row id, then advances the ordinary step. d2d: `Fight::missile_tick` (do 28). |
@@ -1878,10 +1899,10 @@ Recheck:
 | `FUN_004d65e0` | When missile target-data is zero, finds the owner, invokes `004d16c0` to spawn the related missile, draws a new seed value and stores a derived value minus one; then runs the standard step. |
 | `FUN_004d6660` | If an owner unit resolves, resets the missile's frame field at `+0x44` to 0, then advances the standard missile step. |
 | `FUN_004d6680` | Requires a related unit; at frame 10 uses its data field to call `004d19d0` and initializes a vertical effect with `FUN_00476a80`; always advances the standard step. |
-| `FUN_004d66e0` | Calls the seeded offset helper `004d1300` with radius 10 and id `0x17c`; during the row's configured frame window creates a type-`0x20` missile id `0x17e` at a seeded offset, sets its vertical acceleration, and applies throw settings. |
+| `FUN_004d66e0` | Calls the seeded offset helper `004d1300` with radius 10 and id `0x17c`; during the row's configured frame window creates a type-`0x20` missile id `0x17e` at a seeded offset, sets its vertical acceleration, and applies throw settings. d2d: `izual_storm`. |
 | `FUN_004d6820` | Walks a static frame-to-offset table and creates id `0x154` records when the missile frame matches one of its entries. Additional frame ranges emit repeated records; frame `0x96` calls `FUN_00476a80(4000,0)`. |
 | `FUN_004d6c00` | Chooses an entry in a static frame-period table, then on that period emits an id-`0x15c` child at the owner's path point and copies two selected row values into its data fields. |
-| `FUN_004d72c0` | Every fourth frame creates record id `0x162` at independently seeded offsets around the current path position, then advances the ordinary step. |
+| `FUN_004d72c0` | Every fourth frame creates record id `0x162` at independently seeded offsets around the current path position, then advances the ordinary step. The offsets are −rand(12) across and rand(13) − 6 down, thrown from height 0. d2d: `queen_globs`. |
 | `FUN_004d7400` | Uses a frame-indexed table to emit two kinds of children: id `0x2a` at a seeded offset on one period, and id `0x16c` on another period with height, speed, range and flag `0x80` initialized. d2d: `client_missile_do` 36. |
 | `FUN_004d7710` | Spawns two `004d2190` effects each frame, periodically calls `004d2400`, and at frame `0x19` creates two effects at `+2,+2` from the current path coordinate; then advances the ordinary step. |
 | `FUN_004d7880` | Computes a path endpoint from the current path coordinate, missile height and target-y data, asks the pathing helper to redirect to that endpoint, and advances the standard step. |
@@ -1923,3 +1944,12 @@ qualify, and the undead restriction applies to monsters. See
 
 Oracle: `tools/emu/fist_of_heavens.py` (`PASS 15/15`, `MUTATION PASS 10/10`, frozen into `tests/fist_of_heavens_cases.inc`).
 d2d: `Fight::burst` case 22 (`components/game/fight/missiles.cpp`), verified by `tests/game/test_fist_of_heavens.cpp`.
+
+## Plumbing d2d does its own way
+
+Nothing to port: `replaced.tsv` has a row for each.
+
+| Functions | What | In d2d |
+|---|---|---|
+| `FUN_0064a190`, `FUN_0064a1c0`, `FUN_0064a4e0`, `FUN_0064a510`, `FUN_0064a540`, `FUN_0064a570`, `FUN_0064a5f0`, `FUN_0064a690`, `FUN_0064a6f0`, `FUN_0064a780` | plain field access with a type check: words +4 / +6 (a client count pair), activate +8, flags +0x14, the target pair +0x2c, +0x30, the animation rate; the setters hold to a short | a missile's record is struct Missile's members (components/game/ai/units.hpp: info, level, born, dies) |
+| `FUN_0064a1e0`, `FUN_0064a240`, `FUN_0064a5a0` | plain field access with a type check: level +0xc, range +0xa held to 0..0x7fff, total frames +0xe, the row, the row's HitClass (+0x94: MissileInfo::hit_class) | a missile's record is struct Missile's members (components/game/ai/units.hpp: info, level, born, dies) |

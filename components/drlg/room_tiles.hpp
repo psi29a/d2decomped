@@ -342,7 +342,7 @@ public:
               const RoomDt1s& dt1s, int level, const std::array<WarpSlot, 8>& slots);
     // A room up next door, its shares' owners already rooms() indices. `step`:
     // it comes up before the first of the level's rooms brought up later; none: up now.
-    void add_outside(BuiltRoom room, std::optional<std::size_t> step);
+    void add_outside(BuiltRoom&& room, std::optional<std::size_t> step);
     // Room `index` past own() comes up at `step` now (a step counted again).
     void step_outside(std::size_t index, std::optional<std::size_t> step) { if (index >= own_ && index - own_ < outside_steps_.size()) outside_steps_[index - own_] = step; }
     // List index `room_index` up at `step`; `merge`: its spawn areas join the up rooms' (merge_areas).

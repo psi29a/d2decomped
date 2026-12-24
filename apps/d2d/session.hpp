@@ -161,7 +161,7 @@ inline void dress(const Scene& scene, Unit& unit, int key, std::span<const std::
         const auto& state = found->second;
         // colorshift counts from 1: "blue" (108) is table 107, blue; 108
         // is purple. "red" (100) → 99 red, "poison" (104) → 103 green.
-        if (state.shift >= 1 && state.shift <= 111 && state.pri > pri && scene.colour_shifts.size() >= 111 * 256) {
+        if (state.shift >= 1 && state.shift <= 111 && state.pri > pri && scene.colour_shifts.size() >= 111 * 256) {   // 0x4d97f0
             pri = state.pri;
             unit.shift = scene.colour_shifts.data() + (state.shift - 1) * 256;
         }
@@ -223,9 +223,11 @@ inline std::vector<std::string_view> player_states(const Scene& scene, const Vie
     return out;
 }
 constexpr std::uint32_t kPortalOpenMs = 15 * 40 * 256 / 200;
+// Whether either hand's skill takes a pet of ours / of our party (Skills.txt TargetPet, TargetAlly).
+struct TargetHands { bool pet = false, ally = false; std::vector<std::uint32_t> party{}; };   // party: whose pets `ally` takes
 void view_units(const Scene& scene, const View& view, float camera_x, float camera_y, const std::string* merc_label, std::vector<Unit>& out,
                 std::span<const View::Shot> effects = {}, std::uint32_t now_ms = 0, const std::string* corpse_name = nullptr, int cls = 0,
-                StateClock* clk = nullptr);
+                StateClock* clk = nullptr, const TargetHands& target_hands = {});
 // Show Items' walk (FUN_004c0810) over view_units' ground items (npc -1000
 // - their View::ground index): the near list of the room holding (x, y)
 // cells in order (game::automap_rooms, FUN_00619790), each room's items
@@ -887,6 +889,8 @@ struct ClientSession {
 
     // The monster / ground item under the cursor (hovered_npc -10 - i / -1000 - i), or -1.
     [[nodiscard]] int hovered_monster() const;
+    [[nodiscard]] bool in_our_party(std::uint32_t player_id) const;
+    [[nodiscard]] std::optional<std::pair<int, int>> hovered_ally(int skill) const;
     [[nodiscard]] int shift_pick(int skill) const;   // a shift-click's SearchEnemyXY monster (FUN_00467660), or -1
     // A SearchEnemyNear skill's unit nearest the click (FUN_00467490): false for another skill, else
     // `unit` (a player or monster id, -1 the ground), its native `unit_type`, and the spot

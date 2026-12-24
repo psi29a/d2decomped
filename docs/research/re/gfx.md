@@ -179,8 +179,9 @@ which returns 1:
 
 | Address | What |
 |---|---|
-| `FUN_00471620` | Places a unit's draw: without perspective (`0x47172a`..`0x471767`) the path's screen x and y (`FUN_00620650` / `FUN_006206b0`) plus half the drawn z (truncated) on both, then the drawn x and y; a height draws up and to the left. d2d: `rules::motion_screen` |
-| `FUN_00480810` | The client's unit tick: runs `FUN_004da350` on the unit before its type's do (a missile's `FUN_004d2c70`), unless the unit, not the local player, has `+0xc4` bit 23; so a client missile's launch (`FUN_004ce420`'s Blizzard shard) moves each frame it's ticked. d2d: `rules::motion_draw`, `tools/emu/motion_draw.py` |
+| `FUN_00471620` | Draws a unit's **shadow** (it ends in `d2d_renderer_unit_shadow`, `FUN_004f6540`): without perspective (`0x47172a`..`0x471767`) the path's screen x and y (`FUN_00620650` / `FUN_006206b0`) plus half the drawn z (truncated) on both, then the drawn x and y. d2d: `rules::motion_shadow` |
+| `FUN_00471ec0` | Draws the unit itself, at the screen spot `FUN_004dc7b0` hands it, plus the drawn x, and the drawn y and whole drawn z on y (`0x471f46`..`0x471f5f`): a height is straight up. Its overlays the same (`FUN_0046e300`, `0x46e417`..`0x46e430`). d2d: `rules::motion_screen` |
+| `FUN_00480810` | The client's unit tick: runs `FUN_004da350` on the unit before its type's do (a missile's `FUN_004d2c70`), unless the unit, not the local player, has `+0xc4` bit 23; so a client missile's launch (`FUN_004ce420`'s Blizzard shard) moves each frame it's ticked. d2d: `rules::motion_after`, `tools/emu/motion_draw.py` (`--toss` for a throw) |
 | `FUN_004da0b0` / `FUN_004da0d0` / `FUN_004da0f0` | Draw offset x, y, z (0 without a record) |
 | `FUN_004da110` / `FUN_004da130` / `FUN_004da150` | Position x, y, z in whole units (>> 11) |
 | `FUN_004da170` / `FUN_004da190` / `FUN_004da1b0` | Position x, y, z raw. x and y have no caller |
@@ -190,7 +191,7 @@ which returns 1:
 | `FUN_004da320` | `+0x40` (the target's first value) |
 | `FUN_004da340` | Clears flag 2 |
 | `FUN_004da350` | The per-tick step (stack: unit; the record's flag 1 stops it): position += velocity, velocity += acceleration, all three axes (the old velocity moves the position). Flag 2: `+0x48` counts down, then flag 1 is set and x and y are zeroed. Flag 4 (ground bounce): once `z >> 11` is at or below `+0x30`, vz becomes `+0x44 × vz / −100` (truncated), z becomes the raw `+0x30` (not shifted, so a hit leaves z tiny), and `+0x40` counts down; at 0 flag 1 is set. Else flag 0x10: the owner unit (`FUN_004639d0`) gives the frame size (`FUN_004706e0`, mode 0xe for a monster-type unit (type 1) or a missile (type 3), 8 otherwise; for a missile the owner must be a monster, fatal 0x1a9, and an owner mode of 0 or 0xc ends the step with nothing stored). `+0x34` = width + the owner's draw x (`FUN_004da0b0`), `+0x3c` = height (+10 for a missile) + the owner's draw z (`FUN_004da0f0`); then `+0x34` / `+0x38` are copied, unshifted, into position x / y, `FUN_00643510` converts them in place (it maps the draw offset back to a position), and only z is shifted: z = −(`+0x3c` << 11). Else arrival: with flag 0x20 clear, if x, y, z (each `>> 11`) are all at or below `+0x28`, `+0x2c`, `+0x30` the position is set to that limit and flag 1 is set; with flag 0x20 all must be at or above. Unless flag 0x10, the tail sets `+0x34` / `+0x38` to x / y `>> 11`, `FUN_00643290` converts them, `+0x3c` = −(z `>> 11`) |
-| `FUN_004da5b0` | A throw from height h (EDX) over t ticks (stack): flag 2, t kept in `+0x48` and raised to 1 if below (signed), position (0, 0, h << 11), az `+0x24` set to `-0x1000` when zero, vx and vy zeroed, velocity z = (−(h << 11) − az·t²/2) / t. All in 32-bit wraparound; the half rounds toward zero and the divide truncates (idiv) |
+| `FUN_004da5b0` | A throw from height h (EDX) over t ticks (stack): flag 2, t kept in `+0x48` and raised to 1 if below (signed), position (0, 0, h << 11), az `+0x24` set to `-0x1000` when zero, vx and vy zeroed, velocity z = (−(h << 11) − az·t²/2) / t. All in 32-bit wraparound; the half rounds toward zero and the divide truncates (idiv). d2d: `rules::Toss`; 6,104 throws under `motion_draw.py --toss 6000`, 0 differ (2026-12-22) |
 | `FUN_004da620` / `FUN_004da6e0` | Set (EDX non-zero) or clear flag 0x10 / 0x20 |
 | `FUN_004da640` | Sets flag 1. `FUN_004da660` tests it (no caller) |
 | `FUN_004da690` | Done: clears 1, sets 8. `FUN_004da6b0` returns 0 only when flag 1 is set and flag 8 is not, else 1 (also with no record) |
@@ -281,3 +282,44 @@ Not checked: the transform-state branch of `FUN_0046da60` / `FUN_0046d9f0` (unit
 callees each that need a live unit, room and renderer state; the port is
 exercised by the d2d game tests, not by an oracle). Static notes for the rows
 not named in the table above come from the decompile only.
+
+## Which of these d2d does
+
+d2d's Scene loads a composite's or NPC's COF and pieces the first time it's
+used (drawn, or a LAN joiner's mode check) and keeps them in maps (`Scene::composites`, `Scene::npc_anims`,
+`apps/d2d/scene.hpp`), and a unit's motion lives on the unit itself
+(`rules::motion_draw`). So the cache, the per-unit record and COF list, the
+layer flags and the preloading are plumbing d2d replaces (replaced.tsv):
+
+- the COF caches and bundles: `FUN_0046dcc0`, `FUN_0046ddf0`, `FUN_0046e740`,
+  `FUN_0046f310`, `FUN_0046f980`, `FUN_0046f990`, `FUN_0046f9a0`,
+  `FUN_00470200`, `FUN_00470290`, `FUN_004da790`;
+- the unit's graphics record and its COF list: `FUN_0046ebb0`,
+  `FUN_0046ec10`, `FUN_0046eb70`, `FUN_0046e570`, `FUN_0046e5a0`,
+  `FUN_0046e610`, `FUN_0046e690`, `FUN_0046ec80`, `FUN_0046ece0`,
+  `FUN_0046f060`, `FUN_0046f070`;
+- the loads behind the layer flags: `FUN_0046e8d0`, `FUN_0046e980`,
+  `FUN_0046eac0`, `FUN_0046f000`, `FUN_0046f020`, `FUN_0046f280`,
+  `FUN_0046f650`, `FUN_0046f9e0`, `FUN_0046fa80`, `FUN_004db1a0`,
+  `FUN_004db1c0`;
+- the preloading: `FUN_0046f870`, `FUN_0046f9d0`, `FUN_0046fb60`,
+  `FUN_0046fda0`, `FUN_0046feb0`, `FUN_0046ff50`, `FUN_00470070`,
+  `FUN_00470350`, `FUN_00470b70`.
+
+The rest of this page (the overlays, the tints, the COF box, the cel
+request and its pieces, the motion record's getters) stays counted: what
+they decide is drawing d2d does, but no d2d code has been compared with
+them yet.
+
+## Plumbing d2d does its own way
+
+Nothing to port: `replaced.tsv` has a row for each.
+
+| Functions | What | In d2d |
+|---|---|---|
+| `FUN_0044db60` | preloads an act's LvlTypes .dt1 files into the tile cache, plus two fixed ones | keeps its decoded sprites, COFs and tiles in its own maps (apps/d2d/scene.hpp, components/drlg/tile_pick.hpp) |
+| `FUN_004608c0`, `FUN_004afb60` | warms the COF cache for a unit's mode / sequence / the rooms' uncached units / Act 5's monsters | loads a graphic when it is first drawn (Scene::npc_anim, composite) |
+| `FUN_0046db30` | type / class / mode after the shape-change transform 0x645270 when unit flag 8 is set; or its owner's inventory for state 0x25 | reads each unit's look from its own states where it draws (Scene::disguise_anim) |
+| `FUN_0046dbf0`, `FUN_0046dc40` | the COF cache's hash table: a path's base name, its hash, the bucket walk; d2d keys std::unordered_map by name | keeps its decoded sprites, COFs and tiles in its own maps (apps/d2d/scene.hpp) |
+| `FUN_00481840` | sizes the CelData (0x600000), sound and tile caches from ptr+0xc physical memory and starts them; 0x457420 ends them | has no lru sprite/tile cache sized from physical memory (its sprites, COFs and tiles live in its own maps) |
+| `FUN_005031d0` | up to 3 letters copied, the rest spaces | names layers and files with strings, no space-padded 4-byte tokens (components/compcode, apps/d2d/load.cpp) |

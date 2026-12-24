@@ -235,6 +235,7 @@ struct MonStats {
     // so each comes on every A1 / A2 blow; the cold's length in frames.
     std::array<std::optional<std::pair<int, int>>, 5> enchants{};   // by element type: fire, lightning, cold, (poison: its own), magic
     int enchant_len = 0;
+    int crit = 0;                             // MonStats Crit (+0xa6), %: its record doubled (monster_crit)
     bool prime_evil = false;                  // MonStats primeevil (+0xc & 0x80, FUN_0063edc0): FUN_0057c060's pair percent
 };
 // The max damage a monster's last swing left in its stats (FUN_005a4f50,

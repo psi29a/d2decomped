@@ -237,6 +237,15 @@ d2d::rules::MonStats monster_shot_stats(const GameData::MissileInfo& info, d2d::
 // `info` from (x, y) cells along (dx, dy), as `from`'s (its owner, level, monster level), with its own row's
 // blow.
 Missile missile_from(const Missile& from, const GameData::MissileInfo& info, float x, float y, float dx, float dy, std::uint32_t now_ms);
+// Sent to land where it's aimed: its Range the frames there.
+void land_at_aim(Missile& missile);
+// Drawn `height` pixels up, over and down as its Range runs.
+void toss(const Level& level, Missile& missile, int height);
+// Both, as a lobbed skill (Skills.txt lob), a throwing potion and the scatters are sent.
+inline constexpr int kLobHeight = 30;
+void lob(const Level& level, Missile& missile, int height = kLobHeight);
+// A catapult's ball, coming down on its spot.
+void catapult_fall(Missile& ball, int trans_lvl, int fall);
 // A do 31 maker's way (its data +0x28 / +0x2c): across the line it's sent on; the subtile it starts in.
 void maker_way(Missile& maker);
 // What a Meteor-like centre's client do 9 and hit 18 take from the skill that made it (`calc1` its calc1 at `lvl`).
@@ -431,6 +440,10 @@ bool spawn_spot(const GameData& game_data, const Level& level, const Crowd& crow
 // the units' (0x1000 / 0x2000) the Crowd's, `self` not counted (its own
 // stamp is lifted or elsewhere when its callers search). None: nullopt.
 std::optional<std::pair<int, int>> free_spot_near(const Level& level, const Crowd& crowd, const UnitState* self, int x, int y, int size, std::uint16_t mask);
+// A unit's Leap Attack landing by a target (rules::leap_attack_landing); the caller asks reach and town.
+std::optional<std::pair<int, int>> leap_attack_spot(const Level& level, const Crowd& crowd, const UnitState& unit, int target_x, int target_y);
+// The mark a leap or a nest holds its spot with (Crowd::held).
+UnitState landing_stamp(float x, float y, std::uint16_t mask);
 
 // The merc's name: its hireling row's NameFirst key (merc01, merca201,
 // MercX101, ...) counted on by the save's name index.

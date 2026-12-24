@@ -222,7 +222,7 @@ bool cube_row_open(const CubeRecipe& recipe, int difficulty, bool expansion, int
 int cube_recipe(const Tables& tables, const std::vector<CubeRecipe>& recipes, const std::vector<const d2d::d2s::Item*>& cube, int difficulty,
                 bool expansion, int cls, CubeMatch& match) {
     if (cube.empty()) return -1;
-    for (std::size_t row = 0; row < recipes.size(); ++row) {
+    for (std::size_t row = 0; row < recipes.size(); ++row) {   // 0x66a1b0, 0x66a200
         const auto& recipe = recipes[row];
         // d2d's games are single player or a TCP/IP host: a ladder row is open.
         if (!cube_row_open(recipe, difficulty, expansion, cls, int(cube.size()), true) || (recipe.op >= 1 && recipe.op <= 14)) continue;

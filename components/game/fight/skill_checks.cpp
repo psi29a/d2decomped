@@ -37,6 +37,7 @@ namespace d2d::game {
 // Every other skill swings a plain attack for now.
 // Skills that move the player: Whirlwind (38 / 76), Charge (31 / 67),
 // Leap Attack (41 / 78).
+bool channelled(const d2d::rules::Skill& skill) { return skill.srvdofunc == ServerDoFunction::kBreath || skill.srvdofunc == ServerDoFunction::kBladeFury; }
 bool moving_skill(const d2d::rules::Skill& skill) {
     return runs(skill, ServerStartFunction::kWhirlwind, ServerDoFunction::kWhirlwind) || runs(skill, ServerStartFunction::kCharge, ServerDoFunction::kCharge)
         || runs(skill, ServerStartFunction::kLeapAttack, ServerDoFunction::kLeapAttack);
@@ -63,9 +64,11 @@ bool skill_built(const d2d::rules::Skill& skill) {
 // Self casts (right click, no target): their aurastate on the caster for
 // auralen frames with its aurastats — do 18 (FUN_005c9480: Holy Shield,
 // the Sorceress's armors, Bone Armor, Cyclone Armor, Burst of Speed, Fade,
-// Venom), 23 (Energy Shield, Blaze), 25 (Enchant, on the caster), 29
-// (Thunder Storm), 47 (Cloak of Shadows).
+// Venom), 23 (Energy Shield, Blaze), 25 (Enchant, on the caster or
+// Fight::enchant_unit's), 29 (Thunder Storm), 47 (Cloak of Shadows). Cast
+// the same way with no state: 4 (Unsummon).
 bool self_cast(const d2d::rules::Skill& skill) {
+    if (skill.srvdofunc == ServerDoFunction::kUnsummon) return true;
     return (skill.srvstfunc == ServerStartFunction::kHolyShield || skill.srvstfunc == ServerStartFunction::kNone || skill.srvstfunc == ServerStartFunction::kThunderStorm
             || skill.srvstfunc == ServerStartFunction::kBladeShield) && !skill.aurastate.empty()
         && (skill.srvdofunc == ServerDoFunction::kSelfState || skill.srvdofunc == ServerDoFunction::kEnchant || skill.srvdofunc == ServerDoFunction::kThunderStorm
@@ -78,6 +81,11 @@ bool self_cast(const d2d::rules::Skill& skill) {
 bool throwable(const GameData& game_data, const std::string& code) {
     const auto found = game_data.rules.item_base.find(code);
     return game_data.thrown.contains(code) && found != game_data.rules.item_base.end() && found->second.stackable;
+}
+// ItemTypes row 0x26 (FUN_00629bb0): it lands where it's thrown.
+bool throwing_potion(const GameData& game_data, const std::string& code) {
+    const auto found = game_data.rules.item_info.find(code);
+    return found != game_data.rules.item_info.end() && d2d::rules::type_is(game_data.rules, found->second.type, "tpot");
 }
 // Throw's weapon gate (FUN_00647640, skill 2): the item Throw takes
 // (rules::throw_hand: the first usable weapon in hand, right then left, or
@@ -161,6 +169,7 @@ bool weapon_gate(const GameData& game_data, const Character& character, const d2
 // throw_ready alone answers the same. skills.md "Can the skill go now".
 // FUN_00647960's other statuses are Fight::skill_status's. Throw's gate takes a dual-wielder's
 // primary hand (FUN_006235a0).
+// 0x461070 asks the table.
 bool skill_refused(const GameData& game_data, const Character& character, int id) {
     const auto* skill = game_data.skills.get(id);
     if (!skill) return false;
