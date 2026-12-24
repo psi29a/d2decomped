@@ -575,7 +575,7 @@ void missiles_update(const Level& level, std::vector<Missile>& ms_, std::span<Fo
         }
         // MonBlizzard's centre (do 8, FUN_005ae8a0 -> FUN_005a9820): SubMissile1 at a random spot round it, on a seed of
         // {its subtile x + its age, 666}, none where a wall or mask 1 is. It hurts no one itself (CollideType 0).
-        // ponytail: the client's own do 10 picks each shard's row between CltSubMissile1 and 2 by its own seed; d2d shows the server's.
+        // The client lays its own (do 10, client_missiles.cpp monster_shards): these go unseen.
         if (missile.info && missile.info->srv_do == 8 && missile.info->subs[0]) {
             const int age = int(now_ms - missile.born) / 40;
             if (missile.frame == frame) return false;
@@ -585,7 +585,7 @@ void missiles_update(const Level& level, std::vector<Missile>& ms_, std::span<Fo
             d2d::rules::Rng drop{ std::uint32_t(level.world_x * 5 + int(std::floor(missile.x * 5)) + age) };
             const int reach_out = shards.radius - 1;
             const float at_x = missile.x + float(drop(2 * reach_out) - reach_out) / 5, at_y = missile.y + float(drop(2 * reach_out) - reach_out) / 5;
-            if (!level.blocked(at_x, at_y, 0x05)) laid.push_back(missile_from(missile, *missile.info->subs[0], at_x, at_y, 0, 0, now_ms));
+            if (!level.blocked(at_x, at_y, 0x05)) laid.emplace_back(missile_from(missile, *missile.info->subs[0], at_x, at_y, 0, 0, now_ms)).unseen = true;
             return false;
         }
         // A control (do 34, FUN_005b04a0: Baal Taunt's): from its Param1'th

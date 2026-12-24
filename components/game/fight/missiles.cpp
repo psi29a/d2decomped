@@ -62,45 +62,6 @@ namespace {
 constexpr int kTerror = 77;                     // Skills.txt Terror: Howl's state (FUN_005ddd00, 0x4d)
 constexpr int kFanSideEventTag = std::numeric_limits<int>::min();
 
-// Client do 13 (FUN_004d3f10, table 0x72a398 + 4 x 13): Blizzard's centre as the client's own (Skills.txt
-// cltdofunc 28, cltmissilea blizzardcenter) runs it, and its shards are all a client sees of the skill: each
-// frame a row by Id from CltSubMissile1 to 2 (blizzard1..4) and on some a spot, on the centre's client seed
-// (rules::client_shard_drop; calc1 / calc2 through FUN_00646ca0), unless that subtile blocks missiles
-// (FUN_0064cb30, mask 4). The shard (FUN_004cd540, flags 0x2003) stands there facing rand(64) on its own new client seed
-// (flag 0x2000, 0x4cd9a5). FUN_004ce420 gives it z = max(CltParam1, CltParam2) (+0x58 / +0x5c, the step
-// at least 1; FUN_004da1d0) and a drop of CltParam2 (FUN_004da200), its Range and frames left z / step
-// (FUN_0064a2b0 / FUN_0064a330): 120 / 5 = 24 frames. The client's unit tick (FUN_00480810) steps that
-// motion every frame before the do (FUN_004da350), so the shard falls to the ground over its life.
-// Its frames out, FUN_004d2d70 runs with no unit: the row's AlwaysExplode is 1, so its client hit 19 breaks it on
-// the ground (client_missiles.cpp).
-std::optional<Missile> client_shard(const Level& level, Missile& centre, int radius, int every, int age, std::uint32_t now_ms) {
-    if (!centre.client_seeded) {
-        centre.client_seed = client_unit_seed(level, room_of(level, centre.x, centre.y));
-        centre.client_seeded = true;
-    }
-    const auto& rows = centre.info->clt_sub_rows;
-    const int cell_x = level.world_x * 5 + int(std::floor(centre.x * 5)), cell_y = level.world_y * 5 + int(std::floor(centre.y * 5));
-    const auto [pick, spot] = d2d::rules::client_shard_drop(centre.client_seed, 0, int(rows.size()) - 1, cell_x, cell_y, age, every, radius);
-    const auto* row = rows[std::size_t(pick)];
-    if (!row || !spot) return std::nullopt;
-    const float at_x = (float(spot->x - level.world_x * 5) + 0.5f) / 5, at_y = (float(spot->y - level.world_y * 5) + 0.5f) / 5;
-    if (level.blocked(at_x, at_y, 0x04)) return std::nullopt;
-    Missile shard;
-    shard.info = row;
-    shard.x = at_x; shard.y = at_y;
-    shard.level = centre.level;
-    shard.visual_only = true;
-    shard.client_seed = client_unit_seed(level, room_of(level, at_x, at_y));
-    shard.client_seeded = true;
-    shard.dir = shard.client_seed(64);
-    const int step = std::max(row->clt_params[1], 1), height = std::max(row->clt_params[0], step);
-    shard.born = now_ms;
-    shard.dies = now_ms + std::uint32_t(height / step) * 40;
-    shard.motion.position = { 0, 0, height };
-    shard.motion.velocity = { 0, 0, -step };
-    return shard;
-}
-
 }  // namespace
 
 // FUN_005db410 gives the fan's side requests flag 0x10000. FUN_0059fa30
@@ -1255,7 +1216,21 @@ auto Fight::missile_tick(std::uint32_t now_ms) -> void {
                     const bool unseen = missile_info.clt_do == 13;
                     auto& drop = missile.seed.emplace(std::uint32_t(level->world_x * 5 + int(std::floor(missile.x * 5)) + age));
                     const float offset_x = float(int(drop(2 * reach)) - reach) / 5, offset_y = float(int(drop(2 * reach)) - reach) / 5;
-                    launch(sub->second, *skill, missile.level, missile.x + offset_x, missile.y + offset_y, 0, 0, sub->second.range, now_ms).unseen = unseen;
+                    auto& dropped = launch(sub->second, *skill, missile.level, missile.x + offset_x, missile.y + offset_y, 0, 0, sub->second.range, now_ms);
+                    dropped.unseen = unseen;
+                    // The client's do 48 (FUN_004d59e0, Eruption's): the crack, facing anywhere, and its smoke, both none on mask 0x45.
+                    if (missile_info.clt_do == 48 && missile_info.clt_sub2_info) {
+                        const float crack_x = dropped.x, crack_y = dropped.y;
+                        const auto facing = [&] { return client_unit_seed(*level, room_of(*level, crack_x, crack_y))(64); };
+                        dropped.dir = facing();
+                        dropped.unseen = level->blocked(crack_x, crack_y, 0x45);
+                        if (!dropped.unseen) {
+                            Missile smoke = missile_from(dropped, *missile_info.clt_sub2_info, crack_x, crack_y, 0, 0, now_ms);
+                            smoke.visual_only = true;
+                            smoke.dir = facing();
+                            client_made.push_back(std::move(smoke));
+                        }
+                    }
                 }
             }
             if (missile_info.srv_do == 5) {

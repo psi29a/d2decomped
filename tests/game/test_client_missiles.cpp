@@ -249,6 +249,21 @@ void in_flight(const Level& level, Rows& rows) {
         assert(missiles.size() == (unseen ? 0u : 1u));
         if (!unseen) assert(missiles[0].visual_only && missiles[0].born == 80 && missiles[0].info->id >= 163 && missiles[0].info->id <= 165);
     }
+    // The Finger Mages' spider (do 15, FUN_004d4180): another every third of its frames left, twenty-one frames long, which leaves none.
+    GameData::MissileInfo spider;
+    spider.clt_do = 15; spider.range = 80; spider.clt_params = { 3, 20, 5, 20, 2 }; spider.clt_sub_info = &spider;
+    std::vector<Missile> crawls;
+    auto& leader = crawls.emplace_back();
+    leader.info = &spider;
+    leader.x = leader.y = centre(20);
+    leader.dies = 80 * 40;
+    std::size_t most = 0;
+    for (std::uint32_t now = 40; now <= 60 * 40; now += 40) {
+        step(level, crawls, now);
+        most = std::max(most, crawls.size());
+        for (std::size_t other = 1; other < crawls.size(); ++other) assert(crawls[other].visual_only && crawls[other].dies - crawls[other].born == 21 * 40);
+    }
+    assert(most == 1 + 7 && !crawls.front().visual_only);
     // A bone spear's trail (do 18, FUN_004d4590) on each new subtile of its flight, facing its way.
     GameData::MissileInfo spear, trail;
     trail.range = 8;

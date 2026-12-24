@@ -9,6 +9,7 @@
 #include <shake.hpp>
 
 #include <cstdint>
+#include <optional>
 #include <vector>
 
 namespace d2d::game {
@@ -26,6 +27,8 @@ struct ClientMissiles {
 void client_missile_do(const ClientMissiles& client, Missile& missile);
 // Its pCltHitFunc as it goes off; `on_unit`: it struck one.
 void client_missile_hit(const ClientMissiles& client, Missile& missile, bool on_unit);
+// One frame of a blizzard's centre: the shard that falls, if one does (its rows by Id in clt_sub_rows).
+std::optional<Missile> client_shard(const Level& level, Missile& centre, int radius, int every, int age, std::uint32_t now_ms);
 // How a fire a maker lays looks (client do 6): one of the maker's three rows, most unlit.
 void fire_look(const Level& level, Missile& maker, Missile& fire);
 

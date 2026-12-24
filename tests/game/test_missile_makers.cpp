@@ -170,7 +170,7 @@ int main() try {
     for (int frame = 0; frame < 39; ++frame) {
         tick();
         for (const auto& missile : fight.missiles) {
-            if (missile.info != shard_row || missile.born != now) continue;
+            if (missile.info != shard_row || missile.born != now || missile.visual_only) continue;   // the client's are its own
             ++shards;
             assert(std::abs(subtile(missile.x) - subtile(from)) <= 6 && std::abs(subtile(missile.y) - subtile(from)) <= 6);
         }
