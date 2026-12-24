@@ -9,8 +9,8 @@
 #include "gamedata.hpp"
 #include "internal.hpp"
 #include "level.hpp"
-#include "monster_shows.hpp"
 #include "log.hpp"
+#include "monster_shows.hpp"
 #include "montypes.hpp"
 
 #include <combat.hpp>

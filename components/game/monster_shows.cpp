@@ -8,6 +8,7 @@
 #include <level_ids.hpp>
 #include <missiles.hpp>
 #include <monsters.hpp>
+#include <shake.hpp>
 
 #include <algorithm>
 #include <array>
