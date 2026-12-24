@@ -65,6 +65,7 @@
 #include <sentry.h>
 #endif
 #include <sound_ids.hpp>
+#include <switches.hpp>
 #include <tcp.hpp>
 #include <userdir.hpp>
 
@@ -2317,7 +2318,7 @@ int main(int argc, char** argv) try {
     std::string start_name = std::move(options.start_name);
     bool        start_hardcore = options.start_hardcore;
     bool        start_classic = options.start_classic;
-    const bool  no_save = options.no_save;
+    bool        no_save = options.no_save;
     const std::uint32_t map_seed = options.map_seed;
     int scale = options.scale;
     const int view_width = options.view_width;
@@ -2362,6 +2363,20 @@ int main(int argc, char** argv) try {
         }
         data_dir = found.dir;
         d2d::log::info("  Data dir: {} ({})", data_dir.string(), found.from);
+        // D2.ini beside game.exe (FUN_00405450).
+        for (const auto& folder : { data_dir, data_dir / "bin" })
+            if (std::ifstream ini(folder / "D2.ini", std::ios::binary); ini) {
+                const std::string text{ std::istreambuf_iterator<char>(ini), {} };
+                std::vector<std::string> ignored;
+                for (const auto& option : d2d::switches::ini_switches(text, ignored)) {
+                    if (option == "--no-save" && !std::exchange(no_save, true)) d2d::log::warn("D2.ini [DEBUG] NOSAVE: nothing is saved");
+                    options.direct = options.direct || option == "--direct";
+                    options.txt = options.txt || option == "--txt";
+                }
+                for (const auto& line : ignored) d2d::log::warn("{}", line);
+                d2d::log::info("  Read {}", (folder / "D2.ini").string());
+                break;
+            }
     }
     // An explicit patch layer wins over the install's own patch_d2.mpq:
     // $D2_PATCH_INSTALLER (the tests' convention) when it names a file, else

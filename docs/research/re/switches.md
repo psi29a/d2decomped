@@ -67,6 +67,13 @@ the struct field:
 
 The walk adds `0x5c` and stops at `0x14d8`.
 
+d2d reads D2.ini from the folder its data comes from (`switches::ini_switches`):
+NOSAVE, DIRECT and TXT do what their switches do, and any other row away from
+its default is logged as ignored. One argument may hold several switches:
+each later `-` starts the next (`FUN_004058a0`, `FUN_00405710`), and an
+argument's value runs from past a space, tab, newline or colon to the next
+(`FUN_00405610`); `switches::translate` splits them the same way.
+
 `FUN_004058a0` (`0x004058a0`) scans the command line for `-`.
 `FUN_00405710` (`0x00405710`) takes the text after the dash, lowercases
 `A`–`Z`, and shortens it from the end until `FUN_00405570`
@@ -175,7 +182,7 @@ against `main` at `f2906d3` for the options that status depends on
 | `-log` | DEBUG | LOG | bool | 534 | 0 | partial, d2d always logs and `--log-level` sets verbosity |
 | `-msglog` | DEBUG | MSGLOG | bool | 535 | 0 | n/a, Blizzard debug |
 | `-safe` | DEBUG | SAFEMODE | bool | 536 | 0 | n/a, Blizzard debug |
-| `-nosave` | DEBUG | NOSAVE | bool | 537 | 0 | ready, `--no-save` |
+| `-nosave` | DEBUG | NOSAVE | bool | 537 | 0 | ready, `--no-save`, and D2.ini's row |
 | `-seed` | DEBUG | SEED | int | 538 | 0 | partial, `--seed` fixes d2d's map seed; this field was not traced into the generator |
 | `-nopk` | NETWORK | NOPK | bool | 131 | 0 | n/a, Battle.net |
 | `-cheats` | DEBUG | CHEATS | bool | 542 | 0 | n/a, Blizzard debug |

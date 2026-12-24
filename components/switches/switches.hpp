@@ -39,4 +39,8 @@ ValuesTaken values_taken_by(const App& app) {
 // CLI11 still handles conversion, validation and missing-value errors.
 Translated translate(std::span<const std::string_view> arguments, const ValuesTaken& values_taken);
 
+// What D2.ini beside game.exe asks for (FUN_00405450: read before the command line, the same table): d2d's options for the rows
+// it has, a warning line for any other row that isn't at its default.
+std::vector<std::string> ini_switches(std::string_view ini_text, std::vector<std::string>& ignored);
+
 }  // namespace d2d::switches

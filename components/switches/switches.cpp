@@ -6,8 +6,10 @@
 // it. This is not game.exe's struct: no offsets, no ini defaults.
 #include "switches.hpp"
 
+#include <algorithm>
 #include <cstddef>
 #include <format>
+#include <optional>
 #include <span>
 #include <string>
 #include <string_view>
@@ -21,6 +23,9 @@ enum class Kind { boolean, integer, text };
 struct Token {
     std::string_view name;
     Kind kind;
+    // Its row in D2.ini, and the value it has there when the row is missing (FUN_00405450).
+    std::string_view section, key;
+    int ini_default = 0;
     // Set when this token is wired. Empty means log it and drop it.
     std::string_view long_option{};
     // Set when d2d already does what the switch asks, or the part of it
@@ -29,57 +34,69 @@ struct Token {
 };
 
 constexpr Token kTokens[] = {
-    {"crash", Kind::boolean},
-    {"w", Kind::boolean}, {"window", Kind::boolean}, {"windowed", Kind::boolean},
-    {"nofixaspect", Kind::boolean},
-    {"3dfx", Kind::boolean}, {"opengl", Kind::boolean}, {"d3d", Kind::boolean},
-    {"rave", Kind::boolean}, {"per", Kind::boolean},
-    {"lq", Kind::boolean},
-    {"gamma", Kind::integer},
-    {"vsync", Kind::boolean},
-    {"fr", Kind::integer},
-    {"s", Kind::text},
-    {"gametype", Kind::integer},
-    {"arena", Kind::integer},
-    {"joinid", Kind::integer},
-    {"gamename", Kind::text},
-    {"bn", Kind::text},
-    {"mcpip", Kind::text},
-    {"ama", Kind::boolean}, {"pal", Kind::boolean}, {"sor", Kind::boolean},
-    {"nec", Kind::boolean}, {"bar", Kind::boolean},
-    {"i", Kind::boolean},
-    {"name", Kind::text},
-    {"realm", Kind::text},
-    {"ctemp", Kind::integer},
-    {"nm", Kind::boolean},
-    {"m", Kind::integer},
-    {"minfo", Kind::boolean},
-    {"md", Kind::integer},
-    {"rare", Kind::boolean}, {"unique", Kind::boolean},
-    {"act", Kind::integer},
-    {"log", Kind::boolean}, {"msglog", Kind::boolean}, {"safe", Kind::boolean},
-    {"nosave", Kind::boolean, "--no-save"},
+    { .name = "crash", .kind = Kind::boolean, .section = "DEBUG", .key = "CRASHAPP" },
+    { .name = "w", .kind = Kind::boolean, .section = "VIDEO", .key = "WINDOW" },
+    { .name = "window", .kind = Kind::boolean, .section = "VIDEO", .key = "WINDOW" },
+    { .name = "windowed", .kind = Kind::boolean, .section = "VIDEO", .key = "WINDOW" },
+    { .name = "nofixaspect", .kind = Kind::boolean, .section = "VIDEO", .key = "ASPECT" },
+    { .name = "3dfx", .kind = Kind::boolean, .section = "VIDEO", .key = "3DFX" },
+    { .name = "opengl", .kind = Kind::boolean, .section = "VIDEO", .key = "OPENGL" },
+    { .name = "d3d", .kind = Kind::boolean, .section = "VIDEO", .key = "D3D" },
+    { .name = "rave", .kind = Kind::boolean, .section = "VIDEO", .key = "RAVE" },
+    { .name = "per", .kind = Kind::boolean, .section = "VIDEO", .key = "PERSPECTIVE" },
+    { .name = "lq", .kind = Kind::boolean, .section = "VIDEO", .key = "QUALITY" },
+    { .name = "gamma", .kind = Kind::integer, .section = "VIDEO", .key = "GAMMA" },
+    { .name = "vsync", .kind = Kind::boolean, .section = "VIDEO", .key = "VSYNC" },
+    { .name = "fr", .kind = Kind::integer, .section = "VIDEO", .key = "FRAMERATE" },
+    { .name = "s", .kind = Kind::text, .section = "NETWORK", .key = "SERVERIP" },
+    { .name = "gametype", .kind = Kind::integer, .section = "NETWORK", .key = "GAMETYPE" },
+    { .name = "arena", .kind = Kind::integer, .section = "NETWORK", .key = "ARENA" },
+    { .name = "joinid", .kind = Kind::integer, .section = "NETWORK", .key = "JOINID" },
+    { .name = "gamename", .kind = Kind::text, .section = "NETWORK", .key = "GAMENAME" },
+    { .name = "bn", .kind = Kind::text, .section = "NETWORK", .key = "BATTLENETIP" },
+    { .name = "mcpip", .kind = Kind::text, .section = "NETWORK", .key = "MCPIP" },
+    { .name = "ama", .kind = Kind::boolean, .section = "CHARACTER", .key = "AMAZON", .ini_default = 1 },
+    { .name = "pal", .kind = Kind::boolean, .section = "CHARACTER", .key = "PALADIN" },
+    { .name = "sor", .kind = Kind::boolean, .section = "CHARACTER", .key = "SORCERESS" },
+    { .name = "nec", .kind = Kind::boolean, .section = "CHARACTER", .key = "NECROMANCER" },
+    { .name = "bar", .kind = Kind::boolean, .section = "CHARACTER", .key = "BARBARIAN" },
+    { .name = "i", .kind = Kind::boolean, .section = "CHARACTER", .key = "INVINCIBLE" },
+    { .name = "name", .kind = Kind::text, .section = "CHARACTER", .key = "NAME" },
+    { .name = "realm", .kind = Kind::text, .section = "CHARACTER", .key = "REALM" },
+    { .name = "ctemp", .kind = Kind::integer, .section = "CHARACTER", .key = "CTEMP" },
+    { .name = "nm", .kind = Kind::boolean, .section = "MONSTER", .key = "NOMONSTERS" },
+    { .name = "m", .kind = Kind::integer, .section = "MONSTER", .key = "MONSTERCLASS" },
+    { .name = "minfo", .kind = Kind::boolean, .section = "MONSTER", .key = "MONSTERINFO" },
+    { .name = "md", .kind = Kind::integer, .section = "MONSTER", .key = "MONSTERDEBUG" },
+    { .name = "rare", .kind = Kind::boolean, .section = "ITEM", .key = "RARE" },
+    { .name = "unique", .kind = Kind::boolean, .section = "ITEM", .key = "UNIQUE" },
+    { .name = "act", .kind = Kind::integer, .section = "INTERFACE", .key = "ACT", .ini_default = 1 },
+    { .name = "log", .kind = Kind::boolean, .section = "DEBUG", .key = "LOG" },
+    { .name = "msglog", .kind = Kind::boolean, .section = "DEBUG", .key = "MSGLOG" },
+    { .name = "safe", .kind = Kind::boolean, .section = "DEBUG", .key = "SAFEMODE" },
+    { .name = "nosave", .kind = Kind::boolean, .section = "DEBUG", .key = "NOSAVE", .long_option = "--no-save" },
     // Ignored on purpose. switches.md: DEBUG/SEED is not traced into the
     // generator, so this is not d2d's --seed.
-    {"seed", Kind::integer},
-    {"nopk", Kind::boolean},
-    {"cheats", Kind::boolean}, {"teen", Kind::boolean},
-    {"ns", Kind::boolean},
-    {"npl", Kind::boolean},
-    {"direct", Kind::boolean, "--direct"},
-    {"lem", Kind::boolean},
-    {"questall", Kind::boolean},
-    {"comint", Kind::integer},
-    {"skiptobnet", Kind::boolean},
-    {"openc", Kind::boolean},
-    {"nocompress", Kind::boolean},
+    { .name = "seed", .kind = Kind::integer, .section = "DEBUG", .key = "SEED" },
+    { .name = "nopk", .kind = Kind::boolean, .section = "NETWORK", .key = "NOPK" },
+    { .name = "cheats", .kind = Kind::boolean, .section = "DEBUG", .key = "CHEATS" },
+    { .name = "teen", .kind = Kind::boolean, .section = "DEBUG", .key = "TEEN" },
+    { .name = "ns", .kind = Kind::boolean, .section = "DEBUG", .key = "NOSOUND" },
+    { .name = "npl", .kind = Kind::boolean, .section = "FILEIO", .key = "NOPREDLOAD" },
+    { .name = "direct", .kind = Kind::boolean, .section = "FILEIO", .key = "DIRECT", .long_option = "--direct" },
+    { .name = "lem", .kind = Kind::boolean, .section = "FILEIO", .key = "LOWEND" },
+    { .name = "questall", .kind = Kind::boolean, .section = "DEBUG", .key = "QuEsTs" },
+    { .name = "comint", .kind = Kind::integer, .section = "NETWORK", .key = "COMINT" },
+    { .name = "skiptobnet", .kind = Kind::boolean, .section = "NETWORK", .key = "SKIPTOBNET" },
+    { .name = "openc", .kind = Kind::boolean, .section = "NETWORK", .key = "OPENC" },
+    { .name = "nocompress", .kind = Kind::boolean, .section = "FILEIO", .key = "NOCOMPRESS" },
     // game.exe always reads the .bin (0x744308 is 1); -txt compiles each
     // .txt into it first (0x44d9c0 sets 0x96c8b4). d2d reads the .txt then,
     // and writes no .bin.
-    {"txt", Kind::boolean, "--txt"},
-    {"build", Kind::boolean},
-    {"nosound", Kind::boolean},
-    {"sndbkg", Kind::boolean},
+    { .name = "txt", .kind = Kind::boolean, .section = "TXT", .key = "TXT", .long_option = "--txt" },
+    { .name = "build", .kind = Kind::boolean, .section = "BUILD", .key = "BUILD" },
+    { .name = "nosound", .kind = Kind::boolean, .section = "DEBUG", .key = "NOSOUND" },
+    { .name = "sndbkg", .kind = Kind::boolean, .section = "DEBUG", .key = "SOUNDBKG" },
 };
 
 static_assert(sizeof(kTokens) / sizeof(kTokens[0]) == 58);
@@ -93,14 +110,11 @@ std::string lower_ascii(std::string_view word) {
     return lowered;
 }
 
-// The argument skips a leading space, tab, newline, or colon (switches.md).
+// The argument skips a leading space, tab, newline, or colon, and ends at the next (FUN_00405610).
 std::string_view trim_argument(std::string_view value) {
-    while (!value.empty()) {
-        const char character = value.front();
-        if (character != ' ' && character != '\t' && character != '\n' && character != ':') break;
-        value.remove_prefix(1);
-    }
-    return value;
+    constexpr std::string_view kBetween = " \t\n:";
+    value.remove_prefix(std::min(value.find_first_not_of(kBetween), value.size()));
+    return value.substr(0, value.find_first_of(kBetween));
 }
 
 // Longest token that is a prefix. A one-letter token matches that way too,
@@ -199,6 +213,35 @@ Translated translate(std::span<const std::string_view> arguments, const ValuesTa
             result.argv.emplace_back(argument);
             continue;
         }
+        // Several in one argument ("-w -ns", -w-ns): each later dash starts the next (FUN_004058a0). All but the
+        // last keep to their own argument, and one that names no switch is passed over.
+        if (argument.find('-', 1) != std::string_view::npos) {
+            std::string_view rest = argument.substr(1);
+            std::string_view last;
+            for (bool more = true; more;) {
+                const auto dash = rest.find('-');
+                more = dash != std::string_view::npos;
+                std::string_view piece = rest.substr(0, dash);
+                piece = piece.substr(0, piece.find_last_not_of(" \t") + 1);
+                rest = more ? rest.substr(dash + 1) : std::string_view{};
+                std::string_view value;
+                const Token* named = match_token(piece, value);
+                if (!named) {
+                    if (!piece.empty()) result.ignored.push_back(std::format("game.exe switch -{} ignored (no such switch)", piece));
+                } else if (!more && named->kind != Kind::boolean && value.empty()) last = piece;      // its value is the next word
+                else if (named->long_option.empty()) result.ignored.push_back(ignored_line(std::format("-{}", piece), *named));
+                else {
+                    result.argv.emplace_back(named->long_option);
+                    if (named->kind != Kind::boolean) result.argv.emplace_back(value);
+                }
+            }
+            if (last.empty()) continue;
+            std::string_view value;
+            const Token* named = match_token(last, value);
+            if (named && index + 1 < arguments.size() && following_is_value(*named, value, arguments[index + 1])) ++index;
+            if (named) result.ignored.push_back(ignored_line(std::format("-{}", last), *named));
+            continue;
+        }
         std::string_view leftover;
         const Token* token = match_token(argument.substr(1), leftover);
         if (!token) {
@@ -233,6 +276,62 @@ Translated translate(std::span<const std::string_view> arguments, const ValuesTa
         result.ignored.push_back(ignored_line(argument, *token));
     }
     return result;
+}
+
+namespace {
+
+std::string_view trimmed(std::string_view text) {
+    constexpr std::string_view kBlank = " \t\r";
+    text.remove_prefix(std::min(text.find_first_not_of(kBlank), text.size()));
+    return text.substr(0, text.find_last_not_of(kBlank) + 1);
+}
+
+// The first `key` under `section` as Windows' profile calls read it: names in any case, `;` lines apart; none, nullopt.
+std::optional<std::string_view> profile_value(std::string_view ini_text, std::string_view section, std::string_view key) {
+    bool inside = false;
+    while (!ini_text.empty()) {
+        const auto end = ini_text.find('\n');
+        const std::string_view line = trimmed(ini_text.substr(0, end));
+        ini_text = end == std::string_view::npos ? std::string_view{} : ini_text.substr(end + 1);
+        if (line.starts_with('[')) {
+            if (inside) return std::nullopt;                     // the first such section is the one read
+            inside = lower_ascii(trimmed(line.substr(1, line.find(']') - 1))) == lower_ascii(section);
+            continue;
+        }
+        const auto equals = line.find('=');
+        if (!inside || line.starts_with(';') || equals == std::string_view::npos) continue;
+        if (lower_ascii(trimmed(line.substr(0, equals))) == lower_ascii(key)) return trimmed(line.substr(equals + 1));
+    }
+    return std::nullopt;
+}
+
+// GetPrivateProfileInt's: a sign and the digits it starts with, else 0.
+long leading_integer(std::string_view text) {
+    const bool negative = text.starts_with('-');
+    if (negative || text.starts_with('+')) text.remove_prefix(1);
+    long value = 0;
+    for (const char digit : text.substr(0, 9)) {
+        if (digit < '0' || digit > '9') break;
+        value = value * 10 + (digit - '0');
+    }
+    return negative ? -value : value;
+}
+
+}  // namespace
+
+std::vector<std::string> ini_switches(std::string_view ini_text, std::vector<std::string>& ignored) {
+    std::vector<std::string> options;
+    for (const Token& token : kTokens) {
+        const auto value = profile_value(ini_text, token.section, token.key);
+        if (!value) continue;
+        const bool set = token.kind == Kind::text ? !value->empty() : token.kind == Kind::boolean ? (leading_integer(*value) != 0) != (token.ini_default != 0) : leading_integer(*value) != token.ini_default;
+        if (!set) continue;
+        const bool told = std::ranges::any_of(std::span(kTokens, std::size_t(&token - kTokens)), [&](const Token& other) { return other.section == token.section && other.key == token.key; });
+        if (told) continue;                                      // -w, -window and -windowed are one row
+        if (!token.long_option.empty()) options.emplace_back(token.long_option);
+        else ignored.push_back(std::format("D2.ini [{}] {} ignored (not supported yet)", token.section, token.key));
+    }
+    return options;
 }
 
 }  // namespace d2d::switches
