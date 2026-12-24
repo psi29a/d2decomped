@@ -403,10 +403,13 @@ inline std::function<void()> g_on_button_press;
 // press that began elsewhere (on a button or box under it a moment ago, or
 // before the screen opened) clicks nothing. Sets `clicked`; a click runs the
 // button's switch or quit and returns true.
+// Its box (FUN_00500c20) runs from its record's bottom less its height up to that bottom, a row above its art (rec_top).
+constexpr bool over_button(const Button& button, int x, int y) {
+    return x >= button.x && x < button.x + button.width && y >= button.y - 1 && y < button.y + button.height - 1;
+}
 inline bool update_button(Button& button, const Mouse& mouse, Screen& current_screen,
                           std::atomic<bool>& quit) {
-    button.hovered = mouse.x >= button.x && mouse.x < button.x + button.width
-             && mouse.y >= button.y && mouse.y < button.y + button.height;
+    button.hovered = over_button(button, mouse.x, mouse.y);
     if (button.hovered && mouse.press_this_frame) {
         button.pressed = true;
         if (g_on_button_press) g_on_button_press();

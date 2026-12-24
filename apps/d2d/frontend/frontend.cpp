@@ -803,6 +803,12 @@ TitleUI other_multiplayer_ui(const Scene& scene) {
     return menu;
 }
 
+// FUN_0042ff20: loopback means no network; HOST, JOIN and the label go dark.
+void tcpip_address(TcpIpUI& tcpip, const std::string& own_ip) {
+    tcpip.has_ip = own_ip != "127.0.0.1";
+    tcpip.ip = tcpip.has_ip ? own_ip : tcpip.no_address;
+}
+
 TcpIpUI tcpip_ui(const Scene& scene, const std::string& own_ip) {
     auto str = [&](std::uint16_t id, const char* fallback) {
         const auto found = lookup_string(scene, id);
@@ -811,9 +817,8 @@ TcpIpUI tcpip_ui(const Scene& scene, const std::string& own_ip) {
     TcpIpUI tcpip;
     tcpip.heading = str(0x13fd, "TCP/IP Options");
     tcpip.ip_label = str(0x1401, "Your IP Address is: ");
-    // FUN_0042ff20: loopback means no network; HOST, JOIN and the label go dark.
-    tcpip.has_ip = own_ip != "127.0.0.1";
-    tcpip.ip = tcpip.has_ip ? own_ip : str(0x1404, "Cannot detect a valid TCP/IP address.");
+    tcpip.no_address = str(0x1404, "Cannot detect a valid TCP/IP address.");
+    tcpip_address(tcpip, own_ip);
     tcpip.host_label = str(0x13fe, "HOST GAME");
     tcpip.join_label = str(0x13ff, "JOIN GAME");
     tcpip.cancel_label = str(0x13ef, "CANCEL");

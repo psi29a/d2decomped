@@ -1541,7 +1541,18 @@ int run_windowed(std::vector<std::uint8_t>& framebuffer,
             case Screen::TcpIp: {
                 // docs/research/re/tcpip-menu.md. Esc is the screen's CANCEL,
                 // or the join box's (FUN_004fa450 names each).
-                if (prev_screen != Screen::TcpIp) tcpip = tcpip_ui(*scene, d2d::net::own_address());
+                if (prev_screen != Screen::TcpIp) {
+                    tcpip = tcpip_ui(*scene, d2d::net::own_address());
+                    tcpip.looked_ms = now_ms;
+                } else if (tcpip.box_open || !tcpip.popup.empty()) tcpip.looked_ms = now_ms;      // 0x4fd8f0's timer is off under a box
+                else if (tcpip.looked.valid()) {
+                    if (tcpip.looked.wait_for(std::chrono::seconds(0)) == std::future_status::ready) tcpip_address(tcpip, tcpip.looked.get());
+                } else if (now_ms - tcpip.looked_ms >= 5000) {
+                    std::packaged_task<std::string()> look(d2d::net::own_address);
+                    tcpip.looked = look.get_future();
+                    std::thread(std::move(look)).detach();
+                    tcpip.looked_ms = now_ms;
+                }
                 auto clicked = [&](Button& button) {
                     Screen stay = screen;
                     update_button(button, mouse, stay, quit);
@@ -1727,7 +1738,7 @@ int run_windowed(std::vector<std::uint8_t>& framebuffer,
                 const bool pad_start = session.pad_a_edge && csu.popup.empty() && !csu.confirm_delete && !csu.confirm_convert && !csu.pick_difficulty;
                 if (pad_start) {
                     const auto over = [&](const Button& button) {
-                        return mouse.x >= button.x && mouse.x < button.x + button.width && mouse.y >= button.y && mouse.y < button.y + button.height;
+                        return over_button(button, mouse.x, mouse.y);
                     };
                     const bool on_button = over(csu.create_btn) || over(csu.convert_btn) || over(csu.delete_btn) || over(csu.cancel_btn) || over(csu.ok_btn);
                     const bool on_scroll = max_scroll > 0 && mouse.x >= kScrollX && mouse.x < kScrollX + 12

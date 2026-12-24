@@ -9,6 +9,7 @@
 
 #include <array>
 #include <cstdint>
+#include <future>
 #include <span>
 #include <string>
 #include <vector>
@@ -207,6 +208,9 @@ struct TcpIpUI {
     Button box_cancel{}, box_ok{};        // 0x110, 0x111: the join box's
     std::string host_label, join_label, cancel_label, ok_label;
     std::string heading, ip_label, ip, host_text, join_text, prompt;
+    std::string no_address;               // "Cannot detect a valid TCP/IP address." (0x1404)
+    std::future<std::string> looked;      // the address looked for again (0x4fd8f0: a timer of 5 s), off the frame: it may ask a name server
+    std::uint32_t looked_ms = 0;
     bool has_ip = false;                  // not 127.0.0.1: HOST, JOIN and the label are live
     bool box_open = false;                // the join box is up
     std::string address;                  // typed into it
@@ -215,6 +219,7 @@ struct TcpIpUI {
     Button popup_ok{};                    // its OK (0xe1)
 };
 TcpIpUI tcpip_ui(const Scene& scene, const std::string& own_ip);
+void tcpip_address(TcpIpUI& tcpip, const std::string& own_ip);
 void render_tcpip(std::vector<std::uint8_t>& framebuffer, const Scene& scene, const TcpIpUI& tcpip, std::uint32_t elapsed_ms);
 void render_tcpip_popup(std::vector<std::uint8_t>& framebuffer, const Scene& scene, const TcpIpUI& tcpip);
 // FUN_0042f6e0's Sky-palette popup while FUN_00434790 tests the connection.
