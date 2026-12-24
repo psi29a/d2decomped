@@ -25,7 +25,7 @@ int main() try {
             const auto shape = button_shape(family, button);
             assert(!shape.text.empty() || !shape.lines.empty());
             for (const auto& line : shape.lines)
-                for (const float at : { line.from_x, line.from_y, line.to_x, line.to_y }) assert(at >= 0.f && at <= 1.f);
+                for (const float edge : { line.from_x, line.from_y, line.to_x, line.to_y }) assert(edge >= 0.f && edge <= 1.f);
             for (const int size : { 14, 16, 22 }) {
                 std::vector<std::uint8_t> pixels(std::size_t(kWidth * kHeight * 4), 90);
                 draw_button({ pixels, kWidth, kHeight }, { .family = family, .size = size }, button, 8, 8);

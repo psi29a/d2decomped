@@ -215,6 +215,7 @@ struct Hud { bool poisoned = false, running = false, run_down = false, weapon_se
              std::array<std::string, 2> run_keys{};      // Toggle Run's keys by name, slot 1 then slot 0; empty: unbound (FUN_00497300)
              bool touch_inv_anchor = false, touch_store_right = false, touch_compact = false;     // touch: classic panel X (flags stay off)
              bool uninterruptable = false;               // View::uninterruptable: the player in state 0x36 (the grid's tint)
+             bool pad_tips = false;                      // a pad is playing: the shop's hover text goes to item_tip too
              KeptHover* item_tip = nullptr;              // set: the inventory's and storage's item hover text goes here, for the frame's late draw
              int tohit_class = 0x13, behit_class = 0x13;   // the char panel's hover monsters (0x711f90 / 0x711f94, FUN_00466de0)
              const std::vector<d2d::rules::DurabilityIcon>* durability_icons = nullptr;    // this frame's durability alerts (draw_durability_icons)
@@ -297,6 +298,7 @@ void draw_storage(std::vector<std::uint8_t>& framebuffer, const Scene& scene, co
                   const Hud* grid = nullptr);
 // Over the Cube's Transmute button (FUN_0048a000)?
 bool transmute_at(const Scene& scene, int mouse_x, int mouse_y);
+[[nodiscard]] std::array<int, 4> transmute_box(const Scene& scene);   // left, top, width, height
 
 // A trade with another player (a joined game; NetGame::Trade's state):
 // 1 / 2 a box (waiting on them / their request, accept or decline);

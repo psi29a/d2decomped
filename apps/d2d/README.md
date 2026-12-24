@@ -53,12 +53,12 @@ shoulders cast the skills put on them; in a panel they click and step.
 |---|---|---|
 | Left stick | Walk (run follows the run toggle) | Move the cursor |
 | Right stick | Aim: turn to the thing to hit or use, without walking; with a panel open, move the cursor; in the wheel, pick. Click: Interact, to talk, pick up or use what's highlighted (in a panel or a store: use the item under the cursor) | Move the cursor |
-| A / B / X / Y, LB / RB | The skill on that button (LT held: the second bank). In a panel A clicks and B backs out; X drops the inventory item or, in a store, buys; the shoulders step the panels or the store's tabs | A clicks, B backs out; the shoulders step the screen's buttons |
+| A / B / X / Y, LB / RB | The skill on that button (LT held: the second bank). In a panel A clicks and B backs out; X moves the item to the other page, buys it or marks it to sell; Y compares; the shoulders step the panels or the store's tabs | A clicks, B backs out; the shoulders step the screen's buttons |
 | Right trigger | The main skill (Attack until you assign one): a fresh press also picks up, talks or uses | Left click |
-| Left trigger | Held: the second bank. A short tap swaps weapons | |
+| Left trigger | Held: the second bank. A short tap swaps weapons. With a panel open: the cursor to the other side | |
 | View (back) | The skill wheel: assign skills and actions | — |
 | Menu (start) | The panel list (Character, Inventory, Skill Tree, Automap, Quests, ...); in a panel, the game menu | Enter |
-| D-pad | Belt slots 1–4; with a panel open the cursor hops item to item | Up, down, left, right |
+| D-pad | Belt slots 1–4; with a panel open the cursor hops from box to box: items, slots and the panel's buttons | Up, down, left, right |
 | Left stick click | Walk / run toggle | |
 
 Change it in game: Esc, Options, Configure Controls, then Gamepad. It
@@ -88,8 +88,25 @@ Inventory is available in Actions and through Start's panel menu.
 
 B closes panels; RS uses the hovered item. Tome prompts reflect
 charges and availability. Identify waits for an unidentified target; B cancels.
-Shop stock shows Buy (X by default), and sellable bag items show Hold to sell
-(A by default). Labels follow remapped bindings. Attack / Use shows its action
+Labels follow remapped bindings.
+
+On every item screen a frame marks the box under the cursor and a bar at the
+bottom lists what its buttons do there:
+
+- **Tap X** moves an item to the open stash or Cube and back, takes a worn item
+  off, gives one to the mercenary, buys in a store or marks a carried item to
+  sell. **Hold X** drops it, or in a store buys to fill the tome, the keys or
+  the belt.
+- **Hold A** wears the item: an empty slot first, then the slot whose item
+  Compare shows. It also puts a potion in the belt. In a store it sells the
+  item, or every marked one. On a stat's button it spends all the points,
+  after a Yes.
+- **Y** shows the worn item beside the one under the cursor; again for the
+  second ring or hand. **LT** jumps to the other side.
+- The mercenary's screen is one of the shoulders' panels, with the bag beside it.
+
+A move that can't happen says why (a full page, an item you can't wear yet).
+ Attack / Use shows its action
 and target: a fresh press can use or pick up, while a held attack stays combat.
 Loot under a dead enemy requires a fresh press. Auras and self-buffs do not
 chase enemies; the active aura stays labelled across banks.

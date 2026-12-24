@@ -1305,13 +1305,14 @@ int run_windowed(std::vector<std::uint8_t>& framebuffer,
             // A menu opening puts the pad's cursor on the choice to start from.
             const auto pad_focus = screen == Screen::InGame && pad_in_use && session.last_device == touch::LastDevice::Gamepad
                 && !mouse_took_over && !touch_owns_pointer ? session.pad_focus() : std::nullopt;
-            if (pad_focus && pad_focus->key != pad_focus_key) { mouse.x = pad_focus->x; mouse.y = pad_focus->y; }
+            if (pad_focus && pad_focus->key != pad_focus_key) { mouse.x = pad_focus->x; mouse.y = pad_focus->y; session.pad_items.snapped = true; }
             pad_focus_key = pad_focus ? pad_focus->key : 0;
             if (screen != Screen::CharSelect || pad_actions.cursor_dx != 0 || pad_actions.cursor_dy != 0 || pad_actions.focus_step != 0) roster_navigation = false;
             if (screen == Screen::CharSelect && !csu.confirm_delete && !csu.confirm_convert && !csu.pick_difficulty)
                 for (const auto key : pad_actions.keys)
                     if (key == pad::Key::Up || key == pad::Key::Down || key == pad::Key::Left || key == pad::Key::Right) roster_navigation = true;
             pad_cursor_hidden = pad_field || roster_navigation || session.skillbar.picking == 3   // the wheel lights its own choice
+                || (pad_in_use && !session.pad_field() && screen == Screen::InGame && session.pad_items.snapped && session.pad_frames(mouse))   // and an item screen its box
                 || (session.touch_enabled && session.last_device == touch::LastDevice::Touch && !session.held);
             session.pad_playing = pad_in_use && session.last_device == touch::LastDevice::Gamepad;
             // The button labels of the pad playing the UI: a co-op partner's while they have the screen.
@@ -1364,8 +1365,9 @@ int run_windowed(std::vector<std::uint8_t>& framebuffer,
                 // Char select's d-pad steps its roster by key instead.
                 // Char select's d-pad steps its roster by key instead, as Configure Controls' steps its rows.
                 const bool by_key = (screen == Screen::CharSelect && !csu.confirm_delete && !csu.confirm_convert && !csu.pick_difficulty) || (screen == Screen::InGame && session.controls.open);
-                const std::vector<pad::Point> points = by_key ? std::vector<pad::Point>{} : screen == Screen::InGame ? session.pad_snap_points() : menu_buttons();
-                if (const int pick = (session.tree_open && screen == Screen::InGame ? pad::tree_pick : pad::snap_pick)(mouse.x, mouse.y, pad_actions.snap_x, pad_actions.snap_y, points); pick >= 0) {
+                const std::vector<pad::Point> points = by_key || screen == Screen::InGame ? std::vector<pad::Point>{} : menu_buttons();
+                if (!by_key && screen == Screen::InGame) session.pad_snap(mouse, pad_actions.snap_x, pad_actions.snap_y);
+                else if (const int pick = pad::snap_pick(mouse.x, mouse.y, pad_actions.snap_x, pad_actions.snap_y, points); pick >= 0) {
                     mouse.x = points[std::size_t(pick)].x; mouse.y = points[std::size_t(pick)].y;
                 }
             }
@@ -1390,8 +1392,7 @@ int run_windowed(std::vector<std::uint8_t>& framebuffer,
                 session.pad_rt_down = pad_actions.right_trigger_down;
                 session.pad_rt_edge = pad_actions.right_trigger_press;
             }
-            if (pad_actions.trade_press) session.pad_trade(mouse.x, mouse.y);
-            if (pad_actions.drop_press) session.pad_drop(mouse.x, mouse.y);
+            if (screen == Screen::InGame) session.pad_buttons(pad_actions, mouse);
             if (pad_actions.tab_step != 0) session.pad_tab(pad_actions.tab_step);
             if (pad_actions.click_press && !pad_field)   { mouse.down = true;  mouse.press_this_frame = true; }
             if (pad_actions.click_release && mouse.down) { mouse.down = false; mouse.release_this_frame = true; }

@@ -11,12 +11,15 @@
 #include "input/hold_confirm.hpp"
 #include "input/loot_chooser.hpp"
 #include "input/pad_hold.hpp"
+#include "input/pad_items.hpp"
+#include "input/pad_snap.hpp"
 #include "input/teleport_aim.hpp"
 #include "input/touch/effects.hpp"
 #include "input/touch/gestures.hpp"
 #include "input/touch/input.hpp"
 #include "input/touch/trade.hpp"
 #include "input/touch/ui_sound.hpp"
+#include "items/equip_choice.hpp"
 #include "items/item_use.hpp"
 #include "items/use_item.hpp"
 #include "netgame.hpp"
@@ -480,10 +483,9 @@ struct ClientSession {
     bool pad_south_down = false, pad_south_edge = false;             // the south button, outside the field
     bool pad_rt_down = false, pad_rt_edge = false;                   // the right trigger, outside the field
     hold_confirm::Hold pad_hold;
-    std::string pad_hold_text;
-    float pad_hold_fraction = 0.f;
     pad::Family pad_family = pad::Family::Xbox;   // the screen's pad's button labels (main sets it)
-    void draw_hold_cue(std::vector<std::uint8_t>& framebuffer) const;
+    void draw_pad_tips(std::vector<std::uint8_t>& framebuffer, int mouse_x, const KeptHover& tip, const d2d::d2s::Item* item) const;
+    void draw_pad_items(std::vector<std::uint8_t>& framebuffer, const Mouse& mouse, const KeptHover& tip) const;
     [[nodiscard]] PadPick pad_action_pick();
     [[nodiscard]] PadPick pad_attack_pick();       // the foe the pad's skill would hit now: lit, and named at the top
     [[nodiscard]] bool pad_steering(const PadPlayer& player_pad) const { return player_pad.move.aim || player_pad.move.active; }
@@ -653,12 +655,30 @@ struct ClientSession {
     // Where the pad's cursor goes when a menu opens (or its lines change): the choice to start on.
     struct PadFocus { int key = 0, x = 0, y = 0; };
     [[nodiscard]] std::optional<PadFocus> pad_focus() const;
-    [[nodiscard]] std::vector<pad::Point> pad_snap_points() const;
+    [[nodiscard]] int pad_screen() const;                           // PadScreen
+    [[nodiscard]] const Scene::InvLayout* pad_grid(int panel) const;
+    [[nodiscard]] std::vector<pad::SnapBox> pad_boxes() const;
+    void pad_snap(Mouse& mouse, int step_x, int step_y);
+    void pad_buttons(pad::Actions& actions, Mouse& mouse);
+    void pad_say(std::string words);
+    [[nodiscard]] bool pad_frames(const Mouse& mouse) const;         // the cursor is on a box, which shows a frame
+    [[nodiscard]] std::string pad_bar_text() const;
+    PadItems pad_items;
+    void pad_goes(Mouse& mouse, const pad::SnapBox& box);
+    [[nodiscard]] const d2d::d2s::Item* pad_item(const pad::SnapBox& box, const Mouse& mouse) const;
+    [[nodiscard]] std::pair<int, int> pad_room(const d2d::d2s::Item& item, int panel) const;
+    void pad_carry(int item, Command first, Command next, bool stow);
+    void drive_pad_chore();
+    void pad_leaves(const pad::SnapBox& box, const Mouse& mouse);
+    void drive_pad_leaving(Mouse& mouse);
+    [[nodiscard]] PadSend pad_move(const d2d::d2s::Item& item, bool worn_by_merc) const;
+    void pad_moves(const pad::SnapBox& box, const d2d::d2s::Item& item, const Mouse& mouse);
+    void drive_pad_side(const pad::SnapBox* box, const Mouse& mouse, float seconds);
+    void pad_fill_bar(const pad::SnapBox* box, const d2d::d2s::Item* item, const PadHoldQuery& query, const EquipChoice& choice, int stat, bool shelf, bool sells_marked,
+                      const Mouse& mouse);
     [[nodiscard]] const d2d::d2s::Item* bag_at(int mouse_x, int mouse_y) const;
     [[nodiscard]] Scene::InvLayout touch_inv_layout() const;
-    void pad_trade(int mouse_x, int mouse_y);
-    void pad_drop(int mouse_x, int mouse_y);
-    void drive_pad_hold(Mouse& mouse, float seconds);
+    void drive_pad_hold(Mouse& mouse, float seconds);   // the holds and the action bar, each update
     [[nodiscard]] ItemUse item_use(const d2d::d2s::Item& item) const;
     // The pad's Secondary (B) is Back with the gold box up, or where the stash
     // or Cube is up (no key toggles them) and the cursor's on no item: true when it's taken.

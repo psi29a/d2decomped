@@ -305,6 +305,7 @@ target_sources(d2d PRIVATE
     input/loot_chooser.cpp
     input/loot_radial.cpp
     input/pad_glyph.cpp
+    input/pad_snap.cpp
     input/pointer_events.cpp
     input/teleport_aim.cpp
     input/touch/effects.cpp
@@ -314,6 +315,7 @@ target_sources(d2d PRIVATE
     input/touch/trade.cpp
     input/touch/ui_sound.cpp
     items/cursor.cpp
+    items/equip_choice.cpp
     items/items.cpp
     items/use_item.cpp
     load.cpp
@@ -349,6 +351,7 @@ target_sources(d2d PRIVATE
     session/monster_looks.cpp
     session/near_players.cpp
     session/net.cpp
+    session/pad_panels.cpp
     session/setup.cpp
     session/skillpad.cpp
     session/staff_show.cpp

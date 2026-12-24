@@ -1097,10 +1097,9 @@ auto ClientSession::update(std::vector<std::uint8_t>& framebuffer, const Mouse& 
         if (!mouse.down && !mouse.release_this_frame) menu_press = false;
         // The refused buy's box (an npc_menu over the store) takes the click, press and release.
         if (store.npc >= 0 && npc_menu.npc < 0 && !menu_press) {
-            static constexpr int kBtnX[4] = { 116, 169, 221, 273 };
             for (int i = 0; i < 4; ++i) {
                 const int store_x = touch_store_panel_x();
-                const int button_x = store_x - 1 + kBtnX[i], button_y = panel_at_y(416) - 32 + 1;
+                const int button_x = store_x - 1 + kStoreButtonX[i], button_y = panel_at_y(416) - 32 + 1;
                 const bool hovered = mouse.x >= button_x && mouse.x < button_x + 32 && mouse.y >= button_y && mouse.y < button_y + 32;
                 if (hovered && mouse.down) store.pressed[std::size_t(i)] = true;
                 if (hovered && mouse.release_this_frame && i < 2) store.mode = store.mode == i + 1 ? 0 : i + 1;

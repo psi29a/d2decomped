@@ -688,6 +688,10 @@ static int cube_bottom(const Scene& scene) {
     return panel_dy() + (scene.cube_panel.frames_per_direction() ? int(scene.cube_panel.frame(0, 0).height) : 0) + 0xe0;
 }
 
+std::array<int, 4> transmute_box(const Scene& scene) {
+    return { panel_dx() + 0x91, cube_bottom(scene) - 0xde, 0x27, 0x27 };   // transmute_at's, edges excluded
+}
+
 bool transmute_at(const Scene& scene, int mouse_x, int mouse_y) {
     const int bottom = cube_bottom(scene);
     return mouse_x > panel_dx() + 0x90 && mouse_x < panel_dx() + 0xb8 && mouse_y > bottom - 0xdf && mouse_y < bottom - 0xb7;

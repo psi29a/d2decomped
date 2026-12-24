@@ -18,6 +18,7 @@ namespace d2d::client::pad {
 
 namespace {
 
+constexpr std::string_view kHoldWord = "Hold ";
 constexpr char kMark = '\x01', kHoldMark = '\x02';   // then '0' + the button
 constexpr int kRingRoom = 4;                     // either side of a hold's icon
 constexpr std::array<std::uint8_t, 3> kFill{ 18, 16, 13 }, kInk{ 240, 236, 224 };
@@ -186,18 +187,19 @@ void draw_button(const Canvas& canvas, const PromptLook& look, Button button, in
 int measure_prompt(const PromptLook& look, std::string_view prompt) {
     int width = 0;
     walk_prompt(prompt, [&](std::string_view text) { width += look.font ? look.font->measure(text) : 0; },
-                [&](Button button, bool hold) { width += button_width(look, button) + (hold ? 2 * kRingRoom : 0); });
+                [&](Button button, bool hold) { width += button_width(look, button) + (hold ? 2 * kRingRoom + (look.font ? look.font->measure(kHoldWord) : 0) : 0); });
     return width;
 }
 
 int draw_prompt(const Canvas& canvas, const PromptLook& look, int left, int top, std::string_view prompt, const HoldRing& ring) {
-    walk_prompt(prompt,
-        [&](std::string_view text) {
-            if (!look.font || !look.pal) return;
-            left = look.font->draw_tinted(canvas.pixels, std::uint32_t(canvas.width), std::uint32_t(canvas.height), *look.pal, left,
-                                          top + (look.size - look.font->line_height()) / 2, text, look.tint[0], look.tint[1], look.tint[2]);
-        },
+    const auto words = [&](std::string_view text) {
+        if (!look.font || !look.pal) return;
+        left = look.font->draw_tinted(canvas.pixels, std::uint32_t(canvas.width), std::uint32_t(canvas.height), *look.pal, left,
+                                      top + (look.size - look.font->line_height()) / 2, text, look.tint[0], look.tint[1], look.tint[2]);
+    };
+    walk_prompt(prompt, words,
         [&](Button button, bool hold) {
+            if (hold) words(kHoldWord);
             const bool going = hold && button == ring.button && ring.done > 0.f;
             draw_button(canvas, look, button, left + (hold ? kRingRoom : 0), top, going, !hold ? -1.f : going ? ring.done : 0.f);
             left += button_width(look, button) + (hold ? 2 * kRingRoom : 0);

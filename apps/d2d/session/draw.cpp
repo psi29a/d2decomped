@@ -455,6 +455,7 @@ auto ClientSession::draw_view(std::vector<std::uint8_t>& framebuffer, std::vecto
         automap_frame();
         const bool touch_compact = touch_hides_classic_hud();
         const bool pad_bar = pad_playing && skillbar.mode_on && skillpad::tray_visible(skillbar.legend_on, skillbar.strip_on, skillbar.wheel_on, skillbar.picking);
+        const bool pad_tips = pad_playing && (pad_screen() != kPadNone || gold_box);   // descriptions stay in one place (draw_pad_tips)
         auto belt_names = belt_key_names;
         if (pad_bar) {
             const auto name = [&](pad::Action action) {
@@ -562,7 +563,7 @@ auto ClientSession::draw_view(std::vector<std::uint8_t>& framebuffer, std::vecto
                       !(pmode == kModeDD && !view.corpses.empty()),    // dead, the corpse lies there instead
                       &player_look, all_names || near_names,   // Alt, or a slot bound to Show Items
                       Hud{ view.poisoned, view.running, run_down, character.header.weapon_set != 0, coop_hud_hidden() || touch_compact,
-                          left_panel_open(), inv_open || tree_open, view.stamina_blue, view.stamina_shrine, std::move(belt_names), &character.header, frame_ms / 40, pad_bar, &hud_hovers, view.life_preview, view.mana_preview, life_text, mana_text, holy_shield, run_key_names, false, false, touch_compact, view.uninterruptable, &item_tip, panel_tohit_class, panel_behit_class, &durability_icons, &ammo_icons, &use_marks, warp_fade.alpha(frame_ms), &warp_label, &draw_tree, &globe_texts, gold_box.has_value(), flash_frame, flash_held, mark }, wide, { hero_x - cam_x, hero_y - cam_y }, view.ghost, alert_clocks, object_flashes, npc_ids, object_names);
+                          left_panel_open(), inv_open || tree_open, view.stamina_blue, view.stamina_shrine, std::move(belt_names), &character.header, frame_ms / 40, pad_bar, &hud_hovers, view.life_preview, view.mana_preview, life_text, mana_text, holy_shield, run_key_names, false, false, touch_compact, view.uninterruptable, pad_tips, &item_tip, panel_tohit_class, panel_behit_class, &durability_icons, &ammo_icons, &use_marks, warp_fade.alpha(frame_ms), &warp_label, &draw_tree, &globe_texts, gold_box.has_value(), flash_frame, flash_held, mark }, wide, { hero_x - cam_x, hero_y - cam_y }, view.ghost, alert_clocks, object_flashes, npc_ids, object_names);
         warp_taken_level = view.level;
         warp_taken = warp_label.shown ? warp_label.warp : -1;
         for (const auto& body : view.bodies)                       // local co-op: a body being raised
@@ -630,7 +631,6 @@ auto ClientSession::draw_view(std::vector<std::uint8_t>& framebuffer, std::vecto
         const bool left_up = char_open || quest_log.open || waypoint.open || party.open || hireling.open;
         const auto bar_span = d2d::rules::monster_bar_span(ui_width(), left_up, inv_open || tree_open, store.npc >= 0 || stash_open || cube_open);
         view_overlays(framebuffer, *scene, view, hovered_monster(), cam_x, cam_y, unit.x, unit.y, &light, bar_span);
-        draw_hold_cue(framebuffer);
         if ((!coop_hud_hidden() || skillbar.picking) && (!touch_hides_classic_hud() || skillbar.picking != 0))
             skillbar.draw(framebuffer, held ? -1 : mouse.x, held ? -1 : mouse.y, tip_env());
         if (net_game && net_game->trade.state != 0) {
@@ -693,7 +693,7 @@ auto ClientSession::draw_view(std::vector<std::uint8_t>& framebuffer, std::vecto
                 draw_hover_text(framebuffer, *scene, { { std::move(tip), kTextWhite } }, button_x - 3, button_x - 3, bottom, bottom);
             }
         draw_globe_texts(framebuffer, *scene, globe_texts);   // FUN_00498120, after the buttons and the mini-panel, before FUN_00503000
-        draw_kept_hover(framebuffer, *scene, item_tip);   // over the panels' gold and close buttons and the stash (FUN_00503000)
+        if (!pad_tips) draw_kept_hover(framebuffer, *scene, item_tip);   // over the panels' gold and close buttons and the stash (FUN_00503000)
         draw_skill_tree_tip(framebuffer, *scene, tree_tip);
         draw_hud_hovers(framebuffer, *scene, hud_hovers);
         if (game_menu.open) game_menu.draw(framebuffer, *scene);
@@ -701,12 +701,12 @@ auto ClientSession::draw_view(std::vector<std::uint8_t>& framebuffer, std::vecto
             const auto label = [&](pad::Action action) { return pad::glyph(pad_config.bindings, action); };
             if (pad_field()) draw_prompt(framebuffer, *scene, ui_width() / 2 - 166, ui_height() - 37, label(pad::Action::ToggleRun));   // by the run button
             if (const int active = pad_panel(); active >= 0) {
-                static constexpr std::array<std::string_view, 6> names{ "Party", "Quest Log", "Character", "Inventory", "Skill Tree", "Options" };
                 std::string tabs = label(pad::Action::TabPrev) + " < ";
-                for (int index = 0; index < 6; ++index) {
-                    if (index == active) tabs += "[";
-                    tabs += names[std::size_t(index)];
-                    tabs += index == active ? "] | " : " | ";
+                for (const auto& tab : kPadTabs) {
+                    if (tab.panel == 6 && !(character.expansion && view.merc_sheet)) continue;
+                    if (tab.panel == active) tabs += "[";
+                    tabs += tab.name;
+                    tabs += tab.panel == active ? "] | " : " | ";
                 }
                 tabs += "> " + label(pad::Action::TabNext);
                 const bool blocked = held || identify_with >= 0 || use_item.open() || gold_box;
@@ -722,7 +722,8 @@ auto ClientSession::draw_view(std::vector<std::uint8_t>& framebuffer, std::vecto
         }
         if (party.open && (net_game || lan_game() || coop_hud_hidden() || !party_preview.empty() || pad_playing)) party.draw(framebuffer, *scene, party_rows(), party_own(), mouse.x, mouse.y);
         if (hireling.open && view.merc_sheet)
-            hireling.draw(framebuffer, *scene, *view.merc_sheet, merc_label, character.merc_items, held, mouse.x, mouse.y);
+            hireling.draw(framebuffer, *scene, *view.merc_sheet, merc_label, character.merc_items, held, mouse.x, mouse.y, pad_playing ? &item_tip : nullptr);
+        if (pad_playing) draw_pad_items(framebuffer, mouse, item_tip);
         if (scroll.open) scroll_sound = scroll.draw(framebuffer, *scene, now_ms) || scroll_sound;
         if (help.open) help.draw(framebuffer, *scene, key_table);
         if (controls.open) controls.draw(framebuffer, *scene, wall_ms);
@@ -852,11 +853,6 @@ auto ClientSession::pad_hover_npc(const PadPick& pick) const -> int {
                 if (view.ground[index].id == pick.id) return -1000 - int(index);
         } else if (pick.kind == PadPick::kThing) return pick.id;
         return -1;
-    }
-
-auto ClientSession::draw_hold_cue(std::vector<std::uint8_t>& framebuffer) const -> void {
-        if (!scene || pad_hold_text.empty()) return;
-        draw_prompt_plate(framebuffer, *scene, ui_width() / 2, ui_height() - 0x4c, pad_hold_text, kPromptGold, { pad_south_down ? pad::Button::South : pad::Button::RightTrigger, pad_hold_fraction });
     }
 
 // An event message's line (FUN_0049eb10, by +1; the strings by id), or

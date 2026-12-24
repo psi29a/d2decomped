@@ -623,7 +623,7 @@ void render_ingame(std::vector<std::uint8_t>& framebuffer,
             if (store && store->npc >= 0)
             {
                 const int store_x = hud.touch_store_right ? panel_at_x(0x140) : panel_dx();
-                draw_store(framebuffer, scene, *store, mouse_x, mouse_y, hover_wearer, inventory, store_x);
+                draw_store(framebuffer, scene, *store, mouse_x, mouse_y, hover_wearer, inventory, store_x, hud.pad_tips ? hud.item_tip : nullptr);
                 if (hud_stats) draw_gold(framebuffer, scene, *hud_stats, true);
             }
         };

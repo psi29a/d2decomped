@@ -5,6 +5,7 @@
 #include "common.hpp"
 #include "game_api.hpp"
 #include "items/items.hpp"
+#include "panels/panels.hpp"
 #include "scene.hpp"
 #include "screen.hpp"
 #include "ui.hpp"
@@ -50,10 +51,10 @@ constexpr std::array<ValueBox, 12> kValues = { {
     { 0, 154, 306, 48, kDex }, { 0, 154, 330, 48, kDamage }, { 0, 154, 354, 48, kDefense }, { 0, 309, 282, 48, kFire },
     { 0, 309, 306, 48, kCold }, { 0, 309, 330, 48, kLight }, { 0, 309, 354, 48, kPoison }, { 210, 305, 215, 0, kLife },
 } };
-constexpr std::array<int, 4> kMercSlots = { d2d::d2s::body_location::kHead, d2d::d2s::body_location::kTorso,
-                                        d2d::d2s::body_location::kRightArm, d2d::d2s::body_location::kLeftArm };
 
 }  // namespace
+
+std::array<int, 4> HirelingPanel::close_box() { return { close_x(), close_bottom() - 0x20, 0x21, 0x21 }; }
 
 int HirelingPanel::input(const Scene& scene, const Mouse& mouse, bool holding) {
     const bool on_close = mouse.x >= close_x() && mouse.x <= close_x() + 0x20 && mouse.y >= close_bottom() - 0x20 && mouse.y <= close_bottom();
@@ -64,7 +65,7 @@ int HirelingPanel::input(const Scene& scene, const Mouse& mouse, bool holding) {
         return -1;
     }
     if (!mouse.press_this_frame) return -1;
-    for (const int slot : kMercSlots) {
+    for (const int slot : kSlots) {
         const auto& box = scene.layouts().merc_layout.slots[std::size_t(slot)];
         if (box[2] <= 0 || mouse.x < box[0] || mouse.x >= box[0] + box[2] || mouse.y < box[1] || mouse.y >= box[1] + box[3]) continue;
         return holding ? 0 : slot;                                     // 0x61: give the held item, or take this slot's
@@ -75,7 +76,7 @@ int HirelingPanel::input(const Scene& scene, const Mouse& mouse, bool holding) {
 // FUN_00493020 / FUN_004930a0 / FUN_00493100 draw the stock name and level;
 // FUN_004934d0 supplies the stock held-item eligibility used by merc_slot.
 void HirelingPanel::draw(std::vector<std::uint8_t>& framebuffer, const Scene& scene, const View::MercSheet& sheet, const std::string& name,
-                         const std::vector<d2d::d2s::Item>& worn, const std::optional<d2d::d2s::Item>& held, int mouse_x, int mouse_y) const {
+                         const std::vector<d2d::d2s::Item>& worn, const std::optional<d2d::d2s::Item>& held, int mouse_x, int mouse_y, KeptHover* kept) const {
     const auto& pal = scene.act_pal.entries().empty() ? scene.pal : scene.act_pal;
     const auto cel = [&](const d2d::dc6::Sprite& sprite, int frame, int left, int bottom) {   // FUN_004f6480, draw mode 5
         if (frame < 0 || std::uint32_t(frame) >= sprite.frames_per_direction()) return;
@@ -105,7 +106,7 @@ void HirelingPanel::draw(std::vector<std::uint8_t>& framebuffer, const Scene& sc
     // merc would wear it, red where it wouldn't (FUN_0048b3f0, FUN_0048b290).
     const d2d::d2s::Item* hover = nullptr;
     std::array<int, 4> hover_box{};
-    for (const int slot : kMercSlots) {
+    for (const int slot : kSlots) {
         const auto& box = scene.layouts().merc_layout.slots[std::size_t(slot)];
         if (box[2] <= 0 || mouse_x < box[0] || mouse_x >= box[0] + box[2] || mouse_y < box[1] || mouse_y >= box[1] + box[3]) continue;
         if (held) {
@@ -180,7 +181,9 @@ void HirelingPanel::draw(std::vector<std::uint8_t>& framebuffer, const Scene& sc
     }
     if (hover && !held) {
         const d2d::rules::Wearer merc{ -1, sheet.str, sheet.dex, sheet.level };
-        draw_hover_text(framebuffer, scene, item_lines(scene, *hover, sheet.level, &merc, &worn), hover_box[0], hover_box[0] + hover_box[2], hover_box[1] + hover_box[3], hover_box[1]);
+        auto lines = item_lines(scene, *hover, sheet.level, &merc, &worn);
+        if (kept) *kept = KeptHover{ std::move(lines), hover_box[0], hover_box[0] + hover_box[2], hover_box[1] + hover_box[3], hover_box[1] };
+        else draw_hover_text(framebuffer, scene, lines, hover_box[0], hover_box[0] + hover_box[2], hover_box[1] + hover_box[3], hover_box[1]);
     }
 }
 

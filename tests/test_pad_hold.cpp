@@ -18,7 +18,6 @@
 
 using d2d::client::PadHoldKind;
 using d2d::client::PadHoldQuery;
-using d2d::client::pad_drops_from_bag;
 using d2d::client::pad_hold_can_equip;
 using d2d::client::pad_hold_kind;
 using d2d::client::pad_shows_hold_cue;
@@ -89,10 +88,9 @@ int main() try {
     assert(d2d::rules::auto_belt(tables, items, 9, 4));
     assert(items[4].location == d2d::d2s::item_location::kBelt);
 
-    // A joined game does not equip, and does not pick a bag item up and drop it.
+    // Touch does not equip in a joined game.
     // The hold line is only for the pad.
     assert(pad_hold_can_equip(false, true) && !pad_hold_can_equip(true, true) && !pad_hold_can_equip(false, false));
-    assert(pad_drops_from_bag(false) && !pad_drops_from_bag(true));
     assert(pad_shows_hold_cue(true, true, false, false));
     assert(!pad_shows_hold_cue(false, true, true, true));
     assert(!pad_shows_hold_cue(true, false, false, false));

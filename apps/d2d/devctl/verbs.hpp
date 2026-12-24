@@ -6,12 +6,11 @@
 // main.cpp; `debug`'s sub-verbs are in debug_*.cpp beside this.
 #pragma once
 
-#include "input/pad_glyph.hpp"
-
 #include "audio/audio.hpp"
 #include "common.hpp"
 #include "debug.hpp"
 #include "frontend/frontend.hpp"
+#include "input/pad_glyph.hpp"
 #include "panels/panels.hpp"
 #include "platform.hpp"
 #include "scene.hpp"
@@ -251,6 +250,17 @@ void register_game_verbs(d2d::devctl::Channel& channel, Window& win, Screen& scr
     });
     // Every item of the in-game character with its hover text, one item
     // per paragraph (headless check for the tooltips).
+    // The d-pad's boxes on the open panels: x y width height side item name, the cursor's with a *.
+    channel.on("snaps", [&](const std::vector<std::string>&) {
+        std::string out;
+        const auto boxes = session.pad_boxes();
+        const int under = pad::box_at(boxes, session.pad_items.cursor.first, session.pad_items.cursor.second);
+        for (int index = 0; index < int(boxes.size()); ++index) {
+            const auto& box = boxes[std::size_t(index)];
+            out += std::format("{}{} {} {} {} {} {} {}\n", index == under ? "*" : "", box.x, box.y, box.width, box.height, int(box.side), box.item, box.name);
+        }
+        return out + "ok\n";
+    });
     channel.on("items", [&](const std::vector<std::string>&) {
         if (!scene) return std::string("err no scene\n");
         std::string out;
@@ -380,7 +390,8 @@ void register_game_verbs(d2d::devctl::Channel& channel, Window& win, Screen& scr
              + " radial_skill=" + std::to_string(session.wheel_at >= 0 && session.wheel_at < int(session.wheel_ids.size()) ? session.wheel_ids[std::size_t(session.wheel_at)] : -1)
              + " radial_at=" + std::to_string(session.wheel_at)
              + " assignment=" + pad::plain(session.pad_family, session.assignment_feedback)
-             + " prompt=" + pad::plain(session.pad_family, session.pad_hold_text.empty() ? session.skillbar.mode_hint : session.pad_hold_text)
+             + " prompt=" + pad::plain(session.pad_family, session.pad_items.bar.empty() ? session.skillbar.mode_hint : session.pad_bar_text())
+             + " pad_note=" + (session.now_ms < session.pad_items.note_until ? session.pad_items.note : std::string())
              + " inventory=" + (session.inv_open ? "1" : "0")
              + " identify=" + std::to_string(session.identify_with)
              + " pad_field=" + (session.pad_field() ? "1" : "0")

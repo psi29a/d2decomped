@@ -8,6 +8,8 @@
 
 #include <array>
 #include <cstdint>
+#include <span>
+#include <string>
 #include <string_view>
 #include <vector>
 
@@ -17,7 +19,8 @@ namespace d2d::client {
 struct PadPrompts { pad::Family family = pad::Family::Xbox; int size = 0; };
 inline PadPrompts g_pad_prompts;
 
-inline constexpr std::array<std::uint8_t, 3> kPromptGold{ 199, 179, 119 }, kPromptRed{ 255, 110, 96 };
+inline constexpr std::array<std::uint8_t, 3> kPromptGold{ 199, 179, 119 }, kPromptRed{ 255, 110, 96 },
+    kPromptFrame{ 255, 224, 140 };
 
 [[nodiscard]] pad::PromptLook prompt_look(const Scene& scene, const std::array<std::uint8_t, 3>& tint = kPromptGold);
 [[nodiscard]] int prompt_width(const Scene& scene, std::string_view prompt);
@@ -28,6 +31,10 @@ int draw_prompt(std::vector<std::uint8_t>& framebuffer, const Scene& scene, int 
 // Centred on `centre` over a dark plate, kept on the screen.
 void draw_prompt_plate(std::vector<std::uint8_t>& framebuffer, const Scene& scene, int centre, int top, std::string_view prompt,
                        const std::array<std::uint8_t, 3>& tint = kPromptGold, const pad::HoldRing& ring = {});
+// The action bar: the prompts side by side, centred, their last row's foot on `bottom`; a row that fills goes on above.
+void draw_prompt_bar(std::vector<std::uint8_t>& framebuffer, const Scene& scene, int bottom, std::span<const std::string> prompts, const pad::HoldRing& ring = {});
+// A bright two-pixel frame just inside the box, edged dark on both sides.
+void draw_frame(std::vector<std::uint8_t>& framebuffer, int left, int top, int width, int height, const std::array<std::uint8_t, 3>& tint);
 // The box's pixels at `kept` / 4 of their light.
 void darken_box(std::vector<std::uint8_t>& framebuffer, int left, int top, int width, int height, int kept = 1);
 

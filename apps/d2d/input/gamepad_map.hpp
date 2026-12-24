@@ -260,6 +260,8 @@ struct Actions {
     int   snap_x = 0, snap_y = 0;                  // a panel's d-pad press: hop the cursor this way (-1..1 each)
     bool  trade_press = false;                     // a store's X: buy the stock under the cursor
     bool  drop_press = false;                      // X drops the inventory item under the cursor
+    bool  side_down = false;                       // either of those two's button held
+    bool  side_jump = false, compare_press = false;   // an item screen's LT and Y
     bool  south_down = false, south_press = false;
     bool  right_trigger_down = false, right_trigger_press = false;
     bool  loot_cancel = false;
@@ -490,6 +492,10 @@ public:
             out.assign_skill = context == Context::Panel && pressed(Button::North);
             out.trade_press = hit(Action::Trade);
             out.drop_press = hit(Action::DropItem);
+            out.side_down = down(Action::Trade) || down(Action::DropItem);
+            const bool items = context == Context::Panel || context == Context::Shop;
+            out.side_jump = items && pressed(Button::LeftTrigger);
+            out.compare_press = items && pressed(Button::North);
             out.tab_step = int(hit(Action::TabNext)) - int(hit(Action::TabPrev));
             if (context == Context::Game || wheel) {
                 static constexpr std::array<Action, 6> kSkillSlots = { Action::SkillSouth, Action::SkillEast, Action::SkillWest,
