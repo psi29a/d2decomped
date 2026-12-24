@@ -19,8 +19,8 @@ The frame index each draw reads comes from the buffer's first dword: `i` for the
 four calls, `[a2]*4 + (i-4)` for the last four — so the base panel is drawn at frames
 0..3 and the open tab at frames `4t..4t+3`, matching skill-tree.md's description of
 the `skltree_<class>_back` art. The two coordinate words come from globals: x =
-[0x71146c] - [0x7a2858] minus an offset that runs -0x140 and -0x40, y = [0x7a285c] +
-[0x711470] minus an offset that runs -0xe0 and -0x30, alternating across the four
+[0x71146c] - [0x7a2858] plus an offset of -0x140 or -0x40, y = [0x7a285c] +
+[0x711470] plus an offset of -0xe0 or -0x30, alternating across the four
 corners.
 
 ## What it does
