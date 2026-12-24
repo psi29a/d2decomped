@@ -24,6 +24,7 @@
 #include <item_price.hpp>
 #include <language.hpp>
 #include <object_ids.hpp>
+#include <object_overlay.hpp>
 #include <palette.hpp>
 #include <panel_view.hpp>
 #include <show_items.hpp>
@@ -249,6 +250,9 @@ void render_ingame(std::vector<std::uint8_t>& framebuffer,
             units.back().hold = holds(npc, state);
             frames_of(npc, state, units.back());
             units.back().name_offset = npc.name_offset;
+            if (const int worn = units.back().object ? d2d::rules::object_overlay(npc.object_id, game::mode_index(object_mode)) : -1;
+                worn >= 0 && std::size_t(worn) < scene.overlay_rows.size() && scene.overlay_rows[std::size_t(worn)])
+                units.back().overs.push_back({ scene.overlay_rows[std::size_t(worn)], 0, false });
             for (const auto& object_flash : object_flashes)   // played once from its start (FUN_00470390 kind 2)
                 if (object_flash.npc == int(i) && object_flash.row >= 0 && std::size_t(object_flash.row) < scene.overlay_rows.size() && scene.overlay_rows[std::size_t(object_flash.row)])
                     units.back().overs.push_back({ scene.overlay_rows[std::size_t(object_flash.row)], object_flash.start, true });
