@@ -174,6 +174,17 @@ int main(int argc, char** argv) try {
     const Item axe = in_hand("hax", 11);
     const Item bar = in_hand("bar", 12);
 
+    // What lights under it (FUN_00483c50): its own cells green, the one item in the way yellow, or a cube among several; else red.
+    const auto lit = [&](const Item& held, int col, int row) {
+        const auto place = held_place_on_grid(tables, items, held, kInv, kInvCols, kInvRows, col, row);
+        return std::array{ place.kind, place.column, place.row, place.width, place.height };
+    };
+    assert((lit(axe, 6, 0) == std::array{ HeldPlace::kFits, 6, 0, 2, 3 }));
+    assert((lit(axe, 4, 0) == std::array{ HeldPlace::kSwap, 3, 0, 2, 2 }));
+    assert((lit(axe, 2, 0) == std::array{ HeldPlace::kBarred, 2, 0, 2, 3 }));      // the keys and the cap
+    assert((lit(axe, 1, 0) == std::array{ HeldPlace::kSwap, 0, 0, 2, 2 }));         // the cube and the keys
+    assert(lit(axe, -1, 0)[0] == HeldPlace::kNone);
+
     // Nothing under it: the put (0x18).
     assert(held_on_grid(tables, items, axe, kInv, kInvCols, kInvRows, 5, 0, kCubeCols, kCubeRows).kind == HeldDrop::kPlace);
     // Keys onto the keys: 0x21 with the stack's id (0x490439).

@@ -28,6 +28,7 @@ os.makedirs(saves)
 def make_save(name, status, cls, level):
     b = bytearray(0x2FD)
     struct.pack_into("<III", b, 0, 0xAA55AA55, 96, len(b))
+    devctl_client.tag_sections(b)
     b[0x14:0x14 + len(name)] = name.encode()
     b[0x24], b[0x28], b[0x2B] = status, cls, level
     path = os.path.join(saves, name + ".d2s")
@@ -249,6 +250,7 @@ try:
             for _ in range(3):
                 x, y = npc_at(name)
                 cmd(f"move {x} {y - 40}"); frames(2); cmd(f"click {x} {y - 40}"); frames(60)
+                if state()["speech"] != "0": cmd("key Escape"); frames(6)       # a greeting: a click on its speaker doesn't cut it
                 if state()["menu"] != "0":
                     return
             raise AssertionError(f"{name}'s menu did not open")

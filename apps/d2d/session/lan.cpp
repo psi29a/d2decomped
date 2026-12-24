@@ -117,6 +117,11 @@ auto ClientSession::lan_remove(LanPlayer& lan_player, const std::string& why) ->
             world.announce({ ev::Message::left, (*found)->character.name, {} });
         world.leave(lan_player.id);
         world.characters = saved_store;
+        // FUN_0052c900: a player gone, everyone still in is saved too.
+        for (auto& other : lan_players)
+            if (&other != &lan_player) lan_send_save(other);
+        world.act_as(world.lead());
+        if (const auto unsaved = world.save(); !unsaved.empty()) d2d::log::warn("{}: {}", world.lead().character.name, unsaved);
         d2d::log::info("lan: player {} left ({})", lan_player.id, why);
     }
 

@@ -206,3 +206,12 @@ uv run --project tools/emu python tools/emu/disasm.py 4040b0     # the copy to t
 uv run --project tools/emu python tools/emu/disasm.py 404110     # dst EDX, src EDI, room ECX
 uv run --project tools/emu python tools/emu/disasm.py 401020 20  # the root's setter
 ```
+
+## Plumbing d2d does its own way
+
+Nothing to port: `replaced.tsv` has a row for each.
+
+| Functions | What | In d2d |
+|---|---|---|
+| `FUN_00401090` | crashy::Report's deleting destructor (vftable, fclose, delete); reached by its vtable 0x6ff984 | its crash reports are Sentry's (off unless turned on) |
+| `FUN_00525100`, `FUN_005251c0` | the system language's name for the crash report; only caller FUN_00407a80 | its crash reports are Sentry's (off unless turned on) |

@@ -110,13 +110,15 @@ The stack flag picks OK (0xe1 / 0xf8) over CANCEL (0xdf / 0xfa).
 **When the test connect fails,** `FUN_00434790` shows "Cannot Connect to
 Server" (0x145b). Its OK goes back to TCP/IP Options (`FUN_0042ffe0`).
 
-**When the host refuses with `[B4, reason]`,** `FUN_0044e380` keeps the
-reason (any reason over 0x1c becomes 9) in `DAT_007a05d4`. `FUN_0044cb60`
-then draws the reason's message over the game screen: Font42, centred,
+**When the host refuses with `[B4, u32 reason]`,** `FUN_0045c850` turns the
+reason into a row: 1..6 into 0..5, 7..0x15 into 0xa..0x18, 0x17..0x1a into
+0x19..0x1c, any other into 9 (`tools/emu/refuse_reason.py`); `FUN_0044e380`
+keeps the row (over 0x1c: 9) in `DAT_007a05d4`. `FUN_0044cb60`
+then draws the row's message over the game screen: Font42, centred,
 wrapped to 600 when it is wider than the screen less 40, from y 200. The
 message is the string id from the u16 table at 0x70f384:
 
-| Reason | Id | Text |
+| Row | Id | Text |
 |---|---|---|
 | 0 | 0x14f5 | Unable to enter game. Bad character version |
 | 1..4 | 0x14f6..0x14f9 | … bad quest / waypoint / stats / skills data |
@@ -135,7 +137,7 @@ message is the string id from the u16 table at 0x70f384:
 | 0x18 | 0x14ef | A dead hardcore character cannot join or create any games |
 | 0x19, 0x1a | 0x2775, 0x2776 | classic / expansion character in the other kind's game |
 
-For an expansion character (bit 0x20 at +0x1ef of `DAT_007a0438`), reasons
+For an expansion character (bit 0x20 at +0x1ef of `DAT_007a0438`), rows
 0x14 and 0x15 use 0x5522 / 0x5521 instead ("must kill Baal …").
 
 ## d2d
@@ -150,4 +152,3 @@ For an expansion character (bit 0x20 at +0x1ef of `DAT_007a0438`), reasons
   draws it over the game screen, because its join runs inside the game loop.
 - Anything game.exe never meets shows d2d's own words in that popup: a name
   a game.exe host won't take, a host that doesn't finish the join, a desync.
-- The address is read once when the screen opens, not every 5 s.

@@ -1,0 +1,41 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// The Party screen's words on how two players stand (tools/emu/party_name_hover.py).
+#pragma once
+
+#include <array>
+#include <cstddef>
+
+namespace d2d::rules {
+
+// The box over a row's name (FUN_0049b030): string ids and text colours, the second line in a hardcore game alone. `ours` our
+// relation flags toward the player (1 may loot, 8 hostile), `theirs` theirs toward us (FUN_0047a5b0 .. FUN_0047a670). A string
+// takes the player's name but for the ones both share, which have no place for it.
+struct PartyHover { int first = 0, first_colour = 0, second = -1, second_colour = 0; };
+[[nodiscard]] constexpr PartyHover party_hover(int save_class, int ours, int theirs, bool hardcore) {
+    const bool female = save_class == 0 || save_class == 1 || save_class == 6;
+    const auto pick = [&](int flag, std::array<int, 4> his, std::array<int, 4> hers) {
+        return (female ? hers : his)[std::size_t(((theirs & flag) != 0 ? 1 : 0) + ((ours & flag) != 0 ? 2 : 0))];
+    };
+    PartyHover hover;
+    hover.first = pick(8, { 0x2783, 0x277f, 0x2781, 0x277e }, { 0x2783, 0x2780, 0x2782, 0x277e });
+    hover.first_colour = (theirs & 8) != 0 ? 1 : (ours & 8) != 0 ? 8 : 0;
+    if (!hardcore) return hover;
+    hover.second = pick(1, { 0x2789, 0x2787, 0x2785, 0x2784 }, { 0x2789, 0x2788, 0x2786, 0x2784 });
+    hover.second_colour = (theirs & 1) != 0 ? 4 : (ours & 1) != 0 ? 9 : 0;
+    return hover;
+}
+
+// The word where a row's button is (FUN_0049a460), centred in 0x35 from `left`; string 0 none. State 1 has no button.
+struct PartyWord { int string = 0, colour = 0, left = 0xbe; };
+[[nodiscard]] constexpr PartyWord party_button_word(int state, bool in_a_party, bool in_ours) {
+    switch (state) {
+        case 0: return { 0x1036 };
+        case 1: return !in_a_party ? PartyWord{} : in_ours ? PartyWord{ 0x1034, 2, 0x9b } : PartyWord{ 0x1035, 8, 0xaf };
+        case 2: return { 0x1037 };
+        case 3: return { 0x1038 };
+        case 4: return { 0x13ef };
+        default: return {};
+    }
+}
+
+}  // namespace d2d::rules

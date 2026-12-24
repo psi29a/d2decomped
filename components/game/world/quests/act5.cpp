@@ -24,6 +24,7 @@
 #include <quests.hpp>
 #include <quests_act5.hpp>
 #include <rules.hpp>
+#include <sound_ids.hpp>
 #include <tuple>
 #include <utility>
 #include <vector>
@@ -187,6 +188,38 @@ auto World::act5_alert(int hc_idx) -> bool {
             || prison.alert(quests(), hc_idx, carries(d2d::rules::PrisonQuest::kPotionCode)) || betrayal.alert(quests(), hc_idx) || rite.alert(quests(), hc_idx) || d2d::rules::EveQuest::alert(quests(), hc_idx);
     }
 
+// The acting player's Rite of Passage experience on `difficulty` (FUN_0058c5c0, rules::rite_award), each step's
+// level-up FUN_00570880's: the refill (Fight::levelled_up) and the unit sound event 2 (0x5709ed: cursor_level_up).
+auto World::rite_experience(int difficulty, std::uint32_t now_ms) -> void {
+    auto& stats = actor->character.stats;
+    const auto save_class = std::size_t(std::clamp(actor->character.character_class, 0, 6));
+    const auto before = stats;
+    const std::int64_t exp = stats.values[d2d::d2s::kExp];
+    if (d2d::rules::rite_award(stats, d2d::rules::RiteQuest::kExperience[std::size_t(difficulty)], game_data->exp_next, game_data->class_gains[save_class], game_data->max_level)) {
+        fight.levelled_up(before, now_ms);
+        cues.cue(d2d::rules::sound_ids::kCursorLevelUp, now_ms, actor->player.x, actor->player.y);
+    }
+    d2d::log::info("Rite of Passage: +{} exp", stats.values[d2d::d2s::kExp] - exp);
+}
+
+// The Ancients' share: those on the Summit (FUN_0058c7e0), then each one's party anywhere in Act 5
+// (FUN_0058c6d0), then bit 14 for the rest (LAB_0058c780).
+auto World::rite_shares(std::uint32_t now_ms) -> void {
+        const auto share = [&](Player&, bool counts) {
+            const int diff = std::clamp(actor->character.header.active_difficulty(), 0, 2);
+            const bool paid = rite.reward(quests(), counts, int(actor->character.stats.get(d2d::d2s::kLevel)), diff);
+            if (paid) rite_experience(diff, now_ms);
+            return paid;
+        };
+        const auto done_already = [&] { return d2d::rules::quest::bit(quests(), d2d::rules::RiteQuest::kQuest, 0); };
+        std::vector<const Player*> on_summit;
+        each_in_game([&](Player& player, int) { if (level_of(player)->id == d2d::rules::RiteQuest::kSummit && !done_already() && share(player, true)) on_summit.push_back(&player); });
+        each_in_game([&](Player& player, int their_act) {
+            const bool partied = std::ranges::any_of(on_summit, [&](const Player* other) { return other != &player && same_party(player, *other); });
+            if (!done_already()) share(player, their_act == 4 && partied);
+        });
+    }
+
 auto World::act5_kill(const Fight::Kill& kill, std::uint32_t now_ms) -> void {
         if (hosted_quests) return;
         // Shenk the Overseer (superunique 0x2a, bound to 0x1f: FUN_00587330).
@@ -215,7 +248,7 @@ auto World::act5_kill(const Fight::Kill& kill, std::uint32_t now_ms) -> void {
         }
         // The Ancients (FUN_0058c9a0): the last dead wins the Rite for the
         // players on the Summit of the level (FUN_0058c7e0: bits 13 and 0, the
-        // experience FUN_0058c5c0), the rest bit 14 (FUN_0058c780); the chain.
+        // experience FUN_0058c5c0), the rest bit 14 (LAB_0058c780); the chain.
         // Each while they're up: its statue due back, and its death missile
         // (FUN_0058c8d0: "ancient death center", flags 0x420) from where it
         // fell to its statue, its range the frames to get there (flag 0x400,
@@ -228,6 +261,7 @@ auto World::act5_kill(const Fight::Kill& kill, std::uint32_t now_ms) -> void {
             const auto center = game_data->missiles.find("ancient death center"), cloud = game_data->missiles.find("ancient death cloud");
             if (statue_at != level->npcs.end() && center != game_data->missiles.end() && cloud != game_data->missiles.end()) {
                 const int velocity = d2d::rules::missile_velocity(center->second.vel, center->second.vel_lev, 1);
+                // 0x46b530
                 const float dx = statue_at->x - kill.x, dy = statue_at->y - kill.y, length = std::max(std::hypot(dx, dy), 0.01f), speed = missile_speed(velocity);
                 const int apart = std::max(d2d::rules::ai_distance(subtile(statue_at->x) - subtile(kill.x), subtile(statue_at->y) - subtile(kill.y)), 1);
                 const auto frames = velocity > 0 ? std::uint32_t((std::int64_t(apart) << 16) / (std::int64_t(velocity) << 4)) : 0u;
@@ -239,21 +273,7 @@ auto World::act5_kill(const Fight::Kill& kill, std::uint32_t now_ms) -> void {
             }
         }
         if (statue >= 0 && rite.ancient_died()) {
-            each_player([&](Player&) {
-                const int diff = std::clamp(actor->character.header.active_difficulty(), 0, 2);
-                auto& stats = actor->character.stats;
-                if (!rite.reward(quests(), level->id == d2d::rules::RiteQuest::kSummit, int(stats.get(d2d::d2s::kLevel)), diff)) return;
-                const auto clvl = std::size_t(std::max<std::int64_t>(stats.get(d2d::d2s::kLevel), 1));
-                const auto& next = game_data->exp_next;
-                std::int64_t exp = d2d::rules::RiteQuest::kExperience[std::size_t(diff)];
-                if (clvl + 1 < next.size()) exp = std::min(exp, next[clvl + 1] - next[clvl]);   // FUN_00611800 rows clvl+1 and clvl
-                else exp = 0;
-                const auto save_class = std::size_t(std::max(actor->character.character_class, 0));
-                const auto before = stats;
-                if (exp > 0 && d2d::rules::gain_exp(stats, exp, next, game_data->class_gains[save_class], game_data->max_level))
-                    fight.levelled_up(before, now_ms);
-                d2d::log::info("Rite of Passage: +{} exp", exp);
-            });
+            rite_shares(now_ms);
             // Object 561 where the last fell (FUN_00555230): OperateFn 69, their farewell.
             if (game_data->builder) {
                 make_quest_object(*level, d2d::rules::RiteQuest::kFarewell, subtile(kill.x), subtile(kill.y));
@@ -268,6 +288,7 @@ auto World::act5_kill(const Fight::Kill& kill, std::uint32_t now_ms) -> void {
         // done here (record +0x88), each 1500..2999 + 6000 x difficulty on
         // the quest seed (FUN_005438b0 -> FUN_004bc500, FUN_0055b030); then
         // the game saved (FUN_0052e2a0).
+        // 0x58de30: each player with bit 13 told of the end.
         if (kill.type == int(game_data->mon_bin[std::size_t(d2d::rules::EveQuest::kBaal)]) && eve.state != 5) {
             eve.killed();
             const auto killer = std::ranges::find(players, kill.killer, [](const auto& player) { return player->id; });
@@ -310,6 +331,10 @@ auto World::act5_kill(const Fight::Kill& kill, std::uint32_t now_ms) -> void {
         if (std::size_t(kill.type) < game_data->monsters.types.size() && game_data->monsters.types[std::size_t(kill.type)].base == d2d::rules::BetrayalQuest::kNihlathak) {
             bool timer = false;                        // each player by him (FUN_0058b7a0's pass)
             each_player([&](Player& player) { timer |= betrayal.killed(quests(), rooms_near(*game_data, *level, player.player.x, player.player.y, kill.x, kill.y)); });
+            // S->C 0x89 event 17 (0x46b4a0): he's torn apart, no corpse left.
+            fight.start_show("nehlithakcontrol", kill.x, kill.y, now_ms);
+            fight.start_show("nihlithak1", kill.x, kill.y, now_ms);
+            if (const int body = fight.monster_index(kill.id); body >= 0) fight.monsters[std::size_t(body)].undrawn = true;
             if (timer) betrayal_log_in = d2d::rules::quest_timer_steps(d2d::rules::BetrayalQuest::kLogTicks);
             d2d::log::info("Betrayal of Harrogath: Nihlathak is dead");
         }
@@ -417,6 +442,7 @@ auto World::act5_hide() -> void {
             const auto& npc = level->npcs[i];
             if (level->id == d2d::rules::level_ids::kHarrogath && npc.hc_idx == d2d::rules::act5_detail::kNihlathak) npc_states[i].hidden = prison.town_left;
             if (npc.object_id == d2d::rules::PrisonQuest::kFana) npc_states[i].hidden = prison.anya != 0 && !prison.thawing;
+            // 0x589540: the frozen one's unit gone once she is home.
             if (npc.hc_idx == d2d::rules::PrisonQuest::kFrozen) npc_states[i].hidden = prison.anya == 2;
         }
     }
@@ -434,6 +460,7 @@ auto World::prison_update(std::uint32_t now_ms) -> void {
             return made_rooms != fight.spawning.levels.end() && room >= 0 && std::ranges::contains(made_rooms->second.order, std::size_t(room));
         };
         const auto marker = [&](int object_id) { return std::ranges::find(level->npcs, object_id, &Npc::object_id); };
+        // 0x58a5b0: the marker's own InitFn.
         if (const auto river = marker(d2d::rules::PrisonQuest::kRiverMarker); river != level->npcs.end() && prison.open && !prison.fana_made && room_up(*river)) {
             if (!fana_at) fana_at = now_ms + d2d::rules::PrisonQuest::kFanaFrames * kTickMs;
             else if (now_ms >= fana_at && game_data->builder) {
@@ -510,6 +537,7 @@ auto World::rite_update(std::uint32_t now_ms) -> void {
     }
 
 // FUN_0058c000 in the world: the Ancients gone, the statues and the altar to mode 0.
+// 0x58bec0, 0x58bf40: the Ancients, then the statues.
 auto World::rite_put_back(std::uint32_t now_ms) -> void {
         const auto object_index = [&](int object_id) { return int(std::ranges::find(level->npcs, object_id, &Npc::object_id) - level->npcs.begin()); };
         for (auto& monster : fight.monsters)
@@ -545,6 +573,7 @@ auto World::eve_update(std::uint32_t now_ms) -> void {
             if (std::exchange(monster.baal_in, false)) { eve.baal_gone_in(); d2d::log::info("Eve of Destruction: Baal goes into the Worldstone Chamber"); }
         }
         for (auto& monster : born) fight.add_monster(std::move(monster), level);
+        // 0x5ad970, 0x5b0a40: missile 625 sends him, at its end or with 0x64 frames left.
         if (tyrael_at && now_ms >= tyrael_at) {
             tyrael_at = 0;
             const Level* chamber = game_data->level(d2d::rules::EveQuest::kChamber);
@@ -552,10 +581,32 @@ auto World::eve_update(std::uint32_t now_ms) -> void {
             if (chamber && !tyrael.code.empty()) {
                 auto npc = tyrael;
                 std::tie(npc.x, npc.y) = chamber->nearest_free(baal_fell.first - 1.f, baal_fell.second - 1.f);
+                for (auto& missile : fight.missiles)                      // 0x46bff0: the roof comes down about him
+                    if (chamber == level && missile.info && missile.info->clt_do == 64) { missile.clt_count[1] = 1; missile.target_x = npc.x; missile.target_y = npc.y; }
                 const_cast<Level&>(*chamber).npcs.push_back(std::move(npc));   // GameData owns its levels mutable (gamedata.cpp)
                 d2d::log::info("Eve of Destruction: Tyrael comes");
             }
         }
+    }
+
+// FUN_0046bf30: with Baal dead a player in the Throne room's or the Chamber's level has the "worldstone shake" on them, which runs
+// on (its frames never count down) till they leave.
+auto World::worldstone_shakes(std::uint32_t now_ms) -> void {
+        constexpr int kShake = 66;                                  // its pCltDoFunc
+        const auto is_shake = [](const Missile& missile) { return missile.info && missile.info->clt_do == kShake; };
+        const bool shaking = eve.state == 5 && level && (level->id == d2d::rules::level_ids::kThroneOfDestruction || level->id == d2d::rules::level_ids::kWorldstoneChamber);
+        std::vector<int> here;
+        if (shaking)
+            each_player([&](Player& player) {
+                here.push_back(player.id);
+                const auto found = std::ranges::find_if(fight.missiles, [&](const Missile& missile) { return is_shake(missile) && missile.caster == player.id; });
+                auto* control = found != fight.missiles.end() ? &*found : fight.start_show("worldstone shake", player.player.x, player.player.y, now_ms);
+                if (!control) return;
+                control->caster = player.id;
+                control->x = player.player.x; control->y = player.player.y;
+                control->dies = now_ms + std::uint32_t(std::max(control->info->range, 1)) * 40;
+            });
+        std::erase_if(fight.missiles, [&](const Missile& missile) { return is_shake(missile) && !std::ranges::contains(here, missile.caster); });
     }
 
 // Frozen Anya (OperateFn 67, FUN_0058abc0): the potion taken, her thaw.
@@ -638,6 +689,7 @@ auto World::act5_operate(int npc_index, std::uint32_t now_ms) -> bool {
         if (!potion) actor->events.push_back(ev::Speech{ npc_index, d2d::rules::PrisonQuest::kNoPotion });
         if (prison.thaw(quests(), potion)) {
             take_carried(d2d::rules::PrisonQuest::kPotionCode);
+            fight.start_show("anya center", object.x, object.y, now_ms);      // S->C 0x89 event 16 (0x46b440)
             // LAB_00589aa0 (FUN_005537d0): the rest, bit 14.
             each_player([&](Player&) {
                 auto& bits = quests();
@@ -675,6 +727,7 @@ auto World::act5_update(std::uint32_t now_ms) -> void {
             if (anya != level->npcs.end() && index < npc_states.size() && npc_states[index].filed && anya_think_ms == 0)
                 anya_think_ms = npc_states[index].wait_until + kAnyaHomeStand * kTickMs;
             if (anya == level->npcs.end()) anya_think_ms = 0;
+            // 0x58b940: tried again when it isn't made.
             if (anya_think_ms != 0 && now_ms >= anya_think_ms && anya_portal(now_ms)) betrayal.portal_again = false;
         }
         rescue_update(now_ms);

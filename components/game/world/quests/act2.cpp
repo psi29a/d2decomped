@@ -17,9 +17,11 @@
 #include <level_ids.hpp>
 #include <monster_ids.hpp>
 #include <object_ids.hpp>
+#include <optional>
 #include <outdoor_data.hpp>
 #include <quests.hpp>
 #include <rules.hpp>
+#include <shake.hpp>
 #include <tuple>
 #include <utility>
 #include <vector>
@@ -100,7 +102,10 @@ auto World::act2_said(int hc_idx, int message_string) -> void {
             // Tyrael's (FUN_0056d130: object 59 to level 40), searched from the
             // free spot by the player (the caller's own spot isn't traced).
             const auto [from_x, from_y] = level->nearest_free(actor->player.x, actor->player.y + 0.6f);
-            open_portal_at(from_x, from_y, now);
+            // Its town end asks for spawn type 12, which no tile has (FUN_0059dfd0): the town's first spawn tile, type 10's
+            // (0x545830, tools/emu/tyrael_portal_spot.py).
+            const Level* lut = game_data->town_of(level->id);
+            open_portal_at(from_x, from_y, now, -1, lut && lut->spawn_at[10].first >= 0 ? std::optional(lut->spawn_at[10]) : std::nullopt);
             if (heard.act3) open_act(2);                                  // Act 3 open
             d2d::log::info("The Seven Tombs: Tyrael's portal");
         } else if (heard.take_staff) {
@@ -191,6 +196,8 @@ auto World::act2_alert(int hc_idx) -> bool {
 auto World::act2_kill(const Fight::Kill& kill, std::uint32_t now_ms) -> void {
         if (kill.type == d2d::rules::monster_ids::kRadament) radament_died(kill, now_ms);
         if (kill.type == d2d::rules::SevenTombsQuest::kDuriel) {     // FUN_0059d050: each player in the Lair (FUN_0059cfb0)
+            // The client's quake (durieldeathcontrol, do 36), whatever the quest: the death hook's (0x4ad368).
+            each_player([](Player& player) { player.events.push_back(ev::QuestQuake{ d2d::rules::QuestQuake::duriel }); });
             each_player([&](Player&) { tombs.duriel_died(quests(), level->id == d2d::rules::SevenTombsQuest::kLair); });
             // FUN_0059d050 at 0x59d15c: the registered prison door starts opening now.
             if (level->id == d2d::rules::SevenTombsQuest::kLair) {

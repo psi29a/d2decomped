@@ -96,38 +96,3 @@ defects are checked — `flag_zeroed_on_release`, `node_line_id_shifted`,
 `file_field_not_zeroed`, `unlink_on_zero_flag`, `fatal_line_ids_swapped` and
 `holder_free_dropped` — each diverging on a fixed case (the self-check proves
 it) and caught at the default count and at `--count 1`.
-
-## The unlink helper `FUN_00504100`
-
-`composite_unlink_free` takes one composite out of the `DAT_0087e838` list. Its own
-body (`Disasm 00504100..00504170`, 2026-12-22) has no stack word and ends on a bare
-`RET`; `XrefsTo 0x504100` lists the one call at `0x50425c`, the site above. It reads
-previous from `+0xc8` and next from `+0xc4`, and a zero previous takes the head path,
-where `DAT_0087e838` receives next — including when next is 0 too, which clears the
-list; past that a nonzero next gets previous into its `+0xc8`. A nonzero previous
-leaves the head alone: a zero next writes 0 into the previous one's `+0xc4`, and two
-nonzero links splice the neighbours together. Each of the four paths ends at the debug
-free with the composite in `ECX`, `0x6dcc20` in `EDX`, line `0x85a` as its first stack
-word, and a second word that is 0 by construction — the other link on two paths, a
-literal 0 on the other two. `FUN_0040b3c0` pops those two words with its own `RET 0x8`,
-which this function does not repeat.
-
-`tools/emu/composite_unlink_free.py` runs it over four fake composites whose pattern
-differs per byte, watches the head word and each block at the moment of the free so
-the store is seen before or after it, and compares the free's arguments, the registers
-it leaves, `ESP` and the block images afterwards:
-
-```sh
-cd tools/emu && .venv/bin/python composite_unlink_free.py --exe /path/to/game.exe --mutation-check
-```
-
-Four fixed cases cover an interior splice, a head with a next, a head without one and
-a last entry; random cases re-roll the shape and the two blocks. Twelve planted defects
-are checked — `head_is_not_updated`, `the_head_store_comes_after_the_free`,
-`next_previous_is_not_linked`, `previous_next_is_not_linked`,
-`middle_next_previous_is_not_linked`, `the_tail_path_keeps_its_previous_link`,
-`the_head_store_waits_for_a_next`, `the_line_word_is_one_higher`,
-`the_tag_pointer_is_another_word`, `the_pushed_word_is_the_composite`,
-`the_gate_reads_the_other_field` and `the_links_come_from_the_swapped_offsets` — each
-diverging on a fixed case (the self-check proves it) and caught at the default count and
-at `--count 1`.

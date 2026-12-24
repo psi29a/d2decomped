@@ -43,6 +43,8 @@ struct Store {
     std::vector<std::string> perm;              // PermStoreItems: buying doesn't use them up
     bool gamble = false;                        // Gheed's gamble list: buying rolls a new item
     int reduced = 0;                            // the player's item_reducedprices (stat 87), 0..99: off buy, gamble and repair
+    std::uint32_t filled_ms = 0;                // when its stock was rolled (the record's +0x28)
+    bool restock = false;                       // rolled anew at its next opening (+0x27, FUN_00537230)
     // A refused buy, sale or repair's box (FUN_004b53f0): the panel goes to
     // mode 7 under it (FUN_00487d30: 0x7bcbf0, no button down, no clicks),
     // and Continue (LAB_004b4cf0 -> FUN_00487d40) back to 1, the plain

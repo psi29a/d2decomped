@@ -4,6 +4,7 @@
 #include "items/items.hpp"
 #include "panels/panels.hpp"
 #include "scene.hpp"
+#include "screen.hpp"
 
 #include <combat.hpp>
 #include <d2s.hpp>
@@ -38,7 +39,7 @@ namespace d2d::client {
 void draw_char_tooltips(std::vector<std::uint8_t>& framebuffer, const Scene& scene, const d2d::d2s::Stats& stats,
                         const PanelStats& panel, const Hud& hud, int mouse_x, int mouse_y) {
     if (!hud.header || mouse_x < 0) return;
-    constexpr int kPx = kCharPanelX, kBottom = 600 - 60;           // px, py + H
+    const int panel_x = panel_dx(), panel_bottom = ui_height() - panel_dy();   // the panel's x, H + 0x7a285c
     const int difficulty = std::clamp(hud.header->active_difficulty(), 0, 2);
     const bool classic = !hud.header->expansion();
     const int clvl = int(stats.get(d2d::d2s::kLevel));
@@ -60,31 +61,31 @@ void draw_char_tooltips(std::vector<std::uint8_t>& framebuffer, const Scene& sce
     if (const auto* type_info = monster(hud.tohit_class)) {
         const auto held = stats_of(hud.tohit_class);
         int defense = held.armor_class;
-        if (type_info->align != 1 && classic && difficulty != 0) defense = defense * 10 / 12;
+        if (type_info->align != 1 && classic && difficulty != 0) defense = defense * 10 / 12;   // 0x4a7354
         const auto pct_of = [&](int rating) { return rating > 0 ? d2d::rules::panel_hit_chance(rating, defense, clvl, held.level) : 0; };
         const int pcts[2] = { pct_of(panel.attack[0].attack_rating), pct_of(panel.attack[1].attack_rating) };
         static constexpr std::array<std::array<int, 6>, 2> kSpots{ { { 154, 115, 159, 128, 159, 140 }, { 154, 130, 159, 143, 159, 155 } } };
-        const bool in_x = mouse_x >= kPx + 0xa2 && mouse_x <= kPx + 0x140;
+        const bool in_x = mouse_x >= panel_x + 0xa2 && mouse_x <= panel_x + 0x140;
         int row = -1;
-        if (in_x && mouse_y >= kBottom - 0x14e && mouse_y <= kBottom - 0x13b && pcts[0] != 0) row = 0;
-        else if (in_x && mouse_y >= kBottom - 0x134 && mouse_y <= kBottom - 0x121 && pcts[1] != 0) row = 1;
+        if (in_x && mouse_y >= panel_bottom - 0x14e && mouse_y <= panel_bottom - 0x13b && pcts[0] != 0) row = 0;
+        else if (in_x && mouse_y >= panel_bottom - 0x134 && mouse_y <= panel_bottom - 0x121 && pcts[1] != 0) row = 1;
         if (row >= 0) {
             const auto& spot = kSpots[std::size_t(row)];
-            const int box_x = kPx + spot[0], box_y = kCharPanelY + spot[1];
-            for (int y = std::max(box_y, 0); y < std::min(box_y + 0x1e, int(kScreenHeight)); ++y)
-                for (int x = std::max(box_x, 0); x < std::min(box_x + 0x9b, int(kScreenWidth)); ++x) {
-                    auto* pixel = &framebuffer[(std::size_t(y) * kScreenWidth + std::size_t(x)) * 4];
+            const int box_x = panel_x + spot[0], box_y = panel_dy() + spot[1];
+            for (int y = std::max(box_y, 0); y < std::min(box_y + 0x1e, ui_height()); ++y)
+                for (int x = std::max(box_x, 0); x < std::min(box_x + 0x9b, ui_width()); ++x) {
+                    auto* pixel = &framebuffer[(std::size_t(y) * std::size_t(ui_width()) + std::size_t(x)) * 4];
                     pixel[0] = std::uint8_t(pixel[0] / 4); pixel[1] = std::uint8_t(pixel[1] / 4); pixel[2] = std::uint8_t(pixel[2] / 4);
                 }
             const int cell = int(scene.font.sheet().frame(0, 0).height);
-            scene.font.draw(framebuffer, kScreenWidth, kScreenHeight, pal, kPx + spot[2], kCharPanelY + spot[3] - cell + 1, string_id(scene, 0x103f));
-            scene.font.draw(framebuffer, kScreenWidth, kScreenHeight, pal, kPx + spot[4], kCharPanelY + spot[5] - cell + 1,
+            scene.font.draw(framebuffer, std::uint32_t(ui_width()), std::uint32_t(ui_height()), pal, panel_x + spot[2], panel_dy() + spot[3] - cell + 1, string_id(scene, 0x103f));
+            scene.font.draw(framebuffer, std::uint32_t(ui_width()), std::uint32_t(ui_height()), pal, panel_x + spot[4], panel_dy() + spot[5] - cell + 1,
                             format(string_id(scene, 0x2777), name_of(hud.tohit_class), pcts[std::size_t(row)]));
         }
     }
     // To be hit.
-    if (const auto* type_info = monster(hud.behit_class); type_info && mouse_x >= kPx + 0xad && mouse_x <= kPx + 0x137
-        && mouse_y >= kBottom - 0x11e && mouse_y <= kBottom - 0x10b) {
+    if (const auto* type_info = monster(hud.behit_class); type_info && mouse_x >= panel_x + 0xad && mouse_x <= panel_x + 0x137
+        && mouse_y >= panel_bottom - 0x11e && mouse_y <= panel_bottom - 0x10b) {
         const auto held = stats_of(hud.behit_class);
         int rating = held.to_hit != 0 ? held.to_hit : held.to_hit2 != 0 ? held.to_hit2 : held.to_hit_s1;
         if (type_info->align != 1 && classic && difficulty != 0) rating = rating * 10 / 15;
@@ -101,7 +102,7 @@ void draw_char_tooltips(std::vector<std::uint8_t>& framebuffer, const Scene& sce
         lines.push_back({ chance, kTextWhite });
         int width = 0;
         for (const auto& line : lines) width = std::max(width, scene.font.measure(line.text));
-        const int left = kPx + 0x8b, bottom = kBottom - 0x13b + 2;
+        const int left = panel_x + 0x8b, bottom = panel_bottom - 0x13b + 2;
         draw_hover_text(framebuffer, scene, lines, left, left + width + 4, bottom, bottom);
     }
 }

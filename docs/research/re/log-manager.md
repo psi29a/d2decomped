@@ -147,3 +147,11 @@ No call, jump or pointer reaches these (stubs.md):
 python3 tools/ghidra/fn.py 0040ede0 0040ebd0 0040f720 0040f070 0040f970 0040f3d0 0040ff40 0040fbb0 0040ea00 0040e300
 uv run --project tools/emu python tools/emu/disasm.py 40e250   # 1 Intel, 2 AMD, 3 Cyrix, else 0
 ```
+
+## Plumbing d2d does its own way
+
+Nothing to port: `replaced.tsv` has a row for each.
+
+| Functions | What | In d2d |
+|---|---|---|
+| `FUN_006ca700`, `FUN_006ca740` | static initialisers (table 0x6cc618/0x6cc620) of the log manager's lock 0x75e838 and message list 0x75e868 | logs through d2d::log to its own d2d.log |

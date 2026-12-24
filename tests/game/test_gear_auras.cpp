@@ -279,7 +279,7 @@ int main() try {
         actor.merc->hit_points = 10;
         actor.merc_mana = 0;
         const int player_mana = int(actor.character.stats.values[d2d::d2s::kMana]);
-        for (int pulse = 0; pulse < 50 && !corpse.corpse_used; ++pulse) fight.redemption_pulse(*redemption, 10, true);
+        for (int pulse = 0; pulse < 50 && !corpse.corpse_used; ++pulse) fight.redemption_pulse(*redemption, 10, true, 1000);
         assert(corpse.corpse_used);
         assert(actor.merc->hit_points > 10 && actor.merc_mana == 30 << 8 && actor.character.stats.values[d2d::d2s::kMana] == player_mana);
     }

@@ -206,17 +206,17 @@ those are what the 3D modes add.
 | `+0x80` | `FUN_004f6450` | A unit's cel, from `FUN_00470ec0` | `0x512410` |
 | `+0x84` | `FUN_004f6480` | A cel in a draw mode | `0x511fb0` |
 | `+0x88` | `FUN_004f64b0` | A cel through a colour table (the fonts) | `0x5120a0` |
-| `+0x8c` | `FUN_004f64e0` | A cel through a draw mode's table: six stack words, skipped whole when arg 5 is 0; the entry gets arg 1 in ECX, arg 2 in EDX and args 3..6 behind it and removes those four with `RET 0x10`, which leaves the thunk's six for its own `RET 0x18` (callers `FUN_00496f80`, `FUN_00497110`, `FUN_00501df0`; tools/emu/renderer_cel_table.py) | `0x5121a0` |
+| `+0x8c` | `FUN_004f64e0` | A cel through a draw mode's table, only when arg 5 isn't 0 (callers `FUN_00496f80`, `FUN_00497110`, `FUN_00501df0`) | `0x5121a0` |
 | `+0x90` | `FUN_004f6540` | A unit's shadow (lighting.md "Unit shadows") | `0x5122e0` |
 | `+0x94` | `FUN_004f6570` | A cel as one solid colour (below). 3D only | `0x5123a0` `ret 8` |
 | `+0x98` | `FUN_004f6510` | A cel inside a clip rectangle (the automap) | `0x512250` |
-| `+0x9c` / `+0xa0` | `FUN_004f6920` / `FUN_004f6950` | Wall tiles, block by block (dt1.md; the wall passes `FUN_004dedf0`, `FUN_004def80`, `FUN_004df1c0`). The `+0xa0` forwarder takes six stdcall words: word 1 in ECX as the slot's object, word 2 in EDX, words 3..6 pushed in order, and returns whatever the slot answers. Verified `tools/emu/renderer_wall_tile.py` | `0x5131b0` / `0x5130a0` |
+| `+0x9c` / `+0xa0` | `FUN_004f6920` / `FUN_004f6950` | Wall tiles, block by block (dt1.md; the wall passes `FUN_004dedf0`, `FUN_004def80`, `FUN_004df1c0`) | `0x5131b0` / `0x5130a0` |
 | `+0xa4` | `FUN_004f6980` | Shadow tile (lighting.md "Tile shadows") | `0x512f90` |
 | `+0xa8` / `+0xac` | `FUN_004f6280` / `FUN_004f62a0` | A rectangle's outline, two forms | `0x512c20` / `0x512ce0` |
 | `+0xb0` | `FUN_004f62c0` | A filled rectangle, one colour; the thunk has no caller ([stubs.md](stubs.md)) | `0x512d90` |
 | `+0xb4` | `FUN_004f62e0` | A square dot round a point; no caller | `0x512e80` |
 | `+0xb8` | `FUN_004f6300` | A rectangle in a draw mode (the dark strips, the lightning flash) | `0x512710` |
-| `+0xbc` | `FUN_004f6340` | A rectangle with an alpha byte: 0xc0 and up solid, 0x80 mode 2, 0x40 mode 1, above 0 mode 0, 0 nothing. The thunk takes (x0, y0, x1, y1, a fifth word, the alpha), returns without drawing when x1 < x0 or y1 < y0 signed, and calls this slot with ECX = x0, EDX = y0 and those four words on the stack (tools/emu/renderer_rect_alpha.py) | `0x5128b0` |
+| `+0xbc` | `FUN_004f6340` | A rectangle with an alpha byte: 0xc0 and up solid, 0x80 mode 2, 0x40 mode 1, above 0 mode 0, 0 nothing | `0x5128b0` |
 | `+0xc0` | `FUN_004f6380` | A line (the rain, weather.md) | `0x512930` |
 | `+0xc4` | `FUN_004f63b0` | Clear the buffer (gdi-driver.md) | `0x512ed0` |
 | `+0xc8` | `FUN_004f6890` | Debug text ("%d FPS", `FUN_00477980`) | `0x512680` |
@@ -665,3 +665,17 @@ releases a tile's floor slot (`+0x42`) and each block's subtile slot
 | `FUN_006bbce0` | Plays a Bink file (from `FUN_006b56c0`, slot `+0x38`, at `0x6b5709`) unless one is open or the window is inactive: `_BinkDDSurfaceType_4`, the DirectSound sound system, the file through `FUN_004192f0`, `_BinkOpen_8` with flags 0x800000 (argument 1 adds 0x30000000, 2 adds 0x10000000, 3 adds 0x40000000), centred (x rounded up to a multiple of 4). It loops until the film is done and 500 ms have passed since it began, the window goes inactive, or a click or key comes (`WM_LBUTTONDOWN`, `WM_RBUTTONDOWN`, `WM_MBUTTONDOWN`, `WM_CHAR`); `WM_QUIT` ends it and the game exits after the close. Each pass calls the callback argument, then a message, or `_BinkWait_4` and a frame, or `Sleep(1)` |
 | `FUN_006bbf60` | Four bytes as a number in base 255, each byte a digit plus 1. No call, jump or pointer to it in game.exe (byte scan) |
 | `FUN_006bbfa0` | The reverse: a number into four such bytes. No call, jump or pointer to it in game.exe (byte scan) |
+
+## Plumbing d2d does its own way
+
+Nothing to port: `replaced.tsv` has a row for each.
+
+| Functions | What | In d2d |
+|---|---|---|
+| `FUN_00471a30` | the hit silhouette: 3 frames set on a hit or a block, counted down, its colour by life (over 65 % green, over 32 % yellow, else red, blue for an NPC), drawn through FUN_004f6570 alone | draws as the DirectDraw driver, whose slot +0x94 is empty (0x5123a0, ret 8) |
+| `FUN_00476b10` | View object made with its rect and three ramp tables | its view is values passed to the frame draw |
+| `FUN_004776e0`, `FUN_00477750` | 0x712ccc: which video driver's copy routines run | its renderer picks its own output; no driver copy set |
+| `FUN_004f8e40`, `FUN_004f9030`, `FUN_004f9130`, `FUN_004fb0c0`, `FUN_004fb0d0`, `FUN_004fb130`, `FUN_004fb1c0` | window closed, mode changed, the palette handed to the driver again, PL2 tables copied | draws through its own renderer (docs/design/rendering.md) |
+| `FUN_0050fd10` | Glide driver internals: a sprite through its texture path; one Smacker / Bink frame to the framebuffer (table 0x72f178 slot 0x72f1bc); d2d plays videos through FFmpeg | draws through its own renderer (docs/design/rendering.md) |
+| `FUN_00512a50` | DirectDraw's rectangle outline and its line walk; only the debug boxes over the automap (0x45b1a0, 0x45b1e0, 0x45b4f0, 0x45b5f0) use them | draws through its own renderer (docs/design/rendering.md) |
+| `FUN_006b3fd0` | Direct3D 7 driver internal: device calls through 0x970e78 / the DirectDraw7 display-mode enum callback (0x970e60) | draws through its own renderer (docs/design/rendering.md) |

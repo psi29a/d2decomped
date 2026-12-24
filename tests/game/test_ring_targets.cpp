@@ -215,6 +215,15 @@ int main() try {
         assert(fight.missiles.size() == d2d::rules::kPoisonNova.size());
         for (std::size_t k = 0; k < fight.missiles.size(); ++k)
             assert(on_subtile(fight.missiles[k], trap_x, trap_y) && aims_at(fight.missiles[k], d2d::rules::kPoisonNova[k].first, d2d::rules::kPoisonNova[k].second));
+        // calc1 (level - 1) turns of the cloud's SubLoop, 9 frames each: none at Normal's level 1, seven at Hell's 8.
+        const auto lives = [&] { return (fight.missiles.front().dies - fight.missiles.front().born) / 40; };
+        const auto normal = lives();
+        fight.missiles.clear();
+        world.actor->character.header.difficulty = { 0, 0, 0x80 };
+        world.trap_think({ world.level, 3, trap_x, trap_y, 10, 4000, true, std::make_shared<d2d::rules::Rng>(1u) });
+        const auto hell = lives();
+        world.actor->character.header.difficulty = { 0x80, 0, 0 };
+        assert(normal == 60 && hell == 60 + 7 * 9);
         fight.missiles.clear();
         std::puts("OK: the nova traps aim round their rings");
     }

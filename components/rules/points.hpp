@@ -31,6 +31,9 @@ namespace d2d::rules {
 // game.exe's MulDiv: value x times / over, truncated, 0 over 0.
 int mul_div(int value, int times, int over);
 
+// FUN_00530ea0, the purse as a drop leaves it: one over the level's cap (x 10,000) is lost whole, as a negative one.
+[[nodiscard]] constexpr std::int64_t purse_after(std::int64_t left, int level) { return left < 0 || left > std::int64_t(level) * 10000 ? 0 : left; }
+
 // The player's mana a frame, in its 32-bit math.
 std::int64_t mana_per_frame(std::int64_t max_mana, int regen_seconds, int bonus_pct, int flat, bool no_regen = false);
 

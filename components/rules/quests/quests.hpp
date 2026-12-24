@@ -37,7 +37,17 @@ using QuestGameFlags = std::array<std::uint16_t, kQuestFlagCount>;
 // 0..41 lose bits 13 and 14 and take bit 15 where bit 1 is set.
 void quest_bits_loaded(QuestBits& quest_bits);
 // Quest word `quest`'s flag `bit`: tested, set or cleared.
+// FUN_00545b80, asked before a warp's trip: whether a quest holds the way from level `from` to `destination`.
+struct WarpGates {
+    bool tomb_shut = false;     // the Seven Tombs open and the wall before Duriel whole (record 13, data +0xb)
+    bool orb_whole = false;     // the Compelling Orb (record 0x13, data +0xc 0)
+    bool ancients_up = false;   // the Rite open and the Ancients not beaten (record 0x23)
+    bool baal_out = false;      // Baal not gone in (record 0x24, data +0x86 not 1)
+};
+[[nodiscard]] bool quest_blocks_warp(int from, int destination, const WarpGates& gates);
+
 namespace quest {
+inline constexpr int kDoneWatched = 12, kWatchable = 0x2a;   // the log's done animation has played; the quests it's kept for
 [[nodiscard]] bool bit(const QuestBits& quest_bits, int quest, int bit);
 void set(QuestBits& quest_bits, int quest, int bit, bool set = true);
 // A record's state (+0xc) moves to `value`, kept as the record's unsigned byte (FUN_00544350; its
@@ -66,6 +76,9 @@ inline constexpr int kRespecQuest = 41;
 // id; `greet` plays as the NPC is clicked (kind 0), else it's a talk topic
 // (kind 2) under the quest's name.
 struct QuestMsg { int string = 0; bool greet = false; };
+// An NPC's lines as the client takes them, whatever quest each is of: by string id (FUN_006616e0), so the lowest greeting
+// is the one spoken.
+void sort_messages(std::vector<QuestMsg>& messages);
 
 // The quest log's state the server sends a player for a quest whose record has no log function of its own.
 [[nodiscard]] int quest_log(const QuestBits& quest_bits, int quest, int state, int log, int done);
@@ -848,6 +861,9 @@ struct CainQuest {
     // The portal's mode at `frame` from its opening, mode 4 at `closed` (portal_closed_frame.
     [[nodiscard]] static int portal_mode(int frame, int closed);
     // The Cube's Cow Portal.
+    static constexpr int kCowKing = 0x27, kCowKingBit = 10;   // his SuperUniques row; the killer's bit
+    // His killer's part (FUN_00593e70): false with the bit already or the last act of theirs not won.
+    static bool cow_king_slain(QuestBits& quest_bits, bool expansion);
     [[nodiscard]] static bool cow_portal_opens(const QuestBits& quest_bits, bool opened, bool expansion, int level_id);
 };
 

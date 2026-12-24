@@ -4,6 +4,8 @@
 // the ~290 files that include world.hpp.
 #include "protocol.hpp"
 
+#include <sound_ids.hpp>
+
 #include <cstdint>
 #include <optional>
 #include <span>
@@ -29,6 +31,7 @@ std::vector<std::uint8_t> encode(const Command& command) {
         else if constexpr (std::is_same_v<T, cmd::Transmute>) out.u8(opcode::kButton).u16(0x18);
         else if constexpr (std::is_same_v<T, cmd::CloseStorage>) out.u8(opcode::kButton).u16(message.cube ? 0x17 : 0x12);
         else if constexpr (std::is_same_v<T, cmd::DropGold>) out.u8(opcode::kDropGold).i32(message.amount);
+        else if constexpr (std::is_same_v<T, cmd::QuestWatched>) out.u8(opcode::kQuestWatched).u16(std::uint16_t(message.quest));
         else if constexpr (std::is_same_v<T, cmd::StashGold>) out.u8(opcode::kButton).u16(message.deposit ? 0x14 : 0x13).i32(message.amount);
         else if constexpr (std::is_same_v<T, cmd::StatPoint>) out.u8(opcode::kStatPoint).i32(message.stat).i32(message.count);
         else if constexpr (std::is_same_v<T, cmd::SkillPoint>) out.u8(opcode::kSkillPoint).i32(message.skill);
@@ -63,6 +66,7 @@ std::vector<std::uint8_t> encode(const Command& command) {
         else if constexpr (std::is_same_v<T, cmd::CloseTrade>) out.u8(opcode::kCloseTrade);
         else if constexpr (std::is_same_v<T, cmd::Run>) out.u8(message.running ? opcode::kRunOn : opcode::kRunOff);
         else if constexpr (std::is_same_v<T, cmd::Chat>) out.u8(opcode::kChat).i32(message.npc);
+        else if constexpr (std::is_same_v<T, cmd::Phrase>) out.u8(opcode::kPhrase).u16(std::uint16_t(d2d::rules::sound_ids::kFirstPhrase + message.which));
         else if constexpr (std::is_same_v<T, cmd::Say>) out.u8(opcode::kSay).str(message.text);
         else if constexpr (std::is_same_v<T, cmd::PartyScreen>) {
             if (message.action <= 4) out.u8(opcode::kRelation).u8(message.action).u8(std::uint8_t(message.bits)).i32(message.player);
@@ -93,7 +97,7 @@ std::optional<Command> decode(std::span<const std::uint8_t> bytes) {
         case opcode::kResurrect: command = cmd::Resurrect{}; break;
         case opcode::kSwapWeapons: command = cmd::SwapWeapons{}; break;
         case opcode::kMercItem: command = cmd::MercItem{ i32() }; break;
-        case opcode::kButton: {
+        case opcode::kButton: {   // 0x54c7c0
             const auto button = input.get<std::uint16_t>();
             if (button == 0x18) command = cmd::Transmute{};
             else if (button == 0x12 || button == 0x17) command = cmd::CloseStorage{ button == 0x17 };
@@ -118,6 +122,7 @@ std::optional<Command> decode(std::span<const std::uint8_t> bytes) {
         case opcode::kEquipFromBag: command = cmd::EquipFromBag{ i32() }; break;
         case opcode::kDismissEffect: { const int kind = byte(); if (kind > 1) return std::nullopt; const auto low = input.get<std::uint32_t>(); const auto high = input.get<std::uint32_t>(); command = cmd::DismissEffect{ kind, std::uint64_t(low) | (std::uint64_t(high) << 32) }; break; }
         case opcode::kDropGold: command = cmd::DropGold{ i32() }; break;
+        case opcode::kQuestWatched: command = cmd::QuestWatched{ input.get<std::uint16_t>() }; break;
         case opcode::kSocket: command = cmd::Socket{ i32() }; break;
         case opcode::kScrollToBook: command = cmd::ScrollToBook{ i32() }; break;
         case opcode::kStack: command = cmd::Stack{ i32() }; break;
@@ -143,6 +148,7 @@ std::optional<Command> decode(std::span<const std::uint8_t> bytes) {
         case opcode::kCloseTrade: command = cmd::CloseTrade{}; break;
         case opcode::kRunOn: case opcode::kRunOff: command = cmd::Run{ bytes[0] == 0x53 }; break;
         case opcode::kChat: command = cmd::Chat{ i32() }; break;
+        case opcode::kPhrase: { const int which = input.get<std::uint16_t>() - d2d::rules::sound_ids::kFirstPhrase; if (which < 0 || which > 7) return std::nullopt; command = cmd::Phrase{ which }; break; }
         case opcode::kSay: command = cmd::Say{ input.str() }; break;
         case opcode::kRelation: { const int action = byte(); const auto bits = std::uint32_t(byte()); command = cmd::PartyScreen{ action, i32(), bits }; break; }
         case opcode::kPartyButton: { const int action = byte(); command = cmd::PartyScreen{ action, i32(), 0 }; break; }

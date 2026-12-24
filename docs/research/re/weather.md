@@ -189,3 +189,12 @@ either way). Fixed to roll y then x. Oracle: `tools/emu/weather_flash.py`,
 `tests/test_weather_flash.cpp` / `weather_flash_cases.inc`
 (`uv run python tools/emu/weather_flash.py > tests/weather_flash_cases.inc`
 to re-check against game.exe).
+
+## Plumbing d2d does its own way
+
+Nothing to port: `replaced.tsv` has a row for each.
+
+| Functions | What | In d2d |
+|---|---|---|
+| `FUN_00473c90` | one word stored | its UI state is plain members of ClientSession and the panels' state structs (session.hpp), read and set in place |
+| `FUN_006bca90`, `FUN_006bcac0`, `FUN_006bcc10`, `FUN_006bccc0` | slot pool reset, get, free and delete (DataArrays.cpp); only the weather uses it | keeps its rain drops, splashes and bubbles in vectors (components/rules/world/weather.hpp) |

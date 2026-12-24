@@ -205,57 +205,13 @@ state and these separate player containers, including that the merc's containers
 stay. Oracle: `tools/emu/state_death.py` (`--mutation-check`), against
 `tests/test_state_death.cpp`. Not done: the monsters' side (`monstaydeath`,
 `bossstaydeath`: d2d's monsters keep no state bitmap), so `FUN_005a6520`'s call is
-not ported. `FUN_00627540`, which drops stat lists, is traced below.
+not ported. `FUN_00627540`, which drops stat lists, is a separate claim
+(frontier-ring.md).
 
-## The stat-list sweep `FUN_00627540`
+## Plumbing d2d does its own way
 
-`game.exe` 1.14d (SHA-256
-`631066c1649c4ea9ffe48bf97e24c00bca1f7a6759c21150f1a79982589adaaf`), read from
-`0x627540..0x6275a6` with Ghidra headless (Disasm, 2026-12-22). One stack word, the
-unit at `[EBP+8]`, and `RET 0x4`. `XrefsTo 0x627540` lists two sites, `0x57f33d` in
-`FUN_0057f330` (the player-death path above) and `0x5a659a` in `FUN_005a6520` (the
-monster death start), measured on that date.
+Nothing to port: `replaced.tsv` has a row for each.
 
-A null unit, a unit with no stat block at `+0x5c`, and a block whose `+0x10` lacks
-bit 31 each do nothing. Otherwise the walk takes the block's first list node from
-`+0x3c` — its last node sits in `+0x40` — and per node reads the next link at
-`+0x2c` *before* either call: a node whose kind at `+8` is 4, or whose `+0x10`
-carries any of `0x181`, is passed over; otherwise the state word at `+0x14` and the
-unit go to `d2d_state_flag_test` `FUN_0063a4a0`, which pops both words with its
-`RET 0x8`. An answer of 0 sends the node to `FUN_00626c00` in ECX, unless that node's
-own `+0x10` carries bit 31 and keeps it. The removal and the protected case both go
-to `MOV EDI,[EBX+0x3c]`, so the walk starts again at the head; a node the test kept
-moves to the next link it read beforehand. A protected head therefore re-walks its
-own list for good, and one case of the oracle holds exactly that. `FUN_00626c00`
-reaches the unlink in `FUN_006269f0`, which takes previous from `+0x30` and the owner
-from `+0x34` and re-points that owner's `+0x3c`/`+0x40`; the node's own two links are
-then zeroed.
-
-Nothing in this function stores, so its observable effect is the two callees plus
-what they leave behind: `EAX` ends with the last answer, or with the unit when the
-last pass made no call (`MOV EAX,[EBP+8]` runs at the top of each one), `ECX` with
-the last state word tested or the removed node, and `EBX`, `ESI`, `EDI` and `EDX`
-come back as they went in.
-
-```sh
-cd tools/emu && .venv/bin/python stat_lists_drop_unstated.py --exe /path/to/game.exe --mutation-check
-```
-
-The oracle plants fake units, blocks and nodes at the offsets above with each slot's
-pattern differing per dword, hooks both callees — the state test answers from a
-per-state table and may move one next word when a case asks it to, the removal
-performs the unlink `FUN_006269f0` would — and runs a model of the body on a copy of
-that memory. It compares each call in order with its two words and the whole memory
-at that moment (which places each store before or after each call), then `EAX`,
-`ECX`, `ESP` and `EIP`. Seven fixed cases cover the two gates, a node of kind 4, the
-two flag bits that pass a node over, a next word moved under the walk, the removal
-restart and the protected head; random cases re-roll the list. Twelve planted defects
-are checked — `kind_four_is_not_a_skip`, `the_flag_mask_drops_the_low_bit`,
-`the_state_word_comes_from_another_offset`, `the_next_is_read_after_the_calls`,
-`the_walk_does_not_restart_after_a_removal`,
-`the_bit_31_node_advances_instead_of_restarting`,
-`the_two_words_are_pushed_in_the_other_order`, `the_kind_test_reads_another_offset`,
-`the_block_flag_is_another_bit`, `the_list_head_comes_from_another_offset`,
-`the_next_link_comes_from_another_offset` and `removal_happens_even_with_bit_31` —
-each diverging on a fixed case, which the self-check proves, and caught at the
-default count and at `--count 1`.
+| Functions | What | In d2d |
+|---|---|---|
+| `FUN_004d9f40` | a state's end: its remfunc (12 of them) and Chilling Armor's event taken off | reads each unit's look from its own states where it draws (Scene::disguise_anim) |

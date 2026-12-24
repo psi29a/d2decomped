@@ -46,7 +46,7 @@ e8 e3 2a 1b 00 …` (`DumpBytes 0x44c890 0x44c931 0x10 /tmp/bk731-b.txt`):
 0044c8de  CALL 0x00456d80                ; the game's end (menu.md); "from leaving the game ... save, free" (automap.md); ECX still the view pointer
 0044c8e3  CALL 0x00473cf0                ; nop_473cf0: returns at once (frontier-ring.md)
 0044c8e8  CALL 0x004758d0                ; list_7b5668_free: walks DAT_007b5668, frees the nodes, clears the head
-0044c8ed  CALL 0x004723c0                ; client_end_free3: the weather pools freed below
+0044c8ed  CALL 0x004723c0                ; client_end_free3: FUN_006bca90 three times (frontier-ring.md)
 0044c8f2  MOV EAX,[0x007a0488]           ; EAX = the word at +8 of the draw-step block
 0044c8f7  PUSH EAX                       ; word 1 of the four the ADD ESP later drops
 0044c8f8  CALL 0x00409c80                ; heap free, cdecl: the block is the pushed word (Disasm 0x409c80 0x409cc0)
@@ -103,46 +103,7 @@ path net-join.md follows", and frontier-ring.md ties the same function to the
 leave-game path ("installed by `FUN_0044f360` (leaving the game)"). What gates
 the call at `0x44f735` is not traced here.
 
-## `FUN_004723c0` (`client_end_free3`)
-
-33 bytes, `0x4723c0..0x4723e1`, no argument (`Disasm 004723C0..004723E5`,
-2026-12-21):
-
-```
-004723c0  MOV ECX,[0x007a8a04]           ; the Environment Particles pool pointer
-004723cb  MOV ECX,[0x007a89fc]           ; the Environment Splashes one
-004723d6  JMP   0x006bca90               ; the Environment Bubbles one: a tail jump
-```
-
-The shared callee `FUN_006bca90` (`Disasm 006BCA90..006BCAE0`) zeroes the block
-with the CRT `memset` (`FUN_00681ef0`: the block, 0, 0x120 — its caller's
-`ADD ESP,0xC` drops those three words) and hands it to the debug free
-`FUN_0040b3c0` with ECX the block, EDX the string at `0x6fc430`, which reads
-`.\Src\DataArrays.cpp`, and two stack words, 0x4c then 0, which that callee
-pops.
-
-The three pointers are the pools `FUN_00472320` makes (`Disasm
-00472320..004723C0`: name at `0x6d6d58`, capacity 0x100, record 0x28 into
-`DAT_007a8a04`; `0x6d6d40`, 0x200 and 0x18 into `DAT_007a89fc`; `0x6d6d2c`, 0x80
-and 0x18 into `DAT_007a8a00` — the three names read from the exe are "Environment
-Particles", "Environment Splashes" and "Environment Bubbles"), so this frees them
-in the order they were made. Its own reads of `[0x7a8a04]`, `[0x7a89fc]` and
-`[0x7a8a00]` at `0x4723c0`, `0x4723cb` and `0x4723d6` leave them as they were;
-`XrefsTo 007A8A04` lists one write, at `0x472334` in `FUN_00472320`, whose caller
-`FUN_0044e200` is reached from `FUN_0044f360` (the startup path this file's last
-section names).
-
 ## Reproducing
-
-```
-cd tools/emu && .venv/bin/python client_end_free3.py --exe /path/to/game.exe --mutation-check
-```
-
-The oracle hooks the two callees as recorders and runs `FUN_004723c0`'s own code,
-diffing the ordered events, the three blocks and their guards, the three globals,
-EAX, ECX, EDX, ESI, EBX, ESP and EIP against a model written from the
-disassembly. Runs on 2026-12-21: `ok: 1000 cases` with the 14 planted defects
-caught, and `--count 1` with the same 14 caught.
 
 ```
 cd tools/emu && .venv/bin/python client_leave_game_teardown.py --exe /path/to/game.exe --mutation-check

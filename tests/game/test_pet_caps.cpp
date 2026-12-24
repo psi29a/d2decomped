@@ -58,13 +58,17 @@ int main() try {
     const auto cap_at = [&](int lvl) { return std::max(d2d::rules::eval_calc(data->skills, raise.petmax, env, raise.id, lvl), 1); };
     const int type = data->monsters.row(raise.summon);
     assert(type >= 0);
+    // The ones cut fall dead with no killer (FUN_00574450), off their list: counted, then buried.
+    std::size_t fallen = 0;
+    const auto bury = [&] { fallen += std::erase_if(actor.pets, [](const Fight::Pet& pet) { return pet.monster.mode == "DT" && pet.unlisted && !pet.monster.alive(); }); };
     std::vector<int> ids;
     for (int made_count = 0; made_count < cap_at(10); ++made_count)
         ids.push_back(world.fight.summon_one(raise, type, level, env, actor.player.x, actor.player.y, 40000));
     assert(int(actor.pets.size()) == cap_at(10) && cap_at(10) > cap_at(4));
     level = 4;
-    world.fight.pets_recap();
-    assert(int(actor.pets.size()) == cap_at(4));
+    world.fight.pets_recap(40000);
+    bury();
+    assert(int(actor.pets.size()) == cap_at(4) && int(fallen) == cap_at(10) - cap_at(4));
     for (std::size_t kept = 0; kept < actor.pets.size(); ++kept)   // the oldest went
         assert(actor.pets[kept].monster.id == ids[ids.size() - actor.pets.size() + kept]);
     // No skill point left, but a worn wand's level-2 Raise Skeleton charges (charges left): its entry is the
@@ -75,7 +79,8 @@ int main() try {
     wand.code = "wnd"; wand.location = loc::kEquipped; wand.slot = body::kRightArm; wand.id = 9001;
     wand.props = { d2d::d2s::ItemProp{ .stat = d2d::d2s::kChargedSkill, .param = raise.id << 6 | 2, .value = 5 << 8 | 3 } };
     level = 0;
-    world.fight.pets_recap();
+    world.fight.pets_recap(40000);
+    bury();
     std::printf("on the wand's charges (level 2): %zu skeletons, cap %d\n", actor.pets.size(), cap_at(2));
     assert(int(actor.pets.size()) == std::min(cap_at(4), cap_at(2)));
     // A cast from those charges reads level 2 through skill_level; the skill's own node is still level 4's.
@@ -83,13 +88,15 @@ int main() try {
     actor.item_charge = charged_skills(actor.character.items).front();
     for (int tries = 0; int(actor.pets.size()) < cap_at(4) && tries < 50; ++tries) world.fight.summon_one(raise, type, 4, env, actor.player.x, actor.player.y, 40000);
     assert(int(actor.pets.size()) == cap_at(4));
-    world.fight.pets_recap();
+    world.fight.pets_recap(40000);
+    bury();
     assert(int(actor.pets.size()) == cap_at(4));
     actor.item_charge = {};
     level = 0;
     // The last charge spent: the entry's gone, no node names skeleton, and they go to its basemax (0).
     actor.character.items.back().props.front().value = 5 << 8 | 0;
-    world.fight.pets_recap();
+    world.fight.pets_recap(40000);
+    bury();
     assert(actor.pets.empty() && data->pet_type("skeleton") && data->pet_type("skeleton")->base_max == 0);
     // Stock 1.14d PetType.txt group column (FUN_00618d90 +0x8, FUN_00575720):
     // spiritwolf, fenris, and grizzly share group 1; other summons are 0.

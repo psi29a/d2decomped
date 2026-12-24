@@ -248,7 +248,11 @@ open, +0x4c altar mode.
   (`LAB_0058d510`).
 - Each dead (`FUN_0058c9a0`); the last: won; killer and the Summit's
   players of the level bits 0 and 13 and experience (`FUN_0058c5c0`: 1.4M
-  / 20M / 40M, at most the next level's span), the rest 14; state 5, log
+  / 20M / 40M, at most the next level's span; not `FUN_0057e510`: each
+  step to the level's end, stat 30, sets stat 13 to it and lastexp (29) to
+  the step's need and calls the level-up `FUN_00570880` (its sound event 2),
+  a smaller rest is added with no lastexp; no event 0xc;
+  `tools/emu/rite_exp.py`), the rest 14; state 5, log
   13, object 561 at its fall (OperateFn 69: 20169, bit 4), the chain.
 - Stairs (547, OperateFn 66): bit 0 or 1, and won here (or the record
   shut); mode 0 opens, mode 2 leads to 128.

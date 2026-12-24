@@ -56,6 +56,7 @@ constexpr int kStashPage = 4;
 // the count (books.txt is loaded by FUN_00637320: scrollskill at +8,
 // bookskill at +0xc). A scroll takes ScrollSkill, else a book BookSkill;
 // the scroll test comes first.
+// 0x55e050: Books.txt's skill of a book, else of a scroll.
 int tome_skill(const Tables& tables, const d2d::d2s::Item& item) {
     const bool scroll = of_type(tables, item, "scro");
     if (!scroll && !of_type(tables, item, "book")) return -1;
@@ -131,6 +132,15 @@ std::optional<TomeChange> tome_used(TomeCounts& counts, int skill) {
     if (emptied) count = 0;
     counts.set(skill, count);
     return TomeChange{ skill, count, false, emptied };
+}
+
+// FUN_00579510 0x5798f0: a book (0x12) takes its quantity off, 0 allowed, any scroll 1 (its stack isn't asked).
+std::optional<TomeChange> tome_sold(const Tables& tables, TomeCounts& counts, const d2d::d2s::Item& item) {
+    const int skill = tome_skill(tables, item);
+    if (skill < 0 || !counts.has(skill)) return std::nullopt;
+    const int count = std::max(counts.count(skill) - (of_type(tables, item, "book") ? quantity_stat(item) : 1), 0);
+    counts.set(skill, count);
+    return TomeChange{ skill, count, false, count == 0 };
 }
 
 // FUN_0055fa40 (ECX game, EDX player): over the inventory's list

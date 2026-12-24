@@ -438,8 +438,8 @@ Rows run in address order.
 | `FUN_00479bb0` | ECX id: `mov edx, ecx` and `jmp FUN_004792e0`, so it is `roster_find` (the record whose `+0x10` or `+0x38` list holds the id) | `FUN_00453b30`, `FUN_00478d90`, `FUN_0049e8f0` |
 | `FUN_00479c20` | ECX record: null gives 0. Else `FUN_004dc440(mine, record id, 1)`: the relation bit 1 (loot) from the local player to the record | `FUN_0049a090`, `FUN_0049b330`, `FUN_0049b990` |
 | `FUN_00479c60` | as `FUN_00479c20` with mask 2 (not heard) | the same three |
-| `FUN_00479ca0` | as `FUN_00479c20` with mask 4 (squelched): fastcall ECX a record, 0 when it is null, otherwise `FUN_004dc440`'s answer asked with the local player's own id (`DAT_007a6a70`, then `+0xc`) and that record's `+0x10`; with no local player it asks with -1 instead. Only `ESI` is saved (2026-12-21, `Disasm 00479C60..00479D00`) | the same three; `tools/emu/roster_relation_4.py` |
-| `FUN_00479ce0` | ECX record: a null record gives up before anything else runs. Otherwise 1 when `FUN_004dc440(local id, record +0x10, 8)` — the hostile bit of the local player's own list keyed by the record — is set, and with no local player it asks anyway with -1 in that unit's place. Exactly 0 or 1 | the same three |
+| `FUN_00479ca0` | as `FUN_00479c20` with mask 4 (squelched) | the same three |
+| `FUN_00479ce0` | ECX record: null gives 0; else 1 when the relation bit 8 (hostile) from the local player to the record is set | the same three |
 | `FUN_00479d20` | ECX record: null gives 1; else the dword `+0x30` (the relationship of party.md) | `FUN_0049a090`, `FUN_0049bad0` |
 | `FUN_00479da0` | ECX record: null does nothing. Else `FUN_00479d30` with EDI = 1 (toggles bit 1), then `FUN_004dc440` is read again and `FUN_00478740` sends C->S 0x5d: type byte 1, a flag byte (1 when the masked value is nonzero, else 0), the id dword. 7 bytes | `FUN_0049b990` |
 | `FUN_00479de0` | as `FUN_00479da0` with EDI = 2 and type byte 2 (not heard) | `FUN_0049b990` |
@@ -448,15 +448,15 @@ Rows run in address order.
 | `FUN_0047a120` | ECX record: 0 when null or `+0x22` is 0xffff. Else 1 when `FUN_00465400` of the local unit equals `+0x22`. With no local player `FUN_00465400` gets ECX 0; that is not traced | none |
 | `FUN_0047a150` | ECX id: `roster_find`; returns the dword `+0x14`, or 0 when absent | `FUN_00493a00` |
 | `FUN_0047a170` | ECX id: `roster_find`; absent gives 1. Else 1 when relation bit 4 (squelched) from the local player to the record is 0 | `FUN_0049f490` |
-| `FUN_0047a1b0` | ECX record, EDX pointer, stack pointer (`ret 4`): `*EDX` := `+0x28`, then `*stack` := `+0x2c`, the x and y that `FUN_0047a100` stores, in that order; a null record writes 0 to both and reads nothing. Verified `tools/emu/roster_position.py` | `FUN_0045ab60` at `0x45abac` |
+| `FUN_0047a1b0` | ECX record, EDX pointer, stack pointer (`ret 4`): `*EDX` := `+0x28`, `*stack` := `+0x2c`, the x and y that `FUN_0047a100` stores; null writes 0 to both | `FUN_0045ab60` |
 | `FUN_0047a270` | ECX id, EDX, stack dword (`ret 4`): `roster_find`; `+0x3c` := EDX, `+0x40` := the stack dword | `FUN_0045e9d0` |
-| `FUN_0047a290` | ECX id: walks the roster list (`DAT_007bb5c0`) for the first record whose `+0x3c` or `+0x40` equals the id; returns record + 0x66 (the name), else 0. The id is not tested, so 0 matches a field that holds it. The walk keeps no visited set: when nothing matches, a roster whose last record links back makes it loop for ever. Verified `tools/emu/roster_name_by_alt_id.py` | `FUN_00454f30` |
+| `FUN_0047a290` | ECX id: walks the roster list (`DAT_007bb5c0`) for the first record whose `+0x3c` or `+0x40` equals the id; returns record + 0x66 (the name), else 0 | `FUN_00454f30` |
 | `FUN_0047a2c0` | ECX unit or null: the party word from `FUN_00465400(ECX)`; 0xffff gives 0. Else 1 when another roster record has the same `+0x22` and its `+0x10` is not the unit's `+0xc` (-1 for null) | `FUN_00493340` |
 | `FUN_0047a370` | ECX id, EDX dword, stack word (`ret 4`): when `roster_find` finds the record: `FUN_004dc320(id, EDX)`, `FUN_004dc4c0(id, EDX, word)`, `FUN_0049a640`, then `FUN_00479230(id)` when EDX equals the local id. The four callees are not traced | none |
 | `FUN_0047a3d0` | ECX id, EDX dword: when `roster_find` finds nothing, allocates 0x84 bytes from pool `0x6d7268` (line 0x686, failure fatal 0x687), zeroes them, sets `+0x10` := id and links the record at the head of `DAT_007bb5c4`, the list `FUN_004792e0` does not scan. Then, unless EDX is already in the record's `+0x38` list, prepends an 8-byte node {id, next} (line 0x697, failure fatal 0x698) | none in `game-calls.tsv` |
 | `FUN_0047a520` | ECX id A, EDX id B: 1 when both records exist, their `+0x22` are equal and it is not 0xffff | `FUN_00464f70`, `FUN_004c5910` |
 | `FUN_0047a560` | no args: walks the roster list; 1 as soon as `FUN_004dc440(record id, local id, 8)` is nonzero (swapped) | `FUN_00496b10`, `FUN_00497c50`, `FUN_00497cf0` |
-| `FUN_0047a5b0` | ECX record: reads the local unit pointer from `DAT_007a6a70` before either null test runs; with a record and a local player, 1 when `FUN_004dc440(record id, local unit +0xc, 8)` — the hostile bit of the record's own list, keyed by the local player, so this is the other direction from `FUN_00479ce0` — is nonzero. Exactly 0 or 1 | `FUN_0049b030`, `FUN_0049c270` |
+| `FUN_0047a5b0` | ECX record: 1 when the local player and the record exist and `FUN_004dc440(record id, local id, 8)` is nonzero (swapped) | `FUN_0049b030`, `FUN_0049c270` |
 | `FUN_0047a5e0` | ECX record: as `FUN_0047a5b0`, with the order (local id, record id), mask 8 | `FUN_0049b030` |
 | `FUN_0047a610` | ECX record: as `FUN_0047a5b0` with mask 1 (swapped) | `FUN_0049b030` |
 | `FUN_0047a640` | ECX record: as `FUN_0047a5e0` with mask 1 | `FUN_0049b030` |

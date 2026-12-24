@@ -50,6 +50,7 @@ namespace d2d::client {
 // place round the listener (apply_mix; sound.md "3D sound").
 //
 // A song's resume point from its position (FUN_004dcaa0).
+// 0x4e4100, 0x4e4120: a time this many sound ticks on or back.
 [[nodiscard]] constexpr int next_block(const std::array<int, 3>& blocks, int pos) {
     if (pos >= 0 && pos < blocks[0]) return blocks[0];
     if (pos >= blocks[0] && pos < blocks[1]) return blocks[1];
@@ -365,7 +366,7 @@ struct Audio {
             if (!channel.src || !std::ranges::contains(groups, channel.group_base)) continue;
             if (!d2d::rules::release_unit(channel.unit, channel.merged, unit)) continue;
             const auto out = channel.sound > 0 && std::size_t(channel.sound) < game_data.sounds.size()
-                           ? std::uint64_t(std::uint8_t(game_data.sounds[std::size_t(channel.sound)].fade_out)) * kTickMs : 0;   // a byte to FUN_004b9ef0: -1 is 255 ticks
+                           ? std::uint64_t(std::uint8_t(game_data.sounds[std::size_t(channel.sound)].fade_out)) * kTickMs : 0;   // a byte to FUN_004b9ef0: -1 is 255 ticks; 0x4ba840
             if (out > 0) { fade(channel, 0.f, out); channel.released = true; }
             else stop(channel);
         }
@@ -515,6 +516,7 @@ struct Audio {
         stop(channel);
         if (!ok || index <= 0 || std::size_t(index) >= game_data.sounds.size()) return;
         const auto& snd = game_data.sounds[std::size_t(index)];
+        // 0x4818f0
         if (const auto wav = read_wav(game_data, snd, index); wav && start(channel, *wav, float(std::clamp(snd.volume, 0, 255)) / 255.f, snd.loop, index)) {
             channel.solo = snd.solo;
             channel.stereo = snd.stereo;
@@ -524,7 +526,7 @@ struct Audio {
     // `index`'s row, or a random one of its group.
     static const GameData::Sound* variant_row(const GameData& game_data, int index, int variant) {
         if (index <= 0 || std::size_t(index) >= game_data.sounds.size()) return nullptr;
-        const int group = game_data.sounds[std::size_t(index)].group;
+        const int group = game_data.sounds[std::size_t(index)].group;   // 0x4818c0
         const int row = group > 1 ? index + variant % group : index;
         return std::size_t(row) < game_data.sounds.size() ? &game_data.sounds[std::size_t(row)] : nullptr;
     }

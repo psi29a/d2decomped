@@ -53,6 +53,7 @@ struct NetGame {
         int hit_class = 0;            // the last hit's (0x0c +7 -> unit +0xb0): a monster's impact sound on GH / KB / DT
         int mode = -1;                // a monster's last unit command (0x69..0x6c: 8 dying, 0xa attack, ...), a player's last 0x0d one (8 dying, 9 dead; -1 again at its 0x15), -1 none
         int object_mode = 0;          // an object's mode (0x51 +0xc, then 0x0e): a door open, a chest used, the harem blocker's 2
+        int object_data = 0;          // an object's (0x51 +0xd): a shrine's Shrines.txt row, a chest's lock (0x80)
         std::uint32_t owner = 0;      // a pet's or merc's player (0xac's owner), 0 none
         std::uint32_t mode_ms = 0;    // when it came (steady ms)
         std::optional<std::pair<float, float>> attack_aim;
@@ -260,7 +261,7 @@ struct NetGame {
     bool auto_party = true;                    // invite the other players, accept their invites (deviations.md)
     std::vector<std::uint32_t> corpses;        // our corpses' player units (0x8e), oldest first
     std::optional<std::array<std::uint8_t, 96>> quest_words;   // our quest words in the host's game (0x28 type 6): the client takes them
-    struct ChatLine { int type = 1, colour = 0; std::string name, message; };   // type 1 to all, 2 a whisper; colour +8
+    struct ChatLine { int type = 1, colour = 0; std::string name, message; };   // type 1 to all, 2 a whisper, 6 our own sent; colour +8
     std::vector<ChatLine> chat;                // players' chat (0x26 types 1, 2), for the client to take
     // An event message (0x5a): +1 event, +2 colour, +3 u32 argument, +7
     // u8, +8 name[16], +0x18 second name[16] (or a u16), for the client.

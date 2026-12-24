@@ -33,3 +33,11 @@ Re-check from `tools/emu`:
 ```sh
 .venv/bin/python ui_frontier_helpers.py --mutation-check
 ```
+
+## Plumbing d2d does its own way
+
+Nothing to port: `replaced.tsv` has a row for each.
+
+| Functions | What | In d2d |
+|---|---|---|
+| `FUN_00453ae0` | 0x70fa9c / 0x7a2790: hover text held back 100 ms around a panel change, and a WM_MOUSEMOVE sent to itself to re-run the move handlers after an item moved | draws at the frame's own mouse position; no held-back mouse moves |

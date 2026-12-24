@@ -192,10 +192,28 @@ void check_fill() {
     assert(refill && refill->count == 2 && loaded.count(220) == 2);
 }
 
+// FUN_00576e40: a tome sold takes its charges off the count, a scroll one; at 0 the right hand alone is asked.
+void check_sold() {
+    auto tables = tables_of();
+    TomeCounts counts;
+    counts.set(220, 7);
+    Item tome = feeding(tables, 220, true, 5);
+    const auto sold = d2d::rules::tome_sold(tables, counts, tome);
+    assert(sold && sold->count == 2 && !sold->clear_left && !sold->clear_right && counts.count(220) == 2);
+    tome.quantity = 0;
+    const auto empty = d2d::rules::tome_sold(tables, counts, tome);
+    assert(empty && empty->count == 2);
+    counts.set(220, 1);
+    const Item scroll = feeding(tables, 220, false, 0);
+    const auto last = d2d::rules::tome_sold(tables, counts, scroll);
+    assert(last && last->count == 0 && !last->clear_left && last->clear_right);
+}
+
 }  // namespace
 
 int main() try {
     check_oracle();
+    check_sold();
     check_load();
     check_fill();
     std::printf("OK: %zu tome count cases match game.exe\n", std::size(kRows));

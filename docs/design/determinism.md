@@ -19,7 +19,7 @@ seeds, and the World's rng). The second run:
 - runs with the heap shifted, so an order that follows addresses would
   show;
 - starts its clock at 123457 ms, off the 40 ms grid, where the first
-  starts at 2400. The app's clock starts at its first frame's wall time,
+  starts at 2400. The app's clock starts at its first frame's wall time (under `--frame-clock stepping`, at one tick),
   so a rule that read the clock's origin would make two app runs differ.
 
 The World takes time only through `World::tick(orders, now, last)`, and
@@ -35,7 +35,7 @@ stops the server's frames (`FUN_0044efa0`, `apps/d2d/session/update.cpp`). In
 both cases wall time that passes without frames is not game time.
 
 d2d's session keeps a game clock (`rules::GameClock`,
-`components/rules/world/game_clock.hpp`): the wall clock, less the time
+`components/rules/world/game_clock.hpp`): the frame clock (the wall; under `--frame-clock stepping`, one tick a frame), less the time
 game.exe runs no frames for. Each frame (`ClientSession::update`) it moves
 on by the wall time that passed, except
 
@@ -53,7 +53,7 @@ No timer the World keeps in milliseconds (a state's end, a missile's
 life, an object's next event, a quest's wait) counts time the World never
 ticked through, and everything the session compares with a World time
 uses the same clock: a unit under the game menu stands still, as game.exe's
-do. What must run on regardless reads the wall (`ClientSession::wall_ms`):
+do. What must run on regardless reads the frame clock (`ClientSession::wall_ms`: the wall by default):
 the game menu's and the controls' own animations, Light Quality's row, the
 joined game's transport and the pad and touch hold timers. `test_game_clock`
 checks the clock; todo.md #57 is done.
@@ -66,7 +66,7 @@ input, or the transport; the World never sees it.
 
 | Where | What it times | Kind |
 |---|---|---|
-| `apps/d2d/main.cpp`, the frame's `now_ms` (`SDL_GetTicks() - start_ticks`) | the frame clock every screen draws by; the session ticks the World from it | game-visible through the session's mapping (above) |
+| `apps/d2d/main.cpp`, the frame's `now_ms` (`FrameClock::now_ms()`, `frame_clock.hpp`) | the frame clock every screen draws by; the session ticks the World from it. By default the wall (`SDL_GetTicks() - start`); `--headless --frame-clock stepping` gives one 40 ms tick a frame | game-visible through the session's mapping (above); the source is injectable |
 | `apps/d2d/main.cpp`, `std::random_device` | the map seed, when `--seed` isn't given | game-visible on purpose: game.exe makes a new seed for each game too; `--seed` fixes it |
 | `apps/d2d/main.cpp`, `SDL_GetTicksNS` (frame start, elapsed) | the frame cap | presentation |
 | `apps/d2d/main.cpp`, the title's `SDL_GetTicks` | the title screen before the frame clock starts | presentation |

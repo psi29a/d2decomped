@@ -11,7 +11,7 @@ below show. The **d2d** column is as in [game-frontier.md](game-frontier.md).
 
 | Address | Name | Reading | d2d |
 |---|---|---|---|
-| `FUN_0052b610` | `qs_client_value_forward` | One stack word (the client id), no this-call register, `ret 4`. A clear id answers with the dword at `DAT_00882d0c` and runs no call; any other id is pushed with the server handle from `DAT_00882d08` and goes to `qs_client_value` (`FUN_006bf0c0`, cdecl `ret 8`: a0 the server, a1 the id), whose answer comes back in EAX. Six call sites (`0x52fee5` .. `0x5303e8`). Run: `cd tools/emu && .venv/bin/python qs_client_value.py --exe /path/to/game.exe --mutation-check` | not compared |
+| `FUN_0052b610` | `qs_client_value_forward` | One stack word (the client id), no this-call register, `ret 4`. A clear id answers with the dword at `DAT_00882d0c` and runs no call; any other id is pushed with the server handle from `DAT_00882d08` and goes to `qs_client_value` (`FUN_006bf0c0`, `ret 8`: a0 the server, a1 the id), whose answer comes back in EAX. Six call sites (`0x52fee5` .. `0x5303e8`). Run: `cd tools/emu && .venv/bin/python qs_client_value.py --exe /path/to/game.exe --mutation-check` | not compared |
 
 ## The reading
 

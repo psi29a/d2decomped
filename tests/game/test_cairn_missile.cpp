@@ -2,7 +2,8 @@
 // test-links: game
 // The Cairn Stones open (FUN_00593710): its last act before the 0x89 event is
 // FUN_0056ede0(.., 1, 0x120, x + 6, y - 3), missile 288 (cairnstones) made at
-// the way to Tristram, standing for its Range (300 frames), hitting nothing.
+// the way to Tristram, standing for its Range (300 frames), hitting nothing; its do 17
+// (FUN_005af240) opens the portal.
 // Like every server missile (FUN_0059fa30 -> FUN_00555230 type 3 ->
 // FUN_00552df0), it takes one game seed step for its unit seed {low, 666};
 // The deciphered scroll's read shows the order the stones then take.
@@ -88,7 +89,14 @@ int main() try {
     const auto flash = std::ranges::find(world.fight.missiles, &stones->second, &Missile::info);
     assert(flash != world.fight.missiles.end() && flash->visual_only);
     assert(flash->velocity_x == 0 && flash->velocity_y == 0);
-    assert(flash->x == world.portal[2].x && flash->y == world.portal[2].y);
+    // The missile opens the portal with 140 of its 300 frames left (FUN_005af240).
+    assert(!world.portal[2].level);
+    world.now = flash->born + 159 * kTickMs;
+    world.act1_tick();
+    assert(!world.portal[2].level);
+    world.now += kTickMs;
+    world.act1_tick();
+    assert(world.portal[2].level == stony_field && flash->x == world.portal[2].x && flash->y == world.portal[2].y);
     // x + 6, y - 3 are subtiles: inside the ring, not 6 tiles out of it.
     const auto lambda = std::ranges::find(stony_field->npcs, 21, &Npc::object_id);
     assert(lambda != stony_field->npcs.end() && std::hypot(world.portal[2].x - (lambda->x + 1.2f), world.portal[2].y - (lambda->y - 0.6f)) < 1.f);

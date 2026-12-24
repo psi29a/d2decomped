@@ -8,6 +8,7 @@
 #include "input/gamepad_map.hpp"
 #include "input/keyconfig.hpp"
 #include "scene.hpp"
+#include "screen.hpp"
 #include "ui.hpp"
 
 #include <dc6.hpp>
@@ -29,13 +30,11 @@ namespace d2d::client {
 
 namespace {
 
-using controls::kColumn;
-using controls::kHeight;
-using controls::kLeft;
+using controls::key_column;
 using controls::kShown;
-using controls::kTop;
-using controls::kWidth;
-constexpr int kBarX = kWidth - kLeft - 0x1f;                                   // the scroll bar's left (679)
+using controls::panel_left;
+using controls::panel_top;
+[[nodiscard]] int bar_x() { return ui_width() - panel_left() - 0x1f; }   // the scroll bar's left (679)
 constexpr std::array<std::array<std::uint8_t, 3>, 6> kRgb{ { { 255, 255, 255 }, { 255, 77, 77 }, { 0, 255, 0 }, { 105, 105, 255 }, { 199, 179, 119 }, { 105, 105, 105 } } };
 
 // The pad page (d2d): its settings, the presets, then the actions (the
@@ -112,6 +111,7 @@ int click_event(const SDL_Event& event, const keys::Clicks& clicks, bool& down) 
     return keys::click_of(clicks, key);
 }
 
+// 0x44c4a0, 0x44c520: a middle or side button let go.
 bool key_held(std::uint16_t key) {
     if (key == keys::kNone) return false;
     if (key >= keys::kMouse3 && key <= keys::kMouse5) {
@@ -165,9 +165,9 @@ int ControlsUI::row_action(int row) const {
 // The thumb's divisor: the last first row, at least 1 (no list here is 15 rows or fewer; the pad page is 34).
 static int thumb_span(int rows) { return std::max(controls::last_first_row(rows), 1); }
 
-int ControlsUI::thumb_y() const {
+int ControlsUI::thumb_y() const {   // 0x4a43e0
     const int thumb = expansion && !pad_page ? 5 : 6;   // FUN_004a5190's thumb rows (0x7c0278)
-    return (0xf6 - thumb * 12) * scroll / thumb_span(count()) + 0x2f + kTop;
+    return (0xf6 - thumb * 12) * scroll / thumb_span(count()) + 0x2f + panel_top();
 }
 
 void ControlsUI::scroll_by(int step) { scroll = std::clamp(scroll + step, 0, controls::last_first_row(count())); }
@@ -181,7 +181,7 @@ void ControlsUI::move(int step) {
 
 std::pair<int, int> ControlsUI::focus() const {
     const int on_screen = std::clamp(sel - scroll, 0, kShown - 1);
-    return { kLeft + 0x1e + (column == 1 ? kColumn : 2 * kColumn) + 20, kTop + 0x34 + 18 * on_screen - 6 };
+    return { panel_left() + 0x1e + (column == 1 ? key_column() : 2 * key_column()) + 20, panel_top() + 0x34 + 18 * on_screen - 6 };
 }
 
 std::vector<std::string> ControlsUI::button_texts(const Scene& scene) const {
@@ -195,11 +195,11 @@ std::vector<std::string> ControlsUI::button_texts(const Scene& scene) const {
 // takes a quarter.)
 std::vector<std::array<int, 4>> ControlsUI::button_boxes(const Scene& scene) const {
     const auto texts = button_texts(scene);
-    const int part = (kWidth - 2 * kLeft) / int(texts.size());
+    const int part = (ui_width() - 2 * panel_left()) / int(texts.size());
     std::vector<std::array<int, 4>> out;
     for (std::size_t i = 0; i < texts.size(); ++i) {
-        const int centre = part * int(i) + kLeft + part / 2, half = font(scene).measure(texts[i]) / 2;
-        out.push_back({ centre - half - 10, kTop + 0x149, centre + half + 10, kTop + 0x16f });
+        const int centre = part * int(i) + panel_left() + part / 2, half = font(scene).measure(texts[i]) / 2;
+        out.push_back({ centre - half - 10, panel_top() + 0x149, centre + half + 10, panel_top() + 0x16f });
     }
     return out;
 }
@@ -343,7 +343,7 @@ void ControlsUI::mouse_frame(const Scene& scene, const Mouse& mouse, std::uint32
     hover_button = kNoButton;
     for (std::size_t i = 0; i < boxes.size(); ++i)
         if (mouse_x >= boxes[i][0] && mouse_x <= boxes[i][2] && mouse_y >= boxes[i][1] && mouse_y <= boxes[i][3]) hover_button = int(i);
-    const bool on_bar = mouse_x >= kBarX && mouse_x <= kWidth - kLeft - 0x12;
+    const bool on_bar = mouse_x >= bar_x() && mouse_x <= ui_width() - panel_left() - 0x12;
     const int thumb = expansion && !pad_page ? 5 : 6, top_of_thumb = thumb_y();
     const bool in_list = controls::in_list(mouse_x, mouse_y);
     const auto row_at = [&] { return controls::row_at(scroll, count(), mouse_y); };
@@ -352,19 +352,19 @@ void ControlsUI::mouse_frame(const Scene& scene, const Mouse& mouse, std::uint32
     if (mouse.press_this_frame) {
         if (editing && !pad_page) { editing = false; }        // 0x4a6000: a click ends the edit
         if (in_list) press = kList;
-        else if (on_bar && mouse_y >= kTop + 0x23 && mouse_y <= kTop + 0x2f) press = kUp;
-        else if (on_bar && mouse_y >= kTop + 0x125 && mouse_y <= kTop + 0x131) press = kDown;
-        else if (on_bar && mouse_y > kTop + 0x2f && mouse_y < top_of_thumb) press = kAbove;
+        else if (on_bar && mouse_y >= panel_top() + 0x23 && mouse_y <= panel_top() + 0x2f) press = kUp;
+        else if (on_bar && mouse_y >= panel_top() + 0x125 && mouse_y <= panel_top() + 0x131) press = kDown;
+        else if (on_bar && mouse_y > panel_top() + 0x2f && mouse_y < top_of_thumb) press = kAbove;
         else if (on_bar && mouse_y >= top_of_thumb && mouse_y <= top_of_thumb + thumb * 12) { press = kThumb; drag_from = mouse_y; drag_thumb = top_of_thumb; }
-        else if (on_bar && mouse_y > top_of_thumb + thumb * 12 && mouse_y < kTop + 0x125) press = kBelow;
+        else if (on_bar && mouse_y > top_of_thumb + thumb * 12 && mouse_y < panel_top() + 0x125) press = kBelow;
         else if (hover_button != kNoButton) press = kButtonPress;
         press_button = hover_button;
         repeat_ms = 0;
     }
     if (mouse.down) {
-        if (press == kList) {
-            if (mouse_y < kTop + 0x28 && repeat) { move(-1); repeat_ms = now_ms; }
-            if (mouse_y > kTop + 0x136 && repeat) { move(1); repeat_ms = now_ms; }
+        if (press == kList) {   // 0x4a5980, 0x4a5f10
+            if (mouse_y < panel_top() + 0x28 && repeat) { move(-1); repeat_ms = now_ms; }
+            if (mouse_y > panel_top() + 0x136 && repeat) { move(1); repeat_ms = now_ms; }
             if (in_list) {
                 const int was = sel, was_column = column;
                 sel = row_at();
@@ -376,7 +376,7 @@ void ControlsUI::mouse_frame(const Scene& scene, const Mouse& mouse, std::uint32
         else if (press == kAbove && repeat) { scroll_by(-14); repeat_ms = now_ms; }
         else if (press == kBelow && repeat) { scroll_by(14); repeat_ms = now_ms; }
         else if (press == kThumb) {
-            const int target = (drag_thumb - kTop + mouse_y - drag_from - 0x2f) * (thumb_span(count()) + 1) / (0xf6 - thumb * 12);
+            const int target = (drag_thumb - panel_top() + mouse_y - drag_from - 0x2f) * (thumb_span(count()) + 1) / (0xf6 - thumb * 12);
             scroll_by(target - scroll);
         }
         if (press == kButtonPress && hover_button != press_button) hover_button = kNoButton;
@@ -417,13 +417,13 @@ void ControlsUI::draw(std::vector<std::uint8_t>& framebuffer, const Scene& scene
     const auto& text_font = font(scene);
     const auto text = [&](const std::string& words, int left, int baseline, int colour) {
         const auto& rgb = kRgb[std::size_t(std::clamp(colour, 0, 5))];
-        text_font.draw_tinted(framebuffer, kScreenWidth, kScreenHeight, pal, left, glyph_top(text_font, baseline), words, rgb[0], rgb[1], rgb[2]);
+        text_font.draw_tinted(framebuffer, std::uint32_t(ui_width()), std::uint32_t(ui_height()), pal, left, glyph_top(text_font, baseline), words, rgb[0], rgb[1], rgb[2]);
     };
     const auto darken = [&](int left, int top, int width, int height) {   // FUN_0046efd0 colour 0, mode 1: half
-        for (int py = std::max(0, top); py < std::min(kHeight, top + height); ++py)
-            for (int px = std::max(0, left); px < std::min(kWidth, left + width); ++px)
+        for (int py = std::max(0, top); py < std::min(ui_height(), top + height); ++py)
+            for (int px = std::max(0, left); px < std::min(ui_width(), left + width); ++px)
                 for (int channel = 0; channel < 3; ++channel) {
-                    auto& value = framebuffer[(std::size_t(py) * kScreenWidth + std::size_t(px)) * 4 + std::size_t(channel)];
+                    auto& value = framebuffer[(std::size_t(py) * std::size_t(ui_width()) + std::size_t(px)) * 4 + std::size_t(channel)];
                     value = std::uint8_t(value / 2);
                 }
     };
@@ -432,10 +432,10 @@ void ControlsUI::draw(std::vector<std::uint8_t>& framebuffer, const Scene& scene
         const auto& image = sprite.frame(0, std::uint32_t(frame_index));
         blit_sprite(framebuffer, image, pal, left, bottom - int(image.height));
     };
-    darken(kLeft, kTop, kWidth - 2 * kLeft, 0x171);
-    draw_box_frame(framebuffer, scene, kLeft, kTop + 3, kWidth - kLeft - 3, kTop + 0x170);       // FUN_00452e50
-    draw_box_frame(framebuffer, scene, kLeft, kTop + 0x143, kWidth - kLeft - 3, kTop + 0x170);
-    for (int i = 0; i < 3; ++i) text(string_id(scene, std::uint16_t(0xf51 + i)), kLeft + 0x12 + kColumn * i, kTop + 0x1e, 4);
+    darken(panel_left(), panel_top(), ui_width() - 2 * panel_left(), 0x171);
+    draw_box_frame(framebuffer, scene, panel_left(), panel_top() + 3, ui_width() - panel_left() - 3, panel_top() + 0x170);       // FUN_00452e50
+    draw_box_frame(framebuffer, scene, panel_left(), panel_top() + 0x143, ui_width() - panel_left() - 3, panel_top() + 0x170);
+    for (int i = 0; i < 3; ++i) text(string_id(scene, std::uint16_t(0xf51 + i)), panel_left() + 0x12 + key_column() * i, panel_top() + 0x1e, 4);
     const auto key_text = [&](std::uint16_t key) -> std::string {
         const std::uint16_t id = keys::name_id(key);
         return id ? string_id(scene, id) : std::string(1, char(key & 0xff));
@@ -456,19 +456,19 @@ void ControlsUI::draw(std::vector<std::uint8_t>& framebuffer, const Scene& scene
     // The edited key blinks by the frame count (0x7c02d0), at the client's 25 a second on any display.
     const bool blink_off = editing && (now_ms / 40 & 0xf) <= 4;
     for (int i = 0; i < kShown && scroll + i < count(); ++i) {
-        const int row = scroll + i, baseline = kTop + 0x34 + 18 * i;
+        const int row = scroll + i, baseline = panel_top() + 0x34 + 18 * i;
         const int action = row_action(row);
         if (action == keys::kSeparator) continue;
         int name_colour = 0;
         if (row == sel) {
-            darken(kLeft + 0x12, baseline - 0x11, kColumn * 3, 0x12);
+            darken(panel_left() + 0x12, baseline - 0x11, key_column() * 3, 0x12);
             name_colour = editing ? 3 : 0;
         }
         static constexpr std::string_view kClickNames[] = { "Attack / Use", "Right-hand Skill" };   // d2d's rows
         const std::string name = pad_page                       ? std::string(kPadRows[std::size_t(row)].name)
                                : action >= keys::kClickBase     ? std::string(kClickNames[std::size_t(action - keys::kClickBase)])
                                                                 : string_id(scene, keys::rows(expansion)[std::size_t(row - click_lead())].name);
-        text(name, kLeft + 0x1e, baseline, name_colour);
+        text(name, panel_left() + 0x1e, baseline, name_colour);
         for (const int slot : { 1, 0 }) {
             if (row == sel && blink_off && column == slot) continue;
             int colour;                                                     // FUN_004a4fa0
@@ -485,27 +485,27 @@ void ControlsUI::draw(std::vector<std::uint8_t>& framebuffer, const Scene& scene
                        : !click && key_at(0) == keys::kNone && key_at(1) == keys::kNone ? 1   // a click row has its own mouse button: never red
                        : key != keys::kNone ? 4 : 5;
             }
-            text(words, kLeft + 0x1e + (slot == 1 ? kColumn : 2 * kColumn), baseline, colour);
+            text(words, panel_left() + 0x1e + (slot == 1 ? key_column() : 2 * key_column()), baseline, colour);
         }
     }
     // The scroll bar (textslid): its trough, thumb and arrows.
     const auto& slider = scene.textslid;
-    for (int k = 0; k < 0x15; ++k) cel(slider, 0xd, kBarX, kTop + 0x3b + 12 * k);
+    for (int k = 0; k < 0x15; ++k) cel(slider, 0xd, bar_x(), panel_top() + 0x3b + 12 * k);
     const int thumb = expansion && !pad_page ? 5 : 6, top_of_thumb = thumb_y();
-    for (int k = 0; k < thumb; ++k) cel(slider, 0xe, kBarX - 1, top_of_thumb + 12 + 12 * k);
-    cel(slider, press == kUp ? 9 : 0xb, kBarX, kTop + 0x2f);
-    cel(slider, press == kDown ? 8 : 0xa, kBarX, kTop + 0x131);
+    for (int k = 0; k < thumb; ++k) cel(slider, 0xe, bar_x() - 1, top_of_thumb + 12 + 12 * k);
+    cel(slider, press == kUp ? 9 : 0xb, bar_x(), panel_top() + 0x2f);
+    cel(slider, press == kDown ? 8 : 0xa, bar_x(), panel_top() + 0x131);
     // The buttons: gold, or their own colour under the mouse (Cancel red, Default blue, Accept green).
     static constexpr int kButtonColour[] = { 1, 3, 2, 3 };
     const auto texts = button_texts(scene);
     const auto boxes = button_boxes(scene);
-    for (std::size_t i = 0; i < texts.size(); ++i) text(texts[i], boxes[i][0] + 10, kTop + 0x15f, int(i) == hover_button ? kButtonColour[i] : 4);
+    for (std::size_t i = 0; i < texts.size(); ++i) text(texts[i], boxes[i][0] + 10, panel_top() + 0x15f, int(i) == hover_button ? kButtonColour[i] : 4);
     if (pad_page && scene.font_small.line_height() > 0)
-        scene.font_small.draw_tinted(framebuffer, kScreenWidth, kScreenHeight, pal, kLeft + 0x1e, 6, "Button layout is every character. Skills are this character's wheel.", 199, 179, 119);
+        scene.font_small.draw_tinted(framebuffer, std::uint32_t(ui_width()), std::uint32_t(ui_height()), pal, panel_left() + 0x1e, 6, "Button layout is every character. Skills are this character's wheel.", 199, 179, 119);
     // A refusal, 2 s, red, centred under the panel.
     if (now_ms < message_ms + 2000 && (message || !pad_message.empty())) {
         const std::string words = message ? string_id(scene, message) : pad_message;
-        text(words, kWidth / 2 - text_font.measure(words) / 2, kTop + 399, 1);
+        text(words, ui_width() / 2 - text_font.measure(words) / 2, panel_top() + 399, 1);
     }
 }
 

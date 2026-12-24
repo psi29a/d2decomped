@@ -7,10 +7,8 @@ storm-file.md documents the archive search `FUN_00417f10` ending in "the
 archive's hash lookup (`FUN_004155d0`)"; names.tsv's storm_verify_signature row
 uses its result as the signature entry. `XrefsTo 0x4155d0` measured on the same
 date found the callers FUN_004172f0 (two sites) and FUN_00417f10 (one). The name
-hash helper `FUN_00415330` is unnamed; its tail was re-measured then too: it
-takes the string from EAX, a seed word on the stack, cleans one word (ret 4) and
-runs a per-character mix over a table at `0x779048`. The name below is the one
-the tracing agent chose.
+hash helper `FUN_00415330` is named `mpq_name_hash` below and documented in its
+own section; the name of the lookup is the one the tracing agent chose.
 
 ```sh
 cd tools/emu
@@ -19,7 +17,52 @@ cd tools/emu
 
 | Address | Name | Reading | d2d |
 |---|---|---|---|
+| `FUN_00415330` | `mpq_name_hash` | EAX a NUL-terminated name, one stack seed word (`ret 0x4`). The hash starts at `0x7fed7fed` and the running seed at `0xeeeeeeee`; per character the fold at `0x685385` upper-cases a lower-case letter, then `hash += seed` and `hash ^= table[(seed << 8) + char]` of the block at `0x779048`, then `seed = hash + seed*33 + char + 3`. The terminating NUL is read and left out of the hash, and a null string answers `0x7fed7fed`. Callers `FUN_004155d0` (seeds 0/1/2) and `FUN_0041b6b0` (seed 3) | not compared: d2d hashes MPQ names inside its own reader |
 | `FUN_004155d0` | `mpq_hash_lookup` | EAX a name string, ECX an archive object (+0x138 → a header whose +0x18 is the slot count; +0x140 the 16-byte-entry table); stack (id word, type byte; `ret 0x8`). Hashes the name three times with seeds 0/1/2, starts at (N-1) & hash0 — an empty start answers -1 at once — then walks the ring by (idx+1) & (N-1), stopping on wrap or an empty slot; entries whose dwords +0/+4 equal hash1/hash2 are eligible unless state -2; an exact id/byte pair returns its index, a zero-wildcard one records it as the best candidate. Callers above | not compared: d2d looks members up inside its MPQ reader |
+
+## The name hash `FUN_00415330`
+
+`Disasm 0x415330 0x415390` on 2026-12-22 gives the 91-byte body, checked
+instruction by instruction against a register trace of one run. `XrefsTo
+0x415330` on the same date lists six call sites: `FUN_004155d0` at
+0x4155df/0x4155ea/0x4155f6, which is the three seeds 0, 1 and 2 the lookup
+above uses; `FUN_004192f0` at 0x4194b7 (its SFileOpenFileEx member-name hash);
+and `FUN_0041b6b0` at 0x41b853/0x41b8cb, which hashes the two names
+"(hash table)" at 0x6cf1d8 and "(block table)" at 0x6cf1c8 with the seed 3.
+
+```text
+0041533a MOV EDI,0x7fed7fed                     ; the running hash
+0041533f MOV ESI,0xeeeeeeee                     ; the running seed
+00415344 JZ done                                ; a null string answers the seed
+00415346 body: MOV AL,[EBX] / TEST AL,AL / JZ done   ; the NUL ends the walk
+00415350 PUSH EAX / CALL 0x685385               ; the character folded to its upper form
+00415355 ECX=[EBP+8]<<8 + the character         ; the seed word, constant across iterations
+00415366 EDI += ESI                             ; hash += seed
+00415368 EDI ^= [EDX + ECX*4]                   ; hash ^= table[(seed << 8) + char]
+0041537c ESI = EDI + ESI*33 + char + 3          ; the next running seed
+00415382 MOV EAX,EDI / RET 0x4
+```
+
+The fold at `0x685385` compares `DAT_0096dfe4` with 0 and, when that word is 0,
+takes `[ESP+4] - 0x61`; while the result is at most 0x19 it answers
+`value - 0x20`, which turns a lower-case letter into its upper-case form and
+leaves the other bytes alone. A nonzero `DAT_0096dfe4` diverts to
+`PUSH 0; PUSH [ESP+8]; CALL 0x68526d`, a path the oracle leaves out. The table
+at `[0x779048]` is the block storm-file.md:225 documents for the MPQ dword
+decryptor `FUN_004152d0`, which reads it from `+0x1000`; this function reads it
+from `+0`.
+
+`tools/emu/mpq_name_hash.py` writes a synthetic table into the emulator behind
+`[0x779048]` and leaves `DAT_0096dfe4` at its loaded value 0, so the function
+runs as stock code and reads no game data. Each case's observables are the
+answer and the string bytes the run reads. Fixed cases cover an empty string, a
+NUL inside a name, upper-case and high-byte names, the two names `FUN_0041b6b0`
+hashes, a seed of 0, seeds above one byte and the widest seed the block covers;
+random cases vary the string, its length and the seed. Planted defects —
+`fold_skipped`, `seed_shift_dropped`, `index_shifted`, `hash_before_seed`,
+`seed_constant`, `char_dropped`, `plus_three_dropped` and `nul_mixed` — each
+diverge on a fixed case (the self-check proves it) and are caught at the default
+count and at `--count 1`.
 
 ## The disassembly
 

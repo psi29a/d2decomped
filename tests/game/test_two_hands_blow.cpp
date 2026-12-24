@@ -10,6 +10,7 @@
 #include <character.hpp>
 #include <character_store.hpp>
 #include <combat.hpp>
+#include <d2s.hpp>
 #include <d2s_items.hpp>
 #include <ds1.hpp>
 #include <fight.hpp>
@@ -80,6 +81,44 @@ void synthetic() {
     actor.cast_x = 6.f; actor.cast_y = 4.f;
     fight.throw_hand(double_throw, 1, d2d::d2s::body_location::kLeftArm, 1000);
     assert(fight.pending.size() == 1 && actor.character.items[0].quantity == 5 && actor.character.items[1].quantity == 6);
+    // Left Hand Throw (FUN_0056f550): the hand that isn't wielded, as Throw takes the wielded one; the missile's owner
+    // stats are that hand's weapon's alone.
+    auto& knife_info = test.data.rules.item_info["tkf"];
+    knife_info.kind = 2; knife_info.type = "tkni";
+    test.data.rules.item_base["tkf"].stackable = true;
+    actor.character.items[0].wielded = true;
+    test.data.rules.types["tkni"].equiv = { "weap", "" };
+    auto& left_throw = test.skill(4, "Left Hand Throw");
+    left_throw.srvdofunc = d2d::rules::ServerDoFunction::kLeftHandThrow;
+    left_throw.weapsel = 1;
+    auto& right_throw = test.skill(2, "Throw");
+    right_throw.srvdofunc = d2d::rules::ServerDoFunction::kThrow;
+    actor.character.character_class = d2d::d2s::kBarbarian;
+    actor.character.header.cls = d2d::d2s::kBarbarian;
+    assert(!skill_refused(test.data, actor.character, 4));
+    fight.pending.clear();
+    fight.spot(left_throw, 1000);
+    assert(fight.pending.size() == 1 && fight.missile_owner_fighter(fight.pending[0]).phys_hi == 200);
+    const int left_threw = actor.character.items[1].quantity;
+    fight.spot(right_throw, 1000);
+    assert(fight.pending.size() == 2 && fight.missile_owner_fighter(fight.pending[1]).phys_hi == 100);
+    assert(left_threw == 5 && actor.character.items[1].quantity == 5 && actor.character.items[0].quantity == 4);
+    actor.character.items.pop_back();
+    assert(skill_refused(test.data, actor.character, 4) && !skill_refused(test.data, actor.character, 2));
+    // Attack doesn't start with a throwing potion for a weapon (FUN_004c5f30).
+    test.data.rules.types["tpot"].equiv = { "weap", "" };
+    auto& monster = fight.monsters.emplace_back();
+    monster.id = 90; monster.hit_points = monster.stats.hit_points = 10;
+    monster.unit.x = 4.4f; monster.unit.y = 4.f;
+    const auto attacks = [&] {
+        actor.attack_mon = int(fight.monsters.size()) - 1;
+        actor.attack_player = actor.pmode = -1;
+        actor.attack_skill = 0;
+        return fight.start_swing(2000);
+    };
+    assert(attacks());
+    knife_info.type = "tpot";
+    assert(!attacks() && actor.pmode < 0 && actor.attack_mon < 0);
     std::printf("synthetic: ok\n");
 }
 

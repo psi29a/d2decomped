@@ -84,7 +84,7 @@ int main() try {
     rogue.stats.armor_class = -1000;                                // the zombie's swings land
     fight.monsters.push_back(std::move(rogue));
     // Its Zombie think wanders unless its aip1 roll (its own seed) sends it in: a seed whose roll does.
-    auto foe = make_monster(*data, int(zombie - data->monsters.types.begin()), base_x + 2.f, base_y, rng, 0, true, 1, moor.id, d2d::rules::Rng{ 0x3a1a0573u });
+    auto foe = make_monster(*data, int(zombie - data->monsters.types.begin()), base_x + 2.f, base_y, rng, 0, true, 1, moor.id, d2d::rules::Rng{ 1u });
     foe.id = 0x7ffff1;
     foe.hit_points = foe.stats.hit_points = 100000;
     fight.monsters.push_back(std::move(foe));

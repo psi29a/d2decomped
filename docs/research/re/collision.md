@@ -836,7 +836,9 @@ arguments), cited, not run. The functions are in the order they are met.
   (`FUN_00562f30`, combat.md "Taking one's corpse") follows; when it returns non-zero the
   corpse leaves the taker's corpse list (`FUN_0063d4e0`, inventory.md), gets room event
   `FUN_0061a270`, `FUN_00555600` frees it, and `FUN_00553380(taker)` runs; else
-  `FUN_00553380` alone. d2d: `take_corpse_items` reads the same on the experience (cited from the decompile, no oracle run)
+  `FUN_00553380` alone. `FUN_0057eab0` hands a player's award to `FUN_0057e510` with its base level (stat 0xc): lastexp
+  (stat 29), the cap and the level-up as a kill's. d2d: `take_corpse_items` gives a nonzero corpse experience back through
+  `rules::gain_exp` (`tools/emu/corpse_exp.py`, `FUN_0057fb70` from its start on a made-up Experience table)
   and matches `FUN_00562f30` on item return value, placements and `wield_enters` (`tools/emu/corpse_pickup_passes.py`, combat.md);
   the state 7 test and the second-owner arm were not checked.
 - **`FUN_00640e90(index)`: an Objects.txt row.** `[0x96d470] + index * 0x1c0` (the table base stored at 0x96d470) for an index from 0
@@ -5448,3 +5450,21 @@ Its caller `FUN_0064de30` (`grid_set_footprint_bits`) takes this branch for a 1 
 
 Re-check: disassemble `0064caf0`..`0064cb2e`; oracle with
 `cd tools/emu && .venv/bin/python collision_cell_word_or.py --exe /path/to/game.exe --mutation-check`.
+
+## Plumbing d2d does its own way
+
+Nothing to port: `replaced.tsv` has a row for each.
+
+| Functions | What | In d2d |
+|---|---|---|
+| `FUN_0044bf30`, `FUN_0044da70` | reads or clears the button phase / press-taken words 0x70f234, 0x70f2bc, 0x7a0650..0x7a0670 | keeps the mouse's buttons in its own per-frame state (Mouse, apps/d2d/ui.hpp) |
+| `FUN_004c5bd0` | passes over a room that lies further than the radius on both axes: a shortcut, as every unit's distance is tested after it (0x4c5c40) | tests each unit's own distance (area_reach) over near_rooms |
+| `FUN_004dc110`, `FUN_004dc190` | unit event node add / remove / dispatch (+0x90) | a client unit's event list: d2d asks the states themselves (Fight::states) |
+| `FUN_00573750` | a freed unit dropped as another's path target; only caller 0053aaa0, the unit's removal | keeps a unit's place, path and target on the unit itself (Unit x, y, path): no path record |
+| `FUN_006203b0`, `FUN_00620410` | a unit's precise 16.16 place: Fine x / y, a static one's subtile << 16 | keeps a unit's place, path and target on the unit itself (Unit x, y, path): no path record |
+| `FUN_00620b50`, `FUN_00620fa0` | a static unit's path record filled (room, x, y, screen position), its room dropped, path flag 2 read and set | holds game state in C++ containers that free themselves (no pool to allocate from or free to) |
+| `FUN_00647fb0`, `FUN_00648020`, `FUN_00648730`, `FUN_00648770`, `FUN_00648940`, `FUN_00648970`, `FUN_006489a0`, `FUN_006489b0`, `FUN_00648a40`, `FUN_00648a60`, `FUN_00648a80`, `FUN_00648a90`, `FUN_00648aa0`, `FUN_00648ab0`, `FUN_00648b30`, `FUN_00648b40`, `FUN_00648cd0`, `FUN_00648e60`, `FUN_006490a0`, `FUN_0064fc20` | path record fields read or set: precise x / y, points left, end point, room, last room, flags 1 / 2 / 0x20, step counts, reset | keeps a unit's place, path and target on the unit itself (Unit x, y, path): no path record |
+| `FUN_0064a0e0`, `FUN_0064c0c0`, `FUN_0064c160`, `FUN_0064c1b0`, `FUN_0064c260`, `FUN_0064c450` | a unit put in or taken out of its room's lists (sorted by y for the draw, changed list), its path or static record dropped, the room's collision grid freed | holds game state in C++ containers that free themselves (no pool to allocate from or free to) |
+| `FUN_00650540` | whether the client's monster is there: its target within the path's stop distance +0x93, or the path's end reached | a joined monster's path to a unit is made again every second frame while NetGame's unit follows (apps/d2d/netgame.cpp kFollowRepathMs) |
+| `FUN_006505e0` | a missile's or client unit's place, room and place-changed bits copied from another unit | keeps a unit's place, path and target on the unit itself (Unit x, y, path): no path record |
+| `FUN_00650aa0`, `FUN_00650be0` | a unit put on a subtile: its footprint off the old one and on the new, the room changed flag, the target cleared | keeps a unit's place, path and target on the unit itself (Unit x, y, path): no path record |

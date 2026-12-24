@@ -5,10 +5,22 @@
 #include "rules.hpp"
 
 #include <array>
+#include <cmath>
 #include <cstddef>
 #include <cstdint>
 
 namespace d2d::rules {
+
+// Its step is a float's 2 pi / 512, times the angle in double: all 512 as game.exe's (0x40b330, 0x40b350 read them).
+float sin512(int angle) {
+    static const auto kTurn = [] {
+        std::array<float, 512> turn{};
+        const double step = float(6.283185307179586 / 512);
+        for (std::size_t at = 0; at < turn.size(); ++at) turn[at] = float(std::sin(double(at) * step));
+        return turn;
+    }();
+    return kTurn[std::size_t(angle & 511)];
+}
 
 // The drops' colours by the time of day when they fell (FUN_00472890,
 // made at the join as the palette colours nearest these, FUN_004fb180):
@@ -82,6 +94,7 @@ auto Rain::floors(bool mud) -> void {
     threshold = int(double(volume()) * 1000.0);
     splash_pass = bubble_pass = false;
     if (splash_at + 3 < clock) { splash_at = clock; splash_pass = threshold != 0; }
+    // 0x473770: Levels.txt Mud of the player's level.
     if (mud && bubble_at + 25 < clock) { bubble_at = clock; bubble_pass = true; }
 }
 

@@ -197,8 +197,8 @@ def model(rig, case, mutation=None):
         type_word = TYPE_OBJECT
     reached = target_for(object_id, mutation) if type_word == TYPE_OBJECT else None
     # A helper that answers leaves its answer in EAX; the exit path leaves the
-    # object id the entry's last SUB chain produced, which is 0 whenever the id
-    # matched nothing.
+    # type word when that isn't an object's, else the SUB chain's remainder: the id
+    # minus 0x21f.
     if reached:
         eax = 0 if mutation == "answer_is_zero" else HOOK_ANSWER
     elif type_word != TYPE_OBJECT:

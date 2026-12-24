@@ -270,7 +270,8 @@ In address order. Read the same way (decompile; the date routines and
   + 4, links the result into its new bucket and returns result + 4. With
   the block not found it returns 0; a failed `_realloc` prints `"Unable
   to allocate free block of %s"` and is the internal error, line 0x421.
-- **`FUN_0040abe0`** returns 0; `FUN_00477980` calls it.
+- **`FUN_0040abe0`** returns 0; `FUN_00477980` calls it — the "Async Files"
+  line's constant counter, proven by oracle in async-files-zero-get.md.
 
 ### No caller
 
@@ -331,3 +332,13 @@ from the disassembly:
 
 d2d has no out-of-memory report (it uses the C++ allocator), so nothing
 ports it.
+
+## Plumbing d2d does its own way
+
+Nothing to port: `replaced.tsv` has a row for each.
+
+| Functions | What | In d2d |
+|---|---|---|
+| `FUN_005173d3` | swaps the exit hook 0x881834 | its own error reporting, allocator and logging (no Windows error box, no pool list) |
+| `FUN_005174c0`, `FUN_005174e2`, `FUN_0051752f`, `FUN_0051755c`, `FUN_005175f1`, `FUN_0051763c`, `FUN_00517669`, `FUN_005176b4`, `FUN_005176f8`, `FUN_005177b2`, `FUN_00517804`, `FUN_0051793e` | the TMESSAGESOURCE list behind the fault text, and the fault box's wrapper | its own error reporting, allocator and logging (no Windows error box, no pool list) |
+| `FUN_00624780`, `FUN_006248e0` | a log line with time and ids, under a lock | its own error reporting, allocator and logging (no Windows error box, no pool list) |
