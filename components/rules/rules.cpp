@@ -1050,6 +1050,62 @@ void put_back_held(std::vector<d2d::d2s::Item>& items, std::optional<d2d::d2s::I
     items.push_back(std::move(back));
 }
 
+namespace {
+
+// The stored items of one grid by cell, and the two ways game.exe looks at those under the item in hand.
+struct GridUnder {
+    int cols, rows, col, row, width, height;
+    std::vector<const d2d::d2s::Item*> cells;
+    int count = 0;                                      // FUN_0063b9d0: the items under it, the one counted last, whether it fits
+    const d2d::d2s::Item* covered = nullptr;
+    bool fits = false;
+
+    GridUnder(const Tables& tables, const std::vector<d2d::d2s::Item>& items, const d2d::d2s::Item& held, int panel, int cols_, int rows_, int col_, int row_)
+        : cols(cols_), rows(rows_), col(col_), row(row_), width(item_size(tables, held.code).first), height(item_size(tables, held.code).second),
+          cells(std::size_t(std::max(cols_, 0) * std::max(rows_, 0)), nullptr) {
+        for (const auto& item : items) {
+            if (item.location != d2d::d2s::item_location::kStored || item.panel != panel) continue;
+            const auto [item_width, item_height] = item_size(tables, item.code);
+            for (int cell_row = std::max(item.row, 0); cell_row < std::min(item.row + item_height, rows); ++cell_row)
+                for (int cell_col = std::max(item.column, 0); cell_col < std::min(item.column + item_width, cols); ++cell_col)
+                    cells[std::size_t(cell_row * cols + cell_col)] = &item;
+        }
+        if (col < 0 || row < 0) return;
+        fits = true;
+        for (int cell_row = row; cell_row < row + height; ++cell_row) {
+            if (cell_row >= rows) { fits = false; break; }
+            for (int cell_col = col; cell_col < col + width; ++cell_col) {
+                if (cell_col >= cols) { fits = false; break; }
+                const auto* there = at(cell_col, cell_row);
+                if (!there) continue;
+                fits = false;
+                if (there == covered) break;
+                covered = there;
+                ++count;
+            }
+        }
+    }
+    [[nodiscard]] const d2d::d2s::Item* at(int cell_col, int cell_row) const { return cells[std::size_t(cell_row * cols + cell_col)]; }
+    // FUN_0063bb20: the item it hands back (null: none), wholly in the grid.
+    [[nodiscard]] const d2d::d2s::Item* scan(bool stop_at_cube) const {
+        if (col < 0 || row < 0 || row + height > rows || col + width > cols) return nullptr;
+        const d2d::d2s::Item* last = nullptr;
+        const d2d::d2s::Item* seen = nullptr;
+        int distinct = 0;
+        for (int cell_row = row; cell_row < row + height; ++cell_row)
+            for (int cell_col = col; cell_col < col + width; ++cell_col) {
+                const auto* there = at(cell_col, cell_row);
+                if (!there) continue;
+                last = there;
+                if (stop_at_cube && there->code == "box") return there;
+                if (there != seen) { ++distinct; seen = there; }
+            }
+        return distinct > 1 ? nullptr : last;
+    }
+};
+
+}  // namespace
+
 // The client's grid click with an item held (FUN_0048ffe0, from 0x490358),
 // over the clicked grid's cells (cols x rows; tools/emu/held_drop.py runs it).
 // FUN_0063b9d0 first: with (col, row) not negative, it reads the footprint row
@@ -1075,70 +1131,54 @@ void put_back_held(std::vector<d2d::d2s::Item>& items, std::optional<d2d::d2s::I
 //   fits (FUN_0063b9d0 again, 0x490716), else nothing.
 HeldDrop held_on_grid(const Tables& tables, const std::vector<d2d::d2s::Item>& items, const d2d::d2s::Item& held,
                       int panel, int cols, int rows, int col, int row, int cube_cols, int cube_rows) {
-    const auto [width, height] = item_size(tables, held.code);
-    std::vector<const d2d::d2s::Item*> cells(std::size_t(std::max(cols, 0) * std::max(rows, 0)), nullptr);
-    for (const auto& item : items) {
-        if (item.location != d2d::d2s::item_location::kStored || item.panel != panel) continue;
-        const auto [item_width, item_height] = item_size(tables, item.code);
-        for (int cell_row = std::max(item.row, 0); cell_row < std::min(item.row + item_height, rows); ++cell_row)
-            for (int cell_col = std::max(item.column, 0); cell_col < std::min(item.column + item_width, cols); ++cell_col)
-                cells[std::size_t(cell_row * cols + cell_col)] = &item;
-    }
-    const auto cell_at = [&](int cell_col, int cell_row) { return cells[std::size_t(cell_row * cols + cell_col)]; };
-    // FUN_0063b9d0: the count, the item counted last, and whether it fits.
-    int count = 0;
-    const d2d::d2s::Item* covered = nullptr;
-    bool fits = false;
-    if (col >= 0 && row >= 0) {
-        fits = true;
-        for (int cell_row = row; cell_row < row + height; ++cell_row) {
-            if (cell_row >= rows) { fits = false; break; }
-            for (int cell_col = col; cell_col < col + width; ++cell_col) {
-                if (cell_col >= cols) { fits = false; break; }
-                const auto* there = cell_at(cell_col, cell_row);
-                if (!there) continue;
-                fits = false;
-                if (there == covered) break;
-                covered = there;
-                ++count;
-            }
-        }
-    }
-    // FUN_0063bb20: the item it hands back (null: none), wholly in the grid.
-    const auto scan = [&](bool stop_at_cube) -> const d2d::d2s::Item* {
-        if (col < 0 || row < 0 || row + height > rows || col + width > cols) return nullptr;
-        const d2d::d2s::Item* last = nullptr;
-        const d2d::d2s::Item* seen = nullptr;
-        int distinct = 0;
-        for (int cell_row = row; cell_row < row + height; ++cell_row)
-            for (int cell_col = col; cell_col < col + width; ++cell_col) {
-                const auto* there = cell_at(cell_col, cell_row);
-                if (!there) continue;
-                last = there;
-                if (stop_at_cube && there->code == "box") return there;
-                if (there != seen) { ++distinct; seen = there; }
-            }
-        return distinct > 1 ? nullptr : last;
-    };
+    const GridUnder under(tables, items, held, panel, cols, rows, col, row);
     const auto into_cube = [&](const d2d::d2s::Item& cube) -> HeldDrop {
         std::vector<const d2d::d2s::Item*> placed;
         for (const auto& item : items)
             if (item.location == d2d::d2s::item_location::kStored && item.panel == d2d::d2s::item_panel::kCube) placed.push_back(&item);
-        const bool room = free_spot(tables, placed, cube_cols, cube_rows, width, height, true).first >= 0;
+        const bool room = free_spot(tables, placed, cube_cols, cube_rows, under.width, under.height, true).first >= 0;
         return { room ? HeldDrop::kCube : HeldDrop::kCubeFull, cube.id };
     };
-    if (count >= 2)
-        if (const auto* found = scan(true); found && found->code == "box") return into_cube(*found);
-    if (count == 1) {
+    if (under.count >= 2)
+        if (const auto* found = under.scan(true); found && found->code == "box") return into_cube(*found);
+    if (under.count == 1) {
+        const auto* covered = under.covered;
         if (stack_takes(tables, held, *covered)) return { HeldDrop::kStack, covered->id };
         if (takes_socket(tables, held, *covered)) return { HeldDrop::kSocket, covered->id };
         if (tome_of(held, *covered)) return { HeldDrop::kTome, covered->id };
         if (covered->code == "box") return into_cube(*covered);
-        const auto* swapped = scan(false);
+        const auto* swapped = under.scan(false);
         return swapped ? HeldDrop{ HeldDrop::kPlace, swapped->id } : HeldDrop{ HeldDrop::kNone };
     }
     if (panel == d2d::d2s::item_panel::kCube && held.code == "box") return { HeldDrop::kNone };
-    return fits ? HeldDrop{ HeldDrop::kPlace } : HeldDrop{ HeldDrop::kNone };
+    return under.fits ? HeldDrop{ HeldDrop::kPlace } : HeldDrop{ HeldDrop::kNone };
+}
+
+// The box lit under the item in hand: over a grid (FUN_00483c50), its own cells green (1) where it fits, the one item it would
+// change places with (or a Horadric Cube among those in the way) yellow (3), else its own red (0).
+HeldPlace held_place_on_grid(const Tables& tables, const std::vector<d2d::d2s::Item>& items, const d2d::d2s::Item& held, int panel, int cols, int rows,
+                             int col, int row) {
+    if (col < 0 || row < 0) return {};
+    const GridUnder under(tables, items, held, panel, cols, rows, col, row);
+    if (!under.fits)
+        if (const auto* swapped = under.scan(true)) {
+            const auto [width, height] = item_size(tables, swapped->code);
+            return { HeldPlace::kSwap, swapped->column, swapped->row, width, height };
+        }
+    return { under.fits ? HeldPlace::kFits : HeldPlace::kBarred, col, row, under.width, under.height };
+}
+
+// Over a body slot (FUN_004844a0): green when it may be worn there or goes into the worn item's socket, else red.
+int held_place_on_body(const Tables& tables, const d2d::d2s::Item& held, const d2d::d2s::Item* worn, int slot, const Wearer& wearer, int required_level) {
+    const bool taken = can_wear(tables, held, slot, wearer, required_level) || (worn && takes_socket(tables, held, *worn));
+    return taken ? HeldPlace::kFits : HeldPlace::kBarred;
+}
+
+// Over a belt box (FUN_00497920): green for a beltable item over an empty one, yellow over a full one, red for any other. Its
+// second test (FUN_0063c830: 1 x 1, useable, belt 1) holds for every beltable row of 1.14d's.
+int held_place_on_belt(const Tables& tables, const d2d::d2s::Item& held, bool box_empty) {
+    if (!beltable(tables, held)) return HeldPlace::kBarred;
+    return box_empty ? HeldPlace::kFits : HeldPlace::kSwap;
 }
 
 // FUN_0062c850: the held item's base Stackable (FUN_006289f0), then stacks_with.

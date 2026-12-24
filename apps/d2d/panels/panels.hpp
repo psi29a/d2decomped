@@ -81,6 +81,15 @@ void draw_inventory(std::vector<std::uint8_t>& framebuffer, const Scene& scene, 
 // no mouse while one is held. The right-click use's list (FUN_00487740) is the
 // session's use_marks, which draw_inventory passes as stat_list_flag_2; the
 // other callers of FUN_004c21f0 aren't read (char-panel.md "Grid colours").
+inline void tint_box(std::vector<std::uint8_t>& framebuffer, const std::array<int, 4>& rect, const std::array<int, 3>& tint) {
+    const int screen_w = fb_width(framebuffer);
+    for (int y_pos = std::max(rect[1], 0); y_pos < std::min(rect[1] + rect[3], ui_height()); ++y_pos)
+        for (int x_pos = std::max(rect[0], 0); x_pos < std::min(rect[0] + rect[2], screen_w); ++x_pos) {
+            auto* pixel = &framebuffer[(std::size_t(y_pos) * std::size_t(screen_w) + std::size_t(x_pos)) * 4];
+            for (std::size_t channel = 0; channel < 3; ++channel) pixel[channel] = std::uint8_t((tint[channel] + 3 * pixel[channel]) / 4);
+        }
+}
+
 inline void tint_cells(std::vector<std::uint8_t>& framebuffer, const Scene& scene, const d2d::d2s::Item& item, const d2d::rules::Wearer& wearer,
                        const std::array<int, 4>& rect, const d2d::d2s::Header* header = nullptr, bool under_cursor = false,
                        bool stat_list_flag_2 = false, bool player_state_36 = false) {
@@ -101,13 +110,16 @@ inline void tint_cells(std::vector<std::uint8_t>& framebuffer, const Scene& scen
     if (kind == 1) tint = green_of();
     else if (kind == 2) tint = { 24, 0, 104 };   // act 1's 0xea
     else if (kind == 4) tint = { 140, 64, 64 };   // act 1's 0x4d
-    const int screen_w = fb_width(framebuffer);
-    for (int y_pos = std::max(rect[1], 0); y_pos < std::min(rect[1] + rect[3], ui_height()); ++y_pos)
-        for (int x_pos = std::max(rect[0], 0); x_pos < std::min(rect[0] + rect[2], screen_w); ++x_pos) {
-            auto* pixel = &framebuffer[(std::size_t(y_pos) * std::size_t(screen_w) + std::size_t(x_pos)) * 4];
-            for (std::size_t channel = 0; channel < 3; ++channel) pixel[channel] = std::uint8_t((tint[channel] + 3 * pixel[channel]) / 4);
-        }
+    tint_box(framebuffer, rect, tint);
 }
+
+// What lights under the item in hand (rules::HeldPlace's kinds; -1 nothing), drawn over the items of the panel it's on.
+struct HeldMark {
+    static constexpr int kBelt = -1;
+    int kind = -1, panel = 0;                                 // an item_panel (the body with the inventory), or kBelt
+    std::array<int, 4> rect{};                                // left, top, width, height
+};
+void draw_held_mark(std::vector<std::uint8_t>& framebuffer, const Scene& scene, const HeldMark& mark, int panel);
 
 // Character panel (left of the inventory: the left panels' spot is
 // (panel_dx(), panel_dy()), screen.hpp). Art: invchar6.dc6 frames 0..3. Label and value boxes are
@@ -213,7 +225,8 @@ struct Hud { bool poisoned = false, running = false, run_down = false, weapon_se
              std::vector<GlobeText>* globe_texts = nullptr;                                // set: the globes' texts go here, drawn after the level buttons (draw_globe_texts); null: at once
              bool gold_box = false;                                                        // the gold box is up: no item under the cursor in the grids (no tip, no green)
              int transmute_flash_frame = -1;                                               // rules::TransmuteFlash::frame_at this draw, -1 none
-             bool transmute_flash_held = false; };                                         // rules::TransmuteFlash::holds_tint: the Cube's grid untinted
+             bool transmute_flash_held = false;                                            // rules::TransmuteFlash::holds_tint: the Cube's grid untinted
+             HeldMark held_mark{}; };
 void draw_hud_hovers(std::vector<std::uint8_t>& framebuffer, const Scene& scene, const std::vector<HudHover>& hovers);
 // The globes' texts, plain in Font16 with their bottom H-95 (FUN_00498120).
 void draw_globe_texts(std::vector<std::uint8_t>& framebuffer, const Scene& scene, const std::vector<GlobeText>& texts);

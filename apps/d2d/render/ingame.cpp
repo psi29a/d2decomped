@@ -609,6 +609,7 @@ void render_ingame(std::vector<std::uint8_t>& framebuffer,
                 draw_inventory(framebuffer, scene, layout, *inventory,
                                grid_mouse_x, grid_mouse_y, hover_wearer, &sell_price, hud.weapon_set_two, hud.header, hud.uninterruptable, hud.item_tip, hud.use_marks,
                                store && store->mode == 3);
+                draw_held_mark(framebuffer, scene, hud.held_mark, d2d::d2s::item_panel::kInventory);
                 if (hud_stats) draw_gold(framebuffer, scene, *hud_stats, false);
             }
         };
@@ -635,6 +636,7 @@ void render_ingame(std::vector<std::uint8_t>& framebuffer,
             if (cube_open) {
                 draw_storage(framebuffer, scene, *stash, scene.cube_panel, scene.layouts().cube_layout, d2d::d2s::item_panel::kCube, grid_mouse_x, grid_mouse_y,
                              hover_wearer, cube_open == 2, hud.item_tip, storage_place, &hud);
+                draw_held_mark(framebuffer, scene, hud.held_mark, d2d::d2s::item_panel::kCube);
                 // The Transmute flash (FUN_0048edf0, 0x48f39d..): its frame at (W / 2, H / 2 - 1), draw mode 3.
                 if (const int flash = hud.transmute_flash_frame; flash >= 0 && std::uint32_t(flash) < scene.transmute_flash.frames_per_direction()) {
                     const auto& pal = scene.act_pal.entries().empty() ? scene.pal : scene.act_pal;
@@ -644,6 +646,7 @@ void render_ingame(std::vector<std::uint8_t>& framebuffer,
             {
                 draw_storage(framebuffer, scene, *stash, scene.stash_panel[std::size_t(expansion_index)], scene.layouts().stash_layout[std::size_t(expansion_index)], d2d::d2s::item_panel::kStash,
                              grid_mouse_x, grid_mouse_y, hover_wearer, false, hud.item_tip, storage_place, &hud);
+                draw_held_mark(framebuffer, scene, hud.held_mark, d2d::d2s::item_panel::kStash);
                 if (hud_stats) draw_stash_gold(framebuffer, scene, *hud_stats, mouse_x, mouse_y, stash_expansion);
             }
         }
@@ -658,6 +661,7 @@ void render_ingame(std::vector<std::uint8_t>& framebuffer,
         if (hud_stats && !hud.hidden) draw_hud(framebuffer, scene, *hud_stats, hud, mouse_x, mouse_y);
         if (belt && !hud.hidden) draw_belt(framebuffer, scene, *belt, mouse_x, mouse_y, hover_wearer,
                             belt_popup, hud.belt_keys, hud.pad_bar, &sell_price);
+        if (!hud.hidden) draw_held_mark(framebuffer, scene, hud.held_mark, HeldMark::kBelt);
         // Dev overlay: a red dot on every blocked subtile around the camera.
         if (g_debug_collision) {
             const int center_x = int(cam_x * 5), center_y = int(cam_y * 5);

@@ -108,6 +108,14 @@ void draw_kept_hover(std::vector<std::uint8_t>& framebuffer, const Scene& scene,
     draw_hover_text(framebuffer, scene, kept.lines, kept.left, kept.right, kept.top, kept.bottom);
 }
 
+// FUN_004839d0, FUN_00483a70: the palette's nearest to a dark red, green or yellow, a quarter of it over what's there.
+void draw_held_mark(std::vector<std::uint8_t>& framebuffer, const Scene& scene, const HeldMark& mark, int panel) {
+    if (mark.kind < 0 || mark.panel != panel) return;
+    const auto& pal = scene.act_pal.entries().empty() ? scene.pal : scene.act_pal;
+    const auto colour = pal[pal.nearest(mark.kind == d2d::rules::HeldPlace::kFits ? 0 : 0x80, mark.kind == d2d::rules::HeldPlace::kBarred ? 0 : 0x80, 0)];
+    tint_box(framebuffer, mark.rect, { int(colour.r), int(colour.g), int(colour.b) });
+}
+
 void draw_inventory(std::vector<std::uint8_t>& framebuffer, const Scene& scene, const Scene::InvLayout& layout,
                     const std::vector<d2d::d2s::Item>& items, int mouse_x , int mouse_y , const d2d::rules::Wearer* wearer ,
                     const std::function<std::string(const d2d::d2s::Item&)>* price, bool weapon_set_two, const d2d::d2s::Header* header,

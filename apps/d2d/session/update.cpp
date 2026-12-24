@@ -526,7 +526,7 @@ auto ClientSession::update(std::vector<std::uint8_t>& framebuffer, const Mouse& 
                     if (trade.state == 2) net_game->trade_answer(false); else net_game->trade_cancel();
                 } else if (click == TradeClick::kOurGrid && hero.held) {
                     const auto& grid = scene->layouts().trade_layout[1];
-                    const int column = (mouse.x - grid.grid_x) / grid.box_w, row = (mouse.y - grid.grid_y) / grid.box_h;
+                    const auto [column, row] = held_grid_cell(*scene, grid, *hero.held, mouse.x, mouse.y);
                     if (const std::uint32_t held_id = net_cursor ? net_cursor : net_game->host_item(*hero.held)) {
                         net_game->send_items({ d2d::net::d2gs::c2s::cursor_to_grid(held_id, std::uint32_t(column), std::uint32_t(row), 2) });
                         auto offered = *hero.held;
@@ -610,7 +610,9 @@ auto ClientSession::update(std::vector<std::uint8_t>& framebuffer, const Mouse& 
             (tree_open && mouse.x >= tree_hit_right - 320 && mouse.x < tree_hit_right && mouse.y >= tree_bottom() - 480 && mouse.y < tree_bottom()) ||
             (inv_open && mouse.x >= lay.panel_x && mouse.x < lay.panel_x + 320
                       && mouse.y >= lay.panel_y && mouse.y < lay.panel_y + 432) ||
-            ((char_open || stash_open || cube_open || store.npc >= 0 || waypoint.open || quest_log.open || hireling.open) && in_left_panel());
+            ((char_open || stash_open || cube_open || store.npc >= 0 || waypoint.open || quest_log.open || hireling.open) && in_left_panel()) ||
+            // 800x600's border round the inventory's and the character panel's half (FUN_00486e60, FUN_004a76c0).
+            (large_screen() && g_view_width <= ui_width() && !touch_enabled && mouse.y <= ui_height() - 0x30 && ((inv_open && mouse.x >= ui_width() / 2) || (char_open && mouse.x <= ui_width() / 2)));
         // The belt popup: its key (UI 0x1f, belt_open) keeps it up, the
         // mouse onto the HUD's belt strip brings it up until it leaves the
         // popup (belt_popup.hpp: FUN_00499bb0, FUN_00499040). A click on the

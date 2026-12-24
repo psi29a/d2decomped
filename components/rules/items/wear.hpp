@@ -179,6 +179,16 @@ struct HeldDrop {
 HeldDrop held_on_grid(const Tables& tables, const std::vector<d2d::d2s::Item>& items, const d2d::d2s::Item& held,
                       int panel, int cols, int rows, int col, int row, int cube_cols, int cube_rows);
 
+// What lights under the item in hand: the colour (tint_cells' kinds) and the cells, by the top-left cell it would go to.
+struct HeldPlace {
+    static constexpr int kNone = -1, kBarred = 0, kFits = 1, kSwap = 3;
+    int kind = kNone, column = 0, row = 0, width = 0, height = 0;
+};
+HeldPlace held_place_on_grid(const Tables& tables, const std::vector<d2d::d2s::Item>& items, const d2d::d2s::Item& held, int panel, int cols, int rows,
+                             int col, int row);
+int held_place_on_body(const Tables& tables, const d2d::d2s::Item& held, const d2d::d2s::Item* worn, int slot, const Wearer& wearer, int required_level);
+int held_place_on_belt(const Tables& tables, const d2d::d2s::Item& held, bool box_empty);
+
 // Does the held stack join `target` (a Stackable base and stacks_with)?
 bool stack_takes(const Tables& tables, const d2d::d2s::Item& held, const d2d::d2s::Item& target);
 
