@@ -1939,7 +1939,7 @@ auto Fight::shrine_potion_burst(Missile& missile, std::uint32_t now_ms) -> void 
         const auto found = potion.hit_sub.empty() ? game_data->missiles.end() : game_data->missiles.find(potion.hit_sub);
         if (found == game_data->missiles.end()) return;
         const auto& cloud_info = found->second;
-        const int loops = potion.hit_par3 > 0 && cloud_info.sub_loop ? (cloud_info.sub_stop - cloud_info.sub_start) * potion.hit_par3 : 0;
+        const int loops = cloud_info.loop_frames(potion.hit_par3);
         const int frames = cloud_info.range + cloud_info.lev_range * missile.level + loops;
         const auto cloud_row = d2d::rules::row_damage(cloud_info.etype, cloud_info.emin, cloud_info.emax, cloud_info.emin_lev, cloud_info.emax_lev, cloud_info.hitshift,
                                                      cloud_info.elen, cloud_info.elen_lev, missile.level);

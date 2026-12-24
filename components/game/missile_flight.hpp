@@ -223,13 +223,13 @@ void missiles_update(const Level& level, std::vector<Missile>& ms_, std::span<Fo
     const auto eight_ring = [&](const Missile& missile, int at_x, int at_y) {
         const auto* sub = missile.info ? missile.info->hit_sub_info : nullptr;
         if (!sub || missile.info->hit_func != 25 || missile.owner < 0) return;
-        const int loops = sub->sub_loop ? (sub->sub_stop - sub->sub_start) * std::max(missile.level - 1, 0) : 0;
+        const int loops = sub->loop_frames(missile.level - 1);
         const float speed = missile_speed((sub->param1 << 7) * 75 / 100);
         const float from_x = (float(at_x) + 0.5f) / 5, from_y = (float(at_y) + 0.5f) / 5;
         for (const auto& [way_x, way_y] : d2d::rules::eight_ways(missile.info->hit_par1)) {
             const float span = std::hypot(float(way_x), float(way_y));
             Missile cloud = missile_from(missile, *sub, from_x, from_y, float(way_x) / span * speed, float(way_y) / span * speed, now_ms);
-            cloud.dies += std::uint32_t(std::max(loops, 0)) * 40;
+            cloud.dies += std::uint32_t(loops) * 40;
             cloud.aim_at = offset_target(from_x, from_y, way_x, way_y);
             laid.push_back(std::move(cloud));
         }

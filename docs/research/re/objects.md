@@ -323,7 +323,7 @@ takes that skill's damage at L instead:
 |---|---|---|
 | 1 | chainlightning (its Skill is Chain Lightning) | lightning 1-40 / 1-73 / 1-117 |
 | 2, 6 | trapfirebolt, one at the target | fire 4-16 / 43-58 / 95-114; explodes (fireexplode) |
-| 3 | PrimePoisonNova (do 99, `FUN_005ccd10`): 8 primepoisoncloud at the offsets at 0x6e31a8 / 0x6e31e8, speed Param1 << 6, then 8 more between them at Param2 << 6 (calc2 2) | poison 10 / 25 / 45 per frame in 256ths, over 300 / 360 / 440 frames |
+| 3 | PrimePoisonNova (do 99, `FUN_005ccd10`): 8 primepoisoncloud at the offsets at 0x6e31a8 / 0x6e31e8, speed Param1 << 6, then 8 more between them at Param2 << 6 (calc2 2), each on for calc1 (level - 1) turns of its SubLoop (9 frames, flag 8) | poison 10 / 25 / 45 per frame in 256ths, over 300 / 360 / 440 frames |
 | 4 | Trap Nova (do 22, the nova ring of trapnova) | lightning 1-20 / 34-59 / 78-111 |
 
 - MonStats' own columns mislead here. Trap-poisoncloud's MissA1

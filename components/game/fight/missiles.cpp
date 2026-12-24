@@ -1221,7 +1221,7 @@ auto Fight::missile_tick(std::uint32_t now_ms) -> void {
             if (missile_info.srv_do == 2 && sub != game_data->missiles.end() && new_subtile) {
                 missile.subtile_x = at_x; missile.subtile_y = at_y;
                 const int over = missile_info.srv_calc.empty() ? 0 : calc(*skill, missile_info.srv_calc, missile.level);
-                const int loops = over > 0 && sub->second.sub_loop ? (sub->second.sub_stop - sub->second.sub_start) * (missile.level * 2 - 2) : 0;
+                const int loops = over > 0 ? sub->second.loop_frames(missile.level * 2 - 2) : 0;
                 launch(sub->second, *skill, missile.level, (float(at_x) + 0.5f) / 5, (float(at_y) + 0.5f) / 5, 0, 0,
                        sub->second.range + sub->second.lev_range * missile.level + loops, now_ms);
             }
@@ -2045,7 +2045,7 @@ auto Fight::burst(Missile& missile, std::uint32_t now_ms, int struck) -> void {
                 if (!sub) break;
                 const auto& ring_sub = hit_sub->second;
                 const bool on_unit = struck >= 0 && std::size_t(struck) < monsters.size();
-                const int loops = missile_info.hit_par3 > 0 && ring_sub.sub_loop ? (ring_sub.sub_stop - ring_sub.sub_start) * missile_info.hit_par3 : 0;
+                const int loops = ring_sub.loop_frames(missile_info.hit_par3);
                 ring(ring_sub, *skill, missile.level, on_unit ? monsters[std::size_t(struck)].unit.x : missile.x, on_unit ? monsters[std::size_t(struck)].unit.y : missile.y,
                      missile_info.hit_par1, missile_info.hit_par2, ring_sub.range + ring_sub.lev_range * missile.level + loops, now_ms);
                 break;

@@ -1265,9 +1265,13 @@ auto World::trap_think(const Trap& due) -> void {
         };
         const auto ring = std::make_shared<std::vector<int>>();
         if (trap == 3) {                               // PrimePoisonNova: 8 at Param1 << 6, 8 between at Param2 << 6
+            const auto named = game_data->skills.by_name.find("PrimePoisonNova");
+            const auto* nova = named == game_data->skills.by_name.end() ? nullptr : game_data->skills.get(named->second);
+            const int loops = nova ? missile_info.loop_frames(d2d::rules::eval_calc(game_data->skills, nova->calc[0], {}, nova->id, lvl)) : 0;   // flag 8, calc1
             for (std::size_t k = 0; k < d2d::rules::kPoisonNova.size(); ++k) {
                 const auto [offset_x, offset_y] = d2d::rules::kPoisonNova[k];
                 shoot(float(offset_x), float(offset_y), float(k % 2 ? missile_info.param2 : missile_info.param1) / 4, ring);   // << 6 of a Vel's << 8
+                fight.missiles.back().dies += std::uint32_t(loops) * 40;
             }
         } else if (trap == 4) {                        // Trap Nova (do 22): the nova's 64
             for (int k = 0; k < 64; ++k) {

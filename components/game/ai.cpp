@@ -2756,7 +2756,7 @@ bool monster_update(const GameData& game_data, const Level& level, Monster& mons
                 if (const auto* trail = missile_info.subs[0]; missile_info.srv_do == 2 && trail) {
                     x.subtile_x = int(std::floor(float(unit.x) * 5)); x.subtile_y = int(std::floor(float(unit.y) * 5));
                     const int over = missile_info.srv_calc.empty() ? 0 : d2d::rules::eval_calc(game_data.skills, missile_info.srv_calc, {}, -1, lvl);
-                    x.trail_loops = over > 0 && trail->sub_loop ? (trail->sub_stop - trail->sub_start) * (lvl * 2 - 2) : 0;
+                    x.trail_loops = over > 0 ? trail->loop_frames(lvl * 2 - 2) : 0;
                 }
                 // The slingers' potions (rows 238 / 239), sent straight by the server; the client lobs its own (FUN_004af2e0).
                 // ponytail: the client's lands at the target, where this flies on along the ground.
@@ -3337,9 +3337,11 @@ bool monster_update(const GameData& game_data, const Level& level, Monster& mons
                 } else if (cast->srvdofunc == ServerDoFunction::kMonPoisonNova) {
                     // FUN_005ccd10: srvmissilea toward the even 8 of rules::kPoisonNova at
                     // Param1 << 6, then every calc2th from the second at Param2 << 6
-                    // (calc2 2: the 8 between; under 2: none), as the chest trap's.
+                    // (calc2 2: the 8 between; under 2: none), as the chest trap's. Each runs on by calc1 of its
+                    // row's loop (flag 8).
                     const auto ring = game_data.missiles.find(cast->srvmissilea);
                     const int step = d2d::rules::eval_calc(game_data.skills, cast->calc[1], {}, monster.skill, lvl);
+                    const int loops = d2d::rules::eval_calc(game_data.skills, cast->calc[0], {}, monster.skill, lvl);
                     auto shoot = [&](std::size_t way, int param) {
                         const auto [off_x, off_y] = d2d::rules::kPoisonNova[way];
                         const std::size_t had = missiles.size();
@@ -3349,6 +3351,7 @@ bool monster_update(const GameData& game_data, const Level& level, Monster& mons
                         int velocity = param << 6;                     // FUN_0059fa30: its Slow Missiles % first, then x 75 / 100
                         if (const int slow = ring != game_data.missiles.end() ? slow_missiles_pct(game_data, monster, ring->second, now_ms) : -1; slow >= 0) velocity = velocity * slow / 100;
                         const float speed = missile_speed(velocity * 75 / 100), length = std::hypot(float(off_x), float(off_y));
+                        if (ring != game_data.missiles.end()) ring_shot.dies += std::uint32_t(ring->second.loop_frames(loops)) * 40;
                         ring_shot.velocity_x = float(off_x) / length * speed; ring_shot.velocity_y = float(off_y) / length * speed;
                     };
                     if (ring != game_data.missiles.end()) {

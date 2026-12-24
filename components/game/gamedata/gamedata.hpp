@@ -24,6 +24,7 @@
 #include <txt.hpp>
 #include <uniques.hpp>
 
+#include <algorithm>
 #include <array>
 #include <bitset>
 #include <cmath>
@@ -491,6 +492,7 @@ struct GameData : ScreenLayouts {
                          // (SubStop - SubStart) x [0xd] when SubLoop (FUN_0059fa30). LoopAnim (+0x137): the client's
                          // SubStart..SubStop wrap needs it with SubLoop (FUN_004d30c0).
                          int sub_loop = 0, sub_start = 0, sub_stop = 0, loop_anim = 0;
+                         [[nodiscard]] int loop_frames(int loops) const { return sub_loop && loops > 0 ? std::max((sub_stop - sub_start) * loops, 0) : 0; }
                          int damage_rate = 0;   // DamageRate (+0x19c, stat 327 damage_framerate on the missile): a burner's flat DR / MDR x it / 1024 (rules::frame_rate_flat)
                          int dmg_func = 0, dmg_par1 = 0, dmg_par2 = 0;   // pSrvDmgFunc (rules::MissileDamageFunction; 5: Blessed Hammer's bonus, FUN_005ad2f0), dParam1 (undead %) and dParam2 (demon %)
                          std::string dmg_calc_text; int dmg_calc = -1;   // DmgCalc1 (+0x90): its misscalc operand, -1 none (each shipped row is one operand)
