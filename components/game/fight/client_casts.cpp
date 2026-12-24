@@ -51,6 +51,7 @@ auto Fight::sheds_blood(Monster& monster, int count, bool seldom, std::uint32_t 
 // A monster's cast that started or landed this frame, on its client unit's seed (monster_shows.hpp).
 auto Fight::monster_shows(Monster& monster, std::uint32_t now_ms) -> void {
     const auto landed = std::exchange(monster.landed, {});
+    if (landed.skill >= 0) monster.unit.cast_light = 0;
     if (!level || (monster.skill_sound < 0 && landed.skill < 0)) return;
     const SightLayer sights{ *game_data, *level, missiles, now_ms };
     auto& unit = monster.unit;
@@ -65,6 +66,13 @@ auto Fight::monster_shows(Monster& monster, std::uint32_t now_ms) -> void {
     const int lvl = d2d::game::skill_level(*game_data, monster, done->id);
     monster_do_shows(sights, *done, { landed.from_x, landed.from_y, landed.to_x, landed.to_y, lvl, unit.facing.now },
                      d2d::rules::eval_calc(game_data->skills, done->calc[0], {}, done->id, lvl), unit.client_seed, quakes);
+}
+
+// The end of FUN_004c6140, FUN_004c5680: a started skill's cltmissile lights its caster, from 1 up to the row's Light,
+// till its do (FUN_004c6680) or the unit's next command (FUN_00461250).
+auto Fight::cast_light(const d2d::rules::Skill& skill) const -> int {
+    const auto thrown = game_data->missiles.find(skill.clt_missile);
+    return thrown == game_data->missiles.end() ? 0 : std::clamp(thrown->second.light, 0, 18);
 }
 
 // A cast's start from (x, y) at (to_x, to_y).

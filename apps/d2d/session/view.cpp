@@ -618,6 +618,15 @@ Lighting frame_light(const Scene& scene, const View& view, float cam_x, float ca
     if (view.merc && view.merc->npc && !dying(view.merc->mode)) monster_lamp(view.merc->id, view.merc->type, *view.merc->npc, view.merc->unit);
     for (const auto* pets : { &view.pets, &view.party_pets })
         for (const auto& pet : *pets) if (!dying(pet.mode)) monster_lamp(pet.id, pet.type, pet.npc, pet.unit);
+    const auto cast_lit = [&](std::uint64_t unit_key, const UnitState& unit) {   // from 1 up (FUN_004c5680)
+        if (unit.cast_light > 0) lamp(8ull << 56 ^ unit_key << 32 ^ unit.mode_ms, unit.x + kHalf, unit.y + kHalf, unit.cast_light, 1, false, 1);
+    };
+    cast_lit(0xffffff, view.player);
+    for (const auto& other : view.others) cast_lit(0x800000ull | (other.id & 0x3fffffu), other.unit);
+    for (const auto& monster : view.monsters) if (monster.alive()) cast_lit(std::uint32_t(monster.id) & 0x3fffffu, monster.unit);
+    if (view.merc) cast_lit(std::uint32_t(view.merc->id) & 0x3fffffu, view.merc->unit);
+    for (const auto* pets : { &view.pets, &view.party_pets })
+        for (const auto& pet : *pets) cast_lit(std::uint32_t(pet.id) & 0x3fffffu, pet.unit);
     for (const auto& portal : view.portals) {                      // its mode's Lit (Lit1 while it opens, then Lit2 ...)
         const auto key = 5ull << 32 | std::uint32_t(portal.which);
         const int lit_now = int(portal_look(scene, portal.which).lit[std::size_t(d2d::game::mode_index(portal_mode(scene, portal, now).first))]) >> 1;

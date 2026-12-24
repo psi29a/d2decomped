@@ -628,6 +628,7 @@ struct Fight {
     void ring_sight(const d2d::rules::Skill& skill, int lvl, int range, float to_x, float to_y, std::uint32_t now_ms);
     void blood_sight(const d2d::rules::Skill& skill, int lvl, const UnitState& unit, int kinds, d2d::rules::Rng& seed, std::uint32_t now_ms);
     void do_sights(const d2d::rules::Skill& skill, std::uint32_t now_ms);
+    [[nodiscard]] int cast_light(const d2d::rules::Skill& skill) const;   // the caster's light from its start to its do
     void sanctuary_gleams(std::uint32_t now_ms);
     void falling_rock(const d2d::rules::Skill& skill, int lvl, float x, float y, std::uint32_t now_ms);
     void release_sights(const d2d::rules::Skill& skill, int lvl, int radius, float x, float y, std::uint32_t now_ms);

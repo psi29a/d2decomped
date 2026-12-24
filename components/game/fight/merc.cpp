@@ -683,10 +683,13 @@ auto Fight::merc_turn(std::uint32_t now_ms, float /* elapsed: a turn is a frame 
             } else if (attack.kind == AttackKind::skill || attack.kind == AttackKind::swing) {
                 actor->merc_skill = attack.kind == AttackKind::skill ? attack.skill : -1;
                 actor->merc_skill_level = 0;
+                unit.cast_light = 0;
                 for (std::size_t k = 0; k < actor->merc_ids.size(); ++k) if (actor->merc_ids[k] == actor->merc_skill) actor->merc_skill_level = actor->merc_levels[k];
                 if (skill1 && actor->merc_skill == skill1->id && actor->merc_skill_level == 0) actor->merc_skill_level = type_info->sk_lvl[0];
-                if (const auto* started = game_data->skills.get(actor->merc_skill))   // its castoverlay (FUN_004c6140)
+                if (const auto* started = game_data->skills.get(actor->merc_skill)) {   // its castoverlay (FUN_004c6140)
                     start_cast_overlay(*started, false, actor->merc->one_shots, now_ms);
+                    unit.cast_light = cast_light(*started);
+                }
                 const auto mode = attack.kind == AttackKind::swing || attack.mode < 0 || attack.mode >= 16 ? std::string_view("A1") : kMonsterModes[std::size_t(attack.mode)];
                 turn_to(unit, target.unit.x.subtile(), target.unit.y.subtile());   // a monster unit's turn (FUN_006485f0)
                 actor->merc_seq = nullptr;

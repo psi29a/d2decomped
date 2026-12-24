@@ -917,8 +917,10 @@ auto Fight::pets_turn(std::uint32_t now_ms, float elapsed, const Crowd& crowd, b
                                  &spawning.levels[level], game_players(), &spawning);
             spider_lays(*game_data, monster, from_x, from_y, now_ms, missiles);
             monster_shows(monster, now_ms);
+            if (monster.mode != std::exchange(monster.last_mode, monster.mode)) monster.unit.cast_light = 0;
             if (const auto* started = game_data->skills.get(std::exchange(monster.skill_sound, -1))) {   // FUN_004c6140, as Fight::monster_sounds
                 start_cast_overlay(*started, false, monster.one_shots, now_ms);
+                monster.unit.cast_light = cast_light(*started);
             }
             pet.target = monster.searched >= 0 && std::size_t(monster.searched) < monsters.size() ? monster.searched : -1;   // its think's search pick, a monster
             for (std::size_t i = 0; i < monsters.size(); ++i)
@@ -1770,8 +1772,10 @@ auto Fight::pet_think_turn(Pet& pet, std::uint32_t now_ms, float elapsed, const 
             const std::string_view mode = act.kind == Kind::skill && act.mode < 16 && game_data->npc_timing(monster.npc, kMonsterModes[std::size_t(act.mode)]).directions
                                               ? kMonsterModes[std::size_t(act.mode)] : "A1";
             monster.next_act = now_ms + std::uint32_t(std::max(act.frames, 0)) * 40;
+            unit.cast_light = 0;
             if (const auto* started = game_data->skills.get(pet.cast)) {       // its castoverlay (FUN_004c6140)
                 start_cast_overlay(*started, false, monster.one_shots, now_ms);
+                unit.cast_light = cast_light(*started);
                 if (level) monster_start_shows({ *game_data, *level, pending, now_ms }, *started, { unit.x, unit.y, act.x, act.y, pet.level, unit.facing.now });
             }
             if (!game_data->npc_timing(monster.npc, mode).directions) {   // no frames for it (a trap): at once

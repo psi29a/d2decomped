@@ -64,7 +64,7 @@ inline Npc npc(In& input) {
 }
 inline void unit(Out& out, const UnitState& unit_state) {
     out.u32(unit_state.x.raw).u32(unit_state.y.raw).u8(unit_state.dir).u8(unit_state.walking).u8(unit_state.hidden).u8(unit_state.alert).u32(unit_state.mode_ms).i32(unit_state.rate_pct).str(unit_state.mode).u16(unit_state.says).u16(unit_state.jump.frames).i32(unit_state.jump.pull).u16(unit_state.jump_step);
-    out.u8(unit_state.rush.kind);
+    out.u8(std::uint8_t(unit_state.cast_light)).u8(unit_state.rush.kind);
     if (unit_state.rush.kind == Rush::charge) out.u8(std::uint8_t(unit_state.rush.way_x)).u8(std::uint8_t(unit_state.rush.way_y)).u8(unit_state.rush.held);
     if (unit_state.rush.kind == Rush::whirl) out.u8(unit_state.rush.facing);
 }
@@ -77,6 +77,7 @@ inline UnitState unit(In& input) {
     unit.mode = intern(input.str());
     unit.says = input.get<std::uint16_t>();
     unit.jump.frames = input.get<std::uint16_t>(); unit.jump.pull = input.get<std::int32_t>(); unit.jump_step = input.get<std::uint16_t>();
+    unit.cast_light = input.get<std::uint8_t>();
     unit.rush.kind = Rush::Kind(std::min(input.get<std::uint8_t>(), std::uint8_t(Rush::whirl)));
     if (unit.rush.kind == Rush::charge) { unit.rush.way_x = std::int8_t(input.get<std::uint8_t>()); unit.rush.way_y = std::int8_t(input.get<std::uint8_t>()); unit.rush.held = input.get<std::uint8_t>(); }
     if (unit.rush.kind == Rush::whirl) unit.rush.facing = input.get<std::uint8_t>();

@@ -85,6 +85,15 @@ int main() try {
     assert(laid("death mauler trail") > 0 && laid("death mauler") == 1);
     assert(actor->pets.back().monster.skill_sound == -1);        // its start's shown once
 
+    {   // A cast cut short and an action without a skill after it: the cast's light goes out.
+        auto& raised = actor->pets.back().monster;
+        raised.unit.cast_light = 5;
+        const auto was = raised.mode;
+        for (int frame = 0; frame < 3000 && raised.mode == was; ++frame, now += 40) fight.pets_turn(now, 0.04f, crowd);
+        std::printf("light after %s then %s: %d\n", std::string(was).c_str(), std::string(raised.mode).c_str(), raised.unit.cast_light);
+        assert(raised.mode != was && raised.unit.cast_light == 0);
+    }
+
     const int imp = data.monsters.row("imp1"), tower = data.monsters.row("barricadetower"), hop = data.skills.by_name.at("Imp Teleport");
     assert(imp >= 0 && tower >= 0);
     for (const bool mounts : { false, true }) {
