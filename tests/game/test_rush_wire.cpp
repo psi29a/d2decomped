@@ -3,8 +3,10 @@
 // A LAN joiner hears that a unit charges, and which way, or whirls (UnitState::rush): its copies are drawn there too.
 
 #include <ai/units.hpp>
+#include <protocol.hpp>
 #include <replication.hpp>
 
+#include <cstdint>
 #include <cstdio>
 #include <exception>
 
