@@ -42,6 +42,7 @@ add_library(game STATIC
     items/inventory.cpp
     items/item_text.cpp
     items/loot.cpp
+    monster_shows.cpp
     objgroups.cpp
     protocol.cpp
     replication.cpp

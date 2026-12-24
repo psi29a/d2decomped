@@ -2,7 +2,9 @@
 // test-links: rules
 // The day's clock and the light grid against game.exe's numbers.
 #include <light.hpp>
+#include <rules.hpp>
 
+#include <algorithm>
 #include <array>
 #include <cassert>
 #include <cstdint>
@@ -22,6 +24,20 @@ int main() try {
     assert(day.intensity() == 255);                            // noon (256 clamped)
     day.time = 270 * kDayScale;
     assert(day.intensity() == 64);                             // midnight
+
+    // A monster's light, and a missile's that flickers: a new draw only once it's as wide as its row's.
+    assert(monster_light(5, false, false) == 5 && monster_light(0, false, true) == 3 && monster_light(5, true, true) == 7);
+    Rng flame{ 7 }, untouched{ 7 };
+    const int narrower = flicker_to(2, 5, 3, 4, flame), steady = flicker_to(3, 5, 3, 0, flame);
+    assert(narrower == 5 && steady == 5 && flame.low == untouched.low);
+    for (int frame = 0, heading = 3, widest = 0; frame < 200; ++frame) {
+        heading = flicker_to(3, heading, 3, 4, flame);
+        assert(heading >= 3 && heading <= 6);
+        widest = std::max(widest, heading);
+        assert(frame < 199 || widest == 6);
+    }
+    const int wide = flicker_to(17, 17, 17, 1, flame), widest_of_all = flicker_to(20, 20, 20, 1, flame);
+    assert(wide == 17 && widest_of_all == 18);
 
     // A whole day from sunrise: dusk at 160°, night at 200° (two frames
     // a frame), dawn at 320° and 340°, and back at sunrise the frame after.

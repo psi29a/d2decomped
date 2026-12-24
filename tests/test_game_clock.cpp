@@ -62,7 +62,8 @@ int main() try {
     // A View that comes early: a missile born in its tick maps into our future; it starts now, age 0.
     d2d::rules::HostClock early;
     static_cast<void>(early.follow(1040, 5000));
-    assert(early.follow(1080, 5030) == 3960 && early.born(1080, 5030) == 5030 && early.born(1040, 5030) == 5000);
+    assert(early.follow(1080, 5030) == 3960 && early.born(1080, 1080, 5030) == 5030 && early.born(1040, 1080, 5030) == 5000);
+    assert(early.born(1280, 1080, 5030) == 5240);   // a piece the host shows in 200 ms waits here too
     d2d::rules::HostClock behind;
     assert(behind.follow(0xfffffff0u, 16) == 32);   // the host's clock wrapped: still the same offset
     return 0;

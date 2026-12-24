@@ -725,6 +725,7 @@ auto Fight::world(bool in_moor, std::uint32_t now_ms, float elapsed, const Crowd
                 const bool thorns_kill = monster_update(*game_data, *level, monster, foes, rng, now_ms, elapsed, crowd, missiles, monsters, &born, &area_seen, &open_door,
                                                         rooms_in_play, game_players(), &spawning);
                 spider_lays(*game_data, monster, from_x, from_y, now_ms, missiles);
+                monster_shows(monster, now_ms);
                 // What its think made takes its unit seed off the game seed now, in the order made, as game.exe
                 // seeds a missile as it's made (a visual-only one none).
                 seed_missiles(made_from);

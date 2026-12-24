@@ -1965,7 +1965,10 @@ for a client with no local player yet. Its two callers (`FUN_004ae8d0`,
 `missiles.md:1018`) and were not re-read for which codes they pass.
 
 d2d: not ported as a function; no disagreement found — every callee
-above already has its own d2d comparison cited.
+above already has its own d2d comparison cited. `0x23a` is Baal's clone
+(MonStats row 570): missile 613 `baalteleport` as it appears, in
+`Fight::monster_sounds`. `0x19d` (the blade creeper) lays missile 392, whose
+CelFile is `null`.
 
 Re-check: `python3 tools/ghidra/fn.py 004ae4f0`; disassemble
 `004ae4f0`..`004ae62c` to confirm the EAX event code and the two jump
@@ -2102,10 +2105,12 @@ switches on the code:
 Not traced: `FUN_004da000`/`FUN_004da1d0`/`FUN_004da200`/`FUN_004da2a0`/
 `FUN_004da6e0`/`FUN_0046bff0`'s own bodies, and what each class code and
 overlay id/kind pair means for the monster class it's reached for (not
-resolved to specific Monstats rows here). d2d: the overlay call itself
-is already ported (`overlays.hpp`); the per-class dispatch and the
-diamond-offset spawns have no d2d equivalent found (not ported as a
-function).
+resolved to specific Monstats rows here). d2d: `rules::monster_birth`
+(`components/rules/monsters/births.hpp`) by MonStats row, drawn by
+`born_look` (`apps/d2d/session.hpp`); `tests/test_monster_births.cpp`
+checks it over every row against `tools/emu/monster_births.py`, its motion
+record's steps too: `boneprison1` snaps to its spot at once, and row 406's
+goes on till it's at its limit (`FUN_004da6e0`).
 
 Re-check: `python3 tools/ghidra/fn.py 004656c0 00466360`; disassemble
 `004656c0`..`00465855` to confirm the EAX-code/ESI-unit naked convention
@@ -2221,11 +2226,19 @@ forwarded and a literal third argument: `0x43` ('C') gates on
 The literal third argument is the only other difference between the pair:
 `FUN_004d8520` passes 1, `FUN_004d85c0` passes 0.
 
-Not traced: `FUN_004c9060`/`FUN_004c9990`'s own bodies — both are SKILLS
-module, already cited but not traced (`collision.md:974`,
-`video-drivers.md:178`) — and the Skills.txt row's own `+0x2e` field
-identity beyond "a type byte with values 'C'/'L' seen here". d2d: not
-ported as a function; nothing here has a d2d counterpart to disagree with.
+`+0x2e` is srvdofunc: 67 Charge, 76 Whirlwind. What the two draw, one
+`FUN_00471ec0` a copy, no overlays:
+
+- **`FUN_004c9060`** (Whirlwind): the unit again where it stands, turned 0x15
+  of 64 on (under it) and 0x2a (over it).
+- **`FUN_004c9990`** (Charge): as many copies as the skill node's `+0x20`
+  holds (0, then one more each client frame it runs, two at most:
+  `FUN_004c9db0`), 15 pixels apart back down the path's way (`FUN_00648300`),
+  each drawn a frame older than the last. Under the unit when it goes down the
+  screen, over it when up.
+
+d2d: `rules::charge_copies` / `whirl_copies` (rules/ui/unit_copies.hpp),
+checked by `tools/emu/unit_copies.py`; `UnitState::rush` says who.
 
 Re-check: `python3 tools/ghidra/fn.py 004d8520 004d85b0 004d85c0 004d8650
 004d84c0`; disassemble `004d8520`..`004d85a2`, `004d85c0`..`004d8642` and
@@ -3015,12 +3028,12 @@ otherwise returns the maker's answer untagged. Sixteen call sites in fourteen fu
   makes 0x1ac (`suicideiceexplode`) at level 1, and also, whatever the value
   (0 or less included), missile 0x1aa (`suicidecorpseexplode`) is made at
   its spot. The server (`monsters.md`, `deaths.cpp:238`) picks only one of
-  the three; the client adds the corpse one in addition. A visual-only
-  difference between halves, nothing for d2d to change.
+  the three; the client adds the corpse one in addition, and so does d2d
+  (`Fight::suicide_blast`).
 
 d2d: the server rules are ported (`Fight::golem_blast`, `shadow_nova`,
-`suicide_blast`, `boss_events`, `test_on_death_mods`); the client looks
-are d2d's own. No disagreement in a rule found.
+`suicide_blast`, `boss_events`, `test_on_death_mods`); so are these looks
+(`Fight::death_look`).
 
 Not traced: how often slot 2 runs on a dead unit (mod 42's nova has no
 frame gate); what `FUN_004cdb40` does differently from `FUN_004cdba0`;
@@ -3051,10 +3064,12 @@ lead). Needs a non-null monster unit with monster data (`+0x14`):
 Against `monsters.md` ("13 rage, 11 durieldead | none"): that row is the
 **server** hooks. The client has a handler for mod 11.
 
-d2d: not ported; no comparison made.
-
-Not traced: class 0xe3's identity; `FUN_0046c320`'s body; what mode 0xc is
-on a Duriel unit in play.
+Class 0xe3 is the maggot critter and mode 0xc is DD, his body.
+`FUN_0046c320` makes up to four within two subtiles, each axis a step of his
+seed, where nothing in 0x3f11 blocks, in ten tries. Overlay kind 5 plays once
+and stays on its last frame (`FUN_00470c30`). d2d: `duriel_splat`
+(`apps/d2d/session/monster_looks.cpp`) and `ClientSession::critter_tick`; read
+from the code, no oracle.
 
 Re-check: `python3 tools/ghidra/fn.py 004ad5f0`; disassemble `004ad5f0`..`004ad6d6`
 (the `0xd` frame compare at `004ad62b`, the `0x6ac690c5` and `0x51eb851f`
@@ -3161,6 +3176,19 @@ callers; the function at `004d93a0`'s state.
 Re-check: `python3 tools/ghidra/fn.py 004adce0 004add80 004ae3c0`; disassemble
 `004adce0`..`004add76` and `004ae3c0`..`004ae3f8`.
 
+### A catapult's loaded ball: `FUN_004ae400`, `FUN_004ae3c0`, `FUN_004d3070`
+
+`FUN_004ae400` (ESI the catapult) takes a step of the client unit's seed and
+lays missile 406, 410, 415, 418 or 421 by its low word % 5, owned by the
+catapult, its motion record following the owner (flag 0x10): `FUN_004da350`
+puts it at the cel offset of the owner's S7 layer in the frame it shows
+(`FUN_004706e0`), 10 down. It's made at birth (`FUN_004ae4f0`, rows 497..500),
+made again (`FUN_004ae3c0` ends the old one) as the catapult fires missile
+0x196 (`FUN_004af2e0`) and, for row 497, as its attack ends (`FUN_004af6a0`),
+and ends with its owner (`FUN_004d3070`). `catapult4` has no S7 layer. d2d:
+`catapult_load` (`apps/d2d/session/monster_looks.cpp`), drawn by
+`render_world`; the pick is checked by `tools/emu/monster_looks.py`.
+
 ### A catapult-search callback and the monster free: `FUN_004ae7b0`, `FUN_004aed30` (batch 21)
 
 - **`FUN_004ae7b0`** (0x111 bytes, `004ae7b0`..`004ae8b3`): a callback for
@@ -3177,8 +3205,9 @@ Re-check: `python3 tools/ghidra/fn.py 004adce0 004add80 004ae3c0`; disassemble
   from `FUN_0063e7e0` of the direction after `FUN_0063e7a0` remaps it
   through the byte table `6,7,0,1,2,3,4,5`. It returns the candidate's
   **original** direction (`FUN_006487f0` on its path) as a byte.
-  Ghidra's `CheckCatapultFiringPosition` is a lead; the class numbers
-  are as read.
+  Class 0x12d is a Vile Child and 0x12a a Vile Mother. d2d:
+  `rules::nest_child_facing`, as she lays it (ai.cpp), checked by
+  `tests/test_monster_looks.cpp` against `tools/emu/monster_looks.py`.
 - **`FUN_004aed30`** (0x97 bytes, `004aed30`..`004aedc6`, fastcall ECX
   unit, plain `RET`; named `client_unit_free` in names.tsv): null returns.
   In order: `FUN_0046ec10` (ECX the
@@ -3260,9 +3289,11 @@ value equal to the unit's current life; the unit is already in mode 3, so
 the 1/3 gate always applies) and case 0x13 (the second hit message, the
 only throttled caller).
 
-Not traced: which MonStats2 column `+0x11d` is, stat 0x8c's row in
-ItemStatCost, missile 0x12's row. d2d: no equivalent (`git grep` finds no
-blood-trail code); not ported. **Verified**: `tools/emu/blood_trail.py` runs
+`+0x11d` is MonStats2 `bleed`; missiles 0x12..0x15 are `blood1`, `blood2`,
+`bigblood1`, `bigblood2`. Not traced: stat 0x8c's row in ItemStatCost. d2d:
+`blood_trail` (`components/game/monster_shows.cpp`), from a get-hit, Open Wounds
+(`FUN_004ca030`), Find Potion and Find Item; `tests/game/test_blood_trail.cpp`
+replays the oracle's `--inc` cases. **Verified**: `tools/emu/blood_trail.py` runs
 `004af890` for real, with the eight calls it makes hooked (the stat 0x8c read,
 the path-velocity test, the direction byte, the room, the two path
 coordinates, the collision-mask test and the missile spawn), the unit, its
@@ -3301,11 +3332,10 @@ death overlay; no MonStats name was read here.)
   (`+0xc` x, `+0x10` y), others through `FUN_006488c0` / `FUN_00648900`
   (0 when no path).
 
-d2d: not ported; the burrowing animation exists (`world_view.hpp:81`, a
-reverse-playing animation) but no collision swap on dive/surface was
-checked. Not traced: which flag bits `0xe` at `+0xc4` are (the decompile
-names them valid-target / can-be-attacked / targetable), the particle
-setters' fields.
+d2d: the collision and the flags go with `Monster::aloft` (ai.cpp); the height
+is `rules::Flight` (`components/rules/monsters/flight.hpp`): 2 a frame up to
+160, 8 a frame down, and a take-off before it's down does nothing.
+`tests/test_monster_looks.cpp` checks it against `tools/emu/monster_looks.py`.
 
 Checked against stock 1.14d (2026-12-18) in two layers. The oracle
 `tools/emu/monster_burrow_swap.py` runs `004afce0` for real with the thirteen
@@ -3817,15 +3847,18 @@ Re-check: `python3 tools/ghidra/fn.py 004642b0 00645510 00645590 006455e0
 
 These four lie in `UNIT\Player.cpp`'s address range, client side.
 
-- **`FUN_00463b80`** (0x35 bytes, `00463b80`..`00463bb4`, **ESI** unit, no
-  stack args, plain `RET`): returns unless the unit is non-null and a
-  player (`*unit == 0`); loads mode (`+0x10`), calls `FUN_00620bb0` (the
-  room getter, ESI on the stack) and, with a room present and mode 1 or 5,
-  calls `FUN_00461250` with ECX 7, EDX the unit, stack `0` then `1`. The two
-  modes are the ones the decompile calls Neutral and TownNeutral; only the
-  constants 1 and 5 were read. `FUN_00461250` is the client's player
-  message sender (cited above); message 7 was not decoded here. Caller:
-  `FUN_004654c0`.
+- **`FUN_00463b80`** (`player_mode_message`, 0x35 bytes, `00463b80`..`00463bb4`, **ESI** unit, no
+  stack args, plain `RET`): returns unless the unit is non-null and a player (`*unit == 0`); loads
+  mode (`+0x10`), calls `FUN_00620bb0` (the room getter, ESI on the stack, fatal on a null argument at
+  line 0x896) and, with a room present and mode 1 or 5, calls `FUN_00461250` with ECX 7, EDX the unit,
+  stack `0` then `1`. The two modes are the ones the decompile calls Neutral and TownNeutral; only the
+  constants 1 and 5 were read. `FUN_00461250` is the client's player message sender (cited above) and
+  the exits read in `00461250`..`00461340` and `004612e0`..`00461400` (0x4612a8, 0x46132c and four
+  past it) are `RET 8`, so those take both words; a jump-table branch at 0x4612f5 leaves that range.
+  This one writes nothing, and EAX comes out as the last step left it — another mode leaves
+  `mode − 5`. Message 7 was not decoded here. Caller:
+  `FUN_004654c0` at `0x4656a4`, the only site (`XrefsTo 00463b80`, 2026-12-21). Verified with
+  `tools/emu/player_mode_message.py`.
 - **`FUN_00463bc0`** (0x31 bytes, `00463bc0`..`00463bee`, **ESI** unit,
   **EDI** room, **EBX** y, one stack arg x popped by `RET 4`): a non-null
   unit gets `+0xc4 |= 0x22`; then stdcall `FUN_00620ae0(unit, room, x, y)`,
@@ -3993,7 +4026,10 @@ callbacks" in `missiles.md`).
   DX; JL`, so a value 0x8000 or more counts as negative), a second id is
   chosen: the signed word `+0x30` greater than `+0x2e` gives
   `FUN_004cc790(ECX unit+0x20, EDX lo, stack hi)` (an inclusive roll on the
-  unit's own seed, the one `monsters.md` names for PartyMin..Max); otherwise
+  unit's own seed, the one `monsters.md` names for PartyMin..Max: equal or
+  crossed ends answer lo with no draw, and the span it asks `FUN_0045c3e0`
+  for is hi - lo + 1 in dwords, so the whole signed range asks for n = 0;
+`tools/emu/seed_range_roll.py` runs both branches); otherwise
   the id is `+0x2e` itself. It is made the same way (stack 0, 0, skill,
   level) and, if made, `FUN_00464810` (sets the dead flag, `units.md`) is
   called on it at once, so the second missile is a one-frame visual.

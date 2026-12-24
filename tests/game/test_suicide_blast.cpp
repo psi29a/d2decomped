@@ -85,9 +85,10 @@ int main() try {
     assert(pts > 0 && foes[0].damage == pts + pts);                // physical, then cold (no resistances)
     assert(foes[0].chill_ticks == 15);                             // aip1 frames
     assert(foes[1].damage == 0);                                   // 5 subtiles off
-    assert(fight.pending.size() == 1 && fight.pending.back().info->name == "suicideiceexplode");
+    assert(fight.pending.size() == 2 && fight.pending[0].info->name == "suicideiceexplode");
+    assert(fight.pending[1].visual_only && fight.pending[1].info->name == "suicidecorpseexplode");   // the client's, whatever the element (FUN_004adbc0)
     fight.boss_events(foes, 1000 + 5 * 40);
-    assert(fight.pending.size() == 1);                             // once
+    assert(fight.pending.size() == 2);                             // once
     std::printf("suicide blast: %d physical + %d cold, suicideiceexplode\n", pts, pts);
     return 0;
 } catch (const std::exception& error) {

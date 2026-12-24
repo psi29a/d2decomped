@@ -325,6 +325,7 @@ void view_units(const Scene& scene, const View& view, float camera_x, float came
             constexpr int kMercStateKey = -0x2000000;
             dress(scene, out.back(), pet.id >= 0 ? pet.id : kMercStateKey - 1 - unkeyed++, pet.states, clk);
             flash(scene, out.back(), pet.one_shots);
+            if (clk && pet.mode != "DT" && pet.id >= 0) born_look(scene, out.back(), pet.id, pet.npc.hc_idx, *clk);
         }
     // A joined game's other players, in what they wear (0x9d), walking,
     // standing or in a skill's mode.
@@ -337,6 +338,7 @@ void view_units(const Scene& scene, const View& view, float camera_x, float came
         out.push_back({ other.unit.x, other.unit.y, disguised ? disguised : &scene.composite(other.cls, mode, other.gfx), other.unit.dir, &other.name, other.unit.mode_ms, -4000 - int(i) });
         out.back().id = other.id;
         out.back().overlay_class = 1;                 // FUN_006223a0: a player's Height2
+        out.back().copies = rush_copies(other.unit);
         out.back().jump = other.unit.jump; out.back().jump_step = other.unit.jump_step;
         // A walk, run or town walk plays at their walk's rate, as our own (FUN_00623f50).
         if (other.mode < 0 && !other.ghost && (mode == kModeWL || mode == kModeRN || mode == kModeTW))
@@ -348,6 +350,8 @@ void view_units(const Scene& scene, const View& view, float camera_x, float came
         flash(scene, out.back(), other.one_shots);
     }
     auto shot = [&](const View::Shot& shot_state) {
+        if (int(now_ms - shot_state.born) < 0) return;                       // a trail's piece still to come
+        if (shot_state.info && shot_state.info->clt_do == 43) return;        // a catapult's ball: on the catapult (catapult_load)
         Unit unit{ shot_state.x, shot_state.y, nullptr, shot_state.dir, nullptr, shot_state.born, -1 };
         unit.missile = shot_state.info;
         unit.missile_rate = shot_state.anim_rate;
@@ -376,6 +380,7 @@ void view_units(const Scene& scene, const View& view, float camera_x, float came
                         row ? now_ms - mpf * std::uint32_t(monster.seq_frame) - mpf / 2 : down && monster.mode != "S1" ? 0u : monster.unit.mode_ms, -10 - int(i) });
         out.back().id = std::uint32_t(monster.id);
         out.back().reverse = down;
+        out.back().copies = rush_copies(monster.unit);
         out.back().jump = monster.unit.jump; out.back().jump_step = monster.unit.jump_step;
         if (!row && !down && monster.mode != "GH") {
             if (monster.scheduled_anim_position)
@@ -389,7 +394,11 @@ void view_units(const Scene& scene, const View& view, float camera_x, float came
         out.back().cmap = scene.monster_map(monster.npc);
         out.back().ghostly = monster.alive() && std::ranges::find(monster.mods, d2d::rules::umod::ghostly) != monster.mods.end();
         dress(scene, out.back(), monster.id, monster_states(scene, monster, now_ms, view.aura), clk);
-        flash(scene, out.back(), monster.one_shots);   // its thinks' and casts' overlays
+        if (!clk || !duriel_splat(scene, out.back(), monster, mpf, *clk)) flash(scene, out.back(), monster.one_shots);   // its thinks' and casts' overlays
+        if (!clk) continue;
+        vulture_look(out.back(), monster, *clk);
+        if (monster.alive()) born_look(scene, out.back(), monster.id, monster.npc.hc_idx, *clk);
+        if (view.level) catapult_load(scene, *view.level, out.back(), monster, std::uint32_t(float(anim.action_ms()) / std::max(out.back().rate, 0.01f)), *clk);
     }
 }
 
@@ -482,6 +491,15 @@ std::pair<int, std::uint32_t> view_seq(const Scene& scene, int cls, const View& 
     const auto& frame = view.seq[d2d::rules::seq_row(frame_index, view.seq.size(), view.seq_loop)];
     const auto mpf = scene.composite(cls, frame.mode, view.gfx).ms_per_frame();
     return { frame.mode, now_ms - mpf * frame.frame - mpf / 2 };
+}
+
+// The most light any of its pieces gives (FUN_0063ebd0: their items' lightradius): the Fallen's torch, a slinger's potion.
+static int gear_light(const Scene& scene, const Npc& npc) {
+    int most = 0;
+    for (const auto& piece : npc.comp)
+        if (const auto item = piece.empty() || piece == "lit" ? scene.rules.item_base.end() : scene.rules.item_base.find(piece); item != scene.rules.item_base.end())
+            most = std::max(most, item->second.light);
+    return most;
 }
 
 // The frame's light (FUN_00475800, session.hpp), with the environment's
@@ -591,15 +609,55 @@ Lighting frame_light(const Scene& scene, const View& view, float cam_x, float ca
             const auto& npc = neighbour.level->npcs[i];
             lamp_static(7ull << 56 | std::uint64_t(neighbour.level->id) << 32 | i, npc.x + float(neighbour.dx), npc.y + float(neighbour.dy), std::min(lit(npc, {}), 18) * 8);
         }
-    for (const auto& monster : view.monsters) if (monster.alive()) lamp(4ull << 32 | std::uint32_t(monster.id), monster.unit.x + kHalf, monster.unit.y + kHalf, monster.npc.light, 1);
+    const bool open_den = view.level->id == d2d::rules::level_ids::kDenOfEvil && den_open(view);
+    // FUN_004ae210: every monster unit's, a merc's and a summon's too; type 0 (0x4ae2ea), so the walls shade it.
+    const auto monster_lamp = [&](int id, int type, const Npc& npc, const UnitState& unit, bool unique = false) {
+        const auto& types = scene.monsters.types;
+        const bool evil = type >= 0 && std::size_t(type) < types.size() && types[std::size_t(type)].align != 1 && types[std::size_t(type)].align != 2;
+        lamp(4ull << 32 | std::uint32_t(id), unit.x + kHalf, unit.y + kHalf, d2d::rules::monster_light(std::max(npc.light, gear_light(scene, npc)), unique, open_den && evil), 0);
+    };
+    for (const auto& monster : view.monsters)
+        if (monster.alive()) monster_lamp(monster.id, monster.type, monster.npc, monster.unit, monster.boss != d2d::rules::Boss::none && monster.boss != d2d::rules::Boss::minion);
+    const auto dying = [](std::string_view mode) { return mode == "DT" || mode == "DD"; };
+    if (view.merc && view.merc->npc && !dying(view.merc->mode)) monster_lamp(view.merc->id, view.merc->type, *view.merc->npc, view.merc->unit);
+    for (const auto* pets : { &view.pets, &view.party_pets })
+        for (const auto& pet : *pets) if (!dying(pet.mode)) monster_lamp(pet.id, pet.type, pet.npc, pet.unit);
+    const auto cast_lit = [&](std::uint64_t unit_key, const UnitState& unit) {   // from 1 up (FUN_004c5680)
+        const std::uint32_t start = unit.cast_lights > 0 ? unit.cast_lights : unit.mode_ms;   // a player's goes with its mode
+        if (unit.cast_light > 0) lamp(8ull << 56 ^ unit_key << 32 ^ start, unit.x + kHalf, unit.y + kHalf, unit.cast_light, 1, false, 1);
+    };
+    cast_lit(0xffffff, view.player);
+    for (const auto& other : view.others) cast_lit(0x800000ull | (other.id & 0x3fffffu), other.unit);
+    for (const auto& monster : view.monsters) if (monster.alive()) cast_lit(std::uint32_t(monster.id) & 0x3fffffu, monster.unit);
+    if (view.merc && !dying(view.merc->mode)) cast_lit(std::uint32_t(view.merc->id) & 0x3fffffu, view.merc->unit);
+    for (const auto* pets : { &view.pets, &view.party_pets })
+        for (const auto& pet : *pets) if (!dying(pet.mode)) cast_lit(std::uint32_t(pet.id) & 0x3fffffu, pet.unit);
     for (const auto& portal : view.portals) {                      // its mode's Lit (Lit1 while it opens, then Lit2 ...)
         const auto key = 5ull << 32 | std::uint32_t(portal.which);
         const int lit_now = int(portal_look(scene, portal.which).lit[std::size_t(d2d::game::mode_index(portal_mode(scene, portal, now).first))]) >> 1;
         lamp_static(key, portal.x, portal.y, eased(key, lit_now, lit_now), portal.born);
     }
     const auto shot_light = [](const View::Shot& missile) { return missile.light >= 0 ? missile.light : missile.info->light; };
-    for (const auto& missile : view.missiles) if (missile.info) stamp(missile.x, missile.y, shot_light(missile));
-    for (const auto& missile : effects) if (missile.info) stamp(missile.x, missile.y, shot_light(missile));
+    struct Flicker { int radius8 = 0, heading = 0; std::uint32_t ticked = 0, seen = 0; d2d::rules::Rng seed; };
+    static std::unordered_map<std::uint64_t, Flicker> flickers;   // by missile
+    const auto shine = [&](const View::Shot& missile) {
+        if (!missile.info) return;
+        const int light = shot_light(missile);
+        if (light <= 0 || missile.info->flicker <= 0) { stamp(missile.x, missile.y, light); return; }
+        const std::uint64_t key = std::uint64_t(missile.host_born) << 32 ^ std::uint64_t(std::uint32_t(missile.info->id)) << 20 ^ std::uint64_t(std::uint32_t(missile.dir)) << 8
+                                ^ (missile.motion.none() && missile.info->vel == 0 ? std::uint64_t(std::uint32_t(missile.x * 5)) << 14 ^ std::uint32_t(missile.y * 5) : 0u);
+        const auto [found, fresh] = flickers.try_emplace(key, Flicker{ std::min(light, 18) * 8, std::min(light, 18), now, now, d2d::rules::Rng{ std::uint32_t(key >> 32) ^ std::uint32_t(key) } });
+        auto& flame = found->second;
+        for (; now - flame.ticked >= 40; flame.ticked += 40) {
+            flame.heading = d2d::rules::flicker_to(flame.radius8 / 8, flame.heading, light, missile.info->flicker, flame.seed);
+            flame.radius8 += std::clamp(flame.heading * 8 - flame.radius8, -8, 8);
+        }
+        flame.seen = now;
+        typed8(missile.x, missile.y, flame.radius8, 1);
+    };
+    for (const auto& missile : view.missiles) shine(missile);
+    for (const auto& missile : effects) shine(missile);
+    std::erase_if(flickers, [&](const auto& entry) { return now - entry.second.seen > 2000; });
     // States' overlays light their unit (Overlay.txt: InitRadius growing to
     // Radius, FUN_00474160 / FUN_00474290); a plain light, its colour
     // dropped like every light's here.

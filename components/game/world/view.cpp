@@ -33,6 +33,7 @@
 
 #include <algorithm>
 #include <array>
+#include <cmath>
 #include <cstddef>
 #include <cstdint>
 #include <cstdlib>
@@ -54,10 +55,36 @@ namespace d2d::game {
 
 // What a client draws this frame. Another player is hostile as our relation
 // flag 8 toward them says (FUN_004dc440).
+namespace {
+
+Rush charge_toward(const UnitState& unit, float to_x, float to_y, std::uint32_t now) {
+    const float off_x = to_x - unit.x, off_y = to_y - unit.y, length = std::hypot(off_x, off_y);
+    if (length <= 0) return {};
+    return { Rush::charge, std::int8_t(std::lround(off_x / length * 32)), std::int8_t(std::lround(off_y / length * 32)),
+             std::uint8_t(std::clamp(int(now - unit.mode_ms) / 40, 0, 2)) };
+}
+
+Rush rush_of(const GameData& game_data, const World::Player& player, std::uint32_t now) {
+    const auto& move = player.smove;
+    const auto* skill = move.active && !move.fly ? game_data.skills.get(player.swing_skill) : nullptr;
+    if (!skill) return {};
+    if (skill->srvdofunc == d2d::rules::ServerDoFunction::kWhirlwind) {
+        const auto& unit = player.player;
+        return { .kind = Rush::whirl, .facing = std::uint8_t(missile_facing(unit.x, unit.y, move.target_x - unit.x, move.target_y - unit.y)) };
+    }
+    if (skill->srvdofunc != d2d::rules::ServerDoFunction::kCharge) return {};
+    return move.route.empty() ? charge_toward(player.player, move.target_x, move.target_y, now)
+                              : charge_toward(player.player, move.route.front().first, move.route.front().second, now);
+}
+
+}  // namespace
+
 auto World::view() const -> View {
         View view;
         view.level = level;
         view.player = actor->player;
+        if (actor->pmode < 0) view.player.cast_light = 0;
+        view.player.rush = rush_of(*game_data, *actor, now);
         view.path_target_x = actor->target_x; view.path_target_y = actor->target_y;
         view.running = actor->running;
         view.dead = fight.dead();
@@ -206,6 +233,8 @@ auto World::view() const -> View {
                                         player->ghost ? -1 : player->pmode, running(*player), std::move(states), player->ghost,
                                         actor->relations.get(actor->id, player->id, d2d::rules::kRelationHostile) != 0, false, walk_percent(*player, now),
                                         player->one_shots });
+                view.others.back().unit.rush = rush_of(*game_data, *player, now);
+                if (player->pmode < 0) view.others.back().unit.cast_light = 0;
             }
         // FUN_0047a560: any roster record whose relation to the local player has bit 8 (FUN_004dc440(record, local, 8)),
         // wherever that player is.
@@ -261,6 +290,11 @@ auto World::view() const -> View {
                 if (!monster.gone && in_client_rooms(monster)) {
                     view.monsters.push_back(monster);
                     view.monsters.back().npc.colour = monster_colour(monster);
+                    if (monster.charging >= 0 && monster.unit.walking && monster.step >= 0 && std::size_t(monster.step) < monster.steps.size()) {
+                        const auto [to_x, to_y] = monster.steps[std::size_t(monster.step)];
+                        view.monsters.back().unit.rush = charge_toward(monster.unit, (float(to_x) + 0.5f) / 5, (float(to_y) + 0.5f) / 5, now);
+                    }
+                    if (monster.whirl) view.monsters.back().unit.rush = { .kind = Rush::whirl, .facing = monster.unit.facing.now };   // FUN_004d84c0: a monster's too
                 }
             for (const auto& missile : fight.missiles)
                 if (missile.info && !missile.unseen)   // the server's alone (Blizzard's shards): the client shows its own

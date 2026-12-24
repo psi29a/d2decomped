@@ -344,6 +344,7 @@ target_sources(d2d PRIVATE
     session/item_reconcile.cpp
     session/lan.cpp
     session/loot.cpp
+    session/monster_looks.cpp
     session/near_players.cpp
     session/net.cpp
     session/setup.cpp

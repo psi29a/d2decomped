@@ -363,6 +363,7 @@ auto ClientSession::draw_view(std::vector<std::uint8_t>& framebuffer, std::vecto
         if (net_game)
             for (const int row : net_game->self_states) if (std::size_t(row) < scene->state_names.size()) look_states.emplace_back(scene->state_names[std::size_t(row)]);
         player_look.x = view.player.x; player_look.y = view.player.y;
+        player_look.copies = rush_copies(view.player);
         player_look.jump = view.player.jump; player_look.jump_step = view.player.jump_step;
         player_look.id = net_game ? net_game->self_id : std::uint32_t(hero.id);
         dress(*scene, player_look, -1, look_states, &state_clock, { view.armor_pool, view.armor_max });

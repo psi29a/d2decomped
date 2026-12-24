@@ -7,10 +7,12 @@
 #include "gamedata.hpp"
 #include "level.hpp"
 #include "log.hpp"
+#include "monster_shows.hpp"
 #include "npc.hpp"
 #include "skill_text.hpp"
 #include "spawning.hpp"
 
+#include <births.hpp>
 #include <breath.hpp>
 #include <chat_commands.hpp>
 #include <combat.hpp>
@@ -1165,8 +1167,6 @@ bool impregnable(const GameData& game_data, const Monster& host) {
     return !base_is(0x222) && !base_is(0x227);
 }
 
-namespace {
-
 // Its skill `id`'s level (Sk*lvl + the difficulty's bonus), 1 when not its own.
 int skill_level(const GameData& game_data, const Monster& monster, int id) {
     const auto& type_info = game_data.monsters.types[std::size_t(monster.type)];
@@ -1174,6 +1174,8 @@ int skill_level(const GameData& game_data, const Monster& monster, int id) {
         if (id >= 0 && skill_id(game_data, type_info.skill[slot]) == id) return d2d::rules::monster_skill_level(type_info.sk_lvl[slot], monster.difficulty);
     return 1;
 }
+
+namespace {
 // The sequence a monster's skill `id` plays, else nullptr.
 const SeqRows* skill_seq(const GameData& game_data, const d2d::rules::MonType& type_info, int id) {
     for (std::size_t slot = 0; slot < type_info.skill.size(); ++slot)
@@ -2690,6 +2692,7 @@ bool monster_update(const GameData& game_data, const Level& level, Monster& mons
         const int x = subtile(unit.x), y = subtile(unit.y);
         while (monster.skill_frame < std::min(frame, 12))
             if (++monster.skill_frame >= 4 && !frozen) {
+                unit.cast_light = 0;   // LAB_004c67f9: any do's, here an interrupted bolt's
                 const auto [aim_x, aim_y] = d2d::rules::andariel_spray_aim(d2d::rules::direction64(x, y, monster.skill_x, monster.skill_y), monster.skill_frame);
                 andariel_missile(game_data, monster, "andarielspray", float(aim_x) / 5, float(aim_y) / 5, now_ms, missiles, skill_level(game_data, monster, d2d::rules::kAndrialSpray));
             }
@@ -2733,6 +2736,14 @@ bool monster_update(const GameData& game_data, const Level& level, Monster& mons
             due = 1;
         }
         if (frozen) due = 0;
+        if (due > 0 && monster.skill >= 0) {
+            const auto* cast = game_data.skills.get(monster.skill);
+            const bool hops = cast && cast->srvdofunc == d2d::rules::ServerDoFunction::kImpTeleport;   // where it's sent, or onto its mount
+            const auto* mount = hops && monster.skill_unit >= 0 && std::size_t(monster.skill_unit) < pack.size() ? &pack[std::size_t(monster.skill_unit)].unit : nullptr;
+            const bool at_spot = !mount && (hops || monster.at_point);
+            monster.landed = { monster.skill, mount ? mount->x.subtile() : at_spot ? monster.skill_x : subtile(foe.x),
+                               mount ? mount->y.subtile() : at_spot ? monster.skill_y : subtile(foe.y), unit.x, unit.y };
+        }
         for (; due > 0; --due) {
             const bool s1_shot = monster.mode == "S1" && monster.skill < 0;   // the Council's S1 (MonAct::s1)
             const auto& shot = monster.mode == "A1" ? type_info.miss_a1 : monster.mode == "SC" ? type_info.miss_c : s1_shot ? type_info.miss_s1 : type_info.miss_a2;   // MissA1 / MissA2 / MissC / MissS1
@@ -2836,6 +2847,11 @@ bool monster_update(const GameData& game_data, const Level& level, Monster& mons
                     auto laid = make_monster(game_data, young->second, (float(at_x) + 0.5f) / 5, (float(at_y) + 0.5f) / 5, rng, monster.difficulty, true, d2d::rules::game_players(players_in(foes), players_counted), level.id, d2d::rules::Rng{ game_seed.next() }, level_region);
                     laid.aware = true; laid.no_exp = true; laid.no_drop = true;
                     if (type_info.spawn_mode != "NU" && !type_info.spawn_mode.empty()) set_mode(game_data, laid, type_info.spawn_mode, now_ms);
+                    constexpr int kVileMother = 298;
+                    if (type_info.base == mon_bin_row(game_data, kVileMother)) {
+                        laid.unit.facing.now = laid.unit.facing.goal = std::uint8_t(d2d::rules::nest_child_facing(unit.facing.now, at_x - subtile(unit.x), at_y - subtile(unit.y)));
+                        laid.unit.dir = missile_direction(laid.unit.facing.now, 16);
+                    }
                     born->push_back(std::move(laid));
                 }
             } else if (const auto* fire = seq ? game_data.skills.get(monster.skill) : nullptr; fire && fire->srvdofunc == d2d::rules::ServerDoFunction::kImpInferno) {
@@ -2880,6 +2896,7 @@ bool monster_update(const GameData& game_data, const Level& level, Monster& mons
                     erupt.x = (float(subtile(foe.x)) + 0.5f) / 5; erupt.y = (float(subtile(foe.y)) + 0.5f) / 5;
                     erupt.velocity_x = erupt.velocity_y = 0;
                     erupt.dies = now_ms + std::uint32_t(std::max(frames, 1)) * 40;
+                    erupt.unseen = true;
                     erupt.anim_rate = std::max(d2d::rules::eval_calc(game_data.skills, maul->calc[0], {}, monster.skill, lvl), 0);   // calc1 (FUN_00621780)
                     d2d::log::info("{} mauls from below ({} frames)", monster.npc.name, frames);
                 }
@@ -3123,7 +3140,7 @@ bool monster_update(const GameData& game_data, const Level& level, Monster& mons
                 } else if (cast->srvdofunc == ServerDoFunction::kSiegeBeastStomp) {
                     // Siege Beast Stomp (do 134, FUN_005d2320): it needs a srvmissilea
                     // (record +0x48 at least 1) and row 301 has none, so the stomp is its
-                    // A2 alone (bugs.md); the shake and dust are the client's (do 75).
+                    // A2 alone (bugs.md); the shake and dust are the client's (do 75, monster_do_shows).
                 } else if (cast->srvdofunc == ServerDoFunction::kCurse) {
                     // do 30 (FUN_005c37c0) from a monster: its curse on each of
                     // the player's side within aurarangecalc subtiles of the
@@ -3334,6 +3351,7 @@ bool monster_update(const GameData& game_data, const Level& level, Monster& mons
                             clear = clear && !level.blocked((float(at_x) + 0.5f) / 5, (float(at_y) + 0.5f) / 5, 5);
                     const std::size_t had = missiles.size();
                     if (clear) missile_at_target(game_data, monster, cast->srvmissilea, aim_x, aim_y, now_ms, missiles, lvl, cast);
+                    if (client_lays_its_own(*cast) && missiles.size() > had) missiles.back().unseen = true;
                     if (cast->clt_st_func == 47 && missiles.size() > had)
                         catapult_fall(missiles.back(), type_info.trans_lvl, d2d::rules::eval_calc(game_data.skills, cast->clt_calc[0], {}, monster.skill, lvl));
                 } else if (cast->srvdofunc == ServerDoFunction::kMonPoisonNova) {

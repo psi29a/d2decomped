@@ -21,6 +21,7 @@
 #include <quests.hpp>
 #include <rules.hpp>
 #include <spawning.hpp>
+#include <uniques.hpp>
 #include <units.hpp>
 #include <weather.hpp>
 
@@ -132,6 +133,7 @@ auto ClientSession::critter_tick(std::uint32_t frame_ms) -> void {
             river_presets.clear();
             critters_level = level->id;
             critter_rooms.clear();
+            maggots.clear();
             lan_rooms_up.clear();
             client_rooms = {};
         }
@@ -166,6 +168,23 @@ auto ClientSession::critter_tick(std::uint32_t frame_ms) -> void {
                 if (!rect) continue;
                 const auto seeded = std::ranges::find_if(*camp, [&](const d2d::drlg::Outdoor::RoomSeed& room) { return room.x == rect->x && room.y == rect->y; });
                 if (seeded != camp->end()) room_up(*seeded);
+            }
+        }
+        // Duriel's body (FUN_004ad5f0): a frame in a hundred on his client seed, till 100 are out, up to four maggots
+        // (FUN_0046c320) within two subtiles of him, in ten tries.
+        for (const auto& monster : view.monsters) {
+            if (monster.mode != "DD" || !std::ranges::contains(monster.mods, d2d::rules::umod::durieldead)) continue;
+            const auto [found, fresh] = maggots.try_emplace(monster.id);
+            auto& body = found->second;
+            if (fresh) body.seed = d2d::game::client_unit_seed(*level, d2d::game::room_of(*level, monster.unit.x, monster.unit.y));
+            if (body.seed.next() % 100 != 0 || body.made >= 100) continue;
+            body.made += 4;
+            for (int tries = 0, left = 4; tries < 10 && left > 0; ++tries) {
+                const int subtile_x = monster.unit.x.subtile() + int(body.seed.next() % 5) - 2, subtile_y = monster.unit.y.subtile() + int(body.seed.next() % 5) - 2;
+                const float x = (float(subtile_x) + 0.5f) / 5, y = (float(subtile_y) + 0.5f) / 5;
+                if (level->blocked_here(x, y, 0x3f11)) continue;
+                critters.push_back({ ids::kMaggot, x, y, x, y, 4, false, false, 0, 0, frame_ms, d2d::game::client_unit_seed(*level, d2d::game::room_of(*level, x, y)) });
+                --left;
             }
         }
         const float player_x = view.player.x, player_y = view.player.y;

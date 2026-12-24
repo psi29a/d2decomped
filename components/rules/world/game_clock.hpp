@@ -43,11 +43,12 @@ struct HostClock {
         return to_ours;
     }
 
-    // A missile's birth on our clock, never ahead of our frame: a View that came early (less delay than the
-    // offset was taken at) carries a just-born missile that would otherwise be "born" in our future.
-    [[nodiscard]] constexpr std::uint32_t born(std::uint32_t host_born, std::uint32_t our_ms) const noexcept {
+    // A missile's birth on our clock, ahead of our frame only when it's ahead of the host's (`host_ms`) too, a trail's
+    // piece still to come: a View that came early (less delay than the offset was taken at) carries a just-born missile
+    // that would otherwise be "born" in our future.
+    [[nodiscard]] constexpr std::uint32_t born(std::uint32_t host_born, std::uint32_t host_ms, std::uint32_t our_ms) const noexcept {
         const std::uint32_t mapped = host_born + to_ours;
-        return std::int32_t(mapped - our_ms) > 0 ? our_ms : mapped;
+        return std::int32_t(mapped - our_ms) > 0 && std::int32_t(host_born - host_ms) <= 0 ? our_ms : mapped;
     }
 };
 

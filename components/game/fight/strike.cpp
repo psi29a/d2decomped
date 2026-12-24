@@ -2565,6 +2565,7 @@ auto Fight::spot(const d2d::rules::Skill& skill, std::uint32_t now_ms, const Cas
                 if (corpse_index < 0) break;
                 auto& corpse = monsters[std::size_t(corpse_index)];
                 corpse.corpse_used = true;
+                sheds_blood(corpse, 5, false, now_ms);                                  // client do 38 and 40 (FUN_004c7cb0, FUN_004c7f00)
                 if (int(seed(100)) >= calc(skill, skill.calc[0], lvl)) break;           // the caster's seed (0x5d824b), as the potion's (0x5d813a)
                 if (skill.srvdofunc == ServerDoFunction::kFindItem) { const auto [players, nearby] = drop_counts(); loot.drop(corpse, spawning.game, now_ms, players, nearby); break; }
                 const std::string code = d2d::rules::find_potion(level ? level->id : 1, game_difficulty, int(seed.next() % 100), skill.par[2], skill.par[3]);

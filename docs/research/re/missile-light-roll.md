@@ -9,7 +9,7 @@ and records the registers and stack words it is handed. Re-check with
 
 | Address | Name | Reading | d2d |
 |---|---|---|---|
-| `FUN_004cd1c0` | `missile_light_roll` | Takes the unit in EBX, the caller's own register, with no stack arguments. The row is `[[0x744304] + 0xb64] + (unit + 4) * 0x1a4` when that index is at least 0 and below the count at +0xb6c, else no row. With either of the bits 0x100 and 0x200 set in the unit's flags at +0x44, or no light record at +0x64, it returns. Otherwise `FUN_00474350` of the record (the radius) is compared signed with the row's +0x130 byte; at or above it, `seed_rand_below` of the unit's seed pair at +0x20 below the row's +0x131 byte is added to that byte and tail-called into `FUN_00474290` with the record. One caller (XrefsTo, measured 2026-12-15): `FUN_004d2c70` at 0x4d2caf, which calls it while the row's +0x131 byte is set | not compared with d2d yet |
+| `FUN_004cd1c0` | `missile_light_roll` | Takes the unit in EBX, the caller's own register, with no stack arguments. The row is `[[0x744304] + 0xb64] + (unit + 4) * 0x1a4` when that index is at least 0 and below the count at +0xb6c, else no row. With either of the bits 0x100 and 0x200 set in the unit's flags at +0x44, or no light record at +0x64, it returns. Otherwise `FUN_00474350` of the record (the radius) is compared signed with the row's +0x130 byte; at or above it, `seed_rand_below` of the unit's seed pair at +0x20 below the row's +0x131 byte is added to that byte and tail-called into `FUN_00474290` with the record. One caller (XrefsTo, measured 2026-12-15): `FUN_004d2c70` at 0x4d2caf, which calls it while the row's +0x131 byte is set | `rules::flicker_to` (components/rules/world/light.cpp), each 40 ms in view.cpp |
 
 ## The three callees
 

@@ -216,6 +216,8 @@ bool standing_struck(const Missile& missile, float x, float y, int size);
 int missile_heading(float dx, float dy);
 // A missile's facing from (x, y) at the point (dx, dy) cells on.
 int missile_facing(float x, float y, float dx, float dy);
+// Its skill `id`'s level: Sk*lvl and the difficulty's bonus, 1 when it isn't its own.
+int skill_level(const GameData& game_data, const Monster& monster, int id);
 
 // `element` onto a missile's stats: poison per frame / frames in MonStats::poison_*, any other type as an A2 El
 // row in whole points (shared by missile_blow and the map's trap missiles).

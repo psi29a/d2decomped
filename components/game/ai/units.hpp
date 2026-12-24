@@ -70,12 +70,23 @@ struct Fine {
 
 // Where each world NPC is right now (index-aligned with Level::npcs):
 // patrolling NPCs walk their DS1 path, pausing at each point.
+// A unit under Charge or Whirlwind (mode SQ: FUN_004d84c0), whose client draws copies of it (FUN_004d8520 under it,
+// FUN_004d85c0 over it, by their thunks 0x4d85b0 and 0x4d8650): `way`, Charge's path
+// direction in 32nds.
+struct Rush {
+    enum Kind : std::uint8_t { none, charge, whirl } kind = none;
+    std::int8_t way_x = 0, way_y = 0;
+    std::uint8_t held = 0;       // Charge's copies out, up to two
+    std::uint8_t facing = 0;     // Whirlwind's, of 64
+};
+
 struct UnitState {
     Fine x, y;                        // cells, held in 16.16 subtiles (Fine)
     UnitShape shape;                  // its collision (gamedata.hpp); a player's by default
     int dir = 0;                      // its facing drawn, 16 directions in DCC order
     d2d::rules::Facing facing;        // a walk's facing in 64 (path +0x64 / +0x65 / +0x66)
     bool turns_on = false;            // a monster's: a turn still going when its walk ends goes on a step a frame (turn_frame)
+    Rush rush;
     bool walking = false;
     bool greets = false;              // a town NPC's think greeted the player just now (unit sound 0x12; World plays it)
     std::size_t next = 0;             // path point being walked to
@@ -108,6 +119,8 @@ struct UnitState {
     std::uint16_t says = 0;           // string id over its head (a shrine's message), 0 none
     std::vector<std::pair<float, float>> path;   // the route being followed, cells
     d2d::rules::NpcBrain brain;       // a town NPC's AI commands (town_npcs.hpp)
+    int cast_light = 0;               // the radius it's lit to while it casts, 0 none (Fight::cast_light)
+    std::uint8_t cast_lights = 0;     // how many it has had: a monster's outlasts its mode, and each new one grows from 1
     int shot_at = -1;                 // a town NPC's A1 target (a monster id) till its action frame shoots: Flavie's arrow
 };
 
@@ -230,6 +243,8 @@ struct Monster {
     bool first_sight = false, taunt_sound = false;   // AI flag 0x10: its first-sight taunt (unit event 0x10) is sent
     bool help_sound = false;                  // a caged prisoner's cry (RescueQuest::kHelpMe)
     int skill_sound = -1;                     // the skill it just started (its start sounds, FUN_004c6140: Fight::monster_sounds), -1 none
+    struct Landed { int skill = -1, to_x = 0, to_y = 0; float from_x = 0, from_y = 0; };
+    Landed landed;                            // the skill whose do just ran, for what only a client shows of it (monster_shows.hpp)
     // In a game target list (+0xd0 not 0xb): an evil monster's search takes a
     // good one only from list 8. A prisoner (FUN_00588600's) is in none till its
     // think finds its door broken (FUN_005ee3c0 -> FUN_005b1990(8)).

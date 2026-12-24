@@ -145,6 +145,14 @@ struct LightQuality {
 // a type 1 one (monsters', missiles') 8, a type 3 one 0 (not stamped).
 [[nodiscard]] int light_radius8(int quality, int type, bool own, int radius8);
 
+struct Rng;
+
+// A monster's light radius, subtiles. `unique`: a champion, a unique or a superunique, not a minion.
+[[nodiscard]] int monster_light(int row_light, bool unique, bool evil_in_open_den);
+
+// The radius a flickering missile's light heads for next (Missiles.txt Light and Flicker), from the one it has.
+[[nodiscard]] int flicker_to(int radius, int heading, int light, int flicker, Rng& seed);
+
 // One near room, in act tiles, and the light its subtiles take.
 struct BorderRoom { int x = 0, y = 0, width = 0, height = 0, light = 0; };
 

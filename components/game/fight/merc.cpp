@@ -497,7 +497,9 @@ auto Fight::merc_turn(std::uint32_t now_ms, float /* elapsed: a turn is a frame 
             const auto frame_ms = sequence_step_ms(unit.rate_pct);
             const int reached = std::min(int((now_ms - unit.mode_ms) / frame_ms), int(actor->merc_seq->size()) - 1);
             for (; actor->merc_seq_done <= reached; ++actor->merc_seq_done) {
-                if ((*actor->merc_seq)[std::size_t(actor->merc_seq_done)].event != 1 || !valid_target()) continue;
+                if ((*actor->merc_seq)[std::size_t(actor->merc_seq_done)].event != 1) continue;
+                if (actor->merc_skill >= 0) unit.cast_light = 0;
+                if (!valid_target()) continue;
                 auto& target = monsters[std::size_t(actor->merc_target)];
                 const auto* skill = actor->merc_skill >= 0 ? game_data->skills.get(actor->merc_skill) : nullptr;
                 if (mode_live(target) && std::hypot(target.unit.x - unit.x, target.unit.y - unit.y) <= kMeleeReach + 0.3f) {
@@ -511,7 +513,9 @@ auto Fight::merc_turn(std::uint32_t now_ms, float /* elapsed: a turn is a frame 
             actor->merc->next_act = now_ms;
         }
         if (actor->merc->mode != "NU" && actor->merc->mode != "WL" && actor->merc->mode != "RN") {   // an attack: its skill (or blow) on the action frame
-            if (!actor->merc->struck && valid_target() && now_ms >= actor->merc->scheduled_action_ms.value_or(unit.mode_ms + game_data->npc_timing(*actor->merc_npc, actor->merc->mode).action_ms())) {
+            const bool action_due = now_ms >= actor->merc->scheduled_action_ms.value_or(unit.mode_ms + game_data->npc_timing(*actor->merc_npc, actor->merc->mode).action_ms());
+            if (action_due && actor->merc_skill >= 0 && actor->merc->mode != "GH" && actor->merc->mode != "DT") unit.cast_light = 0;
+            if (!actor->merc->struck && valid_target() && action_due) {
                 actor->merc->struck = true;
                 auto& target = monsters[std::size_t(actor->merc_target)];
                 const auto* skill = actor->merc_skill >= 0 ? game_data->skills.get(actor->merc_skill) : nullptr;
@@ -685,8 +689,10 @@ auto Fight::merc_turn(std::uint32_t now_ms, float /* elapsed: a turn is a frame 
                 actor->merc_skill_level = 0;
                 for (std::size_t k = 0; k < actor->merc_ids.size(); ++k) if (actor->merc_ids[k] == actor->merc_skill) actor->merc_skill_level = actor->merc_levels[k];
                 if (skill1 && actor->merc_skill == skill1->id && actor->merc_skill_level == 0) actor->merc_skill_level = type_info->sk_lvl[0];
-                if (const auto* started = game_data->skills.get(actor->merc_skill))   // its castoverlay (FUN_004c6140)
+                if (const auto* started = game_data->skills.get(actor->merc_skill)) {   // its castoverlay (FUN_004c6140)
                     start_cast_overlay(*started, false, actor->merc->one_shots, now_ms);
+                    light_monster_cast(*actor->merc, *started);
+                }
                 const auto mode = attack.kind == AttackKind::swing || attack.mode < 0 || attack.mode >= 16 ? std::string_view("A1") : kMonsterModes[std::size_t(attack.mode)];
                 turn_to(unit, target.unit.x.subtile(), target.unit.y.subtile());   // a monster unit's turn (FUN_006485f0)
                 actor->merc_seq = nullptr;
