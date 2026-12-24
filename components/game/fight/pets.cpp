@@ -453,7 +453,11 @@ auto Fight::golem_blast(Pet& pet, std::uint32_t now_ms) -> bool {
             blow.elemental = fire > 0;
             land(monster_index, blow, false, now_ms, golem.id);
         }
-        if (goboom) corpse_guts(golem, now_ms);
+        if (goboom) {
+            corpse_guts(golem, now_ms);
+            death_look("fireexplosion", golem, now_ms, true);                // FUN_004ad0c0, with row 0x99a's sound
+            cues.cue_on(unit_key(kSoundOnMonster, golem.id), "necromancer_corpseexp_1", now_ms, golem.unit.x, golem.unit.y);
+        } else death_look("explodingarrowexp", golem, now_ms);               // FUN_004adb20
         d2d::log::info("{} blows up ({} physical, {} fire)", golem.npc.name, physical_fine >> 8, fire_fine >> 8);
         return true;
     }

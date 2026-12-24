@@ -3027,8 +3027,8 @@ otherwise returns the maker's answer untagged. Sixteen call sites in fourteen fu
   difference between halves, nothing for d2d to change.
 
 d2d: the server rules are ported (`Fight::golem_blast`, `shadow_nova`,
-`suicide_blast`, `boss_events`, `test_on_death_mods`); the client looks
-are d2d's own. No disagreement in a rule found.
+`suicide_blast`, `boss_events`, `test_on_death_mods`); so are these looks
+(`Fight::death_look`).
 
 Not traced: how often slot 2 runs on a dead unit (mod 42's nova has no
 frame gate); what `FUN_004cdb40` does differently from `FUN_004cdba0`;

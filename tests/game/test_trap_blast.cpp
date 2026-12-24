@@ -97,7 +97,8 @@ int main() try {
         const int lost = 1000 - fight.monsters[0].hit_points;
         assert(fire >= 5 && fire < 10 && lost >= want && lost <= want + 1);
         assert(fight.monsters[1].hit_points == 1000);             // one subtile further
-        assert(fight.pending.empty());                            // no missile
+        // No missile of the server's: the client's look alone (FUN_004adb20).
+        assert(fight.pending.size() == 1 && fight.pending[0].visual_only && fight.pending[0].info->name == "explodingarrowexp");
         std::printf("trap blast: %d fire within %d subtiles, %d life off\n", fire, radius, lost);
         return 0;
     }
