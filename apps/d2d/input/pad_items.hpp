@@ -26,6 +26,13 @@ struct PadChore {
     std::uint32_t until = 0;                      // given up after this (now_ms)
 };
 
+// A potion lifted from the bag to pick its place in the belt: where it was, and where the pad was.
+struct PadBelting {
+    int item = -1, column = 0, row = 0, from_x = 0, from_y = 0;
+    std::uint32_t until = 0;                      // not in the hand by then: refused
+    bool lifted = false;
+};
+
 // A question the bar asks: the confirm button sends the commands, anything else drops it.
 struct PadAsk {
     std::string text;
@@ -52,6 +59,7 @@ struct PadItems {
     int compare = 0;                              // Compare: 0 off, 1 the first worn item it could replace, 2 the other
     std::vector<int> marked;                      // bag items marked to sell together, by id
     PadChore chore;
+    PadBelting belting;
     std::optional<PadAsk> ask;
     bool side_down = false, side_edge = false;    // the Move / Drop / Buy button (main sets them)
     hold_confirm::Hold side_hold;

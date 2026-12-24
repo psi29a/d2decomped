@@ -682,6 +682,9 @@ struct ClientSession {
     [[nodiscard]] std::pair<int, int> pad_room(const d2d::d2s::Item& item, int panel) const;
     void pad_carry(int item, const Command& first, Command next, bool stow);
     void drive_pad_chore();
+    void pad_answer(pad::Actions& actions, Mouse& mouse);            // an NPC's menu: its lines' own buttons
+    void pad_belt_from(const d2d::d2s::Item& item, const Mouse& mouse);   // a bag potion over the belt, to pick its place
+    void drive_pad_belting(pad::Actions& actions, Mouse& mouse);
     void pad_leaves(const pad::SnapBox& box, const Mouse& mouse);
     void drive_pad_leaving(Mouse& mouse);
     [[nodiscard]] PadSend pad_move(const d2d::d2s::Item& item, bool worn_by_merc) const;

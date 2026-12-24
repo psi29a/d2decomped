@@ -57,6 +57,16 @@ int box_near(std::span<const SnapBox> boxes, int at_x, int at_y, SnapSide side, 
     return best;
 }
 
+int box_nearest(std::span<const SnapBox> boxes, int at_x, int at_y) {
+    int best = -1, best_distance = 0;
+    for (int index = 0; index < int(boxes.size()); ++index) {
+        const auto& box = boxes[std::size_t(index)];
+        const int across = box.centre_x() - at_x, down = box.centre_y() - at_y;
+        if (const int distance = across * across + down * down; best < 0 || distance < best_distance) { best = index; best_distance = distance; }
+    }
+    return best;
+}
+
 SnapSide side_jump(std::span<const SnapBox> boxes, SnapSide from) {
     if (from != SnapSide::Bag) return SnapSide::Bag;
     return std::ranges::any_of(boxes, [](const SnapBox& box) { return box.side == SnapSide::Left; }) ? SnapSide::Left : SnapSide::Body;

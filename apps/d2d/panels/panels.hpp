@@ -158,6 +158,12 @@ constexpr PanelText kAttackBlock[] = {
 struct StatButton { int x, y, stat; };
 constexpr StatButton kStatButtons[4] = { { 117, 105, 0 }, { 117, 167, 2 }, { 117, 253, 3 }, { 117, 315, 1 } };
 
+// The button's art on the screen, its socket's edge with it (draw_char_panel): left, top, width, height.
+[[nodiscard]] inline std::array<int, 4> stat_button_box(const StatButton& button) { return { panel_dx() + button.x + 5, panel_dy() + button.y - 29, 35, 35 }; }
+// The boxes on the character panel whose hover tells a chance to hit (draw_char_tooltips), from the panel's corner: both
+// attack ratings and defense.
+inline constexpr std::array<std::array<int, 4>, 3> kRatingRows{ { { 160, 144, 153, 21 }, { 160, 168, 153, 21 }, { 160, 192, 153, 21 } } };
+
 // The stat button under (mx, my) (screen), or -1.
 int stat_button_at(int mouse_x, int mouse_y);
 

@@ -34,6 +34,7 @@
 
 #include <d2s_items.hpp>
 #include <gamedata.hpp>
+#include <hire_list.hpp>
 #include <item_gen.hpp>
 #include <item_price.hpp>
 #include <item_text.hpp>
@@ -115,6 +116,7 @@ auto ClientSession::pad_focus() const -> std::optional<PadFocus> {
             return PadFocus{ 1000 + game_menu.menu * 64 + game_menu.sel, ui_width() / 2, game_menu.top() + game_menu.step() * game_menu.sel + count + game_menu.step() / 2 };
         }
         if (waypoint.open) return PadFocus{ 4000 + waypoint.tab, panel_dx() + 17 + 140, panel_dy() + kWpHitTop[0] + 15 };   // the tab's first row
+        if (npc_menu.list) return PadFocus{ 2000 + npc_menu.npc * 64 + 63, npc_menu.x + 2, npc_menu.y + 2 };   // off its rows: they step by the wheel
         if (npc_menu.npc >= 0) {
             int base = npc_menu.y;
             for (const auto& line : npc_menu.lines) {                   // the topmost line you can choose
@@ -164,6 +166,24 @@ auto ClientSession::pad_boxes() const -> std::vector<pad::SnapBox> {
     const auto add = [&](int left, int top, int width, int height, Side side, int item = -1, std::string name = {}) {
         boxes.push_back({ left, top, width, height, side, item, std::move(name) });
     };
+    const auto add_button = [&](int left, int top, int width, int height, Side side, std::string name = {}) {
+        boxes.push_back({ left, top, width, height, side, -1, std::move(name), true });
+    };
+    // A picture's own place, by its left and the row under its foot.
+    const auto add_art = [&](const d2d::dc6::Sprite& art, std::uint32_t frame, int left, int foot, std::string name) {
+        if (frame >= art.frames_per_direction()) return;
+        const auto& picture = art.frame(0, frame);
+        add_button(left, foot - int(picture.height), int(picture.width), int(picture.height), Side::Left, std::move(name));
+    };
+    const auto add_belt = [&](int rows_shown) {
+        const auto& belt = scene->layouts().belts[std::size_t(belt_index(*scene, character.items))];
+        for (int box = 0; box < std::min(belt.boxes, rows_shown * 4); ++box) {
+            const auto& edges = belt.box[std::size_t(box)];
+            const auto there = std::ranges::find_if(character.items, [&](const auto& item) { return item.location == places::kBelt && item.column == box; });
+            add(edges[0], edges[2], edges[1] - edges[0], edges[3] - edges[2], Side::Bag, there == character.items.end() ? -1 : there->id);
+        }
+    };
+    if (pad_items.belting.item >= 0) { add_belt(4); return boxes; }  // a potion over the belt: its places alone
     if (gold_box) {                                                 // over everything: its spinner and two buttons
         const auto part = [&](int left, int bottom, int width, int height, std::string name) {
             add(panel_at_x(left), panel_at_y(bottom) - height + 1, width, height, Side::Left, -1, std::move(name));
@@ -222,19 +242,22 @@ auto ClientSession::pad_boxes() const -> std::vector<pad::SnapBox> {
             add(rect[0], rect[1], rect[2], rect[3], Side::Body, worn == character.items.end() ? -1 : worn->id);
         }
         const bool trading = net_game && net_game->trade.state != 0;
-        if (!held && store.npc < 0 && !trading) add(panel_at_x(403), panel_at_y(411) - 17, 20, 18, Side::Bag, -1, stash_open ? "Deposit gold" : "Drop gold");
-        if (!held) add(inv.panel_x + 0x12, inv.panel_y + 416 - 31, 32, 32, Side::Bag, -1, "Close");
+        if (!held && character.expansion)                           // the I / II tabs over the hands
+            for (const int slot : { d2d::d2s::body_location::kRightArm, d2d::d2s::body_location::kLeftArm })
+                if (const auto& rect = inv.slots[std::size_t(slot)]; rect[2] > 0) add_button(rect[0], rect[1] - 0x18, rect[2], 0x15, Side::Body, "Swap weapons");
+        if (!held && store.npc < 0 && !trading) add_button(panel_at_x(403), panel_at_y(411) - 17, 20, 18, Side::Bag, stash_open ? "Deposit gold" : "Drop gold");
+        if (!held) add_button(inv.panel_x + 0x12, inv.panel_y + 416 - 31, 32, 32, Side::Bag, "Close");
     }
     if (stash_open && !cube_open) {
-        if (!held) add(panel_at_x(73), panel_at_y(42) + stash_gold_drop(character.expansion) - 17, 20, 18, Side::Left, -1, "Withdraw gold");
+        if (!held) add_button(panel_at_x(73), panel_at_y(42) + stash_gold_drop(character.expansion) - 17, 20, 18, Side::Left, "Withdraw gold");
         const auto close = stash_close(character.expansion, panel_dx(), panel_foot());
-        if (!held) add(close.left + 1, close.bottom - 0x22, 0x27, 0x27, Side::Left, -1, "Close");
+        if (!held) add_button(close.left, close.bottom - 32, 32, 32, Side::Left, "Close");
     }
     if (cube_open && !held) {
         const auto transmute = transmute_box(*scene);
-        add(transmute[0], transmute[1], transmute[2], transmute[3], Side::Left, -1, "Transmute");
+        add_button(transmute[0], transmute[1], transmute[2], transmute[3], Side::Left, "Transmute");
         const auto close = cube_close(panel_dx(), panel_foot());
-        add(close.left + 1, close.bottom - 0x22, 0x27, 0x27, Side::Left, -1, "Close");
+        add_button(close.left, close.bottom - 32, 32, 32, Side::Left, "Close");
     }
     if (hireling.open && view.merc_sheet) {
         const auto& sheet = *view.merc_sheet;
@@ -246,7 +269,7 @@ auto ClientSession::pad_boxes() const -> std::vector<pad::SnapBox> {
             add(rect[0], rect[1], rect[2], rect[3], Side::Left, worn == character.merc_items.end() ? -1 : worn->id);
         }
         const auto close = HirelingPanel::close_box();
-        if (!held) add(close[0], close[1], close[2], close[3], Side::Left, -1, "Close");
+        if (!held) add_button(close[0], close[1], 32, 32, Side::Left, "Close");
     }
     if (skillbar.picking) {                                         // the picker's icons and both hands' buttons
         const bool on_left = skillbar.picking == 1;
@@ -262,48 +285,50 @@ auto ClientSession::pad_boxes() const -> std::vector<pad::SnapBox> {
         for (const auto& class_skill : scene->rules.class_skills[std::size_t(cls)])
             if (class_skill.page == tree_tab)
                 if (const auto [icon_x, icon_y] = skill_icon_at(class_skill); icon_x > -1000) add(icon_x, icon_y - 0x30, 0x30, 0x30, Side::Body);
-        for (const int top : { tree_bottom() - 0x174, tree_bottom() - 0x108, tree_bottom() - 0x9c }) add(tree_right() - 0x58, top, 0x58, 0x6b, Side::Body);
+        for (const int top : { tree_bottom() - 0x174, tree_bottom() - 0x108, tree_bottom() - 0x9c }) add_button(tree_right() - 0x58, top, 0x58, 0x6b, Side::Body);
         const auto close = skill_tree_close(character.character_class, tree_tab, tree_right(), tree_bottom());
-        add(close.left, close.bottom - 34, 34, 34, Side::Body, -1, "Close");
+        add_button(close.left, close.bottom - 31, 32, 32, Side::Body, "Close");
     }
     if (char_open) {
         if (character.stats.get(d2d::d2s::kStatPts) > 0)
-            for (const auto& button : kStatButtons) add(panel_dx() + button.x, panel_dy() + button.y - 22, 40, 22, Side::Left, -1, "Add a point");
-        if (!held) add(panel_dx() + 0x80, panel_dy() + 420 - 31, 32, 32, Side::Left, -1, "Close");
+            for (const auto& button : kStatButtons) {
+                const auto box = stat_button_box(button);
+                add_button(box[0], box[1], box[2], box[3], Side::Left, "Add a point");
+            }
+        if (!held) {                                                // the ratings whose numbers a hover tells (draw_char_tooltips)
+            for (const auto& row : kRatingRows) add_button(panel_dx() + row[0], panel_dy() + row[1], row[2], row[3], Side::Left);
+            add_button(panel_dx() + 0x80, panel_dy() + 420 - 31, 32, 32, Side::Left, "Close");
+        }
     }
-    if (quest_log.open) {                                           // the acts' tabs, the quests, Close and the last quest
-        const int tab = character.expansion ? 0x40 : 0x50;
-        for (int act = 0; act < (character.expansion ? 5 : 4); ++act) add(panel_dx() + act * tab, panel_dy(), tab, 0x1c, Side::Left);
-        for (const auto& slot : kQuestSlot) add(panel_dx() + slot.hit_x, panel_dy() + slot.hit_y, 0x38, 0x34, Side::Left);
-        add(panel_dx() + 0x116, panel_dy() + 0x188, 0x24, 0x22, Side::Left, -1, "Close");
-        add(panel_dx() + 0xe6, panel_dy() + 0x187, 0x1e, 0x21, Side::Left, -1, "Hear it again");
+    if (quest_log.open) {                                           // the open acts' tabs, the quests, Close and the last quest
+        const auto& tabs = !character.expansion && scene->quest_tabs_classic.frames_per_direction() > 0 ? scene->quest_tabs_classic : scene->quest_tabs;
+        for (int act = 0; act < (character.expansion ? 5 : 4); ++act)
+            if (act == quest_log.act || d2d::rules::quest_act_open(quest_bits(), act, character.expansion))
+                add_art(tabs, std::uint32_t(act * 2 + (act == quest_log.act ? 0 : 1)), panel_dx() + (character.expansion ? kQuestTabX[std::size_t(act)] : kQuestTabXClassic[std::size_t(act)]), panel_dy() + (character.expansion ? 33 : 32), {});
+        for (const auto& slot : kQuestSlot) add_art(scene->quest_sockets, 0, panel_dx() + slot.x - 4, panel_dy() + slot.y + 5, {});
+        add_art(scene->store_buttons, 10, panel_dx() + 0x116, panel_dy() + 422, "Close");
+        add_art(scene->quest_last, 0, panel_dx() + 0xe2, panel_dy() + 422, "Hear it again");
     }
     if (waypoint.open) {                                            // the open acts' tabs, the activated rows, Cancel
         const int tab = character.expansion ? 64 : 80;
         for (int act = 0; act < (character.expansion ? 5 : 4); ++act)
-            if (waypoint_act_open(character.header, act)) add(panel_dx() + act * tab, panel_dy(), tab, 30, Side::Left);
+            if (waypoint_act_open(character.header, act)) add_button(panel_dx() + act * tab, panel_dy(), tab, 30, Side::Left);
         const auto& rows = scene->waypoint_levels[std::size_t(waypoint.tab)];
         for (std::size_t row = 0; row < rows.size() && row < 9; ++row)
-            if (character.header.waypoint(character.header.active_difficulty(), rows[row].waypoint)) add(panel_dx() + 17, panel_dy() + kWpHitTop[row], 280, 30, Side::Left);
-        add(panel_dx() + 0x111, panel_at_y(0x183), 0x24, 0x22, Side::Left, -1, "Close");
+            if (character.header.waypoint(character.header.active_difficulty(), rows[row].waypoint)) add_button(panel_dx() + 17, panel_dy() + kWpHitTop[row], 280, 30, Side::Left);
+        add_button(panel_dx() + 0x111, panel_at_y(417) - 31, 32, 32, Side::Left, "Close");
     }
     if (party.open)
-        for (const auto& spot : party.spots(party_rows(), party_own())) add(spot.box[0], spot.box[1], spot.box[2], spot.box[3], Side::Left, -1, std::string(spot.name));
+        for (const auto& spot : party.spots(party_rows(), party_own())) add_button(spot.box[0], spot.box[1], spot.box[2], spot.box[3], Side::Left, std::string(spot.name));
     if (net_game && net_game->trade.state != 0)                     // a trade's buttons, gold and our offer's cells
         for (const auto& box : trade_boxes(*scene, net_game->trade.state)) add(box[0], box[1], box[2] - box[0], box[3] - box[1], Side::Left);
-    if (belt_up.shown) {                                            // the belt's boxes
-        const auto& belt = scene->layouts().belts[std::size_t(belt_index(*scene, character.items))];
-        for (int box = 0; box < belt.boxes; ++box) {
-            const auto& edges = belt.box[std::size_t(box)];
-            const auto there = std::ranges::find_if(character.items, [&](const auto& item) { return item.location == places::kBelt && item.column == box; });
-            add(edges[0], edges[2], edges[1] - edges[0], edges[3] - edges[2], Side::Bag, there == character.items.end() ? -1 : there->id);
-        }
-    }
+    if (belt_up.shown) add_belt(4);
+    else if (inv_open && store.npc < 0 && !coop_hud_hidden()) add_belt(1);
     if (npc_menu.npc >= 0 && store.npc < 0) {                       // the lines you can choose
         int base = npc_menu.y;
         for (const auto& line : npc_menu.lines) {
             base += line.height;
-            if (!line.header) add(npc_menu.x, base - 4 - line.height / 2, npc_menu.box_width, line.height, Side::Left);
+            if (!line.header && !npc_menu.list) add(npc_menu.x, base - 4 - line.height / 2, npc_menu.box_width, line.height, Side::Left);
         }
     }
     if (store.npc >= 0) {
@@ -316,12 +341,12 @@ auto ClientSession::pad_boxes() const -> std::vector<pad::SnapBox> {
                 add(rect[0], rect[1], rect[2], rect[3], Side::Left);
             }
             for (int tab = 0; tab < 4; ++tab)
-                if (!store.tabs[std::size_t(tab)].empty()) add(store_x + tab * 80, panel_dy(), 80, 30, Side::Left, -1, "Show this shelf");
+                if (!store.tabs[std::size_t(tab)].empty()) add_button(store_x + tab * 80, panel_dy(), 79, 30, Side::Left, "Show this shelf");
             const auto frames = store_button_frames(store);
             for (int button = 0; button < 4; ++button) {
                 const int frame = frames[std::size_t(button)];
                 if (frame == 0) continue;                           // an empty slot
-                add(store_x - 1 + kStoreButtonX[std::size_t(button)], panel_at_y(416) - 31, 32, 32, Side::Left, -1,
+                add_button(store_x - 1 + kStoreButtonX[std::size_t(button)], panel_at_y(416) - 31, 32, 32, Side::Left,
                     frame == 2 ? "Buy" : frame == 4 ? "Sell" : frame == 6 ? "Repair" : frame == 18 ? "Repair all" : "Close");
             }
         }
@@ -385,7 +410,12 @@ auto ClientSession::pad_buttons(pad::Actions& actions, Mouse& mouse) -> void {
             actions.rclick_press = false;
         }
     }
+    if (npc_menu.npc >= 0) pad_answer(actions, mouse);
+    drive_pad_belting(actions, mouse);
     const int screen_kind = pad_screen();
+    // Something is always lit: where the last choice went, the nearest one.
+    if (pad_playing && !controls.open && !game_menu.open && !help.open && !gold_box && skillbar.picking != 3)
+        if (const auto all = pad_boxes(); !all.empty() && pad::box_at(all, mouse.x, mouse.y) < 0) pad_goes(mouse, all[std::size_t(pad::box_nearest(all, mouse.x, mouse.y))]);
     if (std::exchange(pad_items.screen, screen_kind) != screen_kind) pad_items.side_at = {};
     if (screen_kind == kPadNone) return;
     drive_pad_leaving(mouse);
@@ -406,6 +436,79 @@ auto ClientSession::pad_buttons(pad::Actions& actions, Mouse& mouse) -> void {
         else if (item) pad_say(item->location == places::kEquipped ? "You are wearing this" : "Nothing worn to compare it with");
     }
     pad_items.place[std::size_t(screen_kind)] = { mouse.x, mouse.y };
+}
+
+// An NPC's menu: each line has a button by its place in the list, and Back is the last one, which closes it. The hire
+// list steps a row at a time, and Attack / Use is Enter there.
+auto ClientSession::pad_answer(pad::Actions& actions, Mouse& mouse) -> void {
+    actions.tab_step = 0;
+    if (npc_menu.list) {
+        if (actions.snap_y != 0) {
+            auto moved = npc_menu.list_scroll();
+            const auto lines = npc_menu.list_lines();
+            d2d::rules::list_step(moved, d2d::rules::list_rows_whole(npc_menu.list->box, lines, moved.first), int(lines.size()), actions.snap_y > 0);
+            npc_menu.set_list_scroll(moved);
+        }
+        if (actions.click_press) actions.keys.push_back(pad::Key::Return);
+        actions.click_press = pad_a_edge = false;
+        return;
+    }
+    if (actions.choice < 0) return;
+    int base = npc_menu.y, place = 0;
+    for (std::size_t index = 0; index + 1 < npc_menu.lines.size(); ++index) {
+        const auto& line = npc_menu.lines[index];
+        base += line.height;
+        if (line.header || place++ != actions.choice) continue;
+        mouse.x = npc_menu.x + npc_menu.box_width / 2;
+        mouse.y = base - 4;
+        actions.keys.clear();
+        actions.click_press = actions.click_release = true;
+        return;
+    }
+}
+
+// A potion goes over the belt: left and right pick the place, the confirm button or RT puts it there and what was in it
+// goes to the bag, Back puts it where it was.
+auto ClientSession::pad_belt_from(const d2d::d2s::Item& item, const Mouse& mouse) -> void {
+    if (held || pad_items.chore.item >= 0) return;
+    send(cmd::ToCursor{ item.id });
+    pad_items.belting = { .item = item.id, .column = item.column, .row = item.row, .from_x = mouse.x, .from_y = mouse.y, .until = now_ms + kChoreMs };
+}
+
+auto ClientSession::drive_pad_belting(pad::Actions& actions, Mouse& mouse) -> void {
+    auto& belting = pad_items.belting;
+    if (belting.item < 0) return;
+    const auto done = [&] {
+        mouse.x = belting.from_x;
+        mouse.y = belting.from_y;
+        belting = {};
+    };
+    const bool in_hand = held && held->id == belting.item;
+    if (belting.lifted ? !in_hand || !inv_open : !in_hand && now_ms > belting.until) { done(); return; }
+    const bool puts = actions.click_press || actions.right_trigger_press;
+    const bool leaves = std::ranges::contains(actions.keys, pad::Key::Escape) || actions.rclick_press;
+    actions.click_press = actions.rclick_press = actions.drop_press = actions.side_down = actions.side_jump = actions.compare_press = false;
+    pad_items.side_edge = pad_items.side_down = pad_a_edge = pad_south_edge = pad_rt_edge = false;
+    actions.tab_step = 0;
+    std::erase(actions.keys, pad::Key::Escape);
+    if (!in_hand) return;
+    const auto boxes = pad_boxes();
+    if (!std::exchange(belting.lifted, true)) {                      // where it would go by itself, else the first place
+        auto trial = character.items;
+        trial.push_back(*held);
+        int place = 0;
+        if (d2d::rules::auto_belt(scene->rules, trial, belting.item, int(boxes.size())))
+            if (const auto* there = by_id(trial, belting.item)) place = std::clamp(there->column, 0, int(boxes.size()) - 1);
+        if (!boxes.empty()) pad_goes(mouse, boxes[std::size_t(place)]);
+        return;
+    }
+    if (!puts && !leaves) return;
+    const int under = pad::box_at(boxes, mouse.x, mouse.y);
+    if (puts && under < 0) return;
+    if (puts) send(cmd::ToBelt{ under });
+    else send(cmd::ToGrid{ panels::kInventory, belting.column, belting.row });
+    pad_items.chore = { .item = belting.item, .next = std::nullopt, .stow = true, .until = now_ms + kChoreMs };
+    done();
 }
 
 // The item on a box: the player's, the mercenary's or the shop's.
@@ -518,7 +621,7 @@ auto ClientSession::drive_pad_side(const pad::SnapBox* box, const Mouse& mouse, 
     const bool shop = store.npc >= 0;
     const int stock = shop && !held ? store_item_at(*scene, store, mouse.x, mouse.y, touch_store_panel_x()) : -1;
     std::string press, hold;
-    if (identify_with >= 0 || use_item.open() || gold_box || button == pad::Bindings::kNone) {}
+    if (identify_with >= 0 || use_item.open() || gold_box || pad_items.belting.item >= 0 || button == pad::Bindings::kNone) {}
     else if (stock >= 0) {
         press = "Buy";
         const auto base = scene->rules.item_base.find(item->code);
@@ -587,7 +690,7 @@ auto ClientSession::drive_pad_repair(const d2d::d2s::Item* item, float seconds) 
     };
     if (step == hold_confirm::Step::Click) {
         if (worn_down) ask("Repair " + d2d::game::item_label(*scene, *item, character.header.active_difficulty()).text, d2d::rules::repair_cost(scene->rules, *item, store.npc_id, store.header, store.reduced), item->id);
-        else pad_say(own ? "This needs no repair" : "Point at one of your items to repair it, or hold for all");
+        else pad_say(own ? "This needs no repair" : "Go to one of your items to repair it, or hold for all");
     } else if (step == hold_confirm::Step::Act) {
         if (const int cost = d2d::rules::repair_all_cost(scene->rules, store, character.items); cost > 0) ask("Repair everything", cost, -1);
         else pad_say("Nothing needs repair");
@@ -661,7 +764,7 @@ auto ClientSession::drive_pad_hold(Mouse& mouse, float seconds) -> void {
     int stat = -1;
     if (char_open && box && character.stats.get(d2d::d2s::kStatPts) > 1 && !held && !gold_box)
         for (int button = 0; button < 4; ++button)
-            if (box->x == panel_dx() + kStatButtons[button].x && box->y == panel_dy() + kStatButtons[button].y - 22) stat = button;
+            if (box->x == stat_button_box(kStatButtons[button])[0] && box->y == stat_button_box(kStatButtons[button])[1]) stat = button;
     const bool shelf = shop && held && box && box->side == pad::SnapSide::Left && !store.gamble && d2d::rules::sellable(scene->rules, *held);
     const bool sells_marked = shop && !held && !pad_items.marked.empty() && box && box->side == pad::SnapSide::Bag;
     int context = int(pad_hold_button(query, pad_south_down, pad_rt_down));
@@ -688,11 +791,12 @@ auto ClientSession::drive_pad_hold(Mouse& mouse, float seconds) -> void {
         const auto* shown = box ? pad_item(*box, mouse) : nullptr;
         if (shown && !held && shown->location != places::kEquipped && !worn_beside(scene->rules, character.items, *shown).empty())
             pad_items.bar.push_back(pad::glyph(pad::Button::North) + (pad_items.compare == 0 ? " Compare" : " Compare next"));
-        if (!gold_box && !pad_items.ask && (inv_open || shop)) pad_items.bar.push_back(pad::glyph(pad::Button::LeftTrigger) + " Other side");
+        if (!gold_box && !pad_items.ask && pad_items.belting.item < 0 && (inv_open || shop)) pad_items.bar.push_back(pad::glyph(pad::Button::LeftTrigger) + " Other side");
     }
 
     if (step == hold_confirm::Step::Click) {
         if (stat >= 0) send(cmd::StatPoint{ kStatButtons[stat].stat, 1 });
+        else if (kind == PadHoldKind::FillOne && item) pad_belt_from(*item, mouse);
         else if (!shelf) {
             const auto click = item_cursor_command(*scene, character.items, held, std::max(character.character_class, 0),
                                                    { inv_open, stash_open, cube_open, belt_open, character.expansion }, mouse.x, mouse.y);
@@ -762,6 +866,12 @@ auto ClientSession::pad_fill_bar(const pad::SnapBox* box, const d2d::d2s::Item* 
         bar.push_back(identify_prompt(pad_config.bindings, item && item->id != identify_with && !item->identified));
         return;
     }
+    if (pad_items.belting.item >= 0) {
+        bar.push_back(pad::glyph(pad::Button::DpadLeft) + pad::glyph(pad::Button::DpadRight) + " Slot");
+        bar.push_back(confirm + (box && box->item >= 0 ? "Swap" : "Put here"));
+        bar.push_back(label(pad::Action::Back) + " Back to bag");
+        return;
+    }
     if (!box) return;
     if (!box->name.empty()) {
         bar.push_back(confirm + box->name);
@@ -787,7 +897,8 @@ auto ClientSession::pad_fill_bar(const pad::SnapBox* box, const d2d::d2s::Item* 
     else if (pad_hold_kind(query) == PadHoldKind::Sell) bar.push_back(pad::hold_glyph(pad::Button::South) + " Sell");
     else if (pad_hold_kind(query) == PadHoldKind::Fill) {
         bar.push_back(pad::hold_glyph(pad::Button::South) + " Fill belt");
-        bar.push_back(pad::hold_glyph(pad::Button::RightTrigger) + " Belt this one");
+        bar.push_back(pad::glyph(pad::Button::RightTrigger) + " Pick slot");
+        bar.push_back(pad::hold_glyph(pad::Button::RightTrigger) + " Belt");
     }
     else if (choice.slot >= 0) bar.push_back(pad::hold_glyph(pad::Button::South) + " Equip");
     if (item)
@@ -801,14 +912,15 @@ auto ClientSession::pad_bar_text() const -> std::string {
     return text;
 }
 
-// An NPC's menu has its buttons on its lines: Primary's by the lit one, Back's by the last, which closes it.
+// An NPC's menu has its buttons on its lines (pad_answer).
 // The other screens have them along the foot.
 auto ClientSession::draw_pad_menus(std::vector<std::uint8_t>& framebuffer) const -> void {
     if (!scene || controls.open || help.open || gold_box || skillbar.picking) return;
     const std::string choose = pad::glyph(pad_config.bindings, pad::Action::Primary), back = pad::glyph(pad_config.bindings, pad::Action::Back);
     if (npc_menu.npc >= 0) {
         const int last = int(npc_menu.lines.size()) - 1;
-        int base = npc_menu.y;
+        const auto answers = pad::choice_buttons(pad_config.bindings);
+        int base = npc_menu.y, place = 0;
         for (int index = 0; index <= last; ++index) {
             const auto& line = npc_menu.lines[std::size_t(index)];
             base += line.height;
@@ -817,9 +929,15 @@ auto ClientSession::draw_pad_menus(std::vector<std::uint8_t>& framebuffer) const
                 darken_box(framebuffer, left - 2, top - 1, prompt_width(*scene, button, 0) + 4, prompt_height(0) + 2, 1);
                 draw_prompt(framebuffer, *scene, left, top, button, kPromptGold, {}, 0);
             };
-            if (index == npc_menu.selected && !line.header) beside(choose, npc_menu.x - prompt_width(*scene, choose, 0) - 4);
-            if (index == last && !line.header && line.action == NpcMenuState::kClose) beside(back, npc_menu.x + npc_menu.box_width + 4);
+            if (line.header || npc_menu.list) continue;
+            // Its own button before it, always the same for its place; the confirm button after the lit one.
+            const bool closes = index == last && line.action == NpcMenuState::kClose;
+            const std::string own = closes ? back : place < int(answers.size()) ? pad::glyph(answers[std::size_t(place)]) : std::string{};
+            if (!closes) ++place;
+            if (!own.empty()) beside(own, npc_menu.x - prompt_width(*scene, own, 0) - 4);
+            if (index == npc_menu.selected) beside(choose, npc_menu.x + npc_menu.box_width + 4);
         }
+        if (npc_menu.list) draw_prompt_plate(framebuffer, *scene, npc_menu.x + npc_menu.box_width / 2, npc_menu.y + npc_menu.box_height + 6, choose + " Hire        " + back + " Close");
         return;
     }
     std::string words;
@@ -900,7 +1018,11 @@ auto ClientSession::draw_pad_items(std::vector<std::uint8_t>& framebuffer, const
             draw_prompt(framebuffer, *scene, box.x + 3, box.y + box.height - prompt_height(size) - 1, "Sell", kPromptRed, {}, size);
         }
     const int under = pad::box_at(boxes, mouse.x, mouse.y);
-    if (under >= 0) draw_frame(framebuffer, boxes[std::size_t(under)].x, boxes[std::size_t(under)].y, boxes[std::size_t(under)].width, boxes[std::size_t(under)].height, kPromptFrame);
+    if (under >= 0) {                                               // a button lights with the frame round it; an item's frame is inside its box
+        const auto& box = boxes[std::size_t(under)];
+        if (box.button) draw_menu_light(framebuffer, { box.x, box.y, box.width, box.height });
+        else draw_frame(framebuffer, box.x, box.y, box.width, box.height, kPromptFrame);
+    }
     if (pad_screen() == kPadNone && !gold_box) return;              // draw() showed any description itself
     draw_pad_tips(framebuffer, mouse.x, tip, under >= 0 && !held ? pad_item(boxes[std::size_t(under)], mouse) : nullptr);
     // Its foot: on the panels' lower border; at 640x480, which has none, under their buttons and gold.

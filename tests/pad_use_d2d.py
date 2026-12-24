@@ -21,7 +21,8 @@ portal_ux = "--portal-ux" in sys.argv[2:]
 controller_ux = "--controller-ux" in sys.argv[2:]
 touch_ux = "--touch-ux" in sys.argv[2:]
 corpse_ux = "--corpse-ux" in sys.argv[2:]
-skill_buttons = "--skill-buttons" in sys.argv[2:] or controller_ux or portal_ux
+menus_ux = "--menus-ux" in sys.argv[2:]
+skill_buttons = "--skill-buttons" in sys.argv[2:] or controller_ux or portal_ux or menus_ux
 data = os.environ.get("D2_MPQ_DIR") or os.path.expanduser("~/Workspace/private/diablo2")
 if not os.path.exists(os.path.join(data, "d2data.mpq")):
     print(f"SKIP: {data}/d2data.mpq not found")
@@ -35,7 +36,7 @@ home = tempfile.mkdtemp(prefix="d2d_pad_use_")
 user, env = devctl_client.isolated(home)   # the user dir d2d uses, on every OS
 saves = os.path.join(user, "save")
 os.makedirs(saves)
-for index, name in enumerate(["Alpha"]):   # expansion softcore, newest first: Alpha
+for index, name in enumerate(["Alpha", "Bravo", "Charlie"] if menus_ux else ["Alpha"]):   # expansion softcore, newest first: Alpha
     b = bytearray(0x2FD)
     struct.pack_into("<III", b, 0, 0xAA55AA55, 96, len(b))
     devctl_client.tag_sections(b)
@@ -62,7 +63,7 @@ if portal_ux:
         f.write("main 220\ns0 0\n")
 
 sock_path = os.path.join(tempfile.gettempdir(), f"d2d_pad_use_{os.getpid()}.sock")
-proc = subprocess.Popen([d2d, "--headless", *([] if portal_ux or seed_ux or keyboard_ux else ["--no-save"]), "--seed", "3", "--data", data, "--devctl", sock_path, "--start-screen", "charselect"],
+proc = subprocess.Popen([d2d, "--headless", *([] if portal_ux or seed_ux or keyboard_ux or menus_ux else ["--no-save"]), "--seed", "3", "--data", data, "--devctl", sock_path, "--start-screen", "charselect"],
                         env=env)
 atexit.register(lambda: proc.poll() is None and proc.kill())
 
@@ -105,7 +106,8 @@ for _ in range(400):
     time.sleep(0.1)
 frames(1)
 cmd("pad 0 plug"); frames(5)
-cmd("key Return"); frames(40)
+if not menus_ux:
+    cmd("key Return"); frames(40)
 
 def press(button):
     cmd(f"pad 0 {button} down"); frames(3)
@@ -173,6 +175,83 @@ def screenshot(name):
     if directory:
         os.makedirs(directory, exist_ok=True)
         cmd(f"screenshot {os.path.join(directory, name)}")
+
+if menus_ux:
+    def push(axis, value):
+        cmd(f"pad 0 axis {axis} {value}"); frames(3)
+        cmd(f"pad 0 axis {axis} 0"); frames(3)
+    def lit():
+        """The box the pad is on (`snaps`): left, top, width, height, side, item."""
+        return next((tuple(int(part) for part in line[1:].split()[:6]) for line in cmd("snaps").splitlines() if line.startswith("*")), None)
+    def items(code):
+        """Where each item of a code is: location, then its cell or belt place."""
+        rows = [dict(word.split("=", 1) for word in line.strip("[]").split()[1:] if "=" in word)
+                for line in cmd("items").splitlines() if line.startswith(f"[{code} ")]
+        return sorted((row["loc"], row["at"]) for row in rows)
+
+    # Character select: the d-pad only ever picks a character, and Y deletes the one picked, after its question.
+    press("dpright"); press("dpdown"); press("dpdown"); press("dpup"); press("dpleft"); press("dpright")   # Bravo, whatever is under it
+    press("y"); press("b")
+    assert os.path.exists(os.path.join(saves, "Bravo.d2s")), "No deleted a character"
+    press("y"); press("dpright"); press("a"); frames(10)
+    assert sorted(name for name in os.listdir(saves) if name.endswith(".d2s")) == ["Alpha.d2s", "Charlie.d2s"], os.listdir(saves)
+    press("x"); frames(10)
+    assert state()["screen"] == "charcreate", "X makes a new character"
+    press("b"); frames(10)
+    press("dpleft"); press("dpup"); press("a")
+    until("A plays the picked character", lambda: state().get("pad_field") == "1")
+
+    # An NPC's lines have a button by their place; the stick that walked up to her picks nothing till it's let go.
+    cmd("debug goto 1"); frames(20)
+    akara = next(line.split("\t") for line in cmd("npcs").splitlines() if line.startswith("Akara\t"))
+    def talk():
+        cmd(f"debug warp {float(akara[5]) + 1} {akara[6]}"); frames(8)
+        cmd(f"cmd interact {akara[4]}")
+        for _ in range(20):
+            frames(10)
+            if state()["speech"] != "0":
+                press("b")
+            elif state()["menu"] != "0":
+                return
+            else:
+                cmd(f"cmd interact {akara[4]}")
+        raise AssertionError("no menu: " + cmd("state"))
+    talk()
+    first = lit()
+    push("lefty", 1)
+    assert lit()[1] > first[1], (first, lit())
+    push("lefty", -1); press("dpdown")
+    assert lit()[1] > first[1], (first, lit())
+    press("y"); until("Y is the second line, trade", lambda: state()["store"] != "-1")
+    press("b"); until("B leaves the store", lambda: state()["store"] == "-1")
+    talk(); press("b")
+    assert state()["menu"] == "0", "B is Cancel"
+
+    # A tap of RT on a bag potion picks its place in the belt; what was there goes to the bag, and B leaves all as it was.
+    for code in ("hp1", "hp1", "hp1", "hp1", "mp1"):
+        cmd("debug give " + code); frames(10)
+        for line in cmd("ground").splitlines():
+            if "#" in line:
+                cmd("cmd pickup " + line.split("#")[1].split("\t")[0]); frames(15)
+    until("four in the belt, one in the bag", lambda: [place[0] for place in items("hp1")] == ["2"] * 4 and [place[0] for place in items("mp1")] == ["0"])
+    bag = items("mp1")
+    press("start"); frames(5)
+    until("the inventory", lambda: state()["inventory"] == "1" or press("rightshoulder"))
+    boxes = [line.lstrip("*").split() for line in cmd("snaps").splitlines() if line.split()[0].lstrip("*").isdigit()]
+    potion = next(box for box in boxes if box[4] == "1" and int(box[5]) >= 0 and int(box[1]) < 540)
+    for _ in range(30):
+        if lit()[:2] == (int(potion[0]), int(potion[1])):
+            break
+        here = lit()
+        press("dpright" if here[0] < int(potion[0]) else "dpleft" if here[0] > int(potion[0]) else "dpdown" if here[1] < int(potion[1]) else "dpup")
+    press("righttrigger"); frames(15)
+    assert state()["held"].startswith("mp1") and lit()[5] >= 0, cmd("state")
+    press("b"); until("B puts it back", lambda: state()["held"] == "-" and items("mp1") == bag)
+    press("righttrigger"); frames(15); press("dpright"); press("righttrigger")
+    until("RT swaps the second place", lambda: items("mp1") == [("2", "1,0")] and state()["held"] == "-")
+    until("the health potion went to the bag", lambda: [place[0] for place in items("hp1")] == ["0", "2", "2", "2"])
+    print("ok: character select's, an NPC's and the belt's pad buttons")
+    sys.exit(0)
 
 if keyboard_ux:
     for skill in (36, 39):
