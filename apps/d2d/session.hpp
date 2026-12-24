@@ -10,6 +10,7 @@
 #include "input/gamepad_map.hpp"
 #include "input/hold_confirm.hpp"
 #include "input/loot_chooser.hpp"
+#include "input/pad_hints.hpp"
 #include "input/pad_hold.hpp"
 #include "input/pad_items.hpp"
 #include "input/pad_snap.hpp"
@@ -708,6 +709,8 @@ struct ClientSession {
     [[nodiscard]] int pad_panel() const;
     // A panel of the shoulders' row with nothing in hand: another button may leave it.
     [[nodiscard]] bool pad_leaves_panel() const { return pad_panel() >= 0 && !game_menu.open && !held && identify_with < 0 && !use_item.open() && !gold_box; }
+    void draw_pad_hint(std::vector<std::uint8_t>& framebuffer);         // the screen's first-use hint, once
+    pad::HintTimer pad_hint;
     void draw_pad_tabs(std::vector<std::uint8_t>& framebuffer) const;   // the shoulders' row over an open panel
     void pad_tab(int step);
     void pad_open_picker();

@@ -91,6 +91,7 @@ stick, let go to cast. A tap casts at once at the target it finds itself.
 | Second skill set | Hold, or Press to switch: LT changes the set and it stays. Weapons then swap by the Swap Weapons button only | `pad_second_set` 0–1 |
 | Ground spells | Hold to place, or Hold to repeat, as the other skills do | `pad_ground_spells` 0–1 |
 | Aim assist | Standard, Strong (takes foes further off the stick's line, and a placed spell jumps to one from further) or Light (only those near the line; a placed spell stays where it's put) | `pad_aim_assist` 0–2 |
+| First-use hints | On: a line at the top the first time a screen opens, once each (`pad_hints_seen`). Off, or Show again | `pad_hints` 0–2 |
 | Rumble | Off, or On: a hit that takes a twentieth of your life or more shakes the pad | `pad_rumble` 0–1 |
 
 A character's buttons are set up the first time a pad plays it: the

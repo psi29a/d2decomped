@@ -212,6 +212,8 @@ struct Config {
     int   ground_spells = 0;          // a ground spell's button held: 0 places it, 1 repeats it as other skills
     int   aim_assist = 0;             // 0 standard, 1 strong, 2 light
     int   rumble = 0;                 // 1: a hit taken shakes the pad
+    int   hints = 0;                  // first-use hints: 0 on, 1 off, 2 all of them again (then 0)
+    int   hints_seen = 0;             // the ones shown, a bit each (pad_hints.hpp)
     Bindings bindings;
     bool operator==(const Config&) const = default;
 };
@@ -232,6 +234,7 @@ inline constexpr Choice kChoices[] = {
     { "pad_second_set", "Second skill set", &Config::second_set, { "Hold", "Press to switch" } },
     { "pad_ground_spells", "Ground spells", &Config::ground_spells, { "Hold to place", "Hold to repeat" } },
     { "pad_aim_assist", "Aim assist", &Config::aim_assist, { "Standard", "Strong", "Light" } },
+    { "pad_hints", "First-use hints", &Config::hints, { "On", "Off", "Show again" } },
     { "pad_rumble", "Rumble", &Config::rumble, { "Off", "On" } },
 };
 
@@ -251,6 +254,7 @@ inline constexpr Choice kChoices[] = {
         { "pad_swap_sticks", config.swap_sticks ? "1" : "0" },
         { "pad_swap_confirm", config.swap_confirm ? "1" : "0" },
         { "pad_skill_buttons", "1" } };   // the bindings below are this layout's
+    out.emplace_back("pad_hints_seen", std::to_string(config.hints_seen));
     for (const auto& choice : kChoices) out.emplace_back(choice.key, std::to_string(config.*choice.field));
     for (std::size_t action = 0; action < std::size_t(Action::Count); ++action)
         out.emplace_back("pad_" + std::string(kActionNames[action]), button_list(config.bindings.buttons[action]));
@@ -272,6 +276,7 @@ template <class Lookup>
     number("pad_cursor_speed", 50, 3000, [&](int value) { config.cursor_speed = float(value); });
     number("pad_swap_sticks", 0, 1, [&](int value) { config.swap_sticks = value != 0; });
     number("pad_swap_confirm", 0, 1, [&](int value) { config.swap_confirm = value != 0; });
+    number("pad_hints_seen", 0, 0xffff, [&](int value) { config.hints_seen = value; });
     for (const auto& choice : kChoices) number(std::string(choice.key).c_str(), 0, choice.count() - 1, [&](int value) { config.*choice.field = value; });
     // A cfg without pad_skill_buttons = 1 saved the old layout's bindings,
     // whose face buttons were Attack / Use and the panels: start from the

@@ -8,6 +8,7 @@
 #include "input/gamepad_map.hpp"
 #include "input/hold_confirm.hpp"
 #include "input/pad_glyph.hpp"
+#include "input/pad_hints.hpp"
 #include "input/pad_hold.hpp"
 #include "input/pad_items.hpp"
 #include "input/pad_snap.hpp"
@@ -37,8 +38,10 @@
 #include <item_price.hpp>
 #include <item_text.hpp>
 #include <level_ids.hpp>
+#include <log.hpp>
 #include <merc.hpp>
 #include <rules.hpp>
+#include <userdir.hpp>
 #include <wear.hpp>
 
 #include <algorithm>
@@ -824,6 +827,26 @@ auto ClientSession::draw_pad_menus(std::vector<std::uint8_t>& framebuffer) const
     else if (tree_open) words = choose + " Learn    " + back + " Close";
     else if (quest_log.open || party.open) words = choose + " Select    " + back + " Close";
     if (!words.empty()) draw_prompt_plate(framebuffer, *scene, ui_width() / 2, ui_height() - (ui_height() >= 600 ? 0x4a : 0x26) - prompt_height() - 6, words);
+}
+
+auto ClientSession::draw_pad_hint(std::vector<std::uint8_t>& framebuffer) -> void {
+    const auto screen = [&] {
+        if (!scene || !pad_playing || pad_config.hints != 0 || view.dead || pad_items.ask || controls.open || help.open || game_menu.open || chat_typing) return pad::Hint::None;
+        if (skillbar.picking == 3) return pad::Hint::Skills;
+        if (pad_field()) return pad::Hint::Field;
+        switch (pad_screen()) {
+            case kPadStore: return pad_repairs() && !pad::seen(pad_config.hints_seen, pad::Hint::RepairShop) ? pad::Hint::RepairShop : pad::Hint::Shop;
+            case kPadStash: return pad::Hint::Stash;
+            case kPadBag:   return pad::Hint::Bag;
+            default:        return pad::Hint::None;
+        }
+    }();
+    if (const auto done = pad_hint.step(screen, pad_config.hints_seen, now_ms); done != pad::Hint::None) {
+        pad_config.hints_seen = pad::see(pad_config.hints_seen, done);
+        if (!cfg_file.empty() && !d2d::userdir::save_cfg(cfg_file, { { "pad_hints_seen", std::to_string(pad_config.hints_seen) } })) d2d::log::warn("d2d.cfg: pad_hints_seen not saved");
+    }
+    if (pad_hint.showing != pad::Hint::None)
+        draw_prompt_plate(framebuffer, *scene, ui_width() / 2, pad_hint.showing == pad::Hint::Skills ? 8 : 40, pad::hint_text(pad_config.bindings, pad_hint.showing), kPromptFrame);
 }
 
 // The shoulders' row, on the shops' own stone tabs: the open screen's lit, larger and lower than the rest.
