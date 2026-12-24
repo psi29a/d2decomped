@@ -274,7 +274,13 @@ necromancer's head, 16 none; the token table and the per-item writer are in
   `tests/game/test_save_look.cpp`); and with the weapon class xbw
   (`FUN_0064f380`) `FUN_0063d930` puts RH's item on LH too, so a crossbow
   is on both (its bow branch asks for an Items row `lit `, which 1.14d
-  lacks);
+  lacks). `FUN_0063d930` passes mode -1, so `FUN_0064f380` takes the
+  unit's own (`FUN_00621190`), and `FUN_0064f060` answers the class's
+  `hth` in DT (0) and DD (0x11): a dying or dead player's save has the
+  crossbow on RH alone. d2d asks `rules::unit_weapon_class` with the
+  player's class and `Fight::pmode` (`World::save_header`: a joined
+  player's save sent back, a local co-op ghost's, a save on exit), checked
+  by `tools/emu/save_look.py`;
 - body armour: TR LG RA LA S1 S2 = 1 (lit) + its Torso, Legs, rArm, lArm,
   rSPad, lSPad tier (0..2);
 - nothing worn: the sprite uses lit for TR LG RA LA S1 S2. The save
