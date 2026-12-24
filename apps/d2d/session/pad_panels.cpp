@@ -12,6 +12,7 @@
 #include "input/pad_items.hpp"
 #include "input/pad_snap.hpp"
 #include "input/pad_text.hpp"
+#include "input/spinner_step.hpp"
 #include "internal.hpp"
 #include "items/cursor.hpp"
 #include "items/equip_choice.hpp"
@@ -325,6 +326,7 @@ auto ClientSession::pad_boxes() const -> std::vector<pad::SnapBox> {
 
 // One d-pad step of the cursor: the skill tree keeps to its columns.
 auto ClientSession::pad_snap(Mouse& mouse, int step_x, int step_y) -> void {
+    if (gold_box && step_x == 0) return;                             // pad_buttons' amount
     const auto boxes = pad_boxes();
     int pick = -1;
     if (tree_open) {
@@ -345,6 +347,16 @@ auto ClientSession::pad_goes(Mouse& mouse, const pad::SnapBox& box) -> void {
 // The panels' own buttons, before the click and Back go on: the bar's
 // question, LT to the other side, Y Compare. What it takes it clears.
 auto ClientSession::pad_buttons(pad::Actions& actions, Mouse& mouse) -> void {
+    if (gold_box && !game_menu.open) {                               // up and down change the amount, the shoulders take none or all
+        const std::int64_t most = std::max<std::int64_t>(character.stats.get(gold_box->mode == 4 ? d2d::d2s::kGoldBank : d2d::d2s::kGold), 0);
+        const std::int64_t amount = gold_box->amount.empty() ? 0 : std::stoll(gold_box->amount);
+        if (actions.tab_step != 0) gold_box->amount = std::to_string(actions.tab_step > 0 ? most : 0);
+        else if (actions.snap_y != 0) {
+            gold_box->pad_repeats = actions.snap_held ? gold_box->pad_repeats + 1 : 0;
+            gold_box->amount = std::to_string(std::clamp<std::int64_t>(amount - actions.snap_y * pad_gold_step(gold_box->pad_repeats), 0, most));
+        }
+        actions.tab_step = 0;
+    }
     if (std::abs(actions.cursor_dx) >= 1.f || std::abs(actions.cursor_dy) >= 1.f) pad_items.snapped = false;
     pad_items.side_edge = actions.trade_press || actions.drop_press;
     pad_items.side_down = actions.side_down;
@@ -695,6 +707,13 @@ auto ClientSession::pad_fill_bar(const pad::SnapBox* box, const d2d::d2s::Item* 
         bar.push_back(label(pad::Action::Back) + " No");
         return;
     }
+    if (gold_box) {
+        bar.push_back(pad::glyph(pad::Button::DpadUp) + pad::glyph(pad::Button::DpadDown) + " Amount");
+        bar.push_back(label(pad::Action::TabNext) + " All");
+        bar.push_back(confirm + (box ? box->name : "OK"));
+        bar.push_back(label(pad::Action::Back) + " Cancel");
+        return;
+    }
     if (identify_with >= 0) {
         bar.push_back(identify_prompt(pad_config.bindings, item && item->id != identify_with && !item->identified));
         return;
@@ -768,6 +787,39 @@ auto ClientSession::draw_pad_menus(std::vector<std::uint8_t>& framebuffer) const
     else if (tree_open) words = choose + " Learn    " + back + " Close";
     else if (quest_log.open || party.open) words = choose + " Select    " + back + " Close";
     if (!words.empty()) draw_prompt_plate(framebuffer, *scene, ui_width() / 2, ui_height() - (ui_height() >= 600 ? 0x4a : 0x26) - prompt_height() - 6, words);
+}
+
+// The shoulders' row, on the shops' own stone tabs: the open screen's lit, larger and lower than the rest.
+auto ClientSession::draw_pad_tabs(std::vector<std::uint8_t>& framebuffer) const -> void {
+    const int active = pad_panel();
+    if (!scene || active < 0) return;
+    constexpr int kTabWidth = 79, kTabHeight = 26, kDrop = 4;
+    std::vector<PadTab> tabs;
+    for (const auto& tab : kPadTabs)
+        if (tab.panel != 6 || (character.expansion && view.merc_sheet)) tabs.push_back(tab);
+    const int count = int(tabs.size()), left = (ui_width() - count * kTabWidth) / 2;
+    const auto& pal = scene->act_pal.entries().empty() ? scene->pal : scene->act_pal;
+    const std::string previous = pad::glyph(pad_config.bindings, pad::Action::TabPrev), next = pad::glyph(pad_config.bindings, pad::Action::TabNext);
+    const int size = fitting_size(*scene, previous, left - 6, kTabHeight);
+    const int button_width = prompt_width(*scene, previous, size), button_top = (kTabHeight - prompt_height(size)) / 2;
+    darken_box(framebuffer, left - button_width - 10, 0, count * kTabWidth + 2 * (button_width + 10), kTabHeight + 1, 1);
+    for (int index = 0; index < count; ++index) {
+        const auto& tab = tabs[std::size_t(index)];
+        const bool open = tab.panel == active;
+        const int tab_left = left + index * kTabWidth, foot = kTabHeight + (open ? kDrop : 0);
+        const auto art = std::uint32_t((index % 4) + (open ? 0 : 4));
+        if (art < scene->store_tabs.frames_per_direction()) {
+            const auto& frame = scene->store_tabs.frame(0, art);
+            blit_sprite(framebuffer, frame, pal, tab_left, foot - int(frame.height));
+        }
+        if (!open) darken_box(framebuffer, tab_left, 0, kTabWidth, foot, 2);
+        else draw_frame(framebuffer, tab_left, -4, kTabWidth, foot + 4, kPromptFrame);
+        draw_prompt_within(framebuffer, *scene, { tab_left + 4, open ? 1 : 0, kTabWidth - 8, foot }, tab.name, open ? kPromptFrame : std::array<std::uint8_t, 3>{ 150, 140, 116 });
+    }
+    draw_prompt(framebuffer, *scene, left - button_width - 5, button_top, previous, kPromptGold, {}, size);
+    draw_prompt(framebuffer, *scene, left + count * kTabWidth + 5, button_top, next, kPromptGold, {}, size);
+    if (held || identify_with >= 0 || use_item.open())
+        draw_prompt_plate(framebuffer, *scene, ui_width() / 2, kTabHeight + kDrop + 6, "Finish with the item first to change screens");
 }
 
 // The frame round the box under the cursor, the marks on items to sell, the

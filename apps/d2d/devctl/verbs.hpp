@@ -395,6 +395,7 @@ void register_game_verbs(d2d::devctl::Channel& channel, Window& win, Screen& scr
              + " inventory=" + (session.inv_open ? "1" : "0")
              + " identify=" + std::to_string(session.identify_with)
              + " pad_field=" + (session.pad_field() ? "1" : "0")
+             + " gold_box=" + (session.gold_box ? (session.gold_box->amount.empty() ? "0" : session.gold_box->amount) : "-")
              + " stash=" + (session.stash_open ? "1" : "0")
              + " cube=" + (session.cube_open ? "1" : "0")
              + " store=" + std::to_string(session.store.npc >= 0 ? session.store.vendor : -1) + " store_tab=" + std::to_string(session.store.tab)

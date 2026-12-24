@@ -128,7 +128,7 @@ void ClientSession::draw_loot(std::vector<std::uint8_t>& framebuffer) {
     const auto& radial = loot_chooser.radial;
     const auto count = radial.page_size();
     const auto centred = [&](const std::string& words, int top) { draw_prompt_within(framebuffer, *scene, { center_x - 96, top, 192, 22 }, words); };
-    centred(pad::glyph(pad_config.swap_sticks ? pad::Button::LeftStick : pad::Button::RightStick) + " Flick to pick up", center_y - 22);
+    centred(pad::tilt_glyph(pad_config.swap_sticks ? pad::Button::LeftStick : pad::Button::RightStick) + " Flick to pick up", center_y - 22);
     centred(loot_close_prompt(), center_y);
     if (radial.page_count() > 1)
         centred(pad::glyph(pad::Button::DpadLeft) + " " + pad::glyph(pad::Button::DpadRight) + " Page " + std::to_string(radial.page() + 1) + "/" + std::to_string(radial.page_count()), center_y + 22);

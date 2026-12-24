@@ -161,6 +161,7 @@ auto ClientSession::update(std::vector<std::uint8_t>& framebuffer, const Mouse& 
                 }
             }
             if (ok || cancel) gold_box.reset();
+            if (mouse.press_this_frame) press_on_ui = true;            // the box's: a held press walks no one
             mouse.press_this_frame = mouse.release_this_frame = mouse.rpress_this_frame = false;
             std::erase_if(keys_this_frame, [](const auto key) { return key != SDLK_ESCAPE; });   // the Enter it closed on hires nothing, opens no chat
         }
@@ -503,7 +504,7 @@ auto ClientSession::update(std::vector<std::uint8_t>& framebuffer, const Mouse& 
             // The mini-panel's buttons (FUN_0047ec50) and the HUD's button for it.
             const bool left_open = mini_left();
             int action = -1;
-            hud_click = !coop_hud_hidden() && mini.input(*scene, audio, mouse, left_open, mini_right(), action, npc_menu.npc >= 0 || speech.npc >= 0);
+            hud_click = mini_shown() && mini.input(*scene, audio, mouse, left_open, mini_right(), action, npc_menu.npc >= 0 || speech.npc >= 0);
             if (action == MiniPanel::kCharacter) toggle_character();
             if (action == MiniPanel::kInventory) toggle_inventory();
             if (action == MiniPanel::kSkills) toggle_skill_tree();
@@ -846,6 +847,7 @@ auto ClientSession::update(std::vector<std::uint8_t>& framebuffer, const Mouse& 
             if (gold_box_starts_full(gold_box->mode)) gold_box->amount = std::to_string(std::max<std::int64_t>(character.stats.get(d2d::d2s::kGold), 0));
             audio.play_sfx(*scene, d2d::rules::sound_ids::kCursorButtonClick, 1.f, 0);
             mouse.press_this_frame = false;
+            press_on_ui = true;                                        // held on, it walks no one behind the box
         }
         // An open NPC menu takes every click: an entry runs its action,
         // anything else closes it.

@@ -260,7 +260,8 @@ struct SkillBar {
     std::array<int, 7> mode_other{};                 // the bank not in hand, its trigger last
     std::array<std::string, 6> mode_labels{};
     std::string mode_main_label, mode_set, mode_hint, mode_note, wheel_close, wheel_prompt, wheel_controls, assignment_feedback, strip_prompt;
-    std::string_view mode_corner_words = "Skills";  // what the second corner's button opens
+    std::array<std::string_view, 2> mode_corner_words{};   // what the corners' buttons do
+    bool pad_corners = false;                        // a pad plays: the corners are its, whatever is open
     std::array<std::string, 2> mode_corners{};       // the menu's and the wheel's buttons, where the mouse's skills are
     bool portal_available = false;
     std::vector<int> wheel_ids;
@@ -316,10 +317,16 @@ struct SkillBar {
             }
         };
         const bool tray = mode_on && skillpad::tray_visible(legend_on, strip_on, wheel_on, picking);
-        if (!tray) {                                     // the tray shows both already
+        if (!tray && !pad_corners) {                     // the tray shows both already
             icon(hand(true), kButtonLeftX, ui_height());
             icon(hand(false), button_right_x(), ui_height());
         }
+        if (tray || pad_corners)
+            for (const auto& [left_x, corner] : { std::pair{ kButtonLeftX, 0 }, std::pair{ button_right_x(), 1 } }) {
+                darken_box(framebuffer, left_x, ui_height() - kIcon, kIcon, kIcon, 1);
+                draw_prompt_within(framebuffer, *scene, { left_x, ui_height() - kIcon + 3, kIcon, 22 }, mode_corners[std::size_t(corner)]);
+                draw_prompt_within(framebuffer, *scene, { left_x, ui_height() - 25, kIcon, 22 }, mode_corner_words[std::size_t(corner)]);
+            }
         if (mode_on) {
             const auto& small = scene->font_small.line_height() > 0 ? scene->font_small : scene->font;
             const int caption_size = std::min(g_pad_prompts.size, 1);           // the lists' and the wheel's rows are no further apart
@@ -352,11 +359,6 @@ struct SkillBar {
                     }
             };
             if (tray) {
-                for (const auto& [left_x, prompt, words] : { std::tuple{ kButtonLeftX, &mode_corners[0], std::string_view("Menus") }, std::tuple{ button_right_x(), &mode_corners[1], mode_corner_words } }) {
-                    darken_box(framebuffer, left_x, ui_height() - kIcon, kIcon, kIcon, 1);
-                    draw_prompt_within(framebuffer, *scene, { left_x, ui_height() - kIcon + 3, kIcon, 22 }, *prompt);
-                    draw_prompt_within(framebuffer, *scene, { left_x, ui_height() - 25, kIcon, 22 }, words);
-                }
                 // On the flat stone fill (panels.cpp): the real bar is the bottom
                 // 55px, the fill is 74 above that. Icons sit in the fill with
                 // the glyph row under them, centered on the screen: seven slots.

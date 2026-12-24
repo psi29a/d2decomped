@@ -19,7 +19,7 @@ namespace d2d::client::pad {
 namespace {
 
 [[nodiscard]] std::string_view hold_word(const PromptLook& look) { return look.twice ? "Twice " : "Hold "; }
-constexpr char kMark = '\x01', kHoldMark = '\x02';   // then '0' + the button
+constexpr char kMark = '\x01', kHoldMark = '\x02', kTiltMark = '\x03';   // then '0' + the button
 constexpr int kRingRoom = 4;                     // either side of a hold's icon
 constexpr std::array<std::uint8_t, 3> kFill{ 18, 16, 13 }, kInk{ 240, 236, 224 };
 constexpr float kPi = std::numbers::pi_v<float>;
@@ -47,7 +47,7 @@ float line_edge(float x, float y, float from_x, float from_y, float to_x, float 
 
 // The next icon of `prompt` at or after `from`: its mark's place, or npos.
 std::size_t next_mark(std::string_view prompt, std::size_t from) {
-    constexpr std::string_view kMarks{ "\x01\x02" };
+    constexpr std::string_view kMarks{ "\x01\x02\x03" };
     for (std::size_t at = prompt.find_first_of(kMarks, from); at != std::string_view::npos; at = prompt.find_first_of(kMarks, at + 1))
         if (at + 1 < prompt.size() && prompt[at + 1] >= '0' && prompt[at + 1] < '0' + int(Button::Count)) return at;
     return std::string_view::npos;
@@ -60,7 +60,7 @@ void walk_prompt(std::string_view prompt, const Text& text, const Icon& icon) {
         const std::size_t mark = next_mark(prompt, at);
         if (mark != at) text(prompt.substr(at, mark == std::string_view::npos ? mark : mark - at));
         if (mark == std::string_view::npos) return;
-        icon(Button(prompt[mark + 1] - '0'), prompt[mark] == kHoldMark);
+        icon(Button(prompt[mark + 1] - '0'), prompt[mark] == kHoldMark, prompt[mark] == kTiltMark);
         at = mark + 2;
     }
 }
@@ -118,6 +118,11 @@ std::string glyph(Button button) {
     return { kMark, char('0' + int(button)) };
 }
 
+std::string tilt_glyph(Button stick) {
+    if (stick >= Button::Count) return "-";
+    return { kTiltMark, char('0' + int(stick)) };
+}
+
 std::string hold_glyph(Button button) {
     if (button >= Button::Count) return "-";
     return { kHoldMark, char('0' + int(button)) };
@@ -130,22 +135,55 @@ Button button_of(const Bindings& bindings, Action action) {
 
 std::string plain(Family family, std::string_view prompt) {
     std::string out;
-    walk_prompt(prompt, [&](std::string_view text) { out += text; }, [&](Button button, bool hold) { out += (hold ? "Hold " : "") + std::string(label(family, button)); });
+    walk_prompt(prompt, [&](std::string_view text) { out += text; }, [&](Button button, bool hold, bool /*tilt*/) { out += (hold ? "Hold " : "") + std::string(label(family, button)); });
     return out;
 }
 
-int button_width(const PromptLook& look, Button button) {
-    const auto shape = button_shape(look.family, button);
+namespace {
+
+// Beside a stick's cap: the click's arrow on its right, or half as much on either side for the tilt's two.
+int stick_room(const PromptLook& look, const ButtonShape& shape) { return shape.outline == ButtonShape::Outline::Stick ? look.size * 5 / 8 : 0; }
+
+int cap_width(const PromptLook& look, const ButtonShape& shape) {
     if (shape.text.empty()) return look.size;
     const int text = look.font ? look.font->measure(shape.text) : 0;
     return std::max(look.size + (shape.outline == ButtonShape::Outline::Round ? 0 : 2), text + (shape.text.size() > 1 ? 9 : 0));
 }
 
-void draw_button(const Canvas& canvas, const PromptLook& look, Button button, int left, int top, bool lit, float ring) {
+// An arrow's cover at (x, y) from its middle, pointing down, `tall` high; `foot`: onto a line.
+float arrow_cover(float x, float y, float tall, bool foot) {
+    const float half = tall / 2;
+    const float head = (half - (foot ? tall * .22f : 0.f)) - y;        // rows up from the point
+    const float triangle = std::min(head * .9f - std::abs(x), tall * .45f - head) + .5f;
+    const float stem = std::min(tall * .1f + .3f - std::abs(x), std::min(y + half, head)) + .5f;
+    const float line = foot ? std::min(tall * .42f - std::abs(x), tall * .07f + .2f - std::abs(y - half)) + .5f : 0.f;
+    return std::clamp(std::max({ triangle, foot ? stem : 0.f, line }), 0.f, 1.f);
+}
+
+}  // namespace
+
+int button_width(const PromptLook& look, Button button, bool /*tilt*/) {
+    const auto shape = button_shape(look.family, button);
+    return cap_width(look, shape) + stick_room(look, shape);
+}
+
+void draw_button(const Canvas& canvas, const PromptLook& look, Button button, int left, int top, bool lit, float ring, bool tilt) {
     using Outline = ButtonShape::Outline;
     if (button >= Button::Count || look.size <= 0 || canvas.pixels.size() < std::size_t(canvas.width) * std::size_t(canvas.height) * 4) return;
     const auto shape = button_shape(look.family, button);
-    const int width = button_width(look, button);
+    const int width = cap_width(look, shape), room = stick_room(look, shape);
+    if (room > 0) {
+        const float middle = float(top) + float(look.size) / 2, tall = float(look.size) * (tilt ? .5f : .8f);
+        for (int y = top; y < top + look.size; ++y)
+            for (int x = left; x < left + width + room; ++x) {
+                const float at_x = float(x) + .5f, at_y = float(y) + .5f - middle;
+                const float from_left = at_x - float(left), from_right = float(left + width + room) - at_x;
+                const float cover = tilt ? std::max(arrow_cover(at_y, float(room) / 4 - from_left, tall, false), arrow_cover(at_y, float(room) / 4 - from_right, tall, false))
+                                         : arrow_cover(float(room) / 2 - .5f - from_right, at_y, tall, true);
+                blend(canvas, x, y, shape.tint, cover);
+            }
+        if (tilt) left += room / 2;
+    }
     const float half_width = float(width) / 2, half_height = float(look.size) / 2;
     const float centre_x = float(left) + half_width, centre_y = float(top) + half_height;
     const float stroke = std::max(1.f, float(look.size) / 14.f);
@@ -187,7 +225,7 @@ void draw_button(const Canvas& canvas, const PromptLook& look, Button button, in
 int measure_prompt(const PromptLook& look, std::string_view prompt) {
     int width = 0;
     walk_prompt(prompt, [&](std::string_view text) { width += look.font ? look.font->measure(text) : 0; },
-                [&](Button button, bool hold) { width += button_width(look, button) + (hold ? 2 * kRingRoom + (look.font ? look.font->measure(hold_word(look)) : 0) : 0); });
+                [&](Button button, bool hold, bool tilt) { width += button_width(look, button, tilt) + (hold ? 2 * kRingRoom + (look.font ? look.font->measure(hold_word(look)) : 0) : 0); });
     return width;
 }
 
@@ -198,11 +236,11 @@ int draw_prompt(const Canvas& canvas, const PromptLook& look, int left, int top,
                                       top + (look.size - look.font->line_height()) / 2 - look.lift, text, look.tint[0], look.tint[1], look.tint[2]);
     };
     walk_prompt(prompt, words,
-        [&](Button button, bool hold) {
+        [&](Button button, bool hold, bool tilt) {
             if (hold) words(hold_word(look));
             const bool going = hold && button == ring.button && ring.done > 0.f;
-            draw_button(canvas, look, button, left + (hold ? kRingRoom : 0), top, going, !hold ? -1.f : going ? ring.done : 0.f);
-            left += button_width(look, button) + (hold ? 2 * kRingRoom : 0);
+            draw_button(canvas, look, button, left + (hold ? kRingRoom : 0), top, going, !hold ? -1.f : going ? ring.done : 0.f, tilt);
+            left += button_width(look, button, tilt) + (hold ? 2 * kRingRoom : 0);
         });
     return left;
 }

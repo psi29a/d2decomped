@@ -26,8 +26,10 @@ struct ButtonShape {
 };
 [[nodiscard]] ButtonShape button_shape(Family family, Button button);
 
-// The icon's place in a prompt; an unbound button is a dash.
+// The icon's place in a prompt; an unbound button is a dash. A stick's is its click: an arrow down onto a line beside it.
 [[nodiscard]] std::string glyph(Button button);
+// A stick to tilt, not click: an arrow out to each side.
+[[nodiscard]] std::string tilt_glyph(Button stick);
 // The same for a button to hold: a ring round it, which fills as the hold goes on.
 [[nodiscard]] std::string hold_glyph(Button button);
 // The button an action is on, first choice first, or Bindings::kNone.
@@ -49,9 +51,9 @@ struct PromptLook {
 struct HoldRing { Button button = Button::Count; float done = 0; };
 struct Canvas { std::vector<std::uint8_t>& pixels; int width = 0, height = 0; };
 
-[[nodiscard]] int button_width(const PromptLook& look, Button button);
+[[nodiscard]] int button_width(const PromptLook& look, Button button, bool tilt = false);
 // `lit`: pressed or held. `ring`: how much of a hold is done, 0..1; below 0 none.
-void draw_button(const Canvas& canvas, const PromptLook& look, Button button, int left, int top, bool lit = false, float ring = -1.f);
+void draw_button(const Canvas& canvas, const PromptLook& look, Button button, int left, int top, bool lit = false, float ring = -1.f, bool tilt = false);
 [[nodiscard]] int measure_prompt(const PromptLook& look, std::string_view prompt);
 // Centred on the row [top, top + look.size). Returns the right end.
 int draw_prompt(const Canvas& canvas, const PromptLook& look, int left, int top, std::string_view prompt, const HoldRing& ring = {});

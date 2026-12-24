@@ -330,6 +330,7 @@ int main() try {
     // name or a clash is reported and the default kept.
     {
         assert(clashes(Bindings{}).empty());
+        assert(panel_free(Bindings{}, Button::Back) && !panel_free(Bindings{}, Button::South));   // View leaves a panel for the wheel
         Config config;
         config.bindings[Action::Inventory] = { Button::Back, Bindings::kNone };
         config.bindings[Action::QuestLog] = { Button::North, Bindings::kNone };

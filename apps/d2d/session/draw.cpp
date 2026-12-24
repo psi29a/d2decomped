@@ -527,7 +527,6 @@ auto ClientSession::draw_view(std::vector<std::uint8_t>& framebuffer, std::vecto
         warp_label.kept = taken != nullptr;
         g_drawn.warp_glow = taken && taken->lit ? WarpGlow{ view.level, taken->room, taken->lvl_warp } : WarpGlow{};
         g_drawn.pad_marks.clear();
-        g_drawn.foe_ring.reset();
         const PadPick pad_foe = pad_target ? pad_attack_pick() : PadPick{};
         if (pad_target) {
             if (pad_foe.kind == PadPick::kMonster) g_drawn.pad_marks.push_back(cursor_pick(-10, std::uint32_t(pad_foe.id)));
@@ -683,11 +682,11 @@ auto ClientSession::draw_view(std::vector<std::uint8_t>& framebuffer, std::vecto
             blit_half_at_anchor(framebuffer, scene->hostile_pic.frame(0, 0), scene->act_pal.entries().empty() ? scene->pal : scene->act_pal, left, bottom);
         }
         const bool left_open = mini_left();
-        if (!coop_hud_hidden() && !touch_compact) mini.draw(framebuffer, *scene, left_open, mini_right(), mouse.x, mouse.y, true);
+        if (mini_shown() && !touch_compact) mini.draw(framebuffer, *scene, left_open, mini_right(), mouse.x, mouse.y, true);
         // A mini-panel button's tooltip (FUN_0047f490): string 0x1049 + its
         // action, then 0x1052 " (%s)" for each key bound to it, the second
         // slot first; FUN_00502280 at (x - 3, H - 0x32 - 0x1a). Menu has no key.
-        if (int button_x = 0; !coop_hud_hidden() && !touch_compact)
+        if (int button_x = 0; mini_shown() && !touch_compact)
             if (const int kind = mini.hovered(left_open, mini_right(), mouse.x, mouse.y, button_x); kind >= 0) {
                 static constexpr std::array<int, 7> kKeys = { keys::kCharacter, keys::kInventory, keys::kSkillTree, keys::kParty, keys::kAutomap, keys::kMessageLog, keys::kQuestLog };
                 std::string tip = string_id(*scene, std::uint16_t(0x1049 + kind));
@@ -701,28 +700,7 @@ auto ClientSession::draw_view(std::vector<std::uint8_t>& framebuffer, std::vecto
         draw_hud_hovers(framebuffer, *scene, hud_hovers);
         if (game_menu.open) game_menu.draw(framebuffer, *scene);
         if (pad_playing) {
-            const auto label = [&](pad::Action action) { return pad::glyph(pad_config.bindings, action); };
-            if (pad_field()) draw_prompt(framebuffer, *scene, ui_width() / 2 - 166, ui_height() - 37, label(pad::Action::ToggleRun), kPromptGold, {}, 0);   // by the run button
-            if (const int active = pad_panel(); active >= 0) {
-                std::string tabs = label(pad::Action::TabPrev) + " < ";
-                for (const auto& tab : kPadTabs) {
-                    if (tab.panel == 6 && !(character.expansion && view.merc_sheet)) continue;
-                    if (tab.panel == active) tabs += "[";
-                    tabs += tab.name;
-                    tabs += tab.panel == active ? "] | " : " | ";
-                }
-                tabs += "> " + label(pad::Action::TabNext);
-                const bool blocked = held || identify_with >= 0 || use_item.open() || gold_box;
-                for (int pixel_y = 4; pixel_y < (blocked ? 50 : 32); ++pixel_y)
-                    for (int pixel_x = 4; pixel_x < ui_width() - 4; ++pixel_x) {
-                        auto* pixel = &framebuffer[(std::size_t(pixel_y) * std::size_t(ui_width()) + std::size_t(pixel_x)) * 4];
-                        pixel[0] /= 4; pixel[1] /= 4; pixel[2] /= 4;
-                    }
-                const int tabs_size = fitting_size(*scene, tabs, ui_width() - 24, 28);
-                draw_prompt(framebuffer, *scene, 12, 18 - prompt_height(tabs_size) / 2, tabs, kPromptGold, {}, tabs_size);
-                if (held || identify_with >= 0 || use_item.open() || gold_box)
-                    scene->font_small.draw(framebuffer, std::uint32_t(ui_width()), std::uint32_t(ui_height()), scene->pal, 12, 34, "Finish or cancel the item action to switch panels");
-            }
+            draw_pad_tabs(framebuffer);
         }
         if (party.open && (net_game || lan_game() || coop_hud_hidden() || !party_preview.empty() || pad_playing)) party.draw(framebuffer, *scene, party_rows(), party_own(), mouse.x, mouse.y);
         if (hireling.open && view.merc_sheet)

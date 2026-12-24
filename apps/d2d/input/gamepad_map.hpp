@@ -78,7 +78,7 @@ inline constexpr std::array<unsigned, std::size_t(Action::Count)> kWhere = {
     where::kPanel | where::kShop | where::kDialog, where::kPanel | where::kDialog, where::kPanel | where::kDialog,   // Inventory, Character, SkillTree
     where::kPanel | where::kShop | where::kDialog, where::kPanel | where::kDialog,   // QuestLog, Automap
     where::kAll, where::kPanel | where::kShop | where::kDialog,   // ToggleRun, SwapWeapons (the field's is a short LT)
-    where::kField,                                 // SkillPicker: the wheel
+    where::kField,                                 // SkillPicker: the wheel (a panel's too, where its button does nothing else)
     where::kDialog,                                // Recentre: the cursor to the screen's middle
     where::kField, where::kField, where::kField, where::kField,   // Belt1..4
     where::kShop,                                  // Trade
@@ -186,6 +186,13 @@ struct Bindings {
                     out.emplace_back(Action(first), Action(second));
         }
     return out;
+}
+
+// `button` does nothing on a panel, so the skill wheel's may leave one for the wheel.
+[[nodiscard]] inline bool panel_free(const Bindings& bindings, Button button) {
+    for (std::size_t action = 0; action < std::size_t(Action::Count); ++action)
+        if ((kWhere[action] & where::kPanel) != 0 && std::ranges::contains(bindings.buttons[action], button)) return false;
+    return true;
 }
 
 struct Config {
@@ -335,6 +342,7 @@ struct Actions {
     float move_tilt = 0;                           // how far, 0..1 past the dead zone
     float move_x = 0, move_y = 0;                  // ...towards this screen direction (unit length); walk or run is the run toggle's
     int   snap_x = 0, snap_y = 0;                  // a panel's d-pad press: hop the cursor this way (-1..1 each)
+    bool  snap_held = false;                       // ... from holding it, not the press
     bool  trade_press = false;                     // a store's X: buy the stock under the cursor
     bool  drop_press = false;                      // X drops the inventory item under the cursor
     bool  side_down = false;                       // either of those two's button held
@@ -483,6 +491,8 @@ public:
         const auto snap = [&] {
             out.snap_x = int(dpad_on[3]) - int(dpad_on[2]);
             out.snap_y = int(dpad_on[1]) - int(dpad_on[0]);
+            static constexpr std::array<Button, 4> kDirections = { Button::DpadUp, Button::DpadDown, Button::DpadLeft, Button::DpadRight };
+            out.snap_held = std::ranges::none_of(kDirections, [&](Button direction) { return held[std::size_t(direction)] && !prev_[std::size_t(direction)]; });
         };
         const auto dpad_keys = [&] {
             if (dpad_on[0]) out.keys.push_back(Key::Up);
@@ -551,7 +561,10 @@ public:
         const float speed = config_.cursor_speed * tilt * tilt;   // gentle near the centre, quick at the edge
         out.cursor_dx = tilt_x * speed * seconds;
         out.cursor_dy = tilt_y * speed * seconds;
-        out.skill_picker = hit(Action::SkillPicker);
+        out.skill_picker = hit(Action::SkillPicker)
+            || (context == Context::Panel && skill_ui == SkillUi::None && std::ranges::any_of(bindings[Action::SkillPicker], [&](Button button) {
+                    return button != Bindings::kNone && pressed(button) && panel_free(bindings, button);
+                }));
         out.recentre_cursor = game ? hit(Action::Recentre) : pressed(Button::RightStick);
 
         if (game) {

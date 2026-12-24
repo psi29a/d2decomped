@@ -185,7 +185,12 @@ auto ClientSession::present_skill_pad() -> void {
             }
     const bool picker = bound(pad::Action::SkillPicker);
     skillbar.mode_corners = { pad::glyph(pad::Button::Start), picker ? label_of(pad::Action::SkillPicker) : bound(pad::Action::FieldAutomap) ? label_of(pad::Action::FieldAutomap) : "" };
-    skillbar.mode_corner_words = picker ? "Skills" : "Map";
+    skillbar.mode_corner_words = { "Menus", picker ? "Skills" : "Map" };
+    skillbar.pad_corners = pad_playing;
+    if (pad_playing && !pad_field() && skillbar.picking != 3) {      // on a panel Start closes it, and the skills' button goes on to them
+        skillbar.mode_corner_words[0] = "Close";
+        if (!picker || !pad_leaves_panel() || !pad::panel_free(pad_config.bindings, pad::button_of(pad_config.bindings, pad::Action::SkillPicker))) skillbar.mode_corners[1] = {}, skillbar.mode_corner_words[1] = {};
+    }
     skillbar.mode_aura = view.aura;
     rebuild_wheel();
     skillbar.wheel_ids = wheel_ids;
@@ -200,7 +205,7 @@ auto ClientSession::present_skill_pad() -> void {
             std::to_string(wheel_page / skillpad::kWheelShown + 1) + "/" +
             std::to_string(std::max(1, (int(wheel_ids.size()) + skillpad::kWheelShown - 1) / skillpad::kWheelShown)) +
             "    " + pad::glyph(pad::Button::DpadLeft) + " " + pad::glyph(pad::Button::DpadRight) + " Tab    " + pad::glyph(pad::Button::DpadUp) + " " + pad::glyph(pad::Button::DpadDown)
-            + " Page    " + pad::glyph(pad_config.swap_sticks ? pad::Button::LeftStick : pad::Button::RightStick) + " Aim";
+            + " Page    " + pad::tilt_glyph(pad_config.swap_sticks ? pad::Button::LeftStick : pad::Button::RightStick) + " Aim";
         skillbar.wheel_controls = "Press a button to put it there    " + skillbar.wheel_close + " Done";
         skillbar.assignment_feedback = assignment_feedback;
     }
@@ -222,14 +227,13 @@ auto ClientSession::present_skill_pad() -> void {
         const auto own = pad::button_of(pad_config.bindings, pad::Action::Interact);
         const std::string slot = button_for(skillpad::kInteract, {});
         if (own == pad::Bindings::kNone || slot == pad::glyph(own)) return slot;
-        const std::string click = std::string(own == pad::Button::LeftStick || own == pad::Button::RightStick ? "Click " : "") + pad::glyph(own);
-        return slot.empty() ? click : slot + " or " + click;
+        return slot.empty() ? pad::glyph(own) : slot + " / " + pad::glyph(own);
     };
     if (pad.going.button >= 0 && skillbar.mode_note.empty())
         skillbar.mode_note = (pad.going.button == skillpad::kSlots ? skillbar.mode_main_label : skillbar.mode_labels[std::size_t(pad.going.button)]) + " Stop";
     if (pad.teleport.ground && pad.teleport.placing(now_ms)) {
         const auto& button = pad.teleport.button == skillpad::kSlots ? skillbar.mode_main_label : skillbar.mode_labels[std::size_t(pad.teleport.button)];
-        skillbar.mode_hint = pad::glyph(pad_config.swap_sticks ? pad::Button::LeftStick : pad::Button::RightStick) + " Move    " + button + " Let go to cast";
+        skillbar.mode_hint = pad::tilt_glyph(pad_config.swap_sticks ? pad::Button::LeftStick : pad::Button::RightStick) + " Move    " + button + " Let go to cast";
         return;
     }
     // Up to two prompts, the foe's and the thing Interact takes. Neither when there is nothing to do.

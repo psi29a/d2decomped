@@ -102,6 +102,7 @@ struct Unit {
     std::vector<Over> overs;
     const Scene::MissileInfo* ball = nullptr;   // a loaded catapult's (rules::catapult_ball), since when
     std::uint32_t ball_since = 0;
+    bool outlined = false;               // d2d's own: a red line round it (a pad's foe)
     bool highlight = false;              // under the cursor: drawn at twice its light (FUN_00471ec0)
     bool ghostly = false;                // umod::ghostly: same bright-alpha as `highlight` (unit_draw.c:193)
     int overlay_class = 0;               // Overlay.txt's Height: FUN_006223a0 (players 1, monsters OverlayHeight - 1)
@@ -223,6 +224,9 @@ void draw_composite(std::vector<std::uint8_t>& framebuffer, const Scene::PlayerA
 // (FUN_00471620 -> FUN_004f6540), so where two overlap the ground darkens twice.
 void shadow_composite(std::vector<std::uint8_t>& framebuffer, const Scene::PlayerAnim& anim, int dir_want, std::uint32_t elapsed_ms,
                       int anchor_x, int anchor_y);
+
+// d2d's own: a red line round the composite's shape, dark beyond it (a pad's foe).
+void outline_composite(std::vector<std::uint8_t>& framebuffer, const Scene::PlayerAnim& anim, int dir_want, std::uint32_t elapsed_ms, int anchor_x, int anchor_y);
 
 // Draws a composite frame, feet at the anchor.
 }  // namespace d2d::client

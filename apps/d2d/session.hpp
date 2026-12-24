@@ -659,6 +659,10 @@ struct ClientSession {
     std::vector<Command> lead_orders;
     // True when no panel, menu or dialog is up: the pad plays without a cursor.
     [[nodiscard]] bool pad_field() const;
+    // The left stick walks: the field, or a panel that needs no standing still.
+    [[nodiscard]] bool pad_walks() const;
+    // The mini-panel, away while a pad plays: Start and the shoulders reach its screens.
+    [[nodiscard]] bool mini_shown() const { return !coop_hud_hidden() && !pad_playing; }
     // An NPC's menu or speech, the game menu or a waypoint: B leaves, the d-pad steps the choices.
     [[nodiscard]] bool pad_dialog() const { return npc_menu.npc >= 0 || speech.npc >= 0 || game_menu.open || waypoint.open; }
     // Where the pad's cursor goes when a menu opens (or its lines change): the choice to start on.
@@ -700,6 +704,9 @@ struct ClientSession {
     std::array<std::string, 2> run_key_names{};    // Toggle Run's keys by name, slot 1 then 0 (update_hotkey_names)
     bool menu_press = false;                       // an NPC menu took this press: the store ignores it till it's let go   // Use Belt 1..4's keys by name (update_hotkey_names)
     [[nodiscard]] int pad_panel() const;
+    // A panel of the shoulders' row with nothing in hand: another button may leave it.
+    [[nodiscard]] bool pad_leaves_panel() const { return pad_panel() >= 0 && !game_menu.open && !held && identify_with < 0 && !use_item.open() && !gold_box; }
+    void draw_pad_tabs(std::vector<std::uint8_t>& framebuffer) const;   // the shoulders' row over an open panel
     void pad_tab(int step);
     void pad_open_picker();
     // The pad's skill buttons. The sheet is <name>.padskills beside the .key;

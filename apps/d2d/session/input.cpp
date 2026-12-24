@@ -459,6 +459,12 @@ auto ClientSession::pad_field() const -> bool {
             && !(net_game && net_game->trade.state != 0);
     }
 
+auto ClientSession::pad_walks() const -> bool {
+        return have_world && !stash_open && !help.open && !game_menu.open && !controls.open && !waypoint.open && npc_menu.npc < 0 && speech.npc < 0 && store.npc < 0
+            && !use_item.open() && !skillbar.picking && skill_strip < 0 && !loot_chooser.open && !chat_typing && !coop_typing() && !gold_box
+            && touch_assign == skillpad::kUnset && touch_bind == TouchBindPhase::Off && !(net_game && net_game->trade.state != 0);
+    }
+
 auto ClientSession::mini_right() const -> bool {
         if (inv_open || tree_open) return true;
         if (!scene) return false;
@@ -899,6 +905,11 @@ auto ClientSession::tip_env() const -> d2d::rules::CalcEnv {
 auto ClientSession::pad_open_picker() -> void {
         if (skillbar.picking == 3) { close_assignment(); return; }
         if (!pad_field() && skillbar.picking != 0) return;
+        if (!pad_field()) {                                              // from a panel: it closes (the tree comes back after)
+            if (!pad_leaves_panel()) return;
+            inv_open = char_open = quest_log.open = party.open = hireling.open = false;
+            sync_panel_cam();
+        }
         open_assignment(0);
     }
 
