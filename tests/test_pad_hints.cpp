@@ -13,20 +13,20 @@ int main() try {
     using namespace d2d::client::pad;
     HintTimer timer;
     int shown = 0;
-    const auto at = [&](Hint screen, std::uint32_t now_ms) {
+    const auto shown_at = [&](Hint screen, std::uint32_t now_ms) {
         const Hint done = timer.step(screen, shown, now_ms);
         if (done != Hint::None) shown = see(shown, done);
         return timer.showing;
     };
     // The field's shows, runs its time and doesn't come back.
-    assert(at(Hint::Field, 100) == Hint::Field && at(Hint::Field, 5000) == Hint::Field);
-    assert(at(Hint::Field, 100 + kHintMs) == Hint::None && seen(shown, Hint::Field));
-    assert(at(Hint::Field, 200 + kHintMs) == Hint::None);
+    assert(shown_at(Hint::Field, 100) == Hint::Field && shown_at(Hint::Field, 5000) == Hint::Field);
+    assert(shown_at(Hint::Field, 100 + kHintMs) == Hint::None && seen(shown, Hint::Field));
+    assert(shown_at(Hint::Field, 200 + kHintMs) == Hint::None);
     // A bag closed at once shows it again; closed after a look, not.
-    assert(at(Hint::Bag, 20000) == Hint::Bag && at(Hint::Field, 20300) == Hint::None && !seen(shown, Hint::Bag));
-    assert(at(Hint::Bag, 21000) == Hint::Bag && at(Hint::None, 23000) == Hint::None && seen(shown, Hint::Bag));
+    assert(shown_at(Hint::Bag, 20000) == Hint::Bag && shown_at(Hint::Field, 20300) == Hint::None && !seen(shown, Hint::Bag));
+    assert(shown_at(Hint::Bag, 21000) == Hint::Bag && shown_at(Hint::None, 23000) == Hint::None && seen(shown, Hint::Bag));
     // One screen to the next.
-    assert(at(Hint::Stash, 30000) == Hint::Stash && at(Hint::Shop, 32000) == Hint::Shop && seen(shown, Hint::Stash) && !seen(shown, Hint::Shop));
+    assert(shown_at(Hint::Stash, 30000) == Hint::Stash && shown_at(Hint::Shop, 32000) == Hint::Shop && seen(shown, Hint::Stash) && !seen(shown, Hint::Shop));
     // Every hint has words, with the buttons as bound.
     Bindings bindings;
     for (int hint = 1; hint < int(Hint::Count); ++hint) assert(!hint_text(bindings, Hint(hint)).empty());

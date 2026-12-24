@@ -1029,10 +1029,10 @@ auto ClientSession::pad_tab(int step) -> void {
             if (current < 0 || held || identify_with >= 0 || use_item.open() || gold_box) return;
             // Left to right; the mercenary's screen is there only with a mercenary.
             const int count = int(std::size(kPadTabs));
-            int at = int(std::ranges::find(kPadTabs, current, &PadTab::panel) - std::begin(kPadTabs));
-            do at = (at + (step > 0 ? 1 : count - 1)) % count;
-            while (!pad_panel_there(kPadTabs[at].panel));
-            open_pad_panel(kPadTabs[at].panel);
+            int tab = int(std::ranges::find(kPadTabs, current, &PadTab::panel) - std::begin(kPadTabs));
+            do tab = (tab + (step > 0 ? 1 : count - 1)) % count;
+            while (!pad_panel_there(kPadTabs[tab].panel));
+            open_pad_panel(kPadTabs[tab].panel);
             return;
         }
         for (int i = 1; i < 4; ++i)

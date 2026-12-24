@@ -73,9 +73,9 @@ void draw_enlarged(std::vector<std::uint8_t>& framebuffer, const std::array<int,
             const float part_x = across - float(nearer), part_y = down - float(upper);
             auto* pixel = &framebuffer[offset(x, y)];
             for (std::size_t channel = 0; channel < 3; ++channel) {
-                const auto at = [&](int column, int row) { return float(buffer[offset(from_left + column, from_top + row) + channel]); };
-                const float light = (at(nearer, upper) * (1 - part_x) + at(further, upper) * part_x) * (1 - part_y)
-                                  + (at(nearer, lower) * (1 - part_x) + at(further, lower) * part_x) * part_y;
+                const auto texel = [&](int column, int row) { return float(buffer[offset(from_left + column, from_top + row) + channel]); };
+                const float light = (texel(nearer, upper) * (1 - part_x) + texel(further, upper) * part_x) * (1 - part_y)
+                                  + (texel(nearer, lower) * (1 - part_x) + texel(further, lower) * part_x) * part_y;
                 pixel[channel] = std::max(pixel[channel], std::uint8_t(light));
             }
         }

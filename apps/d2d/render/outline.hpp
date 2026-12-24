@@ -24,9 +24,9 @@ namespace d2d::client {
     for (const int ring : { 1, 2 })
         for (int y = 0; y < height; ++y)
             for (int x = 0; x < width; ++x) {
-                const std::size_t at = std::size_t(y) * std::size_t(width) + std::size_t(x);
-                if (mask[at] != 0 || places[at] != 0) continue;
-                if (touches(x, y, [&](std::size_t beside) { return ring == 1 ? mask[beside] != 0 : places[beside] == 1; })) places[at] = std::uint8_t(ring);
+                const std::size_t place = std::size_t(y) * std::size_t(width) + std::size_t(x);
+                if (mask[place] != 0 || places[place] != 0) continue;
+                if (touches(x, y, [&](std::size_t beside) { return ring == 1 ? mask[beside] != 0 : places[beside] == 1; })) places[place] = std::uint8_t(ring);
             }
     return places;
 }
