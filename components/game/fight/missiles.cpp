@@ -2310,7 +2310,7 @@ auto Fight::player_aura_pulse(const d2d::rules::Skill& skill_row, int lvl, std::
             return;
         }
         if (skill->srvdofunc == ServerDoFunction::kRedemption) {
-            redemption_pulse(*skill, lvl, false);
+            redemption_pulse(*skill, lvl, false, now_ms);
             return;
         }
         const std::array<int, 4> pierce{ int(actor->psum[d2d::d2s::kPassiveFirePierce]), int(actor->psum[d2d::d2s::kPassiveLightningPierce]), int(actor->psum[d2d::d2s::kPassiveColdPierce]), int(actor->psum[d2d::d2s::kPassivePoisonPierce]) };
@@ -2359,7 +2359,9 @@ auto Fight::radament_redeems(std::uint32_t now_ms) -> void {
                 if (type_info->no_aura || monster.alive() || monster.mode != "DD" || !type_info->corpse_sel || monster.corpse_used || monster.shatter) continue;
                 if (!d2d::rules::area_reach(monster.unit.x.subtile() - at_x, monster.unit.y.subtile() - at_y, radius)
                     || !aura_takes(*redemption, monster, missile.x, missile.y, monster.align == 2)) continue;
-                if (left == 1 || !missile.seed || int((*missile.seed)(100)) < chance) monster.corpse_used = true;
+                if (left != 1 && missile.seed && int((*missile.seed)(100)) >= chance) continue;
+                monster.corpse_used = true;
+                redeemed_look(monster, now_ms);
             }
         }
     }
@@ -2370,7 +2372,7 @@ auto Fight::radament_redeems(std::uint32_t now_ms) -> void {
 // (check_no_aura = 1 at 0x5d1004); FUN_005d0d70 gates on FUN_006456d0 (usable, unshattered corpse with MonStats2
 // corpseSel) before rolling calc1 % on the caster's seed (FUN_0045c390) and setting its life to calc2 more and its
 // mana (stat 8) to calc3 more, each at most its maximum (d2d_unit_max_life, d2d_unit_max_mana).
-auto Fight::redemption_pulse(const d2d::rules::Skill& skill, int lvl, bool merc) -> void {
+auto Fight::redemption_pulse(const d2d::rules::Skill& skill, int lvl, bool merc, std::uint32_t now_ms) -> void {
         using namespace d2d::d2s;
         if (in_town(level) || (merc && !actor->merc)) return;
         const d2d::rules::CalcEnv env = merc ? merc_calc_env() : calc_env();
@@ -2388,6 +2390,7 @@ auto Fight::redemption_pulse(const d2d::rules::Skill& skill, int lvl, bool merc)
                 || !aura_takes(skill, monster, caster.x, caster.y, monster.align == 2)) continue;
             if (int(seed(100)) >= calc_at(skill.calc[0])) continue;
             monster.corpse_used = true;
+            redeemed_look(monster, now_ms);
             const std::int64_t life = std::int64_t(calc_at(skill.calc[1])) << 8, mana = std::int64_t(calc_at(skill.calc[2])) << 8;
             if (merc) {
                 const std::int64_t max_life = std::int64_t(merc_max_life()) << 8;

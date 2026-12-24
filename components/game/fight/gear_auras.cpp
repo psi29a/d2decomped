@@ -58,7 +58,7 @@ auto Fight::gear_aura_cast(const d2d::rules::Skill& skill, int lvl, bool merc, s
         if (!actor->merc) return;
         const auto merc_env = merc_calc_env();
         if (skill.srvdofunc == ServerDoFunction::kFriendlyAura) prayer_pulse(skill, lvl, merc_env, actor->merc->unit.x, actor->merc->unit.y);
-        else if (skill.srvdofunc == ServerDoFunction::kRedemption) redemption_pulse(skill, lvl, true);
+        else if (skill.srvdofunc == ServerDoFunction::kRedemption) redemption_pulse(skill, lvl, true, now_ms);
         else enemy_pulse(skill, lvl, merc_env, actor->merc->unit.x, actor->merc->unit.y, {}, merc_foe_id(), now_ms);
     }
 

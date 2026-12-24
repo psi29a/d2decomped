@@ -553,6 +553,17 @@ auto Fight::fire_blast(Monster& monster, std::span<Foe> foes, std::uint32_t now_
         d2d::log::info("{} explodes ({} fire, {} physical)", monster.npc.name, fine >> 8, fine >> 8);
     }
 
+// What the client puts on a soul let go: Redemption's state 99 (setfunc 10, FUN_004d9180) and rest in peace's 172
+// (setfunc 17, FUN_004d96b0), the `redemption` missile standing on the corpse.
+auto Fight::redeemed_look(const Monster& corpse, std::uint32_t now_ms) -> void {
+        cues.cue_on(unit_key(kSoundOnMonster, corpse.id), "paladin_redeemed_soul", now_ms, corpse.unit.x, corpse.unit.y);
+        const auto found = game_data->missiles.find("redemption");
+        if (found == game_data->missiles.end()) return;
+        Missile soul{ &found->second, corpse.unit.x, corpse.unit.y, 0, 0, 0, now_ms, now_ms + std::uint32_t(std::max(found->second.range, 1)) * 40, {} };
+        soul.visual_only = true;
+        pending.push_back(std::move(soul));
+    }
+
 auto Fight::corpse_guts(const Monster& monster, std::uint32_t now_ms) -> void {
         const auto found = game_data->missiles.find("monstercorpseexplode");
         if (found == game_data->missiles.end()) return;
@@ -763,6 +774,7 @@ auto Fight::kill_events(Monster& monster, KillRecord record, std::uint32_t now_m
                 // ponytail: the state's look isn't made (setfunc 17: redemption's missile, paladin_redeemed_soul).
                 monster.corpse_used = true;
                 monster.corpse_hide_at = std::numeric_limits<std::uint32_t>::max();
+                redeemed_look(monster, now_ms);
             } else if (hook.stat == d2d::rules::kStatHealAfterKill) top_up_life(d2d::rules::event_value(props, d2d::rules::kStatHealAfterKill));
             else if (hook.stat == d2d::rules::kStatHealAfterDemonKill && demon) top_up_life(d2d::rules::event_value(props, d2d::rules::kStatHealAfterDemonKill));
         }

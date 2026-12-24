@@ -13,6 +13,7 @@
 #include <test_data.hpp>
 #include <world.hpp>
 
+#include <algorithm>
 #include <cassert>
 #include <cstdint>
 #include <cstdio>
@@ -32,6 +33,8 @@ int main() try {
     redemption.calc[0] = d2d::rules::compile_calc("0", test.data.skills.names);   // never till the last frame
     GameData::MissileInfo row;
     row.name = "radamentdeath"; row.srv_do = 19; row.range = 400;
+    auto& soul_row = test.data.missiles["redemption"];
+    soul_row.name = "redemption"; soul_row.range = 18;
     Level tomb;
     tomb.id = 60;
     tomb.ds1 = d2d::ds1::Map(16, 16, 1, 1);
@@ -56,6 +59,7 @@ int main() try {
     assert(used() == std::pair(false, false));
     fight.radament_redeems(399 * 40);
     assert(used() == std::pair(true, false));
+    assert(std::ranges::count_if(fight.pending, [](const Missile& soul) { return soul.info->name == "redemption" && soul.visual_only; }) == 2);   // its look on each
 
     for (auto& corpse : fight.monsters) corpse.corpse_used = false;
     test.data.skills.rows[0x7c].calc[0] = d2d::rules::compile_calc("100", test.data.skills.names);
