@@ -529,7 +529,8 @@ auto Fight::suicide_blast(Monster& monster, std::span<Foe> foes, std::uint32_t n
             const int scale = d2d::rules::monster_crit(monster.stats.crit, monster.seed) ? 2 : 1;   // FUN_005ad730
             foe.take(d2d::rules::blast_damage(foe.fighter, (pts << 8) * scale, elem_type, elem_fine * scale, chill, monster.stats.prime_evil), monster.id);
         }
-        death_look(element == 1 ? "suicidefireexplode" : element >= 2 ? "suicideiceexplode" : "suicidecorpseexplode", monster, now_ms);
+        if (element >= 1) death_look(element == 1 ? "suicidefireexplode" : "suicideiceexplode", monster, now_ms);
+        death_look("suicidecorpseexplode", monster, now_ms);   // the client's, on top (FUN_004adbc0)
         d2d::log::info("{} blows up ({} physical{})", monster.npc.name, pts, element == 1 ? " + fire" : element >= 2 ? " + cold" : "");
     }
 

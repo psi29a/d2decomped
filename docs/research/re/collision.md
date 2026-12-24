@@ -3023,8 +3023,8 @@ otherwise returns the maker's answer untagged. Sixteen call sites in fourteen fu
   makes 0x1ac (`suicideiceexplode`) at level 1, and also, whatever the value
   (0 or less included), missile 0x1aa (`suicidecorpseexplode`) is made at
   its spot. The server (`monsters.md`, `deaths.cpp:238`) picks only one of
-  the three; the client adds the corpse one in addition. A visual-only
-  difference between halves, nothing for d2d to change.
+  the three; the client adds the corpse one in addition, and so does d2d
+  (`Fight::suicide_blast`).
 
 d2d: the server rules are ported (`Fight::golem_blast`, `shadow_nova`,
 `suicide_blast`, `boss_events`, `test_on_death_mods`); so are these looks
