@@ -30,8 +30,10 @@ stack argument is used only to clear its +0x18.  The body
     go to cursor_in_rect(left, top, right, bottom).  A hit takes the slot item
     through FUN_0063bde0(inventory, index), sets DAT_0x7bcbe8 to 1, and when
     that item differs from DAT_0x7bcbf8 stores it at DAT_0x7bcbf4 and
-    DAT_0x7bcbf8 and writes the box centre (left + right - sign) >> 1 to
-    DAT_0x721e3c and 0x721e44 with the top and bottom at 0x721e40 / 0x721e48.
+    DAT_0x7bcbf8 and writes the box centre, the signed sum left + right divided
+    by 2 truncating toward zero ((left + right - sign) >> 1, where sign is -1
+    for a negative sum and 0 otherwise), to DAT_0x721e3c and 0x721e44 with the
+    top and bottom at 0x721e40 / 0x721e48.
 
 EAX is whatever the last write left: the error return on the two bail-outs, the
 cursor y on a bounds miss, the cursor item on a held item, the box bottom on a
@@ -194,7 +196,10 @@ def model(case, mutation):
         if slot == globs[PREV_ITEM]:
             continue
         total = s32((left + right) & 0xFFFFFFFF)
-        centre = (((left + right) & 0xFFFFFFFF) >> 1) if mutation == "highlight_centre_unsigned" else total >> 1
+        if mutation == "highlight_centre_unsigned":
+            centre = ((left + right) & 0xFFFFFFFF) >> 1
+        else:
+            centre = (total - (-1 if total < 0 else 0)) >> 1
         globs[0x721E3C] = centre & 0xFFFFFFFF
         globs[0x721E44] = centre & 0xFFFFFFFF
         if mutation == "highlight_top_bottom_swapped":
@@ -265,6 +270,10 @@ FIXED = (
         width=0x7FFFFFFF, x=0x30000000, y=10,
         boxes=boxes((2, 0x20000000, 0x60000000, 5, 20)),
         slots=[0, 0, 0x0BEE0002] + [0] * 10)),
+    ("a box whose edges overflow to an odd negative sum", dict(
+        width=0x7FFFFFFF, x=0x30000000, y=10,
+        boxes=boxes((2, 0x20000001, 0x60000000, 5, 20)),
+        slots=[0, 0, 0x0BEE0002] + [0] * 10)),
 )
 
 
@@ -326,8 +335,8 @@ def run_case(machine, st, case, mutation):
     machine.w32(PANEL_X, case["panel_x"] & 0xFFFFFFFF)
     machine.w32(PANEL_Y, case["panel_y"] & 0xFFFFFFFF)
     machine.w32(SELECTED_UNIT, case["flag"] & 0xFFFFFFFF)
-    machine.w32(st["player_inv"] + 0x20, case["cursor_item"] & 0xFFFFFFFF)
-    machine.w32(st["unit"] + 0x60, case["unit_inv"] & 0xFFFFFFFF)
+    machine.view("inventory", st["player_inv"]).cursor = case["cursor_item"]
+    machine.view("unit", st["unit"]).inventory = case["unit_inv"]
     for address in OUT_GLOBS + CTRL_GLOBS:
         machine.w32(address, poison(address))
     machine.w32(st["arg"] + 0x18, SENTINEL)
@@ -404,7 +413,7 @@ def main():
     def slot_item(e):
         inventory, index = e.arg(0), e.arg(1)
         st["slot_calls"].append((inventory, index))
-        if inventory == 0 or e.r32(inventory) != ITEM_TAG:
+        if inventory == 0 or e.view("inventory", inventory).magic != ITEM_TAG:
             return 0
         if index > SLOT_MAX:
             return 0
@@ -417,9 +426,9 @@ def main():
     st["unit"] = machine.alloc(0x80)
     st["unit_inv"] = machine.alloc(0x40)
     st["arg"] = machine.alloc(0x40)
-    machine.w32(st["player_inv"], ITEM_TAG)
-    machine.w32(st["unit_inv"], ITEM_TAG)
-    machine.w32(st["player"] + 0x60, st["player_inv"])
+    machine.view("inventory", st["player_inv"]).magic = ITEM_TAG
+    machine.view("inventory", st["unit_inv"]).magic = ITEM_TAG
+    machine.view("unit", st["player"]).inventory = st["player_inv"]
 
     drawn = draw_cases(rng, max(0, args.count - len(FIXED)))
     cases = []
