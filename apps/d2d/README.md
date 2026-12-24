@@ -70,6 +70,11 @@ the keyboard's keys, as game.exe does (kept beside the saves as
 (no `pad_skill_buttons = 1`) has its button lines ignored: they were
 for the old layout, whose A was Attack / Use.
 
+**D2 Resurrected layout**, a row on the same page, puts the field's buttons
+where Diablo II: Resurrected has them: A interacts (LT + A is still a skill),
+LB held names every drop, View is the automap and the right stick's click swaps
+weapons. LB's two skills go. Skills are assigned from the skill panel, with Y.
+
 A character's buttons are set up the first time a pad plays it: the
 current left-click ability goes to RT and the right-click ability to RB (or
 their remapped destinations). Saved

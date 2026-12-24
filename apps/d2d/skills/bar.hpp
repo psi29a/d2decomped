@@ -260,6 +260,7 @@ struct SkillBar {
     std::array<int, 7> mode_other{};                 // the bank not in hand, its trigger last
     std::array<std::string, 6> mode_labels{};
     std::string mode_main_label, mode_set, mode_hint, mode_note, wheel_close, wheel_prompt, wheel_controls, assignment_feedback, strip_prompt;
+    std::string_view mode_corner_words = "Skills";  // what the second corner's button opens
     std::array<std::string, 2> mode_corners{};       // the menu's and the wheel's buttons, where the mouse's skills are
     bool portal_available = false;
     std::vector<int> wheel_ids;
@@ -350,7 +351,7 @@ struct SkillBar {
                     }
             };
             if (tray) {
-                for (const auto& [left_x, prompt, words] : { std::tuple{ kButtonLeftX, &mode_corners[0], "Menus" }, std::tuple{ button_right_x(), &mode_corners[1], "Skills" } }) {
+                for (const auto& [left_x, prompt, words] : { std::tuple{ kButtonLeftX, &mode_corners[0], std::string_view("Menus") }, std::tuple{ button_right_x(), &mode_corners[1], mode_corner_words } }) {
                     darken_box(framebuffer, left_x, ui_height() - kIcon, kIcon, kIcon, 1);
                     draw_prompt(framebuffer, *scene, left_x + (kIcon - prompt_width(*scene, *prompt)) / 2, ui_height() - kIcon + 6, *prompt);
                     draw_prompt(framebuffer, *scene, left_x + (kIcon - prompt_width(*scene, words)) / 2, ui_height() - prompt_height() - 6, words);

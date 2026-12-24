@@ -355,6 +355,47 @@ int main() try {
         dpad[Action::Character] = { Button::DpadUp, Bindings::kNone };   // the d-pad hops in a panel
         assert(clashes(dpad).size() == 1);                          // the hops; Belt1 is the field's
     }
+    // The D2 Resurrected layout: A is Interact and still the second set's skill, LB names the drops,
+    // View is the map, the right stick's click swaps weapons in the field and uses an item in a panel.
+    {
+        const Bindings layout = resurrected_bindings();
+        assert(clashes(layout).empty() && interact_slot(layout) == 0 && interact_slot(Bindings{}) == -1);
+        Config config;
+        config.bindings = layout;
+        std::map<std::string, std::string> cfg;
+        for (const auto& [key, value] : save_config(config)) cfg[key] = value;
+        const auto lookup = [&](const char* key) { const auto found = cfg.find(key); return found == cfg.end() ? nullptr : &found->second; };
+        std::vector<std::string> problems;
+        assert(load_config(lookup, problems) == config && problems.empty());
+
+        Mapper mapper{ config };
+        Actions actions = mapper.step(with(Button::South), Context::Game, 0.016f);
+        assert(actions.skill_slot == 0 && !actions.interact_press);   // the slot's press, played as Interact (played_sheet)
+        mapper.step(Sample{}, Context::Game, 0.016f);
+        actions = mapper.step(with(Button::LeftShoulder), Context::Game, 0.016f);
+        assert(actions.show_items && actions.skill_slot == -1);
+        assert(!mapper.step(Sample{}, Context::Game, 0.016f).show_items);
+        actions = mapper.step(with(Button::Back), Context::Game, 0.016f);
+        assert(has(actions, Key::Automap) && !actions.skill_picker);
+        mapper.step(Sample{}, Context::Game, 0.016f);
+        assert(has(mapper.step(with(Button::RightStick), Context::Game, 0.016f), Key::SwapWeapons));
+        mapper.step(Sample{}, Context::Panel, 0.016f);
+        actions = mapper.step(with(Button::RightStick), Context::Panel, 0.016f);
+        assert(actions.rclick_press && !has(actions, Key::SwapWeapons));
+
+        // A d2d.cfg from before Use Item was its own action: it goes where Interact was.
+        cfg.clear();
+        cfg["pad_skill_buttons"] = "1";
+        cfg["pad_interact"] = "right_trigger";
+        cfg["pad_main_skill"] = "right_stick";
+        const Config before = load_config(lookup, problems);
+        assert(problems.empty() && before.bindings[Action::UseItem] == before.bindings[Action::Interact]);
+        cfg["pad_main_skill"] = "right_trigger";
+        cfg["pad_skill_south"] = "none";
+        cfg["pad_interact"] = "south";                             // a panel's click: Use Item keeps its own
+        const Config own = load_config(lookup, problems);
+        assert(problems.empty() && own.bindings[Action::Interact][0] == Button::South && own.bindings[Action::UseItem][0] == Button::RightStick);
+    }
     // A rebound button does its new action, and the old one nothing.
     {
         Config config;

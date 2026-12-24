@@ -727,7 +727,7 @@ auto ClientSession::pad_fill_bar(const pad::SnapBox* box, const d2d::d2s::Item* 
     else if (choice.slot >= 0) bar.push_back(pad::hold_glyph(pad::Button::South) + " Equip");
     if (item)
         if (const auto use = item_use(*item); !use.label.empty())
-            bar.push_back((use.kind == ItemUseKind::None ? "" : label(pad::Action::Interact) + " ") + std::string(use.label));
+            bar.push_back((use.kind == ItemUseKind::None ? "" : label(pad::Action::UseItem) + " ") + std::string(use.label));
 }
 
 auto ClientSession::pad_frames(const Mouse& mouse) const -> bool { return pad::box_at(pad_boxes(), mouse.x, mouse.y) >= 0; }

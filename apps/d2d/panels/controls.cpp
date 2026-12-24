@@ -46,12 +46,13 @@ struct PadRow { PadRowKind kind; int index; std::string_view name; };
 constexpr PadRow kPadRows[] = {
     { kSetting, 0, "Left-handed sticks" }, { kSetting, 1, "Swap confirm and back" }, { kSetting, 2, "Dead zone" },
     { kSetting, 3, "Cursor speed" }, { kChoice, 0, pad::kChoices[0].name }, { kPreset, 0, "Right-handed layout" }, { kPreset, 1, "Left-handed layout" },
+    { kPreset, 3, "D2 Resurrected layout" },
     { kPreset, 2, "Restore default controller" }, { kGap, 0, "" },
     { kPadAction, int(pad::Action::Primary), "Click (panels, menus)" }, { kPadAction, int(pad::Action::Back), "Back (panel, store, dialog)" },
     { kPadAction, int(pad::Action::Inventory), "Inventory Screen" },
     { kPadAction, int(pad::Action::Character), "Character Screen" }, { kPadAction, int(pad::Action::SkillTree), "Skill Tree" },
-    { kPadAction, int(pad::Action::QuestLog), "Quest Log" }, { kPadAction, int(pad::Action::Automap), "Automap" },
-    { kPadAction, int(pad::Action::ToggleRun), "Toggle Run/Walk" }, { kPadAction, int(pad::Action::SwapWeapons), "Swap Weapons" },
+    { kPadAction, int(pad::Action::QuestLog), "Quest Log" }, { kPadAction, int(pad::Action::Automap), "Automap (panels)" },
+    { kPadAction, int(pad::Action::ToggleRun), "Toggle Run/Walk" }, { kPadAction, int(pad::Action::SwapWeapons), "Swap Weapons (panels)" },
     { kPadAction, int(pad::Action::SkillPicker), "Skill Wheel" }, { kPadAction, int(pad::Action::Recentre), "Centre Cursor" },
     { kPadAction, int(pad::Action::Belt1), "Use Belt 1" }, { kPadAction, int(pad::Action::Belt2), "Use Belt 2" },
     { kPadAction, int(pad::Action::Belt3), "Use Belt 3" }, { kPadAction, int(pad::Action::Belt4), "Use Belt 4" },
@@ -61,6 +62,8 @@ constexpr PadRow kPadRows[] = {
     { kPadAction, int(pad::Action::SkillWest), "Skill X" }, { kPadAction, int(pad::Action::SkillNorth), "Skill Y" },
     { kPadAction, int(pad::Action::SkillLeft), "Skill LB" }, { kPadAction, int(pad::Action::SkillRight), "Skill RB" },
     { kPadAction, int(pad::Action::MainSkill), "Main Skill" }, { kPadAction, int(pad::Action::Interact), "Interact" },
+    { kPadAction, int(pad::Action::UseItem), "Use Item (panels)" }, { kPadAction, int(pad::Action::ShowItems), "Show Items" },
+    { kPadAction, int(pad::Action::FieldAutomap), "Automap" }, { kPadAction, int(pad::Action::FieldSwap), "Swap Weapons" },
 };
 constexpr int kPadCount = int(std::size(kPadRows));
 
@@ -251,9 +254,9 @@ void ControlsUI::pad_edit(pad::Button pressed, std::uint32_t now_ms) {
         return;
     }
     if (row.kind == kPreset) {
-        // 1 swaps the sticks; 2 is the same layout as 0, under its own name.
+        // 1 swaps the sticks; 2 is the same layout as 0, under its own name; 3 is pad::resurrected_bindings.
         // The rows above it stay as set.
-        pad.bindings = {};
+        pad.bindings = row.index == 3 ? pad::resurrected_bindings() : pad::Bindings{};
         pad.swap_confirm = false;
         pad.swap_sticks = row.index == 1;
         editing = false;
@@ -271,7 +274,7 @@ void ControlsUI::pad_edit(pad::Button pressed, std::uint32_t now_ms) {
     const std::size_t slot = column == 1 ? 0 : 1;
     pad_message.clear();
     for (std::size_t other = 0; other < std::size_t(pad::Action::Count); ++other) {
-        if (other == std::size_t(action) || (pad::kWhere[other] & pad::kWhere[std::size_t(action)]) == 0) continue;
+        if (other == std::size_t(action) || !pad::exclusive(pad::Action(other), action)) continue;
         for (auto& button : pad.bindings.buttons[other])
             if (button == pressed) {
                 button = pad::Bindings::kNone;

@@ -20,8 +20,8 @@ namespace d2d::client {
     std::string prompt = "Choose an unidentified item";
     if (valid) {
         auto inputs = icon_of(pad::Action::Primary);
-        const auto interact = icon_of(pad::Action::Interact);
-        if (!interact.empty() && interact != inputs) inputs += (inputs.empty() ? "" : " / ") + interact;
+        const auto use = icon_of(pad::Action::UseItem);
+        if (!use.empty() && use != inputs) inputs += (inputs.empty() ? "" : " / ") + use;
         prompt = inputs + (inputs.empty() ? "" : " ") + "Identify item";
     }
     if (const auto cancel = icon_of(pad::Action::Back); !cancel.empty()) prompt += "    " + cancel + " Cancel";

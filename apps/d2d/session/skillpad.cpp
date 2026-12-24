@@ -40,6 +40,14 @@ std::filesystem::path sheet_path(const std::filesystem::path& directory, const s
 
 }  // namespace
 
+// A character's skill buttons as they play: Interact on a slot's button is that slot's first set.
+auto ClientSession::played_sheet(const std::string& name) const -> skillpad::Sheet {
+    const auto found = skill_sheets.find(sheet_key(name));
+    skillpad::Sheet sheet = found == skill_sheets.end() ? skillpad::Sheet{} : found->second;
+    if (const int slot = pad::interact_slot(pad_config.bindings); slot >= 0) sheet.set_slot(false, slot, skillpad::kInteract);
+    return sheet;
+}
+
 auto ClientSession::sheet_key(const std::string& name) const -> std::string {
     // The folder is part of the key, so two saves with one name do not share
     // a sheet. --no-save has no folder and never touches a file.
@@ -145,38 +153,47 @@ auto ClientSession::present_skill_pad() -> void {
     skillbar.mode_note.clear();
     if (now_ms < skill_note_until) skillbar.mode_note = skill_note;
     const auto& who = focused().character;
-    const auto stored = skill_sheets.find(sheet_key(who.name));
-    const skillpad::Sheet sheet = stored == skill_sheets.end() ? skillpad::Sheet{} : stored->second;
+    const skillpad::Sheet sheet = played_sheet(who.name);
     const bool alternate = skill_actions.modifier_held;
     skillbar.mode_modifier = alternate;
     const auto label_of = [&](pad::Action action) { return pad::glyph(pad_config.bindings, action); };
+    const auto bound = [&](pad::Action action) { return pad::button_of(pad_config.bindings, action) != pad::Bindings::kNone; };
     const auto shown_id = [&](int skill) {
         if (skillpad::binds_action(skill)) return skill;
         if (skill == kResurrectSkill) return skillbar.coop ? skill : skillpad::kEmpty;
         if (skill == skillpad::kUnset) skill = int(who.header.right_skill);
         return skill_known(who.name, skill) ? skill : skillpad::kEmpty;
     };
-    static constexpr std::array<pad::Action, skillpad::kSlots> kSlotActions = {
-        pad::Action::SkillSouth, pad::Action::SkillEast, pad::Action::SkillWest,
-        pad::Action::SkillNorth, pad::Action::SkillLeft, pad::Action::SkillRight };
     for (int index = 0; index < skillpad::kSlots; ++index) {
         const int skill = shown_id(sheet.slot(alternate, index));
         skillbar.mode_slots[std::size_t(index)] = skill;
         skillbar.mode_other[std::size_t(index)] = shown_id(sheet.slot(!alternate, index));
-        skillbar.mode_labels[std::size_t(index)] = label_of(kSlotActions[std::size_t(index)]);
+        skillbar.mode_labels[std::size_t(index)] = label_of(pad::kSkillSlots[std::size_t(index)]);
     }
     skillbar.mode_main = shown_id(sheet.trigger(alternate));
     skillbar.mode_other[skillpad::kSlots] = !alternate && sheet.alt_main == skillpad::kUnset ? skillpad::kEmpty : shown_id(sheet.trigger(!alternate));
     skillbar.mode_main_label = label_of(pad::Action::MainSkill);
     skillbar.mode_set = pad::glyph(pad::Button::LeftTrigger);
-    skillbar.mode_corners = { pad::glyph(pad::Button::Start), label_of(pad::Action::SkillPicker) };
+    // Show Items on a button of its own takes the place of the slot it left without one.
+    if (bound(pad::Action::ShowItems))
+        for (std::size_t index = 0; index < pad::kSkillSlots.size(); ++index)
+            if (!bound(pad::kSkillSlots[index])) {
+                skillbar.mode_slots[index] = skillpad::kShowItems;
+                skillbar.mode_other[index] = skillpad::kEmpty;         // the same in both sets
+                skillbar.mode_labels[index] = label_of(pad::Action::ShowItems);
+                break;
+            }
+    const bool picker = bound(pad::Action::SkillPicker);
+    skillbar.mode_corners = { pad::glyph(pad::Button::Start), picker ? label_of(pad::Action::SkillPicker) : bound(pad::Action::FieldAutomap) ? label_of(pad::Action::FieldAutomap) : "" };
+    skillbar.mode_corner_words = picker ? "Skills" : "Map";
     skillbar.mode_aura = view.aura;
     rebuild_wheel();
     skillbar.wheel_ids = wheel_ids;
     skillbar.wheel_at = wheel_at;
     skillbar.wheel_page = wheel_page;
     skillbar.wheel_on = skillbar.picking == 3;
-    skillbar.wheel_close = label_of(pad::Action::SkillPicker);
+    skillbar.wheel_close = pad::glyph(pad::Button::Start);
+    if (picker) skillbar.wheel_close.insert(0, label_of(pad::Action::SkillPicker) + " / ");
     skillbar.wheel_prompt.clear();
     if (skillbar.wheel_on) {
         skillbar.wheel_prompt = std::string(wheel_actions ? "Actions" : "Skills") + "  " +
@@ -184,7 +201,7 @@ auto ClientSession::present_skill_pad() -> void {
             std::to_string(std::max(1, (int(wheel_ids.size()) + skillpad::kWheelShown - 1) / skillpad::kWheelShown)) +
             "    " + pad::glyph(pad::Button::DpadLeft) + " " + pad::glyph(pad::Button::DpadRight) + " Tab    " + pad::glyph(pad::Button::DpadUp) + " " + pad::glyph(pad::Button::DpadDown)
             + " Page    " + pad::glyph(pad_config.swap_sticks ? pad::Button::LeftStick : pad::Button::RightStick) + " Aim";
-        skillbar.wheel_controls = "Press a button to put it there    " + skillbar.wheel_close + " / " + pad::glyph(pad::Button::Start) + " Done";
+        skillbar.wheel_controls = "Press a button to put it there    " + skillbar.wheel_close + " Done";
         skillbar.assignment_feedback = assignment_feedback;
     }
     skillbar.strip_on = skill_strip >= 0;
@@ -315,11 +332,12 @@ auto ClientSession::drive_wheel(const pad::Actions& actions) -> void {
     const int chosen = wheel_ids[std::size_t(std::clamp(wheel_at, 0, count - 1))];
     bool changed = false;
     if (actions.skill_slot >= 0 && actions.skill_slot < skillpad::kSlots) {
+        assignment_feedback = pad::glyph(pad_config.bindings, pad::kSkillSlots[std::size_t(actions.skill_slot)]);
+        if (!actions.modifier_held && actions.skill_slot == pad::interact_slot(pad_config.bindings)) {
+            assignment_feedback += " is Interact in this layout. Hold " + pad::glyph(pad::Button::LeftTrigger) + " for its other skill";
+            return;
+        }
         sheet.set_slot(actions.modifier_held, actions.skill_slot, chosen);
-        static constexpr std::array<pad::Action, 6> kDestinations = {
-            pad::Action::SkillSouth, pad::Action::SkillEast, pad::Action::SkillWest,
-            pad::Action::SkillNorth, pad::Action::SkillLeft, pad::Action::SkillRight };
-        assignment_feedback = pad::glyph(pad_config.bindings, kDestinations[std::size_t(actions.skill_slot)]);
         changed = true;
     }
     if (actions.main_skill) {
@@ -412,8 +430,8 @@ auto ClientSession::apply_skill_pad(PadPlayer& player_pad, const UnitState& unit
     };
     if (actions.interact_press) interact();
     if (&player_pad == &pad && loot_chooser.open) return;
-    const auto found = skill_sheets.find(sheet_key(std::string(name)));
-    const skillpad::Sheet sheet = found == skill_sheets.end() ? skillpad::Sheet{} : found->second;
+    const skillpad::Sheet sheet = played_sheet(std::string(name));
+    if (actions.show_items) pad_show_items = true;
     const auto fire = [&](int skill, bool press, bool button_down, bool& used) {
         // Holding the button keeps sending the skill. The world continues the
         // attack only while a skill command is still arriving.

@@ -799,6 +799,7 @@ struct ClientSession {
     int wheel_at = 0;
     int wheel_page = 0;                           // first icon of the wheel's visible window
     std::vector<int> wheel_ids;
+    [[nodiscard]] skillpad::Sheet played_sheet(const std::string& name) const;
     [[nodiscard]] std::string sheet_key(const std::string& name) const;
     void ensure_skill_sheet(std::string_view name);
     void load_skill_sheet(const std::string& name);
