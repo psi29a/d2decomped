@@ -104,6 +104,20 @@ void synthetic() {
     assert(left_threw == 5 && actor.character.items[1].quantity == 5 && actor.character.items[0].quantity == 4);
     actor.character.items.pop_back();
     assert(skill_refused(test.data, actor.character, 4) && !skill_refused(test.data, actor.character, 2));
+    // Attack doesn't start with a throwing potion for a weapon (FUN_004c5f30).
+    test.data.rules.types["tpot"].equiv = { "weap", "" };
+    auto& monster = fight.monsters.emplace_back();
+    monster.id = 90; monster.hit_points = monster.stats.hit_points = 10;
+    monster.unit.x = 4.4f; monster.unit.y = 4.f;
+    const auto attacks = [&] {
+        actor.attack_mon = int(fight.monsters.size()) - 1;
+        actor.attack_player = actor.pmode = -1;
+        actor.attack_skill = 0;
+        return fight.start_swing(2000);
+    };
+    assert(attacks());
+    knife_info.type = "tpot";
+    assert(!attacks() && actor.pmode < 0 && actor.attack_mon < 0);
     std::printf("synthetic: ok\n");
 }
 

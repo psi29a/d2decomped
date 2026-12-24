@@ -1251,6 +1251,7 @@ struct Fight {
     void pets_relocate(const Level* from, const Level* destination, float x, float y, std::uint32_t now_ms);   // the merc too
     // The player's pets cut to each pet type's cap at the skills' current levels (oldest first).
     void pets_recap(std::uint32_t now_ms);
+    [[nodiscard]] bool potion_wielded() const;                // a throwing potion as the weapon: Attack doesn't start
     [[nodiscard]] int blow_hand_of(const d2d::rules::Skill* skill) const;   // 0 the right's weapon, 1 the left's
     [[nodiscard]] bool talon_knocks(int column);              // Dragon Talon's last kick's roll
     [[nodiscard]] int shape_to_hit(int lvl);                  // the to-hit % of the shapes the player is in

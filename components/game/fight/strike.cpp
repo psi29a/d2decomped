@@ -845,6 +845,7 @@ auto Fight::start_swing(std::uint32_t now_ms, bool shown) -> bool {
                 }
             }
         }
+        if (!shown && actor->swing_skill == 0 && potion_wielded()) { actor->attack_mon = actor->attack_player = -1; return false; }
         const auto* used = game_data->skills.get(actor->swing_skill);
         set_pmode(swing_mode(), now_ms);
         start_sequence(now_ms);
@@ -922,6 +923,12 @@ auto Fight::skill_sequence() const -> std::span<const d2d::rules::SeqFrame> {
         std::string weapon_class = attack_anim.name.size() >= 7 ? attack_anim.name.substr(4) : "hth";
         for (auto& letter : weapon_class) letter = char(std::tolower((unsigned char)letter));
         return d2d::rules::sequence(skill->seqnum, weapon_class);
+    }
+
+// Attack's start (FUN_004c5f30; the server's do FUN_0056f070 gives 0 for the same): none with a throwing potion for a weapon.
+auto Fight::potion_wielded() const -> bool {
+        const auto* weapon = d2d::rules::wielded_weapon(game_data->rules, actor->character.items);
+        return weapon && throwing_potion(*game_data, weapon->code);
     }
 
 // The movement a moving skill starts with (its srvstfunc):
