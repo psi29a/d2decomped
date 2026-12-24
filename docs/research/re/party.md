@@ -430,11 +430,7 @@ it has no row there. "Local" is the local player (`FUN_00463dd0`, `names.tsv`
 `mine` in a relation query is that id. `FUN_004dc440(ECX, EDX, mask)` is the
 relation read from party.md, with ECX the first record's id and EDX the second.
 Some callers pass the two ids the other way round: those rows say "swapped".
-Rows run in address order. `FUN_0047a170` (`roster_not_squelched`) is the one row here with its own
-oracle:
-`tools/emu/roster_not_squelched.py` hooks `roster_find` and `FUN_004dc440`, lets
-`FUN_00463dd0` run stock over `DAT_007a6a70`, and checks the answer, the arguments of
-both calls and ESI after the return.
+Rows run in address order.
 
 | Function | Operation | Callers |
 |---|---|---|
@@ -451,7 +447,7 @@ both calls and ESI after the return.
 | `FUN_0047a0d0` | ECX id, EDX dword, stack word (`ret 4`): `roster_find`; when found, `+0x14` := EDX, `+0x24` := the word (the area of party.md), then `FUN_00479ab0` (the regroup pass below) and `FUN_0049a640` | none |
 | `FUN_0047a120` | ECX record: 0 when null or `+0x22` is 0xffff. Else 1 when `FUN_00465400` of the local unit equals `+0x22`. With no local player `FUN_00465400` gets ECX 0; that is not traced | none |
 | `FUN_0047a150` | ECX id: `roster_find`; returns the dword `+0x14`, or 0 when absent | `FUN_00493a00` |
-| `FUN_0047a170` | ECX id: `roster_find`; absent gives 1. Else the local id (`-1` without one) in ECX, the record's `+0x10` in EDX and mask 4 (squelched) to `FUN_004dc440`: 1 when that mask is 0, and ESI is the only callee-saved register | `FUN_0049f490` |
+| `FUN_0047a170` | ECX id: `roster_find`; absent gives 1. Else 1 when relation bit 4 (squelched) from the local player to the record is 0 | `FUN_0049f490` |
 | `FUN_0047a1b0` | ECX record, EDX pointer, stack pointer (`ret 4`): `*EDX` := `+0x28`, `*stack` := `+0x2c`, the x and y that `FUN_0047a100` stores; null writes 0 to both | `FUN_0045ab60` |
 | `FUN_0047a270` | ECX id, EDX, stack dword (`ret 4`): `roster_find`; `+0x3c` := EDX, `+0x40` := the stack dword | `FUN_0045e9d0` |
 | `FUN_0047a290` | ECX id: walks the roster list (`DAT_007bb5c0`) for the first record whose `+0x3c` or `+0x40` equals the id; returns record + 0x66 (the name), else 0 | `FUN_00454f30` |

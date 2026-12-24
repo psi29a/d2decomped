@@ -147,6 +147,8 @@ def prepare(machine, case):
 
 def found(case):
     """The index of the first record of kind 0xd, or None."""
+    if case.head == "null":
+        return None
     for i, (kind, _intro, _state) in enumerate(case.chain):
         if kind == KIND:
             return i

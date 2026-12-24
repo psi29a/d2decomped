@@ -624,6 +624,18 @@ public:
             if (!d2d::userdir::save_cfg(cfg, { { "scalemode", scaleMode_->currentData().toString().toStdString() } }))
                 QMessageBox::warning(this, tr("Settings"), tr("Could not write %1").arg(from_path(cfg)));
         });
+        // d2d.cfg's `resolution`, game.exe's registry Resolution and d2d's Video
+        // Options row: 0 is 640x480, anything else 800x600 (the game's screen;
+        // the menus stay 800x600).
+        resolution_ = new QComboBox(this);
+        resolution_->addItem(tr("800x600"), 1);
+        resolution_->addItem(tr("640x480"), 0);
+        resolution_->setToolTip(tr("The game screen's resolution, as Video Options sets it in game. 640x480 makes the HUD and panels bigger."));
+        connect(resolution_, &QComboBox::currentIndexChanged, this, [this] {
+            const auto cfg = d2d::userdir::user_dir("d2d") / "d2d.cfg";
+            if (!d2d::userdir::save_cfg(cfg, { { "resolution", std::to_string(resolution_->currentData().toInt()) } }))
+                QMessageBox::warning(this, tr("Settings"), tr("Could not write %1").arg(from_path(cfg)));
+        });
         // `video = 0` is d2d's --no-video, so the box is the inverse.
         skipVideo_ = cfgCheckBox(tr("Skip intro movies"), "video", "0", "1");
         skipVideo_->setToolTip(tr("Start at the main menu without the logo and intro cinematics."));
@@ -753,15 +765,14 @@ public:
         optionsRow->addSpacing(12);
         optionsRow->addWidget(skipVideo_);
         optionsRow->addStretch();
-#ifdef Q_OS_ANDROID
         layout->addLayout(optionsRow);
-        optionsRow = new QHBoxLayout;   // Scaling on its own row: "Skip intro movies" ran into it upright
-#endif
+        optionsRow = new QHBoxLayout;   // the boxes on their own row: one row is wider than the window, a phone's too
         optionsRow->addWidget(new QLabel(tr("Scaling:"), this));
         optionsRow->addWidget(scaleMode_);
-#ifdef Q_OS_ANDROID
+        optionsRow->addSpacing(12);
+        optionsRow->addWidget(new QLabel(tr("Resolution:"), this));
+        optionsRow->addWidget(resolution_);
         optionsRow->addStretch();
-#endif
         layout->addLayout(optionsRow);
 
 #ifndef Q_OS_ANDROID
@@ -847,11 +858,12 @@ private:
             if (!dir.empty()) d2d::userdir::load_cfg(dir / "d2d.cfg", cfg);
         if (patch_path_.isEmpty())   // a hand-set `patch =` in d2d.cfg counts
             patch_path_ = QString::fromStdString(cfg["patch"]);
-        const QSignalBlocker quiet(fullscreen_), quiet_widescreen(widescreen_), quiet_video(skipVideo_), quiet_scale(scaleMode_);   // loading isn't a change to write back
+        const QSignalBlocker quiet(fullscreen_), quiet_widescreen(widescreen_), quiet_video(skipVideo_), quiet_scale(scaleMode_), quiet_resolution(resolution_);   // loading isn't a change to write back
         fullscreen_->setChecked(cfg["fullscreen"] == "1");
         widescreen_->setChecked(cfg["widescreen"] == "1");
         skipVideo_->setChecked(cfg["video"] == "0");
         scaleMode_->setCurrentIndex(std::max(0, scaleMode_->findData(QString::fromStdString(cfg["scalemode"]))));   // unset: Pixel art, d2d's default
+        resolution_->setCurrentIndex(cfg.contains("resolution") && cfg["resolution"] == "0" ? 1 : 0);   // unset: 800x600
         source_ = settings.value("game/source", "manual").toString();
 #ifdef Q_OS_ANDROID
         adoptLodPatch();
@@ -1567,6 +1579,7 @@ private:
     QCheckBox* fullscreen_{};
     QCheckBox* widescreen_{};
     QComboBox* scaleMode_{};
+    QComboBox* resolution_{};
     QCheckBox* skipVideo_{};
     QCheckBox* crashReports_{};
     QLineEdit* crashNotes_{};

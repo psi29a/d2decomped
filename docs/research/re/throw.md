@@ -46,8 +46,9 @@ implementation").
   dual-wielder: that weapon when wielded, else the other hand's item
   (`FUN_00643d60(slot)`: `FUN_0063bde0` on the other body slot, any
   item). Skill 4 (Left Hand Throw) takes the other one the other way
-  round, and skill 5 (Left Hand Swing) wants it a weapon; d2d uses
-  neither.
+  round (its do `FUN_0056f550`, srvdofunc 5, throws that one; d2d:
+  `rules::throw_hand(.., left)`), and skill 5 (Left Hand Swing) wants it
+  a weapon; d2d doesn't use that one.
 - `FUN_0056f460` (Throw's srvdofunc 3) takes its item the same way, the
   other hand's whenever the first weapon isn't wielded, and throws it
   (`FUN_0056ecb0`; a throwing potion, ItemTypes row 0x26, through

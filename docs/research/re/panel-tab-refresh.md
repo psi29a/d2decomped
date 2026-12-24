@@ -108,3 +108,12 @@ reset-cursor-item call dropped and its ECX zeroed, the store test dropped, the u
 rectangle's lower x and upper y made exclusive, the page byte zeroed, the hover flag left alone, the cursor
 argument passed nonzero, the layout EAX wrong and the epilogue off by four. Each is caught at `--count 1`
 as well as on the default run.
+
+## Plumbing d2d does its own way
+
+Nothing to port: `replaced.tsv` has a row for each.
+
+| Functions | What | In d2d |
+|---|---|---|
+| `FUN_00486b30`, `FUN_00486b80`, `FUN_004888c0` | which page modes let an item be clicked: 1..4, 0xb, 0xc, 0xe, 0xf, 0x13; nothing in hand | its store keeps its toggled button (Store::mode) until it is pressed again, through a deal; the stash and trade pages are plain flags |
+| `FUN_00489da0`, `FUN_00489e00`, `FUN_00489ee0`, `FUN_00489f50`, `FUN_004b8940`, `FUN_004b91f0` | the page's mode set or cleared as it opens and shuts, the inventory with it; the stash's object id kept | its store keeps its toggled button (Store::mode) until it is pressed again, through a deal; the stash and trade pages are plain flags |

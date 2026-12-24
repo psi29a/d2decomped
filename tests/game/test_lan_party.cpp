@@ -9,6 +9,7 @@
 // roster and the click over the wire. tools/emu/party_buttons.py runs game.exe's
 // functions on the same steps and checks the same states.
 #include <character.hpp>
+#include <cues.hpp>
 #include <d2s_items.hpp>
 #include <ds1.hpp>
 #include <gamedata.hpp>
@@ -16,6 +17,7 @@
 #include <player_relations.hpp>
 #include <protocol.hpp>
 #include <replication.hpp>
+#include <sound_ids.hpp>
 #include <world.hpp>
 
 #include <cassert>
@@ -135,6 +137,14 @@ int main() try {
                 if (const auto* line = std::get_if<ev::Message>(&event); line && line->kind == ev::Message::chat) heard += player->character.name.substr(0, 1);
         return heard;
     };
+    // A spoken phrase (C->S 0x3f, FUN_0054c070): the class's voice on the speaker for all near, one a frame.
+    world.cues.due.clear();
+    world.act_as(bob);
+    for (const int which : { 0, 3, 9 }) world.apply(cmd::Phrase{ which }, 1000);
+    world.apply(cmd::Phrase{ 7 }, 1040);
+    assert(world.cues.due.size() == 2 && world.cues.due[0].unit == unit_key(kSoundOnPlayer, bob.id));
+    const int take = world.cues.due[0].sound - d2d::rules::sound_ids::phrase(bob.character.character_class, 0);
+    assert(take == 0 || take == 1);
     assert(says(bob) == "ABC" && says(dan) == "ABCD");
     assert(says(amy) == "ABD" && says(cid) == "ABCD");
     click(cid, amy, 3, 0);

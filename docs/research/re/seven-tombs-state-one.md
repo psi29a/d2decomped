@@ -22,8 +22,8 @@ predicate `Q14_IsSevenTombsAtState1` next to its sibling
 The sibling's shape fixes the width: `FUN_0059d7c0` compares the same byte with
 `CMP byte ptr [EAX+0xc],0x2` and `JNC`, answering 1 below 2. A record whose
 `+0xc` word holds `0x100` therefore reads state 0 here and "not started" there;
-a word compare would answer 1 for `0x100` and `0xFF01` alike, which the oracle's
-fixed cases pin.
+a word compare would answer 0 for `0x101` and `0xFF01`, where the byte compare
+answers 1, which the oracle's fixed cases pin.
 
 The caller reads the answer as a latch on the Jerhyn data block: at `0x59f614`
 the call is followed by `TEST AL,AL`, a store of 1 into `[ESI+0x12]` when it is

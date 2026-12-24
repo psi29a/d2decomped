@@ -208,6 +208,7 @@ NpcAct jarjar_think(NpcBrain& brain, int x, int y, int frame, bool aside, bool s
         return stand(20);
     }
     if (!aside) {
+        // 0x59aec0: whether the guard is aside.
         if (brain.guard_frame < frame && frame - brain.guard_frame < 200) return stand(20);
         if (npc_distance(x, y, brain.home_x, brain.home_y) > 1) { brain.guard_frame = frame; return walk(brain.home_x, brain.home_y); }
         if (auto heeded = npc_heed(brain, x, y, visitor)) { brain.guard_frame = frame; return *heeded; }

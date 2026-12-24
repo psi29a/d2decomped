@@ -165,5 +165,5 @@ comes back. It re-applies the saved mods and the superunique index. It
 re-binds quests by hcIdx: 6 → 5, 0x27 → 4, and the later acts'.
 
 It does **not** re-set special AI 0xd on a restored Countess (bugs.md 15).
-d2d never frees a room, so a d2d Countess keeps it (drlg.md "A room's
-life on the server").
+d2d releases a room but keeps its monsters as they are, so a d2d Countess
+keeps it (drlg.md "A room's life on the server").

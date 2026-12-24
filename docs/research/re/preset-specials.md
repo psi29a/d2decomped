@@ -81,7 +81,7 @@ cd tools/emu && .venv/bin/python quest_object_post_hook.py --exe /path/to/game.e
 
 | Address | Name | Reading | d2d |
 |---|---|---|---|
-| `FUN_00545c90` | `quest_object_post_hook` | EDX a preset word pointer, no stack arguments (`RET 4`): a null pointer, or a word at `+0` other than 2, returns with EAX untouched. Otherwise the word at `+4` minus 0x1cb selects the act 2+ object post-hook: 0x1cb -> `FUN_0058ad80`, 0x1cd -> `FUN_0058ae10`, 0x21f -> `FUN_00587950`, each reached by `POP EBP` then `JMP`, so the helper's own `RET 4` pops the caller's argument. Any other id returns 0 | no counterpart: d2d spawns preset objects through its own object table |
+| `FUN_00545c90` | `quest_object_post_hook` | EDX a preset word pointer, one stack word it only hands on (`RET 4`): a null pointer returns with EAX untouched, a word at `+0` other than 2 with that word in EAX. Otherwise the word at `+4` minus 0x1cb selects the act 2+ object post-hook: 0x1cb -> `FUN_0058ad80`, 0x1cd -> `FUN_0058ae10`, 0x21f -> `FUN_00587950`, each reached by `POP EBP` then `JMP`, so the helper's own `RET 4` pops the caller's argument. Any other id returns the id minus 0x21f | no counterpart: d2d spawns preset objects through its own object table |
 
 The oracle hooks the three helpers and the record lookup, so the selected target
 is observed rather than run, and `--mutation-check` plants one defect at a time

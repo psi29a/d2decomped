@@ -118,6 +118,7 @@ NpcAct navi_think(NpcBrain& brain, Rng& seed, bool listed, const NpcVisitor& vis
 // FUN_005467e0's Tyrael branch can't run (bugs.md #116): Act 5's list never is.
 struct NpcReturns {
     // 0x732738 {MonStats class, bit} (the intro bits' too); any other class bit 0.
+    // 0x572420, 0x572470: an NPC's bit set and read.
     static constexpr std::array<std::pair<int, int>, 34> kBits{ { { 147, 1 }, { 148, 2 }, { 150, 3 }, { 155, 4 }, { 154, 5 }, { 265, 6 }, { 175, 7 },
         { 176, 8 }, { 177, 9 }, { 178, 10 }, { 202, 11 }, { 200, 12 }, { 210, 13 }, { 201, 14 }, { 198, 15 }, { 199, 16 }, { 244, 17 }, { 245, 18 },
         { 246, 19 }, { 251, 20 }, { 252, 21 }, { 253, 22 }, { 254, 23 }, { 255, 24 }, { 256, 25 }, { 257, 26 }, { 264, 27 }, { 297, 28 }, { 511, 29 },

@@ -41,6 +41,7 @@ struct WarpFade {
 
 // The draw mode the software renderer gives an alpha byte (DirectDraw slot +0xbc, FUN_005128b0): 0xc0
 // and up solid (5), 0x80 mode 2, 0x40 mode 1, any other above 0 mode 0; -1 for 0, nothing drawn.
+// 0x4f6340: the rectangle drawn at that alpha.
 [[nodiscard]] constexpr int warp_fade_mode(int alpha) {
     return alpha >= 0xc0 ? 5 : alpha >= 0x80 ? 2 : alpha >= 0x40 ? 1 : alpha > 0 ? 0 : -1;
 }

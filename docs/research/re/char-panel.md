@@ -332,7 +332,8 @@ coordinates, y = the button's bottom:
 What a point does is the server's: d2d adds CharStats' per-point gains
 (`LifePerVitality`, `StaminaPerVitality`, `ManaPerMagic`, in quarter
 points) to current and max — `components/rules` `spend_stat_points`. The
-0x3a handler itself isn't traced yet.
+0x3a handler itself isn't traced yet. In a joined game the packet goes to
+the host too (`c2s::stat_points`).
 
 ## Level up: the New Stats / New Skills buttons, the sound
 
@@ -390,7 +391,9 @@ cursor_button_click. Release still over it (`FUN_004a6840` /
 and UI 4 on (the tree); any release lets go. With `FUN_004f5160` = 2 the
 buttons sit on the control panel instead (`FUN_004a6a70` /
 `FUN_004a6da0`, hit `FUN_004a65e0` / `FUN_004a6690`: W/2−194 / W/2+163,
-bottom H−8, frame 2, a hover tooltip at H−50); d2d draws the other layout.
+bottom H−8, frame 2 with no points, a hover tooltip at H−50); the clicks'
+tables (`0x6d5fe8`, `0x6d600c`) are registered with UI 6 / 7 (`0x4557f1`,
+`0x45581b`), so only while there are points. d2d: `level_buttons`' `on_panel`.
 
 ## The HUD: globes, experience, run / walk, stamina
 
@@ -762,3 +765,12 @@ The keyboard integration check verifies no invented Character action at the
 old added location with zero points, then verifies the New Stats button opens
 Character with points available. Retail skill-tree close placement is separately
 oracle-checked in skill-tree.md.
+
+## Plumbing d2d does its own way
+
+Nothing to port: `replaced.tsv` has a row for each.
+
+| Functions | What | In d2d |
+|---|---|---|
+| `FUN_00487990`, `FUN_004879d0` | the hover's kept item and box cleared | works the hovered item out again each frame |
+| `FUN_004a7aa0` | 0x724826's 15 label widths measured once | measures the character panel's labels as it draws them |

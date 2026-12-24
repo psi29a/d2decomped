@@ -85,7 +85,8 @@ auto ClientSession::cairn_opened(std::uint32_t frame_ms) -> void {
 auto ClientSession::walk(const Mouse& mouse, bool over_ui, Audio& audio, std::uint32_t frame_ms, std::uint32_t last_ms) -> void {
         frame_now = frame_ms;
         if (net_game) {
-            net_game->pump(wall_ms, wall_ms - wall_last_ms);
+            // The transport's timeouts (heard_ms, kSilentMs) run on NetGame::steady_now(), the clock the join handshake started on, not the frame clock (which steps 40 ms a frame when headless).
+            net_game->pump(NetGame::steady_now(), wall_ms - wall_last_ms);
             // The host moved us (a correction, later warps and waypoints): there we are.
             // Only a spot on d2d's level: a warp's or waypoint's lands as d2d
             // takes it too (the same exit spot, FUN_005550b0).
@@ -448,6 +449,7 @@ auto ClientSession::walk(const Mouse& mouse, bool over_ui, Audio& audio, std::ui
         if (std::uint32_t(skillbar.left) != character.header.left_skill) net.send(cmd::SelectSkill{ skillbar.left, true });
         if (std::uint32_t(skillbar.right) != character.header.right_skill || (view.aura != 0) != (scene->skills.get(skillbar.right) && scene->skills.get(skillbar.right)->aura))
             net.send(cmd::SelectSkill{ skillbar.right, false });
+        focused().charged = skillbar.items();        // the save keeps which items they come from (World::save_header)
         // The skill shrine's +all skills while its boost lasts.
         skillbar.extra.clear();
         for (const auto& [id, value] : view.boost) if (id == d2d::d2s::kAllSkills) skillbar.extra.push_back({ .stat = d2d::d2s::kAllSkills, .value = value });
@@ -637,6 +639,7 @@ auto ClientSession::handle(const Event& event, Audio& audio, std::uint32_t frame
             d2d::rules::automap_pause(automap_reveal.step);
             return;
         }
+        if (const auto* shaken = std::get_if<ev::Quake>(&event)) { shake.start(shaken->quake.power, shaken->quake.rise, shaken->quake.hold, shaken->quake.fall, frame_ms); return; }
         if (const auto* quake = std::get_if<ev::QuestQuake>(&event)) { quest_quakes.push_back({ quake->kind, frame_ms }); return; }
         if (const auto* stones = std::get_if<ev::StoneOrder>(&event)) { scroll.order = stones->order; return; }   // 0x7bf098, 0x7bf254 = 0
         if (const auto* cursor = std::get_if<ev::UseCursor>(&event)) {   // S->C 0x3f: the identify cursor, as a right-click on the scroll

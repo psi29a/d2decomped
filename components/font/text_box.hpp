@@ -23,6 +23,18 @@ struct TextBoxRow {
 // (control +0x5c): 2 centres a row, else it starts at x + margin_x;
 // 0x20 skips wrapping.
 inline constexpr int kTextBoxCentre = 2, kTextBoxNoWrap = 0x20;
+
+// The space under a row (FUN_004fb5a0, tools/emu/textbox_row_spacing.py) by the language and the font's own height; the
+// character list's (its rows made under FUN_004fb590's flag) has its own, and takes -7 for Korean and -2 for the
+// languages 6, 9 and 10 besides (FUN_004380f0 -> FUN_004fb740).
+constexpr int text_row_space(int language, int font_height, bool character_list = false) {
+    constexpr int kKorean = 7, kChinese = 9;
+    if (character_list && language == kChinese) return 3 - 2;
+    if (character_list && (language == 6 || language == 10)) return -2;
+    const int space = language != kKorean && language != kChinese ? 4 : font_height > 13 ? 8 : font_height > 7 ? 7 : 6;
+    return character_list && language == kKorean ? space - 7 : space;
+}
+
 template<class Measure>
 auto text_box_rows(const std::vector<std::string_view>& texts, int x, int bottom, int width, int height,
                    int font_height, Measure measure, int margin_x = 0, int margin_y = 0,
@@ -39,6 +51,15 @@ auto text_box_rows(const std::vector<std::string_view>& texts, int x, int bottom
         pending.pop_back();
         const auto first = line.find_first_not_of(" \t\n\r\v\f");
         line = first == std::string_view::npos ? std::string_view{} : line.substr(first);
+        // FUN_004fbee0: a row that isn't wrapped keeps the units whose width is under the box's whole width.
+        if ((flags & kTextBoxNoWrap) != 0) {
+            std::size_t kept = 0;
+            for (std::size_t index = 0; index < line.size(); kept = index) {
+                index += d2d::tbl::unit_at(line, index).length;
+                if (measure(line.substr(0, index)) >= width) break;
+            }
+            line = line.substr(0, kept);
+        }
         if ((flags & kTextBoxNoWrap) == 0 && measure(line) >= available_width && !line.empty()) {
             std::size_t last_space = std::string_view::npos;
             std::size_t cut = line.size();

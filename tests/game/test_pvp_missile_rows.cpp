@@ -123,7 +123,8 @@ int main() try {
         assert(!spent && struck.player_blows.empty());
     }
 
-    // Guided Arrow (hit 10): passes the player while its monster lives; with none it strikes them.
+    // Guided Arrow (hit 10, tools/emu/guided_arrives.py): sent at a monster it passes the player, that one dead too; sent
+    // at them, or on past its point, it strikes them.
     {
         auto& sought = fight.monsters.emplace_back();
         sought.hit_points = 10;
@@ -134,15 +135,20 @@ int main() try {
         const bool ended = fight.player_missile_hits(missile, struck, 1200);
         assert(!ended && struck.player_blows.empty());
         fight.monsters.back().hit_points = 0;
+        const bool ended_dead = fight.player_missile_hits(missile, struck, 1220);
+        assert(!ended_dead && struck.player_blows.empty());
+        for (const bool hunted : { true, false }) {
         bool landed = false;
         for (std::uint32_t when = 1240; when < 1240 + 100 * 40 && !landed; when += 40) {
             auto again = fresh("guidedarrow", skill_of(*data, "Guided Arrow"));
-            again.target = missile.target;
+            if (hunted) again.hunted = struck.id;
+            else again.guide = Missile::Guide::kOnward;
             static_cast<void>(fight.player_missile_hits(again, struck, when));   // spent or not, the blow is what's checked
             for (const auto& blow : struck.player_blows) landed = landed || blow.taken.hit;
             struck.player_blows.clear();
         }
         assert(landed);
+        }
         fight.monsters.clear();
     }
 

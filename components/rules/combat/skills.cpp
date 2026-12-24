@@ -124,13 +124,14 @@ Calc compile_calc(std::string_view src, const CalcNames& names, std::string* err
         for (const auto& [key, id] : table) if (lower(key) == lower(name)) return id;
         return -1;
     };
+    // 0x6c1820
     auto arity = [](const Pending& entry) { return entry.kind == 1 ? (entry.value == kCalcSkillLevel ? 3 : 2) : entry.kind == Calc::Neg ? 1 : entry.kind == Calc::Cond ? 3 : 2; };
     auto emit_pending = [&](const Pending& entry, bool write = true) {
         if (depth < arity(entry)) { fail("an operator is missing an operand"); return; }
         depth += 1 - arity(entry);
         if (write) out.code.push_back(entry.kind == 1 ? Calc::Ins{ Calc::Call, entry.value } : Calc::Ins{ Calc::Op(entry.kind) });
     };
-    auto value = [&](Calc::Op opcode, int operand) {
+    auto value = [&](Calc::Op opcode, int operand) {   // 0x6c19c0, 0x6c1a50: a constant, an operand
         if (names.items && opcode == Calc::Operand) out.code.push_back({ Calc::Const, 0 });   // LAB_00627b40: every operand 0
         else out.code.push_back({ opcode, operand });
         ++depth; operand_last = true;
@@ -352,6 +353,12 @@ int elem_length(const SkillTables& skill_tables, const Skill& skill, const CalcE
 // The skill's own physical damage in 256ths (FUN_00647bc0 without the
 // weapon share): (MinDam + brackets) plus DmgSymPerCalc percent, << HitShift.
 int skill_phys(const SkillTables& skill_tables, const Skill& skill, const CalcEnv& env, int lvl, bool max, int depth) {
+    // A kick's (0x647bd5): a quarter to a third of strength + dexterity - 20, a monster's of its level x 3, at least 1
+    // before the division; no brackets and no synergy. tools/emu/kick_base.py.
+    if (skill.kick && (env.stat || env.monster_level > 0)) {
+        const int base = env.monster_level > 0 ? env.monster_level * 3 : env.stat(d2d::d2s::kStr) + env.stat(d2d::d2s::kDex) - 20;
+        return (std::max(base, 1) / (max ? 3 : 4)) << 8;
+    }
     if (lvl < 1) return 0;
     int damage = (max ? skill.maxdam : skill.mindam) + level_bonus(max ? skill.maxdam_lev : skill.mindam_lev, lvl);
     if (!skill.dmg_sym.empty()) damage += damage * eval_calc(skill_tables, skill.dmg_sym, env, skill.id, lvl, depth + 1) / 100;
@@ -833,6 +840,7 @@ AttackLine attack_line(const SkillTables& skill_tables, const Skill& skill, cons
     // throw takes none.
     const int progressive = skill.finishing && skill.descatt != 3 ? unit.progressive_tohit : 0;
     const int tohit = skill_tohit(skill_tables, skill, env, lvl) + progressive;
+    // 0x4eda80: the hand's skill by its descatt, 0 with none.
     const auto rating = [](const Fighter& hand, int pct) { return int(std::int64_t(hand.ar_base) * pct / 100 + hand.ar_base); };
     // FUN_004e8ec0 on one hand: its rating with its weapon's mastery (342, FUN_00645830 flag 0), 0 for a
     // throwing potion (type 0x26, FUN_0062b400).
@@ -853,6 +861,7 @@ AttackLine attack_line(const SkillTables& skill_tables, const Skill& skill, cons
         } else {
             line.attack_rating = weapon_rating(fighter, unit.thrown);
         }
+    // 0x4e9590: the descatt entry.
     } else if (skill.descatt == 3) {
         // FUN_004e9160: the throw mastery's to-hit (FUN_00645830 flag 0 under state throwingmastery) for the
         // melee one; 0 for a throwing potion.
@@ -881,7 +890,7 @@ int calc_operand(const SkillTables& skill_tables, const Skill& skill, const Calc
         case 0: return calc_ln(params[0], params[1], lvl);  case 1: return calc_dm(params[0], params[1], lvl);
         case 2: return calc_ln(params[2], params[3], lvl);  case 3: return calc_dm(params[2], params[3], lvl);
         case 4: return calc_ln(params[4], params[5], lvl);  case 5: return calc_dm(params[4], params[5], lvl);
-        case 6: return calc_ln(params[6], params[7], lvl);  case 7: return calc_dm(params[6], params[7], lvl);
+        case 6: return calc_ln(params[6], params[7], lvl);  case 7: return calc_dm(params[6], params[7], lvl);   // 0x643580
         case 8: case 9: case 10: case 11: case 12: case 13: case 14: case 15: return params[std::size_t(code - 8)];
         case 16: return lvl;
         case 17: return elem_damage(skill_tables, skill, env, lvl, false, depth) >> 8;          // edmn
@@ -891,7 +900,7 @@ int calc_operand(const SkillTables& skill_tables, const Skill& skill, const Calc
         case 21: return mana_cost(skill, lvl) >> 8;                                  // mana
         case 22: return lvl < 1 ? 0 : (((skill.mana + skill.lvlmana * (lvl - 1)) * 25 / 2) << (skill.manashift & 31)) >> 8;   // mps
         case 23: case 24: case 25: {                                             // math / madm / macr
-            for (std::size_t k = 0; k < 5; ++k) {
+            for (std::size_t k = 0; k < 5; ++k) {   // 0x647e00
                 const int stat = skill.passive_stat[k], want = 0x156 + (code - 23);
                 if (stat == want || stat == want + 3) return eval_calc(skill_tables, skill.passive_calc[k], env, skill.id, lvl, depth + 1);
             }
@@ -934,7 +943,7 @@ std::vector<PassiveStat> passive_stats(const SkillTables& skill_tables, const Ca
                                        const std::function<bool(std::string_view)>& has_state) {
     std::vector<PassiveStat> out;
     for (const auto& skill : skill_tables.rows) {
-        if (skill.id < 0 || skill.passive_state.empty() || skill.passive_stat[0] < 0 || !env.level) continue;
+        if (skill.id < 0 || skill.passive_state.empty() || skill.passive_stat[0] < 0 || !env.level) continue;   // 0x643690
         if (!skill.aurastate.empty() && has_state && has_state(skill.aurastate)) continue;
         const int lvl = env.level(skill.id);
         if (lvl < 1) continue;
@@ -1040,6 +1049,7 @@ int run_calc(const SkillTables& skill_tables, const Calc& calc, const CalcEnv& e
     if (calc.empty() || depth > 8) return 0;
     std::vector<int> stack;
     stack.reserve(calc.code.size());
+    // 0x6c0b80, 0x6c0ba0: push, pop.
     auto pop = [&] { if (stack.empty()) return 0; const int value = stack.back(); stack.pop_back(); return value; };
     for (const auto& instruction : calc.code) {
         switch (instruction.opcode) {
@@ -1051,7 +1061,9 @@ int run_calc(const SkillTables& skill_tables, const Calc& calc, const CalcEnv& e
                 switch (instruction.operand1) {
                     case kCalcMin: stack.push_back(std::min(left, right)); break;
                     case kCalcMax: stack.push_back(std::max(left, right)); break;
+                    // 0x627b70, 0x643700, 0x64b720: rand(a, b), the items', skills' and missiles'.
                     case kCalcRand: stack.push_back(env.rng ? env.rng->range(left, right) : left); break;
+                    // 0x646c00, 0x64b760: skill(id, operand), the skills' and missiles'.
                     case kCalcSkill: {                 // skill(id, operand): that skill's operand at the unit's level in it
                         const Skill* other = skill_tables.get(left);
                         const int level = right == 41 ? (env.base_level ? env.base_level(left) : 0) : env.level ? env.level(left) : 0;
@@ -1164,6 +1176,7 @@ ChargeBonus charge_bonus(const SkillTables& skill_tables, const Skill& skill, co
 // which d2d adds as stat 127 (World's fight.skill_level, the client's
 // skillbar.extra).
 int item_skill_bonus(const Skill& skill, int cls, std::span<const d2d::d2s::ItemProp> props) {
+    // 0x644300: the bonus of a skill of the unit's own.
     static constexpr std::array<int, 5> kGameEType{ 1, 2, 4, 5, 3 };   // d2d's fire, lightning, cold, poison, magic
     const bool own = !skill.cls.empty() && skill.cls == kClassCode[std::size_t(cls)];
     const int etype = skill.etype >= 0 && skill.etype < 5 ? kGameEType[std::size_t(skill.etype)] : 0;

@@ -14,7 +14,7 @@
 
 namespace d2d::net::d2gs {
 
-auto Huffman::build(std::span<const std::uint8_t> lengths) -> std::expected<Huffman, std::string> {
+auto Huffman::build(std::span<const std::uint8_t> lengths) -> std::expected<Huffman, std::string> {   // 0x40b0c0
     if (auto checked = check_lengths(lengths); !checked) return std::unexpected(checked.error());
     Huffman huffman;
     std::ranges::copy(lengths, huffman.lengths_.begin());

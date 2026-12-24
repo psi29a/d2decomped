@@ -888,3 +888,43 @@ call site sets ECX, so the value the getter runs with comes from the preceding
 call; that getter reads its stack argument only. 38 defects are planted and caught
 (run 2026-12-15: `cd tools/emu && .venv/bin/python client_item_free.py --exe
 /path/to/game.exe --mutation-check`, and the same at `--count 1`).
+
+### The saved-item constructor, FUN_004c0f20 (saved_item_create) — traced 2026-12-14
+
+The table's row for `004c0f20` gets its details here; the oracle is
+`tools/emu/saved_item_create.py` (fake packet and unit blocks behind scripted
+`unit_create` / `item_read_bitstream`, with the flag-word helpers running on
+real code). The convention: EBX a packet block — `[ebx+2]` a size byte whose
+minus 8 feeds both readers, `[ebx+4]` the unit id, `[ebx+8]` the bitstream
+buffer; EAX an already-parsed header pointer or 0; three stdcall stack words
+(x, y and a notify gate); plain `RET 0xc`.
+
+With no parsed header it calls `saved_item_header_60` (0x62e410) on
+`[ebx+8]` first. Then `unit_create(id, hdr+0 dword, x, y, type 4, hdr+8 byte)`
+builds the unit — the fixed 4 is the item unit type — and
+`item_read_bitstream(unit, [ebx+8], size-8, 0, 0, 0x60, &err)` loads it. A
+nonzero `err` takes the failure path: `unit_remove_table_a(id, 4)` (0x465ee0)
+and return 0. On success the unit's flag word (`[unit+0x14]+0x18`, the field
+the inventory docs call the item flags) drops bit 1 when `hdr+0xc` carries bit
+1, through the clear half of `FUN_006280d0`. With the third stack argument
+nonzero it then tests bit 0x10 of that word with `FUN_006280a0` and, while the
+bit is clear, asks FUN_00478680 (`CL 0x37`, EDX id; the upper ECX bits are
+caller leftovers) about the unidentified item. It returns the unit or 0. A
+null unit from `unit_create` reaches the same gates but touches nothing: only
+the query can fire, since both flag helpers refuse a null (or non-type-4)
+unit. The twelve call sites sit in the saved-item and cursor handlers of this
+section's table; units.md:223 lists it beside its `+0xd` sibling FUN_004c0ff0.
+
+## Plumbing d2d does its own way
+
+Nothing to port: `replaced.tsv` has a row for each.
+
+| Functions | What | In d2d |
+|---|---|---|
+| `FUN_0045c4f0` | row x 0x144 bounds-checked | reads the ItemStatCost row by index from its vector (game::GameData) |
+| `FUN_004c0ec0` | the list off unless broken or forced, then freed | sums a wearer's stats from the items worn (item_text.cpp gear_props), no per-item stat lists to take off |
+| `FUN_004c1c50` | puts an item in a body slot, the old one out | keeps items as values with a slot |
+| `FUN_0055ed30` | callers FUN_00561e70 / the use handler only: re-sends the item in the cell it never left, asserts it is there | its drink leaves a refused item where it was (no lift before the use): nothing to put back in its cell |
+| `FUN_0055fde0` | the requirement and set lists refreshed (FUN_0055dbc0), the unit marked changed when asked | settle_requirements runs after each stat change |
+| `FUN_0062bb20` | only caller FUN_005be130, pSpell 1's client half: books.txt SpellIcon / misc.txt +0x134 into S->C 0x3f; pSpell 1 rows are Identify's scroll and tome only | its use cursor event names the item (ev::UseCursor), drawn as the Identify cursor: no spell icon number in a packet |
+| `FUN_006313e0` | starts a writer over the caller's buffer and gives the bytes used, 0 past its end | writes an item into a BitWriter that grows (components/d2s/d2s_write.hpp write_item) |

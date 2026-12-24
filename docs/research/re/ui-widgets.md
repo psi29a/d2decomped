@@ -137,3 +137,15 @@ code) has none either: a u16 below 0x100 goes through the table at
 `0x730778` (ASCII capitals to small letters, and the cp1252 small
 letters `0x9a`, `0x9c`, `0xe0` .. `0xfe` but `0xf7`, and `0xff` to their
 capitals), any other unchanged, into the stack argument's u16.
+
+## Plumbing d2d does its own way
+
+Nothing to port: `replaced.tsv` has a row for each.
+
+| Functions | What | In d2d |
+|---|---|---|
+| `FUN_00453ee0` | the panels' shared button and spinner objects destroyed as one shuts | its store, stash and trade buttons are values its panels draw and test themselves |
+| `FUN_004b7970`, `FUN_004b7c00`, `FUN_004b7c60`, `FUN_004b8580`, `FUN_004b85e0`, `FUN_004bb530`, `FUN_004bb560`, `FUN_004bb5b0`, `FUN_004bb5e0`, `FUN_004bb600`, `FUN_004bb9b0`, `FUN_004bb9d0`, `FUN_004bbbb0`, `FUN_004be8d0` | widget constructor: position, cel, size and callback into the object | its widgets are values its panels draw and test themselves (rules/ui/hire_list.hpp, session/update.cpp gold box): no widget classes or vtables |
+| `FUN_004bb170`, `FUN_004bb9f0`, `FUN_004bba50`, `FUN_004bbd50` | widget destructor / deleting destructor / base vtable store | its widgets are values its panels draw and test themselves (rules/ui/hire_list.hpp, session/update.cpp gold box): no widget classes or vtables |
+| `FUN_004bb200`, `FUN_004bb5d0`, `FUN_004bb5f0`, `FUN_004bb950`, `FUN_004bb960`, `FUN_004bb970`, `FUN_004bb990`, `FUN_004bb9a0` | widget vtable slot that only returns 0 or stores its argument in a field | its widgets are values its panels draw and test themselves (rules/ui/hire_list.hpp, session/update.cpp gold box): no widget classes or vtables |
+| `FUN_004bba80`, `FUN_004bba90`, `FUN_004bbaa0`, `FUN_004bbab0`, `FUN_004bbac0`, `FUN_004bbad0`, `FUN_004bbae0`, `FUN_004bbaf0`, `FUN_004bbb00`, `FUN_004bbb10`, `FUN_004bbb20`, `FUN_004bbb30`, `FUN_004bbb50`, `FUN_004bbb60`, `FUN_004bbb80`, `FUN_004bbb90`, `FUN_004bbba0` | virtual thunk: tail-calls the same slot of the implementation at +8 (Button / EditBox / Spinner / ListBox wrappers) | its widgets are values its panels draw and test themselves (rules/ui/hire_list.hpp, session/update.cpp gold box): no widget classes or vtables |

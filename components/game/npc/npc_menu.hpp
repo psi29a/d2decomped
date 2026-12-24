@@ -66,4 +66,13 @@ inline const std::array<NpcMenu, 48> kNpcMenus = {{
     { 539, { 0xd35 } },   // ancientstatue3
 }};
 
+// NPCs that never get their menu, with something to say or not (FUN_004b1a10): cain1, tyrael1, navi, act2guard2, 4 and 5,
+// izualghost, malachai, tyrael3, the frozen Anya and the Ancients' statues.
+[[nodiscard]] constexpr bool npc_has_no_menu(int hc_idx) {
+    switch (hc_idx) {
+        case 0x92: case 0xfb: case 0x10a: case 0x14b: case 0x179: case 0x17a: case 0x196: case 0x198: case 0x209: case 0x20f: case 0x219: case 0x21a: case 0x21b: return true;
+        default: return false;
+    }
+}
+
 }  // namespace d2d::game

@@ -16,7 +16,7 @@
 namespace d2d::rules {
 
 // game.exe's sine table (0x707800): 512 steps a turn; cos is 128 on.
-inline float sin512(int angle) { return float(std::sin(double(angle & 511) * 6.283185307179586 / 512)); }
+float sin512(int angle);
 inline float cos512(int angle) { return sin512(angle + 128); }
 
 struct Rain {

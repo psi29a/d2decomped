@@ -5,6 +5,7 @@
 #include <skills.hpp>
 #include <world.hpp>
 
+#include <algorithm>
 #include <cassert>
 #include <cstdint>
 #include <cstdio>
@@ -34,6 +35,15 @@ int main() try {
     world.fight.frenzy(skill, 900);
     assert(world.actor->self_states.front().instance != instance);
     assert(world.actor->self_states.front().level == 1);
+
+    // Feral Rage's and Maul's charges stop at calc2, not at the skill's level (FUN_005c77c0).
+    skill.srvdofunc = d2d::rules::ServerDoFunction::kStackingStrike;
+    skill.calc[1] = d2d::rules::compile_calc("5", data.skills.names);
+    world.actor->self_states.clear();
+    for (int hit = 1; hit <= 7; ++hit) {
+        world.fight.frenzy(skill, 1000);
+        assert(world.actor->self_states.front().level == std::min(hit, 5));
+    }
     return 0;
 } catch (const std::exception& error) {
     std::fprintf(stderr, "%s\n", error.what());

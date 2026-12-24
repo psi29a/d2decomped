@@ -108,6 +108,10 @@ length, `+0x5b8` tick, `+0x5bc` next.
 
 ## Hacklist and flood checks
 
+Off in every game: both calls of `FUN_0052b280` push 0 (`0x44bc5f`, `0x44bcb9`), so nobody is listed, banned or
+closed by it; the exempt list's one writer is called by an orphan alone, so it is empty (`tools/emu/qserver_limits.py`).
+The reconnect check runs all the same.
+
 Only while `+0xbd0` is set (`FUN_006bf4e0`), and never for an exempt IP.
 An entry is {ip, expiry s, refused s, next}; the log line is
 "[HACKLIST]  Hacklist size is %d", at most every 2 s.
@@ -147,6 +151,8 @@ An entry is {ip, expiry s, refused s, next}; the log line is
 
 ## The NT path (QServerNT.cpp)
 
+Never taken: `FUN_0052b7a0`'s three calls all force the 98 path, on any Windows (`tools/emu/qserver_limits.py`).
+
 `FUN_006c3360` sets the per-IP limit to 1, runs `WSAStartup` and
 `FUN_006c3120` (QSNTInit): a completion port, `socket(2,1,0)`,
 `TCP_NODELAY`, `SO_KEEPALIVE`, `SO_REUSEADDR`, non-blocking, `bind` to the
@@ -164,7 +170,6 @@ thread when `+0xc18` is set).
 | `FUN_006c2d70` | Completion pump: a read adds the bytes and runs QSrvProcessMsg, then reads again; a write frees the sent node and writes the next; 0 bytes or an error closes the client |
 | `FUN_006c3030` | Completion thread: pumps with a 50 ms wait until its stop flag |
 | `FUN_006c30d0` | Pumps every listener (when there are no completion threads) |
-| `FUN_006c33d0` | Stop: sets the flag, waits 2 s for the accept thread |
 
 ## The 98 path (QServer98.cpp)
 
@@ -172,5 +177,29 @@ thread when `+0xc18` is set).
 
 | Address | What |
 |---|---|
+| `FUN_006c33d0` | Stop (`FUN_006c0170`, with server `+0` at 0): sets the flag, waits 2 s for the thread; the NT path's is `FUN_006c2110` |
 | `FUN_006c3410` | Send: one `send` |
 | `FUN_006c3440` | Adds a client and runs the connect callback |
+
+## Plumbing d2d does its own way
+
+Nothing to port: `replaced.tsv` has a row for each.
+
+| Functions | What | In d2d |
+|---|---|---|
+| `FUN_0052b250` | sets 8 per IP for a hosted game (0x44bcb2) | lan::Host::poll seats at most kMaxClients (3) connections in all, so none of game.exe's 8 per IP can be reached (components/net/lan.cpp) |
+| `FUN_0052b280` | the ban list turned off, always | its host has no ban list to turn off (lan::Host, components/net/lan.hpp) |
+| `FUN_0052b2d0` | pops queue 1 (game) | FrameReader cuts the stream, Host::Event::Command carries it to ClientSession::lan_poll's orders (components/net/lan.cpp, apps/d2d/session/lan.cpp) |
+| `FUN_0052b2f0` | pops queue 0 (system: join, leave, ping), emptied first each pump; d2d keeps arrival order | FrameReader cuts the stream, Host::Event::Command carries it to ClientSession::lan_poll's orders (components/net/lan.cpp, apps/d2d/session/lan.cpp) |
+| `FUN_0052b570` | a client closed | Host::close, Host::kick and Host::retire (components/net/lan.cpp), finish_step (tcp.cpp) |
+| `FUN_0052b5e0` | set | one game per host, so a connection only needs its player: ClientSession::LanPlayer {client, id} (apps/d2d/session.hpp) |
+| `FUN_0052b610` | get | one game per host, so a connection only needs its player: ClientSession::LanPlayer {client, id} (apps/d2d/session.hpp) |
+| `FUN_0052b690` | its forwarder, 0x204 bytes at most. Modes 1 and 2 only: no socket | LocalTransport carries single player's commands, the encoded View its state (components/game/protocol.hpp, apps/d2d/session) |
+
+## What a player can tell apart from d2d's host
+
+- A silent joiner: game.exe's host has no idle timeout (net-join.md "Keep-alive and timeouts"); d2d drops it after 5 s.
+- A joiner that stops reading: game.exe drops it after 3 failed sends in a row (`FUN_0052e320`); d2d once 8 MB wait, or
+  after the 5 s.
+- A bad packet: game.exe keeps the client and never reads past it, as the ban does nothing; d2d drops the client.
+- game.exe seats 8 connections from one address; d2d's `kMaxClients` is 3 in all, so that limit can't be reached.

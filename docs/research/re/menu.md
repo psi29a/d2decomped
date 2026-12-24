@@ -363,6 +363,7 @@ each, from `tools/emu/minipanel_layout.py` (game.exe's layout at 640 ×
     belt of more than one row (`FUN_004979f0`: 1 with none). So the
     bar moves left while the popup is up.
     The bar moves to stay centred over the HUD strip the panels leave.
+  - The "left" flag has its own oracle, `tools/emu/minipanel_left_flag.py` (--mutation-check): it pins the fifteen-index probe order through `FUN_004538d0`, the stop at the first nonzero and the closing re-probe of 0x24 that writes `DAT_007bc96c` (names.tsv 0047ea60). Verified directly, 2026-12-14.
 - Buttons (`PANEL\minipanelbtn`):
   - x0 = W/2-0x4a (R: W/2-0xca, L: W/2+0x39), step 0x15, bottom H-0x32;
     wide: W/2-0x54 (R: W/2-0xca, L: W/2+0x23);
@@ -428,9 +429,9 @@ the World doesn't tick while the menu is open without a host.
 
 ## d2d's ceilings
 
-- Video and Automap options are drawn and change, but nothing applies
-  them. The 3D sound rows are greyed out. Resolution and AutoMapMode are
-  greyed out because d2d is 800x600 with the full map.
+- The 3D sound rows are greyed out. Resolution switches the game screen
+  between 640x480 and 800x600 at once and is kept (d2d.cfg `resolution`,
+  `FUN_0047d0a0`). AutoMapMode is greyed out: d2d keeps the full map.
 - Configure Controls (UI 0xb) is its own screen: controls.md.
 - The mini-panel has no hover tooltips; Messages does nothing.
 - The darkened strip's modes 0 / 2 are taken as keeping (3-mode)/4 of
@@ -441,3 +442,11 @@ the World doesn't tick while the menu is open without a host.
   `<user dir>/d2d.cfg`. The master scales each game sound, not the
   cinematics, as game.exe (sound.md "The master volume reaches nothing
   else").
+
+## Plumbing d2d does its own way
+
+Nothing to port: `replaced.tsv` has a row for each.
+
+| Functions | What | In d2d |
+|---|---|---|
+| `FUN_004549b0`, `FUN_004a02f0`, `FUN_004b69e0` | at a resolution change the message log and an NPC's list are shut | lays its windows out for the new size (ui_width()), and Esc shuts the message log or the hire list before the options can open (session/update.cpp) |

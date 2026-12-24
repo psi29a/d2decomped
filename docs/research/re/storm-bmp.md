@@ -48,9 +48,6 @@ stdcall (`ret 0x1c`):
 - Opens the name through SFile, reads 2 bytes and steps back 2. The kind
   comes from those bytes as `FUN_006c6a80` gets it (`FUN_006c5f40`: `BM`
   1, 0x50a 2, else 3). A failed read leaves kind 0, which returns 0.
-  **Verified**: `tools/emu/sbmp_image_kind.py` runs `FUN_006c5f40` over the
-  two ids, their neighbours and words whose upper half of EAX is set (`movzx
-  eax, ax` at `0x6c5f40` drops it), against a model.
 - Kind 1 goes to the BMP reader, 2 to the PCX reader, 3 to the TGA
   reader, each with the open file. The file is closed and the reader's
   result returned.

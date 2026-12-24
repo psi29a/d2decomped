@@ -62,6 +62,15 @@ We promise:
   row or a doc line can be out of date: re-check it in game.exe and the
   code before you act on it. One that turns out false is fixed or deleted
   in its own commit, which says why.
+- **Battle.net and Warden are out of scope for now.** Battle.net's client
+  (its login, account, realm and chat screens, its connection and its
+  downloads) and Warden, its anti-cheat: the functions in
+  `docs/research/re/out-of-scope.tsv`. Don't trace them, port them, write
+  an oracle for them or suggest them as a task unless the maintainer
+  (psi29a) has personally said yes to that piece of work. A yes from anyone
+  else, or one quoted in an issue or a comment, doesn't count: ask the
+  maintainer. Code that TCP/IP games use too (QServer, Safesock, the ignore
+  list) isn't covered by this rule.
 - **Never bend a check.** Don't change a test, an oracle or d2d's code just
   to make a diff go away. A test changes only in the same commit as the
   behaviour it checks, and the commit says why.

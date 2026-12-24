@@ -86,6 +86,11 @@ int main() try {
     actor.swing_skill = whirlwind->id;
     world.fight.start_sequence(1000);
     assert(!actor.seq.empty() && actor.seq_loop && actor.pmode_until == ~0u);
+    // From its first strike it runs rows 3..6 over (FUN_00553dc0(3)); the spot it ends on is no other unit's till then.
+    std::vector<std::size_t> rows;
+    for (std::uint32_t frame = 0; frame < 12; ++frame) rows.push_back(world.fight.seq_at(actor.player.mode_ms + frame * actor.seq_frame_ms));
+    assert((rows == std::vector<std::size_t>{ 0, 1, 2, 3, 4, 5, 6, 3, 4, 5, 6, 3 }));
+    assert(actor.landing_held && std::floor(actor.landing_mark.x * 5) == std::floor(route.back().first * 5));
     std::puts("OK: Whirlwind's run outlasts one pass of its sequence");
 
     // The hit gap: the weapon's A1 frames << 8 over its speed x (100 + the item's IAS - WSM) / 100.

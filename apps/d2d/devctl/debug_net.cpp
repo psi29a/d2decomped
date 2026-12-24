@@ -59,8 +59,8 @@ void DebugVerbs::add_net() {
     add("party", [this](const Args& args) -> Reply {   // the Party screen with three sample players (no joined game needed): `debug party on|off`
         session.party_preview.clear();
         if (args.size() >= 3 && args[2] == "on")
-            session.party_preview = { { 2, "Ally", 3, 25, 1, 3, 0, "Rogue Encampment", false }, { 3, "Stranger", 4, 12, 0xffff, 0, 1, {}, false },
-                                   { 4, "Rival", 6, 40, 0xffff, 2, 8, {}, true } };
+            session.party_preview = { { 2, "Ally", 3, 25, 1, 1, 0, "Rogue Encampment", false }, { 3, "Stranger", 4, 12, 0xffff, 0, 1, {}, false },
+                                   { 4, "Rival", 6, 40, 0xffff, 2, 0, {}, true, 0, 8 } };
         session.party.open = !session.party_preview.empty();
         return std::string("ok\n");
     });

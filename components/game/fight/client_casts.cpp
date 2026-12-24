@@ -162,7 +162,7 @@ auto Fight::do_sights(const d2d::rules::Skill& skill, std::uint32_t now_ms) -> v
     ring_sight(skill, lvl, calc(skill, skill.aurarange, lvl), actor->cast_x, actor->cast_y, now_ms);
     blood_sight(skill, lvl, actor->player, calc(skill, skill.clt_calc[0], lvl), seed, now_ms);
     if (skill.clt_do_func < 31 || skill.clt_do_func > 33) return;
-    const int corpse = corpse_near(actor->cast_x, actor->cast_y, skill.srvstfunc);
+    const int corpse = corpse_near(actor->cast_x, actor->cast_y, skill.srvstfunc);   // 0x4f3870: its start keeps the spot
     if (corpse >= 0) corpse_sights(skill, lvl, monsters[std::size_t(corpse)], seed, now_ms);
 }
 

@@ -323,7 +323,7 @@ takes that skill's damage at L instead:
 |---|---|---|
 | 1 | chainlightning (its Skill is Chain Lightning) | lightning 1-40 / 1-73 / 1-117 |
 | 2, 6 | trapfirebolt, one at the target | fire 4-16 / 43-58 / 95-114; explodes (fireexplode) |
-| 3 | PrimePoisonNova (do 99, `FUN_005ccd10`): 8 primepoisoncloud at the offsets at 0x6e31a8 / 0x6e31e8, speed Param1 << 6, then 8 more between them at Param2 << 6 (calc2 2) | poison 10 / 25 / 45 per frame in 256ths, over 300 / 360 / 440 frames |
+| 3 | PrimePoisonNova (do 99, `FUN_005ccd10`): 8 primepoisoncloud at the offsets at 0x6e31a8 / 0x6e31e8, speed Param1 << 6, then 8 more between them at Param2 << 6 (calc2 2), each on for calc1 (level - 1) turns of its SubLoop (9 frames, flag 8) | poison 10 / 25 / 45 per frame in 256ths, over 300 / 360 / 440 frames |
 | 4 | Trap Nova (do 22, the nova ring of trapnova) | lightning 1-20 / 34-59 / 78-111 |
 
 - MonStats' own columns mislead here. Trap-poisoncloud's MissA1
@@ -510,7 +510,7 @@ The shrine effect table at 0x6e1850 has 12-byte entries {fn, stat, state},
 indexed by Shrines.txt Code, run from `FUN_00583c70`.
 
 - 17 portal: `FUN_00582a30` opens a town portal (`FUN_0056d130`, object 0x3b) from the nearest free spot to the player + 5 subtiles on each axis (collision 0x1c09, size 3). Built (server.hpp `open_portal_at`).
-- 19 storm: `FUN_00582da0`. Every player and monster found by the unit search over Arg1 (2000) loses Arg0 % (50) of its current life. Then 16 missile 62 (fireball) shots at level clvl / 5 (1..8):
+- 19 storm: `FUN_00582da0`. Every player and monster found by the unit search over Arg1 (2000) loses Arg0 % (50) of its current life's whole points (stat 6 >> 8, 0x582ea2..0x582ed1), its fraction of a point kept: a monster's and the merc's too (`storm_life`, `tools/emu/storm_shrine.py`). Then 16 missile 62 (fireball) shots at level clvl / 5 (1..8):
   - x offset ±5k subtiles for k = 1..4 (+ when k is odd);
   - y offset 5, −10, 15, −20.
 - 21 exploding / 22 poison: `FUN_005830e0` / `FUN_00583410`.
@@ -1109,3 +1109,14 @@ does; `tools/emu/<name>.py` is the oracle.
 | 10 | `FUN_004bdb00` | `clientfn_rearm_3s` | the same body as ClientFn 7 with `time + 0xbb8` and `[0x9c4, 0x1d4c)` | `clientfn_rearm_3s.py` |
 | 13 | `FUN_004bdc10` | `clientfn_release_object` | five gates (a busy state, a null client player, the two `0x4b32d0(0x27, 0/4)` handles, and a `0x6416d0` distance of 0x19 or more), then the player's `+0x2c` freed, `0x481030(0x13, player, 2, handle, 0)` and the pair with 2 | `clientfn_release_object.py` |
 | 16 | `FUN_004bde00` | `clientfn_compare_advance` | in state 1 only, `+0x44` equal to the record's `+0x12a` shifted into the high byte moves the object to state 2, clears `+0x44` and calls the pair (0, then the mode call) | `clientfn_compare_advance.py` |
+
+## Plumbing d2d does its own way
+
+Nothing to port: `replaced.tsv` has a row for each.
+
+| Functions | What | In d2d |
+|---|---|---|
+| `FUN_004bd650` | object command 3 / 0x15 -> the shrine row's function and sound from 0x6da8c0 | calls the effect where the object is operated (World::operate): no {fnA, fnB, overlay, overlay, sound} table |
+| `FUN_00550140` | InitFn 11: the portal object's data names its act's town, mode 1's end filed; d2d's portal_mode by time | its portals are pairs in World::portal (an end's twin is end ^ 1): no unit link, no state 0x62 with stats 0x161 / 0x162 |
+| `FUN_00553720` | a portal's twin unit by +0x98, its room brought up first | its portals are pairs in World::portal (an end's twin is end ^ 1): no unit link, no state 0x62 with stats 0x161 / 0x162 |
+| `FUN_00621c30` | sets unit +0x94 / +0x98 and the state that tells the client | its portals are pairs in World::portal (an end's twin is end ^ 1): no unit link, no state 0x62 with stats 0x161 / 0x162 |

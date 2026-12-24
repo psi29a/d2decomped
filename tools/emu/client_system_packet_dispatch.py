@@ -154,6 +154,7 @@ def simulate(case, rig, mutation):
     gate_length = 0 if mutation == "no_packet_gate_zero" else NO_PACKET
     gated = length == gate_length if mutation != "gate_never_taken" else False
     log = []
+    esi = IN_ESI
     store_word = FLAG_TWIN if mutation == "flag_word_off_by_four" else FLAG_WORD
     stores = {}                                   # the words this run stores
 
@@ -180,6 +181,7 @@ def simulate(case, rig, mutation):
                 put(store_word, 0)                # the shared return clears it too
             if index == 4:
                 log.append(("SAVE_CHUNK", buf))
+                esi = buf if mutation == "b3_esi_clobbered" else IN_ESI
                 eax = 0 if mutation == "save_chunk_answer_zeroed" \
                     else u32(case["save_answer"])
             elif index == 5:
@@ -190,7 +192,6 @@ def simulate(case, rig, mutation):
     state = {FLAG_WORD: u32(stores[FLAG_WORD]) if FLAG_WORD in stores
              else u32(case["flag"]),
              FLAG_TWIN: u32(stores[FLAG_TWIN]) if FLAG_TWIN in stores else TWIN_MARK}
-    esi = buf if mutation == "b3_esi_clobbered" else IN_ESI
     return {"log": tuple(log), "state": state,
             "registers": {"eax": eax, "ecx": u32(ecx), "edx": u32(edx),
                           "ebx": IN_EBX, "esi": esi, "edi": IN_EDI}}
@@ -270,8 +271,8 @@ def main():
     parser.add_argument("--count", type=int, default=60)
     parser.add_argument("--mutation-check", action="store_true")
     options = parser.parse_args()
-    exe = options.exe or Path(os.environ.get("D2_GAME_EXE", "")) \
-        or Path(emu.data_path()) / "bin" / "game.exe"
+    exe = options.exe or Path(os.environ.get("D2_GAME_EXE")
+                              or Path(emu.data_path()) / "bin" / "game.exe")
     if not Path(exe).is_file():
         raise SystemExit("pass --exe /path/to/game.exe (1.14d)")
     if hashlib.sha256(Path(exe).read_bytes()).hexdigest() != SHA256:

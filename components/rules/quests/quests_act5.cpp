@@ -86,6 +86,7 @@ auto SiegeQuest::enter(QuestBits& quest_bits, int from, int into) -> void {
 // and 13, else 14; the log 3 if under.
 auto SiegeQuest::killed(QuestBits& quest_bits, bool about) -> void {
     if (!open) return;
+    // 0x587100
     if (about && !quest::bit(quest_bits, kQuest, 0)) { quest::set(quest_bits, kQuest, 1); quest::set(quest_bits, kQuest, 13); }
     else if (!quest::bit(quest_bits, kQuest, 0) && !quest::bit(quest_bits, kQuest, 1) && !quest::bit(quest_bits, kQuest, 13)) quest::set(quest_bits, kQuest, 14);
     if (log < 3) { log = 3; news = true; }
@@ -580,6 +581,7 @@ auto RiteQuest::portal_closed() -> void {
 }
 
 // The stairs (OperateFn 66, FUN_0058d400): whether they let the player on.
+// 0x58d090: open and not won.
 auto RiteQuest::stairs_pass(const QuestBits& quest_bits) const -> bool {
     if (!quest::bit(quest_bits, kQuest, 0) && !quest::bit(quest_bits, kQuest, 1)) return false;
     return !((open && !done) || (fighting && !done));

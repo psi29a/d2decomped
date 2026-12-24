@@ -175,3 +175,11 @@ so it starts beside the player instead of at the map's origin.
 
 d2d: not ported. No oracle run this batch — read from the decompile and
 raw disassembly, cited, not matched against game.exe with `tools/emu`.
+
+## Plumbing d2d does its own way
+
+Nothing to port: `replaced.tsv` has a row for each.
+
+| Functions | What | In d2d |
+|---|---|---|
+| `FUN_0048a790` | mouse in a rectangle, all ends in | compares the mouse with the drawn box where it draws (hireling.cpp:128) |

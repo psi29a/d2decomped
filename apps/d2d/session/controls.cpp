@@ -23,6 +23,7 @@
 #include <log.hpp>
 #include <player_relations.hpp>
 #include <protocol.hpp>
+#include <sound_ids.hpp>
 #include <userdir.hpp>
 #include <world.hpp>
 
@@ -80,7 +81,7 @@ auto ClientSession::load_keys() -> void {
 
 // <name>.key, and with `shared` the save folder's default.key (Accept,
 // FUN_00469780).
-auto ClientSession::save_keys(bool shared) const -> void {
+auto ClientSession::save_keys(bool shared) const -> void {   // 0x469650
         if (key_dir.empty()) return;
         const auto write = [](const std::filesystem::path& path, const std::vector<std::uint8_t>& bytes) {
             std::ofstream file(path, std::ios::binary);
@@ -154,7 +155,7 @@ auto ClientSession::skill_hotkey(int slot, int mouse_x, int mouse_y) -> void {
         if (!packets.empty()) net_game->send_items(packets);
     }
 
-auto ClientSession::function_held(int action) const -> bool {
+auto ClientSession::function_held(int action) const -> bool {   // 0x44ce90
         return key_held(keys::key_of(key_table, action, 0)) || key_held(keys::key_of(key_table, action, 1));
     }
 
@@ -163,14 +164,10 @@ auto ClientSession::function_held(int action) const -> bool {
 // voice (FUN_004cb9c0: its sound table's +0x20, - 0x32 + phrase * 2: one
 // of the phrase's two takes). English shows no text with it (FUN_004a0200
 // only does for languages 6, 7 and 9: take_heard_sounds).
-auto ClientSession::say_sound(int cls, int phrase) -> int {
-        static constexpr std::array<int, 7> kChatSound = { 0xb79, 0xcb1, 0xc15, 0xc63, 0xbc7, 0xd4d, 0xcff };   // amazon_chat_a_1 ...
-        return kChatSound[std::size_t(std::clamp(cls, 0, 6))] + 2 * std::clamp(phrase, 0, 7);
-    }
-
 auto ClientSession::say(int phrase) -> void {
-        audio_say = say_sound(int(character.header.cls), phrase);
-        if (net_game) net_game->phrase(std::uint16_t(0x19 + phrase));
+        if (!net_game) { send(cmd::Phrase{ phrase }); return; }
+        audio_say = d2d::rules::sound_ids::phrase(int(character.header.cls), phrase);
+        net_game->phrase(std::uint16_t(d2d::rules::sound_ids::kFirstPhrase + phrase));
     }
 
 // Clear Screen (FUN_0044c6b0): every closable panel shuts, and the automap.
@@ -200,7 +197,7 @@ auto ClientSession::party_rows() const -> std::vector<PartyPanel::Row> {
         if (lan_game()) {                             // a d2d LAN game: the host's roster (local partners and joiners alike)
             for (const auto& member : view.roster)
                 rows.push_back({ member.id, member.name, member.cls, member.level, member.party < 0 ? 0xffff : member.party, member.button, int(member.flags),
-                                 area_name(member.area), (member.flags & d2d::rules::kRelationHostile) != 0, 0 });
+                                 area_name(member.area), (member.their_flags & d2d::rules::kRelationHostile) != 0, 0, int(member.their_flags) });
             PartyPanel::regroup(rows, 0, view.party < 0 ? 0xffff : view.party, false);
             return rows;
         }
@@ -214,7 +211,7 @@ auto ClientSession::party_rows() const -> std::vector<PartyPanel::Row> {
         if (!net_game) return party_preview;
         for (const auto& record : net_game->roster.records) {
             if (record.id == net_game->self_id || record.name.empty()) continue;
-            PartyPanel::Row row{ record.id, record.name, record.cls, record.level, record.party, record.relation, record.flags, {}, (record.flags & 8) != 0, record.sort_key };
+            PartyPanel::Row row{ record.id, record.name, record.cls, record.level, record.party, record.relation, record.flags, {}, (record.their_flags & 8) != 0, record.sort_key, record.their_flags };
             row.area = area_name(record.area);
             rows.push_back(std::move(row));
         }
@@ -227,9 +224,10 @@ auto ClientSession::party_rows() const -> std::vector<PartyPanel::Row> {
  */
 auto ClientSession::party_own() const -> PartyPanel::Own {
         PartyPanel::Own own{ character.name, int(character.stats.get(d2d::d2s::kLevel)), party_preview.empty() ? 0xffff : 1, level && d2d::rules::level_ids::is_town(level->id) };
+        own.hardcore = character.hardcore;
         if (lan_game()) { own.party = view.party < 0 ? 0xffff : view.party; return own; }   // a d2d LAN game: the host's word
         if (coop_hud_hidden()) { own.party = 1; own.fixed = true; }   // the screen's player (`character`), in local co-op's one party
-        if (!net_game) own.fixed = true;  // offline controller Party page is informational
+        if (!net_game && party_preview.empty()) own.fixed = true;  // offline controller Party page is informational
         if (net_game)
             if (const auto self = net_game->units.find(std::uint64_t(net_game->self_id)); self != net_game->units.end()) own.party = self->second.party;
         return own;
@@ -252,7 +250,21 @@ auto ClientSession::lan_party_click(const PartyPanel::Click& click) -> void {
         }
     }
 
+auto ClientSession::hostile_to_us() const -> bool {
+        if (!net_game) return view.hostile_to_us;
+        return std::ranges::any_of(net_game->roster.records, [](const auto& record) { return (record.their_flags & d2d::rules::kRelationHostile) != 0; });
+    }
+
+auto ClientSession::mini_left() const -> bool { return left_panel_open() || scroll.open || message_log || skillbar.picking == 1 || skillbar.picking == 2; }
+
+auto ClientSession::help_button_shown() const -> bool {
+        const bool covered = tree_open || skillbar.picking != 0 || inv_open || store.npc >= 0 || stash_open || (net_game && net_game->trade.state != 0);   // FUN_00495180
+        return !help_used && !covered && !coop_hud_hidden() && !touch_enabled && !pad_playing;
+    }
+
 auto ClientSession::toggle_help() -> void {
+        if (!std::exchange(help_used, true) && !cfg_file.empty() && !d2d::userdir::save_cfg(cfg_file, { { "help_menu", "1" } }))
+            d2d::log::warn("d2d.cfg: the Help button not saved");
         help.open = !help.open;
         if (help.open && !mini.open) { mini.open = true; help_opened_mini = true; }
         if (!help.open && help_opened_mini) { mini.open = false; help_opened_mini = false; }

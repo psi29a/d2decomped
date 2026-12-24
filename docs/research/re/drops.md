@@ -174,8 +174,7 @@ kill handler again, `FUN_0057ccb0(wrapper, resolved_unit, 0, 1)` (drops.md
 above: "A kill (FUN_0057ccb0) sets mode DT"). Read from
 `tools/ghidra/scripts/DecompileAt.java`, cross-checked against the raw
 disassembly at `005a6eb0`..`005a6fe3`, and run for real against a
-synthetic game (`tools/emu/drops_dt_class.py`); not ported (Act 5 siege
-content). d2d: no counterpart.
+synthetic game (`tools/emu/drops_dt_class.py`). d2d: `Fight::death_damage`.
 
 **FUN_005a6df0** (every gated BaseId but 0xd4 and 0x1b9; `EDI` the dying
 unit, `EBX` the wrapper, both inherited live from DT's start, not
@@ -198,7 +197,8 @@ isn't 0xd4 or 0x1b9, instead deals a life-scaled hit on death to every
 non-corpse player
 within 2 tiles with a clear line of sight. Run for real against a
 synthetic game (`tools/emu/drops_dt_class.py`), cross-checked against the
-raw disassembly at `005a6df0`..`005a6ea7`. d2d: no counterpart.
+raw disassembly at `005a6df0`..`005a6ea7`. d2d: `Fight::death_damage`,
+the dolls' blast (`rules::doll_blast`) with it.
 
 A barricade door's death also clears its object (FUN_0057ccb0, `__fastcall`,
 ECX a context pointer passed on to `FUN_005a4ef0` and not traced further

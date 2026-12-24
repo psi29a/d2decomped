@@ -3,6 +3,8 @@
 
 #include <array>
 #include <cstddef>
+#include <cstdint>
+#include <string>
 #include <string_view>
 
 namespace d2d::client {
@@ -17,6 +19,17 @@ struct TitleVersionBox {
 // FUN_004336c0 adds record 0x115 after the title buttons.
 inline constexpr TitleVersionBox title_version_box() {
     return { 0, 599, 200, 40, 16, 2, "v 1.14d" };
+}
+
+// The trademark screen goes to the title by itself (record 3's timer): both times in whole seconds, over 9 apart.
+inline constexpr bool trademark_done(std::uint32_t start_ms, std::uint32_t now_ms) {
+    return now_ms / 1000 - start_ms / 1000 > 9;
+}
+
+// Its first line (FUN_0042fb20): the first `year` made "2000 - 2016".
+inline std::string trademark_years(std::string line, std::string_view year) {
+    if (const auto found = line.find(year); found != std::string::npos) line.replace(found, year.size(), "2000 - 2016");
+    return line;
 }
 
 // FUN_004336c0 selects records 9..0xc for classic and 0x10..0x13 for LoD.

@@ -25,6 +25,7 @@
 #include "render/ingame.hpp"
 #include "render/overhead.hpp"
 #include "scene.hpp"
+#include "screen.hpp"
 #include "skills/pad.hpp"
 #include "skills/tree.hpp"
 #include "skills/tree_close.hpp"
@@ -32,10 +33,12 @@
 
 #include <ansi.hpp>
 #include <chat_commands.hpp>
+#include <colour_text.hpp>
 #include <cues.hpp>
 #include <d2gs/c2s.hpp>
 #include <d2s.hpp>
 #include <d2s_items.hpp>
+#include <help_button.hpp>
 #include <hire_list.hpp>
 #include <hud_globe.hpp>
 #include <level_ids.hpp>
@@ -50,6 +53,7 @@
 #include <shake.hpp>
 #include <shop_action.hpp>
 #include <sound_ids.hpp>
+#include <speech_box.hpp>
 #include <stone_scroll.hpp>
 #include <text_units.hpp>
 #include <use_marks.hpp>
@@ -122,7 +126,7 @@ auto ClientSession::update(std::vector<std::uint8_t>& framebuffer, const Mouse& 
             if (!gold_box->amount.empty()) gold_box->amount = std::to_string(amount());
             const auto part = gold_box_at(mouse.x, mouse.y);
             if (mouse.press_this_frame) {
-                gold_box->spin = part == GoldBoxPart::kUp ? 1 : part == GoldBoxPart::kDown ? -1 : 0;
+                gold_box->spin = part == GoldBoxPart::kUp ? 1 : part == GoldBoxPart::kDown ? -1 : 0;   // 0x4bc0a0, 0x4bc160
                 gold_box->spin_ms = frame_ms;
                 if (gold_box->spin != 0) gold_box->amount = std::to_string(std::clamp<std::int64_t>(amount() + gold_box->spin, 0, most));   // a click: one step
                 gold_box->next_ms = frame_ms;
@@ -163,7 +167,8 @@ auto ClientSession::update(std::vector<std::uint8_t>& framebuffer, const Mouse& 
         // An NPC's item panel (UI 0xe) takes the clicks and Esc first (session/use_item.cpp).
         if (!gold_box && !game_menu.open) drive_use_item(mouse, keys_this_frame, audio);
         // The Party screen's clicks (FUN_0049bb60 / FUN_0049bdd0).
-        const auto in_party_window = [&] { return party.open && mouse.x >= 80 && mouse.x < 400 && mouse.y >= 60 && mouse.y < 492; };
+        const auto in_left_panel = [&] { return mouse.x >= panel_dx() && mouse.x < panel_dx() + 320 && mouse.y >= panel_dy() && mouse.y < panel_dy() + 432; };
+        const auto in_party_window = [&] { return party.open && in_left_panel(); };
         if (party.open && (net_game || lan_game() || coop_hud_hidden() || pad_playing) && !help.open && !controls.open && !game_menu.open) {
             const auto click = party.input(mouse, party_rows(), party_own());
             if (lan_game()) lan_party_click(click);
@@ -199,7 +204,7 @@ auto ClientSession::update(std::vector<std::uint8_t>& framebuffer, const Mouse& 
                 send(cmd::MercItem{ asked });
                 mouse.press_this_frame = mouse.release_this_frame = false;
             }
-            if (mouse.x >= 80 && mouse.x < 400 && mouse.y >= 60 && mouse.y < 492) mouse.press_this_frame = mouse.release_this_frame = mouse.rpress_this_frame = false;
+            if (in_left_panel()) mouse.press_this_frame = mouse.release_this_frame = mouse.rpress_this_frame = false;
         }
         // UI 0x10 shares the left side: another panel opened since shuts it.
         if (scroll.open && (char_open || waypoint.open || quest_log.open || party.open || hireling.open)) scroll.open = false;
@@ -219,7 +224,7 @@ auto ClientSession::update(std::vector<std::uint8_t>& framebuffer, const Mouse& 
             if (result == ControlsUI::kCancel) open_game_menu();          // FUN_0047e090(0, 1): back to the menu
             keys_this_frame.clear();
             mouse.down = mouse.press_this_frame = mouse.release_this_frame = mouse.rpress_this_frame = mouse.rdown = false;
-            mouse.wheel = 0;
+            mouse.wheel = mouse.wheel_up = mouse.wheel_down = 0;
         }
         // ESC handled globally in handle_sdl_events (returns to Title).
         // D2 movement: press or hold the left button on the ground
@@ -247,6 +252,7 @@ auto ClientSession::update(std::vector<std::uint8_t>& framebuffer, const Mouse& 
             // At most 255 units (the edit box's wchar buffer), each a code-page byte: the window is ANSI, so WM_CHAR
             // hands the box bytes (tbl::box_units, FUN_0047ca70).
             if (chat_typing) chat_typing->append(d2d::tbl::first_units(d2d::tbl::box_units(typed), 255 - std::min<std::size_t>(d2d::tbl::unit_count(*chat_typing), 255)));
+            if (chat_typing && mouse.press_this_frame && mouse.y > ui_height() - 0x31) chat_typing.reset();   // FUN_0047bc70
             bool box_took_enter = false;
             for (const auto key : keys_this_frame) {
                 if (chat_typing && key == SDLK_BACKSPACE && !chat_typing->empty()) d2d::tbl::pop_unit(*chat_typing);
@@ -260,15 +266,17 @@ auto ClientSession::update(std::vector<std::uint8_t>& framebuffer, const Mouse& 
                     auto& list = *npc_menu.list;
                     const auto takers = d2d::rules::enter_takers(chat_typing.has_value(), list.draws, list.hover);
                     if (takers.hire_row >= 0 && std::size_t(takers.hire_row) < list.rows.size() && list.rows[std::size_t(takers.hire_row)].arg >= 0) {
-                        net.send(cmd::Hire{ list.rows[std::size_t(takers.hire_row)].arg });
+                        send(cmd::Hire{ list.rows[std::size_t(takers.hire_row)].arg });
                         npc_menu = {};
                     }
                     box_took_enter = true;
                     if (!takers.chat) continue;
                 }
-                if (!chat_typing) { if (keys::bound(key_table, keys::kChat, virtual_key(key))) chat_typing = std::string{}; continue; }   // the key config's Chat (Enter)
+                if (!chat_typing) { if (keys::bound(key_table, keys::kChat, virtual_key(key))) chat_typing = std::string{}; continue; }   // the key config's Chat (Enter); 0x47bdc0
+                if (mouse.any_key && (key == SDLK_UP || key == SDLK_DOWN)) *chat_typing = key == SDLK_UP ? chat_history.up() : chat_history.down();   // FUN_0047bca0: not a repeat
                 if (key != SDLK_RETURN && key != SDLK_KP_ENTER) continue;
                 if (const std::string_view line = *chat_typing; !line.empty()) {
+                    chat_history.sent(*chat_typing);
                     std::string_view target, message = line;
                     // "/players N" (FUN_0047c420), past the leading blanks (FUN_0047ca70): in
                     // single player or as the host (game types 0, 6, 8; a joiner's goes to the
@@ -305,7 +313,12 @@ auto ClientSession::update(std::vector<std::uint8_t>& framebuffer, const Mouse& 
             // a whisper, "name whispers: message" all green (2).
             for (auto& line : std::exchange(net_game->chat, {})) {
                 if (line.type == 2) add_chat(line.name + string_id(*scene, 0xe46) + line.message, 2);
-                else add_chat(line.name + string_id(*scene, 0xfd0) + line.message, line.colour, line.name.size());
+                else if (line.type == 6) {                         // our own, sent (0x49f5b9): its string's colour codes out (FUN_00452300), all green
+                    auto words = string_id(*scene, 0xe4a);
+                    for (const auto& part : { line.name, line.message })
+                        if (const auto spot = words.find("%s"); spot != std::string::npos) words.replace(spot, 2, part);
+                    add_chat(d2d::tbl::plain_text(words), 2);
+                } else add_chat(line.name + string_id(*scene, 0xfd0) + line.message, line.colour, line.name.size());
             }
             for (const auto& event : std::exchange(net_game->events, {})) {
                 if (auto text = event_text(event); !text.empty()) add_chat(text, event.colour);
@@ -336,7 +349,7 @@ auto ClientSession::update(std::vector<std::uint8_t>& framebuffer, const Mouse& 
             if (fires(keys::kInventory)) toggle_inventory();
             if (fires(keys::kSkillTree)) toggle_skill_tree();   // both right-hand panels
             if (fires(keys::kToggleRun)) send(cmd::Run{ !view.running });
-            if (fires(keys::kSwapWeapons) && character.expansion) send(cmd::SwapWeapons{});
+            if (fires(keys::kSwapWeapons) && character.expansion) send(cmd::SwapWeapons{});   // 0x492770
             for (int slot = 0; slot < 16; ++slot)
                 if (fires(slot < 8 ? keys::kSkill1 + slot : keys::kSkill9 + slot - 8)) skill_hotkey(slot, mouse.x, mouse.y);
             if (fires(keys::kShowBelt)) belt_open = !belt_open;
@@ -345,12 +358,12 @@ auto ClientSession::update(std::vector<std::uint8_t>& framebuffer, const Mouse& 
             if (fires(keys::kQuestLog)) toggle_quest_log();
             if (key == SDLK_ESCAPE && view.dead && (!view.ghost || view.all_dead) && !game_menu.open) { send(cmd::Resurrect{}); continue; }
             for (int belt = 0; belt < 4; ++belt)
-                if (fires(keys::kBelt1 + belt)) net.send(cmd::UseBelt{ belt, (SDL_GetModState() & SDL_KMOD_SHIFT) != 0 });
+                if (fires(keys::kBelt1 + belt)) send(cmd::UseBelt{ belt, (SDL_GetModState() & SDL_KMOD_SHIFT) != 0 });
             for (int phrase = 0; phrase < 8; ++phrase)
                 if (fires(phrase < 7 ? keys::kSay1 + phrase : int(keys::kSayRetreat))) say(phrase);
             if (fires(keys::kRun) && !view.running) { send(cmd::Run{ true }); run_held = true; }   // 0x469000: run while held
             if (fires(keys::kClearScreen)) clear_screen();
-            if (fires(keys::kClearMessages)) chat_lines.clear();   // FUN_004a01e0: every line's time out
+            if (fires(keys::kClearMessages)) chat_lines.clear();   // FUN_004a01e0: every line's time out; 0x452090
             if (fires(keys::kPreviousSkill)) skillbar.cycle(-1);
             if (fires(keys::kNextSkill)) skillbar.cycle(1);
             if (fires(keys::kScreenShot)) screenshot_wanted = true;
@@ -376,6 +389,8 @@ auto ClientSession::update(std::vector<std::uint8_t>& framebuffer, const Mouse& 
             // Esc (0x4690b0): the NPC's windows first, then the game menu
             // closes, else every Esc-closable panel at once (FUN_00456300;
             // not the automap or the mini-panel), else the menu opens.
+            // 0x488910, 0x488df0, 0x488e70, 0x4897a0, 0x489ce0, 0x48a3e0: Esc over a store, the stash, the Cube
+            // or a trade.
             if (key == SDLK_ESCAPE) {
                 if (touch_effect.modal) { touch_effect.cancel(); continue; }
                 if (chat_typing) chat_typing.reset();                         // a chat line being typed first
@@ -386,10 +401,11 @@ auto ClientSession::update(std::vector<std::uint8_t>& framebuffer, const Mouse& 
                 else if (net_game && net_game->trade.state != 0) { if (net_game->trade.state == 2) net_game->trade_answer(false); else net_game->trade_cancel(); }
                 else if (waypoint.open) waypoint = {};
                 else if (store.npc >= 0) { send(cmd::CloseTrade{}); inv_open = false; } // the store first
-                else if (speech.npc >= 0) { speech = {}; menu_after_speech = -1; }   // then speech
+                else if (speech.npc >= 0) continue;                   // then speech: cut below, as by any typed key
                 else if (npc_menu.npc >= 0) npc_menu = {};          // then the menu
                 else if (game_menu.open) close_game_menu();
                 else if (help.open) toggle_help();                    // then the Help screen
+                // 0x4a2840: the quest log's Esc.
                 else if (inv_open || char_open || stash_open || cube_open || tree_open || quest_log.open || hireling.open || party.open || scroll.open) {   // then panels
                     inv_open = char_open = stash_open = cube_open = tree_open = quest_log.open = hireling.open = party.open = scroll.open = false;
                     cursor_follows = true;
@@ -397,7 +413,7 @@ auto ClientSession::update(std::vector<std::uint8_t>& framebuffer, const Mouse& 
             }
             if (const int side_after = d2d::rules::panel_view_state(left_side_open(), inv_open || tree_open, false);
                 cursor_follows && side_after != side_before && !covered_before && !view_covered()) {
-                const int spare = (g_view_width - int(kScreenWidth)) / 2;   // widescreen: the cursor counts from the centre 800
+                const int spare = (g_view_width - ui_width()) / 2;   // widescreen: the cursor counts from the centre 800
                 mouse.x = d2d::rules::panel_view_cursor_x(side_before, side_after, mouse.x + spare, g_view_width) - spare;
                 cursor_move = std::pair{ mouse.x, mouse.y };
             }
@@ -409,15 +425,17 @@ auto ClientSession::update(std::vector<std::uint8_t>& framebuffer, const Mouse& 
         }
         if (net_game)                                      // the other players' Says, on their units (their subtitles)
             for (const auto& said : std::exchange(net_game->phrases, {}))
-                audio.play_sfx(*scene, say_sound(said.cls, said.phrase), 1.f, int(rng.next() & 1), 0.f, 0, d2d::game::unit_key(d2d::game::kSoundOnPlayer, int(said.id)));
+                audio.play_sfx(*scene, d2d::rules::sound_ids::phrase(said.cls, said.phrase), 1.f, int(rng.next() & 1), 0.f, 0, d2d::game::unit_key(d2d::game::kSoundOnPlayer, int(said.id)));
         // Run's key let go (0x4691c0): back to walking, unless the toggle runs.
         if (run_held && !function_held(keys::kRun)) { send(cmd::Run{ false }); run_held = false; }
         // The wheel's functions (Previous / Next Skill by default) when nothing else scrolls.
-        if (mouse.wheel != 0 && pad_field_or_free()) {
-            const auto fired = keys::actions_of(key_table, mouse.wheel > 0 ? keys::kWheelUp : keys::kWheelDown);
-            if (std::ranges::contains(fired, int(keys::kPreviousSkill))) skillbar.cycle(-1);
-            if (std::ranges::contains(fired, int(keys::kNextSkill))) skillbar.cycle(1);
-        }
+        if (pad_field_or_free())
+            for (const auto& [steps, turned] : { std::pair{ mouse.wheel_up, keys::kWheelUp }, std::pair{ mouse.wheel_down, keys::kWheelDown } })
+                for (int step = 0; step < steps; ++step) {
+                    const auto fired = keys::actions_of(key_table, turned);
+                    if (std::ranges::contains(fired, int(keys::kPreviousSkill))) skillbar.cycle(-1);
+                    if (std::ranges::contains(fired, int(keys::kNextSkill))) skillbar.cycle(1);
+                }
         // The game's save (FUN_0052e2a0: every player): Baal dead, the last portal.
         if (std::exchange(world.save_due, false)) save();
         // Classic Terror's End: the game closed under the player (FUN_00530590).
@@ -453,7 +471,8 @@ auto ClientSession::update(std::vector<std::uint8_t>& framebuffer, const Mouse& 
                 && !d2d::userdir::save_cfg(cfg_file, { { "master_volume", std::to_string(audio.master_volume) },
                                                       { "music_volume", std::to_string(audio.music_volume) },
                                                       { "sound_mixer", std::to_string(audio.sound_mixer) },
-                                                      { "positional_bias", std::to_string(audio.positional_bias) } }))
+                                                      { "positional_bias", std::to_string(audio.positional_bias) },
+                                                      { "npc_speech", std::to_string(g_npc_speech) } }))
                 d2d::log::warn("d2d.cfg: the volume not saved");
             game_menu.volume_changed = false;
             if (game_menu.video_changed && !cfg_file.empty()
@@ -461,6 +480,10 @@ auto ClientSession::update(std::vector<std::uint8_t>& framebuffer, const Mouse& 
                                                       { "contrast", std::to_string(d2d::palette::Palette::contrast()) } }))
                 d2d::log::warn("d2d.cfg: gamma and contrast not saved");
             game_menu.video_changed = false;
+            if (game_menu.resolution_changed && !cfg_file.empty()
+                && !d2d::userdir::save_cfg(cfg_file, { { "resolution", std::to_string(g_resolution_setting) } }))
+                d2d::log::warn("d2d.cfg: the resolution not saved");
+            game_menu.resolution_changed = false;
             if (action != GameMenu::kNone) close_game_menu();
             if (action == GameMenu::kControls) {          // CfgOptions (0x47f400): UI 0xb
                 controls.family = pad_family;
@@ -477,7 +500,7 @@ auto ClientSession::update(std::vector<std::uint8_t>& framebuffer, const Mouse& 
             hud_click = true;
         } else {
             // The mini-panel's buttons (FUN_0047ec50) and the HUD's button for it.
-            const bool left_open = left_panel_open();
+            const bool left_open = mini_left();
             int action = -1;
             hud_click = !coop_hud_hidden() && mini.input(*scene, audio, mouse, left_open, mini_right(), action, npc_menu.npc >= 0 || speech.npc >= 0);
             if (action == MiniPanel::kCharacter) toggle_character();
@@ -501,7 +524,7 @@ auto ClientSession::update(std::vector<std::uint8_t>& framebuffer, const Mouse& 
             if (trade.state >= 3) { inv_open = true; char_open = stash_open = cube_open = quest_log.open = false; }
             if (trade.state < 3 && gold_box && gold_box->mode == 2) gold_box.reset();
             const auto click = trade_click(*scene, trade.state, mouse.x, mouse.y);
-            const bool over_window = trade.state >= 3 && mouse.x >= kCharPanelX && mouse.x < kCharPanelX + 320 && mouse.y >= kCharPanelY && mouse.y < kCharPanelY + 432;
+            const bool over_window = trade.state >= 3 && mouse.x >= panel_dx() && mouse.x < panel_dx() + 320 && mouse.y >= panel_dy() && mouse.y < panel_dy() + 432;
             if (mouse.press_this_frame && (click != TradeClick::kNone || over_window)) {
                 if (click == TradeClick::kAccept) {
                     if (trade.state == 2) net_game->trade_answer(true);
@@ -511,8 +534,8 @@ auto ClientSession::update(std::vector<std::uint8_t>& framebuffer, const Mouse& 
                 } else if (click == TradeClick::kDecline) {
                     if (trade.state == 2) net_game->trade_answer(false); else net_game->trade_cancel();
                 } else if (click == TradeClick::kOurGrid && hero.held) {
-                    const auto& grid = scene->trade_layout[1];
-                    const int column = (mouse.x - grid.grid_x) / grid.box_w, row = (mouse.y - grid.grid_y) / grid.box_h;
+                    const auto& grid = scene->layouts().trade_layout[1];
+                    const auto [column, row] = held_grid_cell(*scene, grid, *hero.held, mouse.x, mouse.y);
                     if (const std::uint32_t held_id = net_cursor ? net_cursor : net_game->host_item(*hero.held)) {
                         net_game->send_items({ d2d::net::d2gs::c2s::cursor_to_grid(held_id, std::uint32_t(column), std::uint32_t(row), 2) });
                         auto offered = *hero.held;
@@ -531,7 +554,7 @@ auto ClientSession::update(std::vector<std::uint8_t>& framebuffer, const Mouse& 
             }
         }
         if (inv_open) tree_open = false;       // the stash / a store opened the inventory
-        const Scene::InvLayout lay = touch_enabled ? touch_inv_layout() : scene->inv_layout[std::size_t(std::max(character.character_class, 0))];
+        const Scene::InvLayout lay = touch_enabled ? touch_inv_layout() : scene->layouts().inv_layout[std::size_t(std::max(character.character_class, 0))];
         // The inventory's and the character panel's close buttons (buysellbtn
         // 10, 11 held): pressed, then let go over it, shuts the panel
         // (FUN_0048edf0 at W - 80 - 0x12e, H - 0x7c; FUN_004a7d00 at 80 + 0x80, H - 0x78).
@@ -559,7 +582,7 @@ auto ClientSession::update(std::vector<std::uint8_t>& framebuffer, const Mouse& 
         // over it, a release over it shuts the stash, an item in hand or not.
         if (!stash_open || cube_open) stash_close_down = false;
         else {
-            const bool over = d2d::client::over_stash_close(character.expansion, mouse.x, mouse.y);
+            const bool over = d2d::client::over_stash_close(character.expansion, mouse.x, mouse.y, panel_dx(), panel_foot());
             if (mouse.press_this_frame && over) { stash_close_down = true; press_on_ui = true; mouse.press_this_frame = false; }
             if (mouse.release_this_frame && stash_close_down) {
                 stash_close_down = false;
@@ -570,7 +593,7 @@ auto ClientSession::update(std::vector<std::uint8_t>& framebuffer, const Mouse& 
         // The Cube's, the same way (a joined game's host hears 0x4f 0x17: net.cpp).
         if (!cube_open) cube_close_down = false;
         else {
-            const bool over = d2d::client::over_cube_close(mouse.x, mouse.y);
+            const bool over = d2d::client::over_cube_close(mouse.x, mouse.y, panel_dx(), panel_foot());
             if (mouse.press_this_frame && over) { cube_close_down = true; press_on_ui = true; mouse.press_this_frame = false; }
             if (mouse.release_this_frame && cube_close_down) {
                 cube_close_down = false;
@@ -580,8 +603,8 @@ auto ClientSession::update(std::vector<std::uint8_t>& framebuffer, const Mouse& 
         }
         if (!tree_open || held) tree_close_down = false;
         if (tree_open && !held) {
-            const int tree_panel_right = kTreeR;
-            const auto close = skill_tree_close(character.character_class, tree_tab, tree_panel_right);
+            const int tree_panel_right = tree_right();
+            const auto close = skill_tree_close(character.character_class, tree_tab, tree_panel_right, tree_bottom());
             const bool over = close.contains(mouse.x, mouse.y);
             if (mouse.press_this_frame && over) { tree_close_down = true; press_on_ui = true; mouse.press_this_frame = false; }
             if (mouse.release_this_frame && tree_close_down) {
@@ -590,25 +613,26 @@ auto ClientSession::update(std::vector<std::uint8_t>& framebuffer, const Mouse& 
                 mouse.release_this_frame = false;
             }
         }
-        if (char_open && !held) close_button(char_close_down, char_open, kCharPanelX + 0x80, kCharPanelY + 420);
-        const int tree_hit_right = kTreeR;
+        if (char_open && !held) close_button(char_close_down, char_open, panel_dx() + 0x80, panel_dy() + 420);
+        const int tree_hit_right = tree_right();
         const bool over_panel =
-            (tree_open && mouse.x >= tree_hit_right - 320 && mouse.x < tree_hit_right && mouse.y >= 60 && mouse.y < 540) ||
+            (tree_open && mouse.x >= tree_hit_right - 320 && mouse.x < tree_hit_right && mouse.y >= tree_bottom() - 480 && mouse.y < tree_bottom()) ||
             (inv_open && mouse.x >= lay.panel_x && mouse.x < lay.panel_x + 320
                       && mouse.y >= lay.panel_y && mouse.y < lay.panel_y + 432) ||
-            ((char_open || stash_open || cube_open || store.npc >= 0 || waypoint.open || quest_log.open) && mouse.x >= kCharPanelX && mouse.x < kCharPanelX + 320
-                       && mouse.y >= kCharPanelY && mouse.y < kCharPanelY + 432);
+            ((char_open || stash_open || cube_open || store.npc >= 0 || waypoint.open || quest_log.open || hireling.open) && in_left_panel()) ||
+            // 800x600's border round the inventory's and the character panel's half (FUN_00486e60, FUN_004a76c0).
+            (large_screen() && g_view_width <= ui_width() && !touch_enabled && mouse.y <= ui_height() - 0x30 && ((inv_open && mouse.x >= ui_width() / 2) || (char_open && mouse.x <= ui_width() / 2)));
         // The belt popup: its key (UI 0x1f, belt_open) keeps it up, the
         // mouse onto the HUD's belt strip brings it up until it leaves the
         // popup (belt_popup.hpp: FUN_00499bb0, FUN_00499040). A click on the
         // strip uses or takes the box's item (FUN_004996a0), doesn't toggle it.
         // Strip and shown popup take the click instead of the world.
-        const auto& belt = scene->belts[std::size_t(belt_index(*scene, character.items))];
+        const auto& belt = scene->layouts().belts[std::size_t(belt_index(*scene, character.items))];
         const auto& first_box = belt.box[0];
         const auto& fourth_box = belt.box[3];
         const auto& top_box = belt.box[std::size_t(std::max(belt.boxes - 4, 0))];
         belt_popup::step(belt_up, belt_open, game_menu.open, !coop_hud_hidden(), !view.dead,
-                         belt_popup::on_strip(mouse.x, mouse.y, int(kScreenWidth), int(kScreenHeight)),
+                         belt_popup::on_strip(mouse.x, mouse.y, ui_width(), ui_height()),
                          mouse.x >= top_box[0] && mouse.x <= fourth_box[1] && mouse.y >= top_box[2] && mouse.y <= fourth_box[3]);
         const bool over_belt = !coop_hud_hidden() &&
             mouse.x >= first_box[0] && mouse.x <= fourth_box[1]
@@ -632,7 +656,7 @@ auto ClientSession::update(std::vector<std::uint8_t>& framebuffer, const Mouse& 
             if (const auto* to_cursor = click.cmd ? std::get_if<cmd::ToCursor>(&*click.cmd) : nullptr) {
                 const auto target = std::ranges::find(character.items, to_cursor->item, &d2d::d2s::Item::id);
                 if (!direct_ui || (target != character.items.end() && target->id != identify_with && !target->identified)) {
-                    net.send(cmd::IdentifyWith{ identify_with, to_cursor->item });
+                    send(cmd::IdentifyWith{ identify_with, to_cursor->item });
                     identify_with = -1;
                 }
             }
@@ -643,8 +667,9 @@ auto ClientSession::update(std::vector<std::uint8_t>& framebuffer, const Mouse& 
         // A keeps the ordinary inventory pickup/move action, including usable tomes.
         // Use starts Identify; the active Identify branch above accepts A to confirm.
         if (mouse.press_this_frame && !item_click && store.mode == 0 && npc_menu.npc < 0 && speech.npc < 0) {
-            if (held && store.npc >= 0 && !pad_a_edge && mouse.x >= 96 && mouse.x < 96 + 10 * 29
-                && mouse.y >= 123 && mouse.y < 123 + 10 * 29) {
+            const auto shelf = store_grid(touch_store_panel_x());
+            if (held && store.npc >= 0 && !pad_a_edge && mouse.x >= shelf.grid_x && mouse.x < shelf.grid_x + 10 * 29
+                && mouse.y >= shelf.grid_y && mouse.y < shelf.grid_y + 10 * 29) {
                 send(cmd::Sell{ held->id });               // ClientSession::send: a joined game's host makes the sale
                 item_click = true;
             } else {
@@ -654,8 +679,7 @@ auto ClientSession::update(std::vector<std::uint8_t>& framebuffer, const Mouse& 
                                                       (mods & SDL_KMOD_CTRL) != 0, store.npc >= 0 },
                                                     mouse.x, mouse.y);
                 if (click.cmd) {                              // a Ctrl sale through ClientSession::send, as above
-                    if (std::holds_alternative<cmd::Sell>(*click.cmd)) send(*click.cmd);
-                    else net.send(*click.cmd);
+                    send(*click.cmd);
                 }
                 if (click.refused)                           // a Ctrl sale no vendor takes (ctrl_click.hpp), a full cube (FUN_0048ffe0)
                     if (const auto found = scene->sound_index.find(std::string(ctrl_click::impossible_voice(int(character.header.cls)))); found != scene->sound_index.end()) audio_say = found->second;
@@ -694,7 +718,7 @@ auto ClientSession::update(std::vector<std::uint8_t>& framebuffer, const Mouse& 
                      && !d2d::rules::use_marked(use_marks, to_cursor->item)) {
                 // FUN_00487740: asked once (FUN_004786d0, C->S 0x20), the item marked (FUN_004c21f0) for 12 frames:
                 // refused again until then, and red in the grid.
-                net.send(cmd::UseItem{ to_cursor->item });
+                send(cmd::UseItem{ to_cursor->item });
                 if (used == character.items.end() || used->code != "box") d2d::rules::use_mark(use_marks, to_cursor->item);   // the Cube's: its own branch below
             }
         }
@@ -750,7 +774,7 @@ auto ClientSession::update(std::vector<std::uint8_t>& framebuffer, const Mouse& 
         // released spends a point (FUN_004ab7e0 / FUN_004abc30).
         if (tree_open) {
             const int cls = std::max(character.character_class, 0);
-            const int tree_panel_right = kTreeR;
+            const int tree_panel_right = tree_right();
             const int skill = skill_at(*scene, cls, tree_tab, mouse.x, mouse.y, tree_panel_right);
             if (mouse.press_this_frame) {
                 if (const int tab = skill_tab_at(mouse.x, mouse.y, tree_panel_right); tab > 0) tree_tab = tab;
@@ -759,7 +783,7 @@ auto ClientSession::update(std::vector<std::uint8_t>& framebuffer, const Mouse& 
                                              d2d::game::attribute_totals(character)) ? skill : -1;
             }
             if (mouse.release_this_frame) {
-                if (skill_pressed >= 0 && skill == skill_pressed) net.send(cmd::SkillPoint{ skill });
+                if (skill_pressed >= 0 && skill == skill_pressed) send(cmd::SkillPoint{ skill });
                 skill_pressed = -1;
             }
         }
@@ -771,7 +795,7 @@ auto ClientSession::update(std::vector<std::uint8_t>& framebuffer, const Mouse& 
             if (mouse.release_this_frame) {
                 if (stat_pressed >= 0 && stat_button == stat_pressed) {
                     const int count = (SDL_GetModState() & SDL_KMOD_SHIFT) ? int(character.stats.get(d2d::d2s::kStatPts)) : 1;
-                    net.send(cmd::StatPoint{ kStatButtons[std::size_t(stat_button)].stat, count });
+                    send(cmd::StatPoint{ kStatButtons[std::size_t(stat_button)].stat, count });
                 }
                 stat_pressed = -1;
             }
@@ -785,7 +809,7 @@ auto ClientSession::update(std::vector<std::uint8_t>& framebuffer, const Mouse& 
                 if (item.code != "box" || item.location != d2d::d2s::item_location::kStored) continue;
                 const bool in_inv = inv_open && item.panel == d2d::d2s::item_panel::kInventory, in_stash = stash_open && item.panel == d2d::d2s::item_panel::kStash;
                 if (!in_inv && !in_stash) continue;
-                const auto rect = grid_rect(*scene, in_inv ? lay : scene->stash_layout[character.expansion ? 1 : 0], item);
+                const auto rect = grid_rect(*scene, in_inv ? lay : scene->layouts().stash_layout[character.expansion ? 1 : 0], item);
                 if (mouse.x >= rect[0] && mouse.x < rect[0] + rect[2] && mouse.y >= rect[1] && mouse.y < rect[1] + rect[3]
                     && !d2d::rules::use_marked(use_marks, item.id)) {   // FUN_00487740's Transmogrify branch: once a mark
                     if (net_game) send(cmd::UseItem{ item.id });  // the host opens it (0x20 -> 0x77 0x15)
@@ -844,7 +868,8 @@ auto ClientSession::update(std::vector<std::uint8_t>& framebuffer, const Mouse& 
         // Ambience, Day / Night Event). Day is the day's phases 1..3
         // (FUN_004e42e0 via FUN_0061c220), 0° to 180°; else night.
         const bool day = view.day.phase >= 1 && view.day.phase <= 3;
-        const int amb = day ? level->ambience : level->night_ambience;
+        // 0x4817f0, 0x481800, 0x481810: the row's words read alone.
+        const int amb = day ? level->ambience : level->night_ambience;   // 0x481780, 0x4817a0, 0x481920: the level's SoundEnviron row
         audio.quest_music_tick(*scene, frame_ms);
         if (audio.music.sound == 0 && audio.ambience.sound != amb) {
             audio.play(audio.ambience, *scene, amb);   // under a quest's hold too
@@ -888,7 +913,7 @@ auto ClientSession::update(std::vector<std::uint8_t>& framebuffer, const Mouse& 
             if (level->mud) rain.tick_bubbles(int(std::lround((dx - dy) * (kIsoW / 2))), int(std::lround((dx + dy) * (kIsoH / 2))));
             else rain.bubbles.clear();
             if (!level->rain) { rain.drops.clear(); rain.splashes.clear(); }
-            else rain.tick(rain.rng, g_view_width, int(kScreenHeight), int(std::lround((dx - dy) * (kIsoW / 2))), int(std::lround((dx + dy) * (kIsoH / 2))),
+            else rain.tick(rain.rng, g_view_width, ui_height(), int(std::lround((dx - dy) * (kIsoW / 2))), int(std::lround((dx + dy) * (kIsoH / 2))),
                            d2d::rules::kDay[std::size_t(view.day.phase)].type, level->id, d2d::rules::level_ids::act_of(level->id));
             const int want = level->rain && !rain.snow ? int(rain.volume() * 255.f) : 0;   // FUN_00473c40: no sound in the snow
             rain_vol = rain_vol < want ? std::min(want, rain_vol + 6) : std::max(want, rain_vol - 6);
@@ -932,13 +957,13 @@ auto ClientSession::update(std::vector<std::uint8_t>& framebuffer, const Mouse& 
         if (questdone_sound) { questdone_sound = false; audio.play_sfx(*scene, d2d::rules::sound_ids::kCursorQuestDone, 1.f, 0); }
         if (replay_speech) {
             const auto found = std::ranges::find_if(kSpeechSound, [&](const auto& entry) { return entry.first == replay_speech; });
-            if (found != kSpeechSound.end()) audio.play_voice(*scene, found->second);
+            if (found != kSpeechSound.end() && d2d::rules::speech_option(g_npc_speech).voice) audio.play_voice(*scene, found->second);   // FUN_004e0650
             replay_speech = 0;
         }
         if (speech.npc >= 0 && speech.voice == 0) {
             speech.voice = -1;
             const auto found = std::ranges::find_if(kSpeechSound, [&](const auto& entry) { return entry.first == speech.string; });
-            if (found != kSpeechSound.end()) { speech.voice = found->second; audio.play_voice(*scene, found->second); }
+            if (found != kSpeechSound.end() && d2d::rules::speech_option(g_npc_speech).voice) { speech.voice = found->second; audio.play_voice(*scene, found->second); }
         }
         if (npc_menu.list && npc_menu.list->draws < 2) ++npc_menu.list->draws;   // FUN_004bee90 counts its draws: one a frame here
         // An arrow held (FUN_004bee90, each draw, 25 a second here): a step each
@@ -975,13 +1000,19 @@ auto ClientSession::update(std::vector<std::uint8_t>& framebuffer, const Mouse& 
                 const int pressed = std::exchange(list.pressed, -1);
                 list.hover = row;
                 if (row >= 0 && row == pressed && list.rows[std::size_t(row)].arg >= 0) {   // -1 both: a press and release in one frame over no row
-                    net.send(cmd::Hire{ list.rows[std::size_t(row)].arg });
+                    send(cmd::Hire{ list.rows[std::size_t(row)].arg });
                     npc_menu = {};
                 }
             }
         };
-        if (speech.npc >= 0 && (speech.done(frame_ms) || mouse.press_this_frame)) {
-            menu_click = mouse.press_this_frame;          // a click skips the speech
+        // 0x4a0770: the speech over: its voice cut, then the menu.
+        const bool speech_press = speech.npc >= 0 && (mouse.press_this_frame || mouse.rpress_this_frame);
+        const bool on_talker = speech_press && !touch_enabled && !pad_playing && hovered_npc == speech.npc;
+        const bool speech_key = speech.npc >= 0 && !chat_typing && std::ranges::any_of(keys_this_frame, [&](SDL_Keycode key) {
+            return d2d::rules::speech_skip_key(key, keys::key_of(key_table, keys::kAutomap, 1));
+        });
+        if (speech_press) menu_click = true;              // the box's, whether it cuts it or not
+        if (speech.npc >= 0 && (speech.done(frame_ms) || ((speech_key || speech_press) && d2d::rules::speech_skips(frame_ms - speech.start_ms, on_talker && !speech_key)))) {
             speech = {};
             if (menu_after_speech >= 0 && std::size_t(menu_after_speech) < level->npcs.size()) open_menu(menu_after_speech);
             menu_after_speech = -1;
@@ -1013,15 +1044,15 @@ auto ClientSession::update(std::vector<std::uint8_t>& framebuffer, const Mouse& 
             const auto& npc = level->npcs[std::size_t(who)];
             const auto& state = view.npc_states[std::size_t(who)];
             const float dx = (npc.path.empty() ? npc.x : state.x) - view.player.x, dy = (npc.path.empty() ? npc.y : state.y) - view.player.y;
-            const int screen_x = int(kScreenWidth) / 2 + int(std::lround((dx - dy) * (kIsoW / 2)));
-            const int screen_y = kViewY + int(std::lround((dx + dy) * (kIsoH / 2)));
+            const int screen_x = ui_width() / 2 + int(std::lround((dx - dy) * (kIsoW / 2)));
+            const int screen_y = camera_screen_y() + int(std::lround((dx + dy) * (kIsoH / 2)));
             npc_menu = {};
             if (action == NpcMenuState::kHire) {
-                net.send(cmd::OpenHire{ who });             // Kashya's list: the World rolls it
+                send(cmd::OpenHire{ who });             // Kashya's list: the World rolls it
             } else if (action == NpcMenuState::kIdentify) {
-                net.send(cmd::Identify{});
+                send(cmd::Identify{});
             } else if (action == NpcMenuState::kGamble || action == NpcMenuState::kTrade) {
-                net.send(cmd::OpenTrade{ who, action == NpcMenuState::kGamble });
+                send(cmd::OpenTrade{ who, action == NpcMenuState::kGamble });
             } else if (action == NpcMenuState::kTalk) {
                 npc_menu = open_talk_menu(*scene, *level, who, screen_x, screen_y, npc_quest);
                 npc_menu.track_mouse(mouse.x, mouse.y, touch_enabled ? touch::kNpcLinePad : 0);   // seed the mouse baseline: the next move selects
@@ -1031,11 +1062,11 @@ auto ClientSession::update(std::vector<std::uint8_t>& framebuffer, const Mouse& 
                 npc_menu.track_mouse(mouse.x, mouse.y, touch_enabled ? touch::kNpcLinePad : 0);   // seed the mouse baseline: the next move selects
                 if (touch_enabled) layout_npc_menu_touch(*scene, npc_menu);
             } else if (action == NpcMenuState::kRespecOk) {
-                net.send(cmd::Respec{ who });
+                send(cmd::Respec{ who });
             } else if (action == NpcMenuState::kCaravan) {
                 send(cmd::Caravan{ who });                      // a joined game: the host's NPC (ClientSession::send)
             } else if (action == NpcMenuState::kResurrectMerc) {
-                net.send(cmd::ResurrectMerc{ who });
+                send(cmd::ResurrectMerc{ who });
             } else if (action == NpcMenuState::kImbue) {
                 open_use_item(who);                             // 0x4b35b0: the menu shuts, the item panel opens (0x4c0620)
             } else if (action == NpcMenuState::kQuest) {
@@ -1052,15 +1083,15 @@ auto ClientSession::update(std::vector<std::uint8_t>& framebuffer, const Mouse& 
                         topic = talk_topic(*found, true, cls, rng, done);
                     } else {
                         if (gossip_pick[std::size_t(who)] < 0)
-                            gossip_pick[std::size_t(who)] = talk_topic(*found, false, cls, rng, done);
+                            gossip_pick[std::size_t(who)] = talk_topic(*found, false, cls, rng, done);   // 0x4b17a0
                         topic = gossip_pick[std::size_t(who)];
                     }
-                    speech = start_speech(*scene, who, found->topics[std::size_t(topic)].string, frame_ms);
+                    speech = start_speech(*scene, who, found->topics[std::size_t(topic)].string, frame_ms);   // 0x4b40d0, 0x4b5bc0
                 }
             }
             menu_click = true;
         }
-        // Store: tabs (x 80+80i, y 60..90) switch; the buttons press;
+        // Store: tabs (80 wide, the panel's top 30) switch; the buttons press;
         // close (button 4 at non-repair vendors) closes.
         store.pressed.fill(false);
         if (!mouse.down && !mouse.release_this_frame) menu_press = false;
@@ -1069,7 +1100,7 @@ auto ClientSession::update(std::vector<std::uint8_t>& framebuffer, const Mouse& 
             static constexpr int kBtnX[4] = { 116, 169, 221, 273 };
             for (int i = 0; i < 4; ++i) {
                 const int store_x = touch_store_panel_x();
-                const int button_x = store_x - 1 + kBtnX[i], button_y = 476 - 32 + 1;
+                const int button_x = store_x - 1 + kBtnX[i], button_y = panel_at_y(416) - 32 + 1;
                 const bool hovered = mouse.x >= button_x && mouse.x < button_x + 32 && mouse.y >= button_y && mouse.y < button_y + 32;
                 if (hovered && mouse.down) store.pressed[std::size_t(i)] = true;
                 if (hovered && mouse.release_this_frame && i < 2) store.mode = store.mode == i + 1 ? 0 : i + 1;
@@ -1077,14 +1108,14 @@ auto ClientSession::update(std::vector<std::uint8_t>& framebuffer, const Mouse& 
                 // repair all (18) fixes everything worn and carried.
                 const bool repairer = store_button_frames(store)[2] == 6;
                 if (hovered && mouse.release_this_frame && i == 2 && repairer) store.mode = store.mode == 3 ? 0 : 3;
-                if (hovered && mouse.release_this_frame && i == 3 && repairer) net.send(cmd::Repair{ -1 });
+                if (hovered && mouse.release_this_frame && i == 3 && repairer) send(cmd::Repair{ -1 });
                 if (hovered && mouse.release_this_frame && i == 3 && store_button_frames(store)[3] == 10) {
                     send(cmd::CloseTrade{});
                     inv_open = false;
                     break;
                 }
             }
-            if (mouse.press_this_frame && mouse.y >= 60 && mouse.y <= 90
+            if (mouse.press_this_frame && mouse.y >= panel_dy() && mouse.y <= panel_dy() + 30
                 && mouse.x >= touch_store_panel_x() && mouse.x < touch_store_panel_x() + 320)
                 store.tab = (mouse.x - touch_store_panel_x()) / 80;
             // Right-click on stock buys; with Buy or Sell toggled on,
@@ -1141,7 +1172,7 @@ auto ClientSession::update(std::vector<std::uint8_t>& framebuffer, const Mouse& 
         if (waypoint.open) {
             const int panel_x = touch_store_panel_x();
             const bool on_cancel = mouse.x >= panel_x + 0x111 && mouse.x < panel_x + 0x111 + 0x24
-                                && mouse.y >= 60 + 0x183 && mouse.y < 60 + 0x183 + 0x22;
+                                && mouse.y >= panel_at_y(0x183) && mouse.y < panel_at_y(0x183) + 0x22;
             waypoint.cancel_down = on_cancel && mouse.down;
             if (mouse.press_this_frame) {
                 if (const int tab = waypoint_tab_at(character.header, character.expansion, mouse.x, mouse.y); tab >= 0) waypoint.tab = tab;
@@ -1156,17 +1187,22 @@ auto ClientSession::update(std::vector<std::uint8_t>& framebuffer, const Mouse& 
         // (Sounds.txt 4, FUN_004a66e0 / FUN_004a6790); let go over it and it
         // opens the character panel / tree (FUN_004a6840 / FUN_004a6920).
         const auto shown = level_buttons_now();
-        const bool on_stats = over_stats_button(shown.stats_x, mouse.x, mouse.y);
-        const bool on_skills = over_skills_button(shown.skills_x, mouse.x, mouse.y);
+        const bool on_stats = shown.stats_lit && !game_menu.open && over_stats_button(shown, mouse.x, mouse.y);
+        const bool on_skills = shown.skills_lit && !game_menu.open && over_skills_button(shown, mouse.x, mouse.y);
         if (shown.stats_x < 0) stats_down = false;          // hidden lets go (FUN_004a6b30)
         if (shown.skills_x < 0) skills_down = false;
         const bool level_click = mouse.press_this_frame && (on_stats || on_skills);
         if (level_click) { (on_stats ? stats_down : skills_down) = true; audio.play_sfx(*scene, d2d::rules::sound_ids::kCursorButtonClick, 1.f, 0); }
         if (mouse.release_this_frame) {
-            if (stats_down && on_stats) { char_open = true; stash_open = cube_open = quest_log.open = false; }
-            if (skills_down && on_skills) { tree_open = true; inv_open = false; }
+            if (stats_down && on_stats) { char_open = !(shown.on_panel && char_open); stash_open = cube_open = quest_log.open = false; }   // 0x4a68d6: at 800x600 a toggle
+            if (skills_down && on_skills) { tree_open = !(shown.on_panel && tree_open); inv_open = false; }
             stats_down = skills_down = false;
         }
+        // The Help button takes its press without a click and opens Help on the release over it (FUN_004952b0, FUN_00495320).
+        const bool on_help = help_button_shown() && d2d::rules::over_help_button(mouse.x, mouse.y, ui_width(), ui_height());
+        const bool help_click = mouse.press_this_frame && on_help;
+        if (help_click) help_button_down = true;
+        if (mouse.release_this_frame && std::exchange(help_button_down, false) && on_help) toggle_help();
         // The run button: the same press and click (FUN_00499500); let go
         // over it and run toggles, as R does (FUN_004996a0).
         const bool on_run = !coop_hud_hidden() && over_run_button(mouse.x, mouse.y);
@@ -1177,7 +1213,7 @@ auto ClientSession::update(std::vector<std::uint8_t>& framebuffer, const Mouse& 
             run_down = false;
         }
         // A press on a globe turns its text on or off for good (FUN_00499500).
-        const int globe = !coop_hud_hidden() && !view.dead && mouse.press_this_frame ? d2d::rules::globe_clicked(mouse.x, mouse.y, int(kScreenWidth), int(kScreenHeight)) : 0;
+        const int globe = !coop_hud_hidden() && !view.dead && mouse.press_this_frame ? d2d::rules::globe_clicked(mouse.x, mouse.y, ui_width(), ui_height()) : 0;
         if (globe != 0) {
             bool& globe_text = globe == 1 ? life_text : mana_text;
             globe_text = !globe_text;
@@ -1186,10 +1222,10 @@ auto ClientSession::update(std::vector<std::uint8_t>& framebuffer, const Mouse& 
         }
         // Holding an item, a click on the world drops it (C→S 0x17).
         const bool bar_click = (!coop_hud_hidden() || skillbar.picking) && skillbar.click(mouse);
-        if (held && mouse.press_this_frame && !item_click && !over_panel && !over_belt && !menu_click && !bar_click && !level_click && !run_click && globe == 0
+        if (held && mouse.press_this_frame && !item_click && !over_panel && !over_belt && !menu_click && !bar_click && !level_click && !help_click && !run_click && globe == 0
             && npc_menu.npc < 0 && speech.npc < 0 && store.npc < 0 && have_world)
-            net.send(cmd::Drop{ held->id });
-        const bool over_ui = over_panel || over_belt || menu_click || npc_menu.npc >= 0 || item_click || held || bar_click || level_click || run_click || globe != 0
+            send(cmd::Drop{ held->id });
+        const bool over_ui = over_panel || over_belt || menu_click || npc_menu.npc >= 0 || item_click || held || bar_click || level_click || help_click || run_click || globe != 0
                           || hud_click || game_menu.open || in_party_window();
         // A press on the UI stays the UI's while the button is held: no walk
         // starts under a menu that just closed.
@@ -1217,7 +1253,8 @@ auto ClientSession::update(std::vector<std::uint8_t>& framebuffer, const Mouse& 
             const auto& npc = level->npcs[std::size_t(npc_open)];
             const auto& state = view.npc_states[std::size_t(npc_open)];
             const float dx = (npc.path.empty() ? npc.x : state.x) - view.player.x, dy = (npc.path.empty() ? npc.y : state.y) - view.player.y;
-            if (dx * dx + dy * dy > 2.f * 2.f) {
+            const bool npc_dead = state.mode == "DT" || state.mode == "DD";     // not `hidden`: Jerhyn is moved while he still speaks
+            if (dx * dx + dy * dy > 2.f * 2.f || view.dead || npc_dead) {   // FUN_004b4380
                 if (store.npc >= 0) { send(cmd::CloseTrade{}); inv_open = false; }
                 npc_menu = {}; speech = {}; menu_after_speech = -1;
             }
@@ -1245,13 +1282,14 @@ auto ClientSession::update(std::vector<std::uint8_t>& framebuffer, const Mouse& 
         // Screen Shot (FUN_004fa7a0): at most one a second, Screenshot%03d,
         // the first number free. d2d writes PNG in its screenshots folder
         // (deviations.md), game.exe JPEG in the game's.
+        // 0x4fa840: the Print Screen key's.
         if (std::exchange(screenshot_wanted, false) && !shot_dir.empty() && wall_ms - last_shot_ms >= 1000) {
             last_shot_ms = wall_ms;            // wall time: a paused game's clock would hold the next one back
-            for (int number = 0; number < 1000; ++number) {
+            for (int number = 0; number < 1000; ++number) {   // 0x4f9fb0
                 const auto path = shot_dir / std::format("Screenshot{:03}.png", number);
                 if (std::filesystem::exists(path)) continue;
                 try {
-                    d2d::screenshot::save_png(path, framebuffer, std::uint32_t(fb_width(framebuffer)), kScreenHeight);
+                    d2d::screenshot::save_png(path, framebuffer, std::uint32_t(fb_width(framebuffer)), std::uint32_t(ui_height()));
                     d2d::log::info("screenshot: {}", path.string());
                 } catch (const std::exception& error) { d2d::log::warn("screenshot: {}", error.what()); }
                 break;

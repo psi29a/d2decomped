@@ -43,11 +43,13 @@
 #include "ui.hpp"
 
 #include <ambient_dip.hpp>
+#include <chat_history.hpp>
 #include <client_sparks.hpp>
 #include <critters.hpp>
 #include <d2s_items.hpp>
 #include <game_clock.hpp>
 #include <hire.hpp>
+#include <hotkey.hpp>
 #include <lan.hpp>
 #include <light.hpp>
 #include <loading_screen.hpp>
@@ -161,7 +163,7 @@ inline void dress(const Scene& scene, Unit& unit, int key, std::span<const std::
         const auto& state = found->second;
         // colorshift counts from 1: "blue" (108) is table 107, blue; 108
         // is purple. "red" (100) → 99 red, "poison" (104) → 103 green.
-        if (state.shift >= 1 && state.shift <= 111 && state.pri > pri && scene.colour_shifts.size() >= 111 * 256) {
+        if (state.shift >= 1 && state.shift <= 111 && state.pri > pri && scene.colour_shifts.size() >= 111 * 256) {   // 0x4d97f0
             pri = state.pri;
             unit.shift = scene.colour_shifts.data() + (state.shift - 1) * 256;
         }
@@ -223,9 +225,11 @@ inline std::vector<std::string_view> player_states(const Scene& scene, const Vie
     return out;
 }
 constexpr std::uint32_t kPortalOpenMs = 15 * 40 * 256 / 200;
+// Whether either hand's skill takes a pet of ours / of our party (Skills.txt TargetPet, TargetAlly).
+struct TargetHands { bool pet = false, ally = false; std::vector<std::uint32_t> party{}; };   // party: whose pets `ally` takes
 void view_units(const Scene& scene, const View& view, float camera_x, float camera_y, const std::string* merc_label, std::vector<Unit>& out,
                 std::span<const View::Shot> effects = {}, std::uint32_t now_ms = 0, const std::string* corpse_name = nullptr, int cls = 0,
-                StateClock* clk = nullptr);
+                StateClock* clk = nullptr, const TargetHands& target_hands = {});
 // Show Items' walk (FUN_004c0810) over view_units' ground items (npc -1000
 // - their View::ground index): the near list of the room holding (x, y)
 // cells in order (game::automap_rooms, FUN_00619790), each room's items
@@ -353,11 +357,14 @@ struct ClientSession {
     int warp_taken = -1;
     auto warp_under_cursor(int hover_x, int hover_y, float view_x, float view_y) const -> WarpLabel;
     auto warp_label_of(int warp_index, float view_x, float view_y) const -> WarpLabel;
+    auto warp_text(int destination) const -> std::string;
+    auto object_name(std::size_t npc_index) const -> std::string;   // as its state has it, "" its own Name
     auto event_text(const NetGame::Event& event) const -> std::string;
     auto party_text(int sub, const std::string& who) const -> std::string;
     auto draw_chat(std::vector<std::uint8_t>& framebuffer, bool left_open, bool right_open) const -> void;
     auto wrap_chat(const std::string& text, int width) const -> std::vector<std::string>;
     std::optional<std::string> chat_typing;                 // a chat message, being typed (Enter)
+    d2d::rules::ChatHistory chat_history;                   // this game's last lines sent: Up and Down while typing
     // Its caret (FUN_0047b450): drawn while shown; a draw past its period
     // since the last turn turns it, shown 500 ms, hidden 100 (0x713000 /
     // 0x713004, from 500 and shown; the clock only moves while it's drawn).
@@ -567,7 +574,6 @@ struct ClientSession {
     void automap_frame();
     std::array<std::pair<std::string, std::string>, 6> automap_saved{};   // the automap options last kept in d2d.cfg
     bool automap_saved_once = false;
-    [[nodiscard]] static int say_sound(int cls, int phrase);                         // Say 1..7, Retreat (0..7)
     void clear_screen();
     [[nodiscard]] bool pad_field_or_free() const;
     bool run_held = false;                        // Run's key made the player run
@@ -791,15 +797,8 @@ struct ClientSession {
     std::vector<int> gossip_pick;          // per world NPC: chosen gossip topic, -1 = not yet
     SkillBar skillbar{ scene, character };        // the skill buttons, picker and hotkeys (skills/bar.hpp)
     int skillbar_set = -1;                        // the weapon set the buttons' skills are for
-    // Each local player's charged entries on their hands and hotkeys (the
-    // items' ids, -1 none), by Hero::id, while the screen's skillbar is
-    // another player's: the save keeps skill ids only (header +0x38..).
-    struct HandItems {
-        int left = -1, right = -1;
-        std::array<int, 16> hotkeys = [] { std::array<int, 16> none{}; none.fill(-1); return none; }();
-    };
-    std::map<int, HandItems> hand_items;
-    void load_hands(int id);                      // the skillbar's items from hand_items[id] (none yet: -1)
+    // A joined LAN game's places of the hotkeys' and hands' charged items, till the first View brings the host's ids.
+    std::optional<d2d::d2s::SkillPlaces> lan_places;
     int   hovered_npc = -1;                // Level::npcs index under the cursor (last frame); <= -10: monster -10 - i
     // Each door's last C->S 0x3d (the client unit's +0xd4, FUN_00466de0), by level and Level::npcs index.
     std::map<std::pair<const Level*, int>, std::uint32_t> door_hover_sent;
@@ -809,6 +808,12 @@ struct ClientSession {
     int   panel_tohit_class = 0x13, panel_behit_class = 0x13;
     std::uint32_t now_ms = 0;              // this frame's ms (devctl)   // shrines / chests used: when
     bool  player_walked = false;           // `walking` as of the last frame
+    // The Help button (UI 0x22): shown till Help is first used, for good (d2d.cfg help_menu, the registry's Help Menu).
+    [[nodiscard]] bool hostile_to_us() const;   // any player in the game (FUN_0047a560): the View's word, or a joined game's roster
+    [[nodiscard]] bool mini_left() const;       // the mini-panel stands aside of the left half (FUN_0047ea60)
+    bool help_used = false, help_button_down = false;
+    [[nodiscard]] bool help_button_shown() const;
+    [[nodiscard]] std::string with_keys(std::string words, int action) const;   // and each key bound to it, " (H)"
     bool alt_held = false;                 // devctl `debug alt on`: "Show Items" held
     bool pad_show_items = false;           // a skill slot bound to Show Items is held this frame
     StateClock state_clock;                // when each unit's states were first seen (their cast overlays)
@@ -816,6 +821,12 @@ struct ClientSession {
     const Level* alert_level = nullptr;     // reset on a level change and on enter (ClientSession is reused between games)
     // The level's objects' modes as last seen (ClientSession::object_sounds), by level->npcs index: "" not seen.
     std::vector<std::string_view> object_modes;
+    // The level's doors as last drawn, by level->npcs index: the mode, the one before it and when it changed (rules::door_show).
+    struct DoorSeen { int mode = 0, was = 0; std::uint32_t since = 0; };
+    std::map<int, DoorSeen> doors_seen;
+    std::pair<int, int> held_cell{ -1, -1 };   // held_mark's
+    const Level* doors_level = nullptr;
+    void swing_doors(std::vector<UnitState>& drawn_npcs, std::uint32_t frame_ms);
     std::vector<char> object_called;          // an object's call has played (unit +0x80: rules::object_call), by level->npcs index
     const Level* object_level = nullptr;
     std::vector<int> object_loops;          // the objects' loops wanted now (their owners, -1 - index)
@@ -887,6 +898,8 @@ struct ClientSession {
 
     // The monster / ground item under the cursor (hovered_npc -10 - i / -1000 - i), or -1.
     [[nodiscard]] int hovered_monster() const;
+    [[nodiscard]] bool in_our_party(std::uint32_t player_id) const;
+    [[nodiscard]] std::optional<std::pair<int, int>> hovered_ally(int skill) const;
     [[nodiscard]] int shift_pick(int skill) const;   // a shift-click's SearchEnemyXY monster (FUN_00467660), or -1
     // A SearchEnemyNear skill's unit nearest the click (FUN_00467490): false for another skill, else
     // `unit` (a player or monster id, -1 the ground), its native `unit_type`, and the spot

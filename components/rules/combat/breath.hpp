@@ -18,6 +18,7 @@ struct BreathStep {
 
 // `made`: a flame made (FUN_0056d2c0 found the target's point and FUN_0059fa30 made it); `state_on`: state 0xc still on
 // (FUN_00639df0); `inferno_len`: the monster's MonStats2 InfernoLen (+0x108).
+// 0x5c8c10: its end: state 0xc off, the think InfernoLen frames on.
 constexpr BreathStep breath_step(int frame, int end, int calc3, bool made, bool state_on, int inferno_len) {
     BreathStep step;
     step.flame = made;

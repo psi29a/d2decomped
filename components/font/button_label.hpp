@@ -33,6 +33,7 @@ struct ButtonLabelSpot {
 // Every halving and third rounds toward zero, as the original's.
 constexpr ButtonLabelSpot button_label_spot(int x, int bottom, int width, int height, int label_width,
                                             int font_height, bool pressed, int lines = 1, int line = 0) {
+    // 0x502360: a button's label.
     const int spare = height - font_height;
     int baseline = bottom + button_label_font(height).drop;
     if (lines == 2) baseline -= line == 0 ? (spare / 3) * 2 : spare / 3;

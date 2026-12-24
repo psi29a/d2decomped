@@ -107,13 +107,14 @@ Cited from the decompile; it takes the file name in ESI and the line in EBX
 
 ## FUN_004117a0: Storm memory error report
 
-Cited from the decompile (no oracle run); d2d: not ported. 42 bytes. The
-message and code arrive in registers (the decompile shows ESI as an unnamed
-input). It calls `FUN_0041c340` (stores the code in `DAT_007790f4` and
-`SetLastError`), then, if `DAT_007784c0` is non-zero, `FUN_0041caf0(.., 0, 1,
-1)` (the error report; `FUN_00411620` calls the same function with 0, 0, 1 and
-then `ExitProcess`). It returns to its caller, so a bad free is reported, not
-fatal. Callers: `00411910`, `00411f00`, `004122f0`, `004124b0`, `00412650`
+Traced with tools/emu/storm_mem_error_report.py; d2d: not ported. 42 bytes.
+The code arrives in ESI (pushed as the single argument of `FUN_0041c340`,
+which stores it in `DAT_007790f4` and calls `SetLastError`, ret 4), param_1 is
+the source-module string and param_2 an integer line/kind. If `DAT_007784c0`
+is non-zero, `FUN_0041caf0(code, source, line, 0, 1, 1)` reports the error (see
+source-error-detail.md; `FUN_00411620` calls it with 0, 0, 1 and then
+`ExitProcess`). It returns to its caller, so a bad free is reported, not fatal.
+Callers: see storm-mem-error-report.md
 (which passes `"SMemFree()"` and -1).
 
 ## FUN_00411910: is this a live Storm block?
@@ -429,3 +430,13 @@ all nodes, a bucket array (12-byte lists at `+0x1c`, count `+0x18`), mask
 | `FUN_00610d60` | Inserts a name into the ignore table |
 | `FUN_00610eb0` | Ignore by key (`FUN_0060dff0`): new keys are inserted and written to the file |
 | `FUN_00610f90` | Ignore a name as given: inserted, and written to the file as `!name` (the loader `FUN_00611050` strips the `!`) |
+
+## Plumbing d2d does its own way
+
+Nothing to port: `replaced.tsv` has a row for each.
+
+| Functions | What | In d2d |
+|---|---|---|
+| `FUN_004133d0` | SMemReAlloc (0x4133d0): alloc, or lock + grow; std containers do this | owns its memory (no Storm heap) |
+| `FUN_0060eb70`, `FUN_0060f190`, `FUN_0060f1d0`, `FUN_0060f390`, `FUN_0060f9d0`, `FUN_0060fd90`, `FUN_0060fef0`, `FUN_0060ffa0`, `FUN_00610000`, `FUN_00610020`, `FUN_00610050`, `FUN_006100b0`, `FUN_006104a0`, `FUN_006106d0`, `FUN_00610aa0`, `FUN_00610b30` | storm\h\stpl.h template members over StringEntry / MappingEntry (list unlink, bucket array, grow check, rehash, node new / delete) | the standard library's containers (std::unordered_map, std::vector) for Storm's TSHashTable / TSExplicitList templates |
+| `FUN_0060f950` | TSExplicitList<MappingEntry> array freed | the standard library's containers (std::unordered_map, std::vector) for Storm's TSHashTable / TSExplicitList templates |
