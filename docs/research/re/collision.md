@@ -3847,15 +3847,18 @@ Re-check: `python3 tools/ghidra/fn.py 004642b0 00645510 00645590 006455e0
 
 These four lie in `UNIT\Player.cpp`'s address range, client side.
 
-- **`FUN_00463b80`** (0x35 bytes, `00463b80`..`00463bb4`, **ESI** unit, no
-  stack args, plain `RET`): returns unless the unit is non-null and a
-  player (`*unit == 0`); loads mode (`+0x10`), calls `FUN_00620bb0` (the
-  room getter, ESI on the stack) and, with a room present and mode 1 or 5,
-  calls `FUN_00461250` with ECX 7, EDX the unit, stack `0` then `1`. The two
-  modes are the ones the decompile calls Neutral and TownNeutral; only the
-  constants 1 and 5 were read. `FUN_00461250` is the client's player
-  message sender (cited above); message 7 was not decoded here. Caller:
-  `FUN_004654c0`.
+- **`FUN_00463b80`** (`player_mode_message`, 0x35 bytes, `00463b80`..`00463bb4`, **ESI** unit, no
+  stack args, plain `RET`): returns unless the unit is non-null and a player (`*unit == 0`); loads
+  mode (`+0x10`), calls `FUN_00620bb0` (the room getter, ESI on the stack, fatal on a null argument at
+  line 0x896) and, with a room present and mode 1 or 5, calls `FUN_00461250` with ECX 7, EDX the unit,
+  stack `0` then `1`. The two modes are the ones the decompile calls Neutral and TownNeutral; only the
+  constants 1 and 5 were read. `FUN_00461250` is the client's player message sender (cited above) and
+  the exits read in `00461250`..`00461340` and `004612e0`..`00461400` (0x4612a8, 0x46132c and four
+  past it) are `RET 8`, so those take both words; a jump-table branch at 0x4612f5 leaves that range.
+  This one writes nothing, and EAX comes out as the last step left it — another mode leaves
+  `mode − 5`. Message 7 was not decoded here. Caller:
+  `FUN_004654c0` at `0x4656a4`, the only site (`XrefsTo 00463b80`, 2026-12-21). Verified with
+  `tools/emu/player_mode_message.py`.
 - **`FUN_00463bc0`** (0x31 bytes, `00463bc0`..`00463bee`, **ESI** unit,
   **EDI** room, **EBX** y, one stack arg x popped by `RET 4`): a non-null
   unit gets `+0xc4 |= 0x22`; then stdcall `FUN_00620ae0(unit, room, x, y)`,
@@ -4023,7 +4026,10 @@ callbacks" in `missiles.md`).
   DX; JL`, so a value 0x8000 or more counts as negative), a second id is
   chosen: the signed word `+0x30` greater than `+0x2e` gives
   `FUN_004cc790(ECX unit+0x20, EDX lo, stack hi)` (an inclusive roll on the
-  unit's own seed, the one `monsters.md` names for PartyMin..Max); otherwise
+  unit's own seed, the one `monsters.md` names for PartyMin..Max: equal or
+  crossed ends answer lo with no draw, and the span it asks `FUN_0045c3e0`
+  for is hi - lo + 1 in dwords, so the whole signed range asks for n = 0;
+`tools/emu/seed_range_roll.py` runs both branches); otherwise
   the id is `+0x2e` itself. It is made the same way (stack 0, 0, skill,
   level) and, if made, `FUN_00464810` (sets the dead flag, `units.md`) is
   called on it at once, so the second missile is a one-frame visual.
