@@ -61,11 +61,11 @@ public:
     [[nodiscard]] Button cancel() const { return swapped_ ? Button::South : Button::East; }
 
 private:
-    struct Stick { int key = 0; bool armed = false; float tilt = 0, rested = 0; };
+    struct Stick { int key = 0, step_x = 0, step_y = 0; bool armed = false; float column = 0, wait = 0; };
     void press(int key, Typed& typed);
     void move(int step_x, int step_y);
-    // Whether the stick is out of its dead zone.
-    bool point(int side, float x, float y, float seconds, float deadzone);
+    // A stick's push moves its key by one, and held out goes on. Whether it moved.
+    bool push(int side, float x, float y, float seconds, float deadzone);
 
     bool open_ = false, sticks_ = false, caps_ = false, one_shot_ = false, shift_down_ = false, shift_spent_ = false, swapped_ = false;
     bool handoff_ = false, cancel_once_ = false;
