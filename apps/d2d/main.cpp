@@ -1762,16 +1762,19 @@ int run_windowed(std::vector<std::uint8_t>& framebuffer,
                         csu.selected = csu.scroll + slot;
                         csu.last_click_ms = now_ms;
                     }
-                    // Scrollbar arrows (only live while the bar is shown).
-                    if (max_scroll > 0 && mouse.x >= kScrollX
-                        && mouse.x < kScrollX + 12) {
-                        if (mouse.y >= kScrollUpTop && mouse.y < kScrollUpTop + kScrollArrow)
-                            rows = -1;
-                        if (mouse.y >= kScrollDownTop && mouse.y < kScrollDownTop + kScrollArrow)
-                            rows = 1;
-                    }
                 }
                 csu.scroll = std::clamp(csu.scroll + 2 * rows, 0, max_scroll);   // 0x439e60
+                if (!mouse.down) csu.bar.release();
+                csu.bar.left = kScrollX;
+                csu.bar.bottom = kScrollBottom;
+                csu.bar.width = kScrollWidth;
+                csu.bar.height = kScrollH;
+                csu.bar.row = csu.scroll / 2;
+                csu.bar.last = max_scroll / 2;
+                if ((mouse.press_this_frame && chosen_difficulty < 0 && !roster_navigation) || csu.bar.thumb_held) {
+                    csu.bar.press(mouse.x, mouse.y);
+                    csu.scroll = 2 * csu.bar.row;                                // 0x439df0
+                }
                 const bool pad_start = session.pad_a_edge && csu.popup.empty() && !csu.confirm_delete && !csu.confirm_convert && !csu.pick_difficulty;
                 if (pad_start) {
                     const auto over = [&](const Button& button) {

@@ -7,6 +7,7 @@
 #include "ui.hpp"
 
 #include <d2s.hpp>
+#include <ui/scroll_bar.hpp>
 
 #include <array>
 #include <cstdint>
@@ -75,6 +76,7 @@ struct CharSelectUI {
     std::array<Button, 3> difficulty_btn{};
     int selected = -1;           // index into Scene::saves, or -1
     int scroll = 0;              // index of the save in slot 0; always even
+    d2d::rules::ScrollBar bar;   // `scroll` in rows of two
     std::uint32_t last_click_ms = 0;   // double-click = OK (FUN_0043a9d0)
 };
 

@@ -96,7 +96,7 @@ constexpr int kSlots = 8;
 // anchored like every D2 cel: down arrow at bottom y-1, track tiles every
 // 10 px above it, up arrow at bottom (y-h)+9, thumb at bottom
 // (h-30)*pos/max - h + 19 + y.
-constexpr int kScrollX = 585, kScrollBottom = 457, kScrollH = 363, kScrollArrow = 14;
+constexpr int kScrollX = 585, kScrollBottom = 457, kScrollH = 363, kScrollArrow = 14, kScrollWidth = 10;
 constexpr int kScrollUpTop   = rec_top(kScrollBottom - kScrollH + 9, kScrollArrow);  // 90
 constexpr int kScrollDownTop = rec_top(kScrollBottom - 1, kScrollArrow);             // 443
 

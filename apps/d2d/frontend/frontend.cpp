@@ -298,11 +298,11 @@ void render_charselect(std::vector<std::uint8_t>& framebuffer,
     if (const int max = charselect_max_scroll(int(scene.saves.size()));
         max > 0 && scene.charselect_scroll.frames_per_direction() >= 5) {
         const auto& sprite = scene.charselect_scroll;
-        blit_sprite(framebuffer, sprite.frame(0, 1), pal, kScrollX, kScrollDownTop);
+        blit_sprite(framebuffer, sprite.frame(0, select_ui.bar.down_held ? 3 : 1), pal, kScrollX, kScrollDownTop);
         if (sprite.frames_per_direction() >= 6)
             for (int offset = 20, bottom = kScrollBottom - 1; offset < kScrollH; offset += 10)
                 blit_sprite(framebuffer, sprite.frame(0, 5), pal, kScrollX, rec_top(bottom -= 10, kScrollArrow));
-        blit_sprite(framebuffer, sprite.frame(0, 0), pal, kScrollX, kScrollUpTop);
+        blit_sprite(framebuffer, sprite.frame(0, select_ui.bar.up_held ? 2 : 0), pal, kScrollX, kScrollUpTop);
         // Thumb: pos/max in rows (the widget counts rows, we store saves).
         const int thumb_bottom = (kScrollH - 30) * (select_ui.scroll / 2) / (max / 2)
                                - kScrollH + 19 + kScrollBottom;
