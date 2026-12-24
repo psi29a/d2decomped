@@ -26,6 +26,7 @@
 #include <array>
 #include <cassert>
 #include <cstddef>
+#include <cstdint>
 #include <cstdio>
 #include <cstdlib>
 #include <exception>
@@ -122,7 +123,7 @@ int main() try {
         assert(received.pets.empty() && received.party_pets.size() == 1 && received.party_pets[0].pettype == "hireable" && received.party_pets[0].mode == "WL");
         auto bad = bytes;
         assert(bad[bad.size() - 4] == 7);   // final event, before the empty sound count
-        bad[bad.size() - 3] = 2;
+        bad[bad.size() - 3] = std::uint8_t(d2d::rules::QuestQuake::duriel + 1);   // one past the last quake kind
         assert(!apply_view(empty_data, bad, received));
         assert(!apply_view(empty_data, std::span(bytes).first(bytes.size() - 3), received));
         View rates;

@@ -817,19 +817,23 @@ client function 37 (FUN_004d6540). FUN_0064a380 reads remaining frames: at 50 re
 10 seconds) it plays `monster_diablo_taunt_1` unplaced; at 150 remaining
 (elapsed 150) it starts strength 25, hold 4000, no ramp or fade.
 Andariel uses FUN_0064a3b0, which reads total minus remaining instead.
+Duriel's death hook (0x4ad368 → FUN_0046bb90) makes `durieldeathcontrol`,
+client function 36 (FUN_004d7400; Range 400). At 325 remaining (elapsed 75,
+0x4d741e) it starts strength 20, hold 6000, no ramp or fade. d2d starts it
+from the kill (`rules::QuestQuake::duriel`).
 The native view carries these effects once to the client; a stock joined
-host's 0x89 and Andariel dying mode also start them. Local co-op shares one
+host's 0x89 and Andariel's or Duriel's dying mode also start them. Local co-op shares one
 screen sequence. Crossing levels clears pending effects, offsets and loop.
 Skipped render ticks process crossed control frames once.
 
 `tools/emu/shake.py` captures the original envelope/mixer and, with
-`--controls`, both missile callbacks. `test_shake` consumes those fixtures.
+`--controls`, the three missile callbacks. `test_shake` consumes those fixtures.
 The executable SHA-256 is pinned by the oracle. This is instruction-level
 execution under Unicorn with stubbed clock, random offsets, unit lookup and
 audio backend; it does not establish live visual or by-ear parity.
 
 Not done: the control missiles' fire/debris visuals, horadricstaff (31),
-durieldeathcontrol (36), anya center (54), royalstrikechaosice (58), skill
+anya center (54), royalstrikechaosice (58), skill
 client function 145 and the Diablo Walks the Earth realm event's shake.
 
 ## Plumbing d2d does its own way
