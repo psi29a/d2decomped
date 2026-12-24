@@ -48,7 +48,7 @@ constexpr PadRow kPadRows[] = {
     { kSetting, 3, "Cursor speed" },
     { kChoice, 1, pad::kChoices[1].name }, { kChoice, 2, pad::kChoices[2].name }, { kChoice, 0, pad::kChoices[0].name }, { kChoice, 3, pad::kChoices[3].name },
     { kChoice, 4, pad::kChoices[4].name }, { kChoice, 5, pad::kChoices[5].name }, { kChoice, 6, pad::kChoices[6].name }, { kChoice, 7, pad::kChoices[7].name },
-    { kChoice, 8, pad::kChoices[8].name },
+    { kChoice, 8, pad::kChoices[8].name }, { kChoice, 9, pad::kChoices[9].name },
     { kPreset, 0, "Right-handed layout" }, { kPreset, 1, "Left-handed layout" },
     { kPreset, 3, "D2 Resurrected layout" },
     { kPreset, 2, "Restore default controller" }, { kGap, 0, "" },
@@ -70,6 +70,7 @@ constexpr PadRow kPadRows[] = {
     { kPadAction, int(pad::Action::FieldAutomap), "Automap" }, { kPadAction, int(pad::Action::FieldSwap), "Swap Weapons" },
 };
 constexpr int kPadCount = int(std::size(kPadRows));
+static_assert(std::ranges::count(kPadRows, kChoice, &PadRow::kind) == std::ssize(pad::kChoices));   // each has its row
 
 std::string pad_action_name(pad::Action action) {
     for (const auto& row : kPadRows) if (row.kind == kPadAction && row.index == int(action)) return std::string(row.name);
