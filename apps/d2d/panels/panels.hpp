@@ -227,6 +227,8 @@ struct Hud { bool poisoned = false, running = false, run_down = false, weapon_se
              int transmute_flash_frame = -1;                                               // rules::TransmuteFlash::frame_at this draw, -1 none
              bool transmute_flash_held = false;                                            // rules::TransmuteFlash::holds_tint: the Cube's grid untinted
              HeldMark held_mark{}; };
+// The Help button (FUN_00495180) and its caption over it (FUN_00495030, the level buttons' font).
+void draw_help_button(std::vector<std::uint8_t>& framebuffer, const Scene& scene, const std::string& caption, bool down);
 void draw_hud_hovers(std::vector<std::uint8_t>& framebuffer, const Scene& scene, const std::vector<HudHover>& hovers);
 // The globes' texts, plain in Font16 with their bottom H-95 (FUN_00498120).
 void draw_globe_texts(std::vector<std::uint8_t>& framebuffer, const Scene& scene, const std::vector<GlobeText>& texts);

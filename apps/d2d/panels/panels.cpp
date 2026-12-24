@@ -21,6 +21,7 @@
 #include <drlg.hpp>
 #include <durability_alert.hpp>
 #include <font.hpp>
+#include <help_button.hpp>
 #include <hud_glide.hpp>
 #include <hud_globe.hpp>
 #include <item_text.hpp>
@@ -635,6 +636,14 @@ void draw_level_buttons(std::vector<std::uint8_t>& framebuffer, const Scene& sce
     };
     button(buttons.stats_x, 0xf92, buttons.stats_down && over_stats_button(buttons.stats_x, mouse_x, mouse_y));
     button(buttons.skills_x, 0xf93, buttons.skills_down && over_skills_button(buttons.skills_x, mouse_x, mouse_y));
+}
+
+void draw_help_button(std::vector<std::uint8_t>& framebuffer, const Scene& scene, const std::string& caption, bool down) {
+    const auto& pal = scene.act_pal.entries().empty() ? scene.pal : scene.act_pal;
+    const auto at = d2d::rules::help_button(ui_width(), ui_height());
+    scene.font.draw(framebuffer, std::uint32_t(ui_width()), std::uint32_t(ui_height()), pal, at.caption_middle - scene.font.measure(caption) / 2, glyph_top(scene.font, at.caption_baseline), caption);
+    if (scene.level_socket.frames_per_direction() > 0) blit_at_anchor(framebuffer, scene.level_socket.frame(0, 0), pal, at.frame_left, at.frame_bottom);
+    if (scene.level_button.frames_per_direction() > 1) blit_at_anchor(framebuffer, scene.level_button.frame(0, down ? 1 : 0), pal, at.face_left, at.face_bottom);
 }
 
 // FUN_00497cf0: FUN_004f6480(cel, x, bottom, -1, 1, 0), in the act's palette:

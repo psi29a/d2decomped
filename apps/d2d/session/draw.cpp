@@ -83,6 +83,17 @@ namespace d2d::client {
 // Opening an NPC (FUN_004b66b0) first runs Esc's close-all (close_all_shuts): of d2d's
 // panels the inventory (UI 1), character panel (2), skill tree (4), quest log (0xf), Scroll
 // of Inifuss (0x10), party (0x16), stash (0x19), Cube (0x1a) and hireling (0x24) shut.
+auto ClientSession::with_keys(std::string words, int action) const -> std::string {
+        for (const int slot : { 1, 0 })
+            if (const auto key = keys::key_of(key_table, action, slot); key != keys::kNone) {
+                const auto id = keys::name_id(key);
+                auto bound = string_id(*scene, 0x1052);
+                if (const auto spot = bound.find("%s"); spot != std::string::npos) bound.replace(spot, 2, id ? string_id(*scene, id) : std::string(1, char(key & 0xff)));
+                words += bound;
+            }
+        return words;
+    }
+
 auto ClientSession::open_menu(int npc) -> void {
         for (const auto& [ui_flag, open] : { std::pair{ kUiInventory, &inv_open }, std::pair{ kUiCharacter, &char_open }, std::pair{ kUiSkillTree, &tree_open },
                                         std::pair{ 0xf, &quest_log.open }, std::pair{ 0x10, &scroll.open }, std::pair{ 0x16, &party.open },
@@ -640,6 +651,7 @@ auto ClientSession::draw_view(std::vector<std::uint8_t>& framebuffer, std::vecto
         if (waypoint.open)
             draw_waypoints(framebuffer, *scene, waypoint, character.header, character.expansion, level->id, mouse.x, mouse.y);
         if (!touch_compact) {
+            if (help_button_shown()) draw_help_button(framebuffer, *scene, with_keys(string_id(*scene, 0x1051), keys::kHelp), help_button_down);
             draw_level_buttons(framebuffer, *scene, level_buttons_now(), mouse.x, mouse.y);   // after the panels, as the frame's draw
             draw_quest_log_button(framebuffer, *scene, quest_log_button_now(), quest_log.button_down, mouse.x, mouse.y);
         }
@@ -652,14 +664,7 @@ auto ClientSession::draw_view(std::vector<std::uint8_t>& framebuffer, std::vecto
             if (const int kind = mini.hovered(left_open, mini_right(), mouse.x, mouse.y, button_x); kind >= 0) {
                 static constexpr std::array<int, 7> kKeys = { keys::kCharacter, keys::kInventory, keys::kSkillTree, keys::kParty, keys::kAutomap, keys::kMessageLog, keys::kQuestLog };
                 std::string tip = string_id(*scene, std::uint16_t(0x1049 + kind));
-                if (kind < int(kKeys.size()))
-                    for (const int slot : { 1, 0 })
-                        if (const auto key = keys::key_of(key_table, kKeys[std::size_t(kind)], slot); key != keys::kNone) {
-                            const auto id = keys::name_id(key);
-                            auto bound = string_id(*scene, 0x1052);
-                            if (const auto spot = bound.find("%s"); spot != std::string::npos) bound.replace(spot, 2, id ? string_id(*scene, id) : std::string(1, char(key & 0xff)));
-                            tip += bound;
-                        }
+                if (kind < int(kKeys.size())) tip = with_keys(std::move(tip), kKeys[std::size_t(kind)]);
                 const int bottom = ui_height() - 0x32 - 0x1a;
                 draw_hover_text(framebuffer, *scene, { { std::move(tip), kTextWhite } }, button_x - 3, button_x - 3, bottom, bottom);
             }

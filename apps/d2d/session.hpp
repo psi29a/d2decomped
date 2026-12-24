@@ -808,6 +808,10 @@ struct ClientSession {
     int   panel_tohit_class = 0x13, panel_behit_class = 0x13;
     std::uint32_t now_ms = 0;              // this frame's ms (devctl)   // shrines / chests used: when
     bool  player_walked = false;           // `walking` as of the last frame
+    // The Help button (UI 0x22): shown till Help is first used, for good (d2d.cfg help_menu, the registry's Help Menu).
+    bool help_used = false, help_button_down = false;
+    [[nodiscard]] bool help_button_shown() const;
+    [[nodiscard]] std::string with_keys(std::string words, int action) const;   // and each key bound to it, " (H)"
     bool alt_held = false;                 // devctl `debug alt on`: "Show Items" held
     bool pad_show_items = false;           // a skill slot bound to Show Items is held this frame
     StateClock state_clock;                // when each unit's states were first seen (their cast overlays)

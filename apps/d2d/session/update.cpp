@@ -37,6 +37,7 @@
 #include <d2gs/c2s.hpp>
 #include <d2s.hpp>
 #include <d2s_items.hpp>
+#include <help_button.hpp>
 #include <hire_list.hpp>
 #include <hud_globe.hpp>
 #include <level_ids.hpp>
@@ -1192,6 +1193,11 @@ auto ClientSession::update(std::vector<std::uint8_t>& framebuffer, const Mouse& 
             if (skills_down && on_skills) { tree_open = true; inv_open = false; }
             stats_down = skills_down = false;
         }
+        // The Help button takes its press without a click and opens Help on the release over it (FUN_004952b0, FUN_00495320).
+        const bool on_help = help_button_shown() && d2d::rules::over_help_button(mouse.x, mouse.y, ui_width(), ui_height());
+        const bool help_click = mouse.press_this_frame && on_help;
+        if (help_click) help_button_down = true;
+        if (mouse.release_this_frame && std::exchange(help_button_down, false) && on_help) toggle_help();
         // The run button: the same press and click (FUN_00499500); let go
         // over it and run toggles, as R does (FUN_004996a0).
         const bool on_run = !coop_hud_hidden() && over_run_button(mouse.x, mouse.y);
@@ -1211,10 +1217,10 @@ auto ClientSession::update(std::vector<std::uint8_t>& framebuffer, const Mouse& 
         }
         // Holding an item, a click on the world drops it (C→S 0x17).
         const bool bar_click = (!coop_hud_hidden() || skillbar.picking) && skillbar.click(mouse);
-        if (held && mouse.press_this_frame && !item_click && !over_panel && !over_belt && !menu_click && !bar_click && !level_click && !run_click && globe == 0
+        if (held && mouse.press_this_frame && !item_click && !over_panel && !over_belt && !menu_click && !bar_click && !level_click && !help_click && !run_click && globe == 0
             && npc_menu.npc < 0 && speech.npc < 0 && store.npc < 0 && have_world)
             net.send(cmd::Drop{ held->id });
-        const bool over_ui = over_panel || over_belt || menu_click || npc_menu.npc >= 0 || item_click || held || bar_click || level_click || run_click || globe != 0
+        const bool over_ui = over_panel || over_belt || menu_click || npc_menu.npc >= 0 || item_click || held || bar_click || level_click || help_click || run_click || globe != 0
                           || hud_click || game_menu.open || in_party_window();
         // A press on the UI stays the UI's while the button is held: no walk
         // starts under a menu that just closed.

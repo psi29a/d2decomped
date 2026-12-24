@@ -236,6 +236,7 @@ auto ClientSession::enter() -> void {
             life_text = cfg["show_hp_text"] == "1";   // FUN_004967f0: the registry's Show HP / MP Text
             mana_text = cfg["show_mp_text"] == "1";
             run_at_start = always_run::runs(cfg["always_run"]);
+            help_used = cfg["help_menu"] == "1";      // FUN_004942d0
         }
         game_menu.open = false;
         controls.open = false;

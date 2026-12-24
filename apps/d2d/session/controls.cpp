@@ -249,7 +249,14 @@ auto ClientSession::lan_party_click(const PartyPanel::Click& click) -> void {
         }
     }
 
+auto ClientSession::help_button_shown() const -> bool {
+        const bool covered = tree_open || skillbar.picking != 0 || inv_open || store.npc >= 0 || stash_open || (net_game && net_game->trade.state != 0);   // FUN_00495180
+        return !help_used && !covered && !coop_hud_hidden() && !touch_enabled && !pad_playing;
+    }
+
 auto ClientSession::toggle_help() -> void {
+        if (!std::exchange(help_used, true) && !cfg_file.empty() && !d2d::userdir::save_cfg(cfg_file, { { "help_menu", "1" } }))
+            d2d::log::warn("d2d.cfg: the Help button not saved");
         help.open = !help.open;
         if (help.open && !mini.open) { mini.open = true; help_opened_mini = true; }
         if (!help.open && help_opened_mini) { mini.open = false; help_opened_mini = false; }
