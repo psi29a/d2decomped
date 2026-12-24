@@ -51,6 +51,7 @@ inline constexpr int kCharacter = -6;
 inline constexpr int kSkillTree = -7;
 inline constexpr int kAutomap = -8;
 inline constexpr int kQuests = -9;
+inline constexpr int kMenus = -10;        // an icon alone, the bottom corner's: no slot holds it
 inline constexpr std::array<int, 8> kActions = {
     kEmpty, kInteract, kShowItems, kInventory, kCharacter, kSkillTree, kAutomap, kQuests };
 

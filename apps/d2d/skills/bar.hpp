@@ -265,6 +265,7 @@ struct SkillBar {
     std::array<std::string, 6> mode_labels{};
     std::string mode_main_label, mode_set, mode_hint, mode_note, wheel_close, wheel_prompt, wheel_controls, assignment_feedback;
     std::array<std::string_view, 2> mode_corner_words{};   // what the corners' buttons do
+    std::array<int, 2> mode_corner_icons{ skillpad::kUnset, skillpad::kUnset };   // and its picture; kUnset none
     bool pad_corners = false;                        // a pad plays: the corners are its, whatever is open
     std::array<std::string, 2> mode_corners{};       // the menu's and the wheel's buttons, where the mouse's skills are
     bool portal_available = false;
@@ -327,7 +328,11 @@ struct SkillBar {
         if (tray || pad_corners)
             for (const auto& [left_x, corner] : { std::pair{ kButtonLeftX, 0 }, std::pair{ button_right_x(), 1 } }) {
                 darken_box(framebuffer, left_x, ui_height() - kIcon, kIcon, kIcon, 1);
-                draw_prompt_within(framebuffer, *scene, { left_x, ui_height() - kIcon + 3, kIcon, 22 }, mode_corners[std::size_t(corner)]);
+                constexpr int kHalf = kIcon / 2;                    // the button, its picture beside it, the word under both
+                const int picture = mode_corner_icons[std::size_t(corner)];
+                const bool drawn = !mode_corners[std::size_t(corner)].empty() && picture != skillpad::kUnset
+                    && draw_action_icon(framebuffer, *scene, picture, left_x + kHalf - 1, ui_height() - kIcon + 2, kHalf - 1);
+                draw_prompt_within(framebuffer, *scene, { left_x, ui_height() - kIcon + 3, drawn ? kHalf : kIcon, 22 }, mode_corners[std::size_t(corner)]);
                 draw_prompt_within(framebuffer, *scene, { left_x, ui_height() - 25, kIcon, 22 }, mode_corner_words[std::size_t(corner)]);
             }
         if (mode_on) {
@@ -401,8 +406,8 @@ struct SkillBar {
                     else if (focused >= 0 && skill == focused) corners(column_x);
                     draw_prompt_within(framebuffer, *scene, { column_x, kTrayBottom - prompt_height() / 2, kIcon, prompt_height() }, button);   // across the icon's foot
                 };
-                // Each place's edge. An empty one shows only while there's something to put or look for there: the wheel, or LT.
-                const bool empties = wheel_on || mode_modifier;
+                // Each place's edge. An empty one shows only while the wheel has something to put there.
+                const bool empties = wheel_on;
                 const auto shows = [&](int skill) { return empties || skill != skillpad::kEmpty; };
                 const auto slot_at = [&](int index) { return index < 6 ? mode_slots[std::size_t(index)] : mode_main; };
                 for (int index = 0; index < 7; ++index) {

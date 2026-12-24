@@ -189,9 +189,11 @@ auto ClientSession::present_skill_pad() -> void {
     const bool map = bound(pad::Action::FieldAutomap);
     skillbar.mode_corners = { pad::glyph(pad::Button::Start), map ? label_of(pad::Action::FieldAutomap) : picker ? label_of(pad::Action::SkillPicker) : "" };
     skillbar.mode_corner_words = { "Menus", map ? "Map" : picker ? "Skills" : "" };
+    skillbar.mode_corner_icons = { skillpad::kMenus, map ? skillpad::kAutomap : skillpad::kSkillTree };
     skillbar.pad_corners = pad_playing;
     if (pad_playing && !pad_field() && skillbar.picking != 3) {      // on a panel Start closes it, and the skills' button goes on to them
         skillbar.mode_corner_words[0] = "Close";
+        skillbar.mode_corner_icons = { skillpad::kEmpty, skillpad::kSkillTree };
         if (!picker || !pad_leaves_panel() || !pad::panel_free(pad_config.bindings, pad::button_of(pad_config.bindings, pad::Action::SkillPicker))) skillbar.mode_corners[1] = {}, skillbar.mode_corner_words[1] = {};
         else skillbar.mode_corners[1] = label_of(pad::Action::SkillPicker), skillbar.mode_corner_words[1] = "Skills";
     }
@@ -358,7 +360,7 @@ auto ClientSession::drive_wheel(const pad::Actions& actions) -> void {
     if (actions.skill_slot >= 0 && actions.skill_slot < skillpad::kSlots) {
         assignment_feedback = pad::glyph(pad_config.bindings, pad::kSkillSlots[std::size_t(actions.skill_slot)]);
         if (!actions.modifier_held && actions.skill_slot == pad::interact_slot(pad_config.bindings)) {
-            assignment_feedback += " is Interact in this layout. Hold " + pad::glyph(pad::Button::LeftTrigger) + " for its other skill";
+            assignment_feedback += " is Interact in this layout. " + pad::hold_glyph(pad::Button::LeftTrigger) + " has its other skill";
             return;
         }
         sheet.set_slot(actions.modifier_held, actions.skill_slot, chosen);

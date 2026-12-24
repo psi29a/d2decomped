@@ -156,11 +156,11 @@ bool draw_action_icon(std::vector<std::uint8_t>& framebuffer, const Scene& scene
     std::uint32_t cel = 0;
     d2d::d2s::Item cap;
     cap.code = "cap";
-    const int panel = skillpad::panel_index(action);
+    const int panel = action == skillpad::kMenus ? 5 : skillpad::panel_index(action);
     if (action == skillpad::kInteract) art = &scene.cursor;
     else if (action == skillpad::kShowItems) art = scene.item_sprite(cap);
     else if (panel >= 0) {
-        static constexpr std::array<int, 5> kButtons = { MiniPanel::kCharacter, MiniPanel::kInventory, MiniPanel::kSkills, MiniPanel::kAutomap, MiniPanel::kQuests };
+        static constexpr std::array<int, 6> kButtons = { MiniPanel::kCharacter, MiniPanel::kInventory, MiniPanel::kSkills, MiniPanel::kAutomap, MiniPanel::kQuests, MiniPanel::kMenu };
         art = &scene.minipanel_btn;
         cel = 2 * std::uint32_t(kButtons[std::size_t(panel)]);
     } else if (action != skillpad::kEmpty) return false;
