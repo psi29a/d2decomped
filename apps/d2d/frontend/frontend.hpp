@@ -213,7 +213,7 @@ struct TcpIpUI {
     std::uint32_t looked_ms = 0;
     bool has_ip = false;                  // not 127.0.0.1: HOST, JOIN and the label are live
     bool box_open = false;                // the join box is up
-    std::string address;                  // typed into it
+    EditField edit{ d2d::rules::EditBox(d2d::rules::kAddressEdit, 0x100, {}) };   // its address line
     std::string popup;                    // the test connect's failure (FUN_00433380), "" none
     std::string no_connect;               // "Cannot Connect to Server" (0x145b)
     Button popup_ok{};                    // its OK (0xe1)

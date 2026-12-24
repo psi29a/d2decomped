@@ -21,6 +21,9 @@
 #include "devctl/verbs.hpp"
 #include "frame_clock.hpp"
 #include "frontend/cinematics_rules.hpp"
+#include "frontend/create_rules.hpp"
+#include "frontend/edit_field.hpp"
+#include "frontend/edit_input.hpp"
 #include "frontend/frontend.hpp"
 #include "frontend/lobby.hpp"
 #include "frontend/roster.hpp"
@@ -775,14 +778,18 @@ int run_windowed(std::vector<std::uint8_t>& framebuffer,
         character.cancel_btn = Button{ 33, rec_top(572, 35), 128, 35, character.cancel_label.c_str(),
                                 &scene->medium_sel_button,
                                 Screen::CharSelect, /*do_switch=*/true };
-        // OK's target is InGame; do_switch flips true per tick once a class
-        // is picked AND a name is entered (see the per-frame gate below).
+        // OK's click is the screen's to answer (create_rules.hpp).
         character.ok_btn     = Button{ 627, rec_top(572, 35), 128, 35, character.ok_label.c_str(),
                                 &scene->medium_sel_button,
                                 Screen::InGame, /*do_switch=*/false };
+        character.close_label = tbl_label(0x13ef, "CANCEL");
+        character.ask_close  = Button{ 351, rec_top(337, 32), 96, 32, nullptr, &scene->cancel_button };
+        character.ask_cancel = Button{ 281, rec_top(337, 32), 96, 32, nullptr, &scene->cancel_button };
+        character.ask_yes    = Button{ 421, rec_top(337, 32), 96, 32, nullptr, &scene->cancel_button };
         // Preload class/name if --start-screen ingame was given.
         if (g_start_class >= 0 && g_start_class < 7) { character.selected = g_start_class; character.character_class = kUiToSaveClass[g_start_class]; }
         if (!g_start_name.empty()) character.name = g_start_name;
+        set_edit_text(character.edit, character.name, scene->font_formal12);
         character.hardcore = g_start_hardcore;
         if (g_start_classic) character.expansion = false;
     }
@@ -967,8 +974,8 @@ int run_windowed(std::vector<std::uint8_t>& framebuffer,
             if (want) {
                 // The field being typed in, so Steam's keyboard opens clear of it.
                 const int side = screen == Screen::InGame ? win.ui_offset() : 0;
-                const SDL_Rect field = screen == Screen::CharCreate ? SDL_Rect{ 319, rec_top(519, 26), 169, 26 }
-                                     : screen == Screen::TcpIp      ? SDL_Rect{ 300, rec_top(268, 20), 200, 20 }
+                const SDL_Rect field = screen == Screen::CharCreate ? SDL_Rect{ 318, 494, 157, 16 }
+                                     : screen == Screen::TcpIp      ? SDL_Rect{ 300, 248, 213, 20 }
                                      : session.gold_box                 ? SDL_Rect{ 258 + side, 212, 100, 16 }        // the gold box's amount
                                      : SDL_Rect{ 0x7f + side, ui_height() - 0x67, ui_width() - 0xff, 0x2f };   // the chat line
                 float left = 0, top = 0, right = 0, bottom = 0;
@@ -991,6 +998,7 @@ int run_windowed(std::vector<std::uint8_t>& framebuffer,
         mouse.any_key = false;
         std::string text_this_frame;
         bool        backspace_this_frame = false;
+        std::vector<EditInput> edits_this_frame;
         std::vector<SDL_Keycode> keys_this_frame;
         current_phase.store(std::uint32_t(MainPhase::PollEvents),
                             std::memory_order_relaxed);
@@ -1090,7 +1098,7 @@ int run_windowed(std::vector<std::uint8_t>& framebuffer,
             const bool keep_down = screen == Screen::InGame && session.click_keys_on && event.type == SDL_EVENT_MOUSE_BUTTON_UP
                                 && event.button.button == SDL_BUTTON_LEFT && attack_key_held();
             handle_sdl_events(event, mouse, screen, text_this_frame,
-                              backspace_this_frame, keys_this_frame, quit);
+                              backspace_this_frame, keys_this_frame, edits_this_frame, quit);
             if (keep_down) { mouse.down = true; mouse.release_this_frame = false; }   // an Attack / Use key still holds it
         }
         // The right button is held while a source holds it: the physical button or a Right-hand Skill key.
@@ -1313,7 +1321,11 @@ int run_windowed(std::vector<std::uint8_t>& framebuffer,
                         points.push_back({ position.x + frame.offset_x + int(frame.width) / 2,
                                            position.y + frame.offset_y - int(frame.height) / 2 });
                     }
-                    buttons({ &character.cancel_btn, &character.ok_btn });
+                    if (character.ask != CreateAnswer::made) {
+                        points.clear();
+                        if (character.ask == CreateAnswer::warn_hardcore) buttons({ &character.ask_cancel, &character.ask_yes });
+                        else buttons({ &character.ask_close });
+                    } else buttons({ &character.cancel_btn, &character.ok_btn });
                 } else if (screen == Screen::CharSelect) {
                     if (csu.confirm_delete || csu.confirm_convert) buttons({ &csu.popup_no, &csu.popup_yes });
                     else if (csu.pick_difficulty) buttons({ &csu.difficulty_btn[0], &csu.difficulty_btn[1], &csu.difficulty_btn[2] });
@@ -1370,7 +1382,7 @@ int run_windowed(std::vector<std::uint8_t>& framebuffer,
                 key_event.type = SDL_EVENT_KEY_DOWN;
                 key_event.key.down = true;
                 key_event.key.key = pad_keycode(pad_key);
-                handle_sdl_events(key_event, mouse, screen, text_this_frame, backspace_this_frame, keys_this_frame, quit);
+                handle_sdl_events(key_event, mouse, screen, text_this_frame, backspace_this_frame, keys_this_frame, edits_this_frame, quit);
             }
             session.pad.move = screen == Screen::InGame
                 ? ClientSession::PadMove{ pad_actions.move_x, pad_actions.move_y, pad_actions.move_active,
@@ -1565,17 +1577,15 @@ int run_windowed(std::vector<std::uint8_t>& framebuffer,
                     update_button(tcpip.popup_ok, mouse, stay, quit);
                     if (tcpip.popup_ok.clicked || escape) tcpip.popup.clear();
                 } else if (tcpip.box_open) {
-                    // The edit line (record 0x10d) takes up to 255 characters.
-                    for (const char letter : text_this_frame) if (tcpip.address.size() < 255) tcpip.address.push_back(letter);
-                    if (backspace_this_frame && !tcpip.address.empty()) tcpip.address.pop_back();
-                    const bool enter = std::ranges::any_of(keys_this_frame, [](SDL_Keycode key) { return key == SDLK_RETURN || key == SDLK_KP_ENTER; });
+                    const bool enter = drive_edit_field(tcpip.edit, edits_this_frame, mouse, (SDL_GetModState() & SDL_KMOD_SHIFT) != 0, now_ms, scene->font_formal12).entered;
+                    const std::string address = edit_text(tcpip.edit);
                     const bool ok = clicked(tcpip.box_ok) || enter;
                     if (clicked(tcpip.box_cancel) || escape) tcpip.box_open = false;
-                    else if (ok && !tcpip.address.empty()) {
+                    else if (ok && !address.empty()) {
                         // FUN_00434790: the address is kept (registry LastTcpIp), then one
                         // test connect (FUN_0052a750, port 4000): failing, "Cannot Connect
                         // to Server" (0x145b); else char-select joins it (game type 9).
-                        g_last_tcp_ip = tcpip.address;
+                        g_last_tcp_ip = address;
                         if (!d2d::userdir::save_cfg(g_user_dir / "d2d.cfg", { { "last_tcp_ip", g_last_tcp_ip } }))
                             d2d::log::warn("d2d.cfg: last_tcp_ip not saved");
                         tcpip.box_open = false;
@@ -1592,14 +1602,14 @@ int run_windowed(std::vector<std::uint8_t>& framebuffer,
                         SDL_RenderTexture(win.renderer, win.texture, nullptr, nullptr);
                         SDL_RenderPresent(win.renderer);
                         crash_frame.update(framebuffer, fb_height());
-                        if (auto lan_test = d2d::net::TcpConnection::connect(tcpip.address, d2d::net::lan::kDefaultPort, 1500)) {   // a d2d host (lan-host.md)
-                            g_lan_connect = tcpip.address;
+                        if (auto lan_test = d2d::net::TcpConnection::connect(address, d2d::net::lan::kDefaultPort, 1500)) {   // a d2d host (lan-host.md)
+                            g_lan_connect = address;
                             screen = Screen::CharSelect;
-                        } else if (auto test = d2d::net::TcpConnection::connect(tcpip.address, 4000, 5000); !test) {
-                            d2d::log::warn("join {}: {}", tcpip.address, test.error());
+                        } else if (auto test = d2d::net::TcpConnection::connect(address, 4000, 5000); !test) {
+                            d2d::log::warn("join {}: {}", address, test.error());
                             tcpip.popup = tcpip.no_connect;
                         } else {
-                            g_join_host = tcpip.address;
+                            g_join_host = address;
                             screen = Screen::CharSelect;
                         }
                     }
@@ -1613,7 +1623,7 @@ int run_windowed(std::vector<std::uint8_t>& framebuffer,
                     }
                     update_button(tcpip.cancel, mouse, screen, quit);
                     if (escape) screen = Screen::OtherMultiplayer;
-                    if (join) { tcpip.box_open = true; tcpip.address = g_last_tcp_ip; }
+                    if (join) { tcpip.box_open = true; set_edit_text(tcpip.edit, g_last_tcp_ip, scene->font_formal12); tcpip.edit.box.select_all(); }
                 }
                 render_tcpip(framebuffer, *scene, tcpip, now_ms);
                 render_tcpip_popup(framebuffer, *scene, tcpip);
@@ -2029,45 +2039,88 @@ int run_windowed(std::vector<std::uint8_t>& framebuffer,
                 character.appearance.reset();   // a new character wears starting gear
                 character.items.clear();
                 character.stats = {};
-                // Text input into the 15-character name buffer, then the
-                // create screen's own OK-button gating (FUN_00430620).
-                for (const char letter : text_this_frame) {
-                    if (d2d::d2s::character_name_allows(character.name, letter) && character.name.size() < 15)
-                        character.name.push_back(letter);
-                }
-                if (backspace_this_frame && !character.name.empty())
-                    character.name.pop_back();
-
-                character.ok_btn.do_switch = character.selected >= 0 && d2d::d2s::valid_character_name(character.name);
-                update_button(character.cancel_btn, mouse, screen, quit);
-                update_button(character.ok_btn,     mouse, screen, quit);
-                if (!character.cancel_btn.hovered && !character.ok_btn.hovered && scene) {
-                    const int previous = character.selected;
-                    handle_charcreate_click(character, *scene, mouse, now_ms);
-                    if (character.selected != previous) {
-                        if (previous >= 0) {
-                            const int cls = kUiToSaveClass[std::size_t(previous)];
-                            audio.play_sfx(*scene, d2d::rules::sound_ids::kClassDeselect[std::size_t(cls)], 1.f, 0);
-                        }
-                        if (character.selected >= 0) {
-                            const int cls = kUiToSaveClass[std::size_t(character.selected)];
-                            audio.play_sfx(*scene, d2d::rules::sound_ids::kClassSelect[std::size_t(cls)], 1.f, 0);
+                // Built anew as it's come to (FUN_00435580): no class, no name, nothing ticked.
+                const auto anew = [&] {
+                    if (character.selected >= 0) {
+                        auto& was = character.classes[std::size_t(character.selected)];
+                        was.state = d2d::rules::kClassIdle;
+                        was.state_start_ms = now_ms;
+                        was.frame = 0;
+                    }
+                    character.selected = -1;
+                    character.name.clear();
+                    character.hardcore = false;
+                    character.expansion = true;
+                    character.ok_spent = false;
+                    character.ask = CreateAnswer::made;
+                };
+                if (!scene) { screen = Screen::CharSelect; break; }
+                if (prev_screen == Screen::CharSelect || prev_screen == Screen::Title) anew();
+                if (prev_screen != Screen::CharCreate) set_edit_text(character.edit, character.name, scene->font_formal12);
+                const bool escape = std::ranges::contains(keys_this_frame, SDL_Keycode(SDLK_ESCAPE));
+                const auto clicked = [&](Button& button) {
+                    Screen stay = screen;
+                    update_button(button, mouse, stay, quit);
+                    return button.clicked;
+                };
+                // A new character (CharStats.txt's start), saved at once so it's on the roster.
+                const auto make = [&] {
+                    screen = Screen::InGame;
+                    static_cast<Character&>(character) = made_character(*scene, kUiToSaveClass[std::size_t(std::max(character.selected, 0))],
+                                                                        character.name, character.hardcore, character.expansion, session.rng);
+                    set_map_seed(*scene, game_seed(character.header), character.header.active_difficulty());
+                    session.enter();
+                    session.save();
+                    load_saves(*scene, save_dir);
+                };
+                if (character.ask == CreateAnswer::warn_hardcore) {        // neither button has a key, and Esc does nothing
+                    if (clicked(character.ask_cancel)) {
+                        anew();
+                        set_edit_text(character.edit, {}, scene->font_formal12);
+                    } else if (clicked(character.ask_yes)) {
+                        character.ask = CreateAnswer::made;
+                        make();
+                    }
+                } else if (character.ask != CreateAnswer::made) {
+                    if (clicked(character.ask_close) || escape) {
+                        if (character.ask == CreateAnswer::disk_full) screen = Screen::CharSelect;
+                        character.ask = CreateAnswer::made;
+                    }
+                } else {
+                    EditOutcome typed;
+                    if (character.selected >= 0) typed = drive_edit_field(character.edit, edits_this_frame, mouse, (SDL_GetModState() & SDL_KMOD_SHIFT) != 0, now_ms, scene->font_formal12);
+                    if (typed.changed) character.ok_spent = false;
+                    character.name = edit_text(character.edit);
+                    // The create screen's own OK-button gating (FUN_00430620).
+                    character.ok_live = character.selected >= 0 && !character.ok_spent && d2d::d2s::valid_character_name(character.name);
+                    update_button(character.cancel_btn, mouse, screen, quit);
+                    if (escape) screen = Screen::CharSelect;
+                    const bool ok = clicked(character.ok_btn) || typed.entered;
+                    if (!character.cancel_btn.hovered && !character.ok_btn.hovered) {
+                        const int previous = character.selected;
+                        handle_charcreate_click(character, *scene, mouse, now_ms);
+                        if (character.selected != previous) {
+                            if (previous >= 0) {
+                                const int cls = kUiToSaveClass[std::size_t(previous)];
+                                audio.play_sfx(*scene, d2d::rules::sound_ids::kClassDeselect[std::size_t(cls)], 1.f, 0);
+                            }
+                            if (character.selected >= 0) {
+                                const int cls = kUiToSaveClass[std::size_t(character.selected)];
+                                audio.play_sfx(*scene, d2d::rules::sound_ids::kClassSelect[std::size_t(cls)], 1.f, 0);
+                            }
                         }
                     }
-                }
-                // OK: a new character (CharStats.txt's start), saved at once so
-                // it's on the roster. A name that has a save already is refused.
-                if (screen == Screen::InGame && scene) {
-                    if (fs::exists(characters.path(character.name))) {
-                        d2d::log::info("a character named {} exists already", character.name);
-                        screen = Screen::CharCreate;
-                    } else {
-                        static_cast<Character&>(character) = made_character(*scene, kUiToSaveClass[std::size_t(std::max(character.selected, 0))],
-                                                                            character.name, character.hardcore, character.expansion, session.rng);
-                        set_map_seed(*scene, game_seed(character.header), character.header.active_difficulty());
-                        session.enter();
-                        session.save();
-                        load_saves(*scene, save_dir);
+                    if (ok && character.ok_live && screen == Screen::CharCreate) {     // FUN_004369f0
+                        std::error_code unread;
+                        const auto space = fs::space(save_dir, unread);            // one that can't be read refuses nothing
+                        character.ask = create_answer(unread ? kLeastFree : std::uint64_t(space.available), fs::exists(characters.path(character.name)), character.hardcore);
+                        character.ok_spent = character.ask == CreateAnswer::name_taken;
+                        character.ok_live = false;
+                        for (Button* button : { &character.ask_close, &character.ask_cancel, &character.ask_yes }) disarm(*button);
+                        const std::uint16_t told = character.ask == CreateAnswer::disk_full ? 0x141d : character.ask == CreateAnswer::name_taken ? 0x142d : 0x14b7;
+                        const auto found = lookup_string(*scene, told);
+                        character.ask_text = found ? u16_to_utf8(*found) : std::string{};
+                        if (character.ask == CreateAnswer::made) make();
                     }
                 }
                 advance_char_states(character, *scene, now_ms);

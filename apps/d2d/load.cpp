@@ -593,6 +593,9 @@ std::optional<Scene> load_scene(const fs::path& data_dir, const fs::path& patch_
         scene.popup_ok_cancel = d2d::dc6::Sprite(mpqs.read(R"(data\global\ui\FrontEnd\PopUpOKCancel2.dc6)"));
         scene.cancel_button = d2d::dc6::Sprite(mpqs.read(R"(data\global\ui\FrontEnd\CancelButtonBlank.dc6)"));
         scene.difficulty_levels = d2d::dc6::Sprite(mpqs.read(R"(data\global\ui\CharSelect\DifficultyLevels.dc6)"));
+        scene.popup_warning = d2d::dc6::Sprite(mpqs.read(R"(data\global\ui\FrontEnd\PopUpOKCancel.dc6)"));
+        scene.popup_refusal = d2d::dc6::Sprite(mpqs.read(R"(data\global\ui\FrontEnd\PopUpOK2.dc6)"));
+        scene.popup_button = d2d::dc6::Sprite(mpqs.read(R"(data\global\ui\FrontEnd\OkCancelButtonBlank.dc6)"));
         scene.popup_ok = d2d::dc6::Sprite(mpqs.read(R"(data\global\ui\FrontEnd\PopUpOK.dc6)"));
         auto font = [&](const char* name) { return read_font(scene, mpqs, name); };
         scene.font42 = font("font42");

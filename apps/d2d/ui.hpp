@@ -3,10 +3,13 @@
 #pragma once
 
 #include "common.hpp"
+#include "frontend/create_rules.hpp"
+#include "frontend/edit_input.hpp"
 #include "scene.hpp"
 
 #include <class_anim.hpp>
 #include <dc6.hpp>
+#include <edit_box.hpp>
 #include <hire_list.hpp>
 #include <palette.hpp>
 #include <quests.hpp>
@@ -381,6 +384,13 @@ struct CharCreateUI : Character {
     // Expansion (bit 0x20) checkbox records also present in the table.
     bool hardcore = false;
     std::array<ClassUI, 7> classes{};
+    EditField edit{ d2d::rules::EditBox(d2d::rules::kNameEdit, 16, d2d::rules::name_edit_allows) };   // the name's box; Character::name follows it
+    CreateAnswer ask = CreateAnswer::made;       // the box that's up (create_rules.hpp); `made`, none
+    bool ok_live = false;                        // OK takes a click: a class, a valid name, and not since a name was refused
+    bool ok_spent = false;                       // it was: till the name changes (FUN_00430620 runs from its box alone)
+    std::string ask_text;                        // the box's
+    Button ask_close{}, ask_cancel{}, ask_yes{}; // records 0xfa, 0xce, 0xcf
+    std::string close_label;                     // 0x13ef CANCEL
     Button ok_btn{};
     Button cancel_btn{};
     // Owned label buffers so Button.label pointers stay live for the

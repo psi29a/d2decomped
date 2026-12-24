@@ -5,6 +5,8 @@
 #include "frontend/connecting_rules.hpp"
 
 #include "common.hpp"
+#include "frontend/create_rules.hpp"
+#include "frontend/edit_field.hpp"
 #include "frontend/title_rules.hpp"
 #include "render/world_view.hpp"
 #include "scene.hpp"
@@ -464,11 +466,12 @@ void handle_charcreate_click(CharCreateUI& create_ui,
     const auto in_box = [&](int top) {
         return mouse.x >= kHardcoreX && mouse.x < kHardcoreX + kHardcoreW && mouse.y >= top && mouse.y < top + kHardcoreH;
     };
-    if (create_ui.selected >= 0 && kUiToSaveClass[std::size_t(create_ui.selected)] < 5 && in_box(kExpansionY)) {
+    const bool shown = create_ui.selected >= 0;               // the boxes come with a class
+    if (shown && kUiToSaveClass[std::size_t(create_ui.selected)] < 5 && in_box(kExpansionY)) {
         create_ui.expansion = !create_ui.expansion;
         return;
     }
-    if (in_box(kHardcoreY)) {
+    if (shown && in_box(kHardcoreY)) {
         create_ui.hardcore = !create_ui.hardcore;
         return;
     }
@@ -581,7 +584,9 @@ void render_charcreate(std::vector<std::uint8_t>& framebuffer,
     // Name-entry field — per RE record 0x70b290: (319, 519, 169, 26)
     // with textbox.dc6 chrome. Draw the chrome, then the typed name
     // centered inside. Prompt "Character Name" shows above the box.
-    if (scene.textbox.frames_per_direction() > 0) {
+    // It, the tick boxes and OK show with a class picked (FUN_00433bf0, FUN_00435580).
+    const bool picked = create_ui.selected >= 0;
+    if (picked && scene.textbox.frames_per_direction() > 0) {
         // Above-box prompt (string.tbl id 0x1405 = "Character Name"; a
         // TBL scan of the 0x1380..0x1500 id band confirmed this).
         std::string np_owned;
@@ -597,28 +602,14 @@ void render_charcreate(std::vector<std::uint8_t>& framebuffer,
         scene.font.draw_tinted(framebuffer, kScreenWidth, kScreenHeight, pal, 321, prompt_y,
                            nprompt, 200, 200, 200);
         blit_sprite(framebuffer, scene.textbox.frame(0, 0), pal, 319, kNameTop);
-        // Typed name over the box.
-        const int name_width = scene.font.measure(create_ui.name);
-        const int nlh = scene.font.line_height();
-        scene.font.draw_tinted(framebuffer, kScreenWidth, kScreenHeight, pal,
-                           319 + (169 - name_width) / 2,
-                           kNameTop + (26 - nlh) / 2,
-                           create_ui.name, 255, 208, 80);
-        // The edit box's caret (FUN_004ff620): "_" in its text colour after
-        // the last letter, on while (GetTickCount / 250) & 1 in the focused box.
-        if (((elapsed_ms / 250) & 1) != 0) {
-            scene.font.draw_tinted(framebuffer, kScreenWidth, kScreenHeight, pal,
-                               319 + (169 - name_width) / 2 + name_width,
-                               kNameTop + (26 - nlh) / 2,
-                               "_", 255, 208, 80);
-        }
+        draw_edit_field(framebuffer, scene, pal, create_ui.edit, elapsed_ms);
     }
 
     // Hardcore checkbox — chrome from clickbox.dc6 (frame 0 unchecked,
     // 1 checked). Label rendered to the LEFT of the box in the pale
     // grey D2 uses for inactive-but-toggleable text; goes bright gold
     // when checked.
-    if (scene.clickbox.frames_per_direction() >= 2 && !create_ui.hardcore_label.empty()) {
+    if (picked && scene.clickbox.frames_per_direction() >= 2 && !create_ui.hardcore_label.empty()) {
         const auto& frame = scene.clickbox.frame(0, create_ui.hardcore ? 1 : 0);
         blit_sprite(framebuffer, frame, pal, kHardcoreX, kHardcoreY);
         // Label rendered right of the box — RE'd hitbox 0x70b080 sits at
@@ -650,12 +641,36 @@ void render_charcreate(std::vector<std::uint8_t>& framebuffer,
     // OK / EXIT buttons at the bottom — MediumSelButtonBlank chrome.
     // OK is disabled (no class picked yet or empty name): its chrome at half.
     for (const Button* button : {&create_ui.cancel_btn, &create_ui.ok_btn}) {
-        const bool disabled = (button == &create_ui.ok_btn) && !button->do_switch;
-        if (!button->chrome) continue;
+        const bool disabled = (button == &create_ui.ok_btn) && !create_ui.ok_live;
+        if (!button->chrome || (button == &create_ui.ok_btn && !picked)) continue;
         draw_button_chrome(framebuffer, pal, *button, button->hovered && button->pressed, disabled);
         if (button->label)
             draw_button_label(framebuffer, scene, pal, *button, button->label, button->hovered && button->pressed);
     }
+
+    // OK's boxes: a refusal (FUN_00433460: records 0xf7, 0xf9, 0xfa) or hardcore's warning (FUN_00430520: 0xcd..0xd0).
+    if (create_ui.ask == CreateAnswer::made) return;
+    const bool warning = create_ui.ask == CreateAnswer::warn_hardcore;
+    blit_dc6_grid(framebuffer, warning ? scene.popup_warning : scene.popup_refusal, pal, 268, rec_top(350, 176), 2);
+    // A line at each newline (FUN_004330a0).
+    const auto& font = warning ? scene.font : scene.font24;
+    std::vector<std::string_view> texts;
+    for (std::string_view rest = create_ui.ask_text; !rest.empty();) {
+        const auto end = rest.find('\n');
+        texts.push_back(rest.substr(0, end));
+        rest = end == std::string_view::npos ? std::string_view{} : rest.substr(end + 1);
+    }
+    for (const auto& row : d2d::font::text_box_rows(texts, 268, 320, 264, 120, font.line_height(), [&](std::string_view text) { return font.measure(text); }, 10, 8,
+                                                    d2d::font::text_row_space(scene.language, font.tbl_height())))
+        font.draw_tinted_baseline(framebuffer, kScreenWidth, kScreenHeight, pal, row.x, row.baseline, row.text, 255, 255, 255);
+    const auto place = [&](const Button& button, const std::string& label) {
+        blit_button_chrome(framebuffer, pal, scene.popup_button, button.x, button.y, button.hovered && button.pressed);
+        draw_button_label(framebuffer, scene, pal, button, label, button.hovered && button.pressed);
+    };
+    if (warning) {
+        place(create_ui.ask_cancel, create_ui.close_label);
+        place(create_ui.ask_yes, create_ui.ok_label);
+    } else place(create_ui.ask_close, create_ui.close_label);
 }
 
 int cinematics_unlocked(const std::string& seen) {
@@ -868,10 +883,7 @@ void render_tcpip(std::vector<std::uint8_t>& framebuffer, const Scene& scene, co
     blit_dc6_grid(framebuffer, scene.popup_ok_cancel, scene.pal, 268, rec_top(350, 176), 2);
     text(scene.font, tcpip.prompt, 300, scene.language == 9 ? 238 : 250, 200, 50);
     if (scene.ip_box.frames_per_direction() > 0) blit_sprite(framebuffer, scene.ip_box.frame(0, 0), scene.pal, 291, rec_top(270, 26));
-    const int edit_y = rec_top(268, 20) + (20 - scene.font_formal12.line_height()) / 2;
-    const int typed = scene.font_formal12.draw(framebuffer, kScreenWidth, kScreenHeight, scene.pal, 300, edit_y, tcpip.address);
-    // Its caret as the name field's (FUN_004ff620: "_", 250 ms on, 250 off).
-    if (((elapsed_ms / 250) & 1) != 0) scene.font_formal12.draw(framebuffer, kScreenWidth, kScreenHeight, scene.pal, typed, edit_y, "_");
+    draw_edit_field(framebuffer, scene, scene.pal, tcpip.edit, elapsed_ms);
     button(tcpip.box_cancel, tcpip.cancel_label, true);
     button(tcpip.box_ok, tcpip.ok_label, true);
 }
