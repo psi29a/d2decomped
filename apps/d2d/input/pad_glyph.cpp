@@ -1,0 +1,208 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// d2d's own icons (game.exe has no pad), drawn in code: no image files, and
+// the PlayStation shapes the game's fonts lack.
+#include "input/pad_glyph.hpp"
+
+#include "input/gamepad_map.hpp"
+
+#include <algorithm>
+#include <array>
+#include <cmath>
+#include <cstddef>
+#include <cstdint>
+#include <numbers>
+#include <string>
+#include <string_view>
+
+namespace d2d::client::pad {
+
+namespace {
+
+constexpr char kMark = '\x01', kHoldMark = '\x02';   // then '0' + the button
+constexpr int kRingRoom = 4;                     // either side of a hold's icon
+constexpr std::array<std::uint8_t, 3> kFill{ 18, 16, 13 }, kInk{ 240, 236, 224 };
+constexpr float kPi = std::numbers::pi_v<float>;
+
+void blend(const Canvas& canvas, int x, int y, const std::array<std::uint8_t, 3>& colour, float cover) {
+    if (cover <= 0.f || x < 0 || y < 0 || x >= canvas.width || y >= canvas.height) return;
+    auto* pixel = &canvas.pixels[(std::size_t(y) * std::size_t(canvas.width) + std::size_t(x)) * 4];
+    cover = std::min(cover, 1.f);
+    for (std::size_t channel = 0; channel < 3; ++channel)
+        pixel[channel] = std::uint8_t(std::lround(float(pixel[channel]) * (1.f - cover) + float(colour[channel]) * cover));
+}
+
+// The distance from (x, y) to a rounded box's edge, below 0 inside; x and y from its centre.
+float box_edge(float x, float y, float half_width, float half_height, float radius) {
+    const float dx = std::abs(x) - half_width + radius, dy = std::abs(y) - half_height + radius;
+    return std::hypot(std::max(dx, 0.f), std::max(dy, 0.f)) + std::min(std::max(dx, dy), 0.f) - radius;
+}
+
+float line_edge(float x, float y, float from_x, float from_y, float to_x, float to_y) {
+    const float along_x = to_x - from_x, along_y = to_y - from_y;
+    const float length = along_x * along_x + along_y * along_y;
+    const float share = length > 0 ? std::clamp(((x - from_x) * along_x + (y - from_y) * along_y) / length, 0.f, 1.f) : 0.f;
+    return std::hypot(x - from_x - along_x * share, y - from_y - along_y * share);
+}
+
+// The next icon of `prompt` at or after `from`: its mark's place, or npos.
+std::size_t next_mark(std::string_view prompt, std::size_t from) {
+    constexpr std::string_view kMarks{ "\x01\x02" };
+    for (std::size_t at = prompt.find_first_of(kMarks, from); at != std::string_view::npos; at = prompt.find_first_of(kMarks, at + 1))
+        if (at + 1 < prompt.size() && prompt[at + 1] >= '0' && prompt[at + 1] < '0' + int(Button::Count)) return at;
+    return std::string_view::npos;
+}
+
+// Walks a prompt's runs of text and its icons in order.
+template <class Text, class Icon>
+void walk_prompt(std::string_view prompt, const Text& text, const Icon& icon) {
+    for (std::size_t at = 0; at < prompt.size();) {
+        const std::size_t mark = next_mark(prompt, at);
+        if (mark != at) text(prompt.substr(at, mark == std::string_view::npos ? mark : mark - at));
+        if (mark == std::string_view::npos) return;
+        icon(Button(prompt[mark + 1] - '0'), prompt[mark] == kHoldMark);
+        at = mark + 2;
+    }
+}
+
+}  // namespace
+
+ButtonShape button_shape(Family family, Button button) {
+    using Outline = ButtonShape::Outline;
+    ButtonShape shape;
+    shape.text = label(family, button);
+    const auto lines = [&](std::initializer_list<GlyphLine> strokes) { shape.text = {}; shape.lines = strokes; };
+    constexpr std::array<std::uint8_t, 3> kGreen{ 122, 196, 88 }, kRed{ 224, 92, 80 }, kBlue{ 104, 156, 232 }, kYellow{ 236, 196, 72 }, kPink{ 222, 132, 188 };
+    switch (button) {
+        case Button::South: case Button::East: case Button::West: case Button::North:
+            if (family == Family::Xbox) shape.tint = button == Button::South ? kGreen : button == Button::East ? kRed : button == Button::West ? kBlue : kYellow;
+            if (family == Family::PlayStation) {
+                shape.tint = button == Button::South ? kBlue : button == Button::East ? kRed : button == Button::West ? kPink : kGreen;
+                if (button == Button::South) lines({ { .32f, .32f, .68f, .68f }, { .68f, .32f, .32f, .68f } });
+                else if (button == Button::West) lines({ { .33f, .33f, .67f, .33f }, { .67f, .33f, .67f, .67f }, { .67f, .67f, .33f, .67f }, { .33f, .67f, .33f, .33f } });
+                else if (button == Button::North) lines({ { .5f, .28f, .71f, .64f }, { .71f, .64f, .29f, .64f }, { .29f, .64f, .5f, .28f } });
+                else {
+                    shape.text = {};
+                    for (int step = 0; step < 12; ++step) {
+                        const float turn = 2.f * kPi / 12.f, angle = float(step) * turn;
+                        shape.lines.push_back({ .5f + .2f * std::cos(angle), .5f + .2f * std::sin(angle),
+                                                .5f + .2f * std::cos(angle + turn), .5f + .2f * std::sin(angle + turn) });
+                    }
+                }
+            }
+            break;
+        case Button::Back:
+            if (family == Family::PlayStation) lines({ { .5f, .3f, .5f, .7f }, { .34f, .36f, .4f, .64f }, { .66f, .36f, .6f, .64f } });
+            else if (family == Family::Nintendo) lines({ { .3f, .5f, .7f, .5f } });
+            else lines({ { .28f, .3f, .56f, .3f }, { .56f, .3f, .56f, .56f }, { .56f, .56f, .28f, .56f }, { .28f, .56f, .28f, .3f },
+                         { .68f, .44f, .72f, .44f }, { .72f, .44f, .72f, .7f }, { .72f, .7f, .44f, .7f }, { .44f, .7f, .44f, .66f } });
+            break;
+        case Button::Start:
+            if (family == Family::Nintendo) lines({ { .3f, .5f, .7f, .5f }, { .5f, .3f, .5f, .7f } });
+            else lines({ { .3f, .36f, .7f, .36f }, { .3f, .5f, .7f, .5f }, { .3f, .64f, .7f, .64f } });
+            break;
+        case Button::LeftShoulder: case Button::RightShoulder: shape.outline = Outline::Shoulder; break;
+        case Button::LeftTrigger: case Button::RightTrigger: shape.outline = Outline::Trigger; break;
+        case Button::LeftStick: case Button::RightStick: shape.outline = Outline::Stick; break;
+        case Button::DpadUp: shape.outline = Outline::Cross; lines({ { .5f, .16f, .5f, .36f } }); break;
+        case Button::DpadDown: shape.outline = Outline::Cross; lines({ { .5f, .64f, .5f, .84f } }); break;
+        case Button::DpadLeft: shape.outline = Outline::Cross; lines({ { .16f, .5f, .36f, .5f } }); break;
+        case Button::DpadRight: shape.outline = Outline::Cross; lines({ { .64f, .5f, .84f, .5f } }); break;
+        case Button::Count: shape.text = "-"; break;
+    }
+    return shape;
+}
+
+std::string glyph(Button button) {
+    if (button >= Button::Count) return "-";
+    return { kMark, char('0' + int(button)) };
+}
+
+std::string hold_glyph(Button button) {
+    if (button >= Button::Count) return "-";
+    return { kHoldMark, char('0' + int(button)) };
+}
+
+Button button_of(const Bindings& bindings, Action action) {
+    const auto& pair = bindings[action];
+    return pair[0] != Bindings::kNone ? pair[0] : pair[1];
+}
+
+std::string plain(Family family, std::string_view prompt) {
+    std::string out;
+    walk_prompt(prompt, [&](std::string_view text) { out += text; }, [&](Button button, bool hold) { out += (hold ? "Hold " : "") + std::string(label(family, button)); });
+    return out;
+}
+
+int button_width(const PromptLook& look, Button button) {
+    const auto shape = button_shape(look.family, button);
+    if (shape.text.empty()) return look.size;
+    const int text = look.font ? look.font->measure(shape.text) : 0;
+    return std::max(look.size + (shape.outline == ButtonShape::Outline::Round ? 0 : 2), text + (shape.text.size() > 1 ? 9 : 0));
+}
+
+void draw_button(const Canvas& canvas, const PromptLook& look, Button button, int left, int top, bool lit, float ring) {
+    using Outline = ButtonShape::Outline;
+    if (button >= Button::Count || look.size <= 0 || canvas.pixels.size() < std::size_t(canvas.width) * std::size_t(canvas.height) * 4) return;
+    const auto shape = button_shape(look.family, button);
+    const int width = button_width(look, button);
+    const float half_width = float(width) / 2, half_height = float(look.size) / 2;
+    const float centre_x = float(left) + half_width, centre_y = float(top) + half_height;
+    const float stroke = std::max(1.f, float(look.size) / 14.f);
+    const auto edge_at = [&](float x, float y) {
+        switch (shape.outline) {
+            case Outline::Shoulder: return box_edge(x, y, half_width, half_height * .78f, half_height * .32f);
+            case Outline::Trigger: return y < 0 ? box_edge(x, y, half_width, half_height, half_height * .75f) : box_edge(x, y, half_width, half_height, half_height * .2f);
+            case Outline::Cross: return std::min(box_edge(x, y, half_width, half_height * .38f, 1.f), box_edge(x, y, half_width * .38f, half_height, 1.f));
+            default: return box_edge(x, y, half_width, half_height, half_height);
+        }
+    };
+    const auto& face = lit ? shape.tint : kFill;
+    const auto& ink = lit ? kFill : kInk;
+    for (int y = top - 4; y < top + look.size + 4; ++y)
+        for (int x = left - 4; x < left + width + 4; ++x) {
+            const float dx = float(x) + .5f - centre_x, dy = float(y) + .5f - centre_y;
+            const float edge = edge_at(dx, dy);
+            blend(canvas, x, y, face, (.5f - edge) * .92f);
+            blend(canvas, x, y, shape.tint, (.5f + stroke / 2 - std::abs(edge + stroke / 2)) * (shape.outline == Outline::Cross ? .7f : 1.f));
+            if (shape.outline == Outline::Stick) blend(canvas, x, y, shape.tint, (.5f - std::abs(edge + stroke * 2.6f)) * .7f);
+            for (const auto& line : shape.lines) {
+                const float reach = line_edge(dx, dy, (line.from_x - .5f) * float(width), (line.from_y - .5f) * float(look.size),
+                                              (line.to_x - .5f) * float(width), (line.to_y - .5f) * float(look.size));
+                const bool arm = shape.outline == Outline::Cross;   // the d-pad's pressed arm, filled
+                blend(canvas, x, y, ink, .5f + (arm ? float(look.size) / 7.f : stroke * .65f) - reach);
+            }
+            if (ring >= 0.f) {
+                const float around = .5f + 1.f - std::abs(box_edge(dx, dy, half_width + 2.5f, half_height + 2.5f, half_height + 2.5f));
+                const float turn = std::fmod(std::atan2(dx, -dy) + 2.f * kPi, 2.f * kPi) / (2.f * kPi);
+                blend(canvas, x, y, turn <= ring ? kInk : std::array<std::uint8_t, 3>{ 70, 62, 48 }, around);
+            }
+        }
+    if (shape.text.empty() || !look.font || !look.pal) return;
+    const int text_top = top + (look.size - look.font->line_height()) / 2;
+    look.font->draw_tinted(canvas.pixels, std::uint32_t(canvas.width), std::uint32_t(canvas.height), *look.pal,
+                           left + (width - look.font->measure(shape.text) + 1) / 2, text_top, shape.text, ink[0], ink[1], ink[2]);
+}
+
+int measure_prompt(const PromptLook& look, std::string_view prompt) {
+    int width = 0;
+    walk_prompt(prompt, [&](std::string_view text) { width += look.font ? look.font->measure(text) : 0; },
+                [&](Button button, bool hold) { width += button_width(look, button) + (hold ? 2 * kRingRoom : 0); });
+    return width;
+}
+
+int draw_prompt(const Canvas& canvas, const PromptLook& look, int left, int top, std::string_view prompt, const HoldRing& ring) {
+    walk_prompt(prompt,
+        [&](std::string_view text) {
+            if (!look.font || !look.pal) return;
+            left = look.font->draw_tinted(canvas.pixels, std::uint32_t(canvas.width), std::uint32_t(canvas.height), *look.pal, left,
+                                          top + (look.size - look.font->line_height()) / 2, text, look.tint[0], look.tint[1], look.tint[2]);
+        },
+        [&](Button button, bool hold) {
+            const bool going = hold && button == ring.button && ring.done > 0.f;
+            draw_button(canvas, look, button, left + (hold ? kRingRoom : 0), top, going, !hold ? -1.f : going ? ring.done : 0.f);
+            left += button_width(look, button) + (hold ? 2 * kRingRoom : 0);
+        });
+    return left;
+}
+
+}  // namespace d2d::client::pad

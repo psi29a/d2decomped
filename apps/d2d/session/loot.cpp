@@ -3,7 +3,9 @@
 #include "input/gamepad_map.hpp"
 #include "input/loot_chooser.hpp"
 #include "input/loot_radial.hpp"
+#include "input/pad_glyph.hpp"
 #include "input/touch/input.hpp"
+#include "panels/pad_prompt.hpp"
 #include "scene.hpp"
 #include "screen.hpp"
 #include "session.hpp"
@@ -74,7 +76,7 @@ void ClientSession::loot_pad_event(const pad::Actions& actions) {
 
 
 auto ClientSession::loot_close_prompt() const -> std::string {
-    return std::string(pad::label(pad_family, pad_config.swap_confirm ? pad::Button::South : pad::Button::East)) + ": close";
+    return pad::glyph(pad_config.swap_confirm ? pad::Button::South : pad::Button::East) + " Close";
 }
 
 void ClientSession::draw_loot(std::vector<std::uint8_t>& framebuffer) {
@@ -125,9 +127,11 @@ void ClientSession::draw_loot(std::vector<std::uint8_t>& framebuffer) {
     const int center_x = width / 2 - 170, center_y = height / 2;
     const auto& radial = loot_chooser.radial;
     const auto count = radial.page_size();
-    font.draw(framebuffer, width, height, palette, center_x - 60, center_y - 8, "Flick, then release");
-    font.draw(framebuffer, width, height, palette, center_x - 50, center_y + 10, loot_close_prompt());
-    if (radial.page_count() > 1) font.draw(framebuffer, width, height, palette, center_x - 65, center_y + 28, "D-pad: page " + std::to_string(radial.page() + 1) + "/" + std::to_string(radial.page_count()));
+    const auto centred = [&](const std::string& words, int top) { draw_prompt(framebuffer, *scene, center_x - prompt_width(*scene, words) / 2, top, words); };
+    centred(pad::glyph(pad_config.swap_sticks ? pad::Button::LeftStick : pad::Button::RightStick) + " Flick to pick up", center_y - 22);
+    centred(loot_close_prompt(), center_y);
+    if (radial.page_count() > 1)
+        centred(pad::glyph(pad::Button::DpadLeft) + " " + pad::glyph(pad::Button::DpadRight) + " Page " + std::to_string(radial.page() + 1) + "/" + std::to_string(radial.page_count()), center_y + 22);
     for (std::size_t sector = 0; sector < count; ++sector) {
         const float angle = float(sector) * 2.f * loot_radial::kPi / float(count) - loot_radial::kPi / 2.f;
         const int x = center_x + int(std::cos(angle) * 115.f) - 14;

@@ -32,7 +32,9 @@
 #include <string>
 
 #include "common.hpp"
+#include "input/pad_glyph.hpp"
 #include "items/items.hpp"
+#include "panels/pad_prompt.hpp"
 #include "scene.hpp"
 #include "screen.hpp"
 #include "skills/list.hpp"
@@ -55,6 +57,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <string>
+#include <tuple>
 #include <utility>
 #include <vector>
 
@@ -254,8 +257,10 @@ struct SkillBar {
     bool mode_on = false, mode_modifier = false, wheel_on = false, strip_on = false, legend_on = false;
     int mode_main = -1, mode_aura = 0, wheel_at = 0, wheel_page = 0, strip_at = 0;
     std::array<int, 6> mode_slots{};
+    std::array<int, 7> mode_other{};                 // the bank not in hand, its trigger last
     std::array<std::string, 6> mode_labels{};
-    std::string mode_main_label, mode_set, mode_hint, wheel_close, wheel_prompt, wheel_controls, assignment_feedback, strip_prompt;
+    std::string mode_main_label, mode_set, mode_hint, mode_note, wheel_close, wheel_prompt, wheel_controls, assignment_feedback, strip_prompt;
+    std::array<std::string, 2> mode_corners{};       // the menu's and the wheel's buttons, where the mouse's skills are
     bool portal_available = false;
     std::vector<int> wheel_ids;
     std::vector<std::string> strip_rows;
@@ -309,15 +314,47 @@ struct SkillBar {
                                               d2d::game::kTxtBlue[0], d2d::game::kTxtBlue[1], d2d::game::kTxtBlue[2]);
             }
         };
-        icon(hand(true), kButtonLeftX, ui_height());
-        icon(hand(false), button_right_x(), ui_height());
         const bool tray = mode_on && skillpad::tray_visible(legend_on, strip_on, wheel_on, picking);
+        if (!tray) {                                     // the tray shows both already
+            icon(hand(true), kButtonLeftX, ui_height());
+            icon(hand(false), button_right_x(), ui_height());
+        }
         if (mode_on) {
             const auto& small = scene->font_small.line_height() > 0 ? scene->font_small : scene->font;
-            const auto caption = [&](const std::string& words, int x, int y) {
-                small.draw_tinted(framebuffer, std::uint32_t(ui_width()), std::uint32_t(ui_height()), pal, x, y - small.line_height(), words, 199, 179, 119);
+            const auto caption = [&](const std::string& words, int x, int y) {   // y: the text's baseline
+                draw_prompt(framebuffer, *scene, x, y - (prompt_height() + small.line_height()) / 2, words);
+            };
+            const auto measure = [&](const std::string& words) { return prompt_width(*scene, words); };
+            // The other bank's: a quarter of the size, and dim until its trigger brings it up.
+            const auto small_icon = [&](int id, int x, int y) {
+                const auto* skill = scene->skills.get(id);
+                if (!skill || skill->icon < 0) return;
+                int column = -1;
+                for (int i = 0; i < 7; ++i) if (skill->cls == d2d::rules::kClassCode[std::size_t(i)]) column = i;
+                const auto& spr = column >= 0 ? scene->skill_icons[std::size_t(column)] : scene->generic_skill_icons;
+                if (spr.frames_per_direction() <= std::uint32_t(skill->icon)) return;
+                const auto& frame = spr.frame(0, std::uint32_t(skill->icon));
+                for (int row = 0; row < int(frame.height) / 2; ++row)
+                    for (int col = 0; col < int(frame.width) / 2; ++col) {
+                        const int pixel_x = x + col, pixel_y = y + row;
+                        if (pixel_x < 0 || pixel_y < 0 || pixel_x >= ui_width() || pixel_y >= ui_height()) continue;
+                        auto* pixel = &framebuffer[(std::size_t(pixel_y) * std::size_t(ui_width()) + std::size_t(pixel_x)) * 4];
+                        for (std::size_t channel = 0; channel < 3; ++channel) {   // four pixels to one
+                            int sum = 0;
+                            for (const auto& [across, down] : { std::pair{ 0, 0 }, std::pair{ 1, 0 }, std::pair{ 0, 1 }, std::pair{ 1, 1 } }) {
+                                const auto& colour = pal[frame.pixels[std::size_t(row * 2 + down) * frame.width + std::size_t(col * 2 + across)]];
+                                sum += channel == 0 ? colour.r : channel == 1 ? colour.g : colour.b;
+                            }
+                            pixel[channel] = std::uint8_t(sum / 8);
+                        }
+                    }
             };
             if (tray) {
+                for (const auto& [left_x, prompt, words] : { std::tuple{ kButtonLeftX, &mode_corners[0], "Menus" }, std::tuple{ button_right_x(), &mode_corners[1], "Skills" } }) {
+                    darken_box(framebuffer, left_x, ui_height() - kIcon, kIcon, kIcon, 1);
+                    draw_prompt(framebuffer, *scene, left_x + (kIcon - prompt_width(*scene, *prompt)) / 2, ui_height() - kIcon + 6, *prompt);
+                    draw_prompt(framebuffer, *scene, left_x + (kIcon - prompt_width(*scene, words)) / 2, ui_height() - prompt_height() - 6, words);
+                }
                 // On the flat stone fill (panels.cpp): the real bar is the bottom
                 // 55px, the fill is 74 above that. Icons sit in the fill with
                 // the glyph row under them, centered on the screen: seven slots.
@@ -353,31 +390,56 @@ struct SkillBar {
                     const bool aura = mode_aura > 0 && skill == mode_aura;
                     if (skillpad::binds_action(skill)) {
                         const std::string words(skillpad::action_label(skill, false));
-                        caption(words, column_x + (kIcon - small.measure(words)) / 2, kTrayBottom - kIcon / 2 + small.line_height() / 2);
+                        caption(words, column_x + (kIcon - measure(words)) / 2, kTrayBottom - kIcon / 2 + small.line_height() / 2);
                     } else if (skill >= 0) icon({ skill, -1 }, column_x, kTrayBottom);
-                    else for (int pixel_x = column_x + 16; pixel_x < column_x + 32; ++pixel_x) plot(pixel_x, kTrayBottom - kIcon / 2);
                     if (skill >= 0 && skill_refused(*scene, character, skill))
                         for (int step = 4; step < kIcon - 4; ++step) plot(column_x + step, kTrayBottom - kIcon + step);
                     if (aura) box(column_x);
                     else if (focused >= 0 && skill == focused) corners(column_x);
-                    caption(button, column_x + (kIcon - small.measure(button)) / 2, kTrayBottom + 16);
+                    draw_prompt(framebuffer, *scene, column_x + (kIcon - measure(button)) / 2, kTrayBottom + 2, button);
                 };
+                // The tray's plate, and each place's edge, so an empty one still shows where it is.
+                darken_box(framebuffer, kTrayLeft - 4, kTrayBottom - kIcon - 4, 7 * kPitch + 8, kIcon + prompt_height() + 8, 2);
+                for (int index = 0; index < 7; ++index) {
+                    const int column_x = kTrayLeft + index * kPitch;
+                    for (int step = 0; step < kIcon; ++step)
+                        for (const auto& [pixel_x, pixel_y] : { std::pair{ column_x + step, kTrayBottom - kIcon }, std::pair{ column_x + step, kTrayBottom - 1 },
+                                                                std::pair{ column_x, kTrayBottom - kIcon + step }, std::pair{ column_x + kIcon - 1, kTrayBottom - kIcon + step } }) {
+                            auto* pixel = &framebuffer[(std::size_t(pixel_y) * std::size_t(ui_width()) + std::size_t(pixel_x)) * 4];
+                            pixel[0] = 74; pixel[1] = 64; pixel[2] = 42;
+                        }
+                }
                 for (int index = 0; index < 6; ++index)
                     column(index, mode_slots[std::size_t(index)], mode_labels[std::size_t(index)]);
                 column(6, mode_main, mode_main_label);
+                // The bank LT brings up, above its buttons; nothing when it's empty.
+                const bool other_bank = !wheel_on && std::ranges::any_of(mode_other, [](int id) { return id != skillpad::kEmpty; });
+                const int other_top = kTrayBottom - kIcon - 6 - kIcon / 2;
+                if (other_bank)
+                    for (std::size_t index = 0; index < mode_other.size(); ++index) {
+                        const int column_x = kTrayLeft + int(index) * kPitch;
+                        if (skillpad::binds_action(mode_other[index])) {
+                            const std::string words(skillpad::action_label(mode_other[index], false));
+                            draw_prompt(framebuffer, *scene, column_x + (kIcon - measure(words)) / 2, other_top + (kIcon / 2 - prompt_height()) / 2, words, { 120, 108, 74 });
+                        } else small_icon(mode_other[index], column_x + kIcon / 4, other_top);
+                    }
                 if (mode_modifier) {
                     const int rule = kTrayBottom - kIcon - 2;
                     const int rule_right = kTrayLeft + 6 * kPitch + kIcon;
                     for (int pixel_x = kTrayLeft - 2; pixel_x <= rule_right + 1; ++pixel_x) plot(pixel_x, rule);
                 }
-                if (!mode_set.empty())
-                    caption(mode_set, kTrayLeft - small.measure(mode_set) - 8, kTrayBottom - kIcon / 2 + small.line_height() / 2);
+                if (!mode_set.empty() && (other_bank || mode_modifier))
+                    pad::draw_button({ framebuffer, fb_width(framebuffer), ui_height() }, prompt_look(*scene), pad::Button::LeftTrigger,
+                                     kTrayLeft - measure(mode_set) - 10, other_top + (kIcon / 2 - prompt_height()) / 2, mode_modifier);
                 if (!wheel_on && mode_aura > 0) {
                     const auto* aura = scene->skills.get(mode_aura);
-                    if (aura) caption("Aura: " + aura->name, 165, kTrayBottom + 32);
+                    if (aura) draw_prompt_plate(framebuffer, *scene, kTrayLeft + 7 * kPitch + 70, kTrayBottom - prompt_height(), "Aura: " + aura->name);
                 }
-                if (!wheel_on && !mode_hint.empty())
-                    caption(mode_hint, (ui_width() - small.measure(mode_hint)) / 2, kTrayBottom - kIcon - 6);
+                const int hint_top = (other_bank ? other_top : kTrayBottom - kIcon) - prompt_height() - 12;
+                if (!wheel_on) {
+                    draw_prompt_plate(framebuffer, *scene, ui_width() / 2, hint_top, mode_hint);
+                    if (!mode_note.empty()) draw_prompt_plate(framebuffer, *scene, ui_width() / 2, hint_top - prompt_height() - 10, mode_note, kPromptRed);
+                }
             }
             if (strip_on && !strip_rows.empty()) {
                 if (!strip_prompt.empty()) caption(strip_prompt, 280, 148);
@@ -413,14 +475,14 @@ struct SkillBar {
                     return id == skillpad::kEmpty ? "Empty" : std::string(skillpad::action_label(id, true));
                 };
                 for (int index = 0; index < 6; ++index)
-                    caption(mode_labels[std::size_t(index)] + " . " + name_of(mode_slots[std::size_t(index)]), 16, 110 + index * 24);
-                caption(mode_main_label + " . " + name_of(mode_main), 16, 254);
+                    caption(mode_labels[std::size_t(index)] + " " + name_of(mode_slots[std::size_t(index)]), 16, 110 + index * 24);
+                caption(mode_main_label + " " + name_of(mode_main), 16, 254);
                 if (mode_aura > 0) caption("Aura: " + name_of(mode_aura), 16, 285);
                 const std::string line = wheel_prompt.empty() ? "Hit " + wheel_close + " to close" : wheel_prompt;
-                const int line_x = std::max(4, (ui_width() - small.measure(line)) / 2);
+                const int line_x = std::max(4, (ui_width() - measure(line)) / 2);
                 caption(line, line_x, 330);
-                caption(wheel_controls, std::max(4, (ui_width() - small.measure(wheel_controls)) / 2), 350);
-                caption(assignment_feedback, std::max(4, (ui_width() - small.measure(assignment_feedback)) / 2), 375);
+                caption(wheel_controls, std::max(4, (ui_width() - measure(wheel_controls)) / 2), 350);
+                caption(assignment_feedback, std::max(4, (ui_width() - measure(assignment_feedback)) / 2), 375);
             }
         }
         if (picking == 3) return;

@@ -7,6 +7,8 @@
 #include "common.hpp"
 #include "input/gamepad_map.hpp"
 #include "input/keyconfig.hpp"
+#include "input/pad_glyph.hpp"
+#include "panels/pad_prompt.hpp"
 #include "scene.hpp"
 #include "screen.hpp"
 #include "ui.hpp"
@@ -39,11 +41,11 @@ constexpr std::array<std::array<std::uint8_t, 3>, 6> kRgb{ { { 255, 255, 255 }, 
 
 // The pad page (d2d): its settings, the presets, then the actions (the
 // game menu's Start is fixed, as Esc is in game.exe's list).
-enum PadRowKind { kSetting, kPreset, kPadAction, kGap };
+enum PadRowKind { kSetting, kChoice, kPreset, kPadAction, kGap };
 struct PadRow { PadRowKind kind; int index; std::string_view name; };
 constexpr PadRow kPadRows[] = {
     { kSetting, 0, "Left-handed sticks" }, { kSetting, 1, "Swap confirm and back" }, { kSetting, 2, "Dead zone" },
-    { kSetting, 3, "Cursor speed" }, { kPreset, 0, "Right-handed layout" }, { kPreset, 1, "Left-handed layout" },
+    { kSetting, 3, "Cursor speed" }, { kChoice, 0, pad::kChoices[0].name }, { kPreset, 0, "Right-handed layout" }, { kPreset, 1, "Left-handed layout" },
     { kPreset, 2, "Restore default controller" }, { kGap, 0, "" },
     { kPadAction, int(pad::Action::Primary), "Click (panels, menus)" }, { kPadAction, int(pad::Action::Back), "Back (panel, store, dialog)" },
     { kPadAction, int(pad::Action::Inventory), "Inventory Screen" },
@@ -242,12 +244,17 @@ void ControlsUI::pad_edit(pad::Button pressed, std::uint32_t now_ms) {
         editing = false;
         return;
     }
+    if (row.kind == kChoice) {
+        const auto& choice = pad::kChoices[std::size_t(row.index)];
+        pad.*choice.field = (pad.*choice.field + 1) % choice.count();
+        editing = false;
+        return;
+    }
     if (row.kind == kPreset) {
         // 1 swaps the sticks; 2 is the same layout as 0, under its own name.
-        const pad::Config keep = pad;
-        pad = pad::Config{};
-        pad.deadzone = keep.deadzone;
-        pad.cursor_speed = keep.cursor_speed;
+        // The rows above it stay as set.
+        pad.bindings = {};
+        pad.swap_confirm = false;
         pad.swap_sticks = row.index == 1;
         editing = false;
         return;
@@ -449,9 +456,13 @@ void ControlsUI::draw(std::vector<std::uint8_t>& framebuffer, const Scene& scene
             if (pad_row.index == 2) return std::to_string(int(std::lround(pad.deadzone * 100))) + "%";
             return std::to_string(int(std::lround(pad.cursor_speed)));
         }
+        if (pad_row.kind == kChoice) {
+            const auto& choice = pad::kChoices[std::size_t(pad_row.index)];
+            return slot == 0 ? std::string{} : std::string(choice.values[std::size_t(std::clamp(pad.*choice.field, 0, choice.count() - 1))]);
+        }
         if (pad_row.kind != kPadAction) return "";
         const auto button = pad.bindings[pad::Action(pad_row.index)][slot == 1 ? 0 : 1];
-        return button == pad::Bindings::kNone ? string_id(scene, 0xeb2) : std::string(pad::label(family, button));
+        return button == pad::Bindings::kNone ? string_id(scene, 0xeb2) : pad::glyph(button);
     };
     // The edited key blinks by the frame count (0x7c02d0), at the client's 25 a second on any display.
     const bool blink_off = editing && (now_ms / 40 & 0xf) <= 4;
@@ -485,7 +496,10 @@ void ControlsUI::draw(std::vector<std::uint8_t>& framebuffer, const Scene& scene
                        : !click && key_at(0) == keys::kNone && key_at(1) == keys::kNone ? 1   // a click row has its own mouse button: never red
                        : key != keys::kNone ? 4 : 5;
             }
-            text(words, panel_left() + 0x1e + (slot == 1 ? key_column() : 2 * key_column()), baseline, colour);
+            const int left = panel_left() + 0x1e + (slot == 1 ? key_column() : 2 * key_column());
+            if (pad_page && kPadRows[std::size_t(row)].kind == kPadAction && pad::plain(family, words) != words)
+                draw_prompt(framebuffer, scene, left, baseline - 14, words);
+            else text(words, left, baseline, colour);
         }
     }
     // The scroll bar (textslid): its trough, thumb and arrows.

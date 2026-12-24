@@ -13,6 +13,7 @@
 #include "input/hold_confirm.hpp"
 #include "input/key_walk.hpp"
 #include "input/keyconfig.hpp"
+#include "input/pad_glyph.hpp"
 #include "input/pad_hold.hpp"
 #include "input/touch/input.hpp"
 #include "internal.hpp"
@@ -1105,29 +1106,24 @@ auto ClientSession::drive_pad_hold(Mouse& mouse, float seconds) -> void {
                               && query.store_mode != 1 && query.store_mode != 3;
         if (pad_playing && query.shop && query.hand_empty && scene &&
             store_item_at(*scene, store, mouse.x, mouse.y, touch_store_panel_x()) >= 0) {
-            const auto& pair = pad_config.bindings[pad::Action::Trade];
-            const auto button = pair[0] != pad::Bindings::kNone ? pair[0] : pair[1];
-            if (button != pad::Bindings::kNone)
-                pad_hold_text = std::string(pad::label(pad_family, button)) + " to buy";
+            const auto button = pad::button_of(pad_config.bindings, pad::Action::Trade);
+            if (button != pad::Bindings::kNone) pad_hold_text = pad::glyph(button) + " Buy";
         }
-        const auto label_of = [&](pad::Action action) {
-            const auto& pair = pad_config.bindings[action];
-            return std::string(pad::label(pad_family, pair[0] != pad::Bindings::kNone ? pair[0] : pair[1]));
-        };
+        const auto label_of = [&](pad::Action action) { return pad::glyph(pad_config.bindings, action); };
         if (pad_playing && identify_with >= 0) {
             const bool valid = item && item->id != identify_with && !item->identified;
-            pad_hold_text = identify_prompt(pad_config.bindings, pad_family, valid);
+            pad_hold_text = identify_prompt(pad_config.bindings, valid);
         } else if (pad_playing && item && query.hand_empty && !query.imbue) {
             const auto use = item_use(*item);
-            if (!use.label.empty()) pad_hold_text = (use.kind == ItemUseKind::None ? "" : label_of(pad::Action::Interact) + " . ") + std::string(use.label) + "  ";
+            if (!use.label.empty()) pad_hold_text = (use.kind == ItemUseKind::None ? "" : label_of(pad::Action::Interact) + " ") + std::string(use.label);
         }
         if (pad_shows_hold_cue(pad_playing, can_potion, can_equip, can_sell)) {
             if (tracking) pad_hold_fraction = pad_hold.fraction();
-            const std::string_view aye = pad::label(pad_family, pad::Button::South);
-            const std::string_view trigger = pad::label(pad_family, pad::Button::RightTrigger);
-            if (can_potion) pad_hold_text += std::string("Hold ") + std::string(aye) + " to fill belt.  Hold " + std::string(trigger) + " to belt this.";
-            else if (can_sell) pad_hold_text += std::string("Hold ") + std::string(aye) + " to sell";
-            else pad_hold_text += std::string("Hold ") + std::string(aye) + " to equip";
+            const auto entry = [&](pad::Button button, std::string_view words) {
+                pad_hold_text += (pad_hold_text.empty() ? "" : "    ") + pad::hold_glyph(button) + " " + std::string(words);
+            };
+            if (can_potion) { entry(pad::Button::South, "Fill belt"); entry(pad::Button::RightTrigger, "Belt this one"); }
+            else entry(pad::Button::South, can_sell ? "Sell" : "Equip");
         }
         if (step == hold_confirm::Step::Click && scene) {
             const auto click = item_cursor_command(*scene, character.items, held, std::max(character.character_class, 0),

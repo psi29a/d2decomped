@@ -467,6 +467,9 @@ struct ClientSession {
     void key_walk_frame(bool field, bool other_walks, const Send& out);
     struct PadPick { enum Kind { kNone, kMonster, kItem, kThing, kWarp } kind = kNone; int id = -1; float x = 0, y = 0; };
     PadPick contextual_pick;
+    std::string skill_note;                          // why the last pad press didn't go, shown until skill_note_until
+    std::uint32_t skill_note_until = 0;
+    [[nodiscard]] auto refusal(int skill) const -> std::string;   // "" when it can go
     [[nodiscard]] PadPick pad_pick(const PadPlayer& player_pad, const UnitState& unit, bool uses, const pad::Aim& aim = {}, bool monsters = true) const;
     // The pad's reach for `skill`: a ranged one's (it fires a missile, srvmissile, or its Skills.txt
     // range is "range") locks on across the screen, the nearest any way round unless the stick

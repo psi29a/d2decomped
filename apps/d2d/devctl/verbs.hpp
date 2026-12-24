@@ -6,6 +6,8 @@
 // main.cpp; `debug`'s sub-verbs are in debug_*.cpp beside this.
 #pragma once
 
+#include "input/pad_glyph.hpp"
+
 #include "audio/audio.hpp"
 #include "common.hpp"
 #include "debug.hpp"
@@ -377,7 +379,8 @@ void register_game_verbs(d2d::devctl::Channel& channel, Window& win, Screen& scr
              + " panel_tab=" + std::to_string(session.pad_panel())
              + " radial_skill=" + std::to_string(session.wheel_at >= 0 && session.wheel_at < int(session.wheel_ids.size()) ? session.wheel_ids[std::size_t(session.wheel_at)] : -1)
              + " radial_at=" + std::to_string(session.wheel_at)
-             + " assignment=" + session.assignment_feedback
+             + " assignment=" + pad::plain(session.pad_family, session.assignment_feedback)
+             + " prompt=" + pad::plain(session.pad_family, session.pad_hold_text.empty() ? session.skillbar.mode_hint : session.pad_hold_text)
              + " inventory=" + (session.inv_open ? "1" : "0")
              + " identify=" + std::to_string(session.identify_with)
              + " pad_field=" + (session.pad_field() ? "1" : "0")

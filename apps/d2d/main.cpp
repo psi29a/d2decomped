@@ -41,6 +41,7 @@
 #include "load.hpp"
 #include "options.hpp"
 #include "panels/controls.hpp"
+#include "panels/pad_prompt.hpp"
 #include "platform.hpp"
 #include "render/world_view.hpp"
 #include "scene.hpp"
@@ -1310,13 +1311,15 @@ int run_windowed(std::vector<std::uint8_t>& framebuffer,
             if (screen == Screen::CharSelect && !csu.confirm_delete && !csu.confirm_convert && !csu.pick_difficulty)
                 for (const auto key : pad_actions.keys)
                     if (key == pad::Key::Up || key == pad::Key::Down || key == pad::Key::Left || key == pad::Key::Right) roster_navigation = true;
-            pad_cursor_hidden = pad_field || roster_navigation
+            pad_cursor_hidden = pad_field || roster_navigation || session.skillbar.picking == 3   // the wheel lights its own choice
                 || (session.touch_enabled && session.last_device == touch::LastDevice::Touch && !session.held);
             session.pad_playing = pad_in_use && session.last_device == touch::LastDevice::Gamepad;
             // The button labels of the pad playing the UI: a co-op partner's while they have the screen.
             const int label_pad = seats.label_pad(coop_game, ui_seat);
             session.pad_family = label_pad >= 0 ? gamepads.family(SDL_JoystickID(label_pad))
                             : gamepads.primary() ? gamepads.primary()->family : pad::Family::Xbox;
+            if (g_pad_config.icons > 0) session.pad_family = pad::Family(g_pad_config.icons - 1);
+            g_pad_prompts.family = session.pad_family;
             if (pad_actions.recentre_cursor) { mouse.x = win.ui_w / 2; mouse.y = win.view_h / 2; }
             if (!pad_field) {
                 mouse.x = std::clamp(mouse.x + int(std::lround(pad_actions.cursor_dx)), -pad_side, win.ui_w + pad_side - 1);

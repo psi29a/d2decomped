@@ -91,6 +91,18 @@ inline constexpr std::array<int, 8> kActions = {
     return {};
 }
 
+// The weapon a skill asks for (Skills.txt itypea1, an ItemTypes code), as a
+// refused press says it.
+[[nodiscard]] inline std::string_view weapon_words(std::string_view type) {
+    constexpr std::array<std::array<std::string_view, 2>, 14> kWords{ {
+        { "bow", "a bow and arrows" }, { "xbow", "a crossbow and bolts" }, { "miss", "a bow or crossbow, and its ammunition" },
+        { "abow", "a bow and arrows" }, { "thro", "a throwing weapon" }, { "tjav", "javelins" }, { "jave", "javelins" },
+        { "spea", "a spear or javelin" }, { "shie", "a shield" }, { "shld", "a shield" }, { "h2h", "claws" },
+        { "knif", "a dagger" }, { "mele", "a melee weapon" }, { "swor", "a sword" } } };
+    for (const auto& [code, words] : kWords) if (code == type) return words;
+    return "a different weapon";
+}
+
 // A skill casts as the left button (a swing that wants a foe) when Skills.txt
 // allows it on the left, it fires no missile, and its range is hand to hand.
 // Everything else casts as the right button, which fires even with nothing

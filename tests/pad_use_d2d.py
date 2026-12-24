@@ -359,7 +359,7 @@ if controller_ux:
     cmd("pad 0 axis rightx 0"); frames(3)
     screenshot("controller-assign.png")
     press("leftshoulder")
-    assert "LB . Might" in cmd("state"), "assignment feedback did not use the remapped destination"
+    assert "LB Might" in cmd("state"), "assignment feedback did not use the remapped destination"
     cmd("pad 0 lefttrigger down"); frames(3)
     press("leftshoulder")
     screenshot("controller-bank-II.png")

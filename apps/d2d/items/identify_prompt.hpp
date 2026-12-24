@@ -2,30 +2,29 @@
 #pragma once
 
 #include "input/gamepad_map.hpp"
+#include "input/pad_glyph.hpp"
 
 #include <string>
 
 namespace d2d::client {
 
 /**
- * Describe Identify confirmation using only configured controller inputs. Missing bindings and
- * duplicate button labels are omitted; an invalid target retains the selection instruction.
+ * Describe Identify confirmation using only configured controller inputs, as icons. Missing
+ * bindings and duplicate buttons are omitted; an invalid target retains the selection instruction.
  */
-[[nodiscard]] inline std::string identify_prompt(const pad::Bindings& bindings, pad::Family family, bool valid) {
-    const auto label_of = [&](pad::Action action) -> std::string {
-        const auto& pair = bindings[action];
-        const auto button = pair[0] != pad::Bindings::kNone ? pair[0] : pair[1];
-        return button == pad::Bindings::kNone ? std::string{} : std::string(pad::label(family, button));
+[[nodiscard]] inline std::string identify_prompt(const pad::Bindings& bindings, bool valid) {
+    const auto icon_of = [&](pad::Action action) {
+        const auto button = pad::button_of(bindings, action);
+        return button == pad::Bindings::kNone ? std::string{} : pad::glyph(button);
     };
     std::string prompt = "Choose an unidentified item";
     if (valid) {
-        auto inputs = label_of(pad::Action::Primary);
-        const auto interact = label_of(pad::Action::Interact);
+        auto inputs = icon_of(pad::Action::Primary);
+        const auto interact = icon_of(pad::Action::Interact);
         if (!interact.empty() && interact != inputs) inputs += (inputs.empty() ? "" : " / ") + interact;
-        prompt = (inputs.empty() ? "" : inputs + " . ") + std::string("Identify item");
+        prompt = inputs + (inputs.empty() ? "" : " ") + "Identify item";
     }
-    const auto cancel = label_of(pad::Action::Back);
-    if (!cancel.empty()) prompt += " . " + cancel + " Cancel";
+    if (const auto cancel = icon_of(pad::Action::Back); !cancel.empty()) prompt += "    " + cancel + " Cancel";
     return prompt;
 }
 

@@ -7,12 +7,14 @@
 #include "frontend/roster.hpp"
 #include "input/gamepad_map.hpp"
 #include "input/keyconfig.hpp"
+#include "input/pad_glyph.hpp"
 #include "internal.hpp"
 #include "items/cursor.hpp"
 #include "items/items.hpp"
 #include "items/use_item.hpp"
 #include "near_players.hpp"
 #include "panels/controls.hpp"
+#include "panels/pad_prompt.hpp"
 #include "panels/panels.hpp"
 #include "panels/party.hpp"
 #include "panels/storage_close.hpp"
@@ -455,10 +457,9 @@ auto ClientSession::draw_view(std::vector<std::uint8_t>& framebuffer, std::vecto
         const bool pad_bar = pad_playing && skillbar.mode_on && skillpad::tray_visible(skillbar.legend_on, skillbar.strip_on, skillbar.wheel_on, skillbar.picking);
         auto belt_names = belt_key_names;
         if (pad_bar) {
-            const auto name = [&](pad::Action action) -> std::string {
-                const auto& pair = pad_config.bindings[action];
-                const auto button = pair[0] != pad::Bindings::kNone ? pair[0] : pair[1];
-                return button == pad::Bindings::kNone ? std::string{} : std::string(pad::label(pad_family, button));
+            const auto name = [&](pad::Action action) {
+                const auto button = pad::button_of(pad_config.bindings, action);
+                return button == pad::Bindings::kNone ? std::string{} : pad::glyph(button);
             };
             belt_names = { name(pad::Action::Belt1), name(pad::Action::Belt2), name(pad::Action::Belt3), name(pad::Action::Belt4) };
         }
@@ -664,8 +665,7 @@ auto ClientSession::draw_view(std::vector<std::uint8_t>& framebuffer, std::vecto
             const int index = skill_at(*scene, tree_class, tree_tab, mouse.x, mouse.y, tree_panel_right);
             const auto& ids = scene->skills.class_ids[std::size_t(tree_class)];
             if (index >= 0 && std::size_t(index) < ids.size() && skill_known(character.name, ids[std::size_t(index)]))
-                scene->font_small.draw(framebuffer, std::uint32_t(ui_width()), std::uint32_t(ui_height()), scene->pal, ui_width() / 2 + 20, ui_height() - 52,
-                    std::string(pad::label(pad_family, pad::Button::North)) + " . Assign to button");
+                draw_prompt_plate(framebuffer, *scene, ui_width() / 2, ui_height() - 0x4c, pad::glyph(pad::Button::North) + " Assign to button");
         }
         if (waypoint.open)
             draw_waypoints(framebuffer, *scene, waypoint, character.header, character.expansion, level->id, mouse.x, mouse.y);
@@ -698,13 +698,8 @@ auto ClientSession::draw_view(std::vector<std::uint8_t>& framebuffer, std::vecto
         draw_hud_hovers(framebuffer, *scene, hud_hovers);
         if (game_menu.open) game_menu.draw(framebuffer, *scene);
         if (pad_playing) {
-            const auto label = [&](pad::Action action) -> std::string {
-                const auto& pair = pad_config.bindings[action];
-                const auto button = pair[0] != pad::Bindings::kNone ? pair[0] : pair[1];
-                return button == pad::Bindings::kNone ? std::string("-") : std::string(pad::label(pad_family, button));
-            };
-            if (pad_field()) scene->font_small.draw(framebuffer, std::uint32_t(ui_width()), std::uint32_t(ui_height()), scene->pal, ui_width() / 2 - 175, ui_height() - 47,
-                label(pad::Action::ToggleRun) + (view.running ? " Run" : " Walk"));
+            const auto label = [&](pad::Action action) { return pad::glyph(pad_config.bindings, action); };
+            if (pad_field()) draw_prompt(framebuffer, *scene, ui_width() / 2 - 166, ui_height() - 37, label(pad::Action::ToggleRun));   // by the run button
             if (const int active = pad_panel(); active >= 0) {
                 static constexpr std::array<std::string_view, 6> names{ "Party", "Quest Log", "Character", "Inventory", "Skill Tree", "Options" };
                 std::string tabs = label(pad::Action::TabPrev) + " < ";
@@ -720,7 +715,7 @@ auto ClientSession::draw_view(std::vector<std::uint8_t>& framebuffer, std::vecto
                         auto* pixel = &framebuffer[(std::size_t(pixel_y) * std::size_t(ui_width()) + std::size_t(pixel_x)) * 4];
                         pixel[0] /= 4; pixel[1] /= 4; pixel[2] /= 4;
                     }
-                scene->font_small.draw(framebuffer, std::uint32_t(ui_width()), std::uint32_t(ui_height()), scene->pal, 12, 14, tabs);
+                draw_prompt(framebuffer, *scene, 12, 10, tabs);
                 if (held || identify_with >= 0 || use_item.open() || gold_box)
                     scene->font_small.draw(framebuffer, std::uint32_t(ui_width()), std::uint32_t(ui_height()), scene->pal, 12, 34, "Finish or cancel the item action to switch panels");
             }
@@ -861,22 +856,7 @@ auto ClientSession::pad_hover_npc(const PadPick& pick) const -> int {
 
 auto ClientSession::draw_hold_cue(std::vector<std::uint8_t>& framebuffer) const -> void {
         if (!scene || pad_hold_text.empty()) return;
-        const auto& font = scene->font_chat.line_height() > 0 ? scene->font_chat : scene->font;
-        const auto& pal = scene->act_pal.entries().empty() ? scene->pal : scene->act_pal;
-        const int text_x = std::max(4, (ui_width() - font.measure(pad_hold_text)) / 2);
-        const int text_y = ui_height() - 0x88;
-        font.draw_tinted(framebuffer, std::uint32_t(ui_width()), std::uint32_t(ui_height()), pal, text_x, text_y, pad_hold_text, 199, 179, 119);
-        if (pad_hold_fraction <= 0.f) return;
-        const int width = 96, left = (ui_width() - width) / 2, top = text_y + font.line_height() + 2;
-        const int filled = int(float(width) * std::clamp(pad_hold_fraction, 0.f, 1.f));
-        for (int y = top; y < top + 4 && y < ui_height(); ++y)
-            for (int x = left; x < left + width && x < ui_width(); ++x) {
-                auto* pixel = &framebuffer[(std::size_t(y) * std::size_t(ui_width()) + std::size_t(x)) * 4];
-                const bool filled_here = x - left < filled;
-                pixel[0] = filled_here ? 199 : 40;
-                pixel[1] = filled_here ? 179 : 32;
-                pixel[2] = filled_here ? 119 : 24;
-            }
+        draw_prompt_plate(framebuffer, *scene, ui_width() / 2, ui_height() - 0x4c, pad_hold_text, kPromptGold, { pad_south_down ? pad::Button::South : pad::Button::RightTrigger, pad_hold_fraction });
     }
 
 // An event message's line (FUN_0049eb10, by +1; the strings by id), or

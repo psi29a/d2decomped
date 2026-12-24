@@ -304,6 +304,7 @@ target_sources(d2d PRIVATE
     input/gamepad.cpp
     input/loot_chooser.cpp
     input/loot_radial.cpp
+    input/pad_glyph.cpp
     input/pointer_events.cpp
     input/teleport_aim.cpp
     input/touch/effects.cpp
@@ -325,6 +326,7 @@ target_sources(d2d PRIVATE
     panels/gamemenu.cpp
     panels/help.cpp
     panels/hireling.cpp
+    panels/pad_prompt.cpp
     panels/panels.cpp
     panels/party.cpp
     panels/scroll.cpp

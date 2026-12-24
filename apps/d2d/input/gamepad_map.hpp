@@ -160,8 +160,20 @@ struct Config {
     float walk_reach = 6.f;           // tiles ahead a held stick walks towards
     bool  swap_sticks = false;        // left-handed: the right stick walks, the left one aims and moves the cursor
     bool  swap_confirm = false;       // the menus' confirm on east, back on south (a Nintendo pad's A / B)
+    int   icons = 0;                  // the prompts' buttons: 0 the pad's own family's, else Family + 1
     Bindings bindings;
     bool operator==(const Config&) const = default;
+};
+
+// The settings that are one of a few names: d2d.cfg's key, the pad page's row and what each value is called.
+struct Choice {
+    std::string_view key, name;
+    int Config::* field = nullptr;
+    std::array<std::string_view, 5> values{};
+    [[nodiscard]] constexpr int count() const { return int(values.size() - std::size_t(std::ranges::count(values, std::string_view{}))); }
+};
+inline constexpr Choice kChoices[] = {
+    { "pad_button_icons", "Button icons", &Config::icons, { "Automatic", "Xbox", "PlayStation", "Nintendo", "Steam Deck" } },
 };
 
 // d2d.cfg's `pad_*` keys. Names it doesn't know, or bindings that clash, are
@@ -180,6 +192,7 @@ struct Config {
         { "pad_swap_sticks", config.swap_sticks ? "1" : "0" },
         { "pad_swap_confirm", config.swap_confirm ? "1" : "0" },
         { "pad_skill_buttons", "1" } };   // the bindings below are this layout's
+    for (const auto& choice : kChoices) out.emplace_back(choice.key, std::to_string(config.*choice.field));
     for (std::size_t action = 0; action < std::size_t(Action::Count); ++action)
         out.emplace_back("pad_" + std::string(kActionNames[action]), button_list(config.bindings.buttons[action]));
     return out;
@@ -200,6 +213,7 @@ template <class Lookup>
     number("pad_cursor_speed", 50, 3000, [&](int value) { config.cursor_speed = float(value); });
     number("pad_swap_sticks", 0, 1, [&](int value) { config.swap_sticks = value != 0; });
     number("pad_swap_confirm", 0, 1, [&](int value) { config.swap_confirm = value != 0; });
+    for (const auto& choice : kChoices) number(std::string(choice.key).c_str(), 0, choice.count() - 1, [&](int value) { config.*choice.field = value; });
     // A cfg without pad_skill_buttons = 1 saved the old layout's bindings,
     // whose face buttons were Attack / Use and the panels: start from the
     // defaults instead. A missing key keeps its default.

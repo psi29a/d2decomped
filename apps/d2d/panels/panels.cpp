@@ -4,6 +4,7 @@
 
 #include "common.hpp"
 #include "items/items.hpp"
+#include "panels/pad_prompt.hpp"
 #include "panels/storage_close.hpp"
 #include "scene.hpp"
 #include "screen.hpp"
@@ -854,8 +855,7 @@ std::vector<std::array<int, 4>> trade_boxes(const Scene& scene, int state) {
 }
 
 /**
- * Draw belt slots and their configured input hints. Controller direction bindings use arrow glyphs;
- * other bindings retain their labels.
+ * Draw belt slots and their configured input hints: a key's name, or a controller button's icon.
  */
 void draw_belt(std::vector<std::uint8_t>& framebuffer, const Scene& scene, const std::vector<d2d::d2s::Item>& items,
                int mouse_x, int mouse_y, const d2d::rules::Wearer* wearer, bool popup, const std::array<std::string, 4>& keys, bool pad_bar,
@@ -882,18 +882,8 @@ void draw_belt(std::vector<std::uint8_t>& framebuffer, const Scene& scene, const
         }
         if (const auto base = scene.rules.item_base.find(item.code); item.column < 4 && !keys[std::size_t(item.column)].empty() && base != scene.rules.item_base.end() && base->second.useable) {
             auto name = keys[std::size_t(item.column)];
-            if (pad_bar && (name == "Up" || name == "Down" || name == "Left" || name == "Right")) {
-                const int centre_x = box[0] + 8, centre_y = box[3] - 10;
-                const int direction_x = name == "Right" ? 1 : name == "Left" ? -1 : 0;
-                const int direction_y = name == "Down" ? 1 : name == "Up" ? -1 : 0;
-                for (int along = -5; along <= 5; ++along)
-                    for (int across = -4; across <= 4; ++across) {
-                        if (std::abs(across) > (along >= 0 ? 5 - along : 1)) continue;
-                        const int pixel_x = centre_x + direction_x * along - direction_y * across;
-                        const int pixel_y = centre_y + direction_y * along + direction_x * across;
-                        auto* pixel = &framebuffer[(std::size_t(pixel_y) * std::size_t(ui_width()) + std::size_t(pixel_x)) * 4];
-                        pixel[0] = 255; pixel[1] = 230; pixel[2] = 150;
-                    }
+            if (pad_bar) {                               // the pad's button, as its icon
+                draw_prompt(framebuffer, scene, box[0] + 1, box[3] - prompt_height() + 1, name);
                 name.clear();
             }
             while (!name.empty() && scene.font.measure(name) > 0x1c) name.pop_back();
