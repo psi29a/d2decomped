@@ -630,6 +630,7 @@ struct Swing {
     std::array<int, 4> pierce{};
     MissileRoll* shared = nullptr;
     MissileFunction function{};
+    bool roll_only = false;               // whether it lands, nothing built (Rabies' start, FUN_005c79e0)
     bool sure_hit = false;                // a missile row without ToHit: no to-hit roll (FUN_005adf10 0x5ae04c)
     int hit_poison_len = 0;               // hit function 13's poison length (FUN_005a8f20): the record's, over the owner's and the skill's
 };
@@ -638,6 +639,10 @@ struct Swing {
 // critical strike (always a draw), then deadly strike (a draw when the stat isn't 0), then the weapon
 // mastery's crit (a draw when it isn't 0 and the missile takes the weapon's damage).
 bool missile_crit(Rng& caster, int critical, int deadly, int mastery);
+
+// Rabies' second blow (FUN_005c7c20): its poison alone (`poison` a frame, 256ths; one draw on the caster's seed), sure to
+// land, over 10 frames at least.
+Blow disease_blow(std::pair<int, int> poison, int length, const Target& target, Rng& caster);
 
 // A player's leech of a blow, in 256ths.
 int leech_fine(int physical_fine, const Target& target, int steal, int divisor);

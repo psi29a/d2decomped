@@ -1249,6 +1249,9 @@ struct Fight {
     void pets_relocate(const Level* from, const Level* destination, float x, float y, std::uint32_t now_ms);   // the merc too
     // The player's pets cut to each pet type's cap at the skills' current levels (oldest first).
     void pets_recap(std::uint32_t now_ms);
+    [[nodiscard]] int shape_to_hit(int lvl);                  // the to-hit % of the shapes the player is in
+    [[nodiscard]] bool rabies_starts(const d2d::rules::Skill& skill);
+    [[nodiscard]] std::pair<d2d::rules::Blow, d2d::rules::Blow> rabies_blows(const d2d::rules::Skill& skill, const d2d::rules::Target& target, d2d::rules::Rng& struck_seed);   // the bite, the disease's poison
     void drop_pet(Pet& pet, std::uint32_t now_ms);          // off its list and dead, with no killer (FUN_00574850 -> FUN_00574450)
     // Walking over an edge into `destination` (shifted by dx, dy): the monsters
     // near the players come along, as game.exe's walk from room to room does.

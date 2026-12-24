@@ -1202,6 +1202,15 @@ int pair_fine(int field, int pct) {
     return field > 0 && pct != 100 ? mul_div(field, pct, 100) : field;
 }
 
+Blow disease_blow(std::pair<int, int> poison, int length, const Target& target, Rng& caster) {
+    Blow blow{ .hit = true };
+    const int rolled = poison.first + caster(poison.second - poison.first);
+    blow.poison_ticks = std::max(length, 10);
+    blow.poison = resisted(int(target.paired(rolled) * blow.poison_ticks >> 8), target.res[5]);
+    blow.elemental = blow.poison > 0;
+    return blow;
+}
+
 static Blow player_record(const Fighter& attacker, const Target& struck, int clvl, Rng& rng, const Swing& swing, Rng* damage_rng, Rng* defender_rng) {
     std::optional<Fighter> shared;
     if (swing.missile) shared = missile_owner_share(attacker, swing);
@@ -1231,6 +1240,7 @@ static Blow player_record(const Fighter& attacker, const Target& struck, int clv
         if (dodge > 0 && defence(100) < dodge) return blow;
     }
     blow.hit = true;
+    if (swing.roll_only) return blow;
     std::int64_t low, high;                                  // 256ths
     int missile_pct = 0;                                     // a missile's hit %: on the roll, not on its ends
     if (swing.smite) {
