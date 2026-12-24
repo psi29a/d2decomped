@@ -50,6 +50,7 @@
 #include "window.hpp"
 
 #include <character_name.hpp>
+#include <d2gs/refusal.hpp>
 #include <d2s.hpp>
 #include <d2s_items.hpp>
 #include <d2s_write.hpp>
@@ -480,18 +481,11 @@ static int         g_forced_view_w = 0;  // --view-width: the widescreen width, 
 
 // What a failed join shows (tcpip-menu.md, "Join errors"): game.exe's
 // "Cannot Connect to Server" (0x145b) when the host doesn't answer, its
-// message for the host's B4 reason (table 0x70f384, FUN_0044cb60; an
-// expansion character's 0x14 / 0x15 name Baal), else d2d's own words.
+// message for the host's B4 reason, else d2d's own words.
 static std::string join_error_text(const Scene& scene, const NetGame::JoinError& error, bool expansion) {
-    static constexpr std::array<std::uint16_t, 29> kRefused = {
-        0x14f5, 0x14f6, 0x14f7, 0x14f8, 0x14f9, 0x14fb, 0x14fa, 0x14ed, 0x14ee, 0x14fc, 0x14fd, 0x14fe, 0x14ff, 0x1500, 0x1501,
-        0x1502, 0x1503, 0x1504, 0x1505, 0x14f0, 0x14f4, 0x14f3, 0x14f2, 0x14f1, 0x14ef, 0x2775, 0x2776, 0x14fa, 0x14fb };
     std::uint16_t id = 0;
     if (error.no_connect) id = 0x145b;
-    else if (error.refused >= 0) {
-        const auto reason = std::size_t(error.refused > 0x1c ? 9 : error.refused);
-        id = expansion && reason == 0x14 ? 0x5522 : expansion && reason == 0x15 ? 0x5521 : kRefused[reason];
-    }
+    else if (error.refused >= 0) id = d2d::net::d2gs::refusal_string(std::uint32_t(error.refused), expansion);
     const auto found = id ? lookup_string(scene, id) : std::nullopt;
     return found ? u16_to_utf8(*found) : error.what;
 }
