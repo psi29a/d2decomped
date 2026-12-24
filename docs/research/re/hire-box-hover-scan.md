@@ -57,9 +57,11 @@ stride `0x14`, `{left, right, top, bottom, unused}`; `FUN_0048b3f0`, `FUN_0048b5
 read the same table. A record whose left edge is not positive is skipped, the rest go to
 `cursor_in_rect(left, top, right, bottom)`, and a hit takes the slot item through `FUN_0063bde0`.
 `DAT_0x7bcbe8` is set to 1 for each hit that holds an item; a second hit on the item already at
-`DAT_0x7bcbf8` stops there, and a new one writes the box centre `(left + right - sign) >> 1` to
-`DAT_0x721e3c` and `DAT_0x721e44` with the top and bottom at `DAT_0x721e40` and `DAT_0x721e48`. The
-walk has no break, so the records after a hit still run.
+`DAT_0x7bcbf8` stops there, and a new one writes the box centre to `DAT_0x721e3c` and
+`DAT_0x721e44` with the top and bottom at `DAT_0x721e40` and `DAT_0x721e48`. The centre is the
+signed sum `left + right` divided by 2 truncating toward zero (`CLTD` at `0x48bb98`, `SUB` at
+`0x48bb99`, `SAR` at `0x48bb9e`, i.e. `(left + right - sign) >> 1` where `sign` is -1 for a
+negative sum and 0 otherwise). The walk has no break, so the records after a hit still run.
 
 ```sh
 cd tools/emu
