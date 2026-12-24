@@ -12,7 +12,7 @@ cd tools/emu && .venv/bin/python is_3d_video_driver.py --exe /path/to/game.exe -
 
 | Address | Name | Reading | d2d |
 |---|---|---|---|
-| `FUN_004f6270` | `is_3d_video_driver` | Thirteen bytes: zeroes EAX, compares the signed word at 0x7c8cb0 (the video mode) with 4 and sets AL when it is 4 or more — one for the 3D drivers, else zero; then three `cc` | no counterpart: d2d draws the hand itself and picks its path from its own configuration (not compared) |
+| `FUN_004f6270` | `is_3d_video_driver` | Thirteen bytes: zeroes EAX, compares the signed word at 0x7c8cb0 (the video mode) with 4 and sets AL when it is 4 or more — a 0/1 answer (modes 4 and 6 are the supported 3D drivers, while 5 and 7 have no driver table), else zero; then three `cc` | no counterpart: d2d draws the hand itself and picks its path from its own configuration (not compared) |
 
 ## The thirteen bytes
 
@@ -27,13 +27,15 @@ then three `cc` up to 0x4f6280 where the next function starts. No register but
 EAX is written and no stack word is read: the whole function is a signed
 `[DAT_007c8cb0] >= 4` as a 0/1 answer. renderer_mode (`FUN_004f5140`, names.tsv)
 returns that same word, "the driver mode 1/3/4/6" (video-drivers.md); bugs.md:106
-records where the values come from (the `-w`/`-3dfx`/`-opengl`/`-d3d` option
-picks). d2win-messages.md:64 names this predicate's job: "With a 3D driver
+records the two copies of the mode: the driver pick reads only `-3dfx` (4),
+`-w` (1) and `-d3d` (6), else DirectDraw (3), into `DAT_007c8cb0`, while
+`-opengl` and `-rave` only set the separate lighting word `DAT_00712ccc` to 5
+and 7. Modes 4 (Glide/3dfx) and 6 (Direct3D) are the supported 3D drivers;
+modes 5 and 7 have no driver table in this build (video-drivers.md "Picking
+one"). d2win-messages.md:64 names this predicate's job: "With a 3D driver
 (`FUN_004f6270`) a point past the window size − 1 is clamped and the OS cursor
-moved there (`SetCursorPos`)" — modes 4 (Glide/3dfx), 5 (OpenGL), 6 (Direct3D)
-and 7 are the drivers over software, which bugs.md:106 groups as the "3D" set;
-client-frontier.md's `os_cursor_hide` note hides its Windows cursor on the
-complement set "4, 5 or 6", without mode 7.
+moved there (`SetCursorPos`)"; client-frontier.md's `os_cursor_hide` note
+hides its Windows cursor on the complement set "4, 5 or 6", without mode 7.
 
 ## Callers
 
