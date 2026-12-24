@@ -686,6 +686,8 @@ struct ClientSession {
     void drive_pad_leaving(Mouse& mouse);
     [[nodiscard]] PadSend pad_move(const d2d::d2s::Item& item, bool worn_by_merc) const;
     void pad_moves(const pad::SnapBox& box, const d2d::d2s::Item& item, const Mouse& mouse);
+    [[nodiscard]] bool pad_repairs() const;                          // a repair vendor's store with an empty hand
+    void drive_pad_repair(const d2d::d2s::Item* item, float seconds);
     void drive_pad_side(const pad::SnapBox* box, const Mouse& mouse, float seconds);
     void pad_fill_bar(const pad::SnapBox* box, const d2d::d2s::Item* item, const PadHoldQuery& query, const EquipChoice& choice, int stat, bool shelf, bool sells_marked,
                       const Mouse& mouse);

@@ -51,15 +51,15 @@ shoulders cast the skills put on them; in a panel they click and step.
 
 | Pad | In game | In the menus |
 |---|---|---|
-| Left stick | Walk; with the run toggle on, a slight tilt walks and a fuller one runs | Move the cursor |
+| Left stick | Walk, with a panel open too; with the run toggle on, a slight tilt walks and a fuller one runs | Move the cursor |
 | Right stick | Aim: turn to the thing to hit or use, without walking; with a panel open, move the cursor; in the wheel, pick. Click: Interact, to talk, pick up or use what's highlighted (in a panel or a store: use the item under the cursor) | Move the cursor |
 | A / B / X / Y, LB / RB | The skill on that button (LT held: the second bank). In a panel A clicks and B backs out; X moves the item to the other page, buys it or marks it to sell; Y compares; the shoulders step the panels or the store's tabs | A clicks, B backs out; the shoulders step the screen's buttons |
 | Right trigger | The main skill (Attack until you assign one): a fresh press also picks up, talks or uses | Left click |
-| Left trigger | Held: the second bank, whose row always shows small above the first. A short tap swaps weapons. With a panel open: the cursor to the other side | |
+| Left trigger | Held: the second bank, whose skills show small above the first's. A short tap swaps weapons. With a panel open: the cursor to the other side | |
 | View (back) | The skill wheel: assign skills and actions | — |
 | Menu (start) | The panel list (Character, Inventory, Skill Tree, Automap, Quests, ...); in a panel, the game menu | Enter |
 | D-pad | Belt slots 1–4, with LT held for the mercenary; with a panel open the cursor hops from box to box: items, slots and the panel's buttons | Up, down, left, right |
-| Left stick click | Walk / run toggle | |
+| Left stick click | Walk / run toggle; in a repair vendor's store: repair the item under the cursor, or hold it to repair everything. Both ask first, with the price | |
 
 Change it in game: Menu, Options, Configure Controls; opened with a pad it
 starts on the pad's page, else press Gamepad there. It
@@ -128,6 +128,13 @@ bottom lists what its buttons do there:
   second ring or hand. **LT** jumps to the other side.
 - The mercenary's screen is one of the shoulders' panels, with the bag beside it.
 
+The gold box takes the d-pad (held, it speeds up) and **RB** for all of it.
+
+An icon with an arrow pressing onto a line beside it is a stick's click; arrows
+to both sides are a tilt. While a controller plays, the mini-panel's buttons are
+hidden, the buttons with no skill show only in the skill wheel or while LT is
+held, and the foe an attack would go for has a red outline.
+
 A move that can't happen says why (a full page, an item you can't wear yet).
 
 Attack / Use shows its action
@@ -190,11 +197,10 @@ remapped. Releasing movement stops without planning a new walk to a subtile
 centre, preserving facing. Physical touch tests are unavailable; Sidecar is
 not a native multitouch validation device.
 
-Controller navigation: the run/walk control shows its actual
-remapped stick-click binding and current Run/Walk state. With Party, Quests,
+Controller navigation: with Party, Quests,
 Character, Inventory, Skills or Options open, the configured previous/next
-shoulder inputs cycle that order with wraparound. A tab strip shows the current
-panel. Held items, Identify, Imbue and gold confirmation block switching with
+shoulder inputs cycle that order with wraparound. The store's stone tabs along
+the top show them all, the open one lit. Held items, Identify, Imbue and gold confirmation block switching with
 a visible explanation. In a store the shoulders step its tabs. Offline Party is informational.
 
 The radial uses D-pad Up/Down for pages, Left/Right for Skills/Actions and the

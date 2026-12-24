@@ -360,6 +360,9 @@ auto ClientSession::pad_buttons(pad::Actions& actions, Mouse& mouse) -> void {
     if (std::abs(actions.cursor_dx) >= 1.f || std::abs(actions.cursor_dy) >= 1.f) pad_items.snapped = false;
     pad_items.side_edge = actions.trade_press || actions.drop_press;
     pad_items.side_down = actions.side_down;
+    pad_items.repair_edge = actions.repair_press;
+    pad_items.repair_down = actions.repair_down;
+    if (pad_repairs() && actions.repair_press) std::erase(actions.keys, pad::Key::ToggleRun);
     if (pad_items.ask) {
         const bool leaves = std::ranges::contains(actions.keys, pad::Key::Escape) || actions.rclick_press;
         if (actions.click_press) {
@@ -529,7 +532,7 @@ auto ClientSession::drive_pad_side(const pad::SnapBox* box, const Mouse& mouse, 
     else step = pad_items.side_hold.step(pad_items.side_edge, pad_items.side_down, !hold.empty(), id, stock, seconds);
     if (pad_items.side_hold.armed) pad_items.ring = { button, pad_items.side_hold.fraction() };
     if (pad_playing) {
-        if (!press.empty()) pad_items.bar.push_back(pad::glyph(button) + " " + press);
+        if (!press.empty() && !pad_items.ask) pad_items.bar.push_back(pad::glyph(button) + " " + press);
         if (!hold.empty()) pad_items.bar.push_back(pad::hold_glyph(button) + " " + hold);
     }
     if (pad_items.chore.item >= 0) return;
@@ -546,6 +549,40 @@ auto ClientSession::drive_pad_side(const pad::SnapBox* box, const Mouse& mouse, 
             pad_leaves(*box, mouse);
             pad_carry(item->id, cmd::ToCursor{ item->id }, cmd::Drop{ item->id }, false);
         }
+    }
+}
+
+auto ClientSession::pad_repairs() const -> bool {
+    return scene && store.npc >= 0 && !store.gamble && !held && identify_with < 0 && !use_item.open() && d2d::rules::is_repair_vendor(store.hc_idx);
+}
+
+// The left stick's click asks to repair the item under the cursor; held, everything.
+auto ClientSession::drive_pad_repair(const d2d::d2s::Item* item, float seconds) -> void {
+    auto& hold = pad_items.repair_hold;
+    if (!pad_repairs()) { hold.clear(); return; }
+    constexpr auto kStick = pad::Button::LeftStick;
+    hold.twice = pad_config.holds == 1;
+    hold.delay = pad::kHoldRepairSeconds;
+    const auto step = hold.step(pad_items.repair_edge, pad_items.repair_down, true, 0, 0, seconds);
+    if (hold.armed) pad_items.ring = { kStick, hold.fraction() };
+    const bool own = item && (in_bag(*item) || item->location == places::kEquipped);
+    const bool worn_down = own && d2d::rules::needs_repair(scene->rules, *item);
+    const std::int64_t purse = character.stats.get(d2d::d2s::kGold) + character.stats.get(d2d::d2s::kGoldBank);
+    if (pad_playing && !pad_items.ask) {
+        if (worn_down) pad_items.bar.push_back(pad::glyph(kStick) + " Repair");
+        if (d2d::rules::repair_all_cost(scene->rules, store, character.items) > 0) pad_items.bar.push_back(pad::hold_glyph(kStick) + (worn_down ? " All" : " Repair all"));
+    }
+    const auto ask = [&](const std::string& what, std::int64_t cost, int id) {
+        if (cost > purse) { pad_say(what + " costs " + std::to_string(cost) + " gold, more than you have"); return; }
+        pad_items.ask = PadAsk{ what + " for " + std::to_string(cost) + " gold?", { cmd::Repair{ id } } };
+        pad_items.snapped = true;
+    };
+    if (step == hold_confirm::Step::Click) {
+        if (worn_down) ask("Repair " + d2d::game::item_label(*scene, *item, character.header.active_difficulty()).text, d2d::rules::repair_cost(scene->rules, *item, store.npc_id, store.header, store.reduced), item->id);
+        else pad_say(own ? "This needs no repair" : "Point at one of your items to repair it, or hold for all");
+    } else if (step == hold_confirm::Step::Act) {
+        if (const int cost = d2d::rules::repair_all_cost(scene->rules, store, character.items); cost > 0) ask("Repair everything", cost, -1);
+        else pad_say("Nothing needs repair");
     }
 }
 
@@ -638,11 +675,12 @@ auto ClientSession::drive_pad_hold(Mouse& mouse, float seconds) -> void {
 
     if (pad_playing) pad_fill_bar(box, item, query, choice, stat, shelf, sells_marked, mouse);
     drive_pad_side(box, mouse, seconds);
+    drive_pad_repair(box ? pad_item(*box, mouse) : nullptr, seconds);
     if (pad_playing) {
         const auto* shown = box ? pad_item(*box, mouse) : nullptr;
         if (shown && !held && shown->location != places::kEquipped && !worn_beside(scene->rules, character.items, *shown).empty())
             pad_items.bar.push_back(pad::glyph(pad::Button::North) + (pad_items.compare == 0 ? " Compare" : " Compare next"));
-        if (!gold_box && (inv_open || shop)) pad_items.bar.push_back(pad::glyph(pad::Button::LeftTrigger) + " Other side");
+        if (!gold_box && !pad_items.ask && (inv_open || shop)) pad_items.bar.push_back(pad::glyph(pad::Button::LeftTrigger) + " Other side");
     }
 
     if (step == hold_confirm::Step::Click) {
@@ -702,7 +740,6 @@ auto ClientSession::pad_fill_bar(const pad::SnapBox* box, const d2d::d2s::Item* 
     const auto label = [&](pad::Action action) { return pad::glyph(pad_config.bindings, action); };
     const auto confirm = label(pad::Action::Primary) + " ";
     if (pad_items.ask) {
-        bar.push_back(pad_items.ask->text);
         bar.push_back(confirm + "Yes");
         bar.push_back(label(pad::Action::Back) + " No");
         return;
@@ -754,7 +791,7 @@ auto ClientSession::pad_fill_bar(const pad::SnapBox* box, const d2d::d2s::Item* 
 auto ClientSession::pad_frames(const Mouse& mouse) const -> bool { return pad::box_at(pad_boxes(), mouse.x, mouse.y) >= 0; }
 
 auto ClientSession::pad_bar_text() const -> std::string {
-    std::string text;
+    std::string text = pad_items.ask ? pad_items.ask->text : "";
     for (const auto& prompt : pad_items.bar) text += (text.empty() ? "" : "    ") + prompt;
     return text;
 }
@@ -840,6 +877,17 @@ auto ClientSession::draw_pad_items(std::vector<std::uint8_t>& framebuffer, const
     // Its foot: on the panels' lower border; at 640x480, which has none, under their buttons and gold.
     const int foot = ui_height() - (ui_height() >= 600 ? 0x4a : 0x26);
     draw_prompt_bar(framebuffer, *scene, foot, pad_items.bar, pad_items.ring);
+    if (pad_items.ask) {                                             // the question in the middle, its answers under it
+        const auto label = [&](pad::Action action) { return pad::glyph(pad_config.bindings, action); };
+        const std::string answers = label(pad::Action::Primary) + " Yes        " + label(pad::Action::Back) + " No";
+        const int width = std::max(prompt_width(*scene, pad_items.ask->text), prompt_width(*scene, answers)) + 48, height = 2 * prompt_height() + 40;
+        const int left = (ui_width() - width) / 2, top = ui_height() / 2 - height;
+        darken_box(framebuffer, left, top, width, height, 1);
+        darken_box(framebuffer, left, top, width, height, 1);
+        draw_frame(framebuffer, left, top, width, height, kPromptGold);
+        draw_prompt(framebuffer, *scene, (ui_width() - prompt_width(*scene, pad_items.ask->text)) / 2, top + 13, pad_items.ask->text, kPromptFrame);
+        draw_prompt(framebuffer, *scene, (ui_width() - prompt_width(*scene, answers)) / 2, top + 26 + prompt_height(), answers);
+    }
     if (now_ms < pad_items.note_until) draw_prompt_plate(framebuffer, *scene, ui_width() / 2, foot - prompt_height() * 3 - 12, pad_items.note, kPromptRed);
 }
 

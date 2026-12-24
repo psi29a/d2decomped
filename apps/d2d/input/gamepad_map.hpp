@@ -63,6 +63,7 @@ inline constexpr float kDpadRepeatDelay = 0.35f;
 inline constexpr float kDpadRepeatEvery = 0.12f;
 inline constexpr float kHoldFillSeconds = 0.35f;
 inline constexpr float kHoldEquipSeconds = 0.40f;
+inline constexpr float kHoldRepairSeconds = 0.8f;   // all of it, a short cast
 inline constexpr float kHoldSellSeconds = 0.55f;
 
 namespace where {
@@ -344,6 +345,7 @@ struct Actions {
     int   snap_x = 0, snap_y = 0;                  // a panel's d-pad press: hop the cursor this way (-1..1 each)
     bool  snap_held = false;                       // ... from holding it, not the press
     bool  trade_press = false;                     // a store's X: buy the stock under the cursor
+    bool  repair_press = false, repair_down = false;   // a repair vendor's: the left stick's click, held for all
     bool  drop_press = false;                      // X drops the inventory item under the cursor
     bool  side_down = false;                       // either of those two's button held
     bool  side_jump = false, compare_press = false;   // an item screen's LT and Y
@@ -600,6 +602,8 @@ public:
             }
             out.assign_skill = context == Context::Panel && pressed(Button::North);
             out.trade_press = hit(Action::Trade);
+            out.repair_press = context == Context::Shop && pressed(Button::LeftStick);
+            out.repair_down = context == Context::Shop && held[std::size_t(Button::LeftStick)];
             out.drop_press = hit(Action::DropItem);
             out.side_down = down(Action::Trade) || down(Action::DropItem);
             const bool items = context == Context::Panel || context == Context::Shop;

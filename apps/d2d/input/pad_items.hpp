@@ -55,6 +55,8 @@ struct PadItems {
     std::optional<PadAsk> ask;
     bool side_down = false, side_edge = false;    // the Move / Drop / Buy button (main sets them)
     hold_confirm::Hold side_hold;
+    bool repair_down = false, repair_edge = false;
+    hold_confirm::Hold repair_hold;
     pad::HoldRing ring;                           // the hold being timed, for the bar
     std::vector<std::string> bar;                 // the action bar's prompts, left to right
     std::string note;                             // why the last press did nothing, until note_until

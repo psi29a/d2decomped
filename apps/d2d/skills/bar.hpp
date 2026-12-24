@@ -29,6 +29,7 @@
 #include <algorithm>
 #include <array>
 #include <optional>
+#include <ranges>
 #include <string>
 
 #include "common.hpp"
@@ -364,7 +365,7 @@ struct SkillBar {
                 // the glyph row under them, centered on the screen: seven slots.
                 constexpr int kPitch = 48;
                 const int kTrayLeft = (ui_width() - 7 * kPitch) / 2;
-                const int kTrayBottom = ui_height() - 55 - 4 - prompt_height() - (panel_shortcuts_open ? 24 : 0);
+                const int kTrayBottom = ui_height() - 55 - 5 - prompt_height() / 2 - (panel_shortcuts_open ? 24 : 0);
                 auto plot = [&](int pixel_x, int pixel_y) {
                     if (pixel_x < 0 || pixel_y < 0 || pixel_x >= ui_width() || pixel_y >= ui_height()) return;
                     auto* pixel = &framebuffer[(std::size_t(pixel_y) * std::size_t(ui_width()) + std::size_t(pixel_x)) * 4];
@@ -400,11 +401,15 @@ struct SkillBar {
                         for (int step = 4; step < kIcon - 4; ++step) plot(column_x + step, kTrayBottom - kIcon + step);
                     if (aura) box(column_x);
                     else if (focused >= 0 && skill == focused) corners(column_x);
-                    draw_prompt_within(framebuffer, *scene, { column_x, kTrayBottom + 2, kIcon, prompt_height() }, button);
+                    draw_prompt_within(framebuffer, *scene, { column_x, kTrayBottom - prompt_height() / 2, kIcon, prompt_height() }, button);   // across the icon's foot
                 };
-                // The tray's plate, and each place's edge, so an empty one still shows where it is.
-                darken_box(framebuffer, kTrayLeft - 4, kTrayBottom - kIcon - 4, 7 * kPitch + 8, kIcon + prompt_height() + 8, 2);
+                // Each place's edge. An empty one shows only while there's something to put or look for there: the wheel, or LT.
+                const bool empties = wheel_on || mode_modifier;
+                const auto shows = [&](int skill) { return empties || skill != skillpad::kEmpty; };
+                const auto slot_at = [&](int index) { return index < 6 ? mode_slots[std::size_t(index)] : mode_main; };
                 for (int index = 0; index < 7; ++index) {
+                    if (!shows(slot_at(index))) continue;
+                    darken_box(framebuffer, kTrayLeft + index * kPitch, kTrayBottom - kIcon, kIcon, kIcon, 2);
                     const int column_x = kTrayLeft + index * kPitch;
                     for (int step = 0; step < kIcon; ++step)
                         for (const auto& [pixel_x, pixel_y] : { std::pair{ column_x + step, kTrayBottom - kIcon }, std::pair{ column_x + step, kTrayBottom - 1 },
@@ -413,15 +418,16 @@ struct SkillBar {
                             pixel[0] = 74; pixel[1] = 64; pixel[2] = 42;
                         }
                 }
-                for (int index = 0; index < 6; ++index)
-                    column(index, mode_slots[std::size_t(index)], mode_labels[std::size_t(index)]);
-                column(6, mode_main, mode_main_label);
-                // The bank LT brings up, above its buttons; a place with nothing on it is an empty square.
-                const bool other_bank = !wheel_on;
+                for (int index = 0; index < 7; ++index)
+                    if (shows(slot_at(index))) column(index, slot_at(index), index < 6 ? mode_labels[std::size_t(index)] : mode_main_label);
+                // The bank LT brings up, above its buttons, once something's on it, LT held or not.
+                const auto other_shows = [&](std::size_t index) { return shows(mode_other[index]); };
+                const bool other_bank = !wheel_on && std::ranges::any_of(std::views::iota(std::size_t{ 0 }, mode_other.size()), other_shows);
                 const int other_top = kTrayBottom - kIcon - 6 - kIcon / 2;
                 if (other_bank)
                     for (std::size_t index = 0; index < mode_other.size(); ++index) {
                         const int column_x = kTrayLeft + int(index) * kPitch;
+                        if (!other_shows(index)) continue;
                         if (mode_other[index] == skillpad::kEmpty) {
                             const int place_x = column_x + kIcon / 4, side = kIcon / 2;
                             darken_box(framebuffer, place_x, other_top, side, side, 2);
