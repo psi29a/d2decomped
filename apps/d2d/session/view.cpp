@@ -351,6 +351,7 @@ void view_units(const Scene& scene, const View& view, float camera_x, float came
     }
     auto shot = [&](const View::Shot& shot_state) {
         if (int(now_ms - shot_state.born) < 0) return;                       // a trail's piece still to come
+        if (shot_state.info && shot_state.info->clt_do == 43) return;        // a catapult's ball: on the catapult (catapult_load)
         Unit unit{ shot_state.x, shot_state.y, nullptr, shot_state.dir, nullptr, shot_state.born, -1 };
         unit.missile = shot_state.info;
         unit.missile_rate = shot_state.anim_rate;
@@ -394,7 +395,10 @@ void view_units(const Scene& scene, const View& view, float camera_x, float came
         out.back().ghostly = monster.alive() && std::ranges::find(monster.mods, d2d::rules::umod::ghostly) != monster.mods.end();
         dress(scene, out.back(), monster.id, monster_states(scene, monster, now_ms, view.aura), clk);
         flash(scene, out.back(), monster.one_shots);   // its thinks' and casts' overlays
-        if (clk && monster.alive()) born_look(scene, out.back(), monster.id, monster.npc.hc_idx, *clk);
+        if (!clk) continue;
+        vulture_look(out.back(), monster, *clk);
+        if (monster.alive()) born_look(scene, out.back(), monster.id, monster.npc.hc_idx, *clk);
+        if (view.level) catapult_load(scene, *view.level, out.back(), monster, std::uint32_t(float(anim.action_ms()) / std::max(out.back().rate, 0.01f)), *clk);
     }
 }
 

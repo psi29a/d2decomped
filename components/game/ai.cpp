@@ -12,6 +12,7 @@
 #include "skill_text.hpp"
 #include "spawning.hpp"
 
+#include <births.hpp>
 #include <breath.hpp>
 #include <chat_commands.hpp>
 #include <combat.hpp>
@@ -2844,6 +2845,11 @@ bool monster_update(const GameData& game_data, const Level& level, Monster& mons
                     auto laid = make_monster(game_data, young->second, (float(at_x) + 0.5f) / 5, (float(at_y) + 0.5f) / 5, rng, monster.difficulty, true, d2d::rules::game_players(players_in(foes), players_counted), level.id, d2d::rules::Rng{ game_seed.next() }, level_region);
                     laid.aware = true; laid.no_exp = true; laid.no_drop = true;
                     if (type_info.spawn_mode != "NU" && !type_info.spawn_mode.empty()) set_mode(game_data, laid, type_info.spawn_mode, now_ms);
+                    constexpr int kVileMother = 298;
+                    if (type_info.base == mon_bin_row(game_data, kVileMother)) {
+                        laid.unit.facing.now = laid.unit.facing.goal = std::uint8_t(d2d::rules::nest_child_facing(unit.facing.now, at_x - subtile(unit.x), at_y - subtile(unit.y)));
+                        laid.unit.dir = missile_direction(laid.unit.facing.now, 16);
+                    }
                     born->push_back(std::move(laid));
                 }
             } else if (const auto* fire = seq ? game_data.skills.get(monster.skill) : nullptr; fire && fire->srvdofunc == d2d::rules::ServerDoFunction::kImpInferno) {

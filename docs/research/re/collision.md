@@ -3174,6 +3174,19 @@ callers; the function at `004d93a0`'s state.
 Re-check: `python3 tools/ghidra/fn.py 004adce0 004add80 004ae3c0`; disassemble
 `004adce0`..`004add76` and `004ae3c0`..`004ae3f8`.
 
+### A catapult's loaded ball: `FUN_004ae400`, `FUN_004ae3c0`, `FUN_004d3070`
+
+`FUN_004ae400` (ESI the catapult) takes a step of the client unit's seed and
+lays missile 406, 410, 415, 418 or 421 by its low word % 5, owned by the
+catapult, its motion record following the owner (flag 0x10): `FUN_004da350`
+puts it at the cel offset of the owner's S7 layer in the frame it shows
+(`FUN_004706e0`), 10 down. It's made at birth (`FUN_004ae4f0`, rows 497..500),
+made again (`FUN_004ae3c0` ends the old one) as the catapult fires missile
+0x196 (`FUN_004af2e0`) and, for row 497, as its attack ends (`FUN_004af6a0`),
+and ends with its owner (`FUN_004d3070`). `catapult4` has no S7 layer. d2d:
+`catapult_load` (`apps/d2d/session/monster_looks.cpp`), drawn by
+`render_world`; the pick is checked by `tools/emu/monster_looks.py`.
+
 ### A catapult-search callback and the monster free: `FUN_004ae7b0`, `FUN_004aed30` (batch 21)
 
 - **`FUN_004ae7b0`** (0x111 bytes, `004ae7b0`..`004ae8b3`): a callback for
@@ -3190,8 +3203,9 @@ Re-check: `python3 tools/ghidra/fn.py 004adce0 004add80 004ae3c0`; disassemble
   from `FUN_0063e7e0` of the direction after `FUN_0063e7a0` remaps it
   through the byte table `6,7,0,1,2,3,4,5`. It returns the candidate's
   **original** direction (`FUN_006487f0` on its path) as a byte.
-  Ghidra's `CheckCatapultFiringPosition` is a lead; the class numbers
-  are as read.
+  Class 0x12d is a Vile Child and 0x12a a Vile Mother. d2d:
+  `rules::nest_child_facing`, as she lays it (ai.cpp), checked by
+  `tests/test_monster_looks.cpp` against `tools/emu/monster_looks.py`.
 - **`FUN_004aed30`** (0x97 bytes, `004aed30`..`004aedc6`, fastcall ECX
   unit, plain `RET`; named `client_unit_free` in names.tsv): null returns.
   In order: `FUN_0046ec10` (ECX the
@@ -3316,11 +3330,10 @@ death overlay; no MonStats name was read here.)
   (`+0xc` x, `+0x10` y), others through `FUN_006488c0` / `FUN_00648900`
   (0 when no path).
 
-d2d: not ported; the burrowing animation exists (`world_view.hpp:81`, a
-reverse-playing animation) but no collision swap on dive/surface was
-checked. Not traced: which flag bits `0xe` at `+0xc4` are (the decompile
-names them valid-target / can-be-attacked / targetable), the particle
-setters' fields.
+d2d: the collision and the flags go with `Monster::aloft` (ai.cpp); the height
+is `rules::Flight` (`components/rules/monsters/flight.hpp`): 2 a frame up to
+160, 8 a frame down, and a take-off before it's down does nothing.
+`tests/test_monster_looks.cpp` checks it against `tools/emu/monster_looks.py`.
 
 Checked against stock 1.14d (2026-12-18) in two layers. The oracle
 `tools/emu/monster_burrow_swap.py` runs `004afce0` for real with the thirteen

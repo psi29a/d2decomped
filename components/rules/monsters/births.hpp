@@ -2,6 +2,8 @@
 // What a client puts on a monster as it's born (FUN_004656c0, by its MonStats row; tools/emu/monster_births.py).
 #pragma once
 
+#include <rules.hpp>
+
 #include <algorithm>
 #include <array>
 #include <cstdint>
@@ -34,6 +36,22 @@ inline constexpr MonsterBirth kMonsterBirths[] = {
 [[nodiscard]] inline const MonsterBirth* monster_birth(int row) {
     const auto* found = std::ranges::find(kMonsterBirths, row, &MonsterBirth::row);
     return found != std::end(kMonsterBirths) ? found : nullptr;
+}
+
+// The ball a catapult is loaded with (FUN_004ae400): as it's born, as it fires, and for catapult1 as its attack ends.
+inline constexpr int kCatapults[] = { 497, 498, 499, 500 };
+[[nodiscard]] inline const char* catapult_ball(Rng& seed) {
+    static constexpr std::array<const char*, 5> kBalls{ "catapultchargedball on", "catapult spike ball on", "catapult cold ball on",
+                                                        "catapult plague ball on", "catapult meteor ball on" };
+    return kBalls[seed.next() % kBalls.size()];
+}
+
+// The way (0..63) a Vile Child laid `off_x`, `off_y` subtiles from its mother faces: hers where she lays them ahead
+// of her, a quarter round, else 0 (FUN_004ae7b0).
+[[nodiscard]] constexpr int nest_child_facing(int mother_facing, int off_x, int off_y) {
+    constexpr std::array<int, 8> kAcross{ 0, -1, -1, -1, 0, 1, 1, 1 }, kDown{ -1, -1, 0, 1, 1, 1, 0, -1 };
+    const auto way = std::size_t((((mother_facing + 4) >> 3) + 6) & 7);
+    return off_x == 3 * kAcross[way] && off_y == 3 * kDown[way] ? mother_facing : 0;
 }
 
 }  // namespace d2d::rules

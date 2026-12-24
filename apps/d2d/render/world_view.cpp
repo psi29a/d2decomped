@@ -115,6 +115,21 @@ std::array<int, 4> composite_bounds(const Scene::PlayerAnim& anim, int dir_want,
     return bounds;
 }
 
+// Where a loaded catapult's ball sits, off the unit's feet: its S7 layer's cel offset in the frame it shows, 10 down
+// (FUN_004706e0, FUN_004da350); catapult4 has no such layer, and its ball stays at its feet.
+static std::array<int, 2> ball_place(const Scene::PlayerAnim& anim, int dir_want, std::uint32_t elapsed_ms) {
+    constexpr std::size_t kS7 = 14;
+    constexpr int kDown = 10;
+    const auto dirs = anim.cof.directions();
+    const auto& spr = anim.layer(kS7);
+    if (dirs == 0 || anim.cof.frames_per_direction() == 0 || spr.directions() == 0) return { 0, kDown };
+    const auto frame = std::uint8_t((elapsed_ms / anim.ms_per_frame()) % anim.cof.frames_per_direction());
+    const auto layer_dir = cof_direction(dir_want, spr.directions());
+    if (layer_dir >= spr.directions() || frame >= spr.frames_per_direction()) return { 0, kDown };
+    const auto& cel = spr.frame(layer_dir, frame);
+    return { cel.x_offset, cel.y_offset + kDown };
+}
+
 // Draws the level's floors, walls, roofs and units into the framebuffer
 // (world_view.hpp); raised roofs at the environment's intensity.
 void render_world(std::vector<std::uint8_t>& framebuffer,
@@ -686,6 +701,15 @@ void render_world(std::vector<std::uint8_t>& framebuffer,
                 if (!blank && unit.spirit) draw_composite(framebuffer, *unit.anim, tinted(upal, 205, 230, 255), unit.dir, elapsed, anchor_x, anchor_y, 4);   // half, pale
                 else if (!blank) draw_composite(framebuffer, *unit.anim, upal, unit.dir, elapsed, anchor_x, anchor_y);
                 if (!blank) draw_copies(false);
+                if (const auto cel = unit.ball ? scene.missile_cels.find(unit.ball->name) : scene.missile_cels.end(); cel != scene.missile_cels.end()) {
+                    const auto& spr = cel->second;
+                    if (const int frames = std::min(unit.ball->anim_len, int(spr.frames_per_direction())); spr.directions() && frames > 0) {
+                        const auto [off_x, off_y] = ball_place(*unit.anim, unit.dir, elapsed);
+                        const auto shown = (elapsed_ms - unit.ball_since) / 40u * std::uint32_t(unit.ball->anim_speed) / 16u % std::uint32_t(frames);
+                        if (blit_dcc_frame(framebuffer, spr.frame(0, std::uint8_t(shown)), upal, anchor_x + off_x, anchor_y + off_y, unit.ball->trans))
+                            Scene::note_drawn("missiles", unit.ball->cel_file);
+                    }
+                }
                 if (!blank && hits && unit.name && !unit.name->empty()) bounds = composite_bounds(*unit.anim, unit.dir, elapsed, anchor_x, anchor_y);
             }
             draw_overs(false);

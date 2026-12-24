@@ -48,6 +48,7 @@
 #include <client_sparks.hpp>
 #include <critters.hpp>
 #include <d2s_items.hpp>
+#include <flight.hpp>
 #include <game_clock.hpp>
 #include <hire.hpp>
 #include <hotkey.hpp>
@@ -113,7 +114,12 @@ struct StateClock {
     // Bone / Cyclone Armor's layers (States setfunc 6 / 8), by (unit key, state row): staged as the pool changes.
     struct Armor { d2d::rules::ArmorOverlays layers; int pool = -1, max = 0; std::uint32_t ticked = 0, last = 0; };
     std::map<std::pair<int, int>, Armor> armors;
+    std::map<int, d2d::rules::Flight> flights;                // a vulture's, by monster id
+    struct Load { const GameData::MissileInfo* ball = nullptr; std::uint32_t since = 0, fired = 0; bool attacks = false; d2d::rules::Rng seed; };
+    std::map<int, Load> loads;                                // a catapult's ball, by monster id
 };
+void vulture_look(Unit& unit, const Monster& monster, StateClock& clk);
+void catapult_load(const Scene& scene, const Level& level, Unit& unit, const Monster& monster, std::uint32_t fires_ms, StateClock& clk);
 // A Bone / Cyclone Armor state's layers on the unit (FUN_004d8b90 / FUN_004d8e60 as the pool changes, FUN_00470c30
 // ticks, rules::ArmorOverlays); true when it drew them. `armor`: the unit's pool and its max (256ths), -1 none.
 inline bool dress_armor(const Scene& scene, Unit& unit, int key, const GameData::StateInfo& state, std::pair<int, int> armor, StateClock& clk) {
