@@ -322,24 +322,14 @@ void draw_box_frame(std::vector<std::uint8_t>& framebuffer, const Scene& scene, 
     });
 }
 
-std::vector<std::string> parse_credits_utf16(std::span<const std::byte> bytes) {
-    std::vector<std::string> out;
-    std::size_t index = 0;
-    // Skip BOM (FF FE) if present.
-    if (bytes.size() >= 2 && std::uint8_t(bytes[0]) == 0xFF
-                      && std::uint8_t(bytes[1]) == 0xFE) index = 2;
-    std::string cur;
-    while (index + 1 < bytes.size()) {
-        const auto low = std::uint8_t(bytes[index]);
-        const auto high = std::uint8_t(bytes[index + 1]);
-        index += 2;
-        if (high == 0 && low == '\r') continue;         // ignore CR
-        if (high == 0 && low == '\n') { out.push_back(std::move(cur)); cur.clear(); continue; }
-        // Every unit from 0x20 up, as d2d's UTF-8 (tbl text_units.hpp).
-        if (const auto unit = char16_t(low | high << 8); unit >= 32) d2d::tbl::append_unit(cur, unit);
-    }
-    if (!cur.empty()) out.push_back(std::move(cur));
-    return out;
+// FUN_00430cd0: UTF-16 by its byte-order mark, the big end first too (FUN_0042e5d0 swaps each unit), else a unit a byte.
+std::u16string credits_text(std::span<const std::byte> bytes) {
+    const auto byte = [&](std::size_t at) { return std::uint8_t(bytes[at]); };
+    const bool little = bytes.size() >= 2 && byte(0) == 0xff && byte(1) == 0xfe, big = bytes.size() >= 2 && byte(0) == 0xfe && byte(1) == 0xff;
+    std::u16string text;
+    if (!little && !big) for (std::size_t at = 0; at < bytes.size(); ++at) text += char16_t(byte(at));
+    else for (std::size_t at = 2; at + 1 < bytes.size(); at += 2) text += char16_t(little ? byte(at) | byte(at + 1) << 8 : byte(at) << 8 | byte(at + 1));
+    return text;
 }
 
 }  // namespace d2d::client

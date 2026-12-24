@@ -441,9 +441,7 @@ inline void disarm(Button& button) {
     button.clicked = false;
 }
 
-// Parse D2's UTF-16LE-with-BOM credits.txt into UTF-8 lines (tbl text_units.hpp). The file's
-// section headers use a '*' prefix. Skips empty lines but keeps '*' lines
-// as-is (renderer decides whether to style them).
-std::vector<std::string> parse_credits_utf16(std::span<const std::byte> bytes);
+// Credits.txt's text (frontend/credits_rules.hpp lays it out).
+std::u16string credits_text(std::span<const std::byte> bytes);
 
 }  // namespace d2d::client

@@ -643,8 +643,8 @@ std::optional<Scene> load_scene(const fs::path& data_dir, const fs::path& patch_
         scene.credits = [&] {
                 static constexpr std::string_view kCreditFiles[] = { "ExpansionCredits.txt", "Credits.txt" };   // FUN_00430cd0: Expansion, else Credits
                 for (const std::string_view name : kCreditFiles)
-                    if (const std::optional<std::vector<std::byte>> bytes = mpqs.try_read(ui_path(scene, name))) return parse_credits_utf16(*bytes);
-                return std::vector<std::string>{};
+                    if (const std::optional<std::vector<std::byte>> bytes = mpqs.try_read(ui_path(scene, name))) return credits_text(*bytes);
+                return std::u16string{};
             }();
         // Rogue-camp world data — separate call so a DS1/DT1 miss doesn't
         // nuke the whole scene; the InGame screen falls back to the credits

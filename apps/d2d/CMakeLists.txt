@@ -296,6 +296,7 @@ target_sources(d2d PRIVATE
     devctl/debug_hero.cpp
     devctl/debug_level.cpp
     devctl/debug_net.cpp
+    frontend/credits_rules.cpp
     frontend/edit_field.cpp
     frontend/frontend.cpp
     frontend/lobby.cpp

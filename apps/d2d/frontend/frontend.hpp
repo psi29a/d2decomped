@@ -2,6 +2,7 @@
 // Menu screens: title, credits, char-select, char-create, cinematics.
 #pragma once
 
+#include "frontend/credits_rules.hpp"
 #include "scene.hpp"
 #include "ui.hpp"
 
@@ -109,12 +110,14 @@ void render_charselect(std::vector<std::uint8_t>& framebuffer,
                        const CharSelectUI& select_ui,
                        std::uint32_t elapsed_ms);
 
-// Full-screen credits background + scrolling text. The scroll starts with
-// the first line off the bottom of the screen and advances upward at ~1 px
-// per D2 tick (25 Hz). When the last line clears the top, the scroll loops.
-void render_credits(std::vector<std::uint8_t>& framebuffer,
-                    const Scene& scene,
-                    std::uint32_t elapsed_ms);
+// The credits (FUN_00431050): their boxes filled as the screen is come to, and EXIT (record 0x2a, Esc too), the one way out.
+struct CreditsUI {
+    CreditsColumns columns;
+    Button exit{};
+    std::string exit_label;
+};
+CreditsUI credits_ui(const Scene& scene);
+void render_credits(std::vector<std::uint8_t>& framebuffer, const Scene& scene, const CreditsUI& credits, std::uint32_t elapsed_ms);   // since it was come to
 
 // Character-creation screen — the iconic seven-classes-around-a-campfire
 // scene, loaded by FUN_004326f0. For MVP we blit each class's nu1 (idle)

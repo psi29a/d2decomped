@@ -758,6 +758,8 @@ int run_windowed(std::vector<std::uint8_t>& framebuffer,
     TitleUI title = scene ? title_ui(*scene, g_coop_lobby) : TitleUI{};
     Lobby lobby;                                  // local co-op's lobby on character select
     TitleUI other_multiplayer = scene ? other_multiplayer_ui(*scene) : TitleUI{};
+    CreditsUI credits;
+    std::uint32_t credits_since = 0;
     TcpIpUI tcpip;
 
     // Char-create UI. Positions from RE'd master-table records; labels
@@ -1630,8 +1632,12 @@ int run_windowed(std::vector<std::uint8_t>& framebuffer,
                 break;
             }
             case Screen::Credits:
-                if (mouse.release_this_frame) screen = Screen::Title;
-                render_credits(framebuffer, *scene, now_ms);
+                if (prev_screen != Screen::Credits || !credits.exit.chrome) {
+                    credits = credits_ui(*scene);
+                    credits_since = now_ms;
+                }
+                update_button(credits.exit, mouse, screen, quit);
+                render_credits(framebuffer, *scene, credits, now_ms - credits_since);
                 break;
             case Screen::CharSelect: {
                 if (!csu.popup.empty()) {   // a failed join's popup takes the input until OK

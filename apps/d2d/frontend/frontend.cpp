@@ -6,6 +6,7 @@
 
 #include "common.hpp"
 #include "frontend/create_rules.hpp"
+#include "frontend/credits_rules.hpp"
 #include "frontend/edit_field.hpp"
 #include "frontend/title_rules.hpp"
 #include "render/world_view.hpp"
@@ -369,48 +370,39 @@ void render_charselect(std::vector<std::uint8_t>& framebuffer,
     draw_button_label(framebuffer, scene, pal, ok, select_ui.ok_label, ok.hovered && ok.pressed);
 }
 
-void render_credits(std::vector<std::uint8_t>& framebuffer,
-                    const Scene& scene,
-                    std::uint32_t elapsed_ms) {
+CreditsUI credits_ui(const Scene& scene) {
+    CreditsUI credits;
+    const auto& font = scene.font_formal10;
+    credits.columns = credits_columns(scene.credits, [&](std::u16string_view text) { return font.measure(d2d::tbl::units_text(text)); }, font.line_height());
+    const auto found = lookup_string(scene, std::uint16_t(0x13ed));
+    credits.exit_label = found ? u16_to_utf8(*found) : "EXIT";
+    credits.exit = Button{ 33, rec_top(578, 35), 128, 35, nullptr, &scene.medium_button, Screen::Title, true };
+    return credits;
+}
+
+void render_credits(std::vector<std::uint8_t>& framebuffer, const Scene& scene, const CreditsUI& credits, std::uint32_t elapsed_ms) {
     // creditsbckgexpand.dc6 has the same 4×3 sub-frame grid as the title
     // background; both add up to exactly 800×600.
     blit_dc6_grid(framebuffer, scene.credits_bg, scene.pal, 0, 0, scene.bg_tiles_across);
-
-    if (scene.credits.empty()) {
-        scene.font.draw(framebuffer, kScreenWidth, kScreenHeight, scene.pal, 300, 300, "(no credits.txt found)");
-    } else {
-        // Line pitch: font16 line-height + 4 px spacing.
-        const int pitch = scene.font.line_height() + 6;
-        const int total_h = int(scene.credits.size()) * pitch;
-        // scroll_y = distance the first line has moved above the bottom.
-        // 40 ms per tick = D2 base; advance one px per tick.
-        const int scroll = int(elapsed_ms / kBaseFrameMs);
-        // total scroll cycle: total_h + kH (start at bottom, end past top).
-        const int cycle = total_h + int(kScreenHeight);
-        const int off   = scroll % (cycle > 0 ? cycle : 1);
-        // Base y for line 0.
-        int y = int(kScreenHeight) - off;
-        // Gold-ish tint for section headers, approximating D2's PL2
-        // hue-shift. Regular lines draw untinted (255,255,255 = pass-through).
-        constexpr std::uint8_t kHdrR = 255, kHdrG = 208, kHdrB = 80;
-        for (const auto& line : scene.credits) {
-            if (y > int(kScreenHeight))          { y += pitch; continue; }
-            if (y + pitch < 0)        { y += pitch; continue; }
-            const bool header = !line.empty() && line.front() == '*';
-            std::string_view text = line;
-            if (header) text.remove_prefix(1);
-            if (text.empty())         { y += pitch; continue; }
-            const int line_width = scene.font.measure(text);
-            const int x = int(kScreenWidth) / 2 - line_width / 2;
-            if (header) {
-                scene.font.draw_tinted(framebuffer, kScreenWidth, kScreenHeight, scene.pal, x, y, text,
-                                   kHdrR, kHdrG, kHdrB);
-            } else {
-                scene.font.draw(framebuffer, kScreenWidth, kScreenHeight, scene.pal, x, y, text);
-            }
-            y += pitch;
+    const auto& font = scene.font_formal10;
+    const int pitch = font.line_height() + kCreditsSpace;
+    const auto [top, up] = credits_scroll(elapsed_ms, pitch);
+    const std::array colours{ scene.sky_pl2.text_palette(scene.pal, 1), scene.sky_pl2.text_palette(scene.pal, 4) };
+    constexpr int kMostRows = 32;                                // a box draws no more (FUN_004fbf30)
+    for (int column = 0; column < int(credits.columns.size()); ++column) {
+        const auto& rows = credits.columns[std::size_t(column)];
+        for (int row = top; row < std::min(top + kMostRows, int(rows.size())); ++row) {
+            const auto& shown = rows[std::size_t(row)];
+            if (shown.text.empty()) continue;
+            const std::string text = d2d::tbl::units_text(shown.text);
+            const int width = font.measure(text);
+            const int x = column == kCreditsLeft ? 400 - width : column == kCreditsRight ? 410 : 280 + (kCreditsWidth - width) / 2;
+            font.draw_tinted_baseline(framebuffer, kScreenWidth, kScreenHeight, colours[shown.colour == 1 ? 0 : 1], x, kCreditsBottom - kCreditsHeight + 15 - up + (row - top) * pitch, text, 255, 255, 255);
         }
     }
+    const bool pressed = credits.exit.hovered && credits.exit.pressed;
+    draw_button_chrome(framebuffer, scene.pal, credits.exit, pressed, false);
+    draw_button_label(framebuffer, scene, scene.pal, credits.exit, credits.exit_label, pressed);
 }
 
 // Each class's step before its draw (FUN_00500480, rules::class_anim_step) on the frame it showed, then the
