@@ -364,8 +364,13 @@ address	area	doc
 0044b220	Battle.net	frontier-ring.md
 0044b230	Battle.net	mcp-connect.md
 0044b2d0	Battle.net	chatdlg.md
+0044b7b0	Battle.net	chat-commands.md
 00478830	Warden	bnclient.md
+0047bd60	Battle.net	chat-commands.md
+0047bd80	Battle.net	chat-commands.md
 0047bdf0	Battle.net	chat-commands.md
+0047c100	Battle.net	chat-commands.md
+0047c1f0	Battle.net	chat-commands.md
 0047f8c0	Warden	bnclient.md
 0047f990	Warden	bnclient.md
 0047fa20	Warden	bnclient.md
