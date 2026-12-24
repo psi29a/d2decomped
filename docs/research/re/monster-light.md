@@ -25,7 +25,7 @@ puts a unit in the client's own hash table (units.md), so the special case
 applies to the units the server sent.
 
 lighting.md lists this call site among `FUN_00474160`'s type-0 light callers
-(`XOR EDX,EDX` at 0x4ae2ea), next to the player's, so walls shade it. The guards ask for a monster unit
+(`XOR EDX,EDX` at 0x4ae2ea), next to the player's, so walls shade it at light quality 2 and up (lighting.md). The guards ask for a monster unit
 and nothing of its side: a merc, a summon and a revived monster are lit as well. d2d: `rules::monster_light` (components/rules/world/light.cpp),
 the Den's 3 included. `FUN_004ad020` runs after it and, for a champion, a unique or
 a superunique (monster data `+0x16` & 8), its fixed mod 3 (`FUN_004acc70`) puts a
