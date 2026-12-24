@@ -7,6 +7,7 @@
 #include <array>
 #include <cstddef>
 #include <cstdint>
+#include <functional>
 #include <span>
 #include <string>
 #include <vector>
@@ -30,6 +31,8 @@ struct LootChooser {
     void clear();
     [[nodiscard]] bool take_controller_close();
     void start(std::vector<LootChoice> items, bool use_touch);
+    // Drops the choices `here` refuses; closes on none. Waits for a flick to end.
+    void keep(const std::function<bool(int)>& here);
     [[nodiscard]] static int list_rows();   // as many 48-pixel rows as fit, six at most
     [[nodiscard]] static touch::Box list_box();
     [[nodiscard]] int touch_event(std::int64_t id, touch::Phase phase, float x, float y);

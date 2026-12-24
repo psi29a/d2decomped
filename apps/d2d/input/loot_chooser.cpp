@@ -6,6 +6,7 @@
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
+#include <functional>
 #include <span>
 #include <utility>
 #include <vector>
@@ -22,11 +23,25 @@ bool LootChooser::take_controller_close() {
     return std::exchange(controller_closed, false);
 }
 
+namespace {
+std::vector<int> choice_ids(const std::vector<LootChoice>& choices) {
+    std::vector<int> ids;
+    ids.reserve(choices.size());
+    for (const auto& choice : choices) ids.push_back(choice.id);
+    return ids;
+}
+}  // namespace
+
 void LootChooser::start(std::vector<LootChoice> items, bool use_touch) {
     clear(); choices = std::move(items); touch = use_touch; open = true;
-    std::vector<int> ids; ids.reserve(choices.size());
-    for (const auto& choice : choices) ids.push_back(choice.id);
-    radial.reset(ids);
+    radial.reset(choice_ids(choices));
+}
+
+void LootChooser::keep(const std::function<bool(int)>& here) {
+    if (!open || radial.gesture_active()) return;
+    if (std::erase_if(choices, [&](const LootChoice& choice) { return !here(choice.id); }) == 0) return;
+    if (choices.empty()) clear();
+    else radial.refresh(choice_ids(choices));
 }
 
 int LootChooser::list_rows() {

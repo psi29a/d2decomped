@@ -531,6 +531,16 @@ auto ClientSession::draw_view(std::vector<std::uint8_t>& framebuffer, std::vecto
             if (use.kind == PadPick::kItem) g_drawn.pad_marks.push_back(cursor_pick(-1000, std::uint32_t(use.id)));
             else if (use.kind == PadPick::kThing) g_drawn.pad_marks.push_back(cursor_pick(use.id, 0));
         }
+        // A pad's play names the items at hand without a button; Show Items names them all.
+        const bool all_names = alt_held || pad_show_items || touch_show_loot_labels() || function_held(keys::kShowItems);
+        const bool near_names = pad_target && !all_names;
+        g_drawn.named_items.reset();
+        if (near_names) {
+            constexpr float kNamedReach = 5.f;   // tiles
+            auto& named = g_drawn.named_items.emplace();
+            for (const auto& item : view.ground)
+                if (std::hypot(item.x - cam_x, item.y - cam_y) <= kNamedReach) named.push_back(std::uint32_t(item.id));
+        }
         HeldMark mark;
         if (held && !gold_box) {
             const int save_cls = std::max(character.character_class, 0);
@@ -549,7 +559,7 @@ auto ClientSession::draw_view(std::vector<std::uint8_t>& framebuffer, std::vecto
                       cube_open ? (transmute_down ? 2 : 1) : 0, &npc_menu, &speech, &automap, &store, stat_pressed,
                       nullptr, nullptr, nullptr, extra, rate, light.pal ? &light : nullptr, &rain,
                       !(pmode == kModeDD && !view.corpses.empty()),    // dead, the corpse lies there instead
-                      &player_look, alt_held || pad_show_items || touch_show_loot_labels() || function_held(keys::kShowItems),   // Alt, or a slot bound to Show Items
+                      &player_look, all_names || near_names,   // Alt, or a slot bound to Show Items
                       Hud{ view.poisoned, view.running, run_down, character.header.weapon_set != 0, coop_hud_hidden() || touch_compact,
                           left_panel_open(), inv_open || tree_open, view.stamina_blue, view.stamina_shrine, std::move(belt_names), &character.header, frame_ms / 40, pad_bar, &hud_hovers, view.life_preview, view.mana_preview, life_text, mana_text, holy_shield, run_key_names, false, false, touch_compact, view.uninterruptable, &item_tip, panel_tohit_class, panel_behit_class, &durability_icons, &ammo_icons, &use_marks, warp_fade.alpha(frame_ms), &warp_label, &draw_tree, &globe_texts, gold_box.has_value(), flash_frame, flash_held, mark }, wide, { hero_x - cam_x, hero_y - cam_y }, view.ghost, alert_clocks, object_flashes, npc_ids, object_names);
         warp_taken_level = view.level;

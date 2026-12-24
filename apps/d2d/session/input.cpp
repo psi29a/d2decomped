@@ -508,8 +508,13 @@ auto ClientSession::pad_pick(const PadPlayer& player_pad, const UnitState& unit,
         if (!uses) return {};
         std::vector<pad::Candidate> drops;
         for (const auto& item : view.ground) drops.push_back({ item.id, item.x, item.y });
-        if (const int pick = pad::pick_target(hero_x, hero_y, face_x, face_y, drops, -1, pad::Aim{ 3.5f, 3.5f, -0.2f }); pick >= 0)
-            return { PadPick::kItem, drops[std::size_t(pick)].id, drops[std::size_t(pick)].x, drops[std::size_t(pick)].y };
+        // Touch looks ahead only, and takes any drop first. A pad looks all round, for the nearer of a drop and a thing.
+        const bool by_touch = &player_pad == &touch_player;
+        const auto aim_for = [&](float reach) { return by_touch ? pad::Aim{ reach, reach, -0.2f } : pad::use_aim(reach); };
+        PadPick drop;
+        if (const int pick = pad::pick_target(hero_x, hero_y, face_x, face_y, drops, -1, aim_for(3.5f)); pick >= 0)
+            drop = { PadPick::kItem, drops[std::size_t(pick)].id, drops[std::size_t(pick)].x, drops[std::size_t(pick)].y };
+        if (by_touch && drop.kind == PadPick::kItem) return drop;
         std::vector<pad::Candidate> things;      // NPCs and objects you can use
         if (level)
             for (std::size_t i = 0; i < level->npcs.size(); ++i) {
@@ -529,9 +534,13 @@ auto ClientSession::pad_pick(const PadPlayer& player_pad, const UnitState& unit,
         if (level)
             for (std::size_t i = 0; i < level->warps.size(); ++i)
                 if (d2d::game::World::warp_has_click_box(level->warps[i])) things.push_back({ kWarpIds - int(i), level->warps[i].unit_x, level->warps[i].unit_y });
-        const int pick = pad::pick_target(hero_x, hero_y, face_x, face_y, things, -1, pad::Aim{ 4.5f, 4.5f, -0.2f });
-        if (pick < 0) return {};
+        const int pick = pad::pick_target(hero_x, hero_y, face_x, face_y, things, -1, aim_for(4.5f));
+        if (pick < 0) return drop;
         const auto& thing = things[std::size_t(pick)];
+        if (drop.kind == PadPick::kItem) {
+            const std::array<pad::Candidate, 2> both{ pad::Candidate{ 0, drop.x, drop.y }, pad::Candidate{ 1, thing.x, thing.y } };
+            if (pad::pick_target(hero_x, hero_y, face_x, face_y, both, -1, pad::use_aim(4.5f)) == 0) return drop;
+        }
         if (level && thing.id <= kWarpIds) {
             const int warp = kWarpIds - thing.id;
             const auto [click_x, click_y] = d2d::game::World::warp_click_spot(level->warps[std::size_t(warp)]);

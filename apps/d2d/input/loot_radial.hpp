@@ -33,6 +33,9 @@ public:
     /** Replace the item snapshot and return the model to its initial page and neutral state. */
     void reset(std::span<const int> candidate_ids);
 
+    /** Swap the items and stay on the page, for a list some left. Ignored while a flick is going on. */
+    void refresh(std::span<const int> candidate_ids);
+
     [[nodiscard]] int selected_id() const;
     [[nodiscard]] int selected_sector() const { return selected_sector_; }
     [[nodiscard]] std::size_t page() const { return page_; }

@@ -462,7 +462,10 @@ void render_ingame(std::vector<std::uint8_t>& framebuffer,
             }
             const auto chosen = pal[found];
             hover_blue = { chosen.r, chosen.g, chosen.b };
-            std::erase_if(items, [](const auto& entry) { return entry.first->label_rank < 0 || !entry.first->name || entry.first->name->empty(); });
+            std::erase_if(items, [](const auto& entry) {
+                return entry.first->label_rank < 0 || !entry.first->name || entry.first->name->empty()
+                    || (g_drawn.named_items && !std::ranges::contains(*g_drawn.named_items, entry.first->id));
+            });
             std::ranges::sort(items, {}, [](const auto& entry) { return entry.first->label_rank; });
             // h, the name's height (FUN_00502520 -> FUN_005019c0): the font's
             // .tbl byte 10 times DAT_0072e004 / 10 a line, DAT_0072e004 the
@@ -472,7 +475,7 @@ void render_ingame(std::vector<std::uint8_t>& framebuffer,
             std::ptrdiff_t cursor_item = -1;
             for (const auto& [unit, feet] : items) {
                 // Its spot: where the item stands, 16 up (rules::label_item); its height h as top = y - h + 4 has it.
-                if (hovered.first == unit) cursor_item = std::ptrdiff_t(walk.size());
+                if (hovered.first == unit || std::ranges::contains(g_drawn.pad_marks, cursor_pick(unit->npc, unit->id))) cursor_item = std::ptrdiff_t(walk.size());
                 walk.push_back(d2d::rules::label_item(feet[0], feet[1], scene.font.measure(*unit->name), text_h));
             }
             // The columns: the screen, its left half less 0x20 with a right

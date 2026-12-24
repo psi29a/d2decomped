@@ -204,6 +204,11 @@ int main() try {
         const std::vector<Candidate> close{ { 1, 2.f, 0.3f }, { 2, 1.9f, -0.3f } };
         assert(pick_target(0, 0, 1, 0, close, 1, steer) == 0);       // side by side: the held one stays
         assert(pick_target(0, 0, 1, 0, close, -1, steer) == 1);
+        // Interact's reach goes all round: ahead first, then whatever is left.
+        const std::vector<Candidate> drops{ { 1, -1.f, 0.f }, { 2, 2.f, 0.f } };
+        assert(pick_target(0, 0, 1, 0, drops, -1, use_aim(3.5f)) == 1);
+        assert(pick_target(0, 0, 1, 0, std::span(drops).first(1), -1, use_aim(3.5f)) == 0);
+        assert(pick_target(0, 0, 1, 0, drops, -1, use_aim(.5f)) == -1);
     }
     // A panel: the d-pad hops the cursor instead of using the belt; the shoulders step the panels.
     {

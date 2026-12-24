@@ -298,6 +298,8 @@ struct Aim {
 };
 inline constexpr float kSteerAngleWeight = 3.f;   // 20 degrees off: about a fifth further away
 inline constexpr float kStickyPull = 0.7f;        // steering, the held target's distance counts as this much of itself
+// What Interact takes: anything in reach, a thing behind counting three times as far as one ahead.
+[[nodiscard]] constexpr Aim use_aim(float reach) { return { .reach = reach, .sticky_reach = reach, .cone_cos = -2.f, .angle_weight = 1.f }; }
 // Index into `candidates` or -1. `face` is a world direction (need not be unit; zero = any way).
 [[nodiscard]] inline int pick_target(float from_x, float from_y, float face_x, float face_y, std::span<const Candidate> candidates,
                                      int sticky, const Aim& aim = {}) {

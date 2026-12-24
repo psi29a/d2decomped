@@ -55,6 +55,18 @@ int main() try {
     assert(model.step(0.0f, -0.8f) == -1);
     assert(model.selected_id() == 777);
     assert(model.step(0.0f, 0.0f) == 777);
+
+    // A list some items left keeps its page, and not under a held stick.
+    model.reset(ids);
+    model.change_page(1);
+    const std::array<int, 9> fewer{101, 102, 103, 104, 105, 106, 107, 108, 202};
+    assert(model.step(0.0f, -0.8f) == -1);
+    model.refresh(fewer);
+    assert(model.selected_id() == 201 && model.step(0.0f, 0.0f) == 201);
+    model.refresh(fewer);
+    assert(model.page() == 1 && model.page_size() == 1);
+    model.refresh(std::array<int, 2>{101, 102});
+    assert(model.page() == 0 && model.page_size() == 2);
 } catch (const std::exception& error) {
     std::fprintf(stderr, "test_loot_radial: %s\n", error.what());
     return 1;

@@ -456,6 +456,7 @@ struct ClientSession {
     void commit_loot(int item_id);
     void loot_pad_event(const pad::Actions& actions);
     void draw_loot(std::vector<std::uint8_t>& framebuffer);
+    [[nodiscard]] auto loot_close_prompt() const -> std::string;
     PadPlayer pad;                                // the first player's
     using Send = std::function<void(const Command&)>;
     // The pad's walk and its buttons for the hero at `unit` (`field`: no

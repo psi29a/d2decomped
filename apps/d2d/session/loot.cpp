@@ -22,12 +22,16 @@
 
 namespace d2d::client {
 
+// How far an item of the controller's open list may be, in tiles: twice the
+// reach that lists them, as fetching one walks the character off its spot.
+constexpr float kLootListReach = 7.f;
+
 // Freeze eligible IDs and labels at the dedicated pickup action.
 auto ClientSession::open_loot_chooser(const PadPlayer& player_pad, const UnitState& unit, bool for_touch) -> bool {
     std::vector<LootChoice> choices;
     for (const auto& item : view.ground) {
         const std::array<pad::Candidate, 1> candidate{ pad::Candidate{ item.id, item.x, item.y } };
-        if (pad::pick_target(unit.x, unit.y, player_pad.face_x, player_pad.face_y, candidate, -1, pad::Aim{ 3.5f, 3.5f, -.2f }) >= 0)
+        if (pad::pick_target(unit.x, unit.y, player_pad.face_x, player_pad.face_y, candidate, -1, for_touch ? pad::Aim{ 3.5f, 3.5f, -.2f } : pad::use_aim(3.5f)) >= 0)
             choices.push_back({ item.id, item.label, item.rgb });
     }
     if (choices.size() < 2) return false;
@@ -41,14 +45,15 @@ auto ClientSession::open_loot_chooser(const PadPlayer& player_pad, const UnitSta
 
 void ClientSession::commit_loot(int item_id) {
     const auto found = std::ranges::find(view.ground, item_id, &Loot::GroundItem::id);
-    const auto& owner = loot_chooser.touch ? touch_player : pad;
     const auto& unit = view.player;
     if (found != view.ground.end() && pad_field() && !view.dead) {
         const std::array<pad::Candidate, 1> candidate{ pad::Candidate{ found->id, found->x, found->y } };
-        if (pad::pick_target(unit.x, unit.y, owner.face_x, owner.face_y, candidate, -1, pad::Aim{ 3.5f, 3.5f, -.2f }) >= 0)
+        // The pad's list stays open for the next item: loot_pad_event drops the ones gone.
+        if (!loot_chooser.touch) { if (std::hypot(found->x - unit.x, found->y - unit.y) <= kLootListReach) send(cmd::Pickup{ item_id }); }
+        else if (pad::pick_target(unit.x, unit.y, touch_player.face_x, touch_player.face_y, candidate, -1, pad::Aim{ 3.5f, 3.5f, -.2f }) >= 0)
             send(cmd::Pickup{ item_id });
     }
-    loot_chooser.clear();
+    if (loot_chooser.touch) loot_chooser.clear();
 }
 
 void ClientSession::loot_pad_event(const pad::Actions& actions) {
@@ -56,12 +61,21 @@ void ClientSession::loot_pad_event(const pad::Actions& actions) {
     if (!pad_field() || view.dead || actions.loot_cancel || actions.cancel || std::ranges::find(actions.keys, pad::Key::Escape) != actions.keys.end()) {
         loot_chooser.clear(); return;
     }
+    loot_chooser.keep([&](int id) {
+        const auto found = std::ranges::find(view.ground, id, &Loot::GroundItem::id);
+        return found != view.ground.end() && std::hypot(found->x - view.player.x, found->y - view.player.y) <= kLootListReach;
+    });
+    if (!loot_chooser.open) return;
     if (actions.loot_page) loot_chooser.radial.change_page(actions.loot_page);
     const float x = actions.aim_x * actions.aim_magnitude, y = actions.aim_y * actions.aim_magnitude;
     if (!loot_chooser.ready) { if (std::hypot(x, y) <= .3f) loot_chooser.ready = true; return; }
     if (const int picked = loot_chooser.radial.step(x, y); picked >= 0) commit_loot(picked);
 }
 
+
+auto ClientSession::loot_close_prompt() const -> std::string {
+    return std::string(pad::label(pad_family, pad_config.swap_confirm ? pad::Button::South : pad::Button::East)) + ": close";
+}
 
 void ClientSession::draw_loot(std::vector<std::uint8_t>& framebuffer) {
     if (!loot_chooser.open || !scene) return;
@@ -112,7 +126,7 @@ void ClientSession::draw_loot(std::vector<std::uint8_t>& framebuffer) {
     const auto& radial = loot_chooser.radial;
     const auto count = radial.page_size();
     font.draw(framebuffer, width, height, palette, center_x - 60, center_y - 8, "Flick, then release");
-    font.draw(framebuffer, width, height, palette, center_x - 50, center_y + 10, "Back: close");
+    font.draw(framebuffer, width, height, palette, center_x - 50, center_y + 10, loot_close_prompt());
     if (radial.page_count() > 1) font.draw(framebuffer, width, height, palette, center_x - 65, center_y + 28, "D-pad: page " + std::to_string(radial.page() + 1) + "/" + std::to_string(radial.page_count()));
     for (std::size_t sector = 0; sector < count; ++sector) {
         const float angle = float(sector) * 2.f * loot_radial::kPi / float(count) - loot_radial::kPi / 2.f;

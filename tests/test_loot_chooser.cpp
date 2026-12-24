@@ -65,6 +65,12 @@ int main() try {
     assert(!mapper.step(held, pad::Context::Game, .016f).move_active);
     (void)mapper.step({}, pad::Context::Game, .016f);
     assert(mapper.step(held, pad::Context::Game, .016f).move_active);
+    // The controller's list stays open while items leave it, and closes on the last.
+    chooser.start({ items.begin(), items.begin() + 3 }, false);
+    chooser.keep([](int id) { return id != 101; });
+    assert(chooser.open && chooser.choices.size() == 2 && chooser.radial.page_size() == 2);
+    chooser.keep([](int) { return false; });
+    assert(!chooser.open && chooser.take_controller_close());
     chooser.start(std::move(items), true);
     chooser.clear();
     assert(!chooser.take_controller_close());

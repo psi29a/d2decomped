@@ -194,17 +194,17 @@ auto ClientSession::present_skill_pad() -> void {
     skillbar.legend_on = pad_playing && (pad_field() || skillbar.picking == 3);
     if (!scene || !pad_field()) return;
     contextual_pick = pad_pick(pad, focused().player, true, pad_aim(0, pad_steering(pad), focused().character.name));
-    bool attack_bound = false;
-    for (int index = 0; index < skillpad::kSlots; ++index)
-        if (sheet.slot(alternate, index) == 0) {
-            skillbar.mode_hint = skillbar.mode_labels[std::size_t(index)] + " . " + pick_label(contextual_pick);
-            attack_bound = true;
-            break;
-        }
-    if (!attack_bound && sheet.trigger(alternate) == 0)
-        skillbar.mode_hint = skillbar.mode_main_label + " . " + pick_label(contextual_pick);
-    if (skillbar.mode_hint.empty())
-        skillbar.mode_hint = label_of(pad::Action::Interact) + " . " + pick_label(pad_pick(pad, focused().player, true, {}, false));
+    // The button on `skill` in the bank in hand, or `otherwise`.
+    const auto button_for = [&](int skill, std::string otherwise) {
+        for (int index = 0; index < skillpad::kSlots; ++index)
+            if (sheet.slot(alternate, index) == skill) return skillbar.mode_labels[std::size_t(index)];
+        return sheet.trigger(alternate) == skill ? skillbar.mode_main_label : otherwise;
+    };
+    // Up to two prompts, the foe's and the thing Interact takes. Neither when there is nothing to do.
+    if (const std::string attack = button_for(0, {}); !attack.empty() && contextual_pick.kind == PadPick::kMonster)
+        skillbar.mode_hint = attack + " . " + pick_label(contextual_pick);
+    if (const PadPick use = pad_action_pick(); use.kind != PadPick::kNone)
+        skillbar.mode_hint += (skillbar.mode_hint.empty() ? "" : "     ") + button_for(skillpad::kInteract, label_of(pad::Action::Interact)) + " . " + pick_label(use);
 }
 
 /**

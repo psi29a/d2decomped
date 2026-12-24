@@ -40,6 +40,7 @@ namespace d2d::client::skillpad {
 }
 
 inline constexpr int kSlots = 6;          // A B X Y LB RB, each with a second set
+inline constexpr std::size_t kFaceButtons = 4;   // the first of them: A B X Y
 inline constexpr int kEmpty = -1;         // the slot casts nothing
 inline constexpr int kUnset = -2;         // the main skill has never been saved: seed it
 inline constexpr int kInteract = -3;      // the slot talks, uses, or picks up, as the right stick does
@@ -111,8 +112,9 @@ struct Sheet {
     bool operator==(const Sheet&) const = default;
 };
 
-// First activation only: current hands first, then the player's saved hotkeys.
-// Callers filter eligibility and charged entries before passing these IDs.
+// First activation only: Interact on the first face button, the current hands,
+// then the player's saved hotkeys. Callers filter eligibility and charged
+// entries before passing these IDs.
 /**
  * Build a first-use layout from eligible current hand skills and ordered saved hotkeys. Fill only
  * enabled destinations, skip duplicates, and leave unused positions explicitly empty; callers must
@@ -125,6 +127,9 @@ struct Sheet {
     sheet.set_slot(false, 5, enabled[5] ? right : kEmpty);
     std::array<int, 11> destinations{ 0, 1, 2, 3, 4, 6, 7, 8, 9, 10, 11 };
     std::size_t next = 0;
+    while (next < kFaceButtons && !enabled[next]) ++next;
+    if (next < kFaceButtons) sheet.slots[next++] = kInteract;
+    else next = 0;
     for (const int skill : hotkeys) {
         if (skill < 0 || skill == sheet.main || std::ranges::contains(sheet.slots, skill)) continue;
         while (next < destinations.size() && !enabled[std::size_t(destinations[next] % kSlots)]) ++next;

@@ -260,7 +260,7 @@ if seed_ux:
     with open(sheet) as f:
         bindings = f.read()
     assert "initialized 1" in bindings and "main 36\n" in bindings and "s5 54\n" in bindings, bindings
-    assert "s0 39\n" in bindings and "s1 42\n" in bindings and "s2 -1\n" in bindings, bindings
+    assert "s0 -3\n" in bindings and "s1 39\n" in bindings and "s2 42\n" in bindings and "s3 -1\n" in bindings, bindings
     assert state()["statpts"] == "0", "shortcut fixture needs no unspent stat points"
     cmd("click 222 578"); frames(4)
     assert state()["character_panel"] == "0", "invented Character shortcut must not remain"
@@ -275,7 +275,7 @@ if seed_ux:
     screenshot("seed-mainbar-controls.png")
     proc.kill(); proc.wait()
     with open(sheet, "w") as f:
-        f.write(bindings.replace("s0 39\n", "s0 -1\n"))
+        f.write(bindings.replace("s0 -3\n", "s0 -1\n"))
     restart_seed()
     with open(sheet) as f:
         assert "s0 -1\n" in f.read(), "restart reseeded deliberately empty A"
@@ -318,7 +318,7 @@ if portal_ux:
 
 if controller_ux:
     press("back")
-    assert state()["pad_south"] == "-1", "without saved hotkeys, initial face slots stay empty"
+    assert state()["pad_south"] == "-3", "without saved hotkeys, A starts as Interact"
     press("a"); press("back")  # explicitly assign Attack/Use for the held-attack checks
     cmd("key i"); frames(5)
     for expected in (4, 5, 0, 1, 2, 3):

@@ -55,6 +55,13 @@ void Model::reset(std::span<const int> candidate_ids) {
     selected_sector_ = kNoSelection;
 }
 
+void Model::refresh(std::span<const int> candidate_ids) {
+    if (gesture_active_) return;   // the sectors must not move under the stick
+    const auto page = page_;
+    reset(candidate_ids);
+    page_ = std::min(page, page_count() - 1);
+}
+
 int Model::selected_id() const {
     const auto index = page_ * kSectorsPerPage + static_cast<std::size_t>(std::max(selected_sector_, 0));
     return selected_sector_ >= 0 && index < candidate_ids_.size() ? candidate_ids_[index] : kNoSelection;
