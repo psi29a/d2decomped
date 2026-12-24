@@ -39,6 +39,10 @@ council_data	0x0e	u8	cube_done	the Cube round is over (FUN_005bbc00)	tools/emu/c
 council_data	0x3c	u32	flails_wanted	players needing the Flail, counted by LAB_005bb7b0	tools/emu/council_rounds.py:31
 council_data	0x40	u32	cubes_wanted	players needing the Cube, counted by LAB_005bb7b0	tools/emu/council_rounds.py:31
 d3d_config	0x10	u32	mode_flag	[[DAT_007c9148]+0x10]: nonzero uses vtable mode 1, zero uses mode 9	docs/research/re/d3d-driver-open.md:9
+d3d_mesh_texture_entry	0x04	u16	handle	sub-mesh texture handle read as signed 16-bit at entry +4	docs/research/re/d3d-mesh-textures-release.md:9
+d3d_mesh_textures	0x42	u16	main_handle	mesh texture handle read as signed 16-bit at object +0x42	docs/research/re/d3d-mesh-textures-release.md:9
+d3d_mesh_textures	0x50	u32	sub_count	number of sub-mesh texture entries at object +0x50	docs/research/re/d3d-mesh-textures-release.md:9
+d3d_mesh_textures	0x54	ptr	sub_entries	pointer to sub-mesh texture entries at object +0x54	docs/research/re/d3d-mesh-textures-release.md:9
 damage	0x00	u32	dmg_flags	damage record flags (0x1000 bypasses hostile check for self-damage)	docs/research/re/skills.md:461
 damage	0x04	u32	flags	which fields the record carries (1 | 4 as FUN_0057b420's callers set it)	tools/emu/monster_damage.py:165
 damage	0x08	i32	physical	the physical field, in 256ths (what Bone Armor takes from)	docs/research/re/combat.md:274
@@ -124,6 +128,10 @@ gif_lzw_state	0x08	u32	bits	initial code bit width	docs/research/re/gif-lzw-tabl
 gif_lzw_state	0x1c	u32	clear_code	clear code stored by the fixture and used for next_free	docs/research/re/gif-lzw-table-clear.md:9
 gif_lzw_state	0x24	u32	next_free	next free table code, set to clear_code + 2	docs/research/re/gif-lzw-table-clear.md:9
 gif_lzw_state	0x28	ptr	table	table base zeroed by the routine	docs/research/re/gif-lzw-table-clear.md:9
+glide_floor_cache	0x08	u32	count	number of active floor cache slots at cache +8	docs/research/re/glide-floor-cache-free.md:9
+glide_floor_cache	0x1c	ptr	slots	floor cache slot pointer at cache +0x1c	docs/research/re/glide-floor-cache-free.md:9
+glide_texture_cache	0x08	u32	count	number of active texture cache slots at cache +8	docs/research/re/glide-texture-cache-free.md:9
+glide_texture_cache	0x1c	ptr	slots	texture cache slot pointer at cache +0x1c	docs/research/re/glide-texture-cache-free.md:9
 glide_vertex	0x08	u32	argb	packed opaque ARGB vertex colour	docs/research/re/glide-vertex-color-rgb.md:8
 grid	0x00	u32	x	the room's first subtile column, as FUN_0061a010 returns the grid	tools/emu/sk_tele_spot.py:64
 grid	0x04	u32	y	its first subtile row	tools/emu/sk_tele_spot.py:64
@@ -314,6 +322,7 @@ seed	0x00	u32	low	low word of the random seed	docs/research/re/drlg.md:2347
 seed	0x04	u32	high	high word of the random seed	docs/research/re/drlg.md:2347
 sfile_block	0x00	u32	offset	block entry offset in the archive file	docs/research/re/storm-file.md:86
 sfile_block	0x04	u32	size	archive member size returned from block entry +4	docs/research/re/sfile-get-archive-block-size.md:9
+sfile_block	0x18	u32	checksum	expected archive member checksum at block entry +0x18	docs/research/re/sfile-get-archive-checksum.md:9
 sfile_list_link	0x00	ptr	prev	Storm SFile list link: previous link	docs/research/re/storm-file.md:212
 sfile_list_link	0x04	ptr	next	Storm SFile list link: next link	docs/research/re/storm-file.md:212
 sfile_record	0x110	u32	handle	OS file handle, or 0xffffffff for an archive member	docs/research/re/storm-file.md:85
