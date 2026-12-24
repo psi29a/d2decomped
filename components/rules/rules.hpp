@@ -121,6 +121,7 @@ struct ItemBase {
     std::string wclass2;                               // weapons.txt 2handedwclass (+0xc4): its class held in both hands
     int component = 16;                                // component (Items +0x115, FUN_00628660): 5 right hand, 6 left, 7 shield
     int min_misdam = 0, max_misdam = 0;                // weapons.txt minmisdam / maxmisdam: a thrown one's (stats 159 / 160)
+    int light = 0;                                     // lightradius (+0x12f)
     int qnt_warning = 0;                               // qntwarning (Items +0x136, FUN_00629800): the low stack alert's kind
 };
 // Prices (FUN_0062efb0, docs/research/re/store.md): npc.txt by MonStats Id.

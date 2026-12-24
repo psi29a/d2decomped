@@ -526,6 +526,7 @@ struct GameData : ScreenLayouts {
                          // and at its range's end too when AlwaysExplode (+0x18c) (FUN_004d2d70).
                          std::string explosion_name; const MissileInfo* explosion = nullptr; bool always_explode = false;
                          int light = 0;   // Light: its light radius, subtiles
+                         int flicker = 0; // Flicker: how much more it may be, a draw a frame
                          int size = 0;    // Size: its unit collision shape (rules::missile_touches; 0 strikes none)
                          int trans = 0;   // Trans (record +0x18d): 1 additive, 2 multiply (FUN_004720xx: draw modes 3 / 4)
                        };

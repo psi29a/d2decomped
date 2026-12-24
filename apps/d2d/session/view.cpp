@@ -489,6 +489,15 @@ std::pair<int, std::uint32_t> view_seq(const Scene& scene, int cls, const View& 
     return { frame.mode, now_ms - mpf * frame.frame - mpf / 2 };
 }
 
+// The most light any of its pieces gives (FUN_0063ebd0: their items' lightradius): the Fallen's torch, a slinger's potion.
+static int gear_light(const Scene& scene, const Npc& npc) {
+    int most = 0;
+    for (const auto& piece : npc.comp)
+        if (const auto item = piece.empty() || piece == "lit" ? scene.rules.item_base.end() : scene.rules.item_base.find(piece); item != scene.rules.item_base.end())
+            most = std::max(most, item->second.light);
+    return most;
+}
+
 // The frame's light (FUN_00475800, session.hpp), with the environment's
 // intensity the raised roofs take.
 Lighting frame_light(const Scene& scene, const View& view, float cam_x, float cam_y, std::span<const View::Shot> effects , int ambient ,
@@ -596,15 +605,45 @@ Lighting frame_light(const Scene& scene, const View& view, float cam_x, float ca
             const auto& npc = neighbour.level->npcs[i];
             lamp_static(7ull << 56 | std::uint64_t(neighbour.level->id) << 32 | i, npc.x + float(neighbour.dx), npc.y + float(neighbour.dy), std::min(lit(npc, {}), 18) * 8);
         }
-    for (const auto& monster : view.monsters) if (monster.alive()) lamp(4ull << 32 | std::uint32_t(monster.id), monster.unit.x + kHalf, monster.unit.y + kHalf, monster.npc.light, 1);
+    const bool open_den = view.level->id == d2d::rules::level_ids::kDenOfEvil && den_open(view);
+    // FUN_004ae210: every monster unit's, a merc's and a summon's too; type 0 (0x4ae2ea), so the walls shade it.
+    const auto monster_lamp = [&](int id, int type, const Npc& npc, const UnitState& unit, bool unique = false) {
+        const auto& types = scene.monsters.types;
+        const bool evil = type >= 0 && std::size_t(type) < types.size() && types[std::size_t(type)].align != 1 && types[std::size_t(type)].align != 2;
+        lamp(4ull << 32 | std::uint32_t(id), unit.x + kHalf, unit.y + kHalf, d2d::rules::monster_light(std::max(npc.light, gear_light(scene, npc)), unique, open_den && evil), 0);
+    };
+    for (const auto& monster : view.monsters)
+        if (monster.alive()) monster_lamp(monster.id, monster.type, monster.npc, monster.unit, monster.boss != d2d::rules::Boss::none && monster.boss != d2d::rules::Boss::minion);
+    const auto dying = [](std::string_view mode) { return mode == "DT" || mode == "DD"; };
+    if (view.merc && view.merc->npc && !dying(view.merc->mode)) monster_lamp(view.merc->id, view.merc->type, *view.merc->npc, view.merc->unit);
+    for (const auto* pets : { &view.pets, &view.party_pets })
+        for (const auto& pet : *pets) if (!dying(pet.mode)) monster_lamp(pet.id, pet.type, pet.npc, pet.unit);
     for (const auto& portal : view.portals) {                      // its mode's Lit (Lit1 while it opens, then Lit2 ...)
         const auto key = 5ull << 32 | std::uint32_t(portal.which);
         const int lit_now = int(portal_look(scene, portal.which).lit[std::size_t(d2d::game::mode_index(portal_mode(scene, portal, now).first))]) >> 1;
         lamp_static(key, portal.x, portal.y, eased(key, lit_now, lit_now), portal.born);
     }
     const auto shot_light = [](const View::Shot& missile) { return missile.light >= 0 ? missile.light : missile.info->light; };
-    for (const auto& missile : view.missiles) if (missile.info) stamp(missile.x, missile.y, shot_light(missile));
-    for (const auto& missile : effects) if (missile.info) stamp(missile.x, missile.y, shot_light(missile));
+    struct Flicker { int radius8 = 0, heading = 0; std::uint32_t ticked = 0, seen = 0; d2d::rules::Rng seed; };
+    static std::unordered_map<std::uint64_t, Flicker> flickers;   // by missile
+    const auto shine = [&](const View::Shot& missile) {
+        if (!missile.info) return;
+        const int light = shot_light(missile);
+        if (light <= 0 || missile.info->flicker <= 0) { stamp(missile.x, missile.y, light); return; }
+        const std::uint64_t key = std::uint64_t(missile.host_born) << 32 ^ std::uint64_t(std::uint32_t(missile.info->id)) << 20 ^ std::uint64_t(std::uint32_t(missile.dir)) << 8
+                                ^ (missile.motion.none() && missile.info->vel == 0 ? std::uint64_t(std::uint32_t(missile.x * 5)) << 14 ^ std::uint32_t(missile.y * 5) : 0u);
+        const auto [found, fresh] = flickers.try_emplace(key, Flicker{ std::min(light, 18) * 8, std::min(light, 18), now, now, d2d::rules::Rng{ std::uint32_t(key >> 32) ^ std::uint32_t(key) } });
+        auto& flame = found->second;
+        for (; now - flame.ticked >= 40; flame.ticked += 40) {
+            flame.heading = d2d::rules::flicker_to(flame.radius8 / 8, flame.heading, light, missile.info->flicker, flame.seed);
+            flame.radius8 += std::clamp(flame.heading * 8 - flame.radius8, -8, 8);
+        }
+        flame.seen = now;
+        typed8(missile.x, missile.y, flame.radius8, 1);
+    };
+    for (const auto& missile : view.missiles) shine(missile);
+    for (const auto& missile : effects) shine(missile);
+    std::erase_if(flickers, [&](const auto& entry) { return now - entry.second.seen > 2000; });
     // States' overlays light their unit (Overlay.txt: InitRadius growing to
     // Radius, FUN_00474160 / FUN_00474290); a plain light, its colour
     // dropped like every light's here.
