@@ -442,6 +442,8 @@ struct ClientSession {
         bool walking = false;                     // last frame's stick walk, to send a fresh walk once
         float face_x = 0.707f, face_y = 0.707f;   // the facing the pad last pointed (world, south at first)
         int target = -1;                          // the monster the held button stays on
+        std::uint32_t target_ms = 0;              // when a skill button was last down: `target` is let go a while after
+        int mark_skill = -1;                      // the skill last aimed at a foe, -1 none yet: whose target is lit
         skillpad::HoldSet slot_hold;              // the set a held skill button started on
         skillpad::TriggerHold trigger_hold;       // the set RT started on
         int aura_return = 0;                      // the non-aura right skill to restore when an aura toggles off
@@ -468,7 +470,7 @@ struct ClientSession {
     // The pad's reach for `skill`: a ranged one's (it fires a missile, srvmissile, or its Skills.txt
     // range is "range") locks on across the screen, the nearest any way round unless the stick
     // (`steering`) points it; a swing's is in reach in the facing.
-    [[nodiscard]] pad::Aim pad_aim(int skill, bool steering) const;
+    [[nodiscard]] pad::Aim pad_aim(int skill, bool steering, std::string_view name) const;
     bool pad_playing = false;                     // the pad was the last input: the bottom bar shows the bound skills (main sets it)
     bool pad_a_edge = false, pad_a_down = false, pad_a_up = false;   // Primary outside the field (main sets them)
     bool pad_south_down = false, pad_south_edge = false;             // the south button, outside the field
@@ -479,6 +481,9 @@ struct ClientSession {
     pad::Family pad_family = pad::Family::Xbox;   // the screen's pad's button labels (main sets it)
     void draw_hold_cue(std::vector<std::uint8_t>& framebuffer) const;
     [[nodiscard]] PadPick pad_action_pick();
+    [[nodiscard]] PadPick pad_attack_pick();       // the foe the pad's skill would hit now: lit, and named at the top
+    [[nodiscard]] bool pad_steering(const PadPlayer& player_pad) const { return player_pad.move.aim || player_pad.move.active; }
+    [[nodiscard]] bool pad_shoots(std::string_view name) const;   // a bow or crossbow in that hero's hands
     [[nodiscard]] int pad_hover_npc(const PadPick& pick) const;
     // Local co-op's other players at this screen (seats 1..3,
     // docs/design/local-coop.md): their World player (id 0 while their

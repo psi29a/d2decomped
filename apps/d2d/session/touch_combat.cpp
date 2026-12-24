@@ -151,7 +151,11 @@ touch::Target ClientSession::resolve_skill(PadPlayer& player_pad, int skill, flo
     }
     if (!teleport) {
         const auto foes = touch_skill_foes(view, *scene, level);
-        const auto aim = touch_skill_aim(*info, world.fight, manual || player_pad.move.aim || player_pad.move.active);
+        auto aim = touch_skill_aim(*info, world.fight, manual || pad_steering(player_pad));
+        if (owner && pad_steering(player_pad)) {     // a pad's stick (touch passes no owner): away from the target lets it go
+            aim.steering = true;
+            aim.angle_weight = pad::kSteerAngleWeight;
+        }
         if (const int picked = pad::pick_target(unit.x, unit.y, offset.x, offset.y, foes, sticky >= 0 ? sticky : player_pad.target, aim); picked >= 0) {
             const auto& foe = foes[std::size_t(picked)];
             target.x = foe.x; target.y = foe.y; target.unit = foe.id;

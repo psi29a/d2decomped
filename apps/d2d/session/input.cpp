@@ -43,6 +43,7 @@
 #include <gamedata.hpp>
 #include <inventory.hpp>
 #include <item_gen.hpp>
+#include <item_price.hpp>
 #include <item_text.hpp>
 #include <level.hpp>
 #include <level_ids.hpp>
@@ -467,12 +468,32 @@ auto ClientSession::mini_right() const -> bool {
 // What the pad's A would act on now: a monster in reach in the facing (the
 // held target first), else, with `uses` (a fresh press), the ground item,
 // then the NPC, object, town portal or corpse in reach there.
-auto ClientSession::pad_aim(int skill, bool steering) const -> pad::Aim {
+auto ClientSession::pad_aim(int skill, bool steering, std::string_view name) const -> pad::Aim {
         const auto* info = scene ? scene->skills.get(skill) : nullptr;
         // Skills.txt's range is none / h2h / range / both; spells (Fire Ball: none) fire a missile.
-        const bool ranged = info && (!info->srvmissile.empty() || info->range == "range");
-        if (!ranged) return {};
-        return { 12.f, 14.f, steering ? pad::Aim{}.cone_cos : -2.f };   // the stick left alone: any way round
+        const bool ranged = info && (!info->srvmissile.empty() || info->range == "range" || (skill == 0 && pad_shoots(name)));
+        pad::Aim aim;
+        aim.steering = steering;
+        aim.angle_weight = steering ? pad::kSteerAngleWeight : 0.f;
+        if (!ranged) return aim;
+        aim.reach = 12.f;
+        aim.sticky_reach = 14.f;
+        if (!steering) aim.cone_cos = -2.f;                              // the stick left alone: any way round
+        return aim;
+    }
+
+auto ClientSession::pad_shoots(std::string_view name) const -> bool {
+        const Character* who = name == character.name ? &character : nullptr;
+        for (const auto& other : world.players)
+            if (!who && other && other->character.name == name) who = &other->character;
+        if (!scene || !who) return false;
+        return std::ranges::any_of(who->items, [&](const d2d::d2s::Item& item) {
+            if (item.location != d2d::d2s::item_location::kEquipped
+                || (item.slot != d2d::d2s::body_location::kRightArm && item.slot != d2d::d2s::body_location::kLeftArm)) return false;
+            const auto base = scene->rules.item_info.find(item.code);
+            return base != scene->rules.item_info.end()
+                && (d2d::rules::type_is(scene->rules, base->second.type, "bow") || d2d::rules::type_is(scene->rules, base->second.type, "xbow"));
+        });
     }
 
 auto ClientSession::pad_pick(const PadPlayer& player_pad, const UnitState& unit, bool uses, const pad::Aim& aim, bool monsters) const -> PadPick {

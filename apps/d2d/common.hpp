@@ -99,6 +99,7 @@ struct Drawn {
     std::vector<DrawnCell> cells;
     WarpGlow warp_glow;                         // set by the session before the frame's draw
     std::optional<CursorPick> cursor;           // the unit the cursor had last frame (none: nothing, or the warp)
+    std::vector<CursorPick> pad_marks;          // a pad's: the foe its skill hits, what Interact takes. Set before the frame's draw
 };
 inline Drawn g_drawn;
 

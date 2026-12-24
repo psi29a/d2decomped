@@ -193,7 +193,7 @@ auto ClientSession::present_skill_pad() -> void {
                           + std::string(pad::label(pad_family, pad::Button::East)) + ": back";
     skillbar.legend_on = pad_playing && (pad_field() || skillbar.picking == 3);
     if (!scene || !pad_field()) return;
-    contextual_pick = pad_pick(pad, focused().player, true);
+    contextual_pick = pad_pick(pad, focused().player, true, pad_aim(0, pad_steering(pad), focused().character.name));
     bool attack_bound = false;
     for (int index = 0; index < skillpad::kSlots; ++index)
         if (sheet.slot(alternate, index) == 0) {
@@ -400,6 +400,10 @@ auto ClientSession::apply_skill_pad(PadPlayer& player_pad, const UnitState& unit
             teleport.clear();
         }
     }
+    // The held target outlives a tap, not a walk elsewhere.
+    constexpr std::uint32_t kTargetKeptMs = 1500;
+    if (actions.main_skill_down || std::ranges::contains(actions.slot_down, true)) player_pad.target_ms = now_ms;
+    else if (now_ms - player_pad.target_ms > kTargetKeptMs) player_pad.target = -1;
     if (actions.swap_tap && expansion) out(cmd::SwapWeapons{});
     const auto interact = [&]() {
         const PadPick pick = pad_pick(player_pad, unit, true, {}, false);
@@ -428,14 +432,17 @@ auto ClientSession::apply_skill_pad(PadPlayer& player_pad, const UnitState& unit
         if (!press && level && d2d::rules::level_ids::is_town(level->id)) return;
         if (skill != 0) {
             const auto target = resolve_skill(player_pad, skill, 0, 0, false, &unit, name);
+            if (target.unit >= 0) player_pad.mark_skill = skill;
+            if (target.unit >= 0 && !info->target_corpse) player_pad.target = target.unit;
             if (target.valid) out(skillpad::direct_cast(skill, target.x, target.y, target.unit, target.left));
             return;
         }
+        player_pad.mark_skill = 0;
         const bool swing = skillpad::swings({ info->leftskill, !info->srvmissile.empty(), info->range });
         // Attack is also Use, as the left mouse button (FUN_004625b0).
         // A fresh press may interact; its held frames must leave that use queued.
         const PadPick pick = skill == 0 && press && &player_pad == &pad ? contextual_pick
-            : pad_pick(player_pad, unit, skill == 0 && press, pad_aim(skill, move.aim || move.active));
+            : pad_pick(player_pad, unit, skill == 0 && press, pad_aim(skill, pad_steering(player_pad), name));
         if (pick.kind == PadPick::kMonster) {
             player_pad.target = pick.id;
             out(skillpad::direct_cast(skill, pick.x, pick.y, pick.id, swing));

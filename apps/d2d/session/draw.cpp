@@ -523,6 +523,14 @@ auto ClientSession::draw_view(std::vector<std::uint8_t>& framebuffer, std::vecto
         const auto* taken = warp_label.warp >= 0 && warp_taken_level == view.level && warp_label.warp == warp_taken ? &view.level->warps[std::size_t(warp_label.warp)] : nullptr;
         warp_label.kept = taken != nullptr;
         g_drawn.warp_glow = taken && taken->lit ? WarpGlow{ view.level, taken->room, taken->lvl_warp } : WarpGlow{};
+        g_drawn.pad_marks.clear();
+        const PadPick pad_foe = pad_target ? pad_attack_pick() : PadPick{};
+        if (pad_target) {
+            if (pad_foe.kind == PadPick::kMonster) g_drawn.pad_marks.push_back(cursor_pick(-10, std::uint32_t(pad_foe.id)));
+            const PadPick use = pad_action_pick();
+            if (use.kind == PadPick::kItem) g_drawn.pad_marks.push_back(cursor_pick(-1000, std::uint32_t(use.id)));
+            else if (use.kind == PadPick::kThing) g_drawn.pad_marks.push_back(cursor_pick(use.id, 0));
+        }
         HeldMark mark;
         if (held && !gold_box) {
             const int save_cls = std::max(character.character_class, 0);
@@ -587,7 +595,7 @@ auto ClientSession::draw_view(std::vector<std::uint8_t>& framebuffer, std::vecto
                     blit_at_anchor(framebuffer, art->second.frame(0, frame), pal, fb_width(framebuffer) / 2 - 1 - width / 2 + int(frame) * 0x100, ui_height() / 2 - 0x8c);
             }
         }
-        if (pad_target) hovered_npc = pad_hover_npc(pad_action_pick());
+        if (pad_target) hovered_npc = pad_hover_npc(pad_foe.kind == PadPick::kMonster ? pad_foe : pad_action_pick());
         // FUN_00466de0 on the unit the cursor took: a door (IsDoor) not in mode 4 sends C->S 0x3d
         // at most each 500 ms (rules::door_hover_sends); the host switches it between ON and S3.
         if (hovered_npc >= 0 && std::size_t(hovered_npc) < level->npcs.size() && std::size_t(hovered_npc) < view.npc_states.size()
@@ -814,6 +822,20 @@ auto ClientSession::draw_chat(std::vector<std::uint8_t>& framebuffer, bool left_
 auto ClientSession::pad_action_pick() -> PadPick {
         const UnitState& unit = focused().player;
         return pad_pick(pad, unit, true, {}, false);
+    }
+
+auto ClientSession::pad_attack_pick() -> PadPick {
+        const UnitState& unit = focused().player;
+        int skill = pad.mark_skill;
+        if (skill < 0) {                                          // nothing cast yet: the trigger's
+            const auto sheet = skill_sheets.find(sheet_key(focused().character.name));
+            skill = sheet == skill_sheets.end() ? 0 : std::max(sheet->second.trigger(false), 0);
+        }
+        if (skill == 0 || !skill_known(focused().character.name, skill))
+            return pad_pick(pad, unit, false, pad_aim(0, pad_steering(pad), focused().character.name));
+        const auto target = resolve_skill(pad, skill, 0, 0, false, &unit, focused().character.name);
+        if (target.unit < 0) return {};
+        return { PadPick::kMonster, target.unit, target.x, target.y };
     }
 
 auto ClientSession::pad_hover_npc(const PadPick& pick) const -> int {

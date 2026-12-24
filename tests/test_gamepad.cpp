@@ -191,6 +191,19 @@ int main() try {
         assert(pick_target(0, 0, 1, 0, things, 4) == 3);        // sticky 4 (2 tiles off the cone) stays in sticky reach
         assert(pick_target(0, 0, 1, 0, things, 3) == 0);        // sticky 3 is out of sticky reach: back to the nearest
         assert(pick_target(0, 0, 1, 0, {}, -1) == -1);
+        // A stick pointed away from the held target lets it go; the stick at rest keeps it.
+        Aim steer;
+        steer.steering = true;
+        steer.angle_weight = kSteerAngleWeight;
+        assert(pick_target(0, 0, 1, 0, things, 2, steer) == 0);      // held 2 is behind
+        assert(pick_target(0, 0, 1, 0, things, 4, steer) == 0);      // held 4 is square to it
+        assert(pick_target(0, 0, 1, 0, things, 2) == 1);
+        const std::vector<Candidate> pair{ { 1, 1.f, 1.2f }, { 2, 2.f, 0.f } };
+        assert(pick_target(0, 0, 1, 0, pair, -1) == 0);              // the nearer, angle not counted
+        assert(pick_target(0, 0, 1, 0, pair, -1, steer) == 1);       // the one the stick points at
+        const std::vector<Candidate> close{ { 1, 2.f, 0.3f }, { 2, 1.9f, -0.3f } };
+        assert(pick_target(0, 0, 1, 0, close, 1, steer) == 0);       // side by side: the held one stays
+        assert(pick_target(0, 0, 1, 0, close, -1, steer) == 1);
     }
     // A panel: the d-pad hops the cursor instead of using the belt; the shoulders step the panels.
     {

@@ -290,20 +290,29 @@ struct Aim {
     float reach = 2.5f;               // tiles from the hero
     float sticky_reach = 4.f;         // a held target is let go beyond this
     float cone_cos = 0.35f;           // cos of the half angle (~70 degrees) either side of the facing
+    // The pad's fields. With a stick pointed (`steering`) a held target is let go past `sticky_cos` of it,
+    // and one closer to the stick's line can take over; `angle_weight` counts that angle as extra distance.
+    bool  steering = false;
+    float sticky_cos = 0.25f;         // a little wider than cone_cos, so the edge doesn't flicker
+    float angle_weight = 0.f;         // how many times its distance a target square to the line adds
 };
+inline constexpr float kSteerAngleWeight = 3.f;   // 20 degrees off: about a fifth further away
+inline constexpr float kStickyPull = 0.7f;        // steering, the held target's distance counts as this much of itself
 // Index into `candidates` or -1. `face` is a world direction (need not be unit; zero = any way).
 [[nodiscard]] inline int pick_target(float from_x, float from_y, float face_x, float face_y, std::span<const Candidate> candidates,
                                      int sticky, const Aim& aim = {}) {
     const float face_length = std::hypot(face_x, face_y);
     int best = -1;
-    float best_distance = 0;
+    float best_score = 0;
     for (std::size_t i = 0; i < candidates.size(); ++i) {
         const float dx = candidates[i].x - from_x, dy = candidates[i].y - from_y;
         const float distance = std::hypot(dx, dy);
-        if (candidates[i].id == sticky && distance <= aim.sticky_reach) return int(i);
-        if (distance > aim.reach) continue;
-        if (face_length > 0 && distance > 0.3f && (dx * face_x + dy * face_y) / (distance * face_length) < aim.cone_cos) continue;
-        if (best < 0 || distance < best_distance) { best = int(i); best_distance = distance; }
+        const float along = face_length > 0 && distance > 0.3f ? (dx * face_x + dy * face_y) / (distance * face_length) : 1.f;
+        const bool kept = candidates[i].id == sticky && distance <= aim.sticky_reach;
+        if (kept && !aim.steering) return int(i);
+        if (kept ? along < aim.sticky_cos : distance > aim.reach || along < aim.cone_cos) continue;
+        const float score = distance * (1.f + aim.angle_weight * (1.f - along)) * (kept ? kStickyPull : 1.f);
+        if (best < 0 || score < best_score) { best = int(i); best_score = score; }
     }
     return best;
 }

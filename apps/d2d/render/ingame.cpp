@@ -288,6 +288,8 @@ void render_ingame(std::vector<std::uint8_t>& framebuffer,
         units.insert(units.end(), extra_units.begin(), extra_units.end());
         if (g_drawn.cursor)                               // last frame's: brighter (render_world)
             for (auto& unit : units) if (unit.name && cursor_pick(unit.npc, unit.id) == *g_drawn.cursor && !unit.dim) unit.highlight = true;
+        for (auto& unit : units)                           // a pad has no cursor: its targets light the same way
+            if (unit.name && std::ranges::contains(g_drawn.pad_marks, cursor_pick(unit.npc, unit.id)) && !unit.dim) unit.highlight = true;
         std::vector<std::pair<const Unit*, std::array<int, 4>>> hits;
         std::vector<std::pair<const Unit*, std::array<int, 2>>> items;   // each drawn ground item and where it stands on screen
         render_world(world, scene, level, cam_x, cam_y, elapsed_ms, units, world_mouse_x, mouse_y, &hits, light, rain, show_items ? &items : nullptr);
