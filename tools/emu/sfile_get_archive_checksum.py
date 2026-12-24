@@ -95,6 +95,8 @@ def main():
     machine = emu.Emu(args.exe)
     file_obj = machine.alloc(0x140)
     blk_obj = machine.alloc(0x40)
+    file_view = machine.view("sfile_record", file_obj)
+    blk_view = machine.view("sfile_block", blk_obj)
     machine.w32(IAT_ENTER_CS, STUB_ENTER_CS)
     machine.w32(IAT_LEAVE_CS, STUB_LEAVE_CS)
     state = {"events": [], "resolved_ok": False}
@@ -124,10 +126,10 @@ def main():
     for handle, resolved_ok, mode_110, chk_18, alt_14 in cases:
         state["events"].clear()
         state["resolved_ok"] = resolved_ok
-        machine.w32(file_obj + 0x110, mode_110)
-        machine.w32(file_obj + 0x118, blk_obj)
-        machine.w32(blk_obj + 0x14, alt_14)
-        machine.w32(blk_obj + 0x18, chk_18)
+        file_view.handle = mode_110
+        file_view.block = blk_obj
+        machine.w32(blk_obj + 0x14, alt_14)  # wrong-offset canary
+        blk_view.checksum = chk_18
         ret = machine.call(FUNC, handle, limit=CALL_LIMIT) & 0xFFFFFFFF
         actuals.append((ret, tuple(state["events"])))
 
