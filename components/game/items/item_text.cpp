@@ -481,6 +481,14 @@ std::string name_text(const GameData& game_data, const d2d::d2s::Item& item, int
             break;
         }
         case 2:
+            if (item.code == "ear") {                          // 0x48c28b: whose, the class (by file index), the level, a hardcore one's (flag 0x8000)
+                static constexpr std::array<std::uint16_t, 7> kClass{ 0xfab, 0xfaa, 0xfa9, 0xfa8, 0xfa7, 0x2771, 0x2772 };
+                parts = { d2d::tbl::owner_label(item.owner, plain_base, game_data.language),
+                          string_id(game_data, kClass[std::size_t(std::clamp(item.ear_class, 0, int(kClass.size()) - 1))]),
+                          string_id(game_data, 0x102d) + string_id(game_data, 0xf9b) + std::to_string(item.ear_level) };
+                if ((item.flags & 0x8000u) != 0) parts.push_back(string_id(game_data, 0x1406));
+                break;
+            }
             // Flag 0x800 with an item inserted (FUN_0063cd60, the inventory's
             // count), not a scroll, book, ear or body part:
             // GemmedNormalName (0x6b3) of "Gemmed" (0x6c0) and the base (0x48c4be).
@@ -518,7 +526,11 @@ std::string name_text(const GameData& game_data, const d2d::d2s::Item& item, int
         }
         default: parts = { plain_base }; break;
     }
-    if (item.personalized && !item.owner.empty()) parts.front() = d2d::tbl::owner_label(item.owner, parts.front(), game_data.language);   // FUN_00484c90, FUN_00484d30
+    // Its owner's name goes on a set, unique, rare or crafted item's name line (FUN_00484d30), else on the whole text, so on
+    // a runeword's base in the languages that put it first (FUN_00484c90, which leaves an unidentified one of those bare).
+    const bool owned = item.personalized && !item.owner.empty() && item.code != "ear";
+    const bool own_name = item.identified && !item.runeword && item.quality >= 5 && item.quality <= 8;
+    if (owned && own_name) parts.front() = d2d::tbl::owner_label(item.owner, parts.front(), game_data.language);
     // Bottom-up: the last part first. A part with "\n" in it (the Scroll of
     // Resistance's "Right Click to Cast\nScroll of Resistance") is already so.
     std::string text;
@@ -526,6 +538,7 @@ std::string name_text(const GameData& game_data, const d2d::d2s::Item& item, int
         if (part != parts.rbegin()) text += '\n';
         text += *part;
     }
+    if (owned && !own_name && (item.quality < 5 || item.quality > 9)) text = d2d::tbl::owner_label(item.owner, text, game_data.language);
     if (const int quest = quest_colour(game_data, item, difficulty); quest >= 0) text = d2d::tbl::colour_code(quest) + text;
     return text;
 }
@@ -584,6 +597,15 @@ std::vector<TextLine> item_lines(const GameData& game_data, const d2d::d2s::Item
     const bool unid = !item.identified && item.quality >= 4 && !item.runeword;
     if (info == game_data.rules.item_info.end()) return join_segments(out);
 
+    if (d2d::rules::type_is(game_data.rules, info->second.type, "book")) {   // FUN_0048cff0: a tome's own text, all of it white
+        out.front().colour = kTextWhite;
+        if (!place.store_open && !place.storage_open)
+            for (const int hint : { 0x89e, 0x89b }) out.push_back({ string_id(game_data, std::uint16_t(hint)), kTextWhite });
+        const auto book = game_data.rules.item_base.find(item.code);
+        if (item.quantity > 0 || (book != game_data.rules.item_base.end() && book->second.max_stack > 0))      // FUN_00486100
+            out.push_back({ string_id(game_data, 3462) + " " + std::to_string(std::max(item.quantity, 0)), kTextWhite });
+        return join_segments(out);
+    }
     // The item's stat list: its own and its sockets' (game.exe links them).
     auto props = item.props;
     for (const auto& socketed : item.socketed_items) {

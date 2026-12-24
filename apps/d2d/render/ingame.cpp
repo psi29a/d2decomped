@@ -609,7 +609,7 @@ void render_ingame(std::vector<std::uint8_t>& framebuffer,
                 }
                 draw_inventory(framebuffer, scene, layout, *inventory,
                                grid_mouse_x, grid_mouse_y, hover_wearer, &sell_price, hud.weapon_set_two, hud.header, hud.uninterruptable, hud.item_tip, hud.use_marks,
-                               store && store->mode == 3);
+                               store && store->mode == 3, stash != nullptr);
                 draw_held_mark(framebuffer, scene, hud.held_mark, d2d::d2s::item_panel::kInventory);
                 if (hud_stats) draw_gold(framebuffer, scene, *hud_stats, false);
             }
@@ -633,7 +633,7 @@ void render_ingame(std::vector<std::uint8_t>& framebuffer,
         else                                 { draw_store_panel(); draw_inventory_panel(); }
         if (stash) {
             const int expansion_index = stash_expansion ? 1 : 0;
-            const d2d::game::HoverPlace storage_place{ hud.header ? hud.header->active_difficulty() : 0 };
+            const d2d::game::HoverPlace storage_place{ .difficulty = hud.header ? hud.header->active_difficulty() : 0, .storage_open = true };
             if (cube_open) {
                 draw_storage(framebuffer, scene, *stash, scene.cube_panel, scene.layouts().cube_layout, d2d::d2s::item_panel::kCube, grid_mouse_x, grid_mouse_y,
                              hover_wearer, cube_open == 2, hud.item_tip, storage_place, &hud);

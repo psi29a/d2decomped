@@ -58,7 +58,8 @@ void draw_inventory(std::vector<std::uint8_t>& framebuffer, const Scene& scene, 
                     bool player_state_36 = false,                // the player in state 0x36 (View::uninterruptable): every grid item red
                     KeptHover* tip = nullptr,                    // set: the hover text goes here (draw_kept_hover); null: drawn at once
                     const std::vector<d2d::rules::UseMark>* use_marks = nullptr,    // items with the client's use mark: red (use_marks.hpp)
-                    bool repairing = false);                     // a store's repair button on: an empty hand's box picks its two-hander (arm_box_item)
+                    bool repairing = false,                      // a store's repair button on: an empty hand's box picks its two-hander (arm_box_item)
+                    bool storage_open = false);                  // the stash or the Cube is up too (HoverPlace)
 
 // The grid's items sit on a colour (FUN_00483ff0 -> FUN_004839d0): each cell
 // filled at 25 % over what's there (draw mode 0). Red (kind 0) when the wearer

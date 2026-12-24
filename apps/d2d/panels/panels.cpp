@@ -120,7 +120,7 @@ void draw_held_mark(std::vector<std::uint8_t>& framebuffer, const Scene& scene, 
 void draw_inventory(std::vector<std::uint8_t>& framebuffer, const Scene& scene, const Scene::InvLayout& layout,
                     const std::vector<d2d::d2s::Item>& items, int mouse_x , int mouse_y , const d2d::rules::Wearer* wearer ,
                     const std::function<std::string(const d2d::d2s::Item&)>* price, bool weapon_set_two, const d2d::d2s::Header* header,
-                    bool player_state_36, KeptHover* tip, const std::vector<d2d::rules::UseMark>* use_marks, bool repairing) {
+                    bool player_state_36, KeptHover* tip, const std::vector<d2d::rules::UseMark>* use_marks, bool repairing, bool storage_open) {
     const auto& pal = scene.act_pal.entries().empty() ? scene.pal : scene.act_pal;
     // invchar6.dc6 holds two 2x2 panels (256+64 wide, 256+176 tall);
     // frames 4..7 are the inventory, 0..3 the character-stats page.
@@ -232,7 +232,7 @@ void draw_inventory(std::vector<std::uint8_t>& framebuffer, const Scene& scene, 
     }
     if (hover) {
         // An NPC's store open (its sell price set), and the game's difficulty: where the hover is read.
-        const d2d::game::HoverPlace place{ header ? header->active_difficulty() : 0, price && *price, false };
+        const d2d::game::HoverPlace place{ header ? header->active_difficulty() : 0, price && *price, false, storage_open };
         auto lines = item_lines(scene, *hover, wearer ? wearer->lvl : 1, wearer, &items, place);
         if (price && *price) add_price_line(lines, (*price)(*hover));
         hover_text_or_keep(tip, framebuffer, scene, std::move(lines), hover_box[0], hover_box[0] + hover_box[2],
@@ -774,7 +774,7 @@ void draw_trade(std::vector<std::uint8_t>& framebuffer, const Scene& scene, int 
         return;
     }
     // The trade panel is open (0x7bcbf0 0xb): no "Right Click to Open" under the Horadric Cube.
-    const d2d::game::HoverPlace trading{ difficulty, true, false };
+    const d2d::game::HoverPlace trading{ difficulty, true, false, true };
     draw_storage(framebuffer, scene, theirs, scene.trade_panel, scene.layouts().trade_layout[0], 100, mouse_x, mouse_y, wearer, false, nullptr, trading);
     draw_storage(framebuffer, scene, ours, d2d::dc6::Sprite{}, scene.layouts().trade_layout[1], 101, mouse_x, mouse_y, wearer, false, nullptr, trading);
     // The buttons (the trade draw after the panel, 0x48fb20): buysellbtn

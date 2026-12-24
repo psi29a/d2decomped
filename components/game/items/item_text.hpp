@@ -167,6 +167,7 @@ struct HoverPlace {
     int difficulty = 0;        // the game's (a quest item from an easier one is red)
     bool store_open = false;   // an NPC's store or trade panel is open
     bool on_shelf = false;     // the item is the NPC's, not the player's
+    bool storage_open = false; // the stash, the Cube or a trade is up (panel mode 0x7bcbf0 not 0)
 };
 std::vector<TextLine> item_lines(const GameData& game_data, const d2d::d2s::Item& item, int clvl,
                                         const d2d::rules::Wearer* wearer = nullptr, const std::vector<d2d::d2s::Item>* owner_items = nullptr,
