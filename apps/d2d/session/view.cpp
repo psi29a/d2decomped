@@ -475,7 +475,7 @@ void view_overlays(std::vector<std::uint8_t>& framebuffer, const Scene& scene, c
 
 std::pair<int, std::uint32_t> view_seq(const Scene& scene, int cls, const View& view, std::uint32_t now_ms) {
     const auto frame_index = std::size_t((now_ms - view.player.mode_ms) / std::max<std::uint32_t>(view.seq_frame_ms, 1));
-    const auto& frame = view.seq[view.seq_loop ? frame_index % view.seq.size() : std::min(frame_index, view.seq.size() - 1)];
+    const auto& frame = view.seq[d2d::rules::seq_row(frame_index, view.seq.size(), view.seq_loop)];
     const auto mpf = scene.composite(cls, frame.mode, view.gfx).ms_per_frame();
     return { frame.mode, now_ms - mpf * frame.frame - mpf / 2 };
 }

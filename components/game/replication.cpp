@@ -52,7 +52,7 @@ std::vector<std::uint8_t> encode_view(const GameData& game_data, const View& vie
         wire::Out chunk;
         wire::unit(chunk, view.player);
         chunk.f32(view.path_target_x).f32(view.path_target_y);
-        chunk.u8(view.running).u8(view.dead).u8(view.poisoned).u8(view.chilled).u8(view.stamina_blue).u8(view.stamina_shrine).i32(view.life_preview).i32(view.mana_preview).i32(view.curse).u8(view.stunned).i32(view.pmode).f32(view.prate).i32(view.walk_percent).i32(view.stance_rate).i32(view.armor_pool).i32(view.armor_max).u8(view.hostile_to_us).u32(view.seq_frame_ms).u8(view.seq_loop).u8(view.uninterruptable);
+        chunk.u8(view.running).u8(view.dead).u8(view.poisoned).u8(view.chilled).u8(view.stamina_blue).u8(view.stamina_shrine).i32(view.life_preview).i32(view.mana_preview).i32(view.curse).u8(view.stunned).i32(view.pmode).f32(view.prate).i32(view.walk_percent).i32(view.stance_rate).i32(view.armor_pool).i32(view.armor_max).u8(view.hostile_to_us).u32(view.seq_frame_ms).u8(std::uint8_t(view.seq_loop)).u8(view.uninterruptable);
         wire::one_shots(chunk, view.one_shots);   // its one-shot overlays (its casts': FUN_004c6140)
         chunk.u32(view.pmode_until).u8(view.knocked).i32(view.fhr);   // its get-hit's drawn frame (session/draw.cpp, FUN_00463390)
         chunk.u16(int(view.seq.size()));

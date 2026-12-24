@@ -978,7 +978,7 @@ auto Fight::move_start(const d2d::rules::Skill& skill) -> MoveStart {
 
 auto Fight::start_move(const d2d::rules::Skill& skill, std::uint32_t now_ms) -> void {
         actor->smove = {};
-        actor->seq_loop = false;
+        actor->seq_loop = 0;
         actor->whirl_next = 0;
         actor->charge_next_do = 0;
         actor->whirl_begun = actor->whirl_left = false;          // FUN_005d8f50: flags 1, +0x24 0
@@ -987,7 +987,8 @@ auto Fight::start_move(const d2d::rules::Skill& skill, std::uint32_t now_ms) -> 
             auto route = whirl_route();
             const auto end = route.empty() ? std::pair{ float(actor->player.x), float(actor->player.y) } : route.back();
             actor->smove = { end.first, end.second, cells_per_sec(float(game_data->walk_velocity[cls])), true, false, std::move(route) };
-            actor->seq_loop = true;
+            actor->seq_loop = d2d::rules::kWhirlLoop;
+            if (!actor->smove.route.empty()) hold_landing({ int(std::floor(end.first * 5)), int(std::floor(end.second * 5)) });   // FUN_005d8f50, its path's last subtile
             actor->pmode_until = ~0u;
             actor->whirl_next = now_ms;
         } else if (skill.srvdofunc == ServerDoFunction::kCharge) {
@@ -1006,7 +1007,7 @@ auto Fight::start_move(const d2d::rules::Skill& skill, std::uint32_t now_ms) -> 
             const UnitState* target = actor->attack_mon >= 0 ? &monsters[std::size_t(actor->attack_mon)].unit : hero_target ? &hero_target->player : nullptr;
             auto route = player_walk(*level, actor->player.x, actor->player.y, actor->move_x, actor->move_y, target != nullptr, around, &actor->player, target);
             actor->smove = { actor->move_x, actor->move_y, cells_per_sec(float(velocity) / 256.f), true, false, std::move(route) };
-            actor->seq_loop = true;                                 // the run starts over until it reaches (FUN_005cf900)
+            actor->seq_loop = d2d::rules::kWholeLoop;               // the run starts over until it reaches (FUN_005cf900)
             actor->pmode_until = ~0u;
             actor->charge_next_do = now_ms + 40;                    // the node's flag 1; row 0's event a frame on
         }
@@ -1014,7 +1015,7 @@ auto Fight::start_move(const d2d::rules::Skill& skill, std::uint32_t now_ms) -> 
 
 auto Fight::seq_at(std::uint32_t now_ms) const -> std::size_t {
         const auto frame_index = std::size_t((now_ms - actor->player.mode_ms) / actor->seq_frame_ms);
-        return actor->seq_loop ? frame_index % actor->seq.size() : std::min(frame_index, actor->seq.size() - 1);
+        return d2d::rules::seq_row(frame_index, actor->seq.size(), actor->seq_loop);
     }
 
 auto Fight::seq_events(std::uint32_t now_ms, int event) const -> int {
@@ -2599,7 +2600,7 @@ auto Fight::player_modes(bool held, std::uint32_t now_ms, float elapsed) -> bool
                 if (!actor->leap) actor->landing_held = false;
                 actor->charge_next_do = 0;
                 actor->direct_swing = false;
-                actor->seq_loop = false;
+                actor->seq_loop = 0;
                 actor->pmode = -1; actor->player.mode_ms = now_ms;
                 actor->item_charge = {};                            // the swing's over: skill_level is the character's again
                 if (!held) actor->attack_mon = actor->attack_player = -1;
@@ -2724,7 +2725,7 @@ auto Fight::skill_step(std::uint32_t now_ms, float elapsed) -> void {
                              : charged_player  ? melee_reach_to(*charged_player, false, false)
                                                : distance <= kMeleeReach;
         if (distance < 0.05f || (!whirl && !point_charge && !actor->smove.fly && arrived)) {
-            if (whirl) actor->pmode_until = now_ms;
+            if (whirl) { actor->pmode_until = now_ms; actor->landing_held = false; }
             else if (point_charge || (charge && !charge_at_monster && !charged_player)) charge_do(now_ms, true);   // its path's end (flag 2), a lost target's too
             return;
         }
@@ -2743,7 +2744,7 @@ auto Fight::skill_step(std::uint32_t now_ms, float elapsed) -> void {
             return around.at(next_x, next_y, &actor->player);
         };
         if (!actor->smove.fly && (whirl ? level->unit_blocked(next_x, next_y, walk_shape) : level->unit_blocked(next_x, next_y) || units_in_way())) {
-            if (whirl) actor->pmode_until = now_ms;
+            if (whirl) { actor->pmode_until = now_ms; actor->landing_held = false; }
             else if (charge) charge_do(now_ms, true);                   // its path ends short (flag 2)
             return;
         }

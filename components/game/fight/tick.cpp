@@ -1218,7 +1218,7 @@ auto Fight::hit_interrupts() -> bool {
 auto Fight::cancel_swing() -> void {
         actor->kicks_left = 0;
         actor->seq = {};
-        actor->seq_loop = false;
+        actor->seq_loop = 0;
         actor->smove = {};
         actor->landing_held = false;
         actor->charge_next_do = 0;

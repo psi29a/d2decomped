@@ -185,10 +185,10 @@ struct Fight {
         std::optional<Leap> leap;
         // Leap Attack ends where it is: its flight, the rest of its sequence, its landing's hold.
         void stop_leap() {
-            if (landing_held && !leap) { smove = {}; seq = {}; seq_loop = false; pmode = -1; attack_mon = attack_player = -1; }
+            if (landing_held && !leap && seq_loop == 0) { smove = {}; seq = {}; pmode = -1; attack_mon = attack_player = -1; }
             landing_held = false;
         }
-        UnitState landing_mark;                // Leap's and Leap Attack's landing, no other unit's while `landing_held`
+        UnitState landing_mark;                // Leap's, Leap Attack's and Whirlwind's landing, no other unit's while `landing_held`
         bool landing_held = false;             // from the start (FUN_005d9d50, FUN_005da540) till it lands (FUN_005da120)
         bool  pstruck = false;                 // this swing's hit is resolved
         struct Owed { int skill = -1, lvl = 0; } owed;   // a cast's mana, taken on its action frame (FUN_0056f7f0)
@@ -344,7 +344,7 @@ struct Fight {
         int seq_speed = 256;                   // the sequence's rate, 256ths of a row a frame (attack_speed: rules::seq_step_row)
         int seq_struck = 0;
         int seq_sounded = 0;                   // its event-3 frames already past (Jab's dosound a)
-        bool seq_loop = false;                 // Whirlwind's plays over until it arrives
+        int seq_loop = 0;                      // a run that plays over until it arrives (rules::seq_row)
         // A skill that moves the player (Whirlwind, Charge, Leap Attack):
         // toward (tx, ty) at `speed` cells/s while `on`; `fly` ignores walls
         // (a leap); whirl_next is Whirlwind's next hit time (FUN_005d9320).

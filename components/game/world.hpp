@@ -171,7 +171,7 @@ struct View {
     int stance_rate = 100;                 // a stand's (NU, TN) animation %: Hero::other_rate, 15..175 (FUN_00623f50)
     std::vector<d2d::rules::SeqFrame> seq;   // an SQ skill's frames while it plays
     std::uint32_t seq_frame_ms = 40;
-    bool seq_loop = false;
+    int seq_loop = 0;                          // rules::seq_row's
     GameData::Appearance gfx{};               // what the character wears
     // fhr: its faster hit recovery (merc_fighter), for its get-hit's drawn frame; states: its aura states (Fight::aura_states_on)
     // id: its Monster::id; type: its MonStats row (the client's searches, input.cpp)

@@ -407,4 +407,14 @@ inline constexpr SeqEntry kSeqEntries[] = {
 // code); empty when the table has none for it.
 std::span<const SeqFrame> sequence(int seq, std::string_view wclass);
 
+// A sequence of `rows` that plays over: 0 not; Charge's from its start (FUN_005cf900); Whirlwind's from row 3 at each
+// strike's event (FUN_005d9580's FUN_00553dc0(3), the client's FUN_004c9320), its last row the event that sends it back.
+inline constexpr int kWholeLoop = 1, kWhirlLoop = 4;   // the row gone back to, plus one
+constexpr std::size_t seq_row(std::size_t frame, std::size_t rows, int loop) {
+    if (loop <= 0 || rows == 0) return rows == 0 ? 0 : frame < rows ? frame : rows - 1;
+    const auto back = std::size_t(loop - 1);
+    const auto passes = back == 0 ? rows : rows > back + 1 ? rows - 1 - back : 1;
+    return frame < back ? frame : back + (frame - back) % passes;
+}
+
 }  // namespace d2d::rules
