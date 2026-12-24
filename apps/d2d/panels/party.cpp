@@ -10,6 +10,7 @@
 
 #include <dc6.hpp>
 #include <font.hpp>
+#include <label.hpp>
 #include <palette.hpp>
 
 #include <algorithm>
@@ -91,7 +92,8 @@ void PartyPanel::draw(std::vector<std::uint8_t>& framebuffer, const Scene& scene
     cel(scene.party_panel, 2, 0, height - 0x30 - panel_dy() * 2);
     cel(scene.party_panel, 3, 0x100, height - 0x30 - panel_dy() * 2);
     // FUN_0049a580: the player's name, centred at 0x69; FUN_0049a510: LEAVE in a party.
-    put(font16, own.name, 0x69, 0x1f, 0, true);
+    const auto own_font = d2d::tbl::name_font(own.name);   // 0x49a5b3
+    put(own_font == d2d::tbl::NameFont::font16 ? font16 : own_font == d2d::tbl::NameFont::font8 ? font8 : scene.font_tiny, own.name, 0x69, 0x1f, 0, true);
     if (own.party != 0xffff && !own.fixed) {
         cel(scene.party_buttons, 0, kLeaveX, kLeaveBottom);
         put(font8, string_id(scene, 0x1038), kLeaveX + 0x1b, 0x21, 2, true);

@@ -11,6 +11,7 @@
 #include <d2s_items.hpp>
 #include <drink.hpp>
 #include <item_price.hpp>
+#include <label.hpp>
 #include <rules.hpp>
 #include <skills.hpp>
 #include <text_units.hpp>
@@ -517,7 +518,7 @@ std::string name_text(const GameData& game_data, const d2d::d2s::Item& item, int
         }
         default: parts = { plain_base }; break;
     }
-    if (item.personalized && !item.owner.empty()) parts.front() = item.owner + "'s " + parts.front();
+    if (item.personalized && !item.owner.empty()) parts.front() = d2d::tbl::owner_label(item.owner, parts.front(), game_data.language);   // FUN_00484c90, FUN_00484d30
     // Bottom-up: the last part first. A part with "\n" in it (the Scroll of
     // Resistance's "Right Click to Cast\nScroll of Resistance") is already so.
     std::string text;

@@ -24,6 +24,7 @@
 #include <hud_glide.hpp>
 #include <hud_globe.hpp>
 #include <item_text.hpp>
+#include <label.hpp>
 #include <language.hpp>
 #include <level_ids.hpp>
 #include <number_text.hpp>
@@ -386,7 +387,8 @@ void draw_char_panel(std::vector<std::uint8_t>& framebuffer, const Scene& scene,
     }
     std::string cls = class_idx >= 0 && class_idx < 7 ? kClassKey[class_idx] : "";
     if (auto found = lookup_string(scene, cls)) cls = u16_to_utf8(*found);
-    const auto& fname = name.size() + 1 <= 11 ? f16 : name.size() + 1 < 14 ? font8 : font6;
+    const auto name_size = d2d::tbl::name_font(name);
+    const auto& fname = name_size == d2d::tbl::NameFont::font16 ? f16 : name_size == d2d::tbl::NameFont::font8 ? font8 : font6;
     text(fname, 13, 13 + 0xa1 - 0xd - 1, 25, std::string(name));
     text(f16, 0xc1, 0x137 - 1, 25, cls);
     // Unspent stat points (FUN_004a7d00): the skillpoints box at (3, 364)
