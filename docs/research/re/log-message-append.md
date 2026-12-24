@@ -53,7 +53,7 @@ the unlink block at `0x4104be` has nothing to unlink on this path.
 | word | value |
 | --- | --- |
 | `[+0x00]` | the tail the list held before the record |
-| `[+0x04]` | that tail's next word, the head of the circular list |
+| `[+0x04]` | that tail's next word: the next item, or `~` of the list head when the tail is the last item |
 | `[+0x08]` | `size + 0x24`, the record's own length |
 | `[+0x0c]` | 1 |
 | `[+0x10]` | 1 when the writer's flag is 1, else 0 |
@@ -61,9 +61,12 @@ the unlink block at `0x4104be` has nothing to unlink on this path.
 | `[+0x24]` | the tag and its NUL |
 | after the tag | the formatted text and its NUL |
 
-The list at `[0x75e86c]` is the tail: the record takes the tail's next word as
-its own next, the tail's next word becomes the record and the tail global moves
-to the record, so the head of the circle keeps its link. `[0x75d140]` counts
+The message list is a Storm intrusive list whose head sits at `0x75e868`;
+`[0x75e86c]` is that head's prev field and holds the tail (the last item). Its
+empty head sets the next word to `~0x75e86c` (log-list-head-init.md), so the
+record takes the tail's next word as its own next — the next item, or `~` of
+the list head when the old tail was the last item — the old tail's next word
+becomes the record and `[0x75e86c]` moves to the record. `[0x75d140]` counts
 the records and `[0x75d144]` their bytes.
 
 ## The writers
