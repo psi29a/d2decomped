@@ -1639,8 +1639,9 @@ auto Fight::talon_kicks(std::uint32_t now_ms) -> void {
         if (!aimed() || dead()) actor->kicks_left = 0;
         if (actor->kicks_left <= 0) return;
         --actor->kicks_left;
-        hit(now_ms);
-        if (!aimed() || dead()) actor->kicks_left = 0;
+        if (aimed()) hit(now_ms);
+        else if (actor->kicks_left == 0) static_cast<void>(talon_knocks(actor->talon_column));   // the last one's roll comes all the same
+        if (dead()) actor->kicks_left = 0;
         if (actor->kicks_left > 0) restart_swing(100, now_ms);
     }
 
@@ -2013,15 +2014,21 @@ auto Fight::build_blow(std::size_t monster_index) -> Hero::BuiltBlow {
         return build_blow(target_of(monster_index), monsters[monster_index].seed, column);
     }
 
+auto Fight::talon_knocks(int column) -> bool {
+        const auto* skill = game_data->skills.get(actor->swing_skill);
+        if (!skill) return false;
+        const int lvl = skill_level ? skill_level(skill->id) : 1;
+        return d2d::rules::knockback_roll(column == 0 ? 100 : calc(*skill, skill->calc[std::size_t(column)], lvl), actor->seed);
+    }
+
 auto Fight::build_blow(const d2d::rules::Target& target, d2d::rules::Rng& struck_seed, int knock_column) -> Hero::BuiltBlow {
         auto current_swing = swing();
         const auto* skill = game_data->skills.get(actor->swing_skill);
         // Talon's last kick (FUN_005d5a30, param1 down to 0) rolls its knockback before the kick's own draws (FUN_005d5880).
         if (skill && skill->srvdofunc == ServerDoFunction::kDragonTalon && actor->kicks_left == 0) {
-            const int lvl = skill_level ? skill_level(skill->id) : 1;
-            const int chance = knock_column == 0 ? 100 : calc(*skill, skill->calc[std::size_t(knock_column)], lvl);
-            current_swing.knockback = d2d::rules::knockback_roll(chance, actor->seed);
+            current_swing.knockback = talon_knocks(knock_column);
         }
+        actor->talon_column = knock_column;
         auto fighter = current_swing.kick ? kick_fighter() : blow_fighter(skill);
         if (finisher(skill)) add_charges(fighter, current_swing);
         if (skill && skill->srvstfunc != ServerStartFunction::kVengeance && std::ranges::contains(std::array{ ServerDoFunction::kResolveHit, ServerDoFunction::kRepeatedHit, ServerDoFunction::kSacrifice, ServerDoFunction::kJab, ServerDoFunction::kDragonClaw,

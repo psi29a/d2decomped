@@ -210,6 +210,7 @@ struct Fight {
         // the right hand's, [1] the left's; `two_hands` while both hold a usable weapon.
         std::array<d2d::rules::Fighter, 2> hand_combat{};
         bool two_hands = false;
+        int talon_column = 0;                  // the calc of Dragon Talon's knockback at the unit it kicks (rules::knockback_calc)
         int blow_hand = -1;                    // a blow that names its hand (Whirlwind's each weapon), -1 by the skill
         d2d::rules::StatSum psum{};            // the player's stats (gear, passives, masteries, states) as of this frame
         int other_rate = 100;                  // stat 69 other_animrate: its stance's (NU, TN) animation %, unclamped
@@ -1250,6 +1251,8 @@ struct Fight {
     void pets_relocate(const Level* from, const Level* destination, float x, float y, std::uint32_t now_ms);   // the merc too
     // The player's pets cut to each pet type's cap at the skills' current levels (oldest first).
     void pets_recap(std::uint32_t now_ms);
+    [[nodiscard]] int blow_hand_of(const d2d::rules::Skill* skill) const;   // 0 the right's weapon, 1 the left's
+    [[nodiscard]] bool talon_knocks(int column);              // Dragon Talon's last kick's roll
     [[nodiscard]] int shape_to_hit(int lvl);                  // the to-hit % of the shapes the player is in
     [[nodiscard]] bool rabies_starts(const d2d::rules::Skill& skill);
     [[nodiscard]] std::pair<d2d::rules::Blow, d2d::rules::Blow> rabies_blows(const d2d::rules::Skill& skill, const d2d::rules::Target& target, d2d::rules::Rng& struck_seed);   // the bite, the disease's poison
