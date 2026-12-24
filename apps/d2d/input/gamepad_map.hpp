@@ -200,6 +200,8 @@ struct Config {
     int   holds = 0;                  // a hold in a panel: 0 held, 1 pressed twice
     int   held_skills = 0;            // an attack: 0 while its button is held, 1 from one press to the next
     int   second_set = 0;             // LT: 0 held, 1 pressed for the other set and again for the first
+    int   ground_spells = 0;          // a ground spell's button held: 0 places it, 1 repeats it as other skills
+    int   aim_assist = 0;             // 0 standard, 1 strong, 2 light
     int   rumble = 0;                 // 1: a hit taken shakes the pad
     Bindings bindings;
     bool operator==(const Config&) const = default;
@@ -218,6 +220,8 @@ inline constexpr Choice kChoices[] = {
     { "pad_holds", "Holds in panels", &Config::holds, { "Hold", "Press twice" } },
     { "pad_held_skills", "Attack buttons", &Config::held_skills, { "Hold", "Press to start, stop" } },
     { "pad_second_set", "Second skill set", &Config::second_set, { "Hold", "Press to switch" } },
+    { "pad_ground_spells", "Ground spells", &Config::ground_spells, { "Hold to place", "Hold to repeat" } },
+    { "pad_aim_assist", "Aim assist", &Config::aim_assist, { "Standard", "Strong", "Light" } },
     { "pad_rumble", "Rumble", &Config::rumble, { "Off", "On" } },
 };
 
@@ -385,6 +389,16 @@ struct Aim {
     float angle_weight = 0.f;         // how many times its distance a target square to the line adds
 };
 inline constexpr float kSteerAngleWeight = 3.f;   // 20 degrees off: about a fifth further away
+// Config::aim_assist on a steered aim: strong takes and keeps foes further off the stick's line, light only those near it.
+[[nodiscard]] constexpr Aim assisted(Aim aim, int assist) {
+    if (!aim.steering || assist == 0) return aim;
+    aim.cone_cos = assist == 1 ? 0.1f : 0.75f;
+    aim.sticky_cos = assist == 1 ? 0.f : 0.65f;
+    aim.angle_weight *= assist == 1 ? 0.5f : 2.f;
+    return aim;
+}
+// How near a placed spell's spot, in tiles, a foe takes it.
+[[nodiscard]] constexpr float place_pull(int assist) { return assist == 1 ? 1.2f : assist == 2 ? 0.f : 0.6f; }
 inline constexpr float kStickyPull = 0.7f;        // steering, the held target's distance counts as this much of itself
 // What Interact takes: anything in reach, a thing behind counting three times as far as one ahead.
 [[nodiscard]] constexpr Aim use_aim(float reach) { return { .reach = reach, .sticky_reach = reach, .cone_cos = -2.f, .angle_weight = 1.f }; }

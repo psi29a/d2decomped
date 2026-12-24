@@ -76,6 +76,10 @@ where Diablo II: Resurrected has them: A interacts (LT + A is still a skill),
 LB held names every drop, View is the automap and the right stick's click swaps
 weapons. LB's two skills go. Skills are assigned from the skill panel, with Y.
 
+**Ground spells** (Blizzard, Meteor, Fire Wall, Hydra, the curses, bone walls,
+traps, Volcano, Decoy) are placed: hold the button, move the ring with the right
+stick, let go to cast. A tap casts at once at the target it finds itself.
+
 **Comfort rows** on the page, each a step per press:
 
 | Row | Values | `d2d.cfg` |
@@ -84,6 +88,8 @@ weapons. LB's two skills go. Skills are assigned from the skill panel, with Y.
 | Holds in panels | Hold, or Press twice: every "Hold" on an item screen is two quick presses, and one press acts a moment later | `pad_holds` 0–1 |
 | Attack buttons | Hold, or Press to start, stop: a press keeps the skill going and the next ends it, Show Items too. Buffs, auras and Teleport stay as they are | `pad_held_skills` 0–1 |
 | Second skill set | Hold, or Press to switch: LT changes the set and it stays. Weapons then swap by the Swap Weapons button only | `pad_second_set` 0–1 |
+| Ground spells | Hold to place, or Hold to repeat, as the other skills do | `pad_ground_spells` 0–1 |
+| Aim assist | Standard, Strong (takes foes further off the stick's line, and a placed spell jumps to one from further) or Light (only those near the line; a placed spell stays where it's put) | `pad_aim_assist` 0–2 |
 | Rumble | Off, or On: a hit that takes a twentieth of your life or more shakes the pad | `pad_rumble` 0–1 |
 
 A character's buttons are set up the first time a pad plays it: the

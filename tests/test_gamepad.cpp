@@ -598,6 +598,21 @@ int main() try {
     // Who has the screen: in the game a moved mouse doesn't take it from the pad, a click or a key does.
     assert(!mouse_takes_over(0, true, true, true) && mouse_takes_over(0, false, true, true) && mouse_takes_over(0, true, false, true));
     assert(!mouse_takes_over(1, false, true, true) && mouse_takes_over(1, true, true, false));   // "Controller" needs a pad
+    // Aim assist: a foe 60 degrees off the stick is taken as standard and strong, not light; without the stick nothing changes.
+    {
+        const std::array<Candidate, 1> foes{ { { 7, 1.f, 1.732f } } };
+        const auto with_assist = [&](int assist, bool steering) {
+            Aim aim;
+            aim.steering = steering;
+            return pick_target(0, 0, 1, 0, foes, -1, assisted(aim, assist));
+        };
+        assert(with_assist(0, true) == 0 && with_assist(1, true) == 0 && with_assist(2, true) == -1 && with_assist(2, false) == 0);
+        const std::array<Candidate, 1> side{ { { 7, .4f, 1.95f } } };
+        Aim aim;
+        aim.steering = true;
+        assert(pick_target(0, 0, 1, 0, side, -1, aim) == -1 && pick_target(0, 0, 1, 0, side, -1, assisted(aim, 1)) == 0);
+        assert(place_pull(1) > place_pull(0) && place_pull(2) == 0.f);
+    }
     // A hit shakes by its size; healing, a small hit and a new character don't.
     {
         HitShake shake;

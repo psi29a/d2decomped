@@ -262,6 +262,7 @@ inline std::vector<std::string_view> player_states(const Scene& scene, const Vie
 constexpr std::uint32_t kPortalOpenMs = 15 * 40 * 256 / 200;
 // Whether either hand's skill takes a pet of ours / of our party (Skills.txt TargetPet, TargetAlly).
 struct TargetHands { bool pet = false, ally = false; std::vector<std::uint32_t> party{}; };   // party: whose pets `ally` takes
+[[nodiscard]] bool placed_skill(const d2d::rules::Skill& skill);   // a pad's hold places it on the ground
 void view_units(const Scene& scene, const View& view, float camera_x, float camera_y, const std::string* merc_label, std::vector<Unit>& out,
                 std::span<const View::Shot> effects = {}, std::uint32_t now_ms = 0, const std::string* corpse_name = nullptr, int cls = 0,
                 StateClock* clk = nullptr, const TargetHands& target_hands = {});
@@ -791,6 +792,8 @@ struct ClientSession {
     void draw_touch(std::vector<std::uint8_t>& framebuffer);
     void load_touch_sheet(const std::string& name);
     bool save_touch_sheet(const std::string& name, const skillpad::Sheet& sheet) const;
+    // Where the ground spell a pad is placing would land.
+    [[nodiscard]] touch::Target placed_target(PadPlayer& player_pad, const UnitState& unit, std::string_view name) const;
     [[nodiscard]] touch::Target resolve_skill(PadPlayer& player_pad, int skill, float dx = 0, float dy = 0, bool manual = false, const UnitState* owner = nullptr, std::string_view owner_name = {}, int sticky = -1) const;
     void cast_resolved(PadPlayer& player_pad, const touch::Target& target);
     pad::Actions skill_actions;

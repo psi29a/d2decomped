@@ -3,9 +3,11 @@
 // test-sources: apps/d2d/input/teleport_aim.cpp
 // test-includes: apps/d2d
 #include "input/teleport_aim.hpp"
+#include "input/touch/gestures.hpp"
 #include "input/touch/input.hpp"
 
 #include <cassert>
+#include <cstdint>
 #include <cstdio>
 #include <exception>
 
@@ -28,6 +30,25 @@ int main() try {
     assert(!aim.matches(changed));
     changed = aim.preview; changed.skill = 42;
     assert(!aim.matches(changed));
+    // A ground spell: a tap is let go early and never moves; a hold is moved by the stick and stays put when it springs back.
+    {
+        TeleportAim spell;
+        spell.button = 1;
+        spell.ground = true;
+        spell.dx = 50.f;
+        spell.pressed_ms = spell.moved_ms = 1000;
+        assert(spell.place(true, 1100, 1.f, 0.f) == Placing::Waiting && !spell.manual && !spell.placing(1100));
+        assert(spell.place(false, 1150, 0.f, 0.f) == Placing::Tapped);
+        assert(spell.place(true, 1250, 0.f, 0.f) == Placing::Held && !spell.manual && spell.dx == 50.f && spell.placing(1250));
+        assert(spell.place(true, 1300, 1.f, 0.f) == Placing::Held && spell.manual && spell.dx > 60.f && spell.dy == 0.f);
+        const float kept = spell.dx;
+        assert(spell.place(true, 1400, 0.f, 0.f) == Placing::Held && spell.dx == kept);
+        for (std::uint32_t at_ms = 1500; at_ms < 5000; at_ms += 100) assert(spell.place(true, at_ms, 1.f, 1.f) == Placing::Held);
+        assert(spell.dx == touch::kSkillAimX / 2 && spell.dy == touch::kSkillAimDown / 2);   // never off the screen
+        assert(spell.place(false, 5000, 0.f, 0.f) == Placing::Cast);
+        spell.clear();
+        assert(!spell.ground && !spell.placing(9000));
+    }
     aim.clear();
     assert(!aim.matches(changed) && aim.button == -1 && !aim.shown);
     return 0;

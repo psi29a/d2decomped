@@ -155,12 +155,49 @@ touch::Target ClientSession::resolve_skill(PadPlayer& player_pad, int skill, flo
         if (owner && pad_steering(player_pad)) {     // a pad's stick (touch passes no owner): away from the target lets it go
             aim.steering = true;
             aim.angle_weight = pad::kSteerAngleWeight;
+            aim = pad::assisted(aim, pad_config.aim_assist);
         }
         if (const int picked = pad::pick_target(unit.x, unit.y, offset.x, offset.y, foes, sticky >= 0 ? sticky : player_pad.target, aim); picked >= 0) {
             const auto& foe = foes[std::size_t(picked)];
             target.x = foe.x; target.y = foe.y; target.unit = foe.id;
         }
     }
+    return target;
+}
+
+// The spells a pad's hold places: the ones that act at the point they are cast at, not from the caster.
+// Not Shock Web, thrown over and over, nor the ones that need a corpse.
+bool placed_skill(const d2d::rules::Skill& skill) {
+    using d2d::rules::ServerDoFunction;
+    if (skill.passive || skill.aura || skill.target_corpse) return false;
+    switch (skill.srvdofunc) {
+        case ServerDoFunction::kMissileWall: case ServerDoFunction::kMissileAtTarget: case ServerDoFunction::kCurse:
+        case ServerDoFunction::kConfuse: case ServerDoFunction::kBladeSentinel: case ServerDoFunction::kTrap:
+        case ServerDoFunction::kDecoy: case ServerDoFunction::kBoneWall: case ServerDoFunction::kBonePrison:
+        case ServerDoFunction::kVolcano: case ServerDoFunction::kHydra:
+            return true;
+        default: return false;
+    }
+}
+
+// ponytail: the marker doesn't tell a spot the World will refuse (behind a wall, a curse's sight line).
+touch::Target ClientSession::placed_target(PadPlayer& player_pad, const UnitState& unit, std::string_view name) const {
+    const auto& aim = player_pad.teleport;
+    auto target = resolve_skill(player_pad, aim.preview.skill, 0, 0, false, &unit, name);
+    if (!aim.manual) return target;
+    const auto offset = touch_skill_offset(aim.dx, aim.dy);
+    target.x = unit.x + offset.x;
+    target.y = unit.y + offset.y;
+    target.unit = -1;
+    float nearest = pad::place_pull(pad_config.aim_assist);
+    for (const auto& foe : touch_skill_foes(view, *scene, level))
+        if (const float apart = std::hypot(foe.x - target.x, foe.y - target.y); apart < nearest) {
+            nearest = apart;
+            target.unit = foe.id;
+        }
+    if (target.unit >= 0)
+        for (const auto& monster : view.monsters)
+            if (monster.id == target.unit) { target.x = monster.unit.x; target.y = monster.unit.y; }
     return target;
 }
 
@@ -248,9 +285,11 @@ void ClientSession::draw_combat_previews(std::vector<std::uint8_t>& framebuffer)
         const auto& target = aim.preview;
         const int centre_x = marker_width / 2 + int((target.x - cam_x - target.y + cam_y) * kIsoW / 2);
         const int centre_y = camera_screen_y() + int((target.x - cam_x + target.y - cam_y) * kIsoH / 2);
-        for (int y = -9; y <= 9; ++y) for (int x = -9; x <= 9; ++x) {
-            const float distance = std::hypot(float(x), float(y));
-            const bool mark = target.valid ? std::abs(distance - 7.f) < 1.2f
+        // A ground spell's is a wider ring, flattened as the ground is.
+        const int half = aim.ground ? 26 : 9;
+        for (int y = -half; y <= half; ++y) for (int x = -half; x <= half; ++x) {
+            const float distance = std::hypot(float(x), aim.ground ? float(y) * 2 : float(y));
+            const bool mark = target.valid ? std::abs(distance - (aim.ground ? 24.f : 7.f)) < (aim.ground ? 1.8f : 1.2f) || (aim.ground && distance < 3.f)
                                            : (std::abs(x - y) <= 1 || std::abs(x + y) <= 1) && std::abs(x) <= 6 && std::abs(y) <= 6;
             const int pixel_x = centre_x + x, pixel_y = centre_y + y;
             if (!mark || pixel_x < 0 || pixel_x >= marker_width || pixel_y < 0 || pixel_y >= ui_height()) continue;
@@ -258,7 +297,7 @@ void ClientSession::draw_combat_previews(std::vector<std::uint8_t>& framebuffer)
             pixel[0] = target.valid ? 220 : 235; pixel[1] = target.valid ? 205 : 80; pixel[2] = target.valid ? 120 : 80;
         }
     };
-    if (pad.teleport.button >= 0 && (!touch_enabled || last_device == touch::LastDevice::Gamepad)) teleport_marker(pad.teleport);
+    if (pad.teleport.placing(now_ms) && (!touch_enabled || last_device == touch::LastDevice::Gamepad)) teleport_marker(pad.teleport);
     if (touch::touch_interface_visible(touch_enabled, last_device) && touch_input.aiming) {
         const auto* info = scene->skills.get(touch_input.preview.skill);
         if (info && info->srvdofunc == d2d::rules::ServerDoFunction::kTeleport) {

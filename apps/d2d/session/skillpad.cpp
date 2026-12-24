@@ -219,6 +219,11 @@ auto ClientSession::present_skill_pad() -> void {
     };
     if (pad.going.button >= 0 && skillbar.mode_note.empty())
         skillbar.mode_note = (pad.going.button == skillpad::kSlots ? skillbar.mode_main_label : skillbar.mode_labels[std::size_t(pad.going.button)]) + " Stop";
+    if (pad.teleport.ground && pad.teleport.placing(now_ms)) {
+        const auto& button = pad.teleport.button == skillpad::kSlots ? skillbar.mode_main_label : skillbar.mode_labels[std::size_t(pad.teleport.button)];
+        skillbar.mode_hint = pad::glyph(pad_config.swap_sticks ? pad::Button::LeftStick : pad::Button::RightStick) + " Move    " + button + " Let go to cast";
+        return;
+    }
     // Up to two prompts, the foe's and the thing Interact takes. Neither when there is nothing to do.
     if (const std::string attack = button_for(0, {}); !attack.empty() && contextual_pick.kind == PadPick::kMonster)
         skillbar.mode_hint = attack + " " + pick_label(contextual_pick);
@@ -408,7 +413,7 @@ auto ClientSession::apply_skill_pad(PadPlayer& player_pad, const UnitState& unit
             const int id = button == skillpad::kSlots ? sheet.trigger(alternate) : sheet.slot(alternate, button);
             const auto* info = scene ? scene->skills.get(id == skillpad::kUnset ? right_skill : id) : nullptr;
             return id == skillpad::kShowItems || (info && !info->passive && !info->aura && !skillpad::portal_name(info->name)
-                                                  && (info->leftskill || !info->srvmissile.empty()));
+                                                  && (pad_config.ground_spells == 1 || !placed_skill(*info)) && (info->leftskill || !info->srvmissile.empty()));
         });
         if (names_press) player_pad.names_on = !player_pad.names_on;
         actions.show_items = player_pad.names_on;
@@ -425,7 +430,23 @@ auto ClientSession::apply_skill_pad(PadPlayer& player_pad, const UnitState& unit
     if (teleport.button >= 0) {
         const bool down = teleport.button == skillpad::kSlots ? actions.main_skill_down
             : actions.slot_down[std::size_t(teleport.button)];
-        if (down) {
+        if (teleport.ground) {
+            // Started where the spell would aim itself, then the stick's.
+            if (!teleport.manual) {
+                teleport.preview = placed_target(player_pad, unit, name);
+                const float east = teleport.preview.x - unit.x, south = teleport.preview.y - unit.y;
+                teleport.dx = (east - south) * kIsoW / 4;
+                teleport.dy = (east + south) * kIsoH / 4;
+            }
+            const auto step = teleport.place(down, now_ms, move.aim ? move.aim_x * move.aim_magnitude : 0, move.aim ? move.aim_y * move.aim_magnitude : 0);
+            teleport.preview = placed_target(player_pad, unit, name);
+            if (teleport.preview.unit >= 0) { player_pad.mark_skill = teleport.preview.skill; player_pad.target = teleport.preview.unit; }
+            if (step == Placing::Tapped || step == Placing::Cast) {
+                const auto& spot = teleport.preview;
+                if (spot.valid) out(skillpad::direct_cast(spot.skill, spot.x, spot.y, spot.unit, spot.left));
+                teleport.clear();
+            }
+        } else if (down) {
             teleport.manual = move.aim;
             const auto [dx, dy] = teleport_stick_drag(move.aim_x, move.aim_y, move.aim_magnitude);
             teleport.dx = dx; teleport.dy = dy;
@@ -541,6 +562,15 @@ auto ClientSession::apply_skill_pad(PadPlayer& player_pad, const UnitState& unit
                 skill_note = std::move(why);
                 skill_note_until = now_ms + kNoteMs;
             }
+        if (&player_pad == &pad && info && pad_config.ground_spells == 0 && placed_skill(*info)) {
+            if (press && last_device == touch::LastDevice::Gamepad && teleport.button < 0 && skill_known(name, id) && refusal(id).empty()) {
+                teleport.button = button;
+                teleport.ground = true;
+                teleport.pressed_ms = teleport.moved_ms = now_ms;
+                teleport.preview.skill = id;
+            }
+            return;
+        }
         if (&player_pad == &pad && info && info->srvdofunc == d2d::rules::ServerDoFunction::kTeleport) {
             if (press && last_device == touch::LastDevice::Gamepad && teleport.button < 0 && skill_known(name, id)) {
                 teleport.button = button;

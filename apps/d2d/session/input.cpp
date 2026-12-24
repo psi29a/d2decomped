@@ -476,11 +476,11 @@ auto ClientSession::pad_aim(int skill, bool steering, std::string_view name) con
         pad::Aim aim;
         aim.steering = steering;
         aim.angle_weight = steering ? pad::kSteerAngleWeight : 0.f;
-        if (!ranged) return aim;
+        if (!ranged) return pad::assisted(aim, pad_config.aim_assist);
         aim.reach = 12.f;
         aim.sticky_reach = 14.f;
         if (!steering) aim.cone_cos = -2.f;                              // the stick left alone: any way round
-        return aim;
+        return pad::assisted(aim, pad_config.aim_assist);
     }
 
 auto ClientSession::pad_shoots(std::string_view name) const -> bool {
