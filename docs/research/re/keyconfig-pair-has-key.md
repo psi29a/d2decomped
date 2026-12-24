@@ -26,8 +26,9 @@ that one supplies the value.
 | 0x469dbf | `LEA EAX,[ESI+ESI*4]` / `MOVZX EAX,word ptr [EAX*2+0x7a6f94]` | the match leg reads the key word through the index |
 | 0x469dca | `XOR ECX,ECX` / `CMP AX,0xffff` / `SETNZ CL` / `MOV EAX,ECX` | 1 for a real key, 0 for `0xffff`; ECX carries the same answer |
 
-The record just past the 114th sits at `0x7a740a` and the loop bound keeps it
-out of the scan, so a pair bound only there answers 0.
+The guard record just past the 114th sits at `0x7a7404`; its slot field at
+`0x7a740a` is the loop bound that keeps it out of the scan, so a pair bound only
+there answers 0.
 
 `XrefsTo 0x469d90` lists 20 call sites, measured 2026-12-14, in
 `d2d_dialog_keys_cache` (`FUN_004b7c60`, twice), `d2d_dialog_key_is_ok`
@@ -39,7 +40,7 @@ out of the scan, so a pair bound only there answers 0.
 ## The oracle
 
 `tools/emu/keyconfig_pair_has_key.py` writes a random 114-record table per case
-plus a record at `0x7a740a`, calls the function with a random pair and compares
+plus a guard record at `0x7a7404`, calls the function with a random pair and compares
 the answer against a model computed from that table. It checks the answer, the
 preserved ESI/EBX/EDI/EBP/EDX, ECX carrying the same answer out, `ESP` after
 the plain `RET` and the stop at `RET_MAGIC`. Run it as `cd tools/emu && .venv/bin/python
