@@ -3064,10 +3064,12 @@ lead). Needs a non-null monster unit with monster data (`+0x14`):
 Against `monsters.md` ("13 rage, 11 durieldead | none"): that row is the
 **server** hooks. The client has a handler for mod 11.
 
-d2d: not ported; no comparison made.
-
-Not traced: class 0xe3's identity; `FUN_0046c320`'s body; what mode 0xc is
-on a Duriel unit in play.
+Class 0xe3 is the maggot critter and mode 0xc is DD, his body.
+`FUN_0046c320` makes up to four within two subtiles, each axis a step of his
+seed, where nothing in 0x3f11 blocks, in ten tries. Overlay kind 5 plays once
+and stays on its last frame (`FUN_00470c30`). d2d: `duriel_splat`
+(`apps/d2d/session/monster_looks.cpp`) and `ClientSession::critter_tick`; read
+from the code, no oracle.
 
 Re-check: `python3 tools/ghidra/fn.py 004ad5f0`; disassemble `004ad5f0`..`004ad6d6`
 (the `0xd` frame compare at `004ad62b`, the `0x6ac690c5` and `0x51eb851f`

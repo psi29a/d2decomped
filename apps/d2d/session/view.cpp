@@ -394,7 +394,7 @@ void view_units(const Scene& scene, const View& view, float camera_x, float came
         out.back().cmap = scene.monster_map(monster.npc);
         out.back().ghostly = monster.alive() && std::ranges::find(monster.mods, d2d::rules::umod::ghostly) != monster.mods.end();
         dress(scene, out.back(), monster.id, monster_states(scene, monster, now_ms, view.aura), clk);
-        flash(scene, out.back(), monster.one_shots);   // its thinks' and casts' overlays
+        if (!clk || !duriel_splat(scene, out.back(), monster, mpf, *clk)) flash(scene, out.back(), monster.one_shots);   // its thinks' and casts' overlays
         if (!clk) continue;
         vulture_look(out.back(), monster, *clk);
         if (monster.alive()) born_look(scene, out.back(), monster.id, monster.npc.hc_idx, *clk);

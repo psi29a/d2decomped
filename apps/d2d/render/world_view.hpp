@@ -98,7 +98,7 @@ struct Unit {
     // the light) and overlays, each from when it started; `once` plays a
     // cast overlay through a single time.
     const std::uint8_t* shift = nullptr;
-    struct Over { const GameData::OverlayInfo* overlay = nullptr; std::uint32_t start = 0; bool once = false; };
+    struct Over { const GameData::OverlayInfo* overlay = nullptr; std::uint32_t start = 0; bool once = false, holds = false; };   // holds: stays on its last frame
     std::vector<Over> overs;
     const Scene::MissileInfo* ball = nullptr;   // a loaded catapult's (rules::catapult_ball), since when
     std::uint32_t ball_since = 0;

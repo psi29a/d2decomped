@@ -115,10 +115,12 @@ struct StateClock {
     struct Armor { d2d::rules::ArmorOverlays layers; int pool = -1, max = 0; std::uint32_t ticked = 0, last = 0; };
     std::map<std::pair<int, int>, Armor> armors;
     std::map<int, d2d::rules::Flight> flights;                // a vulture's, by monster id
+    std::map<int, std::uint32_t> splats;                      // when Duriel's death burst, by monster id
     struct Load { const GameData::MissileInfo* ball = nullptr; std::uint32_t since = 0, fired = 0; bool attacks = false; d2d::rules::Rng seed; };
     std::map<int, Load> loads;                                // a catapult's ball, by monster id
 };
 void vulture_look(Unit& unit, const Monster& monster, StateClock& clk);
+bool duriel_splat(const Scene& scene, Unit& unit, const Monster& monster, std::uint32_t frame_ms, StateClock& clk);   // true once it's on
 void catapult_load(const Scene& scene, const Level& level, Unit& unit, const Monster& monster, std::uint32_t fires_ms, StateClock& clk);
 // A Bone / Cyclone Armor state's layers on the unit (FUN_004d8b90 / FUN_004d8e60 as the pool changes, FUN_00470c30
 // ticks, rules::ArmorOverlays); true when it drew them. `armor`: the unit's pool and its max (256ths), -1 none.
@@ -1034,6 +1036,8 @@ struct ClientSession {
     };
     std::vector<Critter> critters;
     int critters_level = -1;
+    struct Maggots { int made = 0; d2d::rules::Rng seed; };
+    std::map<int, Maggots> maggots;                // out of Duriel's body, by its monster id
     std::vector<bool> critter_rooms;               // by Level::rooms index: its critters made
     std::vector<bool> lan_rooms_up;                // a LAN joiner's: by Level::rooms index, come up round its player
     d2d::rules::ClientRooms client_rooms;          // the critter level's room lists (FUN_0046c570)

@@ -622,7 +622,8 @@ void render_world(std::vector<std::uint8_t>& framebuffer,
                     const auto* spr = scene.overlay_sprite(*overlay.overlay);
                     if (!spr || elapsed_ms < overlay.start) continue;
                     const auto frames = std::uint32_t(std::min(overlay.overlay->frames, int(spr->frames_per_direction())));
-                    const int frame_index = d2d::rules::overlay_frame(elapsed_ms - overlay.start, overlay.overlay->rate, int(frames), overlay.once);
+                    int frame_index = d2d::rules::overlay_frame(elapsed_ms - overlay.start, overlay.overlay->rate, int(frames), overlay.once);
+                    if (frame_index < 0 && overlay.holds) frame_index = int(frames) - 1;
                     if (frame_index < 0 || !spr->directions()) continue;
                     if (blit_dcc_frame(framebuffer, spr->frame(std::uint8_t(std::uint32_t(unit.dir) % spr->directions()), std::int32_t(frame_index)), upal0,
                                        anchor_x + overlay.overlay->x, anchor_y + overlay.overlay->dy(unit.overlay_class), draw_mode(overlay.overlay->trans)))
