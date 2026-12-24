@@ -51,6 +51,7 @@
 #include <shake.hpp>
 #include <shop_action.hpp>
 #include <sound_ids.hpp>
+#include <speech_box.hpp>
 #include <stone_scroll.hpp>
 #include <text_units.hpp>
 #include <use_marks.hpp>
@@ -393,7 +394,7 @@ auto ClientSession::update(std::vector<std::uint8_t>& framebuffer, const Mouse& 
                 else if (net_game && net_game->trade.state != 0) { if (net_game->trade.state == 2) net_game->trade_answer(false); else net_game->trade_cancel(); }
                 else if (waypoint.open) waypoint = {};
                 else if (store.npc >= 0) { send(cmd::CloseTrade{}); inv_open = false; } // the store first
-                else if (speech.npc >= 0) { speech = {}; menu_after_speech = -1; }   // then speech
+                else if (speech.npc >= 0) continue;                   // then speech: cut below, as by any typed key
                 else if (npc_menu.npc >= 0) npc_menu = {};          // then the menu
                 else if (game_menu.open) close_game_menu();
                 else if (help.open) toggle_help();                    // then the Help screen
@@ -463,7 +464,8 @@ auto ClientSession::update(std::vector<std::uint8_t>& framebuffer, const Mouse& 
                 && !d2d::userdir::save_cfg(cfg_file, { { "master_volume", std::to_string(audio.master_volume) },
                                                       { "music_volume", std::to_string(audio.music_volume) },
                                                       { "sound_mixer", std::to_string(audio.sound_mixer) },
-                                                      { "positional_bias", std::to_string(audio.positional_bias) } }))
+                                                      { "positional_bias", std::to_string(audio.positional_bias) },
+                                                      { "npc_speech", std::to_string(g_npc_speech) } }))
                 d2d::log::warn("d2d.cfg: the volume not saved");
             game_menu.volume_changed = false;
             if (game_menu.video_changed && !cfg_file.empty()
@@ -949,13 +951,13 @@ auto ClientSession::update(std::vector<std::uint8_t>& framebuffer, const Mouse& 
         if (questdone_sound) { questdone_sound = false; audio.play_sfx(*scene, d2d::rules::sound_ids::kCursorQuestDone, 1.f, 0); }
         if (replay_speech) {
             const auto found = std::ranges::find_if(kSpeechSound, [&](const auto& entry) { return entry.first == replay_speech; });
-            if (found != kSpeechSound.end()) audio.play_voice(*scene, found->second);
+            if (found != kSpeechSound.end() && d2d::rules::speech_option(g_npc_speech).voice) audio.play_voice(*scene, found->second);   // FUN_004e0650
             replay_speech = 0;
         }
         if (speech.npc >= 0 && speech.voice == 0) {
             speech.voice = -1;
             const auto found = std::ranges::find_if(kSpeechSound, [&](const auto& entry) { return entry.first == speech.string; });
-            if (found != kSpeechSound.end()) { speech.voice = found->second; audio.play_voice(*scene, found->second); }
+            if (found != kSpeechSound.end() && d2d::rules::speech_option(g_npc_speech).voice) { speech.voice = found->second; audio.play_voice(*scene, found->second); }
         }
         if (npc_menu.list && npc_menu.list->draws < 2) ++npc_menu.list->draws;   // FUN_004bee90 counts its draws: one a frame here
         // An arrow held (FUN_004bee90, each draw, 25 a second here): a step each
@@ -998,8 +1000,13 @@ auto ClientSession::update(std::vector<std::uint8_t>& framebuffer, const Mouse& 
             }
         };
         // 0x4a0770: the speech over: its voice cut, then the menu.
-        if (speech.npc >= 0 && (speech.done(frame_ms) || mouse.press_this_frame)) {
-            menu_click = mouse.press_this_frame;          // a click skips the speech
+        const bool speech_press = speech.npc >= 0 && (mouse.press_this_frame || mouse.rpress_this_frame);
+        const bool on_talker = speech_press && !touch_enabled && !pad_playing && hovered_npc == speech.npc;
+        const bool speech_key = speech.npc >= 0 && !chat_typing && std::ranges::any_of(keys_this_frame, [&](SDL_Keycode key) {
+            return d2d::rules::speech_skip_key(key, keys::key_of(key_table, keys::kAutomap, 1));
+        });
+        if (speech_press) menu_click = true;              // the box's, whether it cuts it or not
+        if (speech.npc >= 0 && (speech.done(frame_ms) || ((speech_key || speech_press) && d2d::rules::speech_skips(frame_ms - speech.start_ms, on_talker && !speech_key)))) {
             speech = {};
             if (menu_after_speech >= 0 && std::size_t(menu_after_speech) < level->npcs.size()) open_menu(menu_after_speech);
             menu_after_speech = -1;

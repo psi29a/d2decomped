@@ -11,6 +11,7 @@ namespace d2d::client {
 inline d2d::rules::ScreenSize g_ui_screen;
 // The setting a game's start and Video Options apply: d2d.cfg's resolution, game.exe's registry Resolution.
 inline int g_resolution_setting = 1;
+inline int g_npc_speech = 2;   // the Sound page's NPCSpeech row (rules::speech_option), d2d.cfg npc_speech
 // Video Options changed it: the main loop takes it before the next frame's drawn.
 inline bool g_resolution_picked = false;
 [[nodiscard]] inline int ui_width() { return g_ui_screen.width; }

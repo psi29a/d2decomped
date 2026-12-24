@@ -28,6 +28,7 @@
 #include <palette.hpp>
 #include <panel_view.hpp>
 #include <show_items.hpp>
+#include <speech_box.hpp>
 #include <text_units.hpp>
 #include <vendor.hpp>
 #include <warp_fade.hpp>
@@ -655,7 +656,7 @@ void render_ingame(std::vector<std::uint8_t>& framebuffer,
         // (FUN_00499040, 0x4994bf) go over it.
         if (hud.under_control_panel) (*hud.under_control_panel)();
         if (npc_menu) draw_npc_menu(framebuffer, scene, *npc_menu, elapsed_ms);
-        if (speech) draw_speech(framebuffer, scene, *speech, elapsed_ms, hud.touch_compact);
+        if (speech && d2d::rules::speech_option(g_npc_speech).text) draw_speech(framebuffer, scene, *speech, elapsed_ms, hud.touch_compact);
         // FUN_00456ee0 calls FUN_0049ff10 and FUN_004a0e70 in stock's panel/text draw order;
         // d2d's typed item descriptions, speech and NPC menus are drawn by the surrounding frame code.
         if (hud_stats && !hud.hidden) draw_hud(framebuffer, scene, *hud_stats, hud, mouse_x, mouse_y);

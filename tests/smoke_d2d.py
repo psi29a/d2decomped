@@ -250,6 +250,7 @@ try:
             for _ in range(3):
                 x, y = npc_at(name)
                 cmd(f"move {x} {y - 40}"); frames(2); cmd(f"click {x} {y - 40}"); frames(60)
+                if state()["speech"] != "0": cmd("key Escape"); frames(6)       # a greeting: a click on its speaker doesn't cut it
                 if state()["menu"] != "0":
                     return
             raise AssertionError(f"{name}'s menu did not open")
