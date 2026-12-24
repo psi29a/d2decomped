@@ -43,6 +43,7 @@
 #include "ui.hpp"
 
 #include <ambient_dip.hpp>
+#include <chat_history.hpp>
 #include <client_sparks.hpp>
 #include <critters.hpp>
 #include <d2s_items.hpp>
@@ -363,6 +364,7 @@ struct ClientSession {
     auto draw_chat(std::vector<std::uint8_t>& framebuffer, bool left_open, bool right_open) const -> void;
     auto wrap_chat(const std::string& text, int width) const -> std::vector<std::string>;
     std::optional<std::string> chat_typing;                 // a chat message, being typed (Enter)
+    d2d::rules::ChatHistory chat_history;                   // this game's last lines sent: Up and Down while typing
     // Its caret (FUN_0047b450): drawn while shown; a draw past its period
     // since the last turn turns it, shown 500 ms, hidden 100 (0x713000 /
     // 0x713004, from 500 and shown; the clock only moves while it's drawn).

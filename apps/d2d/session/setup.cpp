@@ -241,6 +241,7 @@ auto ClientSession::enter() -> void {
         controls.open = false;
         world_ms = 0;                             // the World's clock starts from this frame (walk), not the last game's last tick
         tree_close_down = false;
+        chat_history = {};                              // 0x44e360
         panel_tohit_class = panel_behit_class = 0x13;   // FUN_00467a00: a new game's
         world.enter(character);
         lan_places.reset();

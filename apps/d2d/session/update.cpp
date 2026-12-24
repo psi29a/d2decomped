@@ -249,6 +249,7 @@ auto ClientSession::update(std::vector<std::uint8_t>& framebuffer, const Mouse& 
             // At most 255 units (the edit box's wchar buffer), each a code-page byte: the window is ANSI, so WM_CHAR
             // hands the box bytes (tbl::box_units, FUN_0047ca70).
             if (chat_typing) chat_typing->append(d2d::tbl::first_units(d2d::tbl::box_units(typed), 255 - std::min<std::size_t>(d2d::tbl::unit_count(*chat_typing), 255)));
+            if (chat_typing && mouse.press_this_frame && mouse.y > ui_height() - 0x31) chat_typing.reset();   // FUN_0047bc70
             bool box_took_enter = false;
             for (const auto key : keys_this_frame) {
                 if (chat_typing && key == SDLK_BACKSPACE && !chat_typing->empty()) d2d::tbl::pop_unit(*chat_typing);
@@ -269,8 +270,10 @@ auto ClientSession::update(std::vector<std::uint8_t>& framebuffer, const Mouse& 
                     if (!takers.chat) continue;
                 }
                 if (!chat_typing) { if (keys::bound(key_table, keys::kChat, virtual_key(key))) chat_typing = std::string{}; continue; }   // the key config's Chat (Enter); 0x47bdc0
+                if (mouse.any_key && (key == SDLK_UP || key == SDLK_DOWN)) *chat_typing = key == SDLK_UP ? chat_history.up() : chat_history.down();   // FUN_0047bca0: not a repeat
                 if (key != SDLK_RETURN && key != SDLK_KP_ENTER) continue;
                 if (const std::string_view line = *chat_typing; !line.empty()) {
+                    chat_history.sent(*chat_typing);
                     std::string_view target, message = line;
                     // "/players N" (FUN_0047c420), past the leading blanks (FUN_0047ca70): in
                     // single player or as the host (game types 0, 6, 8; a joiner's goes to the
