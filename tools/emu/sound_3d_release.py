@@ -11,20 +11,20 @@ Run: cd tools/emu && .venv/bin/python sound_3d_release.py --exe /path/to/game.ex
 sound module drop its three 3D interfaces. frontier-ring.md records that
 `sound_init` writes `DAT_00881744` from a `[vtbl+0xc]` CreateSoundBuffer and
 `DAT_00881740` and `DAT_008816d8` from two `[vtbl+0]` QueryInterface calls (the
-records `0x6de3d0`, IDirectSound3DListener, and `0x6de410`, the 3D manager), and
-runs this on any failure in that chain; `shutdown_881764` calls it as well.
-`XrefsTo 0x513af0` on 2026-12-22 lists three call sites: `FUN_00514060` at
-0x51407a and `FUN_005140d0` at 0x51445a and 0x5144f9.
+records `0x6de3d0`, the IDirectSound3DBuffer IID, and `0x6de410`, identity
+unverified), and runs this on any failure in that chain; `shutdown_881764`
+calls it as well. `XrefsTo 0x513af0` on 2026-12-22 lists three call sites:
+`FUN_00514060` at 0x51407a and `FUN_005140d0` at 0x51445a and 0x5144f9.
 
-    00513af0  MOV EAX,dword ptr [0x008816d8]  ; the listener
+    00513af0  MOV EAX,dword ptr [0x008816d8]  ; the second QueryInterface result
     00513af5  TEST EAX,EAX
     00513af7  JZ 0x00513b0b                   ; a null one is skipped
     00513af9  MOV ECX,dword ptr [EAX]         ; its vtable
     00513afb  MOV EDX,dword ptr [ECX + 0x8]   ; IUnknown::Release
-    00513afe  PUSH EAX                        ; the object, as thiscall ECX and one word
+    00513afe  PUSH EAX                        ; p as the stack word; ECX holds p's vtable
     00513aff  CALL EDX
     00513b01  MOV dword ptr [0x008816d8],0x0
-    00513b0b  MOV EAX,dword ptr [0x00881740]  ; the 3D manager
+    00513b0b  MOV EAX,dword ptr [0x00881740]  ; the first QueryInterface result
     00513b10  TEST EAX,EAX
     00513b12  JZ 0x00513b26
     00513b14  MOV ECX,dword ptr [EAX]
@@ -32,7 +32,7 @@ runs this on any failure in that chain; `shutdown_881764` calls it as well.
     00513b19  PUSH EAX
     00513b1a  CALL EDX
     00513b1c  MOV dword ptr [0x00881740],0x0
-    00513b26  MOV EAX,dword ptr [0x00881744]  ; the 3D buffer
+    00513b26  MOV EAX,dword ptr [0x00881744]  ; the 3D CreateSoundBuffer result
     00513b2b  TEST EAX,EAX
     00513b2d  JZ 0x00513b41
     00513b2f  MOV ECX,dword ptr [EAX]
@@ -43,7 +43,7 @@ runs this on any failure in that chain; `shutdown_881764` calls it as well.
     00513b41  RET
 
 Three blocks of the same five instructions, one per global, in that order. Each
-non-null pointer is released through its own vtable's slot +8 with the pointer in
+non-null pointer is released through its own vtable's slot +8 with its vtable in
 ECX and the same pointer as the one stack word, and its global then reads 0; a
 null pointer is skipped and leaves its global at 0. The entry takes no argument
 and answers nothing.
@@ -64,8 +64,8 @@ import emu
 
 GAME_SHA256 = "631066c1649c4ea9ffe48bf97e24c00bca1f7a6759c21150f1a79982589adaaf"
 FUNC = 0x513AF0
-LISTENER, MANAGER, BUFFER = 0x8816D8, 0x881740, 0x881744   # the order the entry works in
-GLOBAL_NAME = {LISTENER: "listener", MANAGER: "manager", BUFFER: "buffer"}
+G_3DC, G_3DB, G_3DA = 0x8816D8, 0x881740, 0x881744   # the order the entry works in
+GLOBAL_NAME = {G_3DC: "3dc", G_3DB: "3db", G_3DA: "3da"}
 SLOTS = (0x4, 0x8, 0xC)                                    # only +8 is the one it calls
 LIMIT = 20_000
 
@@ -78,14 +78,14 @@ class Rig:
         self.machine = machine
         self.calls = []
         self.objects = {}
-        for name in (LISTENER, MANAGER, BUFFER):
+        for name in (G_3DC, G_3DB, G_3DA):
             block = machine.alloc(4)          # the object: its first dword is the vtable
             vtable = machine.alloc(0x20)      # slots 0..7; +4, +8 and +0xc carry stubs
             machine.w32(block, vtable)
             self.objects[name] = (block, vtable)
             for slot in SLOTS:
                 stub = machine.alloc(8)
-                machine.hook(stub, self.release_of(name, slot), 1)   # one stack word on ECX
+                machine.hook(stub, self.release_of(name, slot), 1)   # it pops one stack word
                 machine.w32(vtable + slot, stub)       # after the hook: it rewrites the first bytes
 
     def release_of(self, name, slot):
@@ -96,12 +96,12 @@ class Rig:
             return 0
         return release
 
-    def run(self, listener, manager, buffer):
+    def run(self, g_3dc, g_3db, g_3da):
         """Point the three globals at stand-in objects (or at nothing) and call
         the entry."""
         machine = self.machine
         self.calls = []
-        for name, value in ((LISTENER, listener), (MANAGER, manager), (BUFFER, buffer)):
+        for name, value in ((G_3DC, g_3dc), (G_3DB, g_3db), (G_3DA, g_3da)):
             machine.w32(name, 0 if not value else self.objects[name][0])
 
         machine.call(FUNC, limit=LIMIT)
@@ -113,23 +113,23 @@ class Rig:
             if machine.r32(block) != vtable:
                 raise SystemExit(f"the object at {block:#x} lost its vtable pointer")
         return (list(self.calls),
-                tuple(machine.r32(x) for x in (LISTENER, MANAGER, BUFFER)))
+                tuple(machine.r32(x) for x in (G_3DC, G_3DB, G_3DA)))
 
 
 def model(case, objects, vtables, mutation=None):
     """What the entry should do, from the case's inputs only: the release log and
     the three globals afterwards. ``objects`` maps a global to the stand-in the
     rig puts there and ``vtables`` to the vtable that stand-in holds."""
-    listener, manager, buffer = case
-    ordered = (("listener", LISTENER, listener), ("manager", MANAGER, manager),
-               ("buffer", BUFFER, buffer))
+    g_3dc, g_3db, g_3da = case
+    ordered = (("3dc", G_3DC, g_3dc), ("3db", G_3DB, g_3db),
+               ("3da", G_3DA, g_3da))
     # A case names a global with a truthy word; the rig puts that global's own
     # stand-in there, so the model reads the same pointer the machine does.
     ordered = tuple((name, address, objects[address] if value else 0)
                     for name, address, value in ordered)
-    if mutation == "order_manager_first":                 # bug: the manager goes first
+    if mutation == "order_3db_first":                      # bug: the second global goes first
         ordered = (ordered[1], ordered[0], ordered[2])
-    elif mutation == "order_buffer_first":                # bug: the buffer goes first
+    elif mutation == "order_3da_first":                    # bug: the third global goes first
         ordered = (ordered[2], ordered[1], ordered[0])
 
     slot = 0x8
@@ -140,10 +140,10 @@ def model(case, objects, vtables, mutation=None):
 
     calls, after = [], {name: 0 for name, _address, _value in ordered}
     for name, address, value in ordered:
-        if mutation == "skip_listener" and name == "listener":
-            continue                                      # bug: the listener is never released
-        if mutation == "skip_buffer" and name == "buffer":
-            continue                                      # bug: the buffer is never released
+        if mutation == "skip_3dc" and name == "3dc":
+            continue                                      # bug: the first global is never released
+        if mutation == "skip_3da" and name == "3da":
+            continue                                      # bug: the third global is never released
         if not value:
             after[name] = 0                               # skipped: the global stays 0
             continue
@@ -152,15 +152,15 @@ def model(case, objects, vtables, mutation=None):
         ecx = value if mutation == "ecx_not_object" else vtables[address]
         word = 0 if mutation == "word_not_object" else value
         calls.append((name, slot, ecx, word))
-        if mutation == "keep_released" and name == "manager":
-            after[name] = value                           # bug: the manager's global stays set
+        if mutation == "keep_released" and name == "3db":
+            after[name] = value                           # bug: the second global stays set
         else:
             after[name] = 0
-    return calls, (after["listener"], after["manager"], after["buffer"])
+    return calls, (after["3dc"], after["3db"], after["3da"])
 
 
-MUTATIONS = ("order_manager_first", "order_buffer_first", "skip_listener",
-             "skip_buffer", "keep_released", "slot_plus_four", "slot_plus_c",
+MUTATIONS = ("order_3db_first", "order_3da_first", "skip_3dc",
+             "skip_3da", "keep_released", "slot_plus_four", "slot_plus_c",
              "ecx_not_object", "word_not_object")
 
 
