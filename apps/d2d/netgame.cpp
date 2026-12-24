@@ -701,7 +701,8 @@ auto NetGame::handle(const d2d::net::Bytes& packet) -> void {
         if (size >= 11 && read_u32(packet, 1) == self_id) {
             unit_at(0, read_u32(packet, 5)).flags = read_u16(packet, 9);
             if (auto* record = roster.find(read_u32(packet, 5))) record->flags = read_u16(packet, 9);
-        }
+        } else if (size >= 11 && read_u32(packet, 5) == self_id)
+            if (auto* record = roster.find(read_u32(packet, 1))) record->their_flags = read_u16(packet, 9);
         break;
     case 0x8b:   // relationship: +1 the other player, +5 its state (the party button's, FUN_00479eb0)
         if (size >= 6) {

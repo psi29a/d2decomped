@@ -12,6 +12,7 @@
 #include <font.hpp>
 #include <label.hpp>
 #include <palette.hpp>
+#include <party_hover.hpp>
 
 #include <algorithm>
 #include <array>
@@ -32,8 +33,8 @@ constexpr int kLeaveX = 0xe3, kLeaveBottom = 0x23;                // FUN_0049a51
 struct Box { int x, dy, flag, off, on; };
 constexpr std::array<Box, 4> kBoxes = { { { 0xe, 7, 8, 4, 6 }, { 0xf5, 0, 1, 0xc, 0xe }, { 0x10a, 0, 2, 0, 2 }, { 0x11f, 0, 4, 8, 10 } } };
 constexpr std::array<std::uint16_t, 7> kClassName = { 0x103a, 0x103b, 0x103d, 0x103e, 0x103c, 0x2771, 0x2772 };
-constexpr std::array<std::array<std::uint8_t, 3>, 9> kRgb{ { { 255, 255, 255 }, { 255, 77, 77 }, { 0, 255, 0 }, { 105, 105, 255 }, { 199, 179, 119 },
-                                                            { 105, 105, 105 }, { 255, 255, 255 }, { 255, 255, 255 }, { 255, 168, 0 } } };
+constexpr std::array<std::array<std::uint8_t, 3>, 10> kRgb{ { { 255, 255, 255 }, { 255, 77, 77 }, { 0, 255, 0 }, { 105, 105, 255 }, { 199, 179, 119 },
+                                                            { 105, 105, 105 }, { 255, 255, 255 }, { 255, 255, 255 }, { 255, 168, 0 }, { 255, 255, 100 } } };
 
 bool inside(int mouse_x, int mouse_y, int x, int bottom, int width, int height) {    // FUN_0049aa50
     return mouse_x >= panel_dx() + x && mouse_x <= panel_dx() + x + width && mouse_y >= panel_dy() + bottom - height && mouse_y <= panel_dy() + bottom;
@@ -59,6 +60,7 @@ PartyPanel::Click PartyPanel::input(const Mouse& mouse, const std::vector<Row>& 
         const auto& row = rows[i];
         if (row.relation != 1 && inside(mouse.x, mouse.y, 0xbe, bottom, 0x35, 0x14)) return { Click::kButton, row.id };
         for (const auto& box : kBoxes) {
+            if (box.flag == 1 && !own.hardcore) continue;       // 0x49b990: softcore, nothing
             if (!inside(mouse.x, mouse.y, box.x, bottom + box.dy, 0x14, 0x14)) continue;
             if (box.flag == 8 && !hostile_allowed(row, own)) return {};
             return { Click::kFlag, row.id, box.flag };
@@ -80,7 +82,7 @@ void PartyPanel::draw(std::vector<std::uint8_t>& framebuffer, const Scene& scene
     const auto& font8 = scene.font_small.line_height() > 0 ? scene.font_small : scene.font;
     // Centred: x less half the text's width (FUN_0049aaa0).
     const auto put = [&](const d2d::font::Font& font, const std::string& words, int x, int baseline, int colour, bool centred) {
-        const auto& rgb = kRgb[std::size_t(std::clamp(colour, 0, 8))];
+        const auto& rgb = kRgb[std::size_t(std::clamp(colour, 0, 9))];
         font.draw_tinted(framebuffer, std::uint32_t(ui_width()), std::uint32_t(ui_height()), pal, panel_dx() + (centred ? x - font.measure(words) / 2 : x),
                          panel_dy() + glyph_top(font, baseline), words, rgb[0], rgb[1], rgb[2]);
     };
@@ -105,6 +107,7 @@ void PartyPanel::draw(std::vector<std::uint8_t>& framebuffer, const Scene& scene
     // between parties.
     std::string tip_first, tip_second;
     int tip_x = 0;
+    const Row* named = nullptr;                                  // the row whose name the mouse is on
     for (std::size_t i = 0; i < rows.size() && int(i) < kMostRows; ++i) {
         const auto& row = rows[i];
         const int bottom = kFirstRow + kRowStep * int(i);
@@ -116,12 +119,12 @@ void PartyPanel::draw(std::vector<std::uint8_t>& framebuffer, const Scene& scene
         put(font8, string_id(scene, 0xd28) + string_id(scene, 0xf9d) + string_id(scene, 0xf9b) + party_level_digits(unsigned(row.level)), 0x10a, bottom + 12, colour, false);
         if (!row.area.empty() && row.party != 0xffff && row.party == own.party) put(font8, cut_party_area(row.area, measure8), 0x7e, bottom + 12, colour, false);
         if (own.fixed) continue;
-        if (row.relation != 1) {
-            cel(scene.party_buttons, 0, 0xbe, bottom);
-            const std::uint16_t word = row.relation == 0 ? 0x1036 : row.relation == 2 ? 0x1037 : row.relation == 3 ? 0x1038 : 0;
-            if (word) put(font8, string_id(scene, word), 0xbe + 0x1b, bottom - 2, 0, true);
-        }
+        if (row.relation != 1) cel(scene.party_buttons, 0, 0xbe, bottom);
+        if (const auto word = d2d::rules::party_button_word(row.relation, row.party != 0xffff, row.party == own.party); word.string != 0)
+            put(font8, string_id(scene, std::uint16_t(word.string)), word.left + 0x1b, bottom - 2, word.colour, true);
+        if (inside(mouse_x, mouse_y, 0x24, bottom, 0x68, 0x1a)) named = &row;
         for (const auto& box : kBoxes) {
+            if (box.flag == 1 && !own.hardcore) continue;       // 0x49a690
             // 0x479c20, 0x479c60, 0x479ca0, 0x479ce0
             cel(scene.party_boxes, (row.flags & box.flag) ? box.on : box.off, box.x, bottom + box.dy);
             if (box.flag == 8 && !hostile_allowed(row, own))
@@ -155,16 +158,31 @@ void PartyPanel::draw(std::vector<std::uint8_t>& framebuffer, const Scene& scene
     }
     cel(scene.store_buttons, close_down ? 11 : 10, kCloseX, kCloseBottom);
     if (own.party != 0xffff && !own.fixed && inside(mouse_x, mouse_y, kLeaveX, kLeaveBottom, 0x35, 0xb)) { tip_first = string_id(scene, 0x1018); tip_second.clear(); tip_x = 0xd5; }
-    // FUN_0049af60: a dark box (FUN_0049aaf0, 0xf high a line), the lines centred.
-    if (!tip_first.empty()) {
-        const int width = std::max(font8.measure(tip_first), font8.measure(tip_second)) + 10, lines = tip_second.empty() ? 1 : 2;
-        const int box_top = panel_dy() + 0x32 - 12, box_left = panel_dx() + tip_x - width / 2;
-        for (int y = std::max(box_top, 0); y < box_top + 15 * lines && y < height; ++y)
+    const auto dark_box = [&](int box_left, int box_top, int width, int box_height) {
+        for (int y = std::max(box_top, 0); y < box_top + box_height && y < height; ++y)
             for (int x = std::max(box_left, 0); x < box_left + width && x < ui_width(); ++x)
                 for (int channel = 0; channel < 3; ++channel) {
                     auto& value = framebuffer[(std::size_t(y) * std::size_t(ui_width()) + std::size_t(x)) * 4 + std::size_t(channel)];
                     value = std::uint8_t(value / 4);
                 }
+    };
+    if (named) {                                                 // FUN_0049b030
+        const auto hover = d2d::rules::party_hover(named->cls, named->flags, named->their_flags, own.hardcore);
+        const auto line = [&](int id) {
+            std::string words = id < 0 ? std::string{} : string_id(scene, std::uint16_t(id));
+            if (const auto at = words.find("%s"); at != std::string::npos) words.replace(at, 2, named->name);
+            return words;
+        };
+        const auto first = line(hover.first), second = line(hover.second);
+        dark_box(panel_dx() + 0x24, panel_dy() + 0x23, std::max(font8.measure(first), font8.measure(second)) + 10, second.empty() ? 0x10 : 0x1e);
+        put(font8, first, 0x29, 0x32, hover.first_colour, false);
+        if (!second.empty()) put(font8, second, 0x29, 0x41, hover.second_colour, false);
+        return;
+    }
+    // FUN_0049af60: a dark box (FUN_0049aaf0, 0xf high a line), the lines centred.
+    if (!tip_first.empty()) {
+        const int width = std::max(font8.measure(tip_first), font8.measure(tip_second)) + 10, lines = tip_second.empty() ? 1 : 2;
+        dark_box(panel_dx() + tip_x - width / 2, panel_dy() + (lines == 2 ? 0x23 : 0x2a), width, 15 * lines);
         put(font8, tip_first, tip_x, lines == 2 ? 0x32 : 0x37, 0, true);
         if (lines == 2) put(font8, tip_second, tip_x, 0x41, 0, true);
     }

@@ -226,7 +226,7 @@ auto World::view() const -> View {
             view.roster.push_back({ std::uint32_t(player.id), player.character.name, std::max(player.character.character_class, 0), int(player.character.stats.get(d2d::d2s::kLevel)),
                                     player.party, same_party(player, *actor) && theirs ? theirs->id : 0, actor->relations.party_state(actor->id, player.id), life,
                                     // 0x55b350: the node's flags, 0 for oneself or no node.
-                                    actor->relations.get(actor->id, player.id, 0xffff) });
+                                    actor->relations.get(actor->id, player.id, 0xffff), player.relations.get(player.id, actor->id, 0xffff) });
         };
         for (const auto& player : players) roster_row(*player);
         for (const Player* player : elsewhere) roster_row(*player);
