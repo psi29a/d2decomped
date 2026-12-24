@@ -57,7 +57,7 @@ struct Player {
             }
             tap(Button::DpadDown);
         }
-        assert(!"the d-pad never reached the key");
+        assert(false && "the d-pad never reached the key");
     }
 };
 
