@@ -843,6 +843,7 @@ auto World::use_portal(std::uint32_t now_ms) -> void {
         // FUN_005353f0): the pair closes (FUN_00584870). Anyone else's trip
         // keeps it.
         if (arrival == actor->portal_pair) close_portal_pair(arrival);
+        actor->just_portaled_until = now_ms + 75 * kTickMs;         // 0x584c89: event 0xc ends it
         arrive(other_end.level, other_end.x, other_end.y + 0.6f, "a town portal");
     }
 

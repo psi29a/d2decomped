@@ -255,6 +255,7 @@ auto World::bring_party(const Level* from, const Level* destination, float x, fl
         player.target_x = spot_x; player.target_y = spot_y;
         player.player.goal_x = player.target_x; player.player.goal_y = player.target_y;   // the path's SP3 with it (Hero::target_x)
         player.interact_npc = player.pick_item = player.take_warp = player.take_portal = -1;
+        player.just_portaled_until = 0;
     });
 }
 

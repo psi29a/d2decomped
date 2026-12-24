@@ -320,6 +320,7 @@ struct World {
         int   pick_item = -1;                  // the ground item being walked to (its unit id)
         bool  pick_to_cursor = false;          // ...into the hand (cmd::Pickup::to_cursor)
         int take_portal = -1;                  // the portal (0..3) the player is walking to
+        std::uint32_t just_portaled_until = 0; // state 0x66, out of a town portal: a click on one only walks to it
         std::pair<const Level*, int> orifice{ nullptr, -1 };   // the Horadric orifice whose panel they have open
         // The player's corpses (FUN_0057f700): where they fell, what they wore
         // and had in hand, 75% of the experience the death took; at most 16

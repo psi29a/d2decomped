@@ -1175,6 +1175,7 @@ auto World::apply(const Command& command, std::uint32_t now_ms) -> void {
                 const auto& entry_portal = portal[std::size_t(-2000 - interact->npc)];
                 if (entry_portal.level != level) return;
                 walk_to(entry_portal.x, entry_portal.y, true);
+                if (now_ms < actor->just_portaled_until && portal_object(std::size_t(-2000 - interact->npc)) == 59) return;   // FUN_00461890
                 actor->take_portal = -2000 - interact->npc;
                 return;
             }
