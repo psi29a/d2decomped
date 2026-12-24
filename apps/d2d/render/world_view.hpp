@@ -111,6 +111,7 @@ struct Unit {
     // The cursor pick's weighing (rules::CursorUnit): its type's rank (0x711f98), and a door's mode and axis.
     int pick_rank = 0;
     bool door = false, door_open = false, door_on_y = false;
+    bool dim = false;                    // not drawn bright under the cursor (rules::stays_dim)
 };
 // A player's unit: our own (npc -1) or another player's (-4000 - i); not a monster with a player's overlay_class.
 [[nodiscard]] inline bool is_player_unit(const Unit& unit) { return unit.overlay_class == 1 && (unit.npc == -1 || (unit.npc <= -4000 && unit.npc > kOwnPetNpc)); }

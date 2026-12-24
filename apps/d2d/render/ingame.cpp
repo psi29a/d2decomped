@@ -23,6 +23,7 @@
 #include <hover_box.hpp>
 #include <item_price.hpp>
 #include <language.hpp>
+#include <object_ids.hpp>
 #include <palette.hpp>
 #include <panel_view.hpp>
 #include <show_items.hpp>
@@ -241,6 +242,7 @@ void render_ingame(std::vector<std::uint8_t>& framebuffer,
             if (units.back().object) {
                 units.back().pick_rank = -6;
                 units.back().door = npc.door;
+                units.back().dim = d2d::rules::stays_dim(npc.object_id);
                 units.back().door_open = game::mode_index(object_mode) != 0;   // unit +0x10
                 units.back().door_on_y = npc.orientation == 1;
             }
@@ -279,7 +281,7 @@ void render_ingame(std::vector<std::uint8_t>& framebuffer,
                               merc_state->dir, merc_label, merc_state->mode_ms, -2 });
         units.insert(units.end(), extra_units.begin(), extra_units.end());
         if (g_drawn.cursor)                               // last frame's: brighter (render_world)
-            for (auto& unit : units) if (unit.name && cursor_pick(unit.npc, unit.id) == *g_drawn.cursor) unit.highlight = true;
+            for (auto& unit : units) if (unit.name && cursor_pick(unit.npc, unit.id) == *g_drawn.cursor && !unit.dim) unit.highlight = true;
         std::vector<std::pair<const Unit*, std::array<int, 4>>> hits;
         std::vector<std::pair<const Unit*, std::array<int, 2>>> items;   // each drawn ground item and where it stands on screen
         render_world(world, scene, level, cam_x, cam_y, elapsed_ms, units, world_mouse_x, mouse_y, &hits, light, rain, show_items ? &items : nullptr);

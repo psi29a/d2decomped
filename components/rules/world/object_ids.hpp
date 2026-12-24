@@ -18,6 +18,14 @@ inline constexpr int kItem = 4;
 inline constexpr int kWarp = 5;
 }  // namespace unit_type
 
+// Not drawn bright under the cursor (FUN_00464370): objects.txt SubClass 0x80, the doors, beds, dummies and a trap.
+constexpr bool stays_dim(int object_id) {
+    switch (object_id) {
+        case 129: case 247: case 248: case 250: case 256: case 257: case 258: case 289: case 364: return true;
+        default: return false;
+    }
+}
+
 // objects.txt OperateFn: what operating the object does (docs/research/re/objects.md).
 namespace operate_fn {
 inline constexpr int kCasket = 1;           // FUN_00586410: opens only when its round drops
