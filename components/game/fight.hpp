@@ -210,6 +210,7 @@ struct Fight {
         // the right hand's, [1] the left's; `two_hands` while both hold a usable weapon.
         std::array<d2d::rules::Fighter, 2> hand_combat{};
         bool two_hands = false;
+        std::uint32_t phrase_ms = 0;           // the frame of its last spoken phrase (World, cmd::Phrase)
         int talon_column = 0;                  // the calc of Dragon Talon's knockback at the unit it kicks (rules::knockback_calc)
         int blow_hand = -1;                    // a blow that names its hand (Whirlwind's each weapon), -1 by the skill
         d2d::rules::StatSum psum{};            // the player's stats (gear, passives, masteries, states) as of this frame

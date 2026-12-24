@@ -709,6 +709,14 @@ auto World::apply(const Command& command, std::uint32_t now_ms) -> void {
             if (other && click->action >= 0 && click->action <= 10) party_action(*other, click->action, click->bits, now_ms);
             return;
         }
+        // FUN_0054c070: one a frame each (unit event waiting, +0xc4 bit 10); every client that sees the player plays it (0x2c).
+        if (const auto* phrase = std::get_if<cmd::Phrase>(&command)) {
+            if (phrase->which < 0 || phrase->which > 7 || actor->phrase_ms == now_ms) return;
+            actor->phrase_ms = now_ms;
+            cues.cue_on(unit_key(kSoundOnPlayer, actor->id), d2d::rules::sound_ids::phrase(actor->character.character_class, phrase->which) + int(now_ms / 40 & 1), now_ms,
+                        actor->player.x, actor->player.y);
+            return;
+        }
         if (const auto* say = std::get_if<cmd::Say>(&command)) {   // typed chat: to everyone in the game
             if (!say->text.empty()) announce({ ev::Message::chat, actor->character.name, std::string(d2d::tbl::units_within(say->text, 255)), 0, actor->id });
             d2d::log::info("chat: {}: {}", actor->character.name, say->text);

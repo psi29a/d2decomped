@@ -163,14 +163,10 @@ auto ClientSession::function_held(int action) const -> bool {   // 0x44ce90
 // voice (FUN_004cb9c0: its sound table's +0x20, - 0x32 + phrase * 2: one
 // of the phrase's two takes). English shows no text with it (FUN_004a0200
 // only does for languages 6, 7 and 9: take_heard_sounds).
-auto ClientSession::say_sound(int cls, int phrase) -> int {
-        static constexpr std::array<int, 7> kChatSound = { 0xb79, 0xcb1, 0xc15, 0xc63, 0xbc7, 0xd4d, 0xcff };   // amazon_chat_a_1 ...
-        return kChatSound[std::size_t(std::clamp(cls, 0, 6))] + 2 * std::clamp(phrase, 0, 7);
-    }
-
 auto ClientSession::say(int phrase) -> void {
-        audio_say = say_sound(int(character.header.cls), phrase);
-        if (net_game) net_game->phrase(std::uint16_t(0x19 + phrase));
+        if (!net_game) { send(cmd::Phrase{ phrase }); return; }
+        audio_say = d2d::rules::sound_ids::phrase(int(character.header.cls), phrase);
+        net_game->phrase(std::uint16_t(d2d::rules::sound_ids::kFirstPhrase + phrase));
     }
 
 // Clear Screen (FUN_0044c6b0): every closable panel shuts, and the automap.
