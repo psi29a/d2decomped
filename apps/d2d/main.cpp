@@ -506,7 +506,15 @@ static Screen parse_screen(std::string_view text) {
     if (text == "othermultiplayer") return Screen::OtherMultiplayer;
     if (text == "tcpip")      return Screen::TcpIp;
     if (text == "endgame")    return Screen::Endgame;
+    if (text == "trademark")  return Screen::Trademark;
     return Screen::Title;
+}
+
+// The keys that leave the trademark screen: those D2Win's table hands to a control (d2win-messages.md, rows 8 to 26).
+static bool trademark_key(SDL_Keycode key) {
+    static constexpr std::array kKeys{ SDLK_BACKSPACE, SDLK_LEFT, SDLK_RIGHT, SDLK_HOME, SDLK_END, SDLK_DELETE, SDLK_UP, SDLK_DOWN, SDLK_PAGEUP,
+        SDLK_PAGEDOWN, SDLK_RETURN, SDLK_KP_ENTER, SDLK_R, SDLK_N, SDLK_H, SDLK_TAB, SDLK_SPACE, SDLK_F1 };
+    return std::ranges::find(kKeys, key) != kKeys.end();
 }
 
 // Frame pacer — sleeps whatever's left of the frame's budget after render.
@@ -700,7 +708,9 @@ int run_windowed(std::vector<std::uint8_t>& framebuffer,
     std::array<std::string, kCinematicVideo.size()> cinematic_video;
     for (std::size_t movie = 0; movie < cinematic_video.size(); ++movie)
         cinematic_video[movie] = localized_video(video_mpqs, scene ? scene->language : 0, kCinematicVideo[movie]);
-    if (scene && !video_mpqs.empty() && g_video && (g_start_screen.empty() || g_start_screen == "video")) {
+    const bool startup = scene && g_video && (g_start_screen.empty() || g_start_screen == "video");
+    if (startup) screen = Screen::Trademark;      // the videos' end too (FUN_00435230)
+    if (startup && !video_mpqs.empty()) {
         video_queue = { R"(Data\Local\Video\New_BLIZ640x480.bik)", R"(Data\Local\Video\BlizNorth640x480.bik)" };
         std::string seen;
         if (std::ifstream file(g_user_dir / "cinematics_seen"); file) std::getline(file, seen, '\0');
@@ -727,7 +737,9 @@ int run_windowed(std::vector<std::uint8_t>& framebuffer,
     d2d::video::Player video;
     bool video_playing = false;
     std::uint32_t video_start = 0;
-    Screen video_return = Screen::Title;        // where the video screen goes when done
+    Screen video_return = startup ? Screen::Trademark : Screen::Title;   // where the video screen goes when done
+    std::optional<std::uint32_t> trademark_since;
+    bool cursor_waits = false;                  // the hand isn't drawn till the mouse moves (0x72dc3c)
     EndgameUI endgame;
     auto read_seen = [&] {
         std::string seen;
@@ -1539,7 +1551,7 @@ int run_windowed(std::vector<std::uint8_t>& framebuffer,
                     video_playing = false;
                     video_queue.clear();
                     // ACT04END skipped: the endgame screen still comes.
-                    if (std::exchange(video_return, Screen::Title) == Screen::Endgame) { screen = Screen::Endgame; break; }
+                    if (const Screen next = std::exchange(video_return, Screen::Title); next == Screen::Endgame || next == Screen::Trademark) { screen = next; break; }
                 }
                 for (auto& button : title.buttons) update_button(button, mouse, screen, quit);
                 if (screen == Screen::CharSelect) {           // SINGLE PLAYER
@@ -1548,6 +1560,14 @@ int run_windowed(std::vector<std::uint8_t>& framebuffer,
                     g_lan_host_port = g_cli_lan_host_port;
                 }
                 render_title(framebuffer, *scene, title.buttons, now_ms, title.version);
+                break;
+            case Screen::Trademark:
+                if (!trademark_since) {
+                    trademark_since = now_ms;
+                    cursor_waits = true;
+                }
+                if (mouse.press_this_frame || std::ranges::any_of(keys_this_frame, trademark_key) || trademark_done(*trademark_since, now_ms)) screen = Screen::Title;
+                render_trademark(framebuffer, *scene, now_ms);
                 break;
             case Screen::OtherMultiplayer:
                 for (auto& button : other_multiplayer.buttons) update_button(button, mouse, screen, quit);
@@ -2144,7 +2164,10 @@ int run_windowed(std::vector<std::uint8_t>& framebuffer,
             // item, an identify pick, a pad's field mode), so a release then can't leave it pressed.
             if (mouse.press_this_frame) cursor_anim.press(now_ms);
             if (mouse.release_this_frame) cursor_anim.release(now_ms);
-            if (mouse.x != cursor_seen.first || mouse.y != cursor_seen.second) cursor_anim.move(now_ms);
+            if (mouse.x != cursor_seen.first || mouse.y != cursor_seen.second) {
+                cursor_anim.move(now_ms);
+                if (cursor_seen.first >= 0) cursor_waits = false;
+            }
             cursor_seen = { mouse.x, mouse.y };
             const int cursor_dx = win.ui_offset();
             bool os_cursor = false;   // the OS shows the gauntlet this frame (hw_cursor.hpp)
@@ -2158,7 +2181,7 @@ int run_windowed(std::vector<std::uint8_t>& framebuffer,
                 const auto& frame = scene->cursor_buysell.frame(0, 0);
                 blit_sprite(framebuffer, frame, pal, mouse.x + cursor_dx + frame.offset_x,
                             mouse.y + 0x21 + frame.offset_y - int(frame.height) + 1);
-            } else if (screen != Screen::Video && !pad_cursor_hidden && scene->cursor.frames_per_direction() >= 8) {   // hidden over cinematics
+            } else if (screen != Screen::Video && !pad_cursor_hidden && !cursor_waits && scene->cursor.frames_per_direction() >= 8) {   // hidden over cinematics
                 const auto& pal = screen == Screen::InGame
                                       ? (scene->act_pal.entries().empty() ? scene->pal : scene->act_pal)
                                   : screen == Screen::CharCreate ? scene->charselect_pal : scene->pal;

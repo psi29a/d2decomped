@@ -42,7 +42,7 @@ std::optional<int> parse_options(int argc, char** argv, Options& options) {
                    "Enable the devctl crash-test command (requires crash reporting)");
     app.add_option("--start-screen", options.start_screen,
                    "Jump directly to a screen at startup")
-        ->check(CLI::IsMember({"title", "credits", "charselect", "charcreate", "ingame", "video", "othermultiplayer", "tcpip", "endgame"}));
+        ->check(CLI::IsMember({"title", "credits", "charselect", "charcreate", "ingame", "video", "othermultiplayer", "tcpip", "endgame", "trademark"}));
     app.add_option("--start-class", options.start_class,
                    "Preselect a class index (0..6)")
         ->check(CLI::Range(0, 6));

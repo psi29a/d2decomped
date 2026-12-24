@@ -60,6 +60,7 @@ struct Scene : GameData {
     d2d::dc6::Sprite      btn_wide2;          // WideButtonBlank02
     d2d::dc6::Sprite      btn_narrow;         // NarrowButtonBlank
     d2d::dc6::Sprite      btn_short;          // ShortButtonBlank
+    d2d::dc6::Sprite      trademark;          // trademarkscreenEXP.dc6, else trademark.dc6 (record 2)
     d2d::dc6::Sprite      credits_bg;         // creditsbckgexpand.dc6 (or classic fallback)
     bool                   title_expansion = true; // FUN_004336c0 chooses title records 0x10..0x13 when true
     // Character-creation screen (loaded by FUN_004326f0). SP button hops here.

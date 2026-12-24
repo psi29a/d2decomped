@@ -17,6 +17,7 @@
 
 namespace d2d::client {
 
+void render_trademark(std::vector<std::uint8_t>& framebuffer, const Scene& scene, std::uint32_t elapsed_ms);
 void render_title(std::vector<std::uint8_t>& framebuffer,
                   const Scene& scene,
                   std::span<const Button> buttons,

@@ -43,6 +43,7 @@ namespace d2d::client {
 const char* screen_name(Screen screen) {
     switch (screen) {
         case Screen::Title:      return "title";
+        case Screen::Trademark:  return "trademark";
         case Screen::Credits:    return "credits";
         case Screen::CharSelect: return "charselect";
         case Screen::CharCreate: return "charcreate";

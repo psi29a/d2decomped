@@ -558,6 +558,8 @@ std::optional<Scene> load_scene(const fs::path& data_dir, const fs::path& patch_
         scene.fechar_pl2 = d2d::palette::Pl2(mpqs.read(
                                 R"(data\global\palette\fechar\Pal.PL2)"));
         scene.background = d2d::dc6::Sprite(*title);
+        for (const char* name : { R"(data\global\ui\FrontEnd\trademarkscreenEXP.dc6)", R"(data\global\ui\FrontEnd\trademark.dc6)" })
+            if (const auto bytes = mpqs.try_read(name)) { scene.trademark = d2d::dc6::Sprite(*bytes); break; }
         scene.logo_static = d2d::dc6::Sprite(mpqs.read(R"(data\global\ui\FrontEnd\Diablo2.dc6)"));
         scene.logo_bl = d2d::dc6::Sprite(mpqs.read(R"(data\global\ui\FrontEnd\D2logoBlackLeft.DC6)"));
         scene.logo_br = d2d::dc6::Sprite(mpqs.read(R"(data\global\ui\FrontEnd\D2logoBlackRight.DC6)"));

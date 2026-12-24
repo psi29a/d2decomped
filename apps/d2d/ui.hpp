@@ -32,7 +32,7 @@ namespace d2d::client {
 
 // --- Screen state machine + mouse routing ---------------------------------
 
-enum class Screen { Title, Credits, CharSelect, CharCreate, InGame, Video, Cinematics, OtherMultiplayer, TcpIp, Endgame };
+enum class Screen { Title, Credits, CharSelect, CharCreate, InGame, Video, Cinematics, OtherMultiplayer, TcpIp, Endgame, Trademark };
 
 // A class on the char-create screen: game.exe's control state (rules::ClassAnimState: idle nu1, hovered nu2,
 // forward fw, selected nu3, back bw), when it began, and the frame it shows (advance_char_states).

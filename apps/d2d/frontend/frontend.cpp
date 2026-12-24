@@ -100,6 +100,39 @@ static void draw_button_chrome(std::vector<std::uint8_t>& framebuffer, const d2d
                 [&] { blit_button_chrome(framebuffer, pal, *button.chrome, button.x, button.y, pressed); });
 }
 
+static void draw_logo(std::vector<std::uint8_t>& framebuffer, const Scene& scene, std::uint32_t elapsed_ms) {
+    // "DIABLO II" animated logo halves — per RE records at 0x708e30 and
+    // 0x708e60, both anchored at (400, 120). Each DC6 frame's bottom-left
+    // origin (per DCC convention) places itself relative to that anchor.
+    // Black silhouettes first, then fire fills on top with the warm-tint
+    // hack (PL2 hue-variation colormap remains a follow-up).
+    const auto n_logo = scene.logo_bl.frames_per_direction();
+    const auto frame_index = (n_logo == 0) ? 0u
+        : std::uint32_t((elapsed_ms / kBaseFrameMs) % n_logo);
+    constexpr int kLogoAnchorX = 400;
+    constexpr int kLogoAnchorY = 120;
+    blit_at_anchor    (framebuffer, scene.logo_bl.frame(0, frame_index), scene.pal, kLogoAnchorX, kLogoAnchorY);
+    blit_at_anchor    (framebuffer, scene.logo_br.frame(0, frame_index), scene.pal, kLogoAnchorX, kLogoAnchorY);
+    blit_additive  (framebuffer, scene.logo_fl.frame(0, frame_index), scene.pal, &scene.sky_pl2, kLogoAnchorX, kLogoAnchorY);
+    blit_additive  (framebuffer, scene.logo_fr.frame(0, frame_index), scene.pal, &scene.sky_pl2, kLogoAnchorX, kLogoAnchorY);
+}
+
+// FUN_0042fb20: record 2's picture, the burning logo and record 4's box, its two lines in FontFormal12 and colour 4.
+void render_trademark(std::vector<std::uint8_t>& framebuffer, const Scene& scene, std::uint32_t elapsed_ms) {
+    blit_dc6_grid(framebuffer, scene.trademark, scene.pal, 0, 0, scene.bg_tiles_across);
+    draw_logo(framebuffer, scene, elapsed_ms);
+    const auto line = [&](std::uint16_t text_id) {
+        const auto found = lookup_string(scene, text_id);
+        return found ? u16_to_utf8(*found) : std::string{};
+    };
+    const std::array lines{ scene.title_expansion ? trademark_years(line(0x557a), "2001") : trademark_years(line(0x13f0), "2000"), line(0x13f1) };
+    const auto& font = scene.font_formal12;
+    const auto gold = scene.sky_pl2.text_palette(scene.pal, 4);
+    for (const auto& row : d2d::font::text_box_rows({ lines.begin(), lines.end() }, 100, 580, 600, 80, font.line_height(), [&](std::string_view text) { return font.measure(text); },
+                                                       0, 0, d2d::font::text_row_space(scene.language, font.tbl_height())))
+        font.draw_tinted_baseline(framebuffer, kScreenWidth, kScreenHeight, gold, row.x, row.baseline, row.text, 255, 255, 255);
+}
+
 void render_title(std::vector<std::uint8_t>& framebuffer,
                   const Scene& scene,
                   std::span<const Button> buttons,
@@ -120,20 +153,7 @@ void render_title(std::vector<std::uint8_t>& framebuffer,
     // never load classic-only, so `logo_static` is intentionally unused.
     (void)scene.logo_static;
 
-    // "DIABLO II" animated logo halves — per RE records at 0x708e30 and
-    // 0x708e60, both anchored at (400, 120). Each DC6 frame's bottom-left
-    // origin (per DCC convention) places itself relative to that anchor.
-    // Black silhouettes first, then fire fills on top with the warm-tint
-    // hack (PL2 hue-variation colormap remains a follow-up).
-    const auto n_logo = scene.logo_bl.frames_per_direction();
-    const auto frame_index = (n_logo == 0) ? 0u
-        : std::uint32_t((elapsed_ms / kBaseFrameMs) % n_logo);
-    constexpr int kLogoAnchorX = 400;
-    constexpr int kLogoAnchorY = 120;
-    blit_at_anchor    (framebuffer, scene.logo_bl.frame(0, frame_index), scene.pal, kLogoAnchorX, kLogoAnchorY);
-    blit_at_anchor    (framebuffer, scene.logo_br.frame(0, frame_index), scene.pal, kLogoAnchorX, kLogoAnchorY);
-    blit_additive  (framebuffer, scene.logo_fl.frame(0, frame_index), scene.pal, &scene.sky_pl2, kLogoAnchorX, kLogoAnchorY);
-    blit_additive  (framebuffer, scene.logo_fr.frame(0, frame_index), scene.pal, &scene.sky_pl2, kLogoAnchorX, kLogoAnchorY);
+    draw_logo(framebuffer, scene, elapsed_ms);
 
     // Buttons — chrome frames from RE'd assets: 2-frame (normal/pressed)
     // for Short/Medium, 4-frame two-piece composite for Wide/Narrow. No
