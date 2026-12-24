@@ -10,9 +10,9 @@
 
 namespace d2d::rules {
 
-bool name_edit_allows(std::u16string_view text, char16_t unit, int at) {
+bool name_edit_allows(std::u16string_view text, char16_t unit, int index) {
     if ((unit >= u'A' && unit <= u'Z') || (unit >= u'a' && unit <= u'z')) return true;
-    return (unit == u'-' || unit == u'_') && at != 0 && text.find_first_of(u"-_") == std::u16string_view::npos;
+    return (unit == u'-' || unit == u'_') && index != 0 && text.find_first_of(u"-_") == std::u16string_view::npos;
 }
 
 EditBox::EditBox(const EditBoxPlace& place, int limit, Allows allows) : place_(place), limit_(limit), allows_(std::move(allows)) {}
@@ -96,9 +96,9 @@ bool EditBox::command(EditCommand what, std::u16string& clipboard, const Width& 
             if (!edit_printable(clipboard[each]) || !allows_(text_, clipboard[each], caret_ + int(each))) return false;
         std::u16string pasted = clipboard;
         std::erase_if(pasted, [](char16_t unit) { return unit == u'\r' || unit == u'\n'; });
-        const int at = anchor_ == -1 ? caret_ : anchor_;
-        text_.insert(std::size_t(at), pasted);
-        caret_ = at + int(pasted.size());
+        const int index = anchor_ == -1 ? caret_ : anchor_;
+        text_.insert(std::size_t(index), pasted);
+        caret_ = index + int(pasted.size());
         clear_selection();
     } else if (what == EditCommand::all) select_all();
     else if (selected()) {
@@ -167,7 +167,7 @@ void EditBox::mouse(int x, int y, std::uint32_t now_ms, bool shift, const Width&
 EditBoxView EditBox::view() const {
     const int first = std::clamp(first_, 0, length()), last = std::clamp(last_ + 1, first, length());
     const auto [low, high] = selected() ? selection() : std::pair{ 0, 0 };
-    const auto within = [&](int at) { return std::clamp(at, first, last) - first; };
+    const auto within = [&](int index) { return std::clamp(index, first, last) - first; };
     return { text_.substr(std::size_t(first), std::size_t(last - first)), std::clamp(caret_ - first, 0, last - first), within(low), within(high) };
 }
 

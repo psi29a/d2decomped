@@ -24,8 +24,8 @@ MotionState motion_after(const MotionRecord& motion, int steps) {
     const Toss& toss = motion.toss;
     MotionState out{ {}, toss.bounces };
     steps += motion.ahead - motion.from;
-    out.at = motion.position;
-    if (toss.frames > 0) out.at = { 0, 0, toss.height };
+    out.place = motion.position;
+    if (toss.frames > 0) out.place = { 0, 0, toss.height };
     if (steps <= 0 || motion.none()) return out;
     std::array<std::int32_t, 3> raw{}, velocity{};
     std::int32_t pull = 0;
@@ -64,7 +64,7 @@ MotionState motion_after(const MotionRecord& motion, int steps) {
         if (stopped) break;
     }
     const int at_x = raw[0] >> 11, at_y = raw[1] >> 11;
-    out.at = { at_x, at_y, raw[2] >> 11 };
+    out.place = { at_x, at_y, raw[2] >> 11 };
     out.draw = { (at_x - at_y) >> 1, (at_x + at_y) >> 2, -(raw[2] >> 11) };
     return out;
 }

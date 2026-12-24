@@ -12,8 +12,8 @@
 #include <gamedata.hpp>
 #include <level.hpp>
 #include <level_ids.hpp>
+#include <npc.hpp>
 #include <object_ids.hpp>
-#include <quests.hpp>
 #include <quests_act4.hpp>
 #include <test_data.hpp>
 #include <world.hpp>

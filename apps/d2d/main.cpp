@@ -68,6 +68,7 @@
 #ifdef D2D_WITH_SENTRY
 #include <sentry.h>
 #endif
+#include <class_anim.hpp>
 #include <sound_ids.hpp>
 #include <switches.hpp>
 #include <tcp.hpp>

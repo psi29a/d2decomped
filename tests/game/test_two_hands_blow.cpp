@@ -10,6 +10,7 @@
 #include <character.hpp>
 #include <character_store.hpp>
 #include <combat.hpp>
+#include <d2s.hpp>
 #include <d2s_items.hpp>
 #include <ds1.hpp>
 #include <fight.hpp>

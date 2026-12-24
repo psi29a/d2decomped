@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "frontend/edit_field.hpp"
 
+#include "frontend/edit_input.hpp"
 #include "scene.hpp"
-#include "screen.hpp"
 #include "ui.hpp"
 
 #include <edit_box.hpp>
@@ -68,7 +68,7 @@ void draw_edit_field(std::vector<std::uint8_t>& framebuffer, const Scene& scene,
     const auto& font = scene.font_formal12;
     const auto& place = field.box.place();
     const auto view = field.box.view();
-    const auto text = [&](int from, int to) { return d2d::tbl::units_text(std::u16string_view(view.text).substr(std::size_t(from), std::size_t(to - from))); };
+    const auto text = [&](int first, int last) { return d2d::tbl::units_text(std::u16string_view(view.text).substr(std::size_t(first), std::size_t(last - first))); };
     const int x = place.left + place.pad_x, baseline = place.bottom - place.height + place.pad_y + 16;
     if (view.selected_from != view.selected_to) {
         const int left = x + font.measure(text(0, view.selected_from)), right = left + font.measure(text(view.selected_from, view.selected_to));

@@ -22,6 +22,7 @@
 #include <door_swing.hpp>
 #include <hover_box.hpp>
 #include <language.hpp>
+#include <level.hpp>
 #include <level_ids.hpp>
 #include <light.hpp>
 #include <log.hpp>
@@ -32,6 +33,7 @@
 #include <panel_view.hpp>
 #include <quests.hpp>
 #include <rules.hpp>
+#include <sequences.hpp>
 #include <spawning.hpp>
 #include <uniques.hpp>
 #include <userdir.hpp>

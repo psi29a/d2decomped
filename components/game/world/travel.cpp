@@ -24,6 +24,7 @@
 #include <monsters.hpp>
 #include <object_ids.hpp>
 #include <player_relations.hpp>
+#include <points.hpp>
 #include <quests.hpp>
 #include <quests_act3.hpp>
 #include <quests_act5.hpp>

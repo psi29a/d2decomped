@@ -16,7 +16,6 @@
 #include <quests.hpp>
 #include <quests_act5.hpp>
 #include <rules.hpp>
-#include <text_units.hpp>
 
 #include <algorithm>
 #include <cstddef>
@@ -25,7 +24,6 @@
 #include <functional>
 #include <span>
 #include <string>
-#include <utility>
 #include <vector>
 
 namespace d2d::client {
@@ -324,11 +322,11 @@ void draw_box_frame(std::vector<std::uint8_t>& framebuffer, const Scene& scene, 
 
 // FUN_00430cd0: UTF-16 by its byte-order mark, the big end first too (FUN_0042e5d0 swaps each unit), else a unit a byte.
 std::u16string credits_text(std::span<const std::byte> bytes) {
-    const auto byte = [&](std::size_t at) { return std::uint8_t(bytes[at]); };
+    const auto byte = [&](std::size_t index) { return std::uint8_t(bytes[index]); };
     const bool little = bytes.size() >= 2 && byte(0) == 0xff && byte(1) == 0xfe, big = bytes.size() >= 2 && byte(0) == 0xfe && byte(1) == 0xff;
     std::u16string text;
-    if (!little && !big) for (std::size_t at = 0; at < bytes.size(); ++at) text += char16_t(byte(at));
-    else for (std::size_t at = 2; at + 1 < bytes.size(); at += 2) text += char16_t(little ? byte(at) | byte(at + 1) << 8 : byte(at) << 8 | byte(at + 1));
+    if (!little && !big) for (std::size_t index = 0; index < bytes.size(); ++index) text += char16_t(byte(index));
+    else for (std::size_t index = 2; index + 1 < bytes.size(); index += 2) text += char16_t(little ? byte(index) | byte(index + 1) << 8 : byte(index) << 8 | byte(index + 1));
     return text;
 }
 

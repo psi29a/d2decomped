@@ -23,6 +23,7 @@
 #include <log.hpp>
 #include <player_relations.hpp>
 #include <protocol.hpp>
+#include <sound_ids.hpp>
 #include <userdir.hpp>
 #include <world.hpp>
 

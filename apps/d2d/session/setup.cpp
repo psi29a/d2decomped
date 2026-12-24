@@ -22,6 +22,7 @@
 
 #include <cues.hpp>
 #include <d2s_items.hpp>
+#include <hotkey.hpp>
 #include <level.hpp>
 #include <level_ids.hpp>
 #include <log.hpp>

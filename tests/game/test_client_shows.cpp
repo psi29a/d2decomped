@@ -10,18 +10,17 @@
 #include <ds1.hpp>
 #include <gamedata.hpp>
 #include <level.hpp>
-#include <missiles.hpp>
 #include <motion.hpp>
 #include <rules.hpp>
 #include <shake.hpp>
 
-#include <algorithm>
 #include <array>
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
 #include <cstdio>
 #include <exception>
+#include <functional>
 #include <initializer_list>
 #include <iterator>
 #include <map>

@@ -6,7 +6,6 @@
 #include <functional>
 #include <string>
 #include <string_view>
-#include <utility>
 #include <vector>
 
 namespace d2d::client {
@@ -54,12 +53,12 @@ CreditsColumns credits_columns(std::u16string_view text, const std::function<int
     CreditsColumns columns;
     const int pitch = font_height + kCreditsSpace, visible = pitch > 0 ? (kCreditsHeight - pitch) / pitch + 1 : 1;
     Column left{ columns[kCreditsLeft], measure, visible }, right{ columns[kCreditsRight], measure, visible }, centre{ columns[kCreditsCentre], measure, visible };
-    std::size_t at = 0;
+    std::size_t cursor = 0;
     long count = long(text.size());
     const auto unit = [&](std::size_t which) { return which < text.size() ? text[which] : char16_t(0); };
     const auto take = [&] {
-        const std::size_t from = std::min(at, text.size()), end = std::min(text.find_first_of(u"\r\n", from), text.size());
-        at = end + 2;
+        const std::size_t from = std::min(cursor, text.size()), end = std::min(text.find_first_of(u"\r\n", from), text.size());
+        cursor = end + 2;
         count -= long(end - from) + 2;
         return text.substr(from, end - from);
     };
@@ -72,23 +71,23 @@ CreditsColumns credits_columns(std::u16string_view text, const std::function<int
     };
     for (int row = 0; row < 50; ++row) for (auto* column : { &centre, &left, &right }) column->add({});
     while (count > 0) {
-        if (unit(at) == u'*') {
+        if (unit(cursor) == u'*') {
             left.add({}); right.add({});
-            ++at;
+            ++cursor;
             centre.add(take(), 1);
         } else
             while (count > 0) {
                 std::u16string_view first, second;
-                if (letter(unit(at))) {
+                if (letter(unit(cursor))) {
                     first = take();
-                    if (count > 0 && unit(at) != u'*') second = take();
+                    if (count > 0 && unit(cursor) != u'*') second = take();
                 } else count = 0;
                 if (!first.empty() && !second.empty()) {
                     left.add(first);
                     right.add(second);
                 } else centre.add(first);
                 centre.add({});
-                if (unit(at) == u'*') break;
+                if (unit(cursor) == u'*') break;
             }
         level();
     }

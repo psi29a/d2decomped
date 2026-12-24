@@ -37,8 +37,8 @@ public:
 private:
     static constexpr int kSlots = 8;
     // Round, but with fewer than seven lines never onto a slot with none.
-    void step(int by) {
-        const int next = (at_ + by + kSlots) % kSlots;
+    void step(int change) {
+        const int next = (at_ + change + kSlots) % kSlots;
         if (count_ < kSlots - 1 && count_ < kSlots - next) return;
         at_ = next;
     }

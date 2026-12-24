@@ -6,6 +6,7 @@
 #include "items/ctrl_click.hpp"
 #include "panels/panels.hpp"
 #include "scene.hpp"
+#include "screen.hpp"
 
 #include <d2s_items.hpp>
 #include <held_cell.hpp>
@@ -60,8 +61,8 @@ HeldMark held_mark(const Scene& scene, const std::vector<d2d::d2s::Item>& items,
     const auto over_grid = [&](const Scene::InvLayout& layout, int panel) {
         if (!on_grid(layout, panel, mouse_x, mouse_y)) return false;
         const auto [width, height] = d2d::rules::item_size(tables, held.code);
-        const auto at = held_grid_cell(scene, layout, held, mouse_x, mouse_y);
-        if ((width == 1 || at.first + width <= layout.cols) && (height == 1 || at.second + height <= layout.rows)) cell = at;
+        const auto spot = held_grid_cell(scene, layout, held, mouse_x, mouse_y);
+        if ((width == 1 || spot.first + width <= layout.cols) && (height == 1 || spot.second + height <= layout.rows)) cell = spot;
         const auto place = d2d::rules::held_place_on_grid(tables, items, held, panel, layout.cols, layout.rows, cell.first, cell.second);
         mark = { place.kind, panel, { layout.grid_x + place.column * layout.box_w, layout.grid_y + place.row * layout.box_h, place.width * layout.box_w, place.height * layout.box_h } };
         return true;

@@ -8,7 +8,6 @@
 
 #include <ai.hpp>
 #include <ai/units.hpp>
-#include <compcode.hpp>
 #include <d2s_items.hpp>
 #include <ds1.hpp>
 #include <fight.hpp>

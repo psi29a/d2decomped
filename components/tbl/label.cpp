@@ -13,7 +13,8 @@ namespace d2d::tbl {
 // looked up in are lower case ("s", "sz", "aeiou": FUN_005271a0, FUN_00527090), so BESS gives BESS's. Two names that
 // don't fit 0x200 units leave `thing` alone. tools/emu/label_compose.py.
 auto owner_label(std::string_view owner, std::string_view thing, int language) -> std::string {
-    const std::string who{ owner }, what{ thing };
+    const std::string who{ owner };
+    std::string what{ thing };
     if (text_units(owner).size() + text_units(thing).size() + 5 > 0x200) return what;
     const auto ends_in = [&](std::string_view set) { return !owner.empty() && set.contains(owner.back()); };
     const auto starts_in = [&](std::string_view set) { return !owner.empty() && set.contains(owner.front()); };

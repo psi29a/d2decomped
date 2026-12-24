@@ -651,10 +651,10 @@ void draw_level_buttons(std::vector<std::uint8_t>& framebuffer, const Scene& sce
 
 void draw_help_button(std::vector<std::uint8_t>& framebuffer, const Scene& scene, const std::string& caption, bool down) {
     const auto& pal = scene.act_pal.entries().empty() ? scene.pal : scene.act_pal;
-    const auto at = d2d::rules::help_button(ui_width(), ui_height());
-    scene.font.draw(framebuffer, std::uint32_t(ui_width()), std::uint32_t(ui_height()), pal, at.caption_middle - scene.font.measure(caption) / 2, glyph_top(scene.font, at.caption_baseline), caption);
-    if (scene.level_socket.frames_per_direction() > 0) blit_at_anchor(framebuffer, scene.level_socket.frame(0, 0), pal, at.frame_left, at.frame_bottom);
-    if (scene.level_button.frames_per_direction() > 1) blit_at_anchor(framebuffer, scene.level_button.frame(0, down ? 1 : 0), pal, at.face_left, at.face_bottom);
+    const auto place = d2d::rules::help_button(ui_width(), ui_height());
+    scene.font.draw(framebuffer, std::uint32_t(ui_width()), std::uint32_t(ui_height()), pal, place.caption_middle - scene.font.measure(caption) / 2, glyph_top(scene.font, place.caption_baseline), caption);
+    if (scene.level_socket.frames_per_direction() > 0) blit_at_anchor(framebuffer, scene.level_socket.frame(0, 0), pal, place.frame_left, place.frame_bottom);
+    if (scene.level_button.frames_per_direction() > 1) blit_at_anchor(framebuffer, scene.level_button.frame(0, down ? 1 : 0), pal, place.face_left, place.face_bottom);
 }
 
 // FUN_00497cf0: FUN_004f6480(cel, x, bottom, -1, 1, 0), in the act's palette:

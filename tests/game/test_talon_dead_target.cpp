@@ -6,7 +6,6 @@
 #include "../test_data.hpp"
 
 #include <ai/units.hpp>
-#include <compcode.hpp>
 #include <d2s_items.hpp>
 #include <ds1.hpp>
 #include <fight.hpp>
@@ -19,7 +18,6 @@
 
 #include <array>
 #include <cassert>
-#include <cstdint>
 #include <cstdio>
 #include <exception>
 

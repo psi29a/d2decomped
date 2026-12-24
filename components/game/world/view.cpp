@@ -19,6 +19,7 @@
 #include <compcode.hpp>
 #include <d2s_items.hpp>
 #include <d2s_write.hpp>
+#include <hotkey.hpp>
 #include <light.hpp>
 #include <merc.hpp>
 #include <merc_sheet.hpp>

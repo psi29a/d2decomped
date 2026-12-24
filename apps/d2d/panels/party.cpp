@@ -170,7 +170,7 @@ void PartyPanel::draw(std::vector<std::uint8_t>& framebuffer, const Scene& scene
         const auto hover = d2d::rules::party_hover(named->cls, named->flags, named->their_flags, own.hardcore);
         const auto line = [&](int id) {
             std::string words = id < 0 ? std::string{} : string_id(scene, std::uint16_t(id));
-            if (const auto at = words.find("%s"); at != std::string::npos) words.replace(at, 2, named->name);
+            if (const auto spot = words.find("%s"); spot != std::string::npos) words.replace(spot, 2, named->name);
             return words;
         };
         const auto first = line(hover.first), second = line(hover.second);

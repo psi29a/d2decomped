@@ -19,6 +19,7 @@
 #include <font.hpp>
 #include <palette.hpp>
 #include <text_box.hpp>
+#include <text_units.hpp>
 #include <unicode.hpp>
 
 #include <algorithm>

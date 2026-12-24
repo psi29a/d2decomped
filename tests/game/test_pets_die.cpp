@@ -6,7 +6,6 @@
 
 #include <ai/units.hpp>
 #include <character.hpp>
-#include <d2s_items.hpp>
 #include <ds1.hpp>
 #include <fight.hpp>
 #include <gamedata.hpp>
@@ -16,10 +15,8 @@
 #include <world.hpp>
 
 #include <cassert>
-#include <cstdint>
 #include <cstdio>
 #include <exception>
-#include <utility>
 
 using namespace d2d::game;
 

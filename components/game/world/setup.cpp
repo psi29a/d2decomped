@@ -17,6 +17,7 @@
 #include "npc.hpp"
 
 #include <d2s_items.hpp>
+#include <hotkey.hpp>
 #include <item_gen.hpp>
 #include <level_ids.hpp>
 #include <light.hpp>

@@ -15,7 +15,6 @@
 #include <world.hpp>
 
 #include <cassert>
-#include <cstddef>
 #include <cstdint>
 #include <cstdio>
 #include <exception>

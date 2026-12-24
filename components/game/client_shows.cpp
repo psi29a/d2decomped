@@ -7,6 +7,7 @@
 #include "ai/units.hpp"
 #include "level.hpp"
 
+#include <client_missiles.hpp>
 #include <gamedata.hpp>
 #include <missiles.hpp>
 #include <motion.hpp>
@@ -64,8 +65,8 @@ void aimed(Missile& missile, int off_x, int off_y) {
 // Its motion record set anew at this frame, from where it stands.
 d2d::rules::MotionRecord& moved(const ClientMissiles& client, Missile& missile, const Triple& velocity) {
     const int age = age_of(client, missile);
-    const auto at = d2d::rules::motion_after(missile.motion, age).at;
-    auto motion = d2d::rules::MotionRecord{ .position = { at[0], at[1], at[2] }, .velocity = velocity, .limit = missile.motion.limit, .until_over = missile.motion.until_over, .from = age };
+    const auto place = d2d::rules::motion_after(missile.motion, age).place;
+    auto motion = d2d::rules::MotionRecord{ .position = { place[0], place[1], place[2] }, .velocity = velocity, .limit = missile.motion.limit, .until_over = missile.motion.until_over, .from = age };
     return missile.motion = motion;
 }
 

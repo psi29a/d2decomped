@@ -20,13 +20,13 @@ int main() try {
         assert(drawn.x == row.draw_x && drawn.y == row.draw_y && drawn.z == row.draw_z);
     }
     // One with a pull on its height that stops at a limit, from either side (motion_limit_cases.inc, --limit).
-    struct Limited { int z, vz, pull, limit_x, limit_y, limit_z, over, steps, draw_x, draw_y, draw_z; };
+    struct Limited { int height, vz, pull, limit_x, limit_y, limit_z, over, steps, draw_x, draw_y, draw_z; };
     const Limited limits[] = {
 #include "motion_limit_cases.inc"
     };
     for (const auto& row : limits) {
         d2d::rules::MotionRecord motion;
-        motion.position[2] = row.z; motion.velocity[2] = row.vz; motion.pull = row.pull;
+        motion.position[2] = row.height; motion.velocity[2] = row.vz; motion.pull = row.pull;
         motion.limit = { row.limit_x, row.limit_y, row.limit_z };
         motion.until_over = row.over != 0;
         const auto drawn = d2d::rules::motion_draw(motion, row.steps);

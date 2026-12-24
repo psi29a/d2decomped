@@ -17,6 +17,7 @@
 #include <level_ids.hpp>
 #include <monster_ids.hpp>
 #include <object_ids.hpp>
+#include <optional>
 #include <outdoor_data.hpp>
 #include <quests.hpp>
 #include <rules.hpp>

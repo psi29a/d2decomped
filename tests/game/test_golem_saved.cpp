@@ -11,6 +11,7 @@
 #include <fight.hpp>
 #include <gamedata.hpp>
 #include <gamedata_load.hpp>
+#include <item_gen.hpp>
 #include <rules.hpp>
 #include <skills.hpp>
 #include <world.hpp>

@@ -29,7 +29,7 @@ struct EditBoxView {
 class EditBox {
 public:
     using Width = std::function<int(std::u16string_view)>;
-    using Allows = std::function<bool(std::u16string_view text, char16_t unit, int at)>;    // empty: no filter
+    using Allows = std::function<bool(std::u16string_view text, char16_t unit, int index)>;    // empty: no filter
 
     // `limit` counts the end: 16 holds 15 units.
     EditBox(const EditBoxPlace& place, int limit, Allows allows);
@@ -79,6 +79,6 @@ private:
 }
 
 // A character's name (FUN_00430590): letters, and one - or _ in all, not first.
-[[nodiscard]] bool name_edit_allows(std::u16string_view text, char16_t unit, int at);
+[[nodiscard]] bool name_edit_allows(std::u16string_view text, char16_t unit, int index);
 
 }  // namespace d2d::rules

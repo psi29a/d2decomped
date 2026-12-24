@@ -33,6 +33,7 @@
 
 #include <ansi.hpp>
 #include <chat_commands.hpp>
+#include <colour_text.hpp>
 #include <cues.hpp>
 #include <d2gs/c2s.hpp>
 #include <d2s.hpp>

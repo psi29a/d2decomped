@@ -42,7 +42,7 @@ struct MotionRecord {
 struct MotionDraw { int x = 0, y = 0, z = 0; };
 
 // Where the record stands after some steps: its draw, the bounces it has left (FUN_004da320) and its place, whole units.
-struct MotionState { MotionDraw draw; int bounces = 0; std::array<int, 3> at{}; };
+struct MotionState { MotionDraw draw; int bounces = 0; std::array<int, 3> place{}; };
 
 [[nodiscard]] MotionState motion_after(const MotionRecord& motion, int steps);
 [[nodiscard]] inline MotionDraw motion_draw(const MotionRecord& motion, int steps) { return motion_after(motion, steps).draw; }
