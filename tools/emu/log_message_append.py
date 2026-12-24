@@ -135,7 +135,7 @@ def parse(case, mutation, rig):
 
     def finish():
         return {"calls": tuple(calls), "record": record, "queue": (tail_next, head),
-                "counts": counts, "esp": None, "eip": None}
+                "counts": counts, "esp": rig.sp_init, "eip": emu.RET_MAGIC}
 
     def skipped():
         calls.append(("cookie", (rig.cookie,)))
@@ -422,9 +422,6 @@ def check(rig, seed, count, mutation=None):
             if want[key] is not None and got[key] != want[key]:
                 return (f"case {number} FUN_{FUNC:08x} inputs={spec!r} {key}: "
                         f"{describe(key, got[key], want[key])}")
-        if got["record"] is not None and got["eip"] != emu.RET_MAGIC:
-            return (f"case {number} FUN_{FUNC:08x} did not return: "
-                    f"eip={got['eip']:08x}")
     return None
 
 
