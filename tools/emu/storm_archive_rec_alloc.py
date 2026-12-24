@@ -90,6 +90,7 @@ def main():
 
     machine = emu.Emu(args.exe)
     rec_buf = machine.alloc(0x40)
+    links = machine.view("sfile_list_link", rec_buf)
     state = {"events": [], "alloc_ret": 0}
 
     def on_alloc(e):
@@ -114,10 +115,11 @@ def main():
     for list_ptr, mode, extra, flags, alloc_ok in cases:
         state["events"].clear()
         state["alloc_ret"] = rec_buf if alloc_ok else 0
+        # Raw canaries; the modeled link fields are read through the view.
         machine.w32(rec_buf, 0xAAAAAAAA)
         machine.w32(rec_buf + 4, 0xBBBBBBBB)
         ret = machine.call(FUNC, mode, extra, flags, ecx=list_ptr, limit=CALL_LIMIT) & 0xFFFFFFFF
-        actuals.append((ret, (machine.r32(rec_buf), machine.r32(rec_buf + 4)), tuple(state["events"])))
+        actuals.append((ret, (links.prev, links.next), tuple(state["events"])))
 
     for idx, (c, act) in enumerate(zip(cases, actuals, strict=True)):
         exp = model(*c, rec_buf)
