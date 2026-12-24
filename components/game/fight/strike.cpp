@@ -582,7 +582,7 @@ auto Fight::update_fighters(std::uint32_t now_ms) -> void {
                 }
             }
         }
-        panel.block = actor->player_combat.block;                          // FUN_00622720, for the defence hover
+        panel.block = actor->player_combat.block > 0 ? actor->player_combat.block : actor->player_combat.weapon_block;   // FUN_00622720, else FUN_004a70c0: the defence hover's
         const auto panel_env = skill_text::with_missiles(*game_data, env);   // FUN_00646d00: SkillDesc calcs with their missiles' operands
         const std::uint32_t chosen[2] = { actor->character.header.left_skill, actor->character.header.right_skill };
         for (std::size_t k = 0; k < 2; ++k) {
