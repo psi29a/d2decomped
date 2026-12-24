@@ -208,10 +208,14 @@ void render_world(std::vector<std::uint8_t>& framebuffer,
     // The fade's blend is the driver's (tile_blit.cpp: FUN_004f84f0's tables).
     struct Fade { int from = 255, target = 255; std::uint32_t changed_at = 0; };
     static std::unordered_map<std::uint64_t, Fade> fades;
-    // The players (a player's Height2 units; the camera's point without one):
-    // walls before them fade, roofs over them open.
+    // The players (is_player_unit; the camera's point without one): walls
+    // before them fade, roofs over them open. game.exe tests its own player's
+    // cell (FUN_004ddb70: DAT_007c8a08 / DAT_007c8a10 from FUN_00463dd0's unit).
+    // A monster with OverlayHeight 2 shares a player's overlay_class; taken
+    // for a player, one past a room's top-left faded its back walls, which
+    // the in-front light points (0x72abc8) then read off the dark side.
     std::vector<std::pair<float, float>> players;
-    for (const auto& unit : units) if (unit.overlay_class == 1) players.emplace_back(unit.x, unit.y);
+    for (const auto& unit : units) if (is_player_unit(unit)) players.emplace_back(unit.x, unit.y);
     if (players.empty()) players.emplace_back(cam_x, cam_y);
     Hole hole{ {}, 70 };                                  // round each player's body
     for (const auto& [player_x, player_y] : players) {

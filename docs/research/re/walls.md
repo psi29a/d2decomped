@@ -59,7 +59,13 @@ room whose wall list holds the tile (`FUN_004dd180`'s room argument to
 
 d2d: `wall_alpha` in `render_world`, over `Level::room_areas`
 (drlg `logic_areas`), the room from `Level::room_tiles`; the blend in
-`tile_blit.cpp` (`test_tile_blit`).
+`tile_blit.cpp` (`test_tile_blit`). The cells tested are the players'
+(`is_player_unit`, `test_player_units`): `FUN_004ddb70` sets
+`DAT_007c8a08` / `DAT_007c8a10` from the client's own player
+(`FUN_00463dd0`, its subtile / 5). A monster with MonStats2
+OverlayHeight 2 has a player's `overlay_class`; counted as one, a
+Blood Clan past a Tower Cellar room's top-left faded the room's back
+walls, lit from the in-front spots on their dark side.
 
 ## Roofs
 
