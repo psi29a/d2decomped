@@ -203,7 +203,8 @@ FUN_005be3f0, for each of the item's stats (Items +0x9e, calc +0xa4):
   necromancer, druid ×2; others ×1). No HealthPotionPercent in 1.14d.
 - if vitality (life) / energy (mana) > 0: `r = rand(stat) >> 1`, and
   `rand(100) < r` doubles it (the unit seed, +0x20).
-- `<< ISC ValShift` (0 for both); classic only: FUN_005c6870.
+- `<< ISC ValShift` (0 for both); a player's life: a Blood Golem takes Param6 % (25) of it, to its own full
+  (FUN_005c6870; `Fight::golem_share`).
 - into the state (Items +0x98) for `len` (calc +0xb0) frames, joining
   what's left of it: `left = end − now`, per frame
   `(old × left + amount) / (left + len)`, lasting `left + len`; it ends

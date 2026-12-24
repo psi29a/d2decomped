@@ -387,6 +387,24 @@ auto Fight::drink_item(int id, std::uint32_t now_ms) -> void {
         if (!dead()) potion(d2d::rules::drink_item(game_data->rules, actor->character.items, id), now_ms);
     }
 
+// FUN_005c6870, for a player's drink that gives life: a Blood Golem (the first pet of the golem row, class 0x122) is
+// healed by Param6 % of it, to full at most, and the drinker has that much less; a drink worth nothing fills it.
+auto Fight::golem_share(std::int64_t healing) -> std::int64_t {
+        const auto golem = std::ranges::find_if(actor->pets, [&](const Pet& pet) {
+            const auto* summoned_by = game_data->skills.get(pet.skill);
+            return !pet.unlisted && pet.monster.alive() && pet.monster.mode != "DT" && summoned_by && summoned_by->pettype == "golem";
+        });
+        constexpr std::size_t kBloodGolem = 0x122;
+        if (golem == actor->pets.end() || golem->monster.type != (kBloodGolem < game_data->mon_bin.size() ? int(game_data->mon_bin[kBloodGolem]) : int(kBloodGolem))) return healing;
+        const int life = golem->monster.life_fine(), most = golem->monster.max_life_fine();
+        if (healing == 0) { golem->monster.set_life_fine(most); return 0; }
+        const auto* row = skill_named("BloodGolem");
+        if (!row) return healing;
+        const auto taken = std::clamp<std::int64_t>(healing * row->par[5] / 100, 0, std::max(most - life, 0));
+        golem->monster.set_life_fine(life + int(taken));
+        return healing - taken;
+    }
+
 auto Fight::potion(const std::string& code, std::uint32_t now_ms) -> void {
         using namespace d2d::d2s;
         if (code.empty()) return;
@@ -399,12 +417,13 @@ auto Fight::potion(const std::string& code, std::uint32_t now_ms) -> void {
         if (potion.stamina) actor->stamina_pot = { potion.stamina, now_ms + std::uint32_t(std::max(potion.ticks, 1)) * 40 };
         if (potion.stamina) { cues.cue("item_potion_drink", now_ms, actor->player.x, actor->player.y); return; }
         if (potion.percent) {
-            actor->character.stats.values[kLife] = std::min(actor->character.stats.values[kMaxLife], actor->character.stats.values[kLife] + actor->character.stats.values[kMaxLife] * potion.life / 100);
+            actor->character.stats.values[kLife] = std::min(actor->character.stats.values[kMaxLife], actor->character.stats.values[kLife] + golem_share(actor->character.stats.values[kMaxLife] * potion.life / 100));
             actor->character.stats.values[kMana] = std::min(actor->character.stats.values[kMaxMana], actor->character.stats.values[kMana] + actor->character.stats.values[kMaxMana] * potion.mana / 100);
         } else {                                       // FUN_005be3f0: into the healthpot / manapot state, with what's left of it
             const bool life = potion.life > 0;
             const int stat = int(actor->character.stats.get(life ? kVit : kEne) + actor->character.panel.bonus[life ? kVit : kEne]);
-            const int amount = d2d::rules::potion_amount(life ? potion.life : potion.mana, actor->character.character_class, life, stat, actor->seed);
+            const int whole = d2d::rules::potion_amount(life ? potion.life : potion.mana, actor->character.character_class, life, stat, actor->seed);
+            const int amount = life ? int(golem_share(whole)) : whole;
             auto state = std::ranges::find_if(actor->regen, [&](const Regen& regen_entry) { return !regen_entry.poison && (life ? regen_entry.life > 0 : regen_entry.mana > 0); });
             if (state == actor->regen.end()) state = actor->regen.insert(actor->regen.end(), Regen{});
             const int left = state->until > now_ms ? int((state->until - now_ms) / 40) : 0;
