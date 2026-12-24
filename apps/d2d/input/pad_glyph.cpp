@@ -203,7 +203,6 @@ void draw_button(const Canvas& canvas, const PromptLook& look, Button button, in
             const float edge = edge_at(dx, dy);
             blend(canvas, x, y, face, (.5f - edge) * .92f);
             blend(canvas, x, y, shape.tint, (.5f + stroke / 2 - std::abs(edge + stroke / 2)) * (shape.outline == Outline::Cross ? .7f : 1.f));
-            if (shape.outline == Outline::Stick) blend(canvas, x, y, shape.tint, (.5f - std::abs(edge + stroke * 2.6f)) * .7f);
             for (const auto& line : shape.lines) {
                 const float reach = line_edge(dx, dy, (line.from_x - .5f) * float(width), (line.from_y - .5f) * float(look.size),
                                               (line.to_x - .5f) * float(width), (line.to_y - .5f) * float(look.size));
