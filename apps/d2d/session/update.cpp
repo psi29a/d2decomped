@@ -490,6 +490,7 @@ auto ClientSession::update(std::vector<std::uint8_t>& framebuffer, const Mouse& 
                 controls.pad_extra = pad_controls_page;
                 controls.click_rows = click_keys_on;
                 controls.show(key_table, pad_config, character.expansion, click_keys);
+                controls.pad_page = controls.pad_extra && pad_playing;   // a pad's own page first
             }
             // Save and Exit logs out whoever's pad has the menu. A partner leaves alone; the first
             // player alone ends the game, in local co-op the next player leads and it goes on.

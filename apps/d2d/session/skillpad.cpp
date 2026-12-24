@@ -217,11 +217,17 @@ auto ClientSession::present_skill_pad() -> void {
             if (sheet.slot(alternate, index) == skill) return skillbar.mode_labels[std::size_t(index)];
         return sheet.trigger(alternate) == skill ? skillbar.mode_main_label : otherwise;
     };
+    if (pad.going.button >= 0 && skillbar.mode_note.empty())
+        skillbar.mode_note = (pad.going.button == skillpad::kSlots ? skillbar.mode_main_label : skillbar.mode_labels[std::size_t(pad.going.button)]) + " Stop";
     // Up to two prompts, the foe's and the thing Interact takes. Neither when there is nothing to do.
     if (const std::string attack = button_for(0, {}); !attack.empty() && contextual_pick.kind == PadPick::kMonster)
         skillbar.mode_hint = attack + " " + pick_label(contextual_pick);
     if (const PadPick use = pad_action_pick(); use.kind != PadPick::kNone)
         skillbar.mode_hint += (skillbar.mode_hint.empty() ? "" : "    ") + button_for(skillpad::kInteract, label_of(pad::Action::Interact)) + " " + pick_label(use);
+    // With the second set in hand the belt's buttons are the mercenary's.
+    if (alternate && view.merc && view.merc_sheet)
+        if (const auto drink = std::ranges::find_if(character.items, [](const auto& item) { return item.location == d2d::d2s::item_location::kBelt; }); drink != character.items.end())
+            skillbar.mode_hint += (skillbar.mode_hint.empty() ? "" : "    ") + label_of(pad::Action(int(pad::Action::Belt1) + drink->column % 4)) + " Potion to " + merc_label;
 }
 
 /**
@@ -387,12 +393,27 @@ auto ClientSession::drive_strip(const pad::Actions& actions) -> void {
  * press.
  */
 auto ClientSession::apply_skill_pad(PadPlayer& player_pad, const UnitState& unit, bool dead, bool field, std::string_view name, int right_skill,
-                           bool expansion, const pad::Actions& actions, const Send& out) -> void {
+                           bool expansion, const pad::Actions& pressed, const Send& out) -> void {
     ensure_skill_sheet(name);
     if (!field || dead || (&player_pad == &pad && loot_chooser.open)) {
         player_pad.teleport.clear();
+        player_pad.going = {};
         return;
     }
+    const skillpad::Sheet sheet = played_sheet(std::string(name));
+    pad::Actions actions = pressed;
+    const bool names_press = pressed.show_items && !std::exchange(player_pad.names_down, pressed.show_items);
+    if (pad_config.held_skills == 1) {
+        player_pad.going.step(actions, [&](int button, bool alternate) {
+            const int id = button == skillpad::kSlots ? sheet.trigger(alternate) : sheet.slot(alternate, button);
+            const auto* info = scene ? scene->skills.get(id == skillpad::kUnset ? right_skill : id) : nullptr;
+            return id == skillpad::kShowItems || (info && !info->passive && !info->aura && !skillpad::portal_name(info->name)
+                                                  && (info->leftskill || !info->srvmissile.empty()));
+        });
+        if (names_press) player_pad.names_on = !player_pad.names_on;
+        actions.show_items = player_pad.names_on;
+    }
+    if (actions.merc_belt >= 0) out(cmd::UseBelt{ actions.merc_belt, true });
     const auto& move = player_pad.move;
     if (move.aim || move.active) {
         const auto face = move.aim ? pad::world_step(move.aim_x, move.aim_y, kIsoW, kIsoH, 1.f) : pad::world_step(move.x, move.y, kIsoW, kIsoH, 1.f);
@@ -430,7 +451,6 @@ auto ClientSession::apply_skill_pad(PadPlayer& player_pad, const UnitState& unit
     };
     if (actions.interact_press) interact();
     if (&player_pad == &pad && loot_chooser.open) return;
-    const skillpad::Sheet sheet = played_sheet(std::string(name));
     if (actions.show_items) pad_show_items = true;
     const auto fire = [&](int skill, bool press, bool button_down, bool& used) {
         // Holding the button keeps sending the skill. The world continues the

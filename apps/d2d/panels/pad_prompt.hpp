@@ -16,7 +16,7 @@
 namespace d2d::client {
 
 // The pad in hand and the prompts' size: 0 standard, 1 larger (a handheld or a TV). Set before the frame's draw.
-struct PadPrompts { pad::Family family = pad::Family::Xbox; int size = 0; };
+struct PadPrompts { pad::Family family = pad::Family::Xbox; int size = 0; bool twice = false; };
 inline PadPrompts g_pad_prompts;
 
 inline constexpr std::array<std::uint8_t, 3> kPromptGold{ 199, 179, 119 }, kPromptRed{ 255, 110, 96 },

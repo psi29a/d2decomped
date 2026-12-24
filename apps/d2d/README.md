@@ -58,10 +58,11 @@ shoulders cast the skills put on them; in a panel they click and step.
 | Left trigger | Held: the second bank. A short tap swaps weapons. With a panel open: the cursor to the other side | |
 | View (back) | The skill wheel: assign skills and actions | — |
 | Menu (start) | The panel list (Character, Inventory, Skill Tree, Automap, Quests, ...); in a panel, the game menu | Enter |
-| D-pad | Belt slots 1–4; with a panel open the cursor hops from box to box: items, slots and the panel's buttons | Up, down, left, right |
+| D-pad | Belt slots 1–4, with LT held for the mercenary; with a panel open the cursor hops from box to box: items, slots and the panel's buttons | Up, down, left, right |
 | Left stick click | Walk / run toggle | |
 
-Change it in game: Esc, Options, Configure Controls, then Gamepad. It
+Change it in game: Menu, Options, Configure Controls; opened with a pad it
+starts on the pad's page, else press Gamepad there. It
 keeps every button, left-handed sticks (the right stick walks),
 swapped confirm and back (a Nintendo pad's A and B), the dead zone and
 the cursor speed, as `pad_*` lines in `d2d.cfg`. The same screen sets
@@ -74,6 +75,16 @@ for the old layout, whose A was Attack / Use.
 where Diablo II: Resurrected has them: A interacts (LT + A is still a skill),
 LB held names every drop, View is the automap and the right stick's click swaps
 weapons. LB's two skills go. Skills are assigned from the skill panel, with Y.
+
+**Comfort rows** on the page, each a step per press:
+
+| Row | Values | `d2d.cfg` |
+|---|---|---|
+| Play with | Automatic: whichever was used last. A click or a key takes the screen from the pad; moving the mouse alone doesn't. Controller: only a pad, while one is in. Mouse: a pad does nothing but answer this page | `pad_input_mode` 0–2 |
+| Holds in panels | Hold, or Press twice: every "Hold" on an item screen is two quick presses, and one press acts a moment later | `pad_holds` 0–1 |
+| Attack buttons | Hold, or Press to start, stop: a press keeps the skill going and the next ends it, Show Items too. Buffs, auras and Teleport stay as they are | `pad_held_skills` 0–1 |
+| Second skill set | Hold, or Press to switch: LT changes the set and it stays. Weapons then swap by the Swap Weapons button only | `pad_second_set` 0–1 |
+| Rumble | Off, or On: a hit that takes a twentieth of your life or more shakes the pad | `pad_rumble` 0–1 |
 
 A character's buttons are set up the first time a pad plays it: the
 current left-click ability goes to RT and the right-click ability to RB (or
@@ -111,7 +122,8 @@ bottom lists what its buttons do there:
 - The mercenary's screen is one of the shoulders' panels, with the bag beside it.
 
 A move that can't happen says why (a full page, an item you can't wear yet).
- Attack / Use shows its action
+
+Attack / Use shows its action
 and target: a fresh press can use or pick up, while a held attack stays combat.
 Loot under a dead enemy requires a fresh press. Auras and self-buffs do not
 chase enemies; the active aura stays labelled across banks.

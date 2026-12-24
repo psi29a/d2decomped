@@ -21,7 +21,7 @@ int prompt_height() { return g_pad_prompts.size > 0 ? 22 : 16; }
 pad::PromptLook prompt_look(const Scene& scene, const std::array<std::uint8_t, 3>& tint) {
     const bool large = g_pad_prompts.size > 0 || scene.font_small.line_height() <= 0;
     return { large ? &scene.font : &scene.font_small, scene.act_pal.entries().empty() ? &scene.pal : &scene.act_pal,
-             g_pad_prompts.family, prompt_height(), tint };
+             g_pad_prompts.family, prompt_height(), tint, g_pad_prompts.twice };
 }
 
 int prompt_width(const Scene& scene, std::string_view prompt) { return pad::measure_prompt(prompt_look(scene), prompt); }

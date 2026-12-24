@@ -42,6 +42,7 @@ struct PromptLook {
     Family family = Family::Xbox;
     int size = 16;                               // an icon's height in pixels
     std::array<std::uint8_t, 3> tint{ 199, 179, 119 };
+    bool twice = false;                          // a hold is two presses (Config::holds)
 };
 // The hold going on: `done` 0..1 of `button`'s. The other hold icons show an empty ring.
 struct HoldRing { Button button = Button::Count; float done = 0; };

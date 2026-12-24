@@ -611,6 +611,7 @@ auto ClientSession::drive_pad_hold(Mouse& mouse, float seconds) -> void {
     if (!pad_south_down && !pad_rt_down && pad_hold.armed) context = pad_hold.context;
     const auto kind = context < kSellHeld ? PadHoldKind(context) : PadHoldKind::None;
     const bool sells = kind == PadHoldKind::Sell || context == kSellHeld || context == kSellMarked;
+    pad_hold.twice = pad_items.side_hold.twice = pad_config.holds == 1;
     pad_hold.delay = sells ? pad::kHoldSellSeconds : kind == PadHoldKind::Equip ? pad::kHoldEquipSeconds : pad::kHoldFillSeconds;
     const bool button_down = pad_south_down || (pad_rt_down && kind == PadHoldKind::FillOne);
     const bool edge = pad_south_down ? pad_south_edge : pad_rt_edge;

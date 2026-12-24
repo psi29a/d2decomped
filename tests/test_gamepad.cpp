@@ -572,6 +572,40 @@ int main() try {
         const Actions bought = skill.step(with(Button::West), Context::Shop, 0.016f);
         assert(bought.trade_press && !bought.drop_press);
     }
+    // LT and the belt: the mercenary's potion, and that LT is no weapon swap.
+    {
+        Mapper mapper;
+        Sample both = with(Button::DpadLeft);
+        both.left_trigger = 1.f;
+        const Actions fed = mapper.step(both, Context::Game, 0.016f);
+        assert(fed.merc_belt == 2 && fed.keys.empty());
+        assert(!mapper.step(Sample{}, Context::Game, 0.016f).swap_tap);
+        const Actions own = mapper.step(with(Button::DpadLeft), Context::Game, 0.016f);
+        assert(own.merc_belt == -1 && has(own, Key::Belt3));
+    }
+    // The second set by a press: on until the next one, and never a swap.
+    {
+        Config config;
+        config.second_set = 1;
+        Mapper mapper{ config };
+        Sample trigger;
+        trigger.left_trigger = 1.f;
+        assert(mapper.step(trigger, Context::Game, 0.016f).modifier_held);
+        const Actions kept = mapper.step(Sample{}, Context::Game, 0.016f);
+        assert(kept.modifier_held && !kept.swap_tap && mapper.step(with(Button::DpadUp), Context::Game, 0.016f).merc_belt == 0);
+        assert(!mapper.step(trigger, Context::Game, 0.016f).modifier_held && !mapper.step(Sample{}, Context::Game, 0.016f).modifier_held);
+    }
+    // Who has the screen: in the game a moved mouse doesn't take it from the pad, a click or a key does.
+    assert(!mouse_takes_over(0, true, true, true) && mouse_takes_over(0, false, true, true) && mouse_takes_over(0, true, false, true));
+    assert(!mouse_takes_over(1, false, true, true) && mouse_takes_over(1, true, true, false));   // "Controller" needs a pad
+    // A hit shakes by its size; healing, a small hit and a new character don't.
+    {
+        HitShake shake;
+        assert(shake.step(100, 100) == 0.f && shake.step(97, 100) == 0.f);
+        const float hit = shake.step(77, 100);
+        assert(hit > .3f && hit < 1.f && shake.step(90, 100) == 0.f && shake.step(20, 100) > hit);
+        assert(shake.step(10, 200) == 0.f && shake.step(0, 0) == 0.f);
+    }
     // A on the character list starts that save. A on a button does not.
     assert(starts_character(true, false, 2, 0, 4));
     assert(starts_character(true, false, -1, 1, 4));

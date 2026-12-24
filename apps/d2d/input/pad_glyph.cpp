@@ -18,7 +18,7 @@ namespace d2d::client::pad {
 
 namespace {
 
-constexpr std::string_view kHoldWord = "Hold ";
+[[nodiscard]] std::string_view hold_word(const PromptLook& look) { return look.twice ? "Twice " : "Hold "; }
 constexpr char kMark = '\x01', kHoldMark = '\x02';   // then '0' + the button
 constexpr int kRingRoom = 4;                     // either side of a hold's icon
 constexpr std::array<std::uint8_t, 3> kFill{ 18, 16, 13 }, kInk{ 240, 236, 224 };
@@ -187,7 +187,7 @@ void draw_button(const Canvas& canvas, const PromptLook& look, Button button, in
 int measure_prompt(const PromptLook& look, std::string_view prompt) {
     int width = 0;
     walk_prompt(prompt, [&](std::string_view text) { width += look.font ? look.font->measure(text) : 0; },
-                [&](Button button, bool hold) { width += button_width(look, button) + (hold ? 2 * kRingRoom + (look.font ? look.font->measure(kHoldWord) : 0) : 0); });
+                [&](Button button, bool hold) { width += button_width(look, button) + (hold ? 2 * kRingRoom + (look.font ? look.font->measure(hold_word(look)) : 0) : 0); });
     return width;
 }
 
@@ -199,7 +199,7 @@ int draw_prompt(const Canvas& canvas, const PromptLook& look, int left, int top,
     };
     walk_prompt(prompt, words,
         [&](Button button, bool hold) {
-            if (hold) words(kHoldWord);
+            if (hold) words(hold_word(look));
             const bool going = hold && button == ring.button && ring.done > 0.f;
             draw_button(canvas, look, button, left + (hold ? kRingRoom : 0), top, going, !hold ? -1.f : going ? ring.done : 0.f);
             left += button_width(look, button) + (hold ? 2 * kRingRoom : 0);

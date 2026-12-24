@@ -42,6 +42,7 @@
 #include "scene.hpp"
 #include "session/unit_filing.hpp"
 #include "skills/bar.hpp"
+#include "skills/dispatch.hpp"
 #include "skills/pad.hpp"
 #include "ui.hpp"
 
@@ -449,6 +450,8 @@ struct ClientSession {
         int mark_skill = -1;                      // the skill last aimed at a foe, -1 none yet: whose target is lit
         skillpad::HoldSet slot_hold;              // the set a held skill button started on
         skillpad::TriggerHold trigger_hold;       // the set RT started on
+        skillpad::Going going;                    // the skill one press keeps up (pad::Config::held_skills)
+        bool names_on = false, names_down = false;   // and Show Items' names
         int aura_return = 0;                      // the non-aura right skill to restore when an aura toggles off
         std::array<bool, skillpad::kSlots + 1> used_hold{};  // a press used an object: don't replace its queued walk with an attack
         int wants_panel = -1;                     // an assigned panel action, consumed by this seat

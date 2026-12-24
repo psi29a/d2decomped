@@ -196,6 +196,11 @@ struct Config {
     bool  swap_sticks = false;        // left-handed: the right stick walks, the left one aims and moves the cursor
     bool  swap_confirm = false;       // the menus' confirm on east, back on south (a Nintendo pad's A / B)
     int   icons = 0;                  // the prompts' buttons: 0 the pad's own family's, else Family + 1
+    int   input_mode = 0;             // 0 whichever was used last, 1 always the pad, 2 never the pad
+    int   holds = 0;                  // a hold in a panel: 0 held, 1 pressed twice
+    int   held_skills = 0;            // an attack: 0 while its button is held, 1 from one press to the next
+    int   second_set = 0;             // LT: 0 held, 1 pressed for the other set and again for the first
+    int   rumble = 0;                 // 1: a hit taken shakes the pad
     Bindings bindings;
     bool operator==(const Config&) const = default;
 };
@@ -209,6 +214,11 @@ struct Choice {
 };
 inline constexpr Choice kChoices[] = {
     { "pad_button_icons", "Button icons", &Config::icons, { "Automatic", "Xbox", "PlayStation", "Nintendo", "Steam Deck" } },
+    { "pad_input_mode", "Play with", &Config::input_mode, { "Automatic", "Controller", "Mouse" } },
+    { "pad_holds", "Holds in panels", &Config::holds, { "Hold", "Press twice" } },
+    { "pad_held_skills", "Attack buttons", &Config::held_skills, { "Hold", "Press to start, stop" } },
+    { "pad_second_set", "Second skill set", &Config::second_set, { "Hold", "Press to switch" } },
+    { "pad_rumble", "Rumble", &Config::rumble, { "Off", "On" } },
 };
 
 // d2d.cfg's `pad_*` keys. Names it doesn't know, or bindings that clash, are
@@ -286,6 +296,26 @@ template <class Lookup>
     return config;
 }
 
+// Whether the mouse and keyboard take the screen from the pad. Moving the mouse doesn't in the game: a bumped desk
+// would close nothing but lose the item the cursor is on. With no pad in, "Controller" is Automatic.
+[[nodiscard]] constexpr bool mouse_takes_over(int input_mode, bool moved_only, bool in_game, bool pad_connected) {
+    if (input_mode == 1 && pad_connected) return false;
+    return !(moved_only && in_game && pad_connected);
+}
+
+// A hit's shake: 0..1 for the share of life lost since the last frame, 0 under a twentieth.
+struct HitShake {
+    int last = -1, most = 0;
+    [[nodiscard]] float step(int life, int max_life) {
+        const bool same = max_life == most && last >= 0;
+        const int lost = same ? last - life : 0;
+        last = life;
+        most = max_life;
+        if (max_life <= 0 || lost * 20 < max_life) return 0.f;
+        return std::min(1.f, .3f + 2.f * float(lost) / float(max_life));
+    }
+};
+
 struct Actions {
     float cursor_dx = 0, cursor_dy = 0;            // pixels to move the cursor this frame
     bool  click_down = false, click_press = false, click_release = false;   // the left button
@@ -312,6 +342,7 @@ struct Actions {
     bool  main_skill = false, main_skill_down = false;   // RT, just pressed / held
     bool  interact_press = false;                  // use what is aimed at, no skill
     bool  show_items = false;                      // every drop's name, while held
+    int   merc_belt = -1;                          // LT and a belt button: that column's potion to the mercenary
     bool  swap_tap = false;                        // a short left trigger, with no cast during it
     bool  panel_strip = false;                     // Start opens the panel list
     bool  skill_busy = false;                      // a skill button, the modifier or the strip is down
@@ -528,10 +559,14 @@ public:
             key(Action::Automap, Key::Automap);
             key(Action::FieldAutomap, Key::Automap);
             key(Action::FieldSwap, Key::SwapWeapons);
-            key(Action::Belt1, Key::Belt1);
-            key(Action::Belt2, Key::Belt2);
-            key(Action::Belt3, Key::Belt3);
-            key(Action::Belt4, Key::Belt4);
+            // With the second set in hand the belt is the mercenary's (game.exe's Shift + 1..4).
+            const bool to_merc = context == Context::Game && (config_.second_set == 1 ? set_on_ : left_trigger_);
+            static constexpr std::array<Key, 4> kBeltKeys = { Key::Belt1, Key::Belt2, Key::Belt3, Key::Belt4 };
+            for (int column = 0; column < 4; ++column) {
+                if (!hit(Action(int(Action::Belt1) + column))) continue;
+                if (to_merc) out.merc_belt = column;
+                else out.keys.push_back(kBeltKeys[std::size_t(column)]);
+            }
             out.assign_skill = context == Context::Panel && pressed(Button::North);
             out.trade_press = hit(Action::Trade);
             out.drop_press = hit(Action::DropItem);
@@ -609,16 +644,19 @@ public:
         // released in the same frame as the skill's press.
         if (watching && (down_trigger || swap_down_) &&
             (out.main_skill_down || out.main_skill || out.skill_slot >= 0 ||
-             std::ranges::any_of(out.slot_down, [](bool held_slot) { return held_slot; }))) swap_cast_ = true;
+             out.merc_belt >= 0 || std::ranges::any_of(out.slot_down, [](bool held_slot) { return held_slot; }))) swap_cast_ = true;
         if (watching && down_trigger) {
             swap_hold_ += std::max(seconds, 0.f);
             if (out.skill_slot >= 0 || out.main_skill) swap_cast_ = true;
             out.modifier_held = true;
         }
-        if (swap_down_ && !down_trigger && field && swap_hold_ > 0.f && swap_hold_ <= kSwapTapSeconds && !swap_cast_) out.swap_tap = true;
+        if (config_.second_set == 1) {                 // a press changes the set, so no tap swaps weapons
+            if (watching && down_trigger && !swap_down_) set_on_ = !set_on_;
+            if (watching) out.modifier_held = set_on_;
+        } else if (swap_down_ && !down_trigger && field && swap_hold_ > 0.f && swap_hold_ <= kSwapTapSeconds && !swap_cast_) out.swap_tap = true;
         if (!down_trigger || !watching) { swap_hold_ = 0.f; swap_cast_ = false; }
         swap_down_ = watching && down_trigger;
-        out.skill_busy = out.modifier_held || out.main_skill_down || out.skill_slot >= 0 || out.interact_press || out.show_items || out.panel_strip || out.swap_tap
+        out.skill_busy = out.modifier_held || out.main_skill_down || out.skill_slot >= 0 || out.interact_press || out.show_items || out.merc_belt >= 0 || out.panel_strip || out.swap_tap
                          || std::ranges::any_of(out.slot_down, [](bool held_slot) { return held_slot; });
         if (skill_ui != SkillUi::None) skill_handoff_ = true;
         else if (skill_handoff_) {
@@ -626,6 +664,7 @@ public:
             // are up. In particular, Done must never cast on the next screen.
             if (!std::ranges::any_of(held, [](bool pressed_button) { return pressed_button; })) skill_handoff_ = false;
             out.skill_slot = -1; out.slot_down.fill(false);
+            out.merc_belt = -1;
             out.main_skill = out.main_skill_down = out.interact_press = out.show_items = out.swap_tap = false;
             out.keys.clear();
             swap_hold_ = 0; swap_cast_ = true;
@@ -664,6 +703,7 @@ private:
     bool swap_cast_ = false;                       // a skill fired during that press
     bool modal_handoff_ = false;
     bool skill_handoff_ = false;
+    bool set_on_ = false;                          // Config::second_set's: the second set is in hand
     bool swap_down_ = false;                       // the trigger was down last frame, in the field or the wheel
 };
 

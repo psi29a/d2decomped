@@ -110,6 +110,10 @@ cmd("key Return"); frames(40)
 def press(button):
     cmd(f"pad 0 {button} down"); frames(3)
     cmd(f"pad 0 {button} up"); frames(3)
+def mouse_to(pixel_x, pixel_y):
+    """The mouse there. Moving it doesn't take the screen from a pad; a key (F13, bound to nothing) does."""
+    cmd("key F13"); frames(2)
+    cmd(f"move {pixel_x} {pixel_y}")
 def level():
     return int(cmd("debug level").split()[1])
 def game_clock():
@@ -155,7 +159,7 @@ def skill_panel(skill):
     cmd("key t"); frames(5)
     page, pixel_x, pixel_y = map(int, cmd(f"debug skillat {skill}").split()[1:])
     cmd(f"click 675 {430 if page == 1 else 325 if page == 2 else 220}"); frames(3)
-    cmd(f"move {pixel_x} {pixel_y}"); frames(3)
+    mouse_to(pixel_x, pixel_y); frames(3)
     return pixel_x, pixel_y
 
 def screenshot(name):
@@ -177,7 +181,7 @@ if keyboard_ux:
         cmd(f"click {141 if left else 659} 575"); frames(3)
         assert state()["picker"] == ("1" if left else "2")
         pixel_x, pixel_y = map(int, cmd(f"debug pickerat {skill}").split()[1:])
-        cmd(f"move {pixel_x} {pixel_y}"); frames(3)
+        mouse_to(pixel_x, pixel_y); frames(3)
         cmd(f"key F{slot + 1}"); frames(40)
         assert bindings()[slot] == (skill | (0x8000 if left else 0)), "binding was overwritten by world updates"
         screenshot(f"keyboard-bind-{slot}.png")
@@ -212,7 +216,7 @@ if keyboard_ux:
         cmd(f"click 675 {430 if tab == 1 else 325 if tab == 2 else 220}"); frames(3)
         screenshot(f"retail-tree-{tab}.png")
         cmd(f"click {close_x + 17} 460 down"); frames(3)
-        cmd(f"move {close_x + 60} 420"); frames(3)
+        mouse_to(close_x + 60, 420); frames(3)
         cmd(f"click {close_x + 60} 420 up"); frames(3)
         assert state()["tree"] != "0", "dragging off Close should cancel"
         cmd(f"click {close_x + 17} 460"); frames(4)
@@ -346,7 +350,7 @@ if controller_ux:
     press("dpdown"); press("y")
     assert int(state()["radial_skill"]) == expected, "tree Down skipped the node in its column"
     press("back")  # Done restores the tree
-    cmd(f"move {origin_x} {origin_y}"); frames(3)
+    mouse_to(origin_x, origin_y); frames(3)
     press("y")
     assert state()["picker"] == "3", "Assign from the skill panel did not open the editor"
     original = int(state()["radial_at"])
@@ -647,7 +651,7 @@ if skill_buttons:
     cmd("debug equip cap 1"); frames(5)
     cap = cmd("items").split("[cap ")[1].split(" id=")[1].split()[0].rstrip("]")
     words = cmd(f"debug itemat {cap}").split()
-    cmd(f"move {words[1]} {words[2]}"); frames(3)
+    mouse_to(words[1], words[2]); frames(3)
     press("a")
     assert state()["held"] == "cap", "the assigned Inventory button did not open the panel"
     press("rightshoulder")
@@ -669,7 +673,7 @@ if identify_ux:
     def point_identify_item(item):
         """Position the pointer over a carried item before controller input."""
         pixel_x, pixel_y = cmd(f"debug itemat {item}").split()[1:3]
-        cmd(f"move {pixel_x} {pixel_y}"); frames(3)
+        mouse_to(pixel_x, pixel_y); frames(3)
 
     cmd("debug clearinv"); frames(4)
     book = identify_item("ibk", 0)
@@ -711,7 +715,7 @@ if skill_buttons:
     def point_item(item):
         """Move the pointer to an inventory item and let the hover state update."""
         words = cmd(f"debug itemat {item}").split()
-        cmd(f"move {words[1]} {words[2]}"); frames(3)
+        mouse_to(words[1], words[2]); frames(3)
 
     # RS uses tomes via the inventory's right-click path, including the
     # two-step Identify selection (FUN_004917c0 / FUN_00487740).
@@ -748,7 +752,7 @@ if skill_buttons:
     cmd(f"cmd trade {akara[4]}"); frames(10)
     assert state()["store"] != "-1", cmd("state")
     before = int(state()["items"])
-    cmd("move 90 137"); frames(3)
+    mouse_to(90, 137); frames(3)
     press("dpright"); press("x"); frames(5)
     assert int(state()["items"]) == before + 1, "X did not buy stock"
     bought = [line for line in cmd("items").splitlines() if line.startswith("[") and "panel=1 " in line][-1]

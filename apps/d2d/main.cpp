@@ -764,6 +764,7 @@ int run_windowed(std::vector<std::uint8_t>& framebuffer,
     std::uint32_t pad_last_ms = std::uint32_t(SDL_GetTicks());
     int pad_focus_key = 0;
     bool roster_navigation = false;
+    pad::HitShake hit_shake;
     bool pad_in_use = false, pad_was_field = false, pad_cursor_hidden = false;   // the pad was the last to act; its field mode
     TitleUI title = scene ? title_ui(*scene, g_coop_lobby) : TitleUI{};
     Lobby lobby;                                  // local co-op's lobby on character select
@@ -1087,10 +1088,14 @@ int run_windowed(std::vector<std::uint8_t>& framebuffer,
             const bool touch_busy = session.touch_enabled && (session.touch_fingers > 0 || session.touch_pointer.active || session.touch_sheet.open);
             if ((event.type == SDL_EVENT_MOUSE_MOTION || event.type == SDL_EVENT_MOUSE_BUTTON_DOWN)
                 && !touch_mouse && !touch_busy) {
-                pad_in_use = false; mouse_took_over = true;
-                session.last_device = touch::LastDevice::MouseKeyboard;
+                const bool moved_only = event.type == SDL_EVENT_MOUSE_MOTION;
+                if (!pad_in_use || pad::mouse_takes_over(g_pad_config.input_mode, moved_only, screen == Screen::InGame, gamepads.connected())) {
+                    pad_in_use = false; mouse_took_over = true;
+                    session.last_device = touch::LastDevice::MouseKeyboard;
+                } else if (moved_only) continue;                // the pad's cursor stays on its item
             }
-            if (event.type == SDL_EVENT_KEY_DOWN && !event.key.repeat && !back_key) {
+            if (event.type == SDL_EVENT_KEY_DOWN && !event.key.repeat && !back_key
+                && (!pad_in_use || pad::mouse_takes_over(g_pad_config.input_mode, false, screen == Screen::InGame, gamepads.connected()))) {
                 pad_in_use = false;
                 session.last_device = touch::LastDevice::MouseKeyboard;
             }
@@ -1218,7 +1223,10 @@ int run_windowed(std::vector<std::uint8_t>& framebuffer,
             } else if (screen != Screen::InGame && screen != Screen::CharSelect) {
                 lobby.seats.clear();
             }
-            const pad::Sample first = coop_game ? gamepads.sample(SDL_JoystickID(std::max(seats.pad(ui_seat), 0)))
+            const bool pad_page_open = screen == Screen::InGame && session.controls.open && session.controls.pad_page;
+            // "Mouse": a pad does nothing but answer the pad page's edit.
+            const pad::Sample first = g_pad_config.input_mode == 2 && !coop_game && !pad_page_open ? pad::Sample{}
+                                    : coop_game ? gamepads.sample(SDL_JoystickID(std::max(seats.pad(ui_seat), 0)))
                                     : lobby_on  ? gamepads.sample(SDL_JoystickID(external_pads.front())) : gamepads.sample();
             if (ui_seat != last_ui_seat) {                       // another pad: what it holds now isn't pressed now
                 pad_mapper = pad::Mapper{ g_pad_config };
@@ -1321,6 +1329,11 @@ int run_windowed(std::vector<std::uint8_t>& framebuffer,
                             : gamepads.primary() ? gamepads.primary()->family : pad::Family::Xbox;
             if (g_pad_config.icons > 0) session.pad_family = pad::Family(g_pad_config.icons - 1);
             g_pad_prompts.family = session.pad_family;
+            g_pad_prompts.twice = g_pad_config.holds == 1;
+            if (const float shake = hit_shake.step(screen == Screen::InGame && scene ? int(session.character.stats.get(d2d::d2s::kLife)) : 0,
+                                                   screen == Screen::InGame && scene ? int(session.character.stats.get(d2d::d2s::kMaxLife)) : 0);
+                shake > 0.f && g_pad_config.rumble == 1 && pad_in_use)
+                gamepads.rumble(coop_game ? SDL_JoystickID(std::max(seats.pad(0), 0)) : gamepads.primary() ? gamepads.primary()->id : 0, shake);
             if (pad_actions.recentre_cursor) { mouse.x = win.ui_w / 2; mouse.y = win.view_h / 2; }
             if (!pad_field) {
                 mouse.x = std::clamp(mouse.x + int(std::lround(pad_actions.cursor_dx)), -pad_side, win.ui_w + pad_side - 1);

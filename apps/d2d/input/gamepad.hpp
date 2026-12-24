@@ -40,6 +40,8 @@ public:
     [[nodiscard]] pad::Sample sample() const;
     // Pad `id` as of now (let go when it's gone).
     [[nodiscard]] pad::Sample sample(SDL_JoystickID id) const;
+    // Shake pad `id`, 0..1; nothing on one that can't.
+    void rumble(SDL_JoystickID id, float strength) const;
     [[nodiscard]] bool connected() const { return !pads_.empty(); }
     [[nodiscard]] const std::vector<Pad>& pads() const { return pads_; }
     // Whether a pad other than the Deck's own controls is in.
