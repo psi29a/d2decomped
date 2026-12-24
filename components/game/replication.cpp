@@ -572,7 +572,7 @@ bool apply_view(const GameData& game_data, std::span<const std::uint8_t> bytes, 
             view.events.push_back(ev::Lightning{});
         } else if (kind_byte == 7) {
             const auto kind = byte();
-            if (kind > d2d::rules::QuestQuake::diablo) return false;
+            if (kind > d2d::rules::QuestQuake::duriel) return false;
             view.events.push_back(ev::QuestQuake{ d2d::rules::QuestQuake::Kind(kind) });
         } else if (kind_byte == 8) {
             const auto result = d2d::rules::Trade(byte());

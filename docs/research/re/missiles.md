@@ -1742,12 +1742,13 @@ then the hit functions, in id order):
 | `FUN_004d49f0` | do 22 | such a bolt's sparks, its way turned an eighth every CltParam1 frames |
 | `FUN_004d5200` | do 28 | four blasts round Mephisto's body |
 | `FUN_004d72c0` | do 35 | the Maggot Queen's gore, thrown, every fourth frame |
-| `FUN_004d7400` | do 36 | Duriel's cave-in, by the frames left (`0x6db8cc`) |
+| `FUN_004d7400` | do 36 | Duriel's cave-in, by the frames left (`0x6db8cc`); at 325 left (`0x4d741e`) a quake, strength 0x14, held 6000 ms (unit-sounds.md) |
 | `FUN_004d66e0` with `FUN_004d1300` | do 42 | Izual's mist, and his lightning thrown at a random pull |
 | `FUN_004cf250` through `FUN_004cef50` | hit 1 | a disc of fireexplosion2, each starting rand(RandStart) frames in |
 | `FUN_004cf300` | hit 3 | a fire potion's blast and one of its debris rows |
 | `FUN_004cf500` through `FUN_004cddb0` | hit 12 | Immolation Arrow's fires: a random look each, the skill's frames -12..12 |
 | `0x4cfc80` | hit 19 | one of the impacts from CltHitSubMissile1 to 2 by number |
+| `0x4ccca0` | hit 34 | nothing: its unit (`FUN_004639d0`, the dying Mephisto `FUN_0046b9a0` handed it at `+4`) gains `+0xc8` bit 0x40000, not drawn; mephistodonotdraw's, at its Range's end (70, AlwaysExplode). d2d: `Monster::undrawn` |
 | `0x4d0920` through `FUN_004cddb0` | hit 36 | a Hell Meteor's fires, three in four, 25 frames -12..12 |
 | `FUN_004d1ec0` | hit 39 | half the Maggot Queen's gore leaves one of the two rows after its own |
 | `0x4d1f50` through `FUN_004c7700` | hit 41 | Duriel's rock: three pieces thrown apart, and smoke |

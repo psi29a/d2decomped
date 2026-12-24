@@ -15,6 +15,7 @@ struct ClientMissiles {
     const Level& level;
     std::uint32_t now_ms = 0;
     std::vector<Missile>& laid;
+    std::vector<int>& undrawn;   // the owners a hit 34 stops drawing (its unit's +0xc8 bit 0x40000), by id
 };
 
 // One client frame of its pCltDoFunc, after its step.
