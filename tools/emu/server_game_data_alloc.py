@@ -88,6 +88,7 @@ def main():
 
     machine = emu.Emu(args.exe)
     rec_buf = machine.alloc(0x40)
+    rec_view = machine.view("sgamedata", rec_buf)
     state = {"events": [], "alloc_ret": 0}
 
     def on_alloc(e):
@@ -112,10 +113,17 @@ def main():
     for list_ptr, mode, extra, flags, alloc_ok in cases:
         state["events"].clear()
         state["alloc_ret"] = rec_buf if alloc_ok else 0
+        # Raw canaries; the modeled fields below are read through the view.
         for i, val in enumerate((0x11111111, 0x22222222, 0x33333333, 0x44444444, 0x55555555)):
             machine.w32(rec_buf + i * 4, val)
         ret = machine.call(FUNC, mode, extra, flags, ecx=list_ptr, limit=CALL_LIMIT) & 0xFFFFFFFF
-        words = tuple(machine.r32(rec_buf + i * 4) for i in range(5))
+        words = (
+            machine.r32(rec_buf),
+            rec_view.reserved_04,
+            rec_view.reserved_08,
+            rec_view.reserved_0c,
+            rec_view.reserved_10,
+        )
         actuals.append((ret, words, tuple(state["events"])))
 
     for idx, (c, act) in enumerate(zip(cases, actuals, strict=True)):
