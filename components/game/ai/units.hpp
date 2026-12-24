@@ -230,6 +230,8 @@ struct Monster {
     bool first_sight = false, taunt_sound = false;   // AI flag 0x10: its first-sight taunt (unit event 0x10) is sent
     bool help_sound = false;                  // a caged prisoner's cry (RescueQuest::kHelpMe)
     int skill_sound = -1;                     // the skill it just started (its start sounds, FUN_004c6140: Fight::monster_sounds), -1 none
+    struct Landed { int skill = -1, to_x = 0, to_y = 0; float from_x = 0, from_y = 0; };
+    Landed landed;                            // the skill whose do just ran, for what only a client shows of it (monster_shows.hpp)
     // In a game target list (+0xd0 not 0xb): an evil monster's search takes a
     // good one only from list 8. A prisoner (FUN_00588600's) is in none till its
     // think finds its door broken (FUN_005ee3c0 -> FUN_005b1990(8)).

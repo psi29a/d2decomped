@@ -9,6 +9,7 @@
 #include "gamedata.hpp"
 #include "internal.hpp"
 #include "level.hpp"
+#include "monster_shows.hpp"
 #include "log.hpp"
 #include "montypes.hpp"
 
@@ -911,6 +912,10 @@ auto Fight::pets_turn(std::uint32_t now_ms, float elapsed, const Crowd& crowd, b
             (void)monster_update(*game_data, *level, monster, foes, rng, now_ms, elapsed, crowd, missiles, monsters, &born, &area_seen, &open_door,
                                  &spawning.levels[level], game_players(), &spawning);
             spider_lays(*game_data, monster, from_x, from_y, now_ms, missiles);
+            monster_shows(monster, now_ms);
+            if (const auto* started = game_data->skills.get(std::exchange(monster.skill_sound, -1))) {   // FUN_004c6140, as Fight::monster_sounds
+                start_cast_overlay(*started, false, monster.one_shots, now_ms);
+            }
             pet.target = monster.searched >= 0 && std::size_t(monster.searched) < monsters.size() ? monster.searched : -1;   // its think's search pick, a monster
             for (std::size_t i = 0; i < monsters.size(); ++i)
                 if (!foes[i].blows.empty() || !foes[i].crushed.empty() || foes[i].knocked_from) land_on_monster(i, foes[i], now_ms, true);
@@ -1761,8 +1766,10 @@ auto Fight::pet_think_turn(Pet& pet, std::uint32_t now_ms, float elapsed, const 
             const std::string_view mode = act.kind == Kind::skill && act.mode < 16 && game_data->npc_timing(monster.npc, kMonsterModes[std::size_t(act.mode)]).directions
                                               ? kMonsterModes[std::size_t(act.mode)] : "A1";
             monster.next_act = now_ms + std::uint32_t(std::max(act.frames, 0)) * 40;
-            if (const auto* started = game_data->skills.get(pet.cast))         // its castoverlay (FUN_004c6140)
+            if (const auto* started = game_data->skills.get(pet.cast)) {       // its castoverlay (FUN_004c6140)
                 start_cast_overlay(*started, false, monster.one_shots, now_ms);
+                if (level) monster_start_shows({ *game_data, *level, pending, now_ms }, *started, { unit.x, unit.y, act.x, act.y, pet.level, unit.facing.now });
+            }
             if (!game_data->npc_timing(monster.npc, mode).directions) {   // no frames for it (a trap): at once
                 if (pet.cast >= 0) pet_cast(pet, now_ms, crowd);
                 pet.cast = -1;
@@ -2148,6 +2155,9 @@ auto Fight::pet_cast(Pet& pet, std::uint32_t now_ms, const Crowd& crowd) -> void
         // with its damagepercent (par2, 100), which pet_strike adds to its blows.
         if (skill->srvdofunc == ServerDoFunction::kFenrisRage) {
             if (target < 0 || alive || !monsters[std::size_t(target)].usable_corpse()) return;
+            const auto& corpse = monsters[std::size_t(target)].unit;
+            if (level) monster_do_shows({ *game_data, *level, pending, now_ms }, *skill, { monster.unit.x, monster.unit.y, corpse.x.subtile(), corpse.y.subtile(), pet.level, 0 },
+                                        0, monster.unit.client_seed, quakes);
             monsters[std::size_t(target)].corpse_used = true;
             const int len = calc(*skill, skill->auralen, 1);
             std::erase_if(pet.buffs, [&](const SelfState& buff) { return buff.skill == skill->id; });

@@ -348,6 +348,7 @@ void view_units(const Scene& scene, const View& view, float camera_x, float came
         flash(scene, out.back(), other.one_shots);
     }
     auto shot = [&](const View::Shot& shot_state) {
+        if (int(now_ms - shot_state.born) < 0) return;                       // a trail's piece still to come
         Unit unit{ shot_state.x, shot_state.y, nullptr, shot_state.dir, nullptr, shot_state.born, -1 };
         unit.missile = shot_state.info;
         unit.missile_rate = shot_state.anim_rate;

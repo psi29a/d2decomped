@@ -7,6 +7,7 @@
 #include "ai/units.hpp"
 #include "gamedata.hpp"
 #include "level.hpp"
+#include "monster_shows.hpp"
 
 #include <level_ids.hpp>
 #include <missiles.hpp>
@@ -31,30 +32,29 @@ float centre(int spot) { return (float(spot) + 0.5f) / 5; }
 
 }  // namespace
 
-// FUN_004cd540 for a sight standing at (x, y) at `lvl`: none for a row that isn't there.
 auto Fight::lay_sight(const std::string& name, int lvl, float x, float y, std::uint32_t now_ms) -> Missile* {
-    const auto found = name.empty() ? game_data->missiles.end() : game_data->missiles.find(name);
-    if (found == game_data->missiles.end() || !level) return nullptr;
-    auto& made = pending.emplace_back();
-    made.info = &found->second;
-    made.x = x; made.y = y;
-    made.born = now_ms;
-    made.dies = now_ms + std::uint32_t(std::max(d2d::rules::missile_range(found->second.range, found->second.lev_range, lvl), 1)) * 40;
-    made.level = lvl;
-    made.visual_only = true;
-    made.client_seed = client_unit_seed(*level, room_of(*level, x, y));
-    made.client_seeded = true;
-    return &made;
+    return level ? SightLayer{ *game_data, *level, pending, now_ms }.lay(name, lvl, x, y) : nullptr;
 }
 
-// ... and sent `off` subtiles on (nothing for a row with no velocity: it stands, facing that way).
-auto Fight::send_sight(Missile& made, int off_x, int off_y) -> void {
-    const float length = std::hypot(float(off_x), float(off_y));
-    if (length == 0) return;
-    const float speed = missile_speed(*made.info, made.level);
-    made.velocity_x = float(off_x) / length * speed; made.velocity_y = float(off_y) / length * speed;
-    made.dir = missile_facing(made.x, made.y, float(off_x), float(off_y));
-    made.aim_at = offset_target(made.x, made.y, off_x, off_y);
+auto Fight::send_sight(Missile& made, int off_x, int off_y) -> void { SightLayer::send(made, off_x, off_y); }
+
+// A monster's cast that started or landed this frame, on its client unit's seed (monster_shows.hpp).
+auto Fight::monster_shows(Monster& monster, std::uint32_t now_ms) -> void {
+    const auto landed = std::exchange(monster.landed, {});
+    if (!level || (monster.skill_sound < 0 && landed.skill < 0)) return;
+    const SightLayer sights{ *game_data, *level, missiles, now_ms };
+    auto& unit = monster.unit;
+    if (const auto* started = monster.skill_sound >= 0 ? game_data->skills.get(monster.skill_sound) : nullptr)
+        monster_start_shows(sights, *started, { unit.x, unit.y, monster.skill_x, monster.skill_y, d2d::game::skill_level(*game_data, monster, started->id), unit.facing.now });
+    const auto* done = landed.skill >= 0 ? game_data->skills.get(landed.skill) : nullptr;
+    if (!done) return;
+    if (!unit.client_seeded) {
+        unit.client_seed = client_unit_seed(*level, room_of(*level, unit.x, unit.y));
+        unit.client_seeded = true;
+    }
+    const int lvl = d2d::game::skill_level(*game_data, monster, done->id);
+    monster_do_shows(sights, *done, { landed.from_x, landed.from_y, landed.to_x, landed.to_y, lvl, unit.facing.now },
+                     d2d::rules::eval_calc(game_data->skills, done->calc[0], {}, done->id, lvl), unit.client_seed, quakes);
 }
 
 // A cast's start from (x, y) at (to_x, to_y).
@@ -78,25 +78,6 @@ auto Fight::revive_sight(const d2d::rules::Skill& skill, int lvl, const Monster&
         light->dir = light->client_seed(64);
 }
 
-// FUN_004c7480: `count` of `name` round (x, y), each a roll within `spread` subtiles off it and sent sixteen on along a
-// diagonal, the first the seed's pick, the next the one after. (x, y) comes out where the last one lies: the request
-// block it writes is the next call's.
-auto Fight::scatter_gore(const std::string& name, int lvl, float& x, float& y, int spread, int count, d2d::rules::Rng& seed, std::uint32_t now_ms) -> void {
-    static constexpr std::array<std::pair<int, int>, 4> kDiagonal{ { { -16, -16 }, { -16, 16 }, { 16, 16 }, { 16, -16 } } };
-    std::uint32_t way = seed.next() & 3;
-    const int from_x = subtile(x), from_y = subtile(y);
-    for (int made = 0; made < count; ++made) {
-        const auto [off_x, off_y] = kDiagonal[way];
-        way = (way + 1) & 3;
-        x = centre(from_x + seed(2 * spread) - spread);
-        y = centre(from_y + seed(2 * spread) - spread);
-        if (auto* gore = lay_sight(name, lvl, x, y, now_ms)) {
-            send_sight(*gore, off_x, off_y);
-            gore->dir = int(way) * 16;                   // the callback 0x4c7470, on the next one's index
-        }
-    }
-}
-
 // A corpse goes up: Corpse Explosion's do 32 (FUN_004f3c80 -> FUN_004f3a60) by its MonStats2 small / large, Poison
 // Explosion's do 33 (FUN_004f3e50 -> FUN_004f3ce0; its clouds are the server's, spot), the raises' do 31
 // (FUN_004f38d0).
@@ -113,14 +94,15 @@ auto Fight::corpse_sights(const d2d::rules::Skill& skill, int lvl, const Monster
     if (body == game_data->missiles.end()) return;
     const auto& kind = game_data->monsters.types[std::size_t(corpse.type)];
     static_cast<void>(seed(3)); static_cast<void>(seed(3));   // a target the scatter overwrites
+    const SightLayer sights{ *game_data, *level, pending, now_ms };
     float gore_x = x, gore_y = y;
-    if (kind.small) scatter_gore(rows[0], lvl, gore_x, gore_y, 0, 1, seed, now_ms);
+    if (kind.small) sights.scatter_gore(rows[0], lvl, gore_x, gore_y, 0, 1, seed);
     else if (kind.large) {
-        scatter_gore(rows[0], lvl, gore_x, gore_y, 3, 3, seed, now_ms);
-        scatter_gore(body->second.sub, lvl, gore_x, gore_y, 2, 4, seed, now_ms);
+        sights.scatter_gore(rows[0], lvl, gore_x, gore_y, 3, 3, seed);
+        sights.scatter_gore(body->second.sub, lvl, gore_x, gore_y, 2, 4, seed);
     } else {
-        scatter_gore(rows[0], lvl, gore_x, gore_y, 2, 2, seed, now_ms);
-        scatter_gore(body->second.sub2, lvl, gore_x, gore_y, 1, 3, seed, now_ms);
+        sights.scatter_gore(rows[0], lvl, gore_x, gore_y, 2, 2, seed);
+        sights.scatter_gore(body->second.sub2, lvl, gore_x, gore_y, 1, 3, seed);
     }
     lay_sight(rows[1], lvl, x, y, now_ms);
     lay_sight(rows[2], 2, x, y, now_ms);
