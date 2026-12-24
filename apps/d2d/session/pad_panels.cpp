@@ -33,6 +33,7 @@
 #include "ui.hpp"
 
 #include <d2s_items.hpp>
+#include <dc6.hpp>
 #include <gamedata.hpp>
 #include <hire_list.hpp>
 #include <item_gen.hpp>
@@ -41,6 +42,7 @@
 #include <level_ids.hpp>
 #include <log.hpp>
 #include <merc.hpp>
+#include <quests.hpp>
 #include <rules.hpp>
 #include <userdir.hpp>
 #include <vendor.hpp>

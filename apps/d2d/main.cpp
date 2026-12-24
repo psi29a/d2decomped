@@ -83,7 +83,6 @@
 #include <array>
 #include <atomic>
 #include <chrono>
-#include <cmath>
 #ifdef D2D_WITH_SENTRY
 #include <condition_variable>
 #endif
