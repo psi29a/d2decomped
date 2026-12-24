@@ -332,7 +332,8 @@ coordinates, y = the button's bottom:
 What a point does is the server's: d2d adds CharStats' per-point gains
 (`LifePerVitality`, `StaminaPerVitality`, `ManaPerMagic`, in quarter
 points) to current and max — `components/rules` `spend_stat_points`. The
-0x3a handler itself isn't traced yet.
+0x3a handler itself isn't traced yet. In a joined game the packet goes to
+the host too (`c2s::stat_points`).
 
 ## Level up: the New Stats / New Skills buttons, the sound
 

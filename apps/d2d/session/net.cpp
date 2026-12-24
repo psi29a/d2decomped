@@ -405,6 +405,20 @@ auto ClientSession::send(const Command& command) -> void {
             if (host_npc && item) net_game->send_items({ d2d::net::d2gs::c2s::npc_action(0, host_npc->id, item) });
             else net_game->log.note("an NPC service with no host NPC or cursor item: not sent");
             return;                                         // the host's item comes back to us
+        } else if (const auto* stat_point = std::get_if<cmd::StatPoint>(&command)) {
+            for (int left = stat_point->count; left > 0; left -= 32) net_game->send_plain({ d2d::net::d2gs::c2s::stat_points(std::uint8_t(stat_point->stat), std::min(left, 32)) });
+        } else if (const auto* skill_point = std::get_if<cmd::SkillPoint>(&command)) {
+            const auto& ids = scene->skills.class_ids[std::size_t(std::clamp(int(hero.character.header.cls), 0, 6))];
+            if (skill_point->skill >= 0 && std::size_t(skill_point->skill) < ids.size())
+                net_game->send_plain({ d2d::net::d2gs::c2s::skill_point(std::uint16_t(ids[std::size_t(skill_point->skill)])) });
+        } else if (const auto* identify = std::get_if<cmd::IdentifyWith>(&command)) {
+            const auto host_id = [&](int item_id) -> std::uint32_t {
+                const auto found = std::ranges::find(hero.character.items, item_id, &d2d::d2s::Item::id);
+                return found != hero.character.items.end() ? net_game->host_item(*found) : 0;
+            };
+            const auto target = host_id(identify->item), reader = host_id(identify->scroll);
+            if (!target || !reader) return;                       // the host can't: nor does the local World
+            net_game->send_items({ d2d::net::d2gs::c2s::identify_with(target, reader) });
         } else if (const auto* read = std::get_if<cmd::ReadScroll>(&command)) {
             // C->S 0x3e {u32 the item} (FUN_0049ff90); the host's order comes as S->C 0x50 subtype 4.
             const auto found = std::ranges::find(hero.character.items, read->item, &d2d::d2s::Item::id);
