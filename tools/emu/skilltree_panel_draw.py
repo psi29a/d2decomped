@@ -18,11 +18,11 @@ instruction reads, and `a2` is the open tab. The body is straight line:
 Then eight calls of `0x4f6480` (the frame draw, stdcall: six stack words the callee
 pops). Each takes `&buffer`, an x word, a y word, `-1`, `5` and `0`; the frame index is
 read from the buffer's first dword instead of being pushed. The four globals feed the
-two words: x = [0x71146c] minus [0x7a2858] minus an offset, y = [0x7a285c] plus
-[0x711470] minus an offset. The buffer's first dword is `i` for the first four calls
-and `[a2]*4 + (i-4)` for the last four, so the base panel draws at frames 0..3 and the
-open tab at frames `4t..4t+3`. The x offsets run -0x140 and -0x40 and the y offsets
--0xe0 and -0x30, alternating across the four corners:
+two words: x = [0x71146c] minus [0x7a2858] plus a negative offset, y = [0x7a285c]
+plus [0x711470] plus a negative offset. The buffer's first dword is `i` for the
+first four calls and `[a2]*4 + (i-4)` for the last four, so the base panel draws at
+frames 0..3 and the open tab at frames `4t..4t+3`. The x offsets are -0x140 and
+-0x40 and the y offsets -0xe0 and -0x30, alternating across the four corners:
 
     one draw block (the third call, at 0x4aabac):
         MOV EAX,[0x71146c]; SUB EAX,[0x7a2858]           ; x source
@@ -274,10 +274,11 @@ def describe(key, got, want):
 
 def check(exe, seed, count, mutation=None):
     rig = Rig(exe)
-    fixed = fixed_cases()
+    cases = fixed_cases()
     rng = random.Random(seed)
-    for number in range(1, count + 1):
-        case = fixed[number - 1] if number <= len(fixed) else make_case(rng)
+    while len(cases) < count:
+        cases.append(make_case(rng))
+    for number, case in enumerate(cases, start=1):
         got = rig.run(case)
         want = plan(case, mutation)
         for key in ("draws", "heads", "frame", "left", "eax", "esi", "esp"):
@@ -297,27 +298,26 @@ def main():
     args = parser.parse_args()
     if args.exe is None:
         parser.error("--exe is required")
-    if args.count < 0:
-        parser.error("--count must not be negative")
+    if args.count < 1:
+        parser.error("--count must be at least 1")
     exe = Path(args.exe)
     if hashlib.sha256(exe.read_bytes()).hexdigest() != SHA256:
         raise SystemExit(f"{exe} is not the game.exe 1.14d this oracle reads")
-    if args.mutation_check:
-        for mutation in MUTATIONS:
-            found = check(exe, args.seed, max(args.count, 12), mutation)
-            if found is None:
-                print(f"FAIL mutation {mutation} not caught")
-                return 1
-            print(f"caught {mutation}: {found}")
-        print(f"ok: {len(MUTATIONS)} mutations caught for FUN_{FUNC:08x} {NAME}")
-        return 0
     found = check(exe, args.seed, args.count)
     if found is not None:
         print(found)
         return 1
     fixed = len(fixed_cases())
-    print(f"ok: {args.count} cases for FUN_{FUNC:08x} {NAME} "
-          f"({min(fixed, args.count)} of them fixed)")
+    print(f"ok: {max(args.count, fixed)} cases for FUN_{FUNC:08x} {NAME} "
+          f"({fixed} of them fixed)")
+    if args.mutation_check:
+        for mutation in MUTATIONS:
+            found = check(exe, args.seed, args.count, mutation)
+            if found is None:
+                print(f"FAIL mutation {mutation} not caught")
+                return 1
+            print(f"caught {mutation}: {found}")
+        print(f"ok: {len(MUTATIONS)} mutations caught for FUN_{FUNC:08x} {NAME}")
     return 0
 
 
