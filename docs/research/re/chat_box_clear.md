@@ -37,4 +37,4 @@ cd tools/emu
 
 | Address | Name | Reading | d2d |
 |---|---|---|---|
-| `FUN_0047bdc0` | `chat_box_clear` | No argument, plain `RET`: the CRT memset at `0x681ef0` zeroes the 0x202 bytes of box text at `0x7bb638`, then `0x7bb5e8` (the character count) and `0x7bb5ec` (the word that gates typing) are stored with 0. One call site, `FUN_00455f20` at `0x45604c` for UI 5. No counterpart found in the tree |
+| `FUN_0047bdc0` | `chat_box_clear` | No argument, plain `RET`: the CRT memset at `0x681ef0` zeroes the 0x202 bytes of box text at `0x7bb638`, then `0x7bb5e8` (the character count) and `0x7bb5ec` (the word that gates typing) are stored with 0. One call site, `FUN_00455f20` at `0x45604c` for UI 5. | No counterpart found in the tree |
