@@ -380,7 +380,10 @@ flag 0x2000, set by what isn't traced.
   hand's item when it too is type 0x2d `weap`, usable and its stats on;
   d2d: `Fight::pf_kick`), and the record is marked built (flags | 3), so
   FUN_0057b7d0 skips the weapon damage and the crit / deadly doubling but
-  still adds the rest of the gear's elemental damage and leech.
+  still adds the rest of the gear's elemental damage and leech. For that
+  part FUN_00535d10 (EDX 1) takes both weapons' stats off, but keeps the
+  wielded one's on for a Barbarian or an Assassin (classes 4, 6) and a
+  Shadow (`tools/emu/kick_lists.py`; d2d: `Fight::kick_fighter`).
 - The last kick's knockback (FUN_005d5a30, 0x5d5aeb..0x5d5b8f): the
   chance is 100, or the calc `rules::knockback_calc` picks (calc4 a player
   or a hireling, calc3 a MonStats boss, calc2 monster data +0x16 & 8: a

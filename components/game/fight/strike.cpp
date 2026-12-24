@@ -1548,6 +1548,21 @@ auto Fight::blow_fighter(const d2d::rules::Skill* skill) const -> d2d::rules::Fi
         return actor->hand_combat[left ? 1 : 0];
     }
 
+// A kick's fighter (FUN_00535d10 with EDX 1, tools/emu/kick_lists.py). Its own damage is made with every weapon off
+// (FUN_00646280: pf_kick), then the wielded weapon's stats are back on for the rest of the blow (its elements, leech,
+// crushing blow, events) if the kicker is a Barbarian or an Assassin; any other class kicks with both off.
+d2d::rules::Fighter kicks_with(d2d::rules::Fighter wielded, const d2d::rules::Fighter& bare) {
+        wielded.kick_lo = bare.kick_lo; wielded.kick_hi = bare.kick_hi; wielded.kick_pct = bare.kick_pct;
+        wielded.ar_base = bare.ar_base; wielded.ar_pct = bare.ar_pct; wielded.attack_rating = bare.attack_rating;
+        return wielded;
+    }
+
+auto Fight::kick_fighter() const -> d2d::rules::Fighter {
+        const int cls = actor->character.character_class;
+        if (cls != d2d::d2s::kBarbarian && cls != d2d::d2s::kAssassin) return actor->pf_kick;
+        return kicks_with(actor->two_hands ? actor->hand_combat[0] : actor->player_combat, actor->pf_kick);
+    }
+
 // One hand's throw (Double Throw's do, FUN_005d88b0): that slot's throwing weapon flies.
 
 // One hand's throw of Double Throw (FUN_005d88b0): its weapon's missile (weapons.txt missiletype) at
@@ -1956,7 +1971,7 @@ auto Fight::build_blow(const d2d::rules::Target& target, d2d::rules::Rng& struck
             const int chance = knock_column == 0 ? 100 : calc(*skill, skill->calc[std::size_t(knock_column)], lvl);
             current_swing.knockback = d2d::rules::knockback_roll(chance, actor->seed);
         }
-        auto fighter = current_swing.kick ? actor->pf_kick : blow_fighter(skill);
+        auto fighter = current_swing.kick ? kick_fighter() : blow_fighter(skill);
         if (finisher(skill)) add_charges(fighter, current_swing);
         if (skill && skill->srvstfunc != ServerStartFunction::kVengeance && std::ranges::contains(std::array{ ServerDoFunction::kResolveHit, ServerDoFunction::kRepeatedHit, ServerDoFunction::kSacrifice, ServerDoFunction::kJab, ServerDoFunction::kDragonClaw,
                 ServerDoFunction::kFrenzy, ServerDoFunction::kDoubleSwing, ServerDoFunction::kWhirlwind, ServerDoFunction::kCharge, ServerDoFunction::kLeapAttack,
@@ -2263,7 +2278,7 @@ auto Fight::spot(const d2d::rules::Skill& skill, std::uint32_t now_ms, const Cas
                 const auto dragon_kick = [&] {
                     auto flight_swing = skill_swing(skill, lvl, env, true);
                     flight_swing.ar_pct += progressive_tohit();
-                    const auto kick = d2d::rules::player_blow(actor->pf_kick, target_of(std::size_t(tgt)), int(actor->character.stats.get(d2d::d2s::kLevel)), actor->seed, flight_swing,
+                    const auto kick = d2d::rules::player_blow(kick_fighter(), target_of(std::size_t(tgt)), int(actor->character.stats.get(d2d::d2s::kLevel)), actor->seed, flight_swing,
                                                               nullptr, &monsters[std::size_t(tgt)].seed);
                     if (land(std::size_t(tgt), kick, true, now_ms, striker_of(caster))) player_thorns(std::size_t(tgt), kick);   // a melee blow like any kick
                     release(std::size_t(tgt), now_ms);

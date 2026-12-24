@@ -546,6 +546,12 @@ auto Fight::shadow_fighter(const Pet& pet, d2d::rules::Fighter fighter) -> d2d::
         return fighter;
     }
 
+// A Shadow is of the dual classes (FUN_006235a0, class 0x1a2): its kick keeps the wielded weapon's stats as an Assassin's.
+auto Fight::shadow_blow_fighter(const Pet& pet, bool kick) const -> d2d::rules::Fighter {
+        auto fighter = shadow_fighter(pet, shadow_gear_fighter(pet, false));
+        return kick ? kicks_with(std::move(fighter), shadow_fighter(pet, shadow_gear_fighter(pet, true))) : fighter;
+    }
+
 // FUN_0057b7d0 builds a Shadow's blow from its own unit, as any monster's: its MonEquip gear (Pet::gear) at its level
 // (stat 12, its owner's: FUN_005d6e70), no strength or dexterity of its own (a monster unit's; its gear's count), its
 // MonStats A1 damage none (FUN_005a4f50's 21 / 22: shadowwarrior / shadowmaster 0), so the claw in its hand and the
@@ -2003,7 +2009,7 @@ auto Fight::shadow_cast(Pet& pet, std::uint32_t now_ms, const Crowd& crowd, int 
             auto swing = skill->id == 0 ? d2d::rules::Swing{} : skill_swing(*skill, lvl, own_env, false);
             if (skill->srvdofunc == ServerDoFunction::kDragonTalon)
                 swing.knockback = d2d::rules::knockback_roll(calc(*skill, skill->calc[std::size_t(d2d::rules::knockback_calc(true, false, false))], lvl), monster.seed);
-            auto fighter = shadow_fighter(pet, shadow_gear_fighter(pet, flight || swing.kick));
+            auto fighter = shadow_blow_fighter(pet, flight || swing.kick);
             const bool finishing = flight || finisher(skill);
             if (finishing) add_charges(pet.charges, fighter, swing, false);
             const auto blow = d2d::rules::player_blow(fighter, player_struck(*struck), monster.stats.level, monster.seed, swing, nullptr, &struck->seed);
@@ -2023,7 +2029,7 @@ auto Fight::shadow_cast(Pet& pet, std::uint32_t now_ms, const Crowd& crowd, int 
                 unit.path.clear(); unit.walking = false;
             }
             if (!(dragon_part & 2) || target < 0) return;
-            auto fighter = shadow_fighter(pet, shadow_gear_fighter(pet, true));
+            auto fighter = shadow_blow_fighter(pet, true);
             auto swing = skill_swing(*skill, lvl, own_env, false);
             add_charges(pet.charges, fighter, swing, false);
             const auto target_view = target_of(std::size_t(target));
@@ -2041,7 +2047,7 @@ auto Fight::shadow_cast(Pet& pet, std::uint32_t now_ms, const Crowd& crowd, int 
         auto swing = skill->id == 0 ? d2d::rules::Swing{} : skill_swing(*skill, lvl, own_env, false);
         // A shadow's Talon kicks once here, so as the last (FUN_005d5a30): its knockback on its own seed.
         if (skill->srvdofunc == ServerDoFunction::kDragonTalon) swing.knockback = knockback_on(*skill, lvl, std::size_t(target), true, monster.seed);
-        auto fighter = shadow_fighter(pet, shadow_gear_fighter(pet, swing.kick));
+        auto fighter = shadow_blow_fighter(pet, swing.kick);
         const bool finishing = finisher(skill);
         if (finishing) add_charges(pet.charges, fighter, swing, false);
         const auto target_view = target_of(std::size_t(target));

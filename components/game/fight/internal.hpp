@@ -24,6 +24,9 @@ namespace d2d::game {
 // swaps_ai lets.
 void cloak(const GameData& game_data, Monster& monster, int skill, int lvl, std::uint32_t until, std::uint32_t now_ms);
 
+// A kick's fighter: `wielded`'s with the kick, the to-hit and the rating of `bare`, no weapon on (strike.cpp).
+d2d::rules::Fighter kicks_with(d2d::rules::Fighter wielded, const d2d::rules::Fighter& bare);
+
 // Diablo's score of a pet or monster (FUN_005e8530 reads any unit's stats
 // so): its resists as stats 0x24 / 0x25 / 0x27 / 0x29 / 0x2b, raw, and its
 // aura as its right skill (FUN_005701b0 sets it: a merc's FUN_005e4d30, a

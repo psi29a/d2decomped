@@ -1182,7 +1182,9 @@ struct Fight {
     // A Shadow's: the owner's fighter with its own damagepercent (a curse's) in.
     [[nodiscard]] static d2d::rules::Fighter shadow_fighter(const Pet& pet, d2d::rules::Fighter fighter);
     // A Shadow's own blow record: its MonEquip gear at its level (a kick's with no weapon), as any monster unit's.
+    [[nodiscard]] d2d::rules::Fighter kick_fighter() const;            // the player's, for a kick
     [[nodiscard]] d2d::rules::Fighter shadow_gear_fighter(const Pet& pet, bool kick) const;
+    [[nodiscard]] d2d::rules::Fighter shadow_blow_fighter(const Pet& pet, bool kick) const;
     // The blow record of a friendly missile's owner: the merc's, a Shadow's own, else the player's.
     [[nodiscard]] d2d::rules::Fighter missile_owner_fighter(const Missile& missile) const;
     [[nodiscard]] const Pet* missile_pet(const Missile& missile) const;   // the pet that made it (Missile::pet, a Shadow's striker)
