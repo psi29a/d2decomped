@@ -6,6 +6,7 @@
 #include "items/items.hpp"
 #include "scene.hpp"
 #include "screen.hpp"
+#include "skills/tree_close.hpp"
 
 #include <d2s_items.hpp>
 #include <dc6.hpp>
@@ -15,6 +16,7 @@
 #include <points.hpp>
 #include <rules.hpp>
 #include <skill_text.hpp>
+#include <skill_tree_hover.hpp>
 #include <skills.hpp>
 
 #include <algorithm>
@@ -130,6 +132,21 @@ void draw_skill_tree(std::vector<std::uint8_t>& framebuffer, const Scene& scene,
         const int tip_height = scene.font.tbl_height() * d2d::game::language_font_scales(scene.language).line * int(lines.size()) / 10;
         // FUN_004eef00 only keeps the text (FUN_00502280); FUN_00503000 draws it at the frame's end.
         SkillTreeTip tip{ std::move(lines), d2d::rules::skill_tree_tip_box(icon_x, icon_y, text_w, tip_height, ui_width(), ui_height()) };
+        if (late_tip) *late_tip = std::move(tip);
+        else draw_skill_tree_tip(framebuffer, scene, tip);
+    }
+    if (const auto tab_hover = d2d::rules::skill_tab_hover(tab, mouse_x - panel_right, mouse_y - tree_bottom())) {
+        const int band_top = tree_bottom() + tab_hover->band_top, box_left = panel_right - 0x59;
+        for (int y = std::max(band_top + 5, 0); y < std::min(band_top + 5 + 0x14, ui_height()); ++y)
+            for (int x = std::max(box_left, 0); x < std::min(box_left + 0x5a, ui_width()); ++x)
+                std::fill_n(framebuffer.begin() + std::ptrdiff_t((std::size_t(y) * std::size_t(ui_width()) + std::size_t(x)) * 4), 3, std::uint8_t{ 0 });
+        centred(scene.font, box_left, box_left + 0x59, band_top + 0x14 - tree_bottom() + 540, string_id(scene, std::uint16_t(tab_hover->string)));
+    }
+    if (const auto close = skill_tree_close(cls, tab, panel_right, tree_bottom()); hover < 0 && close.contains(mouse_x, mouse_y)) {   // FUN_004ab630
+        std::vector<TextLine> words{ { string_id(scene, 0x1030), kTextWhite } };
+        const int line_height = scene.font.tbl_height() * d2d::game::language_font_scales(scene.language).line / 10;
+        SkillTreeTip tip{ std::move(words), {} };
+        tip.box = d2d::rules::hover_box(close.left + 0xf, close.bottom - 0x23, true, scene.font.measure(tip.lines.front().text), line_height, ui_width(), ui_height());
         if (late_tip) *late_tip = std::move(tip);
         else draw_skill_tree_tip(framebuffer, scene, tip);
     }
