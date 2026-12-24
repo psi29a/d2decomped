@@ -43,6 +43,7 @@
 #include "ui.hpp"
 
 #include <ambient_dip.hpp>
+#include <births.hpp>
 #include <chat_history.hpp>
 #include <client_sparks.hpp>
 #include <critters.hpp>
@@ -107,7 +108,7 @@ struct StateClock {
     std::uint32_t now = 0;
     struct Sound { int sound; float x, y; };
     std::vector<Sound> sounds;             // its states' onsound as they come (ClientSession::frame plays them, and the offsounds)
-    struct Auras { std::vector<d2d::rules::AuraOverlay> list; std::uint32_t ticked = 0; };
+    struct Auras { std::vector<d2d::rules::AuraOverlay> list; std::uint32_t ticked = 0, since = 0; };   // since: when the unit was first seen
     std::map<int, Auras> auras;            // a unit's kind-8 overlays (row: overlay1 0, overlay2 1), by unit key
     // Bone / Cyclone Armor's layers (States setfunc 6 / 8), by (unit key, state row): staged as the pool changes.
     struct Armor { d2d::rules::ArmorOverlays layers; int pool = -1, max = 0; std::uint32_t ticked = 0, last = 0; };
@@ -143,7 +144,7 @@ inline bool dress_armor(const Scene& scene, Unit& unit, int key, const GameData:
 inline void dress(const Scene& scene, Unit& unit, int key, std::span<const std::string_view> names, StateClock* clk, std::pair<int, int> armor = { -1, 0 }) {
     StateClock::Auras* auras = nullptr;
     if (clk) {
-        auto [found, fresh] = clk->auras.try_emplace(key, StateClock::Auras{ {}, clk->now });
+        auto [found, fresh] = clk->auras.try_emplace(key, StateClock::Auras{ {}, clk->now, clk->now });
         auras = &found->second;
         std::vector<const GameData::StateInfo*> active;
         for (const auto name : names)
@@ -192,6 +193,28 @@ inline void flash(const Scene& scene, Unit& unit, const d2d::rules::OneShots& sh
         if (shot.row >= 0 && std::size_t(shot.row) < scene.overlay_rows.size() && scene.overlay_rows[std::size_t(shot.row)])
             unit.overs.push_back({ scene.overlay_rows[std::size_t(shot.row)], shot.start, true });
 }
+// Its birth's overlay and motion (rules::monster_birth), from when it was first seen: after dress.
+inline void born_look(const Scene& scene, Unit& unit, int key, int row, const StateClock& clk) {
+    const auto* birth = d2d::rules::monster_birth(row);
+    const auto seen = birth ? clk.auras.find(key) : clk.auras.end();
+    if (seen == clk.auras.end()) return;
+    const std::uint32_t since = seen->second.since;
+    const auto over = [&](int overlay, std::uint32_t start, bool once) {
+        if (overlay >= 0 && std::size_t(overlay) < scene.overlay_rows.size() && scene.overlay_rows[std::size_t(overlay)])
+            unit.overs.push_back({ scene.overlay_rows[std::size_t(overlay)], start, once });
+    };
+    over(birth->overlay, since, !birth->loops);
+    if (birth->then >= 0 && std::size_t(birth->overlay) < scene.overlay_rows.size() && scene.overlay_rows[std::size_t(birth->overlay)]) {
+        const auto& first = *scene.overlay_rows[std::size_t(birth->overlay)];
+        over(birth->then, since + d2d::rules::overlay_once_ms(first.rate, first.frames), false);
+    }
+    unit.missile_motion.position = birth->place;
+    unit.missile_motion.velocity[2] = birth->rise;
+    unit.missile_motion.limit[2] = birth->rise_to;
+    unit.missile_motion.until_over = birth->until_over;
+    unit.motion_since = since;
+}
+
 // The states on a monster and on the player, by States.txt name.
 inline std::vector<std::string_view> monster_states(const Scene& scene, const Monster& monster, std::uint32_t now, int player_aura = 0) {
     std::vector<std::string_view> out;

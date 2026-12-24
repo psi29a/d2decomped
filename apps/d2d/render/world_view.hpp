@@ -80,6 +80,7 @@ struct Unit {
     std::optional<std::uint32_t> composite_elapsed = std::nullopt;   // elapsed equivalent of a simulated frame
     int missile_rate = 0;                // a missile's own, in 256ths of a frame a tick (unit +0x4c); 0: its AnimSpeed
     int missile_z = 0;                   // ... and its motion z, pixels down the screen (View::Shot::motion_z)
+    std::uint32_t motion_since = 0;      // a monster's birth motion (born_look): when it began
     d2d::rules::MotionRecord missile_motion;   // ... and its motion record as launched (View::Shot::motion)
     d2d::rules::Toss jump;               // a leaper's arc (UnitState::jump), and the frames it has been in it
     int jump_step = 0;

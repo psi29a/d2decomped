@@ -325,6 +325,7 @@ void view_units(const Scene& scene, const View& view, float camera_x, float came
             constexpr int kMercStateKey = -0x2000000;
             dress(scene, out.back(), pet.id >= 0 ? pet.id : kMercStateKey - 1 - unkeyed++, pet.states, clk);
             flash(scene, out.back(), pet.one_shots);
+            if (clk && pet.mode != "DT" && pet.id >= 0) born_look(scene, out.back(), pet.id, pet.npc.hc_idx, *clk);
         }
     // A joined game's other players, in what they wear (0x9d), walking,
     // standing or in a skill's mode.
@@ -393,6 +394,7 @@ void view_units(const Scene& scene, const View& view, float camera_x, float came
         out.back().ghostly = monster.alive() && std::ranges::find(monster.mods, d2d::rules::umod::ghostly) != monster.mods.end();
         dress(scene, out.back(), monster.id, monster_states(scene, monster, now_ms, view.aura), clk);
         flash(scene, out.back(), monster.one_shots);   // its thinks' and casts' overlays
+        if (clk && monster.alive()) born_look(scene, out.back(), monster.id, monster.npc.hc_idx, *clk);
     }
 }
 

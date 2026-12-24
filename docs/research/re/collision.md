@@ -1965,7 +1965,10 @@ for a client with no local player yet. Its two callers (`FUN_004ae8d0`,
 `missiles.md:1018`) and were not re-read for which codes they pass.
 
 d2d: not ported as a function; no disagreement found — every callee
-above already has its own d2d comparison cited.
+above already has its own d2d comparison cited. `0x23a` is Baal's clone
+(MonStats row 570): missile 613 `baalteleport` as it appears, in
+`Fight::monster_sounds`. `0x19d` (the blade creeper) lays missile 392, whose
+CelFile is `null`.
 
 Re-check: `python3 tools/ghidra/fn.py 004ae4f0`; disassemble
 `004ae4f0`..`004ae62c` to confirm the EAX event code and the two jump
@@ -2102,10 +2105,12 @@ switches on the code:
 Not traced: `FUN_004da000`/`FUN_004da1d0`/`FUN_004da200`/`FUN_004da2a0`/
 `FUN_004da6e0`/`FUN_0046bff0`'s own bodies, and what each class code and
 overlay id/kind pair means for the monster class it's reached for (not
-resolved to specific Monstats rows here). d2d: the overlay call itself
-is already ported (`overlays.hpp`); the per-class dispatch and the
-diamond-offset spawns have no d2d equivalent found (not ported as a
-function).
+resolved to specific Monstats rows here). d2d: `rules::monster_birth`
+(`components/rules/monsters/births.hpp`) by MonStats row, drawn by
+`born_look` (`apps/d2d/session.hpp`); `tests/test_monster_births.cpp`
+checks it over every row against `tools/emu/monster_births.py`, its motion
+record's steps too: `boneprison1` snaps to its spot at once, and row 406's
+goes on till it's at its limit (`FUN_004da6e0`).
 
 Re-check: `python3 tools/ghidra/fn.py 004656c0 00466360`; disassemble
 `004656c0`..`00465855` to confirm the EAX-code/ESI-unit naked convention

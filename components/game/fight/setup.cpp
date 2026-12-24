@@ -652,6 +652,7 @@ auto Fight::monster_sounds(Monster& monster, std::uint32_t now_ms) -> void {
         // FUN_004cc380 itself only gates on the +0x80 timer, its caller untraced.
         if (!monster.sounded && monster.alive()) {
             monster.sounded = true;
+            if (monster.npc.hc_idx == 570) death_look("baalteleport", monster, now_ms);   // Baal's clone appears (FUN_004ae4f0)
             if (sounds && sounds->init > 0 && !town) {
                 play(sounds->init, now_ms);
                 monster.neutral_ms = neutral_ms = now_ms;

@@ -68,6 +68,7 @@ d2d::rules::MotionDraw in_air(const Unit& unit, std::uint32_t elapsed_ms) {
         drawn.z += unit.missile_z;
         return drawn;
     }
+    if (unit.jump.frames == 0 && !unit.missile_motion.none()) return d2d::rules::motion_draw(unit.missile_motion, int((elapsed_ms - unit.motion_since) / 40u));
     if (unit.jump.frames == 0) return {};
     d2d::rules::MotionRecord leap;
     leap.toss = unit.jump;
