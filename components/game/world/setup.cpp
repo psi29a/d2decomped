@@ -306,6 +306,7 @@ auto World::take_character(const Character& entering) -> void {
         actor->character.character_class = entering.character_class; actor->character.name = entering.name;
         actor->character.appearance = entering.appearance; actor->character.items = entering.items; actor->character.stats = entering.stats; actor->character.panel = entering.panel;
         actor->character.expansion = entering.expansion; actor->character.header = entering.header; actor->character.merc_items = entering.merc_items;
+        actor->kept_golem = entering.golem_item;
         actor->character.fresh = entering.fresh;
         actor->sent_log = {};
         actor->sent_log_joined = false;
@@ -313,6 +314,10 @@ auto World::take_character(const Character& entering) -> void {
         for (auto& item : actor->character.items) item.id = -1;   // made anew in this game, each a new unit (FUN_00558cb0)
         const int kept = d2d::rules::wield_settle(game_data->rules, actor->character.items);
         item_ids();                                    // the kept weapon is its unit id (FUN_006233a0)
+        {                                              // FUN_0056af80: each place names the item now in it
+            const auto places = d2d::d2s::take_places(actor->character.header);
+            actor->charged = places_to_ids(places, actor->character.items);
+        }
         actor->kept_weapon = kept >= 0 ? actor->character.items[std::size_t(kept)].id : 0;
         actor->tomes = d2d::rules::tome_load(game_data->rules, actor->character.items);   // the save's items in (FUN_00531040)
         for (auto& item : actor->character.items) d2d::rules::replenish_arm(game_data->rules, item);   // each saved item made: FUN_00558cb0 -> FUN_00558530 / FUN_00558580
@@ -402,7 +407,7 @@ auto World::join(const Character& entering, bool own_screen) -> Player& {
         if (entering.fresh) {                          // FUN_00569f80, as World::enter: its seed, then its start items
             fight.player_joins(0, 0);
             start_items();
-        } else fight.player_joins(saved_records(entering.items) + saved_records(entering.corpse), saved_records(entering.merc_items));
+        } else fight.player_joins(saved_records(entering.items) + saved_records(entering.corpse), saved_records(entering.merc_items) + (entering.golem_item ? 1 + entering.golem_item->socketed_items.size() : 0));
         lay_save_corpse(entering);
         item_ids();
         d2d::log::info("{} joins the game (player {})", player.character.name, player.id);
@@ -416,6 +421,34 @@ auto World::join(const Character& entering, bool own_screen) -> Player& {
         }
         act_as(was);
         return player;
+    }
+
+// The save's Iron Golem as its player comes in (FUN_005394a0): the item at their feet, Iron Golem cast on it at their level
+// for nothing. d2d's own: one that can't be made leaves the item in the bags, else on the ground (game.exe refuses a save
+// whose player lost the skill).
+auto World::raise_golem(std::uint32_t now_ms) -> void {
+        if (!actor->kept_golem || fight.dead() || loot.ground_level != level) return;
+        constexpr int kIronGolem = 0x5a;
+        const auto* skill = game_data->skills.get(kIronGolem);
+        const int lvl = fight.skill_level(kIronGolem), id = loot.next_id++;
+        Loot::GroundItem laid;
+        laid.id = id;
+        laid.item = *std::exchange(actor->kept_golem, std::nullopt);
+        laid.item.id = id;
+        laid.item.location = 0; laid.item.slot = 0;
+        laid.x = actor->player.x; laid.y = actor->player.y; laid.now_ms = now_ms;
+        loot.ground.push_back(std::move(laid));
+        if (skill && lvl > 0) {
+            const int cast_item = std::exchange(actor->cast_item, id);
+            fight.summon(*skill, lvl, actor->player.x, actor->player.y, now_ms);
+            actor->cast_item = cast_item;
+        }
+        const int left = loot.index_of(id);
+        if (left < 0) return;
+        d2d::log::warn("{}'s Iron Golem can't stand: its item is back", actor->character.name);
+        std::optional<d2d::d2s::Item> item = loot.ground[std::size_t(left)].item;
+        if (!stow_in_bags(*game_data, actor->character.character_class, actor->character.items, item)) return;   // no room: it lies there
+        loot.ground.erase(loot.ground.begin() + left);
     }
 
 // A player leaves: their character saved (save's message, "" written),
@@ -506,7 +539,7 @@ auto World::enter(const Character& entering) -> void {
         if (entering.fresh) {                          // FUN_00569f80: the player's seed (join init), then its start items
             fight.player_joins(0, 0);
             start_items();
-        } else fight.player_joins(saved_records(entering.items) + saved_records(entering.corpse), saved_records(entering.merc_items));
+        } else fight.player_joins(saved_records(entering.items) + saved_records(entering.corpse), saved_records(entering.merc_items) + (entering.golem_item ? 1 + entering.golem_item->socketed_items.size() : 0));
         act5_hide();                                  // a5q3's join: Anya home, Nihlathak gone (Anya's state grown in)
         grow_states(npc_states, *level);
         for (std::size_t i = 0; i < level->npcs.size() && i < npc_states.size(); ++i)

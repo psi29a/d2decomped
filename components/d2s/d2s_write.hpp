@@ -262,10 +262,13 @@ inline bool convert_to_expansion(std::vector<std::byte>& bytes) {
 // none), or nullptr to keep the original's. `merc`: what the merc wears, for
 // an expansion character's merc list (FUN_005699a0: "jf", then "JM" and the
 // items while it has a merc, header.merc_seed), or nullptr to keep the
+// original's. `golem`: the item in the Iron Golem that stands, for an
+// expansion character's "kf" (FUN_00569a00), or nullptr to keep the
 // original's.
 inline std::vector<std::byte> write_save(std::span<const std::byte> original, const Header& header, const Stats& stats,
                                          const std::vector<Item>& items, const ItemTables& item_tables,
-                                         const std::vector<Item>* corpse = nullptr, const std::vector<Item>* merc = nullptr) {
+                                         const std::vector<Item>* corpse = nullptr, const std::vector<Item>* merc = nullptr,
+                                         const std::optional<Item>* golem = nullptr) {
     constexpr std::size_t kGf = 0x2FD;
     std::vector<std::byte> bytes(kGf, std::byte{ 0 });
     const bool has_template = original.size() >= kGf;
@@ -375,6 +378,15 @@ inline std::vector<std::byte> write_save(std::span<const std::byte> original, co
         if (merc) for (const auto& item : *merc) detail::write_item(merc_writer, item, item_tables, version);
         bytes.insert(bytes.end(), merc_writer.out.begin(), merc_writer.out.end());
     };
+    auto golem_section = [&] {                               // "kf", 1 and the item, or 0
+        bytes.push_back(std::byte{ 'k' }); bytes.push_back(std::byte{ 'f' });
+        const bool stands = golem && *golem;
+        bytes.push_back(std::byte(stands ? 1 : 0));
+        if (!stands) return;
+        detail::BitWriter golem_writer;
+        detail::write_item(golem_writer, **golem, item_tables, version);
+        bytes.insert(bytes.end(), golem_writer.out.begin(), golem_writer.out.end());
+    };
     if (tail < original.size()) {                            // the corpse and merc lists anew, the rest as it was
         std::size_t after = tail;
         if (corpse) {
@@ -384,24 +396,33 @@ inline std::vector<std::byte> write_save(std::span<const std::byte> original, co
         if (merc && header.expansion()) {
             // A save made in d2d before this had no merc list after "jf"
             // with a merc hired: game.exe then failed to load it (#139).
+            // One that ends with the corpse list was a classic character's,
+            // now converted: it gets both sections.
             try {
-                if (const auto parsed_merc = parse_merc(original, item_tables); parsed_merc.has) {
+                if (const auto parsed_merc = parse_merc(original, item_tables); parsed_merc.has || parsed_merc.begin == original.size()) {
                     if (!corpse) bytes.insert(bytes.end(), original.begin() + std::ptrdiff_t(after), original.begin() + std::ptrdiff_t(parsed_merc.begin));
                     after = parsed_merc.end;
                     merc_list();
                 }
             } catch (const std::runtime_error&) {}
         }
+        if (golem && header.expansion()) {
+            // One that doesn't parse was never made into a golem: it stays as it was.
+            try {
+                if (const auto parsed_golem = parse_golem(original, item_tables); parsed_golem.has || parsed_golem.begin == original.size()) {
+                    bytes.insert(bytes.end(), original.begin() + std::ptrdiff_t(after), original.begin() + std::ptrdiff_t(parsed_golem.begin));
+                    after = parsed_golem.end;
+                    golem_section();
+                }
+            } catch (const std::runtime_error&) {}
+        }
         bytes.insert(bytes.end(), original.begin() + std::ptrdiff_t(after), original.end());
-    } else {                                                 // fresh: no golem
-        // ponytail: FUN_00569a00 writes "kf", a byte and the Iron Golem's
-        // item (pet type 3, class 0x123, FUN_005316d0) when the player has
-        // one; d2d keeps the template's golem or writes none.
+    } else {
         if (corpse) corpse_list();
         else for (const char letter : { 'J', 'M', '\0', '\0' }) bytes.push_back(std::byte(letter));
         if (header.expansion()) {
             merc_list();
-            for (const char letter : { 'k', 'f', '\0' }) bytes.push_back(std::byte(letter));
+            golem_section();
         }
     }
     w32(0x08, std::uint32_t(bytes.size()));

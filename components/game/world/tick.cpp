@@ -620,6 +620,7 @@ auto World::tick_level(std::span<const Order> orders, std::uint32_t now_ms, std:
             if (!in_town(level)) fight.crowd(drop_crowd);
             loot.standing = &drop_crowd;
             fight.update_fighters(now_ms);
+            raise_golem(now_ms);
             loot.standing = nullptr;
         });
         spring_traps(now_ms);

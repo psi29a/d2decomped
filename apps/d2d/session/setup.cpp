@@ -150,6 +150,7 @@ auto ClientSession::take_view(std::span<const std::uint8_t> bytes, const View* l
             skillbar_set = int(view.header.weapon_set);
         }
         character.expansion = view.header.expansion();
+        if (lan_places) skillbar.take_items(d2d::game::places_to_ids(*std::exchange(lan_places, std::nullopt), character.items));
         character.panel = view.panel;
         // A quest's log state sent (S->C 0x5d, FUN_004a2cb0): the Quest Log
         // button, or the open log picks it.
@@ -242,6 +243,9 @@ auto ClientSession::enter() -> void {
         tree_close_down = false;
         panel_tohit_class = panel_behit_class = 0x13;   // FUN_00467a00: a new game's
         world.enter(character);
+        lan_places.reset();
+        const auto places = d2d::d2s::take_places(character.header);
+        if (lan_client) lan_places = places;
         // FUN_0047e720 (from the game's UI start, FUN_00453d90): the run toggle
         // (0x7a0660) from the registry's "Always Run", 0 when there's none. A
         // joined LAN game's player is the host's: it's told.
@@ -255,7 +259,7 @@ auto ClientSession::enter() -> void {
         // The hands are checked against this game's counts (the join's, Hero::tomes), not the last game's.
         if (world.actor) skillbar.tome_counts = world.actor->tomes.entries;
         skillbar.new_game();
-        hand_items.clear();
+        if (!lan_client) skillbar.take_items(hero.charged);
         slide_from.clear();                          // a new View, not the next tick: nothing slides into it
         publish();
         if (scene && level) rain_join();
@@ -287,7 +291,7 @@ auto ClientSession::new_game() -> void {
         tree_close_down = false;
         world.new_game();
         skillbar.new_game();
-        hand_items.clear();
+        skillbar.take_items(hero.charged);
     }
 
 // FUN_0047e750 (from the game's UI end, FUN_00453de0) writes the run toggle

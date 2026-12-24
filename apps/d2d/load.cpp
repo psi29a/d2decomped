@@ -408,6 +408,13 @@ void load_monster_sprites(Scene& scene, const d2d::mpq::Stack& mpqs) {
 
 }  // namespace
 
+// One that doesn't parse stays in the save (write_save keeps it) and no golem comes.
+static std::optional<d2d::d2s::Item> golem_of(std::span<const std::byte> bytes, const d2d::d2s::ItemTables& tables) {
+    try { return d2d::d2s::parse_golem(bytes, tables).item; }
+    catch (const std::exception& error) { d2d::log::warn("the Iron Golem's item: {}", error.what()); }
+    return std::nullopt;
+}
+
 Character character_of_save(const Scene& scene, std::size_t index) {
     Character character;
     const auto& header = scene.saves[index];
@@ -417,6 +424,7 @@ Character character_of_save(const Scene& scene, std::size_t index) {
     character.items = index < scene.save_items.size() ? scene.save_items[index] : std::vector<d2d::d2s::Item>{};
     character.stats = index < scene.save_stats.size() ? scene.save_stats[index] : d2d::d2s::Stats{};
     character.corpse = index < scene.save_corpses.size() ? scene.save_corpses[index] : std::vector<d2d::d2s::Item>{};
+    character.golem_item = index < scene.save_golems.size() ? scene.save_golems[index] : std::nullopt;
     character.merc_items = index < scene.save_mercs.size() ? scene.save_mercs[index] : std::vector<d2d::d2s::Item>{};
     character.panel = panel_stats(scene, header, character.items, character.stats);
     character.expansion = header.expansion();
@@ -436,6 +444,7 @@ std::optional<Character> character_of_bytes(const Scene& scene, std::span<const 
         character.stats = d2d::d2s::parse_stats(bytes, *scene.item_tables);
         character.corpse = d2d::d2s::parse_corpse(bytes, *scene.item_tables).items;
         character.merc_items = d2d::d2s::parse_merc_items(bytes, *scene.item_tables);
+        character.golem_item = golem_of(bytes, *scene.item_tables);
         character.panel = panel_stats(scene, header, character.items, character.stats);
         character.expansion = header.expansion();
         character.header = header;
@@ -468,6 +477,7 @@ void load_saves(Scene& scene, const fs::path& dir) {
         std::vector<d2d::d2s::Item> items;
         d2d::d2s::Stats stats;
         std::vector<d2d::d2s::Item> corpse, merc;
+        std::optional<d2d::d2s::Item> golem;
         fs::file_time_type write_time;
     };
     std::vector<Entry> out;
@@ -481,17 +491,18 @@ void load_saves(Scene& scene, const fs::path& dir) {
         const auto bytes = std::as_bytes(std::span(raw));
         if (auto old = d2d::d2s::unsupported_save_header(bytes)) {    // listed, so its owner sees why it can't be played
             d2d::log::warn("{}: version {}: {}", entry.path().string(), old->version, old->refused);
-            out.push_back({ std::move(*old), {}, {}, {}, {}, write_time });
+            out.push_back({ std::move(*old), {}, {}, {}, {}, {}, write_time });
             continue;
         }
         try {
-            Entry save_entry{ d2d::d2s::parse_header(bytes), {}, {}, {}, {}, write_time };
+            Entry save_entry{ d2d::d2s::parse_header(bytes), {}, {}, {}, {}, {}, write_time };
             if (scene.item_tables) {
                 try {
                     save_entry.stats = d2d::d2s::parse_stats(bytes, *scene.item_tables);
                     save_entry.items = d2d::d2s::parse_items(bytes, *scene.item_tables);
                     save_entry.corpse = d2d::d2s::parse_corpse(bytes, *scene.item_tables).items;
                     save_entry.merc = d2d::d2s::parse_merc_items(bytes, *scene.item_tables);
+                    save_entry.golem = golem_of(bytes, *scene.item_tables);
                 }
                 catch (const std::exception& parse_error) {
                     d2d::log::warn("{} items: {}", entry.path().string(), parse_error.what());
@@ -503,12 +514,13 @@ void load_saves(Scene& scene, const fs::path& dir) {
         }
     }
     retail_sort_saves(out);
-    scene.saves.clear(); scene.save_items.clear(); scene.save_stats.clear(); scene.save_corpses.clear(); scene.save_mercs.clear();
+    scene.saves.clear(); scene.save_items.clear(); scene.save_stats.clear(); scene.save_corpses.clear(); scene.save_mercs.clear(); scene.save_golems.clear();
     for (auto& entry : out) {
         scene.saves.push_back(std::move(entry.header));
         scene.save_items.push_back(std::move(entry.items));
         scene.save_corpses.push_back(std::move(entry.corpse));
         scene.save_mercs.push_back(std::move(entry.merc));
+        scene.save_golems.push_back(std::move(entry.golem));
         scene.save_stats.push_back(entry.stats);
     }
     d2d::log::info("Characters: {} in {}", scene.saves.size(), dir.string());

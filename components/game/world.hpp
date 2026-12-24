@@ -947,6 +947,8 @@ struct World {
     // A fresh game for the character: the Blood Moor's monsters at its
     // difficulty, no loot about.
     void enter(const Character& entering);
+    void raise_golem(std::uint32_t now_ms);
+    [[nodiscard]] std::optional<d2d::d2s::Item> saved_golem();
     // Another player joins the game under way (docs/design/local-coop.md): their character (full life, as
     // entering), beside the first player, their merc along. `own_screen`: a LAN joiner (Player::own_screen).
     // They go into the first player's party: local co-op's always, a LAN joiner's with `auto_party`.

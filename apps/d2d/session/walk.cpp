@@ -449,6 +449,7 @@ auto ClientSession::walk(const Mouse& mouse, bool over_ui, Audio& audio, std::ui
         if (std::uint32_t(skillbar.left) != character.header.left_skill) net.send(cmd::SelectSkill{ skillbar.left, true });
         if (std::uint32_t(skillbar.right) != character.header.right_skill || (view.aura != 0) != (scene->skills.get(skillbar.right) && scene->skills.get(skillbar.right)->aura))
             net.send(cmd::SelectSkill{ skillbar.right, false });
+        focused().charged = skillbar.items();        // the save keeps which items they come from (World::save_header)
         // The skill shrine's +all skills while its boost lasts.
         skillbar.extra.clear();
         for (const auto& [id, value] : view.boost) if (id == d2d::d2s::kAllSkills) skillbar.extra.push_back({ .stat = d2d::d2s::kAllSkills, .value = value });

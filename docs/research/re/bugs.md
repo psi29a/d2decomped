@@ -169,6 +169,7 @@ Blizzard, and either matched or worked around on purpose.
 | 163 | `FUN_00537580` (a player leaving the game from a town) | Its cases are the towns 1, 0x28, 0x4b and 0x67: Harrogath (0x6d) has none, though `FUN_00537340`, the walk out, has it. So Harrogath's vendors keep their stock when the last player there leaves the game. | high | match | 2026-12-24, store.md |
 | 164 | The spawn tile list's maker (`0x667d0c`: `cmp edi, 3; ja`) | It takes the tile styles 30..33 only, and Lut Gholein's marker of type 12 has style 34, so nothing is of the type `FUN_0059dfd0` asks for and Tyrael's portal comes out at the town's first spawn tile (type 10) instead (`tools/emu/tyrael_portal_spot.py`). | high | match | 2026-12-24, quests-act2.md |
 | 165 | `FUN_00530ea0` (the purse as a drop leaves it) | Carried gold still over the level's cap (x 10,000) after the drop is set to 0, not to the cap: dropping one piece loses the rest. Only a purse over the cap to begin with (an edited save, a lost level) meets it. | high | match | 2026-12-24, drops.md |
+| 166 | `FUN_00568dc0` (a hotkey's or a hand's charged item in the save) | It writes the item's place in the live list, but the file puts the hands' items last (`FUN_005317b0`), so a weapon put on before something was picked up shifts every place after it: the key comes back on another item, or on none (`tools/emu/golem_hotkey_save.py`, `save_item_order.py`). | high | d2d counts places in the order it writes, which game.exe reads right | 2026-12-24, d2s-header.md |
 
 ## How to add one
 

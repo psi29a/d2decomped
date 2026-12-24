@@ -48,6 +48,7 @@
 #include <d2s_items.hpp>
 #include <game_clock.hpp>
 #include <hire.hpp>
+#include <hotkey.hpp>
 #include <lan.hpp>
 #include <light.hpp>
 #include <loading_screen.hpp>
@@ -792,15 +793,8 @@ struct ClientSession {
     std::vector<int> gossip_pick;          // per world NPC: chosen gossip topic, -1 = not yet
     SkillBar skillbar{ scene, character };        // the skill buttons, picker and hotkeys (skills/bar.hpp)
     int skillbar_set = -1;                        // the weapon set the buttons' skills are for
-    // Each local player's charged entries on their hands and hotkeys (the
-    // items' ids, -1 none), by Hero::id, while the screen's skillbar is
-    // another player's: the save keeps skill ids only (header +0x38..).
-    struct HandItems {
-        int left = -1, right = -1;
-        std::array<int, 16> hotkeys = [] { std::array<int, 16> none{}; none.fill(-1); return none; }();
-    };
-    std::map<int, HandItems> hand_items;
-    void load_hands(int id);                      // the skillbar's items from hand_items[id] (none yet: -1)
+    // A joined LAN game's places of the hotkeys' and hands' charged items, till the first View brings the host's ids.
+    std::optional<d2d::d2s::SkillPlaces> lan_places;
     int   hovered_npc = -1;                // Level::npcs index under the cursor (last frame); <= -10: monster -10 - i
     // Each door's last C->S 0x3d (the client unit's +0xd4, FUN_00466de0), by level and Level::npcs index.
     std::map<std::pair<const Level*, int>, std::uint32_t> door_hover_sent;

@@ -613,6 +613,23 @@ inline MercList parse_merc(std::span<const std::byte> save, const ItemTables& it
     return merc;
 }
 
+// The Iron Golem's item (LoD, last, after the merc's: FUN_00569a00 writes it, FUN_0056ace0 reads it): "kf", then 1 and
+// the item, or 0. `has`: the "kf" is there; `end`: the byte after the section. An item that doesn't parse throws.
+struct GolemItem { std::size_t begin = 0, end = 0; std::optional<Item> item; bool has = false; };
+inline GolemItem parse_golem(std::span<const std::byte> save, const ItemTables& item_tables) {
+    GolemItem golem;
+    const auto merc = parse_merc(save, item_tables);
+    golem.begin = golem.end = merc.end;
+    if (!merc.has || merc.end + 3 > save.size() || save[merc.end] != std::byte{ 'k' } || save[merc.end + 1] != std::byte{ 'f' }) return golem;
+    golem.has = true;
+    golem.end = merc.end + 3;
+    if (save[merc.end + 2] == std::byte{ 0 }) return golem;
+    detail::Bits bits{ save, golem.end * 8, detail::save_version(save) };
+    golem.item = detail::item(bits, item_tables);
+    golem.end = bits.pos / 8;
+    return golem;
+}
+
 // Its items alone; empty without the section or a merc.
 inline std::vector<Item> parse_merc_items(std::span<const std::byte> save, const ItemTables& item_tables) {
     return parse_merc(save, item_tables).items;

@@ -21,6 +21,7 @@
 #include <fstream>
 #include <ios>
 #include <iterator>
+#include <optional>
 #include <span>
 #include <stdexcept>
 #include <string>
@@ -542,6 +543,35 @@ int main() try {
                 const auto undressed = d2d::d2s::write_save(with_merc, hired, fresh_stats, { axe }, item_tables, &no_corpse, &no_corpse);
                 const auto bare = d2d::d2s::parse_merc(undressed, item_tables);
                 assert(bare.has && bare.items.empty() && bare.end == bare.begin + 6 && undressed.size() == bare.end + 3);
+                // The Iron Golem's item after "kf" (FUN_00569a00): written, read back, kept by a save that isn't told, let go.
+                d2d::d2s::Item sword; sword.code = "crs"; sword.location = 1; sword.slot = 4; sword.quality = 2; sword.ilvl = 20;
+                sword.identified = true; sword.max_durability = sword.durability = 20;
+                sword.socketed = true; sword.sockets = 2;
+                for (int filler = 0; filler < 2; ++filler) {
+                    d2d::d2s::Item ruby; ruby.code = "gcr"; ruby.location = 6; ruby.quality = 2; ruby.ilvl = 1; ruby.identified = true; ruby.column = filler;
+                    sword.socketed_items.push_back(std::move(ruby));
+                }
+                const std::optional<d2d::d2s::Item> golem{ std::move(sword) }, no_golem;
+                for (const auto& from : { std::vector<std::byte>{}, written, with_merc }) {
+                    const auto with_golem = d2d::d2s::write_save(from, hired, fresh_stats, { axe }, item_tables, &no_corpse, &merc_worn, &golem);
+                    const auto golem_back = d2d::d2s::parse_golem(with_golem, item_tables);
+                    assert(golem_back.has && golem_back.item && golem_back.end == with_golem.size());
+                    assert(golem_back.item->code == "crs" && golem_back.item->durability == 20 && golem_back.item->socketed_items.size() == 2 && golem_back.item->socketed_items[1].code == "gcr");
+                    assert(d2d::d2s::parse_items(with_golem, item_tables).size() == 1 && d2d::d2s::parse_merc_items(with_golem, item_tables).size() == 1);
+                    assert(d2d::d2s::write_save(with_golem, hired, fresh_stats, { axe }, item_tables, &no_corpse, &merc_worn, &golem_back.item) == with_golem);
+                    assert(d2d::d2s::write_save(with_golem, hired, fresh_stats, { axe }, item_tables, &no_corpse, &merc_worn) == with_golem);
+                    const auto gone = d2d::d2s::write_save(with_golem, hired, fresh_stats, { axe }, item_tables, &no_corpse, &merc_worn, &no_golem);
+                    const auto none_back = d2d::d2s::parse_golem(gone, item_tables);
+                    assert(none_back.has && !none_back.item && none_back.end == gone.size());
+                }
+                // A classic character's save, converted: both sections come with the first save.
+                auto classic = hired; classic.status = 0; classic.merc_seed = 0;
+                auto converted = d2d::d2s::write_save({}, classic, fresh_stats, { axe }, item_tables, &no_corpse, &no_corpse, &no_golem);
+                assert(!d2d::d2s::parse_merc(converted, item_tables).has && !d2d::d2s::parse_golem(converted, item_tables).has);
+                const bool turned = d2d::d2s::convert_to_expansion(converted);
+                assert(turned);
+                const auto first_save = d2d::d2s::write_save(converted, hired, fresh_stats, { std::move(axe) }, item_tables, &no_corpse, &merc_worn, &golem);
+                assert(d2d::d2s::parse_merc_items(first_save, item_tables).size() == 1 && d2d::d2s::parse_golem(first_save, item_tables).item);
             }
             std::printf("items: %d real saves parsed, %d merc items\n", saves, merc_gear);
             assert(saves > 0);

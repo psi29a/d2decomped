@@ -43,7 +43,8 @@ struct CharacterStore {
     // Writes the character; "" when it's done, else why not (nothing written).
     // `merc`: what the merc wears (write_save's), nullptr to keep the file's.
     std::string save(const d2d::d2s::Header& header, const d2d::d2s::Stats& stats, const std::vector<d2d::d2s::Item>& items,
-                     const std::vector<d2d::d2s::Item>* corpse = nullptr, const std::vector<d2d::d2s::Item>* merc = nullptr) const {
+                     const std::vector<d2d::d2s::Item>* corpse = nullptr, const std::vector<d2d::d2s::Item>* merc = nullptr,
+                     const std::optional<d2d::d2s::Item>* golem = nullptr) const {
         namespace fs = std::filesystem;
         if (!tables) return "no item tables";
         if (header.name.empty() || header.name.find_first_of("/\\.") != std::string::npos) return "bad name";
@@ -53,12 +54,14 @@ struct CharacterStore {
         if (const auto kept = d2d::d2s::unsupported_save_header(std::as_bytes(std::span(raw)))) return kept->refused;   // never over one
         std::vector<std::byte> out;
         try {
-            out = d2d::d2s::write_save(std::as_bytes(std::span(raw)), header, stats, items, *tables, corpse, merc);
+            out = d2d::d2s::write_save(std::as_bytes(std::span(raw)), header, stats, items, *tables, corpse, merc, golem);
             const auto back = d2d::d2s::parse_header(out);
             const auto bst = d2d::d2s::parse_stats(out, *tables);
             const auto bitems = d2d::d2s::parse_items(out, *tables);
             if (back.name != header.name || bst.get(d2d::d2s::kLevel) != stats.get(d2d::d2s::kLevel) || bitems.size() != items.size())
-                return "the written save didn't read back";        } catch (const std::exception& error) {
+                return "the written save didn't read back";
+            if (golem && header.expansion() && d2d::d2s::parse_golem(out, *tables).item.has_value() != golem->has_value()) return "the golem's item didn't read back";
+        } catch (const std::exception& error) {
             return std::string("write failed: ") + error.what();
         }
         return replace(file, raw, out);

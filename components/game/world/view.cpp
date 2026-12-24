@@ -372,6 +372,7 @@ auto World::save_header() -> d2d::d2s::Header {
         auto header = actor->character.header;
         if (header.right_skill == std::uint32_t(kResurrectSkill)) header.right_skill = actor->right_before;   // co-op's only: never in a save
         if (header.right_swap == std::uint32_t(kResurrectSkill)) header.right_swap = 0;
+        d2d::d2s::put_places(header, ids_to_places(actor->charged, d2d::rules::save_order(game_data->rules, actor->character.items)));
         header.level = std::uint8_t(std::clamp<std::int64_t>(actor->character.stats.get(d2d::d2s::kLevel), 1, 99));
         header.last_played = std::uint32_t(std::uint64_t(std::time(nullptr)) & 0xffffffffu);   // the save's 32 bits
         header.map_id = game_data->map_seed;
@@ -391,6 +392,16 @@ auto World::saved_corpse() -> const std::vector<d2d::d2s::Item>* {
         return kept < 0 ? &no_corpse : corpses[std::size_t(kept)];
     }
 
+// The item the save's "kf" keeps (FUN_00569a00): the player's Iron Golem's while they have the skill, by items or not. One not up
+// yet is still the save's.
+auto World::saved_golem() -> std::optional<d2d::d2s::Item> {
+        constexpr int kIronGolem = 0x5a;
+        if (actor->kept_golem) return actor->kept_golem;
+        for (const auto& pet : actor->pets)
+            if (pet.golem_item && pet.monster.alive() && fight.skill_level(kIronGolem) > 0) return pet.golem_item;
+        return std::nullopt;
+    }
+
 auto World::save_bytes(std::span<const std::byte> raw) -> std::expected<std::vector<std::byte>, std::string> {
         if (!game_data->item_tables) return std::unexpected("no item tables");
         // A save mid game (a joiner's every few minutes): the item in hand stays in hand.
@@ -402,8 +413,9 @@ auto World::save_bytes(std::span<const std::byte> raw) -> std::expected<std::vec
         try {
             const auto& rules = game_data->rules;
             const auto corpse = d2d::rules::save_order(rules, *saved_corpse()), merc = d2d::rules::save_order(rules, actor->character.merc_items);
+            const auto golem = saved_golem();
             auto out = d2d::d2s::write_save(raw, header, fight.own_stats(), d2d::rules::save_order(rules, std::move(items)), *game_data->item_tables,
-                                            &corpse, &merc);
+                                            &corpse, &merc, &golem);
             actor->character.header.last_played = header.last_played;
             return out;
         } catch (const std::exception& error) {
@@ -419,7 +431,8 @@ auto World::save() -> std::string {
         const auto header = save_header();
         const auto& rules = game_data->rules;
         const auto corpse = d2d::rules::save_order(rules, *saved_corpse()), merc = d2d::rules::save_order(rules, actor->character.merc_items);
-        const auto err = characters->save(header, fight.own_stats(), d2d::rules::save_order(rules, actor->character.items), &corpse, &merc);
+        const auto golem = saved_golem();
+        const auto err = characters->save(header, fight.own_stats(), d2d::rules::save_order(rules, actor->character.items), &corpse, &merc, &golem);
         if (err.empty()) actor->character.header.last_played = header.last_played;
         d2d::log::info("save {}: {}", header.name, err.empty() ? "written" : err);
         return err;

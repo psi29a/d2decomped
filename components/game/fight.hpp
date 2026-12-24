@@ -17,6 +17,7 @@
 #include <d2s_items.hpp>
 #include <hire.hpp>
 #include <hit_records.hpp>
+#include <hotkey.hpp>
 #include <hud_globe.hpp>
 #include <missile_damage.hpp>
 #include <overlays.hpp>
@@ -210,6 +211,8 @@ struct Fight {
         // the right hand's, [1] the left's; `two_hands` while both hold a usable weapon.
         std::array<d2d::rules::Fighter, 2> hand_combat{};
         bool two_hands = false;
+        d2d::d2s::SkillPlaces charged;               // the items (Item::id, -1 none) the hotkeys' and the hands' charged skills come from
+        std::optional<d2d::d2s::Item> kept_golem;   // the save's Iron Golem, not yet up (World::raise_golem)
         std::uint32_t phrase_ms = 0;           // the frame of its last spoken phrase (World, cmd::Phrase)
         int talon_column = 0;                  // the calc of Dragon Talon's knockback at the unit it kicks (rules::knockback_calc)
         int blow_hand = -1;                    // a blow that names its hand (Whirlwind's each weapon), -1 by the skill
@@ -249,6 +252,7 @@ struct Fight {
             // Its speeds as made, before its buffs': MonProp's and its gear's IAS / FCR / FHR, its weapon's stat 68.
             d2d::rules::MonProps made_props;
             int made_attack_rate = 0;
+            std::optional<d2d::d2s::Item> golem_item;  // an Iron Golem's, as it was picked up: the save keeps it (World::saved_golem)
             std::vector<d2d::d2s::Item> gear;          // its MonEquip items (FUN_005d6b60), worn
             BossAura conviction;                       // a boss's Conviction list on it (Hero::conviction)
             // Its A1 before damagepercent and to-hit before item_tohit_percent,

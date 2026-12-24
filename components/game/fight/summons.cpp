@@ -540,6 +540,7 @@ auto Fight::summon_one(const d2d::rules::Skill& skill, int type, int lvl, const 
             const auto item_type = info == game_data->rules.item_info.end() ? game_data->rules.types.end() : game_data->rules.types.find(info->second.type);
             item.location = d2d::d2s::item_location::kEquipped;
             item.slot = item_type == game_data->rules.types.end() ? 0 : item_type->second.body[0];
+            pet.golem_item = item;
             // Its sockets' stats go with it, as a worn item's do (socket_props, panel_stats).
             for (const auto& socketed : item.socketed_items)
                 for (const auto& prop : socket_props(*game_data, item, socketed)) item.props.push_back(prop);
