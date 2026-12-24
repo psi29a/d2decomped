@@ -77,6 +77,19 @@ std::vector<int> client_rows(const GameData::MissileInfo& info, IdOf&& id_of) {
     if (info.clt_do == 35) return { 0x162 };
     if (info.clt_do == 36) return { 0x2a, 0x16c };
     if (info.clt_do == 42) return { 0x17c, 0x17e };
+    if (info.clt_do == 29) return { 312, 313, 314 };
+    if (info.clt_do == 33) return { 351 };
+    if (info.clt_do == 38) return { 374 };
+    if (info.clt_do == 40) return { 377 };
+    if (info.clt_do == 54) return { 532, 597, 615, 616 };
+    if (info.clt_do == 61) return { 416, 422 };
+    if (info.clt_do == 62) return { 607, 608, 609, 610, 611, 285, 618, 617 };
+    if (info.clt_do == 64) return { 626, 631, 632, 633, 634, 635, 636, 637 };
+    if (info.clt_do == 66) return { 635, 636, 637 };
+    if (info.clt_hit == 37) return { 349 };
+    if (info.clt_hit == 38) return { 352 };
+    if (info.clt_hit == 42) return { 375 };
+    if (info.clt_hit == 43) return { 376, 373 };
     if (info.clt_hit == 39) return { info.id + 1, info.id + 2 };
     if (info.clt_hit == 41) return { 0x16d, 0x16e };
     if (info.clt_hit == 48) return { 0x58, 0x59, 0x1a1 };
@@ -234,7 +247,7 @@ void load_monsters(GameData& game_data, const d2d::mpq::Stack& mpqs) {
         type_info.party_min = num(text("PartyMin")); type_info.party_max = num(text("PartyMax"));
         type_info.sparse = num(text("sparsePopulate")); type_info.rarity = num(text("Rarity"));
         type_info.tc_quest_id = num(text("TCQuestId")); type_info.tc_quest_cp = num(text("TCQuestCP"));
-        type_info.no_ratio = text("noRatio") == "1";
+        type_info.no_ratio = text("noRatio") == "1"; type_info.death_dmg = text("deathDmg") == "1"; type_info.never_count = text("neverCount") == "1";
         type_info.boss_column = text("boss") == "1"; type_info.prime_evil = text("primeevil") == "1"; type_info.crit = num(text("Crit"));
         type_info.tc_fixed = type_info.no_ratio || type_info.boss_column;
         type_info.minion = { row(text("minion1")), row(text("minion2")) };
@@ -398,7 +411,8 @@ void load_monsters(GameData& game_data, const d2d::mpq::Stack& mpqs) {
     for (const auto name : d2d::rules::kShatterRows) skill_missiles.emplace(name);
     for (const char* name : { "arrow", "denofevillight", "cairnstones", "orbmist", "radamentdeath", "radamenthandofgod", "mephistodeathcontrol", "mephistofirewallmaker",
                               "mephistoholedelay", "mephistodonotdraw", "ancient death center", "ancient death cloud", "towermist", "towerchestspawner",
-                              "brdeathcontrol", "brdeathspirits1", "brdeathsmokes1", "durieldeathcontrol", "queendeathcenter", "izual control", "cursecenter" })
+                              "brdeathcontrol", "brdeathspirits1", "brdeathsmokes1", "durieldeathcontrol", "queendeathcenter", "izual control", "cursecenter",
+                              "hfcontrol", "nehlithakcontrol", "nihlithak1", "baalfx control", "worldstone shake", "anya center", "overseercontrol", "taintedsuncontrol", "andycontrol0" })
         skill_missiles.emplace(name);
     skill_missiles.erase("");
     std::map<int, std::string> missile_names;           // Id -> Missile
@@ -471,6 +485,7 @@ void load_monsters(GameData& game_data, const d2d::mpq::Stack& mpqs) {
         static constexpr std::array<std::string_view, 13> kElemCodes = { "", "fire", "ltng", "mag", "cold", "pois", "life", "mana", "stam", "stun", "rand", "burn", "frze" };
         if (const auto code = std::ranges::find(kElemCodes, missiles_table.get(row_index, "EType")); code != kElemCodes.end()) missile_info.elem_code = int(code - kElemCodes.begin());
         missile_info.emin = number("EMin"); missile_info.emax = number("Emax"); missile_info.hitshift = number("HitShift"); missile_info.hit_class = number("HitClass");
+        missile_info.apply_mastery = number("ApplyMastery") != 0;
         for (auto [column, into] : { std::pair{ "TravelSound", &missile_info.travel_sound }, std::pair{ "HitSound", &missile_info.hit_sound },
                                     std::pair{ "ProgSound", &missile_info.prog_sound } })
             if (const auto found = game_data.sound_index.find(std::string(missiles_table.get(row_index, column))); found != game_data.sound_index.end()) *into = found->second;
@@ -703,6 +718,7 @@ void load_skills(GameData& game_data, const d2d::mpq::Stack& mpqs) {
         skill_row.st_success_only = text("stsuccessonly") == "1";   // FUN_004c6140: a failed cltstfunc mutes the start
         skill_row.hit_class = number("HitClass"); skill_row.hitshift = number("HitShift"); skill_row.srcdam = text("SrcDam").empty() ? 128 : number("SrcDam"); skill_row.srcdam_raw = number("SrcDam");
         skill_row.weapsel = number("weapsel");
+        skill_row.kick = text("Kick") == "1";
         skill_row.lob = number("lob") != 0; skill_row.decquant = number("decquant") != 0; skill_row.noammo = number("noammo") != 0; skill_row.srvmissile = text("srvmissile"); skill_row.srvmissilea = text("srvmissilea"); skill_row.perdelay = number("perdelay"); skill_row.perdelay_calc = calc("perdelay");
         skill_row.summon = text("summon"); skill_row.summode = text("summode"); skill_row.pettype = text("pettype"); skill_row.petmax = calc("petmax"); skill_row.sumumod = number("sumumod"); skill_row.target_ally = text("TargetAlly") == "1"; skill_row.target_corpse = text("TargetCorpse") == "1"; skill_row.target_pet = text("TargetPet") == "1"; skill_row.use_mana_on_do = text("usemanaondo") == "1"; skill_row.select_proc = number("SelectProc"); skill_row.targetable_only = text("TargetableOnly") == "1"; skill_row.search_enemy_xy = text("SearchEnemyXY") == "1"; skill_row.search_enemy_near = text("SearchEnemyNear") == "1"; skill_row.search_open_xy = text("SearchOpenXY") == "1";
         for (int i = 0; i < 5; ++i) {
@@ -927,6 +943,8 @@ void load_npcs(GameData& game_data, const d2d::mpq::Stack& mpqs) {
         const int id = num(lvs.get(row_index, "Id"));
         if (id < 0 || id > 1000) continue;
         if (std::size_t(id) >= game_data.area_level.size()) game_data.area_level.resize(std::size_t(id) + 1);
+        game_data.level_quest.resize(std::max(game_data.level_quest.size(), std::size_t(id) + 1));
+        game_data.level_quest[std::size_t(id)] = { num(lvs.get(row_index, "QuestFlag")), num(lvs.get(row_index, "QuestFlagEx")) };
         game_data.area_level[std::size_t(id)] = { num(lvs.get(row_index, "MonLvl1Ex")), num(lvs.get(row_index, "MonLvl2Ex")), num(lvs.get(row_index, "MonLvl3Ex")), num(lvs.get(row_index, "MonLvl1")) };
     }
     std::unordered_map<std::string, std::size_t> obj_row;
@@ -1062,6 +1080,7 @@ void load_tables(GameData& game_data, const d2d::mpq::Stack& mpqs) {
             state.pri = std::atoi(std::string(states_table.get(row, "colorpri")).c_str());
             state.group = std::atoi(std::string(states_table.get(row, "group")).c_str());
             state.curse = states_table.get(row, "curse") == "1";
+            state.remhit = states_table.get(row, "remhit") == "1";
             state.restrict_form = states_table.get(row, "restrict") == "1";
             state.melee_only = states_table.get(row, "meleeonly") == "1";   // FUN_00618100's descriptor: bit 0x26 (0x61842d)
             state.row = int(row);
@@ -1504,6 +1523,7 @@ void load_tables(GameData& game_data, const d2d::mpq::Stack& mpqs) {
             for (std::uint32_t i = 0; i < count && at + 160 <= bytes->size(); ++i, at += 160) {
                 std::string name(reinterpret_cast<const char*>(bytes->data() + at), 8);
                 name.resize(std::strlen(name.c_str()));
+                // 0x66a8f0, 0x66aa80: a record found by name, its first frame with an event.
                 for (auto& letter : name) letter = char(std::toupper(letter));
                 GameData::AnimInfo anim;
                 std::memcpy(&anim.frames, bytes->data() + at + 8, 4);

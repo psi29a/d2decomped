@@ -99,6 +99,7 @@ auto World::init_new_objects() -> void {
             if (made.root != "objects") continue;
             // The sewers' stairs (InitFn 41, FUN_005b8660): mode 2 with a3q2 closed (+9) or its stairs open (data +8);
             // the Durance's (53, FUN_005bbb70): 2 with the orb broken (a3q5 data +0xc).
+            // 0x5b85e0, 0x5b86b0: opened (1, then 2), or 2 with the quest shut.
             if ((operate_fn == d2d::rules::operate_fn::kSewerStairs && (!khalim.open || khalim.stairs_open))
                 || (operate_fn == d2d::rules::operate_fn::kDuranceStairs && temple.orb_broken))
                 doors.try_emplace({ level, int(seen) }, Door{ 2, now });
@@ -128,6 +129,7 @@ auto World::act1_talk(std::vector<d2d::rules::QuestMsg>& out, int hc_idx, bool f
             // Flavie, and the client's speech box (FUN_004a10e0) shows message m
             // as string m: RogueSignpostGossip1..5.
             namespace quest = d2d::rules::quest;
+            // 0x596bc0: Flavie's test.
             const bool warn = !quest::bit(game_bits, 1, 13) && den.active && !quest::bit(quests(), 1, 0) && !quest::bit(quests(), 1, 13) && !quest::bit(quests(), 1, 1);
             if (fresh)
                 for (int run = 0; run < 2; ++run) flavie_line = 59 + d2d::rules::flavie_block(warn, actor->seed);

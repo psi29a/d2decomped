@@ -67,6 +67,7 @@ bool skill_built(const d2d::rules::Skill& skill) {
 // Venom), 23 (Energy Shield, Blaze), 25 (Enchant, on the caster or
 // Fight::enchant_unit's), 29 (Thunder Storm), 47 (Cloak of Shadows). Cast
 // the same way with no state: 4 (Unsummon).
+// 0x5d7a00: Blade Shield's start.
 bool self_cast(const d2d::rules::Skill& skill) {
     if (skill.srvdofunc == ServerDoFunction::kUnsummon) return true;
     return (skill.srvstfunc == ServerStartFunction::kHolyShield || skill.srvstfunc == ServerStartFunction::kNone || skill.srvstfunc == ServerStartFunction::kThunderStorm
@@ -96,11 +97,13 @@ bool throwing_potion(const GameData& game_data, const std::string& code) {
 // (Fight::out_of_ammo), so it can't throw. docs/research/re/throw.md.
 // No 1.14d item rolls stat 125 (stubs.md), so the launch takes only a
 // throwable.
-bool throw_ready(const GameData& game_data, const Character& character) {
+// 0x4c5f70: the client's Throw.
+// Left Hand Throw (skill 4) asks the same of the other of the two, for any class.
+bool throw_ready(const GameData& game_data, const Character& character, bool left) {
     bool wielded = false;
-    const int index = d2d::rules::throw_hand(game_data.rules, character.items, &wielded);
+    const int index = d2d::rules::throw_hand(game_data.rules, character.items, &wielded, left);
     const int cls = character.header.cls;
-    if (index < 0 || (!wielded && cls != d2d::d2s::kBarbarian && cls != d2d::d2s::kAssassin)) return false;
+    if (index < 0 || (!left && !wielded && cls != d2d::d2s::kBarbarian && cls != d2d::d2s::kAssassin)) return false;
     const auto& item = character.items[std::size_t(index)];
     return throwable(game_data, item.code) || std::ranges::any_of(item.props, [](const d2d::d2s::ItemProp& prop) { return prop.stat == 125 && prop.value > 0; });
 }
@@ -173,7 +176,8 @@ bool weapon_gate(const GameData& game_data, const Character& character, const d2
 bool skill_refused(const GameData& game_data, const Character& character, int id) {
     const auto* skill = game_data.skills.get(id);
     if (!skill) return false;
-    return skill->srvdofunc == d2d::rules::ServerDoFunction::kThrow ? !throw_ready(game_data, character) : !weapon_gate(game_data, character, *skill);
+    const bool left = skill->srvdofunc == d2d::rules::ServerDoFunction::kLeftHandThrow;
+    return left || skill->srvdofunc == d2d::rules::ServerDoFunction::kThrow ? !throw_ready(game_data, character, left) : !weapon_gate(game_data, character, *skill);
 }
 // A finishing move releases charges (FUN_005d5220 runs after Attack's
 // srvdofunc and the finishers'): Attack, Dragon Talon, Dragon Tail, each

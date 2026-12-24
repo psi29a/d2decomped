@@ -35,7 +35,10 @@ int main() try {
     world.apply(cmd::DropGold{ 20001 }, 1000);
     assert(values[d2d::d2s::kGold] == 50000);
     world.apply(cmd::DropGold{ 20000 }, 1000);
-    assert(values[d2d::d2s::kGold] == 30000);
+    assert(values[d2d::d2s::kGold] == 0);            // what's left is over the level's purse: lost whole (FUN_00530ea0)
+    values[d2d::d2s::kGold] = 20000;
+    world.apply(cmd::DropGold{ 5000 }, 1000);
+    assert(values[d2d::d2s::kGold] == 15000);
 
     const auto answered = [&] {
         hero.events.clear();

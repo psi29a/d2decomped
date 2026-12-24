@@ -3,9 +3,10 @@
 
     cd tools/emu && uv run python motion_draw.py [--write ../../tests/motion_draw_cases.inc]
     cd tools/emu && uv run python motion_draw.py --leap [--write ../../tests/motion_leap_cases.inc]
+    cd tools/emu && uv run python motion_draw.py --limit [--write ../../tests/motion_limit_cases.inc]
     cd tools/emu && uv run python motion_draw.py --toss [COUNT] [--write ../../tests/motion_toss_cases.inc]
 
-# gaps-runs: 004c8670 004da350 004da5b0 004da250 004da2f0 004da340 004da320
+# gaps-runs: 004c8670 004da350 004da5b0 004da250 004da2f0 004da340 004da320 004da2a0 004da6e0
 
 A zeroed motion record (as FUN_004da000 leaves it, flag 8 as FUN_004cd540's
 FUN_004da690 leaves it) gets game.exe's own position (FUN_004da1d0) and
@@ -22,6 +23,10 @@ doesn't end it, then the steps; each line is `{ height, frames, pull, ends,
 bounces, keep, steps, draw_x, draw_y, draw_z, bounces left }`. COUNT random
 cases follow the game's own (0x1e up, Molten Boulder's, Izual's, Leap's).
 
+--limit gives a launch a pull on its height (raw), where it stops (FUN_004da2a0,
+whole units) and from which side (FUN_004da6e0): `{ z, vz, pull, limit x, y, z,
+over, steps, draw_x, draw_y, draw_z }`.
+
 --leap runs FUN_004c8670 (its distance, velocity and skill data hooked) for each
 distance 0..60 at three run velocities: `{ apart, velocity, frames, pull }`.
 """
@@ -33,6 +38,7 @@ import emu
 LEAP = 0x4C8670
 SET_POS, SET_VEL, STEP = 0x4DA1D0, 0x4DA200, 0x4DA350
 SET_PULL, SET_BOUNCES, THROW, UNCOUNTED, BOUNCES = 0x4DA250, 0x4DA2F0, 0x4DA5B0, 0x4DA340, 0x4DA320
+SET_LIMIT, OVER = 0x4DA2A0, 0x4DA6E0
 DRAW = (0x4DA0B0, 0x4DA0D0, 0x4DA0F0)
 
 
@@ -68,6 +74,32 @@ def toss(e, unit, record, case):
     for _ in range(steps):
         e.call(STEP, unit)
     return [s32(e.call(getter, unit)) for getter in DRAW] + [s32(e.call(BOUNCES, unit))]
+
+
+def limited(e, unit, record, case):
+    """The draw offsets of a launch with a pull and a place to stop."""
+    height, speed, pull, *limit, over, steps = case
+    e.mu.mem_write(record, bytes(0x4C))
+    e.w32(record, 8)
+    e.call(SET_POS, unit, 0, 0, height & 0xFFFFFFFF)
+    e.call(SET_VEL, unit, 0, 0, speed & 0xFFFFFFFF, 1)
+    e.call(SET_PULL, unit, 0, 0, pull & 0xFFFFFFFF, 0)
+    e.call(SET_LIMIT, unit, *[value & 0xFFFFFFFF for value in limit], 0)
+    e.call(OVER, ecx=unit, edx=over)
+    for _ in range(steps):
+        e.call(STEP, unit)
+    return [s32(e.call(getter, unit)) for getter in DRAW]
+
+
+def limit_cases():
+    """The shows' own (the soul's rise, Tyrael's landing, the sun's balls), then random ones."""
+    rng = random.Random(0x4DA2A0)
+    shows = [((0, 2, 0x100, 0, 0, 0, 0), 40), ((300, -2, 0, 0, 0, 5, 0), 160), ((0, 6, 0, 0, 0, 190, 1), 40), ((190, -6, 0, 0, 0, 20, 0), 40)]
+    out = [(*show, steps) for show, last in shows for steps in range(0, last + 1, 3)]
+    for _ in range(300):
+        out.append((rng.randrange(0, 400), rng.randrange(-20, 21), rng.choice((0, rng.randrange(-900, 900))), rng.choice((0, 0, rng.randrange(-3, 4))),
+                    rng.choice((0, 0, rng.randrange(-3, 4))), rng.randrange(0, 400), rng.randrange(2), rng.randrange(0, 90)))
+    return out
 
 
 def leaps(e, unit, record):
@@ -114,6 +146,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--write")
     parser.add_argument("--leap", action="store_true")
+    parser.add_argument("--limit", action="store_true")
     parser.add_argument("--toss", type=int, nargs="?", const=300)
     args = parser.parse_args()
     e = emu.Emu()
@@ -123,14 +156,17 @@ def main():
     lines = []
     if args.leap:
         lines = [", ".join(str(value) for value in case) for case in leaps(e, unit, record)]
+    elif args.limit:
+        lines = [", ".join(str(value) for value in (*case, *limited(e, unit, record, case))) for case in limit_cases()]
     elif args.toss is not None:
         for case in toss_cases(args.toss):
             lines.append(", ".join(str(value) for value in (*case, *toss(e, unit, record, case))))
-    for position, velocity, steps in cases() if args.toss is None and not args.leap else ():
+    for position, velocity, steps in cases() if args.toss is None and not args.leap and not args.limit else ():
         drawn = run(e, unit, record, position, velocity, steps)
         lines.append(", ".join(str(value) for value in (*position, *velocity, steps, *drawn)))
     if args.write:
         how, columns = ((" --leap", "apart, velocity, frames, pull") if args.leap
+                        else (" --limit", "z, vz, pull, limit x, limit y, limit z, over, steps, draw x, draw y, draw z") if args.limit
                         else ("", "x, y, z, vx, vy, vz, steps, draw x, draw y, draw z") if args.toss is None
                         else (" --toss", "height, frames, pull, ends, bounces, keep, steps, draw x, draw y, draw z, bounces left"))
         routine = "FUN_004c8670" if args.leap else "FUN_004da350"

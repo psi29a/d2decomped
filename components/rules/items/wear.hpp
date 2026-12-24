@@ -179,6 +179,16 @@ struct HeldDrop {
 HeldDrop held_on_grid(const Tables& tables, const std::vector<d2d::d2s::Item>& items, const d2d::d2s::Item& held,
                       int panel, int cols, int rows, int col, int row, int cube_cols, int cube_rows);
 
+// What lights under the item in hand: the colour (tint_cells' kinds) and the cells, by the top-left cell it would go to.
+struct HeldPlace {
+    static constexpr int kNone = -1, kBarred = 0, kFits = 1, kSwap = 3;
+    int kind = kNone, column = 0, row = 0, width = 0, height = 0;
+};
+HeldPlace held_place_on_grid(const Tables& tables, const std::vector<d2d::d2s::Item>& items, const d2d::d2s::Item& held, int panel, int cols, int rows,
+                             int col, int row);
+int held_place_on_body(const Tables& tables, const d2d::d2s::Item& held, const d2d::d2s::Item* worn, int slot, const Wearer& wearer, int required_level);
+int held_place_on_belt(const Tables& tables, const d2d::d2s::Item& held, bool box_empty);
+
 // Does the held stack join `target` (a Stackable base and stacks_with)?
 bool stack_takes(const Tables& tables, const d2d::d2s::Item& held, const d2d::d2s::Item& target);
 
@@ -268,6 +278,7 @@ inline void settle_requirements(const Tables& tables, std::vector<d2d::d2s::Item
         for (auto& item : items)
             if (worn(item) && item.slot == slot && item_usable(item) && !requirements_hold(tables, items, item, wearer(), level(item))) {
                 item.flags |= 0x4000u;
+                // 0x4c1290: the client's.
                 wield_leaves(tables, items, item);
             }
     for (bool changed = true; changed;) {
@@ -287,8 +298,8 @@ inline void settle_requirements(const Tables& tables, std::vector<d2d::d2s::Item
 // the first usable weapon in hand (FUN_0063c9b0: the right hand's, then
 // the left's); when that isn't the wielded one (FUN_0063bef0), the other
 // hand's item (FUN_00643d60), whatever it is. -1 none. `wielded` says
-// whether the first was the wielded one.
-int throw_hand(const Tables& tables, const std::vector<d2d::d2s::Item>& items, bool* wielded = nullptr);
+// whether the first was the wielded one. Left Hand Throw's (FUN_0056f550, `left`) is the other of the two.
+int throw_hand(const Tables& tables, const std::vector<d2d::d2s::Item>& items, bool* wielded = nullptr, bool left = false);
 
 // Equip `held` in body slot `slot` (1..10), swapping out what's there; a
 // stack onto its kind in a hand joins it (hand_stack, stack_onto).

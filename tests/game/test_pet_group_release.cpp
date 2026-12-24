@@ -111,6 +111,7 @@ auto run_case(const OracleCase& test_case) -> void {
     std::vector<ExpectedPet> actual;
     int actual_untracked = 0;
     for (const auto& pet : hero.pets) {
+        if (pet.monster.mode == "DT") { assert(pet.unlisted && !pet.monster.alive()); continue; }   // released: off its list and dead
         const int row = id_to_row.at(pet.monster.id);
         if (row == 0) {
             ++actual_untracked;
@@ -193,13 +194,16 @@ auto check_unlisted_reanimate_preserved() -> void {
 
     // Exceeding wolf cap (2) must evict the oldest listed wolf, leaving unlisted pet 777 intact.
     const int wolf_three = fight.summon_one(wolf_skill, 0, 1, fight.calc_env(), 12, 12, 1000);
-    assert(wolf_three >= 0 && hero.pets.size() == 3);
+    const auto bury = [&] { return std::erase_if(hero.pets, [](const Fight::Pet& pet) { return pet.monster.mode == "DT"; }); };
+    const auto capped = bury();
+    assert(wolf_three >= 0 && capped == 1 && hero.pets.size() == 3);
     assert(hero.pets[0].monster.id == 777 && hero.pets[0].unlisted);
     assert(hero.pets[1].monster.id == wolf_two && hero.pets[2].monster.id == wolf_three);
 
     // Group release (grizzly, group 1) must evict both listed wolves while preserving unlisted pet 777.
     const int bear_id = fight.summon_one(bear_skill, 0, 1, fight.calc_env(), 12, 12, 1000);
-    assert(bear_id >= 0 && hero.pets.size() == 2);
+    const auto released = bury();
+    assert(bear_id >= 0 && released == 2 && hero.pets.size() == 2);
     assert(hero.pets[0].monster.id == 777 && hero.pets[0].unlisted);
     assert(hero.pets[1].monster.id == bear_id);
 }

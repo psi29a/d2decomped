@@ -58,7 +58,7 @@ auto Fight::gear_aura_cast(const d2d::rules::Skill& skill, int lvl, bool merc, s
         if (!actor->merc) return;
         const auto merc_env = merc_calc_env();
         if (skill.srvdofunc == ServerDoFunction::kFriendlyAura) prayer_pulse(skill, lvl, merc_env, actor->merc->unit.x, actor->merc->unit.y);
-        else if (skill.srvdofunc == ServerDoFunction::kRedemption) redemption_pulse(skill, lvl, true);
+        else if (skill.srvdofunc == ServerDoFunction::kRedemption) redemption_pulse(skill, lvl, true, now_ms);
         else enemy_pulse(skill, lvl, merc_env, actor->merc->unit.x, actor->merc->unit.y, {}, merc_foe_id(), now_ms);
     }
 
@@ -75,6 +75,7 @@ auto Fight::gear_aura_cast(const d2d::rules::Skill& skill, int lvl, bool merc, s
 // +0x44), so each item has its own event: a second item with the same aura pulses a second time, both at the summed
 // level, and one taken off while another keeps the sum above 0 leaves its event running. A sum of 0 turns the aura off
 // (FUN_005bf5d0). The callbacks come in the gear's order.
+// 0x5c0be0: an event of the unit's by its three keys.
 auto Fight::gear_auras_worn(std::uint32_t now_ms) -> void {
         std::vector<Hero::GearAuraSource> sources;
         const auto add = [&](const std::vector<d2d::d2s::Item>& items, bool merc) {

@@ -8,6 +8,7 @@
 #include "input/gamepad_map.hpp"
 #include "input/keyconfig.hpp"
 #include "internal.hpp"
+#include "items/cursor.hpp"
 #include "items/items.hpp"
 #include "items/use_item.hpp"
 #include "near_players.hpp"
@@ -82,12 +83,24 @@ namespace d2d::client {
 // Opening an NPC (FUN_004b66b0) first runs Esc's close-all (close_all_shuts): of d2d's
 // panels the inventory (UI 1), character panel (2), skill tree (4), quest log (0xf), Scroll
 // of Inifuss (0x10), party (0x16), stash (0x19), Cube (0x1a) and hireling (0x24) shut.
+auto ClientSession::with_keys(std::string words, int action) const -> std::string {
+        for (const int slot : { 1, 0 })
+            if (const auto key = keys::key_of(key_table, action, slot); key != keys::kNone) {
+                const auto id = keys::name_id(key);
+                auto bound = string_id(*scene, 0x1052);
+                if (const auto spot = bound.find("%s"); spot != std::string::npos) bound.replace(spot, 2, id ? string_id(*scene, id) : std::string(1, char(key & 0xff)));
+                words += bound;
+            }
+        return words;
+    }
+
 auto ClientSession::open_menu(int npc) -> void {
         for (const auto& [ui_flag, open] : { std::pair{ kUiInventory, &inv_open }, std::pair{ kUiCharacter, &char_open }, std::pair{ kUiSkillTree, &tree_open },
                                         std::pair{ 0xf, &quest_log.open }, std::pair{ 0x10, &scroll.open }, std::pair{ 0x16, &party.open },
                                         std::pair{ 0x19, &stash_open }, std::pair{ 0x1a, &cube_open }, std::pair{ 0x24, &hireling.open } })
             if (close_all_shuts(ui_flag)) *open = false;
         const auto& npc_info = level->npcs[std::size_t(npc)];
+        if (game::npc_has_no_menu(npc_info.hc_idx)) { npc_menu = {}; return; }
         const auto& state = view.npc_states[std::size_t(npc)];
         const float dx = (npc_info.path.empty() ? npc_info.x : state.x) - view.player.x, dy = (npc_info.path.empty() ? npc_info.y : state.y) - view.player.y;
         npc_menu = open_npc_menu(*scene, *level, npc,
@@ -103,7 +116,7 @@ auto ClientSession::open_menu(int npc) -> void {
                                         : npc_info.hc_idx == d2d::rules::BetrayalQuest::kAnya ? d2d::rules::BetrayalQuest::kQuest : d2d::rules::ToolsQuest::kQuest, 1),
             character.header.merc_seed != 0 && character.header.merc_dead
                 ? resurrect_line(*scene, character.header.merc_type, character.header.merc_name,
-                                 d2d::rules::merc_resurrect_cost(d2d::rules::merc_stats(scene->rules, character.header.merc_type, character.header.merc_exp).level))
+                                 d2d::rules::merc_resurrect_cost(d2d::rules::merc_stats(scene->rules, character.header.expansion(), character.header.merc_type, character.header.merc_exp).level))
                 : std::string());
         if (touch_enabled) layout_npc_menu_touch(*scene, npc_menu);
     }
@@ -308,6 +321,7 @@ auto ClientSession::draw_view(std::vector<std::uint8_t>& framebuffer, std::vecto
                 if (said.text.empty() || (!number && !own_text)) { net_said.erase(unit_key); continue; }   // a new message replaces the old, shown or not
                 net_said[unit_key] = { number.value_or(0), frame_ms + std::uint32_t(overhead_frames(said.text.size())) * kTickMs, own_text ? said.text : std::string{} };
             }
+            // 0x580b70, 0x5a7f00: a player's line, a monster's, over at its frame.
             std::erase_if(net_said, [&](const auto& entry) { return frame_ms >= entry.second.until; });
             for (const auto& [unit_key, said] : net_said) {
                 const auto host = net_game->units.find(unit_key);
@@ -485,11 +499,11 @@ auto ClientSession::draw_view(std::vector<std::uint8_t>& framebuffer, std::vecto
             std::array<d2d::rules::DurabilitySlot, 7> slots{};
             for (std::size_t index = 0; index < slots.size(); ++index)
                 slots[index] = d2d::rules::durability_slot(scene->rules, worn_at(d2d::rules::kDurabilitySlots[index]));
-            durability_icons = d2d::rules::durability_icons(slots, ui_width(), automap.open, view.hostile_to_us);
+            durability_icons = d2d::rules::durability_icons(slots, ui_width(), automap.open, hostile_to_us());
             const auto* right = worn_at(d2d::d2s::body_location::kRightArm);
             const auto* left = worn_at(d2d::d2s::body_location::kLeftArm);
             ammo_icons = d2d::rules::ammo_icons({ d2d::rules::ammo_hand(scene->rules, right, left), d2d::rules::ammo_hand(scene->rules, left, right) },
-                                                d2d::rules::ammo_stacks(character.items), ui_width(), automap.open, view.hostile_to_us);
+                                                d2d::rules::ammo_stacks(character.items), ui_width(), automap.open, hostile_to_us());
         }
         std::vector<std::uint32_t> npc_ids;                       // a joined game's: the host's ids
         if (net_game)
@@ -497,6 +511,9 @@ auto ClientSession::draw_view(std::vector<std::uint8_t>& framebuffer, std::vecto
                 const auto* host_npc = net_npc(int(i));
                 npc_ids.push_back(host_npc ? host_npc->id : 0);
             }
+        swing_doors(said_npcs, frame_ms);
+        std::vector<std::string> object_names;
+        for (std::size_t npc_index = 0; npc_index < view.level->npcs.size(); ++npc_index) object_names.push_back(object_name(npc_index));
         // The cursor's warp: its name (render_ingame), and its record lit while the cursor stays on it (world_view).
         WarpLabel warp_label;
         if (pad_target) {
@@ -505,6 +522,13 @@ auto ClientSession::draw_view(std::vector<std::uint8_t>& framebuffer, std::vecto
         const auto* taken = warp_label.warp >= 0 && warp_taken_level == view.level && warp_label.warp == warp_taken ? &view.level->warps[std::size_t(warp_label.warp)] : nullptr;
         warp_label.kept = taken != nullptr;
         g_drawn.warp_glow = taken && taken->lit ? WarpGlow{ view.level, taken->room, taken->lvl_warp } : WarpGlow{};
+        HeldMark mark;
+        if (held && !gold_box) {
+            const int save_cls = std::max(character.character_class, 0);
+            mark = held_mark(*scene, character.items, *held, { inv_open, stash_open, cube_open, belt_up.shown, character.expansion },
+                             touch_enabled ? touch_inv_layout() : scene->layouts().inv_layout[std::size_t(save_cls)],
+                             d2d::game::wearer(*scene, save_cls, character.items, character.stats), d2d::game::required_level(*scene, *held, save_cls), mouse.x, mouse.y, held_cell);
+        } else if (!held) held_cell = { -1, -1 };
         render_ingame(framebuffer, *scene, *view.level, ui_cls,
                       view.gfx,
                       character.name, character.hardcore,
@@ -518,7 +542,7 @@ auto ClientSession::draw_view(std::vector<std::uint8_t>& framebuffer, std::vecto
                       !(pmode == kModeDD && !view.corpses.empty()),    // dead, the corpse lies there instead
                       &player_look, alt_held || pad_show_items || touch_show_loot_labels() || function_held(keys::kShowItems),   // Alt, or a slot bound to Show Items
                       Hud{ view.poisoned, view.running, run_down, character.header.weapon_set != 0, coop_hud_hidden() || touch_compact,
-                          left_panel_open(), inv_open || tree_open, view.stamina_blue, view.stamina_shrine, std::move(belt_names), &character.header, frame_ms / 40, pad_bar, &hud_hovers, view.life_preview, view.mana_preview, life_text, mana_text, holy_shield, run_key_names, false, false, touch_compact, view.uninterruptable, &item_tip, panel_tohit_class, panel_behit_class, &durability_icons, &ammo_icons, &use_marks, warp_fade.alpha(frame_ms), &warp_label, &draw_tree, &globe_texts, gold_box.has_value(), flash_frame, flash_held }, wide, { hero_x - cam_x, hero_y - cam_y }, view.ghost, alert_clocks, object_flashes, npc_ids);
+                          left_panel_open(), inv_open || tree_open, view.stamina_blue, view.stamina_shrine, std::move(belt_names), &character.header, frame_ms / 40, pad_bar, &hud_hovers, view.life_preview, view.mana_preview, life_text, mana_text, holy_shield, run_key_names, false, false, touch_compact, view.uninterruptable, &item_tip, panel_tohit_class, panel_behit_class, &durability_icons, &ammo_icons, &use_marks, warp_fade.alpha(frame_ms), &warp_label, &draw_tree, &globe_texts, gold_box.has_value(), flash_frame, flash_held, mark }, wide, { hero_x - cam_x, hero_y - cam_y }, view.ghost, alert_clocks, object_flashes, npc_ids, object_names);
         warp_taken_level = view.level;
         warp_taken = warp_label.shown ? warp_label.warp : -1;
         for (const auto& body : view.bodies)                       // local co-op: a body being raised
@@ -627,10 +651,16 @@ auto ClientSession::draw_view(std::vector<std::uint8_t>& framebuffer, std::vecto
         if (waypoint.open)
             draw_waypoints(framebuffer, *scene, waypoint, character.header, character.expansion, level->id, mouse.x, mouse.y);
         if (!touch_compact) {
+            if (help_button_shown()) draw_help_button(framebuffer, *scene, with_keys(string_id(*scene, 0x1051), keys::kHelp), help_button_down);
             draw_level_buttons(framebuffer, *scene, level_buttons_now(), mouse.x, mouse.y);   // after the panels, as the frame's draw
             draw_quest_log_button(framebuffer, *scene, quest_log_button_now(), quest_log.button_down, mouse.x, mouse.y);
         }
-        const bool left_open = left_panel_open();
+        if (hostile_to_us() && !stash_open && store.npc < 0 && !message_log && !inv_open && !tree_open && !(net_game && net_game->trade.state > 2)
+            && scene->hostile_pic.frames_per_direction() > 0) {
+            const auto [left, bottom] = d2d::rules::hostile_icon(ui_width(), automap.open);
+            blit_half_at_anchor(framebuffer, scene->hostile_pic.frame(0, 0), scene->act_pal.entries().empty() ? scene->pal : scene->act_pal, left, bottom);
+        }
+        const bool left_open = mini_left();
         if (!coop_hud_hidden() && !touch_compact) mini.draw(framebuffer, *scene, left_open, mini_right(), mouse.x, mouse.y, true);
         // A mini-panel button's tooltip (FUN_0047f490): string 0x1049 + its
         // action, then 0x1052 " (%s)" for each key bound to it, the second
@@ -639,14 +669,7 @@ auto ClientSession::draw_view(std::vector<std::uint8_t>& framebuffer, std::vecto
             if (const int kind = mini.hovered(left_open, mini_right(), mouse.x, mouse.y, button_x); kind >= 0) {
                 static constexpr std::array<int, 7> kKeys = { keys::kCharacter, keys::kInventory, keys::kSkillTree, keys::kParty, keys::kAutomap, keys::kMessageLog, keys::kQuestLog };
                 std::string tip = string_id(*scene, std::uint16_t(0x1049 + kind));
-                if (kind < int(kKeys.size()))
-                    for (const int slot : { 1, 0 })
-                        if (const auto key = keys::key_of(key_table, kKeys[std::size_t(kind)], slot); key != keys::kNone) {
-                            const auto id = keys::name_id(key);
-                            auto bound = string_id(*scene, 0x1052);
-                            if (const auto spot = bound.find("%s"); spot != std::string::npos) bound.replace(spot, 2, id ? string_id(*scene, id) : std::string(1, char(key & 0xff)));
-                            tip += bound;
-                        }
+                if (kind < int(kKeys.size())) tip = with_keys(std::move(tip), kKeys[std::size_t(kind)]);
                 const int bottom = ui_height() - 0x32 - 0x1a;
                 draw_hover_text(framebuffer, *scene, { { std::move(tip), kTextWhite } }, button_x - 3, button_x - 3, bottom, bottom);
             }
@@ -972,6 +995,8 @@ auto ClientSession::draw_portraits(std::vector<std::uint8_t>& framebuffer, bool 
     // UI 0x13 stays up (FUN_00493340: any portrait to show), so the chat
     // still sits below them (portraits_shown).
     if (left_open) { merc_hovered = false; merc_hover_at = 0; }
+    // UI 0x13 is up with any pet of ours, one with no icon too, or another in our party (FUN_00478f70, FUN_0047a2c0).
+    portraits_shown = net_game ? std::ranges::any_of(net_game->pets, [&](const auto& pet) { return pet.owner == net_game->self_id; }) : view.merc || !view.pets.empty();
     const auto& pal = scene->act_pal.entries().empty() ? scene->pal : scene->act_pal;
     const auto& font = scene->font_tiny.line_height() > 0 ? scene->font_tiny : scene->font;
     int x = 15, name_y = 0x48;

@@ -5,12 +5,15 @@
 #include "panels/controls.hpp"
 
 #include "d2d_icon.hpp"
+#include "frontend/edit_input.hpp"
 #include "platform.hpp"
 #include "ui.hpp"
 
+#include <edit_box.hpp>
 #include <log.hpp>
 #include <text_units.hpp>
 #include <userdir.hpp>
+#include <wheel.hpp>
 
 #include <atomic>
 #include <cstddef>
@@ -27,9 +30,37 @@ void set_icon(SDL_Window* window) {
     SDL_DestroySurface(icon);
 }
 
+// A key for a menu's edit box, in its place among the letters. Ctrl or Cmd with A, C, V or X brings no letter.
+static void edit_key(const SDL_KeyboardEvent& key, std::vector<EditInput>& edits) {
+    using d2d::rules::EditCommand;
+    using d2d::rules::EditKey;
+    const bool shift = (key.mod & SDL_KMOD_SHIFT) != 0;
+    const auto pressed = [&](EditKey which) { edits.push_back({ .kind = EditInput::Kind::key, .key = which, .shift = shift }); };
+    const auto told = [&](EditCommand what) { edits.push_back({ .kind = EditInput::Kind::command, .command = what }); };
+    if ((key.mod & (SDL_KMOD_CTRL | SDL_KMOD_GUI)) != 0) {
+        if (key.key == SDLK_A) told(EditCommand::all);
+        else if (key.key == SDLK_C) told(EditCommand::copy);
+        else if (key.key == SDLK_V) told(EditCommand::paste);
+        else if (key.key == SDLK_X) told(EditCommand::cut);
+        return;
+    }
+    switch (key.key) {
+        case SDLK_BACKSPACE: pressed(EditKey::back); break;
+        case SDLK_DELETE: pressed(EditKey::del); break;
+        case SDLK_HOME: pressed(EditKey::home); break;
+        case SDLK_END: pressed(EditKey::end); break;
+        case SDLK_LEFT: pressed(EditKey::left); break;
+        case SDLK_RIGHT: pressed(EditKey::right); break;
+        case SDLK_UP: pressed(EditKey::up); break;
+        case SDLK_DOWN: pressed(EditKey::down); break;
+        case SDLK_RETURN: case SDLK_KP_ENTER: edits.push_back({ .kind = EditInput::Kind::enter }); break;
+        default: break;
+    }
+}
+
 void handle_sdl_events(SDL_Event& event, Mouse& mouse, Screen& current_screen,
                        std::string& text_input, bool& text_backspace,
-                       std::vector<SDL_Keycode>& keys, std::atomic<bool>& quit) {
+                       std::vector<SDL_Keycode>& keys, std::vector<EditInput>& edits, std::atomic<bool>& quit) {
     // SDL_EVENT_QUIT fires on app-level termination (Cmd-Q, all windows
     // closed). WINDOW_CLOSE_REQUESTED fires when a specific window's ✕
     // is clicked — SDL3 does NOT auto-promote it to QUIT. Both mean
@@ -67,10 +98,12 @@ void handle_sdl_events(SDL_Event& event, Mouse& mouse, Screen& current_screen,
         return;
     }
     if (event.type == SDL_EVENT_KEY_DOWN) {
+        mouse.any_key = mouse.any_key || !event.key.repeat;
+        edit_key(event.key, edits);
         if (event.key.key == SDLK_ESCAPE) {
             // Esc pops one layer up:
             //   Title       -> quit
-            //   CharCreate  -> CharSelect  (the flow you came from)
+            //   CharCreate  -> its EXIT, a box's button first — handled there
             //   InGame      -> closes an open panel, else CharSelect (the
             //                  roster; matches D2) — handled in-game
             //   TcpIp       -> its CANCEL, the join box's first — handled there
@@ -78,7 +111,7 @@ void handle_sdl_events(SDL_Event& event, Mouse& mouse, Screen& current_screen,
             //   everything else -> Title
             switch (current_screen) {
                 case Screen::Title:      quit = true; break;
-                case Screen::CharCreate: current_screen = Screen::CharSelect; break;
+                case Screen::CharCreate:
                 case Screen::InGame:
                 case Screen::TcpIp:
                 case Screen::CharSelect: keys.push_back(event.key.key); break;
@@ -86,7 +119,7 @@ void handle_sdl_events(SDL_Event& event, Mouse& mouse, Screen& current_screen,
             }
         } else if (event.key.key == SDLK_BACKSPACE) {
             text_backspace = true;
-            if (current_screen == Screen::InGame) keys.push_back(event.key.key);   // typing chat or a trade's gold
+            if (current_screen == Screen::InGame || current_screen == Screen::Trademark) keys.push_back(event.key.key);   // typing chat or a trade's gold
         } else {
             keys.push_back(event.key.key);   // per-screen key handling
         }
@@ -96,7 +129,9 @@ void handle_sdl_events(SDL_Event& event, Mouse& mouse, Screen& current_screen,
         const std::string_view typed = event.text.text;
         for (std::size_t at = 0; at < typed.size();) {
             const auto [unit, length] = d2d::tbl::unit_at(typed, at);
-            if (unit >= 0x20 && unit != 0x7f && (length > 1 || unit < 0x80)) text_input.append(typed.substr(at, length));
+            if (unit < 0x20 || unit == 0x7f || (length == 1 && unit >= 0x80)) { at += length; continue; }
+            text_input.append(typed.substr(at, length));
+            edits.push_back({ .kind = EditInput::Kind::letter, .unit = unit });
             at += length;
         }
     } else if (event.type == SDL_EVENT_MOUSE_MOTION) {
@@ -123,6 +158,10 @@ void handle_sdl_events(SDL_Event& event, Mouse& mouse, Screen& current_screen,
         const int ticks = int(wheel_rest);
         wheel_rest -= float(ticks);
         mouse.wheel += ticks;
+        static float turn = 0.f;
+        const int step = d2d::rules::wheel_step(turn, event.wheel.y);
+        mouse.wheel_up += step > 0;
+        mouse.wheel_down += step < 0;
     } else if (event.type == SDL_EVENT_MOUSE_BUTTON_UP) {
         mouse.x = int(event.button.x);
         mouse.y = int(event.button.y);

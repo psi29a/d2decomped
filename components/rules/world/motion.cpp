@@ -15,15 +15,17 @@ constexpr std::int32_t wrapped(std::int64_t value) { return std::int32_t(std::ui
 
 }  // namespace
 
-// FUN_004da350 run `steps` times (flags 2 and 4 as the toss has them, never 0x10, following its owner, or 0x20): the
-// position moves by the velocity, then the velocity by the acceleration. A counted toss that has run out stops, back
-// over its spot. With bounces, z at or below 0 turns the speed round, truncated; without, the record stops at 0 once
-// x, y and z (each >> 11) are all at or below it. Then x and y >> 11 go through pair_project (FUN_00643290:
+// FUN_004da350 run `steps` times (flags 2 and 4 as the toss has them, never 0x10, following its owner; 0x20 is until_over): the
+// position moves by the velocity, then the velocity by the acceleration. d2d's record has no x or y pull: none does. A counted toss that has run out stops, back
+// over its spot. With bounces, z at or below 0 turns the speed round, truncated; without, the record stops at its
+// limits once x, y and z (each >> 11) are all at or below theirs (0x20: at or above). Then x and y >> 11 go through pair_project (FUN_00643290:
 // (x - y) >> 1, (x + y) >> 2) and z >> 11 is negated. Before its first step the offsets are FUN_004da000's zeros.
 MotionState motion_after(const MotionRecord& motion, int steps) {
     const Toss& toss = motion.toss;
     MotionState out{ {}, toss.bounces };
-    steps += motion.ahead;
+    steps += motion.ahead - motion.from;
+    out.place = motion.position;
+    if (toss.frames > 0) out.place = { 0, 0, toss.height };
     if (steps <= 0 || motion.none()) return out;
     std::array<std::int32_t, 3> raw{}, velocity{};
     std::int32_t pull = 0;
@@ -37,6 +39,7 @@ MotionState motion_after(const MotionRecord& motion, int steps) {
             raw[axis] = wrapped(std::int64_t(motion.position[axis]) << 11);
             velocity[axis] = wrapped(std::int64_t(motion.velocity[axis]) << 11);
         }
+    if (toss.frames <= 0) pull = motion.pull;
     int left = toss.frames;
     for (int step = 0; step < steps; ++step) {
         bool stopped = false;
@@ -50,13 +53,18 @@ MotionState motion_after(const MotionRecord& motion, int steps) {
                 if (out.bounces == 0) stopped = true;
                 else --out.bounces;
             }
-        } else if (std::ranges::all_of(raw, [](std::int32_t value) { return (value >> 11) <= 0; })) {
-            raw = {};
-            stopped = true;
+        } else {
+            bool there = true;
+            for (std::size_t axis = 0; axis < 3; ++axis) there = there && (motion.until_over ? (raw[axis] >> 11) >= motion.limit[axis] : (raw[axis] >> 11) <= motion.limit[axis]);
+            if (there) {
+                for (std::size_t axis = 0; axis < 3; ++axis) raw[axis] = wrapped(std::int64_t(motion.limit[axis]) << 11);
+                stopped = true;
+            }
         }
         if (stopped) break;
     }
     const int at_x = raw[0] >> 11, at_y = raw[1] >> 11;
+    out.place = { at_x, at_y, raw[2] >> 11 };
     out.draw = { (at_x - at_y) >> 1, (at_x + at_y) >> 2, -(raw[2] >> 11) };
     return out;
 }

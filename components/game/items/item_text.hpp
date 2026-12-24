@@ -77,6 +77,7 @@ std::string after_gender_tag(std::string text);
 // No descfunc 17/18 (time-of-day) or 22 (monster types): no 1.14d item
 // rolls them (of Dawn / of Sunlight aren't spawnable; att-mon% / dmg-mon%
 // are on nothing).
+// 0x6379d0: the order's compare.
 std::vector<std::string> prop_lines(const GameData& game_data, std::vector<d2d::d2s::ItemProp> props, int clvl);
 constexpr std::array<std::uint8_t, 3> kTxtWhite{ 255, 255, 255 }, kTxtBlue{ 105, 105, 255 },
     kTxtGreen{ 0, 255, 0 }, kTxtGold{ 199, 179, 119 }, kTxtYellow{ 255, 255, 100 },
@@ -166,6 +167,7 @@ struct HoverPlace {
     int difficulty = 0;        // the game's (a quest item from an easier one is red)
     bool store_open = false;   // an NPC's store or trade panel is open
     bool on_shelf = false;     // the item is the NPC's, not the player's
+    bool storage_open = false; // the stash, the Cube or a trade is up (panel mode 0x7bcbf0 not 0)
 };
 std::vector<TextLine> item_lines(const GameData& game_data, const d2d::d2s::Item& item, int clvl,
                                         const d2d::rules::Wearer* wearer = nullptr, const std::vector<d2d::d2s::Item>* owner_items = nullptr,

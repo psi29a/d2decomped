@@ -99,6 +99,7 @@ std::optional<CubeMatch> cube_match(const Tables& tables, const CubeRecipe& reci
 // its min diff at most the game's, its class any or the player's, its
 // numinputs the count; a ladder row only where `ladder_allowed` (game +0x6a
 // or +0x74 set: single player, a TCP/IP host; not Battle.net).
+// 0x564fd0: `inputs`, the items on the Cube's page.
 bool cube_row_open(const CubeRecipe& recipe, int difficulty, bool expansion, int cls, int inputs, bool ladder_allowed);
 // The first row that takes the Cube's contents (FUN_005665f0): enabled,
 // ladder rows too (only a Battle.net game refuses them), the expansion's in an expansion

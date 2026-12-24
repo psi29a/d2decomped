@@ -289,9 +289,9 @@ auto Fight::merc_joins(bool from_save) -> void {
 // The merc's stats and skill levels for its experience (FUN_00572840).
 auto Fight::merc_level_stats() -> void {
         const auto& header = actor->character.header;
-        actor->merc_st = d2d::rules::merc_stats(game_data->rules, header.merc_type, header.merc_exp);
+        actor->merc_st = d2d::rules::merc_stats(game_data->rules, header.expansion(), header.merc_type, header.merc_exp);
         actor->merc_ids = {}; actor->merc_levels = {};
-        if (const auto* row = d2d::rules::hireling_row(game_data->rules, header.merc_type, actor->merc_st.level)) {
+        if (const auto* row = d2d::rules::hireling_row(game_data->rules, header.expansion(), header.merc_type, actor->merc_st.level)) {
             for (std::size_t k = 0; k < actor->merc_ids.size(); ++k)
                 if (const auto* skill = skill_named(row->skills[k].name)) actor->merc_ids[k] = skill->id;
             actor->merc_levels = d2d::rules::merc_skill_levels(*row, actor->merc_ids, actor->merc_st.level, [&](int id) {
@@ -319,6 +319,7 @@ auto Fight::revive(std::uint32_t now_ms) -> void {
         actor->curses[0] = {}; actor->marks[0] = {};
         actor->stunned = 0;
         actor->pmode = -1; actor->player.mode_ms = now_ms; actor->attack_mon = actor->attack_player = -1;
+        if (actor->merc && actor->merc->mode == "DT") merc_lost();   // it died with its master (pets_die)
         if (actor->merc) { actor->merc->unit.x = actor->player.x + 1; actor->merc->unit.y = actor->player.y + 1; actor->merc->unit.path.clear(); actor->merc->mode = "NU"; actor->merc_target = -1; }
     }
 
@@ -386,6 +387,24 @@ auto Fight::drink_item(int id, std::uint32_t now_ms) -> void {
         if (!dead()) potion(d2d::rules::drink_item(game_data->rules, actor->character.items, id), now_ms);
     }
 
+// FUN_005c6870, for a player's drink that gives life: a Blood Golem (the first pet of the golem row, class 0x122) is
+// healed by Param6 % of it, to full at most, and the drinker has that much less; a drink worth nothing fills it.
+auto Fight::golem_share(std::int64_t healing) -> std::int64_t {
+        const auto golem = std::ranges::find_if(actor->pets, [&](const Pet& pet) {
+            const auto* summoned_by = game_data->skills.get(pet.skill);
+            return !pet.unlisted && pet.monster.alive() && pet.monster.mode != "DT" && summoned_by && summoned_by->pettype == "golem";
+        });
+        constexpr std::size_t kBloodGolem = 0x122;
+        if (golem == actor->pets.end() || golem->monster.type != (kBloodGolem < game_data->mon_bin.size() ? int(game_data->mon_bin[kBloodGolem]) : int(kBloodGolem))) return healing;
+        const int life = golem->monster.life_fine(), most = golem->monster.max_life_fine();
+        if (healing == 0) { golem->monster.set_life_fine(most); return 0; }
+        const auto* row = skill_named("BloodGolem");
+        if (!row) return healing;
+        const auto taken = std::clamp<std::int64_t>(healing * row->par[5] / 100, 0, std::max(most - life, 0));
+        golem->monster.set_life_fine(life + int(taken));
+        return healing - taken;
+    }
+
 auto Fight::potion(const std::string& code, std::uint32_t now_ms) -> void {
         using namespace d2d::d2s;
         if (code.empty()) return;
@@ -398,12 +417,13 @@ auto Fight::potion(const std::string& code, std::uint32_t now_ms) -> void {
         if (potion.stamina) actor->stamina_pot = { potion.stamina, now_ms + std::uint32_t(std::max(potion.ticks, 1)) * 40 };
         if (potion.stamina) { cues.cue("item_potion_drink", now_ms, actor->player.x, actor->player.y); return; }
         if (potion.percent) {
-            actor->character.stats.values[kLife] = std::min(actor->character.stats.values[kMaxLife], actor->character.stats.values[kLife] + actor->character.stats.values[kMaxLife] * potion.life / 100);
+            actor->character.stats.values[kLife] = std::min(actor->character.stats.values[kMaxLife], actor->character.stats.values[kLife] + golem_share(actor->character.stats.values[kMaxLife] * potion.life / 100));
             actor->character.stats.values[kMana] = std::min(actor->character.stats.values[kMaxMana], actor->character.stats.values[kMana] + actor->character.stats.values[kMaxMana] * potion.mana / 100);
         } else {                                       // FUN_005be3f0: into the healthpot / manapot state, with what's left of it
             const bool life = potion.life > 0;
             const int stat = int(actor->character.stats.get(life ? kVit : kEne) + actor->character.panel.bonus[life ? kVit : kEne]);
-            const int amount = d2d::rules::potion_amount(life ? potion.life : potion.mana, actor->character.character_class, life, stat, actor->seed);
+            const int whole = d2d::rules::potion_amount(life ? potion.life : potion.mana, actor->character.character_class, life, stat, actor->seed);
+            const int amount = life ? int(golem_share(whole)) : whole;
             auto state = std::ranges::find_if(actor->regen, [&](const Regen& regen_entry) { return !regen_entry.poison && (life ? regen_entry.life > 0 : regen_entry.mana > 0); });
             if (state == actor->regen.end()) state = actor->regen.insert(actor->regen.end(), Regen{});
             const int left = state->until > now_ms ? int((state->until - now_ms) / 40) : 0;
@@ -513,6 +533,7 @@ auto Fight::put_drink_state(std::vector<PotionState>& states, const GameData::St
 // gets its life filled and its poison and curse cleared (FUN_00578ca0 /
 // FUN_005856a0). True when anything was: for a well (`well`) a pet's or
 // the merc's life only, as FUN_005856a0 counts.
+// 0x63a460: whether a state is flagged there.
 auto Fight::cure(std::uint32_t now_ms, bool well) -> bool {
         bool counts = now_ms < actor->curses[0].until;
         counts |= std::erase_if(actor->regen, [](const Regen& regen_entry) { return regen_entry.poison; }) > 0;
@@ -668,6 +689,8 @@ auto Fight::monster_sounds(Monster& monster, std::uint32_t now_ms) -> void {
             // Struck (FUN_004cc410): the hit's impact and its element's layer, but a critter's.
             // Its state 0x92 skip needs no test: only a gone Baal (FUN_005ef620) and
             // the Ancients' statues (FUN_0063efa0 case 0x219, objects here) take it.
+            if ((monster.mode == "GH" || monster.mode == "KB" || monster.mode == "DT") && d2d::rules::hit_overlay(monster.hit_class) > 0)
+                d2d::rules::add_one_shot(monster.one_shots, d2d::rules::hit_overlay(monster.hit_class), now_ms);
             if ((monster.mode == "GH" || monster.mode == "KB" || monster.mode == "DT") && monster.hit_class
                 && !(monster.type >= 0 && game_data->monsters.types[std::size_t(monster.type)].critter)) {
                 const auto impact = d2d::rules::sound_ids::impact(monster.hit_class, monster.mode == "DT");
@@ -815,6 +838,7 @@ auto Fight::shifted_rate(int from) const -> int {
 auto Fight::play_player_hit(std::uint32_t now_ms) -> void {
         const bool dying = actor->pmode == kModeDT || actor->pmode == kModeDD;
         const auto impact = d2d::rules::sound_ids::impact(actor->struck_class, dying);
+        if (const int overlay = d2d::rules::hit_overlay(actor->struck_class); overlay > 0 && (dying || actor->pmode == kModeGH)) d2d::rules::add_one_shot(actor->one_shots, overlay, now_ms);
         const auto key = unit_key(kSoundOnPlayer, actor->id);
         cues.cue_on(key, impact.impact, now_ms, actor->player.x, actor->player.y);
         cues.cue_on(key, impact.element, now_ms, actor->player.x, actor->player.y);
@@ -884,7 +908,7 @@ auto Fight::set_pmode(int mode, std::uint32_t now_ms) -> void {
             const int rate = int(anim.speed ? anim.speed : 256), fcr = actor->player_combat.fcr;
             len = std::uint32_t(steps.empty() ? d2d::rules::cast_ticks(int(anim.frames), rate, fcr) : d2d::rules::cast_sequence_ticks(int(steps.size()), rate, fcr)) * 40;
             actor->seq = steps;
-            actor->seq_loop = false;
+            actor->seq_loop = 0;
             actor->seq_frame_ms = std::uint32_t(std::max(40 * 256 / std::max(d2d::rules::cast_speed(rate, fcr), 1), 1));
         } else if (mode == kModeGH && anim.frames) {
             // The client draws its frames at the get-hit rate and ends a tick early (FUN_00463390: the hero's draw, session/draw.cpp).
@@ -1006,10 +1030,11 @@ auto Fight::die(std::uint32_t now_ms) -> void {
     actor->leap.reset();         // nor flies on: the body lies where it was hit
     actor->player.jump = {};
     actor->charge_next_do = 0;   // nor a Charge's do
-    actor->seq_loop = false;
+    actor->seq_loop = 0;
     actor->kicks_left = 0;
     // FUN_0057f330 -> FUN_00639fb0 (a player, boss 0): each covered state whose States.txt row does not mark
     // plrstaydeath leaves the player's bitmap. The merc is a separate, living unit and is not passed to this call.
+    // 0x63a4a0: whether a state stays, a player's or a monster's.
     std::vector<std::uint32_t> held_bits((game_data->state_names.size() + 31) / 32), parked_bits(held_bits.size()), stay_mask(held_bits.size());
     for (const auto& [state_name, info] : game_data->states)
         if (info.plr_stay_death && info.row >= 0) stay_mask[std::size_t(info.row) / 32] |= 1u << (info.row % 32);
@@ -1051,6 +1076,15 @@ auto Fight::die(std::uint32_t now_ms) -> void {
     };
     static_cast<void>(end_player_states([&](std::string_view state_name) { return !state_kept(state_name); }));   // what ended isn't asked
     d2d::log::info("the player died");
+}
+
+// FUN_00646020, before an act change (FUN_0053acc0 0x53ad68): each States.txt disguise state off, with its list.
+auto Fight::end_disguise(std::uint32_t now_ms) -> void {
+    const bool ended = end_player_states([&](std::string_view state_name) {
+        const auto info = game_data->states.find(std::string(state_name));
+        return info != game_data->states.end() && std::ranges::contains(game_data->disguise_rows, info->second.row);
+    });
+    if (ended) update_fighters(now_ms);
 }
 
 // The player's lists by state: its self casts' and charges' (aurastate), its

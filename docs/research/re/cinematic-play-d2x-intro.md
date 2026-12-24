@@ -29,4 +29,5 @@ Nothing to port: `replaced.tsv` has a row for each.
 
 | Functions | What | In d2d |
 |---|---|---|
+| `FUN_00434380`, `FUN_004343e0`, `FUN_00434440`, `FUN_004344a0`, `FUN_00434560` | six buttons' starts: expansion archives shut, classic or expansion ones opened, 0x431870 with the button's video; with no archive nothing plays | keeps every video archive open at once (video_mpqs, apps/d2d/main.cpp): none shut or opened round a cinematic |
 | `FUN_00482e30` | tries the film's archive under the language folder, then the default one | opens each film by name from its MPQs (apps/d2d/frontend/video.hpp) |

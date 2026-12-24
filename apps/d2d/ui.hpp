@@ -3,10 +3,13 @@
 #pragma once
 
 #include "common.hpp"
+#include "frontend/create_rules.hpp"
+#include "frontend/edit_input.hpp"
 #include "scene.hpp"
 
 #include <class_anim.hpp>
 #include <dc6.hpp>
+#include <edit_box.hpp>
 #include <hire_list.hpp>
 #include <palette.hpp>
 #include <quests.hpp>
@@ -29,7 +32,7 @@ namespace d2d::client {
 
 // --- Screen state machine + mouse routing ---------------------------------
 
-enum class Screen { Title, Credits, CharSelect, CharCreate, InGame, Video, Cinematics, OtherMultiplayer, TcpIp, Endgame };
+enum class Screen { Title, Credits, CharSelect, CharCreate, InGame, Video, Cinematics, OtherMultiplayer, TcpIp, Endgame, Trademark };
 
 // A class on the char-create screen: game.exe's control state (rules::ClassAnimState: idle nu1, hovered nu2,
 // forward fw, selected nu3, back bw), when it began, and the frame it shows (advance_char_states).
@@ -93,7 +96,7 @@ constexpr int kSlots = 8;
 // anchored like every D2 cel: down arrow at bottom y-1, track tiles every
 // 10 px above it, up arrow at bottom (y-h)+9, thumb at bottom
 // (h-30)*pos/max - h + 19 + y.
-constexpr int kScrollX = 585, kScrollBottom = 457, kScrollH = 363, kScrollArrow = 14;
+constexpr int kScrollX = 585, kScrollBottom = 457, kScrollH = 363, kScrollArrow = 14, kScrollWidth = 10;
 constexpr int kScrollUpTop   = rec_top(kScrollBottom - kScrollH + 9, kScrollArrow);  // 90
 constexpr int kScrollDownTop = rec_top(kScrollBottom - 1, kScrollArrow);             // 443
 
@@ -126,6 +129,8 @@ struct Mouse {
     bool rrelease_this_frame = false;  // right button, falling edge
     bool rdown = false;                // right button (or a Right-hand Skill click key) held
     int  wheel = 0;                    // wheel notches this frame, +up
+    int  wheel_up = 0, wheel_down = 0; // in a game, its steps this frame (rules::wheel_step)
+    bool any_key = false;              // a key went down this frame, a held one's repeat not
 };
 
 // Composite the chrome for one button. D2's chrome DC6s come in two shapes
@@ -379,6 +384,13 @@ struct CharCreateUI : Character {
     // Expansion (bit 0x20) checkbox records also present in the table.
     bool hardcore = false;
     std::array<ClassUI, 7> classes{};
+    EditField edit{ d2d::rules::EditBox(d2d::rules::kNameEdit, 16, d2d::rules::name_edit_allows) };   // the name's box; Character::name follows it
+    CreateAnswer ask = CreateAnswer::made;       // the box that's up (create_rules.hpp); `made`, none
+    bool ok_live = false;                        // OK takes a click: a class, a valid name, and not since a name was refused
+    bool ok_spent = false;                       // it was: till the name changes (FUN_00430620 runs from its box alone)
+    std::string ask_text;                        // the box's
+    Button ask_close{}, ask_cancel{}, ask_yes{}; // records 0xfa, 0xce, 0xcf
+    std::string close_label;                     // 0x13ef CANCEL
     Button ok_btn{};
     Button cancel_btn{};
     // Owned label buffers so Button.label pointers stay live for the
@@ -401,10 +413,13 @@ inline std::function<void()> g_on_button_press;
 // press that began elsewhere (on a button or box under it a moment ago, or
 // before the screen opened) clicks nothing. Sets `clicked`; a click runs the
 // button's switch or quit and returns true.
+// Its box (FUN_00500c20) runs from its record's bottom less its height up to that bottom, a row above its art (rec_top).
+constexpr bool over_button(const Button& button, int x, int y) {
+    return x >= button.x && x < button.x + button.width && y >= button.y - 1 && y < button.y + button.height - 1;
+}
 inline bool update_button(Button& button, const Mouse& mouse, Screen& current_screen,
                           std::atomic<bool>& quit) {
-    button.hovered = mouse.x >= button.x && mouse.x < button.x + button.width
-             && mouse.y >= button.y && mouse.y < button.y + button.height;
+    button.hovered = over_button(button, mouse.x, mouse.y);
     if (button.hovered && mouse.press_this_frame) {
         button.pressed = true;
         if (g_on_button_press) g_on_button_press();
@@ -426,9 +441,7 @@ inline void disarm(Button& button) {
     button.clicked = false;
 }
 
-// Parse D2's UTF-16LE-with-BOM credits.txt into UTF-8 lines (tbl text_units.hpp). The file's
-// section headers use a '*' prefix. Skips empty lines but keeps '*' lines
-// as-is (renderer decides whether to style them).
-std::vector<std::string> parse_credits_utf16(std::span<const std::byte> bytes);
+// Credits.txt's text (frontend/credits_rules.hpp lays it out).
+std::u16string credits_text(std::span<const std::byte> bytes);
 
 }  // namespace d2d::client

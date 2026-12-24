@@ -16,8 +16,9 @@ are the code's and 21 real 1.14d saves agree with them.
 - +0x10 bit 0: the weapon switch's second set.
 - 16 hotkeys from +0x38 and the four hands from +0x78: a u16 skill
   (`| 0x8000` for the left button on a hotkey) and a u16 item index
-  (`FUN_00568dc0`: which item gives the skill; 0 none). A skill id of
-  0x8000 or more is fatal (line 0x1eb).
+  (`FUN_00568dc0`: which item gives the skill, its place in the inventory
+  list from 1; 0 none; bugs.md 166). A skill id of 0x8000 or more is fatal
+  (line 0x1eb). d2d: `d2s::take_places`, `Hero::charged`.
 - The played difficulty's byte (+0xa8 + difficulty): the act `| 0x80`.
 - Appearance (+0x88, +0x98): sixteen `0xff`, then `SaveCharAppearance`.
 - The merc (`FUN_00568e60`): seed (+0xb3), name index less the

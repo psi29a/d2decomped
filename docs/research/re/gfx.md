@@ -322,4 +322,8 @@ Nothing to port: `replaced.tsv` has a row for each.
 | `FUN_0046db30` | type / class / mode after the shape-change transform 0x645270 when unit flag 8 is set; or its owner's inventory for state 0x25 | reads each unit's look from its own states where it draws (Scene::disguise_anim) |
 | `FUN_0046dbf0`, `FUN_0046dc40` | the COF cache's hash table: a path's base name, its hash, the bucket walk; d2d keys std::unordered_map by name | keeps its decoded sprites, COFs and tiles in its own maps (apps/d2d/scene.hpp) |
 | `FUN_00481840` | sizes the CelData (0x600000), sound and tile caches from ptr+0xc physical memory and starts them; 0x457420 ends them | has no lru sprite/tile cache sized from physical memory (its sprites, COFs and tiles live in its own maps) |
+| `FUN_004dbb50` | direction, frame and layer put in the request, then 0x4db7b0 | its composites are looked up by class, mode and look (Scene::composite, apps/d2d/scene.cpp) |
+| `FUN_004dbcf0` | the same request for a monster mode loaded ahead; only the preload 0x46f650 asks | loads a graphic when it is first drawn (Scene::npc_anim, composite) |
+| `FUN_004dbea0` | an item cel's width and height, for centring it | its sprites are owned values |
+| `FUN_004dcf70` | whether a cell is on the view's grid | draws the cells within its reach of the player (kReach, apps/d2d/render/world_view.cpp): no grid record |
 | `FUN_005031d0` | up to 3 letters copied, the rest spaces | names layers and files with strings, no space-padded 4-byte tokens (components/compcode, apps/d2d/load.cpp) |

@@ -103,6 +103,32 @@ int main() try {
         }
     }
     {
+        // Several switches in one argument (FUN_004058a0, FUN_00405610), any case.
+        const auto quoted = run({"d2d", "-w -NoSave"});
+        expect_argv(quoted, {"d2d", "--no-save"});
+        expect_ignored(quoted, {"game.exe switch -w ignored (not supported yet)"});
+        const auto joined = run({"d2d", "-direct-txt-foo"});
+        expect_argv(joined, {"d2d", "--direct", "--txt"});
+        expect_ignored(joined, {"game.exe switch -foo ignored (no such switch)"});
+        const auto named = run({"d2d", "-NoSave: x"});
+        expect_argv(named, {"d2d", "--no-save"});
+        const auto valued = run({"d2d", "-ns-seed", "-5", "-txt"});
+        expect_argv(valued, {"d2d", "--txt"});
+        const auto alone = run({"d2d", "-zzz"});
+        expect_argv(alone, {"d2d", "-zzz"});
+    }
+    {
+        // D2.ini's rows (FUN_00405450).
+        std::vector<std::string> ignored;
+        const auto options = d2d::switches::ini_switches("; NOSAVE=0\r\n[Debug]\r\nnosave = 1\r\nNOSAVE=0\r\nLOG=0\r\n[video]\r\nWINDOW=2x\r\n[FILEIO]\nDIRECT=0\n[debug]\nCHEATS=1\n[TXT]\nTXT=-1", ignored);
+        assert((options == std::vector<std::string>{"--no-save", "--txt"}));
+        assert((ignored == std::vector<std::string>{"D2.ini [VIDEO] WINDOW ignored (not supported yet)"}));
+        ignored.clear();
+        assert(d2d::switches::ini_switches("", ignored).empty() && ignored.empty());
+        assert(d2d::switches::ini_switches("[CHARACTER]\nAMAZON=1\n[INTERFACE]\nACT=1\n", ignored).empty() && ignored.empty());   // their defaults
+        assert(d2d::switches::ini_switches("[CHARACTER]\nAMAZON=0\n", ignored).empty() && ignored.size() == 1);
+    }
+    {
         const auto translated = run({"d2d", "-nosave"});
         expect_argv(translated, {"d2d", "--no-save"});
         expect_ignored(translated, {});

@@ -24,6 +24,18 @@ namespace d2d::game {
 // swaps_ai lets.
 void cloak(const GameData& game_data, Monster& monster, int skill, int lvl, std::uint32_t until, std::uint32_t now_ms);
 
+// In a spider's goo (state 0x18, slowed): velocitypercent -100 for so many frames, put on again each time (FUN_005aae10).
+template <typename Held>
+void put_goo(Held& held, int frames, std::uint32_t now_ms) {
+    if (frames <= 0) return;
+    if (now_ms >= held.slow_until) held.slow_rate = 0;
+    held.slow_speed = 100;
+    held.slow_until = now_ms + std::uint32_t(frames) * 40;
+}
+
+// A kick's fighter: `wielded`'s with the kick, the to-hit and the rating of `bare`, no weapon on (strike.cpp).
+d2d::rules::Fighter kicks_with(d2d::rules::Fighter wielded, const d2d::rules::Fighter& bare);
+
 // Diablo's score of a pet or monster (FUN_005e8530 reads any unit's stats
 // so): its resists as stats 0x24 / 0x25 / 0x27 / 0x29 / 0x2b, raw, and its
 // aura as its right skill (FUN_005701b0 sets it: a merc's FUN_005e4d30, a

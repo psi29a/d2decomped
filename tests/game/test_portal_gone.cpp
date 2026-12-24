@@ -11,6 +11,7 @@
 #include <gamedata.hpp>
 #include <gamedata_load.hpp>
 #include <player_relations.hpp>
+#include <protocol.hpp>
 #include <rules.hpp>
 #include <world.hpp>
 
@@ -83,6 +84,18 @@ int main() try {
     assert(world.portal_lets_in(walker.portal_pair, kNow) && !world.portal_lets_in(partner.portal_pair, kNow));
     walker.declare_hostile(kNow - 4999);
     assert(!world.portal_lets_in(walker.portal_pair, kNow) && world.portal_lets_in(walker.portal_pair, kNow + 1));
+
+    // Out of a town portal, a click on one only walks to it for 75 frames (state 0x66, FUN_00461890); a red one's taken.
+    world.portal[walker.portal_pair] = { world.level, walker.player.x + 1, walker.player.y, 0 };
+    world.portal[2] = { world.level, walker.player.x + 1, walker.player.y, 0 };
+    walker.just_portaled_until = kNow + 75 * kTickMs;
+    const auto clicked = [&](std::size_t end, std::uint32_t now_ms) {
+        walker.take_portal = -1;
+        world.apply(cmd::Interact{ -2000 - int(end) }, now_ms);
+        return walker.take_portal;
+    };
+    assert(clicked(walker.portal_pair, kNow + 74 * kTickMs) == -1 && clicked(walker.portal_pair, kNow + 75 * kTickMs) == int(walker.portal_pair));
+    assert(clicked(2, kNow) == 2);
 
     // The dead aren't counted in the game's players (FUN_00535760).
     walker.character.stats.values[d2d::d2s::kLife] = partner.character.stats.values[d2d::d2s::kLife] = 256;

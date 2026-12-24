@@ -178,6 +178,7 @@ void render_world(std::vector<std::uint8_t>& framebuffer,
     auto blit_cell = [&](int cell_x, int cell_y, const d2d::dt1::Tile& tile, int layer, const void* source, int alpha = 255, bool in_front = false) -> bool {
         const auto [iso_x, iso_y] = iso(cell_x, cell_y);
         const int tile_height = std::abs(tile.height);
+        // 0x4f68e0: the renderer's slot of it.
         const int screen_x = iso_x - kIsoW / 2;         // block x counts from the cell's left corner, whatever the tile's width; 0x5132c0
         // Walls: one origin for upper and lower walls (16..19: the Arcane
         // Sanctuary's walkway sides, Act 5's cliffs), wall_screen_y. Every
@@ -187,6 +188,7 @@ void render_world(std::vector<std::uint8_t>& framebuffer,
         const bool drawn = layer == 1 ? floor_drawn(screen_x, screen_y) : layer == 0 && wall_drawn(screen_x, screen_y, tile);
         if (drawn) g_drawn.cells.push_back({ cell_x, cell_y, source });
         if (layer == 1) { floors.push_back({ &tile, screen_x, screen_y, cell_x, cell_y }); return drawn; }   // drawn after the sweep, below
+        // 0x4f6980, 0x4f6950: the renderer's slots of a shadow and a wall.
         if (layer == 2) blit_dt1_shadow(framebuffer, tile, pal, screen_x, screen_y);   // 0x512f90
         else if (light && layer == 0) blit_dt1_wall_lit(framebuffer, tile, *light, screen_x, screen_y, cell_x, cell_y, in_front, alpha);
         else if (light) blit_dt1_tile_lit(framebuffer, tile, *light, screen_x, screen_y, cell_x, cell_y, alpha);
@@ -355,6 +357,7 @@ void render_world(std::vector<std::uint8_t>& framebuffer,
     };
     // Lower walls (16..19: cliff faces hanging below their cell) go first,
     // under every floor (FUN_004df480 before the floors' FUN_004ded10).
+    // 0x4dd350: a cell's, in layer order.
     for (int dy = -kReach; dy <= kReach; ++dy)
         for (int dx = -kReach; dx <= kReach; ++dx) {
             const int cell_x = base_x + dx, cell_y = base_y + dy;
@@ -487,6 +490,7 @@ void render_world(std::vector<std::uint8_t>& framebuffer,
     // Tile shadows (orientation 13), once every floor is down: a shadow
     // reaches over the cells after its own (FUN_004df510 → driver +0xa4,
     // after the floors' FUN_004ded10 and the splashes).
+    // 0x4dd550, 0x4dd6e0: a tile's shadow and a unit's.
     for (int dy = -kReach; dy <= kReach; ++dy)
         for (int dx = -kReach; dx <= kReach; ++dx) {
             const int cell_x = base_x + dx, cell_y = base_y + dy;
@@ -546,6 +550,7 @@ void render_world(std::vector<std::uint8_t>& framebuffer,
     // draws the units in screen-y order (game.exe: its chain's, the rooms' unit lists).
     std::vector<const Unit*> order;
     for (const auto& unit : units) if (unit.anim || unit.sprite || unit.missile) order.push_back(&unit);
+    // 0x4dcfa0: a standing unit at the end of its cell's.
     auto slot_of = [&](const Unit* unit) {
         return std::pair{ int(std::floor(unit->y)) - base_y, int(std::floor(unit->x)) - base_x };
     };
@@ -635,6 +640,7 @@ void render_world(std::vector<std::uint8_t>& framebuffer,
                 // draw (0x511fb0) takes its light table [light >> 3] under the draw mode's blend (FUN_00471ec0: Trans 1 / 2 ->
                 // draw mode 3 / 4).
                 // 0x512410.
+                // 0x4f6450: the renderer's slot of it.
                 if (blit_dcc_frame(framebuffer, spr.frame(d2d::game::missile_direction(unit.dir, int(dirs)), std::uint8_t(frame)), upal, anchor_x, anchor_y, unit.missile->trans))
                     Scene::note_drawn("missiles", unit.missile->cel_file);
                 continue;
@@ -694,6 +700,7 @@ void render_world(std::vector<std::uint8_t>& framebuffer,
                     blit_cell(cell_x, cell_y, tile, 0, source, wall_fade.alpha, wall_in_front(wall_fade.target));
                     return;
                 }
+                // 0x4dd460: a cell's roofs, in layer order.
                 roofs.push_back({ cell_x, cell_y, &tile, source });   // roofs go last, over every wall and unit (FUN_004dea70 after FUN_004df1c0)
             };
             if (!cell_level->picks.empty()) {
@@ -803,11 +810,11 @@ void shadow_composite(std::vector<std::uint8_t>& framebuffer, const Scene::Playe
 
 void draw_composite(std::vector<std::uint8_t>& framebuffer, const Scene::PlayerAnim& anim,
                     const d2d::palette::Palette& pal, int dir_want,
-                    std::uint32_t elapsed_ms, int anchor_x, int anchor_y, int trans) {
+                    std::uint32_t elapsed_ms, int anchor_x, int anchor_y, int trans, bool last_shown) {
     bool blitted = false;
     composite_frames(anim, dir_want, elapsed_ms, [&](const d2d::dcc::Frame& frame, const d2d::cof::Layer* layer) {
         blitted |= blit_dcc_frame(framebuffer, frame, pal, anchor_x, anchor_y, trans >= 0 ? trans : layer_trans(layer));
-    });
+    }, last_shown);
     // D2D_ANIM_LOG counts what reached the screen, not what loaded (the Tree of Inifuss loaded and drew nothing).
     if (blitted && !anim.noted && !anim.kind.empty()) { anim.noted = true; Scene::note_drawn(anim.kind, anim.name); }
 }

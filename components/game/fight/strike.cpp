@@ -8,6 +8,7 @@
 #include "character.hpp"
 #include "cues.hpp"
 #include "gamedata.hpp"
+#include "internal.hpp"
 #include "item_text.hpp"
 #include "level.hpp"
 #include "log.hpp"
@@ -292,6 +293,7 @@ auto Fight::update_fighters(std::uint32_t now_ms) -> void {
                 if (const auto* skill = game_data->skills.get(state.skill); skill && skill->aurastate == name) return true;
             return false;
         };
+        // 0x56dfa0: each skill's passive state.
         const auto passives = d2d::rules::passive_stats(game_data->skills, env, has_active_state);
         actor->character.panel = panel_stats(*game_data, actor->character.header, actor->character.items, actor->character.stats, &passives);
         auto states = actor->self_states;
@@ -399,11 +401,14 @@ auto Fight::update_fighters(std::uint32_t now_ms) -> void {
                 auto& maximum = actor->character.stats.values[std::size_t(kMax[k].first)];
                 auto& current = actor->character.stats.values[std::size_t(kMax[k].second)];
                 std::int64_t want = actor->character.panel.bonus[kBonus[k]] * 256 + actor->character.panel.per_level_max[k];
+                // 0x65ce40: those stats in 256ths.
                 if (k < 2) {                              // Miriam: (409 + 466) mana +42% + 54 = the host's 1296
                     const std::int64_t raw = maximum - actor->item_max[k] - *bo_share[k] + actor->character.panel.max_flat[k] * 256;
                     const std::int64_t item_share = raw * actor->character.panel.max_percent[k] / 100;
                     const std::int64_t orders = raw * (actor->character.panel.max_percent[k] + st_sum[kPercent[k]]) / 100 - item_share;
                     maximum += orders - *bo_share[k];
+                    // 0x56b6c0: cut as a state's stats go.
+                    // 0x6275b0: cut to a lower maximum.
                     current = std::min(current + std::max<std::int64_t>(orders - *bo_share[k], 0), maximum);
                     *bo_share[k] = orders;
                     want += item_share;
@@ -577,7 +582,7 @@ auto Fight::update_fighters(std::uint32_t now_ms) -> void {
                 }
             }
         }
-        panel.block = actor->player_combat.block;                          // FUN_00622720, for the defence hover
+        panel.block = actor->player_combat.block > 0 ? actor->player_combat.block : actor->player_combat.weapon_block;   // FUN_00622720, else FUN_004a70c0: the defence hover's
         const auto panel_env = skill_text::with_missiles(*game_data, env);   // FUN_00646d00: SkillDesc calcs with their missiles' operands
         const std::uint32_t chosen[2] = { actor->character.header.left_skill, actor->character.header.right_skill };
         for (std::size_t k = 0; k < 2; ++k) {
@@ -588,7 +593,7 @@ auto Fight::update_fighters(std::uint32_t now_ms) -> void {
                                                           skill_status(skill->id, now_ms), panel_unit);   // FUN_004d9fc0: 0, 1, 6, 8 draw
             }
         }
-        pets_recap();
+        pets_recap(now_ms);
     }
 
 // The player's pet caps (FUN_00575900): each pet type a node of the player's
@@ -606,7 +611,9 @@ auto Fight::update_fighters(std::uint32_t now_ms) -> void {
 // and passives pass, that hook); a cap depends on the list alone, so once
 // a frame gives the same pets. tools/emu has no oracle for it: Redivivus's
 // byte-matched source (PlayerPets.cpp, MATCH at 0x575900) read.
-auto Fight::pets_recap() -> void {
+// 0x56de40, 0x583bd0: after the passives.
+// 0x575a80: each type's basemax.
+auto Fight::pets_recap(std::uint32_t now_ms) -> void {
         if (actor->pets.empty() || !skill_level) return;
         // A cast from a charge reads its entry's level through skill_level: the skill's own node is asked with that
         // entry set aside (its own node is in charged_skills).
@@ -637,14 +644,14 @@ auto Fight::pets_recap() -> void {
         std::vector<std::string_view> types;
         types.reserve(actor->pets.size());
         for (const auto& pet : actor->pets) {
-            const auto* row = game_data->skills.get(pet.skill);
+            const auto* row = pet.unlisted || pet.monster.mode == "DT" ? nullptr : game_data->skills.get(pet.skill);   // a dead one is off its list
             types.emplace_back(row ? std::string_view(row->pettype) : std::string_view{});
         }
         std::vector<std::pair<std::string_view, int>> capped;
         capped.reserve(caps.size());
         for (const auto& [type, cap] : caps) capped.emplace_back(type, cap);
         const auto cut = d2d::rules::pets_over_caps(types, capped);
-        for (auto index = cut.rbegin(); index != cut.rend(); ++index) actor->pets.erase(actor->pets.begin() + std::ptrdiff_t(*index));
+        for (const auto index : cut) drop_pet(actor->pets[index], now_ms);
     }
 
 // The unit's stats are live in game.exe: a command that moves gear changes them before the next command
@@ -839,6 +846,7 @@ auto Fight::start_swing(std::uint32_t now_ms, bool shown) -> bool {
                 }
             }
         }
+        if (!shown && actor->swing_skill == 0 && potion_wielded()) { actor->attack_mon = actor->attack_player = -1; return false; }
         const auto* used = game_data->skills.get(actor->swing_skill);
         set_pmode(swing_mode(), now_ms);
         start_sequence(now_ms);
@@ -848,8 +856,9 @@ auto Fight::start_swing(std::uint32_t now_ms, bool shown) -> bool {
         // and stores no record when out of reach; FUN_005d7ea0 stores a miss with no roll when the monster is no
         // foe (FUN_00554200) or out of reach (FUN_0057ec10 returns 0 before its to-hit draw); before the self state.
         // Dragon Talon's first kick (FUN_005d5970) as Sacrifice's: in reach or none, nor any after it.
+        // Feral Rage and Maul (start 56, FUN_005c7690, do 120): the whole record at the start as the Bash family's, a miss too.
         if (used && actor->swing_skill != 0
-            && (used->srvdofunc == ServerDoFunction::kResolveHit || used->srvdofunc == ServerDoFunction::kConversion
+            && (used->srvdofunc == ServerDoFunction::kResolveHit || used->srvdofunc == ServerDoFunction::kConversion || used->srvdofunc == ServerDoFunction::kStackingStrike
                 || used->srvdofunc == ServerDoFunction::kSacrifice || used->srvdofunc == ServerDoFunction::kDragonTalon)
             && !shown && actor->attack_mon >= 0 && std::size_t(actor->attack_mon) < monsters.size()) {
             const auto struck = std::size_t(actor->attack_mon);
@@ -864,7 +873,7 @@ auto Fight::start_swing(std::uint32_t now_ms, bool shown) -> bool {
                 if (hits && used->srvstfunc == ServerStartFunction::kImpale) impale_wear(*used, now_ms);
             }
         } else if (used && actor->swing_skill != 0
-                   && (used->srvdofunc == ServerDoFunction::kResolveHit || used->srvdofunc == ServerDoFunction::kConversion
+                   && (used->srvdofunc == ServerDoFunction::kResolveHit || used->srvdofunc == ServerDoFunction::kConversion || used->srvdofunc == ServerDoFunction::kStackingStrike
                        || used->srvdofunc == ServerDoFunction::kSacrifice || used->srvdofunc == ServerDoFunction::kDragonTalon)
                    && !shown && actor->attack_mon < 0 && actor->attack_player >= 0) {
             // At a hostile player the same, its record keyed by unit type 0 (FUN_0057dbf0 takes the target's type and id).
@@ -917,6 +926,12 @@ auto Fight::skill_sequence() const -> std::span<const d2d::rules::SeqFrame> {
         return d2d::rules::sequence(skill->seqnum, weapon_class);
     }
 
+// Attack's start (FUN_004c5f30; the server's do FUN_0056f070 gives 0 for the same): none with a throwing potion for a weapon.
+auto Fight::potion_wielded() const -> bool {
+        const auto* weapon = d2d::rules::wielded_weapon(game_data->rules, actor->character.items);
+        return weapon && throwing_potion(*game_data, weapon->code);
+    }
+
 // The movement a moving skill starts with (its srvstfunc):
 // Whirlwind (FUN_005d8f50) at the class's walk velocity (FUN_0056e5b0:
 // CharStats +0x40) along a type 7 path to the point found with mask
@@ -940,7 +955,10 @@ auto Fight::hold_landing(std::pair<int, int> spot) -> void {
 // Whirlwind (FUN_005d8f50, the client's FUN_004c9120): a target in melee reach takes a plain attack (FUN_0056e230), the cost
 // paid all the same; no path refuses it. Leap Attack (FUN_005da540) at a unit: no landing (FUN_00645ca0) is a plain
 // attack in reach, else refused; found, it's held till it lands.
+// 0x4c7630: the client's: a plain attack at a unit in reach.
+// 0x4c8d90: the client's Leap Attack start, the spot held as its landing.
 auto Fight::move_start(const d2d::rules::Skill& skill) -> MoveStart {
+        if (skill.srvstfunc == ServerStartFunction::kRabies) return rabies_starts(skill) ? MoveStart::kMove : MoveStart::kRefused;
         const bool whirl = skill.srvstfunc == ServerStartFunction::kWhirlwind;
         if (!whirl && skill.srvstfunc != ServerStartFunction::kLeapAttack) return MoveStart::kMove;
         const bool at_monster = actor->attack_mon >= 0 && std::size_t(actor->attack_mon) < monsters.size();
@@ -961,7 +979,7 @@ auto Fight::move_start(const d2d::rules::Skill& skill) -> MoveStart {
 
 auto Fight::start_move(const d2d::rules::Skill& skill, std::uint32_t now_ms) -> void {
         actor->smove = {};
-        actor->seq_loop = false;
+        actor->seq_loop = 0;
         actor->whirl_next = 0;
         actor->charge_next_do = 0;
         actor->whirl_begun = actor->whirl_left = false;          // FUN_005d8f50: flags 1, +0x24 0
@@ -970,7 +988,8 @@ auto Fight::start_move(const d2d::rules::Skill& skill, std::uint32_t now_ms) -> 
             auto route = whirl_route();
             const auto end = route.empty() ? std::pair{ float(actor->player.x), float(actor->player.y) } : route.back();
             actor->smove = { end.first, end.second, cells_per_sec(float(game_data->walk_velocity[cls])), true, false, std::move(route) };
-            actor->seq_loop = true;
+            actor->seq_loop = d2d::rules::kWhirlLoop;
+            if (!actor->smove.route.empty()) hold_landing({ int(std::floor(end.first * 5)), int(std::floor(end.second * 5)) });   // FUN_005d8f50, its path's last subtile
             actor->pmode_until = ~0u;
             actor->whirl_next = now_ms;
         } else if (skill.srvdofunc == ServerDoFunction::kCharge) {
@@ -989,7 +1008,7 @@ auto Fight::start_move(const d2d::rules::Skill& skill, std::uint32_t now_ms) -> 
             const UnitState* target = actor->attack_mon >= 0 ? &monsters[std::size_t(actor->attack_mon)].unit : hero_target ? &hero_target->player : nullptr;
             auto route = player_walk(*level, actor->player.x, actor->player.y, actor->move_x, actor->move_y, target != nullptr, around, &actor->player, target);
             actor->smove = { actor->move_x, actor->move_y, cells_per_sec(float(velocity) / 256.f), true, false, std::move(route) };
-            actor->seq_loop = true;                                 // the run starts over until it reaches (FUN_005cf900)
+            actor->seq_loop = d2d::rules::kWholeLoop;               // the run starts over until it reaches (FUN_005cf900)
             actor->pmode_until = ~0u;
             actor->charge_next_do = now_ms + 40;                    // the node's flag 1; row 0's event a frame on
         }
@@ -997,7 +1016,7 @@ auto Fight::start_move(const d2d::rules::Skill& skill, std::uint32_t now_ms) -> 
 
 auto Fight::seq_at(std::uint32_t now_ms) const -> std::size_t {
         const auto frame_index = std::size_t((now_ms - actor->player.mode_ms) / actor->seq_frame_ms);
-        return actor->seq_loop ? frame_index % actor->seq.size() : std::min(frame_index, actor->seq.size() - 1);
+        return d2d::rules::seq_row(frame_index, actor->seq.size(), actor->seq_loop);
     }
 
 auto Fight::seq_events(std::uint32_t now_ms, int event) const -> int {
@@ -1089,13 +1108,47 @@ auto Fight::swing() -> d2d::rules::Swing {
             // In a wolf's or bear's shape Attack's start (FUN_0056ca40, FUN_005c8980) makes the blow with the to-hit of
             // each skill that put a shape on, at Attack's level (1: nothing enhances it).
             d2d::rules::Swing shaped;
-            const auto env = calc_env();
-            for (const auto& state : actor->self_states)
-                if (const auto* shape = game_data->skills.get(state.skill); shape && shape->srvdofunc == ServerDoFunction::kShapeShift)
-                    shaped.ar_pct += d2d::rules::skill_tohit(game_data->skills, *shape, env, 1);
+            shaped.ar_pct = shape_to_hit(1);
             return shaped;
         }
         return skill_swing(*skill, skill_level ? skill_level(actor->swing_skill) : 1, calc_env(), true);
+    }
+
+auto Fight::shape_to_hit(int lvl) -> int {
+        const auto env = calc_env();
+        int percent = 0;
+        for (const auto& state : actor->self_states)
+            if (const auto* shape = game_data->skills.get(state.skill); shape && shape->srvdofunc == ServerDoFunction::kShapeShift)
+                percent += d2d::rules::skill_tohit(game_data->skills, *shape, env, lvl);
+        return percent;
+    }
+
+// Rabies' start (FUN_005c79e0, tools/emu/rabies_rolls.py): one to-hit roll at the skill's rating, and on a miss the skill
+// doesn't start: no mana, no swing (FUN_0056faf0 puts the player back to neutral).
+auto Fight::rabies_starts(const d2d::rules::Skill& skill) -> bool {
+        const int lvl = skill_level ? skill_level(skill.id) : 1, clvl = int(actor->character.stats.get(d2d::d2s::kLevel));
+        const d2d::rules::Swing roll{ .ar_pct = d2d::rules::skill_tohit(game_data->skills, skill, calc_env(), lvl), .roll_only = true };
+        if (actor->attack_mon >= 0 && std::size_t(actor->attack_mon) < monsters.size()) {
+            auto& target = monsters[std::size_t(actor->attack_mon)];
+            return target.targetable() && target.align != 2 && melee_reach_to(target, true)
+                && d2d::rules::player_blow(blow_fighter(&skill), target_of(std::size_t(actor->attack_mon)), clvl, actor->seed, roll, nullptr, &target.seed).hit;
+        }
+        Hero* struck = hero_of(actor->attack_player);
+        return struck && may_strike(*struck) && melee_reach_to(*struck, true)
+            && d2d::rules::player_blow(blow_fighter(&skill), player_struck(*struck), clvl, actor->seed, roll, nullptr, &struck->seed).hit;
+    }
+
+// Rabies' do on a hit start (FUN_005c7c20): a plain blow with its own roll, at the shapes' to-hit for the skill's level
+// (FUN_005c8980), which may miss; the disease all the same (FUN_005c8ad0); then a record of the skill's poison alone,
+// sure to land, over 10 frames at least.
+auto Fight::rabies_blows(const d2d::rules::Skill& skill, const d2d::rules::Target& target, d2d::rules::Rng& struck_seed) -> std::pair<d2d::rules::Blow, d2d::rules::Blow> {
+        const int lvl = skill_level ? skill_level(skill.id) : 1, clvl = int(actor->character.stats.get(d2d::d2s::kLevel));
+        auto bite = d2d::rules::player_blow(blow_fighter(nullptr), target, clvl, actor->seed, { .ar_pct = shape_to_hit(lvl) }, nullptr, &struck_seed);
+        const auto env = calc_env();
+        auto disease = d2d::rules::disease_blow({ d2d::rules::elem_damage(game_data->skills, skill, env, lvl, false, 0, true),
+                                                  d2d::rules::elem_damage(game_data->skills, skill, env, lvl, true, 0, true) },
+                                                d2d::rules::elem_length(game_data->skills, skill, env, lvl), target, actor->seed);
+        return { std::move(bite), std::move(disease) };
     }
 
 // A melee skill's hit at `lvl` with `env`'s calcs: swing()'s, and the
@@ -1109,6 +1162,8 @@ auto Fight::skill_swing(const d2d::rules::Skill& skill_row, int lvl, const d2d::
         if (skill->srvstfunc == ServerStartFunction::kChargeUp) return swing;                   // a charge-up: a plain hit at its to-hit (FUN_005d3490)
         if (skill->srvstfunc == ServerStartFunction::kDragonTail) {                            // Dragon Tail: a kick (FUN_005d7090 -> FUN_005d54b0)
             swing.kick = true;
+            swing.skill_lo = d2d::rules::skill_phys(skill_tables, *skill, env, lvl, false);
+            swing.skill_hi = d2d::rules::skill_phys(skill_tables, *skill, env, lvl, true);
             return swing;
         }
         if (skill->srvstfunc == ServerStartFunction::kDragonTalon || skill->srvdofunc == ServerDoFunction::kDragonFlight) {
@@ -1198,6 +1253,7 @@ void apply_monster_foe_poison(Monster& target, int poison, int poison_ticks, std
 // `striker`: the Foe::id it came from (-1 none), kept even on a miss or
 
 // MonStats BaseId sandleaper1 (mon_bin[0x4e], FUN_00463860).
+// 0x63e8d0: asked again as it dies.
 static bool sand_leaper(const GameData& game_data, const Monster& monster) {
         if (monster.type < 0 || std::size_t(monster.type) >= game_data.monsters.types.size()) return false;
         constexpr std::size_t kSandLeaperBinId = 0x4e;
@@ -1235,6 +1291,7 @@ auto Fight::land(std::size_t monster_index, const d2d::rules::Blow& blow, bool b
         if (blow.blocked && !blow.hit) { raise_attack_event(); block_anim(*game_data, target, now_ms); return false; }
         if (!blow.hit) { raise_attack_event(); return false; }
         target.hit_class = blow.hit_class;
+        if (blow.monster_crit && !d2d::rules::crit_mark(target.hit_class)) d2d::rules::add_one_shot(target.one_shots, d2d::rules::kDoubleDamage, now_ms);
         if (by_player && striker != merc_foe_id()) {   // the merc's own blows (its skill missiles too) leech for it alone (below)
             auto& life = actor->character.stats.values[kLife];
             auto& mana = actor->character.stats.values[kMana];
@@ -1356,6 +1413,8 @@ auto Fight::take_blows(Monster& struck, const Foe& foe, std::uint32_t now_ms) ->
         // above is a total over its length, so the two paths intentionally
         // have different conversions to life per millisecond.
         apply_monster_foe_poison(struck, foe.poison, foe.poison_ticks, now_ms);
+        put_goo(struck, foe.goo_frames, now_ms);
+        if (foe.flashed >= 0) d2d::rules::add_one_shot(struck.one_shots, foe.flashed, now_ms);
         for (const auto& blow : foe.blows) {
             const int taken = soak(struck, blow.physical << 8, blow.damage << 8);
             if (hurt(*game_data, struck, taken >> 8, now_ms, taken & 255, blow.hit_class, blow.marked)) return true;
@@ -1451,7 +1510,7 @@ auto Fight::strike(std::uint32_t now_ms) -> void {
             }
             return;
         }
-        if (const auto* skill = game_data->skills.get(actor->swing_skill); skill && (skill->srvdofunc == ServerDoFunction::kThrow || skill->srvdofunc == ServerDoFunction::kDoubleThrow)) {   // the throws (TH)
+        if (const auto* skill = game_data->skills.get(actor->swing_skill); skill && (skill->srvdofunc == ServerDoFunction::kThrow || skill->srvdofunc == ServerDoFunction::kLeftHandThrow || skill->srvdofunc == ServerDoFunction::kDoubleThrow)) {   // the throws (TH)
             if (!actor->pstruck && now_ms >= actor->player.mode_ms + action_at()) { actor->pstruck = true; do_sounds(now_ms); spot(*skill, now_ms); start_delay(now_ms); }
             return;
         }
@@ -1530,11 +1589,28 @@ auto Fight::strike(std::uint32_t now_ms) -> void {
 // blow_hand, move_event). Each hand's fighter has the other
 // weapon's stats off (FUN_00623c80). One weapon or none: the player's.
 auto Fight::blow_fighter(const d2d::rules::Skill* skill) const -> d2d::rules::Fighter {
-        if (!actor->two_hands) return actor->player_combat;
-        if (actor->blow_hand >= 0) return actor->hand_combat[std::size_t(actor->blow_hand)];
+        return actor->two_hands ? actor->hand_combat[std::size_t(blow_hand_of(skill))] : actor->player_combat;
+    }
+
+auto Fight::blow_hand_of(const d2d::rules::Skill* skill) const -> int {
+        if (actor->blow_hand >= 0) return actor->blow_hand;
         const int weapsel = skill ? skill->weapsel : 0;
-        const bool left = weapsel == 1 || (weapsel == 3 && actor->seq_struck % 2 == 0 && !actor->seq.empty());
-        return actor->hand_combat[left ? 1 : 0];
+        return weapsel == 1 || (weapsel == 3 && actor->seq_struck % 2 == 0 && !actor->seq.empty()) ? 1 : 0;
+    }
+
+// A kick's fighter (FUN_00535d10 with EDX 1, tools/emu/kick_lists.py). Its own damage is made with every weapon off
+// (FUN_00646280: pf_kick), then the wielded weapon's stats are back on for the rest of the blow (its elements, leech,
+// crushing blow, events) if the kicker is a Barbarian or an Assassin; any other class kicks with both off.
+d2d::rules::Fighter kicks_with(d2d::rules::Fighter wielded, const d2d::rules::Fighter& bare) {
+        wielded.kick_lo = bare.kick_lo; wielded.kick_hi = bare.kick_hi; wielded.kick_pct = bare.kick_pct;
+        wielded.ar_base = bare.ar_base; wielded.ar_pct = bare.ar_pct; wielded.attack_rating = bare.attack_rating;
+        return wielded;
+    }
+
+auto Fight::kick_fighter() const -> d2d::rules::Fighter {
+        const int cls = actor->character.character_class;
+        if (cls != d2d::d2s::kBarbarian && cls != d2d::d2s::kAssassin) return actor->pf_kick;
+        return kicks_with(actor->two_hands ? actor->hand_combat[0] : actor->player_combat, actor->pf_kick);
     }
 
 // One hand's throw (Double Throw's do, FUN_005d88b0): that slot's throwing weapon flies.
@@ -1560,7 +1636,8 @@ auto Fight::throw_hand(const d2d::rules::Skill& skill, int lvl, int slot, std::u
 // Dragon Talon's do (FUN_005d5a30), on the action frame: the kick its start built, if this is the first swing, then,
 // with kicks left, the next one built and landed at once; with more still, the swing starts over now (FUN_0056e210,
 // 100: from frame 0). So the first two land together, and calc1 kicks take calc1 - 1 swings.
-// ponytail: game.exe kicks on at a dead one till they run out; d2d stops there.
+// 0x4f2160: the client's: a kick fewer, the swing from frame 0 while any are left.
+// At one already dead the swings run out in the air (FUN_00553540 still finds the unit, FUN_0057ec10 lands nothing).
 auto Fight::talon_kicks(std::uint32_t now_ms) -> void {
         const auto aimed = [this] {
             if (actor->attack_mon >= 0) return std::size_t(actor->attack_mon) < monsters.size();
@@ -1571,11 +1648,12 @@ auto Fight::talon_kicks(std::uint32_t now_ms) -> void {
                                                                       : d2d::rules::UnitKey{ 0, actor->attack_player };
             if (actor->hit_records.find(player_key(), struck)) hit(now_ms);
         }
-        if (!aimed() || dead()) actor->kicks_left = 0;
+        if (dead()) actor->kicks_left = 0;
         if (actor->kicks_left <= 0) return;
         --actor->kicks_left;
-        hit(now_ms);
-        if (!aimed() || dead()) actor->kicks_left = 0;
+        if (aimed()) hit(now_ms);
+        else if (actor->kicks_left == 0) static_cast<void>(talon_knocks(actor->talon_column));   // the last one's roll comes all the same
+        if (dead()) actor->kicks_left = 0;
         if (actor->kicks_left > 0) restart_swing(100, now_ms);
     }
 
@@ -1640,13 +1718,13 @@ auto Fight::hit(std::uint32_t now_ms, float reach ) -> void {
         auto& target_monster = monsters[std::size_t(actor->attack_mon)];
         const auto* skill = game_data->skills.get(actor->swing_skill);
         std::optional<Hero::BuiltBlow> built;
-        if (skill && actor->swing_skill != 0 && skill->srvdofunc == ServerDoFunction::kResolveHit) {
+        if (skill && actor->swing_skill != 0 && (skill->srvdofunc == ServerDoFunction::kResolveHit || skill->srvdofunc == ServerDoFunction::kStackingStrike)) {
             const d2d::rules::UnitKey struck{ 1, target_monster.id };
             const auto* record = actor->hit_records.find(player_key(), struck);
             if (!record) return;
             built = *record;
             actor->hit_records.drop(player_key(), struck);
-            if (const int overlay = game_data->overlay_row(skill->srvoverlay); built->blow.hit && overlay > 0) d2d::rules::add_one_shot(target_monster.one_shots, overlay, now_ms);
+            if (const int overlay = game_data->overlay_row(skill->srvoverlay); skill->srvdofunc == ServerDoFunction::kResolveHit && built->blow.hit && overlay > 0) d2d::rules::add_one_shot(target_monster.one_shots, overlay, now_ms);
         } else if (skill && actor->swing_skill != 0 && skill->srvdofunc == ServerDoFunction::kConversion) {
             // Conversion (do 79, FUN_005d0350): looks up the pre-built hit record (FUN_0057d690,
             // 0x5d03b4) without testing record->flags & 1 (hit bit). When a record exists,
@@ -1735,11 +1813,22 @@ auto Fight::hit(std::uint32_t now_ms, float reach ) -> void {
         const bool charging = skill && skill->srvstfunc == ServerStartFunction::kChargeUp, finishing = finisher(skill);
         std::erase_if(actor->charges, [&](const Charge& charge) { return now_ms >= charge.until; });
         const auto target = std::size_t(actor->attack_mon);
+        if (skill && actor->swing_skill != 0 && skill->srvdofunc == ServerDoFunction::kRabies) {
+            const int lvl = skill_level ? skill_level(skill->id) : 1;
+            const auto [bite, disease] = rabies_blows(*skill, target_of(target), monsters[target].seed);
+            if (land(target, bite, true, now_ms, player_foe_id(), true)) player_thorns(target, bite);
+            if (bite.hit) wear_weapon(now_ms);
+            rabies_infect(int(target), d2d::rules::elem_length(game_data->skills, *skill, calc_env(), lvl), *skill, lvl, now_ms);
+            if (monsters[target].alive()) static_cast<void>(land(target, disease, true, now_ms, player_foe_id()));   // sure to land
+            if (!monsters[target].alive()) actor->attack_mon = -1;
+            return;
+        }
         auto made = built ? *built : build_blow(target);
         auto& blow = made.blow;
         const auto target_view = target_of(target);
         const auto frozen = freeze_on(target, target_view, blow, made.freeze_len);
         // Attack lets its charges go before its blow lands (FUN_0056f070: FUN_005d5220, then FUN_0057d4f0).
+        // 0x56f115: its part on a unit.
         const bool released = finishing && blow.hit && actor->swing_skill == 0;
         if (released) release(target, now_ms);
         // Event 7 (land's attack_event) on the striker, hit or not, with the swing's record (hit flag 0x20): its skill
@@ -1752,10 +1841,6 @@ auto Fight::hit(std::uint32_t now_ms, float reach ) -> void {
         if (blow.hit && skill && (skill->srvdofunc == ServerDoFunction::kFrenzy || skill->srvdofunc == ServerDoFunction::kStackingStrike)) frenzy(*skill, now_ms);   // Feral Rage / Maul stack as Frenzy
         if (blow.hit) wear_weapon(now_ms);
         if (blow.hit && skill && (skill->srvdofunc == ServerDoFunction::kChargedStrike || skill->srvdofunc == ServerDoFunction::kLightningStrike)) strike_bolts(*skill, target, now_ms);
-        if (blow.hit && skill && skill->srvdofunc == ServerDoFunction::kRabies) {   // FUN_005c8ad0: the disease (rabies_infect)
-            const int lvl = skill_level ? skill_level(skill->id) : 1;
-            rabies_infect(int(target), d2d::rules::elem_length(game_data->skills, *skill, calc_env(), lvl), *skill, lvl, now_ms);
-        }
         if (!monsters[target].alive()) actor->attack_mon = -1;
     }
 
@@ -1777,7 +1862,7 @@ auto Fight::hit_player(std::uint32_t now_ms, float reach) -> void {
                                           : std::hypot(struck->player.x - actor->player.x, struck->player.y - actor->player.y) <= reach;
         const auto* skill = actor->swing_skill != 0 ? game_data->skills.get(actor->swing_skill) : nullptr;
         std::optional<Hero::BuiltBlow> built;
-        if (skill && (skill->srvdofunc == ServerDoFunction::kResolveHit || skill->srvdofunc == ServerDoFunction::kConversion
+        if (skill && (skill->srvdofunc == ServerDoFunction::kResolveHit || skill->srvdofunc == ServerDoFunction::kConversion || skill->srvdofunc == ServerDoFunction::kStackingStrike
                       || skill->srvdofunc == ServerDoFunction::kSacrifice)) {
             const d2d::rules::UnitKey key{ 0, struck->id };
             const auto* record = actor->hit_records.find(player_key(), key);
@@ -1815,6 +1900,12 @@ auto Fight::hit_player(std::uint32_t now_ms, float reach) -> void {
         if (!in_reach) return;
         const bool charging = skill && skill->srvstfunc == ServerStartFunction::kChargeUp, finishing = finisher(skill);
         std::erase_if(actor->charges, [&](const Charge& charge) { return now_ms >= charge.until; });
+        if (skill && skill->srvdofunc == ServerDoFunction::kRabies) {
+            const auto [bite, disease] = rabies_blows(*skill, player_struck(*struck), struck->seed);
+            if (land_on_player(*struck, bite)) wear_weapon(now_ms);
+            static_cast<void>(land_on_player(*struck, disease));   // sure to land
+            return;
+        }
         const auto made = built ? *built : build_blow(player_struck(*struck), struck->seed, d2d::rules::knockback_calc(true, false, false));
         const auto& blow = made.blow;
         const bool released = finishing && blow.hit && actor->swing_skill == 0;      // before the blow, as at a monster
@@ -1883,6 +1974,7 @@ auto Fight::pet_hits_player(Pet& pet, Hero& struck, const d2d::rules::Blow& blow
         auto& record = struck.pet_hits.emplace_back();
         record.fighter = struck.player_combat;
         record.take(taken, pet.monster.id);
+        if (blow.hit) record.struck_by(blow.hit_class, blow.monster_crit);
         if (blow.hit && blow.knockback) record.knocked_from = std::pair{ float(pet.monster.unit.x), float(pet.monster.unit.y) };   // FUN_0057cee0's flag 8
         if (!blow.hit || !melee) return blow.hit;
         if (const int slow = d2d::rules::item_slow(pet.slow, 0, false, false, false, false); slow > 0) {
@@ -1934,20 +2026,26 @@ auto Fight::build_blow(std::size_t monster_index) -> Hero::BuiltBlow {
         return build_blow(target_of(monster_index), monsters[monster_index].seed, column);
     }
 
+auto Fight::talon_knocks(int column) -> bool {
+        const auto* skill = game_data->skills.get(actor->swing_skill);
+        if (!skill) return false;
+        const int lvl = skill_level ? skill_level(skill->id) : 1;
+        return d2d::rules::knockback_roll(column == 0 ? 100 : calc(*skill, skill->calc[std::size_t(column)], lvl), actor->seed);
+    }
+
 auto Fight::build_blow(const d2d::rules::Target& target, d2d::rules::Rng& struck_seed, int knock_column) -> Hero::BuiltBlow {
         auto current_swing = swing();
         const auto* skill = game_data->skills.get(actor->swing_skill);
         // Talon's last kick (FUN_005d5a30, param1 down to 0) rolls its knockback before the kick's own draws (FUN_005d5880).
         if (skill && skill->srvdofunc == ServerDoFunction::kDragonTalon && actor->kicks_left == 0) {
-            const int lvl = skill_level ? skill_level(skill->id) : 1;
-            const int chance = knock_column == 0 ? 100 : calc(*skill, skill->calc[std::size_t(knock_column)], lvl);
-            current_swing.knockback = d2d::rules::knockback_roll(chance, actor->seed);
+            current_swing.knockback = talon_knocks(knock_column);
         }
-        auto fighter = current_swing.kick ? actor->pf_kick : blow_fighter(skill);
+        actor->talon_column = knock_column;
+        auto fighter = current_swing.kick ? kick_fighter() : blow_fighter(skill);
         if (finisher(skill)) add_charges(fighter, current_swing);
         if (skill && skill->srvstfunc != ServerStartFunction::kVengeance && std::ranges::contains(std::array{ ServerDoFunction::kResolveHit, ServerDoFunction::kRepeatedHit, ServerDoFunction::kSacrifice, ServerDoFunction::kJab, ServerDoFunction::kDragonClaw,
                 ServerDoFunction::kFrenzy, ServerDoFunction::kDoubleSwing, ServerDoFunction::kWhirlwind, ServerDoFunction::kCharge, ServerDoFunction::kLeapAttack,
-                ServerDoFunction::kPoisonDagger, ServerDoFunction::kChargedStrike, ServerDoFunction::kLightningStrike, ServerDoFunction::kRabies }, skill->srvdofunc)) skill_element(fighter, *skill);
+                ServerDoFunction::kPoisonDagger, ServerDoFunction::kChargedStrike, ServerDoFunction::kLightningStrike }, skill->srvdofunc)) skill_element(fighter, *skill);
         // Hunger (do 122, FUN_005c7f10): calc1 damage %, calc2 / calc3 life /
         // mana stolen.
         if (skill && skill->srvdofunc == ServerDoFunction::kHunger) {
@@ -2012,6 +2110,7 @@ auto Fight::strike_bolts(const d2d::rules::Skill& skill, const UnitState& centre
         }
         // The bolt's unit is a ring pick from the struck one's id (rules::ring_pick, 0x5dbeb8: flags 3 | 0xa783): the
         // lowest id above it, else the lowest of all, the struck one itself with no other about.
+        // 0x4f4d90: the client's Lightning Strike.
         const int reach = calc(skill, skill.calc[0], lvl), at_x = x.subtile(), at_y = y.subtile();
         std::vector<int> ids;
         std::vector<const UnitState*> units;
@@ -2088,7 +2187,7 @@ auto Fight::spot_skill(const d2d::rules::Skill& skill) -> bool {
             ServerDoFunction::kPoisonExplosion, ServerDoFunction::kTeleport, ServerDoFunction::kCurse, ServerDoFunction::kStateAroundCaster,
             ServerDoFunction::kConfuse, ServerDoFunction::kAttract, ServerDoFunction::kTaunt, ServerDoFunction::kFindPotion,
             ServerDoFunction::kFindItem, ServerDoFunction::kLeap, ServerDoFunction::kTelekinesis, ServerDoFunction::kDragonFlight,
-            ServerDoFunction::kDoubleThrow, ServerDoFunction::kThrow }, skill.srvdofunc);
+            ServerDoFunction::kDoubleThrow, ServerDoFunction::kThrow, ServerDoFunction::kLeftHandThrow }, skill.srvdofunc);
     }
 
 auto Fight::player_caster(int skill) const -> Caster {
@@ -2129,6 +2228,7 @@ auto Fight::spot(const d2d::rules::Skill& skill, std::uint32_t now_ms, const Cas
                 if (monsters[j].targetable() && d2d::rules::area_reach(monsters[j].unit.x.subtile() - centre_x, monsters[j].unit.y.subtile() - centre_y, radius)) each(j);
         };
         switch (skill.srvdofunc) {
+            // 0x4f2010, 0x4f2060: the client's start and do.
             case ServerDoFunction::kPsychicHammer:
                 // FUN_005d3140 asks FUN_005d30f0 first (0x5d318a): the unit cast at found (FUN_00553540), neither its
                 // room nor the caster's in town (FUN_0061ab00), and a player or monster (type < 2). d2d's caster is
@@ -2248,7 +2348,7 @@ auto Fight::spot(const d2d::rules::Skill& skill, std::uint32_t now_ms, const Cas
                 const auto dragon_kick = [&] {
                     auto flight_swing = skill_swing(skill, lvl, env, true);
                     flight_swing.ar_pct += progressive_tohit();
-                    const auto kick = d2d::rules::player_blow(actor->pf_kick, target_of(std::size_t(tgt)), int(actor->character.stats.get(d2d::d2s::kLevel)), actor->seed, flight_swing,
+                    const auto kick = d2d::rules::player_blow(kick_fighter(), target_of(std::size_t(tgt)), int(actor->character.stats.get(d2d::d2s::kLevel)), actor->seed, flight_swing,
                                                               nullptr, &monsters[std::size_t(tgt)].seed);
                     if (land(std::size_t(tgt), kick, true, now_ms, striker_of(caster))) player_thorns(std::size_t(tgt), kick);   // a melee blow like any kick
                     release(std::size_t(tgt), now_ms);
@@ -2439,7 +2539,8 @@ auto Fight::spot(const d2d::rules::Skill& skill, std::uint32_t now_ms, const Cas
             // player's fighter carries it while throwing (player_fighter), as it
             // does the weapon's throw damage (minmisdam / maxmisdam).
             case ServerDoFunction::kThrow:
-                if (const int index = d2d::rules::throw_hand(game_data->rules, actor->character.items); index >= 0 && actor->character.items[std::size_t(index)].quantity > 0)
+            case ServerDoFunction::kLeftHandThrow:                   // FUN_0056f550
+                if (const int index = d2d::rules::throw_hand(game_data->rules, actor->character.items, nullptr, skill.srvdofunc == ServerDoFunction::kLeftHandThrow); index >= 0 && actor->character.items[std::size_t(index)].quantity > 0)
                     if (const auto found_thrown = game_data->thrown.find(actor->character.items[std::size_t(index)].code); found_thrown != game_data->thrown.end())
                         if (const auto found = game_data->missiles.find(found_thrown->second); found != game_data->missiles.end()) {
                             auto& thrown = launch(found->second, skill, lvl, actor->player.x, actor->player.y, actor->cast_x - actor->player.x, actor->cast_y - actor->player.y, found->second.range + found->second.lev_range * lvl, now_ms);
@@ -2501,7 +2602,7 @@ auto Fight::player_modes(bool held, std::uint32_t now_ms, float elapsed) -> bool
                 if (!actor->leap) actor->landing_held = false;
                 actor->charge_next_do = 0;
                 actor->direct_swing = false;
-                actor->seq_loop = false;
+                actor->seq_loop = 0;
                 actor->pmode = -1; actor->player.mode_ms = now_ms;
                 actor->item_charge = {};                            // the swing's over: skill_level is the character's again
                 if (!held) actor->attack_mon = actor->attack_player = -1;
@@ -2626,7 +2727,7 @@ auto Fight::skill_step(std::uint32_t now_ms, float elapsed) -> void {
                              : charged_player  ? melee_reach_to(*charged_player, false, false)
                                                : distance <= kMeleeReach;
         if (distance < 0.05f || (!whirl && !point_charge && !actor->smove.fly && arrived)) {
-            if (whirl) actor->pmode_until = now_ms;
+            if (whirl) { actor->pmode_until = now_ms; actor->landing_held = false; }
             else if (point_charge || (charge && !charge_at_monster && !charged_player)) charge_do(now_ms, true);   // its path's end (flag 2), a lost target's too
             return;
         }
@@ -2645,7 +2746,7 @@ auto Fight::skill_step(std::uint32_t now_ms, float elapsed) -> void {
             return around.at(next_x, next_y, &actor->player);
         };
         if (!actor->smove.fly && (whirl ? level->unit_blocked(next_x, next_y, walk_shape) : level->unit_blocked(next_x, next_y) || units_in_way())) {
-            if (whirl) actor->pmode_until = now_ms;
+            if (whirl) { actor->pmode_until = now_ms; actor->landing_held = false; }
             else if (charge) charge_do(now_ms, true);                   // its path ends short (flag 2)
             return;
         }
@@ -2783,9 +2884,20 @@ auto Fight::move_event(const d2d::rules::Skill& skill, std::uint32_t now_ms) -> 
         } else if (actor->seq_struck == 2) {
             if (actor->smove.active) { actor->player.x = actor->smove.target_x; actor->player.y = actor->smove.target_y; }
             actor->smove = {};
+            // 0x4c8890: the client takes the landing's mark off.
             actor->landing_held = false;
         } else if (actor->seq_struck >= 3) {
-            hit(now_ms, kMeleeReach + 0.5f);   // Charge and Leap Attack: their own landing is not traced (FUN_0057ec10 applies to them too)
+            // FUN_005da490 (the client's FUN_004c8ed0): the unit aimed at, there or not (out of reach FUN_0057ec10 misses);
+            // at a spot, the lowest id FUN_0056bd10 finds in melee reach (flags 0x20003, the weapon's range + 4); none, no
+            // strike (FUN_005da660).
+            if (actor->attack_mon < 0 && !hero_of(actor->attack_player)) {
+                actor->attack_mon = pick_after(in_reach(), -1);
+                actor->attack_player = -1;
+                if (actor->attack_mon < 0)
+                    for (const Hero* other : heroes)
+                        if (may_strike(*other) && melee_reach_to(*other, false) && (actor->attack_player < 0 || other->id < actor->attack_player)) actor->attack_player = other->id;
+            }
+            hit(now_ms, -1.f);
         }
     }
 

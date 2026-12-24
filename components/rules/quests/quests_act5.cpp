@@ -581,6 +581,7 @@ auto RiteQuest::portal_closed() -> void {
 }
 
 // The stairs (OperateFn 66, FUN_0058d400): whether they let the player on.
+// 0x58d090: open and not won.
 auto RiteQuest::stairs_pass(const QuestBits& quest_bits) const -> bool {
     if (!quest::bit(quest_bits, kQuest, 0) && !quest::bit(quest_bits, kQuest, 1)) return false;
     return !((open && !done) || (fighting && !done));

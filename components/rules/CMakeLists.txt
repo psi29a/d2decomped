@@ -61,6 +61,7 @@ add_library(rules STATIC
     ui/automap_miniature.cpp
     ui/chat_commands.cpp
     ui/class_anim.cpp
+    ui/edit_box.cpp
     ui/hire_list.cpp
     ui/hud_glide.cpp
     ui/merc_sheet.cpp

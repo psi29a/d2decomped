@@ -21,9 +21,11 @@
 #include <drlg.hpp>
 #include <durability_alert.hpp>
 #include <font.hpp>
+#include <help_button.hpp>
 #include <hud_glide.hpp>
 #include <hud_globe.hpp>
 #include <item_text.hpp>
+#include <label.hpp>
 #include <language.hpp>
 #include <level_ids.hpp>
 #include <number_text.hpp>
@@ -50,6 +52,7 @@
 #include <span>
 #include <string>
 #include <string_view>
+#include <tuple>
 #include <utility>
 #include <vector>
 
@@ -107,10 +110,18 @@ void draw_kept_hover(std::vector<std::uint8_t>& framebuffer, const Scene& scene,
     draw_hover_text(framebuffer, scene, kept.lines, kept.left, kept.right, kept.top, kept.bottom);
 }
 
+// FUN_004839d0, FUN_00483a70: the palette's nearest to a dark red, green or yellow, a quarter of it over what's there.
+void draw_held_mark(std::vector<std::uint8_t>& framebuffer, const Scene& scene, const HeldMark& mark, int panel) {
+    if (mark.kind < 0 || mark.panel != panel) return;
+    const auto& pal = scene.act_pal.entries().empty() ? scene.pal : scene.act_pal;
+    const auto colour = pal[pal.nearest(mark.kind == d2d::rules::HeldPlace::kFits ? 0 : 0x80, mark.kind == d2d::rules::HeldPlace::kBarred ? 0 : 0x80, 0)];
+    tint_box(framebuffer, mark.rect, { int(colour.r), int(colour.g), int(colour.b) });
+}
+
 void draw_inventory(std::vector<std::uint8_t>& framebuffer, const Scene& scene, const Scene::InvLayout& layout,
                     const std::vector<d2d::d2s::Item>& items, int mouse_x , int mouse_y , const d2d::rules::Wearer* wearer ,
                     const std::function<std::string(const d2d::d2s::Item&)>* price, bool weapon_set_two, const d2d::d2s::Header* header,
-                    bool player_state_36, KeptHover* tip, const std::vector<d2d::rules::UseMark>* use_marks, bool repairing) {
+                    bool player_state_36, KeptHover* tip, const std::vector<d2d::rules::UseMark>* use_marks, bool repairing, bool storage_open) {
     const auto& pal = scene.act_pal.entries().empty() ? scene.pal : scene.act_pal;
     // invchar6.dc6 holds two 2x2 panels (256+64 wide, 256+176 tall);
     // frames 4..7 are the inventory, 0..3 the character-stats page.
@@ -222,7 +233,7 @@ void draw_inventory(std::vector<std::uint8_t>& framebuffer, const Scene& scene, 
     }
     if (hover) {
         // An NPC's store open (its sell price set), and the game's difficulty: where the hover is read.
-        const d2d::game::HoverPlace place{ header ? header->active_difficulty() : 0, price && *price, false };
+        const d2d::game::HoverPlace place{ header ? header->active_difficulty() : 0, price && *price, false, storage_open };
         auto lines = item_lines(scene, *hover, wearer ? wearer->lvl : 1, wearer, &items, place);
         if (price && *price) add_price_line(lines, (*price)(*hover));
         hover_text_or_keep(tip, framebuffer, scene, std::move(lines), hover_box[0], hover_box[0] + hover_box[2],
@@ -386,7 +397,8 @@ void draw_char_panel(std::vector<std::uint8_t>& framebuffer, const Scene& scene,
     }
     std::string cls = class_idx >= 0 && class_idx < 7 ? kClassKey[class_idx] : "";
     if (auto found = lookup_string(scene, cls)) cls = u16_to_utf8(*found);
-    const auto& fname = name.size() + 1 <= 11 ? f16 : name.size() + 1 < 14 ? font8 : font6;
+    const auto name_size = d2d::tbl::name_font(name);
+    const auto& fname = name_size == d2d::tbl::NameFont::font16 ? f16 : name_size == d2d::tbl::NameFont::font8 ? font8 : font6;
     text(fname, 13, 13 + 0xa1 - 0xd - 1, 25, std::string(name));
     text(f16, 0xc1, 0x137 - 1, 25, cls);
     // Unspent stat points (FUN_004a7d00): the skillpoints box at (3, 364)
@@ -438,6 +450,7 @@ void draw_hud(std::vector<std::uint8_t>& framebuffer, const Scene& scene, const 
     // preview goes first (FUN_00496f80 / FUN_00497110): its state's regen
     // x 80 / 100 rows, at most 80, in frame 0 / 1 (not poison's 2) at 25 %
     // over what's there (draw mode 0), the rows above the fill's.
+    // 0x4f64e0: the renderer's slot of it.
     auto blit_rows = [&](int frame, int x, int from_row, int to_row, bool quarter) {   // 0x5121a0
         if (frame >= int(scene.globes.frames_per_direction())) return;
         const auto& frame_ref = scene.globes.frame(0, std::uint32_t(frame));
@@ -591,9 +604,11 @@ void draw_hud_hovers(std::vector<std::uint8_t>& framebuffer, const Scene& scene,
 // state (FUN_0045ae90): 1 right open, 2 left, 3 both.
 // Their UI 0x16 (party) with UI 1 / 4 cases are both sides open, which
 // left_open && right_open already hides (the party is a left panel).
-LevelButtons level_buttons(const d2d::d2s::Stats& stats, bool left_open, bool right_open, bool char_open, bool tree_open, bool store_open) {
+LevelButtons level_buttons(const d2d::d2s::Stats& stats, bool left_open, bool right_open, bool char_open, bool tree_open, bool store_open, bool panel_shown) {
     const int width = ui_width();
     LevelButtons out;
+    if (large_screen() && panel_shown)
+        return { .stats_x = width / 2 - 0xc2, .skills_x = width / 2 + 0xa3, .on_panel = true, .stats_lit = stats.get(d2d::d2s::kStatPts) != 0, .skills_lit = stats.get(d2d::d2s::kSkillPts) > 0 };
     if ((left_open && right_open) || store_open) return out;
     if (stats.get(d2d::d2s::kStatPts) != 0 && !char_open) out.stats_x = left_open ? width / 2 + 0x28 : 0x28;
     if (stats.get(d2d::d2s::kSkillPts) > 0 && !tree_open) out.skills_x = (right_open ? width - width / 2 : width) - 0x49;
@@ -608,6 +623,14 @@ void draw_level_buttons(std::vector<std::uint8_t>& framebuffer, const Scene& sce
         const auto& frame_ref = spr.frame(0, std::uint32_t(frame));
         blit_sprite(framebuffer, frame_ref, pal, x, bottom - int(frame_ref.height));
     };
+    if (buttons.on_panel) {                                      // frame 2 the empty socket's; its name on the hover box while the mouse is on it
+        for (const auto& [x, lit, down, over, label_id] : { std::tuple{ buttons.stats_x, buttons.stats_lit, buttons.stats_down, over_stats_button(buttons, mouse_x, mouse_y), 0xf92 },
+                                                            std::tuple{ buttons.skills_x, buttons.skills_lit, buttons.skills_down, over_skills_button(buttons, mouse_x, mouse_y), 0xf93 } }) {
+            at_bottom(scene.level_button, !lit ? 2 : down && over ? 1 : 0, x, height - 8);
+            if (over) draw_hover_text(framebuffer, scene, { { string_id(scene, std::uint16_t(label_id)), kTextWhite } }, x + 0xf, x + 0xf, height - 0x32, height - 0x32);
+        }
+        return;
+    }
     // The label in font16 (scene.font): FUN_004a6b30 sets no font, and in
     // game.exe's draw order (FUN_00456ee0) the current one is the belt key
     // labels' (FUN_00499040, SetFont(1) at 0x499053).
@@ -624,6 +647,14 @@ void draw_level_buttons(std::vector<std::uint8_t>& framebuffer, const Scene& sce
     };
     button(buttons.stats_x, 0xf92, buttons.stats_down && over_stats_button(buttons.stats_x, mouse_x, mouse_y));
     button(buttons.skills_x, 0xf93, buttons.skills_down && over_skills_button(buttons.skills_x, mouse_x, mouse_y));
+}
+
+void draw_help_button(std::vector<std::uint8_t>& framebuffer, const Scene& scene, const std::string& caption, bool down) {
+    const auto& pal = scene.act_pal.entries().empty() ? scene.pal : scene.act_pal;
+    const auto place = d2d::rules::help_button(ui_width(), ui_height());
+    scene.font.draw(framebuffer, std::uint32_t(ui_width()), std::uint32_t(ui_height()), pal, place.caption_middle - scene.font.measure(caption) / 2, glyph_top(scene.font, place.caption_baseline), caption);
+    if (scene.level_socket.frames_per_direction() > 0) blit_at_anchor(framebuffer, scene.level_socket.frame(0, 0), pal, place.frame_left, place.frame_bottom);
+    if (scene.level_button.frames_per_direction() > 1) blit_at_anchor(framebuffer, scene.level_button.frame(0, down ? 1 : 0), pal, place.face_left, place.face_bottom);
 }
 
 // FUN_00497cf0: FUN_004f6480(cel, x, bottom, -1, 1, 0), in the act's palette:
@@ -754,7 +785,7 @@ void draw_trade(std::vector<std::uint8_t>& framebuffer, const Scene& scene, int 
         return;
     }
     // The trade panel is open (0x7bcbf0 0xb): no "Right Click to Open" under the Horadric Cube.
-    const d2d::game::HoverPlace trading{ difficulty, true, false };
+    const d2d::game::HoverPlace trading{ difficulty, true, false, true };
     draw_storage(framebuffer, scene, theirs, scene.trade_panel, scene.layouts().trade_layout[0], 100, mouse_x, mouse_y, wearer, false, nullptr, trading);
     draw_storage(framebuffer, scene, ours, d2d::dc6::Sprite{}, scene.layouts().trade_layout[1], 101, mouse_x, mouse_y, wearer, false, nullptr, trading);
     // The buttons (the trade draw after the panel, 0x48fb20): buysellbtn

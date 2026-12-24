@@ -215,6 +215,7 @@ void GameMenu::changed(Audio& audio, int row) {
     // 0x47ce70: FUN_0047cd00(position, 0, 100) -> "Positional Bias" (FUN_00514d30).
     else if (name == "3DBias")
         audio.positional_bias = d2d::palette::slider_value(kMenus[menu].rows[std::size_t(row)].count, 0, 100, value[std::size_t(menu)][std::size_t(row)]);
+    else if (name == "NPCSpeech") g_npc_speech = value[std::size_t(menu)][std::size_t(row)];      // FUN_0047cef0
     // FUN_0047d0a0: the registry's Resolution, then the screen at once (FUN_0044ba20, index 0 or 2).
     else if (name == "Resolution") {
         g_resolution_setting = value[std::size_t(menu)][std::size_t(row)];
@@ -224,10 +225,12 @@ void GameMenu::changed(Audio& audio, int row) {
     else if (name == "Gamma" || name == "Contrast") {
         const int steps = kMenus[menu].rows[std::size_t(row)].count;
         const int position = value[std::size_t(menu)][std::size_t(row)];
+        // 0x4f5230: the gamma set.
         if (name == "Gamma")                     // FUN_0047d230 -> FUN_004776c0 (0x47d29c): the renderer's gamma
             d2d::palette::Palette::set_ramp(d2d::palette::slider_value(steps, d2d::palette::kGammaMin, d2d::palette::kGammaMax, position), d2d::palette::Palette::contrast());
         else
             // 0x47d2b0
+            // 0x4f52b0: Contrast set.
             d2d::palette::Palette::set_ramp(d2d::palette::Palette::gamma(), d2d::palette::slider_value(steps, d2d::palette::kContrastMin, d2d::palette::kContrastMax, position));
         video_changed = true;
         return;
@@ -260,6 +263,7 @@ GameMenu::Action GameMenu::activate(const Scene& scene, Audio& audio) {
         value[2][3] = three_d ? 1 : 0;
         value[2][4] = audio.sound_mixer == 2 ? 1 : 0;
         value[2][5] = d2d::palette::slider_position(kMenus[2].rows[5].count, 0, 100, audio.positional_bias);   // 0x47ce90: FUN_0047cc90(bias, 100, 0)
+        value[2][6] = g_npc_speech;
         show(2);
     }
     else if (row.name == "VideoOptions") {                // the sliders' init, as the sound rows do

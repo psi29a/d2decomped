@@ -449,6 +449,7 @@ auto ClientSession::walk(const Mouse& mouse, bool over_ui, Audio& audio, std::ui
         if (std::uint32_t(skillbar.left) != character.header.left_skill) net.send(cmd::SelectSkill{ skillbar.left, true });
         if (std::uint32_t(skillbar.right) != character.header.right_skill || (view.aura != 0) != (scene->skills.get(skillbar.right) && scene->skills.get(skillbar.right)->aura))
             net.send(cmd::SelectSkill{ skillbar.right, false });
+        focused().charged = skillbar.items();        // the save keeps which items they come from (World::save_header)
         // The skill shrine's +all skills while its boost lasts.
         skillbar.extra.clear();
         for (const auto& [id, value] : view.boost) if (id == d2d::d2s::kAllSkills) skillbar.extra.push_back({ .stat = d2d::d2s::kAllSkills, .value = value });
@@ -638,6 +639,7 @@ auto ClientSession::handle(const Event& event, Audio& audio, std::uint32_t frame
             d2d::rules::automap_pause(automap_reveal.step);
             return;
         }
+        if (const auto* shaken = std::get_if<ev::Quake>(&event)) { shake.start(shaken->quake.power, shaken->quake.rise, shaken->quake.hold, shaken->quake.fall, frame_ms); return; }
         if (const auto* quake = std::get_if<ev::QuestQuake>(&event)) { quest_quakes.push_back({ quake->kind, frame_ms }); return; }
         if (const auto* stones = std::get_if<ev::StoneOrder>(&event)) { scroll.order = stones->order; return; }   // 0x7bf098, 0x7bf254 = 0
         if (const auto* cursor = std::get_if<ev::UseCursor>(&event)) {   // S->C 0x3f: the identify cursor, as a right-click on the scroll

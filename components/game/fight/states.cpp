@@ -17,6 +17,7 @@
 #include <missiles.hpp>
 #include <monsters.hpp>
 #include <pets.hpp>
+#include <points.hpp>
 #include <rules.hpp>
 #include <skills.hpp>
 #include <sound_ids.hpp>
@@ -895,6 +896,12 @@ auto Fight::row_damage(const GameData::MissileInfo& missile_info, int lvl, const
         if (damage.etype >= 0 && lvl >= 1 && !missile_info.edmg_sym.empty()) {   // FUN_0064b100 / FUN_0064b1d0
             damage.elo = missile_elem(*game_data, missile_info, env, skill_id, lvl, false);
             damage.ehi = std::max(missile_elem(*game_data, missile_info, env, skill_id, lvl, true), damage.elo);
+        }
+        // FUN_0064b860 0x64b94f (FUN_0064aba0): stat 329..332 by the element on each end; magic has none.
+        if (missile_info.apply_mastery && env.stat && damage.etype >= 0 && damage.etype <= 3) {
+            const int mastery = env.stat(d2d::d2s::kPassiveFireMastery + damage.etype);
+            damage.elo += d2d::rules::mul_div(damage.elo, mastery, 100);
+            damage.ehi += d2d::rules::mul_div(damage.ehi, mastery, 100);
         }
         // FUN_0064b860's no-Skill branch (row +0x194 < 1): the row's own physical, FUN_0064af20 / FUN_0064aff0.
         damage.phys_lo = missile_phys(*game_data, missile_info, env, skill_id, lvl, false);

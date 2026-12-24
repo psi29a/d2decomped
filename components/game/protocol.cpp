@@ -4,6 +4,8 @@
 // the ~290 files that include world.hpp.
 #include "protocol.hpp"
 
+#include <sound_ids.hpp>
+
 #include <cstdint>
 #include <optional>
 #include <span>
@@ -64,6 +66,7 @@ std::vector<std::uint8_t> encode(const Command& command) {
         else if constexpr (std::is_same_v<T, cmd::CloseTrade>) out.u8(opcode::kCloseTrade);
         else if constexpr (std::is_same_v<T, cmd::Run>) out.u8(message.running ? opcode::kRunOn : opcode::kRunOff);
         else if constexpr (std::is_same_v<T, cmd::Chat>) out.u8(opcode::kChat).i32(message.npc);
+        else if constexpr (std::is_same_v<T, cmd::Phrase>) out.u8(opcode::kPhrase).u16(std::uint16_t(d2d::rules::sound_ids::kFirstPhrase + message.which));
         else if constexpr (std::is_same_v<T, cmd::Say>) out.u8(opcode::kSay).str(message.text);
         else if constexpr (std::is_same_v<T, cmd::PartyScreen>) {
             if (message.action <= 4) out.u8(opcode::kRelation).u8(message.action).u8(std::uint8_t(message.bits)).i32(message.player);
@@ -145,6 +148,7 @@ std::optional<Command> decode(std::span<const std::uint8_t> bytes) {
         case opcode::kCloseTrade: command = cmd::CloseTrade{}; break;
         case opcode::kRunOn: case opcode::kRunOff: command = cmd::Run{ bytes[0] == 0x53 }; break;
         case opcode::kChat: command = cmd::Chat{ i32() }; break;
+        case opcode::kPhrase: { const int which = input.get<std::uint16_t>() - d2d::rules::sound_ids::kFirstPhrase; if (which < 0 || which > 7) return std::nullopt; command = cmd::Phrase{ which }; break; }
         case opcode::kSay: command = cmd::Say{ input.str() }; break;
         case opcode::kRelation: { const int action = byte(); const auto bits = std::uint32_t(byte()); command = cmd::PartyScreen{ action, i32(), bits }; break; }
         case opcode::kPartyButton: { const int action = byte(); command = cmd::PartyScreen{ action, i32(), 0 }; break; }

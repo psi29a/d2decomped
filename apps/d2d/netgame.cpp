@@ -347,7 +347,7 @@ auto NetGame::handle(const d2d::net::Bytes& packet) -> void {
             player.name = std::string(read_name(packet, 8, 16));
             player.level = read_u16(packet, 0x18);
             player.party = read_u16(packet, 0x1a);
-            auto& record = roster.join(id);                                       // a new record zeroed at the head; a known one where it is; 0x4793c0
+            auto& record = roster.join(id, player.name);                          // a new record zeroed at the head; a known one where it is; 0x4793c0
             record.cls = player.cls;
             record.name = player.name;
             record.level = player.level;
@@ -425,6 +425,7 @@ auto NetGame::handle(const d2d::net::Bytes& packet) -> void {
             unit.cls = read_u16(packet, 6);
             place(unit, read_u16(packet, 8), read_u16(packet, 0xa));
             if (size >= 13) unit.object_mode = packet[0xc];
+            if (size >= 14) unit.object_data = packet[0xd];
         }
         break;
     case 0x09:   // assign warp: +1 type (5), +2 id, +6 LvlWarp row, +7 x, +9 y
@@ -696,10 +697,12 @@ auto NetGame::handle(const d2d::net::Bytes& packet) -> void {
         if (size >= 11 && packet[1] == 0 && read_u32(packet, 2) == self_id && packet[6] == 8) died = true;
         break;
     case 0x8c:   // player relation: +1 the player, +5 toward whom, +9 u16 flags (1 loot, 2 not heard, 4 squelched, 8 hostile)
+        // 0x4dc4c0: the flags replaced.
         if (size >= 11 && read_u32(packet, 1) == self_id) {
             unit_at(0, read_u32(packet, 5)).flags = read_u16(packet, 9);
             if (auto* record = roster.find(read_u32(packet, 5))) record->flags = read_u16(packet, 9);
-        }
+        } else if (size >= 11 && read_u32(packet, 5) == self_id)
+            if (auto* record = roster.find(read_u32(packet, 1))) record->their_flags = read_u16(packet, 9);
         break;
     case 0x8b:   // relationship: +1 the other player, +5 its state (the party button's, FUN_00479eb0)
         if (size >= 6) {
@@ -844,7 +847,7 @@ auto NetGame::handle(const d2d::net::Bytes& packet) -> void {
             const std::size_t message_at = 10 + strnlen(text + 10, size - 10) + 1;
             if (message_at <= size) overheads.push_back({ packet[3], read_u32(packet, 4), std::string(text + message_at, strnlen(text + message_at, size - message_at)), packet[2] });
         }
-        if (size >= 12 && (packet[1] == 1 || packet[1] == 2)) {
+        if (size >= 12 && (packet[1] == 1 || packet[1] == 2 || packet[1] == 6)) {
             const auto* text = reinterpret_cast<const char*>(packet.data());
             const std::string name(text + 10, strnlen(text + 10, size - 10));
             const std::size_t message_at = 10 + name.size() + 1;

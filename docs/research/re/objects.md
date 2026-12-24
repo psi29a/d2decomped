@@ -323,7 +323,7 @@ takes that skill's damage at L instead:
 |---|---|---|
 | 1 | chainlightning (its Skill is Chain Lightning) | lightning 1-40 / 1-73 / 1-117 |
 | 2, 6 | trapfirebolt, one at the target | fire 4-16 / 43-58 / 95-114; explodes (fireexplode) |
-| 3 | PrimePoisonNova (do 99, `FUN_005ccd10`): 8 primepoisoncloud at the offsets at 0x6e31a8 / 0x6e31e8, speed Param1 << 6, then 8 more between them at Param2 << 6 (calc2 2) | poison 10 / 25 / 45 per frame in 256ths, over 300 / 360 / 440 frames |
+| 3 | PrimePoisonNova (do 99, `FUN_005ccd10`): 8 primepoisoncloud at the offsets at 0x6e31a8 / 0x6e31e8, speed Param1 << 6, then 8 more between them at Param2 << 6 (calc2 2), each on for calc1 (level - 1) turns of its SubLoop (9 frames, flag 8) | poison 10 / 25 / 45 per frame in 256ths, over 300 / 360 / 440 frames |
 | 4 | Trap Nova (do 22, the nova ring of trapnova) | lightning 1-20 / 34-59 / 78-111 |
 
 - MonStats' own columns mislead here. Trap-poisoncloud's MissA1
@@ -1117,3 +1117,6 @@ Nothing to port: `replaced.tsv` has a row for each.
 | Functions | What | In d2d |
 |---|---|---|
 | `FUN_004bd650` | object command 3 / 0x15 -> the shrine row's function and sound from 0x6da8c0 | calls the effect where the object is operated (World::operate): no {fnA, fnB, overlay, overlay, sound} table |
+| `FUN_00550140` | InitFn 11: the portal object's data names its act's town, mode 1's end filed; d2d's portal_mode by time | its portals are pairs in World::portal (an end's twin is end ^ 1): no unit link, no state 0x62 with stats 0x161 / 0x162 |
+| `FUN_00553720` | a portal's twin unit by +0x98, its room brought up first | its portals are pairs in World::portal (an end's twin is end ^ 1): no unit link, no state 0x62 with stats 0x161 / 0x162 |
+| `FUN_00621c30` | sets unit +0x94 / +0x98 and the state that tells the client | its portals are pairs in World::portal (an end's twin is end ^ 1): no unit link, no state 0x62 with stats 0x161 / 0x162 |

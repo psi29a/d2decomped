@@ -1242,4 +1242,9 @@ Nothing to port: `replaced.tsv` has a row for each.
 | Functions | What | In d2d |
 |---|---|---|
 | `FUN_0054c0c0` | resends the quest words (0x28), and the game's flag byte (0x89) or all of them on C->S 0x40 | its View carries each player's quest words and log every tick: no quest packets to resend |
+| `FUN_00586c40`, `FUN_0058f9b0` | a quest record's callback that clears the caller's byte and answers no | its quest classes hold their own state (components/rules/quests) |
+| `FUN_00589070` | sends one 0x5d {0x21, 0x20} as the frozen Anya goes | its View carries each player's quest words and log every tick: no quest packets to resend |
+| `FUN_00592860` | FUN_00544070 with a file and line: the record marked changed, no value set | its quest classes hold their own state (components/rules/quests) |
+| `FUN_00592880` | sends one 0x5d {4, 1, ..} once the talk ends | its View carries each player's quest words and log every tick: no quest packets to resend |
 | `FUN_005991b0`, `FUN_0059c3b0` | empty callbacks (a bare ret) in a quest record | its quest classes hold their own state (components/rules/quests) |
+| `FUN_0059d6a0` | sends the true tomb's level id (FUN_0061aeb0) as S->C 0x50 | its client is given the tomb's symbol with the quest state (rules::SevenTombsQuest, View::game_quests): no 0x50 packet |

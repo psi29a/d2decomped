@@ -313,3 +313,11 @@ newest first by the file's last write time (`retail_sort_saves`).
   - run: 2.81 cells/s
 - Monsters and NPCs use MonStats `Velocity` the same way (Akara 1,
   Kashya 3, Charsi 4, rogues 8). Tested only against town NPCs.
+
+## Plumbing d2d does its own way
+
+Nothing to port: `replaced.tsv` has a row for each.
+
+| Functions | What | In d2d |
+|---|---|---|
+| `FUN_0042fdd0` | the busy sound stopped, the old screen dropped, character select built (0043b080) | its front end is one Screen value set in main.cpp's loop (apps/d2d/main.cpp) |

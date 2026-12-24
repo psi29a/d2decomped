@@ -377,3 +377,6 @@ Nothing to port: `replaced.tsv` has a row for each.
 | `FUN_00481820` | the sound tick counter 0x7bc9bc read | counts sound ticks from the frame's time (kTickMs) |
 | `FUN_004b93f0`, `FUN_004b94e0`, `FUN_004b9b20`, `FUN_004b9b50`, `FUN_004b9ca0`, `FUN_004b9d00`, `FUN_004b9d20` | sound slot pool: alloc / free / handle look-ups of 0x59-byte records and their chain 0x7c5458 | streams and mixes through OpenAL channels (apps/d2d/audio/audio.hpp) |
 | `FUN_004b9590`, `FUN_004b9610`, `FUN_004b9be0`, `FUN_004b9c60`, `FUN_004b9d50` | walk of the playing list 0x7c5458 for one handle / row / unit | its channels hold their own state (Audio::Channel) |
+| `FUN_004cc160` | a unit's samples counted in and out of memory | loads, caches and plays its sounds through SDL itself (apps/d2d/audio) |
+| `FUN_004dca30` | the song and ambience words cleared for a new game | loads, caches and plays its sounds through SDL itself (apps/d2d/audio) |
+| `FUN_004e4160` | x x + y y | the standard library |

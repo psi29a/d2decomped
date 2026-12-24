@@ -258,6 +258,19 @@ auto World::mephisto_died(const Fight::Kill& kill, std::uint32_t now_ms) -> void
             open_act(3);
             owed += had_stone ? 0 : 1;
         });
+        // Then the party of each player with bit 0xd now (LAB_005bc7c0 -> FUN_005bc750): a member in Act 3 without bit 0
+        // gets the same and owes one more stone, held or not; then bit 14 for whoever has neither bit 0 nor 0xb (LAB_005bc810).
+        std::vector<int> credited;
+        each_in_game([&](Player& player, int) { if (player.party >= 0 && d2d::rules::quest::bit(quests(), 0x16, 0xd)) credited.push_back(player.party); });
+        each_in_game([&](Player& player, int their_act) {
+            if (their_act != 2 || !std::ranges::contains(credited, player.party) || d2d::rules::quest::bit(quests(), 0x16, 0)) return;
+            for (const int bit : { 0xd, 0, 0xb }) d2d::rules::quest::set(quests(), 0x16, bit);
+            open_act(3);
+            ++owed;
+        });
+        each_in_game([&](Player&, int) {
+            if (!d2d::rules::quest::bit(quests(), 0x16, 0) && !d2d::rules::quest::bit(quests(), 0x16, 0xb)) d2d::rules::quest::set(quests(), 0x16, 14);
+        });
         for (int stone = 0; stone < owed; ++stone) loot.put({ .code = "mss" }, kill.x, kill.y, kill.level, fight.spawning.game, now_ms);
         if (const Level* durance = game_data->level(d2d::rules::level_ids::kDuranceOfHateLevel3)) {
             const auto gate = std::ranges::find(durance->npcs, d2d::rules::object_ids::kHellgate, &Npc::object_id);
@@ -276,6 +289,7 @@ auto World::mephisto_bridge(std::uint32_t now_ms) -> void {
         if (!guardian.dead || level->id != d2d::rules::level_ids::kDuranceOfHateLevel3) return;
         for (std::size_t i = 0; i < level->npcs.size(); ++i) {
             const auto& gate = level->npcs[i];
+            // 0x5bcb90, 0x5bcbf0: the bridge's InitFn and the hellgate's.
             if (gate.object_id == d2d::rules::object_ids::kHellgate && !doors.contains({ level, int(i) })) doors[{ level, int(i) }] = Door{ 2, now_ms };   // InitFn 44: the record's 2 at a join
             const auto state = doors.find({ level, int(i) });
             if (gate.object_id == d2d::rules::object_ids::kHellgate && state != doors.end() && state->second.mode == 1
@@ -494,6 +508,7 @@ auto World::kashya_merc() -> void {
 // bit 0, bits 13 and 0 (LAB_005953d0 -> LAB_00595370).
 // Her drop is her SuperUniques TC's (negative picks: an item and a rune roll).
 auto World::countess_died(std::uint32_t now_ms) -> void {
+        // 0x595420: bits 13 and 0 to each listed player without them.
         bool quest_kill = false;
         std::vector<const Player*> took_part;
         each_player([&](Player& player) {
@@ -522,6 +537,7 @@ auto World::countess_died(std::uint32_t now_ms) -> void {
 // came up), none for one listed after.
 // The invisible owner (monster 326 at her death spot, FUN_005b2f20)
 // only owns the spawners, which d2d plays without one.
+// 0x5956c0: its timer, till they are made.
 auto World::tower_treasure_made() -> void {
         const Level* cellar = game_data->level(d2d::rules::TowerQuest::kCellar);
         if (!tower.dead || tower.treasure || tower.chests.empty() || !cellar) return;
@@ -633,6 +649,7 @@ auto World::cain_step(std::uint32_t now_ms, float /* elapsed: a step is a frame 
             unit.path.clear();
         }
         if (now_ms < cain_walk.next) return;
+        // 0x5def30: the walk asked for.
         const auto cell = [](int subtile) { return (float(subtile) + 0.5f) / 5; };
         const int at_x = int(std::floor(unit.x * 5)), at_y = int(std::floor(unit.y * 5));
         const auto walk = [&](int x, int y) {
@@ -939,6 +956,7 @@ auto World::cain_operate(int npc_index, std::uint32_t now_ms) -> void {
         // FUN_00593710 ends with FUN_0056ede0(.., 1, 0x120, x + 6, y - 3): missile
         // 288 (cairnstones) made at that spot (FUN_0059fa30 flag 1), its Range in frames.
         // Its do 17 (FUN_005af240) opens the portal with Param1 + Param5 of those left.
+        // 0x5abe50: its end makes the portal.
         // ponytail: it also drops a cairnstonessky (1 to 6 lightning, 5 frames) within Param3 subtiles every Param2
         // frames between its first and last Param1; d2d draws the client's bolts and strikes no one.
         tristram_due = { level, spot_x, spot_y, now_ms };
@@ -973,13 +991,19 @@ auto World::cain_operate(int npc_index, std::uint32_t now_ms) -> void {
 // counted at each death (FUN_00590260), resent at log 4 with 6 or more.
 auto World::den_count(std::uint32_t now_ms) -> void {
         if (level->id != d2d::rules::DenQuest::kDen || fight.mon_level != level) return;
-        const int left = int(std::ranges::count_if(fight.monsters, &Monster::alive));
+        // The evil ones alone, counted since their making (FUN_00547d90): one turned to another side is off the count and
+        // back on it as it turns again (FUN_00547dd0), its death on that side no death of the Den's (FUN_00547e50).
+        const auto counts = [&](int type, int align) {
+            return align == 0 && !(type >= 0 && std::size_t(type) < game_data->monsters.types.size() && game_data->monsters.types[std::size_t(type)].never_count);
+        };
+        const int left = int(std::ranges::count_if(fight.monsters, [&](const Monster& monster) { return monster.alive() && counts(monster.type, monster.align); }));
         // Each death in turn (FUN_00590260): its killer takes part, then the count with the ones dying after it
         // this frame still up.
-        int dying = int(fight.kills.size());
+        int dying = int(std::ranges::count_if(fight.kills, [&](const Fight::Kill& death) { return counts(death.type, death.align); }));
         for (const auto& death : fight.kills) {
             if (death.killer > 0) den.took_part(death.killer);
-            const int remaining = left + --dying;
+            if (counts(death.type, death.align)) --dying;
+            const int remaining = left + dying;
             const auto kill = den.killed(remaining, every_room_populated(fight.spawning, *level));
             if (kill == d2d::rules::DenQuest::Kill::few) d2d::log::info("Den of Evil: {}", remaining == 1 ? "one monster left" : std::format("monsters remaining: {}", remaining));
             if (kill == d2d::rules::DenQuest::Kill::cleared) {

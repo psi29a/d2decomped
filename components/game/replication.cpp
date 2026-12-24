@@ -52,7 +52,7 @@ std::vector<std::uint8_t> encode_view(const GameData& game_data, const View& vie
         wire::Out chunk;
         wire::unit(chunk, view.player);
         chunk.f32(view.path_target_x).f32(view.path_target_y);
-        chunk.u8(view.running).u8(view.dead).u8(view.poisoned).u8(view.chilled).u8(view.stamina_blue).u8(view.stamina_shrine).i32(view.life_preview).i32(view.mana_preview).i32(view.curse).u8(view.stunned).i32(view.pmode).f32(view.prate).i32(view.walk_percent).i32(view.stance_rate).i32(view.armor_pool).i32(view.armor_max).u8(view.hostile_to_us).u32(view.seq_frame_ms).u8(view.seq_loop).u8(view.uninterruptable);
+        chunk.u8(view.running).u8(view.dead).u8(view.poisoned).u8(view.chilled).u8(view.stamina_blue).u8(view.stamina_shrine).i32(view.life_preview).i32(view.mana_preview).i32(view.curse).u8(view.stunned).i32(view.pmode).f32(view.prate).i32(view.walk_percent).i32(view.stance_rate).i32(view.armor_pool).i32(view.armor_max).u8(view.hostile_to_us).u32(view.seq_frame_ms).u8(std::uint8_t(view.seq_loop)).u8(view.uninterruptable);
         wire::one_shots(chunk, view.one_shots);   // its one-shot overlays (its casts': FUN_004c6140)
         chunk.u32(view.pmode_until).u8(view.knocked).i32(view.fhr);   // its get-hit's drawn frame (session/draw.cpp, FUN_00463390)
         chunk.u16(int(view.seq.size()));
@@ -133,7 +133,7 @@ std::vector<std::uint8_t> encode_view(const GameData& game_data, const View& vie
         }
         chunk.i32(view.party).u16(int(view.roster.size()));
         for (const auto& row : view.roster)
-            chunk.u32(row.id).str(row.name).u8(row.cls).i32(row.level).i32(row.party).i32(row.area).u8(row.button).i32(row.life).u32(row.flags);
+            chunk.u32(row.id).str(row.name).u8(row.cls).i32(row.level).i32(row.party).i32(row.area).u8(row.button).i32(row.life).u32(row.flags).u32(row.their_flags);
         wire::section(out, enc.section[1], std::move(chunk.bytes));
     }
     {
@@ -146,6 +146,8 @@ std::vector<std::uint8_t> encode_view(const GameData& game_data, const View& vie
             for (const auto value : missile.motion.velocity) chunk.i32(value);
             const auto& toss = missile.motion.toss;
             chunk.i32(toss.height).i32(toss.frames).i32(toss.pull).u8(toss.ends).i32(toss.bounces).i32(toss.keep).u8(missile.motion.ahead > 0);
+            chunk.i32(missile.motion.pull).u8(missile.motion.until_over).i32(missile.motion.from);
+            for (const auto value : missile.motion.limit) chunk.i32(value);
             chunk.i32(missile.light);
         }
         wire::section(out, enc.section[2], std::move(chunk.bytes));
@@ -278,6 +280,7 @@ std::vector<std::uint8_t> encode_view(const GameData& game_data, const View& vie
         else if (const auto* stones = std::get_if<ev::StoneOrder>(&event)) { out.u8(12); for (const int stone : stones->order) out.u8(stone); }
         else if (const auto* unique = std::get_if<ev::UniqueEvent>(&event)) out.u8(13).u8(unique->event);
         else if (const auto* cursor = std::get_if<ev::UseCursor>(&event)) out.u8(14).i32(cursor->item);
+        else if (const auto* shaken = std::get_if<ev::Quake>(&event)) out.u8(15).i32(shaken->quake.power).u32(shaken->quake.rise).u32(shaken->quake.hold).u32(shaken->quake.fall);
         else {
             const auto& open_ui = std::get<ev::OpenUI>(event);
             out.u8(1).u8(int(open_ui.kind)).i32(open_ui.npc).u16(int(open_ui.quest.size()));
@@ -424,7 +427,7 @@ bool apply_view(const GameData& game_data, std::span<const std::uint8_t> bytes, 
         view.roster.clear();
         for (int count = u16(); count > 0 && input.ok; --count) {
             View::RosterRow row;
-            row.id = u32(); row.name = input.str(); row.cls = byte(); row.level = i32(); row.party = i32(); row.area = i32(); row.button = byte(); row.life = i32(); row.flags = u32();
+            row.id = u32(); row.name = input.str(); row.cls = byte(); row.level = i32(); row.party = i32(); row.area = i32(); row.button = byte(); row.life = i32(); row.flags = u32(); row.their_flags = u32();
             view.roster.push_back(std::move(row));
         }
     });
@@ -444,6 +447,8 @@ bool apply_view(const GameData& game_data, std::span<const std::uint8_t> bytes, 
             auto& toss = motion.toss;
             toss.height = i32(); toss.frames = i32(); toss.pull = i32(); toss.ends = byte() != 0; toss.bounces = i32(); toss.keep = i32();
             motion.ahead = byte() != 0 ? 1 : 0;
+            motion.pull = i32(); motion.until_over = byte() != 0; motion.from = i32();
+            for (auto& value : motion.limit) value = i32();
             const int light = i32();
             if (const auto found = game_data.missiles.find(name); found != game_data.missiles.end())
                 view.missiles.push_back({ &found->second, x, y, dir, born, sound, anim_rate, motion_z, dies, std::nullopt, motion, light, born });
@@ -592,6 +597,10 @@ bool apply_view(const GameData& game_data, std::span<const std::uint8_t> bytes, 
             view.events.push_back(ev::UniqueEvent{ byte() });
         } else if (kind_byte == 14) {
             view.events.push_back(ev::UseCursor{ i32() });
+        } else if (kind_byte == 15) {
+            d2d::rules::Quake quake{ .power = i32() };
+            quake.rise = u32(); quake.hold = u32(); quake.fall = u32();
+            view.events.push_back(ev::Quake{ quake });
         } else if (kind_byte == 11) {
             const auto kind = byte();
             if (kind > ev::Message::hostile_cooldown) return false;

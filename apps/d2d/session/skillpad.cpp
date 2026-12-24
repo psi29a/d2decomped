@@ -230,7 +230,8 @@ auto ClientSession::pick_label(const PadPick& pick) const -> std::string {
         if (pick.id < 0) return "Use portal";
         if (level && std::size_t(pick.id) < level->npcs.size()) {
             const auto& npc = level->npcs[std::size_t(pick.id)];
-            return std::string(npc.root == "objects" ? "Use " : "Talk to ") + npc.name;
+            const auto by_state = object_name(std::size_t(pick.id));
+            return std::string(npc.root == "objects" ? "Use " : "Talk to ") + (by_state.empty() ? npc.name : by_state);
         }
     }
     if (pick.kind == PadPick::kWarp) {

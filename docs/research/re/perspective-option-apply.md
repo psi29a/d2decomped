@@ -22,3 +22,11 @@ cited in `docs/research/re/names.tsv`).
 cd tools/emu
 .venv/bin/python perspective_option_apply.py --exe /path/to/game.exe --mutation-check
 ```
+
+## Plumbing d2d does its own way
+
+Nothing to port: `replaced.tsv` has a row for each.
+
+| Functions | What | In d2d |
+|---|---|---|
+| `FUN_004670a0` | the pointer's correction under perspective (without: the view's corner added), and the option's write | draws as the DirectDraw driver, which has no perspective: the row is greyed (panels/gamemenu.cpp) |

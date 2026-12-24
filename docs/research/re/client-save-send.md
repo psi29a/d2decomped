@@ -71,3 +71,11 @@ model. The nine mutants — wrong opcode, a 254 cap, an inverted first flag, the
 in place of the size word, payload copied from the buffer head, the error counter left as-is on success,
 a drop threshold of four, a reload to six, and a send length without the header — each of them caught on seed 1 at 300 cases. Measured 2026-12-15 on game.exe sha256 631066c1…adaaf with `cd tools/emu && .venv/bin/python client_save_send.py --exe <game.exe> --mutation-check`;
 gaps status: oracle.
+
+## Plumbing d2d does its own way
+
+Nothing to port: `replaced.tsv` has a row for each.
+
+| Functions | What | In d2d |
+|---|---|---|
+| `FUN_006c99f6` | CRC-32 by the table 0x6fd3e8 (start and end inverted). Its one use is whether the save sent back to a joiner changed (0x531e30) | the system zlib's crc32 (components/screenshot, mpq) |

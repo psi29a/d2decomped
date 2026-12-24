@@ -76,6 +76,7 @@ void blit_tile_pixels(std::vector<std::uint8_t>& framebuffer, const d2d::dt1::Ti
 }  // namespace
 
 void blit_dt1_tile(std::vector<std::uint8_t>& framebuffer,
+                   // 0x4f69b0, 0x4f8810: a flat-lit block, its spans or RLE.
                    const d2d::dt1::Tile& tile,
                    const d2d::palette::Palette& pal,
                    int screen_x, int screen_y, int alpha_all , const Hole* hole, Rows rows) {

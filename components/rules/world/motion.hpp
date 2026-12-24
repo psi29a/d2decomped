@@ -19,23 +19,30 @@ struct Toss {
 };
 
 // Position and velocity in whole units (FUN_004da1d0 / FUN_004da200 shift
-// them << 11 into the record's 21.11), which a toss replaces; arrival
-// limits 0 (FUN_004da000 zeroes them). `ahead`: the steps its maker runs
-// before its first tick (FUN_004cd540's flag 0x100 runs one).
+// them << 11 into the record's 21.11), which a toss replaces. `pull`: the
+// height's acceleration, raw 21.11 (FUN_004da250 with 0). It stops at
+// `limit`, whole units (FUN_004da2a0), once it's all at or under it, or,
+// `until_over` (FUN_004da6e0), at or over it. `ahead`: the steps its maker
+// runs before its first tick (FUN_004cd540's flag 0x100 runs one); `from`:
+// the step this was set at (a client do that sets it anew in flight).
 // 0x4da0b0, 0x4da0d0, 0x4da0f0, 0x4da110, 0x4da130, 0x4da150, 0x4da1b0: its getters.
 struct MotionRecord {
     std::array<std::int32_t, 3> position{}, velocity{};
     Toss toss;
     std::int32_t ahead = 0;
-    [[nodiscard]] constexpr bool none() const { return position == std::array<std::int32_t, 3>{} && velocity == std::array<std::int32_t, 3>{} && toss.frames == 0; }
+    std::int32_t pull = 0;
+    std::array<std::int32_t, 3> limit{};
+    bool until_over = false;
+    std::int32_t from = 0;
+    [[nodiscard]] constexpr bool none() const { return position == std::array<std::int32_t, 3>{} && velocity == std::array<std::int32_t, 3>{} && pull == 0 && toss.frames == 0; }
 };
 
 // The record's draw offsets (+0x34..+0x3c), in pixels: x and y right and
 // down the screen, z its height negated.
 struct MotionDraw { int x = 0, y = 0, z = 0; };
 
-// Where the record stands after some steps: its draw, and the bounces it has left (FUN_004da320).
-struct MotionState { MotionDraw draw; int bounces = 0; };
+// Where the record stands after some steps: its draw, the bounces it has left (FUN_004da320) and its place, whole units.
+struct MotionState { MotionDraw draw; int bounces = 0; std::array<int, 3> place{}; };
 
 [[nodiscard]] MotionState motion_after(const MotionRecord& motion, int steps);
 [[nodiscard]] inline MotionDraw motion_draw(const MotionRecord& motion, int steps) { return motion_after(motion, steps).draw; }

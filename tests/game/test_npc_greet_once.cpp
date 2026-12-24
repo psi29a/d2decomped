@@ -5,6 +5,7 @@
 // FUN_004b3e10 sets it again when the player leaves town. So Charsi greets
 // once, not again till the player's been out of town. Needs the data.
 
+#include <ai.hpp>
 #include <character.hpp>
 #include <character_store.hpp>
 #include <cues.hpp>
@@ -63,10 +64,12 @@ int main() try {
     const std::uint64_t voice = unit_key(kSoundOnMonster, -1 - npc);
 
     std::uint32_t now = 1000 * kTickMs;
+    constexpr int kAway = 5, kTowards = 1;
     const auto talk = [&] {   // stand by her, open her menu: the greetings it cued
         actor->player.x = world.npc_states[std::size_t(npc)].x + 0.4f;
         actor->player.y = world.npc_states[std::size_t(npc)].y;
         actor->player.walking = false;
+        face(actor->player, kAway);
         world.cues.due.clear();
         world.apply(cmd::Interact{ npc }, now);
         for (int tick = 0; tick < 200 && actor->interact_npc >= 0; ++tick) {
@@ -74,6 +77,12 @@ int main() try {
             now += kTickMs;
         }
         assert(actor->interact_npc == -1);
+        // With no line of hers the player turns to her as the talk opens (FUN_004644e0), a step a frame.
+        for (int tick = 0; tick < 40; ++tick) {
+            world.tick({}, now + kTickMs, now);
+            now += kTickMs;
+        }
+        assert(actor->player.dir == kTowards);
         return std::ranges::count(world.cues.due, voice, &Cues::Cue::unit);
     };
     assert(talk() == 1);

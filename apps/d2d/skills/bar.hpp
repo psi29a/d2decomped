@@ -41,6 +41,7 @@
 
 #include <character.hpp>
 #include <d2s_items.hpp>
+#include <hotkey.hpp>
 #include <item_text.hpp>
 #include <rules.hpp>
 #include <skill_text.hpp>
@@ -124,6 +125,18 @@ struct SkillBar {
         if (right_item >= 0 && !entry(hand(false))) choose(false, { 0, -1 });
     }
 
+    // Which items the hotkeys' and the hands' charged skills come from (World's Hero::charged).
+    void take_items(const d2d::d2s::SkillPlaces& charged) {
+        std::ranges::transform(charged.hotkeys, hotkey_items.begin(), [](int item) { return item > 0 ? item : -1; });
+        const auto hand_item = [&](bool on_left, std::uint32_t skill, int item) {
+            if (const Pick pick{ int(skill), item }; item > 0 && usable(pick, on_left)) choose(on_left, pick);
+            else (on_left ? left_item : right_item) = -1;
+        };
+        hand_item(true, character.header.left_skill, charged.left);
+        hand_item(false, character.header.right_skill, charged.right);
+    }
+    [[nodiscard]] d2d::d2s::SkillPlaces items() const { return { hotkey_items, left_item, right_item }; }
+
     // A new game: the save's left and right skills (Attack when they're no
     // longer usable, like panel.cpp's reset when the level drops below 1).
     void new_game() {
@@ -131,8 +144,7 @@ struct SkillBar {
         right = int(character.header.right_skill);
         if (!usable(left, true)) left = 0;
         if (!usable(right, false)) right = 0;
-        left_item = right_item = -1;
-        hotkey_items.fill(-1);
+        take_items({ .hotkeys = kNoItems, .left = -1, .right = -1 });
         picking = 0;
     }
 
@@ -162,6 +174,7 @@ struct SkillBar {
         return { x, ui_height() - kIcon * (row + 1) };
     }
     // The skill under (mx, my) in the open picker, or skill -1.
+    // 0x4a9a00: an icon kept with its skill and item, the next 0x30 on.
     [[nodiscard]] Pick picked(int mouse_x, int mouse_y) const {
         if (!picking) return {};
         const bool on_left = picking == 1;
@@ -232,7 +245,8 @@ struct SkillBar {
         }
     }
     int last_slot = 0;                             // 0x7c0708: the hotkey last used
-    std::array<int, 16> hotkey_items = [] { std::array<int, 16> none{}; none.fill(-1); return none; }();   // each slot's charged entry item, -1 none
+    static constexpr std::array<int, 16> kNoItems = [] { std::array<int, 16> none{}; none.fill(-1); return none; }();
+    std::array<int, 16> hotkey_items = kNoItems;   // each slot's charged entry item, -1 none
     std::array<std::string, 16> hotkey_names{ "F1", "F2", "F3", "F4", "F5", "F6", "F7", "F8" };
     // The pad's skill buttons, filled by ClientSession::present_skill_pad. The
     // mouse fan (picking 1 and 2) does not use these.

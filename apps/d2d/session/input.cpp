@@ -548,7 +548,6 @@ auto ClientSession::lead_leaves() -> int {
         const auto next = std::ranges::find(coop, world.players[1]->id, &CoopPlayer::id);
         if (next == coop.end()) return -1;
         take_focus(hero.id);
-        hand_items.erase(hero.id);
         if (scene && level) save_automap(automap, automap_dir(world), character.name, scene->map_seed, level->layer);
         if (const auto why = world.leave(hero.id); !why.empty()) d2d::log::warn("{}", why);
         // The next player's character is the screen's now (`hero` is slot [0], theirs).
@@ -556,7 +555,7 @@ auto ClientSession::lead_leaves() -> int {
         character.hardcore = hero.character.header.hardcore();
         character.selected = kSaveClassToUi[std::clamp(int(hero.character.header.cls), 0, 6)];
         skillbar.left = int(hero.character.header.left_skill); skillbar.right = int(hero.character.header.right_skill);
-        load_hands(hero.id);
+        skillbar.take_items(hero.charged);
         skillbar_set = int(hero.character.header.weapon_set);
         const int seat = next->seat;
         lead_colour = next->colour;
@@ -768,14 +767,9 @@ auto ClientSession::focus_colour() const -> int {
         return found == coop.end() ? lead_colour : found->colour;
     }
 
-auto ClientSession::load_hands(int id) -> void {
-        const auto kept = hand_items.contains(id) ? hand_items.at(id) : HandItems{};
-        skillbar.left_item = kept.left; skillbar.right_item = kept.right; skillbar.hotkey_items = kept.hotkeys;
-    }
-
 auto ClientSession::take_focus(int id) -> void {
         if (id == focus_id()) return;
-        hand_items[focus_id()] = { skillbar.left_item, skillbar.right_item, skillbar.hotkey_items };   // the last owner's charged entries, kept
+        focused().charged = skillbar.items();         // the last owner's charged entries, kept
         // Whatever the last owner had open shuts (it's theirs, not the next one's).
         inv_open = char_open = stash_open = cube_open = tree_open = belt_open = false;
         report_storage_closes();                      // as the last owner's
@@ -787,7 +781,7 @@ auto ClientSession::take_focus(int id) -> void {
         character.hardcore = owner.character.header.hardcore();
         character.selected = kSaveClassToUi[std::clamp(int(owner.character.header.cls), 0, 6)];
         skillbar.left = int(owner.character.header.left_skill); skillbar.right = int(owner.character.header.right_skill);
-        load_hands(id);
+        skillbar.take_items(owner.charged);
         skillbar_set = int(owner.character.header.weapon_set);
         quest_log.sent_known = false;
         pad = {};

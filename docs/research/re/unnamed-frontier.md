@@ -89,8 +89,8 @@ A caller list gives the count and the callers d2d ports.
 | `FUN_0046bf30` | `throne_entry_check` | In levels 0x83..0x84 (Throne of Destruction, Worldstone Chamber), once (`DAT_007a746c`) while `DAT_007a7468`, with the player: `FUN_004c5420(0, 1)`; elsewhere the flag clears. Callers `FUN_00460e70`, `FUN_0046bff0` | not compared |
 | `FUN_0046bfd0` | `countdown_start` | A positive value with none running: `DAT_007a7464` = now (`FUN_00410a80`) + value. Only caller `FUN_004a2cb0` | not compared |
 | `FUN_0046c130` | `countdown_draw` | A thunk to `FUN_0046c060`: while the countdown runs, unless its unit is gone, in mode 0xc, or within 0x46 of the end: a string (by id) with the time left drawn at (0x177, 9). Only caller `d2d_panel_draw_order` | not compared |
-| `FUN_0046ca60` | `unit_sound_at` | `EDI` unit: a sound request at its path's x, y (`FUN_00648e30`, `FUN_00648ea0`) and the argument (`FUN_004aff60`). Only caller `FUN_0046ce40` | not compared |
-| `FUN_0046cab0` | `unit_sound_request` | `ESI` unit: a sound request (seven dwords) at its position (static path for types 2, 4, 5; dynamic otherwise). 4 callers, ported: the ambient sounds `FUN_0046d070`, `FUN_0046d110`, `FUN_0046d280` | not compared |
+| `FUN_0046ca60` | `critter_walk_order` | `EDI` unit: command 1 with its path's own type and steps (`FUN_00648e30`, `FUN_00648ea0`) and the argument (`FUN_004aff60`). Only caller `FUN_0046ce40` | not compared |
+| `FUN_0046cab0` | `critter_stand_order` | `ESI` unit: command 7 (seven dwords) at its position (static path for types 2, 4, 5; dynamic otherwise). 4 callers, ported: the ambient sounds `FUN_0046d070`, `FUN_0046d110`, `FUN_0046d280` | not compared |
 | `FUN_00473770` | `player_level_mud` | With the client's player: its level's Mud (`FUN_0061dc20`) is nonzero; Rain (`FUN_0061dba0`) is asked and dropped. Only caller `FUN_004de730` | not compared |
 | `FUN_00473c80` | `get_float_7a89a0` | Returns the float `0x7a89a0`. Callers `FUN_004de730`, `FUN_004e42e0` | not compared |
 | `FUN_00473c90` | `set_7a8a10` | Fastcall: `0x7a8a10` = ECX. Only caller `FUN_00460e70` | not compared |

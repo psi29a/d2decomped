@@ -63,6 +63,7 @@ int main() try {
     pet.monster_crit = 100;
     const auto doubled = player_blow(pet, target, 99, crit_seed);
     check(plain.hit && doubled.phys_fine == plain.phys_fine * 2, "a pet's critical hit isn't twice the plain one");
+    check(!plain.monster_crit && doubled.monster_crit, "the doubled record isn't marked");
     if (failures) return 1;
     std::puts("ok");
     return 0;

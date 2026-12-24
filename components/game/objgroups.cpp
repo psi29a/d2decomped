@@ -77,6 +77,7 @@ struct ObjectRooms {
     bool quest_records = true;                           // Spawning's
     int tombs_state = 0;                                 // Spawning's
     bool orb_smashed = false;                            // Spawning's
+    bool seals_broken = false;                           // Spawning's
     bool wanderer_seen = false;                          // Spawning's
     std::bitset<128> superuniques;                      // made (game +0x1d30)
     std::vector<std::array<int, 3>> rescue_cages;       // Spawning's
@@ -733,6 +734,7 @@ struct ObjectRooms {
     // (FUN_005a09e0, then FUN_005b2f20 there), a unique (FUN_005a0760, no
     // champion roll: its mods on its own seed), 3..6 minions at radius 3
     // (FUN_005a0c00, own seed); 3 a champion (at the spot) and own(3) + 1 more at radius 4 (FUN_0054e1e0).
+    // 0x5b2f70, 0x5b30e0: at a unit's own spot, and for a quest's pack.
     void monster(int row, int x, int y, int retry, int superunique = -1, int pack = 0) {
         using d2d::rules::Boss;
         const auto& types = game_data.monsters.types;
@@ -845,6 +847,7 @@ struct ObjectRooms {
     void populate(bool none) {
         ++pop.rooms_done;
         const int density = std::min(level.mon.density[std::size_t(pop.difficulty)], 10000);
+        if (level.id == d2d::rules::level_ids::kChaosSanctuary && seals_broken) return;   // 0x54ec4e: a4q2 data +0x13
         if (none || density <= 0 || pop.rooms_total == 0 || index >= level.room_areas.size()) return;
         for (const auto& room_area : level.room_areas[index]) {
             if (!room_area.id || room_area.skip || (!room_area.left && !room_area.right)) continue;
@@ -1391,6 +1394,7 @@ ObjectRooms& rooms_of(const GameData& game_data, Spawning& spawning, const Level
     // every such level but the towns has just one (drlg.md "Spawn tiles and the start
     // spot"), so the first; the level-seed draw each check makes isn't kept, as nothing
     // after the build draws on that seed.
+    // 0x66b1f0, 0x66baa0: whether a room has a warp, a waypoint.
     if (position && !level.starts.empty()) pop.ways.push_back({ level.starts.front().first * 5, level.starts.front().second * 5 });
     else if (pop.ways.empty()) centre(level.ds1.width() / 2 - 2, level.ds1.height() / 2 - 2);
     int total = 0;
@@ -1419,6 +1423,7 @@ void ObjectRooms::load(Spawning& spawning, std::size_t room_index) {
     quest_records = spawning.quest_records;
     tombs_state = spawning.tombs_state;
     orb_smashed = spawning.orb_smashed;
+    seals_broken = spawning.seals_broken;
     wanderer_seen = spawning.wanderer_seen;
     larzuk_made = spawning.marker_records.larzuk_made;
     region = std::size_t(level.id) < spawning.regions.size() ? spawning.regions[std::size_t(level.id)] : d2d::rules::Region{};

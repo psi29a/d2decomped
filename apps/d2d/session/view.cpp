@@ -19,17 +19,21 @@
 #include <combat.hpp>
 #include <cues.hpp>
 #include <d2s_items.hpp>
+#include <door_swing.hpp>
 #include <hover_box.hpp>
 #include <language.hpp>
+#include <level.hpp>
 #include <level_ids.hpp>
 #include <light.hpp>
 #include <log.hpp>
 #include <monsters.hpp>
 #include <object_ids.hpp>
+#include <object_label.hpp>
 #include <overlays.hpp>
 #include <panel_view.hpp>
 #include <quests.hpp>
 #include <rules.hpp>
+#include <sequences.hpp>
 #include <spawning.hpp>
 #include <uniques.hpp>
 #include <userdir.hpp>
@@ -475,7 +479,7 @@ void view_overlays(std::vector<std::uint8_t>& framebuffer, const Scene& scene, c
 
 std::pair<int, std::uint32_t> view_seq(const Scene& scene, int cls, const View& view, std::uint32_t now_ms) {
     const auto frame_index = std::size_t((now_ms - view.player.mode_ms) / std::max<std::uint32_t>(view.seq_frame_ms, 1));
-    const auto& frame = view.seq[view.seq_loop ? frame_index % view.seq.size() : std::min(frame_index, view.seq.size() - 1)];
+    const auto& frame = view.seq[d2d::rules::seq_row(frame_index, view.seq.size(), view.seq_loop)];
     const auto mpf = scene.composite(cls, frame.mode, view.gfx).ms_per_frame();
     return { frame.mode, now_ms - mpf * frame.frame - mpf / 2 };
 }
@@ -800,13 +804,55 @@ auto ClientSession::warp_label_of(int warp_index, float view_x, float view_y) co
     label.x = spot[0];
     label.y = spot[1];
     if (d2d::rules::unit_range(label.sub[0] - subtile(view.player.x), label.sub[1] - subtile(view.player.y), 0, 2) > d2d::rules::kWarpLabelRange) return label;
-    if (const int id = d2d::rules::warp_label_string(warp.destination, den_open(view))) {
-        label.text = string_id(*scene, std::uint16_t(id));
-    } else if (const auto name = scene->level_warp_names.find(warp.destination); name != scene->level_warp_names.end()) {
-        const auto text = lookup_string(*scene, std::string_view(name->second));
-        label.text = text ? u16_to_utf8(*text) : name->second;
-    }
+    label.text = warp_text(warp.destination);
     return label;
+}
+
+auto ClientSession::warp_text(int destination) const -> std::string {
+    if (const int id = d2d::rules::warp_label_string(destination, den_open(view))) return string_id(*scene, std::uint16_t(id));
+    const auto name = scene->level_warp_names.find(destination);
+    if (name == scene->level_warp_names.end()) return {};
+    const auto text = lookup_string(*scene, std::string_view(name->second));
+    return text ? u16_to_utf8(*text) : name->second;
+}
+
+// `drawn_npcs`: a copy of the View's states, made here when a door is on its way and there's none yet.
+auto ClientSession::swing_doors(std::vector<UnitState>& drawn_npcs, std::uint32_t frame_ms) -> void {
+    if (!level) return;
+    if (std::exchange(doors_level, level) != level) doors_seen.clear();
+    for (std::size_t index = 0; index < level->npcs.size() && index < view.npc_states.size(); ++index) {
+        const auto& door = level->npcs[index];
+        if (!door.door) continue;
+        const auto& state = view.npc_states[index];
+        const int mode = game::mode_index(state.mode.empty() ? std::string_view(door.mode) : std::string_view(state.mode));
+        auto& seen = doors_seen.try_emplace(int(index), DoorSeen{ mode, mode, frame_ms }).first->second;
+        if (seen.mode != mode) seen = { mode, seen.mode, frame_ms };
+        const auto shown = d2d::rules::door_show(mode, seen.was, frame_ms - seen.since, { door.frames[1], door.frames[3], door.loop_from[3] });
+        if (shown.frame < 0) continue;
+        if (drawn_npcs.empty()) drawn_npcs = view.npc_states;
+        drawn_npcs[index].mode = shown.mode == 1 ? "OP" : "S1";
+        drawn_npcs[index].mode_ms = frame_ms - std::uint32_t(shown.frame) * 40;
+    }
+}
+
+auto ClientSession::object_name(std::size_t npc_index) const -> std::string {
+    if (!level || !scene || npc_index >= level->npcs.size() || level->npcs[npc_index].root != "objects") return {};
+    const auto& object = level->npcs[npc_index];
+    const auto* state = npc_index < view.npc_states.size() ? &view.npc_states[npc_index] : nullptr;
+    const int mode = game::mode_index(state && !state->mode.empty() ? std::string_view(state->mode) : std::string_view(object.mode));
+    if (object.open_warp && mode == 2) {                         // the warp in its room, else in the rooms about it: the nearest
+        const int room = room_of(*level, object.x, object.y);
+        const auto under = std::ranges::min_element(level->warps, {}, [&](const auto& warp) { return std::pair(warp.room != room, std::hypot(warp.unit_x - object.x, warp.unit_y - object.y)); });
+        if (under != level->warps.end()) return warp_text(under->destination);
+    }
+    d2d::rules::LabelledObject labelled{ .door = object.door, .shrine = object.shrine_class, .locked = object.locked, .shrine_row = object.shrine };
+    if (net_game)
+        if (const auto* host_object = net_npc(int(npc_index))) {
+            labelled.locked = (host_object->object_data & 0x80) != 0;
+            labelled.shrine_row = host_object->object_data;
+        }
+    const int id = d2d::rules::object_label_string(labelled, mode);
+    return id != 0 ? string_id(*scene, std::uint16_t(id)) : std::string{};
 }
 
 }  // namespace d2d::client

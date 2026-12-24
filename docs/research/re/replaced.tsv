@@ -56,11 +56,14 @@ address	replacement	doc
 00406b60	d2d's own error reporting, allocator and logging (no Windows error box, no pool list)	runtime-support.md
 00406ba0	d2d takes the install from its launcher settings	unnamed-frontier.md `install_path_get`
 00406c40	d2d's own error reporting, allocator and logging (no Windows error box, no pool list)	runtime-support.md
+00406d20	d2d reads the MPQs through StormLib (components/mpq)	mpq-archives.md
 00406d30	d2d's own error reporting, allocator and logging (no Windows error box, no pool list)	runtime-support.md
 00406de0	d2d keeps its saves in its own user folder (components/userdir)	save-path-resolve.md
 00407050	d2d keeps its saves in its own user folder (components/userdir)	save-path-resolve.md
+00407360	d2d's switches are game.exe's own table, read by components/switches and CLI11; it has no registry default command line	switches.md
 004076b0	d2d's own error reporting, allocator and logging (no Windows error box, no pool list)	runtime-support.md
 00407960	d2d logs through d2d::log to its own d2d.log	log-manager.md "The log files"
+00407970	d2d's switches are game.exe's own table, read by components/switches and CLI11; it has no registry default command line	switches.md
 00407a80	d2d's crash reports are Sentry's (off unless turned on)	crash-report.md
 00407f80	d2d's own error reporting, allocator and logging (no Windows error box, no pool list)	runtime-support.md
 00407f90	d2d's own error reporting, allocator and logging (no Windows error box, no pool list)	runtime-support.md
@@ -122,6 +125,9 @@ address	replacement	doc
 0040d290	d2d's crash reports are Sentry's (off unless turned on)	exceptions.md
 0040d540	d2d's crash reports are Sentry's (off unless turned on)	exceptions.md
 0040d5b0	d2d's crash reports are Sentry's (off unless turned on)	exceptions.md
+0040d880	d2d opens, names and closes sockets in components/net/tcp.cpp (TcpConnection, TcpListener)	safesock.md
+0040d890	d2d opens, names and closes sockets in components/net/tcp.cpp (TcpConnection, TcpListener)	safesock.md
+0040e0d0	d2d opens, names and closes sockets in components/net/tcp.cpp (TcpConnection, TcpListener)	safesock.md
 0040e250	d2d logs through d2d::log to its own d2d.log	log-manager.md "The CPU lines"
 0040e300	d2d logs through d2d::log to its own d2d.log	log-manager.md "The CPU lines"
 0040e850	d2d logs through d2d::log to its own d2d.log	log-manager.md "The CPU lines"
@@ -402,11 +408,20 @@ address	replacement	doc
 00426cf0	d2d holds game state in C++ containers that free themselves (no pool to allocate from or free to)	source-list.md
 00426e80	d2d's front end and game read SDL events themselves (apps/d2d/frontend, apps/d2d/input)	storm-file.md
 00426f20	d2d's front end and game read SDL events themselves (apps/d2d/frontend, apps/d2d/input)	storm-file.md
+0042f2e0	d2d's front end draws each screen with its own palette (scene.pal, fechar at apps/d2d/load.cpp)	palette.md
 0042f3a0	d2d's screens hold their own buttons and texts (apps/d2d/frontend/frontend.hpp): no control list to add to or free	frontend-mainmenus.md
 0042f3f0	d2d's screens hold their own buttons and texts (apps/d2d/frontend/frontend.hpp): no control list to add to or free	frontend-mainmenus.md
 0042f480	d2d's screens hold their own buttons and texts (apps/d2d/frontend/frontend.hpp): no control list to add to or free	frontend-mainmenus.md
 0042f880	d2d's screens hold their own buttons and texts (apps/d2d/frontend/frontend.hpp): no control list to add to or free	frontend-mainmenus.md
+0042fdd0	d2d's front end is one Screen value set in main.cpp's loop (apps/d2d/main.cpp)	char-select.md
 00431e70	d2d passes the save's class itself: no launch record	frontend-char-enter.md
+00434380	d2d keeps every video archive open at once (video_mpqs, apps/d2d/main.cpp): none shut or opened round a cinematic	cinematic-play-d2x-intro.md
+004343e0	d2d keeps every video archive open at once (video_mpqs, apps/d2d/main.cpp): none shut or opened round a cinematic	cinematic-play-d2x-intro.md
+00434440	d2d keeps every video archive open at once (video_mpqs, apps/d2d/main.cpp): none shut or opened round a cinematic	cinematic-play-d2x-intro.md
+004344a0	d2d keeps every video archive open at once (video_mpqs, apps/d2d/main.cpp): none shut or opened round a cinematic	cinematic-play-d2x-intro.md
+00434500	d2d keeps every video archive open at once (video_mpqs, apps/d2d/main.cpp): none shut or opened round a cinematic	cinematic-play-d2x-intro.md
+00434560	d2d keeps every video archive open at once (video_mpqs, apps/d2d/main.cpp): none shut or opened round a cinematic	cinematic-play-d2x-intro.md
+00434a00	d2d starts the picked character from CharSelectUI (apps/d2d/main.cpp): no launch record	frontend-char-enter.md
 00438ea0	d2d keeps its saves in vectors (Scene::saves): no list to free	charsel-list-clear.md
 0043c540	d2d builds a new character itself (made_character, apps/d2d/load.cpp) and writes its whole save (components/d2s/d2s_write.hpp)	frontend-mainmenus.md
 0043c6b0	d2d builds a new character itself (made_character, apps/d2d/load.cpp) and writes its whole save (components/d2s/d2s_write.hpp)	frontend-mainmenus.md
@@ -416,20 +431,44 @@ address	replacement	doc
 0044b5e0	d2d's switches are game.exe's own table, read by components/switches and CLI11; it has no registry default command line	storm-cmd.md
 0044b600	d2d's switches are game.exe's own table, read by components/switches and CLI11; it has no registry default command line	storm-cmd.md
 0044b6b0	d2d's switches are game.exe's own table, read by components/switches and CLI11; it has no registry default command line	storm-cmd.md
+0044b7a0	d2d starts the picked character from CharSelectUI (apps/d2d/main.cpp): no launch record	net-join.md
+0044b880	d2d's own loop runs the game (apps/d2d/main.cpp): no run states	net-join.md
 0044b8a0	d2d's own loop runs the game (apps/d2d/main.cpp): no run states	frontier-ring.md
 0044bb80	d2d's own loop runs the game (apps/d2d/main.cpp): no run states	frontier-ring.md
+0044bba0	d2d's own loop runs the game (apps/d2d/main.cpp): no run states	net-join.md
+0044bd20	d2d reaches a game host through TcpConnection and JoinSession (components/net), single player through LocalTransport: no connect thread, no packet queues	net-join.md
+0044be90	d2d's UI state is plain members of ClientSession and the panels' state structs (session.hpp), read and set in place	source-leaf-routines.md
+0044bea0	d2d's UI state is plain members of ClientSession and the panels' state structs (session.hpp), read and set in place	source-leaf-routines.md
+0044bef0	d2d's UI state is plain members of ClientSession and the panels' state structs (session.hpp), read and set in place	source-leaf-routines.md
 0044bf00	d2d keeps the mouse's buttons in its own per-frame state (Mouse, apps/d2d/ui.hpp)	collision.md
 0044bf10	d2d keeps the mouse's buttons in its own per-frame state (Mouse, apps/d2d/ui.hpp)	collision.md
 0044bf30	d2d keeps the mouse's buttons in its own per-frame state (Mouse, apps/d2d/ui.hpp)	collision.md
 0044bfe0	d2d keeps the mouse's buttons in its own per-frame state (Mouse, apps/d2d/ui.hpp)	collision.md
+0044c060	d2d keeps the mouse's buttons in its own per-frame state (Mouse, apps/d2d/ui.hpp)	ui-module-frontier.md
+0044c370	d2d keeps the mouse's buttons in its own per-frame state (Mouse, apps/d2d/ui.hpp)	ui-module-frontier.md
 0044c570	SDL owns the window	frontier-ring.md
 0044c5c0	d2d's front end and game read SDL events themselves (apps/d2d/frontend, apps/d2d/input)	frontier-small-44.md
+0044c6e0	d2d's NetGame applies each packet as it arrives (netgame.cpp): no per-unit queue	net-join.md
+0044c860	d2d's own loop runs the game (apps/d2d/main.cpp): no run states	net-join.md
 0044c890	d2d's session and world are owned values, dropped on leaving	client-leave-game-teardown.md
+0044c930	d2d's own loop runs the game (apps/d2d/main.cpp): no run states	net-join.md
 0044cca0	d2d draws every frame at the display's rate: no frame skipping	net-join.md
 0044cf20	d2d's host has one thread	frontier-ring.md
 0044d080	d2d's own loop runs the game (apps/d2d/main.cpp): no run states	frontier-ring.md
+0044d510	d2d's own loop runs the game (apps/d2d/main.cpp): no run states	net-join.md
+0044d520	d2d's own loop runs the game (apps/d2d/main.cpp): no run states	net-join.md
+0044d530	d2d's own loop runs the game (apps/d2d/main.cpp): no run states	net-join.md
+0044d540	d2d's own loop runs the game (apps/d2d/main.cpp): no run states	net-join.md
+0044d5f0	d2d starts the picked character from CharSelectUI (apps/d2d/main.cpp): no launch record	game-apply-join-info.md
+0044d760	d2d's switches are game.exe's own table, read by components/switches and CLI11; it has no registry default command line	run-option-setters.md
+0044d9f0	d2d's switches are game.exe's own table, read by components/switches and CLI11; it has no registry default command line	run-option-setters.md
+0044da30	d2d's own loop runs the game (apps/d2d/main.cpp): no run states	net-join.md
 0044da40	d2d keeps the mouse's buttons in its own per-frame state (Mouse, apps/d2d/ui.hpp)	collision.md
 0044da70	d2d keeps the mouse's buttons in its own per-frame state (Mouse, apps/d2d/ui.hpp)	collision.md
+0044daa0	d2d's UI state is plain members of ClientSession and the panels' state structs (session.hpp), read and set in place	source-leaf-routines.md
+0044dac0	d2d's UI state is plain members of ClientSession and the panels' state structs (session.hpp), read and set in place	source-leaf-routines.md
+0044dad0	d2d's UI state is plain members of ClientSession and the panels' state structs (session.hpp), read and set in place	source-leaf-routines.md
+0044db10	d2d's UI state is plain members of ClientSession and the panels' state structs (session.hpp), read and set in place	source-leaf-routines.md
 0044db60	d2d keeps its decoded sprites, COFs and tiles in its own maps (apps/d2d/scene.hpp, components/drlg/tile_pick.hpp)	gfx.md
 0044dce0	d2d's front end and game read SDL events themselves (apps/d2d/frontend, apps/d2d/input)	handler-tables-install.md
 0044dd20	d2d's front end and game read SDL events themselves (apps/d2d/frontend, apps/d2d/input)	handler-tables-install.md
@@ -498,6 +537,7 @@ address	replacement	doc
 00454840	d2d's UI state is plain members of ClientSession and the panels' state structs (session.hpp), read and set in place	frontier-ring.md
 00454970	d2d's UI state is plain members of ClientSession and the panels' state structs (session.hpp), read and set in place	frontier-ring.md
 00454980	d2d has no Win32 window controls	ui-module-frontier.md `window_controls_set`
+004549b0	d2d lays its windows out for the new size (ui_width()), and Esc shuts the message log or the hire list before the options can open (session/update.cpp)	menu.md
 004549c0	d2d's UI state is plain members of ClientSession and the panels' state structs (session.hpp), read and set in place	frontier-ring.md
 00457300	d2d has no lru sprite/tile cache sized from physical memory (its sprites, COFs and tiles live in its own maps)	gfx.md
 00457420	d2d has no lru sprite/tile cache sized from physical memory (its sprites, COFs and tiles live in its own maps)	gfx.md
@@ -521,12 +561,14 @@ address	replacement	doc
 0045fa40	d2d's NetGame applies each packet as it arrives (netgame.cpp): no per-unit queue	net-packets.md
 00460780	d2d holds one UnitState per player: a pending action is attack_mon / interact_npc / pick_item (world/tick.cpp)	collision.md
 004608c0	d2d loads a graphic when it is first drawn (Scene::npc_anim, composite)	gfx.md
+004609a0	d2d draws as the DirectDraw driver does: light is one intensity, no colour	lighting.md
 004609f0	d2d's stats and skills are worked out from the items and level each time (d2s::Stats, game::charged_skills): no hook adding or dropping skill nodes	stats.md
 00460d50	d2d keeps a game's units in vectors, freed with the World: no id tables or per-unit frees	units.md
 00460e70	d2d's World handles the player's room as it moves (World::tick, World::arrive)	net-packets.md
 00461010	d2d's units, items and roster entries are C++ structs read by field	units.md
 004611f0	d2d's units turn and move by World's tick; no second client mode machine	collision.md
 00461d60	d2d holds one UnitState per player: a pending action is attack_mon / interact_npc / pick_item (world/tick.cpp)	collision.md
+00462370	a held button is d2d's Mouse (apps/d2d/ui.hpp), sent again by the session while it's down (session/walk.cpp)	ui-module-frontier.md
 00462920	d2d's UI state is plain members of ClientSession and the panels' state structs (session.hpp), read and set in place	frontier-ring.md
 00463720	d2d's units, items and roster entries are C++ structs read by field	units.md
 00463810	d2d's units, items and roster entries are C++ structs read by field	units.md
@@ -548,6 +590,8 @@ address	replacement	doc
 00464810	d2d's units, items and roster entries are C++ structs read by field	units.md
 00464930	d2d holds game state in C++ containers that free themselves (no pool to allocate from or free to)	state-memory.md
 00464a10	d2d's units, items and roster entries are C++ structs read by field	units.md
+00464c40	d2d draws as the DirectDraw driver, whose slot +0x94 is empty (0x5123a0, ret 8)	video-drivers.md
+00464c90	d2d draws as the DirectDraw driver, whose slot +0x94 is empty (0x5123a0, ret 8)	video-drivers.md
 00464cf0	d2d's units, items and roster entries are C++ structs read by field	units.md
 00464d20	d2d keeps a game's units in vectors, freed with the World: no id tables or per-unit frees	units.md
 00464d90	d2d keeps a game's units in vectors, freed with the World: no id tables or per-unit frees	units.md
@@ -561,6 +605,7 @@ address	replacement	doc
 00466dc0	d2d's UI state is plain members of ClientSession and the panels' state structs (session.hpp), read and set in place	frontier-ring.md
 00466dd0	d2d's UI state is plain members of ClientSession and the panels' state structs (session.hpp), read and set in place	frontier-ring.md
 00466ff0	d2d's UI state is plain members of ClientSession and the panels' state structs (session.hpp), read and set in place	frontier-ring.md
+004670a0	d2d draws as the DirectDraw driver, which has no perspective: the row is greyed (panels/gamemenu.cpp)	perspective-option-apply.md
 00467430	d2d draws a hovered speech target from its own hover	npc-talk.md
 00467ef0	d2d's input reads SDL's button state (Mouse)	client-frontier.md
 00468170	d2d has no Win32 window controls: SDL events go to each panel's own input function (session/update.cpp)	handler-tables-install.md
@@ -604,6 +649,7 @@ address	replacement	doc
 0046ec10	d2d keeps its decoded sprites, COFs and tiles in its own maps (apps/d2d/scene.hpp, components/drlg/tile_pick.hpp)	gfx.md "Which of these d2d does"
 0046ec80	d2d keeps its decoded sprites, COFs and tiles in its own maps (apps/d2d/scene.hpp, components/drlg/tile_pick.hpp)	gfx.md "Which of these d2d does"
 0046ece0	d2d keeps its decoded sprites, COFs and tiles in its own maps (apps/d2d/scene.hpp, components/drlg/tile_pick.hpp)	gfx.md "Which of these d2d does"
+0046ed50	d2d draws as the DirectDraw driver, whose slot +0x94 is empty (0x5123a0, ret 8)	video-drivers.md
 0046f000	d2d keeps its decoded sprites, COFs and tiles in its own maps (apps/d2d/scene.hpp, components/drlg/tile_pick.hpp)	gfx.md "Which of these d2d does"
 0046f020	d2d keeps its decoded sprites, COFs and tiles in its own maps (apps/d2d/scene.hpp, components/drlg/tile_pick.hpp)	gfx.md "Which of these d2d does"
 0046f060	d2d keeps its decoded sprites, COFs and tiles in its own maps (apps/d2d/scene.hpp, components/drlg/tile_pick.hpp)	gfx.md "Which of these d2d does"
@@ -635,13 +681,21 @@ address	replacement	doc
 00470290	d2d keeps its decoded sprites, COFs and tiles in its own maps (apps/d2d/scene.hpp, components/drlg/tile_pick.hpp)	gfx.md "Which of these d2d does"
 00470350	d2d keeps its decoded sprites, COFs and tiles in its own maps (apps/d2d/scene.hpp, components/drlg/tile_pick.hpp)	gfx.md "Which of these d2d does"
 00470610	d2d loads a graphic when it is first drawn (Scene::npc_anim, composite)	gfx.md
+004709a0	d2d draws through its own renderer (docs/design/rendering.md)	gfx.md
 00470b70	d2d keeps its decoded sprites, COFs and tiles in its own maps (apps/d2d/scene.hpp, components/drlg/tile_pick.hpp)	gfx.md "Which of these d2d does"
+00471a30	d2d draws as the DirectDraw driver, whose slot +0x94 is empty (0x5123a0, ret 8)	video-drivers.md
+00471bd0	d2d draws as the DirectDraw driver, whose slot +0x94 is empty (0x5123a0, ret 8)	video-drivers.md
 004723c0	d2d holds game state in C++ containers that free themselves	state-memory.md
 00472bd0	d2d's sprites are owned values	unnamed-frontier.md
 00473c80	d2d's rain amount is Rain's own field (rules::Rain)	lighting.md
+00473c90	d2d's UI state is plain members of ClientSession and the panels' state structs (session.hpp), read and set in place	weather.md
 00474350	d2d's units, items and roster entries are C++ structs read by field	units.md
+00474390	d2d draws as the DirectDraw driver does: light is one intensity, no colour	lighting.md
 004743d0	d2d holds game state in C++ containers that free themselves (no pool to allocate from or free to)	state-memory.md
+00474790	d2d's lights are worked out each frame from what stands there (frame_light, apps/d2d/session/view.cpp): no light records to keep or move between rooms	lighting.md
 004758d0	d2d holds game state in C++ containers that free themselves	state-memory.md
+00475930	d2d's lights are worked out each frame from what stands there (frame_light, apps/d2d/session/view.cpp): no light records to keep or move between rooms	lighting.md
+00475b40	d2d's lights are worked out each frame from what stands there (frame_light, apps/d2d/session/view.cpp): no light records to keep or move between rooms	lighting.md
 00475b80	d2d draws through its own renderer (docs/design/rendering.md)	view-ramp-tables.md
 00475c40	d2d draws through its own renderer (docs/design/rendering.md)	view-ramp-tables.md
 00475d30	d2d draws through its own renderer (docs/design/rendering.md)	view-ramp-tables.md
@@ -685,10 +739,13 @@ address	replacement	doc
 0047ae00	d2d takes typed text from SDL's text input (apps/d2d/window.cpp), the system's IME composing it	chat.md
 0047b070	d2d takes typed text from SDL's text input (apps/d2d/window.cpp), the system's IME composing it	chat.md
 0047b2e0	d2d takes typed text from SDL's text input (apps/d2d/window.cpp), the system's IME composing it	chat.md
+0047b3b0	the standard library	chat-commands.md
 0047b4f0	d2d takes typed text from SDL's text input (apps/d2d/window.cpp), the system's IME composing it	chat.md
 0047b5c0	d2d takes typed text from SDL's text input (apps/d2d/window.cpp), the system's IME composing it	chat.md
+0047bd00	d2d's chat is UTF-8 (components/net): every letter may be sent	chat-commands.md
 0047ced0	d2d's UI state is plain members of ClientSession and the panels' state structs (session.hpp), read and set in place	frontier-ring.md
 0047d040	d2d's menu keeps the value and applies nothing, as game.exe: shadows are always blended	blended-shadows-value.md
+0047d130	d2d draws as the DirectDraw driver, which has no perspective: the row is greyed (panels/gamemenu.cpp)	perspective-option-apply.md
 0047df00	d2d's sprites are owned values	unnamed-frontier.md
 0047dfd0	d2d's sprites are owned values	unnamed-frontier.md `gamemenu_cels_free`
 00480420	d2d's units turn and move by World's tick; no second client mode machine	collision.md
@@ -792,6 +849,8 @@ address	replacement	doc
 0049f900	d2d's UI state is plain members of ClientSession and the panels' state structs (session.hpp), read and set in place	frontier-ring.md
 0049fe10	d2d's sprites are owned values	unnamed-frontier.md
 004a0010	d2d holds game state in C++ containers that free themselves	state-memory.md
+004a02f0	d2d lays its windows out for the new size (ui_width()), and Esc shuts the message log or the hire list before the options can open (session/update.cpp)	menu.md
+004a0680	d2d's UI state is plain members of ClientSession and the panels' state structs (session.hpp), read and set in place	ui-module-frontier.md
 004a30a0	d2d loads a graphic when it is first drawn (Scene::npc_anim, composite)	gfx.md
 004a30c0	d2d loads a graphic when it is first drawn (Scene::npc_anim, composite)	gfx.md
 004a51e0	d2d's sprites are owned values	ui-module-frontier.md `ui_cel_free_7c02bc`
@@ -856,6 +915,7 @@ address	replacement	doc
 004b3f10	d2d's NPC windows are one NpcMenuState value, closed by assigning {}	npc-menu.md
 004b4070	d2d's NPC windows are one NpcMenuState value, closed by assigning {}	npc-menu.md
 004b5c20	d2d's NPC windows are one NpcMenuState value, closed by assigning {}	npc-menu.md
+004b69e0	d2d lays its windows out for the new size (ui_width()), and Esc shuts the message log or the hire list before the options can open (session/update.cpp)	menu.md
 004b7970	d2d's widgets are values its panels draw and test themselves (rules/ui/hire_list.hpp, session/update.cpp gold box): no widget classes or vtables	ui-widgets.md
 004b7b40	d2d's sprites are owned values	ui-module-frontier.md `dialogs_init`
 004b7b50	d2d's sprites are owned values	ui-module-frontier.md `dialogs_free`
@@ -875,6 +935,7 @@ address	replacement	doc
 004b93f0	d2d streams and mixes through OpenAL channels (apps/d2d/audio/audio.hpp)	sound.md
 004b94e0	d2d streams and mixes through OpenAL channels (apps/d2d/audio/audio.hpp)	sound.md
 004b9590	d2d's channels hold their own state (Audio::Channel)	sound.md
+004b95c0	a voice plays from its first frame (apps/d2d/audio/audio.hpp play_voice)	npc-talk.md
 004b9610	d2d's channels hold their own state (Audio::Channel)	sound.md
 004b9b20	d2d streams and mixes through OpenAL channels (apps/d2d/audio/audio.hpp)	sound.md
 004b9b50	d2d streams and mixes through OpenAL channels (apps/d2d/audio/audio.hpp)	sound.md
@@ -1010,15 +1071,25 @@ address	replacement	doc
 004bfdb0	d2d reads clicks from the frame's mouse state (Mouse), no message to mark as taken	d2win-messages.md
 004c0100	d2d's sprites are owned values	ui-module-frontier.md `ui_cels_free_7c5494`
 004c0ec0	d2d sums a wearer's stats from the items worn (item_text.cpp gear_props), no per-item stat lists to take off	items.md
+004c1160	d2d keeps the picked skills as ids in SkillBar (apps/d2d/skills/bar.hpp) through an item change; only a charged entry that's gone is dropped (drop_gone)	equipment-check.md
+004c1200	d2d keeps the picked skills as ids in SkillBar (apps/d2d/skills/bar.hpp) through an item change; only a charged entry that's gone is dropped (drop_gone)	equipment-check.md
 004c1a70	d2d keeps items as values: no gfx record, inventory or room list to free	items.md
+004c1bf0	d2d settles requirements itself whenever items or stats change (settle_requirements, components/rules/items/wear.hpp)	equipment-check.md
 004c1c50	d2d keeps items as values with a slot	items.md
 004c1c90	d2d keeps items as values (own_items, worn): dropping one is an erase	items.md
+004c5910	d2d's area filter runs once, in World (components/rules/combat/aura_filter.hpp), with each unit's side given	party.md
+004c5bd0	d2d tests each unit's own distance (area_reach) over near_rooms	collision.md
+004c7950	d2d's units turn and move by World's tick; no second client mode machine	skills-frontier.md
 004ca8a0	d2d keeps a game's units in vectors (Fight::monsters, World::npc_states), their draw state in Scene and their sounds in Cues and Audio: no id tables or per-unit records	units.md "Plumbing d2d replaces"
 004ca990	d2d keeps a game's units in vectors, their sounds in Cues and Audio: no per-unit node list	units.md
 004ca9c0	d2d keeps a game's units in vectors, their sounds in Cues and Audio: no per-unit node list	units.md
 004caa10	d2d keeps a game's units in vectors, their sounds in Cues and Audio: no per-unit node list	units.md
+004cc160	d2d loads, caches and plays its sounds through SDL itself (apps/d2d/audio)	sound.md
+004ccf40	d2d's missiles fly and strike once, in World's tick (components/game/fight/missiles.cpp)	missiles.md
 004cd0a0	d2d keeps missiles as values (Fight::missiles): no unit data, path or collision-pattern allocation	units.md
 004cd170	d2d keeps missiles as values (Fight::missiles)	units.md
+004d37f0	d2d's missiles fly and strike once, in World's tick (components/game/fight/missiles.cpp)	missiles.md
+004d9f40	d2d reads each unit's look from its own states where it draws (Scene::disguise_anim)	states.md
 004da080	d2d holds game state in C++ containers that free themselves (no pool to allocate from or free to)	state-memory.md
 004da340	d2d keeps a unit's motion as a value stepped from its start (components/rules/world/motion.hpp MotionRecord, motion_after)	gfx.md
 004da620	d2d keeps a unit's motion as a value stepped from its start (components/rules/world/motion.hpp MotionRecord, motion_after)	gfx.md
@@ -1027,8 +1098,21 @@ address	replacement	doc
 004da6b0	d2d keeps a unit's motion as a value stepped from its start (components/rules/world/motion.hpp MotionRecord, motion_after)	gfx.md
 004da720	d2d names layers and files with strings, no space-padded 4-byte tokens (components/compcode, apps/d2d/load.cpp)	gfx.md
 004da790	d2d keeps its decoded sprites, COFs and tiles in its own maps (apps/d2d/scene.hpp, components/drlg/tile_pick.hpp)	gfx.md "Which of these d2d does"
+004daa70	d2d looks up an item's inventory or flippy sprite by where it is drawn (apps/d2d/scene.hpp)	gfx.md
+004dab40	d2d draws through its own renderer (docs/design/rendering.md)	gfx.md
+004daf70	d2d takes a sprite's directions from its own COF and DCC (composite_frames, apps/d2d/render/world_view.cpp)	gfx.md
+004db040	d2d's COF is a parsed value (components/cof)	gfx.md
+004db180	d2d's Unit has a composite, a sprite or a missile set (apps/d2d/render/world_view.hpp)	gfx.md
 004db1a0	d2d keeps its decoded sprites, COFs and tiles in its own maps (apps/d2d/scene.hpp, components/drlg/tile_pick.hpp)	gfx.md "Which of these d2d does"
 004db1c0	d2d keeps its decoded sprites, COFs and tiles in its own maps (apps/d2d/scene.hpp, components/drlg/tile_pick.hpp)	gfx.md "Which of these d2d does"
+004db1e0	d2d rounds a facing to the COF's directions each time it draws (composite_frames)	gfx.md
+004dbb50	d2d's composites are looked up by class, mode and look (Scene::composite, apps/d2d/scene.cpp)	gfx.md
+004dbb80	d2d loads a graphic when it is first drawn (Scene::npc_anim, composite)	gfx.md
+004dbcf0	d2d loads a graphic when it is first drawn (Scene::npc_anim, composite)	gfx.md
+004dbd30	shadow_composite takes each layer from its own bottom row (apps/d2d/render/world_view.cpp)	lighting.md
+004dbea0	d2d's sprites are owned values	gfx.md
+004dc0a0	d2d's UI state is plain members of ClientSession and the panels' state structs (session.hpp), read and set in place	source-leaf-routines.md
+004dc0b0	d2d holds game state in C++ containers that free themselves (no pool to allocate from or free to)	state-memory.md
 004dc0c0	d2d holds game state in C++ containers that free themselves (no pool to allocate from or free to)	state-memory.md
 004dc110	a client unit's event list: d2d asks the states themselves (Fight::states)	collision.md
 004dc190	a client unit's event list: d2d asks the states themselves (Fight::states)	collision.md
@@ -1037,8 +1121,10 @@ address	replacement	doc
 004dc2b0	d2d keeps the roster's records and our relation flags as values (NetGame::roster), no per-player relation lists	units.md
 004dc320	d2d keeps the roster's records and our relation flags as values (NetGame::roster), no per-player relation lists	units.md
 004dc510	d2d keeps units as values, their draw state in Scene	units.md
+004dca30	d2d loads, caches and plays its sounds through SDL itself (apps/d2d/audio)	sound.md
 004dcf10	d2d's view has no kept grid to free (draw lists are built each frame, apps/d2d/render/world_view.cpp)	lighting.md
 004dcf30	d2d's view has no kept grid to free (draw lists are built each frame, apps/d2d/render/world_view.cpp)	lighting.md
+004dcf70	d2d draws the cells within its reach of the player (kReach, apps/d2d/render/world_view.cpp): no grid record	gfx.md
 004dddf0	d2d's view has no kept grid to free (draw lists are built each frame, apps/d2d/render/world_view.cpp)	lighting.md
 004df630	d2d's mixer owns its channels (apps/d2d/audio/audio.hpp: OpenAL sources; play_sfx picks a free one, keep-by-priority as sound_ids.hpp:93)	unit-sounds.md
 004df7b0	d2d's mixer owns its channels (apps/d2d/audio/audio.hpp: OpenAL sources; play_sfx picks a free one, keep-by-priority as sound_ids.hpp:93)	unit-sounds.md
@@ -1055,7 +1141,9 @@ address	replacement	doc
 004dfb50	d2d's mixer owns its channels (apps/d2d/audio/audio.hpp: OpenAL sources; play_sfx picks a free one, keep-by-priority as sound_ids.hpp:93)	unit-sounds.md
 004e0050	d2d's mixer owns its channels (apps/d2d/audio/audio.hpp: OpenAL sources; play_sfx picks a free one, keep-by-priority as sound_ids.hpp:93)	unit-sounds.md
 004e00c0	d2d's mixer owns its channels (apps/d2d/audio/audio.hpp: OpenAL sources; play_sfx picks a free one, keep-by-priority as sound_ids.hpp:93)	unit-sounds.md
+004e0690	d2d's UI state is plain members of ClientSession and the panels' state structs (session.hpp), read and set in place	npc-speech-option-apply.md
 004e4130	the standard library	unnamed-frontier.md `sqrt_float`
+004e4160	the standard library	sound.md
 004e4240	d2d's mixer steps its fades by time	unit-sounds.md
 004e5a20	d2d assembles panel text in C++	source-detail-query-dispatch.md `detail_query_dispatch`
 004f52e0	d2d draws through its own renderer (docs/design/rendering.md)	video-drivers.md
@@ -1086,6 +1174,7 @@ address	replacement	doc
 004f95c0	d2d's front end keeps its fields, rows and buttons as plain structs (apps/d2d/ui.hpp, frontend.hpp, text_box.hpp), no D2Win control list	d2win-messages.md
 004f9710	d2d's front end keeps its fields, rows and buttons as plain structs (apps/d2d/ui.hpp, frontend.hpp, text_box.hpp), no D2Win control list	d2win-messages.md
 004f9740	d2d's front end keeps its fields, rows and buttons as plain structs (apps/d2d/ui.hpp, frontend.hpp, text_box.hpp), no D2Win control list	d2win-messages.md
+004f9870	d2d's front end draws each screen's figures in its own render function (apps/d2d/frontend/frontend.cpp)	d2win-messages.md
 004f9a80	d2d's front end reads SDL events itself in one loop (apps/d2d/main.cpp)	d2win-messages.md
 004f9b60	d2d's front end reads SDL events itself (apps/d2d/frontend)	d2win-messages.md
 004f9bf0	d2d's front end reads SDL events itself (apps/d2d/frontend)	d2win-messages.md
@@ -1097,6 +1186,7 @@ address	replacement	doc
 004fa420	d2d's front end keeps its fields, rows and buttons as plain structs (apps/d2d/ui.hpp, frontend.hpp, text_box.hpp), no D2Win control list	d2win-messages.md
 004fa460	d2d's front end keeps its fields, rows and buttons as plain structs (apps/d2d/ui.hpp, frontend.hpp, text_box.hpp), no D2Win control list	d2win-messages.md
 004fa470	d2d's front end keeps its fields, rows and buttons as plain structs (apps/d2d/ui.hpp, frontend.hpp, text_box.hpp), no D2Win control list	d2win-messages.md
+004fa490	d2d's front end keeps its fields, rows and buttons as plain structs (apps/d2d/ui.hpp, frontend.hpp, text_box.hpp), no D2Win control list	d2win-messages.md
 004fa4b0	d2d's front end keeps its fields, rows and buttons as plain structs (apps/d2d/ui.hpp, frontend.hpp, text_box.hpp), no D2Win control list	d2win-messages.md
 004fa4c0	d2d's front end reads SDL events itself (apps/d2d/frontend)	d2win-messages.md
 004fa4f0	d2d's front end reads SDL events itself (apps/d2d/frontend)	d2win-messages.md
@@ -1170,16 +1260,19 @@ address	replacement	doc
 005015f0	d2d keeps its decoded sprites, COFs and tiles in its own maps (apps/d2d/scene.hpp)	src-frontier.md
 005028a0	d2d's strings own their memory	src-frontier.md `text_list_free`
 005031d0	d2d names layers and files with strings, no space-padded 4-byte tokens (components/compcode, apps/d2d/load.cpp)	gfx.md
+00503220	d2d's COF is a parsed value (components/cof)	src-frontier.md
 00503250	d2d keeps its decoded sprites, COFs and tiles in its own maps (apps/d2d/scene.hpp, components/drlg/tile_pick.hpp)	src-frontier.md "The sprite cache, tile getters and the DC6 row writers"
 00503340	d2d keeps its decoded sprites, COFs and tiles in its own maps (apps/d2d/scene.hpp, components/drlg/tile_pick.hpp)	src-frontier.md "The sprite cache, tile getters and the DC6 row writers"
 00503410	d2d keeps its decoded sprites, COFs and tiles in its own maps (apps/d2d/scene.hpp, components/drlg/tile_pick.hpp)	src-frontier.md "The sprite cache, tile getters and the DC6 row writers"
 005035f0	d2d keeps its decoded COFs in its own maps and draws a portrait from the save each frame (apps/d2d/scene.hpp, frontend.cpp:238)	src-frontier.md
 00503640	d2d keeps its decoded COFs in its own maps and draws a portrait from the save each frame (apps/d2d/scene.hpp, frontend.cpp:238)	src-frontier.md
+00503920	a figure's direction is composite_frames' argument (apps/d2d/render/world_view.cpp)	compcode.md
 00504100	d2d keeps its decoded sprites, COFs and tiles in its own maps (apps/d2d/scene.hpp)	src-frontier.md
 005041b0	d2d keeps its decoded sprites, COFs and tiles in its own maps (apps/d2d/scene.hpp)	src-frontier.md
 005042f0	d2d keeps its decoded COFs in its own maps and draws a portrait from the save each frame (apps/d2d/scene.hpp, frontend.cpp:238)	src-frontier.md
 005043e0	d2d reads the excel tables itself (components/txt, components/txtbin)	table-loaders.md
 00504430	d2d reads the excel tables itself (components/txt, components/txtbin)	table-loaders.md
+00504d60	d2d takes only saves from 1.10 on (components/d2s/d2s.hpp kMinVersion), whose body layers are 1..3 and head a helm's	compcode.md
 00505100	d2d keeps its decoded sprites, COFs and tiles in its own maps (apps/d2d/scene.hpp)	src-frontier.md
 00505150	d2d keeps its decoded COFs in its own maps and draws a portrait from the save each frame (apps/d2d/scene.hpp, frontend.cpp:238)	src-frontier.md
 00505160	d2d keeps its decoded COFs in its own maps and draws a portrait from the save each frame (apps/d2d/scene.hpp, frontend.cpp:238)	src-frontier.md
@@ -1199,6 +1292,8 @@ address	replacement	doc
 00506da0	d2d's front end reads SDL events itself in one loop (apps/d2d/main.cpp)	d2win-messages.md
 00506e00	d2d's front end reads SDL events itself in one loop (apps/d2d/main.cpp)	d2win-messages.md
 00506e60	d2d's front end keeps its fields and buttons as plain structs (apps/d2d/ui.hpp Button, frontend.hpp), no D2Win control list	d2win-messages.md
+005070d0	d2d keeps its decoded sprites, COFs and tiles in its own maps (apps/d2d/scene.hpp)	list-control-new.md
+00507140	d2d keeps its decoded sprites, COFs and tiles in its own maps (apps/d2d/scene.hpp)	list-control-new.md
 005075e0	d2d's front end keeps its fields and buttons as plain structs (apps/d2d/ui.hpp Button, frontend.hpp), no D2Win control list	d2win-messages.md
 00507850	d2d's front end keeps its fields and buttons as plain structs (apps/d2d/ui.hpp Button, frontend.hpp), no D2Win control list	d2win-messages.md
 00507af0	d2d's front end keeps its fields and buttons as plain structs (apps/d2d/ui.hpp Button, frontend.hpp), no D2Win control list	d2win-messages.md
@@ -1352,6 +1447,8 @@ address	replacement	doc
 005125e0	d2d draws through its own renderer (docs/design/rendering.md)	video-drivers.md
 00512680	d2d draws through its own renderer (docs/design/rendering.md)	video-drivers.md
 00512700	d2d has no DirectDraw driver	src-frontier.md `ddraw_get_14`
+00512a50	d2d draws through its own renderer (docs/design/rendering.md)	video-drivers.md
+00512c20	d2d draws through its own renderer (docs/design/rendering.md)	video-drivers.md
 00512ed0	d2d draws through its own renderer (docs/design/rendering.md)	video-drivers.md
 00513330	d2d draws through its own renderer (docs/design/rendering.md)	video-drivers.md
 00513380	d2d draws through its own renderer (docs/design/rendering.md)	video-drivers.md
@@ -1466,7 +1563,18 @@ address	replacement	doc
 0052ae50	d2d reaches a game host through TcpConnection and JoinSession (components/net), single player through LocalTransport: no connect thread, no packet queues	net-join.md
 0052aeb0	d2d reaches a game host through TcpConnection and JoinSession (components/net), single player through LocalTransport: no connect thread, no packet queues	net-join.md
 0052b050	d2d reaches a game host through TcpConnection and JoinSession (components/net), single player through LocalTransport: no connect thread, no packet queues	net-join.md
+0052b0e0	LocalTransport carries single player's commands, the encoded View its state (components/game/protocol.hpp, apps/d2d/session)	qserver.md
+0052b250	lan::Host::poll seats at most kMaxClients (3) connections in all, so none of game.exe's 8 per IP can be reached (components/net/lan.cpp)	qserver.md
+0052b280	d2d's host has no ban list to turn off (lan::Host, components/net/lan.hpp)	qserver.md
+0052b2d0	FrameReader cuts the stream, Host::Event::Command carries it to ClientSession::lan_poll's orders (components/net/lan.cpp, apps/d2d/session/lan.cpp)	qserver.md
+0052b2f0	FrameReader cuts the stream, Host::Event::Command carries it to ClientSession::lan_poll's orders (components/net/lan.cpp, apps/d2d/session/lan.cpp)	qserver.md
+0052b570	Host::close, Host::kick and Host::retire (components/net/lan.cpp), finish_step (tcp.cpp)	qserver.md
+0052b5e0	one game per host, so a connection only needs its player: ClientSession::LanPlayer {client, id} (apps/d2d/session.hpp)	qserver.md
+0052b610	one game per host, so a connection only needs its player: ClientSession::LanPlayer {client, id} (apps/d2d/session.hpp)	qserver.md
+0052b690	LocalTransport carries single player's commands, the encoded View its state (components/game/protocol.hpp, apps/d2d/session)	qserver.md
+0052b750	Host::Event::Left and ClientSession::lan_remove (components/net/lan.cpp, apps/d2d/session/lan.cpp)	qserver.md
 0052b780	d2d reaches a game host through TcpConnection and JoinSession (components/net), single player through LocalTransport: no connect thread, no packet queues	net-join.md
+0052b7a0	lan::Host::listen and TcpListener::listen (components/net/lan.cpp, tcp.cpp); single player needs no server	qserver.md
 0052b7e0	d2d reaches a game host through TcpConnection and JoinSession (components/net), single player through LocalTransport: no connect thread, no packet queues	net-join.md
 0052b810	d2d reaches a game host through TcpConnection and JoinSession (components/net), single player through LocalTransport: no connect thread, no packet queues	net-join.md
 0052b820	d2d reaches a game host through TcpConnection and JoinSession (components/net), single player through LocalTransport: no connect thread, no packet queues	net-join.md
@@ -1508,6 +1616,7 @@ address	replacement	doc
 00534880	d2d holds game state in C++ containers that free themselves (no pool to allocate from or free to)	state-memory.md
 00534970	d2d holds game state in C++ containers that free themselves (no pool to allocate from or free to)	state-memory.md
 00534a50	d2d holds game state in C++ containers that free themselves (no pool to allocate from or free to)	state-memory.md
+00534ad0	d2d's World runs a player's regen and pets each tick (components/game/fight/setup.cpp, pets.cpp): no timer to file	player-frontier.md
 005356b0	d2d's host keeps each joined client in Host::Client (components/net/lan.hpp) and the player's act, class and name in the World: no client record, id or name tables	net-join.md
 00535e80	d2d keeps the vendors' stock, gamble lists and talkers in maps by NPC (World::stocks, kept_gambles, npc_talkers): no vendor records	store.md
 00535ea0	d2d keeps the vendors' stock, gamble lists and talkers in maps by NPC (World::stocks, kept_gambles, npc_talkers): no vendor records	store.md
@@ -1614,22 +1723,31 @@ address	replacement	doc
 00543800	d2d holds game state in C++ containers that free themselves (no pool to allocate from or free to)	state-memory.md
 005455b0	d2d's View carries each player's quest words and log every tick: no quest packets to resend	quests.md
 005456f0	d2d's View carries each player's quest words and log every tick: no quest packets to resend	quests.md
+00545780	quest_talk (components/game/world/quests/shared.cpp) asks every quest for that NPC's lines each time a talk opens or a line is heard (tick.cpp:844, commands.cpp): no list to send again	quests.md
 00546e90	d2d holds game state in C++ containers that free themselves (no pool to allocate from or free to)	state-memory.md
 00546fb0	d2d keeps a game's units in vectors (Fight::monsters, World::npc_states), their draw state in Scene and their sounds in Cues and Audio: no id tables or per-unit records	units.md
 00547b50	d2d holds game state in C++ containers that free themselves (no pool to allocate from or free to)	state-memory.md
 00547bb0	d2d keeps a game's units in vectors (Fight::monsters, World::npc_states), their draw state in Scene and their sounds in Cues and Audio: no id tables or per-unit records	units.md
 00548a80	d2d keeps a game's units in vectors (Fight::monsters, World::npc_states), their draw state in Scene and their sounds in Cues and Audio: no id tables or per-unit records	units.md
+00549fa0	d2d's client and host keep TCP open themselves (components/net): no keepalive command	net-packets.md
 0054c0c0	d2d's View carries each player's quest words and log every tick: no quest packets to resend	quests.md
+0054c760	d2d leaves out Misc.txt's Transmogrify: only its 11 "Not used" body parts set it, none with a rarity or a treasure class	itemmode.md
 0054f520	d2d holds game state in C++ containers that free themselves (no pool to allocate from or free to)	state-memory.md
 0054f580	d2d holds game state in C++ containers that free themselves (no pool to allocate from or free to)	state-memory.md
+00550140	d2d's portals are pairs in World::portal (an end's twin is end ^ 1): no unit link, no state 0x62 with stats 0x161 / 0x162	objects.md
 00552a00	d2d holds game state in C++ containers that free themselves (no pool to allocate from or free to)	state-memory.md
 00552a40	d2d holds game state in C++ containers that free themselves (no pool to allocate from or free to)	state-memory.md
+00552af0	d2d indexes each player's town portal pair (Hero::portal_pair, World::portal): no owner word on the portal object	objects.md
+00552b10	d2d indexes each player's town portal pair (Hero::portal_pair, World::portal): no owner word on the portal object	objects.md
 00552db0	d2d holds game state in C++ containers that free themselves (no pool to allocate from or free to)	state-memory.md
 00553060	d2d holds game state in C++ containers that free themselves (no pool to allocate from or free to)	state-memory.md
 005530f0	d2d holds game state in C++ containers that free themselves (no pool to allocate from or free to)	state-memory.md
+00553720	d2d's portals are pairs in World::portal (an end's twin is end ^ 1): no unit link, no state 0x62 with stats 0x161 / 0x162	objects.md
 00553970	d2d keeps a unit's timers on the unit	game-frontier.md
 00553980	d2d keeps a unit's timers on the unit	game-frontier.md
 00553f00	d2d keeps a unit's timers on the unit	game-frontier.md
+00554040	d2d's pets are values in Hero::pets, found by their skill's pettype: no per-PetType list records	pet-ai.md
+00554070	d2d's pets are values in Hero::pets, found by their skill's pettype: no per-PetType list records	pet-ai.md
 00555580	d2d holds game state in C++ containers that free themselves (no pool to allocate from or free to)	state-memory.md
 00555770	d2d holds game state in C++ containers that free themselves (no pool to allocate from or free to)	state-memory.md
 00555ae0	d2d holds game state in C++ containers that free themselves (no pool to allocate from or free to)	state-memory.md
@@ -1639,7 +1757,13 @@ address	replacement	doc
 00557fa0	d2d holds game state in C++ containers that free themselves (no pool to allocate from or free to)	detach-item-from-container.md
 00557fd0	d2d holds game state in C++ containers that free themselves (no pool to allocate from or free to)	detach-item-from-container.md
 00557ff0	d2d holds game state in C++ containers that free themselves (no pool to allocate from or free to)	detach-item-from-container.md
+00558270	d2d makes an item from the old one directly (rules::imbue_item)	items-lifecycle.md
+0055b440	d2d's View carries every other player's roster row (World::view's roster_row: party button, relation flags) each tick: no 0x8b packet	net-packets.md
 0055b780	d2d holds game state in C++ containers that free themselves (no pool to allocate from or free to)	collision.md
+0055b7e0	d2d's units, items and roster entries are C++ structs read by field	units.md
+0055d9d0	d2d's View carries life, mana, stamina and the hand skills each tick: no snapshot to compare before a send	net-packets.md
+0055df10	d2d keeps an inventory's items in a vector, each with its location, page, column and row (d2s::Item): no item links, grid cells or inventory record	inventory.md
+0055ed30	d2d's drink leaves a refused item where it was (no lift before the use): nothing to put back in its cell	items.md
 0055fde0	settle_requirements runs after each stat change	items.md
 00563470	d2d holds game state in C++ containers that free themselves (no pool to allocate from or free to)	itemmode.md
 00564250	d2d's host has one thread	net-join.md
@@ -1653,22 +1777,70 @@ address	replacement	doc
 00566bf0	d2d holds game state in C++ containers that free themselves (no pool to allocate from or free to)	state-memory.md
 00566e20	d2d keeps an inventory's items in a vector, each with its location, page, column and row (d2s::Item): no item links, grid cells or inventory record	inventory.md
 0056c2a0	d2d holds game state in C++ containers that free themselves (no pool to allocate from or free to)	state-memory.md
+00570850	d2d's host sends each client its View, encoded against what it was sent last (components/game/replication.cpp encode_view), and events in each player's own list (ev::*): no per-unit S->C packets or message queues	net-packets.md
+00570e30	d2d's host sends each client its View, encoded against what it was sent last (components/game/replication.cpp encode_view), and events in each player's own list (ev::*): no per-unit S->C packets or message queues	net-packets.md
+00571580	d2d's host sends each client its View, encoded against what it was sent last (components/game/replication.cpp encode_view), and events in each player's own list (ev::*): no per-unit S->C packets or message queues	net-packets.md
+005715a0	d2d's host sends each client its View, encoded against what it was sent last (components/game/replication.cpp encode_view), and events in each player's own list (ev::*): no per-unit S->C packets or message queues	net-packets.md
+00571600	d2d's host sends each client its View, encoded against what it was sent last (components/game/replication.cpp encode_view), and events in each player's own list (ev::*): no per-unit S->C packets or message queues	net-packets.md
+00571620	d2d's host sends each client its View, encoded against what it was sent last (components/game/replication.cpp encode_view), and events in each player's own list (ev::*): no per-unit S->C packets or message queues	net-packets.md
+00571740	d2d's host sends each client its View, encoded against what it was sent last (components/game/replication.cpp encode_view), and events in each player's own list (ev::*): no per-unit S->C packets or message queues	net-packets.md
+005717c0	d2d's host sends each client its View, encoded against what it was sent last (components/game/replication.cpp encode_view), and events in each player's own list (ev::*): no per-unit S->C packets or message queues	net-packets.md
+00571840	d2d's host sends each client its View, encoded against what it was sent last (components/game/replication.cpp encode_view), and events in each player's own list (ev::*): no per-unit S->C packets or message queues	net-packets.md
+005718c0	d2d's host sends each client its View, encoded against what it was sent last (components/game/replication.cpp encode_view), and events in each player's own list (ev::*): no per-unit S->C packets or message queues	net-packets.md
+00571a10	d2d's host sends each client its View, encoded against what it was sent last (components/game/replication.cpp encode_view), and events in each player's own list (ev::*): no per-unit S->C packets or message queues	net-packets.md
+00571aa0	d2d's host sends each client its View, encoded against what it was sent last (components/game/replication.cpp encode_view), and events in each player's own list (ev::*): no per-unit S->C packets or message queues	net-packets.md
+00571c60	d2d's host sends each client its View, encoded against what it was sent last (components/game/replication.cpp encode_view), and events in each player's own list (ev::*): no per-unit S->C packets or message queues	net-packets.md
 00571f40	d2d holds game state in C++ containers that free themselves (no pool to allocate from or free to)	state-memory.md
 00572560	d2d holds game state in C++ containers that free themselves (no pool to allocate from or free to)	state-memory.md
 00572620	d2d holds game state in C++ containers that free themselves (no pool to allocate from or free to)	state-memory.md
+005726c0	d2d's host sends each client its View, encoded against what it was sent last (components/game/replication.cpp encode_view), and events in each player's own list (ev::*): no per-unit S->C packets or message queues	net-packets.md
 00572ba0	d2d holds game state in C++ containers that free themselves (no pool to allocate from or free to)	state-memory.md
 00572bc0	d2d holds game state in C++ containers that free themselves (no pool to allocate from or free to)	state-memory.md
+00572ea0	d2d keeps who talks to an NPC in World::npc_talkers and the open deal in Hero::store / hire list: no trading state on the talker's node	town-npcs.md
+00572ee0	d2d keeps who talks to an NPC in World::npc_talkers and the open deal in Hero::store / hire list: no trading state on the talker's node	town-npcs.md
 00573100	a monster's AI control and data are struct Monster's members (components/game/ai/units.hpp: ai_state, ai_state2, ai_state3, left_mode, set_id)	monster-ai.md
 005734e0	a monster's AI control and data are struct Monster's members (components/game/ai/units.hpp: ai_state, ai_state2, ai_state3, left_mode, set_id)	monster-ai.md
+00573500	a monster's AI control and data are struct Monster's members (components/game/ai/units.hpp: ai_state, ai_state2, ai_state3, left_mode, set_id)	monster-ai.md
+00573520	a monster's AI control and data are struct Monster's members (components/game/ai/units.hpp: ai_state, ai_state2, ai_state3, left_mode, set_id)	monster-ai.md
+00573540	a monster's AI control and data are struct Monster's members (components/game/ai/units.hpp: ai_state, ai_state2, ai_state3, left_mode, set_id)	monster-ai.md
+00573570	a monster's AI control and data are struct Monster's members (components/game/ai/units.hpp: ai_state, ai_state2, ai_state3, left_mode, set_id)	monster-ai.md
 00573640	d2d holds game state in C++ containers that free themselves (no pool to allocate from or free to)	state-memory.md
 005736a0	d2d holds game state in C++ containers that free themselves (no pool to allocate from or free to)	state-memory.md
+00573750	d2d keeps a unit's place, path and target on the unit itself (Unit x, y, path): no path record	collision.md
+00573ae0	d2d's host sends each client its View, encoded against what it was sent last (components/game/replication.cpp encode_view), and events in each player's own list (ev::*): no per-unit S->C packets or message queues	net-packets.md
+00574410	d2d's host sends each client its View, encoded against what it was sent last (components/game/replication.cpp encode_view), and events in each player's own list (ev::*): no per-unit S->C packets or message queues	net-packets.md
+00574540	d2d's pets are values in Hero::pets, found by their skill's pettype: no per-PetType list records	pet-ai.md
 005746d0	d2d's pets are owned values	player-frontier.md `pet_lists_free_all`
+00574930	d2d's host sends each client its View, encoded against what it was sent last (components/game/replication.cpp encode_view), and events in each player's own list (ev::*): no per-unit S->C packets or message queues	net-packets.md
+005749b0	d2d's pets are values in Hero::pets, found by their skill's pettype: no per-PetType list records	pet-ai.md
 00574bd0	d2d's pets are owned values	player-frontier.md
+00574f80	d2d's host sends each client its View, encoded against what it was sent last (components/game/replication.cpp encode_view), and events in each player's own list (ev::*): no per-unit S->C packets or message queues	net-packets.md
+005752b0	d2d's pets are values in Hero::pets, erased as they die or their room is left: no list node outliving its unit to drop	pet-ai.md
+00575590	d2d's pets are values in Hero::pets, erased as they die or their room is left: no list node outliving its unit to drop	pet-ai.md
+00575630	d2d's host sends each client its View, encoded against what it was sent last (components/game/replication.cpp encode_view): no changed-unit list, changed-state words or per-client update pass	net-packets.md
 00575af0	d2d holds game state in C++ containers that free themselves (no pool to allocate from or free to)	state-memory.md
+005762c0	d2d keeps the vendors' stock, gamble lists and talkers in maps by NPC (World::stocks, kept_gambles, npc_talkers): no vendor records, no proxy inventory, no per-item store flags	store.md
+00576650	d2d keeps the vendors' stock, gamble lists and talkers in maps by NPC (World::stocks, kept_gambles, npc_talkers): no vendor records, no proxy inventory, no per-item store flags	store.md
+005766d0	d2d keeps the vendors' stock, gamble lists and talkers in maps by NPC (World::stocks, kept_gambles, npc_talkers): no vendor records, no proxy inventory, no per-item store flags	store.md
+00576c30	d2d keeps the vendors' stock, gamble lists and talkers in maps by NPC (World::stocks, kept_gambles, npc_talkers): no vendor records, no proxy inventory, no per-item store flags	store.md
 00577470	d2d keeps stats in plain arrays (d2s::Stats, an item's props, a monster's state slots): no stat list to sort, queue, push up, make or free	stats.md
+00577f30	d2d's Buy and Hire deal with the NPC the player's store or hire list is open at (Hero::store.npc): no NPC id in the command to refuse	store.md
+00577fe0	d2d's Buy and Hire deal with the NPC the player's store or hire list is open at (Hero::store.npc): no NPC id in the command to refuse	store.md
+00579360	d2d keeps the vendors' stock, gamble lists and talkers in maps by NPC (World::stocks, kept_gambles, npc_talkers): no vendor records, no proxy inventory, no per-item store flags	store.md
+0057f190	d2d holds one UnitState per player: a pending action is attack_mon / interact_npc / pick_item (world/tick.cpp)	collision.md
+0057f1f0	d2d holds one UnitState per player: a pending action is attack_mon / interact_npc / pick_item (world/tick.cpp)	collision.md
 0057f690	a player's corpses are a vector (Player::corpses), erased as each goes	items-lifecycle.md
+0057fdc0	d2d's players take a mode through Fight::set_pmode and start their skill there: no table of mode entries by target kind (0x6e1740)	combat.md
+0057fe90	d2d's players take a mode through Fight::set_pmode and start their skill there: no table of mode entries by target kind (0x6e1740)	combat.md
+005801e0	d2d's View carries life, mana, stamina and the hand skills each tick: no snapshot to compare before a send	net-packets.md
+005805d0	d2d's View carries every unit's life: no life byte in a packet	net-packets.md
+00580860	d2d's host sends each client its View, encoded against what it was sent last (components/game/replication.cpp encode_view): no changed-unit list, changed-state words or per-client update pass	net-packets.md
 00581220	d2d keeps a unit's timers on the unit	game-frontier.md
+00581a20	d2d's host sends each client its View, encoded against what it was sent last (components/game/replication.cpp encode_view): no changed-unit list, changed-state words or per-client update pass	net-packets.md
+00581ad0	d2d's host sends each client its View, encoded against what it was sent last (components/game/replication.cpp encode_view): no changed-unit list, changed-state words or per-client update pass	net-packets.md
 00586ad0	d2d keeps a unit's timers on the unit	game-frontier.md
+00586c40	d2d's quest classes hold their own state (components/rules/quests)	quests.md
+00589070	d2d's View carries each player's quest words and log every tick: no quest packets to resend	quests.md
 0058d0c0	World::doors keeps each statue's and the altar's mode by level and object (components/game/world/quests/act5.cpp)	quests-act5.md
 0058d110	World::doors keeps each statue's and the altar's mode by level and object (components/game/world/quests/act5.cpp)	quests-act5.md
 0058d150	World::doors keeps each statue's and the altar's mode by level and object (components/game/world/quests/act5.cpp)	quests-act5.md
@@ -1680,18 +1852,49 @@ address	replacement	doc
 0058ed80	d2d holds game state in C++ containers that free themselves (no pool to allocate from or free to)	state-memory.md
 0058f000	a monster's AI control and data are struct Monster's members (components/game/ai/units.hpp: ai_state, ai_state2, ai_state3, left_mode, set_id)	monster-ai.md
 0058f350	d2d holds game state in C++ containers that free themselves (no pool to allocate from or free to)	state-memory.md
+0058f440	d2d keeps a left level's monsters whole (Fight::kept), their mods, leader and minions with them: no inactive-unit record to remake them from	monsters.md
+0058f4d0	d2d keeps a left level's monsters whole (Fight::kept), their mods, leader and minions with them: no inactive-unit record to remake them from	monsters.md
 0058f810	d2d holds game state in C++ containers that free themselves (no pool to allocate from or free to)	state-memory.md
+0058f9b0	d2d's quest classes hold their own state (components/rules/quests)	quests.md
+00592860	d2d's quest classes hold their own state (components/rules/quests)	quests.md
+00592880	d2d's View carries each player's quest words and log every tick: no quest packets to resend	quests.md
+005973f0	d2d's host sends each client its View, encoded against what it was sent last (components/game/replication.cpp encode_view): no changed-item flags, no per-item, missile or monster packets	net-packets.md
+00597890	d2d's host sends each client its View, encoded against what it was sent last (components/game/replication.cpp encode_view): no changed-item flags, no per-item, missile or monster packets	net-packets.md
+005979b0	d2d's host sends each client its View, encoded against what it was sent last (components/game/replication.cpp encode_view): no changed-item flags, no per-item, missile or monster packets	net-packets.md
+00597a20	d2d's host sends each client its View, encoded against what it was sent last (components/game/replication.cpp encode_view): no changed-item flags, no per-item, missile or monster packets	net-packets.md
+00597b00	d2d's host sends each client its View, encoded against what it was sent last (components/game/replication.cpp encode_view): no changed-item flags, no per-item, missile or monster packets	net-packets.md
+00597c70	d2d's host sends each client its View, encoded against what it was sent last (components/game/replication.cpp encode_view): no changed-item flags, no per-item, missile or monster packets	net-packets.md
+00597d70	d2d's host sends each client its View, encoded against what it was sent last (components/game/replication.cpp encode_view): no changed-item flags, no per-item, missile or monster packets	net-packets.md
 005991b0	d2d's quest classes hold their own state (components/rules/quests)	quests.md
+0059a480	d2d's quest classes hold their own state (components/rules/quests)	quests-act2.md
+0059b4a0	d2d's quest classes hold their own state (components/rules/quests)	quests-act2.md
 0059b6c0	d2d's quest classes hold their own state (components/rules/quests)	quests.md
 0059b6d0	d2d's quest classes hold their own state (components/rules/quests)	quests.md
 0059c3b0	d2d's quest classes hold their own state (components/rules/quests)	quests.md
+0059d6a0	d2d's client is given the tomb's symbol with the quest state (rules::SevenTombsQuest, View::game_quests): no 0x50 packet	quests.md
+0059e330	d2d's quest classes hold their own state (components/rules/quests)	quests-act2.md
+0059e530	d2d's quest classes hold their own state (components/rules/quests)	quests-act2.md
 0059f840	d2d holds game state in C++ containers that free themselves (no pool to allocate from or free to)	state-memory.md
 0059f8a0	d2d holds game state in C++ containers that free themselves (no pool to allocate from or free to)	state-memory.md
 0059f8e0	d2d holds game state in C++ containers that free themselves (no pool to allocate from or free to)	state-memory.md
+0059fee0	d2d's host sends each client its View, encoded against what it was sent last (components/game/replication.cpp encode_view): no changed-item flags, no per-item, missile or monster packets	net-packets.md
+005a0000	d2d's txt tables are vectors of its own row structs, indexed with a bounds check	units.md
+005a0140	a monster's AI control and data are struct Monster's members (components/game/ai/units.hpp: ai_state, ai_state2, ai_state3, left_mode, set_id)	monster-ai.md
+005a4360	d2d's rules::umod handling runs each modifier where its event happens (fight/deaths.cpp, fight/uniques.cpp)	monsters.md
+005a4390	d2d's rules::umod handling runs each modifier where its event happens (fight/deaths.cpp, fight/uniques.cpp)	monsters.md
+005a43b0	d2d's rules::umod handling runs each modifier where its event happens (fight/deaths.cpp, fight/uniques.cpp)	monsters.md
+005a4440	d2d keeps a left level's monsters whole (Fight::kept), their mods, leader and minions with them: no inactive-unit record to remake them from	monsters.md
+005a46e0	d2d keeps a left level's monsters whole (Fight::kept), their mods, leader and minions with them: no inactive-unit record to remake them from	monsters.md
+005a4ee0	d2d's units, items and roster entries are C++ structs read by field	units.md
+005a5650	d2d's View carries every unit's life: no life byte in a packet	net-packets.md
 005a6190	a monster's AI control and data are struct Monster's members (components/game/ai/units.hpp: ai_state, ai_state2, ai_state3, left_mode, set_id)	monster-ai.md
 005a61f0	a monster's AI control and data are struct Monster's members (components/game/ai/units.hpp: ai_state, ai_state2, ai_state3, left_mode, set_id)	monster-ai.md
 005a6490	d2d holds game state in C++ containers that free themselves (no pool to allocate from or free to)	state-memory.md
 005a64d0	d2d holds game state in C++ containers that free themselves (no pool to allocate from or free to)	state-memory.md
+005a78a0	d2d's World steps each monster's mode itself (monster_update, Monster::set_mode): no table of per-mode start / action / end functions	combat.md
+005a7b30	d2d's World steps each monster's mode itself (monster_update, Monster::set_mode): no table of per-mode start / action / end functions	combat.md
+005a7ba0	d2d's World steps each monster's mode itself (monster_update, Monster::set_mode): no table of per-mode start / action / end functions	combat.md
+005a7be0	d2d's World steps each monster's mode itself (monster_update, Monster::set_mode): no table of per-mode start / action / end functions	combat.md
 005adcc0	d2d keeps a unit's timers on the unit	game-frontier.md
 005b0d60	a monster's AI control and data are struct Monster's members (components/game/ai/units.hpp: ai_state, ai_state2, ai_state3, left_mode, set_id)	monster-ai.md
 005b0d70	a monster's AI control and data are struct Monster's members (components/game/ai/units.hpp: ai_state, ai_state2, ai_state3, left_mode, set_id)	monster-ai.md
@@ -1699,9 +1902,16 @@ address	replacement	doc
 005b1a20	d2d holds game state in C++ containers that free themselves (no pool to allocate from or free to)	state-memory.md
 005b6930	d2d's quest classes hold their own state (components/rules/quests)	quests.md
 005b6e20	d2d's quest classes hold their own state (components/rules/quests)	quests.md
+005b7010	d2d's quest classes hold their own state (components/rules/quests)	quests.md
+005be180	d2d's Identify is a cursor mode of the session and an index into the hero's items, checked by World (components/game/world/commands.cpp): no targeting flag on items	inventory.md
+005be1c0	d2d's Identify is a cursor mode of the session and an index into the hero's items, checked by World (components/game/world/commands.cpp): no targeting flag on items	inventory.md
 005c0a90	d2d holds game state in C++ containers that free themselves (no pool to allocate from or free to)	state-memory.md
+005c6bf0	d2d keeps a character's skill levels in an array (d2s::Stats::skills), its item skills on the items and a cast's own words on the player or monster: no skill node list	skills.md
+005c6c50	d2d keeps a character's skill levels in an array (d2s::Stats::skills), its item skills on the items and a cast's own words on the player or monster: no skill node list	skills.md
+005d30a0	d2d's txt tables are vectors of its own row structs, indexed with a bounds check	units.md
 005dd220	a monster's AI control and data are struct Monster's members (components/game/ai/units.hpp: ai_state, ai_state2, ai_state3, left_mode, set_id)	monster-ai.md
 005dd250	a monster's AI control and data are struct Monster's members (components/game/ai/units.hpp: ai_state, ai_state2, ai_state3, left_mode, set_id)	monster-ai.md
+005dd280	a forwarder to FUN_00621f20	monster-ai.md
 005fde10	d2d keeps its decoded sprites, COFs and tiles in its own maps (apps/d2d/scene.hpp, components/drlg/tile_pick.hpp)	src-frontier.md "The sprite cache, tile getters and the DC6 row writers"
 005fe000	d2d keeps its decoded sprites, COFs and tiles in its own maps (apps/d2d/scene.hpp, components/drlg/tile_pick.hpp)	src-frontier.md "The sprite cache, tile getters and the DC6 row writers"
 005fe010	d2d keeps its decoded sprites, COFs and tiles in its own maps (apps/d2d/scene.hpp, components/drlg/tile_pick.hpp)	src-frontier.md "The sprite cache, tile getters and the DC6 row writers"
@@ -1709,6 +1919,8 @@ address	replacement	doc
 005fe070	d2d keeps its decoded sprites, COFs and tiles in its own maps (apps/d2d/scene.hpp, components/drlg/tile_pick.hpp)	src-frontier.md
 005fe080	d2d keeps its decoded sprites, COFs and tiles in its own maps (apps/d2d/scene.hpp, components/drlg/tile_pick.hpp)	dt1.md
 005fe120	d2d keeps its decoded sprites, COFs and tiles in its own maps (apps/d2d/scene.hpp, components/drlg/tile_pick.hpp)	src-frontier.md "The sprite cache, tile getters and the DC6 row writers"
+005fe1f0	d2d keeps its decoded sprites, COFs and tiles in its own maps (apps/d2d/scene.hpp, components/drlg/tile_pick.hpp)	celcmp.md
+005fe280	d2d keeps its decoded sprites, COFs and tiles in its own maps (apps/d2d/scene.hpp, components/drlg/tile_pick.hpp)	celcmp.md
 005fe990	d2d keeps its decoded sprites, COFs and tiles in its own maps (apps/d2d/scene.hpp, components/drlg/tile_pick.hpp)	src-frontier.md
 005fec50	d2d keeps its decoded sprites, COFs and tiles in its own maps (apps/d2d/scene.hpp, components/drlg/tile_pick.hpp)	src-frontier.md
 005fec90	d2d keeps its decoded sprites, COFs and tiles in its own maps (apps/d2d/scene.hpp, components/drlg/tile_pick.hpp)	src-frontier.md "The sprite cache, tile getters and the DC6 row writers"
@@ -1739,8 +1951,12 @@ address	replacement	doc
 006004e0	d2d keeps its decoded sprites, COFs and tiles in its own maps (apps/d2d/scene.hpp, components/drlg/tile_pick.hpp)	src-frontier.md "The sprite cache, tile getters and the DC6 row writers"
 006006b0	d2d keeps its decoded sprites, COFs and tiles in its own maps (apps/d2d/scene.hpp, components/drlg/tile_pick.hpp)	dt1.md
 00600710	d2d keeps its decoded sprites, COFs and tiles in its own maps (apps/d2d/scene.hpp, components/drlg/tile_pick.hpp)	src-frontier.md "The sprite cache, tile getters and the DC6 row writers"
+00600c00	d2d keeps its decoded sprites, COFs and tiles in its own maps (apps/d2d/scene.hpp, components/drlg/tile_pick.hpp)	celcmp.md
 00600cb0	d2d keeps its decoded sprites, COFs and tiles in its own maps (apps/d2d/scene.hpp, components/drlg/tile_pick.hpp)	src-frontier.md
 00600d30	d2d keeps its decoded sprites, COFs and tiles in its own maps (apps/d2d/scene.hpp, components/drlg/tile_pick.hpp)	cof-draw-order.md
+00601650	d2d draws through its own renderer (docs/design/rendering.md)	celcmp.md
+00601730	d2d draws through its own renderer (docs/design/rendering.md)	celcmp.md
+00601840	d2d draws through its own renderer (docs/design/rendering.md)	celcmp.md
 00601a30	d2d keeps its decoded sprites, COFs and tiles in its own maps (apps/d2d/scene.hpp, components/drlg/tile_pick.hpp)	celcmp.md
 00601a40	d2d keeps its decoded sprites, COFs and tiles in its own maps (apps/d2d/scene.hpp, components/drlg/tile_pick.hpp)	celcmp.md
 00601a50	d2d keeps its decoded sprites, COFs and tiles in its own maps (apps/d2d/scene.hpp, components/drlg/tile_pick.hpp)	celcmp.md
@@ -1849,6 +2065,7 @@ address	replacement	doc
 00610ca0	the standard library's containers (std::unordered_map, std::vector) for Storm's TSHashTable / TSExplicitList templates	chat-ignorelist.md
 00610d30	the standard library's containers (std::unordered_map, std::vector) for Storm's TSHashTable / TSExplicitList templates	chat-ignorelist.md
 00610df0	the standard library's containers (std::unordered_map, std::vector) for Storm's TSHashTable / TSExplicitList templates	chat-ignorelist.md
+006117d0	d2d's txt tables are vectors of its own row structs, indexed with a bounds check	units.md
 006118b0	d2d reads the tables into its own containers (components/txt, gamedata_load): no loader to match	datatbls.md "Where d2d does the same"
 00611bd0	d2d reads the tables into its own containers (components/txt, gamedata_load): no loader to match	datatbls.md "Where d2d does the same"
 00611c70	d2d reads the tables into its own containers (components/txt, gamedata_load): no loader to match	datatbls.md "Where d2d does the same"
@@ -1875,6 +2092,7 @@ address	replacement	doc
 006196e0	d2d keeps its levels, rooms, grids and DS1s in vectors for the game's life: nothing to allocate, free or rebuild	drlg.md
 00619720	d2d keeps its levels, rooms, grids and DS1s in vectors for the game's life: nothing to allocate, free or rebuild	drlg.md
 00619800	d2d keeps its levels, rooms, grids and DS1s in vectors for the game's life: nothing to allocate, free or rebuild	drlg.md
+00619f90	d2d's host sends each client its View, encoded against what it was sent last (components/game/replication.cpp encode_view): no changed-unit list, changed-state words or per-client update pass	net-packets.md
 0061a070	d2d keeps its levels, rooms, grids and DS1s in vectors for the game's life: nothing to allocate, free or rebuild	drlg.md
 0061a0c0	d2d keeps its levels, rooms, grids and DS1s in vectors for the game's life: nothing to allocate, free or rebuild	drlg.md
 0061a140	d2d keeps its levels, rooms, grids and DS1s in vectors for the game's life: nothing to allocate, free or rebuild	drlg.md
@@ -1886,7 +2104,10 @@ address	replacement	doc
 0061aa20	d2d keeps its levels, rooms, grids and DS1s in vectors for the game's life: nothing to allocate, free or rebuild	drlg.md
 0061aac0	d2d keeps its levels, rooms, grids and DS1s in vectors for the game's life: nothing to allocate, free or rebuild	drlg.md
 0061aae0	d2d keeps its levels, rooms, grids and DS1s in vectors for the game's life: nothing to allocate, free or rebuild	drlg.md
+0061ab60	d2d's host sends each client its View, encoded against what it was sent last (components/game/replication.cpp encode_view): no changed-unit list, changed-state words or per-client update pass	net-packets.md
 0061ae80	d2d keeps its levels, rooms, grids and DS1s in vectors for the game's life: nothing to allocate, free or rebuild	drlg.md
+0061af10	d2d keeps its levels, rooms, grids and DS1s in vectors for the game's life: nothing to allocate, free or rebuild	drlg.md
+0061af60	d2d keeps its levels, rooms, grids and DS1s in vectors for the game's life: nothing to allocate, free or rebuild	drlg.md
 0061b320	d2d keeps its levels, rooms, grids and DS1s in vectors for the game's life: nothing to allocate, free or rebuild	drlg.md
 0061b490	d2d keeps its levels, rooms, grids and DS1s in vectors for the game's life: nothing to allocate, free or rebuild	drlg.md
 0061b4f0	d2d keeps its levels, rooms, grids and DS1s in vectors for the game's life: nothing to allocate, free or rebuild	drlg.md
@@ -1899,6 +2120,10 @@ address	replacement	doc
 0061b7b0	d2d keeps its levels, rooms, grids and DS1s in vectors for the game's life: nothing to allocate, free or rebuild	drlg.md
 0061b7e0	d2d keeps its levels, rooms, grids and DS1s in vectors for the game's life: nothing to allocate, free or rebuild	drlg.md
 0061bec0	d2d holds game state in C++ containers that free themselves (no pool to allocate from or free to)	state-memory.md
+0061c040	d2d's host sends the Day with each View (components/game/replication.cpp): no change flag	lighting.md
+0061c0b0	struct Day (components/rules/world/light.hpp) holds the phase, time and light as members	lighting.md
+0061c100	struct Day (components/rules/world/light.hpp) holds the phase, time and light as members	lighting.md
+0061c330	struct Day (components/rules/world/light.hpp) holds the phase, time and light as members	lighting.md
 0061dc60	d2d holds game state in C++ containers that free themselves (no pool to allocate from or free to)	state-memory.md
 0061dd00	d2d reads the tables into its own containers (components/txt, gamedata_load): no loader to match	datatbls.md
 0061de00	d2d reads the tables into its own containers (components/txt, gamedata_load): no loader to match	datatbls.md "Where d2d does the same"
@@ -1915,12 +2140,28 @@ address	replacement	doc
 0061fae0	d2d reads the tables into its own containers (components/txt, gamedata_load): no loader to match	datatbls.md
 0061fbf0	d2d reads the tables into its own containers (components/txt, gamedata_load): no free to match	datatbls.md "Where d2d does the same"
 006200d0	d2d reads the tables into its own containers (components/txt, gamedata_load): no free to match	datatbls.md "Where d2d does the same"
+00620150	d2d keeps a character's skill levels in an array (d2s::Stats::skills), its item skills on the items and a cast's own words on the player or monster: no skill node list	state-memory.md
+00620210	d2d keeps a character's skill levels in an array (d2s::Stats::skills), its item skills on the items and a cast's own words on the player or monster: no skill node list	state-memory.md
 00620300	d2d holds game state in C++ containers that free themselves (no pool to allocate from or free to)	state-memory.md
+006203b0	d2d keeps a unit's place, path and target on the unit itself (Unit x, y, path): no path record	collision.md
+00620410	d2d keeps a unit's place, path and target on the unit itself (Unit x, y, path): no path record	collision.md
 00620ae0	d2d holds game state in C++ containers that free themselves (no pool to allocate from or free to)	collision.md
 00620b50	d2d holds game state in C++ containers that free themselves (no pool to allocate from or free to)	collision.md
 00620f50	d2d holds game state in C++ containers that free themselves (no pool to allocate from or free to)	collision.md
 00620fa0	d2d holds game state in C++ containers that free themselves (no pool to allocate from or free to)	collision.md
+00621150	d2d keeps a game's units in vectors (Fight::monsters, World::npc_states), their draw state in Scene and their sounds in Cues and Audio: no id tables or per-unit records	units.md
+00621870	d2d works a unit's frame, length and frame events out from AnimData and the MonSeq rows at the time asked (mode_ms, action_due_ms, d2d::rules::sequence): no frame words on the unit	combat.md
+00621920	d2d works a unit's frame, length and frame events out from AnimData and the MonSeq rows at the time asked (mode_ms, action_due_ms, d2d::rules::sequence): no frame words on the unit	combat.md
+00621b00	d2d's units, items and roster entries are C++ structs read by field	units.md
+00621b30	d2d's units, items and roster entries are C++ structs read by field	units.md
+00621c30	d2d's portals are pairs in World::portal (an end's twin is end ^ 1): no unit link, no state 0x62 with stats 0x161 / 0x162	objects.md
 00622060	d2d holds game state in C++ containers that free themselves (no pool to allocate from or free to)	state-memory.md
+006220f0	d2d's units, items and roster entries are C++ structs read by field	units.md
+00622150	d2d's units, items and roster entries are C++ structs read by field	units.md
+006222c0	d2d's units, items and roster entries are C++ structs read by field	units.md
+00622300	d2d's units, items and roster entries are C++ structs read by field	units.md
+006234c0	d2d's units, items and roster entries are C++ structs read by field	units.md
+006234f0	d2d's units, items and roster entries are C++ structs read by field	units.md
 00623520	d2d holds game state in C++ containers that free themselves (no pool to allocate from or free to)	state-memory.md
 00623570	d2d holds game state in C++ containers that free themselves (no pool to allocate from or free to)	state-memory.md
 00624780	d2d's own error reporting, allocator and logging (no Windows error box, no pool list)	runtime-support.md
@@ -1947,6 +2188,9 @@ address	replacement	doc
 00625b70	d2d keeps stats in plain arrays (d2s::Stats, an item's props, a monster's state slots): no stat list to sort, queue, push up, make or free	stats.md
 00625bb0	d2d keeps stats in plain arrays (d2s::Stats, an item's props, a monster's state slots): no stat list to sort, queue, push up, make or free	stats.md "Where d2d does the same"
 00625be0	d2d keeps stats in plain arrays (d2s::Stats, an item's props, a monster's state slots): no stat list to sort, queue, push up, make or free	stats.md "Where d2d does the same"
+00625e60	d2d keeps stats in plain arrays (d2s::Stats, an item's props, a monster's state slots): no stat list to sort, queue, push up, make or free	stats.md
+00625ef0	d2d keeps stats in plain arrays (d2s::Stats, an item's props, a monster's state slots): no stat list to sort, queue, push up, make or free	stats.md
+00626020	d2d keeps stats in plain arrays (d2s::Stats, an item's props, a monster's state slots): no stat list to sort, queue, push up, make or free	stats.md
 006261b0	d2d keeps stats in plain arrays (d2s::Stats, an item's props, a monster's state slots): no stat list to sort, queue, push up, make or free	stats.md
 00626920	d2d keeps stats in plain arrays (d2s::Stats, an item's props, a monster's state slots): no stat list to sort, queue, push up, make or free	stats.md "Where d2d does the same"
 00626c00	d2d keeps stats in plain arrays (d2s::Stats, an item's props, a monster's state slots): no stat list to sort, queue, push up, make or free	stats.md "Where d2d does the same"
@@ -1963,6 +2207,16 @@ address	replacement	doc
 00627a40	d2d keeps stats in plain arrays (d2s::Stats, an item's props, a monster's state slots): no stat list to sort, queue, push up, make or free	stats.md
 00627c90	d2d holds game state in C++ containers that free themselves (no pool to allocate from or free to)	state-memory.md
 00627d00	d2d holds game state in C++ containers that free themselves (no pool to allocate from or free to)	state-memory.md
+00627dc0	d2d's units, items and roster entries are C++ structs read by field	units.md
+00628140	d2d's units, items and roster entries are C++ structs read by field	units.md
+00628170	d2d's units, items and roster entries are C++ structs read by field	units.md
+006282d0	d2d's units, items and roster entries are C++ structs read by field	units.md
+006282f0	d2d's units, items and roster entries are C++ structs read by field	units.md
+00628320	d2d's units, items and roster entries are C++ structs read by field	units.md
+0062a060	d2d leaves out Misc.txt's Transmogrify: only its 11 "Not used" body parts set it, none with a rarity or a treasure class	itemmode.md
+0062a0a0	d2d leaves out Misc.txt's Transmogrify: only its 11 "Not used" body parts set it, none with a rarity or a treasure class	itemmode.md
+0062bb20	d2d's use cursor event names the item (ev::UseCursor), drawn as the Identify cursor: no spell icon number in a packet	items.md
+006313e0	d2d writes an item into a BitWriter that grows (components/d2s/d2s_write.hpp write_item)	items.md
 00633540	d2d reads the tables into its own containers (components/txt, gamedata_load): no free to match	datatbls.md "Where d2d does the same"
 00633590	d2d reads the tables into its own containers (components/txt, gamedata_load): no loader to match	datatbls.md
 006335f0	d2d reads the tables into its own containers (components/txt, gamedata_load): no loader to match	datatbls.md
@@ -1998,6 +2252,11 @@ address	replacement	doc
 00639420	d2d reads the tables into its own containers (components/txt, gamedata_load): no loader to match	datatbls.md "Where d2d does the same"
 00639c90	d2d reads the tables into its own containers (components/txt, gamedata_load): no free to match	datatbls.md "Where d2d does the same"
 00639cb0	d2d reads the tables into its own containers (components/txt, gamedata_load): no free to match	datatbls.md "Where d2d does the same"
+00639e30	d2d's host sends each client its View, encoded against what it was sent last (components/game/replication.cpp encode_view): no changed-unit list, changed-state words or per-client update pass	net-packets.md
+00639ee0	d2d's host sends each client its View, encoded against what it was sent last (components/game/replication.cpp encode_view): no changed-unit list, changed-state words or per-client update pass	net-packets.md
+00639f20	d2d's host sends each client its View, encoded against what it was sent last (components/game/replication.cpp encode_view): no changed-unit list, changed-state words or per-client update pass	net-packets.md
+00639f70	d2d's host sends each client its View, encoded against what it was sent last (components/game/replication.cpp encode_view): no changed-unit list, changed-state words or per-client update pass	net-packets.md
+0063a100	d2d's host sends each client its View, encoded against what it was sent last (components/game/replication.cpp encode_view): no changed-unit list, changed-state words or per-client update pass	net-packets.md
 0063a7e0	d2d keeps an inventory's items in a vector, each with its location, page, column and row (d2s::Item): no item links, grid cells or inventory record	inventory.md
 0063a810	d2d keeps an inventory's items in a vector, each with its location, page, column and row (d2s::Item): no item links, grid cells or inventory record	inventory.md
 0063a910	d2d keeps an inventory's items in a vector, each with its location, page, column and row (d2s::Item): no item links, grid cells or inventory record	inventory.md
@@ -2012,6 +2271,12 @@ address	replacement	doc
 0063c150	d2d keeps an inventory's items in a vector, each with its location, page, column and row (d2s::Item): no item links, grid cells or inventory record	inventory.md
 0063c4c0	d2d keeps an inventory's items in a vector, each with its location, page, column and row (d2s::Item): no item links, grid cells or inventory record	inventory.md
 0063cb70	d2d keeps an inventory's items in a vector, each with its location, page, column and row (d2s::Item): no item links, grid cells or inventory record	inventory.md
+0063cbb0	d2d sends the hero's items whole in the View (components/game/replication.cpp): no list of changed item ids	inventory.md
+0063cbd0	d2d sends the hero's items whole in the View (components/game/replication.cpp): no list of changed item ids	inventory.md
+0063cc30	d2d sends the hero's items whole in the View (components/game/replication.cpp): no list of changed item ids	inventory.md
+0063cc70	d2d sends the hero's items whole in the View (components/game/replication.cpp): no list of changed item ids	inventory.md
+0063cd20	d2d sends the hero's items whole in the View (components/game/replication.cpp): no list of changed item ids	inventory.md
+0063cd40	d2d sends the hero's items whole in the View (components/game/replication.cpp): no list of changed item ids	inventory.md
 0063d650	d2d holds game state in C++ containers that free themselves (no pool to allocate from or free to)	state-memory.md
 0063d670	d2d holds game state in C++ containers that free themselves (no pool to allocate from or free to)	state-memory.md
 0063e000	d2d keeps an inventory's items in a vector, each with its location, page, column and row (d2s::Item): no item links, grid cells or inventory record	inventory.md
@@ -2026,9 +2291,13 @@ address	replacement	doc
 006414b0	d2d reads the tables into its own containers (components/txt, gamedata_load): no loader to match	datatbls.md
 00641500	d2d reads the tables into its own containers (components/txt, gamedata_load): no loader to match	datatbls.md
 00641510	d2d holds game state in C++ containers that free themselves (no pool to allocate from or free to)	state-memory.md
+00641930	d2d draws through its own renderer (docs/design/rendering.md)	drlg.md
 00642010	d2d keeps its levels, rooms, grids and DS1s in vectors for the game's life: nothing to allocate, free or rebuild	drlg.md "Oracle-only helpers d2d does the same"
 00642190	d2d keeps its levels, rooms, grids and DS1s in vectors for the game's life: nothing to allocate, free or rebuild	drlg.md "Oracle-only helpers d2d does the same"
 00642390	d2d keeps its levels, rooms, grids and DS1s in vectors for the game's life: nothing to allocate, free or rebuild	drlg.md "Oracle-only helpers d2d does the same"
+006427a0	d2d keeps its levels, rooms, grids and DS1s in vectors for the game's life: nothing to allocate, free or rebuild	drlg.md
+00642820	d2d keeps a left level's monsters whole (Fight::kept)	monsters.md
+00642c30	d2d keeps its levels, rooms, grids and DS1s in vectors for the game's life: nothing to allocate, free or rebuild	drlg.md
 00642f70	d2d keeps its levels, rooms, grids and DS1s in vectors for the game's life: nothing to allocate, free or rebuild	drlg.md
 00643020	d2d keeps its levels, rooms, grids and DS1s in vectors for the game's life: nothing to allocate, free or rebuild	drlg.md
 00643060	d2d keeps its levels, rooms, grids and DS1s in vectors for the game's life: nothing to allocate, free or rebuild	drlg.md
@@ -2060,9 +2329,11 @@ address	replacement	doc
 00644620	d2d keeps a character's skill levels in an array (d2s::Stats::skills), its item skills on the items and a cast's own words on the player or monster: no skill node list	skills.md
 00644660	d2d keeps a character's skill levels in an array (d2s::Stats::skills), its item skills on the items and a cast's own words on the player or monster: no skill node list	skills.md
 006446c0	d2d keeps a character's skill levels in an array (d2s::Stats::skills), its item skills on the items and a cast's own words on the player or monster: no skill node list	skills.md
+00645fb0	d2d keeps a character's skill levels in an array (d2s::Stats::skills), its item skills on the items and a cast's own words on the player or monster: no skill node list	skills.md
 00646140	d2d reads the tables into its own containers (components/txt, gamedata_load): no loader to match	datatbls.md
 006470f0	d2d keeps a character's skill levels in an array (d2s::Stats::skills), its item skills on the items and a cast's own words on the player or monster: no skill node list	skills.md
 00647530	d2d keeps a character's skill levels in an array (d2s::Stats::skills), its item skills on the items and a cast's own words on the player or monster: no skill node list	skills.md
+00647b20	d2d keeps a character's skill levels in an array (d2s::Stats::skills), its item skills on the items and a cast's own words on the player or monster: no skill node list	skills.md
 00647fb0	d2d keeps a unit's place, path and target on the unit itself (Unit x, y, path): no path record	collision.md
 00648020	d2d keeps a unit's place, path and target on the unit itself (Unit x, y, path): no path record	collision.md
 00648300	d2d keeps a unit's place, path and target on the unit itself (Unit x, y, path): no path record	collision.md
@@ -2104,6 +2375,7 @@ address	replacement	doc
 0064a690	a missile's record is struct Missile's members (components/game/ai/units.hpp: info, level, born, dies)	missiles.md
 0064a6f0	a missile's record is struct Missile's members (components/game/ai/units.hpp: info, level, born, dies)	missiles.md
 0064a780	a missile's record is struct Missile's members (components/game/ai/units.hpp: info, level, born, dies)	missiles.md
+0064bf60	d2d keeps no per-room unit list: a unit's room is worked out from its spot (room_of)	drlg.md
 0064c0c0	d2d holds game state in C++ containers that free themselves (no pool to allocate from or free to)	collision.md
 0064c160	d2d holds game state in C++ containers that free themselves (no pool to allocate from or free to)	collision.md
 0064c1b0	d2d holds game state in C++ containers that free themselves (no pool to allocate from or free to)	collision.md
@@ -2112,6 +2384,13 @@ address	replacement	doc
 0064c450	d2d holds game state in C++ containers that free themselves (no pool to allocate from or free to)	collision.md
 0064ca10	d2d holds game state in C++ containers that free themselves (no pool to allocate from or free to)	collision.md
 0064fc20	d2d keeps a unit's place, path and target on the unit itself (Unit x, y, path): no path record	collision.md
+00650540	a joined monster's path to a unit is made again every second frame while NetGame's unit follows (apps/d2d/netgame.cpp kFollowRepathMs)	collision.md
+00650590	d2d keeps a unit's place, path and target on the unit itself (Unit x, y, path): no path record	collision.md
+006505e0	d2d keeps a unit's place, path and target on the unit itself (Unit x, y, path): no path record	collision.md
+00650aa0	d2d keeps a unit's place, path and target on the unit itself (Unit x, y, path): no path record	collision.md
+00650be0	d2d keeps a unit's place, path and target on the unit itself (Unit x, y, path): no path record	collision.md
+00650e60	a seed is a value (d2d::rules::Rng), kept and put back by assignment	state-memory.md
+00650e70	a seed is a value (d2d::rules::Rng), kept and put back by assignment	state-memory.md
 00650eb0	d2d reads the tables into its own containers (components/txt, gamedata_load): no loader to match	datatbls.md
 00651040	d2d reads the tables into its own containers (components/txt, gamedata_load): no loader to match	datatbls.md
 00653e20	d2d reads the tables into its own containers (components/txt, gamedata_load): no free to match	datatbls.md "Where d2d does the same"
@@ -2186,6 +2465,8 @@ address	replacement	doc
 00663d90	d2d holds game state in C++ containers that free themselves (no pool to allocate from or free to)	state-memory.md
 00664150	d2d reads the tables into its own containers (components/txt, gamedata_load): no loader to match	datatbls.md "Where d2d does the same"
 00664530	d2d holds game state in C++ containers that free themselves (no pool to allocate from or free to)	state-memory.md
+006647c0	d2d reads MonStats2's look lists into vectors (GameData, gamedata_look.cpp)	monsters.md
+00664930	d2d reads MonStats2's look lists into vectors (GameData, gamedata_look.cpp)	monsters.md
 006649b0	d2d reads the tables into its own containers (components/txt, gamedata_load): no loader to match	unnamed-frontier.md `experience_loss_txt_load`
 00664ab0	d2d reads the tables into its own containers (components/txt, gamedata_load): no loader to match	datatbls.md
 00664af0	d2d holds game state in C++ containers that free themselves (no pool to allocate from or free to)	state-memory.md
@@ -2193,6 +2474,7 @@ address	replacement	doc
 00664b80	d2d reads the tables into its own containers (components/txt, gamedata_load): no loader to match	unnamed-frontier.md `chartemplate_txt_load`
 00665740	d2d holds game state in C++ containers that free themselves (no pool to allocate from or free to)	state-memory.md
 00665f40	d2d keeps its decoded sprites, COFs and tiles in its own maps (apps/d2d/scene.hpp, components/drlg/tile_pick.hpp)	src-frontier.md "The sprite cache, tile getters and the DC6 row writers"
+006660b0	d2d keeps its levels, rooms, grids and DS1s in vectors for the game's life: nothing to allocate, free or rebuild	drlg.md
 00666130	d2d holds game state in C++ containers that free themselves (no pool to allocate from or free to)	state-memory.md
 00666520	d2d keeps its levels, rooms, grids and DS1s in vectors for the game's life: nothing to allocate, free or rebuild	drlg.md "Oracle-only helpers d2d does the same"
 006665b0	d2d keeps its levels, rooms, grids and DS1s in vectors for the game's life: nothing to allocate, free or rebuild	drlg.md "Oracle-only helpers d2d does the same"
@@ -2407,6 +2689,34 @@ address	replacement	doc
 006bd490	d2d reads the .txt tables itself (components/txt)	excel.md
 006bd500	d2d reads the .txt tables itself (components/txt)	excel.md
 006bd640	d2d reads the .txt tables itself (components/txt)	excel.md
+006be3c0	FrameReader cuts the stream, Host::Event::Command carries it to ClientSession::lan_poll's orders (components/net/lan.cpp, apps/d2d/session/lan.cpp)	qserver.md
+006be4a0	lan::Host::poll seats at most kMaxClients (3) connections in all, so none of game.exe's 8 per IP can be reached (components/net/lan.cpp)	qserver.md
+006be530	lan::Host::poll, once a frame on the game's thread, over std::vector<Host::Client> (components/net/lan.cpp)	qserver.md
+006be540	lan::Host::poll, once a frame on the game's thread, over std::vector<Host::Client> (components/net/lan.cpp)	qserver.md
+006be5b0	lan::Host::poll, once a frame on the game's thread, over std::vector<Host::Client> (components/net/lan.cpp)	qserver.md
+006be640	lan::Host::poll, once a frame on the game's thread, over std::vector<Host::Client> (components/net/lan.cpp)	qserver.md
+006be650	lan::Host::poll, once a frame on the game's thread, over std::vector<Host::Client> (components/net/lan.cpp)	qserver.md
+006be9f0	lan::Host::poll seats at most kMaxClients (3) connections in all, so none of game.exe's 8 per IP can be reached (components/net/lan.cpp)	qserver.md
+006bead0	FrameReader cuts the stream, Host::Event::Command carries it to ClientSession::lan_poll's orders (components/net/lan.cpp, apps/d2d/session/lan.cpp)	qserver.md
+006bf0a0	one game per host, so a connection only needs its player: ClientSession::LanPlayer {client, id} (apps/d2d/session.hpp)	qserver.md
+006bf0c0	one game per host, so a connection only needs its player: ClientSession::LanPlayer {client, id} (apps/d2d/session.hpp)	qserver.md
+006bf180	lan::Host::poll seats at most kMaxClients (3) connections in all, so none of game.exe's 8 per IP can be reached (components/net/lan.cpp)	qserver.md
+006bf1f0	lan::Host::poll seats at most kMaxClients (3) connections in all, so none of game.exe's 8 per IP can be reached (components/net/lan.cpp)	qserver.md
+006bf370	LocalTransport carries single player's commands, the encoded View its state (components/game/protocol.hpp, apps/d2d/session)	qserver.md
+006bf4e0	d2d's host has no ban list to turn off (lan::Host, components/net/lan.hpp)	qserver.md
+006bf760	lan::Host::listen and TcpListener::listen (components/net/lan.cpp, tcp.cpp); single player needs no server	qserver.md
+006bfad0	send_frame and TcpConnection::send, which keeps what the socket won't take (components/net/lan.cpp, tcp.cpp)	qserver.md
+006bfb70	lan::Host::poll, once a frame on the game's thread, over std::vector<Host::Client> (components/net/lan.cpp)	qserver.md
+006bfcd0	lan::Host::poll, once a frame on the game's thread, over std::vector<Host::Client> (components/net/lan.cpp)	qserver.md
+006c0170	Host::~Host says Bye to everyone and closes (components/net/lan.cpp)	qserver.md
+006c0360	lan::Host::poll, once a frame on the game's thread, over std::vector<Host::Client> (components/net/lan.cpp)	qserver.md
+006c03a0	send_frame and TcpConnection::send, which keeps what the socket won't take (components/net/lan.cpp, tcp.cpp)	qserver.md
+006c0420	Host::close, Host::kick and Host::retire (components/net/lan.cpp), finish_step (tcp.cpp)	qserver.md
+006c06b0	Host::close, Host::kick and Host::retire (components/net/lan.cpp), finish_step (tcp.cpp)	qserver.md
+006c08a0	FrameReader cuts the stream, Host::Event::Command carries it to ClientSession::lan_poll's orders (components/net/lan.cpp, apps/d2d/session/lan.cpp)	qserver.md
+006c3410	send_frame and TcpConnection::send, which keeps what the socket won't take (components/net/lan.cpp, tcp.cpp)	qserver.md
+006c3470	lan::Host::poll, once a frame on the game's thread, over std::vector<Host::Client> (components/net/lan.cpp)	qserver.md
+006c3b50	lan::Host::listen and TcpListener::listen (components/net/lan.cpp, tcp.cpp); single player needs no server	qserver.md
 006c3cb0	d2d's switches are game.exe's own table, read by components/switches and CLI11; it has no registry default command line	storm-cmd.md
 006c3d20	d2d's switches are game.exe's own table, read by components/switches and CLI11; it has no registry default command line	storm-cmd.md
 006c3da0	d2d's switches are game.exe's own table, read by components/switches and CLI11; it has no registry default command line	storm-cmd.md
@@ -2467,6 +2777,7 @@ address	replacement	doc
 006c9690	d2d draws through its own renderer (docs/design/rendering.md)	video-drivers.md
 006c9710	d2d draws through its own renderer (docs/design/rendering.md)	video-drivers.md
 006c9900	d2d draws through its own renderer (docs/design/rendering.md)	gdi-driver.md
+006c99f6	the system zlib's crc32 (components/screenshot, mpq)	client-save-send.md
 006c9a38	the standard library	unnamed-frontier.md `str_len`
 006c9aff	the standard library	unnamed-frontier.md
 006ca700	d2d logs through d2d::log to its own d2d.log	log-manager.md

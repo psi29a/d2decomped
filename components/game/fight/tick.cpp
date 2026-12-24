@@ -700,6 +700,7 @@ auto Fight::world(bool in_moor, std::uint32_t now_ms, float elapsed, const Crowd
             // A monster has no mana (FUN_00573cb0 sets no stat 8), so a Mana Burn
             // on one takes nothing, as here.
             // A poison or bleeding kill is its state's owner's (Monster::poison_owner, monster_dots).
+            // 0x63a690: whether it is under one.
             const std::size_t allies = foes.size();
             // `for_missiles`: a monster's CollideFriend missile in flight (FUN_005a8730) strikes its owner's
             // friends, so the monsters are foes then too, aligned or not.
@@ -720,8 +721,10 @@ auto Fight::world(bool in_moor, std::uint32_t now_ms, float elapsed, const Crowd
                 auto& monster = monsters[i];
                 if (!near_players(monster.unit.x, monster.unit.y)) continue;
                 const std::size_t made_from = missiles.size();
+                const int from_x = monster.unit.x.subtile(), from_y = monster.unit.y.subtile();
                 const bool thorns_kill = monster_update(*game_data, *level, monster, foes, rng, now_ms, elapsed, crowd, missiles, monsters, &born, &area_seen, &open_door,
                                                         rooms_in_play, game_players(), &spawning);
+                spider_lays(*game_data, monster, from_x, from_y, now_ms, missiles);
                 // What its think made takes its unit seed off the game seed now, in the order made, as game.exe
                 // seeds a missile as it's made (a visual-only one none).
                 seed_missiles(made_from);
@@ -741,6 +744,8 @@ auto Fight::world(bool in_moor, std::uint32_t now_ms, float elapsed, const Crowd
             for (auto& monster : monsters)
                 if (!monster.alive() && std::exchange(monster.impregnated, false)) {
                     const int skill_id = std::exchange(monster.impregnate_skill, -1);
+                    for (const char* const look : { "monstercorpseexplode", "pain worm appear" }) death_look(look, monster, now_ms);   // FUN_004adce0 as the state goes
+                    cues.cue_on(unit_key(kSoundOnMonster, monster.id), "necromancer_corpseexp_1", now_ms, monster.unit.x, monster.unit.y);
                     const int fallback_id = game_data->skills.by_name.contains("Impregnate") ? game_data->skills.by_name.at("Impregnate") : -1;
                     const auto* impregnate = game_data->skills.get(skill_id >= 0 ? skill_id : fallback_id);
                     int base_worm = -1;
@@ -813,6 +818,7 @@ auto Fight::world(bool in_moor, std::uint32_t now_ms, float elapsed, const Crowd
                     if (foe.knocked_from && pet.monster.alive()) knock_back(pet.monster, foe.knocked_from->first, foe.knocked_from->second, now_ms);
                     clay_slows(pet, foe, now_ms);
                     if (const auto curse = monster_curse(foe.cursed, now_ms); curse.skill >= 0 && pet.monster.alive()) { pet.curse = curse; pet_buffs(pet); }
+                    put_goo(pet.monster, foe.goo_frames, now_ms);
                     if (foe.flashed >= 0) d2d::rules::add_one_shot(pet.monster.one_shots, foe.flashed, now_ms);
                     pet_blows_taken[slot] = foe.blows.size();
                     pet_crushes_taken[slot] = foe.crushed.size();
@@ -939,7 +945,7 @@ auto Fight::world(bool in_moor, std::uint32_t now_ms, float elapsed, const Crowd
                 return pet ? &pet->seed : nullptr;
             }, [&](int owner, int rolled) { leech_shooter(owner, rolled); },
             [&](const Foe& foe, const Missile& missile, d2d::rules::Rng& seed) { vortex_heals(foe, missile, seed, now_ms); },
-            [&](int owner) { if (const int index = monster_index(owner); index >= 0) monsters[std::size_t(index)].undrawn = true; });
+            [&](int owner) { if (const int index = monster_index(owner); index >= 0) monsters[std::size_t(index)].undrawn = true; }, &quakes);
             if (actor) {                                         // an Inferno that finds no mana makes no record: out before the hooks read them
                 Hero& was_acting = *actor;
                 for (const auto& side : sides) {
@@ -1217,7 +1223,7 @@ auto Fight::hit_interrupts() -> bool {
 auto Fight::cancel_swing() -> void {
         actor->kicks_left = 0;
         actor->seq = {};
-        actor->seq_loop = false;
+        actor->seq_loop = 0;
         actor->smove = {};
         actor->landing_held = false;
         actor->charge_next_do = 0;
@@ -1447,6 +1453,7 @@ auto Fight::hurt_side(std::span<Foe> side, std::uint32_t now_ms) -> void {
         // FUN_00580c20): the path's end is the mode's (FUN_0057f020, NU), so
         // it lasts the slide, not FHR's get-hit.
         // In the air (client do 43 / 44, FUN_004c8670), at the class's run velocity (FUN_004c85b0).
+        // 0x4c8c60: the client's Leap, event by event.
         const auto airborne = [&](float from_x, float from_y, float to_x, float to_y, std::uint32_t took_off) {
             const auto subtile = [](float cells) { return int(std::floor(cells * 5)); };
             actor->player.jump = d2d::rules::leap_toss(d2d::rules::ai_distance(subtile(to_x) - subtile(from_x), subtile(to_y) - subtile(from_y)),
@@ -1511,6 +1518,8 @@ auto Fight::hurt_side(std::span<Foe> side, std::uint32_t now_ms) -> void {
                 actor->curses[k] = curse;
                 d2d::log::info("{} cursed: skill {} level {}", k ? "the merc" : "the player", curse.skill, curse.level);
             }
+        put_goo(*actor, side[0].goo_frames, now_ms);
+        if (actor->merc) put_goo(*actor->merc, side[1].goo_frames, now_ms);
         if (side[0].flashed >= 0) d2d::rules::add_one_shot(actor->one_shots, side[0].flashed, now_ms);
         if (side[1].flashed >= 0 && actor->merc) d2d::rules::add_one_shot(actor->merc->one_shots, side[1].flashed, now_ms);
         for (std::size_t k = 0; k < 2; ++k)
@@ -1879,6 +1888,7 @@ auto Fight::monster_auras(std::vector<Foe>& foes, std::uint32_t now_ms) -> void 
 // subtiles (k 1..4, + for odd k), y 5, -10, 15, -20; the Exploding and
 // Poison Shrines' 6 potions (FUN_005830e0 / FUN_00583410, missiles 45 /
 // 48) toward (-6, 6), (-6, -6), (0, 6), (0, -6), (6, 6), (6, -6).
+// The client makes them all again for the eye (FUN_004bd0c0, FUN_004bd220, FUN_004bd360).
 
 // Each is the operator's (the maker's params +4, param_1[2]: FUN_0059fa30
 // takes only a player or monster there; +8, the shrine, is where it starts),
@@ -1920,6 +1930,7 @@ auto Fight::shrine_missiles(int code, float x, float y, int clvl, std::uint32_t 
 // Range plus sHitPar3 x (SubStop - SubStart) frames; a cloud's own row (its
 // poison, at the potion's level) on each monster it reaches, once
 // (LastCollide).
+// 0x5a9f90: 3's: nothing on a touch, the burst at the end.
 auto Fight::shrine_potion_burst(Missile& missile, std::uint32_t now_ms) -> void {
         if (!missile.info || !missile.row || missile.frame >= 0) return;
         missile.frame = int(now_ms / 40);
@@ -1936,7 +1947,7 @@ auto Fight::shrine_potion_burst(Missile& missile, std::uint32_t now_ms) -> void 
         const auto found = potion.hit_sub.empty() ? game_data->missiles.end() : game_data->missiles.find(potion.hit_sub);
         if (found == game_data->missiles.end()) return;
         const auto& cloud_info = found->second;
-        const int loops = potion.hit_par3 > 0 && cloud_info.sub_loop ? (cloud_info.sub_stop - cloud_info.sub_start) * potion.hit_par3 : 0;
+        const int loops = cloud_info.loop_frames(potion.hit_par3);
         const int frames = cloud_info.range + cloud_info.lev_range * missile.level + loops;
         const auto cloud_row = d2d::rules::row_damage(cloud_info.etype, cloud_info.emin, cloud_info.emax, cloud_info.emin_lev, cloud_info.emax_lev, cloud_info.hitshift,
                                                      cloud_info.elen, cloud_info.elen_lev, missile.level);

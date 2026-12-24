@@ -23,9 +23,12 @@
 #include <hover_box.hpp>
 #include <item_price.hpp>
 #include <language.hpp>
+#include <object_ids.hpp>
+#include <object_overlay.hpp>
 #include <palette.hpp>
 #include <panel_view.hpp>
 #include <show_items.hpp>
+#include <speech_box.hpp>
 #include <text_units.hpp>
 #include <vendor.hpp>
 #include <warp_fade.hpp>
@@ -165,7 +168,8 @@ void render_ingame(std::vector<std::uint8_t>& framebuffer,
                    std::vector<std::uint8_t>* wide, std::pair<float, float> player_offset, bool player_spirit,
                    std::span<const d2d::rules::OverlayClock> alert_clocks,
                    std::span<const ObjectFlash> object_flashes,
-                   std::span<const std::uint32_t> npc_ids) {
+                   std::span<const std::uint32_t> npc_ids,
+                   std::span<const std::string> object_names) {
     // Widescreen: the world (and its labels) draw on `wide`; its centre
     // 800x600 is then copied into `framebuffer`, where the HUD and panels draw
     // as at 800x600. Mouse x is relative to that centre, so the world's is
@@ -230,7 +234,7 @@ void render_ingame(std::vector<std::uint8_t>& framebuffer,
             // A monster dying or lying dead (DT, DD: the second Tristram Cain, World::cain_step; Tyrael gone,
             // npc_collapse) isn't picked (FUN_005541b0's dead test: mode 0 or 0xc).
             const bool unselectable = npc.root == "objects" ? !(npc.selectable >> game::mode_index(object_mode) & 1) : object_mode == "DT" || object_mode == "DD";
-            units.push_back({ x, y, &anim, state ? state->dir : 0, unselectable ? &none : &npc.name, state ? state->mode_ms : 0, int(i) });
+            units.push_back({ x, y, &anim, state ? state->dir : 0, unselectable ? &none : i < object_names.size() && !object_names[i].empty() ? &object_names[i] : &npc.name, state ? state->mode_ms : 0, int(i) });
             if (state && state->alert) {
                 units.back().overlay = &scene.npc_alert;
                 if (i < alert_clocks.size()) units.back().overlay_start = alert_clocks[i].start;
@@ -241,12 +245,16 @@ void render_ingame(std::vector<std::uint8_t>& framebuffer,
             if (units.back().object) {
                 units.back().pick_rank = -6;
                 units.back().door = npc.door;
+                units.back().dim = d2d::rules::stays_dim(npc.object_id);
                 units.back().door_open = game::mode_index(object_mode) != 0;   // unit +0x10
                 units.back().door_on_y = npc.orientation == 1;
             }
             units.back().hold = holds(npc, state);
             frames_of(npc, state, units.back());
             units.back().name_offset = npc.name_offset;
+            if (const int worn = units.back().object ? d2d::rules::object_overlay(npc.object_id, game::mode_index(object_mode)) : -1;
+                worn >= 0 && std::size_t(worn) < scene.overlay_rows.size() && scene.overlay_rows[std::size_t(worn)])
+                units.back().overs.push_back({ scene.overlay_rows[std::size_t(worn)], 0, false });
             for (const auto& object_flash : object_flashes)   // played once from its start (FUN_00470390 kind 2)
                 if (object_flash.npc == int(i) && object_flash.row >= 0 && std::size_t(object_flash.row) < scene.overlay_rows.size() && scene.overlay_rows[std::size_t(object_flash.row)])
                     units.back().overs.push_back({ scene.overlay_rows[std::size_t(object_flash.row)], object_flash.start, true });
@@ -279,7 +287,7 @@ void render_ingame(std::vector<std::uint8_t>& framebuffer,
                               merc_state->dir, merc_label, merc_state->mode_ms, -2 });
         units.insert(units.end(), extra_units.begin(), extra_units.end());
         if (g_drawn.cursor)                               // last frame's: brighter (render_world)
-            for (auto& unit : units) if (unit.name && cursor_pick(unit.npc, unit.id) == *g_drawn.cursor) unit.highlight = true;
+            for (auto& unit : units) if (unit.name && cursor_pick(unit.npc, unit.id) == *g_drawn.cursor && !unit.dim) unit.highlight = true;
         std::vector<std::pair<const Unit*, std::array<int, 4>>> hits;
         std::vector<std::pair<const Unit*, std::array<int, 2>>> items;   // each drawn ground item and where it stands on screen
         render_world(world, scene, level, cam_x, cam_y, elapsed_ms, units, world_mouse_x, mouse_y, &hits, light, rain, show_items ? &items : nullptr);
@@ -601,7 +609,8 @@ void render_ingame(std::vector<std::uint8_t>& framebuffer,
                 }
                 draw_inventory(framebuffer, scene, layout, *inventory,
                                grid_mouse_x, grid_mouse_y, hover_wearer, &sell_price, hud.weapon_set_two, hud.header, hud.uninterruptable, hud.item_tip, hud.use_marks,
-                               store && store->mode == 3);
+                               store && store->mode == 3, stash != nullptr);
+                draw_held_mark(framebuffer, scene, hud.held_mark, d2d::d2s::item_panel::kInventory);
                 if (hud_stats) draw_gold(framebuffer, scene, *hud_stats, false);
             }
         };
@@ -624,10 +633,11 @@ void render_ingame(std::vector<std::uint8_t>& framebuffer,
         else                                 { draw_store_panel(); draw_inventory_panel(); }
         if (stash) {
             const int expansion_index = stash_expansion ? 1 : 0;
-            const d2d::game::HoverPlace storage_place{ hud.header ? hud.header->active_difficulty() : 0 };
+            const d2d::game::HoverPlace storage_place{ .difficulty = hud.header ? hud.header->active_difficulty() : 0, .storage_open = true };
             if (cube_open) {
                 draw_storage(framebuffer, scene, *stash, scene.cube_panel, scene.layouts().cube_layout, d2d::d2s::item_panel::kCube, grid_mouse_x, grid_mouse_y,
                              hover_wearer, cube_open == 2, hud.item_tip, storage_place, &hud);
+                draw_held_mark(framebuffer, scene, hud.held_mark, d2d::d2s::item_panel::kCube);
                 // The Transmute flash (FUN_0048edf0, 0x48f39d..): its frame at (W / 2, H / 2 - 1), draw mode 3.
                 if (const int flash = hud.transmute_flash_frame; flash >= 0 && std::uint32_t(flash) < scene.transmute_flash.frames_per_direction()) {
                     const auto& pal = scene.act_pal.entries().empty() ? scene.pal : scene.act_pal;
@@ -637,6 +647,7 @@ void render_ingame(std::vector<std::uint8_t>& framebuffer,
             {
                 draw_storage(framebuffer, scene, *stash, scene.stash_panel[std::size_t(expansion_index)], scene.layouts().stash_layout[std::size_t(expansion_index)], d2d::d2s::item_panel::kStash,
                              grid_mouse_x, grid_mouse_y, hover_wearer, false, hud.item_tip, storage_place, &hud);
+                draw_held_mark(framebuffer, scene, hud.held_mark, d2d::d2s::item_panel::kStash);
                 if (hud_stats) draw_stash_gold(framebuffer, scene, *hud_stats, mouse_x, mouse_y, stash_expansion);
             }
         }
@@ -645,12 +656,13 @@ void render_ingame(std::vector<std::uint8_t>& framebuffer,
         // (FUN_00499040, 0x4994bf) go over it.
         if (hud.under_control_panel) (*hud.under_control_panel)();
         if (npc_menu) draw_npc_menu(framebuffer, scene, *npc_menu, elapsed_ms);
-        if (speech) draw_speech(framebuffer, scene, *speech, elapsed_ms, hud.touch_compact);
+        if (speech && d2d::rules::speech_option(g_npc_speech).text) draw_speech(framebuffer, scene, *speech, elapsed_ms, hud.touch_compact);
         // FUN_00456ee0 calls FUN_0049ff10 and FUN_004a0e70 in stock's panel/text draw order;
         // d2d's typed item descriptions, speech and NPC menus are drawn by the surrounding frame code.
         if (hud_stats && !hud.hidden) draw_hud(framebuffer, scene, *hud_stats, hud, mouse_x, mouse_y);
         if (belt && !hud.hidden) draw_belt(framebuffer, scene, *belt, mouse_x, mouse_y, hover_wearer,
                             belt_popup, hud.belt_keys, hud.pad_bar, &sell_price);
+        if (!hud.hidden) draw_held_mark(framebuffer, scene, hud.held_mark, HeldMark::kBelt);
         // Dev overlay: a red dot on every blocked subtile around the camera.
         if (g_debug_collision) {
             const int center_x = int(cam_x * 5), center_y = int(cam_y * 5);

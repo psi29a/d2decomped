@@ -55,6 +55,7 @@ bool repeatable_skill(const d2d::rules::Skill& skill, const Fight& fight) {
         case ServerDoFunction::kPsychicHammer:
         case ServerDoFunction::kStaticField:
         case ServerDoFunction::kThrow:
+        case ServerDoFunction::kLeftHandThrow:
             return true;
         default:
             return skill_built(skill) || fight.missile_skill(skill);

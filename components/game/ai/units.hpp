@@ -119,6 +119,7 @@ struct UnitState {
 // mover's own stamp first (FUN_00649970). So a player (0x1c09) walks
 // through its merc; monsters (0x3c01) don't. Own bits (0x80 player, 0x100
 // monster) are in no walker's mask, so aren't kept.
+// 0x64ec10, 0x64ee70, 0x64eed0, 0x64efa0: a stamp lifted, moved, tested as it moves, by pattern.
 struct Crowd {
     std::vector<const UnitState*> units;
     // Marks that count while their flag is on: a monster's leap landing (Monster::landing_mark while
@@ -193,6 +194,7 @@ struct Monster {
         return cut;
     }
     std::string_view fx_mode = "NU";         // its mode as of the last boss_events (a scarab's GH / DT comes once)
+    int mode_starts = 0, clouds_made = 0;    // modes asked for but GH and DD (hook 0 runs at each), and those poisonhit has answered
     std::vector<std::uint32_t> scarab_due;    // when a scarab's bolts are due, one a GH / DT (game.exe queues each event 7)
     int mana_lo = 0, mana_hi = 0;
     d2d::rules::Boss boss = d2d::rules::Boss::none;   // champion, unique, superunique, minion
@@ -284,7 +286,7 @@ struct Monster {
     // the player (Hero::id) it rises for; -1 none.
     int reanimate_row = -1, reanimate_for = -1;
     std::uint32_t corpse_hide_at = 0;         // a used corpse drawn till then (a recycler delay's explosion: client do 51); 0 at once
-    bool undrawn = false;                     // not drawn, used or not (+0xc8 bit 0x40000): Mephisto's body after client hit 34
+    bool undrawn = false;                     // not drawn, used or not (+0xc8 bit 0x40000): Mephisto's body after client hit 34, Nihlathak's (nihlithak1 is what's seen)
     // Unit flags a skill's young carry (+0xc4): 0x4000000 no experience for
     // its kill (FUN_005a4ef0 skips FUN_0057e990), 0x20000 no drop
     // (FUN_005a6830 returns at once).
@@ -617,7 +619,10 @@ struct Foe {
     // hit: 0x56ba73, 0x5ad8c6).
     using Blow = d2d::rules::StruckBlow;
     std::vector<Blow> blows;
-    void struck_by(int blow_class) { hit_class = blow_class; if (!blows.empty()) blows.back().hit_class = blow_class; }
+    void struck_by(int blow_class, bool monster_crit = false) {
+        if (monster_crit && !d2d::rules::crit_mark(blow_class)) flashed = d2d::rules::kDoubleDamage;
+        hit_class = blow_class; if (!blows.empty()) blows.back().hit_class = blow_class;
+    }
     bool running = false;                     // the player in RN: always hit by a swing, block a third
     bool neutral = true;                      // in mode 1 (NU): not walking, swinging, casting or struck (BaalTaunt's still)
     [[nodiscard]] d2d::rules::Motion motion() const { return running ? d2d::rules::Motion::running : moving ? d2d::rules::Motion::walking : d2d::rules::Motion::standing; }
@@ -628,6 +633,7 @@ struct Foe {
     struct Cast { int skill = -1, level = 0, pick = -1; };   // pick: a monster's random curse's (rules::monster_curse_stats), else -1
     Cast cursed;                              // a curse cast on it this frame (a Cursed boss's Amplify Damage, the Summoner's Weaken)
     Cast marked;                              // a missile's hit 19 state put on it this frame (the finger mage's spider)
+    int goo_frames = 0;                       // held in a spider's goo this frame, for so many (hit 16)
     int flashed = -1;                         // a one-shot overlay put on it this frame (an Overlay.txt row: Cry Help's srvoverlay)
     std::vector<std::string_view> states;     // the states on it a think reads (its curse's, its mark's: auratargetstate names)
     bool pet = false;                         // the merc, a summon: in the player's list
@@ -704,6 +710,8 @@ struct Missile {
     int caster = 0;                           // a friendly one's player (Fight::Hero::id), whose credit, leech and skills it carries
     int skill_share = 0;                      // a MissileSkill row's weapon share: its firing skill's SrcDam (FUN_0064a280, FUN_0064b860)
     bool by_merc = false;                     // a merc's skill: its weapon damage, attack rating and level, no synergies
+    int goo_frames = 0;                       // a laying spider's (hits 15 and 16): the frames its goo holds who steps in
+    int hand = -1;                            // thrown with a weapon in each hand: from the right (0) or the left (1), whose stats alone it carries
     int striker = -1;                         // a summon's (a Shadow's): its Monster::id, whom its hits are struck by
     int pet = -1;                             // a pet's shot (its Monster::id): a player it strikes is struck by the pet
     bool visual_only = false;                          // only a sight (a death blast's guts): hits nothing

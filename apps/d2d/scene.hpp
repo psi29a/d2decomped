@@ -60,6 +60,7 @@ struct Scene : GameData {
     d2d::dc6::Sprite      btn_wide2;          // WideButtonBlank02
     d2d::dc6::Sprite      btn_narrow;         // NarrowButtonBlank
     d2d::dc6::Sprite      btn_short;          // ShortButtonBlank
+    d2d::dc6::Sprite      trademark;          // trademarkscreenEXP.dc6, else trademark.dc6 (record 2)
     d2d::dc6::Sprite      credits_bg;         // creditsbckgexpand.dc6 (or classic fallback)
     bool                   title_expansion = true; // FUN_004336c0 chooses title records 0x10..0x13 when true
     // Character-creation screen (loaded by FUN_004326f0). SP button hops here.
@@ -83,6 +84,9 @@ struct Scene : GameData {
     d2d::dc6::Sprite      popup_ok_cancel;    // FrontEnd\PopUpOKCancel2 (0x779784), 264x176 in 2 frames
     d2d::dc6::Sprite      cancel_button;      // FrontEnd\CancelButtonBlank (0x7797b4), 96x32, 2 frames
     d2d::dc6::Sprite      difficulty_levels;  // CharSelect\DifficultyLevels (0x77976c), 326x200 in 2 frames
+    d2d::dc6::Sprite      popup_warning;      // FrontEnd\PopUpOKCancel (0x779780), creation's warning; FrontEnd\PopUpOK2 below, its refusals
+    d2d::dc6::Sprite      popup_refusal;
+    d2d::dc6::Sprite      popup_button;       // FrontEnd\OkCancelButtonBlank (0x7797b0), theirs: cancel_button is drawn for the Sky palette
     d2d::dc6::Sprite      popup_ok;           // FrontEnd\PopUpOK (0x779798), 264x176 in 2 frames
     d2d::font::Font       font24;             // Font24 (font id 7): popup messages
     d2d::font::Font       font42;             // Font42 (font id 3): screen titles
@@ -133,13 +137,14 @@ struct Scene : GameData {
     d2d::font::Font       font_tiny;          // font6 — panel labels
     // Credits.txt / ExpansionCredits.txt parsed to UTF-8 lines.
     // A '*' prefix on a line marks a section header in D2's format.
-    std::vector<std::string> credits;
+    std::u16string credits;                      // Credits.txt's text
     // Character saves from <user dir>/save/*.d2s, most recently played first,
     // with each save's items (empty if they couldn't be parsed).
     std::vector<d2d::d2s::Header> saves;
     std::vector<std::vector<d2d::d2s::Item>> save_items;
     std::vector<d2d::d2s::Stats> save_stats;
     std::vector<std::vector<d2d::d2s::Item>> save_corpses;   // each save's corpse list (its items), empty: none
+    std::vector<std::optional<d2d::d2s::Item>> save_golems;  // each save's Iron Golem's item (after "kf")
     std::vector<std::vector<d2d::d2s::Item>> save_mercs;     // each save's merc's gear (after "jf")
     mutable std::unordered_map<std::string, std::optional<d2d::dc6::Sprite>> item_sprites;
     mutable std::unordered_map<std::string, std::optional<d2d::dc6::Sprite>> flippy_sprites;
@@ -195,6 +200,7 @@ struct Scene : GameData {
     // Char panel stat buttons (docs/research/re/char-panel.md): PANEL\level
     // (frame 1 pressed) on PANEL\levelsocket, the PANEL\skillpoints box.
     d2d::dc6::Sprite level_button, level_socket, points_box;
+    d2d::dc6::Sprite hostile_pic;   // PANEL\hostilepic (0x7bef28, rules::hostile_icon)
     d2d::dc6::Sprite duro_icon;   // PANEL\DuroIcon: the worn items' durability alerts (0x7bef60, rules::durability_icons)
     d2d::dc6::Sprite ammo_icon;   // PANEL\Invwarn: the hands' ammunition alerts (0x7bef24, rules::ammo_icons)
     // Skill tree (docs/research/re/skill-tree.md): SPELLS\skltree_<c>_back

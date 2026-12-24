@@ -24,6 +24,7 @@
 #include <txt.hpp>
 #include <uniques.hpp>
 
+#include <algorithm>
 #include <array>
 #include <bitset>
 #include <cmath>
@@ -173,6 +174,7 @@ struct GameData : ScreenLayouts {
         int pri = 0, shift = -1, item_colour = -1;
         int group = 0;                     // States.txt group (+0x1e): states of one group switch each other off (FUN_0056c740)
         bool curse = false;                // States.txt curse (bit set 11, game +0xf8): its stat list is flagged 0x20, one such at a time (FUN_0056e970)
+        bool remhit = false;               // States.txt remhit (+0xe4): a hit on a monster takes it off (FUN_005d6410; Cloak of Shadows alone)
         bool restrict_form = false;        // States.txt restrict (wolf, bear, delerium): a skill's restrict asks for it (FUN_0063a510, FUN_00644060)
         bool melee_only = false;           // States.txt meleeonly (bit 0x26): a disguised player swings at its weapon's rate (FUN_00623f50)
         int row = -1;                      // its States.txt row, the state id
@@ -373,6 +375,7 @@ struct GameData : ScreenLayouts {
     std::array<std::vector<std::string>, 3> unique_names;   // UniquePrefix / Suffix / Appellation, resolved
     std::array<std::string, 2> unique_formats;         // strings 0x6b9 ("%0 %1"), 0x6ba ("%0 %1 %2")
     std::vector<d2d::rules::ShrineRow> shrines;        // Shrines.txt
+    std::vector<std::array<int, 2>> level_quest;       // Levels.txt QuestFlag, QuestFlagEx, by Id: the quest another's town portal there asks for
     std::vector<std::array<int, 4>> area_level;        // Levels.txt MonLvl1Ex..3Ex, then classic MonLvl1, by Id
     std::vector<d2d::rules::LevelMon> level_mon;       // Levels.txt monster columns, by Id
     std::vector<d2d::rules::ObjGroup> obj_groups;      // objgroup.txt rows by Offset (FUN_00552610)
@@ -472,6 +475,7 @@ struct GameData : ScreenLayouts {
                          std::array<int, 5> emin_lev{}, emax_lev{}; std::array<int, 3> elen_lev{};
                          std::array<int, 5> min_lev{}, max_lev{};   // MinLevDam1..5 / MaxLevDam1..5: the physical part's level brackets (FUN_00644b70 via FUN_0064af20 / FUN_0064aff0)
                          std::string dmg_sym_text; d2d::rules::Calc dmg_sym;     // DmgSymPerCalc (+0xe0), compiled with the skills
+                         bool apply_mastery = false;             // ApplyMastery (+5 bit 0): the owner's element mastery on its own element (Fight::row_damage)
                          std::string edmg_sym_text; d2d::rules::Calc edmg_sym;   // EDmgSymPerCalc (+0x118), compiled with the skills
                          std::string hit_calc_text; d2d::rules::Calc hit_calc;   // SHitCalc1 (+0x88): Immolation Arrow's fire length
                          std::string srv_calc_text; d2d::rules::Calc srv_calc;   // SrvCalc1 (+0x80): do 2's, over 0 its trail loops (FUN_005ae400)
@@ -488,6 +492,7 @@ struct GameData : ScreenLayouts {
                          // (SubStop - SubStart) x [0xd] when SubLoop (FUN_0059fa30). LoopAnim (+0x137): the client's
                          // SubStart..SubStop wrap needs it with SubLoop (FUN_004d30c0).
                          int sub_loop = 0, sub_start = 0, sub_stop = 0, loop_anim = 0;
+                         [[nodiscard]] int loop_frames(int loops) const { return sub_loop && loops > 0 ? std::max((sub_stop - sub_start) * loops, 0) : 0; }
                          int damage_rate = 0;   // DamageRate (+0x19c, stat 327 damage_framerate on the missile): a burner's flat DR / MDR x it / 1024 (rules::frame_rate_flat)
                          int dmg_func = 0, dmg_par1 = 0, dmg_par2 = 0;   // pSrvDmgFunc (rules::MissileDamageFunction; 5: Blessed Hammer's bonus, FUN_005ad2f0), dParam1 (undead %) and dParam2 (demon %)
                          std::string dmg_calc_text; int dmg_calc = -1;   // DmgCalc1 (+0x90): its misscalc operand, -1 none (each shipped row is one operand)
@@ -534,6 +539,7 @@ struct GameData : ScreenLayouts {
     Npc cain_portal;                                       // object 189 (tP: TP's files): Tristram Cain's and the cages' portals
     std::unordered_map<std::string, std::string> thrown;   // a throwing weapon's code: its Missiles.txt row (weapons.txt missiletype)
     std::unordered_map<std::string, std::string> gem_letters;   // gems.txt letter by code (the runes'; gems.txt +0x20)
+    // 0x586b30: the map read, nothing past its end.
     std::vector<std::size_t> mon_bin;                  // game.exe's MonStats unit ids -> rows (no Expansion row)
     std::vector<bool> mon_is_npc;                      // by MonStats row: MonStats npc
     // MonEquip.txt (FUN_00659e60), and by MonStats row its first row there

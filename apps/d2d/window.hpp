@@ -3,6 +3,7 @@
 #pragma once
 
 #include "common.hpp"
+#include "frontend/edit_input.hpp"
 #include "input/hw_cursor.hpp"
 #include "platform.hpp"
 #include "ui.hpp"
@@ -194,6 +195,6 @@ struct Window {
 // active screen has a text field, the caller flips SDL text input on/off.
 void handle_sdl_events(SDL_Event& event, Mouse& mouse, Screen& current_screen,
                        std::string& text_input, bool& text_backspace,
-                       std::vector<SDL_Keycode>& keys, std::atomic<bool>& quit);
+                       std::vector<SDL_Keycode>& keys, std::vector<EditInput>& edits, std::atomic<bool>& quit);
 
 }  // namespace d2d::client

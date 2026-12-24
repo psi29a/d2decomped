@@ -172,6 +172,7 @@ auto World::spill_belt(std::uint32_t now_ms) -> void {
 // status 2 or 7) takes the kept one back when that one isn't refused
 // (FUN_0055c4f0, which reads it with FUN_00623060 right / FUN_006230c0 left). d2d's hand skills are ids: the kept entry's owner item
 // (+0x7c / +0x78) is the charged entry the cast reads (Fight::ask).
+// 0x55c4d0: usable: not status 2 or 7.
 auto World::hand_skills(std::uint32_t now_ms) -> void {
         constexpr int kThrow = 2;
         const auto& tables = game_data->rules;
@@ -224,9 +225,17 @@ auto World::deal(const Command& command, std::uint32_t now_ms) -> bool {
                 actor->store.mode = 0; actor->store.first_tab(); actor->store.pressed = {};
             } else if (trade->gamble) actor->store = d2d::rules::open_gamble(item_rules, level->npcs[std::size_t(trade->npc)].id, level->npcs[std::size_t(trade->npc)].hc_idx, clvl, actor->character.header.active_difficulty(),
                                                                 actor->character.expansion, fight.spawning.proxy, fight.spawning.game, &loot.found_uniques);
-            else if (const auto kept = stocks.find({ level->id, trade->npc }); kept != stocks.end()) { actor->store = kept->second; actor->store.mode = 0; actor->store.first_tab(); actor->store.pressed = {}; }
-            else actor->store = open_store(*game_data, *level, trade->npc, act(), actor->character.header.active_difficulty(), clvl, actor->character.expansion,
-                                    fight.spawning.proxy, fight.spawning.game, &loot.found_uniques);
+            else {
+                // FUN_00579430: a stock marked for it goes, unless somebody else is trading there.
+                const bool shared = std::ranges::any_of(players, [&](const auto& player) { return player.get() != actor && level_of(*player) == level && player->store.npc == trade->npc && !player->store.gamble; });
+                if (const auto old = stocks.find({ level->id, trade->npc }); old != stocks.end() && old->second.restock && !shared) stocks.erase(old);
+                if (const auto kept = stocks.find({ level->id, trade->npc }); kept != stocks.end()) { actor->store = kept->second; actor->store.mode = 0; actor->store.first_tab(); actor->store.pressed = {}; }
+                else {
+                    actor->store = open_store(*game_data, *level, trade->npc, act(), actor->character.header.active_difficulty(), clvl, actor->character.expansion,
+                                              fight.spawning.proxy, fight.spawning.game, &loot.found_uniques);
+                    actor->store.filled_ms = now_ms;
+                }
+            }
             actor->store.npc = trade->npc;
             actor->store.header = actor->character.header;
             store_ids();
@@ -285,8 +294,8 @@ auto World::deal(const Command& command, std::uint32_t now_ms) -> bool {
             const bool worn = !from_hand && found->location == d2d::d2s::item_location::kEquipped;
             if ((!from_hand && found->location == d2d::d2s::item_location::kBelt) || (worn && actor->held)) return true;
             const bool belt = worn && found->slot == d2d::d2s::body_location::kBelt;
-            // A sold scroll or tome leaves its count as it was (FUN_00579510 calls no FUN_0055c6e0);
-            // one sold from the hand left it at the lift (FUN_00560420).
+            // A scroll or tome sold from the grid takes its count along; one sold from the hand left it at the lift (FUN_00560420).
+            if (!from_hand && !worn) tome_apply(d2d::rules::tome_sold(item_rules, actor->tomes, *found));
             if (!from_hand) d2d::rules::wield_leaves(item_rules, actor->character.items, *found);   // FUN_00560cd0 -> FUN_0063d2b0
             if (const auto over = d2d::rules::store_sell(item_rules, actor->store, std::size_t(found - actor->character.items.begin()), actor->character.items, actor->character.stats); over > 0) {
                 loot.enter(level);
@@ -391,9 +400,10 @@ auto World::deal(const Command& command, std::uint32_t now_ms) -> bool {
                 actor->events.push_back(ev::TradeResult{ d2d::rules::Trade::refused, resurrect->npc });
                 return true;
             }
-            const int merc_level = d2d::rules::merc_stats(game_data->rules, header.merc_type, header.merc_exp).level;
+            const int merc_level = d2d::rules::merc_stats(game_data->rules, header.expansion(), header.merc_type, header.merc_exp).level;
             const auto result = d2d::rules::resurrect_merc(merc_level, header, actor->character.stats);
             if (result == d2d::rules::Trade::hireling) {
+                // 0x574ab0: the merc's node loses its dead bit.
                 spawn_merc();
                 d2d::log::info("the merc is back");
             }
@@ -422,6 +432,18 @@ auto World::deal(const Command& command, std::uint32_t now_ms) -> bool {
             const auto cls = std::size_t(std::clamp<int>(actor->character.header.cls, 0, 6));
             const auto& start = game_data->class_start[cls];
             d2d::rules::respec(actor->character.stats, { start.str, start.ene, start.dex, start.vit }, game_data->class_gains[cls]);
+            // Each skill's node goes (FUN_00647280 -> FUN_00646fd0), and a hand on it takes Attack; one an item still gives stays.
+            auto& hands = actor->character.header;
+            const auto lost = [&](std::uint32_t skill) {
+                const auto* row = game_data->skills.get(int(skill));
+                return row && !row->cls.empty() && (!fight.skill_level || fight.skill_level(int(skill)) < 1);
+            };
+            if (lost(hands.left_skill)) hands.left_skill = 0;
+            if (lost(hands.right_skill)) {
+                hands.right_skill = 0;
+                right_skill_set(*actor, 0);
+                actor->aura = 0;
+            }
             d2d::rules::quest::set(quests(), d2d::rules::kRespecQuest, 0);
             d2d::rules::quest::set(quests(), d2d::rules::kRespecQuest, 1, false);
             d2d::log::info("Akara reset the stat and skill points");
@@ -687,6 +709,14 @@ auto World::apply(const Command& command, std::uint32_t now_ms) -> void {
             if (other && click->action >= 0 && click->action <= 10) party_action(*other, click->action, click->bits, now_ms);
             return;
         }
+        // FUN_0054c070: one a frame each (unit event waiting, +0xc4 bit 10); every client that sees the player plays it (0x2c).
+        if (const auto* phrase = std::get_if<cmd::Phrase>(&command)) {
+            if (phrase->which < 0 || phrase->which > 7 || actor->phrase_ms == now_ms) return;
+            actor->phrase_ms = now_ms;
+            cues.cue_on(unit_key(kSoundOnPlayer, actor->id), d2d::rules::sound_ids::phrase(actor->character.character_class, phrase->which) + int(now_ms / 40 & 1), now_ms,
+                        actor->player.x, actor->player.y);
+            return;
+        }
         if (const auto* say = std::get_if<cmd::Say>(&command)) {   // typed chat: to everyone in the game
             if (!say->text.empty()) announce({ ev::Message::chat, actor->character.name, std::string(d2d::tbl::units_within(say->text, 255)), 0, actor->id });
             d2d::log::info("chat: {}: {}", actor->character.name, say->text);
@@ -713,6 +743,7 @@ auto World::apply(const Command& command, std::uint32_t now_ms) -> void {
         // one no longer usable (FUN_00647960 says 2 or 7) gives way to the
         // skill list's current one (+8 / +0xc: FUN_00620190 / FUN_006201d0),
         // the one before the switch. Not while dying or dead (FUN_005541b0).
+        // 0x623300, 0x623350: the kept pair, read and set.
         if (std::holds_alternative<cmd::SwapWeapons>(command)) {
             namespace body = d2d::d2s::body_location;
             if (!actor->character.expansion || fight.dead()) return;
@@ -784,7 +815,7 @@ auto World::apply(const Command& command, std::uint32_t now_ms) -> void {
             auto& carried = actor->character.stats.values[d2d::d2s::kGold];
             const std::int64_t most = actor->character.stats.values[d2d::d2s::kLevel] * 10000;
             if (drop->amount > 0 && drop->amount <= carried && drop->amount <= most && !fight.dead()) {
-                carried -= drop->amount;
+                carried = d2d::rules::purse_after(carried - drop->amount, int(actor->character.stats.values[d2d::d2s::kLevel]));
                 loot.enter(level);
                 const auto before = loot.ground.size();
                 loot.put({ .code = "gld", .gold = drop->amount }, actor->player.x, actor->player.y, 1, fight.spawning.game, now_ms);
@@ -860,7 +891,7 @@ auto World::apply(const Command& command, std::uint32_t now_ms) -> void {
             const auto& merc_row = actor->merc_st;
             const auto gear = fight.merc_gear();
             const int merc_str = int(merc_row.str + gear.sum[std::size_t(d2d::d2s::kStr)]), merc_dex = int(merc_row.dex + gear.sum[std::size_t(d2d::d2s::kDex)]);
-            const auto* hireling = d2d::rules::hireling_row(game_data->rules, int(actor->character.header.merc_type), merc_row.level);
+            const auto* hireling = d2d::rules::hireling_row(game_data->rules, actor->character.header.expansion(), int(actor->character.header.merc_type), merc_row.level);
             const int slot = hireling ? d2d::rules::merc_slot(game_data->rules, *actor->held, hireling->cls, merc_str, merc_dex, merc_row.level) : 0;
             if (slot == 0) return;                                                         // FUN_00553380: no
             cues.cue(item_sound(*game_data, *actor->held, false), now_ms, actor->player.x, actor->player.y);   // FUN_0048b7c0: its dropsound
@@ -1057,7 +1088,12 @@ auto World::apply(const Command& command, std::uint32_t now_ms) -> void {
             return;
         }
         if (deal(command, now_ms)) {
-            if (actor->store.npc >= 0 && !actor->store.gamble) stocks[{ level->id, actor->store.npc }] = actor->store;   // what the trade left in the vendor's stock
+            if (actor->store.npc >= 0 && !actor->store.gamble) {   // what the trade left in the vendor's stock
+                auto& stock = stocks[{ level->id, actor->store.npc }];
+                const bool restock = stock.restock;                                    // marked while they traded
+                stock = actor->store;
+                stock.restock = restock;
+            }
             return;
         }
         // Busy (a ghost, dead, only walks: the tick lets nothing else through), but for a sequence with a
@@ -1139,6 +1175,7 @@ auto World::apply(const Command& command, std::uint32_t now_ms) -> void {
                 const auto& entry_portal = portal[std::size_t(-2000 - interact->npc)];
                 if (entry_portal.level != level) return;
                 walk_to(entry_portal.x, entry_portal.y, true);
+                if (now_ms < actor->just_portaled_until && portal_object(std::size_t(-2000 - interact->npc)) == 59) return;   // FUN_00461890
                 actor->take_portal = -2000 - interact->npc;
                 return;
             }
@@ -1194,6 +1231,7 @@ auto World::apply(const Command& command, std::uint32_t now_ms) -> void {
         // place with shift) and a held attack never targets it (cursor-units.md "The click's own
         // path"); the hover is FUN_00465c60's.
         const auto* target = monster_index >= 0 ? &fight.monsters[std::size_t(monster_index)] : nullptr;
+        // 0x4c58a0: the client's: no skill at a dead target but a corpse skill.
         const bool live = target && target->targetable() && !target->ally_not_interact(*game_data, level->id);
         // Shift held at a monster or a hostile player out of reach: a melee skill swings where the player stands
         // and nothing walks (the branch below).
@@ -1266,6 +1304,7 @@ auto World::apply(const Command& command, std::uint32_t now_ms) -> void {
         // A held click asks once a drawn frame in both: FUN_0044efa0 runs the hold (0x44f031..0x44f046) each pass,
         // FUN_004f6190 only sleeps a frame out to 5 ms, and FUN_00478350 exempts skill packets (0x05..0x11) from its
         // 200 ms repeat drop; so the count follows the frame rate, game.exe's too (deviations.md #16).
+        if (goes == 0 && fight.potion_wielded()) return;     // FUN_004c5f30: no start, no packet
         if (goes >= 0) ++actor->pierce_idx;
         // Only direct input cancels a stale approach for an accepted location cast.
         const bool direct = direct_casts && use_skill.direct && use_skill.unit < 0 && use_skill.unit_type == 1

@@ -111,6 +111,7 @@ int click_event(const SDL_Event& event, const keys::Clicks& clicks, bool& down) 
     return keys::click_of(clicks, key);
 }
 
+// 0x44c4a0, 0x44c520: a middle or side button let go.
 bool key_held(std::uint16_t key) {
     if (key == keys::kNone) return false;
     if (key >= keys::kMouse3 && key <= keys::kMouse5) {

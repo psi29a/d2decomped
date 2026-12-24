@@ -22,3 +22,11 @@ cited in `docs/research/re/frontier-ring.md`).
 cd tools/emu
 .venv/bin/python npc_speech_option_apply.py --exe /path/to/game.exe --mutation-check
 ```
+
+## Plumbing d2d does its own way
+
+Nothing to port: `replaced.tsv` has a row for each.
+
+| Functions | What | In d2d |
+|---|---|---|
+| `FUN_004e0690` | the NPC Speech option stored | its UI state is plain members of ClientSession and the panels' state structs (session.hpp), read and set in place |

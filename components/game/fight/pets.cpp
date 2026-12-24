@@ -223,6 +223,12 @@ auto Fight::pet_hurt(Pet& pet, int damage, std::uint32_t now_ms, int hit_class, 
         if ((damage > 0 || fraction > 0 || pet.monster.lifeless) && pet.monster.mode != "DT") {
             (void)hurt(*game_data, pet.monster, damage, now_ms, fraction, hit_class, marked, 0, rolls_get_hit);
             if (pet.monster.alive() && pet.monster.stats.regen > 0) pet.monster.regen_from = now_ms + 40;
+            if (pet.monster.alive())
+                std::erase_if(pet.buffs, [&](const SelfState& buff) {              // 0x57c93b: its remhit states go
+                    const auto* skill = game_data->skills.get(buff.skill);
+                    const auto state = skill ? game_data->states.find(skill->aurastate) : game_data->states.end();
+                    return state != game_data->states.end() && state->second.remhit;
+                });
         }
     }
 
@@ -247,9 +253,9 @@ auto Fight::pet_poisoned(Pet& pet, const Foe& foe, std::uint32_t now_ms) -> void
         apply_monster_foe_poison(monster, foe.poison, foe.poison_ticks, now_ms);
     }
 
-auto Fight::pets_cross(const Level* from, const Level* destination, float dx, float dy, bool listed_only) -> void {
+auto Fight::pets_cross(const Level* from, const Level* destination, float dx, float dy) -> void {
         for (auto& pet : actor->pets)
-            if (pet.where == from && pet.shot_skill < 0 && pet.monster.alive() && !(listed_only && pet.unlisted)) {
+            if (pet.where == from && pet.shot_skill < 0 && pet.monster.alive()) {
                 pet.where = destination; pet.target = -1; pet.target_hero = -1;
                 pet.monster.unit.x -= dx; pet.monster.unit.y -= dy; pet.monster.unit.goal_x -= dx; pet.monster.unit.goal_y -= dy;
                 for (auto& [step_x, step_y] : pet.monster.unit.path) { step_x -= dx; step_y -= dy; }
@@ -257,8 +263,51 @@ auto Fight::pets_cross(const Level* from, const Level* destination, float dx, fl
             }
     }
 
-auto Fight::pets_relocate(const Level* from, const Level* destination, float dx, float dy, float x, float y) -> void {
+auto Fight::drop_pet(Pet& pet, std::uint32_t now_ms) -> void {
+        pet.monster.hit_points = 0;
+        pet.monster.life_frac = 0;
+        pet.unlisted = true;
+        set_mode(*game_data, pet.monster, "DT", now_ms);
+    }
+
+// The player's death played out, or an act change in a classic game (FUN_0057fca0, FUN_0053acc0 -> FUN_00575bc0): for
+// each PetType row from 1 its list is emptied, every pet of it dying with no killer (FUN_00574570 -> FUN_00574450:
+// mode 0), and the hireling's (row 7) one, not dead yet, dies too and waits to be paid for.
+auto Fight::pets_die(std::uint32_t now_ms) -> void {
+        for (auto& pet : actor->pets) {
+            if (!pet.monster.alive() || pet.monster.mode == "DT" || pet.unlisted) continue;
+            const auto* skill = game_data->skills.get(pet.skill);
+            const auto* type = skill ? game_data->pet_type(skill->pettype) : nullptr;
+            if (!type || type == game_data->pet_types.data()) continue;             // no row, or row 0 ("none")
+            drop_pet(pet, now_ms);
+        }
+        if (auto& merc = actor->merc; merc && merc->mode != "DT") {
+            merc->hit_points = 0;
+            start_dying(*merc);
+            merc->mode = "DT"; merc->unit.mode_ms = now_ms; merc->unit.walking = false; merc->unit.path.clear();
+            merc->mode_until = now_ms + game_data->npc_timing(merc->npc, "DT").length_ms();
+        }
+    }
+
+auto Fight::merc_lost() -> void {
+        actor->merc.reset();
+        actor->character.header.merc_dead = true;
+        d2d::log::info("the merc died");
+    }
+
+// FUN_00574cc0: on its owner's own subtile, no free spot looked for, its path dropped, and standing it thinks again two
+// frames on (FUN_00573780).
+static void put_on_owner(Monster& pet, float x, float y, std::uint32_t now_ms) {
+    pet.unit.x = x; pet.unit.y = y; pet.unit.goal_x = x; pet.unit.goal_y = y;
+    pet.unit.walking = false; pet.unit.path.clear();
+    pet.home_x = x; pet.home_y = y;
+    if (pet.mode == "NU") pet.next_act = now_ms + 2 * 40;
+}
+
+// FUN_005754b0 walks the lists: a pet in none stays where it was.
+auto Fight::pets_relocate(const Level* from, const Level* destination, float x, float y, std::uint32_t now_ms) -> void {
         std::erase_if(actor->pets, [&](const Pet& pet) {
+            if (pet.unlisted) return false;
             const auto* skill = game_data->skills.get(pet.skill);
             const auto* type = skill ? game_data->pet_type(skill->pettype) : nullptr;
             if (!type || type == game_data->pet_types.data()) return false;          // no row, or row 0 ("none"): not walked
@@ -266,7 +315,12 @@ auto Fight::pets_relocate(const Level* from, const Level* destination, float dx,
             const std::int64_t off_x = sub(pet.monster.unit.x) - sub(x), off_y = sub(pet.monster.unit.y) - sub(y);
             return d2d::rules::relocated_pet(type->warp, type->range, pet.where == destination, off_x * off_x + off_y * off_y) == d2d::rules::PetMove::drop;
         });
-        pets_cross(from, destination, dx, dy, true);   // FUN_005754b0 walks the lists: one in none stays where it was
+        for (auto& pet : actor->pets) {
+            if (pet.where != from || pet.shot_skill >= 0 || !pet.monster.alive() || pet.unlisted) continue;
+            pet.where = destination; pet.target = -1; pet.target_hero = -1;
+            put_on_owner(pet.monster, x, y, now_ms);
+        }
+        if (actor->merc && actor->merc->mode != "DT") put_on_owner(*actor->merc, x, y, now_ms);
     }
 
 auto Fight::pet_aura(Pet& pet, std::uint32_t now_ms) -> void {
@@ -398,11 +452,7 @@ auto Fight::golem_blast(Pet& pet, std::uint32_t now_ms) -> bool {
             blow.elemental = fire > 0;
             land(monster_index, blow, false, now_ms, golem.id);
         }
-        if (const auto found = game_data->missiles.find("monstercorpseexplode"); goboom && found != game_data->missiles.end()) {
-            Missile blast{ &found->second, golem.unit.x, golem.unit.y, 0, 0, 0, now_ms, now_ms + std::uint32_t(std::max(found->second.range, 1)) * 40, {} };
-            blast.visual_only = true;
-            pending.push_back(std::move(blast));
-        }
+        if (goboom) corpse_guts(golem, now_ms);
         d2d::log::info("{} blows up ({} physical, {} fire)", golem.npc.name, physical_fine >> 8, fire_fine >> 8);
         return true;
     }
@@ -490,6 +540,12 @@ auto Fight::shadow_fighter(const Pet& pet, d2d::rules::Fighter fighter) -> d2d::
             fighter.record_poison_count = 0;
         }
         return fighter;
+    }
+
+// A Shadow is of the dual classes (FUN_006235a0, class 0x1a2): its kick keeps the wielded weapon's stats as an Assassin's.
+auto Fight::shadow_blow_fighter(const Pet& pet, bool kick) const -> d2d::rules::Fighter {
+        auto fighter = shadow_fighter(pet, shadow_gear_fighter(pet, false));
+        return kick ? kicks_with(std::move(fighter), shadow_fighter(pet, shadow_gear_fighter(pet, true))) : fighter;
     }
 
 // FUN_0057b7d0 builds a Shadow's blow from its own unit, as any monster's: its MonEquip gear (Pet::gear) at its level
@@ -851,8 +907,10 @@ auto Fight::pets_turn(std::uint32_t now_ms, float elapsed, const Crowd& crowd, b
             monster.dmg_pct = std::max(pet_buff_stat(pet, d2d::d2s::kDamagePercent), -90);
             monster.given_to_hit = pet_buff_stat(pet, d2d::d2s::kToHitPercent);
             monster.given_fire = { pet_buff_stat(pet, d2d::d2s::kFireMinDamage), pet_buff_stat(pet, d2d::d2s::kFireMaxDamage) };
+            const int from_x = monster.unit.x.subtile(), from_y = monster.unit.y.subtile();
             (void)monster_update(*game_data, *level, monster, foes, rng, now_ms, elapsed, crowd, missiles, monsters, &born, &area_seen, &open_door,
                                  &spawning.levels[level], game_players(), &spawning);
+            spider_lays(*game_data, monster, from_x, from_y, now_ms, missiles);
             pet.target = monster.searched >= 0 && std::size_t(monster.searched) < monsters.size() ? monster.searched : -1;   // its think's search pick, a monster
             for (std::size_t i = 0; i < monsters.size(); ++i)
                 if (!foes[i].blows.empty() || !foes[i].crushed.empty() || foes[i].knocked_from) land_on_monster(i, foes[i], now_ms, true);
@@ -1767,6 +1825,7 @@ auto Fight::blade_shield(const d2d::rules::Skill& skill, int lvl, float x, float
         d2d::rules::Swing swing;
         swing.sure_hit = (skill.result_flags & 1) != 0;
         if (!swing.sure_hit) swing.ar_pct = d2d::rules::skill_tohit(game_data->skills, skill, env, lvl);
+        // 0x56e6f0: the pulse's roll: none with bit 0, the flags kept on a hit.
         swing.knockback = (skill.result_flags & 8) != 0;
         swing.hit_class = skill.hit_class;
         swing.srcdam = skill.srcdam;
@@ -1881,6 +1940,8 @@ auto Fight::shadow_cast(Pet& pet, std::uint32_t now_ms, const Crowd& crowd, int 
         if (!skill) return;
         const auto listed = std::ranges::find(pet.skill_list, skill->id, &d2d::rules::ShadowListed::id);
         const int lvl = std::max(listed == pet.skill_list.end() ? 1 : listed->level, 1);
+        auto own_env = calc_env();
+        own_env.monster_level = std::max(pet.monster.stats.level, 1);   // a kick's base is the Shadow's own (skill_phys)
         const int target = pet.target >= 0 && monsters[std::size_t(pet.target)].alive() ? pet.target : -1;
         Hero* const struck = pet.target_hero >= 0 ? hero_of(pet.target_hero) : nullptr;
         const bool at_player = struck && may_strike(*struck);           // a hostile player: its missiles and spots at them
@@ -1943,10 +2004,10 @@ auto Fight::shadow_cast(Pet& pet, std::uint32_t now_ms, const Crowd& crowd, int 
             if (skill->id != 0 && skill->srvdofunc != ServerDoFunction::kDragonFlight && skill_kind(*skill, missile_weapon(*game_data, game_data->look_of(pet.gear))) != 1) return;
             if (std::hypot(foe.x - monster.unit.x, foe.y - monster.unit.y) > kMeleeReach + 0.3f) return;
             const bool flight = skill->srvdofunc == ServerDoFunction::kDragonFlight;
-            auto swing = skill->id == 0 ? d2d::rules::Swing{} : skill_swing(*skill, lvl, calc_env(), false);
+            auto swing = skill->id == 0 ? d2d::rules::Swing{} : skill_swing(*skill, lvl, own_env, false);
             if (skill->srvdofunc == ServerDoFunction::kDragonTalon)
                 swing.knockback = d2d::rules::knockback_roll(calc(*skill, skill->calc[std::size_t(d2d::rules::knockback_calc(true, false, false))], lvl), monster.seed);
-            auto fighter = shadow_fighter(pet, shadow_gear_fighter(pet, flight || swing.kick));
+            auto fighter = shadow_blow_fighter(pet, flight || swing.kick);
             const bool finishing = flight || finisher(skill);
             if (finishing) add_charges(pet.charges, fighter, swing, false);
             const auto blow = d2d::rules::player_blow(fighter, player_struck(*struck), monster.stats.level, monster.seed, swing, nullptr, &struck->seed);
@@ -1966,8 +2027,8 @@ auto Fight::shadow_cast(Pet& pet, std::uint32_t now_ms, const Crowd& crowd, int 
                 unit.path.clear(); unit.walking = false;
             }
             if (!(dragon_part & 2) || target < 0) return;
-            auto fighter = shadow_fighter(pet, shadow_gear_fighter(pet, true));
-            auto swing = skill_swing(*skill, lvl, calc_env(), false);
+            auto fighter = shadow_blow_fighter(pet, true);
+            auto swing = skill_swing(*skill, lvl, own_env, false);
             add_charges(pet.charges, fighter, swing, false);
             const auto target_view = target_of(std::size_t(target));
             auto blow = d2d::rules::player_blow(fighter, target_view, monster.stats.level, monster.seed, swing, nullptr, &monsters[std::size_t(target)].seed);
@@ -1981,10 +2042,10 @@ auto Fight::shadow_cast(Pet& pet, std::uint32_t now_ms, const Crowd& crowd, int 
         if (std::hypot(foe.x - monster.unit.x, foe.y - monster.unit.y) > kMeleeReach + 0.3f) return;
         // As the player's hit: a charge-up's hit adds a charge, a finisher
         // takes the charges' bonus and releases them on a hit.
-        auto swing = skill->id == 0 ? d2d::rules::Swing{} : skill_swing(*skill, lvl, calc_env(), false);
+        auto swing = skill->id == 0 ? d2d::rules::Swing{} : skill_swing(*skill, lvl, own_env, false);
         // A shadow's Talon kicks once here, so as the last (FUN_005d5a30): its knockback on its own seed.
         if (skill->srvdofunc == ServerDoFunction::kDragonTalon) swing.knockback = knockback_on(*skill, lvl, std::size_t(target), true, monster.seed);
-        auto fighter = shadow_fighter(pet, shadow_gear_fighter(pet, swing.kick));
+        auto fighter = shadow_blow_fighter(pet, swing.kick);
         const bool finishing = finisher(skill);
         if (finishing) add_charges(pet.charges, fighter, swing, false);
         const auto target_view = target_of(std::size_t(target));

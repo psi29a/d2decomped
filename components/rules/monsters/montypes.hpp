@@ -73,6 +73,8 @@ struct MonType {
     int height = 0;                             // MonStats2 Height (+0xb): 0 for critters and most NPCs (a warping shrine passes them, FUN_00582750)
     bool al_sel = false, no_sel = false;        // MonStats2 alSel / noSel (flags +4 bits 4 / 5, FUN_004638a0): the cursor outside town
     bool shift_sel = false;                     // MonStats2 shiftSel (bit 6): a shift-click's SearchEnemyXY takes it (FUN_00467660)
+    bool never_count = false;                   // neverCount (+0xe & 4): the Den's count leaves it out (FUN_00547d90)
+    bool death_dmg = false;                     // deathDmg (+0xe & 0x10): its death hurts who is by it, or frees its rider (FUN_005a6ff0)
     bool corpse_sel = false;                    // MonStats2 corpseSel (flag 7): Nihlathak's Corpse Explosion can target it (FUN_00645680)
     bool soft = false;                          // MonStats2 soft (flags +4 bit 12, FUN_00621f60): select procs 4 and 6 take its corpse (0x464280, 0x464290)
     bool revive = false;                        // MonStats2 revive (flag 8): Revive can raise it (FUN_005c3300)

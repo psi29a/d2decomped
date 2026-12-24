@@ -93,6 +93,7 @@ void Foe::take_from(const Foe& other) {
     stamina_drain += other.stamina_drain;
     if (other.cursed.skill >= 0) cursed = other.cursed;
     if (other.marked.skill >= 0) marked = other.marked;
+    if (other.goo_frames > 0) goo_frames = other.goo_frames;
     if (other.flashed >= 0) flashed = other.flashed;
 }
 
@@ -427,6 +428,7 @@ void set_mode(const GameData& game_data, Monster& monster, std::string_view mode
     const bool into_death = mode == "DT" && monster.mode != "DT";
     // DT's start (FUN_005a6ff0) puts the unit's id on its room's ring of four (FUN_0061afa0, 0x5a7042..0x5a704d).
     if (into_death) start_dying(monster);
+    if (mode != "GH" && mode != "DD") ++monster.mode_starts;
     monster.unit.jump = {};
     // A mode's start clears the unit's events 0 and 1 (FUN_005a7c20 -> FUN_00553990, 0x5a7de7): a breath's next run
     // with them, so a new mode (a get-hit, a knockback) ends the breath.
@@ -1036,6 +1038,10 @@ void andariel_missile(const GameData& game_data, const Monster& monster, const s
     if (missile_info.hit_func == 1)
         missiles.back().area_radius = d2d::rules::area_hit_radius(missile_info.hit_par1, carried != nullptr,
                                                                   carried ? d2d::rules::eval_calc(game_data.skills, carried->calc[0], {}, carried->id, lvl) : 0);
+    // Hit 24's (FUN_005a9bf0: the slingers' pantherpotorange): sHitPar1, else its skill's calc1, 1 at least.
+    if (missile_info.hit_func == 24)
+        missiles.back().area_radius = missile_info.hit_par1 > 0 ? missile_info.hit_par1
+                                      : std::max(carried ? d2d::rules::eval_calc(game_data.skills, carried->calc[0], {}, carried->id, lvl) : 0, 1);
     // Hits 38 / 40's count (FUN_005ac0a0 / FUN_005ac250): (lvl - 1) x sHitPar2 + sHitPar1, else the skill's calc4
     // (FUN_00646ca0 with the owner; here with no unit env, as hit 1's) as made; the hit reads it then.
     if (missile_info.hit_func == 38 || missile_info.hit_func == 40) {
@@ -1429,6 +1435,7 @@ bool teleport_mod(const GameData& game_data, const Level& level, Monster& monste
     const bool melee = type_info.melee || base_is(10) || base_is(0x159) || base_is(0x22d);
     if (!low && (melee || distance >= 10)) return false;
     if (monster.seed(100) >= 15) return false;
+    // 0x5a1600: umod 26 gives it the skill at level 1.
     const int teleport = skill_id(game_data, "MonTeleport");
     if (teleport < 0) return false;
     const auto spot = room_free_spot(game_data, level, crowd, rooms_in_play, monster.type, room_of(level, monster.unit.x, monster.unit.y));
@@ -1471,6 +1478,7 @@ auto ThinkCtx::set_off(bool running, const Foe* foe, bool to_unit, int path_step
     monster.budget = 0x14;
     monster.path_steps = std::exchange(monster.next_path_steps, 0);
     if (monster.path_steps == 0) monster.path_steps = path_steps;
+    // 0x648dc0: a new move's type, and its own velocity back.
     monster.path_type = std::exchange(monster.next_path_type, 0);
     monster.wandering = !foe;
     if (!path_to(level, monster, foe ? subtile(foe->x) : subtile(unit.goal_x), foe ? subtile(foe->y) : subtile(unit.goal_y), foe || to_unit, crowd)) {
@@ -2054,6 +2062,7 @@ bool think(const GameData& game_data, const Level& level, Monster& monster, std:
                 monster.skill_x = lay_x; monster.skill_y = lay_y;
                 monster.nesting = true;
                 // FUN_005cbd10 stamps it (pattern 1, bits 0x100) till the young is out (FUN_005cbe00).
+                // 0x4e0fd0: the client's start marks the spot.
                 monster.landing_mark = landing_stamp((float(lay_x) + 0.5f) / 5, (float(lay_y) + 0.5f) / 5, unit.shape.mask);
                 return true;
             }
@@ -2188,6 +2197,7 @@ bool think(const GameData& game_data, const Level& level, Monster& monster, std:
                 unit.x = Fine::centre(spot->first); unit.y = Fine::centre(spot->second);
                 monster.buried = false;
             // 0x4e0bd0
+            // 0x5cc1f0: Submerge's do: the last frame holds.
             } else if (start && (start->srvstfunc == d2d::rules::ServerStartFunction::kMaggotDown || start->srvstfunc == d2d::rules::ServerStartFunction::kSubmerge)) {
                 monster.buried = true;
             } else if (start && start->srvstfunc == d2d::rules::ServerStartFunction::kEmerge) {
@@ -2585,7 +2595,7 @@ bool monster_update(const GameData& game_data, const Level& level, Monster& mons
             for (auto& element : stats.elements) element.mode = "";
             const auto taken = d2d::rules::monster_blow(foe.fighter, foe.level, foe.motion(), stats, false, monster.seed, false, (run_skill->result_flags & 1) != 0, false, foe.seed);
             foe.take(taken, monster.id);
-            if (taken.hit) foe.struck_by(type_info.hit_class);
+            if (taken.hit) foe.struck_by(type_info.hit_class, taken.monster_crit);
         };
         if (monster.diab_run == 1) {
             monster.seq_frame = std::min(frames, par[2]);
@@ -2646,7 +2656,7 @@ bool monster_update(const GameData& game_data, const Level& level, Monster& mons
             auto& struck = const_cast<Foe&>(*next);
             const auto taken = d2d::rules::monster_blow(struck.fighter, struck.level, struck.motion(), skill_strike(game_data, monster, *spin, lvl), false, monster.seed, false, false, false, struck.seed);
             struck.take(taken, monster.id);
-            if (taken.hit) struck.struck_by(type_info.hit_class);
+            if (taken.hit) struck.struck_by(type_info.hit_class, taken.monster_crit);
             if (taken.hit) monprop_hit(monster, struck, false);         // a melee blow: MonProp knock / crush, as the strike's
             struck.melee_by.push_back(monster.id);
             if (taken.hit) struck.landed_by.push_back(monster.id);
@@ -2728,6 +2738,7 @@ bool monster_update(const GameData& game_data, const Level& level, Monster& mons
             const auto fired = shot.empty() || !(attack || monster.mode == "SC" || s1_shot) ? game_data.missiles.end() : game_data.missiles.find(shot);
             // Quick Strike (srvdofunc 92, FUN_005cbf90 -> FUN_0056ecb0): its
             // srvmissilea raven1, Blood Raven's MissA1 too.
+            // 0x5cbf30, 0x5cbfc7: Quick Strike's start and do.
             if ((monster.skill < 0 || skill("Quick Strike")) && fired != game_data.missiles.end()) {   // fire: at the foe, from here
                 const auto& missile_info = fired->second;
                 // MissA's level: MonsterSkillBonus + 1 (FUN_005a7670, objects.md "Trap-Missile").
@@ -2746,7 +2757,7 @@ bool monster_update(const GameData& game_data, const Level& level, Monster& mons
                 if (const auto* trail = missile_info.subs[0]; missile_info.srv_do == 2 && trail) {
                     x.subtile_x = int(std::floor(float(unit.x) * 5)); x.subtile_y = int(std::floor(float(unit.y) * 5));
                     const int over = missile_info.srv_calc.empty() ? 0 : d2d::rules::eval_calc(game_data.skills, missile_info.srv_calc, {}, -1, lvl);
-                    x.trail_loops = over > 0 && trail->sub_loop ? (trail->sub_stop - trail->sub_start) * (lvl * 2 - 2) : 0;
+                    x.trail_loops = over > 0 ? trail->loop_frames(lvl * 2 - 2) : 0;
                 }
                 // The slingers' potions (rows 238 / 239), sent straight by the server; the client lobs its own (FUN_004af2e0).
                 // ponytail: the client's lands at the target, where this flies on along the ground.
@@ -2815,6 +2826,7 @@ bool monster_update(const GameData& game_data, const Level& level, Monster& mons
             } else if (skill("Nest")) {                                       // srvdofunc 91 (FUN_005cbe00): its spawn at the skill's spot, in spawnmode
                 // Through FUN_005b2f20 within 1 of the spot, flags 0x4020000 (no
                 // experience, no drop); Skills +0xe6's overlay is none for Nest.
+                // 0x4d9260, 0x4e1090: the client takes the spot's mark (0x100) off, as the state ends too.
                 monster.nesting = false;
                 const int room = room_of(level, (float(monster.skill_x) + 0.5f) / 5, (float(monster.skill_y) + 0.5f) / 5);
                 const auto young = game_data.monsters.by_id.find(type_info.spawn);
@@ -2842,7 +2854,7 @@ bool monster_update(const GameData& game_data, const Level& level, Monster& mons
                         const auto taken = d2d::rules::monster_blow(foe.fighter, foe.level, foe.motion(), skill_strike(game_data, monster, *leap, skill_level(game_data, monster, monster.skill)), false, monster.seed,
                                                                     false, false, false, foe.seed);
                         foe.take(taken, monster.id);
-                        if (taken.hit) { foe.knocked_from = std::pair{ unit.x, unit.y }; foe.struck_by(type_info.hit_class); monprop_hit(monster, foe, false); }
+                        if (taken.hit) { foe.knocked_from = std::pair{ unit.x, unit.y }; foe.struck_by(type_info.hit_class, taken.monster_crit); monprop_hit(monster, foe, false); }
                         d2d::log::info("{} lands its leap attack ({})", monster.npc.name, taken.hit ? "hit" : "missed");
                         foe.melee_by.push_back(monster.id);
                         if (taken.hit) foe.landed_by.push_back(monster.id);
@@ -2949,6 +2961,7 @@ bool monster_update(const GameData& game_data, const Level& level, Monster& mons
                 // its collision type 0x100 again (FUN_00648c30) and its width redone (FUN_00649ca0).
                 // FUN_005ccb10's overlay is srvoverlay (+0x4e), none for Resurrect and
                 // Resurrect2 (their healing is a castoverlay, the client's).
+                // 0x4e1740: the client's start: a target.
                 if (monster.skill_unit >= 0 && std::size_t(monster.skill_unit) < pack.size()) {
                     monster.seq_once = true;
                     auto& raised = pack[std::size_t(monster.skill_unit)];
@@ -3227,8 +3240,9 @@ bool monster_update(const GameData& game_data, const Level& level, Monster& mons
                     if (added.etype >= 0) stats.elements[0] = { d2d::rules::el_type_of_skill(added.etype), 100, added.elo >> 8, added.ehi >> 8, added.elen, "A1" };
                     const auto taken = d2d::rules::monster_blow(foe.fighter, foe.level, foe.motion(), stats, false, monster.seed, false, true, true);   // the record is min == max, not FUN_0057b420's roll
                     foe.take(taken, monster.id);
-                    if (taken.hit) foe.struck_by(type_info.hit_class);
+                    if (taken.hit) foe.struck_by(type_info.hit_class, taken.monster_crit);
                 // 0x4e2a40: the client's own.
+                // 0x4e1b10, 0x4e2b30: the client's do 57 and 95.
                 } else if (cast->srvdofunc == ServerDoFunction::kFingerMageSpider || cast->srvdofunc == ServerDoFunction::kDoomKnightMissile
                            || cast->srvdofunc == ServerDoFunction::kGuidedMissile) {
                     // FUN_005ccfa0 / FUN_005cdfb0 / do 10: one srvmissilea at the target;
@@ -3324,9 +3338,11 @@ bool monster_update(const GameData& game_data, const Level& level, Monster& mons
                 } else if (cast->srvdofunc == ServerDoFunction::kMonPoisonNova) {
                     // FUN_005ccd10: srvmissilea toward the even 8 of rules::kPoisonNova at
                     // Param1 << 6, then every calc2th from the second at Param2 << 6
-                    // (calc2 2: the 8 between; under 2: none), as the chest trap's.
+                    // (calc2 2: the 8 between; under 2: none), as the chest trap's. Each runs on by calc1 of its
+                    // row's loop (flag 8).
                     const auto ring = game_data.missiles.find(cast->srvmissilea);
                     const int step = d2d::rules::eval_calc(game_data.skills, cast->calc[1], {}, monster.skill, lvl);
+                    const int loops = d2d::rules::eval_calc(game_data.skills, cast->calc[0], {}, monster.skill, lvl);
                     auto shoot = [&](std::size_t way, int param) {
                         const auto [off_x, off_y] = d2d::rules::kPoisonNova[way];
                         const std::size_t had = missiles.size();
@@ -3336,6 +3352,7 @@ bool monster_update(const GameData& game_data, const Level& level, Monster& mons
                         int velocity = param << 6;                     // FUN_0059fa30: its Slow Missiles % first, then x 75 / 100
                         if (const int slow = ring != game_data.missiles.end() ? slow_missiles_pct(game_data, monster, ring->second, now_ms) : -1; slow >= 0) velocity = velocity * slow / 100;
                         const float speed = missile_speed(velocity * 75 / 100), length = std::hypot(float(off_x), float(off_y));
+                        if (ring != game_data.missiles.end()) ring_shot.dies += std::uint32_t(ring->second.loop_frames(loops)) * 40;
                         ring_shot.velocity_x = float(off_x) / length * speed; ring_shot.velocity_y = float(off_y) / length * speed;
                     };
                     if (ring != game_data.missiles.end()) {
@@ -3485,8 +3502,6 @@ bool monster_update(const GameData& game_data, const Level& level, Monster& mons
             } else if (monster.skill >= 0 && monster.skill == skill_id(game_data, "SpiderLay")) {
                 // srvdofunc 23 (FUN_005c9c10): its aurastate spiderlay for
                 // auralen 300 frames, aurastat velocitypercent -100.
-                // ponytail: while it's on, each new subtile it enters lays spidergoolay behind it (0x5a84bb), which
-                // leaves spidergoo (hit 15), and that puts slowed on who stands in it for 20 frames (hit 16).
                 monster.laid_until = now_ms + 300 * 40;
             } else if (attack && foe.alive && dist <= kMeleeReach + 0.3f) {
                 // Melee: block, reductions, resistances; a hit that lands
@@ -3543,6 +3558,7 @@ bool monster_update(const GameData& game_data, const Level& level, Monster& mons
                 stats.mana_burn_min = monster.mana_lo; stats.mana_burn_max = monster.mana_hi;
                 const auto taken = d2d::rules::monster_blow(foe.fighter, foe.level, foe.motion(), stats, false, monster.seed, false, charge, false, foe.seed);
                 // A hit (a roll that passed and was not blocked, FUN_0057ec10 bit 0) puts the S1 overlay on for the swing's later rolls (FUN_005cae40, 0x5caf08).
+                // 0x5caf30: Fire Hit's do: the blow, then the next one's record.
                 if (fire_hit && taken.hit) monster.fire_hit_landed = true;
                 // MonFrenzy's strike (do 109, FUN_005cdf10): a hit puts on its state
                 // (FUN_005d8c70) for ln12 frames, one more charge up to its level.
@@ -3553,7 +3569,7 @@ bool monster_update(const GameData& game_data, const Level& level, Monster& mons
                     monster.frenzy.until = now_ms + std::uint32_t(std::max(d2d::rules::eval_calc(game_data.skills, struck_with->auralen, {}, monster.skill, lvl), 1)) * 40;
                 }
                 foe.take(taken, monster.id);
-                if (taken.hit) foe.struck_by(type_info.hit_class);
+                if (taken.hit) foe.struck_by(type_info.hit_class, taken.monster_crit);
                 if (taken.hit) monprop_hit(monster, foe, false);
                 if (taken.hit && smite && (struck_with->result_flags & 8)) foe.knocked_from = std::pair{ unit.x, unit.y };
                 if (taken.hit && smite) foe.stun_ticks = std::max(foe.stun_ticks, d2d::rules::eval_calc(game_data.skills, struck_with->calc[1], {}, monster.skill, skill_level(game_data, monster, monster.skill)));
@@ -4198,6 +4214,28 @@ void block_anim(const GameData& game_data, Monster& monster, std::uint32_t now_m
     if (monster.alive() && monster.mode != "A1" && monster.mode != "A2" && game_data.npc_timing(monster.npc, "BL").directions) set_mode(game_data, monster, "BL", now_ms);
 }
 
+// FUN_005ce4f0 (0x5a84bb, tools/emu/spider_goo.py): while Spider Lay's state is on, a walk frame that enters a new subtile
+// lays spidergoolay behind it (rules::spider_lay_offset), sent twice as far again.
+void spider_lays(const GameData& game_data, const Monster& monster, int from_x, int from_y, std::uint32_t now_ms, std::vector<Missile>& missiles) {
+    const auto& unit = monster.unit;
+    const int at_x = unit.x.subtile(), at_y = unit.y.subtile();
+    if (now_ms >= monster.laid_until || !monster.alive() || (monster.mode != "WL" && monster.mode != "RN") || (at_x == from_x && at_y == from_y)) return;
+    const auto* lay = game_data.skills.get(skill_id(game_data, "SpiderLay"));
+    const auto goo = game_data.missiles.find("spidergoolay");
+    if (!lay || goo == game_data.missiles.end()) return;
+    const auto [off_x, off_y] = d2d::rules::spider_lay_offset(unit.facing.now);
+    const int lvl = skill_level(game_data, monster, lay->id);
+    const float x = (float(at_x + off_x) + 0.5f) / 5, y = (float(at_y + off_y) + 0.5f) / 5, length = std::hypot(float(off_x), float(off_y));
+    const float speed = missile_speed(d2d::rules::missile_velocity(goo->second.vel, goo->second.vel_lev, lvl, slow_missiles_pct(game_data, monster, goo->second, now_ms)));
+    Missile laid{ &goo->second, x, y, float(off_x) / length * speed, float(off_y) / length * speed, missile_facing(x, y, float(off_x), float(off_y)), now_ms,
+                  now_ms + std::uint32_t(std::max(goo->second.range, 1)) * 40, {} };
+    laid.owner = monster.id; laid.owner_align = monster.align;
+    laid.skill = lay->id; laid.level = lvl;
+    laid.aim_at = { x + float(off_x) * 2 / 5, y + float(off_y) * 2 / 5 };
+    laid.goo_frames = std::max(d2d::rules::eval_calc(game_data.skills, lay->calc[3], {}, lay->id, lvl), 5);   // FUN_005aae10
+    missiles.push_back(std::move(laid));
+}
+
 // A monster's frame: finish an attack / get-hit / death; flee; notice the
 // player within 8 cells (then keep after them within 16), walk up and
 // attack (A1: the hit lands on AnimData's event frame, MonStats A1TH vs
@@ -4213,6 +4251,7 @@ void block_anim(const GameData& game_data, Monster& monster, std::uint32_t now_m
 // own seed, as every think game.exe runs draws on it.
 // A unique's attack starting (the mode-change hook, event 0): Spectral Hit
 // picks this attack's element (uniques.hpp kSpectralElement), in el[2].
+// 0x5a4350: each mod's hook 0 as a mode is asked for.
 void attack_starts(const GameData& game_data, Monster& monster, std::string_view mode) {
     using d2d::rules::Boss;
     if ((monster.boss != Boss::unique && monster.boss != Boss::superunique) || !std::ranges::contains(monster.mods, d2d::rules::umod::spectralhit)
@@ -4487,6 +4526,7 @@ Missile missile_from(const Missile& from, const GameData::MissileInfo& info, flo
 
 // FUN_0059fa30's and FUN_004cd540's flag 0x400: FUN_006417f0's distance to its target, at least 1, << 16 over the path
 // velocity << 4. One sent at its own subtile stands here (game.exe aims it a step on): its row's velocity.
+// 0x4cdd10: the client's: the range is the frames to the point.
 void land_at_aim(Missile& missile) {
     const auto& info = *missile.info;
     const bool stands = missile.velocity_x == 0 && missile.velocity_y == 0;

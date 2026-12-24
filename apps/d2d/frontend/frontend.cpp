@@ -5,6 +5,9 @@
 #include "frontend/connecting_rules.hpp"
 
 #include "common.hpp"
+#include "frontend/create_rules.hpp"
+#include "frontend/credits_rules.hpp"
+#include "frontend/edit_field.hpp"
 #include "frontend/title_rules.hpp"
 #include "render/world_view.hpp"
 #include "scene.hpp"
@@ -16,6 +19,7 @@
 #include <font.hpp>
 #include <palette.hpp>
 #include <text_box.hpp>
+#include <text_units.hpp>
 #include <unicode.hpp>
 
 #include <algorithm>
@@ -37,7 +41,7 @@ static void draw_text_box(std::vector<std::uint8_t>& framebuffer, const Scene& s
                           std::uint8_t shade = 255, int margin_x = 0, int margin_y = 0,
                           int flags = d2d::font::kTextBoxCentre) {
     const auto rows = d2d::font::text_box_rows(line, x, y, width, height, font.line_height(),
-        [&](std::string_view text) { return font.measure(text); }, margin_x, margin_y, 4, flags);
+        [&](std::string_view text) { return font.measure(text); }, margin_x, margin_y, d2d::font::text_row_space(scene.language, font.tbl_height()), flags);
     for (const auto& row : rows) {
         font.draw_tinted_baseline(framebuffer, kScreenWidth, kScreenHeight, scene.pal,
                                  row.x, row.baseline, row.text, shade, shade, shade);
@@ -97,6 +101,39 @@ static void draw_button_chrome(std::vector<std::uint8_t>& framebuffer, const d2d
                 [&] { blit_button_chrome(framebuffer, pal, *button.chrome, button.x, button.y, pressed); });
 }
 
+static void draw_logo(std::vector<std::uint8_t>& framebuffer, const Scene& scene, std::uint32_t elapsed_ms) {
+    // "DIABLO II" animated logo halves — per RE records at 0x708e30 and
+    // 0x708e60, both anchored at (400, 120). Each DC6 frame's bottom-left
+    // origin (per DCC convention) places itself relative to that anchor.
+    // Black silhouettes first, then fire fills on top with the warm-tint
+    // hack (PL2 hue-variation colormap remains a follow-up).
+    const auto n_logo = scene.logo_bl.frames_per_direction();
+    const auto frame_index = (n_logo == 0) ? 0u
+        : std::uint32_t((elapsed_ms / kBaseFrameMs) % n_logo);
+    constexpr int kLogoAnchorX = 400;
+    constexpr int kLogoAnchorY = 120;
+    blit_at_anchor    (framebuffer, scene.logo_bl.frame(0, frame_index), scene.pal, kLogoAnchorX, kLogoAnchorY);
+    blit_at_anchor    (framebuffer, scene.logo_br.frame(0, frame_index), scene.pal, kLogoAnchorX, kLogoAnchorY);
+    blit_additive  (framebuffer, scene.logo_fl.frame(0, frame_index), scene.pal, &scene.sky_pl2, kLogoAnchorX, kLogoAnchorY);
+    blit_additive  (framebuffer, scene.logo_fr.frame(0, frame_index), scene.pal, &scene.sky_pl2, kLogoAnchorX, kLogoAnchorY);
+}
+
+// FUN_0042fb20: record 2's picture, the burning logo and record 4's box, its two lines in FontFormal12 and colour 4.
+void render_trademark(std::vector<std::uint8_t>& framebuffer, const Scene& scene, std::uint32_t elapsed_ms) {
+    blit_dc6_grid(framebuffer, scene.trademark, scene.pal, 0, 0, scene.bg_tiles_across);
+    draw_logo(framebuffer, scene, elapsed_ms);
+    const auto line = [&](std::uint16_t text_id) {
+        const auto found = lookup_string(scene, text_id);
+        return found ? u16_to_utf8(*found) : std::string{};
+    };
+    const std::array lines{ scene.title_expansion ? trademark_years(line(0x557a), "2001") : trademark_years(line(0x13f0), "2000"), line(0x13f1) };
+    const auto& font = scene.font_formal12;
+    const auto gold = scene.sky_pl2.text_palette(scene.pal, 4);
+    for (const auto& row : d2d::font::text_box_rows({ lines.begin(), lines.end() }, 100, 580, 600, 80, font.line_height(), [&](std::string_view text) { return font.measure(text); },
+                                                       0, 0, d2d::font::text_row_space(scene.language, font.tbl_height())))
+        font.draw_tinted_baseline(framebuffer, kScreenWidth, kScreenHeight, gold, row.x, row.baseline, row.text, 255, 255, 255);
+}
+
 void render_title(std::vector<std::uint8_t>& framebuffer,
                   const Scene& scene,
                   std::span<const Button> buttons,
@@ -117,20 +154,7 @@ void render_title(std::vector<std::uint8_t>& framebuffer,
     // never load classic-only, so `logo_static` is intentionally unused.
     (void)scene.logo_static;
 
-    // "DIABLO II" animated logo halves — per RE records at 0x708e30 and
-    // 0x708e60, both anchored at (400, 120). Each DC6 frame's bottom-left
-    // origin (per DCC convention) places itself relative to that anchor.
-    // Black silhouettes first, then fire fills on top with the warm-tint
-    // hack (PL2 hue-variation colormap remains a follow-up).
-    const auto n_logo = scene.logo_bl.frames_per_direction();
-    const auto frame_index = (n_logo == 0) ? 0u
-        : std::uint32_t((elapsed_ms / kBaseFrameMs) % n_logo);
-    constexpr int kLogoAnchorX = 400;
-    constexpr int kLogoAnchorY = 120;
-    blit_at_anchor    (framebuffer, scene.logo_bl.frame(0, frame_index), scene.pal, kLogoAnchorX, kLogoAnchorY);
-    blit_at_anchor    (framebuffer, scene.logo_br.frame(0, frame_index), scene.pal, kLogoAnchorX, kLogoAnchorY);
-    blit_additive  (framebuffer, scene.logo_fl.frame(0, frame_index), scene.pal, &scene.sky_pl2, kLogoAnchorX, kLogoAnchorY);
-    blit_additive  (framebuffer, scene.logo_fr.frame(0, frame_index), scene.pal, &scene.sky_pl2, kLogoAnchorX, kLogoAnchorY);
+    draw_logo(framebuffer, scene, elapsed_ms);
 
     // Buttons — chrome frames from RE'd assets: 2-frame (normal/pressed)
     // for Short/Medium, 4-frame two-piece composite for Wide/Narrow. No
@@ -220,17 +244,20 @@ void render_charselect(std::vector<std::uint8_t>& framebuffer,
         // Portrait: the character's own composite (FUN_00438ad0 builds it
         // from the save's appearance bytes; FUN_004380f0 parks it at slot
         // x + 30, slot bottom - 13). Town-neutral, or NU for a living
-        // LoD hardcore character. Direction 0 (FUN_005051a0(anim, 0)).
+        // LoD hardcore character. COF row 0 (FUN_005051a0(anim, 0)): facing 0 of 64, south, whose DCC direction is 4
+        // (tools/emu/select_figure.py). It starts over as its last frame would come (FUN_00503ba0).
         // A dead hardcore one is the ghost: class 8 (female) / 9 (male),
         // both token RH in 0x72e050, and past class 6 the root is monsters:
-        // monsters\RH, TN, one TR layer.
+        // monsters\RH, TN, one TR layer, half seen through.
+        // 0x438030: the dead hardcore figure's class.
+        constexpr int kSouth = 4;
         if (header.hardcore() && header.died()) {
             static const Npc ghost = [] { Npc npc; npc.root = "monsters"; npc.code = "RH"; npc.base_w = "HTH"; npc.comp[1] = "lit"; return npc; }();
-            draw_composite(framebuffer, scene.npc_anim(ghost, "TN"), pal, 0, elapsed_ms, x + 30, y + kSlotH - 1 - 13);
+            draw_composite(framebuffer, scene.npc_anim(ghost, "TN"), pal, kSouth, elapsed_ms, x + 30, y + kSlotH - 1 - 13, draw_mode(1), false);
         } else {
             const bool is_ghost = header.hardcore() && (header.expansion() || header.cls < 5);
             draw_composite(framebuffer, scene.composite(header.cls, is_ghost ? kModeNU : kModeTN, header.look()),
-                           pal, 0, elapsed_ms, x + 30, y + kSlotH - 1 - 13);
+                           pal, kSouth, elapsed_ms, x + 30, y + kSlotH - 1 - 13, -1, false);
         }
         // One row each (FUN_004fcff0 / FUN_004fc9b0 append): the title alone
         // (0x4382b2; FUN_00505640 gives "" untitled, so the row is there,
@@ -243,7 +270,7 @@ void render_charselect(std::vector<std::uint8_t>& framebuffer,
         lines.emplace_back(as_utf8(char_title(header)), name_rgb);
         lines.emplace_back(as_utf8(header.name), name_rgb);
         lines.emplace_back(level_class_line(scene, header), nullptr);
-        if (d2d::d2s::too_old(header)) lines.emplace_back("BEFORE PATCH 1.10", kTextRed);
+        if (header.refused) lines.emplace_back(header.version < d2d::d2s::kMinVersion ? "BEFORE PATCH 1.10" : "DAMAGED SAVE", kTextRed);
         else if (header.expansion()) {
             std::string exp = "EXPANSION CHARACTER";
             if (auto found = lookup_string(scene, std::uint16_t(0x58cb))) exp = u16_to_utf8(*found);
@@ -254,7 +281,8 @@ void render_charselect(std::vector<std::uint8_t>& framebuffer,
         // Record 0x84+i: (x, bottom y + 92), 200x92, Font16, margins 76 / 3,
         // flags 0x20 (left-aligned, no wrap).
         const auto rows = d2d::font::text_box_rows(texts, x, y + kSlotH - 1, 200, 92, scene.font.line_height(),
-            [&](std::string_view text) { return scene.font.measure(text); }, 76, 3, 4, d2d::font::kTextBoxNoWrap);
+            [&](std::string_view text) { return scene.font.measure(text); }, 76, 3,
+            d2d::font::text_row_space(scene.language, scene.font.tbl_height(), true), d2d::font::kTextBoxNoWrap);
         for (std::size_t row = 0; row < rows.size(); ++row) {
             const std::uint8_t* rgb = lines[row].second;
             scene.font.draw_tinted_baseline(framebuffer, kScreenWidth, kScreenHeight, pal, rows[row].x, rows[row].baseline,
@@ -271,11 +299,11 @@ void render_charselect(std::vector<std::uint8_t>& framebuffer,
     if (const int max = charselect_max_scroll(int(scene.saves.size()));
         max > 0 && scene.charselect_scroll.frames_per_direction() >= 5) {
         const auto& sprite = scene.charselect_scroll;
-        blit_sprite(framebuffer, sprite.frame(0, 1), pal, kScrollX, kScrollDownTop);
+        blit_sprite(framebuffer, sprite.frame(0, select_ui.bar.down_held ? 3 : 1), pal, kScrollX, kScrollDownTop);
         if (sprite.frames_per_direction() >= 6)
             for (int offset = 20, bottom = kScrollBottom - 1; offset < kScrollH; offset += 10)
                 blit_sprite(framebuffer, sprite.frame(0, 5), pal, kScrollX, rec_top(bottom -= 10, kScrollArrow));
-        blit_sprite(framebuffer, sprite.frame(0, 0), pal, kScrollX, kScrollUpTop);
+        blit_sprite(framebuffer, sprite.frame(0, select_ui.bar.up_held ? 2 : 0), pal, kScrollX, kScrollUpTop);
         // Thumb: pos/max in rows (the widget counts rows, we store saves).
         const int thumb_bottom = (kScrollH - 30) * (select_ui.scroll / 2) / (max / 2)
                                - kScrollH + 19 + kScrollBottom;
@@ -327,7 +355,8 @@ void render_charselect(std::vector<std::uint8_t>& framebuffer,
         const auto& font = scene.font_small;
         const auto gold = scene.sky_pl2.text_palette(pal, 4);
         const std::vector<std::string_view> texts(select_ui.convert_text.begin(), select_ui.convert_text.end());
-        for (const auto& row : d2d::font::text_box_rows(texts, 268, 310, 264, 120, font.line_height(), [&](std::string_view text) { return font.measure(text); }, 9, 0))
+        for (const auto& row : d2d::font::text_box_rows(texts, 268, 310, 264, 120, font.line_height(), [&](std::string_view text) { return font.measure(text); }, 9, 0,
+                                                           d2d::font::text_row_space(scene.language, font.tbl_height())))
             font.draw_tinted_baseline(framebuffer, kScreenWidth, kScreenHeight, gold, row.x, row.baseline, row.text, 255, 255, 255);
         for (const auto& [button, label] : { std::pair{ &select_ui.popup_no, &select_ui.no_label }, std::pair{ &select_ui.popup_yes, &select_ui.yes_label } }) {
             blit_button_chrome(framebuffer, pal, scene.cancel_button, button->x, button->y, button->hovered && button->pressed);
@@ -362,48 +391,39 @@ void render_charselect(std::vector<std::uint8_t>& framebuffer,
     draw_button_label(framebuffer, scene, pal, ok, select_ui.ok_label, ok.hovered && ok.pressed);
 }
 
-void render_credits(std::vector<std::uint8_t>& framebuffer,
-                    const Scene& scene,
-                    std::uint32_t elapsed_ms) {
+CreditsUI credits_ui(const Scene& scene) {
+    CreditsUI credits;
+    const auto& font = scene.font_formal10;
+    credits.columns = credits_columns(scene.credits, [&](std::u16string_view text) { return font.measure(d2d::tbl::units_text(text)); }, font.line_height());
+    const auto found = lookup_string(scene, std::uint16_t(0x13ed));
+    credits.exit_label = found ? u16_to_utf8(*found) : "EXIT";
+    credits.exit = Button{ 33, rec_top(578, 35), 128, 35, nullptr, &scene.medium_button, Screen::Title, true };
+    return credits;
+}
+
+void render_credits(std::vector<std::uint8_t>& framebuffer, const Scene& scene, const CreditsUI& credits, std::uint32_t elapsed_ms) {
     // creditsbckgexpand.dc6 has the same 4×3 sub-frame grid as the title
     // background; both add up to exactly 800×600.
     blit_dc6_grid(framebuffer, scene.credits_bg, scene.pal, 0, 0, scene.bg_tiles_across);
-
-    if (scene.credits.empty()) {
-        scene.font.draw(framebuffer, kScreenWidth, kScreenHeight, scene.pal, 300, 300, "(no credits.txt found)");
-    } else {
-        // Line pitch: font16 line-height + 4 px spacing.
-        const int pitch = scene.font.line_height() + 6;
-        const int total_h = int(scene.credits.size()) * pitch;
-        // scroll_y = distance the first line has moved above the bottom.
-        // 40 ms per tick = D2 base; advance one px per tick.
-        const int scroll = int(elapsed_ms / kBaseFrameMs);
-        // total scroll cycle: total_h + kH (start at bottom, end past top).
-        const int cycle = total_h + int(kScreenHeight);
-        const int off   = scroll % (cycle > 0 ? cycle : 1);
-        // Base y for line 0.
-        int y = int(kScreenHeight) - off;
-        // Gold-ish tint for section headers, approximating D2's PL2
-        // hue-shift. Regular lines draw untinted (255,255,255 = pass-through).
-        constexpr std::uint8_t kHdrR = 255, kHdrG = 208, kHdrB = 80;
-        for (const auto& line : scene.credits) {
-            if (y > int(kScreenHeight))          { y += pitch; continue; }
-            if (y + pitch < 0)        { y += pitch; continue; }
-            const bool header = !line.empty() && line.front() == '*';
-            std::string_view text = line;
-            if (header) text.remove_prefix(1);
-            if (text.empty())         { y += pitch; continue; }
-            const int line_width = scene.font.measure(text);
-            const int x = int(kScreenWidth) / 2 - line_width / 2;
-            if (header) {
-                scene.font.draw_tinted(framebuffer, kScreenWidth, kScreenHeight, scene.pal, x, y, text,
-                                   kHdrR, kHdrG, kHdrB);
-            } else {
-                scene.font.draw(framebuffer, kScreenWidth, kScreenHeight, scene.pal, x, y, text);
-            }
-            y += pitch;
+    const auto& font = scene.font_formal10;
+    const int pitch = font.line_height() + kCreditsSpace;
+    const auto [top, up] = credits_scroll(elapsed_ms, pitch);
+    const std::array colours{ scene.sky_pl2.text_palette(scene.pal, 1), scene.sky_pl2.text_palette(scene.pal, 4) };
+    constexpr int kMostRows = 32;                                // a box draws no more (FUN_004fbf30)
+    for (int column = 0; column < int(credits.columns.size()); ++column) {
+        const auto& rows = credits.columns[std::size_t(column)];
+        for (int row = top; row < std::min(top + kMostRows, int(rows.size())); ++row) {
+            const auto& shown = rows[std::size_t(row)];
+            if (shown.text.empty()) continue;
+            const std::string text = d2d::tbl::units_text(shown.text);
+            const int width = font.measure(text);
+            const int x = column == kCreditsLeft ? 400 - width : column == kCreditsRight ? 410 : 280 + (kCreditsWidth - width) / 2;
+            font.draw_tinted_baseline(framebuffer, kScreenWidth, kScreenHeight, colours[shown.colour == 1 ? 0 : 1], x, kCreditsBottom - kCreditsHeight + 15 - up + (row - top) * pitch, text, 255, 255, 255);
         }
     }
+    const bool pressed = credits.exit.hovered && credits.exit.pressed;
+    draw_button_chrome(framebuffer, scene.pal, credits.exit, pressed, false);
+    draw_button_label(framebuffer, scene, scene.pal, credits.exit, credits.exit_label, pressed);
 }
 
 // Each class's step before its draw (FUN_00500480, rules::class_anim_step) on the frame it showed, then the
@@ -459,11 +479,12 @@ void handle_charcreate_click(CharCreateUI& create_ui,
     const auto in_box = [&](int top) {
         return mouse.x >= kHardcoreX && mouse.x < kHardcoreX + kHardcoreW && mouse.y >= top && mouse.y < top + kHardcoreH;
     };
-    if (create_ui.selected >= 0 && kUiToSaveClass[std::size_t(create_ui.selected)] < 5 && in_box(kExpansionY)) {
+    const bool shown = create_ui.selected >= 0;               // the boxes come with a class
+    if (shown && kUiToSaveClass[std::size_t(create_ui.selected)] < 5 && in_box(kExpansionY)) {
         create_ui.expansion = !create_ui.expansion;
         return;
     }
-    if (in_box(kHardcoreY)) {
+    if (shown && in_box(kHardcoreY)) {
         create_ui.hardcore = !create_ui.hardcore;
         return;
     }
@@ -576,7 +597,9 @@ void render_charcreate(std::vector<std::uint8_t>& framebuffer,
     // Name-entry field — per RE record 0x70b290: (319, 519, 169, 26)
     // with textbox.dc6 chrome. Draw the chrome, then the typed name
     // centered inside. Prompt "Character Name" shows above the box.
-    if (scene.textbox.frames_per_direction() > 0) {
+    // It, the tick boxes and OK show with a class picked (FUN_00433bf0, FUN_00435580).
+    const bool picked = create_ui.selected >= 0;
+    if (picked && scene.textbox.frames_per_direction() > 0) {
         // Above-box prompt (string.tbl id 0x1405 = "Character Name"; a
         // TBL scan of the 0x1380..0x1500 id band confirmed this).
         std::string np_owned;
@@ -592,28 +615,14 @@ void render_charcreate(std::vector<std::uint8_t>& framebuffer,
         scene.font.draw_tinted(framebuffer, kScreenWidth, kScreenHeight, pal, 321, prompt_y,
                            nprompt, 200, 200, 200);
         blit_sprite(framebuffer, scene.textbox.frame(0, 0), pal, 319, kNameTop);
-        // Typed name over the box.
-        const int name_width = scene.font.measure(create_ui.name);
-        const int nlh = scene.font.line_height();
-        scene.font.draw_tinted(framebuffer, kScreenWidth, kScreenHeight, pal,
-                           319 + (169 - name_width) / 2,
-                           kNameTop + (26 - nlh) / 2,
-                           create_ui.name, 255, 208, 80);
-        // The edit box's caret (FUN_004ff620): "_" in its text colour after
-        // the last letter, on while (GetTickCount / 250) & 1 in the focused box.
-        if (((elapsed_ms / 250) & 1) != 0) {
-            scene.font.draw_tinted(framebuffer, kScreenWidth, kScreenHeight, pal,
-                               319 + (169 - name_width) / 2 + name_width,
-                               kNameTop + (26 - nlh) / 2,
-                               "_", 255, 208, 80);
-        }
+        draw_edit_field(framebuffer, scene, pal, create_ui.edit, elapsed_ms);
     }
 
     // Hardcore checkbox — chrome from clickbox.dc6 (frame 0 unchecked,
     // 1 checked). Label rendered to the LEFT of the box in the pale
     // grey D2 uses for inactive-but-toggleable text; goes bright gold
     // when checked.
-    if (scene.clickbox.frames_per_direction() >= 2 && !create_ui.hardcore_label.empty()) {
+    if (picked && scene.clickbox.frames_per_direction() >= 2 && !create_ui.hardcore_label.empty()) {
         const auto& frame = scene.clickbox.frame(0, create_ui.hardcore ? 1 : 0);
         blit_sprite(framebuffer, frame, pal, kHardcoreX, kHardcoreY);
         // Label rendered right of the box — RE'd hitbox 0x70b080 sits at
@@ -645,12 +654,36 @@ void render_charcreate(std::vector<std::uint8_t>& framebuffer,
     // OK / EXIT buttons at the bottom — MediumSelButtonBlank chrome.
     // OK is disabled (no class picked yet or empty name): its chrome at half.
     for (const Button* button : {&create_ui.cancel_btn, &create_ui.ok_btn}) {
-        const bool disabled = (button == &create_ui.ok_btn) && !button->do_switch;
-        if (!button->chrome) continue;
+        const bool disabled = (button == &create_ui.ok_btn) && !create_ui.ok_live;
+        if (!button->chrome || (button == &create_ui.ok_btn && !picked)) continue;
         draw_button_chrome(framebuffer, pal, *button, button->hovered && button->pressed, disabled);
         if (button->label)
             draw_button_label(framebuffer, scene, pal, *button, button->label, button->hovered && button->pressed);
     }
+
+    // OK's boxes: a refusal (FUN_00433460: records 0xf7, 0xf9, 0xfa) or hardcore's warning (FUN_00430520: 0xcd..0xd0).
+    if (create_ui.ask == CreateAnswer::made) return;
+    const bool warning = create_ui.ask == CreateAnswer::warn_hardcore;
+    blit_dc6_grid(framebuffer, warning ? scene.popup_warning : scene.popup_refusal, pal, 268, rec_top(350, 176), 2);
+    // A line at each newline (FUN_004330a0).
+    const auto& font = warning ? scene.font : scene.font24;
+    std::vector<std::string_view> texts;
+    for (std::string_view rest = create_ui.ask_text; !rest.empty();) {
+        const auto end = rest.find('\n');
+        texts.push_back(rest.substr(0, end));
+        rest = end == std::string_view::npos ? std::string_view{} : rest.substr(end + 1);
+    }
+    for (const auto& row : d2d::font::text_box_rows(texts, 268, 320, 264, 120, font.line_height(), [&](std::string_view text) { return font.measure(text); }, 10, 8,
+                                                    d2d::font::text_row_space(scene.language, font.tbl_height())))
+        font.draw_tinted_baseline(framebuffer, kScreenWidth, kScreenHeight, pal, row.x, row.baseline, row.text, 255, 255, 255);
+    const auto place = [&](const Button& button, const std::string& label) {
+        blit_button_chrome(framebuffer, pal, scene.popup_button, button.x, button.y, button.hovered && button.pressed);
+        draw_button_label(framebuffer, scene, pal, button, label, button.hovered && button.pressed);
+    };
+    if (warning) {
+        place(create_ui.ask_cancel, create_ui.close_label);
+        place(create_ui.ask_yes, create_ui.ok_label);
+    } else place(create_ui.ask_close, create_ui.close_label);
 }
 
 int cinematics_unlocked(const std::string& seen) {
@@ -800,6 +833,12 @@ TitleUI other_multiplayer_ui(const Scene& scene) {
     return menu;
 }
 
+// FUN_0042ff20: loopback means no network; HOST, JOIN and the label go dark.
+void tcpip_address(TcpIpUI& tcpip, const std::string& own_ip) {
+    tcpip.has_ip = own_ip != "127.0.0.1";
+    tcpip.ip = tcpip.has_ip ? own_ip : tcpip.no_address;
+}
+
 TcpIpUI tcpip_ui(const Scene& scene, const std::string& own_ip) {
     auto str = [&](std::uint16_t id, const char* fallback) {
         const auto found = lookup_string(scene, id);
@@ -808,9 +847,8 @@ TcpIpUI tcpip_ui(const Scene& scene, const std::string& own_ip) {
     TcpIpUI tcpip;
     tcpip.heading = str(0x13fd, "TCP/IP Options");
     tcpip.ip_label = str(0x1401, "Your IP Address is: ");
-    // FUN_0042ff20: loopback means no network; HOST, JOIN and the label go dark.
-    tcpip.has_ip = own_ip != "127.0.0.1";
-    tcpip.ip = tcpip.has_ip ? own_ip : str(0x1404, "Cannot detect a valid TCP/IP address.");
+    tcpip.no_address = str(0x1404, "Cannot detect a valid TCP/IP address.");
+    tcpip_address(tcpip, own_ip);
     tcpip.host_label = str(0x13fe, "HOST GAME");
     tcpip.join_label = str(0x13ff, "JOIN GAME");
     tcpip.cancel_label = str(0x13ef, "CANCEL");
@@ -858,10 +896,7 @@ void render_tcpip(std::vector<std::uint8_t>& framebuffer, const Scene& scene, co
     blit_dc6_grid(framebuffer, scene.popup_ok_cancel, scene.pal, 268, rec_top(350, 176), 2);
     text(scene.font, tcpip.prompt, 300, scene.language == 9 ? 238 : 250, 200, 50);
     if (scene.ip_box.frames_per_direction() > 0) blit_sprite(framebuffer, scene.ip_box.frame(0, 0), scene.pal, 291, rec_top(270, 26));
-    const int edit_y = rec_top(268, 20) + (20 - scene.font_formal12.line_height()) / 2;
-    const int typed = scene.font_formal12.draw(framebuffer, kScreenWidth, kScreenHeight, scene.pal, 300, edit_y, tcpip.address);
-    // Its caret as the name field's (FUN_004ff620: "_", 250 ms on, 250 off).
-    if (((elapsed_ms / 250) & 1) != 0) scene.font_formal12.draw(framebuffer, kScreenWidth, kScreenHeight, scene.pal, typed, edit_y, "_");
+    draw_edit_field(framebuffer, scene, scene.pal, tcpip.edit, elapsed_ms);
     button(tcpip.box_cancel, tcpip.cancel_label, true);
     button(tcpip.box_ok, tcpip.ok_label, true);
 }

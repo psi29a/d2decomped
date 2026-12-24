@@ -10,6 +10,9 @@
 
 namespace d2d::rules {
 
+// One as it's asked for (FUN_00476a80): its power, and its rise, hold and fall in ms.
+struct Quake { int power = 0; std::uint32_t rise = 0, hold = 0, fall = 0; };
+
 struct ScreenShake {
     std::uint32_t born = 0, ramp = 0, hold = 0, fade = 0;
     int strength = 0;

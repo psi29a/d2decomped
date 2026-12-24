@@ -21,6 +21,7 @@
 #include <fstream>
 #include <ios>
 #include <iterator>
+#include <optional>
 #include <span>
 #include <stdexcept>
 #include <string>
@@ -46,6 +47,9 @@ std::vector<std::byte> make_save(std::uint32_t version, const char* name,
     for (int i = 0; i < 16; ++i) { bytes[0x88 + i] = std::byte(i); bytes[0x98 + i] = std::byte{0xff}; }
     for (int i = 0; i < 16; ++i) wr32(0x38 + std::size_t(i) * 4, 0xffff);
     wr32(0x38, 0x8000 | 254);                          // F1: Tiger Strike, to the left button
+    std::memcpy(bytes.data() + 0x14F, "Woo!", 4); bytes[0x153] = std::byte{ 6 };
+    std::memcpy(bytes.data() + 0x279, "WS", 2);
+    bytes[0x2C9] = std::byte{ 0x01 }; bytes[0x2CA] = std::byte{ 'w' };
     wr32(0x78, 251); wr32(0x7C, 261); wr32(0x80, 0); wr32(0x84, 264);
     return bytes;
 }
@@ -111,8 +115,8 @@ int main() try {
     assert(header.hardcore() && header.expansion() && !header.died());
     assert(header.progression == 15 && header.last_played == 1625730359u);
     assert(header.appearance[0] == 0 && header.appearance[5] == 5 && header.tints[3] == 0xff);
-    assert(!header.quest_flag(0, 1, 0));                  // no "Woo!" block: no quests done
-    assert(!header.waypoint(0, 0));                       // no "WS" block
+    assert(!header.quest_flag(0, 1, 0));                  // none done
+    assert(!header.waypoint(0, 0));                       // none lit
     assert(header.hotkeys[0] == (0x8000u | 254) && header.hotkeys[1] == 0xffff);
     assert(header.left_skill == 251 && header.right_skill == 261 && header.left_swap == 0 && header.right_swap == 264);
     // The act: the low 7 bits of the played difficulty's byte; 5 or more is act 1 (FUN_0056a090).
@@ -120,6 +124,28 @@ int main() try {
         d2d::d2s::Header played;
         played.difficulty = { std::uint8_t(byte), 0, 0 };
         assert(played.active_act() == act);
+    }
+
+    // A bad section refuses the save (FUN_0056b180), which is still listed; one never played has none.
+    const auto broken = [](std::size_t off, int value) {
+        auto bytes = make_save(96, "Broken", 0x20, 3, 9);
+        bytes[off] = std::byte(value);
+        return bytes;
+    };
+    for (const auto& [off, value] : { std::pair{ 0x14F, 0 }, std::pair{ 0x153, 5 }, std::pair{ 0x155, 1 }, std::pair{ 0x279, 0 }, std::pair{ 0x281, 1 }, std::pair{ 0x2B1, 3 }, std::pair{ 0x2C9, 0 }, std::pair{ 0x2CA, 0 } }) {
+        const auto bytes = broken(std::size_t(off), value);
+        const auto listed = d2d::d2s::unsupported_save_header(bytes);
+        assert(throws(bytes) && listed && listed->name == "Broken" && listed->cls == 3 && listed->refused == d2d::d2s::kDamagedReason);
+    }
+    {
+        auto bytes = make_save(96, "Broken", 0x20, 3, 9);
+        for (const std::size_t slot : { 0x281u, 0x299u, 0x2B1u }) { bytes[slot] = slot == 0x281u ? std::byte{ 2 } : std::byte{ 1 }; bytes[slot + 1] = std::byte{ 1 }; }
+        assert(!throws(bytes) && !d2d::d2s::unsupported_save_header(bytes));
+        bytes.pop_back();
+        assert(throws(bytes));
+        bytes[0x24] = std::byte{ 0x21 };
+        assert(!throws(bytes) && !d2d::d2s::unsupported_save_header(bytes));
+        assert(d2d::d2s::parse_header(bytes).status == 0x20);      // written back, it's a played one
     }
 
     // Full 16 bytes with no NUL must not read past the field.
@@ -136,7 +162,7 @@ int main() try {
     // Those are still read far enough to be listed (FUN_0043c8a0), and nothing else is.
     {
         const auto late = d2d::d2s::unsupported_save_header(make_save(92, "Nine", 0x20, 5, 33));
-        assert(late && late->name == "Nine" && late->cls == 5 && late->level == 33 && late->expansion() && d2d::d2s::too_old(*late));
+        assert(late && late->name == "Nine" && late->cls == 5 && late->level == 33 && late->expansion() && late->refused == d2d::d2s::kTooOldReason);
         auto bytes = make_save(71, "", 0, 0, 0);
         std::memcpy(bytes.data() + 0x08, "Early", 6);
         bytes[0x18] = std::byte{ 0x04 }; bytes[0x22] = std::byte{ 3 }; bytes[0x24] = std::byte{ 12 };
@@ -517,6 +543,35 @@ int main() try {
                 const auto undressed = d2d::d2s::write_save(with_merc, hired, fresh_stats, { axe }, item_tables, &no_corpse, &no_corpse);
                 const auto bare = d2d::d2s::parse_merc(undressed, item_tables);
                 assert(bare.has && bare.items.empty() && bare.end == bare.begin + 6 && undressed.size() == bare.end + 3);
+                // The Iron Golem's item after "kf" (FUN_00569a00): written, read back, kept by a save that isn't told, let go.
+                d2d::d2s::Item sword; sword.code = "crs"; sword.location = 1; sword.slot = 4; sword.quality = 2; sword.ilvl = 20;
+                sword.identified = true; sword.max_durability = sword.durability = 20;
+                sword.socketed = true; sword.sockets = 2;
+                for (int filler = 0; filler < 2; ++filler) {
+                    d2d::d2s::Item ruby; ruby.code = "gcr"; ruby.location = 6; ruby.quality = 2; ruby.ilvl = 1; ruby.identified = true; ruby.column = filler;
+                    sword.socketed_items.push_back(std::move(ruby));
+                }
+                const std::optional<d2d::d2s::Item> golem{ std::move(sword) }, no_golem;
+                for (const auto& from : { std::vector<std::byte>{}, written, with_merc }) {
+                    const auto with_golem = d2d::d2s::write_save(from, hired, fresh_stats, { axe }, item_tables, &no_corpse, &merc_worn, &golem);
+                    const auto golem_back = d2d::d2s::parse_golem(with_golem, item_tables);
+                    assert(golem_back.has && golem_back.item && golem_back.end == with_golem.size());
+                    assert(golem_back.item->code == "crs" && golem_back.item->durability == 20 && golem_back.item->socketed_items.size() == 2 && golem_back.item->socketed_items[1].code == "gcr");
+                    assert(d2d::d2s::parse_items(with_golem, item_tables).size() == 1 && d2d::d2s::parse_merc_items(with_golem, item_tables).size() == 1);
+                    assert(d2d::d2s::write_save(with_golem, hired, fresh_stats, { axe }, item_tables, &no_corpse, &merc_worn, &golem_back.item) == with_golem);
+                    assert(d2d::d2s::write_save(with_golem, hired, fresh_stats, { axe }, item_tables, &no_corpse, &merc_worn) == with_golem);
+                    const auto gone = d2d::d2s::write_save(with_golem, hired, fresh_stats, { axe }, item_tables, &no_corpse, &merc_worn, &no_golem);
+                    const auto none_back = d2d::d2s::parse_golem(gone, item_tables);
+                    assert(none_back.has && !none_back.item && none_back.end == gone.size());
+                }
+                // A classic character's save, converted: both sections come with the first save.
+                auto classic = hired; classic.status = 0; classic.merc_seed = 0;
+                auto converted = d2d::d2s::write_save({}, classic, fresh_stats, { axe }, item_tables, &no_corpse, &no_corpse, &no_golem);
+                assert(!d2d::d2s::parse_merc(converted, item_tables).has && !d2d::d2s::parse_golem(converted, item_tables).has);
+                const bool turned = d2d::d2s::convert_to_expansion(converted);
+                assert(turned);
+                const auto first_save = d2d::d2s::write_save(converted, hired, fresh_stats, { std::move(axe) }, item_tables, &no_corpse, &merc_worn, &golem);
+                assert(d2d::d2s::parse_merc_items(first_save, item_tables).size() == 1 && d2d::d2s::parse_golem(first_save, item_tables).item);
             }
             std::printf("items: %d real saves parsed, %d merc items\n", saves, merc_gear);
             assert(saves > 0);

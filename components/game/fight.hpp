@@ -17,12 +17,14 @@
 #include <d2s_items.hpp>
 #include <hire.hpp>
 #include <hit_records.hpp>
+#include <hotkey.hpp>
 #include <hud_globe.hpp>
 #include <missile_damage.hpp>
 #include <overlays.hpp>
 #include <rules.hpp>
 #include <sequences.hpp>
 #include <shadows.hpp>
+#include <shake.hpp>
 #include <skills.hpp>
 #include <tome_count.hpp>
 
@@ -62,7 +64,7 @@ bool channelled(const d2d::rules::Skill& skill);
 bool throwable(const GameData& game_data, const std::string& code);
 bool throwing_potion(const GameData& game_data, const std::string& code);
 // Throw's weapon gate: the item it would throw is a throwable.
-bool throw_ready(const GameData& game_data, const Character& character);
+bool throw_ready(const GameData& game_data, const Character& character, bool left = false);
 // One hand's item (null: none) against one of a skill's item-type sets, `other` the other hand's.
 bool hand_fits(const GameData& game_data, const d2d::d2s::Item* item, const d2d::d2s::Item* other, const d2d::rules::Skill& skill,
                const std::array<std::string, 3>& itypes, const std::array<std::string, 2>& etypes, bool bare);
@@ -185,10 +187,10 @@ struct Fight {
         std::optional<Leap> leap;
         // Leap Attack ends where it is: its flight, the rest of its sequence, its landing's hold.
         void stop_leap() {
-            if (landing_held && !leap) { smove = {}; seq = {}; seq_loop = false; pmode = -1; attack_mon = attack_player = -1; }
+            if (landing_held && !leap && seq_loop == 0) { smove = {}; seq = {}; pmode = -1; attack_mon = attack_player = -1; }
             landing_held = false;
         }
-        UnitState landing_mark;                // Leap's and Leap Attack's landing, no other unit's while `landing_held`
+        UnitState landing_mark;                // Leap's, Leap Attack's and Whirlwind's landing, no other unit's while `landing_held`
         bool landing_held = false;             // from the start (FUN_005d9d50, FUN_005da540) till it lands (FUN_005da120)
         bool  pstruck = false;                 // this swing's hit is resolved
         struct Owed { int skill = -1, lvl = 0; } owed;   // a cast's mana, taken on its action frame (FUN_0056f7f0)
@@ -210,6 +212,10 @@ struct Fight {
         // the right hand's, [1] the left's; `two_hands` while both hold a usable weapon.
         std::array<d2d::rules::Fighter, 2> hand_combat{};
         bool two_hands = false;
+        d2d::d2s::SkillPlaces charged;               // the items (Item::id, -1 none) the hotkeys' and the hands' charged skills come from
+        std::optional<d2d::d2s::Item> kept_golem;   // the save's Iron Golem, not yet up (World::raise_golem)
+        std::uint32_t phrase_ms = 0;           // the frame of its last spoken phrase (World, cmd::Phrase)
+        int talon_column = 0;                  // the calc of Dragon Talon's knockback at the unit it kicks (rules::knockback_calc)
         int blow_hand = -1;                    // a blow that names its hand (Whirlwind's each weapon), -1 by the skill
         d2d::rules::StatSum psum{};            // the player's stats (gear, passives, masteries, states) as of this frame
         int other_rate = 100;                  // stat 69 other_animrate: its stance's (NU, TN) animation %, unclamped
@@ -247,6 +253,7 @@ struct Fight {
             // Its speeds as made, before its buffs': MonProp's and its gear's IAS / FCR / FHR, its weapon's stat 68.
             d2d::rules::MonProps made_props;
             int made_attack_rate = 0;
+            std::optional<d2d::d2s::Item> golem_item;  // an Iron Golem's, as it was picked up: the save keeps it (World::saved_golem)
             std::vector<d2d::d2s::Item> gear;          // its MonEquip items (FUN_005d6b60), worn
             BossAura conviction;                       // a boss's Conviction list on it (Hero::conviction)
             // Its A1 before damagepercent and to-hit before item_tohit_percent,
@@ -343,7 +350,7 @@ struct Fight {
         int seq_speed = 256;                   // the sequence's rate, 256ths of a row a frame (attack_speed: rules::seq_step_row)
         int seq_struck = 0;
         int seq_sounded = 0;                   // its event-3 frames already past (Jab's dosound a)
-        bool seq_loop = false;                 // Whirlwind's plays over until it arrives
+        int seq_loop = 0;                      // a run that plays over until it arrives (rules::seq_row)
         // A skill that moves the player (Whirlwind, Charge, Leap Attack):
         // toward (tx, ty) at `speed` cells/s while `on`; `fly` ignores walls
         // (a leap); whirl_next is Whirlwind's next hit time (FUN_005d9320).
@@ -571,6 +578,7 @@ struct Fight {
     void feed_merc(int col, std::uint32_t now_ms);
     // A healing, antidote or thawing potion in hand given to the merc: true when it drank it.
     bool feed_merc_item(const d2d::d2s::Item& item, std::uint32_t now_ms);
+    std::int64_t golem_share(std::int64_t healing);     // what's left of a drink's life (256ths) once a Blood Golem has had its part
     void merc_drinks(const std::string& code, std::uint32_t now_ms);
     void drink_item(int id, std::uint32_t now_ms);
     void potion(const std::string& code, std::uint32_t now_ms);
@@ -582,6 +590,7 @@ struct Fight {
                                                      const d2d::rules::CalcEnv& env, std::uint32_t now_ms);
     // Every state of the player's that `ends` names leaves it, whichever list holds it: true when one did.
     bool end_player_states(const std::function<bool(std::string_view)>& ends);
+    void end_disguise(std::uint32_t now_ms);                 // the wolf's or bear's shape off (FUN_00646020)
     // Potions and poison, then the steady regeneration: replenish life (hpregen, N/256 a tick) and mana.
     void apply_regen(std::uint32_t now_ms, std::uint32_t last_ms);
     // A monster's new mode sounds off (MonSounds.txt): an attack's cry (at
@@ -871,6 +880,10 @@ struct Fight {
     // Fire Enchanted's death blast (uniques.hpp fire_blast): physical and fire, each a 64th of the roll in
     // 256ths, on everyone within difficulty + 4 subtiles; the corpse's guts (monstercorpseexplode).
     void fire_blast(Monster& monster, std::span<Foe> foes, std::uint32_t now_ms);
+    void death_damage(Monster& monster, std::span<Foe> foes, std::uint32_t now_ms);   // MonStats deathDmg, as its death starts
+    void corpse_guts(const Monster& monster, std::uint32_t now_ms);                   // monstercorpseexplode on it, looks alone
+    void death_look(std::string_view missile, const Monster& monster, std::uint32_t now_ms, bool about = false);   // `about`: its four diagonals too
+    void redeemed_look(const Monster& corpse, std::uint32_t now_ms);                  // the soul let go and its sound
     // Umod 33's (a suicide minion's) death blast: its A1 roll as physical
     // and its aip1's element, within its aip4 (fight/).
     void suicide_blast(Monster& monster, std::span<Foe> foes, std::uint32_t now_ms);
@@ -878,6 +891,8 @@ struct Fight {
     // MonUMod 22's death hook (rules::killself_hooks): killself on the
     // monsters about the boss; Radament's and Mephisto's death missiles.
     void quest_death(Monster& boss, std::uint32_t now_ms);
+    // A show's control (client_shows.cpp) at (x, y) cells, level 1; nullptr with no such row.
+    Missile* start_show(std::string_view name, float x, float y, std::uint32_t now_ms);
 
     // What the killer's kill event (9) carries for its gear: none raised (a reflected record, a monster's or a
     // pet's kill), no record (a death by its life alone), a weapon hit's record (hit flag 0x20), another's.
@@ -913,7 +928,8 @@ struct Fight {
     // new level, the maxima raised by what it adds to the gear's share, the refill to them, then
     // the gear's skills on level-up.
     void levelled_up(const d2d::d2s::Stats& before, std::uint32_t now_ms);
-    struct Kill { int type; float x, y; int level; int super = -1; int id = -1; int killer = 0; };   // super: its SuperUniques row; id: its unit id; killer: the player's (Hero::id), 0 a monster's
+    struct Kill { int type; float x, y; int level; int super = -1; int id = -1; int killer = 0; int align = 0; };   // align: the dead one's side; super: its SuperUniques row; id: its unit id; killer: the player's (Hero::id), 0 a monster's
+    std::vector<d2d::rules::Quake> quakes;         // the shows' since the World last took them
     std::vector<Kill> kills;                       // since the World last looked (its quests' death hooks)
     std::vector<int> cloaks;                       // Cloak of Shadows' state (153) put on a player or a Shadow since then: its auralen
 
@@ -1123,7 +1139,8 @@ struct Fight {
     void gear_aura_pulse(std::size_t index, std::uint32_t now_ms);
     void gear_aura_cast(const d2d::rules::Skill& skill, int lvl, bool merc, std::uint32_t now_ms);
     // Redemption's pulse (do 82) from the player or its merc: a corpse in reach may give the caster life and mana.
-    void redemption_pulse(const d2d::rules::Skill& skill, int lvl, bool merc);
+    void radament_redeems(std::uint32_t now_ms);                       // radamentdeath's do, on the corpses round it
+    void redemption_pulse(const d2d::rules::Skill& skill, int lvl, bool merc, std::uint32_t now_ms);
     // When an aura pulsing now (at level `lvl`) pulses next, ms (FUN_0056cda0).
     [[nodiscard]] std::uint32_t aura_due(const d2d::rules::Skill& skill, int lvl, std::uint32_t now_ms) {
         return std::uint32_t(d2d::rules::aura_next_frame(int(now_ms / 40), calc(skill, skill.perdelay_calc, lvl))) * 40;
@@ -1177,7 +1194,9 @@ struct Fight {
     // A Shadow's: the owner's fighter with its own damagepercent (a curse's) in.
     [[nodiscard]] static d2d::rules::Fighter shadow_fighter(const Pet& pet, d2d::rules::Fighter fighter);
     // A Shadow's own blow record: its MonEquip gear at its level (a kick's with no weapon), as any monster unit's.
+    [[nodiscard]] d2d::rules::Fighter kick_fighter() const;            // the player's, for a kick
     [[nodiscard]] d2d::rules::Fighter shadow_gear_fighter(const Pet& pet, bool kick) const;
+    [[nodiscard]] d2d::rules::Fighter shadow_blow_fighter(const Pet& pet, bool kick) const;
     // The blow record of a friendly missile's owner: the merc's, a Shadow's own, else the player's.
     [[nodiscard]] d2d::rules::Fighter missile_owner_fighter(const Missile& missile) const;
     [[nodiscard]] const Pet* missile_pet(const Missile& missile) const;   // the pet that made it (Missile::pet, a Shadow's striker)
@@ -1199,7 +1218,7 @@ struct Fight {
     void pet_poisoned(Pet& pet, const Foe& foe, std::uint32_t now_ms);
     // The player crossed from `from` to `to` (shifted by dx, dy): the pets
     // with them come along, traps stay where they were set.
-    void pets_cross(const Level* from, const Level* destination, float dx, float dy, bool listed_only = false);
+    void pets_cross(const Level* from, const Level* destination, float dx, float dy);
     // An item's reanimate: rolled on the actor's kill, risen as its corpse settles in DD.
     void reanimate_roll(Monster& monster);
     // Howl's run (FUN_005ddd00): Terror's state for `frames`, special AI 11.
@@ -1237,9 +1256,18 @@ struct Fight {
     void reanimate_rise(std::uint32_t now_ms, const Crowd& crowd);
     // The player moved from `from` to (x, y) on `destination` (a warp, a portal, a waypoint): each pet by
     // its PetType (rules::relocated_pet); those that come along cross as pets_cross.
-    void pets_relocate(const Level* from, const Level* destination, float dx, float dy, float x, float y);
+    void pets_die(std::uint32_t now_ms);                             // every pet on a PetType's list, and the merc (FUN_00575bc0)
+    void merc_lost();                                                // dead and gone, to be paid for
+    void pets_relocate(const Level* from, const Level* destination, float x, float y, std::uint32_t now_ms);   // the merc too
     // The player's pets cut to each pet type's cap at the skills' current levels (oldest first).
-    void pets_recap();
+    void pets_recap(std::uint32_t now_ms);
+    [[nodiscard]] bool potion_wielded() const;                // a throwing potion as the weapon: Attack doesn't start
+    [[nodiscard]] int blow_hand_of(const d2d::rules::Skill* skill) const;   // 0 the right's weapon, 1 the left's
+    [[nodiscard]] bool talon_knocks(int column);              // Dragon Talon's last kick's roll
+    [[nodiscard]] int shape_to_hit(int lvl);                  // the to-hit % of the shapes the player is in
+    [[nodiscard]] bool rabies_starts(const d2d::rules::Skill& skill);
+    [[nodiscard]] std::pair<d2d::rules::Blow, d2d::rules::Blow> rabies_blows(const d2d::rules::Skill& skill, const d2d::rules::Target& target, d2d::rules::Rng& struck_seed);   // the bite, the disease's poison
+    void drop_pet(Pet& pet, std::uint32_t now_ms);          // off its list and dead, with no killer (FUN_00574850 -> FUN_00574450)
     // Walking over an edge into `destination` (shifted by dx, dy): the monsters
     // near the players come along, as game.exe's walk from room to room does.
     // `movers` (stage 9: the players who crossed, already shifted): those near

@@ -83,6 +83,7 @@ Scene::PlayerAnim load_composite(const d2d::mpq::Stack& mpqs,
             }
             std::string weapon_class = layer.weapon_class;
             for (auto* text : { &code, &weapon_class }) for (auto& letter : *text) letter = char(std::toupper(letter));
+            // 0x5fe2b0: the file's name, a part at a time.
             std::snprintf(path, sizeof(path), R"(data\global\CHARS\%s\%s\%s%s%s%s%s.dcc)",
                           class_code, kLayerCode[layer.type], class_code, kLayerCode[layer.type], code.c_str(),
                           kModeCode[mode], weapon_class.c_str());
@@ -115,6 +116,7 @@ Scene::PlayerAnim load_npc_composite(const d2d::mpq::Stack& mpqs, const Npc& npc
             std::string comp = npc.comp[layer.type].empty() ? "lit" : npc.comp[layer.type];   // 0x503740
             std::string weapon_class = layer.weapon_class;
             for (auto* text : { &comp, &weapon_class }) for (auto& letter : *text) letter = char(std::toupper(letter));
+            // 0x4daa00: a unit's token.
             std::snprintf(path, sizeof(path), R"(data\global\%s\%s\%s\%s%s%s%s%s.dcc)",
                           npc.root.c_str(), npc.code.c_str(), kLayerCode[layer.type], npc.code.c_str(),
                           kLayerCode[layer.type], comp.c_str(), mode.c_str(), weapon_class.c_str());
@@ -224,6 +226,7 @@ void load_ui_sprites(Scene& scene, const d2d::mpq::Stack& mpqs) {
         };
         for (std::size_t row = 0; row < automap_table.size(); ++row) {
             Scene::AutomapRule rule;
+            // 0x61fc10, 0x61fc80: the two name tables, "0" the first.
             rule.level_type = idx(kLevelTypeName, automap_table.get(row, "LevelName"));
             rule.orientation = idx(kOrientName, automap_table.get(row, "TileName"));
             if (rule.level_type < 0 || rule.orientation < 0) continue;
@@ -335,6 +338,7 @@ void load_ui_sprites(Scene& scene, const d2d::mpq::Stack& mpqs) {
     sprite(R"(data\global\ui\PANEL\level.dc6)", scene.level_button);
     sprite(R"(data\global\ui\PANEL\levelsocket.dc6)", scene.level_socket);   // 0x4a6460
     sprite(R"(data\global\ui\PANEL\DuroIcon.dc6)", scene.duro_icon);
+    sprite(R"(data\global\ui\PANEL\hostilepic.dc6)", scene.hostile_pic);
     sprite(R"(data\global\ui\PANEL\Invwarn.dc6)", scene.ammo_icon);
     sprite(R"(data\global\ui\PANEL\skillpoints.dc6)", scene.points_box);
     sprite(R"(data\global\ui\PANEL\bank.dc6)", scene.stash_panel[0]);
@@ -405,6 +409,13 @@ void load_monster_sprites(Scene& scene, const d2d::mpq::Stack& mpqs) {
 
 }  // namespace
 
+// One that doesn't parse stays in the save (write_save keeps it) and no golem comes.
+static std::optional<d2d::d2s::Item> golem_of(std::span<const std::byte> bytes, const d2d::d2s::ItemTables& tables) {
+    try { return d2d::d2s::parse_golem(bytes, tables).item; }
+    catch (const std::exception& error) { d2d::log::warn("the Iron Golem's item: {}", error.what()); }
+    return std::nullopt;
+}
+
 Character character_of_save(const Scene& scene, std::size_t index) {
     Character character;
     const auto& header = scene.saves[index];
@@ -414,6 +425,7 @@ Character character_of_save(const Scene& scene, std::size_t index) {
     character.items = index < scene.save_items.size() ? scene.save_items[index] : std::vector<d2d::d2s::Item>{};
     character.stats = index < scene.save_stats.size() ? scene.save_stats[index] : d2d::d2s::Stats{};
     character.corpse = index < scene.save_corpses.size() ? scene.save_corpses[index] : std::vector<d2d::d2s::Item>{};
+    character.golem_item = index < scene.save_golems.size() ? scene.save_golems[index] : std::nullopt;
     character.merc_items = index < scene.save_mercs.size() ? scene.save_mercs[index] : std::vector<d2d::d2s::Item>{};
     character.panel = panel_stats(scene, header, character.items, character.stats);
     character.expansion = header.expansion();
@@ -433,6 +445,7 @@ std::optional<Character> character_of_bytes(const Scene& scene, std::span<const 
         character.stats = d2d::d2s::parse_stats(bytes, *scene.item_tables);
         character.corpse = d2d::d2s::parse_corpse(bytes, *scene.item_tables).items;
         character.merc_items = d2d::d2s::parse_merc_items(bytes, *scene.item_tables);
+        character.golem_item = golem_of(bytes, *scene.item_tables);
         character.panel = panel_stats(scene, header, character.items, character.stats);
         character.expansion = header.expansion();
         character.header = header;
@@ -465,6 +478,7 @@ void load_saves(Scene& scene, const fs::path& dir) {
         std::vector<d2d::d2s::Item> items;
         d2d::d2s::Stats stats;
         std::vector<d2d::d2s::Item> corpse, merc;
+        std::optional<d2d::d2s::Item> golem;
         fs::file_time_type write_time;
     };
     std::vector<Entry> out;
@@ -477,18 +491,19 @@ void load_saves(Scene& scene, const fs::path& dir) {
         std::vector<char> raw{std::istreambuf_iterator<char>(file), {}};
         const auto bytes = std::as_bytes(std::span(raw));
         if (auto old = d2d::d2s::unsupported_save_header(bytes)) {    // listed, so its owner sees why it can't be played
-            d2d::log::warn("{}: version {}: {}", entry.path().string(), old->version, d2d::d2s::kTooOldReason);
-            out.push_back({ std::move(*old), {}, {}, {}, {}, write_time });
+            d2d::log::warn("{}: version {}: {}", entry.path().string(), old->version, old->refused);
+            out.push_back({ std::move(*old), {}, {}, {}, {}, {}, write_time });
             continue;
         }
         try {
-            Entry save_entry{ d2d::d2s::parse_header(bytes), {}, {}, {}, {}, write_time };
+            Entry save_entry{ d2d::d2s::parse_header(bytes), {}, {}, {}, {}, {}, write_time };
             if (scene.item_tables) {
                 try {
                     save_entry.stats = d2d::d2s::parse_stats(bytes, *scene.item_tables);
                     save_entry.items = d2d::d2s::parse_items(bytes, *scene.item_tables);
                     save_entry.corpse = d2d::d2s::parse_corpse(bytes, *scene.item_tables).items;
                     save_entry.merc = d2d::d2s::parse_merc_items(bytes, *scene.item_tables);
+                    save_entry.golem = golem_of(bytes, *scene.item_tables);
                 }
                 catch (const std::exception& parse_error) {
                     d2d::log::warn("{} items: {}", entry.path().string(), parse_error.what());
@@ -500,12 +515,13 @@ void load_saves(Scene& scene, const fs::path& dir) {
         }
     }
     retail_sort_saves(out);
-    scene.saves.clear(); scene.save_items.clear(); scene.save_stats.clear(); scene.save_corpses.clear(); scene.save_mercs.clear();
+    scene.saves.clear(); scene.save_items.clear(); scene.save_stats.clear(); scene.save_corpses.clear(); scene.save_mercs.clear(); scene.save_golems.clear();
     for (auto& entry : out) {
         scene.saves.push_back(std::move(entry.header));
         scene.save_items.push_back(std::move(entry.items));
         scene.save_corpses.push_back(std::move(entry.corpse));
         scene.save_mercs.push_back(std::move(entry.merc));
+        scene.save_golems.push_back(std::move(entry.golem));
         scene.save_stats.push_back(entry.stats);
     }
     d2d::log::info("Characters: {} in {}", scene.saves.size(), dir.string());
@@ -543,6 +559,8 @@ std::optional<Scene> load_scene(const fs::path& data_dir, const fs::path& patch_
         scene.fechar_pl2 = d2d::palette::Pl2(mpqs.read(
                                 R"(data\global\palette\fechar\Pal.PL2)"));
         scene.background = d2d::dc6::Sprite(*title);
+        for (const char* name : { R"(data\global\ui\FrontEnd\trademarkscreenEXP.dc6)", R"(data\global\ui\FrontEnd\trademark.dc6)" })
+            if (const auto bytes = mpqs.try_read(name)) { scene.trademark = d2d::dc6::Sprite(*bytes); break; }
         scene.logo_static = d2d::dc6::Sprite(mpqs.read(R"(data\global\ui\FrontEnd\Diablo2.dc6)"));
         scene.logo_bl = d2d::dc6::Sprite(mpqs.read(R"(data\global\ui\FrontEnd\D2logoBlackLeft.DC6)"));
         scene.logo_br = d2d::dc6::Sprite(mpqs.read(R"(data\global\ui\FrontEnd\D2logoBlackRight.DC6)"));
@@ -578,6 +596,9 @@ std::optional<Scene> load_scene(const fs::path& data_dir, const fs::path& patch_
         scene.popup_ok_cancel = d2d::dc6::Sprite(mpqs.read(R"(data\global\ui\FrontEnd\PopUpOKCancel2.dc6)"));
         scene.cancel_button = d2d::dc6::Sprite(mpqs.read(R"(data\global\ui\FrontEnd\CancelButtonBlank.dc6)"));
         scene.difficulty_levels = d2d::dc6::Sprite(mpqs.read(R"(data\global\ui\CharSelect\DifficultyLevels.dc6)"));
+        scene.popup_warning = d2d::dc6::Sprite(mpqs.read(R"(data\global\ui\FrontEnd\PopUpOKCancel.dc6)"));
+        scene.popup_refusal = d2d::dc6::Sprite(mpqs.read(R"(data\global\ui\FrontEnd\PopUpOK2.dc6)"));
+        scene.popup_button = d2d::dc6::Sprite(mpqs.read(R"(data\global\ui\FrontEnd\OkCancelButtonBlank.dc6)"));
         scene.popup_ok = d2d::dc6::Sprite(mpqs.read(R"(data\global\ui\FrontEnd\PopUpOK.dc6)"));
         auto font = [&](const char* name) { return read_font(scene, mpqs, name); };
         scene.font42 = font("font42");
@@ -625,8 +646,8 @@ std::optional<Scene> load_scene(const fs::path& data_dir, const fs::path& patch_
         scene.credits = [&] {
                 static constexpr std::string_view kCreditFiles[] = { "ExpansionCredits.txt", "Credits.txt" };   // FUN_00430cd0: Expansion, else Credits
                 for (const std::string_view name : kCreditFiles)
-                    if (const std::optional<std::vector<std::byte>> bytes = mpqs.try_read(ui_path(scene, name))) return parse_credits_utf16(*bytes);
-                return std::vector<std::string>{};
+                    if (const std::optional<std::vector<std::byte>> bytes = mpqs.try_read(ui_path(scene, name))) return credits_text(*bytes);
+                return std::u16string{};
             }();
         // Rogue-camp world data — separate call so a DS1/DT1 miss doesn't
         // nuke the whole scene; the InGame screen falls back to the credits

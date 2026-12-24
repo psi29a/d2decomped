@@ -1307,7 +1307,7 @@ Approximated (`ponytail:` in ai.cpp, fight/, monsters.hpp):
 - A place is 16.16 subtiles (`Fine`), but movement outside a walk (`monster_step`) steps in cells, blocked as it has it, rounded in; the target's +0x68 offset is taken as 0.
 - A dead pet is skipped (game.exe takes it off the list), and a dead monster leaves list 9.
 - An untraced AI (none in Acts 1 and 2) goes at what it found from the next frame on.
-- A pace (`ThinkIn::pace` → `Monster::move_pct`) adds to the move's speed %; Spider Lay's −100 % leaves it creeping at the 10 % floor, and its slowed state on those about is left out. A foe's life % (`Foe::life_pct`) is the player's only.
+- A pace (`ThinkIn::pace` → `Monster::move_pct`) adds to the move's speed %; Spider Lay's −100 % leaves it creeping at the 25 % floor; the goo it lays holds those who step in it (`spider_lays`, hits 15 and 16). A foe's life % (`Foe::life_pct`) is the player's only.
 - VampireFirewall / VampireMeteor stand (no Act 1 vampire casts them). The Fetish's leader commands never come; its pathers 2 / 0xd are `path_to`'s type 0.
 
 ## Plumbing d2d does its own way
@@ -1317,4 +1317,7 @@ Nothing to port: `replaced.tsv` has a row for each.
 | Functions | What | In d2d |
 |---|---|---|
 | `FUN_00573100`, `FUN_005734e0`, `FUN_005b0d70` | plain field access: the three scratch words +0x14 / +0x18 / +0x1c by number or all set (-0x29a leaves one), the last command +0x54 (1 for a non-monster), the skill-set target +0x34 | a monster's AI control and data are struct Monster's members (components/game/ai/units.hpp: ai_state, ai_state2, ai_state3, left_mode, set_id) |
+| `FUN_00573500`, `FUN_00573520`, `FUN_00573540`, `FUN_00573570` | monster data +0x58 and the +0x5c flag word read, set and tested for the level's monster counts and the hireling / boss marks | a monster's AI control and data are struct Monster's members (components/game/ai/units.hpp: ai_state, ai_state2, ai_state3, left_mode, set_id) |
 | `FUN_0058f000`, `FUN_005a6190`, `FUN_005a61f0`, `FUN_005b0d60`, `FUN_005dd250` | plain field access: the path block's address and its three words cleared, flag word +8 tested or bit 0x20 set, the special-AI word | a monster's AI control and data are struct Monster's members (components/game/ai/units.hpp: ai_state, ai_state2, ai_state3, left_mode, set_id) |
+| `FUN_005a0140` | reads monster data +0x14, the name seed (0x1506 for a non-monster) | a monster's AI control and data are struct Monster's members (components/game/ai/units.hpp: ai_state, ai_state2, ai_state3, left_mode, set_id) |
+| `FUN_005dd280` | one call, no code of its own: four thinks' life percent | a forwarder to FUN_00621f20 |

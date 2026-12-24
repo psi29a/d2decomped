@@ -496,6 +496,7 @@ std::pair<int, int> knockback_point(int x, int y, int from_x, int from_y, int di
 // `blocked` asks the unit's collision (FUN_0064d910).
 // tools/emu/moves.py checks it against game.exe.
 template <class Blocked>
+// 0x679a60: the straight line first, nothing without a velocity.
 std::vector<std::pair<int, int>> toward_path(int x, int y, int to_x, int to_y, int steps, int nearby, Blocked&& blocked) {
     using P = std::pair<int, int>;
     P end{ to_x, to_y };
@@ -1402,5 +1403,11 @@ struct ModeRateIn {
     int skill_flags = 0;             // its current skill instance's flags (+0xc, FUN_006446a0): 1 without 0x1000 moves SQ (and S1..S4 from 0x19a)
 };
 int monster_mode_rate(const ModeRateIn& rate_in);
+
+// Where a laying spider drops its goo, subtiles from its own, by its facing in 64 (FUN_005ce4f0, tools/emu/spider_goo.py).
+constexpr std::pair<int, int> spider_lay_offset(int facing) {
+    constexpr std::array<std::pair<int, int>, 8> kOffsets{ { { -2, -2 }, { 0, -2 }, { 2, -2 }, { 2, 0 }, { 2, 2 }, { 0, 2 }, { -2, 2 }, { -2, 0 } } };
+    return kOffsets[std::size_t(((facing + 4) & 63) / 8)];
+}
 
 }  // namespace d2d::rules

@@ -5,7 +5,9 @@
 #include <weather.hpp>
 
 #include <algorithm>
+#include <bit>
 #include <cassert>
+#include <cstdint>
 #include <cstdio>
 #include <cstdlib>
 #include <exception>
@@ -110,6 +112,13 @@ int main() try {
     assert(!highlands.snow && highlands.drops.empty());
     // A flake's grey: its shape's index, halved at dusk, a quarter at night.
     assert(flake_tone(0, 7) == 10 && flake_tone(1, 7) == 5 && flake_tone(2, 7) == 2 && snow_rgb(0)[0] == 120 && snow_rgb(11)[0] == 193);
+    // The sine table's 512 floats, bit for bit (0x707800): their FNV-1a 64, low byte first.
+    std::uint64_t hash = 0xcbf29ce484222325u;
+    for (int angle = 0; angle < 512; ++angle) {
+        const auto bits = std::bit_cast<std::uint32_t>(sin512(angle));
+        for (int byte = 0; byte < 4; ++byte) hash = (hash ^ (bits >> (8 * byte) & 0xff)) * 0x100000001b3u;
+    }
+    assert(hash == 0x6e79a78896a3e88bu && std::bit_cast<std::uint32_t>(sin512(511)) == 0xbc490dd5u && cos512(0) == 1.f);
     std::puts("test_weather: ok");
 } catch (const std::exception& error) {
     std::fprintf(stderr, "test_weather: %s\n", error.what());

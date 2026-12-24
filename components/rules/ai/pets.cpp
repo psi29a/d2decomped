@@ -78,6 +78,7 @@ GolemSteal blood_golem_steal(bool monster, int drain, bool evil, int phys_fine, 
 // (FUN_005a4940: 1 at 0x5a4967, then FUN_005a0320).
 namespace {
 
+// 0x6455e0, 0x645630: the client's, without the Velocity test and with it.
 bool corpse_raisable(const MonType& type, const CorpseState& corpse) {
     return corpse.mode == 0xc && !corpse.hidden && type.corpse_sel && type.velocity != 0;
 }
@@ -111,6 +112,7 @@ bool revive_takes(const MonType& type, const CorpseState& corpse) {
 // mode 0 or 0xc), and monster data +0x16 & 0xa clear (0x5dd4ce, before the
 // argument's FUN_005b0da0 test, which adds nothing to these): no champion,
 // unique or superunique.
+// 0x4b11f0: Revive's on the client.
 bool ai_swappable(const MonType& type, const CorpseState& unit) {
     const bool dying = unit.dying || unit.mode == 0 || unit.mode == 0xc;
     return !(type.base == 0x1ec && unit.attached) && !unit.uninterruptable && type.can_walk && !type.boss_column && type.switch_ai

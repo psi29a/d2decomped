@@ -15,9 +15,24 @@ int main() try {
 #include "motion_draw_cases.inc"
     };
     for (const auto& row : cases) {
-        const d2d::rules::MotionRecord motion{ { row.x, row.y, row.z }, { row.vx, row.vy, row.vz }, {}, 0 };
+        const d2d::rules::MotionRecord motion{ { row.x, row.y, row.z }, { row.vx, row.vy, row.vz } };
         const auto drawn = d2d::rules::motion_draw(motion, row.steps);
         assert(drawn.x == row.draw_x && drawn.y == row.draw_y && drawn.z == row.draw_z);
+    }
+    // One with a pull on its height that stops at a limit, from either side (motion_limit_cases.inc, --limit).
+    struct Limited { int height, vz, pull, limit_x, limit_y, limit_z, over, steps, draw_x, draw_y, draw_z; };
+    const Limited limits[] = {
+#include "motion_limit_cases.inc"
+    };
+    for (const auto& row : limits) {
+        d2d::rules::MotionRecord motion;
+        motion.position[2] = row.height; motion.velocity[2] = row.vz; motion.pull = row.pull;
+        motion.limit = { row.limit_x, row.limit_y, row.limit_z };
+        motion.until_over = row.over != 0;
+        const auto drawn = d2d::rules::motion_draw(motion, row.steps);
+        assert(drawn.x == row.draw_x && drawn.y == row.draw_y && drawn.z == row.draw_z);
+        motion.from = 7;                                             // set in flight: its steps count from there
+        assert(d2d::rules::motion_draw(motion, row.steps + 7).z == row.draw_z);
     }
     struct Thrown { int height, frames, pull; bool ends; int bounces, keep, steps, draw_x, draw_y, draw_z, left; };
     const Thrown throws[] = {

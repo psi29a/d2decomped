@@ -166,14 +166,23 @@ def find_npc(name):
     raise AssertionError(f"{name} not on level {level()}")
 
 
+def cut_speech(name):
+    """Esc on the speech (not in its first 100 ms), then on the menu it leaves (FUN_004a1770)."""
+    time.sleep(0.15)
+    cmd("key Escape")
+    until(f"{name}'s talk closes", lambda: state()["speech"] == "0")
+    if state()["menu"] != "0":
+        cmd("key Escape")
+        until(f"{name}'s menu closes", lambda: state()["menu"] == "0")
+
+
 def talk(name):
     """Walk up to a camp NPC, talk, close the talk (a quest given counts as it closes)."""
     npc = find_npc(name)
     cmd(f"debug warp {float(npc[0][5]) + 0.9} {float(npc[0][6]) + 0.7}")
     cmd(f"cmd interact {npc[0][4]}")
     until(f"{name} speaks", lambda: state()["speech"] != "0")
-    cmd("key Escape")
-    until(f"{name}'s talk closes", lambda: state()["speech"] == "0")
+    cut_speech(name)
 
 
 def talk_until(name, test, what):
@@ -247,8 +256,7 @@ def open_menu(name):
     for _ in range(4):                               # a greeting a talk (talk_until), then the menu
         until(f"{name}'s menu", lambda: state()["menu"] != "0" or state()["speech"] != "0")
         if state()["speech"] == "0": return
-        cmd("key Escape")
-        until(f"{name}'s talk closes", lambda: state()["speech"] == "0")
+        cut_speech(name)
         cmd(f"cmd interact {npc[0][4]}")
     raise AssertionError(f"{name} never came to the menu")
 
@@ -266,8 +274,7 @@ def topic(name):
     assert topics, f"{name} has no quest topic: {cmd('menu')!r}"
     cmd(f"click {topics[0][1]} {topics[0][2]}")
     until(f"{name} speaks", lambda: state()["speech"] != "0")
-    cmd("key Escape")
-    until(f"{name}'s talk closes", lambda: state()["speech"] == "0")
+    cut_speech(name)
 
 
 def pick_up(code, seconds=20):
@@ -357,7 +364,7 @@ def act1():
     warp_to_room(162)                                # Act 1 - Tower Tome
     operate(object_index(8))
     until("the tome's text", lambda: state()["speech"] != "0")
-    cmd("key Escape")
+    cut_speech("the tome")
     until("quest 5 given", lambda: bits(5) & 0x4)
     go(25)
     until("the Countess's death counts", lambda: bits(5) & 1, 30)

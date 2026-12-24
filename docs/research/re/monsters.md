@@ -1026,3 +1026,7 @@ Nothing to port: `replaced.tsv` has a row for each.
 | Functions | What | In d2d |
 |---|---|---|
 | `FUN_004add90`, `FUN_004ade40`, `FUN_004ade50`, `FUN_004ade60`, `FUN_004ade70`, `FUN_004ade80` | walks the monster's 9 modifier bytes and calls the client table 0x724e28 + mod x 0x14 at slot 0..4 | its rules::umod handling runs each modifier where its event happens (fight/deaths.cpp, fight/uniques.cpp) |
+| `FUN_0058f440`, `FUN_0058f4d0`, `FUN_005a4440`, `FUN_005a46e0` | callers FUN_005421a0 / FUN_005424f0 only (a room's units parked and brought back): copies the mod bytes, name seed, boss flag, superunique row and minion list out and back | keeps a left level's monsters whole (Fight::kept), their mods, leader and minions with them: no inactive-unit record to remake them from |
+| `FUN_005a4390` | FUN_005a4270 with event 1 (a mode's start) and 3 (its hit lands), nothing else | its rules::umod handling runs each modifier where its event happens (fight/deaths.cpp, fight/uniques.cpp) |
+| `FUN_00642820` | Levels SaveMonsters, asked as a unit's room sleeps: 0 only for the towns and the empty Harem 1 in 1.14d, whose NPCs d2d keeps in npc_states | keeps a left level's monsters whole (Fight::kept) |
+| `FUN_00664930` | a part's number of choices (+0x15 + part) and code n of it, bounds checked: container reads | reads MonStats2's look lists into vectors (GameData, gamedata_look.cpp) |

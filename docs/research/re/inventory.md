@@ -167,5 +167,8 @@ Nothing to port: `replaced.tsv` has a row for each.
 
 | Functions | What | In d2d |
 |---|---|---|
+| `FUN_0055df10` | takes an item off its grid cells, page 0xff, tells the client when asked, frees it: an erase | keeps an inventory's items in a vector, each with its location, page, column and row (d2s::Item): no item links, grid cells or inventory record |
 | `FUN_00566e20` | any item on page 3, the Cube | keeps an inventory's items in a vector, each with its location, page, column and row (d2s::Item): no item links, grid cells or inventory record |
+| `FUN_005be180`, `FUN_005be1c0` | whether an item is in the inventory's list; item flag 4 (targeting) taken off each and 0x3f sent | its Identify is a cursor mode of the session and an index into the hero's items, checked by World (components/game/world/commands.cpp): no targeting flag on items |
 | `FUN_0063a7e0`, `FUN_0063a910`, `FUN_0063abd0` | Inventory.cpp: link and unlink an item in the inventory's and a grid's lists, fill or clear its cells, make, empty and free the record; the placement rules (FUN_0063b950, 0063afd0's checks) are ported | keeps an inventory's items in a vector, each with its location, page, column and row (d2s::Item): no item links, grid cells or inventory record |
+| `FUN_0063cd20`, `FUN_0063cd40` | the inventory's changed-item list (+0x2c): first, next, id, find, add once, free | sends the hero's items whole in the View (components/game/replication.cpp): no list of changed item ids |

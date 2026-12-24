@@ -17,6 +17,7 @@
 #include <level_ids.hpp>
 #include <monster_ids.hpp>
 #include <object_ids.hpp>
+#include <optional>
 #include <outdoor_data.hpp>
 #include <quests.hpp>
 #include <rules.hpp>
@@ -101,7 +102,10 @@ auto World::act2_said(int hc_idx, int message_string) -> void {
             // Tyrael's (FUN_0056d130: object 59 to level 40), searched from the
             // free spot by the player (the caller's own spot isn't traced).
             const auto [from_x, from_y] = level->nearest_free(actor->player.x, actor->player.y + 0.6f);
-            open_portal_at(from_x, from_y, now);
+            // Its town end asks for spawn type 12, which no tile has (FUN_0059dfd0): the town's first spawn tile, type 10's
+            // (0x545830, tools/emu/tyrael_portal_spot.py).
+            const Level* lut = game_data->town_of(level->id);
+            open_portal_at(from_x, from_y, now, -1, lut && lut->spawn_at[10].first >= 0 ? std::optional(lut->spawn_at[10]) : std::nullopt);
             if (heard.act3) open_act(2);                                  // Act 3 open
             d2d::log::info("The Seven Tombs: Tyrael's portal");
         } else if (heard.take_staff) {

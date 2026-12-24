@@ -117,6 +117,19 @@ int main() try {
         assert(foes[0].damage == 0 && foes[0].hits == 0 && foes[1].damage == 0);
     }
 
+    // Hit 24 (FUN_005a9bf0): its physical and its element on each foe within the radius, touched or where it lands.
+    for (const bool touched : { true, false }) {
+        GameData::MissileInfo pot;
+        pot.hit_func = 24; pot.result_flags = 5; pot.always_explode = true;
+        std::array foes{ foe_at(touched ? 4.1f : 4.3f, 4.1f), foe_at(4.7f, 4.1f) };
+        std::vector missiles{ shot(pot, 4) };
+        missiles[0].area_radius = 1;
+        missiles[0].src.a2_min = missiles[0].src.a2_max = 3;
+        if (!touched) missiles[0].dies = 40;
+        const std::size_t left = frame(open, missiles, foes, 40);
+        assert(left == 0 && foes[0].damage == 7 && foes[0].physical == 3 && foes[0].hits == 1 && foes[1].damage == 0);
+    }
+
     // Hit 31: the owner's leech, then the blow.
     GameData::MissileInfo firehead;
     firehead.hit_func = 31; firehead.collide_kill = true;

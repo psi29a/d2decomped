@@ -3,6 +3,7 @@
 
 #include "ai.hpp"
 #include "ai/units.hpp"
+#include "client_shows.hpp"
 #include "level.hpp"
 
 #include <gamedata.hpp>
@@ -17,6 +18,7 @@
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
+#include <optional>
 #include <utility>
 
 namespace d2d::game {
@@ -161,6 +163,27 @@ void ring(const ClientMissiles& client, Missile& missile) {
         return;
     }
     if (age % 3 == 0) disc(client, missile, row, radius, radius > 4 ? radius / 2 : radius, radius > 4 ? 2 : 1);
+}
+
+// FUN_004d4180 (client do 15: the Finger Mages' spider): every CltParam1'th of its frames left another stands where it is,
+// for CltParam2 frames and one more. (Its homing is the server's do 11.)
+void spider_trail(const ClientMissiles& client, const Missile& missile) {
+    const auto& info = *missile.info;
+    if (missile.visual_only || missile.level <= 0 || !info.clt_sub_info || frames_left(client, missile) % std::max(info.clt_params[0], 1) != 0) return;
+    Missile left = standing(client, missile, *info.clt_sub_info, missile.x, missile.y);
+    left.dir = missile.dir;
+    left.dies = left.born + std::uint32_t(info.clt_params[1] + 1) * 40;
+    client.laid.push_back(std::move(left));
+}
+
+// FUN_004d3c40 (client do 10: monblizcenter): the shards a client sees of MonBlizzard, as Blizzard's (client_shard), more
+// often and wider by CltParam3 levels; the server's (do 8) go unseen.
+void monster_shards(const ClientMissiles& client, Missile& centre) {
+    const auto& params = centre.info->clt_params;
+    if (centre.info->clt_sub_rows.empty()) return;
+    const int levels = centre.level / std::max(params[2], 1);
+    if (auto shard = client_shard(client.level, centre, params[0] + std::max(levels, 2), std::max(params[1] - levels, 3), age_of(client, centre), client.now_ms))
+        client.laid.push_back(std::move(*shard));
 }
 
 // FUN_004d4590 (client do 18: the bone spears): from age InitSteps, on a frame its flight entered a new subtile,
@@ -335,11 +358,52 @@ void cold_burst(const ClientMissiles& client, Missile& missile) {
 
 }  // namespace
 
+// Client do 13 (FUN_004d3f10, table 0x72a398 + 4 x 13): Blizzard's centre as the client's own (Skills.txt
+// cltdofunc 28, cltmissilea blizzardcenter) runs it, and its shards are all a client sees of the skill: each
+// frame a row by Id from CltSubMissile1 to 2 (blizzard1..4) and on some a spot, on the centre's client seed
+// (rules::client_shard_drop; calc1 / calc2 through FUN_00646ca0), unless that subtile blocks missiles
+// (FUN_0064cb30, mask 4). The shard (FUN_004cd540, flags 0x2003) stands there facing rand(64) on its own new client seed
+// (flag 0x2000, 0x4cd9a5). FUN_004ce420 gives it z = max(CltParam1, CltParam2) (+0x58 / +0x5c, the step
+// at least 1; FUN_004da1d0) and a drop of CltParam2 (FUN_004da200), its Range and frames left z / step
+// (FUN_0064a2b0 / FUN_0064a330): 120 / 5 = 24 frames. The client's unit tick (FUN_00480810) steps that
+// motion every frame before the do (FUN_004da350), so the shard falls to the ground over its life.
+// Its frames out, FUN_004d2d70 runs with no unit: the row's AlwaysExplode is 1, so its client hit 19 breaks it on
+// the ground (client_missiles.cpp).
+std::optional<Missile> client_shard(const Level& level, Missile& centre, int radius, int every, int age, std::uint32_t now_ms) {
+    if (!centre.client_seeded) {
+        centre.client_seed = client_unit_seed(level, room_of(level, centre.x, centre.y));
+        centre.client_seeded = true;
+    }
+    const auto& rows = centre.info->clt_sub_rows;
+    const int cell_x = level.world_x * 5 + int(std::floor(centre.x * 5)), cell_y = level.world_y * 5 + int(std::floor(centre.y * 5));
+    const auto [pick, spot] = d2d::rules::client_shard_drop(centre.client_seed, 0, int(rows.size()) - 1, cell_x, cell_y, age, every, radius);
+    const auto* row = rows[std::size_t(pick)];
+    if (!row || !spot) return std::nullopt;
+    const float at_x = (float(spot->x - level.world_x * 5) + 0.5f) / 5, at_y = (float(spot->y - level.world_y * 5) + 0.5f) / 5;
+    if (level.blocked(at_x, at_y, 0x04)) return std::nullopt;
+    Missile shard;
+    shard.info = row;
+    shard.x = at_x; shard.y = at_y;
+    shard.level = centre.level;
+    shard.visual_only = true;
+    shard.client_seed = client_unit_seed(level, room_of(level, at_x, at_y));
+    shard.client_seeded = true;
+    shard.dir = shard.client_seed(64);
+    const int step = std::max(row->clt_params[1], 1), height = std::max(row->clt_params[0], step);
+    shard.born = now_ms;
+    shard.dies = now_ms + std::uint32_t(height / step) * 40;
+    shard.motion.position = { 0, 0, height };
+    shard.motion.velocity = { 0, 0, -step };
+    return shard;
+}
+
 void client_missile_do(const ClientMissiles& client, Missile& missile) {
-    if (!missile.info || missile.unseen) return;
+    if (!missile.info || missile.unseen || client_show_do(client, missile)) return;
     switch (missile.info->clt_do) {
         case 2: splash(client, missile); break;
         case 4: case 45: puffs(client, missile); break;   // 0x4d34e0
+        case 10: monster_shards(client, missile); break;
+        case 15: spider_trail(client, missile); break;
         case 17: ring(client, missile); break;
         case 18: spear_trail(client, missile); break;
         case 21: raven_bolts(client, missile); break;
@@ -367,7 +431,7 @@ void fire_look(const Level& level, Missile& maker, Missile& fire) {
 }
 
 void client_missile_hit(const ClientMissiles& client, Missile& missile, bool on_unit) {
-    if (!missile.info || missile.unseen) return;
+    if (!missile.info || missile.unseen || client_show_hit(client, missile, on_unit)) return;
     const auto& info = *missile.info;
     const auto& subs = info.clt_hit_subs;
     const auto here = [&](const Row* row) -> Missile* {

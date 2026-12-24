@@ -58,7 +58,8 @@ void draw_inventory(std::vector<std::uint8_t>& framebuffer, const Scene& scene, 
                     bool player_state_36 = false,                // the player in state 0x36 (View::uninterruptable): every grid item red
                     KeptHover* tip = nullptr,                    // set: the hover text goes here (draw_kept_hover); null: drawn at once
                     const std::vector<d2d::rules::UseMark>* use_marks = nullptr,    // items with the client's use mark: red (use_marks.hpp)
-                    bool repairing = false);                     // a store's repair button on: an empty hand's box picks its two-hander (arm_box_item)
+                    bool repairing = false,                      // a store's repair button on: an empty hand's box picks its two-hander (arm_box_item)
+                    bool storage_open = false);                  // the stash or the Cube is up too (HoverPlace)
 
 // The grid's items sit on a colour (FUN_00483ff0 -> FUN_004839d0): each cell
 // filled at 25 % over what's there (draw mode 0). Red (kind 0) when the wearer
@@ -81,6 +82,15 @@ void draw_inventory(std::vector<std::uint8_t>& framebuffer, const Scene& scene, 
 // no mouse while one is held. The right-click use's list (FUN_00487740) is the
 // session's use_marks, which draw_inventory passes as stat_list_flag_2; the
 // other callers of FUN_004c21f0 aren't read (char-panel.md "Grid colours").
+inline void tint_box(std::vector<std::uint8_t>& framebuffer, const std::array<int, 4>& rect, const std::array<int, 3>& tint) {
+    const int screen_w = fb_width(framebuffer);
+    for (int y_pos = std::max(rect[1], 0); y_pos < std::min(rect[1] + rect[3], ui_height()); ++y_pos)
+        for (int x_pos = std::max(rect[0], 0); x_pos < std::min(rect[0] + rect[2], screen_w); ++x_pos) {
+            auto* pixel = &framebuffer[(std::size_t(y_pos) * std::size_t(screen_w) + std::size_t(x_pos)) * 4];
+            for (std::size_t channel = 0; channel < 3; ++channel) pixel[channel] = std::uint8_t((tint[channel] + 3 * pixel[channel]) / 4);
+        }
+}
+
 inline void tint_cells(std::vector<std::uint8_t>& framebuffer, const Scene& scene, const d2d::d2s::Item& item, const d2d::rules::Wearer& wearer,
                        const std::array<int, 4>& rect, const d2d::d2s::Header* header = nullptr, bool under_cursor = false,
                        bool stat_list_flag_2 = false, bool player_state_36 = false) {
@@ -101,13 +111,16 @@ inline void tint_cells(std::vector<std::uint8_t>& framebuffer, const Scene& scen
     if (kind == 1) tint = green_of();
     else if (kind == 2) tint = { 24, 0, 104 };   // act 1's 0xea
     else if (kind == 4) tint = { 140, 64, 64 };   // act 1's 0x4d
-    const int screen_w = fb_width(framebuffer);
-    for (int y_pos = std::max(rect[1], 0); y_pos < std::min(rect[1] + rect[3], ui_height()); ++y_pos)
-        for (int x_pos = std::max(rect[0], 0); x_pos < std::min(rect[0] + rect[2], screen_w); ++x_pos) {
-            auto* pixel = &framebuffer[(std::size_t(y_pos) * std::size_t(screen_w) + std::size_t(x_pos)) * 4];
-            for (std::size_t channel = 0; channel < 3; ++channel) pixel[channel] = std::uint8_t((tint[channel] + 3 * pixel[channel]) / 4);
-        }
+    tint_box(framebuffer, rect, tint);
 }
+
+// What lights under the item in hand (rules::HeldPlace's kinds; -1 nothing), drawn over the items of the panel it's on.
+struct HeldMark {
+    static constexpr int kBelt = -1;
+    int kind = -1, panel = 0;                                 // an item_panel (the body with the inventory), or kBelt
+    std::array<int, 4> rect{};                                // left, top, width, height
+};
+void draw_held_mark(std::vector<std::uint8_t>& framebuffer, const Scene& scene, const HeldMark& mark, int panel);
 
 // Character panel (left of the inventory: the left panels' spot is
 // (panel_dx(), panel_dy()), screen.hpp). Art: invchar6.dc6 frames 0..3. Label and value boxes are
@@ -213,7 +226,10 @@ struct Hud { bool poisoned = false, running = false, run_down = false, weapon_se
              std::vector<GlobeText>* globe_texts = nullptr;                                // set: the globes' texts go here, drawn after the level buttons (draw_globe_texts); null: at once
              bool gold_box = false;                                                        // the gold box is up: no item under the cursor in the grids (no tip, no green)
              int transmute_flash_frame = -1;                                               // rules::TransmuteFlash::frame_at this draw, -1 none
-             bool transmute_flash_held = false; };                                         // rules::TransmuteFlash::holds_tint: the Cube's grid untinted
+             bool transmute_flash_held = false;                                            // rules::TransmuteFlash::holds_tint: the Cube's grid untinted
+             HeldMark held_mark{}; };
+// The Help button (FUN_00495180) and its caption over it (FUN_00495030, the level buttons' font).
+void draw_help_button(std::vector<std::uint8_t>& framebuffer, const Scene& scene, const std::string& caption, bool down);
 void draw_hud_hovers(std::vector<std::uint8_t>& framebuffer, const Scene& scene, const std::vector<HudHover>& hovers);
 // The globes' texts, plain in Font16 with their bottom H-95 (FUN_00498120).
 void draw_globe_texts(std::vector<std::uint8_t>& framebuffer, const Scene& scene, const std::vector<GlobeText>& texts);
@@ -242,15 +258,21 @@ inline bool over_run_button(int mouse_x, int mouse_y) { return mouse_x >= ui_wid
 // bottom at H-105, level frame 0 (1 held and under the cursor) at x+3,
 // bottom H-109; the label (3986 / 3987) centred on the socket, bottom
 // H-142.
+// At 800x600 they are two sockets of the control panel's, there for good (FUN_004a6a70, FUN_004a6da0): `on_panel`, lit and
+// taking a press only while there are points (UI 6 and 7 register the clicks, 0x4557f1, 0x45581b).
 struct LevelButtons {
     int stats_x = -1, skills_x = -1;
     bool stats_down = false, skills_down = false;
+    bool on_panel = false, stats_lit = true, skills_lit = true;
 };
-LevelButtons level_buttons(const d2d::d2s::Stats& stats, bool left_open, bool right_open, bool char_open, bool tree_open, bool store_open);
+LevelButtons level_buttons(const d2d::d2s::Stats& stats, bool left_open, bool right_open, bool char_open, bool tree_open, bool store_open, bool panel_shown);
 // The hit boxes (FUN_004a6580 / FUN_004a6630), both edges excluded:
-// x+1..x+33 by H-138..H-103 (stats), x+1..x+32 by H-137..H-103 (skills).
+// x+1..x+33 by H-138..H-103 (stats), x+1..x+32 by H-137..H-103 (skills). On the panel (FUN_004a65e0, FUN_004a6690) x+1..x+33 by H-41..H-9.
+inline bool over_panel_button(int x, int mouse_x, int mouse_y) { return mouse_x > x && mouse_x < x + 0x22 && mouse_y > ui_height() - 0x2a && mouse_y < ui_height() - 8; }
 inline bool over_stats_button(int x, int mouse_x, int mouse_y) { return x >= 0 && mouse_x > x && mouse_x < x + 0x22 && mouse_y > ui_height() - 0x8b && mouse_y < ui_height() - 0x66; }
 inline bool over_skills_button(int x, int mouse_x, int mouse_y) { return x >= 0 && mouse_x > x && mouse_x < x + 0x21 && mouse_y > ui_height() - 0x8a && mouse_y < ui_height() - 0x66; }
+inline bool over_stats_button(const LevelButtons& buttons, int mouse_x, int mouse_y) { return buttons.on_panel ? over_panel_button(buttons.stats_x, mouse_x, mouse_y) : over_stats_button(buttons.stats_x, mouse_x, mouse_y); }
+inline bool over_skills_button(const LevelButtons& buttons, int mouse_x, int mouse_y) { return buttons.on_panel ? over_panel_button(buttons.skills_x, mouse_x, mouse_y) : over_skills_button(buttons.skills_x, mouse_x, mouse_y); }
 void draw_level_buttons(std::vector<std::uint8_t>& framebuffer, const Scene& scene, const LevelButtons& buttons, int mouse_x, int mouse_y);
 
 // The stash panel: art frames 0..3 as 2x2 at the left-panel spot, items

@@ -323,18 +323,18 @@ auto Fight::summon_one(const d2d::rules::Skill& skill, int type, int lvl, const 
                           && (game_data->pet_types.empty() || (new_pet_type && new_pet_type != game_data->pet_types.data()));
         if (tracked) {
             if (new_pet_type && new_pet_type->group > 0) {
-                std::erase_if(actor->pets, [&](const Pet& pet) {
-                    if (pet.unlisted) return false;
+                for (auto& pet : actor->pets) {
+                    if (pet.unlisted || pet.monster.mode == "DT") continue;
                     const auto* pet_skill = game_data->skills.get(pet.skill);
-                    if (!pet_skill || pet_skill->pettype == skill.pettype) return false;
+                    if (!pet_skill || pet_skill->pettype == skill.pettype) continue;
                     const auto* pet_type = game_data->pet_type(pet_skill->pettype);
-                    return pet_type && pet_type != game_data->pet_types.data() && pet_type->group == new_pet_type->group;
-                });
+                    if (pet_type && pet_type != game_data->pet_types.data() && pet_type->group == new_pet_type->group) drop_pet(pet, now_ms);
+                }
             }
             auto same = [&](const Pet& pet) {
-                return !pet.unlisted && game_data->skills.get(pet.skill) && game_data->skills.get(pet.skill)->pettype == skill.pettype;
+                return !pet.unlisted && pet.monster.mode != "DT" && game_data->skills.get(pet.skill) && game_data->skills.get(pet.skill)->pettype == skill.pettype;
             };
-            while (std::ranges::count_if(actor->pets, same) >= max) actor->pets.erase(std::ranges::find_if(actor->pets, same));
+            while (std::ranges::count_if(actor->pets, same) >= max) drop_pet(*std::ranges::find_if(actor->pets, same), now_ms);
         }
         const int clvl = int(actor->character.stats.get(d2d::d2s::kLevel));
         // FUN_005c49e0 (the level, then MonLvl's defense and attack rating added): Raise (0x5c4c5e), the golems
@@ -540,6 +540,7 @@ auto Fight::summon_one(const d2d::rules::Skill& skill, int type, int lvl, const 
             const auto item_type = info == game_data->rules.item_info.end() ? game_data->rules.types.end() : game_data->rules.types.find(info->second.type);
             item.location = d2d::d2s::item_location::kEquipped;
             item.slot = item_type == game_data->rules.types.end() ? 0 : item_type->second.body[0];
+            pet.golem_item = item;
             // Its sockets' stats go with it, as a worn item's do (socket_props, panel_stats).
             for (const auto& socketed : item.socketed_items)
                 for (const auto& prop : socket_props(*game_data, item, socketed)) item.props.push_back(prop);
@@ -764,6 +765,7 @@ auto Fight::trap_fire_at(Pet& pet, float at_x, float at_y, std::uint32_t now_ms)
         if (!skill) return;
         // Inferno Sentry's breath (srvst FUN_005cc240: its end calc2 frames on, at least 1, the skill record's
         // +0x18, state 0xc; do 95, FUN_005cc4e0): its first flame now, the rest pet_breath's.
+        // 0x4f0ab0: the client's, its end max(calc2, 1) frames on.
         if (skill->srvdofunc == ServerDoFunction::kMonsterBreath) {
             if (monster.breath >= 0) return;                         // one under way: its mode holds
             monster.breath = skill->id;
