@@ -771,7 +771,6 @@ auto Fight::kill_events(Monster& monster, KillRecord record, std::uint32_t now_m
             } else if (hook.stat == d2d::rules::kStatRestInPeace) {
                 // Slain monsters rest in peace (FUN_005c0770): state 172, udead but not hidden, so the body lies there
                 // and nothing raises, eats or explodes it.
-                // ponytail: the state's look isn't made (setfunc 17: redemption's missile, paladin_redeemed_soul).
                 monster.corpse_used = true;
                 monster.corpse_hide_at = std::numeric_limits<std::uint32_t>::max();
                 redeemed_look(monster, now_ms);

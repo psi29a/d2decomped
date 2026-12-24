@@ -80,6 +80,30 @@ void synthetic() {
     actor.cast_x = 6.f; actor.cast_y = 4.f;
     fight.throw_hand(double_throw, 1, d2d::d2s::body_location::kLeftArm, 1000);
     assert(fight.pending.size() == 1 && actor.character.items[0].quantity == 5 && actor.character.items[1].quantity == 6);
+    // Left Hand Throw (FUN_0056f550): the hand that isn't wielded, as Throw takes the wielded one; the missile's owner
+    // stats are that hand's weapon's alone.
+    auto& knife_info = test.data.rules.item_info["tkf"];
+    knife_info.kind = 2; knife_info.type = "tkni";
+    test.data.rules.item_base["tkf"].stackable = true;
+    actor.character.items[0].wielded = true;
+    test.data.rules.types["tkni"].equiv = { "weap", "" };
+    auto& left_throw = test.skill(4, "Left Hand Throw");
+    left_throw.srvdofunc = d2d::rules::ServerDoFunction::kLeftHandThrow;
+    left_throw.weapsel = 1;
+    auto& right_throw = test.skill(2, "Throw");
+    right_throw.srvdofunc = d2d::rules::ServerDoFunction::kThrow;
+    actor.character.character_class = d2d::d2s::kBarbarian;
+    actor.character.header.cls = d2d::d2s::kBarbarian;
+    assert(!skill_refused(test.data, actor.character, 4));
+    fight.pending.clear();
+    fight.spot(left_throw, 1000);
+    assert(fight.pending.size() == 1 && fight.missile_owner_fighter(fight.pending[0]).phys_hi == 200);
+    const int left_threw = actor.character.items[1].quantity;
+    fight.spot(right_throw, 1000);
+    assert(fight.pending.size() == 2 && fight.missile_owner_fighter(fight.pending[1]).phys_hi == 100);
+    assert(left_threw == 5 && actor.character.items[1].quantity == 5 && actor.character.items[0].quantity == 4);
+    actor.character.items.pop_back();
+    assert(skill_refused(test.data, actor.character, 4) && !skill_refused(test.data, actor.character, 2));
     std::printf("synthetic: ok\n");
 }
 

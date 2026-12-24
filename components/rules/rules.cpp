@@ -1280,15 +1280,14 @@ bool inventory_charm(const Tables& tables, const d2d::d2s::Item& item) {
     return info && type_is(tables, info->type, "char");
 }
 
-int throw_hand(const Tables& tables, const std::vector<d2d::d2s::Item>& items, bool* wielded) {
+int throw_hand(const Tables& tables, const std::vector<d2d::d2s::Item>& items, bool* wielded, bool left) {
     if (wielded) *wielded = false;
     for (const int slot : { d2d::d2s::body_location::kRightArm, d2d::d2s::body_location::kLeftArm }) {
         const int index = hand_index(items, slot);
         if (index < 0 || !item_usable(items[std::size_t(index)]) || !weapon_item(tables, items[std::size_t(index)])) continue;
-        if (&items[std::size_t(index)] == wielded_weapon(tables, items)) {
-            if (wielded) *wielded = true;
-            return index;
-        }
+        const bool is_wielded = &items[std::size_t(index)] == wielded_weapon(tables, items);
+        if (wielded) *wielded = is_wielded;
+        if (is_wielded != left) return index;
         return hand_index(items, d2d::d2s::body_location::kRightArm + d2d::d2s::body_location::kLeftArm - slot);
     }
     return -1;

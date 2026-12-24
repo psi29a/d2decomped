@@ -1500,7 +1500,7 @@ auto Fight::strike(std::uint32_t now_ms) -> void {
             }
             return;
         }
-        if (const auto* skill = game_data->skills.get(actor->swing_skill); skill && (skill->srvdofunc == ServerDoFunction::kThrow || skill->srvdofunc == ServerDoFunction::kDoubleThrow)) {   // the throws (TH)
+        if (const auto* skill = game_data->skills.get(actor->swing_skill); skill && (skill->srvdofunc == ServerDoFunction::kThrow || skill->srvdofunc == ServerDoFunction::kLeftHandThrow || skill->srvdofunc == ServerDoFunction::kDoubleThrow)) {   // the throws (TH)
             if (!actor->pstruck && now_ms >= actor->player.mode_ms + action_at()) { actor->pstruck = true; do_sounds(now_ms); spot(*skill, now_ms); start_delay(now_ms); }
             return;
         }
@@ -1579,11 +1579,13 @@ auto Fight::strike(std::uint32_t now_ms) -> void {
 // blow_hand, move_event). Each hand's fighter has the other
 // weapon's stats off (FUN_00623c80). One weapon or none: the player's.
 auto Fight::blow_fighter(const d2d::rules::Skill* skill) const -> d2d::rules::Fighter {
-        if (!actor->two_hands) return actor->player_combat;
-        if (actor->blow_hand >= 0) return actor->hand_combat[std::size_t(actor->blow_hand)];
+        return actor->two_hands ? actor->hand_combat[std::size_t(blow_hand_of(skill))] : actor->player_combat;
+    }
+
+auto Fight::blow_hand_of(const d2d::rules::Skill* skill) const -> int {
+        if (actor->blow_hand >= 0) return actor->blow_hand;
         const int weapsel = skill ? skill->weapsel : 0;
-        const bool left = weapsel == 1 || (weapsel == 3 && actor->seq_struck % 2 == 0 && !actor->seq.empty());
-        return actor->hand_combat[left ? 1 : 0];
+        return weapsel == 1 || (weapsel == 3 && actor->seq_struck % 2 == 0 && !actor->seq.empty()) ? 1 : 0;
     }
 
 // A kick's fighter (FUN_00535d10 with EDX 1, tools/emu/kick_lists.py). Its own damage is made with every weapon off
@@ -1625,7 +1627,7 @@ auto Fight::throw_hand(const d2d::rules::Skill& skill, int lvl, int slot, std::u
 // with kicks left, the next one built and landed at once; with more still, the swing starts over now (FUN_0056e210,
 // 100: from frame 0). So the first two land together, and calc1 kicks take calc1 - 1 swings.
 // 0x4f2160: the client's: a kick fewer, the swing from frame 0 while any are left.
-// ponytail: game.exe kicks on at a dead one till they run out; d2d stops there.
+// At one already dead the swings run out in the air (FUN_00553540 still finds the unit, FUN_0057ec10 lands nothing).
 auto Fight::talon_kicks(std::uint32_t now_ms) -> void {
         const auto aimed = [this] {
             if (actor->attack_mon >= 0) return std::size_t(actor->attack_mon) < monsters.size();
@@ -1636,7 +1638,7 @@ auto Fight::talon_kicks(std::uint32_t now_ms) -> void {
                                                                       : d2d::rules::UnitKey{ 0, actor->attack_player };
             if (actor->hit_records.find(player_key(), struck)) hit(now_ms);
         }
-        if (!aimed() || dead()) actor->kicks_left = 0;
+        if (dead()) actor->kicks_left = 0;
         if (actor->kicks_left <= 0) return;
         --actor->kicks_left;
         if (aimed()) hit(now_ms);
@@ -2175,7 +2177,7 @@ auto Fight::spot_skill(const d2d::rules::Skill& skill) -> bool {
             ServerDoFunction::kPoisonExplosion, ServerDoFunction::kTeleport, ServerDoFunction::kCurse, ServerDoFunction::kStateAroundCaster,
             ServerDoFunction::kConfuse, ServerDoFunction::kAttract, ServerDoFunction::kTaunt, ServerDoFunction::kFindPotion,
             ServerDoFunction::kFindItem, ServerDoFunction::kLeap, ServerDoFunction::kTelekinesis, ServerDoFunction::kDragonFlight,
-            ServerDoFunction::kDoubleThrow, ServerDoFunction::kThrow }, skill.srvdofunc);
+            ServerDoFunction::kDoubleThrow, ServerDoFunction::kThrow, ServerDoFunction::kLeftHandThrow }, skill.srvdofunc);
     }
 
 auto Fight::player_caster(int skill) const -> Caster {
@@ -2527,7 +2529,8 @@ auto Fight::spot(const d2d::rules::Skill& skill, std::uint32_t now_ms, const Cas
             // player's fighter carries it while throwing (player_fighter), as it
             // does the weapon's throw damage (minmisdam / maxmisdam).
             case ServerDoFunction::kThrow:
-                if (const int index = d2d::rules::throw_hand(game_data->rules, actor->character.items); index >= 0 && actor->character.items[std::size_t(index)].quantity > 0)
+            case ServerDoFunction::kLeftHandThrow:                   // FUN_0056f550
+                if (const int index = d2d::rules::throw_hand(game_data->rules, actor->character.items, nullptr, skill.srvdofunc == ServerDoFunction::kLeftHandThrow); index >= 0 && actor->character.items[std::size_t(index)].quantity > 0)
                     if (const auto found_thrown = game_data->thrown.find(actor->character.items[std::size_t(index)].code); found_thrown != game_data->thrown.end())
                         if (const auto found = game_data->missiles.find(found_thrown->second); found != game_data->missiles.end()) {
                             auto& thrown = launch(found->second, skill, lvl, actor->player.x, actor->player.y, actor->cast_x - actor->player.x, actor->cast_y - actor->player.y, found->second.range + found->second.lev_range * lvl, now_ms);

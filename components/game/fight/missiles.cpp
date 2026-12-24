@@ -222,7 +222,7 @@ auto Fight::needs_ammo(const d2d::rules::Skill& skill) const -> bool {
             const auto* shot = weapon_missile();
             return shot && shot != &game_data->missiles.at("magicarrow");
         }
-        return skill.decquant || skill.srvdofunc == ServerDoFunction::kThrow || skill.srvstfunc == ServerStartFunction::kCheckAmmo;
+        return skill.decquant || skill.srvdofunc == ServerDoFunction::kThrow || skill.srvdofunc == ServerDoFunction::kLeftHandThrow || skill.srvstfunc == ServerStartFunction::kCheckAmmo;
     }
 
 auto Fight::spend_ammo(int index) -> void {
@@ -602,6 +602,8 @@ auto Fight::launch(const GameData::MissileInfo& missile_info, const d2d::rules::
         // Every caller hands FUN_0059fa30 a target: the point it's sent at, unless the caller sets its own after.
         // Without one missile_fly takes the start plus (1, 1), straight down the screen.
         if (dx != 0 || dy != 0) missile.aim_at = std::pair{ x + dx, y + dy };
+        if (actor->two_hands && !casting_merc && casting_unit < 0
+            && std::ranges::contains(std::array{ ServerDoFunction::kThrow, ServerDoFunction::kLeftHandThrow, ServerDoFunction::kDoubleThrow }, skill.srvdofunc)) missile.hand = blow_hand_of(&skill);
         maker_way(missile);
         seed_pierce(missile, casting_merc);
         seed_made(missile);
@@ -662,7 +664,8 @@ auto Fight::missile_owner_fighter(const Missile& missile) const -> d2d::rules::F
         if (missile.by_merc) return merc_fighter();
         if (const Pet* pet = missile_pet(missile))
             return pet->mirror ? shadow_fighter(*pet, shadow_gear_fighter(*pet, false)) : d2d::rules::simple_fighter(0, 0, pet->monster.stats.to_hit);
-        return pet_made(missile) ? d2d::rules::simple_fighter(0, 0, 0) : actor->player_combat;
+        return pet_made(missile) ? d2d::rules::simple_fighter(0, 0, 0)
+             : missile.hand >= 0 && actor->two_hands ? actor->hand_combat[std::size_t(missile.hand)] : actor->player_combat;
     }
 
 // A friendly missile a pet made (Missile::pet, or a Shadow's or trap's striker id). The attacker FUN_005ad730 hands on

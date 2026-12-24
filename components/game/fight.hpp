@@ -62,7 +62,7 @@ bool channelled(const d2d::rules::Skill& skill);
 bool throwable(const GameData& game_data, const std::string& code);
 bool throwing_potion(const GameData& game_data, const std::string& code);
 // Throw's weapon gate: the item it would throw is a throwable.
-bool throw_ready(const GameData& game_data, const Character& character);
+bool throw_ready(const GameData& game_data, const Character& character, bool left = false);
 // One hand's item (null: none) against one of a skill's item-type sets, `other` the other hand's.
 bool hand_fits(const GameData& game_data, const d2d::d2s::Item* item, const d2d::d2s::Item* other, const d2d::rules::Skill& skill,
                const std::array<std::string, 3>& itypes, const std::array<std::string, 2>& etypes, bool bare);

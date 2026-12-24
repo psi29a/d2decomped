@@ -288,8 +288,8 @@ inline void settle_requirements(const Tables& tables, std::vector<d2d::d2s::Item
 // the first usable weapon in hand (FUN_0063c9b0: the right hand's, then
 // the left's); when that isn't the wielded one (FUN_0063bef0), the other
 // hand's item (FUN_00643d60), whatever it is. -1 none. `wielded` says
-// whether the first was the wielded one.
-int throw_hand(const Tables& tables, const std::vector<d2d::d2s::Item>& items, bool* wielded = nullptr);
+// whether the first was the wielded one. Left Hand Throw's (FUN_0056f550, `left`) is the other of the two.
+int throw_hand(const Tables& tables, const std::vector<d2d::d2s::Item>& items, bool* wielded = nullptr, bool left = false);
 
 // Equip `held` in body slot `slot` (1..10), swapping out what's there; a
 // stack onto its kind in a hand joins it (hand_stack, stack_onto).
