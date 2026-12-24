@@ -378,7 +378,8 @@ inline std::array<std::uint8_t, 16> tints(const std::unordered_map<std::string, 
 }
 // FUN_0063e510 over the worn items in their list order (d2d's item list
 // stands in for the inventory's): FUN_0063da70 writes each head or hand
-// item's code and then its tint, and a FUN_0063d900 miss (0) sets both to
+// item's code and then its tint, on RH / LH for FUN_0063c050's items
+// (Worn::hand) and on its component for any other, and a FUN_0063d900 miss (0) sets both to
 // 0xff on its component's layer instead. With the weapon class xbw,
 // FUN_0063d930 runs on each hand item of component 5 or 6 before its tint:
 // LH's code is RH's item's, or LH's code and tint 0xff when that's
@@ -395,13 +396,15 @@ inline SavedLook save_look(const std::vector<Entry>& table, const std::unordered
         return colour < 0 || !tints_with(piece.transform) ? std::uint8_t(0xff) : std::uint8_t((piece.transform * 32 + colour + 1) & 0xff);
     };
     each_layer(pcs, worn, [&](int layer, const Worn& worn_item, const Piece& piece) {
-        const auto layer_index = std::size_t(layer);
         if (piece.component == 1) {
             static constexpr int kTier[10] = { 0, 0, 1, 2, 3, 0, 0, 0, 4, 5 };   // look's
-            out.codes[layer_index] = std::uint8_t(1 + piece.tiers[std::size_t(kTier[layer])]);
-            out.tints[layer_index] = tint_of_item(piece, worn_item.colour);
+            out.codes[std::size_t(layer)] = std::uint8_t(1 + piece.tiers[std::size_t(kTier[layer])]);
+            out.tints[std::size_t(layer)] = tint_of_item(piece, worn_item.colour);
             return;
         }
+        // FUN_0063da70: FUN_0063c050's items on RH / LH, any other on its own component (not each_layer's
+        // sprite rule, which puts a component-5 item in the left hand on LH)
+        const auto layer_index = std::size_t(worn_item.hand != 0 ? worn_item.hand : piece.component);
         const int found = look_index(table, piece.gfx, worn_item.code);
         if (found == 0) {   // FUN_0063da70: the item's own component, not its hand
             out.codes[std::size_t(piece.component)] = out.tints[std::size_t(piece.component)] = 0xff;

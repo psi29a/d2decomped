@@ -42,7 +42,8 @@ DEATH_MODES = (0, 0x11)
 MODES = (0, 0x11, 0, 0x11, 1, 2, 3, 4, 7, 0xC)
 CASES = 2000
 LIMIT = 400000               # instructions per FUN_0063e510 call
-MUTATIONS = ("no mode gate", "only DT", "no fix-up", "fix-up ignores usable", "no miss clear", "fix-up at the end")
+MUTATIONS = ("no mode gate", "only DT", "no fix-up", "fix-up ignores usable", "no miss clear", "fix-up at the end",
+             "sprite's left-hand rule")
 mutation = None
 
 
@@ -119,7 +120,7 @@ class Case:
             loose.worn, loose.loc, loose.comp = False, rng.choice((1, 4, 5)), rng.choice((0, 5, 6))
         for _ in range(rng.choice((0, 0, 1, 2))):   # off 1.14d's data: more head and hand items, some unlisted
             stray = add()
-            stray.loc, stray.comp = rng.choice((1, 4, 5)), rng.choice((0, 6, 7, 10))
+            stray.loc, stray.comp = rng.choice((1, 4, 5)), rng.choice((0, 5, 6, 7, 10))
         for item in self.items:
             item.index = 0 if rng.random() < 0.2 else rng.randint(1, 0xFE)
             item.tint = rng.choice((None, rng.randint(0, 0xFE)))
@@ -283,7 +284,9 @@ def model(case):
         if item.index == 0 and not mutated("no miss clear"):
             codes[item.comp] = tints[item.comp] = 0xFF
             continue
-        layer = item.hand or (6 if item.comp == 5 and item.loc == 5 else item.comp)
+        layer = item.hand or item.comp
+        if mutated("sprite's left-hand rule") and not item.hand and item.comp == 5 and item.loc == 5:
+            layer = 6
         codes[layer] = item.index or 0xFF
         if xbw and right and item.loc in (4, 5) and item.comp in (5, 6) and not mutated("no fix-up") and not mutated("fix-up at the end"):
             codes[6] = right.index or 0xFF

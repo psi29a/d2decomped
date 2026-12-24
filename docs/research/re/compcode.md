@@ -284,7 +284,12 @@ necromancer's head, 16 none; the token table and the per-item writer are in
   list and `FUN_0063da70` writes each item's code, runs `FUN_0063d930`
   (a hand item of component 5 or 6), then writes its tint; a
   `FUN_0063d900` miss (0) sets the code and the tint to 0xff on the
-  item's own component layer (not its hand), and a miss on RH's item in
+  item's own component layer (not its hand); a hit by an item
+  `FUN_0063c050` names neither 5 nor 6 goes on its component too (a
+  component-5 item in the left hand on RH, not the sprite's LH; in 1.14d
+  every weapon a second hand can hold is one-handed by its wclass, even a
+  two-handed sword's `1hs`, so `FUN_0063c050` names both), and a miss on
+  RH's item in
   `FUN_0063d930` does the same to LH. d2d does all of it in one pass in
   list order (`compcode::save_look`,
   `tests/test_compcode_save_look.cpp`); no 1.14d head or hand item

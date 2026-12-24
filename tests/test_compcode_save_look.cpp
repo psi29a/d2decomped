@@ -44,6 +44,7 @@ int main() try {
     pcs.emplace("gun", piece("zzz", 6));     // unlisted, component 6
     pcs.emplace("fan", piece("sht", 6));     // listed (4), component 6
     pcs.emplace("rod", piece("yyy", 5));     // unlisted, component 5
+    pcs.emplace("sword", piece("sht", 5));   // listed (4), component 5
     constexpr int kHead = 1, kRightCell = 4, kLeftCell = 5;
     const auto tint = [](int colour) { return std::uint8_t(32 + colour + 1); };
     const auto save = [&](const std::vector<Worn>& worn) { return d2d::compcode::save_look(table, pcs, worn); };
@@ -67,6 +68,10 @@ int main() try {
     {   // RH's item unlisted: the copy at LH's item sets LH's code 0xff, then LH's own tint lands
         const auto saved = save({ { kRightCell, "rod", 1, 5, true }, { kLeftCell, "fan", 2, 6 } });
         assert(saved.codes[5] == 0xff && saved.tints[5] == 0xff && saved.codes[6] == 0xff && saved.tints[6] == tint(2));
+    }
+    {   // an item FUN_0063c050 names for neither hand goes on its own component, a component-5 one in the left hand on RH
+        const auto saved = save({ { kRightCell, "bow", 1, 5 }, { kLeftCell, "sword", 3 } });
+        assert(saved.codes[5] == 4 && saved.tints[5] == tint(3) && saved.codes[6] == 0xff);
     }
     {   // without xbw no copy; a listed head item keeps its code and tint
         const auto saved = save({ { kHead, "cap", 7 }, { kRightCell, "bow", 1, 5 } });
