@@ -64,8 +64,9 @@ shoulders cast the skills put on them; in a panel they click and step.
 A name, an address to join and a chat line (LT held and the left
 stick's click, or X on the party screen) are typed
 on an on-screen keyboard, laid out as the Steam Deck's. The d-pad and A pick a
-key; or push either stick to step its side's highlight one key (held out it goes
-on, faster further out), and that side's trigger types it. X deletes, Y is space, a click of the left stick is Caps,
+key; or push either stick: its dot goes over that side's half of the board as far
+as the stick is pushed, the key under it lights and that side's trigger types it.
+Let go and the dot is back in the middle. X deletes, Y is space, a click of the left stick is Caps,
 Start is Enter and B closes it (Y opens it again on a name or an address). LB is
 Shift, held or tapped for one letter. While no stick points, LT is Shift and RT
 Enter, as on the Deck. Where the system has a keyboard of its own (Steam's in

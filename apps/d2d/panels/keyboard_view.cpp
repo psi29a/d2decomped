@@ -87,6 +87,17 @@ void draw_arrow(std::vector<std::uint8_t>& framebuffer, int centre_x, int centre
     }
 }
 
+// A stick's dot: a clear bead with a light rim, so the letter under it still reads.
+void draw_dot(std::vector<std::uint8_t>& framebuffer, int centre_x, int centre_y, int radius) {
+    for (int down = -radius; down <= radius; ++down)
+        for (int across = -radius; across <= radius; ++across) {
+            const float away = std::hypot(float(across), float(down));
+            if (away > float(radius) + 0.3f) continue;
+            const bool dark = away > float(radius) - 0.7f, rim = !dark && away > float(radius) - 2.7f;
+            fill(framebuffer, centre_x + across, centre_y + down, 1, 1, dark ? Colour{ 0, 0, 0 } : kWhite, rim ? 0 : dark ? 2 : 5);
+        }
+}
+
 }  // namespace
 
 void draw_keyboard(std::vector<std::uint8_t>& framebuffer, const Scene& scene, const d2d::palette::Palette& pal, const pad::Keyboard& keyboard, std::string_view text) {
@@ -142,6 +153,11 @@ void draw_keyboard(std::vector<std::uint8_t>& framebuffer, const Scene& scene, c
         pad::draw_button(canvas, small, button, start, middle - small.size / 2);
         if (both) write(*small.font, start + icon + 5, middle, word(key.kind), ink);
     }
+    if (keyboard.sticks())
+        for (int side = 0; side < 2; ++side) {
+            const auto& dot = keyboard.dot(side);
+            draw_dot(framebuffer, left + int(std::lround(dot.x * float(unit))), top + strip + 4 + int(std::lround(dot.y * float(key_height))), key_height / 4);
+        }
 }
 
 void draw_keyboard_hint(std::vector<std::uint8_t>& framebuffer, const Scene& scene, const d2d::palette::Palette& pal, int left, int top) {

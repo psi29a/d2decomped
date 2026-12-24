@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // A pad's on-screen keyboard, without SDL or drawing (panels/keyboard_view.hpp
 // draws it): the keys stand as on the Steam Deck's, and are picked with the
-// d-pad and A, or with a highlight for each stick and the trigger on its side.
+// d-pad and A, or with a dot for each stick and the trigger on its side.
 #pragma once
 
 #include "input/gamepad_map.hpp"
@@ -31,6 +31,9 @@ enum class Takes { Any, Name, Address };
 // What a frame typed. `hide`: the cancel button or the Hide key.
 struct Typed { std::string text; bool backspace = false, enter = false, hide = false; std::vector<Key> arrows; };
 
+// Where a stick points on the board, in key widths and rows from its top left.
+struct Dot { float x = 0, y = 0; };
+
 class Keyboard {
 public:
     // Opens for pad `pad`. What it holds now types nothing until it's let go. `capital`: the first letter is one.
@@ -51,6 +54,7 @@ public:
     [[nodiscard]] bool sticks() const { return sticks_; }
     [[nodiscard]] bool highlighted(int key) const { return sticks_ ? key == stick_[0].key || key == stick_[1].key : key == key_; }
     [[nodiscard]] int key() const { return key_; }
+    [[nodiscard]] const Dot& dot(int side) const { return stick_[std::size_t(side)].dot; }
     [[nodiscard]] int stick_key(int side) const { return stick_[std::size_t(side)].key; }
     [[nodiscard]] bool shift() const { return shift_down_ || one_shot_; }
     [[nodiscard]] bool caps() const { return caps_; }
@@ -61,11 +65,11 @@ public:
     [[nodiscard]] Button cancel() const { return swapped_ ? Button::South : Button::East; }
 
 private:
-    struct Stick { int key = 0, step_x = 0, step_y = 0; bool armed = false; float column = 0, wait = 0; };
+    struct Stick { int key = 0; bool armed = false; float tilt = 0, rested = 0; Dot dot; };
     void press(int key, Typed& typed);
     void move(int step_x, int step_y);
-    // A stick's push moves its key by one, and held out goes on. Whether it moved.
-    bool push(int side, float x, float y, float seconds, float deadzone);
+    // A stick's tilt puts its dot on the board; let go, it's back in the middle. Whether it points.
+    bool point(int side, float x, float y, float seconds, float deadzone);
 
     bool open_ = false, sticks_ = false, caps_ = false, one_shot_ = false, shift_down_ = false, shift_spent_ = false, swapped_ = false;
     bool handoff_ = false, cancel_once_ = false;

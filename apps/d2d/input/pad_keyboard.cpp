@@ -20,9 +20,12 @@ namespace d2d::client::pad {
 
 namespace {
 
-constexpr float kPush = 0.5f, kLetGo = 0.35f;      // a stick's tilt that moves a key, and the one that ends the push
-constexpr float kTurns = 1.4f;                     // how much further along the other axis changes a push's way
-constexpr float kPushRepeatDelay = 0.35f, kSlowRepeat = 0.16f, kFastRepeat = 0.07f;   // held: more keys, the further the faster
+constexpr float kCurve = 1.25f;                    // finer near the middle than at the edge
+constexpr float kReach = 1.1f;                     // the outer keys before the stick's very edge
+constexpr float kKeepsKey = 0.2f;                  // how far past its key's edge a dot keeps it, in keys: a shaking thumb
+constexpr float kSpringBack = 6.f;                 // tilt lost a second beyond which the stick is springing back, not steered
+constexpr float kLate = 0.1f;                      // a stick let go: its key stays this long, for a trigger pressed late
+constexpr float kDotReturns = 30.f;                // how fast the dot is back in the middle: its share of the way, a second
 
 struct Half { float left = 0, right = 0; };
 constexpr std::array<Half, 2> kHalves{ { { 0.f, 8.f }, { 6.f, kBoardWidth } } };   // the middle keys are on both
@@ -66,10 +69,12 @@ bool is_letter(char letter) { return (letter >= 'a' && letter <= 'z') || (letter
 
 float middle(const BoardKey& key) { return key.left + key.width / 2; }
 
-int home_key(int side) {
+Dot home(int side) {
     const auto& half = kHalves[std::size_t(side)];
-    return key_at(kBoardRows / 2, (half.left + half.right) / 2);
+    return { (half.left + half.right) / 2, float(kBoardRows) / 2 };
 }
+
+int key_under(const Dot& dot) { return key_at(int(dot.y), dot.x); }
 
 }  // namespace
 
@@ -109,8 +114,8 @@ void Keyboard::open(int pad, Takes takes, bool capital) {
     column_ = middle(board_keys()[std::size_t(key_)]);
     for (int side = 0; side < 2; ++side) {
         auto& stick = stick_[std::size_t(side)];
-        stick.key = home_key(side);
-        stick.column = middle(board_keys()[std::size_t(stick.key)]);
+        stick.dot = home(side);
+        stick.key = key_under(stick.dot);
     }
 }
 
@@ -164,39 +169,30 @@ void Keyboard::move(int step_x, int step_y) {
     column_ = middle(keys[std::size_t(key_)]);
 }
 
-bool Keyboard::push(int side, float x, float y, float seconds, float deadzone) {
+bool Keyboard::point(int side, float x, float y, float seconds, float deadzone) {
     auto& stick = stick_[std::size_t(side)];
-    const float tilt = std::min(std::hypot(x, y), 1.f), start = std::clamp(deadzone + 0.1f, kPush, 0.95f);
-    if (tilt <= std::max(deadzone, std::min(kLetGo, start - 0.05f))) {
-        stick.armed = true;                        // one held out as the keyboard opened moves nothing
-        stick.step_x = stick.step_y = 0;
+    const float tilt = std::min(std::hypot(x, y), 1.f), was = std::exchange(stick.tilt, tilt), start = std::clamp(deadzone, 0.f, 0.9f);
+    const Dot middle_of = home(side);
+    if (tilt <= start) {
+        stick.armed = true;                        // one held out as the keyboard opened points from here on
+        const float share = std::min(kDotReturns * seconds, 1.f);
+        stick.dot = { std::lerp(stick.dot.x, middle_of.x, share), std::lerp(stick.dot.y, middle_of.y, share) };
+        stick.rested += seconds;
+        if (stick.rested >= kLate) { stick.dot = middle_of; stick.key = key_under(middle_of); }
         return false;
     }
     if (!stick.armed) return false;
-    const bool pushed = stick.step_x != 0 || stick.step_y != 0;
-    if (!pushed && tilt < start) return false;
-    // One way at a time, along the axis it leans to most.
-    const float across = std::abs(x), along = std::abs(y);
-    const bool sideways = !pushed ? across >= along : stick.step_x != 0 ? across * kTurns >= along : across > along * kTurns;
-    const int step_x = !sideways ? 0 : x < 0 ? -1 : 1, step_y = sideways ? 0 : y < 0 ? -1 : 1;
-    if (step_x != stick.step_x || step_y != stick.step_y) {
-        stick.step_x = step_x;
-        stick.step_y = step_y;
-        stick.wait = kPushRepeatDelay;
-    } else {
-        stick.wait -= seconds;
-        if (stick.wait > 0.f) return false;
-        stick.wait += std::lerp(kSlowRepeat, kFastRepeat, std::clamp((tilt - start) / (1.f - start), 0.f, 1.f));
-    }
-    const auto keys = board_keys();
+    stick.rested = 0.f;
+    // From nothing at the dead zone's edge, and the stick's circle out to a square, so the corners' keys are in reach.
+    const float outward = std::pow((tilt - start) / (1.f - start), kCurve) * kReach / std::max(std::abs(x), std::abs(y));
     const auto& half = kHalves[std::size_t(side)];
-    const auto& key = keys[std::size_t(stick.key)];
-    if (step_y != 0) stick.key = key_at(key.row + step_y, stick.column);
-    else if (const int next = stick.key + step_x; next >= 0 && next < int(keys.size()) && keys[std::size_t(next)].row == key.row
-             && keys[std::size_t(next)].left < half.right && keys[std::size_t(next)].left + keys[std::size_t(next)].width > half.left) {
-        stick.key = next;
-        stick.column = std::clamp(middle(keys[std::size_t(next)]), half.left, half.right);
-    }
+    stick.dot = { middle_of.x + std::clamp(x * outward, -1.f, 1.f) * (half.right - half.left) / 2,
+                  middle_of.y + std::clamp(y * outward, -1.f, 1.f) * float(kBoardRows) / 2 };
+    if (was - tilt > kSpringBack * seconds) return true;
+    const auto& held = board_keys()[std::size_t(stick.key)];
+    const bool keeps = stick.dot.x > held.left - kKeepsKey && stick.dot.x < held.left + held.width + kKeepsKey
+                    && stick.dot.y > float(held.row) - kKeepsKey && stick.dot.y < float(held.row + 1) + kKeepsKey;
+    if (!keeps) stick.key = key_under(stick.dot);
     return true;
 }
 
@@ -224,7 +220,7 @@ Typed Keyboard::step(const Sample& sample, float seconds, const Config& config) 
 
     const std::array<std::pair<float, float>, 2> tilts{ { { sample.lx, sample.ly }, { sample.rx, sample.ry } } };
     for (int side = 0; side < 2; ++side)
-        if (push(side, tilts[std::size_t(side)].first, tilts[std::size_t(side)].second, seconds, config.deadzone)) {
+        if (point(side, tilts[std::size_t(side)].first, tilts[std::size_t(side)].second, seconds, config.deadzone)) {
             sticks_ = true;
             last_side_ = side;
         }

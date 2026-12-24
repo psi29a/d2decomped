@@ -9,11 +9,12 @@
 #include "input/pad_keyboard.hpp"
 
 #include <cassert>
+#include <cmath>
 #include <cstddef>
 #include <cstdio>
-#include <cstdlib>
 #include <exception>
 #include <string>
+#include <utility>
 #include <vector>
 
 using namespace d2d::client::pad;
@@ -127,29 +128,34 @@ void shift_and_caps() {
 void sticks_and_triggers_type() {
     Player player;
     const auto left_key = [&] { return player.at(player.keyboard.stick_key(0)); };
-    const auto right_key = [&] { return player.at(player.keyboard.stick_key(1)); };
-    const char home = left_key(), right = right_key();
-    // A slight tilt, or one that wavers short of a push, moves nothing.
-    for (const float tilt : { .2f, .45f, .3f, .48f }) { player.sample.lx = tilt; player.frame(20); assert(left_key() == home); }
-    assert(!player.keyboard.sticks());
-    // One push, one key; still out past the wait, more of them; let go, it stays there.
-    player.sample.lx = -.8f;
-    player.frame(5);
-    assert(player.keyboard.sticks() && home == 'd' && left_key() == 's');
-    player.sample.lx = -.55f; player.sample.ly = .5f;      // a wavering hand: still the same push
-    player.frame(5);
-    assert(left_key() == 's');
-    player.sample.lx = player.sample.ly = 0.f;
+    const char home = left_key(), right = player.at(player.keyboard.stick_key(1));
+    const float middle_x = player.keyboard.dot(0).x, middle_y = player.keyboard.dot(0).y;
+    // A resting stick's drift points at nothing; just past it the dot has hardly moved.
+    player.sample.lx = player.config.deadzone - .01f;
+    player.frame(20);
+    assert(home == 'd' && !player.keyboard.sticks());
+    player.sample.lx = player.config.deadzone + .05f;
+    player.frame();
+    assert(player.keyboard.sticks() && left_key() == home && player.keyboard.dot(0).x - middle_x < .3f);
+    // The dot is where the stick is in the same frame, held or not: it doesn't travel.
+    player.sample.lx = -.5f;
+    player.frame();
+    const float there = player.keyboard.dot(0).x;
+    assert(left_key() == 'a');
     player.frame(60);
-    assert(left_key() == 's' && right_key() == right);
-    player.sample.ly = -1.f;
-    player.frame();
-    player.sample.ly = 0.f;
-    player.frame();
-    assert(left_key() == 'w');
+    assert(player.keyboard.dot(0).x == there && left_key() == 'a');
     player.tap(Button::LeftTrigger);
     player.tap(Button::RightTrigger);
-    assert(player.text == std::string("w") + right && player.enters == 0 && !player.keyboard.shift());
+    assert(player.text == std::string("a") + right && player.enters == 0 && !player.keyboard.shift());
+    // Let go: a trigger that comes a moment late still types it, then the dot's in the middle again.
+    player.sample.lx = -.3f;
+    player.frame();
+    player.sample.lx = 0.f;
+    player.frame(3);
+    player.tap(Button::LeftTrigger);
+    assert(player.text.back() == 'a');
+    player.frame(6);
+    assert(left_key() == home && player.keyboard.dot(0).x == middle_x && player.keyboard.dot(0).y == middle_y);
     player.tap(Button::Start);
     assert(player.enters == 1);
     // The d-pad takes over from the last key a stick had, and the triggers are Shift and Enter again.
@@ -159,39 +165,37 @@ void sticks_and_triggers_type() {
     assert(player.enters == 2);
 }
 
-// The two sticks' pushes reach every key between them.
+// Both sticks' circles have every key between them.
 void every_key_is_in_reach() {
     std::vector<bool> reached(board_keys().size(), false);
     for (int side = 0; side < 2; ++side)
-        for (int down = -3; down <= 3; ++down)
-            for (int across = -8; across <= 8; ++across) {
+        for (int turn = 0; turn < 90; ++turn)
+            for (int out = 0; out <= 20; ++out) {
                 Player player;
-                const auto push = [&](float x, float y, int times) {
-                    for (int index = 0; index < times; ++index) {
-                        (side == 0 ? player.sample.lx : player.sample.rx) = x;
-                        (side == 0 ? player.sample.ly : player.sample.ry) = y;
-                        player.frame();
-                        player.sample = {};
-                        player.frame();
-                    }
-                };
-                push(0.f, down < 0 ? -1.f : 1.f, std::abs(down));
-                push(across < 0 ? -1.f : 1.f, 0.f, std::abs(across));
+                const float angle = float(turn) * 0.0698132f, tilt = float(out) / 20.f;
+                (side == 0 ? player.sample.lx : player.sample.rx) = std::cos(angle) * tilt;
+                (side == 0 ? player.sample.ly : player.sample.ry) = std::sin(angle) * tilt;
+                player.frame();
                 reached[std::size_t(player.keyboard.stick_key(side))] = true;
             }
     for (const bool found : reached) assert(found);
 }
 
-// Held out, it goes along by itself, faster further out, and stops when it's let go.
-void a_held_stick_goes_on() {
-    const auto keys_in = [](float tilt) {
-        Player player;
-        const int from = player.keyboard.stick_key(1);
-        player.sample.rx = tilt;
-        player.frame(30);                                  // 0.5 s: the push, then 0.15 s of more
-        return player.keyboard.stick_key(1) - from;
-    };
-    assert(keys_in(.55f) == 2 && keys_in(1.f) > 2);
+// A thumb that shakes on the edge between two keys keeps the one it had.
+void a_shaking_thumb_keeps_its_key() {
+    Player player;
+    int key = player.keyboard.stick_key(0);
+    for (float tilt = player.config.deadzone; tilt < 1.f; tilt += .01f) {      // out until the key changes
+        player.sample.lx = tilt;
+        player.frame();
+        if (std::exchange(key, player.keyboard.stick_key(0)) != key) break;
+    }
+    const float edge = player.sample.lx;
+    for (int shake = 0; shake < 40; ++shake) {
+        player.sample.lx = edge + (shake % 2 == 0 ? .015f : -.015f);
+        player.frame();
+        assert(player.keyboard.stick_key(0) == key);
+    }
 }
 
 void a_held_button_repeats() {
@@ -251,7 +255,7 @@ int main() try {
     shift_and_caps();
     sticks_and_triggers_type();
     every_key_is_in_reach();
-    a_held_stick_goes_on();
+    a_shaking_thumb_keeps_its_key();
     a_held_button_repeats();
     what_was_held_types_nothing();
     the_game_sees_nothing_till_let_go();
