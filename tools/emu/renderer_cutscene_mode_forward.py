@@ -104,7 +104,7 @@ class Rig:
         mu = machine.mu
         esp = mu.reg_read(UC_X86_REG_ESP)
         self.events += (("tail", esp - ENTRY_ESP, machine.r32(esp),
-                         mu.reg_read(SLOT),
+                         machine.r32(SLOT),
                          mu.reg_read(UC_X86_REG_EAX), mu.reg_read(UC_X86_REG_EBX),
                          mu.reg_read(UC_X86_REG_ECX), mu.reg_read(UC_X86_REG_EDX),
                          mu.reg_read(UC_X86_REG_ESI), mu.reg_read(UC_X86_REG_EDI),
@@ -126,7 +126,7 @@ class Rig:
                            "edi": edi_in, "ebp": ebp_in}, limit=CALL_LIMIT)
         return {
             "events": self.events,
-            "slot": mu.reg_read(SLOT),
+            "slot": machine.r32(SLOT),
             "stack": bytes(machine.read(ENTRY_ESP, 4)),
             "scratch": bytes(machine.read(self.scratch, SCRATCH)),
             "eax": mu.reg_read(UC_X86_REG_EAX),
