@@ -146,6 +146,8 @@ std::vector<std::uint8_t> encode_view(const GameData& game_data, const View& vie
             for (const auto value : missile.motion.velocity) chunk.i32(value);
             const auto& toss = missile.motion.toss;
             chunk.i32(toss.height).i32(toss.frames).i32(toss.pull).u8(toss.ends).i32(toss.bounces).i32(toss.keep).u8(missile.motion.ahead > 0);
+            chunk.i32(missile.motion.pull).u8(missile.motion.until_over).i32(missile.motion.from);
+            for (const auto value : missile.motion.limit) chunk.i32(value);
             chunk.i32(missile.light);
         }
         wire::section(out, enc.section[2], std::move(chunk.bytes));
@@ -444,6 +446,8 @@ bool apply_view(const GameData& game_data, std::span<const std::uint8_t> bytes, 
             auto& toss = motion.toss;
             toss.height = i32(); toss.frames = i32(); toss.pull = i32(); toss.ends = byte() != 0; toss.bounces = i32(); toss.keep = i32();
             motion.ahead = byte() != 0 ? 1 : 0;
+            motion.pull = i32(); motion.until_over = byte() != 0; motion.from = i32();
+            for (auto& value : motion.limit) value = i32();
             const int light = i32();
             if (const auto found = game_data.missiles.find(name); found != game_data.missiles.end())
                 view.missiles.push_back({ &found->second, x, y, dir, born, sound, anim_rate, motion_z, dies, std::nullopt, motion, light, born });
