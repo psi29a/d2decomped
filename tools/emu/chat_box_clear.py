@@ -136,7 +136,9 @@ def main():
         try:
             verify(machine, case, saved=saved)
         except CaseFailure as err:
-            raise SystemExit(f"case failed (seed {args.seed + made}): {err}") from None
+            raise SystemExit(
+                f"case failed (seed {args.seed}, case {made}, --count {made + 1}): {err}"
+            ) from None
         made += 1
     print(f"ok: {made} cases for FUN_0047bdc0 chat_box_clear")
 
