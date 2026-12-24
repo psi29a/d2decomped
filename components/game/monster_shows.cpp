@@ -9,6 +9,7 @@
 #include <missiles.hpp>
 #include <monsters.hpp>
 #include <shake.hpp>
+#include <skills.hpp>
 
 #include <algorithm>
 #include <array>
