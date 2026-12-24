@@ -13,6 +13,7 @@
 #include <light.hpp>
 #include <motion.hpp>
 #include <palette.hpp>
+#include <unit_copies.hpp>
 #include <weather.hpp>
 
 #include <algorithm>
@@ -82,6 +83,7 @@ struct Unit {
     d2d::rules::MotionRecord missile_motion;   // ... and its motion record as launched (View::Shot::motion)
     d2d::rules::Toss jump;               // a leaper's arc (UnitState::jump), and the frames it has been in it
     int jump_step = 0;
+    std::vector<d2d::rules::UnitCopy> copies;   // drawn with it under Charge or Whirlwind (rush_copies)
     std::uint32_t missile_dies = 0;      // ... and when its Range runs out (View::Shot::dies), 0 unknown
     std::uint32_t missile_born_key = 0;  // ... and its birth as the host stamped it (View::Shot::host_born): its fire's seed key
     std::optional<d2d::rules::Rng> missile_seed;   // ... and its client unit's seed as made (View::Shot::client_seed)
@@ -200,6 +202,9 @@ template <class Fn> void composite_frames(const Scene::PlayerAnim& anim, int dir
         visit(spr.frame(layer_dir, frame), cof_layer(anim, type));
     }
 }
+
+// A unit's copies `now_ms`: a charge holds one more each frame it runs, two at most.
+std::vector<d2d::rules::UnitCopy> rush_copies(const game::UnitState& unit);
 
 // `trans`: every layer's draw mode instead of its own (-1: its own).
 void draw_composite(std::vector<std::uint8_t>& framebuffer, const Scene::PlayerAnim& anim,

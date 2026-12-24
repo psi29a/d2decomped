@@ -2221,11 +2221,19 @@ forwarded and a literal third argument: `0x43` ('C') gates on
 The literal third argument is the only other difference between the pair:
 `FUN_004d8520` passes 1, `FUN_004d85c0` passes 0.
 
-Not traced: `FUN_004c9060`/`FUN_004c9990`'s own bodies — both are SKILLS
-module, already cited but not traced (`collision.md:974`,
-`video-drivers.md:178`) — and the Skills.txt row's own `+0x2e` field
-identity beyond "a type byte with values 'C'/'L' seen here". d2d: not
-ported as a function; nothing here has a d2d counterpart to disagree with.
+`+0x2e` is srvdofunc: 67 Charge, 76 Whirlwind. What the two draw, one
+`FUN_00471ec0` a copy, no overlays:
+
+- **`FUN_004c9060`** (Whirlwind): the unit again where it stands, turned 0x15
+  of 64 on (under it) and 0x2a (over it).
+- **`FUN_004c9990`** (Charge): as many copies as the skill node's `+0x20`
+  holds (0, then one more each client frame it runs, two at most:
+  `FUN_004c9db0`), 15 pixels apart back down the path's way (`FUN_00648300`),
+  each drawn a frame older than the last. Under the unit when it goes down the
+  screen, over it when up.
+
+d2d: `rules::charge_copies` / `whirl_copies` (rules/ui/unit_copies.hpp),
+checked by `tools/emu/unit_copies.py`; `UnitState::rush` says who.
 
 Re-check: `python3 tools/ghidra/fn.py 004d8520 004d85b0 004d85c0 004d8650
 004d84c0`; disassemble `004d8520`..`004d85a2`, `004d85c0`..`004d8642` and

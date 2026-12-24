@@ -25,6 +25,7 @@
 #include <room_tiles.hpp>
 #include <rules.hpp>
 #include <stars.hpp>
+#include <unit_copies.hpp>
 #include <weather.hpp>
 
 #include <algorithm>
@@ -77,6 +78,15 @@ bool past_cof(const Unit& unit, std::uint32_t elapsed) {
 }
 
 }  // namespace
+
+std::vector<d2d::rules::UnitCopy> rush_copies(const game::UnitState& unit) {
+    switch (unit.rush.kind) {
+        case game::Rush::charge: return d2d::rules::charge_copies(unit.rush.way_x, unit.rush.way_y, unit.rush.held);
+        case game::Rush::whirl: return d2d::rules::whirl_copies(unit.rush.facing);
+        case game::Rush::none: break;
+    }
+    return {};
+}
 
 const d2d::dc6::Frame* flippy_frame(const d2d::dc6::Sprite& sprite, std::uint32_t elapsed) {
     if (sprite.directions() == 0 || sprite.frames_per_direction() == 0) return nullptr;
@@ -661,8 +671,19 @@ void render_world(std::vector<std::uint8_t>& framebuffer,
                 elapsed = object_elapsed(unit, elapsed);
                 elapsed = get_hit_elapsed(unit, elapsed);
                 const bool blank = past_cof(unit, elapsed);
+                const auto draw_copies = [&](bool before) {
+                    const auto frame_ms = unit.anim->ms_per_frame();
+                    for (const auto& copy : unit.copies) {
+                        if (copy.before != before) continue;
+                        const auto older = (elapsed + 8 * frame_ms - std::uint32_t(copy.frames_back) * frame_ms) % std::max(frame_ms * 8, 1u);
+                        draw_composite(framebuffer, *unit.anim, upal, copy.facing >= 0 ? int(game::missile_direction(copy.facing, 16)) : unit.dir, copy.frames_back ? older : elapsed,
+                                       anchor_x + copy.x, anchor_y + copy.y);
+                    }
+                };
+                if (!blank) draw_copies(true);
                 if (!blank && unit.spirit) draw_composite(framebuffer, *unit.anim, tinted(upal, 205, 230, 255), unit.dir, elapsed, anchor_x, anchor_y, 4);   // half, pale
                 else if (!blank) draw_composite(framebuffer, *unit.anim, upal, unit.dir, elapsed, anchor_x, anchor_y);
+                if (!blank) draw_copies(false);
                 if (!blank && hits && unit.name && !unit.name->empty()) bounds = composite_bounds(*unit.anim, unit.dir, elapsed, anchor_x, anchor_y);
             }
             draw_overs(false);

@@ -337,6 +337,7 @@ void view_units(const Scene& scene, const View& view, float camera_x, float came
         out.push_back({ other.unit.x, other.unit.y, disguised ? disguised : &scene.composite(other.cls, mode, other.gfx), other.unit.dir, &other.name, other.unit.mode_ms, -4000 - int(i) });
         out.back().id = other.id;
         out.back().overlay_class = 1;                 // FUN_006223a0: a player's Height2
+        out.back().copies = rush_copies(other.unit);
         out.back().jump = other.unit.jump; out.back().jump_step = other.unit.jump_step;
         // A walk, run or town walk plays at their walk's rate, as our own (FUN_00623f50).
         if (other.mode < 0 && !other.ghost && (mode == kModeWL || mode == kModeRN || mode == kModeTW))
@@ -377,6 +378,7 @@ void view_units(const Scene& scene, const View& view, float camera_x, float came
                         row ? now_ms - mpf * std::uint32_t(monster.seq_frame) - mpf / 2 : down && monster.mode != "S1" ? 0u : monster.unit.mode_ms, -10 - int(i) });
         out.back().id = std::uint32_t(monster.id);
         out.back().reverse = down;
+        out.back().copies = rush_copies(monster.unit);
         out.back().jump = monster.unit.jump; out.back().jump_step = monster.unit.jump_step;
         if (!row && !down && monster.mode != "GH") {
             if (monster.scheduled_anim_position)

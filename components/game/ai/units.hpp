@@ -70,12 +70,23 @@ struct Fine {
 
 // Where each world NPC is right now (index-aligned with Level::npcs):
 // patrolling NPCs walk their DS1 path, pausing at each point.
+// A unit under Charge or Whirlwind (mode SQ: FUN_004d84c0), whose client draws copies of it (FUN_004d8520 under it,
+// FUN_004d85c0 over it, by their thunks 0x4d85b0 and 0x4d8650): `way`, Charge's path
+// direction in 32nds.
+struct Rush {
+    enum Kind : std::uint8_t { none, charge, whirl } kind = none;
+    std::int8_t way_x = 0, way_y = 0;
+    std::uint8_t held = 0;       // Charge's copies out, up to two
+    std::uint8_t facing = 0;     // Whirlwind's, of 64
+};
+
 struct UnitState {
     Fine x, y;                        // cells, held in 16.16 subtiles (Fine)
     UnitShape shape;                  // its collision (gamedata.hpp); a player's by default
     int dir = 0;                      // its facing drawn, 16 directions in DCC order
     d2d::rules::Facing facing;        // a walk's facing in 64 (path +0x64 / +0x65 / +0x66)
     bool turns_on = false;            // a monster's: a turn still going when its walk ends goes on a step a frame (turn_frame)
+    Rush rush;
     bool walking = false;
     bool greets = false;              // a town NPC's think greeted the player just now (unit sound 0x12; World plays it)
     std::size_t next = 0;             // path point being walked to
