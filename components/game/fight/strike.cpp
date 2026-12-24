@@ -1282,6 +1282,7 @@ auto Fight::land(std::size_t monster_index, const d2d::rules::Blow& blow, bool b
         if (blow.blocked && !blow.hit) { raise_attack_event(); block_anim(*game_data, target, now_ms); return false; }
         if (!blow.hit) { raise_attack_event(); return false; }
         target.hit_class = blow.hit_class;
+        if (blow.monster_crit && !d2d::rules::crit_mark(target.hit_class)) d2d::rules::add_one_shot(target.one_shots, d2d::rules::kDoubleDamage, now_ms);
         if (by_player && striker != merc_foe_id()) {   // the merc's own blows (its skill missiles too) leech for it alone (below)
             auto& life = actor->character.stats.values[kLife];
             auto& mana = actor->character.stats.values[kMana];
@@ -1403,6 +1404,7 @@ auto Fight::take_blows(Monster& struck, const Foe& foe, std::uint32_t now_ms) ->
         // above is a total over its length, so the two paths intentionally
         // have different conversions to life per millisecond.
         apply_monster_foe_poison(struck, foe.poison, foe.poison_ticks, now_ms);
+        if (foe.flashed >= 0) d2d::rules::add_one_shot(struck.one_shots, foe.flashed, now_ms);
         for (const auto& blow : foe.blows) {
             const int taken = soak(struck, blow.physical << 8, blow.damage << 8);
             if (hurt(*game_data, struck, taken >> 8, now_ms, taken & 255, blow.hit_class, blow.marked)) return true;
@@ -1959,6 +1961,7 @@ auto Fight::pet_hits_player(Pet& pet, Hero& struck, const d2d::rules::Blow& blow
         auto& record = struck.pet_hits.emplace_back();
         record.fighter = struck.player_combat;
         record.take(taken, pet.monster.id);
+        if (blow.hit) record.struck_by(blow.hit_class, blow.monster_crit);
         if (blow.hit && blow.knockback) record.knocked_from = std::pair{ float(pet.monster.unit.x), float(pet.monster.unit.y) };   // FUN_0057cee0's flag 8
         if (!blow.hit || !melee) return blow.hit;
         if (const int slow = d2d::rules::item_slow(pet.slow, 0, false, false, false, false); slow > 0) {

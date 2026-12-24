@@ -619,7 +619,10 @@ struct Foe {
     // hit: 0x56ba73, 0x5ad8c6).
     using Blow = d2d::rules::StruckBlow;
     std::vector<Blow> blows;
-    void struck_by(int blow_class) { hit_class = blow_class; if (!blows.empty()) blows.back().hit_class = blow_class; }
+    void struck_by(int blow_class, bool monster_crit = false) {
+        if (monster_crit && !d2d::rules::crit_mark(blow_class)) flashed = d2d::rules::kDoubleDamage;
+        hit_class = blow_class; if (!blows.empty()) blows.back().hit_class = blow_class;
+    }
     bool running = false;                     // the player in RN: always hit by a swing, block a third
     bool neutral = true;                      // in mode 1 (NU): not walking, swinging, casting or struck (BaalTaunt's still)
     [[nodiscard]] d2d::rules::Motion motion() const { return running ? d2d::rules::Motion::running : moving ? d2d::rules::Motion::walking : d2d::rules::Motion::standing; }

@@ -446,6 +446,7 @@ std::pair<int, int> player_to_hit(const Fighter& fighter, const Target& target, 
 // poison (total and ticks), chill ticks, and whether it bled, knocked back.
 struct Blow {
     bool hit = false, blocked = false, crushing = false, deadly = false, bleed = false, knockback = false;
+    bool monster_crit = false;           // a pet's or a hireling's critical hit doubled it (crit_mark)
     int bleed_fine = 0;                  // Open Wounds' life regeneration if `bleed`, 256ths a frame, for kOpenWoundsFrames (open_wounds_fine)
     int slow = 0;                        // the striker's item_slow when it landed (gear's event 19, FUN_005c0310): Fight::land slows the target
     int item_freeze = 0, item_howl = 0;  // the striker's item_freeze / item_howl when it landed (Fighter's): Fight::land rolls them
@@ -700,6 +701,7 @@ struct Taken { bool hit = false, blocked = false, dodged = false; int damage = 0
              // The struck unit's event 1 / 2 runs on it (FUN_0057c6c0 0x57c7a5..0x57c7f3): a melee record that landed; a
              // missile's only with hit flag 0x20 (MissileInfo::weapon_share); an area blast's: not traced, none.
              bool struck_event = true;
+             bool monster_crit = false;   // the monster's critical hit doubled it (crit_mark)
              std::optional<int> sum; };   // element_fine: each field after the reduction in 256ths, under 0 kept; sum: the record total before the clamp; `damage` / `frac` are it clamped   // by element type: the rolls before the resistance and what they dealt after it (whole points)
 enum class Motion : std::uint8_t { standing, walking, running };
 // The defender's rolls on a monster's blow (FUN_0057dfb0 / FUN_0057dd60, on `defence`, its seed):
@@ -713,6 +715,14 @@ Defended defender_rolls(const Fighter& defender, Motion motion, bool missile, bo
 // A monster's critical hit (FUN_005a5560), last in its record on its own seed: MonStats Crit % doubles every damage
 // field. No draw without a Crit.
 bool monster_crit(int chance, Rng& attacker_seed);
+// Its mark on the record's hit class (FUN_00554650): 0x10, the crack over the impact sound, when no other layer (bits 4..7)
+// is there; else false, and the struck unit wears the overlay kDoubleDamage.
+inline constexpr int kDoubleDamage = 0x36;   // Overlay.txt row doubledamage1
+constexpr bool crit_mark(int& hit_class) {
+    if ((hit_class & 0xf0) != 0) return false;
+    hit_class |= 0x10;
+    return true;
+}
 Taken monster_blow(const Fighter& defender, int dlvl, Motion motion, const MonStats& attacker, bool second_attack, Rng& rng,
                    bool missile = false, bool sure = false, bool exact = false, Rng* defender_rng = nullptr, Rng* damage_rng = nullptr);
 // Physical + optional single-element death blast (FUN_005a2620 Fire Enchanted,

@@ -1503,6 +1503,7 @@ Blow player_blow(const Fighter& attacker, const Target& struck, int clvl, Rng& r
     Target twice = struck;
     twice.pair_pct *= 2;
     auto doubled = player_record(attacker, twice, clvl, rng, swing, damage_rng, defender_rng);
+    doubled.monster_crit = true;
     rng = rng_after;
     if (defender_rng) *defender_rng = defender_after;
     if (damage_rng) *damage_rng = damage_after;
@@ -1685,6 +1686,7 @@ Taken monster_blow(const Fighter& defender, int dlvl, Motion motion, const MonSt
     if (defender_rng) *defender_rng = defender_before;
     if (damage_rng) *damage_rng = damage_before;
     auto doubled = monster_record(defender, dlvl, motion, attacker, second_attack, rng, missile, sure, exact, defender_rng, damage_rng, 2);
+    doubled.monster_crit = true;
     rng = rng_after;
     if (defender_rng) *defender_rng = defender_after;
     if (damage_rng) *damage_rng = damage_after;

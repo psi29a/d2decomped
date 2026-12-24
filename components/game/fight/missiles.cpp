@@ -1863,6 +1863,7 @@ auto Fight::missile_hit_blow(Missile& missile, const d2d::rules::Target& target,
         auto twice = target;
         twice.pair_pct *= 2;
         blow = built(damage, twice);
+        blow.monster_crit = true;
         owner = owner_after; own_seed = own_after; struck_seed = struck_after;
         return blow;
     }

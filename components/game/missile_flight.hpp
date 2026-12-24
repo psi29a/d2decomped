@@ -210,7 +210,7 @@ void missiles_update(const Level& level, std::vector<Missile>& ms_, std::span<Fo
             foe.take(taken, missile.owner);
             if (!taken.hit) continue;
             foe.shot_by.push_back(missile.owner);
-            foe.struck_by(missile.info->hit_class);
+            foe.struck_by(missile.info->hit_class, scale == 2);
         }
     };
     // Hit 25 (FUN_005ab820 -> FUN_005ab700: pantherpotgreen), on the unit it struck or where its flight
@@ -732,7 +732,7 @@ void missiles_update(const Level& level, std::vector<Missile>& ms_, std::span<Fo
                     foe.blows.back().inferno_born = missile.born;
                 }
                 if (taken.hit && missile.owner >= 0) foe.shot_by.push_back(missile.owner);
-                if (taken.hit && missile.info) foe.struck_by(info.hit_class);
+                if (taken.hit && missile.info) foe.struck_by(info.hit_class, taken.monster_crit);
             }
             if (hit_func == 19 && missile.skill >= 0) foe.marked = { missile.skill, missile.level };   // FUN_005ab110
             if (info.return_fire && missile.owner >= 0) foe.fired_by.push_back(missile.owner);
