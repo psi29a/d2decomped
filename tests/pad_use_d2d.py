@@ -198,13 +198,13 @@ if keyboard_ux:
     assert state()["screen"] == "charselect"
     cmd("key Return"); frames(30)
     assert bindings() == expected, "save/reload lost keyboard bindings"
-    # The stock New Stats notification is conditional, not a permanent HUD icon.
+    # The stock New Stats button on the control panel takes a click only while there are points (UI 6).
     cmd("debug statpts 0"); frames(3)
     cmd("click 222 578"); frames(3)
     assert state()["character_panel"] == "0", "invented permanent Character shortcut remains"
     cmd("debug statpts 5"); frames(3)
     screenshot("retail-new-stats.png")
-    cmd("click 55 480"); frames(4)
+    cmd("click 222 578"); frames(4)
     assert state()["character_panel"] == "1", "retail New Stats button did not open Character"
     cmd("key a"); frames(3)
     for tab, close_x in ((1, 415), (2, 415), (3, 571)):

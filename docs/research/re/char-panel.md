@@ -390,7 +390,9 @@ cursor_button_click. Release still over it (`FUN_004a6840` /
 and UI 4 on (the tree); any release lets go. With `FUN_004f5160` = 2 the
 buttons sit on the control panel instead (`FUN_004a6a70` /
 `FUN_004a6da0`, hit `FUN_004a65e0` / `FUN_004a6690`: W/2−194 / W/2+163,
-bottom H−8, frame 2, a hover tooltip at H−50); d2d draws the other layout.
+bottom H−8, frame 2 with no points, a hover tooltip at H−50); the clicks'
+tables (`0x6d5fe8`, `0x6d600c`) are registered with UI 6 / 7 (`0x4557f1`,
+`0x45581b`), so only while there are points. d2d: `level_buttons`' `on_panel`.
 
 ## The HUD: globes, experience, run / walk, stamina
 

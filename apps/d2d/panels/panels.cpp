@@ -52,6 +52,7 @@
 #include <span>
 #include <string>
 #include <string_view>
+#include <tuple>
 #include <utility>
 #include <vector>
 
@@ -603,9 +604,11 @@ void draw_hud_hovers(std::vector<std::uint8_t>& framebuffer, const Scene& scene,
 // state (FUN_0045ae90): 1 right open, 2 left, 3 both.
 // Their UI 0x16 (party) with UI 1 / 4 cases are both sides open, which
 // left_open && right_open already hides (the party is a left panel).
-LevelButtons level_buttons(const d2d::d2s::Stats& stats, bool left_open, bool right_open, bool char_open, bool tree_open, bool store_open) {
+LevelButtons level_buttons(const d2d::d2s::Stats& stats, bool left_open, bool right_open, bool char_open, bool tree_open, bool store_open, bool panel_shown) {
     const int width = ui_width();
     LevelButtons out;
+    if (large_screen() && panel_shown)
+        return { .stats_x = width / 2 - 0xc2, .skills_x = width / 2 + 0xa3, .on_panel = true, .stats_lit = stats.get(d2d::d2s::kStatPts) != 0, .skills_lit = stats.get(d2d::d2s::kSkillPts) > 0 };
     if ((left_open && right_open) || store_open) return out;
     if (stats.get(d2d::d2s::kStatPts) != 0 && !char_open) out.stats_x = left_open ? width / 2 + 0x28 : 0x28;
     if (stats.get(d2d::d2s::kSkillPts) > 0 && !tree_open) out.skills_x = (right_open ? width - width / 2 : width) - 0x49;
@@ -620,6 +623,14 @@ void draw_level_buttons(std::vector<std::uint8_t>& framebuffer, const Scene& sce
         const auto& frame_ref = spr.frame(0, std::uint32_t(frame));
         blit_sprite(framebuffer, frame_ref, pal, x, bottom - int(frame_ref.height));
     };
+    if (buttons.on_panel) {                                      // frame 2 the empty socket's; its name on the hover box while the mouse is on it
+        for (const auto& [x, lit, down, over, label_id] : { std::tuple{ buttons.stats_x, buttons.stats_lit, buttons.stats_down, over_stats_button(buttons, mouse_x, mouse_y), 0xf92 },
+                                                            std::tuple{ buttons.skills_x, buttons.skills_lit, buttons.skills_down, over_skills_button(buttons, mouse_x, mouse_y), 0xf93 } }) {
+            at_bottom(scene.level_button, !lit ? 2 : down && over ? 1 : 0, x, height - 8);
+            if (over) draw_hover_text(framebuffer, scene, { { string_id(scene, std::uint16_t(label_id)), kTextWhite } }, x + 0xf, x + 0xf, height - 0x32, height - 0x32);
+        }
+        return;
+    }
     // The label in font16 (scene.font): FUN_004a6b30 sets no font, and in
     // game.exe's draw order (FUN_00456ee0) the current one is the belt key
     // labels' (FUN_00499040, SetFont(1) at 0x499053).

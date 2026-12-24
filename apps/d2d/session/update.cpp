@@ -1187,15 +1187,15 @@ auto ClientSession::update(std::vector<std::uint8_t>& framebuffer, const Mouse& 
         // (Sounds.txt 4, FUN_004a66e0 / FUN_004a6790); let go over it and it
         // opens the character panel / tree (FUN_004a6840 / FUN_004a6920).
         const auto shown = level_buttons_now();
-        const bool on_stats = over_stats_button(shown.stats_x, mouse.x, mouse.y);
-        const bool on_skills = over_skills_button(shown.skills_x, mouse.x, mouse.y);
+        const bool on_stats = shown.stats_lit && !game_menu.open && over_stats_button(shown, mouse.x, mouse.y);
+        const bool on_skills = shown.skills_lit && !game_menu.open && over_skills_button(shown, mouse.x, mouse.y);
         if (shown.stats_x < 0) stats_down = false;          // hidden lets go (FUN_004a6b30)
         if (shown.skills_x < 0) skills_down = false;
         const bool level_click = mouse.press_this_frame && (on_stats || on_skills);
         if (level_click) { (on_stats ? stats_down : skills_down) = true; audio.play_sfx(*scene, d2d::rules::sound_ids::kCursorButtonClick, 1.f, 0); }
         if (mouse.release_this_frame) {
-            if (stats_down && on_stats) { char_open = true; stash_open = cube_open = quest_log.open = false; }
-            if (skills_down && on_skills) { tree_open = true; inv_open = false; }
+            if (stats_down && on_stats) { char_open = !(shown.on_panel && char_open); stash_open = cube_open = quest_log.open = false; }   // 0x4a68d6: at 800x600 a toggle
+            if (skills_down && on_skills) { tree_open = !(shown.on_panel && tree_open); inv_open = false; }
             stats_down = skills_down = false;
         }
         // The Help button takes its press without a click and opens Help on the release over it (FUN_004952b0, FUN_00495320).

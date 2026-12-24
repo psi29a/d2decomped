@@ -258,15 +258,21 @@ inline bool over_run_button(int mouse_x, int mouse_y) { return mouse_x >= ui_wid
 // bottom at H-105, level frame 0 (1 held and under the cursor) at x+3,
 // bottom H-109; the label (3986 / 3987) centred on the socket, bottom
 // H-142.
+// At 800x600 they are two sockets of the control panel's, there for good (FUN_004a6a70, FUN_004a6da0): `on_panel`, lit and
+// taking a press only while there are points (UI 6 and 7 register the clicks, 0x4557f1, 0x45581b).
 struct LevelButtons {
     int stats_x = -1, skills_x = -1;
     bool stats_down = false, skills_down = false;
+    bool on_panel = false, stats_lit = true, skills_lit = true;
 };
-LevelButtons level_buttons(const d2d::d2s::Stats& stats, bool left_open, bool right_open, bool char_open, bool tree_open, bool store_open);
+LevelButtons level_buttons(const d2d::d2s::Stats& stats, bool left_open, bool right_open, bool char_open, bool tree_open, bool store_open, bool panel_shown);
 // The hit boxes (FUN_004a6580 / FUN_004a6630), both edges excluded:
-// x+1..x+33 by H-138..H-103 (stats), x+1..x+32 by H-137..H-103 (skills).
+// x+1..x+33 by H-138..H-103 (stats), x+1..x+32 by H-137..H-103 (skills). On the panel (FUN_004a65e0, FUN_004a6690) x+1..x+33 by H-41..H-9.
+inline bool over_panel_button(int x, int mouse_x, int mouse_y) { return mouse_x > x && mouse_x < x + 0x22 && mouse_y > ui_height() - 0x2a && mouse_y < ui_height() - 8; }
 inline bool over_stats_button(int x, int mouse_x, int mouse_y) { return x >= 0 && mouse_x > x && mouse_x < x + 0x22 && mouse_y > ui_height() - 0x8b && mouse_y < ui_height() - 0x66; }
 inline bool over_skills_button(int x, int mouse_x, int mouse_y) { return x >= 0 && mouse_x > x && mouse_x < x + 0x21 && mouse_y > ui_height() - 0x8a && mouse_y < ui_height() - 0x66; }
+inline bool over_stats_button(const LevelButtons& buttons, int mouse_x, int mouse_y) { return buttons.on_panel ? over_panel_button(buttons.stats_x, mouse_x, mouse_y) : over_stats_button(buttons.stats_x, mouse_x, mouse_y); }
+inline bool over_skills_button(const LevelButtons& buttons, int mouse_x, int mouse_y) { return buttons.on_panel ? over_panel_button(buttons.skills_x, mouse_x, mouse_y) : over_skills_button(buttons.skills_x, mouse_x, mouse_y); }
 void draw_level_buttons(std::vector<std::uint8_t>& framebuffer, const Scene& scene, const LevelButtons& buttons, int mouse_x, int mouse_y);
 
 // The stash panel: art frames 0..3 as 2x2 at the left-panel spot, items

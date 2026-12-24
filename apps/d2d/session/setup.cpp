@@ -381,7 +381,7 @@ auto ClientSession::quest_log_button_now() const -> QuestLogButton {
 
 auto ClientSession::level_buttons_now() const -> LevelButtons {
         const bool left_open = left_panel_open();
-        auto out = level_buttons(character.stats, left_open, inv_open || tree_open, char_open, tree_open, store.npc >= 0);
+        auto out = level_buttons(character.stats, left_open, inv_open || tree_open, char_open, tree_open, store.npc >= 0, !coop_hud_hidden() && !touch_hides_classic_hud());
         out.stats_down = stats_down;
         out.skills_down = skills_down;
         return out;
