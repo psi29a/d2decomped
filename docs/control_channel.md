@@ -62,7 +62,7 @@ name order. A new sub-verb goes in its area's file where its name sorts.
 | `debug skillat <id>` | `ok <tab> <x> <y>` | The class skill icon location for real input-path tests; does not learn or assign it. |
 | `debug stat <id> <v>`       | `ok`                   | Set character stat 0..15 (12 level, 14 gold, 15 stash gold, ...). |
 | `debug attack`              | `ok dmg=<min>-<max> ar=… def=… block=… dr=…%+… mdr=… res=f/l/c/p cb=… ds=… ow=… ll=… ml=… ias=… wsm=… frw=… fhr=… fbr=… thorns=…+…l cold=… fire=… light=… crit=… def_melee=… def_missile=… dodge=… avoid=… evade=…` | The player as combat sees them (components/rules Fighter). |
-| `debug die [id]`            | `ok`                   | The player (or player `id`, local co-op) dies where they stand (death penalty, then a corpse; in co-op a ghost). |
+| `debug die [id] [by]`       | `ok`                   | The player (or player `id`, local co-op) dies where they stand (death penalty, then a corpse; in co-op a ghost); player `by` the killer, else none. |
 | `debug corpses`             | `<level>\t<x>\t<y>\t<items>` per corpse, `ok` | The player's corpses. |
 | `debug rain [state]`       | `ok state= density= drops= splashes= bubbles= wind= lightning= second= flash= strike_left= flashing= [bubble=x,y,kind,frame]` | The weather; with a state (0 clear, 1 rising, 2 full, 3 falling) it starts that state next tick. `flashing=1` is the current drawn lightning flash. `bubble` describes the first live mud bubble's screen position and animation frame. |
 | `debug walls <x> <y>`      | `ok w<type>...`        | The current level's wall tiles at cell (x, y): each wall layer's orientation (h: hidden), or layer:orientation of the tiles game.exe picked. |
