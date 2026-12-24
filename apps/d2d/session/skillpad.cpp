@@ -239,6 +239,8 @@ auto ClientSession::present_skill_pad() -> void {
     if (const PadPick use = pad_action_pick(); use.kind != PadPick::kNone)
         if (const std::string buttons = interact_buttons(); !buttons.empty()) skillbar.mode_hint = buttons + " " + pick_label(use);
     if (swaps) skillbar.mode_hint += (skillbar.mode_hint.empty() ? "" : "    ") + pad::glyph(pad::Button::RightStick) + " Swap weapons";
+    if (alternate && pad_config.second_set == 0 && pad::chat_chord(pad_config.bindings))
+        skillbar.mode_hint += (skillbar.mode_hint.empty() ? "" : "    ") + pad::glyph(pad::Button::LeftStick) + " Chat";
     // With the second set in hand the belt's buttons are the mercenary's.
     if (alternate && view.merc && view.merc_sheet)
         if (const auto drink = std::ranges::find_if(character.items, [](const auto& item) { return item.location == d2d::d2s::item_location::kBelt; }); drink != character.items.end())
@@ -325,6 +327,7 @@ auto ClientSession::drive_skill_ui(const pad::Actions& actions, int mouse_x, int
         return true;
     }
     if (skillbar.picking == 3) { drive_wheel(actions); return true; }
+    if (actions.chat_press && pad_field()) { chat_typing = std::string{}; return true; }   // the pad's keyboard opens on it (main.cpp)
     if (actions.menus && pad_field()) { open_pad_panel(pad_last_panel); return true; }
     if (actions.game_menu && (pad_field() || pad_leaves_panel())) { open_game_menu(); return true; }
     return false;

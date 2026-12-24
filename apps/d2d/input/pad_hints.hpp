@@ -12,7 +12,7 @@
 
 namespace d2d::client::pad {
 
-enum class Hint { None, Field, Bag, Stash, Shop, RepairShop, Skills, Buttons, Count };
+enum class Hint { None, Field, Bag, Stash, Shop, RepairShop, Skills, Buttons, Chat, Count };
 
 inline constexpr std::uint32_t kHintMs = 9000;                    // long enough to read, then it's been shown
 
@@ -25,6 +25,7 @@ inline constexpr std::uint32_t kHintMs = 9000;                    // long enough
                                + (glyph(bindings, Action::SkillPicker) == "-" ? "" : "    Hold " + glyph(bindings, Action::SkillPicker) + " to assign them");
         case Hint::Buttons: return glyph(Button::Start) + " opens your last screen, held the game menu"
                                  + (glyph(bindings, Action::FieldAutomap) == "-" ? "" : "    " + glyph(bindings, Action::FieldAutomap) + " shows the map");
+        case Hint::Chat: return "Hold " + glyph(Button::LeftTrigger) + " and press " + glyph(Button::LeftStick) + " to chat";
         case Hint::Bag: return glyph(bindings, Action::TabPrev) + " " + glyph(bindings, Action::TabNext) + " change screens    " + tilt_glyph(Button::LeftStick) + " still walks";
         case Hint::Stash: return glyph(bindings, Action::DropItem) + " moves an item across    " + glyph(Button::LeftTrigger) + " jumps to the other side";
         case Hint::Shop: return "Mark items with " + glyph(bindings, Action::Trade) + ", then hold " + glyph(Button::South) + " to sell them all";

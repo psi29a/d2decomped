@@ -513,6 +513,24 @@ int main() try {
         skill_there[Action::SkillLeft] = { Button::RightStick, Bindings::kNone };
         assert(!swap_chord(skill_there));
     }
+    // LT held and the left stick's click opens the chat line, and doesn't toggle running; alone it toggles, in a panel it's no chat.
+    {
+        Sample both;
+        both.left_trigger = 1.f;
+        both.held[std::size_t(Button::LeftStick)] = true;
+        Mapper mapper;
+        const Actions chat = mapper.step(both, Context::Game, 0.016f);
+        assert(chat.chat_press && !has(chat, Key::ToggleRun) && !mapper.step(both, Context::Game, 0.016f).chat_press);
+        (void)mapper.step(Sample{}, Context::Game, 0.016f);
+        const Actions run = mapper.step(with(Button::LeftStick), Context::Game, 0.016f);
+        assert(!run.chat_press && has(run, Key::ToggleRun));
+        (void)mapper.step(Sample{}, Context::Shop, 0.016f);
+        assert(!mapper.step(both, Context::Shop, 0.016f).chat_press);
+        Bindings skill_there;
+        skill_there[Action::ToggleRun] = { Bindings::kNone, Bindings::kNone };
+        skill_there[Action::SkillLeft] = { Button::LeftStick, Bindings::kNone };
+        assert(chat_chord(Bindings{}) && !chat_chord(skill_there));
+    }
     // A cfg that only sets the flag gets the defaults, including RT and the
     // slots. One the old layout saved (no flag, its own pad_primary) is
     // reported and gets the defaults, not its Attack / Use on the face buttons.

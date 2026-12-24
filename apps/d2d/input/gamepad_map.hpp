@@ -166,6 +166,12 @@ struct Bindings {
     return !on_click(Action::FieldSwap) && !on_click(Action::MainSkill) && std::ranges::none_of(kSkillSlots, on_click);
 }
 
+// The left stick's click with LT held opens the chat line, unless a skill of the second set has that click.
+[[nodiscard]] inline bool chat_chord(const Bindings& bindings) {
+    const auto on_click = [&](Action action) { return std::ranges::contains(bindings[action], Button::LeftStick); };
+    return !on_click(Action::MainSkill) && std::ranges::none_of(kSkillSlots, on_click);
+}
+
 // Diablo II: Resurrected's buttons in the field: A interacts, LB shows items, View is the map, the right stick's
 // click swaps weapons. LB's two slots go; the skill panel's Y assigns skills.
 [[nodiscard]] inline Bindings resurrected_bindings() {
@@ -374,6 +380,7 @@ struct Actions {
     bool  interact_press = false;                  // use what is aimed at, no skill
     bool  show_items = false;                      // every drop's name, while held
     int   merc_belt = -1;                          // LT and a belt button: that column's potion to the mercenary
+    bool  chat_press = false;                      // LT held and the left stick clicked (chat_chord)
     bool  swap_press = false;                      // LT held and the right stick clicked (swap_chord)
     bool  menus = false;                           // the field's Start, let go: the panel last open
     bool  game_menu = false;                       // Start held, in the field or a panel
@@ -656,6 +663,10 @@ public:
                     out.swap_press = true;
                     out.interact_press = false;
                 }
+                if (open_field && left_trigger_ && pressed(Button::LeftStick) && chat_chord(bindings)) {
+                    out.chat_press = true;
+                    std::erase(out.keys, Key::ToggleRun);
+                }
             }
             if (here & kDpadHops) {
                 snap();
@@ -691,11 +702,11 @@ public:
         const bool watching = open_field || wheel;
         out.modifier_held = watching && left_trigger_;
         if (config_.second_set == 1) {                 // a press changes the set; one that swapped weapons changes it back
-            if (watching && ((left_trigger_ && !trigger_was_) || out.swap_press)) set_on_ = !set_on_;
+            if (watching && ((left_trigger_ && !trigger_was_) || out.swap_press || out.chat_press)) set_on_ = !set_on_;
             if (watching) out.modifier_held = set_on_;
         }
         trigger_was_ = watching && left_trigger_;
-        out.skill_busy = out.modifier_held || out.main_skill_down || out.skill_slot >= 0 || out.interact_press || out.show_items || out.merc_belt >= 0 || out.menus || out.game_menu || out.swap_press
+        out.skill_busy = out.modifier_held || out.main_skill_down || out.skill_slot >= 0 || out.interact_press || out.show_items || out.merc_belt >= 0 || out.menus || out.game_menu || out.swap_press || out.chat_press
                          || std::ranges::any_of(out.slot_down, [](bool held_slot) { return held_slot; });
         if (skill_ui != SkillUi::None) skill_handoff_ = true;
         else if (skill_handoff_) {
@@ -704,7 +715,7 @@ public:
             if (!std::ranges::any_of(held, [](bool pressed_button) { return pressed_button; })) skill_handoff_ = false;
             out.skill_slot = -1; out.slot_down.fill(false);
             out.merc_belt = -1;
-            out.main_skill = out.main_skill_down = out.interact_press = out.show_items = out.swap_press = out.menus = out.game_menu = false;
+            out.main_skill = out.main_skill_down = out.interact_press = out.show_items = out.chat_press = out.swap_press = out.menus = out.game_menu = false;
             out.keys.clear();
         }
         prev_ = held;

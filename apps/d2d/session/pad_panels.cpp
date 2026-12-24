@@ -840,7 +840,11 @@ auto ClientSession::draw_pad_hint(std::vector<std::uint8_t>& framebuffer) -> voi
     const auto screen = [&] {
         if (!scene || !pad_playing || pad_config.hints != 0 || view.dead || pad_items.ask || controls.open || help.open || game_menu.open || chat_typing) return pad::Hint::None;
         if (skillbar.picking == 3) return pad::Hint::Skills;
-        if (pad_field()) return pad::seen(pad_config.hints_seen, pad::Hint::Field) ? pad::Hint::Buttons : pad::Hint::Field;
+        if (pad_field()) {                                           // one after another
+            for (const auto hint : { pad::Hint::Field, pad::Hint::Buttons })
+                if (!pad::seen(pad_config.hints_seen, hint)) return hint;
+            return pad::chat_chord(pad_config.bindings) ? pad::Hint::Chat : pad::Hint::None;
+        }
         switch (pad_screen()) {
             case kPadStore: return pad_repairs() && !pad::seen(pad_config.hints_seen, pad::Hint::RepairShop) ? pad::Hint::RepairShop : pad::Hint::Shop;
             case kPadStash: return pad::Hint::Stash;
