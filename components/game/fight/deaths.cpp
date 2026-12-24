@@ -170,6 +170,7 @@ auto Fight::dragon_tail(const d2d::rules::Skill& skill, const UnitState& centre,
 // Each monster's mod hooks in the fight (monsters.md "Boss mods in the fight"), incl. mod 34's FUN_005a3840 / FUN_005a3910.
 auto Fight::boss_events(std::span<Foe> foes, std::uint32_t now_ms) -> void {
         using d2d::rules::Boss;
+        radament_redeems(now_ms);
         for (auto& monster : monsters) {
             const bool boss = monster.boss == Boss::unique || monster.boss == Boss::superunique;
             // 0x5a0120, 0x5a0380: the nine mods, and whether it has any.

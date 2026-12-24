@@ -2341,6 +2341,29 @@ auto Fight::player_aura_pulse(const d2d::rules::Skill& skill_row, int lvl, std::
         enemy_pulse(*skill, lvl, env, actor->player.x, actor->player.y, pierce, player_foe_id(), now_ms);
     }
 
+// Do 19 (FUN_005b0940: radamentdeath): with 24 to 2 frames of its range left each corpse Redemption (0x7c) would take at
+// level 1 round it is redeemed on that skill's chance, rand(100) on the missile's seed (FUN_005ad8f0), with 1 left surely
+// (FUN_005ad910); the life and mana would go to the missile (FUN_005d0c40).
+auto Fight::radament_redeems(std::uint32_t now_ms) -> void {
+        const auto* redemption = skill_named("Redemption");
+        if (!redemption || in_town(level)) return;
+        const auto calc_at = [&](const d2d::rules::Calc& expr) { return d2d::rules::eval_calc(game_data->skills, expr, {}, redemption->id, 1); };
+        for (auto& missile : missiles) {
+            if (!missile.info || missile.info->srv_do != 19 || now_ms >= missile.dies) continue;
+            const int left = int((missile.dies - now_ms) / 40), radius = calc_at(redemption->aurarange), chance = calc_at(redemption->calc[0]);
+            if (left < 1 || left > 24 || radius <= 0) continue;
+            const int at_x = int(std::floor(missile.x * 5)), at_y = int(std::floor(missile.y * 5));
+            for (auto& monster : monsters) {
+                if (monster.type < 0 || std::size_t(monster.type) >= game_data->monsters.types.size()) continue;
+                const auto* type_info = &game_data->monsters.types[std::size_t(monster.type)];
+                if (type_info->no_aura || monster.alive() || monster.mode != "DD" || !type_info->corpse_sel || monster.corpse_used || monster.shatter) continue;
+                if (!d2d::rules::area_reach(monster.unit.x.subtile() - at_x, monster.unit.y.subtile() - at_y, radius)
+                    || !aura_takes(*redemption, monster, missile.x, missile.y, monster.align == 2)) continue;
+                if (left == 1 || !missile.seed || int((*missile.seed)(100)) < chance) monster.corpse_used = true;
+            }
+        }
+    }
+
 // Redemption (do 82, FUN_005d0e90 -> FUN_0056b7e0 -> FUN_005d0d70), the player's own or a gear aura's (the merc's
 // from the merc, FUN_0056f7f0 with it the caster): skipped in town (0x5d0fd9); FUN_0056b7e0 walks units within
 // integer-subtile aurarange (none when radius <= 0) passing aurafilter (0x1102, 0 -> 0x583) and !no_aura

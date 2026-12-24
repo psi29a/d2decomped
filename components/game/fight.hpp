@@ -1126,6 +1126,7 @@ struct Fight {
     void gear_aura_pulse(std::size_t index, std::uint32_t now_ms);
     void gear_aura_cast(const d2d::rules::Skill& skill, int lvl, bool merc, std::uint32_t now_ms);
     // Redemption's pulse (do 82) from the player or its merc: a corpse in reach may give the caster life and mana.
+    void radament_redeems(std::uint32_t now_ms);                       // radamentdeath's do, on the corpses round it
     void redemption_pulse(const d2d::rules::Skill& skill, int lvl, bool merc);
     // When an aura pulsing now (at level `lvl`) pulses next, ms (FUN_0056cda0).
     [[nodiscard]] std::uint32_t aura_due(const d2d::rules::Skill& skill, int lvl, std::uint32_t now_ms) {
