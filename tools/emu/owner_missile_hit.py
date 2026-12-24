@@ -197,7 +197,7 @@ def owner_block(case):
 def outcome(case, got, mutation=None):
     """What it does: the owner asked about and then either the diagnostic with its exit — where game.exe
     ends the process — or the hit call on that owner."""
-    has_owner = case.has_owner and mutation != "null_owner_not_stopping"
+    has_owner = case.has_owner or mutation == "null_owner_not_stopping"
     events = (("owner_of", case.unit),)
     block = owner_block(case)
     if not has_owner:
@@ -213,11 +213,14 @@ def outcome(case, got, mutation=None):
             "eip": RET_MAGIC_EIP,
         }
 
-    missile_owner = case.type_word == MISSILE_TYPE_WORD
+    # A null owner continuing past the guard has no owner block to read: its
+    # planted type word is zero, so it takes the diagnostic path.
+    owner_type_word = case.type_word if case.has_owner else 0
+    missile_owner = owner_type_word == MISSILE_TYPE_WORD
     if mutation == "type_test_dropped":
         missile_owner = True
     elif mutation == "type_test_inverted":
-        missile_owner = case.type_word != MISSILE_TYPE_WORD
+        missile_owner = owner_type_word != MISSILE_TYPE_WORD
 
     data = bytearray(block)
     if mutation == "owner_block_touched":                # and one that writes past the block's word

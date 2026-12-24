@@ -40,7 +40,7 @@ word of 0, which the callee pops — then runs `chatdlg_close_all`, raises the f
 zeroes 0x77bbe4. Nothing else is written and the bare `RET` leaves `ESP` +4 past this call's entry.
 Observables: every recorded call in order with its arguments, the seven registers at exit (EAX that
 callees' answer, ECX the last button word it read and EDX zero), `ESP`, that one word left at zero,
-the interface record and the four button words left as they were planted. Fixed cases pass a name or a
+the interface pointer, its record and the four button words left as they were planted. Fixed cases pass a name or a
 null one, buttons that are set and ones that are not, and a record whose neighbour entry holds another
 of its own hooked addresses. `--mutation-check` plants one defect at a time in the model:
 `slot_offset_off_by_four`, `join_edx_not_zeroed`, `join_stack_word_wrong`, `join_called_twice`,
@@ -216,6 +216,9 @@ class Rig:
         return {"calls": list(self.calls),
                 "registers": {name: mask(mu.reg_read(CONSTANTS[name])) for name in REGISTERS},
                 "interface": bytes(mu.mem_read(case["interface"], INTERFACE_SIZE)),
+                "interface_global": mask(int.from_bytes(mu.mem_read(INTERFACE_GLOBAL, 4), "little")),
+                "buttons": [mask(int.from_bytes(mu.mem_read(address, 4), "little"))
+                            for address in BUTTON_GLOBALS],
                 "cleared": mask(int.from_bytes(mu.mem_read(CLEARED_GLOBAL, 4), "little")),
                 "neighbour_global": mask(int.from_bytes(mu.mem_read(0x77BBE8, 4), "little")),
                 "window": bytes(mu.mem_read(ENTRY_ESP - STACK_DEPTH, 2 * STACK_DEPTH)),
@@ -273,12 +276,15 @@ def expected(case, mutation=None):
     put(planted, NEIGHBOUR_OFFSET, dword(mask(case["neighbour"])))
     if mutation == "wrong_global_cleared":                      # that other word zeroed, this one kept
         return {"calls": calls_of(case, mutation), "registers": registers_of(case, mutation),
-                "interface": bytes(planted), "cleared": case["cleared_before"], "neighbour_global": 0,
+                "interface": bytes(planted), "interface_global": mask(case["interface"]),
+                "buttons": [mask(word) for word in case["buttons"]],
+                "cleared": case["cleared_before"], "neighbour_global": 0,
                 "window": expected_window(case, mutation),
                 "esp": ESP_AFTER_RET}
     cleared = case["cleared_before"] if mutation == "cleared_global_not_written" else 0
     return {"calls": calls_of(case, mutation), "registers": registers_of(case, mutation),
-            "interface": bytes(planted), "cleared": cleared,
+            "interface": bytes(planted), "interface_global": mask(case["interface"]),
+            "buttons": [mask(word) for word in case["buttons"]], "cleared": cleared,
             "neighbour_global": case["neighbour_global_before"], "window": expected_window(case, mutation),
             "esp": ENTRY_ESP + 8 if mutation == "stack_word_left_behind" else ESP_AFTER_RET}
 
@@ -301,6 +307,12 @@ def check(rig, seed, count, mutation=None):
                         f"want={mask(expected_word):#x}")
         if got["interface"] != want["interface"]:
             return f"{where} the interface record changed under that call"
+        if got["interface_global"] != want["interface_global"]:
+            return (f"{where} 0x{INTERFACE_GLOBAL:06x}: got={got['interface_global']:#x} "
+                    f"want={want['interface_global']:#x}")
+        if got["buttons"] != want["buttons"]:
+            return (f"{where} button words changed under that call: "
+                    f"got={got['buttons']} want={want['buttons']}")
         if got["cleared"] != want["cleared"]:
             return f"{where} 0x{CLEARED_GLOBAL:06x}: got={got['cleared']:#x} want={want['cleared']:#x}"
         if got["neighbour_global"] != want["neighbour_global"]:
