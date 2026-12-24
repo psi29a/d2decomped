@@ -261,7 +261,7 @@ struct NetGame {
     bool auto_party = true;                    // invite the other players, accept their invites (deviations.md)
     std::vector<std::uint32_t> corpses;        // our corpses' player units (0x8e), oldest first
     std::optional<std::array<std::uint8_t, 96>> quest_words;   // our quest words in the host's game (0x28 type 6): the client takes them
-    struct ChatLine { int type = 1, colour = 0; std::string name, message; };   // type 1 to all, 2 a whisper; colour +8
+    struct ChatLine { int type = 1, colour = 0; std::string name, message; };   // type 1 to all, 2 a whisper, 6 our own sent; colour +8
     std::vector<ChatLine> chat;                // players' chat (0x26 types 1, 2), for the client to take
     // An event message (0x5a): +1 event, +2 colour, +3 u32 argument, +7
     // u8, +8 name[16], +0x18 second name[16] (or a u16), for the client.

@@ -49,4 +49,8 @@ struct AmmoIcon {
 // `automap`: UI 10 is up; `hostile`: a player is hostile to us.
 [[nodiscard]] std::vector<AmmoIcon> ammo_icons(const std::array<AmmoHand, 2>& hands, std::span<const AmmoStack> stacks, int screen_width, bool automap, bool hostile);
 
+// The hostile picture (FUN_00496b10): its left and bottom, below the automap's lines while that's up.
+struct HostileIcon { int left, bottom; };
+[[nodiscard]] constexpr HostileIcon hostile_icon(int screen_width, bool automap) { return { screen_width - 0x3a, 0x2d + (automap ? 0x46 : 0) }; }
+
 }  // namespace d2d::rules

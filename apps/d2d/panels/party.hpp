@@ -12,6 +12,7 @@
 #include <cstdint>
 #include <iterator>
 #include <string>
+#include <string_view>
 #include <type_traits>
 #include <vector>
 
@@ -115,8 +116,13 @@ struct PartyRoster {
         return found == records.end() ? nullptr : &*found;
     }
     // 0x5b (FUN_0047a6f0): a new record, zeroed, at the list's head; one already there is kept.
-    Record& join(std::uint32_t id) {
-        if (auto* known = find(id)) return *known;
+    // The first in the list with that id or that name (FUN_00479360: a player back under a new id) is known.
+    Record& join(std::uint32_t id, std::string_view name = {}) {
+        const auto known = std::ranges::find_if(records, [&](const Record& record) { return record.id == id || (!name.empty() && record.name == name); });
+        if (known != records.end()) {
+            known->id = id;
+            return *known;
+        }
         return *records.insert(records.begin(), Record{ .id = id });
     }
     void leave(std::uint32_t id) { std::erase_if(records, [id](const Record& record) { return record.id == id; }); }

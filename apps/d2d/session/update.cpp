@@ -312,7 +312,12 @@ auto ClientSession::update(std::vector<std::uint8_t>& framebuffer, const Mouse& 
             // a whisper, "name whispers: message" all green (2).
             for (auto& line : std::exchange(net_game->chat, {})) {
                 if (line.type == 2) add_chat(line.name + string_id(*scene, 0xe46) + line.message, 2);
-                else add_chat(line.name + string_id(*scene, 0xfd0) + line.message, line.colour, line.name.size());
+                else if (line.type == 6) {                         // our own, sent (0x49f5b9): its string's colour codes out (FUN_00452300), all green
+                    auto words = string_id(*scene, 0xe4a);
+                    for (const auto& part : { line.name, line.message })
+                        if (const auto spot = words.find("%s"); spot != std::string::npos) words.replace(spot, 2, part);
+                    add_chat(d2d::tbl::plain_text(words), 2);
+                } else add_chat(line.name + string_id(*scene, 0xfd0) + line.message, line.colour, line.name.size());
             }
             for (const auto& event : std::exchange(net_game->events, {})) {
                 if (auto text = event_text(event); !text.empty()) add_chat(text, event.colour);
@@ -494,7 +499,7 @@ auto ClientSession::update(std::vector<std::uint8_t>& framebuffer, const Mouse& 
             hud_click = true;
         } else {
             // The mini-panel's buttons (FUN_0047ec50) and the HUD's button for it.
-            const bool left_open = left_panel_open();
+            const bool left_open = mini_left();
             int action = -1;
             hud_click = !coop_hud_hidden() && mini.input(*scene, audio, mouse, left_open, mini_right(), action, npc_menu.npc >= 0 || speech.npc >= 0);
             if (action == MiniPanel::kCharacter) toggle_character();

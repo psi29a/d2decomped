@@ -249,6 +249,13 @@ auto ClientSession::lan_party_click(const PartyPanel::Click& click) -> void {
         }
     }
 
+auto ClientSession::hostile_to_us() const -> bool {
+        if (!net_game) return view.hostile_to_us;
+        return std::ranges::any_of(net_game->roster.records, [](const auto& record) { return (record.their_flags & d2d::rules::kRelationHostile) != 0; });
+    }
+
+auto ClientSession::mini_left() const -> bool { return left_panel_open() || scroll.open || message_log || skillbar.picking == 1 || skillbar.picking == 2; }
+
 auto ClientSession::help_button_shown() const -> bool {
         const bool covered = tree_open || skillbar.picking != 0 || inv_open || store.npc >= 0 || stash_open || (net_game && net_game->trade.state != 0);   // FUN_00495180
         return !help_used && !covered && !coop_hud_hidden() && !touch_enabled && !pad_playing;

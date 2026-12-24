@@ -347,7 +347,7 @@ auto NetGame::handle(const d2d::net::Bytes& packet) -> void {
             player.name = std::string(read_name(packet, 8, 16));
             player.level = read_u16(packet, 0x18);
             player.party = read_u16(packet, 0x1a);
-            auto& record = roster.join(id);                                       // a new record zeroed at the head; a known one where it is; 0x4793c0
+            auto& record = roster.join(id, player.name);                          // a new record zeroed at the head; a known one where it is; 0x4793c0
             record.cls = player.cls;
             record.name = player.name;
             record.level = player.level;
@@ -847,7 +847,7 @@ auto NetGame::handle(const d2d::net::Bytes& packet) -> void {
             const std::size_t message_at = 10 + strnlen(text + 10, size - 10) + 1;
             if (message_at <= size) overheads.push_back({ packet[3], read_u32(packet, 4), std::string(text + message_at, strnlen(text + message_at, size - message_at)), packet[2] });
         }
-        if (size >= 12 && (packet[1] == 1 || packet[1] == 2)) {
+        if (size >= 12 && (packet[1] == 1 || packet[1] == 2 || packet[1] == 6)) {
             const auto* text = reinterpret_cast<const char*>(packet.data());
             const std::string name(text + 10, strnlen(text + 10, size - 10));
             const std::size_t message_at = 10 + name.size() + 1;

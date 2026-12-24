@@ -809,6 +809,8 @@ struct ClientSession {
     std::uint32_t now_ms = 0;              // this frame's ms (devctl)   // shrines / chests used: when
     bool  player_walked = false;           // `walking` as of the last frame
     // The Help button (UI 0x22): shown till Help is first used, for good (d2d.cfg help_menu, the registry's Help Menu).
+    [[nodiscard]] bool hostile_to_us() const;   // any player in the game (FUN_0047a560): the View's word, or a joined game's roster
+    [[nodiscard]] bool mini_left() const;       // the mini-panel stands aside of the left half (FUN_0047ea60)
     bool help_used = false, help_button_down = false;
     [[nodiscard]] bool help_button_shown() const;
     [[nodiscard]] std::string with_keys(std::string words, int action) const;   // and each key bound to it, " (H)"

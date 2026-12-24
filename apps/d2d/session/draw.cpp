@@ -499,11 +499,11 @@ auto ClientSession::draw_view(std::vector<std::uint8_t>& framebuffer, std::vecto
             std::array<d2d::rules::DurabilitySlot, 7> slots{};
             for (std::size_t index = 0; index < slots.size(); ++index)
                 slots[index] = d2d::rules::durability_slot(scene->rules, worn_at(d2d::rules::kDurabilitySlots[index]));
-            durability_icons = d2d::rules::durability_icons(slots, ui_width(), automap.open, view.hostile_to_us);
+            durability_icons = d2d::rules::durability_icons(slots, ui_width(), automap.open, hostile_to_us());
             const auto* right = worn_at(d2d::d2s::body_location::kRightArm);
             const auto* left = worn_at(d2d::d2s::body_location::kLeftArm);
             ammo_icons = d2d::rules::ammo_icons({ d2d::rules::ammo_hand(scene->rules, right, left), d2d::rules::ammo_hand(scene->rules, left, right) },
-                                                d2d::rules::ammo_stacks(character.items), ui_width(), automap.open, view.hostile_to_us);
+                                                d2d::rules::ammo_stacks(character.items), ui_width(), automap.open, hostile_to_us());
         }
         std::vector<std::uint32_t> npc_ids;                       // a joined game's: the host's ids
         if (net_game)
@@ -655,7 +655,12 @@ auto ClientSession::draw_view(std::vector<std::uint8_t>& framebuffer, std::vecto
             draw_level_buttons(framebuffer, *scene, level_buttons_now(), mouse.x, mouse.y);   // after the panels, as the frame's draw
             draw_quest_log_button(framebuffer, *scene, quest_log_button_now(), quest_log.button_down, mouse.x, mouse.y);
         }
-        const bool left_open = left_panel_open();
+        if (hostile_to_us() && !stash_open && store.npc < 0 && !message_log && !inv_open && !tree_open && !(net_game && net_game->trade.state > 2)
+            && scene->hostile_pic.frames_per_direction() > 0) {
+            const auto [left, bottom] = d2d::rules::hostile_icon(ui_width(), automap.open);
+            blit_half_at_anchor(framebuffer, scene->hostile_pic.frame(0, 0), scene->act_pal.entries().empty() ? scene->pal : scene->act_pal, left, bottom);
+        }
+        const bool left_open = mini_left();
         if (!coop_hud_hidden() && !touch_compact) mini.draw(framebuffer, *scene, left_open, mini_right(), mouse.x, mouse.y, true);
         // A mini-panel button's tooltip (FUN_0047f490): string 0x1049 + its
         // action, then 0x1052 " (%s)" for each key bound to it, the second
@@ -990,6 +995,8 @@ auto ClientSession::draw_portraits(std::vector<std::uint8_t>& framebuffer, bool 
     // UI 0x13 stays up (FUN_00493340: any portrait to show), so the chat
     // still sits below them (portraits_shown).
     if (left_open) { merc_hovered = false; merc_hover_at = 0; }
+    // UI 0x13 is up with any pet of ours, one with no icon too, or another in our party (FUN_00478f70, FUN_0047a2c0).
+    portraits_shown = net_game ? std::ranges::any_of(net_game->pets, [&](const auto& pet) { return pet.owner == net_game->self_id; }) : view.merc || !view.pets.empty();
     const auto& pal = scene->act_pal.entries().empty() ? scene->pal : scene->act_pal;
     const auto& font = scene->font_tiny.line_height() > 0 ? scene->font_tiny : scene->font;
     int x = 15, name_y = 0x48;
