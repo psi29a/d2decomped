@@ -21,16 +21,16 @@ inline constexpr std::uint32_t kHintMs = 9000;                    // long enough
 
 [[nodiscard]] inline std::string hint_text(const Bindings& bindings, Hint hint) {
     switch (hint) {
-        case Hint::Field: return "Hold " + glyph(Button::LeftTrigger) + " for a second set of skills"
-                               + (glyph(bindings, Action::SkillPicker) == "-" ? "" : "    Hold " + glyph(bindings, Action::SkillPicker) + " to assign them");
-        case Hint::Buttons: return glyph(Button::Start) + " opens your last screen, held the game menu"
+        case Hint::Field: return hold_glyph(Button::LeftTrigger) + " second set of skills"
+                               + (glyph(bindings, Action::SkillPicker) == "-" ? "" : "    " + hold_glyph(bindings, Action::SkillPicker) + " assign skills");
+        case Hint::Buttons: return glyph(Button::Start) + " opens your last screen    " + hold_glyph(Button::Start) + " game menu"
                                  + (glyph(bindings, Action::FieldAutomap) == "-" ? "" : "    " + glyph(bindings, Action::FieldAutomap) + " shows the map");
-        case Hint::Chat: return "Hold " + glyph(Button::LeftTrigger) + " and press " + glyph(Button::LeftStick) + " to chat";
+        case Hint::Chat: return hold_glyph(Button::LeftTrigger) + " + " + glyph(Button::LeftStick) + " chat";
         case Hint::Bag: return glyph(bindings, Action::TabPrev) + " " + glyph(bindings, Action::TabNext) + " change screens    " + tilt_glyph(Button::LeftStick) + " still walks";
         case Hint::Stash: return glyph(bindings, Action::DropItem) + " moves an item across    " + glyph(Button::LeftTrigger) + " jumps to the other side";
-        case Hint::Shop: return "Mark items with " + glyph(bindings, Action::Trade) + ", then hold " + glyph(Button::South) + " to sell them all";
-        case Hint::RepairShop: return glyph(Button::LeftStick) + " repairs the item you point at    Hold it to repair everything";
-        case Hint::Skills: return "Pick a skill, then press the button to put it on    Hold " + glyph(Button::LeftTrigger) + " for the second set";
+        case Hint::Shop: return glyph(bindings, Action::Trade) + " marks items    " + hold_glyph(Button::South) + " sells all you marked";
+        case Hint::RepairShop: return glyph(Button::LeftStick) + " repairs the item you're on    " + hold_glyph(Button::LeftStick) + " repairs everything";
+        case Hint::Skills: return "Pick a skill, then press the button to put it on    " + hold_glyph(Button::LeftTrigger) + " second set";
         case Hint::None: case Hint::Count: break;
     }
     return {};

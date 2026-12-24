@@ -19,7 +19,7 @@ namespace d2d::client::pad {
 
 namespace {
 
-[[nodiscard]] std::string_view hold_word(const PromptLook& look) { return look.twice ? "Twice " : "Hold "; }
+[[nodiscard]] std::string_view hold_word(const PromptLook& look) { return look.twice ? "Twice " : ""; }   // the ring says hold
 constexpr char kMark = '\x01', kHoldMark = '\x02', kTiltMark = '\x03';   // then '0' + the button
 constexpr int kRingRoom = 4;                     // either side of a hold's icon
 constexpr std::array<std::uint8_t, 3> kFill{ 18, 16, 13 }, kInk{ 240, 236, 224 };

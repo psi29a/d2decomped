@@ -35,6 +35,7 @@ struct ButtonShape {
 // The button an action is on, first choice first, or Bindings::kNone.
 [[nodiscard]] Button button_of(const Bindings& bindings, Action action);
 [[nodiscard]] inline std::string glyph(const Bindings& bindings, Action action) { return glyph(button_of(bindings, action)); }
+[[nodiscard]] inline std::string hold_glyph(const Bindings& bindings, Action action) { return hold_glyph(button_of(bindings, action)); }
 // A prompt with each icon as its button's name: logs, devctl.
 [[nodiscard]] std::string plain(Family family, std::string_view prompt);
 
