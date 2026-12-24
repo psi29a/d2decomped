@@ -158,6 +158,13 @@ auto NetGame::merc_item(std::uint16_t slot) -> void {
     send({ d2d::net::d2gs::c2s::merc_item(slot) });
 }
 
+auto NetGame::friendly_pet(std::uint32_t id) const -> bool {
+    const auto pet = std::ranges::find(pets, id, &Pet::id);
+    if (pet == pets.end()) return false;
+    const auto owner = units.find(key(0, pet->owner));
+    return owner == units.end() || (owner->second.flags & 8) == 0;
+}
+
 auto NetGame::party_button(std::uint32_t player) -> void {   // 0x49bad0
     auto* record = roster.find(player);
     const auto unit = units.find(key(0, player));

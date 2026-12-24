@@ -844,7 +844,7 @@ struct World {
     World(const World&) = delete;
 
     // What the client is told (View).
-    [[nodiscard]] int monster_colour(const Monster& monster) const;
+    [[nodiscard]] int monster_colour(const Monster& monster, bool friendly_pet = false) const;
     [[nodiscard]] View view() const;
 
     // The character to the CharacterStore: the save's header with what the game changed (level, when last
