@@ -185,6 +185,12 @@ void missiles_update(const Level& level, std::vector<Missile>& ms_, std::span<Fo
         if (!missile.info || !missile.area_radius || missile.owner < 0 || missile.visual_only) return;
         if (d2d::rules::level_ids::is_town(level.id)) { missile.area_radius.reset(); return; }
         const int radius = *std::exchange(missile.area_radius, std::nullopt);   // once: a unit's hit or its flight's end
+        // Hit 24's record (FUN_005a9bf0 -> FUN_005a89a0) has its physical too, rolled before the element; hit 1's, none.
+        const auto physical_roll = [&] {
+            const int low = missile.src.a2_min << 8, high = missile.src.a2_max << 8;
+            return low > 0 && high > 0 ? low + int(missile_seed(missile, game_seed)(high - low)) : 0;
+        };
+        const int physical = missile.info->hit_func == 24 ? physical_roll() : 0;
         const int rolled = element_roll(missile);
         const int flags = missile.info->result_flags;
         if (!d2d::rules::area_hit_rolls(flags)) return;
@@ -198,7 +204,7 @@ void missiles_update(const Level& level, std::vector<Missile>& ms_, std::span<Fo
             const int scale = owner_unit && d2d::rules::monster_crit(missile.src.crit, *owner_unit) ? 2 : 1;
             d2d::rules::Taken taken;
             if (d2d::rules::area_hit_lands(flags, defended.any()))
-                taken = d2d::rules::blast_damage(foe.fighter, 0, element.type, rolled * scale, element.type == 2 ? element.dur : 0, missile.src.prime_evil);
+                taken = d2d::rules::blast_damage(foe.fighter, physical * scale, element.type, rolled * scale, element.type == 2 ? element.dur : 0, missile.src.prime_evil);
             taken.blocked = defended.blocked;
             taken.dodged = defended.dodged;
             foe.take(taken, missile.owner);
@@ -680,7 +686,7 @@ void missiles_update(const Level& level, std::vector<Missile>& ms_, std::span<Fo
             // Its hit function before the damage's roll (FUN_005adf10: the hit's return decides it). None of
             // these rows rolls ToHit, which would come first.
             const int hit_func = info.hit_func;
-            if (hit_func == 1) {                              // returns 1: the area takes the unit in, no blow of its own
+            if (hit_func == 1 || hit_func == 24) {            // returns 1: the area takes the unit in, no blow of its own
                 area_hit(missile);
                 return true;
             }
@@ -919,7 +925,7 @@ void missiles_update(const Level& level, std::vector<Missile>& ms_, std::span<Fo
         if (!spent(missile)) return false;
         if (now_ms >= missile.dies || missile.flight_over) {
             hit_spawn(missile);
-            area_hit(missile);                           // FUN_005adf10(0, 1): hit 1 with no unit
+            area_hit(missile);                           // FUN_005adf10(0, 1): hit 1 or 24 with no unit
         }
         if (now_ms < missile.dies || (missile.info && missile.info->always_explode)) {
             rock_shards(missile);
