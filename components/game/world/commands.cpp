@@ -225,9 +225,17 @@ auto World::deal(const Command& command, std::uint32_t now_ms) -> bool {
                 actor->store.mode = 0; actor->store.first_tab(); actor->store.pressed = {};
             } else if (trade->gamble) actor->store = d2d::rules::open_gamble(item_rules, level->npcs[std::size_t(trade->npc)].id, level->npcs[std::size_t(trade->npc)].hc_idx, clvl, actor->character.header.active_difficulty(),
                                                                 actor->character.expansion, fight.spawning.proxy, fight.spawning.game, &loot.found_uniques);
-            else if (const auto kept = stocks.find({ level->id, trade->npc }); kept != stocks.end()) { actor->store = kept->second; actor->store.mode = 0; actor->store.first_tab(); actor->store.pressed = {}; }
-            else actor->store = open_store(*game_data, *level, trade->npc, act(), actor->character.header.active_difficulty(), clvl, actor->character.expansion,
-                                    fight.spawning.proxy, fight.spawning.game, &loot.found_uniques);
+            else {
+                // FUN_00579430: a stock marked for it goes, unless somebody else is trading there.
+                const bool shared = std::ranges::any_of(players, [&](const auto& player) { return player.get() != actor && level_of(*player) == level && player->store.npc == trade->npc && !player->store.gamble; });
+                if (const auto old = stocks.find({ level->id, trade->npc }); old != stocks.end() && old->second.restock && !shared) stocks.erase(old);
+                if (const auto kept = stocks.find({ level->id, trade->npc }); kept != stocks.end()) { actor->store = kept->second; actor->store.mode = 0; actor->store.first_tab(); actor->store.pressed = {}; }
+                else {
+                    actor->store = open_store(*game_data, *level, trade->npc, act(), actor->character.header.active_difficulty(), clvl, actor->character.expansion,
+                                              fight.spawning.proxy, fight.spawning.game, &loot.found_uniques);
+                    actor->store.filled_ms = now_ms;
+                }
+            }
             actor->store.npc = trade->npc;
             actor->store.header = actor->character.header;
             store_ids();
@@ -799,7 +807,7 @@ auto World::apply(const Command& command, std::uint32_t now_ms) -> void {
             auto& carried = actor->character.stats.values[d2d::d2s::kGold];
             const std::int64_t most = actor->character.stats.values[d2d::d2s::kLevel] * 10000;
             if (drop->amount > 0 && drop->amount <= carried && drop->amount <= most && !fight.dead()) {
-                carried -= drop->amount;
+                carried = d2d::rules::purse_after(carried - drop->amount, int(actor->character.stats.values[d2d::d2s::kLevel]));
                 loot.enter(level);
                 const auto before = loot.ground.size();
                 loot.put({ .code = "gld", .gold = drop->amount }, actor->player.x, actor->player.y, 1, fight.spawning.game, now_ms);
@@ -1072,7 +1080,12 @@ auto World::apply(const Command& command, std::uint32_t now_ms) -> void {
             return;
         }
         if (deal(command, now_ms)) {
-            if (actor->store.npc >= 0 && !actor->store.gamble) stocks[{ level->id, actor->store.npc }] = actor->store;   // what the trade left in the vendor's stock
+            if (actor->store.npc >= 0 && !actor->store.gamble) {   // what the trade left in the vendor's stock
+                auto& stock = stocks[{ level->id, actor->store.npc }];
+                const bool restock = stock.restock;                                    // marked while they traded
+                stock = actor->store;
+                stock.restock = restock;
+            }
             return;
         }
         // Busy (a ghost, dead, only walks: the tick lets nothing else through), but for a sequence with a

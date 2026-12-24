@@ -449,6 +449,8 @@ auto World::leave(int id) -> std::string {
         party_remove(**found);
         quests_left(id);   // the quest records' leave hooks (+0xc8)
         drop_talker(id);
+        if (const Level* town = level_of(**found); town && in_town(town) && town->id != d2d::rules::level_ids::kHarrogath)   // FUN_00537580: no case for Harrogath
+            town_left(*town, found->get());
         each_player_anywhere([&](Player& other) { other.relations.remove(other.id, id); });
         (*found)->relations = {};
         if (found == players.begin()) {

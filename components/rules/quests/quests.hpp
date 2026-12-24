@@ -37,6 +37,15 @@ using QuestGameFlags = std::array<std::uint16_t, kQuestFlagCount>;
 // 0..41 lose bits 13 and 14 and take bit 15 where bit 1 is set.
 void quest_bits_loaded(QuestBits& quest_bits);
 // Quest word `quest`'s flag `bit`: tested, set or cleared.
+// FUN_00545b80, asked before a warp's trip: whether a quest holds the way from level `from` to `destination`.
+struct WarpGates {
+    bool tomb_shut = false;     // the Seven Tombs open and the wall before Duriel whole (record 13, data +0xb)
+    bool orb_whole = false;     // the Compelling Orb (record 0x13, data +0xc 0)
+    bool ancients_up = false;   // the Rite open and the Ancients not beaten (record 0x23)
+    bool baal_out = false;      // Baal not gone in (record 0x24, data +0x86 not 1)
+};
+[[nodiscard]] bool quest_blocks_warp(int from, int destination, const WarpGates& gates);
+
 namespace quest {
 inline constexpr int kDoneWatched = 12, kWatchable = 0x2a;   // the log's done animation has played; the quests it's kept for
 [[nodiscard]] bool bit(const QuestBits& quest_bits, int quest, int bit);

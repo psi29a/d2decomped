@@ -193,10 +193,7 @@ auto World::go_alone(const Level* destination, float arrive_x, float arrive_y, c
             d2d::log::info("{}: level {} at ({:.1f}, {:.1f}), through {} from {}", actor->character.name, level_name(*destination), free_x, free_y, how, level_name(*from));
         }
         act_as(*mover);
-        // An emptied town frees its gamble lists as leave_town does (FUN_00536580).
-        if (in_town(from) && from != destination
-            && std::ranges::none_of(players, [&](const auto& player) { return (player->on_level ? player->on_level : level) == from; }))
-            std::erase_if(kept_gambles, [&](const auto& entry) { return std::get<0>(entry.first) == from->id; });
+        if (in_town(from) && from != destination) town_left(*from);
     }
 
 // Stage 9: `destination`'s turn: its NPCs, monsters, missiles and floor in,
@@ -252,6 +249,12 @@ auto World::use_warp() -> void {
     }
 
 auto World::travel_warp(const LevelWarp& warp) -> void {
+        // FUN_005550b0 0x5551f1: no trip and no sound while a quest holds the way (the Ancients' fight, off the Summit).
+        if (d2d::rules::quest_blocks_warp(level->id, warp.destination,
+                                          { .tomb_shut = tombs.open && !tombs.lair_open, .orb_whole = !fight.spawning.orb_smashed, .ancients_up = rite.open && !rite.done, .baal_out = !eve.baal_in })) {
+            d2d::log::info("a quest keeps the way to level {} shut", warp.destination);
+            return;
+        }
         // The sewers' stairs down (a3q2's, FUN_0059d9d0 -> FUN_005550b0): shut
         // till the lever's opened them, or once Khalim's Will's done.
         if (level->id == d2d::rules::level_ids::kKurastSewersLevel1 && warp.destination == d2d::rules::level_ids::kKurastSewersLevel1 + 1 && !khalim.stairs_open) {
@@ -357,6 +360,20 @@ auto World::leave_town(const Level* from) -> void {
         kept_gambles.clear();                          // FUN_00536580 frees the record's gamble lists (+8) with its stock
     }
 
+// FUN_00537230, a player gone from `town` (FUN_00537340 on foot or by a waypoint, FUN_00537580 out of the game): left
+// empty, each stocked vendor's goods and its gamble lists go (FUN_00536580); with anyone still in it, a stock rolled
+// over 240,000 ms ago is marked to be rolled anew at its next opening, and its clock starts over.
+auto World::town_left(const Level& town, const Player* gone) -> void {
+        const auto here_still = [&](const Player& player) { return &player != gone && level_of(player) == &town; };
+        if (std::ranges::any_of(players, [&](const auto& player) { return here_still(*player); }) || std::ranges::any_of(elsewhere, [&](const Player* player) { return here_still(*player); })) {
+            for (auto& [vendor, stock] : stocks)
+                if (vendor.first == town.id && now - stock.filled_ms > 240000u) { stock.restock = true; stock.filled_ms = now; }
+            return;
+        }
+        std::erase_if(stocks, [&](const auto& entry) { return entry.first.first == town.id; });
+        std::erase_if(kept_gambles, [&](const auto& entry) { return std::get<0>(entry.first) == town.id; });
+    }
+
 // The save's act (its difficulty byte: 0x80 and the act in the low bits):
 // game.exe starts the next game in that act's town.
 auto World::set_act(int act) -> void {
@@ -420,7 +437,7 @@ auto World::death_penalty(std::uint32_t now_ms) -> void {
             // 0x57f390: the pile its owner's.
             if (loot.ground.size() > before) loot.ground.back().owner = actor->id;   // FUN_00535510: the player's own
         }
-        stat_values[kGold] = by_player ? purse - lost : 0;
+        stat_values[kGold] = by_player ? d2d::rules::purse_after(purse - lost, lvl) : 0;
         actor->gold_lost = lost;
         d2d::log::info("died: {} experience and {} gold lost; {} gold on the ground", actor->exp_lost, lost, dropped);
     }
@@ -694,14 +711,14 @@ auto World::portal_spot(const Level& where, float x, float y) -> std::optional<s
         return std::pair{ (float(spot->first) + 0.5f) / 5, (float(spot->second) + 0.5f) / 5 };
     }
 
-auto World::open_portal_at(float portal_x, float portal_y, std::uint32_t now_ms, int pair) -> bool {
+auto World::open_portal_at(float portal_x, float portal_y, std::uint32_t now_ms, int pair, std::optional<std::pair<float, float>> town_spot) -> bool {
         const Level* act_town = game_data->town_of(level->id);
         if (in_town(level) || !act_town || act_town->portal_spot.first < 0) return false;
         const auto& town = *act_town;
         const auto by_caster = portal_spot(*level, portal_x, portal_y);
         if (!by_caster) { d2d::log::info("town portal: no room by ({:.1f}, {:.1f})", portal_x, portal_y); return false; }
         const auto [spot_x, spot_y] = *by_caster;
-        const auto [town_x, town_y] = town.nearest_free(town.portal_spot.first, town.portal_spot.second);
+        const auto [town_x, town_y] = town.nearest_free(town_spot ? town_spot->first : town.portal_spot.first, town_spot ? town_spot->second : town.portal_spot.second);
         const std::size_t here = pair < 0 ? actor->portal_pair : std::size_t(pair);
         portal[here] = { level, spot_x, spot_y, now_ms };
         portal[here + 1] = { &town, town_x, town_y, now_ms };
@@ -744,7 +761,8 @@ auto World::hide_paired_red_portals() -> void {
 // Who may (0x58488f..0x58493d): while anyone is hostile with the actor (FUN_00535b10, FUN_00535af0) only their own town
 // portal; none for 5 seconds after they declared hostility; another's town portal only in its owner's party, or in any
 // once the owner has left the game. The last two say it's impossible (event 0x13), the first nothing.
-// ponytail: the far level's quest (Levels.txt Quest / QuestEx, bit 0) isn't asked of another's portal.
+// Another's town portal to a level with a quest (Levels.txt QuestFlag, QuestFlagEx in an expansion game) asks for that
+// quest done (bit 0) by the one who enters (0x584990..0x584a48).
 auto World::portal_lets_in(std::size_t end, std::uint32_t now_ms) -> bool {
         const std::size_t pair = end & ~std::size_t(1);
         const bool own = pair == actor->portal_pair, town_portal = portal_object(end) == 59;
@@ -758,6 +776,12 @@ auto World::portal_lets_in(std::size_t end, std::uint32_t now_ms) -> bool {
         if (hostilities && !own) return false;
         const bool declared = asker.hostile_at && now_ms < *asker.hostile_at + 5000u;
         if (declared || (!own && stranger)) { fight.impossible(now_ms); return false; }
+        const Level* leads_to = portal[end ^ 1].level;
+        if (town_portal && !own && leads_to && std::size_t(leads_to->id) < game_data->level_quest.size())
+            if (const int quest = game_data->level_quest[std::size_t(leads_to->id)][fight.game_expansion ? 1 : 0]; quest > 0 && !d2d::rules::quest::bit(quests(), quest, 0)) {
+                fight.impossible(now_ms);
+                return false;
+            }
         return true;
     }
 

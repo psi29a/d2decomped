@@ -24,6 +24,17 @@ namespace d2d::rules {
 // the same seed (0x596b48). tools/emu/flavie_talk.py.
 int flavie_block(bool warn, Rng& player_seed) { return warn ? player_seed(2) : 2 + int(player_seed.next() % 3); }
 
+bool quest_blocks_warp(int from, int destination, const WarpGates& gates) {
+    switch (destination) {
+    case level_ids::kDurielsLair: return gates.tomb_shut;                                          // FUN_0059db20
+    case level_ids::kDuranceOfHateLevel1: return gates.orb_whole && from != level_ids::kDuranceOfHateLevel1 + 1;   // FUN_005bbfa0
+    case level_ids::kAncientsWay:
+    case level_ids::kWorldstoneKeepLevel1: return from == level_ids::kArreatSummit && gates.ancients_up;   // FUN_0058d090
+    case level_ids::kWorldstoneChamber: return gates.baal_out;                                     // FUN_0058e640
+    default: return false;
+    }
+}
+
 // The save loader (FUN_00532be0, after "Woo!" version 6) copies each
 // difficulty's 96 bytes with FUN_0065c4d0(dst, src, 0x60, 1): for bit k =
 // 14, 30, .. while k < 0x2ae (quest words 0..41) it clears bits k - 1 and k

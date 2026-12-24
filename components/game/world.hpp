@@ -976,6 +976,7 @@ struct World {
     void swap_npcs(const Level* from);
     // The party left `from`: a town's vendors restock at their next opening.
     void leave_town(const Level* from);
+    void town_left(const Level& town, const Player* gone = nullptr);                 // a player out of it: its vendors' stocks (FUN_00537230)
     void act_change();
     void swap_npc_states(const Level* from);         // swap_npcs without the players' level change hooks
     void stones_up();                      // the Cairn Stones as their room comes up (InitFn 6)
@@ -1145,7 +1146,7 @@ struct World {
     // a player walking to either end stops taking it (take_portal -1).
     void close_portal_pair(std::size_t pair);
     bool portal_lets_in(std::size_t end, std::uint32_t now_ms);   // the actor through this World::portal
-    bool open_portal_at(float portal_x, float portal_y, std::uint32_t now_ms, int pair = -1);   // -1: the actor's own pair
+    bool open_portal_at(float portal_x, float portal_y, std::uint32_t now_ms, int pair = -1, std::optional<std::pair<float, float>> town_spot = {});   // -1: the actor's own pair; town_spot: not the town's portal spot
     // FUN_0056d130's spot (FUN_0064e810, field_spot): from (x, y) cells, a
     // 3 x 3 box (size 3) clear of 0x3e01 and expfield.d2's walk back clear of
     // 0xc01, over the grid, the items lying (0x200) and the units here (the

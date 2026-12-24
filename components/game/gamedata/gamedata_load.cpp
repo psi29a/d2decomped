@@ -929,6 +929,8 @@ void load_npcs(GameData& game_data, const d2d::mpq::Stack& mpqs) {
         const int id = num(lvs.get(row_index, "Id"));
         if (id < 0 || id > 1000) continue;
         if (std::size_t(id) >= game_data.area_level.size()) game_data.area_level.resize(std::size_t(id) + 1);
+        game_data.level_quest.resize(std::max(game_data.level_quest.size(), std::size_t(id) + 1));
+        game_data.level_quest[std::size_t(id)] = { num(lvs.get(row_index, "QuestFlag")), num(lvs.get(row_index, "QuestFlagEx")) };
         game_data.area_level[std::size_t(id)] = { num(lvs.get(row_index, "MonLvl1Ex")), num(lvs.get(row_index, "MonLvl2Ex")), num(lvs.get(row_index, "MonLvl3Ex")), num(lvs.get(row_index, "MonLvl1")) };
     }
     std::unordered_map<std::string, std::size_t> obj_row;

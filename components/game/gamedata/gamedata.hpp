@@ -374,6 +374,7 @@ struct GameData : ScreenLayouts {
     std::array<std::vector<std::string>, 3> unique_names;   // UniquePrefix / Suffix / Appellation, resolved
     std::array<std::string, 2> unique_formats;         // strings 0x6b9 ("%0 %1"), 0x6ba ("%0 %1 %2")
     std::vector<d2d::rules::ShrineRow> shrines;        // Shrines.txt
+    std::vector<std::array<int, 2>> level_quest;       // Levels.txt QuestFlag, QuestFlagEx, by Id: the quest another's town portal there asks for
     std::vector<std::array<int, 4>> area_level;        // Levels.txt MonLvl1Ex..3Ex, then classic MonLvl1, by Id
     std::vector<d2d::rules::LevelMon> level_mon;       // Levels.txt monster columns, by Id
     std::vector<d2d::rules::ObjGroup> obj_groups;      // objgroup.txt rows by Offset (FUN_00552610)
