@@ -234,9 +234,12 @@ int main(int argc, char** argv) try {
         if (line.rfind("most", 0) == 0) continue;
         if (line.rfind("event lines ", 0) == 0) { event_lines = std::strtoul(line.c_str() + 12, nullptr, 10); continue; }
         ++lines;
-        distinct.insert(line.substr(line.find(' ') + 1, 16));   // the hash column
+        // The sections after the header: the header word holds the tick, so a tick alone must not count as the state moving.
+        const std::size_t header_at = line.find("header=");
+        const std::size_t after_header = header_at == std::string::npos ? std::string::npos : line.find(' ', header_at);
+        distinct.insert(after_header == std::string::npos ? std::string() : line.substr(after_header + 1));
     }
-    std::printf("%d ticks, %zu distinct states, %zu event lines, %d level changes, %d processes\n", lines, distinct.size(), event_lines, hops, kProcesses);
+    std::printf("%d ticks, %zu distinct section states, %zu event lines, %d level changes, %d processes\n", lines, distinct.size(), event_lines, hops, kProcesses);
     assert(lines == kTicks && hops == 3);
     assert(distinct.size() > std::size_t(kTicks) / 2);
     assert(first.find("most monsters at once 0\n") == std::string::npos);
