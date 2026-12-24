@@ -986,7 +986,8 @@ int run_windowed(std::vector<std::uint8_t>& framebuffer,
         mouse.release_this_frame = false;
         mouse.rpress_this_frame = false;
         mouse.rrelease_this_frame = false;
-        mouse.wheel = 0;
+        mouse.wheel = mouse.wheel_up = mouse.wheel_down = 0;
+        mouse.any_key = false;
         std::string text_this_frame;
         bool        backspace_this_frame = false;
         std::vector<SDL_Keycode> keys_this_frame;
@@ -1514,6 +1515,7 @@ int run_windowed(std::vector<std::uint8_t>& framebuffer,
                     if (endgame.pressed && endgame_on_ok(mouse.x, mouse.y)) screen = Screen::Title;
                     endgame.pressed = false;
                 }
+                if (prev_screen == Screen::Endgame && mouse.any_key) screen = Screen::Title;     // 0x44d360: any key but a held one's repeat
                 render_endgame(framebuffer, *scene, endgame);
                 break;
             case Screen::Title:

@@ -221,7 +221,7 @@ auto ClientSession::update(std::vector<std::uint8_t>& framebuffer, const Mouse& 
             if (result == ControlsUI::kCancel) open_game_menu();          // FUN_0047e090(0, 1): back to the menu
             keys_this_frame.clear();
             mouse.down = mouse.press_this_frame = mouse.release_this_frame = mouse.rpress_this_frame = mouse.rdown = false;
-            mouse.wheel = 0;
+            mouse.wheel = mouse.wheel_up = mouse.wheel_down = 0;
         }
         // ESC handled globally in handle_sdl_events (returns to Title).
         // D2 movement: press or hold the left button on the ground
@@ -418,11 +418,13 @@ auto ClientSession::update(std::vector<std::uint8_t>& framebuffer, const Mouse& 
         // Run's key let go (0x4691c0): back to walking, unless the toggle runs.
         if (run_held && !function_held(keys::kRun)) { send(cmd::Run{ false }); run_held = false; }
         // The wheel's functions (Previous / Next Skill by default) when nothing else scrolls.
-        if (mouse.wheel != 0 && pad_field_or_free()) {
-            const auto fired = keys::actions_of(key_table, mouse.wheel > 0 ? keys::kWheelUp : keys::kWheelDown);
-            if (std::ranges::contains(fired, int(keys::kPreviousSkill))) skillbar.cycle(-1);
-            if (std::ranges::contains(fired, int(keys::kNextSkill))) skillbar.cycle(1);
-        }
+        if (pad_field_or_free())
+            for (const auto& [steps, turned] : { std::pair{ mouse.wheel_up, keys::kWheelUp }, std::pair{ mouse.wheel_down, keys::kWheelDown } })
+                for (int step = 0; step < steps; ++step) {
+                    const auto fired = keys::actions_of(key_table, turned);
+                    if (std::ranges::contains(fired, int(keys::kPreviousSkill))) skillbar.cycle(-1);
+                    if (std::ranges::contains(fired, int(keys::kNextSkill))) skillbar.cycle(1);
+                }
         // The game's save (FUN_0052e2a0: every player): Baal dead, the last portal.
         if (std::exchange(world.save_due, false)) save();
         // Classic Terror's End: the game closed under the player (FUN_00530590).

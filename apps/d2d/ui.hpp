@@ -126,6 +126,8 @@ struct Mouse {
     bool rrelease_this_frame = false;  // right button, falling edge
     bool rdown = false;                // right button (or a Right-hand Skill click key) held
     int  wheel = 0;                    // wheel notches this frame, +up
+    int  wheel_up = 0, wheel_down = 0; // in a game, its steps this frame (rules::wheel_step)
+    bool any_key = false;              // a key went down this frame, a held one's repeat not
 };
 
 // Composite the chrome for one button. D2's chrome DC6s come in two shapes

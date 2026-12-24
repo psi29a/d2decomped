@@ -11,6 +11,7 @@
 #include <log.hpp>
 #include <text_units.hpp>
 #include <userdir.hpp>
+#include <wheel.hpp>
 
 #include <atomic>
 #include <cstddef>
@@ -67,6 +68,7 @@ void handle_sdl_events(SDL_Event& event, Mouse& mouse, Screen& current_screen,
         return;
     }
     if (event.type == SDL_EVENT_KEY_DOWN) {
+        mouse.any_key = mouse.any_key || !event.key.repeat;
         if (event.key.key == SDLK_ESCAPE) {
             // Esc pops one layer up:
             //   Title       -> quit
@@ -123,6 +125,10 @@ void handle_sdl_events(SDL_Event& event, Mouse& mouse, Screen& current_screen,
         const int ticks = int(wheel_rest);
         wheel_rest -= float(ticks);
         mouse.wheel += ticks;
+        static float turn = 0.f;
+        const int step = d2d::rules::wheel_step(turn, event.wheel.y);
+        mouse.wheel_up += step > 0;
+        mouse.wheel_down += step < 0;
     } else if (event.type == SDL_EVENT_MOUSE_BUTTON_UP) {
         mouse.x = int(event.button.x);
         mouse.y = int(event.button.y);
