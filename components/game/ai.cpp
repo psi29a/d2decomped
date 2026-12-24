@@ -2691,6 +2691,7 @@ bool monster_update(const GameData& game_data, const Level& level, Monster& mons
         const int x = subtile(unit.x), y = subtile(unit.y);
         while (monster.skill_frame < std::min(frame, 12))
             if (++monster.skill_frame >= 4 && !frozen) {
+                unit.cast_light = 0;   // LAB_004c67f9: any do's, here an interrupted bolt's
                 const auto [aim_x, aim_y] = d2d::rules::andariel_spray_aim(d2d::rules::direction64(x, y, monster.skill_x, monster.skill_y), monster.skill_frame);
                 andariel_missile(game_data, monster, "andarielspray", float(aim_x) / 5, float(aim_y) / 5, now_ms, missiles, skill_level(game_data, monster, d2d::rules::kAndrialSpray));
             }

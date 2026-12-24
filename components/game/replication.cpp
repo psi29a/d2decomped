@@ -293,7 +293,7 @@ std::vector<std::uint8_t> encode_view(const GameData& game_data, const View& vie
 }
 
 // encode_view's inverse onto `view`: false on malformed bytes.
-bool apply_view(const GameData& game_data, std::span<const std::uint8_t> bytes, View& view) {
+static bool read_view(const GameData& game_data, std::span<const std::uint8_t> bytes, View& view) {
     if (bytes.empty() || bytes[0] != 0x70) return false;
     wire::In input{ bytes };
     auto byte = [&] { return int(input.get<std::uint8_t>()); };
@@ -301,8 +301,13 @@ bool apply_view(const GameData& game_data, std::span<const std::uint8_t> bytes, 
     auto i32 = [&] { return int(input.get<std::int32_t>()); };
     auto f32 = [&] { return input.get<float>(); };
     auto u32 = [&] { return input.get<std::uint32_t>(); };
-    if (byte()) { view.monsters.clear(); view.npc_states.clear(); }   // a keyframe
-    view.level = level_of(game_data, i32());
+    const bool keyframe = byte() != 0;
+    const int level_id = i32();
+    if (!input.ok) return false;
+    if (keyframe) { view.monsters.clear(); view.npc_states.clear(); }
+    view.level = level_of(game_data, level_id);
+    std::optional<std::vector<View::Shot>> missiles;   // on the host's clock: shown only once the whole View applies, when the caller moves them onto its own
+    std::uint32_t missiles_clock_ms = 0;
     // A section's body, or nothing when it's unchanged.
     auto body = [&](auto&& read) {
         if (!byte()) return;
@@ -432,8 +437,8 @@ bool apply_view(const GameData& game_data, std::span<const std::uint8_t> bytes, 
         }
     });
     body([&] {
-        view.missiles.clear();
-        view.clock_ms = u32();
+        missiles.emplace();
+        missiles_clock_ms = u32();
         for (int count = u16(); count > 0 && input.ok; --count) {
             const auto name = input.str();
             const float x = f32(), y = f32();
@@ -451,7 +456,7 @@ bool apply_view(const GameData& game_data, std::span<const std::uint8_t> bytes, 
             for (auto& value : motion.limit) value = i32();
             const int light = i32();
             if (const auto found = game_data.missiles.find(name); found != game_data.missiles.end())
-                view.missiles.push_back({ &found->second, x, y, dir, born, sound, anim_rate, motion_z, dies, std::nullopt, motion, light, born });
+                missiles->push_back({ &found->second, x, y, dir, born, sound, anim_rate, motion_z, dies, std::nullopt, motion, light, born });
         }
     });
     body([&] {
@@ -624,7 +629,16 @@ bool apply_view(const GameData& game_data, std::span<const std::uint8_t> bytes, 
         const auto hush = std::uint8_t(byte());
         view.sounds.push_back({ when_ms, snd, x, y, owner, unit, hush });
     }
-    return input.ok && input.offset == bytes.size() && view.level;
+    if (!input.ok || input.offset != bytes.size() || !view.level) return false;
+    if (missiles) { view.missiles = std::move(*missiles); view.clock_ms = missiles_clock_ms; }
+    return true;
+}
+
+bool apply_view(const GameData& game_data, std::span<const std::uint8_t> bytes, View& view) {
+    const auto* const shown_level = view.level;
+    if (read_view(game_data, bytes, view)) return true;
+    if (view.level != shown_level) view.missiles.clear();   // they were the last level's
+    return false;
 }
 
 }  // namespace d2d::game

@@ -733,16 +733,19 @@ auto Fight::pets_turn(std::uint32_t now_ms, float elapsed, const Crowd& crowd, b
                 const auto ticks = std::int64_t((now_ms - unit.mode_ms) / 40);
                 const int reached = int(std::min<std::int64_t>(ticks * pet.seq_rate / 256, std::int64_t(pet.seq->size()) - 1));
                 for (; pet.seq_done <= reached; ++pet.seq_done)
-                    if ((*pet.seq)[std::size_t(pet.seq_done)].event == 1)
+                    if ((*pet.seq)[std::size_t(pet.seq_done)].event == 1) {
+                        unit.cast_light = 0;
                         shadow_cast(pet, now_ms, crowd, d2d::rules::seq_step_row(pet.seq_done, pet.seq_rate) % 2 ? 2 : 1);
+                    }
                 if (now_ms < monster.mode_until) continue;
                 pet.seq = nullptr;
                 pet.cast = -1;
                 set_mode(*game_data, monster, "NU", now_ms);
             }
             if (!revived && monster.mode != "NU" && monster.mode != "WL" && monster.mode != "RN" && monster.mode != "GH" && monster.mode != "DT") {
-                if (!monster.struck && (pet.target >= 0 || pet.target_hero >= 0 || pet.cast >= 0) && mode_has_action(*game_data, monster, monster.mode)
-                    && now_ms >= unit.mode_ms + action_due_ms(*game_data, monster, monster.mode)) {   // FUN_005539b0's tick at its mode rate
+                const bool action_due = mode_has_action(*game_data, monster, monster.mode) && now_ms >= unit.mode_ms + action_due_ms(*game_data, monster, monster.mode);   // FUN_005539b0's tick at its mode rate
+                if (action_due && pet.cast >= 0) unit.cast_light = 0;
+                if (!monster.struck && (pet.target >= 0 || pet.target_hero >= 0 || pet.cast >= 0) && action_due) {
                     monster.struck = true;
                     const auto monster_index = std::size_t(std::max(pet.target, 0));
                     Hero* const struck_player = pet.target_hero >= 0 ? hero_of(pet.target_hero) : nullptr;
@@ -917,10 +920,9 @@ auto Fight::pets_turn(std::uint32_t now_ms, float elapsed, const Crowd& crowd, b
                                  &spawning.levels[level], game_players(), &spawning);
             spider_lays(*game_data, monster, from_x, from_y, now_ms, missiles);
             monster_shows(monster, now_ms);
-            if (monster.mode != std::exchange(monster.last_mode, monster.mode)) monster.unit.cast_light = 0;
             if (const auto* started = game_data->skills.get(std::exchange(monster.skill_sound, -1))) {   // FUN_004c6140, as Fight::monster_sounds
                 start_cast_overlay(*started, false, monster.one_shots, now_ms);
-                monster.unit.cast_light = cast_light(*started);
+                light_monster_cast(monster, *started);
             }
             pet.target = monster.searched >= 0 && std::size_t(monster.searched) < monsters.size() ? monster.searched : -1;   // its think's search pick, a monster
             for (std::size_t i = 0; i < monsters.size(); ++i)
@@ -1772,14 +1774,13 @@ auto Fight::pet_think_turn(Pet& pet, std::uint32_t now_ms, float elapsed, const 
             const std::string_view mode = act.kind == Kind::skill && act.mode < 16 && game_data->npc_timing(monster.npc, kMonsterModes[std::size_t(act.mode)]).directions
                                               ? kMonsterModes[std::size_t(act.mode)] : "A1";
             monster.next_act = now_ms + std::uint32_t(std::max(act.frames, 0)) * 40;
-            unit.cast_light = 0;
             if (const auto* started = game_data->skills.get(pet.cast)) {       // its castoverlay (FUN_004c6140)
                 start_cast_overlay(*started, false, monster.one_shots, now_ms);
-                unit.cast_light = cast_light(*started);
+                light_monster_cast(monster, *started);
                 if (level) monster_start_shows({ *game_data, *level, pending, now_ms }, *started, { unit.x, unit.y, act.x, act.y, pet.level, unit.facing.now });
             }
             if (!game_data->npc_timing(monster.npc, mode).directions) {   // no frames for it (a trap): at once
-                if (pet.cast >= 0) pet_cast(pet, now_ms, crowd);
+                if (pet.cast >= 0) { unit.cast_light = 0; pet_cast(pet, now_ms, crowd); }
                 pet.cast = -1;
                 monster.next_act = std::max(monster.next_act, now_ms + 40);
                 break;
