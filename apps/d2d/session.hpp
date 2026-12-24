@@ -13,6 +13,7 @@
 #include "input/pad_hold.hpp"
 #include "input/pad_items.hpp"
 #include "input/pad_snap.hpp"
+#include "input/stick_gait.hpp"
 #include "input/teleport_aim.hpp"
 #include "input/touch/effects.hpp"
 #include "input/touch/gestures.hpp"
@@ -440,10 +441,11 @@ struct ClientSession {
     // toggle says; `attack` / `attack_down` / `alt` are its buttons, which
     // hit what is in reach. The first player's is set each frame by main,
     // the other co-op players' by coop_pad.
-    struct PadMove { float x = 0, y = 0; bool active = false, attack = false, attack_down = false, alt = false; bool aim = false; float aim_x = 0, aim_y = 0, aim_magnitude = 0; };
+    struct PadMove { float x = 0, y = 0; bool active = false, attack = false, attack_down = false, alt = false; bool aim = false; float aim_x = 0, aim_y = 0, aim_magnitude = 0; float tilt = 1; };
     struct PadPlayer {
         PadMove move;
         TeleportAim teleport;
+        pad::StickGait gait;                      // a slight tilt walks with the run toggle on
         bool walking = false;                     // last frame's stick walk, to send a fresh walk once
         float face_x = 0.707f, face_y = 0.707f;   // the facing the pad last pointed (world, south at first)
         int target = -1;                          // the monster the held button stays on
@@ -468,10 +470,12 @@ struct ClientSession {
     using Send = std::function<void(const Command&)>;
     // The pad's walk and its buttons for the hero at `unit` (`field`: no
     // panel or menu is up), the commands out through `out`.
-    void pad_walk(PadPlayer& player_pad, const UnitState& unit, bool dead, bool field, const Send& out);
+    void pad_walk(PadPlayer& player_pad, const UnitState& unit, bool running, bool dead, bool field, const Send& out);
     // The wasd_move toggle's walk for the screen's player this frame (`field`: the keys are free to
     // walk; `other_walks`: the stick or the mouse walks now, so letting go sends no stop).
     void key_walk_frame(bool field, bool other_walks, const Send& out);
+    [[nodiscard]] bool run_toggled() const { return view.running || pad.gait.eased; }   // the toggle, whatever the stick's tilt does
+    void toggle_run();
     struct PadPick { enum Kind { kNone, kMonster, kItem, kThing, kWarp } kind = kNone; int id = -1; float x = 0, y = 0; };
     PadPick contextual_pick;
     std::string skill_note;                          // why the last pad press didn't go, shown until skill_note_until
@@ -489,6 +493,7 @@ struct ClientSession {
     hold_confirm::Hold pad_hold;
     pad::Family pad_family = pad::Family::Xbox;   // the screen's pad's button labels (main sets it)
     void draw_pad_tips(std::vector<std::uint8_t>& framebuffer, int mouse_x, const KeptHover& tip, const d2d::d2s::Item* item) const;
+    void draw_pad_menus(std::vector<std::uint8_t>& framebuffer) const;   // the buttons of the screens without an item bar
     void draw_pad_items(std::vector<std::uint8_t>& framebuffer, const Mouse& mouse, const KeptHover& tip) const;
     [[nodiscard]] PadPick pad_action_pick();
     [[nodiscard]] PadPick pad_attack_pick();       // the foe the pad's skill would hit now: lit, and named at the top

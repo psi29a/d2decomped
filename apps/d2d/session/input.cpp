@@ -550,11 +550,12 @@ auto ClientSession::pad_pick(const PadPlayer& player_pad, const UnitState& unit,
         return { PadPick::kThing, thing.id, thing.x, thing.y };
     }
 
-auto ClientSession::pad_walk(PadPlayer& player_pad, const UnitState& unit, bool dead, bool field, const Send& out) -> void {
+auto ClientSession::pad_walk(PadPlayer& player_pad, const UnitState& unit, bool running, bool dead, bool field, const Send& out) -> void {
         const bool walk = field && player_pad.move.active && !dead;
+        if (const auto run = player_pad.gait.step(running, walk, player_pad.move.tilt, now_ms)) out(cmd::Run{ *run });
         if (walk) {
             const auto step = pad::world_step(player_pad.move.x, player_pad.move.y, kIsoW, kIsoH, 6.f);
-            // Walk or run is the run toggle's (R, the left stick's click), as with the mouse.
+            // Walk or run is the run toggle's (R, the left stick's click), as with the mouse; with it on, a slight tilt walks.
             out(cmd::Move{ unit.x + step.x, unit.y + step.y, !player_pad.walking });
         } else if (player_pad.walking) {
             out(cmd::Move{ unit.x, unit.y, true });   // stick centred: stop here, not at the old destination
@@ -573,7 +574,11 @@ auto ClientSession::key_walk_frame(bool field, bool other_walks, const Send& out
         const key_walk::Step step = key_walk::direction(wasd_move, field, keys_down);
         key_player.move = PadMove{ step.x, step.y, step.active };
         if (!step.active && key_player.walking && other_walks) { key_player.walking = false; return; }   // the stick's or mouse's walk goes on
-        pad_walk(key_player, lan_client ? view.player : focused().player, view.dead && !view.ghost, field, out);   // a ghost walks
+        pad_walk(key_player, lan_client ? view.player : focused().player, view.running, view.dead && !view.ghost, field, out);   // a ghost walks
+    }
+
+auto ClientSession::toggle_run() -> void {
+        if (const auto run = pad.gait.toggle(view.running)) send(cmd::Run{ *run });
     }
 
 auto ClientSession::coop_seat(int seat, int colour, const pad::Sample& pad_now) -> void {
@@ -758,11 +763,13 @@ auto ClientSession::field_play(PadPlayer& player_pad, pad::Mapper& mapper, const
                       const Send& out) -> std::vector<pad::Key> {
         const auto actions = mapper.step(sample, pad::Context::Game, seconds);
         player_pad.move = { actions.move_x, actions.move_y, actions.move_active, actions.click_press, actions.click_down, actions.rclick_press,
-                            actions.aim_active, actions.aim_x, actions.aim_y };
+                            actions.aim_active, actions.aim_x, actions.aim_y, actions.aim_magnitude, actions.move_tilt };
         std::vector<pad::Key> opens;
         for (const pad::Key key : actions.keys)
             switch (key) {
-                case pad::Key::ToggleRun:   out(cmd::Run{ !hero_there.running }); break;
+                case pad::Key::ToggleRun:
+                    if (const auto run = player_pad.gait.toggle(hero_there.running)) out(cmd::Run{ *run });
+                    break;
                 case pad::Key::Belt1:       out(cmd::UseBelt{ 0 }); break;
                 case pad::Key::Belt2:       out(cmd::UseBelt{ 1 }); break;
                 case pad::Key::Belt3:       out(cmd::UseBelt{ 2 }); break;
@@ -777,7 +784,7 @@ auto ClientSession::field_play(PadPlayer& player_pad, pad::Mapper& mapper, const
         player_pad.wants_strip = actions.panel_strip;
         const bool dead = hero_there.pmode == game::kModeDT || hero_there.pmode == game::kModeDD;
         const bool field = !game_menu.open;
-        pad_walk(player_pad, hero_there.player, dead && !hero_there.ghost, field, out);   // a ghost walks
+        pad_walk(player_pad, hero_there.player, hero_there.running, dead && !hero_there.ghost, field, out);   // a ghost walks
         apply_skill_pad(player_pad, hero_there.player, dead, field, hero_there.character.name, int(hero_there.character.header.right_skill),
                         hero_there.character.header.expansion(), actions, out);
         static constexpr std::array<pad::Key, 5> kPanelKeys = {

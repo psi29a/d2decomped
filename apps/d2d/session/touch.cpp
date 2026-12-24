@@ -1062,7 +1062,7 @@ void ClientSession::drive_touch() {
         else touch_stop_chase = false;
         touch_skill_hold.clear(); touch_teleport.clear();
         const Send stop = [this](const Command& command) { send(command); };
-        pad_walk(touch_player, view.player, view.dead, false, stop);
+        pad_walk(touch_player, view.player, view.running, view.dead, false, stop);
         touch::cancel_modal_gestures(touch_effect.modal, touch_input, touch_get_hold, touch_skill_hold, touch_ground_finger);
         if (touch_effect.modal) touch_get_inside = false;
         touch_input.clear();
@@ -1084,7 +1084,7 @@ void ClientSession::drive_touch() {
         touch_cancel_skill_chase(); touch_skill_hold.clear();
     }
     touch_stop_skill_chase(touch_player.move.active);
-    pad_walk(touch_player, view.player, false, true, out);
+    pad_walk(touch_player, view.player, view.running, false, true, out);
     drive_touch_skill_hold();
     touch_attack_pick = pad_pick(touch_player, view.player, false);
     touch_interact_pick = pad_pick(touch_player, view.player, true, {}, false);

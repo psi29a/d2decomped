@@ -51,11 +51,11 @@ shoulders cast the skills put on them; in a panel they click and step.
 
 | Pad | In game | In the menus |
 |---|---|---|
-| Left stick | Walk (run follows the run toggle) | Move the cursor |
+| Left stick | Walk; with the run toggle on, a slight tilt walks and a fuller one runs | Move the cursor |
 | Right stick | Aim: turn to the thing to hit or use, without walking; with a panel open, move the cursor; in the wheel, pick. Click: Interact, to talk, pick up or use what's highlighted (in a panel or a store: use the item under the cursor) | Move the cursor |
 | A / B / X / Y, LB / RB | The skill on that button (LT held: the second bank). In a panel A clicks and B backs out; X moves the item to the other page, buys it or marks it to sell; Y compares; the shoulders step the panels or the store's tabs | A clicks, B backs out; the shoulders step the screen's buttons |
 | Right trigger | The main skill (Attack until you assign one): a fresh press also picks up, talks or uses | Left click |
-| Left trigger | Held: the second bank. A short tap swaps weapons. With a panel open: the cursor to the other side | |
+| Left trigger | Held: the second bank, whose row always shows small above the first. A short tap swaps weapons. With a panel open: the cursor to the other side | |
 | View (back) | The skill wheel: assign skills and actions | — |
 | Menu (start) | The panel list (Character, Inventory, Skill Tree, Automap, Quests, ...); in a panel, the game menu | Enter |
 | D-pad | Belt slots 1–4, with LT held for the mercenary; with a panel open the cursor hops from box to box: items, slots and the panel's buttons | Up, down, left, right |

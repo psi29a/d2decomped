@@ -504,7 +504,7 @@ auto ClientSession::walk(const Mouse& mouse, bool over_ui, Audio& audio, std::ui
             const bool touch_field_walk = touch_enabled && last_device == touch::LastDevice::Touch && touch_shows_field_controls();
             const UnitState& walk_from = lan_client ? view.player : focused().player;   // a LAN client's own World never moves: the host's View
             if (!touch_field_walk)
-                pad_walk(pad, walk_from, view.dead && !view.ghost, field, to_world);   // a ghost walks
+                pad_walk(pad, walk_from, view.running, view.dead && !view.ghost, field, to_world);   // a ghost walks
             else if (pad.walking) {
                 to_world(cmd::Move{ walk_from.x, walk_from.y, true });
                 pad.walking = false;

@@ -348,7 +348,7 @@ auto ClientSession::update(std::vector<std::uint8_t>& framebuffer, const Mouse& 
                                                       [&](int action) { return fires(action); });
             if (fires(keys::kInventory)) toggle_inventory();
             if (fires(keys::kSkillTree)) toggle_skill_tree();   // both right-hand panels
-            if (fires(keys::kToggleRun)) send(cmd::Run{ !view.running });
+            if (fires(keys::kToggleRun)) toggle_run();
             if (fires(keys::kSwapWeapons) && character.expansion) send(cmd::SwapWeapons{});   // 0x492770
             for (int slot = 0; slot < 16; ++slot)
                 if (fires(slot < 8 ? keys::kSkill1 + slot : keys::kSkill9 + slot - 8)) skill_hotkey(slot, mouse.x, mouse.y);
@@ -361,7 +361,7 @@ auto ClientSession::update(std::vector<std::uint8_t>& framebuffer, const Mouse& 
                 if (fires(keys::kBelt1 + belt)) send(cmd::UseBelt{ belt, (SDL_GetModState() & SDL_KMOD_SHIFT) != 0 });
             for (int phrase = 0; phrase < 8; ++phrase)
                 if (fires(phrase < 7 ? keys::kSay1 + phrase : int(keys::kSayRetreat))) say(phrase);
-            if (fires(keys::kRun) && !view.running) { send(cmd::Run{ true }); run_held = true; }   // 0x469000: run while held
+            if (fires(keys::kRun) && !run_toggled()) { send(cmd::Run{ true }); run_held = true; }   // 0x469000: run while held
             if (fires(keys::kClearScreen)) clear_screen();
             if (fires(keys::kClearMessages)) chat_lines.clear();   // FUN_004a01e0: every line's time out; 0x452090
             if (fires(keys::kPreviousSkill)) skillbar.cycle(-1);
@@ -1209,7 +1209,7 @@ auto ClientSession::update(std::vector<std::uint8_t>& framebuffer, const Mouse& 
         const bool run_click = mouse.press_this_frame && on_run;
         if (run_click) { run_down = true; audio.play_sfx(*scene, d2d::rules::sound_ids::kCursorButtonClick, 1.f, 0); }
         if (mouse.release_this_frame) {
-            if (run_down && on_run) send(cmd::Run{ !view.running });
+            if (run_down && on_run) toggle_run();
             run_down = false;
         }
         // A press on a globe turns its text on or off for good (FUN_00499500).

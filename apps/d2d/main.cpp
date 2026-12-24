@@ -1427,7 +1427,7 @@ int run_windowed(std::vector<std::uint8_t>& framebuffer,
             session.pad.move = screen == Screen::InGame
                 ? ClientSession::PadMove{ pad_actions.move_x, pad_actions.move_y, pad_actions.move_active,
                                 pad_field && pad_actions.click_press, pad_field && pad_actions.click_down, pad_field && pad_actions.rclick_press,
-                                pad_actions.aim_active, pad_actions.aim_x, pad_actions.aim_y, pad_actions.aim_magnitude }
+                                pad_actions.aim_active, pad_actions.aim_x, pad_actions.aim_y, pad_actions.aim_magnitude, pad_actions.move_tilt }
                 : ClientSession::PadMove{};
             if (session.touch_enabled && session.last_device == touch::LastDevice::Touch && session.pad_field()) session.pad.move = {};
         }

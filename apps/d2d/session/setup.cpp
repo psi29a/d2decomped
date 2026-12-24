@@ -302,7 +302,7 @@ auto ClientSession::new_game() -> void {
 // to the registry's "Always Run" beside FUN_0047f130's "Mini Panel".
 auto ClientSession::game_ended() -> void {
         if (!cfg_file.empty() && !d2d::userdir::save_cfg(cfg_file, { { "mini_panel", mini_panel::saved(game_menu.restore_mini) },
-                                                                     { "always_run", always_run::saved(view.running, run_held) } }))
+                                                                     { "always_run", always_run::saved(run_toggled(), run_held) } }))
             d2d::log::warn("d2d.cfg: mini_panel and always_run not saved");
     }
 

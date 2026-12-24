@@ -558,6 +558,20 @@ void render_world(std::vector<std::uint8_t>& framebuffer,
             shadow_composite(framebuffer, *unit.anim, unit.dir, elapsed, anchor_x, anchor_y);
         }
     }
+    // d2d's own: a pad's foe, ringed on the ground under it, red with a dark edge.
+    if (g_drawn.foe_ring) {
+        const auto [centre_x, centre_y] = iso_point((*g_drawn.foe_ring)[0], (*g_drawn.foe_ring)[1]);
+        constexpr int kHalf = 32;
+        for (int down = -kHalf / 2; down <= kHalf / 2; ++down)
+            for (int across = -kHalf; across <= kHalf; ++across) {
+                const int x = centre_x + across, y = centre_y + down;
+                const float off = std::abs(std::hypot(float(across), float(down) * 2) - 27.f);
+                if (off > 4.f || x < 0 || y < 0 || x >= screen_w || y >= ui_height()) continue;
+                auto* pixel = &framebuffer[(std::size_t(y) * std::size_t(screen_w) + std::size_t(x)) * 4];
+                if (off < 2.2f) { pixel[0] = 255; pixel[1] = 84; pixel[2] = 56; }
+                else for (int channel = 0; channel < 3; ++channel) pixel[channel] /= 3;
+            }
+    }
     set_phase(MainPhase::IngameWalls);
     // Walls / trees / roofs — same row-major sweep, per-cell one-pass
     // draw. All non-floor orientation types share the same iso

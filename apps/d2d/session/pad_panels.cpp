@@ -740,6 +740,36 @@ auto ClientSession::pad_bar_text() const -> std::string {
     return text;
 }
 
+// An NPC's menu has its buttons on its lines: Primary's by the lit one, Back's by the last, which closes it.
+// The other screens have them along the foot.
+auto ClientSession::draw_pad_menus(std::vector<std::uint8_t>& framebuffer) const -> void {
+    if (!scene || controls.open || help.open || gold_box || skillbar.picking || skill_strip >= 0) return;
+    const std::string choose = pad::glyph(pad_config.bindings, pad::Action::Primary), back = pad::glyph(pad_config.bindings, pad::Action::Back);
+    if (npc_menu.npc >= 0) {
+        const int last = int(npc_menu.lines.size()) - 1;
+        int base = npc_menu.y;
+        for (int index = 0; index <= last; ++index) {
+            const auto& line = npc_menu.lines[std::size_t(index)];
+            base += line.height;
+            const int top = base - 14;                                  // the line's letters stand on its foot
+            const auto beside = [&](const std::string& button, int left) {
+                darken_box(framebuffer, left - 2, top - 1, prompt_width(*scene, button, 0) + 4, prompt_height(0) + 2, 1);
+                draw_prompt(framebuffer, *scene, left, top, button, kPromptGold, {}, 0);
+            };
+            if (index == npc_menu.selected && !line.header) beside(choose, npc_menu.x - prompt_width(*scene, choose, 0) - 4);
+            if (index == last && !line.header && line.action == NpcMenuState::kClose) beside(back, npc_menu.x + npc_menu.box_width + 4);
+        }
+        return;
+    }
+    std::string words;
+    if (speech.npc >= 0) words = back + " Close";
+    else if (game_menu.open) words = choose + " Select    " + back + " Back";
+    else if (waypoint.open) words = choose + " Travel    " + back + " Close";
+    else if (tree_open) words = choose + " Learn    " + back + " Close";
+    else if (quest_log.open || party.open) words = choose + " Select    " + back + " Close";
+    if (!words.empty()) draw_prompt_plate(framebuffer, *scene, ui_width() / 2, ui_height() - (ui_height() >= 600 ? 0x4a : 0x26) - prompt_height() - 6, words);
+}
+
 // The frame round the box under the cursor, the marks on items to sell, the
 // descriptions and the action bar: over every panel.
 auto ClientSession::draw_pad_items(std::vector<std::uint8_t>& framebuffer, const Mouse& mouse, const KeptHover& tip) const -> void {

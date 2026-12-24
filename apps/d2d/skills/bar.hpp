@@ -414,13 +414,22 @@ struct SkillBar {
                 for (int index = 0; index < 6; ++index)
                     column(index, mode_slots[std::size_t(index)], mode_labels[std::size_t(index)]);
                 column(6, mode_main, mode_main_label);
-                // The bank LT brings up, above its buttons; nothing when it's empty.
-                const bool other_bank = !wheel_on && std::ranges::any_of(mode_other, [](int id) { return id != skillpad::kEmpty; });
+                // The bank LT brings up, above its buttons; a place with nothing on it is an empty square.
+                const bool other_bank = !wheel_on;
                 const int other_top = kTrayBottom - kIcon - 6 - kIcon / 2;
                 if (other_bank)
                     for (std::size_t index = 0; index < mode_other.size(); ++index) {
                         const int column_x = kTrayLeft + int(index) * kPitch;
-                        if (skillpad::binds_action(mode_other[index])) {
+                        if (mode_other[index] == skillpad::kEmpty) {
+                            const int place_x = column_x + kIcon / 4, side = kIcon / 2;
+                            darken_box(framebuffer, place_x, other_top, side, side, 2);
+                            for (int step = 0; step < side; ++step)
+                                for (const auto& [pixel_x, pixel_y] : { std::pair{ place_x + step, other_top }, std::pair{ place_x + step, other_top + side - 1 },
+                                                                        std::pair{ place_x, other_top + step }, std::pair{ place_x + side - 1, other_top + step } }) {
+                                    auto* pixel = &framebuffer[(std::size_t(pixel_y) * std::size_t(ui_width()) + std::size_t(pixel_x)) * 4];
+                                    pixel[0] = 74; pixel[1] = 64; pixel[2] = 42;
+                                }
+                        } else if (skillpad::binds_action(mode_other[index])) {
                             const std::string words(skillpad::action_label(mode_other[index], false));
                             draw_prompt_within(framebuffer, *scene, { column_x, other_top, kIcon, kIcon / 2 }, words, { 120, 108, 74 });
                         } else small_icon(mode_other[index], column_x + kIcon / 4, other_top);

@@ -171,7 +171,7 @@ auto ClientSession::present_skill_pad() -> void {
         skillbar.mode_labels[std::size_t(index)] = label_of(pad::kSkillSlots[std::size_t(index)]);
     }
     skillbar.mode_main = shown_id(sheet.trigger(alternate));
-    skillbar.mode_other[skillpad::kSlots] = !alternate && sheet.alt_main == skillpad::kUnset ? skillpad::kEmpty : shown_id(sheet.trigger(!alternate));
+    skillbar.mode_other[skillpad::kSlots] = shown_id(sheet.trigger(!alternate));
     skillbar.mode_main_label = label_of(pad::Action::MainSkill);
     skillbar.mode_set = pad::glyph(pad::Button::LeftTrigger);
     // Show Items on a button of its own takes the place of the slot it left without one.
@@ -217,6 +217,14 @@ auto ClientSession::present_skill_pad() -> void {
             if (sheet.slot(alternate, index) == skill) return skillbar.mode_labels[std::size_t(index)];
         return sheet.trigger(alternate) == skill ? skillbar.mode_main_label : otherwise;
     };
+    // Interact's own button, and the slot it is on too: either will do.
+    const auto interact_buttons = [&] {
+        const auto own = pad::button_of(pad_config.bindings, pad::Action::Interact);
+        const std::string slot = button_for(skillpad::kInteract, {});
+        if (own == pad::Bindings::kNone || slot == pad::glyph(own)) return slot;
+        const std::string click = std::string(own == pad::Button::LeftStick || own == pad::Button::RightStick ? "Click " : "") + pad::glyph(own);
+        return slot.empty() ? click : slot + " or " + click;
+    };
     if (pad.going.button >= 0 && skillbar.mode_note.empty())
         skillbar.mode_note = (pad.going.button == skillpad::kSlots ? skillbar.mode_main_label : skillbar.mode_labels[std::size_t(pad.going.button)]) + " Stop";
     if (pad.teleport.ground && pad.teleport.placing(now_ms)) {
@@ -228,7 +236,7 @@ auto ClientSession::present_skill_pad() -> void {
     if (const std::string attack = button_for(0, {}); !attack.empty() && contextual_pick.kind == PadPick::kMonster)
         skillbar.mode_hint = attack + " " + pick_label(contextual_pick);
     if (const PadPick use = pad_action_pick(); use.kind != PadPick::kNone)
-        skillbar.mode_hint += (skillbar.mode_hint.empty() ? "" : "    ") + button_for(skillpad::kInteract, label_of(pad::Action::Interact)) + " " + pick_label(use);
+        skillbar.mode_hint += (skillbar.mode_hint.empty() ? "" : "    ") + interact_buttons() + " " + pick_label(use);
     // With the second set in hand the belt's buttons are the mercenary's.
     if (alternate && view.merc && view.merc_sheet)
         if (const auto drink = std::ranges::find_if(character.items, [](const auto& item) { return item.location == d2d::d2s::item_location::kBelt; }); drink != character.items.end())
