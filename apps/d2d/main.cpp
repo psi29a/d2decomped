@@ -1762,13 +1762,13 @@ int run_windowed(std::vector<std::uint8_t>& framebuffer,
                     update_button(*button, mouse, screen, quit);
                 if (play && csu.selected >= 0 && csu.selected < count) screen = Screen::InGame;
                 if (chosen_difficulty >= 0) screen = Screen::InGame;
-                // d2d's own: a save from before 1.10 is listed, not opened or converted.
+                // d2d's own: a save from before 1.10, or a damaged one, is listed, not opened or converted.
                 if ((screen == Screen::InGame || csu.convert_btn.clicked) && csu.selected >= 0 && csu.selected < count
-                    && d2d::d2s::too_old(scene->saves[std::size_t(csu.selected)])) {
+                    && scene->saves[std::size_t(csu.selected)].refused) {
                     screen = Screen::CharSelect;
                     chosen_difficulty = -1;
                     csu.convert_btn.clicked = false;
-                    csu.popup = d2d::d2s::kTooOldReason;
+                    csu.popup = scene->saves[std::size_t(csu.selected)].refused;
                     csu.popup_return = Screen::CharSelect;
                     d2d::log::info("charselect: {}: {}", scene->saves[std::size_t(csu.selected)].name, csu.popup);
                 }

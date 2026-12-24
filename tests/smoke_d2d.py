@@ -28,6 +28,7 @@ os.makedirs(saves)
 def make_save(name, status, cls, level):
     b = bytearray(0x2FD)
     struct.pack_into("<III", b, 0, 0xAA55AA55, 96, len(b))
+    devctl_client.tag_sections(b)
     b[0x14:0x14 + len(name)] = name.encode()
     b[0x24], b[0x28], b[0x2B] = status, cls, level
     path = os.path.join(saves, name + ".d2s")

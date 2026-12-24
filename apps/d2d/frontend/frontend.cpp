@@ -244,7 +244,7 @@ void render_charselect(std::vector<std::uint8_t>& framebuffer,
         lines.emplace_back(as_utf8(char_title(header)), name_rgb);
         lines.emplace_back(as_utf8(header.name), name_rgb);
         lines.emplace_back(level_class_line(scene, header), nullptr);
-        if (d2d::d2s::too_old(header)) lines.emplace_back("BEFORE PATCH 1.10", kTextRed);
+        if (header.refused) lines.emplace_back(header.version < d2d::d2s::kMinVersion ? "BEFORE PATCH 1.10" : "DAMAGED SAVE", kTextRed);
         else if (header.expansion()) {
             std::string exp = "EXPANSION CHARACTER";
             if (auto found = lookup_string(scene, std::uint16_t(0x58cb))) exp = u16_to_utf8(*found);

@@ -16,6 +16,13 @@ import socket
 import sys
 
 
+def tag_sections(save):
+    """A made-up header's quest, waypoint and speech tags: d2d, like game.exe, loads no save without them."""
+    save[0x14F:0x157] = b"Woo!\x06\0\0\0"
+    save[0x279:0x27B] = b"WS"
+    save[0x2C9:0x2CB] = b"\x01w"
+
+
 def isolated(home):
     """(user dir, environment) for a d2d run kept apart from the real one."""
     if sys.platform == "darwin":
