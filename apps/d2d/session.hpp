@@ -356,6 +356,8 @@ struct ClientSession {
     int warp_taken = -1;
     auto warp_under_cursor(int hover_x, int hover_y, float view_x, float view_y) const -> WarpLabel;
     auto warp_label_of(int warp_index, float view_x, float view_y) const -> WarpLabel;
+    auto warp_text(int destination) const -> std::string;
+    auto object_name(std::size_t npc_index) const -> std::string;   // as its state has it, "" its own Name
     auto event_text(const NetGame::Event& event) const -> std::string;
     auto party_text(int sub, const std::string& who) const -> std::string;
     auto draw_chat(std::vector<std::uint8_t>& framebuffer, bool left_open, bool right_open) const -> void;

@@ -167,7 +167,8 @@ void render_ingame(std::vector<std::uint8_t>& framebuffer,
                    std::vector<std::uint8_t>* wide, std::pair<float, float> player_offset, bool player_spirit,
                    std::span<const d2d::rules::OverlayClock> alert_clocks,
                    std::span<const ObjectFlash> object_flashes,
-                   std::span<const std::uint32_t> npc_ids) {
+                   std::span<const std::uint32_t> npc_ids,
+                   std::span<const std::string> object_names) {
     // Widescreen: the world (and its labels) draw on `wide`; its centre
     // 800x600 is then copied into `framebuffer`, where the HUD and panels draw
     // as at 800x600. Mouse x is relative to that centre, so the world's is
@@ -232,7 +233,7 @@ void render_ingame(std::vector<std::uint8_t>& framebuffer,
             // A monster dying or lying dead (DT, DD: the second Tristram Cain, World::cain_step; Tyrael gone,
             // npc_collapse) isn't picked (FUN_005541b0's dead test: mode 0 or 0xc).
             const bool unselectable = npc.root == "objects" ? !(npc.selectable >> game::mode_index(object_mode) & 1) : object_mode == "DT" || object_mode == "DD";
-            units.push_back({ x, y, &anim, state ? state->dir : 0, unselectable ? &none : &npc.name, state ? state->mode_ms : 0, int(i) });
+            units.push_back({ x, y, &anim, state ? state->dir : 0, unselectable ? &none : i < object_names.size() && !object_names[i].empty() ? &object_names[i] : &npc.name, state ? state->mode_ms : 0, int(i) });
             if (state && state->alert) {
                 units.back().overlay = &scene.npc_alert;
                 if (i < alert_clocks.size()) units.back().overlay_start = alert_clocks[i].start;

@@ -425,6 +425,7 @@ auto NetGame::handle(const d2d::net::Bytes& packet) -> void {
             unit.cls = read_u16(packet, 6);
             place(unit, read_u16(packet, 8), read_u16(packet, 0xa));
             if (size >= 13) unit.object_mode = packet[0xc];
+            if (size >= 14) unit.object_data = packet[0xd];
         }
         break;
     case 0x09:   // assign warp: +1 type (5), +2 id, +6 LvlWarp row, +7 x, +9 y

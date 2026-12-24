@@ -1074,6 +1074,8 @@ std::optional<Npc> object_npc(const GameData& game_data, const d2d::txt::Table& 
     {                                                     // FUN_006209d0
         const bool blocks_vis = objects.get(row, "BlocksVis") == "1", block_missile = objects.get(row, "BlockMissile") == "1";
         const int subclass = std::atoi(std::string(objects.get(row, "SubClass")).c_str());
+        npc.shrine_class = (subclass & 1) != 0;
+        npc.open_warp = objects.get(row, "OpenWarp") == "1";
         npc.stamp = npc.door ? std::uint16_t(blocks_vis ? 0x806 : block_missile ? 0x804 : 0x400)
                              : std::uint16_t((subclass & 4) ? 0x8000 : block_missile ? 0x404 : 0x400);
     }

@@ -72,6 +72,7 @@ void render_ingame(std::vector<std::uint8_t>& framebuffer,
                    bool player_spirit = false,                   // the player a ghost (local co-op's dead): pale, see-through
                    std::span<const d2d::rules::OverlayClock> alert_clocks = {},
                    std::span<const ObjectFlash> object_flashes = {},
-                   std::span<const std::uint32_t> npc_ids = {});   // a joined game's: the host's unit id by Level::npcs index, 0 none
+                   std::span<const std::uint32_t> npc_ids = {},   // a joined game's: the host's unit id by Level::npcs index, 0 none
+                   std::span<const std::string> object_names = {});   // by Level::npcs index, "" its own
 
 }  // namespace d2d::client
