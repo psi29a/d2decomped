@@ -634,7 +634,7 @@ auto Fight::killed(std::size_t monster_index, std::uint32_t now_ms, bool credit,
         const auto [players, nearby] = drop_counts();
         if (!credit) {                                      // a monster's kill (FUN_0057e7b0: no player behind it)
             if (!monster.no_drop && mon_type_at(*game_data, monster.type)) loot.drop(monster, spawning.game, now_ms, players, nearby);
-            kills.push_back({ monster.type, monster.unit.x, monster.unit.y, monster.stats.level, monster.super, monster.id, 0 });
+            kills.push_back({ monster.type, monster.unit.x, monster.unit.y, monster.stats.level, monster.super, monster.id, 0, monster.align });
             return;
         }
         // Who gets the experience (FUN_0057e990): alone (FUN_00554630 -1:
@@ -677,7 +677,7 @@ auto Fight::killed(std::size_t monster_index, std::uint32_t now_ms, bool credit,
             loot.drop(monster, spawning.game, now_ms, players, nearby, int(merc_sum[std::size_t(d2d::d2s::kMagicFind)]), int(merc_sum[std::size_t(d2d::d2s::kGoldFind)]));
         }
         // 0x5a01e0, 0x5a0200, 0x5a03a0: the SuperUniques row, -1 for any other.
-        kills.push_back({ monster.type, monster.unit.x, monster.unit.y, monster.stats.level, monster.super, monster.id, killer.id });
+        kills.push_back({ monster.type, monster.unit.x, monster.unit.y, monster.stats.level, monster.super, monster.id, killer.id, monster.align });
     }
 
 // An item's reanimate (stat 155, item event 31 on a kill: FUN_005c09e0): the

@@ -917,7 +917,7 @@ struct Fight {
     // new level, the maxima raised by what it adds to the gear's share, the refill to them, then
     // the gear's skills on level-up.
     void levelled_up(const d2d::d2s::Stats& before, std::uint32_t now_ms);
-    struct Kill { int type; float x, y; int level; int super = -1; int id = -1; int killer = 0; };   // super: its SuperUniques row; id: its unit id; killer: the player's (Hero::id), 0 a monster's
+    struct Kill { int type; float x, y; int level; int super = -1; int id = -1; int killer = 0; int align = 0; };   // align: the dead one's side; super: its SuperUniques row; id: its unit id; killer: the player's (Hero::id), 0 a monster's
     std::vector<Kill> kills;                       // since the World last looked (its quests' death hooks)
     std::vector<int> cloaks;                       // Cloak of Shadows' state (153) put on a player or a Shadow since then: its auralen
 
