@@ -60,6 +60,7 @@ inline constexpr float kHoldMenuSeconds = 0.45f;
 // does not use it.
 inline constexpr float kDpadRepeatDelay = 0.35f;
 inline constexpr float kDpadRepeatEvery = 0.12f;
+inline constexpr float kStickStepSpeed = 650.f;     // Config::cursor_speed at which a held stick steps as often
 inline constexpr float kHoldFillSeconds = 0.35f;
 inline constexpr float kHoldEquipSeconds = 0.40f;
 inline constexpr float kHoldRepairSeconds = 0.8f;   // all of it, a short cast
@@ -79,7 +80,7 @@ inline constexpr std::array<unsigned, std::size_t(Action::Count)> kWhere = {
     where::kPanel | where::kShop | where::kDialog, where::kPanel | where::kDialog,   // QuestLog, Automap
     where::kAll, where::kPanel | where::kShop | where::kDialog,   // ToggleRun, SwapWeapons (the field's is FieldSwap, or swap_chord)
     where::kField,                                 // SkillPicker: the wheel (a panel's too, where its button does nothing else)
-    where::kDialog,                                // Recentre: the cursor to the screen's middle
+    where::kDialog,                                // Recentre: back to the dialog's first choice
     where::kField, where::kField, where::kField, where::kField,   // Belt1..4
     where::kShop,                                  // Trade
     where::kPanel | where::kShop | where::kDialog, where::kPanel | where::kShop | where::kDialog,   // TabPrev, TabNext
@@ -209,9 +210,17 @@ struct Bindings {
     return true;
 }
 
+// A dialog's own buttons for its lines, by their place in the list: the ones Attack / Use and Back leave free.
+[[nodiscard]] inline std::vector<Button> choice_buttons(const Bindings& bindings) {
+    std::vector<Button> out;
+    for (const Button button : { Button::West, Button::North, Button::RightShoulder, Button::LeftShoulder, Button::RightTrigger, Button::LeftTrigger })
+        if (!std::ranges::contains(bindings[Action::Primary], button) && !std::ranges::contains(bindings[Action::Back], button)) out.push_back(button);
+    return out;
+}
+
 struct Config {
     float deadzone = 0.15f;           // radial, both sticks
-    float cursor_speed = 650.f;       // game pixels per second at full tilt
+    float cursor_speed = 650.f;       // a stick held in a panel: 650 steps as often as the d-pad, 1300 twice as often
     float trigger_press = 0.5f, trigger_release = 0.3f;
     float walk_reach = 6.f;           // tiles ahead a held stick walks towards
     bool  swap_sticks = false;        // left-handed: the right stick walks, the left one aims and moves the cursor
@@ -351,10 +360,11 @@ struct HitShake {
 };
 
 struct Actions {
-    float cursor_dx = 0, cursor_dy = 0;            // pixels to move the cursor this frame
     bool  click_down = false, click_press = false, click_release = false;   // the left button
     bool  rclick_press = false;
-    bool  recentre_cursor = false;
+    bool  recentre_cursor = false;                 // a dialog: back to its first choice
+    int   choice = -1;                             // a dialog's button for its first line, second... (choice_buttons)
+    Button menu_button = Button::Count;            // the menus' X, Y or View, just pressed
     bool  skill_picker = false;                    // the field's View: open the wheel
     bool  aim_active = false;                      // the field's aiming stick turns the facing...
     float aim_magnitude = 0;                       // deadzone-normalized aiming stick throw
@@ -362,7 +372,7 @@ struct Actions {
     bool  move_active = false;                     // the left stick walks the hero...
     float move_tilt = 0;                           // how far, 0..1 past the dead zone
     float move_x = 0, move_y = 0;                  // ...towards this screen direction (unit length); walk or run is the run toggle's
-    int   snap_x = 0, snap_y = 0;                  // a panel's d-pad press: hop the cursor this way (-1..1 each)
+    int   snap_x = 0, snap_y = 0;                  // a panel's d-pad press or stick push: the next choice this way (-1..1 each)
     bool  snap_held = false;                       // ... from holding it, not the press
     bool  trade_press = false;                     // a store's X: buy the stock under the cursor
     bool  repair_press = false, repair_down = false;   // a repair vendor's: the left stick's click, held for all
@@ -465,8 +475,6 @@ struct Point { int x = 0, y = 0; };
 [[nodiscard]] constexpr bool steps(Key key) { return key == Key::Up || key == Key::Down || key == Key::Left || key == Key::Right; }
 // Character create: left and right go along the classes or stay on the tick boxes under them, up and down go between.
 [[nodiscard]] constexpr bool create_step(bool from_ticks, bool to_ticks, bool sideways) { return sideways ? from_ticks == to_ticks : from_ticks || to_ticks; }
-// Character select, two characters to a row: down with no one below goes to the buttons under them.
-[[nodiscard]] constexpr bool leaves_roster(int selected, int count, int step_y) { return step_y > 0 && selected + 2 >= count; }
 [[nodiscard]] inline int snap_pick(int from_x, int from_y, int dir_x, int dir_y, std::span<const Point> points) {
     int best = -1, best_score = 0;
     for (std::size_t i = 0; i < points.size(); ++i) {
@@ -518,11 +526,11 @@ public:
         held[std::size_t(Button::RightTrigger)] = right_trigger_;
         const auto pressed = [&](Button which) { return held[std::size_t(which)] && !prev_[std::size_t(which)]; };
         std::array<bool, 4> dpad_on{};             // up, down, left, right: edge, then the hold repeat
+        bool stepped = false;                      // one of them is new this frame
         const auto snap = [&] {
             out.snap_x = int(dpad_on[3]) - int(dpad_on[2]);
             out.snap_y = int(dpad_on[1]) - int(dpad_on[0]);
-            static constexpr std::array<Button, 4> kDirections = { Button::DpadUp, Button::DpadDown, Button::DpadLeft, Button::DpadRight };
-            out.snap_held = std::ranges::none_of(kDirections, [&](Button direction) { return held[std::size_t(direction)] && !prev_[std::size_t(direction)]; });
+            out.snap_held = !stepped;
         };
         const auto dpad_keys = [&] {
             if (dpad_on[0]) out.keys.push_back(Key::Up);
@@ -554,21 +562,35 @@ public:
         out.right_trigger_down = right_trigger_;
         out.right_trigger_press = right_trigger_ && !right_was;
         const bool game = here != 0;
+        const float walk_x = config_.swap_sticks ? sample.rx : sample.lx, walk_y = config_.swap_sticks ? sample.ry : sample.ly;
+        const float aim_x = config_.swap_sticks ? sample.lx : sample.rx, aim_y = config_.swap_sticks ? sample.ly : sample.ry;
+        // A pad has no cursor: its aiming stick steps the choices as the d-pad does, and where no one walks the other one too.
+        if (std::exchange(context_, context) != context) for (auto& lean : leans_) lean.armed = false;
+        std::array<bool, 4> leaned{}, newly{};
+        const auto lean = [&](Lean& stick, float x, float y, bool chooses) {
+            const int before = stick.way, way = stick.step(x, y, config_.deadzone);
+            if (!chooses || way < 0) return;
+            leaned[std::size_t(way)] = true;
+            if (way != before) newly[std::size_t(way)] = true;
+        };
+        const bool chooses = !wheel && context != Context::Game;
+        lean(leans_[0], walk_x, walk_y, chooses && (!game || context == Context::Dialog));
+        lean(leans_[1], aim_x, aim_y, chooses);
         const bool repeat_pad = wheel || !game || (here & kDpadHops) != 0;
         if (!repeat_pad) dpad_hold_.fill(0.f);
         else {
             const std::array<Button, 4> directions = { Button::DpadUp, Button::DpadDown, Button::DpadLeft, Button::DpadRight };
-            const auto slot_of = [](float held_for) {
-                if (held_for < kDpadRepeatDelay) return 0;
-                return 1 + int((held_for - kDpadRepeatDelay) / kDpadRepeatEvery);
-            };
             for (int index = 0; index < 4; ++index) {
                 const Button direction = directions[std::size_t(index)];
                 float& time = dpad_hold_[std::size_t(index)];
-                if (!held[std::size_t(direction)]) { time = 0.f; continue; }
+                const bool by_pad = held[std::size_t(direction)];
+                if (!by_pad && !leaned[std::size_t(index)]) { time = 0.f; continue; }
+                const float every = by_pad ? kDpadRepeatEvery : kDpadRepeatEvery * kStickStepSpeed / std::max(config_.cursor_speed, 1.f);
+                const auto slot_of = [every](float held_for) { return held_for < kDpadRepeatDelay ? 0 : 1 + int((held_for - kDpadRepeatDelay) / every); };
                 const float before = time;
                 if (seconds > 0.f) time += seconds;
-                const bool edge = !prev_[std::size_t(direction)];
+                const bool edge = (by_pad && !prev_[std::size_t(direction)]) || newly[std::size_t(index)];
+                if (edge) { time = std::max(seconds, 0.f); stepped = true; }
                 if (edge || (before > 0.f && slot_of(time) > slot_of(before))) dpad_on[std::size_t(index)] = true;
             }
         }
@@ -582,15 +604,6 @@ public:
         click_prev_ = out.click_down;
         out.rclick_press = (context == Context::Panel || context == Context::Shop) && hit(Action::UseItem);
 
-        // The aiming stick (the right one; the left one when swapped): the cursor. In the menus the other one moves it too.
-        const float walk_x = config_.swap_sticks ? sample.rx : sample.lx, walk_y = config_.swap_sticks ? sample.ry : sample.ly;
-        const float aim_x = config_.swap_sticks ? sample.lx : sample.rx, aim_y = config_.swap_sticks ? sample.ly : sample.ry;
-        float cursor_x = aim_x, cursor_y = aim_y;
-        if (!game) { cursor_x += walk_x; cursor_y += walk_y; }
-        const auto [tilt_x, tilt_y, tilt] = dead(cursor_x, cursor_y);
-        const float speed = config_.cursor_speed * tilt * tilt;   // gentle near the centre, quick at the edge
-        out.cursor_dx = tilt_x * speed * seconds;
-        out.cursor_dy = tilt_y * speed * seconds;
         const bool open_field = context == Context::Game && skill_ui == SkillUi::None;
         // The map's button is the wheel's too: let go early it's the map, held the wheel.
         const bool shares_map = open_field && std::ranges::any_of(bindings[Action::FieldAutomap], [&](Button button) {
@@ -601,12 +614,17 @@ public:
             || (context == Context::Panel && skill_ui == SkillUi::None && std::ranges::any_of(bindings[Action::SkillPicker], [&](Button button) {
                     return button != Bindings::kNone && pressed(button) && panel_free(bindings, button);
                 }));
-        out.recentre_cursor = game ? hit(Action::Recentre) : pressed(Button::RightStick);
+        out.recentre_cursor = hit(Action::Recentre);
+        if (context == Context::Dialog) {
+            const auto buttons = choice_buttons(bindings);
+            for (std::size_t index = 0; index < buttons.size(); ++index)
+                if (pressed(buttons[index])) out.choice = int(index);
+        }
 
         if (game) {
             // The walking stick walks; in the field, where no cursor shows, the aiming one turns the facing.
             const auto [dir_x, dir_y, tilt_move] = dead(walk_x, walk_y);
-            out.move_active = tilt_move > 0;
+            out.move_active = tilt_move > 0 && context != Context::Dialog;
             out.move_x = dir_x; out.move_y = dir_y;
             out.move_tilt = tilt_move;
             const auto [face_x, face_y, tilt_aim] = dead(aim_x, aim_y);
@@ -674,6 +692,8 @@ public:
             }
         } else {
             if (pressed(Button::Start)) out.keys.push_back(Key::Return);
+            for (const Button button : { Button::West, Button::North, Button::Back })
+                if (pressed(button)) out.menu_button = button;
             out.focus_step = int(pressed(Button::RightShoulder)) - int(pressed(Button::LeftShoulder));
             if (context == Context::Menu && pressed(cancel)) out.keys.push_back(Key::Escape);
             snap();
@@ -684,8 +704,6 @@ public:
             out.aim_active = std::hypot(aim_x, aim_y) > std::max(.30f, config_.deadzone);
             out.aim_x = face_x; out.aim_y = face_y;
             out.aim_magnitude = tilt_aim;
-            out.cursor_dx = 0;
-            out.cursor_dy = 0;
             out.wheel_step = int(dpad_on[1]) - int(dpad_on[0]);
             out.wheel_tab = int(dpad_on[3]) - int(dpad_on[2]);
             out.click_down = false;
@@ -742,12 +760,30 @@ private:
         const float scaled = std::min((length - config_.deadzone) / (1.f - config_.deadzone), 1.f);
         return { x / length, y / length, scaled };
     }
+    // A stick as a d-pad: the way it leans most past half its throw, 0..3 up, down, left, right, till it's nearly back; else -1.
+    // `armed`: it has been let go since the screen changed, so a stick that walked up to someone picks nothing.
+    struct Lean {
+        int way = -1;
+        bool armed = false;
+        int step(float x, float y, float deadzone) {
+            const float tilt = std::hypot(x, y), start = std::clamp(deadzone + 0.1f, 0.5f, 0.95f);
+            if (tilt <= std::max(deadzone, std::min(0.35f, start - 0.05f))) { armed = true; return way = -1; }
+            if (!armed) return way = -1;
+            if (way < 0 && tilt < start) return -1;
+            constexpr float kTurns = 1.4f;         // how much further along the other axis changes its way
+            const float across = std::abs(x), along = std::abs(y);
+            const bool sideways = way < 0 ? across > along : way >= 2 ? across * kTurns >= along : across > along * kTurns;
+            return way = sideways ? (x < 0 ? 2 : 3) : (y < 0 ? 0 : 1);
+        }
+    };
     bool hysteresis(float value, bool down) const { return down ? value > config_.trigger_release : value >= config_.trigger_press; }
 
     Config config_;
     std::array<bool, std::size_t(Button::Count)> prev_{};
     bool click_prev_ = false, left_trigger_ = false, right_trigger_ = false;
     std::array<float, 4> dpad_hold_{};             // up, down, left, right, while a menu d-pad is repeating
+    std::array<Lean, 2> leans_{};                  // the walking stick, the aiming one
+    Context context_ = Context::Title;
     // A button that does one thing let go early and another held: neither until one of the two is so.
     enum class Press { None, Tapped, Held };
     struct TapOrHold {

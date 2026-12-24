@@ -45,7 +45,7 @@ enum PadRowKind { kSetting, kChoice, kPreset, kPadAction, kGap };
 struct PadRow { PadRowKind kind; int index; std::string_view name; };
 constexpr PadRow kPadRows[] = {
     { kSetting, 0, "Left-handed sticks" }, { kSetting, 1, "Swap confirm and back" }, { kSetting, 2, "Dead zone" },
-    { kSetting, 3, "Cursor speed" },
+    { kSetting, 3, "Stick speed in menus" },
     { kChoice, 1, pad::kChoices[1].name }, { kChoice, 2, pad::kChoices[2].name }, { kChoice, 0, pad::kChoices[0].name }, { kChoice, 3, pad::kChoices[3].name },
     { kChoice, 4, pad::kChoices[4].name }, { kChoice, 5, pad::kChoices[5].name }, { kChoice, 6, pad::kChoices[6].name }, { kChoice, 7, pad::kChoices[7].name },
     { kChoice, 8, pad::kChoices[8].name }, { kChoice, 9, pad::kChoices[9].name },
@@ -57,7 +57,7 @@ constexpr PadRow kPadRows[] = {
     { kPadAction, int(pad::Action::Character), "Character Screen" }, { kPadAction, int(pad::Action::SkillTree), "Skill Tree" },
     { kPadAction, int(pad::Action::QuestLog), "Quest Log" }, { kPadAction, int(pad::Action::Automap), "Automap (panels)" },
     { kPadAction, int(pad::Action::ToggleRun), "Toggle Run/Walk" }, { kPadAction, int(pad::Action::SwapWeapons), "Swap Weapons (panels)" },
-    { kPadAction, int(pad::Action::SkillPicker), "Skill Wheel" }, { kPadAction, int(pad::Action::Recentre), "Centre Cursor" },
+    { kPadAction, int(pad::Action::SkillPicker), "Skill Wheel" }, { kPadAction, int(pad::Action::Recentre), "First Choice" },
     { kPadAction, int(pad::Action::Belt1), "Use Belt 1" }, { kPadAction, int(pad::Action::Belt2), "Use Belt 2" },
     { kPadAction, int(pad::Action::Belt3), "Use Belt 3" }, { kPadAction, int(pad::Action::Belt4), "Use Belt 4" },
     { kPadAction, int(pad::Action::Trade), "Buy / Sell (store)" }, { kPadAction, int(pad::Action::TabPrev), "Store Tab Before" },
@@ -270,7 +270,7 @@ void ControlsUI::pad_edit(pad::Button pressed, std::uint32_t now_ms) {
     if (pressed == pad::Button::Count) return;
     const auto action = pad::Action(row.index);
     if (pad::is_dpad(pressed) && (pad::kWhere[std::size_t(action)] & pad::kDpadHops) != 0) {
-        pad_message = "The d-pad moves the cursor in panels";
+        pad_message = "The d-pad steps the choices in panels";
         message = 0;
         message_ms = now_ms;
         editing = false;

@@ -51,15 +51,15 @@ shoulders cast the skills put on them; in a panel they click and step.
 
 | Pad | In game | In the menus |
 |---|---|---|
-| Left stick | Walk, with a panel open too; with the run toggle on, a slight tilt walks and a fuller one runs | Move the cursor |
-| Right stick | Aim: turn to the thing to hit or use, without walking; with a panel open, move the cursor; in the wheel, pick. Click: Interact, to talk, pick up or use what's highlighted (in a panel or a store: use the item under the cursor); with LT held, swap weapons | Move the cursor |
-| A / B / X / Y, LB / RB | The skill on that button (LT held: the second bank). In a panel A clicks and B backs out; X moves the item to the other page, buys it or marks it to sell; Y compares; the shoulders step the panels or the store's tabs | A clicks, B backs out; the shoulders step the screen's buttons |
+| Left stick | Walk, with a panel open too; with the run toggle on, a slight tilt walks and a fuller one runs. In an NPC's or the game menu: steps the choices | Steps the choices |
+| Right stick | Aim: turn to the thing to hit or use, without walking; with a panel open, step the choices as the D-pad does; in the wheel, pick. Click: Interact, to talk, pick up or use what's highlighted (in a panel or a store: use the item you're on); with LT held, swap weapons | Steps the choices |
+| A / B / X / Y, LB / RB | The skill on that button (LT held: the second bank). In a panel A clicks and B backs out; X moves the item to the other page, buys it or marks it to sell; Y compares; the shoulders step the panels or the store's tabs | A clicks, B backs out; the shoulders step the screen's buttons. In character select A plays, X makes a new character, Y deletes the one picked and View converts it, each asking first |
 | Right trigger | The main skill (Attack until you assign one): a fresh press also picks up, talks or uses | Left click |
-| Left trigger | Held: the second bank, whose skills show small above the first's. With a panel open: the cursor to the other side | |
+| Left trigger | Held: the second bank, whose skills show small above the first's. With a panel open: to the other side | |
 | View (back) | Let go early: the automap. Held: the skill wheel, to assign skills and actions. In a panel: the skill wheel | — |
 | Menu (start) | The panel last open, the inventory at first; in a panel, closes it. Held: the game menu (options, save and exit) | Enter |
-| D-pad | Belt slots 1–4, with LT held for the mercenary; with a panel open the cursor hops from box to box: items, slots and the panel's buttons | From button to button; the one it's on lights. In character select, down past the last character reaches Create, Convert and Delete |
-| Left stick click | Walk / run toggle; in a repair vendor's store: repair the item under the cursor, or hold it to repair everything. Both ask first, with the price. With LT held in the field: chat | |
+| D-pad | Belt slots 1–4, with LT held for the mercenary; with a panel open, from box to box: items, slots and the panel's buttons | From button to button; the one it's on lights. In character select, from character to character |
+| Left stick click | Walk / run toggle; in a repair vendor's store: repair the item you're on, or hold it to repair everything. Both ask first, with the price. With LT held in the field: chat | |
 
 A name, an address to join and a chat line (LT held and the left
 stick's click, or X on the party screen) are typed
@@ -76,7 +76,7 @@ Change it in game: Menu, Options, Configure Controls; opened with a pad it
 starts on the pad's page, else press Gamepad there. It
 keeps every button, left-handed sticks (the right stick walks),
 swapped confirm and back (a Nintendo pad's A and B), the dead zone and
-the cursor speed, as `pad_*` lines in `d2d.cfg`. The same screen sets
+how fast a stick held in a menu steps, as `pad_*` lines in `d2d.cfg`. The same screen sets
 the keyboard's keys, as game.exe does (kept beside the saves as
 `<name>.key` and `default.key`). A `d2d.cfg` from before this layout
 (no `pad_skill_buttons = 1`) has its button lines ignored: they were
@@ -124,22 +124,31 @@ bank II. Press a destination to assign; the resulting binding is shown and
 the editor stays open. View or Start finishes; held buttons cannot cast on exit.
 Inventory is available in Actions and through Start's panel menu.
 
-B closes panels; RS uses the hovered item. Tome prompts reflect
+B closes panels; RS uses the item you're on. Tome prompts reflect
 charges and availability. Identify waits for an unidentified target; B cancels.
 Labels follow remapped bindings.
 
-On every item screen a frame marks the box under the cursor and a bar at the
-bottom lists what its buttons do there:
+A controller shows no cursor: what it's on lights, and the hand comes back when
+the mouse moves. An NPC's lines each have a button by their place in the list,
+drawn beside them: X, Y, RB, LB, RT, LT, and B for Cancel; the D-pad or a stick
+and A pick one too. On the character screen it also stops on the attack ratings
+and defense, for the chance to hit.
+
+On every item screen a frame marks the box you're on and a bar at the bottom
+lists what its buttons do there; a ring round a button means hold it:
 
 - **Tap X** moves an item to the open stash or Cube and back, takes a worn item
   off, gives one to the mercenary, buys in a store or marks a carried item to
   sell. **Hold X** drops it, or in a store buys to fill the tome, the keys or
   the belt.
 - **Hold A** wears the item: an empty slot first, then the slot whose item
-  Compare shows. It also puts a potion in the belt. In a store it sells the
+  Compare shows. On a potion it fills the belt. In a store it sells the
   item, or every marked one. On a stat's button it spends all the points,
   after a Yes.
-- **Y** shows the worn item beside the one under the cursor; again for the
+- **Tap RT** on a potion in the bag holds it over the belt: left and right pick
+  its place, A or RT puts it there and what was in it goes to the bag, B puts it
+  back. **Hold RT** belts it in the first free place.
+- **Y** shows the worn item beside the one you're on; again for the
   second ring or hand. **LT** jumps to the other side.
 - The mercenary's screen is one of the shoulders' panels, with the bag beside it.
 
@@ -147,8 +156,7 @@ The gold box takes the d-pad (held, it speeds up) and **RB** for all of it.
 
 An icon with an arrow pressing onto a line beside it is a stick's click; arrows
 to both sides are a tilt. While a controller plays, the mini-panel's buttons are
-hidden, the buttons with no skill show only in the skill wheel or while LT is
-held, and the foe an attack would go for has a red outline.
+hidden, the buttons with no skill show only in the skill wheel, and the foe an attack would go for has a red outline.
 
 A move that can't happen says why (a full page, an item you can't wear yet).
 

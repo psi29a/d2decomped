@@ -69,7 +69,7 @@ int main() try {
         Mapper mapper;
         Sample drift; drift.lx = 0.1f; drift.ly = -0.08f; drift.rx = 0.12f;
         const Actions actions = mapper.step(drift, Context::Game, 0.016f);
-        assert(!actions.move_active && actions.cursor_dx == 0 && actions.cursor_dy == 0);
+        assert(!actions.move_active && !actions.aim_active && actions.snap_x == 0 && actions.snap_y == 0);
     }
     // Teleport preview distance needs stick magnitude separately from unit direction.
     {
@@ -91,21 +91,75 @@ int main() try {
         const Actions actions = mapper.step(light, Context::Game, 0.016f);
         assert(actions.move_active && actions.move_x > 0.99f && std::abs(actions.move_y) < 1e-4f);
     }
-    // In the menus the left stick is a cursor, not a walk.
+    // A pad has no cursor: in the menus and a dialog both sticks step the choices as the d-pad does, in a panel the
+    // right one, while the left one walks on.
     {
-        Mapper mapper;
-        Sample stick; stick.lx = 1.f;
-        const Actions actions = mapper.step(stick, Context::Menu, 0.1f);
-        assert(!actions.move_active && actions.cursor_dx > 0);
+        for (const auto context : { Context::Menu, Context::Dialog, Context::Panel })
+            for (const bool left : { true, false }) {
+                Mapper mapper;
+                (void)mapper.step({}, context, 0.016f);
+                Sample stick; (left ? stick.ly : stick.ry) = 1.f;
+                const Actions push = mapper.step(stick, context, 0.016f);
+                const bool walks = left && context == Context::Panel;
+                assert(push.snap_x == 0 && push.snap_y == (walks ? 0 : 1) && push.move_active == walks && (walks || !push.snap_held));
+                assert(has(push, Key::Down) == (context != Context::Panel));
+                const Actions held = mapper.step(stick, context, 0.016f);
+                assert(held.snap_y == 0);
+            }
     }
-    // The right stick moves the cursor, quicker the harder it's pushed.
+    // Held out it goes on, as often as the setting says; a hand that wavers off the line changes nothing.
+    {
+        const auto steps_in_a_second = [&](float speed) {
+            Config config;
+            config.cursor_speed = speed;
+            Mapper mapper{ config };
+            (void)mapper.step({}, Context::Panel, 0.01f);
+            int steps_taken = 0;
+            for (int frame = 0; frame < 100; ++frame) {
+                Sample stick; stick.rx = .8f; stick.ry = frame % 2 == 0 ? .7f : -.7f;
+                const Actions actions = mapper.step(stick, Context::Panel, 0.01f);
+                assert(actions.snap_y == 0);
+                steps_taken += actions.snap_x;
+            }
+            return steps_taken;
+        };
+        const int usual = steps_in_a_second(650.f), quick = steps_in_a_second(1300.f);
+        assert(usual >= 6 && usual <= 7 && quick >= 11);
+    }
+    // The stick that walked up to someone is still out as their menu opens: it picks nothing till it's let go.
     {
         Mapper mapper;
-        Sample half; half.ry = 0.6f;
-        Sample full; full.ry = 1.f;
-        const float slow = mapper.step(half, Context::Game, 0.1f).cursor_dy;
-        const float quick = mapper.step(full, Context::Game, 0.1f).cursor_dy;
-        assert(slow > 0 && quick > slow * 2);
+        Sample stick; stick.ly = 1.f;
+        (void)mapper.step({}, Context::Game, 0.016f);
+        (void)mapper.step(stick, Context::Game, 0.016f);
+        for (int frame = 0; frame < 60; ++frame) {
+            const Actions actions = mapper.step(stick, Context::Dialog, 0.016f);
+            assert(actions.snap_y == 0 && !actions.move_active);
+        }
+        (void)mapper.step({}, Context::Dialog, 0.016f);
+        const Actions again = mapper.step(stick, Context::Dialog, 0.016f);
+        assert(again.snap_y == 1);
+    }
+    // A dialog's lines have a button each, in their order; one bound to Attack / Use or Back there is left out.
+    {
+        Config config;
+        assert(choice_buttons(config.bindings)[0] == Button::West && choice_buttons(config.bindings)[1] == Button::North);
+        for (int index = 0; index < int(choice_buttons(config.bindings).size()); ++index) {
+            Mapper mapper{ config };
+            (void)mapper.step({}, Context::Dialog, 0.016f);
+            const auto button = choice_buttons(config.bindings)[std::size_t(index)];
+            Sample press;
+            if (button == Button::LeftTrigger) press.left_trigger = 1.f;
+            else if (button == Button::RightTrigger) press.right_trigger = 1.f;
+            else press.held[std::size_t(button)] = true;
+            assert(mapper.step(press, Context::Dialog, 0.016f).choice == index);
+            assert(mapper.step(press, Context::Dialog, 0.016f).choice == -1);
+        }
+        config.bindings[Action::Primary] = { Button::South, Button::West };
+        assert(choice_buttons(config.bindings)[0] == Button::North);
+        Mapper mapper;
+        const Actions menu = mapper.step(with(Button::North), Context::Menu, 0.016f);
+        assert(menu.menu_button == Button::North && menu.choice == -1);
     }
     // A panel's click is one press edge, held down, then one release; in a menu the right trigger clicks too.
     {
@@ -285,7 +339,7 @@ int main() try {
         const Actions actions = mapper.step(with(Button::DpadUp), Context::Title, 0.016f);
         assert(actions.snap_y == -1 && has(actions, Key::Up));
     }
-    // The right stick's click recentres the cursor in a dialog, not in the field.
+    // The right stick's click goes back to a dialog's first choice; not in the field.
     {
         Mapper mapper;
         Actions actions = mapper.step(with(Button::RightStick), Context::Dialog, 0.016f);
@@ -356,8 +410,7 @@ int main() try {
     // name or a clash is reported and the default kept.
     {
         assert(clashes(Bindings{}).empty());
-        // Character select's last in a column steps down to the buttons; create's classes and tick boxes are two groups.
-        assert(!leaves_roster(0, 3, 1) && leaves_roster(2, 3, 1) && !leaves_roster(2, 3, -1) && leaves_roster(1, 3, 1) && leaves_roster(-1, 0, 1));
+        // Character create's classes and tick boxes are two groups.
         assert(create_step(false, false, true) && !create_step(false, true, true) && create_step(false, true, false) && !create_step(false, false, false) && create_step(true, false, false));
         assert(panel_free(Bindings{}, Button::Back) && !panel_free(Bindings{}, Button::South));   // View leaves a panel for the wheel
         Config config;
@@ -446,8 +499,9 @@ int main() try {
         Sample sticks; sticks.rx = 1.f; sticks.ly = 1.f;
         const Actions field = mapper.step(sticks, Context::Game, 0.016f);
         assert(field.move_active && field.move_x > 0.99f && field.aim_active && field.aim_y > 0.99f);
-        const Actions panel = mapper.step(sticks, Context::Panel, 0.1f);
-        assert(panel.cursor_dy > 0 && panel.cursor_dx == 0 && !panel.aim_active);
+        (void)mapper.step({}, Context::Panel, 0.016f);
+        const Actions panel = mapper.step(sticks, Context::Panel, 0.016f);
+        assert(panel.snap_y == 1 && panel.snap_x == 0 && panel.move_active && !panel.aim_active);
     }
     // Swapped confirm: east clicks in the menus and south backs out.
     {

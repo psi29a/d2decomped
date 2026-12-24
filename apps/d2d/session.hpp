@@ -675,7 +675,6 @@ struct ClientSession {
     void pad_snap(Mouse& mouse, int step_x, int step_y);
     void pad_buttons(pad::Actions& actions, Mouse& mouse);
     void pad_say(std::string words);
-    [[nodiscard]] bool pad_frames(const Mouse& mouse) const;         // the cursor is on a box, which shows a frame
     [[nodiscard]] std::string pad_bar_text() const;
     PadItems pad_items;
     void pad_goes(Mouse& mouse, const pad::SnapBox& box);

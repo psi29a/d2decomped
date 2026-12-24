@@ -345,7 +345,6 @@ auto ClientSession::pad_snap(Mouse& mouse, int step_x, int step_y) -> void {
 auto ClientSession::pad_goes(Mouse& mouse, const pad::SnapBox& box) -> void {
     mouse.x = box.centre_x();
     mouse.y = box.centre_y();
-    pad_items.snapped = true;
     pad_items.side_at[std::size_t(box.side)] = { mouse.x, mouse.y };
 }
 
@@ -368,7 +367,6 @@ auto ClientSession::pad_buttons(pad::Actions& actions, Mouse& mouse) -> void {
         actions = {};
         return;
     }
-    if (std::abs(actions.cursor_dx) >= 1.f || std::abs(actions.cursor_dy) >= 1.f) pad_items.snapped = false;
     pad_items.side_edge = actions.trade_press || actions.drop_press;
     pad_items.side_down = actions.side_down;
     pad_items.repair_edge = actions.repair_press;
@@ -381,7 +379,7 @@ auto ClientSession::pad_buttons(pad::Actions& actions, Mouse& mouse) -> void {
             actions.click_press = false;
             pad_south_edge = false;
             pad_items.ask.reset();
-        } else if (leaves || actions.snap_x != 0 || actions.snap_y != 0 || actions.tab_step != 0 || actions.side_jump || !pad_items.snapped) pad_items.ask.reset();
+        } else if (leaves || actions.snap_x != 0 || actions.snap_y != 0 || actions.tab_step != 0 || actions.side_jump) pad_items.ask.reset();
         if (leaves) {
             std::erase(actions.keys, pad::Key::Escape);
             actions.rclick_press = false;
@@ -586,7 +584,6 @@ auto ClientSession::drive_pad_repair(const d2d::d2s::Item* item, float seconds) 
     const auto ask = [&](const std::string& what, std::int64_t cost, int id) {
         if (cost > purse) { pad_say(what + " costs " + std::to_string(cost) + " gold, more than you have"); return; }
         pad_items.ask = PadAsk{ what + " for " + std::to_string(cost) + " gold?", { cmd::Repair{ id } } };
-        pad_items.snapped = true;
     };
     if (step == hold_confirm::Step::Click) {
         if (worn_down) ask("Repair " + d2d::game::item_label(*scene, *item, character.header.active_difficulty()).text, d2d::rules::repair_cost(scene->rules, *item, store.npc_id, store.header, store.reduced), item->id);
@@ -708,7 +705,6 @@ auto ClientSession::drive_pad_hold(Mouse& mouse, float seconds) -> void {
         static constexpr std::array<std::string_view, 4> kNames{ "Strength", "Dexterity", "Vitality", "Energy" };
         const int points = int(character.stats.get(d2d::d2s::kStatPts));
         pad_items.ask = PadAsk{ "Put all " + std::to_string(points) + " points in " + std::string(kNames[std::size_t(stat)]) + "?", { cmd::StatPoint{ kStatButtons[stat].stat, points } } };
-        pad_items.snapped = true;
     }
     else if (context == kSellHeld) send(cmd::Sell{ held->id });
     else if (context == kSellMarked) {
@@ -798,8 +794,6 @@ auto ClientSession::pad_fill_bar(const pad::SnapBox* box, const d2d::d2s::Item* 
         if (const auto use = item_use(*item); !use.label.empty())
             bar.push_back((use.kind == ItemUseKind::None ? "" : label(pad::Action::UseItem) + " ") + std::string(use.label));
 }
-
-auto ClientSession::pad_frames(const Mouse& mouse) const -> bool { return pad::box_at(pad_boxes(), mouse.x, mouse.y) >= 0; }
 
 auto ClientSession::pad_bar_text() const -> std::string {
     std::string text = pad_items.ask ? pad_items.ask->text : "";

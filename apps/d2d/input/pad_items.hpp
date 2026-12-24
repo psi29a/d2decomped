@@ -46,7 +46,6 @@ struct PadSend { int panel = -1; std::string_view words; };
 
 struct PadItems {
     std::pair<int, int> cursor{};                 // this frame's
-    bool snapped = false;                         // the d-pad put the cursor on a box: the frame shows, the hand doesn't
     int screen = 0;                               // the PadScreen `side_at` is about
     std::array<std::pair<int, int>, 3> side_at{}; // where the cursor last was on each SnapSide
     std::array<std::pair<int, int>, 8> place{};   // and on each screen (pad_screen), for when it opens again
