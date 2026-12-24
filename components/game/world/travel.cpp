@@ -170,7 +170,7 @@ auto World::go_alone(const Level* destination, float arrive_x, float arrive_y, c
             if (traveller != mover) ++around;
             const auto [free_x, free_y] = destination->nearest_free(near_x, near_y);
             if (d2d::rules::level_ids::act_of(destination->id) != d2d::rules::level_ids::act_of(from->id)) act_change();
-            fight.pets_relocate(from, destination, actor->player.x - free_x, actor->player.y - free_y, free_x, free_y);
+            fight.pets_relocate(from, destination, free_x, free_y, now);
             actor->events.push_back(ev::LevelChanged{ from, true, true, current_skill_warps(*game_data, fight) });
             act1_enter(*from, *destination); act2_enter(*from, *destination); act3_enter(*from, *destination); act4_enter(*from, *destination); act5_enter(*from, *destination);   // swap_npcs' hooks, theirs alone
             if (const int to_act = d2d::rules::level_ids::act_of(destination->id); to_act != d2d::rules::level_ids::act_of(from->id)) {
@@ -183,10 +183,6 @@ auto World::go_alone(const Level* destination, float arrive_x, float arrive_y, c
             actor->player.walking = false; actor->player.path.clear();
             actor->target_x = free_x; actor->target_y = free_y;
             actor->player.goal_x = actor->target_x; actor->player.goal_y = actor->target_y;   // the path's SP3 with it (Hero::target_x)
-            if (actor->merc) {
-                actor->merc->unit.path.clear();
-                std::tie(actor->merc->unit.x, actor->merc->unit.y) = destination->nearest_free(free_x + 1, free_y + 1);
-            }
             actor->warp_spot = { int(std::floor(free_x * 5)), int(std::floor(free_y * 5)) };
             actor->interact_npc = actor->pick_item = actor->take_warp = actor->take_portal = -1;
             actor->attack_mon = actor->merc_target = -1;     // the level's monsters stay behind (Fight::enter): an index into another level's isn't a target
@@ -298,9 +294,8 @@ auto World::travel_warp(const LevelWarp& warp) -> void {
 auto World::arrive(const Level* destination, float arrive_x, float arrive_y, const char* how) -> void {
         if (split_levels) { go_alone(destination, arrive_x, arrive_y, how); return; }
         const auto [free_x, free_y] = destination->nearest_free(arrive_x, arrive_y);
-        const float dx = actor->player.x - free_x, dy = actor->player.y - free_y;
         if (d2d::rules::level_ids::act_of(destination->id) != d2d::rules::level_ids::act_of(level->id)) each_player([&](Player&) { act_change(); });
-        fight.pets_relocate(level, destination, dx, dy, free_x, free_y);
+        fight.pets_relocate(level, destination, free_x, free_y, now);
         actor->events.push_back(ev::LevelChanged{ level, true, true, current_skill_warps(*game_data, fight) });
         const Level* from = level;
         const int from_act = act();
@@ -315,10 +310,6 @@ auto World::arrive(const Level* destination, float arrive_x, float arrive_y, con
         actor->player.walking = false; actor->player.path.clear();
         actor->target_x = free_x; actor->target_y = free_y;
         actor->player.goal_x = actor->target_x; actor->player.goal_y = actor->target_y;   // the path's SP3 with it (Hero::target_x)
-        if (actor->merc) {
-            actor->merc->unit.path.clear();
-            std::tie(actor->merc->unit.x, actor->merc->unit.y) = level->nearest_free(free_x + 1, free_y + 1);
-        }
         fight.footstep(int(std::floor(free_x * 5)), int(std::floor(free_y * 5)), now);   // an arrival is a footstep (FUN_00554ea0)
         actor->warp_spot = { int(std::floor(free_x * 5)), int(std::floor(free_y * 5)) };
         bring_party(from, level, free_x, free_y, true);

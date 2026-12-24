@@ -94,6 +94,17 @@ int main() try {
         assert(hero.pets[0].monster.alive() == expansion);
         assert(hero.merc.has_value() == expansion && hero.character.header.merc_dead != expansion);
     }
+    {   // A hit on a Shadow takes its remhit state (States.txt; Cloak of Shadows alone) off, not another (FUN_005d6410).
+        test.data.skills.rows[kLooseSkill].aurastate = "cloak";
+        test.state("cloak").remhit = true;
+        World world(&test.data, -1, -1);
+        auto shadow = pet_of(kWolfSkill, 103);
+        shadow.buffs = { { kWolfSkill, 1, ~0u }, { kLooseSkill, 1, ~0u } };
+        world.fight.pet_hurt(shadow, 0, 4000, 0, false, 0, false);
+        assert(shadow.buffs.size() == 2);
+        world.fight.pet_hurt(shadow, 5, 4000, 0, false, 0, false);
+        assert(shadow.buffs.size() == 1 && shadow.buffs.front().skill == kWolfSkill);
+    }
     std::puts("OK: a death and a classic act change take the pets and the merc");
     return 0;
 } catch (const std::exception& error) {

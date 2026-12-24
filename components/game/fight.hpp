@@ -1202,7 +1202,7 @@ struct Fight {
     void pet_poisoned(Pet& pet, const Foe& foe, std::uint32_t now_ms);
     // The player crossed from `from` to `to` (shifted by dx, dy): the pets
     // with them come along, traps stay where they were set.
-    void pets_cross(const Level* from, const Level* destination, float dx, float dy, bool listed_only = false);
+    void pets_cross(const Level* from, const Level* destination, float dx, float dy);
     // An item's reanimate: rolled on the actor's kill, risen as its corpse settles in DD.
     void reanimate_roll(Monster& monster);
     // Howl's run (FUN_005ddd00): Terror's state for `frames`, special AI 11.
@@ -1242,7 +1242,7 @@ struct Fight {
     // its PetType (rules::relocated_pet); those that come along cross as pets_cross.
     void pets_die(std::uint32_t now_ms);                             // every pet on a PetType's list, and the merc (FUN_00575bc0)
     void merc_lost();                                                // dead and gone, to be paid for
-    void pets_relocate(const Level* from, const Level* destination, float dx, float dy, float x, float y);
+    void pets_relocate(const Level* from, const Level* destination, float x, float y, std::uint32_t now_ms);   // the merc too
     // The player's pets cut to each pet type's cap at the skills' current levels (oldest first).
     void pets_recap(std::uint32_t now_ms);
     void drop_pet(Pet& pet, std::uint32_t now_ms);          // off its list and dead, with no killer (FUN_00574850 -> FUN_00574450)

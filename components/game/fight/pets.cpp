@@ -253,9 +253,9 @@ auto Fight::pet_poisoned(Pet& pet, const Foe& foe, std::uint32_t now_ms) -> void
         apply_monster_foe_poison(monster, foe.poison, foe.poison_ticks, now_ms);
     }
 
-auto Fight::pets_cross(const Level* from, const Level* destination, float dx, float dy, bool listed_only) -> void {
+auto Fight::pets_cross(const Level* from, const Level* destination, float dx, float dy) -> void {
         for (auto& pet : actor->pets)
-            if (pet.where == from && pet.shot_skill < 0 && pet.monster.alive() && !(listed_only && pet.unlisted)) {
+            if (pet.where == from && pet.shot_skill < 0 && pet.monster.alive()) {
                 pet.where = destination; pet.target = -1; pet.target_hero = -1;
                 pet.monster.unit.x -= dx; pet.monster.unit.y -= dy; pet.monster.unit.goal_x -= dx; pet.monster.unit.goal_y -= dy;
                 for (auto& [step_x, step_y] : pet.monster.unit.path) { step_x -= dx; step_y -= dy; }
@@ -295,8 +295,19 @@ auto Fight::merc_lost() -> void {
         d2d::log::info("the merc died");
     }
 
-auto Fight::pets_relocate(const Level* from, const Level* destination, float dx, float dy, float x, float y) -> void {
+// FUN_00574cc0: on its owner's own subtile, no free spot looked for, its path dropped, and standing it thinks again two
+// frames on (FUN_00573780).
+static void put_on_owner(Monster& pet, float x, float y, std::uint32_t now_ms) {
+    pet.unit.x = x; pet.unit.y = y; pet.unit.goal_x = x; pet.unit.goal_y = y;
+    pet.unit.walking = false; pet.unit.path.clear();
+    pet.home_x = x; pet.home_y = y;
+    if (pet.mode == "NU") pet.next_act = now_ms + 2 * 40;
+}
+
+// FUN_005754b0 walks the lists: a pet in none stays where it was.
+auto Fight::pets_relocate(const Level* from, const Level* destination, float x, float y, std::uint32_t now_ms) -> void {
         std::erase_if(actor->pets, [&](const Pet& pet) {
+            if (pet.unlisted) return false;
             const auto* skill = game_data->skills.get(pet.skill);
             const auto* type = skill ? game_data->pet_type(skill->pettype) : nullptr;
             if (!type || type == game_data->pet_types.data()) return false;          // no row, or row 0 ("none"): not walked
@@ -304,7 +315,12 @@ auto Fight::pets_relocate(const Level* from, const Level* destination, float dx,
             const std::int64_t off_x = sub(pet.monster.unit.x) - sub(x), off_y = sub(pet.monster.unit.y) - sub(y);
             return d2d::rules::relocated_pet(type->warp, type->range, pet.where == destination, off_x * off_x + off_y * off_y) == d2d::rules::PetMove::drop;
         });
-        pets_cross(from, destination, dx, dy, true);   // FUN_005754b0 walks the lists: one in none stays where it was
+        for (auto& pet : actor->pets) {
+            if (pet.where != from || pet.shot_skill >= 0 || !pet.monster.alive() || pet.unlisted) continue;
+            pet.where = destination; pet.target = -1; pet.target_hero = -1;
+            put_on_owner(pet.monster, x, y, now_ms);
+        }
+        if (actor->merc && actor->merc->mode != "DT") put_on_owner(*actor->merc, x, y, now_ms);
     }
 
 auto Fight::pet_aura(Pet& pet, std::uint32_t now_ms) -> void {

@@ -248,16 +248,12 @@ auto World::bring_party(const Level* from, const Level* destination, float x, fl
         const auto [spot_x, spot_y] = destination->nearest_free(x + kAround[around % 4].first, y + kAround[around % 4].second);
         ++around;
         // Its pets by their PetType as the mover's (FUN_005754b0 for each player moved), from its own landing spot.
-        fight.pets_relocate(from, destination, player.player.x - spot_x, player.player.y - spot_y, spot_x, spot_y);
+        fight.pets_relocate(from, destination, spot_x, spot_y, now);
         if (tell) player.events.push_back(ev::LevelChanged{ from, keep_map, keep_map });   // arrive's warp keeps the map, a respawn doesn't
         player.player.x = spot_x; player.player.y = spot_y;
         player.player.walking = false; player.player.path.clear();
         player.target_x = spot_x; player.target_y = spot_y;
         player.player.goal_x = player.target_x; player.player.goal_y = player.target_y;   // the path's SP3 with it (Hero::target_x)
-        if (player.merc) {
-            player.merc->unit.path.clear();
-            std::tie(player.merc->unit.x, player.merc->unit.y) = destination->nearest_free(spot_x + 1, spot_y + 1);
-        }
         player.interact_npc = player.pick_item = player.take_warp = player.take_portal = -1;
     });
 }

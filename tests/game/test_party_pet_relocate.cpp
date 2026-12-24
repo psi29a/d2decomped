@@ -71,6 +71,8 @@ int main() try {
     const bool hydra_kept = std::ranges::any_of(companion.pets, [&](const Fight::Pet& pet) { return kept(pet, hydra.id); });
     std::printf("the companion's skeleton came along %d, its Hydra kept %d\n", int(skeleton), int(hydra_kept));
     assert(skeleton && !hydra_kept);
+    const auto& raised = companion.pets.front().monster;          // on its owner's own spot, no path left (FUN_00574cc0)
+    assert(raised.unit.x.subtile() == companion.player.x.subtile() && raised.unit.y.subtile() == companion.player.y.subtile() && raised.unit.path.empty());
     std::puts("OK: a companion's pets go by their PetType on a shared-screen warp (FUN_005754b0)");
     return 0;
 } catch (const std::exception& error) {
