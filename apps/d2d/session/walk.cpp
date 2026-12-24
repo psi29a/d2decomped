@@ -4,7 +4,6 @@
 
 #include "audio/audio.hpp"
 #include "common.hpp"
-#include "input/gamepad_map.hpp"
 #include "input/touch/input.hpp"
 #include "internal.hpp"
 #include "items/use_item.hpp"

@@ -8,6 +8,7 @@
 #include "input/gamepad_map.hpp"
 #include "input/keyconfig.hpp"
 #include "input/pad_glyph.hpp"
+#include "input/pad_items.hpp"
 #include "input/pad_text.hpp"
 #include "internal.hpp"
 #include "items/cursor.hpp"

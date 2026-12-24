@@ -681,7 +681,7 @@ struct ClientSession {
     void pad_goes(Mouse& mouse, const pad::SnapBox& box);
     [[nodiscard]] const d2d::d2s::Item* pad_item(const pad::SnapBox& box, const Mouse& mouse) const;
     [[nodiscard]] std::pair<int, int> pad_room(const d2d::d2s::Item& item, int panel) const;
-    void pad_carry(int item, Command first, Command next, bool stow);
+    void pad_carry(int item, const Command& first, Command next, bool stow);
     void drive_pad_chore();
     void pad_leaves(const pad::SnapBox& box, const Mouse& mouse);
     void drive_pad_leaving(Mouse& mouse);

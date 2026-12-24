@@ -5,7 +5,11 @@
 // A pad's first-use hints: each shows once, and names the buttons as they are bound.
 #include "input/pad_hints.hpp"
 
+#include "input/gamepad_map.hpp"
+#include "input/pad_glyph.hpp"
+
 #include <cassert>
+#include <cstdint>
 #include <cstdio>
 #include <exception>
 

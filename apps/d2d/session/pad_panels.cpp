@@ -14,7 +14,6 @@
 #include "input/pad_snap.hpp"
 #include "input/pad_text.hpp"
 #include "input/spinner_step.hpp"
-#include "internal.hpp"
 #include "items/cursor.hpp"
 #include "items/equip_choice.hpp"
 #include "items/identify_prompt.hpp"
@@ -35,6 +34,7 @@
 
 #include <d2s_items.hpp>
 #include <gamedata.hpp>
+#include <item_gen.hpp>
 #include <item_price.hpp>
 #include <item_text.hpp>
 #include <level_ids.hpp>
@@ -42,12 +42,14 @@
 #include <merc.hpp>
 #include <rules.hpp>
 #include <userdir.hpp>
+#include <vendor.hpp>
 #include <wear.hpp>
 
 #include <algorithm>
 #include <array>
 #include <cstddef>
 #include <cstdint>
+#include <cstdlib>
 #include <optional>
 #include <string>
 #include <string_view>
@@ -436,9 +438,9 @@ auto ClientSession::pad_room(const d2d::d2s::Item& item, int panel) const -> std
 // `first` lifts `item`; `next` goes once it's in the hand (drive_pad_chore).
 // Two commands at once would need the hand filled already, which a joined
 // game's isn't.
-auto ClientSession::pad_carry(int item, Command first, Command next, bool stow) -> void {
+auto ClientSession::pad_carry(int item, const Command& first, Command next, bool stow) -> void {
     if (held || pad_items.chore.item >= 0) return;
-    send(std::move(first));
+    send(first);
     pad_items.chore = { .item = item, .next = std::move(next), .stow = stow, .until = now_ms + kChoreMs };
 }
 

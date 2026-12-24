@@ -6,15 +6,16 @@
 #include "common.hpp"
 #include "input/gamepad_map.hpp"
 #include "input/pad_glyph.hpp"
+#include "input/pad_items.hpp"
 #include "input/teleport_aim.hpp"
 #include "input/touch/input.hpp"
-#include "panels/storage_close.hpp"
 #include "skills/direct.hpp"
 #include "skills/dispatch.hpp"
 #include "skills/pad.hpp"
 #include "skills/portal.hpp"
 #include "skills/tree.hpp"
 
+#include <d2s_items.hpp>
 #include <level_ids.hpp>
 #include <log.hpp>
 #include <skills.hpp>
@@ -22,12 +23,14 @@
 #include <algorithm>
 #include <array>
 #include <cstddef>
+#include <cstdint>
 #include <filesystem>
 #include <fstream>
 #include <iterator>
 #include <string>
 #include <string_view>
 #include <system_error>
+#include <utility>
 #include <vector>
 
 namespace d2d::client {
@@ -212,7 +215,7 @@ auto ClientSession::present_skill_pad() -> void {
     if (!scene || !pad_field() || loot_chooser.open) return;
     contextual_pick = pad_pick(pad, focused().player, true, pad_aim(0, pad_steering(pad), focused().character.name));
     // The button on `skill` in the bank in hand, or `otherwise`.
-    const auto button_for = [&](int skill, std::string otherwise) {
+    const auto button_for = [&](int skill, const std::string& otherwise) {
         for (int index = 0; index < skillpad::kSlots; ++index)
             if (sheet.slot(alternate, index) == skill) return skillbar.mode_labels[std::size_t(index)];
         return sheet.trigger(alternate) == skill ? skillbar.mode_main_label : otherwise;
@@ -222,7 +225,7 @@ auto ClientSession::present_skill_pad() -> void {
     const auto interact_buttons = [&] {
         auto own = pad::button_of(pad_config.bindings, pad::Action::Interact);
         if (swaps && own == pad::Button::RightStick) own = pad::Bindings::kNone;   // with LT held its click swaps weapons
-        const std::string slot = button_for(skillpad::kInteract, {});
+        std::string slot = button_for(skillpad::kInteract, {});
         if (own == pad::Bindings::kNone || slot == pad::glyph(own)) return slot;
         return slot.empty() ? pad::glyph(own) : slot + " / " + pad::glyph(own);
     };

@@ -10,30 +10,21 @@
 #include "input/gamepad.hpp"
 #include "input/gamepad_map.hpp"
 #include "input/hand_hold.hpp"
-#include "input/hold_confirm.hpp"
 #include "input/key_walk.hpp"
 #include "input/keyconfig.hpp"
-#include "input/pad_glyph.hpp"
-#include "input/pad_hold.hpp"
 #include "input/touch/input.hpp"
 #include "internal.hpp"
-#include "items/cursor.hpp"
-#include "items/identify_prompt.hpp"
-#include "items/item_use.hpp"
 #include "load.hpp"
 #include "near_players.hpp"
 #include "panels/belt_popup.hpp"
 #include "panels/controls.hpp"
 #include "panels/panels.hpp"
 #include "panels/party.hpp"
-#include "panels/store.hpp"
 #include "platform.hpp"
 #include "render/ingame.hpp"
 #include "scene.hpp"
 #include "screen.hpp"
 #include "skills/pad.hpp"
-#include "skills/tree.hpp"
-#include "skills/tree_close.hpp"
 #include "ui.hpp"
 
 #include <ai/units.hpp>
@@ -43,7 +34,6 @@
 #include <d2s_items.hpp>
 #include <gamedata.hpp>
 #include <inventory.hpp>
-#include <item_gen.hpp>
 #include <item_price.hpp>
 #include <item_text.hpp>
 #include <level.hpp>
@@ -58,7 +48,6 @@
 #include <search_walk.hpp>
 #include <skills.hpp>
 #include <transmute_flash.hpp>
-#include <wear.hpp>
 
 #include <algorithm>
 #include <array>
@@ -69,7 +58,6 @@
 #include <cstdlib>
 #include <filesystem>
 #include <format>
-#include <initializer_list>
 #include <memory>
 #include <optional>
 #include <span>

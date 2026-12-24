@@ -7,6 +7,7 @@
 
 #include "common.hpp"
 #include "input/always_run.hpp"
+#include "input/pad_items.hpp"
 #include "internal.hpp"
 #include "panels/controls.hpp"
 #include "panels/mini_panel.hpp"

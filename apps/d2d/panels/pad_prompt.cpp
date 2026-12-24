@@ -5,8 +5,13 @@
 #include "input/pad_glyph.hpp"
 #include "input/pad_text.hpp"
 #include "panels/gamemenu.hpp"
+#include "scene.hpp"
 #include "screen.hpp"
 #include "skills/pad.hpp"
+
+#include <d2s_items.hpp>
+#include <dc6.hpp>
+#include <palette.hpp>
 
 #include <algorithm>
 #include <array>

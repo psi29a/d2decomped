@@ -7,6 +7,7 @@
 #include "input/gamepad_map.hpp"
 
 #include <algorithm>
+#include <array>
 #include <cassert>
 #include <cmath>
 #include <cstddef>
@@ -14,6 +15,7 @@
 #include <exception>
 #include <map>
 #include <string>
+#include <utility>
 #include <vector>
 
 using namespace d2d::client::pad;
@@ -606,7 +608,7 @@ int main() try {
     {
         Config config;
         config.second_set = 1;
-        Mapper mapper{ config };
+        Mapper mapper{ std::move(config) };
         Sample trigger;
         trigger.left_trigger = 1.f;
         assert(mapper.step(trigger, Context::Game, 0.016f).modifier_held);
