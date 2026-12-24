@@ -327,8 +327,8 @@ struct MenuHandoff {
     }
 };
 
-inline constexpr std::array<std::string_view, 9> kPanels = {
-    "Character", "Inventory", "Skill Tree", "Automap", "Quests", "Party", "Hireling", "Help", "Menu" };
+inline constexpr std::array<std::string_view, 10> kPanels = {
+    "Character", "Inventory", "Skill Tree", "Automap", "Quests", "Party", "Hireling", "Chat", "Help", "Menu" };
 
 // One line each: "main <id>", "amain <id>" when LT+RT was saved, "s0".."s5"
 // the first set, "a0".."a5" the second. A missing main stays unset. A missing

@@ -397,8 +397,9 @@ auto ClientSession::drive_strip(const pad::Actions& actions) -> void {
                 if (hireling.open) char_open = stash_open = cube_open = quest_log.open = party.open = false;
             }
             break;
-        case 7: toggle_help(); break;
-        case 8: open_game_menu(); break;
+        case 7: chat_typing = std::string{}; break;     // the pad's keyboard opens on it (main.cpp)
+        case 8: toggle_help(); break;
+        case 9: open_game_menu(); break;
         default: break;
     }
     skill_strip = -1;

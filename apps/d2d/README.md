@@ -61,6 +61,15 @@ shoulders cast the skills put on them; in a panel they click and step.
 | D-pad | Belt slots 1–4, with LT held for the mercenary; with a panel open the cursor hops from box to box: items, slots and the panel's buttons | From button to button; the one it's on lights. In character select, down past the last character reaches Create, Convert and Delete |
 | Left stick click | Walk / run toggle; in a repair vendor's store: repair the item under the cursor, or hold it to repair everything. Both ask first, with the price | |
 
+A name, an address to join and a chat line (the panel list's Chat) are typed
+on an on-screen keyboard, laid out as the Steam Deck's. The d-pad and A pick a
+key; or tilt either stick to point at a key on its side, and that side's
+trigger types it. X deletes, Y is space, a click of the left stick is Caps,
+Start is Enter and B closes it (Y opens it again on a name or an address). LB is
+Shift, held or tapped for one letter. While no stick points, LT is Shift and RT
+Enter, as on the Deck. Where the system has a keyboard of its own (Steam's in
+Game Mode, a phone's), that one opens instead.
+
 Change it in game: Menu, Options, Configure Controls; opened with a pad it
 starts on the pad's page, else press Gamepad there. It
 keeps every button, left-handed sticks (the right stick walks),
