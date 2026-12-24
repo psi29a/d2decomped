@@ -19,6 +19,7 @@
 #include "build_info.hpp"
 #include "common.hpp"
 #include "devctl/verbs.hpp"
+#include "frame_clock.hpp"
 #include "frontend/cinematics_rules.hpp"
 #include "frontend/frontend.hpp"
 #include "frontend/lobby.hpp"
@@ -91,6 +92,7 @@
 #include <ios>
 #include <iterator>
 #include <map>
+#include <memory>
 #ifdef D2D_WITH_SENTRY
 #include <mutex>
 #endif
@@ -513,6 +515,7 @@ static Screen parse_screen(std::string_view text) {
 // exact rate instead, slept precisely. The World still ticks at 25 Hz; the
 // frames between draw the units sliding (unit_slide.hpp).
 static int g_fps_cap = 0;   // frames a second, 0 = the display's refresh
+static bool g_step_clock = false;   // --frame-clock stepping: a tick a frame, not the wall (headless only)
 struct FrameBudget { std::uint64_t nanos; bool exact; };
 inline FrameBudget frame_budget(SDL_Window* window) {
     if (g_fps_cap > 0) return { 1'000'000'000ull / std::uint64_t(g_fps_cap), true };
@@ -845,7 +848,9 @@ int run_windowed(std::vector<std::uint8_t>& framebuffer,
         }
     }
 
-    const auto start_ticks = SDL_GetTicks();
+    // The frame clock: the wall since the loop started, or (--frame-clock stepping) one tick a
+    // frame. The other reads of SDL_GetTicks below are presentation (docs/design/determinism.md).
+    const auto frame_clock = d2d::client::make_frame_clock(g_step_clock ? "stepping" : "wall", []() -> std::uint64_t { return SDL_GetTicks(); });
     // SDL text input only while CharCreate's name field is up. While it's
     // on, macOS routes every key through the input method (IMK); leaving
     // it on everywhere cost ~100 ms inside SDL_PollEvent on Esc in InGame
@@ -1415,7 +1420,7 @@ int run_windowed(std::vector<std::uint8_t>& framebuffer,
         const std::uint32_t t_after_input = std::uint32_t(SDL_GetTicks());
         current_phase.store(std::uint32_t(MainPhase::Render),
                             std::memory_order_relaxed);
-        const auto now_ms = std::uint32_t(SDL_GetTicks() - start_ticks);
+        const auto now_ms = frame_clock->now_ms();
         // Level music and ambience belong to the game screen.
         if (screen != Screen::InGame && (audio.music.sound > 0 || audio.music_old.src)) {
             audio.stop(audio.music);
@@ -2152,7 +2157,8 @@ int run_windowed(std::vector<std::uint8_t>& framebuffer,
                 "slow frame: input={} ms render={} ms present={} ms screen={} cam=({},{})",
                 dt_input, dt_render, dt_present, int(screen), int(session.player.x), int(session.player.y));
         }
-        if (now_ms - stat_last_report_ms >= 5000) {
+        const auto wall_ms = std::uint32_t(SDL_GetTicks());   // the report is every 5 wall seconds, not 5 s of the stepping clock
+        if (wall_ms - stat_last_report_ms >= 5000) {
             const std::uint32_t avg_r = stat_frames ? stat_render_sum  / stat_frames : 0;
             const std::uint32_t avg_p = stat_frames ? stat_present_sum / stat_frames : 0;
             d2d::log::info(
@@ -2162,7 +2168,7 @@ int run_windowed(std::vector<std::uint8_t>& framebuffer,
             stat_frames = 0;      stat_input_max = 0;
             stat_render_sum = 0;  stat_render_max = 0;
             stat_present_sum = 0; stat_present_max = 0;
-            stat_last_report_ms = now_ms;
+            stat_last_report_ms = wall_ms;
         }
         current_phase.store(std::uint32_t(MainPhase::PaceDelay),
                             std::memory_order_relaxed);
@@ -2286,6 +2292,10 @@ int main(int argc, char** argv) try {
     fs::path    data_dir;
     const std::string data_dir_str = std::move(options.data_dir);
     const bool  headless = options.headless;
+    if (const auto refusal = d2d::client::frame_clock_refusal(options.frame_clock, headless)) {
+        d2d::log::error("{}", *refusal);
+        return 2;
+    }
     const bool  send_crash_reports = options.send_crash_reports;
     const bool  enable_crash_test = options.enable_crash_test;
     std::string start_screen = std::move(options.start_screen);
@@ -2484,6 +2494,7 @@ int main(int argc, char** argv) try {
     g_start_cam_y    = start_cam_y;
     g_scale          = std::clamp(scale, 1, 8);   // cfg value isn't CLI-checked
     g_fps_cap        = std::clamp(fps_cap, 0, 1000);
+    g_step_clock     = options.frame_clock == "stepping";
     g_fullscreen     = cfg["fullscreen"] == "1";
     g_widescreen     = cfg["widescreen"] == "1" || cli_widescreen || view_width > 0;
 #if defined(SDL_PLATFORM_ANDROID) || defined(SDL_PLATFORM_IOS)

@@ -151,7 +151,8 @@ std::string line_of(const Level& level, Rows& rows, const Case& given) {
     const auto row = kRow.find(given.kind);
     if (row == kRow.end()) throw std::invalid_argument("no kind " + given.kind);
     std::vector<Missile> laid;
-    const ClientMissiles client{ level, kNow, laid };
+    std::vector<int> undrawn;
+    const ClientMissiles client{ level, kNow, laid, undrawn };
     Missile missile;
     missile.info = rows.at(row->second);
     missile.x = centre(kAtX); missile.y = centre(kAtY);
@@ -277,11 +278,38 @@ void once(const Level& level) {
     for (const bool servers : { false, true }) {
         rock.hit_sub_info = servers ? &fire : nullptr;
         std::vector<Missile> laid;
+        std::vector<int> undrawn;
         Missile missile;
         missile.info = &rock;
         missile.x = missile.y = centre(50);
-        client_missile_hit({ level, kNow, laid }, missile, false);
+        client_missile_hit({ level, kNow, laid, undrawn }, missile, false);
         assert(laid.size() == (servers ? 1u : 2u) && laid[0].info == &blast);
+    }
+}
+
+// Hit 34 (0x4ccca0: mephistodonotdraw, AlwaysExplode) as its 70 frames run out: its unit, the owner, isn't drawn
+// from then on (+0xc8 |= 0x40000); none sooner, and none for a missile with no owner.
+void undrawn_owner(const Level& level) {
+    GameData::MissileInfo hide;
+    hide.clt_hit = 34; hide.range = 70; hide.always_explode = true;
+    for (const int owner : { 7, -1 }) {
+        std::vector<Missile> missiles;
+        auto& made = missiles.emplace_back();
+        made.info = &hide;
+        made.x = made.y = centre(50);
+        made.owner = owner;
+        made.dies = 70 * 40;
+        made.visual_only = true;
+        std::vector<int> undrawn;
+        std::array<Foe, 1> nobody{};
+        d2d::rules::Rng rng{ 7 };
+        for (std::uint32_t now = 40; now <= 80 * 40; now += 40) {
+            missiles_update(level, missiles, std::span<Foe>(nobody.data(), 0), rng, now, [](float, float) { return std::vector<std::array<int, 4>>{}; },
+                            [](Missile&) { return false; }, [](int) { return true; }, [](Missile&) {}, NoOwnerSeed{}, NoLeech{}, NoHeal{},
+                            [&](int unit) { undrawn.push_back(unit); });
+            if (now < 70 * 40) assert(undrawn.empty() && missiles.size() == 1);
+        }
+        assert(missiles.empty() && undrawn == (owner >= 0 ? std::vector<int>{ owner } : std::vector<int>{}));
     }
 }
 
@@ -309,7 +337,8 @@ int main(int argc, char** argv) try {
     looks(level, rows);
     in_flight(level, rows);
     once(level);
-    std::printf("OK: %zu cases as game.exe's, looks, trails and ends\n", std::size(kCases));
+    undrawn_owner(level);
+    std::printf("OK: %zu cases as game.exe's, looks, trails, ends and hit 34\n", std::size(kCases));
     return 0;
 } catch (const std::exception& error) {
     std::fprintf(stderr, "test_client_missiles: %s\n", error.what());

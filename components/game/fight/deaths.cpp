@@ -392,7 +392,7 @@ auto Fight::quest_death(Monster& boss, std::uint32_t now_ms) -> void {
         // Sights the hook makes on the dying unit at level 1 (FUN_004cd540): Blood Raven's (class 0x10b, FUN_0046b680:
         // her bolts' control, its first due in 50 frames, a smoke and a spirit), Duriel's (0xd3, FUN_0046bb90: the
         // cave-in), the Maggot Queen's (0x11c, FUN_0046bb10), Izual's (0x100, FUN_0046bc10) and the rest of Mephisto's (FUN_0046b9a0: the hole, and the blasts over his body).
-        // ponytail: client hit 34 (0x4ccca0) hides Mephisto's corpse as mephistodonotdraw ends; d2d still draws it.
+        // As mephistodonotdraw ends its client hit 34 (0x4ccca0) stops drawing Mephisto (Monster::undrawn).
         struct Sight { int bin_row; const char* name; int count; };
         static constexpr std::array<Sight, 8> kSights{ { { 0x10b, "brdeathcontrol", 50 }, { 0x10b, "brdeathspirits1", 0 }, { 0x10b, "brdeathsmokes1", 0 },
                                                          { 0xd3, "durieldeathcontrol", 0 }, { 0x11c, "queendeathcenter", 0 }, { 0x100, "izual control", 0 }, { 0xf2, "mephistoholedelay", 0 }, { 0xf2, "mephistodonotdraw", 0 } } };

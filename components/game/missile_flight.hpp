@@ -136,15 +136,19 @@ bool missile_fly(const Level& level, Missile& missile, Reach&& reach) {
 // `leech`: hit 31 (firehead) hands its owner, by id, the roll (256ths) its life takes (rules::leech_life).
 // `heal`: hit 43 (healing vortex) on the foe it struck, with the missile and its seed: the unit's
 // life goes up by rules::vortex_heal of Missile::heal, and the draw is on that seed.
+// `undrawn`: a client hit 34 (mephistodonotdraw's end) on its owner, by id: that unit no longer drawn.
 struct NoOwnerSeed { d2d::rules::Rng* operator()(int /*owner*/) const { return nullptr; } };
 struct NoLeech { void operator()(int /*owner*/, int /*rolled*/) const {} };
 struct NoHeal { void operator()(const Foe& /*foe*/, const Missile& /*missile*/, d2d::rules::Rng& /*seed*/) const {} };
-template <class Reach, class HitsMonster, class OwnerAlive, class FlightOver, class OwnerSeed = NoOwnerSeed, class Leech = NoLeech, class Heal = NoHeal>
+struct NoUndrawn { void operator()(int /*owner*/) const {} };
+template <class Reach, class HitsMonster, class OwnerAlive, class FlightOver, class OwnerSeed = NoOwnerSeed, class Leech = NoLeech, class Heal = NoHeal,
+          class Undrawn = NoUndrawn>
 void missiles_update(const Level& level, std::vector<Missile>& ms_, std::span<Foe> foes, d2d::rules::Rng& game_seed,
                      std::uint32_t now_ms, Reach&& reach, HitsMonster&& hits_monster, OwnerAlive&& owner_alive, FlightOver&& flight_over,
-                     OwnerSeed&& owner_seed = {}, Leech&& leech = {}, Heal&& heal = {}) {
+                     OwnerSeed&& owner_seed = {}, Leech&& leech = {}, Heal&& heal = {}, Undrawn&& undrawn = {}) {
     std::vector<Missile> laid;
-    const ClientMissiles client{ level, now_ms, laid };
+    std::vector<int> unseen_owners;
+    const ClientMissiles client{ level, now_ms, laid, unseen_owners };
     const int frame = int(now_ms / 40);
     // FUN_005a8730, its unit filter: with an owner (EDI), only a unit hostile to it (FUN_00554200)
     // unless the row has CollideFriend (+0x187); never the owner itself (FUN_00554200 returns 0
@@ -930,6 +934,7 @@ void missiles_update(const Level& level, std::vector<Missile>& ms_, std::span<Fo
         return true;
     });
     std::ranges::move(laid, std::back_inserter(ms_));
+    for (const int owner : unseen_owners) undrawn(owner);
 }
 
 }  // namespace d2d::game

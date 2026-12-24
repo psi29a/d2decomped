@@ -20,6 +20,7 @@
 #include <outdoor_data.hpp>
 #include <quests.hpp>
 #include <rules.hpp>
+#include <shake.hpp>
 #include <tuple>
 #include <utility>
 #include <vector>
@@ -191,6 +192,8 @@ auto World::act2_alert(int hc_idx) -> bool {
 auto World::act2_kill(const Fight::Kill& kill, std::uint32_t now_ms) -> void {
         if (kill.type == d2d::rules::monster_ids::kRadament) radament_died(kill, now_ms);
         if (kill.type == d2d::rules::SevenTombsQuest::kDuriel) {     // FUN_0059d050: each player in the Lair (FUN_0059cfb0)
+            // The client's quake (durieldeathcontrol, do 36), whatever the quest: the death hook's (0x4ad368).
+            each_player([](Player& player) { player.events.push_back(ev::QuestQuake{ d2d::rules::QuestQuake::duriel }); });
             each_player([&](Player&) { tombs.duriel_died(quests(), level->id == d2d::rules::SevenTombsQuest::kLair); });
             // FUN_0059d050 at 0x59d15c: the registered prison door starts opening now.
             if (level->id == d2d::rules::SevenTombsQuest::kLair) {

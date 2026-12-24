@@ -168,7 +168,7 @@ inline d2d::rules::OneShots one_shots(In& input) {
     return list;
 }
 inline void monster_state(Out& out, const Monster& monster) {
-    out.i32(monster.hit_points).u8(monster.corpse_used).str(monster.mode);
+    out.i32(monster.hit_points).u8(monster.corpse_used).u8(monster.undrawn).str(monster.mode);
     unit(out, monster.unit);
     // What its states draw from (session.hpp monster_states): the timers change only as a state starts.
     out.u32(monster.poison_until).u32(monster.chill_until).u32(monster.stun_until).i32(monster.curse.skill).u32(monster.curse.until);
@@ -181,7 +181,7 @@ inline void monster_state(Out& out, const Monster& monster) {
     out.u32(monster.scheduled_anim_position.value_or(0xffffffffu));
 }
 inline void monster_state(In& input, Monster& monster) {
-    monster.hit_points = input.get<std::int32_t>(); monster.corpse_used = input.get<std::uint8_t>(); monster.mode = intern(input.str());
+    monster.hit_points = input.get<std::int32_t>(); monster.corpse_used = input.get<std::uint8_t>(); monster.undrawn = input.get<std::uint8_t>() != 0; monster.mode = intern(input.str());
     monster.unit = unit(input);
     monster.poison_until = input.get<std::uint32_t>(); monster.chill_until = input.get<std::uint32_t>(); monster.stun_until = input.get<std::uint32_t>();
     monster.curse.skill = input.get<std::int32_t>(); monster.curse.until = input.get<std::uint32_t>();

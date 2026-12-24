@@ -29,11 +29,16 @@ ai_think	0x08	ptr	target	target passed to a think's skill action	docs/research/r
 ai_think	0x14	u32	distance	initial distance for target search	docs/research/re/ai-control.md:72
 ai_think	0x18	u32	melee	initial melee flag for target search	docs/research/re/ai-control.md:72
 ai_think	0x1c	ptr	monstats	monster row used for think parameters	docs/research/re/ai-control.md:35
+cmddef	0x00	ptr	prev	link: previous CMDDEF record	docs/research/re/storm-cmd.md:27
+cmddef	0x04	ptr	next	link: next CMDDEF record (a negative value is the ~-tagged list terminator)	docs/research/re/storm-cmd.md:28
+bucketed_entry	0x00	u32	kind	accepted entry kind (0 or 1)	docs/research/re/bucketed-entry-flags-update.md:8
+bucketed_entry_node	0x04	u32	flags	flag mask updated by bucketed_entry_flags_update	docs/research/re/bucketed-entry-flags-update.md:8
 comcallback_node	0xb0	ptr	next	next COM callback user node in the singly-linked list	docs/research/re/comcallback-update-user.md:9
 council_data	0x0d	u8	flail_done	the flail round is over (FUN_005bbc00)	tools/emu/council_rounds.py:31
 council_data	0x0e	u8	cube_done	the Cube round is over (FUN_005bbc00)	tools/emu/council_rounds.py:31
 council_data	0x3c	u32	flails_wanted	players needing the Flail, counted by LAB_005bb7b0	tools/emu/council_rounds.py:31
 council_data	0x40	u32	cubes_wanted	players needing the Cube, counted by LAB_005bb7b0	tools/emu/council_rounds.py:31
+d3d_config	0x10	u32	mode_flag	[[DAT_007c9148]+0x10]: nonzero uses vtable mode 1, zero uses mode 9	docs/research/re/d3d-driver-open.md:9
 damage	0x00	u32	dmg_flags	damage record flags (0x1000 bypasses hostile check for self-damage)	docs/research/re/skills.md:461
 damage	0x04	u32	flags	which fields the record carries (1 | 4 as FUN_0057b420's callers set it)	tools/emu/monster_damage.py:165
 damage	0x08	i32	physical	the physical field, in 256ths (what Bone Armor takes from)	docs/research/re/combat.md:274
@@ -119,6 +124,7 @@ gif_lzw_state	0x08	u32	bits	initial code bit width	docs/research/re/gif-lzw-tabl
 gif_lzw_state	0x1c	u32	clear_code	clear code stored by the fixture and used for next_free	docs/research/re/gif-lzw-table-clear.md:9
 gif_lzw_state	0x24	u32	next_free	next free table code, set to clear_code + 2	docs/research/re/gif-lzw-table-clear.md:9
 gif_lzw_state	0x28	ptr	table	table base zeroed by the routine	docs/research/re/gif-lzw-table-clear.md:9
+glide_vertex	0x08	u32	argb	packed opaque ARGB vertex colour	docs/research/re/glide-vertex-color-rgb.md:8
 grid	0x00	u32	x	the room's first subtile column, as FUN_0061a010 returns the grid	tools/emu/sk_tele_spot.py:64
 grid	0x04	u32	y	its first subtile row	tools/emu/sk_tele_spot.py:64
 grid	0x08	u32	w	its width in subtiles	tools/emu/sk_tele_spot.py:64
@@ -128,6 +134,8 @@ grid	0x14	u32	y_copy	see x_copy	tools/emu/sk_tele_spot.py:65
 grid	0x18	u32	w_copy	see x_copy	tools/emu/sk_tele_spot.py:65
 grid	0x1c	u32	h_copy	see x_copy	tools/emu/sk_tele_spot.py:65
 grid	0x20	ptr	cells	the u16 collision words, row-major (docs/research/re/collision.md)	docs/research/re/collision.md:20
+huffman_node	0x10	ptr	parent	parent node link walked until null	docs/research/re/huffman-symbol-bits-put.md:9
+huffman_node	0x14	ptr	parent_child	node link stored by the parent and compared with the child	docs/research/re/huffman-symbol-bits-put.md:9
 init_ctx	0x00	ptr	game	game passed to an object InitFn	docs/research/re/a1q4-inifuss-tree-init.md:9
 init_ctx	0x04	ptr	obj	object unit passed to an object InitFn	docs/research/re/a1q4-inifuss-tree-init.md:9
 inventory	0x00	u32	magic	0x1020304 when the pointer is an inventory (FUN_0063b2c0, FUN_0063c1e0)	tools/emu/council_rounds.py:35
@@ -239,6 +247,12 @@ player_data	0x10	u32	quest_flags_0	quest bit block handle, Normal (LAB_005bb7b0 
 player_data	0x14	u32	quest_flags_1	quest bit block handle, Nightmare (I: stride 4 from +0x10)	tools/emu/council_rounds.py:33
 player_data	0x18	u32	quest_flags_2	quest bit block handle, Hell (I: stride 4 from +0x10)	tools/emu/council_rounds.py:33
 player_data	0x44	ptr	pet_lists	player pet_list_table pointer	docs/research/re/pet-ai.md:705
+pool	0x1c	i32	threshold	signed promotion threshold compared with the previous block count	docs/research/re/pool-block-promote-head.md:8
+pool	0x28	ptr	head	head block of the doubly linked list	docs/research/re/pool-block-promote-head.md:8
+pool	0x2c	ptr	tail	tail block of the doubly linked list	docs/research/re/pool-block-promote-head.md:8
+pool_block	0x08	i32	count	signed block count compared with the pool threshold	docs/research/re/pool-block-promote-head.md:8
+pool_block	0x0c	ptr	prev	previous block in the doubly linked list	docs/research/re/pool-block-promote-head.md:8
+pool_block	0x10	ptr	next	next block in the doubly linked list	docs/research/re/pool-block-promote-head.md:8
 preset_block	0x00	u32	type	the requested type; above 3 the entry answers 0	tools/emu/preset_block_from_tables.py:13
 preset_block	0x38	u16	flags	the flag word the entry clears, then sets from the round-2 record	tools/emu/preset_block_from_tables.py:15
 preset_unit	0x0c	ptr	next	the next preset unit of the room's chain	docs/research/re/act1-end.md:862
@@ -298,6 +312,12 @@ sample_slot	0x00	ptr	key_ptr	the key struct passed to FUN_00515710; slot array 0
 sample_slot	0x08	ptr	record_ptr	the record whose +4 and +0x34 FUN_004df9e6 reads	docs/research/re/names.tsv:991
 seed	0x00	u32	low	low word of the random seed	docs/research/re/drlg.md:2347
 seed	0x04	u32	high	high word of the random seed	docs/research/re/drlg.md:2347
+sfile_block	0x00	u32	offset	block entry offset in the archive file	docs/research/re/storm-file.md:86
+sfile_block	0x04	u32	size	archive member size returned from block entry +4	docs/research/re/sfile-get-archive-block-size.md:9
+sfile_list_link	0x00	ptr	prev	Storm SFile list link: previous link	docs/research/re/storm-file.md:212
+sfile_list_link	0x04	ptr	next	Storm SFile list link: next link	docs/research/re/storm-file.md:212
+sfile_record	0x110	u32	handle	OS file handle, or 0xffffffff for an archive member	docs/research/re/storm-file.md:85
+sfile_record	0x118	ptr	block	archive block entry	docs/research/re/storm-file.md:86
 sgamedata	0x04	u32	reserved_04	zeroed in a newly created SGAMEDATA record	docs/research/re/sgamedata-array-append.md:9
 sgamedata	0x08	u32	reserved_08	zeroed in a newly created SGAMEDATA record	docs/research/re/sgamedata-array-append.md:9
 sgamedata	0x0c	u32	reserved_0c	zeroed in a newly created SGAMEDATA record	docs/research/re/sgamedata-array-append.md:9
@@ -383,6 +403,11 @@ storm_event_node	0x04	u32	window	Storm event_node window	docs/research/re/source
 storm_event_node	0x0c	ptr	level	Storm event_node level	docs/research/re/source-module.md:67
 storm_event_node	0x10	ptr	next	Storm event_node next	docs/research/re/source-module.md:67
 storm_handler	0x0c	ptr	next	Storm handler next	docs/research/re/source-module.md:58
+storm_list_node	0x00	ptr	next	next link in the Storm intrusive list	docs/research/re/storm-list-node-scalar-dtor.md:10
+storm_list_node	0x04	ptr	prev	previous link in the Storm intrusive list	docs/research/re/storm-list-node-scalar-dtor.md:10
+storm_link	0x00	ptr	prevlink	previous link in the Storm intrusive list	docs/research/re/storm-list-node-unlink.md:8
+storm_link	0x04	ptr	next	next object in the Storm intrusive list (inverted sentinel when last)	docs/research/re/storm-list-node-unlink.md:8
+storm_list	0x00	u32	link_offset	offset from an item base to its embedded storm_link	docs/research/re/storm-list-drain-44f930.md:8
 storm_message	0x00	u32	window	Storm message window	docs/research/re/source-module.md:56
 storm_message	0x04	u32	message	Storm message message	docs/research/re/source-module.md:56
 storm_message	0x08	u32	wparam	Storm message wparam	docs/research/re/source-module.md:56
@@ -390,6 +415,15 @@ storm_message	0x0c	u32	lparam	Storm message lparam	docs/research/re/source-modul
 storm_message	0x10	u32	notification	Storm message notification	docs/research/re/source-module.md:56
 storm_message	0x18	u32	handled	record +0x18: the first out value of FUN_00420b00, which the window procedure FUN_00420cf0 tests; the D2Win handlers store 1 here	docs/research/re/d2win-messages.md:33
 storm_message	0x1c	u32	result	record +0x1c: the second out value of FUN_00420b00, which the window procedure returns; the D2Win handlers store 0 here	docs/research/re/d2win-messages.md:33
+textbox	0x00	u32	type	control type; 4 is a frontend text box	docs/research/re/frontend-textbox-line-count-minus1.md:8
+textbox	0x48	ptr	first_line	first line node in the text box	docs/research/re/frontend-textbox-line-count-minus1.md:8
+textbox	0x64	u32	max_cols	column count checked by FUN_004fbc80 (valid columns 0..max_cols-1)	docs/research/re/frontend-text-box.md:67
+textbox	0x68	u32	column_0	first per-column value written by FUN_004fbc80	docs/research/re/frontend-text-box.md:68
+textbox	0x6c	u32	column_1	second per-column value written by FUN_004fbc80	docs/research/re/frontend-text-box.md:68
+textbox	0x70	u32	column_2	third per-column value written by FUN_004fbc80	docs/research/re/frontend-text-box.md:68
+textbox	0x74	u32	column_3	fourth per-column value written by FUN_004fbc80	docs/research/re/frontend-text-box.md:68
+textbox	0x78	u32	column_4	fifth per-column value written by FUN_004fbc80	docs/research/re/frontend-text-box.md:68
+textbox_line	0x1c	ptr	next	next line node	docs/research/re/frontend-textbox-line-count-minus1.md:8
 ts_link	0x00	ptr	next	next link in a TSLink ring	docs/research/re/sgamedata-list-new-node-a.md:9
 ts_link	0x04	ptr	prev	previous link in a TSLink ring	docs/research/re/sgamedata-list-new-node-a.md:9
 ts_list	0x00	u32	link_offset	offset from a node base to its TSLink link	docs/research/re/tslist-node-next-or-head.md:9

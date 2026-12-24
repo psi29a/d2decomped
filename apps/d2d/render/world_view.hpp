@@ -112,6 +112,8 @@ struct Unit {
     int pick_rank = 0;
     bool door = false, door_open = false, door_on_y = false;
 };
+// A player's unit: our own (npc -1) or another player's (-4000 - i); not a monster with a player's overlay_class.
+[[nodiscard]] inline bool is_player_unit(const Unit& unit) { return unit.overlay_class == 1 && (unit.npc == -1 || (unit.npc <= -4000 && unit.npc > kOwnPetNpc)); }
 
 
 // The DC6 frame a ground item shows `elapsed` ms after it dropped.
