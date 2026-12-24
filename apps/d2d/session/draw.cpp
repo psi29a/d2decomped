@@ -89,6 +89,7 @@ auto ClientSession::open_menu(int npc) -> void {
                                         std::pair{ 0x19, &stash_open }, std::pair{ 0x1a, &cube_open }, std::pair{ 0x24, &hireling.open } })
             if (close_all_shuts(ui_flag)) *open = false;
         const auto& npc_info = level->npcs[std::size_t(npc)];
+        if (game::npc_has_no_menu(npc_info.hc_idx)) { npc_menu = {}; return; }
         const auto& state = view.npc_states[std::size_t(npc)];
         const float dx = (npc_info.path.empty() ? npc_info.x : state.x) - view.player.x, dy = (npc_info.path.empty() ? npc_info.y : state.y) - view.player.y;
         npc_menu = open_npc_menu(*scene, *level, npc,

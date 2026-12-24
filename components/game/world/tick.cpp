@@ -854,6 +854,7 @@ auto World::tick_level(std::span<const Order> orders, std::uint32_t now_ms, std:
                             // even when it doesn't greet). That one sends C->S 0x4d: its bit off (FUN_005724c0).
                             const bool gated = has_talk_record(npc.hc_idx);
                             if (!std::ranges::any_of(lines, &d2d::rules::QuestMsg::greet)) {
+                                if (npc.hc_idx != 0x20f && actor->pmode < 0) fight.turn_toward(npc_x, npc_y);   // FUN_004644e0
                                 const int kind = gated && std::erase(actor->returning, npc.hc_idx) > 0 ? 2 : 0;
                                 if (!(gated && std::ranges::contains(actor->greeted, npc.hc_idx))) {
                                     if (gated) actor->greeted.push_back(npc.hc_idx);

@@ -1242,7 +1242,8 @@ auto ClientSession::update(std::vector<std::uint8_t>& framebuffer, const Mouse& 
             const auto& npc = level->npcs[std::size_t(npc_open)];
             const auto& state = view.npc_states[std::size_t(npc_open)];
             const float dx = (npc.path.empty() ? npc.x : state.x) - view.player.x, dy = (npc.path.empty() ? npc.y : state.y) - view.player.y;
-            if (dx * dx + dy * dy > 2.f * 2.f) {
+            const bool npc_dead = state.mode == "DT" || state.mode == "DD";     // not `hidden`: Jerhyn is moved while he still speaks
+            if (dx * dx + dy * dy > 2.f * 2.f || view.dead || npc_dead) {   // FUN_004b4380
                 if (store.npc >= 0) { send(cmd::CloseTrade{}); inv_open = false; }
                 npc_menu = {}; speech = {}; menu_after_speech = -1;
             }
