@@ -18,14 +18,16 @@ the refusal is 0 and every other character continues. The `CMP AX,0x100` /
 Past the refusal the index is `(c >> 5) & 7`, tested against 8 (line 0x4d8,
 the internal error block: `FUN_00408090`, `DAT_006cc837` to `FUN_00408a60`,
 `ADD ESP,0xc`, then -1 to `FUN_00681e09`) — a test an index of at most 7 never
-fails. The eight class words sit at 0x6dc9b8 (dumped 2026-12-22: 0, three
-0xffffffff, 0x7fffffff, three more 0xffffffff); the answer is bit
-`c & 0x1f` of the word for that index, `MOVZX EAX,DL` then `AND EAX,1`. So
-every byte answers 1 but 0x00..0x1f, 0x9f and 0xff, which is what
-d2win-messages.md:100 and chat-commands.md:44 rely on.
+fails. The eight class words in the loaded image sit at 0x6dc9b8 (0,
+0xffffffff, 0xffffffff, 0x7fffffff, 0x00060000, 0xffffffff, 0xffffffff,
+0xffffffff; read on 2026-12-24); the answer is bit `c & 0x1f` of the word
+for that index, `MOVZX EAX,DL` then `AND EAX,1`. So a low-byte character
+answers 1 for 0x20..0x7e, 0x91, 0x92 and 0xa0..0xfe, and 0 otherwise,
+which is the low-byte set `editbox_session.printable` and `edit_printable` model.
+That is what d2win-messages.md:100 and chat-commands.md:44 rely on.
 
-The oracle reads the words out of the loaded image, so a change in the table
-shows up as a change in the answer. Each bend of `--mutation-check` moves one
+The oracle models the routine against the words in the loaded image; this
+loaded table gives the set above. Each bend of `--mutation-check` moves one
 decision: `ff_is_not_refused`, `ff_refusal_answers_one`,
 `the_early_test_reads_the_incoming_word`, `group_comes_from_the_low_bits`,
 `shift_count_comes_from_the_group`, `table_word_is_not_shifted`,
@@ -45,7 +47,7 @@ import emu
 
 GAME_SHA256 = "631066c1649c4ea9ffe48bf97e24c00bca1f7a6759c21150f1a79982589adaaf"
 FUNC = 0x502550
-CLASS_TABLE = 0x6DC9B8              # eight class words, dumped 2026-12-22
+CLASS_TABLE = 0x6DC9B8              # eight class words in the loaded image, read 2026-12-24
 CLASS_WORDS = 8
 GROUP_MASK = 7
 SHIFT_MASK = 0x1F
@@ -171,11 +173,17 @@ FIXED_CASES = [
     {"incoming": 0x20},                                    # the first accepted one, space
     {"incoming": 0x30},                                    # '0'
     {"incoming": 0x41},                                    # 'A'
-    {"incoming": 0x80},                                    # class word 4, bit 0
-    {"incoming": 0x81},                                    # class word 4, bit 1
-    {"incoming": 0x9E},                                    # the last accepted one below 0x9f
+    {"incoming": 0x7E},                                    # last accepted below 0x7f
+    {"incoming": 0x7F},                                    # bit 31 of class word 3 is clear
+    {"incoming": 0x80},                                    # class word 4, bit 0 clear
+    {"incoming": 0x90},                                    # class word 4, bit 16 clear
+    {"incoming": 0x91},                                    # class word 4, bit 17 set
+    {"incoming": 0x92},                                    # class word 4, bit 18 set
+    {"incoming": 0x93},                                    # class word 4, bit 19 clear
+    {"incoming": 0x9E},                                    # bit 30 of class word 4 is clear
     {"incoming": 0x9F},                                    # bit 31 of class word 4 is clear
     {"incoming": 0xA0},                                    # class word 5, bit 0
+    {"incoming": 0xFE},                                    # last accepted below the refused 0xff
     {"incoming": 0xFF},                                    # the refusal
     {"incoming": 0xABCD_FF00 | 0x30},                      # garbage above a character that answers
     {"incoming": 0x0000_01FF},                             # garbage above the refused byte
