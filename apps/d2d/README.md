@@ -59,12 +59,13 @@ shoulders cast the skills put on them; in a panel they click and step.
 | View (back) | Let go early: the automap. Held: the skill wheel, to assign skills and actions. In a panel: the skill wheel | — |
 | Menu (start) | The panel last open, the inventory at first; in a panel, closes it. Held: the game menu (options, save and exit) | Enter |
 | D-pad | Belt slots 1–4, with LT held for the mercenary; with a panel open the cursor hops from box to box: items, slots and the panel's buttons | From button to button; the one it's on lights. In character select, down past the last character reaches Create, Convert and Delete |
-| Left stick click | Walk / run toggle; in a repair vendor's store: repair the item under the cursor, or hold it to repair everything. Both ask first, with the price | |
+| Left stick click | Walk / run toggle; in a repair vendor's store: repair the item under the cursor, or hold it to repair everything. Both ask first, with the price. With LT held in the field: chat | |
 
-A name, an address to join and a chat line (X on the party screen) are typed
+A name, an address to join and a chat line (LT held and the left
+stick's click, or X on the party screen) are typed
 on an on-screen keyboard, laid out as the Steam Deck's. The d-pad and A pick a
-key; or tilt either stick to point at a key on its side, and that side's
-trigger types it. X deletes, Y is space, a click of the left stick is Caps,
+key; or push either stick to step its side's highlight one key (held out it goes
+on, faster further out), and that side's trigger types it. X deletes, Y is space, a click of the left stick is Caps,
 Start is Enter and B closes it (Y opens it again on a name or an address). LB is
 Shift, held or tapped for one letter. While no stick points, LT is Shift and RT
 Enter, as on the Deck. Where the system has a keyboard of its own (Steam's in
@@ -109,11 +110,14 @@ their remapped destinations). Saved
 skill hotkeys fill available A/B/X/Y/LB positions, then alternate-bank positions,
 in saved order, skipping duplicates and unavailable skills. Existing files and
 explicit clears are preserved; a restart never reseeds them. LT holds the
-alternate bank; with it held, the right stick's click swaps weapons.
+alternate bank; with it held, the right stick's click swaps weapons and the left
+stick's opens the chat line. A skill repeats while its button is held and stops
+when it's let go, whether or not the left stick still walks.
 
 In the skill panel, highlight a learned skill and press the north button
 (Y on Xbox) for **Assign to button**. View held opens the editor from the field.
-D-pad left/right selects Skills or Actions; up/down changes pages. The editor shows
+D-pad left/right selects Skills or Actions; up/down changes pages. The editor is
+a stone wheel round the character, the picked slice lit. It shows
 actual destination glyphs, current occupants and bank I/II. Hold LT to preview
 bank II. Press a destination to assign; the resulting binding is shown and
 the editor stays open. View or Start finishes; held buttons cannot cast on exit.

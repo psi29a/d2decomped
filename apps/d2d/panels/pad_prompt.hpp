@@ -50,9 +50,12 @@ void draw_prompt_bar(std::vector<std::uint8_t>& framebuffer, const Scene& scene,
 // as large at (left, top) and light over what's there.
 void draw_enlarged(std::vector<std::uint8_t>& framebuffer, const std::array<int, 4>& from, int left, int top, float scale,
                    const std::function<void(std::vector<std::uint8_t>&)>& paint);
-// An action's picture in the middle of the square at (left, top), at `light` / 4 of its colours: the mini-panel's own
-// button for a screen, the game's hand for Interact, a cap for Show Items. False with no picture for it.
+// An action's icon in the square at (left, top), at `light` / 4 of its colours: a pale figure on the skill icons' stone,
+// from the mini-panel's button for a screen, the game's hand for Interact, a cap for Show Items; Clear's is a barred
+// circle. False with no icon for it.
 bool draw_action_icon(std::vector<std::uint8_t>& framebuffer, const Scene& scene, int action, int left, int top, int side, int light = 4);
+// The skill wheel's stone ring between the two radii, gold round both, cut in `wedges` from the top; the `lit` one bright.
+void draw_wheel_ring(std::vector<std::uint8_t>& framebuffer, const Scene& scene, int centre_x, int centre_y, int inner, int outer, int wedges, int lit);
 // A bright two-pixel frame just inside the box, edged dark on both sides.
 void draw_frame(std::vector<std::uint8_t>& framebuffer, int left, int top, int width, int height, const std::array<std::uint8_t, 3>& tint);
 // A menu's button under a pad: brighter, in a frame.

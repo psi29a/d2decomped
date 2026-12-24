@@ -202,12 +202,10 @@ auto ClientSession::present_skill_pad() -> void {
     if (picker) skillbar.wheel_close.insert(0, label_of(pad::Action::SkillPicker) + " / ");
     skillbar.wheel_prompt.clear();
     if (skillbar.wheel_on) {
-        skillbar.wheel_prompt = std::string(wheel_actions ? "Actions" : "Skills") + "  " +
-            std::to_string(wheel_page / skillpad::kWheelShown + 1) + "/" +
-            std::to_string(std::max(1, (int(wheel_ids.size()) + skillpad::kWheelShown - 1) / skillpad::kWheelShown)) +
-            "    " + pad::glyph(pad::Button::DpadLeft) + " " + pad::glyph(pad::Button::DpadRight) + " Tab    " + pad::glyph(pad::Button::DpadUp) + " " + pad::glyph(pad::Button::DpadDown)
-            + " Page    " + pad::tilt_glyph(pad_config.swap_sticks ? pad::Button::LeftStick : pad::Button::RightStick) + " Aim";
-        skillbar.wheel_controls = "Press a button to put it there    " + skillbar.wheel_close + " Done";
+        const int pages = (int(wheel_ids.size()) + skillpad::kWheelShown - 1) / skillpad::kWheelShown;
+        skillbar.wheel_prompt = pad::glyph(pad::Button::DpadLeft) + " " + pad::glyph(pad::Button::DpadRight) + (wheel_actions ? " Skills    " : " Actions    ")
+            + (pages > 1 ? pad::glyph(pad::Button::DpadUp) + " " + pad::glyph(pad::Button::DpadDown) + " Page " + std::to_string(wheel_page / skillpad::kWheelShown + 1) + " of " + std::to_string(pages) + "    " : "") + pad::tilt_glyph(pad_config.swap_sticks ? pad::Button::LeftStick : pad::Button::RightStick) + " Aim";
+        skillbar.wheel_controls = "Press a button to put it there    " + pad::glyph(pad::Button::LeftTrigger) + (alternate ? " Second set    " : " For the second set    ") + skillbar.wheel_close + " Done";
         skillbar.assignment_feedback = assignment_feedback;
     }
     skillbar.legend_on = pad_playing && (pad_field() || skillbar.picking == 3);
