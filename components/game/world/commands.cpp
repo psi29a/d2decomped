@@ -1217,7 +1217,6 @@ auto World::apply(const Command& command, std::uint32_t now_ms) -> void {
             entry = *found;
         }
         if (actor->pmode < 0) actor->item_charge = entry;
-        actor->attack_pad = use_skill.pad;
         const auto* skill = game_data->skills.get(use_skill.skill);
         // A player named (unit_type 0) is struck when they're the actor's foe (FUN_00554200: two players go to
         // FUN_0055b300(attacker, struck, 8), the attacker's relation): a melee attack walks up and swings at
@@ -1239,6 +1238,12 @@ auto World::apply(const Command& command, std::uint32_t now_ms) -> void {
         const auto out_of_reach = [&](float at_x, float at_y) { return std::hypot(at_x - actor->player.x, at_y - actor->player.y) > kMeleeReach; };
         const bool stand_out_of_reach = use_skill.stand && skill && !fight.missile_skill(*skill) && !fight.spot_skill(*skill) && !moving_skill(*skill)
                                         && ((live && out_of_reach(target->unit.x, target->unit.y)) || (pvp && out_of_reach(struck_player->player.x, struck_player->player.y)));
+        // The attack this command starts or queues; one that starts none (a self-cast) leaves the queued one's as it was.
+        const auto own_attack = [&](int attack_id, const ChargedSkill& charge) {
+            actor->attack_skill = attack_id;
+            actor->attack_charge = charge;
+            actor->attack_pad = use_skill.pad;
+        };
         // Attack at a spot (the click's FUN_00461700(0) -> C->S 0x05 / 0x08 -> FUN_00549ad0): its start
         // (srvstfunc 1, FUN_0056ca40) asks for no target, only a bow's ammo, so the player swings where
         // it stands, turned to the spot; the do (FUN_0056f070) has no unit to hit. A bow's or a thrown
@@ -1262,8 +1267,7 @@ auto World::apply(const Command& command, std::uint32_t now_ms) -> void {
             }
             if (actor->pmode >= 0 || fight.dead()) return;
             actor->attack_mon = actor->attack_player = -1;
-            actor->attack_skill = 0;
-            actor->attack_charge = {};
+            own_attack(0, {});
             actor->player.walking = false;
             fight.turn_toward(use_skill.x, use_skill.y);
             (void)fight.start_swing(now_ms);
@@ -1275,16 +1279,14 @@ auto World::apply(const Command& command, std::uint32_t now_ms) -> void {
             if (actor->pmode >= 0 || fight.dead()) return;
             fight.other_target();                                                    // faces it, -1 with none in reach
             if (actor->attack_mon < 0) return;
-            actor->attack_skill = use_skill.skill;
-            actor->attack_charge = entry;
+            own_attack(use_skill.skill, entry);
             if (!fight.start_swing(now_ms)) actor->attack_mon = actor->attack_player = -1;
         };
         const auto none_spot = [&] {
             actor->interact_npc = actor->pick_item = -1;
             if (actor->pmode >= 0 || fight.dead()) return;
             actor->attack_mon = actor->attack_player = -1;
-            actor->attack_skill = use_skill.skill;
-            actor->attack_charge = entry;
+            own_attack(use_skill.skill, entry);
             actor->player.walking = false;
             fight.turn_toward(use_skill.x, use_skill.y);
             (void)fight.start_swing(now_ms);
@@ -1329,16 +1331,14 @@ auto World::apply(const Command& command, std::uint32_t now_ms) -> void {
         } else if (skill && direct && (skill->srvdofunc == ServerDoFunction::kCharge || skill->srvdofunc == ServerDoFunction::kLeapAttack)) {
             if (actor->pmode >= 0 || (skill->srvdofunc == ServerDoFunction::kLeapAttack && level->unit_blocked(use_skill.x, use_skill.y))) return;
             actor->move_x = use_skill.x; actor->move_y = use_skill.y;
-            actor->attack_skill = use_skill.skill;
-            actor->attack_charge = entry;
+            own_attack(use_skill.skill, entry);
             if (use_skill.x != actor->player.x || use_skill.y != actor->player.y)
                 fight.turn_toward(use_skill.x, use_skill.y);
             (void)fight.start_direct_swing(now_ms);
         } else if (skill && skill->srvdofunc == ServerDoFunction::kWhirlwind && monster_index < 0) {                      // Whirlwind to that point (FUN_005d8f50)
             actor->move_x = use_skill.x; actor->move_y = use_skill.y;
             actor->attack_mon = actor->attack_player = -1;
-            actor->attack_skill = use_skill.skill;
-            actor->attack_charge = entry;
+            own_attack(use_skill.skill, entry);
             actor->interact_npc = actor->pick_item = -1;
             actor->player.walking = false;
             fight.turn_toward(actor->move_x, actor->move_y);
@@ -1364,8 +1364,7 @@ auto World::apply(const Command& command, std::uint32_t now_ms) -> void {
         } else if (skill && direct && !skill->passive && !skill->target_corpse && !skill->target_ally && !skill->target_pet
                    && skill->range == "h2h" && skill_built(*skill)) {
             if (actor->pmode >= 0) return;
-            actor->attack_skill = use_skill.skill;
-            actor->attack_charge = entry;
+            own_attack(use_skill.skill, entry);
             if (use_skill.x != actor->player.x || use_skill.y != actor->player.y)
                 fight.turn_toward(use_skill.x, use_skill.y);
             (void)fight.start_direct_swing(now_ms);
@@ -1381,8 +1380,7 @@ auto World::apply(const Command& command, std::uint32_t now_ms) -> void {
             actor->interact_npc = actor->pick_item = -1;
             actor->attack_mon = actor->attack_player = -1;
             actor->attack_player = struck_player->id;
-            actor->attack_skill = use_skill.skill;
-            actor->attack_charge = entry;
+            own_attack(use_skill.skill, entry);
         } else if (stand_out_of_reach) {
             // Shift held and the unit out of reach: a melee skill (FUN_00645460 1, h2h or a melee weapon's
             // both) swings where the player stands, at the click (FUN_00461c70: flag 0x20 -> FUN_00461700(0)),
@@ -1404,8 +1402,7 @@ auto World::apply(const Command& command, std::uint32_t now_ms) -> void {
             actor->interact_npc = actor->pick_item = -1;
             actor->attack_mon = monster_index;
             actor->attack_player = -1;
-            actor->attack_skill = use_skill.skill;
-            actor->attack_charge = entry;
+            own_attack(use_skill.skill, entry);
         }
     }
 

@@ -66,11 +66,15 @@ int main() try {
     sent.merc_items.push_back(std::move(helm));
     ViewEncoder encoder;
     View received;
-    assert(apply_view(*data, encode_view(*data, sent, encoder), received));
+    const auto worn = encode_view(*data, sent, encoder);
+    const bool worn_read = apply_view(*data, worn, received);
+    assert(worn_read);
     assert(received.items.empty() && received.merc_items.size() == 1);
     assert(received.merc_items[0].id == 9 && received.merc_items[0].code == "cap" && received.merc_items[0].slot == d2d::d2s::body_location::kHead);
     sent.merc_items.clear();                                  // taken off again
-    assert(apply_view(*data, encode_view(*data, sent, encoder), received));
+    const auto bare = encode_view(*data, sent, encoder);
+    const bool bare_read = apply_view(*data, bare, received);
+    assert(bare_read);
     assert(received.merc_items.empty());
     std::puts("OK: it crosses the view codec");
     return 0;
