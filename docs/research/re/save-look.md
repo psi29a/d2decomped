@@ -40,7 +40,7 @@ doesn't end the walk). d2d's `rules::disguise_look`.
   compositeDeath) is clear: `hth `. It reads no item.
 - type 0: the player branch as before (`rules::unit_weapon_class`), with
   the class gfxclass gave; the class only matters to a Barbarian's and an
-  Assassin's two-weapon branches, which never answer `xbw `.
+  Assassin's two-weapon branches, and `tools/emu/weapon_class_resolve.py` finds neither answers `xbw `.
 
 In stock 1.14d data Werewolf and Werebear are gfxtype 1 and their BaseW is
 `hth`, so a shapeshifted player's save has no crossbow copy on LH, which
