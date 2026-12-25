@@ -108,6 +108,11 @@ FUN_0045c3e0 off the dropper.
   FUN_00629f70) and Uber (FUN_0062b4d0: a weap / armo whose code is its
   ubercode or ultracode, not tpot, not quest) must match; the highest
   Version <= 100 wins (later rows on ties).
+  `tools/emu/item_ratio_uber.py` runs the stock Uber predicate on 36 base
+  records, with the base and type-ancestry lookups hooked. It checks normal,
+  exceptional and elite codes, misc/weapon/armour ancestry, and both
+  exclusions. `test_item_ratio_uber` uses those answers to check the ratio
+  selected by both d2d quality rollers, for class and non-class items.
 - mf = FUN_005585d0 (killer's stat 0x50 plus its owner's). mf < -99
   skips to superior.
 - d = ilvl - qlvl (`+0xfd`). For unique, set, rare (Rare types only):
