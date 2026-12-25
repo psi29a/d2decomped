@@ -51,7 +51,7 @@ const Scene::PlayerAnim& Scene::npc_anim(const Npc& npc, std::string_view mode) 
     for (const auto& component : npc.comp) key += "/" + component;
     auto found = npc_anims.find(key);
     if (found == npc_anims.end()) {
-        found = npc_anims.emplace(key, load_npc_composite(mpqs, npc, mode_text)).first;
+        found = npc_anims.emplace(key, load_npc_composite(mpqs, npc, mode_text, sprite_store)).first;
         if (const auto anim_info = anim_data.find(found->second.name); anim_info != anim_data.end())
             std::tie(found->second.speed, found->second.frames, found->second.action) = std::tuple{ anim_info->second.speed, anim_info->second.frames, anim_info->second.action };
         found->second.kind = npc.root;

@@ -5,15 +5,19 @@
 #include "common.hpp"
 #include "scene.hpp"
 
+#include <cof.hpp>
 #include <compcode.hpp>
 #include <d2s.hpp>
 #include <mpq.hpp>
 
 #include <array>
+#include <cstddef>
 #include <cstdint>
 #include <filesystem>
+#include <memory>
 #include <optional>
 #include <string>
+#include <string_view>
 #include <vector>
 
 namespace d2d::client {
@@ -35,8 +39,11 @@ Scene::PlayerAnim load_composite(const d2d::mpq::Stack& mpqs,
 // (cof_weapon_class: BaseW, hth for a monster's DT / DD),
 // then per COF layer <root>\<code>\<LY>\<code><LY><comp><mode><wclass>
 // with the recipe's component for that layer ("lit" when blank).
+// A layer is opened when first drawn: `store`'s when it has it, else from `mpqs`, which outlives this.
 Scene::PlayerAnim load_npc_composite(const d2d::mpq::Stack& mpqs, const Npc& npc,
-                                     const std::string& mode);
+                                     const std::string& mode, std::shared_ptr<SpriteStore> store = nullptr);
+struct LayerFile { std::size_t layer; std::string path; };
+std::vector<LayerFile> npc_layer_files(const Npc& npc, std::string_view mode, const d2d::cof::Cof& cof);
 
 // Headers (and items) of every valid .d2s in `dir`, most recently played first. Bad files are
 // logged and skipped — saves are user-supplied.
