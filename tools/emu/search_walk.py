@@ -2,7 +2,7 @@
 """The order FUN_00641cb0 walks units in across the near rooms, as the oracle, seen by a
 shift-click's pick (SearchEnemyXY, FUN_00467660):
 
-    export D2_MPQ_DIR=/home/gui/Projects/d2decomped/dev/data
+    export D2_MPQ_DIR=/path/to/the/local/game/data
     uv run python search_walk.py gen 20000 1 > cases.tsv
     uv run python search_walk.py game cases.tsv > game.tsv
     ../../build/tests/test_search_walk cases.tsv > d2d.tsv          # tests/test_search_walk.cpp

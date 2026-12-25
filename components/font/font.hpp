@@ -99,11 +99,13 @@ public:
         });
     }
 
+    // `Target`, here and below: a framebuffer, or what takes a glyph itself (Canvas::glyph).
     // Blit `text` at (x, y) into `fb` (row-major RGBA, size fbW*fbH*4).
     // Uses `pal` to map DC6 palette indices; glyph background (index 0) is
     // transparent. y is the TOP of the glyph row. Returns the cursor's
     // final x position.
-    int draw(std::vector<std::uint8_t>& framebuffer,
+    template <class Target>
+    int draw(Target& framebuffer,
              std::uint32_t fbW, std::uint32_t fbH,
              const palette::Palette& pal,
              int x, int y, std::string_view text) const {
@@ -117,7 +119,8 @@ public:
     // close enough for section headers and highlight rows.
     // Rows outside [clip_y0, clip_y1) are skipped (a scrolling text box).
     // A colour code draws nothing (tbl::for_each_drawn_unit).
-    int draw_tinted(std::vector<std::uint8_t>& framebuffer,
+    template <class Target>
+    int draw_tinted(Target& framebuffer,
                     std::uint32_t fbW, std::uint32_t fbH,
                     const palette::Palette& pal,
                     int x, int y, std::string_view text,
@@ -139,7 +142,8 @@ public:
     // which FUN_004fb010 points at the PL2's multiplicative table: each
     // channel fg * bg / 255 (FUN_00605aa0). A button label draws so.
     // 0x501c30: a label's glyphs, centred or from x.
-    int draw_tinted_baseline(std::vector<std::uint8_t>& framebuffer,
+    template <class Target>
+    int draw_tinted_baseline(Target& framebuffer,
                              std::uint32_t framebuffer_width, std::uint32_t framebuffer_height,
                              const palette::Palette& palette, int x, int baseline,
                              std::string_view text, std::uint8_t tint_red,
@@ -158,13 +162,17 @@ public:
     }
 
 private:
-    static void blit_glyph_tinted(std::vector<std::uint8_t>& framebuffer,
+    template <class Target>
+    static void blit_glyph_tinted(Target& framebuffer,
                                   std::uint32_t fbW, std::uint32_t fbH,
                                   const palette::Palette& pal,
                                   const dc6::Frame& frame,
                                   int dst_x, int dst_y,
                                   std::uint8_t tint_red, std::uint8_t tint_green, std::uint8_t tint_blue,
                                   int clip_y0, int clip_y1, bool multiply = false) {
+        if constexpr (!std::is_same_v<Target, std::vector<std::uint8_t>>) {
+            framebuffer.glyph(frame, pal, dst_x, dst_y, { tint_red, tint_green, tint_blue, 0xFF }, { clip_y0, clip_y1 }, multiply);
+        } else
         for (std::uint32_t glyph_y = 0; glyph_y < frame.height; ++glyph_y) {
             const int pixel_y = dst_y + int(glyph_y);
             if (pixel_y < 0 || std::uint32_t(pixel_y) >= fbH || pixel_y < clip_y0 || pixel_y >= clip_y1) continue;

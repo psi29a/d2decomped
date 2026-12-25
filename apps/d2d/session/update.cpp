@@ -22,6 +22,7 @@
 #include "panels/storage_close.hpp"
 #include "panels/store.hpp"
 #include "platform.hpp"
+#include "render/canvas.hpp"
 #include "render/ingame.hpp"
 #include "render/overhead.hpp"
 #include "scene.hpp"
@@ -89,7 +90,7 @@ namespace d2d::client {
  * Skill-tree close hits and controller Identify confirmation use the same geometry/state as their
  * displayed controls.
  */
-auto ClientSession::update(std::vector<std::uint8_t>& framebuffer, const Mouse& frame_mouse, const std::vector<SDL_Keycode>& frame_keys,
+auto ClientSession::update(const Canvas& framebuffer, const Mouse& frame_mouse, const std::vector<SDL_Keycode>& frame_keys,
                 Screen& screen, Audio& audio, std::uint32_t frame_ms, std::uint32_t last_ms) -> void {
         wall_last_ms = last_ms;
         wall_ms = frame_ms;
@@ -98,6 +99,7 @@ auto ClientSession::update(std::vector<std::uint8_t>& framebuffer, const Mouse& 
         frame_ms = clock.advance(frame_ms, !net_game && !lan_host && !lan_client && (game_menu.open || controls.open));
         if (last_ms == 0) last_ms = frame_ms;
         now_ms = frame_ms;
+        preload_near(audio, frame_ms);
         pad_show_items = false;
         skillbar.coop = coop_partners();                    // Resurrect on the right-hand picker
         if (skillbar.right == kResurrectSkill && !skillbar.usable(kResurrectSkill, false)) skillbar.right = 0;   // co-op over: Attack
@@ -161,6 +163,7 @@ auto ClientSession::update(std::vector<std::uint8_t>& framebuffer, const Mouse& 
                 }
             }
             if (ok || cancel) gold_box.reset();
+            if (mouse.press_this_frame) press_on_ui = true;            // the box's: a held press walks no one
             mouse.press_this_frame = mouse.release_this_frame = mouse.rpress_this_frame = false;
             std::erase_if(keys_this_frame, [](const auto key) { return key != SDLK_ESCAPE; });   // the Enter it closed on hires nothing, opens no chat
         }
@@ -348,7 +351,7 @@ auto ClientSession::update(std::vector<std::uint8_t>& framebuffer, const Mouse& 
                                                       [&](int action) { return fires(action); });
             if (fires(keys::kInventory)) toggle_inventory();
             if (fires(keys::kSkillTree)) toggle_skill_tree();   // both right-hand panels
-            if (fires(keys::kToggleRun)) send(cmd::Run{ !view.running });
+            if (fires(keys::kToggleRun)) toggle_run();
             if (fires(keys::kSwapWeapons) && character.expansion) send(cmd::SwapWeapons{});   // 0x492770
             for (int slot = 0; slot < 16; ++slot)
                 if (fires(slot < 8 ? keys::kSkill1 + slot : keys::kSkill9 + slot - 8)) skill_hotkey(slot, mouse.x, mouse.y);
@@ -361,7 +364,7 @@ auto ClientSession::update(std::vector<std::uint8_t>& framebuffer, const Mouse& 
                 if (fires(keys::kBelt1 + belt)) send(cmd::UseBelt{ belt, (SDL_GetModState() & SDL_KMOD_SHIFT) != 0 });
             for (int phrase = 0; phrase < 8; ++phrase)
                 if (fires(phrase < 7 ? keys::kSay1 + phrase : int(keys::kSayRetreat))) say(phrase);
-            if (fires(keys::kRun) && !view.running) { send(cmd::Run{ true }); run_held = true; }   // 0x469000: run while held
+            if (fires(keys::kRun) && !run_toggled()) { send(cmd::Run{ true }); run_held = true; }   // 0x469000: run while held
             if (fires(keys::kClearScreen)) clear_screen();
             if (fires(keys::kClearMessages)) chat_lines.clear();   // FUN_004a01e0: every line's time out; 0x452090
             if (fires(keys::kPreviousSkill)) skillbar.cycle(-1);
@@ -427,7 +430,7 @@ auto ClientSession::update(std::vector<std::uint8_t>& framebuffer, const Mouse& 
             for (const auto& said : std::exchange(net_game->phrases, {}))
                 audio.play_sfx(*scene, d2d::rules::sound_ids::phrase(said.cls, said.phrase), 1.f, int(rng.next() & 1), 0.f, 0, d2d::game::unit_key(d2d::game::kSoundOnPlayer, int(said.id)));
         // Run's key let go (0x4691c0): back to walking, unless the toggle runs.
-        if (run_held && !function_held(keys::kRun)) { send(cmd::Run{ false }); run_held = false; }
+        if (run_held && !function_held(keys::kRun)) { send(cmd::Run{ false }); run_held = false; pad.gait.run_ended(); }
         // The wheel's functions (Previous / Next Skill by default) when nothing else scrolls.
         if (pad_field_or_free())
             for (const auto& [steps, turned] : { std::pair{ mouse.wheel_up, keys::kWheelUp }, std::pair{ mouse.wheel_down, keys::kWheelDown } })
@@ -490,6 +493,7 @@ auto ClientSession::update(std::vector<std::uint8_t>& framebuffer, const Mouse& 
                 controls.pad_extra = pad_controls_page;
                 controls.click_rows = click_keys_on;
                 controls.show(key_table, pad_config, character.expansion, click_keys);
+                controls.pad_page = controls.pad_extra && pad_playing;   // a pad's own page first
             }
             // Save and Exit logs out whoever's pad has the menu. A partner leaves alone; the first
             // player alone ends the game, in local co-op the next player leads and it goes on.
@@ -502,7 +506,7 @@ auto ClientSession::update(std::vector<std::uint8_t>& framebuffer, const Mouse& 
             // The mini-panel's buttons (FUN_0047ec50) and the HUD's button for it.
             const bool left_open = mini_left();
             int action = -1;
-            hud_click = !coop_hud_hidden() && mini.input(*scene, audio, mouse, left_open, mini_right(), action, npc_menu.npc >= 0 || speech.npc >= 0);
+            hud_click = mini_shown() && mini.input(*scene, audio, mouse, left_open, mini_right(), action, npc_menu.npc >= 0 || speech.npc >= 0);
             if (action == MiniPanel::kCharacter) toggle_character();
             if (action == MiniPanel::kInventory) toggle_inventory();
             if (action == MiniPanel::kSkills) toggle_skill_tree();
@@ -845,6 +849,7 @@ auto ClientSession::update(std::vector<std::uint8_t>& framebuffer, const Mouse& 
             if (gold_box_starts_full(gold_box->mode)) gold_box->amount = std::to_string(std::max<std::int64_t>(character.stats.get(d2d::d2s::kGold), 0));
             audio.play_sfx(*scene, d2d::rules::sound_ids::kCursorButtonClick, 1.f, 0);
             mouse.press_this_frame = false;
+            press_on_ui = true;                                        // held on, it walks no one behind the box
         }
         // An open NPC menu takes every click: an entry runs its action,
         // anything else closes it.
@@ -1097,10 +1102,9 @@ auto ClientSession::update(std::vector<std::uint8_t>& framebuffer, const Mouse& 
         if (!mouse.down && !mouse.release_this_frame) menu_press = false;
         // The refused buy's box (an npc_menu over the store) takes the click, press and release.
         if (store.npc >= 0 && npc_menu.npc < 0 && !menu_press) {
-            static constexpr int kBtnX[4] = { 116, 169, 221, 273 };
             for (int i = 0; i < 4; ++i) {
                 const int store_x = touch_store_panel_x();
-                const int button_x = store_x - 1 + kBtnX[i], button_y = panel_at_y(416) - 32 + 1;
+                const int button_x = store_x - 1 + kStoreButtonX[i], button_y = panel_at_y(416) - 32 + 1;
                 const bool hovered = mouse.x >= button_x && mouse.x < button_x + 32 && mouse.y >= button_y && mouse.y < button_y + 32;
                 if (hovered && mouse.down) store.pressed[std::size_t(i)] = true;
                 if (hovered && mouse.release_this_frame && i < 2) store.mode = store.mode == i + 1 ? 0 : i + 1;
@@ -1209,7 +1213,7 @@ auto ClientSession::update(std::vector<std::uint8_t>& framebuffer, const Mouse& 
         const bool run_click = mouse.press_this_frame && on_run;
         if (run_click) { run_down = true; audio.play_sfx(*scene, d2d::rules::sound_ids::kCursorButtonClick, 1.f, 0); }
         if (mouse.release_this_frame) {
-            if (run_down && on_run) send(cmd::Run{ !view.running });
+            if (run_down && on_run) toggle_run();
             run_down = false;
         }
         // A press on a globe turns its text on or off for good (FUN_00499500).
@@ -1289,7 +1293,7 @@ auto ClientSession::update(std::vector<std::uint8_t>& framebuffer, const Mouse& 
                 const auto path = shot_dir / std::format("Screenshot{:03}.png", number);
                 if (std::filesystem::exists(path)) continue;
                 try {
-                    d2d::screenshot::save_png(path, framebuffer, std::uint32_t(fb_width(framebuffer)), std::uint32_t(ui_height()));
+                    d2d::screenshot::save_png(path, framebuffer.painted(), std::uint32_t(fb_width(framebuffer)), std::uint32_t(ui_height()));
                     d2d::log::info("screenshot: {}", path.string());
                 } catch (const std::exception& error) { d2d::log::warn("screenshot: {}", error.what()); }
                 break;

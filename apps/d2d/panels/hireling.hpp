@@ -9,6 +9,9 @@
 #include "scene.hpp"
 #include "ui.hpp"
 
+#include <d2s_items.hpp>
+
+#include <array>
 #include <cstdint>
 #include <optional>
 #include <string>
@@ -16,14 +19,19 @@
 
 namespace d2d::client {
 
+struct KeptHover;
+
 struct HirelingPanel {
     bool open = false;
     bool close_down = false;               // 0x7bcea0: the close button held
     // A frame's click: the slot it asks for (cmd::MercItem: 0 give the held
     // item, 1..10 take that one), -2 the panel closes, -1 nothing.
     int input(const Scene& scene, const Mouse& mouse, bool holding);
-    void draw(std::vector<std::uint8_t>& framebuffer, const Scene& scene, const View::MercSheet& sheet, const std::string& name,
-              const std::vector<d2d::d2s::Item>& worn, const std::optional<d2d::d2s::Item>& held, int mouse_x, int mouse_y) const;
+    static constexpr std::array<int, 4> kSlots = { d2d::d2s::body_location::kHead, d2d::d2s::body_location::kTorso,
+                                                   d2d::d2s::body_location::kRightArm, d2d::d2s::body_location::kLeftArm };
+    [[nodiscard]] static std::array<int, 4> close_box();   // left, top, width, height
+    void draw(const Canvas& framebuffer, const Scene& scene, const View::MercSheet& sheet, const std::string& name,
+              const std::vector<d2d::d2s::Item>& worn, const std::optional<d2d::d2s::Item>& held, int mouse_x, int mouse_y, KeptHover* kept = nullptr) const;
 };
 
 }  // namespace d2d::client

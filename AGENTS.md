@@ -88,7 +88,7 @@ We promise:
 | `tools/ghidra/decompile.sh` | `tools/gaps.py`, Ghidra on their `game.exe` | `build/gaps/`, `tools/ghidra/project/` | nothing |
 | `tools/emu`: `uv sync`, then `uv run` | Unicorn on their `game.exe` | `tools/emu/.venv`, `tools/emu/.cache` | PyPI, during `uv sync` |
 | The build (README "Build and run") | CMake, the compiler (through ccache when it's installed; `-DD2D_CCACHE=OFF` not) | `build/`, ccache's own cache | GitHub (CLI11, StormLib; sentry-native only with `-DD2D_SENTRY=ON`, a release), deb.debian.org then ffmpeg.org (FFmpeg's source) |
-| d2d and the launcher | the game; the launcher's **Check for updates** unpacks a release with `tar` (Windows' own `tar.exe`) or `hdiutil` and `ditto` (macOS) | the settings and saves folder (apps/d2d/README.md); an update, D2D's own folder | only what they choose: `--join` to a LAN host, crash reports if they turn them on, GitHub (api.github.com, the release's package) when they click **Check for updates** |
+| d2d and the launcher | the game; the launcher runs `d2d --list-renderers` as it opens; its **Check for updates** unpacks a release with `tar` (Windows' own `tar.exe`) or `hdiutil` and `ditto` (macOS) | the settings and saves folder (apps/d2d/README.md); an update, D2D's own folder | only what they choose: `--join` to a LAN host, crash reports if they turn them on, GitHub (api.github.com, the release's package) when they click **Check for updates** |
 
 ## 4. The work
 

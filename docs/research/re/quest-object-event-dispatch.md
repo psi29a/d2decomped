@@ -33,7 +33,7 @@ type match or at the end of the list without calling anything.
 | 0x10c | walks for type 4; match → FUN_00594630 |
 | 0x155 | walks for type 0x14; match → FUN_005bcac0 |
 | 0x16f | walks for type 0x10; match → FUN_005b85e0 |
-| 0x173 | walks for type 5; match → FUN_005956c0 |
+| 0x173 | walks for type 5; match → FUN_005956c0, its object-event-7 retry (section below) |
 | 0x178 | walks for type 0x18; match → FUN_005b6710 |
 | 0x1cb / 0x1cc / 0x1cd | direct calls to FUN_0058b940 / FUN_0058a500 / FUN_00589540 with ECX=context, EDX=event |
 | 0x1da, 0x1db, 0x1dc | walk for type 0x23; match → FUN_0058c0e0 |
@@ -42,6 +42,33 @@ Codes above 0x16f go through a jump table: `code-0x173` indexes a byte map at
 0x544dbc (values 0..6), which indexes dwords at 0x544da0; unmapped indices land
 on the default exit. The walk arms pass ECX = matched entry, EDX = event to the
 helpers they call; the direct arms pass ECX = context.
+
+## The 0x173 arm's helper, FUN_005956c0
+
+Fastcall: ECX the record whose entry matched, EDX the word this event carries. It
+pushes that pair onto `FUN_005954f0(record, [record+0x18])` — two words, popped by
+the callee (`MOV ESP,EBP / POP EBP / RET 0x8` at 0x5956b6). Then it re-reads
+`[record+0x18]`, the quest data block `d` of quests-act1.md's tower treasure, and
+takes the retry only when `d+0x118` is nonzero **and** `d+0x119` is clear:
+
+```
+if (d[0x118] && !d[0x119]) {
+    FUN_005417d0([record+0x4], carried, 7, [game+0xa8] + 10, 0, 0);   // RET 0x10
+}
+```
+
+`[record+0x4]` is the game block. Event 7 with the frame word plus ten and two
+zeros is what `FUN_00595a50` sends from the tower chest path, so both ends of the
+claim run the same retry. What the function hands back is that callee's answer
+when it ran and the quest data block's pointer when it did not; no other store,
+and ESI/EDI are the only registers it disturbs beyond its callees'.
+
+`tools/emu/object_event_retry.py` pins this down: `cd tools/emu &&
+.venv/bin/python object_event_retry.py --exe /path/to/game.exe --mutation-check`
+hooks both callees, plants four fixed cases (the retry running, each flag byte
+stopping it, and that retry answering nothing over a frame word of -10) and reads
+three record/data/game blocks, the stack window either side of the entry ESP,
+seven registers and the callee logs.
 
 ## Fidelity notes
 

@@ -48,8 +48,8 @@ HELPERS = {
 class World:
     """An emulator with an arena, the memoised helpers and a call log."""
 
-    def __init__(self, real=()):
-        self.e = e = emu.Emu(real=real)
+    def __init__(self, real=(), exe=None):
+        self.e = e = emu.Emu(exe=exe, real=real)
         self.arena = Arena(e)
         self.memo = {}
         self.log = []

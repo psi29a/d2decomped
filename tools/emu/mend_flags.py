@@ -1,8 +1,8 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 """Check what FUN_0055f900 (a broken item mended) does to the item's flags, in stock game.exe 1.14d.
 
-Run: export D2_MPQ_DIR=/home/gui/Projects/d2decomped/dev/data
-     /home/gui/Projects/d2decomped/tools/emu/.venv/bin/python mend_flags.py [--mutation-check]
+Run: export D2_MPQ_DIR=/path/to/the/local/game/data
+     .venv/bin/python mend_flags.py [--mutation-check]
 
 FUN_0055f900 (ECX game, EDX owner unit, stack item unit) runs for real, with
 FUN_006280d0 (the flag setter on item data +0x18) real too; every other callee
