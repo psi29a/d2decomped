@@ -45,6 +45,7 @@
 #include <span>
 #include <stdexcept>
 #include <string>
+#include <utility>
 #include <vector>
 
 namespace d2d::ds1 {
@@ -136,7 +137,7 @@ private:
             return std::uint8_t(*at++);
         }
         void skip(std::size_t count) {
-            if (at + count > end) throw std::runtime_error("DS1: skip past end");
+            if (count > static_cast<std::size_t>(end - at)) throw std::runtime_error("DS1: skip past end");
             at += count;
         }
     };
@@ -193,11 +194,6 @@ private:
             num_walls = cursor.rd_i32();
             if (version_ >= 16) num_floors = cursor.rd_i32();
         }
-        // We don't implement substitutions; count is inferred from sub_type
-        // (0 = none, 1/2 = one layer). Keep the number for read-skip below.
-        const std::int32_t num_subs =
-            (version_ >= 12 && (sub_type == 1 || sub_type == 2)) ? 1 : 0;
-
         if (num_walls   < 0 || num_walls   > 4) throw std::runtime_error("DS1: bad walls");
         if (num_floors  < 0 || num_floors  > 2) throw std::runtime_error("DS1: bad floors");
 
@@ -215,9 +211,6 @@ private:
         // practice (D2 LoD uses v17+), so throw fast if encountered.
         if (version_ < 4)
             throw std::runtime_error("DS1: v<4 layer schema not supported");
-
-        std::vector<std::uint32_t> sub_stream;
-        if (num_subs) sub_stream.assign(cells, 0);
 
         for (std::int32_t wall = 0; wall < num_walls; ++wall) {
             // wall dword
@@ -242,11 +235,9 @@ private:
                 decode_tile_dword(cursor.rd_u32(), shadows_[0].cells[i]);
             }
         }
-        if (num_subs) {
-            for (std::size_t i = 0; i < cells; ++i) {
-                sub_stream[i] = cursor.rd_u32();
-            }
-        }
+        // FUN_00665950 consumes the layer for types 1 and 2 as soon as the
+        // header has a substitution type (v10). Groups start later, at v12.
+        if (sub_type == 1 || sub_type == 2) cursor.skip(cells * sizeof(std::uint32_t));
 
         // Objects (v3+).
         if (version_ >= 3) {
@@ -279,7 +270,8 @@ private:
         }
 
         // NPC paths (v14+): {count, x, y} then `count` points. The path
-        // belongs to the object standing at (x, y).
+        // belongs to the last object loaded at (x, y): FUN_00665950
+        // adds each unit at the head of its list before looking up paths.
         if (version_ >= 14 && cursor.at < cursor.end) {
             const auto point_count = cursor.rd_i32();
             if (point_count < 0 || point_count > 100000) throw std::runtime_error("DS1: bogus path count");
@@ -287,14 +279,18 @@ private:
                 const auto count = cursor.rd_i32();
                 const auto x = cursor.rd_i32(), y = cursor.rd_i32();
                 if (count < 0 || count > 10000) throw std::runtime_error("DS1: bogus path length");
+                if (count == 0) continue;
                 std::vector<PathPoint> path(static_cast<std::size_t>(count));
                 for (auto& point : path) {
                     point.x = cursor.rd_i32();
                     point.y = cursor.rd_i32();
                     if (version_ >= 15) point.action = cursor.rd_i32();
                 }
-                for (auto& object : objects_)
-                    if (object.x == x && object.y == y) { object.path = std::move(path); break; }
+                for (auto object = objects_.rbegin(); object != objects_.rend(); ++object) {
+                    if (object->id < 0 || object->x != x || object->y != y) continue;
+                    object->path = std::move(path);
+                    break;
+                }
             }
         }
     }
