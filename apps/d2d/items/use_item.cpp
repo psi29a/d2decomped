@@ -3,6 +3,7 @@
 #include "items/use_item.hpp"
 
 #include "common.hpp"
+#include "render/canvas.hpp"
 #include "scene.hpp"
 #include "screen.hpp"
 #include "ui.hpp"
@@ -13,7 +14,6 @@
 #include <item_text.hpp>
 #include <palette.hpp>
 
-#include <algorithm>
 #include <cstddef>
 #include <cstdint>
 #include <string>
@@ -23,7 +23,7 @@ namespace d2d::client::use_item {
 
 // FUN_004c01e0 -> FUN_004bfdd0, then the placed item (FUN_004c01e0 state 2)
 // and in state 3 the wait box.
-void draw(std::vector<std::uint8_t>& framebuffer, const Scene& scene, const Panel& panel, const d2d::d2s::Item* held,
+void draw(const Canvas& framebuffer, const Scene& scene, const Panel& panel, const d2d::d2s::Item* held,
           int mouse_x, int mouse_y, std::uint32_t now_ms) {
     if (!panel.open()) return;
     const auto& pal = scene.act_pal.entries().empty() ? scene.pal : scene.act_pal;
@@ -47,11 +47,7 @@ void draw(std::vector<std::uint8_t>& framebuffer, const Scene& scene, const Pane
         const auto label = string_id(scene, index == 0 ? service_label(panel.hc_idx, panel.kind) : button.label);
         const int width = font.measure(label), height = font.line_height();
         const int left = button.x - width / 2 + 10, top = button.bottom - height - 0x2a;
-        for (int pixel_y = std::max(0, top); pixel_y < std::min(ui_height(), top + height + 6); ++pixel_y)
-            for (int pixel_x = std::max(0, left); pixel_x < std::min(ui_width(), left + width + 0xc); ++pixel_x) {
-                auto* pixel = &framebuffer[(std::size_t(pixel_y) * std::size_t(ui_width()) + std::size_t(pixel_x)) * 4];
-                for (int channel = 0; channel < 3; ++channel) pixel[channel] = std::uint8_t(pixel[channel] / 4);
-            }
+        framebuffer.darken(left, top, left + width + 0xc, top + height + 6, 1, 4);
         font.draw_tinted(framebuffer, std::uint32_t(ui_width()), std::uint32_t(ui_height()), pal, button.x - width / 2 + 0x10, glyph_top(font, button.bottom - 0x26), label, 255, 255, 255);
     }
     // The instructions, gold, wrapped (FUN_00502970) and centred: kind 1 only.

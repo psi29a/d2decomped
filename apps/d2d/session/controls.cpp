@@ -5,6 +5,7 @@
 
 #include "common.hpp"
 #include "input/gamepad_map.hpp"
+#include "input/key_walk.hpp"
 #include "input/keyconfig.hpp"
 #include "panels/controls.hpp"
 #include "panels/panels.hpp"
@@ -53,7 +54,7 @@ namespace d2d::client {
 // then kept as <name>.key.
 /**
  * Load character key bindings with the shared/default fallback, then load independent controller
- * and touch sheets. Reset transient touch state so gestures cannot cross character sessions.
+ * and touch sheets. Reset transient touch and WASD walk state so neither crosses character sessions.
  */
 auto ClientSession::load_keys() -> void {
         const auto read = [](const std::filesystem::path& path) {
@@ -73,7 +74,7 @@ auto ClientSession::load_keys() -> void {
         load_touch_sheet(character.name);
         loot_chooser.clear(); touch_effect.cancel(); touch_get_hold.clear(); touch_clicks = {};
         pad.teleport.clear(); touch_teleport.clear(); touch_skill_hold.clear(); touch_stop_chase = false;
-        touch_input.clear(); touch_input.alternate = false; touch_player = {};
+        touch_input.clear(); touch_input.alternate = false; touch_player = {}; key_player = {};
         touch_item_finger = -1; touch_ground_finger = -1; touch_item = touch_sell_vendor = touch_sell_tab = -1; touch_stock = {}; touch_cancelled_item_finger = -1; touch_item_hint.clear();
         touch_fingers = 0; touch_item_drag = false; touch_pointer = {}; touch_sheet = {}; touch_identify_target = -1;
         touch_selected = skillpad::kEmpty; touch_learn_skill = -1; touch_tree_tap_skill = -1; touch_tree_tap_ms = 0; touch_assign = skillpad::kUnset;
@@ -123,6 +124,7 @@ auto ClientSession::accept_controls() -> void {
         update_hotkey_names();
         if (!(controls.pad == pad_config)) {
             set_pad_config(controls.pad);
+            if (pad_config.hints == 2) pad_config.hints = pad_config.hints_seen = 0;
             pad_config_changed = true;
             if (!cfg_file.empty() && !d2d::userdir::save_cfg(cfg_file, pad::save_config(pad_config))) d2d::log::warn("d2d.cfg: the pad's settings not saved");
         }
@@ -155,8 +157,11 @@ auto ClientSession::skill_hotkey(int slot, int mouse_x, int mouse_y) -> void {
         if (!packets.empty()) net_game->send_items(packets);
     }
 
-auto ClientSession::function_held(int action) const -> bool {   // 0x44ce90
-        return key_held(keys::key_of(key_table, action, 0)) || key_held(keys::key_of(key_table, action, 1));
+// Whether a key of `action` is held (0x44ce90). With the wasd_move toggle on,
+// W, A, S and D walk and hold no function (key_walk.hpp).
+auto ClientSession::function_held(int action) const -> bool {
+        const auto bound_held = [&](std::uint16_t key) { return !key_walk::takes(wasd_move, key) && key_held(key); };
+        return bound_held(keys::key_of(key_table, action, 0)) || bound_held(keys::key_of(key_table, action, 1));
     }
 
 // Say (0x468f80..0x468ff0): phrase 0x19 + n to the server (C→S 0x3f),

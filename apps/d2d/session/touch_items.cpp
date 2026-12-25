@@ -3,15 +3,16 @@
 #include "input/touch/input.hpp"
 #include "input/touch/trade.hpp"
 #include "panels/store.hpp"
+#include "render/canvas.hpp"
 #include "scene.hpp"
 #include "screen.hpp"
 #include "session.hpp"
 #include <algorithm>
-#include <cstddef>
 #include <cstdint>
 #include <d2s_items.hpp>
 #include <font.hpp>
 #include <item_gen.hpp>
+#include <palette.hpp>
 #include <protocol.hpp>
 #include <string_view>
 #include <vector>
@@ -44,20 +45,14 @@ touch::BagDrop ClientSession::touch_bag_drop(float x, float y) const {
         float(layout.cols * layout.box_w), float(layout.rows * layout.box_h) };
     return touch::bag_drop(inventory, touch_trade_drop(), x, y);
 }
-void ClientSession::draw_touch_trade_hint(std::vector<std::uint8_t>& framebuffer) const {
+void ClientSession::draw_touch_trade_hint(const Canvas& framebuffer) const {
     const auto [box, dropping, inside] = touch::trade_drop_preview(touch_trade_drop(), touch_pointer.x, touch_pointer.y);
     const int screen_width = fb_width(framebuffer);
     if (dropping) {
         const int left = std::max(0, int(box.x)), top = std::max(0, int(box.y));
         const int right = std::min(screen_width, int(box.x + box.width));
         const int bottom = std::min(ui_height(), int(box.y + box.height));
-        for (int pixel_y = top; pixel_y < bottom; ++pixel_y)
-            for (int pixel_x = left; pixel_x < right; ++pixel_x) {
-                const int stroke = inside ? 4 : 2;
-                if (pixel_x >= left + stroke && pixel_x < right - stroke && pixel_y >= top + stroke && pixel_y < bottom - stroke) continue;
-                auto* pixel = &framebuffer[(std::size_t(pixel_y) * std::size_t(screen_width) + std::size_t(pixel_x)) * 4];
-                pixel[0] = inside ? 70 : 170; pixel[1] = inside ? 200 : 150; pixel[2] = 60;
-            }
+        framebuffer.outline(left, top, right, bottom, inside ? d2d::palette::Rgba{ 70, 200, 60, 0xFF } : d2d::palette::Rgba{ 170, 150, 60, 0xFF }, inside ? 4 : 2);
     }
     const auto& font = scene->font_small;
     const auto& palette = scene->act_pal.entries().empty() ? scene->pal : scene->act_pal;

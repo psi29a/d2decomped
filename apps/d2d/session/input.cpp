@@ -10,28 +10,21 @@
 #include "input/gamepad.hpp"
 #include "input/gamepad_map.hpp"
 #include "input/hand_hold.hpp"
-#include "input/hold_confirm.hpp"
+#include "input/key_walk.hpp"
 #include "input/keyconfig.hpp"
-#include "input/pad_hold.hpp"
 #include "input/touch/input.hpp"
 #include "internal.hpp"
-#include "items/cursor.hpp"
-#include "items/identify_prompt.hpp"
-#include "items/item_use.hpp"
 #include "load.hpp"
 #include "near_players.hpp"
 #include "panels/belt_popup.hpp"
 #include "panels/controls.hpp"
 #include "panels/panels.hpp"
 #include "panels/party.hpp"
-#include "panels/store.hpp"
 #include "platform.hpp"
 #include "render/ingame.hpp"
 #include "scene.hpp"
 #include "screen.hpp"
 #include "skills/pad.hpp"
-#include "skills/tree.hpp"
-#include "skills/tree_close.hpp"
 #include "ui.hpp"
 
 #include <ai/units.hpp>
@@ -41,7 +34,7 @@
 #include <d2s_items.hpp>
 #include <gamedata.hpp>
 #include <inventory.hpp>
-#include <item_gen.hpp>
+#include <item_price.hpp>
 #include <item_text.hpp>
 #include <level.hpp>
 #include <level_ids.hpp>
@@ -55,7 +48,6 @@
 #include <search_walk.hpp>
 #include <skills.hpp>
 #include <transmute_flash.hpp>
-#include <wear.hpp>
 
 #include <algorithm>
 #include <array>
@@ -66,7 +58,6 @@
 #include <cstdlib>
 #include <filesystem>
 #include <format>
-#include <initializer_list>
 #include <memory>
 #include <optional>
 #include <span>
@@ -452,8 +443,14 @@ auto ClientSession::click_goes(cmd::Move& move, std::uint32_t frame_ms) -> bool 
 auto ClientSession::pad_field() const -> bool {
         return have_world && !inv_open && !char_open && !tree_open && !stash_open && !cube_open && !belt_open && !belt_up.shown && !quest_log.open && !hireling.open && !help.open && !party.open
             && !game_menu.open && !controls.open && !waypoint.open && npc_menu.npc < 0 && speech.npc < 0 && store.npc < 0 && !held && identify_with < 0
-            && !skillbar.picking && skill_strip < 0 && touch_assign == skillpad::kUnset && touch_bind == TouchBindPhase::Off && !chat_typing && !gold_box
+            && !skillbar.picking && touch_assign == skillpad::kUnset && touch_bind == TouchBindPhase::Off && !chat_typing && !gold_box
             && !(net_game && net_game->trade.state != 0);
+    }
+
+auto ClientSession::pad_walks() const -> bool {
+        return have_world && !stash_open && !help.open && !game_menu.open && !controls.open && !waypoint.open && npc_menu.npc < 0 && speech.npc < 0 && store.npc < 0
+            && !use_item.open() && !skillbar.picking && !loot_chooser.open && !chat_typing && !coop_typing() && !gold_box
+            && touch_assign == skillpad::kUnset && touch_bind == TouchBindPhase::Off && !(net_game && net_game->trade.state != 0);
     }
 
 auto ClientSession::mini_right() const -> bool {
@@ -466,19 +463,41 @@ auto ClientSession::mini_right() const -> bool {
 // What the pad's A would act on now: a monster in reach in the facing (the
 // held target first), else, with `uses` (a fresh press), the ground item,
 // then the NPC, object, town portal or corpse in reach there.
-auto ClientSession::pad_aim(int skill, bool steering) const -> pad::Aim {
+auto ClientSession::pad_aim(int skill, bool steering, std::string_view name) const -> pad::Aim {
         const auto* info = scene ? scene->skills.get(skill) : nullptr;
         // Skills.txt's range is none / h2h / range / both; spells (Fire Ball: none) fire a missile.
-        const bool ranged = info && (!info->srvmissile.empty() || info->range == "range");
-        if (!ranged) return {};
-        return { 12.f, 14.f, steering ? pad::Aim{}.cone_cos : -2.f };   // the stick left alone: any way round
+        const bool ranged = info && (!info->srvmissile.empty() || info->range == "range" || (skill == 0 && pad_shoots(name)));
+        pad::Aim aim;
+        aim.steering = steering;
+        aim.angle_weight = steering ? pad::kSteerAngleWeight : 0.f;
+        if (!ranged) return pad::assisted(aim, pad_config.aim_assist);
+        aim.reach = 12.f;
+        aim.sticky_reach = 14.f;
+        if (!steering) aim.cone_cos = -2.f;                              // the stick left alone: any way round
+        return pad::assisted(aim, pad_config.aim_assist);
+    }
+
+auto ClientSession::pad_shoots(std::string_view name) const -> bool {
+        const Character* who = name == character.name ? &character : nullptr;
+        for (const auto& other : world.players)
+            if (!who && other && other->character.name == name) who = &other->character;
+        if (!scene || !who) return false;
+        return std::ranges::any_of(who->items, [&](const d2d::d2s::Item& item) {
+            if (item.location != d2d::d2s::item_location::kEquipped
+                || (item.slot != d2d::d2s::body_location::kRightArm && item.slot != d2d::d2s::body_location::kLeftArm)) return false;
+            const auto base = scene->rules.item_info.find(item.code);
+            return base != scene->rules.item_info.end()
+                && (d2d::rules::type_is(scene->rules, base->second.type, "bow") || d2d::rules::type_is(scene->rules, base->second.type, "xbow"));
+        });
     }
 
 auto ClientSession::pad_pick(const PadPlayer& player_pad, const UnitState& unit, bool uses, const pad::Aim& aim, bool monsters) const -> PadPick {
         const float hero_x = unit.x, hero_y = unit.y, face_x = player_pad.face_x, face_y = player_pad.face_y;
         if (monsters) {
+            if (const auto* locked = pad_locked(player_pad, unit)) return { PadPick::kMonster, locked->id, locked->unit.x, locked->unit.y };
             std::vector<pad::Candidate> foes;
-            for (const auto& monster : view.monsters)
+            if (&player_pad != &touch_player) foes = pad_foes(0, unit);
+            else for (const auto& monster : view.monsters)
                 if (monster.alive() && !monster.ally_not_interact(*scene, level ? level->id : 0)) foes.push_back({ monster.id, monster.unit.x, monster.unit.y });   // not a converted one, as the cursor
             if (const int hit = pad::pick_target(hero_x, hero_y, face_x, face_y, foes, player_pad.target, aim); hit >= 0)
                 return { PadPick::kMonster, foes[std::size_t(hit)].id, foes[std::size_t(hit)].x, foes[std::size_t(hit)].y };
@@ -486,8 +505,13 @@ auto ClientSession::pad_pick(const PadPlayer& player_pad, const UnitState& unit,
         if (!uses) return {};
         std::vector<pad::Candidate> drops;
         for (const auto& item : view.ground) drops.push_back({ item.id, item.x, item.y });
-        if (const int pick = pad::pick_target(hero_x, hero_y, face_x, face_y, drops, -1, pad::Aim{ 3.5f, 3.5f, -0.2f }); pick >= 0)
-            return { PadPick::kItem, drops[std::size_t(pick)].id, drops[std::size_t(pick)].x, drops[std::size_t(pick)].y };
+        // Touch looks ahead only, and takes any drop first. A pad looks all round, for the nearer of a drop and a thing.
+        const bool by_touch = &player_pad == &touch_player;
+        const auto aim_for = [&](float reach) { return by_touch ? pad::Aim{ reach, reach, -0.2f } : pad::use_aim(reach); };
+        PadPick drop;
+        if (const int pick = pad::pick_target(hero_x, hero_y, face_x, face_y, drops, -1, aim_for(3.5f)); pick >= 0)
+            drop = { PadPick::kItem, drops[std::size_t(pick)].id, drops[std::size_t(pick)].x, drops[std::size_t(pick)].y };
+        if (by_touch && drop.kind == PadPick::kItem) return drop;
         std::vector<pad::Candidate> things;      // NPCs and objects you can use
         if (level)
             for (std::size_t i = 0; i < level->npcs.size(); ++i) {
@@ -507,9 +531,13 @@ auto ClientSession::pad_pick(const PadPlayer& player_pad, const UnitState& unit,
         if (level)
             for (std::size_t i = 0; i < level->warps.size(); ++i)
                 if (d2d::game::World::warp_has_click_box(level->warps[i])) things.push_back({ kWarpIds - int(i), level->warps[i].unit_x, level->warps[i].unit_y });
-        const int pick = pad::pick_target(hero_x, hero_y, face_x, face_y, things, -1, pad::Aim{ 4.5f, 4.5f, -0.2f });
-        if (pick < 0) return {};
+        const int pick = pad::pick_target(hero_x, hero_y, face_x, face_y, things, -1, aim_for(4.5f));
+        if (pick < 0) return drop;
         const auto& thing = things[std::size_t(pick)];
+        if (drop.kind == PadPick::kItem) {
+            const std::array<pad::Candidate, 2> both{ pad::Candidate{ 0, drop.x, drop.y }, pad::Candidate{ 1, thing.x, thing.y } };
+            if (pad::pick_target(hero_x, hero_y, face_x, face_y, both, -1, pad::use_aim(4.5f)) == 0) return drop;
+        }
         if (level && thing.id <= kWarpIds) {
             const int warp = kWarpIds - thing.id;
             const auto [click_x, click_y] = d2d::game::World::warp_click_spot(level->warps[std::size_t(warp)]);
@@ -518,16 +546,35 @@ auto ClientSession::pad_pick(const PadPlayer& player_pad, const UnitState& unit,
         return { PadPick::kThing, thing.id, thing.x, thing.y };
     }
 
-auto ClientSession::pad_walk(PadPlayer& player_pad, const UnitState& unit, bool dead, bool field, const Send& out) -> void {
+auto ClientSession::pad_walk(PadPlayer& player_pad, const UnitState& unit, bool running, bool dead, bool field, const Send& out) -> void {
         const bool walk = field && player_pad.move.active && !dead;
+        if (const auto run = player_pad.gait.step(running, walk, player_pad.move.tilt, now_ms)) out(cmd::Run{ *run });
         if (walk) {
             const auto step = pad::world_step(player_pad.move.x, player_pad.move.y, kIsoW, kIsoH, 6.f);
-            // Walk or run is the run toggle's (R, the left stick's click), as with the mouse.
+            // Walk or run is the run toggle's (R, the left stick's click), as with the mouse; with it on, a slight tilt walks.
             out(cmd::Move{ unit.x + step.x, unit.y + step.y, !player_pad.walking });
         } else if (player_pad.walking) {
             out(cmd::Move{ unit.x, unit.y, true });   // stick centred: stop here, not at the old destination
         }
         player_pad.walking = walk;
+    }
+
+// d2d's WASD walk (deviations.md improvement 25; game.exe walks by the mouse
+// only): the held keys as a stick for the screen's player, through pad_walk,
+// so walk or run is the run toggle's and a joined game sends it as the stick's.
+// From where the stick walks from: a LAN client's own World never moves, so the host's View there.
+// Nothing at all while the toggle is off: key_player never walks, pad_walk sends nothing.
+auto ClientSession::key_walk_frame(bool field, bool other_walks, const Send& out) -> void {
+        if (!wasd_move) return;
+        const key_walk::Held keys_down{ key_held(key_walk::kUp), key_held(key_walk::kLeft), key_held(key_walk::kDown), key_held(key_walk::kRight) };
+        const key_walk::Step step = key_walk::direction(wasd_move, field, keys_down);
+        key_player.move = PadMove{ step.x, step.y, step.active };
+        if (!step.active && key_player.walking && other_walks) { key_player.walking = false; return; }   // the stick's or mouse's walk goes on
+        pad_walk(key_player, lan_client ? view.player : focused().player, view.running, view.dead && !view.ghost, field, out);   // a ghost walks
+    }
+
+auto ClientSession::toggle_run() -> void {
+        if (const auto run = pad.gait.toggle(view.running)) send(cmd::Run{ *run });
     }
 
 auto ClientSession::coop_seat(int seat, int colour, const pad::Sample& pad_now) -> void {
@@ -653,6 +700,12 @@ auto ClientSession::coop_leave(int seat) -> void {
         coop.erase(found);
     }
 
+auto ClientSession::coop_let_go(int seat) -> void {
+        if (seat == focus_seat()) pad.going = {};
+        if (seat == 0) lead_field.going = {};
+        else if (const auto found = std::ranges::find(coop, seat, &CoopPlayer::seat); found != coop.end()) found->pad.going = {};
+    }
+
 auto ClientSession::coop_pad(int seat, const pad::Sample& sample, float seconds) -> void {
         const auto found = std::ranges::find(coop, seat, &CoopPlayer::seat);
         if (found == coop.end()) return;
@@ -667,7 +720,7 @@ auto ClientSession::coop_pad(int seat, const pad::Sample& sample, float seconds)
         const auto opens = field_play(coop_player.pad, coop_player.mapper, **in_world, sample, seconds,
                                       [&](const Command& command) { coop_player.orders.push_back(command); });
         // This pad's own flag. Another seat's field_play cannot clear it.
-        if (std::exchange(coop_player.pad.wants_strip, false) && focus_free()) { take_focus(coop_player.id); skill_strip = 0; return; }
+        if (std::exchange(coop_player.pad.wants_menus, false) && focus_free()) { take_focus(coop_player.id); open_pad_panel(pad_last_panel); return; }
         // A panel, the game menu or the skill picker: the screen is theirs, when no one else has it.
         if (opens.empty() || !focus_free()) return;
         take_focus(coop_player.id);
@@ -701,7 +754,7 @@ auto ClientSession::coop_choose(int seat, const RosterChoice& choice) -> bool {
 
 auto ClientSession::lead_pad(const pad::Sample& sample, float seconds) -> void {
         (void)field_play(lead_field, lead_mapper, hero, sample, seconds, [&](const Command& command) { lead_orders.push_back(command); });
-        lead_field.wants_strip = false;            // the lead's Start does not take the screen back
+        lead_field.wants_menus = false;            // the lead's Start does not take the screen back
     }
 
 /**
@@ -712,11 +765,13 @@ auto ClientSession::field_play(PadPlayer& player_pad, pad::Mapper& mapper, const
                       const Send& out) -> std::vector<pad::Key> {
         const auto actions = mapper.step(sample, pad::Context::Game, seconds);
         player_pad.move = { actions.move_x, actions.move_y, actions.move_active, actions.click_press, actions.click_down, actions.rclick_press,
-                            actions.aim_active, actions.aim_x, actions.aim_y };
+                            actions.aim_active, actions.aim_x, actions.aim_y, actions.aim_magnitude, actions.move_tilt };
         std::vector<pad::Key> opens;
         for (const pad::Key key : actions.keys)
             switch (key) {
-                case pad::Key::ToggleRun:   out(cmd::Run{ !hero_there.running }); break;
+                case pad::Key::ToggleRun:
+                    if (const auto run = player_pad.gait.toggle(hero_there.running)) out(cmd::Run{ *run });
+                    break;
                 case pad::Key::Belt1:       out(cmd::UseBelt{ 0 }); break;
                 case pad::Key::Belt2:       out(cmd::UseBelt{ 1 }); break;
                 case pad::Key::Belt3:       out(cmd::UseBelt{ 2 }); break;
@@ -728,10 +783,11 @@ auto ClientSession::field_play(PadPlayer& player_pad, pad::Mapper& mapper, const
                 default: break;
             }
         if (actions.skill_picker) opens.push_back(pad::Key::Up);          // the wheel
-        player_pad.wants_strip = actions.panel_strip;
+        if (actions.game_menu) opens.push_back(pad::Key::Escape);
+        player_pad.wants_menus = actions.menus;
         const bool dead = hero_there.pmode == game::kModeDT || hero_there.pmode == game::kModeDD;
         const bool field = !game_menu.open;
-        pad_walk(player_pad, hero_there.player, dead && !hero_there.ghost, field, out);   // a ghost walks
+        pad_walk(player_pad, hero_there.player, hero_there.running, dead && !hero_there.ghost, field, out);   // a ghost walks
         apply_skill_pad(player_pad, hero_there.player, dead, field, hero_there.character.name, int(hero_there.character.header.right_skill),
                         hero_there.character.header.expansion(), actions, out);
         static constexpr std::array<pad::Key, 5> kPanelKeys = {
@@ -767,8 +823,10 @@ auto ClientSession::focus_colour() const -> int {
         return found == coop.end() ? lead_colour : found->colour;
     }
 
+// Local co-op: the screen (its panels, skill bar and pads' walks) passes to player `id`.
 auto ClientSession::take_focus(int id) -> void {
         if (id == focus_id()) return;
+        if (key_player.walking) order_as(focus_id(), cmd::Move{ view.player.x, view.player.y, true });   // the last owner's WASD walk stops there
         focused().charged = skillbar.items();         // the last owner's charged entries, kept
         // Whatever the last owner had open shuts (it's theirs, not the next one's).
         inv_open = char_open = stash_open = cube_open = tree_open = belt_open = false;
@@ -785,6 +843,8 @@ auto ClientSession::take_focus(int id) -> void {
         skillbar_set = int(owner.character.header.weapon_set);
         quest_log.sent_known = false;
         pad = {};
+        pad_items = {};                               // a question asked, an item on its way: the last owner's too
+        key_player = {};                              // the WASD walk starts fresh for the next owner
         view_enc.reset();                             // the next View whole: another player's
         slide_from.clear();                          // a new View, not the next tick: nothing slides into it
         publish();
@@ -827,285 +887,6 @@ auto ClientSession::watch_transmute_flash(std::uint32_t now) -> void {
         transmute_flash_items_known = true;
     }
 
-/**
- * Return the current panel control for controller focus, or no focus for a self-highlighting
- * radial. Prefer a skill icon when entering the skill tree.
- */
-auto ClientSession::pad_focus() const -> std::optional<PadFocus> {
-        if (controls.open) {                                            // Configure Controls: the selected row's column
-            const auto [focus_x, focus_y] = controls.focus();
-            return PadFocus{ 9000 + controls.sel * 2 + controls.column + (controls.pad_page ? 1000 : 0), focus_x, focus_y };
-        }
-        if (skillbar.picking == 3) return std::nullopt;                // the wheel draws its own highlight
-        if (skillbar.picking) {                                         // the hand's skill now, else its button
-            const bool on_left = skillbar.picking == 1;
-            const auto rows = skillbar.rows(on_left);
-            for (std::size_t row = 0; row < rows.size(); ++row)
-                for (std::size_t col = 0; col < rows[row].size(); ++col)
-                    if (rows[row][col] == skillbar.hand(on_left)) {
-                        const auto [icon_x, icon_y] = skillbar.picker_at(rows, on_left, int(row), int(col));
-                        return PadFocus{ 3000 + skillbar.picking, icon_x + SkillBar::kIcon / 2, icon_y - SkillBar::kIcon / 2 };
-                    }
-            return PadFocus{ 3000 + skillbar.picking, (on_left ? SkillBar::kButtonLeftX : SkillBar::button_right_x()) + SkillBar::kIcon / 2, ui_height() - SkillBar::kIcon / 2 };
-        }
-        if (tree_open && scene) {
-            for (const auto& node : scene->rules.class_skills[std::size_t(std::max(character.character_class, 0))])
-                if (node.page == tree_tab) {
-                    const auto [pixel_x, pixel_y] = skill_icon_at(node);
-                    if (pixel_x > -1000) return PadFocus{ 7000 + tree_tab, pixel_x + 24, pixel_y - 24 };
-                }
-        }
-        if (game_menu.open) {                                           // its highlight: the d-pad steps it by key, the cursor follows
-            const int count = int(game_menu.rows().size());
-            return PadFocus{ 1000 + game_menu.menu * 64 + game_menu.sel, ui_width() / 2, game_menu.top() + game_menu.step() * game_menu.sel + count + game_menu.step() / 2 };
-        }
-        if (waypoint.open) return PadFocus{ 4000 + waypoint.tab, panel_dx() + 17 + 140, panel_dy() + kWpHitTop[0] + 15 };   // the tab's first row
-        if (npc_menu.npc >= 0) {
-            int base = npc_menu.y;
-            for (const auto& line : npc_menu.lines) {                   // the topmost line you can choose
-                base += line.height;
-                if (!line.header) return PadFocus{ 2000 + npc_menu.npc * 64 + int(npc_menu.lines.size()), npc_menu.x + npc_menu.box_width / 2, base - 4 };
-            }
-        }
-        return std::nullopt;
-    }
-
-// Where a panel's d-pad hops the cursor: each item and free cell of the open
-// grids, the body slots, and a store's stock (with an item held, the stock
-// grid's middle: dropping it there sells it).
-/**
- * Collect valid controller cursor destinations for the currently open panel. Skill-tree entries and
- * its close button share the same geometry as drawing and hit testing.
- */
-auto ClientSession::pad_snap_points() const -> std::vector<pad::Point> {
-        std::vector<pad::Point> points;
-        if (!scene) return points;
-        const auto centre = [&](int x, int y, int width, int height) { points.push_back({ x + width / 2, y + height / 2 }); };
-        const auto& inv = scene->layouts().inv_layout[std::size_t(std::max(character.character_class, 0))];
-        std::vector<std::pair<const Scene::InvLayout*, int>> grids;
-        if (inv_open) grids.emplace_back(&inv, d2d::d2s::item_panel::kInventory);
-        if (cube_open) grids.emplace_back(&scene->layouts().cube_layout, d2d::d2s::item_panel::kCube);
-        else if (stash_open) grids.emplace_back(&scene->layouts().stash_layout[character.expansion ? 1 : 0], d2d::d2s::item_panel::kStash);
-        for (const auto& [layout, panel] : grids) {
-            std::vector<bool> taken(std::size_t(layout->cols * layout->rows));
-            for (const auto& item : character.items) {
-                if (item.location != d2d::d2s::item_location::kStored || item.panel != panel) continue;
-                const auto rect = grid_rect(*scene, *layout, item);
-                centre(rect[0], rect[1], rect[2], rect[3]);
-                const auto [width, height] = d2d::rules::item_size(scene->rules, item.code);
-                for (int row = item.row; row < item.row + height && row < layout->rows; ++row)
-                    for (int col = item.column; col < item.column + width && col < layout->cols; ++col) taken[std::size_t(row * layout->cols + col)] = true;
-            }
-            for (int row = 0; row < layout->rows; ++row)
-                for (int col = 0; col < layout->cols; ++col)
-                    if (!taken[std::size_t(row * layout->cols + col)])
-                        centre(layout->grid_x + col * layout->box_w, layout->grid_y + row * layout->box_h, layout->box_w, layout->box_h);
-        }
-        if (inv_open)
-            for (int slot = d2d::d2s::body_location::kFirst; slot <= d2d::d2s::body_location::kLast; ++slot)
-                if (const auto& rect = inv.slots[std::size_t(slot)]; rect[2] > 0) centre(rect[0], rect[1], rect[2], rect[3]);
-        if (skillbar.picking) {                                         // the picker's icons and both hands' buttons
-            const bool on_left = skillbar.picking == 1;
-            const auto rows = skillbar.rows(on_left);
-            for (std::size_t row = 0; row < rows.size(); ++row)
-                for (std::size_t col = 0; col < rows[row].size(); ++col) {
-                    const auto [icon_x, icon_y] = skillbar.picker_at(rows, on_left, int(row), int(col));
-                    centre(icon_x, icon_y - SkillBar::kIcon, SkillBar::kIcon, SkillBar::kIcon);
-                }
-            for (const int x : { SkillBar::kButtonLeftX, SkillBar::button_right_x() }) centre(x, ui_height() - SkillBar::kIcon, SkillBar::kIcon, SkillBar::kIcon);
-        }
-        if (tree_open) {                                                // the tab's skills and the three tabs
-            const auto& list = scene->rules.class_skills[std::size_t(std::max(character.character_class, 0))];
-            for (const auto& class_skill : list)
-                if (class_skill.page == tree_tab)
-                    if (const auto [icon_x, icon_y] = skill_icon_at(class_skill); icon_x > -1000) centre(icon_x, icon_y - 0x30, 0x30, 0x30);
-            for (const int top : { tree_bottom() - 0x174, tree_bottom() - 0x108, tree_bottom() - 0x9c }) centre(tree_right() - 0x58, top, 0x58, 0x6b);
-        }
-        if (tree_open) {
-            const auto close = skill_tree_close(character.character_class, tree_tab, tree_right(), tree_bottom());
-            centre(close.left, close.bottom - 34, 34, 34);
-        }
-        if (char_open && character.stats.get(d2d::d2s::kStatPts) > 0)  // the stat buttons
-            for (const auto& button : kStatButtons) centre(panel_dx() + button.x, panel_dy() + button.y - 22, 40, 22);
-        if (quest_log.open) {                                           // the acts' tabs, the quests, Close and the last quest
-            for (int act = 0; act < (character.expansion ? 5 : 4); ++act) centre(panel_dx() + act * (character.expansion ? 0x40 : 0x50), panel_dy(), character.expansion ? 0x40 : 0x50, 0x1c);
-            for (const auto& slot : kQuestSlot) centre(panel_dx() + slot.hit_x, panel_dy() + slot.hit_y, 0x38, 0x34);
-            centre(panel_dx() + 0x116, panel_dy() + 0x188, 0x24, 0x22);
-            centre(panel_dx() + 0xe6, panel_dy() + 0x187, 0x1e, 0x21);
-        }
-        if (waypoint.open) {                                            // the open acts' tabs, the activated rows, Cancel
-            for (int act = 0; act < (character.expansion ? 5 : 4); ++act)
-                if (waypoint_act_open(character.header, act)) centre(panel_dx() + act * (character.expansion ? 64 : 80), panel_dy(), character.expansion ? 64 : 80, 30);
-            const auto& rows = scene->waypoint_levels[std::size_t(waypoint.tab)];
-            for (std::size_t i = 0; i < rows.size() && i < 9; ++i)
-                if (character.header.waypoint(character.header.active_difficulty(), rows[i].waypoint)) centre(panel_dx() + 17, panel_dy() + kWpHitTop[i], 280, 30);
-            centre(panel_dx() + 0x111, panel_at_y(0x183), 0x24, 0x22);
-        }
-        if (net_game && net_game->trade.state != 0)                     // a trade's buttons, gold and our offer's cells
-            for (const auto& box : trade_boxes(*scene, net_game->trade.state)) centre(box[0], box[1], box[2] - box[0], box[3] - box[1]);
-        if (belt_up.shown) {                                            // the belt's boxes
-            const auto& belt = scene->layouts().belts[std::size_t(belt_index(*scene, character.items))];
-            for (int box = 0; box < belt.boxes; ++box) {
-                const auto& edges = belt.box[std::size_t(box)];
-                centre(edges[0], edges[2], edges[1] - edges[0], edges[3] - edges[2]);
-            }
-        }
-        if (npc_menu.npc >= 0 && store.npc < 0) {                      // the lines you can choose
-            int base = npc_menu.y;
-            for (const auto& line : npc_menu.lines) {
-                base += line.height;
-                if (!line.header) points.push_back({ npc_menu.x + npc_menu.box_width / 2, base - 4 });
-            }
-        }
-        if (store.npc >= 0) {
-            const auto shelf = store_grid(touch_store_panel_x());
-            if (held) centre(shelf.grid_x, shelf.grid_y, 10 * 29, 10 * 29);
-            else
-                for (const auto& stock : store.tabs[std::size_t(store.tab)]) {
-                    const auto [width, height] = d2d::rules::item_size(scene->rules, stock.code);
-                    centre(shelf.grid_x + stock.column * 29, shelf.grid_y + stock.row * 29, width * 29, height * 29);
-                }
-        }
-        return points;
-    }
-
-// The inventory item under the cursor, or nullptr. Not the stash, the cube or the belt.
-auto ClientSession::bag_at(int mouse_x, int mouse_y) const -> const d2d::d2s::Item* {
-        if (!scene || !inv_open) return nullptr;
-        const auto& inventory = touch_enabled ? touch_inv_layout() : scene->layouts().inv_layout[std::size_t(std::max(character.character_class, 0))];
-        for (const auto& item : character.items) {
-            if (item.location != d2d::d2s::item_location::kStored || item.panel != d2d::d2s::item_panel::kInventory) continue;
-            const auto rect = grid_rect(*scene, inventory, item);
-            if (mouse_x >= rect[0] && mouse_x < rect[0] + rect[2] && mouse_y >= rect[1] && mouse_y < rect[1] + rect[3]) return &item;
-        }
-        return nullptr;
-    }
-
-// A store's X buys the stock under the cursor. Selling is Hold A, so X does not sell.
-auto ClientSession::pad_trade(int mouse_x, int mouse_y) -> void {
-        if (store.npc < 0 || !scene) return;
-        if (const int stock = store_item_at(*scene, store, mouse_x, mouse_y, touch_store_panel_x()); stock >= 0) buy_stock(stock);
-    }
-
-/**
- * Resolve the hovered item availability using the shared item-use policy and current player state.
- * The result supplies both inventory prompts and item dispatch.
- */
-auto ClientSession::item_use(const d2d::d2s::Item& item) const -> ItemUse {
-    const bool potion = potion_code(item.code) || (scene && scene->rules.potions.contains(item.code));
-    const bool unidentified = std::ranges::any_of(character.items, [&](const auto& carried) { return carried.id != item.id && !carried.identified; });
-    return item_use_action(item.code, item.quantity, potion, level && d2d::rules::level_ids::is_town(level->id), view.dead, unidentified);
-}
-
-// The pad's Drop, inventory only. A shop's X stays Buy. The item in hand drops.
-// A bag item is picked up and dropped in that order: if the pick-up is refused the drop matches nothing.
-// A joined game skips that pair. The drop packet needs a cursor the pickup has not filled yet.
-auto ClientSession::pad_drop(int mouse_x, int mouse_y) -> void {
-        if (store.npc >= 0 || !inv_open) return;
-        if (held) { send(cmd::Drop{ held->id }); return; }
-        if (!pad_drops_from_bag(net_game != nullptr)) return;
-        if (const d2d::d2s::Item* item = bag_at(mouse_x, mouse_y)) {
-            send(cmd::ToCursor{ item->id });
-            send(cmd::Drop{ item->id });
-        }
-    }
-
-/**
- * Update controller hold actions and contextual inventory/shop hints. Hold-to-sell and field-use
- * state are handled separately so prompts describe the available action.
- */
-auto ClientSession::drive_pad_hold(Mouse& mouse, float seconds) -> void {
-        pad_hold_text.clear();
-        pad_hold_fraction = 0.f;
-        const d2d::d2s::Item* item = bag_at(mouse.x, mouse.y);
-        PadHoldQuery query;
-        query.shop = store.npc >= 0;
-        query.gamble = store.gamble;
-        query.identify = identify_with >= 0;
-        query.imbue = use_item.open();
-        query.hand_empty = !held;
-        query.bag = item != nullptr;
-        query.store_mode = store.mode;
-        if (item && scene && world.game_data) {
-            query.sellable = d2d::rules::sellable(scene->rules, *item);
-            query.potion = potion_code(item->code) || scene->rules.potions.contains(item->code);
-            const int save_cls = std::max(character.character_class, 0);
-            const int level_needed = d2d::game::required_level(*world.game_data, *item, save_cls);
-            const auto worn_by = d2d::game::wearer(*world.game_data, save_cls, character.items, character.stats);
-            query.equippable = d2d::rules::bag_equip_slot(scene->rules, character.items, held, item->id, worn_by, level_needed) >= 0;
-        }
-        query.equippable = pad_hold_can_equip(net_game != nullptr, query.equippable);
-        PadHoldKind kind = pad_hold_button(query, pad_south_down, pad_rt_down);
-        if (!pad_south_down && !pad_rt_down && pad_hold.armed) kind = PadHoldKind(pad_hold.context);
-        const bool eligible = kind != PadHoldKind::None;
-        const int item_id = item ? item->id : -1;
-        if (kind == PadHoldKind::Sell) pad_hold.delay = pad::kHoldSellSeconds;
-        else if (kind == PadHoldKind::Equip) pad_hold.delay = pad::kHoldEquipSeconds;
-        else pad_hold.delay = pad::kHoldFillSeconds;
-        const bool button_down = pad_south_down || (pad_rt_down && kind == PadHoldKind::FillOne);
-        const bool edge = pad_south_down ? pad_south_edge : pad_rt_edge;
-        if (!inv_open || (pad_hold.armed && !button_down && pad_hold.context != int(kind))) {
-            pad_hold.clear();
-            return;
-        }
-        const hold_confirm::Step step = pad_hold.step(edge, button_down, eligible, item_id, int(kind), seconds);
-        const bool tracking = pad_hold.armed && !pad_hold.cancelled;
-        if (tracking || step == hold_confirm::Step::Click || step == hold_confirm::Step::Act) mouse.press_this_frame = false;
-        const bool can_potion = query.potion && query.bag && query.hand_empty && !query.shop && !query.identify && !query.imbue;
-        const bool can_equip = query.equippable && query.bag && query.hand_empty && !query.shop && !query.identify && !query.imbue;
-        const bool can_sell = query.sellable && query.bag && query.hand_empty && query.shop && !query.gamble && !query.identify && !query.imbue
-                              && query.store_mode != 1 && query.store_mode != 3;
-        if (pad_playing && query.shop && query.hand_empty && scene &&
-            store_item_at(*scene, store, mouse.x, mouse.y, touch_store_panel_x()) >= 0) {
-            const auto& pair = pad_config.bindings[pad::Action::Trade];
-            const auto button = pair[0] != pad::Bindings::kNone ? pair[0] : pair[1];
-            if (button != pad::Bindings::kNone)
-                pad_hold_text = std::string(pad::label(pad_family, button)) + " to buy";
-        }
-        const auto label_of = [&](pad::Action action) {
-            const auto& pair = pad_config.bindings[action];
-            return std::string(pad::label(pad_family, pair[0] != pad::Bindings::kNone ? pair[0] : pair[1]));
-        };
-        if (pad_playing && identify_with >= 0) {
-            const bool valid = item && item->id != identify_with && !item->identified;
-            pad_hold_text = identify_prompt(pad_config.bindings, pad_family, valid);
-        } else if (pad_playing && item && query.hand_empty && !query.imbue) {
-            const auto use = item_use(*item);
-            if (!use.label.empty()) pad_hold_text = (use.kind == ItemUseKind::None ? "" : label_of(pad::Action::Interact) + " . ") + std::string(use.label) + "  ";
-        }
-        if (pad_shows_hold_cue(pad_playing, can_potion, can_equip, can_sell)) {
-            if (tracking) pad_hold_fraction = pad_hold.fraction();
-            const std::string_view aye = pad::label(pad_family, pad::Button::South);
-            const std::string_view trigger = pad::label(pad_family, pad::Button::RightTrigger);
-            if (can_potion) pad_hold_text += std::string("Hold ") + std::string(aye) + " to fill belt.  Hold " + std::string(trigger) + " to belt this.";
-            else if (can_sell) pad_hold_text += std::string("Hold ") + std::string(aye) + " to sell";
-            else pad_hold_text += std::string("Hold ") + std::string(aye) + " to equip";
-        }
-        if (step == hold_confirm::Step::Click && scene) {
-            const auto click = item_cursor_command(*scene, character.items, held, std::max(character.character_class, 0),
-                                                    { inv_open, stash_open, cube_open, belt_open, character.expansion }, mouse.x, mouse.y);
-            if (click.cmd) send(*click.cmd);
-        } else if (step == hold_confirm::Step::Act && item) {
-            if (kind == PadHoldKind::Sell) send(cmd::Sell{ item->id });
-            else if (kind == PadHoldKind::Equip) send(cmd::EquipFromBag{ item->id });
-            else if ((kind == PadHoldKind::Fill || kind == PadHoldKind::FillOne) && scene) {
-                auto trial = character.items;
-                const int boxes = scene->layouts().belts[std::size_t(belt_index(*scene, character.items))].boxes;
-                std::vector<int> moved;
-                const auto try_item = [&](int carried_id) {
-                    if (d2d::rules::auto_belt(scene->rules, trial, carried_id, boxes)) moved.push_back(carried_id);
-                };
-                const auto is_potion = [&](std::string_view code) {
-                    return potion_code(code) || scene->rules.potions.contains(std::string(code));
-                };
-                try_item(item->id);
-                if (kind == PadHoldKind::Fill)
-                    for (const auto& carried : character.items)
-                        if (carried.id != item->id && is_potion(carried.code)) try_item(carried.id);
-                for (const int carried_id : moved) send(cmd::AutoBelt{ carried_id });
-            }
-        }
-    }
 
 auto ClientSession::tip_env() const -> d2d::rules::CalcEnv {
         d2d::rules::CalcEnv env{ [this](int id) { return d2d::game::skill_base_level(*scene, character, id); },
@@ -1118,59 +899,17 @@ auto ClientSession::tip_env() const -> d2d::rules::CalcEnv {
         return env;
     }
 
-auto ClientSession::pad_back(int mouse_x, int mouse_y) const -> bool {
-        if (gold_box) return true;                                   // the gold box: B is its Cancel
-        if (!scene || held || !(stash_open || cube_open)) return false;
-        const auto click = item_cursor_command(*scene, character.items, held, std::max(character.character_class, 0),
-                                            { inv_open, stash_open, cube_open, belt_up.shown, character.expansion }, mouse_x, mouse_y);
-        return !(click.cmd && std::holds_alternative<cmd::ToCursor>(*click.cmd));
-    }
-
 // The field's View: the skill wheel, or closes it when it is open.
 auto ClientSession::pad_open_picker() -> void {
         if (skillbar.picking == 3) { close_assignment(); return; }
         if (!pad_field() && skillbar.picking != 0) return;
-        open_assignment(0);
-    }
-
-// A store's shoulders: the next tab with stock on it, that way round.
-/**
- * Return the active panel in shoulder-navigation order, or -1 when none of those panels is open.
- */
-auto ClientSession::pad_panel() const -> int {
-        if (controls.open || stash_open || cube_open || store.npc >= 0 || waypoint.open || npc_menu.npc >= 0 || speech.npc >= 0 || help.open || skillbar.picking) return -1;
-        if (game_menu.open) return 5;
-        if (tree_open) return 4;
-        if (inv_open) return 3;
-        if (char_open) return 2;
-        if (quest_log.open) return 1;
-        if (party.open) return 0;
-        return -1;
-    }
-
-/**
- * Cycle open gameplay panels with the shoulder inputs, preserving classic/store tab behavior.
- * Refuse a panel switch while item, identification, imbue or gold transactions are pending.
- */
-auto ClientSession::pad_tab(int step) -> void {
-        if (store.npc < 0) {
-            const int current = pad_panel();
-            if (current < 0 || held || identify_with >= 0 || use_item.open() || gold_box) return;
-            const int next = (current + (step > 0 ? 1 : 5)) % 6;
-            if (game_menu.open) close_game_menu();
-            inv_open = char_open = tree_open = quest_log.open = party.open = false;
-            inv_close_down = char_close_down = tree_close_down = false;
-            if (next == 0) party.open = true;
-            if (next == 1) toggle_quest_log();
-            if (next == 2) char_open = true;
-            if (next == 3) inv_open = true;
-            if (next == 4) tree_open = true;
-            if (next == 5) { open_game_menu(); game_menu.show(1); }
+        if (!pad_field()) {                                              // from a panel: it closes (the tree comes back after)
+            if (!pad_leaves_panel()) return;
+            if (help.open) toggle_help();
+            inv_open = char_open = quest_log.open = party.open = hireling.open = false;
             sync_panel_cam();
-            return;
         }
-        for (int i = 1; i < 4; ++i)
-            if (const int tab = ((store.tab + step * i) % 4 + 4) % 4; !store.tabs[std::size_t(tab)].empty()) { store.tab = tab; return; }
+        open_assignment(0);
     }
 
 }  // namespace d2d::client

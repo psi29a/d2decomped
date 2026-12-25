@@ -6,6 +6,7 @@
 #include <log.hpp>
 
 #include <algorithm>
+#include <cmath>
 #include <cstddef>
 #include <cstdint>
 #include <cstdlib>
@@ -152,6 +153,13 @@ pad::Sample Gamepads::sample(SDL_JoystickID id) const {
     set(Button::DpadUp, SDL_GAMEPAD_BUTTON_DPAD_UP);           set(Button::DpadDown, SDL_GAMEPAD_BUTTON_DPAD_DOWN);
     set(Button::DpadLeft, SDL_GAMEPAD_BUTTON_DPAD_LEFT);       set(Button::DpadRight, SDL_GAMEPAD_BUTTON_DPAD_RIGHT);
     return out;
+}
+
+void Gamepads::rumble(SDL_JoystickID id, float strength, std::uint32_t length_ms) const {
+    const auto found = std::ranges::find(pads_, id, &Pad::id);
+    if (found == pads_.end() || strength <= 0.f) return;
+    const auto force = Uint16(std::lround(std::min(strength, 1.f) * 0xffff));
+    static_cast<void>(SDL_RumbleGamepad(found->handle, force, Uint16(force / 2), length_ms));   // false: it has no motors
 }
 
 SDL_Keycode pad_keycode(pad::Key key) {

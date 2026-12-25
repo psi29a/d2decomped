@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // ClientSession (session.hpp): the view to units: life bars, overlays, the frame's light, the automap's
 // frame. The rest is in this directory.
+#include "render/draw_list.hpp"
 #include "session.hpp"
 
 #include "common.hpp"
@@ -8,6 +9,7 @@
 #include "panels/panels.hpp"
 #include "platform.hpp"
 #include "render/bar_pick.hpp"
+#include "render/canvas.hpp"
 #include "render/ingame.hpp"
 #include "render/object_frames.hpp"
 #include "render/tile_blit.hpp"
@@ -64,7 +66,7 @@ namespace d2d::client {
 
 // The hovered monster's bar and label (FUN_00454ad0); `unique_label` is FUN_00452580's gate
 // (rules::unique_label_made), false: the label is the plain Demon / Undead + DescStr one.
-void draw_monster_bar(std::vector<std::uint8_t>& framebuffer, const Scene& scene, const Monster& monster, std::array<int, 2> span, bool unique_label) {
+void draw_monster_bar(const Canvas& framebuffer, const Scene& scene, const Monster& monster, std::array<int, 2> span, bool unique_label) {
     const auto& name = monster.npc.name;
     if (name.empty() || !monster.alive() || span[0] >= span[1]) return;
     const auto& pal = scene.act_pal.entries().empty() ? scene.pal : scene.act_pal;
@@ -86,12 +88,8 @@ void draw_monster_bar(std::vector<std::uint8_t>& framebuffer, const Scene& scene
     int best = 1 << 30;
     for (const auto& entry : pal.entries())
         if (const int distance = (entry.r - 0x50) * (entry.r - 0x50) + entry.g * entry.g + entry.b * entry.b; distance < best) { best = distance; red = { entry.r, entry.g, entry.b }; }
-    for (int y = top; y < top + height; ++y)
-        for (int x = left; x < left + width; ++x) {
-            auto* pixel = framebuffer.data() + (std::size_t(y) * std::size_t(ui_width()) + std::size_t(x)) * 4;
-            for (std::size_t channel = 0; channel < 3; ++channel)
-                pixel[channel] = x - left < filled ? std::uint8_t((pixel[channel] + red[channel]) / 2) : std::uint8_t(pixel[channel] / 4);
-        }
+    framebuffer.box(left, top, left + filled, top + height, { red[0], red[1], red[2], 0xFF }, kHalf);
+    framebuffer.darken(left + std::max(filled, 0), top, left + width, top + height, 1, 4);
     // Its name's colour (FUN_00454ad0): gold for uniques, blue for champions.
     const int colour = d2d::rules::bar_name_colour(monster.boss, scene.monsters.types[std::size_t(monster.type)].id);
     const std::array<std::uint8_t, 3> tint = colour == d2d::rules::kNameGold ? std::array<std::uint8_t, 3>{ 199, 179, 119 }
@@ -304,6 +302,8 @@ void view_units(const Scene& scene, const View& view, float camera_x, float came
         out.push_back({ view.merc->unit.x, view.merc->unit.y, &scene.npc_anim(*view.merc->npc, view.merc->mode), view.merc->unit.dir,
                         view.merc->mode == "DT" ? nullptr : merc_label, view.merc->unit.mode_ms, -2 });
         out.back().hold = view.merc->mode == "DT";
+        if (view.merc->type >= 0 && std::size_t(view.merc->type) < scene.mon_npc.size())
+            out.back().cmap = scene.monster_map(view.merc->npc->code, scene.mon_npc[std::size_t(view.merc->type)].type_colour(), view.merc->type);
         play_rate(out.back(), view.merc->unit, view.merc->mode);
         if (view.merc->mode == "GH") out.back().get_hit_rate = std::uint16_t(d2d::rules::get_hit_rate(int(out.back().anim->speed ? out.back().anim->speed : out.back().anim->cof_speed), view.merc->fhr));
         // Its aura states' overlays (its own aura, the player's): its StateClock key below every
@@ -324,6 +324,7 @@ void view_units(const Scene& scene, const View& view, float camera_x, float came
                             !taken ? -3 : pets == &view.pets ? kOwnPetNpc - index : kPartyPetNpc - index });
             out.back().id = std::uint32_t(pet.id);
             out.back().hold = pet.mode == "DT";
+            out.back().cmap = scene.monster_map(pet.npc.code, pet.npc.colour, pet.type);
             out.back().jump = pet.unit.jump; out.back().jump_step = pet.unit.jump_step;
             play_rate(out.back(), pet.unit, pet.mode);
             if (pets == &view.party_pets && pet.pettype == "hireable" && pet.mode == "GH")
@@ -397,7 +398,7 @@ void view_units(const Scene& scene, const View& view, float camera_x, float came
         out.back().hold = !row && monster.mode == "DT";             // a death outlasting its frames (the host's 1500 ms) stays on the last, not back to the first
         if (!row && !down && monster.mode == "GH") out.back().get_hit_rate = std::uint16_t(d2d::rules::get_hit_rate(int(anim.speed ? anim.speed : anim.cof_speed), monster.props.fhr));   // struck: its frame steps at the get-hit rate (rules::get_hit_frame)
         out.back().overlay_class = monster.npc.overlay_class;
-        out.back().cmap = scene.monster_map(monster.npc);
+        out.back().cmap = scene.monster_map(monster.npc.code, monster.npc.colour, monster.type);
         out.back().ghostly = monster.alive() && std::ranges::find(monster.mods, d2d::rules::umod::ghostly) != monster.mods.end();
         dress(scene, out.back(), monster.id, monster_states(scene, monster, now_ms, view.aura), clk);
         if (!clk || !duriel_splat(scene, out.back(), monster, mpf, *clk)) flash(scene, out.back(), monster.one_shots);   // its thinks' and casts' overlays
@@ -412,17 +413,20 @@ void view_units(const Scene& scene, const View& view, float camera_x, float came
 // body being raised, on the ground (an isometric ellipse) with a soft rim,
 // a column of light and flecks rising; faint and slow at first, brighter and
 // strobing faster (0.6 Hz to 5 Hz) as the channel's share done grows.
-void draw_raise_aura(std::vector<std::uint8_t>& framebuffer, int centre_x, int centre_y, float raised, std::uint32_t now_ms) {
+void draw_raise_aura(const Canvas& framebuffer, int centre_x, int centre_y, float raised, std::uint32_t now_ms) {
     const float progress = std::clamp(raised, 0.f, 1.f), seconds = float(now_ms) / 1000.f;
     const float freq = 0.6f + 4.4f * std::pow(progress, 1.5f);
     const float strobe = 0.5f + 0.5f * std::sin(2 * std::numbers::pi_v<float> * freq * seconds);
     const float level = (0.18f + 0.82f * progress) * (0.65f + 0.35f * strobe);
     const float radius_x = 34 + 18 * progress, radius_y = 15 + 8 * progress, column = 14 + 10 * progress;
     constexpr std::array<float, 3> kGold{ 255, 196, 72 };
+    // Not over the HUD.
+    const int first_x = centre_x - int(radius_x * 1.4f), first_y = centre_y - 101, end_y = std::min(centre_y + int(radius_y * 1.4f) + 1, ui_height() - 48);
+    Sketch aura(first_x, first_y, 2 * (centre_x - first_x) + 1, end_y - first_y);
     const auto add = [&](int x, int y, float light) {
-        if (x < 0 || x >= ui_width() || y < 0 || y >= ui_height() - 48 || light <= 0) return;   // not over the HUD
-        auto* pixel = &framebuffer[(std::size_t(y) * std::size_t(ui_width()) + std::size_t(x)) * 4];
-        for (std::size_t k = 0; k < 3; ++k) pixel[k] = std::uint8_t(std::min(255.f, float(pixel[k]) + kGold[k] * 1.1f * light));
+        if (light <= 0) return;
+        const auto part = [&](std::size_t channel) { return std::uint8_t(std::min(255.f, kGold[channel] * 1.1f * light)); };
+        aura.add(x, y, { part(0), part(1), part(2), 0xFF });
     };
     for (int y = centre_y - 100; y <= centre_y + int(radius_y * 1.4f); ++y)
         for (int x = centre_x - int(radius_x * 1.4f); x <= centre_x + int(radius_x * 1.4f); ++x) {
@@ -439,9 +443,10 @@ void draw_raise_aura(std::vector<std::uint8_t>& framebuffer, int centre_x, int c
         for (int fleck_y = y - 1; fleck_y <= y; ++fleck_y)
             for (int fleck_x = x - 1; fleck_x <= x; ++fleck_x) add(fleck_x, fleck_y, level * 0.9f);
     }
+    framebuffer.stamp(aura.stamp(), Share{});
 }
 
-void view_overlays(std::vector<std::uint8_t>& framebuffer, const Scene& scene, const View& view, int hovered,
+void view_overlays(const Canvas& framebuffer, const Scene& scene, const View& view, int hovered,
                    float camera_x, float camera_y, float hero_x, float hero_y, const Lighting* light, std::array<int, 2> bar_span, bool unique_label) {
     int chosen = hovered;
     if (chosen < 0) chosen = view.monster(view.attack);
@@ -594,9 +599,9 @@ Lighting frame_light(const Scene& scene, const View& view, float cam_x, float ca
     };
     // A unit's light sits at its position + 4 eighths (FUN_00474160: (x >> 13) + 4);
     // objects' cells already hold that half subtile.
-    constexpr float kHalf = 0.1f;                                   // 4 eighths of a subtile, in cells
-    lamp(1, player_x + kHalf, player_y + kHalf, std::max(0, 13 + view.light_bonus), 0, true);   // FUN_00460930: 13 + the bonus, capped at 18
-    for (const auto& other : view.others) lamp(0x100000000ull + other.id, other.unit.x + kHalf, other.unit.y + kHalf, 13, 0);   // every player's own (their bonus isn't sent)
+    constexpr float kHalfSubtile = 0.1f;                                   // 4 eighths of a subtile, in cells
+    lamp(1, player_x + kHalfSubtile, player_y + kHalfSubtile, std::max(0, 13 + view.light_bonus), 0, true);   // FUN_00460930: 13 + the bonus, capped at 18
+    for (const auto& other : view.others) lamp(0x100000000ull + other.id, other.unit.x + kHalfSubtile, other.unit.y + kHalfSubtile, 13, 0);   // every player's own (their bonus isn't sent)
     static constexpr std::array<std::string_view, 8> kModes{ "NU", "OP", "ON", "S1", "S2", "S3", "S4", "S5" };
     auto lit = [&](const Npc& npc, std::string_view mode) {
         const auto found = std::ranges::find(kModes, mode.empty() ? std::string_view(npc.mode) : mode);
@@ -620,7 +625,7 @@ Lighting frame_light(const Scene& scene, const View& view, float cam_x, float ca
     const auto monster_lamp = [&](int id, int type, const Npc& npc, const UnitState& unit, bool unique = false) {
         const auto& types = scene.monsters.types;
         const bool evil = type >= 0 && std::size_t(type) < types.size() && types[std::size_t(type)].align != 1 && types[std::size_t(type)].align != 2;
-        lamp(4ull << 32 | std::uint32_t(id), unit.x + kHalf, unit.y + kHalf, d2d::rules::monster_light(std::max(npc.light, gear_light(scene, npc)), unique, open_den && evil), 0);
+        lamp(4ull << 32 | std::uint32_t(id), unit.x + kHalfSubtile, unit.y + kHalfSubtile, d2d::rules::monster_light(std::max(npc.light, gear_light(scene, npc)), unique, open_den && evil), 0);
     };
     for (const auto& monster : view.monsters)
         if (monster.alive()) monster_lamp(monster.id, monster.type, monster.npc, monster.unit, monster.boss != d2d::rules::Boss::none && monster.boss != d2d::rules::Boss::minion);
@@ -630,7 +635,7 @@ Lighting frame_light(const Scene& scene, const View& view, float cam_x, float ca
         for (const auto& pet : *pets) if (!dying(pet.mode)) monster_lamp(pet.id, pet.type, pet.npc, pet.unit);
     const auto cast_lit = [&](std::uint64_t unit_key, const UnitState& unit) {   // from 1 up (FUN_004c5680)
         const std::uint32_t start = unit.cast_lights > 0 ? unit.cast_lights : unit.mode_ms;   // a player's goes with its mode
-        if (unit.cast_light > 0) lamp(8ull << 56 ^ unit_key << 32 ^ start, unit.x + kHalf, unit.y + kHalf, unit.cast_light, 1, false, 1);
+        if (unit.cast_light > 0) lamp(8ull << 56 ^ unit_key << 32 ^ start, unit.x + kHalfSubtile, unit.y + kHalfSubtile, unit.cast_light, 1, false, 1);
     };
     cast_lit(0xffffff, view.player);
     for (const auto& other : view.others) cast_lit(0x800000ull | (other.id & 0x3fffffu), other.unit);

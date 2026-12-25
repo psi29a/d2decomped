@@ -1,23 +1,29 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // ClientSession (session.hpp): drawing: menus, the view, chat, hints and portraits. The rest is in this
 // directory.
+#include "render/draw_list.hpp"
 #include "session.hpp"
 
 #include "common.hpp"
 #include "frontend/roster.hpp"
 #include "input/gamepad_map.hpp"
 #include "input/keyconfig.hpp"
+#include "input/pad_glyph.hpp"
+#include "input/pad_items.hpp"
+#include "input/pad_text.hpp"
 #include "internal.hpp"
 #include "items/cursor.hpp"
 #include "items/items.hpp"
 #include "items/use_item.hpp"
 #include "near_players.hpp"
 #include "panels/controls.hpp"
+#include "panels/pad_prompt.hpp"
 #include "panels/panels.hpp"
 #include "panels/party.hpp"
 #include "panels/storage_close.hpp"
 #include "panels/store.hpp"
 #include "platform.hpp"
+#include "render/canvas.hpp"
 #include "render/ingame.hpp"
 #include "render/object_frames.hpp"
 #include "render/overhead.hpp"
@@ -147,13 +153,13 @@ auto ClientSession::trade_result(const ev::TradeResult& result, int mouse_x, int
 /**
  * Draw the current ClientSession view and enabled UI overlays, including the optional touch controls.
  */
-auto ClientSession::draw(std::vector<std::uint8_t>& framebuffer, const Mouse& mouse, std::uint32_t frame_ms) -> void {
+auto ClientSession::draw(const Canvas& framebuffer, const Mouse& mouse, std::uint32_t frame_ms) -> void {
     present_skill_pad();
     const int screen_w = fb_width(framebuffer);
     if (act_load.take_draw()) {
         // FUN_004565e0: the screen cleared, the loading DC6's frame (0x7a2a6c, 0 at the start: FUN_00456550)
         // in the loading palette (FUN_00454740).
-        std::ranges::fill(framebuffer, std::uint8_t(0));
+        framebuffer.clear();
         if (scene && scene->loading_screen.frames_per_direction() > 0) {
             const auto& frame = scene->loading_screen.frame(0, 0);
             const auto [left, bottom] = d2d::rules::loading_screen_spot(screen_w, ui_height());
@@ -171,11 +177,7 @@ auto ClientSession::draw(std::vector<std::uint8_t>& framebuffer, const Mouse& mo
         return;
     }
     const int off = (screen_w - ui_width()) / 2;
-    ui_buffer.resize(std::size_t(ui_width()) * std::size_t(ui_height()) * 4);
-    draw_view(ui_buffer, &framebuffer, mouse, frame_ms);
-    for (std::size_t y = 0; y < std::size_t(ui_height()); ++y)
-        std::copy_n(ui_buffer.begin() + std::ptrdiff_t(y * std::size_t(ui_width()) * 4), std::size_t(ui_width()) * 4,
-                    framebuffer.begin() + std::ptrdiff_t((y * std::size_t(screen_w) + std::size_t(off)) * 4));
+    draw_view(framebuffer.part(off, ui_width()), &framebuffer, mouse, frame_ms);
     draw_touch(framebuffer);
     draw_touch_effects(framebuffer);
     draw_combat_previews(framebuffer);
@@ -198,7 +200,7 @@ auto ClientSession::sync_panel_cam() -> void {
  * Render the interpolated world view and gameplay panels from the published snapshot. Keep
  * controller panel/run hints and skill-tree close feedback aligned with their input targets.
  */
-auto ClientSession::draw_view(std::vector<std::uint8_t>& framebuffer, std::vector<std::uint8_t>* wide, const Mouse& mouse, std::uint32_t frame_ms) -> void {
+auto ClientSession::draw_view(const Canvas& framebuffer, const Canvas* wide, const Mouse& mouse, std::uint32_t frame_ms) -> void {
         auto& unit = view.player;                           // the client's copy: its animation clock is the client's
         const int pmode = view.pmode;
         const bool run_on = view.running && character.stats.values[d2d::d2s::kStamina] > 0;   // no run at stamina 0 (FUN_0057f090)
@@ -452,13 +454,13 @@ auto ClientSession::draw_view(std::vector<std::uint8_t>& framebuffer, std::vecto
         if (pad_target) hover_x = hover_y = -1;
         automap_frame();
         const bool touch_compact = touch_hides_classic_hud();
-        const bool pad_bar = pad_playing && skillbar.mode_on && skillpad::tray_visible(skillbar.legend_on, skillbar.strip_on, skillbar.wheel_on, skillbar.picking);
+        const bool pad_bar = pad_playing && skillbar.mode_on && (looting() || skillpad::tray_visible(skillbar.legend_on, skillbar.wheel_on, skillbar.picking));
+        const bool pad_tips = pad_playing && (pad_screen() != kPadNone || gold_box);   // descriptions stay in one place (draw_pad_tips)
         auto belt_names = belt_key_names;
         if (pad_bar) {
-            const auto name = [&](pad::Action action) -> std::string {
-                const auto& pair = pad_config.bindings[action];
-                const auto button = pair[0] != pad::Bindings::kNone ? pair[0] : pair[1];
-                return button == pad::Bindings::kNone ? std::string{} : std::string(pad::label(pad_family, button));
+            const auto name = [&](pad::Action action) {
+                const auto button = pad::button_of(pad_config.bindings, action);
+                return looting() || button == pad::Bindings::kNone ? std::string{} : pad::glyph(button);
             };
             belt_names = { name(pad::Action::Belt1), name(pad::Action::Belt2), name(pad::Action::Belt3), name(pad::Action::Belt4) };
         }
@@ -523,6 +525,27 @@ auto ClientSession::draw_view(std::vector<std::uint8_t>& framebuffer, std::vecto
         const auto* taken = warp_label.warp >= 0 && warp_taken_level == view.level && warp_label.warp == warp_taken ? &view.level->warps[std::size_t(warp_label.warp)] : nullptr;
         warp_label.kept = taken != nullptr;
         g_drawn.warp_glow = taken && taken->lit ? WarpGlow{ view.level, taken->room, taken->lvl_warp } : WarpGlow{};
+        g_drawn.pad_marks.clear();
+        const auto* pad_lock = pad_target ? pad_locked(pad, focused().player) : nullptr;
+        g_drawn.pad_lock = pad_lock ? std::optional(cursor_pick(-10, std::uint32_t(pad_lock->id))) : std::nullopt;
+        const PadPick pad_foe = pad_target ? pad_attack_pick() : PadPick{};
+        if (pad_target && !looting()) {
+            if (pad_foe.kind == PadPick::kMonster) g_drawn.pad_marks.push_back(cursor_pick(-10, std::uint32_t(pad_foe.id)));
+            const PadPick use = pad_action_pick();
+            if (use.kind == PadPick::kItem) g_drawn.pad_marks.push_back(cursor_pick(-1000, std::uint32_t(use.id)));
+            else if (use.kind == PadPick::kThing) g_drawn.pad_marks.push_back(cursor_pick(use.id, 0));
+        }
+        // A pad's play names the items at hand without a button; Show Items names them all.
+        const bool all_names = !looting() && (alt_held || pad_show_items || touch_show_loot_labels() || function_held(keys::kShowItems));
+        const bool near_names = pad_target && !all_names && !looting();          // the wheel's own names are up
+        g_drawn.name_scale = pad_target ? pad::text_scale(pad_config.text_size) : 1.f;
+        g_drawn.names_some = near_names;
+        g_drawn.named_items.clear();
+        if (near_names) {
+            constexpr float kNamedReach = 5.f;   // tiles
+            for (const auto& item : view.ground)
+                if (std::hypot(item.x - cam_x, item.y - cam_y) <= kNamedReach) g_drawn.named_items.push_back(std::uint32_t(item.id));
+        }
         HeldMark mark;
         if (held && !gold_box) {
             const int save_cls = std::max(character.character_class, 0);
@@ -541,9 +564,9 @@ auto ClientSession::draw_view(std::vector<std::uint8_t>& framebuffer, std::vecto
                       cube_open ? (transmute_down ? 2 : 1) : 0, &npc_menu, &speech, &automap, &store, stat_pressed,
                       nullptr, nullptr, nullptr, extra, rate, light.pal ? &light : nullptr, &rain,
                       !(pmode == kModeDD && !view.corpses.empty()),    // dead, the corpse lies there instead
-                      &player_look, alt_held || pad_show_items || touch_show_loot_labels() || function_held(keys::kShowItems),   // Alt, or a slot bound to Show Items
-                      Hud{ view.poisoned, view.running, run_down, character.header.weapon_set != 0, coop_hud_hidden() || touch_compact,
-                          left_panel_open(), inv_open || tree_open, view.stamina_blue, view.stamina_shrine, std::move(belt_names), &character.header, frame_ms / 40, pad_bar, &hud_hovers, view.life_preview, view.mana_preview, life_text, mana_text, holy_shield, run_key_names, false, false, touch_compact, view.uninterruptable, &item_tip, panel_tohit_class, panel_behit_class, &durability_icons, &ammo_icons, &use_marks, warp_fade.alpha(frame_ms), &warp_label, &draw_tree, &globe_texts, gold_box.has_value(), flash_frame, flash_held, mark }, wide, { hero_x - cam_x, hero_y - cam_y }, view.ghost, alert_clocks, object_flashes, npc_ids, object_names);
+                      &player_look, all_names || near_names,   // Alt, or a slot bound to Show Items
+                      Hud{ view.poisoned, run_toggled(), run_down, character.header.weapon_set != 0, coop_hud_hidden() || touch_compact,
+                          left_panel_open(), inv_open || tree_open, view.stamina_blue, view.stamina_shrine, std::move(belt_names), &character.header, frame_ms / 40, pad_bar, &hud_hovers, view.life_preview, view.mana_preview, life_text, mana_text, holy_shield, run_key_names, false, false, touch_compact, view.uninterruptable, pad_tips, &item_tip, panel_tohit_class, panel_behit_class, &durability_icons, &ammo_icons, &use_marks, warp_fade.alpha(frame_ms), &warp_label, &draw_tree, &globe_texts, gold_box.has_value(), flash_frame, flash_held, mark }, wide, { hero_x - cam_x, hero_y - cam_y }, view.ghost, alert_clocks, object_flashes, npc_ids, object_names);
         warp_taken_level = view.level;
         warp_taken = warp_label.shown ? warp_label.warp : -1;
         for (const auto& body : view.bodies)                       // local co-op: a body being raised
@@ -587,7 +610,7 @@ auto ClientSession::draw_view(std::vector<std::uint8_t>& framebuffer, std::vecto
                     blit_at_anchor(framebuffer, art->second.frame(0, frame), pal, fb_width(framebuffer) / 2 - 1 - width / 2 + int(frame) * 0x100, ui_height() / 2 - 0x8c);
             }
         }
-        if (pad_target) hovered_npc = pad_hover_npc(pad_action_pick());
+        if (pad_target) hovered_npc = pad_hover_npc(pad_foe.kind == PadPick::kMonster ? pad_foe : pad_action_pick());
         // FUN_00466de0 on the unit the cursor took: a door (IsDoor) not in mode 4 sends C->S 0x3d
         // at most each 500 ms (rules::door_hover_sends); the host switches it between ON and S3.
         if (hovered_npc >= 0 && std::size_t(hovered_npc) < level->npcs.size() && std::size_t(hovered_npc) < view.npc_states.size()
@@ -614,7 +637,6 @@ auto ClientSession::draw_view(std::vector<std::uint8_t>& framebuffer, std::vecto
         const bool talk_open = npc_menu.npc >= 0 || speech.npc >= 0 || store.npc >= 0;
         view_overlays(framebuffer, *scene, view, hovered_monster(), cam_x, cam_y, unit.x, unit.y, &light, bar_span,
                       d2d::rules::unique_label_made(view_state(), talk_open));
-        draw_hold_cue(framebuffer);
         if ((!coop_hud_hidden() || skillbar.picking) && (!touch_hides_classic_hud() || skillbar.picking != 0))
             skillbar.draw(framebuffer, held ? -1 : mouse.x, held ? -1 : mouse.y, tip_env());
         if (net_game && net_game->trade.state != 0) {
@@ -649,8 +671,7 @@ auto ClientSession::draw_view(std::vector<std::uint8_t>& framebuffer, std::vecto
             const int index = skill_at(*scene, tree_class, tree_tab, mouse.x, mouse.y, tree_panel_right);
             const auto& ids = scene->skills.class_ids[std::size_t(tree_class)];
             if (index >= 0 && std::size_t(index) < ids.size() && skill_known(character.name, ids[std::size_t(index)]))
-                scene->font_small.draw(framebuffer, std::uint32_t(ui_width()), std::uint32_t(ui_height()), scene->pal, ui_width() / 2 + 20, ui_height() - 52,
-                    std::string(pad::label(pad_family, pad::Button::North)) + " . Assign to button");
+                draw_prompt_plate(framebuffer, *scene, ui_width() / 2, ui_height() - 0x4c, pad::glyph(pad::Button::North) + " Assign to button");
         }
         if (waypoint.open)
             draw_waypoints(framebuffer, *scene, waypoint, character.header, character.expansion, level->id, mouse.x, mouse.y);
@@ -665,11 +686,11 @@ auto ClientSession::draw_view(std::vector<std::uint8_t>& framebuffer, std::vecto
             blit_half_at_anchor(framebuffer, scene->hostile_pic.frame(0, 0), scene->act_pal.entries().empty() ? scene->pal : scene->act_pal, left, bottom);
         }
         const bool left_open = mini_left();
-        if (!coop_hud_hidden() && !touch_compact) mini.draw(framebuffer, *scene, left_open, mini_right(), mouse.x, mouse.y, true);
+        if (mini_shown() && !touch_compact) mini.draw(framebuffer, *scene, left_open, mini_right(), mouse.x, mouse.y, true);
         // A mini-panel button's tooltip (FUN_0047f490): string 0x1049 + its
         // action, then 0x1052 " (%s)" for each key bound to it, the second
         // slot first; FUN_00502280 at (x - 3, H - 0x32 - 0x1a). Menu has no key.
-        if (int button_x = 0; !coop_hud_hidden() && !touch_compact)
+        if (int button_x = 0; mini_shown() && !touch_compact)
             if (const int kind = mini.hovered(left_open, mini_right(), mouse.x, mouse.y, button_x); kind >= 0) {
                 static constexpr std::array<int, 7> kKeys = { keys::kCharacter, keys::kInventory, keys::kSkillTree, keys::kParty, keys::kAutomap, keys::kMessageLog, keys::kQuestLog };
                 std::string tip = string_id(*scene, std::uint16_t(0x1049 + kind));
@@ -678,43 +699,21 @@ auto ClientSession::draw_view(std::vector<std::uint8_t>& framebuffer, std::vecto
                 draw_hover_text(framebuffer, *scene, { { std::move(tip), kTextWhite } }, button_x - 3, button_x - 3, bottom, bottom);
             }
         draw_globe_texts(framebuffer, *scene, globe_texts);   // FUN_00498120, after the buttons and the mini-panel, before FUN_00503000
-        draw_kept_hover(framebuffer, *scene, item_tip);   // over the panels' gold and close buttons and the stash (FUN_00503000)
+        if (!pad_tips) draw_kept_hover(framebuffer, *scene, item_tip);   // over the panels' gold and close buttons and the stash (FUN_00503000)
         draw_skill_tree_tip(framebuffer, *scene, tree_tip);
         draw_hud_hovers(framebuffer, *scene, hud_hovers);
         if (game_menu.open) game_menu.draw(framebuffer, *scene);
-        if (pad_playing) {
-            const auto label = [&](pad::Action action) -> std::string {
-                const auto& pair = pad_config.bindings[action];
-                const auto button = pair[0] != pad::Bindings::kNone ? pair[0] : pair[1];
-                return button == pad::Bindings::kNone ? std::string("-") : std::string(pad::label(pad_family, button));
-            };
-            if (pad_field()) scene->font_small.draw(framebuffer, std::uint32_t(ui_width()), std::uint32_t(ui_height()), scene->pal, ui_width() / 2 - 175, ui_height() - 47,
-                label(pad::Action::ToggleRun) + (view.running ? " Run" : " Walk"));
-            if (const int active = pad_panel(); active >= 0) {
-                static constexpr std::array<std::string_view, 6> names{ "Party", "Quest Log", "Character", "Inventory", "Skill Tree", "Options" };
-                std::string tabs = label(pad::Action::TabPrev) + " < ";
-                for (int index = 0; index < 6; ++index) {
-                    if (index == active) tabs += "[";
-                    tabs += names[std::size_t(index)];
-                    tabs += index == active ? "] | " : " | ";
-                }
-                tabs += "> " + label(pad::Action::TabNext);
-                const bool blocked = held || identify_with >= 0 || use_item.open() || gold_box;
-                for (int pixel_y = 4; pixel_y < (blocked ? 50 : 32); ++pixel_y)
-                    for (int pixel_x = 4; pixel_x < ui_width() - 4; ++pixel_x) {
-                        auto* pixel = &framebuffer[(std::size_t(pixel_y) * std::size_t(ui_width()) + std::size_t(pixel_x)) * 4];
-                        pixel[0] /= 4; pixel[1] /= 4; pixel[2] /= 4;
-                    }
-                scene->font_small.draw(framebuffer, std::uint32_t(ui_width()), std::uint32_t(ui_height()), scene->pal, 12, 14, tabs);
-                if (held || identify_with >= 0 || use_item.open() || gold_box)
-                    scene->font_small.draw(framebuffer, std::uint32_t(ui_width()), std::uint32_t(ui_height()), scene->pal, 12, 34, "Finish or cancel the item action to switch panels");
-            }
-        }
+        if (pad_playing) draw_pad_tabs(framebuffer);
         if (party.open && (net_game || lan_game() || coop_hud_hidden() || !party_preview.empty() || pad_playing)) party.draw(framebuffer, *scene, party_rows(), party_own(), mouse.x, mouse.y);
         if (hireling.open && view.merc_sheet)
-            hireling.draw(framebuffer, *scene, *view.merc_sheet, merc_label, character.merc_items, held, mouse.x, mouse.y);
+            hireling.draw(framebuffer, *scene, *view.merc_sheet, merc_label, character.merc_items, held, mouse.x, mouse.y, pad_playing ? &item_tip : nullptr);
+        if (pad_playing) { draw_pad_menus(framebuffer); draw_pad_items(framebuffer, mouse, item_tip); }
+        draw_pad_hint(framebuffer);
         if (scroll.open) scroll_sound = scroll.draw(framebuffer, *scene, now_ms) || scroll_sound;
-        if (help.open) help.draw(framebuffer, *scene, key_table);
+        if (help.open) {
+            help.draw(framebuffer, *scene, key_table);
+            if (pad_playing) draw_pad_tabs(framebuffer);
+        }
         if (controls.open) controls.draw(framebuffer, *scene, wall_ms);
         // A joining pad's pick: down the left, clear of the action in the middle and of the portraits' column.
         const int spare = wide ? (fb_width(*wide) - ui_width()) / 2 : 0;
@@ -761,7 +760,7 @@ auto ClientSession::add_chat(const std::string& text, int colour, std::size_t go
 // x 0x83 on baselines H - 0x58 + 15 a line, the first 3 lines only; the
 // caret, string 0xd4c "_", after the last line drawn, on 500 ms and off
 // 100 (FUN_0047b450). Colours 6 / 7 (black, tan) are drawn white.
-auto ClientSession::draw_chat(std::vector<std::uint8_t>& framebuffer, bool left_open, bool right_open) const -> void {
+auto ClientSession::draw_chat(const Canvas& framebuffer, bool left_open, bool right_open) const -> void {
     if (chat_lines.empty() && !chat_typing) return;
     const auto& font = scene->font_chat.line_height() > 0 ? scene->font_chat : scene->font;
     const auto& pal = scene->act_pal.entries().empty() ? scene->pal : scene->act_pal;
@@ -770,12 +769,7 @@ auto ClientSession::draw_chat(std::vector<std::uint8_t>& framebuffer, bool left_
     static constexpr std::array<std::array<std::uint8_t, 3>, 10> kRgb{ { { 255, 255, 255 }, { 255, 77, 77 }, { 0, 255, 0 }, { 105, 105, 255 }, { 199, 179, 119 },
                                                                           { 105, 105, 105 }, { 255, 255, 255 }, { 255, 255, 255 }, { 255, 168, 0 }, { 255, 255, 100 } } };
     auto darken = [&](int left, int top, int width, int height) {   // FUN_0046efd0 colour 0, mode 1
-        for (int y = std::max(top, 0); y < std::min(top + height, ui_height()); ++y)
-            for (int column = std::max(left, 0); column < std::min(left + width, ui_width()); ++column)
-                for (int channel = 0; channel < 3; ++channel) {
-                    auto& value = framebuffer[(std::size_t(y) * std::size_t(ui_width()) + std::size_t(column)) * 4 + std::size_t(channel)];
-                    value = std::uint8_t(value / 2);
-                }
+        framebuffer.darken(left, top, left + width, top + height, 1, 2);
     };
     auto line = [&](const std::string& text, int colour, std::size_t gold) {
         darken(x - 5, baseline - 14, font.measure(text) + 10, 16);
@@ -819,6 +813,20 @@ auto ClientSession::pad_action_pick() -> PadPick {
         return pad_pick(pad, unit, true, {}, false);
     }
 
+auto ClientSession::pad_attack_pick() -> PadPick {
+        const UnitState& unit = focused().player;
+        int skill = pad.mark_skill;
+        if (skill < 0) {                                          // nothing cast yet: the trigger's
+            const auto sheet = skill_sheets.find(sheet_key(focused().character.name));
+            skill = sheet == skill_sheets.end() ? 0 : std::max(sheet->second.trigger(false), 0);
+        }
+        if (skill == 0 || !skill_known(focused().character.name, skill))
+            return pad_pick(pad, unit, false, pad_aim(0, pad_steering(pad), focused().character.name));
+        const auto target = resolve_skill(pad, skill, 0, 0, false, &unit, focused().character.name);
+        if (target.unit < 0) return {};
+        return { PadPick::kMonster, target.unit, target.x, target.y };
+    }
+
 auto ClientSession::pad_hover_npc(const PadPick& pick) const -> int {
         if (pick.kind == PadPick::kMonster) {
             for (std::size_t index = 0; index < view.monsters.size(); ++index)
@@ -828,26 +836,6 @@ auto ClientSession::pad_hover_npc(const PadPick& pick) const -> int {
                 if (view.ground[index].id == pick.id) return -1000 - int(index);
         } else if (pick.kind == PadPick::kThing) return pick.id;
         return -1;
-    }
-
-auto ClientSession::draw_hold_cue(std::vector<std::uint8_t>& framebuffer) const -> void {
-        if (!scene || pad_hold_text.empty()) return;
-        const auto& font = scene->font_chat.line_height() > 0 ? scene->font_chat : scene->font;
-        const auto& pal = scene->act_pal.entries().empty() ? scene->pal : scene->act_pal;
-        const int text_x = std::max(4, (ui_width() - font.measure(pad_hold_text)) / 2);
-        const int text_y = ui_height() - 0x88;
-        font.draw_tinted(framebuffer, std::uint32_t(ui_width()), std::uint32_t(ui_height()), pal, text_x, text_y, pad_hold_text, 199, 179, 119);
-        if (pad_hold_fraction <= 0.f) return;
-        const int width = 96, left = (ui_width() - width) / 2, top = text_y + font.line_height() + 2;
-        const int filled = int(float(width) * std::clamp(pad_hold_fraction, 0.f, 1.f));
-        for (int y = top; y < top + 4 && y < ui_height(); ++y)
-            for (int x = left; x < left + width && x < ui_width(); ++x) {
-                auto* pixel = &framebuffer[(std::size_t(y) * std::size_t(ui_width()) + std::size_t(x)) * 4];
-                const bool filled_here = x - left < filled;
-                pixel[0] = filled_here ? 199 : 40;
-                pixel[1] = filled_here ? 179 : 32;
-                pixel[2] = filled_here ? 119 : 24;
-            }
     }
 
 // An event message's line (FUN_0049eb10, by +1; the strings by id), or
@@ -952,13 +940,10 @@ auto ClientSession::event_text(const NetGame::Event& event) const -> std::string
 namespace {
 
 // A portrait's bar: `percent` of `width` filled `rgb`, the rest black.
-void fill_bar(std::vector<std::uint8_t>& framebuffer, int x, int top, int width, int height, int percent, const std::array<std::uint8_t, 3>& rgb) {
-    const int frame_w = fb_width(framebuffer), filled = x + std::clamp(percent, 0, 100) * width / 100;
-    for (int y = std::max(top, 0); y < std::min(top + height, ui_height()); ++y)
-        for (int column = std::max(x, 0); column < std::min(x + width, frame_w); ++column) {
-            auto* pixel = &framebuffer[(std::size_t(y) * std::size_t(frame_w) + std::size_t(column)) * 4];
-            for (std::size_t channel = 0; channel < 3; ++channel) pixel[channel] = column < filled ? rgb[channel] : 0;
-        }
+void fill_bar(const Canvas& framebuffer, int x, int top, int width, int height, int percent, const std::array<std::uint8_t, 3>& rgb) {
+    const int filled = x + std::clamp(percent, 0, 100) * width / 100;
+    framebuffer.box(x, top, filled, top + height, { rgb[0], rgb[1], rgb[2], 0xFF });
+    framebuffer.box(filled, top, x + width, top + height, {});
 }
 
 // FUN_00493a00's: green, from under 50 % yellow, under 25 % red.
@@ -991,7 +976,7 @@ std::array<std::uint8_t, 3> life_colour(int life) {
 // its flag, nonzero: FUN_00479080, +0x1c), 100 from 0x7a and then 0x7f's
 // with +1 0 (FUN_00479010, NetGame::Pet::life); 0 draws no bar, over 99 a
 // full one.
-auto ClientSession::draw_portraits(std::vector<std::uint8_t>& framebuffer, bool left_open) -> void {
+auto ClientSession::draw_portraits(const Canvas& framebuffer, bool left_open) -> void {
     portraits_shown = false;
     merc_portrait_x = -1;                                             // none to hover or drop on until drawn
     if (portraits_hidden || coop_hud_hidden()) { merc_hovered = false; merc_hover_at = 0; return; }   // local co-op's: draw_coop_portraits
@@ -1011,18 +996,7 @@ auto ClientSession::draw_portraits(std::vector<std::uint8_t>& framebuffer, bool 
         if (left_open) return;
         if (icon && icon->total_frames() > 0) {
             const auto& frame = icon->frame(0, 0);
-            const int top = 0x3c - int(frame.height) + 1, frame_w = fb_width(framebuffer);
-            for (std::uint32_t row = 0; row < frame.height; ++row)
-                for (std::uint32_t column = 0; column < frame.width; ++column) {
-                    const int pixel_x = x + int(column), pixel_y = top + int(row);
-                    const auto index = frame.pixels[row * frame.width + column];
-                    if (index == 0 || pixel_x < 0 || pixel_x >= frame_w || pixel_y < 0 || pixel_y >= ui_height()) continue;
-                    const auto colour = pal[index];
-                    auto* pixel = &framebuffer[(std::size_t(pixel_y) * std::size_t(frame_w) + std::size_t(pixel_x)) * 4];
-                    pixel[0] = lit ? colour.r : std::uint8_t((pixel[0] + colour.r) / 2);
-                    pixel[1] = lit ? colour.g : std::uint8_t((pixel[1] + colour.g) / 2);
-                    pixel[2] = lit ? colour.b : std::uint8_t((pixel[2] + colour.b) / 2);
-                }
+            framebuffer.picture(frame, pal, x, 0x3c - int(frame.height) + 1, lit ? kOver : kHalf);
         }
         if (life >= 0) fill_bar(framebuffer, x, 0xe, 0x2e, 5, std::clamp(life, 0, 100), life_colour(std::clamp(life, 0, 100)));
         if (count > 0) {
@@ -1103,7 +1077,7 @@ auto ClientSession::draw_portraits(std::vector<std::uint8_t>& framebuffer, bool 
 // there is some, clear of the 800x600 UI), each a life and a mana bar, the
 // class icon and the name in the seat's colour. Room to their right for
 // more. Under a left panel (no spare width) they don't show.
-auto ClientSession::draw_coop_portraits(std::vector<std::uint8_t>& framebuffer, bool left_open) -> void {
+auto ClientSession::draw_coop_portraits(const Canvas& framebuffer, bool left_open) -> void {
     if (!coop_hud_hidden() || portraits_hidden) return;
     const int frame_w = fb_width(framebuffer), spare = (frame_w - ui_width()) / 2;
     if (left_open && spare < kCoopPortraitX + kCoopPortraitWidth) return;

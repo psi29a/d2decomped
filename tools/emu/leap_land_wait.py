@@ -157,6 +157,8 @@ def main():
     parser.add_argument("--mutation-check", action="store_true")
     options = parser.parse_args()
     if options.mutation_check:
+        mutation = None
+        check(options.count, options.seed)   # the unmutated model must pass first: a setup or baseline failure stops the command
         for name in MUTATIONS:
             mutation = name
             try:

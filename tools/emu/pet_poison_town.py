@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 """A monster's unit event 3 under its states in stock game.exe 1.14d: FUN_005a6920 whole, frame by frame.
 
-Run: export D2_MPQ_DIR=/home/gui/Projects/d2decomped/dev/data
+Run: export D2_MPQ_DIR=/path/to/the/local/game/data
      .venv/bin/python pet_poison_town.py [--mutation-check]
      .venv/bin/python pet_poison_town.py inc --out ../../tests/pet_poison_town_cases.inc
 
