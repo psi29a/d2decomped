@@ -40,11 +40,13 @@ HANDLER = {136: 0x5BFFC0, 135: 0x5BFE60, 134: 0x5BFC60, 112: 0x5BFA10, 198: 0x5C
 
 
 def signed(value):
+    """A 32-bit word as a signed int."""
     value &= 0xFFFFFFFF
     return value - (1 << 32) if value >> 31 else value
 
 
 def rig(machine):
+    """Memory, hooks and the unit pair the handlers read; returns them and the shared state."""
     striker, other, record = machine.alloc(0x100), machine.alloc(0x100), machine.alloc(0x80)
     row, tables, node_base = machine.alloc(0x40), machine.alloc(0x1000), machine.alloc(0x400)
     machine.w32(0x744304, tables)
@@ -56,29 +58,36 @@ def rig(machine):
     state = {}
 
     def value(current):
+        """FUN_00625500 hook: the key's value."""
         return state["values"].get(current.arg(2) & 0xFFFFFFFF, 0) & 0xFFFFFFFF
 
     def stat(current):
+        """FUN_00625480 hook: the unit's stat."""
         return state["stats"].get((current.arg(0), current.arg(1)), 0) & 0xFFFFFFFF
 
     def write(current):
+        """FUN_00627260 hook: notes a crush's life write."""
         if current.arg(0) == other and current.arg(1) == 6:
             state["crush"] = 1
         return 0
 
     def put_state(current):
+        """FUN_0056e970 hook: notes Open Wounds' state."""
         state["wounds"] = 1
         return 1
 
     def hit(current):
+        """FUN_0057c6c0 hook: keeps the freeze length."""
         state["freeze"] = signed(machine.r32(current.arg(2) + 0x34))
         return 0
 
     def run_away(current):
+        """FUN_005ddd00 hook: notes Howl."""
         state["howl"] = 1
         return 0
 
     def cast(current):
+        """Cast helper hook: sets the hook's place bit."""
         state["mask"] |= 1 << ((current.arg(0) & 0x3F) - 1)   # the cast's level is its hook's place
         return 1
 
@@ -159,6 +168,7 @@ def evaluate(machine, mutation=None):
 
 
 def line(case, result):
+    """One case and its outcome as input and output columns."""
     low, event, special, striker_level, other_level, hooks = case
     triples = [(*hook,) for hook in hooks] + [(0, 0, 0)] * (6 - len(hooks))
     flat = [value for triple in triples for value in triple]
@@ -166,6 +176,7 @@ def line(case, result):
 
 
 def main():
+    """Run the oracle's modes."""
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("mode", choices=("game", "inc"), nargs="?")
     parser.add_argument("--exe", type=Path)
