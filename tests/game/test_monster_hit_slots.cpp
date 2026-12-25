@@ -10,15 +10,16 @@
 //   spokes go from its subtile (else the missile's): even ways in steps of sHitPar2, odd in steps of sHitPar1.
 // - hit 50 (FUN_005ac800, plague vines trail): the unit it meets takes the blow (2, on) until its last sHitPar1
 //   frames, then it is passed by (0).
+#include <ai.hpp>
 #include <ai/units.hpp>
 #include <ds1.hpp>
 #include <gamedata.hpp>
 #include <missile_flight.hpp>
 #include <rules.hpp>
 
+#include <algorithm>
 #include <array>
 #include <cassert>
-#include <algorithm>
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
@@ -71,6 +72,8 @@ Foe foe_off(int off) {
 
 }  // namespace
 
+// Each hit function's cases against game.exe's own run of it (tools/emu/monster_hit_slots.py's cases): FUN_005acc50,
+// FUN_005aa730, FUN_005a9d80 and FUN_005ac800.
 int main() try {
     Level open;
     open.ds1 = d2d::ds1::Map(8, 8, 1, 1);

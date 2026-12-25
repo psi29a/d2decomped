@@ -44,6 +44,7 @@ SKILL = 0x40
 
 
 def signed(value, bits=32):
+    """The two's-complement reading of an unsigned `bits`-wide value."""
     return value - (1 << bits) if value >> (bits - 1) else value
 
 
@@ -51,6 +52,7 @@ class Run:
     """One booted game.exe with the hooks every section shares."""
 
     def __init__(self):
+        """Boot game.exe's tables and hook the callees every section shares (the unit and stat layer)."""
         e = self.e = skill_tips.boot()
         tables = e.r32(0x744304)
         self.records, self.count = e.r32(tables + 0xB64), e.r32(tables + 0xB6C)
@@ -64,25 +66,30 @@ class Run:
         state = self.state
 
         def owner(h):
+            """FUN_00552fd0: the missile's owner, or none."""
             return self.owner if state["owned"] else 0
 
         def calc(h):
+            """FUN_00646ca0: the skill calc, asserted to be the owner's."""
             state["calc_args"].append((h.arg(0), h.arg(1)))
             assert h.arg(0) == self.owner
             return state["calc"] & 0xFFFFFFFF
 
         def roll(h):            # FUN_005a89a0: ECX the game, EDX the owner; the missile, the target, the record
+            """FUN_005a89a0: zero the record and note the target it was given."""
             h.mu.mem_write(h.arg(2), bytes(0x70))
             assert h.arg(0) == self.missile and h.mu.reg_read(UC_X86_REG_EDX) == self.owner
             state["roll"].append(h.arg(1))
             return 0
 
         def walk(h):            # x, y, radius, record, 0
+            """FUN_0056bad0: record x, y, radius and the record's first dword and word."""
             record = h.arg(3)
             state["walk"].append((h.arg(0), h.arg(1), h.arg(2), h.r32(record), h.r16(record + 4), h.arg(4)))
             return 1
 
         def sub(h):             # EDX the owner; skill, level, class, x, y
+            """FUN_0056ede0: record the sub-missile asked for."""
             state["sub"].append((h.mu.reg_read(UC_X86_REG_EDX), h.arg(0), h.arg(1), h.arg(2), h.arg(3), h.arg(4)))
             return 1
 
@@ -97,17 +104,21 @@ class Run:
         e.hook(0x56EDE0, sub, 5)
 
         def at_x(h):             # FUN_0045adf0 / FUN_0045ae20: the unit in ECX
+            """FUN_0045adf0: the unit's subtile x."""
             return START["target" if h.mu.reg_read(UC_X86_REG_ECX) == self.target else "missile"][0]
 
         def at_y(h):
+            """FUN_0045ae20: the unit's subtile y."""
             return START["target" if h.mu.reg_read(UC_X86_REG_ECX) == self.target else "missile"][1]
 
         def maker(h):            # FUN_0059fa30: EDX the block
+            """FUN_0059fa30: record the creation block."""
             block = h.mu.reg_read(UC_X86_REG_EDX)
             state["spokes"].append([h.r32(block + 4 * k) for k in range(0x17)])
             return 1
 
         def pick(h):             # FUN_0056bd10: x, y, radius, filter, the struck unit's id, 0
+            """FUN_0056bd10: record the ring pick asked for."""
             state["pick"].append((h.arg(0), h.arg(1), h.arg(2), h.arg(3), h.arg(4), h.arg(5)))
             return state["found"]
 
@@ -122,12 +133,15 @@ class Run:
         e.hook(0x64A300, lambda h: state["total"] & 0xFFFFFFFF, 1)
 
     def unit_id(self):
+        """The struck unit's id (+0xc)."""
         return self.e.r32(self.target + 0xC)
 
     def row(self, index):
+        """Missiles.txt record `index`'s address."""
         return self.records + index * 0x1A4
 
     def reset(self):
+        """Forget what the hooks recorded."""
         for key in ("calc_args", "walk", "roll", "sub"):
             self.state[key].clear()
 
@@ -154,6 +168,7 @@ def model_56(row, par1, sub, skill_ok, calc, owned, hit_flags, result_flags, def
 
 
 def run_56(run, mutate):
+    """Run FUN_005acc50 over rows 577 and 670 and check the model; with `mutate`, every mutation must be caught."""
     e, state = run.e, run.state
     cases = []
     for row in ARMAGEDDON_ROWS:
@@ -216,6 +231,7 @@ def model_12(par1, calc, data, owned, target, found, defect="none"):
 
 
 def run_12(run, mutate):
+    """Run FUN_005aa730 over rows 93, 232 and 267 and check the model (and its mutations)."""
     e, state = run.e, run.state
     cases = []
     for row in (93, 232, 267):
@@ -275,6 +291,7 @@ def model_2(ways, par1, par2, par3, sub1, sub2, target, owned, defect="none"):
 
 
 def run_2(run, mutate):
+    """Run FUN_005a9d80 over rows 419 and 436 and check the model (and its mutations)."""
     e, state = run.e, run.state
     ways = [(signed(e.r32(0x6E2510 + 4 * k)), signed(e.r32(0x6E24D0 + 4 * k))) for k in range(16)]
     cases = []
@@ -328,6 +345,7 @@ def model_50(par1, age, total, unit, defect="none"):
 
 
 def run_50(run, mutate):
+    """Run FUN_005ac800 over row 475 and check the model (and its mutations)."""
     e, state = run.e, run.state
     cases = []
     row = 475
@@ -356,12 +374,13 @@ def run_50(run, mutate):
 
 
 def main():
+    """Print every section's cases as the test's .inc; `--mutation-check` also breaks each model."""
     mutate = "--mutation-check" in sys.argv
     run = Run()
     print("// Stock game.exe 1.14d; generated by tools/emu/monster_hit_slots.py.")
     print("// Hit 56, FUN_005acc50: { row, sHitPar1, HitSubMissile1, skill valid, calc1, owner, walked, radius, sub class (-1: none) }")
     print("inline constexpr ControlCase kControlCases[] = {")
-    for row, par1, sub, skill_ok, calc, owned, hit_flags, result_flags, got in run_56(run, mutate):
+    for row, par1, sub, skill_ok, calc, owned, _hit_flags, _result_flags, got in run_56(run, mutate):
         print(f"    {{ {row}, {par1}, {sub}, {skill_ok}, {calc}, {owned}, {got[0]}, {got[1]}, {got[4]} }},")
     print("};")
     print("// Hit 12, FUN_005aa730: { row, sHitPar1, calc, data +0x28, owner, unit struck, another found, return, ring picks, radius, made }")
