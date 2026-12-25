@@ -698,14 +698,17 @@ The client picks a monster's colour index as it makes the unit:
 5. 30 and up: 2.
 
 Drawn (`FUN_00477530`, the palette the unit draw passes): 0 and 1 none
-(but for monster types 0x16b / 0x16c); 2..7 the table of the graphic's
+but for monster types 0x16b / 0x16c, the Necromancer's skeletons, whose
+Utrans is 0xff: 1 for a pet whose owner isn't hostile, else 0
+(`FUN_004791b0`'s answer turned round at 0x46665c); 2..7 the table of the graphic's
 `Data\Global\Monsters\<code>\COF\palshift.dat` (8 x 256: tables 0..2
 plain, 3..6 Carver, Devilkin, ... colours); 8..29 `RandTransforms.dat`
 table - 8 (30 x 256: reds, oranges, greens, teals, blues, purples). A
 second set (+0x800) is used when a setting (+0x11c) is 2; untraced.
 
 d2d: `World::monster_colour` (game.exe's roll: the same colour for the
-same unit id and name seed), `Scene::monster_map`. A state's
+same unit id and name seed), `Scene::monster_map`, pets, hirelings and a
+game.exe host's monsters too. A state's
 colour shift (states.md) replaces it while it lasts.
 
 ### Ghostly blend (client flag 0x40)

@@ -200,7 +200,9 @@ auto World::view() const -> View {
                                       pet.monster.one_shots, 0,
                                       pet_states(pet, *actor),
                                       pet.monster.id, std::uint32_t(actor->id), pet.monster.type });
+                view.pets.back().npc.colour = monster_colour(pet.monster, true);
             }
+        const auto hostile_to = [&](const Player& other) { return actor->relations.get(actor->id, other.id, d2d::rules::kRelationHostile) != 0; };
         for (const auto& player : players) {                  // the party's mercs and summons, as ours
             if (player.get() == actor || !here(*player)) continue;   // split levels: this level's party
             if (player->merc && player->merc_npc) {                // its life isn't shown (our own pets' portraits only)
@@ -209,6 +211,7 @@ auto World::view() const -> View {
                                             int(fight.merc_gear(*player).sum[std::size_t(d2d::d2s::kFasterGetHitRate)]),
                                             live ? states_over(player->merc->unit.x, player->merc->unit.y, player->merc_aura, *player, &*player->merc, false, 1) : std::vector<std::string_view>{},
                                             player->merc->id, std::uint32_t(player->id), player->merc->type });
+                view.party_pets.back().npc.colour = player->merc_npc->type_colour();
             }
             for (const auto& pet : player->pets)
                 if (pet.where == level) {
@@ -217,6 +220,7 @@ auto World::view() const -> View {
                                                 std::clamp(pet.monster.hit_points * 100 / std::max(pet.monster.stats.hit_points, 1), 0, 100), pet.monster.one_shots, 0,
                                                 pet_states(pet, *player),
                                                 pet.monster.id, std::uint32_t(player->id), pet.monster.type });
+                    view.party_pets.back().npc.colour = monster_colour(pet.monster, !hostile_to(*player));
                 }
         }
         // Run on draws RN only while they walk and have stamina (FUN_0057f090), as our own player.
@@ -231,7 +235,7 @@ auto World::view() const -> View {
                 view.others.push_back({ player->player, cls, player->character.name, std::uint32_t(player->id),
                                         player->character.appearance ? *player->character.appearance : game_data->starting_gear[std::size_t(cls)],
                                         player->ghost ? -1 : player->pmode, running(*player), std::move(states), player->ghost,
-                                        actor->relations.get(actor->id, player->id, d2d::rules::kRelationHostile) != 0, false, walk_percent(*player, now),
+                                        hostile_to(*player), false, walk_percent(*player, now),
                                         player->one_shots });
                 view.others.back().unit.rush = rush_of(*game_data, *player, now);
                 if (player->pmode < 0) view.others.back().unit.cast_light = 0;

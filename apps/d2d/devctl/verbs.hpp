@@ -413,6 +413,7 @@ void register_game_verbs(d2d::devctl::Channel& channel, Window& win, Screen& scr
              + " unid=" + std::to_string(d2d::rules::unidentified(character.items))
              + " merc=" + (session.merc ? std::format("{:.1f},{:.1f}", session.merc->unit.x, session.merc->unit.y) + ":" + session.hero.merc_npc->code : std::string("-"))
              + " menu=" + std::to_string(session.npc_menu.npc >= 0 ? int(session.npc_menu.lines.size()) : 0)
+             + " talking=" + std::to_string(session.hero.talking[0])
              + " automap=" + std::to_string(session.automap.open ? int(session.automap.cells.size()) : 0)
              + " speech=" + std::to_string(session.speech.npc >= 0 ? int(session.speech.lines.size()) : 0)
              + " voice=" + std::to_string(audio.voice_sound())
