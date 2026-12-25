@@ -625,10 +625,9 @@ int run_windowed(std::vector<std::uint8_t>& framebuffer,
     Window win;
     win.scale_mode = g_scale_mode;
     win.renderer_name = g_renderer;
-    if (!win.open(int(kScreenWidth), int(kScreenHeight), g_scale, g_fullscreen, g_widescreen, g_widescreen ? 1066 : 0)) { SDL_Quit(); return 1; }
+    win.vsync = g_fps_cap <= 0;   // a set cap is the sleep's alone: a present held to the next refresh after it would miss the rate
+    if (!win.open(int(kScreenWidth), int(kScreenHeight), g_scale, g_fullscreen, g_widescreen, g_widescreen ? 1066 : 0)) { win.close(); SDL_Quit(); return 1; }
     apply_safe_inset(win);
-    // A set cap is the sleep's alone: a present held to the next refresh after it would miss the rate.
-    if (g_fps_cap > 0) SDL_SetRenderVSync(win.renderer, 0);
     SentryFrameAttachment crash_frame;
 #ifdef D2D_WITH_SENTRY
     if (sentry_is_enabled()) {
@@ -655,7 +654,7 @@ int run_windowed(std::vector<std::uint8_t>& framebuffer,
 #endif
     d2d::log::info("  Window: {}x{} (scale {}), renderer {}, painted by {}", kScreenWidth * g_scale, kScreenHeight * g_scale, g_scale,
                    SDL_GetRendererName(win.renderer), win.gpu ? win.renderer_name : kSoftware);
-    bool gpu_failed = false;
+    bool give_up_gpu = false;             // devctl's `renderer software`: as if the GPU had failed
     DrawList frame_list;                  // the in-game frame, when the GPU paints it
     SDL_Texture* gpu_frame = nullptr;     // the last of those; null when the last frame is in `framebuffer`
     channel.on("screenshot", [&](const std::vector<std::string>& args) {
@@ -668,9 +667,10 @@ int run_windowed(std::vector<std::uint8_t>& framebuffer,
     // The next in-game frame painted by both, compared pixel by pixel; the counts so far.
     bool compare_next = false;
     std::size_t frames_compared = 0, pixels_wrong = 0;
-    channel.on("renderer", [&](const std::vector<std::string>&) {
+    channel.on("renderer", [&](const std::vector<std::string>& args) {
+        if (args.size() > 1 && args[1] == kSoftware) give_up_gpu = true;
         compare_next = true;
-        return std::format("ok {} compared={} wrong={}\n", win.gpu && !gpu_failed ? std::string_view(win.renderer_name) : kSoftware, frames_compared, pixels_wrong);
+        return std::format("ok {} compared={} wrong={}\n", win.gpu ? std::string_view(win.renderer_name) : kSoftware, frames_compared, pixels_wrong);
     });
     // The title shows while finish_scene loads the rest (only the menus'
     // part of the scene is read here); then the menus take input. Only a quit
@@ -1605,7 +1605,7 @@ int run_windowed(std::vector<std::uint8_t>& framebuffer,
         current_phase.store(std::uint32_t(MainPhase::Render),
                             std::memory_order_relaxed);
         const auto now_ms = frame_clock->now_ms();
-        const bool list_frame = win.gpu && !gpu_failed && screen == Screen::InGame && d2d::palette::installed_blender();
+        const bool list_frame = win.gpu && screen == Screen::InGame && d2d::palette::installed_blender();
         frame_list.clear();
         const Canvas canvas = list_frame ? Canvas(frame_list, g_view_width) : Canvas(framebuffer);
         // Level music and ambience belong to the game screen.
@@ -2419,10 +2419,10 @@ int run_windowed(std::vector<std::uint8_t>& framebuffer,
                                 std::memory_order_relaxed);
             if (!list_frame) gpu_frame = nullptr;
             else if (!frame_list.draws.empty()) {                          // empty: the last one stays up
-                gpu_frame = win.gpu->paint(frame_list, g_view_width, g_fb_height, *d2d::palette::installed_blender(), win.scale_mode);
+                gpu_frame = give_up_gpu ? nullptr : win.gpu->paint(frame_list, g_view_width, g_fb_height, *d2d::palette::installed_blender(), win.scale_mode);
                 if (!gpu_frame) {                                          // it can't: the CPU from here on
-                    gpu_failed = true;
                     paint(framebuffer, frame_list);
+                    if (!win.use_software()) quit = true;                  // nothing left to show a frame with (logged): the game's saved on the way out
                 } else if (std::exchange(compare_next, false)) {
                     paint(framebuffer, frame_list);
                     const auto on_gpu = win.gpu->read_back();
@@ -2431,7 +2431,7 @@ int run_windowed(std::vector<std::uint8_t>& framebuffer,
                     ++frames_compared;
                 }
             }
-            if (!gpu_frame) SDL_UpdateTexture(win.texture, nullptr, shown_frame(framebuffer).data(), fb_width(framebuffer) * 4);
+            if (!gpu_frame && win.texture) SDL_UpdateTexture(win.texture, nullptr, shown_frame(framebuffer).data(), fb_width(framebuffer) * 4);
             SDL_RenderClear(win.renderer);
             SDL_RenderTexture(win.renderer, gpu_frame ? gpu_frame : win.texture, nullptr, nullptr);
             current_phase.store(std::uint32_t(MainPhase::Present),
@@ -2503,6 +2503,7 @@ int run_windowed(std::vector<std::uint8_t>& framebuffer,
     watchdog.join();
     g_current_phase_ptr = nullptr;
     gamepads.close();   // before SDL goes away, not at scope exit
+    win.close();
     SDL_Quit();
     return 0;
 }

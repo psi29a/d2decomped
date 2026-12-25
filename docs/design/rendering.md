@@ -178,8 +178,8 @@ slower than it. So:
   with only llvmpipe installed, `SDL_GPUSupportsShaderFormats` says yes and
   this says no (tried on SDL 3.4.14). It needs SDL 3.4, so Vulkan is greyed
   out on an older one. Direct3D 12's WARP is still to check. When the picked
-  one fails to start, d2d draws in software and logs why. Both give the same
-  picture.
+  one fails to start, or fails during a game, d2d drops it, draws in software
+  through SDL's ordinary renderer and logs why. Both give the same picture.
 - **Perspective is the exception:** it's for the GPU renderers only. In
   software its row stays greyed and the view flat, as with game.exe's
   DirectDraw driver, and a GPU that fails to start falls back to that flat

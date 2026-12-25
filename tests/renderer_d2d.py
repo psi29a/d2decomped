@@ -91,8 +91,14 @@ def play(renderer, width):
         assert wrong == "wrong=0", f"{stop!r}, {width} wide: {wrong} pixels"
         assert int(compared.split("=")[1]) > before, f"{stop!r}: no frame compared"
         before = int(compared.split("=")[1])
+    cmd("renderer software")                                     # as if the GPU had failed: the game goes on without it
+    frames(4)
+    assert cmd("renderer").split()[1] == "software"
+    after = os.path.join(shots or home, f"{width}_software.png")
+    cmd(f"screenshot {after}")
+    assert os.path.getsize(after) > 50_000, "nothing drawn after the GPU was given up"
     cmd("quit")
-    proc.wait(20)
+    assert proc.wait(20) == 0, f"d2d ended with {proc.returncode}"
     return before
 
 
