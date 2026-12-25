@@ -47,7 +47,8 @@ std::filesystem::path sheet_path(const std::filesystem::path& directory, const s
 auto ClientSession::played_sheet(const std::string& name) const -> skillpad::Sheet {
     const auto found = skill_sheets.find(sheet_key(name));
     skillpad::Sheet sheet = found == skill_sheets.end() ? skillpad::Sheet{} : found->second;
-    if (const int slot = pad::interact_slot(pad_config.bindings); slot >= 0) sheet.set_slot(false, slot, skillpad::kInteract);
+    for (int slot = 0; slot < skillpad::kSlots; ++slot)
+        if (pad::shares_interact(pad_config.bindings, slot)) sheet.set_slot(false, slot, skillpad::kInteract);
     return sheet;
 }
 
@@ -367,7 +368,7 @@ auto ClientSession::drive_wheel(const pad::Actions& actions) -> void {
     bool changed = false;
     if (actions.skill_slot >= 0 && actions.skill_slot < skillpad::kSlots) {
         assignment_feedback = pad::glyph(pad_config.bindings, pad::kSkillSlots[std::size_t(actions.skill_slot)]);
-        if (!actions.modifier_held && actions.skill_slot == pad::interact_slot(pad_config.bindings)) {
+        if (!actions.modifier_held && pad::shares_interact(pad_config.bindings, actions.skill_slot)) {
             assignment_feedback += " is Interact in this layout. " + pad::hold_glyph(pad::Button::LeftTrigger) + " has its other skill";
             return;
         }

@@ -146,12 +146,19 @@ struct Bindings {
 
 [[nodiscard]] inline bool is_dpad(Button button) { return button >= Button::DpadUp && button <= Button::DpadRight; }
 
-// The slot Interact shares its button with, or -1: there the first set's press is Interact, and the second set's its skill.
-[[nodiscard]] inline int interact_slot(const Bindings& bindings) {
-    for (const Button button : bindings[Action::Interact])
-        for (std::size_t slot = 0; button != Bindings::kNone && slot < kSkillSlots.size(); ++slot)
-            if (std::ranges::contains(bindings[kSkillSlots[slot]], button)) return int(slot);
-    return -1;
+// Whether `slot` has one of Interact's buttons: there the first set's press is Interact, and the second set's its skill.
+[[nodiscard]] inline bool shares_interact(const Bindings& bindings, int slot) {
+    if (slot < 0 || slot >= int(kSkillSlots.size())) return false;
+    return std::ranges::any_of(bindings[kSkillSlots[std::size_t(slot)]], [&](Button button) {
+        return button != Bindings::kNone && std::ranges::contains(bindings[Action::Interact], button);
+    });
+}
+// Whether another action has `button` where a panel or shop has a use of its own for it (its compare, side and stick
+// buttons): that action keeps it. The run toggle isn't one: it's on the left stick's click everywhere.
+[[nodiscard]] inline bool claimed(const Bindings& bindings, Button button, unsigned here) {
+    for (std::size_t action = 0; action < std::size_t(Action::Count); ++action)
+        if (Action(action) != Action::ToggleRun && (kWhere[action] & here) != 0 && std::ranges::contains(bindings.buttons[action], button)) return true;
+    return false;
 }
 // Two actions that can't have the same button: both work somewhere, and they aren't Interact and a slot, or the map
 // (that button let go) and the skill wheel (held).
@@ -326,13 +333,16 @@ template <class Lookup>
         if (bad) problems.push_back(key + " = " + *value + ": not up to two of " + button_list({ Button::South, Button::East }) + ", ...");
         else config.bindings.buttons[action] = pair;
     }
+    const auto clashing_with = [&](Action action) {
+        return std::ranges::any_of(clashes(config.bindings), [&](const auto& pair) { return pair.first == action || pair.second == action; });
+    };
     // Interact used the panels' items too before UseItem was its own: it goes along unless a panel has that button.
     if (own_layout && !lookup("pad_use_item") && lookup("pad_interact")) {
         config.bindings[Action::UseItem] = config.bindings[Action::Interact];
-        if (!clashes(config.bindings).empty()) config.bindings[Action::UseItem] = defaults[Action::UseItem];
+        if (clashing_with(Action::UseItem)) config.bindings[Action::UseItem] = defaults[Action::UseItem];
     }
     // A file from before the map had a field button: its own use of that button stays.
-    if (!lookup("pad_field_automap") && !clashes(config.bindings).empty()) config.bindings[Action::FieldAutomap] = { Bindings::kNone, Bindings::kNone };
+    if (!lookup("pad_field_automap") && clashing_with(Action::FieldAutomap)) config.bindings[Action::FieldAutomap] = { Bindings::kNone, Bindings::kNone };
     if (const auto clashing = clashes(config.bindings); !clashing.empty()) {
         problems.push_back(std::string("pad bindings clash (") + std::string(kActionNames[std::size_t(clashing.front().first)]) + "): the default layout instead");
         config.bindings = defaults;
@@ -612,11 +622,16 @@ public:
 
         const bool open_field = context == Context::Game && skill_ui == SkillUi::None;
         // The map's button is the wheel's too: let go early it's the map, held the wheel.
-        const bool shares_map = open_field && std::ranges::any_of(bindings[Action::FieldAutomap], [&](Button button) {
-            return button != Bindings::kNone && std::ranges::contains(bindings[Action::SkillPicker], button);
-        });
-        const Press map_press = map_hold_.step(shares_map, hit(Action::FieldAutomap), down(Action::FieldAutomap), seconds);
-        out.skill_picker = (shares_map ? map_press == Press::Held : hit(Action::SkillPicker))
+        const auto shared = [&](Button button) {
+            return open_field && button != Bindings::kNone && std::ranges::contains(bindings[Action::FieldAutomap], button) && std::ranges::contains(bindings[Action::SkillPicker], button);
+        };
+        const auto hit_alone = [&](Action action) {        // on a button that is only its own
+            return works_here(action) && std::ranges::any_of(bindings[action], [&](Button button) { return button != Bindings::kNone && !shared(button) && pressed(button); });
+        };
+        const auto& map_buttons = bindings[Action::FieldAutomap];
+        const Press map_press = map_hold_.step(std::ranges::any_of(map_buttons, shared), std::ranges::any_of(map_buttons, [&](Button button) { return shared(button) && pressed(button); }),
+                                               std::ranges::any_of(map_buttons, [&](Button button) { return shared(button) && held[std::size_t(button)]; }), seconds);
+        out.skill_picker = map_press == Press::Held || hit_alone(Action::SkillPicker)
             || (context == Context::Panel && skill_ui == SkillUi::None && std::ranges::any_of(bindings[Action::SkillPicker], [&](Button button) {
                     return button != Bindings::kNone && pressed(button) && panel_free(bindings, button);
                 }));
@@ -626,6 +641,11 @@ public:
             for (std::size_t index = 0; index < buttons.size(); ++index)
                 if (pressed(buttons[index])) out.choice = int(index);
         }
+
+        // Config::second_set 1: LT's press changes the set, before anything reads it.
+        const bool watching = open_field || wheel;
+        if (config_.second_set == 1 && watching && left_trigger_ && !trigger_was_) set_on_ = !set_on_;
+        trigger_was_ = left_trigger_;
 
         if (game) {
             // The walking stick walks; in the field, where no cursor shows, the aiming one turns the facing.
@@ -652,8 +672,7 @@ public:
             key(Action::Character, Key::Character);
             key(Action::SkillTree, Key::SkillTree);
             key(Action::Automap, Key::Automap);
-            if (!shares_map) key(Action::FieldAutomap, Key::Automap);
-            else if (map_press == Press::Tapped) out.keys.push_back(Key::Automap);
+            if (map_press == Press::Tapped || hit_alone(Action::FieldAutomap)) out.keys.push_back(Key::Automap);
             key(Action::FieldSwap, Key::SwapWeapons);
             // With the second set in hand the belt is the mercenary's (game.exe's Shift + 1..4).
             const bool to_merc = context == Context::Game && (config_.second_set == 1 ? set_on_ : left_trigger_);
@@ -663,15 +682,16 @@ public:
                 if (to_merc) out.merc_belt = column;
                 else out.keys.push_back(kBeltKeys[std::size_t(column)]);
             }
-            out.assign_skill = context == Context::Panel && pressed(Button::North);
+            const auto spare = [&](Button button) { return !claimed(bindings, button, here); };
+            out.assign_skill = context == Context::Panel && pressed(Button::North) && spare(Button::North);
             out.trade_press = hit(Action::Trade);
             out.drop_press = hit(Action::DropItem);
             out.side_down = down(Action::Trade) || down(Action::DropItem);
             const bool items = context == Context::Panel || context == Context::Shop;
-            out.stick_press = items && pressed(Button::LeftStick);
-            out.stick_down = items && held[std::size_t(Button::LeftStick)];
-            out.side_jump = items && pressed(Button::LeftTrigger);
-            out.compare_press = items && pressed(Button::North);
+            out.stick_press = items && pressed(Button::LeftStick) && spare(Button::LeftStick);
+            out.stick_down = items && held[std::size_t(Button::LeftStick)] && spare(Button::LeftStick);
+            out.side_jump = items && pressed(Button::LeftTrigger) && spare(Button::LeftTrigger);
+            out.compare_press = items && pressed(Button::North) && spare(Button::North);
             out.tab_step = int(hit(Action::TabNext)) - int(hit(Action::TabPrev));
             if (context == Context::Game || wheel) {
                 for (int index = 0; index < 6; ++index) {
@@ -681,10 +701,12 @@ public:
                 out.main_skill_down = down(Action::MainSkill);
                 out.main_skill = hit(Action::MainSkill);
                 // On a slot's button the slot's own press is it (ClientSession::played_sheet).
-                if (!wheel && interact_slot(bindings) < 0) {
-                    out.interact_press = hit(Action::Interact);
-                    out.interact_down = down(Action::Interact);
-                }
+                if (!wheel)
+                    for (const Button button : bindings[Action::Interact]) {
+                        if (button == Bindings::kNone || std::ranges::any_of(kSkillSlots, [&](Action slot) { return std::ranges::contains(bindings[slot], button); })) continue;
+                        out.interact_press = out.interact_press || pressed(button);
+                        out.interact_down = out.interact_down || held[std::size_t(button)];
+                    }
                 if (!wheel) out.show_items = down(Action::ShowItems);
                 if (open_field && left_trigger_ && pressed(Button::RightStick) && swap_chord(bindings)) {
                     out.swap_press = true;
@@ -726,13 +748,11 @@ public:
             out.tab_step = 0;
             if (pressed(Button::Start)) out.cancel = true;
         }
-        const bool watching = open_field || wheel;
         out.modifier_held = watching && left_trigger_;
-        if (config_.second_set == 1) {                 // a press changes the set; one that swapped weapons changes it back
-            if (watching && ((left_trigger_ && !trigger_was_) || out.swap_press || out.chat_press)) set_on_ = !set_on_;
-            if (watching) out.modifier_held = set_on_;
+        if (config_.second_set == 1 && watching) {     // a press that swapped weapons or opened the chat changes the set back
+            if (out.swap_press || out.chat_press) set_on_ = !set_on_;
+            out.modifier_held = set_on_;
         }
-        trigger_was_ = watching && left_trigger_;
         out.skill_busy = out.modifier_held || out.main_skill_down || out.skill_slot >= 0 || out.interact_press || out.show_items || out.merc_belt >= 0 || out.menus || out.game_menu || out.swap_press || out.chat_press
                          || std::ranges::any_of(out.slot_down, [](bool held_slot) { return held_slot; });
         if (skill_ui != SkillUi::None) skill_handoff_ = true;
@@ -809,7 +829,7 @@ private:
     bool modal_handoff_ = false;
     bool skill_handoff_ = false;
     bool set_on_ = false;                          // Config::second_set's: the second set is in hand
-    bool trigger_was_ = false;                     // the trigger was down last frame, in the field or the wheel
+    bool trigger_was_ = false;                     // the trigger was down last frame, whatever was open
 };
 
 // Local co-op's seats (docs/design/local-coop.md): pads take seats 0..3 in

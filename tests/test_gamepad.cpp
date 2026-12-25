@@ -160,8 +160,10 @@ int main() try {
             if (button == Button::LeftTrigger) press.left_trigger = 1.f;
             else if (button == Button::RightTrigger) press.right_trigger = 1.f;
             else press.held[std::size_t(button)] = true;
-            assert(mapper.step(press, Context::Dialog, 0.016f).choice == index);
-            assert(mapper.step(press, Context::Dialog, 0.016f).choice == -1);
+            const Actions picked = mapper.step(press, Context::Dialog, 0.016f);
+            assert(picked.choice == index);
+            const Actions picked_held = mapper.step(press, Context::Dialog, 0.016f);
+            assert(picked_held.choice == -1);
         }
         config.bindings[Action::Primary] = { Button::South, Button::West };
         assert(choice_buttons(config.bindings)[0] == Button::North);
@@ -243,7 +245,8 @@ int main() try {
             assert(!still.game_menu && still.keys.empty() && !after.menus && after.keys.empty());
         }
         // There a press closes it at once, and letting go in the field opens nothing.
-        assert(has(mapper.step(with(Button::Start), Context::Dialog, 0.016f), Key::Escape));
+        const Actions esc = mapper.step(with(Button::Start), Context::Dialog, 0.016f);
+        assert(has(esc, Key::Escape));
         const Actions left = mapper.step(Sample{}, Context::Game, 0.016f);
         assert(!left.menus && left.keys.empty());
         // View: the map let go, the skill wheel held.
@@ -450,7 +453,7 @@ int main() try {
     // View is the map, the right stick's click swaps weapons in the field and uses an item in a panel.
     {
         const Bindings layout = resurrected_bindings();
-        assert(clashes(layout).empty() && interact_slot(layout) == 0 && interact_slot(Bindings{}) == -1);
+        assert(clashes(layout).empty() && shares_interact(layout, 0) && !shares_interact(layout, 1) && !shares_interact(Bindings{}, 0));
         Config config;
         config.bindings = layout;
         std::map<std::string, std::string> cfg;
@@ -465,11 +468,13 @@ int main() try {
         mapper.step(Sample{}, Context::Game, 0.016f);
         actions = mapper.step(with(Button::LeftShoulder), Context::Game, 0.016f);
         assert(actions.show_items && actions.skill_slot == -1);
-        assert(!mapper.step(Sample{}, Context::Game, 0.016f).show_items);
+        const Actions names_off = mapper.step(Sample{}, Context::Game, 0.016f);
+        assert(!names_off.show_items);
         actions = mapper.step(with(Button::Back), Context::Game, 0.016f);
         assert(has(actions, Key::Automap) && !actions.skill_picker);
         mapper.step(Sample{}, Context::Game, 0.016f);
-        assert(has(mapper.step(with(Button::RightStick), Context::Game, 0.016f), Key::SwapWeapons));
+        const Actions swap_click = mapper.step(with(Button::RightStick), Context::Game, 0.016f);
+        assert(has(swap_click, Key::SwapWeapons));
         mapper.step(Sample{}, Context::Panel, 0.016f);
         actions = mapper.step(with(Button::RightStick), Context::Panel, 0.016f);
         assert(actions.rclick_press && !has(actions, Key::SwapWeapons));
@@ -481,6 +486,13 @@ int main() try {
         cfg["pad_main_skill"] = "right_stick";
         const Config before = load_config(lookup, problems);
         assert(problems.empty() && before.bindings[Action::UseItem] == before.bindings[Action::Interact]);
+        // The map's own clash there is the map's: Use Item still goes along.
+        cfg["pad_belt_1"] = "back";
+        cfg["pad_skill_picker"] = "none";
+        const Config map_clash = load_config(lookup, problems);
+        assert(problems.empty() && map_clash.bindings[Action::UseItem] == map_clash.bindings[Action::Interact] && map_clash.bindings[Action::FieldAutomap][0] == Bindings::kNone);
+        cfg.erase("pad_belt_1");
+        cfg.erase("pad_skill_picker");
         cfg["pad_main_skill"] = "right_trigger";
         cfg["pad_skill_south"] = "none";
         cfg["pad_interact"] = "south";                             // a panel's click: Use Item keeps its own
@@ -556,10 +568,12 @@ int main() try {
             Config config;
             config.second_set = second_set;
             Mapper mapper{ config };
-            assert(mapper.step(trigger, Context::Game, 0.016f).modifier_held);
+            const Actions with_set = mapper.step(trigger, Context::Game, 0.016f);
+            assert(with_set.modifier_held);
             const Actions swapped = mapper.step(both, Context::Game, 0.016f);
             assert(swapped.swap_press && !swapped.interact_press);
-            assert(!mapper.step(both, Context::Game, 0.016f).swap_press);     // one a click
+            const Actions swap_held = mapper.step(both, Context::Game, 0.016f);
+            assert(!swap_held.swap_press);     // one a click
             const Actions done = mapper.step(Sample{}, Context::Game, 0.016f);
             assert(!done.swap_press && !done.modifier_held && done.keys.empty());   // a set that a press changes is back too
         }
@@ -569,7 +583,8 @@ int main() try {
         const Actions alone = mapper.step(with(Button::RightStick), Context::Game, 0.016f);
         assert(alone.interact_press && !alone.swap_press);
         (void)mapper.step(Sample{}, Context::Panel, 0.016f);
-        assert(!mapper.step(both, Context::Panel, 0.016f).swap_press);
+        const Actions in_panel = mapper.step(both, Context::Panel, 0.016f);
+        assert(!in_panel.swap_press);
         // Not where that click has a swap or a second skill of its own.
         assert(swap_chord(Bindings{}) && !swap_chord(resurrected_bindings()));
         Bindings skill_there;
@@ -584,12 +599,14 @@ int main() try {
         both.held[std::size_t(Button::LeftStick)] = true;
         Mapper mapper;
         const Actions chat = mapper.step(both, Context::Game, 0.016f);
-        assert(chat.chat_press && !has(chat, Key::ToggleRun) && !mapper.step(both, Context::Game, 0.016f).chat_press);
+        const Actions chat_held = mapper.step(both, Context::Game, 0.016f);
+        assert(chat.chat_press && !has(chat, Key::ToggleRun) && !chat_held.chat_press);
         (void)mapper.step(Sample{}, Context::Game, 0.016f);
         const Actions run = mapper.step(with(Button::LeftStick), Context::Game, 0.016f);
         assert(!run.chat_press && has(run, Key::ToggleRun));
         (void)mapper.step(Sample{}, Context::Shop, 0.016f);
-        assert(!mapper.step(both, Context::Shop, 0.016f).chat_press);
+        const Actions in_shop = mapper.step(both, Context::Shop, 0.016f);
+        assert(!in_shop.chat_press);
         Bindings skill_there;
         skill_there[Action::ToggleRun] = { Bindings::kNone, Bindings::kNone };
         skill_there[Action::SkillLeft] = { Button::LeftStick, Bindings::kNone };
@@ -655,7 +672,8 @@ int main() try {
         const Actions elsewhere = skill.step(with(Button::LeftStick), Context::Panel, 0.016f);
         assert(elsewhere.stick_press && elsewhere.stick_down);     // the stash's Send all (ClientSession::drive_pad_stow)
         skill.step(Sample{}, Context::Game, 0.016f);
-        assert(!skill.step(with(Button::LeftStick), Context::Game, 0.016f).stick_press);
+        const Actions in_field = skill.step(with(Button::LeftStick), Context::Game, 0.016f);
+        assert(!in_field.stick_press);
     }
     // LT and the belt: the mercenary's potion.
     {
@@ -675,10 +693,60 @@ int main() try {
         Mapper mapper{ std::move(config) };
         Sample trigger;
         trigger.left_trigger = 1.f;
-        assert(mapper.step(trigger, Context::Game, 0.016f).modifier_held);
+        const Actions set_on = mapper.step(trigger, Context::Game, 0.016f);
+        assert(set_on.modifier_held);
         const Actions kept = mapper.step(Sample{}, Context::Game, 0.016f);
-        assert(kept.modifier_held && mapper.step(with(Button::DpadUp), Context::Game, 0.016f).merc_belt == 0);
-        assert(!mapper.step(trigger, Context::Game, 0.016f).modifier_held && !mapper.step(Sample{}, Context::Game, 0.016f).modifier_held);
+        const Actions merc = mapper.step(with(Button::DpadUp), Context::Game, 0.016f);
+        assert(kept.modifier_held && merc.merc_belt == 0);
+        // The press back, a potion with it: the hero's own.
+        Sample with_potion = trigger;
+        with_potion.held[std::size_t(Button::DpadLeft)] = true;
+        const Actions own = mapper.step(with_potion, Context::Game, 0.016f), after = mapper.step(Sample{}, Context::Game, 0.016f);
+        assert(!own.modifier_held && own.merc_belt == -1 && has(own, Key::Belt3) && !after.modifier_held);
+        // Held as a panel closes, it isn't a press.
+        (void)mapper.step(trigger, Context::Panel, 0.016f);
+        const Actions closed = mapper.step(trigger, Context::Game, 0.016f);
+        assert(!closed.modifier_held);
+    }
+    // Interact on one slot's button and one of its own: the slot's is the slot's press, the other is Interact.
+    {
+        Config config;
+        config.bindings[Action::Interact] = { Button::South, Button::RightStick };
+        assert(shares_interact(config.bindings, 0) && !shares_interact(config.bindings, 1));
+        Mapper mapper{ config };
+        const Actions slot = mapper.step(with(Button::South), Context::Game, 0.016f);
+        assert(slot.skill_slot == 0 && !slot.interact_press && !slot.interact_down);
+        const Actions click = mapper.step(with(Button::RightStick), Context::Game, 0.016f);
+        assert(click.interact_press && click.interact_down);
+        config.bindings[Action::Interact] = { Button::South, Button::East };
+        assert(shares_interact(config.bindings, 0) && shares_interact(config.bindings, 1));
+    }
+    // The map on the wheel's button and one of its own: only the shared one waits to see whether it's held.
+    {
+        Config config;
+        config.bindings[Action::FieldAutomap] = { Button::Back, Button::RightStick };
+        config.bindings[Action::Interact] = { Bindings::kNone, Bindings::kNone };
+        Mapper mapper{ config };
+        const Actions at_once = mapper.step(with(Button::RightStick), Context::Game, 0.016f);
+        assert(has(at_once, Key::Automap));
+        (void)mapper.step(Sample{}, Context::Game, 0.016f);
+        const Actions waits = mapper.step(with(Button::Back), Context::Game, 0.016f), tapped = mapper.step(Sample{}, Context::Game, 0.016f);
+        assert(!has(waits, Key::Automap) && has(tapped, Key::Automap));
+    }
+    // A shop's own use of a button gives way to an action bound to it.
+    {
+        Config config;
+        Mapper plain{ config };
+        Sample trigger;
+        trigger.left_trigger = 1.f;
+        const Actions jumps = plain.step(trigger, Context::Shop, 0.016f);
+        assert(jumps.side_jump);
+        config.bindings[Action::Trade] = { Button::LeftTrigger, Bindings::kNone };
+        Mapper trades{ std::move(config) };
+        const Actions trade = trades.step(trigger, Context::Shop, 0.016f);
+        assert(!trade.side_jump);
+        const Actions compares = trades.step(with(Button::North), Context::Shop, 0.016f);
+        assert(compares.compare_press);
     }
     // Who has the screen: in the game a moved mouse doesn't take it from the pad, a click or a key does.
     assert(!mouse_takes_over(0, true, true, true) && mouse_takes_over(0, false, true, true) && mouse_takes_over(0, true, false, true));
@@ -701,10 +769,12 @@ int main() try {
     // A hit shakes by its size; healing, a small hit and a new character don't.
     {
         HitShake shake;
-        assert(shake.step(100, 100) == 0.f && shake.step(97, 100) == 0.f);
-        const float hit = shake.step(77, 100);
-        assert(hit > .3f && hit < 1.f && shake.step(90, 100) == 0.f && shake.step(20, 100) > hit);
-        assert(shake.step(10, 200) == 0.f && shake.step(0, 0) == 0.f);
+        const float fresh = shake.step(100, 100), scratch = shake.step(97, 100);
+        assert(fresh == 0.f && scratch == 0.f);
+        const float hit = shake.step(77, 100), healed = shake.step(90, 100), worse = shake.step(20, 100);
+        assert(hit > .3f && hit < 1.f && healed == 0.f && worse > hit);
+        const float other = shake.step(10, 200), nobody = shake.step(0, 0);
+        assert(other == 0.f && nobody == 0.f);
     }
     // A on the character list starts that save. A on a button does not.
     assert(starts_character(true, false, 2, 0, 4));
