@@ -2361,8 +2361,12 @@ void countess_firewall(const GameData& game_data, const Monster& monster, int at
 // point (no target, its path's point unset), the flame aimed there (skill_target_point).
 // It doesn't think while the breath goes on (monster_update holds it): each run that goes on drops its events 1 (the
 // think) and 0 (FUN_00540e60 in FUN_005cc4e0 / FUN_005cc690) before it files the next run.
-// ponytail: a think filed mid-breath isn't kept: Taunt's do files one next frame whatever its put did (FUN_005d8570
-// 0x5d8741), and an other think (FUN_005e8480: state 0xc off) would end the breath at its next run.
+// A think filed mid-breath comes due and runs (monster_update): Taunt's do files one next frame whatever its put did
+// (FUN_005d8570 0x5d8741), the breath's own events 0 and 1 not touched (it drops only type 2). The think's mode
+// start drops events 0 and 1 (FUN_005a7c20 -> FUN_00553990: set_mode), so the breath ends; one that sets no mode
+// (special 12 with no owner: FUN_005e8340 toggles back and files event 2) leaves it going.
+// ponytail: a think and a breath's re-run due the same frame run re-run first; their order in the unit's event
+// list (FUN_005416b0) isn't traced.
 void breathe(const GameData& game_data, const Level& level, Monster& monster, std::span<Foe> foes, std::uint32_t now_ms, std::vector<Missile>& missiles) {
     const auto* cast = game_data.skills.get(monster.breath);
     if (!cast) { monster.breath = -1; return; }
@@ -2403,6 +2407,8 @@ int search_type(std::string_view ai_name, int special) {
     return ai_name == "SandMaggot" || ai_name == "FrogDemon" ? 4 : 1;
 }
 
+// One frame of a monster: its events due (a mode's end FUN_005a8030, a breath's re-run FUN_005cc4e0) and its think
+// (FUN_005b1740) when one comes due, which replaces the mode under way (FUN_005a7c20).
 bool monster_update(const GameData& game_data, const Level& level, Monster& monster, std::span<Foe> foes, d2d::rules::Rng& rng,
                     std::uint32_t now_ms, float elapsed, const Crowd& crowd, std::vector<Missile>& missiles, std::span<Monster> pack,
                     std::vector<Monster>* born, AreaSeen* seen, const OpenDoor* open_door, Spawning::LevelState* rooms_in_play, int players_counted,
@@ -2490,7 +2496,8 @@ bool monster_update(const GameData& game_data, const Level& level, Monster& mons
     if (monster.riding && monster.bound >= 0 && std::size_t(monster.bound) < pack.size()) { unit.x = pack[std::size_t(monster.bound)].unit.x; unit.y = pack[std::size_t(monster.bound)].unit.y; }
     // A breath under way (its do re-run, FUN_005417d0 type 0): breathe() below. Imp Inferno's (FUN_005d1350, event
     // 0, its event 1 cleared): every 3 frames till its end, each flame's range calc2 + its row's Param2 (FUN_0064a2b0 /
-    // FUN_0064a330). Frozen, its re-run is dropped and the breath ends. While it goes on, the monster does nothing else.
+    // FUN_0064a330). Frozen, its re-run is dropped and the breath ends. While it goes on, the monster does nothing else,
+    // bar a think filed under it (Taunt's do: FUN_005d8570 0x5d8741) coming due, which runs below.
     if (monster.breath >= 0) {
         const auto* cast = game_data.skills.get(monster.breath);
         const bool inferno = cast && cast->srvdofunc == d2d::rules::ServerDoFunction::kImpInferno;
@@ -2508,7 +2515,7 @@ bool monster_update(const GameData& game_data, const Level& level, Monster& mons
                 monster.breath_next = now_ms + 3 * 40;
             }
         }
-        if (monster.breath >= 0) return false;
+        if (monster.breath >= 0 && !think_due()) return false;
     }
     if (monster.mode == "KB") {                                     // knocked back (Fight::land)
         if (knock_slide(monster, now_ms)) return false;

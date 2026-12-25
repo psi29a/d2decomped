@@ -28,6 +28,13 @@ and an end inside the freeze never comes; the think after the thaw
 replaces the mode. A breath's re-run (event 0, Imp Inferno's 1) is dropped
 too, so the breath ends. d2d: monster_update's `mode_over`
 (`tests/game/test_freeze_hold.cpp`); a walk still stops at the freeze.
+A think filed under a breath runs when it comes due: Taunt's do (FUN_005d8570) drops only the think's events (type 2,
+0x5d8728) and files one at frame + 1 (0x5d8741), the breath's re-run (type 0) and its mode's end (type 1) stay; the
+think's mode start (FUN_005a7c20) then clears events 0 and 1 (FUN_00553990, 0x5a7de7, after the mode's start function,
+a failed start too), so the breath ends. A think that sets no mode (special 12 with no owner) leaves it going; a dead
+unit's failed start (FUN_005541b0) returns at 0x5a7d99 with no clear. d2d: monster_update's breath block runs
+`think_due`, `set_mode` ends the breath (`tests/game/test_breath_think.cpp`, `tools/emu/breath_events.py`). Not traced:
+the order of a think and a re-run due the same frame in the unit's event list (FUN_005416b0).
 The thaw files its think under a longer stun (state 21) too; that think,
 due while stunned, stands 3 (FUN_005b10e0). d2d keeps the freeze's end
 apart (`Monster::frozen_until`, `freeze()`).
