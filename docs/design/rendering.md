@@ -138,8 +138,14 @@ slower than it. So:
   It's the reference the GPU's frames are compared with, and what draws
   where there's no GPU: a software driver (llvmpipe, WARP) isn't one, and
   took 1.2 to 3.6 times as long as our own four threads.
-- **A safety net:** d2d times both while a level loads, and keeps to the
-  CPU on a machine where the GPU still loses. Both give the same picture.
+- **The player picks, in the launcher:** Software (the CPU), Vulkan,
+  Direct3D 12 or Metal. Software is the default. What the machine can't run
+  is greyed out: the launcher asks d2d, which asks SDL
+  (`SDL_GPUSupportsShaderFormats`). When the picked one fails to start, d2d
+  draws in software and logs why. Both give the same picture.
+- **One shader source for all three,** put through SDL's converter
+  (SDL_shadercross) by whoever changes a shader. Its output is committed as
+  text, so building d2d doesn't need it. Direct3D 12 and Metal need testers.
 
 The default look stays DirectDraw's, exact blends included; the 3D drivers'
 look is an option.
