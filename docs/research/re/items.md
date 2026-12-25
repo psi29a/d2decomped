@@ -261,7 +261,7 @@ between the identify and that pass. d2d sets no flag 1 for that reason. Not
 traced: the d2s's own handling of bit 0 in that window, and when the pass
 runs relative to a save.
 Oracle `tools/emu/item_identify_flag.py --mutation-check`: FUN_00562590's flag
-word (bit 1 on, 0x4000 off) and its call order, and FUN_005979b0 clearing bit 1.
+word (bit 1 on, 0x4000 off), its call order, the transient-0x100000 assert path, and FUN_005979b0 clearing bit 1.
 
 Pass 1 sets no 0x4000: a charm short of its requirements just gets no
 `FUN_0055d970`, and `FUN_0062ff70` refuses it at the other attach sites

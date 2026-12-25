@@ -9,7 +9,12 @@ the flag getters and setter (FUN_006280a0, FUN_00628140, FUN_006280d0) real
 too; FUN_0055fe00 (identify proper), FUN_0063cc70, FUN_00621000 and
 FUN_00553380 are hooked and their arguments checked. The claim, for 600 item
 flag words, owners with and without an inventory (unit +0x60) and items with
-and without transient bit 0x100000 (item data +0x14):
+and without transient bit 0x100000 (item data +0x14, read by FUN_00628140):
+  - transient bit set, with the item not yet 0x10 and an inventory: the assert
+    path runs (FUN_00408090(0x1383), FUN_00408a60, then the fatal exit
+    FUN_00681e09, which the real code never returns from) before any flag is
+    touched, and the flag word is as it was; with the item 0x10 or no
+    inventory the transient word is never read and nothing runs;
   - an item already flagged 0x10, or an owner with no inventory: nothing runs,
     the flag word is as it was;
   - otherwise, the calls run in order FUN_0055fe00, FUN_0063cc70 (inventory,
@@ -32,6 +37,8 @@ from unicorn.x86_const import UC_X86_REG_ECX, UC_X86_REG_EDX
 
 import emu
 
+EXIT = 0x681E09
+MESSAGE = 0x5EC0DE
 TARGET = 0x562590
 CLEAR = 0x5979B0
 MUT = set()
@@ -47,6 +54,10 @@ def model_flags(flags, owner_inv):
     if "keep4000" in MUT:
         out |= flags & 0x4000
     return out
+
+
+class Fatal(Exception):
+    """Raised inside the FUN_00681e09 hook, which the real code never returns from."""
 
 
 class Identify:
@@ -76,6 +87,20 @@ class Identify:
         e.hook(0x63CC70, log("inv_add", lambda h: (h.arg(0), h.arg(1))), 2)
         e.hook(0x621000, log("owner_dirty", lambda h: (h.arg(0), h.arg(1))), 2)
         e.hook(0x553380, log("notify", lambda h: (regs(h), h.arg(0))), 1)
+        def msg_id(h):
+            """FUN_00408090: log the string id and return a sentinel for FUN_00408a60 to receive."""
+            self.calls.append(("msg_id", (h.arg(0),)))
+            return MESSAGE
+
+        e.hook(0x408090, msg_id, 1)
+        e.hook(0x408A60, log("report", lambda h: (h.arg(0) == 0x6CC837, h.arg(1))), 2)
+
+        def on_exit(h):
+            """FUN_00681e09: the fatal exit; end the run here."""
+            self.calls.append(("exit", (h.arg(0),)))
+            raise Fatal(h.arg(0))
+
+        e.hook(EXIT, on_exit, 1)
 
     def run(self, flags, transient, with_inv):
         """Run FUN_00562590 on an item with these flag words; (flag word after, calls)."""
@@ -84,7 +109,10 @@ class Identify:
         e.w32(self.data + 0x14, transient)
         e.w32(self.owner + 0x60, self.inv if with_inv else 0)
         self.calls = []
-        e.call(TARGET, self.item, ecx=self.game, edx=self.owner, limit=10000)
+        try:
+            e.call(TARGET, self.item, ecx=self.game, edx=self.owner, limit=10000)
+        except Fatal:
+            pass
         return e.r32(self.data + 0x18), self.calls
 
     def cleared(self, flags):
@@ -95,12 +123,24 @@ class Identify:
         return e.r32(self.data + 0x18)
 
 
-def expected(game, flags, with_inv):
+def expected(game, flags, with_inv, transient=0):
     """The calls the claim lists for the run."""
     if (flags & 0x10) or not with_inv:
         return []
+    if transient & 0x100000:
+        return [("msg_id", (0x1383,)), ("report", (True, MESSAGE)), ("exit", (0xFFFFFFFF,))]
     return [("identify", ((game.game, game.item), game.owner)), ("inv_add", (game.inv, game.item)),
             ("owner_dirty", (game.owner, 1)), ("notify", ((game.owner, 6), game.owner))]
+
+
+def case_ok(game, flags, transient, with_inv):
+    """Run one case against the claim; (matches, flag word after, calls)."""
+    got, calls = game.run(flags, transient, with_inv)
+    want_calls = expected(game, flags, with_inv, transient)
+    model = flags if transient & 0x100000 and not (flags & 0x10) and with_inv else model_flags(flags, with_inv)
+    names = [c[0] for c in calls] == [c[0] for c in want_calls]
+    same = all(w[1] == c[1] for w, c in zip(want_calls, calls, strict=False))
+    return got == model and names and same, got, calls
 
 
 def run(mutation):
@@ -117,14 +157,13 @@ def run(mutation):
     for case in range(600):
         flags = rng.choice((0, 1, 0x10, 0x4000, 0xFFFFFFFF)) if case < 5 else rng.randrange(1 << 32)
         with_inv = bool(case & 1)
-        got, calls = game.run(flags, 0, with_inv)
+        transient = rng.choice((0, 0x100000, 0x100000 | rng.randrange(1 << 32), rng.randrange(1 << 32) & ~0x100000))
+        matches, got, calls = case_ok(game, flags, transient, with_inv)
         cases += 1
-        want_calls = expected(game, flags, with_inv)
-        if got != model_flags(flags, with_inv) or [c[0] for c in calls] != [c[0] for c in want_calls] \
-                or any(w[1] != c[1] for w, c in zip(want_calls, calls)):
+        if not matches:
             bad += 1
             if bad < 6:
-                print(f"flags {flags:#x} inv {with_inv}: game {got:#x} model {model_flags(flags, with_inv):#x} calls {[c[0] for c in calls]}")
+                print(f"flags {flags:#x} transient {transient:#x} inv {with_inv}: game {got:#x} calls {[c[0] for c in calls]}")
         if game.cleared(got) & 1:
             bad += 1
             print(f"flags {got:#x}: FUN_005979b0 left bit 1 on")
