@@ -1,0 +1,162 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// test-links: rules
+#include <player_trade.hpp>
+#include <rules.hpp>
+
+#include <algorithm>
+#include <array>
+#include <cassert>
+#include <cstddef>
+#include <cstdint>
+#include <cstdio>
+#include <exception>
+#include <string>
+#include <string_view>
+#include <tuple>
+#include <vector>
+
+using d2d::d2s::Item;
+using d2d::rules::TradeFailure;
+using d2d::rules::TradeResult;
+using d2d::rules::TradeSide;
+
+namespace {
+
+struct Scenario {
+    std::string_view name;
+    std::array<std::string_view, 2> packs, offers, initial;
+    std::array<int, 2> gold, level, amounts;
+    int refuse;
+    TradeFailure failure;
+    int side;
+    std::array<int, 2> balance;
+    std::array<std::string_view, 2> moved;
+};
+
+// FUN_00567c70, FUN_0063e370 and FUN_00567b00. The fixture uses stock fit
+// and player-grid placement, then feeds those results into stock acceptance.
+constexpr Scenario kCases[] = {
+#include "trade_rules_cases.inc"
+};
+
+constexpr int kColumns = 4;
+constexpr int kRows = 4;
+
+Item placed(char shape, int cell, int id) {
+    Item item;
+    item.id = id;
+    item.code = std::string(1, shape);
+    item.panel = d2d::d2s::item_panel::kInventory;
+    item.column = cell % kColumns;
+    item.row = cell / kColumns;
+    item.identified = true;
+    item.flags = 0x10;
+    if (shape == 'b') {
+        item.socketed = true;
+        item.socketed_items.push_back(Item{ .code = "gem", .location = d2d::d2s::item_location::kSocketed });
+    }
+    return item;
+}
+
+int cell_of(char token) {
+    return token <= '9' ? token - '0' : token - 'a' + 10;
+}
+
+auto item_state(const std::vector<Item>& inventory) {
+    using Snapshot = std::tuple<int, std::string, int, int, int, int, bool, std::uint32_t, bool, std::string>;
+    std::vector<Snapshot> items;
+    for (const auto& item : inventory)
+        items.emplace_back(item.id, item.code, item.location, item.panel, item.column, item.row, item.identified, item.flags,
+                           item.socketed, item.socketed_items.empty() ? "" : item.socketed_items.front().code);
+    return items;
+}
+
+void run(const d2d::rules::Tables& tables, const Scenario& scenario) {
+    std::array<std::vector<Item>, 2> packs, expected, originals;
+    std::array<std::vector<int>, 2> ids;
+    auto gold = scenario.gold;
+    for (std::size_t side = 0; side < packs.size(); ++side) {
+        const int base = static_cast<int>(side) * 100;
+        for (std::size_t cell = 0; cell < scenario.packs[side].size(); ++cell)
+            if (scenario.packs[side][cell] == '#') packs[side].push_back(placed('s', static_cast<int>(cell), base + static_cast<int>(cell)));
+        Item stash = placed('b', 0, base + 50);
+        stash.panel = d2d::d2s::item_panel::kStash;
+        packs[side].push_back(stash);
+        expected[side] = packs[side];
+        for (std::size_t i = 0; i < scenario.offers[side].size(); ++i) {
+            const int id = base + 60 + static_cast<int>(i);
+            packs[side].push_back(placed(scenario.offers[side][i], cell_of(scenario.initial[side][i]), id));
+            ids[side].push_back(id);
+        }
+        // The inventory list orders the moves. The selection's order is immaterial.
+        std::ranges::reverse(ids[side]);
+    }
+    originals = packs;
+    std::array checks{ 0, 0 };
+    const auto may_receive = [&](int side) {
+        return [&, side](const Item&) {
+            ++checks[std::size_t(side)];
+            return scenario.refuse != side;
+        };
+    };
+    const auto result = d2d::rules::accept_player_trade(tables,
+        TradeSide{ packs[0], gold[0], scenario.level[0], kColumns, kRows, scenario.amounts[0], ids[0], may_receive(0) },
+        TradeSide{ packs[1], gold[1], scenario.level[1], kColumns, kRows, scenario.amounts[1], ids[1], may_receive(1) });
+    if (result != TradeResult{ scenario.failure, scenario.side })
+        std::fprintf(stderr, "%.*s: got trade failure %d for side %d\n", static_cast<int>(scenario.name.size()), scenario.name.data(),
+                     static_cast<int>(result.failure), result.side);
+    assert((result == TradeResult{ scenario.failure, scenario.side }));
+    assert(gold == scenario.balance);
+    if (scenario.failure == TradeFailure::none) {
+        for (std::size_t side = 0; side < packs.size(); ++side)
+            for (std::size_t i = 0; i < scenario.moved[side].size(); ++i)
+                expected[side].push_back(placed(scenario.offers[1 - side][i], cell_of(scenario.moved[side][i]),
+                                                static_cast<int>(1 - side) * 100 + 60 + static_cast<int>(i)));
+    } else {
+        expected = originals;
+    }
+    if (scenario.failure == TradeFailure::no_room || scenario.failure == TradeFailure::insufficient_gold || scenario.failure == TradeFailure::gold_cap)
+        assert((checks == std::array{ 0, 0 }));
+    if (scenario.failure == TradeFailure::move_failed)
+        assert(checks[0] + checks[1] == static_cast<int>(ids[0].size() + ids[1].size()));
+    for (std::size_t side = 0; side < packs.size(); ++side)
+        assert(item_state(packs[side]) == item_state(expected[side]));
+}
+
+void invalid_offers(const d2d::rules::Tables& tables) {
+    std::vector<Item> a{ placed('s', 0, 10), placed('s', 2, 20) };
+    a[1].panel = d2d::d2s::item_panel::kStash;
+    std::vector<Item> b{ placed('s', 1, 30) };
+    int gold_a = 20;
+    int gold_b = 30;
+    const auto before_a = item_state(a);
+    const auto before_b = item_state(b);
+    const auto allow = [](const Item&) { return true; };
+    const TradeSide second{ b, gold_b, 1, kColumns, kRows, 10, {}, allow };
+    for (const auto& ids : { std::vector{ 99 }, std::vector{ 10, 10 }, std::vector{ 20 } }) {
+        const TradeSide first{ a, gold_a, 1, kColumns, kRows, 10, ids, allow };
+        assert((d2d::rules::accept_player_trade(tables, first, second) == TradeResult{ TradeFailure::invalid, 0 }));
+        assert(item_state(a) == before_a && item_state(b) == before_b);
+        assert(gold_a == 20 && gold_b == 30);
+    }
+}
+
+}  // namespace
+
+int main() try {
+    d2d::rules::Tables tables;
+    tables.item_info["s"].width = 1;
+    tables.item_info["s"].height = 1;
+    tables.item_info["w"].width = 2;
+    tables.item_info["w"].height = 1;
+    tables.item_info["t"].width = 1;
+    tables.item_info["t"].height = 2;
+    tables.item_info["b"].width = 2;
+    tables.item_info["b"].height = 2;
+    for (const auto& scenario : kCases) run(tables, scenario);
+    invalid_offers(tables);
+    return 0;
+} catch (const std::exception& error) {
+    std::fprintf(stderr, "test_player_trade: %s\n", error.what());
+    return 1;
+}
