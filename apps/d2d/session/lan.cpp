@@ -229,12 +229,16 @@ auto ClientSession::lan_client_frame(const Mouse& mouse, Audio& audio, std::uint
                 // D2D_LAN_BAD_VIEW=n (tests): the nth View arrives cut in half, as a bug would send it.
                 static const int bad_view = std::getenv("D2D_LAN_BAD_VIEW") ? std::atoi(std::getenv("D2D_LAN_BAD_VIEW")) : 0;
                 if (++lan_views == bad_view) { event.view.resize(event.view.size() / 2); d2d::log::info("lan: View {} cut (D2D_LAN_BAD_VIEW)", lan_views); }
+                if (lan_resyncing && !d2d::game::view_is_keyframe(event.view)) continue;
                 const auto queued = cues.due.size();
                 if (!take_view(event.view, nullptr)) {
-                    if (!std::exchange(lan_resyncing, true)) { d2d::log::info("lan: asking the host for a whole View"); lan_client->send_resync(); }
+                    lan_resyncing = true;
+                    d2d::log::info("lan: asking the host for a whole View");
+                    static_cast<void>(lan_client->send_resync());   // a lost connection is reported by poll()
                     continue;
                 }
-                lan_resyncing = false;
+                // The host remembers the last sent quest states after draining their events.
+                if (std::exchange(lan_resyncing, false)) quest_log.shown = view.quest_log;
                 for (auto cue = cues.due.begin() + std::ptrdiff_t(queued); cue != cues.due.end(); ++cue) cue->when_ms += frame_ms;   // the host's delays, on our clock
                 const std::uint32_t to_ours = lan_host_clock.follow(view.clock_ms, frame_ms);   // the missiles' times too: their animation, motion and end
                 for (auto& shot : view.missiles) {
