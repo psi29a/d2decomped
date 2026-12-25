@@ -1045,6 +1045,13 @@ void andariel_missile(const GameData& game_data, const Monster& monster, const s
     if (missile_info.hit_func == 24)
         missiles.back().area_radius = missile_info.hit_par1 > 0 ? missile_info.hit_par1
                                       : std::max(carried ? d2d::rules::eval_calc(game_data.skills, carried->calc[0], {}, carried->id, lvl) : 0, 1);
+    // Hit 14 (FUN_005aabb0: the catapults' and the vampires' meteors): sHitPar1, else its skill's aurarangecalc, 1 at least;
+    // its fires' frames (FUN_004cc7c0). No skill: nothing.
+    if (missile_info.hit_func == 14 && carried) {
+        missiles.back().area_radius = missile_info.hit_par1 > 0 ? missile_info.hit_par1
+                                      : std::max(d2d::rules::eval_calc(game_data.skills, carried->aurarange, {}, carried->id, lvl), 1);
+        missiles.back().fire_frames = carried->par[2] + (lvl - 1) * carried->par[3];
+    }
     // Hits 38 / 40's count (FUN_005ac0a0 / FUN_005ac250): (lvl - 1) x sHitPar2 + sHitPar1, else the skill's calc4
     // (FUN_00646ca0 with the owner; here with no unit env, as hit 1's) as made; the hit reads it then.
     if (missile_info.hit_func == 38 || missile_info.hit_func == 40) {
