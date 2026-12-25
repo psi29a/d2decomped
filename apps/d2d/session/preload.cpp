@@ -72,12 +72,12 @@ void ClientSession::preload_near(Audio& audio, std::uint32_t frame_ms) {
     preload_asked = std::move(asking);
 
     std::vector<SpriteStore::Files> files;
-    const auto add = [&](const Npc& npc) {
-        if (npc.code.empty()) return;
+    const auto add = [&](const std::shared_ptr<const Npc>& npc) {
+        if (npc->code.empty()) return;
         files.emplace_back([archives = scene->sprite_archives, npc] {
             std::vector<std::string> paths;
-            for (const auto& mode : modes_of(npc))
-                for (auto& file : npc_layer_files(npc, mode, npc_cof(*archives, npc, mode).cof)) paths.push_back(std::move(file.path));
+            for (const auto& mode : modes_of(*npc))
+                for (auto& file : npc_layer_files(*npc, mode, npc_cof(*archives, *npc, mode).cof)) paths.push_back(std::move(file.path));
             return paths;
         });
     };
@@ -99,13 +99,13 @@ void ClientSession::preload_near(Audio& audio, std::uint32_t frame_ms) {
                 add_sounds(scene->monsters.types[row].sound);
                 const auto& parts = scene->monsters.types[row].parts;
                 for (const auto& look : region->components[at]) {
-                    Npc npc = scene->mon_npc[row];
+                    const auto npc = std::make_shared<Npc>(scene->mon_npc[row]);
                     for (std::size_t layer = 0; layer < look.size(); ++layer)
-                        if (look[layer] < parts[layer].size()) npc.comp[layer] = parts[layer][look[layer]];
+                        if (look[layer] < parts[layer].size()) npc->comp[layer] = parts[layer][look[layer]];
                     add(npc);
                 }
             }
-        if (const auto* built = built_level(area)) for (const auto& npc : built->npcs) add(npc);
+        if (const auto* built = built_level(area)) for (const auto& npc : built->npcs) add(std::make_shared<const Npc>(npc));
     }
     scene->sprite_store->want(std::move(files));
     audio.load_ahead(*scene, std::move(sounds));
