@@ -213,6 +213,9 @@ inline void monster_state(In& input, Monster& monster) {
 // the client, that change applied to its last View (apply_view).
 std::vector<std::uint8_t> encode_view(const GameData& game_data, const View& view, ViewEncoder& enc);
 
+// Whether the message header marks a complete View, independent of any previous snapshot.
+bool view_is_keyframe(std::span<const std::uint8_t> bytes);
+
 // The client's side: a View message applied to its last View `v`. False for
 // anything malformed (the client asks for a keyframe).
 bool apply_view(const GameData& game_data, std::span<const std::uint8_t> bytes, View& view);

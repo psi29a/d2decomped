@@ -38,11 +38,19 @@
 
 namespace d2d::game {
 
+namespace {
+constexpr std::uint8_t kViewMessage = 0x70;
+}
+
+bool view_is_keyframe(std::span<const std::uint8_t> bytes) {
+    return bytes.size() >= 2 && bytes[0] == kViewMessage && bytes[1] != 0;
+}
+
 // A View's bytes for a client, against what `enc` sent last (each other
 // player carries its ghost and hostile bytes).
 std::vector<std::uint8_t> encode_view(const GameData& game_data, const View& view, ViewEncoder& enc) {
     wire::Out out;
-    out.u8(0x70);                                              // our own id: game.exe has no packet for a whole view
+    out.u8(kViewMessage);                                      // our own id: game.exe has no packet for a whole view
     const int lvl = view.level ? view.level->id : -1;
     const bool key = enc.level != lvl;
     if (key) { enc.reset(); enc.level = lvl; }
@@ -295,7 +303,7 @@ std::vector<std::uint8_t> encode_view(const GameData& game_data, const View& vie
 
 // encode_view's inverse onto `view`: false on malformed bytes.
 static bool read_view(const GameData& game_data, std::span<const std::uint8_t> bytes, View& view) {
-    if (bytes.empty() || bytes[0] != 0x70) return false;
+    if (bytes.empty() || bytes[0] != kViewMessage) return false;
     wire::In input{ bytes };
     auto byte = [&] { return int(input.get<std::uint8_t>()); };
     auto u16 = [&] { return int(input.get<std::uint16_t>()); };

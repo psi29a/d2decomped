@@ -9,6 +9,7 @@
 #include <level.hpp>
 #include <quests.hpp>
 #include <quests_act3.hpp>
+#include <replication.hpp>
 #include <world.hpp>
 
 #include <cassert>
@@ -91,11 +92,43 @@ void check_recovery(const char* code, int restored_log) {
     expect_news(observer, { 7 });
 }
 
+// Once the observer has missed a View, an event-free delta cannot restore
+// the journal. The complete View after resync carries the last sent state.
+void check_recovery_keyframe() {
+    GameData data;
+    data.town.id = 75;
+    View host, client;
+    ViewEncoder encoder;
+    host.level = &data.town;
+    host.quest_log[Bird::kQuest] = 1;
+    const auto initial = encode_view(data, host, encoder);
+    const bool joined = apply_view(data, initial, client);
+    assert(joined && client.quest_log[Bird::kQuest] == 1);
+
+    host.quest_log[Bird::kQuest] = 7;
+    host.events.push_back(ev::QuestNews{ Bird::kQuest, 7 });
+    auto lost = encode_view(data, host, encoder);
+    assert(!view_is_keyframe(lost));
+    lost.resize(2);
+    const bool accepted = apply_view(data, lost, client);
+    assert(!accepted);
+
+    host.events.clear();
+    const auto delta = encode_view(data, host, encoder);
+    assert(!view_is_keyframe(delta));
+    encoder.reset();
+    const auto replacement = encode_view(data, host, encoder);
+    assert(view_is_keyframe(replacement));
+    const bool resynced = apply_view(data, replacement, client);
+    assert(resynced && client.quest_log[Bird::kQuest] == 7 && client.events.empty());
+}
+
 }  // namespace
 
 int main() try {
     check_recovery(Bird::kFigurine, 1);
     check_recovery(Bird::kBird, 3);
+    check_recovery_keyframe();
 
     Bird imported;
     const bool joined = imported.join_more(true, false);

@@ -206,8 +206,10 @@ figurine due (both 1 at init), +4 its carrier, +0x10 items carried.
   the figurine and before state 4, log 6; `FUN_005ba9e0`: a joiner brings
   the first back, log 1 / 3). In a stock 1.14d TCP/IP game with two clients,
   the client who stayed received `0x5d` states 7 then 1 with the figurine
-  and 7 then 3 after its exchange with Meshif. d2d: `GoldenBirdQuest` and
-  `test_golden_bird_recovery`.
+  and 7 then 3 after its exchange with Meshif. The returning client received
+  no `0x5d` for record 0x12 on either join. The join's `FUN_00558110`
+  and leave's `FUN_00543bd0` inspect the player's inventory without walking
+  the corpse list. d2d: `GoldenBirdQuest` and `test_golden_bird_recovery`.
 - **The sequence filter** (`Q21_SequenceFilter`, `FUN_005ba7b0`): the
   chain pattern (`quests.md`); at state 5 or still before intro it
   chains through *both* `nSequenceQuestId` (`QUESTINT_SpokeToHratli`) and, in
