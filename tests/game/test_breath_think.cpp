@@ -4,25 +4,23 @@
 // think events (type 2) and files one next frame (0x5d8728, 0x5d8741), the breath's events 0 and 1 not touched;
 // the think (special AI 12, FUN_005e8340) starts a mode (FUN_005a7c20), which drops events 0 and 1
 // (FUN_00553990), so the breath ends. A think that sets no mode (special 12 with no owner) leaves it going.
-// Needs the data; SKIPs without it.
+// Zero-MPQ regression test using d2d::test::TestData (made-up rows, so it runs in CI).
 
 #include <ai.hpp>
 #include <ai/units.hpp>
 #include <ds1.hpp>
 #include <gamedata.hpp>
-#include <gamedata_load.hpp>
 #include <level.hpp>
 #include <level_ids.hpp>
 #include <rules.hpp>
 #include <skills.hpp>
+#include <test_data.hpp>
 
 #include <array>
 #include <cassert>
 #include <cstdint>
 #include <cstdio>
-#include <cstdlib>
 #include <exception>
-#include <filesystem>
 #include <limits>
 #include <utility>
 #include <vector>
@@ -30,18 +28,20 @@
 using namespace d2d::game;
 
 int main() try {
-    const char* mpq_dir = std::getenv("D2_MPQ_DIR");
-    const char* home = std::getenv("HOME");
-    const fs::path data_dir = mpq_dir ? fs::path(mpq_dir) : fs::path(home ? home : "") / "Workspace/private/diablo2";
-    if (!fs::exists(data_dir / "d2data.mpq")) { std::printf("SKIP: no d2data.mpq in %s\n", data_dir.string().c_str()); return D2D_TEST_SKIPPED; }
-    const char* patch = std::getenv("D2_PATCH_INSTALLER");
-    auto data = load_game_data(data_dir, patch ? fs::path(patch) : fs::path{}, 0x1234);
-    assert(data);
-    if (!data->patched) { std::printf("SKIP: 1.14d's MonStats: set D2_PATCH_INSTALLER\n"); return D2D_TEST_SKIPPED; }
-    const auto breath_id = data->skills.by_name.find("mon inferno sentry");
-    assert(breath_id != data->skills.by_name.end());
-    const auto& breath = *data->skills.get(breath_id->second);
-    assert(breath.srvdofunc == d2d::rules::ServerDoFunction::kMonsterBreath);
+    constexpr int kZombieRow = 1, kBreathSkill = 10;
+    d2d::test::TestData fixture;
+    auto& data = fixture.data;
+    fixture.mon_level(1, 100, 10, 10, 10);
+    auto& zombie = fixture.monster(kZombieRow, "zombie1");
+    zombie.size = 1;
+    zombie.can_walk = true;
+    zombie.velocity = 4;
+    data.mon_npc[std::size_t(kZombieRow)].shape = UnitShape::monster(1, false, false, false);
+    auto& breath = fixture.skill(kBreathSkill, "mon inferno sentry");
+    breath.srvdofunc = d2d::rules::ServerDoFunction::kMonsterBreath;
+    breath.calc[0].code = { { d2d::rules::Calc::Const, 10 } };
+    breath.calc[1].code = { { d2d::rules::Calc::Const, 10 } };
+    breath.calc[2].code = { { d2d::rules::Calc::Const, 3 } };
     Level here;
     here.id = d2d::rules::level_ids::kBloodMoor;
     here.ds1 = d2d::ds1::Map(16, 16, 1, 1);
@@ -54,15 +54,15 @@ int main() try {
     // A Zombie breathing (its run not due for 10 frames, its end 20 on), Taunt's do just done: special 12, the
     // player its path target, its think filed next frame at kNow; the player `player_x` away, or none (`chase`).
     const auto taunted = [&](float player_x, int chase) -> Monster {
-        const auto row = data->monsters.by_id.find("zombie1");
-        assert(row != data->monsters.by_id.end());
+        const auto row = data.monsters.by_id.find("zombie1");
+        assert(row != data.monsters.by_id.end());
         std::array<Foe, 1> foes{};
         foes[0].x = player_x; foes[0].y = 6.1f; foes[0].id = kPlayer;
         d2d::rules::Rng spawn{ 0x5eed };
-        std::vector<Monster> pack{ make_monster(*data, int(row->second), 6.1f, 6.1f, spawn, 0) };
+        std::vector<Monster> pack{ make_monster(data, int(row->second), 6.1f, 6.1f, spawn, 0) };
         auto& monster = pack[0];
         monster.aware = true;
-        set_mode(*data, monster, "SC", kNow - 5 * 40);
+        set_mode(data, monster, "SC", kNow - 5 * 40);
         monster.mode_until = std::numeric_limits<std::uint32_t>::max();   // the breath holds its mode
         monster.breath = breath.id;
         monster.breath_state = true;
@@ -72,7 +72,7 @@ int main() try {
         monster.chase = chase;
         monster.thought_ms = kNow - 5 * 40;
         monster.next_act = kNow;
-        monster_update(*data, here, monster, foes, rng, kNow, 0.04f, crowd, shots, pack);
+        monster_update(data, here, monster, foes, rng, kNow, 0.04f, crowd, shots, pack);
         return std::move(monster);
     };
     const Monster walking = taunted(9.1f, kPlayer);
