@@ -20,7 +20,8 @@ struct TradeSide {
     int gold_offer;
     // IDs from the player's backpack before the offer, in any order.
     std::span<const int> item_ids;
-    // The recipient's item pickup gate, evaluated before either inventory changes.
+    // The recipient's read-only item pickup gate. It runs before either inventory
+    // changes and must leave both inventories and gold balances intact.
     std::function<bool(const d2s::Item&)> may_receive;
 };
 
