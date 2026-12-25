@@ -2299,6 +2299,10 @@ int run_windowed(std::vector<std::uint8_t>& framebuffer,
                 else if (screen == Screen::TcpIp && !tcpip.popup.empty()) lit = { &tcpip.popup_ok };
                 else if (screen == Screen::TcpIp && tcpip.box_open)       lit = { &tcpip.box_ok, &tcpip.box_cancel };
                 else if (screen == Screen::TcpIp)                         lit = { &tcpip.join, &tcpip.host, &tcpip.cancel };
+                else if (screen == Screen::Cinematics) {
+                    for (int index = 0; index < cin_ui.unlocked; ++index) lit.push_back(&cin_ui.entry[std::size_t(index)]);
+                    lit.push_back(&cin_ui.cancel);
+                }
                 else if (screen == Screen::CharSelect && !csu.popup.empty()) lit = { &csu.popup_ok };
                 else if (screen == Screen::CharSelect && csu.pick_difficulty) lit = { &csu.difficulty_btn[0], &csu.difficulty_btn[1], &csu.difficulty_btn[2] };
                 else if (screen == Screen::CharSelect && busy)            lit = { &csu.popup_no, &csu.popup_yes };
