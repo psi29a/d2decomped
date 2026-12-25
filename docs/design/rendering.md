@@ -53,8 +53,8 @@ has now.
    (video-drivers.md "What the 3D drivers add"). Small: a counter on the
    unit, set by the get-hit and block commands, and one solid-colour blit
    of the COF layers. It's a 3D-mode feature, so a toggle,
-   `--toggle hit_flash=on|off`, with deviations.md naming the driver it
-   comes from. Direct3D's offset is still to read.
+   `--toggle hit_flash=on|off`, with deviations.md naming the drivers it
+   comes from. Glide and Direct3D draw it alike.
    - Cost: half a day, plus a look at Glide under a wrapper if one runs.
 3. **Coloured light** (Glide / Direct3D only). The light records already
    carry RGB (lighting.md: the environment's colour, missiles' and
