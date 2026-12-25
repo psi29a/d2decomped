@@ -108,7 +108,13 @@ auto World::act5_enter(const Level& from, const Level& into) -> void {
         prison.enter(quests(), from.id, into.id);
         if (!was_gone && prison.town_left) nihlathak_leaves();
         act5_hide();
-        if (from.id == d2d::rules::act5_detail::kFrozenRiver) frozen_kept = false;   // her level is left: her unit goes with it
+        if (from.id == d2d::rules::act5_detail::kFrozenRiver) {   // her level is left: her unit goes with it, once nobody else is there
+            bool still_there = false;
+            each_player_anywhere([&](const Player& other) {
+                if (&other != actor && level_of(other)->id == d2d::rules::act5_detail::kFrozenRiver) still_there = true;
+            });
+            if (!still_there) frozen_kept = false;
+        }
         betrayal.enter(quests(), from.id, into.id);
         eve.enter(quests(), from.id, into.id);
         rite.enter(quests(), from.id, into.id, int(actor->character.stats.get(d2d::d2s::kLevel)), actor->character.header.active_difficulty());
