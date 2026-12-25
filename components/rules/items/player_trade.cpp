@@ -3,11 +3,11 @@
 
 #include "wear.hpp"
 
+#include <d2s_items.hpp>
+
 #include <algorithm>
-#include <cstddef>
 #include <iterator>
 #include <optional>
-#include <utility>
 #include <vector>
 
 namespace d2d::rules {
@@ -93,25 +93,25 @@ TradeResult accept_player_trade(const Tables& tables, const TradeSide& first, co
     if (const auto result = check_gold(first, second, 0); result.failure != TradeFailure::none) return result;
     if (const auto result = check_gold(second, first, 1); result.failure != TradeFailure::none) return result;
 
-    auto a = split_inventory(tables, first);
-    if (!a) return { TradeFailure::invalid, 0 };
-    auto b = split_inventory(tables, second);
-    if (!b) return { TradeFailure::invalid, 1 };
+    auto first_pack = split_inventory(tables, first);
+    if (!first_pack) return { TradeFailure::invalid, 0 };
+    auto second_pack = split_inventory(tables, second);
+    if (!second_pack) return { TradeFailure::invalid, 1 };
 
-    if (!place_offers(tables, second, b->kept, a->offered, false)) return { TradeFailure::no_room, 1 };
-    if (!place_offers(tables, first, a->kept, b->offered, false)) return { TradeFailure::no_room, 0 };
-    if (!may_receive(second, a->offered)) return { TradeFailure::item_refused, 1 };
-    if (!may_receive(first, b->offered)) return { TradeFailure::item_refused, 0 };
+    if (!place_offers(tables, second, second_pack->kept, first_pack->offered, false)) return { TradeFailure::no_room, 1 };
+    if (!place_offers(tables, first, first_pack->kept, second_pack->offered, false)) return { TradeFailure::no_room, 0 };
+    if (!may_receive(second, first_pack->offered)) return { TradeFailure::item_refused, 1 };
+    if (!may_receive(first, second_pack->offered)) return { TradeFailure::item_refused, 0 };
 
-    auto into_b = place_offers(tables, second, b->kept, a->offered, true);
-    if (!into_b) return { TradeFailure::move_failed, 1 };
-    auto into_a = place_offers(tables, first, a->kept, b->offered, true);
-    if (!into_a) return { TradeFailure::move_failed, 0 };
+    auto into_second = place_offers(tables, second, second_pack->kept, first_pack->offered, true);
+    if (!into_second) return { TradeFailure::move_failed, 1 };
+    auto into_first = place_offers(tables, first, first_pack->kept, second_pack->offered, true);
+    if (!into_first) return { TradeFailure::move_failed, 0 };
 
-    a->kept.insert(a->kept.end(), std::make_move_iterator(into_a->begin()), std::make_move_iterator(into_a->end()));
-    b->kept.insert(b->kept.end(), std::make_move_iterator(into_b->begin()), std::make_move_iterator(into_b->end()));
-    first.inventory.swap(a->kept);
-    second.inventory.swap(b->kept);
+    first_pack->kept.insert(first_pack->kept.end(), std::make_move_iterator(into_first->begin()), std::make_move_iterator(into_first->end()));
+    second_pack->kept.insert(second_pack->kept.end(), std::make_move_iterator(into_second->begin()), std::make_move_iterator(into_second->end()));
+    first.inventory.swap(first_pack->kept);
+    second.inventory.swap(second_pack->kept);
     first.gold = first.gold - first.gold_offer + second.gold_offer;
     second.gold = second.gold - second.gold_offer + first.gold_offer;
     return {};

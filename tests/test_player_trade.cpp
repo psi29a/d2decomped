@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // test-links: rules
+#include <d2s_items.hpp>
 #include <player_trade.hpp>
 #include <rules.hpp>
 
@@ -124,19 +125,19 @@ void run(const d2d::rules::Tables& tables, const Scenario& scenario) {
 }
 
 void invalid_offers(const d2d::rules::Tables& tables) {
-    std::vector<Item> a{ placed('s', 0, 10), placed('s', 2, 20) };
-    a[1].panel = d2d::d2s::item_panel::kStash;
-    std::vector<Item> b{ placed('s', 1, 30) };
+    std::vector<Item> first_pack{ placed('s', 0, 10), placed('s', 2, 20) };
+    first_pack[1].panel = d2d::d2s::item_panel::kStash;
+    std::vector<Item> second_pack{ placed('s', 1, 30) };
     int gold_a = 20;
     int gold_b = 30;
-    const auto before_a = item_state(a);
-    const auto before_b = item_state(b);
+    const auto before_a = item_state(first_pack);
+    const auto before_b = item_state(second_pack);
     const auto allow = [](const Item&) { return true; };
-    const TradeSide second{ b, gold_b, 1, kColumns, kRows, 10, {}, allow };
+    const TradeSide second{ second_pack, gold_b, 1, kColumns, kRows, 10, {}, allow };
     for (const auto& ids : { std::vector{ 99 }, std::vector{ 10, 10 }, std::vector{ 20 } }) {
-        const TradeSide first{ a, gold_a, 1, kColumns, kRows, 10, ids, allow };
+        const TradeSide first{ first_pack, gold_a, 1, kColumns, kRows, 10, ids, allow };
         assert((d2d::rules::accept_player_trade(tables, first, second) == TradeResult{ TradeFailure::invalid, 0 }));
-        assert(item_state(a) == before_a && item_state(b) == before_b);
+        assert(item_state(first_pack) == before_a && item_state(second_pack) == before_b);
         assert(gold_a == 20 && gold_b == 30);
     }
 }
