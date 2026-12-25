@@ -5,6 +5,7 @@
 #include "audio/sound_cache.hpp"
 #include "audio/sound_reads.hpp"
 #include "common.hpp"
+#include "load_ahead.hpp"
 #include "platform.hpp"
 
 #include <install.hpp>
@@ -204,6 +205,8 @@ struct Audio {
     bool music_job_stereo = false;               // the song's row's Stereo, given to `music` once it lands
     std::unordered_map<std::string, std::vector<std::byte>> file_cache;
     SoundCache<Decoded> recent_sounds{ 24u << 20 };
+    std::unique_ptr<LoadAhead<Decoded>> sounds_ahead;
+    bool sounds_ahead_failed = false;
 
     void init() {
         dev = alcOpenDevice(nullptr);
@@ -542,8 +545,41 @@ struct Audio {
         }
         return wav;
     }
+    // World sounds (never songs) to have unpacked before they play.
+    void load_ahead(const GameData& game_data, std::vector<std::string> files) {
+        if (!ok || sounds_ahead_failed) return;
+        try {
+            if (!sounds_ahead)
+                sounds_ahead = std::make_unique<LoadAhead<Decoded>>([archives = std::make_shared<const d2d::mpq::Stack>(game_data.mpqs.reopen())](const std::string& file) {
+                    LoadAhead<Decoded>::Ready ready;
+                    for (const auto& attempt : sound_reads(file, false)) {
+                        if (attempt.from_music) continue;
+                        const auto wav = archives->try_read(attempt.path);
+                        if (!wav) continue;
+                        if (auto decoded = decode(*wav)) {
+                            ready.bytes = decoded->pcm.size();
+                            ready.value = std::make_shared<const Decoded>(std::move(*decoded));
+                        }
+                        break;
+                    }
+                    return ready;
+                }, 16u << 20);
+        } catch (const std::exception& error) {
+            sounds_ahead_failed = true;
+            d2d::log::warn("sounds won't load ahead: {}", error.what());
+            return;
+        }
+        std::vector<LoadAhead<Decoded>::Files> list;
+        list.emplace_back([files = std::move(files)] { return files; });
+        sounds_ahead->want(std::move(list));
+    }
     std::shared_ptr<const Decoded> unpacked(const GameData& game_data, const GameData::Sound& snd, int index) {
         if (auto kept = recent_sounds.find(index)) return kept;
+        if (sounds_ahead && !snd.music)
+            if (auto ready = sounds_ahead->take(snd.file)) {
+                recent_sounds.keep(index, ready, ready->pcm.size());
+                return ready;
+            }
         const auto wav = read_wav(game_data, snd, index);
         if (!wav) return nullptr;
         auto decoded = decode(*wav);

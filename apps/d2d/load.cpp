@@ -6,6 +6,7 @@
 #include "frontend/save_list.hpp"
 #include "input/cursor_anim.hpp"
 #include "input/keyconfig.hpp"
+#include "load_ahead.hpp"
 #include "panels/gamemenu.hpp"
 #include "scene.hpp"
 #include "ui.hpp"
@@ -40,7 +41,6 @@
 #include <cstdint>
 #include <cstdio>
 #include <cstdlib>
-#include <cstring>
 #include <exception>
 #include <filesystem>
 #include <format>
@@ -52,6 +52,7 @@
 #include <span>
 #include <stdexcept>
 #include <string>
+#include <string_view>
 #include <system_error>
 #include <thread>
 #include <tuple>
@@ -102,32 +103,36 @@ Scene::PlayerAnim load_composite(const d2d::mpq::Stack& mpqs,
     return out;
 }
 
+std::vector<LayerFile> npc_layer_files(const Npc& npc, std::string_view mode, const d2d::cof::Cof& cof) {
+    std::vector<LayerFile> files;
+    for (const auto& layer : cof.layer_defs()) {
+        if (layer.type >= 16) continue;
+        std::string comp = npc.comp[layer.type].empty() ? "lit" : npc.comp[layer.type];   // 0x503740
+        std::string weapon_class = layer.weapon_class;
+        for (auto* text : { &comp, &weapon_class }) for (auto& letter : *text) letter = char(std::toupper(letter));
+        // 0x4daa00: a unit's token.
+        files.push_back({ layer.type, std::format(R"(data\global\{}\{}\{}\{}{}{}{}{}.dcc)", npc.root, npc.code, kLayerCode[layer.type],
+                                                  npc.code, kLayerCode[layer.type], comp, mode, weapon_class) });
+    }
+    return files;
+}
+
 Scene::PlayerAnim load_npc_composite(const d2d::mpq::Stack& mpqs, const Npc& npc,
-                                     const std::string& mode) {
+                                     const std::string& mode, std::shared_ptr<SpriteStore> store) {
     Scene::PlayerAnim out;
     auto cof = npc_cof(mpqs, npc, mode);                      // the COF and timing (gamedata.cpp)
     if (!cof.ok) return out;
-    char path[256] = "";
-    try {
-        out.cof = std::move(cof.cof);
-        static_cast<GameData::AnimTiming&>(out) = std::move(cof.timing);
-        for (const auto& layer : out.cof.layer_defs()) {
-            if (layer.type >= 16) continue;
-            std::string comp = npc.comp[layer.type].empty() ? "lit" : npc.comp[layer.type];   // 0x503740
-            std::string weapon_class = layer.weapon_class;
-            for (auto* text : { &comp, &weapon_class }) for (auto& letter : *text) letter = char(std::toupper(letter));
-            // 0x4daa00: a unit's token.
-            std::snprintf(path, sizeof(path), R"(data\global\%s\%s\%s\%s%s%s%s%s.dcc)",
-                          npc.root.c_str(), npc.code.c_str(), kLayerCode[layer.type], npc.code.c_str(),
-                          kLayerCode[layer.type], comp.c_str(), mode.c_str(), weapon_class.c_str());
-            if (auto bytes = mpqs.try_read(path)) { out.dcc[layer.type] = std::move(*bytes); continue; }
-            // Some objects' parts are DC6 (the hellgate's): its frames as the DCC's, anchored at their offsets.
-            std::strcpy(path + std::strlen(path) - 3, "dc6");
-            if (auto bytes = mpqs.try_read(path)) out.decoded[layer.type] = dc6_as_dcc(*bytes);
-        }
-    } catch (const std::exception& error) {
-        d2d::log::warn("{}: {}", path, error.what());
-    }
+    out.cof = std::move(cof.cof);
+    static_cast<GameData::AnimTiming&>(out) = std::move(cof.timing);
+    for (auto& file : npc_layer_files(npc, mode, out.cof)) out.files[file.layer] = std::move(file.path);
+    out.open_layer = [&mpqs, sprites = std::move(store)](const std::string& file) -> std::shared_ptr<const d2d::dcc::Sprite> {
+        if (sprites)
+            if (auto ready = sprites->take(file)) return ready;
+        if (const auto bytes = mpqs.try_read(file)) return std::make_shared<const d2d::dcc::Sprite>(*bytes);
+        // Some objects' parts are DC6 (the hellgate's): its frames as the DCC's, anchored at their offsets.
+        if (const auto bytes = mpqs.try_read(file.substr(0, file.size() - 3) + "dc6")) return std::make_shared<const d2d::dcc::Sprite>(dc6_as_dcc(*bytes));
+        return nullptr;
+    };
     return out;
 }
 
@@ -409,6 +414,23 @@ void load_monster_sprites(Scene& scene, const d2d::mpq::Stack& mpqs) {
 
 }  // namespace
 
+// Without it a sprite loads as it's first drawn.
+static void start_sprite_store(Scene& scene, const d2d::mpq::Stack& mpqs) try {
+    scene.sprite_archives = std::make_shared<const d2d::mpq::Stack>(mpqs.reopen());
+    scene.sprite_store = std::make_shared<SpriteStore>([archives = scene.sprite_archives](const std::string& path) {
+        SpriteStore::Ready ready;
+        if (const auto file = archives->try_read(path)) {
+            auto sprite = std::make_shared<const d2d::dcc::Sprite>(*file);
+            for (const auto& frame : sprite->frames()) ready.bytes += frame.pixels.size();
+            ready.value = std::move(sprite);
+        }
+        return ready;
+    }, 128u << 20);
+} catch (const std::exception& error) {
+    scene.sprite_store = nullptr;
+    d2d::log::warn("sprites won't load ahead: {}", error.what());
+}
+
 // One that doesn't parse stays in the save (write_save keeps it) and no golem comes.
 static std::optional<d2d::d2s::Item> golem_of(std::span<const std::byte> bytes, const d2d::d2s::ItemTables& tables) {
     try { return d2d::d2s::parse_golem(bytes, tables).item; }
@@ -685,6 +707,7 @@ std::string finish_scene(Scene& scene, const fs::path& save_dir, std::uint32_t m
         load_ui_sprites(scene, mpqs);
         load_monster_sprites(scene, mpqs);
         load_act_palettes(scene, mpqs, 0);
+        start_sprite_store(scene, mpqs);
         want_nearby(scene, scene.town);         // the town's neighbours build while the menus run (deviations.md improvement 8)
         d2d::log::info("Scene loaded in {} ms.", d2d::log::ms() - start_ms);
         return {};
