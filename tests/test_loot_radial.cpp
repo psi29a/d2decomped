@@ -83,11 +83,21 @@ int main() try {
     push(wheel, 4, .9f);
     assert(wheel.selected_id() == 106);
     push(wheel, 2);
+    assert(wheel.selected_id() == 103);
     push(wheel, 3);
-    assert(wheel.selected_id() == 104);
+    wheel.take();
+    push(wheel, 1);                                                            // a move right after a take counts at once
+    assert(wheel.selected_id() == 102);
+    // A page of two under the held stick: its parts are bigger, and the stick hasn't chosen one.
+    wheel.aim(0.f, -1.f);                                                      // up, where the first part starts
+    wheel.aim(-.7f, .1f);                                                      // to the left
     wheel.change_page(1);
-    push(wheel, 1);
+    wheel.aim(-.7f, .1f);
+    wheel.aim(-.72f, .08f);
     assert(wheel.selected_id() == 201);
+    wheel.aim(.7f, .1f);
+    wheel.aim(-.7f, .1f);                                                      // over and back: now it has
+    assert(wheel.selected_id() == 202);
 
     // Everything that fits, best first; a page left empty is passed over.
     wheel.reset(ids);
