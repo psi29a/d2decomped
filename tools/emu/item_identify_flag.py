@@ -53,6 +53,7 @@ class Identify:
     """FUN_00562590 over a hooked machine."""
 
     def __init__(self):
+        """Map game.exe, build the item, owner and inventory, hook the callees."""
         e = self.e = emu.Emu(real=(0x6280A0, 0x628140, 0x6280D0, 0x628170))
         self.game, self.owner, self.inv, self.item, self.data = (e.alloc(0x200) for _ in range(5))
         self.calls = []
@@ -60,12 +61,15 @@ class Identify:
         e.w32(self.item + 0x14, self.data)
 
         def log(name, args):
+            """A hook that records (name, args) and returns 0."""
             def hooked(h):
+                """Log one call of the hooked callee."""
                 self.calls.append((name, args(h)))
                 return 0
             return hooked
 
         def regs(h):
+            """The fastcall pair (ECX, EDX) of the call being hooked."""
             return (h.mu.reg_read(UC_X86_REG_ECX), h.mu.reg_read(UC_X86_REG_EDX))
 
         e.hook(0x55FE00, log("identify", lambda h: (regs(h), h.arg(0))), 1)
@@ -74,6 +78,7 @@ class Identify:
         e.hook(0x553380, log("notify", lambda h: (regs(h), h.arg(0))), 1)
 
     def run(self, flags, transient, with_inv):
+        """Run FUN_00562590 on an item with these flag words; (flag word after, calls)."""
         e = self.e
         e.w32(self.data + 0x18, flags)
         e.w32(self.data + 0x14, transient)
