@@ -93,6 +93,15 @@ ilvl, the item (for `mod`, usetype, useitem), usetype's base (output a's
 when the count is exactly qty (1 if none), or at least qty once a
 stackable item matched.
 
+`tools/emu/cube_matcher.py` runs the stock slot walk with synthetic
+inventory and base records. The count is of matching item records, so
+a stack holding several units still contributes one. A matching stackable
+base switches the slot to an at-least check. The slot marks every matching
+record used, even where one stack would satisfy its minimum. Subsequent
+slots skip those records, including when one slot matches a class and the
+other matches a type. The fixture also checks the last matching item of
+slot zero as the source for each mod output in these cases.
+
 ## What it makes (FUN_00565ab0)
 
 Each output:

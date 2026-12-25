@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // test-links: dcc font game
-// test-sources: apps/d2d/common.cpp apps/d2d/items/items.cpp apps/d2d/skills/tree.cpp
+// test-sources: apps/d2d/common.cpp apps/d2d/items/items.cpp apps/d2d/render/canvas.cpp apps/d2d/render/draw_list.cpp apps/d2d/skills/tree.cpp
 // test-includes: apps/d2d
 // The HUD's hit boxes and the skill tree's icon spots against game.exe at 800x600 (ui_hit_boxes_cases.inc,
 // tools/emu/ui_hit_boxes.py): the run button (FUN_00497440), the New Stats / New Skills buttons (FUN_004a6580,

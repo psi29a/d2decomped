@@ -14,12 +14,12 @@ Locally: `make android`, with the Android SDK in `$ANDROID_HOME` (default
 `~/Library/Android/sdk`) holding an `ndk/` 27 or later (16 KB pages), a
 `build-tools/` 35 or later (its `zipalign` aligns for them) and a
 `platforms/android-35` or later (what SDL 3.4.16's Java is built against),
-a JDK, and Qt 6.12.0 twice: for Android in `$QT_ANDROID` (default
-`~/Qt/6.12.0/android_arm64_v8a`) and for this machine in `$QT_HOST_PATH`
+a JDK, and Qt 6.12.1 twice: for Android in `$QT_ANDROID` (default
+`~/Qt/6.12.1/android_arm64_v8a`) and for this machine in `$QT_HOST_PATH`
 (default Homebrew's `qt`), the two at the same version:
 
 ```sh
-uvx --from aqtinstall aqt install-qt all_os android 6.12.0 android_arm64_v8a -O ~/Qt
+uvx --from aqtinstall aqt install-qt all_os android 6.12.1 android_arm64_v8a -O ~/Qt
 ```
 
 The script stops at once on an older NDK or build-tools.
@@ -51,6 +51,8 @@ with `adb pull` before).
   frames want more, so it runs itself again on a thread of 16 MB.
 - Qt 6.12 for Android is prebuilt, from Qt's own mirrors; its Android floor
   (API 28) is the APK's.
+  6.12.1 at least: with an accessibility service on, 6.12.0 aborts when the
+  launcher opens a dropdown ("Failed to acquire deadlock protector").
 - SDL3 3.4.16 and OpenAL Soft 1.25.2 (static, on OpenSL ES) are built from
   source, pinned by SHA-256, as for the Switch.
 - No Gradle: the script calls the SDK's `aapt2`, `d8`, `zipalign` and

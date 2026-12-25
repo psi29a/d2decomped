@@ -200,7 +200,9 @@ auto World::view() const -> View {
                                       pet.monster.one_shots, 0,
                                       pet_states(pet, *actor),
                                       pet.monster.id, std::uint32_t(actor->id), pet.monster.type });
+                view.pets.back().npc.colour = monster_colour(pet.monster, true);
             }
+        const auto hostile_to = [&](const Player& other) { return actor->relations.get(actor->id, other.id, d2d::rules::kRelationHostile) != 0; };
         for (const auto& player : players) {                  // the party's mercs and summons, as ours
             if (player.get() == actor || !here(*player)) continue;   // split levels: this level's party
             if (player->merc && player->merc_npc) {                // its life isn't shown (our own pets' portraits only)
@@ -209,6 +211,7 @@ auto World::view() const -> View {
                                             int(fight.merc_gear(*player).sum[std::size_t(d2d::d2s::kFasterGetHitRate)]),
                                             live ? states_over(player->merc->unit.x, player->merc->unit.y, player->merc_aura, *player, &*player->merc, false, 1) : std::vector<std::string_view>{},
                                             player->merc->id, std::uint32_t(player->id), player->merc->type });
+                view.party_pets.back().npc.colour = player->merc_npc->type_colour();
             }
             for (const auto& pet : player->pets)
                 if (pet.where == level) {
@@ -217,6 +220,7 @@ auto World::view() const -> View {
                                                 std::clamp(pet.monster.hit_points * 100 / std::max(pet.monster.stats.hit_points, 1), 0, 100), pet.monster.one_shots, 0,
                                                 pet_states(pet, *player),
                                                 pet.monster.id, std::uint32_t(player->id), pet.monster.type });
+                    view.party_pets.back().npc.colour = monster_colour(pet.monster, !hostile_to(*player));
                 }
         }
         // Run on draws RN only while they walk and have stamina (FUN_0057f090), as our own player.
@@ -231,7 +235,7 @@ auto World::view() const -> View {
                 view.others.push_back({ player->player, cls, player->character.name, std::uint32_t(player->id),
                                         player->character.appearance ? *player->character.appearance : game_data->starting_gear[std::size_t(cls)],
                                         player->ghost ? -1 : player->pmode, running(*player), std::move(states), player->ghost,
-                                        actor->relations.get(actor->id, player->id, d2d::rules::kRelationHostile) != 0, false, walk_percent(*player, now),
+                                        hostile_to(*player), false, walk_percent(*player, now),
                                         player->one_shots });
                 view.others.back().unit.rush = rush_of(*game_data, *player, now);
                 if (player->pmode < 0) view.others.back().unit.cast_light = 0;
@@ -398,10 +402,13 @@ auto World::view() const -> View {
         }
         view.has_character = true;
         view.header = actor->character.header; view.stats = actor->character.stats; view.items = actor->character.items; view.held = actor->held;
+        view.merc_items = actor->character.merc_items;
         view.hire_offers = hire_offers(act());
         return view;
     }
 
+// The actor's save header: the held item stowed, Resurrect's hand undone, places, level, time, map and the look
+// (FUN_00568f20 -> FUN_0063e510 with the player's class and mode).
 auto World::save_header() -> d2d::d2s::Header {
         stow_held(*game_data, actor->character.header.cls, actor->character.items, actor->held);                  // the item in hand goes back first
         auto header = actor->character.header;
@@ -411,9 +418,12 @@ auto World::save_header() -> d2d::d2s::Header {
         header.level = std::uint8_t(std::clamp<std::int64_t>(actor->character.stats.get(d2d::d2s::kLevel), 1, 99));
         header.last_played = std::uint32_t(std::uint64_t(std::time(nullptr)) & 0xffffffffu);   // the save's 32 bits
         header.map_id = game_data->map_seed;
-        if (actor->character.appearance)   // the save's tints leave states out (FUN_0062c100's state loop sets no tint byte)
+        // The save's tints leave states out (FUN_0062c100's state loop sets no tint byte); its
+        // crossbow rule asks the player's mode (FUN_0063d930 -> FUN_0064f380 with mode -1).
+        if (actor->character.appearance)
             header.set_look(game_data->item_pieces.empty() || game_data->comp.empty() ? *actor->character.appearance
-                : game_data->look_of(actor->character.items, {}, d2d::compcode::LookTarget::save));
+                : game_data->look_of(actor->character.items, {}, d2d::compcode::LookTarget::save,
+                                       int(actor->character.header.cls), actor->pmode));
         return header;
     }
 

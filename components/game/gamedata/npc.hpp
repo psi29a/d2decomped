@@ -124,11 +124,18 @@ struct Npc {
     int light = 0;                       // a monster's light radius, subtiles (MonStats2 Light)
     int bleed = 0;                       // MonStats2 bleed: how much blood it sheds
     int trans_lvl = 0;                   // MonStats TransLvl: its palshift.dat colour (Fallen 0, Carver 1 ...)
+    // The palshift.dat table a colour is drawn with, -1 none (FUN_00477530): 0 and 1 only on the Necromancer's skeletons.
+    [[nodiscard]] static constexpr int palshift_table(int colour, int hc_idx) {
+        constexpr int kNecroSkeleton = 0x16b, kNecroMage = 0x16c;
+        const int first = hc_idx == kNecroSkeleton || hc_idx == kNecroMage ? 0 : 2;
+        return colour >= first && colour <= 7 ? colour : -1;
+    }
+    [[nodiscard]] int type_colour() const { return trans_lvl < 8 ? trans_lvl + 2 : 2; }   // before a boss's or a Utrans colour (FUN_00466360)
     bool no_unique_shift = false;        // MonStats2 noUniqueShift: a unique keeps its type's colour
     bool dead_col = false;               // MonStats2 deadCol (flag 19): its corpse keeps collision, never shatters
     int height = 0;                      // MonStats2 Height (+0xb): its shattered death's ice (rules::shatter_rows)
     std::array<int, 3> utrans{};         // MonStats2 Utrans by difficulty (0: none)
-    int colour = 0;                      // the colour it's drawn in (FUN_00466360; the client's Scene::monster_map), 0/1 none
+    int colour = 0;                      // the colour it's drawn in (FUN_00466360; the client's Scene::monster_map), 0/1 the skeleton pets' alone
     int overlay_class = 0;               // which Overlay.txt Height it takes: MonStats2 OverlayHeight - 1 (FUN_006223a0)
     int hit_class = 0;                   // MonStats2 HitClass (+0x14, FUN_00623c20): the swing a weaponsnd / stsounddelay skill start times
     std::array<std::uint8_t, 8> lit{};   // an object's light radius in each mode NU OP ON S1..S5 (objects.txt Lit0..7)

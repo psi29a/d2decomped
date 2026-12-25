@@ -143,7 +143,7 @@ struct Mouse {
 //     (WideButtonBlank / WideButtonBlank02 / NarrowButtonBlank.)
 // There is NO hover-only frame — D2 signals hover by brightening the LABEL
 // instead. Callers pick the label tint separately.
-void blit_button_chrome(std::vector<std::uint8_t>& framebuffer,
+void blit_button_chrome(const Canvas& framebuffer,
                         const d2d::palette::Palette& pal,
                         const d2d::dc6::Sprite& chrome,
                         int x, int y, bool pressed);
@@ -351,7 +351,7 @@ inline bool speech_line_visible(int baseline, int cell, int box_top = kSpeechBox
 
 Speech start_speech(const Scene& scene, int npc, std::uint16_t string, std::uint32_t now_ms);
 
-void draw_speech(std::vector<std::uint8_t>& framebuffer, const Scene& scene, const Speech& speech, std::uint32_t now_ms, bool touch_layout = false);
+void draw_speech(const Canvas& framebuffer, const Scene& scene, const Speech& speech, std::uint32_t now_ms, bool touch_layout = false);
 
 // FUN_004b8100: a black box at draw mode 1 (half transparent) in its frame of
 // boxpieces (FUN_00452e50 on x .. x + w - 1, y .. y + h - 1), each line's text
@@ -361,12 +361,12 @@ void draw_speech(std::vector<std::uint8_t>& framebuffer, const Scene& scene, con
 // respec 0x4b5b44, a refused trade 0x4b55c1, hire 0x4b5d26. Mode 2, the
 // window's default (FUN_004b7eb0), draws UI\CURSOR\focus16 either side
 // instead; d2d has no window left in it.
-void draw_npc_menu(std::vector<std::uint8_t>& framebuffer, const Scene& scene, const NpcMenuState& menu,
+void draw_npc_menu(const Canvas& framebuffer, const Scene& scene, const NpcMenuState& menu,
                    std::uint32_t now_ms);
 // The box darkened to half (draw mode 1).
-void shade_box(std::vector<std::uint8_t>& framebuffer, int x, int y, int width, int height);
+void shade_box(const Canvas& framebuffer, int x, int y, int width, int height);
 // FUN_00452e50: UI\menu\boxpieces round {left, top, last_x, last_y} (rules::box_piece_cels).
-void draw_box_frame(std::vector<std::uint8_t>& framebuffer, const Scene& scene, int left, int top, int last_x, int last_y);
+void draw_box_frame(const Canvas& framebuffer, const Scene& scene, int left, int top, int last_x, int last_y);
 
 // The character-creation screen over the Character it makes; name entry
 // (SDL text input) fills Character::name, capped at 15 chars like D2's

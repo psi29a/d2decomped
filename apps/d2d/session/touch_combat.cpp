@@ -6,6 +6,7 @@
 #include "input/teleport_aim.hpp"
 #include "input/touch/gestures.hpp"
 #include "input/touch/input.hpp"
+#include "render/canvas.hpp"
 #include "scene.hpp"
 #include "screen.hpp"
 #include "skills/pad.hpp"
@@ -14,6 +15,7 @@
 #include <gamedata.hpp>
 #include <level_ids.hpp>
 #include <monsters.hpp>
+#include <palette.hpp>
 #include <skills.hpp>
 #include <spawning.hpp>
 
@@ -23,6 +25,7 @@
 #include <cstdint>
 #include <iterator>
 #include <numbers>
+#include <optional>
 #include <string>
 #include <string_view>
 #include <utility>
@@ -90,6 +93,20 @@ std::vector<pad::Candidate> touch_skill_foes(const View& view, const Scene& scen
 
 } // namespace
 
+// Where Teleport to (x, y) comes down, by the rules its cast is held to; none when it wouldn't go.
+auto ClientSession::teleport_spot(const UnitState& unit, float x, float y) const -> std::optional<std::pair<float, float>> {
+    if (d2d::rules::level_ids::is_town(level->id) || level->teleport == 0) return std::nullopt;
+    const int spot_x = int(std::floor(x * 5)), spot_y = int(std::floor(y * 5));
+    const int sub_x = spot_x + level->world_x * 5, sub_y = spot_y + level->world_y * 5;
+    const auto rooms = missile_rooms(*scene, *level, unit.x, unit.y, &world.fight.spawning);
+    if (!std::ranges::any_of(rooms, [&](const auto& room) { return sub_x >= room[0] && sub_y >= room[1] && sub_x < room[0] + room[2] && sub_y < room[1] + room[3]; })) return std::nullopt;
+    if (level->teleport == 2 && !pad_sees(unit, x, y)) return std::nullopt;
+    const auto spot = level->warp_spot(spot_x, spot_y);
+    if (!spot) return std::nullopt;
+    if (*spot == std::pair{ spot_x, spot_y }) return std::pair{ x, y };
+    return std::pair{ (float(spot->first) + .5f) / 5, (float(spot->second) + .5f) / 5 };
+}
+
 touch::Target ClientSession::resolve_skill(PadPlayer& player_pad, int skill, float dx, float dy, bool manual, const UnitState* owner, std::string_view owner_name, int sticky) const {
     touch::Target target;
     target.skill = skill;
@@ -116,6 +133,15 @@ touch::Target ClientSession::resolve_skill(PadPlayer& player_pad, int skill, flo
     target.x += offset.x;
     target.y += offset.y;
     if (info->target_corpse || info->srvdofunc == d2d::rules::ServerDoFunction::kCorpseExplosion) {
+        if (owner) {                                 // a pad: the corpse that catches the most, or the nearest to raise
+            const bool explodes = info->srvdofunc == d2d::rules::ServerDoFunction::kCorpseExplosion || info->srvdofunc == d2d::rules::ServerDoFunction::kPoisonExplosion;
+            const auto corpses = pad_corpses(player_pad, explodes, unit);
+            const auto aim = pad::Aim{ .reach = 12.f, .cone_cos = -2.f, .angle_weight = pad_steering(player_pad) ? pad::kSteerAngleWeight : 0.f };
+            const int picked = pad::pick_target(unit.x, unit.y, facing.x, facing.y, corpses, -1, aim);
+            target.valid = picked >= 0;
+            if (target.valid) { target.x = corpses[std::size_t(picked)].x; target.y = corpses[std::size_t(picked)].y; target.unit = corpses[std::size_t(picked)].id; }
+            return target;
+        }
         const float wanted_x = manual ? target.x : unit.x, wanted_y = manual ? target.y : unit.y;
         float distance = manual ? 4.f : 12.f;
         target.valid = false;
@@ -129,7 +155,26 @@ touch::Target ClientSession::resolve_skill(PadPlayer& player_pad, int skill, flo
             }
         return target;
     }
-    if (teleport && level) {
+    if (teleport && level && owner) {                  // a pad: the furthest spot that way it can land on
+        const float whole_x = target.x - unit.x, whole_y = target.y - unit.y;
+        const float whole = std::max(std::hypot(whole_x, whole_y), .01f);
+        constexpr int kSteps = 24;
+        float furthest = .25f;                        // nearer than this it isn't worth the mana
+        target.valid = false;
+        for (int step = kSteps; step > 0; --step) {
+            const float part = float(step) / kSteps;
+            const auto spot = teleport_spot(unit, unit.x + whole_x * part, unit.y + whole_y * part);
+            if (!spot) continue;
+            const float east = spot->first - unit.x, south = spot->second - unit.y;
+            const float along = (east * whole_x + south * whole_y) / whole, across = std::abs(east * whole_y - south * whole_x) / whole;
+            const float gained = along + across / 4;       // sliding along a wall is still somewhere to go
+            if (along < -.3f || gained <= furthest) continue;
+            furthest = gained;
+            target.valid = true;
+            target.x = spot->first; target.y = spot->second;
+            if (step == kSteps && across < .1f) break;     // where it was aimed
+        }
+    } else if (teleport && level) {
         // Preview the same room constraint and nearest free subtile the
         // existing do-27 path uses (FUN_005ca360 / FUN_0064e7b0).
         if (d2d::rules::level_ids::is_town(level->id) || level->teleport == 0) target.valid = false;
@@ -150,11 +195,71 @@ touch::Target ClientSession::resolve_skill(PadPlayer& player_pad, int skill, flo
         }
     }
     if (!teleport) {
-        const auto foes = touch_skill_foes(view, *scene, level);
-        const auto aim = touch_skill_aim(*info, world.fight, manual || player_pad.move.aim || player_pad.move.active);
+        if (const auto* locked = owner ? pad_locked(player_pad, unit) : nullptr) {
+            target.x = locked->unit.x; target.y = locked->unit.y; target.unit = locked->id;
+            return target;
+        }
+        const auto foes = owner ? pad_foes(skill, unit) : touch_skill_foes(view, *scene, level);
+        auto aim = touch_skill_aim(*info, world.fight, manual || pad_steering(player_pad));
+        if (owner && pad_steering(player_pad)) {     // a pad's stick (touch passes no owner): away from the target lets it go
+            aim.steering = true;
+            aim.angle_weight = pad::kSteerAngleWeight;
+            aim = pad::assisted(aim, pad_config.aim_assist);
+        }
         if (const int picked = pad::pick_target(unit.x, unit.y, offset.x, offset.y, foes, sticky >= 0 ? sticky : player_pad.target, aim); picked >= 0) {
             const auto& foe = foes[std::size_t(picked)];
             target.x = foe.x; target.y = foe.y; target.unit = foe.id;
+        }
+    }
+    return target;
+}
+
+// The skills that take the hero to the point: Leap, Leap Attack, Whirlwind, Charge.
+bool lands_there(const d2d::rules::Skill& skill) {
+    using d2d::rules::ServerDoFunction;
+    return skill.srvdofunc == ServerDoFunction::kLeap || skill.srvdofunc == ServerDoFunction::kLeapAttack
+        || skill.srvdofunc == ServerDoFunction::kWhirlwind || skill.srvdofunc == ServerDoFunction::kCharge;
+}
+
+// The spells a pad's hold places: the ones that act at the point they are cast at, not from the caster, and the ones that land there.
+// Not Shock Web, thrown over and over, nor the ones that need a corpse.
+bool placed_skill(const d2d::rules::Skill& skill) {
+    using d2d::rules::ServerDoFunction;
+    if (skill.passive || skill.aura || skill.target_corpse) return false;
+    if (lands_there(skill)) return true;
+    switch (skill.srvdofunc) {
+        case ServerDoFunction::kMissileWall: case ServerDoFunction::kMissileAtTarget: case ServerDoFunction::kCurse:
+        case ServerDoFunction::kConfuse: case ServerDoFunction::kBladeSentinel: case ServerDoFunction::kTrap:
+        case ServerDoFunction::kDecoy: case ServerDoFunction::kBoneWall: case ServerDoFunction::kBonePrison:
+        case ServerDoFunction::kVolcano: case ServerDoFunction::kHydra:
+            return true;
+        default: return false;
+    }
+}
+
+// ponytail: the marker doesn't tell a spot the World will refuse (behind a wall, a curse's sight line).
+touch::Target ClientSession::placed_target(PadPlayer& player_pad, const UnitState& unit, std::string_view name) const {
+    const auto& aim = player_pad.teleport;
+    auto target = resolve_skill(player_pad, aim.preview.skill, 0, 0, false, &unit, name);
+    if (!aim.manual) return target;
+    const auto offset = touch_skill_offset(aim.dx, aim.dy);
+    target.x = unit.x + offset.x;
+    target.y = unit.y + offset.y;
+    target.unit = -1;
+    float nearest = pad::place_pull(pad_config.aim_assist);
+    for (const auto& foe : touch_skill_foes(view, *scene, level))
+        if (const float apart = std::hypot(foe.x - target.x, foe.y - target.y); apart < nearest) {
+            nearest = apart;
+            target.unit = foe.id;
+        }
+    if (target.unit >= 0) {
+        for (const auto& monster : view.monsters)
+            if (monster.id == target.unit) { target.x = monster.unit.x; target.y = monster.unit.y; }
+    } else if (const auto* info = scene ? scene->skills.get(target.skill) : nullptr; info && lands_there(*info) && level) {
+        const int spot_x = int(std::floor(target.x * 5)), spot_y = int(std::floor(target.y * 5));
+        if (const auto spot = level->warp_spot(spot_x, spot_y); spot && *spot != std::pair{ spot_x, spot_y }) {
+            target.x = (float(spot->first) + .5f) / 5;
+            target.y = (float(spot->second) + .5f) / 5;
         }
     }
     return target;
@@ -236,7 +341,7 @@ void ClientSession::touch_begin_skill_hold(std::int64_t finger) {
     touch_skill_hold.chases = !touch_stationary(info->id) && !world.fight.missile_skill(*info) && !Fight::spot_skill(*info);
 }
 
-void ClientSession::draw_combat_previews(std::vector<std::uint8_t>& framebuffer) {
+void ClientSession::draw_combat_previews(const Canvas& framebuffer) {
     if (!scene || !have_world || !pad_field() || view.dead) return;
     const int marker_width = fb_width(framebuffer);
     const auto teleport_marker = [&](TeleportAim& aim) {
@@ -244,17 +349,17 @@ void ClientSession::draw_combat_previews(std::vector<std::uint8_t>& framebuffer)
         const auto& target = aim.preview;
         const int centre_x = marker_width / 2 + int((target.x - cam_x - target.y + cam_y) * kIsoW / 2);
         const int centre_y = camera_screen_y() + int((target.x - cam_x + target.y - cam_y) * kIsoH / 2);
-        for (int y = -9; y <= 9; ++y) for (int x = -9; x <= 9; ++x) {
-            const float distance = std::hypot(float(x), float(y));
-            const bool mark = target.valid ? std::abs(distance - 7.f) < 1.2f
+        Pen pen(framebuffer, target.valid ? d2d::palette::Rgba{ 220, 205, 120, 0xFF } : d2d::palette::Rgba{ 235, 80, 80, 0xFF });
+        // A ground spell's is a wider ring, flattened as the ground is.
+        const int half = aim.ground ? 26 : 9;
+        for (int y = -half; y <= half; ++y) for (int x = -half; x <= half; ++x) {
+            const float distance = std::hypot(float(x), aim.ground ? float(y) * 2 : float(y));
+            const bool mark = target.valid ? std::abs(distance - (aim.ground ? 24.f : 7.f)) < (aim.ground ? 1.8f : 1.2f) || (aim.ground && distance < 3.f)
                                            : (std::abs(x - y) <= 1 || std::abs(x + y) <= 1) && std::abs(x) <= 6 && std::abs(y) <= 6;
-            const int pixel_x = centre_x + x, pixel_y = centre_y + y;
-            if (!mark || pixel_x < 0 || pixel_x >= marker_width || pixel_y < 0 || pixel_y >= ui_height()) continue;
-            auto* pixel = &framebuffer[(std::size_t(pixel_y) * std::size_t(marker_width) + std::size_t(pixel_x)) * 4];
-            pixel[0] = target.valid ? 220 : 235; pixel[1] = target.valid ? 205 : 80; pixel[2] = target.valid ? 120 : 80;
+            if (mark) pen.dot(centre_x + x, centre_y + y);
         }
     };
-    if (pad.teleport.button >= 0 && (!touch_enabled || last_device == touch::LastDevice::Gamepad)) teleport_marker(pad.teleport);
+    if (pad.teleport.placing(now_ms) && (!touch_enabled || last_device == touch::LastDevice::Gamepad)) teleport_marker(pad.teleport);
     if (touch::touch_interface_visible(touch_enabled, last_device) && touch_input.aiming) {
         const auto* info = scene->skills.get(touch_input.preview.skill);
         if (info && info->srvdofunc == d2d::rules::ServerDoFunction::kTeleport) {

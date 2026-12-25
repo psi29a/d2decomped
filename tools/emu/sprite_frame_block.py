@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 """Check SPRITECACHE's frame finder FUN_005feb80 in stock game.exe 1.14d.
 
-Run: export D2_MPQ_DIR=/home/gui/Projects/d2decomped/dev/data
+Run: export D2_MPQ_DIR=/path/to/the/local/game/data
      uv run python sprite_frame_block.py [--mutation-check]
 
 FUN_005feb80 (EAX = the decoded sprite blob, ECX = the draw state, stack: the

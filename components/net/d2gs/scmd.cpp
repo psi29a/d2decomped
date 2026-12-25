@@ -409,9 +409,79 @@ auto pong() -> Bytes {
     return out;
 }
 
+// FUN_0053b3d0: DL, u8 a0, u32 a1.
+auto id_byte_dword(std::uint8_t id, std::uint8_t byte, std::uint32_t word) -> Bytes {
+    Bytes out{ id, byte };
+    put_u32(out, word);
+    return out;
+}
+
+// FUN_0053bc50: 0x07, u16 a0, u16 a1, u8 DL (the level id; net-packets.md).
+auto map_reveal(std::uint8_t level, std::uint16_t x, std::uint16_t y) -> Bytes {
+    Bytes out{ 0x07 };
+    put_u16(out, x);
+    put_u16(out, y);
+    put_u8(out, level);
+    return out;
+}
+
+// FUN_0053ca90: 0x5c, u32 EDX.
+auto player_left(std::uint32_t player_id) -> Bytes {
+    Bytes out{ 0x5c };
+    put_u32(out, player_id);
+    return out;
+}
+
+// FUN_0053cab0: 0x77, DL.
+auto trade_action(std::uint8_t action) -> Bytes { return { 0x77, action }; }
+
+// FUN_0053cbe0: 0x79, u8 a0, u32 EDX.
+auto trade_gold(std::uint8_t ours, std::uint32_t gold) -> Bytes {
+    Bytes out{ 0x79, ours };
+    put_u32(out, gold);
+    return out;
+}
+
+// FUN_0053db70: 0x7e in the first byte of a 5-byte stack buffer it queues.
+// Deviation: game.exe never writes the other four, so the client gets four
+// bytes of the server's stack (bugs.md 113); here they are zero. The client
+// (0x45e970) doesn't read them.
+auto load_act_cofs() -> Bytes { return { 0x7e, 0, 0, 0, 0 }; }
+
+// FUN_0053dfb0: 0x8e, u8 a1, u32 EDX, u32 a0 (net-packets.md 0x8e corpse).
+auto corpse(std::uint8_t added, std::uint32_t player_id, std::uint32_t corpse_id) -> Bytes {
+    Bytes out{ 0x8e, added };
+    put_u32(out, player_id);
+    put_u32(out, corpse_id);
+    return out;
+}
+
+// FUN_0053e8f0: 26 zeroed bytes, 0x59, u32 EDX, u8 a0, the name a1 from +6
+// (FUN_004135d0 with the bound 0x7fffffff, so only its NUL stops it), then
+// u16 a2 at +0x16 and u16 a3 at +0x18 over whatever ran past +0x15. The
+// packet holds the name's first 16 bytes. Deviation: game.exe's copy of a
+// name of 20 bytes or more runs on past the packet, over its stack (bugs.md
+// 104); here it stops at 16.
+// ponytail: after its queue game.exe also calls FUN_00537860, FUN_005387c0,
+// FUN_00552f60 and FUN_0053da90 for the unit; this returns the bytes alone.
+auto assign_player(std::uint32_t player_id, std::uint8_t class_id, std::span<const std::uint8_t> name, std::uint16_t x,
+                   std::uint16_t y) -> Bytes {
+    constexpr std::size_t kNameField = 16;
+    Bytes out{ 0x59 };
+    put_u32(out, player_id);
+    put_u8(out, class_id);
+    const auto kept = name.first(std::min(name.size(), kNameField));
+    out.insert(out.end(), kept.begin(), kept.end());
+    out.resize(out.size() + kNameField - kept.size(), 0);
+    put_u16(out, x);
+    put_u16(out, y);
+    return out;
+}
+
 // FUN_0053c900 (10), 0053d710 (6), 0053d780 (8), 0053d7e0 (15), 0053d8d0
-// (7), 0053d960 (0x15), 0053e060 (0x1a): the first n bytes of the structure
-// at EDX, whose first byte the caller set to the id.
+// (7), 0053d960 (0x15), 0053e060 (0x1a), 0053c8d0 (0x28), 0053d700 (0x61),
+// 0053dfe0 (2): the first n bytes of the structure at EDX, whose first byte
+// the caller set to the id.
 auto record(std::span<const std::uint8_t> filled, std::size_t size) -> Bytes {
     const auto kept = filled.first(std::min(size, filled.size()));
     return { kept.begin(), kept.end() };

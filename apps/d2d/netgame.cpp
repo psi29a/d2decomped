@@ -158,6 +158,13 @@ auto NetGame::merc_item(std::uint16_t slot) -> void {
     send({ d2d::net::d2gs::c2s::merc_item(slot) });
 }
 
+auto NetGame::friendly_pet(std::uint32_t id) const -> bool {
+    const auto pet = std::ranges::find(pets, id, &Pet::id);
+    if (pet == pets.end()) return false;
+    const auto owner = units.find(key(0, pet->owner));
+    return owner == units.end() || (owner->second.flags & 8) == 0;
+}
+
 auto NetGame::party_button(std::uint32_t player) -> void {   // 0x49bad0
     auto* record = roster.find(player);
     const auto unit = units.find(key(0, player));
@@ -377,27 +384,36 @@ auto NetGame::handle(const d2d::net::Bytes& packet) -> void {
             if (unit.type == 0 && unit.id == self_id) { self_x = host_x = unit.x; self_y = host_y = unit.y; reassigned = true; spot_heard_ms = steady_ms(); }
         }
         break;
-    case 0x0f:   // a unit to x, y: +1 type, +2 id, +6 the command (1 walk, 0x17 run), +7 target, +0xc where it is
-        if (size >= 16) {
-            auto& unit = unit_at(packet[1], read_u32(packet, 2));
-            unit.x = read_u16(packet, 0xc); unit.y = read_u16(packet, 0xe);
-            walk(unit, read_u16(packet, 7), read_u16(packet, 9));
-            unit.running = packet[6] == 0x17;
+    case 0x0f:   // a unit to x, y: the command (1 walk, 0x17 run), s[0], s[1] the target, from the correction (FUN_0045cd40)
+        if (const auto move = d2d::net::d2gs::s2c::unit_command(packet); move && move->correction) {
+            auto& unit = unit_at(move->type, move->id);
+            unit.x = move->correction->first; unit.y = move->correction->second;
+            walk(unit, float(move->record[0]), float(move->record[1]));
+            unit.running = move->command == 0x17;
         }
         break;
-    case 0x10:   // a unit to a unit: +6 the command (0 walk, 0x18 run), +7 target type, +8 id, +0xc where it is
-        if (size >= 16) {
-            auto& unit = unit_at(packet[1], read_u32(packet, 2));
-            place(unit, read_u16(packet, 0xc), read_u16(packet, 0xe));
-            if (const auto target = units.find(key(packet[7], read_u32(packet, 8))); target != units.end() && &target->second != &unit)
+    case 0x10:   // a unit to a unit: the command (0 walk, 0x18 run), s[0] the target's type, s[1] its id (FUN_0045cd90)
+        if (const auto move = d2d::net::d2gs::s2c::unit_command(packet); move && move->correction) {
+            auto& unit = unit_at(move->type, move->id);
+            place(unit, move->correction->first, move->correction->second);
+            if (const auto target = units.find(key(int(move->record[0]), move->record[1])); target != units.end() && &target->second != &unit)
                 walk(unit, target->second.x, target->second.y);   // once, to where it is: a player's path doesn't follow (FUN_00480780)
-            unit.running = packet[6] == 0x18;
+            unit.running = move->command == 0x18;
+        }
+        break;
+    case 0x18:   // our life, mana, stamina, regeneration and place (FUN_0045d900); stats 6 / 8 / 10 as 0x95's
+        if (const auto own = d2d::net::d2gs::s2c::life_mana(packet)) {
+            host_x = own->x;
+            host_y = own->y;
+            spot_heard_ms = steady_ms();
+            stat_changes.push_back({ 6, std::int64_t(own->life) << 8, false });
+            stat_changes.push_back({ 8, std::int64_t(own->mana) << 8, false });
+            stat_changes.push_back({ 10, std::int64_t(own->stamina) << 8, false });
         }
         break;
     case 0x95:   // our life, mana, stamina and place: bits 8 id, 15, 15, 15, 16 x, 16 y
-    case 0x96:   // ... walk verify: 8 id, 15 stamina, 16 x, 16 y
-    case 0x18: { // ... 8 id, 15, 15, 15, 7, 7, 16 x, 16 y; 0x45da90, 0x45dbe0
-        const std::size_t skip = packet[0] == 0x96 ? 23 : packet[0] == 0x95 ? 53 : 67;
+    case 0x96: { // ... walk verify: 8 id, 15 stamina, 16 x, 16 y; 0x45da90, 0x45dbe0
+        const std::size_t skip = packet[0] == 0x96 ? 23 : 53;
         if (size * 8 < skip + 32) break;
         auto bits_at = [&](std::size_t first, int count) {
             std::uint32_t value = 0;
@@ -491,15 +507,7 @@ auto NetGame::handle(const d2d::net::Bytes& packet) -> void {
             d2d::client::own_item_heard(own_items, trade.ours, id, packet[1], std::move(parsed->item));
             break;
         }
-        // Another player's: what they wear is their look. A swap (7, 9)
-        // sends only the incoming item, so it pushes out that slot's old one.
-        // The weapon switch (0x17, FUN_004c3980) is the same: the item's
-        // old self and its slot's go, it goes in. Slots 0xb / 0xc aren't
-        // drawn; game.exe redoes the look only for 4 / 5.
-        // 0x4c3b00.
-        auto& worn = unit_at(0, owner).worn;
-        std::erase_if(worn, [&](const auto& entry) { return entry.first == id || entry.second.slot == parsed->item.slot; });
-        if (parsed->item.location == d2d::d2s::item_location::kEquipped) worn[id] = std::move(parsed->item);
+        d2d::client::worn_item_heard(unit_at(0, owner).worn, id, packet[3], std::move(parsed->item));
         break;
     }
     case 0x42:   // our cursor's item is gone; 0x45e270, 0x4c2050
@@ -521,10 +529,10 @@ auto NetGame::handle(const d2d::net::Bytes& packet) -> void {
     case 0x1d: if (size >= 3) stat_changes.push_back({ packet[1], packet[2], false }); break;   // stat =
     case 0x1e: if (size >= 4) stat_changes.push_back({ packet[1], read_u16(packet, 2), false }); break;
     case 0x1f: if (size >= 6) stat_changes.push_back({ packet[1], read_u32(packet, 2), false }); break;
-    case 0x0e:   // object state: +1 type (2), +2 id, +8 u32 the new mode
-        if (size >= 12 && packet[1] == 2) {
-            object_modes.push_back({ read_u32(packet, 2), int(read_u32(packet, 8)) });
-            if (const auto known = units.find(key(2, read_u32(packet, 2))); known != units.end()) known->second.object_mode = int(read_u32(packet, 8));
+    case 0x0e:   // object state: an object's (type 2) s[1] the new mode (FUN_0045cd10)
+        if (const auto state = d2d::net::d2gs::s2c::unit_command(packet); state && state->type == 2) {
+            object_modes.push_back({ state->id, int(state->record[1]) });
+            if (const auto known = units.find(key(2, state->id)); known != units.end()) known->second.object_mode = int(state->record[1]);
         }
         break;
     case 0x50:   // quest special: subtype 4 the Cairn Stones' order (FUN_004b9210 -> 0x7bf098, five u16 at +3); 0x45e370
@@ -592,15 +600,15 @@ auto NetGame::handle(const d2d::net::Bytes& packet) -> void {
             else pets.push_back({ id, read_u32(packet, 5), packet[2], read_u16(packet, 3) });
         }
         break;
-    case 0x81:   // assign merc: +2 u16 class, +4 u32 owner, +8 u32 merc id
-        if (size >= 12 && read_u32(packet, 4) == self_id) merc_id = read_u32(packet, 8);
+    case 0x81:   // assign merc: its MonStats class, owner and id (FUN_0045e890)
+        if (const auto merc = d2d::net::d2gs::s2c::merc_assign(packet); merc && merc->owner == self_id) merc_id = merc->merc;
         break;
-    case 0x0c:   // hit: +1 type, +2 id, +7 hit class, +8 life / 128
-        if (size >= 9) {
-            const int life = packet[8];
-            auto& unit = unit_at(packet[1], read_u32(packet, 2));
+    case 0x0c:   // hit: s[0] the hit class, s[1] life / 128 (FUN_0045cc70)
+        if (const auto hit = d2d::net::d2gs::s2c::unit_command(packet)) {
+            const int life = int(hit->record[1]);
+            auto& unit = unit_at(hit->type, hit->id);
             unit.life = life > 128 ? life & 0x7f : life;
-            unit.hit_class = packet[7];
+            unit.hit_class = int(hit->record[0]);
         }
         break;
     case 0x69: case 0x6b:   // a monster's unit command at x, y (+5; net-packets.md "The unit command")
@@ -688,13 +696,13 @@ auto NetGame::handle(const d2d::net::Bytes& packet) -> void {
             }
         }
         break;
-    case 0x0d:   // a unit stops at x, y: +6 its unit command (0x13 hit, 8 dying, 9 dead)
-        if (size >= 11) {
-            auto& unit = unit_at(packet[1], read_u32(packet, 2));
-            place(unit, read_u16(packet, 7), read_u16(packet, 9));
-            if (unit.type == 0) unit.mode = packet[6];   // a player's death (8, then its corpse's 9): net-packets.md "Player death"
+    case 0x0d:   // a unit stops at s[0], s[1]: its unit command (0x13 hit, 8 dying, 9 dead) (FUN_0045ccc0)
+        if (const auto stop = d2d::net::d2gs::s2c::unit_command(packet)) {
+            auto& unit = unit_at(stop->type, stop->id);
+            place(unit, float(stop->record[0]), float(stop->record[1]));
+            if (unit.type == 0) unit.mode = stop->command;   // a player's death (8, then its corpse's 9): net-packets.md "Player death"
+            if (stop->type == 0 && stop->id == self_id && stop->command == 8) died = true;
         }
-        if (size >= 11 && packet[1] == 0 && read_u32(packet, 2) == self_id && packet[6] == 8) died = true;
         break;
     case 0x8c:   // player relation: +1 the player, +5 toward whom, +9 u16 flags (1 loot, 2 not heard, 4 squelched, 8 hostile)
         // 0x4dc4c0: the flags replaced.
@@ -772,27 +780,27 @@ auto NetGame::handle(const d2d::net::Bytes& packet) -> void {
             }
         }
         break;
-    case 0x67:   // monster to x, y; +0xd i16 its velocity % (0: unchanged)
-        if (size >= 15) {
-            auto& unit = unit_at(1, read_u32(packet, 1));
-            walk(unit, read_u16(packet, 6), read_u16(packet, 8));
-            if (d2d::rules::monster_ids::is_council(unit.cls) || unit.mode == 0x15 || unit.mode == 0x16) unit.mode = packet[5];
-            if (const auto pct = std::int16_t(read_u16(packet, 0xd)); pct != 0) {
+    case 0x67:   // monster to s[0], s[1]; s[4] its velocity % (0: unchanged) (FUN_0045cde0)
+        if (const auto move = d2d::net::d2gs::s2c::unit_command(packet)) {
+            auto& unit = unit_at(move->type, move->id);
+            walk(unit, float(move->record[0]), float(move->record[1]));
+            if (d2d::rules::monster_ids::is_council(unit.cls) || unit.mode == 0x15 || unit.mode == 0x16) unit.mode = move->command;
+            if (const auto pct = std::int16_t(move->record[4]); pct != 0) {
                 unit.velocity_pct = pct;
                 unit.animation_base_velocity = pct - unit.animation_stats().velocity;
             }
         }
         break;
-    case 0x68:   // monster to a unit (+0xa type, +0xb id), from where it is; +0x12 its velocity %
-        if (size >= 20) {
-            auto& unit = unit_at(1, read_u32(packet, 1));
-            place(unit, read_u16(packet, 6), read_u16(packet, 8));
-            if (d2d::rules::monster_ids::is_council(unit.cls) || unit.mode == 0x15 || unit.mode == 0x16) unit.mode = packet[5];
-            if (const auto pct = std::int16_t(read_u16(packet, 0x12)); pct != 0) {
+    case 0x68:   // monster to a unit (s[0] type, s[1] id), from the correction; s[4] its velocity % (FUN_0045ce30)
+        if (const auto move = d2d::net::d2gs::s2c::unit_command(packet); move && move->correction) {
+            auto& unit = unit_at(move->type, move->id);
+            place(unit, move->correction->first, move->correction->second);
+            if (d2d::rules::monster_ids::is_council(unit.cls) || unit.mode == 0x15 || unit.mode == 0x16) unit.mode = move->command;
+            if (const auto pct = std::int16_t(move->record[4]); pct != 0) {
                 unit.velocity_pct = pct;
                 unit.animation_base_velocity = pct - unit.animation_stats().velocity;
             }
-            if (const auto target = units.find(key(packet[0xa], read_u32(packet, 0xb))); target != units.end() && &target->second != &unit) {
+            if (const auto target = units.find(key(int(move->record[0]), move->record[1])); target != units.end() && &target->second != &unit) {
                 walk(unit, target->second.x, target->second.y);   // then followed (kFollowRepathMs)
                 unit.follow = target->first;
                 unit.follow_ms = steady_ms();

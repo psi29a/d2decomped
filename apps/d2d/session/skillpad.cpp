@@ -5,15 +5,17 @@
 
 #include "common.hpp"
 #include "input/gamepad_map.hpp"
+#include "input/pad_glyph.hpp"
+#include "input/pad_items.hpp"
 #include "input/teleport_aim.hpp"
 #include "input/touch/input.hpp"
-#include "panels/storage_close.hpp"
 #include "skills/direct.hpp"
 #include "skills/dispatch.hpp"
 #include "skills/pad.hpp"
 #include "skills/portal.hpp"
 #include "skills/tree.hpp"
 
+#include <d2s_items.hpp>
 #include <level_ids.hpp>
 #include <log.hpp>
 #include <skills.hpp>
@@ -21,12 +23,14 @@
 #include <algorithm>
 #include <array>
 #include <cstddef>
+#include <cstdint>
 #include <filesystem>
 #include <fstream>
 #include <iterator>
 #include <string>
 #include <string_view>
 #include <system_error>
+#include <utility>
 #include <vector>
 
 namespace d2d::client {
@@ -38,6 +42,15 @@ std::filesystem::path sheet_path(const std::filesystem::path& directory, const s
 }
 
 }  // namespace
+
+// A character's skill buttons as they play: Interact on a slot's button is that slot's first set.
+auto ClientSession::played_sheet(const std::string& name) const -> skillpad::Sheet {
+    const auto found = skill_sheets.find(sheet_key(name));
+    skillpad::Sheet sheet = found == skill_sheets.end() ? skillpad::Sheet{} : found->second;
+    for (int slot = 0; slot < skillpad::kSlots; ++slot)
+        if (pad::shares_interact(pad_config.bindings, slot)) sheet.set_slot(false, slot, skillpad::kInteract);
+    return sheet;
+}
 
 auto ClientSession::sheet_key(const std::string& name) const -> std::string {
     // The folder is part of the key, so two saves with one name do not share
@@ -136,75 +149,114 @@ auto ClientSession::present_skill_pad() -> void {
     skillbar.panel_shortcuts_open = mini.open && !(left_panel_open() && mini_right());
     skillbar.portal_available = portal_tome(focused().character.name) >= 0 && level && !d2d::rules::level_ids::is_town(level->id);
     skillbar.mode_on = !game_menu.open && !controls.open
-        && (!touch_hides_classic_hud() || skillbar.picking == 3 || skill_strip >= 0);
+        && (!touch_hides_classic_hud() || skillbar.picking == 3);
     skillbar.wheel_on = false;
-    skillbar.strip_on = false;
     skillbar.legend_on = false;
     skillbar.mode_hint.clear();
+    skillbar.mode_note.clear();
+    if (now_ms < skill_note_until) skillbar.mode_note = skill_note;
     const auto& who = focused().character;
-    const auto stored = skill_sheets.find(sheet_key(who.name));
-    const skillpad::Sheet sheet = stored == skill_sheets.end() ? skillpad::Sheet{} : stored->second;
+    const skillpad::Sheet sheet = played_sheet(who.name);
     const bool alternate = skill_actions.modifier_held;
     skillbar.mode_modifier = alternate;
-    const auto label_of = [&](pad::Action action) -> std::string {
-        const auto& pair = pad_config.bindings[action];
-        const auto button = pair[0] != pad::Bindings::kNone ? pair[0] : pair[1];
-        return button == pad::Bindings::kNone ? std::string("-") : std::string(pad::label(pad_family, button));
-    };
+    const auto label_of = [&](pad::Action action) { return pad::glyph(pad_config.bindings, action); };
+    const auto bound = [&](pad::Action action) { return pad::button_of(pad_config.bindings, action) != pad::Bindings::kNone; };
     const auto shown_id = [&](int skill) {
         if (skillpad::binds_action(skill)) return skill;
         if (skill == kResurrectSkill) return skillbar.coop ? skill : skillpad::kEmpty;
         if (skill == skillpad::kUnset) skill = int(who.header.right_skill);
         return skill_known(who.name, skill) ? skill : skillpad::kEmpty;
     };
-    static constexpr std::array<pad::Action, skillpad::kSlots> kSlotActions = {
-        pad::Action::SkillSouth, pad::Action::SkillEast, pad::Action::SkillWest,
-        pad::Action::SkillNorth, pad::Action::SkillLeft, pad::Action::SkillRight };
     for (int index = 0; index < skillpad::kSlots; ++index) {
         const int skill = shown_id(sheet.slot(alternate, index));
         skillbar.mode_slots[std::size_t(index)] = skill;
-        skillbar.mode_labels[std::size_t(index)] = label_of(kSlotActions[std::size_t(index)]);
+        skillbar.mode_other[std::size_t(index)] = shown_id(sheet.slot(!alternate, index));
+        skillbar.mode_labels[std::size_t(index)] = label_of(pad::kSkillSlots[std::size_t(index)]);
     }
-    const std::string trigger = std::string(pad::label(pad_family, pad::Button::LeftTrigger));
-    const std::string main_label = label_of(pad::Action::MainSkill);
     skillbar.mode_main = shown_id(sheet.trigger(alternate));
-    skillbar.mode_main_label = alternate ? trigger + "+" + main_label : main_label;
-    skillbar.mode_set = trigger;
+    skillbar.mode_other[skillpad::kSlots] = shown_id(sheet.trigger(!alternate));
+    skillbar.mode_main_label = label_of(pad::Action::MainSkill);
+    skillbar.mode_set = pad::glyph(pad::Button::LeftTrigger);
+    // Show Items on a button of its own takes the place of the slot it left without one.
+    if (bound(pad::Action::ShowItems))
+        for (std::size_t index = 0; index < pad::kSkillSlots.size(); ++index)
+            if (!bound(pad::kSkillSlots[index])) {
+                skillbar.mode_slots[index] = skillpad::kShowItems;
+                skillbar.mode_other[index] = skillpad::kEmpty;         // the same in both sets
+                skillbar.mode_labels[index] = label_of(pad::Action::ShowItems);
+                break;
+            }
+    const bool picker = bound(pad::Action::SkillPicker);
+    const bool map = bound(pad::Action::FieldAutomap);
+    skillbar.mode_corners = { pad::glyph(pad::Button::Start), map ? label_of(pad::Action::FieldAutomap) : picker ? label_of(pad::Action::SkillPicker) : "" };
+    skillbar.mode_corner_words = { "Menus", map ? "Map" : picker ? "Skills" : "" };
+    skillbar.mode_corner_icons = { skillpad::kMenus, map ? skillpad::kAutomap : skillpad::kSkillTree };
+    skillbar.pad_corners = pad_playing;
+    if (pad_playing && !pad_field() && skillbar.picking != 3) {      // on a panel Start closes it, and the skills' button goes on to them
+        skillbar.mode_corner_words[0] = "Close";
+        skillbar.mode_corner_icons = { skillpad::kEmpty, skillpad::kSkillTree };
+        if (!picker || !pad_leaves_panel() || !pad::panel_free(pad_config.bindings, pad::button_of(pad_config.bindings, pad::Action::SkillPicker))) skillbar.mode_corners[1] = {}, skillbar.mode_corner_words[1] = {};
+        else skillbar.mode_corners[1] = label_of(pad::Action::SkillPicker), skillbar.mode_corner_words[1] = "Skills";
+    }
     skillbar.mode_aura = view.aura;
     rebuild_wheel();
     skillbar.wheel_ids = wheel_ids;
     skillbar.wheel_at = wheel_at;
     skillbar.wheel_page = wheel_page;
     skillbar.wheel_on = skillbar.picking == 3;
-    skillbar.wheel_close = label_of(pad::Action::SkillPicker);
+    skillbar.wheel_close = pad::glyph(pad::Button::Start);
+    if (picker) skillbar.wheel_close.insert(0, label_of(pad::Action::SkillPicker) + " / ");
     skillbar.wheel_prompt.clear();
     if (skillbar.wheel_on) {
-        skillbar.wheel_prompt = std::string(wheel_actions ? "Actions" : "Skills") + "  " +
-            std::to_string(wheel_page / skillpad::kWheelShown + 1) + "/" +
-            std::to_string(std::max(1, (int(wheel_ids.size()) + skillpad::kWheelShown - 1) / skillpad::kWheelShown)) +
-            " . D-pad L/R: tab . U/D: page . " + std::string(pad::label(pad_family, pad_config.swap_sticks ? pad::Button::LeftStick : pad::Button::RightStick)) + ": aim";
-        skillbar.wheel_controls = "Press a destination to assign . " + skillbar.wheel_close + " / Start: Done";
+        const int pages = (int(wheel_ids.size()) + skillpad::kWheelShown - 1) / skillpad::kWheelShown;
+        skillbar.wheel_prompt = pad::glyph(pad::Button::DpadLeft) + " " + pad::glyph(pad::Button::DpadRight) + (wheel_actions ? " Skills    " : " Actions    ")
+            + (pages > 1 ? pad::glyph(pad::Button::DpadUp) + " " + pad::glyph(pad::Button::DpadDown) + " Page " + std::to_string(wheel_page / skillpad::kWheelShown + 1) + " of " + std::to_string(pages) + "    " : "") + pad::tilt_glyph(pad_config.swap_sticks ? pad::Button::LeftStick : pad::Button::RightStick) + " Aim";
+        skillbar.wheel_controls = "Press a button to put it there    " + pad::glyph(pad::Button::LeftTrigger) + (alternate ? " Second set    " : " For the second set    ") + skillbar.wheel_close + " Done";
         skillbar.assignment_feedback = assignment_feedback;
     }
-    skillbar.strip_on = skill_strip >= 0;
-    skillbar.strip_at = skill_strip;
-    skillbar.strip_rows.assign(skillpad::kPanels.begin(), skillpad::kPanels.end());
-    skillbar.strip_prompt = std::string(pad::label(pad_family, pad::Button::South)) + ": open  "
-                          + std::string(pad::label(pad_family, pad::Button::East)) + ": back";
-    skillbar.legend_on = pad_playing && (pad_field() || skillbar.picking == 3);
-    if (!scene || !pad_field()) return;
-    contextual_pick = pad_pick(pad, focused().player, true);
-    bool attack_bound = false;
-    for (int index = 0; index < skillpad::kSlots; ++index)
-        if (sheet.slot(alternate, index) == 0) {
-            skillbar.mode_hint = skillbar.mode_labels[std::size_t(index)] + " . " + pick_label(contextual_pick);
-            attack_bound = true;
-            break;
+    if (looting()) {                                                 // the loot wheel has the buttons
+        skillbar.mode_corner_words = { "Close", "" };
+        skillbar.mode_corner_icons = { skillpad::kEmpty, skillpad::kUnset };
+        skillbar.mode_corners[1].clear();
+    }
+    skillbar.legend_on = pad_playing && !looting() && (pad_field() || skillbar.picking == 3);
+    if (!scene || !pad_field() || loot_chooser.open) return;
+    contextual_pick = pad_pick(pad, focused().player, true, pad_aim(0, pad_steering(pad), focused().character.name));
+    // The button on `skill` in the bank in hand, or `otherwise`.
+    const auto button_for = [&](int skill, const std::string& otherwise) {
+        for (int index = 0; index < skillpad::kSlots; ++index)
+            if (sheet.slot(alternate, index) == skill) return skillbar.mode_labels[std::size_t(index)];
+        return sheet.trigger(alternate) == skill ? skillbar.mode_main_label : otherwise;
+    };
+    // Interact's own button, and the slot it is on too: either will do.
+    const bool swaps = alternate && focused().character.expansion && pad_config.second_set == 0 && pad::swap_chord(pad_config.bindings);
+    const auto interact_buttons = [&] {
+        auto own = pad::button_of(pad_config.bindings, pad::Action::Interact);
+        if (swaps && own == pad::Button::RightStick) own = pad::Bindings::kNone;   // with LT held its click swaps weapons
+        std::string slot = button_for(skillpad::kInteract, {});
+        if (own == pad::Bindings::kNone || slot == pad::glyph(own)) return slot;
+        return slot.empty() ? pad::glyph(own) : slot + " / " + pad::glyph(own);
+    };
+    if (pad.going.button >= 0 && skillbar.mode_note.empty())
+        skillbar.mode_note = (pad.going.button == skillpad::kSlots ? skillbar.mode_main_label : skillbar.mode_labels[std::size_t(pad.going.button)]) + " Stop";
+    if (pad.teleport.ground && pad.teleport.placing(now_ms)) {
+        const auto& button = pad.teleport.button == skillpad::kSlots ? skillbar.mode_main_label : skillbar.mode_labels[std::size_t(pad.teleport.button)];
+        skillbar.mode_hint = pad::tilt_glyph(pad_config.swap_sticks ? pad::Button::LeftStick : pad::Button::RightStick) + " Move    " + button + " Let go to cast";
+        return;
+    }
+    // What Interact would take. A foe has its outline, and no words.
+    if (const PadPick use = pad_action_pick(); use.kind != PadPick::kNone)
+        if (const std::string buttons = interact_buttons(); !buttons.empty()) {
+            const auto drops = use.kind == PadPick::kItem ? loot_choices(pad, focused().player, false).size() : 0;
+            skillbar.mode_hint = buttons + " " + (drops > 1 ? "Loot " + std::to_string(drops) + " items" : pick_label(use));
         }
-    if (!attack_bound && sheet.trigger(alternate) == 0)
-        skillbar.mode_hint = skillbar.mode_main_label + " . " + pick_label(contextual_pick);
-    if (skillbar.mode_hint.empty())
-        skillbar.mode_hint = label_of(pad::Action::Interact) + " . " + pick_label(pad_pick(pad, focused().player, true, {}, false));
+    if (swaps) skillbar.mode_hint += (skillbar.mode_hint.empty() ? "" : "    ") + pad::glyph(pad::Button::RightStick) + " Swap weapons";
+    if (alternate && pad_config.second_set == 0 && pad::chat_chord(pad_config.bindings))
+        skillbar.mode_hint += (skillbar.mode_hint.empty() ? "" : "    ") + pad::glyph(pad::Button::LeftStick) + " Chat";
+    // With the second set in hand the belt's buttons are the mercenary's.
+    if (alternate && view.merc && view.merc_sheet)
+        if (const auto drink = std::ranges::find_if(character.items, [](const auto& item) { return item.location == d2d::d2s::item_location::kBelt; }); drink != character.items.end())
+            skillbar.mode_hint += (skillbar.mode_hint.empty() ? "" : "    ") + label_of(pad::Action(int(pad::Action::Belt1) + drink->column % 4)) + " Potion to " + merc_label;
 }
 
 /**
@@ -280,16 +332,16 @@ auto ClientSession::drive_skill_ui(const pad::Actions& actions, int mouse_x, int
             return true;
         }
     }
-    const bool start = actions.panel_strip || (skill_strip >= 0 && actions.cancel);
-    if (skillpad::start_respawns(start, view.dead, view.ghost, view.all_dead)) {
+    if (const int panel = pad_panel(); panel >= 0 && panel != kPadGameMenu) pad_last_panel = panel;
+    if (skillpad::start_respawns(actions.menus, view.dead, view.ghost, view.all_dead)) {
         skillbar.picking = 0;
-        skill_strip = -1;
         send(cmd::Resurrect{});
         return true;
     }
     if (skillbar.picking == 3) { drive_wheel(actions); return true; }
-    if (skill_strip >= 0) { drive_strip(actions); return true; }
-    if (actions.panel_strip && pad_field()) { skill_strip = 0; return true; }
+    if (actions.chat_press && pad_field()) { chat_typing = std::string{}; return true; }   // the pad's keyboard opens on it (main.cpp)
+    if (actions.menus && pad_field()) { open_pad_panel(pad_last_panel); return true; }
+    if (actions.game_menu && (pad_field() || pad_leaves_panel())) { open_game_menu(); return true; }
     return false;
 }
 
@@ -315,55 +367,37 @@ auto ClientSession::drive_wheel(const pad::Actions& actions) -> void {
     const int chosen = wheel_ids[std::size_t(std::clamp(wheel_at, 0, count - 1))];
     bool changed = false;
     if (actions.skill_slot >= 0 && actions.skill_slot < skillpad::kSlots) {
+        assignment_feedback = pad::glyph(pad_config.bindings, pad::kSkillSlots[std::size_t(actions.skill_slot)]);
+        if (!actions.modifier_held && pad::shares_interact(pad_config.bindings, actions.skill_slot)) {
+            assignment_feedback += " is Interact in this layout. " + pad::hold_glyph(pad::Button::LeftTrigger) + " has its other skill";
+            return;
+        }
         sheet.set_slot(actions.modifier_held, actions.skill_slot, chosen);
-        static constexpr std::array<pad::Action, 6> kDestinations = {
-            pad::Action::SkillSouth, pad::Action::SkillEast, pad::Action::SkillWest,
-            pad::Action::SkillNorth, pad::Action::SkillLeft, pad::Action::SkillRight };
-        const auto& buttons = pad_config.bindings[kDestinations[std::size_t(actions.skill_slot)]];
-        const auto button = buttons[0] != pad::Bindings::kNone ? buttons[0] : buttons[1];
-        assignment_feedback = std::string(pad::label(pad_family, button));
         changed = true;
     }
     if (actions.main_skill) {
         if (actions.modifier_held) sheet.alt_main = chosen;
         else sheet.main = chosen;
-        const auto& buttons = pad_config.bindings[pad::Action::MainSkill];
-        assignment_feedback = std::string(pad::label(pad_family, buttons[0] != pad::Bindings::kNone ? buttons[0] : buttons[1]));
+        assignment_feedback = pad::glyph(pad_config.bindings, pad::Action::MainSkill);
         changed = true;
     }
     if (!changed) return;
     const auto* assigned = chosen >= 0 && scene ? scene->skills.get(chosen) : nullptr;
-    assignment_feedback += " . " + (assigned ? assigned->name : std::string(skillpad::action_label(chosen, true)));
+    assignment_feedback += " " + (assigned ? assigned->name : std::string(skillpad::action_label(chosen, true)));
     if (sheet.main == skillpad::kUnset) sheet.main = int(who.header.right_skill);
     save_skill_sheet(who.name);
 }
 
-auto ClientSession::drive_strip(const pad::Actions& actions) -> void {
-    const int count = int(skillpad::kPanels.size());
-    if (actions.cancel) { skill_strip = -1; return; }
-    if (actions.strip_step != 0) skill_strip = (skill_strip + (actions.strip_step > 0 ? 1 : count - 1) + count) % count;
-    if (!actions.confirm) return;
+auto ClientSession::open_assigned_panel(int index) -> void {
     menu_handoff.armed = true;                         // this South press must not click the screen it opens
-    switch (skill_strip) {
+    switch (index) {
         case 0: toggle_character(); break;
         case 1: toggle_inventory(); break;
         case 2: toggle_skill_tree(); break;
         case 3: automap.open = !automap.open; break;
         case 4: toggle_quest_log(); break;
-        case 5:
-            if (net_game || lan_game() || coop_hud_hidden()) toggle_party();
-            break;
-        case 6:
-            if (character.expansion && view.merc_sheet && (hireling.open || !npc_dialog_refuses(kUiHireling, npc_menu.npc >= 0 || speech.npc >= 0))) {
-                hireling.open = !hireling.open;
-                if (hireling.open) char_open = stash_open = cube_open = quest_log.open = party.open = false;
-            }
-            break;
-        case 7: toggle_help(); break;
-        case 8: open_game_menu(); break;
         default: break;
     }
-    skill_strip = -1;
 }
 
 /**
@@ -372,35 +406,91 @@ auto ClientSession::drive_strip(const pad::Actions& actions) -> void {
  * press.
  */
 auto ClientSession::apply_skill_pad(PadPlayer& player_pad, const UnitState& unit, bool dead, bool field, std::string_view name, int right_skill,
-                           bool expansion, const pad::Actions& actions, const Send& out) -> void {
+                           bool expansion, const pad::Actions& pressed, const Send& out) -> void {
     ensure_skill_sheet(name);
     if (!field || dead || (&player_pad == &pad && loot_chooser.open)) {
         player_pad.teleport.clear();
+        player_pad.going = {};
+        player_pad.lock_held = false;
+        player_pad.early.reset();
         return;
     }
+    const skillpad::Sheet sheet = played_sheet(std::string(name));
+    pad::Actions actions = pressed;
+    const bool names_were = std::exchange(player_pad.names_down, pressed.show_items), names_press = pressed.show_items && !names_were;
+    if (pad_config.held_skills == 1) {
+        player_pad.going.step(actions, [&](int button, bool alternate) {
+            const int id = button == skillpad::kSlots ? sheet.trigger(alternate) : sheet.slot(alternate, button);
+            const auto* info = scene ? scene->skills.get(id == skillpad::kUnset ? right_skill : id) : nullptr;
+            return id == skillpad::kShowItems || (info && !info->passive && !info->aura && !skillpad::portal_name(info->name)
+                                                  && (pad_config.ground_spells == 1 || !placed_skill(*info)) && (info->leftskill || !info->srvmissile.empty()));
+        });
+        if (names_press) player_pad.names_on = !player_pad.names_on;
+        actions.show_items = player_pad.names_on;
+    }
+    if (actions.merc_belt >= 0) out(cmd::UseBelt{ actions.merc_belt, true });
     const auto& move = player_pad.move;
     if (move.aim || move.active) {
         const auto face = move.aim ? pad::world_step(move.aim_x, move.aim_y, kIsoW, kIsoH, 1.f) : pad::world_step(move.x, move.y, kIsoW, kIsoH, 1.f);
         player_pad.face_x = face.x;
         player_pad.face_y = face.y;
     }
+    // A spell let go while the hero is still casting or reeling would be refused: it waits a moment for its turn. A button
+    // still down sends its own again. World queues a swing itself.
+    const bool busy = [&] {
+        if (&player_pad == &pad) return view.pmode >= 0;
+        const auto other = std::ranges::find_if(world.players, [&](const auto& each) { return each && each->character.name == name; });
+        return other != world.players.end() && (*other)->pmode >= 0;
+    }();
+    constexpr std::uint32_t kEarlyMs = 500;
+    if (const bool late = now_ms - player_pad.early_ms > kEarlyMs; player_pad.early && (late || !busy)) {
+        const bool down = actions.main_skill_down || std::ranges::contains(actions.slot_down, true);
+        if (!late && !down) out(*player_pad.early);
+        player_pad.early.reset();
+    }
+    const auto tapped = [&](const Command& command) {
+        if (!busy) { out(command); return; }
+        player_pad.early = command;                            // sent once: at the end, never now as well
+        player_pad.early_ms = now_ms;
+    };
     auto& teleport = player_pad.teleport;
     if (&player_pad == &pad && last_device != touch::LastDevice::Gamepad) teleport.clear();
     if (teleport.button >= 0) {
         const bool down = teleport.button == skillpad::kSlots ? actions.main_skill_down
             : actions.slot_down[std::size_t(teleport.button)];
-        if (down) {
+        if (teleport.ground) {
+            // Started where the spell would aim itself, then the stick's.
+            if (!teleport.manual) {
+                teleport.preview = placed_target(player_pad, unit, name);
+                const float east = teleport.preview.x - unit.x, south = teleport.preview.y - unit.y;
+                teleport.dx = (east - south) * kIsoW / 4;
+                teleport.dy = (east + south) * kIsoH / 4;
+            }
+            const auto step = teleport.place(down, now_ms, move.aim ? move.aim_x * move.aim_magnitude : 0, move.aim ? move.aim_y * move.aim_magnitude : 0);
+            teleport.preview = placed_target(player_pad, unit, name);
+            if (teleport.preview.unit >= 0) { player_pad.mark_skill = teleport.preview.skill; player_pad.target = teleport.preview.unit; }
+            if (step == Placing::Tapped || step == Placing::Cast) {
+                const auto& spot = teleport.preview;
+                if (spot.valid) tapped(skillpad::direct_cast(spot.skill, spot.x, spot.y, spot.unit, spot.left));
+                teleport.clear();
+            }
+        } else if (down) {
             teleport.manual = move.aim;
             const auto [dx, dy] = teleport_stick_drag(move.aim_x, move.aim_y, move.aim_magnitude);
             teleport.dx = dx; teleport.dy = dy;
             teleport.preview = resolve_skill(player_pad, teleport.preview.skill, teleport.dx, teleport.dy, teleport.manual, &unit, name);
         } else {
-            const auto current = resolve_skill(player_pad, teleport.preview.skill, teleport.dx, teleport.dy, teleport.manual, &unit, name);
-            if (teleport.matches(current)) out(skillpad::direct_cast(current.skill, current.x, current.y, current.unit, current.left));
+            // Where the ring stood: a thumb coming off the stick with the button moves neither.
+            const auto& spot = teleport.preview;
+            if (spot.valid) tapped(skillpad::direct_cast(spot.skill, spot.x, spot.y, spot.unit, spot.left));
             teleport.clear();
         }
     }
-    if (actions.swap_tap && expansion) out(cmd::SwapWeapons{});
+    // The held target outlives a tap, not a walk elsewhere.
+    constexpr std::uint32_t kTargetKeptMs = 1500;
+    if (actions.main_skill_down || std::ranges::contains(actions.slot_down, true)) player_pad.target_ms = now_ms;
+    else if (now_ms - player_pad.target_ms > kTargetKeptMs) player_pad.target = -1;
+    if (actions.swap_press && expansion) out(cmd::SwapWeapons{});
     const auto interact = [&]() {
         const PadPick pick = pad_pick(player_pad, unit, true, {}, false);
         if (pick.kind == PadPick::kItem) {
@@ -409,10 +499,9 @@ auto ClientSession::apply_skill_pad(PadPlayer& player_pad, const UnitState& unit
         else if (pick.kind == PadPick::kThing) out(cmd::Interact{ pick.id });
         else if (pick.kind == PadPick::kWarp) out(cmd::Move{ pick.x, pick.y, true });
     };
-    if (actions.interact_press) interact();
+    if (drive_pad_lock(player_pad, unit, actions)) interact();
     if (&player_pad == &pad && loot_chooser.open) return;
-    const auto found = skill_sheets.find(sheet_key(std::string(name)));
-    const skillpad::Sheet sheet = found == skill_sheets.end() ? skillpad::Sheet{} : found->second;
+    if (actions.show_items) pad_show_items = true;
     const auto fire = [&](int skill, bool press, bool button_down, bool& used) {
         // Holding the button keeps sending the skill. The world continues the
         // attack only while a skill command is still arriving.
@@ -428,14 +517,20 @@ auto ClientSession::apply_skill_pad(PadPlayer& player_pad, const UnitState& unit
         if (!press && level && d2d::rules::level_ids::is_town(level->id)) return;
         if (skill != 0) {
             const auto target = resolve_skill(player_pad, skill, 0, 0, false, &unit, name);
-            if (target.valid) out(skillpad::direct_cast(skill, target.x, target.y, target.unit, target.left));
+            if (target.unit >= 0) player_pad.mark_skill = skill;
+            if (target.unit >= 0 && !info->target_corpse) player_pad.target = target.unit;
+            if (!target.valid) return;
+            const auto command = skillpad::direct_cast(skill, target.x, target.y, target.unit, target.left);
+            if (press && !target.left) tapped(command);
+            else out(command);
             return;
         }
+        player_pad.mark_skill = 0;
         const bool swing = skillpad::swings({ info->leftskill, !info->srvmissile.empty(), info->range });
         // Attack is also Use, as the left mouse button (FUN_004625b0).
         // A fresh press may interact; its held frames must leave that use queued.
         const PadPick pick = skill == 0 && press && &player_pad == &pad ? contextual_pick
-            : pad_pick(player_pad, unit, skill == 0 && press, pad_aim(skill, move.aim || move.active));
+            : pad_pick(player_pad, unit, skill == 0 && press, pad_aim(skill, pad_steering(player_pad), name));
         if (pick.kind == PadPick::kMonster) {
             player_pad.target = pick.id;
             out(skillpad::direct_cast(skill, pick.x, pick.y, pick.id, swing));
@@ -493,6 +588,21 @@ auto ClientSession::apply_skill_pad(PadPlayer& player_pad, const UnitState& unit
             return;
         }
         const auto* info = scene ? scene->skills.get(id) : nullptr;
+        if (press && &player_pad == &pad && name == focused().character.name)
+            if (auto why = refusal(id); !why.empty()) {
+                constexpr std::uint32_t kNoteMs = 1800;
+                skill_note = std::move(why);
+                skill_note_until = now_ms + kNoteMs;
+            }
+        if (&player_pad == &pad && info && pad_config.ground_spells == 0 && placed_skill(*info)) {
+            if (press && last_device == touch::LastDevice::Gamepad && teleport.button < 0 && skill_known(name, id) && refusal(id).empty()) {
+                teleport.button = button;
+                teleport.ground = true;
+                teleport.pressed_ms = teleport.moved_ms = now_ms;
+                teleport.preview.skill = id;
+            }
+            return;
+        }
         if (&player_pad == &pad && info && info->srvdofunc == d2d::rules::ServerDoFunction::kTeleport) {
             if (press && last_device == touch::LastDevice::Gamepad && teleport.button < 0 && skill_known(name, id)) {
                 teleport.button = button;
@@ -508,6 +618,18 @@ auto ClientSession::apply_skill_pad(PadPlayer& player_pad, const UnitState& unit
     skillpad::dispatch_buttons(actions, sheet, player_pad.slot_hold, player_pad.trigger_hold, right_skill,
         [&](int skill) { return skillpad::binds_action(skill) || skill == kResurrectSkill || skill_known(name, skill); },
         [&] { return &player_pad == &pad && loot_chooser.open; }, perform);
+}
+
+// Fight::skill_status's reasons a player can act on, asked of the character shown: a joined
+// game's fight is the host's. Its other answers (a delay, a shifted shape) aren't named.
+auto ClientSession::refusal(int skill) const -> std::string {
+    const auto* info = scene ? scene->skills.get(skill) : nullptr;
+    if (!info || info->passive || info->aura || skillpad::portal_name(info->name)) return {};
+    if (skill != 0 && !info->in_town && level && d2d::rules::level_ids::is_town(level->id)) return info->name + ": not in town";
+    if (d2d::game::skill_refused(*scene, character, skill)) return info->name + " needs " + std::string(skillpad::weapon_words(info->itype_a[0]));
+    if (character.stats.get(d2d::d2s::kMana) < d2d::rules::mana_formula(*info, std::max(skillbar.level(skill), 1)) / 256)
+        return info->name + ": not enough mana";
+    return {};
 }
 
 /**

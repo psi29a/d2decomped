@@ -314,18 +314,20 @@ try:
         # the d-pad hops the cursor onto stock, X buys it, a held A sells your item.
         def press(button):
             cmd(f"pad {button} down"); frames(2); cmd(f"pad {button} up"); frames(2)
+        def mouse_to(pixel_x, pixel_y):                        # a moved mouse doesn't take the screen from a pad in the game: a key does (F13, on nothing)
+            cmd("key F13"); frames(2); cmd(f"move {pixel_x} {pixel_y}"); frames(2)
         press("rightshoulder")
         assert state()["store_tab"] == "1", "RB didn't step past the empty armour tab to Akara's staves"
         press("leftshoulder")
         assert state()["store_tab"] == "3", "LB didn't step back"
         press("rightshoulder")                                 # the staves again for the buy below
         n0 = int(state()["items"])
-        cmd("move 90 137"); frames(2)                          # left of the stock grid
+        mouse_to(90, 137)                                      # left of the stock grid
         press("dpright"); press("x"); frames(4)               # onto the first stock in the row; buy
         assert int(state()["items"]) == n0 + 1, "pad X didn't buy the stock it hopped to"
         at = [l for l in cmd("items").splitlines() if l.startswith("[") and "panel=1 " in l][-1]
         col, row = (int(v) for v in at.split("at=")[1].rstrip("]").split(","))
-        cmd(f"move {419 + 29 * col + 14} {315 + 29 * row + 14}"); frames(2)
+        mouse_to(419 + 29 * col + 14, 315 + 29 * row + 14)
         cmd("pad a down"); frames(2)                           # a sale is a held A (kHoldSellSeconds, 0.55 s)
         held_from = time.time()                                # timed from when the game has seen A down
         while time.time() - held_from < 1.0: frames(2)
@@ -369,7 +371,7 @@ try:
         cmd("key Escape"); frames(3); cmd("key Up"); cmd("key Up"); frames(2); cmd("key Return"); frames(3)
         cmd("key Up"); frames(2); cmd("key Return"); frames(5)
         cmd("move 631 438"); frames(2); cmd("click 631 438"); frames(3)
-        for _ in range(9): cmd("key Down")                    # past 4 settings, 3 layouts (the gap skipped), 2 actions
+        for _ in range(20): cmd("key Down")                   # past 4 settings, 10 choices, 4 layouts (the gap skipped), 2 actions
         cmd("key Return"); frames(2); press("back"); frames(2)
         cmd("move 476 438"); frames(2); cmd("click 476 438"); frames(5)
         with open(os.path.join(user, "d2d.cfg")) as f:
@@ -378,12 +380,15 @@ try:
         # Screen Shot (Print Screen): Screenshot000.png in the screenshots folder.
         cmd("key PrintScreen"); frames(3)
         assert os.path.exists(os.path.join(user, "screenshots", "Screenshot000.png")), "Print Screen wrote no screenshot"
-        # The skill wheel on a pad: View opens it and View again is Done.
-        press("back")
+        # The skill wheel on a pad: View held opens it (let go early it's the map) and View again is Done.
+        cmd("pad back down")
+        held_from = time.time()
+        while time.time() - held_from < 0.8: frames(2)         # kHoldMenuSeconds, 0.45 s
+        cmd("pad back up"); frames(2)
         assert state()["picker"] == "3", "View didn't open the skill wheel"
         press("back")
         assert state()["picker"] == "0", "View didn't close the skill wheel"
-        # The weapon switch (expansion): W, then the pad's left trigger, trade
+        # The weapon switch (expansion): W, then the pad's left trigger held and the right stick's click, trade
         # the hands (body slot 4) for the switch's (11) and back.
         def sword_slot():
             return [l for l in cmd("items").splitlines() if l.startswith("[ssd ")][0].split("slot=")[1].split()[0]
@@ -391,8 +396,11 @@ try:
         wset = state()["wset"]
         cmd("key w"); frames(4)
         assert state()["wset"] != wset and sword_slot() == "11", "W didn't switch weapons"
+        before_tap = state()["wset"]
         press("lefttrigger"); frames(2)
-        assert state()["wset"] == wset and sword_slot() == "4", "the left trigger didn't switch back"
+        assert state()["wset"] == before_tap, "the left trigger alone switched weapons"
+        cmd("pad lefttrigger down"); frames(2); press("rightstick"); cmd("pad lefttrigger up"); frames(2)
+        assert state()["wset"] == wset and sword_slot() == "4", "the left trigger and the right stick's click didn't switch back"
 
         # Hire at Kashya: the list, then a rogue follows.
         near("Kashya")

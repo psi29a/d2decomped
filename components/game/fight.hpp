@@ -329,6 +329,7 @@ struct Fight {
         int   attack_skill = 0, swing_skill = 0, kicks_left = 0;
         bool direct_swing = false;   // this active swing came from a touch/controller location cast
         ChargedSkill item_charge;             // the charged entry the cast came from (UseSkill::item; item -1 none): its level, a charge for its cost
+        bool  attack_pad = false;             // the queued attack came from a controller (cmd::UseSkill::pad): its stick's walk doesn't keep it going
         ChargedSkill attack_charge;           // the queued attack's (attack_skill's) entry, item_charge once its swing starts
         int   struck_class = 0;               // the last hit on the player's hit class (unit +0xb0): its impact on GH / DT
         int   shown_class = 0;                // the hit class the client last had, any landed hit's (GH or S->C 0x0c): its block sound

@@ -4,6 +4,7 @@
 
 #include "common.hpp"
 #include "input/touch/input.hpp"
+#include "render/canvas.hpp"
 #include "scene.hpp"
 #include "screen.hpp"
 
@@ -28,7 +29,7 @@
 
 namespace d2d::client {
 
-void blit_button_chrome(std::vector<std::uint8_t>& framebuffer,
+void blit_button_chrome(const Canvas& framebuffer,
                         const d2d::palette::Palette& pal,
                         const d2d::dc6::Sprite& chrome,
                         int x, int y, bool pressed) {
@@ -222,7 +223,7 @@ Speech start_speech(const Scene& scene, int npc, std::uint16_t string, std::uint
     return speech;
 }
 
-void draw_speech(std::vector<std::uint8_t>& framebuffer, const Scene& scene, const Speech& speech, std::uint32_t now_ms,
+void draw_speech(const Canvas& framebuffer, const Scene& scene, const Speech& speech, std::uint32_t now_ms,
                   bool touch_layout) {
     if (speech.npc < 0) return;
     const auto& pal = scene.act_pal.entries().empty() ? scene.pal : scene.act_pal;
@@ -232,11 +233,7 @@ void draw_speech(std::vector<std::uint8_t>& framebuffer, const Scene& scene, con
     const int line_count = int(speech.lines.size());
     const int box_h = touch_layout ? touch_speech_box_height(line_count, touch::safe_inset.top, touch::safe_inset.bottom) : 0x7a;
     const int top = touch_layout ? touch_speech_box_top(box_h, touch::safe_inset.top, touch::safe_inset.bottom) : 12;
-    for (int y = std::max(0, top - 5); y < top - 5 + box_h; ++y)
-        for (int x = box_x; x < box_x + kBoxW; ++x) {
-            auto* pixel = &framebuffer[(std::size_t(y) * std::size_t(ui_width()) + std::size_t(x)) * 4];
-            pixel[0] = std::uint8_t(pixel[0] / 2); pixel[1] = std::uint8_t(pixel[1] / 2); pixel[2] = std::uint8_t(pixel[2] / 2);
-        }
+    framebuffer.darken(box_x, top - 5, box_x + kBoxW, top - 5 + box_h, 1, 2);
     const auto& font = scene.font_formal11.line_height() > 0 ? scene.font_formal11 : scene.font;
     const int cell = font.sheet().frames_per_direction() > 0 ? int(font.sheet().frame(0, 0).height) : 16;
     const int clip_top = top - 5;
@@ -250,7 +247,7 @@ void draw_speech(std::vector<std::uint8_t>& framebuffer, const Scene& scene, con
     }
 }
 
-void draw_npc_menu(std::vector<std::uint8_t>& framebuffer, const Scene& scene, const NpcMenuState& menu,
+void draw_npc_menu(const Canvas& framebuffer, const Scene& scene, const NpcMenuState& menu,
                    std::uint32_t /*now_ms*/) {
     if (menu.npc < 0) return;
     const auto& pal = scene.act_pal.entries().empty() ? scene.pal : scene.act_pal;
@@ -301,16 +298,11 @@ void draw_npc_menu(std::vector<std::uint8_t>& framebuffer, const Scene& scene, c
         d2d::rules::list_thumb_cels(list.box, thumb, [&](d2d::rules::ListCel piece) { cel(piece.frame, scroll_x - 1, piece.bottom); });
 }
 
-void shade_box(std::vector<std::uint8_t>& framebuffer, int x, int y, int width, int height) {
-    const int frame_w = fb_width(framebuffer);
-    for (int row = std::max(0, y); row < std::min(fb_height(), y + height); ++row)
-        for (int column = std::max(0, x); column < std::min(frame_w, x + width); ++column) {
-            auto* pixel = &framebuffer[(std::size_t(row) * std::size_t(frame_w) + std::size_t(column)) * 4];
-            pixel[0] = std::uint8_t(pixel[0] / 2); pixel[1] = std::uint8_t(pixel[1] / 2); pixel[2] = std::uint8_t(pixel[2] / 2);
-        }
+void shade_box(const Canvas& framebuffer, int x, int y, int width, int height) {
+    framebuffer.darken(x, y, x + width, y + height, 1, 2);
 }
 
-void draw_box_frame(std::vector<std::uint8_t>& framebuffer, const Scene& scene, int left, int top, int last_x, int last_y) {
+void draw_box_frame(const Canvas& framebuffer, const Scene& scene, int left, int top, int last_x, int last_y) {
     const auto& pal = scene.act_pal.entries().empty() ? scene.pal : scene.act_pal;
     const auto& pieces = scene.boxpieces;
     d2d::rules::box_piece_cels(left, top, last_x, last_y, [&](d2d::rules::BoxCel piece) {   // each by its bottom-left (FUN_004f6480, mode 5)

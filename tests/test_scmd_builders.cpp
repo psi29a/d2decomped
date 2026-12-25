@@ -59,6 +59,7 @@ const std::map<unsigned, std::function<std::string(const Words&)>> kBuilders = {
     { 0x53b320, [](const Words& arg) { return to_hex(scmd::id_only(u8(arg[0]))); } },
     { 0x53b340, [](const Words& arg) { return to_hex(scmd::game_flags(u8(arg[0]), u8(arg[1]), arg[2], arg[3] != 0, arg[4] != 0)); } },
     { 0x53b390, [](const Words& arg) { return to_hex(scmd::load_act(u8(arg[0]), u8(arg[1]), arg[2], arg[3], u16(arg[4]))); } },
+    { 0x53b3d0, [](const Words& arg) { return to_hex(scmd::id_byte_dword(u8(arg[0]), u8(arg[1]), arg[2])); } },
     { 0x53b430,
       [](const Words& arg) { return to_hex(scmd::unit_hit(u8(arg[0]), u8(arg[1]), arg[2], u8(arg[3]), u8(arg[4]), u8(arg[5]))); } },
     { 0x53b4b0,
@@ -95,6 +96,7 @@ const std::map<unsigned, std::function<std::string(const Words&)>> kBuilders = {
     { 0x53bb70, [](const Words& arg) { return to_hex(scmd::monster_stop(arg[0], u16(arg[1]), u16(arg[2]), u8(arg[3]))); } },
     { 0x53bc10,
       [](const Words& arg) { return to_hex(scmd::reassign(u8(arg[0]), u8(arg[1]), arg[2], u16(arg[3]), u16(arg[4]), u8(arg[5]))); } },
+    { 0x53bc50, [](const Words& arg) { return to_hex(scmd::map_reveal(u8(arg[0]), u16(arg[1]), u16(arg[2]))); } },
     { 0x53bdd0, [](const Words& arg) { return to_hex(scmd::experience(arg[0], arg[1])); } },
     { 0x53e9b0, [](const Words& arg) { return to_hex(scmd::gold(arg[0], arg[1])); } },
     { 0x53be40, [](const Words& arg) { return said(scmd::stat(u16(arg[0]), arg[1]), 0x53be5a); } },
@@ -122,10 +124,13 @@ const std::map<unsigned, std::function<std::string(const Words&)>> kBuilders = {
       [](const Words& arg) { return to_hex(scmd::walk_verify(u16(arg[0]), u16(arg[1]), u16(arg[2]), u8(arg[3]), u8(arg[4]))); } },
     { 0x53c590,
       [](const Words& arg) { return to_hex(scmd::set_skill(u8(arg[0]), arg[1], u8(arg[2]), u16(arg[3]), arg[4])); } },
+    { 0x53ca90, [](const Words& arg) { return to_hex(scmd::player_left(arg[0])); } },
+    { 0x53cab0, [](const Words& arg) { return to_hex(scmd::trade_action(u8(arg[0]))); } },
     { 0x53cb30, [](const Words& arg) { return to_hex(scmd::pet_list(u8(arg[0]), u8(arg[1]), arg[2], arg[3], u16(arg[4]))); } },
     // 0x81 takes no EDX: arg[0] is unused
     { 0x53cb80,
       [](const Words& arg) { return to_hex(scmd::assign_merc(u8(arg[1]), arg[2], arg[3], u16(arg[4]), arg[5], arg[6])); } },
+    { 0x53cbe0, [](const Words& arg) { return to_hex(scmd::trade_gold(u8(arg[1]), arg[0])); } },
     // present, the record's byte +0, its u32 +0xc
     { 0x53d2e0,
       [](const Words& arg) {
@@ -136,12 +141,14 @@ const std::map<unsigned, std::function<std::string(const Words&)>> kBuilders = {
           return to_hex(
               scmd::skill_at_xy(u8(arg[0]), arg[1], u16(arg[2]), u16(arg[3]), arg[4], u16(arg[5]), u8(arg[6]), arg[7] != 0));
       } },
+    { 0x53dfb0, [](const Words& arg) { return to_hex(scmd::corpse(u8(arg[2]), arg[0], arg[1])); } },
     { 0x53e020, [](const Words&) { return to_hex(scmd::pong()); } },
 };
 
 // The copy builders: how many bytes of the caller's record each sends.
 const std::map<unsigned, std::size_t> kRecords = {
-    { 0x53c900, 10 }, { 0x53d710, 6 }, { 0x53d780, 8 }, { 0x53d7e0, 15 }, { 0x53d8d0, 7 }, { 0x53d960, 0x15 }, { 0x53e060, 0x1a },
+    { 0x53c8d0, 0x28 }, { 0x53c900, 10 }, { 0x53d700, 0x61 }, { 0x53d710, 6 }, { 0x53d780, 8 }, { 0x53d7e0, 15 }, { 0x53d8d0, 7 },
+    { 0x53d960, 0x15 }, { 0x53dfe0, 2 }, { 0x53e060, 0x1a },
 };
 
 // FUN_0053b280 on a client whose tail block holds `before` bytes (-1: no block): where the packet went and the
@@ -171,6 +178,18 @@ auto check_line(const std::string& line) -> bool {
     std::string got;
     if (address == 0x53b280) {
         got = queue_answer(args);
+    } else if (address == 0x53db70) {
+        // game.exe's four bytes after 0x7e are its stack's (filled with 0xaa); d2d's are zero (deviations.md)
+        // so the fixture must show the stack fill and d2d the zeros, whatever else matches
+        got = to_hex(scmd::load_act_cofs());
+        if (want == "7eaaaaaaaa" && got == "7e00000000") return true;
+        std::fprintf(stderr, "mismatch: %s\n  d2d: %s (want game.exe 7eaaaaaaaa, d2d 7e00000000)\n", line.c_str(), got.c_str());
+        return false;
+    } else if (address == 0x53e8f0) {
+        // EDX, stack words 0, 2 and 3, then the name's bytes (- none)
+        const Bytes name = args.at(4) == "-" ? Bytes{} : from_hex(args.at(4));
+        const auto word = [&](std::size_t index) { return std::uint32_t(std::stoul(args.at(index), nullptr, 16)); };
+        got = to_hex(scmd::assign_player(word(0), u8(word(1)), name, u16(word(2)), u16(word(3))));
     } else if (const auto copy = kRecords.find(address); copy != kRecords.end()) {
         got = to_hex(scmd::record(from_hex(args.at(0)), copy->second));
     } else {

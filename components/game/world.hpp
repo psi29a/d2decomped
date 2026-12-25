@@ -191,6 +191,7 @@ struct View {
         std::array<int, 12> colour{};
     };
     std::optional<MercSheet> merc_sheet;
+    std::vector<d2d::d2s::Item> merc_items;   // what the merc wears, for the Hireling screen's slots
     // pettype: its skill's Skills.txt pettype (PetType.txt row); life: percent.
     struct Pet { Npc npc; UnitState unit; std::string_view mode; std::string_view pettype; int life = 100; d2d::rules::OneShots one_shots; int fhr = 0;
                  std::vector<std::string_view> states; int id = -1; std::uint32_t owner = 0; int type = -1; };   // fhr: a party merc's (its items', merc_gear), for its get-hit; states: its own aura's and the friendly auras' over it; id: its Monster::id (a merc's may be -1); owner: its player's id; type: its MonStats row
@@ -344,6 +345,8 @@ struct World {
         std::uint32_t voice_until = 0;         // when the class's last line ends (its start + its WAV's length)
         std::uint32_t swung_at = 0;            // when the player's last swing sound began (unit +0x7c, FUN_004cb6a0), 0 none
         std::array<int, 3> talking{ -1, -1, -1 };   // NPCs the client has a menu, speech or store open with (they stand)
+        bool storage_open = false;             // the stash opened by its operate (interaction +0x6c, FUN_00564cd0), till C->S 0x12 / 0x17
+        bool cutscene = false;                 // a movie started for the player (player data +0x4c, FUN_005467e0 ...), till it ends
         // When the player last declared hostility (player data +0x160, FUN_0055b720); a waypoint
         // refuses for 10 s after (FUN_0054c5d0). Unset: never, as in single player.
         std::optional<std::uint32_t> hostile_at;
@@ -430,6 +433,10 @@ struct World {
     // by level.
     // The level a player is on (split levels: their own).
     [[nodiscard]] const Level* level_of(const Player& player) const { return split_levels && player.on_level ? player.on_level : level; }
+    // FUN_00535060: the player is busy: an item in the hand, an interaction open or a movie on.
+    [[nodiscard]] bool player_busy(const Player& player) const;
+    // S->C 0x61 {index} to the acting player (FUN_005467e0, FUN_00546ac0): none while a movie is on already.
+    void start_movie(int index);
     template <class Each> void each_in_game(Each&& each) {
         Player& was = *actor;
         const auto visit = [&](Player& player) {
@@ -630,6 +637,7 @@ struct World {
     std::map<std::pair<int, int>, d2d::rules::NpcTalkers> npc_talkers;
     // A player off every talker list, as it leaves the level or the game.
     void drop_talker(int player_id);
+    bool clear_talkers(int level_id, int npc);          // a quest takes the NPC away: its talkers reset (FUN_00573180)
     void release_orifice(Player& player);              // its panel shut without the staff: shut again (FUN_005854d0)
     // The hire lists (FUN_00576070), one per act's hire NPC (Kashya, Greiz):
     // rolled when first asked for, a hired offer leaves it, and once none is
@@ -662,6 +670,7 @@ struct World {
     d2d::rules::SiegeQuest siege;          // Act 5's (quests_act5.hpp)
     d2d::rules::RescueQuest rescue;
     d2d::rules::PrisonQuest prison;
+    bool frozen_kept = false;              // Anya's home found talkers on the frozen one: her unit stays till the Frozen River is left (act5_hide)
     d2d::rules::BetrayalQuest betrayal;
     d2d::rules::RiteQuest rite;
     d2d::rules::EveQuest eve;
@@ -681,7 +690,8 @@ struct World {
     std::map<const Level*, std::size_t> objects_inited;   // init_new_objects: each level's npcs seen so far
     void rescue_update(std::uint32_t now_ms);             // the cages, the prisoners' asks (a5q2)
     void prison_update(std::uint32_t now_ms);             // frozen Anya, her thaw, Nihlathak's throne (a5q3)
-    void act5_hide();                                     // who's gone: town Nihlathak, fana, drehyaiced (a5q3)
+    void nihlathak_leaves();                              // his talkers reset as he goes (FUN_005893e0 -> FUN_00589340)
+    void act5_hide();                                                      // who's gone: town Nihlathak, fana, drehyaiced (a5q3)
     bool anya_portal(std::uint32_t now_ms);               // Anya's red portal to the temple (a5q4); false when not made
     bool act5_operate(int npc_index, std::uint32_t now_ms);   // frozen Anya (OperateFn 67)
     std::uint32_t fana_at = 0;             // a5q3: the Frozen River marker's event 7 (FUN_0058a500), 25 frames on
@@ -841,7 +851,7 @@ struct World {
     World(const World&) = delete;
 
     // What the client is told (View).
-    [[nodiscard]] int monster_colour(const Monster& monster) const;
+    [[nodiscard]] int monster_colour(const Monster& monster, bool friendly_pet = false) const;
     [[nodiscard]] View view() const;
 
     // The character to the CharacterStore: the save's header with what the game changed (level, when last
@@ -1085,6 +1095,7 @@ struct World {
     Portal cain_portal{};                  // his portal (object 189, at the spot): no twin, not selectable
     std::uint32_t cain_portal_closes = 0;  // when it reaches mode 4 (rules::CainQuest::portal_closed_frame); 0: not due
     void cain_step(std::uint32_t now_ms, float elapsed);
+    void cain_leaves_tristram();                        // the rescue is over: Tristram's Cain goes, or waits on his talkers (FUN_005928c0)
     // Whether the player carries an item of `code`.
     [[nodiscard]] bool carries(std::string_view code) const;
     [[nodiscard]] bool carries(const Player& player, std::string_view code) const;   // `player`'s, the game's difficulty

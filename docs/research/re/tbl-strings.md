@@ -47,7 +47,7 @@ per entry. It keeps the ranges (`0x882b28`), the entries with only each
 u16's low byte (`0x882b24`, `movzx` at `0x527953` / `0x52795a`), the u16s
 whole (`0x882b2c`, `0x5279e0`: entry indexes in code order, which
 `FUN_00527a50` searches; see the converters below), the two counts
-(`0x882b20`, `0x882b22`) and the version after LF tokenization
+(`0x882b20`, `0x882b22`) and the version, the first LF-delimited token of that field
 (`0x882af8`, see [language.md](language.md#the-kamap-loader)); each old table is freed just
 before its replacement is allocated.
 `FUN_005276e0` (byte in DL) is 1, a lead byte, for a byte from 0x20 outside
