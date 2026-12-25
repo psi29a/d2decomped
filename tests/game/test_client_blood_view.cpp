@@ -9,12 +9,16 @@
 #include <client_missiles.hpp>
 #include <ds1.hpp>
 #include <gamedata.hpp>
+#include <missile_flight.hpp>
+#include <rules.hpp>
 
+#include <array>
 #include <cassert>
 #include <cstdint>
 #include <cstdio>
 #include <exception>
 #include <fstream>
+#include <span>
 #include <string>
 #include <vector>
 
@@ -80,6 +84,28 @@ int main(int argc, char** argv) try {
     assert(frame_at(blood, 20.f, 20.f, &left_out).dies == kNow);
     const Missile none = frame_at(blood, 20.f, 20.f, nullptr);
     assert(none.dies == kNow + 3 * 40 && !none.unseen);
+
+    // Flown (missiles_update): there past its Range in view, gone once the screen moves off it; with no screen the Range ends it.
+    const auto flown = [&](const ClientView* view, int frames) {
+        Level level;
+        level.ds1 = d2d::ds1::Map(40, 40, 1, 1);
+        level.walk.assign(200 * 200, 0);
+        std::vector<Missile> missiles(1);
+        missiles[0].info = &blood;
+        missiles[0].x = missiles[0].y = 20.f;
+        missiles[0].born = kNow;
+        missiles[0].dies = kNow + 8 * 40;
+        d2d::rules::Rng rng{ 1 };
+        for (int frame = 1; frame <= frames; ++frame)
+            missiles_update(level, missiles, std::span<Foe>{}, rng, kNow + std::uint32_t(frame) * 40, [](float, float) { return std::vector<std::array<int, 4>>{}; },
+                            [](Missile&) { return false; }, [](int) { return true; }, [](Missile&) {}, NoOwnerSeed{}, NoLeech{}, NoHeal{}, NoUndrawn{}, nullptr, view);
+        return missiles;
+    };
+    const auto held = flown(&screen, 300), leaving = flown(&past, 1);
+    assert(held.size() == 1 && !held[0].unseen);
+    assert(leaving.size() == 1 && leaving[0].unseen);                 // not drawn that frame (World::view), off the list the next
+    assert(flown(&past, 2).empty());
+    assert(flown(nullptr, 7).size() == 1 && flown(nullptr, 9).empty());
     std::puts("OK: blood stays while its spot is on the screen");
     return 0;
 } catch (const std::exception& error) {
