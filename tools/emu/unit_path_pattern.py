@@ -206,7 +206,7 @@ def main():
             verify(machine, build(machine, args.seed + index))
         except CaseFailure as err:
             raise SystemExit(f"random case failed (seed {args.seed + index}): {err}") from None
-    print(f"ok: {max(args.count, len(FIXED))} cases for FUN_00648580 unit_path_pattern")
+    print(f"ok: {args.count} cases for FUN_00648580 unit_path_pattern")
 
     if args.mutation_check:
         for claim in CLAIMS:
