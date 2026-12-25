@@ -766,6 +766,7 @@ auto ClientSession::net_overlay() -> void {
                 // A skill (0x4c / 0x4d) plays its Skills.txt anim once, facing
                 // where it went (A1 / TH an attack, else a cast, as ours).
                 auto& shown = net_other_modes[unit.id];
+                auto started = world_ms;
                 if (const auto* skill_row = unit.skill >= 0 ? scene->skills.get(unit.skill) : nullptr) {
                     const auto* potion = thrown_potion(*scene, skill_row, worn);
                     const bool attack = skill_row->anim == "A1" || skill_row->anim == "TH";
@@ -778,9 +779,8 @@ auto ClientSession::net_overlay() -> void {
                         if (potion && unit.skill_ms != shown.skill_ms) {
                             // FUN_004c60a0 takes a throwing potion's missile from
                             // the weapon and hands it to the lobbed maker.
-                            const auto action = anim.action_ms();
-                            const auto born = elapsed <= action ? world_ms + (action - elapsed)
-                                                                : world_ms - std::min(world_ms, elapsed - action);
+                            started -= std::min(started, elapsed);
+                            const auto born = started + anim.action_ms();
                             auto missile = host_missile(*potion, 1, other.unit.x, other.unit.y,
                                 cell_x(unit.skill_x), cell_y(unit.skill_y), born);
                             d2d::game::lob(*level, missile);
@@ -788,7 +788,7 @@ auto ClientSession::net_overlay() -> void {
                         }
                     }
                 }
-                if (other.mode != shown.mode || (other.mode >= 0 && unit.skill_ms != shown.skill_ms)) shown.since = world_ms;   // the animation starts over
+                if (other.mode != shown.mode || (other.mode >= 0 && unit.skill_ms != shown.skill_ms)) shown.since = started;
                 shown.mode = other.mode;
                 shown.skill_ms = unit.skill_ms;
                 other.unit.mode_ms = shown.since;
