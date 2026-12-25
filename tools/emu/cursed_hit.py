@@ -1,7 +1,8 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 """Whom a Cursed boss's hit hook (MonUMod 7's event 3, FUN_005a2530) curses in stock game.exe 1.14d: Amplify Damage
 round the boss's target (FUN_0056d2c0), whatever unit was struck, by whole subtiles, on the units FUN_00554200 calls its
-enemies: each monster judged by its owner, so never a minion of the boss's own, whatever its alignment.
+enemies: each monster judged by its owner, so never a minion of the boss's own, whatever its alignment, and a minion of
+another unique by that unique's side.
 
     export D2_MPQ_DIR=/path/to/data                                  # its bin/game.exe
     set -o pipefail   # a failed step stops the chain: no compare of partial outputs
@@ -21,7 +22,8 @@ alignment 2; owned by the case's first player when there is one: AI control +0x2
 2 / 3 / 4 a monster of alignment 0 / 1 / 2 (the boss's kin, a confused or attracted one, a converted one), 5 the boss
 itself (at most one, alive, never the target or the unit struck). `owned` 1 makes a kind 2..4 monster the boss's minion:
 its AI control names the boss (type 1, the boss's id), as FUN_005a0c00 (0x5a0ca6) and FUN_005b24e0 attach a unique's
-or superunique's own; 0 for every other kind. Each at x, y in 16.16 subtiles (path +0 / +4: the fraction in the low
+or superunique's own; 2 + j one of another unit j before it in the case (a kind 2..4 monster: another unique's minion, or
+one of its minion's own, the chain FUN_00554200 follows to its end); 0 for every other kind. Each at x, y in 16.16 subtiles (path +0 / +4: the fraction in the low
 word, the subtile in the high), alive (mode 1) or dead (a player's mode 0x11, a monster's 0xc). The unit struck is
 alive. The boss is evil (alignment 0: a unique or superunique is never confused, converted or attracted, FUN_005dd480)
 and its own AI control names itself, as FUN_005a09e0 (0x5a0b9b) attaches each unit it makes.
@@ -40,13 +42,13 @@ Damage's record to FUN_0056e970.
 Hooked (inputs): FUN_00553540 (the boss's target: the case's target unit), FUN_00625480 (stat 12: the
 case's level), FUN_00646ca0 (the radius at +0x64; 0 for the record's length and value), FUN_00620bb0 and FUN_00463740
 (one room of 500 x 500 subtiles holds every unit), FUN_00619790 (that room alone), FUN_006259b0 (a unit's alignment:
-its kind's, the boss's 0), FUN_00552f60 (the owner's lookup by type and id: the case's first player, or the boss),
+its kind's, the boss's 0), FUN_00552f60 (the owner's lookup by type and id: the case's first player, the boss or a case monster by its index),
 FUN_0055b300 (two players' hostility: never reached, the boss being a monster), FUN_0056e970 (the put: records the
 record's +4 unit and +0xc level; returns 0, so no stats are set), FUN_0040b430 / FUN_0040b480 / FUN_0040b4b0 (the
 finder list's memory). The Skills table is a fake one behind game.exe's pointer at 0x744304.
 d2d's side: ai.cpp cursed_hit on a unique Cursed boss with Skills row 66's aurarange a constant, one Foe a unit (a
-monster's with its Monster, an owned one's Monster::party_owner the boss's id; the boss's its own), the target its
-Monster::chase.
+monster's with its Monster, an owned one's Monster::party_owner the boss's id or its owner's, those Monsters the pack
+the hook looks owners up in; the boss's its own), the target its Monster::chase.
 """
 import random
 import re
@@ -94,13 +96,18 @@ def cases(count, seed):
             raw_x, raw_y = (x << 16) | rng.randrange(0x10000), (y << 16) | rng.randrange(0x10000)
             alive = 1 if k == struck else int(rng.random() < 0.85)     # a dead target too: FUN_00553490 drops only one not found, or an item
             kind = rng.choice((PLAYER, SIDE, KIN, NEUTRAL, CONVERTED))
-            units.append((kind, int(kind in OWNABLE and rng.random() < 0.4), raw_x, raw_y, alive))
+            owned = 0
+            if kind in OWNABLE and rng.random() < 0.5:                 # the boss's minion, or another unit's (an earlier monster's)
+                others = [j for j, unit in enumerate(units) if unit[0] in OWNABLE]
+                owned = 2 + rng.choice(others) if others and rng.random() < 0.6 else 1
+            units.append((kind, owned, raw_x, raw_y, alive))
         if boss_in:                                            # beside its target (a melee swing), or anywhere (a shot)
             near = rng.random() < 0.7
             x, y = (sx + rng.randint(-3, 3), sy + rng.randint(-3, 3)) if near else (sx + rng.randint(-45, 45), sy + rng.randint(-45, 45))
             at = rng.randint(0, n)
             units.insert(at, (BOSS, 0, (x << 16) | rng.randrange(0x10000), (y << 16) | rng.randrange(0x10000), 1))
             target, struck = target + (target >= at), struck + (struck >= at)
+            units = [(kind, owned + 1 if owned >= 2 + at else owned, *rest) for kind, owned, *rest in units]   # an owner's index shifts
         low, high = rng.getrandbits(32), rng.choice((666, rng.getrandbits(32)))
         yield " ".join(map(str, (low, high, rng.randint(0, 110), radius, struck, target, len(units),
                                  *(v for unit in units for v in unit))))
@@ -243,6 +250,9 @@ class Rig:
         self.case, self.puts, self.align = case, [], {self.boss: 0}
         self.placed = [self.boss if unit[0] == BOSS else self.units[k][0] for k, unit in enumerate(units)]
         self.ids = {(MONSTER, BOSS_ID): self.boss}
+        for k, unit in enumerate(units):                      # a monster's unit id is its index
+            if unit[0] in OWNABLE:
+                self.ids[(MONSTER, k)] = self.placed[k]
         if players:
             self.ids[(PLAYER, players[0])] = self.placed[players[0]]
         e.w32(self.boss + 0x0C, BOSS_ID)
@@ -265,7 +275,8 @@ class Rig:
                 if utype == MONSTER:
                     data, control = self.controls[k]
                     e.w32(unit + 0x14, data)
-                    owner = (MONSTER, BOSS_ID) if owned else (PLAYER, players[0]) if kind == SIDE and players else (0, None)
+                    owner = ((MONSTER, BOSS_ID) if owned == 1 else (MONSTER, owned - 2) if owned else
+                             (PLAYER, players[0]) if kind == SIDE and players else (0, None))
                     self.attach(data, control, *owner)
             e.w32(unit + 0x10, 1 if alive else DEAD_MODES[utype][k % 2])
             e.w32(unit + 0x2C, path)
@@ -296,8 +307,9 @@ def parse(line):
     if not (0 <= v[0] < 1 << 32 and 0 <= v[1] < 1 << 32 and 0 <= v[2] <= 1000 and -1000 <= v[3] <= 1000):
         return None
     units = [tuple(v[7 + 5 * k:12 + 5 * k]) for k in range(v[6])]
-    if any(not 0 <= kind <= BOSS or owned not in (0, 1) or (owned and kind not in OWNABLE) or alive not in (0, 1)
-           or not all(0 <= c < SPAN << 16 for c in (x, y)) for kind, owned, x, y, alive in units) or not units[v[4]][4]:
+    if any(not 0 <= kind <= BOSS or not 0 <= owned < 2 + k or (owned and kind not in OWNABLE) or alive not in (0, 1)
+           or (owned >= 2 and units[owned - 2][0] not in OWNABLE)       # an owner is an earlier monster of kind 2..4
+           or not all(0 <= c < SPAN << 16 for c in (x, y)) for k, (kind, owned, x, y, alive) in enumerate(units)) or not units[v[4]][4]:
         return None
     bosses = [k for k, unit in enumerate(units) if unit[0] == BOSS]
     if len(bosses) > 1 or any(not units[k][4] or k in (v[4], v[5]) for k in bosses):
@@ -328,7 +340,7 @@ def inc(count, seed):
     for line in cases(count, seed):
         case = parse(line)
         low, level, put = rig.run(case)
-        units = ", ".join(f"{{ {kind}, {'true' if owned else 'false'}, {x}u, {y}u, {'true' if alive else 'false'} }}"
+        units = ", ".join(f"{{ {kind}, {owned}, {x}u, {y}u, {'true' if alive else 'false'} }}"
                           for kind, owned, x, y, alive in case["units"])
         print(f"    {{ {case['low']}u, {case['high']}u, {case['mlvl']}, {case['radius']}, {case['struck']}, {case['target']},"
               f" {{ {units} }}, {low}u, {-1 if level is None else level}, {sum(1 << k for k in put)} }},")

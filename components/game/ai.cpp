@@ -3598,7 +3598,7 @@ bool monster_update(const GameData& game_data, const Level& level, Monster& mons
                 if (taken.hit) monprop_hit(monster, foe, false);
                 if (taken.hit && smite && (struck_with->result_flags & 8)) foe.knocked_from = std::pair{ unit.x, unit.y };
                 if (taken.hit && smite) foe.stun_ticks = std::max(foe.stun_ticks, d2d::rules::eval_calc(game_data.skills, struck_with->calc[1], {}, monster.skill, skill_level(game_data, monster, monster.skill)));
-                if (taken.hit) cursed_hit(game_data, level, monster, foes, foe);
+                if (taken.hit) cursed_hit(game_data, level, monster, foes, foe, pack);
                 foe.melee_by.push_back(monster.id);
                 if (taken.hit) foe.landed_by.push_back(monster.id);
                 if (taken.hit && taken.physical_fine > 0) foe.damaged_by.push_back(monster.id);
@@ -3923,14 +3923,16 @@ void finish_unit_seed(const GameData& game_data, Monster& monster) {
 // Monster::party_owner), and one the boss owns is no enemy whatever its
 // alignment (0x55426c): its own minion, confused. With no target the area is
 // round its path's point (+0x10 / +0x12: where its route was planned to).
-// ponytail: an owner other than the boss (another unique's minion) isn't
-// looked up; the foe is judged by its own alignment.
+// A monster foe is judged by its owner's side, the chain followed to its end (0x554250), found by id in `pack`
+// (a minion of another unique, confused or attracted, takes that unique's alignment: no enemy of an evil boss); the
+// boss's own owner goes once (0x55421d). A foe whose owner isn't in `pack` is its own.
+// ponytail: the missile hook's call (fight/tick.cpp) passes no `pack`, so a shot's hit judges a foe by itself.
 
 // Poison hit (FUN_005a1e00): poisonmindam / maxdam (stats 57 / 58) =
 // MonLvl damage x MonUMod constants rows 0x10 / 0x13 + difficulty, or
 // 0x1c / 0x1f with the hook's unique flag; poisonlength (59) = (mlvl x 5 +
 // 150) x 2.
-void cursed_hit(const GameData& game_data, const Level& level, Monster& monster, std::span<Foe> foes, const Foe& struck) {
+void cursed_hit(const GameData& game_data, const Level& level, Monster& monster, std::span<Foe> foes, const Foe& struck, std::span<const Monster> pack) {
     if ((monster.boss != d2d::rules::Boss::unique && monster.boss != d2d::rules::Boss::superunique)
         || !std::ranges::contains(monster.mods, d2d::rules::umod::curse) || (monster.seed.next() & 3) == 0) return;
     const int curse_level = std::max(monster.stats.level / 5 + 1, 1);
@@ -3944,9 +3946,27 @@ void cursed_hit(const GameData& game_data, const Level& level, Monster& monster,
     // path point (0, 0 until a route is planned) curses no one. Its words are act subtiles (the level's
     // place in the act added); a chased unit's are never 0.
     if (!chased && (level.world_x * 5 + centre_x == 0 || level.world_y * 5 + centre_y == 0)) return;
-    const auto owned = [&](const Foe& foe) { return foe.monster && foe.monster->party_owner >= 0 && foe.monster->party_owner == monster.id; };
+    // FUN_0058f0d0 (AI control +0x28 / +0x2c): a monster's owner by id, itself when it has none or it is gone.
+    const auto owner_of = [&](const Monster& unit) -> const Monster& {
+        if (unit.party_owner < 0) return unit;
+        if (unit.party_owner == monster.id) return monster;
+        const auto found = std::ranges::find(pack, unit.party_owner, &Monster::id);
+        return found == pack.end() ? unit : *found;
+    };
+    // FUN_00554200: the boss for its owner once, a foe for its owner's owner's... to the end (a chain no longer than the pack).
+    const Monster& boss_side = owner_of(monster);
+    const auto enemy = [&](const Foe& foe) {
+        const Monster* side = foe.monster;
+        for (std::size_t step = 0; side && step <= pack.size(); ++step) {
+            const Monster& next = owner_of(*side);
+            if (&next == side) break;
+            side = &next;
+        }
+        if (side == &boss_side) return false;                                 // the same unit: no enemy (0x55426c)
+        return foe.hostile || !d2d::rules::friends(boss_side.align, side ? side->align : 2);
+    };
     for (auto& near_foe : foes)
-        if (near_foe.alive && !near_foe.friend_of(monster.align) && !owned(near_foe)
+        if (near_foe.alive && enemy(near_foe)
             && d2d::rules::area_reach(subtile(near_foe.x) - centre_x, subtile(near_foe.y) - centre_y, radius))
             near_foe.cursed = { 66, curse_level };
 }
