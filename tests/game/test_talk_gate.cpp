@@ -38,11 +38,11 @@ int main() try {
     const char* mpq_dir = std::getenv("D2_MPQ_DIR");
     const char* home = std::getenv("HOME");
     const fs::path data_dir = mpq_dir ? fs::path(mpq_dir) : fs::path(home ? home : "") / "Workspace/private/diablo2";
-    if (!fs::exists(data_dir / "d2data.mpq")) { std::printf("SKIP: no d2data.mpq in %s\n", data_dir.string().c_str()); return 0; }
+    if (!fs::exists(data_dir / "d2data.mpq")) { std::printf("SKIP: no d2data.mpq in %s\n", data_dir.string().c_str()); return D2D_TEST_SKIPPED; }
     const char* patch = std::getenv("D2_PATCH_INSTALLER");
     auto data = load_game_data(data_dir, patch ? fs::path(patch) : fs::path{}, 0x1234);
     assert(data && !data->town.walk.empty());
-    if (!data->patched) { std::printf("SKIP: needs the 1.14d data (D2_PATCH_INSTALLER)\n"); return 0; }
+    if (!data->patched) { std::printf("SKIP: needs the 1.14d data (D2_PATCH_INSTALLER)\n"); return D2D_TEST_SKIPPED; }
 
     d2d::rules::Rng rng(7);
     constexpr int kSorceress = 1;
@@ -121,6 +121,13 @@ int main() try {
     assert(world.movie == 2);
     assert(!talk(d2d::rules::monster_ids::kJerhyn));
     assert(world.movie == 2);   // the refused talk's ticks left it as it was: the flag stays while it's pending
+    // A partner's movie started while this one is pending doesn't overwrite it, nor make them busy.
+    auto& partner = world.add_player();
+    auto* const first = world.actor;
+    world.actor = &partner;
+    world.start_movie(3);
+    world.actor = first;
+    assert(world.movie == 2 && !partner.cutscene);
     world.movie = -1;           // the screen took it
     world.tick({}, now + kTickMs, now);
     now += kTickMs;
