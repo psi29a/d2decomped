@@ -59,10 +59,11 @@ has now.
 3. **Coloured light** (Glide / Direct3D only). The light records already
    carry RGB (lighting.md: the environment's colour, missiles' and
    objects' lights); the software path uses the intensity alone. d2d's
-   RGB framebuffer can tint by it. How the 3D drivers mix the colour per
-   vertex wasn't followed, so until it is, this would be d2d's own
-   approximation, behind a toggle.
-   - Cost: a day or two, more to trace the drivers' mix.
+   RGB framebuffer can tint by it. Both drivers make a vertex colour of
+   light × channel / 255 (Glide `FUN_0050dc30`, `FUN_0050dbe0`; Direct3D
+   `FUN_006b9780`, `FUN_006b9730`) and the card multiplies the texture by
+   it. Behind a toggle.
+   - Cost: a day or two.
 4. **Perspective** (Glide / Direct3D only, the Perspective row). The floor
    tilts and sprites move (and some shrink) with depth. The projection
    itself is short and traced to its functions (Glide `0x50dd60`,
@@ -79,10 +80,40 @@ Not worth doing: OpenGL and RAVE (never built), a live windowed switch
 
 Instead of blitting straight into pixels, the world renderer would produce
 a list (cel, position, depth, draw mode, corner light, tint) and a back end
-would turn it into pixels: the CPU one as now, a GPU one (SDL3's GPU API)
+would turn it into pixels: the CPU one as now, a GPU one (SDL3, below)
 for perspective, larger scales and smooth light. Depth sorting would move
 into one place. Nothing above needs it except perspective, so it waits
 until perspective is wanted.
+
+## SDL3 or Vulkan (#1273)
+
+SDL3 is enough; no Vulkan renderer of our own. Tried in two throwaway
+prototypes on 2026-12-25 (SDL 3.4.14, one desktop card, an RX 6900 XT,
+random sprites, not game scenes):
+
+- **The 3D drivers' look needs no shaders.** SDL's 2D renderer takes an
+  8-bit texture with a palette, a colour per vertex, and the drivers' four
+  blend states (`FUN_00509500`, `FUN_006b1f40`). Each was within 1 of 255 a
+  channel on its OpenGL, Vulkan, GPU and software back ends. 6,000 lit
+  64×64 sprites from one texture took under 0.5 ms a frame on the first
+  three, 260 ms on the software one.
+- **Exact PL2 blends need the GPU API.** A shader can't read the pixel
+  it's drawing over, so each blended sprite first copies what's under it.
+  500 overlapping blends in order matched the CPU on every pixel, at 4.9 ms
+  a frame (50: 0.7 ms).
+- **What Vulkan would add** is reading that pixel in place, without the
+  copy. SDL's GPU API already runs on Vulkan (Linux, Windows, Switch, some
+  Android devices), Direct3D 12 and Metal.
+- **The CPU renderer stays.** It's the reference, and SDL's GPU API
+  doesn't list the Vita or the 3DS. It takes 2.0 to 2.5 ms a frame at 800
+  wide and 3.9 to 5.9 at 1400 on that desktop, so a GPU back end is for
+  the 3D look and for slow devices.
+
+Not tried: perspective, game scenes, other cards, Direct3D 12, Metal.
+
+The order: the hit silhouette and coloured light on the CPU, then the draw
+list, then an optional 3D mode on SDL's 2D renderer, with perspective last.
+Exact blends on the GPU wait for a device that needs them.
 
 ## Widescreen (done, opt-in)
 
