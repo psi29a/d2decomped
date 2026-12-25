@@ -326,13 +326,15 @@ struct SkillBar {
         }
         if (tray || pad_corners)
             for (const auto& [left_x, corner] : { std::pair{ kButtonLeftX, 0 }, std::pair{ button_right_x(), 1 } }) {
-                darken_box(framebuffer, left_x, ui_height() - kIcon, kIcon, kIcon, 1);
-                constexpr int kHalf = kIcon / 2;                    // the button, its picture beside it, the word under both
-                const int picture = mode_corner_icons[std::size_t(corner)];
-                const bool drawn = !mode_corners[std::size_t(corner)].empty() && picture != skillpad::kUnset
-                    && draw_action_icon(framebuffer, *scene, picture, left_x + kHalf - 1, ui_height() - kIcon + 2, kHalf - 1);
-                draw_prompt_within(framebuffer, *scene, { left_x, ui_height() - kIcon + 3, drawn ? kHalf : kIcon, 22 }, mode_corners[std::size_t(corner)]);
-                draw_prompt_within(framebuffer, *scene, { left_x, ui_height() - 25, kIcon, 22 }, mode_corner_words[std::size_t(corner)]);
+                // The picture fills the place, as the mouse's skill did: its button across the top, its name along the foot.
+                const auto& button = mode_corners[std::size_t(corner)];
+                const int top = ui_height() - kIcon, picture = button.empty() ? skillpad::kBare : mode_corner_icons[std::size_t(corner)];
+                if (!draw_action_icon(framebuffer, *scene, picture, left_x, top, kIcon, 4, !button.empty())) darken_box(framebuffer, left_x, top, kIcon, kIcon, 1);
+                if (button.empty()) continue;
+                constexpr int kNameRow = 13, kOver = 7;             // the button reaches this far into the picture at any text size
+                darken_box(framebuffer, left_x, ui_height() - kNameRow, kIcon, kNameRow, 1);
+                draw_prompt_within(framebuffer, *scene, { left_x, ui_height() - 16, kIcon, 16 }, mode_corner_words[std::size_t(corner)]);
+                draw_prompt_within(framebuffer, *scene, { left_x, top + kOver - prompt_height(), kIcon, prompt_height() }, button);
             }
         if (mode_on) {
             // The other bank's: a quarter of the size, and dim until its trigger brings it up.

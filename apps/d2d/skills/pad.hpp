@@ -52,6 +52,7 @@ inline constexpr int kSkillTree = -7;
 inline constexpr int kAutomap = -8;
 inline constexpr int kQuests = -9;
 inline constexpr int kMenus = -10;        // an icon alone, the bottom corner's: no slot holds it
+inline constexpr int kBare = -11;         // the stone with nothing on it: a corner whose button does nothing now
 inline constexpr std::array<int, 8> kActions = {
     kEmpty, kInteract, kShowItems, kInventory, kCharacter, kSkillTree, kAutomap, kQuests };
 

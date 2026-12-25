@@ -148,7 +148,7 @@ struct Shape { float cover = 0, light = 1; };
 
 }  // namespace
 
-bool draw_action_icon(std::vector<std::uint8_t>& framebuffer, const Scene& scene, int action, int left, int top, int side, int light) {
+bool draw_action_icon(std::vector<std::uint8_t>& framebuffer, const Scene& scene, int action, int left, int top, int side, int light, bool named) {
     if (scene.generic_skill_icons.frames_per_direction() == 0) return false;
     const auto& pal = scene.act_pal.entries().empty() ? scene.pal : scene.act_pal;
     const auto& stone = scene.generic_skill_icons.frame(0, 0);
@@ -163,13 +163,13 @@ bool draw_action_icon(std::vector<std::uint8_t>& framebuffer, const Scene& scene
         static constexpr std::array<int, 6> kButtons = { MiniPanel::kCharacter, MiniPanel::kInventory, MiniPanel::kSkills, MiniPanel::kAutomap, MiniPanel::kQuests, MiniPanel::kMenu };
         art = &scene.minipanel_btn;
         cel = 2 * std::uint32_t(kButtons[std::size_t(panel)]);
-    } else if (action != skillpad::kEmpty) return false;
+    } else if (action != skillpad::kEmpty && action != skillpad::kBare) return false;
     if (art && cel >= art->frames_per_direction()) return false;
     const auto* picture = art ? &art->frame(0, cel) : nullptr;
     const int width = int(stone.width), height = int(stone.height);
     if (width <= 0 || height <= 0 || (picture && (picture->width == 0 || picture->height == 0))) return false;
-    constexpr float kRoom = 36.f;                       // the shape's, inside the stone's edge
-    const float zoom = picture ? kRoom / float(std::max(picture->width, picture->height)) : 1.f;
+    const float room = named ? 30.f : 36.f;             // the shape's, inside the stone's edge; a name takes the foot
+    const float zoom = picture ? room / float(std::max(picture->width, picture->height)) : 1.f;
     // The picture's own pixel: a button's is its black figure, the others' whatever they cover.
     const auto dot = [&](int column, int row) -> Shape {
         const int edge = panel >= 0 ? 2 : 0;
@@ -180,9 +180,11 @@ bool draw_action_icon(std::vector<std::uint8_t>& framebuffer, const Scene& scene
         return { index != 0 ? 1.f : 0.f, std::clamp(0.2f + bright / 170.f, 0.f, 1.f) };
     };
     const auto shape = [&](float x, float y) -> Shape {
-        const float from_x = x - float(width) / 2.f, from_y = y - float(height) / 2.f;
+        if (action == skillpad::kBare) return {};
+        const float from_x = x - float(width) / 2.f, from_y = y - float(height) / 2.f + (named ? 2.f : 0.f);
         if (!picture) {                                 // Clear: the close buttons' barred circle
-            const float ring = std::abs(std::hypot(from_x, from_y) - 13.f), bar = std::hypot(from_x, from_y) < 13.f ? std::abs(from_x + from_y) * 0.7071f : 99.f;
+            const float round = named ? 11.f : 13.f;
+            const float ring = std::abs(std::hypot(from_x, from_y) - round), bar = std::hypot(from_x, from_y) < round ? std::abs(from_x + from_y) * 0.7071f : 99.f;
             return { std::clamp(3.f - std::min(ring, bar), 0.f, 1.f), 1.f };
         }
         const float column = from_x / zoom + float(picture->width) / 2.f - 0.5f, row = from_y / zoom + float(picture->height) / 2.f - 0.5f;

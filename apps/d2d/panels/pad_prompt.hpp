@@ -55,8 +55,8 @@ void draw_enlarged(std::vector<std::uint8_t>& framebuffer, const std::array<int,
                    const std::function<void(std::vector<std::uint8_t>&)>& paint);
 // An action's icon in the square at (left, top), at `light` / 4 of its colours: a pale figure on the skill icons' stone,
 // from the mini-panel's button for a screen, the game's hand for Interact, a cap for Show Items; Clear's is a barred
-// circle. False with no icon for it.
-bool draw_action_icon(std::vector<std::uint8_t>& framebuffer, const Scene& scene, int action, int left, int top, int side, int light = 4);
+// circle. `named` leaves the foot free for a name. False with no icon for it.
+bool draw_action_icon(std::vector<std::uint8_t>& framebuffer, const Scene& scene, int action, int left, int top, int side, int light = 4, bool named = false);
 // Where a wheel goes: round the character.
 struct WheelPlace { int centre_x = 0, centre_y = 0, ring = 0, inner = 0, outer = 0; };
 [[nodiscard]] WheelPlace wheel_place(int screen_width);
