@@ -120,6 +120,17 @@ The order: the draw list, the GPU back end for today's look (its frames
 equal to the CPU's), the hit silhouette and coloured light, then
 perspective. Each step gets before and after pictures of the same scenes.
 
+Pictures as regression tests, in two kinds:
+
+- **CPU against GPU:** one draw list through both back ends, compared
+  pixel by pixel. It needs no clock and no stored picture. Made-up lists
+  need no game files, so CI can run them where it has a GPU API; lists
+  from real scenes run where the game files are.
+- **Before against after a change:** the scenario runner's screenshots
+  (modding.md "Scenario runner"), so a scene is on the same tick each
+  time. The pictures hold game art: they stay on the machine that made
+  them, or in a pull request's body, never in git.
+
 ## Widescreen (done, opt-in)
 
 The framebuffer is always 600 high and its width follows the window's
