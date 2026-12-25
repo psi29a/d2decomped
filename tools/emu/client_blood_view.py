@@ -1,18 +1,18 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 """Check client do 2 (blood), FUN_004d33e0, against stock game.exe 1.14d: in view or taken off.
 
-Run: python client_blood_view.py [--mutation-check] [N [seed]]   (D2_BUILD: the build dir with tests/test_client_blood_view)
+Run (from tools/emu, the build dir's tests/test_client_blood_view built):
+    uv run python client_blood_view.py gen 3000 1 > cases.tsv
+    uv run python client_blood_view.py game cases.tsv > g.txt && ../../build/tests/test_client_blood_view cases.tsv | diff g.txt -
+    ../../build/tests/test_client_blood_view cases.tsv > d.txt; uv run python client_blood_view.py --mutation-check cases.tsv d.txt
 FUN_004d33e0 runs for real with its view reads (FUN_0045afc0 / FUN_0045afd0, the screen's 0x7a5220 / 0x7a521c) and its
 unit-reading callees (FUN_00620650 / FUN_006206b0, the range setter 0x64a330); the end test FUN_006217c0, the assert
 helpers and the two outcomes are hooked: the step FUN_004d30c0 ("in", its range then 0x80) and FUN_004d2d70 ("out").
 A case: `id left top width height sx sy`, the spot in act subtiles: client px (sx - sy) 16, (sx + sy) 8 (FUN_00643260).
---mutation-check feeds game.exe a view one pixel off on each side: d2d's answers must then differ.
+--mutation-check feeds game.exe a view one pixel off on each side: d2d's answers (d.txt) must then differ.
 """
-import os
 import random
-import subprocess
 import sys
-import tempfile
 
 import emu
 
@@ -72,28 +72,26 @@ def game(lines, bump=(0, 0, 0, 0)):
     return out
 
 
-def d2d(lines):
-    """d2d's verdict for each case, from tests/test_client_blood_view."""
-    exe = os.path.join(os.environ["D2_BUILD"], "tests", "test_client_blood_view")
-    with tempfile.NamedTemporaryFile("w", suffix=".tsv") as cases:
-        cases.write("\n".join(lines) + "\n")
-        cases.flush()
-        return subprocess.run([exe, cases.name], check=True, capture_output=True, text=True).stdout.split("\n")[:-1]
-
-
 def main():
-    args = [a for a in sys.argv[1:] if a != "--mutation-check"]
-    count = int(args[0]) if args else 3000
-    lines = gen(count, int(args[1]) if len(args) > 1 else 1)
-    ours = d2d(lines)
-    base = game(lines)
-    assert base == ours, [(a, b) for a, b in zip(base, ours) if a != b][:5]
-    assert {"in", "out"} <= {v.split()[1] for v in base}
-    print(f"ok: {count} client blood view cases")
-    if "--mutation-check" in sys.argv:
+    """gen N seed | game CASES | --mutation-check CASES D2D_OUTPUT."""
+    args = sys.argv[1:]
+    if len(args) == 3 and args[0] == "gen":
+        print("\n".join(gen(int(args[1]), int(args[2]))))
+    elif len(args) == 2 and args[0] == "game":
+        lines = open(args[1]).read().split("\n")[:-1]
+        base = game(lines)
+        assert {"in", "out"} <= {v.split()[1] for v in base}
+        print("\n".join(base))
+    elif len(args) == 3 and args[0] == "--mutation-check":
+        lines = open(args[1]).read().split("\n")[:-1]
+        ours = open(args[2]).read().split("\n")[:-1]
+        assert game(lines) == ours, "game.exe and d2d differ"
         for name, bump in MUTATIONS.items():
             assert game(lines, bump) != ours, f"mutation {name} not caught"
             print(f"mutation {name}: caught")
+        print(f"ok: {len(lines)} client blood view cases")
+    else:
+        sys.exit(__doc__)
 
 
 if __name__ == "__main__":

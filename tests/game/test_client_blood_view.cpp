@@ -5,7 +5,6 @@
 
 #include "../case_input.hpp"
 
-#include <ai.hpp>
 #include <ai/units.hpp>
 #include <client_missiles.hpp>
 #include <ds1.hpp>
@@ -60,6 +59,7 @@ int run_cases(const char* path) {
 
 }  // namespace
 
+// Checks the in-view, off-screen and no-view cases; with a case file, prints d2d's verdicts instead.
 int main(int argc, char** argv) try {
     if (argc > 1) return run_cases(argv[1]);
     GameData::MissileInfo blood;
