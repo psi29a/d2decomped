@@ -1712,8 +1712,8 @@ the function runs too.
   or more, written with `FUN_00627260` (no floor); returns 2. Not a player: 2 with no
   drain. A player with no mana, or sHitPar1 under 1: 1 (bugs.md 158).
 
-d2d: hits 1, 31 and 55 (missile_flight.hpp `area_hit`, `leech`, hit 55's drain into
-`Foe::mana_drop`); hit 59's ring and 58's bolt were already there (`hit_spawn`). Hit
+d2d: hits 1, 24, 31 and 55 (missile_flight.hpp `area_hit`, hit 24's record with its physical
+first: `test_monster_missile_hits`; `leech`, hit 55's drain into `Foe::mana_drop`); hit 59's ring and 58's bolt were already there (`hit_spawn`). Hit
 43's heal (`rules::vortex_heal`, the range set from `rules::skill_phys` as the missile
 is made, written by `Fight::vortex_heals` on the player, merc, pet or monster it
 struck; `test_healing_vortex`). Before it the vortex struck as a plain blow and hurt
