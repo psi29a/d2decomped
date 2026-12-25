@@ -14,6 +14,14 @@ import emu
 from unicorn.x86_const import UC_X86_REG_EDX, UC_X86_REG_EIP
 
 
+def stock_loader(exe):
+    """Set up the stock parser with an emulated heap and no MonPreset remaps."""
+    game = emu.Emu(exe)
+    game.hook(0x40b430, lambda e: e.alloc(max(e.mu.reg_read(UC_X86_REG_EDX), 1)), 3)
+    game.stub(0, {0x659b40: 2})
+    return game
+
+
 def parse_map(game, words):
     """Run FUN_00665950 (ECX record, EDX pool, stack filename)."""
     data = struct.pack(f"<{len(words)}i", *words)
@@ -45,9 +53,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--exe")
     args = parser.parse_args()
-    game = emu.Emu(args.exe)
-    game.hook(0x40b430, lambda e: e.alloc(max(e.mu.reg_read(UC_X86_REG_EDX), 1)), 3)
-    game.stub(0, {0x659b40: 2})
+    game = stock_loader(args.exe)
 
     first = (1, 21, 1, 2, 0)
     second = (1, 22, 1, 2, 0)

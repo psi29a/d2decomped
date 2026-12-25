@@ -1303,7 +1303,10 @@ file's version:
    only from v >= 16 (else 1).
 3. v >= 4 streams: for each wall, the tile-word stream then its
    orientation stream; then each floor; then the shadow; then, when the
-   substitution type is 1 or 2, one more stream. Wall = first of a pair
+   substitution type is 1 or 2, one more stream, starting at v10. The
+   eight synthetic maps in `tools/emu/ds1_substitution_layer.py` check
+   the stream pointer, following object record and group count in stock
+   1.14d, including both substitution types in v10 and v11. Wall = first of a pair
    because only the second stream goes through the v < 7 conversion
    (table 006eef20, in place), which is an orientation mapping; not
    confirmed independently from the consumers.
@@ -1327,12 +1330,10 @@ file's version:
 Against components/ds1/ds1.hpp: the layer order (walls with their
 orientation, floors, shadow, substitution), the group block, the paths and the
 18/13/15/16/14/12 gates agree. Where they
-differ: (a) the substitution stream is present for v >= 10 with type 1 or 2
-in game.exe, d2d needs v >= 12 (differs only for a v10/11 file; none
-checked); (b) objects: game.exe reads flags from v >= 6 and objects from
+differ: (a) objects: game.exe reads flags from v >= 6 and objects from
 v >= 2, d2d reads 5 dwords from v >= 3 (differs for v 3..5; d2d refuses v <
-4 anyway); (c) d2d throws on more than 4 walls / 2 floors, game.exe has no
-such bound; (d) for v < 7 game.exe maps each orientation stream in place
+4 anyway); (b) d2d throws on more than 4 walls / 2 floors, game.exe has no
+such bound; (c) for v < 7 game.exe maps each orientation stream in place
 (`FUN_0066d7f0`, table 006eef20, 00665ac3; the table is not read here), and
 ds1.hpp keeps the dword unconverted, so v4..6 files differ (none shipped, see
 the census).

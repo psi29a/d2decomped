@@ -137,7 +137,7 @@ private:
             return std::uint8_t(*at++);
         }
         void skip(std::size_t count) {
-            if (at + count > end) throw std::runtime_error("DS1: skip past end");
+            if (count > static_cast<std::size_t>(end - at)) throw std::runtime_error("DS1: skip past end");
             at += count;
         }
     };
@@ -194,11 +194,6 @@ private:
             num_walls = cursor.rd_i32();
             if (version_ >= 16) num_floors = cursor.rd_i32();
         }
-        // We don't implement substitutions; count is inferred from sub_type
-        // (0 = none, 1/2 = one layer). Keep the number for read-skip below.
-        const std::int32_t num_subs =
-            (version_ >= 12 && (sub_type == 1 || sub_type == 2)) ? 1 : 0;
-
         if (num_walls   < 0 || num_walls   > 4) throw std::runtime_error("DS1: bad walls");
         if (num_floors  < 0 || num_floors  > 2) throw std::runtime_error("DS1: bad floors");
 
@@ -216,9 +211,6 @@ private:
         // practice (D2 LoD uses v17+), so throw fast if encountered.
         if (version_ < 4)
             throw std::runtime_error("DS1: v<4 layer schema not supported");
-
-        std::vector<std::uint32_t> sub_stream;
-        if (num_subs) sub_stream.assign(cells, 0);
 
         for (std::int32_t wall = 0; wall < num_walls; ++wall) {
             // wall dword
@@ -243,11 +235,9 @@ private:
                 decode_tile_dword(cursor.rd_u32(), shadows_[0].cells[i]);
             }
         }
-        if (num_subs) {
-            for (std::size_t i = 0; i < cells; ++i) {
-                sub_stream[i] = cursor.rd_u32();
-            }
-        }
+        // FUN_00665950 consumes the layer for types 1 and 2 as soon as the
+        // header has a substitution type (v10). Groups start later, at v12.
+        if (sub_type == 1 || sub_type == 2) cursor.skip(cells * sizeof(std::uint32_t));
 
         // Objects (v3+).
         if (version_ >= 3) {
