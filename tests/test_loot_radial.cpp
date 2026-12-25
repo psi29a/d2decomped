@@ -21,6 +21,10 @@ int main() try {
         const float angle = d2d::client::skillpad::wedge_center(sector, int(wheel.page_size()));
         wheel.aim(std::cos(angle) * how_far, std::sin(angle) * how_far);
     };
+    const auto keep = [](Model& wheel, auto here, [[maybe_unused]] bool some_left) {
+        const bool left = wheel.keep(here);
+        assert(left == some_left);
+    };
     Model wheel(ids);
     assert(wheel.selected_id() == 101 && wheel.page_size() == 8 && wheel.page_count() == 2);   // the best is lit
 
@@ -47,7 +51,7 @@ int main() try {
     assert(wheel.next() == 105 && wheel.selected_id() == 107);                 // they wait in line
 
     // A taken item's place stays, empty; the stick over it lights nothing.
-    assert(wheel.keep([](int id) { return id != 105; }));
+    keep(wheel, [](int id) { return id != 105; }, true);
     assert(wheel.next() == 106 && wheel.page_size() == 8 && wheel.left() == 9 && wheel.state(4) == State::Gone);
     wheel.aim(0.f, 0.f);
     push(wheel, 4);
@@ -71,17 +75,33 @@ int main() try {
     wheel.step(1);
     assert(wheel.page() == 0 && wheel.selected_id() == 101);
 
+    // The d-pad under a held stick: a tremble keeps its choice, a real move is the stick's again.
+    wheel.reset(ids);
+    wheel.aim(0.f, 0.f);
+    push(wheel, 4);
+    wheel.step(1);
+    push(wheel, 4, .9f);
+    assert(wheel.selected_id() == 106);
+    push(wheel, 2);
+    push(wheel, 3);
+    assert(wheel.selected_id() == 104);
+    wheel.change_page(1);
+    push(wheel, 1);
+    assert(wheel.selected_id() == 201);
+
     // Everything that fits, best first; a page left empty is passed over.
     wheel.reset(ids);
     wheel.take_all([](int id) { return id != 102; });
     assert(wheel.next() == 101 && wheel.state(1) == State::Refused && wheel.state(9) == State::Asked);
-    assert(wheel.keep([](int id) { return id == 102 || id == 202; }));
+    keep(wheel, [](int id) { return id == 102 || id == 202; }, true);
     assert(wheel.next() == 202 && wheel.left() == 2);
     wheel.refuse(202);
-    assert(wheel.keep([](int id) { return id == 102; }) && wheel.selected_id() == 102);
+    keep(wheel, [](int id) { return id == 102; }, true);
+    assert(wheel.selected_id() == 102);
     wheel.change_page(1);
     assert(wheel.page() == 0);
-    assert(!wheel.keep([](int) { return false; }) && wheel.left() == 0);
+    keep(wheel, [](int) { return false; }, false);
+    assert(wheel.left() == 0);
     Model none({});
     none.take();
     none.step(1);

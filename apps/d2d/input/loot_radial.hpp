@@ -52,6 +52,7 @@ private:
     std::vector<int> line_;
     std::size_t lit_ = 0;
     int aimed_ = kNoSelection;
+    bool moved_on_ = false;  // the light went on without the stick: where it points now isn't a choice
     bool centred_ = false;   // the stick has been let go since the wheel opened
 };
 

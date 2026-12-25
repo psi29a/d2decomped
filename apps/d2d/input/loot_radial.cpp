@@ -37,12 +37,14 @@ void Model::aim(float x, float y) {
     constexpr float kCentre = .30f;        // stable_wedge's own
     if (!std::isfinite(x) || !std::isfinite(y) || std::hypot(x, y) <= kCentre) {
         aimed_ = kNoSelection;
+        moved_on_ = false;
         centred_ = true;
         return;
     }
     if (!centred_) return;
     const int entered = skillpad::stable_wedge(x, y, int(page_size()), aimed_);
-    if (std::exchange(aimed_, entered) == entered || entered < 0) return;
+    const bool moved_on = std::exchange(moved_on_, false);
+    if (std::exchange(aimed_, entered) == entered || moved_on || entered < 0) return;
     if (const auto index = page() * kSectorsPerPage + std::size_t(entered); state(index) != State::Gone) lit_ = index;
 }
 
@@ -51,9 +53,8 @@ void Model::step(int direction) {
     if (direction == 0 || count == 0) return;
     for (std::size_t tries = 1, index = lit_; tries < count; ++tries) {
         index = (index + (direction > 0 ? 1 : count - 1)) % count;
-        if (state(index) != State::Gone) { lit_ = index; break; }
+        if (state(index) != State::Gone) { lit_ = index; moved_on_ = true; break; }
     }
-    aimed_ = kNoSelection;
 }
 
 void Model::change_page(int direction) {
@@ -62,7 +63,7 @@ void Model::change_page(int direction) {
     for (std::size_t tries = 1, to = page(); tries < pages; ++tries) {
         to = (to + (direction > 0 ? 1 : pages - 1)) % pages;
         for (std::size_t index = to * kSectorsPerPage; index < std::min((to + 1) * kSectorsPerPage, slots_.size()); ++index)
-            if (state(index) != State::Gone) { lit_ = index; aimed_ = kNoSelection; return; }
+            if (state(index) != State::Gone) { lit_ = index; moved_on_ = true; return; }
     }
 }
 
@@ -102,7 +103,7 @@ std::size_t Model::page_size() const {
 void Model::light_next() {
     const auto light = [&](auto&& wanted) {
         for (std::size_t tries = 0; tries < slots_.size(); ++tries)
-            if (const auto index = (lit_ + tries) % slots_.size(); wanted(slots_[index].state)) { lit_ = index; return true; }
+            if (const auto index = (lit_ + tries) % slots_.size(); wanted(slots_[index].state)) { moved_on_ = moved_on_ || lit_ != index; lit_ = index; return true; }
         return false;
     };
     if (!light([](State state) { return state == State::Here; })) light([](State state) { return state != State::Gone; });
