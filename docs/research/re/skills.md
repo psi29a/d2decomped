@@ -2344,9 +2344,40 @@ at row 10, two rows on (`Fight::press_open`, `inferno_client_start`).
     inventory list's order, which is the order items joined it
     (FUN_0063af20 links at the tail, +0x10; the walk FUN_0063b2c0 /
     FUN_0063dfa0 starts at +0xc), so worn items in the order they were
-    last put on. Not traced: the order a loaded character's items are
-    hung at the join, and when a socketed item's or a set's own list
-    pushes its keys. Each item handler below reads its value with
+    last put on. A save's items (the join, a single-player start:
+    FUN_0056b180 → FUN_0056a7e0 → FUN_005337f0 mode 0 → FUN_005335e0) go
+    on one at a time in the file's order: FUN_00531210 puts a worn item
+    through FUN_005606b0 (requirements skipped), which calls FUN_0055c2c0,
+    and FUN_0055c2c0 hangs its list with FUN_00627910 (not for the weapon
+    switch's slots 0xb / 0xc, which FUN_005606b0 leaves off). The items
+    socketed in it are read after it (FUN_005335e0's second loop) and each
+    goes in by FUN_00531210 case 6 → FUN_00562660, which calls FUN_0055c2c0
+    with the holder as the list's owner (0x5627ed: EDX the gem, the stack
+    argument the holder) and FUN_006276c0: the gem's list is hung on the
+    holder's, which is already on the wearer, so the gem's keys are pushed up
+    after the holder's own, gem by gem, each smallest key first. So of a
+    loaded worn item the filing is its own keys, then each gem's; the same
+    item put on again (FUN_0055c730 then FUN_0055c2c0) hangs one list with
+    the gems in it and files by key. A set piece is put on again by the
+    join's pass FUN_0055dbc0 (FUN_0055df00, 0x538146), whose last loop does
+    that for each quality 5 body item in slot 1..10 order; FUN_0055c2c0 calls
+    FUN_00663cc0 before FUN_00627910, so FUN_00663a20 has switched the
+    piece's own set lists (sub-lists of its list) before the hang and they
+    are filed with its own keys, by key. A set's bonus list (on the owner,
+    not on an item) is made by FUN_00663b40 inside that same FUN_00663cc0,
+    so before the piece's own list is hung: cleared (FUN_00627340), then
+    FUN_00660120 adds its rows one at a time (FUN_0065fe10), each added
+    value pushed up at once, so its keys are filed in row order, ahead of the
+    piece's own keys and behind the items hung before the piece. After the
+    join's pass the list is the one the highest-slot piece built, whatever
+    was put on after it. FUN_0055f500's walk takes type 4 units from the
+    inventory list only, so the level-up relink leaves the owner's set list
+    alone. d2d: `game::gear_hung_props` (`test_gear_hooks_load`); V:
+    `tools/emu/stats_hang_order.py` runs FUN_00626e10 for real (the entries
+    pushed in array order through each parent, a gem on a hung holder after
+    the holder's, a merged list as one key-sorted run). Not traced: a
+    mercenary's items (FUN_0056ace0, FUN_0054ced0) and what the corpse's
+    load (FUN_0056a830) does. Each item handler below reads its value with
     FUN_00625500(unit, key >> 16, key) and gives 0 for a value under 1
     unless noted. "Wearer" is the first stack argument, "other" the second.
     d2d: what handlers 8, 9, 13, 14, 17, 18, 20, 21, 28 and 30 do with their values is
