@@ -242,7 +242,9 @@ void ClientSession::cast_resolved(PadPlayer& player_pad, const touch::Target& ta
         send(cmd::SelectSkill{ choice.next, false });
     } else {
         const auto cast = touch_stationary(target.skill) ? touch::caster_target(target.skill, view.player.x, view.player.y) : target;
-        send(skillpad::direct_cast(cast.skill, cast.x, cast.y, cast.unit, cast.left));
+        auto command = skillpad::direct_cast(cast.skill, cast.x, cast.y, cast.unit, cast.left);
+        command.pad = false;   // a finger, not a controller
+        send(command);
     }
 }
 

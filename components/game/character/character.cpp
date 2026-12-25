@@ -185,22 +185,35 @@ std::vector<d2d::d2s::ItemProp> gear_props(const GameData& game_data, const std:
 // When each item's list went on: its stamp (rules::stats_on, the moves that put its stats on), then its place in
 // `items`. rules::file_hooks keeps the filing itself (Fight::Hero::hook_filing): a stamp alone can't say where a key
 // two items share stays when one comes off, nor what a level's relink (FUN_0055f500) moves.
-// ponytail: a loaded character's items (stamp 0) are taken as hung in the save's order, a socketed item's and a
-// set's own list with its item, the full sets' bonuses as the newest piece's: those aren't traced (skills.md "Item stats").
+// A save's items go on one by one in the file's order (FUN_005335e0 -> FUN_00531210 -> FUN_005606b0 -> FUN_0055c2c0,
+// then FUN_00627910 hangs the list on the wearer), the item before the items socketed in it (FUN_00531210 case 6 ->
+// FUN_00562660: FUN_0055c2c0 hangs the gem's list on the holder's, already on the wearer, so its keys are pushed up
+// after the holder's, gem by gem). A set piece is put on again by the join's pass (FUN_0055dbc0's last loop, slot
+// order: restamp_worn_sets), its own lists and sockets then in its list as it goes on, so merged by key. A set's
+// bonus list is rebuilt by FUN_00663b40 -> FUN_00660120 before the piece's own list is hung (FUN_00663cc0 runs first in
+// FUN_0055c2c0) and filled row by row, so it's filed before that piece's keys and in its rows' order; the piece is
+// the one that last went on (rules::set_list_piece), whatever was put on after it.
+// The low 16 bits order what one piece pushes: a set's rows 0.., then the item's own list, then a loaded item's gems.
+// ponytail: a mercenary's items (FUN_0056ace0, FUN_0054ced0) and the level-up relink of a set's list (FUN_0055f500
+// walks type 4 units only, so game.exe leaves the owner's set list alone; rules::relink_hooks takes it too) aren't traced.
 std::vector<d2d::rules::HungProp> gear_hung_props(const GameData& game_data, const std::vector<d2d::d2s::Item>& items) {
+    constexpr std::uint64_t kOwn = 0x8000;
+    const auto place = [&](const d2d::d2s::Item& item) { return std::uint64_t(item.set_stamp) << 32 | std::uint64_t(&item - items.data()) << 16; };
     std::vector<d2d::rules::HungProp> out;
-    std::uint64_t newest = 0;
-    for (std::size_t index = 0; index < items.size(); ++index) {
-        const auto& item = items[index];
+    for (const auto& item : items) {
         if (!gear_active(item)) continue;
-        const std::uint64_t hung = std::uint64_t(item.set_stamp) << 32 | index;
-        newest = std::max(newest, hung);
-        const auto add = [&](std::span<const d2d::d2s::ItemProp> props) { for (const auto& prop : props) out.push_back({ prop, hung, item.id }); };
-        add(item.props);
-        for (const auto& socketed : item.socketed_items) add(socket_props(game_data, item, socketed));
-        add(set_bonus_props(game_data, items, item));
+        const auto add = [&](std::span<const d2d::d2s::ItemProp> props, std::uint64_t hung) { for (const auto& prop : props) out.push_back({ prop, hung, item.id }); };
+        add(item.props, place(item) | kOwn);
+        std::uint64_t gem = 0;
+        for (const auto& socketed : item.socketed_items) add(socket_props(game_data, item, socketed), place(item) | (kOwn + (item.set_stamp == 0 ? ++gem : 0)));
+        add(set_bonus_props(game_data, items, item), place(item) | kOwn);
     }
-    for (const auto& prop : set_props(game_data, items)) out.push_back({ prop, newest, -1 });
+    for (std::size_t set = 0; set < game_data.rules.set_bonuses.size(); ++set) {
+        const auto* piece = d2d::rules::set_list_piece(game_data.rules, items, int(set));
+        if (!piece) continue;
+        std::uint64_t row = 0;
+        for (const auto& prop : set_props(game_data, items, int(set))) out.push_back({ prop, place(*piece) | std::min(row++, kOwn - 1), -1 });
+    }
     return out;
 }
 

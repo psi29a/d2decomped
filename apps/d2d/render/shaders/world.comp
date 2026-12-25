@@ -1,0 +1,134 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// draw_list.cpp's paint, the whole list at once. A pixel starts at its topmost opaque draw and goes up
+// through the blends over it, so nothing is copied and no draw waits for another.
+// After a change: tools/shaders.py (it writes world_shader.hpp).
+#version 450
+layout(local_size_x = 8, local_size_y = 8) in;
+
+struct Draw { ivec4 place; uvec4 look; };   // left top width, height and the picture's width << 16 | cel's first byte (a box: its colour), palette's row, light's word or the share, flags
+layout(std430, set = 0, binding = 0) readonly buffer Cels { uint cels[]; };
+layout(std430, set = 0, binding = 1) readonly buffer Tables { uint tables[]; };       // the PL2's six, in palette::Blend's order
+layout(std430, set = 0, binding = 2) readonly buffer Palettes { uint palettes[]; };   // rgb, and in alpha the index a blend finds the colour by, or for a cover its own
+layout(std430, set = 0, binding = 3) readonly buffer Draws { Draw draws[]; };
+layout(std430, set = 0, binding = 4) readonly buffer Tiles { uint tiles[]; };         // each 32 x 32 tile's first entry, one past the last, then the draws
+layout(std430, set = 0, binding = 5) readonly buffer Lights { uint lights[]; };
+layout(rgba8, set = 1, binding = 0) uniform writeonly image2D picture;
+layout(set = 2, binding = 0) uniform Frame { ivec4 screen; uvec4 colours; };          // width height, tiles across, the hole's word | the PL2 palette's row, black's index, the display ramp's row
+
+const uint kOpaque = 0u, kTable = 1u, kHole = 2u;                                     // Mix; the rest shares
+const uint kTimes = 1u, kCover = 2u, kLighter = 3u;                                   // Share::How; the rest sums
+const uint kFloorLight = 1u, kWallLight = 2u, kSolid = 3u, kSlanted = 16u;
+
+uint light_byte(uint at) { return bitfieldExtract(lights[at >> 2], int(at & 3u) * 8, 8); }
+ivec3 rgb_of(uint colour) { return ivec3(colour & 255u, (colour >> 8) & 255u, (colour >> 16) & 255u); }
+uint packed(ivec3 rgb) { return uint(rgb.r) | uint(rgb.g) << 8 | uint(rgb.b) << 16; }
+
+uint floor_level(uint light, ivec2 cel) {
+    ivec2 from_top = ivec2(cel.x - 80, cel.y - int(lights[light]));
+    ivec2 block = clamp(ivec2((from_top.x + 2 * from_top.y) >> 5, (2 * from_top.y - from_top.x) >> 5), 0, 4);
+    uint word = light + 1u + uint(block.y * 5 + block.x) * 2u, flat_level = lights[word + 1u];
+    if (flat_level != 0u) return flat_level - 1u;
+    uint corners = lights[word];
+    int along = clamp(from_top.x - ((block.x - block.y) * 16 - 16), 0, 31), row = clamp(from_top.y - (block.x + block.y) * 8, 0, 15);
+    int corner0 = int(corners & 255u), corner1 = int((corners >> 8) & 255u), corner2 = int((corners >> 16) & 255u), corner3 = int(corners >> 24);
+    int left = (corner0 * 16 + (corner3 - corner0) * row) >> 7, right = (corner1 * 16 + (corner2 - corner1) * row) >> 7;
+    return uint(clamp(left + (((right - left) * along) >> 5), 0, 31));
+}
+
+uint wall_level(uint light, int cel_x) {
+    int column = min(cel_x / 32, 4), along = cel_x - column * 32;
+    int left = int(lights[light + uint(column)]), right = int(lights[light + uint(column) + 1u]);
+    return uint(abs(right - left) < 10 ? left >> 3 : (left >> 3) + ((((right >> 3) - (left >> 3)) * along) >> 5));
+}
+
+// The draw's palette index at a screen pixel, 0 for none; `cel` is where in its picture.
+uint index_at(Draw draw, ivec2 pixel, out ivec2 cel) {
+    cel = pixel - draw.place.xy;
+    int height = draw.place.w & 0xffff, stride = int(uint(draw.place.w) >> 16);
+    if (pixel.y >= int(bitfieldExtract(draw.look.w, 16, 15))) return 0u;
+    if ((draw.look.w & kSlanted) != 0u) {
+        int up = draw.place.y - pixel.y;
+        cel = ivec2(cel.x + up, height - 1 - up * 2);
+        if (up < 0) return 0u;
+    }
+    if (cel.x < 0 || cel.y < 0 || cel.x >= draw.place.z || cel.y >= height) return 0u;
+    if (((draw.look.w >> 2) & 3u) == kSolid) return 1u;
+    uint at = draw.look.x + uint(cel.y * stride + cel.x);
+    if ((draw.look.w >> 31) != 0u) return light_byte(at);
+    return bitfieldExtract(cels[at >> 2], int(at & 3u) * 8, 8);
+}
+
+uint colour_of(Draw draw, ivec2 cel, uint index) {
+    if ((draw.look.w & kSlanted) != 0u) return palettes[draw.look.y * 256u];
+    uint kind = (draw.look.w >> 2) & 3u;
+    if (kind == kSolid) return draw.look.x;
+    uint level = kind == kFloorLight ? floor_level(draw.look.z, cel) : kind == kWallLight ? wall_level(draw.look.z, cel.x) : 0u;
+    return palettes[(draw.look.y + level) * 256u + index];
+}
+
+int hole_alpha(ivec2 pixel, int alpha) {
+    uint word = uint(screen.w);
+    int radius = int(lights[word + 1u]);
+    uint falloff = (word + 2u + lights[word] * 2u) * 4u;
+    for (uint each = 0u; each < lights[word]; ++each) {
+        ivec2 apart = pixel - ivec2(int(lights[word + 2u + each * 2u]), int(lights[word + 3u + each * 2u]));
+        if (abs(apart.x) >= radius || abs(apart.y) >= radius) continue;
+        int distance_sq = apart.x * apart.x + apart.y * apart.y;
+        if (distance_sq < radius * radius) alpha = min(alpha, int(light_byte(falloff + uint(distance_sq))));
+    }
+    return alpha;
+}
+
+// Palette::nearest: the first of the closest.
+uint nearest(uint colour) {
+    ivec3 rgb = rgb_of(colour);
+    int best = 0x7fffffff;
+    uint found = 0u;
+    for (uint index = 0u; index < 256u; ++index) {
+        ivec3 off = rgb_of(palettes[colours.x * 256u + index]) - rgb;
+        int distance_sq = off.x * off.x + off.y * off.y + off.z * off.z;
+        if (distance_sq < best) { best = distance_sq; found = index; }
+    }
+    return found;
+}
+
+void main() {
+    ivec2 pixel = ivec2(gl_GlobalInvocationID.xy);
+    if (pixel.x >= screen.x || pixel.y >= screen.y) return;
+    uint tile = uint((pixel.y >> 5) * screen.z + (pixel.x >> 5)) * 2u, first = tiles[tile], last = tiles[tile + 1u];
+    uint shown = colours.y << 24, blends_from = first;   // black
+    bool indexed = true;                                 // whether its alpha is its index: a sum's or the hole's is looked for when asked
+    ivec2 cel;
+    for (uint entry = last; entry > first; --entry) {
+        Draw draw = draws[tiles[entry - 1u]];
+        if ((draw.look.w & 3u) != kOpaque) continue;
+        uint index = index_at(draw, pixel, cel);
+        if (index != 0u) { shown = colour_of(draw, cel, index); blends_from = entry; break; }
+    }
+    for (uint entry = blends_from; entry < last; ++entry) {
+        Draw draw = draws[tiles[entry]];
+        uint mixing = draw.look.w & 3u;
+        if (mixing == kOpaque) continue;
+        uint index = index_at(draw, pixel, cel);
+        if (index == 0u) continue;
+        uint over = colour_of(draw, cel, index);
+        if (mixing == kTable) {
+            uint under = indexed ? shown >> 24 : nearest(shown), cell = ((draw.look.w >> 5) & 7u) * 65536u + under * 256u + (over >> 24);
+            shown = palettes[colours.x * 256u + bitfieldExtract(tables[cell >> 2], int(cell & 3u) * 8, 8)];
+            indexed = true;
+        } else if (mixing == kHole) {
+            int alpha = hole_alpha(pixel, int((draw.look.w >> 8) & 255u));
+            indexed = indexed && alpha == 0 || alpha >= 255;
+            shown = alpha >= 255 ? over : alpha == 0 ? shown : packed((rgb_of(shown) * (255 - alpha) + rgb_of(over) * alpha) / 255);
+        } else {
+            ivec3 share = rgb_of(draw.look.z), below = rgb_of(shown), above = rgb_of(over);   // kept, the colour's, the parts
+            uint how = draw.look.z >> 24;
+            int alpha = int(over >> 24);
+            shown = packed(how == kTimes ? min(below * above / share.z, ivec3(255)) : how == kCover ? (below * (255 - alpha) + above * alpha + 127) / 255
+                         : how == kLighter ? max(below, above) : min((below * share.x + above * share.y) / share.z, ivec3(255)));
+            indexed = false;
+        }
+    }
+    uvec3 ramped = uvec3(rgb_of(shown)) + colours.z * 256u;   // entry n: each channel's n through the ramp
+    imageStore(picture, pixel, vec4(vec3(palettes[ramped.r] & 255u, palettes[ramped.g] & 255u, palettes[ramped.b] & 255u) / 255.0, 1.0));
+}

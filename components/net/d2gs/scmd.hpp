@@ -111,6 +111,23 @@ auto skill_at_xy(std::uint8_t caster_type, std::uint32_t caster_id, std::uint16_
                  std::uint16_t word_f, std::uint8_t level, bool alternate) -> Bytes;
 // 0x8f pong.
 auto pong() -> Bytes;
+// The id, a byte and a dword.
+auto id_byte_dword(std::uint8_t id, std::uint8_t byte, std::uint32_t word) -> Bytes;
+// 0x07 map reveal: the level and a room's x, y.
+auto map_reveal(std::uint8_t level, std::uint16_t x, std::uint16_t y) -> Bytes;
+// 0x5c a player left.
+auto player_left(std::uint32_t player_id) -> Bytes;
+// 0x77 a trade button's action.
+auto trade_action(std::uint8_t action) -> Bytes;
+// 0x79 trade gold: 1 ours, 0 theirs.
+auto trade_gold(std::uint8_t ours, std::uint32_t gold) -> Bytes;
+// 0x7e; its four bytes after the id are zero here (game.exe's are its stack's).
+auto load_act_cofs() -> Bytes;
+// 0x8e a corpse added (1) or removed, its player and the corpse's own unit.
+auto corpse(std::uint8_t added, std::uint32_t player_id, std::uint32_t corpse_id) -> Bytes;
+// 0x59 assign player: its first 16 name bytes.
+auto assign_player(std::uint32_t player_id, std::uint8_t class_id, std::span<const std::uint8_t> name, std::uint16_t x,
+                   std::uint16_t y) -> Bytes;
 // The builders that send the first `size` bytes of a record the caller filled
 // (its first byte is the id): 0x53 act data, 0x2c, 0x50, 0x58, 0x63 ...
 auto record(std::span<const std::uint8_t> filled, std::size_t size) -> Bytes;
