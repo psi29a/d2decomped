@@ -48,4 +48,12 @@ struct WornItem {
 // with no usable weapon in hand, else its hands' class.
 [[nodiscard]] std::string_view unit_weapon_class(const Tables& tables, const std::vector<d2d::d2s::Item>& items, int player_class, int mode);
 
+// FUN_0064f5b0's weapon-class token for a player's COF name, from the unit's class: hth in DT / DD, and in TH
+// (mode 0xb) only a one-hand class (1hs 1ht 1js 1jt 1ss 1st) is kept, else hth.
+[[nodiscard]] std::string_view player_cof_class(std::string_view unit_class, int mode);
+
+// The class the in-game hero's COF is named with (FUN_0046e740 -> FUN_0064fa00 -> FUN_0064f5b0 -> FUN_0064f060):
+// unit_weapon_class through player_cof_class. Not the look bytes' class (FUN_00504af0).
+[[nodiscard]] std::string_view draw_weapon_class(const Tables& tables, const std::vector<d2d::d2s::Item>& items, int player_class, int mode);
+
 }  // namespace d2d::rules
