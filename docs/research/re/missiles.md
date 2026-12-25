@@ -287,13 +287,18 @@ the callback-related code includes the following routines. These are static
 traces of the shipped x86 binary; they have not been replayed as end-to-end
 client scenarios.
 
-- **`FUN_004d33e0`** checks whether the missile is locally active, initializes
-  its animation state when needed, and compares its current subtile against
-  the client view bounds. In bounds it sets path flag `0x80` and advances the
-  normal client missile step (`FUN_004d30c0`); out of bounds it dispatches
-  the generic client handler (`FUN_004d2d70`, no hit, `ended` 0). The address
-  `0x72a3a0` contains a pointer table beginning with this routine and the
-  entry at `0x004d3460`; this is indirect dispatch, not a direct call site.
+- **`FUN_004d33e0`** (client do 2, blood): its client px (the unit's path +8 / +0xc through
+  `FUN_00620650` / `FUN_006206b0`) less the screen's top left (`FUN_0045afc0`,
+  `FUN_0045afd0`) must be 0..`DAT_007a5220` across and 0..`DAT_007a521c` + 0x40 down
+  (both ends in). In view it sets the range (`0x64a330`, the data's +0x10) to 0x80 and
+  runs the normal client step (`FUN_004d30c0`, which takes one off); out of view it
+  calls `FUN_004d2d70` (no unit, no hit): the missile goes. So a blood splash lives while
+  its spot is on the screen, whatever its Missiles.txt Range. Oracle:
+  `tools/emu/client_blood_view.py`; port: `splash` in `components/game/client_missiles.cpp`,
+  which needs `ClientMissiles::view` (nothing in d2d's tick fills it yet). Not traced:
+  what `FUN_004d2d70`'s end lays for a blood row. The address `0x72a3a0` contains a
+  pointer table beginning with this routine and the entry at `0x004d3460`; this is
+  indirect dispatch, not a direct call site.
 - **`FUN_004d55c0`** validates the missile class and its data row, then
   compares the missile's stored skill value with the skill on a related
   unit. When the values agree and a path exists, it creates the row's
