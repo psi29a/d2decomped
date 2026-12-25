@@ -98,6 +98,7 @@ auto ClientSession::update(std::vector<std::uint8_t>& framebuffer, const Mouse& 
         frame_ms = clock.advance(frame_ms, !net_game && !lan_host && !lan_client && (game_menu.open || controls.open));
         if (last_ms == 0) last_ms = frame_ms;
         now_ms = frame_ms;
+        preload_near(audio, frame_ms);
         pad_show_items = false;
         skillbar.coop = coop_partners();                    // Resurrect on the right-hand picker
         if (skillbar.right == kResurrectSkill && !skillbar.usable(kResurrectSkill, false)) skillbar.right = 0;   // co-op over: Attack

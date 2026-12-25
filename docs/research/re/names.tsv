@@ -2525,6 +2525,7 @@ address	name	evidence
 00534a50	free_all_players	Player.cpp: ECX game; frees (FUN_00555600) every unit of the 128 chains at +0x1120 (frontier-ring.md)
 00534f80	player_items_send	For a unit with an inventory (asserts it, line 0x187), each of its items: node kind 3 FUN_0053d090; the client's own player's kind 1 FUN_0053ed50, kind 2 FUN_0053ee70. Only caller FUN_00571f90 (player-frontier.md)
 00535060	player_busy	fastcall (unit): 0 for null / non-player; 1 when the interact flag (+0x6c, FUN_00554100) or a cursor item (FUN_0063c1e0 on +0x60) is set, else player data +0x4c; FUN_00548b00 case 1 talks only on 0 (collision.md "The pending interact's fields")
+005350b0	player_movie_clear	fastcall (unit): player data +0x4c = 0; fatal (line 0x1c7) when it was 0 already; the C->S 0x48 step (FUN_0054c590); tools/emu/player_busy.py (town-npcs.md "A busy player")
 00535780	players_setting_set	ECX n: DAT_00883d70 = n when n < 9 unsigned (/players); its only write; verified chat_parse.py (chat-commands.md)
 00535790	player_count	ECX game: the players in the hash (FUN_005538d0), or DAT_00883d70 when larger and game +0x6a is 1..3; verified chat_parse.py (party.md)
 00535af0	party_flags_test_callback	Stack record: FUN_0055b300 (player_relation_flags_test) on record+4 with mask 8 and the EDX it was entered with; a nonzero answer sets record+0 to 1. Callback of FUN_00535b10 (unnamed-frontier.md)

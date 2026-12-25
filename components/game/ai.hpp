@@ -290,8 +290,9 @@ bool curse_takes(const GameData& game_data, const Monster& monster);
 int search_type(std::string_view ai_name, int special);
 // The AI search's pick for `monster` among `foes`: its index, or -1.
 int search_foe(const GameData& game_data, const Level& level, Monster& monster, std::span<Foe> foes, const Crowd& crowd);
-// The Cursed umod's hit hook, on a melee or missile hit that lands.
-void cursed_hit(const GameData& game_data, const Level& level, Monster& monster, std::span<Foe> foes, const Foe& struck);
+// The Cursed umod's hit hook, on a melee or missile hit that lands; `pack` the monsters an owner is found in.
+void cursed_hit(const GameData& game_data, const Level& level, Monster& monster, std::span<Foe> foes, const Foe& struck,
+                std::span<const Monster> pack = {});
 // A monster's skill missile toward (dx, dy) cells.
 void andariel_missile(const GameData& game_data, const Monster& monster, const std::string& name, float dx, float dy, std::uint32_t now_ms,
                       std::vector<Missile>& missiles, int lvl, const d2d::rules::Skill* carried = nullptr);

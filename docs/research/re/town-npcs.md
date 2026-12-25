@@ -293,6 +293,56 @@ on one stream of operations; `rules::NpcTalkers`
 - FUN_00579130 resets a talker, then unlinks its node (FUN_00572e00);
   what its callers FUN_005350f0 / FUN_005351c0 are isn't traced.
 
+## A busy player — FUN_00535060
+
+`FUN_00535060(ECX unit)`: 0 for a null unit or one whose first word isn't 0
+(not a player). Else 1 when the interaction byte (+0x6c; `FUN_00554100` also
+yields +0x68 the kind and +0x64 the id) is set, or when the inventory at +0x60
+holds a cursor item (`FUN_0063c1e0`); else the player data's +0x4c
+(`FUN_006221a0`), the movie flag, as it is (0 or 1 in play). Oracle
+`tools/emu/player_busy.py` (the real code, `FUN_006221a0` and `FUN_0063c1e0`
+hooked; `--mutation-check` 6 ways).
+
+- **The interaction is set** by `FUN_00554120(unit, kind, id)` (a no-op while
+  set) and reset by `FUN_00554190`. Setters read: `FUN_00572c10` (an NPC's
+  talk, as it lists the talker), `FUN_00564cd0` (the stash, object class
+  0x10b: kind 2), `FUN_005bf0c0` (kind 4), `FUN_00584e30` (the waypoint),
+  `FUN_00582610`, `FUN_0059dc70` (the orifice), `FUN_00566e60` (kind 0, two
+  players). Resetters: `FUN_00572f20` (C->S 0x30), `FUN_00564d50` (the stash's
+  close, 0x12), `FUN_00566ae0` (the Cube's close, 0x17), `FUN_005350f0` /
+  `FUN_005351c0` and others, not traced past their calls. Which function opens
+  "a trade" (kind 0 was read in `FUN_00566e60`'s player-to-player pairing) and
+  the Cube's open isn't traced.
+- **The movie flag is set to 1** (and S->C 0x61 {n} sent, only when it wasn't
+  1 already, `cmp [+0x4c], 1; je skip`) by `FUN_005467e0` (Warriv {2},
+  Meshif {3}, Tyrael's branch {5}), `FUN_00546ac0` ({4}, the hellgate) and
+  `FUN_005b4a80` (the classic Diablo end); `FUN_0058e740` (the last portal,
+  {7}) sets it after its own `FUN_00535060` answered 0 and
+  `FUN_00554190`. `FUN_005b5880` (Tyrael's portal, OperateFn 73) writes no
+  +0x4c and sends no 0x61 (disassembled 0x5b5880..0x5b58d6): d2d's `movie = 5`
+  at that portal (act4.cpp) has no counterpart there; not changed.
+- **It is cleared** by C->S 0x48 (`FUN_0054c590`, names.tsv): an answer 2 when
+  already 0, else `FUN_005350b0` (+0x4c = 0, fatal "line 0x1c7" if it was 0).
+- **Callers** (game-calls.tsv): the NPC talk (`FUN_00548b00` case 1 and
+  `FUN_00572c10`), ground and stored items to the cursor (`FUN_0055cf50`,
+  `FUN_00560420`), `FUN_00566e60`, the waypoint (`FUN_00584e30`), the orifice
+  (`FUN_0054c380`, `FUN_0059dc70`), the merc's items (`FUN_0054d430`), the
+  last portal, `FUN_005bf0c0`, the NPC visitor (this file, "The visitor") and
+  others.
+- **d2d** (`World::player_busy`, components/game/world/busy.cpp): the hand,
+  the player listed among an NPC's talkers on its level (the talk's
+  interaction), `Player::storage_open` (the stash, off at cmd::CloseStorage)
+  and `Player::cutscene`. Used at the NPC talk's gate (`TalkGate::busy`:
+  with the player already listed even the same NPC's second click is refused,
+  as the original's) and the visitor's busy test. `World::start_movie` sets
+  the flag and `movie` unless the flag is set already, at Warriv's and
+  Meshif's caravans and the hellgate. The flag goes off in `World::tick` once
+  `movie` was taken: d2d's screen plays the video between two ticks, so that
+  tick is its C->S 0x48. **Not ported:** the last portal's flag (act5.cpp),
+  the classic end's (the game closes), a LAN joiner's own movie (d2d plays
+  one movie for the session), the other interactions (waypoint, orifice,
+  trade, Cube) and the pickup callers' busy tests.
+
 ## Checked
 
 `tools/emu/npcs.py <seed>` runs game.exe's FUN_005e7130 on the camp's
