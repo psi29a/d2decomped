@@ -82,6 +82,25 @@ int main() try {
     }
     assert(later > 0);   // the draw taken first would have given another answer on some seeds
     std::printf("OK: player_blow rolls Crushing Blow after the freeze when its hook is older\n");
+
+    // A stored record (FUN_0057dbf0) draws no hook; strike_hooks as it resolves gives what the blow rolled at once would.
+    int stored_hits = 0;
+    for (std::uint32_t start = 1; start <= 200; ++start) {
+        d2d::rules::Fighter wearer = d2d::rules::simple_fighter(10, 20, 100000, 0);
+        Rng bare{ start }, at_once{ start }, later_on{ start };
+        static_cast<void>(d2d::rules::player_blow(wearer, target, 30, bare));   // for its draws alone
+        wearer.crushing = 50; wearer.open_wounds = 50; wearer.item_freeze = 5; wearer.life_steal = 10;
+        wearer.hook_order = { { d2d::rules::kStatFreeze, 0, 5 }, { d2d::rules::kStatCrushingBlow, 0, 50 }, { d2d::rules::kStatOpenWounds, 0, 50 } };
+        const auto whole = d2d::rules::player_blow(wearer, target, 30, at_once);
+        auto kept = d2d::rules::player_blow(wearer, target, 30, later_on, { .stored = true });
+        assert(later_on.low == bare.low && later_on.high == bare.high && kept.hook_rolls.empty() && !kept.crushing && !kept.bleed);
+        d2d::rules::strike_hooks(kept, wearer, target, 30, later_on);
+        assert(later_on.low == at_once.low && later_on.high == at_once.high && kept.hit == whole.hit && kept.hook_rolls == whole.hook_rolls);
+        assert(kept.damage == whole.damage && kept.frac == whole.frac && kept.crush_fine == whole.crush_fine && kept.life == whole.life && kept.bleed_fine == whole.bleed_fine);
+        stored_hits += kept.hit;
+    }
+    assert(stored_hits > 0);
+    std::printf("OK: a stored blow's hooks draw as it resolves\n");
     return 0;
 } catch (const std::exception& error) {
     std::fprintf(stderr, "FAIL: %s\n", error.what());

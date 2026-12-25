@@ -378,7 +378,8 @@ struct Fight {
         std::uint64_t next_effect_instance() { return effect_serial == UINT64_MAX ? 0 : ++effect_serial; }
         // The blows a do-2 skill's swings built as they started (the record FUN_0057dbf0 builds, with
         // the swing's freeze length), by the monster each is against, till its do lands it (unit +0xac).
-        struct BuiltBlow { d2d::rules::Blow blow; int freeze_len = 0; };
+        // `striker`: a stored one's, whose strike hooks run as it resolves (resolve_hooks); none once they have.
+        struct BuiltBlow { d2d::rules::Blow blow; int freeze_len = 0; std::optional<d2d::rules::Fighter> striker; };
         d2d::rules::HitRecords<BuiltBlow> hit_records;
         int absorb_pool = 0, absorb_skill = -1;        // Bone / Cyclone Armor's damage left to absorb, whole points
         int absorb_max = 0;                            // its bonearmormax (stat 0x85), 256ths: the client's layers go by the pool against it
@@ -753,10 +754,13 @@ struct Fight {
     // `struck` is a hostile player the actor can strike: another hero, not dying or dead (FUN_00554200).
     [[nodiscard]] bool may_strike(const Hero& struck) const;
     // The swing's blow at a monster as it stands now: the to-hit roll, the damage, what it leaves.
-    Hero::BuiltBlow build_blow(std::size_t monster_index);
+    Hero::BuiltBlow build_blow(std::size_t monster_index, bool stored = false);
     // The same at `target` (a monster's, a hostile player's), its block on `struck_seed`; `knock_column` the calc a
     // Talon's last kick reads there (rules::knockback_calc).
-    Hero::BuiltBlow build_blow(const d2d::rules::Target& target, d2d::rules::Rng& struck_seed, int knock_column);
+    // `stored`: kept for the skill's do, its strike hooks not run yet.
+    Hero::BuiltBlow build_blow(const d2d::rules::Target& target, d2d::rules::Rng& struck_seed, int knock_column, bool stored = false);
+    // A stored blow's strike hooks, now that it resolves on `target` (FUN_0057d4f0 -> FUN_0057c6c0).
+    void resolve_hooks(Hero::BuiltBlow& made, const d2d::rules::Target& target);
     [[nodiscard]] d2d::rules::UnitKey player_key() const { return { 0, actor->id }; }   // the player as unit lists name it
 
     // Charged Strike: calc1 of its missile from the monster struck, on away from the player (to twice its spot

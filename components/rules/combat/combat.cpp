@@ -1211,6 +1211,58 @@ Blow disease_blow(std::pair<int, int> poison, int length, const Target& target, 
     return blow;
 }
 
+// FUN_0057c6c0 as a hit record resolves: the wearer's event 5 / 6 hooks run in the order FUN_005c0c30 walks them, each its
+// handler's draw on the wearer's seed (roll_hit_hooks): Crushing Blow and Open Wounds here, the freeze, Howl and skill on
+// hit's draws kept for Fight::land; then the leech. FUN_0057dbf0 only stores the record: a stored one (Swing::stored)
+// comes here from FUN_0057d4f0, past its reach check (FUN_00622c40), so one dropped before that draws nothing.
+// A hook the order lacks (gear that went on without its hook) rolls after them, as before; PvP rolls no freeze, Howl or
+// skill on hit (d2d applies none on a player).
+void strike_hooks(Blow& blow, const Fighter& fighter, const Target& struck, int clvl, Rng& rng) {
+    if (!blow.hit) return;
+    const bool player = struck.unit_type == 0;
+    if (fighter.hit_events && !fighter.hook_order.empty()) {
+        std::vector<ItemHook> steps;
+        for (auto hook : fighter.hook_order) {
+            switch (hook.stat) {
+            case kStatCrushingBlow: hook.value = fighter.crushing; break;
+            case kStatOpenWounds: hook.value = fighter.open_wounds; break;
+            case kStatFreeze: hook.value = player ? 0 : fighter.item_freeze; break;
+            case kStatHowl: hook.value = player ? 0 : fighter.item_howl; break;
+            case kStatSkillOnHit: if (player) hook.value = 0; break;
+            default: continue;
+            }
+            steps.push_back(hook);
+        }
+        blow.hook_rolls = roll_hit_hooks(steps, { .missile = blow.missile, .monster = !player, .special = struck.special, .wearer_level = clvl, .other_level = struck.level }, rng);
+    }
+    const auto rolled = [&](int stat, int chance) {
+        const auto* done = rolled_hook(blow.hook_rolls, stat);
+        return done ? done->result > 0 : chance > 0 && rng(100) < chance;
+    };
+    // Crushing Blow (FUN_005bffc0, before LAB_0057c852 takes the hit's damage): the life the target has BEFORE the hit, in
+    // 256ths, / the divisor, less the raw damage resist's share (100 at most, none at 0 or less: not resisted's).
+    const int life_fine = struck.life_fine >= 0 ? struck.life_fine : struck.hit_points * 256;
+    int crushing_fine = 0;
+    if (rolled(kStatCrushingBlow, fighter.crushing)) {
+        blow.crushing = true;
+        crushing_fine = life_fine / (struck.crush_divisor * (blow.missile ? 2 : 1));
+        // The unit's own damage resist: FUN_005bffc0 runs apart from FUN_0057c1e0, so no bypass (`struck`, unbypassed).
+        if (struck.res[0] > 0) crushing_fine -= mul_div(crushing_fine, std::min(struck.res[0], 100), 100);
+    }
+    // The leech cuts the physical to the life the crush left: FUN_0057c6c0 reads stat 6 at 0x57c7f8, after the strike events.
+    Target after_crush = struck;
+    after_crush.life_fine = life_fine - crushing_fine;
+    const int fine = std::max(blow.phys_fine, 0);
+    blow.life = leech_fine(fine, after_crush, fighter.life_steal, struck.life_steal_divisor);
+    blow.mana = leech_fine(fine, after_crush, fighter.mana_steal, struck.mana_steal_divisor);
+    blow.bleed = rolled(kStatOpenWounds, fighter.open_wounds);
+    if (blow.bleed) blow.bleed_fine = open_wounds_fine(clvl, struck.special);
+    const std::int64_t total = (std::int64_t(blow.damage) << 8) + blow.frac + crushing_fine;
+    blow.damage = int(total >> 8);
+    blow.frac = int(total & 255);
+    blow.crush_fine = crushing_fine;
+}
+
 static Blow player_record(const Fighter& attacker, const Target& struck, int clvl, Rng& rng, const Swing& swing, Rng* damage_rng, Rng* defender_rng) {
     std::optional<Fighter> shared;
     if (swing.missile) shared = missile_owner_share(attacker, swing);
@@ -1455,59 +1507,20 @@ static Blow player_record(const Fighter& attacker, const Target& struck, int clv
     }
     if (conv > 0 && swing.conv_type == 2)
         blow.chill_ticks = std::max(blow.chill_ticks, resisted(std::max(fighter.elem[2].second > 0 ? fighter.cold_len : 0, 50), target.res[4]));
-    // Crushing Blow (FUN_005bffc0, run by the strike event 5 or 6 of FUN_0057c6c0, before LAB_0057c852 takes the hit's damage):
-    // the life the target has BEFORE the hit, in 256ths, / the divisor, less the raw damage resist's share (100 at most, none
-    // at 0 or less: not resisted's).
-    // The wearer's event 5 / 6 hooks run in the order FUN_005c0c30 walks them, each its handler's draw on the wearer's seed
-    // (roll_hit_hooks): Crushing Blow and Open Wounds here, the freeze, Howl and skill on hit's draws kept for Fight::land.
-    // A hook the order lacks (gear that went on without its hook) rolls after them, as before; PvP rolls no freeze, Howl or
-    // skill on hit (d2d applies none on a player).
-    const auto hooked = [&](int stat) { return d2d::rules::rolled_hook(blow.hook_rolls, stat); };
-    if (fighter.hit_events && !fighter.hook_order.empty()) {
-        std::vector<ItemHook> steps;
-        for (auto hook : fighter.hook_order) {
-            switch (hook.stat) {
-            case kStatCrushingBlow: hook.value = fighter.crushing; break;
-            case kStatOpenWounds: hook.value = fighter.open_wounds; break;
-            case kStatFreeze: hook.value = player ? 0 : fighter.item_freeze; break;
-            case kStatHowl: hook.value = player ? 0 : fighter.item_howl; break;
-            case kStatSkillOnHit: if (player) hook.value = 0; break;
-            default: continue;
-            }
-            steps.push_back(hook);
-        }
-        blow.hook_rolls = roll_hit_hooks(steps, { .missile = swing.missile, .monster = !player, .special = target.special, .wearer_level = clvl, .other_level = target.level }, rng);
-    }
-    const auto crush_roll = [&] { const auto* done = hooked(kStatCrushingBlow); return done ? done->result > 0 : fighter.crushing > 0 && rng(100) < fighter.crushing; };
-    int crushing_fine = 0;
-    if (crush_roll()) {
-        blow.crushing = true;
-        crushing_fine = (target.life_fine >= 0 ? target.life_fine : target.hit_points * 256) / (target.crush_divisor * (swing.missile ? 2 : 1));
-        // The unit's own damage resist: FUN_005bffc0 runs apart from FUN_0057c1e0, so no bypass (`struck`, not `target`).
-        if (struck.res[0] > 0) crushing_fine -= mul_div(crushing_fine, std::min(struck.res[0], 100), 100);
-    }
-    // The leech cuts the physical to the life the crush left: FUN_0057c6c0 reads stat 6 at 0x57c7f8, after the strike events.
-    Target after_crush = target;
-    after_crush.life_fine = (target.life_fine >= 0 ? target.life_fine : target.hit_points * 256) - crushing_fine;
-    blow.life = leech_fine(fine, after_crush, fighter.life_steal, target.life_steal_divisor);
-    blow.mana = leech_fine(fine, after_crush, fighter.mana_steal, target.mana_steal_divisor);
-    const auto* wounded = hooked(kStatOpenWounds);
-    blow.bleed = wounded ? wounded->result > 0 : fighter.open_wounds > 0 && rng(100) < fighter.open_wounds;
     blow.slow = fighter.item_slow;   // its gear's domeleedamage / domissiledamage (event 5 / 6) carry item_slow's func 19
     blow.item_freeze = fighter.item_freeze; blow.item_howl = fighter.item_howl;
     blow.missile = swing.missile;
-    if (blow.bleed) blow.bleed_fine = open_wounds_fine(clvl, target.special);
     blow.knockback = fighter.knockback || swing.knockback;
     blow.stun_ticks = std::min(stun, 250);
     // The record's total (the fields, a player's under 0 summed in) is clamped once (0057c852); the crush is no part of it
-    // (FUN_005bffc0 takes the life itself), so it comes on after the clamp.
+    // (FUN_005bffc0 takes the life itself), so strike_hooks adds it after the clamp.
     std::int64_t total = (std::int64_t(phys + elem) << 8) + blow.frac + under;
     if (player) blow.sum = int(total);
-    total = std::max<std::int64_t>(total, 0) + crushing_fine;
+    total = std::max<std::int64_t>(total, 0);
     blow.damage = int(total >> 8);
     blow.frac = int(total & 255);
-    blow.crush_fine = crushing_fine;
     blow.elemental = marking > 0 || blow.poison > 0;
+    if (!swing.stored) strike_hooks(blow, fighter, struck, clvl, rng);
     return blow;
 }
 

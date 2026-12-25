@@ -2398,8 +2398,13 @@ at row 10, two rows on (`Fight::press_open`, `inferno_client_start`).
     (198, FUN_005c0470) a step % 100 for each layer (chance 1 or more, the record's flag
     0x20 set). Stun (FUN_0057aae0) comes after both walks. d2d: `rules::roll_hit_hooks`
     makes the draws in `Fighter::hook_order` (`Fight::hit_hook_order`: the filing's
-    order) inside `player_blow`, Crushing Blow and Open Wounds used there, the freeze,
-    Howl and skills taken from `Blow::hook_rolls` by `Fight::item_hit_events`. Oracle:
+    order) inside `rules::strike_hooks`, Crushing Blow and Open Wounds used there, the freeze,
+    Howl and skills taken from `Blow::hook_rolls` by `Fight::item_hit_events`. A stored record
+    (a do-2 skill's, Conversion's, Sacrifice's, Talon's first kick) draws none as it is built:
+    FUN_0057dbf0 only files it (FUN_0057ca80), and FUN_0057d4f0 raises the events through
+    FUN_0057c6c0 after its reach check (FUN_00622c40), so one dropped out of reach, or by a
+    Conversion that takes (FUN_005d0350 returns before FUN_0057d4f0), leaves the seed alone
+    (`Fight::resolve_hooks`). Oracle:
     `tools/emu/item_hook_order.py` (FUN_005c0c30 for real over node lists of the five
     handlers, `test_item_hook_order`). Not traced: whether a skill cast's own draws come
     inside its hook (d2d casts after the walk); PvP (the handlers draw on a player struck,

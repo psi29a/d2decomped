@@ -636,6 +636,7 @@ struct Swing {
     std::array<int, 4> pierce{};
     MissileRoll* shared = nullptr;
     MissileFunction function{};
+    bool stored = false;                  // a record built at a skill's start (FUN_0057dbf0): its hooks wait for strike_hooks
     bool roll_only = false;               // whether it lands, nothing built (Rabies' start, FUN_005c79e0)
     bool sure_hit = false;                // a missile row without ToHit: no to-hit roll (FUN_005adf10 0x5ae04c)
     int hit_poison_len = 0;               // hit function 13's poison length (FUN_005a8f20): the record's, over the owner's and the skill's
@@ -662,6 +663,10 @@ int leech_fine(int physical_fine, const Target& target, int steal, int divisor);
 // (`defender_rng`, FUN_0057dd60). Either missing rolls on `rng`.
 Blow player_blow(const Fighter& fighter, const Target& target, int clvl, Rng& rng, const Swing& swing = {}, Rng* damage_rng = nullptr,
                  Rng* defender_rng = nullptr);
+
+// A landed blow's strike hooks (Fighter::hook_order: FUN_0057c6c0 -> FUN_005c0c30), then its leech. player_blow runs them;
+// a Swing::stored blow's caller does, once, as the record resolves (FUN_0057d4f0).
+void strike_hooks(Blow& blow, const Fighter& fighter, const Target& struck, int clvl, Rng& rng);
 
 // Vengeance's base (FUN_005cfd20): the unit's stats 21 / 22 (23 / 24 two-handed) in 256ths, one draw on `seed`.
 int vengeance_base(bool armed, int low_stat, int high_stat, Rng& seed);
