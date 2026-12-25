@@ -145,12 +145,24 @@ int main() try {
                 cels[std::size_t(random.below(40))] = random_cel(random, 90, 60);
                 levels[std::size_t(random.below(32))] = random_palette(random);
             }
+            // A copy asked for keeps its own frame's size, whatever is painted before it's taken.
+            {
+                const auto small = random_list(random, cels, levels, 800), wide = random_list(random, cels, levels, 1200);
+                const auto shown = on_gpu(device, *renderer, small, 800, blender);
+                renderer->ask_copy();
+                auto* commands = SDL_AcquireGPUCommandBuffer(device);
+                const auto* picture = renderer->paint(commands, wide, 1200, int(kScreenHeight), blender);
+                const bool submitted = SDL_SubmitGPUCommandBuffer(commands) && SDL_WaitForGPUIdle(device);
+                const auto copy = renderer->asked_copy();
+                assert(picture && submitted && copy && copy->width == 800 && copy->height == int(kScreenHeight) && copy->pixels == shown);
+            }
             // Pictures by the megabyte: more than it starts with, then all of them dropped for others.
             for (int round = 0; round < 3; ++round) {
                 std::vector<Cel> large;
                 for (int count = 0; count < 22; ++count) large.push_back(random_cel(random, 2048, 1024));
                 const auto list = random_list(random, large, levels, 800);
-                assert(on_gpu(device, *renderer, list, 800, blender) == on_cpu(list, 800));
+                const auto shown = on_gpu(device, *renderer, list, 800, blender), wanted = on_cpu(list, 800);
+                assert(shown == wanted);
             }
             d2d::palette::installed_blender() = nullptr;
         }

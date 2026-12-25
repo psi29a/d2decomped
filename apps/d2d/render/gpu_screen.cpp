@@ -138,6 +138,6 @@ SDL_Texture* GpuScreen::paint(const DrawList& list, int width, int height, d2d::
 
 std::vector<std::uint8_t> GpuScreen::read_back() { return parts_->painter->read_back(); }
 void GpuScreen::ask_copy() { parts_->painter->ask_copy(); }
-std::optional<std::vector<std::uint8_t>> GpuScreen::asked_copy() { return parts_->painter->asked_copy(); }
+std::optional<FrameCopy> GpuScreen::asked_copy() { return parts_->painter->asked_copy(); }
 
 }  // namespace d2d::client

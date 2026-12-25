@@ -97,6 +97,7 @@ struct GpuRenderer::Parts {
     SDL_GPUTransferBuffer* copy = nullptr;                     // the picture on its way back
     SDL_GPUFence* copied = nullptr;
     std::uint32_t copy_size = 0;
+    int copy_width = 0, copy_height = 0;
 
     std::unordered_map<std::uint64_t, std::uint32_t> cels;     // a picture's number: its first byte
     std::uint32_t cels_used = 0;
@@ -415,17 +416,19 @@ void GpuRenderer::ask_copy() {
     SDL_DownloadFromGPUTexture(pass, &from, &into);
     SDL_EndGPUCopyPass(pass);
     parts.copied = SDL_SubmitGPUCommandBufferAndAcquireFence(commands);
+    parts.copy_width = parts.width;
+    parts.copy_height = parts.height;
 }
 
-std::optional<std::vector<std::uint8_t>> GpuRenderer::asked_copy() {
+std::optional<FrameCopy> GpuRenderer::asked_copy() {
     auto& parts = *parts_;
     if (!parts.copied || !SDL_QueryGPUFence(parts.device, parts.copied)) return std::nullopt;
     SDL_ReleaseGPUFence(parts.device, std::exchange(parts.copied, nullptr));
     const auto* mapped = static_cast<const std::uint8_t*>(SDL_MapGPUTransferBuffer(parts.device, parts.copy, false));
     if (!mapped) return std::nullopt;
-    std::vector<std::uint8_t> pixels(mapped, mapped + parts.copy_size);
+    std::optional<FrameCopy> copy(FrameCopy{ .pixels = { mapped, mapped + parts.copy_size }, .width = parts.copy_width, .height = parts.copy_height });
     SDL_UnmapGPUTransferBuffer(parts.device, parts.copy);
-    return pixels;
+    return copy;
 }
 
 std::vector<std::uint8_t> GpuRenderer::read_back() {
@@ -435,7 +438,8 @@ std::vector<std::uint8_t> GpuRenderer::read_back() {
     static_cast<void>(asked_copy());                           // an earlier frame's
     ask_copy();
     wait();
-    return asked_copy().value_or(std::vector<std::uint8_t>{});
+    auto copy = asked_copy();
+    return copy ? std::move(copy->pixels) : std::vector<std::uint8_t>{};
 }
 
 }  // namespace d2d::client

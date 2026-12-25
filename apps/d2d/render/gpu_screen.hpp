@@ -3,6 +3,7 @@
 #pragma once
 
 #include "render/draw_list.hpp"
+#include "render/gpu_renderer.hpp"
 
 #include <blend.hpp>
 
@@ -40,7 +41,7 @@ public:
     [[nodiscard]] std::vector<std::uint8_t> read_back();
     // The same without waiting: ask, and it's here some frames on.
     void ask_copy();
-    [[nodiscard]] std::optional<std::vector<std::uint8_t>> asked_copy();
+    [[nodiscard]] std::optional<FrameCopy> asked_copy();
 
 private:
     struct Parts;

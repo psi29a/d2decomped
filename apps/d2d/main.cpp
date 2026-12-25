@@ -2437,11 +2437,11 @@ int run_windowed(std::vector<std::uint8_t>& framebuffer,
             current_phase.store(std::uint32_t(MainPhase::Present),
                                 std::memory_order_relaxed);
             SDL_RenderPresent(win.renderer);
+            // Taken every frame, wanted or not: one asked for before a menu's frame is never kept for later.
+            const auto copy = win.gpu ? win.gpu->asked_copy() : std::nullopt;
             if (!gpu_frame) crash_frame.update(framebuffer, fb_height());
-            else if (crash_frame.due()) {
-                if (const auto copy = win.gpu->asked_copy()) crash_frame.update(*copy, fb_height());
-                else win.gpu->ask_copy();
-            }
+            else if (copy) crash_frame.update(copy->pixels, copy->height);
+            else if (crash_frame.due()) win.gpu->ask_copy();
         }
         const std::uint32_t t_after_present = std::uint32_t(SDL_GetTicks());
         if (++frame_count == 1) d2d::log::info("First frame presented at {} ms after launch.", d2d::log::ms());
