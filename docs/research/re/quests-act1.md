@@ -463,7 +463,7 @@ The Cain AI functions do not test stat 6 after writing it: their branch conditio
 2. If the tree is known: tree mode 1.
 3. If arg1 and !+0x46: +0x46 = 1 and timer LAB_00593260 (1 tick), which runs 5928c0 over monsters and clears +0x46.
 4. Else if arg2: run FUN_005928c0 over monsters now.
-   - FUN_005928c0 handles monster 0x92. If FUN_00572dc0 == 0: remove the unit (FUN_005a7e60 / 5a7c20) and set +0x61 = 1. Otherwise queue FUN_00592880, which sends packet 0x265 / 0x1045d.
+   - FUN_005928c0 handles monster 0x92. If FUN_00572dc0 == 0: remove the unit (FUN_005a7e60 / 5a7c20) and set +0x61 = 1. Otherwise `FUN_00573180(FUN_00592880, 0)` resets every talker (each told S->C 0x62 and reset) and runs FUN_00592880 for each, which sends S->C 0x5d `{4, 1}`; nothing is queued, and the unit stays (+0x61 clear, so FUN_00596ca0's next step drops his inactive record). d2d: `World::cain_leaves_tristram` (the 0x5d isn't sent). tests/game/test_quest_talkers.cpp.
 5. If arg2:
    - if !+0x61: FUN_00543140(game, 1, 0x92, 0);
    - +0x50 = 1;
