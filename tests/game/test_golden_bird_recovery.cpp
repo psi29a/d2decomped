@@ -1,0 +1,110 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// test-links: game
+// Stock 1.14d TCP/IP, a host and two clients: a monster drops the Jade
+// Figurine. The observer sees log 7 when its carrier leaves, then 1 when
+// the carrier rejoins with it. After Meshif's exchange the pair is 7, 3.
+#include <character.hpp>
+#include <ds1.hpp>
+#include <gamedata.hpp>
+#include <level.hpp>
+#include <quests.hpp>
+#include <quests_act3.hpp>
+#include <world.hpp>
+
+#include <cassert>
+#include <cstdio>
+#include <exception>
+#include <initializer_list>
+#include <variant>
+#include <vector>
+
+using namespace d2d::game;
+using Bird = d2d::rules::GoldenBirdQuest;
+
+namespace {
+
+Character make_character(const char* name) {
+    Character character;
+    character.name = name;
+    character.header.difficulty[0] = 0x82;
+    d2d::rules::quest::set(character.header.quests[0], 0xf, 0);
+    return character;
+}
+
+void expect_news(World::Player& player, std::initializer_list<int> expected) {
+    std::vector<int> states;
+    for (const auto& event : player.events)
+        if (const auto* news = std::get_if<ev::QuestNews>(&event); news && news->quest == Bird::kQuest) states.push_back(news->state);
+    assert(states == std::vector<int>(expected));
+    player.events.clear();
+}
+
+void leave(World& world, int id) {
+    const auto result = world.leave(id);
+    assert(result == "no character store");
+}
+
+void check_recovery(const char* code, int restored_log) {
+    GameData data;
+    data.town.id = 75;
+    data.town.ds1 = d2d::ds1::Map(8, 8, 1, 1);
+    data.town.walk.assign(40 * 40, 0);
+    World world(&data, -1, -1);
+    world.level = &data.town;
+    world.fight.enter(&data.town);
+    world.lead().character = make_character("Host");
+
+    auto witness = make_character("Witness");
+    auto& observer = world.join(witness, true);
+    auto carrier = make_character("Carrier");
+    auto& player = world.join(carrier, true);
+
+    world.act_as(player);
+    world.golden_bird.made(101);
+    const bool dropped = world.golden_bird.killed(world.quests(), 101);
+    assert(dropped);
+    carrier.items.push_back({ .code = code });
+    player.character.items.push_back({ .code = code });
+    world.item_event(code, 0);
+    world.act_as(world.lead());
+
+    leave(world, player.id);
+    expect_news(observer, { 7 });
+
+    // A client who returns empty does not clear the missing-item state.
+    auto empty = make_character("Empty");
+    const int empty_id = world.join(empty, true).id;
+    leave(world, empty_id);
+    expect_news(observer, {});
+
+    auto& returned = world.join(carrier, true);
+    expect_news(observer, { restored_log });
+    expect_news(returned, {});
+
+    // Another copy can already be in the game. Losing either one alone
+    // must not send a lost-item update.
+    carrier.name = "Other";
+    const int other_id = world.join(carrier, true).id;
+    leave(world, returned.id);
+    expect_news(observer, {});
+    leave(world, other_id);
+    expect_news(observer, { 7 });
+}
+
+}  // namespace
+
+int main() try {
+    check_recovery(Bird::kFigurine, 1);
+    check_recovery(Bird::kBird, 3);
+
+    Bird imported;
+    const bool joined = imported.join_more(true, false);
+    const bool left = imported.carrier_left(true, false);
+    assert(!joined && !left && imported.quest_items == 0);
+
+    std::puts("OK: stock Golden Bird leave and rejoin logs reach the observer");
+    return 0;
+} catch (const std::exception& error) {
+    std::fprintf(stderr, "test_golden_bird_recovery: %s\n", error.what());
+    return 1;
+}

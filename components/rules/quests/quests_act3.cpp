@@ -9,6 +9,26 @@
 
 namespace d2d::rules {
 
+// LAB_005ba9a0 (-1 for each departing item) and FUN_005ba9e0 (one per code
+// the joiner carries). A pickup or Meshif's exchange leaves the count alone.
+bool GoldenBirdQuest::carrier_left(bool has_figurine, bool has_bird) {
+    if (!has_figurine && !has_bird) return false;
+    quest_items -= int(has_figurine) + int(has_bird);
+    if (quest_items != 0 || !open || !figurine_dropped || state >= 4) return false;
+    item_missing = true;
+    log = 6;
+    return true;
+}
+
+bool GoldenBirdQuest::join_more(bool has_figurine, bool has_bird) {
+    if (!has_figurine && !has_bird) return false;
+    quest_items += int(has_figurine) + int(has_bird);
+    if (quest_items != 1 || !open || !item_missing) return false;
+    item_missing = false;
+    log = has_bird ? 3 : 1;
+    return true;
+}
+
 // An item event's direct send (FUN_005b8210 -> FUN_005b81c0). The Will
 // changes record +0xb to 7 when it was nonzero, then the repeated prerequisite
 // test suppresses its otherwise apparent state-5 / state-6 sends

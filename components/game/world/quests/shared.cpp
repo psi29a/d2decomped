@@ -156,6 +156,21 @@ auto World::malus_stand(int npc_index, std::uint32_t now_ms) -> void {
 // (LAB_0058b460), Rite's (LAB_0058c750) and Eve's (LAB_0058dcf0) +0x1c and
 // data +0 have no FUN_00545200 in Act 5 but Siege's and Rescue's
 // (game-calls.tsv), so Prison's and Betrayal's FUN_005452c0 find no one.
+// FUN_005b9e70 sends each other player the log worked out for them. The
+// last item leaving sets the record's log to 6, which a LAN observer sees as 7.
+static void send_golden_bird_recovery(World& world, int actor_id) {
+    using Bird = d2d::rules::GoldenBirdQuest;
+    for (auto& player : world.players) {
+        if (player->id == actor_id) continue;
+        const auto difficulty = std::size_t(std::clamp(player->character.header.active_difficulty(), 0, 2));
+        const auto& bits = player->character.header.quests[difficulty];
+        if (!d2d::rules::quest_log_goes_to(bits, Bird::kQuest)) continue;
+        const int state = world.golden_bird.log_state(bits, world.carries(*player, Bird::kFigurine),
+                                                     world.carries(*player, Bird::kBird), false);
+        player->events.push_back(ev::QuestNews{ Bird::kQuest, state });
+    }
+}
+
 auto World::quests_left(int id) -> void {
         namespace quest = d2d::rules::quest;
         const auto& bits = quests();
@@ -182,7 +197,9 @@ auto World::quests_left(int id) -> void {
         if_done(tombs.rewarded, d2d::rules::SevenTombsQuest::kQuest);
         rescue.paid.remove(id);
         if_done(lam_esen.rewarded, d2d::rules::LamEsenQuest::kQuest);
-        if_done(golden_bird.rewarded, d2d::rules::GoldenBirdQuest::kQuest);
+        using Bird = d2d::rules::GoldenBirdQuest;
+        if_done(golden_bird.rewarded, Bird::kQuest);
+        if (!hosted_quests && golden_bird.carrier_left(carries(Bird::kFigurine), carries(Bird::kBird))) send_golden_bird_recovery(*this, id);
         if_done(temple.rewarded, d2d::rules::BlackenedTempleQuest::kQuest);
         if_done(guardian.rewarded, d2d::rules::GuardianQuest::kQuest);
         izual.rewarded.remove(id);
@@ -879,6 +896,8 @@ auto World::join_more() -> void {
         tools.join_more(carries("hdm"));          // a1q3 LAB_005919d0 (a1q4's FUN_00592b90: CainQuest)
         d2d::rules::SevenTombsQuest::join_more(quests());   // a2q6 LAB_0059d4d0 (a2q2's FUN_0059e970: HoradricStaffQuest)
         lam_esen.join_more(carries(d2d::rules::LamEsenQuest::kTome));   // a3q1 LAB_005b7bc0 (a3q3 / a3q4's: BladeQuest, GoldenBirdQuest)
+        using Bird = d2d::rules::GoldenBirdQuest;
+        if (golden_bird.join_more(carries(Bird::kFigurine), carries(Bird::kBird))) send_golden_bird_recovery(*this, actor->id);
         d2d::rules::TerrorQuest::join_more(quests(), lead().character.header.expansion());   // a4q2 LAB_005b5030, the game's LoD (game +0x70) (a4q3's: HellforgeQuest)
         d2d::rules::RescueQuest::join_more(quests());                     // a5q2 LAB_00588450
         prison.join_more(quests(), betrayal.open, carries(d2d::rules::PrisonQuest::kPotionCode));   // a5q3 LAB_0058a1e0

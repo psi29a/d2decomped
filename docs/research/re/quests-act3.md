@@ -202,8 +202,12 @@ figurine due (both 1 at init), +4 its carrier, +0x10 items carried.
 
 - **The log send** (`FUN_005b9e70`): as a3q3's, record 0x12, word 0x14. Its
   sites are the record log's above, each flag 1; the +0xc4 / +0xd8 resends
-  (`LAB_005ba9a0`: the last carrier leaves, log 6; `FUN_005ba9e0`: a joiner
-  brings one back, log 1 / 3) aren't ported. d2d: `GoldenBirdQuest::news`.
+  (`LAB_005ba9a0`: the last item leaves while open, after this game made
+  the figurine and before state 4, log 6; `FUN_005ba9e0`: a joiner brings
+  the first back, log 1 / 3). In a stock 1.14d TCP/IP game with two clients,
+  the client who stayed received `0x5d` states 7 then 1 with the figurine
+  and 7 then 3 after its exchange with Meshif. d2d: `GoldenBirdQuest` and
+  `test_golden_bird_recovery`.
 - **The sequence filter** (`Q21_SequenceFilter`, `FUN_005ba7b0`): the
   chain pattern (`quests.md`); at state 5 or still before intro it
   chains through *both* `nSequenceQuestId` (`QUESTINT_SpokeToHratli`) and, in

@@ -202,6 +202,9 @@ struct GoldenBirdQuest {
     bool armed = true;             // data+1: the next boss made in act 3 carries it
     bool due = true;               // data+0xc: the figurine's still to drop
     int bound = -1;                // data+4: its carrier's unit id
+    int quest_items = 0;           // data+0x10: figurines and birds in the game
+    bool figurine_dropped = false;  // data+0x14: this game generated the figurine
+    bool item_missing = false;      // data+0x15: the last item left the game
     bool flourished = false;       // bit 6's flourish on the figurine's first pickup
     bool closing = false;          // +0xa8: LAB_005ba0b0 armed (Cain's 527 at state 1, Alkor's 534, Meshif's 529); never cleared
     bool alkor_took = false;       // data+8: Alkor took the bird, log 5 on his talk's close
@@ -210,6 +213,10 @@ struct GoldenBirdQuest {
     bool meshif_swapped = false;   // data+0xb: Meshif's bird made, log 3 on his talk's close
     bool news = false;             // the log sent to each player (FUN_00544300 flag 1, FUN_005b9e70) since the World last took it
     quest::Players rewarded;         // +0x1c: given the potion this game
+
+    // True when the remaining players need a quest-log update.
+    bool carrier_left(bool has_figurine, bool has_bird);
+    bool join_more(bool has_figurine, bool has_bird);
 
     // The player joins (FUN_005ba870).
     void join(const QuestBits& quest_bits, bool has_bird, bool has_figurine) {
@@ -229,6 +236,8 @@ struct GoldenBirdQuest {
         bound = -1;
         if (quest::bit(quest_bits, kQuest, 0)) return false;
         due = false;
+        figurine_dropped = true;
+        ++quest_items;
         if (state == 0) quest::state_to(state, 1);
         if (log == 0) { log = 1; news = true; }
         return true;
