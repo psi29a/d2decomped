@@ -1,0 +1,149 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+"""Check item flag 1 in FUN_00562590 (an item identified), in stock game.exe 1.14d.
+
+Run: export D2_MPQ_DIR=<MPQ folder> D2_PATCH_INSTALLER=<LODPatch_114d.exe>
+     .venv/bin/python item_identify_flag.py [--mutation-check]
+
+FUN_00562590 (ECX game, EDX owner unit, stack item unit) runs for real, with
+the flag getters and setter (FUN_006280a0, FUN_00628140, FUN_006280d0) real
+too; FUN_0055fe00 (identify proper), FUN_0063cc70, FUN_00621000 and
+FUN_00553380 are hooked and their arguments checked. The claim, for 600 item
+flag words, owners with and without an inventory (unit +0x60) and items with
+and without transient bit 0x100000 (item data +0x14):
+  - an item already flagged 0x10, or an owner with no inventory: nothing runs,
+    the flag word is as it was;
+  - otherwise, the calls run in order FUN_0055fe00, FUN_0063cc70 (inventory,
+    item), FUN_00621000 (owner, 1), FUN_00553380 (owner), and the flag word
+    comes out with bit 1 on and 0x4000 off, every other bit as it was
+    (FUN_0055fe00's own 0x10 is hooked out here);
+  - bit 1 is in the transient flag table FUN_005979b0 clears (8 entries at
+    0x738c4c, count at 0x738c6c): running FUN_005979b0 on the item for real
+    leaves bit 1 off. Item flag 1 is the InvMode.cpp "item changed" bit
+    (FUN_006280a0(item, 1, 0xd3, ".\\INVENTORY\\InvMode.cpp") sends packet 0x15
+    through FUN_0053d420), not a state that stays.
+d2d sets no flag 1: it has no per-item changed packets (a host sends each
+client its View), so the bit has no reader there.
+"""
+import argparse
+import random
+import sys
+
+from unicorn.x86_const import UC_X86_REG_ECX, UC_X86_REG_EDX
+
+import emu
+
+TARGET = 0x562590
+CLEAR = 0x5979B0
+MUT = set()
+
+
+def model_flags(flags, owner_inv):
+    """The claim: identify sets bit 1 and clears 0x4000, unless it does nothing."""
+    if (flags & 0x10) or not owner_inv:
+        return flags
+    out = flags & ~0x4000 & 0xFFFFFFFF
+    if "no_set" not in MUT:
+        out |= 1
+    if "keep4000" in MUT:
+        out |= flags & 0x4000
+    return out
+
+
+class Identify:
+    """FUN_00562590 over a hooked machine."""
+
+    def __init__(self):
+        e = self.e = emu.Emu(real=(0x6280A0, 0x628140, 0x6280D0, 0x628170))
+        self.game, self.owner, self.inv, self.item, self.data = (e.alloc(0x200) for _ in range(5))
+        self.calls = []
+        e.w32(self.item, 4)
+        e.w32(self.item + 0x14, self.data)
+
+        def log(name, args):
+            def hooked(h):
+                self.calls.append((name, args(h)))
+                return 0
+            return hooked
+
+        def regs(h):
+            return (h.mu.reg_read(UC_X86_REG_ECX), h.mu.reg_read(UC_X86_REG_EDX))
+
+        e.hook(0x55FE00, log("identify", lambda h: (regs(h), h.arg(0))), 1)
+        e.hook(0x63CC70, log("inv_add", lambda h: (h.arg(0), h.arg(1))), 2)
+        e.hook(0x621000, log("owner_dirty", lambda h: (h.arg(0), h.arg(1))), 2)
+        e.hook(0x553380, log("notify", lambda h: (regs(h), h.arg(0))), 1)
+
+    def run(self, flags, transient, with_inv):
+        e = self.e
+        e.w32(self.data + 0x18, flags)
+        e.w32(self.data + 0x14, transient)
+        e.w32(self.owner + 0x60, self.inv if with_inv else 0)
+        self.calls = []
+        e.call(TARGET, self.item, ecx=self.game, edx=self.owner, limit=10000)
+        return e.r32(self.data + 0x18), self.calls
+
+    def cleared(self, flags):
+        """Flag word after FUN_005979b0 (the InvMode pass) runs for real on the item."""
+        e = self.e
+        e.w32(self.data + 0x18, flags)
+        e.call(CLEAR, edx=self.item, limit=10000)
+        return e.r32(self.data + 0x18)
+
+
+def expected(game, flags, with_inv):
+    """The calls the claim lists for the run."""
+    if (flags & 0x10) or not with_inv:
+        return []
+    return [("identify", ((game.game, game.item), game.owner)), ("inv_add", (game.inv, game.item)),
+            ("owner_dirty", (game.owner, 1)), ("notify", ((game.owner, 6), game.owner))]
+
+
+def run(mutation):
+    """Return (failures, cases)."""
+    MUT.clear()
+    MUT.update(mutation)
+    game = Identify()
+    rng = random.Random(11)
+    bad = cases = 0
+    table = [game.e.r32(0x738C4C + 4 * i) for i in range(game.e.r32(0x738C6C))]
+    if 1 not in table:
+        print(f"flag 1 is not in the transient table {table}")
+        bad += 1
+    for case in range(600):
+        flags = rng.choice((0, 1, 0x10, 0x4000, 0xFFFFFFFF)) if case < 5 else rng.randrange(1 << 32)
+        with_inv = bool(case & 1)
+        got, calls = game.run(flags, 0, with_inv)
+        cases += 1
+        want_calls = expected(game, flags, with_inv)
+        if got != model_flags(flags, with_inv) or [c[0] for c in calls] != [c[0] for c in want_calls] \
+                or any(w[1] != c[1] for w, c in zip(want_calls, calls)):
+            bad += 1
+            if bad < 6:
+                print(f"flags {flags:#x} inv {with_inv}: game {got:#x} model {model_flags(flags, with_inv):#x} calls {[c[0] for c in calls]}")
+        if game.cleared(got) & 1:
+            bad += 1
+            print(f"flags {got:#x}: FUN_005979b0 left bit 1 on")
+    return bad, cases
+
+
+def main():
+    """Run the oracle; --mutation-check proves a wrong flag rule is caught."""
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--mutation-check", action="store_true")
+    args = parser.parse_args()
+    bad, cases = run(())
+    if bad:
+        print(f"FAIL: {bad} of {cases} differ", file=sys.stderr)
+        sys.exit(1)
+    print(f"ok: {cases} FUN_00562590 cases (flag words, owner with and without an inventory; bit 1 cleared by FUN_005979b0)")
+    if args.mutation_check:
+        for name in ("no_set", "keep4000"):
+            bad, _ = run((name,))
+            print(f"mutant {name}: {'caught' if bad else 'NOT CAUGHT'} ({bad})")
+            if not bad:
+                sys.exit(1)
+        print("mutation check ok")
+
+
+if __name__ == "__main__":
+    main()
