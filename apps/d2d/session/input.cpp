@@ -843,6 +843,7 @@ auto ClientSession::take_focus(int id) -> void {
         skillbar_set = int(owner.character.header.weapon_set);
         quest_log.sent_known = false;
         pad = {};
+        pad_items = {};                               // a question asked, an item on its way: the last owner's too
         key_player = {};                              // the WASD walk starts fresh for the next owner
         view_enc.reset();                             // the next View whole: another player's
         slide_from.clear();                          // a new View, not the next tick: nothing slides into it

@@ -151,6 +151,28 @@ press(2, "b")
 frames(5)
 assert screen_name() == "Alpha", cmd("state")[:300]
 
+# A question left open goes with its player's screen: Alpha asks to spend all their points, shuts the
+# panel by key, and Beta's B is for Beta's own panel.
+def state():
+    return dict(word.split("=", 1) for word in cmd("state").split() if "=" in word)
+cmd("debug statpts 5"); frames(3)
+press(0, "start"); frames(5)
+press(0, "leftshoulder"); frames(5)
+assert screen_name() == "Alpha" and state()["statpts"] == "5", cmd("state")[:300]
+def on_stat():
+    return any(line.startswith("*") and line.endswith("Add a point") for line in cmd("snaps").splitlines())
+for button in ("dpleft", "dpup", "dpup", "dpup"):
+    if not on_stat(): press(0, button)
+assert on_stat(), cmd("snaps")
+cmd("pad 0 a down"); frames(90); cmd("pad 0 a up"); frames(3)   # held: asks first, a tap would spend one
+assert state()["statpts"] == "5", cmd("state")[:300]
+cmd("key Escape"); frames(5)
+press(2, "start"); frames(5)
+assert screen_name() == "Beta", cmd("state")[:300]
+press(2, "b"); frames(5)
+assert screen_name() == "Alpha" and state()["statpts"] == "5", cmd("state")[:300]
+cmd("debug statpts 0")
+
 # Death in co-op: Beta falls and walks on as a ghost; Alpha's Resurrect
 # (the right button) channels on the body, the gold aura rising; Beta's up.
 cmd("debug goto 2"); frames(60)    # the Blood Moor (a town raises its ghosts at once), its monsters gone
