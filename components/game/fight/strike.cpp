@@ -2022,6 +2022,7 @@ auto Fight::knockback_on(const d2d::rules::Skill& skill, int lvl, std::size_t in
         return d2d::rules::knockback_roll(chance, seed);
     }
 
+// The swing's blow at a monster: its knockback column, then as below.
 auto Fight::build_blow(std::size_t monster_index, bool stored) -> Hero::BuiltBlow {
         const auto target = monsters[monster_index].target(*game_data);
         const auto boss = monsters[monster_index].boss;
@@ -2046,6 +2047,7 @@ auto Fight::talon_knocks(int column) -> bool {
         return d2d::rules::knockback_roll(column == 0 ? 100 : calc(*skill, skill->calc[std::size_t(column)], lvl), actor->seed);
     }
 
+// The swing's record on `target` (FUN_0057dbf0); a `stored` one keeps its striker for resolve_hooks.
 auto Fight::build_blow(const d2d::rules::Target& target, d2d::rules::Rng& struck_seed, int knock_column, bool stored) -> Hero::BuiltBlow {
         auto current_swing = swing();
         current_swing.stored = stored;

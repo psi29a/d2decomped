@@ -150,6 +150,7 @@ auto Fight::merc_holy_freeze_stats() const -> std::vector<std::pair<int, int>> {
         return d2d::rules::aura_list(skill->aurastat, values, chill_pct(*game_data, *actor->merc));   // FUN_0057af30: its coldeffect
     }
 
+// The merc as a striker: its level's stats and its gear's, its hooks in their walk's order (FUN_005c0c30).
 auto Fight::merc_fighter() const -> d2d::rules::Fighter {
         using namespace d2d::d2s;
         // Its stats as a unit's (FUN_00572840's base, its worn items'

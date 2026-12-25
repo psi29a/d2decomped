@@ -203,6 +203,7 @@ auto Fight::item_event_skills(int stat, bool merc, int other, bool record, bool 
         for (const auto& event_skill : worn_event_skills(stat, merc)) item_event_skill(event_skill, merc, other, record, record_flag_20, now_ms);
     }
 
+// One event skill's chance and cast (FUN_005c0470), by the player or the merc.
 auto Fight::item_event_skill(const d2d::rules::EventSkill& event_skill, bool merc, int other, bool record, bool record_flag_20, std::uint32_t now_ms, int rolled) -> void {
         const auto* row = game_data->skills.get(event_skill.skill);
         auto& seed = merc ? actor->merc->seed : actor->seed;
