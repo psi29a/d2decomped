@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 """Check MonUMod 34 (ai_after_death), FUN_005a3840 and FUN_005a3910, in stock game.exe 1.14d.
 
-Run: export D2_MPQ_DIR=/home/gui/Projects/d2decomped/dev/data
+Run: export D2_MPQ_DIR=/path/to/the/local/game/data
      uv run python ai_after_death.py [--mutation-check]
      uv run python ai_after_death.py inc --out ../../tests/ai_after_death_cases.inc
 

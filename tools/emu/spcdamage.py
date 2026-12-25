@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 """Check MonUMod 14 (spcdamage), FUN_005a3b50 (hook 0), in stock game.exe 1.14d.
 
-Run: export D2_MPQ_DIR=/home/gui/Projects/d2decomped/dev/data
+Run: export D2_MPQ_DIR=/path/to/the/local/game/data
      uv run python spcdamage.py [--mutation-check]
      uv run python spcdamage.py inc --out ../../tests/spcdamage_cases.inc
 
