@@ -102,7 +102,8 @@ struct Drawn {
     std::vector<CursorPick> pad_marks;          // a pad's: the foe its skill hits, what Interact takes. Set before the frame's draw
     std::optional<CursorPick> pad_lock;         // the foe the pad is locked on to: a gold line, and a mark over it
     float name_scale = 1.f;                     // the ground items' names, as many times game.exe's size
-    std::optional<std::vector<std::uint32_t>> named_items;   // Show Items names these ground items only; unset, all of them
+    bool names_some = false;                    // Show Items names only the ground items in named_items, not all of them
+    std::vector<std::uint32_t> named_items;
 };
 inline Drawn g_drawn;
 

@@ -541,12 +541,12 @@ auto ClientSession::draw_view(std::vector<std::uint8_t>& framebuffer, std::vecto
         const bool all_names = !looting() && (alt_held || pad_show_items || touch_show_loot_labels() || function_held(keys::kShowItems));
         const bool near_names = pad_target && !all_names && !looting();          // the wheel's own names are up
         g_drawn.name_scale = pad_target ? pad::text_scale(pad_config.text_size) : 1.f;
-        g_drawn.named_items.reset();
+        g_drawn.names_some = near_names;
+        g_drawn.named_items.clear();
         if (near_names) {
             constexpr float kNamedReach = 5.f;   // tiles
-            auto& named = g_drawn.named_items.emplace();
             for (const auto& item : view.ground)
-                if (std::hypot(item.x - cam_x, item.y - cam_y) <= kNamedReach) named.push_back(std::uint32_t(item.id));
+                if (std::hypot(item.x - cam_x, item.y - cam_y) <= kNamedReach) g_drawn.named_items.push_back(std::uint32_t(item.id));
         }
         HeldMark mark;
         if (held && !gold_box) {

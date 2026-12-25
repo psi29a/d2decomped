@@ -156,7 +156,8 @@ struct Bindings {
 // Two actions that can't have the same button: both work somewhere, and they aren't Interact and a slot, or the map
 // (that button let go) and the skill wheel (held).
 [[nodiscard]] inline bool exclusive(Action first, Action second) {
-    if (std::minmax(first, second) == std::pair{ Action::SkillPicker, Action::FieldAutomap }) return false;
+    const auto are = [&](Action one, Action other) { return (first == one && second == other) || (first == other && second == one); };
+    if (are(Action::SkillPicker, Action::FieldAutomap)) return false;
     if ((first == Action::Interact && std::ranges::contains(kSkillSlots, second)) || (second == Action::Interact && std::ranges::contains(kSkillSlots, first))) return false;
     return (kWhere[std::size_t(first)] & kWhere[std::size_t(second)]) != 0;
 }

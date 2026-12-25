@@ -478,7 +478,7 @@ void render_ingame(std::vector<std::uint8_t>& framebuffer,
             hover_blue = { chosen.r, chosen.g, chosen.b };
             std::erase_if(items, [](const auto& entry) {
                 return entry.first->label_rank < 0 || !entry.first->name || entry.first->name->empty()
-                    || (g_drawn.named_items && !std::ranges::contains(*g_drawn.named_items, entry.first->id));
+                    || (g_drawn.names_some && !std::ranges::contains(g_drawn.named_items, entry.first->id));
             });
             std::ranges::sort(items, {}, [](const auto& entry) { return entry.first->label_rank; });
             // h, the name's height (FUN_00502520 -> FUN_005019c0): the font's
