@@ -2777,13 +2777,15 @@ bool monster_update(const GameData& game_data, const Level& level, Monster& mons
                     const int over = missile_info.srv_calc.empty() ? 0 : d2d::rules::eval_calc(game_data.skills, missile_info.srv_calc, {}, -1, lvl);
                     x.trail_loops = over > 0 ? trail->loop_frames(lvl * 2 - 2) : 0;
                 }
-                // The slingers' potions (rows 238 / 239), sent straight by the server; the client lobs its own (FUN_004af2e0).
-                // ponytail: the client's lands at the target, where this flies on along the ground.
+                // The slingers' potions (rows 238 / 239): the server's flies on straight past a miss, never seen; what shows is
+                // the client's own, lobbed to land at the target (FUN_004af2e0).
                 const auto sling = [&](Missile& potion) {
                     if (missile_info.id != 0xee && missile_info.id != 0xef) return;
-                    const auto dies = potion.dies;
-                    lob(level, potion);
-                    potion.dies = dies;
+                    auto& shown = missiles.emplace_back(potion);
+                    shown.unseen = false;
+                    shown.visual_only = true;
+                    lob(level, shown);
+                    potion.unseen = true;
                 };
                 sling(x);
                 missiles.push_back(x);
