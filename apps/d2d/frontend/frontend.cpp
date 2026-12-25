@@ -9,6 +9,10 @@
 #include "frontend/credits_rules.hpp"
 #include "frontend/edit_field.hpp"
 #include "frontend/title_rules.hpp"
+#include "input/gamepad_map.hpp"
+#include "input/pad_glyph.hpp"
+#include "panels/pad_prompt.hpp"
+#include "render/canvas.hpp"
 #include "render/world_view.hpp"
 #include "scene.hpp"
 #include "ui.hpp"
@@ -101,6 +105,16 @@ static void draw_button_chrome(std::vector<std::uint8_t>& framebuffer, const d2d
                 [&] { blit_button_chrome(framebuffer, pal, *button.chrome, button.x, button.y, pressed); });
 }
 
+// A screen's Exit or OK on a pad: the button that does it, and its word. False with the mouse, whose button it draws.
+static bool draw_pad_button(std::vector<std::uint8_t>& framebuffer, const Scene& scene, const Button& button, pad::Button with, bool disabled, const char* word = nullptr) {
+    if (!g_pad_prompts.menus) return false;
+    const std::string words = pad::glyph(with) + " " + (word ? word : button.label ? button.label : "");
+    const int size = std::max(g_pad_prompts.size, 1);
+    draw_prompt(framebuffer, scene, button.x + (button.width - prompt_width(scene, words, size)) / 2, button.y + (button.height - prompt_height(size)) / 2, words,
+                disabled ? std::array<std::uint8_t, 3>{ 96, 90, 76 } : kPromptGold, {}, size);
+    return true;
+}
+
 static void draw_logo(std::vector<std::uint8_t>& framebuffer, const Scene& scene, std::uint32_t elapsed_ms) {
     // "DIABLO II" animated logo halves — per RE records at 0x708e30 and
     // 0x708e60, both anchored at (400, 120). Each DC6 frame's bottom-left
@@ -114,19 +128,16 @@ static void draw_logo(std::vector<std::uint8_t>& framebuffer, const Scene& scene
     constexpr int kLogoAnchorY = 120;
     blit_at_anchor    (framebuffer, scene.logo_bl.frame(0, frame_index), scene.pal, kLogoAnchorX, kLogoAnchorY);
     blit_at_anchor    (framebuffer, scene.logo_br.frame(0, frame_index), scene.pal, kLogoAnchorX, kLogoAnchorY);
-    blit_additive  (framebuffer, scene.logo_fl.frame(0, frame_index), scene.pal, &scene.sky_pl2, kLogoAnchorX, kLogoAnchorY);
-    blit_additive  (framebuffer, scene.logo_fr.frame(0, frame_index), scene.pal, &scene.sky_pl2, kLogoAnchorX, kLogoAnchorY);
+    blit_additive  (framebuffer, scene.logo_fl.frame(0, frame_index), scene.pal, kLogoAnchorX, kLogoAnchorY);
+    blit_additive  (framebuffer, scene.logo_fr.frame(0, frame_index), scene.pal, kLogoAnchorX, kLogoAnchorY);
 }
 
 // FUN_0042fb20: record 2's picture, the burning logo and record 4's box, its two lines in FontFormal12 and colour 4.
 void render_trademark(std::vector<std::uint8_t>& framebuffer, const Scene& scene, std::uint32_t elapsed_ms) {
     blit_dc6_grid(framebuffer, scene.trademark, scene.pal, 0, 0, scene.bg_tiles_across);
     draw_logo(framebuffer, scene, elapsed_ms);
-    const auto line = [&](std::uint16_t text_id) {
-        const auto found = lookup_string(scene, text_id);
-        return found ? u16_to_utf8(*found) : std::string{};
-    };
-    const std::array lines{ scene.title_expansion ? trademark_years(line(0x557a), "2001") : trademark_years(line(0x13f0), "2000"), line(0x13f1) };
+    const std::array lines{ scene.title_expansion ? trademark_years(string_id(scene, 0x557a), "2001") : trademark_years(string_id(scene, 0x13f0), "2000"),
+                            string_id(scene, 0x13f1) };
     const auto& font = scene.font_formal12;
     const auto gold = scene.sky_pl2.text_palette(scene.pal, 4);
     for (const auto& row : d2d::font::text_box_rows({ lines.begin(), lines.end() }, 100, 580, 600, 80, font.line_height(), [&](std::string_view text) { return font.measure(text); },
@@ -323,15 +334,28 @@ void render_charselect(std::vector<std::uint8_t>& framebuffer,
         draw_button_label(framebuffer, scene, pal, button, button.label ? button.label : "", pressed,
                           button.label2 ? button.label2 : "");
     };
-    draw_tall(select_ui.create_btn);
     // Convert-to-expansion only applies to a classic character.
     const bool classic_pick = select_ui.selected >= 0 && select_ui.selected < int(scene.saves.size())
                            && !scene.saves[std::size_t(select_ui.selected)].expansion();
-    draw_tall(select_ui.convert_btn, !classic_pick);
-    draw_tall(select_ui.delete_btn);
+    const bool asks = select_ui.confirm_delete || select_ui.confirm_convert || select_ui.pick_difficulty || !select_ui.popup.empty();
+    if (!g_pad_prompts.menus) {
+        draw_tall(select_ui.create_btn);
+        draw_tall(select_ui.convert_btn, !classic_pick);
+        draw_tall(select_ui.delete_btn);
+    } else if (!asks) {                                      // a pad's own buttons, at the foot between Exit and Play
+        std::string words = pad::glyph(pad::Button::West) + " New character";
+        if (classic_pick) words += "      " + pad::glyph(pad::Button::Back) + " To expansion";
+        if (select_ui.selected >= 0 && select_ui.selected < int(scene.saves.size())) words += "      " + pad::glyph(pad::Button::North) + " Delete";
+        const int size = std::max(g_pad_prompts.size, 1), width = prompt_width(scene, words, size);
+        const int left = select_ui.cancel_btn.x + select_ui.cancel_btn.width, right = select_ui.ok_btn.x;
+        const int middle = select_ui.cancel_btn.y + select_ui.cancel_btn.height / 2 - (width > right - left ? prompt_height(size) + 12 : 0);   // no room beside them: over them
+        draw_prompt(framebuffer, scene, (left + right - width) / 2, middle - prompt_height(size) / 2, words, kPromptGold, {}, size);
+    }
 
     for (const Button* button : {&select_ui.cancel_btn, &select_ui.ok_btn}) {
-        if (!button->chrome) continue;
+        if (g_pad_prompts.menus && asks) continue;           // the box has its own prompts
+        if (!button->chrome || draw_pad_button(framebuffer, scene, *button, button == &select_ui.ok_btn ? g_pad_prompts.confirm : g_pad_prompts.back,
+                                               button == &select_ui.ok_btn && !button->do_switch, button == &select_ui.ok_btn ? "PLAY" : nullptr)) continue;
         // OK is disabled until a save is picked (do_switch is gated on that
         // each frame, before this draw).
         draw_button_chrome(framebuffer, pal, *button, button->hovered && button->pressed,
@@ -536,8 +560,8 @@ void render_charcreate(std::vector<std::uint8_t>& framebuffer,
         const auto fire_frame = std::uint32_t(((elapsed_ms + 7) / kBaseFrameMs) % fire_frames);
         // Shadow first, then main flame on top.
         const auto& first = scene.fire.frame(0, 0);
-        blit_additive(framebuffer, scene.fire.frame(0, fire_frame), pal, &scene.fechar_pl2, 345 - first.offset_x, 454 - first.offset_y);
-        blit_additive(framebuffer, scene.fire.frame(0, fire_frame), pal, &scene.fechar_pl2, 345 - first.offset_x, 470 - first.offset_y);
+        blit_additive(framebuffer, scene.fire.frame(0, fire_frame), pal, 345 - first.offset_x, 454 - first.offset_y);
+        blit_additive(framebuffer, scene.fire.frame(0, fire_frame), pal, 345 - first.offset_x, 470 - first.offset_y);
     }
 
     // Per-class draw (FUN_005005b0): the state's frame at the record's (x, y), each frame's own DC6 offset placing
@@ -554,7 +578,7 @@ void render_charcreate(std::vector<std::uint8_t>& framebuffer,
         const auto& overlay = scene.class_overlays[i][class_ui.state];
         if (overlay.frames_per_direction() <= frame_index) continue;
         if (d2d::rules::kClassAnims[i][class_ui.state].overlay_mode == 3)
-            blit_additive(framebuffer, overlay.frame(0, frame_index), pal, &scene.fechar_pl2, position.x, position.y);
+            blit_additive(framebuffer, overlay.frame(0, frame_index), pal, position.x, position.y);
         else
             blit_at_anchor(framebuffer, overlay.frame(0, frame_index), pal, position.x, position.y);
     }
@@ -608,7 +632,6 @@ void render_charcreate(std::vector<std::uint8_t>& framebuffer,
             np_owned = u16_to_utf8(*found);
             if (!np_owned.empty()) nprompt = np_owned.c_str();
         }
-        constexpr int kNameTop = rec_top(519, 26);
         // FUN_00432ef0 moves the prompt (record 0xc9) six pixels up in
         // language 9. The name edit control stays at its original position.
         const int prompt_y = kNameTop - 14 - (scene.language == 9 ? 6 : 0);
@@ -656,6 +679,8 @@ void render_charcreate(std::vector<std::uint8_t>& framebuffer,
     for (const Button* button : {&create_ui.cancel_btn, &create_ui.ok_btn}) {
         const bool disabled = (button == &create_ui.ok_btn) && !create_ui.ok_live;
         if (!button->chrome || (button == &create_ui.ok_btn && !picked)) continue;
+        if (g_pad_prompts.menus && create_ui.ask != CreateAnswer::made) continue;
+        if (draw_pad_button(framebuffer, scene, *button, button == &create_ui.ok_btn ? pad::Button::Start : g_pad_prompts.back, disabled)) continue;
         draw_button_chrome(framebuffer, pal, *button, button->hovered && button->pressed, disabled);
         if (button->label)
             draw_button_label(framebuffer, scene, pal, *button, button->label, button->hovered && button->pressed);

@@ -36,6 +36,7 @@ using namespace d2d::game;
 namespace fs = std::filesystem;
 using d2d::rules::NpcReturns;
 
+// Warriv's trips name their NPCs' return lines; each menu is shut before the next click.
 int main() try {
     // The table alone: 0x732738's bits, the towns' lists, Act 4 none, 521 (Tyrael in Harrogath) bit 0.
     std::uint64_t bits = 0;
@@ -82,6 +83,7 @@ int main() try {
         world.apply(cmd::Interact{ npc }, now);
         for (int tick = 0; tick < 200 && actor->interact_npc >= 0; ++tick) { world.tick({}, now + kTickMs, now); now += kTickMs; }
         assert(actor->interact_npc == -1);
+        world.apply(cmd::Chat{ -1 }, now);   // the menu shut (C->S 0x30): the talk's interaction ends (FUN_00572f20), so the next click talks
         std::vector<int> sounds;
         for (const auto& cue : world.cues.due) if (cue.unit == unit_key(kSoundOnMonster, -1 - npc)) sounds.push_back(cue.sound);
         return sounds;

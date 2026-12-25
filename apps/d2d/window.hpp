@@ -6,12 +6,14 @@
 #include "frontend/edit_input.hpp"
 #include "input/hw_cursor.hpp"
 #include "platform.hpp"
+#include "render/gpu_screen.hpp"
 #include "ui.hpp"
 
 #include <log.hpp>
 
 #include <atomic>
 #include <cmath>
+#include <memory>
 #include <optional>
 #include <string>
 #include <string_view>
@@ -43,14 +45,13 @@ struct Window {
     SDL_Renderer* renderer = nullptr;
     SDL_Texture*  texture = nullptr;
     SDL_ScaleMode scale_mode = SDL_SCALEMODE_PIXELART;   // set before open()
+    std::string renderer_name{ kSoftware };              // likewise (gpu_screen.hpp)
+    bool vsync = true;                                   // likewise
+    std::unique_ptr<GpuScreen> gpu;                      // null: the CPU paints; else it owns `renderer`
 
     Window() = default;
-    ~Window() {
-        if (cursor) SDL_DestroyCursor(cursor);
-        if (texture) SDL_DestroyTexture(texture);
-        if (renderer) SDL_DestroyRenderer(renderer);
-        if (window) SDL_DestroyWindow(window);
-    }
+    ~Window() { close(); }
+    void close();                                        // before SDL_Quit, which takes the graphics driver with it
     Window(const Window&)            = delete;
     Window& operator=(const Window&) = delete;
 
@@ -89,23 +90,21 @@ struct Window {
         // (Windows' focus-stealing guard otherwise leaves us behind).
         SDL_SetHint(SDL_HINT_FORCE_RAISEWINDOW, "1");
         SDL_RaiseWindow(window);
-        renderer = SDL_CreateRenderer(window, nullptr);
-        if (!renderer) { d2d::log::error("SDL_CreateRenderer: {}", SDL_GetError()); return false; }
-        // VSync avoids tearing AND caps our frame rate at the monitor
-        // refresh — the primary yield mechanism. Failure is not fatal;
-        // pace_frame() delays anyway as a floor. --fps-cap turns it off again:
-        // that rate is the sleep's.
-        SDL_SetRenderVSync(renderer, 1);
+        if (renderer_name != kSoftware) {
+            gpu = GpuScreen::open(window, renderer_name);
+            if (!gpu) d2d::log::warn("renderer {}: not usable here, so software paints", renderer_name);
+        }
         SDL_HideCursor();   // d2d draws D2's gauntlet into the frame
-        SDL_SetRenderLogicalPresentation(renderer, width_, height_, SDL_LOGICAL_PRESENTATION_LETTERBOX);
-        // RGBA32 is defined as ABGR8888 on LE / RGBA8888 on BE — memory order
-        // is always (r, g, b, a), matching our framebuffer.
-        texture = SDL_CreateTexture(renderer, SDL_PIXELFORMAT_RGBA32,
-                              SDL_TEXTUREACCESS_STREAMING, width_, height_);
-        if (!texture) { d2d::log::error("SDL_CreateTexture: {}", SDL_GetError()); return false; }
-        SDL_SetTextureScaleMode(texture, scale_mode);
-        return true;
+        if (gpu) {
+            renderer = gpu->renderer();
+            if (make_texture()) return true;
+            d2d::log::warn("renderer {}: it can't show a frame, so software paints", renderer_name);
+        }
+        return use_software();
     }
+    // The CPU paints from here on, through SDL's own choice of renderer; false when there's none (logged).
+    bool use_software();
+    bool make_texture();                                 // `renderer`'s vsync, letterbox and frame texture, for the view
 
     // The logical view: the menus' 800x600, or the in-game screen (screen.hpp), which a widescreen
     // view widens past its UI's `ui_w` (the UI centred in it). The texture and the letterbox follow it.

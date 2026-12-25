@@ -142,6 +142,11 @@ constexpr int kHardcoreY = rec_top(560, kHardcoreH);
 // The Expansion Character box (record 0xD4, (319, 540), FUN_00430770: status
 // bit 0x20) and its label's hitbox 0xD3 (339, 561, 200 x 32, string 0x58cb).
 constexpr int kExpansionY = rec_top(540, kHardcoreH);
+// The name's box: the classes stand above it, the tick boxes below.
+constexpr int kNameTop = rec_top(519, 26);
+// The tick boxes, a little larger, for a pad's light.
+constexpr std::array<int, 4> kExpansionTick{ kHardcoreX - 4, kExpansionY - 4, kHardcoreW + 8, kHardcoreH + 8 };
+constexpr std::array<int, 4> kHardcoreTick{ kHardcoreX - 4, kHardcoreY - 4, kHardcoreW + 8, kHardcoreH + 8 };
 
 void handle_charcreate_click(CharCreateUI& create_ui,
                              const Scene& scene,

@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 """Check a classic item's set pick, FUN_005c2740 (with its tail LAB_005c276a), in stock game.exe 1.14d.
 
-Run: export D2_MPQ_DIR=/home/gui/Projects/d2decomped/dev/data
+Run: export D2_MPQ_DIR=/path/to/the/local/game/data
      .venv/bin/python set_pick_old.py [--mutation-check]
      .venv/bin/python set_pick_old.py inc --out ../../tests/set_pick_old_cases.inc
 

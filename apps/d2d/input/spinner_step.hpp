@@ -17,4 +17,9 @@ constexpr std::int64_t spinner_step(std::uint32_t held_ms, std::int64_t draws) {
     return 1;
 }
 
+// A pad's d-pad on the gold box: what its `repeat`th step adds while it's held (0 the press itself).
+constexpr std::int64_t pad_gold_step(int repeat) {
+    return repeat < 5 ? 1 : repeat < 12 ? 10 : repeat < 20 ? 100 : 1000;
+}
+
 }  // namespace d2d::client

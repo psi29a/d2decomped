@@ -9,6 +9,7 @@
 #include "ui.hpp"
 
 #include <algorithm>
+#include <array>
 #include <cstdint>
 #include <iterator>
 #include <string>
@@ -90,8 +91,11 @@ struct PartyPanel {
     }
     bool open = false;
     bool close_down = false;               // 0x7bf030
+    // Where a click does something, for the pad: left, top, width, height, and what it's called.
+    struct Spot { std::array<int, 4> box{}; std::string_view name; };
+    [[nodiscard]] static std::vector<Spot> spots(const std::vector<Row>& rows, const Own& own);
     Click input(const Mouse& mouse, const std::vector<Row>& rows, const Own& own);
-    void draw(std::vector<std::uint8_t>& framebuffer, const Scene& scene, const std::vector<Row>& rows, const Own& own, int mouse_x, int mouse_y) const;
+    void draw(const Canvas& framebuffer, const Scene& scene, const std::vector<Row>& rows, const Own& own, int mouse_x, int mouse_y) const;
 };
 
 // The Party roster's list (0x7bb5c0, from its head; party.md "The roster"): its records are its

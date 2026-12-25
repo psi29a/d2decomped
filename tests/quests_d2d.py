@@ -167,13 +167,15 @@ def find_npc(name):
 
 
 def cut_speech(name):
-    """Esc on the speech (not in its first 100 ms), then on the menu it leaves (FUN_004a1770)."""
+    """Esc on the speech (not in its first 100 ms), then on the menu it leaves (FUN_004a1770).
+    The World hears of it a tick later, and gives the talk's quest then."""
     time.sleep(0.15)
     cmd("key Escape")
     until(f"{name}'s talk closes", lambda: state()["speech"] == "0")
     if state()["menu"] != "0":
         cmd("key Escape")
         until(f"{name}'s menu closes", lambda: state()["menu"] == "0")
+    until(f"the World ends {name}'s talk", lambda: state()["talking"] == "-1")
 
 
 def approach(name, opens, what):

@@ -18,7 +18,7 @@
 #include <vector>
 
 namespace d2d::d2s { struct Item; }
-namespace d2d::client { struct Scene; }
+namespace d2d::client { class Canvas; struct Scene; }
 
 namespace d2d::client::use_item {
 
@@ -202,7 +202,7 @@ inline void cancel(Panel& panel, Outcome& out) {
 }
 
 // The panel (FUN_004c01e0), `held` the cursor item, drawn in the slot while placed (use_item.cpp).
-void draw(std::vector<std::uint8_t>& framebuffer, const Scene& scene, const Panel& panel, const d2d::d2s::Item* held,
+void draw(const Canvas& framebuffer, const Scene& scene, const Panel& panel, const d2d::d2s::Item* held,
           int mouse_x, int mouse_y, std::uint32_t now_ms);
 
 }  // namespace d2d::client::use_item

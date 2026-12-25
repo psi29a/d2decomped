@@ -19,6 +19,7 @@
 #include <cstddef>
 #include <string>
 #include <string_view>
+#include <utility>
 #include <vector>
 
 namespace d2d::client {
@@ -28,6 +29,36 @@ void set_icon(SDL_Window* window) {
     if (!icon) { d2d::log::warn("icon: {}", SDL_GetError()); return; }
     SDL_SetWindowIcon(window, icon);
     SDL_DestroySurface(icon);
+}
+
+void Window::close() {
+    if (cursor) SDL_DestroyCursor(std::exchange(cursor, nullptr));
+    if (texture) SDL_DestroyTexture(std::exchange(texture, nullptr));
+    if (renderer && !gpu) SDL_DestroyRenderer(renderer);
+    renderer = nullptr;
+    gpu.reset();
+    if (window) SDL_DestroyWindow(std::exchange(window, nullptr));
+}
+
+bool Window::make_texture() {
+    // VSync avoids tearing AND caps our frame rate at the monitor refresh, the primary yield
+    // mechanism. Failure is not fatal; pace_frame() delays anyway as a floor.
+    SDL_SetRenderVSync(renderer, vsync ? 1 : 0);
+    SDL_SetRenderLogicalPresentation(renderer, view_w, view_h, SDL_LOGICAL_PRESENTATION_LETTERBOX);
+    // RGBA32 is defined as ABGR8888 on LE / RGBA8888 on BE: memory order is always (r, g, b, a), matching our framebuffer.
+    texture = SDL_CreateTexture(renderer, SDL_PIXELFORMAT_RGBA32, SDL_TEXTUREACCESS_STREAMING, view_w, view_h);
+    if (!texture) { d2d::log::error("SDL_CreateTexture: {}", SDL_GetError()); return false; }
+    SDL_SetTextureScaleMode(texture, scale_mode);
+    return true;
+}
+
+bool Window::use_software() {
+    if (texture) SDL_DestroyTexture(std::exchange(texture, nullptr));
+    if (gpu) d2d::log::warn("renderer {}: given up, software paints from here on", renderer_name);
+    gpu.reset();
+    renderer = SDL_CreateRenderer(window, nullptr);
+    if (!renderer) { d2d::log::error("SDL_CreateRenderer: {}", SDL_GetError()); return false; }
+    return make_texture();
 }
 
 // A key for a menu's edit box, in its place among the letters. Ctrl or Cmd with A, C, V or X brings no letter.

@@ -10,9 +10,14 @@
 
 #include "palette.hpp"
 
+#include <picture.hpp>
+
 #include <array>
+#include <cstddef>
 #include <cstdint>
+#include <memory>
 #include <unordered_map>
+#include <vector>
 
 namespace d2d::palette {
 
@@ -30,6 +35,10 @@ public:
         colour.a = 0xFF;
         return colour;
     }
+    [[nodiscard]] const Pl2& tables() const noexcept { return *pl2_; }
+    [[nodiscard]] std::uint64_t number() const noexcept { return number_.number; }
+    // The palette its results are from.
+    [[nodiscard]] const Palette& palette() const noexcept { return base_; }
     // A frame has few colours, and a full-screen blend (the warp fade) asks for each many times.
     [[nodiscard]] std::uint8_t index_of(Rgba colour) {
         const std::uint32_t colour_key = key(colour);
@@ -41,6 +50,12 @@ public:
         return found->second;
     }
 
+    // One of its own for each of `count` threads: a lookup writes the cache, so two can't share one.
+    [[nodiscard]] const std::vector<std::unique_ptr<Blender>>& per_thread(std::size_t count) {
+        while (per_thread_.size() < count) per_thread_.push_back(std::make_unique<Blender>(*pl2_));
+        return per_thread_;
+    }
+
 private:
     static std::uint32_t key(Rgba colour) { return std::uint32_t(colour.r) << 16 | std::uint32_t(colour.g) << 8 | colour.b; }
     struct Recent { std::uint32_t key = 0xffffffffU; std::uint8_t index = 0; };   // no colour has that key
@@ -48,6 +63,8 @@ private:
     Palette base_;
     std::unordered_map<std::uint32_t, std::uint8_t> indices_;
     std::array<Recent, 4096> recent_{};
+    std::vector<std::unique_ptr<Blender>> per_thread_;
+    picture::Id number_;
 };
 
 // The blender in use (the act palette's), null for none.
@@ -56,9 +73,9 @@ inline Blender*& installed_blender() noexcept {
     return blender;
 }
 
-// `screen` under `sprite` in `mode`: through the installed tables, else in RGB.
-inline Rgba blend(Blend mode, Rgba screen, Rgba sprite) {
-    if (auto* blender = installed_blender()) return blender->mix(mode, screen, sprite);
+// `screen` under `sprite` in `mode`: through `blender`'s tables, in RGB for null.
+inline Rgba blend(Blender* blender, Blend mode, Rgba screen, Rgba sprite) {
+    if (blender) return blender->mix(mode, screen, sprite);
     switch (mode) {
         case Blend::kAlpha75: return alpha_blend(screen, sprite, kAlphaThreeQuarters);
         case Blend::kAlpha50: return alpha_blend(screen, sprite, kAlphaHalf);
@@ -69,5 +86,6 @@ inline Rgba blend(Blend mode, Rgba screen, Rgba sprite) {
     }
     return sprite;
 }
+inline Rgba blend(Blend mode, Rgba screen, Rgba sprite) { return blend(installed_blender(), mode, screen, sprite); }
 
 }  // namespace d2d::palette

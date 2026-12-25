@@ -2,6 +2,8 @@
 // Opt-in touch prototype: separate per-character destinations, shared skill
 // eligibility, targeting and gameplay commands. No platform code in the World.
 #include "panels/panels.hpp"
+#include "render/canvas.hpp"
+#include "render/draw_list.hpp"
 #include "screen.hpp"
 #include "session.hpp"
 
@@ -33,14 +35,27 @@
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
+#include <map>
 #include <optional>
 #include <span>
 #include <string>
 #include <string_view>
 #include <tuple>
+#include <utility>
 #include <vector>
 
 namespace d2d::client {
+
+namespace {
+
+// The touch controls' drawn art, by what it is, where, and in what colour: made once.
+enum class ArtKind { disc, inner_disc, ring, face, lit_face, dim_face, notice_face, glyph };   // the glyphs last: glyph + its Glyph
+using ArtKey = std::tuple<ArtKind, float, float, float, float, std::array<int, 3>, bool>;
+std::map<ArtKey, Stamp> kept_art;
+
+d2d::palette::Rgba rgba(const std::array<int, 3>& colour) { return { std::uint8_t(colour[0]), std::uint8_t(colour[1]), std::uint8_t(colour[2]), 0xFF }; }
+
+}  // namespace
 
 namespace {
 
@@ -78,50 +93,55 @@ std::string touch_interact_label(const ClientSession& town, const ClientSession:
  * Draw the optional touch controls, assignment destinations and aim/cancel feedback. Reuse the
  * skill preview and current item hints without committing gameplay actions.
  */
-void ClientSession::draw_touch(std::vector<std::uint8_t>& framebuffer) {
+void ClientSession::draw_touch(const Canvas& framebuffer) {
     if (!touch::touch_interface_visible(touch_enabled, last_device) || !scene || !have_world) return;
     touch::Layout chrome = touch::layout_boxes();
     const int screen_w = fb_width(framebuffer);
     const auto& font = scene->font_small;
     const auto& palette = scene->act_pal.entries().empty() ? scene->pal : scene->act_pal;
-    const auto darken = [&](int pixel_x, int pixel_y, std::uint8_t alpha) {
-        if (pixel_x < 0 || pixel_x >= screen_w || pixel_y < 0 || pixel_y >= ui_height()) return;
-        auto* pixel = &framebuffer[(std::size_t(pixel_y) * std::size_t(screen_w) + std::size_t(pixel_x)) * 4];
-        const float scale = 1.f - alpha / 255.f * .72f;
-        pixel[0] = std::uint8_t(pixel[0] * scale);
-        pixel[1] = std::uint8_t(pixel[1] * scale);
-        pixel[2] = std::uint8_t(pixel[2] * scale);
+    if (kept_art.size() > 256) kept_art.clear();             // the last frame's list is painted by now
+    const auto kept = [](ArtKind kind, touch::Box box, std::array<int, 3> colour, bool plus, auto draw) -> const Stamp& {
+        const ArtKey key{ kind, box.x, box.y, box.width, box.height, colour, plus };
+        if (const auto found = kept_art.find(key); found != kept_art.end()) return found->second;
+        Sketch sketch(int(std::floor(box.x)) - 2, int(std::floor(box.y)) - 2, int(std::ceil(box.width)) + 5, int(std::ceil(box.height)) + 5);
+        draw(sketch);
+        return kept_art.emplace(key, sketch.stamp()).first->second;
     };
+    const auto shade = [](int alpha) { return Share{ std::uint8_t(std::lround((1.f - float(alpha) / 255.f * .72f) * 250.f)), 0, 250 }; };
+    const auto round_box = [](float centre_x, float centre_y, float radius) { return touch::Box{ centre_x - radius, centre_y - radius, 2 * radius, 2 * radius }; };
     const auto halo = [&](float centre_x, float centre_y, float radius, std::uint8_t alpha = 16) {
-        for (int pixel_y = int(centre_y - radius); pixel_y <= int(centre_y + radius); ++pixel_y)
-            for (int pixel_x = int(centre_x - radius); pixel_x <= int(centre_x + radius); ++pixel_x) {
-                if (pixel_x < 0 || pixel_x >= screen_w || pixel_y < 0 || pixel_y >= ui_height()) continue;
-                if (std::hypot(float(pixel_x) - centre_x, float(pixel_y) - centre_y) > radius) continue;
-                darken(pixel_x, pixel_y, alpha);
-            }
+        const auto box = round_box(centre_x, centre_y, radius);
+        framebuffer.stamp(kept(ArtKind::disc, box, {}, false, [&](Sketch& sketch) {
+            for (int pixel_y = int(centre_y - radius); pixel_y <= int(centre_y + radius); ++pixel_y)
+                for (int pixel_x = int(centre_x - radius); pixel_x <= int(centre_x + radius); ++pixel_x)
+                    if (std::hypot(float(pixel_x) - centre_x, float(pixel_y) - centre_y) <= radius) sketch.dot(pixel_x, pixel_y, {});
+        }), shade(alpha));
+    };
+    const auto ring_art = [&](float centre_x, float centre_y, float radius, std::array<int, 3> colour) -> const Stamp& {
+        return kept(ArtKind::ring, round_box(centre_x, centre_y, radius), colour, false, [&](Sketch& sketch) {
+            for (int pixel_y = int(centre_y - radius - 1); pixel_y <= int(centre_y + radius + 1); ++pixel_y)
+                for (int pixel_x = int(centre_x - radius - 1); pixel_x <= int(centre_x + radius + 1); ++pixel_x)
+                    if (std::abs(std::hypot(float(pixel_x) - centre_x, float(pixel_y) - centre_y) - radius) < 1.5f) sketch.dot(pixel_x, pixel_y, rgba(colour));
+        });
     };
     const auto ring = [&](float centre_x, float centre_y, float radius, bool faint = false) {
-        for (int pixel_y = int(centre_y - radius - 1); pixel_y <= int(centre_y + radius + 1); ++pixel_y)
-            for (int pixel_x = int(centre_x - radius - 1); pixel_x <= int(centre_x + radius + 1); ++pixel_x)
-                if (pixel_x >= 0 && pixel_x < screen_w && pixel_y >= 0 && pixel_y < ui_height() &&
-                    std::abs(std::hypot(float(pixel_x) - centre_x, float(pixel_y) - centre_y) - radius) < 1.5f) {
-                    auto* pixel = &framebuffer[(std::size_t(pixel_y) * std::size_t(screen_w) + std::size_t(pixel_x)) * 4];
-                    pixel[0] = faint ? 120 : 199; pixel[1] = faint ? 108 : 179; pixel[2] = faint ? 72 : 119;
-                }
+        framebuffer.stamp(ring_art(centre_x, centre_y, radius, faint ? std::array{ 120, 108, 72 } : std::array{ 199, 179, 119 }));
+    };
+    const auto face_art = [&](const touch::Box& box, touch::ButtonState state) -> const Stamp& {
+        const auto kind = state == touch::ButtonState::Active ? ArtKind::lit_face : state == touch::ButtonState::Disabled ? ArtKind::dim_face : ArtKind::face;
+        return kept(kind, box, {}, false, [&](Sketch& sketch) { touch::draw_button_face(sketch, box.x, box.y, box.width, box.height, state); });
+    };
+    const auto press_art = [&](const touch::Box& box) {
+        framebuffer.stamp(kept(ArtKind::inner_disc, box, {}, false, [&](Sketch& sketch) { touch::mark_button_art(sketch, box.x, box.y, box.width, box.height); }),
+                          touch::button_art_share(touch::ButtonState::Pressed));
     };
     const auto button = [&](touch::Box box, const std::string& text, bool active = false, bool round = false, bool gold = false, bool label = true) {
         if (round) {
-            touch::draw_button_face(framebuffer, screen_w, ui_height(), box.x, box.y, box.width, box.height,
-                                    active ? touch::ButtonState::Active : touch::ButtonState::Normal);
+            framebuffer.stamp(face_art(box, active ? touch::ButtonState::Active : touch::ButtonState::Normal));
         } else {
-            for (int pixel_y = int(box.y); pixel_y < int(box.y + box.height); ++pixel_y)
-                for (int pixel_x = int(box.x); pixel_x < int(box.x + box.width); ++pixel_x) {
-                    if (pixel_x < 0 || pixel_x >= screen_w || pixel_y < 0 || pixel_y >= ui_height()) continue;
-                    auto* pixel = &framebuffer[(std::size_t(pixel_y) * std::size_t(screen_w) + std::size_t(pixel_x)) * 4];
-                    const bool edge = pixel_x == int(box.x) || pixel_y == int(box.y) || pixel_x == int(box.x + box.width) - 1 || pixel_y == int(box.y + box.height) - 1;
-                    if (edge) { pixel[0] = 146; pixel[1] = 113; pixel[2] = 68; }
-                    else { pixel[0] = std::uint8_t(pixel[0] * .5f); pixel[1] = std::uint8_t(pixel[1] * .5f); pixel[2] = std::uint8_t(pixel[2] * .5f); }
-                }
+            const int left = int(box.x), top = int(box.y), right = int(box.x + box.width), bottom = int(box.y + box.height);
+            framebuffer.darken(left + 1, top + 1, right - 1, bottom - 1, 1, 2);
+            framebuffer.outline(left, top, right, bottom, { 146, 113, 68, 0xFF });
         }
         if (!label || text.empty()) return;
         std::string clipped = text;
@@ -138,8 +158,11 @@ void ClientSession::draw_touch(std::vector<std::uint8_t>& framebuffer) {
         if (available && scene->level_button.frames_per_direction() > 0) {
             const auto& frame = scene->level_button.frame(0, 0);
             notice_colour = touch::notification_colour(std::span<const std::uint8_t>(frame.pixels), palette.entries());
-            touch::tint_notification_face(framebuffer, screen_w, ui_height(), box.x, box.y,
-                                          box.width, box.height, notice_colour);
+            if (notice_colour != std::array<int, 3>{})
+                framebuffer.stamp(kept(ArtKind::notice_face, box, notice_colour, false, [&](Sketch& sketch) {
+                    touch::draw_button_face(sketch, box.x, box.y, box.width, box.height, touch::ButtonState::Active);
+                    touch::tint_notification_face(sketch, box.x, box.y, box.width, box.height, notice_colour);
+                }));
         }
         const bool notice = available && notice_colour != std::array<int, 3>{};
         static const std::array glyphs{
@@ -150,46 +173,44 @@ void ClientSession::draw_touch(std::vector<std::uint8_t>& framebuffer) {
             touch::glyph_shape(touch::Glyph::Back), touch::glyph_shape(touch::Glyph::Character),
             touch::glyph_shape(touch::Glyph::Belt)
         };
-        const auto& shape = glyphs[std::size_t(glyph)];
-        // Icon and caption both inside the ring: the caption sits where the
-        // circle is wide, just below its middle, the icon at its earlier size above it.
-        const float icon_size = std::min(box.width, box.height) * .52f;
-        const float icon_x = box.x + (box.width - icon_size) * .5f;
-        const float icon_y = box.y + box.height * .08f;
-        const auto pixel = [&](int x, int y) {
-            if (x < 0 || x >= screen_w || y < 0 || y >= ui_height() ||
-                !touch::inside_icon_circle(x, y, box.x, box.y, box.width, box.height)) return;
-            auto* rgba = &framebuffer[(std::size_t(y) * std::size_t(screen_w) + std::size_t(x)) * 4];
-            rgba[0] = std::uint8_t(notice ? notice_colour[0] : active ? 220 : 199);
-            rgba[1] = std::uint8_t(notice ? notice_colour[1] : active ? 185 : 179);
-            rgba[2] = std::uint8_t(notice ? notice_colour[2] : active ? 72 : 119);
-        };
-        for (const auto& stroke : shape.strokes) {
-            const float from_x = icon_x + stroke.from.x * icon_size;
-            const float from_y = icon_y + stroke.from.y * icon_size;
-            const float to_x = icon_x + stroke.to.x * icon_size;
-            const float to_y = icon_y + stroke.to.y * icon_size;
-            const int steps = std::max(1, int(std::ceil(std::hypot(to_x - from_x, to_y - from_y) * 1.5f)));
-            for (int step = 0; step <= steps; ++step) {
-                const float fraction = float(step) / float(steps);
-                pixel(int(std::lround(from_x + (to_x - from_x) * fraction)),
-                      int(std::lround(from_y + (to_y - from_y) * fraction)));
+        const auto colour = notice ? notice_colour : active ? std::array{ 220, 185, 72 } : std::array{ 199, 179, 119 };
+        framebuffer.stamp(kept(ArtKind(int(ArtKind::glyph) + int(glyph)), box, colour, available && plus, [&](Sketch& sketch) {
+            const auto& shape = glyphs[std::size_t(glyph)];
+            // Icon and caption both inside the ring: the caption sits where the
+            // circle is wide, just below its middle, the icon at its earlier size above it.
+            const float icon_size = std::min(box.width, box.height) * .52f;
+            const float icon_x = box.x + (box.width - icon_size) * .5f;
+            const float icon_y = box.y + box.height * .08f;
+            const auto pixel = [&](int x, int y) {
+                if (touch::inside_icon_circle(x, y, box.x, box.y, box.width, box.height)) sketch.dot(x, y, rgba(colour));
+            };
+            for (const auto& stroke : shape.strokes) {
+                const float from_x = icon_x + stroke.from.x * icon_size;
+                const float from_y = icon_y + stroke.from.y * icon_size;
+                const float to_x = icon_x + stroke.to.x * icon_size;
+                const float to_y = icon_y + stroke.to.y * icon_size;
+                const int steps = std::max(1, int(std::ceil(std::hypot(to_x - from_x, to_y - from_y) * 1.5f)));
+                for (int step = 0; step <= steps; ++step) {
+                    const float fraction = float(step) / float(steps);
+                    pixel(int(std::lround(from_x + (to_x - from_x) * fraction)),
+                          int(std::lround(from_y + (to_y - from_y) * fraction)));
+                }
             }
-        }
-        for (const auto dot : shape.dots) {
-            const float centre_x = icon_x + dot.x * icon_size;
-            const float centre_y = icon_y + dot.y * icon_size;
-            for (int y = int(centre_y) - 1; y <= int(centre_y) + 1; ++y)
-                for (int x = int(centre_x) - 1; x <= int(centre_x) + 1; ++x)
-                    if (std::hypot(float(x) - centre_x, float(y) - centre_y) <= 1.f) pixel(x, y);
-        }
-        if (available && plus) {
-            // Keep the points plus inside the rim.
-            const int plus_x = int(box.x + box.width * .75f), plus_y = int(box.y + box.height * .27f);
-            for (int offset = -3; offset <= 3; ++offset) {
-                pixel(plus_x + offset, plus_y); pixel(plus_x, plus_y + offset);
+            for (const auto dot : shape.dots) {
+                const float centre_x = icon_x + dot.x * icon_size;
+                const float centre_y = icon_y + dot.y * icon_size;
+                for (int y = int(centre_y) - 1; y <= int(centre_y) + 1; ++y)
+                    for (int x = int(centre_x) - 1; x <= int(centre_x) + 1; ++x)
+                        if (std::hypot(float(x) - centre_x, float(y) - centre_y) <= 1.f) pixel(x, y);
             }
-        }
+            if (available && plus) {
+                // Keep the points plus inside the rim.
+                const int plus_x = int(box.x + box.width * .75f), plus_y = int(box.y + box.height * .27f);
+                for (int offset = -3; offset <= 3; ++offset) {
+                    pixel(plus_x + offset, plus_y); pixel(plus_x, plus_y + offset);
+                }
+            }
+        }));
         if (!caption.empty()) {
             const int caption_width = font.measure(caption);
             font.draw_tinted(framebuffer, screen_w, std::uint32_t(ui_height()), palette,
@@ -215,21 +236,15 @@ void ClientSession::draw_touch(std::vector<std::uint8_t>& framebuffer) {
         const int dest_h = std::max(1, int(std::lround(float(frame.height) * scale)));
         const int dst_x = int(box.x + (box.width - float(dest_w)) * .5f);
         const int dst_y = int(box.y + (box.height - float(dest_h)) * .5f);
+        std::vector<std::uint8_t> pixels(std::size_t(dest_w) * std::size_t(dest_h));
         for (int pixel_y = 0; pixel_y < dest_h; ++pixel_y) {
-            const int dy = dst_y + pixel_y;
-            if (dy < 0 || dy >= ui_height()) continue;
             const int src_y = std::min(int(frame.height) - 1, int(float(pixel_y) / scale));
             for (int pixel_x = 0; pixel_x < dest_w; ++pixel_x) {
-                const int dx = dst_x + pixel_x;
-                if (dx < 0 || dx >= screen_w) continue;
                 const int src_x = std::min(int(frame.width) - 1, int(float(pixel_x) / scale));
-                const auto idx = frame.pixels[std::size_t(src_y) * frame.width + std::size_t(src_x)];
-                if (idx == 0) continue;
-                const auto colour = pal[idx];
-                auto* pixel = &framebuffer[(std::size_t(dy) * std::size_t(screen_w) + std::size_t(dx)) * 4];
-                pixel[0] = colour.r; pixel[1] = colour.g; pixel[2] = colour.b; pixel[3] = colour.a;
+                pixels[std::size_t(pixel_y) * std::size_t(dest_w) + std::size_t(pixel_x)] = frame.pixels[std::size_t(src_y) * frame.width + std::size_t(src_x)];
             }
         }
+        framebuffer.loose(std::move(pixels), pal, dest_w, dst_x, dst_y);
     };
     const auto blit_skill_icon_centered = [&](const touch::Box& box, int skill_id, float rim = 3.f) {
         const auto* info = scene->skills.get(skill_id);
@@ -240,25 +255,8 @@ void ClientSession::draw_touch(std::vector<std::uint8_t>& framebuffer) {
         const auto& art = icon_class >= 0 ? scene->skill_icons[std::size_t(icon_class)] : scene->generic_skill_icons;
         if (std::uint32_t(info->icon) >= art.frames_per_direction()) return;
         const auto& frame = art.frame(0, std::uint32_t(info->icon));
-        const auto destination = touch::circular_icon_rect(box.x, box.y, box.width, box.height,
-                                                           float(frame.width), float(frame.height), rim);
-        if (destination.scale <= 0.f) return;
-        for (int pixel_y = 0; pixel_y < destination.height; ++pixel_y) {
-            const int dy = destination.y + pixel_y;
-            if (dy < 0 || dy >= ui_height()) continue;
-            const int src_y = std::min(int(frame.height) - 1, int(float(pixel_y) / destination.scale));
-            for (int pixel_x = 0; pixel_x < destination.width; ++pixel_x) {
-                const int dx = destination.x + pixel_x;
-                if (dx < 0 || dx >= screen_w ||
-                    !touch::inside_icon_circle(dx, dy, box.x, box.y, box.width, box.height, rim)) continue;
-                const int src_x = std::min(int(frame.width) - 1, int(float(pixel_x) / destination.scale));
-                const auto index = frame.pixels[std::size_t(src_y) * frame.width + std::size_t(src_x)];
-                if (index == 0) continue;
-                const auto colour = palette[index];
-                auto* pixel = &framebuffer[(std::size_t(dy) * std::size_t(screen_w) + std::size_t(dx)) * 4];
-                pixel[0] = colour.r; pixel[1] = colour.g; pixel[2] = colour.b; pixel[3] = colour.a;
-            }
-        }
+        auto icon = touch::circular_icon(box.x, box.y, box.width, box.height, frame.pixels, int(frame.width), int(frame.height), rim);
+        framebuffer.loose(std::move(icon.pixels), palette, icon.width, icon.left, icon.top);
     };
     const auto draw_feedback = [&] {
         const std::array<touch::Box, 17> boxes{ chrome.skills[0], chrome.skills[1], chrome.skills[2], chrome.skills[3],
@@ -275,21 +273,10 @@ void ClientSession::draw_touch(std::vector<std::uint8_t>& framebuffer) {
             const auto box = boxes[index];
             const float centre_x = box.x + box.width / 2, centre_y = box.y + box.height / 2;
             const float radius = box.width / 2 + 2.f + (sample.kind == touch::FeedbackKind::Pressed ? 0.f : sample.phase * 5.f);
-            const float strength = sample.strength;
-            for (int pixel_y = int(centre_y - radius - 1); pixel_y <= int(centre_y + radius + 1); ++pixel_y)
-                for (int pixel_x = int(centre_x - radius - 1); pixel_x <= int(centre_x + radius + 1); ++pixel_x) {
-                    if (pixel_x < 0 || pixel_x >= screen_w || pixel_y < 0 || pixel_y >= ui_height()
-                        || std::abs(std::hypot(float(pixel_x) - centre_x, float(pixel_y) - centre_y) - radius) > 1.5f) continue;
-                    auto* pixel = &framebuffer[(std::size_t(pixel_y) * std::size_t(screen_w) + std::size_t(pixel_x)) * 4];
-                    const bool rejected = sample.kind == touch::FeedbackKind::Rejected;
-                    const bool cancelled = sample.kind == touch::FeedbackKind::Cancelled;
-                    const float red = cancelled ? 135.f : rejected ? 155.f : 215.f;
-                    const float green = cancelled ? 135.f : rejected ? 100.f : 185.f;
-                    const float blue = cancelled ? 135.f : rejected ? 85.f : 115.f;
-                    pixel[0] = std::uint8_t(pixel[0] * (1.f - strength) + red * strength);
-                    pixel[1] = std::uint8_t(pixel[1] * (1.f - strength) + green * strength);
-                    pixel[2] = std::uint8_t(pixel[2] * (1.f - strength) + blue * strength);
-                }
+            const std::array<int, 3> colour = sample.kind == touch::FeedbackKind::Cancelled ? std::array{ 135, 135, 135 }
+                                            : sample.kind == touch::FeedbackKind::Rejected ? std::array{ 155, 100, 85 } : std::array{ 215, 185, 115 };
+            const auto seen = std::uint8_t(std::lround(std::clamp(sample.strength, 0.f, 1.f) * 250.f));
+            framebuffer.stamp(ring_art(centre_x, centre_y, radius, colour), Share{ std::uint8_t(250 - seen), seen, 250 });
         }
     };
     const auto draw_left_chips = [&] {
@@ -436,14 +423,7 @@ void ClientSession::draw_touch(std::vector<std::uint8_t>& framebuffer) {
             const int left = int(screen_drop.x), right = left + int(screen_drop.width);
             const int top = int(screen_drop.y), bottom = top + int(screen_drop.height);
             const int stroke = inside ? 4 : 2;
-            for (int yy = std::max(top, 0); yy < std::min(bottom, ui_height()); ++yy)
-                for (int xx = std::max(left, 0); xx < std::min(right, screen_w); ++xx) {
-                    if (xx >= left + stroke && xx < right - stroke && yy >= top + stroke && yy < bottom - stroke) continue;
-                    auto* pixel = &framebuffer[(std::size_t(yy) * std::size_t(screen_w) + std::size_t(xx)) * 4];
-                    pixel[0] = inside ? 110 : 145;
-                    pixel[1] = inside ? 242 : 137;
-                    pixel[2] = inside ? 151 : 116;
-                }
+            framebuffer.outline(left, top, right, bottom, inside ? d2d::palette::Rgba{ 110, 242, 151, 0xFF } : d2d::palette::Rgba{ 145, 137, 116, 0xFF }, stroke);
         }
         font.draw(framebuffer, screen_w, std::uint32_t(ui_height()), palette, screen_w / 2 - font.measure(hint) / 2, panel_at_y(440), hint);
         if (touch_hides_classic_hud()) {
@@ -490,28 +470,18 @@ void ClientSession::draw_touch(std::vector<std::uint8_t>& framebuffer) {
             const auto& fill = scene->globes.frame(0, std::uint32_t(fill_frame));
             const auto& preview = scene->globes.frame(0, mana ? 1u : 0u);
             const auto& glass = scene->globe_glass.frame(0, std::uint32_t(glass_frame));
-            touch::draw_indexed_orb(framebuffer, screen_w, ui_height(), screen_w * 4, int(box.x + (box.width - kOrbSize) * .5f), int(box.y + box.height - kOrbSize - 4.f), kOrbSize,
-                frame(fill), rows, frame(preview), d2d::rules::globe_preview_rows(mana ? view.mana_preview : view.life_preview), frame(glass),
-                [&](std::uint8_t index) { const auto colour = palette[index]; return touch::OrbColour{ colour.r, colour.g, colour.b, colour.a }; });
+            auto layers = touch::indexed_orb(kOrbSize, frame(fill), rows, frame(preview), d2d::rules::globe_preview_rows(mana ? view.mana_preview : view.life_preview), frame(glass));
+            const int left = int(box.x + (box.width - kOrbSize) * .5f), top = int(box.y + box.height - kOrbSize - 4.f);
+            framebuffer.loose(std::move(layers.preview), palette, kOrbSize, left, top, kQuarter);
+            framebuffer.loose(std::move(layers.whole), palette, kOrbSize, left, top);
         };
         orb(chrome.life_orb, false);
         orb(chrome.mana_orb, true);
         const auto bar = [&](int x, int y, int width, int fill, std::string_view label, std::uint8_t red, std::uint8_t green, std::uint8_t blue) {
             const int used = std::clamp(fill, 0, width);
-            for (int pixel_y = y; pixel_y < y + bar_h; ++pixel_y)
-                for (int pixel_x = x; pixel_x < x + width; ++pixel_x) {
-                    if (pixel_x < 0 || pixel_y < 0 || pixel_x >= screen_w || pixel_y >= ui_height()) continue;
-                    auto* pixel = &framebuffer[(std::size_t(pixel_y) * std::size_t(screen_w) + std::size_t(pixel_x)) * 4];
-                    const bool edge = pixel_x == x || pixel_y == y || pixel_x == x + width - 1 || pixel_y == y + bar_h - 1;
-                    const bool full = pixel_x < x + used;
-                    if (edge) {
-                        pixel[0] = 199; pixel[1] = 179; pixel[2] = 119;
-                    } else if (full) {
-                        pixel[0] = red; pixel[1] = green; pixel[2] = blue;
-                    } else {
-                        pixel[0] = std::uint8_t(pixel[0] * .25f); pixel[1] = std::uint8_t(pixel[1] * .25f); pixel[2] = std::uint8_t(pixel[2] * .25f);
-                    }
-                }
+            framebuffer.box(x + 1, y + 1, std::min(x + used, x + width - 1), y + bar_h - 1, { red, green, blue, 0xFF });
+            framebuffer.darken(std::max(x + used, x + 1), y + 1, x + width - 1, y + bar_h - 1, 1, 4);
+            framebuffer.outline(x, y, x + width, y + bar_h, { 199, 179, 119, 0xFF });
             if (!label.empty()) font.draw(framebuffer, screen_w, std::uint32_t(ui_height()), palette, x, y - 12, std::string(label));
         };
         const int row_y = bar_y;
@@ -559,9 +529,8 @@ void ClientSession::draw_touch(std::vector<std::uint8_t>& framebuffer) {
                 }
             }
             if (count > 0) {
-                for (int pixel_y = int(chrome.quest_track.y); pixel_y < int(chrome.quest_track.y + chrome.quest_track.height); ++pixel_y)
-                    for (int pixel_x = int(chrome.quest_track.x); pixel_x < int(chrome.quest_track.x + chrome.quest_track.width); ++pixel_x)
-                        if (pixel_x >= 0 && pixel_y >= 0 && pixel_x < screen_w && pixel_y < ui_height()) darken(pixel_x, pixel_y, 120);
+                const auto& track = chrome.quest_track;
+                framebuffer.box(int(track.x), int(track.y), int(track.x + track.width), int(track.y + track.height), {}, shade(120));
                 float card_y = chrome.quest_track.y + 6.f;
                 for (int index = 0; index < count; ++index) {
                     font.draw(framebuffer, screen_w, std::uint32_t(ui_height()), palette, int(chrome.quest_track.x) + 6, int(card_y), cards[std::size_t(index)].title);
@@ -591,8 +560,7 @@ void ClientSession::draw_touch(std::vector<std::uint8_t>& framebuffer) {
     }
     const auto potions = potion_summary(character.items);
     const auto potion_button = [&](touch::Box box, std::optional<int> slot, int count) {
-        touch::draw_button_face(framebuffer, screen_w, ui_height(), box.x, box.y, box.width, box.height,
-                                slot ? touch::ButtonState::Normal : touch::ButtonState::Disabled);
+        framebuffer.stamp(face_art(box, slot ? touch::ButtonState::Normal : touch::ButtonState::Disabled));
         if (slot) for (const auto& item : character.items) {
             if (item.location != d2d::d2s::item_location::kBelt || item.column != *slot) continue;
             if (const auto* sprite = scene->item_sprite(item); sprite && sprite->frames_per_direction() > 0) {
@@ -637,7 +605,7 @@ void ClientSession::draw_touch(std::vector<std::uint8_t>& framebuffer) {
         : attack_skill == skillpad::kEmpty ? "-" : "";
     button(attack_box, std::string(attack_label), touch_input.attack_down, true);
     blit_skill_icon_centered(attack_box, attack_skill, 4.f);
-    if (touch_input.attack_down) touch::shade_button_art(framebuffer, screen_w, ui_height(), attack_box.x, attack_box.y, attack_box.width, attack_box.height, touch::ButtonState::Pressed);
+    if (touch_input.attack_down) press_art(attack_box);
     button(chrome.page, touch_input.alternate ? "II" : "I", false, true);
     if (touch_interact_visible(touch_interact_pick)) {
         const touch::Box& interact = chrome.interact;
@@ -664,7 +632,7 @@ void ClientSession::draw_touch(std::vector<std::uint8_t>& framebuffer) {
         if (has_icon) {
             blit_skill_icon_centered(skill_box, target.skill, 4.f);
             if (touch_input.aiming && touch_input.preview.skill == target.skill)
-                touch::shade_button_art(framebuffer, screen_w, ui_height(), skill_box.x, skill_box.y, skill_box.width, skill_box.height, touch::ButtonState::Pressed);
+                press_art(skill_box);
         }
     }
     if (view.aura > 0) {

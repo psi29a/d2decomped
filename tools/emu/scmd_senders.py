@@ -19,11 +19,16 @@ Covers: FUN_0053b280 queue, 0053b320, 0053b340, 0053b390, 0053b430, 0053b4b0,
 0053bdd0, 0053be40, 0053bee0, 0053bfd0, 0053c0e0, 0053c150, 0053c190, 0053c320,
 0053c3f0, 0053c590, 0053c900, 0053cb30, 0053cb80, 0053d2e0, 0053d4d0, 0053d710,
 0053d780, 0053d7e0, 0053d8d0, 0053d960, 0053e020, 0053e060, 0053e1a0, 0053e9b0.
+Then (their cases follow the others in the fixture): 0053b3d0, 0053bc50,
+0053c8d0, 0053ca90, 0053cab0, 0053cbe0, 0053d700, 0053db70 (its four unwritten
+bytes are the stack's: filled with 0xaa first), 0053dfb0, 0053dfe0 and the
+packet of 0053e8f0 (0x59, names of 0..19 bytes; the calls after its queue,
+0x53_7860 / 0x53_87C0 / 0x55_2F60, are hooked to 0, so 0x53_DA90 isn't reached).
 
 Hooked (their work is not claimed): 0x53_FD40 (game difficulty seed, returns a
 dword), 0x40_B430 / 0x40_B480 (pool, logged), 0x40_8A60 (fatal report, logged),
 0x68_1E09 (exit(-1), stops the run). The bit writers 0x41_0E40 / 0x41_0EB0 /
-0x41_0E90 and the CRT memset / memcpy run as stock.
+0x41_0E90, the name copy 0x41_35D0 and the CRT memset / memcpy run as stock.
 
 Usage: D2_MPQ_DIR=<MPQ folder> uv run python scmd_senders.py [--mutation-check]
 """
@@ -50,7 +55,7 @@ MUTATIONS = (
     "delta2-first-range-includes-zero", "delta2-bound-0xfe", "delta2-wide-uses-delta",
     "ushort-bound-0x100", "stat-bound-32-bit", "ushort-tier-0x100", "ushort-tier-0xfffe", "d2e0-null-byte-zero", "d2e0-null-id-zero",
     "d4d0-flag-id", "copy-one-short", "copy-d7e0-skips-tail", "bits-msb-first", "bits-width-14", "bits-size-no-round",
-    "zero-packet-wrong-size", "null-edi-still-copies",
+    "zero-packet-wrong-size", "null-edi-still-copies", "assign-name-15", "7e-tail-zero",
 )
 mutation = None
 
@@ -106,6 +111,19 @@ FATAL6 = {
 }
 # Whole-struct copies: address -> bytes copied from the structure EDX points at.
 COPIES = {0x53_C900: 10, 0x53_D710: 6, 0x53_D780: 8, 0x53_D7E0: 15, 0x53_D8D0: 7, 0x53_D960: 0x15, 0x53_E060: 0x1A}
+# The later batch, kept apart so the cases before them in the fixture stay as they were.
+FIXED_LATER = {
+    0x53_B3D0: (2, 6, [(0, 1, "dl"), (1, 1, "a0"), (2, 4, "a1")]),
+    0x53_BC50: (2, 6, [(0, 1, 0x07), (1, 2, "a0"), (3, 2, "a1"), (5, 1, "dl")]),
+    0x53_CA90: (0, 5, [(0, 1, 0x5C), (1, 4, "edx")]),
+    0x53_CAB0: (0, 2, [(0, 1, 0x77), (1, 1, "dl")]),
+    0x53_CBE0: (1, 6, [(0, 1, 0x79), (1, 1, "a0"), (2, 4, "edx")]),
+    0x53_DFB0: (2, 10, [(0, 1, 0x8E), (1, 1, "a1"), (2, 4, "edx"), (6, 4, "a0")]),
+}
+COPIES_LATER = {0x53_C8D0: 0x28, 0x53_D700: 0x61, 0x53_DFE0: 2}
+ASSIGN_PLAYER = 0x53_E8F0
+ASSIGN_AFTER = {0x53_7860: 2, 0x53_87C0: 0, 0x55_2F60: 1, 0x53_DA90: 0}   # the calls after 0x59's queue: their pops
+STACK_FILL = 0xAA
 # Bit-packed packets: address -> (stack words, id, [(source, bits)]); EDX and stack words are 16-bit or 8-bit fields.
 BITPACKED = {
     0x53_C320: (6, 0x95, [("dx", 15), ("a0", 15), ("a1", 15), ("a2", 16), ("a3", 16), ("a4", 8), ("a5", 8)]),
@@ -318,6 +336,76 @@ def run_zero_packet(rig, rng):
     zeros = 0x1F if mut("zero-packet-wrong-size") else 0x20
     check((queued, fatals), ([(rig.client, b"\x8f" + bytes(zeros), zeros + 1)], []), "0x8f zero packet")
     return 1
+
+
+def assign_model(edx, stack, name):
+    """FUN_0053e8f0's 26 bytes: 0x59, u32 EDX, u8 a0, the name's first 16 bytes, u16 a2, u16 a3."""
+    out = bytearray(0x1A)
+    out[0] = 0x59
+    out[1:5] = u(edx, 4)
+    out[5] = stack[0] & 0xFF
+    field = name[:15] if mut("assign-name-15") else name[:16]
+    out[6:6 + len(field)] = field
+    out[0x16:0x18] = u(stack[2], 2)
+    out[0x18:0x1A] = u(stack[3], 2)
+    return bytes(out)
+
+
+def later_rig(rig):
+    """The hooks the later batch needs: FUN_0053e8f0's calls after its queue answer 0."""
+    if not getattr(rig, "later", False):
+        for address, nstack in ASSIGN_AFTER.items():
+            rig.m.hook(address, lambda _current: 0, nstack)
+        rig.later = True
+
+
+def call_filled(rig, address, stack, edx):
+    """A builder run with the stack below it filled with STACK_FILL (FUN_0053db70's unwritten bytes)."""
+    top = mw.emu.STACK + mw.emu.STACK_SIZE - 0x1000
+    rig.m.mu.mem_write(top - 0x200, bytes([STACK_FILL]) * 0x200)
+    return rig.call(address, stack, edx)
+
+
+def call_assign(rig, rng):
+    """FUN_0053e8f0 on a random name of 0..19 bytes; returns (args, name, queued, fatals)."""
+    edx = rand_word(rng)
+    stack = [rand_word(rng), 0, rand_word(rng), rand_word(rng)]
+    name = bytes(rng.randrange(1, 256) for _ in range(rng.choice((0, 1, 15, 16, 17, 19, rng.randrange(20)))))
+    stack[1] = rig.m.put(name + b"\0")
+    queued, fatals, _ = rig.call(ASSIGN_PLAYER, stack, edx)
+    return [edx, stack[0], stack[2], stack[3]], name, queued, fatals
+
+
+def run_later(rig, rng, count):
+    """The later batch: fixed layouts, copies, FUN_0053db70's stack bytes and FUN_0053e8f0's packet."""
+    later_rig(rig)
+    cases = 0
+    for address, (nstack, size, fields) in FIXED_LATER.items():
+        for _ in range(count):
+            edx = rand_word(rng)
+            stack = [rand_word(rng) for _ in range(nstack)]
+            queued, fatals, _ = rig.call(address, stack, edx)
+            check((queued, fatals), ([(rig.client, fixed_model((size, fields), edx, stack), size)], []), f"{address:#x}")
+            cases += 1
+    for address, length in COPIES_LATER.items():
+        for _ in range(count):
+            data = bytes(rng.getrandbits(8) for _ in range(0x70))
+            pointer = rig.m.alloc(0x70)
+            rig.m.mu.mem_write(pointer, data)
+            queued, fatals, _ = rig.call(address, [], pointer)
+            n = length - 1 if mut("copy-one-short") else length
+            check((queued, fatals), ([(rig.client, data[:n], length)], []), f"{address:#x} copy {length}")
+            cases += 1
+    queued, fatals, _ = call_filled(rig, 0x53_DB70, [], rand_word(rng))
+    tail = bytes(4) if mut("7e-tail-zero") else bytes([STACK_FILL]) * 4
+    check((queued, fatals), ([(rig.client, b"\x7e" + tail, 5)], []), "0x53db70 stack bytes")
+    cases += 1
+    for _ in range(count * 2):
+        args, name, queued, fatals = call_assign(rig, rng)
+        want = assign_model(args[0], [args[1], 0, args[2], args[3]], name)
+        check((queued, fatals), ([(rig.client, want, 0x1A)], []), f"0x53e8f0 name {len(name)}")
+        cases += 1
+    return cases
 
 
 def run_difficulty(rig, rng, count):
@@ -677,6 +765,25 @@ def fixture_lines(rng, count):
         where = "append" if tail == old and old else "new"
         before = "-1" if tail_len is None else f"{tail_len:x}"
         lines.append(f"{QUEUE:x} {before} {size:x} | {where} {machine.r32(tail):x}")
+    later_rig(rig)
+    for address, (nstack, _, _) in FIXED_LATER.items():
+        for _ in range(count):
+            edx = rand_word(rng)
+            stack = [rand_word(rng) for _ in range(nstack)]
+            queued, fatals, _ = rig.call(address, stack, edx)
+            emit(address, [edx] + stack, queued, fatals)
+    for address in COPIES_LATER:
+        for _ in range(count // 4):
+            data = bytes(rng.getrandbits(8) for _ in range(0x70))
+            pointer = rig.m.alloc(0x70)
+            rig.m.mu.mem_write(pointer, data)
+            queued, fatals, _ = rig.call(address, [], pointer)
+            lines.append(f"{address:x} {data.hex()} | {answer(queued, fatals)}")
+    queued, fatals, _ = call_filled(rig, 0x53_DB70, [], rand_word(rng))
+    emit(0x53_DB70, [], queued, fatals)
+    for _ in range(count):
+        args, name, queued, fatals = call_assign(rig, rng)
+        lines.append(f"{ASSIGN_PLAYER:x} {' '.join(f'{a:x}' for a in args)} {name.hex() or '-'} | {answer(queued, fatals)}")
     return lines
 
 
@@ -690,7 +797,8 @@ def inc(count):
     print("// stack words; 53d2e0: 1 with a record (else 0), its byte +0 and dword +0xc; 53e020: none. A record copy")
     print("// (53c900, 53d710, 53d780, 53d7e0, 53d8d0, 53d960, 53e060): the record's bytes. The queue (53b280): the")
     print("// tail block's length before (-1: no block) and the packet's size, answered `append` or `new` and the")
-    print("// length after.")
+    print("// length after. Then the later batch: its fixed layouts and copies (53c8d0, 53d700, 53dfe0) as above;")
+    print("// 53db70 with the stack filled with 0xaa; 53e8f0: EDX, stack words 0, 2, 3, then the name's bytes (- none).")
     for line in lines:
         print(f'    "{line}",')
 
@@ -708,6 +816,7 @@ def run_all():
     cases += run_misc(rig, rng, 60)
     cases += run_bits(rig, rng, 80)
     cases += run_queue(rng, 150)
+    cases += run_later(rig, rng, 60)
     return cases
 
 

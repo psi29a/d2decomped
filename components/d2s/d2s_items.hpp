@@ -439,18 +439,19 @@ inline Item item(Bits& bits, const ItemTables& item_tables, NetPlace* net = null
         parsed.ilvl = int(bits.read(7)); parsed.quality = int(bits.read(4));
         if (bits.read(1)) parsed.picture = int(bits.read(3));
         if (bits.read(1)) parsed.class_affix = int(bits.read(11));   // class-specific auto affix
+        const bool named = !net || parsed.identified;                 // else the host leaves the names out (FUN_0062cbe0 cases 4..9)
         switch (parsed.quality >= 1 && parsed.quality <= 9 ? parsed.quality : 2) {
             case 1: case 3: parsed.qsub = int(bits.read(3)); break;
-            case 4: parsed.prefix = int(bits.read(11)); parsed.suffix = int(bits.read(11)); break;
-            case 5: parsed.set_id = int(bits.read(12)); break;
-            case 7: parsed.unique_id = int(bits.read(12)); break;
+            case 4: if (named) { parsed.prefix = int(bits.read(11)); parsed.suffix = int(bits.read(11)); } break;
+            case 5: if (named) parsed.set_id = int(bits.read(12)); break;
+            case 7: if (named) parsed.unique_id = int(bits.read(12)); break;
             case 6: case 8:
-                parsed.rare1 = int(bits.read(8)); parsed.rare2 = int(bits.read(8));
+                if (named) { parsed.rare1 = int(bits.read(8)); parsed.rare2 = int(bits.read(8)); }
                 for (auto& affix : parsed.affixes) affix = bits.read(1) ? int(bits.read(11)) : 0;
                 break;
-            case 9: parsed.rare1 = int(bits.read(8)); parsed.rare2 = int(bits.read(8)); break;
+            case 9: if (named) { parsed.rare1 = int(bits.read(8)); parsed.rare2 = int(bits.read(8)); } break;
             case 2:   // a charm (identified, or a save's): 1 bit, then 11; a body part not a player's: 10; a book or scroll: 5
-                if (item_tables.charms.contains(parsed.code) && (!net || parsed.identified)) {
+                if (item_tables.charms.contains(parsed.code) && named) {
                     parsed.charm_prefix = bits.read(1) != 0;
                     (parsed.charm_prefix ? parsed.prefix : parsed.suffix) = int(bits.read(11));
                     }

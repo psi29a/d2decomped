@@ -27,7 +27,7 @@ struct ScrollPanel {
     // on the left half, above the control panel).
     bool input(const Mouse& mouse);
     // True when a symbol came this draw (its sound, Sounds.txt 0xa6f).
-    bool draw(std::vector<std::uint8_t>& framebuffer, const Scene& scene, std::uint32_t now_ms);
+    bool draw(const Canvas& framebuffer, const Scene& scene, std::uint32_t now_ms);
 };
 
 }  // namespace d2d::client
