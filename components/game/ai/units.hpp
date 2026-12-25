@@ -531,6 +531,7 @@ struct Monster {
     // stands for revive / corpseexp / redeemed), not shattered (state 107).
     [[nodiscard]] bool usable_corpse() const { return !gone && mode == "DD" && !corpse_used && !shatter; }
     [[nodiscard]] bool targetable() const { return alive() && killable && !buried && !aloft && !riding && !rising; }   // unit flags 0xe: not a buried maggot, a vulture aloft, a riding imp, an unkillable one
+    [[nodiscard]] bool takes_blow() const { return targetable() && align != 2; }   // Fight::land's test: a converted one is no foe (FUN_00554200)
     // The cursor drops it (FUN_00466870 -> FUN_00465c60, cursor-units.md): in town
     // nothing for alignment; elsewhere MonStats2 alSel passes, noSel refuses, else
     // the player's alignment (2: a converted monster, FUN_00650d70) refuses.

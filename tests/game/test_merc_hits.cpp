@@ -91,6 +91,23 @@ int main() try {
     assert(actor.merc->life_fine() > 50 * 256);
     std::printf("OK: the merc's swing heals it by its life steal (%d/256 -> %d/256)\n", 50 * 256, actor.merc->life_fine());
     actor.merc->set_life_fine(50 * 256);
+    // At a converted monster (FUN_00554200) its blow is dropped with the hooks undrawn: Crushing Blow steps no seed.
+    const auto seed_after = [&](int crushing, int align) {
+        auto& props = actor.character.merc_items.front().props;
+        props.push_back({ d2d::d2s::kCrushingBlow, 0, crushing });
+        struck.align = align;
+        struck.hit_points = 100000;
+        actor.merc->seed = d2d::rules::Rng{ 11 };
+        struck.seed = d2d::rules::Rng{ 12 };
+        fight.merc_strike(fight.monsters.size() - 1, {}, 1000);
+        props.pop_back();
+        struck.align = 0;
+        return actor.merc->seed.low;
+    };
+    assert(seed_after(50, 0) != seed_after(0, 0));
+    assert(seed_after(50, 2) == seed_after(0, 2));
+    struck.hit_points = 100000;
+    actor.merc->set_life_fine(50 * 256);
     const auto& arrow = data->missiles.at("arrow");
     struck.slow_until = 0;                                 // its swings slowed it too: only the arrow's slow may count
     struck.slow_speed = struck.slow_rate = 0;

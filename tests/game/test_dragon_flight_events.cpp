@@ -123,6 +123,26 @@ int main() try {
     std::printf("Dragon Flight at one it kills: %s, moved %.1f\n", fight.monsters[killed].alive() ? "alive" : "dead", double(back_x - actor->player.x));
     assert(!fight.monsters[killed].alive() && back_x - actor->player.x > 1.f);
 
+    // At a converted monster (FUN_00554200) the kick is dropped with its hooks undrawn: Crushing Blow steps no seed.
+    const auto seed_after = [&](int crushing, int align) {
+        auto& target = fight.monsters[0];
+        target.hit_points = 100000;
+        target.align = align;
+        actor->player_combat.crushing = crushing;
+        actor->pf_kick.crushing = crushing;
+        actor->attack_mon = 0;
+        actor->swing_skill = flight;
+        actor->seed = d2d::rules::Rng{ 11 };
+        target.seed = d2d::rules::Rng{ 12 };
+        fight.flight_part = 2;                                     // the kick's event alone
+        fight.spot(*data->skills.get(flight), now);
+        fight.flight_part = 3;
+        target.align = 0;
+        return actor->seed.low;
+    };
+    assert(seed_after(50, 0) != seed_after(0, 0));
+    assert(seed_after(50, 2) == seed_after(0, 2));
+
     // A Shadow Master's (Sk5mode seq_swdragonflight, events on rows 9 and 14 too, FUN_00663310's monster
     // branch): the same do on each event, at its SQ rate, the kick first, then the flight, on two frames.
     fight.monsters[0].hit_points = 100000;

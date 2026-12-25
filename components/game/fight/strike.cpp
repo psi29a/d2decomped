@@ -1280,8 +1280,7 @@ auto Fight::land(std::size_t monster_index, const d2d::rules::Blow& blow, bool b
         const auto raise_attack_event = [&] {
             if (attack_event) item_event_skills(d2d::rules::kStatSkillOnAttack, striker == merc_foe_id(), int(monster_index), true, true, now_ms);
         };
-        if (!target.targetable()) { raise_attack_event(); return false; }   // under the sand, aloft: nothing reaches it
-        if (target.align == 2) { raise_attack_event(); return false; }      // converted: no foe of the player's side (FUN_00554200)
+        if (!target.takes_blow()) { raise_attack_event(); return false; }   // under the sand, aloft: nothing reaches it; or converted (FUN_00554200)
         if (mode_live(target)) target.struck_by = striker;                  // FUN_00621d50: not once it's dying (FUN_005541b0)
         // Prevent Monster Heal (FUN_0057d810, run as the to-hit roll passes):
         // a player's only, not on the ubers (hcIdx 704..709); state 0x34
@@ -2367,10 +2366,13 @@ auto Fight::spot(const d2d::rules::Skill& skill, std::uint32_t now_ms, const Cas
                 const auto dragon_kick = [&] {
                     auto flight_swing = skill_swing(skill, lvl, env, true);
                     flight_swing.ar_pct += progressive_tohit();
+                    flight_swing.stored = true;                         // its hooks only where the kick can land
                     auto kicker = kick_fighter();
                     kicker.hook_order = hit_hook_order(false);
-                    const auto kick = d2d::rules::player_blow(kicker, target_of(std::size_t(tgt)), int(actor->character.stats.get(d2d::d2s::kLevel)), actor->seed, flight_swing,
-                                                              nullptr, &monsters[std::size_t(tgt)].seed);
+                    const auto struck = target_of(std::size_t(tgt));
+                    const int clvl = int(actor->character.stats.get(d2d::d2s::kLevel));
+                    auto kick = d2d::rules::player_blow(kicker, struck, clvl, actor->seed, flight_swing, nullptr, &monsters[std::size_t(tgt)].seed);
+                    if (monsters[std::size_t(tgt)].takes_blow()) d2d::rules::strike_hooks(kick, kicker, struck, clvl, actor->seed);
                     if (land(std::size_t(tgt), kick, true, now_ms, striker_of(caster))) player_thorns(std::size_t(tgt), kick);   // a melee blow like any kick
                     release(std::size_t(tgt), now_ms);
                 };
