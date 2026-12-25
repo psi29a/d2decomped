@@ -2064,8 +2064,9 @@ int run_windowed(std::vector<std::uint8_t>& framebuffer,
                             session.lan_store = session.world.characters;  // the host's Saves of the character go here
                             session.world.characters = nullptr;          // the host writes the save
                             session.lan_client = std::move(*joined);
-                            session.lan_host_clock = {};   // a new host's clock (a --no-save exit skips the teardown's reset)
-                            session.lan_client->send_resync();   // Views that came while we joined were dropped: a whole one, once we're in
+                            session.lan_host_clock = {};
+                            session.lan_views = 0;
+                            session.lan_recovery.begin_join(session.lan_lost, [&] { return session.lan_client->send_resync(); });
                             session.enter();
                         }
                     } else if (g_join_host.empty()) {

@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #pragma once
 
+#include <lan.hpp>
 #include <quest_log_send.hpp>
 #include <quests.hpp>
 #include <replication.hpp>
@@ -10,6 +11,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <span>
+#include <string>
 #include <utility>
 #include <variant>
 #include <vector>
@@ -39,9 +41,35 @@ struct LanQuestNotices {
 
 enum class LanViewResult { ignored, applied, disconnected };
 
+inline constexpr char kLanHostNotAnswering[] = "the host stopped answering";
+
+// Poll may have already read the final Save and Bye when a View fails.
+template <class ReceiveView, class Save>
+void drain_lan_events(std::span<d2d::net::lan::Client::Event> events, std::string& lost, ReceiveView&& receive_view, Save&& save) {
+    using Type = d2d::net::lan::Client::Event::Type;
+    for (auto& event : events) {
+        if (event.type == Type::View) {
+            if (lost.empty() && receive_view(event.view) == LanViewResult::disconnected) lost = kLanHostNotAnswering;
+        } else if (event.type == Type::Save) {
+            save(event.view);
+        } else if (event.type == Type::Refused || event.type == Type::Lost) {
+            lost = event.reason.empty() ? kLanHostNotAnswering : event.reason;
+        }
+    }
+}
+
 struct LanRecovery {
     bool waiting = false;
     d2d::game::QuestNoticeSerials seen{};
+
+    // Views received with Welcome were discarded. Notice serials belong to
+    // this connection, and recovery starts only if its request was sent.
+    template <class Request>
+    void begin_join(std::string& lost, Request&& request) {
+        *this = {};
+        waiting = request();
+        lost = waiting ? "" : kLanHostNotAnswering;
+    }
 
     // apply updates view and displayed as take_view does. notify uses the
     // normal quest UI path; events in this View are handled once by the caller.
@@ -50,8 +78,8 @@ struct LanRecovery {
                           Apply&& apply, Request&& request, Act&& act, Notify&& notify) {
         if (waiting && !d2d::game::view_is_keyframe(bytes)) return LanViewResult::ignored;
         if (!apply(bytes)) {
-            waiting = true;
-            return request() ? LanViewResult::ignored : LanViewResult::disconnected;
+            waiting = request();
+            return waiting ? LanViewResult::ignored : LanViewResult::disconnected;
         }
         if (waiting) {
             waiting = false;

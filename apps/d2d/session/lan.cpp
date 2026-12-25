@@ -225,28 +225,24 @@ auto ClientSession::lan_take_npcs() -> void {
 
 auto ClientSession::lan_client_frame(const Mouse& mouse, Audio& audio, std::uint32_t frame_ms) -> void {
         if (!lan_client) return;
-        for (auto& event : lan_client->poll()) {
-            using Type = d2d::net::lan::Client::Event::Type;
-            if (event.type == Type::View) {
+        auto events = lan_client->poll();
+        drain_lan_events(events, lan_lost,
+            [&](std::vector<std::uint8_t>& bytes) {
                 // A View that doesn't apply (TCP keeps them in order, so a bug) leaves us behind the
                 // host's encoder: ask once for a whole one, drop the rest until one applies.
                 // D2D_LAN_BAD_VIEW=n (tests): the nth View arrives cut in half, as a bug would send it.
                 static const int bad_view = std::getenv("D2D_LAN_BAD_VIEW") ? std::atoi(std::getenv("D2D_LAN_BAD_VIEW")) : 0;
-                if (++lan_views == bad_view) { event.view.resize(event.view.size() / 2); d2d::log::info("lan: View {} cut (D2D_LAN_BAD_VIEW)", lan_views); }
+                if (++lan_views == bad_view) { bytes.resize(bytes.size() / 2); d2d::log::info("lan: View {} cut (D2D_LAN_BAD_VIEW)", lan_views); }
                 const auto queued = cues.due.size();
-                const auto result = lan_recovery.receive(event.view, view, quest_log.shown,
-                    [&](std::span<const std::uint8_t> bytes) { return take_view(bytes, nullptr); },
+                const auto result = lan_recovery.receive(bytes, view, quest_log.shown,
+                    [&](std::span<const std::uint8_t> payload) { return take_view(payload, nullptr); },
                     [&] {
                         d2d::log::info("lan: asking the host for a whole View");
                         return lan_client->send_resync();
                     },
                     [&] { return view_act(); },
                     [&](int quest) { quest_log_notify(quest_log, quest); });
-                if (result == LanViewResult::disconnected) {
-                    lan_lost = "the host stopped answering";
-                    return;
-                }
-                if (result == LanViewResult::ignored) continue;
+                if (result != LanViewResult::applied) return result;
                 for (auto cue = cues.due.begin() + std::ptrdiff_t(queued); cue != cues.due.end(); ++cue) cue->when_ms += frame_ms;   // the host's delays, on our clock
                 const std::uint32_t to_ours = lan_host_clock.follow(view.clock_ms, frame_ms);   // the missiles' times too: their animation, motion and end
                 for (auto& shot : view.missiles) {
@@ -258,14 +254,13 @@ auto ClientSession::lan_client_frame(const Mouse& mouse, Audio& audio, std::uint
                     if (const auto* traded = std::get_if<ev::TradeResult>(&said)) trade_result(*traded, mouse.x, mouse.y);
                     handle(said, audio, frame_ms);
                 }
-            } else if (event.type == Type::Save) {
-                const std::string why = lan_store ? lan_store->save_bytes(character.name, std::as_bytes(std::span(event.view))) : std::string("no save folder");
+                return result;
+            },
+            [&](std::span<const std::uint8_t> bytes) {
+                const std::string why = lan_store ? lan_store->save_bytes(character.name, std::as_bytes(bytes)) : std::string("no save folder");
                 d2d::log::info("lan: the host's save of {}: {}", character.name, why.empty() ? "written" : why);
-            } else if (event.type == Type::Refused || event.type == Type::Lost) {
-                lan_lost = event.reason;
-                d2d::log::warn("lan: out of the host's game: {}", event.reason);
-            }
-        }
+            });
+        if (!lan_lost.empty()) d2d::log::warn("lan: out of the host's game: {}", lan_lost);
     }
 
 }  // namespace d2d::client
