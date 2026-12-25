@@ -401,10 +401,19 @@ auto NetGame::handle(const d2d::net::Bytes& packet) -> void {
             unit.running = move->command == 0x18;
         }
         break;
+    case 0x18:   // our life, mana, stamina, regeneration and place (FUN_0045d900); stats 6 / 8 / 10 as 0x95's
+        if (const auto own = d2d::net::d2gs::s2c::life_mana(packet)) {
+            host_x = own->x;
+            host_y = own->y;
+            spot_heard_ms = steady_ms();
+            stat_changes.push_back({ 6, std::int64_t(own->life) << 8, false });
+            stat_changes.push_back({ 8, std::int64_t(own->mana) << 8, false });
+            stat_changes.push_back({ 10, std::int64_t(own->stamina) << 8, false });
+        }
+        break;
     case 0x95:   // our life, mana, stamina and place: bits 8 id, 15, 15, 15, 16 x, 16 y
-    case 0x96:   // ... walk verify: 8 id, 15 stamina, 16 x, 16 y
-    case 0x18: { // ... 8 id, 15, 15, 15, 7, 7, 16 x, 16 y; 0x45da90, 0x45dbe0
-        const std::size_t skip = packet[0] == 0x96 ? 23 : packet[0] == 0x95 ? 53 : 67;
+    case 0x96: { // ... walk verify: 8 id, 15 stamina, 16 x, 16 y; 0x45da90, 0x45dbe0
+        const std::size_t skip = packet[0] == 0x96 ? 23 : 53;
         if (size * 8 < skip + 32) break;
         auto bits_at = [&](std::size_t first, int count) {
             std::uint32_t value = 0;
@@ -591,8 +600,8 @@ auto NetGame::handle(const d2d::net::Bytes& packet) -> void {
             else pets.push_back({ id, read_u32(packet, 5), packet[2], read_u16(packet, 3) });
         }
         break;
-    case 0x81:   // assign merc: +2 u16 class, +4 u32 owner, +8 u32 merc id
-        if (size >= 12 && read_u32(packet, 4) == self_id) merc_id = read_u32(packet, 8);
+    case 0x81:   // assign merc: its MonStats class, owner and id (FUN_0045e890)
+        if (const auto merc = d2d::net::d2gs::s2c::merc_assign(packet); merc && merc->owner == self_id) merc_id = merc->merc;
         break;
     case 0x0c:   // hit: s[0] the hit class, s[1] life / 128 (FUN_0045cc70)
         if (const auto hit = d2d::net::d2gs::s2c::unit_command(packet)) {
