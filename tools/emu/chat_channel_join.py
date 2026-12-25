@@ -47,7 +47,8 @@ of its own hooked addresses. `--mutation-check` plants one defect at a time in t
 `name_not_passed_on`, `close_all_skipped`, `first_button_skipped`, `last_button_duplicated`,
 `button_order_rotated`, `button_edx_not_zeroed`, `cleared_global_not_written`,
 `wrong_global_cleared`, `edx_left_nonzero`, `ecx_clobbered_by_the_interface`,
-`answer_not_returned`, `stack_word_left_behind` and `entry_window_unmodelled`.
+`answer_not_returned`, `stack_word_left_behind`, `entry_window_unmodelled` and
+`button_global_changed`.
 """
 import argparse
 import hashlib
@@ -161,7 +162,7 @@ MUTATIONS = ("slot_offset_off_by_four", "join_edx_not_zeroed", "join_stack_word_
              "last_button_duplicated", "button_order_rotated", "button_edx_not_zeroed",
              "cleared_global_not_written", "wrong_global_cleared", "edx_left_nonzero",
              "ecx_clobbered_by_the_interface", "answer_not_returned", "stack_word_left_behind",
-             "entry_window_unmodelled")
+             "entry_window_unmodelled", "button_global_changed")
 
 
 class Rig:
@@ -274,17 +275,20 @@ def expected(case, mutation=None):
     planted = bytearray(pattern(INTERFACE_SIZE, mask(case["seed"])))
     put(planted, SLOT_OFFSET, dword(mask(case["slot_target"])))
     put(planted, NEIGHBOUR_OFFSET, dword(mask(case["neighbour"])))
+    buttons = [mask(word) for word in case["buttons"]]
+    if mutation == "button_global_changed":                     # one expected word differs from the plant
+        buttons[0] = mask(buttons[0] ^ 0x1)
     if mutation == "wrong_global_cleared":                      # that other word zeroed, this one kept
         return {"calls": calls_of(case, mutation), "registers": registers_of(case, mutation),
                 "interface": bytes(planted), "interface_global": mask(case["interface"]),
-                "buttons": [mask(word) for word in case["buttons"]],
+                "buttons": buttons,
                 "cleared": case["cleared_before"], "neighbour_global": 0,
                 "window": expected_window(case, mutation),
                 "esp": ESP_AFTER_RET}
     cleared = case["cleared_before"] if mutation == "cleared_global_not_written" else 0
     return {"calls": calls_of(case, mutation), "registers": registers_of(case, mutation),
             "interface": bytes(planted), "interface_global": mask(case["interface"]),
-            "buttons": [mask(word) for word in case["buttons"]], "cleared": cleared,
+            "buttons": buttons, "cleared": cleared,
             "neighbour_global": case["neighbour_global_before"], "window": expected_window(case, mutation),
             "esp": ENTRY_ESP + 8 if mutation == "stack_word_left_behind" else ESP_AFTER_RET}
 
