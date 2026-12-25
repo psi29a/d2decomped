@@ -23,6 +23,7 @@ struct PadChore {
     int item = -1;
     std::optional<Command> next;
     bool stow = false;
+    int quantity = 0;                             // the stack in the hand when `next` went
     std::uint32_t until = 0;                      // given up after this (now_ms)
 };
 

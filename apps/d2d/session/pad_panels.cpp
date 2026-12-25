@@ -522,7 +522,7 @@ auto ClientSession::drive_pad_belting(pad::Actions& actions, Mouse& mouse) -> vo
     if (puts && under < 0) return;
     if (puts) send(cmd::ToBelt{ under });
     else send(cmd::ToGrid{ panels::kInventory, belting.column, belting.row });
-    pad_items.chore = { .item = belting.item, .next = std::nullopt, .stow = true, .until = now_ms + kChoreMs };
+    pad_items.chore = { .item = belting.item, .next = std::nullopt, .stow = true, .quantity = held ? held->quantity : 0, .until = now_ms + kChoreMs };
     done();
 }
 
@@ -567,10 +567,11 @@ auto ClientSession::drive_pad_chore() -> void {
     if (chore.next) {
         if (!held || held->id != chore.item) return;
         send(*std::exchange(chore.next, std::nullopt));
+        chore.quantity = held->quantity;
         if (!chore.stow) chore = {};
         return;
     }
-    if (held && held->id == chore.item) return;                   // not taken yet
+    if (held && held->id == chore.item && held->quantity == chore.quantity) return;   // not taken yet; fewer: the rest of a stack that topped another up
     if (held)
         if (const auto [column, row] = pad_room(*held, panels::kInventory); column >= 0) send(cmd::ToGrid{ panels::kInventory, column, row });
     chore = {};
@@ -793,7 +794,12 @@ auto ClientSession::drive_pad_hold(Mouse& mouse, float seconds) -> void {
     if (!shop) pad_items.marked.clear();
     std::erase_if(pad_items.marked, [&](int id) { const auto* item = by_id(character.items, id); return !item || !in_bag(*item); });
     const int screen_kind = scene ? pad_screen() : int(kPadNone);
-    if (screen_kind == kPadNone && !(scene && gold_box)) { pad_hold.clear(); pad_items.side_hold.clear(); return; }
+    if (screen_kind == kPadNone && !(scene && gold_box)) {
+        pad_hold.clear();
+        pad_items.side_hold.clear();
+        if (!stash_open) { pad_items.stow_hold.clear(); pad_items.stowing.clear(); }   // closed on the way: the rest stays in the bag
+        return;
+    }
     const auto boxes = pad_boxes();
     const int under = pad::box_at(boxes, mouse.x, mouse.y);
     const auto* box = under >= 0 ? &boxes[std::size_t(under)] : nullptr;
