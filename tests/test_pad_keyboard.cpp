@@ -185,11 +185,15 @@ void every_key_is_in_reach() {
 void a_shaking_thumb_keeps_its_key() {
     Player player;
     int key = player.keyboard.stick_key(0);
+    bool changed = false;
     for (float tilt = player.config.deadzone; tilt < 1.f; tilt += .01f) {      // out until the key changes
         player.sample.lx = tilt;
         player.frame();
-        if (std::exchange(key, player.keyboard.stick_key(0)) != key) break;
+        const int was = std::exchange(key, player.keyboard.stick_key(0));
+        changed = was != key;
+        if (changed) break;
     }
+    assert(changed);
     const float edge = player.sample.lx;
     for (int shake = 0; shake < 40; ++shake) {
         player.sample.lx = edge + (shake % 2 == 0 ? .015f : -.015f);
@@ -223,27 +227,52 @@ void the_game_sees_nothing_till_let_go() {
     Sample sample;
     sample.held[std::size_t(Button::East)] = true;
     sample.lx = 1.f;
-    const auto east = [&](int pad) { return player.keyboard.for_game(pad, sample, player.config).held[std::size_t(Button::East)]; };
-    assert(!east(7) && east(3));                           // another pad plays on
+    const auto expect_east = [&](int pad, [[maybe_unused]] bool want) {
+        const bool east = player.keyboard.for_game(pad, sample, player.config).held[std::size_t(Button::East)];
+        assert(east == want);
+    };
+    expect_east(7, false);
+    expect_east(3, true);                                  // another pad plays on
     player.keyboard.close();
-    assert(!east(7) && !east(7));
+    expect_east(7, false);
+    expect_east(7, false);
     sample = {};
-    assert(!east(7));
+    expect_east(7, false);
     sample.held[std::size_t(Button::East)] = true;
-    assert(east(7));
+    expect_east(7, true);
     // Closed with the cancel button: the game gets that press once.
     player.keyboard.open(7, Takes::Name, false);
     player.keyboard.close_with_cancel();
-    assert(east(7) && !east(7));
+    expect_east(7, true);
+    expect_east(7, false);
     sample = {};
-    assert(!east(7));
+    expect_east(7, false);
     // Y opens it again on a new press only.
+    const auto expect_reopens = [&]([[maybe_unused]] bool want) {
+        const bool reopens = player.keyboard.reopens(sample);
+        assert(reopens == want);
+    };
     sample.held[std::size_t(Button::North)] = true;
-    assert(!player.keyboard.reopens(sample));
+    expect_reopens(false);
     sample = {};
-    assert(!player.keyboard.reopens(sample));
+    expect_reopens(false);
     sample.held[std::size_t(Button::North)] = true;
-    assert(player.keyboard.reopens(sample) && !player.keyboard.reopens(sample));
+    expect_reopens(true);
+    expect_reopens(false);
+    // Another pad takes the keyboard: the first one's held button is still not the game's till it's let go.
+    sample.held[std::size_t(Button::East)] = true;
+    player.keyboard.open(7, Takes::Name, false);
+    player.keyboard.close();
+    player.keyboard.open(3, Takes::Name, false);
+    expect_east(7, false);
+    expect_east(3, false);
+    player.keyboard.close();
+    expect_east(7, false);
+    sample = {};
+    expect_east(7, false);
+    sample.held[std::size_t(Button::East)] = true;
+    expect_east(7, true);
+    expect_east(3, false);
 }
 
 }  // namespace

@@ -102,7 +102,9 @@ bool taken(Takes takes, char letter) {
 }
 
 void Keyboard::open(int pad, Takes takes, bool capital) {
+    auto letting_go = std::move(letting_go_);      // another pad's is still its own
     *this = {};
+    letting_go_ = std::move(letting_go);
     open_ = true;
     pad_ = pad;
     takes_ = takes;
@@ -122,7 +124,8 @@ void Keyboard::open(int pad, Takes takes, bool capital) {
 void Keyboard::close() {
     if (!open_) return;
     open_ = false;
-    handoff_ = reopen_held_ = true;
+    reopen_held_ = true;
+    if (!std::ranges::contains(letting_go_, pad_)) letting_go_.push_back(pad_);
 }
 
 void Keyboard::close_with_cancel() {
@@ -262,9 +265,9 @@ bool Keyboard::reopens(const Sample& sample) {
 }
 
 Sample Keyboard::for_game(int pad, const Sample& sample, const Config& config) {
-    if (pad != pad_ || (!open_ && !handoff_)) return sample;
-    if (open_) return {};
-    if (std::exchange(cancel_once_, false)) {
+    if (open_ && pad == pad_) return {};
+    if (!std::ranges::contains(letting_go_, pad)) return sample;
+    if (pad == pad_ && std::exchange(cancel_once_, false)) {
         Sample cancel;
         cancel.held[std::size_t(config.swap_confirm ? Button::South : Button::East)] = true;
         return cancel;
@@ -272,7 +275,7 @@ Sample Keyboard::for_game(int pad, const Sample& sample, const Config& config) {
     const bool let_go = std::ranges::none_of(sample.held, [](bool held) { return held; })
                      && std::hypot(sample.lx, sample.ly) <= config.deadzone && std::hypot(sample.rx, sample.ry) <= config.deadzone
                      && sample.left_trigger < config.trigger_release && sample.right_trigger < config.trigger_release;
-    if (let_go) handoff_ = false;
+    if (let_go) std::erase(letting_go_, pad);
     return {};
 }
 

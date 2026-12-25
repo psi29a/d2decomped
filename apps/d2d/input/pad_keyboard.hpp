@@ -72,7 +72,8 @@ private:
     bool point(int side, float x, float y, float seconds, float deadzone);
 
     bool open_ = false, sticks_ = false, caps_ = false, one_shot_ = false, shift_down_ = false, shift_spent_ = false, swapped_ = false;
-    bool handoff_ = false, cancel_once_ = false;
+    bool cancel_once_ = false;
+    std::vector<int> letting_go_;                  // pads the game sees nothing of until they're let go
     int pad_ = -1, key_ = 0, last_side_ = 0;
     float column_ = 0;                             // where up and down go along, kept across a wide key
     Takes takes_ = Takes::Any;
