@@ -37,6 +37,7 @@ int main() try {
     const char* patch = std::getenv("D2_PATCH_INSTALLER");
     auto data = load_game_data(data_dir, patch ? fs::path(patch) : fs::path{}, 0x1234);
     assert(data);
+    if (!data->patched) { std::printf("SKIP: 1.14d's MonStats: set D2_PATCH_INSTALLER\n"); return D2D_TEST_SKIPPED; }
     const auto breath_id = data->skills.by_name.find("mon inferno sentry");
     assert(breath_id != data->skills.by_name.end());
     const auto& breath = *data->skills.get(breath_id->second);
