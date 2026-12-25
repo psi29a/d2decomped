@@ -57,7 +57,7 @@ struct ControlsUI {
     // One frame: keys as virtual keys, the mouse, a pad button just pressed
     // (Button::Count: none) for the pad page's edit.
     Result input(const Scene& scene, const std::vector<std::uint16_t>& keys, const Mouse& mouse, pad::Button pad_press, std::uint32_t now_ms);
-    void draw(std::vector<std::uint8_t>& framebuffer, const Scene& scene, std::uint32_t now_ms) const;
+    void draw(const Canvas& framebuffer, const Scene& scene, std::uint32_t now_ms) const;
     // Where a pad's cursor goes: the selected row's edited column.
     [[nodiscard]] std::pair<int, int> focus() const;
     // The buttons' centres (a pad's shoulders step them).

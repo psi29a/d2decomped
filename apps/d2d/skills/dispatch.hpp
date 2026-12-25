@@ -5,8 +5,34 @@
 #include "skills/pad.hpp"
 
 #include <cstddef>
+#include <utility>
 
 namespace d2d::client::skillpad {
+
+// Config::held_skills: a press starts a skill going as if its button were held, the next press of it stops it,
+// and another skill's press takes over. `repeats(button, alternate)`: whether that button's skill is one to keep up.
+struct Going {
+    int button = -1;                               // 0..5, kSlots for RT, -1 nothing
+    int quiet = -1;                                // the button that stopped it, still down
+    template <class Repeats>
+    void step(pad::Actions& actions, Repeats&& repeats) {
+        const int pressed = actions.main_skill ? kSlots : actions.skill_slot;
+        const auto down = [&](int which) -> bool& { return which == kSlots ? actions.main_skill_down : actions.slot_down[std::size_t(which)]; };
+        if (pressed >= 0 && pressed == button) {
+            quiet = std::exchange(button, -1);
+            if (pressed == kSlots) actions.main_skill = false;
+            else actions.skill_slot = -1;
+        } else if (pressed >= 0) {
+            quiet = -1;
+            button = repeats(pressed, actions.modifier_held) ? pressed : -1;
+        }
+        if (quiet >= 0) {
+            if (bool& still = down(quiet); still) still = false;
+            else quiet = -1;
+        }
+        if (button >= 0) down(button) = true;
+    }
+};
 
 // Interact can open a modal during this sequence: recheck the owning pad before each destination.
 template <class Eligible, class Blocked, class Perform>

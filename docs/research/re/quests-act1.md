@@ -463,7 +463,7 @@ The Cain AI functions do not test stat 6 after writing it: their branch conditio
 2. If the tree is known: tree mode 1.
 3. If arg1 and !+0x46: +0x46 = 1 and timer LAB_00593260 (1 tick), which runs 5928c0 over monsters and clears +0x46.
 4. Else if arg2: run FUN_005928c0 over monsters now.
-   - FUN_005928c0 handles monster 0x92. If FUN_00572dc0 == 0: remove the unit (FUN_005a7e60 / 5a7c20) and set +0x61 = 1. Otherwise queue FUN_00592880, which sends packet 0x265 / 0x1045d.
+   - FUN_005928c0 handles monster 0x92. If FUN_00572dc0 == 0: remove the unit (FUN_005a7e60 / 5a7c20) and set +0x61 = 1. Otherwise `FUN_00573180(FUN_00592880, 0)` resets every talker (each told S->C 0x62 and reset) and runs FUN_00592880 for each, which sends S->C 0x5d `{4, 1}`; nothing is queued, and the unit stays (+0x61 clear, so FUN_00596ca0's next step drops his inactive record). d2d: `World::cain_leaves_tristram` (the 0x5d isn't sent). tests/game/test_quest_talkers.cpp.
 5. If arg2:
    - if !+0x61: FUN_00543140(game, 1, 0x92, 0);
    - +0x50 = 1;
@@ -874,7 +874,7 @@ Per-player passes at the kill, in order:
   - adds the chest unit id to d+0x68 (dedupe, max 8);
   - calls `FUN_005954f0`;
   - if d+0x118 && !d+0x119 → `FUN_005417d0(game, chest, 7, frame+10, 0, 0)`.
-- Object event 7 for class 0x173 → `FUN_005449e0` (call at 0x544d91) → **`FUN_005956c0`**, which does the same retry.
+- Object event 7 for class 0x173 → `FUN_005449e0` (call at 0x544d91) → **`FUN_005956c0`**, which reaches the same retry by a shorter road: it fastcalls on that record and its carried word, pushes both onto `FUN_005954f0(record, [record+0x18])`, then takes `FUN_005417d0([record+0x4], carried, 7, [game+0xa8] + 10, 0, 0)` under the same two bytes (`+0x118` nonzero and `+0x119` clear) and hands back that callee's answer, or the quest data block's pointer when it did not run. Traced in quest-object-event-dispatch.md; oracle `tools/emu/object_event_retry.py`.
 
 **`FUN_005954f0(game, d)`** runs only if d+0x118 && !d+0x119 && chest count > 0. For each chest:
 

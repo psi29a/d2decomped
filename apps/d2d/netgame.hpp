@@ -170,6 +170,8 @@ struct NetGame {
     // `life`: the node's +0x1c, 100 at first, then 0x7f's with +1 0 (FUN_00479010).
     struct Pet { std::uint32_t id = 0, owner = 0; int pettype = 0, cls = 0, life = 100; };
     std::vector<Pet> pets;
+    // A listed pet whose owner isn't hostile to us (FUN_004791b0).
+    [[nodiscard]] bool friendly_pet(std::uint32_t id) const;
     float self_x = 0, self_y = 0;     // where the host put us (0x15)
     float host_x = 0, host_y = 0;     // where the host has us now (0x95 / 0x96 / 0x18)
     std::uint32_t waypoint_menu = 0;  // the waypoint whose menu the host opened for us (0x63); 0x49 only then

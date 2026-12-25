@@ -1,11 +1,13 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "input/touch/theme.hpp"
 
+#include "render/canvas.hpp"
+#include "render/draw_list.hpp"
+
 #include <algorithm>
 #include <array>
 #include <cstddef>
 #include <cstdint>
-#include <vector>
 
 namespace d2d::client::touch {
 std::array<int, 3> stamina_colour(std::int64_t current, std::int64_t maximum, bool blue) {
@@ -16,20 +18,19 @@ std::array<int, 3> stamina_colour(std::int64_t current, std::int64_t maximum, bo
     return boosted ? std::array<int, 3>{ 0, 0, 255 } : std::array<int, 3>{ 244, 192, 76 };
 }
 
-void draw_button_face(std::vector<std::uint8_t>& pixels, int width, int height,
+void draw_button_face(Sketch& face,
                              float x, float y, float box_width, float box_height,
                              ButtonState state) {
     const float radius = std::min(box_width, box_height) * .5f;
-    if (radius <= 1.f || width <= 0 || height <= 0) return;
+    if (radius <= 1.f) return;
     const float centre_x = x + box_width * .5f, centre_y = y + box_height * .5f;
     const float outer = radius * radius, outer_rim = (radius - 1.f) * (radius - 1.f);
     const float inner = std::max(0.f, radius - 4.f) * std::max(0.f, radius - 4.f);
-    for (int py = std::max(0, int(centre_y - radius)); py < std::min(height, int(centre_y + radius + 1)); ++py)
-        for (int px = std::max(0, int(centre_x - radius)); px < std::min(width, int(centre_x + radius + 1)); ++px) {
+    for (int py = int(centre_y - radius); py < int(centre_y + radius + 1); ++py)
+        for (int px = int(centre_x - radius); px < int(centre_x + radius + 1); ++px) {
             const float dx = float(px) + .5f - centre_x, dy = float(py) + .5f - centre_y;
             const float dist = dx * dx + dy * dy;
             if (dist > outer) continue;
-            auto* rgba = &pixels[(std::size_t(py) * std::size_t(width) + std::size_t(px)) * 4];
             int red, green, blue;
             if (dist > outer_rim) { red = 28; green = 22; blue = 17; }
             else if (dist > inner) {
@@ -43,40 +44,39 @@ void draw_button_face(std::vector<std::uint8_t>& pixels, int width, int height,
                 if (state == ButtonState::Pressed) { red += 12; green += 8; blue += 3; }
                 if (state == ButtonState::Disabled) { red -= 8; green -= 7; blue -= 6; }
             }
-            rgba[0] = std::uint8_t(red); rgba[1] = std::uint8_t(green); rgba[2] = std::uint8_t(blue);
+            face.dot(px, py, { std::uint8_t(red), std::uint8_t(green), std::uint8_t(blue), 0xFF });
         }
 }
 
-void tint_notification_face(std::vector<std::uint8_t>& pixels, int width, int height,
+void tint_notification_face(Sketch& face,
                                    float x, float y, float box_width, float box_height,
                                    const std::array<int, 3>& colour) {
     if (colour == std::array<int, 3>{}) return;
     const float radius = std::min(box_width, box_height) * .5f;
     const float centre_x = x + box_width * .5f, centre_y = y + box_height * .5f;
-    for (int py = std::max(0, int(centre_y - radius)); py < std::min(height, int(centre_y + radius + 1)); ++py)
-        for (int px = std::max(0, int(centre_x - radius)); px < std::min(width, int(centre_x + radius + 1)); ++px) {
+    for (int py = int(centre_y - radius); py < int(centre_y + radius + 1); ++py)
+        for (int px = int(centre_x - radius); px < int(centre_x + radius + 1); ++px) {
             const float dx = float(px) + .5f - centre_x, dy = float(py) + .5f - centre_y;
             if (dx * dx + dy * dy > radius * radius) continue;
-            auto* rgba = &pixels[(std::size_t(py) * std::size_t(width) + std::size_t(px)) * 4];
-            const int shade = std::max({ int(rgba[0]), int(rgba[1]), int(rgba[2]) });
-            for (int channel = 0; channel < 3; ++channel)
-                rgba[channel] = std::uint8_t(colour[std::size_t(channel)] * shade / 255);
+            const auto stone = face.at(px, py);
+            const int shade = std::max({ int(stone.r), int(stone.g), int(stone.b) });
+            const auto part = [&](std::size_t channel) { return std::uint8_t(colour[channel] * shade / 255); };
+            face.dot(px, py, { part(0), part(1), part(2), 0xFF });
         }
 }
 
-void shade_button_art(std::vector<std::uint8_t>& pixels, int width, int height,
-                             float x, float y, float box_width, float box_height, ButtonState state) {
-    if (state != ButtonState::Disabled && state != ButtonState::Pressed) return;
+void mark_button_art(Sketch& mark, float x, float y, float box_width, float box_height) {
     const float radius = std::min(box_width, box_height) * .5f - 4.f;
     if (radius <= 0.f) return;
     const float centre_x = x + box_width * .5f, centre_y = y + box_height * .5f;
-    for (int py = std::max(0, int(centre_y - radius)); py < std::min(height, int(centre_y + radius + 1)); ++py)
-        for (int px = std::max(0, int(centre_x - radius)); px < std::min(width, int(centre_x + radius + 1)); ++px) {
+    for (int py = int(centre_y - radius); py < int(centre_y + radius + 1); ++py)
+        for (int px = int(centre_x - radius); px < int(centre_x + radius + 1); ++px) {
             const float dx = float(px) + .5f - centre_x, dy = float(py) + .5f - centre_y;
-            if (dx * dx + dy * dy > radius * radius) continue;
-            auto* rgba = &pixels[(std::size_t(py) * std::size_t(width) + std::size_t(px)) * 4];
-            const int scale = state == ButtonState::Disabled ? 110 : 190;
-            for (int channel = 0; channel < 3; ++channel) rgba[channel] = std::uint8_t(int(rgba[channel]) * scale / 255);
+            if (dx * dx + dy * dy <= radius * radius) mark.dot(px, py, {});
         }
+}
+
+Share button_art_share(ButtonState state) {
+    return { std::uint8_t(state == ButtonState::Disabled ? 110 : state == ButtonState::Pressed ? 190 : 255), 0, 255 };
 }
 } // namespace d2d::client::touch

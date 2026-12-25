@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // test-links: game dt1 palette font dc6 dcc cof
+// test-sources: apps/d2d/render/canvas.cpp apps/d2d/render/draw_list.cpp
 // test-includes: apps/d2d
 // FUN_00483ff0 (0x483ff0) -> FUN_004839d0: the cell under the cursor is green
 // (kind 1, FUN_00483960's nearest of (0, 0x80, 0)). Item flag 0x4
@@ -9,6 +10,7 @@
 
 #include "common.hpp"
 #include "panels/panels.hpp"
+#include "render/canvas.hpp"
 #include "scene.hpp"
 
 #include <d2s_items.hpp>

@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 """Check the tint colormap lookup FUN_005038d0 in stock game.exe 1.14d.
 
-Run: export D2_MPQ_DIR=/home/gui/Projects/d2decomped/dev/data
+Run: export D2_MPQ_DIR=/path/to/the/local/game/data
      uv run python tint_colormap.py [--mutation-check]
      uv run python tint_colormap.py inc > ../../tests/tint_of_cases.inc
 

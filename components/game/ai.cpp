@@ -2361,8 +2361,12 @@ void countess_firewall(const GameData& game_data, const Monster& monster, int at
 // point (no target, its path's point unset), the flame aimed there (skill_target_point).
 // It doesn't think while the breath goes on (monster_update holds it): each run that goes on drops its events 1 (the
 // think) and 0 (FUN_00540e60 in FUN_005cc4e0 / FUN_005cc690) before it files the next run.
-// ponytail: a think filed mid-breath isn't kept: Taunt's do files one next frame whatever its put did (FUN_005d8570
-// 0x5d8741), and an other think (FUN_005e8480: state 0xc off) would end the breath at its next run.
+// A think filed mid-breath comes due and runs (monster_update): Taunt's do files one next frame whatever its put did
+// (FUN_005d8570 0x5d8741), the breath's own events 0 and 1 not touched (it drops only type 2). The think's mode
+// start drops events 0 and 1 (FUN_005a7c20 -> FUN_00553990: set_mode), so the breath ends; one that sets no mode
+// (special 12 with no owner: FUN_005e8340 toggles back and files event 2) leaves it going.
+// ponytail: a think and a breath's re-run due the same frame run re-run first; their order in the unit's event
+// list (FUN_005416b0) isn't traced.
 void breathe(const GameData& game_data, const Level& level, Monster& monster, std::span<Foe> foes, std::uint32_t now_ms, std::vector<Missile>& missiles) {
     const auto* cast = game_data.skills.get(monster.breath);
     if (!cast) { monster.breath = -1; return; }
@@ -2403,6 +2407,8 @@ int search_type(std::string_view ai_name, int special) {
     return ai_name == "SandMaggot" || ai_name == "FrogDemon" ? 4 : 1;
 }
 
+// One frame of a monster: its events due (a mode's end FUN_005a8030, a breath's re-run FUN_005cc4e0) and its think
+// (FUN_005b1740) when one comes due, which replaces the mode under way (FUN_005a7c20).
 bool monster_update(const GameData& game_data, const Level& level, Monster& monster, std::span<Foe> foes, d2d::rules::Rng& rng,
                     std::uint32_t now_ms, float elapsed, const Crowd& crowd, std::vector<Missile>& missiles, std::span<Monster> pack,
                     std::vector<Monster>* born, AreaSeen* seen, const OpenDoor* open_door, Spawning::LevelState* rooms_in_play, int players_counted,
@@ -2490,7 +2496,8 @@ bool monster_update(const GameData& game_data, const Level& level, Monster& mons
     if (monster.riding && monster.bound >= 0 && std::size_t(monster.bound) < pack.size()) { unit.x = pack[std::size_t(monster.bound)].unit.x; unit.y = pack[std::size_t(monster.bound)].unit.y; }
     // A breath under way (its do re-run, FUN_005417d0 type 0): breathe() below. Imp Inferno's (FUN_005d1350, event
     // 0, its event 1 cleared): every 3 frames till its end, each flame's range calc2 + its row's Param2 (FUN_0064a2b0 /
-    // FUN_0064a330). Frozen, its re-run is dropped and the breath ends. While it goes on, the monster does nothing else.
+    // FUN_0064a330). Frozen, its re-run is dropped and the breath ends. While it goes on, the monster does nothing else,
+    // bar a think filed under it (Taunt's do: FUN_005d8570 0x5d8741) coming due, which runs below.
     if (monster.breath >= 0) {
         const auto* cast = game_data.skills.get(monster.breath);
         const bool inferno = cast && cast->srvdofunc == d2d::rules::ServerDoFunction::kImpInferno;
@@ -2508,7 +2515,7 @@ bool monster_update(const GameData& game_data, const Level& level, Monster& mons
                 monster.breath_next = now_ms + 3 * 40;
             }
         }
-        if (monster.breath >= 0) return false;
+        if (monster.breath >= 0 && !think_due()) return false;
     }
     if (monster.mode == "KB") {                                     // knocked back (Fight::land)
         if (knock_slide(monster, now_ms)) return false;
@@ -3591,7 +3598,7 @@ bool monster_update(const GameData& game_data, const Level& level, Monster& mons
                 if (taken.hit) monprop_hit(monster, foe, false);
                 if (taken.hit && smite && (struck_with->result_flags & 8)) foe.knocked_from = std::pair{ unit.x, unit.y };
                 if (taken.hit && smite) foe.stun_ticks = std::max(foe.stun_ticks, d2d::rules::eval_calc(game_data.skills, struck_with->calc[1], {}, monster.skill, skill_level(game_data, monster, monster.skill)));
-                if (taken.hit) cursed_hit(game_data, level, monster, foes, foe);
+                if (taken.hit) cursed_hit(game_data, level, monster, foes, foe, pack);
                 foe.melee_by.push_back(monster.id);
                 if (taken.hit) foe.landed_by.push_back(monster.id);
                 if (taken.hit && taken.physical_fine > 0) foe.damaged_by.push_back(monster.id);
@@ -3916,14 +3923,16 @@ void finish_unit_seed(const GameData& game_data, Monster& monster) {
 // Monster::party_owner), and one the boss owns is no enemy whatever its
 // alignment (0x55426c): its own minion, confused. With no target the area is
 // round its path's point (+0x10 / +0x12: where its route was planned to).
-// ponytail: an owner other than the boss (another unique's minion) isn't
-// looked up; the foe is judged by its own alignment.
+// A monster foe is judged by its owner's side, the chain followed to its end (0x554250), found by id in `pack`
+// (a minion of another unique, confused or attracted, takes that unique's alignment: no enemy of an evil boss); the
+// boss's own owner goes once (0x55421d). A foe whose owner isn't in `pack` is its own.
+// ponytail: the missile hook's call (fight/tick.cpp) passes no `pack`, so a shot's hit judges a foe by itself.
 
 // Poison hit (FUN_005a1e00): poisonmindam / maxdam (stats 57 / 58) =
 // MonLvl damage x MonUMod constants rows 0x10 / 0x13 + difficulty, or
 // 0x1c / 0x1f with the hook's unique flag; poisonlength (59) = (mlvl x 5 +
 // 150) x 2.
-void cursed_hit(const GameData& game_data, const Level& level, Monster& monster, std::span<Foe> foes, const Foe& struck) {
+void cursed_hit(const GameData& game_data, const Level& level, Monster& monster, std::span<Foe> foes, const Foe& struck, std::span<const Monster> pack) {
     if ((monster.boss != d2d::rules::Boss::unique && monster.boss != d2d::rules::Boss::superunique)
         || !std::ranges::contains(monster.mods, d2d::rules::umod::curse) || (monster.seed.next() & 3) == 0) return;
     const int curse_level = std::max(monster.stats.level / 5 + 1, 1);
@@ -3937,9 +3946,27 @@ void cursed_hit(const GameData& game_data, const Level& level, Monster& monster,
     // path point (0, 0 until a route is planned) curses no one. Its words are act subtiles (the level's
     // place in the act added); a chased unit's are never 0.
     if (!chased && (level.world_x * 5 + centre_x == 0 || level.world_y * 5 + centre_y == 0)) return;
-    const auto owned = [&](const Foe& foe) { return foe.monster && foe.monster->party_owner >= 0 && foe.monster->party_owner == monster.id; };
+    // FUN_0058f0d0 (AI control +0x28 / +0x2c): a monster's owner by id, itself when it has none or it is gone.
+    const auto owner_of = [&](const Monster& unit) -> const Monster& {
+        if (unit.party_owner < 0) return unit;
+        if (unit.party_owner == monster.id) return monster;
+        const auto found = std::ranges::find(pack, unit.party_owner, &Monster::id);
+        return found == pack.end() ? unit : *found;
+    };
+    // FUN_00554200: the boss for its owner once, a foe for its owner's owner's... to the end (a chain no longer than the pack).
+    const Monster& boss_side = owner_of(monster);
+    const auto enemy = [&](const Foe& foe) {
+        const Monster* side = foe.monster;
+        for (std::size_t step = 0; side && step <= pack.size(); ++step) {
+            const Monster& next = owner_of(*side);
+            if (&next == side) break;
+            side = &next;
+        }
+        if (side == &boss_side) return false;                                 // the same unit: no enemy (0x55426c)
+        return foe.hostile || !d2d::rules::friends(boss_side.align, side ? side->align : 2);
+    };
     for (auto& near_foe : foes)
-        if (near_foe.alive && !near_foe.friend_of(monster.align) && !owned(near_foe)
+        if (near_foe.alive && enemy(near_foe)
             && d2d::rules::area_reach(subtile(near_foe.x) - centre_x, subtile(near_foe.y) - centre_y, radius))
             near_foe.cursed = { 66, curse_level };
 }

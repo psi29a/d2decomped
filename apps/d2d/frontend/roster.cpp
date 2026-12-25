@@ -5,6 +5,7 @@
 #include "common.hpp"
 #include "frontend/frontend.hpp"
 #include "input/gamepad_map.hpp"
+#include "render/canvas.hpp"
 #include "scene.hpp"
 #include "ui.hpp"
 
@@ -13,7 +14,6 @@
 
 #include <algorithm>
 #include <cctype>
-#include <cmath>
 #include <cstddef>
 #include <cstdint>
 #include <format>
@@ -61,8 +61,6 @@ std::optional<RosterChoice> roster_input(Roster& roster, const pad::Actions& act
     const int count = int(lines(scene, roster).size());
     int step = 0;
     for (const auto key : actions.keys) step += key == pad::Key::Down ? 1 : key == pad::Key::Up ? -1 : 0;
-    roster.travel += actions.cursor_dy;
-    if (std::abs(roster.travel) >= kLineHeight) { step += roster.travel > 0 ? 1 : -1; roster.travel = 0; }
     if (step != 0 && roster.stage != Roster::Stage::name) roster.pick = std::clamp(roster.pick + step, 0, count - 1);
     const bool back = std::ranges::contains(actions.keys, pad::Key::Escape);
     const bool take = actions.click_press || std::ranges::contains(actions.keys, pad::Key::Return);
@@ -109,7 +107,7 @@ void draw_roster(std::vector<std::uint8_t>& framebuffer, const Scene& scene, con
     (void)draw_roster_at(framebuffer, scene, roster, box_x(seat), kTop, colour_index);
 }
 
-int draw_roster_at(std::vector<std::uint8_t>& framebuffer, const Scene& scene, const Roster& roster, int x, int top, int colour_index) {
+int draw_roster_at(const Canvas& framebuffer, const Scene& scene, const Roster& roster, int x, int top, int colour_index) {
     const auto shown = lines(scene, roster);
     const int height = (int(shown.size()) + 2) * kLineHeight + 8;
     shade_box(framebuffer, x, top, kBoxWidth, height);

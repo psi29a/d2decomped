@@ -79,6 +79,23 @@ void own_item_heard(std::unordered_map<std::uint32_t, d2d::d2s::Item>& host, std
     host[id] = std::move(item);
 }
 
+// A swap (7, 9) or weapon-set switch (0x17, FUN_004c3980) replaces the
+// item's old entry and the one in its new slot. FUN_00623d60 reports
+// component 5 for the wielded throwing weapon and 6 for the off-hand one.
+void worn_item_heard(std::unordered_map<std::uint32_t, d2d::d2s::Item>& worn, std::uint32_t id,
+                     int component, d2d::d2s::Item&& item) {
+    std::erase_if(worn, [&](const auto& entry) { return entry.first == id || entry.second.slot == item.slot; });
+    if (item.location != d2d::d2s::item_location::kEquipped) return;
+
+    constexpr int kWeaponComponent = 5;
+    using namespace d2d::d2s::body_location;
+    item.wielded = component == kWeaponComponent && (item.slot == kRightArm || item.slot == kLeftArm);
+    // The host can report the new wielded weapon without resending the other hand.
+    if (item.wielded)
+        for (auto& entry : worn) entry.second.wielded = false;
+    worn[id] = std::move(item);
+}
+
 int reconcile_items(std::vector<d2d::d2s::Item>& items, std::optional<d2d::d2s::Item>& held,
                     const std::unordered_map<std::uint32_t, d2d::d2s::Item>& host, const ItemSize& size_of) {
     using namespace d2d::d2s::item_location;

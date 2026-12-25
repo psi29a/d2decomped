@@ -4,6 +4,7 @@
 // First-time controller setup is a UX decision, not an original-game claim.
 #include "skills/pad.hpp"
 
+#include <algorithm>
 #include <array>
 #include <cassert>
 #include <cstdio>
@@ -21,15 +22,19 @@ int main() try {
     enabled.fill(true);
     const auto seeded = initial_sheet(36, 54, hotkeys, enabled);
     assert(seeded.main == 36 && seeded.slot(false, 5) == 54);
-    assert(seeded.slot(false, 0) == 39 && seeded.slot(false, 1) == 42);
-    assert(seeded.slot(false, 2) == 44 && seeded.slot(false, 3) == 45);
-    assert(seeded.slot(false, 4) == kEmpty);
+    assert(seeded.slot(false, 0) == kInteract && seeded.slot(false, 1) == 39);   // A always talks, uses and picks up
+    assert(seeded.slot(false, 2) == 42 && seeded.slot(false, 3) == 44);
+    assert(seeded.slot(false, 4) == 45 && seeded.slot(true, 0) == kEmpty);
     assert(read(write(seeded)) == seeded);
     assert(write(seeded).find("initialized 1") != std::string::npos);
     enabled[0] = enabled[5] = enabled[6] = false;
     const auto remapped = initial_sheet(36, 54, hotkeys, enabled);
     assert(remapped.main == kEmpty && remapped.slot(false, 5) == kEmpty);
-    assert(remapped.slot(false, 0) == kEmpty && remapped.slot(false, 1) == 39);
+    assert(remapped.slot(false, 0) == kEmpty && remapped.slot(false, 1) == kInteract && remapped.slot(false, 2) == 39);
+    enabled.fill(false);
+    enabled[4] = true;   // no face button left: the hotkey still lands, Interact stays on its own button
+    const auto shoulder_only = initial_sheet(36, 54, hotkeys, enabled);
+    assert(shoulder_only.slot(false, 4) == 39 && !std::ranges::contains(shoulder_only.slots, kInteract));
     const auto legacy = read("main 54\ns0 -1\n");
     assert(legacy.slot(false, 0) == kEmpty && legacy.trigger(true) == 54);
     assert(read(write(legacy)) == legacy);

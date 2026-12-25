@@ -7,6 +7,9 @@
 #include "common.hpp"
 #include "input/gamepad_map.hpp"
 #include "input/keyconfig.hpp"
+#include "input/pad_glyph.hpp"
+#include "panels/pad_prompt.hpp"
+#include "render/canvas.hpp"
 #include "scene.hpp"
 #include "screen.hpp"
 #include "ui.hpp"
@@ -39,18 +42,23 @@ constexpr std::array<std::array<std::uint8_t, 3>, 6> kRgb{ { { 255, 255, 255 }, 
 
 // The pad page (d2d): its settings, the presets, then the actions (the
 // game menu's Start is fixed, as Esc is in game.exe's list).
-enum PadRowKind { kSetting, kPreset, kPadAction, kGap };
+enum PadRowKind { kSetting, kChoice, kPreset, kPadAction, kGap };
 struct PadRow { PadRowKind kind; int index; std::string_view name; };
 constexpr PadRow kPadRows[] = {
     { kSetting, 0, "Left-handed sticks" }, { kSetting, 1, "Swap confirm and back" }, { kSetting, 2, "Dead zone" },
-    { kSetting, 3, "Cursor speed" }, { kPreset, 0, "Right-handed layout" }, { kPreset, 1, "Left-handed layout" },
+    { kSetting, 3, "Stick speed in menus" },
+    { kChoice, 1, pad::kChoices[1].name }, { kChoice, 2, pad::kChoices[2].name }, { kChoice, 0, pad::kChoices[0].name }, { kChoice, 3, pad::kChoices[3].name },
+    { kChoice, 4, pad::kChoices[4].name }, { kChoice, 5, pad::kChoices[5].name }, { kChoice, 6, pad::kChoices[6].name }, { kChoice, 7, pad::kChoices[7].name },
+    { kChoice, 8, pad::kChoices[8].name }, { kChoice, 9, pad::kChoices[9].name },
+    { kPreset, 0, "Right-handed layout" }, { kPreset, 1, "Left-handed layout" },
+    { kPreset, 3, "D2 Resurrected layout" },
     { kPreset, 2, "Restore default controller" }, { kGap, 0, "" },
     { kPadAction, int(pad::Action::Primary), "Click (panels, menus)" }, { kPadAction, int(pad::Action::Back), "Back (panel, store, dialog)" },
     { kPadAction, int(pad::Action::Inventory), "Inventory Screen" },
     { kPadAction, int(pad::Action::Character), "Character Screen" }, { kPadAction, int(pad::Action::SkillTree), "Skill Tree" },
-    { kPadAction, int(pad::Action::QuestLog), "Quest Log" }, { kPadAction, int(pad::Action::Automap), "Automap" },
-    { kPadAction, int(pad::Action::ToggleRun), "Toggle Run/Walk" }, { kPadAction, int(pad::Action::SwapWeapons), "Swap Weapons" },
-    { kPadAction, int(pad::Action::SkillPicker), "Skill Wheel" }, { kPadAction, int(pad::Action::Recentre), "Centre Cursor" },
+    { kPadAction, int(pad::Action::QuestLog), "Quest Log" }, { kPadAction, int(pad::Action::Automap), "Automap (panels)" },
+    { kPadAction, int(pad::Action::ToggleRun), "Toggle Run/Walk" }, { kPadAction, int(pad::Action::SwapWeapons), "Swap Weapons (panels)" },
+    { kPadAction, int(pad::Action::SkillPicker), "Skill Wheel" }, { kPadAction, int(pad::Action::Recentre), "First Choice" },
     { kPadAction, int(pad::Action::Belt1), "Use Belt 1" }, { kPadAction, int(pad::Action::Belt2), "Use Belt 2" },
     { kPadAction, int(pad::Action::Belt3), "Use Belt 3" }, { kPadAction, int(pad::Action::Belt4), "Use Belt 4" },
     { kPadAction, int(pad::Action::Trade), "Buy / Sell (store)" }, { kPadAction, int(pad::Action::TabPrev), "Store Tab Before" },
@@ -59,8 +67,11 @@ constexpr PadRow kPadRows[] = {
     { kPadAction, int(pad::Action::SkillWest), "Skill X" }, { kPadAction, int(pad::Action::SkillNorth), "Skill Y" },
     { kPadAction, int(pad::Action::SkillLeft), "Skill LB" }, { kPadAction, int(pad::Action::SkillRight), "Skill RB" },
     { kPadAction, int(pad::Action::MainSkill), "Main Skill" }, { kPadAction, int(pad::Action::Interact), "Interact" },
+    { kPadAction, int(pad::Action::UseItem), "Use Item (panels)" }, { kPadAction, int(pad::Action::ShowItems), "Show Items" },
+    { kPadAction, int(pad::Action::FieldAutomap), "Automap" }, { kPadAction, int(pad::Action::FieldSwap), "Swap Weapons" },
 };
 constexpr int kPadCount = int(std::size(kPadRows));
+static_assert(std::ranges::count(kPadRows, kChoice, &PadRow::kind) == std::ssize(pad::kChoices));   // each has its row
 
 std::string pad_action_name(pad::Action action) {
     for (const auto& row : kPadRows) if (row.kind == kPadAction && row.index == int(action)) return std::string(row.name);
@@ -242,12 +253,17 @@ void ControlsUI::pad_edit(pad::Button pressed, std::uint32_t now_ms) {
         editing = false;
         return;
     }
+    if (row.kind == kChoice) {
+        const auto& choice = pad::kChoices[std::size_t(row.index)];
+        pad.*choice.field = (pad.*choice.field + 1) % choice.count();
+        editing = false;
+        return;
+    }
     if (row.kind == kPreset) {
-        // 1 swaps the sticks; 2 is the same layout as 0, under its own name.
-        const pad::Config keep = pad;
-        pad = pad::Config{};
-        pad.deadzone = keep.deadzone;
-        pad.cursor_speed = keep.cursor_speed;
+        // 1 swaps the sticks; 2 is the same layout as 0, under its own name; 3 is pad::resurrected_bindings.
+        // The rows above it stay as set.
+        pad.bindings = row.index == 3 ? pad::resurrected_bindings() : pad::Bindings{};
+        pad.swap_confirm = false;
         pad.swap_sticks = row.index == 1;
         editing = false;
         return;
@@ -255,7 +271,7 @@ void ControlsUI::pad_edit(pad::Button pressed, std::uint32_t now_ms) {
     if (pressed == pad::Button::Count) return;
     const auto action = pad::Action(row.index);
     if (pad::is_dpad(pressed) && (pad::kWhere[std::size_t(action)] & pad::kDpadHops) != 0) {
-        pad_message = "The d-pad moves the cursor in panels";
+        pad_message = "The d-pad steps the choices in panels";
         message = 0;
         message_ms = now_ms;
         editing = false;
@@ -264,7 +280,7 @@ void ControlsUI::pad_edit(pad::Button pressed, std::uint32_t now_ms) {
     const std::size_t slot = column == 1 ? 0 : 1;
     pad_message.clear();
     for (std::size_t other = 0; other < std::size_t(pad::Action::Count); ++other) {
-        if (other == std::size_t(action) || (pad::kWhere[other] & pad::kWhere[std::size_t(action)]) == 0) continue;
+        if (other == std::size_t(action) || !pad::exclusive(pad::Action(other), action)) continue;
         for (auto& button : pad.bindings.buttons[other])
             if (button == pressed) {
                 button = pad::Bindings::kNone;
@@ -412,7 +428,7 @@ ControlsUI::Result ControlsUI::input(const Scene& scene, const std::vector<std::
     return result;
 }
 
-void ControlsUI::draw(std::vector<std::uint8_t>& framebuffer, const Scene& scene, std::uint32_t now_ms) const {
+void ControlsUI::draw(const Canvas& framebuffer, const Scene& scene, std::uint32_t now_ms) const {
     const auto& pal = palette(scene);
     const auto& text_font = font(scene);
     const auto text = [&](const std::string& words, int left, int baseline, int colour) {
@@ -420,12 +436,7 @@ void ControlsUI::draw(std::vector<std::uint8_t>& framebuffer, const Scene& scene
         text_font.draw_tinted(framebuffer, std::uint32_t(ui_width()), std::uint32_t(ui_height()), pal, left, glyph_top(text_font, baseline), words, rgb[0], rgb[1], rgb[2]);
     };
     const auto darken = [&](int left, int top, int width, int height) {   // FUN_0046efd0 colour 0, mode 1: half
-        for (int py = std::max(0, top); py < std::min(ui_height(), top + height); ++py)
-            for (int px = std::max(0, left); px < std::min(ui_width(), left + width); ++px)
-                for (int channel = 0; channel < 3; ++channel) {
-                    auto& value = framebuffer[(std::size_t(py) * std::size_t(ui_width()) + std::size_t(px)) * 4 + std::size_t(channel)];
-                    value = std::uint8_t(value / 2);
-                }
+        framebuffer.darken(left, top, left + width, top + height, 1, 2);
     };
     const auto cel = [&](const d2d::dc6::Sprite& sprite, int frame_index, int left, int bottom) {   // FUN_004f6480 draw mode 5
         if (frame_index < 0 || std::uint32_t(frame_index) >= sprite.frames_per_direction()) return;
@@ -449,9 +460,13 @@ void ControlsUI::draw(std::vector<std::uint8_t>& framebuffer, const Scene& scene
             if (pad_row.index == 2) return std::to_string(int(std::lround(pad.deadzone * 100))) + "%";
             return std::to_string(int(std::lround(pad.cursor_speed)));
         }
+        if (pad_row.kind == kChoice) {
+            const auto& choice = pad::kChoices[std::size_t(pad_row.index)];
+            return slot == 0 ? std::string{} : std::string(choice.values[std::size_t(std::clamp(pad.*choice.field, 0, choice.count() - 1))]);
+        }
         if (pad_row.kind != kPadAction) return "";
         const auto button = pad.bindings[pad::Action(pad_row.index)][slot == 1 ? 0 : 1];
-        return button == pad::Bindings::kNone ? string_id(scene, 0xeb2) : std::string(pad::label(family, button));
+        return button == pad::Bindings::kNone ? string_id(scene, 0xeb2) : pad::glyph(button);
     };
     // The edited key blinks by the frame count (0x7c02d0), at the client's 25 a second on any display.
     const bool blink_off = editing && (now_ms / 40 & 0xf) <= 4;
@@ -485,7 +500,10 @@ void ControlsUI::draw(std::vector<std::uint8_t>& framebuffer, const Scene& scene
                        : !click && key_at(0) == keys::kNone && key_at(1) == keys::kNone ? 1   // a click row has its own mouse button: never red
                        : key != keys::kNone ? 4 : 5;
             }
-            text(words, panel_left() + 0x1e + (slot == 1 ? key_column() : 2 * key_column()), baseline, colour);
+            const int left = panel_left() + 0x1e + (slot == 1 ? key_column() : 2 * key_column());
+            if (pad_page && kPadRows[std::size_t(row)].kind == kPadAction && pad::plain(family, words) != words)
+                draw_prompt(framebuffer, scene, left, baseline - 14, words, kPromptGold, {}, 0);   // the list's rows are 18 apart
+            else text(words, left, baseline, colour);
         }
     }
     // The scroll bar (textslid): its trough, thumb and arrows.
