@@ -1648,9 +1648,13 @@ schedule: every twelfth frame it resets rooms in any player's depth-1 near
 set, ages the others, and after age 10 removes their room index from the
 server and client lay orders. The population bit stays set, so returning
 re-lays shared edges without rolling presets, object groups or monsters a
-second time. ponytail: d2d does not yet draw a new room1 seed on the return,
-does not apply `FUN_0061ba30`'s room flags and town/Summit whole-level gate,
-and keeps live units in the level instead of storing/remaking them. game.exe frees a
+second time. `sweep_idle_rooms` also applies `FUN_0061ba30` (`room_may_go`): a
+room holding an end of an open town portal (object 59, `World::portal`) is
+kept (it keeps ageing and goes the sweep after the pair closes), and a town or
+the Summit goes only while none of its rooms is in a player's depth-1 near
+set (d2d's status below 2; a room not in that set is past status 1).
+ponytail: d2d does not yet draw a new room1 seed on the return, pins no
+red or quest portal's room (its other `FUN_0061aed0` callers), and keeps live units in the level instead of storing/remaking them. game.exe frees a
 room about 5 s after the last player moves 2+ rooms away, and rebuilds it on
 return, with a new room1 seed, its edge tiles re-laid against the rooms
 up then, and its units restored from storage. d2d lays a room as it comes
@@ -1921,7 +1925,7 @@ d2d has no room1 or dungeon record, so these functions show up in d2d as the ste
 - object groups (`objgroups.cpp`): `FUN_0061a210`, `FUN_0061a1f0`, `FUN_0061abf0` in `FUN_00552560`'s gate; `FUN_0061ac10` and `FUN_00619e50` in `FUN_0054db50`'s ways in;
 - `FUN_00619f60` (a room's unit list head, `deaths.cpp`), `FUN_0061ad30` (`area_at`), `FUN_0061a1d0` (a warp's name), `FUN_006196a0` (the automap's wall list), `FUN_0061aa60` (the Day), `FUN_0061ab70` / `FUN_0061aaf0` (`level_ids.hpp`), `FUN_0061a010` / `FUN_0061a040` (the level's walk grid in place of each room1's record).
 
-Not ported, with a `ponytail:` note above `sweep_idle_rooms`: `FUN_0061a3f0` (`FUN_0061ba30`'s gate on freeing a room1) and `FUN_0061aed0` (the room2 pin, flag 0x400000, that keeps a portal's room). d2d frees any room nobody has seen for 10 sweeps.
+`FUN_0061a3f0` / `FUN_0061ba30` (the gate on freeing a room1) are `room_may_go`; `FUN_0061aed0` (the room2 pin, flag 0x400000) is modelled for town portal ends only (`sweep_idle_rooms`' `pins`), with a `ponytail:` note above it for the other callers.
 
 Left as oracle-only, and why:
 
