@@ -482,6 +482,8 @@ auto World::clear_talkers(int level_id, int npc) -> bool {
     return !ids.empty();
 }
 
+// A player goes out of the game (FUN_00555600, FUN_005349d0), saved first: their party, quest lists, talks and portal
+// let go of them. The answer is why the save failed, or that they can't go; empty when saved.
 auto World::leave(int id) -> std::string {
         const auto found = std::ranges::find(players, id, [](const auto& player) { return player->id; });
         if (found == players.end()) return "no such player";
@@ -820,6 +822,7 @@ auto World::show_palace() -> void {
         }
     }
 
+// The dead player back in their act's town at full life (FUN_0054c0e0), their screen's party with them.
 auto World::respawn(std::uint32_t now_ms) -> void {
         if (split_levels && !in_town(level)) {               // stage 9: back to their act's town, their screen's party with them (go_alone's rule)
             const Level* act_town = game_data->town_of(level->id);
