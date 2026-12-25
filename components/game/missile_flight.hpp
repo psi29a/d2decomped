@@ -244,7 +244,7 @@ void missiles_update(const Level& level, std::vector<Missile>& ms_, std::span<Fo
     // x it. It returns 3: the hit's damage, and it ends. tools/emu/missmode.py 5ab700 / 5ab820. The client's own
     // hit 28 (FUN_004d02e0 -> FUN_004d01d0) sends the same eight.
     const auto leave_goo = [&](const Missile& missile) {
-        const auto* sub = missile.info->hit_sub_info;
+        const auto* sub = missile.info ? missile.info->hit_sub_info : nullptr;
         if (!sub || missile.owner < 0) return;
         Missile goo = missile_from(missile, *sub, missile.x, missile.y, 0, 0, now_ms);
         goo.skill = missile.skill;

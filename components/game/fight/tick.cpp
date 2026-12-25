@@ -385,7 +385,7 @@ auto Fight::engage(std::uint32_t now_ms) -> std::optional<std::pair<float, float
         if (!target.alive() || target.ally_not_interact(*game_data, mon_level ? mon_level->id : 0)) { actor->attack_mon = -1; return std::nullopt; }
         const auto* skill = game_data->skills.get(actor->attack_skill);
         if (skill && (missile_skill(*skill) || spot_skill(*skill))) {   // from here, at it
-            cast_missile(actor->attack_skill, target.unit.x, target.unit.y, now_ms);
+            static_cast<void>(cast_missile(actor->attack_skill, target.unit.x, target.unit.y, now_ms));   // refused, a held button asks again next tick
             return std::nullopt;
         }
         if (skill && moving_skill(*skill) && (skill->srvdofunc != ServerDoFunction::kCharge || std::hypot(target.unit.x - actor->player.x, target.unit.y - actor->player.y) > kMeleeReach)) {
