@@ -75,7 +75,10 @@ The pet's room is read a second time for the act byte at `+0x18` and for
 the act pointer `game+0xbc+act*4` at `+0x1c`, the two words an act change
 writes too (act1-end.md:699); `FUN_0064c040` links the pet into its room's
 list on each side of `+0xc8` bit 0x10000 (act1-end.md:702) and
-`FUN_00573780(game, pet)` queues its event 2 (objects.md:279). A zero
+`FUN_00573780(game, pet)` queues its event 2 two frames on (objects.md:279)
+when it stands (mode 1), or whatever its mode for classes 110, 118, 136 and
+247 (0x573838). One caught walking gets none: its walk ends with no path left
+and thinks at once (`FUN_005a8030`; read, not run). A zero
 answer from `FUN_0063ea40` with a path at `+0x2c` restamps it through
 `FUN_00648c30(path, 0x100)`. `tools/emu/pet_reposition.py` hooks the room-list
 and event helpers and checks their arguments, call order and the routine's own

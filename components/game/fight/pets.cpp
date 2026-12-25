@@ -297,12 +297,16 @@ auto Fight::merc_lost() -> void {
     }
 
 // FUN_00574cc0: on its owner's own subtile, no free spot looked for, its path dropped, and standing it thinks again two
-// frames on (FUN_00573780).
-static void put_on_owner(Monster& pet, float x, float y, std::uint32_t now_ms) {
+// frames on (FUN_00573780, mode 1's case). A walk has no path left, so it ends and thinks at once (FUN_005a8030).
+static void put_on_owner(const GameData& game_data, Monster& pet, float x, float y, std::uint32_t now_ms) {
     pet.unit.x = x; pet.unit.y = y; pet.unit.goal_x = x; pet.unit.goal_y = y;
     pet.unit.walking = false; pet.unit.path.clear();
     pet.home_x = x; pet.home_y = y;
     if (pet.mode == "NU") pet.next_act = now_ms + 2 * 40;
+    else if (pet.mode == "WL" || pet.mode == "RN") {
+        set_mode(game_data, pet, "NU", now_ms);
+        pet.next_act = now_ms;
+    }
 }
 
 // FUN_005754b0 walks the lists: a pet in none stays where it was.
@@ -319,9 +323,10 @@ auto Fight::pets_relocate(const Level* from, const Level* destination, float x, 
         for (auto& pet : actor->pets) {
             if (pet.where != from || pet.shot_skill >= 0 || !pet.monster.alive() || pet.unlisted) continue;
             pet.where = destination; pet.target = -1; pet.target_hero = -1;
-            put_on_owner(pet.monster, x, y, now_ms);
+            pet.chase = pet.to_owner = false;
+            put_on_owner(*game_data, pet.monster, x, y, now_ms);
         }
-        if (actor->merc && actor->merc->mode != "DT") put_on_owner(*actor->merc, x, y, now_ms);
+        if (actor->merc && actor->merc->mode != "DT") put_on_owner(*game_data, *actor->merc, x, y, now_ms);
     }
 
 auto Fight::pet_aura(Pet& pet, std::uint32_t now_ms) -> void {
