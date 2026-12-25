@@ -85,23 +85,31 @@ void test_items() {
 void test_rumble() {
     assert(rumble_scale(0) == 0.f && rumble_scale(2) < rumble_scale(1) && rumble_scale(1) < rumble_scale(3));
     Rumbler rumbler;
-    const std::vector<int> none, ring{ 7 };
-    assert(rumbler.step(100, 100, none, none).strength == 0.f);
+    const std::vector<int> none, ring{ 7 }, amulet{ 9 };
+    const auto shake = [&](int life, const std::vector<int>& dropped, const std::vector<int>& carried, int who = 0) { return rumbler.step(who, life, 100, dropped, carried); };
+    const Shake still = shake(100, none, none);
+    assert(still.strength == 0.f);
     // A unique shakes as it drops, once; one the hero put down doesn't.
-    const Shake drop = rumbler.step(100, 100, ring, none);
-    assert(drop.strength > 0.f && drop.length_ms > Shake{}.length_ms && rumbler.step(100, 100, ring, none).strength == 0.f);
-    const std::vector<int> amulet{ 9 };
-    assert(rumbler.step(100, 100, none, amulet).strength == 0.f && rumbler.step(100, 100, amulet, none).strength == 0.f);
+    const Shake drop = shake(100, ring, none), lies = shake(100, ring, none);
+    assert(drop.strength > 0.f && drop.length_ms > Shake{}.length_ms && lies.strength == 0.f);
+    const Shake worn = shake(100, none, amulet), put_down = shake(100, amulet, none);
+    assert(worn.strength == 0.f && put_down.strength == 0.f);
     // Life running low shakes once, and again only after it has come back up.
-    static_cast<void>(rumbler.step(32, 100, none, none));
-    assert(rumbler.step(29, 100, none, none).strength == 1.f && rumbler.step(28, 100, none, none).strength == 0.f);
-    assert(rumbler.step(35, 100, none, none).strength == 0.f && rumbler.step(29, 100, none, none).strength < 1.f);
-    static_cast<void>(rumbler.step(60, 100, none, none));
-    assert(rumbler.step(29, 100, none, none).strength == 1.f);
+    static_cast<void>(shake(32, none, none));
+    const Shake low = shake(29, none, none), lower = shake(28, none, none), some = shake(35, none, none), dips = shake(29, none, none);
+    assert(low.strength == 1.f && lower.strength == 0.f && some.strength == 0.f && dips.strength < 1.f);
+    static_cast<void>(shake(60, none, none));
+    const Shake low_again = shake(29, none, none);
+    assert(low_again.strength == 1.f);
+    // The screen goes to a partner with less life, and back: neither was hit.
+    static_cast<void>(shake(100, none, none));
+    const Shake partner = shake(20, none, none, 1), partner_hit = shake(10, none, none, 1), back = shake(100, none, none);
+    assert(partner.strength == 0.f && partner_hit.strength > 0.f && back.strength == 0.f);
     // A new game's ids start again.
-    static_cast<void>(rumbler.step(0, 0, none, none));
-    static_cast<void>(rumbler.step(100, 100, none, none));
-    assert(rumbler.step(100, 100, ring, none).strength > 0.f);
+    static_cast<void>(rumbler.step(0, 0, 0, none, none));
+    static_cast<void>(shake(100, none, none));
+    const Shake next_game = shake(100, ring, none);
+    assert(next_game.strength > 0.f);
 }
 
 }  // namespace
