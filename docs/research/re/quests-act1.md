@@ -874,7 +874,7 @@ Per-player passes at the kill, in order:
   - adds the chest unit id to d+0x68 (dedupe, max 8);
   - calls `FUN_005954f0`;
   - if d+0x118 && !d+0x119 → `FUN_005417d0(game, chest, 7, frame+10, 0, 0)`.
-- Object event 7 for class 0x173 → `FUN_005449e0` (call at 0x544d91) → **`FUN_005956c0`**, which does the same retry.
+- Object event 7 for class 0x173 → `FUN_005449e0` (call at 0x544d91) → **`FUN_005956c0`**, which reaches the same retry by a shorter road: it fastcalls on that record and its carried word, pushes both onto `FUN_005954f0(record, [record+0x18])`, then takes `FUN_005417d0([record+0x4], carried, 7, [game+0xa8] + 10, 0, 0)` under the same two bytes (`+0x118` nonzero and `+0x119` clear) and hands back that callee's answer, or the quest data block's pointer when it did not run. Traced in quest-object-event-dispatch.md; oracle `tools/emu/object_event_retry.py`.
 
 **`FUN_005954f0(game, d)`** runs only if d+0x118 && !d+0x119 && chest count > 0. For each chest:
 
