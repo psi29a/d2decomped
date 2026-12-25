@@ -459,15 +459,28 @@ auto World::raise_golem(std::uint32_t now_ms) -> void {
 // A talker's node goes as it leaves the level or the game (d2d's call: game.exe's
 // FUN_00579130 resets a talker, then unlinks it through FUN_00572e00; its callers
 // FUN_005350f0 / FUN_005351c0 aren't traced). An emptied list goes with it.
-// ponytail: an NPC a quest takes away (Anya home FUN_005890b0, Nihlathak
-// FUN_005893e0, Jerhyn FUN_0059ef70 / FUN_0059f0c0) keeps its list here, where
-// game.exe clears it and resets each talker (FUN_00573180 with DL 0x62), and
-// Tristram's Cain goes without waiting for his talkers (FUN_005928c0 queues
-// FUN_00592880 while FUN_00572dc0 says one's listed).
+// ponytail: the 0x62 each talker is sent when a quest clears an NPC's list
+// (FUN_0053d6d0: the client shuts its NPC window, FUN_004b5320) has no event in
+// d2d's session, and the callback's 0x5d quest alert (FUN_00589070 /
+// FUN_00592880) isn't sent.
 void World::drop_talker(int player_id) {
     if (auto* player = player_by_id(player_id)) release_orifice(*player);   // FUN_005350f0 / FUN_00555500 end any interaction
     for (auto& [npc, list] : npc_talkers) list.remove(player_id);
     std::erase_if(npc_talkers, [](const auto& entry) { return entry.second.talkers.empty(); });
+}
+
+// A quest takes an NPC away (FUN_00573180, flag 0, no callback): the NPC's
+// talkers, newest first, are told (FUN_0053d6d0 DL 0x62) and reset
+// (FUN_00554190: their interaction ends, d2d's `talking`), then the list is
+// empty (FUN_00572dc0). True when anyone was listed.
+auto World::clear_talkers(int level_id, int npc) -> bool {
+    const auto found = npc_talkers.find({ level_id, npc });
+    if (found == npc_talkers.end()) return false;
+    const auto ids = found->second.clear();
+    npc_talkers.erase(found);
+    for (const int id : ids)
+        if (auto* player = player_by_id(id)) std::ranges::replace(player->talking, npc, -1);
+    return !ids.empty();
 }
 
 auto World::leave(int id) -> std::string {

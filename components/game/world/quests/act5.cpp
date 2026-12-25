@@ -102,7 +102,9 @@ auto World::act5_chain() -> void {
 auto World::act5_enter(const Level& from, const Level& into) -> void {
         siege.enter(quests(), from.id, into.id);
         rescue.enter(quests(), from.id, into.id, actor->id);
+        const bool was_gone = prison.town_left;
         prison.enter(quests(), from.id, into.id);
+        if (!was_gone && prison.town_left) nihlathak_leaves();
         act5_hide();
         betrayal.enter(quests(), from.id, into.id);
         eve.enter(quests(), from.id, into.id);
@@ -166,8 +168,10 @@ auto World::act5_said(int hc_idx, int message_string) -> void {
         // Prison of Ice (FUN_00589580): Malah's potion and scroll (FUN_005466b0,
         // normal); Anya's item, rare at the player's level, rand(count) on the
         // quest seed (FUN_005438b0); Anya home (FUN_005890b0, FUN_005891d0).
+        const bool was_gone = prison.town_left;
         const auto heard = prison.said(quests(), hc_idx, message_string, carries(d2d::rules::PrisonQuest::kPotionCode), carries(d2d::rules::PrisonQuest::kScrollCode),
                                        actor->character.header.active_difficulty(), actor->character.header.cls, [&] { return fight.spawning.quests.next(); });
+        if (!was_gone && prison.town_left) nihlathak_leaves();
         if (heard.give) {
             give_item(heard.give, now, heard.rare ? int(actor->character.stats.get(d2d::d2s::kLevel)) : 1, heard.rare ? 6 : 2);
             d2d::log::info("Prison of Ice: {} gives {}", hc_idx == d2d::rules::PrisonQuest::kAnya ? "Anya" : "Malah", heard.give);
@@ -418,6 +422,20 @@ auto World::rescue_update(std::uint32_t now_ms) -> void {
                 act_as(was);
                 d2d::log::info("Rescue on Mount Arreat: cage {}'s portal ({} freed, {} dead of {})", slot, rescue.freed, rescue.dead, rescue.made);
             }
+        }
+    }
+
+// Harrogath's Nihlathak goes as the record's +0x88 is set (FUN_005893e0 ->
+// FUN_00589340): his talkers first, listed or not, are told and reset
+// (FUN_00573180), then his unit goes whatever they were doing. Hidden here when
+// the acting player is in town; the others as their level comes up (act5_hide).
+auto World::nihlathak_leaves() -> void {
+        const Level* town = game_data->level(d2d::rules::level_ids::kHarrogath);
+        if (!town) return;
+        for (std::size_t i = 0; i < town->npcs.size(); ++i) {
+            if (town->npcs[i].hc_idx != d2d::rules::act5_detail::kNihlathak) continue;
+            static_cast<void>(clear_talkers(town->id, int(i)));   // listed or not, he goes
+            if (level == town && i < npc_states.size()) npc_states[i].hidden = true;
         }
     }
 
