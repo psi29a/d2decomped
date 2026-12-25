@@ -500,7 +500,7 @@ auto ClientSession::walk(const Mouse& mouse, bool over_ui, Audio& audio, std::ui
             const bool field = !loot_chooser.open && pad_field() && !game_menu.open && !chat_typing && !gold_box;
             const bool touch_field_walk = touch_enabled && last_device == touch::LastDevice::Touch && touch_shows_field_controls();
             if (!touch_field_walk)
-                pad_walk(pad, focused().player, view.dead && !view.ghost, field, to_world);   // a ghost walks
+                pad_walk(pad, lan_client ? view.player : focused().player, view.dead && !view.ghost, field, to_world);   // a ghost walks; a LAN client's own World never moves: the host's View
             else if (pad.walking) {
                 to_world(cmd::Move{ focused().player.x, focused().player.y, true });
                 pad.walking = false;
