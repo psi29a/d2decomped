@@ -482,7 +482,7 @@ auto World::deal(const Command& command, std::uint32_t now_ms) -> bool {
                     }
                     d2d::rules::quest::set(quests(), 15, 0); d2d::rules::quest::set(quests(), 15, 13);
                     d2d::rules::NpcReturns::mark(congrats(), 1);                   // FUN_00544fa0(1): Lut Gholein's
-                    movie = 3;                                                     // S->C 0x61 {3}: Act03start
+                    start_movie(3);                                                // S->C 0x61 {3}: Act03start (FUN_005467e0)
                 }
                 set_waypoint(waypoint_index(*game_data, d2d::rules::level_ids::kKurastDocks));
                 arrive(docks, docks->start.first, docks->start.second, "Meshif's boat");
@@ -498,7 +498,7 @@ auto World::deal(const Command& command, std::uint32_t now_ms) -> bool {
             const Level* lut_gholein = game_data->level(d2d::rules::level_ids::kLutGholein);
             if (!lut_gholein || lut_gholein->start.first < 0) { d2d::log::warn("Lut Gholein didn't build; the caravan stays"); return true; }
             if (!quest::bit(quests(), 7, 0)) {                                 // S->C 0x61 {2}: Act02start; FUN_00544fa0(0): the camp's
-                d2d::rules::quest::set(quests(), 7, 0); d2d::rules::quest::set(quests(), 7, 13); movie = 2;
+                d2d::rules::quest::set(quests(), 7, 0); d2d::rules::quest::set(quests(), 7, 13); start_movie(2);
                 d2d::rules::NpcReturns::mark(congrats(), 0);
             }
             set_waypoint(waypoint_index(*game_data, d2d::rules::level_ids::kLutGholein));
@@ -800,6 +800,7 @@ auto World::apply(const Command& command, std::uint32_t now_ms) -> void {
             return;
         }
         if (std::holds_alternative<cmd::CloseStorage>(command)) {
+            actor->storage_open = false;   // FUN_00554190, as FUN_00564d50 (0x12) and FUN_00566ae0 (0x17) end the interaction
             tome_rebuild();
             return;
         }

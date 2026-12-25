@@ -336,6 +336,7 @@ Good: `level 2: 20/20 seeds match game.exe`.
 | Quest list cleanup (`FUN_00543590`, allocator hooked; `--mutation-check` three ways) | `uv run python quest_free_list.py` | `ok: 24 quest list cleanup cases` |
 | Quest frontier accessors (nine functions, lookup hooked; `--mutation-check` nine ways) | `uv run python quest_frontier.py` | `ok: 216 quest frontier cases` |
 | Four small unit helpers (FUN_00622e70, FUN_0063a130, FUN_0062a0a0, FUN_00554120; stat, state-list, item-flag, name and sprintf callees hooked; `--mutation-check` 11 ways) | `uv run python items_objects_helpers.py --exe /path/to/Game.exe` | `ok: 31 cases over 4 functions` |
+| Is the player busy, and the movie flag's clear (FUN_00535060 with FUN_00554100 for real; FUN_005350b0; player data, cursor item and fatal path hooked; `--mutation-check` 6 ways) | `uv run python player_busy.py [--exe /path/to/Game.exe]` | `ok: 42 cases over 2 functions` |
 | Quest item and party check (`FUN_00591cd0`, callees hooked; `--mutation-check` three ways) | `uv run python quest_horadric_party.py` | `ok: 48 quest item party cases` |
 | Quest callback wrapper (`FUN_005b30e0`, receiver hooked; `--mutation-check` three ways) | `uv run python quest_izual_forward.py` | `ok: 24 quest callback wrapper cases` |
 | Quest level warning (`FUN_00545cd0`, lookups and warning hooked; `--mutation-check` three ways) | `uv run python quest_level_warning.py` | `ok: 72 quest level warning cases` |

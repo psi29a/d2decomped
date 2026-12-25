@@ -38,6 +38,7 @@ bool on_centre(float value) {
 
 }  // namespace
 
+// A walk to an NPC ends on another action; the talk's menu is shut before the next click.
 int main() try {
     const char* mpq_dir = std::getenv("D2_MPQ_DIR");
     if (!mpq_dir || !fs::exists(fs::path(mpq_dir) / "d2data.mpq")) { std::printf("SKIP: no d2data.mpq (D2_MPQ_DIR)\n"); return D2D_TEST_SKIPPED; }
@@ -146,6 +147,7 @@ int main() try {
         });
     };
     assert(talks() == 1);
+    world.apply(cmd::Chat{ -1 }, now);   // the menu shut (C->S 0x30): a talk in progress is an interaction (FUN_00535060)
 
     // In reach, a hit waits: no talk during the flinch, and it talks after.
     world.apply(cmd::Interact{ npc }, now);
