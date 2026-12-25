@@ -367,7 +367,7 @@ hooked; the oracle checks the loader's own pointer guards and writes.
 | `FUN_006552e0` | Loads superuniques (0x34): the first row of each hcIdx below 0x42 into `0x96c710`; a hcIdx with none is fatal (0x782) |
 | `FUN_006556e0` | Superunique row n (0x34 bytes at `0x96c704`), 0 for n >= count (signed) |
 | `FUN_00655710` | The superunique count |
-| `FUN_00655720` | Loads hireling (0x118): NameFirst / NameLast strings at `+0x114` / `+0x116` (checked in the expansion: lines 0x816..0x818), the first row per (version 0 / 100, `+4`) into `0x96bdd8` |
+| `FUN_00655720` | Loads hireling (0x118): NameFirst / NameLast strings at `+0x114` / `+0x116` (checked in the expansion: lines 0x816..0x818), the first row per (version 0 / 100, `+4`) into `0x96bdd8`, only for a signed row id below 0x100 (bugs.md 73) |
 | `FUN_006562b0` | Frees it and clears that index |
 | `FUN_00656390` | (expansion, name string, after): the next hireling row of that version whose name range holds the string |
 | `FUN_00656440` | (expansion, id, after): the next row of that version with `+8` == id |
@@ -568,7 +568,8 @@ game.exe 1.14d: the table loaders, the freers and four getters (4,050 cases,
 record size and the row-count address, then writes a scripted row count and
 returns a scripted table. The link creator `0x6bd040`, the table and link
 frees, the pool free, the fatal path, `D2CheckExpansionGame` `0x408f20` and
-the string lookup `0x524d30` are hooked and logged; `strchr` runs for real. Each
+the string lookup `0x524d30` are hooked and logged (the lookup's log holds its name pointer only; its output
+pointer is not checked); `strchr` runs for real. Each
 loader and freer case fills the data page `0x96b000..0x96e000` with random
 dwords and requires the dwords that changed to be exactly the ones the model writes. Re-check:
 `cd tools/emu && uv run python monster_loaders.py` (needs `D2_MPQ_DIR`; no MPQ
