@@ -432,7 +432,12 @@ auto World::stamina_frame() -> void {
 // The client runs the look for its own player's level only (split levels: a lead elsewhere looks at nothing here).
 auto World::look_viewer() const -> const UnitState* { return here(lead()) ? &lead().player : nullptr; }
 
+// One game frame (FUN_0052fc20): the movie flags off first, then the level's turns.
 auto World::tick(std::span<const Order> orders, std::uint32_t now_ms, std::uint32_t last_ms) -> void {
+        // The movie flag goes off on C->S 0x48 (FUN_0054c590 -> FUN_005350b0: player data +0x4c = 0)
+        // as the client's movie ends. d2d's screen takes `movie` and plays it between two ticks
+        // (apps/d2d/main.cpp), so a tick that finds none pending is that report.
+        if (movie < 0) each_player_anywhere([](Player& player) { player.cutscene = false; });
         // The day moves a frame a tick (40 ms); a stall doesn't fast-forward it.
         if (now_ms - day_at > 1000) day_at = now_ms;
         day_frames.clear();
@@ -710,9 +715,11 @@ auto World::tick_level(std::span<const Order> orders, std::uint32_t now_ms, std:
             for (const auto& order : orders) if (order.player == player.id) cmds.push_back(order.command);
             // A skill command this tick means the button is still down, left or
             // right. A spell was ignored here, so a held cast stopped after one.
-            const bool button = std::ranges::any_of(cmds, [](const Command& command) {
-                return std::holds_alternative<cmd::Move>(command) || std::holds_alternative<cmd::UseSkill>(command);
-            });
+            // A mouse's walk is that button too; a pad's is its stick, which says nothing of the skill's button.
+            const bool casts = std::ranges::any_of(cmds, [](const Command& command) { return std::holds_alternative<cmd::UseSkill>(command); });
+            const bool walks = std::ranges::any_of(cmds, [](const Command& command) { return std::holds_alternative<cmd::Move>(command); });
+            const bool button = casts || (walks && !actor->attack_pad);
+            if (walks && !button && actor->pmode < 0) actor->attack_mon = actor->attack_player = -1;   // let go of on the way: the stick steers
             const bool resurrect = std::ranges::any_of(cmds, [](const Command& command) { return std::holds_alternative<cmd::Resurrect>(command); });
             // Back in camp after dying: alone, or in co-op once no one's left alive. A dead
             // hardcore character leaves the game instead (FUN_0054c0e0: flag 4 at 0054c12c,
@@ -810,6 +817,7 @@ auto World::tick_level(std::span<const Order> orders, std::uint32_t now_ms, std:
                     } else if (npc.operate_fn == d2d::rules::operate_fn::kStash) {
                         // 0x564cd0: OperateFn 32's.
                         tome_rebuild();   // the stash's operate (FUN_005bf0c0, object 0x10b): interaction 4, then FUN_0055fa40
+                        actor->storage_open = true;   // FUN_00564cd0: FUN_00554120(player, 2, id), kept till its close button
                         actor->events.push_back(ev::OpenUI{ ev::OpenUI::stash, actor->interact_npc });
                     } else if (npc.operate_fn == d2d::rules::operate_fn::kWaypoint) {
                         // FUN_00584e30: touching activates this level's waypoint
@@ -835,13 +843,13 @@ auto World::tick_level(std::span<const Order> orders, std::uint32_t now_ms, std:
                         // NPC (FUN_00554d00), the NPC is dying (mode 0 / 0xc) or the player is busy
                         // (FUN_00535060: an item in the hand, FUN_0063c1e0 of the inventory), nor
                         // with Tristram Cain once a talk with him closed (a1q4 +0x93, FUN_00594610).
-                        // ponytail: FUN_00535060's other two aren't kept by d2d's World: an interaction
-                        // (FUN_00554100: 0 a trade, 1 an NPC, 2, 4 the stash or the Cube) and the cutscene
-                        // flag (player data +0x4c: on as a movie starts, FUN_005467e0 / FUN_00546ac0 /
-                        // FUN_0058e740 / FUN_005b4a80 / FUN_005b5880; off on C->S 0x48, FUN_005350b0).
+                        // FUN_00535060's three arms are one player_busy: the hand, an interaction
+                        // (an NPC's talk or the stash) and the movie flag.
+                        // ponytail: a trade, the waypoint's and other objects' panels, the Cube
+                        // aren't kept as interactions (busy.cpp).
                         const d2d::rules::TalkGate gate{ .interacting = actor->talking[0] >= 0 && actor->talking[0] != actor->interact_npc,
                                                          .dying = state.mode == "DT" || state.mode == "DD",
-                                                         .busy = actor->held.has_value(),
+                                                         .busy = player_busy(*actor),
                                                          .cain_done = npc.hc_idx == d2d::rules::CainQuest::kCain && cain.tristram_talked };
                         const auto joined = npc_talkers[{ level->id, actor->interact_npc }].add(actor->id, gate);
                         // A hire NPC rolls its list as the player joins its talkers (FUN_00572c10 ->
@@ -1007,7 +1015,7 @@ auto World::tick_level(std::span<const Order> orders, std::uint32_t now_ms, std:
         // Each NPC heeds the nearest player with a "!" for them (FUN_005dde80, rules::npc_visitor_pick).
         std::vector<const UnitState*> visitors(npc_states.size(), nullptr);
         // Each NPC's talk: a player among this level's talkers for it (FUN_00572dc0), and
-        // its visitor busy (FUN_00535060: d2d asks whether that player has a talk open).
+        // its visitor busy (FUN_00535060, player_busy).
         std::vector<NpcHeed> talk(npc_states.size());
         for (std::size_t i = 0; i < talk.size(); ++i)
             if (const auto talkers = npc_talkers.find({ level->id, int(i) }); talkers != npc_talkers.end()) talk[i].listed = talkers->second.any();
@@ -1021,7 +1029,7 @@ auto World::tick_level(std::span<const Order> orders, std::uint32_t now_ms, std:
             for (std::size_t i = 0; i < npc_states.size(); ++i)
                 if (const int pick = d2d::rules::npc_visitor_pick(int(std::floor(npc_states[i].x * 5)), int(std::floor(npc_states[i].y * 5)), candidates[i]); pick >= 0) {
                     visitors[i] = &players[std::size_t(pick)]->player;
-                    talk[i].visitor_busy = players[std::size_t(pick)]->talking[0] >= 0;
+                    talk[i].visitor_busy = player_busy(*players[std::size_t(pick)]);
                 }
         }
         std::vector<NpcShot> shots;

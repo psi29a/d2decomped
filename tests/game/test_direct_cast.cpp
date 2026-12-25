@@ -72,7 +72,7 @@ struct Fixture {
             : cmd::UseSkill{ skill, x, y, unit, true };
         // Exercise the same intent after the native-LAN codec as well as local dispatch.
         const auto received = decode(encode(command));
-        assert(received && std::get<cmd::UseSkill>(*received).direct == direct);
+        assert(received && std::get<cmd::UseSkill>(*received).direct == direct && std::get<cmd::UseSkill>(*received).pad == direct);
         world.apply(*received, now);
     }
     void finish(std::uint32_t now = 1000) {
@@ -154,18 +154,42 @@ int main() try {
     shout.cast(kHowl, distant.unit.x, distant.unit.y, true, 1000, distant.id);
     assert(caster.attack_mon == -1 && !caster.player.walking && caster.player.dir == 7);
     assert(caster.cast_x == caster.player.x && caster.cast_y == caster.player.y);
-    Fixture invalid;
-    invalid.cast(kCharge, std::numeric_limits<float>::infinity(), 5, true);
-    assert(invalid.world.actor->pmode < 0 && !invalid.world.actor->smove.active);
-    Fixture disabled;
+    // A spot no level has goes nowhere, with the host's option and without.
+    Fixture invalid, disabled;
     disabled.world.direct_casts = false;
-    disabled.cast(kCharge, disabled.world.actor->player.x + 3, disabled.world.actor->player.y, true);
+    for (Fixture* test : { &invalid, &disabled })
+        for (const int skill : { kCharge, kLeap })
+            for (const float beyond : { std::numeric_limits<float>::infinity(), std::numeric_limits<float>::quiet_NaN(), 1e10f, -1e10f }) {
+                test->cast(skill, beyond, 5, true);
+                test->cast(skill, 5, beyond, true);
+                assert(test->world.actor->pmode < 0 && !test->world.actor->smove.active);
+            }
+    // Without the host's option a pointer's or a finger's Charge at open ground still goes nowhere; a controller's goes where it's placed.
+    disabled.cast(kCharge, disabled.world.actor->player.x + 3, disabled.world.actor->player.y, false);
     assert(disabled.world.actor->pmode < 0 && !disabled.world.actor->smove.active);
+    auto finger = d2d::client::skillpad::direct_cast(kCharge, disabled.world.actor->player.x + 3, disabled.world.actor->player.y, -1, true);
+    finger.pad = false;   // touch waits for the option too, on this machine and joined
+    const auto touched = decode(encode(finger));
+    assert(touched && !std::get<cmd::UseSkill>(*touched).pad && std::get<cmd::UseSkill>(*touched).direct);
+    disabled.world.apply(*touched, 1000);
+    assert(disabled.world.actor->pmode < 0 && !disabled.world.actor->smove.active);
+    disabled.cast(kCharge, disabled.world.actor->player.x + 3, disabled.world.actor->player.y, true);
+    assert(disabled.world.actor->pmode >= 0 && disabled.world.actor->smove.active);
     Fixture blocked;
     auto& hero = *blocked.world.actor;
     const auto mana = hero.character.stats.get(d2d::d2s::kMana);
+    // A refused leap changes nothing, the walk and the target under way included.
+    hero.player.walking = true;
+    hero.attack_mon = 0;
     blocked.cast(kLeap, -1, hero.player.y, true);
     assert(hero.pmode < 0 && hero.character.stats.get(d2d::d2s::kMana) == mana);
+    assert(hero.player.walking && hero.attack_mon == 0);
+    hero.attack_mon = -1;
+    hero.attack_player = 7;
+    blocked.cast(kLeap, -1, hero.player.y, true);
+    assert(hero.pmode < 0 && hero.player.walking && hero.attack_player == 7);
+    hero.player.walking = false;
+    hero.attack_player = -1;
     blocked.cast(kCharge, -1, hero.player.y, true);
     blocked.finish();
     assert(!blocked.field.unit_blocked(hero.player.x, hero.player.y));

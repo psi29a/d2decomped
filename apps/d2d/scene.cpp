@@ -21,14 +21,15 @@
 
 namespace d2d::client {
 
-const std::uint8_t* Scene::monster_map(const Npc& npc) const {
-    if (npc.colour >= 8 && npc.colour < 38) return rand_transforms.size() >= std::size_t(npc.colour - 7) * 256 ? rand_transforms.data() + (npc.colour - 8) * 256 : nullptr;
-    if (npc.colour < 2 || npc.colour > 7 || npc.code.empty()) return nullptr;
-    auto [found, fresh] = palshifts.try_emplace(npc.code);
+const std::uint8_t* Scene::monster_map(const std::string& code, int colour, int row) const {
+    if (colour >= 8 && colour < 38) return rand_transforms.size() >= std::size_t(colour - 7) * 256 ? rand_transforms.data() + (colour - 8) * 256 : nullptr;
+    const int table = Npc::palshift_table(colour, row >= 0 && std::size_t(row) < mon_npc.size() ? mon_npc[std::size_t(row)].hc_idx : -1);
+    if (table < 0 || code.empty()) return nullptr;
+    auto [found, fresh] = palshifts.try_emplace(code);
     if (fresh)
-        if (auto bytes = mpqs.try_read(R"(data\global\monsters\)" + npc.code + R"(\COF\palshift.dat)"))   // 0x477030, 0x477170
+        if (auto bytes = mpqs.try_read(R"(data\global\monsters\)" + code + R"(\COF\palshift.dat)"))   // 0x477030, 0x477170
             found->second.assign(reinterpret_cast<const std::uint8_t*>(bytes->data()), reinterpret_cast<const std::uint8_t*>(bytes->data()) + bytes->size());
-    return found->second.size() >= std::size_t(npc.colour + 1) * 256 ? found->second.data() + npc.colour * 256 : nullptr;
+    return found->second.size() >= std::size_t(table + 1) * 256 ? found->second.data() + table * 256 : nullptr;
 }
 
 const Scene::PlayerAnim& Scene::composite(int d2s_class, int mode, const Appearance& gfx) const {
@@ -51,7 +52,7 @@ const Scene::PlayerAnim& Scene::npc_anim(const Npc& npc, std::string_view mode) 
     for (const auto& component : npc.comp) key += "/" + component;
     auto found = npc_anims.find(key);
     if (found == npc_anims.end()) {
-        found = npc_anims.emplace(key, load_npc_composite(mpqs, npc, mode_text)).first;
+        found = npc_anims.emplace(key, load_npc_composite(mpqs, npc, mode_text, sprite_store)).first;
         if (const auto anim_info = anim_data.find(found->second.name); anim_info != anim_data.end())
             std::tie(found->second.speed, found->second.frames, found->second.action) = std::tuple{ anim_info->second.speed, anim_info->second.frames, anim_info->second.action };
         found->second.kind = npc.root;

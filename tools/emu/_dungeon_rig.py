@@ -246,7 +246,7 @@ class Rig:
 
 
 def run_suite(suite, mutations, description, argv_mutation_check):
-    """Run `suite(rig)` and print the ok line, or run it once per mutation and require each to fail.
+    """Run `suite(rig)` and print the ok line, or run it once unmutated, then once per mutation requiring a Mismatch.
 
     `suite` takes a Rig and returns the case count; the oracle's `set_mutation(name)` is
     the caller's closure over `mutations`, which is a dict name -> setter(bool).
@@ -257,6 +257,7 @@ def run_suite(suite, mutations, description, argv_mutation_check):
         print(f"ok: {count} {description} cases")
         return
     require(len(mutations) >= 3, "need at least 3 mutations")
+    suite(Rig())   # the unmutated model must pass first: a setup or baseline failure stops the command
     for name, setter in mutations.items():
         setter(True)
         try:

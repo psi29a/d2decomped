@@ -3,6 +3,7 @@
 #include "common.hpp"
 #include "items/items.hpp"
 #include "panels/panels.hpp"
+#include "render/canvas.hpp"
 #include "scene.hpp"
 #include "screen.hpp"
 
@@ -36,7 +37,7 @@ namespace d2d::client {
 // The percentages (rules::panel_hit_chance): the monster's defence or attack rating at its MonStats level
 // for the difficulty (FUN_006538a0: monster_stats; the rating its A1's, else A2's, else S1's), scaled by
 // 10/12 (defence) or 10/15 (rating) in a classic game above Normal unless its Align is 1.
-void draw_char_tooltips(std::vector<std::uint8_t>& framebuffer, const Scene& scene, const d2d::d2s::Stats& stats,
+void draw_char_tooltips(const Canvas& framebuffer, const Scene& scene, const d2d::d2s::Stats& stats,
                         const PanelStats& panel, const Hud& hud, int mouse_x, int mouse_y) {
     if (!hud.header || mouse_x < 0) return;
     const int panel_x = panel_dx(), panel_bottom = ui_height() - panel_dy();   // the panel's x, H + 0x7a285c
@@ -72,11 +73,7 @@ void draw_char_tooltips(std::vector<std::uint8_t>& framebuffer, const Scene& sce
         if (row >= 0) {
             const auto& spot = kSpots[std::size_t(row)];
             const int box_x = panel_x + spot[0], box_y = panel_dy() + spot[1];
-            for (int y = std::max(box_y, 0); y < std::min(box_y + 0x1e, ui_height()); ++y)
-                for (int x = std::max(box_x, 0); x < std::min(box_x + 0x9b, ui_width()); ++x) {
-                    auto* pixel = &framebuffer[(std::size_t(y) * std::size_t(ui_width()) + std::size_t(x)) * 4];
-                    pixel[0] = std::uint8_t(pixel[0] / 4); pixel[1] = std::uint8_t(pixel[1] / 4); pixel[2] = std::uint8_t(pixel[2] / 4);
-                }
+            framebuffer.darken(box_x, box_y, box_x + 0x9b, box_y + 0x1e, 1, 4);
             const int cell = int(scene.font.sheet().frame(0, 0).height);
             scene.font.draw(framebuffer, std::uint32_t(ui_width()), std::uint32_t(ui_height()), pal, panel_x + spot[2], panel_dy() + spot[3] - cell + 1, string_id(scene, 0x103f));
             scene.font.draw(framebuffer, std::uint32_t(ui_width()), std::uint32_t(ui_height()), pal, panel_x + spot[4], panel_dy() + spot[5] - cell + 1,

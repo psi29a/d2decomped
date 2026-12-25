@@ -4,8 +4,8 @@
 // d2d side of tools/emu/cursed_hit.py: it reads its cases (`low high mlvl
 // radius struck target n (kind owned x y alive) x n`, x and y in 16.16
 // subtiles, the target the boss's Monster::chase; kind 0 a player, 1 a pet,
-// 2 / 3 / 4 a monster of alignment 0 / 1 / 2, owned the boss's minion
-// (Monster::party_owner), 5 the boss itself) and prints
+// 2 / 3 / 4 a monster of alignment 0 / 1 / 2, owned 1 the boss's minion, 2 + j
+// unit j's (Monster::party_owner), 5 the boss itself) and prints
 // each with `| low lvl i j ..`: the boss's seed low after ai.cpp's
 // cursed_hit, the level of the Amplify Damage put (`-` none) and the foes it
 // was put on, ascending. Typed-in rows (test_data.hpp); no game data.
@@ -43,7 +43,8 @@ constexpr int kAmplify = 66;
 enum Kind : std::uint8_t { kPlayer, kPet, kKin, kNeutral, kConverted, kBoss };
 constexpr int kBossId = 0x100;
 
-struct Unit { int kind = kPlayer; bool owned = false; std::uint32_t x = 0, y = 0; bool alive = true; };   // 16.16 subtiles
+struct Unit { int kind = kPlayer; int owned = 0;   // owned: 0 none, 1 the boss's, 2 + j unit j's (an earlier monster)
+                   std::uint32_t x = 0, y = 0; bool alive = true; };   // 16.16 subtiles
 
 struct Result {
     std::uint32_t low = 0;
@@ -70,7 +71,7 @@ Result hit(d2d::rules::Rng seed, int mlvl, int radius, int struck, int target, c
         if (units[k].kind >= kKin && units[k].kind <= kConverted) {
             others[k].id = foes[k].id;
             others[k].align = units[k].kind - kKin;
-            others[k].party_owner = units[k].owned ? kBossId : -1;
+            others[k].party_owner = units[k].owned == 1 ? kBossId : units[k].owned >= 2 ? units[k].owned - 1 : -1;   // unit j's id is j + 1
             foes[k].monster = &others[k];
         }
         if (units[k].kind == kBoss) {
@@ -85,7 +86,7 @@ Result hit(d2d::rules::Rng seed, int mlvl, int radius, int struck, int target, c
         foes[k].alive = units[k].alive;
     }
     boss.chase = foes[std::size_t(target)].id;
-    cursed_hit(test.data, kActOrigin, boss, foes, foes[std::size_t(struck)]);
+    cursed_hit(test.data, kActOrigin, boss, foes, foes[std::size_t(struck)], others);
     Result result{ boss.seed.low };
     for (std::size_t k = 0; k < foes.size(); ++k)
         if (foes[k].cursed.skill == kAmplify) {
@@ -122,12 +123,14 @@ int hit_cases() {
         for (std::size_t k = 0; k < units.size(); ++k) {
             auto& unit = units[k];
             int owned = 0, alive = 0;
-            read = read && d2d::test::read_in(fields, unit.kind, int(kPlayer), int(kBoss)) && d2d::test::read_in(fields, owned, 0, 1)
+            read = read && d2d::test::read_in(fields, unit.kind, int(kPlayer), int(kBoss)) && d2d::test::read_in(fields, owned, 0, 1 + kMaxUnits)
                 && u32(unit.x, kLast) && u32(unit.y, kLast) && d2d::test::read_in(fields, alive, 0, 1);
-            unit.owned = owned != 0;
+            unit.owned = owned;
             unit.alive = alive != 0;
             // Only a monster of kind 2..4 has the boss for its owner; the boss is one at most, alive, neither struck nor the target.
+            // An owner (2 + j) is an earlier monster of kind 2..4: no cycle.
             read = read && (!unit.owned || (unit.kind >= kKin && unit.kind <= kConverted))
+                && (unit.owned < 2 || (unit.owned - 2 < int(k) && units[std::size_t(unit.owned - 2)].kind >= kKin && units[std::size_t(unit.owned - 2)].kind <= kConverted))
                 && (unit.kind != kBoss || (++bosses == 1 && unit.alive && int(k) != struck && int(k) != target));
         }
         if (!read || !(fields >> std::ws).eof() || !units[std::size_t(struck)].alive) {   // a field too many refused too
@@ -159,7 +162,7 @@ const std::vector<FrozenCase> kFrozen = {
 
 // A unit at subtile `x`, `y` plus `fraction` 65536ths of one on each.
 Unit at(int x, int y, std::uint32_t fraction = 0, bool alive = true) {
-    return { kPlayer, false, (std::uint32_t(x) << 16) + fraction, (std::uint32_t(y) << 16) + fraction, alive };
+    return { kPlayer, 0, (std::uint32_t(x) << 16) + fraction, (std::uint32_t(y) << 16) + fraction, alive };
 }
 
 // The fixed cases: radius 3 round the first unit, a seed whose draw curses (Rng(3): low & 3 is 1).
@@ -170,7 +173,7 @@ int checks() {
     assert((far_end == Indices{ 0, 1 }));                       // 3.99 x 0.99 off (4.1): whole 3 x 0, in
     const Indices diagonal = cursed({ at(200, 200), at(202, 202, 0xE000) });
     assert((diagonal == Indices{ 0, 1 }));                      // 2.9 x 2.9 (4.1 off): 4 + 4 <= 9, in
-    const Indices whole_out = cursed({ at(200, 200, 0xFFFF), { kPlayer, false, (203u << 16), (202u << 16) } });
+    const Indices whole_out = cursed({ at(200, 200, 0xFFFF), { kPlayer, 0, (203u << 16), (202u << 16) } });
     assert((whole_out == Indices{ 0 }));                        // 2.0 x 1.0 off (2.24): 9 + 4 > 9, out
     const Indices past = cursed({ at(200, 200, 0xFFFF), at(204, 200) });
     assert((past == Indices{ 0 }));                             // whole 4 > 3: out, however near
@@ -186,9 +189,18 @@ int checks() {
     // converted one has no owner), is no enemy (0x55426c); one of no owner is.
     auto minion = at(201, 200), stray = at(199, 200);
     minion.kind = stray.kind = kNeutral;
-    minion.owned = true;
+    minion.owned = 1;
     const auto confused = hit(d2d::rules::Rng(3), 24, 3, 0, 0, { at(200, 200), minion, stray });
     assert((confused.cursed == Indices{ 0, 2 }));
+    // A minion of another unique is judged by that unique's side (FUN_00554200 trades each monster for its owner,
+    // down the chain, 0x554250): a confused one (1) or a converted one (2) of an evil unique's, or of its minion's, is
+    // no enemy; one of no owner is. The owner is unit 1, far off; `*_by_kin` own it, `*_chain` its minion.
+    auto kin = at(230, 200);
+    kin.kind = kKin;
+    auto owned = [](Unit unit, int kind, int owner) { unit.kind = kind; unit.owned = owner; return unit; };
+    const auto by_kin = hit(d2d::rules::Rng(3), 24, 3, 0, 0, { at(200, 200), kin, owned(at(201, 200), kNeutral, 2 + 1),
+                                                               owned(at(199, 200), kConverted, 2 + 1), owned(at(200, 201), kNeutral, 2 + 2), at(200, 199), owned(at(200, 198), kNeutral, 0) });
+    assert((by_kin.cursed == Indices{ 0, 5, 6 }));            // the player and the two with no evil owner (a plain player, a stray)
     for (const auto& frozen : kFrozen) {
         d2d::rules::Rng seed;
         seed.low = frozen.low;

@@ -84,8 +84,12 @@ independent alert starts, restarts, new-level resets and clock wrap.
 
 `pad_skill_use_d2d` uses a virtual pad with the skill-button preset: assigning
 Inventory from the wheel, using identify and portal tomes, buying with X,
-selling with Hold A, and Attack/Use on a portal and waypoint. It shares
+selling with A held, and Attack/Use on a portal and waypoint. It shares
 `pad_use_d2d.py` with the default-layout check; both need MPQs and the patch.
+
+`pad_menus_d2d` checks the pad's own buttons in the menus: character select's
+Create and Delete, an NPC's lines by button and stick, and picking a potion's
+place in the belt.
 
 `pad_controls_ux_d2d` checks the skill-panel entry, remapped destination labels,
 both banks, panel cancellation and holding Might without moving. The two

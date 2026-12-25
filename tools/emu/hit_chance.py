@@ -131,13 +131,13 @@ def run(exe):
                 raise AssertionError("a null word didn't return 0")
             cases += 1
             continue
-        if mutation == "difficulty-3-ok" and state["difficulty"] == 3:
-            raise AssertionError("mutation: difficulty 3 accepted")
-        want = model(row_levels[state["difficulty"]], flag, state["difficulty"], signed(state["rating"]), signed(state["defense"]),
-                     state["level"], state["hardcore"], state["difficulty"])
+        # The mutated model accepts difficulty 3 as Hell's row; game.exe is fatal there, so the comparison below must reject it.
+        row = min(state["difficulty"], 2) if mutation == "difficulty-3-ok" else state["difficulty"]
+        want = model(row_levels[row], flag, row, signed(state["rating"]), signed(state["defense"]),
+                     state["level"], state["hardcore"], row)
         if fatal is not None or got != want:
             raise AssertionError(f"case {case}: ret {got} fatal {fatal}, model {want}; state {state}")
-        if state["defense_args"][:3] != (cls, 0x4444, state["difficulty"]) or state["defense_args"][3] != row_levels[state["difficulty"]]:
+        if state["defense_args"][:3] != (cls, 0x4444, state["difficulty"]) or state["defense_args"][3] != row_levels[row]:
             raise AssertionError(f"FUN_006538a0 got {state['defense_args']}")
         cases += 1
     # The fatal lines: difficulty 3 and a class outside MonStats.

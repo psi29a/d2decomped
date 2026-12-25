@@ -34,7 +34,7 @@ void put_goo(Held& held, int frames, std::uint32_t now_ms) {
 }
 
 // A kick's fighter: `wielded`'s with the kick, the to-hit and the rating of `bare`, no weapon on (strike.cpp).
-d2d::rules::Fighter kicks_with(d2d::rules::Fighter wielded, const d2d::rules::Fighter& bare);
+d2d::rules::Fighter kicks_with(d2d::rules::Fighter&& wielded, const d2d::rules::Fighter& bare);
 
 // Diablo's score of a pet or monster (FUN_005e8530 reads any unit's stats
 // so): its resists as stats 0x24 / 0x25 / 0x27 / 0x29 / 0x2b, raw, and its

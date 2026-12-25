@@ -28,6 +28,7 @@ Pick your Diablo II install from the list, then press **Launch**.
 | Use a non-1.14d install | **Fix: use LODPatch_114d.exe...**, or **Fetch patch...** to download it |
 | Start fullscreen | tick **Fullscreen** |
 | Bigger HUD and panels (a phone, a small screen) | **Resolution**: 640x480, as the game's Video Options (d2d.cfg `resolution = 0`) |
+| Let the graphics card draw the game | **Renderer**: Vulkan, Direct3D 12 or Metal, for the same picture in less time; the ones your computer can't use are greyed out. Software (the CPU) is the default, and what d2d uses if yours doesn't start (d2d.cfg `renderer =`) |
 | Play it from Steam (Linux, Steam Deck) | exit Steam, then **Add to Steam**: adds or updates the shortcut and its library art |
 | Send crash reports | tick the crash-reports box (off by default) |
 | Update D2D | **Check for updates**: asks GitHub for the latest release only when you click it. From the Windows zip, the Linux tar.gz or the macOS .dmg's D2D.app it downloads the new package, checks its SHA-256, replaces D2D's files and starts again; your saves and settings stay. An AppImage, the Flatpak or a distro's package gets the release page ([self-update.md](../../docs/design/self-update.md)) |

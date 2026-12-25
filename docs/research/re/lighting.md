@@ -438,7 +438,7 @@ from the code, no oracle.
 - Tile shadows keep a quarter of the ground (`blit_dt1_shadow`), drawn
   after every floor; players', NPCs'
   and monsters' composites cast shadows after the floor pass
-  (`shadow_composite`), each shadow layer on its own as `FUN_00471620`
+  (`list_unit_shadow`), each shadow layer on its own as `FUN_00471620`
   draws them (`FUN_004db090`: the COF layer record's shadow byte; per layer
   `FUN_004f6540` -> `FUN_00608d60`, `*dst = T0[*dst][0]`), so two layers
   over one pixel darken it twice.
@@ -563,7 +563,7 @@ Nothing to port: `replaced.tsv` has a row for each.
 | `FUN_004609a0`, `FUN_00474390` | a unit light's red, green and blue from stat 0x5a or a state's row; only the 3D drivers read them | draws as the DirectDraw driver does: light is one intensity, no colour |
 | `FUN_00473c80` | one float read | its rain amount is Rain's own field (rules::Rain) |
 | `FUN_00474790`, `FUN_00475930`, `FUN_00475b40` | the start room's light; a kept light's shade made again when a room by it comes up; the table 0x10000 / n | its lights are worked out each frame from what stands there (frame_light, apps/d2d/session/view.cpp): no light records to keep or move between rooms |
-| `FUN_004dbd30` | how many of a unit's layers have a cel, for the shadow draw to go on; the lowest bottom it also works out is not used by either caller in the dump | shadow_composite takes each layer from its own bottom row (apps/d2d/render/world_view.cpp) |
+| `FUN_004dbd30` | how many of a unit's layers have a cel, for the shadow draw to go on; the lowest bottom it also works out is not used by either caller in the dump | list_unit_shadow takes each layer from its own bottom row (apps/d2d/render/world_view.cpp) |
 | `FUN_004dcf10`, `FUN_004dcf30`, `FUN_004dddf0` | the view's Wall2 grid zeroed / freed, and a bare return | its view has no kept grid to free (draw lists are built each frame, apps/d2d/render/world_view.cpp) |
 | `FUN_0061c040` | the server's frame of the day; 1 when the phase changed or the angle moved over 16 degrees, so 0x53 is sent | its host sends the Day with each View (components/game/replication.cpp): no change flag |
 | `FUN_0061c330` | reads of the environment record: colour bytes; phase and time / scale; the three words 0x53 carries | struct Day (components/rules/world/light.hpp) holds the phase, time and light as members |

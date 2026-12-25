@@ -19,7 +19,7 @@ struct HelpScreen {
     bool close_down = false;               // 0x7beefc: the close button held
     // A frame's click; true when it closes (the close button let go over it).
     bool input(const Mouse& mouse);
-    void draw(std::vector<std::uint8_t>& framebuffer, const Scene& scene, const keys::Table& table) const;
+    void draw(const Canvas& framebuffer, const Scene& scene, const keys::Table& table) const;
 };
 
 }  // namespace d2d::client

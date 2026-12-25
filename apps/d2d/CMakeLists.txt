@@ -304,6 +304,9 @@ target_sources(d2d PRIVATE
     input/gamepad.cpp
     input/loot_chooser.cpp
     input/loot_radial.cpp
+    input/pad_glyph.cpp
+    input/pad_keyboard.cpp
+    input/pad_snap.cpp
     input/pointer_events.cpp
     input/teleport_aim.cpp
     input/touch/effects.cpp
@@ -313,6 +316,7 @@ target_sources(d2d PRIVATE
     input/touch/trade.cpp
     input/touch/ui_sound.cpp
     items/cursor.cpp
+    items/equip_choice.cpp
     items/items.cpp
     items/use_item.cpp
     load.cpp
@@ -325,11 +329,17 @@ target_sources(d2d PRIVATE
     panels/gamemenu.cpp
     panels/help.cpp
     panels/hireling.cpp
+    panels/keyboard_view.cpp
+    panels/pad_prompt.cpp
     panels/panels.cpp
     panels/party.cpp
     panels/scroll.cpp
     panels/store.cpp
     panels/store_selection.cpp
+    render/canvas.cpp
+    render/draw_list.cpp
+    render/gpu_renderer.cpp
+    render/gpu_screen.cpp
     render/ingame.cpp
     render/object_frames.cpp
     render/tile_blit.cpp
@@ -347,6 +357,9 @@ target_sources(d2d PRIVATE
     session/monster_looks.cpp
     session/near_players.cpp
     session/net.cpp
+    session/pad_panels.cpp
+    session/pad_target.cpp
+    session/preload.cpp
     session/setup.cpp
     session/skillpad.cpp
     session/staff_show.cpp

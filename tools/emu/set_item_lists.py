@@ -1,8 +1,8 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 """Check which of a set item's own bonus lists FUN_00663a20 switches on, in stock game.exe 1.14d.
 
-Run: export D2_MPQ_DIR=/home/gui/Projects/d2decomped/dev/data
-     /home/gui/Projects/d2decomped/tools/emu/.venv/bin/python set_item_lists.py [--mutation-check] [--cases FILE]
+Run: export D2_MPQ_DIR=/path/to/the/local/game/data
+     .venv/bin/python set_item_lists.py [--mutation-check] [--cases FILE]
 
 FUN_00663a20 (ECX item, EDX the worn-member mask FUN_00663cc0 got from
 FUN_0062a370) runs for real, and so do FUN_006279a0 (the toggle) and

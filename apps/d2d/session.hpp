@@ -10,13 +10,18 @@
 #include "input/gamepad_map.hpp"
 #include "input/hold_confirm.hpp"
 #include "input/loot_chooser.hpp"
+#include "input/pad_hints.hpp"
 #include "input/pad_hold.hpp"
+#include "input/pad_items.hpp"
+#include "input/pad_snap.hpp"
+#include "input/stick_gait.hpp"
 #include "input/teleport_aim.hpp"
 #include "input/touch/effects.hpp"
 #include "input/touch/gestures.hpp"
 #include "input/touch/input.hpp"
 #include "input/touch/trade.hpp"
 #include "input/touch/ui_sound.hpp"
+#include "items/equip_choice.hpp"
 #include "items/item_use.hpp"
 #include "items/use_item.hpp"
 #include "netgame.hpp"
@@ -39,6 +44,7 @@
 #include "scene.hpp"
 #include "session/unit_filing.hpp"
 #include "skills/bar.hpp"
+#include "skills/dispatch.hpp"
 #include "skills/pad.hpp"
 #include "ui.hpp"
 
@@ -89,7 +95,7 @@ namespace d2d::client {
 
 // The hovered monster's name on its life bar (FUN_00503000's hover box: the name + 8 wide, its life share dark red,
 // the rest dimmed), its bottom 0x22, in the middle of `span` (rules::monster_bar_box), its label lines under it.
-void draw_monster_bar(std::vector<std::uint8_t>& framebuffer, const Scene& scene, const Monster& monster, std::array<int, 2> span);
+void draw_monster_bar(const Canvas& framebuffer, const Scene& scene, const Monster& monster, std::array<int, 2> span);
 
 // The client's drawing of what the World told it (View): the ground
 // items, fires, the merc, pets, missiles and monsters near (cx, cy) as
@@ -258,6 +264,8 @@ inline std::vector<std::string_view> player_states(const Scene& scene, const Vie
 constexpr std::uint32_t kPortalOpenMs = 15 * 40 * 256 / 200;
 // Whether either hand's skill takes a pet of ours / of our party (Skills.txt TargetPet, TargetAlly).
 struct TargetHands { bool pet = false, ally = false; std::vector<std::uint32_t> party{}; };   // party: whose pets `ally` takes
+[[nodiscard]] bool lands_there(const d2d::rules::Skill& skill);
+[[nodiscard]] bool placed_skill(const d2d::rules::Skill& skill);   // a pad's hold places it on the ground
 void view_units(const Scene& scene, const View& view, float camera_x, float camera_y, const std::string* merc_label, std::vector<Unit>& out,
                 std::span<const View::Shot> effects = {}, std::uint32_t now_ms = 0, const std::string* corpse_name = nullptr, int cls = 0,
                 StateClock* clk = nullptr, const TargetHands& target_hands = {});
@@ -270,7 +278,7 @@ void view_units(const Scene& scene, const View& view, float camera_x, float came
 void rank_ground_labels(const GameData& game_data, const Level& level, float x, float y, std::span<Unit> units, std::span<const std::uint32_t> arrival);
 // Over the world: the hovered (else attacked) monster's life bar in `bar_span` (rules::monster_bar_span; empty:
 // none), the death message.
-void view_overlays(std::vector<std::uint8_t>& framebuffer, const Scene& scene, const View& view, int hovered,
+void view_overlays(const Canvas& framebuffer, const Scene& scene, const View& view, int hovered,
                    float camera_x, float camera_y, float hero_x, float hero_y, const Lighting* light, std::array<int, 2> bar_span);
 // An SQ skill's frame now: the mode and when it started, as Fight::seq_view.
 std::pair<int, std::uint32_t> view_seq(const Scene& scene, int cls, const View& view, std::uint32_t now_ms);
@@ -371,8 +379,8 @@ struct ClientSession {
     float net_warp_x = 0, net_warp_y = 0;                    // ... a warp: its mouth (act subtiles), the host's player walked there first
     int net_warp_to = -1;                                    // the level the host's warp takes us to (its 0x15 lands us there)
     auto add_chat(const std::string& text, int colour = 0, std::size_t gold = 0) -> void;
-    auto draw_portraits(std::vector<std::uint8_t>& framebuffer, bool left_open) -> void;
-    auto draw_coop_portraits(std::vector<std::uint8_t>& framebuffer, bool left_open) -> void;
+    auto draw_portraits(const Canvas& framebuffer, bool left_open) -> void;
+    auto draw_coop_portraits(const Canvas& framebuffer, bool left_open) -> void;
     static constexpr int kCoopPortraitX = 6, kCoopPortraitWidth = 0x42;   // the column, from the frame's left edge
     struct Said { std::uint16_t string = 0; std::uint32_t until = 0; std::string text; };   // `text`: a player's own, when `string` is 0
     std::map<std::uint64_t, Said> net_said;                 // the host's overhead messages by unit key (0x26 type 5)
@@ -392,7 +400,7 @@ struct ClientSession {
     auto object_name(std::size_t npc_index) const -> std::string;   // as its state has it, "" its own Name
     auto event_text(const NetGame::Event& event) const -> std::string;
     auto party_text(int sub, const std::string& who) const -> std::string;
-    auto draw_chat(std::vector<std::uint8_t>& framebuffer, bool left_open, bool right_open) const -> void;
+    auto draw_chat(const Canvas& framebuffer, bool left_open, bool right_open) const -> void;
     auto wrap_chat(const std::string& text, int width) const -> std::vector<std::string>;
     std::optional<std::string> chat_typing;                 // a chat message, being typed (Enter)
     d2d::rules::ChatHistory chat_history;                   // this game's last lines sent: Up and Down while typing
@@ -435,50 +443,79 @@ struct ClientSession {
     // toggle says; `attack` / `attack_down` / `alt` are its buttons, which
     // hit what is in reach. The first player's is set each frame by main,
     // the other co-op players' by coop_pad.
-    struct PadMove { float x = 0, y = 0; bool active = false, attack = false, attack_down = false, alt = false; bool aim = false; float aim_x = 0, aim_y = 0, aim_magnitude = 0; };
+    struct PadMove { float x = 0, y = 0; bool active = false, attack = false, attack_down = false, alt = false; bool aim = false; float aim_x = 0, aim_y = 0, aim_magnitude = 0; float tilt = 1; };
     struct PadPlayer {
         PadMove move;
         TeleportAim teleport;
+        pad::StickGait gait;                      // a slight tilt walks with the run toggle on
         bool walking = false;                     // last frame's stick walk, to send a fresh walk once
         float face_x = 0.707f, face_y = 0.707f;   // the facing the pad last pointed (world, south at first)
         int target = -1;                          // the monster the held button stays on
+        std::uint32_t target_ms = 0;              // when a skill button was last down: `target` is let go a while after
+        int locked = -1;                          // the monster its target lock is on (drive_pad_lock)
+        bool lock_held = false, flick_ready = false;   // Interact's button held near a foe; the stick has been let go since the lock moved
+        std::uint32_t lock_ms = 0;                // when that hold began
+        std::optional<Command> early;             // a tapped spell pressed while the hero was still at something: sent as that ends
+        std::uint32_t early_ms = 0;
+        int mark_skill = -1;                      // the skill last aimed at a foe, -1 none yet: whose target is lit
         skillpad::HoldSet slot_hold;              // the set a held skill button started on
         skillpad::TriggerHold trigger_hold;       // the set RT started on
+        skillpad::Going going;                    // the skill one press keeps up (pad::Config::held_skills)
+        bool names_on = false, names_down = false;   // and Show Items' names
         int aura_return = 0;                      // the non-aura right skill to restore when an aura toggles off
         std::array<bool, skillpad::kSlots + 1> used_hold{};  // a press used an object: don't replace its queued walk with an attack
         int wants_panel = -1;                     // an assigned panel action, consumed by this seat
-        bool wants_strip = false;                 // this pad's Start asked for the panel list
+        bool wants_menus = false;                 // this pad's Start asked for the last panel
     };
     LootChooser loot_chooser;
     bool open_loot_chooser(const PadPlayer& player_pad, const UnitState& unit, bool for_touch);
-    void commit_loot(int item_id);
+    void commit_loot(int item_id);             // touch's list: the row tapped
+    // The items `player_pad`'s Interact could reach, a pad's best first.
+    [[nodiscard]] std::vector<LootChoice> loot_choices(const PadPlayer& player_pad, const UnitState& unit, bool for_touch) const;
+    [[nodiscard]] bool looting() const { return loot_chooser.open && !loot_chooser.touch; }   // the pad's loot wheel is up
+    [[nodiscard]] bool bag_takes(int ground_id) const;   // the item would find room: the bag, the belt, a stack, or worn
+    void draw_loot_wheel(const Canvas& framebuffer) const;
     void loot_pad_event(const pad::Actions& actions);
-    void draw_loot(std::vector<std::uint8_t>& framebuffer);
+    void draw_loot(const Canvas& framebuffer);
     PadPlayer pad;                                // the first player's
     using Send = std::function<void(const Command&)>;
     // The pad's walk and its buttons for the hero at `unit` (`field`: no
     // panel or menu is up), the commands out through `out`.
-    void pad_walk(PadPlayer& player_pad, const UnitState& unit, bool dead, bool field, const Send& out);
+    void pad_walk(PadPlayer& player_pad, const UnitState& unit, bool running, bool dead, bool field, const Send& out);
     // The wasd_move toggle's walk for the screen's player this frame (`field`: the keys are free to
     // walk; `other_walks`: the stick or the mouse walks now, so letting go sends no stop).
     void key_walk_frame(bool field, bool other_walks, const Send& out);
+    [[nodiscard]] bool run_toggled() const { return view.running || pad.gait.eased; }   // the toggle, whatever the stick's tilt does
+    void toggle_run();
     struct PadPick { enum Kind { kNone, kMonster, kItem, kThing, kWarp } kind = kNone; int id = -1; float x = 0, y = 0; };
     PadPick contextual_pick;
+    std::string skill_note;                          // why the last pad press didn't go, shown until skill_note_until
+    std::uint32_t skill_note_until = 0;
+    [[nodiscard]] auto refusal(int skill) const -> std::string;   // "" when it can go
     [[nodiscard]] PadPick pad_pick(const PadPlayer& player_pad, const UnitState& unit, bool uses, const pad::Aim& aim = {}, bool monsters = true) const;
     // The pad's reach for `skill`: a ranged one's (it fires a missile, srvmissile, or its Skills.txt
     // range is "range") locks on across the screen, the nearest any way round unless the stick
     // (`steering`) points it; a swing's is in reach in the facing.
-    [[nodiscard]] pad::Aim pad_aim(int skill, bool steering) const;
+    [[nodiscard]] pad::Aim pad_aim(int skill, bool steering, std::string_view name) const;
     bool pad_playing = false;                     // the pad was the last input: the bottom bar shows the bound skills (main sets it)
     bool pad_a_edge = false, pad_a_down = false, pad_a_up = false;   // Primary outside the field (main sets them)
     bool pad_south_down = false, pad_south_edge = false;             // the south button, outside the field
     bool pad_rt_down = false, pad_rt_edge = false;                   // the right trigger, outside the field
     hold_confirm::Hold pad_hold;
-    std::string pad_hold_text;
-    float pad_hold_fraction = 0.f;
     pad::Family pad_family = pad::Family::Xbox;   // the screen's pad's button labels (main sets it)
-    void draw_hold_cue(std::vector<std::uint8_t>& framebuffer) const;
+    void draw_pad_tips(const Canvas& framebuffer, int mouse_x, const KeptHover& tip, const d2d::d2s::Item* item) const;
+    void draw_pad_menus(const Canvas& framebuffer) const;   // the buttons of the screens without an item bar
+    void draw_pad_items(const Canvas& framebuffer, const Mouse& mouse, const KeptHover& tip) const;
     [[nodiscard]] PadPick pad_action_pick();
+    [[nodiscard]] PadPick pad_attack_pick();       // the foe the pad's skill would hit now: lit, and named at the top
+    [[nodiscard]] std::vector<pad::Candidate> pad_foes(int skill, const UnitState& unit) const;   // in reach and in sight, as `skill` likes them
+    [[nodiscard]] std::vector<pad::Candidate> pad_corpses(const PadPlayer& player_pad, bool explodes, const UnitState& unit) const;
+    [[nodiscard]] std::optional<std::pair<float, float>> teleport_spot(const UnitState& unit, float x, float y) const;
+    [[nodiscard]] bool pad_sees(const UnitState& unit, float x, float y) const;
+    [[nodiscard]] const Monster* pad_locked(const PadPlayer& player_pad, const UnitState& unit) const;
+    [[nodiscard]] bool drive_pad_lock(PadPlayer& player_pad, const UnitState& unit, const pad::Actions& actions);   // true: Interact now
+    [[nodiscard]] bool pad_steering(const PadPlayer& player_pad) const { return player_pad.move.aim || player_pad.move.active; }
+    [[nodiscard]] bool pad_shoots(std::string_view name) const;   // a bow or crossbow in that hero's hands
     [[nodiscard]] int pad_hover_npc(const PadPick& pick) const;
     // Local co-op's other players at this screen (seats 1..3,
     // docs/design/local-coop.md): their World player (id 0 while their
@@ -537,6 +574,8 @@ struct ClientSession {
     // A seat's player joins with `character` / leaves (saved).
     void coop_join(int seat, const Character& joining);
     void coop_leave(int seat);
+    // Seat `seat`'s pad is gone: the skill its button held stops.
+    void coop_let_go(int seat);
     // Typed text for a roster's name (Steam's keyboard on a Deck); whether one wants it.
     void coop_text(std::string_view text, bool backspace);
     [[nodiscard]] bool coop_typing() const;
@@ -639,17 +678,45 @@ struct ClientSession {
     std::vector<Command> lead_orders;
     // True when no panel, menu or dialog is up: the pad plays without a cursor.
     [[nodiscard]] bool pad_field() const;
+    // The left stick walks: the field, or a panel that needs no standing still.
+    [[nodiscard]] bool pad_walks() const;
+    // The mini-panel, away while a pad plays: Start and the shoulders reach its screens.
+    [[nodiscard]] bool mini_shown() const { return !coop_hud_hidden() && !pad_playing; }
     // An NPC's menu or speech, the game menu or a waypoint: B leaves, the d-pad steps the choices.
     [[nodiscard]] bool pad_dialog() const { return npc_menu.npc >= 0 || speech.npc >= 0 || game_menu.open || waypoint.open; }
     // Where the pad's cursor goes when a menu opens (or its lines change): the choice to start on.
     struct PadFocus { int key = 0, x = 0, y = 0; };
     [[nodiscard]] std::optional<PadFocus> pad_focus() const;
-    [[nodiscard]] std::vector<pad::Point> pad_snap_points() const;
+    [[nodiscard]] int pad_screen() const;                           // PadScreen
+    [[nodiscard]] const Scene::InvLayout* pad_grid(int panel) const;
+    [[nodiscard]] std::vector<pad::SnapBox> pad_boxes() const;
+    void pad_snap(Mouse& mouse, int step_x, int step_y);
+    void pad_buttons(pad::Actions& actions, Mouse& mouse);
+    void pad_say(std::string words);
+    [[nodiscard]] std::string pad_bar_text() const;
+    PadItems pad_items;
+    void pad_goes(Mouse& mouse, const pad::SnapBox& box);
+    [[nodiscard]] const d2d::d2s::Item* pad_item(const pad::SnapBox& box, const Mouse& mouse) const;
+    [[nodiscard]] std::pair<int, int> pad_room(const d2d::d2s::Item& item, int panel) const;
+    void pad_carry(int item, const Command& first, Command next, bool stow);
+    void drive_pad_chore();
+    void pad_answer(pad::Actions& actions, Mouse& mouse);            // an NPC's menu: its lines' own buttons
+    void pad_belt_from(const d2d::d2s::Item& item, const Mouse& mouse);   // a bag potion over the belt, to pick its place
+    void drive_pad_belting(pad::Actions& actions, Mouse& mouse);
+    void pad_leaves(const pad::SnapBox& box, const Mouse& mouse);
+    void drive_pad_leaving(Mouse& mouse);
+    [[nodiscard]] PadSend pad_move(const d2d::d2s::Item& item, bool worn_by_merc) const;
+    void pad_moves(const pad::SnapBox& box, const d2d::d2s::Item& item, const Mouse& mouse);
+    [[nodiscard]] bool pad_repairs() const;                          // a repair vendor's store with an empty hand
+    void drive_pad_repair(const d2d::d2s::Item* item, float seconds);
+    [[nodiscard]] bool pad_stows() const;                            // the stash with an empty hand
+    void drive_pad_stow(float seconds);
+    void drive_pad_side(const pad::SnapBox* box, const Mouse& mouse, float seconds);
+    void pad_fill_bar(const pad::SnapBox* box, const d2d::d2s::Item* item, const PadHoldQuery& query, const EquipChoice& choice, int stat, bool shelf, bool sells_marked,
+                      const Mouse& mouse);
     [[nodiscard]] const d2d::d2s::Item* bag_at(int mouse_x, int mouse_y) const;
     [[nodiscard]] Scene::InvLayout touch_inv_layout() const;
-    void pad_trade(int mouse_x, int mouse_y);
-    void pad_drop(int mouse_x, int mouse_y);
-    void drive_pad_hold(Mouse& mouse, float seconds);
+    void drive_pad_hold(Mouse& mouse, float seconds);   // the holds and the action bar, each update
     [[nodiscard]] ItemUse item_use(const d2d::d2s::Item& item) const;
     // The pad's Secondary (B) is Back with the gold box up, or where the stash
     // or Cube is up (no key toggles them) and the cursor's on no item: true when it's taken.
@@ -662,7 +729,14 @@ struct ClientSession {
     std::array<std::string, 2> run_key_names{};    // Toggle Run's keys by name, slot 1 then 0 (update_hotkey_names)
     bool menu_press = false;                       // an NPC menu took this press: the store ignores it till it's let go   // Use Belt 1..4's keys by name (update_hotkey_names)
     [[nodiscard]] int pad_panel() const;
+    // A panel of the shoulders' row with nothing in hand: another button may leave it.
+    [[nodiscard]] bool pad_leaves_panel() const { return pad_panel() >= 0 && !game_menu.open && !held && identify_with < 0 && !use_item.open() && !gold_box; }
+    void draw_pad_hint(const Canvas& framebuffer);         // the screen's first-use hint, once
+    pad::HintTimer pad_hint;
+    void draw_pad_tabs(const Canvas& framebuffer) const;   // the shoulders' row over an open panel
     void pad_tab(int step);
+    void open_pad_panel(int panel);                // one of kPadTabs, the others shut
+    [[nodiscard]] bool pad_panel_there(int panel) const;                // the mercenary's: only with one
     void pad_open_picker();
     // The pad's skill buttons. The sheet is <name>.padskills beside the .key;
     // an empty key_dir (--no-save) keeps it in memory only.
@@ -683,7 +757,7 @@ struct ClientSession {
     touch::EffectGesture touch_effect;
     int touch_effect_level = -1;
     bool touch_effect_event(std::int64_t finger, touch::Phase phase, float x, float y);
-    void draw_touch_effects(std::vector<std::uint8_t>& framebuffer);
+    void draw_touch_effects(const Canvas& framebuffer);
     touch::SkillHold touch_skill_hold;
     TeleportAim touch_teleport;
     bool touch_stop_chase = false;
@@ -699,7 +773,7 @@ struct ClientSession {
     bool touch_can_sell(const d2d::d2s::Item* item) const;
     touch::Box touch_trade_drop() const;
     touch::BagDrop touch_bag_drop(float x, float y) const;
-    void draw_touch_trade_hint(std::vector<std::uint8_t>& framebuffer) const;
+    void draw_touch_trade_hint(const Canvas& framebuffer) const;
     void close_touch_item();
     void cancel_touch_item();
     bool touch_trade(touch::ItemAction action);
@@ -754,22 +828,25 @@ struct ClientSession {
     void drive_touch_skill_hold();
     void touch_cancel_skill_chase();
     void touch_stop_skill_chase(bool keep_walk);
-    void draw_combat_previews(std::vector<std::uint8_t>& framebuffer);
+    void draw_combat_previews(const Canvas& framebuffer);
     void drive_touch();
-    void draw_touch(std::vector<std::uint8_t>& framebuffer);
+    void draw_touch(const Canvas& framebuffer);
     void load_touch_sheet(const std::string& name);
     bool save_touch_sheet(const std::string& name, const skillpad::Sheet& sheet) const;
+    // Where the ground spell a pad is placing would land.
+    [[nodiscard]] touch::Target placed_target(PadPlayer& player_pad, const UnitState& unit, std::string_view name) const;
     [[nodiscard]] touch::Target resolve_skill(PadPlayer& player_pad, int skill, float dx = 0, float dy = 0, bool manual = false, const UnitState* owner = nullptr, std::string_view owner_name = {}, int sticky = -1) const;
     void cast_resolved(PadPlayer& player_pad, const touch::Target& target);
     pad::Actions skill_actions;
     std::map<std::string, skillpad::Sheet> skill_sheets;
-    int skill_strip = -1;                         // the panel list's row, or -1 closed
-    skillpad::MenuHandoff menu_handoff;           // the South press that closed the list is not the next screen's click
+    int pad_last_panel = kPadFirstPanel;          // the shoulders' screen Start opens (kPadTabs), the last one open but the game menu
+    skillpad::MenuHandoff menu_handoff;           // the South press that opened a panel is not the next screen's click
     bool wheel_actions = false, assignment_from_tree = false, touch_assignment_from_tree = false;
     std::string assignment_feedback;
     int wheel_at = 0;
     int wheel_page = 0;                           // first icon of the wheel's visible window
     std::vector<int> wheel_ids;
+    [[nodiscard]] skillpad::Sheet played_sheet(const std::string& name) const;
     [[nodiscard]] std::string sheet_key(const std::string& name) const;
     void ensure_skill_sheet(std::string_view name);
     void load_skill_sheet(const std::string& name);
@@ -787,7 +864,7 @@ struct ClientSession {
     [[nodiscard]] int portal_tome(std::string_view name, bool charged = true) const;
     [[nodiscard]] bool skill_known(std::string_view name, int skill) const;
     void drive_wheel(const pad::Actions& actions);
-    void drive_strip(const pad::Actions& actions);
+    void open_assigned_panel(int index);           // skillpad::panel_index's
     std::unordered_map<int, Automap> other_automaps;   // other Layers' maps, while elsewhere
     std::uint32_t level_ms = 0;            // when the player entered `level`
     bool have_world = false;
@@ -929,7 +1006,7 @@ struct ClientSession {
     // One InGame frame: keys, panels, clicks, walking, NPCs, then the render.
     // Esc with nothing open opens the game menu; its Exit saves and goes
     // back to the roster (screen).
-    void update(std::vector<std::uint8_t>& framebuffer, const Mouse& frame_mouse, const std::vector<SDL_Keycode>& frame_keys,
+    void update(const Canvas& framebuffer, const Mouse& frame_mouse, const std::vector<SDL_Keycode>& frame_keys,
                 Screen& screen, Audio& audio, std::uint32_t frame_ms, std::uint32_t last_ms);
 
     // The monster / ground item under the cursor (hovered_npc -10 - i / -1000 - i), or -1.
@@ -1068,10 +1145,14 @@ struct ClientSession {
 
     // The frame: the world with its units, the open panels, the tree and
     // the waypoint panel.
-    void draw(std::vector<std::uint8_t>& framebuffer, const Mouse& mouse, std::uint32_t frame_ms);
+    void draw(const Canvas& framebuffer, const Mouse& mouse, std::uint32_t frame_ms);
     // draw's body; `wide` (widescreen) is where the world draws, `framebuffer` the 800x600 UI.
-    void draw_view(std::vector<std::uint8_t>& framebuffer, std::vector<std::uint8_t>* wide, const Mouse& mouse, std::uint32_t frame_ms);
-    std::vector<std::uint8_t> ui_buffer;   // the widescreen UI's 800x600
+    void draw_view(const Canvas& framebuffer, const Canvas* wide, const Mouse& mouse, std::uint32_t frame_ms);
+
+    void preload_near(Audio& audio, std::uint32_t frame_ms);
+    const Level* preload_level = nullptr;  // where and when it last looked, and the areas it asked for
+    std::uint32_t preload_ms = 0;
+    std::vector<std::pair<int, bool>> preload_asked;
 };
 
 }  // namespace d2d::client

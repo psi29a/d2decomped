@@ -295,9 +295,9 @@ what is game logic:
   (`FUN_00464c40`, not while state 0x8f, the riding imp) and first draws
   the unit through `FUN_00471bd0`: every COF layer as one solid colour,
   from `FUN_0046ed50` (green over 65 % life, yellow 33..65 %, red at 32 %
-  and under, blue for MonStats `+0xd` bit 1; gfx.md). Glide draws it 1
-  pixel left and 1 down (`FUN_0050b720`); Direct3D's (`0x6b7090`) was not
-  read. Both software drivers' slot is `ret 8`, so it never shows there.
+  and under, blue for MonStats `+0xd` bit 1; gfx.md). Glide (`FUN_0050b720`)
+  and Direct3D (`FUN_006b7090`) draw it alike: 1 pixel left and 1 down, 2
+  pixels wider and taller than the cel, blend 4 at alpha 0x40. Both software drivers' slot is `ret 8`, so it never shows there.
 - **Coloured light** (`+0x78`, and the light's RGB): the software path
   reads the intensity only (lighting.md "Colour").
 - **Gamma by the card** (`+0x58`): no palette rebuild.

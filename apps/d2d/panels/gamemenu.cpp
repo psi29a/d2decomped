@@ -6,6 +6,8 @@
 #include "common.hpp"
 #include "panels/mini_panel.hpp"
 #include "panels/storage_close.hpp"
+#include "render/canvas.hpp"
+#include "render/draw_list.hpp"
 #include "scene.hpp"
 #include "screen.hpp"
 #include "ui.hpp"
@@ -92,27 +94,15 @@ const d2d::palette::Palette& palette(const Scene& scene) { return scene.act_pal.
 
 // A frame by its bottom (FUN_004f6480); draw mode 1 (half) blends it
 // half over what's there, 5 draws it as is.
-void cel(std::vector<std::uint8_t>& framebuffer, const Scene& scene, const d2d::dc6::Sprite& sprite, int frame, int x, int bottom, bool half) {
+void cel(const Canvas& framebuffer, const Scene& scene, const d2d::dc6::Sprite& sprite, int frame, int x, int bottom, bool half) {
     if (frame < 0 || frame >= int(sprite.frames_per_direction())) return;
     const auto& image = sprite.frame(0, std::uint32_t(frame));
-    const auto& pal = palette(scene);
-    const int top = bottom - int(image.height);
-    for (int y = 0; y < int(image.height); ++y)
-        for (int column = 0; column < int(image.width); ++column) {
-            const int pixel_x = x + column, pixel_y = top + y;
-            const auto index = image.pixels[std::size_t(y) * image.width + std::size_t(column)];
-            if (index == 0 || pixel_x < 0 || pixel_x >= ui_width() || pixel_y < 0 || pixel_y >= ui_height()) continue;
-            const auto colour = pal[index];
-            auto* pixel = &framebuffer[(std::size_t(pixel_y) * std::size_t(ui_width()) + std::size_t(pixel_x)) * 4];
-            pixel[0] = half ? std::uint8_t((pixel[0] + colour.r) / 2) : colour.r;
-            pixel[1] = half ? std::uint8_t((pixel[1] + colour.g) / 2) : colour.g;
-            pixel[2] = half ? std::uint8_t((pixel[2] + colour.b) / 2) : colour.b;
-        }
+    framebuffer.picture(image, palette(scene), x, bottom - int(image.height), half ? kHalf : kOver);
 }
 
 // A whole cel, its frames side by side 256 apart (FUN_00502680); align 1
 // centres on x, 2 ends at it.
-void cels(std::vector<std::uint8_t>& framebuffer, const Scene& scene, const d2d::dc6::Sprite& sprite, int x, int bottom, int align, bool half) {
+void cels(const Canvas& framebuffer, const Scene& scene, const d2d::dc6::Sprite& sprite, int x, int bottom, int align, bool half) {
     const int frames = int(sprite.frames_per_direction());
     unsigned total = 0;
     for (int i = 0; i < frames; ++i) total += sprite.frame(0, std::uint32_t(i)).width;
@@ -129,13 +119,8 @@ const d2d::dc6::Sprite* text_image(const Scene& scene, std::string_view name) {
 // A black rect (FUN_0046efd0 -> FUN_004f6300) at draw mode 0 / 1 / 2:
 // 25 / 50 / 75% dark.
 // unverified: modes 0 and 2 as 25 / 75% (mode 1, half, is npc-talk.md's).
-void darken(std::vector<std::uint8_t>& framebuffer, int x, int y, int width, int height, int mode) {
-    const int keep = 3 - mode;                       // quarters of the colour kept
-    for (int py = std::max(0, y); py < std::min(ui_height(), y + height); ++py)
-        for (int px = std::max(0, x); px < std::min(ui_width(), x + width); ++px) {
-            auto* pixel = &framebuffer[(std::size_t(py) * std::size_t(ui_width()) + std::size_t(px)) * 4];
-            for (int channel = 0; channel < 3; ++channel) pixel[channel] = std::uint8_t(pixel[channel] * keep / 4);
-        }
+void darken(const Canvas& framebuffer, int x, int y, int width, int height, int mode) {
+    framebuffer.darken(x, y, x + width, y + height, 3 - mode, 4);   // quarters of the colour kept
 }
 
 // The knob's x past the bar's left end (FUN_0047e260: double -265 / (count-1) * value, truncated).
@@ -351,7 +336,7 @@ GameMenu::Action GameMenu::input(const Scene& scene, Audio& audio, const Mouse& 
     return action;
 }
 
-void GameMenu::draw(std::vector<std::uint8_t>& framebuffer, const Scene& scene) const {
+void GameMenu::draw(const Canvas& framebuffer, const Scene& scene) const {
     // FUN_00453aa0 supplies game.exe's pentagram sprite to FUN_0047e3d0; d2d owns it as scene.pentspin.
     const auto& def = kMenus[menu];
     const auto shown = rows();
@@ -457,7 +442,7 @@ int MiniPanel::hovered(bool left, bool right, int mouse_x, int mouse_y, int& but
     return -1;
 }
 
-void MiniPanel::draw(std::vector<std::uint8_t>& framebuffer, const Scene& scene, bool left, bool right, int mouse_x, int mouse_y, bool show_strip) const {
+void MiniPanel::draw(const Canvas& framebuffer, const Scene& scene, bool left, bool right, int mouse_x, int mouse_y, bool show_strip) const {
     const bool contents = open && show_strip && !(left && right);   // FUN_0047f710. The pad hides the strip; open is kept.
     if (contents) {
         cel(framebuffer, scene, party ? scene.minipanel_wide : scene.minipanel, 0, mini_panel::bar_x(ui_width(), left, right, party), mini_panel::bar_y(ui_height()), false);

@@ -1,9 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// test-links: palette
+// test-links:
 // test-includes: apps/d2d
 #include "input/touch/icon.hpp"
-
-#include <palette.hpp>
 
 #include <array>
 #include <cassert>
@@ -27,29 +25,22 @@ int main() try {
     assert(!inside_icon_circle(0, 0, 0, 0, 48, 48));
     assert(!inside_icon_circle(24, 24, 0, 0, 48, 48, 24)); // no area inside a full rim
     assert(circular_icon_rect(0, 0, 8, 8, 16, 16, 4).scale == 0.f);
-    const auto palette = [](std::uint8_t index) { return d2d::palette::Rgba{ index, 70, 90, 255 }; };
     const std::array<std::uint8_t, 8> art{ 0, 1, 1, 0, 2, 2, 2, 2 };
-    std::vector<std::uint8_t> pixels(48 * 48 * 4, 17);
-    draw_circular_icon(pixels, 48, 48, 0, 0, 48, 48, art, 4, 2, palette);
-    bool drawn = false;
-    for (int row = 0; row < 48; ++row)
-        for (int column = 0; column < 48; ++column) {
-            const auto offset = (std::size_t(row) * 48 + std::size_t(column)) * 4;
-            if (!inside_icon_circle(column, row, 0, 0, 48, 48)) assert(pixels[offset] == 17);
-            if (pixels[offset] != 17) { drawn = true; assert(pixels[offset + 3] == 255); }
-        }
-    assert(drawn && pixels[0] == 17);
-    const auto original = pixels;
-    const std::array<std::uint8_t, 8> transparent{};
-    draw_circular_icon(pixels, 48, 48, 0, 0, 48, 48, transparent, 4, 2, palette);
-    assert(pixels == original);
-    draw_circular_icon(pixels, 48, 48, 80, 80, 48, 48, art, 4, 2, palette);
-    assert(pixels == original);
-    draw_circular_icon(pixels, 48, 48, -24, -24, 48, 48, art, 4, 2, palette);
-    assert(pixels != original); // A partially off-screen icon still draws its visible portion.
-    const auto clipped = pixels;
-    draw_circular_icon(pixels, 48, 48, 0, 0, 48, 48, std::span<const std::uint8_t>{}, 4, 2, palette);
-    assert(pixels == clipped);
+    const auto icon = circular_icon(0, 0, 48, 48, art, 4, 2);
+    assert(icon.left == 3 && icon.top == 14 && icon.width == 42 && icon.pixels.size() == 42U * 21U);
+    std::array<int, 3> drawn{};
+    for (std::size_t at = 0; at < icon.pixels.size(); ++at) {
+        const int column = icon.left + int(at) % icon.width, row = icon.top + int(at) / icon.width;
+        const int source = int(at) % icon.width / 11 + (int(at) / icon.width > 10 ? 4 : 0);   // about where in the art
+        if (!inside_icon_circle(column, row, 0, 0, 48, 48)) assert(icon.pixels[at] == 0);
+        else if (source >= 4 && int(at) / icon.width > 11) assert(icon.pixels[at] == 2);
+        ++drawn[icon.pixels[at]];
+    }
+    assert(drawn[0] > 0 && drawn[1] > 0 && drawn[2] > drawn[1]);
+    const auto moved = circular_icon(-24, 80, 48, 48, art, 4, 2);   // the same picture elsewhere, off the screen or not
+    assert(moved.left == icon.left - 24 && moved.top == icon.top + 80 && moved.pixels == icon.pixels);
+    assert(circular_icon(0, 0, 48, 48, std::span<const std::uint8_t>{}, 4, 2).pixels.empty());
+    assert(circular_icon(0, 0, 8, 8, art, 4, 2, 4).pixels.empty());   // all rim
 
 }
  catch (const std::exception& error) {

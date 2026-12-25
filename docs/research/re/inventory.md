@@ -90,6 +90,33 @@ and `0x7447b4` (the belt, 16 cells).
 | `FUN_0063e2e0` | (EAX unit, stack other unit, EBX scratch inventory): every item on the unit's item list (`+0x64` next) that is on page 2 (`FUN_00628250`) gets a spot in the scratch inventory (`FUN_0063e1c0`, with the other unit); false at the first that doesn't |
 | `FUN_0063e370` | The trade fit test (PlrTrade.cpp `FUN_00567c70`): (pool, unit A, unit B, `&out`). Two scratch inventories are allocated from the pool and given copies of A's and B's pack grids (`FUN_0063e100`); A's page-2 items are then placed in B's copy, and B's in A's. True when both fit; else `*out` = 0 when A's don't fit in B's, 1 when B's don't fit in A's (left alone when `out` is null). Both scratch inventories are freed (`FUN_0063ac40`) (`tools/emu/inventory_trade.py`) |
 
+## Player trade acceptance
+
+The accept routine (`FUN_00567c70`) checks A's offer, then B's. For each
+nonzero offer the sender must have the gold now, and the recipient's
+current purse plus the full offer must fit the `FUN_00622e70` limit
+(level × 10,000). The outgoing offer does not make room for incoming gold.
+
+The inventory preflight (`FUN_0063e370`) copies both backpack grids and
+reserves space in inventory-list order for A's items in B's scratch grid,
+then B's in A's. These grids have no player owner. The actual player's
+grid uses a different search order, so a sequence can pass the preflight
+and still fail to place. The stock accept routine runs both pickup gates,
+makes both moves, and transfers the gold only after the moves succeed.
+A failed move calls `FUN_00567b00`, which clears the offers and restores
+both players through `FUN_005678f0`.
+
+`tools/emu/trade_rules.py` runs the scratch fit and the player-owned
+placement on small synthetic grids with stock `FUN_0063b850`. It feeds
+those results to the stock acceptance oracle. Item dimensions, the
+pickup gate and side effects outside acceptance are supplied by the
+harness. `tools/emu/trade_undo_both.py` separately checks the restore calls
+and cleared offers. The fixture includes a second-move failure after the
+first player has an item placed. D2D stages both packs and the purse
+updates until the trade succeeds, so refusal needs no inventory repair.
+`tests/test_player_trade.cpp` checks the fixture and both inventories on
+refusal.
+
 ## The look's token table (`FUN_0063d710`, `FUN_0063d900`)
 
 [compcode.md](compcode.md) "The look from what's worn" writes a helm,
