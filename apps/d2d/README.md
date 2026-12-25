@@ -128,11 +128,12 @@ B closes panels; RS uses the item you're on. Tome prompts reflect
 charges and availability. Identify waits for an unidentified target; B cancels.
 Labels follow remapped bindings.
 
-A controller shows no cursor: what it's on lights, and the hand comes back when
-the mouse moves. An NPC's lines each have a button by their place in the list,
-drawn beside them: X, Y, RB, LB, RT, LT, and B for Cancel; the D-pad or a stick
-and A pick one too. On the character screen it also stops on the attack ratings
-and defense, for the chance to hit.
+A controller shows no cursor: what it's on lights. In a game the hand comes
+back with a mouse click or a key, not when the mouse moves; with Play with on
+Controller, only when no pad is connected. An NPC's lines each have a button by
+their place in the list, drawn beside them: X, Y, RB, LB, RT, LT, and B for
+Cancel; the D-pad or a stick and A pick one too. On the character screen it
+also stops on the attack ratings and defense, for the chance to hit.
 
 On every item screen a frame marks the box you're on and a bar at the bottom
 lists what its buttons do there; a ring round a button means hold it:
