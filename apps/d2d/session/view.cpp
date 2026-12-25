@@ -5,7 +5,6 @@
 
 #include "common.hpp"
 #include "internal.hpp"
-#include "monster_bar.hpp"
 #include "panels/panels.hpp"
 #include "platform.hpp"
 #include "render/bar_pick.hpp"
@@ -116,8 +115,10 @@ void draw_monster_bar(std::vector<std::uint8_t>& framebuffer, const Scene& scene
     const auto& type_info = scene.monsters.types[std::size_t(monster.type)];
     const std::uint16_t lead = type_info.demon ? d2d::rules::kDemonLabel : type_info.undead ? d2d::rules::kUndeadLabel : 0;
     if (lead) label = string_id(scene, lead);
-    if (!unique_label) {}   // FUN_00452580 made none: the lead stays, the plain branch below adds the DescStr
-    else if (monster.boss == Boss::minion)
+    // FUN_00452580 made none (`unique_label` false): the lead stays, the plain branch below adds the DescStr.
+    if (!unique_label) {
+        // no minion or mod words
+    } else if (monster.boss == Boss::minion)
         label = (lead ? label + string_id(scene, d2d::rules::kMinionSpace) : "") + string_id(scene, d2d::rules::kMinionLabel);
     else if (monster.boss == Boss::unique || monster.boss == Boss::superunique || monster.boss == Boss::champion)
         for (const int id : monster.mods) {

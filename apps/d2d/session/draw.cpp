@@ -11,7 +11,6 @@
 #include "items/cursor.hpp"
 #include "items/items.hpp"
 #include "items/use_item.hpp"
-#include "monster_bar.hpp"
 #include "near_players.hpp"
 #include "panels/controls.hpp"
 #include "panels/panels.hpp"
