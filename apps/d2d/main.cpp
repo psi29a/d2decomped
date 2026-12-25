@@ -1223,6 +1223,7 @@ int run_windowed(std::vector<std::uint8_t>& framebuffer,
                                                                          : session.pad_field() ? pad::Context::Game : pad::Context::Panel)
                                            : screen == Screen::Title  ? pad::Context::Title : pad::Context::Menu;
             const auto pad_changes = gamepads.changes();
+            if ((!coop_game && !pad_changes.went.empty()) || !pad_in_use) session.pad.going = {};      // nobody holds its button any more (co-op's by seat, below)
             if (!pad_changes.went.empty()) { session.pad.teleport.clear(); session.loot_chooser.clear(); session.touch_effect.cancel(); session.touch_get_hold.clear(); session.cancel_touch_item(); }
             if (screen == Screen::InGame) {                      // hotplug, shown: a pad in or out mid-game (not the Deck's own controls: docked, they play no one)
                 for (const auto& pad : pad_changes.came) if (!pad.built_in) session.add_chat(pad.name + " connected");
@@ -1248,6 +1249,7 @@ int run_windowed(std::vector<std::uint8_t>& framebuffer,
                     // Steam's unnamed virtual pad (no real ids yet) can't come back by its key: a seat it
                     // took (the Deck's own controls, found out late) goes now, not after the hold.
                     if (seat > 0 && gone.key.starts_with("28de:11ff:")) { d2d::log::info("co-op: seat {} freed (an unnamed pad)", seat); seats.release(seat); session.coop_leave(seat); continue; }
+                    session.coop_let_go(seat);
                     d2d::log::info("co-op: seat {} held", seat);
                 }
                 for (const auto& pad : pad_changes.came) if (!pad.built_in) take_seat(pad);

@@ -700,6 +700,12 @@ auto ClientSession::coop_leave(int seat) -> void {
         coop.erase(found);
     }
 
+auto ClientSession::coop_let_go(int seat) -> void {
+        if (seat == focus_seat()) pad.going = {};
+        if (seat == 0) lead_field.going = {};
+        else if (const auto found = std::ranges::find(coop, seat, &CoopPlayer::seat); found != coop.end()) found->pad.going = {};
+    }
+
 auto ClientSession::coop_pad(int seat, const pad::Sample& sample, float seconds) -> void {
         const auto found = std::ranges::find(coop, seat, &CoopPlayer::seat);
         if (found == coop.end()) return;
