@@ -63,7 +63,7 @@ int main() try {
     };
     assert(pixel_at(70, 80).g == 0xFF && pixel_at(71, 80) == (Rgba{ 255, 72, 48, 0xFF }));
     assert(pixel_at(70, 81) == (Rgba{ 85, 85, 85, 0xFF }) && pixel_at(71, 81) == (Rgba{ 0, 0, 0, 0xFF }));
-    // A roof's see-through circle is the hero's, whatever was drawn before it.
+    // A roof's see-through circle is the hero's, though another hole comes first in the list.
     d2d::dt1::Tile tile;
     tile.width = 160;
     tile.height = 80;
@@ -78,6 +78,7 @@ int main() try {
     Lighting lighting;
     lighting.pal = &palettes;
     assert(g_roof_cutout);
+    marks.holes.emplace_back();                                  // an earlier one, not the hero's
     const std::size_t before = marks.draws.size();
     list_world(marks, kScreenWidth, scene, level, 0, 0, 0, {}, -1, -1, nullptr, &lighting, nullptr, nullptr);
     assert(marks.draws.size() > before);

@@ -142,10 +142,11 @@ int main() try {
     StampBook book(2);
     int made = 0;
     const auto kept = [&](std::uint64_t key) { return book.of({ key }, [&] { ++made; return half.stamp(); }); };
-    assert(kept(1) == kept(1) && kept(2) != kept(1) && made == 2);
-    const auto first = kept(1);
-    static_cast<void>(kept(3));
-    assert(made == 3 && first->layers.size() == 1 && kept(1) != first);
+    const auto first = kept(1), again = kept(1), second = kept(2);
+    assert(first == again && second != first && made == 2);
+    static_cast<void>(kept(3));                              // no room: the book starts over
+    const auto anew = kept(1);
+    assert(made == 4 && anew != first && first->layers.size() == 1);
 
     // More colours than a palette holds: the stamp has them all.
     Sketch sketch(0, 100, 40, 40);
