@@ -31,6 +31,7 @@
 using namespace d2d::game;
 namespace fs = std::filesystem;
 
+// A first talk greets, later ones don't; each menu is shut before the next click.
 int main() try {
     assert(has_talk_record(d2d::rules::monster_ids::kCharsi) && has_talk_record(d2d::rules::monster_ids::kFlavie) && !has_talk_record(0));
     const char* mpq_dir = std::getenv("D2_MPQ_DIR");
@@ -83,6 +84,7 @@ int main() try {
             now += kTickMs;
         }
         assert(actor->player.dir == kTowards);
+        world.apply(cmd::Chat{ -1 }, now);   // the menu shut (C->S 0x30): the talk's interaction ends (FUN_00572f20), so the next click talks
         return std::ranges::count(world.cues.due, voice, &Cues::Cue::unit);
     };
     assert(talk() == 1);

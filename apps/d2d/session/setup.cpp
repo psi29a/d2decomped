@@ -7,6 +7,7 @@
 
 #include "common.hpp"
 #include "input/always_run.hpp"
+#include "input/pad_items.hpp"
 #include "internal.hpp"
 #include "panels/controls.hpp"
 #include "panels/mini_panel.hpp"
@@ -225,6 +226,8 @@ auto ClientSession::enter() -> void {
         critters_level = -1;
         critter_rooms.clear();
         door_hover_sent.clear();                  // a new game's units: +0xd4 starts at 0 (FUN_00466de0's 500 ms)
+        preload_level = nullptr;                  // its regions roll anew: other monsters, the same area or not
+        preload_asked.clear();
         entry_level = 0;                          // its first level shows no "entering" art
         entry_until = 0;
         mini = {};
@@ -301,13 +304,13 @@ auto ClientSession::new_game() -> void {
 // FUN_0047e750 (from the game's UI end, FUN_00453de0) writes the run toggle
 // to the registry's "Always Run" beside FUN_0047f130's "Mini Panel".
 auto ClientSession::game_ended() -> void {
+        pad_last_panel = kPadFirstPanel;              // the next game's Start opens the inventory first
         if (!cfg_file.empty() && !d2d::userdir::save_cfg(cfg_file, { { "mini_panel", mini_panel::saved(game_menu.restore_mini) },
-                                                                     { "always_run", always_run::saved(view.running, run_held) } }))
+                                                                     { "always_run", always_run::saved(run_toggled(), run_held) } }))
             d2d::log::warn("d2d.cfg: mini_panel and always_run not saved");
     }
 
 auto ClientSession::open_game_menu() -> void {
-        skill_strip = -1;                             // Esc or the mini-panel must not leave the pad on a hidden strip
         if (help.open) toggle_help();                 // first: it may have brought the mini-panel up
         game_menu.restore_automap = automap.open;
         game_menu.restore_mini = mini.open;

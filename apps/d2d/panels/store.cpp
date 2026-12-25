@@ -91,7 +91,7 @@ std::array<int, 4> store_button_frames(const Store& store) {
 }
 
 void draw_store(std::vector<std::uint8_t>& framebuffer, const Scene& scene, const Store& store, int mouse_x, int mouse_y, const d2d::rules::Wearer* wearer,
-                const std::vector<d2d::d2s::Item>* items, int panel_x) {
+                const std::vector<d2d::d2s::Item>* items, int panel_x, KeptHover* kept) {
     if (store.npc < 0) return;
     const auto& pal = scene.act_pal.entries().empty() ? scene.pal : scene.act_pal;
     if (scene.store_panel.frames_per_direction() >= 4) {
@@ -115,15 +115,14 @@ void draw_store(std::vector<std::uint8_t>& framebuffer, const Scene& scene, cons
         else        scene.font.draw(framebuffer, std::uint32_t(ui_width()), std::uint32_t(ui_height()), pal, x, y, label);
     }
     const auto frames = store_button_frames(store);
-    static constexpr int kBtnX[4] = { 116, 169, 221, 273 };
     for (int i = 0; i < 4; ++i)
         if (std::uint32_t(frames[std::size_t(i)] + 1) < scene.store_buttons.frames_per_direction()) {
             const bool down = store.pressed[std::size_t(i)] || (i < 2 && store.mode == i + 1);
             const auto& frame = scene.store_buttons.frame(0, std::uint32_t(frames[std::size_t(i)] + (down ? 1 : 0)));
-            blit_sprite(framebuffer, frame, pal, panel_x - 1 + kBtnX[i], panel_at_y(416) - int(frame.height) + 1);
+            blit_sprite(framebuffer, frame, pal, panel_x - 1 + kStoreButtonX[i], panel_at_y(416) - int(frame.height) + 1);
         }
     for (int i = 0; i < 4; ++i) {
-        const int tip_x = panel_x + kBtnX[i];
+        const int tip_x = panel_x + kStoreButtonX[i];
         if (mouse_x < tip_x || mouse_x >= tip_x + 0x2d || mouse_y <= panel_at_y(371) || mouse_y >= panel_at_y(415)) continue;
         static constexpr std::array<std::pair<int, std::uint16_t>, 5> kTips{ { { 2, 0xd07 }, { 4, 0xd08 }, { 6, 0xd0a }, { 18, 0x276f }, { 10, 0x1030 } } };
         const auto tip = std::ranges::find(kTips, frames[std::size_t(i)], &std::pair<int, std::uint16_t>::first);
@@ -159,7 +158,8 @@ void draw_store(std::vector<std::uint8_t>& framebuffer, const Scene& scene, cons
         const int price = store.gamble ? d2d::rules::gamble_price(scene.rules, hover->code, clvl, store.reduced)
                                     : d2d::rules::item_price(scene.rules, *hover, store.npc_id, false, store.header, store.reduced);
         add_price_line(lines, string_id(scene, 0xd01) + std::to_string(price));
-        draw_hover_text(framebuffer, scene, lines, hover_box[0], hover_box[0] + hover_box[2], hover_box[1] + hover_box[3], hover_box[1]);
+        if (kept) *kept = KeptHover{ std::move(lines), hover_box[0], hover_box[0] + hover_box[2], hover_box[1], hover_box[1] + hover_box[3] };
+        else draw_hover_text(framebuffer, scene, lines, hover_box[0], hover_box[0] + hover_box[2], hover_box[1] + hover_box[3], hover_box[1]);
     }
 }
 

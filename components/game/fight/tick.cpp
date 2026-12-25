@@ -385,7 +385,7 @@ auto Fight::engage(std::uint32_t now_ms) -> std::optional<std::pair<float, float
         if (!target.alive() || target.ally_not_interact(*game_data, mon_level ? mon_level->id : 0)) { actor->attack_mon = -1; return std::nullopt; }
         const auto* skill = game_data->skills.get(actor->attack_skill);
         if (skill && (missile_skill(*skill) || spot_skill(*skill))) {   // from here, at it
-            cast_missile(actor->attack_skill, target.unit.x, target.unit.y, now_ms);
+            static_cast<void>(cast_missile(actor->attack_skill, target.unit.x, target.unit.y, now_ms));   // refused, a held button asks again next tick
             return std::nullopt;
         }
         if (skill && moving_skill(*skill) && (skill->srvdofunc != ServerDoFunction::kCharge || std::hypot(target.unit.x - actor->player.x, target.unit.y - actor->player.y) > kMeleeReach)) {
@@ -1055,13 +1055,14 @@ auto Fight::monster_foe(Monster& monster, std::uint32_t now_ms) -> Foe {
         return foe;
     }
 
-// Hit 31 (firehead, FUN_005abd70) writes stat 6 on the owner FUN_00552fd0 finds: a wild Vampire or a revived one.
-// ponytail: game.exe's heals a dead owner too while its unit stays (no mode test in FUN_005abd70 or FUN_00552f60's
-// hash walk): the corpse's stat 6 goes up. d2d's Monster::alive() reads the life, so a dead one is left.
+// Hit 31 (firehead, FUN_005abd70) writes stat 6 on the owner FUN_00552fd0 finds (FUN_00552f60's hash walk by id): a wild
+// Vampire or a revived one. Neither tests the unit's mode, so a dead owner whose unit stays takes the life too: its
+// corpse's stat 6 goes up and it stays a corpse (Monster::alive() reads the mode as well as the life).
+// ponytail: how long a dead unit stays findable (until its corpse is freed) is not traced; d2d's is its Monster entry.
 auto Fight::leech_shooter(int owner, int rolled) -> void {
         const int index = monster_index(owner);
         Monster* shooter = index >= 0 ? &monsters[std::size_t(index)] : pet_monster(owner);
-        if (!shooter || !shooter->alive()) return;
+        if (!shooter || shooter->gone) return;
         shooter->set_life_fine(d2d::rules::leech_life(shooter->life_fine(), shooter->max_life_fine(), rolled));
     }
 

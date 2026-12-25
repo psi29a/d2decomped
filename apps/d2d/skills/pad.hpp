@@ -40,6 +40,7 @@ namespace d2d::client::skillpad {
 }
 
 inline constexpr int kSlots = 6;          // A B X Y LB RB, each with a second set
+inline constexpr std::size_t kFaceButtons = 4;   // the first of them: A B X Y
 inline constexpr int kEmpty = -1;         // the slot casts nothing
 inline constexpr int kUnset = -2;         // the main skill has never been saved: seed it
 inline constexpr int kInteract = -3;      // the slot talks, uses, or picks up, as the right stick does
@@ -50,10 +51,12 @@ inline constexpr int kCharacter = -6;
 inline constexpr int kSkillTree = -7;
 inline constexpr int kAutomap = -8;
 inline constexpr int kQuests = -9;
+inline constexpr int kMenus = -10;        // an icon alone, the bottom corner's: no slot holds it
+inline constexpr int kBare = -11;         // the stone with nothing on it: a corner whose button does nothing now
 inline constexpr std::array<int, 8> kActions = {
     kEmpty, kInteract, kShowItems, kInventory, kCharacter, kSkillTree, kAutomap, kQuests };
 
-// The same panel indices as the Start list below.
+// ClientSession::open_assigned_panel's numbers.
 /**
  * Translate a panel action ID to its index in the controller panel-shortcut list, or -1 when it is
  * not a panel action.
@@ -90,6 +93,18 @@ inline constexpr std::array<int, 8> kActions = {
     return {};
 }
 
+// The weapon a skill asks for (Skills.txt itypea1, an ItemTypes code), as a
+// refused press says it.
+[[nodiscard]] inline std::string_view weapon_words(std::string_view type) {
+    constexpr std::array<std::array<std::string_view, 2>, 14> kWords{ {
+        { "bow", "a bow and arrows" }, { "xbow", "a crossbow and bolts" }, { "miss", "a bow or crossbow, and its ammunition" },
+        { "abow", "a bow and arrows" }, { "thro", "a throwing weapon" }, { "tjav", "javelins" }, { "jave", "javelins" },
+        { "spea", "a spear or javelin" }, { "shie", "a shield" }, { "shld", "a shield" }, { "h2h", "claws" },
+        { "knif", "a dagger" }, { "mele", "a melee weapon" }, { "swor", "a sword" } } };
+    for (const auto& [code, words] : kWords) if (code == type) return words;
+    return "a different weapon";
+}
+
 // A skill casts as the left button (a swing that wants a foe) when Skills.txt
 // allows it on the left, it fires no missile, and its range is hand to hand.
 // Everything else casts as the right button, which fires even with nothing
@@ -111,8 +126,9 @@ struct Sheet {
     bool operator==(const Sheet&) const = default;
 };
 
-// First activation only: current hands first, then the player's saved hotkeys.
-// Callers filter eligibility and charged entries before passing these IDs.
+// First activation only: Interact on the first face button, the current hands,
+// then the player's saved hotkeys. Callers filter eligibility and charged
+// entries before passing these IDs.
 /**
  * Build a first-use layout from eligible current hand skills and ordered saved hotkeys. Fill only
  * enabled destinations, skip duplicates, and leave unused positions explicitly empty; callers must
@@ -125,6 +141,9 @@ struct Sheet {
     sheet.set_slot(false, 5, enabled[5] ? right : kEmpty);
     std::array<int, 11> destinations{ 0, 1, 2, 3, 4, 6, 7, 8, 9, 10, 11 };
     std::size_t next = 0;
+    while (next < kFaceButtons && !enabled[next]) ++next;
+    if (next < kFaceButtons) sheet.slots[next++] = kInteract;
+    else next = 0;
     for (const int skill : hotkeys) {
         if (skill < 0 || skill == sheet.main || std::ranges::contains(sheet.slots, skill)) continue;
         while (next < destinations.size() && !enabled[std::size_t(destinations[next] % kSlots)]) ++next;
@@ -275,14 +294,13 @@ struct TriggerHold {
 };
 
 // The assigned-slot bar. It stays up in the field and while the wheel is open.
-// The Start list has the screen instead.
-[[nodiscard]] inline bool tray_visible(bool legend, bool strip, bool wheel, int picking) {
-    return legend && !strip && (picking == 0 || wheel);
+[[nodiscard]] inline bool tray_visible(bool legend, bool wheel, int picking) {
+    return legend && (picking == 0 || wheel);
 }
 
 // Escape respawns once the death screen is up. The pad uses Start for
-// the panel list, so that press respawns instead. A ghost with a partner
-// still alive keeps the list.
+// the panels, so that press respawns instead. A ghost with a partner
+// still alive keeps the panels.
 [[nodiscard]] inline bool start_respawns(bool start_pressed, bool dead, bool ghost, bool all_dead) {
     return start_pressed && dead && (!ghost || all_dead);
 }
@@ -298,9 +316,9 @@ struct AuraChoice { int next = 0; int remembered = 0; };
     return { pressed, memory };
 }
 
-// South confirmed the Start list. Drop pad clicks while that button is down,
+// South opened a panel (one bound to it). Drop pad clicks while that button is down,
 // and on the frame it goes up, so the release does not activate the screen
-// the list just opened. The next press, after it has been up, is a real click.
+// just opened. The next press, after it has been up, is a real click.
 struct MenuHandoff {
     bool armed = false;
     bool drop(bool south_down) {
@@ -309,9 +327,6 @@ struct MenuHandoff {
         return true;
     }
 };
-
-inline constexpr std::array<std::string_view, 9> kPanels = {
-    "Character", "Inventory", "Skill Tree", "Automap", "Quests", "Party", "Hireling", "Help", "Menu" };
 
 // One line each: "main <id>", "amain <id>" when LT+RT was saved, "s0".."s5"
 // the first set, "a0".."a5" the second. A missing main stays unset. A missing

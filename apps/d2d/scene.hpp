@@ -22,6 +22,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <exception>
+#include <functional>
 #include <map>
 #include <memory>
 #include <optional>
@@ -33,6 +34,9 @@
 #include <vector>
 
 namespace d2d::client {
+
+template <class Value> class LoadAhead;
+using SpriteStore = LoadAhead<d2d::dcc::Sprite>;
 
 // A DC6 as a DCC sprite, its frames anchored at their offsets: the few
 // composite parts and overlays game.exe loads as DC6 (FUN_005fe610).
@@ -108,10 +112,21 @@ struct Scene : GameData {
         // reads only the COF and timings (a mode's length, its hit frame).
         mutable std::array<std::vector<std::byte>, 16> dcc;
         mutable std::array<d2d::dcc::Sprite, 16>       decoded;
+        // Or, for an NPC or object, the file's name: the World and the network look its timing up
+        // without waiting for its pictures.
+        mutable std::array<std::string, 16>            files;
+        std::function<std::shared_ptr<const d2d::dcc::Sprite>(const std::string& file)> open_layer;
+        mutable std::array<std::shared_ptr<const d2d::dcc::Sprite>, 16> opened;
         std::array<const std::uint8_t*, 16>            tint{};   // each layer's colormap (256), null: none
         std::string                                    kind;     // D2D_ANIM_LOG's kind (chars, monsters, objects, ...)
         mutable bool                                   noted = false;   // logged: a frame of it reached the screen
         [[nodiscard]] const d2d::dcc::Sprite& layer(std::size_t layer_index) const {
+            if (!files[layer_index].empty()) {
+                const auto file = std::exchange(files[layer_index], {});
+                try { opened[layer_index] = open_layer(file); }
+                catch (const std::exception& error) { d2d::log::warn("{}: {}", file, error.what()); }
+            }
+            if (opened[layer_index]) return *opened[layer_index];
             if (!dcc[layer_index].empty()) {
                 try { decoded[layer_index] = d2d::dcc::Sprite(dcc[layer_index]); if (tint[layer_index]) decoded[layer_index].remap(tint[layer_index]); }
                 catch (const std::exception& error) { d2d::log::warn("{} layer {}: {}", name, layer_index, error.what()); }
@@ -276,12 +291,14 @@ struct Scene : GameData {
     std::array<d2d::dc6::Sprite, 4> mud_bubble;        // UncompOverlays\bubble1..4 (bubble3 where a Mud level's water bubbles)
     d2d::dcc::Sprite npc_alert;                        // Overlay.txt npcalert: NPCSpeechBalloon.dcc
     mutable std::unordered_map<const OverlayInfo*, d2d::dcc::Sprite> overlay_sprites;   // loaded when first drawn
-    // A monster's colour (FUN_00477530): 2..7 its graphic's
-    // COF\palshift.dat table, 8..29 RandTransforms.dat's table - 8; else none.
+    // A monster's colour (FUN_00477530): 2..7 its graphic's COF\palshift.dat table (0 and 1 too for
+    // the Necromancer's skeletons, `row` theirs), 8..29 RandTransforms.dat's table - 8; else none.
     mutable std::unordered_map<std::string, std::vector<std::uint8_t>> palshifts;   // by monster code, loaded when first drawn
     std::vector<std::uint8_t> rand_transforms;         // Monsters\RandTransforms.dat: 30 x 256
-    const std::uint8_t* monster_map(const Npc& npc) const;
+    const std::uint8_t* monster_map(const std::string& code, int colour, int row) const;
     const d2d::dcc::Sprite* overlay_sprite(const OverlayInfo& overlay) const;
+    std::shared_ptr<const d2d::mpq::Stack> sprite_archives;  // the store thread's own handles
+    std::shared_ptr<SpriteStore> sprite_store;         // null: a scene made by hand
     mutable std::map<std::string, PlayerAnim> npc_anims;   // by root/code/mode/components
     const PlayerAnim& npc_anim(const Npc& npc, std::string_view mode) const;
     const PlayerAnim& composite(int d2s_class, int mode, const Appearance& gfx) const;

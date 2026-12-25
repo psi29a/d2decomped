@@ -99,6 +99,11 @@ struct Drawn {
     std::vector<DrawnCell> cells;
     WarpGlow warp_glow;                         // set by the session before the frame's draw
     std::optional<CursorPick> cursor;           // the unit the cursor had last frame (none: nothing, or the warp)
+    std::vector<CursorPick> pad_marks;          // a pad's: the foe its skill hits, what Interact takes. Set before the frame's draw
+    std::optional<CursorPick> pad_lock;         // the foe the pad is locked on to: a gold line, and a mark over it
+    float name_scale = 1.f;                     // the ground items' names, as many times game.exe's size
+    bool names_some = false;                    // Show Items names only the ground items in named_items, not all of them
+    std::vector<std::uint32_t> named_items;
 };
 inline Drawn g_drawn;
 

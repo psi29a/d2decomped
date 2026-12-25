@@ -1146,7 +1146,7 @@ address	replacement	doc
 004dbb50	d2d's composites are looked up by class, mode and look (Scene::composite, apps/d2d/scene.cpp)	gfx.md
 004dbb80	d2d loads a graphic when it is first drawn (Scene::npc_anim, composite)	gfx.md
 004dbcf0	d2d loads a graphic when it is first drawn (Scene::npc_anim, composite)	gfx.md
-004dbd30	shadow_composite takes each layer from its own bottom row (apps/d2d/render/world_view.cpp)	lighting.md
+004dbd30	list_unit_shadow takes each layer from its own bottom row (apps/d2d/render/world_view.cpp)	lighting.md
 004dbea0	d2d's sprites are owned values	gfx.md
 004dc0a0	d2d's UI state is plain members of ClientSession and the panels' state structs (session.hpp), read and set in place	source-leaf-routines.md
 004dc0b0	d2d holds game state in C++ containers that free themselves (no pool to allocate from or free to)	state-memory.md
@@ -1186,10 +1186,10 @@ address	replacement	doc
 004f52e0	d2d draws through its own renderer (docs/design/rendering.md)	video-drivers.md
 004f5610	d2d draws through its own renderer (docs/design/rendering.md)	video-drivers.md
 004f59f0	d2d draws the hand itself and hides or shows the OS cursor through SDL (`Window::show_cursor` / `hide_cursor`, window.hpp), by its own rules	client-frontier.md `os_cursor_hide`
-004f7da0	d2d clips each tile to its own framebuffer once (apps/d2d/render/tile_blit.cpp blit_tile_pixels)	tile-rle-blit-clip.md
-004f7e70	d2d clips each tile to its own framebuffer once (apps/d2d/render/tile_blit.cpp blit_tile_pixels)	tile-rle-blit-clip.md
+004f7da0	d2d clips each tile to its own framebuffer once (apps/d2d/render/draw_list.cpp clip_of)	tile-rle-blit-clip.md
+004f7e70	d2d clips each tile to its own framebuffer once (apps/d2d/render/draw_list.cpp clip_of)	tile-rle-blit-clip.md
 004f8dc0	d2d draws through its own renderer (docs/design/rendering.md)	video-drivers.md
-004f8de0	d2d clips each tile to its own framebuffer once (apps/d2d/render/tile_blit.cpp blit_tile_pixels)	tile-rle-blit-clip.md
+004f8de0	d2d clips each tile to its own framebuffer once (apps/d2d/render/draw_list.cpp clip_of)	tile-rle-blit-clip.md
 004f8e40	d2d draws through its own renderer (docs/design/rendering.md)	video-drivers.md
 004f8f10	d2d draws through its own renderer (docs/design/rendering.md)	video-drivers.md
 004f8fc0	d2d's front end reads SDL events itself in one loop (apps/d2d/main.cpp)	d2win-messages.md

@@ -132,12 +132,12 @@ wide, tall = max(p[0] for p in iso) - min(p[0] for p in iso), max(p[1] for p in 
 assert wide <= 620 + 40 and tall <= 380 + 40, (spread, wide, tall)
 if os.environ.get("COOP_SHOT"): cmd("screenshot " + os.environ["COOP_SHOT"].replace(".png", "-leash.png"))
 
-# A partner's panel (one screen): Beta's Start, down and A open their inventory
-# from the panel list, the screen is Beta's while pad 0 still walks Alpha; B
+# A partner's panel (one screen): Beta's Start opens their inventory, the
+# screen is Beta's while pad 0 still walks Alpha; B
 # shuts it, the screen's Alpha's.
 def screen_name():
     return cmd("state").split(" name=")[1].split(" hardcore=")[0]
-press(2, "start"); press(2, "dpdown"); press(2, "a")
+press(2, "start")
 frames(5)
 assert screen_name() == "Beta", cmd("state")[:300]
 cmd("pad 2 axis rightx 0.6"); frames(15); cmd("pad 2 axis rightx 0")   # the cursor out over the inventory
@@ -150,6 +150,28 @@ assert moved_alpha["Beta"][:2] == held["Beta"][:2], (held, moved_alpha)   # Beta
 press(2, "b")
 frames(5)
 assert screen_name() == "Alpha", cmd("state")[:300]
+
+# A question left open goes with its player's screen: Alpha asks to spend all their points, shuts the
+# panel by key, and Beta's B is for Beta's own panel.
+def state():
+    return dict(word.split("=", 1) for word in cmd("state").split() if "=" in word)
+cmd("debug statpts 5"); frames(3)
+press(0, "start"); frames(5)
+press(0, "leftshoulder"); frames(5)
+assert screen_name() == "Alpha" and state()["statpts"] == "5", cmd("state")[:300]
+def on_stat():
+    return any(line.startswith("*") and line.endswith("Add a point") for line in cmd("snaps").splitlines())
+for button in ("dpleft", "dpup", "dpup", "dpup"):
+    if not on_stat(): press(0, button)
+assert on_stat(), cmd("snaps")
+cmd("pad 0 a down"); frames(90); cmd("pad 0 a up"); frames(3)   # held: asks first, a tap would spend one
+assert state()["statpts"] == "5", cmd("state")[:300]
+cmd("key Escape"); frames(5)
+press(2, "start"); frames(5)
+assert screen_name() == "Beta", cmd("state")[:300]
+press(2, "b"); frames(5)
+assert screen_name() == "Alpha" and state()["statpts"] == "5", cmd("state")[:300]
+cmd("debug statpts 0")
 
 # Death in co-op: Beta falls and walks on as a ghost; Alpha's Resurrect
 # (the right button) channels on the body, the gold aura rising; Beta's up.

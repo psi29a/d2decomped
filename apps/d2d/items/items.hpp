@@ -10,6 +10,7 @@
 #include <array>
 #include <cstdint>
 #include <string_view>
+#include <utility>
 #include <vector>
 
 namespace d2d::client {
@@ -28,6 +29,8 @@ int draw_colour_text(std::vector<std::uint8_t>& target, int target_width, const 
 // `top` instead when it would leave the screen), on a darkened backdrop.
 void draw_hover_text(std::vector<std::uint8_t>& framebuffer, const Scene& scene, const std::vector<TextLine>& lines,
                      int left, int right, int top, int bottom);
+// The box's size, for a caller that places it.
+[[nodiscard]] std::pair<int, int> hover_text_size(const Scene& scene, const std::vector<TextLine>& lines);
 // The same lines in a box placed already (rules::hover_box: {left, top,
 // right, bottom}), darkened, each line centred in it.
 void draw_hover_lines(std::vector<std::uint8_t>& framebuffer, const Scene& scene, const std::vector<TextLine>& lines, const std::array<int, 4>& box);

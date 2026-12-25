@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 """Check which states a death keeps, FUN_00639fb0, in stock game.exe 1.14d.
 
-Run: export D2_MPQ_DIR=/home/gui/Projects/d2decomped/dev/data
+Run: export D2_MPQ_DIR=/path/to/the/local/game/data
      .venv/bin/python state_death.py [--mutation-check]
      .venv/bin/python state_death.py inc --out ../../tests/state_death_cases.inc
 

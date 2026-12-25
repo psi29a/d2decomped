@@ -2124,7 +2124,9 @@ int main(int argc, char** argv) try {
             // Life is kept in 256ths (0057c852): two half points are one, and
             // a life under one point after a hit is dead (0057c865).
             {
-                Monster fine = pet.monster;
+                // The pet the thorns may have killed, put back in a living mode.
+                const auto living = [&pet] { Monster copy = pet.monster; copy.mode = "NU"; return copy; };
+                Monster fine = living();
                 fine.hit_points = 3;
                 fine.life_frac = 0;
                 assert(!hurt(*data, fine, 0, now_ms, 128) && fine.hit_points == 3 && fine.life_frac == 128);
@@ -2133,7 +2135,7 @@ int main(int argc, char** argv) try {
                 assert(hurt(*data, fine, 1, now_ms, 0) && !fine.alive() && fine.hit_points == 0 && fine.life_frac == 0);   // dead is 0 (0057c86c)
                 // A heal (FUN_0057a980) adds whole points under the cap and keeps the
                 // 256ths taken off; one the cap cuts is full life.
-                fine = pet.monster;
+                fine = living();
                 fine.stats.hit_points = 5;
                 fine.hit_points = 5;
                 hurt(*data, fine, 1, now_ms, 128);
@@ -2149,7 +2151,7 @@ int main(int argc, char** argv) try {
                 assert(fine.hit_points == 5 && fine.life_frac == 64);
                 // A pet or a monster takes its blows one record at a time (Fight::world): two class-2 blows of 6
                 // on 64 life are each under max / 8, no get-hit; the one blow of 32 is sure (FUN_0057cb00).
-                fine = pet.monster;
+                fine = living();
                 fine.stats.hit_points = fine.hit_points = 64;
                 const auto mode = fine.mode;
                 for (int blow = 0; blow < 2; ++blow) hurt(*data, fine, 6, now_ms, 0, 2, false);

@@ -4,6 +4,7 @@
 
 #include "common.hpp"
 #include "items/items.hpp"
+#include "panels/pad_prompt.hpp"
 #include "panels/storage_close.hpp"
 #include "scene.hpp"
 #include "screen.hpp"
@@ -329,7 +330,7 @@ void draw_char_panel(std::vector<std::uint8_t>& framebuffer, const Scene& scene,
         // FUN_004a7d00: experience and the next level's through the unsigned
         // comma formatter (FUN_00525350), the stat's dword.
         const bool grouped = value_def.id == d2d::d2s::kExp || value_def.id == d2d::d2s::kNextExperience;
-        const auto txt = grouped ? d2d::tbl::format_uint_commas(static_cast<std::uint32_t>(value)) : std::to_string(value);
+        const std::string txt = grouped ? d2d::tbl::format_uint_commas(static_cast<std::uint32_t>(value)) : std::to_string(value);
         const bool small_font = (fixed || value_def.id == d2d::d2s::kArmorClass) && (value > 999 || f16.measure(txt) >= value_def.right - value_def.left);
         text(small_font ? font8 : f16, value_def.left, value_def.right, value_def.y, txt, colour);
     }
@@ -687,6 +688,10 @@ static int cube_bottom(const Scene& scene) {
     return panel_dy() + (scene.cube_panel.frames_per_direction() ? int(scene.cube_panel.frame(0, 0).height) : 0) + 0xe0;
 }
 
+std::array<int, 4> transmute_box(const Scene& scene) {
+    return { panel_dx() + 0x91, cube_bottom(scene) - 0xde, 0x27, 0x27 };   // transmute_at's, edges excluded
+}
+
 bool transmute_at(const Scene& scene, int mouse_x, int mouse_y) {
     const int bottom = cube_bottom(scene);
     return mouse_x > panel_dx() + 0x90 && mouse_x < panel_dx() + 0xb8 && mouse_y > bottom - 0xdf && mouse_y < bottom - 0xb7;
@@ -854,8 +859,7 @@ std::vector<std::array<int, 4>> trade_boxes(const Scene& scene, int state) {
 }
 
 /**
- * Draw belt slots and their configured input hints. Controller direction bindings use arrow glyphs;
- * other bindings retain their labels.
+ * Draw belt slots and their configured input hints: a key's name, or a controller button's icon.
  */
 void draw_belt(std::vector<std::uint8_t>& framebuffer, const Scene& scene, const std::vector<d2d::d2s::Item>& items,
                int mouse_x, int mouse_y, const d2d::rules::Wearer* wearer, bool popup, const std::array<std::string, 4>& keys, bool pad_bar,
@@ -882,18 +886,9 @@ void draw_belt(std::vector<std::uint8_t>& framebuffer, const Scene& scene, const
         }
         if (const auto base = scene.rules.item_base.find(item.code); item.column < 4 && !keys[std::size_t(item.column)].empty() && base != scene.rules.item_base.end() && base->second.useable) {
             auto name = keys[std::size_t(item.column)];
-            if (pad_bar && (name == "Up" || name == "Down" || name == "Left" || name == "Right")) {
-                const int centre_x = box[0] + 8, centre_y = box[3] - 10;
-                const int direction_x = name == "Right" ? 1 : name == "Left" ? -1 : 0;
-                const int direction_y = name == "Down" ? 1 : name == "Up" ? -1 : 0;
-                for (int along = -5; along <= 5; ++along)
-                    for (int across = -4; across <= 4; ++across) {
-                        if (std::abs(across) > (along >= 0 ? 5 - along : 1)) continue;
-                        const int pixel_x = centre_x + direction_x * along - direction_y * across;
-                        const int pixel_y = centre_y + direction_y * along + direction_x * across;
-                        auto* pixel = &framebuffer[(std::size_t(pixel_y) * std::size_t(ui_width()) + std::size_t(pixel_x)) * 4];
-                        pixel[0] = 255; pixel[1] = 230; pixel[2] = 150;
-                    }
+            if (pad_bar) {                               // the pad's button, as its icon
+                const int size = fitting_size(scene, name, 22, 22);   // on the bar's rim over the slot, clear of the potion
+                draw_prompt(framebuffer, scene, (box[0] + box[1] + 1 - prompt_width(scene, name, size)) / 2, box[2] - prompt_height(size) - 1, name, kPromptGold, {}, size);
                 name.clear();
             }
             while (!name.empty() && scene.font.measure(name) > 0x1c) name.pop_back();

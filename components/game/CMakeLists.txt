@@ -49,6 +49,7 @@ add_library(game STATIC
     roof_pops.cpp
     skill_text.cpp
     state_hash.cpp
+    world/busy.cpp
     world/clickables.cpp
     world/commands.cpp
     world/objects.cpp

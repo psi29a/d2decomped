@@ -33,7 +33,6 @@ struct Roster {
     int pick = 0;                 // the line the cursor is on
     int cls = 0;                  // a new character's class (the save's order)
     std::string name;             // a new character's name, as typed
-    float travel = 0;             // the stick's travel since the last step (pixels)
     bool expansion = true;        // the game's: the classes a new character may be
 };
 

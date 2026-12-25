@@ -123,10 +123,10 @@ int main() try {
     assert(trigger_hold.set_for(false, false, true) == -1);
     assert(trigger_hold.set_for(true, true, true) == 1);
 
-    assert(d2d::client::skillpad::tray_visible(true, false, true, 3));
-    assert(d2d::client::skillpad::tray_visible(true, false, false, 0));
-    assert(!d2d::client::skillpad::tray_visible(true, true, true, 3));
-    assert(!d2d::client::skillpad::tray_visible(false, false, true, 3));
+    assert(d2d::client::skillpad::tray_visible(true, true, 3));
+    assert(d2d::client::skillpad::tray_visible(true, false, 0));
+    assert(!d2d::client::skillpad::tray_visible(true, false, 3));
+    assert(!d2d::client::skillpad::tray_visible(false, true, 3));
 
     d2d::client::skillpad::MenuHandoff handoff;
     assert(!handoff.drop(true));

@@ -3,6 +3,7 @@
 #pragma once
 
 #include "common.hpp"
+#include "render/draw_list.hpp"
 #include "render/tile_blit.hpp"
 #include "scene.hpp"
 
@@ -102,6 +103,7 @@ struct Unit {
     std::vector<Over> overs;
     const Scene::MissileInfo* ball = nullptr;   // a loaded catapult's (rules::catapult_ball), since when
     std::uint32_t ball_since = 0;
+    enum class Outline { None, Target, Locked } outline = Outline::None;   // d2d's own: a line round a pad's foe, red; gold with a mark over it, locked
     bool highlight = false;              // under the cursor: drawn at twice its light (FUN_00471ec0)
     bool ghostly = false;                // umod::ghostly: same bright-alpha as `highlight` (unit_draw.c:193)
     int overlay_class = 0;               // Overlay.txt's Height: FUN_006223a0 (players 1, monsters OverlayHeight - 1)
@@ -141,22 +143,26 @@ void render_world(std::vector<std::uint8_t>& framebuffer,
                   std::vector<std::pair<const Unit*, std::array<int, 4>>>* hits = nullptr,   // each named unit under the mouse, back to front
                   const Lighting* light = nullptr, d2d::rules::Rain* rain = nullptr,
                   std::vector<std::pair<const Unit*, std::array<int, 2>>>* items = nullptr);
+// The same as draws for a screen `screen_w` wide. They point into `scene`, `level` and `light`, which have to outlive the list.
+void list_world(DrawList& list, int screen_w, const Scene& scene, const Level& level, float cam_x, float cam_y, std::uint32_t elapsed_ms,
+                std::span<const Unit> units, int mouse_x, int mouse_y, std::vector<std::pair<const Unit*, std::array<int, 4>>>* hits,
+                const Lighting* light, d2d::rules::Rain* rain, std::vector<std::pair<const Unit*, std::array<int, 2>>>* items);
 
 // In-game placeholder — a hero has been created; we don't have the actual
 // world/map render yet, so celebrate the character info and offer Esc to
 // go back to the title. Using the credits bg (dark corridor) as backdrop.
-// Blit a DCC frame with its origin at (anchor_x, anchor_y). A DCC frame's
+// Lists a DCC frame with its origin at (anchor_x, anchor_y). A DCC frame's
 // y_offset is its BOTTOM row relative to the origin (feet), so the pixel
 // block's top-left is (box_left, box_top). Palette-indexed; index 0 is
 // transparent so limbs compose cleanly over each other and over tiles.
 // Trans 1 / 2 are draw modes 3 / 4, which the software renderer blends
 // through the palette's PL2 tables (FUN_00511d70; D2WinPalette.cpp copies
 // them from PL2 +0x33500 additive and +0x43500 multiply): palette::blend.
-// `trans`: a missile's Missiles.txt Trans, its draw mode (0 opaque). True when a pixel landed on screen.
-bool blit_dcc_frame(std::vector<std::uint8_t>& framebuffer,
-                    const d2d::dcc::Frame& frame,
-                    const d2d::palette::Palette& pal,
-                    int anchor_x, int anchor_y, int trans = 0);
+// `trans`: a missile's Missiles.txt Trans, its draw mode (0 opaque). True when a pixel lands on screen.
+bool list_frame(DrawList& list, int screen_w, const d2d::dcc::Frame& frame, const d2d::palette::Palette& pal,
+                int anchor_x, int anchor_y, int trans = 0);
+// A DC6 frame, its origin at (anchor_x, anchor_y).
+void list_sprite(DrawList& list, const d2d::dc6::Frame& frame, const d2d::palette::Palette& pal, int anchor_x, int anchor_y, Mix mix);
 
 // Draw a composite's current frame with its feet at (anchor_x, anchor_y):
 // every loaded layer, in the COF's per-(direction, frame) draw order.
@@ -171,15 +177,13 @@ inline const d2d::cof::Layer* cof_layer(const Scene::PlayerAnim& anim, std::uint
     for (const auto& layer : anim.cof.layer_defs()) if (layer.type == type) return &layer;
     return nullptr;
 }
-// A transparent COF layer's draw effect as blit_dcc_frame's mode. The
+// A transparent COF layer's draw effect as list_frame's mode. The
 // composite draw (FUN_00470ec0) passes the effect as the draw mode, and
 // FUN_006c8250 picks the PL2 table: 0..2 alpha tables 2, 1, 0, a quarter,
 // half, three quarters of the layer over the screen; 3 additive, 4
 // multiply (like Missiles.txt Trans 1 / 2); 5 opaque; 6 the layer weighted
 // by its own greatest channel (palette::max_component_blend, PL2 +0x5b500;
-// cof-draw-order.md "Draw effects", tests/test_cof_effects.cpp). Like the
-// others, blit_dcc_frame blends in RGB, not through the table
-// (deviations.md approximation 1).
+// cof-draw-order.md "Draw effects", tests/test_cof_effects.cpp).
 inline int draw_mode(int effect) {
     switch (effect) { case 0: return 3; case 1: return 4; case 2: return 5; case 3: return 1; case 4: return 2; case 6: return 6; default: return 0; }
 }
@@ -213,6 +217,8 @@ std::vector<d2d::rules::UnitCopy> rush_copies(const game::UnitState& unit);
 void draw_composite(std::vector<std::uint8_t>& framebuffer, const Scene::PlayerAnim& anim,
                     const d2d::palette::Palette& pal, int dir_want,
                     std::uint32_t elapsed_ms, int anchor_x, int anchor_y, int trans = -1, bool last_shown = true);
+void list_composite(DrawList& list, int screen_w, const Scene::PlayerAnim& anim, const d2d::palette::Palette& pal, int dir_want,
+                    std::uint32_t elapsed_ms, int anchor_x, int anchor_y, int trans = -1, bool last_shown = true);
 
 // A unit's shadow (driver +0x90, 0x5122e0 → FUN_00608d60): each frame
 // from its bottom row up, every other row, a row up and a pixel left each
@@ -221,8 +227,10 @@ void draw_composite(std::vector<std::uint8_t>& framebuffer, const Scene::PlayerA
 // colour (whatever Blended Shadows says, lighting.md). Each layer the COF
 // marks (FUN_004db090: its record's shadow byte) is drawn on its own
 // (FUN_00471620 -> FUN_004f6540), so where two overlap the ground darkens twice.
-void shadow_composite(std::vector<std::uint8_t>& framebuffer, const Scene::PlayerAnim& anim, int dir_want, std::uint32_t elapsed_ms,
+void list_unit_shadow(DrawList& list, const Scene::PlayerAnim& anim, int dir_want, std::uint32_t elapsed_ms, const d2d::palette::Palette& pal,
                       int anchor_x, int anchor_y);
 
-// Draws a composite frame, feet at the anchor.
+// d2d's own: a red line round the composite's shape, dark beyond it (a pad's foe); gold with a mark over it, `locked`.
+void list_outline(DrawList& list, const Scene::PlayerAnim& anim, int dir_want, std::uint32_t elapsed_ms, int anchor_x, int anchor_y, bool locked);
+
 }  // namespace d2d::client

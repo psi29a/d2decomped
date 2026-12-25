@@ -13,7 +13,6 @@
 
 #include <algorithm>
 #include <cctype>
-#include <cmath>
 #include <cstddef>
 #include <cstdint>
 #include <format>
@@ -61,8 +60,6 @@ std::optional<RosterChoice> roster_input(Roster& roster, const pad::Actions& act
     const int count = int(lines(scene, roster).size());
     int step = 0;
     for (const auto key : actions.keys) step += key == pad::Key::Down ? 1 : key == pad::Key::Up ? -1 : 0;
-    roster.travel += actions.cursor_dy;
-    if (std::abs(roster.travel) >= kLineHeight) { step += roster.travel > 0 ? 1 : -1; roster.travel = 0; }
     if (step != 0 && roster.stage != Roster::Stage::name) roster.pick = std::clamp(roster.pick + step, 0, count - 1);
     const bool back = std::ranges::contains(actions.keys, pad::Key::Escape);
     const bool take = actions.click_press || std::ranges::contains(actions.keys, pad::Key::Return);
