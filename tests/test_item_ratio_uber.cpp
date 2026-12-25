@@ -44,8 +44,10 @@ int main() try {
             }
             const auto row = std::size_t((class_specific ? 2 : 0) + test.uber);
             Rng drop_seed{ 3 }, stand_seed{ 3 };
-            assert(roll_quality(tables, code, 10, {}, drop_seed) == kQuality[row]);
-            assert(stand_quality(tables, code, 10, stand_seed, false, false) == (test.quest ? 2 : kQuality[row]));
+            const int drop_quality = roll_quality(tables, code, 10, {}, drop_seed);
+            const int rack_quality = stand_quality(tables, code, 10, stand_seed, false, false);
+            assert(drop_quality == kQuality[row]);
+            assert(rack_quality == (test.quest ? 2 : kQuality[row]));
         }
     }
 } catch (const std::exception& error) {
