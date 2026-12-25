@@ -714,6 +714,10 @@ void missiles_update(const Level& level, std::vector<Missile>& ms_, std::span<Fo
             // Its hit function before the damage's roll (FUN_005adf10: the hit's return decides it). None of
             // these rows rolls ToHit, which would come first.
             const int hit_func = info.hit_func;
+            // Hit 50 (FUN_005ac800: the plague vines trail) strikes (2: damage, on) while the frames it has flown
+            // (FUN_0064a3b0: the frame less 1, as Fight::vine_wilts) are under its total (FUN_0064a300) less sHitPar1;
+            // after that it passes the unit by (0). tools/emu/monster_hit_slots.py.
+            if (hit_func == 50 && int(now_ms - missile.born) / 40 - 1 >= int(missile.dies - missile.born) / 40 - info.hit_par1) return false;
             if (hit_func == 1 || hit_func == 24) {            // returns 1: the area takes the unit in, no blow of its own
                 area_hit(missile);
                 return true;
@@ -772,8 +776,8 @@ void missiles_update(const Level& level, std::vector<Missile>& ms_, std::span<Fo
             }
             if (hit_func == 19 && missile.skill >= 0) foe.marked = { missile.skill, missile.level };   // FUN_005ab110
             if (info.return_fire && missile.owner >= 0) foe.fired_by.push_back(missile.owner);
-            // Hit 55 returns 2 whatever its CollideKill (FUN_005acb60): on through.
-            const bool ends = hit_func != 55 && info.collide_kill;
+            // Hits 55 and 50 return 2 whatever their CollideKill (FUN_005acb60, FUN_005ac800): on through.
+            const bool ends = hit_func != 55 && hit_func != 50 && info.collide_kill;   // hit 50 returns 2 too
             // The client's copy meets the unit too (ClientCol, FUN_004d30c0 -> FUN_004d2d70): with
             // CollideKill 0 it flies on, but its ExplosionMissile goes off at its spot first.
             if (!ends && moving && info.client_col && info.explosion && !missile.visual_only) {

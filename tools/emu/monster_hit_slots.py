@@ -10,6 +10,9 @@ named below hooked: they stand for the unit and stat layer, not the claim. Each 
 written from the disassembly; every case is checked against it, and `--mutation-check` breaks the
 model one way at a time and fails unless some case catches each.
 
+- Hit 50, FUN_005ac800 (plague vines trail, row 475): with a unit struck it returns 2 (damage, flies on)
+  while the missile's frames flown (FUN_0064a3b0) are under its total (FUN_0064a300) less sHitPar1
+  (+0x4c), else 0 (the unit passed by); with no unit 0; a missile whose class has no row 1.
 - Hit 56, FUN_005acc50 (diablogeddoncontrol, rows 577 and 670): with an owner (FUN_00552fd0), the
   record FUN_005a89a0 builds for the missile with no target (its stack 0) has the row's HitFlags (+0xa8)
   and ResultFlags (+0xac) OR-ed in and is walked (FUN_0056bad0) over sHitPar1 (+0x4c) subtiles of
@@ -41,7 +44,7 @@ class Run:
         self.game, self.owner, self.missile, self.target, self.path = (e.alloc(0x100) for _ in range(5))
         e.w32(self.missile, 3)
         e.w32(self.missile + 0x2C, self.path)
-        self.state = {"owned": 1, "skill": SKILL, "calc": 0, "calc_args": [], "walk": [], "roll": [], "sub": []}
+        self.state = {"owned": 1, "skill": SKILL, "calc": 0, "calc_args": [], "walk": [], "roll": [], "sub": [], "age": 0, "total": 0}
         state = self.state
 
         def owner(h):
@@ -76,6 +79,8 @@ class Run:
         e.hook(0x5A89A0, roll, 3)
         e.hook(0x56BAD0, walk, 5)
         e.hook(0x56EDE0, sub, 5)
+        e.hook(0x64A3B0, lambda h: state["age"] & 0xFFFFFFFF, 1)
+        e.hook(0x64A300, lambda h: state["total"] & 0xFFFFFFFF, 1)
 
     def row(self, index):
         return self.records + index * 0x1A4
@@ -152,6 +157,50 @@ def run_56(run, mutate):
     return cases
 
 
+# ---- hit 50 -----------------------------------------------------------------------------------
+
+MUTATIONS_50 = ("none", "le", "plus", "no_unit_hits", "par1_ignored", "always_two")
+
+
+def model_50(par1, age, total, unit, defect="none"):
+    """FUN_005ac800: 2 while age < total - sHitPar1 with a unit struck, else 0."""
+    if defect == "always_two":
+        return 2
+    if not unit and defect != "no_unit_hits":
+        return 0
+    margin = 0 if defect == "par1_ignored" else par1
+    limit = total + margin if defect == "plus" else total - margin
+    return 2 if (age <= limit if defect == "le" else age < limit) else 0
+
+
+def run_50(run, mutate):
+    e, state = run.e, run.state
+    cases = []
+    row = 475
+    record = run.row(row)
+    assert e.r16(record + 0xE) == 50
+    e.w32(run.missile + 4, row)
+    own = e.r32(record + 0x4C)
+    for par1 in sorted({signed(own), -1, 0, 1, 5}):
+        e.w32(record + 0x4C, par1 & 0xFFFFFFFF)
+        for total in (1, 20, 40):
+            for age in sorted({0, 1, total - par1 - 1, total - par1, total - par1 + 1, total - 1, total}):
+                if age < 0:
+                    continue
+                for unit in (1, 0):
+                    state.update(age=age, total=total)
+                    ret = e.call(0x5AC800, run.target if unit else 0, ecx=run.game, edx=run.missile)
+                    cases.append((row, par1, age, total, unit, ret))
+    e.w32(record + 0x4C, own)
+    for case in cases:
+        want = model_50(*case[1:5])
+        assert case[5] == want, f"hit 50 {case}: game.exe {case[5]}, model {want}"
+    if mutate:
+        for defect in MUTATIONS_50[1:]:
+            assert any(model_50(*case[1:5], defect=defect) != case[5] for case in cases), f"hit 50 mutation not caught: {defect}"
+    return cases
+
+
 def main():
     mutate = "--mutation-check" in sys.argv
     run = Run()
@@ -161,8 +210,13 @@ def main():
     for row, par1, sub, skill_ok, calc, owned, hit_flags, result_flags, got in run_56(run, mutate):
         print(f"    {{ {row}, {par1}, {sub}, {skill_ok}, {calc}, {owned}, {got[0]}, {got[1]}, {got[4]} }},")
     print("};")
+    print("// Hit 50, FUN_005ac800: { row, sHitPar1, frames flown, total frames, a unit struck, return }")
+    print("inline constexpr WiltCase kWiltCases[] = {")
+    for row, par1, age, total, unit, ret in run_50(run, mutate):
+        print(f"    {{ {row}, {par1}, {age}, {total}, {unit}, {ret} }},")
+    print("};")
     if mutate:
-        print("ok: hit 56 and its mutations", file=sys.stderr)
+        print("ok: hits 56 and 50 and their mutations", file=sys.stderr)
 
 
 if __name__ == "__main__":

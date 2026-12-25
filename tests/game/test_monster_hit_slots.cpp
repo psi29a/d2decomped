@@ -4,6 +4,8 @@
 // case against game.exe's own run of it, tools/emu/monster_hit_slots.py:
 // - hit 56 (FUN_005acc50, diablogeddoncontrol): with an owner, its record walked over sHitPar1 subtiles of where
 //   the flight ended, then HitSubMissile1 there; it returns 1, so a unit it struck takes no blow and it ends.
+// - hit 50 (FUN_005ac800, plague vines trail): the unit it meets takes the blow (2, on) until its last sHitPar1
+//   frames, then it is passed by (0).
 #include <ai/units.hpp>
 #include <ds1.hpp>
 #include <gamedata.hpp>
@@ -17,6 +19,7 @@
 #include <cstdint>
 #include <cstdio>
 #include <exception>
+#include <iterator>
 #include <span>
 #include <vector>
 
@@ -24,6 +27,7 @@ using namespace d2d::game;
 
 namespace {
 
+struct WiltCase { int row, hit_par1, flown, total, unit, ret; };
 struct ControlCase { int row, hit_par1, sub, skill, calc1, owner, walked, radius, sub_class; };
 
 #include "monster_hit_slots_cases.inc"
@@ -93,7 +97,23 @@ int main() try {
             ++checked;
         }
     }
-    std::printf("OK: hit 56 (FUN_005acc50) on %d cases of game.exe's own\n", checked);
+    // Hit 50: a standing trail piece born at 0 with `total` frames, a foe on it at frame flown + 1.
+    int wilted = 0;
+    for (const auto& want : kWiltCases) {
+        if (!want.unit || want.flown + 1 >= want.total) continue;   // no unit: no strike to test; the last frame is its flight's end
+        GameData::MissileInfo trail;
+        trail.hit_func = 50; trail.hit_par1 = want.hit_par1; trail.collide_kill = false;
+        std::array foes{ foe_off(0) };
+        std::vector missiles{ shot(trail, 5) };
+        missiles[0].dies = std::uint32_t(want.total) * 40;
+        frame(open, missiles, foes, std::uint32_t(want.flown + 1) * 40);
+        const bool struck = want.ret == 2;
+        assert(foes[0].damage == (struck ? 5 : 0));
+        assert(missiles.size() == 1);                                // 2 and 0 both fly on
+        wilted += !struck;
+    }
+    assert(wilted > 0);
+    std::printf("OK: hits 56 and 50 (FUN_005acc50, FUN_005ac800) on %d + %d cases of game.exe's own\n", checked, int(std::size(kWiltCases)));
     return 0;
 } catch (const std::exception& error) {
     std::fprintf(stderr, "test_monster_hit_slots: %s\n", error.what());

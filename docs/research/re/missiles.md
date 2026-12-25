@@ -1317,7 +1317,7 @@ only gives them valid classes); the columns below leave that out.
 | `005ac250` | 40 | Same count as 38, then `FUN_005d5bf0` scatter (count, count / 4). Returns 1 |
 | `005ac350` | 43 | Heal the target: random between `FUN_00647bc0` and `FUN_00647d00` of the owner's skill, the target's life capped at its max; ProgOverlay when it was not full. A skill outside the table: 1 (no heal). Returns CollideKill |
 | `005ac480` | 45 | Star of sHitPar1 missiles at the missile's position (sHitPar1 > 0), path callback only when sHitPar2 ≠ 0. Returns 1 |
-| `005ac800` | 50 | With a unit hit: returns 2 when remaining frames < total − sHitPar1, else 0; no unit hit: 0 |
+| `005ac800` | 50 | With a unit hit: returns 2 when remaining frames < total − sHitPar1, else 0; no unit hit: 0. d2d: the player's `vine_wilts`; a monster's in `missiles_update` (`test_monster_hit_slots`, `tools/emu/monster_hit_slots.py`: row 475, frames flown × sHitPar1 × unit) |
 | `005ac870` | 51 | HitSubMissile1, 2, 3 (each ≥ 0): `FUN_0059fa30` with the missile as start. No owner check. Returns 1 |
 | `005ac940` | 52 | Eight vectors (`0x6e2a38` / `0x6e2a58`) as 005abc40. **It does not write the missile row**: the argument block's row stays 0 (the decompile agrees: no `HitSubMissile1` store). Returns 1 |
 | `005aca50` | 53 | Aura on the unit hit: frames left (target X − game frame) at least 10 and within `FUN_00644f20`: `FUN_005c7db0`. Returns 2, else 1 |
