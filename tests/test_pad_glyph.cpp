@@ -13,6 +13,7 @@
 #include <cstdio>
 #include <exception>
 #include <string>
+#include <utility>
 #include <vector>
 
 int main() try {
@@ -64,7 +65,7 @@ int main() try {
     const int end = draw_prompt({ pixels, kWidth, kHeight }, look, kWidth - 6, kHeight - 6, glyph(Button::DpadUp));
     assert(end == kWidth - 6 + button_width(look, Button::DpadUp));
     // A hold's ring fills.
-    std::vector<std::uint8_t> none = pixels, some = pixels, all = pixels;
+    std::vector<std::uint8_t> none = pixels, some = pixels, all = std::move(pixels);
     draw_prompt({ none, kWidth, kHeight }, look, 8, 8, hold_glyph(Button::South), { Button::East, 1.f });
     draw_prompt({ some, kWidth, kHeight }, look, 8, 8, hold_glyph(Button::South), { Button::South, .3f });
     draw_prompt({ all, kWidth, kHeight }, look, 8, 8, hold_glyph(Button::South), { Button::South, 1.f });

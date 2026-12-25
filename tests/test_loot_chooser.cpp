@@ -53,26 +53,31 @@ int main() try {
     // A touch/focus handler may dismiss the controller chooser before pad routing.
     pad::Mapper mapper;
     pad::Sample held; held.lx = 1.f;
-    assert(mapper.step(held, pad::Context::Game, .016f).move_active);
+    const auto walking = mapper.step(held, pad::Context::Game, .016f);
+    assert(walking.move_active);
     chooser.start(items, false);
     chooser.clear();
     chooser.clear(); // another handler must not erase the pending dismissal
-    assert(chooser.take_controller_close());
-    assert(!chooser.take_controller_close());
+    const bool closed = chooser.take_controller_close(), closed_again = chooser.take_controller_close();
+    assert(closed && !closed_again);
     mapper.consume_until_neutral();
     const auto closing = mapper.step(held, pad::Context::Game, .016f);
     assert(!closing.move_active && !closing.skill_busy && !closing.click_down);
-    assert(!mapper.step(held, pad::Context::Game, .016f).move_active);
+    const auto still_held = mapper.step(held, pad::Context::Game, .016f);
+    assert(!still_held.move_active);
     (void)mapper.step({}, pad::Context::Game, .016f);
-    assert(mapper.step(held, pad::Context::Game, .016f).move_active);
+    const auto pushed_again = mapper.step(held, pad::Context::Game, .016f);
+    assert(pushed_again.move_active);
     // The controller's wheel stays open while items leave it, their places empty, and closes on the last.
     chooser.start({ items.begin(), items.begin() + 3 }, false);
     chooser.keep([](int id) { return id != 101; });
     assert(chooser.open && chooser.choices.size() == 3 && chooser.radial.page_size() == 3 && chooser.radial.left() == 2);
     chooser.keep([](int) { return false; });
-    assert(!chooser.open && chooser.take_controller_close());
+    const bool emptied = chooser.take_controller_close();
+    assert(!chooser.open && emptied);
     chooser.start(std::move(items), true);
     chooser.clear();
-    assert(!chooser.take_controller_close());
+    const bool touch_closed = chooser.take_controller_close();
+    assert(!touch_closed);
     return 0;
 } catch (const std::exception& error) { std::fprintf(stderr, "%s\n", error.what()); return 1; }
