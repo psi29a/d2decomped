@@ -1525,23 +1525,30 @@ static Blow player_record(const Fighter& attacker, const Target& struck, int clv
 }
 
 // A pet's or a hireling's swing may be its MonStats' critical hit: the record's draws again, each field doubled where
-// the pair's percent is taken (a missile's is its caller's, Fight::missile_hit_blow).
+// the pair's percent is taken (a missile's is its caller's, Fight::missile_hit_blow). Its roll is the record's (FUN_0057b7d0 ->
+// FUN_005a5560), so the strike hooks (FUN_0057c6c0) draw after it.
 Blow player_blow(const Fighter& attacker, const Target& struck, int clvl, Rng& rng, const Swing& swing, Rng* damage_rng, Rng* defender_rng) {
     if (swing.missile || attacker.monster_crit <= 0) return player_record(attacker, struck, clvl, rng, swing, damage_rng, defender_rng);
     const Rng rng_before = rng, defender_before = defender_rng ? *defender_rng : Rng{}, damage_before = damage_rng ? *damage_rng : Rng{};
-    auto plain = player_record(attacker, struck, clvl, rng, swing, damage_rng, defender_rng);
-    if (!plain.hit || !monster_crit(attacker.monster_crit, rng)) return plain;
+    Swing recorded = swing;
+    recorded.stored = true;
+    auto plain = player_record(attacker, struck, clvl, rng, recorded, damage_rng, defender_rng);
+    if (!plain.hit || !monster_crit(attacker.monster_crit, rng)) {
+        if (!swing.stored) strike_hooks(plain, attacker, struck, clvl, rng);
+        return plain;
+    }
     const Rng rng_after = rng, defender_after = defender_rng ? *defender_rng : Rng{}, damage_after = damage_rng ? *damage_rng : Rng{};
     rng = rng_before;
     if (defender_rng) *defender_rng = defender_before;
     if (damage_rng) *damage_rng = damage_before;
     Target twice = struck;
     twice.pair_pct *= 2;
-    auto doubled = player_record(attacker, twice, clvl, rng, swing, damage_rng, defender_rng);
+    auto doubled = player_record(attacker, twice, clvl, rng, recorded, damage_rng, defender_rng);
     doubled.monster_crit = true;
     rng = rng_after;
     if (defender_rng) *defender_rng = defender_after;
     if (damage_rng) *damage_rng = damage_after;
+    if (!swing.stored) strike_hooks(doubled, attacker, twice, clvl, rng);
     return doubled;
 }
 
