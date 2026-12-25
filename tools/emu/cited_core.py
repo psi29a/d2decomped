@@ -24,10 +24,15 @@ TARGETS = (0x4209E0, 0x423380, 0x426180, 0x4706E0, 0x61A010,
 MUTATION = None
 
 
-def check(actual, expected, label):
-    """Compare one stock observation with an independent expectation."""
-    if label == MUTATION:
-        expected = ("deliberately wrong", expected)
+def check(actual, expected, label, wrong=None):
+    """Compare one stock observation with an independent expectation.
+
+    While `label` is the active negative control and `wrong` is given, the
+    expectation is replaced by that wrong rule's answer, so the control only
+    fails when the stock observation differs from the wrong rule.
+    """
+    if label == MUTATION and wrong is not None:
+        expected = wrong
     if actual != expected:
         raise AssertionError(f"{label}: {actual!r} != {expected!r}")
 
@@ -148,7 +153,8 @@ def source(exe):
             chain.append(tuple(machine.r32(node + offset) for offset in (0, 4, 8)))
             node = machine.r32(node + 12)
         actual_chains.append(chain)
-    check(actual_chains, expected_chains, "event level deep copy")
+    check(actual_chains, expected_chains, "event level deep copy",
+          wrong=[chain[:-1] for chain in expected_chains])  # a copy that drops each chain's last node
     check([(event[1], event[2], event[3]) for event in rig.events if event[0] == "alloc"],
           [(12, ".\\SOURCE\\SEVT.CPP", 0x3E)] +
           [(16, ".\\SOURCE\\SEVT.CPP", 0x45)] * 5,
@@ -233,7 +239,7 @@ def engine(exe):
         check(len(cof_calls), 1, "ENGINE builds one COF name")
         selected = cof_calls[0][1][1]
         check(selected, 0x2222 if flag and has_state and owner_ptr else 0x1111,
-              "ENGINE owner graphics selection")
+              "ENGINE owner graphics selection", wrong=0x1111)  # the unit's own graphics, owner ignored
         cases += 1
     return cases
 
@@ -260,7 +266,8 @@ def dungeon(exe):
     for x, y in ((0, 0), (1, 2), (0xFFFFFFFF, 0x80000000)):
         calls.clear()
         check(rig.call(0x61AD30, room2, x, y), 0x12345678, "area cell propagated result")
-        check(calls, [(area_record, x, y)], "area cell forwarding")
+        check(calls, [(area_record, x, y)], "area cell forwarding",
+              wrong=[(area_record, y, x)])  # coordinates swapped
     return 4
 
 
@@ -358,7 +365,7 @@ def units(exe):
                     expected.append((unit, selected, 1))
                 if primary in state["ok"]:
                     expected.append((unit, primary, 0))
-        check(updates, expected, "dual-wield update order")
+        check(updates, expected, "dual-wield update order", wrong=expected[::-1])  # updates in reverse order
         cases += 1
     return cases
 
