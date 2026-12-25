@@ -12,6 +12,7 @@
 #include <compcode.hpp>
 #include <cube.hpp>
 #include <d2s_items.hpp>
+#include <disguise.hpp>
 #include <level_ids.hpp>
 #include <mon_equip.hpp>
 #include <monsters.hpp>
@@ -199,6 +200,8 @@ struct GameData : ScreenLayouts {
     // state gives it a monster's look (the wolf, the bear); nullopt when none does.
     struct Disguise { std::size_t row = 0; std::string_view mode; };
     [[nodiscard]] std::optional<Disguise> disguise_of(std::span<const std::string_view> held, int mode) const;
+    // FUN_00645270 for a player of `player_class` in player `mode` holding `held`: the type, class and mode it answers as.
+    [[nodiscard]] d2d::rules::DisguiseLook transformed_look(std::span<const std::string_view> held, int player_class, int mode) const;
     // A player's walk / run animation base (FUN_006213d0) and walk velocity (FUN_00621360): its class's,
     // or under a look its MonStats row's.
     [[nodiscard]] int move_anim_base(const std::optional<Disguise>& look, bool run) const;
@@ -210,10 +213,12 @@ struct GameData : ScreenLayouts {
     // an itemtrans colours worn items of its itemtype (FUN_0062c100's first
     // loop: Enchant's red weapons, Venom Claws' green). The save's look asks
     // the player's class (d2s) and mode (Fight::pmode, -1 none) for its
-    // crossbow rule: none on LH in DT / DD; the sprite's ignores both.
+    // crossbow rule: none on LH in DT / DD; the sprite's ignores both. `shifted`
+    // (States.txt names the player holds) is what the save's weapon class
+    // asks FUN_00645270 about: a form's monster or class answers instead.
     [[nodiscard]] Appearance look_of(const std::vector<d2d::d2s::Item>& items, std::span<const std::string_view> active_states = {},
                                      d2d::compcode::LookTarget target = d2d::compcode::LookTarget::sprite, int player_class = 0,
-                                     int mode = -1) const;
+                                     int mode = -1, std::span<const std::string_view> shifted = {}) const;
     std::array<Appearance, 7>         starting_gear{};  // per d2s class, CharStats.txt
     // Kept open for lazy loads after startup. On the heap (mpq_stack owns it), so this header needn't
     // parse mpq.hpp; mpqs is it.

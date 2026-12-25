@@ -414,11 +414,15 @@ auto World::save_header() -> d2d::d2s::Header {
         header.last_played = std::uint32_t(std::uint64_t(std::time(nullptr)) & 0xffffffffu);   // the save's 32 bits
         header.map_id = game_data->map_seed;
         // The save's tints leave states out (FUN_0062c100's state loop sets no tint byte); its
-        // crossbow rule asks the player's mode (FUN_0063d930 -> FUN_0064f380 with mode -1).
+        // crossbow rule asks the player's mode and a shapeshift (FUN_0063d930 -> FUN_0064f380 with mode -1,
+        // FUN_00645270 on the hero's self-cast states: Werewolf, Werebear).
+        std::vector<std::string_view> shifted;
+        for (const auto& state : actor->self_states)
+            if (const auto* skill = game_data->skills.get(state.skill)) shifted.emplace_back(skill->aurastate);
         if (actor->character.appearance)
             header.set_look(game_data->item_pieces.empty() || game_data->comp.empty() ? *actor->character.appearance
                 : game_data->look_of(actor->character.items, {}, d2d::compcode::LookTarget::save,
-                                       int(actor->character.header.cls), actor->pmode));
+                                       int(actor->character.header.cls), actor->pmode, shifted));
         return header;
     }
 

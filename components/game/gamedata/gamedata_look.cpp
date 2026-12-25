@@ -26,12 +26,17 @@ namespace d2d::game {
 // class's hth in DT (0) and DD (0x11), so a dying or dead player's crossbow
 // stays on RH alone (tools/emu/save_look.py). The codes and tints come
 // from one pass in list order (compcode::save_look), as FUN_0063e510's.
-// ponytail: FUN_0064f380 runs FUN_00645270 first when the unit's +0xc8 bit 3
-// is set (a States.txt gfxtype state: a shapeshift), which can swap in a
-// monster's type, class and mode before FUN_0064f060; d2d asks the player's
-// own (what the swapped unit answers isn't traced).
+// A player holding a States.txt gfxtype state (the wolf, the bear: a shapeshift
+// sets unit +0xc8 bit 3) is asked as FUN_00645270 turns it (flag 1 keeps
+// the mapped mode): gfxtype 1 a monster (type 1) of class gfxclass in the
+// MonMode FUN_00645190 picks, which FUN_0064f060 answers MonStats2's BaseW
+// except in DT and DD (0 and 0xc) without compositeDeath, hth too for a
+// class with no row; gfxtype 2 a player of class gfxclass in the same mode
+// (GameData::transformed_look; tools/emu/save_look.py, docs/research/re/save-look.md).
+// ponytail: the sprite's weapon class is still the look bytes' (FUN_00504af0), not the form's.
 auto GameData::look_of(const std::vector<d2d::d2s::Item>& items, std::span<const std::string_view> active_states,
-                       d2d::compcode::LookTarget target, int player_class, int mode) const -> Appearance {
+                       d2d::compcode::LookTarget target, int player_class, int mode,
+                       std::span<const std::string_view> shifted) const -> Appearance {
     const d2d::rules::WornItem* right = nullptr;
     const d2d::rules::WornItem* left = nullptr;
     bool crossbow = false;
@@ -40,7 +45,13 @@ auto GameData::look_of(const std::vector<d2d::d2s::Item>& items, std::span<const
         rows = d2d::rules::worn_items(rules, items);
         right = d2d::rules::worn_by_component(rows, 5);
         left = d2d::rules::worn_by_component(rows, 6);
-        crossbow = d2d::rules::unit_weapon_class(rules, items, player_class, mode) == "xbw";
+        const auto form = transformed_look(shifted, player_class, mode);
+        if (form.type == 1) {
+            const bool known = form.cls >= 0 && std::size_t(form.cls) < mon_npc.size() && !mon_npc[std::size_t(form.cls)].code.empty();
+            const bool base = known && ((form.mode != 0 && form.mode != 0xc) || mon_npc[std::size_t(form.cls)].composite_death);
+            crossbow = base && mon_npc[std::size_t(form.cls)].base_w == "xbw";
+        } else
+            crossbow = d2d::rules::unit_weapon_class(rules, items, form.cls, form.mode) == "xbw";
     }
     std::vector<d2d::compcode::Worn> worn;
     for (std::size_t index = 0; index < items.size(); ++index) {
