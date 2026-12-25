@@ -20,7 +20,7 @@ struct Hold {
     Step step(bool edge, bool held, bool eligible, int item_id, int context_id, float seconds) {
         if (twice) return step_twice(edge, held, eligible, item_id, context_id, seconds);
         if (!held) {
-            const bool click = armed && !fired && !cancelled;
+            const bool click = armed && !fired && !cancelled && item_id == item && context_id == context;
             clear();
             return click ? Step::Click : Step::Idle;
         }
