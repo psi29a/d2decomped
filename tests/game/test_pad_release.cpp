@@ -27,6 +27,7 @@
 #include <algorithm>
 #include <array>
 #include <cassert>
+#include <cmath>
 #include <cstdint>
 #include <cstdio>
 #include <cstdlib>
@@ -58,7 +59,9 @@ void a_pads_skill_ends_with_its_button(World& world, int bolt, int type) {
     fight.monsters.clear();
     fight.monsters.push_back(std::move(foe));
 
-    const Order walk{ actor->id, cmd::Move{ actor->player.x, actor->player.y + 6.f, false } };
+    // The stick's walk from where the hero is now, back over the start and on: 60 ticks' worth, inside the map.
+    const float start_y = actor->player.y;
+    const auto stick_out = [&] { return Order{ actor->id, cmd::Move{ actor->player.x, actor->player.y + (actor->player.y > start_y ? -4.5f : 4.5f), false } }; };
     const auto casts_in = [&](std::span<const Order> orders, int ticks) {
         int casts = 0;
         for (int tick = 0; tick < ticks; ++tick) {
@@ -75,19 +78,23 @@ void a_pads_skill_ends_with_its_button(World& world, int bolt, int type) {
         cmd::UseSkill press{ bolt, target.x, target.y, 42, false };
         if (from != From::Mouse) press = d2d::client::skillpad::direct_cast(bolt, target.x, target.y, 42, false);
         if (from == From::Touch) press.pad = false;
-        const std::array both{ walk, Order{ actor->id, press } };
+        const std::array both{ stick_out(), Order{ actor->id, press } };
         const int during = casts_in(both, 60);                 // held, the stick out too: again and again
         assert(during > 1);
+        auto walk = stick_out();
+        float from_y = actor->player.y;
         const int after = casts_in(std::span(&walk, 1), 60);   // the button let go, the stick not
-        assert(from == From::Pad ? after <= 1 && actor->attack_mon < 0 : after > 1);
+        assert(from == From::Pad ? after <= 1 && actor->attack_mon < 0 && std::abs(actor->player.y - from_y) > 1.f : after > 1);
         actor->attack_mon = -1;
         static_cast<void>(casts_in({}, 40));
         // A plain command that queues no attack (the spell at the ground) right after the press: the attack is still the press's.
-        const std::array covered{ walk, Order{ actor->id, press }, Order{ actor->id, cmd::UseSkill{ bolt, actor->player.x, actor->player.y + 3.f, -1, false } } };
+        const std::array covered{ stick_out(), Order{ actor->id, press }, Order{ actor->id, cmd::UseSkill{ bolt, actor->player.x, actor->player.y + 3.f, -1, false } } };
         static_cast<void>(casts_in(covered, 1));
         assert(actor->pmode == kModeSC && actor->attack_mon == 0);
-        const int uncovered = casts_in(std::span(&walk, 1), 80);
-        assert(from == From::Pad ? uncovered <= 1 && actor->attack_mon < 0 : uncovered > 1);
+        walk = stick_out();
+        from_y = actor->player.y;
+        const int uncovered = casts_in(std::span(&walk, 1), 60);
+        assert(from == From::Pad ? uncovered <= 1 && actor->attack_mon < 0 && std::abs(actor->player.y - from_y) > 1.f : uncovered > 1);
         actor->attack_mon = -1;
         static_cast<void>(casts_in({}, 40));
     }
@@ -145,6 +152,21 @@ int main() try {
     Level open = *data->level(d2d::rules::level_ids::kBloodMoor);
     world.level = &open;
     world.fight.enter(&open);
+    // Where the walk has ten tiles with nothing in its way.
+    const auto clear = [&](int x, int y) {
+        for (int step = -25; step <= 25; ++step)
+            if (open.unit_blocked(float(x) + .1f, float(y) + float(step) / 5.f + .1f)) return false;
+        return true;
+    };
+    bool stands = false;
+    for (int y = 6; y < open.ds1.height() - 6 && !stands; ++y)
+        for (int x = 6; x < open.ds1.width() - 10 && !stands; ++x)
+            if (clear(x, y)) {
+                world.actor->player.x = float(x) + .1f;
+                world.actor->player.y = float(y) + .1f;
+                stands = true;
+            }
+    assert(stands);
     using MonType = decltype(data->monsters.types)::value_type;
     const auto zombie = std::ranges::find(data->monsters.types, std::string_view("zombie1"), &MonType::id);
     assert(zombie != data->monsters.types.end());
