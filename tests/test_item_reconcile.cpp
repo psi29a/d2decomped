@@ -119,6 +119,26 @@ int main() try {
     assert(own.at(22).location == d2d::d2s::item_location::kCursor);
     d2d::client::own_item_heard(own, ours, 23, 6, stored("cap", 0, 0));   // any other action: as sent
     assert(own.at(23).location == d2d::d2s::item_location::kStored);
+    // Stock 1.14d reports the replacement in the right hand as wielded
+    // without resending the left-hand potion. Only the replacement can be wielded.
+    using namespace d2d::d2s::body_location;
+    const auto equipped = [](const char* code, int slot) {
+        d2d::d2s::Item item;
+        item.code = code;
+        item.location = d2d::d2s::item_location::kEquipped;
+        item.slot = slot;
+        return item;
+    };
+    std::unordered_map<std::uint32_t, d2d::d2s::Item> worn;
+    using d2d::client::worn_item_heard;
+    worn_item_heard(worn, 61, 6, equipped("ops", kRightArm));
+    worn_item_heard(worn, 62, 5, equipped("gpm", kLeftArm));
+    assert(!worn.at(61).wielded && worn.at(62).wielded);
+    worn_item_heard(worn, 61, 6, equipped("ops", kRightArm));
+    worn_item_heard(worn, 63, 5, equipped("gpl", kRightArm));
+    assert(!worn.contains(61) && !worn.at(62).wielded && worn.at(63).wielded);
+    worn_item_heard(worn, 64, 5, equipped("opm", kRightArmSwitch));
+    assert(!worn.at(64).wielded && worn.at(63).wielded);
     std::puts("item reconcile ok");
     return 0;
 } catch (const std::exception& error) {

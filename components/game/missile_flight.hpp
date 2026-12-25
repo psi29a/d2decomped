@@ -191,7 +191,7 @@ void missiles_update(const Level& level, std::vector<Missile>& ms_, std::span<Fo
             const int low = missile.src.a2_min << 8, high = missile.src.a2_max << 8;
             return low > 0 && high > 0 ? low + int(missile_seed(missile, game_seed)(high - low)) : 0;
         };
-        const int physical = missile.info->hit_func == 24 ? physical_roll() : 0;
+        const int physical = missile.info->hit_func == 24 || missile.info->hit_func == 56 ? physical_roll() : 0;
         const int rolled = element_roll(missile);
         const int flags = missile.info->result_flags;
         if (!d2d::rules::area_hit_rolls(flags)) return;
@@ -212,6 +212,28 @@ void missiles_update(const Level& level, std::vector<Missile>& ms_, std::span<Fo
             if (!taken.hit) continue;
             foe.shot_by.push_back(missile.owner);
             foe.struck_by(missile.info->hit_class, scale == 2);
+        }
+    };
+    // Hit 56 (FUN_005acc50: diablogeddoncontrol), on the unit it struck or where its flight ended, once (a spent
+    // marker in `struck`): with an owner (FUN_00552fd0), the record FUN_005a89a0 rolls for the missile with no
+    // target (physical first, then its element: as hit 24's) walked over sHitPar1 subtiles of its subtile
+    // (FUN_0056bad0; sHitPar1 under 1 is its skill's aurarangecalc, taken here only from `area_radius`, and with no skill
+    // (Missile::skill) it ends at once), then
+    // HitSubMissile1 where it is (FUN_0056ede0, its skill and level: no blow, no walk is needed for it). It
+    // returns 1 whatever happened: the unit it struck takes no blow of its own and the missile ends.
+    // tools/emu/monster_hit_slots.py. Not modelled: FUN_0056ede0's own gate, the owner within 100 subtiles.
+    static constexpr int kWentOff = -1000000;
+    const auto armageddon = [&](Missile& missile) {
+        if (!missile.info || missile.info->hit_func != 56 || missile.owner < 0 || missile.friendly || missile.visual_only) return;
+        if (std::ranges::contains(*missile.struck, kWentOff)) return;
+        if (missile.info->hit_par1 < 1 && missile.skill < 0) return;   // no skill for its calc: nothing walked, no sub (FUN_005acc50 returns 1)
+        missile.struck->push_back(kWentOff);
+        if (missile.info->hit_par1 > 0) missile.area_radius = missile.info->hit_par1;
+        area_hit(missile);
+        if (const auto* sub = missile.info->hit_sub_info) {
+            Missile child = missile_from(missile, *sub, missile.x, missile.y, 0, 0, now_ms);
+            child.skill = missile.skill;   // FUN_0056ede0's [0xb]: the skill of the missile that went off (-1 with none)
+            laid.push_back(std::move(child));
         }
     };
     // Hit 25 (FUN_005ab820 -> FUN_005ab700: pantherpotgreen), on the unit it struck or where its flight
@@ -238,10 +260,43 @@ void missiles_update(const Level& level, std::vector<Missile>& ms_, std::span<Fo
         for (const auto& [way_x, way_y] : d2d::rules::eight_ways(missile.info->hit_par1)) {
             const float span = std::hypot(float(way_x), float(way_y));
             Missile cloud = missile_from(missile, *sub, from_x, from_y, float(way_x) / span * speed, float(way_y) / span * speed, now_ms);
+            cloud.skill = missile.skill;   // [0xb]: FUN_005ab700's skill
             cloud.dies += std::uint32_t(loops) * 40;
             cloud.aim_at = offset_target(from_x, from_y, way_x, way_y);
             laid.push_back(std::move(cloud));
         }
+    };
+    // FUN_005a9370's spokes (hits 2 and 59): HitSubMissile1 down every `step`'th of the 16 ways of 0x6e2510 / 0x6e24d0
+    // from `first`, as the target offset from the start (flag 2), at velocity << 7 x 75 / 100 (flags 0x14), `loops`
+    // x the sub's (SubStop - SubStart) frames more in its Range when over 0 (flags 0x1f, [0xd]). `from` is the start
+    // (cells), (at_x, at_y) its subtile.
+    const auto spokes = [&](const Missile& missile, const GameData::MissileInfo& sub, float from_x, float from_y, int at_x, int at_y,
+                            int first, int step, int velocity, int loops) {
+        const float speed = missile_speed((velocity << 7) * 75 / 100);
+        for (int way = first; way < 16; way += step) {
+            const int dx = kRingWayX[std::size_t(way)], dy = kRingWayY[std::size_t(way)];
+            const float span = std::hypot(float(dx), float(dy));
+            laid.push_back(missile_from(missile, sub, from_x, from_y, float(dx) / span * speed, float(dy) / span * speed, now_ms));
+            laid.back().skill = missile.skill;   // [0xb]: FUN_005a9d80 hands on its skill
+            laid.back().dies += std::uint32_t(sub.loop_frames(loops)) * 40;
+            laid.back().aim_at = { (float(at_x + dx) + 0.5f) / 5.f, (float(at_y + dy) + 0.5f) / 5.f };
+        }
+    };
+    // Hit 2 (FUN_005a9d80 -> FUN_005a9370: the catapult's plague ball, rows 419 and 436), on the unit it struck (from
+    // its subtile: 0x5a9dc3 hands the unit on, else the missile) or where its flight ended: with an owner
+    // (FUN_00552fd0) and HitSubMissile1, the even ways from 0 in steps of sHitPar2 (at least 1) at the sub's
+    // Param1, then from 1 in steps of sHitPar1 at its Param2 (none when sHitPar1 is 0), sHitPar3 loops in
+    // [0xd] (flags 0x1f; 0x17 with none). It returns 3: the unit takes the blow, and it ends.
+    // tools/emu/monster_hit_slots.py; the player's: Fight::burst, test_plague_ring.
+    const auto plague_ring = [&](const Missile& missile, int at_x, int at_y) {
+        const auto* sub = missile.info ? missile.info->hit_sub_info : nullptr;
+        if (!sub || missile.info->hit_func != 2 || missile.owner < 0 || missile.friendly) return;
+        if (std::ranges::contains(*missile.struck, kWentOff)) return;   // once: a unit's hit or its flight's end
+        missile.struck->push_back(kWentOff);
+        const float from_x = (float(at_x) + 0.5f) / 5, from_y = (float(at_y) + 0.5f) / 5;
+        const int loops = std::max(missile.info->hit_par3, 0);
+        spokes(missile, *sub, from_x, from_y, at_x, at_y, 0, std::max(missile.info->hit_par2, 1), sub->param1, loops);
+        if (missile.info->hit_par1 > 0) spokes(missile, *sub, from_x, from_y, at_x, at_y, 1, missile.info->hit_par1, sub->param2, loops);
     };
     // A monster's guided one (missile do 7, FUN_005ae780: Bone Spirit), before its step: rules::guided_frame, its foe's
     // distance FUN_006416d0's (each axis less half the sizes, (short + 2 long) / 2; the missile's Size 1 halves to 0).
@@ -696,8 +751,16 @@ void missiles_update(const Level& level, std::vector<Missile>& ms_, std::span<Fo
             // Its hit function before the damage's roll (FUN_005adf10: the hit's return decides it). None of
             // these rows rolls ToHit, which would come first.
             const int hit_func = info.hit_func;
+            // Hit 50 (FUN_005ac800: the plague vines trail) strikes (2: damage, on) while the frames it has flown
+            // (FUN_0064a3b0: the frame less 1, as Fight::vine_wilts) are under its total (FUN_0064a300) less sHitPar1;
+            // after that it passes the unit by (0). tools/emu/monster_hit_slots.py.
+            if (hit_func == 50 && int(now_ms - missile.born) / 40 - 1 >= int(missile.dies - missile.born) / 40 - info.hit_par1) return false;
             if (hit_func == 1 || hit_func == 24) {            // returns 1: the area takes the unit in, no blow of its own
                 area_hit(missile);
+                return true;
+            }
+            if (hit_func == 56 && !missile.friendly) {   // returns 1 too (also with no owner), after its sub
+                armageddon(missile);
                 return true;
             }
             // Hit 43 (FUN_005ac350: the overseers' healing vortex, CollideFriend: a minion or a player alike) heals
@@ -714,6 +777,7 @@ void missiles_update(const Level& level, std::vector<Missile>& ms_, std::span<Fo
             if (hit_func == 16 && missile.goo_frames > 0) { foe.goo_frames = missile.goo_frames; return false; }
             if (hit_func == 31 && missile.owner >= 0) leech(missile.owner, element_roll(missile));
             if (hit_func == 25) eight_ring(missile, int(std::floor(foe.x * 5)), int(std::floor(foe.y * 5)));
+            if (hit_func == 2) plague_ring(missile, int(std::floor(foe.x * 5)), int(std::floor(foe.y * 5)));
             if (hit_func == 55) {
                 const bool player = !foe.monster && !foe.pet;   // unit type 0 (the merc is a monster)
                 const int hit_par1 = info.hit_par1;
@@ -750,8 +814,11 @@ void missiles_update(const Level& level, std::vector<Missile>& ms_, std::span<Fo
             }
             if (hit_func == 19 && missile.skill >= 0) foe.marked = { missile.skill, missile.level };   // FUN_005ab110
             if (info.return_fire && missile.owner >= 0) foe.fired_by.push_back(missile.owner);
-            // Hit 55 returns 2 whatever its CollideKill (FUN_005acb60): on through.
-            const bool ends = hit_func != 55 && info.collide_kill;
+            // Hits 55 and 50 return 2 whatever their CollideKill (FUN_005acb60, FUN_005ac800): on through.
+            // Hit 12 (FUN_005aa730: chain lightning) returns 3 too, with or without a unit to chain to: damage and it ends.
+            // ponytail: its chain (the next unit within sHitPar1, a copy with +0x28 less 1) needs the hop count a monster's
+            // missile would carry (data +0x28 over 1); where a monster's cast sets it is not traced, and the plain ones are 0.
+            const bool ends = hit_func == 2 || hit_func == 12 || (hit_func != 55 && hit_func != 50 && info.collide_kill);   // hit 2 returns 3, hit 50 2 too
             // The client's copy meets the unit too (ClientCol, FUN_004d30c0 -> FUN_004d2d70): with
             // CollideKill 0 it flies on, but its ExplosionMissile goes off at its spot first.
             if (!ends && moving && info.client_col && info.explosion && !missile.visual_only) {
@@ -809,6 +876,10 @@ void missiles_update(const Level& level, std::vector<Missile>& ms_, std::span<Fo
             return;
         }
         if (missile.owner < 0) return;
+        if (monsters && hit_func == 2) {
+            plague_ring(missile, at_x, at_y);
+            return;
+        }
         if (monsters && hit_func == 25) {
             eight_ring(missile, at_x, at_y);
             return;
@@ -857,18 +928,8 @@ void missiles_update(const Level& level, std::vector<Missile>& ms_, std::span<Fo
             laid.back().aim_at = { missile.x + dx, missile.y + dy };
             return;
         }
-        const auto ring = [&](int first, int step, int velocity) {
-            for (int way = first; way < 16; way += step) {
-                const int dx = kRingWayX[std::size_t(way)], dy = kRingWayY[std::size_t(way)];
-                const float span = std::hypot(float(dx), float(dy));
-                const float speed = missile_speed((velocity << 7) * 75 / 100);   // flags 0x14: the velocity as is
-                laid.push_back(missile_from(missile, *sub, missile.x, missile.y, float(dx) / span * speed, float(dy) / span * speed, now_ms));
-                // FUN_005a9370 flags 0x17 include flag 2: this offset is the target, relative to the start.
-                laid.back().aim_at = { (float(at_x + dx) + 0.5f) / 5.f, (float(at_y + dy) + 0.5f) / 5.f };
-            }
-        };
-        ring(0, 2, sub->param1);
-        ring(1, spread, sub->param2);
+        spokes(missile, *sub, missile.x, missile.y, at_x, at_y, 0, 2, sub->param1, 0);
+        spokes(missile, *sub, missile.x, missile.y, at_x, at_y, 1, spread, sub->param2, 0);
     };
     // The client's hit 33 (FUN_004d07e0: mephistoflyingrocksbig's) as it goes off (FUN_004d2d70): its
     // data +0x28 (the count do 26 gave it) CltHitSubMissile1s (flags 0x102) from where it is, each a
@@ -941,6 +1002,7 @@ void missiles_update(const Level& level, std::vector<Missile>& ms_, std::span<Fo
         if (now_ms >= missile.dies || missile.flight_over) {
             hit_spawn(missile);
             area_hit(missile);                           // FUN_005adf10(0, 1): hit 1 or 24 with no unit
+            armageddon(missile);                         // hit 56 the same
         }
         if (now_ms < missile.dies || (missile.info && missile.info->always_explode)) {
             rock_shards(missile);

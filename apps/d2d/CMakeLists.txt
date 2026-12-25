@@ -336,6 +336,7 @@ target_sources(d2d PRIVATE
     panels/scroll.cpp
     panels/store.cpp
     panels/store_selection.cpp
+    render/draw_list.cpp
     render/ingame.cpp
     render/object_frames.cpp
     render/tile_blit.cpp
@@ -355,6 +356,7 @@ target_sources(d2d PRIVATE
     session/net.cpp
     session/pad_panels.cpp
     session/pad_target.cpp
+    session/preload.cpp
     session/setup.cpp
     session/skillpad.cpp
     session/staff_show.cpp

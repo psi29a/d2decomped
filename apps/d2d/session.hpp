@@ -1149,6 +1149,11 @@ struct ClientSession {
     // draw's body; `wide` (widescreen) is where the world draws, `framebuffer` the 800x600 UI.
     void draw_view(std::vector<std::uint8_t>& framebuffer, std::vector<std::uint8_t>* wide, const Mouse& mouse, std::uint32_t frame_ms);
     std::vector<std::uint8_t> ui_buffer;   // the widescreen UI's 800x600
+
+    void preload_near(Audio& audio, std::uint32_t frame_ms);
+    const Level* preload_level = nullptr;  // where and when it last looked, and the areas it asked for
+    std::uint32_t preload_ms = 0;
+    std::vector<std::pair<int, bool>> preload_asked;
 };
 
 }  // namespace d2d::client
