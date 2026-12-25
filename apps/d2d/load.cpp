@@ -712,14 +712,15 @@ void load_act_palettes(Scene& scene, const d2d::mpq::Stack& mpqs, int act) {
         scene.act_pal = d2d::palette::Palette(*bytes);
     if (scene.act_pal.entries().empty()) { scene.palette_act = act; return; }
     // Its blend tables, installed: every blended draw becomes the table's palette entry (blend.hpp).
-    if (auto bytes = mpqs.try_read(dir + "Pal.pl2"); bytes && bytes->size() >= d2d::palette::Pl2::kFileSize) {
+    const auto bytes = mpqs.try_read(dir + "Pal.pl2");
+    if (bytes && bytes->size() >= d2d::palette::Pl2::kFileSize) {
         scene.act_pl2 = std::make_shared<const d2d::palette::Pl2>(std::span<const std::byte>(*bytes));
         scene.act_blender = std::make_shared<d2d::palette::Blender>(*scene.act_pl2);
         d2d::palette::installed_blender() = scene.act_blender.get();
         for (int colour = d2d::tbl::kLowestColour; colour <= d2d::tbl::kHighestColour; ++colour)
             scene.act_colours[std::size_t(colour - d2d::tbl::kLowestColour)] = scene.act_pl2->colour_palette(scene.act_pal, colour);
     }
-    if (auto bytes = mpqs.try_read(dir + "Pal.pl2"); bytes && bytes->size() >= 0x400 + 32 * 256)
+    if (bytes && bytes->size() >= 0x400 + 32 * 256)
         for (std::size_t level = 0; level < 32; ++level) {
             std::array<d2d::palette::Rgba, 256> entries{};
             for (std::size_t i = 0; i < 256; ++i) entries[i] = scene.act_pal.entries()[std::uint8_t((*bytes)[0x400 + level * 256 + i])];
@@ -727,7 +728,7 @@ void load_act_palettes(Scene& scene, const d2d::mpq::Stack& mpqs, int act) {
             scene.act_lit[level] = d2d::palette::Palette(entries);
         }
     // The PL2 ends in 13 text colours' index shifts (256 each); 1 is red, 3 blue.
-    if (auto bytes = mpqs.try_read(dir + "Pal.pl2"); bytes && bytes->size() >= 0x400 + 13 * 256) {
+    if (bytes && bytes->size() >= 0x400 + 13 * 256) {
         const auto text_colour = [&](std::size_t colour) {
             const std::size_t shift = bytes->size() - 13 * 256 + colour * 256;
             std::array<d2d::palette::Rgba, 256> entries{};
