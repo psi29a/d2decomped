@@ -33,7 +33,8 @@ class Oracle:
         game.hook(0x627260, self.record_write, 4)
 
     def record_write(self, game):
-        assert game.arg(0) == self.unit
+        if game.arg(0) != self.unit:
+            raise RuntimeError("stock stat setter received an unexpected unit")
         self.writes.append((game.arg(1), game.arg(2), game.arg(3)))
 
     def run(self, version, block):
@@ -43,7 +44,8 @@ class Oracle:
         game.w32(self.cursor, start)
         status = game.call(READER, self.cursor, start + len(block),
                            version, STAT_COUNT, edx=self.unit, limit=50000)
-        assert game.mu.reg_read(UC_X86_REG_EIP) == emu.RET_MAGIC, "stock reader did not return"
+        if game.mu.reg_read(UC_X86_REG_EIP) != emu.RET_MAGIC:
+            raise RuntimeError("stock reader did not return")
         return status, game.r32(self.cursor) - start, self.writes.copy()
 
 
@@ -86,12 +88,15 @@ def generate(oracle):
         data = block if entries is None else block + b"if" + bytes(30)
         status, consumed, writes = oracle.run(version, data)
         if entries is None:
-            assert (status, consumed, writes) == (0x12, 0, []), name
+            if (status, consumed, writes) != (0x12, 0, []):
+                raise RuntimeError(f"{name}: stock reader did not reject the truncated block without consuming bytes or writing stats")
             skills_at = "-1"
         else:
             expected = [(i, entries.get(i, 0), 0) for i in range(STAT_COUNT)]
-            assert (status, consumed, writes) == (0, len(block), expected), name
-            assert data[consumed:consumed + 2] == b"if", name
+            if (status, consumed, writes) != (0, len(block), expected):
+                raise RuntimeError(f"{name}: unexpected stock reader status, bytes consumed, or stat writes")
+            if data[consumed:consumed + 2] != b"if":
+                raise RuntimeError(f"{name}: stock reader did not stop at the if marker")
             skills_at = f"0x{STATS_AT + consumed:x}"
         lines.append(f'{{ "{name}", 0x{version:02x}, {STAT_COUNT}, {{')
         for offset in range(0, len(data), 16):
