@@ -1289,8 +1289,8 @@ and keeps no cache; the unit lists are copied out of it (FUN_00667620), so
 the result is the same. Cited from decompilation only, no oracle run.
 
 **The DS1 file layout (FUN_00665950, `.\DRLG\Preset.cpp`).** Read from the
-decompile and the asm at 00665a40..00665b00; no oracle run (cited / read,
-not proven). The loader does not copy: the file is read in place and the
+decompile and the asm at 00665a40..00665b00. The loader does not copy:
+the file is read in place and the
 DS1 record keeps pointers into it. Field order and version gates, `v` the
 file's version:
 
@@ -1318,7 +1318,11 @@ file's version:
 6. v >= 14 paths: count; each `{n, x, y}` then n points `{x, y}` plus an
    action dword from v >= 15. A path goes to the first unit in the list
    whose x and y match, found from the list's front (the last of equal
-   units in file order); n = 0 is skipped.
+   units in file order); n = 0 is skipped. `tools/emu/ds1_patrol_path.py`
+   ran this on five synthetic v15 files in stock 1.14d, supplying the file
+   and allocations in memory and omitting the MonPreset table. The D2D
+   test compares each object's points and actions, including reversed
+   duplicates, a negative ID, an empty path and a path with no unit.
 
 Against components/ds1/ds1.hpp: the layer order (walls with their
 orientation, floors, shadow, substitution), the group block, the paths and the
@@ -1328,8 +1332,7 @@ in game.exe, d2d needs v >= 12 (differs only for a v10/11 file; none
 checked); (b) objects: game.exe reads flags from v >= 6 and objects from
 v >= 2, d2d reads 5 dwords from v >= 3 (differs for v 3..5; d2d refuses v <
 4 anyway); (c) d2d throws on more than 4 walls / 2 floors, game.exe has no
-such bound; (d) a path attaches to the first equal-coordinate object in file
-order in d2d, the last in game.exe, and only to units the loader made; paths exist from v14, so unlike the others this applies to shipped files whenever two units share a position (not counted); (e) for v < 7 game.exe maps each orientation stream in place
+such bound; (d) for v < 7 game.exe maps each orientation stream in place
 (`FUN_0066d7f0`, table 006eef20, 00665ac3; the table is not read here), and
 ds1.hpp keeps the dword unconverted, so v4..6 files differ (none shipped, see
 the census).

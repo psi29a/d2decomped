@@ -45,6 +45,7 @@
 #include <span>
 #include <stdexcept>
 #include <string>
+#include <utility>
 #include <vector>
 
 namespace d2d::ds1 {
@@ -279,7 +280,8 @@ private:
         }
 
         // NPC paths (v14+): {count, x, y} then `count` points. The path
-        // belongs to the object standing at (x, y).
+        // belongs to the last object loaded at (x, y): FUN_00665950
+        // adds each unit at the head of its list before looking up paths.
         if (version_ >= 14 && cursor.at < cursor.end) {
             const auto point_count = cursor.rd_i32();
             if (point_count < 0 || point_count > 100000) throw std::runtime_error("DS1: bogus path count");
@@ -287,14 +289,18 @@ private:
                 const auto count = cursor.rd_i32();
                 const auto x = cursor.rd_i32(), y = cursor.rd_i32();
                 if (count < 0 || count > 10000) throw std::runtime_error("DS1: bogus path length");
+                if (count == 0) continue;
                 std::vector<PathPoint> path(static_cast<std::size_t>(count));
                 for (auto& point : path) {
                     point.x = cursor.rd_i32();
                     point.y = cursor.rd_i32();
                     if (version_ >= 15) point.action = cursor.rd_i32();
                 }
-                for (auto& object : objects_)
-                    if (object.x == x && object.y == y) { object.path = std::move(path); break; }
+                for (auto object = objects_.rbegin(); object != objects_.rend(); ++object) {
+                    if (object->id < 0 || object->x != x || object->y != y) continue;
+                    object->path = std::move(path);
+                    break;
+                }
             }
         }
     }
