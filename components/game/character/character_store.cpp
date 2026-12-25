@@ -77,6 +77,7 @@ bool place_start_item(const GameData& game_data, const std::vector<d2d::d2s::Ite
 
 }  // namespace
 
+// A new character of class `cls` with its CharStats starting gear placed, its save header's look from it.
 NewCharacter new_character(const GameData& game_data, int cls, const std::string& name, bool hardcore, bool expansion, d2d::rules::Rng& rng) {
     using namespace d2d::d2s;
     NewCharacter made;
@@ -122,7 +123,7 @@ NewCharacter new_character(const GameData& game_data, int cls, const std::string
             if (place_start_item(game_data, made.items, item, d2d::rules::body_slot(entry.loc), wearer, cols, rows)) made.items.push_back(std::move(item));
         }
     if (!game_data.comp.empty() && !game_data.item_pieces.empty())
-        header.set_look(game_data.look_of(made.items, {}, d2d::compcode::LookTarget::save));
+        header.set_look(game_data.look_of(made.items, {}, d2d::compcode::LookTarget::save, int(class_index)));
     return made;
 }
 
