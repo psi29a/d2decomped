@@ -1175,15 +1175,14 @@ int skill_level(const GameData& game_data, const Monster& monster, int id) {
     return 1;
 }
 
-namespace {
-// The sequence a monster's skill `id` plays, else nullptr.
-const SeqRows* skill_seq(const GameData& game_data, const d2d::rules::MonType& type_info, int id) {
+const std::vector<GameData::MonSeqFrame>* skill_seq(const GameData& game_data, const d2d::rules::MonType& type_info, int id) {
     for (std::size_t slot = 0; slot < type_info.skill.size(); ++slot)
         if (id >= 0 && skill_id(game_data, type_info.skill[slot]) == id)
             if (const auto found = game_data.mon_seqs.find(type_info.sk_mode[slot]); found != game_data.mon_seqs.end() && !found->second.empty()) return &found->second;
     return nullptr;
 }
 
+namespace {
 // The target search (FUN_005dd7f0): rules::search_pick over the player and
 // its pets, best under aidist (blank: 35) by the AI's distance. Line of
 // sight (sight_blocked, mask 4, each unit's size) counts only in a preset
