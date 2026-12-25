@@ -797,9 +797,18 @@ auto World::place_camp_cain() -> bool {
         return try_at(start_x, start_y, 15, room);
     }
 
+// Jerhyn's spots as the quests stand (FUN_0059ef70): moving him out of the
+// outside spot (+0xc, FUN_0052e050) first finds anyone listed on him: those
+// are reset (FUN_00573180, flag 1) and the move is left for next time, so he
+// stays outside and the palace's stay empty.
 auto World::show_palace() -> void {
         const auto spots = d2d::rules::palace_spots(game_bits, tombs.open, tombs.state);
+        bool waits = false;
         for (std::size_t i = 0; i < level->npcs.size() && i < npc_states.size(); ++i)
+            if (level->npcs[i].palace == 1 && !spots.outside && !npc_states[i].hidden && npc_talkers.contains({ level->id, int(i) }))
+                waits = clear_talkers(level->id, int(i)) || waits;
+        for (std::size_t i = 0; i < level->npcs.size() && i < npc_states.size(); ++i) {
+            if (waits && level->npcs[i].palace >= 1 && level->npcs[i].palace <= 3) continue;
             switch (level->npcs[i].palace) {
             case 1: npc_states[i].hidden = !spots.outside; break;
             case 2: npc_states[i].hidden = !(spots.palace && spots.palace_west); break;
@@ -807,6 +816,7 @@ auto World::show_palace() -> void {
             case 4: npc_states[i].hidden = !spots.guard; break;
             default: break;
             }
+        }
     }
 
 auto World::respawn(std::uint32_t now_ms) -> void {

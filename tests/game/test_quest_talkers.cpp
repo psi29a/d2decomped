@@ -3,7 +3,7 @@
 // A quest that takes an NPC away resets its talkers first (FUN_00573180, flag 0): the list is
 // emptied and each talker's interaction ends (FUN_00554190). Nihlathak's leave of Harrogath
 // (FUN_005893e0 -> FUN_00589340) goes whoever is listed; the frozen Anya (FUN_005890b0) stays while
-// anyone is. The real World on made-up levels.
+// anyone is; Jerhyn stays outside while anyone is listed on him (FUN_0059ef70). The real World on made-up levels.
 
 #include <gamedata.hpp>
 #include <level.hpp>
@@ -80,6 +80,29 @@ int main() try {
         assert(home.npc_talkers.empty());
         assert(home.npc_states[0].hidden == !listed);
         if (listed) assert(home.actor->talking[0] == -1);
+    }
+    // Jerhyn outside (palace 1) and in the palace (3): the Seven Tombs' state 2 moves him in, unless listed.
+    for (const bool listed : { true, false }) {
+        GameData palace_data;
+        auto lut = std::make_unique<Level>();
+        with_npc(*lut, d2d::rules::level_ids::kLutGholein, d2d::rules::ArcaneQuest::kJerhyn);
+        lut->npcs.back().palace = 1;
+        lut->npcs.emplace_back(lut->npcs.back()).palace = 3;
+        const Level* lut_at = lut.get();
+        palace_data.levels[d2d::rules::level_ids::kLutGholein] = std::move(lut);
+        World palace(&palace_data, -1, -1);
+        palace.level = lut_at;
+        palace.npc_states.assign(2, UnitState{});
+        palace.tombs.open = true;
+        palace.tombs.state = 0;
+        palace.show_palace();
+        assert(!palace.npc_states[0].hidden && palace.npc_states[1].hidden);   // outside
+        if (listed) list_talker(palace, *lut_at, 0);
+        palace.tombs.state = 2;
+        palace.show_palace();
+        assert(palace.npc_states[0].hidden == !listed && palace.npc_states[1].hidden == listed);
+        assert(palace.npc_talkers.empty());
+        if (listed) assert(palace.actor->talking[0] == -1);
     }
     std::printf("OK: a quest that takes an NPC away resets its talkers\n");
     return 0;
