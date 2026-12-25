@@ -24,7 +24,9 @@ d2d copies the software drivers, onto an RGBA framebuffer:
   floors drawn in bands on up to four threads (`draw_in_bands`).
 - Tile shadows at a quarter, unit shadows, the COF draw modes, state
   colour shifts and item colours. Blends go through the act's PL2 tables
-  (`palette::blend`, components/palette/blend.hpp).
+  (`palette::blend`, components/palette/blend.hpp). Two blend in RGB: the
+  roof cut-out (ours, always), and every blend of an act whose `Pal.pl2` is
+  missing or too short (`load_act_palettes`).
 - Additions: widescreen (`--widescreen`, the world wider than 800, the
   panels at the centre), borderless fullscreen, the window's scale filter
   (`scalemode`), cinematics in a window (game.exe's GDI driver has no
