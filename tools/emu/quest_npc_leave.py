@@ -119,7 +119,11 @@ def run_all():
 
 
 def main():
-    """Command line entry."""
+    """Command line entry. A mutation check first runs the unmutated model, outside the shared driver's
+    handler, so an unsupported game.exe (World raising Mismatch) or a baseline mismatch fails instead of
+    counting as a caught mutation."""
+    if "--mutation-check" in sys.argv[1:]:
+        run_all()
     mw.drive(__doc__, sys.modules[__name__], run_all, "NPC leave cases")
 
 
