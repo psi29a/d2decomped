@@ -154,13 +154,16 @@ int main() try {
     shout.cast(kHowl, distant.unit.x, distant.unit.y, true, 1000, distant.id);
     assert(caster.attack_mon == -1 && !caster.player.walking && caster.player.dir == 7);
     assert(caster.cast_x == caster.player.x && caster.cast_y == caster.player.y);
-    Fixture invalid;
-    invalid.cast(kCharge, std::numeric_limits<float>::infinity(), 5, true);
-    assert(invalid.world.actor->pmode < 0 && !invalid.world.actor->smove.active);
-    Fixture disabled;
+    // A spot no level has goes nowhere, with the host's option and without.
+    Fixture invalid, disabled;
     disabled.world.direct_casts = false;
-    disabled.cast(kCharge, std::numeric_limits<float>::infinity(), 5, true);
-    assert(disabled.world.actor->pmode < 0 && !disabled.world.actor->smove.active);
+    for (Fixture* test : { &invalid, &disabled })
+        for (const int skill : { kCharge, kLeap })
+            for (const float beyond : { std::numeric_limits<float>::infinity(), std::numeric_limits<float>::quiet_NaN(), 1e10f, -1e10f }) {
+                test->cast(skill, beyond, 5, true);
+                test->cast(skill, 5, beyond, true);
+                assert(test->world.actor->pmode < 0 && !test->world.actor->smove.active);
+            }
     // Without the host's option a pointer's or a finger's Charge at open ground still goes nowhere; a controller's goes where it's placed.
     disabled.cast(kCharge, disabled.world.actor->player.x + 3, disabled.world.actor->player.y, false);
     assert(disabled.world.actor->pmode < 0 && !disabled.world.actor->smove.active);

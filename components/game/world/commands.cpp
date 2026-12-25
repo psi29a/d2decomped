@@ -1191,7 +1191,9 @@ auto World::apply(const Command& command, std::uint32_t now_ms) -> void {
         }
         auto use_skill = std::get<cmd::UseSkill>(command);
         // Native direct input carries its own policy; pointer commands never enter here.
-        if (use_skill.direct && (!std::isfinite(use_skill.x) || !std::isfinite(use_skill.y))) return;
+        // A spot that isn't finite, or is farther off than any level (Fight::start_sight_open's bound), goes nowhere.
+        constexpr float kFarCells = 65536.f;
+        if (use_skill.direct && !(std::abs(use_skill.x) <= kFarCells && std::abs(use_skill.y) <= kFarCells)) return;
         if (direct_casts && use_skill.direct) {
             const auto* row = game_data->skills.get(use_skill.skill);
             if (row && (self_cast(*row) || row->srvdofunc == ServerDoFunction::kNova || row->srvdofunc == ServerDoFunction::kWarCry
