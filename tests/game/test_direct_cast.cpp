@@ -178,8 +178,14 @@ int main() try {
     Fixture blocked;
     auto& hero = *blocked.world.actor;
     const auto mana = hero.character.stats.get(d2d::d2s::kMana);
+    // A refused leap changes nothing, the walk and the target under way included.
+    hero.player.walking = true;
+    hero.attack_mon = 0;
     blocked.cast(kLeap, -1, hero.player.y, true);
     assert(hero.pmode < 0 && hero.character.stats.get(d2d::d2s::kMana) == mana);
+    assert(hero.player.walking && hero.attack_mon == 0);
+    hero.player.walking = false;
+    hero.attack_mon = -1;
     blocked.cast(kCharge, -1, hero.player.y, true);
     blocked.finish();
     assert(!blocked.field.unit_blocked(hero.player.x, hero.player.y));

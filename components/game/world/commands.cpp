@@ -1316,7 +1316,9 @@ auto World::apply(const Command& command, std::uint32_t now_ms) -> void {
         const bool placed_move = use_skill.pad && skill && (skill->srvdofunc == ServerDoFunction::kCharge || skill->srvdofunc == ServerDoFunction::kLeapAttack);
         const bool direct = (direct_casts || placed_move) && use_skill.direct && use_skill.unit < 0 && use_skill.unit_type == 1
             && skill && !skill->passive && !skill->aura;
-        if (direct && goes == use_skill.skill && actor->pmode < 0) {
+        // A leap that can't land there is refused below, and leaves the hero's walk and target as they were.
+        const bool no_landing = direct && skill->srvdofunc == ServerDoFunction::kLeapAttack && level->unit_blocked(use_skill.x, use_skill.y);
+        if (direct && !no_landing && goes == use_skill.skill && actor->pmode < 0) {
             actor->attack_mon = actor->attack_player = actor->interact_npc = actor->pick_item = -1;
             actor->player.walking = false;
             actor->player.path.clear();
@@ -1331,7 +1333,7 @@ auto World::apply(const Command& command, std::uint32_t now_ms) -> void {
         } else if (skill && self_cast(*skill)) {                                            // Holy Shield: where the player stands
             if (fight.cast(use_skill.skill, now_ms, std::pair{ use_skill.x, use_skill.y }, use_skill.unit, use_skill.unit_type)) { actor->player.walking = false; actor->interact_npc = -1; }
         } else if (skill && direct && (skill->srvdofunc == ServerDoFunction::kCharge || skill->srvdofunc == ServerDoFunction::kLeapAttack)) {
-            if (actor->pmode >= 0 || (skill->srvdofunc == ServerDoFunction::kLeapAttack && level->unit_blocked(use_skill.x, use_skill.y))) return;
+            if (actor->pmode >= 0 || no_landing) return;
             actor->move_x = use_skill.x; actor->move_y = use_skill.y;
             own_attack(use_skill.skill, entry);
             if (use_skill.x != actor->player.x || use_skill.y != actor->player.y)
