@@ -16,6 +16,12 @@ model one way at a time and fails unless some case catches each.
   [5] / [6] (the unit FUN_0045adf0 / FUN_0045ae20 read: the struck unit when given, else the missile),
   the way [7] / [8] (0x6e2510 / 0x6e24d0 entries from 0 in steps of sHitPar2, at least 1; then from 1 in
   steps of sHitPar1 when it is not 0) and the velocity [10] (the sub's Param1 / Param2 << 7). Returns 3.
+- Hit 12, FUN_005aa730 (chain lightning, rows 93, 232 and 267): returns 3 (the unit's damage, and it
+  ends) whatever its CollideKill, with a unit or none, an owner or none; a next unit is looked for only
+  with an owner, a unit struck and the missile's data +0x28 (FUN_0064a730) over 1: the ring pick
+  FUN_0056bd10 (radius sHitPar1, else the skill's calc, at least 1; filter 0x88583; the struck unit's
+  id left out) and, when it finds another unit, one FUN_0059fa30 of the same class with +0x28 less 1.
+  Only a bad row returns 1.
 - Hit 50, FUN_005ac800 (plague vines trail, row 475): with a unit struck it returns 2 (damage, flies on)
   while the missile's frames flown (FUN_0064a3b0) are under its total (FUN_0064a300) less sHitPar1
   (+0x4c), else 0 (the unit passed by); with no unit 0; a missile whose class has no row 1.
@@ -49,10 +55,12 @@ class Run:
         tables = e.r32(0x744304)
         self.records, self.count = e.r32(tables + 0xB64), e.r32(tables + 0xB6C)
         self.skills = e.r32(tables + 0xB98)
+        self.skillrec = e.alloc(0x100)
+        e.w32(self.skillrec + 0x64, 0x77)
         self.game, self.owner, self.missile, self.target, self.path = (e.alloc(0x100) for _ in range(5))
         e.w32(self.missile, 3)
         e.w32(self.missile + 0x2C, self.path)
-        self.state = {"owned": 1, "skill": SKILL, "calc": 0, "calc_args": [], "walk": [], "roll": [], "sub": [], "age": 0, "total": 0, "spokes": []}
+        self.state = {"owned": 1, "skill": SKILL, "calc": 0, "calc_args": [], "walk": [], "roll": [], "sub": [], "age": 0, "total": 0, "spokes": [], "data": 0, "pick": [], "found": 0, "set_data": []}
         state = self.state
 
         def owner(h):
@@ -99,11 +107,22 @@ class Run:
             state["spokes"].append([h.r32(block + 4 * k) for k in range(0x17)])
             return 1
 
+        def pick(h):             # FUN_0056bd10: x, y, radius, filter, the struck unit's id, 0
+            state["pick"].append((h.arg(0), h.arg(1), h.arg(2), h.arg(3), h.arg(4), h.arg(5)))
+            return state["found"]
+
+        e.hook(0x64A730, lambda h: state["data"] & 0xFFFFFFFF, 1)
+        e.hook(0x64A710, lambda h: state["set_data"].append(h.arg(0)) or 0, 1)
+        e.hook(0x45C4B0, lambda h: self.skillrec, 0)
+        e.hook(0x56BD10, pick, 6)
         e.hook(0x45ADF0, at_x, 0)
         e.hook(0x45AE20, at_y, 0)
         e.hook(0x59FA30, maker, 0)
         e.hook(0x64A3B0, lambda h: state["age"] & 0xFFFFFFFF, 1)
         e.hook(0x64A300, lambda h: state["total"] & 0xFFFFFFFF, 1)
+
+    def unit_id(self):
+        return self.e.r32(self.target + 0xC)
 
     def row(self, index):
         return self.records + index * 0x1A4
@@ -177,6 +196,59 @@ def run_56(run, mutate):
         for defect in CALL_56[1:]:
             caught = any(model_56(*case[:8], defect=defect) != case[8] for case in cases)
             assert caught, f"hit 56 mutation not caught: {defect}"
+    return cases
+
+
+# ---- hit 12 -----------------------------------------------------------------------------------
+
+MUTATIONS_12 = ("none", "no_unit_returns_one", "no_owner_returns_one", "data_one_chains", "radius_unclamped")
+
+
+def model_12(par1, calc, data, owned, target, found, defect="none"):
+    """FUN_005aa730: (return, ring picks made, radius asked, missiles made)."""
+    ret = 3
+    if defect == "no_unit_returns_one" and not target or defect == "no_owner_returns_one" and not owned:
+        ret = 1
+    if not owned or not target or data <= (0 if defect == "data_one_chains" else 1):
+        return (ret, 0, 0, 0)
+    radius = par1 if par1 > 0 else (calc if defect == "radius_unclamped" else max(calc, 1))
+    return (ret, 1, radius, 1 if found else 0)
+
+
+def run_12(run, mutate):
+    e, state = run.e, run.state
+    cases = []
+    for row in (93, 232, 267):
+        record = run.row(row)
+        assert e.r16(record + 0xE) == 12
+        e.w32(run.missile + 4, row)
+        own = e.r32(record + 0x4C)
+        for par1 in sorted({signed(own), 0, 4}):
+            e.w32(record + 0x4C, par1 & 0xFFFFFFFF)
+            for calc in (-2, 3):
+                for data in (0, 1, 2, 5):
+                    for owned in (1, 0):
+                        for target in (1, 0):
+                            for found in (0, 1):
+                                state.update(owned=owned, data=data, calc=calc, found=run.target + 0x40 if found else 0)
+                                state["pick"].clear(); state["spokes"].clear(); state["set_data"].clear()
+                                ret = e.call(0x5AA730, run.target if target else 0, ecx=run.game, edx=run.missile)
+                                made = len(state["spokes"])
+                                if made:
+                                    assert state["spokes"][0][0] == 0x21 and state["spokes"][0][4] == row
+                                    assert state["set_data"] and state["pick"][0][4] == run.unit_id()
+                                got = (ret, len(state["pick"]), state["pick"][0][2] if state["pick"] else 0, made)
+                                if state["pick"]:
+                                    assert state["pick"][0][3] == 0x88583 and state["pick"][0][5] == 0
+                                cases.append((row, par1, calc, data, owned, target, found, got))
+        e.w32(record + 0x4C, own)
+    for case in cases:
+        want = model_12(*case[1:7])
+        assert case[7] == want, f"hit 12 {case[:7]}: game.exe {case[7]}, model {want}"
+    if mutate:
+        for defect in MUTATIONS_12[1:]:
+            assert any(model_12(*case[1:7], defect=defect) != case[7] for case in cases), f"hit 12 mutation not caught: {defect}"
+    state["data"] = 0
     return cases
 
 
@@ -292,6 +364,11 @@ def main():
     for row, par1, sub, skill_ok, calc, owned, hit_flags, result_flags, got in run_56(run, mutate):
         print(f"    {{ {row}, {par1}, {sub}, {skill_ok}, {calc}, {owned}, {got[0]}, {got[1]}, {got[4]} }},")
     print("};")
+    print("// Hit 12, FUN_005aa730: { row, sHitPar1, calc, data +0x28, owner, unit struck, another found, return, ring picks, radius, made }")
+    print("inline constexpr ChainCase kChainCases[] = {")
+    for row, par1, calc, data, owned, target, found, got in run_12(run, mutate):
+        print(f"    {{ {row}, {par1}, {calc}, {data}, {owned}, {target}, {found}, {got[0]}, {got[1]}, {got[2]}, {got[3]} }},")
+    print("};")
     print("// Hit 2, FUN_005a9d80: { case, row, sHitPar1, sHitPar2, sHitPar3, sub Param1, sub Param2, struck unit given, owner, spokes }")
     print("inline constexpr RingCase kRingCases[] = {")
     spokes = []
@@ -310,7 +387,7 @@ def main():
         print(f"    {{ {row}, {par1}, {age}, {total}, {unit}, {ret} }},")
     print("};")
     if mutate:
-        print("ok: hits 2, 56 and 50 and their mutations", file=sys.stderr)
+        print("ok: hits 12, 2, 56 and 50 and their mutations", file=sys.stderr)
 
 
 if __name__ == "__main__":

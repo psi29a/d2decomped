@@ -1725,7 +1725,7 @@ struck; `test_healing_vortex`). Before it the vortex struck as a plain blow and 
 the minions it was sent to heal. Hit 2 (`FUN_005a9d80` -> `FUN_005a9370`, rows 419 and 436): `plague_ring` / `spokes` in
 `missiles_update`, from the struck unit's subtile (`0x5a9dc3` hands the unit on as the start, else the
 missile) or where the flight ended, the unit taking the blow and the missile ending (it returns 3);
-`tools/emu/monster_hit_slots.py`, `test_monster_hit_slots`. Hit 59's ring shares `spokes`. Not yet: the other
+`tools/emu/monster_hit_slots.py`, `test_monster_hit_slots`. Hit 59's ring shares `spokes`. Hit 12 (`FUN_005aa730`, rows 93, 232, 267): returns 3 whatever its CollideKill (so row 267's CollideKill 0 ends too); its chain needs data +0x28 over 1, not traced for a monster's cast (ponytail in `missiles_update`). Not yet: the other
 slots monster rows use (todo.md).
 
 ## Other `UNIT/Missile.cpp` routines: creation and callback helpers (static trace)

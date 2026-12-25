@@ -4,6 +4,8 @@
 // case against game.exe's own run of it, tools/emu/monster_hit_slots.py:
 // - hit 56 (FUN_005acc50, diablogeddoncontrol): with an owner, its record walked over sHitPar1 subtiles of where
 //   the flight ended, then HitSubMissile1 there; it returns 1, so a unit it struck takes no blow and it ends.
+// - hit 12 (FUN_005aa730, chain lightning): returns 3, so the unit it struck takes the blow and it ends whatever
+//   its CollideKill; the chain's hop (data +0x28 over 1) is not a monster's (ponytail).
 // - hit 2 (FUN_005a9d80 -> FUN_005a9370, the catapult's plague ball): the unit it struck takes the blow and the
 //   spokes go from its subtile (else the missile's): even ways in steps of sHitPar2, odd in steps of sHitPar1.
 // - hit 50 (FUN_005ac800, plague vines trail): the unit it meets takes the blow (2, on) until its last sHitPar1
@@ -30,6 +32,7 @@ using namespace d2d::game;
 
 namespace {
 
+struct ChainCase { int row, hit_par1, calc1, data, owner, target, found, ret, picks, radius, made; };
 struct RingCase { int number, row, par1, par2, par3, sub1, sub2, target, owner, count; };
 struct SpokeCase { int number, flags, start_x, start_y, way_x, way_y, velocity, loops; };
 struct WiltCase { int row, hit_par1, flown, total, unit, ret; };
@@ -102,6 +105,21 @@ int main() try {
             ++checked;
         }
     }
+    // Hit 12: always 3 in game.exe's runs (the only other return is a bad row's 1): a unit it meets takes the blow
+    // and it ends, a CollideKill 0 row (267) included.
+    int chained = 0;
+    for (const auto& want : kChainCases) {
+        if (!want.target || !want.owner || want.made) continue;       // the chain itself is not a monster's: only the ending is held to
+        assert(want.ret == 3);
+        GameData::MissileInfo bolt;
+        bolt.hit_func = 12; bolt.hit_par1 = want.hit_par1; bolt.collide_kill = want.row != 267; bolt.result_flags = 5;
+        std::array foes{ foe_off(0) };
+        std::vector missiles{ shot(bolt, 4) };
+        frame(open, missiles, foes, 40);
+        assert(missiles.empty() && foes[0].damage == 4);
+        ++chained;
+    }
+    assert(chained > 0);
     // Hit 2: each case's spokes, in order, against game.exe's own (the struck unit's subtile 21, else the missile's 20).
     int rings = 0;
     for (const auto& want : kRingCases) {
@@ -150,7 +168,7 @@ int main() try {
         wilted += !struck;
     }
     assert(wilted > 0);
-    std::printf("OK: hits 2, 56 and 50 (FUN_005a9d80, FUN_005acc50, FUN_005ac800) on %d + %d + %d cases of game.exe's own\n", checked, rings, int(std::size(kWiltCases)));
+    std::printf("OK: hits 12, 2, 56 and 50 (FUN_005aa730, FUN_005a9d80, FUN_005acc50, FUN_005ac800) on %d + %d + %d cases of game.exe's own\n", checked, rings, int(std::size(kWiltCases)));
     return 0;
 } catch (const std::exception& error) {
     std::fprintf(stderr, "test_monster_hit_slots: %s\n", error.what());
