@@ -200,7 +200,9 @@ only caller `FUN_006c4f90` has none (the table at the end):
 `app_args_init` (`FUN_0044b6b0`, unnamed-frontier.md) registers the
 eight entries at `0x6d5be8` (`FUN_006c4e50`). It then runs its init table
 `0x6d5be0`, whose one entry, `FUN_00451260`, registers `lng` (a string,
-id -1, into `DAT_007a0710`, 0x104 bytes). Last, it processes the
+id -1, into `DAT_007a0710`, 0x104 bytes) — measured against the machine by
+`tools/emu/register_lng_switch.py`:
+`cd tools/emu && .venv/bin/python register_lng_switch.py --exe /path/to/game.exe --mutation-check`. Last, it processes the
 registry's `Diablo II\Default Command Line` with no program name to
 skip: `FUN_006c4fb0(line, 0, LAB_0044b5c0, LAB_0044b5d0)`. Those are the
 module's only callers in game.exe (byte scan: calls at `0x44b6c1`,

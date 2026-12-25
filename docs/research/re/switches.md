@@ -52,8 +52,19 @@ under the label `Diablo II`. Whether `CmdLine`, `UseCmdLine`, and
 `SvcCmdLine` are registry values or a file is open.
 
 `FUN_004059a0` (`0x004059a0`) zeros the struct, loads `D2.ini`, calls
-`FUN_006114e0` (no arguments; not traced), then applies the command
-line.
+`FUN_006114e0` (no arguments), then applies the command line. Measured
+2026-12-23 at the disassembly: the zeroing is `memset(struct, 0, 0x3cd)`
+through the `FUN_00681ef0` thunk; `FUN_006114e0` is an SEH-guarded
+`SMemAlloc(0x188, tag at 0x6e6290, 0x41, 0)` through `FUN_00413020`
+(chat-ignorelist.md); the apply is a stdcall thiscall to `FUN_004058a0`
+whose answer becomes the function's return. The ordered walk of the four
+calls, with the memset's effect observable in the struct block, is checked
+by `tools/emu/struct_ini_cmdline_boot.py`:
+
+```sh
+cd tools/emu && .venv/bin/python struct_ini_cmdline_boot.py \
+  --exe /path/to/game.exe --mutation-check
+```
 
 `FUN_00405450` (`0x00405450`) is the ini load. The path is whatever
 `FUN_00413800` builds from the name `D2.ini`. The directory that helper
