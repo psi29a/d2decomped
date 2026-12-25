@@ -344,6 +344,8 @@ struct World {
         std::uint32_t voice_until = 0;         // when the class's last line ends (its start + its WAV's length)
         std::uint32_t swung_at = 0;            // when the player's last swing sound began (unit +0x7c, FUN_004cb6a0), 0 none
         std::array<int, 3> talking{ -1, -1, -1 };   // NPCs the client has a menu, speech or store open with (they stand)
+        bool storage_open = false;             // the stash opened by its operate (interaction +0x6c, FUN_00564cd0), till C->S 0x12 / 0x17
+        bool cutscene = false;                 // a movie started for the player (player data +0x4c, FUN_005467e0 ...), till it ends
         // When the player last declared hostility (player data +0x160, FUN_0055b720); a waypoint
         // refuses for 10 s after (FUN_0054c5d0). Unset: never, as in single player.
         std::optional<std::uint32_t> hostile_at;
@@ -430,6 +432,10 @@ struct World {
     // by level.
     // The level a player is on (split levels: their own).
     [[nodiscard]] const Level* level_of(const Player& player) const { return split_levels && player.on_level ? player.on_level : level; }
+    // FUN_00535060: the player is busy: an item in the hand, an interaction open or a movie on.
+    [[nodiscard]] bool player_busy(const Player& player) const;
+    // S->C 0x61 {index} to the acting player (FUN_005467e0, FUN_00546ac0): none while a movie is on already.
+    void start_movie(int index);
     template <class Each> void each_in_game(Each&& each) {
         Player& was = *actor;
         const auto visit = [&](Player& player) {

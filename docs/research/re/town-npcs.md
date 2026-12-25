@@ -318,6 +318,19 @@ hooked; `--mutation-check` 6 ways).
   (`FUN_0054c380`, `FUN_0059dc70`), the merc's items (`FUN_0054d430`), the
   last portal, `FUN_005bf0c0`, the NPC visitor (this file, "The visitor") and
   others.
+- **d2d** (`World::player_busy`, components/game/world/busy.cpp): the hand,
+  the player listed among an NPC's talkers on its level (the talk's
+  interaction), `Player::storage_open` (the stash, off at cmd::CloseStorage)
+  and `Player::cutscene`. Used at the NPC talk's gate (`TalkGate::busy`:
+  with the player already listed even the same NPC's second click is refused,
+  as the original's) and the visitor's busy test. `World::start_movie` sets
+  the flag and `movie` unless the flag is set already, at Warriv's and
+  Meshif's caravans and the hellgate. The flag goes off in `World::tick` once
+  `movie` was taken: d2d's screen plays the video between two ticks, so that
+  tick is its C->S 0x48. **Not ported:** the last portal's flag (act5.cpp),
+  the classic end's (the game closes), a LAN joiner's own movie (d2d plays
+  one movie for the session), the other interactions (waypoint, orifice,
+  trade, Cube) and the pickup callers' busy tests.
 
 ## Checked
 
