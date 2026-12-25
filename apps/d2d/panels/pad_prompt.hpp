@@ -6,6 +6,9 @@
 #include "input/pad_glyph.hpp"
 #include "scene.hpp"
 
+#include <dc6.hpp>
+#include <palette.hpp>
+
 #include <array>
 #include <cstdint>
 #include <functional>
@@ -54,7 +57,15 @@ void draw_enlarged(std::vector<std::uint8_t>& framebuffer, const std::array<int,
 // from the mini-panel's button for a screen, the game's hand for Interact, a cap for Show Items; Clear's is a barred
 // circle. False with no icon for it.
 bool draw_action_icon(std::vector<std::uint8_t>& framebuffer, const Scene& scene, int action, int left, int top, int side, int light = 4);
-// The skill wheel's stone ring between the two radii, gold round both, cut in `wedges` from the top; the `lit` one bright.
+// Where a wheel goes: round the character.
+struct WheelPlace { int centre_x = 0, centre_y = 0, ring = 0, inner = 0, outer = 0; };
+[[nodiscard]] WheelPlace wheel_place(int screen_width);
+inline constexpr int kWheelIcon = 48;                    // a wheel's pictures, a skill icon's size
+// A wheel's two rows of prompts: under the ring, or over it where they'd pass `foot`. Returns whether they are under it.
+bool draw_wheel_prompts(std::vector<std::uint8_t>& framebuffer, const Scene& scene, const WheelPlace& place, int foot, const std::array<std::string, 2>& rows);
+// A picture in the middle of the box, made smaller to fit, at `light` / 4 of its colours.
+void draw_fitted(std::vector<std::uint8_t>& framebuffer, const d2d::dc6::Frame& frame, const d2d::palette::Palette& pal, const std::array<int, 4>& box, int light = 4);
+// The wheels' stone ring between the two radii, gold round both, cut in `wedges` from the top; the `lit` one bright.
 void draw_wheel_ring(std::vector<std::uint8_t>& framebuffer, const Scene& scene, int centre_x, int centre_y, int inner, int outer, int wedges, int lit);
 // A bright two-pixel frame just inside the box, edged dark on both sides.
 void draw_frame(std::vector<std::uint8_t>& framebuffer, int left, int top, int width, int height, const std::array<std::uint8_t, 3>& tint);

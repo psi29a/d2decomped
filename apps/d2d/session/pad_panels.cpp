@@ -1014,7 +1014,7 @@ auto ClientSession::draw_pad_menus(std::vector<std::uint8_t>& framebuffer) const
 
 auto ClientSession::draw_pad_hint(std::vector<std::uint8_t>& framebuffer) -> void {
     const auto screen = [&] {
-        if (!scene || !pad_playing || pad_config.hints != 0 || view.dead || pad_items.ask || controls.open || help.open || game_menu.open || chat_typing) return pad::Hint::None;
+        if (!scene || !pad_playing || pad_config.hints != 0 || view.dead || pad_items.ask || controls.open || help.open || game_menu.open || chat_typing || looting()) return pad::Hint::None;
         if (skillbar.picking == 3) return pad::Hint::Skills;
         if (pad_field()) {                                           // one after another
             for (const auto hint : { pad::Hint::Field, pad::Hint::Buttons, pad::Hint::Lock })

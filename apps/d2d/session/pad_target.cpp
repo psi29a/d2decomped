@@ -5,12 +5,10 @@
 #include "input/gamepad_map.hpp"
 #include "input/target_rules.hpp"
 #include "scene.hpp"
-#include "screen.hpp"
 
 #include <ai/units.hpp>
 #include <gamedata.hpp>
-#include <level.hpp>
-#include <missiles.hpp>
+#include <monsters.hpp>
 #include <skills.hpp>
 #include <uniques.hpp>
 
@@ -18,7 +16,6 @@
 #include <array>
 #include <cmath>
 #include <cstddef>
-#include <string_view>
 #include <vector>
 
 namespace d2d::client {
@@ -56,7 +53,7 @@ int foes_beside(const std::vector<Monster>& monsters, const Scene& scene, int le
 // Nothing a missile stops at (the barrier 0x04, a closed door 0x800) between the hero and the spot.
 auto ClientSession::pad_sees(const UnitState& unit, float x, float y) const -> bool {
     if (!level) return true;
-    const auto sub = [](float at) { return int(std::floor(at * 5)); };
+    const auto sub = [](float tile) { return int(std::floor(tile * 5)); };
     const auto wall = [&](int at_x, int at_y) { return level->blocked((float(at_x) + .5f) / 5, (float(at_y) + .5f) / 5, 0x804); };
     return !d2d::rules::sight_blocked(sub(unit.x), sub(unit.y), 2, sub(x), sub(y), 2, wall);
 }

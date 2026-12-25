@@ -39,13 +39,21 @@ int main() try {
         const Actions frame_3 = mapper.step(with(Button::Start), Context::Game, .016f);
         assert(frame_3.loot_cancel);
         (void)mapper.step({}, Context::Game, .016f);
-        const Actions frame_4 = mapper.step(with(Button::DpadRight), Context::Game, .016f);
-        assert(frame_4.loot_page == 1);
-        const Actions frame_5 = mapper.step(with(Button::DpadRight), Context::Game, .3f);
+        const Actions frame_4 = mapper.step(with(Button::DpadDown), Context::Game, .016f);
+        assert(frame_4.loot_page == 1 && frame_4.loot_step == 0);
+        const Actions frame_5 = mapper.step(with(Button::DpadDown), Context::Game, .3f);
         assert(frame_5.loot_page == 0);
         (void)mapper.step({}, Context::Game, .016f);
         const Actions frame_6 = mapper.step(with(Button::DpadLeft), Context::Game, .016f);
-        assert(frame_6.loot_page == -1);
+        assert(frame_6.loot_page == 0 && frame_6.loot_step == -1);
+        // Confirm takes the lit item, once a press; X takes all.
+        const auto confirm = swap_confirm ? Button::East : Button::South;
+        const Actions take = mapper.step(with(confirm), Context::Game, .016f);
+        assert(take.loot_take && !take.loot_all && !take.loot_cancel);
+        const Actions take_held = mapper.step(with(confirm), Context::Game, .016f);
+        assert(!take_held.loot_take);
+        const Actions all = mapper.step(with(Button::West), Context::Game, .016f);
+        assert(all.loot_all && !all.loot_take);
     }
 
     // Closing a loot modal cannot turn a held Back/attack button into a cast or walk.

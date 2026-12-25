@@ -220,18 +220,67 @@ bool draw_action_icon(std::vector<std::uint8_t>& framebuffer, const Scene& scene
     return true;
 }
 
+WheelPlace wheel_place(int screen_width) {
+    constexpr int kBand = 32;                           // half the stone: an icon and a rim
+    // The feet are 8 above the screen's middle, the body some 35 over them.
+    const int ring = ui_height() * 106 / 600;
+    return { screen_width / 2, ui_height() / 2 - 43, ring, ring - kBand, ring + kBand };
+}
+
+bool draw_wheel_prompts(std::vector<std::uint8_t>& framebuffer, const Scene& scene, const WheelPlace& place, int foot, const std::array<std::string, 2>& rows) {
+    const int size = std::min(g_pad_prompts.size, 1);   // the rows are no further apart
+    const auto measure = [&](const std::string& words) { return prompt_width(scene, words, size); };
+    const int pitch = prompt_height(size) + 4;
+    const bool under = place.centre_y + place.outer + 10 + 2 * pitch < foot;
+    const int top = under ? place.centre_y + place.outer + 10 : place.centre_y - place.outer - 2 * pitch - 8;
+    const int width = std::max(measure(rows[0]), measure(rows[1])) + 20;
+    darken_box(framebuffer, place.centre_x - width / 2, top - 3, width, 2 * pitch + 4, 1);
+    for (int row = 0; row < 2; ++row)
+        draw_prompt(framebuffer, scene, place.centre_x - measure(rows[std::size_t(row)]) / 2, top + row * pitch, rows[std::size_t(row)], kPromptGold, {}, size);
+    return under;
+}
+
+void draw_fitted(std::vector<std::uint8_t>& framebuffer, const d2d::dc6::Frame& frame, const d2d::palette::Palette& pal, const std::array<int, 4>& box, int light) {
+    const int wide = int(frame.width), high = int(frame.height), row_width = fb_width(framebuffer);
+    if (wide <= 0 || high <= 0) return;
+    const float scale = std::max({ 1.f, float(wide) / float(box[2]), float(high) / float(box[3]) });
+    const int width = std::max(1, int(float(wide) / scale)), height = std::max(1, int(float(high) / scale));
+    const int left = box[0] + (box[2] - width) / 2, top = box[1] + (box[3] - height) / 2;
+    for (int y = std::max(0, -top); y < std::min(height, fb_height() - top); ++y)
+        for (int x = std::max(0, -left); x < std::min(width, row_width - left); ++x) {
+            // Every pixel that falls in this one, the clear ones letting the ground through.
+            const int from_x = x * wide / width, to_x = std::max(from_x + 1, (x + 1) * wide / width);
+            const int from_y = y * high / height, to_y = std::max(from_y + 1, (y + 1) * high / height);
+            std::array<int, 3> sum{};
+            int solid = 0;
+            for (int row = from_y; row < to_y; ++row)
+                for (int column = from_x; column < to_x; ++column) {
+                    const auto index = frame.pixels[std::size_t(row) * frame.width + std::size_t(column)];
+                    if (index == 0) continue;
+                    const auto& colour = pal[index];
+                    sum[0] += colour.r; sum[1] += colour.g; sum[2] += colour.b;
+                    ++solid;
+                }
+            const int all = (to_x - from_x) * (to_y - from_y);
+            auto* pixel = &framebuffer[(std::size_t(top + y) * std::size_t(row_width) + std::size_t(left + x)) * 4];
+            for (std::size_t channel = 0; channel < 3; ++channel)
+                pixel[channel] = std::uint8_t((sum[channel] * light / 4 + int(pixel[channel]) * (all - solid)) / all);
+        }
+}
+
 void draw_wheel_ring(std::vector<std::uint8_t>& framebuffer, const Scene& scene, int centre_x, int centre_y, int inner, int outer, int wedges, int lit) {
     const auto& pal = scene.act_pal.entries().empty() ? scene.pal : scene.act_pal;
     const auto* stone = scene.store_tabs.frames_per_direction() > 0 ? &scene.store_tabs.frame(0, 0) : nullptr;
+    const int row_width = fb_width(framebuffer);
     constexpr int kEdge = 8;                            // the tab's own border
     const int wide = stone ? int(stone->width) - 2 * kEdge : 0, high = stone ? int(stone->height) - 2 * kEdge : 0;
     const auto fold = [](int value, int size) { const int step = ((value % (2 * size)) + 2 * size) % (2 * size); return step < size ? step : 2 * size - 1 - step; };
-    for (int y = std::max(centre_y - outer - 4, 0); y < std::min(centre_y + outer + 5, ui_height()); ++y)
-        for (int x = std::max(centre_x - outer - 4, 0); x < std::min(centre_x + outer + 5, ui_width()); ++x) {
+    for (int y = std::max(centre_y - outer - 4, 0); y < std::min(centre_y + outer + 5, fb_height()); ++y)
+        for (int x = std::max(centre_x - outer - 4, 0); x < std::min(centre_x + outer + 5, row_width); ++x) {
             const float from_x = float(x - centre_x), from_y = float(y - centre_y), away = std::hypot(from_x, from_y);
             const float rim = std::min(std::abs(away - float(inner)), std::abs(away - float(outer)));
             if ((away < float(inner) || away > float(outer)) && rim > 3.f) continue;
-            auto* pixel = &framebuffer[(std::size_t(y) * std::size_t(ui_width()) + std::size_t(x)) * 4];
+            auto* pixel = &framebuffer[(std::size_t(y) * std::size_t(row_width) + std::size_t(x)) * 4];
             std::array<int, 3> colour{ 0, 0, 0 };       // the dark line on both sides of the gold
             if (rim <= 1.2f) colour = { kPromptGold[0], kPromptGold[1], kPromptGold[2] };
             else if (rim > 3.f) {

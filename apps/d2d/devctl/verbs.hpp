@@ -388,6 +388,8 @@ void register_game_verbs(d2d::devctl::Channel& channel, Window& win, Screen& scr
                }()
              + " panel_tab=" + std::to_string(session.pad_panel())
              + " radial_skill=" + std::to_string(session.wheel_at >= 0 && session.wheel_at < int(session.wheel_ids.size()) ? session.wheel_ids[std::size_t(session.wheel_at)] : -1)
+             + " loot_at=" + std::to_string(session.looting() ? session.loot_chooser.radial.selected_id() : -1)
+             + " loot_left=" + std::to_string(session.looting() ? session.loot_chooser.radial.left() : 0)
              + " radial_at=" + std::to_string(session.wheel_at)
              + " assignment=" + pad::plain(session.pad_family, session.assignment_feedback)
              + " prompt=" + pad::plain(session.pad_family, session.pad_items.bar.empty() ? session.skillbar.mode_hint : session.pad_bar_text())

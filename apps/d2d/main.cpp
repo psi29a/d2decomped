@@ -1407,7 +1407,7 @@ int run_windowed(std::vector<std::uint8_t>& framebuffer,
             }
             if (const auto shake = rumbler.step(in_play ? int(session.character.stats.get(d2d::d2s::kLife)) : 0, in_play ? int(session.character.stats.get(d2d::d2s::kMaxLife)) : 0, dropped, carried);
                 shake.strength > 0.f && pad_in_use)
-                gamepads.rumble(coop_game ? SDL_JoystickID(std::max(seats.pad(0), 0)) : gamepads.primary() ? gamepads.primary()->id : 0, shake.strength * pad::rumble_scale(g_pad_config.rumble), shake.ms);
+                gamepads.rumble(coop_game ? SDL_JoystickID(std::max(seats.pad(0), 0)) : gamepads.primary() ? gamepads.primary()->id : 0, shake.strength * pad::rumble_scale(g_pad_config.rumble), shake.length_ms);
             // The menus' buttons, for the d-pad's hops and the shoulders' steps.
             const auto menu_buttons = [&] {
                 std::vector<pad::Point> points;

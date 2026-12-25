@@ -1,93 +1,111 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "input/loot_radial.hpp"
+#include "skills/pad.hpp"
 
 #include <algorithm>
 #include <cmath>
 #include <cstddef>
+#include <functional>
 #include <span>
+#include <utility>
 #include <vector>
 
 namespace d2d::client::loot_radial {
 
-int Model::step(float x, float y, float outer_threshold, float inner_threshold,
-                       float angular_hysteresis) {
-    if (!std::isfinite(x) || !std::isfinite(y)) { cancel(); return kNoSelection; }
-    const float magnitude = std::hypot(x, y);
-    if (gesture_active_) {
-        if (magnitude <= inner_threshold) {
-            gesture_active_ = false;
-            const int committed = commit_armed_ ? selected_id() : kNoSelection;
-            commit_armed_ = false;
-            selected_sector_ = kNoSelection;
-            return committed;
+void Model::reset(std::span<const int> ids) {
+    slots_.clear();
+    slots_.reserve(ids.size());
+    for (const int id : ids) slots_.push_back({ id, State::Here });
+    line_.clear();
+    lit_ = 0;
+    aimed_ = kNoSelection;
+    centred_ = false;
+}
+
+bool Model::keep(const std::function<bool(int)>& here) {
+    for (auto& slot : slots_)
+        if (slot.state != State::Gone && !here(slot.id)) {
+            slot.state = State::Gone;
+            std::erase(line_, slot.id);
         }
-        if (commit_armed_ && magnitude > inner_threshold) update_sector(x, y, angular_hysteresis);
-        return kNoSelection;
+    if (left() == 0) return false;
+    if (state(lit_) == State::Gone) light_next();
+    return true;
+}
+
+void Model::aim(float x, float y) {
+    constexpr float kCentre = .30f;        // stable_wedge's own
+    if (!std::isfinite(x) || !std::isfinite(y) || std::hypot(x, y) <= kCentre) {
+        aimed_ = kNoSelection;
+        centred_ = true;
+        return;
     }
-    if (magnitude < outer_threshold) return kNoSelection;
-    gesture_active_ = true;
-    commit_armed_ = page_has_items();
-    selected_sector_ = kNoSelection;
-    update_sector(x, y, angular_hysteresis);
-    return kNoSelection;
+    if (!centred_) return;
+    const int entered = skillpad::stable_wedge(x, y, int(page_size()), aimed_);
+    if (std::exchange(aimed_, entered) == entered || entered < 0) return;
+    if (const auto index = page() * kSectorsPerPage + std::size_t(entered); state(index) != State::Gone) lit_ = index;
+}
+
+void Model::step(int direction) {
+    const auto count = slots_.size();
+    if (direction == 0 || count == 0) return;
+    for (std::size_t tries = 1, index = lit_; tries < count; ++tries) {
+        index = (index + (direction > 0 ? 1 : count - 1)) % count;
+        if (state(index) != State::Gone) { lit_ = index; break; }
+    }
+    aimed_ = kNoSelection;
 }
 
 void Model::change_page(int direction) {
-    if (direction == 0 || page_count() <= 1) return;
     const auto pages = page_count();
-    const auto current = page_;
-    page_ = direction > 0 ? (current + 1) % pages : (current + pages - 1) % pages;
-    selected_sector_ = kNoSelection;
-    if (gesture_active_) commit_armed_ = false;
+    if (direction == 0 || pages <= 1) return;
+    for (std::size_t tries = 1, to = page(); tries < pages; ++tries) {
+        to = (to + (direction > 0 ? 1 : pages - 1)) % pages;
+        for (std::size_t index = to * kSectorsPerPage; index < std::min((to + 1) * kSectorsPerPage, slots_.size()); ++index)
+            if (state(index) != State::Gone) { lit_ = index; aimed_ = kNoSelection; return; }
+    }
 }
 
-void Model::cancel() {
-    // Keep consuming an already-active flick until neutral, but never commit it.
-    commit_armed_ = false;
-    selected_sector_ = kNoSelection;
+void Model::take() {
+    if (lit_ >= slots_.size()) return;
+    auto& slot = slots_[lit_];
+    if (slot.state != State::Here && slot.state != State::Refused) return;
+    slot.state = State::Asked;
+    line_.push_back(slot.id);
+    light_next();
 }
 
-void Model::reset(std::span<const int> candidate_ids) {
-    candidate_ids_.assign(candidate_ids.begin(), candidate_ids.end());
-    page_ = 0;
-    gesture_active_ = false;
-    commit_armed_ = false;
-    selected_sector_ = kNoSelection;
+void Model::take_all(const std::function<bool(int)>& fits) {
+    for (auto& slot : slots_) {
+        if (slot.state != State::Here && slot.state != State::Refused) continue;
+        if (!fits(slot.id)) { slot.state = State::Refused; continue; }
+        slot.state = State::Asked;
+        line_.push_back(slot.id);
+    }
+    if (state(lit_) != State::Here) light_next();
 }
 
-void Model::refresh(std::span<const int> candidate_ids) {
-    if (gesture_active_) return;   // the sectors must not move under the stick
-    const auto page = page_;
-    reset(candidate_ids);
-    page_ = std::min(page, page_count() - 1);
+void Model::refuse(int id) {
+    std::erase(line_, id);
+    if (const auto found = std::ranges::find(slots_, id, &Slot::id); found != slots_.end() && found->state == State::Asked) found->state = State::Refused;
 }
 
-int Model::selected_id() const {
-    const auto index = page_ * kSectorsPerPage + static_cast<std::size_t>(std::max(selected_sector_, 0));
-    return selected_sector_ >= 0 && index < candidate_ids_.size() ? candidate_ids_[index] : kNoSelection;
+std::size_t Model::left() const {
+    return std::size_t(std::ranges::count_if(slots_, [](const Slot& slot) { return slot.state != State::Gone; }));
 }
 
 std::size_t Model::page_size() const {
-    const auto start = page_ * kSectorsPerPage;
-    return start >= candidate_ids_.size() ? 0 : std::min(kSectorsPerPage, candidate_ids_.size() - start);
+    const auto start = page() * kSectorsPerPage;
+    return start >= slots_.size() ? 0 : std::min(kSectorsPerPage, slots_.size() - start);
 }
 
-void Model::update_sector(float x, float y, float angular_hysteresis) {
-    const auto count = page_size();
-    if (count == 0) { selected_sector_ = kNoSelection; return; }
-    constexpr float tau = 2.0f * kPi;
-    float angle = std::atan2(y, x) + kPi / 2.0f;
-    if (angle < 0.0f) angle += tau;
-    const float sector_width = tau / static_cast<float>(count);
-    const float position = angle / sector_width;
-    const int candidate = static_cast<int>(std::floor(position + 0.5f)) % static_cast<int>(count);
-    if (selected_sector_ >= 0 && selected_sector_ < static_cast<int>(count)) {
-        const float current_center = static_cast<float>(selected_sector_) * sector_width;
-        float distance = std::fabs(angle - current_center);
-        distance = std::min(distance, tau - distance);
-        if (distance <= sector_width / 2.0f + angular_hysteresis) return;
-    }
-    selected_sector_ = candidate;
+void Model::light_next() {
+    const auto light = [&](auto&& wanted) {
+        for (std::size_t tries = 0; tries < slots_.size(); ++tries)
+            if (const auto index = (lit_ + tries) % slots_.size(); wanted(slots_[index].state)) { lit_ = index; return true; }
+        return false;
+    };
+    if (!light([](State state) { return state == State::Here; })) light([](State state) { return state != State::Gone; });
 }
 
 } // namespace d2d::client::loot_radial

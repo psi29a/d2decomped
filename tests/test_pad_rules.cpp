@@ -9,6 +9,9 @@
 #include "items/loot_rank.hpp"
 #include "items/stow.hpp"
 
+#include <item_text.hpp>
+#include <rules.hpp>
+
 #include <array>
 #include <cassert>
 #include <cstdio>
@@ -86,7 +89,7 @@ void test_rumble() {
     assert(rumbler.step(100, 100, none, none).strength == 0.f);
     // A unique shakes as it drops, once; one the hero put down doesn't.
     const Shake drop = rumbler.step(100, 100, ring, none);
-    assert(drop.strength > 0.f && drop.ms > Shake{}.ms && rumbler.step(100, 100, ring, none).strength == 0.f);
+    assert(drop.strength > 0.f && drop.length_ms > Shake{}.length_ms && rumbler.step(100, 100, ring, none).strength == 0.f);
     const std::vector<int> amulet{ 9 };
     assert(rumbler.step(100, 100, none, amulet).strength == 0.f && rumbler.step(100, 100, amulet, none).strength == 0.f);
     // Life running low shakes once, and again only after it has come back up.

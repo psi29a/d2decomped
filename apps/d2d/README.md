@@ -226,6 +226,12 @@ shoulder inputs cycle that order with wraparound. The store's stone tabs along
 the top show them all, the open one lit. Held items, Identify, Imbue and gold confirmation block switching with
 a visible explanation. In a store the shoulders step its tabs. Offline Party is informational.
 
+Interact with two or more items at your feet opens the loot wheel: the skill
+wheel's ring with the items on it, the best first and lit. The aiming stick or the
+D-pad's Left / Right chooses, Up / Down turns the page, A picks up and lights the
+next one, X takes everything that fits, B or walking off closes it. A taken item's
+place stays empty, and an item the bag can't take says No room.
+
 The radial uses D-pad Up/Down for pages, Left/Right for Skills/Actions and the
 aiming stick for selection. A separate 30% centre deadzone (or the user's
 larger configured deadzone) preserves selection at rest; a small angular

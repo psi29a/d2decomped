@@ -38,10 +38,7 @@ void LootChooser::start(std::vector<LootChoice> items, bool use_touch) {
 }
 
 void LootChooser::keep(const std::function<bool(int)>& here) {
-    if (!open || radial.gesture_active()) return;
-    if (std::erase_if(choices, [&](const LootChoice& choice) { return !here(choice.id); }) == 0) return;
-    if (choices.empty()) clear();
-    else radial.refresh(choice_ids(choices));
+    if (open && !radial.keep(here)) clear();
 }
 
 int LootChooser::list_rows() {

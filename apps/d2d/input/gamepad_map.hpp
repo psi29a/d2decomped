@@ -382,7 +382,8 @@ struct Actions {
     bool  south_down = false, south_press = false;
     bool  right_trigger_down = false, right_trigger_press = false;
     bool  loot_cancel = false;
-    int   loot_page = 0;
+    bool  loot_take = false, loot_all = false;     // the loot wheel's confirm (or Interact again), and its X
+    int   loot_page = 0, loot_step = 0;            // its d-pad: down / up, right / left
     int   tab_step = 0;                            // a store's shoulders: the tab before (-1) or after (1)
     int   focus_step = 0;                          // the menus' shoulders: the screen's button before (-1) or after (1)
     bool  modifier_held = false;                   // LT held: the second set
@@ -559,7 +560,8 @@ public:
         const auto key = [&](Action action, Key press) { if (hit(action)) out.keys.push_back(press); };
         out.south_down = held[std::size_t(Button::South)];
         out.south_press = pressed(Button::South);
-        out.loot_page = int(pressed(Button::DpadRight)) - int(pressed(Button::DpadLeft));
+        out.loot_page = int(pressed(Button::DpadDown)) - int(pressed(Button::DpadUp));
+        out.loot_step = int(pressed(Button::DpadRight)) - int(pressed(Button::DpadLeft));
         out.right_trigger_down = right_trigger_;
         out.right_trigger_press = right_trigger_ && !right_was;
         const bool game = here != 0;
@@ -597,6 +599,8 @@ public:
         }
         const Button confirm = config_.swap_confirm ? Button::East : Button::South, cancel = config_.swap_confirm ? Button::South : Button::East;
         out.loot_cancel = pressed(cancel) || pressed(Button::Start);
+        out.loot_take = pressed(confirm) || (pressed(Button::RightStick) && std::ranges::contains(bindings[Action::Interact], Button::RightStick));
+        out.loot_all = pressed(Button::West);
 
         // The left button: Primary in the game; the confirm button or the right trigger in the menus.
         out.click_down = game ? down(Action::Primary) : held[std::size_t(confirm)] || right_trigger_;

@@ -456,13 +456,13 @@ auto ClientSession::draw_view(std::vector<std::uint8_t>& framebuffer, std::vecto
         if (pad_target) hover_x = hover_y = -1;
         automap_frame();
         const bool touch_compact = touch_hides_classic_hud();
-        const bool pad_bar = pad_playing && skillbar.mode_on && skillpad::tray_visible(skillbar.legend_on, skillbar.wheel_on, skillbar.picking);
+        const bool pad_bar = pad_playing && skillbar.mode_on && (looting() || skillpad::tray_visible(skillbar.legend_on, skillbar.wheel_on, skillbar.picking));
         const bool pad_tips = pad_playing && (pad_screen() != kPadNone || gold_box);   // descriptions stay in one place (draw_pad_tips)
         auto belt_names = belt_key_names;
         if (pad_bar) {
             const auto name = [&](pad::Action action) {
                 const auto button = pad::button_of(pad_config.bindings, action);
-                return button == pad::Bindings::kNone ? std::string{} : pad::glyph(button);
+                return looting() || button == pad::Bindings::kNone ? std::string{} : pad::glyph(button);
             };
             belt_names = { name(pad::Action::Belt1), name(pad::Action::Belt2), name(pad::Action::Belt3), name(pad::Action::Belt4) };
         }
@@ -531,15 +531,15 @@ auto ClientSession::draw_view(std::vector<std::uint8_t>& framebuffer, std::vecto
         const auto* pad_lock = pad_target ? pad_locked(pad, focused().player) : nullptr;
         g_drawn.pad_lock = pad_lock ? std::optional(cursor_pick(-10, std::uint32_t(pad_lock->id))) : std::nullopt;
         const PadPick pad_foe = pad_target ? pad_attack_pick() : PadPick{};
-        if (pad_target) {
+        if (pad_target && !looting()) {
             if (pad_foe.kind == PadPick::kMonster) g_drawn.pad_marks.push_back(cursor_pick(-10, std::uint32_t(pad_foe.id)));
             const PadPick use = pad_action_pick();
             if (use.kind == PadPick::kItem) g_drawn.pad_marks.push_back(cursor_pick(-1000, std::uint32_t(use.id)));
             else if (use.kind == PadPick::kThing) g_drawn.pad_marks.push_back(cursor_pick(use.id, 0));
         }
         // A pad's play names the items at hand without a button; Show Items names them all.
-        const bool all_names = alt_held || pad_show_items || touch_show_loot_labels() || function_held(keys::kShowItems);
-        const bool near_names = pad_target && !all_names;
+        const bool all_names = !looting() && (alt_held || pad_show_items || touch_show_loot_labels() || function_held(keys::kShowItems));
+        const bool near_names = pad_target && !all_names && !looting();          // the wheel's own names are up
         g_drawn.name_scale = pad_target ? pad::text_scale(pad_config.text_size) : 1.f;
         g_drawn.named_items.reset();
         if (near_names) {

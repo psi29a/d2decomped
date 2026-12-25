@@ -3,6 +3,7 @@
 
 #include <algorithm>
 #include <cstddef>
+#include <functional>
 #include <span>
 #include <vector>
 
@@ -10,49 +11,48 @@ namespace d2d::client::loot_radial {
 
 inline constexpr int kNoSelection = -1;
 inline constexpr std::size_t kSectorsPerPage = 8;
-inline constexpr float kPi = 3.14159265358979323846f;
+
+// Here, asked for and on its way, asked for and still lying there, or taken.
+enum class State { Here, Asked, Refused, Gone };
 
 /**
- * Pure input state for a paged loot radial. IDs are copied at construction so a selection
- * remains tied to the item snapshot even if the caller's source list changes.
+ * The loot wheel: items best first, eight to a page, one lit. A taken item's place stays empty, so
+ * nothing moves under the thumb. Items asked for wait in line, as one walk fetches one item.
  */
 class Model {
 public:
-    explicit Model(std::span<const int> candidate_ids) : candidate_ids_(candidate_ids.begin(), candidate_ids.end()) {}
+    explicit Model(std::span<const int> ids) { reset(ids); }
 
-    /** Feed one stick sample. Returns an item ID exactly once, when an armed flick returns to neutral. */
-    [[nodiscard]] int step(float x, float y, float outer_threshold = 0.55f, float inner_threshold = 0.30f,
-                           float angular_hysteresis = 0.10f);
+    void reset(std::span<const int> ids);
+    // Items `here` refuses are gone; the lit one's light goes on. False once none is left.
+    bool keep(const std::function<bool(int)>& here);
+    // The aiming stick: lights the part it enters, once; an empty one lights nothing.
+    void aim(float x, float y);
+    void step(int direction);          // the next item that way round, over the pages
+    void change_page(int direction);   // the next page with an item on it
+    void take();                       // asks for the lit item and lights the next one
+    void take_all(const std::function<bool(int)>& fits);   // asks for all that fit, best first
+    void refuse(int id);               // it's still there: out of the line
 
-    /** Move a page explicitly. A page change disarms an in-progress flick until it returns to neutral. */
-    void change_page(int direction);
-
-    /** Cancel the current gesture and clear its highlight; the candidate snapshot and page remain. */
-    void cancel();
-
-    /** Replace the item snapshot and return the model to its initial page and neutral state. */
-    void reset(std::span<const int> candidate_ids);
-
-    /** Swap the items and stay on the page, for a list some left. Ignored while a flick is going on. */
-    void refresh(std::span<const int> candidate_ids);
-
-    [[nodiscard]] int selected_id() const;
-    [[nodiscard]] int selected_sector() const { return selected_sector_; }
-    [[nodiscard]] std::size_t page() const { return page_; }
-    [[nodiscard]] std::size_t page_count() const { return std::max<std::size_t>(1, (candidate_ids_.size() + kSectorsPerPage - 1) / kSectorsPerPage); }
+    [[nodiscard]] int next() const { return line_.empty() ? kNoSelection : line_.front(); }
+    [[nodiscard]] int selected_id() const { return lit_ < slots_.size() ? slots_[lit_].id : kNoSelection; }
+    [[nodiscard]] int selected_sector() const { return lit_ < slots_.size() ? int(lit_ % kSectorsPerPage) : kNoSelection; }
+    [[nodiscard]] State state(std::size_t index) const { return index < slots_.size() ? slots_[index].state : State::Gone; }
+    [[nodiscard]] std::size_t left() const;   // items not taken yet
+    [[nodiscard]] std::size_t page() const { return lit_ / kSectorsPerPage; }
+    [[nodiscard]] std::size_t page_count() const { return std::max<std::size_t>(1, (slots_.size() + kSectorsPerPage - 1) / kSectorsPerPage); }
     [[nodiscard]] std::size_t page_size() const;
-    [[nodiscard]] bool gesture_active() const { return gesture_active_; }
 
 private:
-    [[nodiscard]] bool page_has_items() const { return page_size() != 0; }
+    struct Slot { int id = kNoSelection; State state = State::Here; };
 
-    void update_sector(float x, float y, float angular_hysteresis);
+    void light_next();   // the next one not asked for, else any not taken
 
-    std::vector<int> candidate_ids_;
-    std::size_t page_ = 0;
-    int selected_sector_ = kNoSelection;
-    bool gesture_active_ = false;
-    bool commit_armed_ = false;
+    std::vector<Slot> slots_;
+    std::vector<int> line_;
+    std::size_t lit_ = 0;
+    int aimed_ = kNoSelection;
+    bool centred_ = false;   // the stick has been let go since the wheel opened
 };
 
 } // namespace d2d::client::loot_radial

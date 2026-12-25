@@ -80,8 +80,7 @@ struct SkillBar {
     static constexpr int kButtonLeftX = 117, kPickerLeftX = 80;
     [[nodiscard]] static int button_right_x() { return ui_width() - 165; }
     [[nodiscard]] static int picker_right_x() { return ui_width() - 128; }
-    static constexpr int kIcon = 48;
-    static constexpr int kWheelBand = 32;          // half the wheel's stone: an icon and a rim
+    static constexpr int kIcon = kWheelIcon;
     static constexpr std::size_t kRows = 5;    // SkillDesc ListRow 0..4
 
     [[nodiscard]] int cls() const { return std::max(character.character_class, 0); }
@@ -336,8 +335,6 @@ struct SkillBar {
                 draw_prompt_within(framebuffer, *scene, { left_x, ui_height() - 25, kIcon, 22 }, mode_corner_words[std::size_t(corner)]);
             }
         if (mode_on) {
-            const int caption_size = std::min(g_pad_prompts.size, 1);           // the lists' and the wheel's rows are no further apart
-            const auto measure = [&](const std::string& words) { return prompt_width(*scene, words, caption_size); };
             // The other bank's: a quarter of the size, and dim until its trigger brings it up.
             const auto small_icon = [&](int id, int x, int y) {
                 const auto* skill = scene->skills.get(id);
@@ -467,9 +464,8 @@ struct SkillBar {
                 const int count = int(wheel_ids.size());
                 const int highlight = std::clamp(wheel_at, 0, count - 1);
                 const skillpad::WheelPage page{ wheel_page, std::min(skillpad::kWheelShown, count - wheel_page) };
-                // Round the character: the feet are 8 above the screen's middle, the body some 35 over them.
-                const int centre_x = ui_width() / 2, centre_y = ui_height() / 2 - 43;
-                const int ring = ui_height() * 106 / 600, inner = ring - kWheelBand, outer = ring + kWheelBand;
+                const auto place = wheel_place(ui_width());
+                const auto [centre_x, centre_y, ring, inner, outer] = place;
                 draw_wheel_ring(framebuffer, *scene, centre_x, centre_y, inner, outer, page.shown, highlight - page.start);
                 for (int slot = 0; slot < page.shown; ++slot) {
                     const int shown = wheel_ids[std::size_t(page.start + slot)];
@@ -483,14 +479,7 @@ struct SkillBar {
                 const auto* info = chosen >= 0 ? scene->skills.get(chosen) : nullptr;
                 const std::string name = chosen == kResurrectSkill ? "Resurrect" : info ? info->name : chosen == skillpad::kEmpty ? "Clear" : std::string(skillpad::action_label(chosen, true));
                 draw_prompt_plate(framebuffer, *scene, centre_x, centre_y + inner - prompt_height() / 2 - 10, name, kPromptFrame);
-                const int pitch = prompt_height(caption_size) + 4, tray_top = tray_bottom() - kIcon;
-                // Under the ring, or over it where they'd cover the tray.
-                const bool under = centre_y + outer + 10 + 2 * pitch < tray_top;
-                const int lines_top = under ? centre_y + outer + 10 : centre_y - outer - 2 * pitch - 8;
-                const int lines_width = std::max(measure(wheel_prompt), measure(wheel_controls)) + 20;
-                darken_box(framebuffer, centre_x - lines_width / 2, lines_top - 3, lines_width, 2 * pitch + 4, 1);
-                draw_prompt(framebuffer, *scene, centre_x - measure(wheel_prompt) / 2, lines_top, wheel_prompt, kPromptGold, {}, caption_size);
-                draw_prompt(framebuffer, *scene, centre_x - measure(wheel_controls) / 2, lines_top + pitch, wheel_controls, kPromptGold, {}, caption_size);
+                const bool under = draw_wheel_prompts(framebuffer, *scene, place, tray_bottom() - kIcon, { wheel_prompt, wheel_controls });
                 if (!assignment_feedback.empty()) draw_prompt_plate(framebuffer, *scene, centre_x, under ? centre_y - outer - prompt_height() - 12 : centre_y + outer + 4, assignment_feedback, kPromptFrame);
             }
         }

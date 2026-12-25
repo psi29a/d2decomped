@@ -469,10 +469,14 @@ struct ClientSession {
     };
     LootChooser loot_chooser;
     bool open_loot_chooser(const PadPlayer& player_pad, const UnitState& unit, bool for_touch);
-    void commit_loot(int item_id);
+    void commit_loot(int item_id);             // touch's list: the row tapped
+    // The items `player_pad`'s Interact could reach, a pad's best first.
+    [[nodiscard]] std::vector<LootChoice> loot_choices(const PadPlayer& player_pad, const UnitState& unit, bool for_touch) const;
+    [[nodiscard]] bool looting() const { return loot_chooser.open && !loot_chooser.touch; }   // the pad's loot wheel is up
+    [[nodiscard]] bool bag_takes(int ground_id) const;   // the item would find room: the bag, the belt, a stack, or worn
+    void draw_loot_wheel(std::vector<std::uint8_t>& framebuffer) const;
     void loot_pad_event(const pad::Actions& actions);
     void draw_loot(std::vector<std::uint8_t>& framebuffer);
-    [[nodiscard]] auto loot_close_prompt() const -> std::string;
     PadPlayer pad;                                // the first player's
     using Send = std::function<void(const Command&)>;
     // The pad's walk and its buttons for the hero at `unit` (`field`: no

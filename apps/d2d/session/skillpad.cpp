@@ -213,7 +213,12 @@ auto ClientSession::present_skill_pad() -> void {
         skillbar.wheel_controls = "Press a button to put it there    " + pad::glyph(pad::Button::LeftTrigger) + (alternate ? " Second set    " : " For the second set    ") + skillbar.wheel_close + " Done";
         skillbar.assignment_feedback = assignment_feedback;
     }
-    skillbar.legend_on = pad_playing && (pad_field() || skillbar.picking == 3);
+    if (looting()) {                                                 // the loot wheel has the buttons
+        skillbar.mode_corner_words = { "Close", "" };
+        skillbar.mode_corner_icons = { skillpad::kEmpty, skillpad::kUnset };
+        skillbar.mode_corners[1].clear();
+    }
+    skillbar.legend_on = pad_playing && !looting() && (pad_field() || skillbar.picking == 3);
     if (!scene || !pad_field() || loot_chooser.open) return;
     contextual_pick = pad_pick(pad, focused().player, true, pad_aim(0, pad_steering(pad), focused().character.name));
     // The button on `skill` in the bank in hand, or `otherwise`.
@@ -240,7 +245,10 @@ auto ClientSession::present_skill_pad() -> void {
     }
     // What Interact would take. A foe has its outline, and no words.
     if (const PadPick use = pad_action_pick(); use.kind != PadPick::kNone)
-        if (const std::string buttons = interact_buttons(); !buttons.empty()) skillbar.mode_hint = buttons + " " + pick_label(use);
+        if (const std::string buttons = interact_buttons(); !buttons.empty()) {
+            const auto drops = use.kind == PadPick::kItem ? loot_choices(pad, focused().player, false).size() : 0;
+            skillbar.mode_hint = buttons + " " + (drops > 1 ? "Loot " + std::to_string(drops) + " items" : pick_label(use));
+        }
     if (swaps) skillbar.mode_hint += (skillbar.mode_hint.empty() ? "" : "    ") + pad::glyph(pad::Button::RightStick) + " Swap weapons";
     if (alternate && pad_config.second_set == 0 && pad::chat_chord(pad_config.bindings))
         skillbar.mode_hint += (skillbar.mode_hint.empty() ? "" : "    ") + pad::glyph(pad::Button::LeftStick) + " Chat";

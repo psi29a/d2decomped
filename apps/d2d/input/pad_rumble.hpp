@@ -11,7 +11,7 @@
 
 namespace d2d::client::pad {
 
-struct Shake { float strength = 0; std::uint32_t ms = 180; };
+struct Shake { float strength = 0; std::uint32_t length_ms = 180; };
 
 // Config::rumble: 0 off, 1 standard, 2 light, 3 strong.
 [[nodiscard]] constexpr float rumble_scale(int setting) { return setting == 1 ? .7f : setting == 2 ? .4f : setting == 3 ? 1.f : 0.f; }
