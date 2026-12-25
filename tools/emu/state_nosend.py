@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 """Which states the server sends its client in stock game.exe 1.14d: FUN_005711d0 over every States.txt row.
 
-Run: export D2_MPQ_DIR=/home/gui/Projects/d2decomped/dev/data
+Run: export D2_MPQ_DIR=/path/to/the/local/game/data
      .venv/bin/python state_nosend.py [--mutation-check]
 
 With every data table loaded (drlg.boot), FUN_005711d0 (ECX the unit, EDX the client) runs for real once
