@@ -145,7 +145,7 @@ auto ClientSession::take_view(std::span<const std::uint8_t> bytes, const View* l
         if (emptied(skillbar.right, skillbar.right_item, view.header.right_skill)) skillbar.right = 0;
         character.header = view.header;
         character.header.hotkeys = hotkeys;
-        character.stats = view.stats; character.items = view.items;
+        character.stats = view.stats; character.items = view.items; character.merc_items = view.merc_items;
         // A weapon switch brought the other set's skills: the buttons take them.
         if (int(view.header.weapon_set) != skillbar_set) {
             skillbar.left = int(view.header.left_skill); skillbar.right = int(view.header.right_skill); skillbar.left_item = skillbar.right_item = -1;
