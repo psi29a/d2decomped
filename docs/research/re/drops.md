@@ -333,6 +333,11 @@ seed (FUN_00650e50 before them only reads it):
   code, lvl <= ilvl, set 29 (Cow King's Leathers) only with flag 1;
   weight rarity, 0 counts 1; a forced index among them wins with no draw
   (FUN_005c25c0's `+0x40 - 1` test), else rand(total), then subtract.
+  `tools/emu/cow_king_set.py` runs the stock expansion picker on 192 cases
+  with synthetic rows and the property application hooked. It tests bit 0
+  both alone and with bit 1, plus the item-level, base-code and forced-index
+  gates. `test_cow_king_set` checks d2d's selected row and both seed words
+  after each successful pick.
 - A failed unique gets durability x3 (FUN_00629930, version not 0) and a
   failed set x2. Then FUN_00557450 remakes it: a unique rare
   (FUN_005573f0), and when that doesn't take magic (FUN_00557380), superior
