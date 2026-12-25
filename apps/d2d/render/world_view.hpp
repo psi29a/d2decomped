@@ -133,7 +133,7 @@ std::array<int, 4> composite_bounds(const Scene::PlayerAnim& anim, int dir_want,
                                     std::uint32_t elapsed_ms, int anchor_x, int anchor_y);
 
 inline int draw_mode(int effect);
-void render_world(std::vector<std::uint8_t>& framebuffer,
+void render_world(const Canvas& framebuffer,
                   const Scene& scene,
                   const Level& level,
                   float cam_x, float cam_y,
@@ -214,7 +214,7 @@ template <class Fn> void composite_frames(const Scene::PlayerAnim& anim, int dir
 std::vector<d2d::rules::UnitCopy> rush_copies(const game::UnitState& unit);
 
 // `trans`: every layer's draw mode instead of its own (-1: its own).
-void draw_composite(std::vector<std::uint8_t>& framebuffer, const Scene::PlayerAnim& anim,
+void draw_composite(const Canvas& framebuffer, const Scene::PlayerAnim& anim,
                     const d2d::palette::Palette& pal, int dir_want,
                     std::uint32_t elapsed_ms, int anchor_x, int anchor_y, int trans = -1, bool last_shown = true);
 void list_composite(DrawList& list, int screen_w, const Scene::PlayerAnim& anim, const d2d::palette::Palette& pal, int dir_want,

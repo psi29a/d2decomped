@@ -10,6 +10,8 @@
 
 #include "palette.hpp"
 
+#include <picture.hpp>
+
 #include <array>
 #include <cstddef>
 #include <cstdint>
@@ -33,6 +35,10 @@ public:
         colour.a = 0xFF;
         return colour;
     }
+    [[nodiscard]] const Pl2& tables() const noexcept { return *pl2_; }
+    [[nodiscard]] std::uint64_t number() const noexcept { return number_.number; }
+    // The palette its results are from.
+    [[nodiscard]] const Palette& palette() const noexcept { return base_; }
     // A frame has few colours, and a full-screen blend (the warp fade) asks for each many times.
     [[nodiscard]] std::uint8_t index_of(Rgba colour) {
         const std::uint32_t colour_key = key(colour);
@@ -58,6 +64,7 @@ private:
     std::unordered_map<std::uint32_t, std::uint8_t> indices_;
     std::array<Recent, 4096> recent_{};
     std::vector<std::unique_ptr<Blender>> per_thread_;
+    picture::Id number_;
 };
 
 // The blender in use (the act palette's), null for none.

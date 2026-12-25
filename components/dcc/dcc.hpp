@@ -62,6 +62,8 @@
 // indices; index 0 is transparent.
 #pragma once
 
+#include <picture.hpp>
+
 #include <algorithm>
 #include <array>
 #include <cstddef>
@@ -79,6 +81,7 @@ struct Frame {
     // Bounding box of this frame within its parent direction's canvas.
     std::int32_t box_left{}, box_top{}, box_right{}, box_bottom{};
     std::vector<std::uint8_t> pixels;   // width * height palette indices
+    picture::Id picture;
 };
 
 class Sprite {
@@ -448,6 +451,7 @@ private:
             out.y_offset = frame.y_offset;
             out.box_left = frame.box_left;   out.box_top    = frame.box_top;
             out.box_right= frame.box_right;  out.box_bottom = frame.box_bottom;
+            out.picture = {};
             out.pixels.assign(std::size_t(frame.width) * frame.height, 0);
 
             for (std::size_t cell_index = 0; cell_index < frame_cells[frame_index].size(); ++cell_index) {

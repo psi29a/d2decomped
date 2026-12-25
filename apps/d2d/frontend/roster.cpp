@@ -5,6 +5,7 @@
 #include "common.hpp"
 #include "frontend/frontend.hpp"
 #include "input/gamepad_map.hpp"
+#include "render/canvas.hpp"
 #include "scene.hpp"
 #include "ui.hpp"
 
@@ -106,7 +107,7 @@ void draw_roster(std::vector<std::uint8_t>& framebuffer, const Scene& scene, con
     (void)draw_roster_at(framebuffer, scene, roster, box_x(seat), kTop, colour_index);
 }
 
-int draw_roster_at(std::vector<std::uint8_t>& framebuffer, const Scene& scene, const Roster& roster, int x, int top, int colour_index) {
+int draw_roster_at(const Canvas& framebuffer, const Scene& scene, const Roster& roster, int x, int top, int colour_index) {
     const auto shown = lines(scene, roster);
     const int height = (int(shown.size()) + 2) * kLineHeight + 8;
     shade_box(framebuffer, x, top, kBoxWidth, height);

@@ -982,7 +982,7 @@ auto ClientSession::pad_bar_text() const -> std::string {
 
 // An NPC's menu has its buttons on its lines (pad_answer).
 // The other screens have them along the foot.
-auto ClientSession::draw_pad_menus(std::vector<std::uint8_t>& framebuffer) const -> void {
+auto ClientSession::draw_pad_menus(const Canvas& framebuffer) const -> void {
     if (!scene || controls.open || help.open || gold_box || skillbar.picking) return;
     const std::string choose = pad::glyph(pad_config.bindings, pad::Action::Primary), back = pad::glyph(pad_config.bindings, pad::Action::Back);
     if (npc_menu.npc >= 0) {
@@ -1018,7 +1018,7 @@ auto ClientSession::draw_pad_menus(std::vector<std::uint8_t>& framebuffer) const
     if (!words.empty()) draw_prompt_plate(framebuffer, *scene, ui_width() / 2, ui_height() - (ui_height() >= 600 ? 0x4a : 0x26) - prompt_height() - 6, words);
 }
 
-auto ClientSession::draw_pad_hint(std::vector<std::uint8_t>& framebuffer) -> void {
+auto ClientSession::draw_pad_hint(const Canvas& framebuffer) -> void {
     const auto screen = [&] {
         if (!scene || !pad_playing || pad_config.hints != 0 || view.dead || pad_items.ask || controls.open || help.open || game_menu.open || chat_typing || looting()) return pad::Hint::None;
         if (skillbar.picking == 3) return pad::Hint::Skills;
@@ -1043,7 +1043,7 @@ auto ClientSession::draw_pad_hint(std::vector<std::uint8_t>& framebuffer) -> voi
 }
 
 // The shoulders' row, on the shops' own stone tabs: the open screen's lit, larger and lower than the rest.
-auto ClientSession::draw_pad_tabs(std::vector<std::uint8_t>& framebuffer) const -> void {
+auto ClientSession::draw_pad_tabs(const Canvas& framebuffer) const -> void {
     const int active = pad_panel();
     if (!scene || active < 0) return;
     constexpr int kTabWidth = 79, kTabHeight = 26, kDrop = 4;
@@ -1076,7 +1076,7 @@ auto ClientSession::draw_pad_tabs(std::vector<std::uint8_t>& framebuffer) const 
 
 // The frame round the box under the cursor, the marks on items to sell, the
 // descriptions and the action bar: over every panel.
-auto ClientSession::draw_pad_items(std::vector<std::uint8_t>& framebuffer, const Mouse& mouse, const KeptHover& tip) const -> void {
+auto ClientSession::draw_pad_items(const Canvas& framebuffer, const Mouse& mouse, const KeptHover& tip) const -> void {
     if (!scene || !pad_playing || controls.open || game_menu.open || help.open) return;
     const auto boxes = pad_boxes();
     for (const auto& box : boxes)
@@ -1112,7 +1112,7 @@ auto ClientSession::draw_pad_items(std::vector<std::uint8_t>& framebuffer, const
 
 // The description on the half of the screen the item isn't on, its top always
 // at the same height; with Compare on, the worn item's to its left.
-auto ClientSession::draw_pad_tips(std::vector<std::uint8_t>& framebuffer, int mouse_x, const KeptHover& tip, const d2d::d2s::Item* item) const -> void {
+auto ClientSession::draw_pad_tips(const Canvas& framebuffer, int mouse_x, const KeptHover& tip, const d2d::d2s::Item* item) const -> void {
     if (tip.lines.empty()) return;
     static constexpr int kTop = 40, kGap = 6;
     std::vector<TextLine> worn_lines;
@@ -1139,7 +1139,7 @@ auto ClientSession::draw_pad_tips(std::vector<std::uint8_t>& framebuffer, int mo
         }
         darken_box(framebuffer, left, top, int(float(size_x) * fit.scale), int(float(size_y) * fit.scale));
         draw_enlarged(framebuffer, { half - size_x / 2, 0, size_x, size_y }, left, top, fit.scale,
-                      [&](std::vector<std::uint8_t>& buffer) { draw_hover_text(buffer, *scene, lines, half, half, 0, size_y); });
+                      [&](const Canvas& buffer) { draw_hover_text(buffer, *scene, lines, half, half, 0, size_y); });
     };
     const auto large = [&](int size) { return int(float(size) * fit.scale); };
     if (worn_lines.empty()) { put(tip.lines, half_left + (half - large(width)) / 2, kTop, width, height); return; }

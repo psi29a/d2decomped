@@ -6,6 +6,7 @@
 #include "input/teleport_aim.hpp"
 #include "input/touch/gestures.hpp"
 #include "input/touch/input.hpp"
+#include "render/canvas.hpp"
 #include "scene.hpp"
 #include "screen.hpp"
 #include "skills/pad.hpp"
@@ -14,6 +15,7 @@
 #include <gamedata.hpp>
 #include <level_ids.hpp>
 #include <monsters.hpp>
+#include <palette.hpp>
 #include <skills.hpp>
 #include <spawning.hpp>
 
@@ -339,7 +341,7 @@ void ClientSession::touch_begin_skill_hold(std::int64_t finger) {
     touch_skill_hold.chases = !touch_stationary(info->id) && !world.fight.missile_skill(*info) && !Fight::spot_skill(*info);
 }
 
-void ClientSession::draw_combat_previews(std::vector<std::uint8_t>& framebuffer) {
+void ClientSession::draw_combat_previews(const Canvas& framebuffer) {
     if (!scene || !have_world || !pad_field() || view.dead) return;
     const int marker_width = fb_width(framebuffer);
     const auto teleport_marker = [&](TeleportAim& aim) {
@@ -347,16 +349,14 @@ void ClientSession::draw_combat_previews(std::vector<std::uint8_t>& framebuffer)
         const auto& target = aim.preview;
         const int centre_x = marker_width / 2 + int((target.x - cam_x - target.y + cam_y) * kIsoW / 2);
         const int centre_y = camera_screen_y() + int((target.x - cam_x + target.y - cam_y) * kIsoH / 2);
+        Pen pen(framebuffer, target.valid ? d2d::palette::Rgba{ 220, 205, 120, 0xFF } : d2d::palette::Rgba{ 235, 80, 80, 0xFF });
         // A ground spell's is a wider ring, flattened as the ground is.
         const int half = aim.ground ? 26 : 9;
         for (int y = -half; y <= half; ++y) for (int x = -half; x <= half; ++x) {
             const float distance = std::hypot(float(x), aim.ground ? float(y) * 2 : float(y));
             const bool mark = target.valid ? std::abs(distance - (aim.ground ? 24.f : 7.f)) < (aim.ground ? 1.8f : 1.2f) || (aim.ground && distance < 3.f)
                                            : (std::abs(x - y) <= 1 || std::abs(x + y) <= 1) && std::abs(x) <= 6 && std::abs(y) <= 6;
-            const int pixel_x = centre_x + x, pixel_y = centre_y + y;
-            if (!mark || pixel_x < 0 || pixel_x >= marker_width || pixel_y < 0 || pixel_y >= ui_height()) continue;
-            auto* pixel = &framebuffer[(std::size_t(pixel_y) * std::size_t(marker_width) + std::size_t(pixel_x)) * 4];
-            pixel[0] = target.valid ? 220 : 235; pixel[1] = target.valid ? 205 : 80; pixel[2] = target.valid ? 120 : 80;
+            if (mark) pen.dot(centre_x + x, centre_y + y);
         }
     };
     if (pad.teleport.placing(now_ms) && (!touch_enabled || last_device == touch::LastDevice::Gamepad)) teleport_marker(pad.teleport);

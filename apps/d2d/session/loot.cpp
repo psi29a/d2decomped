@@ -7,6 +7,7 @@
 #include "input/touch/input.hpp"
 #include "items/loot_rank.hpp"
 #include "panels/pad_prompt.hpp"
+#include "render/canvas.hpp"
 #include "scene.hpp"
 #include "screen.hpp"
 #include "session.hpp"
@@ -17,6 +18,7 @@
 #include <items/inventory.hpp>
 #include <items/item_text.hpp>
 #include <items/loot.hpp>
+#include <palette.hpp>
 #include <protocol.hpp>
 #include <rules.hpp>
 #include <wear.hpp>
@@ -157,7 +159,7 @@ namespace {
 }  // namespace
 
 // The skill wheel's ring, with the items' pictures on it.
-void ClientSession::draw_loot_wheel(std::vector<std::uint8_t>& framebuffer) const {
+void ClientSession::draw_loot_wheel(const Canvas& framebuffer) const {
     const auto& wheel = loot_chooser.radial;
     const auto& palette = scene->act_pal.entries().empty() ? scene->pal : scene->act_pal;
     const auto place = wheel_place(fb_width(framebuffer));
@@ -194,7 +196,7 @@ void ClientSession::draw_loot_wheel(std::vector<std::uint8_t>& framebuffer) cons
                          pad::tilt_glyph(pad_config.swap_sticks ? pad::Button::LeftStick : pad::Button::RightStick) + " Choose" + pages });
 }
 
-void ClientSession::draw_loot(std::vector<std::uint8_t>& framebuffer) {
+void ClientSession::draw_loot(const Canvas& framebuffer) {
     if (!loot_chooser.open || !scene) return;
     if (last_device == touch::LastDevice::MouseKeyboard || !pad_field() || view.dead) { loot_chooser.clear(); return; }
     if (!loot_chooser.touch) { draw_loot_wheel(framebuffer); return; }
@@ -202,13 +204,8 @@ void ClientSession::draw_loot(std::vector<std::uint8_t>& framebuffer) {
     const auto& font = scene->font_small;
     const auto& palette = scene->act_pal.entries().empty() ? scene->pal : scene->act_pal;
     const auto rect = [&](int x, int y, int rect_width, int rect_height) {
-        for (int pixel_y = std::max(0, y); pixel_y < std::min(height, y + rect_height); ++pixel_y)
-            for (int pixel_x = std::max(0, x); pixel_x < std::min(width, x + rect_width); ++pixel_x) {
-                auto* pixel = &framebuffer[(std::size_t(pixel_y) * std::size_t(width) + std::size_t(pixel_x)) * 4];
-                const bool border = pixel_y == y || pixel_y == y + rect_height - 1 || pixel_x == x || pixel_x == x + rect_width - 1;
-                if (border) { pixel[0] = 150; pixel[1] = 130; pixel[2] = 50; }
-                else { pixel[0] /= 3; pixel[1] /= 3; pixel[2] /= 3; }
-            }
+        framebuffer.darken(x + 1, y + 1, x + rect_width - 1, y + rect_height - 1, 1, 3);
+        framebuffer.outline(x, y, x + rect_width, y + rect_height, { 150, 130, 50, 0xFF });
     };
     const auto label = [&](const LootChoice& choice, int x, int y, int max_width) {
         std::string remaining = choice.name.empty() ? "Item" : choice.name;

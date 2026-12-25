@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// test-links: font palette dc6
+// test-links: font palette dc6 game picture
 // test-includes: apps/d2d
-// test-sources: apps/d2d/input/pad_glyph.cpp
+// test-sources: apps/d2d/input/pad_glyph.cpp apps/d2d/render/canvas.cpp apps/d2d/render/draw_list.cpp
 #include "input/gamepad_map.hpp"
 #include "input/pad_glyph.hpp"
 #include "items/identify_prompt.hpp"

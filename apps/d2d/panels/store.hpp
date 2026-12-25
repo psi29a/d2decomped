@@ -50,7 +50,7 @@ inline constexpr std::uint16_t kTabString[4] = { 0xfc4, 0xfc5, 0xfc5, 0xfc7 };
 // A button's hover (FUN_004886c0, box x .. x+0x2d by 432..474): its
 // string centred on x 80 + its table x, bottom 440; Repair all's (0x276f)
 // with what it would cost.
-void draw_store(std::vector<std::uint8_t>& framebuffer, const Scene& scene, const Store& store, int mouse_x, int mouse_y, const d2d::rules::Wearer* wearer,
+void draw_store(const Canvas& framebuffer, const Scene& scene, const Store& store, int mouse_x, int mouse_y, const d2d::rules::Wearer* wearer,
                 const std::vector<d2d::d2s::Item>* items = nullptr, int panel_x = panel_dx(), KeptHover* tip = nullptr);
 
 // Gold readouts (FUN_00488100, docs/research/re/store.md), font16 white,
@@ -59,13 +59,13 @@ void draw_store(std::vector<std::uint8_t>& framebuffer, const Scene& scene, cons
 // store open, "Stash" (0xcf3) at x 101, y 434 and the stash gold (15)
 // right-aligned to x 278.
 // The coins open the gold box (GoldBox below).
-void draw_gold(std::vector<std::uint8_t>& framebuffer, const Scene& scene, const d2d::d2s::Stats& stats, bool store);
+void draw_gold(const Canvas& framebuffer, const Scene& scene, const d2d::d2s::Stats& stats, bool store);
 // The stash's (FUN_00488100 with 0): goldcoinbtn at (155, bottom 100),
 // the stash gold at x 245, baseline 100, and over the coin's box
 // (stash_coin_at) string 0x101c at x 133, baseline 82; the most it holds
 // (string 0xfd3, 2,500,000) at x 158, baseline 125; a classic game's
 // all stash_gold_drop lower.
-void draw_stash_gold(std::vector<std::uint8_t>& framebuffer, const Scene& scene, const d2d::d2s::Stats& stats, int mouse_x, int mouse_y,
+void draw_stash_gold(const Canvas& framebuffer, const Scene& scene, const d2d::d2s::Stats& stats, int mouse_x, int mouse_y,
                      bool expansion = true);
 // The gold box (0x454150): how much gold to drop (mode 0 / 1), offer in a
 // trade (2), deposit (3) or withdraw (4); prompts 0xfc1 / 0xfce / 0xfd1 /
@@ -93,7 +93,7 @@ struct GoldBox {
 };
 enum class GoldBoxPart { kNone, kUp, kDown, kOk, kCancel };
 GoldBoxPart gold_box_at(int mouse_x, int mouse_y);
-void draw_gold_box(std::vector<std::uint8_t>& framebuffer, const Scene& scene, const GoldBox& box, std::uint32_t now_ms, int mouse_x, int mouse_y);
+void draw_gold_box(const Canvas& framebuffer, const Scene& scene, const GoldBox& box, std::uint32_t now_ms, int mouse_x, int mouse_y);
 
 // FUN_00486820's boxes at 800x600, 20x18 up from the bottom-left: the stash's coin
 // at (153, 102) (a classic game's stash_gold_drop lower), the inventory's

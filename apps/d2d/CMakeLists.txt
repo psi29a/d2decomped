@@ -336,6 +336,7 @@ target_sources(d2d PRIVATE
     panels/scroll.cpp
     panels/store.cpp
     panels/store_selection.cpp
+    render/canvas.cpp
     render/draw_list.cpp
     render/ingame.cpp
     render/object_frames.cpp

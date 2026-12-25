@@ -22,6 +22,7 @@
 #include "panels/storage_close.hpp"
 #include "panels/store.hpp"
 #include "platform.hpp"
+#include "render/canvas.hpp"
 #include "render/ingame.hpp"
 #include "render/overhead.hpp"
 #include "scene.hpp"
@@ -89,7 +90,7 @@ namespace d2d::client {
  * Skill-tree close hits and controller Identify confirmation use the same geometry/state as their
  * displayed controls.
  */
-auto ClientSession::update(std::vector<std::uint8_t>& framebuffer, const Mouse& frame_mouse, const std::vector<SDL_Keycode>& frame_keys,
+auto ClientSession::update(const Canvas& framebuffer, const Mouse& frame_mouse, const std::vector<SDL_Keycode>& frame_keys,
                 Screen& screen, Audio& audio, std::uint32_t frame_ms, std::uint32_t last_ms) -> void {
         wall_last_ms = last_ms;
         wall_ms = frame_ms;
@@ -1292,7 +1293,7 @@ auto ClientSession::update(std::vector<std::uint8_t>& framebuffer, const Mouse& 
                 const auto path = shot_dir / std::format("Screenshot{:03}.png", number);
                 if (std::filesystem::exists(path)) continue;
                 try {
-                    d2d::screenshot::save_png(path, framebuffer, std::uint32_t(fb_width(framebuffer)), std::uint32_t(ui_height()));
+                    d2d::screenshot::save_png(path, framebuffer.painted(), std::uint32_t(fb_width(framebuffer)), std::uint32_t(ui_height()));
                     d2d::log::info("screenshot: {}", path.string());
                 } catch (const std::exception& error) { d2d::log::warn("screenshot: {}", error.what()); }
                 break;

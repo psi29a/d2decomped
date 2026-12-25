@@ -6,6 +6,8 @@
 #include "game_api.hpp"
 #include "items/items.hpp"
 #include "panels/panels.hpp"
+#include "render/canvas.hpp"
+#include "render/draw_list.hpp"
 #include "scene.hpp"
 #include "screen.hpp"
 #include "ui.hpp"
@@ -76,7 +78,7 @@ int HirelingPanel::input(const Scene& scene, const Mouse& mouse, bool holding) {
 
 // FUN_00493020 / FUN_004930a0 / FUN_00493100 draw the stock name and level;
 // FUN_004934d0 supplies the stock held-item eligibility used by merc_slot.
-void HirelingPanel::draw(std::vector<std::uint8_t>& framebuffer, const Scene& scene, const View::MercSheet& sheet, const std::string& name,
+void HirelingPanel::draw(const Canvas& framebuffer, const Scene& scene, const View::MercSheet& sheet, const std::string& name,
                          const std::vector<d2d::d2s::Item>& worn, const std::optional<d2d::d2s::Item>& held, int mouse_x, int mouse_y, KeptHover* kept) const {
     const auto& pal = scene.act_pal.entries().empty() ? scene.pal : scene.act_pal;
     const auto cel = [&](const d2d::dc6::Sprite& sprite, int frame, int left, int bottom) {   // FUN_004f6480, draw mode 5
@@ -112,11 +114,7 @@ void HirelingPanel::draw(std::vector<std::uint8_t>& framebuffer, const Scene& sc
         if (box[2] <= 0 || mouse_x < box[0] || mouse_x >= box[0] + box[2] || mouse_y < box[1] || mouse_y >= box[1] + box[3]) continue;
         if (held) {
             const bool fits = d2d::rules::merc_slot(scene.rules, *held, sheet.cls, sheet.str, sheet.dex, sheet.level) == slot;
-            for (int y = std::max(box[1], 0); y < std::min(box[1] + box[3], height); ++y)
-                for (int x = std::max(box[0], 0); x < std::min(box[0] + box[2], ui_width()); ++x) {
-                    auto* pixel = &framebuffer[(std::size_t(y) * std::size_t(ui_width()) + std::size_t(x)) * 4];
-                    pixel[fits ? 1 : 0] = std::uint8_t(std::min(255, pixel[fits ? 1 : 0] + 64));
-                }
+            framebuffer.box(box[0], box[1], box[0] + box[2], box[1] + box[3], fits ? d2d::palette::Rgba{ 0, 64, 0, 0xFF } : d2d::palette::Rgba{ 64, 0, 0, 0xFF }, Share{});
         }
     }
     for (const auto& item : worn) {                                   // FUN_0048b540: each in its box, centred

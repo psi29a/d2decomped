@@ -5,6 +5,8 @@
 #include "input/pad_glyph.hpp"
 #include "input/pad_text.hpp"
 #include "panels/gamemenu.hpp"
+#include "render/canvas.hpp"
+#include "render/draw_list.hpp"
 #include "scene.hpp"
 #include "screen.hpp"
 #include "skills/pad.hpp"
@@ -15,6 +17,7 @@
 
 #include <algorithm>
 #include <array>
+#include <bit>
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
@@ -47,48 +50,56 @@ int fitting_size(const Scene& scene, std::string_view prompt, int width, int hei
     return pad::size_that_fits(g_pad_prompts.size, width, height, [&](int size) { return std::pair{ prompt_width(scene, prompt, size), prompt_height(size) }; });
 }
 
-int draw_prompt(std::vector<std::uint8_t>& framebuffer, const Scene& scene, int left, int top, std::string_view prompt,
+int draw_prompt(const Canvas& framebuffer, const Scene& scene, int left, int top, std::string_view prompt,
                 const std::array<std::uint8_t, 3>& tint, const pad::HoldRing& ring, int size) {
-    return pad::draw_prompt({ framebuffer, fb_width(framebuffer), fb_height() }, prompt_look(scene, tint, size), left, top, prompt, ring);
+    return pad::draw_prompt(framebuffer, prompt_look(scene, tint, size), left, top, prompt, ring);
 }
 
-void draw_prompt_within(std::vector<std::uint8_t>& framebuffer, const Scene& scene, const std::array<int, 4>& box, std::string_view prompt,
+void draw_prompt_within(const Canvas& framebuffer, const Scene& scene, const std::array<int, 4>& box, std::string_view prompt,
                         const std::array<std::uint8_t, 3>& tint) {
     const int size = fitting_size(scene, prompt, box[2], box[3]);
     draw_prompt(framebuffer, scene, box[0] + (box[2] - prompt_width(scene, prompt, size)) / 2, box[1] + (box[3] - prompt_height(size)) / 2, prompt, tint, {}, size);
 }
 
-void draw_enlarged(std::vector<std::uint8_t>& framebuffer, const std::array<int, 4>& from, int left, int top, float scale,
-                   const std::function<void(std::vector<std::uint8_t>&)>& paint) {
+void draw_enlarged(const Canvas& framebuffer, const std::array<int, 4>& from, int left, int top, float scale,
+                   const std::function<void(const Canvas&)>& paint) {
     static std::vector<std::uint8_t> buffer;                  // kept from draw to draw; only the box is cleared
-    buffer.resize(framebuffer.size());
     const int row_width = fb_width(framebuffer);
+    buffer.resize(std::size_t(row_width) * std::size_t(fb_height()) * 4);
     const auto offset = [&](int x, int y) { return (std::size_t(y) * std::size_t(row_width) + std::size_t(x)) * 4; };
     const int from_left = std::clamp(from[0], 0, row_width), from_top = std::clamp(from[1], 0, fb_height());
     const int width = std::min(from[2], row_width - from_left), height = std::min(from[3], fb_height() - from_top);
     if (width <= 0 || height <= 0) return;
     for (int y = from_top; y < from_top + height; ++y) std::fill_n(buffer.begin() + std::ptrdiff_t(offset(from_left, y)), std::size_t(width) * 4, std::uint8_t(0));
     paint(buffer);
-    // Each pixel between the four it falls among.
-    for (int y = std::max(top, 0); y < std::min(top + int(float(height) * scale), fb_height()); ++y) {
-        const float down = std::clamp((float(y - top) + .5f) / scale - .5f, 0.f, float(height - 1));
-        const int upper = int(down), lower = std::min(upper + 1, height - 1);
-        for (int x = std::max(left, 0); x < std::min(left + int(float(width) * scale), row_width); ++x) {
-            const float across = std::clamp((float(x - left) + .5f) / scale - .5f, 0.f, float(width - 1));
-            const int nearer = int(across), further = std::min(nearer + 1, width - 1);
-            const float part_x = across - float(nearer), part_y = down - float(upper);
-            auto* pixel = &framebuffer[offset(x, y)];
-            for (std::size_t channel = 0; channel < 3; ++channel) {
-                const auto texel = [&](int column, int row) { return float(buffer[offset(from_left + column, from_top + row) + channel]); };
-                const float light = (texel(nearer, upper) * (1 - part_x) + texel(further, upper) * part_x) * (1 - part_y)
-                                  + (texel(nearer, lower) * (1 - part_x) + texel(further, lower) * part_x) * part_y;
-                pixel[channel] = std::max(pixel[channel], std::uint8_t(light));
+    std::uint64_t mark = std::bit_cast<std::uint32_t>(scale);
+    for (int y = from_top; y < from_top + height; ++y) mark = fingerprint(std::span(buffer).subspan(offset(from_left, y), std::size_t(width) * 4), mark);
+    static StampBook texts(64);
+    framebuffer.stamp(texts.of({ mark, std::uint64_t(width), std::uint64_t(height) }, [&] {
+        const int across = int(float(width) * scale), down = int(float(height) * scale);
+        Sketch sketch(0, 0, across, down);
+        // Each pixel between the four it falls among.
+        for (int y = 0; y < down; ++y) {
+            const float place_y = std::clamp((float(y) + .5f) / scale - .5f, 0.f, float(height - 1));
+            const int upper = int(place_y), lower = std::min(upper + 1, height - 1);
+            for (int x = 0; x < across; ++x) {
+                const float place_x = std::clamp((float(x) + .5f) / scale - .5f, 0.f, float(width - 1));
+                const int nearer = int(place_x), further = std::min(nearer + 1, width - 1);
+                const float part_x = place_x - float(nearer), part_y = place_y - float(upper);
+                const auto light = [&](std::size_t channel) {
+                    const auto texel = [&](int column, int row) { return float(buffer[offset(from_left + column, from_top + row) + channel]); };
+                    return std::uint8_t((texel(nearer, upper) * (1 - part_x) + texel(further, upper) * part_x) * (1 - part_y)
+                                      + (texel(nearer, lower) * (1 - part_x) + texel(further, lower) * part_x) * part_y);
+                };
+                const d2d::palette::Rgba colour{ light(0), light(1), light(2), 0xFF };
+                if (colour.r != 0 || colour.g != 0 || colour.b != 0) sketch.dot(x, y, colour);
             }
         }
-    }
+        return sketch.stamp();
+    }), left, top, kLighter);
 }
 
-void draw_prompt_plate(std::vector<std::uint8_t>& framebuffer, const Scene& scene, int centre, int top, std::string_view prompt,
+void draw_prompt_plate(const Canvas& framebuffer, const Scene& scene, int centre, int top, std::string_view prompt,
                        const std::array<std::uint8_t, 3>& tint, const pad::HoldRing& ring) {
     if (prompt.empty()) return;
     const int size = fitting_size(scene, prompt, fb_width(framebuffer) - 16, fb_height());
@@ -98,7 +109,7 @@ void draw_prompt_plate(std::vector<std::uint8_t>& framebuffer, const Scene& scen
     draw_prompt(framebuffer, scene, left, top, prompt, tint, ring, size);
 }
 
-void draw_prompt_bar(std::vector<std::uint8_t>& framebuffer, const Scene& scene, int bottom, std::span<const std::string> prompts, const pad::HoldRing& ring) {
+void draw_prompt_bar(const Canvas& framebuffer, const Scene& scene, int bottom, std::span<const std::string> prompts, const pad::HoldRing& ring) {
     static constexpr int kGap = 16;
     const int most = fb_width(framebuffer) - 32;
     std::vector<std::vector<const std::string*>> rows(1);
@@ -148,7 +159,7 @@ struct Shape { float cover = 0, light = 1; };
 
 }  // namespace
 
-bool draw_action_icon(std::vector<std::uint8_t>& framebuffer, const Scene& scene, int action, int left, int top, int side, int light, bool named) {
+bool draw_action_icon(const Canvas& framebuffer, const Scene& scene, int action, int left, int top, int side, int light, bool named) {
     if (scene.generic_skill_icons.frames_per_direction() == 0) return false;
     const auto& pal = scene.act_pal.entries().empty() ? scene.pal : scene.act_pal;
     const auto& stone = scene.generic_skill_icons.frame(0, 0);
@@ -203,10 +214,9 @@ bool draw_action_icon(std::vector<std::uint8_t>& framebuffer, const Scene& scene
     };
     constexpr Light kInk{ 236.f, 230.f, 214.f };        // the skill icons' figures
     const int fine = std::max(1, width / std::max(side, 1));
-    for (int row = 0; row < side; ++row)
-        for (int col = 0; col < side; ++col) {
-            const int pixel_x = left + col, pixel_y = top + row;
-            if (pixel_x < 0 || pixel_y < 0 || pixel_x >= ui_width() || pixel_y >= ui_height()) continue;
+    const auto icon = [&] {
+        Sketch sketch(0, 0, side, side);
+        for (int row = 0; row < side; ++row) for (int col = 0; col < side; ++col) {
             Light sum{};
             for (int part_y = 0; part_y < fine; ++part_y)
                 for (int part_x = 0; part_x < fine; ++part_x) {
@@ -216,9 +226,13 @@ bool draw_action_icon(std::vector<std::uint8_t>& framebuffer, const Scene& scene
                     for (std::size_t channel = 0; channel < 3; ++channel)
                         sum[channel] += std::lerp(ground[channel] * (1.f - 0.65f * shadow.cover), kInk[channel] * figure.light, figure.cover);
                 }
-            auto* pixel = &framebuffer[(std::size_t(pixel_y) * std::size_t(ui_width()) + std::size_t(pixel_x)) * 4];
-            for (std::size_t channel = 0; channel < 3; ++channel) pixel[channel] = std::uint8_t(sum[channel] / float(fine * fine) * float(light) / 4.f);
+            const auto shade = [&](std::size_t channel) { return std::uint8_t(sum[channel] / float(fine * fine) * float(light) / 4.f); };
+            sketch.dot(col, row, { shade(0), shade(1), shade(2), 0xFF });
         }
+        return sketch.stamp();
+    };
+    static StampBook icons(256);
+    framebuffer.stamp(icons.of({ std::uint64_t(action), std::uint64_t(side), std::uint64_t(light) << 1 | std::uint64_t(named), stone.picture.number, picture ? picture->picture.number : 0, fingerprint(pal) }, icon), left, top);
     return true;
 }
 
@@ -229,7 +243,7 @@ WheelPlace wheel_place(int screen_width) {
     return { screen_width / 2, ui_height() / 2 - 43, ring, ring - kBand, ring + kBand };
 }
 
-bool draw_wheel_prompts(std::vector<std::uint8_t>& framebuffer, const Scene& scene, const WheelPlace& place, int foot, const std::array<std::string, 2>& rows) {
+bool draw_wheel_prompts(const Canvas& framebuffer, const Scene& scene, const WheelPlace& place, int foot, const std::array<std::string, 2>& rows) {
     const int size = std::min(g_pad_prompts.size, 1);   // the rows are no further apart
     const auto measure = [&](const std::string& words) { return prompt_width(scene, words, size); };
     const int pitch = prompt_height(size) + 4;
@@ -242,14 +256,16 @@ bool draw_wheel_prompts(std::vector<std::uint8_t>& framebuffer, const Scene& sce
     return under;
 }
 
-void draw_fitted(std::vector<std::uint8_t>& framebuffer, const d2d::dc6::Frame& frame, const d2d::palette::Palette& pal, const std::array<int, 4>& box, int light) {
-    const int wide = int(frame.width), high = int(frame.height), row_width = fb_width(framebuffer);
+void draw_fitted(const Canvas& framebuffer, const d2d::dc6::Frame& frame, const d2d::palette::Palette& pal, const std::array<int, 4>& box, int light) {
+    const int wide = int(frame.width), high = int(frame.height);
     if (wide <= 0 || high <= 0) return;
     const float scale = std::max({ 1.f, float(wide) / float(box[2]), float(high) / float(box[3]) });
     const int width = std::max(1, int(float(wide) / scale)), height = std::max(1, int(float(high) / scale));
     const int left = box[0] + (box[2] - width) / 2, top = box[1] + (box[3] - height) / 2;
-    for (int y = std::max(0, -top); y < std::min(height, fb_height() - top); ++y)
-        for (int x = std::max(0, -left); x < std::min(width, row_width - left); ++x) {
+    static StampBook pictures(256);
+    framebuffer.stamp(pictures.of({ frame.picture.number, std::uint64_t(width), std::uint64_t(height), std::uint64_t(light), fingerprint(pal) }, [&] {
+        Sketch sketch(0, 0, width, height);
+        for (int y = 0; y < height; ++y) for (int x = 0; x < width; ++x) {
             // Every pixel that falls in this one, the clear ones letting the ground through.
             const int from_x = x * wide / width, to_x = std::max(from_x + 1, (x + 1) * wide / width);
             const int from_y = y * high / height, to_y = std::max(from_y + 1, (y + 1) * high / height);
@@ -263,26 +279,28 @@ void draw_fitted(std::vector<std::uint8_t>& framebuffer, const d2d::dc6::Frame& 
                     sum[0] += colour.r; sum[1] += colour.g; sum[2] += colour.b;
                     ++solid;
                 }
-            const int all = (to_x - from_x) * (to_y - from_y);
-            auto* pixel = &framebuffer[(std::size_t(top + y) * std::size_t(row_width) + std::size_t(left + x)) * 4];
-            for (std::size_t channel = 0; channel < 3; ++channel)
-                pixel[channel] = std::uint8_t((sum[channel] * light / 4 + int(pixel[channel]) * (all - solid)) / all);
+            if (solid == 0) continue;
+            const auto shade = [&](std::size_t channel) { return std::uint8_t(sum[channel] * light / (4 * solid)); };
+            sketch.cover(x, y, { shade(0), shade(1), shade(2), 0xFF }, float(solid) / float((to_x - from_x) * (to_y - from_y)));
         }
+        return sketch.stamp();
+    }), left, top, kCover);
 }
 
-void draw_wheel_ring(std::vector<std::uint8_t>& framebuffer, const Scene& scene, int centre_x, int centre_y, int inner, int outer, int wedges, int lit) {
+void draw_wheel_ring(const Canvas& framebuffer, const Scene& scene, int centre_x, int centre_y, int inner, int outer, int wedges, int lit) {
     const auto& pal = scene.act_pal.entries().empty() ? scene.pal : scene.act_pal;
     const auto* stone = scene.store_tabs.frames_per_direction() > 0 ? &scene.store_tabs.frame(0, 0) : nullptr;
-    const int row_width = fb_width(framebuffer);
     constexpr int kEdge = 8;                            // the tab's own border
     const int wide = stone ? int(stone->width) - 2 * kEdge : 0, high = stone ? int(stone->height) - 2 * kEdge : 0;
     const auto fold = [](int value, int size) { const int step = ((value % (2 * size)) + 2 * size) % (2 * size); return step < size ? step : 2 * size - 1 - step; };
-    for (int y = std::max(centre_y - outer - 4, 0); y < std::min(centre_y + outer + 5, fb_height()); ++y)
-        for (int x = std::max(centre_x - outer - 4, 0); x < std::min(centre_x + outer + 5, row_width); ++x) {
-            const float from_x = float(x - centre_x), from_y = float(y - centre_y), away = std::hypot(from_x, from_y);
+    static StampBook rings(64);
+    framebuffer.stamp(rings.of({ std::uint64_t(inner), std::uint64_t(outer), std::uint64_t(wedges), std::uint64_t(lit + 1), stone ? stone->picture.number : 0, fingerprint(pal) }, [&] {
+        const int reach = outer + 4;
+        Sketch sketch(-reach, -reach, 2 * reach + 1, 2 * reach + 1);
+        for (int y = -reach; y <= reach; ++y) for (int x = -reach; x <= reach; ++x) {
+            const float from_x = float(x), from_y = float(y), away = std::hypot(from_x, from_y);
             const float rim = std::min(std::abs(away - float(inner)), std::abs(away - float(outer)));
             if ((away < float(inner) || away > float(outer)) && rim > 3.f) continue;
-            auto* pixel = &framebuffer[(std::size_t(y) * std::size_t(row_width) + std::size_t(x)) * 4];
             std::array<int, 3> colour{ 0, 0, 0 };       // the dark line on both sides of the gold
             if (rim <= 1.2f) colour = { kPromptGold[0], kPromptGold[1], kPromptGold[2] };
             else if (rim > 3.f) {
@@ -290,44 +308,31 @@ void draw_wheel_ring(std::vector<std::uint8_t>& framebuffer, const Scene& scene,
                 const float place = turn < 0 ? turn + float(std::max(wedges, 1)) : turn;
                 const float line = std::abs(place - std::round(place)) / float(std::max(wedges, 1)) * skillpad::kTau * away;
                 d2d::palette::Rgba ground{ 90, 86, 80, 255 };
-                if (wide > 0 && high > 0) ground = pal[stone->pixels[std::size_t(kEdge + fold(y - centre_y, high)) * stone->width + std::size_t(kEdge + fold(x - centre_x, wide))]];
+                if (wide > 0 && high > 0) ground = pal[stone->pixels[std::size_t(kEdge + fold(y, high)) * stone->width + std::size_t(kEdge + fold(x, wide))]];
                 const int light = wedges > 1 && line < 1.f ? 0 : int(place) == lit ? 5 : 2;
                 colour = { std::min(255, int(ground.r) * light / 4), std::min(255, int(ground.g) * light / 4), std::min(255, int(ground.b) * light / 4) };
             }
-            for (std::size_t channel = 0; channel < 3; ++channel) pixel[channel] = std::uint8_t(colour[channel]);
+            sketch.dot(x, y, { std::uint8_t(colour[0]), std::uint8_t(colour[1]), std::uint8_t(colour[2]), 0xFF });
         }
+        return sketch.stamp();
+    }), centre_x, centre_y);
 }
 
-void draw_frame(std::vector<std::uint8_t>& framebuffer, int left, int top, int width, int height, const std::array<std::uint8_t, 3>& tint) {
-    const int row_width = fb_width(framebuffer);
-    for (int y = std::max(top - 1, 0); y < std::min(top + height + 1, fb_height()); ++y)
-        for (int x = std::max(left - 1, 0); x < std::min(left + width + 1, row_width); ++x) {
-            const int depth = std::min({ x - left, left + width - 1 - x, y - top, top + height - 1 - y });
-            if (depth > 2) continue;
-            auto* pixel = &framebuffer[(std::size_t(y) * std::size_t(row_width) + std::size_t(x)) * 4];
-            const bool bright = depth == 0 || depth == 1;
-            for (std::size_t channel = 0; channel < 3; ++channel) pixel[channel] = bright ? tint[channel] : std::uint8_t(0);
-        }
+void draw_frame(const Canvas& framebuffer, int left, int top, int width, int height, const std::array<std::uint8_t, 3>& tint) {
+    const int right = left + width, bottom = top + height;
+    framebuffer.outline(left - 1, top - 1, right + 1, bottom + 1, {});
+    framebuffer.outline(left, top, right, bottom, { tint[0], tint[1], tint[2], 0xFF }, 2);
+    framebuffer.outline(left + 2, top + 2, right - 2, bottom - 2, {});
 }
 
-void draw_menu_light(std::vector<std::uint8_t>& framebuffer, const std::array<int, 4>& box) {
+void draw_menu_light(const Canvas& framebuffer, const std::array<int, 4>& box) {
     const auto [left, top, width, height] = box;
-    const int row_width = fb_width(framebuffer);
-    for (int y = std::max(top, 0); y < std::min(top + height, fb_height()); ++y)
-        for (int x = std::max(left, 0); x < std::min(left + width, row_width); ++x) {
-            auto* pixel = &framebuffer[(std::size_t(y) * std::size_t(row_width) + std::size_t(x)) * 4];
-            for (std::size_t channel = 0; channel < 3; ++channel) pixel[channel] = std::uint8_t(std::min(255, int(pixel[channel]) * (channel == 2 ? 5 : 6) / 4));
-        }
+    framebuffer.box(left, top, left + width, top + height, { 6, 6, 5, 0xFF }, Share{ .parts = 4, .how = Share::How::times });
     draw_frame(framebuffer, left - 2, top - 2, width + 4, height + 4, kPromptFrame);
 }
 
-void darken_box(std::vector<std::uint8_t>& framebuffer, int left, int top, int width, int height, int kept) {
-    const int row_width = fb_width(framebuffer);
-    for (int y = std::max(top, 0); y < std::min(top + height, fb_height()); ++y)
-        for (int x = std::max(left, 0); x < std::min(left + width, row_width); ++x) {
-            auto* pixel = &framebuffer[(std::size_t(y) * std::size_t(row_width) + std::size_t(x)) * 4];
-            for (std::size_t channel = 0; channel < 3; ++channel) pixel[channel] = std::uint8_t(int(pixel[channel]) * kept / 4);
-        }
+void darken_box(const Canvas& framebuffer, int left, int top, int width, int height, int kept) {
+    framebuffer.darken(left, top, left + width, top + height, kept, 4);
 }
 
 }  // namespace d2d::client

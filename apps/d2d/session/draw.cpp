@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // ClientSession (session.hpp): drawing: menus, the view, chat, hints and portraits. The rest is in this
 // directory.
+#include "render/draw_list.hpp"
 #include "session.hpp"
 
 #include "common.hpp"
@@ -22,6 +23,7 @@
 #include "panels/storage_close.hpp"
 #include "panels/store.hpp"
 #include "platform.hpp"
+#include "render/canvas.hpp"
 #include "render/ingame.hpp"
 #include "render/object_frames.hpp"
 #include "render/overhead.hpp"
@@ -151,13 +153,13 @@ auto ClientSession::trade_result(const ev::TradeResult& result, int mouse_x, int
 /**
  * Draw the current ClientSession view and enabled UI overlays, including the optional touch controls.
  */
-auto ClientSession::draw(std::vector<std::uint8_t>& framebuffer, const Mouse& mouse, std::uint32_t frame_ms) -> void {
+auto ClientSession::draw(const Canvas& framebuffer, const Mouse& mouse, std::uint32_t frame_ms) -> void {
     present_skill_pad();
     const int screen_w = fb_width(framebuffer);
     if (act_load.take_draw()) {
         // FUN_004565e0: the screen cleared, the loading DC6's frame (0x7a2a6c, 0 at the start: FUN_00456550)
         // in the loading palette (FUN_00454740).
-        std::ranges::fill(framebuffer, std::uint8_t(0));
+        framebuffer.clear();
         if (scene && scene->loading_screen.frames_per_direction() > 0) {
             const auto& frame = scene->loading_screen.frame(0, 0);
             const auto [left, bottom] = d2d::rules::loading_screen_spot(screen_w, ui_height());
@@ -175,11 +177,7 @@ auto ClientSession::draw(std::vector<std::uint8_t>& framebuffer, const Mouse& mo
         return;
     }
     const int off = (screen_w - ui_width()) / 2;
-    ui_buffer.resize(std::size_t(ui_width()) * std::size_t(ui_height()) * 4);
-    draw_view(ui_buffer, &framebuffer, mouse, frame_ms);
-    for (std::size_t y = 0; y < std::size_t(ui_height()); ++y)
-        std::copy_n(ui_buffer.begin() + std::ptrdiff_t(y * std::size_t(ui_width()) * 4), std::size_t(ui_width()) * 4,
-                    framebuffer.begin() + std::ptrdiff_t((y * std::size_t(screen_w) + std::size_t(off)) * 4));
+    draw_view(framebuffer.part(off, ui_width()), &framebuffer, mouse, frame_ms);
     draw_touch(framebuffer);
     draw_touch_effects(framebuffer);
     draw_combat_previews(framebuffer);
@@ -202,7 +200,7 @@ auto ClientSession::sync_panel_cam() -> void {
  * Render the interpolated world view and gameplay panels from the published snapshot. Keep
  * controller panel/run hints and skill-tree close feedback aligned with their input targets.
  */
-auto ClientSession::draw_view(std::vector<std::uint8_t>& framebuffer, std::vector<std::uint8_t>* wide, const Mouse& mouse, std::uint32_t frame_ms) -> void {
+auto ClientSession::draw_view(const Canvas& framebuffer, const Canvas* wide, const Mouse& mouse, std::uint32_t frame_ms) -> void {
         auto& unit = view.player;                           // the client's copy: its animation clock is the client's
         const int pmode = view.pmode;
         const bool run_on = view.running && character.stats.values[d2d::d2s::kStamina] > 0;   // no run at stamina 0 (FUN_0057f090)
@@ -759,7 +757,7 @@ auto ClientSession::add_chat(const std::string& text, int colour, std::size_t go
 // x 0x83 on baselines H - 0x58 + 15 a line, the first 3 lines only; the
 // caret, string 0xd4c "_", after the last line drawn, on 500 ms and off
 // 100 (FUN_0047b450). Colours 6 / 7 (black, tan) are drawn white.
-auto ClientSession::draw_chat(std::vector<std::uint8_t>& framebuffer, bool left_open, bool right_open) const -> void {
+auto ClientSession::draw_chat(const Canvas& framebuffer, bool left_open, bool right_open) const -> void {
     if (chat_lines.empty() && !chat_typing) return;
     const auto& font = scene->font_chat.line_height() > 0 ? scene->font_chat : scene->font;
     const auto& pal = scene->act_pal.entries().empty() ? scene->pal : scene->act_pal;
@@ -768,12 +766,7 @@ auto ClientSession::draw_chat(std::vector<std::uint8_t>& framebuffer, bool left_
     static constexpr std::array<std::array<std::uint8_t, 3>, 10> kRgb{ { { 255, 255, 255 }, { 255, 77, 77 }, { 0, 255, 0 }, { 105, 105, 255 }, { 199, 179, 119 },
                                                                           { 105, 105, 105 }, { 255, 255, 255 }, { 255, 255, 255 }, { 255, 168, 0 }, { 255, 255, 100 } } };
     auto darken = [&](int left, int top, int width, int height) {   // FUN_0046efd0 colour 0, mode 1
-        for (int y = std::max(top, 0); y < std::min(top + height, ui_height()); ++y)
-            for (int column = std::max(left, 0); column < std::min(left + width, ui_width()); ++column)
-                for (int channel = 0; channel < 3; ++channel) {
-                    auto& value = framebuffer[(std::size_t(y) * std::size_t(ui_width()) + std::size_t(column)) * 4 + std::size_t(channel)];
-                    value = std::uint8_t(value / 2);
-                }
+        framebuffer.darken(left, top, left + width, top + height, 1, 2);
     };
     auto line = [&](const std::string& text, int colour, std::size_t gold) {
         darken(x - 5, baseline - 14, font.measure(text) + 10, 16);
@@ -944,13 +937,10 @@ auto ClientSession::event_text(const NetGame::Event& event) const -> std::string
 namespace {
 
 // A portrait's bar: `percent` of `width` filled `rgb`, the rest black.
-void fill_bar(std::vector<std::uint8_t>& framebuffer, int x, int top, int width, int height, int percent, const std::array<std::uint8_t, 3>& rgb) {
-    const int frame_w = fb_width(framebuffer), filled = x + std::clamp(percent, 0, 100) * width / 100;
-    for (int y = std::max(top, 0); y < std::min(top + height, ui_height()); ++y)
-        for (int column = std::max(x, 0); column < std::min(x + width, frame_w); ++column) {
-            auto* pixel = &framebuffer[(std::size_t(y) * std::size_t(frame_w) + std::size_t(column)) * 4];
-            for (std::size_t channel = 0; channel < 3; ++channel) pixel[channel] = column < filled ? rgb[channel] : 0;
-        }
+void fill_bar(const Canvas& framebuffer, int x, int top, int width, int height, int percent, const std::array<std::uint8_t, 3>& rgb) {
+    const int filled = x + std::clamp(percent, 0, 100) * width / 100;
+    framebuffer.box(x, top, filled, top + height, { rgb[0], rgb[1], rgb[2], 0xFF });
+    framebuffer.box(filled, top, x + width, top + height, {});
 }
 
 // FUN_00493a00's: green, from under 50 % yellow, under 25 % red.
@@ -983,7 +973,7 @@ std::array<std::uint8_t, 3> life_colour(int life) {
 // its flag, nonzero: FUN_00479080, +0x1c), 100 from 0x7a and then 0x7f's
 // with +1 0 (FUN_00479010, NetGame::Pet::life); 0 draws no bar, over 99 a
 // full one.
-auto ClientSession::draw_portraits(std::vector<std::uint8_t>& framebuffer, bool left_open) -> void {
+auto ClientSession::draw_portraits(const Canvas& framebuffer, bool left_open) -> void {
     portraits_shown = false;
     merc_portrait_x = -1;                                             // none to hover or drop on until drawn
     if (portraits_hidden || coop_hud_hidden()) { merc_hovered = false; merc_hover_at = 0; return; }   // local co-op's: draw_coop_portraits
@@ -1003,18 +993,7 @@ auto ClientSession::draw_portraits(std::vector<std::uint8_t>& framebuffer, bool 
         if (left_open) return;
         if (icon && icon->total_frames() > 0) {
             const auto& frame = icon->frame(0, 0);
-            const int top = 0x3c - int(frame.height) + 1, frame_w = fb_width(framebuffer);
-            for (std::uint32_t row = 0; row < frame.height; ++row)
-                for (std::uint32_t column = 0; column < frame.width; ++column) {
-                    const int pixel_x = x + int(column), pixel_y = top + int(row);
-                    const auto index = frame.pixels[row * frame.width + column];
-                    if (index == 0 || pixel_x < 0 || pixel_x >= frame_w || pixel_y < 0 || pixel_y >= ui_height()) continue;
-                    const auto colour = pal[index];
-                    auto* pixel = &framebuffer[(std::size_t(pixel_y) * std::size_t(frame_w) + std::size_t(pixel_x)) * 4];
-                    pixel[0] = lit ? colour.r : std::uint8_t((pixel[0] + colour.r) / 2);
-                    pixel[1] = lit ? colour.g : std::uint8_t((pixel[1] + colour.g) / 2);
-                    pixel[2] = lit ? colour.b : std::uint8_t((pixel[2] + colour.b) / 2);
-                }
+            framebuffer.picture(frame, pal, x, 0x3c - int(frame.height) + 1, lit ? kOver : kHalf);
         }
         if (life >= 0) fill_bar(framebuffer, x, 0xe, 0x2e, 5, std::clamp(life, 0, 100), life_colour(std::clamp(life, 0, 100)));
         if (count > 0) {
@@ -1095,7 +1074,7 @@ auto ClientSession::draw_portraits(std::vector<std::uint8_t>& framebuffer, bool 
 // there is some, clear of the 800x600 UI), each a life and a mana bar, the
 // class icon and the name in the seat's colour. Room to their right for
 // more. Under a left panel (no spare width) they don't show.
-auto ClientSession::draw_coop_portraits(std::vector<std::uint8_t>& framebuffer, bool left_open) -> void {
+auto ClientSession::draw_coop_portraits(const Canvas& framebuffer, bool left_open) -> void {
     if (!coop_hud_hidden() || portraits_hidden) return;
     const int frame_w = fb_width(framebuffer), spare = (frame_w - ui_width()) / 2;
     if (left_open && spare < kCoopPortraitX + kCoopPortraitWidth) return;
