@@ -298,7 +298,7 @@ monster token EG's COFs and object token PY's). d2d's `draw_mode`
 (world_view.hpp) matches all seven. Effect 6's table is `FUN_00605b70`'s:
 the sprite weighted by its own greatest channel,
 `(screen * (255 - w) + sprite * w) / 255` with `w = max(r, g, b)` of the
-sprite (../formats/pl2.md). `blit_dcc_frame` draws it with
+sprite (../formats/pl2.md). `list_frame` draws it with
 `palette::max_component_blend` in RGB, as it does the other tables
 (deviations.md approximation 1).
 
