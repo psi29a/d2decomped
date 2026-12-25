@@ -68,10 +68,11 @@ Cinematics menu (`CinematicsSelection[EXP]` panels).
 - In game: S->C 0x61 {n} (`FUN_0053d940`) plays the client's cinematic n
   (table 0x721d9c) and goes back into the game, marking it seen. The
   server sends it the first time each act opens, while the client isn't
-  busy (pcdata +0x4c, set to 1 with it): Warriv's caravan {2} and Meshif's
+  busy (pcdata +0x4c, set to 1 with it, off on C->S 0x48): Warriv's caravan {2} and Meshif's
   boat {3} (`FUN_005467e0`), the hellgate from the Durance {4}
-  (`FUN_00546ac0`), Tyrael's portal {5} (`FUN_005b5880`, LoD: ACT04END,
-  then D2X_INTRO), the last portal {7} (`FUN_0058e740`). `FUN_005467e0`
+  (`FUN_00546ac0`), Tyrael's portal {5} (d2d's reading of `FUN_005b5880`, LoD: ACT04END,
+  then D2X_INTRO; that function sets no +0x4c and sends no 0x61, town-npcs.md
+  "A busy player"), the last portal {7} (`FUN_0058e740`). `FUN_005467e0`
   also has a {5} for Tyrael (0x16f) as a caravan, but the client's menu
   table (0x7253e0) gives him no travel entry. d2d's own quests and a host's
   0x61 both go through `World::movie`.
