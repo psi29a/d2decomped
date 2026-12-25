@@ -104,6 +104,24 @@ int main() try {
     world.apply(cmd::CloseStorage{ false }, now);
     assert(talk(d2d::rules::monster_ids::kCharsi));
 
+    // A partner whose stash the screen couldn't show is sent a close (the session's order_as): their
+    // interaction ends, so their next talk starts. Without it the stash stays theirs and refuses every talk.
+    auto& partner = world.add_player();
+    auto* const first = world.actor;
+    {
+        partner.player.x = world.npc_states[std::size_t(stash_npc)].x + 0.4f;
+        partner.player.y = world.npc_states[std::size_t(stash_npc)].y;
+        partner.player.walking = false;
+        world.actor = &partner;
+        world.apply(cmd::Interact{ stash_npc }, now);
+        for (int tick = 0; tick < 200 && partner.interact_npc >= 0; ++tick) { world.tick({}, now + kTickMs, now); now += kTickMs; }
+        assert(partner.storage_open);
+        world.actor = &partner;   // the ticks hand it back to the lead
+        world.apply(cmd::CloseStorage{ false }, now);
+        assert(!partner.storage_open);
+        world.actor = first;
+    }
+
     // Talking is an interaction itself: the same NPC clicked again opens nothing, and nor does another.
     assert(!talk(d2d::rules::monster_ids::kCharsi));
     assert(!talk(d2d::rules::monster_ids::kAkara));
@@ -122,8 +140,6 @@ int main() try {
     assert(!talk(d2d::rules::monster_ids::kJerhyn));
     assert(world.movie == 2);   // the refused talk's ticks left it as it was: the flag stays while it's pending
     // A partner's movie started while this one is pending doesn't overwrite it, nor make them busy.
-    auto& partner = world.add_player();
-    auto* const first = world.actor;
     world.actor = &partner;
     world.start_movie(3);
     world.actor = first;
