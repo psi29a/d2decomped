@@ -34,7 +34,8 @@ STOPS = ["info", "key i", "key c", "move 300 220", "key i", "key c", "key t", "k
          "pad 0 back down; wait; wait; wait; wait; wait", "pad 0 back up; pad 0 axis rightx 1", "pad 0 axis rightx 0; pad 0 b down; pad 0 b up", "pad 0 start down; pad 0 start up",
          "debug give r01; debug give r02; debug give cap; debug alt on; wait", "debug alt off; pad 0 rightstick down; pad 0 rightstick up", "pad 0 b down; pad 0 b up",
          "pad 0 start down; pad 0 start up", "pad 0 dpup down; pad 0 dpup up; pad 0 dpup down; pad 0 dpup up", "pad 0 dpup down; pad 0 dpup up; pad 0 dpup down; pad 0 dpup up", "pad 0 dpup down; pad 0 dpup up", "pad 0 dpleft down; pad 0 dpleft up",
-         "pad 0 leftshoulder down; pad 0 leftshoulder up", "pad 0 leftshoulder down; pad 0 leftshoulder up", "pad 0 b down; pad 0 b up", "debug die"]
+         "pad 0 leftshoulder down; pad 0 leftshoulder up", "pad 0 leftshoulder down; pad 0 leftshoulder up", "pad 0 b down; pad 0 b up",
+         "debug typing hello; pad 0 dpright down; pad 0 dpright up", "pad 0 leftstick down; pad 0 leftstick up", "pad 0 b down; pad 0 b up", "debug die"]
 
 
 def play(renderer, width):

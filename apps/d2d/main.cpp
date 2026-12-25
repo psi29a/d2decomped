@@ -2353,9 +2353,9 @@ int run_windowed(std::vector<std::uint8_t>& framebuffer,
             if (keyboard_field != 0) {
                 const auto& pal = screen == Screen::InGame ? (scene->act_pal.entries().empty() ? scene->pal : scene->act_pal)
                                 : screen == Screen::CharCreate ? scene->charselect_pal : scene->pal;
-                if (keyboard.is_open()) draw_keyboard(framebuffer, *scene, pal, keyboard, keyboard_text);
-                else if (screen == Screen::CharCreate) draw_keyboard_hint(framebuffer, *scene, pal, 498, 494);
-                else if (screen == Screen::TcpIp) draw_keyboard_hint(framebuffer, *scene, pal, 526, 250);
+                if (keyboard.is_open()) draw_keyboard(canvas, *scene, pal, keyboard, keyboard_text);
+                else if (screen == Screen::CharCreate) draw_keyboard_hint(canvas, *scene, pal, 498, 494);
+                else if (screen == Screen::TcpIp) draw_keyboard_hint(canvas, *scene, pal, 526, 250);
             }
             // D2's own cursor, drawn into the frame so it scales with the
             // game (the OS pointer is hidden). DC6 frames anchor bottom-

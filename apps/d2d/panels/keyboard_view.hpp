@@ -3,20 +3,19 @@
 #pragma once
 
 #include "input/pad_keyboard.hpp"
+#include "render/canvas.hpp"
 #include "scene.hpp"
 
 #include <palette.hpp>
 
-#include <cstdint>
 #include <string>
 #include <string_view>
-#include <vector>
 
 namespace d2d::client {
 
 // `text`: the field's, its end shown when it's too long. `pal`: the screen's.
-void draw_keyboard(std::vector<std::uint8_t>& framebuffer, const Scene& scene, const d2d::palette::Palette& pal, const pad::Keyboard& keyboard, std::string_view text);
+void draw_keyboard(const Canvas& canvas, const Scene& scene, const d2d::palette::Palette& pal, const pad::Keyboard& keyboard, std::string_view text);
 // The button that opens it again, on a plate with its top left at (left, top).
-void draw_keyboard_hint(std::vector<std::uint8_t>& framebuffer, const Scene& scene, const d2d::palette::Palette& pal, int left, int top);
+void draw_keyboard_hint(const Canvas& canvas, const Scene& scene, const d2d::palette::Palette& pal, int left, int top);
 
 }  // namespace d2d::client
