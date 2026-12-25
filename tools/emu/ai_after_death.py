@@ -217,11 +217,18 @@ def run(mutation):
 
 
 def write_fixture(out, text):
-    """Write `text` to `out` through its own staging file in the same directory, removed on failure."""
+    """Write `text` to `out` through its own staging file in the same directory, removed on failure.
+
+    The staged file takes the old fixture's permission bits, so a build under another user still reads it.
+    """
     handle = tempfile.NamedTemporaryFile("w", dir=Path(out).parent, prefix=Path(out).name + ".", suffix=".tmp", delete=False)
     try:
         with handle:
             handle.write(text)
+        if Path(out).exists():
+            Path(handle.name).chmod(Path(out).stat().st_mode & 0o7777)
+        else:
+            Path(handle.name).chmod(0o644)
         Path(handle.name).replace(out)
     except BaseException:
         Path(handle.name).unlink(missing_ok=True)
