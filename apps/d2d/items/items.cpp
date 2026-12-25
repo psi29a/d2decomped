@@ -42,8 +42,12 @@ int draw_colour_text(std::vector<std::uint8_t>& target, int target_width, const 
     return x;
 }
 
-void draw_hover_text(std::vector<std::uint8_t>& framebuffer, const Scene& scene, const std::vector<TextLine>& given,
-                     int left, int right, int top, int bottom) {
+namespace {
+
+// A hover text laid out: its rows, their font and the size they take.
+struct HoverLayout { std::vector<TextLine> lines; const d2d::font::Font* font = nullptr; int width = 0, height = 0; };
+
+HoverLayout hover_layout(const Scene& scene, const std::vector<TextLine>& given) {
     // A line break in a given line is a row of its own: game.exe's text, each
     // line above the last (game::text_lines, FUN_00501a80).
     std::vector<TextLine> lines;
@@ -51,7 +55,7 @@ void draw_hover_text(std::vector<std::uint8_t>& framebuffer, const Scene& scene,
         if (line.text.find('\n') == std::string::npos) { lines.push_back(line); continue; }
         for (auto& row : d2d::game::text_lines(line.text, line.colour)) lines.push_back(std::move(row));
     }
-    if (lines.empty()) return;
+    if (lines.empty()) return {};
     // FUN_00503000: while the text is taller than the screen less 10
     // (FUN_005019c0: the font's byte 10 x DAT_0072e004 / 10 a line), Font16
     // gives way to Font8 (font 0), and that to Font6 (font 6).
@@ -61,12 +65,27 @@ void draw_hover_text(std::vector<std::uint8_t>& framebuffer, const Scene& scene,
     const d2d::font::Font* font = &scene.font;
     for (const d2d::font::Font* smaller : { &scene.font_small, &scene.font_tiny })
         if (line_height(*font) * int(lines.size()) > ui_height() - 10 && smaller->tbl_height() > 0) font = smaller;
-    const auto scales = d2d::game::language_font_scales(scene.language);
-    const int pitch = font->tbl_height() * scales.pitch / 10;
-    const int lift = font->tbl_height() * scales.lift / 10;
     int width = 0;
     for (const auto& line : lines) width = std::max(width, font->measure(line.text));
     const int height = line_height(*font) * int(lines.size());
+    return { std::move(lines), font, width, height };
+}
+
+}  // namespace
+
+std::pair<int, int> hover_text_size(const Scene& scene, const std::vector<TextLine>& lines) {
+    const auto laid = hover_layout(scene, lines);
+    return { laid.width + 4, laid.height + 4 };
+}
+
+void draw_hover_text(std::vector<std::uint8_t>& framebuffer, const Scene& scene, const std::vector<TextLine>& given,
+                     int left, int right, int top, int bottom) {
+    const auto laid = hover_layout(scene, given);
+    const auto& [lines, font, width, height] = laid;
+    if (lines.empty()) return;
+    const auto scales = d2d::game::language_font_scales(scene.language);
+    const int pitch = font->tbl_height() * scales.pitch / 10;
+    const int lift = font->tbl_height() * scales.lift / 10;
     int box_x = std::clamp((left + right) / 2 - width / 2 - 2, 0, std::max(0, ui_width() - width - 4));
     int box_y = bottom - height - 2;
     if (box_y < 0) box_y = std::min(top, ui_height() - height - 4);

@@ -19,6 +19,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <string>
+#include <string_view>
 #include <vector>
 
 namespace d2d::client {
@@ -45,6 +46,25 @@ bool inside(int mouse_x, int mouse_y, int x, int bottom, int width, int height) 
 bool hostile_allowed(const PartyPanel::Row& row, const PartyPanel::Own& own) { return row.level >= 9 && own.level >= 9 && own.in_town; }
 
 }  // namespace
+
+std::vector<PartyPanel::Spot> PartyPanel::spots(const std::vector<Row>& rows, const Own& own) {
+    std::vector<Spot> out;
+    const auto add = [&](int left, int bottom, int width, int height, std::string_view name) {
+        out.push_back({ { panel_dx() + left, panel_dy() + bottom - height, width + 1, height + 1 }, name });
+    };
+    add(kCloseX, kCloseBottom, 0x20, 0x20, "Close");
+    if (own.fixed) return out;
+    if (own.party != 0xffff) add(kLeaveX, kLeaveBottom, 0x35, 0xb, "Leave party");
+    for (std::size_t i = 0; i < rows.size() && int(i) < kMostRows; ++i) {
+        const int bottom = kFirstRow + kRowStep * int(i);
+        if (rows[i].relation != 1) add(0xbe, bottom, 0x35, 0x14, "Party");
+        for (const auto& box : kBoxes) {
+            if ((box.flag == 1 && !own.hardcore) || (box.flag == 8 && !hostile_allowed(rows[i], own))) continue;
+            add(box.x, bottom + box.dy, 0x14, 0x14, box.flag == 8 ? "Hostile" : box.flag == 1 ? "Allow loot" : box.flag == 2 ? "Listen" : "Squelch");
+        }
+    }
+    return out;
+}
 
 PartyPanel::Click PartyPanel::input(const Mouse& mouse, const std::vector<Row>& rows, const Own& own) {
     if (mouse.release_this_frame && close_down) {

@@ -10,6 +10,7 @@
 #include "common.hpp"
 #include "debug.hpp"
 #include "frontend/frontend.hpp"
+#include "input/pad_glyph.hpp"
 #include "panels/panels.hpp"
 #include "platform.hpp"
 #include "scene.hpp"
@@ -249,6 +250,17 @@ void register_game_verbs(d2d::devctl::Channel& channel, Window& win, Screen& scr
     });
     // Every item of the in-game character with its hover text, one item
     // per paragraph (headless check for the tooltips).
+    // The d-pad's boxes on the open panels: x y width height side item name, the cursor's with a *.
+    channel.on("snaps", [&](const std::vector<std::string>&) {
+        std::string out;
+        const auto boxes = session.pad_boxes();
+        const int under = pad::box_at(boxes, session.pad_items.cursor.first, session.pad_items.cursor.second);
+        for (int index = 0; index < int(boxes.size()); ++index) {
+            const auto& box = boxes[std::size_t(index)];
+            out += std::format("{}{} {} {} {} {} {} {}\n", index == under ? "*" : "", box.x, box.y, box.width, box.height, int(box.side), box.item, box.name);
+        }
+        return out + "ok\n";
+    });
     channel.on("items", [&](const std::vector<std::string>&) {
         if (!scene) return std::string("err no scene\n");
         std::string out;
@@ -376,11 +388,16 @@ void register_game_verbs(d2d::devctl::Channel& channel, Window& win, Screen& scr
                }()
              + " panel_tab=" + std::to_string(session.pad_panel())
              + " radial_skill=" + std::to_string(session.wheel_at >= 0 && session.wheel_at < int(session.wheel_ids.size()) ? session.wheel_ids[std::size_t(session.wheel_at)] : -1)
+             + " loot_at=" + std::to_string(session.looting() ? session.loot_chooser.radial.selected_id() : -1)
+             + " loot_left=" + std::to_string(session.looting() ? session.loot_chooser.radial.left() : 0)
              + " radial_at=" + std::to_string(session.wheel_at)
-             + " assignment=" + session.assignment_feedback
+             + " assignment=" + pad::plain(session.pad_family, session.assignment_feedback)
+             + " prompt=" + pad::plain(session.pad_family, session.pad_items.bar.empty() ? session.skillbar.mode_hint : session.pad_bar_text())
+             + " pad_note=" + (session.now_ms < session.pad_items.note_until ? session.pad_items.note : std::string())
              + " inventory=" + (session.inv_open ? "1" : "0")
              + " identify=" + std::to_string(session.identify_with)
              + " pad_field=" + (session.pad_field() ? "1" : "0")
+             + " gold_box=" + (session.gold_box ? (session.gold_box->amount.empty() ? "0" : session.gold_box->amount) : "-")
              + " stash=" + (session.stash_open ? "1" : "0")
              + " cube=" + (session.cube_open ? "1" : "0")
              + " store=" + std::to_string(session.store.npc >= 0 ? session.store.vendor : -1) + " store_tab=" + std::to_string(session.store.tab)
@@ -409,6 +426,8 @@ void register_game_verbs(d2d::devctl::Channel& channel, Window& win, Screen& scr
              + " waypoint=" + std::to_string(session.waypoint.open ? int(scene->waypoint_levels[std::size_t(session.waypoint.tab)].size()) : 0)
              + " items=" + std::to_string(character.items.size())
              + " held=" + (session.held ? session.held->code : "-")
+             + " pad_foe=" + std::to_string(scene && session.have_world ? session.pad_attack_pick().id : -1) + " pad_lock=" + std::to_string(session.pad.locked)
+             + " pad_target=" + std::to_string(session.pad.target)   // Attack's pick, the locked one, the last cast's: monsters' ids, -1 none
              + " useitem=" + std::to_string(int(session.use_item.state))
              + " unid=" + std::to_string(d2d::rules::unidentified(character.items))
              + " merc=" + (session.merc ? std::format("{:.1f},{:.1f}", session.merc->unit.x, session.merc->unit.y) + ":" + session.hero.merc_npc->code : std::string("-"))

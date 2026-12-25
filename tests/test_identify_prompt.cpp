@@ -1,7 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// test-links:
+// test-links: font palette dc6
 // test-includes: apps/d2d
+// test-sources: apps/d2d/input/pad_glyph.cpp
 #include "input/gamepad_map.hpp"
+#include "input/pad_glyph.hpp"
 #include "items/identify_prompt.hpp"
 
 #include <cassert>
@@ -13,19 +15,19 @@
 int main() try {
     using namespace d2d::client;
     pad::Bindings bindings;
-    assert(identify_prompt(bindings, pad::Family::Xbox, true) == "A / RS . Identify item . B Cancel");
-    bindings[pad::Action::Interact] = { pad::Bindings::kNone, pad::Button::West };
-    assert(identify_prompt(bindings, pad::Family::Xbox, true) == "A / X . Identify item . B Cancel");
-    assert(identify_prompt(bindings, pad::Family::PlayStation, true) == "Cross / Square . Identify item . Circle Cancel");
-    assert(identify_prompt(bindings, pad::Family::Xbox, false) == "Choose an unidentified item . B Cancel");
+    assert(pad::plain(pad::Family::Xbox, identify_prompt(bindings, true)) == "A / RS Identify item    B Cancel");
+    bindings[pad::Action::UseItem] = { pad::Bindings::kNone, pad::Button::West };
+    assert(pad::plain(pad::Family::Xbox, identify_prompt(bindings, true)) == "A / X Identify item    B Cancel");
+    assert(pad::plain(pad::Family::PlayStation, identify_prompt(bindings, true)) == "Cross / Square Identify item    Circle Cancel");
+    assert(pad::plain(pad::Family::Xbox, identify_prompt(bindings, false)) == "Choose an unidentified item    B Cancel");
     bindings[pad::Action::Primary] = { pad::Bindings::kNone, pad::Bindings::kNone };
-    assert(identify_prompt(bindings, pad::Family::Xbox, true) == "X . Identify item . B Cancel");
-    bindings[pad::Action::Primary] = bindings[pad::Action::Interact];
-    assert(identify_prompt(bindings, pad::Family::Xbox, true) == "X . Identify item . B Cancel");
-    bindings[pad::Action::Primary] = bindings[pad::Action::Interact] = bindings[pad::Action::Back] =
+    assert(pad::plain(pad::Family::Xbox, identify_prompt(bindings, true)) == "X Identify item    B Cancel");
+    bindings[pad::Action::Primary] = bindings[pad::Action::UseItem];
+    assert(pad::plain(pad::Family::Xbox, identify_prompt(bindings, true)) == "X Identify item    B Cancel");
+    bindings[pad::Action::Primary] = bindings[pad::Action::UseItem] = bindings[pad::Action::Back] =
         { pad::Bindings::kNone, pad::Bindings::kNone };
-    assert(identify_prompt(bindings, pad::Family::Xbox, true) == "Identify item");
-    assert(identify_prompt(bindings, pad::Family::Xbox, false).find('-') == std::string::npos);
+    assert(pad::plain(pad::Family::Xbox, identify_prompt(bindings, true)) == "Identify item");
+    assert(identify_prompt(bindings, false).find('-') == std::string::npos);
     return 0;
 } catch (const std::exception& error) {
     std::fprintf(stderr, "test_identify_prompt: %s\n", error.what());

@@ -4,6 +4,7 @@
 
 #include "render/draw_list.hpp"
 #include "render/object_frames.hpp"
+#include "render/outline.hpp"
 #include "render/tile_blit.hpp"
 
 #include "common.hpp"
@@ -697,6 +698,7 @@ void list_world(DrawList& list, int screen_w,
                             Scene::note_drawn("missiles", unit.ball->cel_file);
                     }
                 }
+                if (!blank && unit.outline != Unit::Outline::None) list_outline(list, *unit.anim, unit.dir, elapsed, anchor_x, anchor_y, unit.outline == Unit::Outline::Locked);
                 if (!blank && hits && unit.name && !unit.name->empty()) bounds = composite_bounds(*unit.anim, unit.dir, elapsed, anchor_x, anchor_y);
             }
             draw_overs(false);
@@ -766,7 +768,7 @@ void list_world(DrawList& list, int screen_w,
         }
     }
     draw_units_through({ 1 << 20, 0 });
-    if (g_roof_cutout) list.holes.push_back(std::move(hole));
+    const Hole* cutout = g_roof_cutout ? &list.holes.emplace_back(std::move(hole)) : nullptr;   // not the list's first: a pad's outline has its own
     for (const auto& roof : roofs) {
         const auto& tile = *roof.tile;
         // Roof — hoist by the DT1's own roof_height.
@@ -776,7 +778,6 @@ void list_world(DrawList& list, int screen_w,
         // (FUN_004dea70 hands its roof_height to FUN_004ddef0, which then
         // fills the table from FUN_0061c0e0): no lamps, and not the level's
         // own light (FUN_00474550 isn't called). A flat one is lit as a floor.
-        const Hole* cutout = g_roof_cutout ? &list.holes.front() : nullptr;
         if (floor_drawn(iso_x - kIsoW / 2, iso_y - (std::abs(tile.height) - kIsoH))) g_drawn.cells.push_back({ roof.cell_x, roof.cell_y, roof.source });
         if (light && tile.roof_height) list_tile(list, tile, (*light->pal)[std::size_t(std::clamp(light->environment, 0, 255) >> 3)], iso_x - kIsoW / 2, iso_y - (std::abs(tile.height) - kIsoH), 255, cutout);
         else if (light) list_tile_lit(list, tile, *light, iso_x - kIsoW / 2, iso_y - (std::abs(tile.height) - kIsoH), roof.cell_x, roof.cell_y, 255, cutout);
@@ -822,6 +823,32 @@ void list_unit_shadow(DrawList& list, const Scene::PlayerAnim& anim, int dir_wan
                                .top = anchor_y + last_row / 2, .bottom = ui_height(), .palettes = &pal, .mix = Mix::table,
                                .blend = d2d::palette::Blend::kAlpha75, .slanted = true });   // T[ground][0]
     });
+}
+
+void list_outline(DrawList& list, const Scene::PlayerAnim& anim, int dir_want, std::uint32_t elapsed_ms, int anchor_x, int anchor_y, bool locked) {
+    constexpr int kRoom = 2;                                         // the line and its dark edge
+    const auto box = composite_bounds(anim, dir_want, elapsed_ms, anchor_x, anchor_y);
+    const int left = box[0] - kRoom, top = box[1] - kRoom, width = box[2] - box[0] + 2 * kRoom, height = box[3] - box[1] + 2 * kRoom;
+    if (box[2] <= box[0] || box[3] <= box[1]) return;
+    std::vector<std::uint8_t> mask(std::size_t(width) * std::size_t(height), 0);
+    composite_frames(anim, dir_want, elapsed_ms, [&](const d2d::dcc::Frame& frame, const d2d::cof::Layer* /*layer*/) {
+        const int from_x = anchor_x + frame.box_left - left, from_y = anchor_y + frame.box_top - top;
+        for (std::int32_t y = 0; y < frame.height; ++y)
+            for (std::int32_t x = 0; x < frame.width; ++x)
+                if (const int at_x = from_x + x, at_y = from_y + y;
+                    frame.pixels[std::size_t(y) * std::size_t(frame.width) + std::size_t(x)] != 0 && at_x >= 0 && at_y >= 0 && at_x < width && at_y < height)
+                    mask[std::size_t(at_y) * std::size_t(width) + std::size_t(at_x)] = 1;
+    });
+    const d2d::palette::Rgba colour{ 255, std::uint8_t(locked ? 200 : 72), 48, 0xFF };
+    list_mark(list, outline_of(mask, width, height), width, left, top, colour, ui_height());
+    if (!locked) return;
+    constexpr int kArrow = 7, kAcross = 2 * kArrow + 3, kDown = kArrow + 2;   // a point down over its head, black round the edge
+    std::vector<std::uint8_t> arrow(std::size_t(kAcross) * std::size_t(kDown), 0);
+    for (int row = 0; row < kDown; ++row)
+        for (int off = -row; off <= row; ++off)
+            arrow[std::size_t(kDown - 1 - row) * std::size_t(kAcross) + std::size_t(kArrow + 1 + off)] = std::abs(off) == row || row == kArrow + 1 ? kMarkBlack : kMarkLine;
+    const int foot = std::max(box[1] - 5, kArrow + 2);
+    list_mark(list, std::move(arrow), kAcross, (box[0] + box[2]) / 2 - kArrow - 1, foot - kDown + 1, colour, ui_height());
 }
 
 void list_composite(DrawList& list, int screen_w, const Scene::PlayerAnim& anim, const d2d::palette::Palette& pal, int dir_want,

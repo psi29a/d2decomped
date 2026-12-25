@@ -21,7 +21,8 @@ portal_ux = "--portal-ux" in sys.argv[2:]
 controller_ux = "--controller-ux" in sys.argv[2:]
 touch_ux = "--touch-ux" in sys.argv[2:]
 corpse_ux = "--corpse-ux" in sys.argv[2:]
-skill_buttons = "--skill-buttons" in sys.argv[2:] or controller_ux or portal_ux
+menus_ux = "--menus-ux" in sys.argv[2:]
+skill_buttons = "--skill-buttons" in sys.argv[2:] or controller_ux or portal_ux or menus_ux
 data = os.environ.get("D2_MPQ_DIR") or os.path.expanduser("~/Workspace/private/diablo2")
 if not os.path.exists(os.path.join(data, "d2data.mpq")):
     print(f"SKIP: {data}/d2data.mpq not found")
@@ -35,7 +36,7 @@ home = tempfile.mkdtemp(prefix="d2d_pad_use_")
 user, env = devctl_client.isolated(home)   # the user dir d2d uses, on every OS
 saves = os.path.join(user, "save")
 os.makedirs(saves)
-for index, name in enumerate(["Alpha"]):   # expansion softcore, newest first: Alpha
+for index, name in enumerate(["Alpha", "Bravo", "Charlie"] if menus_ux else ["Alpha"]):   # expansion softcore, newest first: Alpha
     b = bytearray(0x2FD)
     struct.pack_into("<III", b, 0, 0xAA55AA55, 96, len(b))
     devctl_client.tag_sections(b)
@@ -62,7 +63,7 @@ if portal_ux:
         f.write("main 220\ns0 0\n")
 
 sock_path = os.path.join(tempfile.gettempdir(), f"d2d_pad_use_{os.getpid()}.sock")
-proc = subprocess.Popen([d2d, "--headless", *([] if portal_ux or seed_ux or keyboard_ux else ["--no-save"]), "--seed", "3", "--data", data, "--devctl", sock_path, "--start-screen", "charselect"],
+proc = subprocess.Popen([d2d, "--headless", *([] if portal_ux or seed_ux or keyboard_ux or menus_ux else ["--no-save"]), "--seed", "3", "--data", data, "--devctl", sock_path, "--start-screen", "charselect"],
                         env=env)
 atexit.register(lambda: proc.poll() is None and proc.kill())
 
@@ -105,11 +106,16 @@ for _ in range(400):
     time.sleep(0.1)
 frames(1)
 cmd("pad 0 plug"); frames(5)
-cmd("key Return"); frames(40)
+if not menus_ux:
+    cmd("key Return"); frames(40)
 
 def press(button):
     cmd(f"pad 0 {button} down"); frames(3)
     cmd(f"pad 0 {button} up"); frames(3)
+def mouse_to(pixel_x, pixel_y):
+    """The mouse there. Moving it doesn't take the screen from a pad; a key (F13, bound to nothing) does."""
+    cmd("key F13"); frames(2)
+    cmd(f"move {pixel_x} {pixel_y}")
 def level():
     return int(cmd("debug level").split()[1])
 def game_clock():
@@ -132,6 +138,11 @@ def game_deadline(seconds):
             return time.time() - began >= seconds
         return now - start[0] >= seconds * 1000 or time.time() - began >= seconds * 10
     return expired
+def open_wheel():
+    """View held is the skill wheel; let go early it's the map (kHoldMenuSeconds, 0.45 s)."""
+    cmd("pad 0 back down")
+    until("View held opens the wheel", lambda: state()["picker"] == "3")
+    cmd("pad 0 back up"); frames(2)
 def until(what, test, seconds=20):
     expired = game_deadline(seconds)
     while not test():
@@ -155,7 +166,7 @@ def skill_panel(skill):
     cmd("key t"); frames(5)
     page, pixel_x, pixel_y = map(int, cmd(f"debug skillat {skill}").split()[1:])
     cmd(f"click 675 {430 if page == 1 else 325 if page == 2 else 220}"); frames(3)
-    cmd(f"move {pixel_x} {pixel_y}"); frames(3)
+    mouse_to(pixel_x, pixel_y); frames(3)
     return pixel_x, pixel_y
 
 def screenshot(name):
@@ -164,6 +175,83 @@ def screenshot(name):
     if directory:
         os.makedirs(directory, exist_ok=True)
         cmd(f"screenshot {os.path.join(directory, name)}")
+
+if menus_ux:
+    def push(axis, value):
+        cmd(f"pad 0 axis {axis} {value}"); frames(3)
+        cmd(f"pad 0 axis {axis} 0"); frames(3)
+    def lit():
+        """The box the pad is on (`snaps`): left, top, width, height, side, item."""
+        return next((tuple(int(part) for part in line[1:].split()[:6]) for line in cmd("snaps").splitlines() if line.startswith("*")), None)
+    def items(code):
+        """Where each item of a code is: location, then its cell or belt place."""
+        rows = [dict(word.split("=", 1) for word in line.strip("[]").split()[1:] if "=" in word)
+                for line in cmd("items").splitlines() if line.startswith(f"[{code} ")]
+        return sorted((row["loc"], row["at"]) for row in rows)
+
+    # Character select: the d-pad only ever picks a character, and Y deletes the one picked, after its question.
+    press("dpright"); press("dpdown"); press("dpdown"); press("dpup"); press("dpleft"); press("dpright")   # Bravo, whatever is under it
+    press("y"); press("b")
+    assert os.path.exists(os.path.join(saves, "Bravo.d2s")), "No deleted a character"
+    press("y"); press("dpright"); press("a"); frames(10)
+    assert sorted(name for name in os.listdir(saves) if name.endswith(".d2s")) == ["Alpha.d2s", "Charlie.d2s"], os.listdir(saves)
+    press("x"); frames(10)
+    assert state()["screen"] == "charcreate", "X makes a new character"
+    press("b"); frames(10)
+    press("dpleft"); press("dpup"); press("a")
+    until("A plays the picked character", lambda: state().get("pad_field") == "1")
+
+    # An NPC's lines have a button by their place; the stick that walked up to her picks nothing till it's let go.
+    cmd("debug goto 1"); frames(20)
+    akara = next(line.split("\t") for line in cmd("npcs").splitlines() if line.startswith("Akara\t"))
+    def talk():
+        cmd(f"debug warp {float(akara[5]) + 1} {akara[6]}"); frames(8)
+        cmd(f"cmd interact {akara[4]}")
+        for _ in range(20):
+            frames(10)
+            if state()["speech"] != "0":
+                press("b")
+            elif state()["menu"] != "0":
+                return
+            else:
+                cmd(f"cmd interact {akara[4]}")
+        raise AssertionError("no menu: " + cmd("state"))
+    talk()
+    first = lit()
+    push("lefty", 1)
+    assert lit()[1] > first[1], (first, lit())
+    push("lefty", -1); press("dpdown")
+    assert lit()[1] > first[1], (first, lit())
+    press("y"); until("Y is the second line, trade", lambda: state()["store"] != "-1")
+    press("b"); until("B leaves the store", lambda: state()["store"] == "-1")
+    talk(); press("b")
+    assert state()["menu"] == "0", "B is Cancel"
+
+    # A tap of RT on a bag potion picks its place in the belt; what was there goes to the bag, and B leaves all as it was.
+    for code in ("hp1", "hp1", "hp1", "hp1", "mp1"):
+        cmd("debug give " + code); frames(10)
+        for line in cmd("ground").splitlines():
+            if "#" in line:
+                cmd("cmd pickup " + line.split("#")[1].split("\t")[0]); frames(15)
+    until("four in the belt, one in the bag", lambda: [place[0] for place in items("hp1")] == ["2"] * 4 and [place[0] for place in items("mp1")] == ["0"])
+    bag = items("mp1")
+    press("start"); frames(5)
+    until("the inventory", lambda: state()["inventory"] == "1" or press("rightshoulder"))
+    boxes = [line.lstrip("*").split() for line in cmd("snaps").splitlines() if line.split()[0].lstrip("*").isdigit()]
+    potion = next(box for box in boxes if box[4] == "1" and int(box[5]) >= 0 and int(box[1]) < 540)
+    for _ in range(30):
+        if lit()[:2] == (int(potion[0]), int(potion[1])):
+            break
+        here = lit()
+        press("dpright" if here[0] < int(potion[0]) else "dpleft" if here[0] > int(potion[0]) else "dpdown" if here[1] < int(potion[1]) else "dpup")
+    press("righttrigger"); frames(15)
+    assert state()["held"].startswith("mp1") and lit()[5] >= 0, cmd("state")
+    press("b"); until("B puts it back", lambda: state()["held"] == "-" and items("mp1") == bag)
+    press("righttrigger"); frames(15); press("dpright"); press("righttrigger")
+    until("RT swaps the second place", lambda: items("mp1") == [("2", "1,0")] and state()["held"] == "-")
+    until("the health potion went to the bag", lambda: [place[0] for place in items("hp1")] == ["0", "2", "2", "2"])
+    print("ok: character select's, an NPC's and the belt's pad buttons")
+    sys.exit(0)
 
 if keyboard_ux:
     for skill in (36, 39):
@@ -177,7 +265,7 @@ if keyboard_ux:
         cmd(f"click {141 if left else 659} 575"); frames(3)
         assert state()["picker"] == ("1" if left else "2")
         pixel_x, pixel_y = map(int, cmd(f"debug pickerat {skill}").split()[1:])
-        cmd(f"move {pixel_x} {pixel_y}"); frames(3)
+        mouse_to(pixel_x, pixel_y); frames(3)
         cmd(f"key F{slot + 1}"); frames(40)
         assert bindings()[slot] == (skill | (0x8000 if left else 0)), "binding was overwritten by world updates"
         screenshot(f"keyboard-bind-{slot}.png")
@@ -212,7 +300,7 @@ if keyboard_ux:
         cmd(f"click 675 {430 if tab == 1 else 325 if tab == 2 else 220}"); frames(3)
         screenshot(f"retail-tree-{tab}.png")
         cmd(f"click {close_x + 17} 460 down"); frames(3)
-        cmd(f"move {close_x + 60} 420"); frames(3)
+        mouse_to(close_x + 60, 420); frames(3)
         cmd(f"click {close_x + 60} 420 up"); frames(3)
         assert state()["tree"] != "0", "dragging off Close should cancel"
         cmd(f"click {close_x + 17} 460"); frames(4)
@@ -260,7 +348,7 @@ if seed_ux:
     with open(sheet) as f:
         bindings = f.read()
     assert "initialized 1" in bindings and "main 36\n" in bindings and "s5 54\n" in bindings, bindings
-    assert "s0 39\n" in bindings and "s1 42\n" in bindings and "s2 -1\n" in bindings, bindings
+    assert "s0 -3\n" in bindings and "s1 39\n" in bindings and "s2 42\n" in bindings and "s3 -1\n" in bindings, bindings
     assert state()["statpts"] == "0", "shortcut fixture needs no unspent stat points"
     cmd("click 222 578"); frames(4)
     assert state()["character_panel"] == "0", "invented Character shortcut must not remain"
@@ -275,7 +363,7 @@ if seed_ux:
     screenshot("seed-mainbar-controls.png")
     proc.kill(); proc.wait()
     with open(sheet, "w") as f:
-        f.write(bindings.replace("s0 39\n", "s0 -1\n"))
+        f.write(bindings.replace("s0 -3\n", "s0 -1\n"))
     restart_seed()
     with open(sheet) as f:
         assert "s0 -1\n" in f.read(), "restart reseeded deliberately empty A"
@@ -317,11 +405,11 @@ if portal_ux:
     sys.exit(0)
 
 if controller_ux:
-    press("back")
-    assert state()["pad_south"] == "-1", "without saved hotkeys, initial face slots stay empty"
+    open_wheel()
+    assert state()["pad_south"] == "-3", "without saved hotkeys, A starts as Interact"
     press("a"); press("back")  # explicitly assign Attack/Use for the held-attack checks
     cmd("key i"); frames(5)
-    for expected in (4, 5, 0, 1, 2, 3):
+    for expected in (4, 7, 5, 0, 1, 2, 3):   # skills, help, the game menu, party, quests, character, inventory
         press("rightshoulder")
         assert int(state()["panel_tab"]) == expected, "RB panel cycle: " + cmd("state")
     press("leftshoulder")
@@ -346,7 +434,7 @@ if controller_ux:
     press("dpdown"); press("y")
     assert int(state()["radial_skill"]) == expected, "tree Down skipped the node in its column"
     press("back")  # Done restores the tree
-    cmd(f"move {origin_x} {origin_y}"); frames(3)
+    mouse_to(origin_x, origin_y); frames(3)
     press("y")
     assert state()["picker"] == "3", "Assign from the skill panel did not open the editor"
     original = int(state()["radial_at"])
@@ -359,7 +447,7 @@ if controller_ux:
     cmd("pad 0 axis rightx 0"); frames(3)
     screenshot("controller-assign.png")
     press("leftshoulder")
-    assert "LB . Might" in cmd("state"), "assignment feedback did not use the remapped destination"
+    assert "LB Might" in cmd("state"), "assignment feedback did not use the remapped destination"
     cmd("pad 0 lefttrigger down"); frames(3)
     press("leftshoulder")
     screenshot("controller-bank-II.png")
@@ -428,7 +516,7 @@ if controller_ux:
                 break
         assert mode != shrine[-1], "Attack/Use did not activate the shrine"
     # Clear is explicit and survives subsequent assignments to other slots.
-    press("back"); press("dpright"); press("a"); press("back")
+    open_wheel(); press("dpright"); press("a"); press("back")
     assert state()["pad_south"] == "-1", "Clear was not preserved"
     print("ok: panel assignment, remapped glyphs, both banks, B closes panels, stationary held Might, held attack across kill, shrine use, explicit clear")
     sys.exit(0)
@@ -636,7 +724,7 @@ if touch_ux:
 
 if skill_buttons:
     # Issue #144: assign Inventory from the wheel, then open it without Start.
-    press("back")
+    open_wheel()
     press("dpright")  # Actions tab
     cmd("pad 0 axis rightx .382683"); cmd("pad 0 axis righty .923880"); frames(3)
     cmd("pad 0 axis rightx 0"); cmd("pad 0 axis righty 0"); frames(3)  # RS selects Inventory on Actions
@@ -647,7 +735,7 @@ if skill_buttons:
     cmd("debug equip cap 1"); frames(5)
     cap = cmd("items").split("[cap ")[1].split(" id=")[1].split()[0].rstrip("]")
     words = cmd(f"debug itemat {cap}").split()
-    cmd(f"move {words[1]} {words[2]}"); frames(3)
+    mouse_to(words[1], words[2]); frames(3)
     press("a")
     assert state()["held"] == "cap", "the assigned Inventory button did not open the panel"
     press("rightshoulder")
@@ -669,7 +757,7 @@ if identify_ux:
     def point_identify_item(item):
         """Position the pointer over a carried item before controller input."""
         pixel_x, pixel_y = cmd(f"debug itemat {item}").split()[1:3]
-        cmd(f"move {pixel_x} {pixel_y}"); frames(3)
+        mouse_to(pixel_x, pixel_y); frames(3)
 
     cmd("debug clearinv"); frames(4)
     book = identify_item("ibk", 0)
@@ -711,7 +799,7 @@ if skill_buttons:
     def point_item(item):
         """Move the pointer to an inventory item and let the hover state update."""
         words = cmd(f"debug itemat {item}").split()
-        cmd(f"move {words[1]} {words[2]}"); frames(3)
+        mouse_to(words[1], words[2]); frames(3)
 
     # RS uses tomes via the inventory's right-click path, including the
     # two-step Identify selection (FUN_004917c0 / FUN_00487740).
@@ -748,7 +836,7 @@ if skill_buttons:
     cmd(f"cmd trade {akara[4]}"); frames(10)
     assert state()["store"] != "-1", cmd("state")
     before = int(state()["items"])
-    cmd("move 90 137"); frames(3)
+    mouse_to(90, 137); frames(3)
     press("dpright"); press("x"); frames(5)
     assert int(state()["items"]) == before + 1, "X did not buy stock"
     bought = [line for line in cmd("items").splitlines() if line.startswith("[") and "panel=1 " in line][-1]
@@ -766,8 +854,7 @@ if skill_buttons:
     assert state()["identify"] == "-1", cmd("state")
     press("b"); frames(5)
     assert state()["store"] == "-1", "B did not leave the store"
-    press("back")
-    assert state()["picker"] == "3", "field stayed blocked after trading: " + cmd("state")
+    open_wheel()   # the field isn't blocked after trading
     press("back")
 
 # The waypoint: RT opens it, the cursor on its first row; down and A travel.

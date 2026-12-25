@@ -77,6 +77,7 @@ struct DrawList {
     std::deque<FloorLight> floor_lights;
     std::deque<WallLight> wall_lights;
     std::deque<Hole> holes;
+    std::deque<std::vector<std::uint8_t>> pictures;
 };
 
 // Whether any pixel of `draw` lands on a screen `screen_w` wide (not for a slanted one).

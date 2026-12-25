@@ -4,7 +4,6 @@
 
 #include "audio/audio.hpp"
 #include "common.hpp"
-#include "input/gamepad_map.hpp"
 #include "input/touch/input.hpp"
 #include "internal.hpp"
 #include "items/use_item.hpp"
@@ -500,24 +499,19 @@ auto ClientSession::walk(const Mouse& mouse, bool over_ui, Audio& audio, std::ui
             }
             // The screen's pad plays the screen's player (local co-op: a partner's while they have it).
             const Send to_world = [this](const Command& command) { send(command); };
-            const bool field = !loot_chooser.open && pad_field() && !game_menu.open && !chat_typing && !gold_box;
             const bool touch_field_walk = touch_enabled && last_device == touch::LastDevice::Touch && touch_shows_field_controls();
             const UnitState& walk_from = lan_client ? view.player : focused().player;   // a LAN client's own World never moves: the host's View
             if (!touch_field_walk)
-                pad_walk(pad, walk_from, view.dead && !view.ghost, field, to_world);   // a ghost walks
+                pad_walk(pad, walk_from, view.running, view.dead && !view.ghost, pad_walks(), to_world);   // a ghost walks
             else if (pad.walking) {
                 to_world(cmd::Move{ walk_from.x, walk_from.y, true });
                 pad.walking = false;
             }
+            const bool field = !loot_chooser.open && pad_field() && !game_menu.open && !chat_typing && !gold_box;
             key_walk_frame(field && !coop_typing(), pad.walking || mouse_walks, to_world);
             apply_skill_pad(pad, focused().player, view.dead, !loot_chooser.open && pad_field(), focused().character.name, int(focused().character.header.right_skill),
                             focused().character.header.expansion(), skill_actions, to_world);
-            if (const int panel = std::exchange(pad.wants_panel, -1); panel >= 0) {
-                skill_strip = panel;
-                pad::Actions open;
-                open.confirm = true;
-                drive_strip(open);
-            }
+            if (const int panel = std::exchange(pad.wants_panel, -1); panel >= 0) open_assigned_panel(panel);
             drive_touch();
         }
         // Fixed ticks of kTickMs on the game clock (rules::GameClock: a stall, a pause

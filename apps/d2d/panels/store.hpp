@@ -33,6 +33,7 @@ Scene::InvLayout store_grid(int panel_x = panel_dx());
 int store_item_at(const Scene& scene, const Store& store, int mouse_x, int mouse_y, int panel_x = panel_dx());
 
 std::array<int, 4> store_button_frames(const Store& store);
+inline constexpr int kStoreButtonX[4] = { 116, 169, 221, 273 };   // each button's x past the panel's, less 1
 
 // The vendor store (panel 0xc). Layout from FUN_00488400: buysell.dc6
 // as the 2x2 left panel; tabs (buyselltabs, frame i active / i+4 not) at
@@ -50,7 +51,7 @@ inline constexpr std::uint16_t kTabString[4] = { 0xfc4, 0xfc5, 0xfc5, 0xfc7 };
 // string centred on x 80 + its table x, bottom 440; Repair all's (0x276f)
 // with what it would cost.
 void draw_store(std::vector<std::uint8_t>& framebuffer, const Scene& scene, const Store& store, int mouse_x, int mouse_y, const d2d::rules::Wearer* wearer,
-                const std::vector<d2d::d2s::Item>* items = nullptr, int panel_x = panel_dx());
+                const std::vector<d2d::d2s::Item>* items = nullptr, int panel_x = panel_dx(), KeptHover* tip = nullptr);
 
 // Gold readouts (FUN_00488100, docs/research/re/store.md), font16 white,
 // baselines at 800x600 (at 640x480 less the panels' offset, screen.hpp): the inventory's carried gold (stat 14) at x 508,
@@ -88,6 +89,7 @@ struct GoldBox {
     std::uint32_t spin_ms = 0, next_ms = 0;   // pressed at, last stepped at (FUN_004bbfb0: +0x44 / +0x48)
     std::int64_t draws = 0;        // the frames drawn while held (FUN_004bbe70: +0x40)
     bool ok_down = false, cancel_down = false;
+    int pad_repeats = 0;           // a held d-pad's steps so far (pad_gold_step)
 };
 enum class GoldBoxPart { kNone, kUp, kDown, kOk, kCancel };
 GoldBoxPart gold_box_at(int mouse_x, int mouse_y);
