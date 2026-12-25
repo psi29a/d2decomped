@@ -54,6 +54,24 @@ int main() try {
         assert(!gait.eased);
         expect(gait.step(false, true, 1.f, 1016), kAsIs);
     }
+    {   // toggled off as the stick starts, the hero still running till the command gets there: no tilt or release runs again
+        StickGait gait;
+        expect(gait.toggle(true), false);
+        expect(gait.step(true, true, .3f, 1000), kAsIs);
+        assert(!gait.eased);
+        expect(gait.step(true, true, .3f, 1016), kAsIs);
+        expect(gait.step(false, true, .3f, 1040), kAsIs);
+        expect(gait.step(false, false, 0.f, 1056), kAsIs);
+        expect(gait.step(true, true, .3f, 1072), false);                // run on again some other way: the tilt counts
+    }
+    {   // toggled twice before the hero follows: on again; and one that never takes is given up
+        StickGait gait;
+        expect(gait.toggle(true), false);
+        expect(gait.toggle(true), true);
+        expect(gait.toggle(true), false);
+        expect(gait.step(true, false, 0.f, 1000), kAsIs);
+        expect(gait.step(true, true, .3f, 1000 + 500), false);
+    }
     {   // the held Run key let go while the tilt walks: no tilt runs after that
         StickGait gait;
         expect(gait.step(true, true, .3f, 1000), false);
