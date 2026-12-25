@@ -104,6 +104,7 @@ struct Unit {
     const Scene::MissileInfo* ball = nullptr;   // a loaded catapult's (rules::catapult_ball), since when
     std::uint32_t ball_since = 0;
     enum class Outline { None, Target, Locked } outline = Outline::None;   // d2d's own: a line round a pad's foe, red; gold with a mark over it, locked
+    std::optional<std::array<std::uint8_t, 3>> hit_flash;   // struck or blocking just now: the shape behind it, in this colour (hit_flash.hpp)
     bool highlight = false;              // under the cursor: drawn at twice its light (FUN_00471ec0)
     bool ghostly = false;                // umod::ghostly: same bright-alpha as `highlight` (unit_draw.c:193)
     int overlay_class = 0;               // Overlay.txt's Height: FUN_006223a0 (players 1, monsters OverlayHeight - 1)

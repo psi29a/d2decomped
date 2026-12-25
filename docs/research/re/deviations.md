@@ -22,7 +22,8 @@ off with `--toggle name=off[,name=off...]` (apps/d2d/main.cpp `kToggles`):
 `autoparty` (improvement 7), `pad_controls` (improvement 11), `coop_lobby` (improvement 12),
 `splash_centre` (improvement 14), `click_keys` (improvement 15), `unit_slide` (improvement 16),
 `hwcursor` (improvement 19), `touch_classic_hud` (improvement 20),
-`direct_casts` (improvement 23, off by default), `wasd_move` (improvement 25, off by default: `--toggle wasd_move=on`).
+`direct_casts` (improvement 23, off by default), `wasd_move` (improvement 25, off by default: `--toggle wasd_move=on`),
+`hit_flash` (improvement 29, off by default).
 `--toggle scalemode=pixelart|nearest|linear` picks the upscale filter (Additions).
 
 ## Improvements
@@ -58,6 +59,7 @@ off with `--toggle name=off[,name=off...]` (apps/d2d/main.cpp `kToggles`):
 | 27 | A pad's item buttons | An item moves by hand: a click takes it to the cursor, the next puts it down; a store trades one item a click, or fills a stack with shift held | One press does both clicks, with game.exe's own packets in the same order and nothing else: to the stash, the Cube or the mercenary and back, onto the body (an empty slot before a full one: the second ring, the other hand), out of a store until the stack is full, and several marked items sold in a row. The next step waits until the item is in the hand, or gone. Whatever game.exe refuses is refused | A stick can't drag | yes | pad_panels.cpp `drive_pad_chore`, equip_choice.cpp; test_equip_choice, test_pad_snap |
 | 27 | A player's name of 20 bytes or more in S->C 0x59 | `FUN_0053e8f0` copies the name with the bound 0x7fffffff: past 19 bytes it runs on past the 26-byte packet, over the builder's stack and its cookie (bugs.md 104) | `scmd::assign_player` keeps the name's first 16 bytes, the bytes game.exe's packet holds. No toggle: game.exe's behaviour is a memory overrun | Names are at most 15 characters, so it is latent | no | net/d2gs/scmd.cpp `assign_player`; test_scmd_builders |
 | 28 | The payload of S->C 0x7e | `FUN_0053db70` writes only the id of its 5-byte stack buffer: the four bytes after it are the server's stack (bugs.md 113) | `scmd::load_act_cofs` sends them as zero. No toggle: game.exe's bytes are whatever its stack held | The client (0x45e970) doesn't read them | no | net/d2gs/scmd.cpp `load_act_cofs`; test_scmd_builders |
+| 29 | A struck monster's silhouette | Glide and Direct3D (`+0x94`: `FUN_0050b720`, `FUN_006b7090`) draw a monster that's struck or blocks over its own shape, a pixel wider all round, for three draws, green, yellow or red by its life, blue for one to talk to; DirectDraw's and GDI's slot is a `ret 8` (video-drivers.md) | Off, as the software drivers; `--toggle hit_flash=on` shows it on every renderer, for three ticks (120 ms) at any frame rate | d2d looks like the software drivers, and only the 3D ones have it | yes, when on | hit_flash.cpp; test_hit_flash |
 
 ## Approximations
 

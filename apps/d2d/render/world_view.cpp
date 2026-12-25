@@ -9,6 +9,7 @@
 #include "render/tile_blit.hpp"
 
 #include "common.hpp"
+#include "render/hit_flash.hpp"
 #include "scene.hpp"
 #include "screen.hpp"
 #include "watchdog.hpp"
@@ -688,6 +689,12 @@ void list_world(DrawList& list, int screen_w,
                                        anchor_x + copy.x, anchor_y + copy.y);
                     }
                 };
+                if (!blank && unit.hit_flash) {
+                    const auto& flash = list.palettes.emplace_back(flash_palette(upal0, *unit.hit_flash));
+                    composite_frames(*unit.anim, unit.dir, elapsed, [&](const d2d::dcc::Frame& frame, const d2d::cof::Layer*) {
+                        list_hit_flash(list, frame, flash, anchor_x, anchor_y, ui_height());
+                    });
+                }
                 if (!blank) draw_copies(true);
                 if (!blank && unit.spirit) list_composite(list, screen_w, *unit.anim, list.palettes.emplace_back(tinted(upal, 205, 230, 255)), unit.dir, elapsed, anchor_x, anchor_y, 4);   // half, pale
                 else if (!blank) list_composite(list, screen_w, *unit.anim, upal, unit.dir, elapsed, anchor_x, anchor_y);

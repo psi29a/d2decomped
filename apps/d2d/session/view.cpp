@@ -10,6 +10,7 @@
 #include "platform.hpp"
 #include "render/bar_pick.hpp"
 #include "render/canvas.hpp"
+#include "render/hit_flash.hpp"
 #include "render/ingame.hpp"
 #include "render/object_frames.hpp"
 #include "render/tile_blit.hpp"
@@ -393,6 +394,12 @@ void view_units(const Scene& scene, const View& view, float camera_x, float came
         if (!row && !down && monster.mode == "GH") out.back().get_hit_rate = std::uint16_t(d2d::rules::get_hit_rate(int(anim.speed ? anim.speed : anim.cof_speed), monster.props.fhr));   // struck: its frame steps at the get-hit rate (rules::get_hit_frame)
         out.back().overlay_class = monster.npc.overlay_class;
         out.back().cmap = scene.monster_map(monster.npc.code, monster.npc.colour, monster.type);
+        if (g_hit_flash && !row && !down && hit_flashes(monster.mode, now_ms - monster.unit.mode_ms)) {
+            const auto states = monster_states(scene, monster, now_ms, view.aura);
+            constexpr std::size_t kRiding = 0x8f;                    // FUN_00464c40: not a riding imp
+            if (scene.state_names.size() <= kRiding || !std::ranges::contains(states, std::string_view(scene.state_names[kRiding])))
+                out.back().hit_flash = life_tint(scene.monsters.types[std::size_t(monster.type)].interact, monster.hit_points, monster.stats.hit_points);
+        }
         out.back().ghostly = monster.alive() && std::ranges::find(monster.mods, d2d::rules::umod::ghostly) != monster.mods.end();
         dress(scene, out.back(), monster.id, monster_states(scene, monster, now_ms, view.aura), clk);
         if (!clk || !duriel_splat(scene, out.back(), monster, mpf, *clk)) flash(scene, out.back(), monster.one_shots);   // its thinks' and casts' overlays

@@ -50,15 +50,11 @@ has now.
    d2d.cfg. Gamma 100 stays a valid saved value: the flat `-w` look the
    live checks were taken against. The rows start where game.exe does
    (Gamma at 10 of 0..20, Contrast at 99). `tests/test_gamma.cpp`.
-2. **The hit silhouette** (Glide / Direct3D only). A monster that's hit
-   or blocks gets its sprite drawn in its life colour (green, yellow, red,
-   or blue for some) for 3 draws, offset a pixel, behind it
-   (video-drivers.md "What the 3D drivers add"). Small: a counter on the
-   unit, set by the get-hit and block commands, and one solid-colour blit
-   of the COF layers. It's a 3D-mode feature, so a toggle,
-   `--toggle hit_flash=on|off`, with deviations.md naming the drivers it
-   comes from. Glide and Direct3D draw it alike.
-   - Cost: half a day, plus a look at Glide under a wrapper if one runs.
+2. **The hit silhouette** (Glide / Direct3D only). Done, on every renderer:
+   `--toggle hit_flash=on`, off by default (deviations.md improvement 29).
+   A monster that's hit or blocks gets its shape drawn behind it, a pixel
+   wider all round, in its life's colour for three ticks (video-drivers.md
+   "What the 3D drivers add"). `tests/test_hit_flash.cpp`.
 3. **Coloured light** (Glide / Direct3D only). The light records already
    carry RGB (lighting.md: the environment's colour, missiles' and
    objects' lights); the software path uses the intensity alone. d2d's
