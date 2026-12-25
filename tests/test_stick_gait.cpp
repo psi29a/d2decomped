@@ -8,35 +8,58 @@
 #include <cassert>
 #include <cstdio>
 #include <exception>
+#include <optional>
 
 using d2d::client::pad::StickGait;
+
+namespace {
+constexpr std::optional<bool> kAsIs;
+void expect([[maybe_unused]] std::optional<bool> got, [[maybe_unused]] std::optional<bool> want) { assert(got == want); }
+}  // namespace
 
 int main() try {
     {   // the toggle on: a slight tilt walks from its first frame, a fuller one runs, and centred the toggle is back on
         StickGait gait;
-        assert(gait.step(true, true, .3f, 1000) == false && gait.eased);
-        assert(!gait.step(false, true, .6f, 1016));                    // between the two: as it was
-        assert(gait.step(false, true, .8f, 1032) == true && !gait.eased);
-        assert(!gait.step(true, true, .6f, 1048));
-        assert(!gait.step(true, true, .3f, 1064) && gait.step(true, true, .3f, 1064 + 80) == false);
-        assert(gait.step(false, false, 0.f, 1200) == true && !gait.eased);
+        expect(gait.step(true, true, .3f, 1000), false);
+        assert(gait.eased);
+        expect(gait.step(false, true, .6f, 1016), kAsIs);               // between the two: as it was
+        expect(gait.step(false, true, .8f, 1032), true);
+        assert(!gait.eased);
+        expect(gait.step(true, true, .6f, 1048), kAsIs);
+        expect(gait.step(true, true, .3f, 1064), kAsIs);
+        expect(gait.step(true, true, .3f, 1064 + 80), false);
+        expect(gait.step(false, false, 0.f, 1200), true);
+        assert(!gait.eased);
     }
     {   // let go from a full tilt: the stick's way back through the middle isn't a walk
         StickGait gait;
-        assert(!gait.step(true, true, 1.f, 1000));
-        assert(!gait.step(true, true, .3f, 1016) && !gait.step(true, false, 0.f, 1032));
-        assert(!gait.step(true, true, 1.f, 1048) && !gait.step(true, true, .3f, 1200));   // and the wait starts over
+        expect(gait.step(true, true, 1.f, 1000), kAsIs);
+        expect(gait.step(true, true, .3f, 1016), kAsIs);
+        expect(gait.step(true, false, 0.f, 1032), kAsIs);
+        expect(gait.step(true, true, 1.f, 1048), kAsIs);
+        expect(gait.step(true, true, .3f, 1200), kAsIs);                // and the wait starts over
     }
     {   // the toggle off: always a walk
         StickGait gait;
-        assert(!gait.step(false, true, .3f, 1000) && !gait.step(false, true, 1.f, 1016) && !gait.eased);
-        assert(gait.toggle(false) == true && gait.toggle(true) == false);
+        expect(gait.step(false, true, .3f, 1000), kAsIs);
+        expect(gait.step(false, true, 1.f, 1016), kAsIs);
+        assert(!gait.eased);
+        expect(gait.toggle(false), true);
+        expect(gait.toggle(true), false);
     }
     {   // toggled off while the tilt walks: the hero walks on, however far the stick goes
         StickGait gait;
-        assert(gait.step(true, true, .3f, 1000) == false);
-        assert(!gait.toggle(false) && !gait.eased);
-        assert(!gait.step(false, true, 1.f, 1016));
+        expect(gait.step(true, true, .3f, 1000), false);
+        expect(gait.toggle(false), kAsIs);
+        assert(!gait.eased);
+        expect(gait.step(false, true, 1.f, 1016), kAsIs);
+    }
+    {   // the held Run key let go while the tilt walks: no tilt runs after that
+        StickGait gait;
+        expect(gait.step(true, true, .3f, 1000), false);
+        gait.run_ended();
+        expect(gait.step(false, true, 1.f, 1016), kAsIs);
+        expect(gait.step(false, false, 0.f, 1032), kAsIs);
     }
     return 0;
 } catch (const std::exception& error) {

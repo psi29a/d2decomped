@@ -428,7 +428,7 @@ auto ClientSession::update(std::vector<std::uint8_t>& framebuffer, const Mouse& 
             for (const auto& said : std::exchange(net_game->phrases, {}))
                 audio.play_sfx(*scene, d2d::rules::sound_ids::phrase(said.cls, said.phrase), 1.f, int(rng.next() & 1), 0.f, 0, d2d::game::unit_key(d2d::game::kSoundOnPlayer, int(said.id)));
         // Run's key let go (0x4691c0): back to walking, unless the toggle runs.
-        if (run_held && !function_held(keys::kRun)) { send(cmd::Run{ false }); run_held = false; }
+        if (run_held && !function_held(keys::kRun)) { send(cmd::Run{ false }); run_held = false; pad.gait.run_ended(); }
         // The wheel's functions (Previous / Next Skill by default) when nothing else scrolls.
         if (pad_field_or_free())
             for (const auto& [steps, turned] : { std::pair{ mouse.wheel_up, keys::kWheelUp }, std::pair{ mouse.wheel_down, keys::kWheelDown } })

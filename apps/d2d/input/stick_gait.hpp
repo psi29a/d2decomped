@@ -20,6 +20,8 @@ struct StickGait {
     [[nodiscard]] std::optional<bool> step(bool running, bool active, float tilt, std::uint32_t now_ms);
     /** The toggle's press: the running to set, or nothing when the hero walks already. */
     [[nodiscard]] std::optional<bool> toggle(bool running);
+    /** The held Run key is up: the hero walks, and no tilt brings the run back. */
+    void run_ended() { eased = false; low_since = 0; }
 };
 
 inline std::optional<bool> StickGait::step(bool running, bool active, float tilt, std::uint32_t now_ms) {
