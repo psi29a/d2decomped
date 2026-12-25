@@ -33,9 +33,11 @@ namespace d2d::rules {
 
 // The skill tree's tooltip (FUN_004abf60 -> FUN_004eef00, 0x4ef3ce..0x4ef3fb):
 // kept at the icon's left - 0x18 and its bottom + the text's height + 3,
-// not centred: the box hangs under the icon.
-[[nodiscard]] constexpr std::array<int, 4> skill_tree_tip_box(int icon_left, int icon_bottom, int text_w, int text_h, int screen_w, int screen_h) {
-    return hover_box(icon_left - 0x18, icon_bottom + text_h + 3, false, text_w, text_h, screen_w, screen_h);
+// not centred. FUN_004ef410 uses the same y but centres at the icon's left.
+[[nodiscard]] constexpr std::array<int, 4> skill_tree_tip_box(int icon_left, int icon_bottom, int text_w, int text_h,
+                                                              int screen_w, int screen_h, bool show_requirements = false) {
+    return hover_box(icon_left - (show_requirements ? 0 : 0x18), icon_bottom + text_h + 3,
+                     show_requirements, text_w, text_h, screen_w, screen_h);
 }
 
 // The span a monster's bar centres in (FUN_00454880, text_area_span): the screen, its right half while a left

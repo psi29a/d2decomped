@@ -252,6 +252,16 @@ int main() try {
     d2d::client::draw_skill_tree_tip(framebuffer, scene, tip);
     assert(framebuffer == at_once);
 
+    levels[0] = 0;
+    stats.values[d2d::d2s::kSkillPts] = 0;
+    hovered(&tip);
+    assert(!tip.lines.empty());
+    assert(tip.box[0] == icon_left - (tip.box[2] - tip.box[0]) / 2);
+
+    stats.values[d2d::d2s::kSkillPts] = 1;
+    hovered(&tip);
+    assert(tip.box[0] == icon_left - 24);
+
     return 0;
 } catch (const std::exception& error) {
     std::fprintf(stderr, "%s\n", error.what());
