@@ -2,6 +2,7 @@
 // Sound output (OpenAL): voice, music, ambience and UI channels.
 #pragma once
 
+#include "audio/sound_cache.hpp"
 #include "audio/sound_reads.hpp"
 #include "common.hpp"
 #include "platform.hpp"
@@ -23,6 +24,7 @@
 #include <exception>
 #include <filesystem>
 #include <future>
+#include <memory>
 #include <optional>
 #include <span>
 #include <string>
@@ -75,6 +77,28 @@ static_assert(unplaced_volume(255, false, 50, 100, 0x100, false, 50, 70) == 88  
 
 struct Audio {
     struct Decoded { ALenum format = 0; ALsizei freq = 0; std::vector<Uint8> pcm; };
+    // A sound copied into OpenAL, on any thread: a song's copy takes a frame's time.
+    class Loaded {
+    public:
+        explicit Loaded(const Decoded& decoded) {
+            alGenBuffers(1, &name_);
+            alBufferData(name_, decoded.format, decoded.pcm.data(), ALsizei(decoded.pcm.size()), decoded.freq);
+        }
+        Loaded(Loaded&& other) noexcept : name_(other.release()) {}
+        Loaded& operator=(Loaded&& other) noexcept { std::swap(name_, other.name_); return *this; }
+        Loaded(const Loaded&) = delete;
+        Loaded& operator=(const Loaded&) = delete;
+        ~Loaded() { if (name_) alDeleteBuffers(1, &name_); }
+        // Asked of the buffer: alGetError would mix in what the other threads do.
+        [[nodiscard]] bool filled() const {
+            ALint bytes = 0;
+            if (name_) alGetBufferi(name_, AL_SIZE, &bytes);
+            return bytes > 0;
+        }
+        [[nodiscard]] ALuint release() noexcept { return std::exchange(name_, 0); }
+    private:
+        ALuint name_ = 0;
+    };
     struct Channel {
         ALuint src = 0, buf = 0;
         ALuint right_src = 0, right_buf = 0;     // a split world sound: src the left speaker, this the right
@@ -171,14 +195,15 @@ struct Audio {
     }
     // Songs are ~20 MB WAVs (240 ms to read): decoded on a worker with its
     // own MPQ handles (StormLib handles aren't shared across threads).
-    std::future<std::optional<Decoded>> music_job;
+    std::future<std::optional<Loaded>> music_job;
     // Replaced jobs still running: an async future's destructor waits for
     // its task, so they're let finish here instead of on the frame.
-    std::vector<std::future<std::optional<Decoded>>> music_dropped;
+    std::vector<std::future<std::optional<Loaded>>> music_dropped;
     int music_job_sound = 0;
     float music_job_gain = 1.f;
     bool music_job_stereo = false;               // the song's row's Stereo, given to `music` once it lands
     std::unordered_map<std::string, std::vector<std::byte>> file_cache;
+    SoundCache<Decoded> recent_sounds{ 24u << 20 };
 
     void init() {
         dev = alcOpenDevice(nullptr);
@@ -194,7 +219,8 @@ struct Audio {
         video_stop();
         for (auto* channel : { &voice, &music, &music_old, &ambience, &ambience_old, &ui_sounds, &rain, &quake_loop }) stop(*channel);
         for (auto& channel : sfx) stop(channel);
-        if (music_job.valid()) music_job.wait();
+        music_dropped.clear();                   // each waits for its task, and frees its buffer while there's a context
+        music_job = {};
         alcMakeContextCurrent(nullptr);
         if (ctx) alcDestroyContext(ctx);
         if (dev) alcCloseDevice(dev);
@@ -244,10 +270,14 @@ struct Audio {
         for (auto& channel : sfx) if (channel.owner && !live(channel.owner)) stop(channel);
     }
     bool start(Channel& channel, const Decoded& decoded, float gain, bool loop, int index) {
+        if (ok) return start(channel, Loaded(decoded), gain, loop, index);
         stop(channel);
-        if (!ok) return false;
-        alGenBuffers(1, &channel.buf);
-        alBufferData(channel.buf, decoded.format, decoded.pcm.data(), ALsizei(decoded.pcm.size()), decoded.freq);
+        return false;
+    }
+    bool start(Channel& channel, Loaded&& loaded, float gain, bool loop, int index) {
+        stop(channel);
+        if (!loaded.filled()) return false;
+        channel.buf = loaded.release();
         alGenSources(1, &channel.src);
         alSourcei(channel.src, AL_BUFFER, ALint(channel.buf));
         alSourcef(channel.src, AL_GAIN, out_gain(channel, gain));
@@ -512,12 +542,26 @@ struct Audio {
         }
         return wav;
     }
+    std::shared_ptr<const Decoded> unpacked(const GameData& game_data, const GameData::Sound& snd, int index) {
+        if (auto kept = recent_sounds.find(index)) return kept;
+        const auto wav = read_wav(game_data, snd, index);
+        if (!wav) return nullptr;
+        auto decoded = decode(*wav);
+        if (!decoded) {
+            d2d::log::warn("sound {}: {}", index, SDL_GetError());
+            unplayable.insert(index);
+            return nullptr;
+        }
+        auto sound = std::make_shared<const Decoded>(std::move(*decoded));
+        recent_sounds.keep(index, sound, sound->pcm.size());
+        return sound;
+    }
     void play(Channel& channel, const GameData& game_data, int index) {
         stop(channel);
         if (!ok || index <= 0 || std::size_t(index) >= game_data.sounds.size()) return;
         const auto& snd = game_data.sounds[std::size_t(index)];
         // 0x4818f0
-        if (const auto wav = read_wav(game_data, snd, index); wav && start(channel, *wav, float(std::clamp(snd.volume, 0, 255)) / 255.f, snd.loop, index)) {
+        if (const auto decoded = unpacked(game_data, snd, index); decoded && start(channel, *decoded, float(std::clamp(snd.volume, 0, 255)) / 255.f, snd.loop, index)) {
             channel.solo = snd.solo;
             channel.stereo = snd.stereo;
             set_gain(channel, channel.gain);
@@ -536,19 +580,12 @@ struct Audio {
         if (!ok || !mix.audible || mix.volume <= 0 || unplayable.contains(index)) return nullptr;
         auto& channel = free_channel();
         stop(channel);
-        const auto wav = read_wav(game_data, snd, index);
-        if (!wav) return nullptr;
-        if (direct_channels && (!three_d() || snd.stereo)) {   // a 3D slot is one buffer DirectSound3D places; a Stereo row's is a stereo slot
-            const auto decoded = decode(*wav);
-            if (!decoded) {
-                d2d::log::warn("sound {}: {}", index, SDL_GetError());
-                unplayable.insert(index);
-                return nullptr;
-            }
+        const auto decoded = unpacked(game_data, snd, index);
+        if (!decoded) return nullptr;
+        if (direct_channels && (!three_d() || snd.stereo))   // a 3D slot is one buffer DirectSound3D places; a Stereo row's is a stereo slot
             start_split(channel, *decoded, snd.loop, index);
-        } else {
-            start(channel, *wav, 1.f, snd.loop, index);
-        }
+        else
+            start(channel, *decoded, 1.f, snd.loop, index);
         if (!channel.src) return nullptr;
         channel.placed = true;
         channel.solo = snd.solo;
@@ -610,7 +647,7 @@ struct Audio {
         music_job_loop = loop;
         music_job_stereo = false;                // a fixed-path song has no row; play_music sets a row's
         if (music_job.valid()) music_dropped.push_back(std::move(music_job));
-        music_job = std::async(std::launch::async, [dir = game_data.data_dir, song_path = std::move(path)]() -> std::optional<Decoded> {
+        music_job = std::async(std::launch::async, [dir = game_data.data_dir, song_path = std::move(path)]() -> std::optional<Loaded> {
             // An MPQ that won't open is left out, one that won't read is no
             // song (update's get() would rethrow it on the main thread).
             try {
@@ -621,7 +658,9 @@ struct Audio {
                         catch (const std::exception& error) { d2d::log::warn("music: {}", error.what()); }
                     }
                 const auto wav = song_mpqs.try_read(song_path);
-                return wav ? decode(*wav) : std::nullopt;
+                const auto decoded = wav ? decode(*wav) : std::nullopt;
+                if (!decoded) return std::nullopt;
+                return Loaded(*decoded);
             } catch (const std::exception& error) {
                 d2d::log::warn("music {}: {}", song_path, error.what());
                 return std::nullopt;
@@ -805,9 +844,9 @@ struct Audio {
         step_ducks();
         std::erase_if(music_dropped, [](const auto& dropped) { return dropped.wait_for(std::chrono::seconds(0)) == std::future_status::ready; });
         if (music_job.valid() && music_job.wait_for(std::chrono::seconds(0)) == std::future_status::ready) {
-            auto decoded = music_job.get();
-            if (!decoded) d2d::log::warn("music {}: not loaded", music_job_sound);
-            else if (music.sound == music_job_sound && start(music, *decoded, music_job_gain, music_job_loop, music_job_sound)) {
+            auto song = music_job.get();
+            if (!song) d2d::log::warn("music {}: not loaded", music_job_sound);
+            else if (music.sound == music_job_sound && start(music, std::move(*song), music_job_gain, music_job_loop, music_job_sound)) {
                 music.stereo = music_job_stereo;     // start cleared it: a Stereo song is no 3D slot
                 set_gain(music, music_job_gain);
                 if (const auto found = song_resume.find(music.sound); found != song_resume.end() && found->second > 0)
