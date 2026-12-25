@@ -1,0 +1,169 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+"""More server hit functions a monster's missile runs: the oracle for test_monster_hit_slots.
+
+    D2_MPQ_DIR=... D2_BUILD=... D2_PATCH_INSTALLER=... \
+        .venv/bin/python monster_hit_slots.py [--mutation-check] > ../../tests/monster_hit_slots_cases.inc
+
+game.exe's tables loaded (skill_tips.boot); each function runs for real on a missile unit (type 3)
+whose class is a real Missiles.txt row (its sHitPar and sub-missile columns varied), with the callees
+named below hooked: they stand for the unit and stat layer, not the claim. Each section holds a model
+written from the disassembly; every case is checked against it, and `--mutation-check` breaks the
+model one way at a time and fails unless some case catches each.
+
+- Hit 56, FUN_005acc50 (diablogeddoncontrol, rows 577 and 670): with an owner (FUN_00552fd0), the
+  record FUN_005a89a0 builds for the missile with no target (its stack 0) has the row's HitFlags (+0xa8)
+  and ResultFlags (+0xac) OR-ed in and is walked (FUN_0056bad0) over sHitPar1 (+0x4c) subtiles of
+  the missile's own subtile; sHitPar1 under 1 takes the skill's aurarangecalc (skill +0x64,
+  FUN_00646ca0), at least 1, and a skill outside the table ends it with no walk and no sub. Then
+  HitSubMissile1 (+0x24) when 0 or more: FUN_0056ede0 (skill, level, class, x, y). Returns 1.
+"""
+import struct
+import sys
+
+import skill_tips
+from unicorn.x86_const import UC_X86_REG_ECX, UC_X86_REG_EDX
+
+SKILL = 0x40
+
+
+def signed(value, bits=32):
+    return value - (1 << bits) if value >> (bits - 1) else value
+
+
+class Run:
+    """One booted game.exe with the hooks every section shares."""
+
+    def __init__(self):
+        e = self.e = skill_tips.boot()
+        tables = e.r32(0x744304)
+        self.records, self.count = e.r32(tables + 0xB64), e.r32(tables + 0xB6C)
+        self.skills = e.r32(tables + 0xB98)
+        self.game, self.owner, self.missile, self.target, self.path = (e.alloc(0x100) for _ in range(5))
+        e.w32(self.missile, 3)
+        e.w32(self.missile + 0x2C, self.path)
+        self.state = {"owned": 1, "skill": SKILL, "calc": 0, "calc_args": [], "walk": [], "roll": [], "sub": []}
+        state = self.state
+
+        def owner(h):
+            return self.owner if state["owned"] else 0
+
+        def calc(h):
+            state["calc_args"].append((h.arg(0), h.arg(1)))
+            assert h.arg(0) == self.owner
+            return state["calc"] & 0xFFFFFFFF
+
+        def roll(h):            # FUN_005a89a0: ECX the game, EDX the owner; the missile, the target, the record
+            h.mu.mem_write(h.arg(2), bytes(0x70))
+            assert h.arg(0) == self.missile and h.mu.reg_read(UC_X86_REG_EDX) == self.owner
+            state["roll"].append(h.arg(1))
+            return 0
+
+        def walk(h):            # x, y, radius, record, 0
+            record = h.arg(3)
+            state["walk"].append((h.arg(0), h.arg(1), h.arg(2), h.r32(record), h.r16(record + 4), h.arg(4)))
+            return 1
+
+        def sub(h):             # EDX the owner; skill, level, class, x, y
+            state["sub"].append((h.mu.reg_read(UC_X86_REG_EDX), h.arg(0), h.arg(1), h.arg(2), h.arg(3), h.arg(4)))
+            return 1
+
+        e.hook(0x552FD0, owner, 0)
+        e.hook(0x64A280, lambda h: state["skill"] & 0xFFFFFFFF, 1)
+        e.hook(0x64A210, lambda h: 1, 1)
+        e.hook(0x646CA0, calc, 4)
+        e.hook(0x6488C0, lambda h: 100, 1)
+        e.hook(0x648900, lambda h: 200, 1)
+        e.hook(0x5A89A0, roll, 3)
+        e.hook(0x56BAD0, walk, 5)
+        e.hook(0x56EDE0, sub, 5)
+
+    def row(self, index):
+        return self.records + index * 0x1A4
+
+    def reset(self):
+        for key in ("calc_args", "walk", "roll", "sub"):
+            self.state[key].clear()
+
+
+# ---- hit 56 -----------------------------------------------------------------------------------
+
+ARMAGEDDON_ROWS = (577, 670)
+CALL_56 = ("none", "no_owner", "no_skill_walk", "radius_not_clamped", "sub_without_owner",
+           "flags_dropped", "roll_with_target", "sub_always")
+
+
+def model_56(row, par1, sub, skill_ok, calc, owned, hit_flags, result_flags, defect="none"):
+    """What FUN_005acc50 asks of its neighbours: (walked, radius, flags, rolled with target, sub class or -1)."""
+    if not owned and defect != "no_owner":
+        return (0, 0, 0, 0, sub if defect == "sub_without_owner" else -1)
+    radius = par1
+    if par1 < 1:
+        if not skill_ok and defect != "no_skill_walk":
+            return (0, 0, 0, 0, -1)
+        radius = calc if defect == "radius_not_clamped" else max(calc, 1)
+    flags = (0, 0) if defect == "flags_dropped" else (hit_flags, result_flags)
+    made = sub if sub >= 0 else (0 if defect == "sub_always" else -1)
+    return (1, radius, flags, 1 if defect == "roll_with_target" else 0, made)
+
+
+def run_56(run, mutate):
+    e, state = run.e, run.state
+    cases = []
+    for row in ARMAGEDDON_ROWS:
+        record = run.row(row)
+        assert e.r16(record + 0xE) == 56
+        e.w32(run.missile + 4, row)
+        own_par1, own_sub = e.r32(record + 0x4C), signed(e.r16(record + 0x24), 16)
+        hit_flags, result_flags = e.r32(record + 0xA8), e.r16(record + 0xAC)
+        for par1 in sorted({signed(own_par1), -1, 0, 1, 7}):
+            for sub in sorted({own_sub, -1}):
+                for skill_ok in (1, 0):
+                    for calc in (-3, 0, 1, 4):
+                        if par1 > 0 and (not skill_ok or calc != 0):
+                            continue                  # the calc is read only when sHitPar1 is under 1
+                        for owned in (1, 0):
+                            e.w32(record + 0x4C, par1 & 0xFFFFFFFF)
+                            e.mu.mem_write(record + 0x24, struct.pack("<h", sub))
+                            state.update(owned=owned, skill=SKILL if skill_ok else -1, calc=calc)
+                            run.reset()
+                            ret = e.call(0x5ACC50, ecx=run.game, edx=run.missile)
+                            assert ret == 1, f"hit 56 returned {ret}"
+                            walked = state["walk"]
+                            made = state["sub"]
+                            got = (len(walked), walked[0][2] if walked else 0,
+                                   (walked[0][3], walked[0][4]) if walked else 0,
+                                   1 if state["roll"] and state["roll"][0] != 0 else 0, made[0][3] if made else -1)
+                            if walked:
+                                assert walked[0][:2] == (100, 200) and walked[0][5] == 0, walked[0]
+                            if made:
+                                assert made[0][0] == run.owner and made[0][2] == 1
+                                assert (made[0][4], made[0][5]) == (100, 200)
+                            cases.append((row, par1, sub, skill_ok, calc, owned, hit_flags, result_flags, got))
+        e.w32(record + 0x4C, own_par1)
+        e.mu.mem_write(record + 0x24, struct.pack("<h", own_sub))
+    for case in cases:
+        row, par1, sub, skill_ok, calc, owned, hit_flags, result_flags, got = case
+        want = model_56(row, par1, sub, skill_ok, calc, owned, hit_flags, result_flags)
+        assert got == want, f"hit 56 {case}: game.exe {got}, model {want}"
+    if mutate:
+        for defect in CALL_56[1:]:
+            caught = any(model_56(*case[:8], defect=defect) != case[8] for case in cases)
+            assert caught, f"hit 56 mutation not caught: {defect}"
+    return cases
+
+
+def main():
+    mutate = "--mutation-check" in sys.argv
+    run = Run()
+    print("// Stock game.exe 1.14d; generated by tools/emu/monster_hit_slots.py.")
+    print("// Hit 56, FUN_005acc50: { row, sHitPar1, HitSubMissile1, skill valid, calc1, owner, walked, radius, sub class (-1: none) }")
+    print("inline constexpr ControlCase kControlCases[] = {")
+    for row, par1, sub, skill_ok, calc, owned, hit_flags, result_flags, got in run_56(run, mutate):
+        print(f"    {{ {row}, {par1}, {sub}, {skill_ok}, {calc}, {owned}, {got[0]}, {got[1]}, {got[4]} }},")
+    print("};")
+    if mutate:
+        print("ok: hit 56 and its mutations", file=sys.stderr)
+
+
+if __name__ == "__main__":
+    main()

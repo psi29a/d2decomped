@@ -703,6 +703,11 @@ d2d: fight/missiles.cpp case 56 reads the same, cited from the decompile, no ora
 on the burst at the missile's spot with sHitPar1 else the skill's aurarange, and the one sub missile on
 that spot. Not examined: the OR of record +0xa8 / +0xac into the roll's flags.
 
+A monster's (diablogeddoncontrol, rows 577 and 670, sHitPar1 3): `missiles_update`'s `armageddon`, once on the unit it
+struck or where its flight ended, and the unit takes no blow of its own (it returns 1). The walk is hit 24's record
+(physical first). sHitPar1 under 1 (the skill's calc) and FUN_0056ede0's owner-within-100-subtiles gate are not modelled.
+`tools/emu/monster_hit_slots.py` runs game.exe's, `test_monster_hit_slots` holds d2d to it.
+
 ## Standing missiles: the wrappers and the path getters
 
 Re-check each with `python3 tools/ghidra/fn.py <addr>`. Cited, not run in

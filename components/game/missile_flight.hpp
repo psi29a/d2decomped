@@ -191,7 +191,7 @@ void missiles_update(const Level& level, std::vector<Missile>& ms_, std::span<Fo
             const int low = missile.src.a2_min << 8, high = missile.src.a2_max << 8;
             return low > 0 && high > 0 ? low + int(missile_seed(missile, game_seed)(high - low)) : 0;
         };
-        const int physical = missile.info->hit_func == 24 ? physical_roll() : 0;
+        const int physical = missile.info->hit_func == 24 || missile.info->hit_func == 56 ? physical_roll() : 0;
         const int rolled = element_roll(missile);
         const int flags = missile.info->result_flags;
         if (!d2d::rules::area_hit_rolls(flags)) return;
@@ -213,6 +213,24 @@ void missiles_update(const Level& level, std::vector<Missile>& ms_, std::span<Fo
             foe.shot_by.push_back(missile.owner);
             foe.struck_by(missile.info->hit_class, scale == 2);
         }
+    };
+    // Hit 56 (FUN_005acc50: diablogeddoncontrol), on the unit it struck or where its flight ended, once (a spent
+    // marker in `struck`): with an owner (FUN_00552fd0), the record FUN_005a89a0 rolls for the missile with no
+    // target (physical first, then its element: as hit 24's) walked over sHitPar1 subtiles of its subtile
+    // (FUN_0056bad0; sHitPar1 under 1 is its skill's aurarangecalc, taken here only from `area_radius`, and with no skill
+    // (Missile::skill) it ends at once), then
+    // HitSubMissile1 where it is (FUN_0056ede0, its skill and level: no blow, no walk is needed for it). It
+    // returns 1 whatever happened: the unit it struck takes no blow of its own and the missile ends.
+    // tools/emu/monster_hit_slots.py. Not modelled: FUN_0056ede0's own gate, the owner within 100 subtiles.
+    static constexpr int kWentOff = -1000000;
+    const auto armageddon = [&](Missile& missile) {
+        if (!missile.info || missile.info->hit_func != 56 || missile.owner < 0 || missile.friendly || missile.visual_only) return;
+        if (std::ranges::contains(*missile.struck, kWentOff)) return;
+        if (missile.info->hit_par1 < 1 && missile.skill < 0) return;   // no skill for its calc: nothing walked, no sub (FUN_005acc50 returns 1)
+        missile.struck->push_back(kWentOff);
+        if (missile.info->hit_par1 > 0) missile.area_radius = missile.info->hit_par1;
+        area_hit(missile);
+        if (const auto* sub = missile.info->hit_sub_info) laid.push_back(missile_from(missile, *sub, missile.x, missile.y, 0, 0, now_ms));
     };
     // Hit 25 (FUN_005ab820 -> FUN_005ab700: pantherpotgreen), on the unit it struck or where its flight
     // ended: with an owner (FUN_00552fd0), from that unit's subtile, else its own (flags 0x1f: [5] / [6]),
@@ -700,6 +718,10 @@ void missiles_update(const Level& level, std::vector<Missile>& ms_, std::span<Fo
                 area_hit(missile);
                 return true;
             }
+            if (hit_func == 56 && !missile.friendly) {   // returns 1 too (also with no owner), after its sub
+                armageddon(missile);
+                return true;
+            }
             // Hit 43 (FUN_005ac350: the overseers' healing vortex, CollideFriend: a minion or a player alike) heals
             // the unit and deals nothing: it returns CollideKill (0x5ac46d), 1 ends, 0 passes the unit by; with no
             // skill it heals nothing and returns 1 (0x5ac3d2).
@@ -941,6 +963,7 @@ void missiles_update(const Level& level, std::vector<Missile>& ms_, std::span<Fo
         if (now_ms >= missile.dies || missile.flight_over) {
             hit_spawn(missile);
             area_hit(missile);                           // FUN_005adf10(0, 1): hit 1 or 24 with no unit
+            armageddon(missile);                         // hit 56 the same
         }
         if (now_ms < missile.dies || (missile.info && missile.info->always_explode)) {
             rock_shards(missile);
