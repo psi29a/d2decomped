@@ -1227,7 +1227,7 @@ auto World::apply(const Command& command, std::uint32_t now_ms) -> void {
         const int monster_index = use_skill.unit_type == 1 ? fight.monster_index(use_skill.unit) : -1;
         Fight::Hero* const struck_player = use_skill.unit_type == 0 ? fight.hero_of(use_skill.unit) : nullptr;
         const bool pvp = struck_player && fight.may_strike(*struck_player);
-        actor->attack_player = -1;
+        const int queued_player = std::exchange(actor->attack_player, -1);
         // A converted monster is the player's side: the cursor never picks it, so no attack.
         // FUN_00467a10 gives a converted monster as a null target, so the click walks (attacks in
         // place with shift) and a held attack never targets it (cursor-units.md "The click's own
@@ -1333,6 +1333,7 @@ auto World::apply(const Command& command, std::uint32_t now_ms) -> void {
         } else if (skill && self_cast(*skill)) {                                            // Holy Shield: where the player stands
             if (fight.cast(use_skill.skill, now_ms, std::pair{ use_skill.x, use_skill.y }, use_skill.unit, use_skill.unit_type)) { actor->player.walking = false; actor->interact_npc = -1; }
         } else if (skill && direct && (skill->srvdofunc == ServerDoFunction::kCharge || skill->srvdofunc == ServerDoFunction::kLeapAttack)) {
+            if (no_landing) actor->attack_player = queued_player;
             if (actor->pmode >= 0 || no_landing) return;
             actor->move_x = use_skill.x; actor->move_y = use_skill.y;
             own_attack(use_skill.skill, entry);
