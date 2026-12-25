@@ -2124,7 +2124,8 @@ int main(int argc, char** argv) try {
             // Life is kept in 256ths (0057c852): two half points are one, and
             // a life under one point after a hit is dead (0057c865).
             {
-                Monster fine = pet.monster;
+                Monster fine = pet.monster;   // the pet the thorns just killed: put back in a living mode
+                fine.mode = "NU";
                 fine.hit_points = 3;
                 fine.life_frac = 0;
                 assert(!hurt(*data, fine, 0, now_ms, 128) && fine.hit_points == 3 && fine.life_frac == 128);
