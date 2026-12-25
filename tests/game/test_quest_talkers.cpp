@@ -9,8 +9,8 @@
 #include <ai/units.hpp>
 #include <ds1.hpp>
 #include <gamedata.hpp>
-#include <level_ids.hpp>
 #include <level.hpp>
+#include <level_ids.hpp>
 #include <monster_ids.hpp>
 #include <npc.hpp>
 #include <npc_talkers.hpp>
