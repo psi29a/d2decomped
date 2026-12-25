@@ -170,7 +170,7 @@ def main():
         for patch in MUTATIONS[name]:
             try:
                 run_check(options.exe, check, (patch,))
-            except (AssertionError, RuntimeError, Fatal):
+            except (AssertionError, Fatal):
                 caught += 1
                 print(f"mutation {name} @{patch[0]:x}: caught")
             except SystemExit as stop:
