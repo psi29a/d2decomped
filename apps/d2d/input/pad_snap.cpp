@@ -8,12 +8,14 @@
 
 namespace d2d::client::pad {
 
+// The smallest box there; of two as small (a held item's places overlap) the one whose centre is nearer.
 int box_at(std::span<const SnapBox> boxes, int at_x, int at_y) {
-    int best = -1, best_area = 0;
+    int best = -1, best_area = 0, best_off = 0;
     for (int index = 0; index < int(boxes.size()); ++index) {
         const auto& box = boxes[std::size_t(index)];
         if (!box.contains(at_x, at_y)) continue;
-        if (const int area = box.width * box.height; best < 0 || area < best_area) { best = index; best_area = area; }
+        const int area = box.width * box.height, off = std::abs(box.centre_x() - at_x) + std::abs(box.centre_y() - at_y);
+        if (best < 0 || area < best_area || (area == best_area && off < best_off)) { best = index; best_area = area; best_off = off; }
     }
     return best;
 }

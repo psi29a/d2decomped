@@ -81,6 +81,9 @@ int main() try {
     assert(box_step(beside, 29, 58, 1, 0) == 1);
     assert(box_step(beside, 29, 58, -1, 0) == -1);
     assert(box_at(beside, 70, 10) == 1 && box_at(beside, 150, 10) == -1);
+    // A two-cell item's places overlap: the nearer centre's, whichever comes first.
+    const std::vector<SnapBox> places{ { .x = 0, .y = 0, .width = 58, .height = 29 }, { .x = 29, .y = 0, .width = 58, .height = 29 } };
+    assert(box_at(places, 32, 14) == 0 && box_at(places, 55, 14) == 1);
 
     // LT: bag to the left panel and back; with no left panel, bag to body and back.
     const std::vector<SnapBox> alone = { { .width = 1, .height = 1, .side = SnapSide::Bag }, { .width = 1, .height = 1, .side = SnapSide::Body } };
