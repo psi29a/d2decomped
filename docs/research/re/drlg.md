@@ -1597,6 +1597,23 @@ status, links +0x1c / +0xe8; FUN_0061b210 moves it).
   agrees, the room1 goes. FUN_0061ba30 wants no flag 0x400000 and status
   > 1. In a town (FUN_006426a0: levels 1, 0x28, 0x4b, 0x67, 0x6d) or the
   Arreat Summit (0x78), every room of the level must be at ≥ 2.
+  FUN_0061a3f0(act, room1) asserts (0x3dd null act, 0x3de act +0x50 set,
+  0x3df null room1) and asks FUN_0061ba30(room1 +0x10). That one answers 0
+  at once while room2 +0x28 has 0x400000, then (FUN_0066c0b0 and
+  FUN_00642a00 only assert: a null room2, level +0x58 or act +0x1b4, or the
+  act's client bit +0x8c, are fatal 0x42b..0x42d, 0x2e7) while +0x44 < 2,
+  then, for a town or the Summit, 0 while any room on the level's list
+  (level +0x10, next +0x24) has +0x44 < 2, else 1.
+  - The pin: FUN_0061aed0(room1, on) is a null-checked thunk to
+    FUN_0061bac0(room1 +0x10, on): on 0 sets 0x400000, nonzero clears it
+    (one bit, not a count). Its 22 callers are portal and quest objects.
+    FUN_0056d130 pins both ends of a portal it opens: the room holding the
+    spot (FUN_00463740) and the twin's (FUN_0056cf40) room; FUN_00535430
+    clears both (room, 1) as a town portal pair closes (it removes the two
+    units, FUN_00555600, first). FUN_00581410 pins the red portal twins the
+    same way.
+  - `tools/emu/room_free_gate.py --mutation-check` runs FUN_0061ba30,
+    FUN_0061bac0 and the thunk on made-up levels.
   Then:
   - each unit of the room1 (+0x74, next +0xe8) goes to FUN_005433f0
     (SUnitInactive.cpp). Monsters are stored (FUN_005431f0). Objects are
