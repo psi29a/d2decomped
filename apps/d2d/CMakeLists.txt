@@ -347,6 +347,7 @@ target_sources(d2d PRIVATE
     session/monster_looks.cpp
     session/near_players.cpp
     session/net.cpp
+    session/preload.cpp
     session/setup.cpp
     session/skillpad.cpp
     session/staff_show.cpp
