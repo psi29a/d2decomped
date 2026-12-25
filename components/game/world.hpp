@@ -133,6 +133,8 @@ struct UseCursor { int item = -1; };
 }  // namespace ev
 using Event = std::variant<ev::LevelChanged, ev::Reassigned, ev::Lightning, ev::QuestQuake, ev::OpenUI, ev::Speech, ev::QuestNews, ev::MusicCue, ev::TradeResult, ev::AmbientDip, ev::ServiceResult, ev::Message, ev::StoneOrder, ev::UniqueEvent, ev::UseCursor, ev::Quake>;
 
+using QuestNoticeSerials = std::array<std::uint64_t, d2d::rules::kQuestLogCount>;
+
 // What a client is told after each tick (the S -> C side, network.md):
 // everything it draws and clicks on. In-process these are copies; a LAN
 // host sends them as bytes (encode_view, replication.cpp): a monster's
@@ -276,6 +278,7 @@ struct View {
     std::vector<std::pair<int, int>> stat_sum;   // the player's stats the calcs read (gear, passives, masteries, states: Fight::psum), the non-zero ones
     PanelStats panel;                      // the char panel's numbers as the server has them: gear, passives, states, the skill blocks (FUN_004eda20)
     d2d::rules::QuestLogStates quest_log{};      // log states as the server sends them, by quest (FUN_00544190)
+    QuestNoticeSerials quest_notices{};        // LAN: the latest QuestNews serial for each quest
     d2d::rules::QuestGameFlags game_quests{};    // the game's quest flags (FUN_00544720): 13 done in this game, 15 closed at the first join
     int den_left = 0;                            // the Den's monsters left (the quest log)
     int arreat_left = 0;                         // Rescue on Mount Arreat's soldiers left (the quest log)
