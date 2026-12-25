@@ -65,7 +65,7 @@ int main() try {
             draw.wall_light = &wall;
         }
         if (count % 150 > 100) {                                  // long opaque runs, then blends
-            draw.mix = std::array{ Mix::table, Mix::hole, Mix::add }[std::size_t(below(3))];
+            draw.mix = std::array{ Mix::table, Mix::hole, Mix::share }[std::size_t(below(3))];
             draw.blend = d2d::palette::Blend(below(6));
             draw.hole = &list.holes.front();
             draw.slanted = draw.mix == Mix::table && below(2) == 0;

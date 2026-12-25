@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// test-links: game dt1 palette font dc6 dcc cof
-// test-sources: apps/d2d/common.cpp apps/d2d/scene/render.cpp apps/d2d/render/object_frames.cpp apps/d2d/render/draw_list.cpp apps/d2d/render/tile_blit.cpp apps/d2d/render/world_view.cpp
+// test-links: game dt1 palette font dc6 dcc cof picture
+// test-sources: apps/d2d/common.cpp apps/d2d/scene/render.cpp apps/d2d/render/canvas.cpp apps/d2d/render/object_frames.cpp apps/d2d/render/draw_list.cpp apps/d2d/render/tile_blit.cpp apps/d2d/render/world_view.cpp
 // test-includes: apps/d2d
 // The line round a pad's foe (apps/d2d/render/outline.hpp): one pixel touching the shape all round, holes too, and a dark one beyond.
 #include "common.hpp"
@@ -63,7 +63,7 @@ int main() try {
     };
     assert(pixel_at(70, 80).g == 0xFF && pixel_at(71, 80) == (Rgba{ 255, 72, 48, 0xFF }));
     assert(pixel_at(70, 81) == (Rgba{ 85, 85, 85, 0xFF }) && pixel_at(71, 81) == (Rgba{ 0, 0, 0, 0xFF }));
-    // A roof's see-through circle is the hero's, though the outline's own hole comes first in the list.
+    // A roof's see-through circle is the hero's, though another hole comes first in the list.
     d2d::dt1::Tile tile;
     tile.width = 160;
     tile.height = 80;
@@ -78,6 +78,7 @@ int main() try {
     Lighting lighting;
     lighting.pal = &palettes;
     assert(g_roof_cutout);
+    marks.holes.emplace_back();                                  // an earlier one, not the hero's
     const std::size_t before = marks.draws.size();
     list_world(marks, kScreenWidth, scene, level, 0, 0, 0, {}, -1, -1, nullptr, &lighting, nullptr, nullptr);
     assert(marks.draws.size() > before);

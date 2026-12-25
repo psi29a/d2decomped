@@ -4,6 +4,7 @@
 
 #include "common.hpp"
 #include "input/touch/quest_notice.hpp"
+#include "render/canvas.hpp"
 #include "scene.hpp"
 #include "screen.hpp"
 
@@ -39,7 +40,7 @@ namespace d2d::client {
 // An item's hover text kept for the frame's late draw, over every panel
 // (FUN_00502280's one buffer: the last kept wins). No lines: none kept.
 struct KeptHover { std::vector<TextLine> lines; int left = 0, right = 0, top = 0, bottom = 0; };
-void draw_kept_hover(std::vector<std::uint8_t>& framebuffer, const Scene& scene, const KeptHover& kept);
+void draw_kept_hover(const Canvas& framebuffer, const Scene& scene, const KeptHover& kept);
 
 // The inventory panel (inventory.txt "<Class>2" layout, invchar6.dc6):
 // grid items (panel 1) centred in their w x h cell block, equipped items
@@ -51,7 +52,7 @@ void draw_kept_hover(std::vector<std::uint8_t>& framebuffer, const Scene& scene,
 // right's, each 5 left and its bottom 4 below the box's (0x722100..0x72210c);
 // the two hands' items 4 right, 4 up.
 // (the Cube: draw_storage)
-void draw_inventory(std::vector<std::uint8_t>& framebuffer, const Scene& scene, const Scene::InvLayout& layout,
+void draw_inventory(const Canvas& framebuffer, const Scene& scene, const Scene::InvLayout& layout,
                     const std::vector<d2d::d2s::Item>& items, int mouse_x = -1, int mouse_y = -1, const d2d::rules::Wearer* wearer = nullptr,
                     const std::function<std::string(const d2d::d2s::Item&)>* price = nullptr, bool weapon_set_two = false,
                     const d2d::d2s::Header* header = nullptr,    // the player's quest words (tint_cells)
@@ -82,16 +83,11 @@ void draw_inventory(std::vector<std::uint8_t>& framebuffer, const Scene& scene, 
 // no mouse while one is held. The right-click use's list (FUN_00487740) is the
 // session's use_marks, which draw_inventory passes as stat_list_flag_2; the
 // other callers of FUN_004c21f0 aren't read (char-panel.md "Grid colours").
-inline void tint_box(std::vector<std::uint8_t>& framebuffer, const std::array<int, 4>& rect, const std::array<int, 3>& tint) {
-    const int screen_w = fb_width(framebuffer);
-    for (int y_pos = std::max(rect[1], 0); y_pos < std::min(rect[1] + rect[3], ui_height()); ++y_pos)
-        for (int x_pos = std::max(rect[0], 0); x_pos < std::min(rect[0] + rect[2], screen_w); ++x_pos) {
-            auto* pixel = &framebuffer[(std::size_t(y_pos) * std::size_t(screen_w) + std::size_t(x_pos)) * 4];
-            for (std::size_t channel = 0; channel < 3; ++channel) pixel[channel] = std::uint8_t((tint[channel] + 3 * pixel[channel]) / 4);
-        }
+inline void tint_box(const Canvas& framebuffer, const std::array<int, 4>& rect, const std::array<int, 3>& tint) {
+    framebuffer.box(rect[0], rect[1], rect[0] + rect[2], rect[1] + rect[3], { std::uint8_t(tint[0]), std::uint8_t(tint[1]), std::uint8_t(tint[2]), 0xFF }, kQuarter);
 }
 
-inline void tint_cells(std::vector<std::uint8_t>& framebuffer, const Scene& scene, const d2d::d2s::Item& item, const d2d::rules::Wearer& wearer,
+inline void tint_cells(const Canvas& framebuffer, const Scene& scene, const d2d::d2s::Item& item, const d2d::rules::Wearer& wearer,
                        const std::array<int, 4>& rect, const d2d::d2s::Header* header = nullptr, bool under_cursor = false,
                        bool stat_list_flag_2 = false, bool player_state_36 = false) {
     const auto green_of = [&]() -> std::array<int, 3> {
@@ -120,7 +116,7 @@ struct HeldMark {
     int kind = -1, panel = 0;                                 // an item_panel (the body with the inventory), or kBelt
     std::array<int, 4> rect{};                                // left, top, width, height
 };
-void draw_held_mark(std::vector<std::uint8_t>& framebuffer, const Scene& scene, const HeldMark& mark, int panel);
+void draw_held_mark(const Canvas& framebuffer, const Scene& scene, const HeldMark& mark, int panel);
 
 // Character panel (left of the inventory: the left panels' spot is
 // (panel_dx(), panel_dy()), screen.hpp). Art: invchar6.dc6 frames 0..3. Label and value boxes are
@@ -167,7 +163,7 @@ inline constexpr std::array<std::array<int, 4>, 3> kRatingRows{ { { 160, 144, 15
 // The stat button under (mx, my) (screen), or -1.
 int stat_button_at(int mouse_x, int mouse_y);
 
-void draw_char_panel(std::vector<std::uint8_t>& framebuffer, const Scene& scene, const d2d::d2s::Stats& stats,
+void draw_char_panel(const Canvas& framebuffer, const Scene& scene, const d2d::d2s::Stats& stats,
                      const PanelStats& panel,
                      std::string_view name, int class_idx, int pressed_button = -1);
 
@@ -236,20 +232,20 @@ struct Hud { bool poisoned = false, running = false, run_down = false, weapon_se
              bool transmute_flash_held = false;                                            // rules::TransmuteFlash::holds_tint: the Cube's grid untinted
              HeldMark held_mark{}; };
 // The Help button (FUN_00495180) and its caption over it (FUN_00495030, the level buttons' font).
-void draw_help_button(std::vector<std::uint8_t>& framebuffer, const Scene& scene, const std::string& caption, bool down);
-void draw_hud_hovers(std::vector<std::uint8_t>& framebuffer, const Scene& scene, const std::vector<HudHover>& hovers);
+void draw_help_button(const Canvas& framebuffer, const Scene& scene, const std::string& caption, bool down);
+void draw_hud_hovers(const Canvas& framebuffer, const Scene& scene, const std::vector<HudHover>& hovers);
 // The globes' texts, plain in Font16 with their bottom H-95 (FUN_00498120).
-void draw_globe_texts(std::vector<std::uint8_t>& framebuffer, const Scene& scene, const std::vector<GlobeText>& texts);
+void draw_globe_texts(const Canvas& framebuffer, const Scene& scene, const std::vector<GlobeText>& texts);
 // The worn items' durability alerts (rules::durability_icons), each a
 // PANEL\DuroIcon frame by its bottom-left.
-void draw_durability_icons(std::vector<std::uint8_t>& framebuffer, const Scene& scene, const std::vector<d2d::rules::DurabilityIcon>& icons);
+void draw_durability_icons(const Canvas& framebuffer, const Scene& scene, const std::vector<d2d::rules::DurabilityIcon>& icons);
 // The hands' ammunition alerts (rules::ammo_icons), PANEL\Invwarn frames the same way.
-void draw_ammo_icons(std::vector<std::uint8_t>& framebuffer, const Scene& scene, const std::vector<d2d::rules::AmmoIcon>& icons);
+void draw_ammo_icons(const Canvas& framebuffer, const Scene& scene, const std::vector<d2d::rules::AmmoIcon>& icons);
 // The char panel's hover percentages under the mouse (FUN_004a7ae0: the chance to hit by attack line;
 // FUN_004a7180: to block and to be hit, on the defence), against the client's hover monsters (Hud).
-void draw_char_tooltips(std::vector<std::uint8_t>& framebuffer, const Scene& scene, const d2d::d2s::Stats& stats,
+void draw_char_tooltips(const Canvas& framebuffer, const Scene& scene, const d2d::d2s::Stats& stats,
                         const PanelStats& panel, const Hud& hud, int mouse_x, int mouse_y);
-void draw_hud(std::vector<std::uint8_t>& framebuffer, const Scene& scene, const d2d::d2s::Stats& stats,
+void draw_hud(const Canvas& framebuffer, const Scene& scene, const d2d::d2s::Stats& stats,
               const Hud& hud = {}, int mouse_x = -1, int mouse_y = -1);
 // The run button's hit box (FUN_00497440): x W/2-145..W/2-128 by
 // H-28..H-8. A press plays Sounds.txt 4 (FUN_004b9a00); the release over
@@ -280,7 +276,7 @@ inline bool over_stats_button(int x, int mouse_x, int mouse_y) { return x >= 0 &
 inline bool over_skills_button(int x, int mouse_x, int mouse_y) { return x >= 0 && mouse_x > x && mouse_x < x + 0x21 && mouse_y > ui_height() - 0x8a && mouse_y < ui_height() - 0x66; }
 inline bool over_stats_button(const LevelButtons& buttons, int mouse_x, int mouse_y) { return buttons.on_panel ? over_panel_button(buttons.stats_x, mouse_x, mouse_y) : over_stats_button(buttons.stats_x, mouse_x, mouse_y); }
 inline bool over_skills_button(const LevelButtons& buttons, int mouse_x, int mouse_y) { return buttons.on_panel ? over_panel_button(buttons.skills_x, mouse_x, mouse_y) : over_skills_button(buttons.skills_x, mouse_x, mouse_y); }
-void draw_level_buttons(std::vector<std::uint8_t>& framebuffer, const Scene& scene, const LevelButtons& buttons, int mouse_x, int mouse_y);
+void draw_level_buttons(const Canvas& framebuffer, const Scene& scene, const LevelButtons& buttons, int mouse_x, int mouse_y);
 
 // The stash panel: art frames 0..3 as 2x2 at the left-panel spot, items
 // (location 0, panel 5) in the inventory.txt bank grid.
@@ -297,7 +293,7 @@ std::array<int, 4> grid_rect(const Scene& scene, const Scene::InvLayout& layout,
 // The Cube's also has its Transmute button (FUN_0048edf0, state 0xe).
 // With `grid` and a wearer, each item's cells are tinted as the inventory's
 // (tint_cells: grid's header, uninterruptable and use_marks); null, none.
-void draw_storage(std::vector<std::uint8_t>& framebuffer, const Scene& scene, const std::vector<d2d::d2s::Item>& items,
+void draw_storage(const Canvas& framebuffer, const Scene& scene, const std::vector<d2d::d2s::Item>& items,
                   const d2d::dc6::Sprite& art, const Scene::InvLayout& layout, int panel,
                   int mouse_x, int mouse_y, const d2d::rules::Wearer* wearer, bool transmute_down = false,
                   KeptHover* tip = nullptr, const d2d::game::HoverPlace& place = {},    // as draw_inventory's
@@ -314,7 +310,7 @@ bool transmute_at(const Scene& scene, int mouse_x, int mouse_y);
 // tooltips 0x1023 / 0x1022), their accept beside their grid.
 // Gold: a click on our bar opens the gold box (store.hpp GoldBox, mode 2).
 enum class TradeClick { kNone, kAccept, kDecline, kOurGrid, kGold };
-void draw_trade(std::vector<std::uint8_t>& framebuffer, const Scene& scene, int state, const std::string& with, const std::string& our_name,
+void draw_trade(const Canvas& framebuffer, const Scene& scene, int state, const std::string& with, const std::string& our_name,
                 const std::vector<d2d::d2s::Item>& theirs, const std::vector<d2d::d2s::Item>& ours, std::uint32_t their_gold,
                 std::uint32_t our_gold, const std::string* typing, int mouse_x, int mouse_y, const d2d::rules::Wearer* wearer,
                 int difficulty = 0);   // the game's: a quest item from an easier one is red
@@ -331,7 +327,7 @@ std::vector<std::array<int, 4>> trade_boxes(const Scene& scene, int state);
 // useable item (Items +0x11d, FUN_00628c20) the key bound to that slot's
 // Use Belt (0x722404; keys::label_key) in font 1, gold (4), cut to
 // 28 px, at its box's left + 2, baseline bottom - 2 (FUN_00499040).
-void draw_belt(std::vector<std::uint8_t>& framebuffer, const Scene& scene, const std::vector<d2d::d2s::Item>& items,
+void draw_belt(const Canvas& framebuffer, const Scene& scene, const std::vector<d2d::d2s::Item>& items,
                int mouse_x, int mouse_y, const d2d::rules::Wearer* wearer, bool popup, const std::array<std::string, 4>& keys = {}, bool pad_bar = false,
                const std::function<std::string(const d2d::d2s::Item&)>* price = nullptr);   // price: a store's sell value, on top of the hover
 
@@ -395,7 +391,7 @@ int automap_cel(const Scene& scene, const Level& level, int orientation, int mai
 void automap_icons(const GameData& game_data, const Level& level, Automap& automap, float player_x, float player_y,
                    const std::vector<UnitState>& states, std::span<const d2d::game::Monster> monsters = {}, const d2d::game::Spawning* spawning = nullptr);
 
-void draw_automap(std::vector<std::uint8_t>& framebuffer, const Scene& scene, const Automap& automap, float player_x, float player_y);
+void draw_automap(const Canvas& framebuffer, const Scene& scene, const Automap& automap, float player_x, float player_y);
 
 // The layer's saved cells into `automap` (FUN_00458750), and its new ones
 // out (FUN_004584c0); `dir` "" saves nothing.
@@ -442,7 +438,7 @@ int waypoint_row_at(const Scene& scene, const WaypointUI& waypoints, const d2d::
 // Tab under the cursor (open acts only), or -1.
 int waypoint_tab_at(const d2d::d2s::Header& header, bool expansion, int mouse_x, int mouse_y);
 
-void draw_waypoints(std::vector<std::uint8_t>& framebuffer, const Scene& scene, const WaypointUI& waypoints,
+void draw_waypoints(const Canvas& framebuffer, const Scene& scene, const WaypointUI& waypoints,
                     const d2d::d2s::Header& header, bool expansion, int current_level, int mouse_x, int mouse_y);
 
 // The quest log (QuestLog.cpp: FUN_004a34f0 draws it), a left-hand panel
@@ -552,7 +548,7 @@ inline int quest_slot_at(int mouse_x, int mouse_y) {
 }
 // Returns true when a done animation starts (the caller plays
 // cursor_questdone, Sounds.txt 14).
-bool draw_quest_log(std::vector<std::uint8_t>& framebuffer, const Scene& scene, QuestLog& quest_log, const d2d::rules::QuestBits& quest_bits,
+bool draw_quest_log(const Canvas& framebuffer, const Scene& scene, QuestLog& quest_log, const d2d::rules::QuestBits& quest_bits,
                     const QuestState& quest_state, std::uint32_t now_ms, bool expansion, int mouse_x, int mouse_y);
 // The Quest Log button (UI 0x11, FUN_004a2a80): levelsocket and the level
 // button as New Stats', its label "Quest Log" (3928) centred over it. Its
@@ -567,6 +563,6 @@ QuestLogButton quest_log_button(const QuestLog& quest_log, bool left_open, bool 
 inline bool over_quest_log_button(const QuestLogButton& button, int mouse_x, int mouse_y) {
     return button.x0 >= 0 && mouse_x > button.x0 && mouse_x < button.x1 && mouse_y > button.y0 && mouse_y < button.y1;
 }
-void draw_quest_log_button(std::vector<std::uint8_t>& framebuffer, const Scene& scene, const QuestLogButton& button, bool held, int mouse_x, int mouse_y);
+void draw_quest_log_button(const Canvas& framebuffer, const Scene& scene, const QuestLogButton& button, bool held, int mouse_x, int mouse_y);
 
 }  // namespace d2d::client

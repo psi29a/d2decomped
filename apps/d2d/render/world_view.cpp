@@ -2,6 +2,7 @@
 // Definitions for render/world_view.hpp: drawing the world: tiles, walls, units, lights.
 #include "render/world_view.hpp"
 
+#include "render/canvas.hpp"
 #include "render/draw_list.hpp"
 #include "render/object_frames.hpp"
 #include "render/outline.hpp"
@@ -23,6 +24,7 @@
 #include <motion.hpp>
 #include <overlays.hpp>
 #include <palette.hpp>
+#include <picture.hpp>
 #include <roof_pops.hpp>
 #include <room_tiles.hpp>
 #include <rules.hpp>
@@ -342,7 +344,8 @@ void list_world(DrawList& list, int screen_w,
                        [&](int red, int green, int blue) { return upal_splash.nearest(red, green, blue); });
         for (const auto& star : stars.stars) {
             if (star.x < 0 || star.y < 0 || star.x >= screen_w || star.y >= screen_h) continue;
-            if (star.colour) list.draws.push_back({ .pixels = &kEachIndex[star.colour], .width = 1, .height = 1, .left = star.x, .top = star.y, .palettes = &upal_splash });
+            static const std::array<d2d::picture::Id, 256> each_index;
+            if (star.colour) list.draws.push_back({ .pixels = &kEachIndex[star.colour], .picture = each_index[star.colour].number, .width = 1, .height = 1, .left = star.x, .top = star.y, .palettes = &upal_splash });
         }
         stars.step(elapsed_ms, screen_w, screen_h);
     }
@@ -497,7 +500,7 @@ void list_world(DrawList& list, int screen_w,
             const int at_x = piece.x + shift;
             if (at_x < left || at_x >= right || piece.y < 0 || piece.y >= ui_height() - 0x2f) return;
             if (const auto frames = sprites[std::size_t(piece.kind)].frames(); piece.frame < int(frames.size()))
-                list_sprite(list, frames[std::size_t(piece.frame)], upal_splash, at_x, piece.y, Mix::add);
+                list_sprite(list, frames[std::size_t(piece.frame)], upal_splash, at_x, piece.y, Mix::share);
         };
         for (const auto& rain_splash : rain->splashes) overlay(scene.rain_splash, rain_splash);
         for (const auto& bubble : rain->bubbles) overlay(scene.mud_bubble, bubble);
@@ -768,7 +771,7 @@ void list_world(DrawList& list, int screen_w,
         }
     }
     draw_units_through({ 1 << 20, 0 });
-    const Hole* cutout = g_roof_cutout ? &list.holes.emplace_back(std::move(hole)) : nullptr;   // not the list's first: a pad's outline has its own
+    const Hole* cutout = g_roof_cutout ? &list.holes.emplace_back(std::move(hole)) : nullptr;
     for (const auto& roof : roofs) {
         const auto& tile = *roof.tile;
         // Roof — hoist by the DT1's own roof_height.
@@ -785,16 +788,14 @@ void list_world(DrawList& list, int screen_w,
     }
 }
 
-void render_world(std::vector<std::uint8_t>& framebuffer, const Scene& scene, const Level& level, float cam_x, float cam_y, std::uint32_t elapsed_ms,
+void render_world(const Canvas& framebuffer, const Scene& scene, const Level& level, float cam_x, float cam_y, std::uint32_t elapsed_ms,
                   std::span<const Unit> units, int mouse_x, int mouse_y, std::vector<std::pair<const Unit*, std::array<int, 4>>>* hits,
                   const Lighting* light, d2d::rules::Rain* rain, std::vector<std::pair<const Unit*, std::array<int, 2>>>* items) {
-    DrawList list;
-    list_world(list, fb_width(framebuffer), scene, level, cam_x, cam_y, elapsed_ms, units, mouse_x, mouse_y, hits, light, rain, items);
-    paint(framebuffer, list);
+    framebuffer.view([&](DrawList& list) { list_world(list, fb_width(framebuffer), scene, level, cam_x, cam_y, elapsed_ms, units, mouse_x, mouse_y, hits, light, rain, items); });
 }
 
 bool list_frame(DrawList& list, int screen_w, const d2d::dcc::Frame& frame, const d2d::palette::Palette& pal, int anchor_x, int anchor_y, int trans) {   // 0x608540: picks the rows by map, blend and clip
-    Draw draw{ .pixels = frame.pixels.data(), .width = frame.width, .height = frame.height, .left = anchor_x + frame.box_left, .top = anchor_y + frame.box_top,
+    Draw draw{ .pixels = frame.pixels.data(), .picture = frame.picture.number, .width = frame.width, .height = frame.height, .left = anchor_x + frame.box_left, .top = anchor_y + frame.box_top,
                .bottom = ui_height(), .palettes = &pal };
     if (trans >= 1 && trans <= 6) {                            // through the PL2's tables (blend.hpp)
         // 1 / 2 additive / multiply; 3..5 a quarter, half, three quarters of the layer (+0x23500 /
@@ -811,7 +812,7 @@ bool list_frame(DrawList& list, int screen_w, const d2d::dcc::Frame& frame, cons
 }
 
 void list_sprite(DrawList& list, const d2d::dc6::Frame& frame, const d2d::palette::Palette& pal, int anchor_x, int anchor_y, Mix mix) {
-    list.draws.push_back({ .pixels = frame.pixels.data(), .width = int(frame.width), .height = int(frame.height), .left = anchor_x + frame.offset_x,
+    list.draws.push_back({ .pixels = frame.pixels.data(), .picture = frame.picture.number, .width = int(frame.width), .height = int(frame.height), .left = anchor_x + frame.offset_x,
                            .top = anchor_y + frame.offset_y - int(frame.height) + 1, .palettes = &pal, .mix = mix });
 }
 
@@ -819,7 +820,7 @@ void list_unit_shadow(DrawList& list, const Scene::PlayerAnim& anim, int dir_wan
     composite_frames(anim, dir_want, elapsed_ms, [&](const d2d::dcc::Frame& frame, const d2d::cof::Layer* layer) {
         if (layer && !layer->shadow) return;                               // the COF says this layer casts none
         const int last_row = frame.box_top + frame.height - 1;            // the frame's bottom row, from the anchor
-        list.draws.push_back({ .pixels = frame.pixels.data(), .width = frame.width, .height = frame.height, .left = anchor_x + frame.box_left + last_row / 2,
+        list.draws.push_back({ .pixels = frame.pixels.data(), .picture = frame.picture.number, .width = frame.width, .height = frame.height, .left = anchor_x + frame.box_left + last_row / 2,
                                .top = anchor_y + last_row / 2, .bottom = ui_height(), .palettes = &pal, .mix = Mix::table,
                                .blend = d2d::palette::Blend::kAlpha75, .slanted = true });   // T[ground][0]
     });
@@ -861,11 +862,9 @@ void list_composite(DrawList& list, int screen_w, const Scene::PlayerAnim& anim,
     if (listed && !anim.noted && !anim.kind.empty()) { anim.noted = true; Scene::note_drawn(anim.kind, anim.name); }
 }
 
-void draw_composite(std::vector<std::uint8_t>& framebuffer, const Scene::PlayerAnim& anim, const d2d::palette::Palette& pal, int dir_want,
+void draw_composite(const Canvas& framebuffer, const Scene::PlayerAnim& anim, const d2d::palette::Palette& pal, int dir_want,
                     std::uint32_t elapsed_ms, int anchor_x, int anchor_y, int trans, bool last_shown) {
-    DrawList list;
-    list_composite(list, fb_width(framebuffer), anim, pal, dir_want, elapsed_ms, anchor_x, anchor_y, trans, last_shown);
-    paint(framebuffer, list);
+    framebuffer.view([&](DrawList& list) { list_composite(list, fb_width(framebuffer), anim, pal, dir_want, elapsed_ms, anchor_x, anchor_y, trans, last_shown); });
 }
 
 }  // namespace d2d::client

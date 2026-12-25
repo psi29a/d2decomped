@@ -5,6 +5,7 @@
 #pragma once
 
 #include "input/gamepad_map.hpp"
+#include "render/canvas.hpp"
 
 #include <font.hpp>
 #include <palette.hpp>
@@ -50,7 +51,6 @@ struct PromptLook {
 };
 // The hold going on: `done` 0..1 of `button`'s. The other hold icons show an empty ring.
 struct HoldRing { Button button = Button::Count; float done = 0; };
-struct Canvas { std::vector<std::uint8_t>& pixels; int width = 0, height = 0; };
 
 [[nodiscard]] int button_width(const PromptLook& look, Button button, bool tilt = false);
 // `lit`: pressed or held. `ring`: how much of a hold is done, 0..1; below 0 none.

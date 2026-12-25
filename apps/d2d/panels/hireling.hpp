@@ -30,7 +30,7 @@ struct HirelingPanel {
     static constexpr std::array<int, 4> kSlots = { d2d::d2s::body_location::kHead, d2d::d2s::body_location::kTorso,
                                                    d2d::d2s::body_location::kRightArm, d2d::d2s::body_location::kLeftArm };
     [[nodiscard]] static std::array<int, 4> close_box();   // left, top, width, height
-    void draw(std::vector<std::uint8_t>& framebuffer, const Scene& scene, const View::MercSheet& sheet, const std::string& name,
+    void draw(const Canvas& framebuffer, const Scene& scene, const View::MercSheet& sheet, const std::string& name,
               const std::vector<d2d::d2s::Item>& worn, const std::optional<d2d::d2s::Item>& held, int mouse_x, int mouse_y, KeptHover* kept = nullptr) const;
 };
 

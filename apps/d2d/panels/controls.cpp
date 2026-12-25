@@ -9,6 +9,7 @@
 #include "input/keyconfig.hpp"
 #include "input/pad_glyph.hpp"
 #include "panels/pad_prompt.hpp"
+#include "render/canvas.hpp"
 #include "scene.hpp"
 #include "screen.hpp"
 #include "ui.hpp"
@@ -427,7 +428,7 @@ ControlsUI::Result ControlsUI::input(const Scene& scene, const std::vector<std::
     return result;
 }
 
-void ControlsUI::draw(std::vector<std::uint8_t>& framebuffer, const Scene& scene, std::uint32_t now_ms) const {
+void ControlsUI::draw(const Canvas& framebuffer, const Scene& scene, std::uint32_t now_ms) const {
     const auto& pal = palette(scene);
     const auto& text_font = font(scene);
     const auto text = [&](const std::string& words, int left, int baseline, int colour) {
@@ -435,12 +436,7 @@ void ControlsUI::draw(std::vector<std::uint8_t>& framebuffer, const Scene& scene
         text_font.draw_tinted(framebuffer, std::uint32_t(ui_width()), std::uint32_t(ui_height()), pal, left, glyph_top(text_font, baseline), words, rgb[0], rgb[1], rgb[2]);
     };
     const auto darken = [&](int left, int top, int width, int height) {   // FUN_0046efd0 colour 0, mode 1: half
-        for (int py = std::max(0, top); py < std::min(ui_height(), top + height); ++py)
-            for (int px = std::max(0, left); px < std::min(ui_width(), left + width); ++px)
-                for (int channel = 0; channel < 3; ++channel) {
-                    auto& value = framebuffer[(std::size_t(py) * std::size_t(ui_width()) + std::size_t(px)) * 4 + std::size_t(channel)];
-                    value = std::uint8_t(value / 2);
-                }
+        framebuffer.darken(left, top, left + width, top + height, 1, 2);
     };
     const auto cel = [&](const d2d::dc6::Sprite& sprite, int frame_index, int left, int bottom) {   // FUN_004f6480 draw mode 5
         if (frame_index < 0 || std::uint32_t(frame_index) >= sprite.frames_per_direction()) return;

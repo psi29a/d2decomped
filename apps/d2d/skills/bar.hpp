@@ -36,6 +36,7 @@
 #include "input/pad_glyph.hpp"
 #include "items/items.hpp"
 #include "panels/pad_prompt.hpp"
+#include "render/canvas.hpp"
 #include "scene.hpp"
 #include "screen.hpp"
 #include "skills/list.hpp"
@@ -277,7 +278,7 @@ struct SkillBar {
      * Display unavailable portal entries with a disabled palette and use the current remapped
      * destination labels.
      */
-    void draw(std::vector<std::uint8_t>& framebuffer, int mouse_x, int mouse_y, const d2d::rules::CalcEnv& env) const {
+    void draw(const Canvas& framebuffer, int mouse_x, int mouse_y, const d2d::rules::CalcEnv& env) const {
         // A hovered button's or picker icon's tooltip (FUN_004a8d50 -> FUN_004ef990).
         const auto tip = [&](Pick pick, int x, int y) {
             const int id = pick.skill;
@@ -331,10 +332,10 @@ struct SkillBar {
                 const int top = ui_height() - kIcon, picture = button.empty() ? skillpad::kBare : mode_corner_icons[std::size_t(corner)];
                 if (!draw_action_icon(framebuffer, *scene, picture, left_x, top, kIcon, 4, !button.empty())) darken_box(framebuffer, left_x, top, kIcon, kIcon, 1);
                 if (button.empty()) continue;
-                constexpr int kNameRow = 13, kOver = 7;             // the button reaches this far into the picture at any text size
+                constexpr int kNameRow = 13, kReach = 7;             // the button reaches this far into the picture at any text size
                 darken_box(framebuffer, left_x, ui_height() - kNameRow, kIcon, kNameRow, 1);
                 draw_prompt_within(framebuffer, *scene, { left_x, ui_height() - 16, kIcon, 16 }, mode_corner_words[std::size_t(corner)]);
-                draw_prompt_within(framebuffer, *scene, { left_x, top + kOver - prompt_height(), kIcon, prompt_height() }, button);
+                draw_prompt_within(framebuffer, *scene, { left_x, top + kReach - prompt_height(), kIcon, prompt_height() }, button);
             }
         if (mode_on) {
             // The other bank's: a quarter of the size, and dim until its trigger brings it up.
@@ -346,20 +347,9 @@ struct SkillBar {
                 const auto& spr = column >= 0 ? scene->skill_icons[std::size_t(column)] : scene->generic_skill_icons;
                 if (spr.frames_per_direction() <= std::uint32_t(skill->icon)) return;
                 const auto& frame = spr.frame(0, std::uint32_t(skill->icon));
-                for (int row = 0; row < int(frame.height) / 2; ++row)
-                    for (int col = 0; col < int(frame.width) / 2; ++col) {
-                        const int pixel_x = x + col, pixel_y = y + row;
-                        if (pixel_x < 0 || pixel_y < 0 || pixel_x >= ui_width() || pixel_y >= ui_height()) continue;
-                        auto* pixel = &framebuffer[(std::size_t(pixel_y) * std::size_t(ui_width()) + std::size_t(pixel_x)) * 4];
-                        for (std::size_t channel = 0; channel < 3; ++channel) {   // four pixels to one
-                            int sum = 0;
-                            for (const auto& [across, down] : { std::pair{ 0, 0 }, std::pair{ 1, 0 }, std::pair{ 0, 1 }, std::pair{ 1, 1 } }) {
-                                const auto& colour = pal[frame.pixels[std::size_t(row * 2 + down) * frame.width + std::size_t(col * 2 + across)]];
-                                sum += channel == 0 ? colour.r : channel == 1 ? colour.g : colour.b;
-                            }
-                            pixel[channel] = std::uint8_t(sum / 8);
-                        }
-                    }
+                const int width = int(frame.width) / 2, height = int(frame.height) / 2;
+                framebuffer.box(x, y, x + width, y + height, {});         // an icon's clear pixels are black
+                draw_fitted(framebuffer, frame, pal, { x, y, width, height }, 2);
             };
             if (tray) {
                 // On the flat stone fill (panels.cpp): the real bar is the bottom
@@ -368,19 +358,15 @@ struct SkillBar {
                 constexpr int kPitch = 48;
                 const int kTrayLeft = (ui_width() - 7 * kPitch) / 2;
                 const int kTrayBottom = tray_bottom();
-                auto plot = [&](int pixel_x, int pixel_y) {
-                    if (pixel_x < 0 || pixel_y < 0 || pixel_x >= ui_width() || pixel_y >= ui_height()) return;
-                    auto* pixel = &framebuffer[(std::size_t(pixel_y) * std::size_t(ui_width()) + std::size_t(pixel_x)) * 4];
-                    pixel[0] = 199; pixel[1] = 179; pixel[2] = 119; pixel[3] = 255;
-                };
+                Pen pen(framebuffer, { 199, 179, 119, 0xFF });
+                const auto plot = [&](int pixel_x, int pixel_y) { pen.dot(pixel_x, pixel_y); };
                 // Active aura: a closed box. The wheel's highlighted skill, when it
                 // is not that aura: corners. An empty slot: a short dash. A skill
                 // the character cannot use now (skill_refused): a slash across the icon.
                 const int focused = wheel_on && !wheel_ids.empty() ? wheel_ids[std::size_t(std::clamp(wheel_at, 0, int(wheel_ids.size()) - 1))] : -1;
                 const auto box = [&](int column_x) {
                     const int top = kTrayBottom - kIcon - 2, edge = column_x + kIcon + 1;
-                    for (int pixel_x = column_x - 2; pixel_x <= edge; ++pixel_x) { plot(pixel_x, top); plot(pixel_x, kTrayBottom + 1); }
-                    for (int pixel_y = top; pixel_y <= kTrayBottom + 1; ++pixel_y) { plot(column_x - 2, pixel_y); plot(edge, pixel_y); }
+                    framebuffer.outline(column_x - 2, top, edge + 1, kTrayBottom + 2, { 199, 179, 119, 0xFF });
                 };
                 const auto corners = [&](int column_x) {
                     const int top = kTrayBottom - kIcon, edge = column_x + kIcon - 1;
@@ -391,6 +377,7 @@ struct SkillBar {
                         plot(column_x + step, kTrayBottom - 1); plot(column_x, kTrayBottom - 1 - step);
                         plot(edge - step, kTrayBottom - 1); plot(edge, kTrayBottom - 1 - step);
                     }
+                    pen.lift();
                 };
                 const auto column = [&](int index, int skill, const std::string& button) {
                     const int column_x = kTrayLeft + index * kPitch;
@@ -401,10 +388,12 @@ struct SkillBar {
                     } else if (skill >= 0) icon({ skill, -1 }, column_x, kTrayBottom);
                     if (skill >= 0 && skill_refused(*scene, character, skill))
                         for (int step = 4; step < kIcon - 4; ++step) plot(column_x + step, kTrayBottom - kIcon + step);
+                    pen.lift();
                     if (aura) box(column_x);
                     else if (focused >= 0 && skill == focused) corners(column_x);
                     draw_prompt_within(framebuffer, *scene, { column_x, kTrayBottom - prompt_height() / 2, kIcon, prompt_height() }, button);   // across the icon's foot
                 };
+                constexpr d2d::palette::Rgba kPlaceEdge{ 74, 64, 42, 0xFF };
                 // Each place's edge. An empty one shows only while the wheel has something to put there.
                 const bool empties = wheel_on;
                 const auto shows = [&](int skill) { return empties || skill != skillpad::kEmpty; };
@@ -413,12 +402,7 @@ struct SkillBar {
                     if (!shows(slot_at(index))) continue;
                     darken_box(framebuffer, kTrayLeft + index * kPitch, kTrayBottom - kIcon, kIcon, kIcon, 2);
                     const int column_x = kTrayLeft + index * kPitch;
-                    for (int step = 0; step < kIcon; ++step)
-                        for (const auto& [pixel_x, pixel_y] : { std::pair{ column_x + step, kTrayBottom - kIcon }, std::pair{ column_x + step, kTrayBottom - 1 },
-                                                                std::pair{ column_x, kTrayBottom - kIcon + step }, std::pair{ column_x + kIcon - 1, kTrayBottom - kIcon + step } }) {
-                            auto* pixel = &framebuffer[(std::size_t(pixel_y) * std::size_t(ui_width()) + std::size_t(pixel_x)) * 4];
-                            pixel[0] = 74; pixel[1] = 64; pixel[2] = 42;
-                        }
+                    framebuffer.outline(column_x, kTrayBottom - kIcon, column_x + kIcon, kTrayBottom, kPlaceEdge);
                 }
                 for (int index = 0; index < 7; ++index)
                     if (shows(slot_at(index))) column(index, slot_at(index), index < 6 ? mode_labels[std::size_t(index)] : mode_main_label);
@@ -433,12 +417,7 @@ struct SkillBar {
                         if (mode_other[index] == skillpad::kEmpty) {
                             const int place_x = column_x + kIcon / 4, side = kIcon / 2;
                             darken_box(framebuffer, place_x, other_top, side, side, 2);
-                            for (int step = 0; step < side; ++step)
-                                for (const auto& [pixel_x, pixel_y] : { std::pair{ place_x + step, other_top }, std::pair{ place_x + step, other_top + side - 1 },
-                                                                        std::pair{ place_x, other_top + step }, std::pair{ place_x + side - 1, other_top + step } }) {
-                                    auto* pixel = &framebuffer[(std::size_t(pixel_y) * std::size_t(ui_width()) + std::size_t(pixel_x)) * 4];
-                                    pixel[0] = 74; pixel[1] = 64; pixel[2] = 42;
-                                }
+                            framebuffer.outline(place_x, other_top, place_x + side, other_top + side, kPlaceEdge);
                         } else if (skillpad::binds_action(mode_other[index])) {
                             if (!draw_action_icon(framebuffer, *scene, mode_other[index], column_x + kIcon / 4, other_top, kIcon / 2, 2))
                                 draw_prompt_within(framebuffer, *scene, { column_x, other_top, kIcon, kIcon / 2 }, std::string(skillpad::action_label(mode_other[index], false)), { 120, 108, 74 });
@@ -448,9 +427,10 @@ struct SkillBar {
                     const int rule = kTrayBottom - kIcon - 2;
                     const int rule_right = kTrayLeft + 6 * kPitch + kIcon;
                     for (int pixel_x = kTrayLeft - 2; pixel_x <= rule_right + 1; ++pixel_x) plot(pixel_x, rule);
+                    pen.lift();
                 }
                 if (!mode_set.empty() && (other_bank || mode_modifier))
-                    pad::draw_button({ framebuffer, fb_width(framebuffer), ui_height() }, prompt_look(*scene), pad::Button::LeftTrigger,
+                    pad::draw_button(framebuffer, prompt_look(*scene), pad::Button::LeftTrigger,
                                      kTrayLeft - prompt_width(*scene, mode_set) - 10, other_top + (kIcon / 2 - prompt_height()) / 2, mode_modifier);
                 if (!wheel_on && mode_aura > 0) {
                     const auto* aura = scene->skills.get(mode_aura);

@@ -21,6 +21,8 @@
 // Index 0 is D2's transparent colour.
 #pragma once
 
+#include <picture.hpp>
+
 #include <cstddef>
 #include <cstdint>
 #include <cstring>
@@ -36,6 +38,7 @@ struct Frame {
     std::int32_t  offset_x{}, offset_y{};
     bool          flipped{};
     std::vector<std::uint8_t> pixels;   // width * height
+    picture::Id picture;
 };
 
 class Sprite {
@@ -113,6 +116,7 @@ private:
     }
 
     static void decode_rle(Frame& frame, std::span<const std::byte> rle) {
+        frame.picture = {};
         frame.pixels.assign(std::size_t(frame.width) * frame.height, 0);
         if (frame.width == 0 || frame.height == 0) return;
 

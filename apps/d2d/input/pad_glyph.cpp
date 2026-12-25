@@ -3,7 +3,10 @@
 // the PlayStation shapes the game's fonts lack.
 #include "input/pad_glyph.hpp"
 
+#include "common.hpp"
 #include "input/gamepad_map.hpp"
+#include "render/canvas.hpp"
+#include "render/draw_list.hpp"
 
 #include <algorithm>
 #include <array>
@@ -25,12 +28,8 @@ constexpr int kRingRoom = 4;                     // either side of a hold's icon
 constexpr std::array<std::uint8_t, 3> kFill{ 18, 16, 13 }, kInk{ 240, 236, 224 };
 constexpr float kPi = std::numbers::pi_v<float>;
 
-void blend(const Canvas& canvas, int x, int y, const std::array<std::uint8_t, 3>& colour, float cover) {
-    if (cover <= 0.f || x < 0 || y < 0 || x >= canvas.width || y >= canvas.height) return;
-    auto* pixel = &canvas.pixels[(std::size_t(y) * std::size_t(canvas.width) + std::size_t(x)) * 4];
-    cover = std::min(cover, 1.f);
-    for (std::size_t channel = 0; channel < 3; ++channel)
-        pixel[channel] = std::uint8_t(std::lround(float(pixel[channel]) * (1.f - cover) + float(colour[channel]) * cover));
+void blend(Sketch& sketch, int x, int y, const std::array<std::uint8_t, 3>& colour, float cover) {
+    sketch.cover(x, y, { colour[0], colour[1], colour[2], 0xFF }, cover);
 }
 
 // The distance from (x, y) to a rounded box's edge, below 0 inside; x and y from its centre.
@@ -161,33 +160,28 @@ float arrow_cover(float x, float y, float tall, bool foot) {
     return std::clamp(std::max({ triangle, foot ? stem : 0.f, line }), 0.f, 1.f);
 }
 
-}  // namespace
-
-int button_width(const PromptLook& look, Button button, bool /*tilt*/) {
-    const auto shape = button_shape(look.family, button);
-    return cap_width(look, shape) + stick_room(look, shape);
-}
-
-void draw_button(const Canvas& canvas, const PromptLook& look, Button button, int left, int top, bool lit, float ring, bool tilt) {
+// The icon without its letters, its box's corner at (0, 0).
+Stamp icon_art(const ButtonShape& shape, int size, int width, int room, bool lit, float ring, bool tilt) {
     using Outline = ButtonShape::Outline;
-    if (button >= Button::Count || look.size <= 0 || canvas.pixels.size() < std::size_t(canvas.width) * std::size_t(canvas.height) * 4) return;
-    const auto shape = button_shape(look.family, button);
-    const int width = cap_width(look, shape), room = stick_room(look, shape);
+    constexpr int kAround = 4;                       // the ring's
+    Sketch sketch(-kAround, -kAround, width + room + 2 * kAround, size + 2 * kAround);
+    int left = 0;
+    constexpr int top = 0;
     if (room > 0) {
-        const float middle = float(top) + float(look.size) / 2, tall = float(look.size) * (tilt ? .5f : .8f);
-        for (int y = top; y < top + look.size; ++y)
+        const float middle = float(top) + float(size) / 2, tall = float(size) * (tilt ? .5f : .8f);
+        for (int y = top; y < top + size; ++y)
             for (int x = left; x < left + width + room; ++x) {
                 const float at_x = float(x) + .5f, at_y = float(y) + .5f - middle;
                 const float from_left = at_x - float(left), from_right = float(left + width + room) - at_x;
                 const float cover = tilt ? std::max(arrow_cover(at_y, float(room) / 4 - from_left, tall, false), arrow_cover(at_y, float(room) / 4 - from_right, tall, false))
                                          : arrow_cover(float(room) / 2 - .5f - from_right, at_y, tall, true);
-                blend(canvas, x, y, shape.tint, cover);
+                blend(sketch, x, y, shape.tint, cover);
             }
         if (tilt) left += room / 2;
     }
-    const float half_width = float(width) / 2, half_height = float(look.size) / 2;
+    const float half_width = float(width) / 2, half_height = float(size) / 2;
     const float centre_x = float(left) + half_width, centre_y = float(top) + half_height;
-    const float stroke = std::max(1.f, float(look.size) / 14.f);
+    const float stroke = std::max(1.f, float(size) / 14.f);
     const auto edge_at = [&](float x, float y) {
         switch (shape.outline) {
             case Outline::Shoulder: return box_edge(x, y, half_width, half_height * .78f, half_height * .32f);
@@ -198,27 +192,48 @@ void draw_button(const Canvas& canvas, const PromptLook& look, Button button, in
     };
     const auto& face = lit ? shape.tint : kFill;
     const auto& ink = lit ? kFill : kInk;
-    for (int y = top - 4; y < top + look.size + 4; ++y)
+    for (int y = top - 4; y < top + size + 4; ++y)
         for (int x = left - 4; x < left + width + 4; ++x) {
             const float dx = float(x) + .5f - centre_x, dy = float(y) + .5f - centre_y;
             const float edge = edge_at(dx, dy);
-            blend(canvas, x, y, face, (.5f - edge) * .92f);
-            blend(canvas, x, y, shape.tint, (.5f + stroke / 2 - std::abs(edge + stroke / 2)) * (shape.outline == Outline::Cross ? .7f : 1.f));
+            blend(sketch, x, y, face, (.5f - edge) * .92f);
+            blend(sketch, x, y, shape.tint, (.5f + stroke / 2 - std::abs(edge + stroke / 2)) * (shape.outline == Outline::Cross ? .7f : 1.f));
             for (const auto& line : shape.lines) {
-                const float reach = line_edge(dx, dy, (line.from_x - .5f) * float(width), (line.from_y - .5f) * float(look.size),
-                                              (line.to_x - .5f) * float(width), (line.to_y - .5f) * float(look.size));
+                const float reach = line_edge(dx, dy, (line.from_x - .5f) * float(width), (line.from_y - .5f) * float(size),
+                                              (line.to_x - .5f) * float(width), (line.to_y - .5f) * float(size));
                 const bool arm = shape.outline == Outline::Cross;   // the d-pad's pressed arm, filled
-                blend(canvas, x, y, ink, .5f + (arm ? float(look.size) / 7.f : stroke * .65f) - reach);
+                blend(sketch, x, y, ink, .5f + (arm ? float(size) / 7.f : stroke * .65f) - reach);
             }
             if (ring >= 0.f) {
                 const float around = .5f + 1.f - std::abs(box_edge(dx, dy, half_width + 2.5f, half_height + 2.5f, half_height + 2.5f));
                 const float turn = std::fmod(std::atan2(dx, -dy) + 2.f * kPi, 2.f * kPi) / (2.f * kPi);
-                blend(canvas, x, y, turn <= ring ? kInk : std::array<std::uint8_t, 3>{ 70, 62, 48 }, around);
+                blend(sketch, x, y, turn <= ring ? kInk : std::array<std::uint8_t, 3>{ 70, 62, 48 }, around);
             }
         }
+    return sketch.stamp();
+}
+
+}  // namespace
+
+int button_width(const PromptLook& look, Button button, bool /*tilt*/) {
+    const auto shape = button_shape(look.family, button);
+    return cap_width(look, shape) + stick_room(look, shape);
+}
+
+void draw_button(const Canvas& canvas, const PromptLook& look, Button button, int left, int top, bool lit, float ring, bool tilt) {
+    if (button >= Button::Count || look.size <= 0) return;
+    const auto shape = button_shape(look.family, button);
+    const int width = cap_width(look, shape), room = stick_room(look, shape);
+    constexpr float kRingSteps = 64.f;
+    const int step = ring < 0.f ? -1 : int(std::lround(std::min(ring, 1.f) * kRingSteps));
+    static StampBook icons(1024);
+    canvas.stamp(icons.of({ std::uint64_t(look.family), std::uint64_t(button), std::uint64_t(look.size), std::uint64_t(width), std::uint64_t(step + 1), std::uint64_t(lit) | std::uint64_t(tilt) << 1 },
+                          [&] { return icon_art(shape, look.size, width, room, lit, float(step) / kRingSteps, tilt); }), left, top, kCover);
     if (shape.text.empty() || !look.font || !look.pal) return;
+    if (tilt) left += room / 2;
+    const auto& ink = lit ? kFill : kInk;
     const int text_top = top + (look.size - look.font->line_height()) / 2 - look.lift;
-    look.font->draw_tinted(canvas.pixels, std::uint32_t(canvas.width), std::uint32_t(canvas.height), *look.pal,
+    look.font->draw_tinted(canvas, std::uint32_t(canvas.width()), std::uint32_t(fb_height()), *look.pal,
                            left + (width - look.font->measure(shape.text) + 1) / 2, text_top, shape.text, ink[0], ink[1], ink[2]);
 }
 
@@ -232,7 +247,7 @@ int measure_prompt(const PromptLook& look, std::string_view prompt) {
 int draw_prompt(const Canvas& canvas, const PromptLook& look, int left, int top, std::string_view prompt, const HoldRing& ring) {
     const auto words = [&](std::string_view text) {
         if (!look.font || !look.pal) return;
-        left = look.font->draw_tinted(canvas.pixels, std::uint32_t(canvas.width), std::uint32_t(canvas.height), *look.pal, left,
+        left = look.font->draw_tinted(canvas, std::uint32_t(canvas.width()), std::uint32_t(fb_height()), *look.pal, left,
                                       top + (look.size - look.font->line_height()) / 2 - look.lift, text, look.tint[0], look.tint[1], look.tint[2]);
     };
     walk_prompt(prompt, words,

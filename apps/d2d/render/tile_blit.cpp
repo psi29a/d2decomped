@@ -26,7 +26,7 @@ namespace {
 // The roof's hole (d2d's) blends in RGB.
 std::optional<Draw> tile_draw(const d2d::dt1::Tile& tile, int screen_x, int screen_y, int alpha_all, const Hole* hole) {
     if (!hole && alpha_all < 0x40) return std::nullopt;
-    Draw draw{ .pixels = tile.pixels.data(), .width = tile.width, .height = std::abs(tile.height), .left = screen_x, .top = screen_y };
+    Draw draw{ .pixels = tile.pixels.data(), .picture = tile.picture.number, .width = tile.width, .height = std::abs(tile.height), .left = screen_x, .top = screen_y };
     if (hole) { draw.mix = Mix::hole; draw.hole = hole; draw.alpha = alpha_all; }
     else if (alpha_all < 0xff) {
         draw.mix = Mix::table;
@@ -49,7 +49,7 @@ void list_tile(DrawList& list, const d2d::dt1::Tile& tile, const d2d::palette::P
 }
 
 void list_shadow(DrawList& list, const d2d::dt1::Tile& tile, const d2d::palette::Palette& pal, int screen_x, int screen_y) {
-    list.draws.push_back({ .pixels = tile.pixels.data(), .width = tile.width, .height = std::abs(tile.height), .left = screen_x, .top = screen_y,
+    list.draws.push_back({ .pixels = tile.pixels.data(), .picture = tile.picture.number, .width = tile.width, .height = std::abs(tile.height), .left = screen_x, .top = screen_y,
                            .palettes = &pal, .mix = Mix::table, .blend = d2d::palette::Blend::kAlpha75 });
 }
 

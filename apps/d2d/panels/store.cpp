@@ -6,6 +6,7 @@
 #include "items/items.hpp"
 #include "panels/panels.hpp"
 #include "panels/storage_close.hpp"
+#include "render/canvas.hpp"
 #include "scene.hpp"
 #include "screen.hpp"
 #include "ui.hpp"
@@ -90,7 +91,7 @@ std::array<int, 4> store_button_frames(const Store& store) {
     return { 2, 4, repair ? 6 : 0, repair ? 18 : 10 };
 }
 
-void draw_store(std::vector<std::uint8_t>& framebuffer, const Scene& scene, const Store& store, int mouse_x, int mouse_y, const d2d::rules::Wearer* wearer,
+void draw_store(const Canvas& framebuffer, const Scene& scene, const Store& store, int mouse_x, int mouse_y, const d2d::rules::Wearer* wearer,
                 const std::vector<d2d::d2s::Item>* items, int panel_x, KeptHover* kept) {
     if (store.npc < 0) return;
     const auto& pal = scene.act_pal.entries().empty() ? scene.pal : scene.act_pal;
@@ -163,7 +164,7 @@ void draw_store(std::vector<std::uint8_t>& framebuffer, const Scene& scene, cons
     }
 }
 
-void draw_gold(std::vector<std::uint8_t>& framebuffer, const Scene& scene, const d2d::d2s::Stats& stats, bool store) {
+void draw_gold(const Canvas& framebuffer, const Scene& scene, const d2d::d2s::Stats& stats, bool store) {
     const auto& pal = scene.act_pal.entries().empty() ? scene.pal : scene.act_pal;
     const int cell = scene.font.sheet().frames_per_direction() > 0 ? int(scene.font.sheet().frame(0, 0).height) : 16;
     auto text = [&](int x, int baseline, const std::string& label) { scene.font.draw(framebuffer, std::uint32_t(ui_width()), std::uint32_t(ui_height()), pal, x, baseline - cell + 1, label); };
@@ -192,7 +193,7 @@ GoldBoxPart gold_box_at(int mouse_x, int mouse_y) {
     return GoldBoxPart::kNone;
 }
 
-void draw_gold_box(std::vector<std::uint8_t>& framebuffer, const Scene& scene, const GoldBox& box, std::uint32_t now_ms, int mouse_x, int mouse_y) {
+void draw_gold_box(const Canvas& framebuffer, const Scene& scene, const GoldBox& box, std::uint32_t now_ms, int mouse_x, int mouse_y) {
     const auto& pal = scene.act_pal.entries().empty() ? scene.pal : scene.act_pal;
     const int cell = scene.font.sheet().frames_per_direction() > 0 ? int(scene.font.sheet().frame(0, 0).height) : 16;
     const auto bottom_left = [&](const d2d::dc6::Sprite& sprite, std::uint32_t frame, int left, int bottom) {   // the panels' space
@@ -243,7 +244,7 @@ bool inventory_coin_at(int mouse_x, int mouse_y) {
     return mouse_x >= panel_at_x(403) && mouse_x < panel_at_x(423) && mouse_y > panel_at_y(411) - 18 && mouse_y <= panel_at_y(411);
 }
 
-void draw_stash_gold(std::vector<std::uint8_t>& framebuffer, const Scene& scene, const d2d::d2s::Stats& stats, int mouse_x, int mouse_y,
+void draw_stash_gold(const Canvas& framebuffer, const Scene& scene, const d2d::d2s::Stats& stats, int mouse_x, int mouse_y,
                      bool expansion) {
     const int drop = stash_gold_drop(expansion);
     const auto& pal = scene.act_pal.entries().empty() ? scene.pal : scene.act_pal;

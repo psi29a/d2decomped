@@ -48,6 +48,7 @@
 #include "panels/keyboard_view.hpp"
 #include "panels/pad_prompt.hpp"
 #include "platform.hpp"
+#include "render/canvas.hpp"
 #include "render/world_view.hpp"
 #include "scene.hpp"
 #include "screen.hpp"

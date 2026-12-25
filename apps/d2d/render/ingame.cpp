@@ -10,6 +10,7 @@
 #include "panels/pad_prompt.hpp"
 #include "panels/panels.hpp"
 #include "panels/store.hpp"
+#include "render/canvas.hpp"
 #include "render/overhead.hpp"
 #include "render/tile_blit.hpp"
 #include "render/world_view.hpp"
@@ -18,7 +19,6 @@
 #include "ui.hpp"
 #include "watchdog.hpp"
 
-#include <blend.hpp>
 #include <d2s_items.hpp>
 #include <font.hpp>
 #include <hover_box.hpp>
@@ -53,47 +53,38 @@
 
 namespace d2d::client {
 
-void draw_rain(std::vector<std::uint8_t>& framebuffer, const d2d::rules::Rain& rain, const d2d::palette::Palette& pal, int panel_side) {
+void draw_rain(const Canvas& framebuffer, const d2d::rules::Rain& rain, const d2d::palette::Palette& pal, int panel_side) {
     // FUN_00473470: drops and flakes whose spot (or a drop's end) lies in
     // the view less the bottom 47 pixels, the half a side panel leaves
     // (FUN_0045ae90: 1 right open, 2 left), drawn as the software modes'
     // line (FUN_006c8c80: solid, a palette index, the alpha unused).
-    const int screen_w = fb_width(framebuffer), screen_h = int(framebuffer.size() / 4) / std::max(screen_w, 1);
+    const int screen_w = fb_width(framebuffer);
     const int bottom = ui_height() - 47;
     const int left = panel_side == 2 ? screen_w / 4 * 2 : 0, right = panel_side == 1 ? screen_w - screen_w / 4 * 2 : screen_w;
     const auto inside = [&](int x, int y) { return x >= left && x < right && y >= 0 && y < bottom; };
     if (rain.flashing) {                                  // the lightning (FUN_004f6300: colour 0xff, mode 5, solid)
         const auto white = pal[0xff];
-        for (int y = 0; y < std::min(bottom, screen_h); ++y)
-            for (int x = std::max(left, 0); x < std::min(right, screen_w); ++x) {
-                auto* pixel = framebuffer.data() + (std::size_t(y) * std::size_t(screen_w) + std::size_t(x)) * 4;
-                pixel[0] = white.r; pixel[1] = white.g; pixel[2] = white.b;
-            }
+        framebuffer.box(left, 0, right, bottom, white);
         return;
     }
-    const auto plot = [&](int x, int y, std::uint8_t index) {
-        if (x < 0 || y < 0 || x >= screen_w || y >= screen_h) return;
-        const auto colour = pal[index];
-        auto* pixel = framebuffer.data() + (std::size_t(y) * std::size_t(screen_w) + std::size_t(x)) * 4;
-        pixel[0] = colour.r; pixel[1] = colour.g; pixel[2] = colour.b;
-    };
     const auto line = [&](int x, int y, int to_x, int to_y, std::uint8_t index) {   // FUN_006c8c80; 0x512930
+        Pen pen(framebuffer, pal[index]);
         int run_x = to_x - x, run_y = to_y - y;
         const int step_x = run_x < 0 ? -1 : 1, step_y = run_y < 0 ? -1 : 1;
         run_x = std::abs(run_x); run_y = std::abs(run_y);
-        plot(x, y, index);
+        pen.dot(x, y);
         int error = 0;
         if (run_x < run_y) {
             for (int left_steps = run_y; left_steps > 0; --left_steps) {
                 y += step_y; error += run_x;
                 if (run_y < error) { x += step_x; error -= run_y; }
-                plot(x, y, index);
+                pen.dot(x, y);
             }
         } else {
             for (int left_steps = run_x; left_steps > 0; --left_steps) {
                 x += step_x; error += run_y;
                 if (run_x < error) { y += step_y; error -= run_x; }
-                plot(x, y, index);
+                pen.dot(x, y);
             }
         }
     };
@@ -117,23 +108,18 @@ void draw_rain(std::vector<std::uint8_t>& framebuffer, const d2d::rules::Rain& r
 // The warp fade (FUN_004dc000, the world draw's last step): colour 0 over the world through DirectDraw's
 // alpha rectangle (slot +0xbc, FUN_005128b0 -> FUN_00512710): solid at mode 5, else the PL2 alpha table of
 // its mode, the black's share 25 / 50 / 75 % at mode 0 / 1 / 2 (FUN_00511d70's [2], [1], [0]).
-void draw_warp_fade(std::vector<std::uint8_t>& framebuffer, int alpha, const d2d::palette::Palette& pal, int panel_side) {
+void draw_warp_fade(const Canvas& framebuffer, int alpha, const d2d::palette::Palette& pal, int panel_side) {
     const int mode = d2d::rules::warp_fade_mode(alpha);
     if (mode < 0) return;
-    const int screen_w = fb_width(framebuffer), screen_h = int(framebuffer.size() / 4) / std::max(screen_w, 1);
+    const int screen_w = fb_width(framebuffer);
     const auto [left, top, right, bottom] = d2d::rules::warp_fade_box(screen_w, ui_height(), panel_side);
     const d2d::palette::Rgba black = pal.entries().empty() ? d2d::palette::Rgba{ 0, 0, 0, 0xFF } : pal[0];
     const d2d::palette::Blend table = mode == 0 ? d2d::palette::Blend::kAlpha25 : mode == 1 ? d2d::palette::Blend::kAlpha50 : d2d::palette::Blend::kAlpha75;
-    for (int y = std::max(top, 0); y < std::min(bottom, screen_h); ++y)
-        for (int x = std::max(left, 0); x < std::min(right, screen_w); ++x) {
-            auto* pixel = framebuffer.data() + (std::size_t(y) * std::size_t(screen_w) + std::size_t(x)) * 4;
-            const d2d::palette::Rgba under{ pixel[0], pixel[1], pixel[2], 0xFF };
-            const d2d::palette::Rgba shown = mode == 5 ? black : d2d::palette::blend(table, under, black);
-            pixel[0] = shown.r; pixel[1] = shown.g; pixel[2] = shown.b;
-        }
+    if (mode == 5) framebuffer.box(left, top, right, bottom, black);
+    else framebuffer.box(left, top, right, bottom, black, table);
 }
 
-void render_ingame(std::vector<std::uint8_t>& framebuffer,
+void render_ingame(const Canvas& framebuffer,
                    const Scene& scene,
                    const Level& level,
                    int class_idx,
@@ -166,7 +152,7 @@ void render_ingame(std::vector<std::uint8_t>& framebuffer,
                    const Unit* player_look ,     // its states' colour shift and overlays
                    bool show_items,               // Alt held: every ground item's name
                    const Hud& hud,
-                   std::vector<std::uint8_t>* wide, std::pair<float, float> player_offset, bool player_spirit,
+                   const Canvas* wide, std::pair<float, float> player_offset, bool player_spirit,
                    std::span<const d2d::rules::OverlayClock> alert_clocks,
                    std::span<const ObjectFlash> object_flashes,
                    std::span<const std::uint32_t> npc_ids,
@@ -186,8 +172,7 @@ void render_ingame(std::vector<std::uint8_t>& framebuffer,
         set_phase(MainPhase::IngameClear);
         // Clear to black — tiles don't cover every subtile so an
         // uninitialized fb would leak the previous frame's contents.
-        std::fill(world.begin(), world.end(), std::uint8_t{0});
-        for (std::size_t i = 3; i < world.size(); i += 4) world[i] = 0xFF;
+        world.clear();
         set_phase(MainPhase::IngameFloor);   // render_world does floor+shadow+walls internally
         // Player: the camera follows them, so their feet sit on the camera
         // point (kW/2, camera_screen_y()), off it by `player_offset` in local co-op
@@ -400,12 +385,7 @@ void render_ingame(std::vector<std::uint8_t>& framebuffer,
             const int left = spot->left, top = spot->top;
             if ((hud.left_open && hud.right_open) || (hud.right_open && left > world_w / 2 - 10) || (hud.left_open && left < world_w / 2 + 10)) continue;
             if (top < 0 || top + height >= ui_height()) continue;
-            for (int row = std::max(top + 4, 0); row < std::min(top + 4 + height - 5, ui_height()); ++row)
-                for (int column = std::max(left, 0); column < std::min(left + width, world_w); ++column)
-                    for (std::size_t channel = 0; channel < 3; ++channel) {
-                        auto& value = world[(std::size_t(row) * std::size_t(world_w) + std::size_t(column)) * 4 + channel];
-                        value = std::uint8_t(value / 2);
-                    }
+            world.darken(left, top + 4, left + width, top + 4 + height - 5, 1, 2);
             for (int line = 0; line < shown; ++line)
                 chat_font.draw_tinted(world, std::uint32_t(world_w), std::uint32_t(ui_height()), says_pal, left + 10,
                                       glyph_top(chat_font, top + 0x12 + 15 * (line + count - shown)), lines[std::size_t(line)], 255, 255, 255);
@@ -431,27 +411,24 @@ void render_ingame(std::vector<std::uint8_t>& framebuffer,
         // glyphs' frames (Font16's are 16 tall to its 10).
         const auto hover_scales = d2d::game::language_font_scales(scene.language);
         const int hover_h = d2d::rules::hover_text_height(scene.font.tbl_height(), hover_scales.line);
-        // Paints them on `target`, whose left edge is the world buffer's x `shift`.
-        auto paint_names = [&](std::vector<std::uint8_t>& target, int shift) {
-            const int target_w = fb_width(target);
+        auto paint_names = [&] {
             for (const auto& name_box : name_boxes) {
-                for (int y = std::max(name_box.rect[1], 0); y < std::min(name_box.rect[3], ui_height()); ++y)
-                    for (int x = std::max(name_box.rect[0] - shift, 0); x < std::min(name_box.rect[2] - shift, target_w); ++x) {
-                        auto* pixel = &target[(std::size_t(y) * std::size_t(target_w) + std::size_t(x)) * 4];
-                        const d2d::palette::Rgba under{ pixel[0], pixel[1], pixel[2], 0xFF }, over{ name_box.box_rgb[0], name_box.box_rgb[1], name_box.box_rgb[2], 0xFF };
-                        const auto mixed = name_box.mode == 5 ? over : name_box.mode == 1 ? d2d::palette::blend(d2d::palette::Blend::kAlpha50, under, over)
-                                                                                  : d2d::palette::blend(d2d::palette::Blend::kAlpha75, under, { 0, 0, 0, 0xFF });
-                        pixel[0] = mixed.r; pixel[1] = mixed.g; pixel[2] = mixed.b;
-                    }
+                const auto& [left, top, right, bottom] = name_box.rect;
+                if (name_box.mode == 2) world.box(left, top, right, bottom, { 0, 0, 0, 0xFF }, d2d::palette::Blend::kAlpha75);
+                else {
+                    const d2d::palette::Rgba colour{ name_box.box_rgb[0], name_box.box_rgb[1], name_box.box_rgb[2], 0xFF };
+                    if (name_box.mode == 5) world.box(left, top, right, bottom, colour);
+                    else world.box(left, top, right, bottom, colour, d2d::palette::Blend::kAlpha50);
+                }
                 if (name_box.scale > 1.f) {
-                    const int natural_w = scene.font.measure(name_box.text) + 8, natural_h = scene.font.tbl_height() * d2d::game::language_font_scales(scene.language).line / 10;
+                    const int natural_w = scene.font.measure(name_box.text) + 8, natural_h = scene.font.tbl_height() * hover_scales.line / 10;
                     constexpr int kFrom = 8;                       // room for a glyph over the box, as on the screen
-                    draw_enlarged(target, { 0, kFrom, natural_w, natural_h + 2 }, name_box.text_x - shift, name_box.text_y, name_box.scale, [&](std::vector<std::uint8_t>& buffer) {
-                        draw_colour_text(buffer, target_w, scene, 4, kFrom + natural_h - scene.font.tbl_height() * 3 / 10, name_box.text, 0, true, &name_box.text_rgb);
+                    draw_enlarged(world, { 0, kFrom, natural_w, natural_h + 2 }, name_box.text_x, name_box.text_y, name_box.scale, [&](const Canvas& buffer) {
+                        draw_colour_text(buffer, world_w, scene, 4, kFrom + natural_h - scene.font.tbl_height() * 3 / 10, name_box.text, 0, true, &name_box.text_rgb);
                     });
                     continue;
                 }
-                draw_colour_text(target, target_w, scene, name_box.text_x - shift, name_box.text_y, name_box.text, 0, name_box.baseline, &name_box.text_rgb);
+                draw_colour_text(world, world_w, scene, name_box.text_x, name_box.text_y, name_box.text, 0, name_box.baseline, &name_box.text_rgb);
             }
         };
         // Alt ("Show Items", UI\showitems.cpp FUN_004c0810): the drawn
@@ -551,16 +528,7 @@ void render_ingame(std::vector<std::uint8_t>& framebuffer,
             name_boxes.push_back({ box, 2, {}, hovered.first->rgb, hovered_name, box[0] + 4, d2d::rules::hover_text_baseline(box[3], scene.font.tbl_height(), hover_scales.lift), true });
         }
         const bool dim_automap = automap && !automap->covered && hud.touch_compact && automap->open;
-        if (dim_automap && wide)
-            for (std::size_t index = 0; index + 2 < world.size(); index += 4) {
-                world[index] = std::uint8_t(world[index] * 3 / 4);
-                world[index + 1] = std::uint8_t(world[index + 1] * 3 / 4);
-                world[index + 2] = std::uint8_t(world[index + 2] * 3 / 4);
-            }
-        if (wide)
-            for (std::size_t y = 0; y < std::size_t(ui_height()); ++y)
-                std::copy_n(world.begin() + std::ptrdiff_t((y * std::size_t(world_w) + std::size_t(off)) * 4), std::size_t(ui_width()) * 4,
-                            framebuffer.begin() + std::ptrdiff_t(y * std::size_t(ui_width()) * 4));
+        if (dim_automap && wide) world.darken(0, 0, world_w, ui_height(), 3, 4);
         // The gold box opener's window (FUN_004b7cd0) turns the grids' hover off first (FUN_004898d0 with 0,
         // 0x4b7ce8: 0x721e34 clear, the item under the cursor gone), so the inventory's, the stash's and the
         // Cube's items show no tip and no green cell while it's up; FUN_004873a0 hovers nothing then.
@@ -581,13 +549,7 @@ void render_ingame(std::vector<std::uint8_t>& framebuffer,
         // FUN_0045ae90 isn't 3). Round the camera less the panel's quarter, which
         // the map makes its own (rules::automap_scroll).
         if (automap && !automap->covered) {
-            if (dim_automap && !wide) {
-                for (std::size_t index = 0; index < framebuffer.size(); index += 4) {
-                    framebuffer[index] = std::uint8_t(framebuffer[index] * 3 / 4);
-                    framebuffer[index + 1] = std::uint8_t(framebuffer[index + 1] * 3 / 4);
-                    framebuffer[index + 2] = std::uint8_t(framebuffer[index + 2] * 3 / 4);
-                }
-            }
+            if (dim_automap && !wide) framebuffer.darken(0, 0, ui_width(), ui_height(), 3, 4);
             const float unshift = float(d2d::rules::panel_view_shift(automap->panel_side, world_w)) / kIsoW;
             draw_automap(framebuffer, scene, *automap, cam_x - unshift + float(level.world_x), cam_y + unshift + float(level.world_y));
         }
@@ -601,10 +563,8 @@ void render_ingame(std::vector<std::uint8_t>& framebuffer,
                 if (frame < 5 ? hud.left_open : hud.right_open)
                     blit_at_anchor(framebuffer, scene.border_frame.frame(0, std::uint32_t(frame)), scene.act_pal.entries().empty() ? scene.pal : scene.act_pal, kSpots[frame][0], kSpots[frame][1]);
         }
-        // The ground items' names, over the automap and the border. Widescreen:
-        // the margins on the world buffer (its centre is this frame's copy).
-        if (wide) paint_names(world, 0);
-        paint_names(framebuffer, wide ? off : 0);
+        // The ground items' names, over the automap and the border.
+        paint_names();
         // With a store open, your items show what the vendor pays ("Sell value: ", 0xd03):
         // the inventory's and the belt's (FUN_0048dd90, FUN_00497a40).
         std::function<std::string(const d2d::d2s::Item&)> sell_price;
@@ -661,7 +621,7 @@ void render_ingame(std::vector<std::uint8_t>& framebuffer,
                 // The Transmute flash (FUN_0048edf0, 0x48f39d..): its frame at (W / 2, H / 2 - 1), draw mode 3.
                 if (const int flash = hud.transmute_flash_frame; flash >= 0 && std::uint32_t(flash) < scene.transmute_flash.frames_per_direction()) {
                     const auto& pal = scene.act_pal.entries().empty() ? scene.pal : scene.act_pal;
-                    blit_additive(framebuffer, scene.transmute_flash.frame(0, std::uint32_t(flash)), pal, nullptr, fb_width(framebuffer) / 2, ui_height() / 2 - 1);
+                    blit_additive(framebuffer, scene.transmute_flash.frame(0, std::uint32_t(flash)), pal, fb_width(framebuffer) / 2, ui_height() / 2 - 1);
                 }
             } else
             {
@@ -692,23 +652,12 @@ void render_ingame(std::vector<std::uint8_t>& framebuffer,
                     if (!level.blocked(world_x, world_y)) continue;
                     const int pixel_x = ui_width() / 2 + int(std::lround(((world_x - cam_x) - (world_y - cam_y)) * (kIsoW / 2)));
                     const int pixel_y = camera_screen_y() + int(std::lround(((world_x - cam_x) + (world_y - cam_y)) * (kIsoH / 2)));
-                    for (int offset_y = -1; offset_y <= 1; ++offset_y)
-                        for (int offset_x = -1; offset_x <= 1; ++offset_x) {
-                            const int x = pixel_x + offset_x, y = pixel_y + offset_y;
-                            if (x < 0 || y < 0 || x >= ui_width() || y >= ui_height()) continue;
-                            auto* pixel = framebuffer.data() + (std::size_t(y) * std::size_t(ui_width()) + std::size_t(x)) * 4;
-                            pixel[0] = 255; pixel[1] = 0; pixel[2] = 0;
-                        }
+                    framebuffer.box(pixel_x - 1, pixel_y - 1, pixel_x + 2, pixel_y + 2, { 255, 0, 0, 0xFF });
                 }
         }
         set_phase(MainPhase::IngameHudText);
     } else {
-        if (wide) {
-            std::fill(world.begin(), world.end(), std::uint8_t{0});
-            for (std::size_t i = 3; i < world.size(); i += 4) world[i] = 0xFF;
-        }
-        std::fill(framebuffer.begin(), framebuffer.end(), std::uint8_t{0});
-        for (std::size_t i = 3; i < framebuffer.size(); i += 4) framebuffer[i] = 0xFF;
+        world.clear();
         blit_dc6_grid(framebuffer, scene.credits_bg, scene.pal, 0, 0, scene.bg_tiles_across);
         if (hud.under_control_panel) (*hud.under_control_panel)();
     }

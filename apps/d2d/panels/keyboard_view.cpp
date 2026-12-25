@@ -46,8 +46,6 @@ pad::PromptLook look_for(const Scene& scene, const d2d::palette::Palette& pal, c
     return look;
 }
 
-pad::Canvas canvas_of(std::vector<std::uint8_t>& framebuffer) { return { framebuffer, fb_width(framebuffer), fb_height() }; }
-
 // The button that does a key's work wherever the highlight is, or none.
 pad::Button shortcut(const pad::BoardKey& key, const pad::Keyboard& keyboard) {
     using pad::Button;
@@ -101,10 +99,10 @@ void draw_dot(std::vector<std::uint8_t>& framebuffer, int centre_x, int centre_y
 }  // namespace
 
 void draw_keyboard(std::vector<std::uint8_t>& framebuffer, const Scene& scene, const d2d::palette::Palette& pal, const pad::Keyboard& keyboard, std::string_view text) {
-    const auto canvas = canvas_of(framebuffer);
-    const int unit = std::min(canvas.width, 800) * 6 / 100, key_height = canvas.height * 6 / 100;
-    const int board_width = int(pad::kBoardWidth * float(unit)), left = (canvas.width - board_width) / 2;
-    const int strip = key_height + 2, height = strip + pad::kBoardRows * key_height + 8, top = canvas.height - height - 4;
+    const int screen_width = fb_width(framebuffer), screen_height = fb_height();
+    const int unit = std::min(screen_width, 800) * 6 / 100, key_height = screen_height * 6 / 100;
+    const int board_width = int(pad::kBoardWidth * float(unit)), left = (screen_width - board_width) / 2;
+    const int strip = key_height + 2, height = strip + pad::kBoardRows * key_height + 8, top = screen_height - height - 4;
     fill(framebuffer, left - 8, top - 2, board_width + 16, height + 4, kEdge);
     fill(framebuffer, left - 7, top - 1, board_width + 14, height + 2, kBoard);
 
@@ -116,10 +114,10 @@ void draw_keyboard(std::vector<std::uint8_t>& framebuffer, const Scene& scene, c
         ? pad::tilt_glyph(pad::Button::LeftStick) + " " + pad::glyph(pad::Button::LeftTrigger) + "   " + pad::tilt_glyph(pad::Button::RightStick) + " " + pad::glyph(pad::Button::RightTrigger)
         : pad::glyph(keyboard.confirm()) + " Type   " + pad::tilt_glyph(pad::Button::LeftStick) + " " + pad::tilt_glyph(pad::Button::RightStick) + " Both sticks";
     const int how_left = left + board_width - pad::measure_prompt(look, how);
-    pad::draw_prompt(canvas, look, how_left, strip_middle - look.size / 2, how);
+    pad::draw_prompt(framebuffer, look, how_left, strip_middle - look.size / 2, how);
     const auto write = [&](const d2d::font::Font& font, int x, int middle, std::string_view words, const Colour& colour) {
         const int lift = &font == &scene.font_formal12 ? 8 : 0;    // PromptLook::lift
-        font.draw_tinted(framebuffer, std::uint32_t(canvas.width), std::uint32_t(canvas.height), pal, x, middle - font.line_height() / 2 - lift, words, colour[0], colour[1], colour[2]);
+        font.draw_tinted(framebuffer, std::uint32_t(screen_width), std::uint32_t(screen_height), pal, x, middle - font.line_height() / 2 - lift, words, colour[0], colour[1], colour[2]);
     };
     std::string shown(text);
     const int room = how_left - left - 24;
@@ -150,7 +148,7 @@ void draw_keyboard(std::vector<std::uint8_t>& framebuffer, const Scene& scene, c
         const int icon = pad::button_width(small, button), words = small.font->measure(word(key.kind));
         const bool both = icon + 5 + words <= width - 8;
         const int start = x + (width - icon - (both ? 5 + words : 0)) / 2;
-        pad::draw_button(canvas, small, button, start, middle - small.size / 2);
+        pad::draw_button(framebuffer, small, button, start, middle - small.size / 2);
         if (both) write(*small.font, start + icon + 5, middle, word(key.kind), ink);
     }
     if (keyboard.sticks())
@@ -164,7 +162,7 @@ void draw_keyboard_hint(std::vector<std::uint8_t>& framebuffer, const Scene& sce
     const auto look = look_for(scene, pal, kPromptGold);
     const std::string prompt = pad::glyph(pad::Button::North) + " Type";
     fill(framebuffer, left - 6, top - 3, pad::measure_prompt(look, prompt) + 12, look.size + 6, { 0, 0, 0 }, 2);
-    pad::draw_prompt(canvas_of(framebuffer), look, left, top, prompt);
+    pad::draw_prompt(framebuffer, look, left, top, prompt);
 }
 
 }  // namespace d2d::client

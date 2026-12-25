@@ -4,6 +4,8 @@
 
 #include "common.hpp"
 #include "panels/party_cut.hpp"
+#include "render/canvas.hpp"
+#include "render/draw_list.hpp"
 #include "scene.hpp"
 #include "screen.hpp"
 #include "ui.hpp"
@@ -89,7 +91,7 @@ PartyPanel::Click PartyPanel::input(const Mouse& mouse, const std::vector<Row>& 
     return {};
 }
 
-void PartyPanel::draw(std::vector<std::uint8_t>& framebuffer, const Scene& scene, const std::vector<Row>& rows, const Own& own, int mouse_x, int mouse_y) const {
+void PartyPanel::draw(const Canvas& framebuffer, const Scene& scene, const std::vector<Row>& rows, const Own& own, int mouse_x, int mouse_y) const {
     const auto& pal = scene.act_pal.entries().empty() ? scene.pal : scene.act_pal;
     // FUN_00499fc0: one cel at the panel's x + left, its bottom at y
     // (FUN_004f6480, draw mode 5).
@@ -148,11 +150,7 @@ void PartyPanel::draw(std::vector<std::uint8_t>& framebuffer, const Scene& scene
             // 0x479c20, 0x479c60, 0x479ca0, 0x479ce0
             cel(scene.party_boxes, (row.flags & box.flag) ? box.on : box.off, box.x, bottom + box.dy);
             if (box.flag == 8 && !hostile_allowed(row, own))
-                for (int y = panel_dy() + bottom + box.dy - 0x14; y < panel_dy() + bottom + box.dy && y < height; ++y)
-                    for (int x = panel_dx() + box.x; x < panel_dx() + box.x + 0x14; ++x) {
-                        auto* pixel = &framebuffer[(std::size_t(y) * std::size_t(ui_width()) + std::size_t(x)) * 4];
-                        pixel[0] = std::uint8_t((pixel[0] + 255) / 2); pixel[1] = std::uint8_t(pixel[1] / 2); pixel[2] = std::uint8_t(pixel[2] / 2);
-                    }
+                framebuffer.box(panel_dx() + box.x, panel_dy() + bottom + box.dy - 0x14, panel_dx() + box.x + 0x14, panel_dy() + bottom + box.dy, { 255, 0, 0, 0xFF }, kHalf);
             // FUN_0049b330's tooltips.
             if (inside(mouse_x, mouse_y, box.x, bottom + box.dy, 0x14, 0x14)) {
                 const bool set = (row.flags & box.flag) != 0;
@@ -179,12 +177,7 @@ void PartyPanel::draw(std::vector<std::uint8_t>& framebuffer, const Scene& scene
     cel(scene.store_buttons, close_down ? 11 : 10, kCloseX, kCloseBottom);
     if (own.party != 0xffff && !own.fixed && inside(mouse_x, mouse_y, kLeaveX, kLeaveBottom, 0x35, 0xb)) { tip_first = string_id(scene, 0x1018); tip_second.clear(); tip_x = 0xd5; }
     const auto dark_box = [&](int box_left, int box_top, int width, int box_height) {
-        for (int y = std::max(box_top, 0); y < box_top + box_height && y < height; ++y)
-            for (int x = std::max(box_left, 0); x < box_left + width && x < ui_width(); ++x)
-                for (int channel = 0; channel < 3; ++channel) {
-                    auto& value = framebuffer[(std::size_t(y) * std::size_t(ui_width()) + std::size_t(x)) * 4 + std::size_t(channel)];
-                    value = std::uint8_t(value / 4);
-                }
+        framebuffer.darken(box_left, box_top, box_left + width, box_top + box_height, 1, 4);
     };
     if (named) {                                                 // FUN_0049b030
         const auto hover = d2d::rules::party_hover(named->cls, named->flags, named->their_flags, own.hardcore);

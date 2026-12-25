@@ -27,6 +27,8 @@ extern volatile std::sig_atomic_t g_sigint_quit;
 
 namespace d2d::client {
 
+class Canvas;
+
 // D2 LoD 800×600 mode dimensions — matches TitleScreen.DC6, which ships
 // pre-sliced into a 4×3 grid of sub-frames adding up to exactly 800×600
 // (columns 256/256/256/32, rows 256/256/88).
@@ -118,7 +120,7 @@ inline bool g_debug_collision = false;
 // player's cursor).
 [[nodiscard]] d2d::palette::Palette tinted(const d2d::palette::Palette& base, std::uint8_t red, std::uint8_t green, std::uint8_t blue);
 
-void blit_sprite(std::vector<std::uint8_t>& framebuffer,
+void blit_sprite(const Canvas& framebuffer,
                  const d2d::dc6::Frame& frame,
                  const d2d::palette::Palette& pal,
                  int dst_x, int dst_y, int shade = 256);
@@ -127,38 +129,21 @@ void blit_sprite(std::vector<std::uint8_t>& framebuffer,
 // the cel's last row is anchor y + offset_y, as game.exe's FUN_006014c0
 // (SRC/CelCmp.cpp) places every DC6 and DCC cel (docs/research/re/cels.md,
 // tests/test_cel_anchor.cpp).
-void blit_at_anchor(std::vector<std::uint8_t>& framebuffer,
+void blit_at_anchor(const Canvas& framebuffer,
                     const d2d::dc6::Frame& frame,
                     const d2d::palette::Palette& pal,
                     int anchor_x, int anchor_y);
 
 // The same, half over what's there (draw mode 1: the PL2 50 % table).
-void blit_half_at_anchor(std::vector<std::uint8_t>& framebuffer,
+void blit_half_at_anchor(const Canvas& framebuffer,
                          const d2d::dc6::Frame& frame,
                          const d2d::palette::Palette& pal,
                          int anchor_x, int anchor_y);
 
-// Additive blit — D2's fire assets are drawn with TRANS_ADDITIVE. When a
-// PL2 is available we resolve through Blizzard's authored
-// MaxComponentBlend[fg][bg] table, which returns the palette index
-// Blizzard picked for that combination (palette-preserving, exact match
-// against the original renderer). Falls back to plain RGB-clamp additive
-// when the caller has only a plain Palette — used by the credits path
-// which doesn't need PL2 fidelity.
-//
-// Reading back the framebuffer to a palette index would require an RGB->
-// index reverse lookup we don't have; instead the PL2 path samples the
-// UNMODIFIED-so-far fg color for the src and treats the current fb pixel
-// as bg by finding its closest palette index. To keep it fast and avoid a
-// KD-tree, we short-circuit the common case: when bg is black (index 0,
-// i.e. the fb has not been written since the last clear), additive(fg, 0)
-// == fg — so we just plot pal[fg]. Otherwise fall back to RGB-clamp add.
-// The fire is drawn early in the frame over the char-create bg (which is
-// dark/near-black in the campfire pit), so this covers > 95% of pixels.
-void blit_additive(std::vector<std::uint8_t>& framebuffer,
+// The same, added in RGB (the fire: TRANS_ADDITIVE), each channel at most 255.
+void blit_additive(const Canvas& framebuffer,
                    const d2d::dc6::Frame& frame,
                    const d2d::palette::Palette& pal,
-                   const d2d::palette::Pl2* pl2,
                    int anchor_x, int anchor_y);
 
 void paint_test_pattern(std::vector<std::uint8_t>& framebuffer);
@@ -166,7 +151,7 @@ void paint_test_pattern(std::vector<std::uint8_t>& framebuffer);
 // A DC6 background is often stored as a grid of sub-frames arranged
 // left-to-right, top-to-bottom (D2 splits large images because DC6 frames
 // each cap at 256×256 in practice). This lays them out side by side.
-void blit_dc6_grid(std::vector<std::uint8_t>& framebuffer,
+void blit_dc6_grid(const Canvas& framebuffer,
                    const d2d::dc6::Sprite& spr,
                    const d2d::palette::Palette& pal,
                    int origin_x, int origin_y,

@@ -12,6 +12,7 @@
 #include "input/gamepad_map.hpp"
 #include "input/pad_glyph.hpp"
 #include "panels/pad_prompt.hpp"
+#include "render/canvas.hpp"
 #include "render/world_view.hpp"
 #include "scene.hpp"
 #include "ui.hpp"
@@ -127,8 +128,8 @@ static void draw_logo(std::vector<std::uint8_t>& framebuffer, const Scene& scene
     constexpr int kLogoAnchorY = 120;
     blit_at_anchor    (framebuffer, scene.logo_bl.frame(0, frame_index), scene.pal, kLogoAnchorX, kLogoAnchorY);
     blit_at_anchor    (framebuffer, scene.logo_br.frame(0, frame_index), scene.pal, kLogoAnchorX, kLogoAnchorY);
-    blit_additive  (framebuffer, scene.logo_fl.frame(0, frame_index), scene.pal, &scene.sky_pl2, kLogoAnchorX, kLogoAnchorY);
-    blit_additive  (framebuffer, scene.logo_fr.frame(0, frame_index), scene.pal, &scene.sky_pl2, kLogoAnchorX, kLogoAnchorY);
+    blit_additive  (framebuffer, scene.logo_fl.frame(0, frame_index), scene.pal, kLogoAnchorX, kLogoAnchorY);
+    blit_additive  (framebuffer, scene.logo_fr.frame(0, frame_index), scene.pal, kLogoAnchorX, kLogoAnchorY);
 }
 
 // FUN_0042fb20: record 2's picture, the burning logo and record 4's box, its two lines in FontFormal12 and colour 4.
@@ -559,8 +560,8 @@ void render_charcreate(std::vector<std::uint8_t>& framebuffer,
         const auto fire_frame = std::uint32_t(((elapsed_ms + 7) / kBaseFrameMs) % fire_frames);
         // Shadow first, then main flame on top.
         const auto& first = scene.fire.frame(0, 0);
-        blit_additive(framebuffer, scene.fire.frame(0, fire_frame), pal, &scene.fechar_pl2, 345 - first.offset_x, 454 - first.offset_y);
-        blit_additive(framebuffer, scene.fire.frame(0, fire_frame), pal, &scene.fechar_pl2, 345 - first.offset_x, 470 - first.offset_y);
+        blit_additive(framebuffer, scene.fire.frame(0, fire_frame), pal, 345 - first.offset_x, 454 - first.offset_y);
+        blit_additive(framebuffer, scene.fire.frame(0, fire_frame), pal, 345 - first.offset_x, 470 - first.offset_y);
     }
 
     // Per-class draw (FUN_005005b0): the state's frame at the record's (x, y), each frame's own DC6 offset placing
@@ -577,7 +578,7 @@ void render_charcreate(std::vector<std::uint8_t>& framebuffer,
         const auto& overlay = scene.class_overlays[i][class_ui.state];
         if (overlay.frames_per_direction() <= frame_index) continue;
         if (d2d::rules::kClassAnims[i][class_ui.state].overlay_mode == 3)
-            blit_additive(framebuffer, overlay.frame(0, frame_index), pal, &scene.fechar_pl2, position.x, position.y);
+            blit_additive(framebuffer, overlay.frame(0, frame_index), pal, position.x, position.y);
         else
             blit_at_anchor(framebuffer, overlay.frame(0, frame_index), pal, position.x, position.y);
     }

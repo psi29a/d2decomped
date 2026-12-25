@@ -45,16 +45,14 @@ inline void list_mark(DrawList& list, std::vector<std::uint8_t> picture, int wid
     std::array<d2d::palette::Rgba, 256> colours{};                                 // all black but the line
     colours[kMarkLine] = colour;
     const auto& palette = list.palettes.emplace_back(colours);
-    auto& shade = list.pictures.emplace_back(picture.size(), std::uint8_t{ 0 });
+    auto& shade = list.loose.emplace_back(picture.size(), std::uint8_t{ 0 });
     for (std::size_t at = 0; at < picture.size(); ++at)
         if (picture[at] == kMarkShade) { shade[at] = kMarkShade; picture[at] = 0; }
-    const auto& line = list.pictures.emplace_back(std::move(picture));
-    constexpr int kTwoThirds = 170;                                  // of 255, black over what's there
+    const auto& line = list.loose.emplace_back(std::move(picture));
     Draw draw{ .pixels = shade.data(), .width = width, .height = int(line.size()) / width, .left = left, .top = top, .bottom = bottom, .palettes = &palette,
-               .hole = &list.holes.emplace_back(), .alpha = kTwoThirds, .mix = Mix::hole };
+               .mix = Mix::share, .share = { .keep = 1, .colour = 0, .parts = 3 } };
     list.draws.push_back(draw);
     draw.pixels = line.data();
-    draw.hole = nullptr;
     draw.mix = Mix::opaque;
     list.draws.push_back(draw);
 }

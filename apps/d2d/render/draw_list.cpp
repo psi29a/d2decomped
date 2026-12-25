@@ -54,8 +54,8 @@ using d2d::palette::Rgba;
 struct Clip { int x_begin, x_end, y_begin, y_end; };
 
 Clip clip_of(const Draw& draw, int screen_w, Rows rows) {
-    return { std::max(0, -draw.left), std::min(draw.width, screen_w - draw.left),
-             std::max(0, std::max(rows.begin, 0) - draw.top), std::min(draw.height, std::min({ fb_height(), draw.bottom, rows.end }) - draw.top) };
+    return { std::max(0, std::max(draw.clip_left, 0) - draw.left), std::min(draw.width, std::min(draw.clip_right, screen_w) - draw.left),
+             std::max(0, std::max({ rows.begin, draw.clip_top, 0 }) - draw.top), std::min(draw.height, std::min({ fb_height(), draw.bottom, rows.end }) - draw.top) };
 }
 
 void put(std::uint8_t* pixel, Rgba colour) {
@@ -63,6 +63,19 @@ void put(std::uint8_t* pixel, Rgba colour) {
 }
 
 Rgba under(const std::uint8_t* pixel) { return { pixel[0], pixel[1], pixel[2], 0xFF }; }
+
+Rgba shared(Share share, Rgba screen, Rgba colour) {
+    const auto channel = [&](int below, int over) {
+        switch (share.how) {
+            case Share::How::times: return std::uint8_t(std::min(below * over / share.parts, 0xFF));
+            case Share::How::cover: return std::uint8_t((below * (0xFF - colour.a) + over * colour.a + 0x7F) / 0xFF);
+            case Share::How::lighter: return std::uint8_t(std::max(below, over));
+            case Share::How::sum: break;
+        }
+        return std::uint8_t(std::min((below * share.keep + over * share.colour) / share.parts, 0xFF));
+    };
+    return { channel(screen.r, colour.r), channel(screen.g, colour.g), channel(screen.b, colour.b), 0xFF };
+}
 
 // Each of the draw's pixels inside the clip, index 0 left out: visit(framebuffer pixel, x, y, index).
 template <class Visit>
@@ -105,11 +118,39 @@ void paint_mixed(std::vector<std::uint8_t>& framebuffer, const Draw& draw, const
                 put(pixel, alpha >= 0xFF ? colour : d2d::palette::alpha_blend(under(pixel), colour, alpha));
             });
             break;
-        case Mix::add:
-            each_pixel(framebuffer, draw, clip, [&](std::uint8_t* pixel, int x, int y, std::uint8_t index) {
-                put(pixel, d2d::palette::additive_blend(under(pixel), colour_at(x, y, index)));
-            });
+        case Mix::share:
+            each_pixel(framebuffer, draw, clip, [&](std::uint8_t* pixel, int x, int y, std::uint8_t index) { put(pixel, shared(draw.share, under(pixel), colour_at(x, y, index))); });
             break;
+    }
+}
+
+// The divisions a box needs, once a value instead of once a pixel.
+void paint_box(std::vector<std::uint8_t>& framebuffer, const Draw& draw, const Clip& clip, d2d::palette::Blender* blender) {
+    if (clip.x_begin >= clip.x_end || clip.y_begin >= clip.y_end) return;
+    std::array<std::array<std::uint8_t, 3>, 256> after{};
+    if (draw.mix == Mix::share)
+        for (std::size_t value = 0; value < 256; ++value) {
+            const auto level = std::uint8_t(value);
+            const auto out = shared(draw.share, { level, level, level, 0xFF }, draw.colour);
+            after[value] = { out.r, out.g, out.b };
+        }
+    std::array<Rgba, 256> blended{};                         // by the index of the colour under it
+    const bool by_index = draw.mix == Mix::table && blender;
+    if (by_index) {
+        const auto over = blender->index_of(draw.colour);
+        for (std::size_t index = 0; index < blended.size(); ++index)
+            blended[index] = blender->palette().entries()[blender->tables().blend(draw.blend, std::uint8_t(index), over)];
+    }
+    const auto screen_w = std::size_t(fb_width(framebuffer));
+    const auto whole = std::bit_cast<std::uint32_t>(Rgba{ draw.colour.r, draw.colour.g, draw.colour.b, 0xFF });
+    for (int y = clip.y_begin; y < clip.y_end; ++y) {
+        auto* pixel = framebuffer.data() + (std::size_t(draw.top + y) * screen_w + std::size_t(draw.left + clip.x_begin)) * 4;
+        for (int x = clip.x_begin; x < clip.x_end; ++x, pixel += 4) {
+            if (draw.mix == Mix::opaque) std::memcpy(pixel, &whole, 4);
+            else if (by_index) put(pixel, blended[blender->index_of(under(pixel))]);
+            else if (draw.mix == Mix::table) put(pixel, d2d::palette::blend(blender, draw.blend, under(pixel), draw.colour));
+            else for (std::size_t channel = 0; channel < 3; ++channel) pixel[channel] = after[pixel[channel]][channel];
+        }
     }
 }
 
@@ -129,13 +170,10 @@ void paint_slanted(std::vector<std::uint8_t>& framebuffer, const Draw& draw, Row
     }
 }
 
-Rows rows_of(const Draw& draw) {
-    return draw.slanted ? Rows{ draw.top - (draw.height - 1) / 2, draw.top + 1 } : Rows{ draw.top, draw.top + draw.height };
-}
-
 void paint_through(std::vector<std::uint8_t>& framebuffer, const Draw& draw, Rows rows, d2d::palette::Blender* blender) {
     if (draw.slanted) { paint_slanted(framebuffer, draw, rows, blender); return; }
     const auto clip = clip_of(draw, fb_width(framebuffer), rows);
+    if (!draw.pixels) { paint_box(framebuffer, draw, clip, blender); return; }
     const auto* palettes = draw.palettes;
     if (draw.floor_light)
         paint_mixed(framebuffer, draw, clip, blender, [&, &light = *draw.floor_light](int x, int y, std::uint8_t index) { return palettes[floor_level(light, x, y)][index]; });
@@ -147,13 +185,61 @@ void paint_through(std::vector<std::uint8_t>& framebuffer, const Draw& draw, Row
 
 }  // namespace
 
+d2d::palette::Palette scaled(const d2d::palette::Palette& pal, d2d::palette::Rgba tint) {
+    std::array<Rgba, 256> colours{};
+    for (std::size_t index = 0; index < colours.size(); ++index) {
+        const auto colour = pal[std::uint8_t(index)];
+        colours[index] = { std::uint8_t(int(colour.r) * tint.r / 255), std::uint8_t(int(colour.g) * tint.g / 255), std::uint8_t(int(colour.b) * tint.b / 255), colour.a };
+    }
+    return d2d::palette::Palette(colours);
+}
+
+const d2d::palette::Palette& DrawList::keep(const d2d::palette::Palette& pal) {
+    auto& copy = kept_[&pal];
+    if (!copy || std::memcmp(copy->entries().data(), pal.entries().data(), pal.entries().size_bytes()) != 0) {   // another palette may since stand where this one did
+        copy = &palettes.emplace_back(pal);
+        kept_.emplace(copy, copy);
+    }
+    return *kept_[&pal];
+}
+
+const d2d::palette::Palette& DrawList::tinted(const d2d::palette::Palette& pal, d2d::palette::Rgba tint) {
+    const auto* base = &keep(pal);
+    const auto found = std::ranges::find_if(tinted_, [&](const Tinted& each) { return each.base == base && each.tint == tint; });
+    if (found != tinted_.end()) return *found->made;
+    const auto* made = &palettes.emplace_back(scaled(*base, tint));
+    kept_.emplace(made, made);
+    tinted_.push_back({ base, tint, made });
+    return *made;
+}
+
+void DrawList::clear() {
+    draws.clear();
+    palettes.clear();
+    floor_lights.clear();
+    wall_lights.clear();
+    holes.clear();
+    loose.clear();
+    held.clear();
+    kept_.clear();
+    tinted_.clear();
+}
+
+Rows rows_of(const Draw& draw) {
+    return draw.slanted ? Rows{ draw.top - (draw.height - 1) / 2, draw.top + 1 } : Rows{ draw.top, draw.top + draw.height };
+}
+
+int Hole::alpha_at(int distance_sq) const {
+    const float fraction = std::clamp((std::sqrt(float(distance_sq)) - float(radius) / 2) / (float(radius) / 2), 0.f, 1.f);
+    return 0x40 + int(float(0xff - 0x40) * fraction);
+}
+
 int Hole::alpha(int pixel_x, int pixel_y, int base_alpha) const {
     int out = base_alpha;
     for (const auto& [centre_x, centre_y] : centres) {
         const int dx = pixel_x - centre_x, dy = pixel_y - centre_y, distance_sq = dx * dx + dy * dy;
         if (distance_sq >= radius * radius) continue;
-        const float fraction = std::clamp((std::sqrt(float(distance_sq)) - float(radius) / 2) / (float(radius) / 2), 0.f, 1.f);
-        out = std::min(out, 0x40 + int(float(0xff - 0x40) * fraction));
+        out = std::min(out, alpha_at(distance_sq));
     }
     return out;
 }
