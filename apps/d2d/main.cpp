@@ -49,6 +49,8 @@
 #include "panels/pad_prompt.hpp"
 #include "platform.hpp"
 #include "render/canvas.hpp"
+#include "render/draw_list.hpp"
+#include "render/gpu_screen.hpp"
 #include "render/world_view.hpp"
 #include "scene.hpp"
 #include "screen.hpp"
@@ -57,6 +59,7 @@
 #include "watchdog.hpp"
 #include "window.hpp"
 
+#include <blend.hpp>
 #include <character_name.hpp>
 #include <d2gs/refusal.hpp>
 #include <d2s.hpp>
@@ -330,6 +333,9 @@ public:
             sentry_remove_attachment(attachment_);
     }
 
+    // Whether update would take a frame now.
+    [[nodiscard]] bool due() const { return active_ && std::chrono::steady_clock::now() - last_capture_ >= std::chrono::seconds(1); }
+
     void update(std::span<const std::uint8_t> framebuffer, int height) {
         if (!active_)
             return;
@@ -420,6 +426,7 @@ public:
 };
 
 struct SentryFrameAttachment {
+    [[nodiscard]] bool due() const { return false; }
     void update(std::span<const std::uint8_t>, int) {}
 };
 #endif   // D2D_WITH_SENTRY
@@ -478,6 +485,7 @@ static std::uint32_t game_seed(const d2d::d2s::Header& header) {
     return g_map_seed;
 }
 static int         g_scale = 1;          // window = game res * g_scale
+static std::string g_renderer{ d2d::client::kSoftware };   // d2d.cfg renderer, --renderer
 static SDL_ScaleMode g_scale_mode = SDL_SCALEMODE_PIXELART;   // d2d.cfg scalemode, --toggle scalemode=
 #if defined(SDL_PLATFORM_ANDROID) || defined(SDL_PLATFORM_IOS)
 static bool        g_touch_controls = true;   // phones and tablets start on touch; d2d.cfg touch_controls = 0 turns it off
@@ -590,6 +598,7 @@ int run_windowed(std::vector<std::uint8_t>& framebuffer,
                  std::optional<Scene>& scene,
                  std::future<std::string>& loading,
                  const fs::path& save_dir,
+                 const fs::path& shot_dir,
                  d2d::devctl::Channel& channel,
                  std::atomic<std::uint64_t>& frame_count,
                  std::atomic<bool>& quit) {
@@ -615,6 +624,7 @@ int run_windowed(std::vector<std::uint8_t>& framebuffer,
                    SDL_VERSIONNUM_MINOR(sdl_v), SDL_VERSIONNUM_MICRO(sdl_v), SDL_GetCurrentVideoDriver());
     Window win;
     win.scale_mode = g_scale_mode;
+    win.renderer_name = g_renderer;
     if (!win.open(int(kScreenWidth), int(kScreenHeight), g_scale, g_fullscreen, g_widescreen, g_widescreen ? 1066 : 0)) { SDL_Quit(); return 1; }
     apply_safe_inset(win);
     // A set cap is the sleep's alone: a present held to the next refresh after it would miss the rate.
@@ -643,8 +653,25 @@ int run_windowed(std::vector<std::uint8_t>& framebuffer,
         sentry_set_context("graphics", graphics);
     }
 #endif
-    d2d::log::info("  Window: {}x{} (scale {}), renderer {}", kScreenWidth * g_scale, kScreenHeight * g_scale, g_scale,
-                   SDL_GetRendererName(win.renderer));
+    d2d::log::info("  Window: {}x{} (scale {}), renderer {}, painted by {}", kScreenWidth * g_scale, kScreenHeight * g_scale, g_scale,
+                   SDL_GetRendererName(win.renderer), win.gpu ? win.renderer_name : kSoftware);
+    bool gpu_failed = false;
+    DrawList frame_list;                  // the in-game frame, when the GPU paints it
+    SDL_Texture* gpu_frame = nullptr;     // the last of those; null when the last frame is in `framebuffer`
+    channel.on("screenshot", [&](const std::vector<std::string>& args) {
+        if (args.size() < 2) return std::string("err screenshot <path>\n");
+        // Relative paths land in the user screenshots dir.
+        const fs::path out = fs::path(args[1]).is_relative() ? shot_dir / args[1] : fs::path(args[1]);
+        const auto written = d2d::screenshot::save_png(out, gpu_frame ? win.gpu->read_back() : shown_frame(framebuffer), std::uint32_t(g_view_width), std::uint32_t(fb_height()));   // as shown: ramped
+        return "ok " + std::to_string(written) + "\n";
+    });
+    // The next in-game frame painted by both, compared pixel by pixel; the counts so far.
+    bool compare_next = false;
+    std::size_t frames_compared = 0, pixels_wrong = 0;
+    channel.on("renderer", [&](const std::vector<std::string>&) {
+        compare_next = true;
+        return std::format("ok {} compared={} wrong={}\n", win.gpu && !gpu_failed ? std::string_view(win.renderer_name) : kSoftware, frames_compared, pixels_wrong);
+    });
     // The title shows while finish_scene loads the rest (only the menus'
     // part of the scene is read here); then the menus take input. Only a quit
     // is taken off SDL's queue meanwhile: a click waits there for the menus.
@@ -1578,6 +1605,9 @@ int run_windowed(std::vector<std::uint8_t>& framebuffer,
         current_phase.store(std::uint32_t(MainPhase::Render),
                             std::memory_order_relaxed);
         const auto now_ms = frame_clock->now_ms();
+        const bool list_frame = win.gpu && !gpu_failed && screen == Screen::InGame && d2d::palette::installed_blender();
+        frame_list.clear();
+        const Canvas canvas = list_frame ? Canvas(frame_list, g_view_width) : Canvas(framebuffer);
         // Level music and ambience belong to the game screen.
         if (screen != Screen::InGame && (audio.music.sound > 0 || audio.music_old.src)) {
             audio.stop(audio.music);
@@ -2105,7 +2135,7 @@ int run_windowed(std::vector<std::uint8_t>& framebuffer,
                 // The act palette follows the player's level: its Levels.txt Pal (Level::palette_act).
                 if (const int act = session.view.level ? session.view.level->palette_act() : session.view_act(); act != scene->palette_act)
                     load_act_palettes(*scene, scene->mpqs, act);
-                session.update(framebuffer, mouse, keys_this_frame, screen, audio, now_ms, last_ms);
+                session.update(canvas, mouse, keys_this_frame, screen, audio, now_ms, last_ms);
                 // A panel key moved the cursor with the view (FUN_00468770's SetCursorPos):
                 // the game's copy, and the OS cursor unless a pad or touch drives it (a warp's
                 // motion event would hand the seat to the mouse and hide the touch controls).
@@ -2345,14 +2375,14 @@ int run_windowed(std::vector<std::uint8_t>& framebuffer,
             const int cursor_dx = win.ui_offset();
             bool os_cursor = false;   // the OS shows the gauntlet this frame (hw_cursor.hpp)
             if (screen == Screen::InGame && session.held && !session.use_item.placed()) {   // placed in an item panel: the hand (FUN_00468070(0))
-                draw_held(framebuffer, *scene, *session.held, mouse.x + cursor_dx, mouse.y);   // 0x4684c0
+                draw_held(canvas, *scene, *session.held, mouse.x + cursor_dx, mouse.y);   // 0x4684c0
             } else if (screen == Screen::InGame && session.identify_with >= 0 && scene->cursor_buysell.frames_per_direction() > 0) {
                 // An identify pick: cursor state 6, buysell's frame = Books.txt
                 // SpellIcon (0; S->C 0x3f, FUN_00468010), bottom 0x21 below the
                 // hotspot (FUN_00468460).
                 const auto& pal = scene->act_pal.entries().empty() ? scene->pal : scene->act_pal;
                 const auto& frame = scene->cursor_buysell.frame(0, 0);
-                blit_sprite(framebuffer, frame, pal, mouse.x + cursor_dx + frame.offset_x,
+                blit_sprite(canvas, frame, pal, mouse.x + cursor_dx + frame.offset_x,
                             mouse.y + 0x21 + frame.offset_y - int(frame.height) + 1);
             } else if (screen != Screen::Video && !pad_cursor_hidden && !cursor_waits && scene->cursor.frames_per_direction() >= 8) {   // hidden over cinematics
                 const auto& pal = screen == Screen::InGame
@@ -2370,7 +2400,7 @@ int run_windowed(std::vector<std::uint8_t>& framebuffer,
                 // drawn into the frame, as game.exe draws every cursor (deviations.md row 19).
                 os_cursor = g_hw_cursor && win.pointer_at(mouse.x, mouse.y) && win.show_cursor(frame, hand_pal);
                 if (!os_cursor)
-                    blit_sprite(framebuffer, frame, hand_pal, mouse.x + cursor_dx + frame.offset_x,
+                    blit_sprite(canvas, frame, hand_pal, mouse.x + cursor_dx + frame.offset_x,
                                 mouse.y + frame.offset_y - int(frame.height) + 1);
             }
             if (!os_cursor) win.hide_cursor();
@@ -2387,13 +2417,31 @@ int run_windowed(std::vector<std::uint8_t>& framebuffer,
         if (!(wflags & SDL_WINDOW_MINIMIZED) && win.view_w == g_view_width && win.view_h == g_fb_height) {
             current_phase.store(std::uint32_t(MainPhase::Upload),
                                 std::memory_order_relaxed);
-            SDL_UpdateTexture(win.texture, nullptr, shown_frame(framebuffer).data(), fb_width(framebuffer) * 4);
+            if (!list_frame) gpu_frame = nullptr;
+            else if (!frame_list.draws.empty()) {                          // empty: the last one stays up
+                gpu_frame = win.gpu->paint(frame_list, g_view_width, g_fb_height, *d2d::palette::installed_blender(), win.scale_mode);
+                if (!gpu_frame) {                                          // it can't: the CPU from here on
+                    gpu_failed = true;
+                    paint(framebuffer, frame_list);
+                } else if (std::exchange(compare_next, false)) {
+                    paint(framebuffer, frame_list);
+                    const auto on_gpu = win.gpu->read_back();
+                    const auto& on_cpu = shown_frame(framebuffer);
+                    for (std::size_t at = 0; at < on_cpu.size(); at += 4) pixels_wrong += at + 4 > on_gpu.size() || std::memcmp(&on_cpu[at], &on_gpu[at], 4) != 0;
+                    ++frames_compared;
+                }
+            }
+            if (!gpu_frame) SDL_UpdateTexture(win.texture, nullptr, shown_frame(framebuffer).data(), fb_width(framebuffer) * 4);
             SDL_RenderClear(win.renderer);
-            SDL_RenderTexture(win.renderer, win.texture, nullptr, nullptr);
+            SDL_RenderTexture(win.renderer, gpu_frame ? gpu_frame : win.texture, nullptr, nullptr);
             current_phase.store(std::uint32_t(MainPhase::Present),
                                 std::memory_order_relaxed);
             SDL_RenderPresent(win.renderer);
-            crash_frame.update(framebuffer, fb_height());
+            if (!gpu_frame) crash_frame.update(framebuffer, fb_height());
+            else if (crash_frame.due()) {
+                if (const auto copy = win.gpu->asked_copy()) crash_frame.update(*copy, fb_height());
+                else win.gpu->ask_copy();
+            }
         }
         const std::uint32_t t_after_present = std::uint32_t(SDL_GetTicks());
         if (++frame_count == 1) d2d::log::info("First frame presented at {} ms after launch.", d2d::log::ms());
@@ -2528,6 +2576,11 @@ int main(int argc, char** argv) try {
     // adb can fill (docs/android.md).
     if (const char* files = SDL_GetAndroidExternalStoragePath(); files && *files) setenv("D2D_USER_DIR", files, 0);
 #endif
+    // The launcher asks: before the log is opened, which would empty the last game's.
+    if (std::any_of(argv + 1, argv + argc, [](const char* argument) { return std::string_view(argument) == "--list-renderers"; })) {
+        for (const auto& name : usable_renderers()) std::puts(name.c_str());
+        return 0;
+    }
     // Per-user dir, thirdeye layout (components/userdir): d2d.cfg, save/,
     // screenshots/. Config loads global -> ./ -> user, later wins.
     const fs::path user_dir = d2d::userdir::user_dir("d2d");
@@ -2690,14 +2743,6 @@ int main(int argc, char** argv) try {
         return "w=" + std::to_string(fb_width(framebuffer)) + " h=" + std::to_string(fb_height())
              + " frame=" + std::to_string(frame_count.load()) + "\nok\n";
     });
-    channel.on("screenshot", [&](const std::vector<std::string>& args) {
-        if (args.size() < 2) return std::string("err screenshot <path>\n");
-        // Relative paths land in the user screenshots dir.
-        const fs::path out = fs::path(args[1]).is_relative() ? shot_dir / args[1]
-                                                             : fs::path(args[1]);
-        const auto written = d2d::screenshot::save_png(out, shown_frame(framebuffer), std::uint32_t(fb_width(framebuffer)), std::uint32_t(fb_height()));   // as shown: ramped
-        return "ok " + std::to_string(written) + "\n";
-    });
     channel.on("quit", [&](const std::vector<std::string>&) {
         quit = true;
         return std::string("ok\n");
@@ -2736,6 +2781,9 @@ int main(int argc, char** argv) try {
             { "touch_classic_hud", &d2d::client::touch::g_touch_classic_hud },   // touch: keep the PC bottom bar on the field
         };
         if (const auto mode = scale_mode_named(cfg["scalemode"])) g_scale_mode = *mode;
+        if (!options.renderer.empty()) g_renderer = options.renderer;
+        else if (const auto& name = cfg["renderer"]; renderer_named(name)) g_renderer = name;
+        else if (!name.empty()) d2d::log::warn("d2d.cfg: unknown renderer '{}'", name);
         std::string_view rest = toggles;
         while (!rest.empty()) {
             const auto comma = rest.find(',');
@@ -2823,7 +2871,7 @@ int main(int argc, char** argv) try {
         SDL_SetHint(SDL_HINT_RENDER_DRIVER, "software");
         if (!std::getenv("ALSOFT_DRIVERS")) SDL_setenv_unsafe("ALSOFT_DRIVERS", "null", 1);   // openal-soft's silent backend
     }
-    return run_windowed(framebuffer, scene, loading, save_dir, channel, frame_count, quit);
+    return run_windowed(framebuffer, scene, loading, save_dir, shot_dir, channel, frame_count, quit);
 } catch (const std::exception& error) {   // logged, not a crash: what escapes is reported, then a plain exit
     // The log formats and writes, which can throw too: nothing leaves main, stderr has it then.
     try { d2d::log::error("d2d: {}", error.what()); } catch (...) { std::fprintf(stderr, "d2d: %s\n", error.what()); }

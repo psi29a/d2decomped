@@ -339,6 +339,7 @@ target_sources(d2d PRIVATE
     render/canvas.cpp
     render/draw_list.cpp
     render/gpu_renderer.cpp
+    render/gpu_screen.cpp
     render/ingame.cpp
     render/object_frames.cpp
     render/tile_blit.cpp

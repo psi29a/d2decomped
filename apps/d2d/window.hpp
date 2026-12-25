@@ -6,12 +6,14 @@
 #include "frontend/edit_input.hpp"
 #include "input/hw_cursor.hpp"
 #include "platform.hpp"
+#include "render/gpu_screen.hpp"
 #include "ui.hpp"
 
 #include <log.hpp>
 
 #include <atomic>
 #include <cmath>
+#include <memory>
 #include <optional>
 #include <string>
 #include <string_view>
@@ -43,12 +45,15 @@ struct Window {
     SDL_Renderer* renderer = nullptr;
     SDL_Texture*  texture = nullptr;
     SDL_ScaleMode scale_mode = SDL_SCALEMODE_PIXELART;   // set before open()
+    std::string renderer_name{ kSoftware };              // likewise (gpu_screen.hpp)
+    std::unique_ptr<GpuScreen> gpu;                      // null: the CPU paints; else it owns `renderer`
 
     Window() = default;
     ~Window() {
         if (cursor) SDL_DestroyCursor(cursor);
         if (texture) SDL_DestroyTexture(texture);
-        if (renderer) SDL_DestroyRenderer(renderer);
+        if (gpu) gpu.reset();
+        else if (renderer) SDL_DestroyRenderer(renderer);
         if (window) SDL_DestroyWindow(window);
     }
     Window(const Window&)            = delete;
@@ -89,7 +94,11 @@ struct Window {
         // (Windows' focus-stealing guard otherwise leaves us behind).
         SDL_SetHint(SDL_HINT_FORCE_RAISEWINDOW, "1");
         SDL_RaiseWindow(window);
-        renderer = SDL_CreateRenderer(window, nullptr);
+        if (renderer_name != kSoftware) {
+            gpu = GpuScreen::open(window, renderer_name);
+            if (!gpu) d2d::log::warn("renderer {}: not usable here, so software paints", renderer_name);
+        }
+        renderer = gpu ? gpu->renderer() : SDL_CreateRenderer(window, nullptr);
         if (!renderer) { d2d::log::error("SDL_CreateRenderer: {}", SDL_GetError()); return false; }
         // VSync avoids tearing AND caps our frame rate at the monitor
         // refresh — the primary yield mechanism. Failure is not fatal;

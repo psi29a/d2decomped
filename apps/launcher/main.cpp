@@ -37,6 +37,7 @@
 #include <QProgressDialog>
 #include <QPushButton>
 #include <QSettings>
+#include <QStandardItemModel>
 #include <QStandardPaths>
 #include <QStyle>
 #include <QThreadPool>
@@ -624,6 +625,20 @@ public:
             if (!d2d::userdir::save_cfg(cfg, { { "scalemode", scaleMode_->currentData().toString().toStdString() } }))
                 QMessageBox::warning(this, tr("Settings"), tr("Could not write %1").arg(from_path(cfg)));
         });
+        // d2d.cfg's `renderer`: what paints the game. Those this computer can't use are greyed out.
+        renderer_ = new QComboBox(this);
+        renderer_->addItem(tr("Software (CPU)"), "software");
+        renderer_->addItem(tr("Vulkan"), "vulkan");
+        renderer_->addItem(tr("Direct3D 12 (untested)"), "direct3d12");
+        renderer_->addItem(tr("Metal (untested)"), "metal");
+        renderer_->setToolTip(tr("What paints the game. Software works everywhere; the others use the graphics card, for the same picture. "
+                                 "A greyed one doesn't work on this computer. If one fails to start, the game uses Software."));
+        connect(renderer_, &QComboBox::currentIndexChanged, this, [this] {
+            const auto cfg = d2d::userdir::user_dir("d2d") / "d2d.cfg";
+            if (!d2d::userdir::save_cfg(cfg, { { "renderer", renderer_->currentData().toString().toStdString() } }))
+                QMessageBox::warning(this, tr("Settings"), tr("Could not write %1").arg(from_path(cfg)));
+        });
+        askRenderers();
         // d2d.cfg's `resolution`, game.exe's registry Resolution and d2d's Video
         // Options row: 0 is 640x480, anything else 800x600 (the game's screen;
         // the menus stay 800x600).
@@ -774,6 +789,11 @@ public:
         optionsRow->addWidget(resolution_);
         optionsRow->addStretch();
         layout->addLayout(optionsRow);
+        optionsRow = new QHBoxLayout;
+        optionsRow->addWidget(new QLabel(tr("Renderer:"), this));
+        optionsRow->addWidget(renderer_);
+        optionsRow->addStretch();
+        layout->addLayout(optionsRow);
 
 #ifndef Q_OS_ANDROID
         auto* overrideRow = new QHBoxLayout;
@@ -845,6 +865,30 @@ private:
         return box;
     }
 
+    void allowRenderers(const QStringList& usable) {
+        auto* rows = qobject_cast<QStandardItemModel*>(renderer_->model());
+        for (int row = 0; rows && row < renderer_->count(); ++row) {
+            const QString name = renderer_->itemData(row).toString();
+            rows->item(row)->setEnabled(name == "software" || usable.contains(name));
+        }
+    }
+    // d2d knows which it can use: it's asked in the background, and until it answers there's Software alone.
+    void askRenderers() {
+        allowRenderers({});
+#ifdef Q_OS_ANDROID
+        allowRenderers({ "vulkan" });   // d2d there is an activity, which can't be asked
+#else
+        const QString engine = engineBinaryPath();
+        if (engine.isEmpty()) return;
+        auto* asked = new QProcess(this);
+        connect(asked, &QProcess::finished, this, [this, asked](int exit_code, QProcess::ExitStatus) {
+            if (exit_code == 0) allowRenderers(QString::fromUtf8(asked->readAllStandardOutput()).simplified().split(' '));
+            asked->deleteLater();
+        });
+        asked->setWorkingDirectory(QFileInfo(engine).absolutePath());
+        asked->start(engine, { "--list-renderers" });
+#endif
+    }
     void loadSettings() {
         QSettings settings;
         path_ = settings.value("game/dataPath").toString();
@@ -858,11 +902,12 @@ private:
             if (!dir.empty()) d2d::userdir::load_cfg(dir / "d2d.cfg", cfg);
         if (patch_path_.isEmpty())   // a hand-set `patch =` in d2d.cfg counts
             patch_path_ = QString::fromStdString(cfg["patch"]);
-        const QSignalBlocker quiet(fullscreen_), quiet_widescreen(widescreen_), quiet_video(skipVideo_), quiet_scale(scaleMode_), quiet_resolution(resolution_);   // loading isn't a change to write back
+        const QSignalBlocker quiet(fullscreen_), quiet_widescreen(widescreen_), quiet_video(skipVideo_), quiet_scale(scaleMode_), quiet_renderer(renderer_), quiet_resolution(resolution_);   // loading isn't a change to write back
         fullscreen_->setChecked(cfg["fullscreen"] == "1");
         widescreen_->setChecked(cfg["widescreen"] == "1");
         skipVideo_->setChecked(cfg["video"] == "0");
         scaleMode_->setCurrentIndex(std::max(0, scaleMode_->findData(QString::fromStdString(cfg["scalemode"]))));   // unset: Pixel art, d2d's default
+        renderer_->setCurrentIndex(std::max(0, renderer_->findData(QString::fromStdString(cfg["renderer"]))));   // unset: Software, d2d's default
         resolution_->setCurrentIndex(cfg.contains("resolution") && cfg["resolution"] == "0" ? 1 : 0);   // unset: 800x600
         source_ = settings.value("game/source", "manual").toString();
 #ifdef Q_OS_ANDROID
@@ -1579,6 +1624,7 @@ private:
     QCheckBox* fullscreen_{};
     QCheckBox* widescreen_{};
     QComboBox* scaleMode_{};
+    QComboBox* renderer_{};
     QComboBox* resolution_{};
     QCheckBox* skipVideo_{};
     QCheckBox* crashReports_{};

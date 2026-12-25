@@ -17,11 +17,12 @@ of slots empty. Those slots are "the 3D look".
 
 ## Where d2d stands
 
-d2d copies the software drivers, onto an RGBA framebuffer:
+d2d copies the software drivers. A frame in the game is a draw list ("The
+draw list" below), which the CPU paints onto an RGBA framebuffer, or the GPU
+onto a texture of its own; the menus are painted by the CPU either way:
 
 - Floors, walls and roofs lit from the light grid in game.exe's 32-pixel
-  blocks (lighting.md),
-  floors drawn in bands on up to four threads (`draw_in_bands`).
+  blocks (lighting.md). The CPU paints a view's list on up to four threads.
 - Tile shadows at a quarter, unit shadows, the COF draw modes, state
   colour shifts and item colours. Blends go through the act's PL2 tables
   (`palette::blend`, components/palette/blend.hpp). Two blend in RGB: the
@@ -80,11 +81,26 @@ Not worth doing: OpenGL and RAVE (never built), a live windowed switch
 
 ## The draw list
 
-Instead of blitting straight into pixels, the world renderer would produce
-a list (cel, position, depth, draw mode, corner light, tint) and a back end
-would turn it into pixels: the CPU one as now, a GPU one (SDL3, below)
-for perspective, larger scales and smooth light. Depth sorting would move
-into one place. The GPU back end needs it, so it comes first.
+Done. The world, the panels, the labels, the weather and the drawn cursor
+add draws to one list (`render/draw_list.hpp`): a cel or a plain box, where,
+its palette or light, how it mixes with what's under it, and its clip.
+Panels and texts go through `Canvas` (`render/canvas.hpp`): pictures, boxes,
+lines and glyphs, with no reading back and no pixels handed out. A canvas
+over a framebuffer paints each at once (the menus, the CPU's panels); one
+over a list keeps them for later. Whoever adds a draw needn't know which.
+
+The two painters give the same pixels:
+
+- **CPU:** `paint` (`render/draw_list.cpp`).
+- **GPU:** `GpuRenderer` (`render/gpu_renderer.hpp`), one compute shader
+  (`render/shaders/world.comp`) for the whole list, display ramp included.
+  Cels, palettes and the PL2 tables stay on the GPU once sent; a frame sends
+  its draws, its light, and the few pictures made for it alone. `GpuScreen`
+  (`render/gpu_screen.hpp`) shows the result through SDL's GPU renderer, so
+  a frame is never copied back; a screenshot is.
+
+If the GPU can't start, or fails later, the CPU paints the same list and
+d2d.log says why.
 
 ## SDL3 or Vulkan (#1273)
 
@@ -122,7 +138,21 @@ random sprites, not game scenes):
   wide and 3.9 to 5.9 at 1400 on that desktop, which the GPU has to
   beat.
 
-Not tried: perspective, game scenes, other cards, Direct3D 12, Metal.
+Whole game frames, panels and all, both presented by the GPU (2026-12-25,
+the same desktop, SDL 3.4.14, a scripted walk through a town, its panels, the
+Cold Plains in rain and the Catacombs, 900 frames, the best of three runs, 4 ms
+apart as a display would have them), in ms from one present to the next:
+
+| 800 wide | Mean | Median | 95% | 99% |
+|---|---|---|---|---|
+| The CPU, before the panels moved to the list | 2.49 | 1.77 | 2.63 | 4.67 |
+| The GPU | 1.15 | 0.51 | 0.80 | 2.81 |
+
+That is the main thread's time, the game's own work in it. No frame that was
+painted was slower; the one level load among them takes about 430 ms on both.
+Sending an area's new pictures took up to 0.2 ms (1.5 MB).
+
+Not tried: perspective, other cards, Direct3D 12, Metal.
 
 The maintainer's rules (2026-12-25): use the hardware wherever it can do
 the job, always strive to beat the CPU renderer, and never commit anything
@@ -142,9 +172,9 @@ slower than it. So:
   took 1.2 to 3.6 times as long as our own four threads.
 - **The player picks, in the launcher:** Software (the CPU), Vulkan,
   Direct3D 12 or Metal. Software is the default. What the machine can't run
-  is greyed out: the launcher asks d2d, which asks SDL
-  (`SDL_GPUSupportsProperties`). For Vulkan both that and making the device
-  set `SDL_PROP_GPU_DEVICE_CREATE_VULKAN_REQUIRE_HARDWARE_ACCELERATION_BOOLEAN`:
+  is greyed out: the launcher asks d2d (`--list-renderers`), which tries to
+  make each device. For Vulkan that sets
+  `SDL_PROP_GPU_DEVICE_CREATE_VULKAN_REQUIRE_HARDWARE_ACCELERATION_BOOLEAN`:
   with only llvmpipe installed, `SDL_GPUSupportsShaderFormats` says yes and
   this says no (tried on SDL 3.4.14). It needs SDL 3.4, so Vulkan is greyed
   out on an older one. Direct3D 12's WARP is still to check. When the picked
@@ -180,7 +210,7 @@ Pictures as regression tests, in two kinds:
 
 The framebuffer is always 600 high and its width follows the window's
 aspect (800–1400). The world draws on the wide buffer around its centre;
-the HUD and panels run unchanged on a copy of the centre 800×600 and are
-pasted back, and mouse x counts from that centre, so the UI's hit tests
+the HUD and panels draw unchanged on the canvas of its centre 800×600
+(`Canvas::part`), and mouse x counts from that centre, so the UI's hit tests
 are untouched. Not yet: panels anchored to the screen's edges, a wider
 monster bar and chat, an edge-aware minimap.
