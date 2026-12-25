@@ -811,8 +811,9 @@ arguments), cited, not run. The functions are in the order they are met.
   value of player data +0x4c (`FUN_006221a0`). `FUN_00548b00` case 1 starts a talk only while
   it returns 0 (LAB_00548dae), so a player with an open interact, an item on the cursor or +0x4c set
   walks up but doesn't talk. d2d: act5.cpp (the last portal) and `town_npcs.hpp` name it for
-  the NPC-visitor and portal tests; d2d's talk start was not checked against the cursor-item and
-  +0x4c arms. **not ported** as one gate.
+  the NPC-visitor and portal tests; d2d's talk start gates on `World::player_busy` now (the hand, a talk or the
+  stash open, the movie flag: town-npcs.md "A busy player"); the other callers' tests
+  are not ported.
 - **`FUN_005678a0`: interacting with a player?** (EDX the unit; the stack word 1 the callers
   push isn't read.) 1 when the unit's interact flag +0x6c is set, its type +0x68 is 0 and the
   unit `FUN_00552f60` finds for +0x64 exists; else 0. `FUN_00548b00` case 0 asks it twice for a

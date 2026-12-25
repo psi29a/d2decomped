@@ -569,8 +569,11 @@ auto ClientSession::walk(const Mouse& mouse, bool over_ui, Audio& audio, std::ui
             const auto opens = std::ranges::find_if(said, [](const Event& event) { return std::holds_alternative<ev::OpenUI>(event); });
             if (opens == said.end()) continue;
             if (!focus_free()) {
-                // A talk whose menu never shows ends at once: off the NPC's talkers.
-                if (std::get<ev::OpenUI>(*opens).kind == ev::OpenUI::talk) talk_order(other->id, -1);
+                // A talk whose menu never shows ends at once: off the NPC's talkers; a stash's
+                // shuts as its close button would, or it stays their interaction (FUN_00564d50).
+                const auto kind = std::get<ev::OpenUI>(*opens).kind;
+                if (kind == ev::OpenUI::talk) talk_order(other->id, -1);
+                else if (kind == ev::OpenUI::stash) order_as(other->id, cmd::CloseStorage{ false });
                 continue;
             }
             take_focus(other->id);

@@ -135,11 +135,8 @@ static void draw_logo(std::vector<std::uint8_t>& framebuffer, const Scene& scene
 void render_trademark(std::vector<std::uint8_t>& framebuffer, const Scene& scene, std::uint32_t elapsed_ms) {
     blit_dc6_grid(framebuffer, scene.trademark, scene.pal, 0, 0, scene.bg_tiles_across);
     draw_logo(framebuffer, scene, elapsed_ms);
-    const auto line = [&](std::uint16_t text_id) {
-        const auto found = lookup_string(scene, text_id);
-        return found ? u16_to_utf8(*found) : std::string{};
-    };
-    const std::array lines{ scene.title_expansion ? trademark_years(line(0x557a), "2001") : trademark_years(line(0x13f0), "2000"), line(0x13f1) };
+    const std::array lines{ scene.title_expansion ? trademark_years(string_id(scene, 0x557a), "2001") : trademark_years(string_id(scene, 0x13f0), "2000"),
+                            string_id(scene, 0x13f1) };
     const auto& font = scene.font_formal12;
     const auto gold = scene.sky_pl2.text_palette(scene.pal, 4);
     for (const auto& row : d2d::font::text_box_rows({ lines.begin(), lines.end() }, 100, 580, 600, 80, font.line_height(), [&](std::string_view text) { return font.measure(text); },

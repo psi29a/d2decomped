@@ -286,19 +286,18 @@ auto World::store_ids() -> void {
 // own seed, rand(30) + 9, unless noUniqueShift; MonStats2 Utrans for the
 // difficulty; a superunique's own Utrans; 30 and up fall back to 2.
 // Utrans 0xff (necroskeleton, necromage) is 1 for a pet of the viewer
-// or of a player not hostile to them, else 0 (FUN_004791b0: the 0x7a pet
-// list's owner, the roster's flag 8; 0x46665c): 0 here, where pets aren't
-// (Player::pets). Both draw untinted.
+// or of a player not hostile to them (`friendly_pet`), else 0 (FUN_004791b0:
+// the 0x7a pet list's owner, the roster's flag 8; 0x46665c).
 // That seed (FUN_00477620 via FUN_00650e40): {unit id + the name seed's
 // low byte, 666}, one step (the 0xac handler keeps only the low byte of
 // the 16-bit name seed, 0x45f387: bugs.md).
-auto World::monster_colour(const Monster& monster) const -> int {
+auto World::monster_colour(const Monster& monster, bool friendly_pet) const -> int {
         const auto& npc = monster.npc;
         const int difficulty_index = std::clamp(monster.difficulty, 0, 2);
-        int colour = npc.trans_lvl < 8 ? npc.trans_lvl + 2 : 2;
+        int colour = npc.type_colour();
         if ((monster.boss == d2d::rules::Boss::unique || monster.boss == d2d::rules::Boss::superunique) && !npc.no_unique_shift)
             colour = int(d2d::rules::Rng{ std::uint32_t(monster.id) + std::uint32_t(monster.name_seed & 0xff) }.next() % 30u) + 9;
-        if (const int unique_trans = npc.utrans[std::size_t(difficulty_index)]; unique_trans != 0) colour = unique_trans == 255 ? 0 : unique_trans;
+        if (const int unique_trans = npc.utrans[std::size_t(difficulty_index)]; unique_trans != 0) colour = unique_trans == 255 ? int(friendly_pet) : unique_trans;
         if (monster.boss == d2d::rules::Boss::superunique && monster.super >= 0 && std::size_t(monster.super) < game_data->superuniques.size())
             if (const int unique_trans = game_data->superuniques[std::size_t(monster.super)].utrans[std::size_t(difficulty_index)]; unique_trans != 0) colour = unique_trans;
         return colour >= 30 ? 2 : colour;

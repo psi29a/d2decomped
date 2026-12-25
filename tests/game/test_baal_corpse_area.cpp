@@ -14,6 +14,7 @@
 
 using namespace d2d::game;
 
+// Baal Corpse Explode's area: a DD corpse in reach is spent, whatever its life (FUN_0056dcc0, FUN_005abd70).
 int main() try {
     Monster corpse;
     corpse.hit_points = 0;
@@ -27,8 +28,9 @@ int main() try {
     assert(!baal_corpse_spent(corpse, 1, 1));              // still dying
     corpse.mode = "DD"; corpse.corpse_used = true;
     assert(!baal_corpse_spent(corpse, 1, 1));
+    // A corpse healed by hit 31 (FUN_005abd70, no mode test) is still a DD corpse: the area asks the mode, not the life.
     corpse.corpse_used = false; corpse.hit_points = 5;
-    assert(!baal_corpse_spent(corpse, 1, 1));
+    assert(baal_corpse_spent(corpse, 1, 1));
     std::printf("baal corpse area: ok\n");
     return 0;
 } catch (const std::exception& error) {

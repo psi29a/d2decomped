@@ -291,11 +291,11 @@ struct Scene : GameData {
     std::array<d2d::dc6::Sprite, 4> mud_bubble;        // UncompOverlays\bubble1..4 (bubble3 where a Mud level's water bubbles)
     d2d::dcc::Sprite npc_alert;                        // Overlay.txt npcalert: NPCSpeechBalloon.dcc
     mutable std::unordered_map<const OverlayInfo*, d2d::dcc::Sprite> overlay_sprites;   // loaded when first drawn
-    // A monster's colour (FUN_00477530): 2..7 its graphic's
-    // COF\palshift.dat table, 8..29 RandTransforms.dat's table - 8; else none.
+    // A monster's colour (FUN_00477530): 2..7 its graphic's COF\palshift.dat table (0 and 1 too for
+    // the Necromancer's skeletons, `row` theirs), 8..29 RandTransforms.dat's table - 8; else none.
     mutable std::unordered_map<std::string, std::vector<std::uint8_t>> palshifts;   // by monster code, loaded when first drawn
     std::vector<std::uint8_t> rand_transforms;         // Monsters\RandTransforms.dat: 30 x 256
-    const std::uint8_t* monster_map(const Npc& npc) const;
+    const std::uint8_t* monster_map(const std::string& code, int colour, int row) const;
     const d2d::dcc::Sprite* overlay_sprite(const OverlayInfo& overlay) const;
     std::shared_ptr<const d2d::mpq::Stack> sprite_archives;  // the store thread's own handles
     std::shared_ptr<SpriteStore> sprite_store;         // null: a scene made by hand
