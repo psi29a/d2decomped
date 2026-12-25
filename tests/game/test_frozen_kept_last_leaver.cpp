@@ -2,7 +2,7 @@
 // test-links: game
 // Frozen Anya's unit stays (frozen_kept, FUN_005890b0 left it) till her level
 // is empty: one player leaving the Frozen River while another stays must not
-// clear it; the last one out does. No game data.
+// clear it; the last one out does, by a warp, a respawn or leaving the game. No game data.
 #include <character.hpp>
 #include <ds1.hpp>
 #include <gamedata.hpp>
@@ -14,6 +14,7 @@
 #include <cassert>
 #include <cstdio>
 #include <exception>
+#include <string>
 
 using namespace d2d::game;
 
@@ -41,6 +42,26 @@ int main() try {
     world.act_as(stayer);
     world.act5_enter(river, town);                 // the last one out
     assert(!world.frozen_kept);
+
+    // The last one there respawns in town.
+    data.town.id = town.id;
+    data.town.ds1 = d2d::ds1::Map(8, 8, 1, 1);
+    world.frozen_kept = true;
+    stayer.on_level = &river;
+    world.act_as(stayer);
+    world.respawn(1000);
+    assert(stayer.on_level != &river && !world.frozen_kept);
+
+    // The last one there leaves the game; with another still there her unit stays.
+    world.frozen_kept = true;
+    leaver.on_level = stayer.on_level = &river;
+    auto& third = world.join(partner, true);
+    third.on_level = &river;
+    const std::string first_out = world.leave(third.id);
+    assert(first_out == "no character store" && world.frozen_kept);
+    leaver.on_level = &town;
+    const std::string last_out = world.leave(stayer.id);
+    assert(last_out == "no character store" && !world.frozen_kept);
     std::puts("OK: frozen_kept clears when the last player leaves the Frozen River");
     return 0;
 } catch (const std::exception& error) {

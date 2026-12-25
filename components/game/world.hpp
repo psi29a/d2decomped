@@ -670,7 +670,7 @@ struct World {
     d2d::rules::SiegeQuest siege;          // Act 5's (quests_act5.hpp)
     d2d::rules::RescueQuest rescue;
     d2d::rules::PrisonQuest prison;
-    bool frozen_kept = false;              // Anya's home found talkers on the frozen one: her unit stays till the Frozen River is left (act5_hide)
+    bool frozen_kept = false;              // Anya's home found talkers on the frozen one: her unit stays till the Frozen River's last player is out (frozen_river_left)
     d2d::rules::BetrayalQuest betrayal;
     d2d::rules::RiteQuest rite;
     d2d::rules::EveQuest eve;
@@ -781,6 +781,7 @@ struct World {
     void act3_enter(const Level& from, const Level& into);
     void act4_enter(const Level& from, const Level& into);
     void act5_enter(const Level& from, const Level& into);
+    void frozen_river_left(const Player* leaving);        // clears frozen_kept with nobody but `leaving` still there
     // The NPC's quest messages, in talk order.
     void act1_talk(std::vector<d2d::rules::QuestMsg>& out, int hc_idx, bool fresh);
     void act2_talk(std::vector<d2d::rules::QuestMsg>& out, int hc_idx, bool fresh);

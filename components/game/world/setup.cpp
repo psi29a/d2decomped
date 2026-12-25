@@ -508,6 +508,7 @@ auto World::leave(int id) -> std::string {
             *players.front() = std::move(*next);
             players.erase(players.begin() + 1);
             act_as(was == next || was == players.front().get() ? lead() : *was);
+            frozen_river_left(nullptr);
             d2d::log::info("{} leads the game now", lead().character.name);
             return why;
         }
@@ -515,6 +516,7 @@ auto World::leave(int id) -> std::string {
         const bool was_leaving = was == found->get();
         players.erase(found);
         act_as(was_leaving ? lead() : *was);
+        frozen_river_left(nullptr);
         return why;
     }
 
@@ -837,6 +839,7 @@ auto World::respawn(std::uint32_t now_ms) -> void {
                 actor->player.walking = false; actor->player.path.clear();
             }
             act_as(*dead);
+            frozen_river_left(nullptr);
             fight.revive(now_ms);
             d2d::log::info("{} respawned in {}", actor->character.name, level_name(*town));
             return;
