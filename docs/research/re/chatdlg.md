@@ -287,7 +287,20 @@ box: entry 0x19, the title 0x97 (0x141e CREATE GAME), the text 0x98 with
 0x2b0f "You are in line to create a game…", then 0x2b12 "Your position in
 line is: ", the colour code (0xf9a and `0`) and `%d ` of the position
 (`FUN_00449e20`, mcp-connect.md), the CANCEL button 0x9a and the timer
-0x9b in `DAT_00798c28`. Its callers: `FUN_004456d0` (`0x445a60`),
+0x9b in `DAT_00798c28`.
+
+Each control comes from `FUN_004f93c0` on a record pointer (0x70d300,
+0x70eaa0, 0x70ead0, 0x70eb30, 0x70eb60) and each label from
+`FUN_00524a30`, whose result reaches its control through `FUN_004fd060`;
+the text control's second word is then cleared with `DAT_006ffc44`
+(" ") through `FUN_004fcff0`. The box text is assembled in a 0x190-byte
+buffer: the position from `DAT_00799104` is formatted "%d " (0x6d57d8) and
+widened to 0x32 units into a second buffer, string 0x2b12 is copied in, the
+colour code 0xf9a appended by `FUN_00526700`, `wsprintfA`'s "%d" (0x6d57bc)
+of 0 widened to two units and appended, and the position text last; the
+whole of it goes to the text control (0x4453b0..0x44552a, measured with
+`tools/emu/create_queue_box.py`). The CANCEL handle also reaches
+`DAT_007d55d0` through `FUN_004fa450`. Its callers: `FUN_004456d0` (`0x445a60`),
 `FUN_00445ff0` (`0x44601e`, when `FUN_00449e40` says a queue is up) and
 the timer's handler `0x445530` (closes the boxes and draws it again).
 CANCEL (`0x4438c0`) sends MCP 0x13 (`FUN_0043f850`). The loop step
@@ -329,7 +342,7 @@ Rows run in address order.
 | `FUN_0043ed60` | the ladder's class tabs: entries 0x6e..0x73 (and 0x74, 0x75 when `DAT_0070cd70` is set) into `DAT_0077bc98`..`DAT_0077bcb4`, the first pressed (`FUN_005009a0`, 1); entry 0x76 labelled with string 0x14ce, 0x77..0x7d with `AMA`, `SOR`, `NEC`, `PAL`, `BAR`, `DRU`, `ASN` (widened, `FUN_004fd060`) | the code at `0x4406f0` (`0x4406f1`), which `0x440942` calls |
 | `FUN_0043f0e0` | the list `DAT_0077bd00` emptied (`FUN_004fb6a0`) and refilled with `DAT_0077ad74` rows of `-` (`FUN_004fcc40`, the count, 4, 0), scrolled to the top; `DAT_0077bbf4` := −2 | the eight tab handlers (`0x43f1fc` … `0x43f49c`), the ladder code (`0x44087d`) |
 | `FUN_0043f150` | EAX type, stack class (`ret 4`): the type's group (0..7 → 0, 9..0x10 → 9, 0x13..0x1a → 0x13, 0x1b..0x22 → 0x1b) plus the class. Any other type is fatal (line 0x1a23) | the eight tab handlers (`0x43f214` … `0x43f4b4`) |
-| `FUN_0043f4d0` | empties the ten history lines (`0x77b1d8`..`0x77bbd8`); `DAT_0070cd74` := −1 | `FUN_00441b70` (`0x441db2`) |
+| `FUN_0043f4d0` | clears the first byte of each of the ten history lines (`0x77b1d8 + k*0x100` for k below 10; the stop address's own byte survives), `DAT_0077bd50` (the count) := 0 — a store this row lacked until the measurement of 2026-12-23 — and `DAT_0070cd74` := −1. Run: `cd tools/emu && .venv/bin/python chat_history_clear.py --exe /path/to/game.exe --mutation-check` | `FUN_00441b70` (`0x441db2`) |
 | `FUN_0043f510` | `chat_history_push`: no argument and no frame of its own, ESI carries the line: moves history lines 0..8 down one (0x900 bytes, `0x683840`), copies the line to the first one byte at a time up to and including its NUL, then stores `DAT_0077bd50` + 1 clamped to 10 (the store runs after the compare and before the branch, and EAX keeps the incremented count). Checked directly by tools/emu/chat_history_push.py --mutation-check | `FUN_004423b0` (`0x4423c0`) |
 | `FUN_0043f560` | ECX control: `+4` := `DAT_0077bc6c` (`FUN_004f91a0`), then disabled (`FUN_004f96f0`, 0) | `FUN_00445ff0` (`0x446681`, `0x446701`) |
 | `FUN_0043f590` | (`ret 4`): the interface's slot `+0x7c` (ECX 3, EDX 1, the buffers `0x77b0a8`, sizes 8, 0x28, 0xc8). A nonzero result, or `DAT_0077ada4` set, ends the loop (`FUN_004f9190`). Returns 1 | none: the loop step `FUN_00440ca0` passes to `FUN_004fa590` (`0x440cf0`) |
@@ -376,7 +389,7 @@ Rows run in address order.
 | `FUN_004450d0` | (event; `ret 4`): with the list box's selected row, the info box emptied. A message 0x201 on the row last clicked (`DAT_0070ebdc`) within 500 ms (`DAT_00798cec`) joins (`FUN_004439f0`, 0). Else, on a realm, the row's name goes to `FUN_00442dd0` with the next request id and into the join box, focus cleared; off a realm, `FUN_00442e30`. Returns 0 | none: the handler of list entry 0x31 (`0x70d7a0`) |
 | `FUN_004451c0`, `FUN_00445550` | the level-difference button `DAT_00798c40` ticked or not (`FUN_00500960`: 1 when the button's `+0x44` and `+0x48` are both nonzero; a control not of type 6 is fatal, line 0x65): hides, shows and enables the panel's controls ("The create-game panel"), labels 0x148b, 0x148c in colour 4 or 5, then `FUN_00443630`. The same code; `FUN_00445550` returns 1 (`ret 4`) | `FUN_004451c0`: `FUN_00445300` (`0x445361`, `0x44539c`); `FUN_00445550`: `FUN_00445ff0` (`0x446775`) and the handler of entry 0x4e (`0x70dd10`) |
 | `FUN_00445300` | the registry's `Diablo II\LVL_REST`: missing writes 4 and returns; 666 unticks the button `DAT_00798c40`; else the value into the box `DAT_00798c3c` (`FUN_00413a40`, `%d`, 4 bytes) and the button ticked; then `FUN_004451c0` | `FUN_00445ff0` (`0x446426`) |
-| `FUN_004453b0` | the create queue box ("The create queue"): entry 0x19 in `DAT_00798bec`, 0x97 and 0x98 in `DAT_00798bf0`, `DAT_00798bf4`, the queue position from `FUN_00449e20`, the CANCEL button 0x9a in `DAT_00798c48` (`FUN_004fa450`), the timer 0x9b in `DAT_00798c28`, then `FUN_0043dad0` (ECX 0: `control_set_hidden` of `DAT_0077bc4c` with ECX; returns 1) | `0x445535` (the timer's handler `0x445530`), `FUN_004456d0` (`0x445a60`), `FUN_00445ff0` (`0x44601e`) |
+| `FUN_004453b0` | the create queue box ("The create queue"), no arguments: records 0x70d300, 0x70eaa0, 0x70ead0, 0x70eb30 and 0x70eb60 through `FUN_004f93c0` into `DAT_00798bec`, `DAT_00798bf0`, `DAT_00798bf4`, `DAT_00798c48` and `DAT_00798c28`; strings 0x141e and 0x2b0f (`FUN_00524a30`) onto the title and text controls through `FUN_004fd060`, the second word of the latter cleared with `DAT_006ffc44` (" ") through `FUN_004fcff0`; a 0x190-byte buffer takes string 0x2b12, then the colour code 0xf9a appended, `wsprintfA`'s "%d" (0x6d57bc) of 0 widened to two units and appended, and the queue position (`FUN_00449e20`) formatted "%d " (0x6d57d8), widened to 0x32 units and appended last, the whole onto `DAT_00798bf4`; the CANCEL handle also to `DAT_007d55d0` through `FUN_004fa450`, then `FUN_0043dad0` (ECX 0: `control_set_hidden` of `DAT_0077bc4c` with ECX; returns 1). Verified by tools/emu/create_queue_box.py --mutation-check | `0x445535` (the timer's handler `0x445530`), `FUN_004456d0` (`0x445a60`), `FUN_00445ff0` (`0x44601e`) |
 | `FUN_00446810` | a tail jump to `FUN_00687740`, the character search `split_number` uses | orphan: no call, jump or pointer (byte scan) |
 | `FUN_00446820` | ECX user name: the text after its `*` (`FUN_00413490`, 0x2a) when that isn't empty, else the name | `FUN_004428d0` (`0x442905`), `FUN_00445c70` (`0x445c7d`) |
 | `FUN_00446890`, `FUN_004468f0` | (arg; `ret 4`): the chat edit box `DAT_0077bd94`'s text, when it isn't empty, narrowed (0x100) and sent: `FUN_004428d0(text, 0)` (SEND) or `(text, 1)` (WHISPER); else 1 | none: the handlers of buttons 0 (`0x70ce70`) and 1 (`0x70cea0`) |
