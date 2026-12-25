@@ -18,7 +18,7 @@ type (`[ebp+0xc]`) and id (`[ebp+0x10]`).
    `[ecx]` and `[ecx+0x10]`). A **zero** answer goes to step 5, a nonzero one to step 2.
 2. The action is ranged: `add eax,-5 / cmp eax,0xd / ja abandon`, so actions 5..0x12 only.
 3. `movzx eax, byte ptr [eax + 0x48158c]` indexes a table whose bytes were read out of the
-   file: seven `00` then seven `01` (0x48158c..0x481592), and `jmp dword ptr [eax*4 +
+   file: seven `00` then seven `01` (0x48158c..0x481599), and `jmp dword ptr [eax*4 +
    0x481584]` over two entries, `004814cb` and `004814d3`. So actions 5..0xb call
    `d2d_left_skill(ESI)` (`FUN_00620190`) and 0xc..0x12 `d2d_right_skill(ESI)`
    (`FUN_006201d0`), both `RET 4`, each with the acting player pushed.

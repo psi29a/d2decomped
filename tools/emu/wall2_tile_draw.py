@@ -35,9 +35,9 @@ at or past the deadline clears bit 2, sets flag 8 and stops there. A node
 whose flags now hold 0x408 is skipped, and so is one whose bits 0x1c000 disagree with the second word (one
 when any of them is set; `CMP [ebp+0xc],eax` at 0x4df09c skips when they are equal).
 
-A node that reaches 0x4df0a5 lights and draws. The id is `*(*([tile+0x18]))`; the count is `[id*4 +
+A node that reaches 0x4df0a5 lights and draws. The id is `*([tile+0x18])`; the count is `[id*4 +
 0x6db9d8]`; the entry table is `0x72abc8` or `0x72a9e8`, picked by bit 0 of `+0x24`, entries at
-`base + id*0x30`. Per entry, two dwords 8 bytes apart:
+`base + id*0x30`. Each entry is eight bytes: two consecutive dwords at `+0` and `+4`:
 
     004df0f7  CALL the light sampler with the node's bases plus each entry*8 and four output-byte pointers
 

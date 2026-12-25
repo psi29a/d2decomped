@@ -113,6 +113,7 @@ class Rig:
         self.case = None
         self.token_save = 0
         self.roster_step = 0
+        self.install()
 
     def reset(self, case):
         self.case, self.log = case, []
@@ -352,7 +353,6 @@ def compare(rig, seed, count, mutation=None):
         one = fixed[number] if number < len(fixed) else random_case(rng)
         line, command = build(rig.machine, one)
         rig.reset(one)
-        rig.install()
         rig.machine.w32(LANGUAGE_BYTE, _u32(one["language"]))
         got = rig.machine.call(FUNC, one["flag"], regs={"eax": line, "ebx": command})
         want_log, want_eax = model(one, mutation)
