@@ -354,6 +354,7 @@ target_sources(d2d PRIVATE
     session/near_players.cpp
     session/net.cpp
     session/pad_panels.cpp
+    session/pad_target.cpp
     session/setup.cpp
     session/skillpad.cpp
     session/staff_show.cpp

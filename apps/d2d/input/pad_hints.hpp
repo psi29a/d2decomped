@@ -12,7 +12,7 @@
 
 namespace d2d::client::pad {
 
-enum class Hint { None, Field, Bag, Stash, Shop, RepairShop, Skills, Buttons, Chat, Count };
+enum class Hint { None, Field, Bag, Stash, Shop, RepairShop, Skills, Buttons, Chat, Lock, Count };
 
 inline constexpr std::uint32_t kHintMs = 9000;                    // long enough to read, then it's been shown
 
@@ -25,6 +25,7 @@ inline constexpr std::uint32_t kHintMs = 9000;                    // long enough
                                + (glyph(bindings, Action::SkillPicker) == "-" ? "" : "    " + hold_glyph(bindings, Action::SkillPicker) + " assign skills");
         case Hint::Buttons: return glyph(Button::Start) + " opens your last screen    " + hold_glyph(Button::Start) + " game menu"
                                  + (glyph(bindings, Action::FieldAutomap) == "-" ? "" : "    " + glyph(bindings, Action::FieldAutomap) + " shows the map");
+        case Hint::Lock: return hold_glyph(bindings, Action::Interact) + " locks on to an enemy, or lets it go    " + tilt_glyph(Button::RightStick) + " flick for the next one";
         case Hint::Chat: return hold_glyph(Button::LeftTrigger) + " + " + glyph(Button::LeftStick) + " chat";
         case Hint::Bag: return glyph(bindings, Action::TabPrev) + " " + glyph(bindings, Action::TabNext) + " change screens    " + tilt_glyph(Button::LeftStick) + " still walks";
         case Hint::Stash: return glyph(bindings, Action::DropItem) + " moves an item across    " + glyph(Button::LeftTrigger) + " jumps to the other side";

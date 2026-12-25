@@ -233,7 +233,7 @@ struct Config {
     int   second_set = 0;             // LT: 0 held, 1 pressed for the other set and again for the first
     int   ground_spells = 0;          // a ground spell's button held: 0 places it, 1 repeats it as other skills
     int   aim_assist = 0;             // 0 standard, 1 strong, 2 light
-    int   rumble = 0;                 // 1: a hit taken shakes the pad
+    int   rumble = 1;                 // 0 off, 1 standard, 2 light, 3 strong (pad_rumble.hpp)
     int   hints = 0;                  // first-use hints: 0 on, 1 off, 2 all of them again (then 0)
     int   hints_seen = 0;             // the ones shown, a bit each (pad_hints.hpp)
     Bindings bindings;
@@ -257,7 +257,7 @@ inline constexpr Choice kChoices[] = {
     { "pad_ground_spells", "Ground spells", &Config::ground_spells, { "Hold to place", "Hold to repeat" } },
     { "pad_aim_assist", "Aim assist", &Config::aim_assist, { "Standard", "Strong", "Light" } },
     { "pad_hints", "First-use hints", &Config::hints, { "On", "Off", "Show again" } },
-    { "pad_rumble", "Rumble", &Config::rumble, { "Off", "On" } },
+    { "pad_rumble", "Rumble", &Config::rumble, { "Off", "Standard", "Light", "Strong" } },
 };
 
 // d2d.cfg's `pad_*` keys. Names it doesn't know, or bindings that clash, are
@@ -375,7 +375,7 @@ struct Actions {
     int   snap_x = 0, snap_y = 0;                  // a panel's d-pad press or stick push: the next choice this way (-1..1 each)
     bool  snap_held = false;                       // ... from holding it, not the press
     bool  trade_press = false;                     // a store's X: buy the stock under the cursor
-    bool  repair_press = false, repair_down = false;   // a repair vendor's: the left stick's click, held for all
+    bool  stick_press = false, stick_down = false;     // the left stick's click on an item screen: repair, held for all; the stash's hold
     bool  drop_press = false;                      // X drops the inventory item under the cursor
     bool  side_down = false;                       // either of those two's button held
     bool  side_jump = false, compare_press = false;   // an item screen's LT and Y
@@ -388,6 +388,7 @@ struct Actions {
     bool  modifier_held = false;                   // LT held: the second set
     bool  main_skill = false, main_skill_down = false;   // RT, just pressed / held
     bool  interact_press = false;                  // use what is aimed at, no skill
+    bool  interact_down = false;                   // its button is down: held near a foe it locks on (ClientSession::drive_pad_lock)
     bool  show_items = false;                      // every drop's name, while held
     int   merc_belt = -1;                          // LT and a belt button: that column's potion to the mercenary
     bool  chat_press = false;                      // LT held and the left stick clicked (chat_chord)
@@ -421,7 +422,7 @@ struct WorldStep { float x = 0, y = 0; };
 // Soft targeting in the field, where the pad shows no cursor: the thing to hit
 // is the nearest one inside `reach` tiles and a cone round the facing, the
 // target already held (`sticky`) staying while it is in `sticky_reach`.
-struct Candidate { int id = -1; float x = 0, y = 0; };
+struct Candidate { int id = -1; float x = 0, y = 0, bonus = 0; };   // `bonus`: tiles it counts as nearer (target_rules.hpp)
 struct Aim {
     float reach = 2.5f;               // tiles from the hero
     float sticky_reach = 4.f;         // a held target is let go beyond this
@@ -459,7 +460,7 @@ inline constexpr float kStickyPull = 0.7f;        // steering, the held target's
         const bool kept = candidates[i].id == sticky && distance <= aim.sticky_reach;
         if (kept && !aim.steering) return int(i);
         if (kept ? along < aim.sticky_cos : distance > aim.reach || along < aim.cone_cos) continue;
-        const float score = distance * (1.f + aim.angle_weight * (1.f - along)) * (kept ? kStickyPull : 1.f);
+        const float score = distance * (1.f + aim.angle_weight * (1.f - along)) * (kept ? kStickyPull : 1.f) - candidates[i].bonus;
         if (best < 0 || score < best_score) { best = int(i); best_score = score; }
     }
     return best;
@@ -659,11 +660,11 @@ public:
             }
             out.assign_skill = context == Context::Panel && pressed(Button::North);
             out.trade_press = hit(Action::Trade);
-            out.repair_press = context == Context::Shop && pressed(Button::LeftStick);
-            out.repair_down = context == Context::Shop && held[std::size_t(Button::LeftStick)];
             out.drop_press = hit(Action::DropItem);
             out.side_down = down(Action::Trade) || down(Action::DropItem);
             const bool items = context == Context::Panel || context == Context::Shop;
+            out.stick_press = items && pressed(Button::LeftStick);
+            out.stick_down = items && held[std::size_t(Button::LeftStick)];
             out.side_jump = items && pressed(Button::LeftTrigger);
             out.compare_press = items && pressed(Button::North);
             out.tab_step = int(hit(Action::TabNext)) - int(hit(Action::TabPrev));
@@ -675,7 +676,10 @@ public:
                 out.main_skill_down = down(Action::MainSkill);
                 out.main_skill = hit(Action::MainSkill);
                 // On a slot's button the slot's own press is it (ClientSession::played_sheet).
-                if (!wheel) out.interact_press = hit(Action::Interact) && interact_slot(bindings) < 0;
+                if (!wheel && interact_slot(bindings) < 0) {
+                    out.interact_press = hit(Action::Interact);
+                    out.interact_down = down(Action::Interact);
+                }
                 if (!wheel) out.show_items = down(Action::ShowItems);
                 if (open_field && left_trigger_ && pressed(Button::RightStick) && swap_chord(bindings)) {
                     out.swap_press = true;
@@ -733,7 +737,7 @@ public:
             if (!std::ranges::any_of(held, [](bool pressed_button) { return pressed_button; })) skill_handoff_ = false;
             out.skill_slot = -1; out.slot_down.fill(false);
             out.merc_belt = -1;
-            out.main_skill = out.main_skill_down = out.interact_press = out.show_items = out.chat_press = out.swap_press = out.menus = out.game_menu = false;
+            out.main_skill = out.main_skill_down = out.interact_press = out.interact_down = out.show_items = out.chat_press = out.swap_press = out.menus = out.game_menu = false;
             out.keys.clear();
         }
         prev_ = held;

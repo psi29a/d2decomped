@@ -52,14 +52,14 @@ shoulders cast the skills put on them; in a panel they click and step.
 | Pad | In game | In the menus |
 |---|---|---|
 | Left stick | Walk, with a panel open too; with the run toggle on, a slight tilt walks and a fuller one runs. In an NPC's or the game menu: steps the choices | Steps the choices |
-| Right stick | Aim: turn to the thing to hit or use, without walking; with a panel open, step the choices as the D-pad does; in the wheel, pick. Click: Interact, to talk, pick up or use what's highlighted (in a panel or a store: use the item you're on); with LT held, swap weapons | Steps the choices |
+| Right stick | Aim: turn to the thing to hit or use, without walking; with a panel open, step the choices as the D-pad does; in the wheel, pick. Click: Interact, to talk, pick up or use what's highlighted (in a panel or a store: use the item you're on). Hold it near an enemy: lock on to that one (a gold line and arrow); flick the stick to lock the next one that way, hold again to let go. With LT held, swap weapons | Steps the choices |
 | A / B / X / Y, LB / RB | The skill on that button (LT held: the second bank). In a panel A clicks and B backs out; X moves the item to the other page, buys it or marks it to sell; Y compares; the shoulders step the panels or the store's tabs | A clicks, B backs out; the shoulders step the screen's buttons. In character select A plays, X makes a new character, Y deletes the one picked and View converts it, each asking first |
 | Right trigger | The main skill (Attack until you assign one): a fresh press also picks up, talks or uses | Left click |
 | Left trigger | Held: the second bank, whose skills show small above the first's. With a panel open: to the other side | |
 | View (back) | Let go early: the automap. Held: the skill wheel, to assign skills and actions. In a panel: the skill wheel | — |
 | Menu (start) | The panel last open, the inventory at first; in a panel, closes it. Held: the game menu (options, save and exit) | Enter |
 | D-pad | Belt slots 1–4, with LT held for the mercenary; with a panel open, from box to box: items, slots and the panel's buttons | From button to button; the one it's on lights. In character select, from character to character |
-| Left stick click | Walk / run toggle; in a repair vendor's store: repair the item you're on, or hold it to repair everything. Both ask first, with the price. With LT held in the field: chat | |
+| Left stick click | Walk / run toggle; in a repair vendor's store: repair the item you're on, or hold it to repair everything. Both ask first, with the price. At the stash, hold it to send everything there but the Cube, charms, potions, tomes, scrolls, keys, arrows and quest items. With LT held in the field: chat | |
 
 A name, an address to join and a chat line (LT held and the left
 stick's click, or X on the party screen) are typed
@@ -100,10 +100,10 @@ stick, let go to cast. A tap casts at once at the target it finds itself.
 | Holds in panels | Hold, or Press twice: every "Hold" on an item screen is two quick presses, and one press acts a moment later | `pad_holds` 0–1 |
 | Attack buttons | Hold, or Press to start, stop: a press keeps the skill going and the next ends it, Show Items too. Buffs, auras and Teleport stay as they are | `pad_held_skills` 0–1 |
 | Second skill set | Hold, or Press to switch: LT changes the set and it stays. Weapons then swap by the Swap Weapons button only | `pad_second_set` 0–1 |
-| Ground spells | Hold to place, or Hold to repeat, as the other skills do | `pad_ground_spells` 0–1 |
+| Ground spells | Hold to place (Blizzard and its like, Leap, Leap Attack, Whirlwind, Charge), or Hold to repeat, as the other skills do | `pad_ground_spells` 0–1 |
 | Aim assist | Standard, Strong (takes foes further off the stick's line, and a placed spell jumps to one from further) or Light (only those near the line; a placed spell stays where it's put) | `pad_aim_assist` 0–2 |
 | First-use hints | On: a line at the top the first time a screen opens, once each (`pad_hints_seen`). Off, or Show again | `pad_hints` 0–2 |
-| Rumble | Off, or On: a hit that takes a twentieth of your life or more shakes the pad | `pad_rumble` 0–1 |
+| Rumble | Off, Standard, Light or Strong: the pad shakes at a hit that takes a twentieth of your life or more, as your life runs low (under 30%), and when a unique drops | `pad_rumble` 0–3 |
 
 A character's buttons are set up the first time a pad plays it: the
 current left-click ability goes to RT and the right-click ability to RB (or

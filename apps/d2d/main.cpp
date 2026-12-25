@@ -37,9 +37,11 @@
 #include "input/keyconfig.hpp"
 #include "input/pad_glyph.hpp"
 #include "input/pad_keyboard.hpp"
+#include "input/pad_rumble.hpp"
 #include "input/pointer_events.hpp"
 #include "input/touch/input.hpp"
 #include "items/cursor.hpp"
+#include "items/loot_rank.hpp"
 #include "load.hpp"
 #include "options.hpp"
 #include "panels/controls.hpp"
@@ -779,7 +781,7 @@ int run_windowed(std::vector<std::uint8_t>& framebuffer,
     int pad_menu_key = -1;                 // the menu a pad's cursor was last put on: its screen and box
     bool pad_menu_snapped = false;         // and it sits on one of its buttons, which lights
     pad::Button pad_menu_button = pad::Button::Count;   // X, Y or View on character select's list, just pressed
-    pad::HitShake hit_shake;
+    pad::Rumbler rumbler;
     bool pad_in_use = false, pad_was_field = false, pad_cursor_hidden = false;   // the pad was the last to act; its field mode
     TitleUI title = scene ? title_ui(*scene, g_coop_lobby) : TitleUI{};
     Lobby lobby;                                  // local co-op's lobby on character select
@@ -1395,10 +1397,17 @@ int run_windowed(std::vector<std::uint8_t>& framebuffer,
             g_pad_prompts.family = session.pad_family;
             g_pad_prompts.size = g_pad_config.text_size;
             g_pad_prompts.twice = g_pad_config.holds == 1;
-            if (const float shake = hit_shake.step(screen == Screen::InGame && scene ? int(session.character.stats.get(d2d::d2s::kLife)) : 0,
-                                                   screen == Screen::InGame && scene ? int(session.character.stats.get(d2d::d2s::kMaxLife)) : 0);
-                shake > 0.f && g_pad_config.rumble == 1 && pad_in_use)
-                gamepads.rumble(coop_game ? SDL_JoystickID(std::max(seats.pad(0), 0)) : gamepads.primary() ? gamepads.primary()->id : 0, shake);
+            const bool in_play = screen == Screen::InGame && scene;
+            std::vector<int> dropped, carried;
+            if (in_play) {
+                constexpr int kUnique = 7;                       // the item's quality
+                for (const auto& item : session.view.ground) if (shown_unique(scene->rules, item.item.code, item.rgb)) dropped.push_back(item.id);
+                for (const auto& item : session.character.items) if (item.quality == kUnique) carried.push_back(item.id);
+                if (session.held && session.held->quality == kUnique) carried.push_back(session.held->id);
+            }
+            if (const auto shake = rumbler.step(in_play ? int(session.character.stats.get(d2d::d2s::kLife)) : 0, in_play ? int(session.character.stats.get(d2d::d2s::kMaxLife)) : 0, dropped, carried);
+                shake.strength > 0.f && pad_in_use)
+                gamepads.rumble(coop_game ? SDL_JoystickID(std::max(seats.pad(0), 0)) : gamepads.primary() ? gamepads.primary()->id : 0, shake.strength * pad::rumble_scale(g_pad_config.rumble), shake.ms);
             // The menus' buttons, for the d-pad's hops and the shoulders' steps.
             const auto menu_buttons = [&] {
                 std::vector<pad::Point> points;

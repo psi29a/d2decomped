@@ -424,6 +424,8 @@ void register_game_verbs(d2d::devctl::Channel& channel, Window& win, Screen& scr
              + " waypoint=" + std::to_string(session.waypoint.open ? int(scene->waypoint_levels[std::size_t(session.waypoint.tab)].size()) : 0)
              + " items=" + std::to_string(character.items.size())
              + " held=" + (session.held ? session.held->code : "-")
+             + " pad_foe=" + std::to_string(scene && session.have_world ? session.pad_attack_pick().id : -1) + " pad_lock=" + std::to_string(session.pad.locked)
+             + " pad_target=" + std::to_string(session.pad.target)   // Attack's pick, the locked one, the last cast's: monsters' ids, -1 none
              + " useitem=" + std::to_string(int(session.use_item.state))
              + " unid=" + std::to_string(d2d::rules::unidentified(character.items))
              + " merc=" + (session.merc ? std::format("{:.1f},{:.1f}", session.merc->unit.x, session.merc->unit.y) + ":" + session.hero.merc_npc->code : std::string("-"))

@@ -23,6 +23,7 @@
 #include <cstdint>
 #include <iterator>
 #include <numbers>
+#include <optional>
 #include <string>
 #include <string_view>
 #include <utility>
@@ -90,6 +91,20 @@ std::vector<pad::Candidate> touch_skill_foes(const View& view, const Scene& scen
 
 } // namespace
 
+// Where Teleport to (x, y) comes down, by the rules its cast is held to; none when it wouldn't go.
+auto ClientSession::teleport_spot(const UnitState& unit, float x, float y) const -> std::optional<std::pair<float, float>> {
+    if (d2d::rules::level_ids::is_town(level->id) || level->teleport == 0) return std::nullopt;
+    const int spot_x = int(std::floor(x * 5)), spot_y = int(std::floor(y * 5));
+    const int sub_x = spot_x + level->world_x * 5, sub_y = spot_y + level->world_y * 5;
+    const auto rooms = missile_rooms(*scene, *level, unit.x, unit.y, &world.fight.spawning);
+    if (!std::ranges::any_of(rooms, [&](const auto& room) { return sub_x >= room[0] && sub_y >= room[1] && sub_x < room[0] + room[2] && sub_y < room[1] + room[3]; })) return std::nullopt;
+    if (level->teleport == 2 && !pad_sees(unit, x, y)) return std::nullopt;
+    const auto spot = level->warp_spot(spot_x, spot_y);
+    if (!spot) return std::nullopt;
+    if (*spot == std::pair{ spot_x, spot_y }) return std::pair{ x, y };
+    return std::pair{ (float(spot->first) + .5f) / 5, (float(spot->second) + .5f) / 5 };
+}
+
 touch::Target ClientSession::resolve_skill(PadPlayer& player_pad, int skill, float dx, float dy, bool manual, const UnitState* owner, std::string_view owner_name, int sticky) const {
     touch::Target target;
     target.skill = skill;
@@ -116,6 +131,15 @@ touch::Target ClientSession::resolve_skill(PadPlayer& player_pad, int skill, flo
     target.x += offset.x;
     target.y += offset.y;
     if (info->target_corpse || info->srvdofunc == d2d::rules::ServerDoFunction::kCorpseExplosion) {
+        if (owner) {                                 // a pad: the corpse that catches the most, or the nearest to raise
+            const bool explodes = info->srvdofunc == d2d::rules::ServerDoFunction::kCorpseExplosion || info->srvdofunc == d2d::rules::ServerDoFunction::kPoisonExplosion;
+            const auto corpses = pad_corpses(player_pad, explodes, unit);
+            const auto aim = pad::Aim{ .reach = 12.f, .cone_cos = -2.f, .angle_weight = pad_steering(player_pad) ? pad::kSteerAngleWeight : 0.f };
+            const int picked = pad::pick_target(unit.x, unit.y, facing.x, facing.y, corpses, -1, aim);
+            target.valid = picked >= 0;
+            if (target.valid) { target.x = corpses[std::size_t(picked)].x; target.y = corpses[std::size_t(picked)].y; target.unit = corpses[std::size_t(picked)].id; }
+            return target;
+        }
         const float wanted_x = manual ? target.x : unit.x, wanted_y = manual ? target.y : unit.y;
         float distance = manual ? 4.f : 12.f;
         target.valid = false;
@@ -129,7 +153,26 @@ touch::Target ClientSession::resolve_skill(PadPlayer& player_pad, int skill, flo
             }
         return target;
     }
-    if (teleport && level) {
+    if (teleport && level && owner) {                  // a pad: the furthest spot that way it can land on
+        const float whole_x = target.x - unit.x, whole_y = target.y - unit.y;
+        const float whole = std::max(std::hypot(whole_x, whole_y), .01f);
+        constexpr int kSteps = 24;
+        float furthest = .25f;                        // nearer than this it isn't worth the mana
+        target.valid = false;
+        for (int step = kSteps; step > 0; --step) {
+            const float part = float(step) / kSteps;
+            const auto spot = teleport_spot(unit, unit.x + whole_x * part, unit.y + whole_y * part);
+            if (!spot) continue;
+            const float east = spot->first - unit.x, south = spot->second - unit.y;
+            const float along = (east * whole_x + south * whole_y) / whole, across = std::abs(east * whole_y - south * whole_x) / whole;
+            const float gained = along + across / 4;       // sliding along a wall is still somewhere to go
+            if (along < -.3f || gained <= furthest) continue;
+            furthest = gained;
+            target.valid = true;
+            target.x = spot->first; target.y = spot->second;
+            if (step == kSteps && across < .1f) break;     // where it was aimed
+        }
+    } else if (teleport && level) {
         // Preview the same room constraint and nearest free subtile the
         // existing do-27 path uses (FUN_005ca360 / FUN_0064e7b0).
         if (d2d::rules::level_ids::is_town(level->id) || level->teleport == 0) target.valid = false;
@@ -150,7 +193,11 @@ touch::Target ClientSession::resolve_skill(PadPlayer& player_pad, int skill, flo
         }
     }
     if (!teleport) {
-        const auto foes = touch_skill_foes(view, *scene, level);
+        if (const auto* locked = owner ? pad_locked(player_pad, unit) : nullptr) {
+            target.x = locked->unit.x; target.y = locked->unit.y; target.unit = locked->id;
+            return target;
+        }
+        const auto foes = owner ? pad_foes(skill, unit) : touch_skill_foes(view, *scene, level);
         auto aim = touch_skill_aim(*info, world.fight, manual || pad_steering(player_pad));
         if (owner && pad_steering(player_pad)) {     // a pad's stick (touch passes no owner): away from the target lets it go
             aim.steering = true;
@@ -165,11 +212,19 @@ touch::Target ClientSession::resolve_skill(PadPlayer& player_pad, int skill, flo
     return target;
 }
 
-// The spells a pad's hold places: the ones that act at the point they are cast at, not from the caster.
+// The skills that take the hero to the point: Leap, Leap Attack, Whirlwind, Charge.
+bool lands_there(const d2d::rules::Skill& skill) {
+    using d2d::rules::ServerDoFunction;
+    return skill.srvdofunc == ServerDoFunction::kLeap || skill.srvdofunc == ServerDoFunction::kLeapAttack
+        || skill.srvdofunc == ServerDoFunction::kWhirlwind || skill.srvdofunc == ServerDoFunction::kCharge;
+}
+
+// The spells a pad's hold places: the ones that act at the point they are cast at, not from the caster, and the ones that land there.
 // Not Shock Web, thrown over and over, nor the ones that need a corpse.
 bool placed_skill(const d2d::rules::Skill& skill) {
     using d2d::rules::ServerDoFunction;
     if (skill.passive || skill.aura || skill.target_corpse) return false;
+    if (lands_there(skill)) return true;
     switch (skill.srvdofunc) {
         case ServerDoFunction::kMissileWall: case ServerDoFunction::kMissileAtTarget: case ServerDoFunction::kCurse:
         case ServerDoFunction::kConfuse: case ServerDoFunction::kBladeSentinel: case ServerDoFunction::kTrap:
@@ -195,9 +250,16 @@ touch::Target ClientSession::placed_target(PadPlayer& player_pad, const UnitStat
             nearest = apart;
             target.unit = foe.id;
         }
-    if (target.unit >= 0)
+    if (target.unit >= 0) {
         for (const auto& monster : view.monsters)
             if (monster.id == target.unit) { target.x = monster.unit.x; target.y = monster.unit.y; }
+    } else if (const auto* info = scene ? scene->skills.get(target.skill) : nullptr; info && lands_there(*info) && level) {
+        const int spot_x = int(std::floor(target.x * 5)), spot_y = int(std::floor(target.y * 5));
+        if (const auto spot = level->warp_spot(spot_x, spot_y); spot && *spot != std::pair{ spot_x, spot_y }) {
+            target.x = (float(spot->first) + .5f) / 5;
+            target.y = (float(spot->second) + .5f) / 5;
+        }
+    }
     return target;
 }
 

@@ -293,7 +293,7 @@ void render_ingame(std::vector<std::uint8_t>& framebuffer,
             const auto pick = cursor_pick(unit.npc, unit.id);
             if (!unit.name || !std::ranges::contains(g_drawn.pad_marks, pick)) continue;
             if (!unit.dim) unit.highlight = true;
-            if (pick.band == -10) unit.outlined = true;     // the light alone hardly shows by day
+            if (pick.band == -10) unit.outline = pick == g_drawn.pad_lock ? Unit::Outline::Locked : Unit::Outline::Target;   // the light alone hardly shows by day
         }
         std::vector<std::pair<const Unit*, std::array<int, 4>>> hits;
         std::vector<std::pair<const Unit*, std::array<int, 2>>> items;   // each drawn ground item and where it stands on screen

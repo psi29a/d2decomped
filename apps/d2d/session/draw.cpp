@@ -528,6 +528,8 @@ auto ClientSession::draw_view(std::vector<std::uint8_t>& framebuffer, std::vecto
         warp_label.kept = taken != nullptr;
         g_drawn.warp_glow = taken && taken->lit ? WarpGlow{ view.level, taken->room, taken->lvl_warp } : WarpGlow{};
         g_drawn.pad_marks.clear();
+        const auto* pad_lock = pad_target ? pad_locked(pad, focused().player) : nullptr;
+        g_drawn.pad_lock = pad_lock ? std::optional(cursor_pick(-10, std::uint32_t(pad_lock->id))) : std::nullopt;
         const PadPick pad_foe = pad_target ? pad_attack_pick() : PadPick{};
         if (pad_target) {
             if (pad_foe.kind == PadPick::kMonster) g_drawn.pad_marks.push_back(cursor_pick(-10, std::uint32_t(pad_foe.id)));

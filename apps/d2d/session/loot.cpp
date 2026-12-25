@@ -5,6 +5,7 @@
 #include "input/loot_radial.hpp"
 #include "input/pad_glyph.hpp"
 #include "input/touch/input.hpp"
+#include "items/loot_rank.hpp"
 #include "panels/pad_prompt.hpp"
 #include "scene.hpp"
 #include "screen.hpp"
@@ -18,7 +19,9 @@
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
+#include <functional>
 #include <string>
+#include <unordered_map>
 #include <utility>
 #include <vector>
 
@@ -31,11 +34,14 @@ constexpr float kLootListReach = 7.f;
 // Freeze eligible IDs and labels at the dedicated pickup action.
 auto ClientSession::open_loot_chooser(const PadPlayer& player_pad, const UnitState& unit, bool for_touch) -> bool {
     std::vector<LootChoice> choices;
+    std::unordered_map<int, int> ranks;
     for (const auto& item : view.ground) {
         const std::array<pad::Candidate, 1> candidate{ pad::Candidate{ item.id, item.x, item.y } };
         if (pad::pick_target(unit.x, unit.y, player_pad.face_x, player_pad.face_y, candidate, -1, for_touch ? pad::Aim{ 3.5f, 3.5f, -.2f } : pad::use_aim(3.5f)) >= 0)
             choices.push_back({ item.id, item.label, item.rgb });
+        if (scene) ranks[item.id] = loot_rank(scene->rules, item.item.code, shown_quality(item.rgb), item.gold > 0);
     }
+    if (!for_touch) std::ranges::stable_sort(choices, std::greater{}, [&](const LootChoice& choice) { return ranks[choice.id]; });   // the best first
     if (choices.size() < 2) return false;
     loot_chooser.start(std::move(choices), for_touch);
     touch_input.clear();

@@ -19,6 +19,8 @@
 #include "items/identify_prompt.hpp"
 #include "items/item_use.hpp"
 #include "items/items.hpp"
+#include "items/stow.hpp"
+#include "items/use_item.hpp"
 #include "panels/controls.hpp"
 #include "panels/pad_prompt.hpp"
 #include "panels/panels.hpp"
@@ -50,6 +52,7 @@
 
 #include <algorithm>
 #include <array>
+#include <cctype>
 #include <cstddef>
 #include <cstdint>
 #include <cstdlib>
@@ -261,6 +264,16 @@ auto ClientSession::pad_boxes() const -> std::vector<pad::SnapBox> {
         const auto close = cube_close(panel_dx(), panel_foot());
         add_button(close.left, close.bottom - 32, 32, 32, Side::Left, "Close");
     }
+    if (use_item.open()) {   // Imbue, sockets, a name, the staff's orifice: its slot and buttons
+        add_button(use_item::kSlotX0, use_item::kSlotY0, use_item::kSlotX1 - use_item::kSlotX0 + 1, use_item::kSlotY1 - use_item::kSlotY0 + 1, Side::Left, use_item.placed() ? "Take back" : "Place");
+        auto service = string_id(*scene, use_item::service_label(use_item.hc_idx, use_item.kind));
+        if (!service.empty()) service[0] = char(std::toupper(static_cast<unsigned char>(service[0])));
+        for (std::size_t index = 0; index < use_item::kButtons.size(); ++index) {
+            const auto& button = use_item::kButtons[index];
+            add_button(button.x0, button.y0, button.x1 - button.x0, button.y1 - button.y0, Side::Left,
+                       index == 0 ? service : "Close");
+        }
+    }
     if (hireling.open && view.merc_sheet) {
         const auto& sheet = *view.merc_sheet;
         const int takes = held ? d2d::rules::merc_slot(scene->rules, *held, sheet.cls, sheet.str, sheet.dex, sheet.level) : 0;
@@ -396,9 +409,9 @@ auto ClientSession::pad_buttons(pad::Actions& actions, Mouse& mouse) -> void {
     }
     pad_items.side_edge = actions.trade_press || actions.drop_press;
     pad_items.side_down = actions.side_down;
-    pad_items.repair_edge = actions.repair_press;
-    pad_items.repair_down = actions.repair_down;
-    if (pad_repairs() && actions.repair_press) std::erase(actions.keys, pad::Key::ToggleRun);
+    pad_items.stick_edge = actions.stick_press;
+    pad_items.stick_down = actions.stick_down;
+    if ((pad_repairs() || pad_stows()) && actions.stick_press) std::erase(actions.keys, pad::Key::ToggleRun);
     if (pad_items.ask) {
         const bool leaves = std::ranges::contains(actions.keys, pad::Key::Escape) || actions.rclick_press;
         if (actions.click_press) {
@@ -677,7 +690,7 @@ auto ClientSession::drive_pad_repair(const d2d::d2s::Item* item, float seconds) 
     constexpr auto kStick = pad::Button::LeftStick;
     hold.twice = pad_config.holds == 1;
     hold.delay = pad::kHoldRepairSeconds;
-    const auto step = hold.step(pad_items.repair_edge, pad_items.repair_down, true, 0, 0, seconds);
+    const auto step = hold.step(pad_items.stick_edge, pad_items.stick_down, true, 0, 0, seconds);
     if (hold.armed) pad_items.ring = { kStick, hold.fraction() };
     const bool own = item && (in_bag(*item) || item->location == places::kEquipped);
     const bool worn_down = own && d2d::rules::needs_repair(scene->rules, *item);
@@ -697,6 +710,52 @@ auto ClientSession::drive_pad_repair(const d2d::d2s::Item* item, float seconds) 
         if (const int cost = d2d::rules::repair_all_cost(scene->rules, store, character.items); cost > 0) ask("Repair everything", cost, -1);
         else pad_say("Nothing needs repair");
     }
+}
+
+auto ClientSession::pad_stows() const -> bool {
+    return scene && stash_open && !cube_open && !held && identify_with < 0 && !gold_box && pad_items.belting.item < 0;
+}
+
+// The left stick's click held at the stash: everything that needn't stay in the bag goes there, one item after another
+// (stays_in_bag), the largest first so more of it fits.
+auto ClientSession::drive_pad_stow(float seconds) -> void {
+    auto& hold = pad_items.stow_hold;
+    auto& queue = pad_items.stowing;
+    if (!scene || !stash_open || cube_open) { hold.clear(); queue.clear(); return; }
+    if (!queue.empty()) {
+        if (pad_items.chore.item >= 0) return;
+        if (held) { queue.clear(); return; }                      // refused, or taken up by hand: it's the player's again
+        const auto* item = by_id(character.items, queue.back());
+        queue.pop_back();
+        if (item && in_bag(*item)) {
+            if (const auto [column, row] = pad_room(*item, panels::kStash); column >= 0) {
+                pad_carry(item->id, cmd::ToCursor{ item->id }, cmd::ToGrid{ panels::kStash, column, row }, true);     // done once it's out of the hand
+                ++pad_items.stowed;
+            } else ++pad_items.no_room;
+        }
+        if (queue.empty()) {
+            const auto count = [](int items) { return std::to_string(items) + (items == 1 ? " item" : " items"); };
+            pad_say(pad_items.no_room == 0 ? count(pad_items.stowed) + " to the stash" : "No room in the stash for " + count(pad_items.no_room));
+        }
+        return;
+    }
+    if (!pad_stows()) { hold.clear(); return; }
+    constexpr auto kStick = pad::Button::LeftStick;
+    hold.twice = pad_config.holds == 1;
+    hold.delay = pad::kHoldRepairSeconds;
+    const auto goes = [&](const d2d::d2s::Item& item) { return in_bag(item) && !stays_in_bag(scene->rules, item.code); };
+    const bool any = std::ranges::any_of(character.items, goes);
+    const auto step = hold.step(pad_items.stick_edge, pad_items.stick_down, true, 0, 0, seconds);
+    if (hold.armed && any) pad_items.ring = { kStick, hold.fraction() };
+    if (pad_playing && !pad_items.ask && any) pad_items.bar.push_back(pad::hold_glyph(kStick) + " Stash all");
+    if (step != hold_confirm::Step::Act) return;
+    if (!any) { pad_say("Nothing here to send"); return; }
+    for (const auto& item : character.items) if (goes(item)) queue.push_back(item.id);
+    std::ranges::stable_sort(queue, {}, [&](int id) {
+        const auto [width, height] = d2d::rules::item_size(scene->rules, by_id(character.items, id)->code);
+        return width * height;
+    });
+    pad_items.stowed = pad_items.no_room = 0;
 }
 
 // The inventory item under the cursor, or nullptr. Not the stash, the cube or the belt.
@@ -789,6 +848,7 @@ auto ClientSession::drive_pad_hold(Mouse& mouse, float seconds) -> void {
     if (pad_playing) pad_fill_bar(box, item, query, choice, stat, shelf, sells_marked, mouse);
     drive_pad_side(box, mouse, seconds);
     drive_pad_repair(box ? pad_item(*box, mouse) : nullptr, seconds);
+    drive_pad_stow(seconds);
     if (pad_playing) {
         const auto* shown = box ? pad_item(*box, mouse) : nullptr;
         if (shown && !held && shown->location != places::kEquipped && !worn_beside(scene->rules, character.items, *shown).empty())
@@ -957,7 +1017,7 @@ auto ClientSession::draw_pad_hint(std::vector<std::uint8_t>& framebuffer) -> voi
         if (!scene || !pad_playing || pad_config.hints != 0 || view.dead || pad_items.ask || controls.open || help.open || game_menu.open || chat_typing) return pad::Hint::None;
         if (skillbar.picking == 3) return pad::Hint::Skills;
         if (pad_field()) {                                           // one after another
-            for (const auto hint : { pad::Hint::Field, pad::Hint::Buttons })
+            for (const auto hint : { pad::Hint::Field, pad::Hint::Buttons, pad::Hint::Lock })
                 if (!pad::seen(pad_config.hints_seen, hint)) return hint;
             return pad::chat_chord(pad_config.bindings) ? pad::Hint::Chat : pad::Hint::None;
         }

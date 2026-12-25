@@ -264,6 +264,7 @@ inline std::vector<std::string_view> player_states(const Scene& scene, const Vie
 constexpr std::uint32_t kPortalOpenMs = 15 * 40 * 256 / 200;
 // Whether either hand's skill takes a pet of ours / of our party (Skills.txt TargetPet, TargetAlly).
 struct TargetHands { bool pet = false, ally = false; std::vector<std::uint32_t> party{}; };   // party: whose pets `ally` takes
+[[nodiscard]] bool lands_there(const d2d::rules::Skill& skill);
 [[nodiscard]] bool placed_skill(const d2d::rules::Skill& skill);   // a pad's hold places it on the ground
 void view_units(const Scene& scene, const View& view, float camera_x, float camera_y, const std::string* merc_label, std::vector<Unit>& out,
                 std::span<const View::Shot> effects = {}, std::uint32_t now_ms = 0, const std::string* corpse_name = nullptr, int cls = 0,
@@ -451,6 +452,11 @@ struct ClientSession {
         float face_x = 0.707f, face_y = 0.707f;   // the facing the pad last pointed (world, south at first)
         int target = -1;                          // the monster the held button stays on
         std::uint32_t target_ms = 0;              // when a skill button was last down: `target` is let go a while after
+        int locked = -1;                          // the monster its target lock is on (drive_pad_lock)
+        bool lock_held = false, flick_ready = false;   // Interact's button held near a foe; the stick has been let go since the lock moved
+        std::uint32_t lock_ms = 0;                // when that hold began
+        std::optional<Command> early;             // a tapped spell pressed while the hero was still at something: sent as that ends
+        std::uint32_t early_ms = 0;
         int mark_skill = -1;                      // the skill last aimed at a foe, -1 none yet: whose target is lit
         skillpad::HoldSet slot_hold;              // the set a held skill button started on
         skillpad::TriggerHold trigger_hold;       // the set RT started on
@@ -498,6 +504,12 @@ struct ClientSession {
     void draw_pad_items(std::vector<std::uint8_t>& framebuffer, const Mouse& mouse, const KeptHover& tip) const;
     [[nodiscard]] PadPick pad_action_pick();
     [[nodiscard]] PadPick pad_attack_pick();       // the foe the pad's skill would hit now: lit, and named at the top
+    [[nodiscard]] std::vector<pad::Candidate> pad_foes(int skill, const UnitState& unit) const;   // in reach and in sight, as `skill` likes them
+    [[nodiscard]] std::vector<pad::Candidate> pad_corpses(const PadPlayer& player_pad, bool explodes, const UnitState& unit) const;
+    [[nodiscard]] std::optional<std::pair<float, float>> teleport_spot(const UnitState& unit, float x, float y) const;
+    [[nodiscard]] bool pad_sees(const UnitState& unit, float x, float y) const;
+    [[nodiscard]] const Monster* pad_locked(const PadPlayer& player_pad, const UnitState& unit) const;
+    [[nodiscard]] bool drive_pad_lock(PadPlayer& player_pad, const UnitState& unit, const pad::Actions& actions);   // true: Interact now
     [[nodiscard]] bool pad_steering(const PadPlayer& player_pad) const { return player_pad.move.aim || player_pad.move.active; }
     [[nodiscard]] bool pad_shoots(std::string_view name) const;   // a bow or crossbow in that hero's hands
     [[nodiscard]] int pad_hover_npc(const PadPick& pick) const;
@@ -691,6 +703,8 @@ struct ClientSession {
     void pad_moves(const pad::SnapBox& box, const d2d::d2s::Item& item, const Mouse& mouse);
     [[nodiscard]] bool pad_repairs() const;                          // a repair vendor's store with an empty hand
     void drive_pad_repair(const d2d::d2s::Item* item, float seconds);
+    [[nodiscard]] bool pad_stows() const;                            // the stash with an empty hand
+    void drive_pad_stow(float seconds);
     void drive_pad_side(const pad::SnapBox* box, const Mouse& mouse, float seconds);
     void pad_fill_bar(const pad::SnapBox* box, const d2d::d2s::Item* item, const PadHoldQuery& query, const EquipChoice& choice, int stat, bool shelf, bool sells_marked,
                       const Mouse& mouse);

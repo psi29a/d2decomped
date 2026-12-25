@@ -638,14 +638,16 @@ int main() try {
         skill.step(Sample{}, Context::Shop, 0.016f);
         const Actions bought = skill.step(with(Button::West), Context::Shop, 0.016f);
         assert(bought.trade_press && !bought.drop_press);
-        // The left stick's click repairs in a store only: one press, then what holds it.
+        // The left stick's click on an item screen (repair, the stash's Send all): one press, then what holds it.
         skill.step(Sample{}, Context::Shop, 0.016f);
         const Actions repair = skill.step(with(Button::LeftStick), Context::Shop, 0.016f);
         const Actions repair_held = skill.step(with(Button::LeftStick), Context::Shop, 0.016f);
-        assert(repair.repair_press && repair.repair_down && !repair_held.repair_press && repair_held.repair_down);
+        assert(repair.stick_press && repair.stick_down && !repair_held.stick_press && repair_held.stick_down);
         skill.step(Sample{}, Context::Panel, 0.016f);
         const Actions elsewhere = skill.step(with(Button::LeftStick), Context::Panel, 0.016f);
-        assert(!elsewhere.repair_press && !elsewhere.repair_down);
+        assert(elsewhere.stick_press && elsewhere.stick_down);     // the stash's Send all (ClientSession::drive_pad_stow)
+        skill.step(Sample{}, Context::Game, 0.016f);
+        assert(!skill.step(with(Button::LeftStick), Context::Game, 0.016f).stick_press);
     }
     // LT and the belt: the mercenary's potion.
     {

@@ -402,6 +402,8 @@ auto ClientSession::apply_skill_pad(PadPlayer& player_pad, const UnitState& unit
     if (!field || dead || (&player_pad == &pad && loot_chooser.open)) {
         player_pad.teleport.clear();
         player_pad.going = {};
+        player_pad.lock_held = false;
+        player_pad.early.reset();
         return;
     }
     const skillpad::Sheet sheet = played_sheet(std::string(name));
@@ -424,6 +426,24 @@ auto ClientSession::apply_skill_pad(PadPlayer& player_pad, const UnitState& unit
         player_pad.face_x = face.x;
         player_pad.face_y = face.y;
     }
+    // A spell let go while the hero is still casting or reeling would be refused: it waits a moment for its turn. A button
+    // still down sends its own again. World queues a swing itself.
+    const bool busy = [&] {
+        if (&player_pad == &pad) return view.pmode >= 0;
+        const auto other = std::ranges::find_if(world.players, [&](const auto& each) { return each && each->character.name == name; });
+        return other != world.players.end() && (*other)->pmode >= 0;
+    }();
+    constexpr std::uint32_t kEarlyMs = 500;
+    if (player_pad.early && (now_ms - player_pad.early_ms > kEarlyMs || !busy)) {
+        const bool down = actions.main_skill_down || std::ranges::contains(actions.slot_down, true);
+        if (!busy && !down) out(*player_pad.early);
+        player_pad.early.reset();
+    }
+    const auto tapped = [&](const Command& command) {
+        if (!busy) { out(command); return; }
+        player_pad.early = command;                            // sent once: at the end, never now as well
+        player_pad.early_ms = now_ms;
+    };
     auto& teleport = player_pad.teleport;
     if (&player_pad == &pad && last_device != touch::LastDevice::Gamepad) teleport.clear();
     if (teleport.button >= 0) {
@@ -442,7 +462,7 @@ auto ClientSession::apply_skill_pad(PadPlayer& player_pad, const UnitState& unit
             if (teleport.preview.unit >= 0) { player_pad.mark_skill = teleport.preview.skill; player_pad.target = teleport.preview.unit; }
             if (step == Placing::Tapped || step == Placing::Cast) {
                 const auto& spot = teleport.preview;
-                if (spot.valid) out(skillpad::direct_cast(spot.skill, spot.x, spot.y, spot.unit, spot.left));
+                if (spot.valid) tapped(skillpad::direct_cast(spot.skill, spot.x, spot.y, spot.unit, spot.left));
                 teleport.clear();
             }
         } else if (down) {
@@ -451,8 +471,9 @@ auto ClientSession::apply_skill_pad(PadPlayer& player_pad, const UnitState& unit
             teleport.dx = dx; teleport.dy = dy;
             teleport.preview = resolve_skill(player_pad, teleport.preview.skill, teleport.dx, teleport.dy, teleport.manual, &unit, name);
         } else {
-            const auto current = resolve_skill(player_pad, teleport.preview.skill, teleport.dx, teleport.dy, teleport.manual, &unit, name);
-            if (teleport.matches(current)) out(skillpad::direct_cast(current.skill, current.x, current.y, current.unit, current.left));
+            // Where the ring stood: a thumb coming off the stick with the button moves neither.
+            const auto& spot = teleport.preview;
+            if (spot.valid) tapped(skillpad::direct_cast(spot.skill, spot.x, spot.y, spot.unit, spot.left));
             teleport.clear();
         }
     }
@@ -469,7 +490,7 @@ auto ClientSession::apply_skill_pad(PadPlayer& player_pad, const UnitState& unit
         else if (pick.kind == PadPick::kThing) out(cmd::Interact{ pick.id });
         else if (pick.kind == PadPick::kWarp) out(cmd::Move{ pick.x, pick.y, true });
     };
-    if (actions.interact_press) interact();
+    if (drive_pad_lock(player_pad, unit, actions)) interact();
     if (&player_pad == &pad && loot_chooser.open) return;
     if (actions.show_items) pad_show_items = true;
     const auto fire = [&](int skill, bool press, bool button_down, bool& used) {
@@ -489,7 +510,10 @@ auto ClientSession::apply_skill_pad(PadPlayer& player_pad, const UnitState& unit
             const auto target = resolve_skill(player_pad, skill, 0, 0, false, &unit, name);
             if (target.unit >= 0) player_pad.mark_skill = skill;
             if (target.unit >= 0 && !info->target_corpse) player_pad.target = target.unit;
-            if (target.valid) out(skillpad::direct_cast(skill, target.x, target.y, target.unit, target.left));
+            if (!target.valid) return;
+            const auto command = skillpad::direct_cast(skill, target.x, target.y, target.unit, target.left);
+            if (press && !target.left) tapped(command);
+            else out(command);
             return;
         }
         player_pad.mark_skill = 0;

@@ -712,7 +712,7 @@ void render_world(std::vector<std::uint8_t>& framebuffer,
                             Scene::note_drawn("missiles", unit.ball->cel_file);
                     }
                 }
-                if (!blank && unit.outlined) outline_composite(framebuffer, *unit.anim, unit.dir, elapsed, anchor_x, anchor_y);
+                if (!blank && unit.outline != Unit::Outline::None) outline_composite(framebuffer, *unit.anim, unit.dir, elapsed, anchor_x, anchor_y, unit.outline == Unit::Outline::Locked);
                 if (!blank && hits && unit.name && !unit.name->empty()) bounds = composite_bounds(*unit.anim, unit.dir, elapsed, anchor_x, anchor_y);
             }
             draw_overs(false);
@@ -858,7 +858,7 @@ void shadow_composite(std::vector<std::uint8_t>& framebuffer, const Scene::Playe
     });
 }
 
-void outline_composite(std::vector<std::uint8_t>& framebuffer, const Scene::PlayerAnim& anim, int dir_want, std::uint32_t elapsed_ms, int anchor_x, int anchor_y) {
+void outline_composite(std::vector<std::uint8_t>& framebuffer, const Scene::PlayerAnim& anim, int dir_want, std::uint32_t elapsed_ms, int anchor_x, int anchor_y, bool locked) {
     constexpr int kRoom = 2;                                         // the line and its dark edge
     std::array<int, 4> box = composite_bounds(anim, dir_want, elapsed_ms, anchor_x, anchor_y);
     const int left = box[0] - kRoom, top = box[1] - kRoom, width = box[2] - box[0] + 2 * kRoom, height = box[3] - box[1] + 2 * kRoom;
@@ -879,8 +879,19 @@ void outline_composite(std::vector<std::uint8_t>& framebuffer, const Scene::Play
             const auto place = places[std::size_t(y) * std::size_t(width) + std::size_t(x)];
             if (place == 0) continue;
             auto* pixel = &framebuffer[(std::size_t(top + y) * std::size_t(screen_w) + std::size_t(left + x)) * 4];
-            if (place == 1) { pixel[0] = 255; pixel[1] = 72; pixel[2] = 48; }
+            if (place == 1) { pixel[0] = 255; pixel[1] = locked ? 200 : 72; pixel[2] = 48; }
             else for (int channel = 0; channel < 3; ++channel) pixel[channel] /= 3;
+        }
+    if (!locked) return;
+    constexpr int kArrow = 7;                                        // a point down over its head, dark round the edge
+    const int middle = (box[0] + box[2]) / 2, foot = std::max(box[1] - 5, kArrow + 2);
+    for (int row = 0; row <= kArrow + 1; ++row)
+        for (int off = -row; off <= row; ++off) {
+            const int at_x = middle + off, at_y = foot - row;
+            if (at_x < 0 || at_x >= screen_w || at_y < 0 || at_y >= ui_height()) continue;
+            auto* pixel = &framebuffer[(std::size_t(at_y) * std::size_t(screen_w) + std::size_t(at_x)) * 4];
+            const bool edge = std::abs(off) == row || row == kArrow + 1;
+            pixel[0] = edge ? 0 : 255; pixel[1] = edge ? 0 : 200; pixel[2] = edge ? 0 : 48;
         }
 }
 

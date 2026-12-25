@@ -63,8 +63,10 @@ struct PadItems {
     std::optional<PadAsk> ask;
     bool side_down = false, side_edge = false;    // the Move / Drop / Buy button (main sets them)
     hold_confirm::Hold side_hold;
-    bool repair_down = false, repair_edge = false;
-    hold_confirm::Hold repair_hold;
+    bool stick_down = false, stick_edge = false;  // the left stick's click: repair, or the stash's Send all
+    hold_confirm::Hold repair_hold, stow_hold;
+    std::vector<int> stowing;                     // bag items on their way to the stash, the next one last
+    int stowed = 0, no_room = 0;                  // and how it has gone so far
     pad::HoldRing ring;                           // the hold being timed, for the bar
     std::vector<std::string> bar;                 // the action bar's prompts, left to right
     std::string note;                             // why the last press did nothing, until note_until

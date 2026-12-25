@@ -494,8 +494,10 @@ auto ClientSession::pad_shoots(std::string_view name) const -> bool {
 auto ClientSession::pad_pick(const PadPlayer& player_pad, const UnitState& unit, bool uses, const pad::Aim& aim, bool monsters) const -> PadPick {
         const float hero_x = unit.x, hero_y = unit.y, face_x = player_pad.face_x, face_y = player_pad.face_y;
         if (monsters) {
+            if (const auto* locked = pad_locked(player_pad, unit)) return { PadPick::kMonster, locked->id, locked->unit.x, locked->unit.y };
             std::vector<pad::Candidate> foes;
-            for (const auto& monster : view.monsters)
+            if (&player_pad != &touch_player) foes = pad_foes(0, unit);
+            else for (const auto& monster : view.monsters)
                 if (monster.alive() && !monster.ally_not_interact(*scene, level ? level->id : 0)) foes.push_back({ monster.id, monster.unit.x, monster.unit.y });   // not a converted one, as the cursor
             if (const int hit = pad::pick_target(hero_x, hero_y, face_x, face_y, foes, player_pad.target, aim); hit >= 0)
                 return { PadPick::kMonster, foes[std::size_t(hit)].id, foes[std::size_t(hit)].x, foes[std::size_t(hit)].y };

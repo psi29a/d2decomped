@@ -155,11 +155,11 @@ pad::Sample Gamepads::sample(SDL_JoystickID id) const {
     return out;
 }
 
-void Gamepads::rumble(SDL_JoystickID id, float strength) const {
+void Gamepads::rumble(SDL_JoystickID id, float strength, std::uint32_t length_ms) const {
     const auto found = std::ranges::find(pads_, id, &Pad::id);
     if (found == pads_.end() || strength <= 0.f) return;
     const auto force = Uint16(std::lround(std::min(strength, 1.f) * 0xffff));
-    static_cast<void>(SDL_RumbleGamepad(found->handle, force, Uint16(force / 2), 180));   // false: it has no motors
+    static_cast<void>(SDL_RumbleGamepad(found->handle, force, Uint16(force / 2), length_ms));   // false: it has no motors
 }
 
 SDL_Keycode pad_keycode(pad::Key key) {
