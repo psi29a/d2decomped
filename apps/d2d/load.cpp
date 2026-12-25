@@ -52,6 +52,7 @@
 #include <span>
 #include <stdexcept>
 #include <string>
+#include <string_view>
 #include <system_error>
 #include <thread>
 #include <tuple>
@@ -61,13 +62,15 @@
 
 namespace d2d::client {
 
+// A hero's composite: the COF by `unit_class` (FUN_0064f5b0 via the unit, rules::draw_weapon_class) or, empty, the look bytes' class.
 Scene::PlayerAnim load_composite(const d2d::mpq::Stack& mpqs,
                                  const std::vector<d2d::compcode::Entry>& comp,
                                  const std::array<std::vector<std::uint8_t>, 9>& colormaps,
-                                 int cls, int mode, const Scene::Appearance& gfx) {
+                                 int cls, int mode, const Scene::Appearance& gfx,
+                                 std::string_view unit_class) {
     Scene::PlayerAnim out;
     const char* class_code = kCharCode[cls];
-    auto cof = player_cof(mpqs, comp, cls, mode, gfx);      // the COF and timing (gamedata.cpp)
+    auto cof = player_cof(mpqs, comp, cls, mode, gfx, unit_class);      // the COF and timing (gamedata.cpp)
     if (!cof.ok) return out;
     char path[256] = "";
     try {

@@ -14,13 +14,15 @@
 #include <filesystem>
 #include <optional>
 #include <string>
+#include <string_view>
 #include <vector>
 
 namespace d2d::client {
 
 // Load one composite: COF <CC><mode><wclass>, then per COF layer the DCC
 // <CC><LY><component><mode><layer wclass>. The weapon class comes from
-// the hand/shield bytes (compcode::weapon_class, falling back to hth when
+// the unit's own `unit_class` (rules::draw_weapon_class) when given, else the
+// hand/shield bytes' (compcode::weapon_class, falling back to hth when
 // D2 would reject the combination). Empty body layers wear "lit" (a bare
 // head under a circlet, say); empty RH/LH/SH draw nothing.
 // Each layer's tint (gfx[16 + layer]) maps its pixels through the item
@@ -29,7 +31,8 @@ namespace d2d::client {
 Scene::PlayerAnim load_composite(const d2d::mpq::Stack& mpqs,
                                  const std::vector<d2d::compcode::Entry>& comp,
                                  const std::array<std::vector<std::uint8_t>, 9>& colormaps,
-                                 int cls, int mode, const Scene::Appearance& gfx);
+                                 int cls, int mode, const Scene::Appearance& gfx,
+                                 std::string_view unit_class = {});
 
 // Load an NPC/object composite: COF <root>\<code>\COF\<code><mode><class>
 // (cof_weapon_class: BaseW, hth for a monster's DT / DD),
