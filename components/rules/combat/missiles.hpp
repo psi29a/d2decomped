@@ -329,6 +329,8 @@ bool walk_frame(std::uint32_t& x, std::uint32_t& y, std::span<const std::pair<in
     return going;
 }
 
+// The frame a missile that doesn't loop holds after `ticks` client frames at `rate` (256ths a frame).
+int held_frame(int ticks, int anim_len, int rate);
 // The frame a client do 5 missile (the ground fires.
 int ground_fire_frame(int ticks, int life, int anim_len, int sub_start, int sub_stop, bool sub_loop, int rate, Rng& seed);
 

@@ -295,8 +295,11 @@ client scenarios.
   calls `FUN_004d2d70` (no unit, no hit): the missile goes. So a blood splash lives while
   its spot is on the screen, whatever its Missiles.txt Range. Oracle:
   `tools/emu/client_blood_view.py`; port: `splash` in `components/game/client_missiles.cpp`,
-  which needs `ClientMissiles::view` (nothing in d2d's tick fills it yet). Not traced:
-  what `FUN_004d2d70`'s end lays for a blood row. The address `0x72a3a0` contains a
+  which reads `ClientMissiles::view` (`ClientSession::tick_screen` before each tick; none on
+  a LAN host, whose players each have their own screen: there the Range runs out). Not traced:
+  what `FUN_004d2d70`'s end lays for a blood row. Its animation plays once: with LoopAnim (+0x137) 0
+  `FUN_004d30c0` steps the frame (`FUN_00621310`) only while `FUN_006217c0` is 0, so the splash
+  holds its last frame (`rules::held_frame`, `tests/test_held_frame.cpp`). The address `0x72a3a0` contains a
   pointer table beginning with this routine and the entry at `0x004d3460`; this is
   indirect dispatch, not a direct call site.
 - **`FUN_004d55c0`** validates the missile class and its data row, then
