@@ -1191,8 +1191,8 @@ auto World::apply(const Command& command, std::uint32_t now_ms) -> void {
         }
         auto use_skill = std::get<cmd::UseSkill>(command);
         // Native direct input carries its own policy; pointer commands never enter here.
+        if (use_skill.direct && (!std::isfinite(use_skill.x) || !std::isfinite(use_skill.y))) return;
         if (direct_casts && use_skill.direct) {
-            if (!std::isfinite(use_skill.x) || !std::isfinite(use_skill.y)) return;
             const auto* row = game_data->skills.get(use_skill.skill);
             if (row && (self_cast(*row) || row->srvdofunc == ServerDoFunction::kNova || row->srvdofunc == ServerDoFunction::kWarCry
                 || row->srvdofunc == ServerDoFunction::kStaticField || row->srvdofunc == ServerDoFunction::kStateAroundCaster)) {
@@ -1308,7 +1308,9 @@ auto World::apply(const Command& command, std::uint32_t now_ms) -> void {
         if (goes == 0 && fight.potion_wielded()) return;     // FUN_004c5f30: no start, no packet
         if (goes >= 0) ++actor->pierce_idx;
         // Only direct input cancels a stale approach for an accepted location cast.
-        const bool direct = direct_casts && use_skill.direct && use_skill.unit < 0 && use_skill.unit_type == 1
+        // Charge and Leap Attack go at open ground for a controller without the host's option too: its hold places them. A mouse's, a key's and a finger's don't.
+        const bool placed_move = use_skill.pad && skill && (skill->srvdofunc == ServerDoFunction::kCharge || skill->srvdofunc == ServerDoFunction::kLeapAttack);
+        const bool direct = (direct_casts || placed_move) && use_skill.direct && use_skill.unit < 0 && use_skill.unit_type == 1
             && skill && !skill->passive && !skill->aura;
         if (direct && goes == use_skill.skill && actor->pmode < 0) {
             actor->attack_mon = actor->attack_player = actor->interact_npc = actor->pick_item = -1;
