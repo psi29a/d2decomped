@@ -2,7 +2,8 @@
 // test-links: game
 // Hits 31 and 55 of a monster's missile against the REAL Fight, on synthetic rows (no game data):
 // - hit 31 (firehead, FUN_005abd70) heals the shooter FUN_00552fd0 finds: a wild Vampire, or a revived one
-//   (a player's pet), up to its max; a dead one is left (Fight::leech_shooter).
+//   (a player's pet), up to its max; a dead one whose unit stays takes it too (no mode test in FUN_005abd70 or
+//   FUN_00552f60's hash walk) and stays a corpse: Monster::alive() reads the mode (Fight::leech_shooter).
 // - hit 55 (baal inferno, FUN_005acb60) writes the mana before FUN_005adf10 rolls its record (FUN_005a89a0), and
 //   FUN_0057c6c0 runs a record whole before the next: under Energy Shield each record's drain comes off the mana the
 //   earlier records' charges left, then its own charge (Fight::absorb, through Fight::hurt_side). A record that finds
@@ -31,11 +32,13 @@
 #include <exception>
 #include <initializer_list>
 #include <iterator>
+#include <string_view>
 #include <utility>
 
 using namespace d2d::game;
 namespace rules = d2d::rules;
 
+// Hits 31 and 55 against the real Fight (FUN_005abd70, FUN_005acb60); see the header.
 int main() try {
     d2d::test::TestData fixture;
     constexpr int kShieldId = 58;
@@ -62,7 +65,7 @@ int main() try {
     fight.act_as(hero);
     constexpr std::uint32_t kNow = 1200;
 
-    // Hit 31: a revived Vampire (a pet) at 40 of 100 life takes 30, then is capped at its max; a dead one takes none.
+    // Hit 31: a revived Vampire (a pet) at 40 of 100 life takes 30, then is capped at its max; a dead one takes the life too and stays dead.
     {
         auto& pet = hero.pets.emplace_back();
         pet.monster.id = 90001;
@@ -72,9 +75,29 @@ int main() try {
         assert(hero.pets.back().monster.hit_points == 70);
         fight.leech_shooter(90001, 500 * 256);
         assert(hero.pets.back().monster.hit_points == 100);
-        hero.pets.back().monster.hit_points = 0;
+        // A corpse (DD) and a dying one (DT): stat 6 goes up (FUN_005abd70 has no mode test); neither is alive again.
+        for (const std::string_view dead_mode : { "DD", "DT" }) {
+            auto& monster = hero.pets.back().monster;
+            monster.hit_points = 0;
+            monster.life_frac = 0;
+            monster.mode = dead_mode;
+            fight.leech_shooter(90001, 30 * 256);
+            assert(monster.hit_points == 30 && !monster.alive() && !monster.targetable() && monster.usable_corpse() == (dead_mode == "DD"));
+        }
+        // A wild one, found by its id in the monsters (FUN_00552f60's walk): the same.
+        auto& wild = fight.monsters.emplace_back();
+        wild.id = 90002;
+        wild.stats.hit_points = 100;
+        wild.hit_points = 0;
+        wild.mode = "DD";
+        fight.leech_shooter(90002, 30 * 256);
+        assert(fight.monsters.back().hit_points == 30 && !fight.monsters.back().alive());
+        fight.monsters.pop_back();
+        // One gone from the world is not found.
+        hero.pets.back().monster.gone = true;
+        hero.pets.back().monster.hit_points = 5;
         fight.leech_shooter(90001, 30 * 256);
-        assert(hero.pets.back().monster.hit_points == 0);
+        assert(hero.pets.back().monster.hit_points == 5);
         hero.pets.pop_back();
     }
 

@@ -1669,6 +1669,15 @@ It is slot 31 of the table (missmode.py reads it there): Missiles.txt row 277
 
 d2d: ported for a monster's missile ("Server hit functions on a monster's missile" below).
 
+**The owner's mode is not tested.** `FUN_00552fd0` (ECX game, EDX the missile) returns 0 when the missile's flags
+(+0xc8) lack bit 10, else `FUN_00552f60(game, missile +0x94 type, missile +0x98 id)`: the unit's id in its type's
+hash bucket (the table at 0x6e10e0, `id & 0x7f`), the chain through +0xe4, the id at +0xc. Neither reads the unit's
+mode, and `FUN_005abd70` has none, so an owner in DT or DD takes the life as one in NU does: its stat 6 goes up
+and it stays dead. `tools/emu/hit_leech_owner.py --mutation-check` runs FUN_005abd70, FUN_00552fd0 and FUN_00552f60 for real on a synthetic hash.
+d2d: `Fight::leech_shooter` heals any owner still in its monsters or pets; `Monster::alive()` reads the mode
+(DT, DD) as well as the life, so a corpse with life is no more targeted, raised-as-living or drawn alive.
+Not traced: when a dead unit leaves the hash (its corpse freed).
+
 ## Server hit functions on a monster's missile
 
 `tools/emu/monster_hits.py` runs game.exe's own (the real tables loaded) and writes
