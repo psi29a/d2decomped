@@ -1445,6 +1445,9 @@ int run_windowed(std::vector<std::uint8_t>& framebuffer,
                     else if (csu.confirm_delete || csu.confirm_convert) buttons({ &csu.popup_no, &csu.popup_yes });
                     else if (csu.pick_difficulty) buttons({ &csu.difficulty_btn[0], &csu.difficulty_btn[1], &csu.difficulty_btn[2] });
                     // else none: the characters are what the d-pad picks, and each button has the pad's own.
+                } else if (screen == Screen::Cinematics) {
+                    for (int index = 0; index < cin_ui.unlocked; ++index) buttons({ &cin_ui.entry[std::size_t(index)] });
+                    buttons({ &cin_ui.cancel });
                 } else if (screen == Screen::InGame && session.controls.open && scene) {
                     for (const auto& [point_x, point_y] : session.controls.buttons(*scene)) points.push_back({ point_x, point_y });
                 }
