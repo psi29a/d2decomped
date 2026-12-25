@@ -107,16 +107,34 @@ random sprites, not game scenes):
   Android devices), Direct3D 12 and Metal.
 - **The CPU renderer stays.** It's the reference, and SDL's GPU API
   doesn't list the Vita or the 3DS. It takes 2.0 to 2.5 ms a frame at 800
-  wide and 3.9 to 5.9 at 1400 on that desktop, so expect the gain on slow
-  devices and wide views.
+  wide and 3.9 to 5.9 at 1400 on that desktop, which the GPU has to
+  beat.
 
 Not tried: perspective, game scenes, other cards, Direct3D 12, Metal.
 
-The maintainer's rule (2026-12-25): use the hardware wherever it can do the
-job. So the GPU back end becomes the default where SDL's GPU API runs, and
-the CPU one stays as the fallback and the reference its frames are compared
-with. The default look stays DirectDraw's, exact blends included; the 3D
-drivers' look is an option.
+The maintainer's rules (2026-12-25): use the hardware wherever it can do
+the job, and never be slower than the CPU renderer, even where the GPU is
+weaker than the CPU. The API being there isn't enough: at 4.9 ms, the 500
+blends above lose to the CPU's whole frame on a fast card. So:
+
+- **The CPU draws until the GPU has proved faster on that machine.** While
+  a level loads, both back ends draw the same lists, the heavy ones (many
+  overlapping blends, the widest view) included. A frame's time runs from
+  the list to the finished picture: the GPU's own work and any copy back
+  for the panels count, not only the time to hand it over.
+- **It has to stay faster.** d2d keeps timing the frames it draws, and goes
+  back to the CPU when the GPU falls behind what the CPU took. Both give
+  the same picture, so a switch between two frames doesn't show.
+- **A software GPU driver (llvmpipe, WARP) is never used:** it's the CPU
+  with more steps.
+- **The CPU renderer is the floor.** It's also the reference the GPU's
+  frames are compared with, and no step on the way, the draw list included,
+  may slow it down.
+- Each renderer pull request gives frame times before and after for both,
+  worst scenes included, not only the average.
+
+The default look stays DirectDraw's, exact blends included; the 3D drivers'
+look is an option.
 
 The order: the draw list, the GPU back end for today's look (its frames
 equal to the CPU's), the hit silhouette and coloured light, then
