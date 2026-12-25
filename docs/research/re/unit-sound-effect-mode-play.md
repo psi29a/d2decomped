@@ -22,3 +22,15 @@ Row of `build/gaps/functions.tsv` carrying status `cited` on 2026-12-22
 cd tools/emu
 .venv/bin/python unit_sound_effect_mode_play.py --exe /path/to/game.exe --mutation-check
 ```
+
+## The sibling without a mode (`FUN_004ca200`)
+
+`FUN_004ca200` (`0x004ca200`, `RET 0xc`) is this dispatcher's pair, the effect without a mode
+(net-packets.md line 304). Measured 2026-12-23: it answers zero when `ECX` or the second stack word
+is null, otherwise forwards to `FUN_004ca060` with the same `ECX` and `EDX` (both pass straight
+through) and the words `(arg0, arg1, 0, 0, arg2)`; the apply's answer becomes its return. Checked by:
+
+```sh
+cd tools/emu
+.venv/bin/python unit_effect_play.py --exe /path/to/game.exe --mutation-check
+```
