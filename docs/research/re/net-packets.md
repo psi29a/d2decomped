@@ -43,7 +43,7 @@ types: 0 player, 1 monster (NPCs too), 2 object, 3 missile, 4 item,
 - **Dispatch** (`FUN_0045f7b0`): walks the received buffer packet by
   packet; an id over 0xae or a size that doesn't match the table is a
   fatal error (the game exits, error 0x1449 / 0x1450). A pre-pass unpacks
-  0x18, 0x95, 0x96 (`FUN_0045d900`, `FUN_0045da90`, `FUN_0045dbe0`).
+  0x18, 0x95, 0x96 (`FUN_0045d900`, `FUN_0045da90`, `FUN_0045dbe0`; 0x18's verified `s2c_decoders.py`, d2d: `s2c::life_mana`).
 - **Unit handlers** (0x0c..0x10, 0x17, 0x4c, 0x4d, 0x67..0x72): the unit
   is looked up first (`FUN_00463990`: for 0x67..0x6d type 1 and the u32
   at +1, otherwise the type at +1 and the u32 at +2; hash at `0x7a5e70`,
@@ -463,9 +463,9 @@ delta (7), 0xa2 u16 delta (8). Stat 12 fires the level-up event too.
 
 | Id | Size | Handler | Layout |
 |---|---|---|---|
-| 0x21 skill level | 12 | `0x45dcd0` (builder `FUN_0053c4a0`) | +1 u8 type, +2 u8 **(?)**, +3 u32 id, +7 u16 skill, +9 u8 base level, +10 u8 bonus level, +11 u8 **(?)** |
+| 0x21 skill level | 12 | `0x45dcd0` (builder `FUN_0053c4a0`) | +1 u8 type, +2 u8 **(?)**, +3 u32 id, +7 u16 skill, +9 u8 base level, +10 u8 bonus level, +11 u8 **(?)**. The client hands `FUN_00647280` (unit, skill, +9, +2) and reads neither +10 nor +11 (verified `s2c_decoders.py`; d2d: `s2c::skill_level`) |
 | 0x22 item skill | 12 | `0x45ddb0` (`FUN_0053c520`) | +1 type, +3 u32 id, +7 u16 skill, +9 u8 count (the client reads one byte, `0045ddfb`; the builder stores the low byte of its third word), +2 and +10 have no store in the builder's decompile (bugs.md #103), +11 u8 flag (≠ 0: ignored; the builder sets 1 when the unit is found in the client's game and `FUN_00639df0(unit, 7)` is nonzero, else 0; what that call tests is not traced) |
-| 0x23 set skill | 13 | `0x45de10` (`FUN_0053c590`) | +1 type, +2 u32 id, +6 u8 hand (0 right, 1 left), +7 u16 skill, +9 u32 item id (−1 none: a scroll / book's skill otherwise) |
+| 0x23 set skill | 13 | `0x45de10` (`FUN_0053c590`) | +1 type, +2 u32 id, +6 u8 hand (0 right, 1 left), +7 u16 skill, +9 u32 item id (−1 none: a scroll / book's skill otherwise). The client finds the player by +2 alone (EDX 0), then +6 set: `FUN_00643bc0`, else `FUN_00643c50` (verified `s2c_decoders.py`; d2d: `s2c::set_skill`) |
 | 0x94 skill list | var | `0x45dd60` (`FUN_0053c5d0`) | +1 u8 count, +2 u32 id, then count × `{u16 skill, u8 level}` |
 | 0x7b hotkey | 8 | `0x45e8d0` | +1 u8 slot, +2 u16 skill (\| 0x8000 left), +4 u32 item id |
 
@@ -955,7 +955,7 @@ The ids apps/d2proxy flagged in a real game.exe client's session (table
   `FUN_004ca060`): 0x4c's layout (+1 type, +2 id, +6 u16 skill, +8 u8
   level, +9 target type, +0xa id, +0xe u16): the caster faces the
   target, the skill's sound (Skills +0x122) and overlay (+0x124) play,
-  no mode change. d2d: not drawn. **(?)** All 351 logged are our Act 2
+  no mode change (verified `s2c_decoders.py`; d2d: `s2c::skill_effect` decodes it). d2d: not drawn. **(?)** All 351 logged are our Act 2
   merc's with skill 84 (Bone Spear) at level 16: the u16 may not be a
   plain skill row here.
 
@@ -980,12 +980,12 @@ under their subject.
 | 0x76 | 6 | `FUN_0045e050` | copy → `FUN_0049f8c0` |
 | 0x78 | 21 | `FUN_0045e810` | copy → `FUN_004b9010` |
 | 0x7d | 18 | `FUN_0045e930` | copy → `FUN_004c2270` |
-| 0x81 | 20 | `FUN_0045e890` | not a copy: `FUN_00478bb0(u8 +1, u16 +2, &{u32 +0xc, u32 +0x10, 0})` with ECX = u32 +8, EDX = u32 +4 |
+| 0x81 | 20 | `FUN_0045e890` | not a copy: `FUN_00478bb0(u8 +1, u16 +2, &{u32 +0xc, u32 +0x10, 0})` with ECX = u32 +8, EDX = u32 +4 (verified `s2c_decoders.py`; d2d: `s2c::merc_assign`) |
 | 0x8a | 6 | `FUN_0045ea40` | copy → `FUN_004b3380` |
-| 0x93 | 8 | `FUN_0045dd10` | Looks up the type 0 unit with the u32 at +1 (`FUN_00463990`, EDX 0). If found, calls `FUN_004c7990(ECX unit, EDX = +5 as a signed byte (converted only above 0x80), u8 +6, u8 +7)`. The server's only 0x93 builder, `FUN_0053c6f0`, is an orphan (stubs.md) |
+| 0x93 | 8 | `FUN_0045dd10` | Looks up the type 0 unit with the u32 at +1 (`FUN_00463990`, EDX 0). If found, calls `FUN_004c7990(ECX unit, EDX = +5 as a signed byte (converted only above 0x80), u8 +6, u8 +7)`. The server's only 0x93 builder, `FUN_0053c6f0`, is an orphan (stubs.md) (verified `s2c_decoders.py`; d2d: `s2c::player_event`) |
 | 0x96 | 9 | `FUN_0045dc50` | Unpacks (`FUN_0045dbe0`), then acts on the client's player (`FUN_00463de0`; none: nothing). Sets stat 10 to stamina << 8 (`FUN_00627260(unit, 10, v << 8, 0)`). Then calls `FUN_004804e0` with ECX = the unit, EDX = the dword at x (x is its low word), and on the stack the dword at y, 0, (x + dx) & 0xffff, (y + dy) & 0xffff. dx and dy are signed only above 0x80, as above |
 | 0x98 | 7 | `FUN_0045de50` | copy → `FUN_004b1240` |
-| 0x9a | 17 | `FUN_0045dec0` | The unit of type u8 +1, id u32 +2 (`FUN_00463990`). If found, calls `FUN_004ca230(ECX unit, EDX u16 +6, u8 +0xa, u16 +0xb, u16 +0xd, u16 +0xf)` |
+| 0x9a | 17 | `FUN_0045dec0` | The unit of type u8 +1, id u32 +2 (`FUN_00463990`). If found, calls `FUN_004ca230(ECX unit, EDX u16 +6, u8 +0xa, u16 +0xb, u16 +0xd, u16 +0xf)` (verified `s2c_decoders.py`; d2d: `s2c::skill_sound`) |
 | 0xa7 | 7 | `FUN_0045ede0` | The unit of type u8 +1, id u32 +2. If found, calls `FUN_004d9b20` then `FUN_004d9e60`, each with ECX = the unit, EDX = u8 +6 (the state). Builder `FUN_0053e260` |
 | 0xa9 | 7 | `FUN_0045ef60` | the same, with `FUN_004d9f40` then `FUN_004d9c30`. Builder `FUN_0053e290` |
 

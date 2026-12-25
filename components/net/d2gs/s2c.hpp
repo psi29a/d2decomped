@@ -113,6 +113,62 @@ struct UnitCommand {
 // 0x0c hit, 0x0d stop, 0x0e object state, 0x0f / 0x10 move to x, y / a unit, the monster's 0x67 / 0x68.
 auto unit_command(std::span<const std::uint8_t> packet) -> std::optional<UnitCommand>;
 
+// 0x18: the own player's life, mana, stamina (whole points), regeneration and place.
+struct LifeMana {
+    std::uint8_t id = 0;
+    std::uint16_t life = 0, mana = 0, stamina = 0;
+    std::uint8_t life_regen = 0, mana_recovery = 0;
+    std::uint16_t x = 0, y = 0;
+    std::uint8_t dx = 0, dy = 0;
+};
+auto life_mana(std::span<const std::uint8_t> packet) -> std::optional<LifeMana>;
+
+// 0x20: a stat of the player `id` set.
+struct UnitStatSet { std::uint32_t id = 0; std::uint8_t stat = 0; std::uint32_t value = 0; };
+auto unit_stat_set(std::span<const std::uint8_t> packet) -> std::optional<UnitStatSet>;
+
+// 0x21: a unit's skill level.
+struct SkillLevel { std::uint8_t type = 0; std::uint32_t id = 0; std::uint16_t skill = 0; std::uint8_t level = 0, byte2 = 0; };
+auto skill_level(std::span<const std::uint8_t> packet) -> std::optional<SkillLevel>;
+
+// 0x23: the player `id`'s left or right skill, and the item that gives it (0xffffffff none).
+struct SetSkill { std::uint32_t id = 0; bool left = false; std::uint16_t skill = 0; std::uint32_t item = 0; };
+auto set_skill(std::span<const std::uint8_t> packet) -> std::optional<SetSkill>;
+
+// 0x81: a merc assigned to its owner.
+struct MercAssign {
+    std::uint8_t byte1 = 0;
+    std::uint16_t monstats = 0;
+    std::uint32_t owner = 0, merc = 0;
+    std::array<std::uint32_t, 2> tail{};
+};
+auto merc_assign(std::span<const std::uint8_t> packet) -> std::optional<MercAssign>;
+
+// 0x93: an event of the player `id`; the delta is +5 signed only above 0x80.
+struct PlayerEvent { std::uint32_t id = 0; std::int32_t delta = 0; std::uint8_t byte6 = 0, byte7 = 0; };
+auto player_event(std::span<const std::uint8_t> packet) -> std::optional<PlayerEvent>;
+
+// 0x99: a skill's effect from one unit on another.
+struct SkillEffect {
+    std::uint8_t type = 0;
+    std::uint32_t id = 0;
+    std::uint16_t skill = 0;
+    std::uint8_t level = 0, target_type = 0;
+    std::uint32_t target_id = 0;
+    std::uint16_t word14 = 0;
+};
+auto skill_effect(std::span<const std::uint8_t> packet) -> std::optional<SkillEffect>;
+
+// 0x9a: a unit's skill sound and overlay.
+struct SkillSound {
+    std::uint8_t type = 0;
+    std::uint32_t id = 0;
+    std::uint16_t skill = 0;
+    std::uint8_t byte10 = 0;
+    std::array<std::uint16_t, 3> words{};
+};
+auto skill_sound(std::span<const std::uint8_t> packet) -> std::optional<SkillSound>;
+
 // 0x27 NPC info, mode 1: the NPC's quest lines for this player
 // (FUN_004a1600 -> FUN_00661510): +2 u32 the NPC's id, +6 u8 count (< 8),
 // from +8 four bytes a line, u8 kind (0 greets, 2 a topic) and u16 message
