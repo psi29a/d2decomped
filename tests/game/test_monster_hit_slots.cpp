@@ -95,6 +95,7 @@ int main() try {
             if (!touched) missiles[0].dies = 40;
             if (!want.owner) missiles[0].owner = -1;
             missiles[0].skill = want.skill ? 64 : -1;
+            const int missiles_skill = missiles[0].skill;
             if (by_calc && want.skill) missiles[0].area_radius = std::max(want.calc1, 1);
             frame(open, missiles, foes, 40);
             const bool struck_by_area = foes[0].damage == 6;
@@ -104,7 +105,7 @@ int main() try {
             if (touched && want.walked == 1) assert(foes[0].blows.size() == 1);
             const std::size_t left = missiles.size();
             assert(left == (want.sub_class >= 0 ? 1u : 0u));              // it returned 1: spent, only the sub is left
-            if (left) assert(missiles[0].info == &sub && missiles[0].x == 4.1f);
+            if (left) assert(missiles[0].info == &sub && missiles[0].x == 4.1f && missiles[0].skill == missiles_skill);   // FUN_0056ede0 hands on the skill
             ++checked;
         }
     }
@@ -136,6 +137,7 @@ int main() try {
         std::vector missiles{ shot(ball, 4) };
         if (want.target == 0) missiles[0].dies = 40;
         if (!want.owner) missiles[0].owner = -1;
+        missiles[0].skill = 77;                                       // [0xb]: FUN_005a9d80 hands the skill on
         frame(open, missiles, foes, 40, want.owner != 0);
         assert(int(missiles.size()) == want.count);                   // it ended (3), the spokes are all that is left
         assert(foes[0].damage == (want.target && want.owner ? 4 : 0));  // the unit takes the blow, with an owner
@@ -148,6 +150,7 @@ int main() try {
             assert(std::abs(speed - missile_speed(spoke.velocity * 75 / 100)) < 1e-4f);
             if (spoke.velocity == 0) assert(speed == 0);          // a sub with no Param: it stands where it is sent
             else assert(std::abs(got.velocity_x / speed - float(spoke.way_x) / span) < 1e-4f && std::abs(got.velocity_y / speed - float(spoke.way_y) / span) < 1e-4f);
+            assert(got.skill == 77);
             assert(std::abs(got.x - (want.target ? 21.5f : 20.5f) / 5) < 1e-4f);
             assert(got.dies == 40 + std::uint32_t((sub.range + ((spoke.flags & 8) ? 9 * spoke.loops : 0)) * 40));
         }

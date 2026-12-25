@@ -230,7 +230,11 @@ void missiles_update(const Level& level, std::vector<Missile>& ms_, std::span<Fo
         missile.struck->push_back(kWentOff);
         if (missile.info->hit_par1 > 0) missile.area_radius = missile.info->hit_par1;
         area_hit(missile);
-        if (const auto* sub = missile.info->hit_sub_info) laid.push_back(missile_from(missile, *sub, missile.x, missile.y, 0, 0, now_ms));
+        if (const auto* sub = missile.info->hit_sub_info) {
+            Missile child = missile_from(missile, *sub, missile.x, missile.y, 0, 0, now_ms);
+            child.skill = missile.skill;   // FUN_0056ede0's [0xb]: the skill of the missile that went off (-1 with none)
+            laid.push_back(std::move(child));
+        }
     };
     // Hit 25 (FUN_005ab820 -> FUN_005ab700: pantherpotgreen), on the unit it struck or where its flight
     // ended: with an owner (FUN_00552fd0), from that unit's subtile, else its own (flags 0x1f: [5] / [6]),
@@ -256,6 +260,7 @@ void missiles_update(const Level& level, std::vector<Missile>& ms_, std::span<Fo
         for (const auto& [way_x, way_y] : d2d::rules::eight_ways(missile.info->hit_par1)) {
             const float span = std::hypot(float(way_x), float(way_y));
             Missile cloud = missile_from(missile, *sub, from_x, from_y, float(way_x) / span * speed, float(way_y) / span * speed, now_ms);
+            cloud.skill = missile.skill;   // [0xb]: FUN_005ab700's skill
             cloud.dies += std::uint32_t(loops) * 40;
             cloud.aim_at = offset_target(from_x, from_y, way_x, way_y);
             laid.push_back(std::move(cloud));
@@ -272,6 +277,7 @@ void missiles_update(const Level& level, std::vector<Missile>& ms_, std::span<Fo
             const int dx = kRingWayX[std::size_t(way)], dy = kRingWayY[std::size_t(way)];
             const float span = std::hypot(float(dx), float(dy));
             laid.push_back(missile_from(missile, sub, from_x, from_y, float(dx) / span * speed, float(dy) / span * speed, now_ms));
+            laid.back().skill = missile.skill;   // [0xb]: FUN_005a9d80 hands on its skill
             laid.back().dies += std::uint32_t(sub.loop_frames(loops)) * 40;
             laid.back().aim_at = { (float(at_x + dx) + 0.5f) / 5.f, (float(at_y + dy) + 0.5f) / 5.f };
         }
