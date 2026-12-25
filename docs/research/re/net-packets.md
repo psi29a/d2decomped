@@ -451,8 +451,10 @@ packet**: the level arrives as stat 12, the sound as 0x2C event 2
 (char-panel.md "Level up"). New stat / skill points presumably as stats
 4 / 5 through 0x1d..0x1f **(?)**.
 
-**0x20 stat of any unit** (10; `0x45d880`): +1 type, +2 u32 id, +5 u8
-stat, +6 u32 value (set).
+**0x20 stat of a player** (10; `0x45d880`): +1 u32 id, +5 u8 stat, +6
+u32 value (set). There is no type byte: the client finds a player (EDX 0)
+by the u32 at +1 (verified `s2c_decoders.py`; d2d: `s2c::unit_stat_set`).
+No server builder for 0x20 is traced.
 
 **0x9e..0xa2 stat of another unit** (handler `0x45d540`; builders
 `FUN_0053bee0` set, `FUN_0053bfd0` delta): +1 u8 stat, +2 u32 id, +6
