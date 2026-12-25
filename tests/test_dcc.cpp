@@ -8,12 +8,10 @@
 
 #include <algorithm>
 #include <cassert>
-#include <cstdint>
 #include <cstdio>
 #include <cstdlib>
 #include <exception>
 #include <filesystem>
-#include <set>
 
 namespace fs = std::filesystem;
 
@@ -38,9 +36,6 @@ int main() try {
                     unsigned(sprite.directions()), sprite.frames_per_direction());
         assert(sprite.directions() > 0);
         assert(sprite.frames_per_direction() > 0);
-        std::set<std::uint64_t> pictures;                          // each frame has a number of its own (picture.hpp)
-        for (const auto& frame : sprite.frames()) pictures.insert(frame.picture.number);
-        assert(pictures.size() == sprite.frames().size());
         for (const auto& frame : sprite.frames()) {
             assert(frame.width > 0 && frame.height > 0);
             assert(frame.pixels.size() == std::size_t(frame.width) * frame.height);

@@ -16,6 +16,7 @@
 #include <filesystem>
 #include <fstream>
 #include <ios>
+#include <set>
 #include <string>
 #include <vector>
 
@@ -92,6 +93,7 @@ int main(int argc, char** argv) try {
         { "bottomup", false, true, -1, 0xb3c72e0d },
         { "both", true, true, -1, 0xb3c72e0d },
     } };
+    std::set<std::uint64_t> numbers;
     for (const auto& form : kForms) {
         const auto bytes = build(form.optional, form.bottom_up);
         if (argc > 1) {
@@ -109,6 +111,14 @@ int main(int argc, char** argv) try {
                 const int row = form.bottom_up ? 3 - y : y;
                 assert(frame.pixels[std::size_t(row * 4 + x)] == 4 - (x + y) % 4);
             }
+        // Its picture's number (picture.hpp): each decoding's own, a copy's the same until its pixels change.
+        assert(numbers.insert(frame.picture.number).second);
+        auto copy = sprite;
+        assert(copy.frame(0, 0).picture.number == frame.picture.number);
+        std::array<std::uint8_t, 256> map{};
+        map.fill(9);
+        copy.remap(map.data());
+        assert(copy.frame(0, 0).pixels[0] == 9 && copy.frame(0, 0).picture.number != frame.picture.number);
     }
     std::puts(argc > 1 ? "written" : "OK: optional bytes skipped, a bottom-up frame's rows last first");
     return 0;

@@ -106,7 +106,10 @@ public:
     }
     // Every pixel through a 256-entry map (an item colormap); 0 stays clear.
     void remap(const std::uint8_t* map) {
-        for (auto& frame : frames_) for (auto& pixel : frame.pixels) if (pixel) pixel = map[pixel];
+        for (auto& frame : frames_) {
+            for (auto& pixel : frame.pixels) if (pixel) pixel = map[pixel];
+            frame.picture = {};
+        }
     }
 
 private:
