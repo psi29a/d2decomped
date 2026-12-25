@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// test-links: game
+// test-links: game net
 // test-includes: apps/d2d
 // Stock 1.14d TCP/IP, a host and two clients: a monster drops the Jade
 // Figurine. The observer sees log 7 when its carrier leaves, then 1 when
@@ -9,6 +9,7 @@
 #include <character.hpp>
 #include <ds1.hpp>
 #include <gamedata.hpp>
+#include <lan.hpp>
 #include <level.hpp>
 #include <quests.hpp>
 #include <quests_act3.hpp>
@@ -21,6 +22,7 @@
 #include <exception>
 #include <initializer_list>
 #include <span>
+#include <string>
 #include <variant>
 #include <vector>
 
@@ -95,6 +97,91 @@ void check_recovery(const char* code, int restored_log) {
     expect_news(observer, {});
     leave(world, other_id);
     expect_news(observer, { 7 });
+}
+
+// Poll can report Bye before the session gets to a rejected View. The
+// disconnected session must still pass along the final save's bytes.
+void check_final_save_after_failed_resync() {
+    using Event = d2d::net::lan::Client::Event;
+    using Result = d2d::client::LanViewResult;
+    const std::vector<std::uint8_t> final_save{ 0x55, 0xaa, 0x71 };
+    std::vector<Event> events{
+        { .type = Event::Type::View, .view = { 0x70, 0 } },
+        { .type = Event::Type::View, .view = { 0x70, 1 } },
+        { .type = Event::Type::Save, .view = final_save },
+        { .type = Event::Type::Lost, .reason = "the host left" },
+    };
+    GameData data;
+    View client;
+    d2d::client::LanRecovery recovery;
+    d2d::rules::QuestLogStates displayed{};
+    std::string lost;
+    int views = 0, requests = 0, saves = 0;
+    std::vector<std::uint8_t> saved;
+    d2d::client::drain_lan_events(events, lost,
+        [&](std::span<const std::uint8_t> bytes) {
+            ++views;
+            const auto result = recovery.receive(bytes, client, displayed,
+                [&](std::span<const std::uint8_t> payload) { return apply_view(data, payload, client); },
+                [&] { ++requests; return false; }, [] { return 2; }, [](int) {});
+            assert(result == Result::disconnected);
+            return result;
+        },
+        [&](std::span<const std::uint8_t> bytes) {
+            ++saves;
+            assert(lost == d2d::client::kLanHostNotAnswering);
+            saved.assign(bytes.begin(), bytes.end());
+        });
+    assert(views == 1 && requests == 1 && saves == 1);
+    assert(saved == final_save && lost == "the host left");
+}
+
+// A new host numbers notices from zero. The first keyframe has to
+// recover news sent with Welcome even if the previous join lost its host.
+void check_rejoin_recovers_initial_notice() {
+    using Result = d2d::client::LanViewResult;
+    GameData data;
+    data.town.id = 75;
+    View host, client;
+    ViewEncoder encoder;
+    d2d::client::LanQuestNotices history;
+    d2d::client::LanRecovery recovery;
+    d2d::rules::QuestLogStates displayed{};
+    std::string lost = "previous host left";
+    recovery.seen[Bird::kQuest] = 9;
+    recovery.waiting = true;
+    int requests = 0;
+    recovery.begin_join(lost, [&] { ++requests; return false; });
+    assert(requests == 1 && !recovery.waiting && lost == d2d::client::kLanHostNotAnswering);
+    assert(recovery.seen[Bird::kQuest] == 0);
+
+    // Reproduce the stale state a no-save disconnect can leave behind.
+    recovery.seen[Bird::kQuest] = 9;
+    recovery.begin_join(lost, [&] { ++requests; return true; });
+    assert(requests == 2 && recovery.waiting && lost.empty());
+
+    host.level = &data.town;
+    host.quest_log[Bird::kQuest] = 3;
+    host.events = { ev::QuestNews{ Bird::kQuest, 3 } };
+    history.record(host, 2);
+    encode_view(data, host, encoder);   // discarded by the Welcome loop
+    host.events.clear();
+    history.record(host, 2);
+    std::vector<int> notices;
+    const auto accept = [&](std::span<const std::uint8_t> bytes) {
+        return recovery.receive(bytes, client, displayed,
+            [&](std::span<const std::uint8_t> payload) { return apply_view(data, payload, client); },
+            [&] { ++requests; return true; }, [] { return 2; },
+            [&](int quest) { notices.push_back(quest); });
+    };
+    const auto ignored = accept(encode_view(data, host, encoder));
+    assert(ignored == Result::ignored && recovery.waiting && notices.empty());
+    encoder.reset();
+    const auto restored = accept(encode_view(data, host, encoder));
+    assert(restored == Result::applied && !recovery.waiting && displayed[Bird::kQuest] == 3);
+    assert((notices == std::vector<int>{ Bird::kQuest }));
+    const auto next = accept(encode_view(data, host, encoder));
+    assert(next == Result::applied && notices.size() == 1 && requests == 2);
 }
 
 // Drive the same receiver as ClientSession with real View messages.
@@ -210,6 +297,8 @@ int main() try {
     check_recovery(Bird::kFigurine, 1);
     check_recovery(Bird::kBird, 3);
     check_recovery_keyframe();
+    check_final_save_after_failed_resync();
+    check_rejoin_recovers_initial_notice();
 
     Bird imported;
     const bool joined = imported.join_more(true, false);
