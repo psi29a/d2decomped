@@ -2,7 +2,7 @@
 // test-links: game
 // An item's reanimate (FUN_005c07a0 as the death ends) sets the new unit's +0xc4 bit 31 (0x5c0900) and redoes its
 // pattern (FUN_00649ca0 -> FUN_00648580): the risen unit's collision is a pet's, 1 -> 3 and 2 -> 4 (UnitShape::owned),
-// not the MonStats row's own. Needs the game data; SKIPs without it.
+// not the MonStats row's own; an interact row keeps its own (FUN_00457490). The rise needs the game data; SKIPs without it.
 
 #include <ai.hpp>
 #include <ai/units.hpp>
@@ -20,6 +20,7 @@
 #include <world.hpp>
 
 #include <algorithm>
+#include <array>
 #include <cassert>
 #include <cstdint>
 #include <cstdio>
@@ -35,6 +36,13 @@ using namespace d2d::game;
 
 // FUN_005c07a0's rise: the risen unit's pattern is a pet's (FUN_00648580 after bit 31).
 int main() try {
+    for (const auto [size, plain, pets] : { std::array{ 1, 1, 3 }, std::array{ 3, 2, 4 } }) {
+        Npc row;
+        row.shape = UnitShape::monster(size, false, false, false);
+        assert(row.shape.pattern == plain && row.owned_shape().pattern == pets);
+        row.interact = true;
+        assert(row.owned_shape().pattern == plain);
+    }
     const char* mpq_dir = std::getenv("D2_MPQ_DIR");
     const char* patch = std::getenv("D2_PATCH_INSTALLER");
     if (!mpq_dir || !fs::exists(fs::path(mpq_dir) / "d2data.mpq")) { std::puts("SKIP: no d2data.mpq (D2_MPQ_DIR)"); return D2D_TEST_SKIPPED; }

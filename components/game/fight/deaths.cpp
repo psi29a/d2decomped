@@ -802,7 +802,7 @@ auto Fight::kill_events(Monster& monster, KillRecord record, std::uint32_t now_m
 // used (state 0xad). States 96 (revive) and 118 on it are their looks.
 // It then sets the new unit's +0xc4 bit 31 (0x5c0900) and redoes its pattern
 // (FUN_00649ca0 -> FUN_00648580 with the unit's SizeX): 1 -> 3 and 2 -> 4, a pet's
-// (UnitShape::owned), made before the unit is stamped.
+// (Npc::owned_shape; an interact row keeps its own), made before the unit is stamped.
 auto Fight::reanimate_rise(std::uint32_t now_ms, const Crowd& crowd) -> void {
         for (auto& corpse : monsters) {
             if (corpse.reanimate_row < 0 || corpse.mode != "DD") continue;
@@ -821,7 +821,7 @@ auto Fight::reanimate_rise(std::uint32_t now_ms, const Crowd& crowd) -> void {
             pet.monster = make_monster(*game_data, row, (float(at_x) + 0.5f) / 5, (float(at_y) + 0.5f) / 5, rng, corpse.difficulty, true, game_players(), level->id,
                                        d2d::rules::Rng{ spawning.game.next() }, spawning.region(level->id));
             pet.monster.id = spawning.next_monster_id++;
-            pet.monster.unit.shape = pet.monster.npc.shape.owned();   // 0x5c0900 bit 31, then FUN_00649ca0's pattern
+            pet.monster.unit.shape = pet.monster.npc.owned_shape();   // 0x5c0900 bit 31, then FUN_00649ca0's pattern
             pet.monster.align = 2;
             pet.monster.aware = true;
             pet.monster.next_act = now_ms + 25 * 40;
