@@ -1,8 +1,11 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // test-links: game
+// test-includes: apps/d2d
 // Stock 1.14d TCP/IP, a host and two clients: a monster drops the Jade
 // Figurine. The observer sees log 7 when its carrier leaves, then 1 when
 // the carrier rejoins with it. After Meshif's exchange the pair is 7, 3.
+#include "session/lan_recovery.hpp"
+
 #include <character.hpp>
 #include <ds1.hpp>
 #include <gamedata.hpp>
@@ -13,9 +16,11 @@
 #include <world.hpp>
 
 #include <cassert>
+#include <cstdint>
 #include <cstdio>
 #include <exception>
 #include <initializer_list>
+#include <span>
 #include <variant>
 #include <vector>
 
@@ -92,35 +97,111 @@ void check_recovery(const char* code, int restored_log) {
     expect_news(observer, { 7 });
 }
 
-// Once the observer has missed a View, an event-free delta cannot restore
-// the journal. The complete View after resync carries the last sent state.
+// Drive the same receiver as ClientSession with real View messages.
 void check_recovery_keyframe() {
     GameData data;
     data.town.id = 75;
     View host, client;
     ViewEncoder encoder;
+    d2d::client::LanQuestNotices history;
+    d2d::client::LanRecovery recovery;
+    d2d::rules::QuestLogStates displayed{};
+    std::vector<int> notices;
+    int requests = 0, applied = 0;
+    bool send_ok = true;
+    constexpr int kActThree = 2;
+    constexpr int kOtherActQuest = 1;
+    constexpr int kOtherActThreeQuest = 17;
+    using Result = d2d::client::LanViewResult;
+
     host.level = &data.town;
+    const auto packet = [&](int act) {
+        history.record(host, act);
+        return encode_view(data, host, encoder);
+    };
+    const auto accept = [&](std::span<const std::uint8_t> bytes) {
+        return recovery.receive(bytes, client, displayed,
+            [&](std::span<const std::uint8_t> payload) { ++applied; return apply_view(data, payload, client); },
+            [&] { ++requests; return send_ok; },
+            [] { return kActThree; },
+            [&](int quest) { notices.push_back(quest); });
+    };
+
     host.quest_log[Bird::kQuest] = 1;
-    const auto initial = encode_view(data, host, encoder);
-    const bool joined = apply_view(data, initial, client);
-    assert(joined && client.quest_log[Bird::kQuest] == 1);
+    const auto first = accept(packet(kActThree));
+    assert(first == Result::applied);
+    displayed = client.quest_log;   // the session initializes the journal on the first View
 
     host.quest_log[Bird::kQuest] = 7;
     host.events.push_back(ev::QuestNews{ Bird::kQuest, 7 });
-    auto lost = encode_view(data, host, encoder);
-    assert(!view_is_keyframe(lost));
-    lost.resize(2);
-    const bool accepted = apply_view(data, lost, client);
-    assert(!accepted);
+    auto rejected = packet(kActThree);
+    rejected.pop_back();   // the decoder reads the changed log and then rejects the packet
+    const auto failed = accept(rejected);
+    assert(failed == Result::ignored && recovery.waiting && requests == 1);
+    assert(displayed[Bird::kQuest] == 1 && recovery.seen[Bird::kQuest] == 0);
 
+    // Events can also be lost in the deltas dropped while a keyframe is owed.
+    host.quest_log[kOtherActThreeQuest] = 3;
+    host.events = { ev::QuestNews{ kOtherActThreeQuest, 3 } };
+    const int before_delta = applied;
+    const auto intervening = accept(packet(kActThree));
+    assert(intervening == Result::ignored && recovery.waiting && requests == 1 && applied == before_delta);
+
+    // An event from another act and a changed snapshot byte with no event
+    // must not raise a notice during recovery.
+    host.events = { ev::QuestNews{ kOtherActQuest, 1 } };
+    const auto other_act = accept(packet(0));
+    assert(other_act == Result::ignored && recovery.waiting);
     host.events.clear();
-    const auto delta = encode_view(data, host, encoder);
-    assert(!view_is_keyframe(delta));
+    host.quest_log[21] = 5;
+
     encoder.reset();
-    const auto replacement = encode_view(data, host, encoder);
-    assert(view_is_keyframe(replacement));
-    const bool resynced = apply_view(data, replacement, client);
-    assert(resynced && client.quest_log[Bird::kQuest] == 7 && client.events.empty());
+    auto replacement = packet(kActThree);
+    auto bad_keyframe = replacement;
+    bad_keyframe.resize(2);
+    const auto retry = accept(bad_keyframe);
+    assert(retry == Result::ignored && recovery.waiting && requests == 2);
+
+    const auto restored = accept(replacement);
+    assert(restored == Result::applied && !recovery.waiting && client.events.empty());
+    assert(displayed[Bird::kQuest] == 7 && displayed[kOtherActThreeQuest] == 3 && displayed[21] == 5);
+    assert((notices == std::vector<int>{ Bird::kQuest, kOtherActThreeQuest }));
+    notices.clear();
+
+    // A repeat with the same state is still a new notice.
+    host.events = { ev::QuestNews{ Bird::kQuest, 7 } };
+    rejected = packet(kActThree);
+    rejected.resize(2);
+    const auto repeated = accept(rejected);
+    assert(repeated == Result::ignored && recovery.waiting);
+    host.events.clear();
+    encoder.reset();
+    const auto restored_repeat = accept(packet(kActThree));
+    assert(restored_repeat == Result::applied && (notices == std::vector<int>{ Bird::kQuest }));
+    notices.clear();
+
+    // A live notice in the replacement is left to the normal event path.
+    rejected = packet(kActThree);
+    rejected.resize(2);
+    const auto before_live = accept(rejected);
+    assert(before_live == Result::ignored && recovery.waiting);
+    host.events = { ev::QuestNews{ Bird::kQuest, 7 } };
+    encoder.reset();
+    const auto restored_live = accept(packet(kActThree));
+    assert(restored_live == Result::applied && notices.empty() && client.events.size() == 1);
+    const auto* live_news = std::get_if<ev::QuestNews>(&client.events.front());
+    assert(live_news && live_news->quest == Bird::kQuest);
+
+    rejected = packet(kActThree);
+    rejected.resize(2);
+    const auto waiting = accept(rejected);
+    assert(waiting == Result::ignored && recovery.waiting && requests == 5);
+    send_ok = false;
+    encoder.reset();
+    bad_keyframe = packet(kActThree);
+    bad_keyframe.resize(2);
+    const auto lost = accept(bad_keyframe);
+    assert(lost == Result::disconnected && requests == 6);
 }
 
 }  // namespace

@@ -42,6 +42,7 @@
 #include "render/unit_slide.hpp"
 #include "render/world_view.hpp"
 #include "scene.hpp"
+#include "session/lan_recovery.hpp"
 #include "session/unit_filing.hpp"
 #include "skills/bar.hpp"
 #include "skills/dispatch.hpp"
@@ -530,6 +531,7 @@ struct ClientSession {
         int client = -1, id = 0; ViewEncoder view_enc; std::vector<Command> orders;
         std::vector<std::byte> save;            // their .d2s as last sent (the Hello's, then each Save): the next one's base
         std::uint32_t saved_ms = 0;             // when it was last sent (every kLanSaveMs while they play)
+        LanQuestNotices quest_notices{};
     };
     std::optional<d2d::net::lan::Host> lan_host;
     std::vector<LanPlayer> lan_players;
@@ -549,7 +551,7 @@ struct ClientSession {
     void lan_party_click(const PartyPanel::Click& click);
     std::string lan_lost;                         // why the host's game ended for us ("" while it's on)
     const CharacterStore* lan_store = nullptr;    // where the host's Saves of our character go
-    bool lan_resyncing = false;                   // asked the host for a whole View, none applied since
+    LanRecovery lan_recovery;                    // last applied quest notices and whether a whole View is owed
     int lan_views = 0;                            // Views from the host so far
     d2d::rules::HostClock lan_host_clock;         // the host's clock onto ours (its missiles' times)
     // Goodbye to the host: its last Save of our character written, then out (ClientSession::save on leaving).

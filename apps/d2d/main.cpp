@@ -2204,7 +2204,7 @@ int run_windowed(std::vector<std::uint8_t>& framebuffer,
                 if (screen == Screen::CharSelect && (session.lan_client || session.lan_store || session.lan_host)) {   // a LAN game left
                     session.lan_client.reset();
                     session.lan_lost.clear();
-                    session.lan_resyncing = false;
+                    session.lan_recovery = {};
                     session.lan_views = 0;
                     session.lan_host_clock = {};
                     if (session.lan_store) session.world.characters = g_no_save ? nullptr : &characters;
