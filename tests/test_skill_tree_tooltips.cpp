@@ -3,7 +3,9 @@
 // Complete stock skill-tree text and colours (FUN_004eef00, FUN_004ef410).
 #include <colour_text.hpp>
 #include <gamedata_load.hpp>
+#include <item_text.hpp>
 #include <skill_text.hpp>
+#include <skills.hpp>
 
 #include <cassert>
 #include <cstdint>
