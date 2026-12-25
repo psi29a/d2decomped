@@ -40,28 +40,26 @@ inline bool inside_icon_circle(int pixel_x, int pixel_y, float x, float y,
     return radius > 0.f && dx * dx + dy * dy <= radius * radius;
 }
 
-// Nearest-neighbor indexed art, clipped inside the control's rim. Palette index zero is transparent.
-template <typename ColourAt>
-void draw_circular_icon(std::vector<std::uint8_t>& pixels, int width, int height,
-                        float x, float y, float box_width, float box_height,
-                        std::span<const std::uint8_t> art, int art_width, int art_height,
-                        ColourAt colour_at, float rim = 3.f) {
-    if (width <= 0 || height <= 0 || art_width <= 0 || art_height <= 0
-        || pixels.size() < std::size_t(width) * std::size_t(height) * 4
-        || art.size() < std::size_t(art_width) * std::size_t(art_height)) return;
+struct IndexedIcon {
+    int left = 0, top = 0, width = 0;
+    std::vector<std::uint8_t> pixels;                 // palette indices, row by row, 0 see-through
+};
+
+// Nearest-neighbor indexed art, clipped inside the control's rim; no pixels when there's nothing to draw.
+inline IndexedIcon circular_icon(float x, float y, float box_width, float box_height,
+                                 std::span<const std::uint8_t> art, int art_width, int art_height, float rim = 3.f) {
+    if (art_width <= 0 || art_height <= 0 || art.size() < std::size_t(art_width) * std::size_t(art_height)) return {};
     const auto destination = circular_icon_rect(x, y, box_width, box_height, float(art_width), float(art_height), rim);
-    if (destination.scale <= 0.f) return;
-    for (int row = std::max(0, destination.y); row < std::min(height, destination.y + destination.height); ++row)
-        for (int column = std::max(0, destination.x); column < std::min(width, destination.x + destination.width); ++column) {
-            if (!inside_icon_circle(column, row, x, y, box_width, box_height, rim)) continue;
-            const int source_x = std::min(art_width - 1, int(float(column - destination.x) / destination.scale));
-            const int source_y = std::min(art_height - 1, int(float(row - destination.y) / destination.scale));
-            const auto index = art[std::size_t(source_y) * std::size_t(art_width) + std::size_t(source_x)];
-            if (index == 0) continue;
-            const auto colour = colour_at(index);
-            auto* output = &pixels[(std::size_t(row) * std::size_t(width) + std::size_t(column)) * 4];
-            output[0] = colour.r; output[1] = colour.g; output[2] = colour.b; output[3] = colour.a;
+    if (destination.scale <= 0.f) return {};
+    IndexedIcon icon{ destination.x, destination.y, destination.width, std::vector<std::uint8_t>(std::size_t(destination.width) * std::size_t(destination.height)) };
+    for (int row = 0; row < destination.height; ++row)
+        for (int column = 0; column < destination.width; ++column) {
+            if (!inside_icon_circle(destination.x + column, destination.y + row, x, y, box_width, box_height, rim)) continue;
+            const int source_x = std::min(art_width - 1, int(float(column) / destination.scale));
+            const int source_y = std::min(art_height - 1, int(float(row) / destination.scale));
+            icon.pixels[std::size_t(row) * std::size_t(destination.width) + std::size_t(column)] = art[std::size_t(source_y) * std::size_t(art_width) + std::size_t(source_x)];
         }
+    return icon;
 }
 
 } // namespace d2d::client::touch

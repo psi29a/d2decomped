@@ -136,11 +136,14 @@ class World:
 
 
 def drive(doc, module, run_all, description):
-    """Command line: run the oracle, or with --mutation-check require every module.MUTATIONS defect to fail."""
+    """Command line: run the oracle, or with --mutation-check run the unmutated baseline once, then require every
+    module.MUTATIONS defect to fail with a Mismatch (a Fault or any other error stops the run)."""
     parser = argparse.ArgumentParser(description=doc, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--mutation-check", action="store_true", help="require every deliberate model defect to fail")
     options = parser.parse_args()
     if options.mutation_check:
+        module.mutation = None
+        run_all()   # the unmutated model must pass first: a setup or baseline failure stops the command
         for name in module.MUTATIONS:
             module.mutation = name
             try:

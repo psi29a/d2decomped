@@ -130,8 +130,9 @@ own, and `keep_camp_seeds`' room1 seeds laid with the same rooms. d2d now keeps 
 in `Spawning::room_order`; `camp_rooms` preserves each outside room's final tile seed and DT1 list,
 and `level_room_tiles` activates it at its recorded step. `relevel` files a camp room's room1 seed
 in its `LevelState` when that room comes up, so the unchanged `keep_camp_seeds` caller uses it.
-`tools/emu/camp_cross_order.py 1-4 --mutation-check` compares every camp room1 seed after every
-Blood Moor room came up first; reversing the two levels is the rejected mutation.
+`$D2_BUILD/tests/test_camp_cross_order --oracle 1 4 | (cd tools/emu && uv run python camp_cross_order.py 1-4 --mutation-check)`
+compares every camp room1 seed after every Blood Moor room came up first (the script reads d2d's seeds on stdin);
+reversing the two levels is the rejected mutation.
 
 A next-door room that comes up later and re-picks a tile an earlier room of the other level owns
 (FUN_0066e740 -> FUN_0066d820, on the owner room's seed and DT1s) changes the one tile both levels

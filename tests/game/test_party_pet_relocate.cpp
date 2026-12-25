@@ -2,8 +2,10 @@
 // test-links: game
 // A warp on a shared screen moves the other players with the mover (World::bring_party), and each one's pets go by
 // their PetType as the mover's do (FUN_005754b0 for each player moved, rules::relocated_pet): a companion's skeleton
-// (warp) comes along, its Hydra (range, another level) is freed. Needs the game data; SKIPs without it.
+// (warp) comes along, its Hydra (range, another level) is freed. Caught mid-step, the skeleton and the mercenary end
+// their walk there and follow on (FUN_005a8030). Needs the game data; SKIPs without it.
 
+#include <ai/units.hpp>
 #include <character.hpp>
 #include <character_store.hpp>
 #include <d2s.hpp>
@@ -17,6 +19,8 @@
 
 #include <algorithm>
 #include <cassert>
+#include <cmath>
+#include <cstdint>
 #include <cstdio>
 #include <cstdlib>
 #include <exception>
@@ -63,6 +67,19 @@ int main() try {
     world->fight.summon_one(raise, data.monsters.row(raise.summon), 1, env, companion.player.x + 1, companion.player.y, 40000);
     world->fight.summon_one(hydra, data.monsters.row(hydra.summon), 1, env, companion.player.x, companion.player.y + 1, 40000);
     assert(companion.pets.size() == 2);
+    const auto hireling = std::ranges::find(data.mercs, "roguehire", [](const auto& row) { return row.second.npc.id; });
+    assert(hireling != data.mercs.end());
+    companion.character.header.merc_type = std::uint16_t(hireling->first);
+    companion.character.header.merc_seed = 7;
+    companion.character.header.merc_dead = false;
+    world->spawn_merc();
+    assert(companion.merc);
+    const auto mid_step = [](Monster& walker) {
+        walker.mode = "WL"; walker.unit.walking = true;
+        walker.unit.path = { { float(walker.unit.x) + 3, float(walker.unit.y) } };
+    };
+    mid_step(companion.pets.front().monster);
+    mid_step(*companion.merc);
     world->act_as(static_cast<World::Player&>(mover));
 
     world->arrive(plains, float(plains->ds1.width()) / 2, float(plains->ds1.height()) / 2, "a test");
@@ -73,6 +90,19 @@ int main() try {
     assert(skeleton && !hydra_kept);
     const auto& raised = companion.pets.front().monster;          // on its owner's own spot, no path left (FUN_00574cc0)
     assert(raised.unit.x.subtile() == companion.player.x.subtile() && raised.unit.y.subtile() == companion.player.y.subtile() && raised.unit.path.empty());
+    const float landed_x = raised.unit.x, landed_y = raised.unit.y;
+    const auto [spot_x, spot_y] = plains->nearest_free(landed_x + 6, landed_y);
+    companion.player.x = spot_x; companion.player.y = spot_y;
+    companion.target_x = spot_x; companion.target_y = spot_y;
+    std::uint32_t now = 100000;
+    for (int tick = 0; tick < 250; ++tick, now += kTickMs) {
+        world->fight.monsters.clear();
+        world->tick({}, now + kTickMs, now);
+    }
+    const auto went = [&](const Monster& follower) { return std::hypot(float(follower.unit.x) - landed_x, float(follower.unit.y) - landed_y); };
+    std::printf("caught mid-step, the skeleton then went %.1f cells after its owner, the mercenary %.1f\n", double(went(raised)), double(went(*companion.merc)));
+    std::fflush(stdout);
+    assert(went(raised) > 1.f && went(*companion.merc) > 1.f);
     std::puts("OK: a companion's pets go by their PetType on a shared-screen warp (FUN_005754b0)");
     return 0;
 } catch (const std::exception& error) {

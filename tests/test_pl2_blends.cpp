@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // test-links: mpq palette
-// The PL2 blend tables blit_dcc_frame draws in RGB: each cell
+// The PL2 blend tables list_frame draws in RGB: each cell
 // T[screen * 256 + sprite] is the nearest base entry (FUN_00605210) of
 // palette::alpha_blend (FUN_00605880, weights 0xbf / 0x7f / 0x3f),
 // additive_blend (FUN_006059b0) or multiply_blend (FUN_00605aa0). Rebuilt

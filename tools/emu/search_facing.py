@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 """The facing a shift-click's search takes from the player, FUN_006238c0, as the oracle.
 
-Run: export D2_MPQ_DIR=/home/gui/Projects/d2decomped/dev/data
+Run: export D2_MPQ_DIR=/path/to/the/local/game/data
      uv run python search_facing.py [--mutation-check]
      uv run python search_facing.py inc --out ../../tests/search_facing_cases.inc
 

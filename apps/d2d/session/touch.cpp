@@ -208,12 +208,11 @@ bool ClientSession::save_touch_sheet(const std::string& name, const skillpad::Sh
  */
 void ClientSession::cast_resolved(PadPlayer& player_pad, const touch::Target& target) {
     if (target.valid && skillpad::panel_index(target.skill) >= 0) {
-        skill_strip = skillpad::panel_index(target.skill);
         const std::array panels{ &char_open, &inv_open, &tree_open, &automap.open, &quest_log.open };
         const std::array clicks{ touch::UiClick::Stats, touch::UiClick::Inventory, touch::UiClick::Skills, touch::UiClick::Map, touch::UiClick::Quest };
-        const bool was_open = *panels[std::size_t(skill_strip)];
-        const auto index = std::size_t(skill_strip);
-        pad::Actions open; open.confirm = true; drive_strip(open);
+        const auto index = std::size_t(skillpad::panel_index(target.skill));
+        const bool was_open = *panels[index];
+        open_assigned_panel(int(index));
         if (was_open != *panels[index]) touch_play_ui_click(clicks[index], *panels[index]);
         touch_input.clear();
         return;
@@ -243,7 +242,9 @@ void ClientSession::cast_resolved(PadPlayer& player_pad, const touch::Target& ta
         send(cmd::SelectSkill{ choice.next, false });
     } else {
         const auto cast = touch_stationary(target.skill) ? touch::caster_target(target.skill, view.player.x, view.player.y) : target;
-        send(skillpad::direct_cast(cast.skill, cast.x, cast.y, cast.unit, cast.left));
+        auto command = skillpad::direct_cast(cast.skill, cast.x, cast.y, cast.unit, cast.left);
+        command.pad = false;   // a finger, not a controller
+        send(command);
     }
 }
 
@@ -1062,7 +1063,7 @@ void ClientSession::drive_touch() {
         else touch_stop_chase = false;
         touch_skill_hold.clear(); touch_teleport.clear();
         const Send stop = [this](const Command& command) { send(command); };
-        pad_walk(touch_player, view.player, view.dead, false, stop);
+        pad_walk(touch_player, view.player, view.running, view.dead, false, stop);
         touch::cancel_modal_gestures(touch_effect.modal, touch_input, touch_get_hold, touch_skill_hold, touch_ground_finger);
         if (touch_effect.modal) touch_get_inside = false;
         touch_input.clear();
@@ -1084,7 +1085,7 @@ void ClientSession::drive_touch() {
         touch_cancel_skill_chase(); touch_skill_hold.clear();
     }
     touch_stop_skill_chase(touch_player.move.active);
-    pad_walk(touch_player, view.player, false, true, out);
+    pad_walk(touch_player, view.player, view.running, false, true, out);
     drive_touch_skill_hold();
     touch_attack_pick = pad_pick(touch_player, view.player, false);
     touch_interact_pick = pad_pick(touch_player, view.player, true, {}, false);

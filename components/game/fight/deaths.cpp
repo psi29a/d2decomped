@@ -641,13 +641,13 @@ auto Fight::death_damage(Monster& monster, std::span<Foe> foes, std::uint32_t no
         }
         const Level* here = mon_level ? mon_level : level;
         if (!here) return;
-        const int from_x = monster.unit.x.subtile(), from_y = monster.unit.y.subtile(), size = type_info->size;
+        const int dying_x = monster.unit.x.subtile(), dying_y = monster.unit.y.subtile(), size = type_info->size;
         const auto wall = [&](int at_x, int at_y) { return here->blocked((float(at_x) + 0.5f) / 5, (float(at_y) + 0.5f) / 5, 0x3c01); };
         for (auto& foe : foes) {
             if (!is_player(foe) || room_of(*here, foe.x, foe.y) != room_of(*here, monster.unit.x, monster.unit.y)) continue;
-            const int to_x = int(std::floor(foe.x * 5)), to_y = int(std::floor(foe.y * 5));
-            if (d2d::rules::unit_distance(to_x - from_x, to_y - from_y, size, foe.size) >= 3
-                || d2d::rules::sight_blocked(to_x, to_y, foe.size, from_x, from_y, size, wall)) continue;
+            const int player_x = int(std::floor(foe.x * 5)), player_y = int(std::floor(foe.y * 5));
+            if (d2d::rules::unit_distance(player_x - dying_x, player_y - dying_y, size, foe.size) >= 3
+                || d2d::rules::sight_blocked(player_x, player_y, foe.size, dying_x, dying_y, size, wall)) continue;   // from the player (0x5a6e2a)
             const auto struck = std::ranges::find_if(heroes, [&](const Hero* hero) { return -2 - 2 * hero->id == foe.id; });
             if (struck == heroes.end()) continue;
             const int hurt = int((*struck)->character.stats.values[d2d::d2s::kLife] >> 5);

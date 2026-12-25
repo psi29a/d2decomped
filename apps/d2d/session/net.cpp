@@ -900,6 +900,7 @@ auto ClientSession::net_overlay() -> void {
             // class (unit +0xb0, FUN_004cc410).
             monster.hit_class = unit.hit_class;
             world.fight.monster_sounds(monster, world_ms);
+            monster.npc.colour = world.monster_colour(monster, net_game->friendly_pet(unit.id));
             view.monsters.push_back(monster);
         }
         net_step_missiles();

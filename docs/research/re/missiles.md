@@ -703,6 +703,11 @@ d2d: fight/missiles.cpp case 56 reads the same, cited from the decompile, no ora
 on the burst at the missile's spot with sHitPar1 else the skill's aurarange, and the one sub missile on
 that spot. Not examined: the OR of record +0xa8 / +0xac into the roll's flags.
 
+A monster's (diablogeddoncontrol, rows 577 and 670, sHitPar1 3): `missiles_update`'s `armageddon`, once on the unit it
+struck or where its flight ended, and the unit takes no blow of its own (it returns 1). The walk is hit 24's record
+(physical first). sHitPar1 under 1 (the skill's calc) and FUN_0056ede0's owner-within-100-subtiles gate are not modelled.
+`tools/emu/monster_hit_slots.py` runs game.exe's, `test_monster_hit_slots` holds d2d to it.
+
 ## Standing missiles: the wrappers and the path getters
 
 Re-check each with `python3 tools/ghidra/fn.py <addr>`. Cited, not run in
@@ -1312,7 +1317,7 @@ only gives them valid classes); the columns below leave that out.
 | `005ac250` | 40 | Same count as 38, then `FUN_005d5bf0` scatter (count, count / 4). Returns 1 |
 | `005ac350` | 43 | Heal the target: random between `FUN_00647bc0` and `FUN_00647d00` of the owner's skill, the target's life capped at its max; ProgOverlay when it was not full. A skill outside the table: 1 (no heal). Returns CollideKill |
 | `005ac480` | 45 | Star of sHitPar1 missiles at the missile's position (sHitPar1 > 0), path callback only when sHitPar2 ≠ 0. Returns 1 |
-| `005ac800` | 50 | With a unit hit: returns 2 when remaining frames < total − sHitPar1, else 0; no unit hit: 0 |
+| `005ac800` | 50 | With a unit hit: returns 2 when remaining frames < total − sHitPar1, else 0; no unit hit: 0. d2d: the player's `vine_wilts`; a monster's in `missiles_update` (`test_monster_hit_slots`, `tools/emu/monster_hit_slots.py`: row 475, frames flown × sHitPar1 × unit) |
 | `005ac870` | 51 | HitSubMissile1, 2, 3 (each ≥ 0): `FUN_0059fa30` with the missile as start. No owner check. Returns 1 |
 | `005ac940` | 52 | Eight vectors (`0x6e2a38` / `0x6e2a58`) as 005abc40. **It does not write the missile row**: the argument block's row stays 0 (the decompile agrees: no `HitSubMissile1` store). Returns 1 |
 | `005aca50` | 53 | Aura on the unit hit: frames left (target X − game frame) at least 10 and within `FUN_00644f20`: `FUN_005c7db0`. Returns 2, else 1 |
@@ -1669,6 +1674,15 @@ It is slot 31 of the table (missmode.py reads it there): Missiles.txt row 277
 
 d2d: ported for a monster's missile ("Server hit functions on a monster's missile" below).
 
+**The owner's mode is not tested.** `FUN_00552fd0` (ECX game, EDX the missile) returns 0 when the missile's flags
+(+0xc8) lack bit 10, else `FUN_00552f60(game, missile +0x94 type, missile +0x98 id)`: the unit's id in its type's
+hash bucket (the table at 0x6e10e0, `id & 0x7f`), the chain through +0xe4, the id at +0xc. Neither reads the unit's
+mode, and `FUN_005abd70` has none, so an owner in DT or DD takes the life as one in NU does: its stat 6 goes up
+and it stays dead. `tools/emu/hit_leech_owner.py --mutation-check` runs FUN_005abd70, FUN_00552fd0 and FUN_00552f60 for real on a synthetic hash.
+d2d: `Fight::leech_shooter` heals any owner still in its monsters or pets; `Monster::alive()` reads the mode
+(DT, DD) as well as the life, so a corpse with life is no more targeted, raised-as-living or drawn alive.
+Not traced: when a dead unit leaves the hash (its corpse freed).
+
 ## Server hit functions on a monster's missile
 
 `tools/emu/monster_hits.py` runs game.exe's own (the real tables loaded) and writes
@@ -1712,12 +1726,16 @@ the function runs too.
   or more, written with `FUN_00627260` (no floor); returns 2. Not a player: 2 with no
   drain. A player with no mana, or sHitPar1 under 1: 1 (bugs.md 158).
 
-d2d: hits 1, 31 and 55 (missile_flight.hpp `area_hit`, `leech`, hit 55's drain into
-`Foe::mana_drop`); hit 59's ring and 58's bolt were already there (`hit_spawn`). Hit
+d2d: hits 1, 24, 31 and 55 (missile_flight.hpp `area_hit`, hit 24's record with its physical
+first: `test_monster_missile_hits`; `leech`, hit 55's drain into `Foe::mana_drop`); hit 59's ring and 58's bolt were already there (`hit_spawn`). Hit
 43's heal (`rules::vortex_heal`, the range set from `rules::skill_phys` as the missile
 is made, written by `Fight::vortex_heals` on the player, merc, pet or monster it
 struck; `test_healing_vortex`). Before it the vortex struck as a plain blow and hurt
-the minions it was sent to heal. Not yet: the other slots monster rows use (todo.md).
+the minions it was sent to heal. Hit 2 (`FUN_005a9d80` -> `FUN_005a9370`, rows 419 and 436): `plague_ring` / `spokes` in
+`missiles_update`, from the struck unit's subtile (`0x5a9dc3` hands the unit on as the start, else the
+missile) or where the flight ended, the unit taking the blow and the missile ending (it returns 3);
+`tools/emu/monster_hit_slots.py`, `test_monster_hit_slots`. Hit 59's ring shares `spokes`. Hit 12 (`FUN_005aa730`, rows 93, 232, 267): returns 3 whatever its CollideKill (so row 267's CollideKill 0 ends too); its chain needs data +0x28 over 1, not traced for a monster's cast (ponytail in `missiles_update`). Not yet: the other
+slots monster rows use (todo.md).
 
 ## Other `UNIT/Missile.cpp` routines: creation and callback helpers (static trace)
 

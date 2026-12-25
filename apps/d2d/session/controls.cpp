@@ -124,6 +124,7 @@ auto ClientSession::accept_controls() -> void {
         update_hotkey_names();
         if (!(controls.pad == pad_config)) {
             set_pad_config(controls.pad);
+            if (pad_config.hints == 2) pad_config.hints = pad_config.hints_seen = 0;
             pad_config_changed = true;
             if (!cfg_file.empty() && !d2d::userdir::save_cfg(cfg_file, pad::save_config(pad_config))) d2d::log::warn("d2d.cfg: the pad's settings not saved");
         }

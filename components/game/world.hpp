@@ -191,6 +191,7 @@ struct View {
         std::array<int, 12> colour{};
     };
     std::optional<MercSheet> merc_sheet;
+    std::vector<d2d::d2s::Item> merc_items;   // what the merc wears, for the Hireling screen's slots
     // pettype: its skill's Skills.txt pettype (PetType.txt row); life: percent.
     struct Pet { Npc npc; UnitState unit; std::string_view mode; std::string_view pettype; int life = 100; d2d::rules::OneShots one_shots; int fhr = 0;
                  std::vector<std::string_view> states; int id = -1; std::uint32_t owner = 0; int type = -1; };   // fhr: a party merc's (its items', merc_gear), for its get-hit; states: its own aura's and the friendly auras' over it; id: its Monster::id (a merc's may be -1); owner: its player's id; type: its MonStats row
@@ -344,6 +345,8 @@ struct World {
         std::uint32_t voice_until = 0;         // when the class's last line ends (its start + its WAV's length)
         std::uint32_t swung_at = 0;            // when the player's last swing sound began (unit +0x7c, FUN_004cb6a0), 0 none
         std::array<int, 3> talking{ -1, -1, -1 };   // NPCs the client has a menu, speech or store open with (they stand)
+        bool storage_open = false;             // the stash opened by its operate (interaction +0x6c, FUN_00564cd0), till C->S 0x12 / 0x17
+        bool cutscene = false;                 // a movie started for the player (player data +0x4c, FUN_005467e0 ...), till it ends
         // When the player last declared hostility (player data +0x160, FUN_0055b720); a waypoint
         // refuses for 10 s after (FUN_0054c5d0). Unset: never, as in single player.
         std::optional<std::uint32_t> hostile_at;
@@ -430,6 +433,10 @@ struct World {
     // by level.
     // The level a player is on (split levels: their own).
     [[nodiscard]] const Level* level_of(const Player& player) const { return split_levels && player.on_level ? player.on_level : level; }
+    // FUN_00535060: the player is busy: an item in the hand, an interaction open or a movie on.
+    [[nodiscard]] bool player_busy(const Player& player) const;
+    // S->C 0x61 {index} to the acting player (FUN_005467e0, FUN_00546ac0): none while a movie is on already.
+    void start_movie(int index);
     template <class Each> void each_in_game(Each&& each) {
         Player& was = *actor;
         const auto visit = [&](Player& player) {
@@ -844,7 +851,7 @@ struct World {
     World(const World&) = delete;
 
     // What the client is told (View).
-    [[nodiscard]] int monster_colour(const Monster& monster) const;
+    [[nodiscard]] int monster_colour(const Monster& monster, bool friendly_pet = false) const;
     [[nodiscard]] View view() const;
 
     // The character to the CharacterStore: the save's header with what the game changed (level, when last

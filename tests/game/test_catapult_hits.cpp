@@ -228,6 +228,7 @@ void green_pot() {
     pot.hit_sub_info = &cloud;
     Missile thrown = at_end(pot, 6.1f, 6.1f, 7);              // subtile (30, 30)
     thrown.level = 3;
+    thrown.skill = 41;
     std::vector<Missile> missiles{ std::move(thrown) };
     update(open, missiles, 400);
     const auto ways = d2d::rules::eight_ways(1);
@@ -235,7 +236,7 @@ void green_pot() {
     const float speed = missile_speed((2 << 7) * 75 / 100);
     for (std::size_t index = 0; index < ways.size(); ++index) {
         const auto& sent = missiles[index];
-        assert(sent.info == &cloud && sent.level == 3 && sent.aim_at);
+        assert(sent.info == &cloud && sent.level == 3 && sent.skill == 41 && sent.aim_at);
         assert(close_to(sent.aim_at->first, (float(30 + ways[index].first) + 0.5f) / 5) && close_to(sent.aim_at->second, (float(30 + ways[index].second) + 0.5f) / 5));
         assert(close_to(std::hypot(sent.velocity_x, sent.velocity_y), speed));
         assert(sent.dies == 400 + std::uint32_t(60 + 9 * 2) * 40);

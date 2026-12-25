@@ -6,6 +6,7 @@
 #include "skills/pad.hpp"
 
 #include <cassert>
+#include <cstddef>
 #include <cstdio>
 #include <exception>
 #include <vector>
@@ -43,6 +44,29 @@ int main() try {
         const bool primary_pad = false;
         skillpad::dispatch_buttons(actions, sheet, slots, trigger, 0, eligible, [&] { return primary_pad && open; }, perform);
         assert(!dispatched.empty() && dispatched.back() == 56);
+    }
+    // One press keeps a skill going, the next stops it, and its button still being down doesn't start it again.
+    {
+        skillpad::Going going;
+        const auto frame = [&](int pressed, int down, bool main = false) {
+            pad::Actions actions;
+            actions.skill_slot = pressed;
+            if (down >= 0) actions.slot_down[std::size_t(down)] = true;
+            actions.main_skill = actions.main_skill_down = main;
+            going.step(actions, [](int button, bool) { return button != 3; });
+            return actions;
+        };
+        const auto begins = frame(1, 1), held = frame(-1, 1), let_go = frame(-1, -1);
+        assert(begins.skill_slot == 1 && held.slot_down[1] && let_go.slot_down[1]);
+        const auto stopped = frame(1, 1), still_down = frame(-1, 1), over = frame(-1, -1);
+        assert(stopped.skill_slot == -1 && !stopped.slot_down[1] && !still_down.slot_down[1] && !over.slot_down[1]);
+        // Another skill takes over; one that isn't kept up (a buff) only ends it.
+        const auto again = frame(1, 1);
+        assert(again.slot_down[1]);
+        const auto other = frame(-1, -1, true), goes_on = frame(-1, -1);
+        assert(other.main_skill && other.main_skill_down && !other.slot_down[1] && goes_on.main_skill_down);
+        const auto buff = frame(3, 3), ended = frame(-1, -1);
+        assert(buff.skill_slot == 3 && !ended.main_skill_down && !ended.slot_down[3]);
     }
     return 0;
 } catch (const std::exception& error) {

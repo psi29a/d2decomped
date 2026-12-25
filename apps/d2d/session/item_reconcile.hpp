@@ -28,6 +28,10 @@ namespace d2d::client {
 void own_item_heard(std::unordered_map<std::uint32_t, d2d::d2s::Item>& host, std::vector<d2d::d2s::Item>& offered,
                     std::uint32_t id, int action, d2d::d2s::Item&& item);
 
+// Another player's 0x9d item update, including its equipment component byte.
+void worn_item_heard(std::unordered_map<std::uint32_t, d2d::d2s::Item>& worn, std::uint32_t id,
+                     int component, d2d::d2s::Item&& item);
+
 // An item's grid size in cells (rules::item_size); empty: 1 x 1.
 using ItemSize = std::function<std::pair<int, int>(const d2d::d2s::Item&)>;
 // A place that would lie on another local item (a grid's cells by `size_of`, a body slot, a belt box)

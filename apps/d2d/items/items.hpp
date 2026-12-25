@@ -10,6 +10,7 @@
 #include <array>
 #include <cstdint>
 #include <string_view>
+#include <utility>
 #include <vector>
 
 namespace d2d::client {
@@ -21,15 +22,17 @@ namespace d2d::client {
 // (Font::draw_tinted_baseline). `lead_tint`: the text before its first
 // code tinted so instead (a monster's name). `font`: Scene::font when
 // null. Returns the x it ends at.
-int draw_colour_text(std::vector<std::uint8_t>& target, int target_width, const Scene& scene, int x, int y, std::string_view text, int colour,
+int draw_colour_text(const Canvas& target, int target_width, const Scene& scene, int x, int y, std::string_view text, int colour,
                      bool baseline = false, const std::array<std::uint8_t, 3>* lead_tint = nullptr, const d2d::font::Font* font = nullptr);
 
 // Hover text box: lines centred over [x0, x1], bottom on `bottom` (below
 // `top` instead when it would leave the screen), on a darkened backdrop.
-void draw_hover_text(std::vector<std::uint8_t>& framebuffer, const Scene& scene, const std::vector<TextLine>& lines,
+void draw_hover_text(const Canvas& framebuffer, const Scene& scene, const std::vector<TextLine>& lines,
                      int left, int right, int top, int bottom);
+// The box's size, for a caller that places it.
+[[nodiscard]] std::pair<int, int> hover_text_size(const Scene& scene, const std::vector<TextLine>& lines);
 // The same lines in a box placed already (rules::hover_box: {left, top,
 // right, bottom}), darkened, each line centred in it.
-void draw_hover_lines(std::vector<std::uint8_t>& framebuffer, const Scene& scene, const std::vector<TextLine>& lines, const std::array<int, 4>& box);
+void draw_hover_lines(const Canvas& framebuffer, const Scene& scene, const std::vector<TextLine>& lines, const std::array<int, 4>& box);
 
 }  // namespace d2d::client

@@ -1,11 +1,12 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // test-links: game dt1 palette font dc6
-// test-sources: apps/d2d/render/tile_blit.cpp
+// test-sources: apps/d2d/render/draw_list.cpp apps/d2d/render/tile_blit.cpp
 // test-includes: apps/d2d
 // The DT1 tile blitters (tile_blit.cpp) against a copy of their first,
 // per-pixel form: the same bytes for every tile, clip, alpha, hole and
 // light grid. `test_tile_blit --bench` times both.
 #include "common.hpp"
+#include "render/draw_list.hpp"
 #include "render/tile_blit.hpp"
 
 #include <blend.hpp>
@@ -268,6 +269,7 @@ d2d::rules::LightGrid make_grid(Random& random) {
 std::vector<std::uint8_t> make_framebuffer(Random& random, int width) {
     std::vector<std::uint8_t> framebuffer(std::size_t(width) * kScreenHeight * 4);
     for (auto& byte : framebuffer) byte = std::uint8_t(random.next());
+    for (std::size_t alpha = 3; alpha < framebuffer.size(); alpha += 4) framebuffer[alpha] = 0xFF;   // a frame is opaque
     return framebuffer;
 }
 
@@ -392,7 +394,7 @@ int main(int argc, char** argv) try {
             if (lit) blit_dt1_tile_lit(expected, placed.tile, light, placed.screen_x, placed.screen_y, placed.cell_x, placed.cell_y);
             else blit_dt1_tile(expected, placed.tile, pals[7], placed.screen_x, placed.screen_y);
         }
-        draw_in_bands(bands, [&](Rows rows) {
+        draw_in_bands(bands, [&](int, Rows rows) {
             for (const auto& placed : floors) {
                 if (placed.screen_y >= rows.end || placed.screen_y + std::abs(placed.tile.height) <= rows.begin) continue;
                 if (lit) blit_dt1_tile_lit(actual, placed.tile, light, placed.screen_x, placed.screen_y, placed.cell_x, placed.cell_y, 255, nullptr, rows);
@@ -449,7 +451,7 @@ int main(int argc, char** argv) try {
         time("flat", current_flat, no_wall);
         // The lit floors alone, then in 4 bands (draw_in_bands).
         auto floors_in = [&](int bands) {
-            draw_in_bands(bands, [&](Rows rows) {
+            draw_in_bands(bands, [&](int, Rows rows) {
                 for (int index = 0; index < 400; ++index) {
                     const int y = (index / 20) * 32 - 40;
                     if (y >= rows.end || y + 80 <= rows.begin) continue;

@@ -35,8 +35,8 @@ int main() try {
         assert(mapper.step(sample, pad::Context::Game, .01f).skill_slot == 0);
         if (release_modifier_first) sample.left_trigger = 0;
         else sample.held[std::size_t(pad::Button::South)] = false;
-        assert(!mapper.step(sample, pad::Context::Game, .01f).swap_tap);
-        assert(!mapper.step({}, pad::Context::Game, .01f).swap_tap);
+        assert(!mapper.step(sample, pad::Context::Game, .01f).swap_press);
+        assert(!mapper.step({}, pad::Context::Game, .01f).swap_press);
     }
     pad::Mapper mapper{ config };
     pad::Sample south;
@@ -44,7 +44,7 @@ int main() try {
     (void)mapper.step(south, pad::Context::Game, .01f);
     pad::Sample both = south; both.left_trigger = 1;
     (void)mapper.step(both, pad::Context::Game, .01f);
-    assert(!mapper.step(south, pad::Context::Game, .01f).swap_tap);
+    assert(!mapper.step(south, pad::Context::Game, .01f).swap_press);
     (void)mapper.step({}, pad::Context::Game, .01f);
     pad::Sample east; east.held[std::size_t(pad::Button::East)] = true;
     const auto close = mapper.step(east, pad::Context::Panel, .01f);
@@ -62,6 +62,7 @@ int main() try {
     assert(item_use_action("ibk", 1, false, false, false, true).kind == ItemUseKind::Identify);
     assert(item_use_action("tbk", 1, false, true, false, true).kind == ItemUseKind::None);
     assert(item_use_action("tbk", 1, false, false, false, true).label == "Open portal");
+    for (const auto* quest_item : { "ass", "tr2", "xyz" }) assert(item_use_action(quest_item, 0, false, true, false, false).kind != ItemUseKind::None);
     return 0;
 } catch (const std::exception& error) {
     std::fprintf(stderr, "test_direct_controls: %s\n", error.what());
