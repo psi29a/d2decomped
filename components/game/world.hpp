@@ -1087,6 +1087,7 @@ struct World {
     Portal cain_portal{};                  // his portal (object 189, at the spot): no twin, not selectable
     std::uint32_t cain_portal_closes = 0;  // when it reaches mode 4 (rules::CainQuest::portal_closed_frame); 0: not due
     void cain_step(std::uint32_t now_ms, float elapsed);
+    void cain_leaves_tristram();                        // the rescue is over: Tristram's Cain goes, or waits on his talkers (FUN_005928c0)
     // Whether the player carries an item of `code`.
     [[nodiscard]] bool carries(std::string_view code) const;
     [[nodiscard]] bool carries(const Player& player, std::string_view code) const;   // `player`'s, the game's difficulty

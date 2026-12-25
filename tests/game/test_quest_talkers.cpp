@@ -3,10 +3,12 @@
 // A quest that takes an NPC away resets its talkers first (FUN_00573180, flag 0): the list is
 // emptied and each talker's interaction ends (FUN_00554190). Nihlathak's leave of Harrogath
 // (FUN_005893e0 -> FUN_00589340) goes whoever is listed; the frozen Anya (FUN_005890b0) stays while
-// anyone is; Jerhyn stays outside while anyone is listed on him (FUN_0059ef70). The real World on made-up levels.
+// anyone is; Jerhyn stays outside while anyone is listed on him (FUN_0059ef70); Tristram's Cain
+// goes with the rescue's end unless anyone is listed on him (FUN_005928c0). The real World on made-up levels.
 
 #include <gamedata.hpp>
 #include <level.hpp>
+#include <monster_ids.hpp>
 #include <npc.hpp>
 #include <npc_talkers.hpp>
 #include <quests.hpp>
@@ -103,6 +105,30 @@ int main() try {
         assert(palace.npc_states[0].hidden == !listed && palace.npc_states[1].hidden == listed);
         assert(palace.npc_talkers.empty());
         if (listed) assert(palace.actor->talking[0] == -1);
+    }
+    // Tristram's Cain, out of his cage and walking, as a player who missed the rescue reaches Lut Gholein
+    // (FUN_00596ca0 -> FUN_005928c0): he goes, unless listed: then his talkers reset and he stays.
+    for (const bool listed : { true, false }) {
+        GameData cain_data;
+        auto tristram = std::make_unique<Level>();
+        with_npc(*tristram, d2d::rules::CainQuest::kTristram, d2d::rules::monster_ids::kCain);
+        const Level* tristram_at = tristram.get();
+        cain_data.levels[d2d::rules::CainQuest::kTristram] = std::move(tristram);
+        Level from, into;
+        from.id = d2d::rules::level_ids::kRogueEncampment;
+        into.id = d2d::rules::level_ids::kLutGholein;
+        World rogues(&cain_data, -1, -1);
+        rogues.level = tristram_at;
+        rogues.npc_states.assign(1, UnitState{});
+        rogues.cain_walk.npc = 0;
+        rogues.cain_walk.stage = 0;
+        if (listed) list_talker(rogues, *tristram_at, 0);
+        rogues.act1_enter(from, into);
+        assert(rogues.cain.state == 7);
+        assert(rogues.npc_talkers.empty());
+        assert((rogues.cain_walk.npc == 0) == listed);
+        assert(rogues.npc_states[0].hidden == !listed);
+        if (listed) assert(rogues.actor->talking[0] == -1);
     }
     std::printf("OK: a quest that takes an NPC away resets its talkers\n");
     return 0;
