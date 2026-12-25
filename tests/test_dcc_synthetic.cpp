@@ -112,7 +112,8 @@ int main(int argc, char** argv) try {
                 assert(frame.pixels[std::size_t(row * 4 + x)] == 4 - (x + y) % 4);
             }
         // Its picture's number (picture.hpp): each decoding's own, a copy's the same until its pixels change.
-        assert(numbers.insert(frame.picture.number).second);
+        const bool unseen = numbers.insert(frame.picture.number).second;
+        assert(unseen);
         auto copy = sprite;
         assert(copy.frame(0, 0).picture.number == frame.picture.number);
         std::array<std::uint8_t, 256> map{};
@@ -120,6 +121,14 @@ int main(int argc, char** argv) try {
         copy.remap(map.data());
         assert(copy.frame(0, 0).pixels[0] == 9 && copy.frame(0, 0).picture.number != frame.picture.number);
     }
+    // Two directions, both at the one body: two frames of one sprite, each with a number.
+    auto twice = build(false, false);
+    twice[2] = std::byte(2);
+    twice[15] = std::byte(23);
+    twice.insert(twice.begin() + 19, { std::byte(23), std::byte(0), std::byte(0), std::byte(0) });
+    const d2d::dcc::Sprite pair(twice);
+    assert(pair.directions() == 2 && pair.frame(0, 0).pixels == pair.frame(1, 0).pixels);
+    assert(!pair.frame(1, 0).pixels.empty() && pair.frame(0, 0).picture.number != pair.frame(1, 0).picture.number);
     std::puts(argc > 1 ? "written" : "OK: optional bytes skipped, a bottom-up frame's rows last first");
     return 0;
 } catch (const std::exception& error) {
