@@ -21,6 +21,7 @@ struct LootChooser {
     bool may_walk = false;                 // the left stick has been let go since it opened: a push walks off
     int asked = -1;                        // the item being fetched, till `asked_until`
     std::uint32_t asked_until = 0;
+    float asked_away = 0;                  // the nearest the hero has come to it, in tiles
     std::vector<LootChoice> choices;
     loot_radial::Model radial{ std::span<const int>{} };
     std::size_t scroll = 0;

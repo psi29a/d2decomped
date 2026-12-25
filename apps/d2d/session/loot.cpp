@@ -73,11 +73,11 @@ void ClientSession::commit_loot(int item_id) {
     loot_chooser.clear();
 }
 
-// Loot::take's own ask, on a copy of what's carried; gold, whether the purse is full.
+// Loot::take's own ask, on a copy of what's carried; gold, whether the purse is full or the party may share the pile.
 bool ClientSession::bag_takes(int ground_id) const {
     const auto found = std::ranges::find(view.ground, ground_id, &Loot::GroundItem::id);
     if (!scene || found == view.ground.end()) return true;
-    if (found->item.code == "gld") return character.stats.get(d2d::d2s::kGold) < character.stats.get(d2d::d2s::kLevel) * 10000;
+    if (found->item.code == "gld") return character.stats.get(d2d::d2s::kGold) < character.stats.get(d2d::d2s::kLevel) * 10000 || !party_rows().empty();
     const int save_cls = std::max(character.character_class, 0);
     const auto& grid = scene->layouts().inv_layout[std::size_t(save_cls)];
     const int boxes = scene->layouts().belts[std::size_t(belt_index(*scene, character.items))].boxes;
@@ -116,13 +116,18 @@ void ClientSession::loot_pad_event(const pad::Actions& actions) {
     constexpr std::uint32_t kWalkMs = 3000, kAtItMs = 700;
     constexpr float kAtIt = 1.5f;                                 // tiles
     if (loot_chooser.asked >= 0 && loot_chooser.asked == wheel.next()) {
+        if (const float tiles = away(loot_chooser.asked); tiles < loot_chooser.asked_away - .1f) {      // on the way: a slow walk isn't a refusal
+            loot_chooser.asked_away = tiles;
+            loot_chooser.asked_until = std::max(loot_chooser.asked_until, now_ms + kAtItMs);
+        }
         if (now_ms <= loot_chooser.asked_until) return;
         wheel.refuse(loot_chooser.asked);                         // still lying there
     }
     loot_chooser.asked = wheel.next();
     if (loot_chooser.asked < 0) return;
     send(cmd::Pickup{ loot_chooser.asked });
-    loot_chooser.asked_until = now_ms + (away(loot_chooser.asked) <= kAtIt ? kAtItMs : kWalkMs);
+    loot_chooser.asked_away = away(loot_chooser.asked);
+    loot_chooser.asked_until = now_ms + (loot_chooser.asked_away <= kAtIt ? kAtItMs : kWalkMs);
 }
 
 namespace {
