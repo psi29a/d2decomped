@@ -245,18 +245,18 @@ The generic unit commands (players, and any unit type the table allows):
 
 | Id | Size | Handler | Rest | Command |
 |---|---|---|---|---|
-| 0x0c hit | 9 | `0x45cc70` | +7 u8 hit class (→ unit +0xb0); +8 u8 life / 128 (−1 when > 1; bit 7 set by `FUN_005a0180`) | cmd 0x13 always (builder `0x53b430`, from `FUN_00597cf0`); `{+7, +8, 0..0}` (verified `s2c_unit_actions.py`) |
-| 0x0d stop | 13 | `0x45ccc0` | +6 u8 unit command (0x13 hit, 8 dying, 9 dead: a player's death, live), +7 u16 x, +9 u16 y, +0xb u8, +0xc u8 life / 128 | `{x, y, +0xb}`; a player's (`+1 == 0`) party life bar (`FUN_0047a690`) (builder `0x53b4b0`; verified `s2c_unit_actions.py`) |
-| 0x0e object state | 12 | `0x45cd10` | +7 u8 **(?)** (1 when we operated it, 0 for a door already open as its room comes), +8 u32 new mode | object cmd 3 (mode) or 0x15 (operate effect); `{+7, +8}` (verified `s2c_unit_actions.py`); d2d sets its nearest door to the mode |
-| 0x0f move to x, y | 16 | `0x45cd40` | +6 u8 the unit command (1 walk, 0x17 run), +7 u16 target x, +9 u16 target y, +0xb u8, +0xc u16 x, +0xe u16 y (where it is) | correction at `(x, y)` (`FUN_004804e0`), then `{tx, ty, +0xb}` (builder `0x53b570`; verified `s2c_unit_actions.py`) |
-| 0x10 move to unit | 16 | `0x45cd90` | +6 u8 the unit command (0 walk, 0x18 run), +7 u8 target type, +8 u32 target id, +0xc u16 x, +0xe u16 y | correction (`FUN_004804e0`), then `{type, id}` (builder `0x53b520`; verified `s2c_unit_actions.py`) |
+| 0x0c hit | 9 | `0x45cc70` | +7 u8 hit class (→ unit +0xb0); +8 u8 life / 128 (−1 when > 1; bit 7 set by `FUN_005a0180`) | cmd 0x13 always (builder `0x53b430`, from `FUN_00597cf0`); `{+7, +8, 0..0}` (verified `s2c_unit_actions.py`, `unit_commands.py`; d2d: `s2c::unit_command`) |
+| 0x0d stop | 13 | `0x45ccc0` | +6 u8 unit command (0x13 hit, 8 dying, 9 dead: a player's death, live), +7 u16 x, +9 u16 y, +0xb u8, +0xc u8 life / 128 | `{x, y, +0xb}`; a player's (`+1 == 0`) party life bar (`FUN_0047a690`) (builder `0x53b4b0`; verified `s2c_unit_actions.py`, `unit_commands.py`; d2d: `s2c::unit_command`) |
+| 0x0e object state | 12 | `0x45cd10` | +7 u8 **(?)** (1 when we operated it, 0 for a door already open as its room comes), +8 u32 new mode | object cmd 3 (mode) or 0x15 (operate effect); `{+7, +8}` (verified `s2c_unit_actions.py`, `unit_commands.py`; d2d: `s2c::unit_command`); d2d sets its nearest door to the mode |
+| 0x0f move to x, y | 16 | `0x45cd40` | +6 u8 the unit command (1 walk, 0x17 run), +7 u16 target x, +9 u16 target y, +0xb u8, +0xc u16 x, +0xe u16 y (where it is) | correction at `(x, y)` (`FUN_004804e0`), then `{tx, ty, +0xb}` (builder `0x53b570`; verified `s2c_unit_actions.py`, `unit_commands.py`; d2d: `s2c::unit_command`) |
+| 0x10 move to unit | 16 | `0x45cd90` | +6 u8 the unit command (0 walk, 0x18 run), +7 u8 target type, +8 u32 target id, +0xc u16 x, +0xe u16 y | correction (`FUN_004804e0`), then `{type, id}` (builder `0x53b520`; verified `s2c_unit_actions.py`, `unit_commands.py`; d2d: `s2c::unit_command`) |
 
 Monsters (type always 1): +1 u32 id, +5 u8 cmd.
 
 | Id | Size | Handler | Fields |
 |---|---|---|---|
-| 0x67 move to x, y | 16 | `0x45cde0` | +6 u16 x, +8 u16 y, +0xa u8 (path +0x93, + 1), +0xb u8 0, +0xc u8 path type (5 / 6 → 1 with the path's target; 8 → 0xb), +0xd i16 velocity (stat 0x43, clamped), +0xf u8 (path +0x91). Builder `0x53b710` in `FUN_00597e20` |
-| 0x68 move to unit | 21 | `0x45ce30` | +6 u16 x, +8 u16 y (where it is: correction), +0xa u8 target type, +0xb u32 target id, +0xf u8 **(?)**, +0x10 u8 **(?)**, +0x11 u8 path type (5 / 6 → 2; 8 → 0xb), +0x12 i16 velocity, +0x14 u8 (path +0x91). Builders `0x53b5f0` / `0x53b7f0` |
+| 0x67 move to x, y | 16 | `0x45cde0` | +6 u16 x, +8 u16 y, +0xa u8 (path +0x93, + 1), +0xb u8 0, +0xc u8 path type (5 / 6 → 1 with the path's target; 8 → 0xb), +0xd i16 velocity (stat 0x43, clamped), +0xf u8 (path +0x91). Builder `0x53b710` in `FUN_00597e20`. The record: {x, y, +0xa, +0xc, +0xd sign-extended, +0xf, +0xb} (verified `unit_commands.py`; d2d: `s2c::unit_command`) |
+| 0x68 move to unit | 21 | `0x45ce30` | +6 u16 x, +8 u16 y (where it is: correction), +0xa u8 target type, +0xb u32 target id, +0xf u8 **(?)**, +0x10 u8 **(?)**, +0x11 u8 path type (5 / 6 → 2; 8 → 0xb), +0x12 i16 velocity, +0x14 u8 (path +0x91). Builders `0x53b5f0` / `0x53b7f0`. The correction to (+6, +8), then the record {+0xa, +0xb, +0xf, +0x11, +0x12 sign-extended, +0x14, +0x10} (verified `unit_commands.py`; d2d: `s2c::unit_command`) |
 | 0x69 | 12 | `0x45cea0` | +6 u16 x, +8 u16 y, +0xa u8 (s[2]), +0xb u8 (s[6]): a command at x, y. `FUN_004aff60` reads s[2] as the life for GH (6: & 0x7f, one more past 1, 0 none) and NU (7: as it is, 0 none), s[6] for GH as the hit class (unit +0xb0) |
 | 0x6a | 12 | `0x45cef0` | +6 u8 target type, +7 u32 target id, +0xb u8 (s[2], as 0x69's); s[6] is left unset (the stack's) |
 | 0x6b / 0x6c | 16 | `0x45cf40` / `0x45cfb0` | 0x69 / 0x6a plus +0xc u16 x, +0xe u16 y (correction) |

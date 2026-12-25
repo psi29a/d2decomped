@@ -98,6 +98,21 @@ inline auto unit_skill(std::span<const std::uint8_t> packet) -> std::optional<Un
     return std::nullopt;
 }
 
+// A unit command as the client hands it on (FUN_00480c10): the record s[0..6], of which the packet sets
+// the first `words` (the rest stay as the stack had them), and where the unit is put first.
+struct UnitCommand {
+    std::uint8_t type = 0;
+    std::uint32_t id = 0;
+    std::uint8_t command = 0;
+    std::array<std::uint32_t, 7> record{};
+    int words = 0;
+    std::optional<std::pair<std::uint16_t, std::uint16_t>> correction;
+    std::optional<std::pair<std::uint32_t, std::uint8_t>> party_life;   // a player's 0x0d: its id, the life byte
+};
+
+// 0x0c hit, 0x0d stop, 0x0e object state, 0x0f / 0x10 move to x, y / a unit, the monster's 0x67 / 0x68.
+auto unit_command(std::span<const std::uint8_t> packet) -> std::optional<UnitCommand>;
+
 // 0x27 NPC info, mode 1: the NPC's quest lines for this player
 // (FUN_004a1600 -> FUN_00661510): +2 u32 the NPC's id, +6 u8 count (< 8),
 // from +8 four bytes a line, u8 kind (0 greets, 2 a topic) and u16 message
