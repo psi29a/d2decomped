@@ -43,6 +43,14 @@ PLAYER_SRC_STR = 0x6E0A1C
 CALL_LIMIT = 100000
 
 
+def call_checked(engine, address, **kwargs):
+    """Run engine.call and assert that execution returned to RET_MAGIC rather than hitting CALL_LIMIT."""
+    result = engine.call(address, limit=CALL_LIMIT, **kwargs)
+    eip = engine.mu.reg_read(emu.UC_X86_REG_EIP)
+    assert eip == emu.RET_MAGIC, f"call to {address:08x} did not return: stopped at {eip:08x}"
+    return result
+
+
 def check_client_list_free(engine):
     """FUN_00451850: walks DAT_007a2760 (+0x1f48 links) calling FUN_0040b3c0(..., 0x120, 0)."""
     freed = []
@@ -64,7 +72,7 @@ def check_client_list_free(engine):
     # 1. Empty list -> no frees.
     freed.clear()
     engine.w32(CLIENT_LIST_HEAD, 0)
-    engine.call(0x451850, limit=CALL_LIMIT)
+    call_checked(engine, 0x451850)
     assert freed == []
     cases += 1
 
@@ -75,7 +83,7 @@ def check_client_list_free(engine):
     engine.w32(node2 + 0x1F48, 0)
     engine.w32(CLIENT_LIST_HEAD, node1)
     freed.clear()
-    engine.call(0x451850, limit=CALL_LIMIT)
+    call_checked(engine, 0x451850)
     assert freed == [
         (node1, CLIENT_SRC_STR, 0x120, 0),
         (node2, CLIENT_SRC_STR, 0x120, 0),
@@ -102,7 +110,7 @@ def check_npc_flags_alloc(engine):
     # 1. Null player data -> no allocations.
     calls.clear()
     pdata_ret[0] = 0
-    engine.call(0x534800, ecx=0x30001000, edx=0x30002000, limit=CALL_LIMIT)
+    call_checked(engine, 0x534800, ecx=0x30001000, edx=0x30002000)
     assert calls == [("pdata", 0x30002000)]
     cases += 1
 
@@ -110,7 +118,7 @@ def check_npc_flags_alloc(engine):
     calls.clear()
     pdata_ret[0] = pdata
     engine.w32(pdata + 0x6C, 0xDEADBEEF)
-    engine.call(0x534800, ecx=0x30001000, edx=0x30002000, limit=CALL_LIMIT)
+    call_checked(engine, 0x534800, ecx=0x30001000, edx=0x30002000)
     assert calls == [
         ("pdata", 0x30002000),
         ("alloc", 0x30001000),
@@ -152,7 +160,7 @@ def check_player_list_free(engine):
     # 1. Empty list -> no frees, +0x98 stays 0.
     freed.clear()
     engine.w32(pdata + 0x98, 0)
-    engine.call(0x534840, regs={"ebx": pdata, "edi": game}, limit=CALL_LIMIT)
+    call_checked(engine, 0x534840, regs={"ebx": pdata, "edi": game})
     assert freed == [] and engine.r32(pdata + 0x98) == 0
     cases += 1
 
@@ -163,7 +171,7 @@ def check_player_list_free(engine):
     engine.w32(node2 + 0x10, 0)
     engine.w32(pdata + 0x98, node1)
     freed.clear()
-    engine.call(0x534840, regs={"ebx": pdata, "edi": game}, limit=CALL_LIMIT)
+    call_checked(engine, 0x534840, regs={"ebx": pdata, "edi": game})
     assert freed == [
         (0x4000001C, node1, PLAYER_SRC_STR, 0x2B, 0),
         (0x4000001C, node2, PLAYER_SRC_STR, 0x2B, 0),
@@ -198,7 +206,7 @@ def check_player_data_free3(engine):
     # 1. Null pdata -> no frees.
     calls.clear()
     pdata_ret[0] = 0
-    engine.call(0x534880, ecx=game, edx=0x30005000, limit=CALL_LIMIT)
+    call_checked(engine, 0x534880, ecx=game, edx=0x30005000)
     assert calls == [("pdata", 0x30005000)]
     cases += 1
 
@@ -210,7 +218,7 @@ def check_player_data_free3(engine):
     engine.w32(pdata + 0x60, 0x111)
     engine.w32(pdata + 0x64, 0x222)
     engine.w32(pdata + 0x68, 0x333)
-    engine.call(0x534880, ecx=game, edx=0x30005000, limit=CALL_LIMIT)
+    call_checked(engine, 0x534880, ecx=game, edx=0x30005000)
     assert calls == [
         ("pdata", 0x30005000),
         ("pool_free", 0x4000002C, node),
@@ -270,14 +278,14 @@ def check_corpses_free(engine):
     # 1. No corpses -> returns immediately.
     calls.clear()
     first_node[0] = 0
-    engine.call(0x534970, regs={"eax": player, "ebx": 0x30009000}, limit=CALL_LIMIT)
+    call_checked(engine, 0x534970, regs={"eax": player, "ebx": 0x30009000})
     assert calls == [("first", 0x50000060)]
     cases += 1
 
     # 2. Three corpse nodes covering in-room, missing, and no-room paths.
     calls.clear()
     first_node[0] = 0x6001
-    engine.call(0x534970, regs={"eax": player, "ebx": 0x30009000}, limit=CALL_LIMIT)
+    call_checked(engine, 0x534970, regs={"eax": player, "ebx": 0x30009000})
     assert calls == [
         ("first", 0x50000060),
         ("find", 0x30009000, 0, 0xAA),
