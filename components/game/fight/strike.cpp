@@ -1601,16 +1601,17 @@ auto Fight::blow_hand_of(const d2d::rules::Skill* skill) const -> int {
 // A kick's fighter (FUN_00535d10 with EDX 1, tools/emu/kick_lists.py). Its own damage is made with every weapon off
 // (FUN_00646280: pf_kick), then the wielded weapon's stats are back on for the rest of the blow (its elements, leech,
 // crushing blow, events) if the kicker is a Barbarian or an Assassin; any other class kicks with both off.
-d2d::rules::Fighter kicks_with(d2d::rules::Fighter wielded, const d2d::rules::Fighter& bare) {
+d2d::rules::Fighter kicks_with(d2d::rules::Fighter&& wielded, const d2d::rules::Fighter& bare) {
         wielded.kick_lo = bare.kick_lo; wielded.kick_hi = bare.kick_hi; wielded.kick_pct = bare.kick_pct;
         wielded.ar_base = bare.ar_base; wielded.ar_pct = bare.ar_pct; wielded.attack_rating = bare.attack_rating;
-        return wielded;
+        return std::move(wielded);
     }
 
 auto Fight::kick_fighter() const -> d2d::rules::Fighter {
         const int cls = actor->character.character_class;
         if (cls != d2d::d2s::kBarbarian && cls != d2d::d2s::kAssassin) return actor->pf_kick;
-        return kicks_with(actor->two_hands ? actor->hand_combat[0] : actor->player_combat, actor->pf_kick);
+        d2d::rules::Fighter wielded = actor->two_hands ? actor->hand_combat[0] : actor->player_combat;
+        return kicks_with(std::move(wielded), actor->pf_kick);
     }
 
 // One hand's throw (Double Throw's do, FUN_005d88b0): that slot's throwing weapon flies.
