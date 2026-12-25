@@ -1115,6 +1115,12 @@ int run_windowed(std::vector<std::uint8_t>& framebuffer,
                                 && event.button.button == SDL_BUTTON_LEFT && attack_key_held();
             handle_sdl_events(event, mouse, screen, text_this_frame,
                               backspace_this_frame, keys_this_frame, edits_this_frame, quit);
+            // The wasd_move toggle (deviations.md improvement 25): a physical W, A, S or D walks
+            // (ClientSession::key_walk_frame) and sets off no function, Chat's included. The pad's
+            // own keys (its Swap Weapons is W) come later and stay; Configure Controls still binds it.
+            if (screen == Screen::InGame && event.type == SDL_EVENT_KEY_DOWN && !session.controls.open
+                && key_walk::takes(session.wasd_move, virtual_key(event.key.key)) && !keys_this_frame.empty() && keys_this_frame.back() == event.key.key)
+                keys_this_frame.pop_back();
             if (keep_down) { mouse.down = true; mouse.release_this_frame = false; }   // an Attack / Use key still holds it
         }
         // The right button is held while a source holds it: the physical button or a Right-hand Skill key.

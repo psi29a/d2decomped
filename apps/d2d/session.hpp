@@ -459,8 +459,9 @@ struct ClientSession {
     // The pad's walk and its buttons for the hero at `unit` (`field`: no
     // panel or menu is up), the commands out through `out`.
     void pad_walk(PadPlayer& player_pad, const UnitState& unit, bool dead, bool field, const Send& out);
-    // The wasd_move toggle's walk for the screen's player this frame (`field`: the keys are free to walk).
-    void key_walk_frame(bool field, const Send& out);
+    // The wasd_move toggle's walk for the screen's player this frame (`field`: the keys are free to
+    // walk; `other_walks`: the stick or the mouse walks now, so letting go sends no stop).
+    void key_walk_frame(bool field, bool other_walks, const Send& out);
     struct PadPick { enum Kind { kNone, kMonster, kItem, kThing, kWarp } kind = kNone; int id = -1; float x = 0, y = 0; };
     PadPick contextual_pick;
     [[nodiscard]] PadPick pad_pick(const PadPlayer& player_pad, const UnitState& unit, bool uses, const pad::Aim& aim = {}, bool monsters = true) const;
