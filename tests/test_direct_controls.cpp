@@ -62,6 +62,7 @@ int main() try {
     assert(item_use_action("ibk", 1, false, false, false, true).kind == ItemUseKind::Identify);
     assert(item_use_action("tbk", 1, false, true, false, true).kind == ItemUseKind::None);
     assert(item_use_action("tbk", 1, false, false, false, true).label == "Open portal");
+    for (const auto* quest_item : { "ass", "tr2", "xyz" }) assert(item_use_action(quest_item, 0, false, true, false, false).kind != ItemUseKind::None);
     return 0;
 } catch (const std::exception& error) {
     std::fprintf(stderr, "test_direct_controls: %s\n", error.what());
