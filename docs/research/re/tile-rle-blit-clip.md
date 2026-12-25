@@ -123,4 +123,4 @@ Nothing to port: `replaced.tsv` has a row for each.
 
 | Functions | What | In d2d |
 |---|---|---|
-| `FUN_004f8de0` | the software blitters clip box, row offsets and frame pointer globals | clips each tile to its own framebuffer once (apps/d2d/render/tile_blit.cpp blit_tile_pixels) |
+| `FUN_004f8de0` | the software blitters clip box, row offsets and frame pointer globals | clips each tile to its own framebuffer once (apps/d2d/render/draw_list.cpp clip_of) |

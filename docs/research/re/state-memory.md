@@ -11,7 +11,11 @@ each only allocates a block, zeroes it, or walks a list freeing it. They
 are listed in replaced.tsv and stay out of the gap map's totals while no
 d2d code ports them.
 
-Every row was read in the decompile (`python3 tools/ghidra/fn.py <address>`).
+Every row was read in the decompile (`python3 tools/ghidra/fn.py <address>`);
+`FUN_00451850`, `FUN_00534800`, `FUN_00534840`, `FUN_00534880` and
+`FUN_00534970` are also checked on synthetic state by
+`tools/emu/state_memory_helpers.py --mutation-check` (10 cases, 10 mutations;
+no d2d parity claim).
 A function that does more than allocate or free (removes a unit from its
 room, clears a target's state, unschedules events, picks a slot) is not
 here: it stays counted.

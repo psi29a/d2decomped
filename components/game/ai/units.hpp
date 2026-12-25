@@ -523,7 +523,9 @@ struct Monster {
         const int max_hp = max_life_fine() >> 8;
         return max_hp > 0 ? int(std::int64_t(life_fine() >> 8) * 100 / max_hp) : 0;
     }
-    [[nodiscard]] bool alive() const { return hit_points > 0 && !gone; }
+    // Alive: life left, in play, and not dying or dead (DT, DD). The mode test is for a corpse whose stat 6 went up
+    // (hit 31's heal, FUN_005abd70: no mode test there), which is still a corpse.
+    [[nodiscard]] bool alive() const { return hit_points > 0 && !gone && mode != "DT" && mode != "DD"; }
     // A corpse the corpse searches take (FUN_0063a770, 0x63a770: no `udead`
     // state on it): not gone, in DD, not used (raised, eaten, exploded: corpse_used
     // stands for revive / corpseexp / redeemed), not shattered (state 107).

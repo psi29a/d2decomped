@@ -43,7 +43,7 @@ types: 0 player, 1 monster (NPCs too), 2 object, 3 missile, 4 item,
 - **Dispatch** (`FUN_0045f7b0`): walks the received buffer packet by
   packet; an id over 0xae or a size that doesn't match the table is a
   fatal error (the game exits, error 0x1449 / 0x1450). A pre-pass unpacks
-  0x18, 0x95, 0x96 (`FUN_0045d900`, `FUN_0045da90`, `FUN_0045dbe0`).
+  0x18, 0x95, 0x96 (`FUN_0045d900`, `FUN_0045da90`, `FUN_0045dbe0`; 0x18's verified `s2c_decoders.py`, d2d: `s2c::life_mana`).
 - **Unit handlers** (0x0c..0x10, 0x17, 0x4c, 0x4d, 0x67..0x72): the unit
   is looked up first (`FUN_00463990`: for 0x67..0x6d type 1 and the u32
   at +1, otherwise the type at +1 and the u32 at +2; hash at `0x7a5e70`,
@@ -97,6 +97,17 @@ own clicks go through the same function (with 0) before they're sent
 read them as the target's type and id. Objects take two: 3 (new mode,
 `FUN_004bcf60` → `FUN_00624690`) and 0x15 (the object class's client
 function, table `DAT_006da8c4`, 0x14 bytes a class).
+
+The item arm is `FUN_004c1b80` (names.tsv `item_message`), called with
+`s[0], s[1]` and EDX left as the dispatch's own caller had it. Its whole
+body hangs off an incoming `ECX` of 2 (`SUB ECX, 2` then `JNZ`): when that
+holds it calls `FUN_00624690(unit, s[1])` with `ECX` now 0, and then bit 1
+of `[unit + 0xc4]` takes `s[0]` — set for anything nonzero, clear for
+nothing. A null unit reaches the helper and skips that write; otherwise
+`ECX` ends holding the `SUB`'s result and `ESI` is put back. Which call
+gets there with 2 in `ECX` is not traced.
+Verified: `cd tools/emu && .venv/bin/python item_message.py --exe
+/path/to/game.exe --mutation-check`.
 
 **Position correction** `FUN_004804e0(unit, x, y, a, b, c)`: runs when a
 packet reports where a unit is. Nothing happens within a tolerance
@@ -234,18 +245,18 @@ The generic unit commands (players, and any unit type the table allows):
 
 | Id | Size | Handler | Rest | Command |
 |---|---|---|---|---|
-| 0x0c hit | 9 | `0x45cc70` | +7 u8 hit class (→ unit +0xb0); +8 u8 life / 128 (−1 when > 1; bit 7 set by `FUN_005a0180`) | cmd 0x13 always (builder `0x53b430`, from `FUN_00597cf0`); `{+7, +8, 0..0}` (verified `s2c_unit_actions.py`) |
-| 0x0d stop | 13 | `0x45ccc0` | +6 u8 unit command (0x13 hit, 8 dying, 9 dead: a player's death, live), +7 u16 x, +9 u16 y, +0xb u8, +0xc u8 life / 128 | `{x, y, +0xb}`; a player's (`+1 == 0`) party life bar (`FUN_0047a690`) (builder `0x53b4b0`; verified `s2c_unit_actions.py`) |
-| 0x0e object state | 12 | `0x45cd10` | +7 u8 **(?)** (1 when we operated it, 0 for a door already open as its room comes), +8 u32 new mode | object cmd 3 (mode) or 0x15 (operate effect); `{+7, +8}` (verified `s2c_unit_actions.py`); d2d sets its nearest door to the mode |
-| 0x0f move to x, y | 16 | `0x45cd40` | +6 u8 the unit command (1 walk, 0x17 run), +7 u16 target x, +9 u16 target y, +0xb u8, +0xc u16 x, +0xe u16 y (where it is) | correction at `(x, y)` (`FUN_004804e0`), then `{tx, ty, +0xb}` (builder `0x53b570`; verified `s2c_unit_actions.py`) |
-| 0x10 move to unit | 16 | `0x45cd90` | +6 u8 the unit command (0 walk, 0x18 run), +7 u8 target type, +8 u32 target id, +0xc u16 x, +0xe u16 y | correction (`FUN_004804e0`), then `{type, id}` (builder `0x53b520`; verified `s2c_unit_actions.py`) |
+| 0x0c hit | 9 | `0x45cc70` | +7 u8 hit class (→ unit +0xb0); +8 u8 life / 128 (−1 when > 1; bit 7 set by `FUN_005a0180`) | cmd 0x13 always (builder `0x53b430`, from `FUN_00597cf0`); `{+7, +8, 0..0}` (verified `s2c_unit_actions.py`, `unit_commands.py`; d2d: `s2c::unit_command`) |
+| 0x0d stop | 13 | `0x45ccc0` | +6 u8 unit command (0x13 hit, 8 dying, 9 dead: a player's death, live), +7 u16 x, +9 u16 y, +0xb u8, +0xc u8 life / 128 | `{x, y, +0xb}`; a player's (`+1 == 0`) party life bar (`FUN_0047a690`) (builder `0x53b4b0`; verified `s2c_unit_actions.py`, `unit_commands.py`; d2d: `s2c::unit_command`) |
+| 0x0e object state | 12 | `0x45cd10` | +7 u8 **(?)** (1 when we operated it, 0 for a door already open as its room comes), +8 u32 new mode | object cmd 3 (mode) or 0x15 (operate effect); `{+7, +8}` (verified `s2c_unit_actions.py`, `unit_commands.py`; d2d: `s2c::unit_command`); d2d sets its nearest door to the mode |
+| 0x0f move to x, y | 16 | `0x45cd40` | +6 u8 the unit command (1 walk, 0x17 run), +7 u16 target x, +9 u16 target y, +0xb u8, +0xc u16 x, +0xe u16 y (where it is) | correction at `(x, y)` (`FUN_004804e0`), then `{tx, ty, +0xb}` (builder `0x53b570`; verified `s2c_unit_actions.py`, `unit_commands.py`; d2d: `s2c::unit_command`) |
+| 0x10 move to unit | 16 | `0x45cd90` | +6 u8 the unit command (0 walk, 0x18 run), +7 u8 target type, +8 u32 target id, +0xc u16 x, +0xe u16 y | correction (`FUN_004804e0`), then `{type, id}` (builder `0x53b520`; verified `s2c_unit_actions.py`, `unit_commands.py`; d2d: `s2c::unit_command`) |
 
 Monsters (type always 1): +1 u32 id, +5 u8 cmd.
 
 | Id | Size | Handler | Fields |
 |---|---|---|---|
-| 0x67 move to x, y | 16 | `0x45cde0` | +6 u16 x, +8 u16 y, +0xa u8 (path +0x93, + 1), +0xb u8 0, +0xc u8 path type (5 / 6 → 1 with the path's target; 8 → 0xb), +0xd i16 velocity (stat 0x43, clamped), +0xf u8 (path +0x91). Builder `0x53b710` in `FUN_00597e20` |
-| 0x68 move to unit | 21 | `0x45ce30` | +6 u16 x, +8 u16 y (where it is: correction), +0xa u8 target type, +0xb u32 target id, +0xf u8 **(?)**, +0x10 u8 **(?)**, +0x11 u8 path type (5 / 6 → 2; 8 → 0xb), +0x12 i16 velocity, +0x14 u8 (path +0x91). Builders `0x53b5f0` / `0x53b7f0` |
+| 0x67 move to x, y | 16 | `0x45cde0` | +6 u16 x, +8 u16 y, +0xa u8 (path +0x93, + 1), +0xb u8 0, +0xc u8 path type (5 / 6 → 1 with the path's target; 8 → 0xb), +0xd i16 velocity (stat 0x43, clamped), +0xf u8 (path +0x91). Builder `0x53b710` in `FUN_00597e20`. The record: {x, y, +0xa, +0xc, +0xd sign-extended, +0xf, +0xb} (verified `unit_commands.py`; d2d: `s2c::unit_command`) |
+| 0x68 move to unit | 21 | `0x45ce30` | +6 u16 x, +8 u16 y (where it is: correction), +0xa u8 target type, +0xb u32 target id, +0xf u8 **(?)**, +0x10 u8 **(?)**, +0x11 u8 path type (5 / 6 → 2; 8 → 0xb), +0x12 i16 velocity, +0x14 u8 (path +0x91). Builders `0x53b5f0` / `0x53b7f0`. The correction to (+6, +8), then the record {+0xa, +0xb, +0xf, +0x11, +0x12 sign-extended, +0x14, +0x10} (verified `unit_commands.py`; d2d: `s2c::unit_command`) |
 | 0x69 | 12 | `0x45cea0` | +6 u16 x, +8 u16 y, +0xa u8 (s[2]), +0xb u8 (s[6]): a command at x, y. `FUN_004aff60` reads s[2] as the life for GH (6: & 0x7f, one more past 1, 0 none) and NU (7: as it is, 0 none), s[6] for GH as the hit class (unit +0xb0) |
 | 0x6a | 12 | `0x45cef0` | +6 u8 target type, +7 u32 target id, +0xb u8 (s[2], as 0x69's); s[6] is left unset (the stack's) |
 | 0x6b / 0x6c | 16 | `0x45cf40` / `0x45cfb0` | 0x69 / 0x6a plus +0xc u16 x, +0xe u16 y (correction) |
@@ -440,8 +451,10 @@ packet**: the level arrives as stat 12, the sound as 0x2C event 2
 (char-panel.md "Level up"). New stat / skill points presumably as stats
 4 / 5 through 0x1d..0x1f **(?)**.
 
-**0x20 stat of any unit** (10; `0x45d880`): +1 type, +2 u32 id, +5 u8
-stat, +6 u32 value (set).
+**0x20 stat of a player** (10; `0x45d880`): +1 u32 id, +5 u8 stat, +6
+u32 value (set). There is no type byte: the client finds a player (EDX 0)
+by the u32 at +1 (verified `s2c_decoders.py`; d2d: `s2c::unit_stat_set`).
+No server builder for 0x20 is traced.
 
 **0x9e..0xa2 stat of another unit** (handler `0x45d540`; builders
 `FUN_0053bee0` set, `FUN_0053bfd0` delta): +1 u8 stat, +2 u32 id, +6
@@ -452,9 +465,9 @@ delta (7), 0xa2 u16 delta (8). Stat 12 fires the level-up event too.
 
 | Id | Size | Handler | Layout |
 |---|---|---|---|
-| 0x21 skill level | 12 | `0x45dcd0` (builder `FUN_0053c4a0`) | +1 u8 type, +2 u8 **(?)**, +3 u32 id, +7 u16 skill, +9 u8 base level, +10 u8 bonus level, +11 u8 **(?)** |
+| 0x21 skill level | 12 | `0x45dcd0` (builder `FUN_0053c4a0`) | +1 u8 type, +2 u8 **(?)**, +3 u32 id, +7 u16 skill, +9 u8 base level, +10 u8 bonus level, +11 u8 **(?)**. The client hands `FUN_00647280` (unit, skill, +9, +2) and reads neither +10 nor +11 (verified `s2c_decoders.py`; d2d: `s2c::skill_level`) |
 | 0x22 item skill | 12 | `0x45ddb0` (`FUN_0053c520`) | +1 type, +3 u32 id, +7 u16 skill, +9 u8 count (the client reads one byte, `0045ddfb`; the builder stores the low byte of its third word), +2 and +10 have no store in the builder's decompile (bugs.md #103), +11 u8 flag (≠ 0: ignored; the builder sets 1 when the unit is found in the client's game and `FUN_00639df0(unit, 7)` is nonzero, else 0; what that call tests is not traced) |
-| 0x23 set skill | 13 | `0x45de10` (`FUN_0053c590`) | +1 type, +2 u32 id, +6 u8 hand (0 right, 1 left), +7 u16 skill, +9 u32 item id (−1 none: a scroll / book's skill otherwise) |
+| 0x23 set skill | 13 | `0x45de10` (`FUN_0053c590`) | +1 type, +2 u32 id, +6 u8 hand (0 right, 1 left), +7 u16 skill, +9 u32 item id (−1 none: a scroll / book's skill otherwise). The client finds the player by +2 alone (EDX 0), then +6 set: `FUN_00643bc0`, else `FUN_00643c50` (verified `s2c_decoders.py`; d2d: `s2c::set_skill`) |
 | 0x94 skill list | var | `0x45dd60` (`FUN_0053c5d0`) | +1 u8 count, +2 u32 id, then count × `{u16 skill, u8 level}` |
 | 0x7b hotkey | 8 | `0x45e8d0` | +1 u8 slot, +2 u16 skill (\| 0x8000 left), +4 u32 item id |
 
@@ -944,7 +957,7 @@ The ids apps/d2proxy flagged in a real game.exe client's session (table
   `FUN_004ca060`): 0x4c's layout (+1 type, +2 id, +6 u16 skill, +8 u8
   level, +9 target type, +0xa id, +0xe u16): the caster faces the
   target, the skill's sound (Skills +0x122) and overlay (+0x124) play,
-  no mode change. d2d: not drawn. **(?)** All 351 logged are our Act 2
+  no mode change (verified `s2c_decoders.py`; d2d: `s2c::skill_effect` decodes it). d2d: not drawn. **(?)** All 351 logged are our Act 2
   merc's with skill 84 (Bone Spear) at level 16: the u16 may not be a
   plain skill row here.
 
@@ -969,12 +982,12 @@ under their subject.
 | 0x76 | 6 | `FUN_0045e050` | copy → `FUN_0049f8c0` |
 | 0x78 | 21 | `FUN_0045e810` | copy → `FUN_004b9010` |
 | 0x7d | 18 | `FUN_0045e930` | copy → `FUN_004c2270` |
-| 0x81 | 20 | `FUN_0045e890` | not a copy: `FUN_00478bb0(u8 +1, u16 +2, &{u32 +0xc, u32 +0x10, 0})` with ECX = u32 +8, EDX = u32 +4 |
+| 0x81 | 20 | `FUN_0045e890` | not a copy: `FUN_00478bb0(u8 +1, u16 +2, &{u32 +0xc, u32 +0x10, 0})` with ECX = u32 +8, EDX = u32 +4 (verified `s2c_decoders.py`; d2d: `s2c::merc_assign`) |
 | 0x8a | 6 | `FUN_0045ea40` | copy → `FUN_004b3380` |
-| 0x93 | 8 | `FUN_0045dd10` | Looks up the type 0 unit with the u32 at +1 (`FUN_00463990`, EDX 0). If found, calls `FUN_004c7990(ECX unit, EDX = +5 as a signed byte (converted only above 0x80), u8 +6, u8 +7)`. The server's only 0x93 builder, `FUN_0053c6f0`, is an orphan (stubs.md) |
+| 0x93 | 8 | `FUN_0045dd10` | Looks up the type 0 unit with the u32 at +1 (`FUN_00463990`, EDX 0). If found, calls `FUN_004c7990(ECX unit, EDX = +5 as a signed byte (converted only above 0x80), u8 +6, u8 +7)`. The server's only 0x93 builder, `FUN_0053c6f0`, is an orphan (stubs.md) (verified `s2c_decoders.py`; d2d: `s2c::player_event`) |
 | 0x96 | 9 | `FUN_0045dc50` | Unpacks (`FUN_0045dbe0`), then acts on the client's player (`FUN_00463de0`; none: nothing). Sets stat 10 to stamina << 8 (`FUN_00627260(unit, 10, v << 8, 0)`). Then calls `FUN_004804e0` with ECX = the unit, EDX = the dword at x (x is its low word), and on the stack the dword at y, 0, (x + dx) & 0xffff, (y + dy) & 0xffff. dx and dy are signed only above 0x80, as above |
 | 0x98 | 7 | `FUN_0045de50` | copy → `FUN_004b1240` |
-| 0x9a | 17 | `FUN_0045dec0` | The unit of type u8 +1, id u32 +2 (`FUN_00463990`). If found, calls `FUN_004ca230(ECX unit, EDX u16 +6, u8 +0xa, u16 +0xb, u16 +0xd, u16 +0xf)` |
+| 0x9a | 17 | `FUN_0045dec0` | The unit of type u8 +1, id u32 +2 (`FUN_00463990`). If found, calls `FUN_004ca230(ECX unit, EDX u16 +6, u8 +0xa, u16 +0xb, u16 +0xd, u16 +0xf)` (verified `s2c_decoders.py`; d2d: `s2c::skill_sound`) |
 | 0xa7 | 7 | `FUN_0045ede0` | The unit of type u8 +1, id u32 +2. If found, calls `FUN_004d9b20` then `FUN_004d9e60`, each with ECX = the unit, EDX = u8 +6 (the state). Builder `FUN_0053e260` |
 | 0xa9 | 7 | `FUN_0045ef60` | the same, with `FUN_004d9f40` then `FUN_004d9c30`. Builder `FUN_0053e290` |
 
@@ -1432,7 +1445,7 @@ words `a0`, `a1` ... are the arguments in order, each read at its field width):
 | `FUN_0053bb00` | 0x10 | id, u32 a0, u8 a1, u16 a2, u16 a3 (+8), u8 a4, u8 a5, u16 a6, u16 a7 |
 | `FUN_0053bb70` | 10 | 0x6d, u32 EDX (+1), u16 a0 (+5), u16 a1 (+7), u8 a2 (+9): monster stop |
 | `FUN_0053bc10` | 0xb | id, u8 a0, u32 a1 (+2), u16 a2 (+6), u16 a3 (+8), u8 a4 (+0xa) |
-| `FUN_0053bc50` | 6 | 0x07 (a constant), u16 a0 (+1), u16 a1 (+3), u8 level id (+5, EDX): map reveal |
+| `FUN_0053bc50` | 6 | 0x07 (a constant), u16 a0 (+1), u16 a1 (+3), u8 level id (+5, EDX): map reveal (run: `scmd_senders.py`; d2d: `scmd::map_reveal`) |
 | `FUN_0053bc90` | 6 | as `FUN_0053bc50` with the constant 0x08: map hide. Its one caller `FUN_0053a9b0` (room in EDX, client in the stack word) passes the words at +0x10 and +0x14 of what `FUN_00619730(room, out)` fills, and `FUN_0061a1b0(room)` as the level; `FUN_00554ea0` passes the same two words to `FUN_0053bc50` |
 | `FUN_0053bcd0` | 0xb | id (DL; 9 at its one call site `005721e2` in `FUN_00571f90`), u8 a0 (+1, the unit type), u32 a1 (+2), u8 a2 (+6), u16 a3 (+7), u16 a4 (+9): the 0x09 assign warp packet (the caller passes the type byte of its record, the id at +0xc, the warp class byte at +4 and two words); no lookup, no checks |
 | `FUN_0053bd10` | 0xe | id (DL; `0x51` at its one call site `0x572067`, in `FUN_00571f90`), u8 a0 (unit type, 2 there), u32 a1 (+2, the unit id), u16 a2 (+6), u16 a3 (+8), u16 a4 (+0xa), u8 a5 (+0xc), u8 a6 (+0xd): the assign object packet. It first finds the unit (a0, a1) in the client's game (`FUN_005387c0`, `FUN_00552f60`) and takes the fatal report (line 0x341) when there is none |
@@ -1491,9 +1504,9 @@ unit-reading builders (`FUN_0053b5f0`, `FUN_0053b710`, `FUN_0053b7f0`,
 `FUN_0053d530`, the skill list `FUN_0053c5d0` and others) and the remaining
 SCmd.cpp senders after `FUN_0053e060`, which read units, rooms and items.
 
-### Cited, not run: the assign player builder (`FUN_0053e8f0`)
+### The assign player builder (`FUN_0053e8f0`)
 
-(cited, decompile only: `scmd_senders.py` does not cover it.) `FUN_0053e8f0`
+(`scmd_senders.py` runs its packet, for names of 0..19 bytes; d2d: `scmd::assign_player`.) `FUN_0053e8f0`
 is 0x1a bytes, 0x59 (a constant) assign player, `ret 0x10`: u32 EDX (+1, the
 player's unit id), u8 a0 (+5, class), the string a1 copied with
 `FUN_004135d0(dest, src, 0x7fffffff)` into the zeroed 16 bytes at +6 (name),
@@ -1517,9 +1530,9 @@ stack words in order.
 | `FUN_0053b400` | 5 | id (DL), u32 a0 at +1 |
 | `FUN_0053c1d0` | 0xa | id (DL), u32 a0 at +1, u8 a1 at +5, u32 a2 at +6. A word a1 of 0xff or more is fatal (line 0x4b8, file string `0x6cc837`) |
 | `FUN_0053c6f0` | 8 | 0x93, u32 EDX at +1, u8 a0 at +5, u8 a1 at +6, u8 at +7 (a3 when the stack word a2 is not 0, else 4) (`ret 0x10`). An orphan (stubs.md): the client's 0x93 handler is `FUN_0045dd10` |
-| `FUN_0053cab0` | 2 | 0x77, u8 DL at +1 |
+| `FUN_0053cab0` | 2 | 0x77, u8 DL at +1 (run: `scmd_senders.py`; d2d: `scmd::trade_action`) |
 | `FUN_0053cad0` | 0x15 | the 0x15 bytes of the structure at EDX (the id is its first byte, set by the caller) |
-| `FUN_0053cbe0` | 6 | 0x79, u8 a0 at +1, u32 EDX at +2 |
+| `FUN_0053cbe0` | 6 | 0x79, u8 a0 at +1, u32 EDX at +2 (run: `scmd_senders.py`; d2d: `scmd::trade_gold`) |
 | `FUN_0053cc90` | (none) | Not a sender: a change test (EAX = a unit; stack words a0 a unit, a1, a2; `ret 0xc`). It returns 0 in three cases: `FUN_00554010` (ECX = the unit) gives 0; `FUN_00540710` (ECX = that result, EDX = the unit) gives 0xffff or differs from the same call with EDX = a0; or `FUN_006221a0(unit)` is null. Otherwise it walks the 0x14-byte records at that data's +0x98 (next at +0x10) for a0's id (`[a0+0xc]`, or 0xffffffff when a0 is null). When none matches, it allocates one (`FUN_0040b430`, SCmd.cpp line 0x6fa, ECX = `[result+0x1c]`; a failed allocation returns 0), zeroes it, stores the id at +0 and links it at the head. If the record's +8 differs from a2, it stores a1 at +4 and a2 at +8 and returns 1; else it returns `FUN_0053cc10()`. Only caller `FUN_0053cd80` (`0x53cdda`) |
 | `FUN_0053d220` | 8 | 0x3f, u8 at +1 (a0 when the stack word a1 is 0, else 0xff), u32 at +2 (`[EDX+0xc]`, or 0 when EDX is null), u16 a3 at +6. The stack word at +0x10 is not read |
 | `FUN_0053d270` | 0xd | 0x40, u32 at +1 (`[EDX+0xc]`, or 0xffffffff when EDX is null), u32 a0 at +5, u32 a1 at +9 |
@@ -1537,7 +1550,7 @@ stack words in order.
 | `FUN_0053da10` | 0x20 | the 32 bytes of the structure at EDX (the caller sets the id) |
 | `FUN_0053da40` | 0xa | 0x74, u8 a1 at +1, u32 at +2 (`[EDX+0xc]`, or 0xffffffff when EDX is null), u32 at +6 (`[a0+0xc]`, or 0xffffffff when a0 is null) |
 | `FUN_0053db20` | 8 | 0x7b, u8 DL at +1, u16 at +2 (a0 & 0xfff, with 0x8000 set when the stack word a1 is not 0), u32 a2 at +4 |
-| `FUN_0053db70` | 5 | 0x7e at +0. The four bytes after it are not written, so the queue copies what is on the stack (bugs.md #113) |
+| `FUN_0053db70` | 5 | 0x7e at +0. The four bytes after it are not written, so the queue copies what is on the stack (bugs.md #113; run: `scmd_senders.py`; d2d: `scmd::load_act_cofs` sends zeros, deviations.md 28) |
 | `FUN_0053db90` | 0x1d | 0x82, u32 at +1 (`[P+0xc]`), 16 bytes at +5 (the name from `FUN_006221a0(P)`, copied by `FUN_004135d0` with count 0x10), u32 a0 at +0x15, u32 a1 at +0x19. P is found in two steps: `FUN_00552f60(client, type 2, a0)` gives the first unit, `FUN_00552b10` on it gives an id, and `FUN_00552f60(client, type 0, id)` gives P. Sent only when both lookups find a unit |
 | `FUN_0053dc20` | a0 + 0xb | 0x83. The string at EDX is copied to +1 with no bound, then u16 a1 at +5, u16 a0 (the data length) at +7, u16 a2 at +9 and the a0 bytes at a3 from +0xb are stored, so a string past 4 characters is overwritten. `ret 0x10`, a 0x1a0-byte stack buffer. An orphan (stubs.md), and the server's size for 0x83 is 0 |
 | `FUN_0053dcc0` | a0 + 2 | 0x84, u8 DL at +1, the a0 bytes at a1 from +2 (`ret 8`). An orphan; the server's size for 0x84 is 0 |

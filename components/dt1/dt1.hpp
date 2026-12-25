@@ -63,6 +63,8 @@
 // max(0, -min(block.y)) to pack this nonnegative buffer (docs/research/re/dt1.md).
 #pragma once
 
+#include <picture.hpp>
+
 #include <array>
 #include <cstddef>
 #include <cstdint>
@@ -87,6 +89,7 @@ struct Tile {
     std::array<std::uint8_t, 25> subtile_flags{};
     std::int32_t y_shift{};             // added to block y to land in pixels[]
     std::vector<std::uint8_t> pixels;   // width * abs(height), 0=transparent
+    picture::Id picture;
     std::vector<std::pair<std::int16_t, std::int16_t>> blocks;   // each block's top left in pixels[] (a wall's draw clips by them)
 };
 
@@ -225,6 +228,7 @@ private:
     static void allocate_pixels(Tile& tile) {
         const auto height = buf_height(tile);
         if (height == 0 || tile.width <= 0) return;
+        tile.picture = {};
         tile.pixels.assign(std::size_t(tile.width) * height, 0);
     }
 

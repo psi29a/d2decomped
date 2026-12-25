@@ -25,16 +25,16 @@ namespace d2d::client {
 // The rain over the world (FUN_00473910 → FUN_00473470): each drop a line
 // along the wind, cut where it lands, a landed one a dot; the day's drops
 // half see-through. Nothing over the bottom panel (47 pixels).
-void draw_rain(std::vector<std::uint8_t>& framebuffer, const d2d::rules::Rain& rain, const d2d::palette::Palette& pal, int panel_side);
+void draw_rain(const Canvas& framebuffer, const d2d::rules::Rain& rain, const d2d::palette::Palette& pal, int panel_side);
 // The fade from black after a warp (rules::WarpFade): `alpha` its byte this frame, 0 nothing; the half
 // a side panel leaves as draw_rain's.
-void draw_warp_fade(std::vector<std::uint8_t>& framebuffer, int alpha, const d2d::palette::Palette& pal, int panel_side);
+void draw_warp_fade(const Canvas& framebuffer, int alpha, const d2d::palette::Palette& pal, int panel_side);
 
 // A one-shot overlay on a level object (FUN_00470390 kind 2: the orifice's
 // light_jet, 0x46b100): its Level::npcs index, Overlay.txt row, start.
 struct ObjectFlash { int npc = -1; int row = -1; std::uint32_t start = 0; };
 
-void render_ingame(std::vector<std::uint8_t>& framebuffer,
+void render_ingame(const Canvas& framebuffer,
                    const Scene& scene,
                    const Level& level,
                    int class_idx,
@@ -67,7 +67,7 @@ void render_ingame(std::vector<std::uint8_t>& framebuffer,
                    const Unit* player_look = nullptr,     // its states' colour shift and overlays
                    bool show_items = false,
                    const Hud& hud = {},             // the HUD's poison tint, run button
-                   std::vector<std::uint8_t>* wide = nullptr,    // widescreen: the world draws here, its centre 800 wide copied to framebuffer
+                   const Canvas* wide = nullptr,    // widescreen: the world draws here, its centre 800 wide copied to framebuffer
                    std::pair<float, float> player_offset = {},   // the player off the camera's point, cells (local co-op's camera)
                    bool player_spirit = false,                   // the player a ghost (local co-op's dead): pale, see-through
                    std::span<const d2d::rules::OverlayClock> alert_clocks = {},

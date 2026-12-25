@@ -4,6 +4,7 @@
 
 #include "common.hpp"
 #include "input/keyconfig.hpp"
+#include "render/canvas.hpp"
 #include "scene.hpp"
 #include "screen.hpp"
 #include "ui.hpp"
@@ -17,7 +18,6 @@
 #include <cstdint>
 #include <span>
 #include <string>
-#include <vector>
 
 namespace d2d::client {
 
@@ -85,15 +85,10 @@ bool HelpScreen::input(const Mouse& mouse) {
     return false;
 }
 
-void HelpScreen::draw(std::vector<std::uint8_t>& framebuffer, const Scene& scene, const keys::Table& table) const {
+void HelpScreen::draw(const Canvas& framebuffer, const Scene& scene, const keys::Table& table) const {
     const auto& pal = scene.act_pal.entries().empty() ? scene.pal : scene.act_pal;
     // FUN_00494eb0: the screen above the control panel half dark.
-    for (int y = 0; y < ui_height() - 0x31; ++y)
-        for (int x = 0; x < ui_width(); ++x)
-            for (int channel = 0; channel < 3; ++channel) {
-                auto& value = framebuffer[(std::size_t(y) * std::size_t(ui_width()) + std::size_t(x)) * 4 + std::size_t(channel)];
-                value = std::uint8_t(value / 2);
-            }
+    framebuffer.darken(0, 0, ui_width(), ui_height() - 0x31, 1, 2);
     const auto cel = [&](const d2d::dc6::Sprite& sprite, int frame, int left, int bottom) {   // FUN_004f6480, draw mode 5
         if (frame < 0 || std::uint32_t(frame) >= sprite.frames_per_direction()) return;
         const auto& image = sprite.frame(0, std::uint32_t(frame));
@@ -108,11 +103,7 @@ void HelpScreen::draw(std::vector<std::uint8_t>& framebuffer, const Scene& scene
     const auto white = pal[0xff];
     for (const auto& pointer : large ? std::span<const Pointer>(kPointers) : kSmallPointers) {
         cel(scene.help_white_bullet, 0, pointer.x, pointer.bottom);
-        for (int y = pointer.line_top; y <= pointer.line_bottom && y < ui_height(); ++y)
-            for (const int x : { pointer.x + 3, pointer.x + 4 }) {
-                auto* pixel = &framebuffer[(std::size_t(y) * std::size_t(ui_width()) + std::size_t(x)) * 4];
-                pixel[0] = white.r; pixel[1] = white.g; pixel[2] = white.b;
-            }
+        framebuffer.box(pointer.x + 3, pointer.line_top, pointer.x + 5, pointer.line_bottom + 1, white);
     }
     // FUN_00495410: the title and Close in the font then current (unverified:
     // taken as Font16), the rest in FontFormal12 (5), white.

@@ -33,7 +33,6 @@ struct Roster {
     int pick = 0;                 // the line the cursor is on
     int cls = 0;                  // a new character's class (the save's order)
     std::string name;             // a new character's name, as typed
-    float travel = 0;             // the stick's travel since the last step (pixels)
     bool expansion = true;        // the game's: the classes a new character may be
 };
 
@@ -54,6 +53,6 @@ void roster_text(Roster& roster, std::string_view text, bool backspace);
 // seat's cursor in its colour (0..3, kSeatColours).
 void draw_roster(std::vector<std::uint8_t>& framebuffer, const Scene& scene, const Roster& roster, int seat, int colour);
 // The same box with its top left at `x`, `top`; its height.
-int draw_roster_at(std::vector<std::uint8_t>& framebuffer, const Scene& scene, const Roster& roster, int x, int top, int colour);
+int draw_roster_at(const Canvas& framebuffer, const Scene& scene, const Roster& roster, int x, int top, int colour);
 
 }  // namespace d2d::client

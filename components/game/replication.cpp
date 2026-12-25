@@ -197,6 +197,7 @@ std::vector<std::uint8_t> encode_view(const GameData& game_data, const View& vie
         chunk.u8(game_data.item_tables && view.has_character);
         if (game_data.item_tables && view.has_character) {
             wire::items(chunk, view.items, *game_data.item_tables);
+            wire::items(chunk, view.merc_items, *game_data.item_tables);
             chunk.u8(view.held.has_value());
             if (view.held) wire::items(chunk, { *view.held }, *game_data.item_tables);
             chunk.u8(view.store.has_value());
@@ -505,6 +506,7 @@ static bool read_view(const GameData& game_data, std::span<const std::uint8_t> b
     body([&] {
         if (!byte() || !game_data.item_tables) return;
         view.items = wire::items(input, *game_data.item_tables);
+        view.merc_items = wire::items(input, *game_data.item_tables);
         view.held.reset();
         if (byte()) if (auto held_items = wire::items(input, *game_data.item_tables); held_items.size() == 1) view.held = std::move(held_items[0]);
         view.store.reset();

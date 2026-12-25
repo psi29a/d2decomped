@@ -2,28 +2,20 @@
 // DT1 tile blitters: floors, shadows, walls, plain or lit, into the RGBA framebuffer.
 #pragma once
 
+#include "render/draw_list.hpp"
+
 #include <dt1.hpp>
 #include <light.hpp>
 #include <palette.hpp>
 
 #include <algorithm>
 #include <array>
-#include <climits>
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
-#include <functional>
-#include <utility>
 #include <vector>
 
 namespace d2d::client {
-
-// The screen rows [begin, end) a floor blit may write: all of them, or one
-// band when the floors are drawn on several threads (draw_in_bands).
-struct Rows {
-    int begin = 0;
-    int end = INT_MAX;
-};
 
 // The screen row of a wall's packed buffer (its top, block y -y_shift) for
 // a cell whose tile point is at row `iso_y` (world_view's iso): every wall's
@@ -34,24 +26,6 @@ struct Rows {
     constexpr int kWallOrigin = 48, kWallLift = 16;
     return iso_y + kWallOrigin - kWallLift - tile.y_shift;
 }
-
-// A see-through hole in what's drawn (the roof cut-out round each player).
-struct Hole {
-    std::vector<std::pair<int, int>> centres;       // screen centres (a player each: local co-op's several), pixels
-    int radius = 0;
-    // The alpha a pixel at (px, py) keeps: 0x40 in a hole's inner half,
-    // rising to 0xff at its rim.
-    [[nodiscard]] int alpha(int pixel_x, int pixel_y, int base_alpha) const {
-        int out = base_alpha;
-        for (const auto& [centre_x, centre_y] : centres) {
-            const int dx = pixel_x - centre_x, dy = pixel_y - centre_y, distance_sq = dx * dx + dy * dy;
-            if (distance_sq >= radius * radius) continue;
-            const float fraction = std::clamp((std::sqrt(float(distance_sq)) - float(radius) / 2) / (float(radius) / 2), 0.f, 1.f);
-            out = std::min(out, 0x40 + int(float(0xff - 0x40) * fraction));
-        }
-        return out;
-    }
-};
 
 // Blit one DT1 tile's pre-decoded palette-indexed pixels through `pal`.
 // The tile's pixel buffer is (tile.width x abs(tile.height)); index 0 is
@@ -120,10 +94,13 @@ void blit_dt1_wall_lit(std::vector<std::uint8_t>& framebuffer, const d2d::dt1::T
 // with flag 4 never changes it. So a wall fading back is lit as any other.
 [[nodiscard]] constexpr bool wall_in_front(int fade_target) { return fade_target == 0x80; }
 
-// Runs draw(rows) once for each of `bands` horizontal bands of the screen,
-// at the same time: the first on the calling thread, the others on worker
-// threads, and returns when all are done. The workers start on the first
-// call and live as long as the process. Called from one thread at a time.
-void draw_in_bands(int bands, const std::function<void(Rows)>& draw);
+// The same four as draws on a list; the tile has to outlive it.
+void list_tile(DrawList& list, const d2d::dt1::Tile& tile, const d2d::palette::Palette& pal, int screen_x, int screen_y,
+               int alpha_all = 255, const Hole* hole = nullptr);
+void list_tile_lit(DrawList& list, const d2d::dt1::Tile& tile, const Lighting& light, int screen_x, int screen_y, int cell_x, int cell_y,
+                   int alpha_all = 255, const Hole* hole = nullptr);
+void list_wall_lit(DrawList& list, const d2d::dt1::Tile& tile, const Lighting& light, int screen_x, int screen_y, int cell_x, int cell_y,
+                   bool in_front, int alpha_all = 255, const Hole* hole = nullptr);
+void list_shadow(DrawList& list, const d2d::dt1::Tile& tile, const d2d::palette::Palette& pal, int screen_x, int screen_y);
 
 }  // namespace d2d::client
