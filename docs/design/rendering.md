@@ -98,10 +98,22 @@ random sprites, not game scenes):
   channel on its OpenGL, Vulkan, GPU and software back ends. 6,000 lit
   64×64 sprites from one texture took under 0.5 ms a frame on the first
   three, 260 ms on the software one.
-- **Exact PL2 blends need the GPU API.** A shader can't read the pixel
-  it's drawing over, so each blended sprite first copies what's under it.
-  500 overlapping blends in order matched the CPU on every pixel, at 4.9 ms
-  a frame (50: 0.7 ms).
+- **Exact PL2 blends need the GPU API, and a compute shader.** A fragment
+  shader can't read the pixel it's drawing over, so each blended sprite
+  first copied what's under it: 500 overlapping blends took 4.9 ms a frame,
+  slower than the CPU. A compute shader gets the whole draw list at once,
+  sorted into 32-pixel tiles. Each pixel starts at its topmost opaque draw
+  and goes up through the blends over it, in order, with no copies. Every
+  pixel matched the CPU in each run below.
+
+  | 64×64 draws | Screen | GPU, whole frame | CPU, 4 threads | CPU, 1 thread |
+  |---|---|---|---|---|
+  | 500 blends | 800 | 0.11 ms | 1.45 ms | 4.56 ms |
+  | 1,500 opaque, 50 blends | 800 | 0.14 ms | 3.80 ms | 12.30 ms |
+  | 1,500 opaque, 500 blends | 1400 | 0.22 ms | 4.88 ms | 17.78 ms |
+
+  Medians, timed while a build ran on the same machine. Light, the roof's
+  hole, new cels to upload and the panels aren't in it yet.
 - **What Vulkan would add** is reading that pixel in place, without the
   copy. SDL's GPU API already runs on Vulkan (Linux, Windows, Switch, some
   Android devices), Direct3D 12 and Metal.
@@ -113,25 +125,21 @@ random sprites, not game scenes):
 Not tried: perspective, game scenes, other cards, Direct3D 12, Metal.
 
 The maintainer's rules (2026-12-25): use the hardware wherever it can do
-the job, and never be slower than the CPU renderer, even where the GPU is
-weaker than the CPU. The API being there isn't enough: at 4.9 ms, the 500
-blends above lose to the CPU's whole frame on a fast card. So:
+the job, always strive to beat the CPU renderer, and never commit anything
+slower than it. So:
 
-- **The CPU draws until the GPU has proved faster on that machine.** While
-  a level loads, both back ends draw the same lists, the heavy ones (many
-  overlapping blends, the widest view) included. A frame's time runs from
-  the list to the finished picture: the GPU's own work and any copy back
-  for the panels count, not only the time to hand it over.
-- **It has to stay faster.** d2d keeps timing the frames it draws, and goes
-  back to the CPU when the GPU falls behind what the CPU took. Both give
-  the same picture, so a switch between two frames doesn't show.
-- **A software GPU driver (llvmpipe, WARP) is never used:** it's the CPU
-  with more steps.
-- **The CPU renderer is the floor.** It's also the reference the GPU's
-  frames are compared with, and no step on the way, the draw list included,
-  may slow it down.
-- Each renderer pull request gives frame times before and after for both,
-  worst scenes included, not only the average.
+- **The GPU back end is the compute pass above,** not a sprite at a time.
+- **A scene where the GPU loses is a bug to fix,** not one to leave to the
+  CPU. A frame's time runs from the list to the finished picture: the GPU's
+  own work, the uploads and the panels all count.
+- **Weak GPUs count.** Each renderer pull request gives frame times before
+  and after for both, worst scenes included, on the weakest GPU we can get.
+- **The CPU renderer mustn't get slower either,** the draw list included.
+  It's the reference the GPU's frames are compared with, and what draws
+  where there's no GPU: a software driver (llvmpipe, WARP) isn't one, and
+  took 1.2 to 3.6 times as long as our own four threads.
+- **A safety net:** d2d times both while a level loads, and keeps to the
+  CPU on a machine where the GPU still loses. Both give the same picture.
 
 The default look stays DirectDraw's, exact blends included; the 3D drivers'
 look is an option.
