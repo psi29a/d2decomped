@@ -9,6 +9,7 @@
 #include <exception>
 #include <string_view>
 
+// Checks the gate over every state and talk flag (FUN_00452580); --oracle prints them for the emu oracle.
 int main(int argc, char** argv) try {
     using namespace d2d::rules;
     if (argc == 2 && std::string_view(argv[1]) == "--oracle") {      // "state talk made" for tools/emu/monster_label_gate.py

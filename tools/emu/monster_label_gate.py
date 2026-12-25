@@ -58,6 +58,7 @@ def diff(game, d2d):
 
 
 def main():
+    """Compare d2d's answers file with FUN_00452580 on game.exe, then run the mutants if asked."""
     if len(sys.argv) < 2:
         raise SystemExit(__doc__)
     d2d = read_answers(sys.argv[1])
