@@ -64,7 +64,16 @@ is a windowed Glide. `+14` (`-per`) turns perspective on
 (`FUN_004f51e0(1)`) only when the mode is above 3.
 
 `FUN_004fa520` hands the mode to `FUN_004f52e0` (instance, the window
-procedure `FUN_004f9a80`, mode, windowed), which keeps the mode in
+procedure `FUN_004f9a80`, mode, windowed). Measured 2026-12-23: the mode
+word also lands in `DAT_007d5590` before anything else runs, and the fourth
+stack word goes through the one-word setter `FUN_005fe280` (`RET 0x4`, its
+answer dropped); checked by `tools/emu/driver_mode_forward.py`:
+
+```sh
+cd tools/emu && .venv/bin/python driver_mode_forward.py --exe /path/to/game.exe --mutation-check
+```
+
+`FUN_004f52e0` keeps the mode in
 `DAT_007c8cb0` (read by `FUN_004f5140`), the windowed flag in
 `DAT_007c8cb4`, and the table in `DAT_007c8cc0`; calls slot `+0x30` (its
 registers not traced), then `+0x00` (0 is "Error 1"), clears perspective

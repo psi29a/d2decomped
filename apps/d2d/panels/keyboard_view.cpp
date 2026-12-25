@@ -71,9 +71,9 @@ std::string_view word(pad::KeyKind kind) {
 }
 
 void draw_arrow(const Canvas& canvas, int centre_x, int centre_y, pad::Key arrow, const Colour& colour) {
-    static constexpr int kHalf = 5;
-    for (int along = 0; along <= kHalf; ++along) {       // from the point to the foot
-        const int across = along, offset = along - kHalf / 2;
+    static constexpr int kLength = 5;
+    for (int along = 0; along <= kLength; ++along) {       // from the point to the foot
+        const int across = along, offset = along - kLength / 2;
         if (arrow == pad::Key::Up || arrow == pad::Key::Down)
             fill(canvas, centre_x - across, centre_y + (arrow == pad::Key::Up ? offset : -offset), across * 2 + 1, 1, colour);
         else fill(canvas, centre_x + (arrow == pad::Key::Left ? offset : -offset), centre_y - across, 1, across * 2 + 1, colour);
