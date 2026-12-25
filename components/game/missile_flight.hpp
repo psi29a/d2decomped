@@ -261,6 +261,37 @@ void missiles_update(const Level& level, std::vector<Missile>& ms_, std::span<Fo
             laid.push_back(std::move(cloud));
         }
     };
+    // FUN_005a9370's spokes (hits 2 and 59): HitSubMissile1 down every `step`'th of the 16 ways of 0x6e2510 / 0x6e24d0
+    // from `first`, as the target offset from the start (flag 2), at velocity << 7 x 75 / 100 (flags 0x14), `loops`
+    // x the sub's (SubStop - SubStart) frames more in its Range when over 0 (flags 0x1f, [0xd]). `from` is the start
+    // (cells), (at_x, at_y) its subtile.
+    const auto spokes = [&](const Missile& missile, const GameData::MissileInfo& sub, float from_x, float from_y, int at_x, int at_y,
+                            int first, int step, int velocity, int loops) {
+        const float speed = missile_speed((velocity << 7) * 75 / 100);
+        for (int way = first; way < 16; way += step) {
+            const int dx = kRingWayX[std::size_t(way)], dy = kRingWayY[std::size_t(way)];
+            const float span = std::hypot(float(dx), float(dy));
+            laid.push_back(missile_from(missile, sub, from_x, from_y, float(dx) / span * speed, float(dy) / span * speed, now_ms));
+            laid.back().dies += std::uint32_t(sub.loop_frames(loops)) * 40;
+            laid.back().aim_at = { (float(at_x + dx) + 0.5f) / 5.f, (float(at_y + dy) + 0.5f) / 5.f };
+        }
+    };
+    // Hit 2 (FUN_005a9d80 -> FUN_005a9370: the catapult's plague ball, rows 419 and 436), on the unit it struck (from
+    // its subtile: 0x5a9dc3 hands the unit on, else the missile) or where its flight ended: with an owner
+    // (FUN_00552fd0) and HitSubMissile1, the even ways from 0 in steps of sHitPar2 (at least 1) at the sub's
+    // Param1, then from 1 in steps of sHitPar1 at its Param2 (none when sHitPar1 is 0), sHitPar3 loops in
+    // [0xd] (flags 0x1f; 0x17 with none). It returns 3: the unit takes the blow, and it ends.
+    // tools/emu/monster_hit_slots.py; the player's: Fight::burst, test_plague_ring.
+    const auto plague_ring = [&](const Missile& missile, int at_x, int at_y) {
+        const auto* sub = missile.info ? missile.info->hit_sub_info : nullptr;
+        if (!sub || missile.info->hit_func != 2 || missile.owner < 0 || missile.friendly) return;
+        if (std::ranges::contains(*missile.struck, kWentOff)) return;   // once: a unit's hit or its flight's end
+        missile.struck->push_back(kWentOff);
+        const float from_x = (float(at_x) + 0.5f) / 5, from_y = (float(at_y) + 0.5f) / 5;
+        const int loops = std::max(missile.info->hit_par3, 0);
+        spokes(missile, *sub, from_x, from_y, at_x, at_y, 0, std::max(missile.info->hit_par2, 1), sub->param1, loops);
+        if (missile.info->hit_par1 > 0) spokes(missile, *sub, from_x, from_y, at_x, at_y, 1, missile.info->hit_par1, sub->param2, loops);
+    };
     // A monster's guided one (missile do 7, FUN_005ae780: Bone Spirit), before its step: rules::guided_frame, its foe's
     // distance FUN_006416d0's (each axis less half the sizes, (short + 2 long) / 2; the missile's Size 1 halves to 0).
     // When it ends, FUN_005adbb0 frees it (FUN_00555600, its path record with it: FUN_00648460): no hit function (FUN_005adf10 isn't run), no
@@ -740,6 +771,7 @@ void missiles_update(const Level& level, std::vector<Missile>& ms_, std::span<Fo
             if (hit_func == 16 && missile.goo_frames > 0) { foe.goo_frames = missile.goo_frames; return false; }
             if (hit_func == 31 && missile.owner >= 0) leech(missile.owner, element_roll(missile));
             if (hit_func == 25) eight_ring(missile, int(std::floor(foe.x * 5)), int(std::floor(foe.y * 5)));
+            if (hit_func == 2) plague_ring(missile, int(std::floor(foe.x * 5)), int(std::floor(foe.y * 5)));
             if (hit_func == 55) {
                 const bool player = !foe.monster && !foe.pet;   // unit type 0 (the merc is a monster)
                 const int hit_par1 = info.hit_par1;
@@ -777,7 +809,7 @@ void missiles_update(const Level& level, std::vector<Missile>& ms_, std::span<Fo
             if (hit_func == 19 && missile.skill >= 0) foe.marked = { missile.skill, missile.level };   // FUN_005ab110
             if (info.return_fire && missile.owner >= 0) foe.fired_by.push_back(missile.owner);
             // Hits 55 and 50 return 2 whatever their CollideKill (FUN_005acb60, FUN_005ac800): on through.
-            const bool ends = hit_func != 55 && hit_func != 50 && info.collide_kill;   // hit 50 returns 2 too
+            const bool ends = hit_func == 2 || (hit_func != 55 && hit_func != 50 && info.collide_kill);   // hit 2 returns 3, hit 50 2 too
             // The client's copy meets the unit too (ClientCol, FUN_004d30c0 -> FUN_004d2d70): with
             // CollideKill 0 it flies on, but its ExplosionMissile goes off at its spot first.
             if (!ends && moving && info.client_col && info.explosion && !missile.visual_only) {
@@ -835,6 +867,10 @@ void missiles_update(const Level& level, std::vector<Missile>& ms_, std::span<Fo
             return;
         }
         if (missile.owner < 0) return;
+        if (monsters && hit_func == 2) {
+            plague_ring(missile, at_x, at_y);
+            return;
+        }
         if (monsters && hit_func == 25) {
             eight_ring(missile, at_x, at_y);
             return;
@@ -883,18 +919,8 @@ void missiles_update(const Level& level, std::vector<Missile>& ms_, std::span<Fo
             laid.back().aim_at = { missile.x + dx, missile.y + dy };
             return;
         }
-        const auto ring = [&](int first, int step, int velocity) {
-            for (int way = first; way < 16; way += step) {
-                const int dx = kRingWayX[std::size_t(way)], dy = kRingWayY[std::size_t(way)];
-                const float span = std::hypot(float(dx), float(dy));
-                const float speed = missile_speed((velocity << 7) * 75 / 100);   // flags 0x14: the velocity as is
-                laid.push_back(missile_from(missile, *sub, missile.x, missile.y, float(dx) / span * speed, float(dy) / span * speed, now_ms));
-                // FUN_005a9370 flags 0x17 include flag 2: this offset is the target, relative to the start.
-                laid.back().aim_at = { (float(at_x + dx) + 0.5f) / 5.f, (float(at_y + dy) + 0.5f) / 5.f };
-            }
-        };
-        ring(0, 2, sub->param1);
-        ring(1, spread, sub->param2);
+        spokes(missile, *sub, missile.x, missile.y, at_x, at_y, 0, 2, sub->param1, 0);
+        spokes(missile, *sub, missile.x, missile.y, at_x, at_y, 1, spread, sub->param2, 0);
     };
     // The client's hit 33 (FUN_004d07e0: mephistoflyingrocksbig's) as it goes off (FUN_004d2d70): its
     // data +0x28 (the count do 26 gave it) CltHitSubMissile1s (flags 0x102) from where it is, each a

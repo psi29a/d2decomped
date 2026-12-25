@@ -10,6 +10,12 @@ named below hooked: they stand for the unit and stat layer, not the claim. Each 
 written from the disassembly; every case is checked against it, and `--mutation-check` breaks the
 model one way at a time and fails unless some case catches each.
 
+- Hit 2, FUN_005a9d80 -> FUN_005a9370 (the catapult's plague ball, rows 419 and 436, and the row's
+  sHitPar1..3 varied): the owner (FUN_00552fd0, EDX of FUN_005a9370), then FUN_0059fa30's block per
+  spoke: flags [0] 0x17, or 0x1f with a loop count [0xd] when sHitPar3 is over 0, the class [4], the start
+  [5] / [6] (the unit FUN_0045adf0 / FUN_0045ae20 read: the struck unit when given, else the missile),
+  the way [7] / [8] (0x6e2510 / 0x6e24d0 entries from 0 in steps of sHitPar2, at least 1; then from 1 in
+  steps of sHitPar1 when it is not 0) and the velocity [10] (the sub's Param1 / Param2 << 7). Returns 3.
 - Hit 50, FUN_005ac800 (plague vines trail, row 475): with a unit struck it returns 2 (damage, flies on)
   while the missile's frames flown (FUN_0064a3b0) are under its total (FUN_0064a300) less sHitPar1
   (+0x4c), else 0 (the unit passed by); with no unit 0; a missile whose class has no row 1.
@@ -25,6 +31,8 @@ import sys
 
 import skill_tips
 from unicorn.x86_const import UC_X86_REG_ECX, UC_X86_REG_EDX
+
+START = {"missile": (100, 200), "target": (300, 400)}
 
 SKILL = 0x40
 
@@ -44,7 +52,7 @@ class Run:
         self.game, self.owner, self.missile, self.target, self.path = (e.alloc(0x100) for _ in range(5))
         e.w32(self.missile, 3)
         e.w32(self.missile + 0x2C, self.path)
-        self.state = {"owned": 1, "skill": SKILL, "calc": 0, "calc_args": [], "walk": [], "roll": [], "sub": [], "age": 0, "total": 0}
+        self.state = {"owned": 1, "skill": SKILL, "calc": 0, "calc_args": [], "walk": [], "roll": [], "sub": [], "age": 0, "total": 0, "spokes": []}
         state = self.state
 
         def owner(h):
@@ -79,6 +87,21 @@ class Run:
         e.hook(0x5A89A0, roll, 3)
         e.hook(0x56BAD0, walk, 5)
         e.hook(0x56EDE0, sub, 5)
+
+        def at_x(h):             # FUN_0045adf0 / FUN_0045ae20: the unit in ECX
+            return START["target" if h.mu.reg_read(UC_X86_REG_ECX) == self.target else "missile"][0]
+
+        def at_y(h):
+            return START["target" if h.mu.reg_read(UC_X86_REG_ECX) == self.target else "missile"][1]
+
+        def maker(h):            # FUN_0059fa30: EDX the block
+            block = h.mu.reg_read(UC_X86_REG_EDX)
+            state["spokes"].append([h.r32(block + 4 * k) for k in range(0x17)])
+            return 1
+
+        e.hook(0x45ADF0, at_x, 0)
+        e.hook(0x45AE20, at_y, 0)
+        e.hook(0x59FA30, maker, 0)
         e.hook(0x64A3B0, lambda h: state["age"] & 0xFFFFFFFF, 1)
         e.hook(0x64A300, lambda h: state["total"] & 0xFFFFFFFF, 1)
 
@@ -157,6 +180,65 @@ def run_56(run, mutate):
     return cases
 
 
+# ---- hit 2 ------------------------------------------------------------------------------------
+
+MUTATIONS_2 = ("none", "even_step_two", "odd_stride_one", "odd_without_par1", "start_missile", "loops_dropped", "no_owner_gate",
+               "flags_fixed")
+
+
+def model_2(ways, par1, par2, par3, sub1, sub2, target, owned, defect="none"):
+    """FUN_005a9d80 -> FUN_005a9370: the spokes made, each (flags, start, way, velocity, loops)."""
+    if not owned and defect != "no_owner_gate":
+        return []
+    flags = 0x17 if defect == "flags_fixed" or par3 <= 0 else 0x1f
+    loops = 0 if defect == "loops_dropped" or par3 <= 0 else par3
+    start = START["missile" if defect == "start_missile" or not target else "target"]
+    made = []
+    for index in range(0, 16, 2 if defect == "even_step_two" else max(par2, 1)):
+        made.append((flags, start, ways[index], sub1 << 7, loops))
+    if par1 != 0 or defect == "odd_without_par1":
+        for index in range(1, 16, 1 if defect == "odd_stride_one" else max(par1, 1)):
+            made.append((flags, start, ways[index], sub2 << 7, loops))
+    return made
+
+
+def run_2(run, mutate):
+    e, state = run.e, run.state
+    ways = [(signed(e.r32(0x6E2510 + 4 * k)), signed(e.r32(0x6E24D0 + 4 * k))) for k in range(16)]
+    cases = []
+    for row in (419, 436):
+        record = run.row(row)
+        assert e.r16(record + 0xE) == 2
+        e.w32(run.missile + 4, row)
+        sub_class = signed(e.r16(record + 0x24), 16)
+        sub1, sub2 = e.r32(run.row(sub_class) + 0x38), e.r32(run.row(sub_class) + 0x3C)
+        own = [e.r32(record + 0x4C + 4 * k) for k in range(3)]
+        for par1, par2, par3 in sorted({tuple(signed(v) for v in own), (0, 1, 0), (1, 0, 3), (3, 2, 0), (2, 3, 5)}):
+            for target in (0, 1):
+                for owned in (1, 0):
+                    for k, value in enumerate((par1, par2, par3)):
+                        e.w32(record + 0x4C + 4 * k, value & 0xFFFFFFFF)
+                    state.update(owned=owned)
+                    state["spokes"].clear()
+                    ret = e.call(0x5A9D80, run.target if target else 0, ecx=run.game, edx=run.missile)
+                    assert ret == 3
+                    got = []
+                    for block in state["spokes"]:
+                        assert block[1] == run.owner and block[4] == sub_class
+                        got.append((block[0], (block[5], block[6]), (signed(block[7]), signed(block[8])), block[10], block[0xD]))
+                    cases.append((row, par1, par2, par3, sub1, sub2, target, owned, got))
+        for k, value in enumerate(own):
+            e.w32(record + 0x4C + 4 * k, value)
+    for case in cases:
+        want = model_2(ways, *case[1:8])
+        assert case[8] == want, f"hit 2 {case[:8]}: game.exe {case[8]}, model {want}"
+    if mutate:
+        for defect in MUTATIONS_2[1:]:
+            assert any(model_2(ways, *case[1:8], defect=defect) != case[8] for case in cases), f"hit 2 mutation not caught: {defect}"
+    state["owned"] = 1
+    return cases
+
+
 # ---- hit 50 -----------------------------------------------------------------------------------
 
 MUTATIONS_50 = ("none", "le", "plus", "no_unit_hits", "par1_ignored", "always_two")
@@ -210,13 +292,25 @@ def main():
     for row, par1, sub, skill_ok, calc, owned, hit_flags, result_flags, got in run_56(run, mutate):
         print(f"    {{ {row}, {par1}, {sub}, {skill_ok}, {calc}, {owned}, {got[0]}, {got[1]}, {got[4]} }},")
     print("};")
+    print("// Hit 2, FUN_005a9d80: { case, row, sHitPar1, sHitPar2, sHitPar3, sub Param1, sub Param2, struck unit given, owner, spokes }")
+    print("inline constexpr RingCase kRingCases[] = {")
+    spokes = []
+    for number, (row, par1, par2, par3, sub1, sub2, target, owned, got) in enumerate(run_2(run, mutate)):
+        print(f"    {{ {number}, {row}, {par1}, {par2}, {par3}, {sub1}, {sub2}, {target}, {owned}, {len(got)} }},")
+        spokes += [(number, *spoke) for spoke in got]
+    print("};")
+    print("// Hit 2's spokes in the order made: { case, flags, start x, start y, way x, way y, velocity, loops }")
+    print("inline constexpr SpokeCase kSpokeCases[] = {")
+    for number, flags, start, way, velocity, loops in spokes:
+        print(f"    {{ {number}, {flags:#x}, {start[0]}, {start[1]}, {way[0]}, {way[1]}, {velocity}, {loops} }},")
+    print("};")
     print("// Hit 50, FUN_005ac800: { row, sHitPar1, frames flown, total frames, a unit struck, return }")
     print("inline constexpr WiltCase kWiltCases[] = {")
     for row, par1, age, total, unit, ret in run_50(run, mutate):
         print(f"    {{ {row}, {par1}, {age}, {total}, {unit}, {ret} }},")
     print("};")
     if mutate:
-        print("ok: hits 56 and 50 and their mutations", file=sys.stderr)
+        print("ok: hits 2, 56 and 50 and their mutations", file=sys.stderr)
 
 
 if __name__ == "__main__":

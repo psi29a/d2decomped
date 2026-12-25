@@ -1722,7 +1722,11 @@ first: `test_monster_missile_hits`; `leech`, hit 55's drain into `Foe::mana_drop
 43's heal (`rules::vortex_heal`, the range set from `rules::skill_phys` as the missile
 is made, written by `Fight::vortex_heals` on the player, merc, pet or monster it
 struck; `test_healing_vortex`). Before it the vortex struck as a plain blow and hurt
-the minions it was sent to heal. Not yet: the other slots monster rows use (todo.md).
+the minions it was sent to heal. Hit 2 (`FUN_005a9d80` -> `FUN_005a9370`, rows 419 and 436): `plague_ring` / `spokes` in
+`missiles_update`, from the struck unit's subtile (`0x5a9dc3` hands the unit on as the start, else the
+missile) or where the flight ended, the unit taking the blow and the missile ending (it returns 3);
+`tools/emu/monster_hit_slots.py`, `test_monster_hit_slots`. Hit 59's ring shares `spokes`. Not yet: the other
+slots monster rows use (todo.md).
 
 ## Other `UNIT/Missile.cpp` routines: creation and callback helpers (static trace)
 

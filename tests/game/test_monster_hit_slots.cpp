@@ -4,6 +4,8 @@
 // case against game.exe's own run of it, tools/emu/monster_hit_slots.py:
 // - hit 56 (FUN_005acc50, diablogeddoncontrol): with an owner, its record walked over sHitPar1 subtiles of where
 //   the flight ended, then HitSubMissile1 there; it returns 1, so a unit it struck takes no blow and it ends.
+// - hit 2 (FUN_005a9d80 -> FUN_005a9370, the catapult's plague ball): the unit it struck takes the blow and the
+//   spokes go from its subtile (else the missile's): even ways in steps of sHitPar2, odd in steps of sHitPar1.
 // - hit 50 (FUN_005ac800, plague vines trail): the unit it meets takes the blow (2, on) until its last sHitPar1
 //   frames, then it is passed by (0).
 #include <ai/units.hpp>
@@ -14,6 +16,7 @@
 
 #include <array>
 #include <cassert>
+#include <algorithm>
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
@@ -27,18 +30,20 @@ using namespace d2d::game;
 
 namespace {
 
+struct RingCase { int number, row, par1, par2, par3, sub1, sub2, target, owner, count; };
+struct SpokeCase { int number, flags, start_x, start_y, way_x, way_y, velocity, loops; };
 struct WiltCase { int row, hit_par1, flown, total, unit, ret; };
 struct ControlCase { int row, hit_par1, sub, skill, calc1, owner, walked, radius, sub_class; };
 
 #include "monster_hit_slots_cases.inc"
 
-// One update frame at `now_ms`, its shooter's unit found; the missiles left after it.
-void frame(const Level& level, std::vector<Missile>& missiles, std::span<Foe> foes, std::uint32_t now_ms) {
+// One update frame at `now_ms`, its shooter's unit found when `owned`; the missiles left after it.
+void frame(const Level& level, std::vector<Missile>& missiles, std::span<Foe> foes, std::uint32_t now_ms, bool owned = true) {
     d2d::rules::Rng rng(7);
     d2d::rules::Rng owner_seed(3);
     missiles_update(level, missiles, foes, rng, now_ms, [](float, float) { return std::vector<std::array<int, 4>>{}; },
                     [](Missile&) { return false; }, [](int) { return true; }, [](Missile&) {},
-                    [&](int) -> d2d::rules::Rng* { return &owner_seed; });
+                    [&](int) -> d2d::rules::Rng* { return owned ? &owner_seed : nullptr; });
 }
 
 // A monster's standing missile of `info` at (4.1, 4.1) carrying `points` of fire.
@@ -97,6 +102,38 @@ int main() try {
             ++checked;
         }
     }
+    // Hit 2: each case's spokes, in order, against game.exe's own (the struck unit's subtile 21, else the missile's 20).
+    int rings = 0;
+    for (const auto& want : kRingCases) {
+        GameData::MissileInfo sub;
+        sub.param1 = want.sub1; sub.param2 = want.sub2; sub.range = 7;
+        sub.sub_loop = 1; sub.sub_start = 10; sub.sub_stop = 19;
+        GameData::MissileInfo ball;
+        ball.hit_func = 2; ball.hit_par1 = want.par1; ball.hit_par2 = want.par2; ball.hit_par3 = want.par3;
+        ball.hit_sub_info = &sub; ball.collide_kill = want.row == 436; ball.result_flags = 5;
+        std::array foes{ foe_off(1) };
+        std::vector missiles{ shot(ball, 4) };
+        if (want.target == 0) missiles[0].dies = 40;
+        if (!want.owner) missiles[0].owner = -1;
+        frame(open, missiles, foes, 40, want.owner != 0);
+        assert(int(missiles.size()) == want.count);                   // it ended (3), the spokes are all that is left
+        assert(foes[0].damage == (want.target && want.owner ? 4 : 0));  // the unit takes the blow, with an owner
+        std::size_t next = 0;
+        for (const auto& spoke : kSpokeCases) {
+            if (spoke.number != want.number) continue;
+            assert(next < missiles.size());
+            const auto& got = missiles[next++];
+            const float speed = std::hypot(got.velocity_x, got.velocity_y), span = std::hypot(float(spoke.way_x), float(spoke.way_y));
+            assert(std::abs(speed - missile_speed(spoke.velocity * 75 / 100)) < 1e-4f);
+            if (spoke.velocity == 0) assert(speed == 0);          // a sub with no Param: it stands where it is sent
+            else assert(std::abs(got.velocity_x / speed - float(spoke.way_x) / span) < 1e-4f && std::abs(got.velocity_y / speed - float(spoke.way_y) / span) < 1e-4f);
+            assert(std::abs(got.x - (want.target ? 21.5f : 20.5f) / 5) < 1e-4f);
+            assert(got.dies == 40 + std::uint32_t((sub.range + ((spoke.flags & 8) ? 9 * spoke.loops : 0)) * 40));
+        }
+        assert(next == missiles.size());
+        ++rings;
+    }
+    assert(rings > 0);
     // Hit 50: a standing trail piece born at 0 with `total` frames, a foe on it at frame flown + 1.
     int wilted = 0;
     for (const auto& want : kWiltCases) {
@@ -113,7 +150,7 @@ int main() try {
         wilted += !struck;
     }
     assert(wilted > 0);
-    std::printf("OK: hits 56 and 50 (FUN_005acc50, FUN_005ac800) on %d + %d cases of game.exe's own\n", checked, int(std::size(kWiltCases)));
+    std::printf("OK: hits 2, 56 and 50 (FUN_005a9d80, FUN_005acc50, FUN_005ac800) on %d + %d + %d cases of game.exe's own\n", checked, rings, int(std::size(kWiltCases)));
     return 0;
 } catch (const std::exception& error) {
     std::fprintf(stderr, "test_monster_hit_slots: %s\n", error.what());
