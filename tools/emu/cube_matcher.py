@@ -85,7 +85,7 @@ class Oracle:
             base = self.bases[index]
             machine.mu.mem_write(base + 0x80, code)
             machine.mu.mem_write(base + 0x132, bytes([index == 1]))
-        for index, (unit, item_data) in enumerate(zip(self.items, self.item_data)):
+        for index, (unit, item_data) in enumerate(zip(self.items, self.item_data, strict=True)):
             machine.w32(unit, 4)
             machine.w32(unit + 0x14, item_data)
             machine.w32(item_data + 0x2C, 10 + index)
@@ -126,9 +126,9 @@ class Oracle:
         machine.mu.mem_write(self.outputs, bytes(3 * 12))
         units = self.items[:len(items)]
         self.first = units[0] if units else 0
-        self.next_item = dict(zip(units, units[1:] + [0]))
+        self.next_item = dict(zip(units, units[1:] + [0], strict=False))
         self.quantities = {}
-        for unit, (base, quantity) in zip(units, items):
+        for unit, (base, quantity) in zip(units, items, strict=True):
             machine.w32(unit + 4, base)
             self.quantities[unit] = quantity
 
