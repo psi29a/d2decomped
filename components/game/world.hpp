@@ -191,6 +191,7 @@ struct View {
         std::array<int, 12> colour{};
     };
     std::optional<MercSheet> merc_sheet;
+    std::vector<d2d::d2s::Item> merc_items;   // what the merc wears, for the Hireling screen's slots
     // pettype: its skill's Skills.txt pettype (PetType.txt row); life: percent.
     struct Pet { Npc npc; UnitState unit; std::string_view mode; std::string_view pettype; int life = 100; d2d::rules::OneShots one_shots; int fhr = 0;
                  std::vector<std::string_view> states; int id = -1; std::uint32_t owner = 0; int type = -1; };   // fhr: a party merc's (its items', merc_gear), for its get-hit; states: its own aura's and the friendly auras' over it; id: its Monster::id (a merc's may be -1); owner: its player's id; type: its MonStats row
