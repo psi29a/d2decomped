@@ -35,7 +35,7 @@ constexpr int kTile = 32;                                     // world.comp's
 constexpr std::uint32_t kLitLevels = 32, kPaletteRows = 4096, kPaletteBytes = 256 * 4;
 constexpr std::uint32_t kFirstCels = 32U << 20, kMostCels = 128U << 20;   // Vulkan promises a buffer 128 MB
 constexpr std::uint32_t kTableBytes = 6 * 65536;
-constexpr std::uint32_t kSolid = 12, kSlanted = 16, kLoose = 1U << 31;
+constexpr std::uint32_t kSolid = 12, kSlanted = 16, kTinted = 7U << 5, kLoose = 1U << 31;
 
 // world.comp's Draw.
 struct GpuDraw {
@@ -199,6 +199,15 @@ struct GpuRenderer::Parts {
         return std::uint32_t(word * 4);
     }
 
+    // The draw's share, then how the colours lie and those there are.
+    std::uint32_t tint_words(const Tint& tint, std::uint32_t share) {
+        const auto word = std::uint32_t(lights.size());
+        lights.insert(lights.end(), { share, std::uint32_t(tint.over), std::uint32_t(tint.y_shift) });
+        const std::size_t count = tint.over == Tint::Over::flat ? 1 : tint.over == Tint::Over::wall ? 6 : tint.corners.size();
+        for (const auto& [red, green, blue] : std::span(tint.corners).first(count)) lights.push_back(colour_word({ red, green, blue, 0xFF }, 0));
+        return word;
+    }
+
     std::uint32_t floor_light(const FloorLight& light) {
         const auto word = std::uint32_t(lights.size());
         lights.push_back(std::uint32_t(light.y_shift));
@@ -233,7 +242,7 @@ struct GpuRenderer::Parts {
             const auto [first_row, end_row] = rows_of(draw);
             const int slant = draw.slanted ? (draw.height - 1) / 2 : 0;
             if (first_row >= std::min(frame.height, draw.bottom) || end_row <= 0 || draw.left - slant >= frame.width || draw.left + draw.width <= 0) continue;
-            const bool whole = lit || draw.slanted;
+            const bool whole = lit || draw.slanted || (draw.tint && draw.tint->over != Tint::Over::flat);
             const int skip_x = whole ? 0 : std::max(0, draw.clip_left - draw.left), skip_y = whole ? 0 : std::max(0, draw.clip_top - draw.top);
             const int end_x = whole ? draw.width : std::min(draw.width, std::min(draw.clip_right, frame.width) - draw.left), end_y = whole ? draw.height : std::min(draw.height, std::min(draw.bottom, frame.height) - draw.top);
             if (skip_x >= end_x || skip_y >= end_y) continue;
@@ -253,8 +262,9 @@ struct GpuRenderer::Parts {
                 light = std::uint32_t(lights.size());
                 for (const int level : draw.wall_light->lights) lights.push_back(std::uint32_t(level));
             } else if (draw.mix == Mix::share) light = std::uint32_t(draw.share.keep) | std::uint32_t(draw.share.colour) << 8 | std::uint32_t(draw.share.parts) << 16 | std::uint32_t(draw.share.how) << 24;
+            if (draw.tint) light = tint_words(*draw.tint, light);
             const std::uint32_t flags = std::uint32_t(draw.mix) | (draw.floor_light ? 4U : draw.wall_light ? 8U : solid ? kSolid : 0U) | (draw.slanted ? kSlanted : 0U)
-                                      | std::uint32_t(draw.blend) << 5 | std::uint32_t(draw.alpha) << 8 | std::uint32_t(std::clamp(draw.bottom, 0, 0x7FFF)) << 16 | (loose ? kLoose : 0U);
+                                      | (draw.tint ? kTinted : std::uint32_t(draw.blend) << 5) | std::uint32_t(draw.alpha) << 8 | std::uint32_t(std::clamp(draw.bottom, 0, 0x7FFF)) << 16 | (loose ? kLoose : 0U);
             const auto first = solid ? 0U : std::uint32_t(skip_y) * std::uint32_t(draw.width) + std::uint32_t(skip_x);
             draws.push_back({ draw.left + skip_x, draw.top + skip_y, end_x - skip_x, std::uint32_t(end_y - skip_y) | std::uint32_t(draw.width) << 16, *cel + first, *row, light, flags });
         }

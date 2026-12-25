@@ -55,14 +55,14 @@ has now.
    A monster that's hit or blocks gets its shape drawn behind it, a pixel
    wider all round, in its life's colour for three ticks (video-drivers.md
    "What the 3D drivers add"). `tests/test_hit_flash.cpp`.
-3. **Coloured light** (Glide / Direct3D only). The light records already
-   carry RGB (lighting.md: the environment's colour, missiles' and
-   objects' lights); the software path uses the intensity alone. d2d's
-   RGB framebuffer can tint by it. Both drivers make a vertex colour of
-   light × channel / 255 (Glide `FUN_0050dc30`, `FUN_0050dbe0`; Direct3D
-   `FUN_006b9780`, `FUN_006b9730`) and the card multiplies the texture by
-   it. Behind a toggle.
-   - Cost: a day or two.
+3. **Coloured light** (Glide / Direct3D only). Done, on every renderer:
+   `--toggle coloured_light=on`, off by default (deviations.md improvement
+   30). Each light adds its own colour to the grid (lighting.md "Colour"),
+   and a draw's vertex colours (`Tint`: one for a unit, a floor's 6 x 6
+   corners, a wall's six) multiply its unlit picture. With it on, the world
+   blends in RGB as those drivers do, so no blend looks for the nearest
+   palette colour. `tests/test_light_colour.cpp` (`tools/emu/light_colour.py`),
+   `test_draw_list`, `test_gpu_renderer`.
 4. **Perspective** (Glide / Direct3D only, the Perspective row). The floor
    tilts and sprites move (and some shrink) with depth. The projection
    itself is short and traced to its functions (Glide `0x50dd60`,

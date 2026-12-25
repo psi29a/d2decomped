@@ -6,7 +6,6 @@
 #include <dcc.hpp>
 #include <palette.hpp>
 
-#include <algorithm>
 #include <array>
 #include <cstddef>
 #include <cstdint>

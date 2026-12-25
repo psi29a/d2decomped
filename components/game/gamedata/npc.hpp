@@ -3,6 +3,7 @@
 // monster, an NPC and an object are made from.
 #pragma once
 
+#include <light_colour.hpp>
 #include <rules.hpp>
 
 #include <array>
@@ -122,6 +123,7 @@ struct Npc {
     bool group = false;                  // made by an object group (ObjectRooms::groups), after its room's presets
     bool preoperated = false;            // a PreOperate object that starts opened (ON)
     int light = 0;                       // a monster's light radius, subtiles (MonStats2 Light)
+    d2d::rules::LightColour light_colour;   // ... and its colour (light-r / -g / -b), or an object's (Red, Green, Blue)
     int bleed = 0;                       // MonStats2 bleed: how much blood it sheds
     int trans_lvl = 0;                   // MonStats TransLvl: its palshift.dat colour (Fallen 0, Carver 1 ...)
     // The palshift.dat table a colour is drawn with, -1 none (FUN_00477530): 0 and 1 only on the Necromancer's skeletons.

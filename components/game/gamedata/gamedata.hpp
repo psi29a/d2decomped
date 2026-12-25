@@ -13,6 +13,7 @@
 #include <cube.hpp>
 #include <d2s_items.hpp>
 #include <level_ids.hpp>
+#include <light_colour.hpp>
 #include <mon_equip.hpp>
 #include <monsters.hpp>
 #include <montypes.hpp>
@@ -158,6 +159,7 @@ struct GameData : ScreenLayouts {
         std::string file;
         int frames = 1, x = 0, y = 0, rate = 16, trans = 3, radius = 0, init_radius = 0;
         bool predraw = false;
+        d2d::rules::LightColour light_colour;
         std::array<int, 4> height{};
         [[nodiscard]] int dy(int cls) const { return y + (cls >= 0 && cls < 4 ? height[std::size_t(cls)] : 75); }
     };
@@ -535,6 +537,7 @@ struct GameData : ScreenLayouts {
                          // and at its range's end too when AlwaysExplode (+0x18c) (FUN_004d2d70).
                          std::string explosion_name; const MissileInfo* explosion = nullptr; bool always_explode = false;
                          int light = 0;   // Light: its light radius, subtiles
+                         d2d::rules::LightColour light_colour;   // Red, Green, Blue
                          int flicker = 0; // Flicker: how much more it may be, a draw a frame
                          int size = 0;    // Size: its unit collision shape (rules::missile_touches; 0 strikes none)
                          int trans = 0;   // Trans (record +0x18d): 1 additive, 2 multiply (FUN_004720xx: draw modes 3 / 4)
@@ -662,6 +665,11 @@ constexpr std::array kBuiltLevels{ 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 1
 
 std::vector<std::string> split_variants(std::string_view text);
 std::unordered_map<std::string, std::size_t> id_rows(const d2d::txt::Table& table);
+// Red, Green and Blue of a row, 0..255 each.
+template <class Cell> d2d::rules::LightColour colour_cells(const Cell& cell, std::string_view red = "Red", std::string_view green = "Green", std::string_view blue = "Blue") {
+    const auto channel = [&](std::string_view column) { return std::uint8_t(std::atoi(std::string(cell(std::string(column))).c_str())); };
+    return { channel(red), channel(green), channel(blue) };
+}
 int level_light(std::string_view intensity, std::string_view red, std::string_view green, std::string_view blue);
 Npc monster_npc(const GameData& game_data, const d2d::txt::Table& monstats, const d2d::txt::Table& ms2,
                 const std::unordered_map<std::string, std::size_t>& ms2_rows, std::size_t row);

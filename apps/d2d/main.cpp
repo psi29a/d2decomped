@@ -52,6 +52,7 @@
 #include "render/draw_list.hpp"
 #include "render/gpu_screen.hpp"
 #include "render/hit_flash.hpp"
+#include "render/tile_blit.hpp"
 #include "render/world_view.hpp"
 #include "scene.hpp"
 #include "screen.hpp"
@@ -2776,6 +2777,7 @@ int main(int argc, char** argv) try {
             { "click_keys", &g_click_keys },       // Attack / Use and Right-hand Skill on more keys (Mouse 3..5)
             { "wasd_move", &g_wasd_move },         // W, A, S, D walk the player (off by default)
             { "coop_lobby", &g_coop_lobby },       // SINGLE PLAYER / COOP, partners pick their characters on character select
+            { "coloured_light", &g_coloured_light },   // lights in their own colours, as the 3D drivers (off by default)
             { "hit_flash", &g_hit_flash },         // a struck monster's shape behind it in its life's colour, as the 3D drivers (off by default)
             { "light_grid", &g_light_grid },       // the light grid over the whole view, not game.exe's 48 x 48
             { "splash_centre", &g_splash_centre }, // rain splashes and mud bubbles centred on their water
@@ -2801,7 +2803,7 @@ int main(int argc, char** argv) try {
             }
             const auto toggle = std::ranges::find(kToggles, name, &std::pair<std::string_view, bool*>::first);
             if (toggle == std::end(kToggles) || (value != "on" && value != "off")) {
-                d2d::log::warn("--toggle: unknown '{}' (known: trans_roof, autoloot, autoparty, pad_controls, click_keys, wasd_move, coop_lobby, hit_flash, light_grid, splash_centre, unit_slide, hwcursor, direct_casts, dismiss_effects, touch_classic_hud; values on|off; scalemode=pixelart|nearest|linear)", std::string(item));
+                d2d::log::warn("--toggle: unknown '{}' (known: trans_roof, autoloot, autoparty, pad_controls, click_keys, wasd_move, coloured_light, coop_lobby, hit_flash, light_grid, splash_centre, unit_slide, hwcursor, direct_casts, dismiss_effects, touch_classic_hud; values on|off; scalemode=pixelart|nearest|linear)", std::string(item));
                 continue;
             }
             *toggle->second = value == "on";

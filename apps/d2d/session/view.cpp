@@ -28,6 +28,7 @@
 #include <level.hpp>
 #include <level_ids.hpp>
 #include <light.hpp>
+#include <light_colour.hpp>
 #include <log.hpp>
 #include <monsters.hpp>
 #include <object_ids.hpp>
@@ -531,8 +532,16 @@ Lighting frame_light(const Scene& scene, const View& view, float cam_x, float ca
     const auto [player_x, player_y] = player_at ? *player_at : std::pair{ cam_x, cam_y };
     lighting.ambient = ambient;
     lighting.environment = view.day.environment;
+    using d2d::rules::LightColour;
+    using namespace d2d::rules::level_ids;
+    lighting.environment_colour = view.day.colour(act_of(view.level->id), view.level->id);
+    const auto own_colour = [&](const Level& level) { return level.light >= 0 ? level.light_colour : lighting.environment_colour; };
+    constexpr LightColour kRed{ 0xff, 0x40, 0x30 };                        // FUN_0046bdd0, FUN_0046bd50; a dip keeps the fill's own (FUN_0046ad10)
+    const bool reddened = event_light >= 0 && (view.level->id == kDenOfEvil || view.level->id == kRiverOfFlame || view.level->id == kChaosSanctuary);
+    const LightColour fill_colour = reddened ? kRed : own_colour(*view.level);
     if (g_light_grid) lighting.grid.reset(int(cam_x * 5), int(cam_y * 5), ambient, half * 2);
     else lighting.grid.reset(int(player_x * 5), int(player_y * 5), ambient);
+    if (g_coloured_light) lighting.grid.take_colours(fill_colour);
     // The whole grid is the player's room. Each other near room of another
     // level keeps that level's ambient (FUN_00474610, FUN_00619730).
     const int player_id = view.level->id;
@@ -543,7 +552,8 @@ Lighting frame_light(const Scene& scene, const View& view, float cam_x, float ca
     for (const auto& near_room : d2d::game::automap_rooms(scene, *view.level, player_x, player_y)) {
         if (near_room.level == nullptr || near_room.level == view.level) continue;
         border_rooms.push_back({ near_room.x, near_room.y, near_room.width, near_room.height,
-                                  d2d::rules::border_room_light(near_room.level->id, near_room.level->light, view.day.intensity(), dip_light, view.diablo_red) });
+                                  d2d::rules::border_room_light(near_room.level->id, near_room.level->light, view.day.intensity(), dip_light, view.diablo_red),
+                                  d2d::rules::release_light(near_room.level->id, view.diablo_red) >= 0 ? kRed : own_colour(*near_room.level) });
     }
     lighting.grid.paint_border_rooms(view.level->world_x, view.level->world_y, border_rooms);
     for (int j = 0; j < lighting.grid.grid_size; ++j)                            // what walls light (FUN_004756d0)
@@ -565,20 +575,20 @@ Lighting frame_light(const Scene& scene, const View& view, float cam_x, float ca
         ease.seen = now;
         return ease.radius8;
     };
-    auto stamp8 = [&](float x, float y, int radius8, bool shadowed) {
+    auto stamp8 = [&](float x, float y, int radius8, bool shadowed, LightColour colour) {
         if (radius8 <= 0) return;
         lighting.stamps.push_back({ int(x * 40), int(y * 40), radius8, shadowed });
-        if (shadowed) lighting.grid.stamp_shadowed(int(x * 40), int(y * 40), radius8, 255);
-        else lighting.grid.stamp(int(x * 40), int(y * 40), radius8, 255);
+        if (shadowed) lighting.grid.stamp_shadowed(int(x * 40), int(y * 40), radius8, 255, colour);
+        else lighting.grid.stamp(int(x * 40), int(y * 40), radius8, 255, colour);
     };
     // A light of type 0 (`own`: the player's) or 1 at `quality` (rules::light_radius8);
     // type 0 is shaded above quality 1 (FUN_004755a0, LAB_00475661).
-    auto typed8 = [&](float x, float y, int radius8, int type, bool own = false) {
-        stamp8(x, y, d2d::rules::light_radius8(quality, type, own, radius8), type == 0 && quality > 1);
+    auto typed8 = [&](float x, float y, int radius8, int type, LightColour colour, bool own = false) {
+        stamp8(x, y, d2d::rules::light_radius8(quality, type, own, radius8), type == 0 && quality > 1, colour);
     };
-    auto stamp = [&](float x, float y, int radius) { typed8(x, y, std::min(radius, 18) * 8, 1); };
-    auto lamp = [&](std::uint64_t key, float x, float y, int radius, int type, bool own = false, int first = -1) {
-        typed8(x, y, eased(key, radius, first < 0 ? radius : first), type, own);
+    auto stamp = [&](float x, float y, int radius, LightColour colour) { typed8(x, y, std::min(radius, 18) * 8, 1, colour); };
+    auto lamp = [&](std::uint64_t key, float x, float y, int radius, int type, LightColour colour, bool own = false, int first = -1) {
+        typed8(x, y, eased(key, radius, first < 0 ? radius : first), type, colour, own);
     };
     // Type 2 (objects', FUN_004bc580): the shade is kept from the light's first
     // stamp (FUN_004750f0, +0x2c) and made again only for a new radius
@@ -587,7 +597,7 @@ Lighting frame_light(const Scene& scene, const View& view, float cam_x, float ca
     // `made`: the unit's making (a portal slot holds a new one), 0 for one that's always there.
     struct Shade { const Level* level = nullptr; int radius8 = 0; std::uint32_t made = 0, seen = 0; std::vector<int> square; };
     static std::unordered_map<std::uint64_t, Shade> shades;      // by light, as eases
-    auto lamp_static = [&](std::uint64_t key, float x, float y, int radius8, std::uint32_t made = 0) {
+    auto lamp_static = [&](std::uint64_t key, float x, float y, int radius8, LightColour colour, std::uint32_t made = 0) {
         if (radius8 <= 0) return;
         const int light_x = int(x * 40), light_y = int(y * 40);
         auto& shade = shades[key];
@@ -596,13 +606,13 @@ Lighting frame_light(const Scene& scene, const View& view, float cam_x, float ca
                           return view.level->blocked((float(subtile_x) + 0.5f) / 5, (float(subtile_y) + 0.5f) / 5, 0x22); }) };
         shade.seen = now;
         lighting.stamps.push_back({ light_x, light_y, radius8, true });
-        lighting.grid.stamp_shaded(light_x, light_y, radius8, 255, shade.square);
+        lighting.grid.stamp_shaded(light_x, light_y, radius8, 255, shade.square, colour);
     };
     // A unit's light sits at its position + 4 eighths (FUN_00474160: (x >> 13) + 4);
     // objects' cells already hold that half subtile.
     constexpr float kHalfSubtile = 0.1f;                                   // 4 eighths of a subtile, in cells
-    lamp(1, player_x + kHalfSubtile, player_y + kHalfSubtile, std::max(0, 13 + view.light_bonus), 0, true);   // FUN_00460930: 13 + the bonus, capped at 18
-    for (const auto& other : view.others) lamp(0x100000000ull + other.id, other.unit.x + kHalfSubtile, other.unit.y + kHalfSubtile, 13, 0);   // every player's own (their bonus isn't sent)
+    lamp(1, player_x + kHalfSubtile, player_y + kHalfSubtile, std::max(0, 13 + view.light_bonus), 0, LightColour{}, true);   // FUN_00460930: 13 + the bonus, capped at 18
+    for (const auto& other : view.others) lamp(0x100000000ull + other.id, other.unit.x + kHalfSubtile, other.unit.y + kHalfSubtile, 13, 0, LightColour{});   // every player's own (their bonus isn't sent)
     static constexpr std::array<std::string_view, 8> kModes{ "NU", "OP", "ON", "S1", "S2", "S3", "S4", "S5" };
     auto lit = [&](const Npc& npc, std::string_view mode) {
         const auto found = std::ranges::find(kModes, mode.empty() ? std::string_view(npc.mode) : mode);
@@ -614,19 +624,19 @@ Lighting frame_light(const Scene& scene, const View& view, float cam_x, float ca
         if (state && state->hidden) continue;
         const std::uint64_t key = 2ull << 32 | i;
         const int lit_now = lit(npc, state ? state->mode : std::string_view{});
-        lamp_static(key, state ? state->x : npc.x, state ? state->y : npc.y, eased(key, lit_now, lit_now));
+        lamp_static(key, state ? state->x : npc.x, state ? state->y : npc.y, eased(key, lit_now, lit_now), npc.light_colour);
     }
     for (const auto& neighbour : view.level->nearby)                  // the torches over the level's edge
         for (std::size_t i = 0; i < neighbour.level->npcs.size(); ++i) {
             const auto& npc = neighbour.level->npcs[i];
-            lamp_static(7ull << 56 | std::uint64_t(neighbour.level->id) << 32 | i, npc.x + float(neighbour.dx), npc.y + float(neighbour.dy), std::min(lit(npc, {}), 18) * 8);
+            lamp_static(7ull << 56 | std::uint64_t(neighbour.level->id) << 32 | i, npc.x + float(neighbour.dx), npc.y + float(neighbour.dy), std::min(lit(npc, {}), 18) * 8, npc.light_colour);
         }
     const bool open_den = view.level->id == d2d::rules::level_ids::kDenOfEvil && den_open(view);
     // FUN_004ae210: every monster unit's, a merc's and a summon's too; type 0 (0x4ae2ea), so the walls shade it.
     const auto monster_lamp = [&](int id, int type, const Npc& npc, const UnitState& unit, bool unique = false) {
         const auto& types = scene.monsters.types;
         const bool evil = type >= 0 && std::size_t(type) < types.size() && types[std::size_t(type)].align != 1 && types[std::size_t(type)].align != 2;
-        lamp(4ull << 32 | std::uint32_t(id), unit.x + kHalfSubtile, unit.y + kHalfSubtile, d2d::rules::monster_light(std::max(npc.light, gear_light(scene, npc)), unique, open_den && evil), 0);
+        lamp(4ull << 32 | std::uint32_t(id), unit.x + kHalfSubtile, unit.y + kHalfSubtile, d2d::rules::monster_light(std::max(npc.light, gear_light(scene, npc)), unique, open_den && evil), 0, npc.light_colour);
     };
     for (const auto& monster : view.monsters)
         if (monster.alive()) monster_lamp(monster.id, monster.type, monster.npc, monster.unit, monster.boss != d2d::rules::Boss::none && monster.boss != d2d::rules::Boss::minion);
@@ -636,7 +646,7 @@ Lighting frame_light(const Scene& scene, const View& view, float cam_x, float ca
         for (const auto& pet : *pets) if (!dying(pet.mode)) monster_lamp(pet.id, pet.type, pet.npc, pet.unit);
     const auto cast_lit = [&](std::uint64_t unit_key, const UnitState& unit) {   // from 1 up (FUN_004c5680)
         const std::uint32_t start = unit.cast_lights > 0 ? unit.cast_lights : unit.mode_ms;   // a player's goes with its mode
-        if (unit.cast_light > 0) lamp(8ull << 56 ^ unit_key << 32 ^ start, unit.x + kHalfSubtile, unit.y + kHalfSubtile, unit.cast_light, 1, false, 1);
+        if (unit.cast_light > 0) lamp(8ull << 56 ^ unit_key << 32 ^ start, unit.x + kHalfSubtile, unit.y + kHalfSubtile, unit.cast_light, 1, unit.cast_colour, false, 1);
     };
     cast_lit(0xffffff, view.player);
     for (const auto& other : view.others) cast_lit(0x800000ull | (other.id & 0x3fffffu), other.unit);
@@ -646,8 +656,9 @@ Lighting frame_light(const Scene& scene, const View& view, float cam_x, float ca
         for (const auto& pet : *pets) if (!dying(pet.mode)) cast_lit(std::uint32_t(pet.id) & 0x3fffffu, pet.unit);
     for (const auto& portal : view.portals) {                      // its mode's Lit (Lit1 while it opens, then Lit2 ...)
         const auto key = 5ull << 32 | std::uint32_t(portal.which);
-        const int lit_now = int(portal_look(scene, portal.which).lit[std::size_t(d2d::game::mode_index(portal_mode(scene, portal, now).first))]) >> 1;
-        lamp_static(key, portal.x, portal.y, eased(key, lit_now, lit_now), portal.born);
+        const auto& look = portal_look(scene, portal.which);
+        const int lit_now = int(look.lit[std::size_t(d2d::game::mode_index(portal_mode(scene, portal, now).first))]) >> 1;
+        lamp_static(key, portal.x, portal.y, eased(key, lit_now, lit_now), look.light_colour, portal.born);
     }
     const auto shot_light = [](const View::Shot& missile) { return missile.light >= 0 ? missile.light : missile.info->light; };
     struct Flicker { int radius8 = 0, heading = 0; std::uint32_t ticked = 0, seen = 0; d2d::rules::Rng seed; };
@@ -655,7 +666,7 @@ Lighting frame_light(const Scene& scene, const View& view, float cam_x, float ca
     const auto shine = [&](const View::Shot& missile) {
         if (!missile.info) return;
         const int light = shot_light(missile);
-        if (light <= 0 || missile.info->flicker <= 0) { stamp(missile.x, missile.y, light); return; }
+        if (light <= 0 || missile.info->flicker <= 0) { stamp(missile.x, missile.y, light, missile.info->light_colour); return; }
         const std::uint64_t key = std::uint64_t(missile.host_born) << 32 ^ std::uint64_t(std::uint32_t(missile.info->id)) << 20 ^ std::uint64_t(std::uint32_t(missile.dir)) << 8
                                 ^ (missile.motion.none() && missile.info->vel == 0 ? std::uint64_t(std::uint32_t(missile.x * 5)) << 14 ^ std::uint32_t(missile.y * 5) : 0u);
         const auto [found, fresh] = flickers.try_emplace(key, Flicker{ std::min(light, 18) * 8, std::min(light, 18), now, now, d2d::rules::Rng{ std::uint32_t(key >> 32) ^ std::uint32_t(key) } });
@@ -665,20 +676,19 @@ Lighting frame_light(const Scene& scene, const View& view, float cam_x, float ca
             flame.radius8 += std::clamp(flame.heading * 8 - flame.radius8, -8, 8);
         }
         flame.seen = now;
-        typed8(missile.x, missile.y, flame.radius8, 1);
+        typed8(missile.x, missile.y, flame.radius8, 1, missile.info->light_colour);
     };
     for (const auto& missile : view.missiles) shine(missile);
     for (const auto& missile : effects) shine(missile);
     std::erase_if(flickers, [&](const auto& entry) { return now - entry.second.seen > 2000; });
     // States' overlays light their unit (Overlay.txt: InitRadius growing to
-    // Radius, FUN_00474160 / FUN_00474290); a plain light, its colour
-    // dropped like every light's here.
+    // Radius, FUN_00474160 / FUN_00474290).
     auto overs = [&](const Unit& unit, float x, float y) {
         for (std::size_t k = 0; k < unit.overs.size(); ++k) {
             const auto& overlay = unit.overs[k];
             if (overlay.overlay->radius > 0 && d2d::rules::overlay_frame(now - overlay.start, overlay.overlay->rate, overlay.overlay->frames, overlay.once) >= 0)
                 lamp(6ull << 56 ^ std::uint64_t(reinterpret_cast<std::uintptr_t>(overlay.overlay)) ^ std::uint64_t(std::uint32_t(unit.npc)) << 40 ^ overlay.start,
-                     x, y, overlay.overlay->radius, 1, false, overlay.overlay->init_radius);   // type 1 (0x470555)
+                     x, y, overlay.overlay->radius, 1, overlay.overlay->light_colour, false, overlay.overlay->init_radius);   // type 1 (0x470555)
         }
     };
     for (const auto& each_unit : units) overs(each_unit, each_unit.x, each_unit.y);

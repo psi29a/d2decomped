@@ -161,9 +161,9 @@ void list_world(DrawList& list, int screen_w, const Scene& scene, const Level& l
 // them from PL2 +0x33500 additive and +0x43500 multiply): palette::blend.
 // `trans`: a missile's Missiles.txt Trans, its draw mode (0 opaque). True when a pixel lands on screen.
 bool list_frame(DrawList& list, int screen_w, const d2d::dcc::Frame& frame, const d2d::palette::Palette& pal,
-                int anchor_x, int anchor_y, int trans = 0);
+                int anchor_x, int anchor_y, int trans = 0, const Tint* tint = nullptr);
 // A DC6 frame, its origin at (anchor_x, anchor_y).
-void list_sprite(DrawList& list, const d2d::dc6::Frame& frame, const d2d::palette::Palette& pal, int anchor_x, int anchor_y, Mix mix);
+void list_sprite(DrawList& list, const d2d::dc6::Frame& frame, const d2d::palette::Palette& pal, int anchor_x, int anchor_y, Mix mix, const Tint* tint = nullptr);
 
 // Draw a composite's current frame with its feet at (anchor_x, anchor_y):
 // every loaded layer, in the COF's per-(direction, frame) draw order.
@@ -219,7 +219,7 @@ void draw_composite(const Canvas& framebuffer, const Scene::PlayerAnim& anim,
                     const d2d::palette::Palette& pal, int dir_want,
                     std::uint32_t elapsed_ms, int anchor_x, int anchor_y, int trans = -1, bool last_shown = true);
 void list_composite(DrawList& list, int screen_w, const Scene::PlayerAnim& anim, const d2d::palette::Palette& pal, int dir_want,
-                    std::uint32_t elapsed_ms, int anchor_x, int anchor_y, int trans = -1, bool last_shown = true);
+                    std::uint32_t elapsed_ms, int anchor_x, int anchor_y, int trans = -1, bool last_shown = true, const Tint* tint = nullptr);
 
 // A unit's shadow (driver +0x90, 0x5122e0 → FUN_00608d60): each frame
 // from its bottom row up, every other row, a row up and a pixel left each

@@ -3,6 +3,7 @@
 // more than one renderer can draw it (docs/design/rendering.md "The draw list").
 #pragma once
 
+#include <light_colour.hpp>
 #include <palette.hpp>
 
 #include <array>
@@ -47,6 +48,18 @@ struct WallLight {
     std::array<int, 6> lights{};
 };
 
+// Coloured light: what a picture's colours are multiplied by, x / 255 a channel.
+struct Tint {
+    enum class Over : std::uint8_t {
+        flat,       // corners[0] all over
+        floor,      // the 6 x 6 corners of a floor's 5 x 5 blocks, row by row
+        wall,       // six, at the edges of its 32-pixel columns
+    };
+    Over over = Over::flat;
+    int y_shift = 0;                                 // FloorLight's
+    std::array<d2d::rules::LightColour, 36> corners{};
+};
+
 enum class Mix : std::uint8_t {
     opaque,
     table,      // through the PL2 table `Draw::blend`
@@ -82,6 +95,7 @@ struct Draw {
     const d2d::palette::Palette* palettes = nullptr;
     const FloorLight* floor_light = nullptr;
     const WallLight* wall_light = nullptr;
+    const Tint* tint = nullptr;                      // in place of a light; a floor or wall one, unclipped too
     const Hole* hole = nullptr;
     int alpha = 0xFF;                                // Mix::hole's, away from the hole
     Mix mix = Mix::opaque;
@@ -99,6 +113,7 @@ struct DrawList {
     std::deque<d2d::palette::Palette> palettes;
     std::deque<FloorLight> floor_lights;
     std::deque<WallLight> wall_lights;
+    std::deque<Tint> tints;
     std::deque<Hole> holes;
     std::deque<std::vector<std::uint8_t>> loose;     // pictures of this frame alone
     std::vector<std::shared_ptr<const void>> held;   // what else must last as long
@@ -117,6 +132,9 @@ private:
 
 // `pal` with each colour times the tint / 255, the alphas as they are.
 [[nodiscard]] d2d::palette::Palette scaled(const d2d::palette::Palette& pal, d2d::palette::Rgba tint);
+
+// The draws from `first` on blend in RGB as the 3D drivers do, not through the PL2's tables.
+void blend_in_rgb(DrawList& list, std::size_t first);
 
 // The screen rows it covers, unclipped.
 [[nodiscard]] Rows rows_of(const Draw& draw);
