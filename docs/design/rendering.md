@@ -76,14 +76,13 @@ Not worth doing: OpenGL and RAVE (never built), a live windowed switch
 (no game.exe driver has one; d2d has Alt+Enter), the 1344×700 size
 (nothing found selects it; widescreen covers it), the texture caches.
 
-## The draw list (for perspective)
+## The draw list
 
 Instead of blitting straight into pixels, the world renderer would produce
 a list (cel, position, depth, draw mode, corner light, tint) and a back end
 would turn it into pixels: the CPU one as now, a GPU one (SDL3, below)
 for perspective, larger scales and smooth light. Depth sorting would move
-into one place. Nothing above needs it except perspective, so it waits
-until perspective is wanted.
+into one place. The GPU back end needs it, so it comes first.
 
 ## SDL3 or Vulkan (#1273)
 
@@ -106,14 +105,20 @@ random sprites, not game scenes):
   Android devices), Direct3D 12 and Metal.
 - **The CPU renderer stays.** It's the reference, and SDL's GPU API
   doesn't list the Vita or the 3DS. It takes 2.0 to 2.5 ms a frame at 800
-  wide and 3.9 to 5.9 at 1400 on that desktop, so a GPU back end is for
-  the 3D look and for slow devices.
+  wide and 3.9 to 5.9 at 1400 on that desktop, so expect the gain on slow
+  devices and wide views.
 
 Not tried: perspective, game scenes, other cards, Direct3D 12, Metal.
 
-The order: the hit silhouette and coloured light on the CPU, then the draw
-list, then an optional 3D mode on SDL's 2D renderer, with perspective last.
-Exact blends on the GPU wait for a device that needs them.
+The maintainer's rule (2026-12-25): use the hardware wherever it can do the
+job. So the GPU back end becomes the default where SDL's GPU API runs, and
+the CPU one stays as the fallback and the reference its frames are compared
+with. The default look stays DirectDraw's, exact blends included; the 3D
+drivers' look is an option.
+
+The order: the draw list, the GPU back end for today's look (its frames
+equal to the CPU's), the hit silhouette and coloured light, then
+perspective. Each step gets before and after pictures of the same scenes.
 
 ## Widescreen (done, opt-in)
 
