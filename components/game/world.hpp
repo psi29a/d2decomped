@@ -683,7 +683,7 @@ struct World {
     void rescue_update(std::uint32_t now_ms);             // the cages, the prisoners' asks (a5q2)
     void prison_update(std::uint32_t now_ms);             // frozen Anya, her thaw, Nihlathak's throne (a5q3)
     void nihlathak_leaves();                              // his talkers reset as he goes (FUN_005893e0 -> FUN_00589340)
-    void act5_hide();                                     // who's gone: town Nihlathak, fana, drehyaiced (a5q3)
+    void act5_hide(bool frozen_stays = false);                                     // who's gone: town Nihlathak, fana, drehyaiced (a5q3)
     bool anya_portal(std::uint32_t now_ms);               // Anya's red portal to the temple (a5q4); false when not made
     bool act5_operate(int npc_index, std::uint32_t now_ms);   // frozen Anya (OperateFn 67)
     std::uint32_t fana_at = 0;             // a5q3: the Frozen River marker's event 7 (FUN_0058a500), 25 frames on

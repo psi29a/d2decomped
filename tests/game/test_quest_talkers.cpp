@@ -2,7 +2,8 @@
 // test-links: game
 // A quest that takes an NPC away resets its talkers first (FUN_00573180, flag 0): the list is
 // emptied and each talker's interaction ends (FUN_00554190). Nihlathak's leave of Harrogath
-// (FUN_005893e0 -> FUN_00589340) goes whoever is listed. The real World on made-up levels.
+// (FUN_005893e0 -> FUN_00589340) goes whoever is listed; the frozen Anya (FUN_005890b0) stays while
+// anyone is. The real World on made-up levels.
 
 #include <gamedata.hpp>
 #include <level.hpp>
@@ -59,6 +60,27 @@ int main() try {
     assert(world.npc_talkers.find(std::pair{ town->id, 0 }) == world.npc_talkers.end());
     assert(world.actor->talking[0] == -1);
     assert(world.npc_states[0].hidden);
+    // The frozen Anya, listed: Malah's scroll (20132) sends Anya home (+0x84 2); the frozen one's talkers
+    // reset and she stays; unlisted she goes.
+    for (const bool listed : { true, false }) {
+        GameData frozen_data;
+        auto river = std::make_unique<Level>();
+        with_npc(*river, d2d::rules::act5_detail::kFrozenRiver, d2d::rules::PrisonQuest::kFrozen);
+        const Level* river_at = river.get();
+        frozen_data.levels[d2d::rules::act5_detail::kFrozenRiver] = std::move(river);
+        World home(&frozen_data, -1, -1);
+        home.level = river_at;
+        home.npc_states.assign(1, UnitState{});
+        if (listed) list_talker(home, *river_at, 0);
+        home.prison = {};
+        home.prison.anya = 1;
+        d2d::rules::quest::set(home.quests(), d2d::rules::PrisonQuest::kQuest, 1);
+        home.act5_said(d2d::rules::PrisonQuest::kMalah, d2d::rules::PrisonQuest::kScroll);
+        assert(home.prison.anya == 2);
+        assert(home.npc_talkers.empty());
+        assert(home.npc_states[0].hidden == !listed);
+        if (listed) assert(home.actor->talking[0] == -1);
+    }
     std::printf("OK: a quest that takes an NPC away resets its talkers\n");
     return 0;
 } catch (const std::exception& error) {

@@ -177,7 +177,15 @@ auto World::act5_said(int hc_idx, int message_string) -> void {
             d2d::log::info("Prison of Ice: {} gives {}", hc_idx == d2d::rules::PrisonQuest::kAnya ? "Anya" : "Malah", heard.give);
         }
         if (heard.anya_home) {
-            act5_hide();
+            // FUN_005890b0 over the monsters of class 0x20f: with anyone listed on her the frozen one's
+            // talkers are reset and she stays (till her level comes up again); else her unit goes.
+            const Level* river = game_data->level(d2d::rules::act5_detail::kFrozenRiver);
+            bool stays = false;
+            if (river)
+                for (std::size_t i = 0; i < river->npcs.size(); ++i)
+                    if (river->npcs[i].hc_idx == d2d::rules::PrisonQuest::kFrozen && npc_talkers.contains({ river->id, int(i) }))
+                        stays = clear_talkers(river->id, int(i)) || stays;
+            act5_hide(stays);
             d2d::log::info("Prison of Ice: Anya goes home");
         }
         if (betrayal.said(quests(), hc_idx, message_string)) act5_chain();
@@ -443,7 +451,8 @@ auto World::nihlathak_leaves() -> void {
 // +0x88 is set (FUN_005893e0 -> FUN_00589340: unit flag 1); fana once she's
 // thawed (removed, FUN_0064c370); drehyaiced once Anya's home (FUN_005890b0);
 // Anya's frozen till then (not in town: InitFn 66 makes her at +0x84 2).
-auto World::act5_hide() -> void {
+// `frozen_stays`: Anya's home found talkers on the frozen one (FUN_005890b0 leaves her unit).
+auto World::act5_hide(bool frozen_stays) -> void {
         // Anya in town (InitFn 66, FUN_0058eac0 / FUN_005891d0): within 1 of her
         // marker (459) once +0x84 is 2.
         if (const Level* town = game_data->level(d2d::rules::level_ids::kHarrogath); town && prison.anya == 2
@@ -461,7 +470,7 @@ auto World::act5_hide() -> void {
             if (level->id == d2d::rules::level_ids::kHarrogath && npc.hc_idx == d2d::rules::act5_detail::kNihlathak) npc_states[i].hidden = prison.town_left;
             if (npc.object_id == d2d::rules::PrisonQuest::kFana) npc_states[i].hidden = prison.anya != 0 && !prison.thawing;
             // 0x589540: the frozen one's unit gone once she is home.
-            if (npc.hc_idx == d2d::rules::PrisonQuest::kFrozen) npc_states[i].hidden = prison.anya == 2;
+            if (npc.hc_idx == d2d::rules::PrisonQuest::kFrozen && !frozen_stays) npc_states[i].hidden = prison.anya == 2;
         }
     }
 
