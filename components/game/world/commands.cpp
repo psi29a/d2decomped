@@ -1217,6 +1217,7 @@ auto World::apply(const Command& command, std::uint32_t now_ms) -> void {
             entry = *found;
         }
         if (actor->pmode < 0) actor->item_charge = entry;
+        actor->attack_pad = use_skill.pad;
         const auto* skill = game_data->skills.get(use_skill.skill);
         // A player named (unit_type 0) is struck when they're the actor's foe (FUN_00554200: two players go to
         // FUN_0055b300(attacker, struck, 8), the attacker's relation): a melee attack walks up and swings at

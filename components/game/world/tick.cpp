@@ -705,9 +705,11 @@ auto World::tick_level(std::span<const Order> orders, std::uint32_t now_ms, std:
             for (const auto& order : orders) if (order.player == player.id) cmds.push_back(order.command);
             // A skill command this tick means the button is still down, left or
             // right. A spell was ignored here, so a held cast stopped after one.
-            const bool button = std::ranges::any_of(cmds, [](const Command& command) {
-                return std::holds_alternative<cmd::Move>(command) || std::holds_alternative<cmd::UseSkill>(command);
-            });
+            // A mouse's walk is that button too; a pad's is its stick, which says nothing of the skill's button.
+            const bool casts = std::ranges::any_of(cmds, [](const Command& command) { return std::holds_alternative<cmd::UseSkill>(command); });
+            const bool walks = std::ranges::any_of(cmds, [](const Command& command) { return std::holds_alternative<cmd::Move>(command); });
+            const bool button = casts || (walks && !actor->attack_pad);
+            if (walks && !button && actor->pmode < 0) actor->attack_mon = actor->attack_player = -1;   // let go of on the way: the stick steers
             const bool resurrect = std::ranges::any_of(cmds, [](const Command& command) { return std::holds_alternative<cmd::Resurrect>(command); });
             // Back in camp after dying: alone, or in co-op once no one's left alive. A dead
             // hardcore character leaves the game instead (FUN_0054c0e0: flag 4 at 0054c12c,
