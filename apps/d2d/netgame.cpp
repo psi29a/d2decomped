@@ -491,23 +491,7 @@ auto NetGame::handle(const d2d::net::Bytes& packet) -> void {
             d2d::client::own_item_heard(own_items, trade.ours, id, packet[1], std::move(parsed->item));
             break;
         }
-        // Another player's: what they wear is their look. A swap (7, 9)
-        // sends only the incoming item, so it pushes out that slot's old one.
-        // The weapon switch (0x17, FUN_004c3980) is the same: the item's
-        // old self and its slot's go, it goes in. Slots 0xb / 0xc aren't
-        // drawn; game.exe redoes the look only for 4 / 5.
-        // 0x4c3b00.
-        auto& worn = unit_at(0, owner).worn;
-        std::erase_if(worn, [&](const auto& entry) { return entry.first == id || entry.second.slot == parsed->item.slot; });
-        if (parsed->item.location == d2d::d2s::item_location::kEquipped) {
-            // FUN_00623d60's component is 5 for the wielded throwing weapon
-            // and 6 for the off-hand one. The item bits lack that distinction.
-            constexpr int kWeaponComponent = 5;
-            using namespace d2d::d2s::body_location;
-            parsed->item.wielded = packet[3] == kWeaponComponent
-                && (parsed->item.slot == kRightArm || parsed->item.slot == kLeftArm);
-            worn[id] = std::move(parsed->item);
-        }
+        d2d::client::worn_item_heard(unit_at(0, owner).worn, id, packet[3], std::move(parsed->item));
         break;
     }
     case 0x42:   // our cursor's item is gone; 0x45e270, 0x4c2050
