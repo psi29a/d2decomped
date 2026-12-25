@@ -1,15 +1,22 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// test-links: game palette font dc6
-// test-sources: apps/d2d/render/draw_list.cpp
+// test-links: game dt1 palette font dc6 dcc cof
+// test-sources: apps/d2d/common.cpp apps/d2d/scene/render.cpp apps/d2d/render/object_frames.cpp apps/d2d/render/draw_list.cpp apps/d2d/render/tile_blit.cpp apps/d2d/render/world_view.cpp
 // test-includes: apps/d2d
 // The line round a pad's foe (apps/d2d/render/outline.hpp): one pixel touching the shape all round, holes too, and a dark one beyond.
 #include "common.hpp"
 #include "render/draw_list.hpp"
 #include "render/outline.hpp"
+#include "render/tile_blit.hpp"
+#include "render/world_view.hpp"
+#include "scene.hpp"
 
+#include <ds1.hpp>
+#include <dt1.hpp>
+#include <gamedata.hpp>
 #include <palette.hpp>
 
 #include <algorithm>
+#include <array>
 #include <cassert>
 #include <cstddef>
 #include <cstdint>
@@ -56,6 +63,26 @@ int main() try {
     };
     assert(pixel_at(70, 80).g == 0xFF && pixel_at(71, 80) == (Rgba{ 255, 72, 48, 0xFF }));
     assert(pixel_at(70, 81) == (Rgba{ 85, 85, 85, 0xFF }) && pixel_at(71, 81) == (Rgba{ 0, 0, 0, 0xFF }));
+    // A roof's see-through circle is the hero's, though the outline's own hole comes first in the list.
+    d2d::dt1::Tile tile;
+    tile.width = 160;
+    tile.height = 80;
+    tile.type = 15;
+    tile.roof_height = 1;
+    tile.pixels.assign(std::size_t(tile.width) * std::size_t(tile.height), 1);
+    d2d::game::Level level;
+    level.ds1 = d2d::ds1::Map(1, 1, 0, 0);
+    level.picks = { { { 0, 15, &tile } } };
+    const Scene scene;
+    const std::array<d2d::palette::Palette, 32> palettes{};
+    Lighting lighting;
+    lighting.pal = &palettes;
+    assert(g_roof_cutout);
+    const std::size_t before = marks.draws.size();
+    list_world(marks, kScreenWidth, scene, level, 0, 0, 0, {}, -1, -1, nullptr, &lighting, nullptr, nullptr);
+    assert(marks.draws.size() > before);
+    for (std::size_t at = before; at < marks.draws.size(); ++at)
+        assert(marks.draws[at].hole && marks.draws[at].hole->centres.size() == 1);
     std::puts("OK: the line round a shape");
     return 0;
 } catch (const std::exception& error) {

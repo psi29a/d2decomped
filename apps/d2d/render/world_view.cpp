@@ -768,7 +768,7 @@ void list_world(DrawList& list, int screen_w,
         }
     }
     draw_units_through({ 1 << 20, 0 });
-    if (g_roof_cutout) list.holes.push_back(std::move(hole));
+    const Hole* cutout = g_roof_cutout ? &list.holes.emplace_back(std::move(hole)) : nullptr;   // not the list's first: a pad's outline has its own
     for (const auto& roof : roofs) {
         const auto& tile = *roof.tile;
         // Roof — hoist by the DT1's own roof_height.
@@ -778,7 +778,6 @@ void list_world(DrawList& list, int screen_w,
         // (FUN_004dea70 hands its roof_height to FUN_004ddef0, which then
         // fills the table from FUN_0061c0e0): no lamps, and not the level's
         // own light (FUN_00474550 isn't called). A flat one is lit as a floor.
-        const Hole* cutout = g_roof_cutout ? &list.holes.front() : nullptr;
         if (floor_drawn(iso_x - kIsoW / 2, iso_y - (std::abs(tile.height) - kIsoH))) g_drawn.cells.push_back({ roof.cell_x, roof.cell_y, roof.source });
         if (light && tile.roof_height) list_tile(list, tile, (*light->pal)[std::size_t(std::clamp(light->environment, 0, 255) >> 3)], iso_x - kIsoW / 2, iso_y - (std::abs(tile.height) - kIsoH), 255, cutout);
         else if (light) list_tile_lit(list, tile, *light, iso_x - kIsoW / 2, iso_y - (std::abs(tile.height) - kIsoH), roof.cell_x, roof.cell_y, 255, cutout);
