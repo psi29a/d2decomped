@@ -33,6 +33,7 @@
 #include "input/gamepad.hpp"
 #include "input/gamepad_map.hpp"
 #include "input/hw_cursor.hpp"
+#include "input/key_walk.hpp"
 #include "input/keyconfig.hpp"
 #include "input/pointer_events.hpp"
 #include "input/touch/input.hpp"
@@ -437,6 +438,7 @@ static std::array<int, 6> g_automap_options{ 0, 0, 1, 1, 1, 0 };   // d2d.cfg au
 static bool        g_pad_controls = true;
 static bool        g_direct_casts = false;    // host opt-in for touch/controller location casts
 static bool        g_dismiss_effects = false;   // host opt-in for effect dismissal
+static bool        g_wasd_move = false;   // W, A, S, D walk the player as the left stick (deviations.md improvement 25); on: --toggle wasd_move=on
 static bool        g_click_keys = true;   // Configure Controls' Attack / Use and Right-hand Skill keys (deviations.md); off: --toggle click_keys=off
 static keys::Clicks g_click_bindings = keys::kNoClicks;   // d2d.cfg click_attack / click_skill
 static bool        g_coop_lobby = true;   // the title's "SINGLE PLAYER / COOP" and character select's co-op lobby; off: --toggle coop_lobby=off // Configure Controls' gamepad page (deviations.md); off: --toggle pad_controls=off
@@ -887,7 +889,9 @@ int run_windowed(std::vector<std::uint8_t>& framebuffer,
         } else d2d::log::warn("lan: can't host on port {}: {}", g_lan_host_port, listening.error());
     }
     // The left button is down while a source holds it: the physical button or an Attack / Use key.
-    const auto attack_key_held = [&] { return std::ranges::any_of(session.click_keys[keys::kClickAttack], key_held); };
+    // A click key held: not W, A, S or D while they walk (wasd_move, key_walk.hpp).
+    const auto click_key_held = [&](std::uint16_t key) { return !key_walk::takes(session.wasd_move, key) && key_held(key); };
+    const auto attack_key_held = [&] { return std::ranges::any_of(session.click_keys[keys::kClickAttack], click_key_held); };
     // A pad's seat; a new seat's player picks their character (ClientSession::coop_seat's roster).
     const auto take_seat = [&](const Gamepads::Pad& pad) {
         if (const int seat = seats.connect(pad.key, int(pad.id)); seat > 0) session.coop_seat(seat, seats.colour(seat), gamepads.sample(pad.id));
@@ -909,6 +913,7 @@ int run_windowed(std::vector<std::uint8_t>& framebuffer,
     if (!g_no_save) session.key_dir = save_dir;                 // <name>.key and default.key beside the saves, as game.exe keeps them
     session.pad_controls_page = g_pad_controls;
     session.click_keys_on = g_click_keys;
+    session.wasd_move = g_wasd_move;
     session.shot_dir = g_user_dir / "screenshots";
     for (int option = 0; option < 5; ++option) session.game_menu.value[4][std::size_t(option) + 1] = g_automap_options[std::size_t(option)];
     session.automap.left = g_automap_options[5] != 0;
@@ -1092,7 +1097,9 @@ int run_windowed(std::vector<std::uint8_t>& framebuffer,
             // Attack / Use clicks the left button (held while it's held), Right-hand Skill
             // the right; not while typing or in Configure Controls, where it's a key to bind.
             if (bool down = false; screen == Screen::InGame && session.click_keys_on) {
-                if (const int click = click_event(event, session.click_keys, down); click >= 0) {
+                const bool walk_key = (event.type == SDL_EVENT_KEY_DOWN || event.type == SDL_EVENT_KEY_UP)
+                                   && key_walk::takes(session.wasd_move, virtual_key(event.key.key));   // a walk key clicks nothing
+                if (const int click = walk_key ? -1 : click_event(event, session.click_keys, down); click >= 0) {
                     const bool live = !text_active && !session.controls.open;
                     if (event.type == SDL_EVENT_MOUSE_BUTTON_DOWN || event.type == SDL_EVENT_MOUSE_BUTTON_UP) { mouse.x = int(event.button.x); mouse.y = int(event.button.y); }
                     if (click == keys::kClickAttack && !down && mouse.down && !attack_key_held()
@@ -1108,10 +1115,16 @@ int run_windowed(std::vector<std::uint8_t>& framebuffer,
                                 && event.button.button == SDL_BUTTON_LEFT && attack_key_held();
             handle_sdl_events(event, mouse, screen, text_this_frame,
                               backspace_this_frame, keys_this_frame, edits_this_frame, quit);
+            // The wasd_move toggle (deviations.md improvement 25): a physical W, A, S or D walks
+            // (ClientSession::key_walk_frame) and sets off no function, Chat's included. The pad's
+            // own keys (its Swap Weapons is W) come later and stay; Configure Controls still binds it.
+            if (screen == Screen::InGame && event.type == SDL_EVENT_KEY_DOWN && !session.controls.open
+                && key_walk::takes(session.wasd_move, virtual_key(event.key.key)) && !keys_this_frame.empty() && keys_this_frame.back() == event.key.key)
+                keys_this_frame.pop_back();
             if (keep_down) { mouse.down = true; mouse.release_this_frame = false; }   // an Attack / Use key still holds it
         }
         // The right button is held while a source holds it: the physical button or a Right-hand Skill key.
-        if (mouse.rdown && !(SDL_GetMouseState(nullptr, nullptr) & SDL_BUTTON_RMASK) && !(session.click_keys_on && std::ranges::any_of(session.click_keys[keys::kClickSkill], key_held)))
+        if (mouse.rdown && !(SDL_GetMouseState(nullptr, nullptr) & SDL_BUTTON_RMASK) && !(session.click_keys_on && std::ranges::any_of(session.click_keys[keys::kClickSkill], click_key_held)))
             mouse.rdown = false;
         // A partner's roster name and the keyboard's Enter (Steam's keyboard
         // on a Deck): their character is made, and the Enter is theirs, not
@@ -2552,6 +2565,7 @@ int main(int argc, char** argv) try {
             { "autoparty", &g_autoparty },      // a joined game: invite the others, accept their invites; a d2d host: its joiners partied
             { "pad_controls", &g_pad_controls },   // Configure Controls' gamepad page
             { "click_keys", &g_click_keys },       // Attack / Use and Right-hand Skill on more keys (Mouse 3..5)
+            { "wasd_move", &g_wasd_move },         // W, A, S, D walk the player (off by default)
             { "coop_lobby", &g_coop_lobby },       // SINGLE PLAYER / COOP, partners pick their characters on character select
             { "light_grid", &g_light_grid },       // the light grid over the whole view, not game.exe's 48 x 48
             { "splash_centre", &g_splash_centre }, // rain splashes and mud bubbles centred on their water
@@ -2574,7 +2588,7 @@ int main(int argc, char** argv) try {
             }
             const auto toggle = std::ranges::find(kToggles, name, &std::pair<std::string_view, bool*>::first);
             if (toggle == std::end(kToggles) || (value != "on" && value != "off")) {
-                d2d::log::warn("--toggle: unknown '{}' (known: trans_roof, autoloot, autoparty, pad_controls, click_keys, coop_lobby, light_grid, splash_centre, unit_slide, hwcursor, direct_casts, dismiss_effects, touch_classic_hud; values on|off; scalemode=pixelart|nearest|linear)", std::string(item));
+                d2d::log::warn("--toggle: unknown '{}' (known: trans_roof, autoloot, autoparty, pad_controls, click_keys, wasd_move, coop_lobby, light_grid, splash_centre, unit_slide, hwcursor, direct_casts, dismiss_effects, touch_classic_hud; values on|off; scalemode=pixelart|nearest|linear)", std::string(item));
                 continue;
             }
             *toggle->second = value == "on";

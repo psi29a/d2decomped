@@ -98,6 +98,17 @@ read them as the target's type and id. Objects take two: 3 (new mode,
 `FUN_004bcf60` → `FUN_00624690`) and 0x15 (the object class's client
 function, table `DAT_006da8c4`, 0x14 bytes a class).
 
+The item arm is `FUN_004c1b80` (names.tsv `item_message`), called with
+`s[0], s[1]` and EDX left as the dispatch's own caller had it. Its whole
+body hangs off an incoming `ECX` of 2 (`SUB ECX, 2` then `JNZ`): when that
+holds it calls `FUN_00624690(unit, s[1])` with `ECX` now 0, and then bit 1
+of `[unit + 0xc4]` takes `s[0]` — set for anything nonzero, clear for
+nothing. A null unit reaches the helper and skips that write; otherwise
+`ECX` ends holding the `SUB`'s result and `ESI` is put back. Which call
+gets there with 2 in `ECX` is not traced.
+Verified: `cd tools/emu && .venv/bin/python item_message.py --exe
+/path/to/game.exe --mutation-check`.
+
 **Position correction** `FUN_004804e0(unit, x, y, a, b, c)`: runs when a
 packet reports where a unit is. Nothing happens within a tolerance
 (subtiles):

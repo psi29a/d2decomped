@@ -17,8 +17,8 @@
 #   switch $DEVKITPRO with libnx, mesa, zlib and bzip2 (the devkitpro/devkita64
 #          image has them); it fetches SDL3 and OpenAL Soft's source itself
 #   android $ANDROID_HOME (default ~/Library/Android/sdk) with an ndk/, a
-#          build-tools/ and a platforms/ in it, a JDK, Qt 6.12.0 for Android
-#          in $QT_ANDROID (default ~/Qt/6.12.0/android_arm64_v8a) and the same
+#          build-tools/ and a platforms/ in it, a JDK, Qt 6.12.1 for Android
+#          in $QT_ANDROID (default ~/Qt/6.12.1/android_arm64_v8a) and the same
 #          Qt for this machine in $QT_HOST_PATH (default Homebrew's); it fetches
 #          SDL3 and OpenAL Soft's source itself. No Gradle: aapt2, javac, d8,
 #          apksigner, and Qt's androiddeployqt for the launcher's libraries.
@@ -137,11 +137,14 @@ android)
             -DALSOFT_ENABLE_MODULES=OFF -DALSOFT_BACKEND_WAVE=OFF
         cmake --build "$build/openal" --target install
     fi
-    qt=${QT_ANDROID:-$HOME/Qt/6.12.0/android_arm64_v8a}
+    qt=${QT_ANDROID:-$HOME/Qt/6.12.1/android_arm64_v8a}
     qt_host=${QT_HOST_PATH:-$(brew --prefix qt)}
     [[ -f $qt/lib/cmake/Qt6/qt.toolchain.cmake ]] || { echo "tools/porter.sh: no Qt for Android in $qt (\$QT_ANDROID)" >&2; exit 1; }
     # Qt's toolchain file loads the NDK's; the game and the launcher in one build.
-    cmake -S . -B "$build/d2d" "${common[@]}" -DCMAKE_TOOLCHAIN_FILE="$qt/lib/cmake/Qt6/qt.toolchain.cmake" \
+    # A tree configured with another Qt keeps that one, without a word: --fresh.
+    toolchain=$qt/lib/cmake/Qt6/qt.toolchain.cmake fresh=
+    [[ ! -f $build/d2d/CMakeCache.txt ]] || grep -qxF "CMAKE_TOOLCHAIN_FILE:FILEPATH=$toolchain" "$build/d2d/CMakeCache.txt" || fresh=1
+    cmake ${fresh:+--fresh} -S . -B "$build/d2d" "${common[@]}" -DCMAKE_TOOLCHAIN_FILE="$toolchain" \
         -DQT_CHAINLOAD_TOOLCHAIN_FILE="$ndk/build/cmake/android.toolchain.cmake" -DQT_HOST_PATH="$qt_host" \
         -DANDROID_SDK_ROOT="$sdk" -DANDROID_NDK_ROOT="$ndk" -DANDROID_ABI=arm64-v8a -DANDROID_PLATFORM=android-28 \
         -DANDROID_SUPPORT_FLEXIBLE_PAGE_SIZES=ON -DCMAKE_FIND_ROOT_PATH="$deps" \

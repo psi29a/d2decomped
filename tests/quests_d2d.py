@@ -176,12 +176,25 @@ def cut_speech(name):
         until(f"{name}'s menu closes", lambda: state()["menu"] == "0")
 
 
-def talk(name):
-    """Walk up to a camp NPC, talk, close the talk (a quest given counts as it closes)."""
+def approach(name, opens, what):
+    """Stand by a camp NPC and click on it, as a player does, and wait till `opens()` holds. A click the
+    game drops (the NPC off its spot, out of reach, a refused talk) shows nothing, and #1247's flake was
+    one such click with no repro: a miss fails with the NPC's place at the click,
+    its place now and the full state, to see what dropped it. Returns the NPC's index."""
     npc = find_npc(name)
     cmd(f"debug warp {float(npc[0][5]) + 0.9} {float(npc[0][6]) + 0.7}")
     cmd(f"cmd interact {npc[0][4]}")
-    until(f"{name} speaks", lambda: state()["speech"] != "0")
+    try:
+        until(what, opens)
+    except AssertionError:
+        raise AssertionError(f"timed out: {what}: npc at {npc[0][5:7]} at the click, now {cmd('npcs')!r}, "
+                             f"state {state()}") from None
+    return npc[0][4]
+
+
+def talk(name):
+    """Walk up to a camp NPC, talk, close the talk (a quest given counts as it closes)."""
+    approach(name, lambda: state()["speech"] != "0", f"{name} speaks")
     cut_speech(name)
 
 
@@ -250,14 +263,13 @@ def service(name, slot, done, what):
 
 
 def open_menu(name):
-    npc = find_npc(name)
-    cmd(f"debug warp {float(npc[0][5]) + 0.9} {float(npc[0][6]) + 0.7}")
-    cmd(f"cmd interact {npc[0][4]}")
+    """Click on a camp NPC (approach), then take its greetings' speeches till its menu is up."""
+    index = approach(name, lambda: state()["menu"] != "0" or state()["speech"] != "0", f"{name}'s menu")
     for _ in range(4):                               # a greeting a talk (talk_until), then the menu
         until(f"{name}'s menu", lambda: state()["menu"] != "0" or state()["speech"] != "0")
         if state()["speech"] == "0": return
         cut_speech(name)
-        cmd(f"cmd interact {npc[0][4]}")
+        cmd(f"cmd interact {index}")
     raise AssertionError(f"{name} never came to the menu")
 
 

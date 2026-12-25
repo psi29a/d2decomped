@@ -75,6 +75,20 @@ float host_cell(float subtile, int origin) {
     return (subtile + 0.5f) / 5.f - float(origin);
 }
 
+const GameData::MissileInfo* thrown_potion(const GameData& data, const d2d::rules::Skill* skill,
+                                         const std::vector<d2d::d2s::Item>& worn) {
+    using d2d::rules::ServerDoFunction;
+    if (!skill || (skill->srvdofunc != ServerDoFunction::kThrow && skill->srvdofunc != ServerDoFunction::kLeftHandThrow)) return nullptr;
+    const int hand = d2d::rules::throw_hand(data.rules, worn, nullptr, skill->srvdofunc == ServerDoFunction::kLeftHandThrow);
+    if (hand < 0) return nullptr;
+    const auto& code = worn[std::size_t(hand)].code;
+    if (!d2d::game::throwing_potion(data, code)) return nullptr;
+    const auto missile = data.thrown.find(code);
+    if (missile == data.thrown.end()) return nullptr;
+    const auto row = data.missiles.find(missile->second);
+    return row == data.missiles.end() ? nullptr : &row->second;
+}
+
 d2d::game::Missile host_missile(const d2d::game::GameData::MissileInfo& row, int level, float x, float y,
                                float aim_x, float aim_y, std::uint32_t born) {
     const auto range = std::uint32_t(std::max(d2d::rules::missile_range(row.range, row.lev_range, level), 1));
@@ -117,7 +131,7 @@ void ClientSession::net_step_missiles() {
     std::vector<HostMissile> effects;
     const auto step = [&](HostMissile& shown, bool make_impact) {
         auto& missile = shown.missile;
-        while (world_ms - shown.stepped >= 40) {
+        while (std::int32_t(world_ms - shown.stepped) >= 40) {
             shown.stepped += 40;
             if (shown.stepped >= missile.dies) return true;
             if (missile.info->vel <= 0) continue;
@@ -169,7 +183,8 @@ void ClientSession::net_step_missiles() {
     for (const auto& shown : net_missiles) {
         const auto& missile = shown.missile;
         view.missiles.push_back({missile.info, missile.x, missile.y, missile.dir, missile.born,
-                                 missile.sound, missile.anim_rate, 0, missile.dies});
+                                 missile.sound, missile.anim_rate, missile.motion_z, missile.dies,
+                                 std::nullopt, missile.motion, missile.light, missile.born});
     }
 }
 
@@ -751,14 +766,29 @@ auto ClientSession::net_overlay() -> void {
                 // A skill (0x4c / 0x4d) plays its Skills.txt anim once, facing
                 // where it went (A1 / TH an attack, else a cast, as ours).
                 auto& shown = net_other_modes[unit.id];
+                auto started = world_ms;
                 if (const auto* skill_row = unit.skill >= 0 ? scene->skills.get(unit.skill) : nullptr) {
-                    const int mode = skill_row->anim == "A1" || skill_row->anim == "TH" ? kModeA1 : kModeSC;
-                    if (net_game->steady_now() - unit.skill_ms < scene->composite(unit.cls, mode, other.gfx).length_ms()) {
+                    const auto* potion = thrown_potion(*scene, skill_row, worn);
+                    const bool attack = skill_row->anim == "A1" || skill_row->anim == "TH";
+                    const int mode = potion ? d2d::game::kModeTH : (attack ? kModeA1 : kModeSC);
+                    const auto& anim = scene->composite(unit.cls, mode, other.gfx);
+                    const auto elapsed = net_game->steady_now() - unit.skill_ms;
+                    if (elapsed < anim.length_ms()) {
                         other.mode = mode;
                         other.unit.dir = direction16(unit.skill_x - unit.x, unit.skill_y - unit.y);
+                        if (potion && unit.skill_ms != shown.skill_ms) {
+                            // FUN_004c60a0 takes a throwing potion's missile from
+                            // the weapon and hands it to the lobbed maker.
+                            started -= std::min(started, elapsed);
+                            const auto born = started + anim.action_ms();
+                            auto missile = host_missile(*potion, 1, other.unit.x, other.unit.y,
+                                cell_x(unit.skill_x), cell_y(unit.skill_y), born);
+                            d2d::game::lob(*level, missile);
+                            net_missiles.push_back({std::move(missile), std::nullopt, born});
+                        }
                     }
                 }
-                if (other.mode != shown.mode || (other.mode >= 0 && unit.skill_ms != shown.skill_ms)) shown.since = world_ms;   // the animation starts over
+                if (other.mode != shown.mode || (other.mode >= 0 && unit.skill_ms != shown.skill_ms)) shown.since = started;
                 shown.mode = other.mode;
                 shown.skill_ms = unit.skill_ms;
                 other.unit.mode_ms = shown.since;

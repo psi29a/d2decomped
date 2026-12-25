@@ -214,9 +214,12 @@ struct GameData : ScreenLayouts {
     std::array<std::vector<std::uint8_t>, 9> colormaps;   // item code -> its layer, graphic, armour tiers
     // The look of what's worn (compcode::look). A state on the player with
     // an itemtrans colours worn items of its itemtype (FUN_0062c100's first
-    // loop: Enchant's red weapons, Venom Claws' green).
+    // loop: Enchant's red weapons, Venom Claws' green). The save's look asks
+    // the player's class (d2s) and mode (Fight::pmode, -1 none) for its
+    // crossbow rule: none on LH in DT / DD; the sprite's ignores both.
     [[nodiscard]] Appearance look_of(const std::vector<d2d::d2s::Item>& items, std::span<const std::string_view> active_states = {},
-                                     d2d::compcode::LookTarget target = d2d::compcode::LookTarget::sprite) const;
+                                     d2d::compcode::LookTarget target = d2d::compcode::LookTarget::sprite, int player_class = 0,
+                                     int mode = -1) const;
     std::array<Appearance, 7>         starting_gear{};  // per d2s class, CharStats.txt
     // Kept open for lazy loads after startup. On the heap (mpq_stack owns it), so this header needn't
     // parse mpq.hpp; mpqs is it.

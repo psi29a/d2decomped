@@ -490,8 +490,11 @@ auto ClientSession::walk(const Mouse& mouse, bool over_ui, Audio& audio, std::ui
         // An act's load runs no game frame (FUN_0044efa0 skips FUN_00481600 till 0x04): no input from the mouse,
         // pad or touch the frame after the change, whichever order the event and this stage came in.
         if (!act_load.take_input()) {
+            bool mouse_walks = false;                       // the mouse asked for a walk this frame (sent or not at its cadence)
             for (auto& command : input(mouse, over_ui)) {
-                if (auto* move = std::get_if<cmd::Move>(&command); move && !click_goes(*move, frame_ms)) continue;
+                auto* move = std::get_if<cmd::Move>(&command);
+                mouse_walks = mouse_walks || move != nullptr;
+                if (move && !click_goes(*move, frame_ms)) continue;
                 if (mouse.press_this_frame && std::holds_alternative<cmd::Interact>(command)) hold_interact = true;   // set before the tick applies it
                 send(command);
             }
@@ -499,12 +502,14 @@ auto ClientSession::walk(const Mouse& mouse, bool over_ui, Audio& audio, std::ui
             const Send to_world = [this](const Command& command) { send(command); };
             const bool field = !loot_chooser.open && pad_field() && !game_menu.open && !chat_typing && !gold_box;
             const bool touch_field_walk = touch_enabled && last_device == touch::LastDevice::Touch && touch_shows_field_controls();
+            const UnitState& walk_from = lan_client ? view.player : focused().player;   // a LAN client's own World never moves: the host's View
             if (!touch_field_walk)
-                pad_walk(pad, focused().player, view.dead && !view.ghost, field, to_world);   // a ghost walks
+                pad_walk(pad, walk_from, view.dead && !view.ghost, field, to_world);   // a ghost walks
             else if (pad.walking) {
-                to_world(cmd::Move{ focused().player.x, focused().player.y, true });
+                to_world(cmd::Move{ walk_from.x, walk_from.y, true });
                 pad.walking = false;
             }
+            key_walk_frame(field && !coop_typing(), pad.walking || mouse_walks, to_world);
             apply_skill_pad(pad, focused().player, view.dead, !loot_chooser.open && pad_field(), focused().character.name, int(focused().character.header.right_skill),
                             focused().character.header.expansion(), skill_actions, to_world);
             if (const int panel = std::exchange(pad.wants_panel, -1); panel >= 0) {
