@@ -11,6 +11,7 @@
 #include "input/gamepad_map.hpp"
 #include "input/hand_hold.hpp"
 #include "input/hold_confirm.hpp"
+#include "input/key_walk.hpp"
 #include "input/keyconfig.hpp"
 #include "input/pad_hold.hpp"
 #include "input/touch/input.hpp"
@@ -530,6 +531,20 @@ auto ClientSession::pad_walk(PadPlayer& player_pad, const UnitState& unit, bool 
         player_pad.walking = walk;
     }
 
+// d2d's WASD walk (deviations.md improvement 25; game.exe walks by the mouse
+// only): the held keys as a stick for the screen's player, through pad_walk,
+// so walk or run is the run toggle's and a joined game sends it as the stick's.
+// From where the stick walks from: a LAN client's own World never moves, so the host's View there.
+// Nothing at all while the toggle is off: key_player never walks, pad_walk sends nothing.
+auto ClientSession::key_walk_frame(bool field, bool other_walks, const Send& out) -> void {
+        if (!wasd_move) return;
+        const key_walk::Held keys_down{ key_held(key_walk::kUp), key_held(key_walk::kLeft), key_held(key_walk::kDown), key_held(key_walk::kRight) };
+        const key_walk::Step step = key_walk::direction(wasd_move, field, keys_down);
+        key_player.move = PadMove{ step.x, step.y, step.active };
+        if (!step.active && key_player.walking && other_walks) { key_player.walking = false; return; }   // the stick's or mouse's walk goes on
+        pad_walk(key_player, lan_client ? view.player : focused().player, view.dead && !view.ghost, field, out);   // a ghost walks
+    }
+
 auto ClientSession::coop_seat(int seat, int colour, const pad::Sample& pad_now) -> void {
         if (!scene || std::ranges::contains(coop, seat, &CoopPlayer::seat)) return;
         std::vector<std::string> playing;
@@ -767,8 +782,10 @@ auto ClientSession::focus_colour() const -> int {
         return found == coop.end() ? lead_colour : found->colour;
     }
 
+// Local co-op: the screen (its panels, skill bar and pads' walks) passes to player `id`.
 auto ClientSession::take_focus(int id) -> void {
         if (id == focus_id()) return;
+        if (key_player.walking) order_as(focus_id(), cmd::Move{ view.player.x, view.player.y, true });   // the last owner's WASD walk stops there
         focused().charged = skillbar.items();         // the last owner's charged entries, kept
         // Whatever the last owner had open shuts (it's theirs, not the next one's).
         inv_open = char_open = stash_open = cube_open = tree_open = belt_open = false;
@@ -785,6 +802,7 @@ auto ClientSession::take_focus(int id) -> void {
         skillbar_set = int(owner.character.header.weapon_set);
         quest_log.sent_known = false;
         pad = {};
+        key_player = {};                              // the WASD walk starts fresh for the next owner
         view_enc.reset();                             // the next View whole: another player's
         slide_from.clear();                          // a new View, not the next tick: nothing slides into it
         publish();
