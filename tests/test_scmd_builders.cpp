@@ -180,8 +180,11 @@ auto check_line(const std::string& line) -> bool {
         got = queue_answer(args);
     } else if (address == 0x53db70) {
         // game.exe's four bytes after 0x7e are its stack's (filled with 0xaa); d2d's are zero (deviations.md)
+        // so the fixture must show the stack fill and d2d the zeros, whatever else matches
         got = to_hex(scmd::load_act_cofs());
         if (want == "7eaaaaaaaa" && got == "7e00000000") return true;
+        std::fprintf(stderr, "mismatch: %s\n  d2d: %s (want game.exe 7eaaaaaaaa, d2d 7e00000000)\n", line.c_str(), got.c_str());
+        return false;
     } else if (address == 0x53e8f0) {
         // EDX, stack words 0, 2 and 3, then the name's bytes (- none)
         const Bytes name = args.at(4) == "-" ? Bytes{} : from_hex(args.at(4));
