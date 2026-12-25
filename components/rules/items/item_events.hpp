@@ -18,7 +18,7 @@
 namespace d2d::rules {
 
 // ItemStatCost rows that carry an item event.
-inline constexpr int kStatHealAfterKill = 86, kStatRestInPeace = 108, kStatHowl = 112, kStatStupidity = 113, kStatDamageToMana = 114, kStatFreeze = 134, kStatManaAfterKill = 138,
+inline constexpr int kStatHealAfterKill = 86, kStatRestInPeace = 108, kStatHowl = 112, kStatStupidity = 113, kStatDamageToMana = 114, kStatFreeze = 134, kStatOpenWounds = 135, kStatCrushingBlow = 136, kStatManaAfterKill = 138,
                      kStatHealAfterDemonKill = 139, kStatSkillOnAttack = 195, kStatSkillOnKill = 196,
                      kStatSkillOnDeath = 197, kStatSkillOnHit = 198, kStatSkillOnLevelUp = 199,
                      kStatSkillOnGetHit = 201;
@@ -111,6 +111,30 @@ struct EventCast {
 
 // Hit causes the monster to flee (FUN_005bfa10): the roll out of 128.
 [[nodiscard]] bool howl_roll(int value, Rng& seed);
+
+// Skill on hit (FUN_005c0470) once its roll (the wearer's seed % 100) is made: the answer event_cast gives for
+// `roll`. A caller that rolled ahead (roll_hit_hooks) passes it here.
+[[nodiscard]] EventCast event_cast_rolled(int chance, int roll, bool other, bool row, bool item_tgt_do);
+
+// What a landed blow's event 5 / 6 hooks need of the struck unit and the wearer.
+struct HitHookIn {
+    bool missile = false;                 // event 6 (domissiledamage), not 5
+    bool monster = true;                  // the struck unit is a monster (Howl's handler tests its type)
+    bool special = false;                 // a champion, unique or superunique (FUN_005a0180, mask 0xc): Howl skips it
+    int wearer_level = 0, other_level = 0;
+};
+// One hook's roll: -1 when its handler draws nothing; else Crushing Blow / Open Wounds / Howl 1 landed 0 not, the
+// freeze's length (0 none), skill on hit's roll (0..99).
+struct HookOutcome {
+    int stat = 0, layer = 0, result = -1;
+    friend bool operator==(const HookOutcome&, const HookOutcome&) = default;
+};
+// The wearer's hooks of Crushing Blow (136, FUN_005bffc0), Open Wounds (135, FUN_005bfe60), freeze (134,
+// FUN_005bfc60), Howl (112, FUN_005bfa10) and skill on hit (198, FUN_005c0470) rolled on `seed` in `order`, the
+// order FUN_005c0c30 walks them (item_hooks): one handler after the other, each its own draw. Other stats are left out.
+[[nodiscard]] std::vector<HookOutcome> roll_hit_hooks(std::span<const ItemHook> order, const HitHookIn& hit, Rng& seed);
+// The outcome of `stat` (at `layer`, for skill on hit) in `rolled`, or null when its hook wasn't rolled.
+[[nodiscard]] const HookOutcome* rolled_hook(std::span<const HookOutcome> rolled, int stat, int layer = 0);
 
 // A stat that tops up a pool (256ths) up to `most` and what it came to:
 // mana after a kill (FUN_005c0130), life after a demon's (FUN_005c0260),

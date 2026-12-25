@@ -1238,13 +1238,17 @@ struct Fight {
     // The wearer's (the player's, or the merc's) skills of event stat `stat` (195 on attack, 196 on kill, 198 on
     // hit), each rolled and cast at monster `other`; `record` / `record_flag_20` as rules::event_cast takes them.
     void item_event_skills(int stat, bool merc, int other, bool record, bool record_flag_20, std::uint32_t now_ms);
-    void item_event_skill(const d2d::rules::EventSkill& event_skill, bool merc, int other, bool record, bool record_flag_20, std::uint32_t now_ms);
+    // `rolled` >= 0: the draw of its chance was made ahead (rules::roll_hit_hooks), not on the seed now.
+    void item_event_skill(const d2d::rules::EventSkill& event_skill, bool merc, int other, bool record, bool record_flag_20, std::uint32_t now_ms, int rolled = -1);
     // The player's or the merc's event skills of `stat`, in the order its hooks run (rules::item_hooks).
     [[nodiscard]] std::vector<d2d::rules::EventSkill> worn_event_skills(int stat, bool merc);
     // Its hooks of `stats` in its event walk's order, its filing brought up to its gear first.
     [[nodiscard]] std::vector<d2d::rules::ItemHook> worn_hooks(bool merc, std::span<const int> stats);
     // Its hook filing brought up to its gear (rules::file_hooks): a tick's look, as the stat callback would see it.
     void file_worn_hooks(bool merc);
+    // Its hooks of Crushing Blow, Open Wounds, freeze, Howl and skill on hit in the order its event walk runs them
+    // (Fighter::hook_order), off the filing as it stands.
+    [[nodiscard]] std::vector<d2d::rules::ItemHook> hit_hook_order(bool merc) const;
     // Both wearers' hook filings and gear auras brought up to what they wear now.
     void gear_worn(std::uint32_t now_ms);
     // The wearer's skills of stat 197 (on death) or 199 (on level-up), each rolled and cast at monster `other`

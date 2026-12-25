@@ -6,6 +6,7 @@
 // noted: docs/research/re/combat.md.
 #pragma once
 
+#include "item_events.hpp"
 #include "monsters.hpp"
 #include "points.hpp"
 #include "rules.hpp"
@@ -78,6 +79,9 @@ struct Fighter {
     int item_slow = 0;                    // item_slow (stat 150): gear's event 19 (FUN_005c0310) slows the unit a landed hit strikes
     int item_freeze = 0, item_howl = 0;   // item_freeze (134, event 14 FUN_005bfc60), item_howl (112, event 8 FUN_005bfa10): gear's on a landed hit
     bool hit_events = true;               // its blows raise its event 5 / 6 (a fan's side missile's don't: missile_owner_event_fighter)
+    // Its hooks of Crushing Blow, Open Wounds, freeze, Howl and skill on hit in the order its event walk runs them
+    // (item_hooks); empty: Crushing Blow, then Open Wounds, the rest rolled by the caller. player_blow rolls them in this order.
+    std::vector<ItemHook> hook_order;
     int mastery_crit = 0;                           // stat 344, the weapon's mastery (FUN_00645830)
     int bypass = 0;                                 // the record's 0x100 / 0x200 / 0x400: skill_bypass_undead / _demons / _beasts (103, 104, 106; Sanctuary's)
     int weapon_block = 0;                           // stat 348, two claws only (FUN_0057dca0)
@@ -450,6 +454,7 @@ struct Blow {
     int bleed_fine = 0;                  // Open Wounds' life regeneration if `bleed`, 256ths a frame, for kOpenWoundsFrames (open_wounds_fine)
     int slow = 0;                        // the striker's item_slow when it landed (gear's event 19, FUN_005c0310): Fight::land slows the target
     int item_freeze = 0, item_howl = 0;  // the striker's item_freeze / item_howl when it landed (Fighter's): Fight::land rolls them
+    std::vector<HookOutcome> hook_rolls; // what Fighter::hook_order's hooks drew, in its order: the freeze, Howl and skill on hit are taken from here
     bool missile = false;                // a missile's record: its striker's events are 6 (domissiledamage), not 5
     bool weapon = false;                 // hit flag 0x20: a weapon's record (player_blow), what a kill's skill on kill asks
     bool striker_events = false;         // its striker's event 5 / 6 runs on it (FUN_0057c6c0): a weapon's, not a fan's side

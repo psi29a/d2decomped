@@ -1458,8 +1458,29 @@ static Blow player_record(const Fighter& attacker, const Target& struck, int clv
     // Crushing Blow (FUN_005bffc0, run by the strike event 5 or 6 of FUN_0057c6c0, before LAB_0057c852 takes the hit's damage):
     // the life the target has BEFORE the hit, in 256ths, / the divisor, less the raw damage resist's share (100 at most, none
     // at 0 or less: not resisted's).
+    // The wearer's event 5 / 6 hooks run in the order FUN_005c0c30 walks them, each its handler's draw on the wearer's seed
+    // (roll_hit_hooks): Crushing Blow and Open Wounds here, the freeze, Howl and skill on hit's draws kept for Fight::land.
+    // A hook the order lacks (gear that went on without its hook) rolls after them, as before; PvP rolls no freeze, Howl or
+    // skill on hit (d2d applies none on a player).
+    const auto hooked = [&](int stat) { return d2d::rules::rolled_hook(blow.hook_rolls, stat); };
+    if (fighter.hit_events && !fighter.hook_order.empty()) {
+        std::vector<ItemHook> steps;
+        for (auto hook : fighter.hook_order) {
+            switch (hook.stat) {
+            case kStatCrushingBlow: hook.value = fighter.crushing; break;
+            case kStatOpenWounds: hook.value = fighter.open_wounds; break;
+            case kStatFreeze: hook.value = player ? 0 : fighter.item_freeze; break;
+            case kStatHowl: hook.value = player ? 0 : fighter.item_howl; break;
+            case kStatSkillOnHit: if (player) hook.value = 0; break;
+            default: continue;
+            }
+            steps.push_back(hook);
+        }
+        blow.hook_rolls = roll_hit_hooks(steps, { .missile = swing.missile, .monster = !player, .special = target.special, .wearer_level = clvl, .other_level = target.level }, rng);
+    }
+    const auto crush_roll = [&] { const auto* done = hooked(kStatCrushingBlow); return done ? done->result > 0 : fighter.crushing > 0 && rng(100) < fighter.crushing; };
     int crushing_fine = 0;
-    if (fighter.crushing > 0 && rng(100) < fighter.crushing) {
+    if (crush_roll()) {
         blow.crushing = true;
         crushing_fine = (target.life_fine >= 0 ? target.life_fine : target.hit_points * 256) / (target.crush_divisor * (swing.missile ? 2 : 1));
         // The unit's own damage resist: FUN_005bffc0 runs apart from FUN_0057c1e0, so no bypass (`struck`, not `target`).
@@ -1470,7 +1491,8 @@ static Blow player_record(const Fighter& attacker, const Target& struck, int clv
     after_crush.life_fine = (target.life_fine >= 0 ? target.life_fine : target.hit_points * 256) - crushing_fine;
     blow.life = leech_fine(fine, after_crush, fighter.life_steal, target.life_steal_divisor);
     blow.mana = leech_fine(fine, after_crush, fighter.mana_steal, target.mana_steal_divisor);
-    blow.bleed = fighter.open_wounds > 0 && rng(100) < fighter.open_wounds;
+    const auto* wounded = hooked(kStatOpenWounds);
+    blow.bleed = wounded ? wounded->result > 0 : fighter.open_wounds > 0 && rng(100) < fighter.open_wounds;
     blow.slow = fighter.item_slow;   // its gear's domeleedamage / domissiledamage (event 5 / 6) carry item_slow's func 19
     blow.item_freeze = fighter.item_freeze; blow.item_howl = fighter.item_howl;
     blow.missile = swing.missile;

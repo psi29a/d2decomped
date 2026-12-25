@@ -167,7 +167,12 @@ std::vector<ItemAura> item_auras(std::span<const d2d::d2s::ItemProp> props) {
 EventCast event_cast(int chance, bool record, bool record_flag_20, bool other, bool row, bool item_tgt_do, Rng& seed) {
     if (chance < 1) return {};
     if (record && !record_flag_20) return {};
-    if (int(seed.next() % 100u) >= chance || !row) return {};
+    return event_cast_rolled(chance, int(seed.next() % 100u), other, row, item_tgt_do);
+}
+
+// FUN_005c0470 after its draw (0x5c0509 on): the roll under the chance and a row fire; the rest as event_cast.
+EventCast event_cast_rolled(int chance, int roll, bool other, bool row, bool item_tgt_do) {
+    if (roll >= chance || !row) return {};
     if (item_tgt_do) return { .fired = true, .cast = other, .by_other = other };
     return { .fired = true, .cast = true, .at_spot = !other, .item_flag = true };
 }
@@ -222,6 +227,44 @@ int stupidity_level(int value, int wearer_level, int other_level, bool missile, 
 bool howl_roll(int value, Rng& seed) {
     if (value < 1) return false;
     return int(seed.next() & 127u) < value;
+}
+
+// FUN_005c0c30 walks the striker's hooks from the head, so the key filed last runs first (item_hooks), each handler
+// on the wearer's seed (+0x20): FUN_005bffc0 and FUN_005bfe60 (value over 0, then one step % 100 under it),
+// FUN_005bfc60 (item_freeze_length), FUN_005bfa10 (a monster no special, value over 0: howl_roll) and FUN_005c0470
+// (a chance of 1 or more: one step % 100, event_cast_rolled). Only the draws are made here; their effects are the
+// caller's.
+std::vector<HookOutcome> roll_hit_hooks(std::span<const ItemHook> order, const HitHookIn& hit, Rng& seed) {
+    std::vector<HookOutcome> out;
+    for (const auto& hook : order) {
+        HookOutcome outcome{ hook.stat, hook.layer, -1 };
+        switch (hook.stat) {
+        case kStatCrushingBlow:
+        case kStatOpenWounds:
+            if (hook.value > 0) outcome.result = int(seed.next() % 100u) < hook.value ? 1 : 0;
+            break;
+        case kStatFreeze:
+            if (hook.value > 0) outcome.result = item_freeze_length(hook.value, hit.wearer_level, hit.other_level, hit.missile, seed);
+            break;
+        case kStatHowl:
+            if (hit.monster && !hit.special && hook.value > 0) outcome.result = howl_roll(hook.value, seed) ? 1 : 0;
+            break;
+        case kStatSkillOnHit:
+            if (hook.value > 0) outcome.result = int(seed.next() % 100u);
+            break;
+        default:
+            continue;
+        }
+        out.push_back(outcome);
+    }
+    return out;
+}
+
+// The outcome roll_hit_hooks gave `stat` (skill on hit: that layer), null when it made none.
+const HookOutcome* rolled_hook(std::span<const HookOutcome> rolled, int stat, int layer) {
+    for (const auto& outcome : rolled)
+        if (outcome.stat == stat && (stat != kStatSkillOnHit || outcome.layer == layer)) return &outcome;
+    return nullptr;
 }
 
 // FUN_005c0130 / FUN_005c0260: any value but 0 (0x5c0176); nothing at or over the most; pool + value x 256,

@@ -231,6 +231,7 @@ auto Fight::merc_fighter() const -> d2d::rules::Fighter {
             found != game_data->rules.item_base.end())
             fighter.block = int(std::clamp<std::int64_t>(found->second.block + sum[kToBlock], 0, 75));
         if (const int row = actor->merc ? actor->merc->type : -1; row >= 0 && std::size_t(row) < game_data->monsters.types.size()) fighter.monster_crit = game_data->monsters.types[std::size_t(row)].crit;
+        fighter.hook_order = hit_hook_order(true);
         return fighter;
     }
 

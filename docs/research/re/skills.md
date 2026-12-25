@@ -2354,6 +2354,22 @@ at row 10, two rows on (`Fight::press_open`, `inferno_client_start`).
     `CASES` a handler, 500 on 2026-12-12, in `tests/item_events_cases.inc`,
     `test_item_events`); 31
     (item_reanimate, below) is the fight's own.
+  - **The strike hooks' draws share one seed, so their order shows.** FUN_005c0c30
+    runs the striker's hooks of event 5 / 6 (FUN_0057c6c0, 0x57c7e3) newest key first, and
+    each handler draws on the wearer's seed (+0x20 / +0x24): Crushing Blow (stat 136,
+    FUN_005bffc0) and Open Wounds (135, FUN_005bfe60) one step % 100 under the value
+    (value over 0), the freeze (134, FUN_005bfc60) one step % 100 whatever its chance,
+    Howl (112) a step & 127 (a monster, no champion / unique, value over 0), skill on hit
+    (198, FUN_005c0470) a step % 100 for each layer (chance 1 or more, the record's flag
+    0x20 set). Stun (FUN_0057aae0) comes after both walks. d2d: `rules::roll_hit_hooks`
+    makes the draws in `Fighter::hook_order` (`Fight::hit_hook_order`: the filing's
+    order) inside `player_blow`, Crushing Blow and Open Wounds used there, the freeze,
+    Howl and skills taken from `Blow::hook_rolls` by `Fight::item_hit_events`. Oracle:
+    `tools/emu/item_hook_order.py` (FUN_005c0c30 for real over node lists of the five
+    handlers, `test_item_hook_order`). Not traced: whether a skill cast's own draws come
+    inside its hook (d2d casts after the walk); PvP (the handlers draw on a player struck,
+    d2d applies no freeze, Howl or skill on hit there, so draws none); a pet's or a
+    Shadow's fighter has no `hook_order` (their gear hooks aren't modelled).
   - **8** item_howl (stat 112, FUN_005bfa10, domeleedamage /
     domissiledamage): other must be a monster (type 1) and not champion or
     unique (FUN_005a0180 mask 0xc); a roll FUN_00472210 (ECX wearer +0x20,
