@@ -27,6 +27,7 @@
 
 #include <algorithm>
 #include <array>
+#include <atomic>
 #include <bitset>
 #include <cmath>
 #include <cstddef>
@@ -49,6 +50,11 @@
 namespace d2d::mpq { class Stack; }
 
 namespace d2d::game {
+
+// When set, poll_levels waits for every pending level build and installs it at once (in level id order),
+// so a wanted level is installed on the next tick whatever the wall time: a build that finishes "when its thread is done"
+// is the one thing that makes two runs of a World differ by the clock. Off by default; the determinism tests set it.
+inline std::atomic<bool> wait_for_level_builds{false};
 
 struct ActLayouts;
 struct Level;

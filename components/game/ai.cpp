@@ -423,6 +423,7 @@ bool dying_near(const GameData& game_data, const Level& level, Spawning& spawnin
 }
 
 void start_dying(Monster& monster) { monster.death_seq = ++deaths_started; }
+std::uint64_t deaths_started_count() { return deaths_started; }
 
 // FUN_005a68e0's mode change; into death of a Reanimated Horde, MonUMod 34's hook 1 (FUN_005a3840) queues its
 // event 7 (`rise_at`) here, so a death between two Fight::boss_events passes still queues it.
