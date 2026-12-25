@@ -69,8 +69,8 @@ has now.
 4. **Perspective** (Glide / Direct3D only, the Perspective row). The floor
    tilts and sprites move (and some shrink) with depth. The projection
    itself is short and traced to its functions (Glide `0x50dd60`,
-   `0x50de10`), but drawing tilted floors and walls needs a GPU back end,
-   or a CPU warp of every tile. This is the one item that needs the draw
+   `0x50de10`), but drawing tilted floors and walls needs a GPU back end;
+   no CPU warp is planned. This is the one item that needs the draw
    list below.
    - Cost: weeks; only after the draw list.
 
@@ -130,8 +130,10 @@ slower than it. So:
 
 - **The GPU back end is the compute pass above,** not a sprite at a time.
 - **A scene where the GPU loses is a bug to fix,** not one to leave to the
-  CPU. A frame's time runs from the list to the finished picture: the GPU's
-  own work, the uploads and the panels all count.
+  CPU. A frame's time runs from the start of building the list to the
+  finished picture: building and sorting it, the GPU's own work, the uploads
+  and the panels all count. The CPU renderer is timed the same way, before
+  and after a change.
 - **Weak GPUs count.** Each renderer pull request gives frame times before
   and after for both, worst scenes included, on the weakest GPU we can get.
 - **The CPU renderer mustn't get slower either,** the draw list included.
@@ -141,8 +143,17 @@ slower than it. So:
 - **The player picks, in the launcher:** Software (the CPU), Vulkan,
   Direct3D 12 or Metal. Software is the default. What the machine can't run
   is greyed out: the launcher asks d2d, which asks SDL
-  (`SDL_GPUSupportsShaderFormats`). When the picked one fails to start, d2d
-  draws in software and logs why. Both give the same picture.
+  (`SDL_GPUSupportsProperties`). For Vulkan both that and making the device
+  set `SDL_PROP_GPU_DEVICE_CREATE_VULKAN_REQUIRE_HARDWARE_ACCELERATION_BOOLEAN`:
+  with only llvmpipe installed, `SDL_GPUSupportsShaderFormats` says yes and
+  this says no (tried on SDL 3.4.14). It needs SDL 3.4, so Vulkan is greyed
+  out on an older one. Direct3D 12's WARP is still to check. When the picked
+  one fails to start, d2d draws in software and logs why. Both give the same
+  picture.
+- **Perspective is the exception:** it's for the GPU renderers only. In
+  software its row stays greyed and the view flat, as with game.exe's
+  DirectDraw driver, and a GPU that fails to start falls back to that flat
+  view. No CPU warp is planned.
 - **One shader source for all three,** put through SDL's converter
   (SDL_shadercross) by whoever changes a shader. Its output is committed as
   text, so building d2d doesn't need it. Direct3D 12 and Metal need testers.
