@@ -81,17 +81,20 @@ void file_hooks(std::span<const HungProp> props, HookFiling& filed) {
     for (const auto& each : fresh) filed.push_back(each.key);
 }
 
-// FUN_0055f500: FUN_006277f0 pushes the item's entries back negated, then FUN_00627910 pushes them up again.
+// FUN_0055f500 walks the owner's inventory (+0x60) and relinks only type 4 units with a stat list (FUN_00625820):
+// FUN_006277f0 pushes the item's entries back negated, then FUN_00627910 pushes them up again. A full set's bonus
+// list (item -1) is the owner's, no item's, so it is never relinked: its keys stay where they were, and still count
+// in a key's total, so one an item shares with it doesn't drop.
 void relink_hooks(std::span<const HungProp> props, HookFiling& filed) {
     file_hooks(props, filed);
     auto totals = key_totals(props);
     std::vector<std::uint64_t> items;
-    for (const auto& given : props) if (!std::ranges::contains(items, given.hung)) items.push_back(given.hung);
+    for (const auto& given : props) if (given.item >= 0 && !std::ranges::contains(items, given.hung)) items.push_back(given.hung);
     std::ranges::sort(items);
     for (const auto hung : items) {
         std::vector<std::pair<std::uint32_t, int>> own;              // its keys, smallest first, with its share
         for (const auto& given : props) {
-            if (given.hung != hung) continue;
+            if (given.item < 0 || given.hung != hung) continue;
             const auto key = hook_key(given.prop);
             const auto found = std::ranges::find(own, key, &std::pair<std::uint32_t, int>::first);
             if (found == own.end()) own.emplace_back(key, given.prop.value);

@@ -57,7 +57,8 @@ using HookFiling = std::vector<std::uint32_t>;
 // those of items hung earlier first and of one item the smallest key first.
 void file_hooks(std::span<const HungProp> props, HookFiling& filed);
 // A level gained (FUN_0055f500): each item's list off and on again, in the order the items
-// were hung: a key only it kept up is filed anew, one another item keeps stays where it was.
+// were hung: a key only it kept up is filed anew, one another item keeps stays where it was. A full set's bonus list
+// (item -1) is no item's and is left alone.
 void relink_hooks(std::span<const HungProp> props, HookFiling& filed);
 // The hooks of `stats` in the order the wearer's event walk runs them: the key filed last first.
 [[nodiscard]] std::vector<ItemHook> item_hooks(std::span<const HungProp> props, std::span<const int> stats, const HookFiling& filed);

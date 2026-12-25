@@ -2340,7 +2340,11 @@ at row 10, two rows on (`Fight::press_open`, `inferno_client_start`).
     (FUN_0055c730 → FUN_006277f0): the requirements pass FUN_0055dbc0
     does both to each worn set piece, body slots 1..10, on every server
     move and a join; a level gained relinks every contributing item
-    (FUN_0055f500: FUN_006277f0 then FUN_00627910, each in turn) in the
+    (FUN_0055f500: FUN_006277f0 then FUN_00627910, each in turn; it walks
+    the inventory (+0x60) and takes type 4 units with a stat list
+    (FUN_00625820) only, so the owner's full-set bonus list is never
+    relinked and its keys stay where they were: `rules::relink_hooks`
+    skips a prop with item -1) in the
     inventory list's order, which is the order items joined it
     (FUN_0063af20 links at the tail, +0x10; the walk FUN_0063b2c0 /
     FUN_0063dfa0 starts at +0xc), so worn items in the order they were
