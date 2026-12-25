@@ -14,6 +14,7 @@
 #include <level.hpp>
 #include <level_ids.hpp>
 #include <rules.hpp>
+#include <skills.hpp>
 
 #include <array>
 #include <cassert>
