@@ -416,7 +416,7 @@ auto ClientSession::apply_skill_pad(PadPlayer& player_pad, const UnitState& unit
     }
     const skillpad::Sheet sheet = played_sheet(std::string(name));
     pad::Actions actions = pressed;
-    const bool names_press = pressed.show_items && !std::exchange(player_pad.names_down, pressed.show_items);
+    const bool names_were = std::exchange(player_pad.names_down, pressed.show_items), names_press = pressed.show_items && !names_were;
     if (pad_config.held_skills == 1) {
         player_pad.going.step(actions, [&](int button, bool alternate) {
             const int id = button == skillpad::kSlots ? sheet.trigger(alternate) : sheet.slot(alternate, button);
@@ -442,9 +442,9 @@ auto ClientSession::apply_skill_pad(PadPlayer& player_pad, const UnitState& unit
         return other != world.players.end() && (*other)->pmode >= 0;
     }();
     constexpr std::uint32_t kEarlyMs = 500;
-    if (player_pad.early && (now_ms - player_pad.early_ms > kEarlyMs || !busy)) {
+    if (const bool late = now_ms - player_pad.early_ms > kEarlyMs; player_pad.early && (late || !busy)) {
         const bool down = actions.main_skill_down || std::ranges::contains(actions.slot_down, true);
-        if (!busy && !down) out(*player_pad.early);
+        if (!late && !down) out(*player_pad.early);
         player_pad.early.reset();
     }
     const auto tapped = [&](const Command& command) {
