@@ -22,6 +22,7 @@
 #include <cues.hpp>
 #include <d2s_items.hpp>
 #include <door_swing.hpp>
+#include <hand_pick.hpp>
 #include <hover_box.hpp>
 #include <language.hpp>
 #include <level.hpp>
@@ -260,13 +261,13 @@ void view_units(const Scene& scene, const View& view, float camera_x, float came
     for (const auto& fire : view.fires) out.push_back({ fire.x, fire.y, &scene.npc_anim(*fire.npc, fire.npc->mode), 0, nullptr, fire.born, -2 });
     // Local co-op's fallen: their bodies where they fell, lying as a corpse lies.
     for (const auto& body : view.bodies) {
-        const auto& anim = scene.composite(body.cls, kModeDT, body.gfx);
+        const auto& anim = scene.composite(body.cls, kModeDT, body.gfx, d2d::rules::player_cof_class({}, kModeDT));
         out.push_back({ body.x, body.y, &anim, body.dir, nullptr, now_ms - (anim.length_ms() - 1), -5000 - body.id });
     }
     // The player's corpses: lying (DT's last frame, as the dead player is
     // drawn), in what they wore; named by the player (-3000 - which).
     for (const auto& corpse : view.corpses) {
-        const auto& anim = scene.composite(cls, kModeDT, corpse.gfx);
+        const auto& anim = scene.composite(cls, kModeDT, corpse.gfx, d2d::rules::player_cof_class({}, kModeDT));
         out.push_back({ corpse.x, corpse.y, &anim, corpse.dir, corpse_name, now_ms - (anim.length_ms() - 1), -3000 - corpse.which });
         out.back().pick_rank = 1;                              // a dead player (FUN_00464820)
     }
@@ -491,10 +492,10 @@ void view_overlays(const Canvas& framebuffer, const Scene& scene, const View& vi
     }
 }
 
-std::pair<int, std::uint32_t> view_seq(const Scene& scene, int cls, const View& view, std::uint32_t now_ms) {
+std::pair<int, std::uint32_t> view_seq(const Scene& scene, int cls, const std::vector<d2d::d2s::Item>& items, const View& view, std::uint32_t now_ms) {
     const auto frame_index = std::size_t((now_ms - view.player.mode_ms) / std::max<std::uint32_t>(view.seq_frame_ms, 1));
     const auto& frame = view.seq[d2d::rules::seq_row(frame_index, view.seq.size(), view.seq_loop)];
-    const auto mpf = scene.composite(cls, frame.mode, view.gfx).ms_per_frame();
+    const auto mpf = scene.composite(cls, frame.mode, view.gfx, d2d::rules::draw_weapon_class(scene.rules, items, cls, frame.mode)).ms_per_frame();
     return { frame.mode, now_ms - mpf * frame.frame - mpf / 2 };
 }
 

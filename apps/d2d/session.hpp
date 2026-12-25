@@ -280,8 +280,8 @@ void rank_ground_labels(const GameData& game_data, const Level& level, float x, 
 // none), the death message.
 void view_overlays(const Canvas& framebuffer, const Scene& scene, const View& view, int hovered,
                    float camera_x, float camera_y, float hero_x, float hero_y, const Lighting* light, std::array<int, 2> bar_span);
-// An SQ skill's frame now: the mode and when it started, as Fight::seq_view.
-std::pair<int, std::uint32_t> view_seq(const Scene& scene, int cls, const View& view, std::uint32_t now_ms);
+// An SQ skill's frame now, in `items`' weapon class: the mode and when it started, as Fight::seq_view.
+std::pair<int, std::uint32_t> view_seq(const Scene& scene, int cls, const std::vector<d2d::d2s::Item>& items, const View& view, std::uint32_t now_ms);
 
 // The client (docs/design/multiplayer.md): input, panels, camera,
 // drawing and sound, over a World (world.hpp) it sends commands to. The

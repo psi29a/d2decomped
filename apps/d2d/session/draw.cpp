@@ -44,6 +44,7 @@
 #include <durability_alert.hpp>
 #include <font.hpp>
 #include <gamedata.hpp>
+#include <hand_pick.hpp>
 #include <hire.hpp>
 #include <hover_box.hpp>
 #include <level.hpp>
@@ -413,7 +414,9 @@ auto ClientSession::draw_view(const Canvas& framebuffer, const Canvas* wide, con
         const bool town = d2d::rules::level_ids::is_town(level->id);                       // TN/TW in town, NU/WL outside
         // A dead player has no DD composite: DT held on its last frame.
         const auto cls = std::max(character.character_class, 0);
-        if (pmode == kModeDD && !view.ghost) unit.mode_ms = frame_ms - (scene->composite(cls, kModeDT, view.gfx).length_ms() - 1);
+        // The hero's composite by its unit's weapon class, off what it wears (FUN_0046e740 -> FUN_0064fa00).
+        const auto class_in = [&](int drawn_mode) { return d2d::rules::draw_weapon_class(scene->rules, character.items, cls, drawn_mode); };
+        if (pmode == kModeDD && !view.ghost) unit.mode_ms = frame_ms - (scene->composite(cls, kModeDT, view.gfx, class_in(kModeDT)).length_ms() - 1);
         int mode = view.ghost ? (unit.walking ? (town ? kModeTW : kModeWL) : town ? kModeTN : kModeNU)   // a ghost walks along, its body lies apart
                  : pmode == kModeDD ? kModeDT : pmode >= 0 ? pmode : unit.walking ? (run_on ? kModeRN : town ? kModeTW : kModeWL) : town ? kModeTN : kModeNU;
         std::uint32_t mode_ms = unit.mode_ms;
@@ -423,19 +426,19 @@ auto ClientSession::draw_view(const Canvas& framebuffer, const Canvas* wide, con
         // A disguise's walk is its monster's record (Scene::disguise_anim).
         if (pmode < 0 && !view.ghost && (mode == kModeWL || mode == kModeRN || mode == kModeTW)) {
             const auto* shown = scene->disguise_anim(look_states, mode);
-            if (const auto& walk_anim = shown ? *shown : scene->composite(cls, mode, view.gfx); walk_anim.speed || walk_anim.cof_speed)
+            if (const auto& walk_anim = shown ? *shown : scene->composite(cls, mode, view.gfx, class_in(mode)); walk_anim.speed || walk_anim.cof_speed)
                 rate = float(d2d::rules::moving_anim_rate_base(scene->move_anim_base(scene->disguise_of(look_states, mode), mode == kModeRN), view.walk_percent))
                      / float(walk_anim.speed ? walk_anim.speed : walk_anim.cof_speed);
         }
         // A stand plays at stat 69's % (FUN_00623f50's last branch): Fanaticism's quicker, a chill's slower.
         if (pmode < 0 && !view.ghost && (mode == kModeNU || mode == kModeTN)) rate = float(view.stance_rate) / 100.f;
-        if (!view.seq.empty() && (attack_mode(pmode) || pmode == kModeSC)) { std::tie(mode, mode_ms) = view_seq(*scene, int(cls), view, frame_ms); rate = 1.f; }   // an SQ skill's frame
+        if (!view.seq.empty() && (attack_mode(pmode) || pmode == kModeSC)) { std::tie(mode, mode_ms) = view_seq(*scene, int(cls), character.items, view, frame_ms); rate = 1.f; }   // an SQ skill's frame
         // A get-hit as game.exe's client draws it (FUN_00463390, combat.md "Drawn frame"): its frame steps at the
         // get-hit rate (rules::get_hit_frame), once through and held, and the client's mode ends a tick before the
         // server's event. A knockback slide (drawn GH) keeps its stretch.
         if (pmode == kModeGH && !view.knocked && !view.ghost) {
             const auto* shown_hit = scene->disguise_anim(look_states, kModeGH);   // a wolf's GH record, as Fight::player_anim times it
-            const auto& hit_anim = shown_hit ? *shown_hit : scene->composite(cls, kModeGH, view.gfx);
+            const auto& hit_anim = shown_hit ? *shown_hit : scene->composite(cls, kModeGH, view.gfx, class_in(kModeGH));
             const int frames = int(hit_anim.frames ? hit_anim.frames : hit_anim.cof_frames);
             const int hit_rate = d2d::rules::get_hit_rate(int(hit_anim.speed ? hit_anim.speed : hit_anim.cof_speed), view.fhr);
             const int frame = d2d::rules::player_get_hit_frame(frames, hit_rate, int((frame_ms - unit.mode_ms) / kTickMs), int((view.pmode_until - unit.mode_ms) / kTickMs));
@@ -566,7 +569,7 @@ auto ClientSession::draw_view(const Canvas& framebuffer, const Canvas* wide, con
                       !(pmode == kModeDD && !view.corpses.empty()),    // dead, the corpse lies there instead
                       &player_look, all_names || near_names,   // Alt, or a slot bound to Show Items
                       Hud{ view.poisoned, run_toggled(), run_down, character.header.weapon_set != 0, coop_hud_hidden() || touch_compact,
-                          left_panel_open(), inv_open || tree_open, view.stamina_blue, view.stamina_shrine, std::move(belt_names), &character.header, frame_ms / 40, pad_bar, &hud_hovers, view.life_preview, view.mana_preview, life_text, mana_text, holy_shield, run_key_names, false, false, touch_compact, view.uninterruptable, pad_tips, &item_tip, panel_tohit_class, panel_behit_class, &durability_icons, &ammo_icons, &use_marks, warp_fade.alpha(frame_ms), &warp_label, &draw_tree, &globe_texts, gold_box.has_value(), flash_frame, flash_held, mark }, wide, { hero_x - cam_x, hero_y - cam_y }, view.ghost, alert_clocks, object_flashes, npc_ids, object_names);
+                          left_panel_open(), inv_open || tree_open, view.stamina_blue, view.stamina_shrine, std::move(belt_names), &character.header, frame_ms / 40, pad_bar, &hud_hovers, view.life_preview, view.mana_preview, life_text, mana_text, holy_shield, run_key_names, false, false, touch_compact, view.uninterruptable, pad_tips, &item_tip, panel_tohit_class, panel_behit_class, &durability_icons, &ammo_icons, &use_marks, warp_fade.alpha(frame_ms), &warp_label, &draw_tree, &globe_texts, gold_box.has_value(), flash_frame, flash_held, mark }, wide, { hero_x - cam_x, hero_y - cam_y }, view.ghost, alert_clocks, object_flashes, class_in(mode), npc_ids, object_names);
         warp_taken_level = view.level;
         warp_taken = warp_label.shown ? warp_label.warp : -1;
         for (const auto& body : view.bodies)                       // local co-op: a body being raised

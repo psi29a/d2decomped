@@ -155,6 +155,7 @@ void render_ingame(const Canvas& framebuffer,
                    const Canvas* wide, std::pair<float, float> player_offset, bool player_spirit,
                    std::span<const d2d::rules::OverlayClock> alert_clocks,
                    std::span<const ObjectFlash> object_flashes,
+                   std::string_view weapon_class,
                    std::span<const std::uint32_t> npc_ids,
                    std::span<const std::string> object_names) {
     // Widescreen: the world (and its labels) draw on `wide`; its centre
@@ -183,7 +184,7 @@ void render_ingame(const Canvas& framebuffer,
         units.reserve(level.npcs.size() + 1);
         if (player_visible && class_idx >= 0 && class_idx < 7)
             units.push_back({ cam_x + player_offset.first, cam_y + player_offset.second,
-                              player_look && player_look->anim ? player_look->anim : &scene.composite(kUiToSaveClass[class_idx], player_mode, gfx),   // a disguise's body (Scene::disguise_anim)
+                              player_look && player_look->anim ? player_look->anim : &scene.composite(kUiToSaveClass[class_idx], player_mode, gfx, weapon_class),   // a disguise's body (Scene::disguise_anim)
                               player_dir, nullptr, player_mode_ms });
         if (!units.empty()) {
             units.back().rate = player_rate;
