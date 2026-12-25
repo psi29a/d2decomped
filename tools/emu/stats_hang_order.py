@@ -60,25 +60,21 @@ def make_list(w, entries, parent=0):
     return w.install(image)
 
 
-def chain(w, lst):
-    """The addresses from `lst` up through its parents."""
-    out = []
-    while lst:
-        out.append(lst)
-        lst = w.read_list(lst).f[0x34]
-    return out
+def model_hang(w, entries, above, ctx):
+    """FUN_00626e10(.., on=1): FUN_00626920's adds per entry, as logged.
 
-
-def model_hang(w, lst, ctx):
-    """FUN_00626e10(.., on=1) of `lst`, already linked under its parent: FUN_00626920's adds per entry, as logged."""
-    entries = list(w.read_list(lst).arr["exp"])
+    `entries` (sorted key, value) and `above` (the lists the hung one sits
+    under, nearest first) come from what the harness built before the run,
+    not from emulated memory afterwards, so a wrong link or array shows.
+    """
+    entries = list(entries)
     if mut("reverse-order"):
         entries.reverse()
     if mut("skip-last"):
         entries = entries[:-1]
-    per_entry = [[("add", cur, key, value, w.row(key >> 16), ctx) for cur in chain(w, lst)[1:]] for key, value in entries]
+    per_entry = [[("add", cur, key, value, w.row(key >> 16), ctx) for cur in above] for key, value in entries]
     if mut("chain-major"):
-        return [item for column in zip(*per_entry) for item in column] if per_entry else []
+        return [item for column in zip(*per_entry, strict=True) for item in column] if per_entry else []
     return [item for group in per_entry for item in group]
 
 
@@ -119,8 +115,10 @@ def check(rig, rng):
     depth = rng.randrange(1, 4)
     wearer = make_list(w, [])
     parents = wearer
+    up = [wearer]                                  # the lists above a hung one, nearest first
     for _ in range(depth - 1):
         parents = make_list(w, [], parents)
+        up.insert(0, parents)
     holder_keys = keys(rng, rng.randrange(1, 6))
     gem_keys = keys(rng, rng.randrange(1, 4), holder_keys)
     holder_entries = entries_of(rng, holder_keys)
@@ -128,13 +126,13 @@ def check(rig, rng):
 
     holder = make_list(w, holder_entries)          # claim 1: the holder alone
     got = hang(w, parents, holder, ctx)
-    want = model_hang(w, holder, ctx)
+    want = model_hang(w, holder_entries, up, ctx)
     require(got == want, f"claim 1 differs:\n  got  {got!r}\n  want {want!r}")
     rig.cases += 1
 
     gem = make_list(w, gem_entries)                # claim 2: a gem on the hung holder
     got = hang(w, holder, gem, ctx)
-    want = model_hang(w, gem, ctx)
+    want = model_hang(w, gem_entries, [holder, *up], ctx)
     if mut("gem-not-pushed"):
         want = want[:0]
     require(got == want, f"claim 2 differs:\n  got  {got!r}\n  want {want!r}")
@@ -143,10 +141,10 @@ def check(rig, rng):
     merged = sorted(holder_entries + gem_entries)  # claim 3: the gem already in the holder's array
     both = make_list(w, merged)
     got = hang(w, parents, both, ctx)
-    want = model_hang(w, both, ctx)
+    want = model_hang(w, merged, up, ctx)
     require(got == want, f"claim 3 differs:\n  got  {got!r}\n  want {want!r}")
     order = holder_entries + gem_entries if mut("unmerged") else merged     # one sequence by key, not the holder's then the gem's
-    first = chain(w, both)[1]
+    first = up[0]
     require([entry[2] for entry in got if entry[1] == first] == [key for key, _ in order], "claim 3: not pushed as one key-sorted sequence")
     rig.cases += 1
 
@@ -168,6 +166,7 @@ def main():
     parser.add_argument("--mutation-check", action="store_true", help="break the model on purpose and require failures")
     options = parser.parse_args()
     if options.mutation_check:
+        run_all(1, 6)                                # unmutated baseline: a setup or emulator error fails here, uncounted
         for name in MUTATIONS:
             mutation = name
             try:
