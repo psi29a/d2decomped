@@ -53,6 +53,14 @@ and calls a2q4's hook:
   lack bit 13 and record 13 holds (he's outside then).
 - `FUN_0059f0c0` (a2q4's level change, +0xac) moves him in on entering
   level 40 once record +0x11 is set (not ported).
+- Moving him out of the outside spot (`FUN_0059ef70`, +0xc 1 and his unit
+  found; `FUN_0059f0c0`'s case 0x28 the same way) first asks `FUN_00572dc0`:
+  with anyone listed, `FUN_00573180(0, 1)` resets them (flag 1: a talker
+  whose interaction names him) and the function returns, so he stays and the
+  palace's stay unmade till the next call; else `FUN_0052e050` removes him
+  and the palace spot is made. d2d: `World::show_palace` leaves the three
+  Jerhyns as they are while it finds anyone listed on the outside one (it
+  resets every listed talker; they all talk to him). tests/game/test_quest_talkers.cpp.
 - **The harem blocker**: `BlockHaremRoomForPlayerAccess` (`FUN_0059b710`,
   called from `SetTimerByMonsterId`) spawns an invisible object (classId
   0x13e) 2 west / 1 north of the player — or, if that spot is taken, at

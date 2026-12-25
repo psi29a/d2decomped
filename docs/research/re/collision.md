@@ -3161,13 +3161,18 @@ Re-check: `python3 tools/ghidra/fn.py 004ad970`; disassemble `004ad970`..`004adb
   `monsters.md` marks as unreachable on the server) and the function at `004d93a0`
   (a state-removal function; not read here).
 - **`FUN_004ae3c0`** (0x39 bytes, `004ae3c0`..`004ae3f8`, fastcall ECX
-  unit, plain `RET`): `FUN_004639d0(unit)` (the owner); null returns. A
-  non-missile owner (`*owner != 3`) raises the internal-error path with
-  line `0x161` (the `FUN_00408090` / `FUN_00408a60` / exit sequence; the
-  string argument at `0x6cc837` is an empty string, so no file name is
-  given). Otherwise `FUN_004d2d70(owner, 0, 0)`, the client's
-  hit and explosion (`missiles.md`). Callers: inside `FUN_004af2e0`
-  (`004af3ac`) and `FUN_004af6a0` (`004af7f0`).
+  unit, plain `RET`; names.tsv `owner_missile_hit`): `FUN_004639d0(unit)`
+  (the owner); null returns. A non-missile owner (`*owner != 3`) raises
+  the internal-error path with line `0x161` (the `FUN_00408090` /
+  `FUN_00408a60` / exit sequence; the string argument at `0x6cc837` is an
+  empty string, so no file name is given). `FUN_00408090` is `MOV EAX,[ESP];
+  RET`, so the diagnostic is handed the empty string, that call's return
+  address and the pushed line as three words its own `ADD ESP,0xc` then
+  pops. Otherwise `FUN_004d2d70(owner, 0)` behind one stack word, the
+  client's hit and explosion (`missiles.md`); that callee ends `RET 0x4`.
+  Callers: inside `FUN_004af2e0` (`004af3ac`) and `FUN_004af6a0`
+  (`004af7f0`). **Verified**:
+  `cd tools/emu && .venv/bin/python owner_missile_hit.py --exe /path/to/game.exe --mutation-check`.
 
 d2d: not ported as functions; no comparison made.
 
@@ -4199,11 +4204,17 @@ Re-check: `python3 tools/ghidra/fn.py 004b1050`; disassemble `004b1050`..
 - **`FUN_004c1c20`** (0x21 bytes, `004c1c20`..`004c1c41`, plain `RET`):
   **EAX** an item unit (pushed for `FUN_00629fe0`, which `items-common-trace.md`
   traces as "return the ushort short-mapping of the item row's `+0xc0`"),
-  **BL** a body slot. The ushort result is zero-extended; slot 4 stores it to
-  the word at `0x7c78a8`, slot 5 to the word at `0x7c78ac`; any other slot
-  stores nothing. Ghidra calls it `ITEM_SaveWeaponHandClassId` (lead); what
-  reads the two words is not traced. Callers: `004c2e90`, `004c3070`,
-  `004c35f0`, `004c3980`, `004c4c70`.
+  **BL** a body slot. The result is truncated by `MOVZX EAX,AX` at `0x4c1c29`
+  before either compare, so the store is two bytes of it: slot 4 stores those to
+  the word at `0x7c78a8`, slot 5 to the one at `0x7c78ac`, and any other slot
+  reaches neither store yet still returns with EAX holding the truncated answer.
+  The pushed item unit is `FUN_00629fe0`'s own argument — that callee ends in
+  `RET 4` (`Disasm 00629fe0..0062a120`) — so this function's plain `RET` sees a
+  clean stack. Ghidra calls it `ITEM_SaveWeaponHandClassId` (lead). Callers:
+  `004c2e90`, `004c3070`, `004c35f0`, `004c3980`, `004c4c70`; two read the slot
+  byte out of a structure first, `MOV BL,[EDX+0x11]` before `0x4c373d` and
+  `MOV BL,[EBP-0x13]` before `0x4c2ff6`, so the slot is data (`Disasm` on those
+  windows, 2026-12-21). `tools/emu/save_item_class_word.py` runs it.
 - **`FUN_004c1c50`** (0x40 bytes, `004c1c50`..`004c1c90`): **ECX** an
   inventory, **EDX** an item, one stack argument the body slot, `RET 4`
   (read on the null path at `004c1c62`). A null EDX returns 0. Otherwise it
@@ -4215,9 +4226,26 @@ Re-check: `python3 tools/ghidra/fn.py 004b1050`; disassemble `004b1050`..
   already in the slot is not removed first here: the stub does nothing.
   Callers: `004c2e90`, `004c3070`, `004c35f0`, `004c4aa0`, `004c4c70`.
 
+`FUN_004c1c50` verified against game.exe on 2026-12-21 (`Disasm 004C1C50..
+004C1CA0`, and its three callees read at the same date: `FUN_0063bde0` ends
+`RET 0x8` at `0x63bdef`, `0x63be16` and `0x63be22`, `FUN_0063be30` is a bare
+`RET 0x8`, `FUN_0063bdb0` ends `RET 0xc` at `0x63bdd4` and `0x63bdda`, so each
+cleans its own words). A null item answers 0 having pushed and popped EBX, ESI
+and EBP, leaving EDI as it came; on the other path EDI is saved too, and the
+words its calls push stay in the stack below the entry `ESP` once each has
+returned. Its three logs, both stack windows, seven registers and `ESP` are
+checked by `cd tools/emu && .venv/bin/python item_place_in_body_slot.py --exe
+/path/to/game.exe --mutation-check`. `XrefsTo 004c1c50` on 2026-12-21 lists the
+same five callers with their sites: `0x4c2f97`, `0x4c32dd`, `0x4c3702`,
+`0x4c4c29` and `0x4c4f26`.
+
 d2d: `git grep` finds neither address in `components/` or `apps/`. Not
-traced: `FUN_0063bdb0`'s own body (its slot-occupied case), the
-readers of `0x7c78a8` / `0x7c78ac`.
+traced: `FUN_0063bdb0`'s own body (its slot-occupied case). No reader of
+`0x7c78a8` / `0x7c78ac` is in the image either: `XrefsTo 007c78a8` and
+`XrefsTo 007c78ac` (2026-12-21) each list six writes — `0x4c1c2e`, `0x4c1e32`,
+`0x4c31ad`, `0x4c34bd`, `0x4c48f5` and `0x4c4ec9` for the first, the matching
+six for the second — and no read, so a copy that walks over them, rather than an
+address, is what has to be found next.
 
 Re-check: `python3 tools/ghidra/fn.py 004c1c20 004c1c50`; disassemble
 `004c1c20`..`004c1c41` (BL compares at `004c1c26`, `004c1c35`) and

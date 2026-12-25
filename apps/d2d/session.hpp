@@ -459,6 +459,9 @@ struct ClientSession {
     // The pad's walk and its buttons for the hero at `unit` (`field`: no
     // panel or menu is up), the commands out through `out`.
     void pad_walk(PadPlayer& player_pad, const UnitState& unit, bool dead, bool field, const Send& out);
+    // The wasd_move toggle's walk for the screen's player this frame (`field`: the keys are free to
+    // walk; `other_walks`: the stick or the mouse walks now, so letting go sends no stop).
+    void key_walk_frame(bool field, bool other_walks, const Send& out);
     struct PadPick { enum Kind { kNone, kMonster, kItem, kThing, kWarp } kind = kNone; int id = -1; float x = 0, y = 0; };
     PadPick contextual_pick;
     [[nodiscard]] PadPick pad_pick(const PadPlayer& player_pad, const UnitState& unit, bool uses, const pad::Aim& aim = {}, bool monsters = true) const;
@@ -599,6 +602,7 @@ struct ClientSession {
     bool pad_controls_page = true;                // the "pad_controls" toggle
     keys::Clicks click_keys = keys::kNoClicks;    // d2d.cfg click_attack / click_skill (keyconfig.hpp Clicks)
     bool click_keys_on = true;                    // the "click_keys" toggle: their rows show and main clicks by them
+    bool wasd_move = false;                       // the "wasd_move" toggle: W, A, S, D walk (key_walk.hpp), not their functions
     bool pad_config_changed = false;              // Accept changed the pad's settings: main's mapper takes them
     void load_keys();
     void say(int phrase);
@@ -684,6 +688,7 @@ struct ClientSession {
     TeleportAim touch_teleport;
     bool touch_stop_chase = false;
     PadPlayer touch_player;
+    PadPlayer key_player;                         // the WASD walk's (wasd_move): a stick's walk for the screen's player
     std::map<std::string, skillpad::Sheet> touch_sheets;
     std::array<touch::Target, 4> touch_previews{};
     std::int64_t touch_item_finger = -1;

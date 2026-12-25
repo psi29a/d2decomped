@@ -244,8 +244,24 @@ runs the pass (`game::settle_requirements`). Otherwise a worn item keeps its
 0x4000 till that next pass: d2d's stats are off by
 the flag, so clearing it at the identify would put them on early. The flag
 word differs only in a d2s written between the identify and the next item
-move, and the join's pass settles that item the same way in both. d2d sets
-no flag 1.
+move, and the join's pass settles that item the same way in both.
+
+Flag 1 (item data `+0x18`, set by `FUN_006280d0(item, 1, 1)` at 0x562604) is
+one of the 8 transient flags of the table at `0x738c4c` (count at `0x738c6c`;
+read from game.exe: 0x20, 0x2, 0x8, 0x80, 0x40, 0x1, 0x200, 0x40000) that
+`FUN_005979b0` clears. Its reader: the InvMode.cpp item-change dispatch
+(`FUN_005973f0`, `FUN_006280a0(item, 1, 0xd3, ".\\INVENTORY\\InvMode.cpp")`)
+sends `FUN_0053d420` (`FUN_0053cef0(item, 0x15, ..)`) to the client; the clear
+runs in the owner's `FUN_00553220` → `FUN_00597b00` pass. Other readers
+checked: `FUN_00597b00`'s `FUN_00628140(item, 1)` reads item data `+0x14`, a
+different word. d2d has no per-item packets (a host sends each client its View,
+net-packets.md), so it has no reader for the bit; the d2s writer's
+`FUN_006312b0` clears only 0x80000, so the bit could reach a save written
+between the identify and that pass. d2d sets no flag 1 for that reason. Not
+traced: the d2s's own handling of bit 0 in that window, and when the pass
+runs relative to a save.
+Oracle `tools/emu/item_identify_flag.py --mutation-check`: FUN_00562590's flag
+word (bit 1 on, 0x4000 off), its call order, the transient-0x100000 assert path, and FUN_005979b0 clearing bit 1.
 
 Pass 1 sets no 0x4000: a charm short of its requirements just gets no
 `FUN_0055d970`, and `FUN_0062ff70` refuses it at the other attach sites

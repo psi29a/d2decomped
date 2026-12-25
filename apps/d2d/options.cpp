@@ -19,6 +19,7 @@
 
 namespace d2d::client {
 
+// d2d's command line into `options` (CLI11): nullopt to go on, else the exit code (--help, a bad switch).
 std::optional<int> parse_options(int argc, char** argv, Options& options) {
     CLI::App app{"d2d — Diablo II re-implementation"};
     app.add_option("--seed", options.map_seed, "Map seed (act 1 layout and the Blood Moor)");
@@ -58,9 +59,9 @@ std::optional<int> parse_options(int argc, char** argv, Options& options) {
                    "Read loose files under the game folder (data\\global\\excel\\...) before the MPQs, as game.exe's -direct, music and video too");
     app.add_flag  ("--txt", options.txt,
                    "Read the excel tables from their .txt, as game.exe's -txt; else from their .bin, as game.exe does");
-    // d2d's own changes to game.exe (deviations.md), each on by default:
+    // d2d's own changes to game.exe (deviations.md), most on by default:
     // --toggle trans_roof=off,... Names in kToggles.
-    app.add_option("--toggle", options.toggles, "Turn d2d's deviations on/off: name=on|off[,...] (trans_roof, autoloot, autoparty, pad_controls, click_keys, coop_lobby, light_grid, splash_centre, unit_slide, hwcursor, direct_casts, dismiss_effects, touch_classic_hud); scalemode=pixelart|nearest|linear");
+    app.add_option("--toggle", options.toggles, "Turn d2d's deviations on/off: name=on|off[,...] (trans_roof, autoloot, autoparty, pad_controls, click_keys, wasd_move (off by default: W A S D walk and fire none of their keys' functions), coop_lobby, light_grid, splash_centre, unit_slide, hwcursor, direct_casts, dismiss_effects, touch_classic_hud); scalemode=pixelart|nearest|linear");
     app.add_flag  ("--no-video", options.no_video, "Skip the startup cinematics");
     app.add_option("--frame-clock", options.frame_clock,
                    "Where the frame time comes from: wall (default), or stepping, one 40 ms World tick a frame whatever the wall says (needs --headless)")

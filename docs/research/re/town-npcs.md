@@ -272,13 +272,24 @@ on one stream of operations; `rules::NpcTalkers`
   calls it one); with the list then empty the vendor's gamble list for
   that player goes (FUN_00537190, store.md "Gambling"). A node in state 0
   is unlinked and reset, no gamble list touched.
-- **Gone** (FUN_00573180, from the quests that take an NPC away: Anya's
-  return FUN_005890b0, Nihlathak's leave FUN_00589340 / FUN_005893e0,
-  Jerhyn's move FUN_0059ef70 / FUN_0059f0c0, Tristram's Cain
-  FUN_005928c0, which queues FUN_00592880 instead while FUN_00572dc0 says
-  anyone's listed): every talker told (FUN_0053d6d0, DL 0x62) and reset
-  (with the flag byte 0; set, only one whose interaction FUN_00554100
-  names this NPC), the list emptied.
+- **Gone** (FUN_00573180, from the quests that take an NPC away; flag byte 0,
+  Jerhyn's callers 1): every talker told (FUN_0053d6d0, DL 0x62:
+  S->C 0x62, 7 bytes, client 0x4b5320 shuts the NPC window, flag |= 2 on
+  the unit) and reset (FUN_00554190: unit +0x64 = -1, +0x68 = 6, +0x6c = 0),
+  the callback (if any) run with each talker, the list emptied. Callers:
+  - Nihlathak's leave of Harrogath (+0x88; FUN_005893e0's block on +0x93 ->
+    FUN_00589340, also FUN_00589540): clears when FUN_00572dc0 says anyone is
+    listed, no callback, then the unit goes (flag +0xc4 |= 1) regardless.
+    d2d: `World::nihlathak_leaves`, `World::clear_talkers`.
+  - Anya's return (FUN_005890b0, over the monsters of class 0x20f, the frozen
+    Anya) and Tristram's Cain (FUN_005928c0, class 0x92): with anyone listed
+    they clear with a callback (FUN_00589070 / FUN_00592880: S->C 0x5d
+    `{0x21, 0x20}` / `{0x04, 0x01}` to each talker) and return 1 without
+    removing the unit; with no one listed the unit is removed.
+  - Jerhyn (FUN_0059ef70 / FUN_0059f0c0, +0xc == 1 and his unit found): clear
+    (flag 1: only a talker whose interaction names him is reset), and the
+    move is skipped (FUN_0059ef70 returns; FUN_0059f0c0's case 0x28 goes on).
+- tests/game/test_quest_talkers.cpp.
 - FUN_00579130 resets a talker, then unlinks its node (FUN_00572e00);
   what its callers FUN_005350f0 / FUN_005351c0 are isn't traced.
 

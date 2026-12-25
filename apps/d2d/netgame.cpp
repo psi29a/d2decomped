@@ -499,7 +499,15 @@ auto NetGame::handle(const d2d::net::Bytes& packet) -> void {
         // 0x4c3b00.
         auto& worn = unit_at(0, owner).worn;
         std::erase_if(worn, [&](const auto& entry) { return entry.first == id || entry.second.slot == parsed->item.slot; });
-        if (parsed->item.location == d2d::d2s::item_location::kEquipped) worn[id] = std::move(parsed->item);
+        if (parsed->item.location == d2d::d2s::item_location::kEquipped) {
+            // FUN_00623d60's component is 5 for the wielded throwing weapon
+            // and 6 for the off-hand one. The item bits lack that distinction.
+            constexpr int kWeaponComponent = 5;
+            using namespace d2d::d2s::body_location;
+            parsed->item.wielded = packet[3] == kWeaponComponent
+                && (parsed->item.slot == kRightArm || parsed->item.slot == kLeftArm);
+            worn[id] = std::move(parsed->item);
+        }
         break;
     }
     case 0x42:   // our cursor's item is gone; 0x45e270, 0x4c2050

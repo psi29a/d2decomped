@@ -636,6 +636,7 @@ struct World {
     std::map<std::pair<int, int>, d2d::rules::NpcTalkers> npc_talkers;
     // A player off every talker list, as it leaves the level or the game.
     void drop_talker(int player_id);
+    bool clear_talkers(int level_id, int npc);          // a quest takes the NPC away: its talkers reset (FUN_00573180)
     void release_orifice(Player& player);              // its panel shut without the staff: shut again (FUN_005854d0)
     // The hire lists (FUN_00576070), one per act's hire NPC (Kashya, Greiz):
     // rolled when first asked for, a hired offer leaves it, and once none is
@@ -668,6 +669,7 @@ struct World {
     d2d::rules::SiegeQuest siege;          // Act 5's (quests_act5.hpp)
     d2d::rules::RescueQuest rescue;
     d2d::rules::PrisonQuest prison;
+    bool frozen_kept = false;              // Anya's home found talkers on the frozen one: her unit stays till the Frozen River is left (act5_hide)
     d2d::rules::BetrayalQuest betrayal;
     d2d::rules::RiteQuest rite;
     d2d::rules::EveQuest eve;
@@ -687,7 +689,8 @@ struct World {
     std::map<const Level*, std::size_t> objects_inited;   // init_new_objects: each level's npcs seen so far
     void rescue_update(std::uint32_t now_ms);             // the cages, the prisoners' asks (a5q2)
     void prison_update(std::uint32_t now_ms);             // frozen Anya, her thaw, Nihlathak's throne (a5q3)
-    void act5_hide();                                     // who's gone: town Nihlathak, fana, drehyaiced (a5q3)
+    void nihlathak_leaves();                              // his talkers reset as he goes (FUN_005893e0 -> FUN_00589340)
+    void act5_hide();                                                      // who's gone: town Nihlathak, fana, drehyaiced (a5q3)
     bool anya_portal(std::uint32_t now_ms);               // Anya's red portal to the temple (a5q4); false when not made
     bool act5_operate(int npc_index, std::uint32_t now_ms);   // frozen Anya (OperateFn 67)
     std::uint32_t fana_at = 0;             // a5q3: the Frozen River marker's event 7 (FUN_0058a500), 25 frames on
@@ -1091,6 +1094,7 @@ struct World {
     Portal cain_portal{};                  // his portal (object 189, at the spot): no twin, not selectable
     std::uint32_t cain_portal_closes = 0;  // when it reaches mode 4 (rules::CainQuest::portal_closed_frame); 0: not due
     void cain_step(std::uint32_t now_ms, float elapsed);
+    void cain_leaves_tristram();                        // the rescue is over: Tristram's Cain goes, or waits on his talkers (FUN_005928c0)
     // Whether the player carries an item of `code`.
     [[nodiscard]] bool carries(std::string_view code) const;
     [[nodiscard]] bool carries(const Player& player, std::string_view code) const;   // `player`'s, the game's difficulty

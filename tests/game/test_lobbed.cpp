@@ -70,12 +70,12 @@ int main() try {
     const Level& level = *world.level;
     auto& actor = *world.actor;
 
-    // A javelin flies its Range; an Oil Potion lands on the subtile it was thrown at, ten on.
+    // A javelin flies its Range. Oil and Choking Gas potions land on the aimed subtile, ten on.
     namespace body = d2d::d2s::body_location;
     const auto* throwing = data->skills.get(2);
     assert(throwing && throwing->srvdofunc == d2d::rules::ServerDoFunction::kThrow);
     actor.cast_x = actor.player.x + 2.f; actor.cast_y = actor.player.y;
-    for (const char* code : { "jav", "opm" }) {
+    for (const char* code : { "jav", "ops", "gpm" }) {
         std::erase_if(actor.character.items, [](const d2d::d2s::Item& item) { return item.slot == body::kRightArm || item.slot == body::kLeftArm; });
         d2d::d2s::Item held;
         held.code = code; held.location = d2d::d2s::item_location::kEquipped; held.slot = body::kRightArm; held.id = 9102; held.quantity = 5;

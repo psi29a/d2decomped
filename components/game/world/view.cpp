@@ -402,6 +402,8 @@ auto World::view() const -> View {
         return view;
     }
 
+// The actor's save header: the held item stowed, Resurrect's hand undone, places, level, time, map and the look
+// (FUN_00568f20 -> FUN_0063e510 with the player's class and mode).
 auto World::save_header() -> d2d::d2s::Header {
         stow_held(*game_data, actor->character.header.cls, actor->character.items, actor->held);                  // the item in hand goes back first
         auto header = actor->character.header;
@@ -411,9 +413,12 @@ auto World::save_header() -> d2d::d2s::Header {
         header.level = std::uint8_t(std::clamp<std::int64_t>(actor->character.stats.get(d2d::d2s::kLevel), 1, 99));
         header.last_played = std::uint32_t(std::uint64_t(std::time(nullptr)) & 0xffffffffu);   // the save's 32 bits
         header.map_id = game_data->map_seed;
-        if (actor->character.appearance)   // the save's tints leave states out (FUN_0062c100's state loop sets no tint byte)
+        // The save's tints leave states out (FUN_0062c100's state loop sets no tint byte); its
+        // crossbow rule asks the player's mode (FUN_0063d930 -> FUN_0064f380 with mode -1).
+        if (actor->character.appearance)
             header.set_look(game_data->item_pieces.empty() || game_data->comp.empty() ? *actor->character.appearance
-                : game_data->look_of(actor->character.items, {}, d2d::compcode::LookTarget::save));
+                : game_data->look_of(actor->character.items, {}, d2d::compcode::LookTarget::save,
+                                       int(actor->character.header.cls), actor->pmode));
         return header;
     }
 
