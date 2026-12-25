@@ -570,7 +570,7 @@ struct Audio {
             return;
         }
         std::vector<LoadAhead<Decoded>::Files> list;
-        list.emplace_back([files = std::move(files)] { return files; });
+        list.emplace_back([files = std::move(files)]() mutable -> std::vector<std::string> { return std::move(files); });   // asked once
         sounds_ahead->want(std::move(list));
     }
     std::shared_ptr<const Decoded> unpacked(const GameData& game_data, const GameData::Sound& snd, int index) {

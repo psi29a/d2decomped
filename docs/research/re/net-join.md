@@ -436,7 +436,7 @@ measured 2026-12-16); the rest are not. Rows run in address order.
 | `FUN_0044d510` | `DAT_007a062c` := 1 | `FUN_00482ef0` |
 | `FUN_0044d530` | ECX: `DAT_007a0628` := ECX | `FUN_00482ef0`, `FUN_004a2cb0` |
 | `FUN_0044d540` | returns `DAT_007a05f4` | `FUN_00477f70` |
-| `FUN_0044db60` | stack a0 with its low byte + 1 (`ret 4`). For i = 0 to 0x23: when `FUN_0061eae0(i, a0)` is nonzero, for j = 0 to 0x1f: `FUN_0061eb40(i, j, buf)` fills a 60-byte string, and when its first byte is neither '0' nor NUL, `FUN_00600790(&a0, buf)`. Then `FUN_00600790(&a0, 0x6d5d94)` and `FUN_00600790(&a0, 0x6d5d68)`, two fixed strings at those addresses. `FUN_00600790` and the three callees are not read beyond these arguments | `FUN_0044e100` |
+| `FUN_0044db60` | `lvltypes_names_by_act`: stack a0, whose **low byte** is bumped in place first (`ADD byte ptr [EBP + 0x8],0x1`) and only then read into EBX; `ret 4`. For i = 0 to 0x23: when `FUN_0061eae0(i, word)` is nonzero, for j = 0 to 0x1f: `FUN_0061eb40(i, j, buf)` fills the 0x3c-byte buffer at `[EBP - 0x3c]`, and when the byte it left there is neither '0' nor NUL, `FUN_00600790(&a0, buf)`. Then the same call with the two fixed strings `data\global\tiles\act1\acts\wrap.dt1` (0x6d5d94) and `data\global\tiles\act1\outdoors\blank.dt1` (0x6d5d68), in that order (`DumpBytes 0x6d5d60..0x6d5de0`). Every one of the three takes its words on the stack and pops them itself (`ret 8`, `ret 0xc`, `ret 8`); EBX, ESI and EDI come back from their pops as they were given | `FUN_0044e100` (`0x44e10b`, pushing ECX). **Verified**: `tools/emu/lvltypes_names_by_act.py --mutation-check` (below) |
 | `FUN_0044dce0` | no args: for the three pairs (index 1, table `0x70f2c4`), (2, `0x70f348`), (2, `0x70f360`): `FUN_004f59a0(index)` gives ECX, then `FUN_00451e10(ECX, EDX = table)`. The callees are not traced | `FUN_0044f360`, `FUN_004a5200` |
 | `FUN_0044dd20` | as `FUN_0044dce0` with `FUN_00451db0` for the call | `FUN_004a5200`, `FUN_004a5de0` |
 | `FUN_0044c930` | ECX n: `DAT_007a0480` := n, `DAT_007a0484` := the n-th entry of the table at `0x70ef0c` (0 `0x44c990`, 1 `0x45fde0`, 2 `0x460190`): the step the client's frame calls to draw (menu.md "The pause") | the calls at `0x460550` and `0x460587` (ECX 1), `0x4605f0`, `0x460627`, `0x4606de` (ECX esi + 1) and `0x460720`, in code after `FUN_00460480` that Ghidra has no function for |
@@ -461,6 +461,28 @@ measured 2026-12-16); the rest are not. Rows run in address order.
 | `FUN_0052e6d0` | ECX: a record. `+0x48` is a counter that is incremented each pass; when it wraps to 0, `+0x4c` := 1. While `+0x4c` is nonzero, `FUN_0052e650(counter, +0x44)` runs; a 0 result returns the counter. Returns the counter when `+0x4c` is 0 | `FUN_005308c0`, `FUN_005308f0`, `FUN_00530930`, `FUN_00530bf0` |
 | `FUN_0052f940` | ECX: a record, EDX: a name. When the probe `FUN_0052f8b0(EDX)` is nonzero, the name is copied as it is to `+0x2a` (`FUN_004135d0`, bound 0x7fffffff). Otherwise the name is copied into a 16-byte buffer, cut to 11 bytes when its length is 13 to 15 (a longer name is copied whole), and the candidates are tried in order: name + `~%d` with EDX itself (the pointer, not a count; the format at `0x6e0754` is `~%d`), then `name~1` to `name~98` (format `%s~%d` at `0x6e074c`). The first candidate the probe accepts (nonzero) is copied to `+0x2a`. `name~99` is not copied: the fatal report (line 0x263) follows it either way. A name of 16 or more bytes is copied past the 16-byte buffer, and the first candidate can run past it too (bugs.md #112) | `FUN_00530930`, `FUN_00530bf0` |
 | `FUN_00530820` | ECX: a table object (mask at `+0x24`, bucket base at `+0x1c`, a list head at `+8`, a node base at `+4`); stack a0 (the key), a2, a3 (`ret 0x10`; a1 is not read). The bucket is `a0 & mask` (`FUN_00530600` is called on it, but both branches use the same index). Its address (`[+0x1c] + bucket * 12`) goes to vtable slot 1 (`[*ECX + 4]`) with a2 and a3, which returns a record's address. The record's link is at the record plus the dword at `+4` (the link's offset in a record); a result of 0 takes the head at `+8` as the link. A link already in a list is taken out first, then it is put in the list at `+8` (the pointers at +0 and +4 of the link), and a0 is stored at the record's first dword (`mov [eax], ecx` at `0x5308ad`). The result is not tested before that store | `FUN_005308c0`, `FUN_005308f0`, `FUN_00530930`, `FUN_00530bf0` |
+
+### `FUN_0044db60` (`lvltypes_names_by_act`) gathers one act's file names
+
+Traced 2026-12-22 with tools/emu/lvltypes_names_by_act.py; the body is `Disasm 0044DB60..0044DBE0`.
+The word the caller pushes is bumped **in place, one byte**, at `ADD byte ptr [EBP + 0x8],0x1` before
+anything reads it, and `MOV EBX,[EBP + 0x8]` then keeps that bumped value: a word whose low byte is
+0xff comes out of the bump as 0x…00 rather than carrying. Both loops read only EBX and their own
+counters — `CMP EDI,0x24` for the rows, `CMP ESI,0x20` for the file names inside one — and both callees
+take their three words on the stack and pop them (`FUN_0061EAE0` at `RET 0x8`, `FUN_0061EB40` at
+`RET 0xc`, `FUN_00600790` at `RET 0x8`), which is why no loop body has an `ADD ESP`.
+
+What decides whether a name goes anywhere is one byte: the copy leaves its first byte at `[EBP - 0x3c]`
+and `CMP AL,0x30` / `TEST AL,AL` drop it when that byte is '0' or NUL and nothing else. Everything past
+that two tests is left alone, so an over-long name is not cut here.
+
+    cd tools/emu && ./.venv/bin/python lvltypes_names_by_act.py --exe /path/to/game.exe --mutation-check
+
+The oracle hooks the three callees, has the name copy write the byte its case planted plus a NUL, and
+compares the call stream in order, the caller's word after the return and the eight registers. Run
+2026-12-22: 1000 cases, twelve bent decisions each caught by a fixed case, and 4000 random cases at
+`--seed 7` agreeing. The lvltypes table itself is not loaded there, so the row data behind those three
+callees is traced rather than run.
 
 ### `FUN_0052fee0` (`client_current_game`) borrows a client's game, locked
 
@@ -572,7 +594,7 @@ pointers. Not run in `tools/emu`. Rows run in address order.
 | `FUN_00450690` | `FUN_00450580`, then `FUN_0044fc60` | orphan (stubs.md) |
 | `FUN_004506b0` | `TSHashTable<SGAMEDATA,HASHKEY_NONE>`'s constructor: vtable `0x6d5e5c`, the record list (link offset 0xc), `+0x10..+0x20` zeroed, the mask `+0x24` = 3, four buckets (`FUN_00450110(4)`), each bucket list set to link offset 4 | `FUN_00451100` |
 | `FUN_00450760` | `TSHashTableReuse<SGAMEDATA,HASHKEY_NONE,0>`'s destructor: vtable `0x6d5e70` back, the chunks freed (`FUN_00450580`), the reuse list (`FUN_0044fc60`), the lists at `+0x3c` and `+0x2c` emptied and their heads unlinked, then `FUN_00450210` | `FUN_004510d0`, `FUN_004511a0`, `FUN_004511d0`, `FUN_00451220`, the static destructor `0x6cb3f0` |
-| `FUN_00450810` | the same code as bnclient.md's `FUN_0051d2f0`: the growth step, 8 (stored at `+0xc`) from 8 up, else the highest power of two in n (1 for 0) | `FUN_00450e70`, `FUN_00450ed0` |
+| `FUN_00450810` | the same code as bnclient.md's `FUN_0051d2f0`: the growth step, 8 (stored at `+0xc`) from 8 up, else the highest power of two in n (1 for 0). Measured 2026-12-23: the compare is unsigned (the top bit set still takes the step) and nothing is stored below eight; checked by `tools/emu/capacity_growth_step.py --mutation-check` | `FUN_00450e70`, `FUN_00450ed0` |
 | `FUN_00450850` | n rounded up to a multiple of m (as source-sbig.md's `FUN_004210e0`) | orphan (stubs.md) |
 | `FUN_00450950` | a 0x1df4-byte `SGAMEDATA` record copied from another: the links `+4..+0x10` zeroed, every field from `+0x18` to `+0x1df0` copied (a 0x1000-byte block at `+0xf0`) | `FUN_00450d90` |
 | `FUN_00450d90` | ECX record array, stack n: `FUN_0044f820` on the records from n on, then reallocates to n records (`FUN_004133d0`, tag `.?AUSGAMEDATA@@`, flag 0x10); when that fails, allocates anew, copies each kept record (`FUN_00450950`), unlinks the old one and frees the old block | `FUN_00450e70`, `FUN_00450ed0`, `FUN_00450f50` |
@@ -586,7 +608,7 @@ pointers. Not run in `tools/emu`. Rows run in address order.
 | `FUN_004511d0` | `DeleteCriticalSection(+0x50)`, then `FUN_00450760` | orphan (stubs.md) |
 | `FUN_004511f0` | `TSExportTableSync<SGAMEDATA,HSGAMEDATA__*,HSGAMEDATALOCK__*,CCritSect,0>`'s constructor: as `FUN_00451170` with vtable `0x6d5e98`, then `InitializeCriticalSection(+0x50)` (the lock at `+0x50` that the server's game table has) | orphan (stubs.md) |
 | `FUN_00451220` | slot 2 of `0x6d5e98`: `DeleteCriticalSection(+0x50)`, `FUN_00450760`, freed (tag `delete`) with bit 0 | `0x6d5ea0` |
-| `FUN_0052cbe0` | ECX client id: 1 when `FUN_00538b70` doesn't find the id (or the id table is off), else 0 | `FUN_0053f100`, C->S 0x6e (`0x53f343`): a 1 runs `FUN_00530270(id, 0)`, which reaches `FUN_0052caf0` (the drop) for a client on its game's list |
+| `FUN_0052cbe0` | ECX client id: 1 when `FUN_00538b70` doesn't find the id (or the id table is off), else 0. Measured 2026-12-23: the lookup's 0 or 1 becomes -1 or 0 (`NEG`/`SBB`) and back to 0 or +1 (a second `NEG`), with EDX an out buffer at `[EBP-0x14]` and a `/GS` cookie check through `FUN_00681a48`; checked by `tools/emu/client_id_not_found.py --mutation-check` | `FUN_0053f100`, C->S 0x6e (`0x53f343`): a 1 runs `FUN_00530270(id, 0)`, which reaches `FUN_0052caf0` (the drop) for a client on its game's list |
 | `FUN_0052cc10` | ECX x: `FUN_0053b220()`, then `FUN_0052b570(x)`. The callees are not traced | orphan (stubs.md) |
 | `FUN_0052daf0`, `FUN_0052db00` | return 1. The same code as `FUN_00564ca0` (frontier-ring.md) | `FUN_0053f100`: C->S 0x6a tests `FUN_0052daf0` (`0x53f2af`) before the game list, C->S 0x6c tests `FUN_0052db00` (`0x53f31b`) before `FUN_0052db10` (the upload) |
 | `FUN_0052dba0` | (a, b; `ret 8`): `*a` := `FUN_0040a040(0)`, `*b` := `DAT_00883d48` | orphan (stubs.md) |
@@ -597,7 +619,7 @@ pointers. Not run in `tools/emu`. Rows run in address order.
 | `FUN_0052e0a0` | the same code as celcmp.md's `FUN_00601b80` (enter `+0x50`, `*out` := 1 or −1) | orphan (stubs.md) |
 | `FUN_0052e0d0` | the same code as celcmp.md's `FUN_00601cb0` (1 when the argument is 1) | orphan (stubs.md) |
 | `FUN_0052e0e0` | the same code as celcmp.md's `FUN_00601d00` (key & `+0x24`) | orphan (stubs.md) |
-| `FUN_0052e440` | ECX game: for each client on the game's list (`+0x88`, next `+0x4a8`), `FUN_0052e320(game, 1)`, the flush. The client isn't passed, so the flush runs once per client | `FUN_005645e0` (`0x56460c`), right after the frame `FUN_0052d870` |
+| `FUN_0052e440` | ECX game: for each client on the game's list (`+0x88`, next `+0x4a8`), `FUN_0052e320(game, 1)`, the flush. The client isn't passed, so the flush runs once per client; the returned word is 0 off either path (the walk's last `ESI`). Run: `cd tools/emu && .venv/bin/python game_flush_each_client.py --exe /path/to/game.exe --mutation-check` | `FUN_005645e0` (`0x56460c`), right after the frame `FUN_0052d870` |
 | `FUN_0052e470`, `FUN_0052e570` | the same code as celcmp.md's `FUN_00602090` (leave `+0x50` when the flag is set) | orphan (stubs.md) |
 | `FUN_0052e490` | the same code as celcmp.md's `FUN_006021e0` (unlink a record's two links) | `FUN_0052e590`, `FUN_0052e5b0`, `FUN_0052e5d0` |
 | `FUN_0052e510` | the same code as celcmp.md's `FUN_00602260` (an item's next) | orphan (stubs.md) |

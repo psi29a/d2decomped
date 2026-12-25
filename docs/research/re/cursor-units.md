@@ -197,6 +197,36 @@ d2d keeps this as `selectable` / `ally_not_interact` plus its own bounds
 (`session/view.cpp`); the layered test, the object special cases and the
 MonStats2 box are not ported.
 
+## The layer box (`FUN_004640a0`, 0x4640a0, 363 bytes)
+
+Measured 2026-12-23 from game.exe, oracle `tools/emu/gfx_unit_layer_box.py`.
+`RET 4`; EAX a layer index (its caller loops it from 0 under
+`cmp eax, 0x10` at 0x466c2a and passes 1 for a unit without layers), EDI the
+unit, ESI the record it fills, and one stack word — the caller's own
+`[ebp-0x18]`, which `FUN_00621810` fills from `[unit+0x48] >> 8`.
+
+- `cof_has_layer(unit, index)` (0x4dae60) false answers 0 and leaves the
+  record alone. Otherwise a 0x48 local is zeroed by the CRT's own `memset`
+  (0x681ef0), `FUN_00620100` answers this unit's flag byte, and
+  `FUN_004dbb50` has to accept. The two calls share one argument block:
+  the first pops its own word (`RET 4`) and the second reads six words out
+  of what is left (`RET 0x18`) — 0, the flag byte, the stack word, the frame
+  slot at `[ebp-8]`, the layer index and −1. Then `FUN_006001f0` resolves and
+  its answer, or an empty `+0x3c`, answers 0 as well.
+- The stack word over the record's `+0x30` runs the diagnostic of line 0x5df
+  (`FUN_00408090` hands back its own call site, and the line it was handed stays
+  on the stack for `FUN_00408a60` to read as its third word) and then goes on.
+- The record's four words come from the resolved descriptor: `+0` =
+  `FUN_00620650(unit)` + `[desc+0xc]` − 0xc, `+8` = that + `[desc+4]` + 0x18,
+  `+4` = `FUN_006206b0(unit)` + `[desc+0x10]` + 0xc, `+0xc` = less `[desc+8]`
+  − 0x18. Each axis is then grown to a span of 0x20 — both of its edges move by
+  half the shortfall (`sar`, so an odd shortfall leaves it) — and the unit's
+  motion record is added: `FUN_004da0b0` (+0x34) to both x words,
+  `FUN_004da0d0 + FUN_004da0f0` (+0x38, +0x3c) to both y words. 1 back.
+
+Nothing in that chain writes the record's `+0x30`; the oracle plants it through
+the resolve hook so both sides of the compare can be reached.
+
 ## Unit flag test (`FUN_00451f30`)
 
 `FUN_00451f30(ECX unit, EDX mask)` (0x451f30, 22 bytes, no callees): false

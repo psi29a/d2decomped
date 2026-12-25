@@ -214,4 +214,5 @@ Nothing to port: `replaced.tsv` has a row for each.
 | Functions | What | In d2d |
 |---|---|---|
 | `FUN_00401090` | crashy::Report's deleting destructor (vftable, fclose, delete); reached by its vtable 0x6ff984 | its crash reports are Sentry's (off unless turned on) |
+| `FUN_004010d0` | the report file's close: the vtable word 0x6ff984 goes into the object whatever the handle is, then `fclose` (import 0x681fdc) takes the handle at +4 when it is non-zero — a zero test, so a high-bit handle still closes — and clears it; the callee's status passes back in `EAX`. Callers `FUN_004082e0`, `FUN_00408660`, `FUN_006c9bf0`, `FUN_006c9c30`. Run: `cd tools/emu && .venv/bin/python crashy_report_close.py --exe /path/to/game.exe --mutation-check` | its crash reports are Sentry's (off unless turned on) |
 | `FUN_00525100`, `FUN_005251c0` | the system language's name for the crash report; only caller FUN_00407a80 | its crash reports are Sentry's (off unless turned on) |
