@@ -274,7 +274,7 @@ on one stream of operations; `rules::NpcTalkers`
   is unlinked and reset, no gamble list touched.
 - **Gone** (FUN_00573180, from the quests that take an NPC away; flag byte 0,
   Jerhyn's callers 1): every talker told (FUN_0053d6d0, DL 0x62:
-  S->C 0x62, 7 bytes, client FUN_004b5320 shuts the NPC window, flag |= 2 on
+  S->C 0x62, 7 bytes, client 0x4b5320 shuts the NPC window, flag |= 2 on
   the unit) and reset (FUN_00554190: unit +0x64 = -1, +0x68 = 6, +0x6c = 0),
   the callback (if any) run with each talker, the list emptied. Callers:
   - Nihlathak's leave of Harrogath (+0x88; FUN_005893e0's block on +0x93 ->

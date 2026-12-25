@@ -99,6 +99,7 @@ auto World::act5_chain() -> void {
         eve.opened(quests(), d2d::rules::level_ids::act_of(level->id) == 4);
     }
 
+// The player went from `from` to `into`: each Act 5 record's level-change hook; Nihlathak's talkers reset as +0x88 is set (FUN_005893e0).
 auto World::act5_enter(const Level& from, const Level& into) -> void {
         siege.enter(quests(), from.id, into.id);
         rescue.enter(quests(), from.id, into.id, actor->id);
@@ -155,6 +156,7 @@ auto World::act5_talk(std::vector<d2d::rules::QuestMsg>& out, int hc_idx) -> voi
         std::ranges::copy(eve.talk(quests(), hc_idx), std::back_inserter(out));
     }
 
+// A line heard from `hc_idx` (FUN_00589580 and kin): Anya home resets the frozen one's talkers (FUN_005890b0).
 auto World::act5_said(int hc_idx, int message_string) -> void {
         const int diff = std::clamp(actor->character.header.active_difficulty(), 0, 2);
         if (d2d::rules::Act5Opening::said(actor->character.header.intros[std::size_t(diff)], hc_idx, message_string)) siege.malah_heard();

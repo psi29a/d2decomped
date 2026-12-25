@@ -460,7 +460,7 @@ auto World::raise_golem(std::uint32_t now_ms) -> void {
 // FUN_00579130 resets a talker, then unlinks it through FUN_00572e00; its callers
 // FUN_005350f0 / FUN_005351c0 aren't traced). An emptied list goes with it.
 // ponytail: the 0x62 each talker is sent when a quest clears an NPC's list
-// (FUN_0053d6d0: the client shuts its NPC window, FUN_004b5320) has no event in
+// (FUN_0053d6d0: the client shuts its NPC window, 0x4b5320) has no event in
 // d2d's session, and the callback's 0x5d quest alert (FUN_00589070 /
 // FUN_00592880) isn't sent.
 void World::drop_talker(int player_id) {

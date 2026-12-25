@@ -6,12 +6,16 @@
 // anyone is; Jerhyn stays outside while anyone is listed on him (FUN_0059ef70); Tristram's Cain
 // goes with the rescue's end unless anyone is listed on him (FUN_005928c0). The real World on made-up levels.
 
+#include <ai/units.hpp>
+#include <ds1.hpp>
 #include <gamedata.hpp>
+#include <level_ids.hpp>
 #include <level.hpp>
 #include <monster_ids.hpp>
 #include <npc.hpp>
 #include <npc_talkers.hpp>
 #include <quests.hpp>
+#include <quests_act5.hpp>
 #include <world.hpp>
 
 #include <cassert>
@@ -43,6 +47,7 @@ void list_talker(World& world, const Level& level, int npc) {
 
 }  // namespace
 
+// Each quest's leave on made-up levels: the talkers reset (FUN_00573180), the unit's fate as game.exe's.
 int main() try {
     GameData data;
     auto harrogath = std::make_unique<Level>();
