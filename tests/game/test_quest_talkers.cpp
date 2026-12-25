@@ -88,6 +88,30 @@ int main() try {
         assert(home.npc_states[0].hidden == !listed);
         if (listed) assert(home.actor->talking[0] == -1);
     }
+    // The scroll heard in Harrogath, not on the river: the listed frozen Anya is still kept when her level comes up.
+    for (const bool listed : { true, false }) {
+        GameData remote_data;
+        auto river = std::make_unique<Level>();
+        with_npc(*river, d2d::rules::act5_detail::kFrozenRiver, d2d::rules::PrisonQuest::kFrozen);
+        const Level* river_at = river.get();
+        remote_data.levels[d2d::rules::act5_detail::kFrozenRiver] = std::move(river);
+        auto harrogath_level = std::make_unique<Level>();
+        harrogath_level->id = d2d::rules::level_ids::kHarrogath;
+        const Level* harrogath_at = harrogath_level.get();
+        remote_data.levels[d2d::rules::level_ids::kHarrogath] = std::move(harrogath_level);
+        World remote(&remote_data, -1, -1);
+        remote.level = harrogath_at;
+        if (listed) list_talker(remote, *river_at, 0);
+        remote.prison = {};
+        remote.prison.anya = 1;
+        d2d::rules::quest::set(remote.quests(), d2d::rules::PrisonQuest::kQuest, 1);
+        remote.act5_said(d2d::rules::PrisonQuest::kMalah, d2d::rules::PrisonQuest::kScroll);
+        assert(remote.prison.anya == 2);
+        remote.level = river_at;
+        remote.npc_states.assign(1, UnitState{});
+        remote.act5_hide();
+        assert(remote.npc_states[0].hidden == !listed);
+    }
     // Jerhyn outside (palace 1) and in the palace (3): the Seven Tombs' state 2 moves him in, unless listed.
     for (const bool listed : { true, false }) {
         GameData palace_data;

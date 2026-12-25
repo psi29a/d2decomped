@@ -59,6 +59,7 @@ auto World::act5_join() -> void {
         rescue = {};
         rescue.join(quests());
         prison = {};
+        frozen_kept = false;
         prison.join(quests(), carries(d2d::rules::PrisonQuest::kPotionCode));
         betrayal = {};
         betrayal.join(quests(), has_waypoint(waypoint_index(*game_data, d2d::rules::level_ids::kHallsOfPain)));
@@ -107,6 +108,7 @@ auto World::act5_enter(const Level& from, const Level& into) -> void {
         prison.enter(quests(), from.id, into.id);
         if (!was_gone && prison.town_left) nihlathak_leaves();
         act5_hide();
+        if (from.id == d2d::rules::act5_detail::kFrozenRiver) frozen_kept = false;   // her level is left: her unit goes with it
         betrayal.enter(quests(), from.id, into.id);
         eve.enter(quests(), from.id, into.id);
         rite.enter(quests(), from.id, into.id, int(actor->character.stats.get(d2d::d2s::kLevel)), actor->character.header.active_difficulty());
@@ -187,7 +189,8 @@ auto World::act5_said(int hc_idx, int message_string) -> void {
                 for (std::size_t i = 0; i < river->npcs.size(); ++i)
                     if (river->npcs[i].hc_idx == d2d::rules::PrisonQuest::kFrozen && npc_talkers.contains({ river->id, int(i) }))
                         stays = clear_talkers(river->id, int(i)) || stays;
-            act5_hide(stays);
+            frozen_kept = stays;                      // her level may not be the one heard on: kept for when it comes up
+            act5_hide();
             d2d::log::info("Prison of Ice: Anya goes home");
         }
         if (betrayal.said(quests(), hc_idx, message_string)) act5_chain();
@@ -453,8 +456,9 @@ auto World::nihlathak_leaves() -> void {
 // +0x88 is set (FUN_005893e0 -> FUN_00589340: unit flag 1); fana once she's
 // thawed (removed, FUN_0064c370); drehyaiced once Anya's home (FUN_005890b0);
 // Anya's frozen till then (not in town: InitFn 66 makes her at +0x84 2).
-// `frozen_stays`: Anya's home found talkers on the frozen one (FUN_005890b0 leaves her unit).
-auto World::act5_hide(bool frozen_stays) -> void {
+// `frozen_kept`: Anya's home found talkers on the frozen one (FUN_005890b0 leaves her unit),
+// whichever level the scroll was heard on.
+auto World::act5_hide() -> void {
         // Anya in town (InitFn 66, FUN_0058eac0 / FUN_005891d0): within 1 of her
         // marker (459) once +0x84 is 2.
         if (const Level* town = game_data->level(d2d::rules::level_ids::kHarrogath); town && prison.anya == 2
@@ -472,7 +476,7 @@ auto World::act5_hide(bool frozen_stays) -> void {
             if (level->id == d2d::rules::level_ids::kHarrogath && npc.hc_idx == d2d::rules::act5_detail::kNihlathak) npc_states[i].hidden = prison.town_left;
             if (npc.object_id == d2d::rules::PrisonQuest::kFana) npc_states[i].hidden = prison.anya != 0 && !prison.thawing;
             // 0x589540: the frozen one's unit gone once she is home.
-            if (npc.hc_idx == d2d::rules::PrisonQuest::kFrozen && !frozen_stays) npc_states[i].hidden = prison.anya == 2;
+            if (npc.hc_idx == d2d::rules::PrisonQuest::kFrozen && !frozen_kept) npc_states[i].hidden = prison.anya == 2;
         }
     }
 
