@@ -33,8 +33,16 @@ A think filed under a breath runs when it comes due: Taunt's do (FUN_005d8570) d
 think's mode start (FUN_005a7c20) then clears events 0 and 1 (FUN_00553990, 0x5a7de7, after the mode's start function,
 a failed start too), so the breath ends. A think that sets no mode (special 12 with no owner) leaves it going; a dead
 unit's failed start (FUN_005541b0) returns at 0x5a7d99 with no clear. d2d: monster_update's breath block runs
-`think_due`, `set_mode` ends the breath (`tests/game/test_breath_think.cpp`, `tools/emu/breath_events.py`). Not traced:
-the order of a think and a re-run due the same frame in the unit's event list (FUN_005416b0).
+`think_due`, `set_mode` ends the breath (`tests/game/test_breath_think.cpp`, `tools/emu/breath_events.py`).
+A think and a re-run due the same frame run in the order they were filed, whatever their types: FUN_005416b0 puts a
+node at its frame bucket's tail (a frame not past the game's becomes the next one) and FUN_00541060 walks the monsters'
+bucket from its head (FUN_005414d0), so a think filed first starts its mode and FUN_00540e60 takes the re-run out of
+the walk, and a re-run filed first sends its flame and files the next before the think's mode drops it. The breath's do
+drops types 1 (the mode's end) and 0, never the think (2). With the stock calc3 of 2 or 3 (Skills.txt rows of do 95 /
+152), Taunt's think (filed the frame before it's due) comes after the re-run; a think already filed when the previous
+run filed this one comes before it. d2d: `file_breath_run` records that think, and monster_update's breath block runs
+it first (`tools/emu/breath_order.py`; Imp Inferno's 3-frame re-run too, for which the oracle stands FUN_005cc4e0 in
+for FUN_005d1350).
 The thaw files its think under a longer stun (state 21) too; that think,
 due while stunned, stands 3 (FUN_005b10e0). d2d keeps the freeze's end
 apart (`Monster::frozen_until`, `freeze()`).

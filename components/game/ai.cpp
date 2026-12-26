@@ -2360,6 +2360,16 @@ void countess_firewall(const GameData& game_data, const Monster& monster, int at
     missiles.push_back(std::move(burner));
 }
 
+// Files a breath's next run for `run_ms` (FUN_005417d0 type 0). A frame's events run in filing order whatever their
+// type: FUN_005416b0 puts a node at its bucket's tail, FUN_00541060 walks from the head. So a think already filed for
+// `run_ms` runs first, as one pending when a mode queued its events (scheduled_older_think_ms). One filed later runs after.
+// ponytail: fight/missiles.cpp's Howl re-files a think without clearing that record: one already due on the re-run's
+// frame and re-filed for it still runs first.
+void file_breath_run(Monster& monster, std::uint32_t run_ms) {
+    monster.breath_next = run_ms;
+    if (monster.think_pending() && monster.next_act == run_ms) monster.scheduled_older_think_ms = run_ms;
+}
+
 // One run of a breath's do (srvdofunc 95 FUN_005cc4e0, DiabLight's 152 FUN_005cc690): a flame at its foe, its range
 // calc1, under 1 its row's Param2 + lvl - 1, 1..255, its animation rate AnimLen << 8 / range (FUN_005cc2e0 ->
 // FUN_00621780); then rules::breath_step: again calc3 frames on while it's before the end its start set (srvst 53)
@@ -2372,8 +2382,7 @@ void countess_firewall(const GameData& game_data, const Monster& monster, int at
 // (FUN_005d8570 0x5d8741), the breath's own events 0 and 1 not touched (it drops only type 2). The think's mode
 // start drops events 0 and 1 (FUN_005a7c20 -> FUN_00553990: set_mode), so the breath ends; one that sets no mode
 // (special 12 with no owner: FUN_005e8340 toggles back and files event 2) leaves it going.
-// ponytail: a think and a breath's re-run due the same frame run re-run first; their order in the unit's event
-// list (FUN_005416b0) isn't traced.
+// A think and a re-run due the same frame run in the order they were filed (file_breath_run).
 void breathe(const GameData& game_data, const Level& level, Monster& monster, std::span<Foe> foes, std::uint32_t now_ms, std::vector<Missile>& missiles) {
     const auto* cast = game_data.skills.get(monster.breath);
     if (!cast) { monster.breath = -1; return; }
@@ -2395,7 +2404,7 @@ void breathe(const GameData& game_data, const Level& level, Monster& monster, st
     const auto step = d2d::rules::breath_step(int(now_ms / 40), int(monster.breath_until / 40), calc3, made, monster.breath_state, inferno_len);
     const int mode_end = d2d::rules::breath_mode_end(monster.mode_until == std::numeric_limits<std::uint32_t>::max() ? d2d::rules::kModeHeld : int(monster.mode_until / 40), step);
     monster.mode_until = mode_end == d2d::rules::kModeHeld ? std::numeric_limits<std::uint32_t>::max() : std::uint32_t(mode_end) * 40;
-    if (step.next >= 0) { monster.breath_next = std::uint32_t(step.next) * 40; return; }
+    if (step.next >= 0) { file_breath_run(monster, std::uint32_t(step.next) * 40); return; }
     monster.breath = -1;
     monster.next_act = std::max(monster.next_act, monster.mode_until);
 }
@@ -2501,42 +2510,10 @@ bool monster_update(const GameData& game_data, const Level& level, Monster& mons
     if (monster.stun_until != 0 && now_ms >= monster.stun_until) monster.stun_until = monster.stunned_until = 0;
     // A riding imp sits on its mount (FUN_00621ce0's bind).
     if (monster.riding && monster.bound >= 0 && std::size_t(monster.bound) < pack.size()) { unit.x = pack[std::size_t(monster.bound)].unit.x; unit.y = pack[std::size_t(monster.bound)].unit.y; }
-    // A breath under way (its do re-run, FUN_005417d0 type 0): breathe() below. Imp Inferno's (FUN_005d1350, event
-    // 0, its event 1 cleared): every 3 frames till its end, each flame's range calc2 + its row's Param2 (FUN_0064a2b0 /
-    // FUN_0064a330). Frozen, its re-run is dropped and the breath ends. While it goes on, the monster does nothing else,
-    // bar a think filed under it (Taunt's do: FUN_005d8570 0x5d8741) coming due, which runs below.
-    if (monster.breath >= 0) {
-        const auto* cast = game_data.skills.get(monster.breath);
-        const bool inferno = cast && cast->srvdofunc == d2d::rules::ServerDoFunction::kImpInferno;
-        if (!cast || (inferno && now_ms >= monster.breath_until) || (frozen && now_ms >= monster.breath_next)) monster.breath = -1;
-        else if (now_ms >= monster.breath_next) {
-            if (!inferno) breathe(game_data, level, monster, foes, now_ms, missiles);
-            else {
-                const int lvl = skill_level(game_data, monster, monster.breath);
-                const std::size_t sent = missiles.size();
-                andariel_missile(game_data, monster, cast->srvmissilea, foe.x - unit.x, foe.y - unit.y, now_ms, missiles, lvl, cast);
-                if (missiles.size() > sent) {
-                    auto& flame = missiles.back();
-                    flame.dies = now_ms + std::uint32_t(std::max(d2d::rules::eval_calc(game_data.skills, cast->calc[1], {}, monster.breath, lvl) + flame.info->param2, 1)) * 40;
-                }
-                monster.breath_next = now_ms + 3 * 40;
-            }
-        }
-        if (monster.breath >= 0 && !think_due()) return false;
-    }
-    if (monster.mode == "KB") {                                     // knocked back (Fight::land)
-        if (knock_slide(monster, now_ms)) return false;
-        if (type_info.base == 0x4e) {                                  // FUN_005a8520: a Sand Leaper thinks on, else GH
-            set_mode(game_data, monster, "NU", now_ms);
-            monster.next_act = now_ms + (now_ms < monster.stun_until ? 45 : 15) * 40;
-        } else set_mode(game_data, monster, "GH", now_ms);
-        return false;
-    }
-    // Stunned, it stands (a get-hit plays out first); frozen, a get-hit,
-    // block, attack or cast holds (FUN_0057b230 sets no mode).
     // The original monster event bucket runs same-tick entries in insertion
-    // order (FUN_005416b0 / FUN_00541060). A think queued before this attack
-    // may replace its mode and clear the action or end before it can fire.
+    // order (FUN_005416b0 / FUN_00541060). A think queued before an attack or a
+    // breath's run may replace its mode and clear the action, end or run before
+    // it can fire.
     const auto dispatch_think = [&] {
         const int pace = path_velocity(type_info.velocity, walk_pct);
         think(game_data, level, monster, foes, rng, now_ms, pace, pace, crowd, pack, seen, open_door, born,
@@ -2551,6 +2528,41 @@ bool monster_update(const GameData& game_data, const Level& level, Monster& mons
         dispatch_think();
         return monster.mode != old_mode || unit.mode_ms != old_start;
     };
+    // A breath under way (its do re-run, FUN_005417d0 type 0): breathe() below. Imp Inferno's (FUN_005d1350, event
+    // 0, its event 1 cleared): every 3 frames till its end, each flame's range calc2 + its row's Param2 (FUN_0064a2b0 /
+    // FUN_0064a330). Frozen, its re-run is dropped and the breath ends. While it goes on, the monster does nothing else,
+    // bar a think filed under it (Taunt's do: FUN_005d8570 0x5d8741) coming due, which runs below.
+    if (monster.breath >= 0) {
+        const auto* cast = game_data.skills.get(monster.breath);
+        const bool inferno = cast && cast->srvdofunc == d2d::rules::ServerDoFunction::kImpInferno;
+        if (!cast || (inferno && now_ms >= monster.breath_until) || (frozen && now_ms >= monster.breath_next)) monster.breath = -1;
+        else if (now_ms >= monster.breath_next) {
+            // A think filed before this run goes first: a mode it starts drops the run (FUN_00553990).
+            if (run_older_think(monster.breath_next)) return false;
+            if (!inferno) breathe(game_data, level, monster, foes, now_ms, missiles);
+            else {
+                const int lvl = skill_level(game_data, monster, monster.breath);
+                const std::size_t sent = missiles.size();
+                andariel_missile(game_data, monster, cast->srvmissilea, foe.x - unit.x, foe.y - unit.y, now_ms, missiles, lvl, cast);
+                if (missiles.size() > sent) {
+                    auto& flame = missiles.back();
+                    flame.dies = now_ms + std::uint32_t(std::max(d2d::rules::eval_calc(game_data.skills, cast->calc[1], {}, monster.breath, lvl) + flame.info->param2, 1)) * 40;
+                }
+                file_breath_run(monster, now_ms + 3 * 40);   // FUN_005d1350
+            }
+        }
+        if (monster.breath >= 0 && !think_due()) return false;
+    }
+    if (monster.mode == "KB") {                                     // knocked back (Fight::land)
+        if (knock_slide(monster, now_ms)) return false;
+        if (type_info.base == 0x4e) {                                  // FUN_005a8520: a Sand Leaper thinks on, else GH
+            set_mode(game_data, monster, "NU", now_ms);
+            monster.next_act = now_ms + (now_ms < monster.stun_until ? 45 : 15) * 40;
+        } else set_mode(game_data, monster, "GH", now_ms);
+        return false;
+    }
+    // Stunned, it stands (a get-hit plays out first); frozen, a get-hit,
+    // block, attack or cast holds (FUN_0057b230 sets no mode).
     if (!monster.struck && monster.scheduled_action_ms && run_older_think(*monster.scheduled_action_ms)) return false;
     const bool elemental_beast_strike = monster.mode == "S1" && type_info.ai_name == "ElementalBeast";
     const bool attack = monster.mode == "A1" || monster.mode == "A2" || elemental_beast_strike;
