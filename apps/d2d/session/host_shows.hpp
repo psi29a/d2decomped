@@ -72,6 +72,8 @@ private:
     void begin(const Player& player, const Cast& started);
     void act(StandIn& caster, std::uint32_t now_ms);
     void sync(std::span<const d2d::game::Monster> monsters);
+    void retire_casters();
+    void drop_cut_casts(std::span<const d2d::game::Monster> monsters);
     void act_monsters(std::span<const Spot> players, std::uint32_t now_ms);
     void fly(const d2d::game::Spawning& rooms, std::span<const Spot> players, std::uint32_t now_ms);
     void enter(const d2d::game::Level& level);
@@ -80,6 +82,7 @@ private:
     const d2d::game::GameData& game_data_;
     std::unique_ptr<d2d::game::World> world_;
     std::vector<std::unique_ptr<StandIn>> casters_;
+    std::vector<d2d::game::Monster> starting_;    // monsters' casts not yet begun
     std::vector<d2d::game::Monster> acting_;      // the casting monsters' stand-ins, till their cast is over
     std::vector<std::pair<Player, Cast>> waiting_;
     std::uint32_t stepped_ = 0;

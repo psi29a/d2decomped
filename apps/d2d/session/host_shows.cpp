@@ -22,10 +22,12 @@
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
+#include <iterator>
 #include <limits>
 #include <memory>
 #include <optional>
 #include <span>
+#include <string_view>
 #include <utility>
 #include <vector>
 
@@ -39,7 +41,7 @@ using d2d::game::Monster;
 using d2d::rules::ServerDoFunction;
 
 constexpr std::uint32_t kFrameMs = 40;
-constexpr int kStandInIds = 0x40000000;       // apart from the player's own ids, which key the sounds
+constexpr int kStandInIds = 0x10000000;       // apart from the player's own ids, which key the sounds
 constexpr int kSoundIds = 0x20000000;         // likewise the World's own missiles' (Missile::sound)
 constexpr std::int64_t kPlenty = 10'000'000;  // the host has asked for the cost: no cast is refused here
 
@@ -100,7 +102,7 @@ HostShows::StandIn& HostShows::stand_in(const Player& player) {
         caster = casters_.emplace_back(std::make_unique<StandIn>()).get();
         caster->unit = player.id;
         caster->hero = &world_->add_player();
-        caster->hero->id = kStandInIds + int(player.id);
+        caster->hero->id += kStandInIds;
     }
     auto& hero = *caster->hero;
     hero.character.character_class = player.cls;
@@ -170,7 +172,8 @@ void HostShows::begin(const Player& player, const Cast& started) {
 
 void HostShows::cast(const Monster& caster, const MonsterCast& started) {
     using d2d::rules::ServerStartFunction;
-    auto& actor = acting_.emplace_back(caster);
+    std::erase_if(starting_, [&](const Monster& other) { return other.id == caster.id; });
+    auto& actor = starting_.emplace_back(caster);
     actor.skill = started.skill;
     actor.hit_points = std::max(actor.hit_points, 1);
     d2d::game::set_mode(game_data_, actor, started.mode, started.at_ms);
@@ -190,6 +193,16 @@ void HostShows::cast(const Monster& caster, const MonsterCast& started) {
         const auto& frames = skill->srvstfunc == ServerStartFunction::kBreath ? skill->calc[1] : skill->calc[0];   // ThinkCtx::use
         actor.breath_until = std::uint32_t(d2d::rules::breath_end(int(started.at_ms / kFrameMs), d2d::rules::eval_calc(game_data_.skills, frames, {}, skill->id, 1))) * kFrameMs;
     }
+}
+
+// A hit, a walk or a new cast ends a monster's mode, and the cast with it (FUN_005a7c20 -> FUN_00553990).
+void HostShows::drop_cut_casts(std::span<const Monster> monsters) {
+    std::erase_if(acting_, [&](const Monster& actor) {
+        if (std::ranges::contains(starting_, actor.id, &Monster::id)) return true;
+        const auto host = std::ranges::find(monsters, actor.id, &Monster::id);
+        return host == monsters.end() || host->hit_points <= 0 || host->unit.walking || std::ranges::contains(std::array{ "GH", "KB", "DT", "DD" }, std::string_view(host->mode));
+    });
+    std::ranges::move(std::exchange(starting_, {}), std::back_inserter(acting_));
 }
 
 void HostShows::act_monsters(std::span<const Spot> players, std::uint32_t now_ms) {
@@ -233,6 +246,15 @@ bool HostShows::idle() const {
     return acting_.empty() && fight.missiles.empty() && fight.pending.empty() && std::ranges::none_of(casters_, [](const auto& caster) { return caster->hero->pmode >= 0; });
 }
 
+// With nothing in the air no missile names them: a player who left keeps no stand-in.
+void HostShows::retire_casters() {
+    if (casters_.empty()) return;
+    world_->act_as(world_->lead());
+    world_->fight.heroes.clear();
+    world_->players.resize(1);
+    casters_.clear();
+}
+
 // Each keeps its place in the list while anything flies: the missiles name them by it (Missile::struck).
 void HostShows::sync(std::span<const Monster> monsters) {
     auto& shown = world_->fight.monsters;
@@ -251,11 +273,13 @@ void HostShows::sync(std::span<const Monster> monsters) {
 void HostShows::step(const d2d::game::Level& level, const d2d::game::Spawning& rooms, std::span<const Monster> monsters, std::span<const Spot> players, std::uint32_t now_ms) {
     if (world_->level != &level) enter(level);
     if (idle()) {
+        retire_casters();
         world_->fight.monsters.clear();
         stepped_ = now_ms;
-        if (waiting_.empty()) return;
+        if (waiting_.empty() && starting_.empty()) return;
     }
     sync(monsters);
+    drop_cut_casts(monsters);
     for (const auto& [player, started] : std::exchange(waiting_, {})) begin(player, started);
     while (std::int32_t(now_ms - stepped_) >= std::int32_t(kFrameMs)) {
         stepped_ += kFrameMs;

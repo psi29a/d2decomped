@@ -204,14 +204,14 @@ int main() try {
         const int skill = row.skill ? data->skills.by_name.at(row.skill) : -1;
         HostShows shows(*data);
         std::uint32_t now = 40000;
-        shows.step(*moor, spawning, {}, players, now);
+        const std::vector<Monster> hosted{ caster };
         shows.cast(caster, { .skill = skill, .mode = row.mode, .sequence = skill_seq(*data, data->monsters.types[std::size_t(type)], skill) != nullptr,
                              .target = 3, .to_x = from_x, .to_y = from_y, .at_ms = now });
         std::set<std::string> seen;
         int most = 0;
         for (int frame = 0; frame < 75; ++frame) {
             now += 40;
-            shows.step(*moor, spawning, {}, players, now);
+            shows.step(*moor, spawning, hosted, players, now);
             int shown = 0;
             for (const auto& missile : shows.missiles())
                 if (const auto found = std::ranges::find_if(data->missiles, [&](const auto& entry) { return &entry.second == missile.info; }); found != data->missiles.end()) {
@@ -229,6 +229,28 @@ int main() try {
     }
     check(monsters[0].hit_points == life, "a show hurt the host's monster");
     check(wrong == 0, std::to_string(wrong) + " skills don't show");
+
+    // Hit or walking off, a monster breathes no more: only the flames already out burn on.
+    const auto flames_after = [&](std::string_view cut_by) {
+        const int type = data->monsters.row("megademon1");
+        std::vector<Monster> hosted{ make_monster(*data, type, from_x + 4, from_y, rng, 0, true, 1, moor->id) };
+        hosted[0].id = 901;
+        HostShows shows(*data);
+        shows.cast(hosted[0], { .skill = data->skills.by_name.at("MegademonInferno"), .mode = "S1", .target = 3, .to_x = from_x, .to_y = from_y, .at_ms = 40000 });
+        std::uint32_t now = 40000;
+        for (int frame = 0; frame < 5; ++frame) shows.step(*moor, spawning, hosted, players, now += 40);
+        check(!shows.missiles().empty(), "the breath never began");
+        const auto cut_at = now;
+        hosted[0].mode = cut_by;
+        hosted[0].unit.walking = cut_by == "WL";
+        int born = 0;
+        for (int frame = 0; frame < 10; ++frame) {
+            shows.step(*moor, spawning, hosted, players, now += 40);
+            born += int(std::ranges::count_if(shows.missiles(), [&](const Missile& missile) { return missile.born > cut_at; }));
+        }
+        return born;
+    };
+    check(flames_after("S1") > 0 && flames_after("GH") == 0 && flames_after("DT") == 0 && flames_after("WL") == 0, "a cut breath goes on");
 
     // A bolt is gone at the monster, and flies past where none stands; a caster who walks off sends nothing.
     const auto farthest = [&](std::vector<Monster> about, bool walks) {
