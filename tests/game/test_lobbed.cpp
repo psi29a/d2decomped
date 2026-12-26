@@ -3,7 +3,7 @@
 // What's thrown in an arc, with the game data: a throwing potion and a lobbed skill (Skills.txt lob) land where they're
 // aimed (FUN_0056ee90, drawn as FUN_004cdc30's) and not at their Range, Molten Boulder comes up and bounces
 // (FUN_004d0eb0), a catapult's ball falls on its spot (FUN_004f01f0), Izual and the Maggot Queen go with their sights
-// (FUN_0046bc10, FUN_0046bb10), and a Leap is in the air (FUN_004c8670).
+// (FUN_0046bc10, FUN_0046bb10), a Leap is in the air (FUN_004c8670), and a slinger's potion lands (FUN_004af2e0).
 
 #include <ai.hpp>
 #include <ai/internal.hpp>
@@ -172,11 +172,30 @@ int main() try {
     // Off its feet for the ten subtiles' flight, up and back down, and there.
     assert(flown >= 15 && flown <= 20 && highest > 60 && last_z <= highest / 4);
     assert(!actor.leap && actor.player.jump.frames == 0 && std::abs(float(actor.player.x) - from_x - 2.f) < 0.21f);
+    // A slinger's potion: the server's flies straight on, unseen; the one that shows hits nothing and lands where it was aimed.
+    const auto slinger = std::ranges::find_if(data->monsters.types, [](const auto& type) { return type.miss_a1 == "pantherpotorange" || type.miss_a2 == "pantherpotorange"; });
+    assert(slinger != data->monsters.types.end());
+    actor.character.stats.values[d2d::d2s::kLife] = 10000 << 8;
+    d2d::rules::Rng rng(3);
+    fight.monsters.clear();
+    fight.missiles.clear();
+    fight.monsters.push_back(make_monster(*data, int(slinger - data->monsters.types.begin()), float(actor.player.x) + 2.f, float(actor.player.y), rng, 0));
+    const Missile *server = nullptr, *shown = nullptr;
+    for (std::uint32_t tick = 4040; tick < 24000 && !shown; tick += 40) {
+        world.tick({}, tick, tick - 40);
+        for (const auto& missile : fight.missiles)
+            if (missile.info && missile.info->id == 0xee) (missile.visual_only ? shown : server) = &missile;
+    }
+    assert(server && shown && server->unseen && !shown->unseen);
+    assert(server->motion.none() && shown->motion.toss.height == kLobHeight && shown->dies < server->dies);
+    fight.monsters.clear();
+    fight.missiles.clear();
+
     // Killed in the air: down where it was, and not carried on to the landing.
-    const bool again = fight.cast_missile(leap, float(actor.player.x) - 2.f, actor.player.y, 5000);
+    const bool again = fight.cast_missile(leap, float(actor.player.x) - 2.f, actor.player.y, 30000);
     assert(again);
-    std::uint32_t now = 5040;
-    for (; (actor.player.jump.frames == 0 || actor.player.jump_step < 5) && now < 7000; now += 40) world.tick({}, now, now - 40);
+    std::uint32_t now = 30040;
+    for (; (actor.player.jump.frames == 0 || actor.player.jump_step < 5) && now < 32000; now += 40) world.tick({}, now, now - 40);
     assert(actor.leap && actor.player.jump.frames > 0);
     fight.die(now);
     const float fell_x = actor.player.x;

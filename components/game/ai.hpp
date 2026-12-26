@@ -447,6 +447,8 @@ bool spawn_spot(const GameData& game_data, const Level& level, const Crowd& crow
 // the units' (0x1000 / 0x2000) the Crowd's, `self` not counted (its own
 // stamp is lifted or elsewhere when its callers search). None: nullopt.
 std::optional<std::pair<int, int>> free_spot_near(const Level& level, const Crowd& crowd, const UnitState* self, int x, int y, int size, std::uint16_t mask);
+// The sequence a monster's skill `id` plays, else nullptr.
+const std::vector<GameData::MonSeqFrame>* skill_seq(const GameData& game_data, const d2d::rules::MonType& type_info, int id);
 // A unit's Leap Attack landing by a target (rules::leap_attack_landing); the caller asks reach and town.
 std::optional<std::pair<int, int>> leap_attack_spot(const Level& level, const Crowd& crowd, const UnitState& unit, int target_x, int target_y);
 // The mark a leap or a nest holds its spot with (Crowd::held).

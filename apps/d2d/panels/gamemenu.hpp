@@ -23,8 +23,8 @@ std::vector<std::string_view> game_menu_images();
 // The automap options drive ClientSession::automap_frame; Gamma and Contrast the
 // DirectDraw ramp; Light Quality ClientSession::light_quality; Resolution the in-game screen
 // (screen.hpp). 3D Sound and 3D Bias drive Audio::sound_mixer and
-// positional_bias (OpenAL the 3D provider); EAX and perspective are off as on
-// a machine without EAX or Glide.
+// positional_bias (OpenAL the 3D provider); EAX is off as on a machine
+// without it, Perspective on the CPU renderer as under DirectDraw.
 // Blended Shadows is kept, not applied, as in game.exe: FUN_004f5200 stores
 // it at 0x72da5c and no live code reads it (stubs.md).
 struct GameMenu {
@@ -41,6 +41,7 @@ struct GameMenu {
     bool volume_changed = false;           // the sound sliders moved: the caller keeps them
     bool three_d = false;                  // a 3D mixer on: the 3D Bias row takes input (0x47ce50: FUN_004df980)
     bool video_changed = false;            // Gamma / Contrast moved: the caller keeps them in d2d.cfg
+    bool perspective_changed = false;      // Perspective picked: the caller keeps it in d2d.cfg
     bool resolution_changed = false;       // Resolution picked: the caller keeps it in d2d.cfg
 
     GameMenu();

@@ -49,14 +49,14 @@ inline std::string_view intern(std::string text) {
 }
 // An Npc's drawn fields, host to client.
 inline void npc(Out& out, const Npc& npc_data) {
-    out.str(npc_data.root).str(npc_data.code).str(npc_data.base_w).str(npc_data.name).i32(npc_data.light).i32(npc_data.overlay_class).i32(npc_data.colour).u8(npc_data.interact).u8(npc_data.composite_death);
+    out.str(npc_data.root).str(npc_data.code).str(npc_data.base_w).str(npc_data.name).i32(npc_data.light).u8(npc_data.light_colour.red).u8(npc_data.light_colour.green).u8(npc_data.light_colour.blue).i32(npc_data.overlay_class).i32(npc_data.colour).u8(npc_data.interact).u8(npc_data.composite_death);
     for (const auto& component : npc_data.comp) out.str(component);
 }
 // The client's copy of wire::npc's fields, in the same order.
 inline Npc npc(In& input) {
     Npc npc;
     npc.root = input.str(); npc.code = input.str(); npc.base_w = input.str(); npc.name = input.str();
-    npc.light = input.get<std::int32_t>(); npc.overlay_class = input.get<std::int32_t>(); npc.colour = input.get<std::int32_t>();
+    npc.light = input.get<std::int32_t>(); npc.light_colour.red = input.get<std::uint8_t>(); npc.light_colour.green = input.get<std::uint8_t>(); npc.light_colour.blue = input.get<std::uint8_t>(); npc.overlay_class = input.get<std::int32_t>(); npc.colour = input.get<std::int32_t>();
     npc.interact = input.get<std::uint8_t>() != 0;
     npc.composite_death = input.get<std::uint8_t>() != 0;
     for (auto& component : npc.comp) component = input.str();
@@ -64,7 +64,7 @@ inline Npc npc(In& input) {
 }
 inline void unit(Out& out, const UnitState& unit_state) {
     out.u32(unit_state.x.raw).u32(unit_state.y.raw).u8(unit_state.dir).u8(unit_state.walking).u8(unit_state.hidden).u8(unit_state.alert).u32(unit_state.mode_ms).i32(unit_state.rate_pct).str(unit_state.mode).u16(unit_state.says).u16(unit_state.jump.frames).i32(unit_state.jump.pull).u16(unit_state.jump_step);
-    out.u8(std::uint8_t(unit_state.cast_light)).u8(unit_state.cast_lights).u8(unit_state.rush.kind);
+    out.u8(std::uint8_t(unit_state.cast_light)).u8(unit_state.cast_lights).u8(unit_state.cast_colour.red).u8(unit_state.cast_colour.green).u8(unit_state.cast_colour.blue).u8(unit_state.rush.kind);
     if (unit_state.rush.kind == Rush::charge) out.u8(std::uint8_t(unit_state.rush.way_x)).u8(std::uint8_t(unit_state.rush.way_y)).u8(unit_state.rush.held);
     if (unit_state.rush.kind == Rush::whirl) out.u8(unit_state.rush.facing);
 }
@@ -78,6 +78,7 @@ inline UnitState unit(In& input) {
     unit.says = input.get<std::uint16_t>();
     unit.jump.frames = input.get<std::uint16_t>(); unit.jump.pull = input.get<std::int32_t>(); unit.jump_step = input.get<std::uint16_t>();
     unit.cast_light = input.get<std::uint8_t>(); unit.cast_lights = input.get<std::uint8_t>();
+    unit.cast_colour.red = input.get<std::uint8_t>(); unit.cast_colour.green = input.get<std::uint8_t>(); unit.cast_colour.blue = input.get<std::uint8_t>();
     unit.rush.kind = Rush::Kind(std::min(input.get<std::uint8_t>(), std::uint8_t(Rush::whirl)));
     if (unit.rush.kind == Rush::charge) { unit.rush.way_x = std::int8_t(input.get<std::uint8_t>()); unit.rush.way_y = std::int8_t(input.get<std::uint8_t>()); unit.rush.held = input.get<std::uint8_t>(); }
     if (unit.rush.kind == Rush::whirl) unit.rush.facing = input.get<std::uint8_t>();

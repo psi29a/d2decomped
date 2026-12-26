@@ -7,6 +7,7 @@
 #include "platform.hpp"
 #include "render/ingame.hpp"
 #include "scene.hpp"
+#include "session/host_leap.hpp"
 #include "session/host_npcs.hpp"
 #include "session/worn_frw.hpp"
 #include "ui.hpp"
@@ -19,7 +20,9 @@
 #include <d2gs/c2s.hpp>
 #include <d2s_items.hpp>
 #include <item_price.hpp>
+#include <leap.hpp>
 #include <level.hpp>
+#include <level_ids.hpp>
 #include <light.hpp>
 #include <log.hpp>
 #include <missile_flight.hpp>
@@ -29,6 +32,7 @@
 #include <quests.hpp>
 #include <quests_act5.hpp>
 #include <rules.hpp>
+#include <sequences.hpp>
 #include <skills.hpp>
 #include <spawning.hpp>
 #include <uniques.hpp>
@@ -36,6 +40,7 @@
 
 #include <algorithm>
 #include <array>
+#include <cctype>
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
@@ -45,6 +50,7 @@
 #include <iterator>
 #include <memory>
 #include <optional>
+#include <span>
 #include <string>
 #include <string_view>
 #include <tuple>
@@ -73,6 +79,19 @@ int host_cast_mode(const Scene& scene, int monster_class, const d2d::rules::Skil
 
 float host_cell(float subtile, int origin) {
     return (subtile + 0.5f) / 5.f - float(origin);
+}
+
+std::vector<d2d::d2s::Item> worn_items(const NetGame::Unit& unit) {
+    std::vector<d2d::d2s::Item> worn;
+    worn.reserve(unit.worn.size());
+    for (const auto& entry : unit.worn) worn.push_back(entry.second);
+    return worn;
+}
+
+// What a monster's mode shoots on its action frame (FUN_0063e6b0, table 0x6ea938), none for a mode with no missile.
+const std::string* mode_missile(const d2d::rules::MonType& type, std::string_view mode) {
+    const auto* name = mode == "A1" ? &type.miss_a1 : mode == "A2" ? &type.miss_a2 : mode == "S1" ? &type.miss_s1 : mode == "SC" ? &type.miss_c : nullptr;
+    return name && !name->empty() ? name : nullptr;
 }
 
 const GameData::MissileInfo* thrown_potion(const GameData& data, const d2d::rules::Skill* skill,
@@ -105,12 +124,15 @@ d2d::game::Missile host_missile(const d2d::game::GameData::MissileInfo& row, int
 
 }
 
-void ClientSession::net_launch_missile(const NetGame::Unit& caster, const std::string& name, int skill_level, std::uint32_t born) {
+void ClientSession::net_launch_missile(const NetGame::Unit& caster, const std::string& name, int skill_level, std::uint32_t born, bool lobbed) {
     // FUN_004c6680 uses CltMissile and FUN_004af2e0 uses the mode's
     // missile field. Both send the client missile toward its current target.
     // 0x4c57b0: the row's CltMissile, sent at the do.
     const auto row = scene->missiles.find(name);
     if (!caster.attack_aim || row == scene->missiles.end() || row->second.clt_do != 1) return;
+    // FUN_004af2e0: a slinger's potion (rows 238, 239) goes only at a unit, lobbed.
+    const bool slung = row->second.id == 0xee || row->second.id == 0xef;
+    if (slung && !caster.cast_target) return;
     auto aim = *caster.attack_aim;
     if (caster.cast_target) {
         const auto target = net_game->units.find(*caster.cast_target);
@@ -121,7 +143,80 @@ void ClientSession::net_launch_missile(const NetGame::Unit& caster, const std::s
         host_cell(caster.x, level->world_x), host_cell(caster.y, level->world_y),
         host_cell(aim.first, level->world_x), host_cell(aim.second, level->world_y), born);
     missile.client_seed = d2d::game::client_unit_seed(*level, d2d::game::room_of(*level, missile.x, missile.y));
+    if (slung || lobbed) d2d::game::lob(*level, missile);
     net_missiles.push_back({std::move(missile), caster.cast_target, born});
+}
+
+// The client's start of Leap (FUN_004c83c0) or Leap Attack: its landing found here as the host finds it, from the same map.
+void ClientSession::net_start_leap(std::uint64_t unit_key, NetGame::Unit& unit, const d2d::rules::Skill& skill) {
+    using d2d::rules::ServerDoFunction;
+    if (skill.srvdofunc != ServerDoFunction::kLeap && skill.srvdofunc != ServerDoFunction::kLeapAttack) return;
+    net_leaps.erase(unit_key);
+    if (d2d::rules::level_ids::is_town(level->id) || (unit.type == 1 && std::size_t(unit.cls) >= scene->monsters.types.size())) return;
+    d2d::game::UnitState body;
+    body.x = host_cell(unit.x, level->world_x); body.y = host_cell(unit.y, level->world_y);
+    const int from_x = body.x.subtile(), from_y = body.y.subtile();
+    const int to_x = int(std::floor(host_cell(unit.skill_x, level->world_x) * 5)), to_y = int(std::floor(host_cell(unit.skill_y, level->world_y) * 5));
+    std::span<const d2d::rules::SeqFrame> rows;
+    std::vector<d2d::rules::SeqFrame> monster_rows;
+    int velocity = 0;
+    std::uint32_t row_ms = 40;
+    if (unit.type == 0) {
+        const auto look = scene->look_of(worn_items(unit));
+        const auto& attack = scene->composite(unit.cls, kModeA1, look);
+        std::string weapon_class = attack.name.size() >= 7 ? attack.name.substr(4) : "hth";
+        std::ranges::transform(weapon_class, weapon_class.begin(), [](unsigned char letter) { return char(std::tolower(letter)); });
+        rows = d2d::rules::sequence(skill.seqnum, weapon_class);
+        if (rows.empty()) return;
+        // ponytail: at its weapon's plain speed; the host doesn't send another player's attack speed.
+        const auto& get_hit = scene->composite(unit.cls, d2d::game::kModeGH, look);
+        const int ticks = d2d::rules::attack_ticks(int(rows.size()), int(get_hit.speed ? get_hit.speed : 256), 0, 0,
+                                                   d2d::rules::sequence_sias(skill.use_attack_rate, skill.seqtrans));
+        row_ms = std::uint32_t(ticks) * 40 / std::uint32_t(rows.size());
+        velocity = scene->run_velocity[std::size_t(std::clamp(unit.cls, 0, 6))];
+    } else {
+        const auto& type = scene->monsters.types[std::size_t(unit.cls)];
+        const auto* found = d2d::game::skill_seq(*scene, type, skill.id);
+        if (!found) return;
+        for (const auto& row : *found) monster_rows.push_back({ 0, 0, std::uint8_t(row.event) });
+        rows = monster_rows;
+        velocity = type.run;
+    }
+    const auto [takeoff, landing] = leap_rows(rows);
+    if (landing < 0) return;
+    const auto centre = [](int subtile) { return (float(subtile) + 0.5f) / 5; };
+    const auto clear = [&](int at_x, int at_y) {
+        return !d2d::rules::sight_blocked(from_x, from_y, 0, at_x, at_y, 0, [&](int wall_x, int wall_y) { return level->blocked(centre(wall_x), centre(wall_y), 0x804); });
+    };
+    const d2d::game::Crowd nobody;
+    std::optional<std::pair<int, int>> spot;
+    if (unit.type == 1 && skill.srvdofunc == ServerDoFunction::kLeap)       // FUN_005d9d50: as far again past its target
+        spot = d2d::game::free_spot_near(*level, nobody, &body, 2 * to_x - from_x, 2 * to_y - from_y, body.shape.size, 0x3c01);
+    else if (skill.srvdofunc == ServerDoFunction::kLeap)
+        spot = d2d::rules::leap_landing(from_x, from_y, to_x, to_y, d2d::rules::eval_calc(scene->skills, skill.aurarange, {}, skill.id, std::max(unit.cast_level, 1)),
+            [&](int at_x, int at_y) { return d2d::game::free_spot_near(*level, nobody, &body, at_x, at_y, 2, 0x1c09); }, clear);
+    else spot = d2d::game::leap_attack_spot(*level, nobody, body, to_x, to_y);
+    if (!spot) return;
+    unit.moving = false;                                     // its path is the leap's now (FUN_004c85b0)
+    const auto began = world_ms - std::min(world_ms, net_game->steady_now() - unit.skill_ms);
+    net_leaps.insert_or_assign(unit_key, NetLeap{ HostLeap({ float(body.x), float(body.y) }, { centre(spot->first), centre(spot->second) }, takeoff, landing,
+                                                           int(rows.size()), row_ms, velocity, began), unit.type == 0 ? rows : std::span<const d2d::rules::SeqFrame>{}, skill.id, unit.x, unit.y });
+}
+
+// Where its leap has it, or none: the host moved it, killed it or sent it on, or the leap is over.
+std::optional<LeapPose> ClientSession::net_leap_pose(std::uint64_t unit_key, NetGame::Unit& unit) {
+    const auto found = net_leaps.find(unit_key);
+    if (found == net_leaps.end()) return std::nullopt;
+    const auto& leap = found->second;
+    const auto pose = leap.flight.at(world_ms);
+    const bool stopped = unit.moving || unit.life == 0 || unit.mode == 8 || unit.mode == 9 || unit.skill != leap.skill || unit.x != leap.host_x || unit.y != leap.host_y;
+    if (!stopped && !pose.over) return pose;
+    if (!stopped) {                                          // the client's unit stands there till the host says otherwise
+        unit.x = (pose.x + float(level->world_x)) * 5 - 0.5f;
+        unit.y = (pose.y + float(level->world_y)) * 5 - 0.5f;
+    }
+    net_leaps.erase(found);
+    return std::nullopt;
 }
 
 void ClientSession::net_step_missiles() {
@@ -690,6 +785,7 @@ auto ClientSession::net_overlay() -> void {
         if (net_missile_level != level) {
             net_missile_level = level;
             net_missiles.clear();
+            net_leaps.clear();
         }
         auto cell_x = [&](float subtile_x) { return (subtile_x + 0.5f) / 5.f - float(level->world_x); };
         auto cell_y = [&](float subtile_y) { return (subtile_y + 0.5f) / 5.f - float(level->world_y); };
@@ -731,12 +827,15 @@ auto ClientSession::net_overlay() -> void {
         // once, then lies DD; an act plays its mode for its animation's length,
         // then stands or walks again: the host sends decisions, not frames, and
         // the client plays the mode it sets (FUN_004aff60).
-        auto host_mode = [&](const NetGame::Unit& unit, const auto& npc) -> std::string_view {
+        const auto commanded_mode = [](const NetGame::Unit& unit) -> std::string_view {
             static constexpr std::array<std::string_view, 0x1e> kCommandMode = {
                 "WL", "WL", "", "", "SC", "SC", "GH", "NU", "DT", "DD", "A1", "A1", "S1", "S1", "S2", "S2",
                 "A2", "A2", "BL", "", "KB", "SQ", "SQ", "RN", "RN", "S1", "S3", "S3", "S4", "S4" };
+            return unit.mode >= 0 && std::size_t(unit.mode) < kCommandMode.size() ? kCommandMode[std::size_t(unit.mode)] : "";
+        };
+        auto host_mode = [&](const NetGame::Unit& unit, const auto& npc) -> std::string_view {
             const auto since = net_game->steady_now() - unit.mode_ms;
-            const std::string_view commanded = unit.mode >= 0 && std::size_t(unit.mode) < kCommandMode.size() ? kCommandMode[std::size_t(unit.mode)] : "";
+            const auto commanded = commanded_mode(unit);
             if (unit.mode == 8 || unit.mode == 9) return unit.mode == 8 && since < 1500 ? "DT" : "DD";
             if (unit.life == 0) return "DD";
             if (!commanded.empty() && commanded != "WL" && commanded != "NU") {
@@ -749,15 +848,17 @@ auto ClientSession::net_overlay() -> void {
             // FUN_004c6eb0 / FUN_004c6f40 enter FUN_004c6140 for a host skill.
             // Its cast overlay is independent of the caster's animation mode.
             for (const int skill : unit.cast_starts)
-                if (const auto* row = scene->skills.get(skill))
+                if (const auto* row = scene->skills.get(skill)) {
                     world.fight.start_cast_overlay(*row, false, unit.cast_overlays, world_ms);
+                    net_start_leap(unit_key, unit, *row);
+                }
             unit.cast_starts.clear();
             if (unit.type == 0) {
                 if (unit.id == net_game->self_id) continue;
                 View::OtherPlayer other{ .cls = unit.cls, .name = unit.name, .id = unit.id };
-                std::vector<d2d::d2s::Item> worn;
-                for (const auto& entry : unit.worn) worn.push_back(entry.second);
+                const auto worn = worn_items(unit);
                 other.gfx = scene->look_of(worn);
+                const auto leap = net_leap_pose(unit_key, unit);   // first: over, it leaves the unit where it landed
                 other.unit.x = cell_x(unit.x);
                 other.unit.y = cell_y(unit.y);
                 other.unit.walking = unit.moving;
@@ -785,13 +886,27 @@ auto ClientSession::net_overlay() -> void {
                                 cell_x(unit.skill_x), cell_y(unit.skill_y), born);
                             d2d::game::lob(*level, missile);
                             net_missiles.push_back({std::move(missile), std::nullopt, born});
+                        } else if (!potion && unit.skill_ms != shown.skill_ms && skill_row->clt_do_func == 0 && !skill_row->clt_missile.empty()) {
+                            // FUN_004c6680 at its do: any caster's cltmissile.
+                            started -= std::min(started, elapsed);
+                            net_launch_missile(unit, skill_row->clt_missile, unit.cast_level, started + anim.action_ms(), skill_row->lob);
                         }
                     }
+                }
+                if (leap) {
+                    other.unit.x = leap->x; other.unit.y = leap->y;
+                    other.unit.jump = leap->jump; other.unit.jump_step = leap->jump_step;
                 }
                 if (other.mode != shown.mode || (other.mode >= 0 && unit.skill_ms != shown.skill_ms)) shown.since = started;
                 shown.mode = other.mode;
                 shown.skill_ms = unit.skill_ms;
                 other.unit.mode_ms = shown.since;
+                if (leap) {                                 // the sequence's own row, as Fight::seq_view
+                    const auto& row = net_leaps.at(unit_key).rows[std::size_t(leap->row)];
+                    const auto mpf = scene->composite(unit.cls, row.mode, other.gfx).ms_per_frame();
+                    other.mode = row.mode;
+                    other.unit.mode_ms = world_ms - mpf * row.frame - mpf / 2;
+                }
                 other.states = host_states(unit.states);
                 other.hostile = (unit.flags & 8) != 0;
                 other.dead = unit.mode == 8 || unit.mode == 9;
@@ -835,6 +950,7 @@ auto ClientSession::net_overlay() -> void {
             }
             auto& monster = found->second;
             monster.id = int(unit.id);
+            const auto leap = net_leap_pose(unit_key, unit);       // first: over, it leaves the unit where it landed
             if (unit.moving) monster.unit.dir = direction16(unit.goal_x - unit.x, unit.goal_y - unit.y);
             monster.unit.x = cell_x(unit.x);
             monster.unit.y = cell_y(unit.y);
@@ -845,6 +961,9 @@ auto ClientSession::net_overlay() -> void {
             if (unit.life != 0) {
                 if (d2d::rules::monster_ids::is_council(unit.cls) && unit.mode >= 10 && unit.mode <= 13)
                     pose_mode = unit.mode <= 11 ? 4 : 8;
+                else if (const auto mode = commanded_mode(unit); (mode == "A1" || mode == "A2" || mode == "S1" || mode == "SC")
+                         && mode_missile(scene->monsters.types[std::size_t(unit.cls)], mode))
+                    pose_mode = d2d::game::monster_mode(mode);   // till attack_pose runs out, at its own rate
                 if (unit.mode == 0x15 || unit.mode == 0x16)
                     if ((cast = scene->skills.get(unit.skill)))
                         pose_mode = host_cast_mode(*scene, unit.cls, *cast);
@@ -877,8 +996,8 @@ auto ClientSession::net_overlay() -> void {
                     unit.cast_action = true;
                     const auto action_tick = before_tick + std::uint32_t((action - before + std::uint32_t(rate) - 1) / std::uint32_t(rate));
                     const auto born = world_ms - std::min(world_ms, (unit.attack_pose.ticks - action_tick) * 40u);
-                    if (cast && cast->clt_do_func == 0) net_launch_missile(unit, cast->clt_missile, unit.cast_level, born);
-                    if (mode == "S1" && d2d::rules::monster_ids::is_council(unit.cls)) net_launch_missile(unit, type.miss_s1, 1, born);
+                    if (cast && cast->clt_do_func == 0) net_launch_missile(unit, cast->clt_missile, unit.cast_level, born, cast->lob);
+                    if (const auto* shot = mode_missile(type, mode)) net_launch_missile(unit, *shot, 1, born);   // FUN_004af2e0
                 }
             } else {
                 monster.mode = host_mode(unit, monster.npc);
@@ -887,6 +1006,16 @@ auto ClientSession::net_overlay() -> void {
                 && unit.attack_aim) {
                 const auto [aim_x, aim_y] = *unit.attack_aim;
                 if (aim_x != unit.x || aim_y != unit.y) monster.unit.dir = direction16(aim_x - unit.x, aim_y - unit.y);
+            }
+            monster.unit.jump = {};
+            monster.seq_frame = -1;
+            if (leap) {
+                monster.unit.x = leap->x; monster.unit.y = leap->y;
+                monster.unit.jump = leap->jump; monster.unit.jump_step = leap->jump_step;
+                if (const auto* rows = d2d::game::skill_seq(*scene, scene->monsters.types[std::size_t(unit.cls)], unit.skill); rows && std::size_t(leap->row) < rows->size()) {
+                    monster.seq_mode = (*rows)[std::size_t(leap->row)].mode;
+                    monster.seq_frame = int((*rows)[std::size_t(leap->row)].frame);
+                }
             }
             if (monster.mode != monster.last_mode) monster.unit.mode_ms = world_ms;   // the animation starts over
             monster.hit_points = unit.life == 0 ? 0 : std::max(1, monster.stats.hit_points * unit.life / 128);

@@ -112,7 +112,8 @@ def plant(machine, case):
             for slot in range(3):
                 machine.w32(row + CALC_FIRST + slot * CALC_STEP, case["offsets"][slot])
     machine.w32(case["stats_unit"] + 0xC4, case["word"])
-    machine.w32(case["guard"] + 0xC4, case["word"])
+    if case["guard"]:
+        machine.w32(case["guard"] + 0xC4, case["word"])
 
 
 class World:
@@ -276,9 +277,10 @@ def verify(machine, world, case, claim=None):
     masked = case["word"]
     if answer and not claim_on(planted, "guard_word_left_alone"):
         masked &= 0xFFFFFFF9                     # bits 2 and 3, on the success path only
-    word = machine.r32(case["guard"] + 0xC4)
-    if word != masked:
-        raise CaseFailure(f"the word at +0xc4 is {word:#x}, the model says {masked:#x}")
+    if case["guard"]:
+        word = machine.r32(case["guard"] + 0xC4)
+        if word != masked:
+            raise CaseFailure(f"the word at +0xc4 is {word:#x}, the model says {masked:#x}")
     return case
 
 
@@ -315,13 +317,14 @@ def make(machine, seed, **overrides):
     else:
         case["rows"] = machine.alloc((case["row_count"] + 1) * ROW_STRIDE)
     case["tables"] = machine.alloc(0xC00)
-    case["guard"] = machine.alloc(UNIT_SIZE)
+    if "guard" not in overrides:
+        case["guard"] = machine.alloc(UNIT_SIZE)
     case["stats_unit"] = machine.alloc(UNIT_SIZE)
     return case
 
 
 FIXED = (
-    ("both_stats_raised", {"flag": 0, "calcs": (50, 4, 6), "roll": 10}),
+    ("both_stats_raised", {"skill": SKILL, "flag": 0, "calcs": (50, 4, 6), "roll": 10}),
     ("draw_over_calc1", {"flag": 0, "calcs": (10, 4, 6), "roll": 40}),
     ("flag_skips_the_draw", {"flag": 1, "calcs": (0, 4, 6), "roll": 99}),
     ("skill_past_the_table", {"skill": 400}),

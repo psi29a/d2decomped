@@ -7,6 +7,7 @@
 #include "input/touch/gestures.hpp"
 #include "input/touch/input.hpp"
 #include "render/canvas.hpp"
+#include "render/perspective.hpp"
 #include "scene.hpp"
 #include "screen.hpp"
 #include "skills/pad.hpp"
@@ -347,8 +348,8 @@ void ClientSession::draw_combat_previews(const Canvas& framebuffer) {
     const auto teleport_marker = [&](TeleportAim& aim) {
         aim.display();
         const auto& target = aim.preview;
-        const int centre_x = marker_width / 2 + int((target.x - cam_x - target.y + cam_y) * kIsoW / 2);
-        const int centre_y = camera_screen_y() + int((target.x - cam_x + target.y - cam_y) * kIsoH / 2);
+        const auto [centre_x, centre_y, size] = Perspective(marker_width).unit(marker_width / 2 + int((target.x - cam_x - target.y + cam_y) * kIsoW / 2),
+                                                                               camera_screen_y() + int((target.x - cam_x + target.y - cam_y) * kIsoH / 2));
         Pen pen(framebuffer, target.valid ? d2d::palette::Rgba{ 220, 205, 120, 0xFF } : d2d::palette::Rgba{ 235, 80, 80, 0xFF });
         // A ground spell's is a wider ring, flattened as the ground is.
         const int half = aim.ground ? 26 : 9;

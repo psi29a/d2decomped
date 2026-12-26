@@ -319,8 +319,6 @@ void burst_apart(const ClientMissiles& client, Missile& missile, const Row* row,
 // FUN_004d0b90: cHitPar1 = n tries of a `rock` thrown at cHitPar2 a frame to rand(4n + 1) - 2n off each way, over 3
 // away, then a `fire` on each of the eighteen spots 0x6db540 / 0x6db588.
 void rock_burst(const ClientMissiles& client, Missile& missile, const Row* rock, const Row* fire) {
-    static constexpr std::array<int, 18> kFireX{ 2, -2, 0, 0, -3, 0, 3, -1, 1, -1, 2, -4, -3, -1, 0, 1, 3, 4 };
-    static constexpr std::array<int, 18> kFireY{ -2, -2, 2, 5, 3, 3, 3, 2, 1, -1, -1, -2, -2, -3, -4, -3, -3, -2 };
     const int tries = missile.info->clt_hit_pars[0];
     auto& seed = client_seed(client.level, missile);
     for (int tried = 0; rock && tried < tries; ++tried) {
@@ -332,8 +330,8 @@ void rock_burst(const ClientMissiles& client, Missile& missile, const Row* rock,
         client.laid.push_back(std::move(piece));
     }
     if (!fire) return;
-    for (std::size_t spot = 0; spot < kFireX.size(); ++spot)
-        client.laid.push_back(standing(client, missile, *fire, centre(subtile(missile.x) + kFireX[spot]), centre(subtile(missile.y) + kFireY[spot])));
+    for (const auto& [off_x, off_y] : d2d::rules::kMeteorFires)
+        client.laid.push_back(standing(client, missile, *fire, centre(subtile(missile.x) + off_x), centre(subtile(missile.y) + off_y)));
 }
 
 // FUN_004d2760 (client hit 48: catapult cold ball): a freezingarrowexp1 (row 88) on it, and at each of the eight round

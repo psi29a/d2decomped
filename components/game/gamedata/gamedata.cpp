@@ -81,6 +81,16 @@ GameData::~GameData() = default;
 // Fight::player_anim times the hero's modes by the same look; move_anim_base
 // and move_velocity give its walk's rate and speed.
 auto GameData::disguise_of(std::span<const std::string_view> held, int mode) const -> std::optional<Disguise> {
+    const auto look = transformed_look(held, -1, mode);
+    if (look.type != 1 || look.cls < 0 || std::size_t(look.cls) >= mon_npc.size() || mon_npc[std::size_t(look.cls)].code.empty()
+        || look.mode < 0 || std::size_t(look.mode) >= kMonsterModes.size())
+        return std::nullopt;
+    return Disguise{ std::size_t(look.cls), kMonsterModes[std::size_t(look.mode)] };
+}
+
+// FUN_00645270 for a player of class `player_class` in player mode `mode`: its type, class and mode after the
+// disguise list (each entry held when `held` has that state), the unit's own when none is.
+auto GameData::transformed_look(std::span<const std::string_view> held, int player_class, int mode) const -> d2d::rules::DisguiseLook {
     std::vector<d2d::rules::DisguiseState> list;
     list.reserve(disguise_rows.size());
     bool flagged = false;
@@ -92,15 +102,12 @@ auto GameData::disguise_of(std::span<const std::string_view> held, int mode) con
         if (const auto info = states.find(name); info != states.end()) std::tie(entry.gfx_type, entry.gfx_class) = std::tuple{ info->second.gfx_type, info->second.gfx_class };
         flagged = flagged || entry.held;
     }
-    if (!flagged) return std::nullopt;
     std::vector<std::optional<std::uint32_t>> class_modes;
-    class_modes.reserve(mon_npc.size());
-    for (const auto& npc : mon_npc) class_modes.emplace_back(npc.modes);
-    const auto look = d2d::rules::disguise_look({ 0, -1, mode }, flagged, list, class_modes);
-    if (look.type != 1 || look.cls < 0 || std::size_t(look.cls) >= mon_npc.size() || mon_npc[std::size_t(look.cls)].code.empty()
-        || look.mode < 0 || std::size_t(look.mode) >= kMonsterModes.size())
-        return std::nullopt;
-    return Disguise{ std::size_t(look.cls), kMonsterModes[std::size_t(look.mode)] };
+    if (flagged) {
+        class_modes.reserve(mon_npc.size());
+        for (const auto& npc : mon_npc) class_modes.emplace_back(npc.modes);
+    }
+    return d2d::rules::disguise_look({ 0, player_class, mode }, flagged, list, class_modes);
 }
 
 // FUN_006213d0 (EAX the mode): a player (type 0) 0x65 in RN, else 0xd5 (rules::moving_anim_rate); a look's
@@ -268,6 +275,7 @@ Npc monster_npc(const GameData& game_data, const d2d::txt::Table& monstats, cons
     npc.shape = UnitShape::monster(npc.size_x, (monstats.get(row, "npc") == "1" || monstats.get(row, "inTown") == "1") && monstats.get(row, "interact") != "1",
                                    monstats.get(row, "flying") == "1", monstats.get(row, "opendoors") == "1");
     npc.light  = std::atoi(std::string(ms2.get(row2, "Light")).c_str());
+    npc.light_colour = colour_cells([&](const std::string& column) { return ms2.get(row2, column); }, "light-r", "light-g", "light-b");
     npc.bleed  = std::atoi(std::string(ms2.get(row2, "bleed")).c_str());
     npc.overlay_class = std::atoi(std::string(ms2.get(row2, "OverlayHeight")).c_str()) - 1;
     npc.hit_class = std::atoi(std::string(ms2.get(row2, "HitClass")).c_str());
@@ -882,13 +890,18 @@ void step_client_ring(const GameData& game_data, Spawning& spawning, std::span<c
 // FUN_0052d240: each act's room1 list from its head (FUN_0061a180, next +0x7c), each room aged
 // (FUN_0061a790: held while some client sees it, room1 +0x78), and one past 10 sweeps freed
 // (FUN_0061a910).
-// ponytail: FUN_0052d240 frees it only when FUN_0061a3f0 -> FUN_0061ba30 agrees, which d2d
-// doesn't ask: a room2 pinned by flag 0x400000 stays (FUN_0061aed0(room, 0) -> FUN_0061bac0 sets
-// it, (room, 1) clears it, as FUN_00535430 does at each end of a closing town portal pair; its
-// 22 callers are portal and quest objects), a room2 must be past status 1, and in a town
-// (FUN_006426a0) or the Arreat Summit (0x78) every room of the level must be past status 1.
+// FUN_0061a3f0 -> FUN_0061ba30 must agree too (room_may_go). A pinned room2 stays: `pins` holds the
+// rooms of the open town portal ends, FUN_0056d130 pinning both (FUN_0061aed0(room, 0)) and
+// FUN_00535430 clearing both as the pair closes; a pinned room keeps ageing and goes the sweep after
+// its pin clears. Status: a room not in `held` is past status 1, and a town or the Summit goes only
+// while none of its rooms is held.
+// ponytail: the pin is modelled for town portals (object 59) only; the other FUN_0061aed0 callers
+// (quest and red portal objects, FUN_0059dd80's missile, FUN_005b6ad0, a5q2's cages, and
+// FUN_005a9930, FUN_005abee0, FUN_005ad970, FUN_005b0a40 clearing it) are not traced to d2d's
+// state. The pin is one bit per room2, not a count, as FUN_0061bac0 sets it.
 std::vector<std::pair<const Level*, std::size_t>> sweep_idle_rooms(const GameData& game_data, Spawning& spawning,
-                                                                    std::span<const RoomPosition> players) {
+                                                                    std::span<const RoomPosition> players,
+                                                                    std::span<const RoomPosition> pins) {
     std::vector<std::pair<const Level*, std::size_t>> released;
     if (++spawning.room_sweep_frame < 12) return released;
     spawning.room_sweep_frame = 0;
@@ -902,12 +915,21 @@ std::vector<std::pair<const Level*, std::size_t>> sweep_idle_rooms(const GameDat
             if (!std::ranges::contains(held, key)) held.push_back(key);
         }
     }
+    std::vector<std::pair<const Level*, std::size_t>> pinned;
+    for (const auto& pin : pins) {
+        if (!pin.level) continue;
+        if (const int room = room_holding(room_rects(*pin.level), *pin.level, pin.cell_x, pin.cell_y); room >= 0)
+            pinned.push_back({ pin.level, std::size_t(room) });
+    }
     std::vector<const Level*> changed_levels;
     for (auto& [level, state] : spawning.levels) {
         if (!level || state.live.empty()) continue;
+        const bool level_near = std::ranges::any_of(held, [&](const auto& entry) { return entry.first == level; });
         bool changed = false;
         for (std::size_t room = 0; room < state.live.size(); ++room) {
-            if (age_live_room(state, room, std::ranges::contains(held, std::pair{ level, room }))) {
+            const bool room_near = std::ranges::contains(held, std::pair{ level, room });
+            const bool may_free = room_may_go(level->id, std::ranges::contains(pinned, std::pair{ level, room }), room_near, level_near);
+            if (age_live_room(state, room, room_near, may_free)) {
                 released.push_back({ level, room });
                 std::erase(spawning.room_order, std::pair{ level, room });
                 changed = true;
@@ -1050,6 +1072,7 @@ std::optional<Npc> object_npc(const GameData& game_data, const d2d::txt::Table& 
     npc.env_effect = objects.get(row, "EnvEffect") == "1";
     for (std::size_t index = 0; index < npc.parm.size(); ++index) npc.parm[index] = std::atoi(std::string(objects.get(row, "Parm" + std::to_string(index))).c_str());
     npc.base_w = "hth";
+    npc.light_colour = colour_cells([&](const std::string& column) { return objects.get(row, column); });
     for (std::size_t mode = 0; mode < 8; ++mode) npc.lit[mode] = std::uint8_t(std::atoi(std::string(objects.get(row, "Lit" + std::to_string(mode))).c_str()));
     // Its start mode: a preset object is made in mode 0 (the DS1 loader, FUN_00665950: drlg ds1_units),
     // as one an object group lays (FUN_00555230); then its InitFn (table 0x731bc0) may set one
@@ -1086,6 +1109,7 @@ std::optional<Npc> object_npc(const GameData& game_data, const d2d::txt::Table& 
         if (objects.get(row, "CycleAnim" + std::to_string(mode)) != "1") npc.cycle &= std::uint8_t(~(1u << mode));
         npc.frames[mode] = std::uint8_t(std::atoi(std::string(objects.get(row, "FrameCnt" + std::to_string(mode))).c_str()));
         npc.loop_from[mode] = std::uint8_t(std::atoi(std::string(objects.get(row, "Start" + std::to_string(mode))).c_str()));
+        npc.order[mode] = std::uint8_t(std::atoi(std::string(objects.get(row, "OrderFlag" + std::to_string(mode))).c_str()));
         npc.frame_delta[mode] = std::uint16_t(std::atoi(std::string(objects.get(row, "FrameDelta" + std::to_string(mode))).c_str()));
     }
     // Hover name: objects.txt Name through the string tables, for one Selectable in any mode; the
@@ -2488,6 +2512,7 @@ std::unique_ptr<Level> build_level(const GameData& game_data, GameData::LevelBui
         auto text = [&](const std::string& column) { return builder.levels.get(row_index, column); };
         level->layer = num(text("Layer"));   // the LevelDefs row's +8 (FUN_0061e470), as the automap reads it
         level->light = level_light(text("Intensity"), text("Red"), text("Green"), text("Blue"));
+        level->light_colour = colour_cells(text);
         level->rain = text("Rain") == "1";   // 0x61dba0
         level->mud = text("Mud") == "1";   // 0x61dc20
         level->teleport = d2d::drlg::to_int(text("Teleport"), 1);
@@ -2756,14 +2781,23 @@ std::string_view cof_weapon_class(const Npc& npc, std::string_view mode) {
     return npc.base_w;
 }
 
+// FUN_0061ba30 (ECX room2), asked through FUN_0061a3f0: 0 while flag 0x400000 is set (FUN_0061bac0), or
+// room2 +0x44 < 2; a town (FUN_006426a0) or the Arreat Summit (level +0x1d0 == 0x78) also 0 while any
+// room of its level (level +0x10, next +0x24) has +0x44 < 2. (Its asserts on act +0x1b4 and
+// FUN_00642a00, the server's own state, don't change the answer.)
+bool room_may_go(int level_id, bool pinned, bool room_near, bool level_near) {
+    if (pinned || room_near) return false;
+    return !((d2d::rules::level_ids::is_town(level_id) || level_id == d2d::rules::level_ids::kArreatSummit) && level_near);
+}
+
 // One FUN_0061a790 age step as FUN_0052d240 uses it. `rooms_up` deliberately is
 // not cleared: room2 keeps the populated bit while room1 is absent.
-bool age_live_room(Spawning::LevelState& state, std::size_t room, bool held) {
+bool age_live_room(Spawning::LevelState& state, std::size_t room, bool held, bool may_free) {
     if (room >= state.live.size() || !state.live[room]) return false;
     if (state.idle_sweeps.size() != state.live.size()) state.idle_sweeps.resize(state.live.size());
     if (held) { state.idle_sweeps[room] = 0; return false; }
     if (state.idle_sweeps[room] < UINT8_MAX) ++state.idle_sweeps[room];
-    if (state.idle_sweeps[room] <= 10) return false;
+    if (state.idle_sweeps[room] <= 10 || !may_free) return false;
     state.live[room] = false;
     if (room < state.dying.size()) state.dying[room] = {};
     std::erase(state.order, room);
