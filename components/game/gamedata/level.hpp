@@ -227,26 +227,35 @@ struct Level {
     // subtile itself when it is free, else the first square ring of subtiles
     // round it (1 to 49: FUN_0064dea0 goes on only while ring + 1 < 50) holding
     // a free one, in it the one of least |dx| + |dy|; ties are FUN_0064dea0's
-    // scan order: the left and right columns (row by row, left first), then the
-    // top and bottom rows (column by column, top first), then the corners (row
-    // by row). None: nullopt.
+    // scan order: the left and right columns (row by row from the top, left
+    // before right), then the top and bottom rows (column by column, top before
+    // bottom). None: nullopt.
     // VERIFIED: ring limit and scan order read in FUN_0064dea0; the ring and the
     // distance also against game.exe's own run (sk_tele_spot.py, dense obstacles).
     [[nodiscard]] std::optional<std::pair<int, int>> warp_spot(int x, int y) const {
-        const auto is_free = [&](int sub_x, int sub_y) { return !unit_blocked((float(sub_x) + 0.5f) / 5, (float(sub_y) + 0.5f) / 5); };
+        return warp_spot(x, y, [](int, int) { return true; });
+    }
+    // The same with FUN_0064dea0's room test before each subtile's collision
+    // (FUN_00463740): `in_room(x, y)` false skips it. It is asked in the scan's
+    // order, so it can follow the room the last one was in (room_warp_spot).
+    template <class InRoom>
+    [[nodiscard]] std::optional<std::pair<int, int>> warp_spot(int x, int y, InRoom&& in_room) const {
+        const auto is_free = [&](int sub_x, int sub_y) {
+            return in_room(sub_x, sub_y) && !unit_blocked((float(sub_x) + 0.5f) / 5, (float(sub_y) + 0.5f) / 5);
+        };
         if (is_free(x, y)) return std::pair{ x, y };
         for (int ring = 1; ring < 50; ++ring) {
             std::optional<std::pair<int, int>> best;
             int best_distance = 0;
             const auto consider = [&](int column, int row) {
+                if (!is_free(x + column, y + row)) return;
                 const int distance = std::abs(column) + std::abs(row);
-                if ((best && distance >= best_distance) || !is_free(x + column, y + row)) return;
+                if (best && distance >= best_distance) return;
                 best = std::pair{ x + column, y + row };
                 best_distance = distance;
             };
-            for (int row = 1 - ring; row < ring; ++row) { consider(-ring, row); consider(ring, row); }
+            for (int row = -ring; row <= ring; ++row) { consider(-ring, row); consider(ring, row); }
             for (int column = 1 - ring; column < ring; ++column) { consider(column, -ring); consider(column, ring); }
-            for (const int row : { -ring, ring }) { consider(-ring, row); consider(ring, row); }
             if (best) return best;
         }
         return std::nullopt;
