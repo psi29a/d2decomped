@@ -483,7 +483,7 @@ auto ClientSession::update(const Canvas& framebuffer, const Mouse& frame_mouse, 
             if (std::exchange(game_menu.gamma_changed, false) && !cfg_file.empty()
                 && !d2d::userdir::save_cfg(cfg_file, { { "gamma", std::to_string(d2d::palette::Palette::gamma()) } }))
                 d2d::log::warn("d2d.cfg: the gamma not saved");
-            if (std::exchange(game_menu.contrast_changed, false) && !cfg_file.empty()
+            if (std::exchange(game_menu.contrast_changed, false) && !cfg_file.empty()   // on its own: look_3d has another default
                 && !d2d::userdir::save_cfg(cfg_file, { { "contrast", std::to_string(d2d::palette::Palette::contrast()) } }))
                 d2d::log::warn("d2d.cfg: the contrast not saved");
             if (std::exchange(game_menu.shadows_changed, false) && !cfg_file.empty()
