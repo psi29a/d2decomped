@@ -17,7 +17,7 @@ layout(set = 2, binding = 0) uniform Frame { ivec4 screen; uvec4 colours; };    
 
 const uint kOpaque = 0u, kTable = 1u, kHole = 2u;                                     // Mix; the rest shares
 const uint kTimes = 1u, kCover = 2u, kLighter = 3u;                                   // Share::How; the rest sums
-const uint kFloorLight = 1u, kWallLight = 2u, kSolid = 3u, kSlanted = 16u, kTinted = 7u;             // the last in the blend's place: a tinted one never goes through a table
+const uint kFloorLight = 1u, kWallLight = 2u, kSolid = 3u, kSlanted = 16u, kSmooth = 256u, kTinted = 7u;   // kSmooth in the alpha's place, an opaque draw's only; the last in the blend's place: a tinted one never goes through a table
 
 uint light_byte(uint at) { return bitfieldExtract(lights[at >> 2], int(at & 3u) * 8, 8); }
 ivec3 rgb_of(uint colour) { return ivec3(colour & 255u, (colour >> 8) & 255u, (colour >> 16) & 255u); }
@@ -61,26 +61,35 @@ ivec3 tint_at(uint tint, ivec2 cel) {
     return base + (((beside_x - base) * step_in.x + (beside_y - base) * step_in.y) >> 5);
 }
 
-// Warp::flat_at.
+ivec2 within;   // where in the flat pixel index_at last found its own, in 16ths
+
+// Warp::spot_at.
 bool unwarp(uint warp, inout ivec2 pixel) {
     vec3 middle = vec3(vec2(pixel) + 0.5, 1.0);
     for (uint word = colours.w + (warp - 1u) * 33u, plane = 0u; plane < 3u; ++plane, word += 11u) {
         if (int(lights[word]) > int(lights[word + 1u])) return false;
         vec3 rows[3];
         for (uint row = 0u; row < 3u; ++row) rows[row] = uintBitsToFloat(uvec3(lights[word + 2u + row * 3u], lights[word + 3u + row * 3u], lights[word + 4u + row * 3u]));
-        ivec2 flat_pixel = ivec2(floor(vec2(dot(rows[0], middle), dot(rows[1], middle)) / dot(rows[2], middle)));
-        if (flat_pixel.x >= int(lights[word]) && flat_pixel.x < int(lights[word + 1u])) { pixel = flat_pixel; return true; }
+        vec2 spot = vec2(dot(rows[0], middle), dot(rows[1], middle)) / dot(rows[2], middle);
+        ivec2 flat_pixel = ivec2(floor(spot));
+        if (flat_pixel.x >= int(lights[word]) && flat_pixel.x < int(lights[word + 1u])) { within = ivec2((spot - floor(spot)) * 16.0); pixel = flat_pixel; return true; }
     }
     return false;
+}
+
+uint index_in(Draw draw, ivec2 cel) {
+    uint at = draw.look.x + uint(cel.y * int(uint(draw.place.w) >> 16) + cel.x);
+    return (draw.look.w >> 31) != 0u ? light_byte(at) : bitfieldExtract(cels[at >> 2], int(at & 3u) * 8, 8);
 }
 
 // The draw's palette index at a screen pixel, 0 for none; `cel` is where in its picture.
 uint index_at(Draw draw, ivec2 pixel, out ivec2 cel) {
     uint warp = uint(draw.place.z) >> 16;
     cel = ivec2(0);
+    within = ivec2(8);
     if (warp != 0u && !unwarp(warp, pixel)) return 0u;
     cel = pixel - draw.place.xy;
-    int height = draw.place.w & 0xffff, stride = int(uint(draw.place.w) >> 16);
+    int height = draw.place.w & 0xffff;
     if (pixel.y >= int(bitfieldExtract(draw.look.w, 16, 15))) return 0u;
     if ((draw.look.w & kSlanted) != 0u) {
         int up = draw.place.y - pixel.y;
@@ -89,9 +98,20 @@ uint index_at(Draw draw, ivec2 pixel, out ivec2 cel) {
     }
     if (cel.x < 0 || cel.y < 0 || cel.x >= (draw.place.z & 0xffff) || cel.y >= height) return 0u;
     if (((draw.look.w >> 2) & 3u) == kSolid) return 1u;
-    uint at = draw.look.x + uint(cel.y * stride + cel.x);
-    if ((draw.look.w >> 31) != 0u) return light_byte(at);
-    return bitfieldExtract(cels[at >> 2], int(at & 3u) * 8, 8);
+    return index_in(draw, cel);
+}
+
+bool is_smooth(Draw draw) { return (draw.look.w & 3u) == kOpaque && (draw.look.w & kSmooth) != 0u; }
+
+// draw_list.cpp's smoothed.
+uint smoothed(Draw draw, ivec2 cel, uint index, uint row) {
+    ivec3 sum = ivec3(0);
+    for (int corner = 0; corner < 4; ++corner) {
+        ivec2 on = ivec2(corner & 1, corner >> 1), beside = cel - 1 + on, weight = on * within + (1 - on) * (16 - within);
+        uint found = beside.x < 0 || beside.y < 0 ? 0u : index_in(draw, beside);
+        sum += rgb_of(palettes[row + (found != 0u ? found : index)]) * weight.x * weight.y;
+    }
+    return packed(sum >> 8);
 }
 
 uint colour_of(Draw draw, ivec2 cel, uint index) {
@@ -99,7 +119,7 @@ uint colour_of(Draw draw, ivec2 cel, uint index) {
     uint kind = (draw.look.w >> 2) & 3u;
     if (kind == kSolid) return draw.look.x;
     uint level = kind == kFloorLight ? floor_level(draw.look.z, cel) : kind == kWallLight ? wall_level(draw.look.z, cel.x) : 0u;
-    uint colour = palettes[(draw.look.y + level) * 256u + index];
+    uint row = (draw.look.y + level) * 256u, colour = is_smooth(draw) ? smoothed(draw, cel, index, row) : palettes[row + index];
     return is_tinted(draw) ? packed(rgb_of(colour) * tint_at(draw.look.z, cel) / 255) | (colour & 0xff000000u) : colour;
 }
 
@@ -140,7 +160,7 @@ void main() {
         Draw draw = draws[tiles[entry - 1u]];
         if ((draw.look.w & 3u) != kOpaque) continue;
         uint index = index_at(draw, pixel, cel);
-        if (index != 0u) { shown = colour_of(draw, cel, index); blends_from = entry; indexed = !is_tinted(draw); break; }
+        if (index != 0u) { shown = colour_of(draw, cel, index); blends_from = entry; indexed = !is_tinted(draw) && !is_smooth(draw); break; }
     }
     for (uint entry = blends_from; entry < last; ++entry) {
         Draw draw = draws[tiles[entry]];

@@ -56,6 +56,23 @@ std::size_t wall_level(const WallLight& light, int x) {
 using d2d::palette::Rgba;
 using d2d::rules::LightColour;
 
+// Each pixel of a smooth draw: Direct3D samples it at the corner it shares with the pixels up and left of it, not at its
+// middle, as the floor's points aren't moved half a pixel (FUN_006b9170, FUN_006b8f10). A see-through one counts as itself.
+Rgba smoothed(const Draw& draw, const d2d::palette::Palette& palette, int x, int y, std::uint8_t index, int within_x = 8, int within_y = 8) {
+    const auto* here = draw.pixels + std::size_t(y) * std::size_t(draw.width) + std::size_t(x);
+    const auto or_itself = [index](bool inside, const std::uint8_t* pixel) { return inside && *pixel ? *pixel : index; };
+    const std::array indices{ or_itself(x > 0 && y > 0, here - (x > 0 && y > 0 ? draw.width + 1 : 0)), or_itself(y > 0, here - (y > 0 ? draw.width : 0)),
+                              or_itself(x > 0, here - (x > 0 ? 1 : 0)), index };
+    const std::array weights{ (16 - within_x) * (16 - within_y), within_x * (16 - within_y), (16 - within_x) * within_y, within_x * within_y };
+    std::uint32_t pair = 0, middle = 0;                      // two channels at a time: a sum is under 1 << 16
+    for (std::size_t corner = 0; corner < indices.size(); ++corner) {
+        const auto colour = std::bit_cast<std::uint32_t>(palette.entries()[indices[corner]]);
+        pair += (colour & 0xFF00FFU) * std::uint32_t(weights[corner]);
+        middle += (colour >> 8 & 0xFFU) * std::uint32_t(weights[corner]);
+    }
+    return std::bit_cast<Rgba>((pair >> 8 & 0xFF00FFU) | (middle & 0xFF00U) | std::bit_cast<std::uint32_t>(Rgba{ 0, 0, 0, 0xFF }));
+}
+
 LightColour along_line(LightColour from, LightColour onto, int step) {   // of 32
     const auto channel = [&](int first, int last) { return std::uint8_t(first + ((last - first) * step >> 5)); };
     return { channel(from.red, onto.red), channel(from.green, onto.green), channel(from.blue, onto.blue) };
@@ -81,6 +98,10 @@ LightColour floor_tint(const Tint& tint, int x, int y) {
 
 Rgba times(Rgba colour, LightColour light) {
     return { std::uint8_t(colour.r * light.red / 255), std::uint8_t(colour.g * light.green / 255), std::uint8_t(colour.b * light.blue / 255), colour.a };
+}
+
+LightColour tint_at(const Tint& tint, int x, int y) {
+    return tint.over == Tint::Over::flat ? tint.corners[0] : tint.over == Tint::Over::floor ? floor_tint(tint, x, y) : wall_tint(tint, x);
 }
 
 struct Clip { int x_begin, x_end, y_begin, y_end; };
@@ -195,7 +216,7 @@ void paint_slanted(std::vector<std::uint8_t>& framebuffer, const Draw& draw, Row
             const int pixel_x = draw.left + x - up / 2;
             if (row[x] == 0 || pixel_x < 0 || pixel_x >= screen_w) continue;
             auto* pixel = framebuffer.data() + (std::size_t(pixel_y) * std::size_t(screen_w) + std::size_t(pixel_x)) * 4;
-            put(pixel, draw.mix == Mix::share ? shared(draw.share, under(pixel), colour) : d2d::palette::blend(blender, draw.blend, under(pixel), colour));
+            put(pixel, draw.mix == Mix::opaque ? colour : draw.mix == Mix::share ? shared(draw.share, under(pixel), colour) : d2d::palette::blend(blender, draw.blend, under(pixel), colour));
         }
     }
 }
@@ -215,6 +236,15 @@ void paint_tinted(std::vector<std::uint8_t>& framebuffer, const Draw& draw, cons
     }
 }
 
+void paint_smooth(std::vector<std::uint8_t>& framebuffer, const Draw& draw, const Clip& clip) {
+    if (draw.tint)
+        paint_mixed(framebuffer, draw, clip, nullptr, [&](int x, int y, std::uint8_t index) { return times(smoothed(draw, *draw.palettes, x, y, index), tint_at(*draw.tint, x, y)); });
+    else if (draw.floor_light)
+        paint_mixed(framebuffer, draw, clip, nullptr, [&](int x, int y, std::uint8_t index) { return smoothed(draw, draw.palettes[floor_level(*draw.floor_light, x, y)], x, y, index); });
+    else
+        paint_mixed(framebuffer, draw, clip, nullptr, [&](int x, int y, std::uint8_t index) { return smoothed(draw, *draw.palettes, x, y, index); });
+}
+
 std::array<float, 2> through(const std::array<float, 9>& matrix, float x, float y) {
     const float over = matrix[6] * x + matrix[7] * y + matrix[8];
     return { (matrix[0] * x + matrix[1] * y + matrix[2]) / over, (matrix[3] * x + matrix[4] * y + matrix[5]) / over };
@@ -225,19 +255,18 @@ std::array<float, 2> through(const std::array<float, 9>& matrix, float x, float 
 void paint_warped(std::vector<std::uint8_t>& framebuffer, const Draw& draw, Rows rows, d2d::palette::Blender* blender) {
     const int screen_w = fb_width(framebuffer);
     const auto box = box_of(draw);
-    const auto lit_as = [&](int x, int y, std::uint8_t index) {
+    const auto lit_as = [&](int x, int y, std::uint8_t index, const Warp::Spot& spot) {
         if (draw.slanted) return (*draw.palettes)[0];
-        if (draw.floor_light) return draw.palettes[floor_level(*draw.floor_light, x, y)][index];
-        if (draw.wall_light) return draw.palettes[wall_level(*draw.wall_light, x)][index];
-        const auto colour = (*draw.palettes)[index];
-        if (!draw.tint) return colour;
-        return times(colour, draw.tint->over == Tint::Over::flat ? draw.tint->corners[0] : draw.tint->over == Tint::Over::floor ? floor_tint(*draw.tint, x, y) : wall_tint(*draw.tint, x));
+        const auto level = draw.floor_light ? floor_level(*draw.floor_light, x, y) : draw.wall_light ? wall_level(*draw.wall_light, x) : std::size_t(0);
+        const auto& palette = draw.palettes[level];
+        const auto colour = draw.smooth && draw.mix == Mix::opaque ? smoothed(draw, palette, x, y, index, spot.within_x, spot.within_y) : palette[index];
+        return draw.tint ? times(colour, tint_at(*draw.tint, x, y)) : colour;
     };
     for (int pixel_y = std::max({ box.top, rows.begin, 0 }); pixel_y < std::min({ box.bottom, rows.end, fb_height() }); ++pixel_y)
         for (int pixel_x = std::max(box.left, 0); pixel_x < std::min(box.right, screen_w); ++pixel_x) {
-            const auto flat = draw.warp->flat_at(pixel_x, pixel_y);
-            if (!flat || (*flat)[1] >= draw.bottom) continue;
-            int cel_x = (*flat)[0] - draw.left, cel_y = (*flat)[1] - draw.top;
+            const auto spot = draw.warp->spot_at(pixel_x, pixel_y);
+            if (!spot || spot->y >= draw.bottom) continue;
+            int cel_x = spot->x - draw.left, cel_y = spot->y - draw.top;
             if (draw.slanted) {
                 const int upward = -cel_y;
                 if (upward < 0) continue;
@@ -248,7 +277,7 @@ void paint_warped(std::vector<std::uint8_t>& framebuffer, const Draw& draw, Rows
             const auto index = draw.pixels[std::size_t(cel_y) * std::size_t(draw.width) + std::size_t(cel_x)];
             if (index == 0) continue;
             auto* pixel = framebuffer.data() + (std::size_t(pixel_y) * std::size_t(screen_w) + std::size_t(pixel_x)) * 4;
-            const auto colour = lit_as(cel_x, cel_y, index);
+            const auto colour = lit_as(cel_x, cel_y, index, *spot);
             switch (draw.mix) {
                 case Mix::opaque: put(pixel, colour); break;
                 case Mix::table: put(pixel, d2d::palette::blend(blender, draw.blend, under(pixel), colour)); break;
@@ -268,7 +297,8 @@ void paint_through(std::vector<std::uint8_t>& framebuffer, const Draw& draw, Row
     const auto clip = clip_of(draw, fb_width(framebuffer), rows);
     if (!draw.pixels) { paint_box(framebuffer, draw, clip, blender); return; }
     const auto* palettes = draw.palettes;
-    if (draw.tint) paint_tinted(framebuffer, draw, clip, blender);
+    if (draw.smooth && draw.mix == Mix::opaque) paint_smooth(framebuffer, draw, clip);
+    else if (draw.tint) paint_tinted(framebuffer, draw, clip, blender);
     else if (draw.floor_light)
         paint_mixed(framebuffer, draw, clip, blender, [&, &light = *draw.floor_light](int x, int y, std::uint8_t index) { return palettes[floor_level(light, x, y)][index]; });
     else if (draw.wall_light)
@@ -362,10 +392,15 @@ Rows rows_of(const Draw& draw) {
 }
 
 std::optional<std::array<int, 2>> Warp::flat_at(int pixel_x, int pixel_y) const {
+    const auto spot = spot_at(pixel_x, pixel_y);
+    return spot ? std::optional(std::array{ spot->x, spot->y }) : std::nullopt;
+}
+
+std::optional<Warp::Spot> Warp::spot_at(int pixel_x, int pixel_y) const {
     for (const auto& plane : std::span(planes).first(std::size_t(count))) {
         const auto [flat_x, flat_y] = through(plane.to_flat, float(pixel_x) + .5f, float(pixel_y) + .5f);
-        const std::array spot{ int(std::floor(flat_x)), int(std::floor(flat_y)) };
-        if (spot[0] >= plane.left && spot[0] < plane.right) return spot;
+        const float whole_x = std::floor(flat_x), whole_y = std::floor(flat_y);
+        if (int(whole_x) >= plane.left && int(whole_x) < plane.right) return Spot{ int(whole_x), int(whole_y), int((flat_x - whole_x) * 16), int((flat_y - whole_y) * 16) };
     }
     return std::nullopt;
 }

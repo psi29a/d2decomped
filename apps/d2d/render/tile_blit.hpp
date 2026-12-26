@@ -39,8 +39,7 @@ void blit_dt1_tile(std::vector<std::uint8_t>& framebuffer,
                    const d2d::palette::Palette& pal,
                    int screen_x, int screen_y, int alpha_all = 255, const Hole* hole = nullptr, Rows rows = {});
 
-// A shadow tile (orientation 13), always blended (Blended Shadows is never
-// read, lighting.md): through the palette's alpha table 0 (PL2 +0x3500) as
+// A shadow tile (orientation 13), as the software drivers always blend it: through the palette's alpha table 0 (PL2 +0x3500) as
 // T0[ground][tile], a quarter of the ground under three quarters of the
 // tile, unlit (driver +0xa4, callback FUN_004f82d0 at alpha 0xc0). Drawn
 // once every floor is down (FUN_004df510).
@@ -55,6 +54,10 @@ void blit_dt1_shadow(std::vector<std::uint8_t>& framebuffer, const d2d::dt1::Til
 // corners round where it lies on the ground.
 // --toggle coloured_light: each light in its own colour, as in Glide and Direct3D (deviations.md #30).
 inline bool g_coloured_light = false;
+// --toggle smooth_floors: a FloorFilter level's floors blended between their pixels, as in Glide and Direct3D (deviations.md #32).
+inline bool g_smooth_floors = false;
+// Video Options' Blended Shadows. Only the 3D drivers read it, so it counts where the world blends as theirs.
+inline bool g_blended_shadows = true;
 
 struct Lighting {
     d2d::rules::LightGrid grid;
@@ -85,6 +88,8 @@ struct Lighting {
     }
 };
 
+[[nodiscard]] inline bool blends_as_3d(const Lighting* light) { return g_smooth_floors || (light && light->coloured()); }
+
 // A floor (or a flat roof) of cell (cell_x, cell_y), lit as game.exe's
 // software modes do (FUN_004ddef0's 8 x 8 table round the cell, the block
 // callback FUN_004f8b80 per 32 x 16 block; lighting.md). One level for the
@@ -111,6 +116,6 @@ void list_tile_lit(DrawList& list, const d2d::dt1::Tile& tile, const Lighting& l
                    int alpha_all = 255, const Hole* hole = nullptr);
 void list_wall_lit(DrawList& list, const d2d::dt1::Tile& tile, const Lighting& light, int screen_x, int screen_y, int cell_x, int cell_y,
                    bool in_front, int alpha_all = 255, const Hole* hole = nullptr);
-void list_shadow(DrawList& list, const d2d::dt1::Tile& tile, const d2d::palette::Palette& pal, int screen_x, int screen_y);
+void list_shadow(DrawList& list, const d2d::dt1::Tile& tile, const d2d::palette::Palette& pal, int screen_x, int screen_y, const Tint* tint = nullptr);
 
 }  // namespace d2d::client

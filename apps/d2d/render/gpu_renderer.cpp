@@ -37,7 +37,7 @@ constexpr int kTile = 32;                                     // world.comp's
 constexpr std::uint32_t kLitLevels = 32, kPaletteRows = 4096, kPaletteBytes = 256 * 4;
 constexpr std::uint32_t kFirstCels = 32U << 20, kMostCels = 128U << 20;   // Vulkan promises a buffer 128 MB
 constexpr std::uint32_t kTableBytes = 6 * 65536;
-constexpr std::uint32_t kSolid = 12, kSlanted = 16, kTinted = 7U << 5, kLoose = 1U << 31;
+constexpr std::uint32_t kSolid = 12, kSlanted = 16, kSmooth = 256, kTinted = 7U << 5, kLoose = 1U << 31;
 
 // world.comp's Draw.
 struct GpuDraw {
@@ -261,7 +261,7 @@ struct GpuRenderer::Parts {
             const bool lit = draw.floor_light || draw.wall_light;
             const auto box = box_of(draw);
             if (box.top >= std::min(frame.height, draw.warp ? INT_MAX : draw.bottom) || box.bottom <= 0 || box.left >= frame.width || box.right <= 0) continue;
-            const bool whole = draw.warp || lit || draw.slanted || (draw.tint && draw.tint->over != Tint::Over::flat);
+            const bool whole = draw.warp || lit || draw.slanted || draw.smooth || (draw.tint && draw.tint->over != Tint::Over::flat);
             const int skip_x = whole ? 0 : std::max(0, draw.clip_left - draw.left), skip_y = whole ? 0 : std::max(0, draw.clip_top - draw.top);
             const int end_x = whole ? draw.width : std::min(draw.width, std::min(draw.clip_right, frame.width) - draw.left), end_y = whole ? draw.height : std::min(draw.height, std::min(draw.bottom, frame.height) - draw.top);
             if (skip_x >= end_x || skip_y >= end_y) continue;
@@ -283,7 +283,7 @@ struct GpuRenderer::Parts {
             } else if (draw.mix == Mix::share) light = std::uint32_t(draw.share.keep) | std::uint32_t(draw.share.colour) << 8 | std::uint32_t(draw.share.parts) << 16 | std::uint32_t(draw.share.how) << 24;
             if (draw.tint) light = tint_words(*draw.tint, light);
             const std::uint32_t flags = std::uint32_t(draw.mix) | (draw.floor_light ? 4U : draw.wall_light ? 8U : solid ? kSolid : 0U) | (draw.slanted ? kSlanted : 0U)
-                                      | (draw.tint ? kTinted : std::uint32_t(draw.blend) << 5) | std::uint32_t(draw.alpha) << 8 | std::uint32_t(std::clamp(draw.bottom, 0, 0x7FFF)) << 16 | (loose ? kLoose : 0U);
+                                      | (draw.tint ? kTinted : std::uint32_t(draw.blend) << 5) | (draw.mix != Mix::opaque ? std::uint32_t(draw.alpha) << 8 : draw.smooth && !solid ? kSmooth : 0U) | std::uint32_t(std::clamp(draw.bottom, 0, 0x7FFF)) << 16 | (loose ? kLoose : 0U);
             const auto first = solid ? 0U : std::uint32_t(skip_y) * std::uint32_t(draw.width) + std::uint32_t(skip_x);
             const auto warp = draw.warp ? warps_now.at(draw.warp) << 16 : 0U;
             boxes.push_back(whole ? box : Box{ draw.left + skip_x, draw.top + skip_y, draw.left + end_x, draw.top + end_y });

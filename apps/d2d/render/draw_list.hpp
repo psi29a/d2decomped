@@ -69,7 +69,9 @@ struct Warp {
     };
     std::array<Plane, 3> planes{};
     int count = 1;
-    // The flat pixel seen at a screen pixel.
+    struct Spot { int x, y, within_x, within_y; };   // a flat pixel, and where in it, in 16ths
+    // The spot seen at a screen pixel.
+    [[nodiscard]] std::optional<Spot> spot_at(int pixel_x, int pixel_y) const;
     [[nodiscard]] std::optional<std::array<int, 2>> flat_at(int pixel_x, int pixel_y) const;
 };
 
@@ -119,6 +121,7 @@ struct Draw {
     // A unit's shadow: every other row, up from the bottom one, each a row up and a pixel left of the
     // last, all in palette index 0. (left, top) is where the bottom row starts.
     bool slanted = false;
+    bool smooth = false;                             // a blend of the four pixels round each spot (a floor: Mix::opaque, unclipped, no wall_light)
 };
 
 struct DrawList {

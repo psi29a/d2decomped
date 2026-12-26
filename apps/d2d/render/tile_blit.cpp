@@ -56,9 +56,9 @@ void list_tile(DrawList& list, const d2d::dt1::Tile& tile, const d2d::palette::P
     }
 }
 
-void list_shadow(DrawList& list, const d2d::dt1::Tile& tile, const d2d::palette::Palette& pal, int screen_x, int screen_y) {
+void list_shadow(DrawList& list, const d2d::dt1::Tile& tile, const d2d::palette::Palette& pal, int screen_x, int screen_y, const Tint* tint) {
     list.draws.push_back({ .pixels = tile.pixels.data(), .picture = tile.picture.number, .width = tile.width, .height = std::abs(tile.height), .left = screen_x, .top = screen_y,
-                           .palettes = &pal, .mix = Mix::table, .blend = d2d::palette::Blend::kAlpha75 });
+                           .palettes = &pal, .tint = tint, .mix = Mix::table, .blend = d2d::palette::Blend::kAlpha75 });
 }
 
 void blit_dt1_tile(std::vector<std::uint8_t>& framebuffer, const d2d::dt1::Tile& tile, const d2d::palette::Palette& pal,

@@ -460,6 +460,7 @@ static keys::Clicks g_click_bindings = keys::kNoClicks;   // d2d.cfg click_attac
 static bool        g_coop_lobby = true;   // the title's "SINGLE PLAYER / COOP" and character select's co-op lobby; off: --toggle coop_lobby=off // Configure Controls' gamepad page (deviations.md); off: --toggle pad_controls=off
 static int         g_master_volume = 100, g_music_volume = 50;   // d2d.cfg master_volume / music_volume (the game menu sets them)
 static int         g_sound_mixer = 0, g_positional_bias = 50;     // d2d.cfg sound_mixer (0 or 1) / positional_bias (FUN_00514b60's defaults)
+static bool        g_look_3d = false;
 static int         g_gamma = 155, g_contrast = 100;   // d2d.cfg gamma / contrast (DirectDraw FUN_006be190; 100 is the flat ramp)
 static int         g_start_class = -1;   // none: char-create opens with no class picked
 static std::string g_start_name;
@@ -2781,7 +2782,9 @@ int main(int argc, char** argv) try {
             { "coop_lobby", &g_coop_lobby },       // SINGLE PLAYER / COOP, partners pick their characters on character select
             { "coloured_light", &g_coloured_light },   // lights in their own colours, as the 3D drivers (off by default)
             { "hit_flash", &g_hit_flash },         // a struck monster's shape behind it in its life's colour, as the 3D drivers (off by default)
+            { "look_3d", &g_look_3d },             // all of the 3D drivers' look at once (off by default)
             { "light_grid", &g_light_grid },       // the light grid over the whole view, not game.exe's 48 x 48
+            { "smooth_floors", &g_smooth_floors }, // floors blended between their pixels, as the 3D drivers (off by default)
             { "splash_centre", &g_splash_centre }, // rain splashes and mud bubbles centred on their water
             { "unit_slide", &g_unit_slide },       // units slide between ticks, not step at 25 Hz
             { "hwcursor", &g_hw_cursor },          // the gauntlet as the OS cursor, not drawn into the frame
@@ -2805,10 +2808,11 @@ int main(int argc, char** argv) try {
             }
             const auto toggle = std::ranges::find(kToggles, name, &std::pair<std::string_view, bool*>::first);
             if (toggle == std::end(kToggles) || (value != "on" && value != "off")) {
-                d2d::log::warn("--toggle: unknown '{}' (known: trans_roof, autoloot, autoparty, pad_controls, click_keys, wasd_move, coloured_light, coop_lobby, hit_flash, light_grid, splash_centre, unit_slide, hwcursor, direct_casts, dismiss_effects, touch_classic_hud; values on|off; scalemode=pixelart|nearest|linear)", std::string(item));
+                d2d::log::warn("--toggle: unknown '{}' (known: trans_roof, autoloot, autoparty, pad_controls, click_keys, wasd_move, coloured_light, coop_lobby, hit_flash, light_grid, look_3d, smooth_floors, splash_centre, unit_slide, hwcursor, direct_casts, dismiss_effects, touch_classic_hud; values on|off; scalemode=pixelart|nearest|linear)", std::string(item));
                 continue;
             }
             *toggle->second = value == "on";
+            if (name == "look_3d") g_coloured_light = g_hit_flash = g_smooth_floors = g_look_3d;   // one named after it still counts
         }
     }
     g_user_dir       = user_dir;
@@ -2861,8 +2865,10 @@ int main(int argc, char** argv) try {
     if (cfg.contains("music_volume")) g_music_volume = std::clamp(std::atoi(cfg["music_volume"].c_str()), 0, 100);
     if (cfg.contains("sound_mixer")) g_sound_mixer = std::atoi(cfg["sound_mixer"].c_str()) == 1 ? 1 : 0;   // < 3 kept (FUN_00514b60); 2 (EAX) has no provider here
     if (cfg.contains("positional_bias")) g_positional_bias = std::clamp(std::atoi(cfg["positional_bias"].c_str()), 0, 100);
-    d2d::client::g_perspective = options.perspective || std::atoi(cfg["perspective"].c_str()) != 0;
+    d2d::client::g_perspective = options.perspective || (cfg.contains("perspective") ? std::atoi(cfg["perspective"].c_str()) != 0 : g_look_3d);
+    if (cfg.contains("blended_shadows")) g_blended_shadows = std::atoi(cfg["blended_shadows"].c_str()) != 0;
     if (cfg.contains("gamma")) g_gamma = std::clamp(std::atoi(cfg["gamma"].c_str()), d2d::palette::kGammaMin, d2d::palette::kGammaMax);
+    if (g_look_3d) g_contrast = d2d::palette::kContrastMin;   // Glide's own default (FUN_004f8ea0)
     if (cfg.contains("contrast")) g_contrast = std::clamp(std::atoi(cfg["contrast"].c_str()), d2d::palette::kContrastMin, d2d::palette::kContrastMax);
     d2d::palette::Palette::set_ramp(g_gamma, g_contrast);
 

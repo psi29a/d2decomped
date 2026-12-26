@@ -1589,6 +1589,7 @@ void load_tables(GameData& game_data, const d2d::mpq::Stack& mpqs) {
             into->light = level_light(levels_table.get(row, "Intensity"), levels_table.get(row, "Red"), levels_table.get(row, "Green"), levels_table.get(row, "Blue"));
             into->light_colour = colour_cells([&](const std::string& column) { return levels_table.get(row, column); });
             into->rain = levels_table.get(row, "Rain") == "1";
+            into->floor_filter = levels_table.get(row, "FloorFilter") == "1";
             const auto env = levels_table.get(row, "SoundEnv");
             for (std::size_t env_row = 0; env_row < sound_env.size(); ++env_row)
                 if (sound_env.get(env_row, "Index") == env) {
@@ -2375,7 +2376,7 @@ void set_map_seed(GameData& game_data, std::uint32_t seed, int difficulty) {
     const Level& old = game_data.town;
     Level town{ .id = old.id, .name = old.name, .type = old.type, .layer = old.layer, .song = old.song, .ambience = old.ambience,
                 .material = old.material, .night_ambience = old.night_ambience, .day_event = old.day_event, .night_event = old.night_event,
-                .event_delay = old.event_delay, .light_colour = old.light_colour, .light = old.light, .rain = old.rain, .mud = old.mud, .critters = old.critters };
+                .event_delay = old.event_delay, .light_colour = old.light_colour, .light = old.light, .rain = old.rain, .mud = old.mud, .floor_filter = old.floor_filter, .critters = old.critters };
     game_data.town = std::move(town);
     place_act1(game_data, game_data.mpqs, *game_data.builder->act1, seed);
     lay_camp_picks(game_data, *game_data.builder->act1);
