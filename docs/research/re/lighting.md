@@ -223,8 +223,8 @@ and the day's:
 values; the Den's flash and the Cairn Stones' event 1 aren't run. d2d fills
 from the level's light (`frame_light`), ahead of it the Den's case and
 Diablo's release (`ClientSession::event_ambient`, `rules::release_light`: the View's
-`diablo_red`, or a joined game's 0x89 12 / 13); its colour is dropped, as
-every light's. The dip (`rules::AmbientDip`, `ClientSession::dip_tick` each client
+`diablo_red`, or a joined game's 0x89 12 / 13); its colour is
+coloured light's only, as every light's. The dip (`rules::AmbientDip`, `ClientSession::dip_tick` each client
 frame) starts from Cloak of Shadows' state on the player or a Shadow
 (`Fight::cloaks`, `World::cloak_dips`: every player gets it, as each client
 sees the state set), and from the Cairn Stones opening (`World::cain_operate`,
@@ -369,7 +369,19 @@ there; Act 5 is outside todo.md.
   Level 31 is the identity, 0 black.
 - **Colour** isn't drawn here: the software path reads the intensity
   only. The RGB is for Glide / Direct3D (coloured light is on by default,
-  0x712b8c, a debug key toggles it).
+  0x712b8c, a debug key toggles it). d2d draws it with
+  `--toggle coloured_light=on`. A light added to an entry
+  (`FUN_004747c0`): the intensities added, 255 at most, and each channel
+  (old × old intensity + new × new intensity) × (0x10000 / the new sum)
+  >> 16, 255 at most (`rules::mixed_colour`). The sky's is
+  `Day::colour`. A vertex is intensity × channel / 255
+  (`rules::lit_colour`). A floor's 36 vertices are the grid at its
+  tile's subtile corners, drawn as five strips that split each block
+  between its left and right corner on the screen (the pointers at
+  0x880a68, filled from 0x50d640); a wall block's four take the light at
+  its column's left and right edge (`FUN_0050cdd0`). A unit's hover
+  brightening doubles the intensity byte alone (`FUN_00471ec0`).
+  `tools/emu/light_colour.py`: tests/test_light_colour.cpp.
 
 ### The bytes nothing reads
 

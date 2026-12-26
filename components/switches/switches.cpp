@@ -43,7 +43,7 @@ constexpr Token kTokens[] = {
     { .name = "opengl", .kind = Kind::boolean, .section = "VIDEO", .key = "OPENGL" },
     { .name = "d3d", .kind = Kind::boolean, .section = "VIDEO", .key = "D3D" },
     { .name = "rave", .kind = Kind::boolean, .section = "VIDEO", .key = "RAVE" },
-    { .name = "per", .kind = Kind::boolean, .section = "VIDEO", .key = "PERSPECTIVE" },
+    { .name = "per", .kind = Kind::boolean, .section = "VIDEO", .key = "PERSPECTIVE", .long_option = "--perspective" },
     { .name = "lq", .kind = Kind::boolean, .section = "VIDEO", .key = "QUALITY" },
     { .name = "gamma", .kind = Kind::integer, .section = "VIDEO", .key = "GAMMA" },
     { .name = "vsync", .kind = Kind::boolean, .section = "VIDEO", .key = "VSYNC" },

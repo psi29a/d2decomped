@@ -18,6 +18,7 @@
 #include <cstdio>
 #include <exception>
 #include <random>
+#include <utility>
 #include <vector>
 
 using namespace d2d::client;
@@ -104,6 +105,37 @@ int main() try {
         return reaches_screen({ .pixels = half.data(), .width = 2, .height = 1, .left = left, .top = top, .bottom = bottom }, int(kScreenWidth));
     };
     assert(reaches(0, 0, 600) && !reaches(-1, 0, 600) && reaches(int(kScreenWidth) - 1, 0, 600) && !reaches(0, 550, 550) && !reaches(0, int(kScreenHeight), 9999));
+    // Coloured light: a wall's colours run along each 32-pixel column, a floor's across each block's two triangles.
+    std::array<Rgba, 256> greys{};
+    greys.fill({ 255, 255, 255, 0xFF });
+    const Palette white(greys);
+    const std::vector<std::uint8_t> tile(std::size_t(160 * 80), 1);
+    Tint wall{ .over = Tint::Over::wall };
+    wall.corners[1] = { 0, 255, 100 };
+    wall.corners[2] = { 255, 0, 100 };
+    auto lit = blank_frame();
+    paint(lit, Draw{ .pixels = tile.data(), .width = 160, .height = 80, .palettes = &white, .tint = &wall });
+    assert((pixel_at(lit, 32, 3) == Rgba{ 0, 255, 100, 0xFF }) && (pixel_at(lit, 48, 3) == Rgba{ 127, 127, 100, 0xFF }) && (pixel_at(lit, 64, 3) == Rgba{ 255, 0, 100, 0xFF }));
+    Tint floor{ .over = Tint::Over::floor };
+    floor.corners.fill({ 0, 0, 0 });
+    floor.corners[7] = { 200, 0, 0 };                              // the corner of blocks (0, 0) and (1, 1): the diamond's 16th row
+    paint(lit, Draw{ .pixels = tile.data(), .width = 160, .height = 80, .palettes = &white, .tint = &floor });
+    assert(pixel_at(lit, 80, 16).r == 200 && pixel_at(lit, 80, 8).r == 0 && pixel_at(lit, 80, 12).r == 100 && pixel_at(lit, 80, 20).r == 100 && pixel_at(lit, 80, 24).r == 0);
+
+    // The 3D drivers' blends: added, multiplied, and a constant share.
+    using d2d::palette::Blend;
+    std::array<Rgba, 256> plain{};
+    plain.fill({ 100, 100, 100, 0xFF });
+    const Palette over(plain);
+    for (const auto& [blend, wanted] : { std::pair{ Blend::kAdditive, 200 }, std::pair{ Blend::kMultiply, 39 }, std::pair{ Blend::kAlpha75, 100 } }) {
+        DrawList blended;
+        blended.draws.push_back({ .pixels = tile.data(), .width = 160, .height = 80, .palettes = &over });
+        blended.draws.push_back({ .pixels = tile.data(), .width = 160, .height = 80, .palettes = &over, .mix = Mix::table, .blend = blend });
+        blend_in_rgb(blended, 0);
+        auto frame = blank_frame();
+        paint(frame, blended);
+        assert(pixel_at(frame, 5, 5).r == wanted);
+    }
     std::puts("OK: the draw list paints as its draws do");
     return 0;
 } catch (const std::exception& error) {

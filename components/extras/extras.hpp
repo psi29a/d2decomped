@@ -13,8 +13,8 @@
 
 namespace d2d::extras {
 
-enum class Group { Play, Display, Controls };
-inline constexpr std::string_view kGroupNames[] = { "Gameplay", "Display", "Controls" };
+enum class Group { Play, Display, Effects, Controls };
+inline constexpr std::string_view kGroupNames[] = { "Gameplay", "Display", "Effects", "Controls" };
 
 // When a change made in a game counts.
 enum class When { Now, NextGame };
@@ -36,10 +36,12 @@ inline constexpr Extra kExtras[] = {
     { "direct_casts", Group::Play, "Cast without a target", "Touch and gamepad can aim Charge, Leap Attack and melee skills at the ground. Counts only in games you host.", false },
     { "dismiss_effects", Group::Play, "Dismiss your own effects", "On touch, double tap one of your own buffs or a shrine's to end it. Counts only in games you host.", false },
     { "trans_roof", Group::Display, "See through roofs", "Roofs over your character turn see-through round them.", true },
-    { "light_grid", Group::Display, "Light the whole screen", "Torches and other lights glow right up to the screen's edges. Off: only near you, as in the original.", true },
-    { "splash_centre", Group::Display, "Center rain splashes", "Rain splashes stay on the water. Off: some land beside it, as in the original.", true },
     { "unit_slide", Group::Display, "Smooth movement", "Characters and monsters move at your display's frame rate. Off: 25 steps a second, as in the original.", true },
     { "hwcursor", Group::Display, "Fast mouse cursor", "The hand follows the mouse with no lag, even when frames drop.", true },
+    { "light_grid", Group::Effects, "Light the whole screen", "Torches and other lights glow right up to the screen's edges. Off: only near you, as in the original.", true },
+    { "coloured_light", Group::Effects, "Colored lights", "Torches glow warm and nights turn blue, as in the original with a 3D graphics card.", false },
+    { "hit_flash", Group::Effects, "Outline struck monsters", "A monster you hit flashes in the color of the life it has left, as in the original with a 3D graphics card.", false },
+    { "splash_centre", Group::Effects, "Center rain splashes", "Rain splashes stay on the water. Off: some land beside it, as in the original.", true },
     { "wasd_move", Group::Controls, "Walk with W A S D", "W, A, S and D walk. They stop doing what Configure Controls gives them: Swap Weapons (W), Character (A), Skill Speed Bar (S).", false },
     { "click_keys", Group::Controls, "Extra attack keys", "Configure Controls gets Attack / Use and Right-hand Skill rows, for a mouse's side buttons or any key.", true },
     { "pad_controls", Group::Controls, "Gamepad page", "Configure Controls gets a page for the gamepad's buttons and sticks.", true },

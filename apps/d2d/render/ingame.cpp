@@ -12,6 +12,7 @@
 #include "panels/store.hpp"
 #include "render/canvas.hpp"
 #include "render/overhead.hpp"
+#include "render/perspective.hpp"
 #include "render/tile_blit.hpp"
 #include "render/world_view.hpp"
 #include "scene.hpp"
@@ -202,6 +203,7 @@ void render_ingame(const Canvas& framebuffer,
             const auto mode = state && !state->mode.empty() ? std::string_view(state->mode) : std::string_view(npc.mode);
             const int index = game::mode_index(mode);
             if (npc.root != "objects" || index < 0) return;
+            unit.order = npc.order[std::size_t(index)];
             unit.frames = npc.frames[std::size_t(index)];
             unit.loop_from = npc.loop_from[std::size_t(index)];
             unit.frame_delta = std::uint16_t(game::object_frame_delta(npc, std::size_t(index)));
@@ -282,7 +284,8 @@ void render_ingame(const Canvas& framebuffer,
         }
         std::vector<std::pair<const Unit*, std::array<int, 4>>> hits;
         std::vector<std::pair<const Unit*, std::array<int, 2>>> items;   // each drawn ground item and where it stands on screen
-        render_world(world, scene, level, cam_x, cam_y, elapsed_ms, units, world_mouse_x, mouse_y, &hits, light, rain, show_items ? &items : nullptr);
+        const auto [pick_x, pick_y] = Perspective(world_w).cursor(world_mouse_x, mouse_y);
+        render_world(world, scene, level, cam_x, cam_y, elapsed_ms, units, pick_x, pick_y, &hits, light, rain, show_items ? &items : nullptr);
         // The cursor's unit (FUN_00467ac0, cursor-units.md "The walk"): last frame's is kept while it's still under
         // the cursor; else each unit under it is weighed (rules::cursor_prefers), front to back, so on a tie the
         // frontmost stays (game.exe walks its rooms' lists, which d2d doesn't keep). Distances are from the player
@@ -650,8 +653,7 @@ void render_ingame(const Canvas& framebuffer,
                 for (int screen_x = center_x - 60; screen_x <= center_x + 60; ++screen_x) {
                     const float world_x = (float(screen_x) + 0.5f) / 5, world_y = (float(screen_y) + 0.5f) / 5;
                     if (!level.blocked(world_x, world_y)) continue;
-                    const int pixel_x = ui_width() / 2 + int(std::lround(((world_x - cam_x) - (world_y - cam_y)) * (kIsoW / 2)));
-                    const int pixel_y = camera_screen_y() + int(std::lround(((world_x - cam_x) + (world_y - cam_y)) * (kIsoH / 2)));
+                    const auto [pixel_x, pixel_y, size] = Perspective(ui_width()).at(world_x - cam_x, world_y - cam_y);
                     framebuffer.box(pixel_x - 1, pixel_y - 1, pixel_x + 2, pixel_y + 2, { 255, 0, 0, 0xFF });
                 }
         }

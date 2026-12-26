@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // test-links: game
-// A monster missile's hit functions that send more missiles (MissMode.cpp): hit 25's ring of eight
+// A monster missile's hit functions that send more missiles (MissMode.cpp): hit 14's fires (the catapults' meteor,
+// FUN_005aabb0 -> FUN_005aaa90), hit 25's ring of eight
 // (pantherpotgreen, FUN_005ab820 -> FUN_005ab700), hit 38's star (the catapults' charged ball,
 // FUN_005ac0a0 -> FUN_0056d4e0), hit 40's scatter (the spike ball, FUN_005ac250 -> FUN_005d5bf0) and
 // hit 36's spike on the ground (FUN_005abf70). The star's offsets and the scatter's spots are
@@ -216,6 +217,39 @@ void spike_ball() {
     assert(missiles.size() == 1 && missiles[0].info == &ground && close_to(missiles[0].x, 6.1f) && missiles[0].dies == 400 + 180 * 40);
 }
 
+// Hit 14 run out: the blast, then a fire on each of the eighteen spots for its skill's frames, unseen where the client lays
+// its own, each burning who stands in it; none with no skill or no owner.
+void meteor_ball() {
+    const Level open = open_level();
+    GameData::MissileInfo fire;
+    fire.range = 90; fire.srv_do = 5;
+    fire.etype = 0; fire.emin = fire.emax = 7; fire.hitshift = 8;
+    GameData::MissileInfo ball;
+    ball.hit_func = 14; ball.clt_hit = 50;
+    ball.hit_sub_info = &fire;
+    Missile falling = at_end(ball, 6.1f, 6.1f, 7);            // subtile (30, 30)
+    falling.owner_align = 0;
+    falling.fire_frames = 53;
+    std::vector<Missile> missiles{ falling };
+    update(open, missiles, 400);
+    assert(missiles.size() == std::size(d2d::rules::kMeteorFires));
+    for (std::size_t index = 0; index < missiles.size(); ++index) {
+        const auto& laid = missiles[index];
+        const auto& [off_x, off_y] = d2d::rules::kMeteorFires[index];
+        assert(laid.info == &fire && laid.unseen && laid.row && laid.dies == 400 + 53 * 40);
+        assert(close_to(laid.x, (float(30 + off_x) + 0.5f) / 5) && close_to(laid.y, (float(30 + off_y) + 0.5f) / 5));
+    }
+    std::array<Foe, 1> foes{};
+    foes[0].x = 32.5f / 5; foes[0].y = 28.5f / 5;             // in the first
+    update(open, missiles, foes, 440);
+    assert(foes[0].damage > 0);
+    auto no_skill = falling, no_owner = falling;
+    no_skill.fire_frames.reset(); no_owner.owner = -1;
+    missiles = { std::move(no_skill), std::move(no_owner) };
+    update(open, missiles, 400);
+    assert(missiles.empty());
+}
+
 // Hit 25: on the foe it strikes, the ring from the foe's subtile and the pot ends; run out, from its
 // own. Each cloud at Param1 << 7 (x 75 / 100), its Range on by (SubStop - SubStart) x (level - 1).
 void green_pot() {
@@ -263,7 +297,8 @@ int main() try {
     charged_ball();
     spike_ball();
     green_pot();
-    std::puts("OK: hits 25, 36, 38 and 40 send what game.exe's do");
+    meteor_ball();
+    std::puts("OK: hits 14, 25, 36, 38 and 40 send what game.exe's do");
     return 0;
 } catch (const std::exception& error) {
     std::fprintf(stderr, "test_catapult_hits: %s\n", error.what());

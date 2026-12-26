@@ -2,6 +2,7 @@
 // ClientSession (session.hpp): drawing: menus, the view, chat, hints and portraits. The rest is in this
 // directory.
 #include "render/draw_list.hpp"
+#include "render/perspective.hpp"
 #include "session.hpp"
 
 #include "common.hpp"
@@ -109,9 +110,8 @@ auto ClientSession::open_menu(int npc) -> void {
         if (game::npc_has_no_menu(npc_info.hc_idx)) { npc_menu = {}; return; }
         const auto& state = view.npc_states[std::size_t(npc)];
         const float dx = (npc_info.path.empty() ? npc_info.x : state.x) - view.player.x, dy = (npc_info.path.empty() ? npc_info.y : state.y) - view.player.y;
-        npc_menu = open_npc_menu(*scene, *level, npc,
-            ui_width() / 2 + int(std::lround((dx - dy) * (kIsoW / 2))),
-            camera_screen_y() + int(std::lround((dx + dy) * (kIsoH / 2))),
+        const auto feet = Perspective(ui_width()).at(dx, dy);
+        npc_menu = open_npc_menu(*scene, *level, npc, feet.x, feet.y,
             int(character.stats.get(d2d::d2s::kLevel)), d2d::rules::unidentified(character.items), [&] {
                 const int difficulty = character.header.active_difficulty();
                 const auto& quest_bits = character.header.quests[std::size_t(std::clamp(difficulty, 0, 2))];
@@ -571,8 +571,8 @@ auto ClientSession::draw_view(const Canvas& framebuffer, const Canvas* wide, con
         warp_taken = warp_label.shown ? warp_label.warp : -1;
         for (const auto& body : view.bodies)                       // local co-op: a body being raised
             if (body.raisers > 0 || body.raised > 0) {
-                const float dx = body.x - cam_x, dy = body.y - cam_y;
-                draw_raise_aura(framebuffer, ui_width() / 2 + int(std::lround((dx - dy) * (kIsoW / 2))), camera_screen_y() + int(std::lround((dx + dy) * (kIsoH / 2))), body.raised, frame_ms);
+                const auto feet = Perspective(ui_width()).at(body.x - cam_x, body.y - cam_y);
+                draw_raise_aura(framebuffer, feet.x, feet.y, body.raised, frame_ms);
             }
         if (scene->store_buttons.frames_per_direction() > 11) {     // the close buttons, over their panels
             const auto& pal = scene->act_pal.entries().empty() ? scene->pal : scene->act_pal;
@@ -633,7 +633,10 @@ auto ClientSession::draw_view(const Canvas& framebuffer, const Canvas* wide, con
         // FUN_00454880's panels: the left ones, the right ones (inventory, skill tree), and those that hide the bar.
         const bool left_up = char_open || quest_log.open || waypoint.open || party.open || hireling.open;
         const auto bar_span = d2d::rules::monster_bar_span(ui_width(), left_up, inv_open || tree_open, store.npc >= 0 || stash_open || cube_open);
-        view_overlays(framebuffer, *scene, view, hovered_monster(), cam_x, cam_y, unit.x, unit.y, &light, bar_span);
+        // FUN_00452580's gate: no unique label with side-panel state 3 or an NPC talk open (FUN_004b3230).
+        const bool talk_open = npc_menu.npc >= 0 || speech.npc >= 0 || store.npc >= 0;
+        view_overlays(framebuffer, *scene, view, hovered_monster(), cam_x, cam_y, unit.x, unit.y, &light, bar_span,
+                      d2d::rules::unique_label_made(view_state(), talk_open));
         if ((!coop_hud_hidden() || skillbar.picking) && (!touch_hides_classic_hud() || skillbar.picking != 0))
             skillbar.draw(framebuffer, held ? -1 : mouse.x, held ? -1 : mouse.y, tip_env());
         if (net_game && net_game->trade.state != 0) {

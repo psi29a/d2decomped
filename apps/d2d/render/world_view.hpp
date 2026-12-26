@@ -104,12 +104,14 @@ struct Unit {
     const Scene::MissileInfo* ball = nullptr;   // a loaded catapult's (rules::catapult_ball), since when
     std::uint32_t ball_since = 0;
     enum class Outline { None, Target, Locked } outline = Outline::None;   // d2d's own: a line round a pad's foe, red; gold with a mark over it, locked
+    std::optional<std::array<std::uint8_t, 3>> hit_flash;   // struck or blocking just now: the shape behind it, in this colour (hit_flash.hpp)
     bool highlight = false;              // under the cursor: drawn at twice its light (FUN_00471ec0)
     bool ghostly = false;                // umod::ghostly: same bright-alpha as `highlight` (unit_draw.c:193)
     int overlay_class = 0;               // Overlay.txt's Height: FUN_006223a0 (players 1, monsters OverlayHeight - 1)
     std::uint16_t says = 0;              // string id over its head (UnitState::says)
     std::string said;                    // else a player's own text over its head (0x26 type 5)
     bool shadow = true;                  // a composite casts one, objects too, where its COF layers say (FUN_004dc710 marks every object drawn; FUN_00471620)
+    int order = 0;                       // an object's OrderFlag in its mode (Npc::order): 1 lies on the ground, 2 stands taller, under perspective
     bool object = false;                 // an object: its cell holds half a subtile past game.exe's position, where it's drawn
     bool spirit = false;                 // local co-op's ghost: pale, half see-through, no shadow (docs/design/local-coop.md)
     std::optional<int> name_offset;      // an object's hover name sits this far over its feet, not over its frame (Npc::name_offset)
@@ -160,9 +162,9 @@ void list_world(DrawList& list, int screen_w, const Scene& scene, const Level& l
 // them from PL2 +0x33500 additive and +0x43500 multiply): palette::blend.
 // `trans`: a missile's Missiles.txt Trans, its draw mode (0 opaque). True when a pixel lands on screen.
 bool list_frame(DrawList& list, int screen_w, const d2d::dcc::Frame& frame, const d2d::palette::Palette& pal,
-                int anchor_x, int anchor_y, int trans = 0);
+                int anchor_x, int anchor_y, int trans = 0, const Tint* tint = nullptr);
 // A DC6 frame, its origin at (anchor_x, anchor_y).
-void list_sprite(DrawList& list, const d2d::dc6::Frame& frame, const d2d::palette::Palette& pal, int anchor_x, int anchor_y, Mix mix);
+void list_sprite(DrawList& list, const d2d::dc6::Frame& frame, const d2d::palette::Palette& pal, int anchor_x, int anchor_y, Mix mix, const Tint* tint = nullptr);
 
 // Draw a composite's current frame with its feet at (anchor_x, anchor_y):
 // every loaded layer, in the COF's per-(direction, frame) draw order.
@@ -218,7 +220,7 @@ void draw_composite(const Canvas& framebuffer, const Scene::PlayerAnim& anim,
                     const d2d::palette::Palette& pal, int dir_want,
                     std::uint32_t elapsed_ms, int anchor_x, int anchor_y, int trans = -1, bool last_shown = true);
 void list_composite(DrawList& list, int screen_w, const Scene::PlayerAnim& anim, const d2d::palette::Palette& pal, int dir_want,
-                    std::uint32_t elapsed_ms, int anchor_x, int anchor_y, int trans = -1, bool last_shown = true);
+                    std::uint32_t elapsed_ms, int anchor_x, int anchor_y, int trans = -1, bool last_shown = true, const Tint* tint = nullptr);
 
 // A unit's shadow (driver +0x90, 0x5122e0 → FUN_00608d60): each frame
 // from its bottom row up, every other row, a row up and a pixel left each

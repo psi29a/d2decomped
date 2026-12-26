@@ -10,8 +10,14 @@ location 1, 4 or 5 that isn't a circlet (ItemTypes 0x4b), runs FUN_0063da70; tha
 tint and, for a hand item, FUN_0063d930's crossbow fix-up, which asks FUN_0064f380 (unit, inventory, &index, -1, 1).
 Mode -1 is the unit's own (FUN_00621190), so FUN_0064f060 answers the class's +0x4c in DT (0) and DD (0x11).
 
-Run for real: FUN_0063e510, FUN_0063da70, FUN_0063d930, FUN_0064f380, FUN_00621190 and FUN_0064f060 (and its
-FUN_0064f020). Hooked, answering from each case: FUN_006335f0 (an item's record: code +0x80, alternategfx +0x90,
+A shapeshifted player (unit +0xc8 bit 3) is asked as FUN_00645270 turns it: the first held state of the data
+tables' list (+0x17c, count +0x180) whose States row (+0xbc, stride 0x3c, gfxtype +0x2d, gfxclass +0x2e) is gfxtype 1
+becomes a monster (type 1) of class gfxclass in the mode FUN_00645190 picks from the MonStats2 row's mode bits (+0xf0),
+and FUN_0064f060 answers that row's BaseW (+0x10), hth in MonMode 0 and 0xc unless its flag (+6 bit 0) is set; gfxtype 2
+keeps the player's own mode and class. The cases fake those tables and hold FUN_00639df0 (the unit has a state).
+
+Run for real: FUN_0063e510, FUN_0063da70, FUN_0063d930, FUN_0064f380, FUN_00621190, FUN_00645270, FUN_00645190,
+FUN_00451fe0 and FUN_0064f060 (and its FUN_0064f020). Hooked, answering from each case: FUN_006335f0 (an item's record: code +0x80, alternategfx +0x90,
 type +0x11e), FUN_00627d40 (body location), FUN_00629b50 (a circlet), FUN_00628660 (component), FUN_0063c050
 (the component-5 and -6 items), FUN_0063d900 (the look index, by ESI / EDI), FUN_0062c100 (the tint byte),
 FUN_00633640 (no `lit ` row, as 1.14d), FUN_0063bde0 (the hand cells), FUN_0062a4e0 (usable), FUN_0063d340 and
@@ -42,8 +48,11 @@ DEATH_MODES = (0, 0x11)
 MODES = (0, 0x11, 0, 0x11, 1, 2, 3, 4, 7, 0xC)
 CASES = 2000
 LIMIT = 400000               # instructions per FUN_0063e510 call
+STATE_ROWS, MONSTERS = 4, 4
+BASE_W = (HTH, XBW, ONE_HS)
+MONSTER_TWIN = (0, 1, 2, 15, 3, 1, 2, 4, 5, 6, 7, 4, 11, 8, 9, 10, 11, 12, 14, 13, 1)   # 0x6eb348 by player mode
 MUTATIONS = ("no mode gate", "only DT", "no fix-up", "fix-up ignores usable", "no miss clear", "fix-up at the end",
-             "sprite's left-hand rule")
+             "sprite's left-hand rule", "form ignored", "form mode unmapped", "form death ignores compositeDeath")
 mutation = None
 
 
@@ -126,6 +135,14 @@ class Case:
             item.tint = rng.choice((None, rng.randint(0, 0xFE)))
             item.usable = rng.random() < 0.85
         rng.shuffle(self.items)
+        # the shapeshift: States rows (gfxtype, gfxclass), MonStats classes (MonStats2 row or -1), MonStats2 rows (mode bits,
+        # BaseW, compositeDeath), the disguise list (state ids, 4 is no row) and which of them the player holds
+        self.states = [(rng.choice((0, 1, 1, 2)), rng.randint(0, MONSTERS - 1) if rng.random() < 0.8 else rng.randint(0, 6))
+                       for _ in range(STATE_ROWS)]
+        self.mons = [rng.choice((-1, 0, 1, 2, 3)) for _ in range(MONSTERS)]
+        self.rows2 = [(rng.choice((0xFFFF, rng.getrandbits(16))), rng.choice(BASE_W), rng.random() < 0.4) for _ in range(MONSTERS)]
+        self.list = [rng.randint(0, STATE_ROWS) for _ in range(rng.randint(0, 3))]
+        self.held = {state for state in self.list if rng.random() < 0.45}
 
     def cell(self, loc):
         """The worn item in body cell loc, or None."""
@@ -153,6 +170,8 @@ class Rig:
         e.w32(table + 0xBC4, rows)
         e.w32(table + 0xBC8, 8)
         e.w32(CLASS_TABLE, table)
+        self.table = table
+        e.hook(0x639DF0, lambda x: int(x.arg(1) in self.case.held), 2)
         e.hook(0x6335F0, self.record, 1)
         e.hook(0x627D40, lambda x: self.item(x.arg(0)).loc, 1)
         e.hook(0x629B50, self.circlet, 2)
@@ -208,6 +227,31 @@ class Rig:
         """FUN_00628500 / FUN_00628530 (item): its weapon-class token."""
         return XBW if self.item(e.arg(0)).xbw else ONE_HS
 
+    def fake_tables(self, case):
+        """The data tables FUN_00645270 / FUN_00645190 / FUN_00451fe0 read, from the case."""
+        e, table = self.e, self.table
+        states = e.alloc(0x3C * STATE_ROWS)
+        for row, (gfx_type, gfx_class) in enumerate(case.states):
+            e.mu.mem_write(states + 0x3C * row + 0x2D, bytes([gfx_type]) + gfx_class.to_bytes(2, "little"))
+        e.w32(table + 0xBC, states)
+        e.w32(table + 0xC4, STATE_ROWS)
+        listing = e.alloc(8)
+        for k, state in enumerate(case.list):
+            e.mu.mem_write(listing + 2 * k, state.to_bytes(2, "little"))
+        e.w32(table + 0x17C, listing)
+        e.mu.mem_write(table + 0x180, len(case.list).to_bytes(2, "little"))
+        stats, stats2 = e.alloc(0x1A8 * MONSTERS), e.alloc(0x134 * MONSTERS)
+        for k, row2 in enumerate(case.mons):
+            e.mu.mem_write(stats + 0x1A8 * k + 0x18, row2.to_bytes(2, "little", signed=True))
+        for k, (modes, base_w, flag) in enumerate(case.rows2):
+            e.w32(stats2 + 0x134 * k + 0x10, base_w)
+            e.mu.mem_write(stats2 + 0x134 * k + 6, bytes([int(flag)]))
+            e.mu.mem_write(stats2 + 0x134 * k + 0xF0, modes.to_bytes(4, "little"))
+        e.w32(table + 0xA78, stats)
+        e.w32(table + 0xA80, MONSTERS)
+        e.w32(table + 0xA90, stats2)
+        e.w32(table + 0xA98, MONSTERS)
+
     def run(self, case):
         """FUN_0063e510 on the case's player: its 16 codes and 16 tints."""
         e = self.e
@@ -238,7 +282,9 @@ class Rig:
             else:
                 e.w32(inventory + 0xC, unit)
             previous = unit
+        self.fake_tables(case)
         player = e.alloc(0x100)
+        e.w32(player + 0xC8, 8 if case.held else 0)
         e.w32(player, 0)
         e.w32(player + 4, case.cls)
         e.w32(player + 0x10, case.mode)
@@ -252,9 +298,43 @@ class Rig:
         return list(e.read(codes, 16)), list(e.read(tints, 16))
 
 
+def monster_mode(player_mode, bits):
+    """FUN_00645190: the player mode's MonMode twin, or the next of the fallback chain the class's mode bits have."""
+    mode = MONSTER_TWIN[player_mode] if player_mode < len(MONSTER_TWIN) else 1
+    while not (bits is not None and bits >> mode & 1):
+        if mode == 1:
+            break
+        mode = {5: 4, 7: 4, 6: 3, 9: 8, 10: 8, 11: 8, 15: 2}.get(mode, 1)
+    return mode
+
+
+def shifted_crossbow(case):
+    """FUN_00645270 then FUN_0064f060: None for the player's own answer, else whether the form's weapon class is xbw."""
+    if mutated("form ignored") or not case.held:
+        return None
+    for state in case.list:
+        if state not in case.held or state >= STATE_ROWS or case.states[state][0] not in (1, 2):
+            continue
+        gfx_type, gfx_class = case.states[state]
+        if gfx_type == 2:
+            return None     # a player of that class in the unit's own mode: the class's own answer (never xbw by class)
+        row2 = case.mons[gfx_class] if 0 <= gfx_class < MONSTERS else -1
+        bits, base_w, flag = case.rows2[row2] if row2 >= 0 else (None, HTH, False)
+        mode = case.mode if mutated("form mode unmapped") else monster_mode(case.mode, bits)
+        if row2 < 0:
+            return False
+        gate = mode not in (0, 12) or (flag and not mutated("form death ignores compositeDeath"))
+        return gate and base_w == XBW
+    return None
+
+
 def crossbow(case):
-    """rules::unit_weapon_class (FUN_0064f060) == "xbw": cell 4's usable item when component 5 or 6, else cell 5's
+    """The unit's weapon class == "xbw". A shapeshifted player answers as its form (shifted_crossbow: FUN_0064f060
+    reads no item then); otherwise rules::unit_weapon_class: cell 4's usable item when component 5 or 6, else cell 5's
     usable item; the class's hth in DT and DD, with no such item, or one of another component."""
+    form = shifted_crossbow(case)
+    if form is not None:
+        return form
     def usable(loc):
         """The worn item in body cell loc when FUN_0062a4e0 passes it."""
         found = case.cell(loc)
@@ -302,7 +382,7 @@ def check(rig, seed):
     """Every case's game.exe bytes against the model's; the coverage counts."""
     rng = random.Random(seed)
     seen = {"death mode": 0, "death mode crossbow": 0, "live crossbow copied": 0, "unusable crossbow": 0, "miss": 0,
-            "unlisted crossbow copied": 0}
+            "unlisted crossbow copied": 0, "form xbw": 0, "form hth over a crossbow": 0, "form class state": 0}
     for number in range(CASES):
         case = Case(rng)
         game = rig.run(case)
@@ -315,6 +395,10 @@ def check(rig, seed):
         seen["live crossbow copied"] += bool(bow and game[0][6] == bow.index and game[0][5] == bow.index)
         seen["unusable crossbow"] += bool(bow and not bow.usable)
         seen["miss"] += any(item.worn and item.index == 0 and item.comp < 16 and item.loc in (1, 4, 5) for item in case.items)
+        form = shifted_crossbow(case)
+        seen["form xbw"] += bool(form and bow and game[0][6] == bow.index and game[0][5] == bow.index and bow.index)
+        seen["form hth over a crossbow"] += bool(form is False and bow and bow.usable and case.mode not in DEATH_MODES)
+        seen["form class state"] += bool(case.held and form is None)
         seen["unlisted crossbow copied"] += bool(bow and bow.index == 0 and crossbow(case) and case.by_hand(6))
     missing = [name for name, count in seen.items() if not count]
     if missing:

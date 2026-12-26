@@ -263,9 +263,9 @@ SmallOn), 2 a slider.
 - 3DSound and EAX are choices; 3DBias is a centred slider.
 - NPCSpeech is a choice: AudioOnly / TextOnly / AudioText.
 
-Enabled fns: `0x4df880` (sound present) is true; 3D provider / EAX /
-perspective `0x4f5170` are false here; gamma `0x4f5260` is the driver's
-slot +0x5c: true under DirectDraw (the default) and Glide, false under
+Enabled fns: `0x4df880` (sound present) is true; 3D provider / EAX
+are false here; perspective `0x4f5170` is true on a GPU renderer; gamma
+`0x4f5260` is the driver's slot +0x5c: true under DirectDraw (the default) and Glide, false under
 `-w`, Direct3D's by the device (video-drivers.md "Gamma and Contrast");
 party names `0x4577b0` is true.
 

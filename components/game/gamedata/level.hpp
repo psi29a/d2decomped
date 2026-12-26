@@ -12,6 +12,7 @@
 #include <ds1.hpp>
 #include <dt1.hpp>
 #include <level_ids.hpp>
+#include <light_colour.hpp>
 #include <monsters.hpp>
 #include <montypes.hpp>
 #include <mpq.hpp>
@@ -81,6 +82,7 @@ struct Level {
     int song = 0, ambience = 0;                        // SoundEnviron Song / Day Ambience (Sounds.txt)
     int material = 1;                                  // SoundEnviron Material 1: its floor's where a tile says none (footsteps)
     int night_ambience = 0, day_event = 0, night_event = 0, event_delay = 0;   // its Night Ambience, Day / Night Event, Event Delay (sound ticks)
+    d2d::rules::LightColour light_colour;              // ... and Red, Green, Blue with it
     int light = -1;                                    // Levels.txt Intensity when it has its own light (caves: 0), -1 the day's
     bool rain = false;                                 // Levels.txt Rain: the weather reaches it
     bool mud = false;                                  // Levels.txt Mud: its water floors bubble

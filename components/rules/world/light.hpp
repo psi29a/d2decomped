@@ -5,6 +5,7 @@
 #pragma once
 
 #include "level_ids.hpp"
+#include "light_colour.hpp"
 
 #include <algorithm>
 #include <array>
@@ -45,8 +46,7 @@ constexpr int light_toward(int light, int target) { return light < target ? ligh
 // The eclipse (+0x30) as the client has it from S->C 0x53 (FUN_0061c240):
 // its own phases, no night's extra frame, and the light falling 8 a frame
 // to 32 (FUN_0061bb80), whatever the hour.
-// The phases' colours aren't used: the software renderer draws intensity
-// only.
+// The software renderer draws intensity only; the colours are coloured light's.
 struct Day {
     int phase = 2, time = 0;                   // time: frames into the day
     bool eclipse = false;
@@ -74,6 +74,8 @@ struct Day {
         environment = act == 3 ? light_toward(environment, act4_light(level_id)) : intensity();
     }
     void set(int new_phase, int new_time, bool dark);
+    // The environment's colour (+0x18..+0x1a) in `act` (0-based).
+    [[nodiscard]] LightColour colour(int act, int level_id) const;
     [[nodiscard]] int intensity() const { return eclipse ? dimmed : sun(); }
     // FUN_0061bb80: sin(angle) · 128 + 128, the sine halved past 180°;
     // 0..255. Sunrise 128, noon 255, midnight 64.
@@ -154,7 +156,7 @@ struct Rng;
 [[nodiscard]] int flicker_to(int radius, int heading, int light, int flicker, Rng& seed);
 
 // One near room, in act tiles, and the light its subtiles take.
-struct BorderRoom { int x = 0, y = 0, width = 0, height = 0, light = 0; };
+struct BorderRoom { int x = 0, y = 0, width = 0, height = 0, light = 0; LightColour colour{}; };
 
 // A light's reach to a point dx, dy off it, in eighths (FUN_004740d0): 0.96 · the longer side + 0.4 · the
 // shorter, in 1/1024ths.
@@ -162,6 +164,9 @@ constexpr int light_distance(int dx, int dy) {
     const int along = dx < 0 ? -dx : dx, across = dy < 0 ? -dy : dy;
     return int(unsigned(std::max(along, across) * 0x3d7 + std::min(along, across) * 0x197) >> 10);
 }
+
+// Two lights' colours by their intensities (FUN_004747c0).
+[[nodiscard]] LightColour mixed_colour(LightColour held, int held_light, LightColour added, int added_light);
 
 // The client's light grid (0x7b0e68): subtiles around the player
 // (FUN_00475800), an intensity each. Positions are in eighths of a
@@ -176,6 +181,7 @@ struct LightGrid {
     int origin_x = 0, origin_y = 0;                        // the subtile of entry (0, 0)
     std::vector<std::uint8_t> values = std::vector<std::uint8_t>(std::size_t(kGame * kGame));
     std::vector<std::uint8_t> blocked = std::vector<std::uint8_t>(std::size_t(kGame * kGame));   // subtiles whose collision has 0x22 (FUN_004756d0)
+    std::vector<LightColour> colours;                  // with coloured light, each entry's; else empty
     [[nodiscard]] bool is_blocked(int subtile_x, int subtile_y) const {   // FUN_00474a30: off the grid counts as blocked
         const int grid_x = subtile_x - origin_x, grid_y = subtile_y - origin_y;
         return grid_x < 0 || grid_y < 0 || grid_x >= grid_size || grid_y >= grid_size || blocked[std::size_t(grid_y * grid_size + grid_x)];
@@ -187,23 +193,36 @@ struct LightGrid {
         values.resize(std::size_t(grid_size * grid_size));
         blocked.resize(std::size_t(grid_size * grid_size));
         fill(0, grid_size - 1, 0, grid_size - 1, std::clamp(ambient, 0, 255));
+        colours.clear();
     }
+    // Coloured light from here to the next reset, all at the ambient's colour.
+    void take_colours(LightColour ambient) { colours.assign(values.size(), ambient); }
     // Entries rows first_row..last_row by columns first_col..last_col, both ends in, at `value`, none blocked.
     void fill(int first_row, int last_row, int first_col, int last_col, int value);
     // Cells under each room take that room's light.
     void paint_border_rooms(int world_x, int world_y, std::span<const BorderRoom> rooms);
-    [[nodiscard]] int at(int subtile_x, int subtile_y) const;
+    [[nodiscard]] int at(int subtile_x, int subtile_y) const { return values[entry_at(subtile_x, subtile_y)]; }
+    // The entry's light in its colour.
+    [[nodiscard]] LightColour lit(int subtile_x, int subtile_y) const {
+        const auto entry = entry_at(subtile_x, subtile_y);
+        return lit_colour(values[entry], colours[entry]);
+    }
+    // FUN_00475aa0: the entry for a subtile, clamped to the edge.
+    [[nodiscard]] std::size_t entry_at(int subtile_x, int subtile_y) const;
     // FUN_004747c0: a light's share into the entry at (x, y), capped at 255.
-    void add(int x, int y, int amount) {
+    void add(int x, int y, int amount, LightColour colour = {}) {
         const int grid_x = (x >> 3) - origin_x, grid_y = (y >> 3) - origin_y;
         if (grid_x < 0 || grid_y < 0 || grid_x >= grid_size || grid_y >= grid_size) return;
-        auto& entry = values[std::size_t(grid_y * grid_size + grid_x)];
-        entry = std::uint8_t(std::min(255, entry + amount));
+        const auto place = std::size_t(grid_y * grid_size + grid_x);
+        auto& entry = values[place];
+        const int before = entry;
+        entry = std::uint8_t(std::min(255, before + amount));
+        if (!colours.empty()) colours[place] = mixed_colour(colours[place], before, colour, amount);
     }
     // A light at (x, y), radius r, intensity i: each entry of its square takes (r − d) · i / r, d the distance.
-    void stamp(int x, int y, int radius, int intensity);
+    void stamp(int x, int y, int radius, int intensity, LightColour colour = {});
     // A light that walls shadow: shade_square round it, then stamp_shaded.
-    void stamp_shadowed(int x, int y, int radius, int intensity);
+    void stamp_shadowed(int x, int y, int radius, int intensity, LightColour colour = {});
     // The shade over a light's square, side ((radius * 2) >> 3) + 1 a side,
     // row by row (FUN_00474d70; FUN_004750f0 keeps it for a static light).
     // Round the light's subtile, 64 x 64: each blocked subtile 16
@@ -260,7 +279,7 @@ struct LightGrid {
     }
     // The light scaled by (8 − shade / 2) / 8 over its square, nothing where
     // the shade is 16 (FUN_00474d70's stamp; FUN_00475420 from the cache).
-    void stamp_shaded(int x, int y, int radius, int intensity, std::span<const int> square) {
+    void stamp_shaded(int x, int y, int radius, int intensity, std::span<const int> square, LightColour colour = {}) {
         if (radius < 1 || radius > 255) return;
         const int side = radius * 2 >> 3;
         if (square.size() != std::size_t((side + 1) * (side + 1))) return;
@@ -272,7 +291,7 @@ struct LightGrid {
                 if (shading >= 16) continue;
                 const int cell_x = sx0 + col * 8, cell_y = sy0 + row * 8;
                 const int distance = light_distance(x - cell_x, y - cell_y);
-                if (const int strength = ((radius - distance) * step >> 16) * (8 - (shading >> 1)) >> 3; strength > 0) add(cell_x, cell_y, strength);
+                if (const int strength = ((radius - distance) * step >> 16) * (8 - (shading >> 1)) >> 3; strength > 0) add(cell_x, cell_y, strength, colour);
             }
     }
 };

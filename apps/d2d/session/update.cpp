@@ -25,6 +25,7 @@
 #include "render/canvas.hpp"
 #include "render/ingame.hpp"
 #include "render/overhead.hpp"
+#include "render/perspective.hpp"
 #include "scene.hpp"
 #include "screen.hpp"
 #include "skills/pad.hpp"
@@ -488,6 +489,9 @@ auto ClientSession::update(const Canvas& framebuffer, const Mouse& frame_mouse, 
                 && !d2d::userdir::save_cfg(cfg_file, { { "resolution", std::to_string(g_resolution_setting) } }))
                 d2d::log::warn("d2d.cfg: the resolution not saved");
             game_menu.resolution_changed = false;
+            if (std::exchange(game_menu.perspective_changed, false) && !cfg_file.empty()
+                && !d2d::userdir::save_cfg(cfg_file, { { "perspective", g_perspective ? "1" : "0" } }))
+                d2d::log::warn("d2d.cfg: the perspective not saved");
             for (std::size_t extra = 0; extra < d2d::extras::kCount; ++extra) {   // d2d's own: only those switched here, not what --toggle set
                 if (!std::exchange(game_menu.extra_changed[extra], false)) continue;
                 const bool enabled = game_menu.extra_on[extra];
@@ -1057,8 +1061,7 @@ auto ClientSession::update(const Canvas& framebuffer, const Mouse& frame_mouse, 
             const auto& npc = level->npcs[std::size_t(who)];
             const auto& state = view.npc_states[std::size_t(who)];
             const float dx = (npc.path.empty() ? npc.x : state.x) - view.player.x, dy = (npc.path.empty() ? npc.y : state.y) - view.player.y;
-            const int screen_x = ui_width() / 2 + int(std::lround((dx - dy) * (kIsoW / 2)));
-            const int screen_y = camera_screen_y() + int(std::lround((dx + dy) * (kIsoH / 2)));
+            const auto [screen_x, screen_y, size] = Perspective(ui_width()).at(dx, dy);
             npc_menu = {};
             if (action == NpcMenuState::kHire) {
                 send(cmd::OpenHire{ who });             // Kashya's list: the World rolls it
