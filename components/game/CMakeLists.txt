@@ -27,6 +27,7 @@ add_library(game STATIC
     fight/gear_auras.cpp
     fight/item_casts.cpp
     fight/merc.cpp
+    fight/missile_sounds.cpp
     fight/missiles.cpp
     fight/pets.cpp
     fight/setup.cpp

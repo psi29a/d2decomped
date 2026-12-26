@@ -868,6 +868,7 @@ struct World {
     // What the client is told (View).
     [[nodiscard]] int monster_colour(const Monster& monster, bool friendly_pet = false) const;
     [[nodiscard]] View view() const;
+    [[nodiscard]] static View::Shot shot(const Missile& missile);
 
     // The character to the CharacterStore: the save's header with what the game changed (level, when last
     // played, the gear's look), its stats and items.

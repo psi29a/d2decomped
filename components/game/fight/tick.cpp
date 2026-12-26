@@ -45,7 +45,6 @@
 #include <cstdlib>
 #include <format>
 #include <functional>
-#include <iterator>
 #include <limits>
 #include <map>
 #include <optional>
@@ -837,36 +836,7 @@ auto Fight::world(bool in_moor, std::uint32_t now_ms, float elapsed, const Crowd
             missile_tick(now_ms);
             // The merc's arrows strike the first live monster they reach.
             const auto reach = [&](float x, float y) { return missile_rooms(*game_data, *level, x, y, &spawning); };
-            // A missile's sounds (FUN_004cd540, FUN_004d2d70): its TravelSound from its first frame,
-            // on it while it flies; its HitSound where it struck (gone before its end).
-            struct Flying { int sound; std::uint32_t dies; float x, y; int hit_sound; };
-            std::vector<Flying> flying;
-            for (auto& missile : missiles) {
-                if (!missile.info) continue;
-                // A row's ProgSound (+0x34) plays only where a client function plays it, never on a loop of its
-                // animation: do 9 (FUN_004d39c0, Meteor's centre with its skill) once at age CltParam1 - 2, FUN_004ba790
-                // first stopping one playing on it (no do-9 row has a TravelSound); do 51's recycler blast at its birth
-                // (missiles_update).
-                // Molten Boulder's (do 47, FUN_004d5950) as each bounce comes off its count (FUN_004da320).
-                // ponytail: the Andariel control's columns (0x4d5310 -> 0x4ce850 at age 0x13b) aren't made.
-                if (const int age = int(now_ms - missile.born) / 40; missile.info->clt_do == 47 && missile.info->prog_sound > 0 && age > 0 && age != missile.prog_sound_phase
-                    && d2d::rules::motion_after(missile.motion, age).bounces < d2d::rules::motion_after(missile.motion, age - 1).bounces) {
-                    cues.cue_on(missile.sound ? unit_key(kSoundOnMissile, missile.sound) : 0, missile.info->prog_sound, now_ms, missile.x, missile.y);
-                    missile.prog_sound_phase = age;
-                }
-                if (missile.info->clt_do == 9) {
-                    const int age = int(now_ms - missile.born) / 40;
-                    if (missile.info->prog_sound > 0 && missile.clt_light_to > 0 && age == std::max(missile.info->clt_params[0], 1) - 2 && age != missile.prog_sound_phase) {
-                        cues.cue_on(missile.sound ? unit_key(kSoundOnMissile, missile.sound) : 0, missile.info->prog_sound, now_ms, missile.x, missile.y);
-                        missile.prog_sound_phase = age;
-                    }
-                }
-                if (missile.sound == 0) {
-                    missile.sound = ++missile_sounds;
-                    cues.cue_on(unit_key(kSoundOnMissile, missile.sound), missile.info->travel_sound, now_ms, missile.x, missile.y, missile.sound);
-                }
-                flying.push_back({ missile.sound, missile.dies, missile.x, missile.y, missile.info->hit_sound });
-            }
+            const auto flying = flight_sounds(now_ms);
             monster_foes(true);                                  // a monster's missile strikes the monsters hostile to its owner (FUN_005a8730)
             // Hit 55 (FUN_005acb60) reads the mana as it stands when the missile lands: Prayer's payments
             // (aura_pulse) come after player_foe's copy.
@@ -969,23 +939,12 @@ auto Fight::world(bool in_moor, std::uint32_t now_ms, float elapsed, const Crowd
                 act_as(*side.hero);
                 return_fire(foes[side.at], now_ms);              // the missiles that reached the player just now
             }
-            for (const auto& flown : flying)
-                if (now_ms < flown.dies && !std::ranges::contains(missiles, flown.sound, &Missile::sound))
-                    cues.cue_on(unit_key(kSoundOnMissile, flown.sound), flown.hit_sound, now_ms, flown.x, flown.y);
+            landing_sounds(flying, now_ms);
             for (auto& monster : monsters) {
                 if (near_players(monster.unit.x, monster.unit.y)) monster_sounds(monster, now_ms);
                 else { monster.seq_sounds = 0; monster.skill_sound = -1; }   // a far Jab's event-3 rows and skill start go unheard, not saved for later
             }
-            std::ranges::move(pending, std::back_inserter(missiles));
-            pending.clear();
-            // Each missile its sound id (its identity on the client: View::Shot::sound) before any view sees
-            // it, the frame it's made: its TravelSound starts then too.
-            for (auto& missile : missiles)
-                if (missile.info && missile.sound == 0) {
-                    missile.sound = ++missile_sounds;
-                    cues.cue_on(unit_key(kSoundOnMissile, missile.sound), missile.info->travel_sound, now_ms, missile.x, missile.y, missile.sound);
-                    if (missile.birth_sound > 0) cues.cue_on(unit_key(kSoundOnMissile, missile.sound), missile.birth_sound, now_ms, missile.x, missile.y);   // FUN_004b9a00 on it, no delay
-                }
+            join_pending(now_ms);
             for (const auto& side : sides) {
                 act_as(*side.hero);
                 hurt_side(std::span(foes).subspan(side.at, 2), now_ms);
