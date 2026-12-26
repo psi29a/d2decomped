@@ -57,7 +57,11 @@ Each case compares that event, EAX, the six registers handed back, four dwords o
 and over the entry ESP (eight dwords total, including the return word), the buffer contents, the return word and the final ESP against a model
 written from the six bytes alone. The buffer cases are what show the thunk writing nothing of its own into the caller's
 data — the one synthetic stack word (also copied to ECX) and the registers arrive for the
-import and leave by the same path. This case family passes only one synthetic stack word and does not exercise the remaining arguments of the multi-argument real call sites; at these sites the pass-through is what keeps the reported port the real one.
+import and leave by the same path. `ntohs` takes one argument, so the real call sites have no
+remaining arguments to exercise; the oracle passes a synthetic pointer (or zero) instead of a
+representative port value, so it checks the thunk's one-word forwarding and registers, not a
+real port conversion. At these sites the pass-through is what keeps the reported port the real
+one.
 
 The `--mutation-check` run plants 15 defects in the model, each of them caught: the jump not taken,
 the import reached twice, a word popped before it, EAX cleared first, the return word not being the
