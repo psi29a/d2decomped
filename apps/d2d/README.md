@@ -31,9 +31,9 @@ Or use [the launcher](../launcher/README.md), which finds them for you.
 | Straight into a new character | `--start-screen charcreate --start-class 1 --start-name Test` (class 0..6: Amazon, Sorceress, Necromancer, Paladin, Barbarian, Druid, Assassin) |
 | Don't touch your saves | `--no-save` |
 | A txt mod unpacked into the game folder (`data\global\excel\*.txt`), read before the MPQs as game.exe's `-direct -txt` | `--direct --txt` (or `-direct -txt`); without `--txt` each table is read from its `.bin`, as game.exe does |
-| Turn a d2d extra off | `--toggle autoloot=off,trans_roof=off,autoparty=off` |
+| Turn a d2d extra on or off | Esc, Options, D2D Options in game, or the launcher's **Game options...** (kept in `d2d.cfg`, `autoloot = 0`). For one run: `--toggle autoloot=off,trans_roof=off,autoparty=off` |
 | Draw the hand into the frame, as game.exe (not the OS cursor) | `--toggle hwcursor=off` |
-| Walk with W, A, S, D (they stop firing Swap Weapons, Character and Skill Speed Bar) | `--toggle wasd_move=on` |
+| Walk with W, A, S, D (they stop firing Swap Weapons, Character and Skill Speed Bar) | D2D Options, Controls, Walk with W A S D (or `--toggle wasd_move=on`) |
 | Attack or cast from a mouse's extra buttons | Configure Controls' first two rows, Attack / Use and Right-hand Skill (`--toggle click_keys=off` hides them) |
 | Step the game one 40 ms tick a frame, not by the wall (headless) | `--headless --devctl /tmp/d2d.sock --frame-clock stepping` (channel: [docs/control_channel.md](../../docs/control_channel.md); the script must enter a game for World ticks to advance) |
 | Cap the frame rate (default: the display's refresh; 60 where no refresh is known) | `--fps-cap 60` (or `fps_cap = 60` in `d2d.cfg`) |

@@ -3,6 +3,7 @@
 
 #include "config.hpp"
 #include "updater.hpp"
+#include <extras.hpp>
 #include <install.hpp>
 #include <iso9660.hpp>
 #include <mpq.hpp>
@@ -14,11 +15,14 @@
 #include <QCheckBox>
 #include <QComboBox>
 #include <QCoreApplication>
+#include <QDialog>
+#include <QDialogButtonBox>
 #include <QDir>
 #include <QFile>
 #include <QFileDialog>
 #include <QFileInfo>
 #include <QFrame>
+#include <QGroupBox>
 #include <QHBoxLayout>
 #include <QLabel>
 #include <QLineEdit>
@@ -36,7 +40,9 @@
 #include <QProgressBar>
 #include <QProgressDialog>
 #include <QPushButton>
+#include <QScrollArea>
 #include <QSettings>
+#include <QSpinBox>
 #include <QStandardItemModel>
 #include <QStandardPaths>
 #include <QStyle>
@@ -63,6 +69,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <cstdio>
+#include <cstdlib>
 #include <cstring>
 #include <exception>
 #include <filesystem>
@@ -651,6 +658,9 @@ public:
             if (!d2d::userdir::save_cfg(cfg, { { "resolution", std::to_string(resolution_->currentData().toInt()) } }))
                 QMessageBox::warning(this, tr("Settings"), tr("Could not write %1").arg(from_path(cfg)));
         });
+        gameOptions_ = new QPushButton(tr("Game options..."), this);
+        gameOptions_->setToolTip(tr("What D2D adds to the game, each on or off: walking with W A S D, picking up gold by walking, smooth movement and more."));
+        connect(gameOptions_, &QPushButton::clicked, this, &MainWindow::showGameOptions);
         // `video = 0` is d2d's --no-video, so the box is the inverse.
         skipVideo_ = cfgCheckBox(tr("Skip intro movies"), "video", "0", "1");
         skipVideo_->setToolTip(tr("Start at the main menu without the logo and intro cinematics."));
@@ -793,6 +803,11 @@ public:
         optionsRow->addWidget(new QLabel(tr("Renderer:"), this));
         optionsRow->addWidget(renderer_);
         optionsRow->addStretch();
+#ifdef Q_OS_ANDROID
+        layout->addLayout(optionsRow);   // a phone upright has no room beside Renderer
+        optionsRow = new QHBoxLayout;
+#endif
+        optionsRow->addWidget(gameOptions_);
         layout->addLayout(optionsRow);
 
 #ifndef Q_OS_ANDROID
@@ -855,7 +870,7 @@ public:
 
 private:
     // A box that writes `key = checked_value|unchecked_value` to d2d.cfg as it's toggled.
-    QCheckBox* cfgCheckBox(const QString& text, const char* key, const char* checked_value, const char* unchecked_value) {
+    QCheckBox* cfgCheckBox(const QString& text, const std::string& key, const char* checked_value, const char* unchecked_value) {
         auto* box = new QCheckBox(text, this);
         connect(box, &QCheckBox::toggled, this, [this, key, checked_value, unchecked_value](bool checked) {
             const auto cfg = d2d::userdir::user_dir("d2d") / "d2d.cfg";
@@ -889,17 +904,85 @@ private:
         asked->start(engine, { "--list-renderers" });
 #endif
     }
-    void loadSettings() {
-        QSettings settings;
-        path_ = settings.value("game/dataPath").toString();
-        patch_path_ = settings.value("game/patchPath").toString();
-        // d2d's layers (global, its working dir = beside the engine, user;
-        // later wins), so the boxes show what d2d will use.
+    // d2d.cfg as d2d reads it: its layers (global, its working dir = beside the
+    // engine, user; later wins), so the boxes show what d2d will use.
+    d2d::userdir::Config gameConfig() const {
         d2d::userdir::Config cfg;
         const QString engine = engineBinaryPath();
         for (const auto& dir : { d2d::userdir::global_dir("d2d"), engine.isEmpty() ? std::filesystem::path() : to_path(QFileInfo(engine).absolutePath()),
                                  d2d::userdir::user_dir("d2d") })
             if (!dir.empty()) d2d::userdir::load_cfg(dir / "d2d.cfg", cfg);
+        return cfg;
+    }
+
+    // d2d's on/off options (extras.hpp), those the game's Options > D2D Options has, and the frame cap.
+    // Read again at each opening: the game writes them too. Each box is kept as it's ticked.
+    void showGameOptions() {
+        const auto cfg = gameConfig();
+        QDialog dialog(this);
+        dialog.setWindowTitle(tr("Game options"));
+        auto* page = new QWidget(&dialog);
+        auto* pageLayout = new QVBoxLayout(page);
+        std::vector<QVBoxLayout*> groups;
+        for (const auto name : d2d::extras::kGroupNames) {
+            auto* box = new QGroupBox(QString::fromUtf8(name.data(), qsizetype(name.size())), page);
+            groups.push_back(new QVBoxLayout(box));
+            pageLayout->addWidget(box);
+        }
+        for (const auto& extra : d2d::extras::kExtras) {
+            auto* box = cfgCheckBox(QString::fromUtf8(extra.label.data(), qsizetype(extra.label.size())), std::string(extra.name), "1", "0");
+            {
+                const QSignalBlocker quiet(box);
+                box->setChecked(d2d::extras::value(cfg, extra));
+            }
+            auto* tip = new QLabel(QString::fromUtf8(extra.tip.data(), qsizetype(extra.tip.size())), page);
+            tip->setWordWrap(true);
+            tip->setIndent(24);
+            tip->setStyleSheet("color: gray;");
+            box->setToolTip(tip->text());
+            groups[std::size_t(extra.group)]->addWidget(box);
+            groups[std::size_t(extra.group)]->addWidget(tip);
+        }
+        auto* cap = new QSpinBox(&dialog);   // below the page: a wheel that scrolls it can't turn this
+        cap->setRange(0, 1000);
+        cap->setSpecialValueText(tr("Display's refresh"));   // 0
+        cap->setKeyboardTracking(false);                     // typing 144 doesn't write 1 and 14
+        const auto set_cap = cfg.find("fps_cap");
+        cap->setValue(set_cap == cfg.end() ? 0 : std::atoi(set_cap->second.c_str()));
+        connect(cap, &QSpinBox::valueChanged, this, [this](int frames) {
+            const auto file = d2d::userdir::user_dir("d2d") / "d2d.cfg";
+            if (!d2d::userdir::save_cfg(file, { { "fps_cap", std::to_string(frames) } }))
+                QMessageBox::warning(this, tr("Settings"), tr("Could not write %1").arg(from_path(file)));
+        });
+        auto* capRow = new QHBoxLayout;
+        capRow->addWidget(new QLabel(tr("Frames a second at most:"), &dialog));
+        capRow->addWidget(cap);
+        capRow->addStretch();
+
+        auto* scroll = new QScrollArea(&dialog);
+        scroll->setWidgetResizable(true);
+        scroll->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
+        scroll->setWidget(page);
+        auto* close = new QDialogButtonBox(QDialogButtonBox::Close, &dialog);
+        connect(close, &QDialogButtonBox::rejected, &dialog, &QDialog::reject);
+        auto* layout = new QVBoxLayout(&dialog);
+        layout->addWidget(scroll);
+        layout->addLayout(capRow);
+        layout->addWidget(close);
+#ifdef Q_OS_ANDROID
+        dialog.setWindowState(Qt::WindowMaximized);
+#else
+        dialog.resize(kWindowWidth - 40, 560);
+#endif
+        dialog.exec();
+    }
+
+    // The window's boxes as QSettings and d2d.cfg have them.
+    void loadSettings() {
+        QSettings settings;
+        path_ = settings.value("game/dataPath").toString();
+        patch_path_ = settings.value("game/patchPath").toString();
+        auto cfg = gameConfig();
         if (patch_path_.isEmpty())   // a hand-set `patch =` in d2d.cfg counts
             patch_path_ = QString::fromStdString(cfg["patch"]);
         const QSignalBlocker quiet(fullscreen_), quiet_widescreen(widescreen_), quiet_video(skipVideo_), quiet_scale(scaleMode_), quiet_renderer(renderer_), quiet_resolution(resolution_);   // loading isn't a change to write back
@@ -1627,6 +1710,7 @@ private:
     QComboBox* renderer_{};
     QComboBox* resolution_{};
     QCheckBox* skipVideo_{};
+    QPushButton* gameOptions_{};
     QCheckBox* crashReports_{};
     QLineEdit* crashNotes_{};
     QPushButton* upgrade_{};

@@ -13,6 +13,8 @@
 #include "ui.hpp"
 
 #include <dc6.hpp>
+#include <extras.hpp>
+#include <font.hpp>
 #include <palette.hpp>
 #include <sound_ids.hpp>
 
@@ -39,11 +41,14 @@ struct Row {
     int count, def;
     bool centred;
     std::array<std::string_view, 4> choices;
+    std::string_view text = {};   // d2d's own rows, which have no picture: drawn in a font
+    int extra = -1;               // the extras::kExtras it switches
 };
 struct Menu {
     int step, text_dy, pent_dy, slider_dy;   // the header's {step, text, cursor, slider} y offsets
     std::span<const Row> rows;
 };
+constexpr std::string_view kExtrasTitle = "D2D OPTIONS";
 constexpr Row kMain[] = {                          // 0x713044
     { 0, false, "Options", 0, 0, false, {} },
     { 0, false, "Exit", 0, 0, false, {} },
@@ -53,6 +58,7 @@ constexpr Row kOptions[] = {                       // 0x714210
     { 0, false, "SoundOptions", 0, 0, false, {} },
     { 0, false, "VideoOptions", 0, 0, false, {} },
     { 0, false, "AutoMapOptions", 0, 0, false, {} },
+    { 0, false, {}, 0, 0, false, {}, kExtrasTitle },   // d2d's, the only row game.exe lacks
     { 0, false, "CfgOptions", 0, 0, false, {} },
     { 0, false, "Previous", 0, 0, false, {} },
 };
@@ -85,9 +91,41 @@ constexpr Row kAutomap[] = {                       // LoD 0x71d734 (classic 0x71
     { 1, false, "AutoMapPartyNames", 2, 1, false, { "SmallNo", "SmallYes" } },
     { 0, false, "SPrevious", 0, 0, false, {} },
 };
+// D2D Options: a row for each group's page.
+constexpr int kExtrasMenu = 5, kExtrasPages = kExtrasMenu + 1;
+constexpr Row kExtrasRows[] = {
+    { -1, false, {}, 0, 0, false, {}, kExtrasTitle },
+    { 0, false, {}, 0, 0, false, {}, d2d::extras::kGroupNames[0] },
+    { 0, false, {}, 0, 0, false, {}, d2d::extras::kGroupNames[1] },
+    { 0, false, {}, 0, 0, false, {}, d2d::extras::kGroupNames[2] },
+    { 0, false, "SPrevious", 0, 0, false, {} },
+};
+// How many options are in `group`.
+constexpr std::size_t group_size(d2d::extras::Group group) {
+    std::size_t count = 0;
+    for (const auto& extra : d2d::extras::kExtras) count += extra.group == group ? 1 : 0;
+    return count;
+}
+// A group's page: its name, its options and Previous.
+template <d2d::extras::Group kGroup>
+constexpr auto group_page() {   // built from extras::kExtras
+    std::array<Row, group_size(kGroup) + 2> page{};
+    page.front() = { -1, false, {}, 0, 0, false, {}, d2d::extras::kGroupNames[std::size_t(kGroup)] };
+    std::size_t filled = 1;
+    for (std::size_t index = 0; index < d2d::extras::kCount; ++index) {
+        const auto& extra = d2d::extras::kExtras[index];
+        if (extra.group == kGroup) page[filled++] = { 1, false, {}, 2, 0, false, { "SmallOff", "SmallOn" }, extra.label, int(index) };
+    }
+    page.back() = { 0, false, "SPrevious", 0, 0, false, {} };
+    return page;
+}
+constexpr auto kPlayPage = group_page<d2d::extras::Group::Play>();
+constexpr auto kDisplayPage = group_page<d2d::extras::Group::Display>();
+constexpr auto kControlsPage = group_page<d2d::extras::Group::Controls>();
 constexpr Menu kMenus[] = {
     { 50, 39, 51, 0, kMain }, { 50, 39, 51, 0, kOptions }, { 45, 34, 49, 36, kSound },
-    { 45, 34, 49, 36, kVideo }, { 45, 34, 49, 36, kAutomap },
+    { 45, 34, 49, 36, kVideo }, { 45, 34, 49, 36, kAutomap }, { 45, 34, 49, 36, kExtrasRows },
+    { 45, 34, 49, 36, kPlayPage }, { 45, 34, 49, 36, kDisplayPage }, { 45, 34, 49, 36, kControlsPage },
 };
 
 const d2d::palette::Palette& palette(const Scene& scene) { return scene.act_pal.entries().empty() ? scene.pal : scene.act_pal; }
@@ -116,6 +154,12 @@ const d2d::dc6::Sprite* text_image(const Scene& scene, std::string_view name) {
     return found != scene.menu_text.end() ? &found->second : nullptr;
 }
 
+// d2d's own row in a font, its foot where a picture's is; centred on x or from it.
+void words(const Canvas& framebuffer, const Scene& scene, const d2d::font::Font& font, std::string_view text, int x, int bottom, bool centred) {
+    if (centred) x -= font.measure(text) / 2;
+    font.draw(framebuffer, std::uint32_t(ui_width()), std::uint32_t(ui_height()), palette(scene), x, glyph_top(font, bottom), text);
+}
+
 // A black rect (FUN_0046efd0 -> FUN_004f6300) at draw mode 0 / 1 / 2:
 // 25 / 50 / 75% dark.
 // unverified: modes 0 and 2 as 25 / 75% (mode 1, half, is npc-talk.md's).
@@ -128,11 +172,12 @@ int knob(int count, int val) { return int(265.0 / double(count - 1) * double(val
 
 }  // namespace
 
+// Every picture the rows name; d2d's own rows have none.
 std::vector<std::string_view> game_menu_images() {
     std::vector<std::string_view> out;
     for (const auto& menu : kMenus)
         for (const auto& row : menu.rows) {
-            out.push_back(row.name);
+            if (!row.name.empty()) out.push_back(row.name);
             for (const auto choice : row.choices) if (!choice.empty()) out.push_back(choice);
         }
     return out;
@@ -185,7 +230,13 @@ int GameMenu::hit(int mouse_y) const {
     return found;
 }
 
+// A row's new value goes where it counts: the sound, the picture, or extra_on for one of d2d's options.
 void GameMenu::changed(Audio& audio, int row) {
+    if (const int extra = kMenus[menu].rows[std::size_t(row)].extra; extra >= 0) {
+        extra_on[std::size_t(extra)] = value[std::size_t(menu)][std::size_t(row)] != 0;
+        extra_changed[std::size_t(extra)] = true;
+        return;
+    }
     const auto name = kMenus[menu].rows[std::size_t(row)].name;
     // 47cda0 / 47cdf0: "Master Volume" / "Music Volume" = value * 100 / 20
     if (name == "Sound") audio.master_volume = value[std::size_t(menu)][std::size_t(row)] * 100 / 20;
@@ -225,6 +276,7 @@ void GameMenu::changed(Audio& audio, int row) {
     volume_changed = true;
 }
 
+// Enter or a click on the row (FUN_0047d5c0): the next choice, another menu, or what the caller does.
 GameMenu::Action GameMenu::activate(const Scene& scene, Audio& audio) {
     const int row_index = rows()[std::size_t(sel)];
     const auto& row = kMenus[menu].rows[std::size_t(row_index)];
@@ -268,7 +320,15 @@ GameMenu::Action GameMenu::activate(const Scene& scene, Audio& audio) {
     else if (row.name == "AutoMapOptions") show(4);
     else if (row.name == "CfgOptions") action = kControls;    // 0x47f400: UI 0xb
     else if (row.name == "Previous") show(0);                 // 0x47f430
-    else if (row.name == "SPrevious") show(1);                // 0x47f460
+    else if (row.name == "SPrevious") show(menu >= kExtrasPages ? kExtrasMenu : 1);   // 0x47f460
+    else if (menu == kExtrasMenu) {                           // a group's page, its rows as the options are
+        const int page = kExtrasPages + row_index - 1;
+        const auto page_rows = kMenus[page].rows;
+        for (std::size_t option = 0; option < page_rows.size(); ++option)
+            if (const int extra = page_rows[option].extra; extra >= 0) value[std::size_t(page)][option] = extra_on[std::size_t(extra)] ? 1 : 0;
+        show(page);
+    }
+    else if (row.text == kExtrasTitle) show(kExtrasMenu);
     audio.play_sfx(scene, d2d::rules::sound_ids::kCursorSelect, 1.f, 0);
     return action;
 }
@@ -336,6 +396,7 @@ GameMenu::Action GameMenu::input(const Scene& scene, Audio& audio, const Mouse& 
     return action;
 }
 
+// The menu's rows, d2d's in fonts, and the pentagrams (FUN_0047e3d0).
 void GameMenu::draw(const Canvas& framebuffer, const Scene& scene) const {
     // FUN_00453aa0 supplies game.exe's pentagram sprite to FUN_0047e3d0; d2d owns it as scene.pentspin.
     const auto& def = kMenus[menu];
@@ -349,8 +410,10 @@ void GameMenu::draw(const Canvas& framebuffer, const Scene& scene) const {
         const auto* label = text_image(scene, row.name);
         if (row.type <= 0) {
             if (label) cels(framebuffer, scene, *label, ui_width() / 2, text_y, 1, half);
+            else if (!row.text.empty()) words(framebuffer, scene, scene.font42, row.text, ui_width() / 2, text_y, true);
         } else if (row.type == 1) {
             if (label) cels(framebuffer, scene, *label, ui_width() / 2 - 230, text_y, 0, half);
+            else if (!row.text.empty()) words(framebuffer, scene, scene.font30, row.text, ui_width() / 2 - 230, text_y, false);
             if (const auto* choice = text_image(scene, row.choices[std::size_t(value[std::size_t(menu)][std::size_t(row_index)])]))
                 cels(framebuffer, scene, *choice, ui_width() / 2 + 230, text_y, 2, half);
         } else {
@@ -366,6 +429,22 @@ void GameMenu::draw(const Canvas& framebuffer, const Scene& scene) const {
             darken(framebuffer, strip_x + filled, slider_y - 30, 0x121 - filled, 30, row.centred ? 1 : 0);
             cels(framebuffer, scene, row.centred ? scene.opt_bar_c : scene.opt_bar, label ? ui_width() / 2 + 0xe6 : ui_width() / 2, slider_y, label ? 2 : 1, half);
             cel(framebuffer, scene, scene.opt_skull, 0, knob_x, slider_y - (row.centred ? 0 : 1) - 1, half);
+        }
+    }
+    // What the option under the pentagrams does, below the page.
+    if (const int extra = def.rows[std::size_t(shown[std::size_t(sel)])].extra; extra >= 0) {
+        const auto& option = d2d::extras::kExtras[std::size_t(extra)];
+        std::string tip(option.tip);
+        if (option.when == d2d::extras::When::NextGame) tip += " A change counts from the next game.";
+        const auto width_of = [&](char16_t unit) {
+            const auto* glyph = scene.font.find(unit);
+            return glyph ? int(glyph->width) : 0;
+        };
+        constexpr int kLine = 16;
+        int line_foot = first + def.step * int(shown.size()) + kLine + 8;
+        for (const auto& line : d2d::font::wrap_edit_box(tip, 560, width_of)) {
+            words(framebuffer, scene, scene.font, line, ui_width() / 2, line_foot, true);
+            line_foot += kLine;
         }
     }
     // The pentagrams either side of the selection, spinning opposite ways.

@@ -28,6 +28,7 @@ Pick your Diablo II install from the list, then press **Launch**.
 | Use a non-1.14d install | **Fix: use LODPatch_114d.exe...**, or **Fetch patch...** to download it |
 | Start fullscreen | tick **Fullscreen** |
 | Bigger HUD and panels (a phone, a small screen) | **Resolution**: 640x480, as the game's Video Options (d2d.cfg `resolution = 0`) |
+| Turn D2D's extras on or off (walking with W A S D, picking up gold by walking, smooth movement...), or cap the frame rate | **Game options...**; the game has the same switches under Esc, Options, D2D Options |
 | Let the graphics card draw the game | **Renderer**: Vulkan, Direct3D 12 or Metal, for the same picture in less time; the ones your computer can't use are greyed out. Software (the CPU) is the default, and what d2d uses if yours doesn't start (d2d.cfg `renderer =`) |
 | Play it from Steam (Linux, Steam Deck) | exit Steam, then **Add to Steam**: adds or updates the shortcut and its library art |
 | Send crash reports | tick the crash-reports box (off by default) |

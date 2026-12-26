@@ -440,8 +440,8 @@ try:
         for name in names:
             cmd("key " + name); frames(2)
     keys("Up", "Up", "Return")
-    assert state()["gamemenu"] == "2:4", state()
-    keys("Up", "Up", "Up", "Up", "Return")
+    assert state()["gamemenu"] == "2:5", state()
+    keys("Up", "Up", "Up", "Up", "Up", "Return")
     assert state()["gamemenu"] == "3:7", state()
     keys("Down", "Left")
     st = state()
@@ -450,6 +450,32 @@ try:
     assert state()["volume"] == "100,50", state()
     cmd("key Escape"); frames()                     # closes the menu
     assert state()["gamemenu"].startswith("0:") and state()["screen"] == "ingame"
+    # Options -> D2D Options (deviations.md improvement 29) -> Controls: Walk with
+    # W A S D on, then Gameplay's gold off, each kept in d2d.cfg alone and at once.
+    def kept():
+        with open(os.path.join(user, "d2d.cfg")) as config:
+            return dict(line.strip().split(" = ", 1) for line in config if " = " in line)
+    assert not {"wasd_move", "autoloot"} & kept().keys(), kept()
+    cmd("key Escape"); frames()
+    keys("Up", "Up", "Return", "Up", "Up", "Return")
+    assert state()["gamemenu"] == "6:4", state()
+    keys("Up", "Return")
+    assert state()["gamemenu"] == "9:5", state()
+    cmd("screenshot d2d_options.png")
+    keys("Down", "Return")
+    assert kept().get("wasd_move") == "1" and "click_keys" not in kept(), kept()
+    keys("Left")                                    # back off, as the later steps' keys want it
+    assert kept()["wasd_move"] == "0", kept()
+    keys("Up", "Return")                            # Previous, over the title: D2D Options again
+    assert state()["gamemenu"] == "6:4", state()
+    keys("Down", "Return")
+    assert state()["gamemenu"] == "7:6", state()
+    keys("Down", "Return")
+    assert kept().get("autoloot") == "0" and "autoparty" not in kept(), kept()
+    keys("Return")
+    assert kept()["autoloot"] == "1", kept()
+    cmd("key Escape"); frames()
+    assert state()["gamemenu"].startswith("0:"), state()
     cmd("key Escape"); frames()
     keys("Up", "Return")                            # Save and Exit Game: back to the roster
     assert state()["screen"] == "charselect"
