@@ -43,6 +43,7 @@
 #include "render/world_view.hpp"
 #include "scene.hpp"
 #include "session/host_leap.hpp"
+#include "session/host_shows.hpp"
 #include "session/lan_recovery.hpp"
 #include "session/unit_filing.hpp"
 #include "skills/bar.hpp"
@@ -330,6 +331,7 @@ struct ClientSession {
         std::uint32_t stepped = 0;
     };
     std::vector<HostMissile> net_missiles;
+    std::unique_ptr<client::HostShows> net_shows;   // from another player's first cast
     struct NetLeap { client::HostLeap flight; std::span<const d2d::rules::SeqFrame> rows; int skill = -1; float host_x = 0, host_y = 0; };   // host_*: where the host had it, act subtiles
     std::unordered_map<std::uint64_t, NetLeap> net_leaps;   // by unit key (type << 32 | id)
     const d2d::game::Level* net_missile_level = nullptr;
@@ -1004,6 +1006,9 @@ struct ClientSession {
     void net_start_leap(std::uint64_t unit_key, NetGame::Unit& unit, const d2d::rules::Skill& skill);
     std::optional<client::LeapPose> net_leap_pose(std::uint64_t unit_key, NetGame::Unit& unit);
     void net_step_missiles();
+    void net_show_cast(const NetGame::Unit& caster, std::vector<d2d::d2s::Item> worn);
+    void net_show_cast(const NetGame::Unit& caster, const Monster& monster, std::string_view mode, bool sequence);
+    void net_step_shows();
     void net_quests(std::uint32_t frame_ms);                    // ... and its NPCs' quest lines and balloons
     void take_npc_quest(int npc, std::vector<d2d::rules::QuestMsg> lines, std::uint32_t frame_ms);   // an NPC's quest lines: a greeting plays, the rest under Talk
     void new_game();

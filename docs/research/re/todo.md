@@ -87,6 +87,12 @@ drawn; tooltip stats leave out auras, states and weapon masteries; live
 checks still owed (shrine overheads, leaving a cave, the gold box's
 Backspace, other units' states, a Battle Orders cast vs d2d's maxima, a
 host monster's impact sounds on GH / KB / DT from S->C 0x0c).
+The casts of the host's players and monsters are d2d's own, run for show
+only (`client::HostShows`, `test_host_shows`). Still not made there: a
+missile the host sends as a unit comes into view (0x73), a skill effect
+without a mode (0x9a), and the debris of another player's Hurricane
+(States.txt cltactivefunc 90). None of it was watched beside a game.exe
+client yet.
 docs/design/net-join-plan.md, PLAN.md "Checkpoint 2026-10-19".
 
 ## The long tail

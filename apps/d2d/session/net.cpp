@@ -4,11 +4,13 @@
 #include "session.hpp"
 
 #include "common.hpp"
+#include "panels/panels.hpp"
 #include "platform.hpp"
 #include "render/ingame.hpp"
 #include "scene.hpp"
 #include "session/host_leap.hpp"
 #include "session/host_npcs.hpp"
+#include "session/host_shows.hpp"
 #include "session/worn_frw.hpp"
 #include "ui.hpp"
 
@@ -92,20 +94,6 @@ std::vector<d2d::d2s::Item> worn_items(const NetGame::Unit& unit) {
 const std::string* mode_missile(const d2d::rules::MonType& type, std::string_view mode) {
     const auto* name = mode == "A1" ? &type.miss_a1 : mode == "A2" ? &type.miss_a2 : mode == "S1" ? &type.miss_s1 : mode == "SC" ? &type.miss_c : nullptr;
     return name && !name->empty() ? name : nullptr;
-}
-
-const GameData::MissileInfo* thrown_potion(const GameData& data, const d2d::rules::Skill* skill,
-                                         const std::vector<d2d::d2s::Item>& worn) {
-    using d2d::rules::ServerDoFunction;
-    if (!skill || (skill->srvdofunc != ServerDoFunction::kThrow && skill->srvdofunc != ServerDoFunction::kLeftHandThrow)) return nullptr;
-    const int hand = d2d::rules::throw_hand(data.rules, worn, nullptr, skill->srvdofunc == ServerDoFunction::kLeftHandThrow);
-    if (hand < 0) return nullptr;
-    const auto& code = worn[std::size_t(hand)].code;
-    if (!d2d::game::throwing_potion(data, code)) return nullptr;
-    const auto missile = data.thrown.find(code);
-    if (missile == data.thrown.end()) return nullptr;
-    const auto row = data.missiles.find(missile->second);
-    return row == data.missiles.end() ? nullptr : &row->second;
 }
 
 d2d::game::Missile host_missile(const d2d::game::GameData::MissileInfo& row, int level, float x, float y,
@@ -281,6 +269,34 @@ void ClientSession::net_step_missiles() {
                                  missile.sound, missile.anim_rate, missile.motion_z, missile.dies,
                                  std::nullopt, missile.motion, missile.light, missile.born});
     }
+}
+
+void ClientSession::net_show_cast(const NetGame::Unit& caster, std::vector<d2d::d2s::Item> worn) {
+    if (!net_shows) net_shows = std::make_unique<HostShows>(*scene);
+    const bool at_monster = caster.cast_target && *caster.cast_target >> 32 == 1;
+    net_shows->cast({ .id = caster.id, .cls = caster.cls, .level = std::max(caster.level, 1), .worn = std::move(worn),
+                      .x = host_cell(caster.x, level->world_x), .y = host_cell(caster.y, level->world_y) },
+                    { .skill = caster.skill, .level = caster.cast_level, .target = at_monster ? int(std::uint32_t(*caster.cast_target)) : -1,
+                      .to_x = host_cell(caster.skill_x, level->world_x), .to_y = host_cell(caster.skill_y, level->world_y), .at_ms = world_ms });
+}
+
+void ClientSession::net_show_cast(const NetGame::Unit& caster, const Monster& monster, std::string_view mode, bool sequence) {
+    if (!net_shows) net_shows = std::make_unique<HostShows>(*scene);
+    const bool at_player = caster.cast_target && *caster.cast_target >> 32 == 0;
+    const auto aim = caster.attack_aim.value_or(std::pair{ caster.x, caster.y });
+    const bool skill = caster.mode == 0x15 || caster.mode == 0x16;
+    net_shows->cast(monster, { .skill = skill ? caster.skill : -1, .mode = mode, .sequence = sequence, .target = at_player ? int(std::uint32_t(*caster.cast_target)) : -1,
+                               .to_x = host_cell(aim.first, level->world_x), .to_y = host_cell(aim.second, level->world_y), .at_ms = world_ms });
+}
+
+void ClientSession::net_step_shows() {
+    if (!net_shows) return;
+    std::vector<HostShows::Spot> players{ { .id = int(net_game->self_id), .x = hero.player.x, .y = hero.player.y } };
+    for (const auto& other : view.others) players.push_back({ .id = int(other.id), .x = other.unit.x, .y = other.unit.y });
+    net_shows->step(*level, world.fight.spawning, view.monsters, players, world_ms);
+    for (const auto& missile : net_shows->missiles())
+        if (missile.info && !missile.unseen) view.missiles.push_back(World::shot(missile));
+    std::ranges::move(net_shows->take_cues(), std::back_inserter(cues.due));
 }
 
 // A command to the World, and in a joined game to the host as game.exe's
@@ -858,7 +874,7 @@ auto ClientSession::net_overlay() -> void {
             if (unit.type == 0) {
                 if (unit.id == net_game->self_id) continue;
                 View::OtherPlayer other{ .cls = unit.cls, .name = unit.name, .id = unit.id };
-                const auto worn = worn_items(unit);
+                auto worn = worn_items(unit);
                 other.gfx = scene->look_of(worn);
                 const auto leap = net_leap_pose(unit_key, unit);   // first: over, it leaves the unit where it landed
                 other.unit.x = cell_x(unit.x);
@@ -871,30 +887,18 @@ auto ClientSession::net_overlay() -> void {
                 auto& shown = net_other_modes[unit.id];
                 auto started = world_ms;
                 if (const auto* skill_row = unit.skill >= 0 ? scene->skills.get(unit.skill) : nullptr) {
-                    const auto* potion = thrown_potion(*scene, skill_row, worn);
-                    const bool attack = skill_row->anim == "A1" || skill_row->anim == "TH";
-                    const int mode = potion ? d2d::game::kModeTH : (attack ? kModeA1 : kModeSC);
-                    const auto& anim = scene->composite(unit.cls, mode, other.gfx);
+                    const int mode = skill_row->anim == "TH" ? d2d::game::kModeTH : skill_row->anim == "A1" ? kModeA1 : kModeSC;
                     const auto elapsed = net_game->steady_now() - unit.skill_ms;
-                    if (elapsed < anim.length_ms()) {
+                    if (elapsed < scene->composite(unit.cls, mode, other.gfx).length_ms()) {
                         other.mode = mode;
                         other.unit.dir = direction16(unit.skill_x - unit.x, unit.skill_y - unit.y);
-                        if (potion && unit.skill_ms != shown.skill_ms) {
-                            // FUN_004c60a0 takes a throwing potion's missile from
-                            // the weapon and hands it to the lobbed maker.
+                        if (unit.skill_ms != shown.skill_ms) {
                             started -= std::min(started, elapsed);
-                            const auto born = started + anim.action_ms();
-                            auto missile = host_missile(*potion, 1, other.unit.x, other.unit.y,
-                                cell_x(unit.skill_x), cell_y(unit.skill_y), born);
-                            d2d::game::lob(*level, missile);
-                            net_missiles.push_back({std::move(missile), std::nullopt, born});
-                        } else if (!potion && unit.skill_ms != shown.skill_ms && skill_row->clt_do_func == 0 && !skill_row->clt_missile.empty()) {
-                            // FUN_004c6680 at its do: any caster's cltmissile.
-                            started -= std::min(started, elapsed);
-                            net_launch_missile(unit, skill_row->clt_missile, unit.cast_level, started + anim.action_ms(), skill_row->lob);
+                            net_show_cast(unit, std::move(worn));
                         }
                     }
                 }
+                if (net_shows && (unit.moving || unit.mode == 8 || unit.mode == 9)) net_shows->interrupt(unit.id);
                 if (leap) {
                     other.unit.x = leap->x; other.unit.y = leap->y;
                     other.unit.jump = leap->jump; other.unit.jump_step = leap->jump_step;
@@ -970,6 +974,7 @@ auto ClientSession::net_overlay() -> void {
                     if ((cast = scene->skills.get(unit.skill)))
                         pose_mode = host_cast_mode(*scene, unit.cls, *cast);
             }
+            if (cast && d2d::game::skill_seq(*scene, scene->monsters.types[std::size_t(unit.cls)], cast->id) && !std::exchange(unit.cast_action, true)) net_show_cast(unit, monster, "S1", true);   // its sequence's rows say when
             if (pose_mode >= 0 && pose_mode < int(d2d::game::kMonsterModes.size()) && pose_mode != 14) {
                 // FUN_00623f50 derives each rate from the client unit's stats;
                 // FUN_00623e00 advances the existing pose at that rate.
@@ -998,8 +1003,14 @@ auto ClientSession::net_overlay() -> void {
                     unit.cast_action = true;
                     const auto action_tick = before_tick + std::uint32_t((action - before + std::uint32_t(rate) - 1) / std::uint32_t(rate));
                     const auto born = world_ms - std::min(world_ms, (unit.attack_pose.ticks - action_tick) * 40u);
-                    if (cast && cast->clt_do_func == 0) net_launch_missile(unit, cast->clt_missile, unit.cast_level, born, cast->lob);
-                    if (const auto* shot = mode_missile(type, mode)) net_launch_missile(unit, *shot, 1, born);   // FUN_004af2e0
+                    const auto flies_straight = [&](const std::string& name) {
+                        const auto row = scene->missiles.find(name);
+                        return row == scene->missiles.end() || row->second.clt_do == 1;
+                    };
+                    if (cast && cast->clt_do_func == 0 && flies_straight(cast->clt_missile)) net_launch_missile(unit, cast->clt_missile, unit.cast_level, born, cast->lob);
+                    else if (cast) net_show_cast(unit, monster, mode, false);
+                    if (const auto* shot = mode_missile(type, mode); shot && flies_straight(*shot)) net_launch_missile(unit, *shot, 1, born);   // FUN_004af2e0
+                    else if (shot && !cast) net_show_cast(unit, monster, mode, false);
                 }
             } else {
                 monster.mode = host_mode(unit, monster.npc);
@@ -1035,6 +1046,7 @@ auto ClientSession::net_overlay() -> void {
             view.monsters.push_back(monster);
         }
         net_step_missiles();
+        net_step_shows();
         // A unit the host has removed is gone here too: one that comes back is
         // a new unit, its Init again, as game.exe frees and makes it anew.
         std::erase_if(net_monsters, [&](const auto& entry) { return !net_game->units.contains(std::uint64_t(1) << 32 | entry.first); });

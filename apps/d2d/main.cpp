@@ -2196,6 +2196,7 @@ int run_windowed(std::vector<std::uint8_t>& framebuffer,
                     write_save_back();
                     session.net_game.reset();
                     session.net_monsters.clear();
+                    session.net_shows.reset();
                     session.world.fight.remote_monsters = false;
                     session.world.hosted_quests = false;
                     session.world.host_warps = false;
