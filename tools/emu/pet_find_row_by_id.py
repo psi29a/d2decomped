@@ -111,12 +111,12 @@ def model(case, mutation=None):
     through to a clean 0 through the zero block."""
     events = [("player_data", case["unit"])]
     if case["null_player_data"]:
+        if mutation == "null_player_data_silent":
+            return {"result": 0, "events": events}
         events += [("assert", ASSERT_LINE), ("report", NAME_WORD, ASSERT_SENTINEL), ("fatal", 0xFFFFFFFF)]
         return {"result": 0, "events": events}
     if case.get("lists_null"):
         return {"result": 0, "events": events}
-    if mutation == "null_player_data_silent":
-        return {"result": 0, "events": []}
     start = 0 if mutation == "start_at_zero" else 1
     limit = case["count"] + (1 if mutation == "bound_inclusive" else 0)
     matches = []

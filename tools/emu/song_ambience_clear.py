@@ -135,11 +135,12 @@ def verify(machine, case, bend=None):
         diff = [index for index in range(len(want_globals)) if got_globals[index] != want_globals[index]]
         problems.append(f"globals differ at {diff}")
     pattern = case["pattern"]
-    want_block = ([0] * zeros + pattern[zeros:])[:16]
-    raw = machine.read(BLOCK, 64)
-    got_block = [int.from_bytes(raw[4 * i:4 * i + 4], "little") for i in range(16)]
+    count = len(pattern)
+    want_block = [0] * zeros + pattern[zeros:]
+    raw = machine.read(BLOCK, 4 * count)
+    got_block = [int.from_bytes(raw[4 * i:4 * i + 4], "little") for i in range(count)]
     if got_block != want_block:
-        diff = [index for index in range(16) if got_block[index] != want_block[index]]
+        diff = [index for index in range(count) if got_block[index] != want_block[index]]
         problems.append(f"block differs at dwords {diff[:6]}")
     return problems
 

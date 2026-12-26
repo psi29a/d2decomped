@@ -17,7 +17,7 @@ FUN_004c5710 (EDI the unit, no stack words, plain RET, 156 bytes
     004c5749  PUSH EDI; CALL 0x64f460       ; a bow or crossbow class (ret 4):
               != 0 -> code back to 7, gate drops
     004c576a  CALL 0x63c9b0                 ; the hand item of unit +0x60 into
-              three out slots (cdecl, ret 0x10); 0 -> answer 7 at once
+              three out slots (four stack words, callee pops 0x10); 0 -> answer 7 at once
     otherwise the unit's random pair at +0x20/+0x24 advances by one full
     64-bit step (lo * 0x6ac690c5 + hi, carried), and when its new low byte
     masked with 0x3f is below 0x20 the answer becomes 8.

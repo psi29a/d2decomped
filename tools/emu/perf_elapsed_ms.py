@@ -147,25 +147,28 @@ class Rig:
         self.machine = emu.Emu(exe)
         machine = self.machine
         self.events = []
-        self.queue = []
+        self.qpc_answers = []
         self.qpf_answer = 0
         self.buffer = machine.alloc(8)
         machine.mu.mem_write(SNIPPET, bytes.fromhex("dd1d") + struct.pack("<I", self.buffer) + b"\xf4")
-        for at in (QPC_IMPORT, QPF_IMPORT):
+        for at, kind in ((QPC_IMPORT, "qpc"), (QPF_IMPORT, "qpf")):
             slot = machine.r32(at)
-            machine.slots[slot] = ("perf_import", self.on_import)
+            machine.slots[slot] = ("perf_" + kind, self.make_import(kind))
 
-    def on_import(self, _unused):
-        """Answer the import: write the next scripted qword where asked, and pop its word."""
-        mu = self.machine.mu
-        pointer = self.machine.r32(mu.reg_read(UC_X86_REG_ESP) + 4)
-        self.calls += 1
-        kind = "qpc" if self.calls <= self.n_qpc else "qpf"
-        self.events.append((kind, pointer))
-        value = self.queue.pop(0) if self.queue else self.qpf_answer
-        self.machine.w32(pointer, value & M32)
-        self.machine.w32(pointer + 4, (value >> 32) & M32)
-        return 0, 1
+    def make_import(self, kind):
+        """Build a callback bound to one import, so the log records the slot actually called."""
+        def on_import(_unused):
+            mu = self.machine.mu
+            pointer = self.machine.r32(mu.reg_read(UC_X86_REG_ESP) + 4)
+            self.events.append((kind, pointer))
+            if kind == "qpc":
+                value = self.qpc_answers.pop(0) if self.qpc_answers else 0
+            else:
+                value = self.qpf_answer
+            self.machine.w32(pointer, value & M32)
+            self.machine.w32(pointer + 4, (value >> 32) & M32)
+            return 0, 1
+        return on_import
 
     def run(self, case):
         """Run the block once, drain ST(0), and read back every observable."""
@@ -173,10 +176,8 @@ class Rig:
         mu = machine.mu
         (flag_in, base, elapsed, freq) = case
         self.events = []
-        self.n_qpc = (1 if flag_in == 0 else 0) + 1    # the baseline call, then the "now" call
-        self.calls = 0
-        self.queue = ([s64(base)] if flag_in == 0 else []) + [s64(base + elapsed), freq]
-        self.qpf_answer = 0x5A5A0000 + (elapsed & M32)
+        self.qpc_answers = ([s64(base)] if flag_in == 0 else []) + [s64(base + elapsed)]
+        self.qpf_answer = freq
         machine.w32(BASE_GLOBAL, base & M32)
         machine.w32(BASE_GLOBAL + 4, (base >> 32) & M32)
         machine.w32(FLAG_GLOBAL, flag_in)

@@ -88,12 +88,16 @@ class Rig:
         machine.hook(0x681BAF, lambda e: (e.w32(e.arg(0), 6), 0)[1], 0)
         machine.call(0x68C7D1, 1, limit=200000)         # __heap_init
         machine.call(0x688FBB, limit=200000)            # __mtinit
-        assert machine.call(0x68AD0C, limit=400000) & 0x80000000 == 0, "__ioinit failed"
+        if machine.call(0x68AD0C, limit=400000) & 0x80000000:
+            raise SystemExit("__ioinit failed")
         machine.w32(0x994C8C, machine.w_GetCommandLineA()[0])
         machine.w32(0x96D6B8, machine.call(0x68C641, limit=200000))
-        assert machine.call(0x68C588, limit=200000) & 0x80000000 == 0, "__setargv failed"
-        assert machine.call(0x68C30B, limit=200000) & 0x80000000 == 0, "__setenvp failed"
-        assert machine.call(0x681C95, 1, limit=400000) == 0, "__cinit failed"
+        if machine.call(0x68C588, limit=200000) & 0x80000000:
+            raise SystemExit("__setargv failed")
+        if machine.call(0x68C30B, limit=200000) & 0x80000000:
+            raise SystemExit("__setenvp failed")
+        if machine.call(0x681C95, 1, limit=400000) != 0:
+            raise SystemExit("__cinit failed")
         machine.hook(BNET_STATE, self.bnet_state, 0)
         machine.hook(VIRTUAL_SLOT, self.virtual_call, 0)
         machine.hook(DISPLAY, self.display, 0)

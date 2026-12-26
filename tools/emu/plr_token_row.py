@@ -5,7 +5,7 @@
 
 # gaps-runs: 0065b480
 
-cdecl two words, RET 8: the merged player token table's row getter
+two stack words, callee pops eight bytes (RET 8): the merged player token table's row getter
 (datatbls.md:825 — the merge stores Mode1 0x96d4dc, Mode2 0x96d4e0 and
 Mode3 0x96d4e4 = block + t * 0x34 with the count at 0x96d4d8). An index
 at or past the count answers 0 before anything else; a clear Mode1 is

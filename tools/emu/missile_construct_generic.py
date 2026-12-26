@@ -37,7 +37,7 @@ import struct
 from pathlib import Path
 
 import emu
-from unicorn.x86_const import UC_X86_REG_ECX, UC_X86_REG_EDX, UC_X86_REG_EIP
+from unicorn.x86_const import UC_X86_REG_ECX, UC_X86_REG_EDX, UC_X86_REG_EIP, UC_X86_REG_ESP
 
 FUNC = 0x4CDD10
 SHA256 = "631066c1649c4ea9ffe48bf97e24c00bca1f7a6759c21150f1a79982589adaaf"
@@ -46,6 +46,7 @@ FLAGS = 0x420                                  # the constant at block +0
 BLOCK_SIZE = 0x5C                              # the request block's size
 MAKE_ANSWER_DEFAULT = 0xFACE0001               # what the hooked maker answers
 CALL_LIMIT = 100_000
+SP_INIT = emu.STACK + emu.STACK_SIZE - 0x1000
 
 
 def require(condition, message):
@@ -174,7 +175,8 @@ class Rig:
         self.x_value, self.y_value = x_of(case), y_of(case)
         ret = machine.call(FUNC, case["a3"], case["a4"], ecx=unit_addr, edx=case["row"], limit=CALL_LIMIT)
         eip = machine.mu.reg_read(UC_X86_REG_EIP)
-        return {"events": list(self.events), "eip": eip, "ret": ret & 0xFFFFFFFF}
+        esp = machine.mu.reg_read(UC_X86_REG_ESP)
+        return {"events": list(self.events), "eip": eip, "esp": esp, "ret": ret & 0xFFFFFFFF}
 
 
 def model(case, mutation=None):
@@ -247,6 +249,9 @@ def check(exe, seed, count, mutation=None):
                     f"answer got=0x{got['ret']:08x} want=0x{want['ret']:08x}")
         if got["eip"] != emu.RET_MAGIC:
             return f"case {number} FUN_{FUNC:08x} did not return cleanly: eip=0x{got['eip']:08x}"
+        if got["esp"] != SP_INIT:
+            return (f"case {number} FUN_{FUNC:08x} row=0x{case['row']:x}: "
+                    f"esp got=0x{got['esp']:08x} want=0x{SP_INIT:08x}")
     return None
 
 

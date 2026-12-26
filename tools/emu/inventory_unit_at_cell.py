@@ -153,7 +153,8 @@ class Rig:
             """FUN_0063add0(&desc): slot index in EAX, EDI the inventory
             (ret 4)."""
             slot = current.mu.reg_read(UC_X86_REG_EAX)
-            first, second = self.dims_bytes[0], self.dims_bytes[1]
+            desc = current.arg(0) & 0xFFFFFFFF
+            first, second = current.read(desc, 2)
             self.events.append(("cell", slot, first, second))
             return self.cell_answer
 
