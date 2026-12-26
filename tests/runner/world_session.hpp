@@ -8,7 +8,9 @@
 
 #include "scenario.hpp"
 
+#include <character_store.hpp>
 #include <gamedata.hpp>
+#include <level.hpp>
 #include <state_hash.hpp>
 #include <world.hpp>
 
@@ -34,6 +36,9 @@ class WorldSession {
 public:
     // Throws std::runtime_error when the game data cannot be loaded; ScenarioError when the start level does not exist.
     WorldSession(const Scenario& scenario, const SessionConfig& config);
+    // Test-only: the session over made-up data (tests/test_data.hpp) and the one level it starts on, so a rule of the
+    // runner (the seal, the driver) runs without MPQs. The hero is a bare character: no items, no class tables.
+    WorldSession(const Scenario& scenario, game::GameData data, std::unique_ptr<game::Level> start);
     WorldSession(const WorldSession&) = delete;
     WorldSession& operator=(const WorldSession&) = delete;
 
@@ -54,6 +59,7 @@ public:
     [[nodiscard]] std::vector<std::string> take_events() { return game::take_event_lines(*world_, tick_ - 1); }
 
 private:
+    void start_world(const Scenario& scenario, const game::NewCharacter& made, const game::Level* start);
     std::uint32_t t0_;
     std::optional<game::GameData> data_;
     std::unique_ptr<game::World> world_;

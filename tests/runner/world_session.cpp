@@ -18,6 +18,7 @@
 #include <memory>
 #include <stdexcept>
 #include <string>
+#include <utility>
 #include <variant>
 #include <vector>
 
@@ -29,15 +30,35 @@ const char* setup_name(const SetupOp& operation) {
     return kNames[operation.index()];
 }
 
+// The scenario's own values, checked before any game data is read (so the check needs no MPQs).
+static const Scenario& checked(const Scenario& scenario) {
+    if (scenario.hero_class < 0 || scenario.hero_class > 6) throw ScenarioError("hero_class: " + std::to_string(scenario.hero_class) + " is not 0 to 6");
+    if (scenario.difficulty < 0 || scenario.difficulty > 2) throw ScenarioError("difficulty: " + std::to_string(scenario.difficulty) + " is not 0, 1 or 2");
+    return scenario;
+}
+
 WorldSession::WorldSession(const Scenario& scenario, const SessionConfig& config)
-    : t0_(scenario.origin_ms), data_(game::load_game_data(config.data_dir, config.patch_installer, scenario.seed)) {
+    : t0_(checked(scenario).origin_ms), data_(game::load_game_data(config.data_dir, config.patch_installer, scenario.seed)) {
     if (!data_) throw std::runtime_error("cannot load the game data from " + config.data_dir.string());
     game::wait_for_level_builds = true;   // levels are installed in id order, never "when a thread is done" (state_hash.hpp); a process-wide flag, never reset
     const game::Level* start = data_->level(scenario.start_level);
     if (!start) throw ScenarioError("start.level: no such level " + std::to_string(scenario.start_level));
-    if (scenario.difficulty < 0 || scenario.difficulty > 2) throw ScenarioError("difficulty: " + std::to_string(scenario.difficulty) + " is not 0, 1 or 2");
     d2d::rules::Rng rng{ scenario.hero_seed };
     auto made = game::new_character(*data_, scenario.hero_class, scenario.hero_name, scenario.hardcore, scenario.expansion, rng);
+    start_world(scenario, made, start);
+}
+
+WorldSession::WorldSession(const Scenario& scenario, game::GameData data, std::unique_ptr<game::Level> start)
+    : t0_(checked(scenario).origin_ms), data_(std::move(data)) {
+    const game::Level* level = start.get();
+    if (!level) throw ScenarioError("start.level: no level given");
+    data_->levels[level->id] = std::move(start);
+    game::NewCharacter bare;
+    bare.header.status = std::uint8_t(scenario.expansion ? 0x20 : 0);
+    start_world(scenario, bare, level);
+}
+
+void WorldSession::start_world(const Scenario& scenario, const game::NewCharacter& made, const game::Level* start) {
     game::Character character;
     character.character_class = scenario.hero_class;
     character.name = scenario.hero_name;

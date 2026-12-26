@@ -7,8 +7,10 @@
 
 #include <ai.hpp>
 #include <character.hpp>
+#include <colour_text.hpp>
 #include <d2s_items.hpp>
 #include <gamedata.hpp>
+#include <item_text.hpp>
 #include <level.hpp>
 #include <rules.hpp>
 #include <world.hpp>
@@ -66,8 +68,12 @@ void spawn(game::World& world, game::GameData& data, const setup::Spawn& operati
     }
 }
 
-void give(game::World& world, const setup::Give& operation) {
+void give(game::World& world, game::GameData& data, const setup::Give& operation) {
     if (operation.quality < 1 || operation.quality > 8) bad("give: quality " + std::to_string(operation.quality) + " is not 1..8 (low quality .. crafted)");
+    // Loot::land shows nothing for a code without an item_info row and a flippy animation; refuse that before Loot::put
+    // draws from the spawn rng, so a refused call leaves the stream where a run without it would have it
+    if (const auto info = data.rules.item_info.find(operation.code); info == data.rules.item_info.end() || info->second.flippy.empty())
+        bad("give: unknown item code \"" + operation.code + "\" or no ground animation");
     auto& loot = world.loot;
     const std::size_t before = loot.ground.size();
     const int next_before = loot.next_id;
@@ -77,7 +83,12 @@ void give(game::World& world, const setup::Give& operation) {
     if (!landing || landing->level != world.level) bad("give: no room for the item on this level");
     loot.put({ .code = operation.code, .quality = operation.quality }, float(hero.player.x), float(hero.player.y), 30, world.fight.spawning.game, world.now);
     if (loot.ground.size() == before || loot.next_id == next_before) bad("give: nothing landed: unknown item code \"" + operation.code + "\" or no ground animation");
-    loot.ground.back().item.identified = operation.identified;
+    auto& dropped = loot.ground.back();
+    dropped.item.identified = operation.identified;
+    // the cached label and colour follow the identified state, as Loot::put built them for its own default
+    const auto label = game::item_label(data, dropped.item, hero.character.header.active_difficulty());
+    dropped.label = d2d::tbl::colour_code(label.colour) + label.text;
+    dropped.rgb = game::text_rgb(label.colour);
 }
 
 }  // namespace
@@ -100,7 +111,7 @@ void apply_setup_op(game::World& world, game::GameData& data, const SetupOp& ope
     } else if (const auto* spawn_op = std::get_if<setup::Spawn>(&operation)) {
         spawn(world, data, *spawn_op);
     } else if (const auto* give_op = std::get_if<setup::Give>(&operation)) {
-        give(world, *give_op);
+        give(world, data, *give_op);
     } else if (const auto* level = std::get_if<setup::SetLevel>(&operation)) {
         if (level->level < 1 || std::size_t(level->level) > data.exp_next.size()) bad("set_level: level " + std::to_string(level->level) + " is not 1.." + std::to_string(data.exp_next.size()));
         hero.character.stats.values[std::size_t(d2d::d2s::kLevel)] = level->level;

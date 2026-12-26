@@ -2,24 +2,25 @@
 // test-links: game
 // test-sources: tests/runner/driver.cpp tests/runner/setup.cpp tests/runner/world_session.cpp
 // test-includes: tests/runner
-// The headless runner's setup operations and its seal (needs the game data, skips without): each of the eight operations
-// has a case that reads the state back, a bad value is an error that names the operation, and a setup call after the
-// first tick is refused, counted, and changes nothing.
+// The headless runner's setup operations on the game's own tables (needs the game data, skips without): each of the eight
+// operations has a case that reads the state back and a bad value is an error that names the operation. The seal and the
+// other rules that need no game table run without the data in test_runner_rules.
 #include <character.hpp>
+#include <colour_text.hpp>
 #include <d2s_items.hpp>
 #include <install.hpp>
+#include <item_text.hpp>
 #include <level.hpp>
 #include <scenario.hpp>
 #include <world_session.hpp>
 
 #include <algorithm>
 #include <cmath>
-#include <cstdint>
 #include <cstdio>
 #include <cstdlib>
 #include <exception>
 #include <filesystem>
-#include <stdexcept>
+#include <string>
 
 namespace fs = std::filesystem;
 using namespace d2d::runner;
@@ -72,6 +73,18 @@ int main() try {
     check(world.loot.ground.back().item.quality == 4, "give: the asked quality (4)");
     session.apply_setup(setup::Give{ "hax", 4, true });
     check(world.loot.ground.back().item.identified, "give: identified true applies to a quality that is unidentified by default");
+    {   // the ground label and its colour follow the override (Loot::put built them for the default)
+        const auto& dropped = world.loot.ground.back();
+        const auto label = game::item_label(session.data(), dropped.item, world.lead().character.header.active_difficulty());
+        check(dropped.label == d2d::tbl::colour_code(label.colour) + label.text && dropped.rgb == game::text_rgb(label.colour), "give: the label is the identified item's");
+        check(dropped.label.find("Hand Axe") != std::string::npos && dropped.label.size() > std::string("Hand Axe").size() + 1, "give: an identified magic hand axe's label carries its affix names, not the bare base name");
+    }
+    session.apply_setup(setup::Give{ "hax", 3, false });
+    {
+        const auto& dropped = world.loot.ground.back();
+        const auto label = game::item_label(session.data(), dropped.item, world.lead().character.header.active_difficulty());
+        check(!dropped.item.identified && dropped.label == d2d::tbl::colour_code(label.colour) + label.text, "give: identified false on a quality that is identified by default relabels it");
+    }
 
     session.apply_setup(setup::SetStat{ 14, 777 });
     check(world.lead().character.stats.get(d2d::d2s::kGold) == 777, "set_stat: the purse");
@@ -126,32 +139,14 @@ int main() try {
     check(throws<ScenarioError>([&] { session.apply_setup(setup::Quest{ 1, 0x10000 }); }), "quest flags that do not fit 16 bits are refused");
     check(session.refused_setups() == 0, "a bad value is not a seal refusal");
 
-    // The seal: the first tick closes setup, for every operation, also when that first tick throws.
-    {
-        WorldSession failing(scenario, config);
-        failing.world().turn_done = [] { throw std::runtime_error("turn_done"); };
-        check(throws<std::runtime_error>([&] { failing.step({}); }), "a first step whose turn_done throws propagates");
-        check(failing.sealed() && throws<SealedError>([&] { failing.apply_setup(setup::RngSeed{ 1 }); }), "a first step that threw still seals the session");
-    }
+    // The seal (the first tick, a refused call counted and changing nothing) runs on made-up data in test_runner_rules.
     session.step({});
-    check(session.sealed() && session.tick() == 1, "the first tick seals the session");
-    const SetupOp all[] = { setup::RngSeed{ 1 }, setup::Goto{ 2 }, setup::Spawn{ "zombie1", 1 }, setup::Give{ "hax" }, setup::SetLevel{ 3 },
-                            setup::SetStat{ 14, 1 }, setup::SetPoints{ 1, 1 }, setup::Quest{ 1, 1 } };
-    const auto before = session.state_hash();
-    const std::uint32_t rng_before = world.rng.low;
-    int refused = 0;
-    for (const auto& operation : all) refused += throws<SealedError>([&] { session.apply_setup(operation); });
-    check(refused == 8 && session.refused_setups() == 8, "all eight operations are refused after the first tick and counted");
-    const auto after = session.state_hash();
-    check(after.fnv == before.fnv && world.rng.low == rng_before, "the refused calls changed nothing (state hash and rng unchanged)");
-    check(after.sections.size() == before.sections.size() && std::equal(after.sections.begin(), after.sections.end(), before.sections.begin(), [](const auto& left, const auto& right) { return left.fnv == right.fnv; }), "the refused calls changed no hash section");
+    check(session.sealed(), "the first tick seals the session");
 
     // The scenario's own values: a bad start level or difficulty is an error that names it; difficulty 2 is the active one.
     {
         Scenario bad_level; bad_level.seed = 4660; bad_level.start_level = 99999;
         check(throws<ScenarioError>([&] { WorldSession made(bad_level, config); }), "an unknown start level is refused");
-        Scenario bad_difficulty; bad_difficulty.seed = 4660; bad_difficulty.difficulty = 3;
-        check(throws<ScenarioError>([&] { WorldSession made(bad_difficulty, config); }), "difficulty 3 is refused");
         Scenario classic; classic.seed = 4660; classic.expansion = false;
         WorldSession classic_session(classic, config);
         check(!classic_session.world().lead().character.expansion && !classic_session.world().lead().character.header.expansion(), "a classic scenario: the character and its header agree");

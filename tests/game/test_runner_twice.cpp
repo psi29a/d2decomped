@@ -10,7 +10,6 @@
 #include <driver.hpp>
 #include <install.hpp>
 #include <policies.hpp>
-#include <protocol.hpp>
 #include <scenario.hpp>
 #include <world_session.hpp>
 
@@ -93,20 +92,6 @@ std::vector<std::string> lines_of(const RunResult& result) {
     return lines;
 }
 
-// Stops after `stop` ticks (orders returns false), or names a player that is not in the game.
-class Stopper final : public Driver {
-public:
-    Stopper(int stop, int player) : stop_(stop), player_(player) {}
-    bool orders(int tick, const ReadView&, std::vector<PlayerOrder>& out) override {
-        if (tick == stop_) return false;
-        out.push_back({ player_, d2d::game::cmd::Move{ .x = 40.f, .y = 40.f, .fresh = true } });
-        return true;
-    }
-
-private:
-    int stop_, player_;
-};
-
 }  // namespace
 
 int main() try {
@@ -166,33 +151,7 @@ int main() try {
         check(lines == expected, every ? "checkpoint_every 7: every 7th tick and the last, equal to the every-tick lines" : "checkpoint_every 0: only the last tick");
     }
 
-    // The driver stops the run (orders returns false), and a player that is not in the game is an error that names the tick.
-    {
-        WorldSession session(base, config);
-        Stopper stop(10, 0);
-        const RunResult stopped = drive(session, stop, kTicks, 1);
-        check(stopped.ticks == 10 && stopped.checkpoints.size() == 10 && session.tick() == 10, "orders() false: the run stops before that tick");
-        for (const int every : { 7, 0 }) {   // an early stop still ends on a checkpoint, once
-            WorldSession early(base, config);
-            Stopper stopper(10, 0);
-            const RunResult cut = drive(early, stopper, kTicks, every);
-            std::vector<int> ticks;
-            for (const auto& checkpoint : cut.checkpoints) ticks.push_back(checkpoint.tick);
-            check(ticks == (every ? std::vector<int>{ 7, 10 } : std::vector<int>{ 10 }), "an early stop keeps the end checkpoint (interval 7 and 0)");
-        }
-        {   // a session that already ran: callbacks and checkpoints carry the session's tick, not the loop count
-            WorldSession advanced(base, config);
-            advanced.step({});
-            Stopper seen(10, 0);
-            const RunResult more = drive(advanced, seen, 1, 1);
-            check(more.ticks == 2 && more.checkpoints.size() == 1 && more.checkpoints[0].tick == 2, "drive on an advanced session labels the checkpoint with the session tick");
-        }
-        WorldSession other(base, config);
-        Stopper wrong(10, 1);
-        check(throws_scenario([&] { (void)drive(other, wrong, kTicks, 1); }) && other.tick() == 0, "an order for a player that is not in the game is refused before the tick");
-        Stopper negative(10, -1);
-        check(throws_scenario([&] { (void)drive(other, negative, kTicks, 1); }), "a negative player index is refused");
-    }
+    // The driver's rules (early stop, an advanced session, a player that is not in the game) run on made-up data in test_runner_rules.
 
     if (failures) return 1;
     std::printf("runner twice: ok\n");
