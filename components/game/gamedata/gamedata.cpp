@@ -997,12 +997,16 @@ void set_footprint(const Level& level, const Npc& npc, bool solid) {
     const int walk_width = level.ds1.width() * 5, walk_height = level.ds1.height() * 5;
     if (level.walk.size() != std::size_t(walk_width) * std::size_t(walk_height) || npc.root != "objects") return;
     const int center_x = int(npc.x * 5), center_y = int(npc.y * 5);
+    bool changed = false;
     for (int y = center_y - npc.size_y / 2; y < center_y - npc.size_y / 2 + npc.size_y; ++y)
         for (int x = center_x - npc.size_x / 2; x < center_x - npc.size_x / 2 + npc.size_x; ++x) {
             if (x < 0 || y < 0 || x >= walk_width || y >= walk_height) continue;
             auto& cell = level.walk[std::size_t(y) * std::size_t(walk_width) + std::size_t(x)];
-            cell = solid ? std::uint16_t(cell | npc.stamp) : std::uint16_t(cell & ~npc.stamp);
+            const auto stamped = solid ? std::uint16_t(cell | npc.stamp) : std::uint16_t(cell & ~npc.stamp);
+            changed |= stamped != cell;
+            cell = stamped;
         }
+    if (changed) ++level.footprint_changes;
 }
 
 int mode_index(std::string_view mode) {
