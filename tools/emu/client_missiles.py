@@ -17,16 +17,24 @@ A case is `id kind seed_lo seed_hi time way_x way_y`. Kinds:
     do28    FUN_004d5200 (CltParam1 15); time: age
     do35    FUN_004d72c0 (row 354); time: frames left
     do36    FUN_004d7400; time: frames left
-    do42    FUN_004d66e0 (row 379's 200, 25, 150; rows 380, 382 and its pull); time: frames left
-    hit1    FUN_004ced60 (radius 3, row 265, odds 1, its RandStart 5)
+    do42    FUN_004d66e0 with FUN_004d1300 (row 379's 200, 25, 150; rows 380, 382 and its pull); time: frames left
+    hit1    FUN_004cf250 with FUN_004cef50 and FUN_004ced60 (radius 3, row 265, odds 1, its RandStart 5)
     hit3    FUN_004cf300 (rows 51, 52..54)
-    hit12   FUN_004cddb0 (rows 69, 104, 105, radius 3, 100 frames, odds 75)
+    hit12   FUN_004cf500 with FUN_004cddb0 (rows 69, 104, 105, odds 75; its two calcs hooked: radius 3, 100 frames)
     hit19   0x4cfc80 (rows 163..165)
     hit39   FUN_004d1ec0 (its row's next two)
     hit41   0x4d1f50 with FUN_004c7700 (rows 365, 366), its target its own subtile
     hit48   FUN_004d2760 (rows 88, 89, 417: 15 frames, pace 1152; its frames and pace)
     hit50   FUN_004d0b90 (rows 456 and 423, 10 tries)
     hit14   FUN_004cf640 (rows 88, 89 and the subtile each faces)
+    hit31   FUN_004d14a0 (row time % 4 of 272, 273, 274, 417); its rate x 100 + its facing, time % 64
+    hit32   FUN_004d06f0 with FUN_004cef50 (rows 42, 265, radius 1, odds 2); the unit's overlays (FUN_00470390) hooked
+    hit52   FUN_004d0e00 with FUN_004d0b90 (rows 454, 456, 455, 10 tries), on nothing or a large monster
+    hit55   FUN_004d1040 (rows 482, 483, 484)
+    hit56   FUN_004d1110 (row 500); its facing, time % 64
+    hit57   FUN_004d11d0 with FUN_004cef50 (row 591, radius 10, odds 20)
+    hit60   FUN_004d1240 (rows 604, 621); its height
+A hit from hit14 on struck a unit when way_x is odd.
 And of the casts (components/game/fight/client_casts.cpp), at the target the caster's spot + (way_x, way_y):
     bone    FUN_004f3680 (row 218)
     blood   FUN_004c9490 (rows 18..20), its caster standing
@@ -41,9 +49,10 @@ import sys
 
 MASK = 0xFFFFFFFF
 KINDS = ("do4", "do6", "do17", "do20", "do21", "do22", "do28", "do36", "hit1", "hit3", "hit12", "hit19", "bone", "blood", "gore", "fists",
-         "do35", "do42", "hit39", "hit41", "hit48", "hit50", "hit14")
+         "do35", "do42", "hit39", "hit41", "hit48", "hit50", "hit14", "hit31", "hit32", "hit52", "hit55", "hit56", "hit57", "hit60")
 CASTS = ("bone", "blood", "gore", "fists")
-THROWN = ("do35", "do42", "hit39", "hit41", "hit48", "hit50", "hit14")
+THROWN = ("do35", "do42", "hit39", "hit41", "hit48", "hit50", "hit14", "hit31", "hit52", "hit55", "hit56", "hit60")
+MELTS = (272, 273, 274, 417)
 AT_X, AT_Y = 60, 70
 
 
@@ -95,10 +104,14 @@ def game(path, exe_path):
         "do22": row(5, [(0x1E, 286)], [(0x58, 3)]),
         "do28": row(6, [(0x1E, 115)], [(0x58, 15)]),
         "do35": row(12), "do42": 379, "hit39": row(10), "hit41": row(13), "hit48": row(14), "hit50": row(15),
-        "do36": 363, "hit1": 62, "hit3": row(7, [(0x2C, 51), (0x2E, 52), (0x30, 54)]), "hit12": 85, "hit19": row(8, [(0x2C, 163), (0x2E, 165)]),
+        "do36": 363, "hit1": row(62, [(0x2C, 265)], [(0x6C, 3), (0x70, 1)]), "hit3": row(7, [(0x2C, 51), (0x2E, 52), (0x30, 54)]), "hit12": row(85, [(0x2C, 69), (0x2E, 104), (0x30, 105)], [(0x70, 75)]), "hit19": row(8, [(0x2C, 163), (0x2E, 165)]),
         "bone": 0, "blood": 0, "gore": 0, "fists": 0,
-        "hit14": row(96, [(0x2C, 88), (0x2E, 89)]),
+        "hit14": row(96, [(0x2C, 88), (0x2E, 89)]), "hit32": row(277, [(0x2C, 42), (0x2E, 265)], [(0x6C, 1), (0x70, 2)]),
+        "hit52": row(452, [(0x2C, 454), (0x2E, 456), (0x30, 455)], [(0x6C, 10), (0x70, 15)]), "hit55": row(16, [(0x2C, 482), (0x2E, 483), (0x30, 484)]),
+        "hit56": row(499, [(0x2C, 500)]), "hit57": row(550, [(0x2C, 591)], [(0x6C, 10), (0x70, 20)]), "hit60": row(603, [(0x2C, 604), (0x2E, 621)], [(0x6C, 85)]),
     }
+    struck = exe.alloc(0x200)                        # a monster (type 1)
+    exe.w32(struck, 1)
     row(379, [(0x96, 200)], [(0x38, 25), (0x3C, 150)])
     child, child_path = exe.alloc(0x200), exe.alloc(0x200)
     exe.w32(child + 0x2C, child_path)
@@ -110,9 +123,6 @@ def game(path, exe_path):
     exe.w32(table + 0xB98, skills)
     exe.w32(table + 0xBA0, 1)
     exe.w32(skills + 0x114, 0x3333)                  # cltcalc1's marker: Sacrifice's 3
-    kinds_table = exe.alloc(12)
-    for slot, number in enumerate((69, 104, 105)):
-        exe.w32(kinds_table + 4 * slot, number)
 
     now, made = {}, []
 
@@ -143,7 +153,7 @@ def game(path, exe_path):
             off_x, off_y = off_x + emulator.s32(block + 0x1C), off_y + emulator.s32(block + 0x20)
         elif flags & 0x20 and now["kind"] == "do4":
             off_x, off_y = emulator.s32(block + 0x1C) - AT_X, emulator.s32(block + 0x20) - AT_Y
-        extra = {"do6": 1 if flags & 0x4000 else 0, "hit1": emulator.s32(block + 0x40), "hit12": emulator.s32(block + 0x4C)}.get(now["kind"], 0)
+        extra = {"do6": 1 if flags & 0x4000 else 0, "hit1": emulator.s32(block + 0x40), "hit32": emulator.s32(block + 0x40), "hit57": emulator.s32(block + 0x40), "hit12": emulator.s32(block + 0x4C)}.get(now["kind"], 0)
         made.append(f"{emulator.s32(block + 0x10)} {off_x} {off_y} {extra}")
         return 0
 
@@ -174,6 +184,14 @@ def game(path, exe_path):
     exe.stub(15, {0x64A300: 1})
     exe.hook(0x649EF0, faced, 4)
     exe.hook(0x648690, paced, 4)
+    exe.hook(0x6487F0, lambda _e: now["time"] % 64, 1)
+    exe.hook(0x6488A0, lambda emulator: noted(lambda e: e.arg(1))(emulator) if now["kind"] in ("hit31", "hit56") else 0, 2)
+    exe.hook(0x621780, noted(lambda emulator: emulator.arg(1) * 100 + int(made[-1].rsplit(" ", 1)[1])), 2)
+    exe.hook(0x4DA1D0, noted(lambda emulator: emulator.arg(3)), 4)
+    exe.hook(0x64A3E0, lambda emulator: emulator.r32(unit + 4), 1)
+    exe.stub(1, {0x4638A0: 0})                       # a large monster
+    exe.stub(0, {0x470390: 6})                       # an overlay on the unit
+    exe.stub(100, {0x64B7C0: 5})
     exe.stub(owner, {0x4639D0: 0})
     exe.stub(3, {0x646CA0: 4})
     exe.stub(1, {0x4648F0: 0})                       # a target: no sound
@@ -216,15 +234,11 @@ def game(path, exe_path):
             made.clear()
             now.update(kind=kind, time=int(time), x=int(way_x), y=int(way_y))
             exe.w32(unit, 3)
-            exe.w32(unit + 4, kinds[kind])
+            exe.w32(unit + 4, MELTS[int(time) % 4] if kind == "hit31" else kinds[kind])
             exe.w32(unit + 0x20, int(low))
             exe.w32(unit + 0x24, int(high))
             exe.w32(unit + 0x2C, path_record)
-            if kind == "hit1":
-                exe.call(0x4CED60, AT_Y, 3, 265, 0, 1, 1, 1, ecx=unit, edx=AT_X)
-            elif kind == "hit12":
-                exe.call(0x4CDDB0, 3, 3, 100, 75, ecx=unit, edx=kinds_table)
-            elif kind == "bone":
+            if kind == "bone":
                 exe.call(0x4F3680, 0, 1, 218, regs={"esi": unit})
             elif kind == "blood":
                 exe.mu.mem_write(skills + 0xEA, (18).to_bytes(2, "little"))
@@ -239,7 +253,10 @@ def game(path, exe_path):
                 exe.call(0x4D0B90, 10, 15, 456, 423, regs={"eax": unit})
             else:
                 exe.call({"do35": 0x4D72C0, "do42": 0x4D66E0, "hit39": 0x4D1EC0, "hit41": 0x4D1F50, "hit48": 0x4D2760, "do4": 0x4D34E0, "do6": 0x4D3630, "do17": 0x4D44B0, "do20": 0x4D47F0, "do21": 0x4D48B0, "do22": 0x4D49F0, "do28": 0x4D5200,
-                          "do36": 0x4D7400, "hit3": 0x4CF300, "hit19": 0x4CFC80, "hit14": 0x4CF640}[kind], ecx=unit)
+                          "do36": 0x4D7400, "hit3": 0x4CF300, "hit19": 0x4CFC80,
+                          "hit1": 0x4CF250, "hit12": 0x4CF500, "hit14": 0x4CF640, "hit31": 0x4D14A0, "hit32": 0x4D06F0, "hit52": 0x4D0E00,
+                          "hit55": 0x4D1040, "hit56": 0x4D1110, "hit57": 0x4D11D0, "hit60": 0x4D1240}[kind],
+                         ecx=unit, edx=struck if KINDS.index(kind) >= KINDS.index("hit14") and int(way_x) % 2 else 0)
             if kind in ("do20", "do22"):
                 signed = [value - (1 << 32) if value >> 31 else value for value in (now["x"] & MASK, now["y"] & MASK)]
                 made.append(f"way {signed[0]} {signed[1]} 0")

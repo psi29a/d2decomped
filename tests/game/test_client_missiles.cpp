@@ -67,7 +67,7 @@ struct Rows {
         at(265); by_id[265].rand_start = 5;
         for (const int id : { 42, 51, 52, 53, 54, 69, 104, 105, 115, 141, 163, 164, 165, 181, 285, 286, 364 }) at(id);
         for (const int flies : { 141, 285, 354, 365, 380, 382, 417, 456 }) by_id[flies].vel = 8;
-        for (const int stands : { 11, 12, 88, 89, 366, 423 }) at(stands);
+        for (const int stands : { 11, 12, 88, 89, 344, 345, 366, 423, 454, 455, 482, 483, 484, 500, 591, 604, 621 }) at(stands);
         by_id[417].vel = 6; by_id[417].range = 15;
         const auto kind = [&](int id) -> GameData::MissileInfo& { at(id); return by_id[id]; };
         auto& cloud = kind(1); cloud.clt_do = 4; cloud.clt_params = { 6, 2, 6, 0, 0 }; cloud.clt_sub_info = at(141);
@@ -86,6 +86,13 @@ struct Rows {
         auto& cold = kind(1014); cold.clt_hit = 48; cold.clt_rows = { at(88), at(89), at(417) };
         auto& meteor = kind(1015); meteor.clt_hit = 50; meteor.clt_hit_pars = { 10, 15, 0 }; meteor.clt_hit_subs = { at(456), at(423), nullptr, nullptr };
         auto& spike = kind(96); spike.clt_hit = 14; spike.clt_hit_subs = { at(88), at(89), nullptr, nullptr };
+        for (const int melts : { 272, 273, 274, 1417 }) { auto& ice = kind(melts); ice.clt_hit = 31; ice.clt_rows = { at(melts == 272 ? 344 : 345) }; }
+        auto& firehead = kind(277); firehead.clt_hit = 32; firehead.clt_hit_pars = { 1, 2, 0 }; firehead.clt_hit_subs = { at(42), at(265), nullptr, nullptr };
+        auto& boulder = kind(452); boulder.clt_hit = 52; boulder.clt_hit_pars = { 10, 15, 0 }; boulder.clt_hit_subs = { at(454), at(456), at(455), nullptr };
+        auto& debris = kind(16); debris.clt_hit = 55; debris.clt_hit_subs = { at(482), at(483), at(484), nullptr };
+        auto& vine = kind(499); vine.clt_hit = 56; vine.clt_hit_subs[0] = at(500);
+        auto& spawn = kind(550); spawn.clt_hit = 57; spawn.clt_hit_pars = { 10, 20, 0 }; spawn.clt_hit_subs[0] = at(591);
+        auto& nihlathak = kind(603); nihlathak.clt_hit = 60; nihlathak.clt_hit_pars = { 85, 0, 0 }; nihlathak.clt_hit_subs = { at(604), at(621), nullptr, nullptr };
         auto& potion = kind(7); potion.clt_hit = 3; potion.clt_hit_subs[0] = at(51); potion.clt_rows = { at(52), at(53), at(54) };
         auto& immolation = kind(85); immolation.clt_hit = 12; immolation.clt_hit_pars = { 0, 75, 0 }; immolation.clt_hit_subs = { at(69), at(104), at(105), nullptr };
         auto& shard = kind(8); shard.clt_hit = 19; shard.clt_rows = { at(163), at(164), at(165) };
@@ -149,14 +156,16 @@ std::string line_of(const Level& level, Rows& rows, const Case& given) {
     static const std::map<std::string, int> kRow{ { "do4", 1 }, { "do6", 2 }, { "do17", 9 }, { "do20", 1 }, { "do21", 4 }, { "do22", 5 }, { "do28", 6 }, { "do36", 363 },
                                                   { "hit1", 62 }, { "hit3", 7 }, { "hit12", 85 }, { "hit19", 8 },
                                                   { "do35", 1012 }, { "do42", 379 }, { "hit39", 10 }, { "hit41", 1013 }, { "hit48", 1014 }, { "hit50", 1015 },
-                                                  { "hit14", 96 } };
+                                                  { "hit14", 96 }, { "hit31", 272 }, { "hit32", 277 }, { "hit52", 452 }, { "hit55", 16 }, { "hit56", 499 }, { "hit57", 550 }, { "hit60", 603 } };
+    static constexpr std::array kMelts{ 272, 273, 274, 1417 };
     const auto row = kRow.find(given.kind);
     if (row == kRow.end()) throw std::invalid_argument("no kind " + given.kind);
     std::vector<Missile> laid;
     std::vector<int> undrawn;
     const ClientMissiles client{ level, kNow, laid, undrawn };
     Missile missile;
-    missile.info = rows.at(row->second);
+    missile.info = rows.at(given.kind == "hit31" ? kMelts[std::size_t(given.time % 4)] : row->second);
+    if (given.kind == "hit31" || given.kind == "hit56") missile.dir = given.time % 64;
     missile.x = centre(kAtX); missile.y = centre(kAtY);
     const bool by_left = given.kind == "do4" || given.kind == "do35" || given.kind == "do36" || given.kind == "do42";
     missile.born = by_left ? kNow : kNow - std::uint32_t(given.time) * 40;
@@ -180,7 +189,8 @@ std::string line_of(const Level& level, Rows& rows, const Case& given) {
         client_missile_do(client, missile);
     } else {
         missile.clt_burn = std::pair{ 3, 100 };
-        client_missile_hit(client, missile, false);
+        const bool may_strike = std::ranges::contains(std::array{ 14, 31, 32, 52, 55, 56, 57, 60 }, missile.info->clt_hit);
+        client_missile_hit(client, missile, may_strike && given.way_x % 2 != 0);
     }
     for (const auto& made : laid) {
         const bool flies = made.velocity_x != 0 || made.velocity_y != 0 || made.motion.toss.frames > 0;
@@ -194,7 +204,13 @@ std::string line_of(const Level& level, Rows& rows, const Case& given) {
             else add(std::to_string(made.info->id), made.way_x, made.way_y, made.motion.toss.frames * 10000 + pace);
             continue;
         }
-        const int extra = given.kind == "do42" ? -made.motion.toss.pull / 2048 : given.kind == "hit1" ? int(kNow - made.born) / 40 : given.kind == "hit12" ? int(made.dies - kNow) / 40 : 0;
+        int extra = 0;
+        if (given.kind == "do42") extra = -made.motion.toss.pull / 2048;
+        else if (given.kind == "hit1" || given.kind == "hit32" || given.kind == "hit57") extra = int(kNow - made.born) / 40;
+        else if (given.kind == "hit12") extra = int(made.dies - kNow) / 40;
+        else if (given.kind == "hit31") extra = made.anim_rate * 100 + made.dir;
+        else if (given.kind == "hit56") extra = made.dir;
+        else if (given.kind == "hit60") extra = made.motion.position[2];
         add(std::to_string(made.info->id), flies ? made.way_x : subtile(made.x) - kAtX, flies ? made.way_y : subtile(made.y) - kAtY, extra);
     }
     if (given.kind == "do20" || given.kind == "do22") add("way", missile.way_x, missile.way_y, 0);

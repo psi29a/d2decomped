@@ -1769,6 +1769,7 @@ then the hit functions, in id order):
 | `FUN_004cf640` | hit 14 | Freezing Arrow's and Glacial Spike's ice: a freezingarrowexp1, and a freezingarrowexp2 facing each way of one of three sets (4, 4 or 3 ways, `0x6db008`), turned by a random eighth |
 | `0x4cfc80` | hit 19 | one of the impacts from CltHitSubMissile1 to 2 by number |
 | `0x4ccca0` | hit 34 | nothing: its unit (`FUN_004639d0`, the dying Mephisto `FUN_0046b9a0` handed it at `+4`) gains `+0xc8` bit 0x40000, not drawn; mephistodonotdraw's, at its Range's end (70, AlwaysExplode). d2d: `Monster::undrawn` |
+| `FUN_004d06f0` through `FUN_004cef50` | hit 32 | a Vampire's firehead: an explodingarrowexp and a disc of fireexplosion2. It also puts overlay 0x97 (`FUN_00470390`) on the unit it struck, which d2d doesn't draw |
 | `0x4d0920` through `FUN_004cddb0` | hit 36 | a Hell Meteor's fires, three in four, 25 frames -12..12 |
 | `FUN_004d1ec0` | hit 39 | half the Maggot Queen's gore leaves one of the two rows after its own |
 | `0x4d1f50` through `FUN_004c7700` | hit 41 | Duriel's rock: three pieces thrown apart, and smoke |
@@ -1793,7 +1794,12 @@ straight on, unseen). `tests/game/test_lobbed.cpp`.
 A row with AlwaysExplode goes off at its Range's end too (`FUN_004d2d70`), so
 Blizzard's shards break on the ground. `tools/emu/client_missiles.py` runs
 the kinds its `KINDS` lists in game.exe and prints every `FUN_004cd540` request and the
-seed after; `tests/game/test_client_missiles.cpp` gives the same lines.
+seed after; `tests/game/test_client_missiles.cpp` gives the same lines. Not
+compared: the overlays a hit puts on a unit, the calcs that give hit 12 its
+radius and frames, and `FUN_004d0e00`'s test for a large monster (the server's
+hit 47 makes it first, so d2d's client hit isn't asked on another).
+`FUN_004d0b90` throws row 0x1c8 (456, moltenboulder-flyingrocks) whatever the
+column says; d2d reads the column, which holds that row for both that use it.
 
 Several client functions send what the server's do or hit function sends too,
 from columns of their own (CltParam1..5 for Param1..5, cHitPar1..3 for
