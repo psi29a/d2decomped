@@ -24,7 +24,7 @@ HostLeap::HostLeap(std::pair<float, float> from, std::pair<float, float> goal, i
     const auto apart = [](float there, float here) { return int(std::floor(there * 5)) - int(std::floor(here * 5)); };
     toss_ = d2d::rules::leap_toss(d2d::rules::ai_distance(apart(goal.first, from.first), apart(goal.second, from.second)), std::max(velocity, 1));
     const auto flight = std::uint32_t(std::ceil(length_ / pace_ - 1e-3f)) * 40;
-    lands_ = std::max(began + std::uint32_t(landing) * row_ms_, takes_off_ + flight);
+    lands_ = began + std::max(std::uint32_t(landing) * row_ms_, std::uint32_t(takeoff) * row_ms_ + flight);
 }
 
 LeapPose HostLeap::at(std::uint32_t now_ms) const {

@@ -62,6 +62,9 @@ int main() try {
     // The world's clock wraps.
     const HostLeap late({ 3.f, 7.f }, { 5.f, 7.f }, takeoff, landing, 6, kRow, 9, 0xffffffd8u);
     check(late.at(0).jump.frames > 0 && late.at(18 * 40).x == 5.f, "over the clock's wrap");
+    // ... between its landing row and where the flight ends.
+    const HostLeap split({ 3.f, 7.f }, { 5.f, 7.f }, takeoff, landing, 6, kRow, 9, 0xffffff38u);
+    check(split.at(0xffffffd8u).jump.frames > 0 && split.at(0x22f).jump.frames > 0 && split.at(0x230).x == 5.f, "still up at its landing row, before the wrap");
     std::puts("OK: a joined game's leaps");
     return 0;
 } catch (const std::exception& error) {
