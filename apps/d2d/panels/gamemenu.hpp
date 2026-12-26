@@ -49,6 +49,8 @@ struct GameMenu {
 
     std::array<bool, d2d::extras::kCount> extra_on{};   // d2d's on/off options as they are now, by extras::kExtras
     std::array<bool, d2d::extras::kCount> extra_changed{};   // those switched this frame: the caller applies and keeps them
+    std::array<bool, d2d::extras::kCount> extra_unsaved{};   // those d2d.cfg doesn't have yet: the tip says so, the caller tries again
+    bool perspective_picked = false, contrast_picked = false;   // the player's own: look_3d leaves them
 
     GameMenu();
     void show(int which);

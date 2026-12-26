@@ -961,6 +961,7 @@ struct ClientSession {
     d2d::rules::LightQuality light_quality;    // the Video Options row and the frame rate (FUN_00475780)
     MiniPanel mini;                        // the mini-panel (UI 0x15) and the HUD's button for it
     std::function<void(std::size_t extra, bool enabled)> on_extra;   // main applies one of the menu's D2D Options (extras::kExtras)
+    bool auto_party = true;                // the "autoparty" option, the World's from the next game (enter)
     std::filesystem::path cfg_file;        // where the menu's volumes are kept (d2d.cfg; empty: not kept)
 
     ClientSession(const Scene* game_scene, CharCreateUI& player_character, int start_x = -1, int start_y = -1)
@@ -1010,6 +1011,7 @@ struct ClientSession {
     // panels, the automap and the mini-panel; closing reopens those two.
     void open_game_menu();
     void close_game_menu();
+    void save_extras();   // D2D Options switched and not yet in d2d.cfg
 
     // One InGame frame: keys, panels, clicks, walking, NPCs, then the render.
     // Esc with nothing open opens the game menu; its Exit saves and goes

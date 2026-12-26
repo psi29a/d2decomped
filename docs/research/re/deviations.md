@@ -27,7 +27,7 @@ one run with `--toggle name=off[,name=off...]` (components/extras/extras.hpp `kE
 `hit_flash` (improvement 29, off by default),
 `coloured_light` (improvement 30, off by default),
 `smooth_floors` (improvement 32, off by default),
-`look_3d` (improvement 33, off by default; `--toggle` only, as it sets several).
+`look_3d` (improvement 33, off by default).
 `--toggle scalemode=pixelart|nearest|linear` picks the upscale filter (Additions).
 
 ## Improvements

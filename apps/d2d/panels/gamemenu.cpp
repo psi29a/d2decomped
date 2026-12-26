@@ -241,6 +241,12 @@ void GameMenu::changed(Audio& audio, int row) {
     if (const int extra = kMenus[menu].rows[std::size_t(row)].extra; extra >= 0) {
         extra_on[std::size_t(extra)] = value[std::size_t(menu)][std::size_t(row)] != 0;
         extra_changed[std::size_t(extra)] = true;
+        if (d2d::extras::kExtras[std::size_t(extra)].name != d2d::extras::kLook) return;
+        for (std::size_t part = 0; part < d2d::extras::kCount; ++part)   // its parts go with it
+            if (d2d::extras::in_look(d2d::extras::kExtras[part].name)) {
+                extra_on[part] = extra_on[std::size_t(extra)];
+                extra_changed[part] = true;
+            }
         return;
     }
     const auto name = kMenus[menu].rows[std::size_t(row)].name;
@@ -266,7 +272,7 @@ void GameMenu::changed(Audio& audio, int row) {
     }
     else if (name == "Perspective") {                         // 0x47d130: kept and drawn from the next frame
         g_perspective = value[std::size_t(menu)][std::size_t(row)] != 0;
-        perspective_changed = true;
+        perspective_changed = perspective_picked = true;
         return;
     }
     else if (name == "BlendShadow") {                         // FUN_0047d040: kept, then the drivers' record
@@ -284,7 +290,8 @@ void GameMenu::changed(Audio& audio, int row) {
             // 0x47d2b0
             // 0x4f52b0: Contrast set.
             d2d::palette::Palette::set_ramp(d2d::palette::Palette::gamma(), d2d::palette::slider_value(steps, d2d::palette::kContrastMin, d2d::palette::kContrastMax, position));
-        (name == "Gamma" ? gamma_changed : contrast_changed) = true;
+        if (name == "Gamma") gamma_changed = true;
+        else contrast_changed = contrast_picked = true;
         return;
     }
     else return;
@@ -374,9 +381,9 @@ void GameMenu::slide(const Scene& scene, Audio& audio, int mouse_x, int mouse_y)
 
 GameMenu::Action GameMenu::input(const Scene& scene, Audio& audio, const Mouse& mouse, const std::vector<SDL_Keycode>& keys, std::uint32_t now_ms) {
     Action action = kNone;
-    const auto shown = rows();
-    const int count = int(shown.size());
     for (const auto key : keys) {
+        const auto shown = rows();                         // each key's: the one before may have opened another menu
+        const int count = int(shown.size());
         if (key == SDLK_DOWN || key == SDLK_UP) {          // 0x47d8a0 / 0x47d920: past titles and greyed rows
             const int dir = key == SDLK_DOWN ? 1 : count - 1;
             int next = sel;
@@ -456,6 +463,7 @@ void GameMenu::draw(const Canvas& framebuffer, const Scene& scene) const {
         const auto& option = d2d::extras::kExtras[std::size_t(extra)];
         std::string tip(option.tip);
         if (option.when == d2d::extras::When::NextGame) tip += " A change counts from the next game.";
+        if (extra_unsaved[std::size_t(extra)]) tip += " Couldn't save this: it counts until you quit.";
         const auto width_of = [&](char16_t unit) {
             const auto* glyph = scene.font.find(unit);
             return glyph ? int(glyph->width) : 0;

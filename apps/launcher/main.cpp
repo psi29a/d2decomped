@@ -929,6 +929,8 @@ private:
             groups.push_back(new QVBoxLayout(box));
             pageLayout->addWidget(box);
         }
+        QCheckBox* look = nullptr;             // look_3d, and the boxes it ticks
+        std::vector<QCheckBox*> look_parts;
         for (const auto& extra : d2d::extras::kExtras) {
             auto* box = cfgCheckBox(QString::fromUtf8(extra.label.data(), qsizetype(extra.label.size())), std::string(extra.name), "1", "0");
             {
@@ -942,7 +944,10 @@ private:
             box->setToolTip(tip->text());
             groups[std::size_t(extra.group)]->addWidget(box);
             groups[std::size_t(extra.group)]->addWidget(tip);
+            if (extra.name == d2d::extras::kLook) look = box;
+            if (d2d::extras::in_look(extra.name)) look_parts.push_back(box);
         }
+        if (look) connect(look, &QCheckBox::toggled, &dialog, [look_parts](bool checked) { for (auto* part : look_parts) part->setChecked(checked); });
         auto* cap = new QSpinBox(&dialog);   // below the page: a wheel that scrolls it can't turn this
         cap->setRange(0, 1000);
         cap->setSpecialValueText(tr("Display's refresh"));   // 0

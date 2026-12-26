@@ -23,7 +23,8 @@ int main() try {
     std::set<std::string_view> names, labels;
     std::size_t in_group[std::size(kGroupNames)]{};
     for (const auto& extra : kExtras) {
-        assert(names.insert(extra.name).second && labels.insert(extra.label).second);
+        const bool new_name = names.insert(extra.name).second, new_label = labels.insert(extra.label).second;
+        assert(new_name && new_label);
         assert(!extra.label.empty() && extra.label.size() <= kMaxLabel && !extra.tip.empty());
         ++in_group[std::size_t(extra.group)];
         assert(kExtras[index_of(extra.name)].name == extra.name);
@@ -32,7 +33,7 @@ int main() try {
     assert(index_of("no_such_option") == kCount);
 
     // Off until a player asks; every other one is on.
-    const std::set<std::string_view> off{ "direct_casts", "dismiss_effects", "coloured_light", "hit_flash", "smooth_floors", "wasd_move", "touch_classic_hud" };
+    const std::set<std::string_view> off{ "direct_casts", "dismiss_effects", "coloured_light", "hit_flash", "look_3d", "smooth_floors", "wasd_move", "touch_classic_hud" };
     const d2d::userdir::Config empty;
     for (const auto& extra : kExtras) assert(value(empty, extra) == !off.contains(extra.name));
 
@@ -48,6 +49,12 @@ int main() try {
             cfg[key] = odd;
             assert(value(cfg, extra) == extra.fallback);
         }
+    }
+    // look_3d turns its parts on with it, but not one d2d.cfg names itself; no other option follows it.
+    const d2d::userdir::Config look{ { "look_3d", "1" }, { "hit_flash", "0" } };
+    for (const auto& extra : kExtras) {
+        const bool follows = extra.name == kLook || extra.name == "coloured_light" || extra.name == "smooth_floors";
+        assert(value(look, extra) == (follows || value(empty, extra)));
     }
     assert(known_names().starts_with("autoloot, autoparty, ") && known_names().ends_with(", touch_classic_hud"));
     std::puts("OK: d2d's on/off options");
