@@ -58,7 +58,8 @@ CODE_TAIL = 0x8510007B     # wrong trailing word report site
 TAG_OK = 0x6F6D            # the 'mo' tag word at [p-2] (block header dword 3, chat-ignorelist.md)
 TAG_BAD = 0x1235           # a wrong tag planted for the bad-tag cases
 TAIL_OK = 0x12B1           # the trailing word written when bit 0 is set (chat-ignorelist.md)
-DECOY = 0xBEEF             # what every non-target read returns: shifted reads of the tail mutants
+DECOY = 0xBEEF             # planted at user+4 (tag_offset_wrong target) and, when tail_ok
+                           # is false, at the real tail; other reads return 0
 D_EBX = 0xB3E8C0DE         # what the caller's registers hold; only EAX changes through the calls
 D_ESI = 0xC1E51DE5
 D_EDI = 0xD1DA24D0
