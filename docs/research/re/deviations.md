@@ -17,7 +17,8 @@ d2d copies.
 **Visible:** can a player tell?
 
 **Toggles:** an improvement that changes what a player sees can be turned
-off with `--toggle name=off[,name=off...]` (apps/d2d/main.cpp `kToggles`):
+off in the game's Options, D2D Options (improvement 34), in the launcher's Game options, by `name = 0` in d2d.cfg, or for
+one run with `--toggle name=off[,name=off...]` (components/extras/extras.hpp `kExtras`):
 `light_grid` (improvement 1), `trans_roof` (improvement 4), `autoloot` (improvement 5),
 `autoparty` (improvement 7), `pad_controls` (improvement 11), `coop_lobby` (improvement 12),
 `splash_centre` (improvement 14), `click_keys` (improvement 15), `unit_slide` (improvement 16),
@@ -26,7 +27,7 @@ off with `--toggle name=off[,name=off...]` (apps/d2d/main.cpp `kToggles`):
 `hit_flash` (improvement 29, off by default),
 `coloured_light` (improvement 30, off by default),
 `smooth_floors` (improvement 32, off by default),
-`look_3d` (improvement 33, off by default).
+`look_3d` (improvement 33, off by default; `--toggle` only, as it sets several).
 `--toggle scalemode=pixelart|nearest|linear` picks the upscale filter (Additions).
 
 ## Improvements
@@ -66,6 +67,7 @@ off with `--toggle name=off[,name=off...]` (apps/d2d/main.cpp `kToggles`):
 | 31 | A player's name of 20 bytes or more in S->C 0x59 | `FUN_0053e8f0` copies the name with the bound 0x7fffffff: past 19 bytes it runs on past the 26-byte packet, over the builder's stack and its cookie (bugs.md 104) | `scmd::assign_player` keeps the name's first 16 bytes, the bytes game.exe's packet holds. No toggle: game.exe's behaviour is a memory overrun | Names are at most 15 characters, so it is latent | no | net/d2gs/scmd.cpp `assign_player`; test_scmd_builders |
 | 32 | Smooth floors | Glide and Direct3D blend a floor's first layer between its pixels where Levels.txt FloorFilter is 1 (`FUN_004de730`, `FUN_0050d6a0`, `FUN_006b9170`); DirectDraw and GDI don't (video-drivers.md "What the 3D drivers add") | Off, as the software drivers; `--toggle smooth_floors=on` draws them on every renderer, and the world blends in RGB with it as with coloured light. A see-through pixel beside a floor's edge counts as the edge's own, so tiles meet without a seam | d2d looks like the software drivers, and only the 3D ones have it | yes, when on | draw_list.cpp `smoothed`; test_floor_look, test_draw_list, test_gpu_renderer |
 | 33 | The 3D drivers' look | Comes with Glide or Direct3D; Glide's Contrast also starts at 0, the power curve that lifts dark colours, where the others start at 100 (`FUN_004f8ea0`, video-drivers.md) | Off; `--toggle look_3d=on` is improvements 29, 30 and 32, Perspective (GPU renderers) and Contrast 0. A Perspective or Contrast in d2d.cfg wins, a toggle named after it too, and Gamma and Contrast are each saved only when moved | One switch, and coloured light's nights stay readable | yes, when on | main.cpp `g_look_3d`; the parts have the tests |
+| 34 | Options' rows | Sound, Video, Automap, Configure Controls and Previous (0x714210, menu.md) | A sixth, D2D OPTIONS, above Configure Controls: a page each for Gameplay, Display, Effects and Controls with d2d's own on/off options, the same ones as the launcher's Game options and `--toggle`. A change counts at once (autoparty and coop_lobby: from the next game) and is kept in d2d.cfg as `name = 1` or `0`; what `--toggle` set is for that run and isn't kept. Its words are drawn in the game's fonts: there are no pictures of them. No toggle | Players found these only on the command line | yes | gamemenu.cpp `kExtrasMenu`, components/extras/extras.hpp; test_extras, smoke_d2d.py |
 
 ## Approximations
 

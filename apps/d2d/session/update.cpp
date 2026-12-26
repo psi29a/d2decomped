@@ -41,6 +41,7 @@
 #include <d2gs/c2s.hpp>
 #include <d2s.hpp>
 #include <d2s_items.hpp>
+#include <extras.hpp>
 #include <help_button.hpp>
 #include <hire_list.hpp>
 #include <hud_globe.hpp>
@@ -496,6 +497,13 @@ auto ClientSession::update(const Canvas& framebuffer, const Mouse& frame_mouse, 
             if (std::exchange(game_menu.perspective_changed, false) && !cfg_file.empty()
                 && !d2d::userdir::save_cfg(cfg_file, { { "perspective", g_perspective ? "1" : "0" } }))
                 d2d::log::warn("d2d.cfg: the perspective not saved");
+            for (std::size_t extra = 0; extra < d2d::extras::kCount; ++extra) {   // d2d's own: only those switched here, not what --toggle set
+                if (!std::exchange(game_menu.extra_changed[extra], false)) continue;
+                const bool enabled = game_menu.extra_on[extra];
+                const std::string name(d2d::extras::kExtras[extra].name);
+                if (on_extra) on_extra(extra, enabled);
+                if (!cfg_file.empty() && !d2d::userdir::save_cfg(cfg_file, { { name, enabled ? "1" : "0" } })) d2d::log::warn("d2d.cfg: {} not saved", name);
+            }
             if (action != GameMenu::kNone) close_game_menu();
             if (action == GameMenu::kControls) {          // CfgOptions (0x47f400): UI 0xb
                 controls.family = pad_family;
