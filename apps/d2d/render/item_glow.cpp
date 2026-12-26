@@ -4,6 +4,7 @@
 #include "items/loot_rank.hpp"
 #include "render/draw_list.hpp"
 
+#include <item_text.hpp>
 #include <light_colour.hpp>
 #include <palette.hpp>
 #include <picture.hpp>
@@ -50,7 +51,7 @@ const Shape& pool() {                                    // flat on the ground: 
 }
 
 const Shape& column() {                                  // a thin bright core in a softer sheath, gone at the top
-    static const Shape shape = shape_of(30, 420, [](float across, float down) {
+    static const Shape shape = shape_of(30, kBeamHeight, [](float across, float down) {
         const float inward = 1 - std::abs(across * 2 - 1), foot = std::min(1.f, (1 - down) * 30);
         return down * foot * (.4f * inward * inward + .6f * std::pow(inward, 6.f));
     });
@@ -82,13 +83,14 @@ std::optional<ItemGlow> item_glow(const d2d::rules::Tables& tables, std::string_
     if (!g_item_glow) return std::nullopt;
     constexpr int kHighRune = 55;                        // Misc.txt level: Vex and up
     // The labels' colours, but as light: a unique's own is a dull tan.
-    constexpr d2d::rules::LightColour kBlue{ 80, 110, 255 }, kGreen{ 40, 255, 50 }, kYellow{ 255, 225, 60 }, kGold{ 255, 150, 40 }, kOrange{ 255, 120, 20 };
+    constexpr d2d::rules::LightColour kBlue{ 80, 110, 255 }, kGreen{ 40, 255, 50 }, kYellow{ 255, 225, 60 }, kGold{ 255, 150, 40 }, kOrange{ 255, 120, 20 }, kRed{ 255, 50, 40 };
     const auto best = [](d2d::rules::LightColour colour) { return ItemGlow{ colour, 230, 11, 120, true }; };
     const auto good = [](d2d::rules::LightColour colour) { return ItemGlow{ colour, 150, 9, 80, false }; };
-    if (const auto look = tables.item_info.find(std::string(code)); look != tables.item_info.end() && look->second.type == "rune") {
-        const auto row = tables.item_base.find(std::string(code));
+    const auto row = tables.item_base.find(std::string(code));
+    if (const auto look = tables.item_info.find(std::string(code)); look != tables.item_info.end() && look->second.type == "rune")
         return row != tables.item_base.end() && row->second.level >= kHighRune ? best(kOrange) : good(kOrange);
-    }
+    // A quest item from an easier difficulty.
+    if (rgb == d2d::game::text_rgb(d2d::game::kTextRed) && row != tables.item_base.end() && row->second.quest != 0) return best(kRed);
     switch (shown_quality(rgb)) {
         case 7: return best(kGold);
         case 5: return best(kGreen);

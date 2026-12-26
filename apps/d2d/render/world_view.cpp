@@ -622,7 +622,9 @@ void list_world(DrawList& list, int screen_w,
             // Its motion record moves its draw (FUN_004da350's offsets, FUN_00471ec0): culled where it's drawn.
             const auto lifted = d2d::rules::motion_screen(in_air(unit, elapsed_ms));
             const int anchor_x = ground_x + lifted.x, anchor_y = ground_y + lifted.y;
-            if (anchor_x < -200 || anchor_x > screen_w + 200 || anchor_y < -100 || anchor_y > ui_height() + 300) continue;
+            if (anchor_x < -200 || anchor_x > screen_w + 200 || anchor_y < -100) continue;
+            const bool only_beam = anchor_y > ui_height() + 300;
+            if (only_beam && (!unit.sprite || !unit.glow || !unit.glow->beam || anchor_y > ui_height() + kBeamHeight)) continue;
             if (!camera.reaches(ground_x, ground_y)) continue;
             // Under the camera our own player keeps its size (FUN_00470ec0 turns it off for them).
             const bool own = unit.npc == -1 && unit.overlay_class == 1;
@@ -722,6 +724,7 @@ void list_world(DrawList& list, int screen_w,
                 const auto* flippy = flippy_frame(*unit.sprite, elapsed_ms - unit.mode_ms);
                 if (!flippy) continue;
                 if (unit.glow) list_beam(list, *unit.glow, anchor_x, anchor_y, ui_height(), elapsed_ms - unit.mode_ms);
+                if (only_beam) continue;
                 list_sprite(list, *flippy, upal, anchor_x, anchor_y, Mix::opaque, tint);
                 bounds = { anchor_x + flippy->offset_x, anchor_y + flippy->offset_y - int(flippy->height) + 1,
                       anchor_x + flippy->offset_x + int(flippy->width), anchor_y + flippy->offset_y + 1 };

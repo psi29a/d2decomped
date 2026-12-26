@@ -16,6 +16,8 @@ namespace d2d::client {
 
 inline bool g_item_glow = true;          // --toggle item_glow=off
 
+inline constexpr int kBeamHeight = 420;
+
 struct ItemGlow {
     d2d::rules::LightColour colour;
     int strength = 0;                    // of 255, at the middle
