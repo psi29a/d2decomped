@@ -204,7 +204,7 @@ and each +0xd4 / +0xd8 in the table below); no oracle run. d2d:
 0x4a40a4: `FUN_00478590`), and the host's `FUN_00546040` answers S->C 0x52: one byte for each quest word, the
 record's +0xe8 callback or `FUN_00543f90`, with no act test; a record whose own log (+0xb) is 0 is skipped and
 reads 0. a2q2's starts at 0xd (0x59ebd4) and a3q2's at 1 (`FUN_005bda30`), so those two are always worked out. The
-client takes it whole (`FUN_004a40d0`): the Quest Log button's press ends and the open log picks its quest again
+client takes it whole (`FUN_004a40d0`): the Quest Log button's press ends, log open or shut (0x7bf2b0), and the open log picks its quest again
 (`FUN_004a3220(act, 1)`). So a log that moved with no 0x5d, or while the player was in another act, is stale only
 till the log is next opened. In `FUN_00543f90` the case that keeps log 4 is record 10's (0x544012), a2q3, quest 11;
 the state a record is over from (+0xd) is 4 for a4q1 .. a4q3. d2d: `cmd::UpdateQuests`, `ev::QuestLogs`,

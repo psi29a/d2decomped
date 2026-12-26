@@ -649,7 +649,9 @@ auto World::deal(const Command& command, std::uint32_t now_ms) -> bool {
             return true;
         }
         if (std::holds_alternative<cmd::UpdateQuests>(command)) {
-            if (!hosted_quests) actor->events.push_back(ev::QuestLogs{ current_quest_logs(quests()) });
+            if (hosted_quests) return true;
+            std::erase_if(actor->events, [](const Event& event) { return std::holds_alternative<ev::QuestLogs>(event); });   // one answer a View
+            actor->events.push_back(ev::QuestLogs{ current_quest_logs(quests()) });
             return true;
         }
         if (const auto* message = std::get_if<cmd::QuestMessage>(&command)) {   // only what that NPC has to say; 0x54ba90

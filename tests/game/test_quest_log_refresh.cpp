@@ -3,7 +3,10 @@
 // Opening the quest log asks for every quest's log state (C->S 0x40, 0x4a4052) and the answer (S->C 0x52, FUN_00546040)
 // reaches the client's log, with no act test. The states against game.exe's: quest_log_refresh_cases.inc
 // (tools/emu/quest_log_refresh.py). No game data.
+#include <d2s_items.hpp>
+#include <ds1.hpp>
 #include <gamedata.hpp>
+#include <level.hpp>
 #include <protocol.hpp>
 #include <quests.hpp>
 #include <world.hpp>
@@ -14,6 +17,7 @@
 #include <exception>
 #include <iterator>
 #include <variant>
+#include <vector>
 
 using namespace d2d::game;
 using namespace d2d::rules;
@@ -51,7 +55,8 @@ int main() try {
     game.den.log = 2;
     game.radament.state = 3;
     game.radament.log = 2;                       // another act's: the 0x52 has it too
-    assert(game.view().quest_log[std::size_t(DenQuest::kQuest)] == 0);
+    const auto stale = game.view();
+    assert(stale.quest_log[std::size_t(DenQuest::kQuest)] == 0);
     game.apply(cmd::UpdateQuests{}, 1000);
     const auto& events = game.actor->events;
     const auto logs = std::ranges::find_if(events, [](const auto& event) { return std::holds_alternative<ev::QuestLogs>(event); });
@@ -61,6 +66,17 @@ int main() try {
         std::puts("the answer isn't the records' logs");
         return 1;
     }
+    // A dead player's log too, and one answer however often it asks.
+    game.actor->events.clear();
+    game.actor->character.stats.values[d2d::d2s::kLife] = 0;
+    game.den.log = 3;
+    Level ground;
+    ground.ds1 = d2d::ds1::Map(1, 1, 0, 0);
+    game.level = &ground;
+    const std::vector<Order> asks(2, Order{ game.actor->id, cmd::UpdateQuests{} });
+    game.tick(asks, 2000, 1960);
+    const auto is_answer = [](const auto& event) { return std::holds_alternative<ev::QuestLogs>(event); };
+    if (std::ranges::count_if(game.actor->events, is_answer) != 1) { std::puts("the dead get no answer, or more than one"); return 1; }
     std::puts("OK: an opened quest log is brought up to date");
     return 0;
 } catch (const std::exception& error) {
