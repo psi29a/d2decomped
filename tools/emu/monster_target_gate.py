@@ -378,9 +378,9 @@ def fixed_cases():
         ("the id past the row count", make(node_id=4, row_count=4)),
         ("the last slot of the table", make(node_id=3, row_count=4)),
         ("no rows at all", make(node_id=0, rows=0)),
-        ("a clear mask bit", make(row_byte=0x7F, mask=0x80)),
-        ("an empty row byte", make(row_byte=0, mask=0xFF)),
-        ("the mask's own bit set", make(row_byte=0x01, mask=0x80)),
+        ("a clear mask bit", make(node_id=0, row_byte=0x7F, mask=0x80)),
+        ("an empty row byte", make(node_id=0, row_byte=0, mask=0xFF)),
+        ("the mask's own bit set", make(node_id=0, row_byte=0x80, mask=0x80)),
         ("not in position", make(in_position=0)),
     ]
 

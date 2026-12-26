@@ -804,7 +804,9 @@ auto Fight::gfx() const -> const GameData::Appearance& {
 // wolf's swing lasts the wolf's frames, its action frame the wolf's too. The disguise comes from the hero's own
 // states (Werewolf's wolf, Werebear's bear: a self cast's aurastate).
 // Its weapon class is the unit's (FUN_0064f380 -> FUN_0064f060: rules::unit_weapon_class).
-// ponytail: Scene::composite draws the hero by the look bytes' class (FUN_00504af0) still.
+// The draw names its COF by it too (FUN_0046e740 -> FUN_0064fa00: rules::draw_weapon_class), FUN_00504af0's look-byte
+// class being the char-select and roster previews'.
+// ponytail: another player (session/net.cpp, session/view.cpp) still draws by the look bytes': their class isn't traced.
 auto Fight::player_anim(int mode) const -> const GameData::AnimTiming& {
         if (const auto shown = player_disguise(mode)) return game_data->npc_timing(game_data->mon_npc[shown->row], shown->mode);
         const int cls = std::max(actor->character.character_class, 0);
@@ -971,7 +973,7 @@ auto Fight::set_pmode(int mode, std::uint32_t now_ms) -> void {
             if (!item && cls >= 0 && std::size_t(cls) < kClassCode.size() && skill->cls == kClassCode[std::size_t(cls)])
                 cues.cue_on(unit_key(kSoundOnPlayer, actor->id), skill->st_sound_class, start_at, actor->player.x, actor->player.y);
             start_cast_overlay(*skill, from_charges(skill->id), actor->one_shots, now_ms);   // its castoverlay, at once
-            actor->player.cast_light = cast_light(*skill);
+            light_cast(actor->player, *skill);
             start_sights(*skill, skill_level ? skill_level(skill->id) : 1, actor->player.x, actor->player.y, actor->cast_x, actor->cast_y, now_ms);
             // Cltstfunc 15 (LAB_004e3060: Inferno, Arctic Blast). While state inferno (0xc) is off on the client's
             // unit, the prgsound on no unit (FUN_004b9a00, EDX 0: unplaced, the listener's). Then the state's list:

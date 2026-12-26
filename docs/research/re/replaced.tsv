@@ -639,7 +639,6 @@ address	replacement	doc
 00466dc0	d2d's UI state is plain members of ClientSession and the panels' state structs (session.hpp), read and set in place	frontier-ring.md
 00466dd0	d2d's UI state is plain members of ClientSession and the panels' state structs (session.hpp), read and set in place	frontier-ring.md
 00466ff0	d2d's UI state is plain members of ClientSession and the panels' state structs (session.hpp), read and set in place	frontier-ring.md
-004670a0	d2d draws as the DirectDraw driver, which has no perspective: the row is greyed (panels/gamemenu.cpp)	perspective-option-apply.md
 00467430	d2d draws a hovered speech target from its own hover	npc-talk.md
 00467ef0	d2d's input reads SDL's button state (Mouse)	client-frontier.md
 00468170	d2d has no Win32 window controls: SDL events go to each panel's own input function (session/update.cpp)	handler-tables-install.md
@@ -779,7 +778,6 @@ address	replacement	doc
 0047bd00	d2d's chat is UTF-8 (components/net): every letter may be sent	chat-commands.md
 0047ced0	d2d's UI state is plain members of ClientSession and the panels' state structs (session.hpp), read and set in place	frontier-ring.md
 0047d040	d2d's menu keeps the value and applies nothing, as game.exe: shadows are always blended	blended-shadows-value.md
-0047d130	d2d draws as the DirectDraw driver, which has no perspective: the row is greyed (panels/gamemenu.cpp)	perspective-option-apply.md
 0047df00	d2d's sprites are owned values	unnamed-frontier.md
 0047dfd0	d2d's sprites are owned values	unnamed-frontier.md `gamemenu_cels_free`
 00480420	d2d's units turn and move by World's tick; no second client mode machine	collision.md
@@ -1430,7 +1428,6 @@ address	replacement	doc
 0050dc30	d2d draws through its own renderer (docs/design/rendering.md)	video-drivers.md "`Src/glSprite.cpp`"
 0050dc80	d2d draws through its own renderer (docs/design/rendering.md)	video-drivers.md "Inside the Glide driver"
 0050dca0	d2d draws through its own renderer (docs/design/rendering.md)	video-drivers.md "Inside the Glide driver"
-0050dcd0	d2d draws through its own renderer (docs/design/rendering.md)	video-drivers.md "Inside the Glide driver"
 0050dd30	d2d draws through its own renderer (docs/design/rendering.md)	video-drivers.md
 0050df10	d2d draws through its own renderer (docs/design/rendering.md)	video-drivers.md "Inside the Glide driver"
 0050df70	d2d draws through its own renderer (docs/design/rendering.md)	video-drivers.md "Inside the Glide driver"
@@ -2691,7 +2688,6 @@ address	replacement	doc
 006b9780	d2d draws through its own renderer (docs/design/rendering.md)	video-drivers.md "Inside the Direct3D driver"
 006b97d0	d2d draws through its own renderer (docs/design/rendering.md)	video-drivers.md "Inside the Direct3D driver"
 006b9830	d2d draws through its own renderer (docs/design/rendering.md)	video-drivers.md "Inside the Direct3D driver"
-006b9860	d2d draws through its own renderer (docs/design/rendering.md)	video-drivers.md "Inside the Direct3D driver"
 006b9910	d2d draws through its own renderer (docs/design/rendering.md)	video-drivers.md "Inside the Direct3D driver"
 006b9a10	d2d draws through its own renderer (docs/design/rendering.md)	video-drivers.md "Inside the Direct3D driver"
 006b9a50	d2d draws through its own renderer (docs/design/rendering.md)	video-drivers.md "Inside the Direct3D driver"

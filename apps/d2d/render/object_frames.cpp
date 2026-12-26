@@ -109,6 +109,7 @@ void assign_portals(d2d::game::View& view, std::span<const d2d::game::View::Port
 void object_timing(const d2d::game::Npc& object, std::string_view mode, Unit& unit) {
     const int index = d2d::game::mode_index(mode);
     const auto slot = std::size_t(index);
+    unit.order = object.order[slot];
     unit.frames = object.frames[slot];
     unit.loop_from = object.loop_from[slot];
     unit.frame_delta = object.frame_delta[slot];

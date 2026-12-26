@@ -901,7 +901,9 @@ ON's selectable bit and light from its mode. `Npc::client_seed` is separate
 from the server unit seed and advances once when the object's mode changes;
 the renderer and `object_op_ticks` cache and share that mode's roll. Its first
 seed is its room's client stream stepped once (`FUN_00465fd0`; units.md
-"Client unit initialization"). Not ported: OrderFlag2 and Parm7.
+"Client unit initialization"). OrderFlag by mode (+0x131) under perspective: 1
+lies on the ground, 2 stands 0x4cc / 0x466 taller (video-drivers.md
+"Perspective"). Not ported: OrderFlag2's unit flag and Parm7.
 
 23 object layers have a DCC shorter than their COF (the Tree of Inifuss:
 COF and AnimData 2 frames, DCC 1, FrameCnt0 1); FrameCnt keeps most of

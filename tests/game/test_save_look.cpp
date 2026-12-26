@@ -3,7 +3,8 @@
 // The save's look from what's worn (GameData::look_of, LookTarget::save):
 // FUN_0063e510 -> FUN_0063da70 puts FUN_0063c050's component-5 item on RH
 // and its component-6 item on LH, whichever hand holds it; a crossbow is on
-// LH too unless the player is dying or dead (FUN_0063d930 -> FUN_0064f060).
+// LH too unless the player is dying or dead (FUN_0063d930 -> FUN_0064f060),
+// and a shapeshifted player answers as its form (FUN_0064f380 -> FUN_00645270).
 #include <compcode.hpp>
 #include <d2s_items.hpp>
 #include <gamedata.hpp>
@@ -11,11 +12,13 @@
 #include <install.hpp>
 
 #include <cassert>
+#include <cstddef>
 #include <cstdio>
 #include <cstdlib>
 #include <exception>
 #include <filesystem>
 #include <string>
+#include <string_view>
 #include <utility>
 #include <vector>
 
@@ -93,6 +96,31 @@ int main() try {
         const std::vector<d2d::d2s::Item> items = { worn("sbw", left_cell, true), worn("aqv", right_cell) };
         const auto look = data->look_of(items, {}, kSave);
         assert(look[kLeft] == index_of("sbw") && look[kRight] == 0xff);
+    }
+    {   // a shapeshift (a States.txt gfxtype 1 state held) is asked as its monster: FUN_00645270 makes it type 1 of class
+        // gfxclass in the monster mode FUN_00645190 picks, FUN_0064f060 answers that row's BaseW (hth in DT / DD unless
+        // compositeDeath), so Werewolf's hth leaves the crossbow off LH and a form whose BaseW is xbw puts it back
+        const std::vector<d2d::d2s::Item> items = { worn("lxb", right_cell, true), worn("cqv", left_cell) };
+        std::string_view form;
+        for (const int row : data->disguise_rows)
+            if (const auto& name = data->state_names.at(std::size_t(row)); data->states.at(name).gfx_type == 1) { form = name; break; }
+        assert(!form.empty());
+        const std::string_view held[] = { form };
+        const auto cls = std::size_t(data->states.at(std::string(form)).gfx_class);
+        auto& row = data->mon_npc.at(cls);
+        assert(!row.code.empty() && row.base_w != "xbw");
+        for (const int mode : { kModeNU, kModeA1 }) {
+            const auto shifted = data->look_of(items, {}, kSave, kAmazon, mode, held);
+            assert(shifted[kRight] == index_of("lxb") && shifted[kLeft] == 0xff);
+        }
+        row.base_w = "xbw";
+        row.modes = 0xffff;
+        row.composite_death = false;
+        for (const int mode : { kModeNU, kModeA1 }) assert(data->look_of(items, {}, kSave, kAmazon, mode, held)[kLeft] == index_of("lxb"));
+        for (const int mode : { kModeDT, kModeDD }) assert(data->look_of(items, {}, kSave, kAmazon, mode, held)[kLeft] == 0xff);
+        row.composite_death = true;
+        for (const int mode : { kModeDT, kModeDD }) assert(data->look_of(items, {}, kSave, kAmazon, mode, held)[kLeft] == index_of("lxb"));
+        assert(data->look_of(items, {}, kSave, kAmazon, kModeNU)[kLeft] == index_of("lxb"));   // not shifted: the player's own
     }
     std::printf("test_save_look: ok\n");
     return 0;

@@ -80,6 +80,7 @@ class Rig:
         self.log = []
         self.case = None
         self.loads = 0
+        self.install()
 
     def reset(self, case):
         """Points the globals at this case's data and clears the log."""
@@ -201,7 +202,6 @@ def compare(rig, seed, count, mutation=None):
     for number in range(max(count, len(fixed))):
         case = build(rig.machine, fixed[number] if number < len(fixed) else random_case(rng))
         rig.reset(case)
-        rig.install()
         rig.machine.call(FUNC)
         want_log, want_slots, want_pointer = model(case, mutation)
         if list(rig.log) != [tuple(entry) for entry in want_log]:
