@@ -72,6 +72,10 @@ has now.
    game.exe's to the bit (`rules/world/perspective.cpp`,
    `tests/test_perspective.cpp`, `tools/emu/perspective.py`). The CPU
    painter can do it too, slowly, only to check the GPU's against.
+5. **Smooth floors** (Glide / Direct3D only). Done, on every renderer:
+   `--toggle smooth_floors=on`, off by default (deviations.md improvement
+   32): the floors of a FloorFilter level blended between their pixels.
+   `tests/test_floor_look.cpp`, `test_gpu_renderer`.
 
 Not worth doing: OpenGL and RAVE (never built), a live windowed switch
 (no game.exe driver has one; d2d has Alt+Enter), the 1344×700 size

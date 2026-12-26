@@ -2494,6 +2494,7 @@ std::unique_ptr<Level> build_level(const GameData& game_data, GameData::LevelBui
         level->light_colour = colour_cells(text);
         level->rain = text("Rain") == "1";   // 0x61dba0
         level->mud = text("Mud") == "1";   // 0x61dc20
+        level->floor_filter = text("FloorFilter") == "1";
         level->teleport = d2d::drlg::to_int(text("Teleport"), 1);
         level->critters = level_critters(game_data.monsters, text);
         for (std::size_t env_row = 0; env_row < builder.sound_env.size(); ++env_row)

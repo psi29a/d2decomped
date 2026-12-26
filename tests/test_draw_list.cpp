@@ -122,6 +122,21 @@ int main() try {
     paint(lit, Draw{ .pixels = tile.data(), .width = 160, .height = 80, .palettes = &white, .tint = &floor });
     assert(pixel_at(lit, 80, 16).r == 200 && pixel_at(lit, 80, 8).r == 0 && pixel_at(lit, 80, 12).r == 100 && pixel_at(lit, 80, 20).r == 100 && pixel_at(lit, 80, 24).r == 0);
 
+    // A smooth floor: a pixel is the mean of itself and those up, left and up left of it; one with none there counts as itself.
+    std::array<Rgba, 256> steps{};
+    for (std::size_t index = 0; index < steps.size(); ++index) steps[index] = { std::uint8_t(index), std::uint8_t(255 - index), 0, 0xFF };
+    const Palette ladder(steps);
+    const std::array<std::uint8_t, 9> patch{ 40, 80, 0, 120, 200, 60, 0, 100, 20 };
+    Draw smooth{ .pixels = patch.data(), .width = 3, .height = 3, .left = 10, .top = 10, .palettes = &ladder, .smooth = true };
+    auto softened = blank_frame();
+    paint(softened, smooth);
+    assert((pixel_at(softened, 10, 10) == Rgba{ 40, 215, 0, 0xFF }) && pixel_at(softened, 11, 10).r == (40 + 80 * 3) / 4 && pixel_at(softened, 12, 10).r == 0xFF);
+    assert(pixel_at(softened, 11, 11).r == (40 + 80 + 120 + 200) / 4 && pixel_at(softened, 12, 11).r == (80 + 60 + 200 + 60) / 4 && pixel_at(softened, 12, 12).r == (200 + 60 + 100 + 20) / 4);
+    const Tint halved{ .corners = { { { 128, 128, 128 } } } };
+    smooth.tint = &halved;
+    paint(softened, smooth);
+    assert(pixel_at(softened, 11, 11).r == 110 * 128 / 255);
+
     // The 3D drivers' blends: added, multiplied, and a constant share.
     using d2d::palette::Blend;
     std::array<Rgba, 256> plain{};

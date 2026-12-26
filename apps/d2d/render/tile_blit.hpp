@@ -55,6 +55,8 @@ void blit_dt1_shadow(std::vector<std::uint8_t>& framebuffer, const d2d::dt1::Til
 // corners round where it lies on the ground.
 // --toggle coloured_light: each light in its own colour, as in Glide and Direct3D (deviations.md #30).
 inline bool g_coloured_light = false;
+// --toggle smooth_floors: a FloorFilter level's floors blended between their pixels, as in Glide and Direct3D (deviations.md #32).
+inline bool g_smooth_floors = false;
 
 struct Lighting {
     d2d::rules::LightGrid grid;
@@ -84,6 +86,8 @@ struct Lighting {
         return d2d::rules::lit_colour(level, grid.colours[grid.entry_at(int(std::floor(x * 5)), int(std::floor(y * 5)))]);
     }
 };
+
+[[nodiscard]] inline bool blends_as_3d(const Lighting* light) { return g_smooth_floors || (light && light->coloured()); }
 
 // A floor (or a flat roof) of cell (cell_x, cell_y), lit as game.exe's
 // software modes do (FUN_004ddef0's 8 x 8 table round the cell, the block

@@ -95,13 +95,14 @@ DrawList random_list(Random& random, const std::vector<Cel>& cels, const std::ar
                 draw.colour = { std::uint8_t(random.below(256)), std::uint8_t(random.below(256)), std::uint8_t(random.below(256)), std::uint8_t(random.below(256)) };
             } else if (cel.pixels.size() < 0x8000 && random.below(8) == 0) draw.picture = 0;   // sent with the frame
         }
-        if (draw.pixels && draw.mix != Mix::table && random.below(3) == 0) {   // coloured light in place of the other
+        if (draw.pixels && draw.mix != Mix::table && !draw.slanted && random.below(3) == 0) {   // coloured light in place of the other
             draw.floor_light = nullptr;
             draw.wall_light = nullptr;
             auto& tint = list.tints.emplace_back(Tint{ .over = cel.width <= 160 && draw.clip_right == INT_MAX ? Tint::Over(random.below(3)) : Tint::Over::flat, .y_shift = random.below(64) });
             for (auto& corner : tint.corners) corner = { std::uint8_t(random.below(256)), std::uint8_t(random.below(256)), std::uint8_t(random.below(256)) };
             draw.tint = &tint;
         }
+        draw.smooth = draw.pixels && draw.mix == Mix::opaque && !draw.slanted && !draw.wall_light && draw.clip_right == INT_MAX && random.below(3) == 0;
         list.draws.push_back(draw);
     }
     if (random.below(2) == 0) {

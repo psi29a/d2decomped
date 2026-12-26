@@ -208,10 +208,12 @@ void list_world(DrawList& list, int screen_w,
             return block_x >= left && block_x < right && block_y > -0x21 && block_y < ui_height() + 0x20;
         });
     };
+    // FUN_004de730: the first group's floors alone, where the player's level says so.
+    const bool smooth_floors = g_smooth_floors && level.floor_filter;
     // `layer`: 0 wall, 1 floor, 2 shadow (the pass, not the DT1's own type field).
     // `source`: the Level::Pick or DS1 layer cell it's drawn for (g_drawn).
     // `in_front`: the wall's tile +0x24 bit 0 (wall_in_front).
-    auto blit_cell = [&](int cell_x, int cell_y, const d2d::dt1::Tile& tile, int layer, const void* source, int alpha = 255, bool in_front = false) -> bool {
+    auto blit_cell = [&](int cell_x, int cell_y, const d2d::dt1::Tile& tile, int layer, const void* source, int alpha = 255, bool in_front = false, bool smooth = false) -> bool {
         const auto [iso_x, iso_y] = iso(cell_x, cell_y);
         const int tile_height = std::abs(tile.height);
         // 0x4f68e0: the renderer's slot of it.
@@ -229,6 +231,7 @@ void list_world(DrawList& list, int screen_w,
         else if (light && layer == 0) list_wall_lit(list, tile, *light, screen_x, screen_y, cell_x, cell_y, in_front, alpha);
         else if (light) list_tile_lit(list, tile, *light, screen_x, screen_y, cell_x, cell_y, alpha);
         else list_tile(list, tile, pal, screen_x, screen_y, alpha);
+        if (smooth && list.draws.size() > listed) list.draws.back().smooth = true;
         if (camera.on() && list.draws.size() > listed) lean(listed, layer == 0 ? camera.wall(list, tile.direction, iso_x, iso_y - 48) : on_ground);
         return drawn;
     };
@@ -458,7 +461,7 @@ void list_world(DrawList& list, int screen_w,
                     const auto& pick = cell_picks[listed.pick];
                     if (pick.layer != 1 || pick.group != group || hidden(*room_level, pick)) continue;
                     if (const auto* tile = game::animated_tile(cell_picks, listed.pick, elapsed_ms))
-                        splash_at(cell_x, cell_y, *tile, blit_cell(cell_x, cell_y, *tile, 1, &pick));
+                        splash_at(cell_x, cell_y, *tile, blit_cell(cell_x, cell_y, *tile, 1, &pick, 255, false, smooth_floors && group == 1));
                 }
             for (const auto& listed : room_floors) room_drawn.emplace_back(room_level, listed.cell, listed.pick);
         }
@@ -478,7 +481,7 @@ void list_world(DrawList& list, int screen_w,
                     // A pick a near room listed was drawn above; another room's on the same cell still draws here.
                     if (std::ranges::binary_search(room_drawn, std::tuple{ cell_level, std::uint32_t(off), std::uint16_t(index) })) continue;
                     if (pick.layer == 1 && !hidden(*cell_level, pick))
-                        if (const auto* tile = game::animated_tile(cell_picks, index, elapsed_ms)) splash(*tile, blit_cell(cell_x, cell_y, *tile, 1, &pick));
+                        if (const auto* tile = game::animated_tile(cell_picks, index, elapsed_ms)) splash(*tile, blit_cell(cell_x, cell_y, *tile, 1, &pick, 255, false, smooth_floors && pick.group == 1));
                 }
                 continue;
             }
@@ -492,7 +495,7 @@ void list_world(DrawList& list, int screen_w,
                 // (0, 0, 0) with it is the grass tile, without it nothing.
                 if (cell.hidden || !(cell.prop1 & 2)) continue;
                 if (auto* tile = find_tile(*cell_level, cell.style, cell.sequence, /*type=*/0)) {
-                    splash(*tile, blit_cell(cell_x, cell_y, *tile, 1, &cell));
+                    splash(*tile, blit_cell(cell_x, cell_y, *tile, 1, &cell, 255, false, smooth_floors && &floor_layer == &cell_map.floors().front()));
                 }
             }
         }
@@ -842,7 +845,7 @@ void render_world(const Canvas& framebuffer, const Scene& scene, const Level& le
                   const Lighting* light, d2d::rules::Rain* rain, std::vector<std::pair<const Unit*, std::array<int, 2>>>* items) {
     framebuffer.view([&](DrawList& list) {
         list_world(list, fb_width(framebuffer), scene, level, cam_x, cam_y, elapsed_ms, units, mouse_x, mouse_y, hits, light, rain, items);
-        if (light && light->coloured()) blend_in_rgb(list, 0);
+        if (blends_as_3d(light)) blend_in_rgb(list, 0);
     });
 }
 

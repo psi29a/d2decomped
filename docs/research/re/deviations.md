@@ -24,7 +24,8 @@ off with `--toggle name=off[,name=off...]` (apps/d2d/main.cpp `kToggles`):
 `hwcursor` (improvement 19), `touch_classic_hud` (improvement 20),
 `direct_casts` (improvement 23, off by default), `wasd_move` (improvement 25, off by default: `--toggle wasd_move=on`),
 `hit_flash` (improvement 29, off by default),
-`coloured_light` (improvement 30, off by default).
+`coloured_light` (improvement 30, off by default),
+`smooth_floors` (improvement 32, off by default).
 `--toggle scalemode=pixelart|nearest|linear` picks the upscale filter (Additions).
 
 ## Improvements
@@ -62,6 +63,7 @@ off with `--toggle name=off[,name=off...]` (apps/d2d/main.cpp `kToggles`):
 | 29 | A struck monster's silhouette | Glide and Direct3D (`+0x94`: `FUN_0050b720`, `FUN_006b7090`) draw a monster that's struck or blocks over its own shape, a pixel wider all round, for three draws, green, yellow or red by its life, blue for one to talk to; DirectDraw's and GDI's slot is a `ret 8` (video-drivers.md) | Off, as the software drivers; `--toggle hit_flash=on` shows it on every renderer, for three ticks (120 ms) at any frame rate | d2d looks like the software drivers, and only the 3D ones have it | yes, when on | hit_flash.cpp; test_hit_flash |
 | 30 | Coloured light | Glide and Direct3D light in each light's own colour (blue nights, warm torches; `FUN_0050dc30`, `FUN_006b9780`) and blend in RGB (`FUN_0050abf0`); DirectDraw and GDI read the intensity only (lighting.md "Colour") | Off, as the software drivers; `--toggle coloured_light=on` draws it on every renderer. Draw mode 6 blends by whatever constant the card was last given there, half here | d2d looks like the software drivers, and only the 3D ones have it | yes, when on | light.cpp `Day::colour`, `mixed_colour`; tile_blit.cpp, draw_list.cpp `blend_in_rgb`; test_light_colour, test_draw_list, test_gpu_renderer |
 | 31 | A player's name of 20 bytes or more in S->C 0x59 | `FUN_0053e8f0` copies the name with the bound 0x7fffffff: past 19 bytes it runs on past the 26-byte packet, over the builder's stack and its cookie (bugs.md 104) | `scmd::assign_player` keeps the name's first 16 bytes, the bytes game.exe's packet holds. No toggle: game.exe's behaviour is a memory overrun | Names are at most 15 characters, so it is latent | no | net/d2gs/scmd.cpp `assign_player`; test_scmd_builders |
+| 32 | Smooth floors | Glide and Direct3D blend a floor's first layer between its pixels where Levels.txt FloorFilter is 1 (`FUN_004de730`, `FUN_0050d6a0`, `FUN_006b9170`); DirectDraw and GDI don't (video-drivers.md "What the 3D drivers add") | Off, as the software drivers; `--toggle smooth_floors=on` draws them on every renderer, and the world blends in RGB with it as with coloured light. A see-through pixel beside a floor's edge counts as the edge's own, so tiles meet without a seam | d2d looks like the software drivers, and only the 3D ones have it | yes, when on | draw_list.cpp `smoothed`; test_floor_look, test_draw_list, test_gpu_renderer |
 
 ## Approximations
 

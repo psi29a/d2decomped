@@ -311,6 +311,16 @@ what is game logic:
   pixels wider and taller than the cel, blend 4 at alpha 0x40. Both software drivers' slot is `ret 8`, so it never shows there.
 - **Coloured light** (`+0x78`, and the light's RGB): the software path
   reads the intensity only (lighting.md "Colour").
+- **Smooth floors:** the texture filter (`FUN_005095d0`, Direct3D's
+  `FUN_006b2030`) is point for everything but a floor tile (`FUN_0050d6a0`,
+  `FUN_006b9170`), bilinear when its last stack word isn't 0. The floor pass
+  `FUN_004de730` sends 1 for its first group (tile flags >> 14 & 7 == 1) when the
+  level's record has `+0x214`, Levels.txt FloorFilter (LAB_004de8b0); roofs push 0
+  (LAB_004dec9c). It's on for most levels, off for the Act 5 siege ones and the
+  mountain top. Direct3D puts a floor's corners on whole pixels (`FUN_006b8f10`'s
+  coordinates, no half pixel), so a flat floor is softened too: each pixel is the
+  mean of four. Glide's sampling point isn't traced. d2d: `--toggle
+  smooth_floors=on`, draw_list.cpp `smoothed`.
 - **Gamma by the card** (`+0x58`): no palette rebuild.
 - **Texture caches** (`+0xd4`, `+0x4c`): driver bookkeeping, nothing to
   port.
