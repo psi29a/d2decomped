@@ -15,6 +15,7 @@
 #include <dc6.hpp>
 #include <dcc.hpp>
 #include <font.hpp>
+#include <layer_effect.hpp>
 #include <log.hpp>
 #include <palette.hpp>
 
@@ -118,6 +119,7 @@ struct Scene : GameData {
         std::function<std::shared_ptr<const d2d::dcc::Sprite>(const std::string& file)> open_layer;
         mutable std::array<std::shared_ptr<const d2d::dcc::Sprite>, 16> opened;
         std::array<const std::uint8_t*, 16>            tint{};   // each layer's colormap (256), null: none
+        std::array<int, 16> effect = [] { std::array<int, 16> none{}; none.fill(d2d::rules::kNoEffect); return none; }();   // each layer's item's draw effect (rules::layer_effect)
         std::string                                    kind;     // D2D_ANIM_LOG's kind (chars, monsters, objects, ...)
         mutable bool                                   noted = false;   // logged: a frame of it reached the screen
         [[nodiscard]] const d2d::dcc::Sprite& layer(std::size_t layer_index) const {
@@ -137,7 +139,7 @@ struct Scene : GameData {
     };
     // Loaded on first use and kept — decoding every composite up front
     // doubled startup. `mutable` so the const Scene renderers can fill it.
-    mutable std::map<std::array<std::uint8_t, 35>, PlayerAnim> composites;
+    mutable std::map<std::array<std::uint8_t, 37>, PlayerAnim> composites;
     // Class animations — 7 classes × 5 states, per the RE'd class table at
     // 0x00708a00. State order matches D2's suffix scheme: nu1, nu2, fw,
     // nu3, bw. Class order (rows in the table): assassin, druid, amazon,

@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // test-links: game
 // How units are drawn on real 1.14d data. A monster's shadow, by its
-// MonStats2 row (FUN_004aedd0).
+// MonStats2 row (FUN_004aedd0); the states that fade a player (FUN_004db360).
 #include <gamedata.hpp>
 #include <gamedata_load.hpp>
 #include <install.hpp>
@@ -30,6 +30,9 @@ int main() try {
     auto data = load_game_data(data_dir, patch ? fs::path(patch) : fs::path{}, 0x1234);
     if (data && !data->patched) { std::printf("SKIP: no 1.14d patch data\n"); return D2D_TEST_SKIPPED; }
     assert(data);
+    // Fade's state, by its skill's passivestat 181.
+    const std::string_view faded[] = { "fade" }, plain[] = { "holyshield" };
+    assert(data->fades(faded) && !data->fades(plain));
     // MonStats2 Shadow: a wraith casts none, a zombie does.
     const auto shadow_of = [&](std::string_view id) {
         const auto found = std::ranges::find(data->mon_npc, id, &Npc::id);

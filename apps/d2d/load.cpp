@@ -24,6 +24,7 @@
 #include <gamedata.hpp>
 #include <gamedata_load.hpp>
 #include <language.hpp>
+#include <layer_effect.hpp>
 #include <level.hpp>
 #include <level_ids.hpp>
 #include <loading_screen.hpp>
@@ -92,6 +93,7 @@ Scene::PlayerAnim load_composite(const d2d::mpq::Stack& mpqs,
                           kModeCode[mode], weapon_class.c_str());
             if (d2d::compcode::Tint tint; d2d::compcode::tint_of(gfx[16 + layer.type], tint) && colormaps[std::size_t(tint.transform)].size() >= 21 * 256)
                 out.tint[layer.type] = colormaps[std::size_t(tint.transform)].data() + tint.colour * 256;
+            if (gfx.ethereal >> layer.type & 1) out.effect[layer.type] = d2d::rules::ethereal_effect(layer.type);
             if (auto bytes = mpqs.try_read(path)) out.dcc[layer.type] = std::move(*bytes);
             else if (code != "LIT") {                     // no such piece in this mode (death has only LIT's): the lit one
                 std::snprintf(path, sizeof(path), R"(data\global\CHARS\%s\%s\%s%sLIT%s%s.dcc)",

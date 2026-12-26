@@ -205,7 +205,7 @@ struct View {
     std::vector<d2d::d2s::Item> merc_items;   // what the merc wears, for the Hireling screen's slots
     // pettype: its skill's Skills.txt pettype (PetType.txt row); life: percent.
     struct Pet { Npc npc; UnitState unit; std::string_view mode; std::string_view pettype; int life = 100; d2d::rules::OneShots one_shots; int fhr = 0;
-                 std::vector<std::string_view> states; int id = -1; std::uint32_t owner = 0; int type = -1; };   // fhr: a party merc's (its items', merc_gear), for its get-hit; states: its own aura's and the friendly auras' over it; id: its Monster::id (a merc's may be -1); owner: its player's id; type: its MonStats row
+                 std::vector<std::string_view> states; int id = -1; std::uint32_t owner = 0; int type = -1; int fade = -1; };   // fade: rules::fade_effect of its stat 181 and items; fhr: a party merc's (its items', merc_gear), for its get-hit; states: its own aura's and the friendly auras' over it; id: its Monster::id (a merc's may be -1); owner: its player's id; type: its MonStats row
     std::vector<Pet> pets;                 // the player's summons on this level
     std::vector<Pet> party_pets;           // the other players' mercs ("hireable") and summons on it (local co-op; life unused)
     std::vector<Monster> monsters;         // the level's

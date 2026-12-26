@@ -69,7 +69,7 @@ auto GameData::look_of(const std::vector<d2d::d2s::Item>& items, std::span<const
                     }
                 }
         const int hand = right && right->index == int(index) ? 5 : left && left->index == int(index) ? 6 : 0;
-        worn.push_back({ item.slot, item.code, colour, hand, crossbow && hand == 5 });   // save_look's copy takes RH's
+        worn.push_back({ item.slot, item.code, colour, hand, crossbow && hand == 5, item.ethereal });   // save_look's copy takes RH's
     }
     Appearance appearance;
     if (target == d2d::compcode::LookTarget::save) {
@@ -81,6 +81,7 @@ auto GameData::look_of(const std::vector<d2d::d2s::Item>& items, std::span<const
     const auto look = d2d::compcode::look(comp, item_pieces, worn, target), tints = d2d::compcode::tints(item_pieces, worn);
     std::copy(look.begin(), look.end(), appearance.begin());
     std::copy(tints.begin(), tints.end(), appearance.begin() + 16);
+    appearance.ethereal = d2d::compcode::ethereal_layers(item_pieces, worn);
     return appearance;
 }
 

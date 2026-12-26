@@ -68,6 +68,7 @@ std::vector<std::uint8_t> encode_view(const GameData& game_data, const View& vie
         chunk.u16(int(view.seq.size()));
         for (const auto& frame : view.seq) chunk.u8(frame.mode).u8(frame.frame).u8(frame.event);
         for (const auto look_byte : view.gfx) chunk.u8(look_byte);
+        chunk.u16(view.gfx.ethereal);
         std::string merc_type;
         if (view.merc) for (const auto& [merc_key, merc] : game_data.mercs) if (&merc.npc == view.merc->npc) merc_type = std::to_string(merc_key);
         chunk.u8(view.merc && !merc_type.empty());
@@ -125,7 +126,7 @@ std::vector<std::uint8_t> encode_view(const GameData& game_data, const View& vie
             chunk.u16(int(pets->size()));
             for (const auto& pet : *pets) {
                 wire::npc(chunk, pet.npc); wire::unit(chunk, pet.unit); chunk.str(pet.mode).str(pet.pettype).u8(pet.life); wire::one_shots(chunk, pet.one_shots);
-                chunk.i32(pet.fhr).i32(pet.id).u32(pet.owner).i32(pet.type).u16(int(pet.states.size()));
+                chunk.i32(pet.fhr).i32(pet.id).u32(pet.owner).i32(pet.type).i32(pet.fade).u16(int(pet.states.size()));
                 for (const auto state : pet.states) chunk.str(state);
             }
         }
@@ -134,6 +135,7 @@ std::vector<std::uint8_t> encode_view(const GameData& game_data, const View& vie
             wire::unit(chunk, other.unit);
             chunk.u8(other.cls).str(other.name).u32(other.id).i32(other.mode).u8(other.running);
             for (const auto look_byte : other.gfx) chunk.u8(look_byte);
+            chunk.u16(other.gfx.ethereal);
             chunk.u16(int(other.states.size()));
             for (const auto state : other.states) chunk.str(state);
             chunk.u8(other.ghost).u8(other.hostile).i32(other.walk_percent); wire::one_shots(chunk, other.one_shots);
@@ -142,6 +144,7 @@ std::vector<std::uint8_t> encode_view(const GameData& game_data, const View& vie
         for (const auto& body : view.bodies) {
             chunk.f32(body.x).f32(body.y).u8(body.dir).i32(body.id).u8(body.cls).f32(body.raised).u8(body.raisers);
             for (const auto look_byte : body.gfx) chunk.u8(look_byte);
+            chunk.u16(body.gfx.ethereal);
         }
         chunk.i32(view.party).u16(int(view.roster.size()));
         for (const auto& row : view.roster)
@@ -182,6 +185,7 @@ std::vector<std::uint8_t> encode_view(const GameData& game_data, const View& vie
         for (const auto& corpse : view.corpses) {
             chunk.f32(corpse.x).f32(corpse.y).u8(corpse.dir).u8(corpse.which);
             for (const auto look_byte : corpse.gfx) chunk.u8(look_byte);
+            chunk.u16(corpse.gfx.ethereal);
         }
         wire::section(out, enc.section[4], std::move(chunk.bytes));
     }
@@ -342,6 +346,7 @@ static bool read_view(const GameData& game_data, std::span<const std::uint8_t> b
             view.seq.push_back({ mode, frame, event });
         }
         for (auto& look_byte : view.gfx) look_byte = std::uint8_t(byte());
+        view.gfx.ethereal = std::uint16_t(u16());
         view.merc.reset();
         if (byte()) {
             const auto type = input.str();
@@ -423,9 +428,10 @@ static bool read_view(const GameData& game_data, std::span<const std::uint8_t> b
                 const int id = i32();
                 const auto owner = input.get<std::uint32_t>();
                 const int type = i32();
+                const int fade = i32();
                 std::vector<std::string_view> states;
                 for (int states_left = u16(); states_left > 0 && input.ok; --states_left) states.push_back(wire::intern(input.str()));
-                pets->push_back({ std::move(npc), unit, mode, pettype, life, std::move(shots), fhr, std::move(states), id, owner, type });
+                pets->push_back({ std::move(npc), unit, mode, pettype, life, std::move(shots), fhr, std::move(states), id, owner, type, fade });
             }
         }
         view.others.clear();
@@ -434,6 +440,7 @@ static bool read_view(const GameData& game_data, std::span<const std::uint8_t> b
             other.unit = wire::unit(input);
             other.cls = byte(); other.name = input.str(); other.id = u32(); other.mode = i32(); other.running = byte() != 0;
             for (auto& look_byte : other.gfx) look_byte = std::uint8_t(byte());
+            other.gfx.ethereal = std::uint16_t(u16());
             for (int states = u16(); states > 0 && input.ok; --states) other.states.push_back(wire::intern(input.str()));
             other.ghost = byte() != 0; other.hostile = byte() != 0; other.walk_percent = i32();
             other.one_shots = wire::one_shots(input);
@@ -445,6 +452,7 @@ static bool read_view(const GameData& game_data, std::span<const std::uint8_t> b
             View::Body lying;
             lying.x = f32(); lying.y = f32(); lying.dir = byte(); lying.id = i32(); lying.cls = byte(); lying.raised = f32(); lying.raisers = byte();
             for (auto& look_byte : lying.gfx) look_byte = std::uint8_t(byte());
+            lying.gfx.ethereal = std::uint16_t(u16());
             view.bodies.push_back(lying);
         }
         view.party = i32();
@@ -505,6 +513,7 @@ static bool read_view(const GameData& game_data, std::span<const std::uint8_t> b
             View::Corpse corpse{};
             corpse.x = f32(); corpse.y = f32(); corpse.dir = byte(); corpse.which = byte();
             for (auto& look_byte : corpse.gfx) look_byte = std::uint8_t(byte());
+            corpse.gfx.ethereal = std::uint16_t(u16());
             view.corpses.push_back(corpse);
         }
     });

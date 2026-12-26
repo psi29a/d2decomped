@@ -874,6 +874,10 @@ void load_skills(GameData& game_data, const d2d::mpq::Stack& mpqs) {
     }
     d2d::log::info("  Skills: {} rows, {} calcs, {} unreadable", skill_tables.rows.size(), calcs, bad.size());
     for (const auto& failed : bad) d2d::log::info("  not implemented: calc {}", failed);
+    // FUN_005c9480 (do 18) -> FUN_005c6dc0: a self state takes its skill's passivestats too, Fade's stat 181.
+    for (const auto& skill : game_data.skills.rows)
+        if (skill.srvdofunc == d2d::rules::ServerDoFunction::kSelfState && std::ranges::contains(skill.passive_stat, int(d2d::d2s::kFade)))
+            game_data.fade_states.push_back(skill.aurastate);
 }
 
 // Act 1 town NPCs from the DS1's type-1 objects: id -> MonPreset.txt
@@ -1222,7 +1226,8 @@ void load_tables(GameData& game_data, const d2d::mpq::Stack& mpqs) {
                 std::string(table->get(row, "dropsound")), std::atoi(std::string(table->get(row, "dropsfxframe")).c_str()),
                 std::string(table->get(row, "usesound")),
                 table == &weapons ? std::atoi(std::string(table->get(row, "rangeadder")).c_str()) : 0,
-                std::string(table->get(row, "uniqueinvfile")), std::string(table->get(row, table->col("setinvfile"))) };   // misc.txt has no setinvfile
+                std::string(table->get(row, "uniqueinvfile")), std::string(table->get(row, table->col("setinvfile"))),   // misc.txt has no setinvfile
+                table->get(row, "transparent") == "1" ? std::atoi(std::string(table->get(row, "transtbl")).c_str()) : -1 };
     std::vector<std::string> type_order;
     for (std::size_t row = 0; row < types.size(); ++row) {
         const std::string code(types.get(row, "Code"));

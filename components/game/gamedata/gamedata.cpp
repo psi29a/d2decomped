@@ -219,6 +219,10 @@ const GameData::AnimTiming& GameData::composite_timing(int d2s_class, int mode, 
     return timing_of(*this, composite_timings, key, [&] { return player_cof(mpqs, comp, d2s_class, mode, gfx, canonical).timing; });
 }
 
+bool GameData::fades(std::span<const std::string_view> held) const {
+    return std::ranges::any_of(held, [&](std::string_view name) { return std::ranges::contains(fade_states, name); });
+}
+
 // FUN_00657010 (MonStats2 HDv..S8v): one leading '"' is skipped and any later
 // '"' ends the text; the list stops at an empty entry or one longer than 4
 // characters, and keeps at most 12 codes. 1.14d's lists hit none of these.

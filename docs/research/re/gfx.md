@@ -171,6 +171,31 @@ d2d: `rules::inventory_art` and `rules::ground_art`
 (`components/rules/items/item_art.cpp`), checked by `tools/emu/item_art.py`
 and `tests/test_item_art.cpp`.
 
+## See-through layers
+
+The composite draw (`FUN_00470ec0`) asks `FUN_004db360` for each layer's draw
+effect before the COF's (`FUN_004db140`). In order:
+
+1. a player with stat 0xb5 (181, `fade`) set: effect 1, every layer;
+2. a monster's fade 1..15: effect 1; over 15: 1 when it carries an ethereal
+   item (flag 0x400000), else the COF's, its layers' items not asked;
+3. the layer's own item row's `transtbl` (`+0x12d`) when `transparent`
+   (`+0x12c`) is set. `FUN_004db7b0` finds the row by the layer's token
+   (`FUN_00633640`). misc.txt's `tch`, a Fallen's torch, is effect 3;
+4. a player's ethereal item on component 5 or 6: 1; on 7 (a shield): 2.
+
+The kind is the shapeshifted unit's (`FUN_0046d9f0`). Stat 181 comes from
+MonProp (`baboon6` 1 or 2, `irongolem` 16) and from the Fade skill's
+passivestat, put on the self state by `FUN_005c6dc0`. The hovered unit's
+brightening applies only to a layer `FUN_004db360` gave nothing.
+
+d2d: `rules::fade_effect`, `rules::ethereal_effect` and `rules::layer_effect`
+(`components/rules/items/layer_effect.cpp`), checked by
+`tools/emu/layer_effect.py` and `tests/test_layer_effect.cpp`. A look carries
+its ethereal layers (`compcode::Appearance::ethereal`), a view a pet's effect
+and a monster's fade (`tests/game/test_see_through_wire.cpp`). Not done: the
+hover brightens an ethereal weapon with the rest of the unit.
+
 ## The motion record (unit graphics `+0x30`)
 
 0x4c bytes (`FUN_004da000`, line 0x4a; `FUN_004da080` frees it, line 0x64;
@@ -323,7 +348,7 @@ layer flags and the preloading are plumbing d2d replaces (replaced.tsv):
   `FUN_0046fda0`, `FUN_0046feb0`, `FUN_0046ff50`, `FUN_00470070`,
   `FUN_00470350`, `FUN_00470b70`.
 
-Done and compared: the item pictures (above).
+Done and compared: the item pictures and see-through layers (above).
 The rest of this page (the overlays, the COF box, the cel request's other
 pieces, the motion record's getters) stays counted: what they decide is
 drawing d2d does, but no d2d code has been compared with them yet.

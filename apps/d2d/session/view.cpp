@@ -28,6 +28,7 @@
 #include <hand_pick.hpp>
 #include <hover_box.hpp>
 #include <language.hpp>
+#include <layer_effect.hpp>
 #include <level.hpp>
 #include <level_ids.hpp>
 #include <light.hpp>
@@ -319,6 +320,7 @@ void view_units(const Scene& scene, const View& view, float camera_x, float came
         // Its aura states' overlays (its own aura, the player's): its StateClock key below every
         // other's (the player -1, the others -2 - a 24-bit id, monsters their ids).
         constexpr int kMercStateKey = -0x2000000;
+        if (scene.fades(view.merc->states)) out.back().effect = d2d::rules::fade_effect(false, 1, false);
         dress(scene, out.back(), kMercStateKey, view.merc->states, clk);
         flash(scene, out.back(), view.merc->one_shots);
     }
@@ -337,6 +339,7 @@ void view_units(const Scene& scene, const View& view, float camera_x, float came
             out.back().shadow = casts_shadow(pet.type);
             out.back().cmap = scene.monster_map(pet.npc.code, pet.npc.colour, pet.type);
             out.back().jump = pet.unit.jump; out.back().jump_step = pet.unit.jump_step;
+            out.back().effect = pet.fade == d2d::rules::kNoEffect && scene.fades(pet.states) ? d2d::rules::fade_effect(false, 1, false) : pet.fade;
             play_rate(out.back(), pet.unit, pet.mode);
             if (pets == &view.party_pets && pet.pettype == "hireable" && pet.mode == "GH")
                 out.back().get_hit_rate = std::uint16_t(d2d::rules::get_hit_rate(int(out.back().anim->speed ? out.back().anim->speed : out.back().anim->cof_speed), pet.fhr));
@@ -364,6 +367,7 @@ void view_units(const Scene& scene, const View& view, float camera_x, float came
                 out.back().rate = float(d2d::rules::moving_anim_rate_base(scene.move_anim_base(scene.disguise_of(other.states, mode), mode == kModeRN), other.walk_percent))
                                 / float(walk_anim.speed ? walk_anim.speed : walk_anim.cof_speed);
         if (other.ghost) { out.back().spirit = true; out.back().shadow = false; out.back().pick_rank = 1; }   // local co-op's dead, walking along
+        out.back().effect = d2d::rules::fade_effect(true, scene.fades(other.states) ? 1 : 0, false);
         dress(scene, out.back(), -2 - int(other.id & 0xffffff), other.states, clk);
         flash(scene, out.back(), other.one_shots);
     }
@@ -417,6 +421,7 @@ void view_units(const Scene& scene, const View& view, float camera_x, float came
             if (scene.state_names.size() <= kRiding || !std::ranges::contains(states, std::string_view(scene.state_names[kRiding])))
                 out.back().hit_flash = life_tint(scene.monsters.types[std::size_t(monster.type)].interact, monster.hit_points, monster.stats.hit_points);
         }
+        out.back().effect = d2d::rules::fade_effect(false, monster.props.fade, false);   // MonProp's: 1 or 2, so no item is asked
         out.back().ghostly = monster.alive() && std::ranges::find(monster.mods, d2d::rules::umod::ghostly) != monster.mods.end();
         dress(scene, out.back(), monster.id, monster_states(scene, monster, now_ms, view.aura), clk);
         if (!clk || !duriel_splat(scene, out.back(), monster, mpf, *clk)) flash(scene, out.back(), monster.one_shots);   // its thinks' and casts' overlays

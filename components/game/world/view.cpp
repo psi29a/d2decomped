@@ -20,6 +20,7 @@
 #include <d2s_items.hpp>
 #include <d2s_write.hpp>
 #include <hotkey.hpp>
+#include <layer_effect.hpp>
 #include <light.hpp>
 #include <merc.hpp>
 #include <merc_sheet.hpp>
@@ -188,6 +189,8 @@ auto World::view() const -> View {
             sheet.colour = d2d::rules::merc_sheet_colours(sheet_unit);
             view.merc_sheet = sheet;
         }
+        // Only an Iron Golem's MonProp fade is over 15, so only its item is asked (rules::fade_effect).
+        const auto pet_fade = [](const Fight::Pet& pet) { return d2d::rules::fade_effect(false, pet.monster.props.fade, pet.golem_item && pet.golem_item->ethereal); };
         const auto pet_states = [&](const Fight::Pet& pet, const Player& owner) {
             std::vector<std::string_view> states;
             if (!pet.monster.alive()) return states;
@@ -204,7 +207,7 @@ auto World::view() const -> View {
                                       std::clamp(pet.monster.hit_points * 100 / std::max(pet.monster.stats.hit_points, 1), 0, 100),
                                       pet.monster.one_shots, 0,
                                       pet_states(pet, *actor),
-                                      pet.monster.id, std::uint32_t(actor->id), pet.monster.type });
+                                      pet.monster.id, std::uint32_t(actor->id), pet.monster.type, pet_fade(pet) });
                 view.pets.back().npc.colour = monster_colour(pet.monster, true);
             }
         const auto hostile_to = [&](const Player& other) { return actor->relations.get(actor->id, other.id, d2d::rules::kRelationHostile) != 0; };
@@ -224,7 +227,7 @@ auto World::view() const -> View {
                     view.party_pets.push_back({ pet.monster.npc, pet.monster.unit, pet.monster.mode, skill ? std::string_view(skill->pettype) : std::string_view{},
                                                 std::clamp(pet.monster.hit_points * 100 / std::max(pet.monster.stats.hit_points, 1), 0, 100), pet.monster.one_shots, 0,
                                                 pet_states(pet, *player),
-                                                pet.monster.id, std::uint32_t(player->id), pet.monster.type });
+                                                pet.monster.id, std::uint32_t(player->id), pet.monster.type, pet_fade(pet) });
                     view.party_pets.back().npc.colour = monster_colour(pet.monster, !hostile_to(*player));
                 }
         }
