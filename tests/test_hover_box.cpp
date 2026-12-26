@@ -18,6 +18,7 @@ int main() try {
     // The tree: an icon at left 400, bottom 200, a 100 x 32 text: from 24 px
     // left of the icon, 5 px under it.
     assert(d2d::rules::skill_tree_tip_box(400, 200, 100, 32, 800, 600) == (Box{ 376, 205, 484, 237 }));
+    assert(d2d::rules::skill_tree_tip_box(400, 200, 100, 32, 800, 600, true) == (Box{ 346, 205, 454, 237 }));
     assert(hover_box(750, 100, false, 100, 32, 800, 600) == (Box{ 692, 70, 800, 102 }));     // the right edge
     assert(hover_box(-20, 100, false, 100, 32, 800, 600) == (Box{ 0, 70, 108, 102 }));       // the left edge
     assert(hover_box(100, 700, false, 100, 32, 800, 600) == (Box{ 100, 563, 208, 595 }));    // the bottom: screen - 5

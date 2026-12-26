@@ -16,8 +16,8 @@ import sys
 import emu
 
 
-def boot():
-    e = emu.Emu()
+def boot(exe=None):
+    e = emu.Emu(exe)
     emu.serve_files(e)
     e.crt_init()                             # the string tables too (FUN_005259c0)
     e.w32(0x7a04f4, 1)                       # an expansion game (FUN_0044dcc0)
