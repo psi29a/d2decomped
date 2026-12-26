@@ -67,7 +67,9 @@
 
 namespace d2d::client {
 
-void draw_monster_bar(const Canvas& framebuffer, const Scene& scene, const Monster& monster, std::array<int, 2> span) {
+// The hovered monster's bar and label (FUN_00454ad0); `unique_label` is FUN_00452580's gate
+// (rules::unique_label_made), false: the label is the plain Demon / Undead + DescStr one.
+void draw_monster_bar(const Canvas& framebuffer, const Scene& scene, const Monster& monster, std::array<int, 2> span, bool unique_label) {
     const auto& name = monster.npc.name;
     if (name.empty() || !monster.alive() || span[0] >= span[1]) return;
     const auto& pal = scene.act_pal.entries().empty() ? scene.pal : scene.act_pal;
@@ -106,14 +108,18 @@ void draw_monster_bar(const Canvas& framebuffer, const Scene& scene, const Monst
     // (0x275e) / Undead (0x275d), a space (0xf9b) and its MonStats DescStr (+8) unless that's 0x1506
     // ("an evil force", what "Dummy" reads); with neither, the DescStr alone. That line is in the
     // name's colour (0x454e54 hands [EBP-4] to FUN_00452520).
-    // ponytail: FUN_00452580 makes no unique label with both side panels up or FUN_004b3230 set; not here.
+    // FUN_00452580 returns 0 (no unique label, so the plain one below) when the side-panel state
+    // (FUN_0045ae90) is 3 or FUN_004b3230 (an NPC talk open) is set: `unique_label` false.
     std::string label;
     bool plain_label = false;
     using d2d::rules::Boss;
     const auto& type_info = scene.monsters.types[std::size_t(monster.type)];
     const std::uint16_t lead = type_info.demon ? d2d::rules::kDemonLabel : type_info.undead ? d2d::rules::kUndeadLabel : 0;
     if (lead) label = string_id(scene, lead);
-    if (monster.boss == Boss::minion)
+    // FUN_00452580 made none (`unique_label` false): the lead stays, the plain branch below adds the DescStr.
+    if (!unique_label) {
+        // no minion or mod words
+    } else if (monster.boss == Boss::minion)
         label = (lead ? label + string_id(scene, d2d::rules::kMinionSpace) : "") + string_id(scene, d2d::rules::kMinionLabel);
     else if (monster.boss == Boss::unique || monster.boss == Boss::superunique || monster.boss == Boss::champion)
         for (const int id : monster.mods) {
@@ -122,7 +128,7 @@ void draw_monster_bar(const Canvas& framebuffer, const Scene& scene, const Monst
             if (scene.font.measure(next) > 480) break;
             label = next;
         }
-    if (monster.boss == Boss::none || label.empty()) {
+    if (!unique_label || monster.boss == Boss::none || label.empty()) {
         std::string desc;
         if (const auto found = lookup_string(scene, type_info.desc_key)) desc = u16_to_utf8(*found);
         if (desc == string_id(scene, 0x1506)) desc.clear();
@@ -450,7 +456,7 @@ void draw_raise_aura(const Canvas& framebuffer, int centre_x, int centre_y, floa
 }
 
 void view_overlays(const Canvas& framebuffer, const Scene& scene, const View& view, int hovered,
-                   float camera_x, float camera_y, float hero_x, float hero_y, const Lighting* light, std::array<int, 2> bar_span) {
+                   float camera_x, float camera_y, float hero_x, float hero_y, const Lighting* light, std::array<int, 2> bar_span, bool unique_label) {
     int chosen = hovered;
     if (chosen < 0) chosen = view.monster(view.attack);
     if (chosen < 0 && light && view.level) {
@@ -465,7 +471,7 @@ void view_overlays(const Canvas& framebuffer, const Scene& scene, const View& vi
         }
         chosen = view.monster(bar_monster(-1, -1, drawn, hero_x, hero_y));
     }
-    if (chosen >= 0 && std::size_t(chosen) < view.monsters.size()) draw_monster_bar(framebuffer, scene, view.monsters[std::size_t(chosen)], bar_span);
+    if (chosen >= 0 && std::size_t(chosen) < view.monsters.size()) draw_monster_bar(framebuffer, scene, view.monsters[std::size_t(chosen)], bar_span, unique_label);
     // The death screen (FUN_00453100): youdiedhardcore then youdiedinst,
     // centred, from H/2 - 94 down 48 px each; then in Font30, red, centred,
     // 48 px apart: string 0x13e8 "Your deeds of valor..." (hardcore) or

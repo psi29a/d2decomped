@@ -633,7 +633,10 @@ auto ClientSession::draw_view(const Canvas& framebuffer, const Canvas* wide, con
         // FUN_00454880's panels: the left ones, the right ones (inventory, skill tree), and those that hide the bar.
         const bool left_up = char_open || quest_log.open || waypoint.open || party.open || hireling.open;
         const auto bar_span = d2d::rules::monster_bar_span(ui_width(), left_up, inv_open || tree_open, store.npc >= 0 || stash_open || cube_open);
-        view_overlays(framebuffer, *scene, view, hovered_monster(), cam_x, cam_y, unit.x, unit.y, &light, bar_span);
+        // FUN_00452580's gate: no unique label with side-panel state 3 or an NPC talk open (FUN_004b3230).
+        const bool talk_open = npc_menu.npc >= 0 || speech.npc >= 0 || store.npc >= 0;
+        view_overlays(framebuffer, *scene, view, hovered_monster(), cam_x, cam_y, unit.x, unit.y, &light, bar_span,
+                      d2d::rules::unique_label_made(view_state(), talk_open));
         if ((!coop_hud_hidden() || skillbar.picking) && (!touch_hides_classic_hud() || skillbar.picking != 0))
             skillbar.draw(framebuffer, held ? -1 : mouse.x, held ? -1 : mouse.y, tip_env());
         if (net_game && net_game->trade.state != 0) {

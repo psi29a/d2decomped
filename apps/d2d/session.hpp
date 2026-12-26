@@ -96,7 +96,8 @@ namespace d2d::client {
 
 // The hovered monster's name on its life bar (FUN_00503000's hover box: the name + 8 wide, its life share dark red,
 // the rest dimmed), its bottom 0x22, in the middle of `span` (rules::monster_bar_box), its label lines under it.
-void draw_monster_bar(const Canvas& framebuffer, const Scene& scene, const Monster& monster, std::array<int, 2> span);
+// `unique_label` false (FUN_00452580's gate, rules::unique_label_made): the plain Demon / Undead + DescStr label.
+void draw_monster_bar(const Canvas& framebuffer, const Scene& scene, const Monster& monster, std::array<int, 2> span, bool unique_label);
 
 // The client's drawing of what the World told it (View): the ground
 // items, fires, the merc, pets, missiles and monsters near (cx, cy) as
@@ -278,9 +279,10 @@ void view_units(const Scene& scene, const View& view, float camera_x, float came
 // Within a room, by `arrival` (by View::ground index; client::GroundArrival), the last arrived first.
 void rank_ground_labels(const GameData& game_data, const Level& level, float x, float y, std::span<Unit> units, std::span<const std::uint32_t> arrival);
 // Over the world: the hovered (else attacked) monster's life bar in `bar_span` (rules::monster_bar_span; empty:
-// none), the death message.
+// none), the death message. `unique_label`: draw_monster_bar's.
 void view_overlays(const Canvas& framebuffer, const Scene& scene, const View& view, int hovered,
-                   float camera_x, float camera_y, float hero_x, float hero_y, const Lighting* light, std::array<int, 2> bar_span);
+                   float camera_x, float camera_y, float hero_x, float hero_y, const Lighting* light, std::array<int, 2> bar_span,
+                   bool unique_label);
 // An SQ skill's frame now: the mode and when it started, as Fight::seq_view.
 std::pair<int, std::uint32_t> view_seq(const Scene& scene, int cls, const View& view, std::uint32_t now_ms);
 
