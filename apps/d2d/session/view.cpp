@@ -13,6 +13,7 @@
 #include "render/canvas.hpp"
 #include "render/hit_flash.hpp"
 #include "render/ingame.hpp"
+#include "render/item_glow.hpp"
 #include "render/object_frames.hpp"
 #include "render/tile_blit.hpp"
 #include "render/world_view.hpp"
@@ -24,6 +25,7 @@
 #include <cues.hpp>
 #include <d2s_items.hpp>
 #include <door_swing.hpp>
+#include <hand_pick.hpp>
 #include <hover_box.hpp>
 #include <language.hpp>
 #include <level.hpp>
@@ -262,6 +264,7 @@ void view_units(const Scene& scene, const View& view, float camera_x, float came
         if (unit.sprite) unit.sprite_file = scene.rules.item_info.at(ground_item.item.code).flippy;
         unit.cmap = scene.item_map(ground_item.item, false);   // FUN_00471ec0: the character's colours
         unit.rgb = ground_item.rgb;
+        unit.glow = item_glow(scene.rules, ground_item.item.code, ground_item.rgb);
         unit.pick_rank = -4;                                   // an item (0x711f98)
         unit.id = std::uint32_t(ground_item.id);
         out.push_back(std::move(unit));
@@ -269,13 +272,13 @@ void view_units(const Scene& scene, const View& view, float camera_x, float came
     for (const auto& fire : view.fires) out.push_back({ fire.x, fire.y, &scene.npc_anim(*fire.npc, fire.npc->mode), 0, nullptr, fire.born, -2 });
     // Local co-op's fallen: their bodies where they fell, lying as a corpse lies.
     for (const auto& body : view.bodies) {
-        const auto& anim = scene.composite(body.cls, kModeDT, body.gfx);
+        const auto& anim = scene.composite(body.cls, kModeDT, body.gfx, d2d::rules::player_cof_class({}, kModeDT));
         out.push_back({ body.x, body.y, &anim, body.dir, nullptr, now_ms - (anim.length_ms() - 1), -5000 - body.id });
     }
     // The player's corpses: lying (DT's last frame, as the dead player is
     // drawn), in what they wore; named by the player (-3000 - which).
     for (const auto& corpse : view.corpses) {
-        const auto& anim = scene.composite(cls, kModeDT, corpse.gfx);
+        const auto& anim = scene.composite(cls, kModeDT, corpse.gfx, d2d::rules::player_cof_class({}, kModeDT));
         out.push_back({ corpse.x, corpse.y, &anim, corpse.dir, corpse_name, now_ms - (anim.length_ms() - 1), -3000 - corpse.which });
         out.back().pick_rank = 1;                              // a dead player (FUN_00464820)
     }
@@ -506,10 +509,10 @@ void view_overlays(const Canvas& framebuffer, const Scene& scene, const View& vi
     }
 }
 
-std::pair<int, std::uint32_t> view_seq(const Scene& scene, int cls, const View& view, std::uint32_t now_ms) {
+std::pair<int, std::uint32_t> view_seq(const Scene& scene, int cls, const std::vector<d2d::d2s::Item>& items, const View& view, std::uint32_t now_ms) {
     const auto frame_index = std::size_t((now_ms - view.player.mode_ms) / std::max<std::uint32_t>(view.seq_frame_ms, 1));
     const auto& frame = view.seq[d2d::rules::seq_row(frame_index, view.seq.size(), view.seq_loop)];
-    const auto mpf = scene.composite(cls, frame.mode, view.gfx).ms_per_frame();
+    const auto mpf = scene.composite(cls, frame.mode, view.gfx, d2d::rules::draw_weapon_class(scene.rules, items, cls, frame.mode)).ms_per_frame();
     return { frame.mode, now_ms - mpf * frame.frame - mpf / 2 };
 }
 
@@ -602,18 +605,19 @@ Lighting frame_light(const Scene& scene, const View& view, float cam_x, float ca
     // (FUN_004755a0, LAB_004755ff), read off the level's collision (0x22,
     // FUN_0064cb30), so a door or a gate that changes later doesn't re-shade it.
     // `made`: the unit's making (a portal slot holds a new one), 0 for one that's always there.
-    struct Shade { const Level* level = nullptr; int radius8 = 0; std::uint32_t made = 0, seen = 0; std::vector<int> square; };
+    // `collision`: d2d's own lights pass its version, to be shaded again with each.
+    struct Shade { const Level* level = nullptr; int radius8 = 0; std::uint32_t made = 0, collision = 0, seen = 0; std::vector<int> square; };
     static std::unordered_map<std::uint64_t, Shade> shades;      // by light, as eases
-    auto lamp_static = [&](std::uint64_t key, float x, float y, int radius8, LightColour colour, std::uint32_t made = 0) {
+    auto lamp_static = [&](std::uint64_t key, float x, float y, int radius8, LightColour colour, std::uint32_t made = 0, int intensity = 255, std::uint32_t collision = 0) {
         if (radius8 <= 0) return;
         const int light_x = int(x * 40), light_y = int(y * 40);
         auto& shade = shades[key];
-        if (shade.level != view.level || shade.radius8 != radius8 || shade.made != made)
-            shade = { view.level, radius8, made, now, d2d::rules::LightGrid::shade_square(light_x, light_y, radius8, [&](int subtile_x, int subtile_y) {
+        if (shade.level != view.level || shade.radius8 != radius8 || shade.made != made || shade.collision != collision)
+            shade = { view.level, radius8, made, collision, now, d2d::rules::LightGrid::shade_square(light_x, light_y, radius8, [&](int subtile_x, int subtile_y) {
                           return view.level->blocked((float(subtile_x) + 0.5f) / 5, (float(subtile_y) + 0.5f) / 5, 0x22); }) };
         shade.seen = now;
         lighting.stamps.push_back({ light_x, light_y, radius8, true });
-        lighting.grid.stamp_shaded(light_x, light_y, radius8, 255, shade.square, colour);
+        lighting.grid.stamp_shaded(light_x, light_y, radius8, intensity, shade.square, colour);
     };
     // A unit's light sits at its position + 4 eighths (FUN_00474160: (x >> 13) + 4);
     // objects' cells already hold that half subtile.
@@ -666,6 +670,13 @@ Lighting frame_light(const Scene& scene, const View& view, float cam_x, float ca
         const auto& look = portal_look(scene, portal.which);
         const int lit_now = int(look.lit[std::size_t(d2d::game::mode_index(portal_mode(scene, portal, now).first))]) >> 1;
         lamp_static(key, portal.x, portal.y, eased(key, lit_now, lit_now), look.light_colour, portal.born);
+    }
+    for (const auto& ground_item : view.ground) {                  // d2d's own (deviations.md #34)
+        const auto glow = item_glow(scene.rules, ground_item.item.code, ground_item.rgb);
+        if (!glow || std::abs(ground_item.x - cam_x) * 5 > float(half) || std::abs(ground_item.y - cam_y) * 5 > float(half)) continue;
+        const auto key = 9ull << 56 | std::uint32_t(ground_item.id);
+        lamp_static(key, ground_item.x, ground_item.y, eased(key, glow->light_radius, 1), glow->colour, ground_item.now_ms, glow->light,
+                    view.level->collision_version());
     }
     const auto shot_light = [](const View::Shot& missile) { return missile.light >= 0 ? missile.light : missile.info->light; };
     struct Flicker { int radius8 = 0, heading = 0; std::uint32_t ticked = 0, seen = 0; d2d::rules::Rng seed; };

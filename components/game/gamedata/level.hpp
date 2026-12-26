@@ -158,6 +158,7 @@ struct Level {
     // it: they stamp the Crowd (ai.hpp).
     // Mutable: a door's footprint comes and goes as it's used (set_footprint).
     mutable std::vector<std::uint16_t> walk;
+    mutable std::uint32_t footprint_changes = 0;       // set_footprint's that changed `walk`
     std::vector<Npc> npcs;                             // what its DS1 places (and Cain)
     // The levels next to it in the act, (dx, dy) = their origin minus
     // ours, in cells. Past this map's edge, collision and
@@ -165,6 +166,8 @@ struct Level {
     // of neighbouring levels.
     struct Near { const Level* level; int dx, dy; };
     mutable std::vector<Near> nearby;                  // linked as neighbours get built (install_level)
+    // Another number once what `blocked` reads may have changed: here, next door or by a new neighbour.
+    [[nodiscard]] std::uint32_t collision_version() const;
     // The act palette (0 = ACT1) it draws with: its Pal, else its act's.
     [[nodiscard]] int palette_act() const { return pal >= 0 ? pal : d2d::rules::level_ids::act_of(id); }
     [[nodiscard]] bool inside(float x, float y) const {

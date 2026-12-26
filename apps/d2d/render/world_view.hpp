@@ -4,6 +4,7 @@
 
 #include "common.hpp"
 #include "render/draw_list.hpp"
+#include "render/item_glow.hpp"
 #include "render/tile_blit.hpp"
 #include "scene.hpp"
 
@@ -74,6 +75,7 @@ struct Unit {
     std::string_view sprite_file;        // its FlippyFile, for D2D_ANIM_LOG
     const std::uint8_t* cmap = nullptr;  // ... through the item's colormap (Scene::item_map)
     std::array<std::uint8_t, 3> rgb{ 255, 255, 255 };   // hover label colour
+    std::optional<ItemGlow> glow;        // an item's
     // A missile: its DCC in direction `dir` (0..31), looping AnimLen frames
     // at AnimSpeed/16 a tick from mode_ms.
     const Scene::MissileInfo* missile = nullptr;

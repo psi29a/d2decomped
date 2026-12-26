@@ -52,6 +52,7 @@
 #include "render/draw_list.hpp"
 #include "render/gpu_screen.hpp"
 #include "render/hit_flash.hpp"
+#include "render/item_glow.hpp"
 #include "render/perspective.hpp"
 #include "render/tile_blit.hpp"
 #include "render/world_view.hpp"
@@ -472,6 +473,7 @@ static constexpr std::pair<std::string_view, bool*> kExtraFlags[] = {
     { "light_grid", &g_light_grid },
     { "coloured_light", &g_coloured_light },
     { "hit_flash", &g_hit_flash },
+    { "item_glow", &g_item_glow },
     { "smooth_floors", &g_smooth_floors },
     { "splash_centre", &g_splash_centre },
     { "wasd_move", &g_wasd_move },

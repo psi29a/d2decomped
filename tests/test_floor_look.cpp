@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // test-links: game dt1 palette font dc6 dcc cof
-// test-sources: apps/d2d/common.cpp apps/d2d/render/canvas.cpp apps/d2d/render/draw_list.cpp apps/d2d/render/object_frames.cpp apps/d2d/render/perspective.cpp apps/d2d/render/tile_blit.cpp apps/d2d/render/hit_flash.cpp apps/d2d/render/world_view.cpp apps/d2d/scene/render.cpp
+// test-sources: apps/d2d/common.cpp apps/d2d/render/canvas.cpp apps/d2d/render/draw_list.cpp apps/d2d/render/object_frames.cpp apps/d2d/render/perspective.cpp apps/d2d/render/tile_blit.cpp apps/d2d/render/hit_flash.cpp apps/d2d/render/item_glow.cpp apps/d2d/render/world_view.cpp apps/d2d/scene/render.cpp
 // test-includes: apps/d2d
 // The 3D drivers' floors and shadows, on synthetic tiles: only the first group's floors of a FloorFilter level are smoothed
 // (FUN_004de730, FUN_004de410), and Blended Shadows off keeps nothing of the ground (FUN_0050cd40).
