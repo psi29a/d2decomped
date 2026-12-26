@@ -1068,6 +1068,19 @@ auto World::tick_level(std::span<const Order> orders, std::uint32_t now_ms, std:
             if (const auto found = other_npcs.find(neighbour.level); found != other_npcs.end()) fissure_frame(*neighbour.level, found->second, false, now_ms);
         open_barricades();                                       // the fight's kills, before a warp or portal below moves `level`
         den_count(now_ms);                                       // the killers' credit, then their party's (den_count)
+        for (const auto& kill : hosted_quests ? std::vector<Fight::Kill>{} : fight.kills) {
+            const auto killer = std::ranges::find(players, kill.killer, [](const auto& player) { return player->id; });
+            act_as(killer == players.end() ? lead() : **killer);   // the hooks read the killer's quests
+            credit_party([&] {
+                act1_kill(kill, now_ms);
+                act2_kill(kill, now_ms);
+                act3_kill(kill, now_ms);
+                act4_kill(kill, now_ms);
+                act5_kill(kill, now_ms);
+            });
+        }
+        act_as(lead());
+        fight.kills.clear();
         each_player([&](Player& player) {
             if (std::exchange(player.reassigned, false)) player.events.push_back(ev::Reassigned{});
             if (std::exchange(player.storm_struck, false)) player.events.push_back(ev::Lightning{});
@@ -1086,19 +1099,6 @@ auto World::tick_level(std::span<const Order> orders, std::uint32_t now_ms, std:
                 use_portal(now_ms);
             }
         });
-        for (const auto& kill : hosted_quests ? std::vector<Fight::Kill>{} : fight.kills) {
-            const auto killer = std::ranges::find(players, kill.killer, [](const auto& player) { return player->id; });
-            act_as(killer == players.end() ? lead() : **killer);   // the hooks read the killer's quests
-            credit_party([&] {
-                act1_kill(kill, now_ms);
-                act2_kill(kill, now_ms);
-                act3_kill(kill, now_ms);
-                act4_kill(kill, now_ms);
-                act5_kill(kill, now_ms);
-            });
-        }
-        act_as(lead());
-        fight.kills.clear();
         worldstone_shakes(now_ms);
         // d2d's own: to all on the level, not only those with the show in their near rooms.
         for (const auto& quake : std::exchange(fight.quakes, {})) each_player([&](Player& player) { player.events.push_back(ev::Quake{ quake }); });
