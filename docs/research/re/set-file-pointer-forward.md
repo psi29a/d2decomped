@@ -14,7 +14,7 @@ cd tools/emu && .venv/bin/python set_file_pointer_forward.py --exe /path/to/game
 
 | Address | Name | Behaviour | Port status |
 | --- | --- | --- | --- |
-| `FUN_004069f0` | `set_file_pointer_forward` | Twenty-three bytes: frame, pushes `[ebp+0xc]`, then `[ebp+8]`, then EDX and ECX, calls the import slot at `0x6cc1ac` (SetFilePointer per pefile), pops EBP, `ret 8`. The four values reach the import as its stack arguments in that order; its answer passes through | thin Win32 wrapper (automap.md's file-I/O family) |
+| `FUN_004069f0` | `set_file_pointer_forward` | Twenty-three bytes: frame, pushes `[ebp+0xc]`, then `[ebp+8]`, then EDX and ECX, calls the import slot at `0x6cc1ac` (SetFilePointer per pefile), pops EBP, `ret 8`. That push order is the reverse of the import's argument order: the import receives ECX, EDX, `[ebp+8]`, then `[ebp+0xc]`, matching the oracle model; its answer passes through | thin Win32 wrapper (automap.md's file-I/O family) |
 
 ## Disassembly
 

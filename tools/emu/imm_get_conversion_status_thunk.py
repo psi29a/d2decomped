@@ -15,9 +15,10 @@ The slot at 0x6cc108 is filled by the loader; pefile on this exe names its entry
 `IMM32.dll!ImmGetConversionStatus` (imported by name), and under the emulator
 tools/emu/emu.py already points it at one of its stub slots. Four sites call it with an IME
 context handle pushed and two frame addresses pushed (FUN_0047b090, FUN_0047b2e0,
-FUN_0047ae00), each reading the dwords back afterwards — `ImmGetConversionStatus` writes its
-two output words through the second argument, so the six bytes hand over whatever arrived and
-give back the DLL function's answer."""
+FUN_0047ae00), each reading the dwords back afterwards — `ImmGetConversionStatus` writes one
+output word through its second argument (`lpfdwConversion`) and the other through its third
+(`lpfdwSentence`), so the six bytes hand over whatever arrived and give back the DLL function's
+answer."""
 
 import argparse
 import hashlib
@@ -308,7 +309,7 @@ def main():
     difference = check(exe, args.seed, args.count)
     if difference:
         raise SystemExit(f"FAIL {difference}")
-    print(f"ok: {max(args.count, fixed)} cases for FUN_{FUNC:08x} {NAME} "
+    print(f"ok: {max(args.count, 6)} cases for FUN_{FUNC:08x} {NAME} "
           f"({fixed} of them fixed); slot {IAT_SLOT:08x} is IMM32.dll!{IMPORT_NAME}",
           flush=True)
     if args.mutation_check:

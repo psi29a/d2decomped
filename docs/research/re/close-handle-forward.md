@@ -29,10 +29,12 @@ The import table names the slot at `0x6cc134` as the `KERNEL32.dll`
 word: the handle to close. So this thunk hands its incoming `ECX` — the file or
 object handle — to `CloseHandle` and returns the import's `BOOL` answer from
 `EAX`; the bare `RET` leaves `ESP` where the caller had it, the one argument
-word having been popped by the callee as stdcall does. The thunk keeps no frame
-of its own: no register but `EAX` is touched, and the two words it leaves below
-its entry `ESP` (the pushed `ECX` and the return address the `CALL` wrote) sit in
-the caller's stack scratch.
+word having been popped by the callee as stdcall does. The thunk's own instructions keep no frame: they touch no register except
+`ESP` through the push and call, and `EAX` receives the import's result. It does
+not save `ECX` or `EDX` around the import, so those volatile registers may
+change in the real callee; the oracle's synthetic handler happens to return them
+unchanged. The two words it leaves below its entry `ESP` (the pushed `ECX` and
+the return address the `CALL` wrote) sit in the caller's stack scratch.
 
 automap.md's "Saved maps" section lists this function inside the thin Win32
 wrapper family the automap file I/O goes through: "`FUN_00406960` CreateFileA,
@@ -47,9 +49,11 @@ the tool output: among them `FUN_00433810` (`tos_text_load`, per its names.tsv
 row) at `0x43397f` — the text file's handle closed after it has been read, the
 step tos_text_load.md:24 describes — `d2d_screenshot_save` at `0x4fa00b`,
 `d2d_keyconfig_defaults` at `0x469972`, `d2d_patch_extract` at `0x51e9a3` and
-`d2d_bnftp_recv_file` twice at `0x51ec31` and `0x51ecdc`. The fifteen sites not
-listed here sit in callers that names.tsv leaves as FUN_xxxxxxxx, and the
-XrefsTo output above covers these 21 sites and nothing else.
+`d2d_bnftp_recv_file` twice at `0x51ec31` and `0x51ecdc`. Among the fifteen
+unlisted sites, `bnclient_write_cached_file` also calls this wrapper (names.tsv;
+bnclient-write-cached-file.md), and the other fourteen sit in callers that
+names.tsv leaves as FUN_xxxxxxxx. The XrefsTo output above covers these 21
+sites and nothing else.
 
 ## The oracle
 
@@ -57,10 +61,14 @@ XrefsTo output above covers these 21 sites and nothing else.
 `CloseHandle` entry is replaced, the way `make_directory.py` replaces
 `CreateDirectoryA`'s), so what it claims is the call the thunk makes: the return
 word its `CALL` pushes, the `ESP` the import is entered at relative to the
-thunk's entry `ESP`, the one word above that return address (the pushed `ECX`),
-the seven registers as they stand there, and what comes back — the sentinel the
-import answers in `EAX`, the registers kept, the stack windows below and above
-the entry `ESP` holding only the words the body itself writes. Five fixed cases
+thunk's entry `ESP`, and the one word above that return address (the pushed
+`ECX`); it does not record the registers at import entry. It checks what comes
+back — the sentinel the import answers in `EAX`, the final registers, the stack
+windows below and above the entry `ESP` holding only the words the body itself
+writes. The final-register checks observe the wrapper's own instructions with
+the synthetic handler returning each incoming register unchanged; the real
+import may clobber volatile `ECX` and `EDX`, which the wrapper does not save.
+Five fixed cases
 carry distinct register sets over five `ECX` values (a heap pointer, zero, one,
 the sign edge `0x80000000` and the unsigned max), then random ones.
 

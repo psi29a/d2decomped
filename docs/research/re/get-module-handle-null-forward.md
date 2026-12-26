@@ -46,8 +46,8 @@ XrefsTo on 2026-12-22 lists six call sites over four caller functions:
 `FUN_004172f0` (`storm_verify_signature`, per its names.tsv row) at `0x417543`,
 `0x417552` and `0x417578`; `FUN_006c3e10` (the Storm command error reporter of
 storm-cmd.md, which loads its messages with LoadStringA from this handle) at
-`0x6c3e79`; and the unnamed `FUN_0041c0f0` and `FUN_0041c170` at `0x41c126` and
-`0x41c181`.
+`0x6c3e79`; and `FUN_0041c0f0` (`storm_msg_table_register`) and the unnamed
+`FUN_0041c170` at `0x41c126` and `0x41c181`.
 
 ## The oracle
 
@@ -55,10 +55,14 @@ storm-cmd.md, which loads its messages with LoadStringA from this handle) at
 (its `GetModuleHandleA` entry is replaced, the way `make_directory.py` replaces
 `CreateDirectoryA`'s), so what it claims is the call the thunk makes: the return
 word its `CALL` pushes, the `ESP` the import is entered at relative to the
-thunk's entry `ESP`, the one word above that return address (the pushed zero),
-the seven registers as they stand there, and what comes back — the image base
-the import answers in `EAX`, the registers kept, the stack windows below and
-above the entry `ESP` holding only the words the body itself writes. Five fixed
+thunk's entry `ESP`, and the one word above that return address (the pushed
+zero); it does not record the registers at import entry. It checks what comes
+back — the image base the import answers in `EAX`, the final registers, the
+stack windows below and above the entry `ESP` holding only the words the body
+itself writes. The final-register checks observe the wrapper's own instructions
+with the synthetic handler returning each incoming register unchanged; the
+real import may clobber volatile `ECX` and `EDX`, which the wrapper does not
+save. Five fixed
 cases carry distinct register sets over five seeds; the pushed word is a
 constant zero, and each run checks it stayed 0.
 

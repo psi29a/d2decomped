@@ -33,16 +33,16 @@ initialization). They are the fallback of the same gate seen at the IsIME thunk'
 ```
 0047b235  TEST EAX,EAX               ; FUN_0047b090: ImmIsIME said "not an IME" ...
 0047b237  JNZ 0x0047b246             ; ... otherwise the hotkey step is skipped
-0047b239  PUSH 0x70                  ; the first branch pushes a hotkey id (0x70) ...
-0047b23b  CALL 0x004f59a0            ; ... after converting it through an imported helper ...
-0047b240  PUSH EAX                   ; ... whose result becomes this call's argument
-0047b241  CALL 0x006b00e4            ; ImmSimulateHotKey(himc, id)
+0047b239  PUSH 0x70                  ; the first branch pushes the hotkey ID (0x70) first ...
+0047b23b  CALL 0x004f59a0            ; ... then gets the window handle (no-argument getter) ...
+0047b240  PUSH EAX                   ; ... and pushes that HWND last, on top
+0047b241  CALL 0x006b00e4            ; ImmSimulateHotKey(hWnd, dwHotKeyID)
 0047b246  PUSH EBX / PUSH ESI        ; imm_set_open_status (0x6b00f0) follows either way
 ```
 
 The second reference (0x47b284) is the same shape with `PUSH 0x10` in place of `PUSH 0x70`.
-Both calls hand two stack words — a hotkey id and an IME context handle — to the import, so
-the six bytes have to leave the registers and those words untouched.
+Both calls hand two stack words — the hotkey ID pushed first and the window handle pushed
+last — to the import, so the six bytes have to leave the registers and those words untouched.
 
 ## The oracle
 
@@ -51,12 +51,12 @@ item claims and that its operand is still the 0x6cc104 slot, that the slot resol
 `ImmSimulateHotKey`, then calls
 the thunk with a value preset in each of EAX through EDI plus EBP — three fixed presets, one
 keeping a nonzero EBP because `emu.call` clears it, the rest drawn from `--seed`. Half of the cases
-also hand over a caller buffer: a heap address whose twelve dwords are filled with a pattern,
+also hand over a caller buffer: a heap address whose first four dwords are filled with a pattern,
 passed both as ECX and as the stack word. A handler standing in for the DLL function reports what
 it saw — the ESP offset against the entry ESP, the return word above it and the seven registers.
 
-Each case compares that event, EAX, the six registers handed back, sixteen dwords of scratch under
-and over the entry ESP, the buffer contents, the return word and the final ESP against a model
+Each case compares that event, EAX, the six registers handed back, four dwords of scratch under
+and over the entry ESP (eight dwords total, including the return word), the buffer contents, the return word and the final ESP against a model
 written from the six bytes alone. The buffer cases are what show the thunk writing nothing into the caller's
 data, which at these sites is the difference between the following
 `imm_set_open_status` call running with its handle intact and not.
@@ -67,7 +67,7 @@ harness's (`thunk_not_taken`, `import_called_twice`, `a_word_popped_first`,
 `eax_cleared_before_the_jump`, `return_word_not_magic`), the answer lost or replaced by the
 caller's EAX, the registers dropped on the way out and EBP reset (`answer_lost`,
 `answer_is_the_callers_eax`, `registers_dropped`, `ebp_reset`), a store under the entry ESP or over
-the caller's words, the buffer filled in, the return word replaced and ESP left four words out
+the caller's words, the buffer filled in, the return word replaced and ESP left four bytes out
 either way (`frame_written`, `words_above_zeroed`, `buffer_written`, `entry_word_replaced`,
 `esp_off_by_four`, `esp_not_restored`). On 2026-12-22 that run caught 15 of 15 at the default count
 of 300 and again at `--count 1`.
@@ -75,6 +75,6 @@ of 300 and again at `--count 1`.
 Re-check with:
 
 ```sh
-tools/ghidra/project D2Decomp -process game.exe -noanalysis -readOnly \
+"$GHIDRA_INSTALL_DIR/support/analyzeHeadless" tools/ghidra/project D2Decomp -process game.exe -noanalysis -readOnly \
     -scriptPath tools/ghidra/scripts -postScript Disasm 0x6b00e4 0x6b00ea /tmp/d.txt
 ```

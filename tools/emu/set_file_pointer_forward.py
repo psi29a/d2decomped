@@ -240,8 +240,9 @@ def main():
     difference = check(exe, args.seed, args.count)
     if difference:
         raise SystemExit(f"FAIL {difference}")
-    print(f"ok: {max(args.count, fixed)} cases for FUN_{FUNC:08x} {NAME}; "
-          f"one SetFilePointer call carrying the four values through", flush=True)
+    print(f"ok: {max(args.count, 8)} cases for FUN_{FUNC:08x} {NAME}; "
+          f"{fixed} fixed argument sets; one SetFilePointer call carrying the four values through",
+          flush=True)
     if args.mutation_check:
         for mutation in MUTATIONS:
             caught = check(exe, args.seed, args.count, mutation)

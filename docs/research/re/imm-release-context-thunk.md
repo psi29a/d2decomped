@@ -52,15 +52,14 @@ and leave the caller's memory alone.
 item claims and that its operand is still the 0x6cc0f0 slot, that the slot resolves to
 `ImmReleaseContext`, then calls the thunk with a value preset in each of EAX through EDI plus
 EBP — three fixed presets, one keeping a nonzero EBP because `emu.call` clears it, the rest drawn
-from `--seed`. Half of the cases also hand over a caller buffer: a heap address whose twelve
-dwords are filled with a pattern, passed both as ECX and as the stack word. A handler standing
+from `--seed`. Half of the cases also hand over a caller buffer: a heap address whose first four dwords are filled with a pattern, passed both as ECX and as the stack word. A handler standing
 in for the DLL function reports what it saw — the ESP offset against the entry ESP, the return
 word above it and the seven registers.
 
-Each case compares that event, EAX, the six registers handed back, sixteen dwords of scratch
-under and over the entry ESP, the buffer contents, the return word and the final ESP against a
-model written from the six bytes alone. The buffer cases are what show the thunk writing nothing
-into the caller's data.
+Each case compares that event, EAX, the six registers handed back, four dwords of scratch
+under and over the entry ESP (eight dwords total, including the return word), the buffer
+contents, the return word and the final ESP against a model written from the six bytes alone.
+The buffer cases are what show the thunk writing nothing into the caller's data.
 
 The `--mutation-check` run plants 15 defects in the model, each of them caught: the jump not
 taken, the import reached twice, a word popped before it, EAX cleared first, the return word not
@@ -76,6 +75,6 @@ count of 300 and again at `--count 1`.
 Re-check with:
 
 ```sh
-tools/ghidra/project D2Decomp -process game.exe -noanalysis -readOnly \
+"$GHIDRA_INSTALL_DIR/support/analyzeHeadless" tools/ghidra/project D2Decomp -process game.exe -noanalysis -readOnly \
     -scriptPath tools/ghidra/scripts -postScript Disasm 0x6b00b4 0x6b00bb /tmp/d.txt
 ```

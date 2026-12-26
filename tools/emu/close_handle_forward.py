@@ -30,16 +30,19 @@ text file's handle after reading it, d2d_screenshot_save at 0x4fa00b,
 d2d_keyconfig_defaults at 0x469972, d2d_patch_extract at 0x51e9a3 and
 d2d_bnftp_recv_file twice at 0x51ec31 and 0x51ecdc.
 
-The oracle takes over the 0x6cc134 slot, so what this claims is the call the
+The oracle takes over the 0x6cc134 slot, so its event records the call the
 thunk makes: the return word its `CALL` pushes, the `ESP` the import is entered
-at relative to the thunk's entry `ESP`, the one word above that return address
-(the pushed `ECX`), and the seven registers `EAX`, `EBX`, `ECX`, `EDX`, `ESI`,
-`EDI`, `EBP` carry there. It also claims the answer the import hands back comes
-out through the thunk's bare `RET` into `EAX` and that no other register or
-stack word changes: below the entry `ESP` only the word the `PUSH ECX` writes
-and the return address the `CALL` wrote (its pop moves `ESP` back but leaves
-the memory), above it only the `RET_MAGIC` the call itself placed. The close
-itself belongs to KERNEL32 and is out of scope here.
+at relative to the thunk's entry `ESP`, and the one word above that return
+address (the pushed `ECX`); it does not record the registers at import entry.
+It also checks the answer the import hands back comes out through the thunk's
+bare `RET` into `EAX` and that the stack words do not change: below the entry
+`ESP` only the word the `PUSH ECX` writes and the return address the `CALL`
+wrote (its pop moves `ESP` back but leaves the memory), above it only the
+`RET_MAGIC` the call itself placed. The final-register checks observe the
+wrapper's own instructions with the synthetic handler returning every incoming
+register unchanged; the real import may clobber volatile `ECX` and `EDX`, which
+the wrapper does not save. The close itself belongs to KERNEL32 and is out of
+scope here.
 
 The fixed cases put five distinct incoming register sets over a range of `ECX`
 values: a heap pointer, zero, one, the sign edge 0x80000000 and the unsigned
@@ -236,7 +239,7 @@ class Rig:
         self.events = ()
 
     def on_close_handle(self, machine):
-        """The hooked import: record the words and registers it is entered with,
+        """The hooked import: record the return word, ESP offset and argument it is entered with,
         then hand the sentinel back in EAX."""
         mu = machine.mu
         esp = mu.reg_read(UC_X86_REG_ESP)

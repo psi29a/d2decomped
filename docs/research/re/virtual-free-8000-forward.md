@@ -28,10 +28,13 @@ RET                            ; c3
 The slot at `0x6cc220` is the import address table entry of kernel32!VirtualFree
 (the PE import directories name it, confirmed through pefile; measured on
 2026-12-22), so the three pushed words go to VirtualFree as its handle, a zero
-size and the free type 0x8000. Nothing of the thunk touches the registers — ECX
-is only pushed — and after the import pops its own three words the
-`RET` leaves the caller exactly as it found it, which is why both callers call
-it bare (below).
+size and the free type 0x8000. The thunk's own instructions only build those
+stack arguments — `ECX` is pushed without being modified — and the import
+returns its answer in `EAX`. `ECX` and `EDX` are volatile and are not saved
+around the call, so the real import is not guaranteed to preserve them, even
+though the oracle's synthetic handler returns them unchanged. After the import
+pops its own three words the `RET` restores `ESP` exactly, which is why both
+callers call it bare (below).
 
 ## Callers
 

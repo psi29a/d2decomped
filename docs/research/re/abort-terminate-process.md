@@ -41,9 +41,10 @@ return; when it does the thunk hands its answer through in EAX.
 
 `XrefsTo 0x5173df` on 2026-12-22 lists three sites:
 
-- `0x5178d6` in cookie_wrapper_5173df (names.tsv — the cookie mismatch path
-  calls this and then answers 1; Disassembled at `0x5178d0..0x5178f0` on
-  2026-12-22).
+- `0x5178d6` in cookie_wrapper_5173df (names.tsv — the report answer is not 4,
+  so this path calls the abort and selects 0 if it returns; the cookie check at
+  0x5178e2 runs afterward, while an answer of 4 selects 1 without this call;
+  Disassembled at `0x5178d0..0x5178f0` on 2026-12-22).
 - `0x517403` in FUN_005173ef, no names.tsv row — a wrapper that shows a stack
   string through MessageBoxA (the import at `0x6cc464`, flags 0x2010) and then
   calls this.

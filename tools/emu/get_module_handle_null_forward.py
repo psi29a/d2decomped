@@ -28,20 +28,23 @@ XrefsTo (2026-12-22) lists six call sites over four caller functions:
 `FUN_004172f0` (storm_verify_signature, per its names.tsv row) three times at
 0x417543, 0x417552 and 0x417578, `FUN_006c3e10` (the Storm command error
 reporter storm-cmd.md covers, which loads its strings with LoadStringA from
-this handle) at 0x6c3e79, and the two unnamed `FUN_0041c0f0` and `FUN_0041c170`
-at 0x41c126 and 0x41c181.
+this handle) at 0x6c3e79, `FUN_0041c0f0` (`storm_msg_table_register`) and the
+unnamed `FUN_0041c170` at 0x41c126 and 0x41c181.
 
-The oracle takes over the 0x6cc198 slot, so what this claims is the call the
+The oracle takes over the 0x6cc198 slot, so its event records the call the
 thunk makes: the return word its `CALL` pushes, the `ESP` the import is entered
-at relative to the thunk's entry `ESP`, the one word above that return address
-(the pushed zero), and the seven registers `EAX`, `EBX`, `ECX`, `EDX`, `ESI`,
-`EDI`, `EBP` carry there. It also claims the answer the import hands back comes
-out through the thunk's bare `RET` into `EAX` — here the game's own image base,
-what emu.py's built-in handler returns for this import — and that no other
-register or stack word changes: below the entry `ESP` only the zero the
-`PUSH 0x0` writes and the return address the `CALL` wrote (its pop moves `ESP`
-back but leaves the memory), above it only the `RET_MAGIC` the call itself
-placed. The lookup itself belongs to KERNEL32 and is out of scope here.
+at relative to the thunk's entry `ESP`, and the one word above that return
+address (the pushed zero); it does not record the registers at import entry.
+It also checks the answer the import hands back comes out through the thunk's
+bare `RET` into `EAX` — here the game's own image base, what emu.py's built-in
+handler returns for this import — and that the stack words do not change: below
+the entry `ESP` only the zero the `PUSH 0x0` writes and the return address the
+`CALL` wrote (its pop moves `ESP` back but leaves the memory), above it only the
+`RET_MAGIC` the call itself placed. The final-register checks observe the
+wrapper's own instructions with the synthetic handler returning every incoming
+register unchanged; the real import may clobber volatile `ECX` and `EDX`, which
+the wrapper does not save. The lookup itself belongs to KERNEL32 and is out of
+scope here.
 
 The fixed cases put five distinct incoming register sets over one argument
 value, so a forwarded word that came from another register or a constant the
@@ -230,7 +233,7 @@ class Rig:
         self.events = ()
 
     def on_get_module_handle(self, machine):
-        """The hooked import: record the words and registers it is entered with,
+        """The hooked import: record the return word, ESP offset and argument it is entered with,
         then hand the image base back in EAX, as emu.py's built-in handler does."""
         mu = machine.mu
         esp = mu.reg_read(UC_X86_REG_ESP)

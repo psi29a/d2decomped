@@ -21,7 +21,7 @@ cd tools/emu
 
 | Address | Name | Reading | d2d |
 |---|---|---|---|
-| `FUN_00408660` | `storm_error_callback` | Cdecl-style, five inputs (ECX a summary text pointer; stack: an array of file paths, its count, a line number and a flag byte), `ret 0x10`. Gates on `InterlockedIncrement(DAT_007076bc) == 0`: any other answer takes the re-entrant exit — `DAT_0074f0c8` to 0 (the crash-handler flag of runtime-support.md), the counter back down, the report object destroyed, and 0 returned. Otherwise `DAT_0074f0c8 = 1`, `FUN_00401100("Crash.txt")` opens the report; a failed open takes the same re-entrant exit path with the flag cleared. On success it writes the header (`FUN_00407a80`) and lines through `FUN_00401380` in the order crash-report.md item 2 names — `<Inspector.Summary:>` around the ECX text, `<Inspector.LineNumber>%u` when the line number is above 0, `<Inspector.Assertion:>`, the current thread id (`GetCurrentThreadID` via `0x6cc20c`) with its stack dump, the assertion close tag, then `Registers:`/dump and `Threads:`/dump. Each array entry is attached by copy (`FUN_00401220(path, 1)`) and `FUN_004011f0` closes the file. A 0x54-byte request block is zeroed, its word 0 loads `DAT_0074d86c` (the error-report record text from error_system_init), bit 0 of the flags word goes in when the flag byte is nonzero, and up to 16 pointers to 0x400-byte stack chunks starting at `[EBP-0x4010]` go into the +0x10 slots while a count builds at +0x50 — the chunk count comes from the word the thread dump wrote. `FUN_00401790` runs the reporter on it, its result is stashed in BL, `DAT_0074f0c8` clears, the counter goes down and the object dies; the reporter's result returns | d2d replaces Storm error reporting with its own (replaced.tsv, runtime-support.md); this oracle pins the game side |
+| `FUN_00408660` | `storm_error_callback` | Register + stack, callee-cleaned: ECX carries the summary text pointer; four stack arguments hold an array of file paths, its count, a line number and a flag byte; the routine removes those four words itself with `ret 0x10`. Gates on `InterlockedIncrement(DAT_007076bc) == 0`: any other answer takes the re-entrant exit — `DAT_0074f0c8` to 0 (the crash-handler flag of runtime-support.md), the counter back down, the report object destroyed, and 0 returned. Otherwise `DAT_0074f0c8 = 1`, `FUN_00401100("Crash.txt")` opens the report; a failed open takes the same re-entrant exit path with the flag cleared. On success it writes the header (`FUN_00407a80`) and lines through `FUN_00401380` in the order crash-report.md item 2 names — `<Inspector.Summary:>` around the ECX text, `<Inspector.LineNumber>%u` when the line number is above 0, `<Inspector.Assertion:>`, the current thread id (`GetCurrentThreadID` via `0x6cc20c`) with its stack dump, the assertion close tag, then `Registers:`/dump and `Threads:`/dump. Each array entry is attached by copy (`FUN_00401220(path, 1)`) and `FUN_004011f0` closes the file. A 0x54-byte request block is zeroed, its word 0 loads `DAT_0074d86c` (the error-report record text from error_system_init), bit 0 of the flags word goes in when the flag byte is nonzero, and up to 16 pointers to 0x400-byte stack chunks starting at `[EBP-0x4010]` go into the +0x10 slots while a count builds at +0x50 — the chunk count comes from the word the thread dump wrote. `FUN_00401790` runs the reporter on it, its result is stashed in BL, `DAT_0074f0c8` clears, the counter goes down and the object dies; the reporter's result returns | d2d replaces Storm error reporting with its own (replaced.tsv, runtime-support.md); this oracle pins the game side |
 
 ## The disassembly
 
@@ -89,8 +89,10 @@ reporter's answer is returned.
 
 ## The oracle
 
-`tools/emu/storm_error_callback.py` runs the real code on a heap-allocated
-report object with each helper hooked: `init_sparse_fields_808`,
+`tools/emu/storm_error_callback.py` runs the real code with the report object
+stack-allocated in its frame at `[EBP-0x481c]`, while the summary text,
+attachment strings and attachment array are heap-allocated; each helper is
+hooked: `init_sparse_fields_808`,
 `InterlockedIncrement`/`InterlockedDecrement`/`GetCurrentThreadID` through their
 import slots (the counter value is scripted per case, so the re-entrancy gate
 and its decrement are exercised), `FUN_00401100` (scripted open success or

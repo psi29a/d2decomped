@@ -316,8 +316,8 @@ def main():
     difference = check(exe, args.seed, args.count)
     if difference:
         raise SystemExit(f"FAIL {difference}")
-    print(f"ok: {max(args.count, fixed)} cases for FUN_{FUNC:08x} {NAME}; "
-          f"the tail call lands at {TARGET:08x}", flush=True)
+    print(f"ok: {max(args.count, 6)} cases for FUN_{FUNC:08x} {NAME} "
+          f"({fixed} of them fixed); the tail call lands at {TARGET:08x}", flush=True)
     if args.mutation_check:
         for mutation in MUTATIONS:
             caught = check(exe, args.seed, args.count, mutation)

@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
-"""FUN_00415940 of game.exe 1.14d, the fifteen-byte thunk that answers whether
+"""FUN_00415940 of game.exe 1.14d, the sixteen-byte thunk that answers whether
 a path is an existing file rather than a directory, against a model written
 from its disassembly.
 
@@ -8,7 +8,7 @@ Run: cd tools/emu && .venv/bin/python existing_file_not_directory.py --exe /path
 
 # gaps-runs: FUN_00415940
 
-`FUN_00415940` (`0x415940..0x41594f`, 15 bytes, Disasm 0x415940..0x415970 on
+`FUN_00415940` (`0x415940..0x41594f`, 16 bytes, Disasm 0x415940..0x415970 on
 2026-12-22):
 
     00415940  PUSH EAX                   ; 50

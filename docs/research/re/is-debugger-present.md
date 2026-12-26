@@ -12,7 +12,7 @@ cd tools/emu && .venv/bin/python is_debugger_present.py --exe /path/to/game.exe 
 
 | Address | Name | Reading | d2d |
 |---|---|---|---|
-| `FUN_004013a0` | `is_debugger_present` | Seventeen bytes: calls kernel32!IsDebuggerPresent through the IAT slot at `0x6cc284`, then normalises its answer with SUB/NEG/SBB/ADD — one when the import answers exactly 1, zero for any other word; plain `RET`, three `cc` up to 0x4013c0 | no counterpart in d2d (not compared) |
+| `FUN_004013a0` | `is_debugger_present` | Seventeen bytes: calls kernel32!IsDebuggerPresent through the IAT slot at `0x6cc284`, then normalises its answer with SUB/NEG/SBB/ADD — one when the import answers exactly 1, zero for any other word; plain `RET`, then fifteen `cc` bytes from 0x4013b1 through 0x4013bf before 0x4013c0 | no counterpart in d2d (not compared) |
 
 ## The seventeen bytes
 

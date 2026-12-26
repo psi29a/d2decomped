@@ -14,9 +14,9 @@ Run: cd tools/emu && .venv/bin/python imm_simulate_hotkey_thunk.py --exe /path/t
 The slot at 0x6cc104 is filled by the loader; pefile on this exe names its entry
 `IMM32.dll!ImmSimulateHotKey` (imported by name), and under the emulator tools/emu/emu.py
 already points it at one of its stub slots. Both call sites sit in FUN_0047b090, IME
-initialization: a hotkey id is pushed on top of an IME context handle, so the six bytes hand
-over whatever arrived — the registers and the stack words — and give back the DLL function's
-answer."""
+initialization: the hotkey ID is pushed first, then the window handle returned by FUN_004f59a0
+is pushed last on top, so the six bytes hand over whatever arrived — the registers and the
+stack words — and give back the DLL function's answer."""
 
 import argparse
 import hashlib
@@ -307,7 +307,7 @@ def main():
     difference = check(exe, args.seed, args.count)
     if difference:
         raise SystemExit(f"FAIL {difference}")
-    print(f"ok: {max(args.count, fixed)} cases for FUN_{FUNC:08x} {NAME} "
+    print(f"ok: {max(args.count, 6)} cases for FUN_{FUNC:08x} {NAME} "
           f"({fixed} of them fixed); slot {IAT_SLOT:08x} is IMM32.dll!{IMPORT_NAME}",
           flush=True)
     if args.mutation_check:

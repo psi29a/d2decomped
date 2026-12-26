@@ -304,7 +304,7 @@ def main():
     difference = check(exe, args.seed, args.count)
     if difference:
         raise SystemExit(f"FAIL {difference}")
-    print(f"ok: {max(args.count, fixed)} cases for FUN_{FUNC:08x} {NAME} "
+    print(f"ok: {max(args.count, 6)} cases for FUN_{FUNC:08x} {NAME} "
           f"({fixed} of them fixed); slot {IAT_SLOT:08x} is IMM32.dll!{IMPORT_NAME}",
           flush=True)
     if args.mutation_check:

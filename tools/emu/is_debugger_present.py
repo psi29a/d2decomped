@@ -17,7 +17,7 @@ Run: cd tools/emu && .venv/bin/python is_debugger_present.py --exe /path/to/game
     004013ad  ADD EAX,0x1                 ; 83 c0 01
     004013b0  RET                         ; c3
 
-then three `cc` up to 0x4013c0. The slot at `0x6cc284` is the import address
+then fifteen `cc` bytes at 0x4013b1..0x4013bf before 0x4013c0. The slot at `0x6cc284` is the import address
 table entry of kernel32!IsDebuggerPresent (the PE import directories name it,
 confirmed via pefile; a fresh emu.Emu of this exe hands that slot the stub at
 0x7f000590, measured on 2026-12-22, and no default answer — emu has no

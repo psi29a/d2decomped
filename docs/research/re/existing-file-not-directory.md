@@ -13,9 +13,9 @@ cd tools/emu && .venv/bin/python existing_file_not_directory.py --exe /path/to/g
 
 | Address | Name | Reading | d2d |
 |---|---|---|---|
-| `FUN_00415940` | `existing_file_not_directory` | Fifteen bytes: pushes the path in EAX, calls kernel32!GetFileAttributesA through the IAT slot at `0x6cc1b0`, then answers `~(attr >> 4) & 1` — one when FILE_ATTRIBUTE_DIRECTORY (bit 4) is clear, zero otherwise; a missing path returns INVALID_HANDLE_VALUE, whose bit 4 is set, so it also answers zero | no counterpart in d2d (not compared) |
+| `FUN_00415940` | `existing_file_not_directory` | Sixteen bytes: pushes the path in EAX, calls kernel32!GetFileAttributesA through the IAT slot at `0x6cc1b0`, then answers `~(attr >> 4) & 1` — one when FILE_ATTRIBUTE_DIRECTORY (bit 4) is clear, zero otherwise; a missing path returns INVALID_HANDLE_VALUE, whose bit 4 is set, so it also answers zero | no counterpart in d2d (not compared) |
 
-## The fifteen bytes
+## The sixteen bytes
 
 ```
 PUSH EAX                   ; 50
