@@ -306,6 +306,39 @@ void in_flight(const Level& level, Rows& rows) {
     assert(trails >= 18 && trails <= 20);                               // over a subtile a frame: one trail each
 }
 
+// Do 3 (0x4d3460 -> FUN_004ce050): a trap's poison ball, whose row names its clouds for the client alone, and Plague
+// Javelin, whose server do 3 lays none, leave one on each new subtile for the cloud's Range and its loops; where the
+// server's do 2 lays the same row, none twice.
+void poison_trail(const Level& level) {
+    GameData::MissileInfo ball, cloud;
+    cloud.range = 60;
+    ball.clt_do = 3; ball.range = 40; ball.clt_sub_info = &cloud; ball.vel = ball.max_vel = 12;
+    for (const auto& [server_do, named] : { std::pair{ 2, false }, std::pair{ 3, true }, std::pair{ 2, true } }) {
+        const bool servers = server_do == 2 && named;
+        ball.srv_do = server_do;
+        ball.subs[0] = named ? &cloud : nullptr;
+        std::vector<Missile> missiles;
+        auto& flying = missiles.emplace_back();
+        flying.info = &ball;
+        flying.x = flying.y = centre(20);
+        flying.velocity_x = missile_speed(ball, 1);
+        flying.aim_at = std::pair{ centre(90), centre(20) };
+        flying.dies = 40 * 40;
+        flying.trail_loops = 18;
+        flying.friendly = named;                                        // a player's: Fight::missile_tick lays its clouds
+        for (std::uint32_t now = 40; now <= 20 * 40; now += 40) step(level, missiles, now);
+        std::vector<int> spots;
+        for (const auto& made : missiles) {
+            if (made.info != &cloud) continue;
+            assert(made.visual_only && made.dies - made.born == (60 + 18) * 40 && subtile(made.y) == 20 && made.velocity_x == 0);
+            spots.push_back(subtile(made.x));
+        }
+        const int went = subtile(missiles.front().x) - 20;
+        if (servers) assert(spots.empty());
+        else assert(went > 5 && std::ssize(spots) == went && std::ranges::adjacent_find(spots) == spots.end());
+    }
+}
+
 // Hit 14 (FUN_004cf640) in our own games: a hero's Glacial Spike bursts into the ice where it strikes, a freezingarrowexp1
 // and three or four freezingarrowexp2; with no AlwaysExplode, not where its Range runs out.
 void ice(const Level& level, Rows& rows) {
@@ -395,6 +428,7 @@ int main(int argc, char** argv) try {
     }
     looks(level, rows);
     in_flight(level, rows);
+    poison_trail(level);
     ice(level, rows);
     once(level);
     undrawn_owner(level);

@@ -778,7 +778,7 @@ struct Missile {
     int clt_hit_range = 0;                    // a client hit 18 centre's: its CltHitSubMissile2..4's Range (meteor_centre)
     int clt_frame = -1;                       // a client do 9 centre's last frame run (`frame` is the server burst's)
     bool clt_launched = false;                // a client do 9 centre's meteor and tail laid
-    int trail_loops = 0;                      // a monster's do 2: the frames its trail's SubLoop adds (FUN_0059fa30's [0xd] x the sub's loop)
+    int trail_loops = 0;                      // a monster's do 2, or client do 3: the frames its trail's SubLoop adds (FUN_0059fa30's [0xd] x the sub's loop)
     int rider = -1;                           // the unit it rides (do 20, FUN_005a99e0: Blade Sentinel's blade on its bladecreeper), a Monster::id
     int infected = -1;                        // a Rabies plague's (do 30) unit: a Monster::id, or -2 - 2 x Hero::id for a player
     int turn = 0;                             // Frozen Orb's direction index (do 15)

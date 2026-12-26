@@ -196,6 +196,17 @@ void spear_trail(const ClientMissiles& client, const Missile& missile) {
     client.laid.push_back(std::move(trail));
 }
 
+// FUN_004ce050 (client do 3, 0x4d3460: the poison javelins, the trap poison balls): on a frame its flight entered a
+// new subtile, CltSubMissile1 standing there for its Range and the loops CltCalc1 gives it (Missile::trail_loops). The
+// trap balls' and Plague Javelin's (server do 3) are the client's alone; where do 2 lays the same row, that one is drawn.
+void cloud_trail(const ClientMissiles& client, const Missile& missile) {
+    const auto& info = *missile.info;
+    if (!info.clt_sub_info || missile.flight.crossed.empty() || (info.srv_do == 2 && info.subs[0] == info.clt_sub_info)) return;
+    Missile cloud = standing(client, missile, *info.clt_sub_info, centre(subtile(missile.x)), centre(subtile(missile.y)));
+    cloud.dies += std::uint32_t(std::max(missile.trail_loops, 0)) * 40;
+    client.laid.push_back(std::move(cloud));
+}
+
 // FUN_004d48b0 (client do 21: brdeathcontrol): its count out (data +0x28, 50 as Blood Raven's death makes it), a
 // CltSubMissile1 (brdeathlightningbolt) from it, sent rand(2n + 1) - n off each way, n CltParam1 (both 0: x
 // rand(n) + 1), its way that offset; the next in 25 frames, 10 from age 125, 3 from 175 and 15 from 300
@@ -419,6 +430,7 @@ void client_missile_do(const ClientMissiles& client, Missile& missile) {
     if (!missile.info || missile.unseen || client_show_do(client, missile)) return;
     switch (missile.info->clt_do) {
         case 2: splash(client, missile); break;
+        case 3: cloud_trail(client, missile); break;
         case 4: case 45: puffs(client, missile); break;   // 0x4d34e0
         case 10: monster_shards(client, missile); break;
         case 15: spider_trail(client, missile); break;
