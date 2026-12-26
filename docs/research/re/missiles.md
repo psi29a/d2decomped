@@ -1809,7 +1809,13 @@ sHitPar1..3, CltSubMissile and CltHitSubMissile for SubMissile and
 HitSubMissile). Most shipped rows hold the same values in both, so d2d's one
 set is what a client shows; the table below names d2d's function for each. The
 rows that name a missile for the client alone (the trap poison balls, Plague
-Javelin, Grim Ward's totems) are in the table above.
+Javelin, Grim Ward's totems) are in the table above. `tools/emu/client_missiles.py` runs
+these too (its `SHARED` kinds) and `test_client_missiles` d2d's one function on
+the same values: do 3, 16, 19, 49, 50, 52 and 56, hits 2, 16, 25, 28, 29, 30, 47
+and 62. Not compared: the units a scan passes (hooked: hit 16's and 25's
+filters are only checked as asked for), a piece's facing, and do 56 setting off
+what it made at once (`FUN_004d2d70`). Hit 26 (Fist of the Heavens) differs
+(bugs.md 171).
 
 ### Shared creation and data helpers
 

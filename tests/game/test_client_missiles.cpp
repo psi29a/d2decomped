@@ -14,6 +14,7 @@
 #include <gamedata.hpp>
 #include <level.hpp>
 #include <missile_flight.hpp>
+#include <missile_hits.hpp>
 #include <missiles.hpp>
 #include <rules.hpp>
 #include <skills.hpp>
@@ -29,6 +30,7 @@
 #include <exception>
 #include <fstream>
 #include <map>
+#include <optional>
 #include <span>
 #include <sstream>
 #include <stdexcept>
@@ -151,7 +153,152 @@ std::string cast_line(const Case& given) {
     return given.number + " " + given.kind + " | " + out + " | " + std::to_string(seed.low) + " " + std::to_string(seed.high);
 }
 
+void step(const Level& level, std::vector<Missile>& missiles, std::uint32_t now) {
+    std::array<Foe, 1> nobody{};
+    d2d::rules::Rng rng{ 7 };
+    missiles_update(level, missiles, std::span<Foe>(nobody.data(), 0), rng, now, [](float, float) { return std::vector<std::array<int, 4>>{}; },
+                    [](Missile&) { return false; }, [](int) { return true; }, [](Missile&) {});
+}
+
+// The functions the client and the server both have (client_missiles.py's SHARED): d2d runs one of them for both, on
+// the server's columns, so each is run here where the game runs it, on a row with the client's values in those.
+constexpr std::array kShared{ "do3", "do16", "do19", "do49", "do50", "do52", "do56", "hit2", "hit16", "hit25", "hit28", "hit29", "hit30", "hit47", "hit62" };
+
+std::string shared_line(const Case& given) {
+    const std::string& kind = given.kind;
+    const int lvl = given.time % 30 + 1, wide = std::abs(given.way_x);
+    const bool odd = given.way_x % 2 != 0;
+    GameData data;
+    const auto named = [&](const char* name, int id) -> GameData::MissileInfo& {
+        auto& row = data.missiles[name];
+        row.name = name; row.id = id; row.range = 60; row.vel = 8; row.anim_len = 1000;
+        return row;
+    };
+    auto &info = named("own", 1), &sub = named("sub", 2), &second = named("second", 3);
+    const auto lays = [&](int sub_id) { sub.id = sub_id; info.sub = info.hit_sub = "sub"; info.subs[0] = info.hit_sub_info = &sub; };
+    // The loops: a sub that wraps two frames a loop, so its Range over its row's tells them.
+    sub.sub_loop = 1; sub.sub_start = 10; sub.sub_stop = 12;
+    if (kind == "do3") { info.clt_do = 3; info.srv_do = 2; sub.id = 221; info.clt_sub_info = &sub; info.clt_calc.code = { { d2d::rules::Calc::Const, odd ? 1 : 0 } }; }
+    if (kind == "do16") { lays(180); info.srv_do = 12; }
+    if (kind == "do19") { lays(261); info.srv_do = 15; info.param1 = 2; info.param2 = 19; }
+    if (kind == "do49") { lays(472); info.srv_do = 26; info.param1 = 9; }
+    if (kind == "do50") { lays(481); info.srv_do = 28; info.param1 = 3; info.param2 = 4; info.param3 = 2; info.param4 = 128; info.clt_params[4] = 30; }
+    if (kind == "do52") { lays(518); info.srv_do = 31; }
+    if (kind == "do56") { lays(654); second.id = 655; info.subs[1] = &second; info.srv_do = 34; info.param1 = 25; info.param2 = 3; info.param3 = 45; }
+    if (kind == "hit2") { lays(44); info.hit_func = 2; info.hit_par1 = given.time % 4; info.hit_par2 = wide % 4; info.hit_par3 = 3; sub.param1 = 20; sub.param2 = 14; }
+    if (kind == "hit16") { info.id = 93; info.hit_func = 12; info.hit_par1 = 10; info.collide_kill = true; }
+    if (kind == "hit25") { lays(207); info.hit_func = 20; info.hit_par1 = 9; info.hit_par2 = 2; }
+    if (kind == "hit28") { lays(50); info.hit_func = 25; info.hit_par1 = given.time % 4; sub.param1 = 20; }
+    if (kind == "hit29") { lays(250); info.hit_func = 26; sub.clt_hit = 29; second.id = 251; sub.clt_hit_subs[0] = &second; }
+    if (kind == "hit30") { lays(262); info.hit_func = 29; info.hit_par1 = 4; }
+    if (kind == "hit47") { lays(412); info.hit_func = 40; info.always_explode = true; second.id = 413; info.clt_hit = 47; info.clt_hit_subs[1] = &second; }
+    if (kind == "hit62") { lays(656); info.hit_func = 58; info.hit_par1 = 10; }
+    for (int id = 0; id < 40; ++id) {
+        auto& skill = data.skills.rows.emplace_back();
+        skill.id = id;
+        skill.calc[0].code = { { d2d::rules::Calc::Const, (id * 7 + 3) % 23 - 2 } };
+    }
+    data.monsters.types.resize(1);
+    Level level = open_level();
+    const int at_x = kAtX + (kind == "do56" || kind == "hit62" ? wide : 0);
+    Missile missile;
+    missile.info = &info; missile.skill = 5; missile.level = lvl;
+    missile.x = centre(at_x); missile.y = centre(kAtY);
+    missile.subtile_x = odd ? 0 : at_x; missile.subtile_y = kAtY;
+    missile.way_x = given.way_x; missile.way_y = given.way_y;
+    missile.seed = d2d::rules::Rng{};
+    missile.seed->low = given.low; missile.seed->high = given.high;
+    missile.client_seeded = true;
+    const bool by_age = kind == "do19" || kind == "do49" || kind == "do50" || kind == "do56";
+    missile.born = by_age ? kNow - std::uint32_t(given.time) * 40 : kNow;
+    missile.dies = kNow + 100 * 40;
+    std::vector<Missile> made;
+    std::string out;
+    const auto add = [&](const std::string& what, int first, int second_value, int third) {
+        out += (out.empty() ? "" : " ") + what + " " + std::to_string(first) + " " + std::to_string(second_value) + " " + std::to_string(third);
+    };
+    int next_turn = 0;
+    d2d::rules::Rng after{};
+    after.low = given.low; after.high = given.high;
+    if (kind == "do3") {
+        std::vector<int> undrawn;
+        missile.trail_loops = trail_loops_of(data, info, missile.skill, lvl);
+        missile.flight.crossed.emplace_back();
+        client_missile_do({ level, kNow, made, undrawn }, missile);
+    } else if (kind == "do16" || kind == "do56" || kind == "hit28" || kind == "hit47" || kind == "hit62") {   // a monster's
+        missile.owner = 7;
+        if (kind.starts_with("hit")) missile.dies = kNow;
+        if (kind == "hit47") {
+            missile.aim_at = std::pair{ centre(at_x + given.way_x), centre(kAtY + given.way_y) };
+            missile.hit_count = d2d::rules::burst_count(lvl, 8, 2, std::nullopt);
+        }
+        std::vector<Missile> missiles;
+        missiles.push_back(std::move(missile));
+        missiles[0].client_seed = after;
+        step(level, missiles, kNow);
+        if (kind == "do16") after = missiles[0].client_seed;
+        for (auto& laid : missiles)
+            if (laid.info != &info) made.push_back(std::move(laid));
+        if (kind == "hit47")                                     // its seed: set from its target, then two draws a spike
+            static_cast<void>(d2d::rules::scatter_targets(after, { at_x, kAtY }, { at_x + given.way_x, kAtY + given.way_y }, 8 + 2 * (lvl - 1), (8 + 2 * (lvl - 1)) / 4));
+    } else {                                                      // a player's
+        World world(&data, -1, -1);
+        world.level = &level;
+        auto& fight = world.fight;
+        missile.friendly = true;
+        missile.caster = world.fight.actor->id;
+        world.actor->player.x = centre(kAtX); world.actor->player.y = centre(kAtY);
+        const auto stands = [&](int off_x, int off_y) {
+            auto& monster = fight.monsters.emplace_back();
+            monster.type = 0; monster.id = int(fight.monsters.size()); monster.hit_points = monster.stats.hit_points = 1'000'000;
+            monster.unit.x = centre(kAtX + off_x); monster.unit.y = centre(kAtY + off_y);
+        };
+        if (kind.starts_with("do")) {
+            if (kind == "do19") missile.turn = wide;
+            if (kind == "do50") missile.data = std::uint32_t(given.way_x);
+            fight.missiles.push_back(std::move(missile));
+            fight.missile_tick(kNow);
+            made = fight.pending;
+            if (kind == "do19") next_turn = fight.missiles[0].turn;
+            if (kind == "do50") after = *fight.missiles[0].seed;
+        } else if (kind == "hit16") {
+            stands(0, 0); stands(given.way_x, given.way_y);
+            missile.hops = given.time % 3;
+            fight.skill_missile_hits(missile, 0, kNow);
+            made = fight.pending;
+        } else {
+            if (kind == "hit25") { stands(2, 1); stands(given.way_x / 2, given.way_y / 2); stands(given.way_x, given.way_y); }   // the room's list: newest first
+            fight.burst(missile, kNow);
+            made = fight.pending;
+            if (kind == "hit29") {
+                std::vector<int> undrawn;
+                Missile totem = made.front();
+                client_missile_hit({ level, kNow, made, undrawn }, totem, false);
+            }
+        }
+    }
+    for (const auto& piece : made) {
+        const int from_x = subtile(piece.x), from_y = subtile(piece.y), whole = int(piece.dies - piece.born) / 40;
+        if (from_x != at_x || from_y != kAtY) throw std::runtime_error(given.kind + ": not from where it is");
+        const bool flies = piece.velocity_x != 0 || piece.velocity_y != 0;
+        const int aim_x = flies && piece.aim_at ? subtile(piece.aim_at->first) - from_x : 0, aim_y = flies && piece.aim_at ? subtile(piece.aim_at->second) - from_y : 0;
+        const int loops = (whole - 60) / 2, velocity = int(std::lround(std::hypot(piece.velocity_x, piece.velocity_y) * 4096 / 5));
+        int extra = 0;
+        if (kind == "do3") extra = loops;
+        else if (kind == "do16") extra = piece.light == 0;
+        else if (kind == "do50") extra = piece.motion.toss.height;
+        else if (kind == "hit2" || kind == "hit28") extra = velocity * 100 + loops;
+        else if (kind == "hit16") extra = piece.hops;
+        else if (kind == "hit29") extra = whole;
+        add(std::to_string(piece.info->id), aim_x, aim_y, extra);
+    }
+    if (kind == "do19") add("way", next_turn, 0, 0);
+    if (kind == "do56" || kind == "hit62") after.low = after.high = 0;
+    return given.number + " " + given.kind + " | " + out + " | " + std::to_string(after.low) + " " + std::to_string(after.high);
+}
+
 std::string line_of(const Level& level, Rows& rows, const Case& given) {
+    if (std::ranges::contains(kShared, given.kind)) return shared_line(given);
     if (given.kind == "bone" || given.kind == "blood" || given.kind == "gore" || given.kind == "fists") return cast_line(given);
     static const std::map<std::string, int> kRow{ { "do4", 1 }, { "do6", 2 }, { "do17", 9 }, { "do20", 1 }, { "do21", 4 }, { "do22", 5 }, { "do28", 6 }, { "do36", 363 },
                                                   { "hit1", 62 }, { "hit3", 7 }, { "hit12", 85 }, { "hit19", 8 },
@@ -227,13 +374,6 @@ Case parsed(const std::string& text) {
         throw std::invalid_argument("no case in: " + text);
     given.time = std::clamp(given.time, 0, 10000);
     return given;
-}
-
-void step(const Level& level, std::vector<Missile>& missiles, std::uint32_t now) {
-    std::array<Foe, 1> nobody{};
-    d2d::rules::Rng rng{ 7 };
-    missiles_update(level, missiles, std::span<Foe>(nobody.data(), 0), rng, now, [](float, float) { return std::vector<std::array<int, 4>>{}; },
-                    [](Missile&) { return false; }, [](int) { return true; }, [](Missile&) {});
 }
 
 // A maker's fires (do 6) wear the three looks a third each, one in four lit.
