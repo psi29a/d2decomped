@@ -1748,7 +1748,9 @@ auto Fight::missile_hit_blow(Missile& missile, const d2d::rules::Target& target,
         const Pet* shooter = missile_pet(missile);
         const int clvl = missile.by_merc ? actor->merc_st.level : shooter ? shooter->monster.stats.level : int(actor->character.stats.get(d2d::d2s::kLevel));
         // A pet's missile (a Shadow's Blade Fury, a Hydra's) its own unit's (missile_owner_fighter).
-        const auto fighter = missile_owner_event_fighter(missile_owner_fighter(missile), missile.target_id);
+        auto owner_fighter = missile_owner_fighter(missile);
+        if (!missile.by_merc && !missile_pet(missile) && !pet_made(missile)) owner_fighter.hook_order = hit_hook_order(false);   // the player's; the merc's comes with merc_fighter
+        const auto fighter = missile_owner_event_fighter(std::move(owner_fighter), missile.target_id);
         const d2d::rules::CalcEnv env = missile.by_merc ? merc_calc_env() : calc_env();
         const auto* hurts_by = damage_skill(missile);
         auto damage = missile.fixed >= 0 ? d2d::rules::MissileDamage{ .etype = missile.info->etype < 0 ? 0 : missile.info->etype, .elo = missile.fixed, .ehi = missile.fixed }

@@ -378,7 +378,8 @@ struct Fight {
         std::uint64_t next_effect_instance() { return effect_serial == UINT64_MAX ? 0 : ++effect_serial; }
         // The blows a do-2 skill's swings built as they started (the record FUN_0057dbf0 builds, with
         // the swing's freeze length), by the monster each is against, till its do lands it (unit +0xac).
-        struct BuiltBlow { d2d::rules::Blow blow; int freeze_len = 0; };
+        // `striker`: a stored one's, whose strike hooks run as it resolves (resolve_hooks); none once they have.
+        struct BuiltBlow { d2d::rules::Blow blow; int freeze_len = 0; std::optional<d2d::rules::Fighter> striker; };
         d2d::rules::HitRecords<BuiltBlow> hit_records;
         int absorb_pool = 0, absorb_skill = -1;        // Bone / Cyclone Armor's damage left to absorb, whole points
         int absorb_max = 0;                            // its bonearmormax (stat 0x85), 256ths: the client's layers go by the pool against it
@@ -754,10 +755,13 @@ struct Fight {
     // `struck` is a hostile player the actor can strike: another hero, not dying or dead (FUN_00554200).
     [[nodiscard]] bool may_strike(const Hero& struck) const;
     // The swing's blow at a monster as it stands now: the to-hit roll, the damage, what it leaves.
-    Hero::BuiltBlow build_blow(std::size_t monster_index);
+    Hero::BuiltBlow build_blow(std::size_t monster_index, bool stored = false);
     // The same at `target` (a monster's, a hostile player's), its block on `struck_seed`; `knock_column` the calc a
     // Talon's last kick reads there (rules::knockback_calc).
-    Hero::BuiltBlow build_blow(const d2d::rules::Target& target, d2d::rules::Rng& struck_seed, int knock_column);
+    // `stored`: kept for the skill's do, its strike hooks not run yet.
+    Hero::BuiltBlow build_blow(const d2d::rules::Target& target, d2d::rules::Rng& struck_seed, int knock_column, bool stored = false);
+    // A stored blow's strike hooks, now that it resolves on `target` (FUN_0057d4f0 -> FUN_0057c6c0).
+    void resolve_hooks(Hero::BuiltBlow& made, const d2d::rules::Target& target);
     [[nodiscard]] d2d::rules::UnitKey player_key() const { return { 0, actor->id }; }   // the player as unit lists name it
 
     // Charged Strike: calc1 of its missile from the monster struck, on away from the player (to twice its spot
@@ -1240,13 +1244,17 @@ struct Fight {
     // The wearer's (the player's, or the merc's) skills of event stat `stat` (195 on attack, 196 on kill, 198 on
     // hit), each rolled and cast at monster `other`; `record` / `record_flag_20` as rules::event_cast takes them.
     void item_event_skills(int stat, bool merc, int other, bool record, bool record_flag_20, std::uint32_t now_ms);
-    void item_event_skill(const d2d::rules::EventSkill& event_skill, bool merc, int other, bool record, bool record_flag_20, std::uint32_t now_ms);
+    // `rolled` >= 0: the draw of its chance was made ahead (rules::roll_hit_hooks), not on the seed now.
+    void item_event_skill(const d2d::rules::EventSkill& event_skill, bool merc, int other, bool record, bool record_flag_20, std::uint32_t now_ms, int rolled = -1);
     // The player's or the merc's event skills of `stat`, in the order its hooks run (rules::item_hooks).
     [[nodiscard]] std::vector<d2d::rules::EventSkill> worn_event_skills(int stat, bool merc);
     // Its hooks of `stats` in its event walk's order, its filing brought up to its gear first.
     [[nodiscard]] std::vector<d2d::rules::ItemHook> worn_hooks(bool merc, std::span<const int> stats);
     // Its hook filing brought up to its gear (rules::file_hooks): a tick's look, as the stat callback would see it.
     void file_worn_hooks(bool merc);
+    // Its hooks of Crushing Blow, Open Wounds, freeze, Howl and skill on hit in the order its event walk runs them
+    // (Fighter::hook_order), off the filing as it stands.
+    [[nodiscard]] std::vector<d2d::rules::ItemHook> hit_hook_order(bool merc) const;
     // Both wearers' hook filings and gear auras brought up to what they wear now.
     void gear_worn(std::uint32_t now_ms);
     // The wearer's skills of stat 197 (on death) or 199 (on level-up), each rolled and cast at monster `other`

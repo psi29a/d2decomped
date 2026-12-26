@@ -81,17 +81,20 @@ void file_hooks(std::span<const HungProp> props, HookFiling& filed) {
     for (const auto& each : fresh) filed.push_back(each.key);
 }
 
-// FUN_0055f500: FUN_006277f0 pushes the item's entries back negated, then FUN_00627910 pushes them up again.
+// FUN_0055f500 walks the owner's inventory (+0x60) and relinks only type 4 units with a stat list (FUN_00625820):
+// FUN_006277f0 pushes the item's entries back negated, then FUN_00627910 pushes them up again. A full set's bonus
+// list (item -1) is the owner's, no item's, so it is never relinked: its keys stay where they were, and still count
+// in a key's total, so one an item shares with it doesn't drop.
 void relink_hooks(std::span<const HungProp> props, HookFiling& filed) {
     file_hooks(props, filed);
     auto totals = key_totals(props);
     std::vector<std::uint64_t> items;
-    for (const auto& given : props) if (!std::ranges::contains(items, given.hung)) items.push_back(given.hung);
+    for (const auto& given : props) if (given.item >= 0 && !std::ranges::contains(items, given.hung)) items.push_back(given.hung);
     std::ranges::sort(items);
     for (const auto hung : items) {
         std::vector<std::pair<std::uint32_t, int>> own;              // its keys, smallest first, with its share
         for (const auto& given : props) {
-            if (given.hung != hung) continue;
+            if (given.item < 0 || given.hung != hung) continue;
             const auto key = hook_key(given.prop);
             const auto found = std::ranges::find(own, key, &std::pair<std::uint32_t, int>::first);
             if (found == own.end()) own.emplace_back(key, given.prop.value);
@@ -167,7 +170,12 @@ std::vector<ItemAura> item_auras(std::span<const d2d::d2s::ItemProp> props) {
 EventCast event_cast(int chance, bool record, bool record_flag_20, bool other, bool row, bool item_tgt_do, Rng& seed) {
     if (chance < 1) return {};
     if (record && !record_flag_20) return {};
-    if (int(seed.next() % 100u) >= chance || !row) return {};
+    return event_cast_rolled(chance, int(seed.next() % 100u), other, row, item_tgt_do);
+}
+
+// FUN_005c0470 after its draw (0x5c0509 on): the roll under the chance and a row fire; the rest as event_cast.
+EventCast event_cast_rolled(int chance, int roll, bool other, bool row, bool item_tgt_do) {
+    if (roll >= chance || !row) return {};
     if (item_tgt_do) return { .fired = true, .cast = other, .by_other = other };
     return { .fired = true, .cast = true, .at_spot = !other, .item_flag = true };
 }
@@ -222,6 +230,44 @@ int stupidity_level(int value, int wearer_level, int other_level, bool missile, 
 bool howl_roll(int value, Rng& seed) {
     if (value < 1) return false;
     return int(seed.next() & 127u) < value;
+}
+
+// FUN_005c0c30 walks the striker's hooks from the head, so the key filed last runs first (item_hooks), each handler
+// on the wearer's seed (+0x20): FUN_005bffc0 and FUN_005bfe60 (value over 0, then one step % 100 under it),
+// FUN_005bfc60 (item_freeze_length), FUN_005bfa10 (a monster no special, value over 0: howl_roll) and FUN_005c0470
+// (a chance of 1 or more: one step % 100, event_cast_rolled). Only the draws are made here; their effects are the
+// caller's.
+std::vector<HookOutcome> roll_hit_hooks(std::span<const ItemHook> order, const HitHookIn& hit, Rng& seed) {
+    std::vector<HookOutcome> out;
+    for (const auto& hook : order) {
+        HookOutcome outcome{ hook.stat, hook.layer, -1 };
+        switch (hook.stat) {
+        case kStatCrushingBlow:
+        case kStatOpenWounds:
+            if (hook.value > 0) outcome.result = int(seed.next() % 100u) < hook.value ? 1 : 0;
+            break;
+        case kStatFreeze:
+            if (hook.value > 0) outcome.result = item_freeze_length(hook.value, hit.wearer_level, hit.other_level, hit.missile, seed);
+            break;
+        case kStatHowl:
+            if (hit.monster && !hit.special && hook.value > 0) outcome.result = howl_roll(hook.value, seed) ? 1 : 0;
+            break;
+        case kStatSkillOnHit:
+            if (hook.value > 0) outcome.result = int(seed.next() % 100u);
+            break;
+        default:
+            continue;
+        }
+        out.push_back(outcome);
+    }
+    return out;
+}
+
+// The outcome roll_hit_hooks gave `stat` (skill on hit: that layer), null when it made none.
+const HookOutcome* rolled_hook(std::span<const HookOutcome> rolled, int stat, int layer) {
+    for (const auto& outcome : rolled)
+        if (outcome.stat == stat && (stat != kStatSkillOnHit || outcome.layer == layer)) return &outcome;
+    return nullptr;
 }
 
 // FUN_005c0130 / FUN_005c0260: any value but 0 (0x5c0176); nothing at or over the most; pool + value x 256,

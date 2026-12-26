@@ -6,6 +6,7 @@
 // noted: docs/research/re/combat.md.
 #pragma once
 
+#include "item_events.hpp"
 #include "monsters.hpp"
 #include "points.hpp"
 #include "rules.hpp"
@@ -78,6 +79,9 @@ struct Fighter {
     int item_slow = 0;                    // item_slow (stat 150): gear's event 19 (FUN_005c0310) slows the unit a landed hit strikes
     int item_freeze = 0, item_howl = 0;   // item_freeze (134, event 14 FUN_005bfc60), item_howl (112, event 8 FUN_005bfa10): gear's on a landed hit
     bool hit_events = true;               // its blows raise its event 5 / 6 (a fan's side missile's don't: missile_owner_event_fighter)
+    // Its hooks of Crushing Blow, Open Wounds, freeze, Howl and skill on hit in the order its event walk runs them
+    // (item_hooks); empty: Crushing Blow, then Open Wounds, the rest rolled by the caller. player_blow rolls them in this order.
+    std::vector<ItemHook> hook_order;
     int mastery_crit = 0;                           // stat 344, the weapon's mastery (FUN_00645830)
     int bypass = 0;                                 // the record's 0x100 / 0x200 / 0x400: skill_bypass_undead / _demons / _beasts (103, 104, 106; Sanctuary's)
     int weapon_block = 0;                           // stat 348, two claws only (FUN_0057dca0)
@@ -450,6 +454,7 @@ struct Blow {
     int bleed_fine = 0;                  // Open Wounds' life regeneration if `bleed`, 256ths a frame, for kOpenWoundsFrames (open_wounds_fine)
     int slow = 0;                        // the striker's item_slow when it landed (gear's event 19, FUN_005c0310): Fight::land slows the target
     int item_freeze = 0, item_howl = 0;  // the striker's item_freeze / item_howl when it landed (Fighter's): Fight::land rolls them
+    std::vector<HookOutcome> hook_rolls; // what Fighter::hook_order's hooks drew, in its order: the freeze, Howl and skill on hit are taken from here
     bool missile = false;                // a missile's record: its striker's events are 6 (domissiledamage), not 5
     bool weapon = false;                 // hit flag 0x20: a weapon's record (player_blow), what a kill's skill on kill asks
     bool striker_events = false;         // its striker's event 5 / 6 runs on it (FUN_0057c6c0): a weapon's, not a fan's side
@@ -631,6 +636,7 @@ struct Swing {
     std::array<int, 4> pierce{};
     MissileRoll* shared = nullptr;
     MissileFunction function{};
+    bool stored = false;                  // a record built at a skill's start (FUN_0057dbf0): its hooks wait for strike_hooks
     bool roll_only = false;               // whether it lands, nothing built (Rabies' start, FUN_005c79e0)
     bool sure_hit = false;                // a missile row without ToHit: no to-hit roll (FUN_005adf10 0x5ae04c)
     int hit_poison_len = 0;               // hit function 13's poison length (FUN_005a8f20): the record's, over the owner's and the skill's
@@ -657,6 +663,10 @@ int leech_fine(int physical_fine, const Target& target, int steal, int divisor);
 // (`defender_rng`, FUN_0057dd60). Either missing rolls on `rng`.
 Blow player_blow(const Fighter& fighter, const Target& target, int clvl, Rng& rng, const Swing& swing = {}, Rng* damage_rng = nullptr,
                  Rng* defender_rng = nullptr);
+
+// A landed blow's strike hooks (Fighter::hook_order: FUN_0057c6c0 -> FUN_005c0c30), then its leech. player_blow runs them;
+// a Swing::stored blow's caller does, once, as the record resolves (FUN_0057d4f0).
+void strike_hooks(Blow& blow, const Fighter& fighter, const Target& struck, int clvl, Rng& rng);
 
 // Vengeance's base (FUN_005cfd20): the unit's stats 21 / 22 (23 / 24 two-handed) in 256ths, one draw on `seed`.
 int vengeance_base(bool armed, int low_stat, int high_stat, Rng& seed);

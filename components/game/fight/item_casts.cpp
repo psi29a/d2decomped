@@ -180,6 +180,17 @@ auto Fight::worn_hooks(bool merc, std::span<const int> stats) -> std::vector<d2d
         return d2d::rules::item_hooks(props, stats, filed);
     }
 
+// The five stats player_blow rolls in hook order (Fighter::hook_order): Crushing Blow's FUN_005bffc0, Open Wounds'
+// FUN_005bfe60, the freeze's FUN_005bfc60, Howl's FUN_005bfa10 and skill on hit's FUN_005c0470; FUN_005c0c30 walks them
+// newest key first. The filing is brought up on a copy: this only reads.
+auto Fight::hit_hook_order(bool merc) const -> std::vector<d2d::rules::ItemHook> {
+        constexpr std::array kStats{ d2d::rules::kStatHowl, d2d::rules::kStatFreeze, d2d::rules::kStatOpenWounds, d2d::rules::kStatCrushingBlow, d2d::rules::kStatSkillOnHit };
+        const auto props = gear_hung_props(*game_data, merc ? actor->character.merc_items : actor->character.items);
+        auto filed = merc ? actor->merc_hook_filing : actor->hook_filing;
+        d2d::rules::file_hooks(props, filed);
+        return d2d::rules::item_hooks(props, kStats, filed);
+    }
+
 auto Fight::worn_event_skills(int stat, bool merc) -> std::vector<d2d::rules::EventSkill> {
         const std::array stats{ stat };
         std::vector<d2d::rules::EventSkill> out;
@@ -192,10 +203,12 @@ auto Fight::item_event_skills(int stat, bool merc, int other, bool record, bool 
         for (const auto& event_skill : worn_event_skills(stat, merc)) item_event_skill(event_skill, merc, other, record, record_flag_20, now_ms);
     }
 
-auto Fight::item_event_skill(const d2d::rules::EventSkill& event_skill, bool merc, int other, bool record, bool record_flag_20, std::uint32_t now_ms) -> void {
+// One event skill's chance and cast (FUN_005c0470), by the player or the merc.
+auto Fight::item_event_skill(const d2d::rules::EventSkill& event_skill, bool merc, int other, bool record, bool record_flag_20, std::uint32_t now_ms, int rolled) -> void {
         const auto* row = game_data->skills.get(event_skill.skill);
         auto& seed = merc ? actor->merc->seed : actor->seed;
-        const auto cast = d2d::rules::event_cast(event_skill.chance, record, record_flag_20, other >= 0, row != nullptr, row && row->item_tgt_do, seed);
+        const auto cast = rolled >= 0 ? d2d::rules::event_cast_rolled(event_skill.chance, rolled, other >= 0, row != nullptr, row && row->item_tgt_do)
+                                      : d2d::rules::event_cast(event_skill.chance, record, record_flag_20, other >= 0, row != nullptr, row && row->item_tgt_do, seed);
         if (cast.cast && !cast.by_other)
             static_cast<void>(item_cast({ .skill = event_skill.skill, .level = event_skill.level, .target = other, .merc = merc, .item_flag = cast.item_flag }, now_ms));   // a refused cast is no cast
     }

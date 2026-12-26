@@ -183,13 +183,13 @@ int main() try {
         const bool started = fight.start_swing(20000);
         assert(started);
         auto* rec = actor.hit_records.find({ 0, actor.id }, { 1, mon_id });
-        assert(rec != nullptr);
+        assert(rec != nullptr && rec->striker);
         rec->blow.hit = true;
         rec->blow.phys = 200;
         rec->blow.phys_fine = 200 << 8;
         rec->blow.damage = 200;
         rec->blow.frac = 0;
-        rec->blow.life = 20 << 8;  // 10% life leech (> 8% Sacrifice cost of 16)
+        rec->striker->life_steal = 10;  // 10% life leech (> 8% Sacrifice cost of 16)
 
         fight.hit(20200);
         assert(!fight.dead());
@@ -216,13 +216,13 @@ int main() try {
         const bool started = fight.start_swing(30000);
         assert(started);
         auto* rec = actor.hit_records.find({ 0, actor.id }, { 1, mon_id });
-        assert(rec != nullptr);
+        assert(rec != nullptr && rec->striker);
         rec->blow.hit = true;
         rec->blow.phys = 200;
         rec->blow.phys_fine = 200 << 8;
         rec->blow.damage = 200;
         rec->blow.frac = 0;
-        rec->blow.life = 100 << 8;  // huge leech — must NOT save the Paladin!
+        rec->striker->life_steal = 50;  // huge leech — must NOT save the Paladin!
 
         fight.hit(30200);
         assert(fight.dead());
