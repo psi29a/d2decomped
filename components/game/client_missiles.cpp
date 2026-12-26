@@ -484,6 +484,15 @@ void client_missile_hit(const ClientMissiles& client, Missile& missile, bool on_
         case 19:                                   // 0x4cfc80 (the blizzards' shards, Andariel's debris): one of CltHitSubMissile1..2 by number
             if (!info.clt_rows.empty()) here(info.clt_rows[std::size_t(info.clt_rows.size() > 1 ? client_seed(client.level, missile)(int(info.clt_rows.size())) : 0)]);
             break;
+        case 29:                                   // FUN_004d0380 (Grim Ward's totem, as it ends; its start's totem is the server's)
+            if (missile.clt_hit_range <= 0) break;   // no skill row: nothing
+            if (auto* piece = here(client_only(subs[0]))) {
+                // Its Range, or its animation's end when that comes first (its client do 11, 0x4d3d00).
+                const int shown = piece->info->clt_do == 11 ? piece->info->anim_len * 16 / std::max(piece->info->anim_speed, 1) : missile.clt_hit_range;
+                piece->dir = missile.dir;
+                piece->dies = piece->born + std::uint32_t(std::max(std::min(missile.clt_hit_range, shown), 1)) * 40;
+            }
+            break;
         case 31:                                   // FUN_004d14a0 (the ice chunks, the catapult's): what they melt into, at half speed
             if (on_unit) break;
             if (auto* melt = here(info.clt_rows.empty() ? nullptr : info.clt_rows[0])) {

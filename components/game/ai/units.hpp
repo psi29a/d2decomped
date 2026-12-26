@@ -775,7 +775,7 @@ struct Missile {
     d2d::rules::MotionRecord motion;                // its motion record as launched (a falling Blizzard shard, Meteor's meteor), stepped each frame it lives
     int light = -1;                           // its light radius now, subtiles (FUN_004742d0); -1 its row's Light
     int clt_light_to = 0;                     // a client do 9 centre's: the light it grows to (meteor_centre); 0 no skill
-    int clt_hit_range = 0;                    // a client hit 18 centre's: its CltHitSubMissile2..4's Range (meteor_centre)
+    int clt_hit_range = 0;                    // a client hit 18 centre's: its CltHitSubMissile2..4's Range (meteor_centre); a hit 29 totem's: its piece's (Fight::burst)
     int clt_frame = -1;                       // a client do 9 centre's last frame run (`frame` is the server burst's)
     bool clt_launched = false;                // a client do 9 centre's meteor and tail laid
     int trail_loops = 0;                      // a monster's do 2, or client do 3: the frames its trail's SubLoop adds (FUN_0059fa30's [0xd] x the sub's loop)

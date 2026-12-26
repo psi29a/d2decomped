@@ -7,6 +7,7 @@
 #include <ai/units.hpp>
 #include <character.hpp>
 #include <character_store.hpp>
+#include <client_missiles.hpp>
 #include <fight.hpp>
 #include <gamedata.hpp>
 #include <gamedata_load.hpp>
@@ -26,6 +27,7 @@
 #include <memory>
 #include <string>
 #include <tuple>
+#include <vector>
 
 using namespace d2d::game;
 
@@ -86,6 +88,23 @@ int main() try {
             const auto& got = fight.pending.front();
             assert(got.info->name == row.hit_sub && got.x == start.x && got.y == start.y);
             assert(got.dies == now + std::uint32_t(want.range * 40));
+            // The totem's end (client hit 29, FUN_004d0380): its stop piece, facing its way, for calc1 of the skill numbered
+            // as its level, at least 5, and its nine frames of animation at most. The start's own piece is the server's totem.
+            const auto& misread = *data->skills.get(start.level);
+            assert(got.info->clt_hit == 29 && got.clt_hit_range == std::max(d2d::rules::eval_calc(data->skills, misread.calc[0], {}, misread.id, start.level), 5));
+            for (const bool at_start : { true, false }) {
+                std::vector<Missile> laid;
+                std::vector<int> undrawn;
+                Missile ends = at_start ? start : got;
+                if (at_start) ends.clt_hit_range = 9;
+                ends.dir = 12;
+                client_missile_hit({ open, now, laid, undrawn }, ends, false);
+                assert(laid.size() == (at_start ? 0u : 1u));
+                if (at_start) continue;
+                const auto& stop = laid.front();
+                assert(stop.info == got.info->clt_hit_subs[0] && stop.info->name.ends_with("stop") && stop.visual_only && stop.dir == 12);
+                assert(stop.dies == now + std::uint32_t(std::min(got.clt_hit_range, 9) * 40));
+            }
             ++checked;
         }
     }
