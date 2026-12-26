@@ -285,6 +285,20 @@ disassembly (`0x5136f0..0x5137dd`, `0x5137e0..0x513a1b`):
 d2d plays the cinematics through ffmpeg (video.md, deviations.md 17), so
 neither has a counterpart.
 
+## The options record
+
+The engine hands the driver the address 0x72da48 at start (`FUN_004f52e0`,
+ECX of slot `+0x04`), kept at `0x7c9148`. Its words are the engine's own
+globals, so a driver reads an option with no reference to its address:
+
+| Offset | Global | What | Read by |
+|---|---|---|---|
+| `+0x00`, `+0x04` | `0x72da48`, `0x72da4c` | Perspective, on and offered | `FUN_0050dd30` |
+| `+0x08` | `0x72da50` | Light Quality Low: a floor is lit by its four corners alone | `FUN_0050d6a0`, `FUN_006b9170` |
+| `+0x0c` | `0x72da54` | Gamma | not traced |
+| `+0x10` | `0x72da58` | not traced | `FUN_00509b60`, `FUN_00509e90` |
+| `+0x14` | `0x72da5c` | Blended Shadows (lighting.md "Shadows") | `FUN_0050bf40`, `FUN_006b77a0` |
+
 ## What the 3D drivers add
 
 The engine's side of each, so d2d can tell what is the driver's look and
@@ -311,6 +325,16 @@ what is game logic:
   pixels wider and taller than the cel, blend 4 at alpha 0x40. Both software drivers' slot is `ret 8`, so it never shows there.
 - **Coloured light** (`+0x78`, and the light's RGB): the software path
   reads the intensity only (lighting.md "Colour").
+- **Smooth floors:** the texture filter (`FUN_005095d0`, Direct3D's
+  `FUN_006b2030`) is point for everything but a floor tile (`FUN_0050d6a0`,
+  `FUN_006b9170`), bilinear when its last stack word isn't 0. The floor pass
+  `FUN_004de730` sends 1 for its first group (tile flags >> 14 & 7 == 1) when the
+  level's record has `+0x214`, Levels.txt FloorFilter (LAB_004de8b0); roofs push 0
+  (LAB_004dec9c). It's on for most levels, off for the Act 5 siege ones and the
+  mountain top. Direct3D puts a floor's corners on whole pixels (`FUN_006b8f10`'s
+  coordinates, no half pixel), so a flat floor is softened too: each pixel is the
+  mean of four. Glide's sampling point isn't traced. d2d: `--toggle
+  smooth_floors=on`, draw_list.cpp `smoothed`.
 - **Gamma by the card** (`+0x58`): no palette rebuild.
 - **Texture caches** (`+0xd4`, `+0x4c`): driver bookkeeping, nothing to
   port.

@@ -34,8 +34,7 @@ onto a texture of its own; the menus are painted by the CPU either way:
   cutscene mode, so a plain `-w` skips them).
 - Gamma and Contrast (Video Options) run DirectDraw's ramp, default
   gamma 155 and contrast 100, saved in d2d.cfg. Gamma 100 is the flat ramp.
-- Not there: Light Quality (always high), the 640×480 resolution, and
-  everything 3D below.
+- Everything 3D below is there too, off by default.
 
 ## Features we want, eventually
 
@@ -72,6 +71,12 @@ has now.
    game.exe's to the bit (`rules/world/perspective.cpp`,
    `tests/test_perspective.cpp`, `tools/emu/perspective.py`). The CPU
    painter can do it too, slowly, only to check the GPU's against.
+5. **Smooth floors** (Glide / Direct3D only). Done, on every renderer:
+   `--toggle smooth_floors=on`, off by default (deviations.md improvement
+   32): the floors of a FloorFilter level blended between their pixels.
+   `tests/test_floor_look.cpp`, `test_gpu_renderer`.
+6. **All of it at once.** Done: `--toggle look_3d=on`, items 2 to 5 and
+   Glide's own Contrast, 0 (deviations.md improvement 33).
 
 Not worth doing: OpenGL and RAVE (never built), a live windowed switch
 (no game.exe driver has one; d2d has Alt+Enter), the 1344×700 size

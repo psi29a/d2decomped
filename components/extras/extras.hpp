@@ -40,6 +40,7 @@ inline constexpr Extra kExtras[] = {
     { "light_grid", Group::Effects, "Light the whole screen", "Torches and other lights glow right up to the screen's edges. Off: only near you, as in the original.", true },
     { "coloured_light", Group::Effects, "Colored lights", "Torches glow warm and nights turn blue, as in the original with a 3D graphics card.", false },
     { "hit_flash", Group::Effects, "Outline struck monsters", "A monster you hit flashes in the color of the life it has left, as in the original with a 3D graphics card.", false },
+    { "smooth_floors", Group::Effects, "Smooth floors", "Blends the ground between its pixels where the original does with a 3D graphics card.", false },
     { "splash_centre", Group::Effects, "Center rain splashes", "Rain splashes stay on the water. Off: some land beside it, as in the original.", true },
     { "wasd_move", Group::Controls, "Walk with W A S D", "W, A, S and D walk. They stop doing what Configure Controls gives them: Swap Weapons (W), Character (A), Skill Speed Bar (S).", false },
     { "click_keys", Group::Controls, "Extra attack keys", "Configure Controls gets Attack / Use and Right-hand Skill rows, for a mouse's side buttons or any key.", true },

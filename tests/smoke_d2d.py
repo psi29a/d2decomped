@@ -450,7 +450,7 @@ try:
     assert state()["volume"] == "100,50", state()
     cmd("key Escape"); frames()                     # closes the menu
     assert state()["gamemenu"].startswith("0:") and state()["screen"] == "ingame"
-    # Options -> D2D Options (deviations.md improvement 32) -> Controls: Walk with
+    # Options -> D2D Options (deviations.md improvement 34) -> Controls: Walk with
     # W A S D on, then Gameplay's gold off, each kept in d2d.cfg alone and at once.
     def kept():
         with open(os.path.join(user, "d2d.cfg")) as config:

@@ -472,6 +472,7 @@ static constexpr std::pair<std::string_view, bool*> kExtraFlags[] = {
     { "light_grid", &g_light_grid },
     { "coloured_light", &g_coloured_light },
     { "hit_flash", &g_hit_flash },
+    { "smooth_floors", &g_smooth_floors },
     { "splash_centre", &g_splash_centre },
     { "wasd_move", &g_wasd_move },
     { "click_keys", &g_click_keys },
@@ -496,6 +497,7 @@ static void give_extras(ClientSession& session) {
 }
 static int         g_master_volume = 100, g_music_volume = 50;   // d2d.cfg master_volume / music_volume (the game menu sets them)
 static int         g_sound_mixer = 0, g_positional_bias = 50;     // d2d.cfg sound_mixer (0 or 1) / positional_bias (FUN_00514b60's defaults)
+static bool        g_look_3d = false;   // --toggle look_3d=on: all of the 3D drivers' look at once (deviations.md)
 static int         g_gamma = 155, g_contrast = 100;   // d2d.cfg gamma / contrast (DirectDraw FUN_006be190; 100 is the flat ramp)
 static int         g_start_class = -1;   // none: char-create opens with no class picked
 static std::string g_start_name;
@@ -2822,9 +2824,14 @@ int main(int argc, char** argv) try {
                 else d2d::log::warn("--toggle: unknown '{}' (scalemode=pixelart|nearest|linear)", std::string(item));
                 continue;
             }
+            if (name == "look_3d" && (value == "on" || value == "off")) {   // several at once; one named after it still counts
+                g_look_3d = value == "on";
+                g_coloured_light = g_hit_flash = g_smooth_floors = g_look_3d;
+                continue;
+            }
             const std::size_t extra = d2d::extras::index_of(name);
             if (extra == d2d::extras::kCount || (value != "on" && value != "off")) {
-                d2d::log::warn("--toggle: unknown '{}' (known: {}; values on|off; scalemode=pixelart|nearest|linear)", std::string(item), d2d::extras::known_names());
+                d2d::log::warn("--toggle: unknown '{}' (known: {}, look_3d; values on|off; scalemode=pixelart|nearest|linear)", std::string(item), d2d::extras::known_names());
                 continue;
             }
             *kExtraFlags[extra].second = value == "on";
@@ -2880,8 +2887,10 @@ int main(int argc, char** argv) try {
     if (cfg.contains("music_volume")) g_music_volume = std::clamp(std::atoi(cfg["music_volume"].c_str()), 0, 100);
     if (cfg.contains("sound_mixer")) g_sound_mixer = std::atoi(cfg["sound_mixer"].c_str()) == 1 ? 1 : 0;   // < 3 kept (FUN_00514b60); 2 (EAX) has no provider here
     if (cfg.contains("positional_bias")) g_positional_bias = std::clamp(std::atoi(cfg["positional_bias"].c_str()), 0, 100);
-    d2d::client::g_perspective = options.perspective || std::atoi(cfg["perspective"].c_str()) != 0;
+    d2d::client::g_perspective = options.perspective || (cfg.contains("perspective") ? std::atoi(cfg["perspective"].c_str()) != 0 : g_look_3d);
+    if (cfg.contains("blended_shadows")) g_blended_shadows = std::atoi(cfg["blended_shadows"].c_str()) != 0;
     if (cfg.contains("gamma")) g_gamma = std::clamp(std::atoi(cfg["gamma"].c_str()), d2d::palette::kGammaMin, d2d::palette::kGammaMax);
+    if (g_look_3d) g_contrast = d2d::palette::kContrastMin;   // Glide's own default (FUN_004f8ea0)
     if (cfg.contains("contrast")) g_contrast = std::clamp(std::atoi(cfg["contrast"].c_str()), d2d::palette::kContrastMin, d2d::palette::kContrastMax);
     d2d::palette::Palette::set_ramp(g_gamma, g_contrast);
 

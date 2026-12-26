@@ -226,7 +226,7 @@ void list_composite(DrawList& list, int screen_w, const Scene::PlayerAnim& anim,
 // from its bottom row up, every other row, a row up and a pixel left each
 // time — half as tall, leaning up and left — its pixels darkening the
 // ground through alpha table 0 as T[ground][0]: a quarter of the ground's
-// colour (whatever Blended Shadows says, lighting.md). Each layer the COF
+// colour (solid with Blended Shadows off, where the 3D drivers' look is on). Each layer the COF
 // marks (FUN_004db090: its record's shadow byte) is drawn on its own
 // (FUN_00471620 -> FUN_004f6540), so where two overlap the ground darkens twice.
 void list_unit_shadow(DrawList& list, const Scene::PlayerAnim& anim, int dir_want, std::uint32_t elapsed_ms, const d2d::palette::Palette& pal,

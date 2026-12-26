@@ -32,6 +32,7 @@ Or use [the launcher](../launcher/README.md), which finds them for you.
 | Don't touch your saves | `--no-save` |
 | A txt mod unpacked into the game folder (`data\global\excel\*.txt`), read before the MPQs as game.exe's `-direct -txt` | `--direct --txt` (or `-direct -txt`); without `--txt` each table is read from its `.bin`, as game.exe does |
 | Turn a d2d extra on or off | Esc, Options, D2D Options in game, or the launcher's **Game options...** (kept in `d2d.cfg`, `autoloot = 0`). For one run: `--toggle autoloot=off,trans_roof=off,autoparty=off` |
+| The look of the original's Glide and Direct3D: coloured light, smooth floors, struck monsters that flash, Perspective (with a graphics card renderer) and Glide's brighter nights. A Contrast or Perspective you've picked in Video Options stays yours | `--toggle look_3d=on` (without one of them: `look_3d=on,hit_flash=off`) |
 | Draw the hand into the frame, as game.exe (not the OS cursor) | `--toggle hwcursor=off` |
 | Walk with W, A, S, D (they stop firing Swap Weapons, Character and Skill Speed Bar) | D2D Options, Controls, Walk with W A S D (or `--toggle wasd_move=on`) |
 | Attack or cast from a mouse's extra buttons | Configure Controls' first two rows, Attack / Use and Right-hand Skill (`--toggle click_keys=off` hides them) |
