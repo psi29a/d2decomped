@@ -38,11 +38,19 @@
 
 namespace d2d::game {
 
+namespace {
+constexpr std::uint8_t kViewMessage = 0x70;
+}
+
+bool view_is_keyframe(std::span<const std::uint8_t> bytes) {
+    return bytes.size() >= 2 && bytes[0] == kViewMessage && bytes[1] != 0;
+}
+
 // A View's bytes for a client, against what `enc` sent last (each other
 // player carries its ghost and hostile bytes).
 std::vector<std::uint8_t> encode_view(const GameData& game_data, const View& view, ViewEncoder& enc) {
     wire::Out out;
-    out.u8(0x70);                                              // our own id: game.exe has no packet for a whole view
+    out.u8(kViewMessage);                                      // our own id: game.exe has no packet for a whole view
     const int lvl = view.level ? view.level->id : -1;
     const bool key = enc.level != lvl;
     if (key) { enc.reset(); enc.level = lvl; }
@@ -75,6 +83,8 @@ std::vector<std::uint8_t> encode_view(const GameData& game_data, const View& vie
         }
         chunk.i32(view.attack).i32(view.attack_skill).i32(view.aura).i32(view.day.phase).i32(view.day.time).u8(view.day.eclipse).i32(view.day.dimmed).i32(view.day.environment).u8(view.den_cleared).u8(view.diablo_red).i32(view.light_bonus);
         for (const auto quest : view.quest_log) chunk.u8(quest);
+        for (const auto serial : view.quest_notices) chunk.put(serial);
+        chunk.put(view.lan_panels.stash).put(view.lan_panels.orifice).i32(view.lan_panels.orifice_npc).i32(view.lan_panels.orifice_kind);
         for (const auto quest : view.game_quests) chunk.u16(quest);
         chunk.i32(view.den_left).i32(view.arreat_left);
         const auto& panel = view.panel;
@@ -295,7 +305,7 @@ std::vector<std::uint8_t> encode_view(const GameData& game_data, const View& vie
 
 // encode_view's inverse onto `view`: false on malformed bytes.
 static bool read_view(const GameData& game_data, std::span<const std::uint8_t> bytes, View& view) {
-    if (bytes.empty() || bytes[0] != 0x70) return false;
+    if (bytes.empty() || bytes[0] != kViewMessage) return false;
     wire::In input{ bytes };
     auto byte = [&] { return int(input.get<std::uint8_t>()); };
     auto u16 = [&] { return int(input.get<std::uint16_t>()); };
@@ -354,6 +364,11 @@ static bool read_view(const GameData& game_data, std::span<const std::uint8_t> b
         }
         view.attack = i32(); view.attack_skill = i32(); view.aura = i32(); view.day.phase = i32(); view.day.time = i32(); view.day.eclipse = byte() != 0; view.day.dimmed = i32(); view.day.environment = i32(); view.den_cleared = byte() != 0; view.diablo_red = byte() != 0; view.light_bonus = i32();
         for (auto& quest : view.quest_log) quest = std::uint8_t(byte());
+        for (auto& serial : view.quest_notices) serial = input.get<std::uint64_t>();
+        view.lan_panels.stash = input.get<std::uint64_t>();
+        view.lan_panels.orifice = input.get<std::uint64_t>();
+        view.lan_panels.orifice_npc = i32();
+        view.lan_panels.orifice_kind = i32();
         for (auto& quest : view.game_quests) quest = std::uint16_t(u16());
         view.den_left = i32();
         view.arreat_left = i32();
