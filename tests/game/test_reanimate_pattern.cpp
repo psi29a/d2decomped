@@ -15,6 +15,7 @@
 #include <gamedata_load.hpp>
 #include <level.hpp>
 #include <level_ids.hpp>
+#include <npc.hpp>
 #include <rules.hpp>
 #include <uniques.hpp>
 #include <world.hpp>
