@@ -131,10 +131,10 @@ their status):
 - drawing: `FUN_006489c0` / `FUN_006489d0` (a unit's screen point,
   `ingame.cpp`).
 
-Not ported, with a `ponytail:` note above `Fight::reanimate_rise`: the
-risen monster's width redone (`FUN_005c07a0` -> `FUN_00649ca0`) after
-its +0xc4 bit 31 is set, which gives it a pet's pattern; d2d's keeps a
-plain monster's.
+The risen monster's width redone (`FUN_005c07a0` -> `FUN_00649ca0`) after
+its +0xc4 bit 31 is set (0x5c0900) gives it a pet's pattern: `Fight::reanimate_rise`
+sets `unit.shape = npc.shape.owned()` (`tests/game/test_reanimate_pattern.cpp`).
+The re-stamp (`FUN_00649560` / `FUN_00649400`) is the crowd's: d2d stamps from the shape each frame.
 
 Left as oracle-only, and why:
 

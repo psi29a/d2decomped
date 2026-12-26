@@ -1161,13 +1161,14 @@ EAX); read the asm for them.
   gives 1; else the table `DAT_006eb3dc` (0, 1, 1, 2). For a type 1 unit
   that `FUN_0063e860` accepts and for which `FUN_00457490` (the MonStats
   flag test, fed the row's +0xd mask 0x02, interact) is 0, a 1 becomes 3 and a
-  2 becomes 4. Callers `FUN_00649ca0`, `FUN_00649d00`, `FUN_00649ff0`. d2d:
-  reads the same, cited from the decompile, no oracle run:
-  `UnitShape::monster` (gamedata.hpp:60) makes the same 0 / 1 / 2
-  from the size and `owned()` the 1 / 2 to 3 / 4, with the npc / inTown and
-  not interact test at gamedata.cpp:151 and the pet case on the caller's
-  side. The register arguments of the `FUN_00457490` call were not read in
-  the asm, so "+0xd & 2" is taken from the earlier "Pattern" text.
+  2 becomes 4. Callers `FUN_00649ca0`, `FUN_00649d00`, `FUN_00649ff0`. The
+  `FUN_00457490` call is ECX the unit's class (+4), EDX 9: the row's +0xd mask 2, interact (read from
+  the asm, 2026-12-25). **Verified**: `tools/emu/unit_path_pattern.py` runs it for real (with
+  `FUN_0063e860`, `FUN_00457490` and the table at 0x6eb3dc over a planted unit and MonStats rows) and
+  checks the rule above; `--mutation-check` catches 10 defects. d2d: `UnitShape::monster` makes the
+  same 0 / 1 / 2 from the size and `owned()` the 1 / 2 to 3 / 4, with the npc / inTown and
+  not interact test at gamedata.cpp:268 and the pet case on the caller's side (`summons.cpp`,
+  `Fight::reanimate_rise`).
 - **Path x, `FUN_006488c0`** (path): the word at path +2 (the subtile x;
   a position is a 16.16 dword at +0, so +2 is its integer part). A null
   path raises the "Unrecoverable internal error" (`FUN_00408090(0x692)`,
@@ -1211,7 +1212,9 @@ EAX); read the asm for them.
   entry: `python3 tools/ghidra/fn.py 004d946c` reports it missing, and
   game-functions.tsv has no entry there; which function holds the call was
   not traced), `FUN_00554340`,
-  `FUN_005c07a0`. d2d: not ported (d2d builds the shape once, at spawn).
+  `FUN_005c07a0`. d2d: builds the shape once, at spawn, and again where a caller changes the unit's
+  flags: `Fight::reanimate_rise` (`FUN_005c07a0` sets +0xc4 bit 31 at 0x5c0900, then calls this)
+  takes `npc.shape.owned()`; the others (`FUN_0045d160`, `FUN_00463c00`, `FUN_00554340`) not traced.
 - **Add to the room's list, `FUN_0064c350`** (unit, room): `FUN_0064c2c0`
   with a third argument 1. That one (drlg.md:1299) asserts a non-null unit
   (line 0x48) and room (0x49), fails (lines 0x52, 0x57) when
