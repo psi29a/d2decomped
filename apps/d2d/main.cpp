@@ -52,6 +52,7 @@
 #include "render/draw_list.hpp"
 #include "render/gpu_screen.hpp"
 #include "render/hit_flash.hpp"
+#include "render/item_glow.hpp"
 #include "render/perspective.hpp"
 #include "render/tile_blit.hpp"
 #include "render/world_view.hpp"
@@ -2783,6 +2784,7 @@ int main(int argc, char** argv) try {
             { "coloured_light", &g_coloured_light },   // lights in their own colours, as the 3D drivers (off by default)
             { "hit_flash", &g_hit_flash },         // a struck monster's shape behind it in its life's colour, as the 3D drivers (off by default)
             { "look_3d", &g_look_3d },             // all of the 3D drivers' look at once (off by default)
+            { "item_glow", &g_item_glow },         // magic items on the ground glow, the best under a beam
             { "light_grid", &g_light_grid },       // the light grid over the whole view, not game.exe's 48 x 48
             { "smooth_floors", &g_smooth_floors }, // floors blended between their pixels, as the 3D drivers (off by default)
             { "splash_centre", &g_splash_centre }, // rain splashes and mud bubbles centred on their water
@@ -2808,7 +2810,7 @@ int main(int argc, char** argv) try {
             }
             const auto toggle = std::ranges::find(kToggles, name, &std::pair<std::string_view, bool*>::first);
             if (toggle == std::end(kToggles) || (value != "on" && value != "off")) {
-                d2d::log::warn("--toggle: unknown '{}' (known: trans_roof, autoloot, autoparty, pad_controls, click_keys, wasd_move, coloured_light, coop_lobby, hit_flash, light_grid, look_3d, smooth_floors, splash_centre, unit_slide, hwcursor, direct_casts, dismiss_effects, touch_classic_hud; values on|off; scalemode=pixelart|nearest|linear)", std::string(item));
+                d2d::log::warn("--toggle: unknown '{}' (known: trans_roof, autoloot, autoparty, pad_controls, click_keys, wasd_move, coloured_light, coop_lobby, hit_flash, item_glow, light_grid, look_3d, smooth_floors, splash_centre, unit_slide, hwcursor, direct_casts, dismiss_effects, touch_classic_hud; values on|off; scalemode=pixelart|nearest|linear)", std::string(item));
                 continue;
             }
             *toggle->second = value == "on";

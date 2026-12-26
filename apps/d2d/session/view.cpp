@@ -13,6 +13,7 @@
 #include "render/canvas.hpp"
 #include "render/hit_flash.hpp"
 #include "render/ingame.hpp"
+#include "render/item_glow.hpp"
 #include "render/object_frames.hpp"
 #include "render/tile_blit.hpp"
 #include "render/world_view.hpp"
@@ -262,6 +263,7 @@ void view_units(const Scene& scene, const View& view, float camera_x, float came
         if (unit.sprite) unit.sprite_file = scene.rules.item_info.at(ground_item.item.code).flippy;
         unit.cmap = scene.item_map(ground_item.item, false);   // FUN_00471ec0: the character's colours
         unit.rgb = ground_item.rgb;
+        unit.glow = item_glow(scene.rules, ground_item.item.code, ground_item.rgb);
         unit.pick_rank = -4;                                   // an item (0x711f98)
         unit.id = std::uint32_t(ground_item.id);
         out.push_back(std::move(unit));
@@ -604,7 +606,7 @@ Lighting frame_light(const Scene& scene, const View& view, float cam_x, float ca
     // `made`: the unit's making (a portal slot holds a new one), 0 for one that's always there.
     struct Shade { const Level* level = nullptr; int radius8 = 0; std::uint32_t made = 0, seen = 0; std::vector<int> square; };
     static std::unordered_map<std::uint64_t, Shade> shades;      // by light, as eases
-    auto lamp_static = [&](std::uint64_t key, float x, float y, int radius8, LightColour colour, std::uint32_t made = 0) {
+    auto lamp_static = [&](std::uint64_t key, float x, float y, int radius8, LightColour colour, std::uint32_t made = 0, int intensity = 255) {
         if (radius8 <= 0) return;
         const int light_x = int(x * 40), light_y = int(y * 40);
         auto& shade = shades[key];
@@ -613,7 +615,7 @@ Lighting frame_light(const Scene& scene, const View& view, float cam_x, float ca
                           return view.level->blocked((float(subtile_x) + 0.5f) / 5, (float(subtile_y) + 0.5f) / 5, 0x22); }) };
         shade.seen = now;
         lighting.stamps.push_back({ light_x, light_y, radius8, true });
-        lighting.grid.stamp_shaded(light_x, light_y, radius8, 255, shade.square, colour);
+        lighting.grid.stamp_shaded(light_x, light_y, radius8, intensity, shade.square, colour);
     };
     // A unit's light sits at its position + 4 eighths (FUN_00474160: (x >> 13) + 4);
     // objects' cells already hold that half subtile.
@@ -666,6 +668,12 @@ Lighting frame_light(const Scene& scene, const View& view, float cam_x, float ca
         const auto& look = portal_look(scene, portal.which);
         const int lit_now = int(look.lit[std::size_t(d2d::game::mode_index(portal_mode(scene, portal, now).first))]) >> 1;
         lamp_static(key, portal.x, portal.y, eased(key, lit_now, lit_now), look.light_colour, portal.born);
+    }
+    for (const auto& ground_item : view.ground) {                  // d2d's own (deviations.md #34)
+        const auto glow = item_glow(scene.rules, ground_item.item.code, ground_item.rgb);
+        if (!glow || std::abs(ground_item.x - cam_x) * 5 > float(half) || std::abs(ground_item.y - cam_y) * 5 > float(half)) continue;
+        const auto key = 9ull << 56 | std::uint32_t(ground_item.id);
+        lamp_static(key, ground_item.x, ground_item.y, eased(key, glow->light_radius, 1), glow->colour, ground_item.now_ms, glow->light);
     }
     const auto shot_light = [](const View::Shot& missile) { return missile.light >= 0 ? missile.light : missile.info->light; };
     struct Flicker { int radius8 = 0, heading = 0; std::uint32_t ticked = 0, seen = 0; d2d::rules::Rng seed; };

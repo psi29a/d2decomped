@@ -11,6 +11,7 @@
 
 #include "common.hpp"
 #include "render/hit_flash.hpp"
+#include "render/item_glow.hpp"
 #include "scene.hpp"
 #include "screen.hpp"
 #include "watchdog.hpp"
@@ -574,6 +575,14 @@ void list_world(DrawList& list, int screen_w,
     }
     if (!g_blended_shadows && blends_as_3d(light))        // FUN_0050b690, FUN_0050cd40: blend state 1, nothing of the ground kept
         for (auto& draw : std::span(list.draws).subspan(shadows_from)) draw.mix = Mix::opaque;
+    for (const auto& unit : units) {                      // on the floor: units, items and walls stand in it
+        if (!unit.glow) continue;
+        const auto [ground_x, ground_y] = iso_point(unit.x, unit.y);
+        if (!camera.reaches(ground_x, ground_y)) continue;
+        const auto listed = list.draws.size();
+        list_glow(list, *unit.glow, ground_x, ground_y, elapsed_ms - unit.mode_ms);
+        lean(listed, on_ground);
+    }
     set_phase(MainPhase::IngameWalls);
     // Walls / trees / roofs — same row-major sweep, per-cell one-pass
     // draw. All non-floor orientation types share the same iso
@@ -712,6 +721,7 @@ void list_world(DrawList& list, int screen_w,
             if (unit.sprite) {
                 const auto* flippy = flippy_frame(*unit.sprite, elapsed_ms - unit.mode_ms);
                 if (!flippy) continue;
+                if (unit.glow) list_beam(list, *unit.glow, anchor_x, anchor_y, ui_height(), elapsed_ms - unit.mode_ms);
                 list_sprite(list, *flippy, upal, anchor_x, anchor_y, Mix::opaque, tint);
                 bounds = { anchor_x + flippy->offset_x, anchor_y + flippy->offset_y - int(flippy->height) + 1,
                       anchor_x + flippy->offset_x + int(flippy->width), anchor_y + flippy->offset_y + 1 };
