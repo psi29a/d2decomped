@@ -8,6 +8,7 @@
 #include "panels/storage_close.hpp"
 #include "render/canvas.hpp"
 #include "render/draw_list.hpp"
+#include "render/perspective.hpp"
 #include "scene.hpp"
 #include "screen.hpp"
 #include "ui.hpp"
@@ -166,9 +167,10 @@ int GameMenu::step() const { return kMenus[menu].step; }
 bool GameMenu::enabled(int row) const {
     const auto name = kMenus[menu].rows[std::size_t(row)].name;
     // EAX: no EAX provider (FUN_004e0000(2) refuses: 0x881770 is 0); 3D Bias only with a 3D mixer
-    // on (0x47ce50: FUN_004df980); Perspective: 4f5170 (the video driver's perspective).
+    // on (0x47ce50: FUN_004df980); Perspective: 4f5170, a renderer that has it.
     if (name == "3DBias") return three_d;
-    return name != "EAX" && name != "Perspective";
+    if (name == "Perspective") return g_perspective_offered;
+    return name != "EAX";
 }
 
 int GameMenu::hit(int mouse_y) const {
@@ -205,6 +207,11 @@ void GameMenu::changed(Audio& audio, int row) {
     else if (name == "Resolution") {
         g_resolution_setting = value[std::size_t(menu)][std::size_t(row)];
         g_resolution_picked = resolution_changed = true;
+        return;
+    }
+    else if (name == "Perspective") {                         // 0x47d130: kept and drawn from the next frame
+        g_perspective = value[std::size_t(menu)][std::size_t(row)] != 0;
+        perspective_changed = true;
         return;
     }
     else if (name == "Gamma" || name == "Contrast") {
@@ -258,6 +265,8 @@ GameMenu::Action GameMenu::activate(const Scene& scene, Audio& audio) {
             const int steps = kMenus[video].rows[video_row].count;
             if (video_name == "Resolution")
                 value[video][video_row] = g_resolution_setting != 0 ? 1 : 0;
+            else if (video_name == "Perspective")               // 0x47d180: on only where it's offered
+                value[video][video_row] = perspective_on() ? 1 : 0;
             else if (video_name == "Gamma")
                 value[video][video_row] = d2d::palette::slider_position(steps, d2d::palette::kGammaMin, d2d::palette::kGammaMax, d2d::palette::Palette::gamma());
             else if (video_name == "Contrast")

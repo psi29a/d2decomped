@@ -14,6 +14,8 @@
 
 #include <algorithm>
 #include <array>
+#include <bit>
+#include <climits>
 #include <cstddef>
 #include <cstdint>
 #include <cstring>
@@ -35,7 +37,7 @@ constexpr int kTile = 32;                                     // world.comp's
 constexpr std::uint32_t kLitLevels = 32, kPaletteRows = 4096, kPaletteBytes = 256 * 4;
 constexpr std::uint32_t kFirstCels = 32U << 20, kMostCels = 128U << 20;   // Vulkan promises a buffer 128 MB
 constexpr std::uint32_t kTableBytes = 6 * 65536;
-constexpr std::uint32_t kSolid = 12, kSlanted = 16, kLoose = 1U << 31;
+constexpr std::uint32_t kSolid = 12, kSlanted = 16, kTinted = 7U << 5, kLoose = 1U << 31;
 
 // world.comp's Draw.
 struct GpuDraw {
@@ -47,7 +49,7 @@ struct GpuDraw {
 
 struct Uniforms {
     std::int32_t width, height, tiles_across, hole;
-    std::uint32_t palette, black, ramp = 0, unused = 0;
+    std::uint32_t palette, black, ramp = 0, warps = 0;
 };
 
 enum Input : std::uint8_t { kCels, kTables, kPalettes, kDraws, kTiles, kLights, kInputs };
@@ -109,6 +111,8 @@ struct GpuRenderer::Parts {
     std::vector<std::uint8_t> bytes;
     std::vector<Upload> uploads;
     std::vector<GpuDraw> draws;
+    std::vector<Box> boxes;                                    // each draw's, on the screen
+    std::unordered_map<const Warp*, std::uint32_t> warps_now;  // its number, from 1
     std::vector<std::uint32_t> tiles, lights;
     Palette ramp;
     std::array<std::unordered_map<const Palette*, std::uint32_t>, 3> rows_now;   // by Row
@@ -199,6 +203,15 @@ struct GpuRenderer::Parts {
         return std::uint32_t(word * 4);
     }
 
+    // The draw's share, then how the colours lie and those there are.
+    std::uint32_t tint_words(const Tint& tint, std::uint32_t share) {
+        const auto word = std::uint32_t(lights.size());
+        lights.insert(lights.end(), { share, std::uint32_t(tint.over), std::uint32_t(tint.y_shift) });
+        const std::size_t count = tint.over == Tint::Over::flat ? 1 : tint.over == Tint::Over::wall ? 6 : tint.corners.size();
+        for (const auto& [red, green, blue] : std::span(tint.corners).first(count)) lights.push_back(colour_word({ red, green, blue, 0xFF }, 0));
+        return word;
+    }
+
     std::uint32_t floor_light(const FloorLight& light) {
         const auto word = std::uint32_t(lights.size());
         lights.push_back(std::uint32_t(light.y_shift));
@@ -207,6 +220,21 @@ struct GpuRenderer::Parts {
             lights.push_back(block.flat ? std::uint32_t(block.level) + 1U : 0U);
         }
         return word;
+    }
+
+    // Each warp in turn: its planes' first and last columns, and the way back to the flat picture.
+    void warp_words(const DrawList& list, Uniforms& frame) {
+        frame.warps = std::uint32_t(lights.size());
+        for (const auto& warp : list.warps) {
+            warps_now.emplace(&warp, std::uint32_t(warps_now.size() + 1));
+            for (std::size_t index = 0; index < warp.planes.size(); ++index) {
+                const auto& plane = warp.planes[index];
+                const bool real = int(index) < warp.count;
+                lights.push_back(std::uint32_t(real ? plane.left : 1));
+                lights.push_back(std::uint32_t(real ? plane.right : 0));
+                for (const float term : plane.to_flat) lights.push_back(std::bit_cast<std::uint32_t>(term));
+            }
+        }
     }
 
     // The centres, then the alpha at each squared distance, so the GPU's square root needn't match ours.
@@ -226,14 +254,14 @@ struct GpuRenderer::Parts {
 
     // False when a picture or palette found no room.
     bool gather(const DrawList& list, Uniforms& frame, Blender& blender) {
-        bytes.clear(); uploads.clear(); draws.clear(); lights.clear(); for (auto& rows : rows_now) rows.clear();
+        bytes.clear(); uploads.clear(); draws.clear(); boxes.clear(); warps_now.clear(); lights.clear(); for (auto& rows : rows_now) rows.clear();
         const Hole* hole = nullptr;
+        warp_words(list, frame);
         for (const auto& draw : list.draws) {
             const bool lit = draw.floor_light || draw.wall_light;
-            const auto [first_row, end_row] = rows_of(draw);
-            const int slant = draw.slanted ? (draw.height - 1) / 2 : 0;
-            if (first_row >= std::min(frame.height, draw.bottom) || end_row <= 0 || draw.left - slant >= frame.width || draw.left + draw.width <= 0) continue;
-            const bool whole = lit || draw.slanted;
+            const auto box = box_of(draw);
+            if (box.top >= std::min(frame.height, draw.warp ? INT_MAX : draw.bottom) || box.bottom <= 0 || box.left >= frame.width || box.right <= 0) continue;
+            const bool whole = draw.warp || lit || draw.slanted || (draw.tint && draw.tint->over != Tint::Over::flat);
             const int skip_x = whole ? 0 : std::max(0, draw.clip_left - draw.left), skip_y = whole ? 0 : std::max(0, draw.clip_top - draw.top);
             const int end_x = whole ? draw.width : std::min(draw.width, std::min(draw.clip_right, frame.width) - draw.left), end_y = whole ? draw.height : std::min(draw.height, std::min(draw.bottom, frame.height) - draw.top);
             if (skip_x >= end_x || skip_y >= end_y) continue;
@@ -253,10 +281,13 @@ struct GpuRenderer::Parts {
                 light = std::uint32_t(lights.size());
                 for (const int level : draw.wall_light->lights) lights.push_back(std::uint32_t(level));
             } else if (draw.mix == Mix::share) light = std::uint32_t(draw.share.keep) | std::uint32_t(draw.share.colour) << 8 | std::uint32_t(draw.share.parts) << 16 | std::uint32_t(draw.share.how) << 24;
+            if (draw.tint) light = tint_words(*draw.tint, light);
             const std::uint32_t flags = std::uint32_t(draw.mix) | (draw.floor_light ? 4U : draw.wall_light ? 8U : solid ? kSolid : 0U) | (draw.slanted ? kSlanted : 0U)
-                                      | std::uint32_t(draw.blend) << 5 | std::uint32_t(draw.alpha) << 8 | std::uint32_t(std::clamp(draw.bottom, 0, 0x7FFF)) << 16 | (loose ? kLoose : 0U);
+                                      | (draw.tint ? kTinted : std::uint32_t(draw.blend) << 5) | std::uint32_t(draw.alpha) << 8 | std::uint32_t(std::clamp(draw.bottom, 0, 0x7FFF)) << 16 | (loose ? kLoose : 0U);
             const auto first = solid ? 0U : std::uint32_t(skip_y) * std::uint32_t(draw.width) + std::uint32_t(skip_x);
-            draws.push_back({ draw.left + skip_x, draw.top + skip_y, end_x - skip_x, std::uint32_t(end_y - skip_y) | std::uint32_t(draw.width) << 16, *cel + first, *row, light, flags });
+            const auto warp = draw.warp ? warps_now.at(draw.warp) << 16 : 0U;
+            boxes.push_back(whole ? box : Box{ draw.left + skip_x, draw.top + skip_y, draw.left + end_x, draw.top + end_y });
+            draws.push_back({ draw.left + skip_x, draw.top + skip_y, std::int32_t(std::uint32_t(end_x - skip_x) | warp), std::uint32_t(end_y - skip_y) | std::uint32_t(draw.width) << 16, *cel + first, *row, light, flags });
         }
         return true;
     }
@@ -265,23 +296,21 @@ struct GpuRenderer::Parts {
     void sort_into_tiles(const Uniforms& frame) {
         const int across = frame.tiles_across, down = (frame.height + kTile - 1) / kTile;
         const auto count = std::size_t(across) * std::size_t(down);
-        const auto each_tile = [&](const GpuDraw& draw, auto visit) {
-            const bool slanted = (draw.flags & kSlanted) != 0;
-            const int slant = slanted ? (draw.height() - 1) / 2 : 0, last_row = slanted ? draw.top : draw.top + draw.height() - 1;
-            const int first_x = std::max(0, (draw.left - slant) / kTile), last_x = std::min(across - 1, (draw.left + draw.width - 1) / kTile);
-            const int first_y = std::max(0, (draw.top - slant) / kTile), last_y = std::min(down - 1, last_row / kTile);
+        const auto each_tile = [&](const Box& box, auto visit) {
+            const int first_x = std::max(0, box.left / kTile), last_x = std::min(across - 1, (box.right - 1) / kTile);
+            const int first_y = std::max(0, box.top / kTile), last_y = std::min(down - 1, (box.bottom - 1) / kTile);
             for (int tile_y = first_y; tile_y <= last_y; ++tile_y)
                 for (int tile_x = first_x; tile_x <= last_x; ++tile_x) visit(std::size_t(tile_y) * std::size_t(across) + std::size_t(tile_x));
         };
         tiles.assign(count * 2, 0);
-        for (const auto& draw : draws) each_tile(draw, [&](std::size_t tile) { ++tiles[tile * 2 + 1]; });
+        for (const auto& box : boxes) each_tile(box, [&](std::size_t tile) { ++tiles[tile * 2 + 1]; });
         auto next = std::uint32_t(count * 2);
         for (std::size_t tile = 0; tile < count; ++tile) {
             tiles[tile * 2] = next;
             next += std::exchange(tiles[tile * 2 + 1], next);
         }
         tiles.resize(next);
-        for (std::uint32_t index = 0; index < draws.size(); ++index) each_tile(draws[index], [&](std::size_t tile) { tiles[tiles[tile * 2 + 1]++] = index; });
+        for (std::uint32_t index = 0; index < boxes.size(); ++index) each_tile(boxes[index], [&](std::size_t tile) { tiles[tiles[tile * 2 + 1]++] = index; });
     }
 
     bool upload(SDL_GPUCommandBuffer* commands) {

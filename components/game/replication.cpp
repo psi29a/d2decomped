@@ -14,6 +14,7 @@
 #include <d2s_items.hpp>
 #include <d2s_write.hpp>
 #include <hire.hpp>
+#include <light.hpp>
 #include <log.hpp>
 #include <motion.hpp>
 #include <overlays.hpp>
@@ -21,6 +22,7 @@
 #include <shake.hpp>
 #include <vendor.hpp>
 
+#include <algorithm>
 #include <array>
 #include <cstddef>
 #include <cstdint>
@@ -352,7 +354,7 @@ static bool read_view(const GameData& game_data, std::span<const std::uint8_t> b
             for (auto& colour : sheet.colour) colour = i32();
             view.merc_sheet = sheet;
         }
-        view.attack = i32(); view.attack_skill = i32(); view.aura = i32(); view.day.phase = i32(); view.day.time = i32(); view.day.eclipse = byte() != 0; view.day.dimmed = i32(); view.day.environment = i32(); view.den_cleared = byte() != 0; view.diablo_red = byte() != 0; view.light_bonus = i32();
+        view.attack = i32(); view.attack_skill = i32(); view.aura = i32(); view.day.phase = std::clamp(i32(), 0, 5); view.day.time = std::clamp(i32(), 0, 360 * d2d::rules::kDayScale); view.day.eclipse = byte() != 0; view.day.dimmed = std::clamp(i32(), 0, 255); view.day.environment = std::clamp(i32(), 0, 255); view.den_cleared = byte() != 0; view.diablo_red = byte() != 0; view.light_bonus = i32();
         for (auto& quest : view.quest_log) quest = std::uint8_t(byte());
         for (auto& quest : view.game_quests) quest = std::uint16_t(u16());
         view.den_left = i32();

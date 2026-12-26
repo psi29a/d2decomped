@@ -2,6 +2,7 @@
 // Opt-in touch prototype: separate per-character destinations, shared skill
 // eligibility, targeting and gameplay commands. No platform code in the World.
 #include "input/touch/ui_sound.hpp"
+#include "render/perspective.hpp"
 #include "screen.hpp"
 #include "session.hpp"
 
@@ -896,8 +897,14 @@ bool ClientSession::touch_event(std::int64_t finger, touch::Phase phase, float x
                 std::hypot(x - touch_ground_x, y - touch_ground_y) > 14.f)
                 touch_ground_finger = -1;
             if (phase == touch::Phase::Up && touch_ground_finger == finger) {
-                const float iso_u = (touch::to_legacy_x(x) - float(ui_width()) / 2) / (kIsoW / 2);
-                const float iso_v = (y - float(camera_screen_y())) / (kIsoH / 2);
+                float flat_x = touch::to_legacy_x(x), flat_y = y;
+                if (perspective_on()) {
+                    const auto spot = Perspective(ui_width()).cursor(int(flat_x), int(flat_y));
+                    flat_x = float(spot[0]);
+                    flat_y = float(spot[1]);
+                }
+                const float iso_u = (flat_x - float(ui_width()) / 2) / (kIsoW / 2);
+                const float iso_v = (flat_y - float(camera_screen_y())) / (kIsoH / 2);
                 const float world_x = cam_x + (iso_u + iso_v) / 2, world_y = cam_y + (iso_v - iso_u) / 2;
                 send(cmd::Move{ world_x, world_y, true });
                 touch_ground_finger = -1;

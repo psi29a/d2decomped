@@ -14,6 +14,7 @@
 #include <cstdint>
 #include <cstdlib>
 #include <optional>
+#include <span>
 #include <vector>
 
 namespace d2d::client {
@@ -39,11 +40,18 @@ void paint_all(std::vector<std::uint8_t>& framebuffer, const DrawList& list, Row
     for (const auto& draw : list.draws) paint(framebuffer, draw, rows);
 }
 
+// The first `count` corners' colours over the unlit tile; all alike, flat.
+void list_tinted(DrawList& list, const d2d::dt1::Tile& tile, const Lighting& light, Tint tint, std::size_t count, int screen_x, int screen_y, int alpha_all, const Hole* hole) {
+    if (std::ranges::all_of(std::span(tint.corners).first(count), [&](const auto& corner) { return corner == tint.corners[0]; })) tint.over = Tint::Over::flat;
+    list_tile(list, tile, (*light.pal)[31], screen_x, screen_y, alpha_all, hole, &list.tints.emplace_back(tint));
+}
+
 }  // namespace
 
-void list_tile(DrawList& list, const d2d::dt1::Tile& tile, const d2d::palette::Palette& pal, int screen_x, int screen_y, int alpha_all, const Hole* hole) {
+void list_tile(DrawList& list, const d2d::dt1::Tile& tile, const d2d::palette::Palette& pal, int screen_x, int screen_y, int alpha_all, const Hole* hole, const Tint* tint) {
     if (auto draw = tile_draw(tile, screen_x, screen_y, alpha_all, hole)) {
         draw->palettes = &pal;
+        draw->tint = tint;
         list.draws.push_back(*draw);
     }
 }
@@ -85,6 +93,12 @@ void list_tile_lit(DrawList& list, const d2d::dt1::Tile& tile, const Lighting& l
     // A floor whose DT1 material has 0x100 is drawn at full light
     // (FUN_004de410: its table all 0xff; lava).
     if (tile.material_flags & 0x100) { list_tile(list, tile, (*light.pal)[31], screen_x, screen_y, alpha_all, hole); return; }
+    if (light.coloured()) {                                 // FUN_004de070: the grid at the tile's 6 x 6 subtile corners
+        Tint tint{ .over = Tint::Over::floor, .y_shift = tile.y_shift };
+        for (int corner = 0; corner < 36; ++corner) tint.corners[std::size_t(corner)] = light.grid.lit(cell_x * 5 + corner % 6, cell_y * 5 + corner / 6);
+        list_tinted(list, tile, light, tint, 36, screen_x, screen_y, alpha_all, hole);
+        return;
+    }
     // FUN_004ddef0: an 8 x 8 table of the grid round the tile, entry (col,
     // row) the subtile (x - 1 + col, y - 1 + row) from the cell's.
     std::array<int, 64> table{};
@@ -148,6 +162,12 @@ void list_wall_lit(DrawList& list, const d2d::dt1::Tile& tile, const Lighting& l
         { { { -5, -2 }, { -3, -2 }, { -1, -2 }, { -2, -1 }, { -2, -3 }, { -2, -5 } } },
     } };
     const auto& points = (in_front ? kFrontPoints : kPoints)[std::size_t(tile.direction >= 1 && tile.direction <= 4 ? tile.direction : 0)];
+    if (light.coloured()) {                                 // FUN_0050cdd0
+        Tint tint{ .over = Tint::Over::wall };
+        for (std::size_t edge = 0; edge < points.size(); ++edge) tint.corners[edge] = light.grid.lit(cell_x * 5 + points[edge][0], cell_y * 5 + points[edge][1]);
+        list_tinted(list, tile, light, tint, points.size(), screen_x, screen_y, alpha_all, hole);
+        return;
+    }
     std::array<int, 6> lights{};
     int low = 255, high = 0;
     for (std::size_t k = 0; k < lights.size(); ++k) {

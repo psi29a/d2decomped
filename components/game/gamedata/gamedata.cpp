@@ -268,6 +268,7 @@ Npc monster_npc(const GameData& game_data, const d2d::txt::Table& monstats, cons
     npc.shape = UnitShape::monster(npc.size_x, (monstats.get(row, "npc") == "1" || monstats.get(row, "inTown") == "1") && monstats.get(row, "interact") != "1",
                                    monstats.get(row, "flying") == "1", monstats.get(row, "opendoors") == "1");
     npc.light  = std::atoi(std::string(ms2.get(row2, "Light")).c_str());
+    npc.light_colour = colour_cells([&](const std::string& column) { return ms2.get(row2, column); }, "light-r", "light-g", "light-b");
     npc.bleed  = std::atoi(std::string(ms2.get(row2, "bleed")).c_str());
     npc.overlay_class = std::atoi(std::string(ms2.get(row2, "OverlayHeight")).c_str()) - 1;
     npc.hit_class = std::atoi(std::string(ms2.get(row2, "HitClass")).c_str());
@@ -1050,6 +1051,7 @@ std::optional<Npc> object_npc(const GameData& game_data, const d2d::txt::Table& 
     npc.env_effect = objects.get(row, "EnvEffect") == "1";
     for (std::size_t index = 0; index < npc.parm.size(); ++index) npc.parm[index] = std::atoi(std::string(objects.get(row, "Parm" + std::to_string(index))).c_str());
     npc.base_w = "hth";
+    npc.light_colour = colour_cells([&](const std::string& column) { return objects.get(row, column); });
     for (std::size_t mode = 0; mode < 8; ++mode) npc.lit[mode] = std::uint8_t(std::atoi(std::string(objects.get(row, "Lit" + std::to_string(mode))).c_str()));
     // Its start mode: a preset object is made in mode 0 (the DS1 loader, FUN_00665950: drlg ds1_units),
     // as one an object group lays (FUN_00555230); then its InitFn (table 0x731bc0) may set one
@@ -1086,6 +1088,7 @@ std::optional<Npc> object_npc(const GameData& game_data, const d2d::txt::Table& 
         if (objects.get(row, "CycleAnim" + std::to_string(mode)) != "1") npc.cycle &= std::uint8_t(~(1u << mode));
         npc.frames[mode] = std::uint8_t(std::atoi(std::string(objects.get(row, "FrameCnt" + std::to_string(mode))).c_str()));
         npc.loop_from[mode] = std::uint8_t(std::atoi(std::string(objects.get(row, "Start" + std::to_string(mode))).c_str()));
+        npc.order[mode] = std::uint8_t(std::atoi(std::string(objects.get(row, "OrderFlag" + std::to_string(mode))).c_str()));
         npc.frame_delta[mode] = std::uint16_t(std::atoi(std::string(objects.get(row, "FrameDelta" + std::to_string(mode))).c_str()));
     }
     // Hover name: objects.txt Name through the string tables, for one Selectable in any mode; the
@@ -2488,6 +2491,7 @@ std::unique_ptr<Level> build_level(const GameData& game_data, GameData::LevelBui
         auto text = [&](const std::string& column) { return builder.levels.get(row_index, column); };
         level->layer = num(text("Layer"));   // the LevelDefs row's +8 (FUN_0061e470), as the automap reads it
         level->light = level_light(text("Intensity"), text("Red"), text("Green"), text("Blue"));
+        level->light_colour = colour_cells(text);
         level->rain = text("Rain") == "1";   // 0x61dba0
         level->mud = text("Mud") == "1";   // 0x61dc20
         level->teleport = d2d::drlg::to_int(text("Teleport"), 1);

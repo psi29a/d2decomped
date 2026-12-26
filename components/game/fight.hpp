@@ -629,6 +629,7 @@ struct Fight {
     void ring_sight(const d2d::rules::Skill& skill, int lvl, int range, float to_x, float to_y, std::uint32_t now_ms);
     void blood_sight(const d2d::rules::Skill& skill, int lvl, const UnitState& unit, int kinds, d2d::rules::Rng& seed, std::uint32_t now_ms);
     void do_sights(const d2d::rules::Skill& skill, std::uint32_t now_ms);
+    void light_cast(UnitState& unit, const d2d::rules::Skill& skill) const;
     [[nodiscard]] int cast_light(const d2d::rules::Skill& skill) const;   // the caster's light from its start to its do
     void light_monster_cast(Monster& monster, const d2d::rules::Skill& skill) const;
     void sanctuary_gleams(std::uint32_t now_ms);
