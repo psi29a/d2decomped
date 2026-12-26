@@ -98,6 +98,8 @@ struct OpenUI { enum Kind { stash, waypoint, talk, trade, hire } kind = stash; i
 struct Speech { int npc = -1; int string = 0; };
 // A quest's log state sent again (S->C 0x5d, no flags): the Quest Log button.
 struct QuestNews { int quest = 0; int state = -1; };   // S->C 0x5d's quest and state byte (the record's log); -1 the View's
+// Every quest's log state (S->C 0x52), cmd::UpdateQuests' answer.
+struct QuestLogs { d2d::rules::QuestLogStates states{}; };
 // A quest's music sequence (rules::QuestMusic): the level's song fades out
 // now, `sound` plays `jingle_ms` on, the song comes back `back_ms` on (from
 // its Block 1 cue with `from_block`); 0 / 0: the sound at once, the song on.
@@ -131,7 +133,7 @@ struct UniqueEvent { int event = 0; };
 // read through its skill; the client picks the item to identify with it (C->S 0x27, FUN_005be230).
 struct UseCursor { int item = -1; };
 }  // namespace ev
-using Event = std::variant<ev::LevelChanged, ev::Reassigned, ev::Lightning, ev::QuestQuake, ev::OpenUI, ev::Speech, ev::QuestNews, ev::MusicCue, ev::TradeResult, ev::AmbientDip, ev::ServiceResult, ev::Message, ev::StoneOrder, ev::UniqueEvent, ev::UseCursor, ev::Quake>;
+using Event = std::variant<ev::LevelChanged, ev::Reassigned, ev::Lightning, ev::QuestQuake, ev::OpenUI, ev::Speech, ev::QuestNews, ev::MusicCue, ev::TradeResult, ev::AmbientDip, ev::ServiceResult, ev::Message, ev::StoneOrder, ev::UniqueEvent, ev::UseCursor, ev::Quake, ev::QuestLogs>;
 
 using QuestNoticeSerials = std::array<std::uint64_t, d2d::rules::kQuestLogCount>;
 
@@ -767,6 +769,7 @@ struct World {
     void act3_log(d2d::rules::QuestLogStates& log, const d2d::rules::QuestBits& bits) const;
     void act4_log(d2d::rules::QuestLogStates& log, const d2d::rules::QuestBits& bits) const;
     void act5_log(d2d::rules::QuestLogStates& log, const d2d::rules::QuestBits& bits) const;
+    [[nodiscard]] d2d::rules::QuestLogStates current_quest_logs(const d2d::rules::QuestBits& bits) const;
     // A new game's join: each record's join, the chains.
     void act1_join();
     void act2_join();

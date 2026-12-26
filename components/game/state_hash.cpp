@@ -789,6 +789,11 @@ struct EventText {
     }
     std::string operator()(const ev::Speech& evt) const { return std::format("Speech npc {} string {}", evt.npc, evt.string); }
     std::string operator()(const ev::QuestNews& evt) const { return std::format("QuestNews quest {} state {}", evt.quest, evt.state); }
+    std::string operator()(const ev::QuestLogs& evt) const {
+        std::string text = "QuestLogs";
+        for (const auto state : evt.states) text += std::format(" {}", state);
+        return text;
+    }
     std::string operator()(const ev::MusicCue& evt) const { return std::format("MusicCue sound {} jingle_ms {} back_ms {} from_block {}", evt.sound, evt.jingle_ms, evt.back_ms, evt.from_block); }
     std::string operator()(const ev::TradeResult& evt) const { return std::format("TradeResult result {} npc {}", int(evt.result), evt.npc); }
     std::string operator()(const ev::AmbientDip& evt) const { return std::format("AmbientDip fade_in {} hold {} back {} level {}", evt.fade_in, evt.hold, evt.back, evt.level); }

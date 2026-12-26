@@ -339,6 +339,8 @@ auto ClientSession::toggle_quest_log() -> void {
         if (quest_log.open) { quest_log.open = false; return; }
         if (d2d::client::npc_dialog_refuses(d2d::client::kUiQuestLog, npc_menu.npc >= 0 || speech.npc >= 0)) return;
         quest_log_open(quest_log, quest_bits(), quest_state(), view_act());
+        quest_log.asked = true;
+        send(cmd::UpdateQuests{});
         char_open = stash_open = cube_open = party.open = false;
     }
 

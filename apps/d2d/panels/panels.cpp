@@ -1236,6 +1236,12 @@ void quest_log_tab(QuestLog& quest_log, const d2d::rules::QuestBits& quest_bits,
     quest_log.close_down = quest_log.last_down = false;
 }
 
+void quest_log_answered(QuestLog& quest_log, const d2d::rules::QuestBits& quest_bits, const QuestState& quest_state) {
+    if (!std::exchange(quest_log.asked, false)) return;
+    quest_log.button_down = false;
+    if (quest_log.open) quest_log_select(quest_log, quest_bits, quest_state, true);
+}
+
 void quest_log_notify(QuestLog& quest_log, int quest) {
     const auto found = std::ranges::find(kQuestLog, quest, &QuestEntry::quest);
     if (found == kQuestLog.end()) return;

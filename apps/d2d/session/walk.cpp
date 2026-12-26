@@ -670,6 +670,11 @@ auto ClientSession::handle(const Event& event, Audio& audio, std::uint32_t frame
             }
             return;
         }
+        if (const auto* logs = std::get_if<ev::QuestLogs>(&event)) {
+            quest_log.shown = logs->states;
+            quest_log_answered(quest_log, quest_bits(), quest_state());
+            return;
+        }
         if (const auto* music = std::get_if<ev::MusicCue>(&event)) { audio.quest_music(*scene, music->sound, frame_ms, music->jingle_ms, music->back_ms, music->from_block); return; }
         if (std::holds_alternative<ev::TradeResult>(event)) return;   // walk() opens its box, at the mouse
         if (const auto* unique = std::get_if<ev::UniqueEvent>(&event)) { unique_event(unique->event, frame_ms); return; }

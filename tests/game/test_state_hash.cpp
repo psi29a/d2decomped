@@ -910,13 +910,14 @@ int main() try {
         events.push_back(ev::UniqueEvent{ 3 });
         events.push_back(ev::UseCursor{ 8 });
         events.push_back(ev::Quake{ { 5, 6, 7, 8 } });
-        static_assert(std::variant_size_v<Event> == 16, "a new Event alternative needs a line in take_event_lines and a case here");
+        events.push_back(ev::QuestLogs{});
+        static_assert(std::variant_size_v<Event> == 17, "a new Event alternative needs a line in take_event_lines and a case here");
         const auto lines = take_event_lines(world, 41);
-        check(lines.size() == 16, "event lines: one line per event");
+        check(lines.size() == 17, "event lines: one line per event");
         check(events.empty(), "event lines: the players' lists are emptied");
         check(take_event_lines(world, 42).empty(), "event lines: nothing said, nothing logged");
-        const char* kinds[] = { "LevelChanged", "Reassigned", "Lightning", "QuestQuake", "OpenUI", "Speech", "QuestNews", "MusicCue", "TradeResult", "AmbientDip", "ServiceResult", "Message", "StoneOrder", "UniqueEvent", "UseCursor", "Quake" };
-        for (std::size_t at = 0; at < lines.size() && at < 16; ++at)
+        const char* kinds[] = { "LevelChanged", "Reassigned", "Lightning", "QuestQuake", "OpenUI", "Speech", "QuestNews", "MusicCue", "TradeResult", "AmbientDip", "ServiceResult", "Message", "StoneOrder", "UniqueEvent", "UseCursor", "Quake", "QuestLogs" };
+        for (std::size_t at = 0; at < lines.size() && at < 17; ++at)
             check(lines[at].find(std::string(" ") + kinds[at]) != std::string::npos && lines[at].rfind("41 player ", 0) == 0, "event lines: line " + std::to_string(at) + " names " + kinds[at]);
         check(lines[4] == std::format("41 player {} OpenUI kind 2 npc 7 quest 5/true", world.players.front()->id), "event lines: OpenUI writes its quest messages");
         events.push_back(ev::Speech{ 3, 127 });

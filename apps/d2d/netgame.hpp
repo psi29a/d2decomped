@@ -293,6 +293,7 @@ struct NetGame {
     int den_left = 0;
     int arreat_left = 0;   // DAT_007bf2ac
     bool quest_log_known = false;
+    bool quest_log_answer = false;             // a 0x52 for the ClientSession to take
     // An NPC's quest lines as the host has them for us (0x27 mode 1), for
     // the client to take: what its menu greets with and lists under Talk.
     struct NpcQuest { std::uint32_t id = 0; std::vector<d2d::rules::QuestMsg> lines; };

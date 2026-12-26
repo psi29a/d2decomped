@@ -608,6 +608,8 @@ auto ClientSession::send(const Command& command) -> void {
             else net_game->log.note(std::format("no host unit for {}'s quest message {}", npc.name, heard->string));
         } else if (const auto* watched = std::get_if<cmd::QuestWatched>(&command)) {
             net_game->send_items({ d2d::net::d2gs::c2s::quest_watched(std::uint16_t(watched->quest)) });
+        } else if (std::holds_alternative<cmd::UpdateQuests>(command)) {
+            net_game->send_items({ d2d::net::d2gs::c2s::update_quests() });
         } else if (std::holds_alternative<cmd::Resurrect>(command)) {
             net_game->send_items({ d2d::net::d2gs::c2s::resurrect() });   // the host respawns us in town (0x15)
         } else if (const auto* travel = std::get_if<cmd::Waypoint>(&command); travel && travel->npc >= 0 && std::size_t(travel->npc) < level->npcs.size()) {
@@ -1112,6 +1114,7 @@ auto ClientSession::net_quests(std::uint32_t frame_ms) -> void {
         if (net_game->quest_log_known) {
             view.quest_log = net_game->quest_log;
             view.game_quests = net_game->game_quests;
+            if (std::exchange(net_game->quest_log_answer, false)) quest_log_answered(quest_log, quest_bits(), quest_state());
         }
         view.den_left = net_game->den_left;
         view.arreat_left = net_game->arreat_left;

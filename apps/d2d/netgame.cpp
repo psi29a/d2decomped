@@ -569,7 +569,7 @@ auto NetGame::handle(const d2d::net::Bytes& packet) -> void {
         if (size >= 10) sky = Sky{ int(read_u32(packet, 1)), int(read_u32(packet, 5)), packet[9] != 0 };
         break;
     case 0x52:   // player quest info: 41 log states by quest word (FUN_004a40d0 -> 0x7bf355)
-        if (size >= 42) { std::copy_n(packet.begin() + 1, 41, quest_log.begin()); quest_log_known = true; }
+        if (size >= 42) { std::copy_n(packet.begin() + 1, 41, quest_log.begin()); quest_log_known = quest_log_answer = true; }
         break;
     case 0x29:   // game quest info: the game's 48 quest words (FUN_0065c4d0 -> 0x7c0d47)
         if (size >= 97) for (std::size_t word = 0; word < 48; ++word) game_quests[word] = read_u16(packet, 1 + 2 * word);

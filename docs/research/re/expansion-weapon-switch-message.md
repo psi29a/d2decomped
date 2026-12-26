@@ -33,7 +33,7 @@ only `FUN_0048a730`. Both paths reach the same tail at 0x49279c.
 - `ui_flag_get`, `FUN_00453a90`: ECX is an index, returns the dword at `DAT_007a27c0[index]` with no bounds check
   (client-frontier.md). Index 5 is the chat edit box.
 - `FUN_0048a730` has no names.tsv row yet; weapon-switch.md cites it, and the Ghidra decompile shows it asking
-  `FUN_00408f20()` then `is_expansion()`, running `FUN_004b9a00(0,0,0)` and `cursor_refresh` (`FUN_00478350`), and
+  `FUN_00408f20()` then `is_expansion()`, running `FUN_004b9a00(0,0,0)` and `packet_send_byte` (C->S 0x60), and
   passing `client_player()[0x60]` to the hand-index reader twice (indices 4 and 5), each reaching `FUN_004c21f0` when
   that returns non-zero. This oracle stubs it, recording the call.
 - `FUN_00420290`: receives the record pointer; the family of handlers that end with it are documented in

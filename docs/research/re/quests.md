@@ -200,6 +200,17 @@ and each +0xd4 / +0xd8 in the table below); no oracle run. d2d:
 `rules::join_log_sends`, the View's `sent_log` at a game's first View
 (tests/game/test_quest_log_as_sent.cpp).
 
+**Opening the quest log brings all of it up to date.** `FUN_004a3fe0` ends by sending C->S 0x40 (0x4a4052,
+0x4a40a4: `FUN_00478590`), and the host's `FUN_00546040` answers S->C 0x52: one byte for each quest word, the
+record's +0xe8 callback or `FUN_00543f90`, with no act test; a record whose own log (+0xb) is 0 is skipped and
+reads 0. a2q2's starts at 0xd (0x59ebd4) and a3q2's at 1 (`FUN_005bda30`), so those two are always worked out. The
+client takes it whole (`FUN_004a40d0`): the Quest Log button's press ends and the open log picks its quest again
+(`FUN_004a3220(act, 1)`). So a log that moved with no 0x5d, or while the player was in another act, is stale only
+till the log is next opened. In `FUN_00543f90` the case that keeps log 4 is record 10's (0x544012), a2q3, quest 11;
+the state a record is over from (+0xd) is 4 for a4q1 .. a4q3. d2d: `cmd::UpdateQuests`, `ev::QuestLogs`,
+`World::current_quest_logs`; `tools/emu/quest_log_refresh.py` runs both ends on game.exe's own records
+(tests/game/test_quest_log_refresh.cpp).
+
 So a +0xd4 reads the game's first player's flags and items into the
 record; a +0xd8 only adds a later player's part. The init table
 (0x731510, 24-byte rows) gives each record's init; the init stores the
@@ -1241,7 +1252,6 @@ Nothing to port: `replaced.tsv` has a row for each.
 
 | Functions | What | In d2d |
 |---|---|---|
-| `FUN_0054c0c0` | resends the quest words (0x28), and the game's flag byte (0x89) or all of them on C->S 0x40 | its View carries each player's quest words and log every tick: no quest packets to resend |
 | `FUN_00586c40`, `FUN_0058f9b0` | a quest record's callback that clears the caller's byte and answers no | its quest classes hold their own state (components/rules/quests) |
 | `FUN_00589070` | sends one 0x5d {0x21, 0x20} as the frozen Anya goes | its View carries each player's quest words and log every tick: no quest packets to resend |
 | `FUN_00592860` | FUN_00544070 with a file and line: the record marked changed, no value set | its quest classes hold their own state (components/rules/quests) |

@@ -1056,7 +1056,7 @@ skill to the others only (0x4c / 0x4d), not back to it.
 | 31 quest message heard | 9 | u32 NPC id, u32 message (+5; the client's `FUN_004786a0` zero-extends the u16) | `54ba90` → `FUN_005443b0`: the NPC by id (type 1), every record of the player's act gets +0xcc; no open chat needed | `cmd::QuestMessage`; a joined d2d sends it with the host's NPC (an object's for the Moldy Tome). The client sends it as a quest line starts (0x4b4812) and again when one playing is cut (0x4b4670 / 0x4b46d0) |
 | 3d operate object | 5 | u32 object id | `54bf10` → `FUN_005845d0`: a door under the cursor (`FUN_00466de0`, each 500 ms), within 10, between ON and S3 by its doorway (objects.md "A door under the cursor") | `cmd::DoorHover`; a joined d2d sends it for the host's object (`c2s::door_hover`) |
 | 3f phrase | 3 | u16 phrase (0x19..0x20) | `54c070` | none |
-| 40 update quests | 1 | — | `54c0c0` → `FUN_00546040` | none |
+| 40 update quests | 1 | — | `54c0c0` → `FUN_00546040`; the client sends it as the quest log opens (0x4a4052, 0x4a40a4) | `cmd::UpdateQuests` |
 | 41 resurrect | 1 | — | `54c0e0` (dead only) | `cmd::Resurrect` |
 | 49 waypoint | 9 | u32 waypoint object id, u16 level (+5) | `54c5d0` → `FUN_00584f60` | `cmd::Waypoint` |
 | 58 quest state | 3 | u16 quest (< 0x2a) | `54c9c0` | none |
@@ -1284,7 +1284,6 @@ host-side checks game.exe's server makes (flood guards, ranges).
 - Whether the client's pathing is the server's; how a walking monster
   is stepped per frame.
 - 0x0e's +7 byte; 0x57's fields; 0x27 past +10; 0x58's UI values.
-- 0x52's 41 bytes against quests.md's log states.
 - New stat / skill points after a level-up: stats 4 / 5 through
   0x1d..0x1f?
 - 0x18's buffer numbers other than 4 (stash). (The 0x16 pick-up's third

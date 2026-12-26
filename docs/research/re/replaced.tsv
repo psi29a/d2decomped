@@ -1777,7 +1777,6 @@ address	replacement	doc
 00547bb0	d2d keeps a game's units in vectors (Fight::monsters, World::npc_states), their draw state in Scene and their sounds in Cues and Audio: no id tables or per-unit records	units.md
 00548a80	d2d keeps a game's units in vectors (Fight::monsters, World::npc_states), their draw state in Scene and their sounds in Cues and Audio: no id tables or per-unit records	units.md
 00549fa0	d2d's client and host keep TCP open themselves (components/net): no keepalive command	net-packets.md
-0054c0c0	d2d's View carries each player's quest words and log every tick: no quest packets to resend	quests.md
 0054c760	d2d leaves out Misc.txt's Transmogrify: only its 11 "Not used" body parts set it, none with a rarity or a treasure class	itemmode.md
 0054f520	d2d holds game state in C++ containers that free themselves (no pool to allocate from or free to)	state-memory.md
 0054f580	d2d holds game state in C++ containers that free themselves (no pool to allocate from or free to)	state-memory.md

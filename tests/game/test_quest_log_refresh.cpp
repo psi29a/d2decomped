@@ -1,0 +1,69 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// test-links: game
+// Opening the quest log asks for every quest's log state (C->S 0x40, 0x4a4052) and the answer (S->C 0x52, FUN_00546040)
+// reaches the client's log, with no act test. The states against game.exe's: quest_log_refresh_cases.inc
+// (tools/emu/quest_log_refresh.py). No game data.
+#include <gamedata.hpp>
+#include <protocol.hpp>
+#include <quests.hpp>
+#include <world.hpp>
+
+#include <algorithm>
+#include <cassert>
+#include <cstdio>
+#include <exception>
+#include <iterator>
+#include <variant>
+
+using namespace d2d::game;
+using namespace d2d::rules;
+
+struct Case { int quest, state, log, bits, sent; };
+static constexpr Case kCases[] = {
+#include "quest_log_refresh_cases.inc"
+};
+
+template <typename... Records>
+static void put(const Case& row, Records&... records) {
+    ((records.kQuest == row.quest ? void((records.state = row.state, records.log = row.log)) : void()), ...);
+}
+
+int main() try {
+    GameData data;
+    World world(&data, -1, -1);
+    int differ = 0;
+    for (const auto& row : kCases) {
+        put(row, world.den, world.burial, world.cain, world.tower, world.andy, world.radament, world.tainted, world.arcane, world.summoner);
+        put(row, world.temple, world.guardian, world.izual, world.hellforge, world.terror, world.rescue, world.rite, world.eve);
+        QuestBits bits{};
+        for (const int bit : { 13, 14 }) if (row.bits >> bit & 1) quest::set(bits, row.quest, bit);
+        const int sent = world.current_quest_logs(bits)[std::size_t(row.quest)];
+        if (sent != row.sent && ++differ <= 20)
+            std::printf("quest %d state %d log %d bits %#x: %d, game.exe %d\n", row.quest, row.state, row.log, unsigned(row.bits), sent, row.sent);
+    }
+    std::printf("%d of %zu differ\n", differ, std::size(kCases));
+    if (differ) return 1;
+
+    // The reported case (#1006): the log moves with no 0x5d, so the client's stays till the log is opened.
+    World game(&data, -1, -1);
+    static_cast<void>(game.view());
+    game.den.state = 3;
+    game.den.log = 2;
+    game.radament.state = 3;
+    game.radament.log = 2;                       // another act's: the 0x52 has it too
+    assert(game.view().quest_log[std::size_t(DenQuest::kQuest)] == 0);
+    game.apply(cmd::UpdateQuests{}, 1000);
+    const auto& events = game.actor->events;
+    const auto logs = std::ranges::find_if(events, [](const auto& event) { return std::holds_alternative<ev::QuestLogs>(event); });
+    if (logs == events.end()) { std::puts("no answer"); return 1; }
+    const auto& states = std::get<ev::QuestLogs>(*logs).states;
+    if (states[std::size_t(DenQuest::kQuest)] != 2 || states[std::size_t(RadamentQuest::kQuest)] != 2 || game.view().quest_log != states) {
+        std::puts("the answer isn't the records' logs");
+        return 1;
+    }
+    std::puts("OK: an opened quest log is brought up to date");
+    return 0;
+} catch (const std::exception& error) {
+    std::fprintf(stderr, "test_quest_log_refresh: %s\n", error.what());
+    return 1;
+}

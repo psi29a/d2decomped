@@ -488,6 +488,7 @@ struct QuestLog {
     // till the log shuts (FUN_00455ae0 case 0xf) its presses do nothing and
     // the description isn't drawn.
     bool replayed = false;
+    bool asked = false;                      // opened, its C->S 0x40 not answered yet
     // The Quest Log button (UI 0x11) that a quest's news brings up while the
     // log is shut (FUN_004a2cb0): on, held (0x7bf2b0), and its quest waiting
     // for the log to open (0x7bf298 1).
@@ -518,6 +519,8 @@ void quest_log_tab(QuestLog& quest_log, const d2d::rules::QuestBits& quest_bits,
 // log shut brings up the Quest Log button for it, the log open picks it if
 // it's in the tab.
 void quest_log_notify(QuestLog& quest_log, int quest);
+// The host's answer to the opened log (S->C 0x52, FUN_004a40d0): read and picked again.
+void quest_log_answered(QuestLog& quest_log, const d2d::rules::QuestBits& quest_bits, const QuestState& quest_state);
 // Its buttons on the bottom line (FUN_004a34f0): close (the store buttons'
 // frames 10 / 11) at x 0x116 and questlast (replay the quest's message) at
 // 0xe2, their bottoms 58 above the panel's; hit 0x116..0x139 by

@@ -294,6 +294,7 @@ std::vector<std::uint8_t> encode_view(const GameData& game_data, const View& vie
         else if (const auto* unique = std::get_if<ev::UniqueEvent>(&event)) out.u8(13).u8(unique->event);
         else if (const auto* cursor = std::get_if<ev::UseCursor>(&event)) out.u8(14).i32(cursor->item);
         else if (const auto* shaken = std::get_if<ev::Quake>(&event)) out.u8(15).i32(shaken->quake.power).u32(shaken->quake.rise).u32(shaken->quake.hold).u32(shaken->quake.fall);
+        else if (const auto* logs = std::get_if<ev::QuestLogs>(&event)) { out.u8(16); for (const int state : logs->states) out.u8(state); }
         else {
             const auto& open_ui = std::get<ev::OpenUI>(event);
             out.u8(1).u8(int(open_ui.kind)).i32(open_ui.npc).u16(int(open_ui.quest.size()));
@@ -631,6 +632,10 @@ static bool read_view(const GameData& game_data, std::span<const std::uint8_t> b
             auto name = input.str();
             auto text = input.str();
             view.events.push_back(ev::Message{ ev::Message::Kind(kind), std::move(name), std::move(text), byte() });
+        } else if (kind_byte == 16) {
+            ev::QuestLogs logs;
+            for (auto& state : logs.states) state = std::uint8_t(byte());
+            view.events.push_back(logs);
         } else {
             const auto kind = ev::OpenUI::Kind(byte());
             ev::OpenUI open_ui{ kind, i32() };
