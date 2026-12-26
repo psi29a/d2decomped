@@ -1601,6 +1601,23 @@ status, links +0x1c / +0xe8; FUN_0061b210 moves it).
   agrees, the room1 goes. FUN_0061ba30 wants no flag 0x400000 and status
   > 1. In a town (FUN_006426a0: levels 1, 0x28, 0x4b, 0x67, 0x6d) or the
   Arreat Summit (0x78), every room of the level must be at ≥ 2.
+  FUN_0061a3f0(act, room1) asserts (0x3dd null act, 0x3de act +0x50 set,
+  0x3df null room1) and asks FUN_0061ba30(room1 +0x10). That one answers 0
+  at once while room2 +0x28 has 0x400000, then (FUN_0066c0b0 and
+  FUN_00642a00 only assert: a null room2, level +0x58 or act +0x1b4, or the
+  act's client bit +0x8c, are fatal 0x42b..0x42d, 0x2e7) while +0x44 < 2,
+  then, for a town or the Summit, 0 while any room on the level's list
+  (level +0x10, next +0x24) has +0x44 < 2, else 1.
+  - The pin: FUN_0061aed0(room1, on) is a null-checked thunk to
+    FUN_0061bac0(room1 +0x10, on): on 0 sets 0x400000, nonzero clears it
+    (one bit, not a count). Its 22 callers are portal and quest objects.
+    FUN_0056d130 pins both ends of a portal it opens: the room holding the
+    spot (FUN_00463740) and the twin's (FUN_0056cf40) room; FUN_00535430
+    clears both (room, 1) as a town portal pair closes (it removes the two
+    units, FUN_00555600, first). FUN_00581410 pins the red portal twins the
+    same way.
+  - `tools/emu/room_free_gate.py --mutation-check` runs FUN_0061ba30,
+    FUN_0061bac0 and the thunk on made-up levels.
   Then:
   - each unit of the room1 (+0x74, next +0xe8) goes to FUN_005433f0
     (SUnitInactive.cpp). Monsters are stored (FUN_005431f0). Objects are
@@ -1635,9 +1652,13 @@ schedule: every twelfth frame it resets rooms in any player's depth-1 near
 set, ages the others, and after age 10 removes their room index from the
 server and client lay orders. The population bit stays set, so returning
 re-lays shared edges without rolling presets, object groups or monsters a
-second time. ponytail: d2d does not yet draw a new room1 seed on the return,
-does not apply `FUN_0061ba30`'s room flags and town/Summit whole-level gate,
-and keeps live units in the level instead of storing/remaking them. game.exe frees a
+second time. `sweep_idle_rooms` also applies `FUN_0061ba30` (`room_may_go`): a
+room holding an end of an open town portal (object 59, `World::portal`) is
+kept (it keeps ageing and goes the sweep after the pair closes), and a town or
+the Summit goes only while none of its rooms is in a player's depth-1 near
+set (d2d's status below 2; a room not in that set is past status 1).
+ponytail: d2d does not yet draw a new room1 seed on the return, pins no
+red or quest portal's room (its other `FUN_0061aed0` callers), and keeps live units in the level instead of storing/remaking them. game.exe frees a
 room about 5 s after the last player moves 2+ rooms away, and rebuilds it on
 return, with a new room1 seed, its edge tiles re-laid against the rooms
 up then, and its units restored from storage. d2d lays a room as it comes
@@ -1908,7 +1929,7 @@ d2d has no room1 or dungeon record, so these functions show up in d2d as the ste
 - object groups (`objgroups.cpp`): `FUN_0061a210`, `FUN_0061a1f0`, `FUN_0061abf0` in `FUN_00552560`'s gate; `FUN_0061ac10` and `FUN_00619e50` in `FUN_0054db50`'s ways in;
 - `FUN_00619f60` (a room's unit list head, `deaths.cpp`), `FUN_0061ad30` (`area_at`), `FUN_0061a1d0` (a warp's name), `FUN_006196a0` (the automap's wall list), `FUN_0061aa60` (the Day), `FUN_0061ab70` / `FUN_0061aaf0` (`level_ids.hpp`), `FUN_0061a010` / `FUN_0061a040` (the level's walk grid in place of each room1's record).
 
-Not ported, with a `ponytail:` note above `sweep_idle_rooms`: `FUN_0061a3f0` (`FUN_0061ba30`'s gate on freeing a room1) and `FUN_0061aed0` (the room2 pin, flag 0x400000, that keeps a portal's room). d2d frees any room nobody has seen for 10 sweeps.
+`FUN_0061a3f0` / `FUN_0061ba30` (the gate on freeing a room1) are `room_may_go`; `FUN_0061aed0` (the room2 pin, flag 0x400000) is modelled for town portal ends only (`sweep_idle_rooms`' `pins`), with a `ponytail:` note above it for the other callers.
 
 Left as oracle-only, and why:
 

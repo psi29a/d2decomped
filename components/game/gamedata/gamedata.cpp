@@ -883,13 +883,18 @@ void step_client_ring(const GameData& game_data, Spawning& spawning, std::span<c
 // FUN_0052d240: each act's room1 list from its head (FUN_0061a180, next +0x7c), each room aged
 // (FUN_0061a790: held while some client sees it, room1 +0x78), and one past 10 sweeps freed
 // (FUN_0061a910).
-// ponytail: FUN_0052d240 frees it only when FUN_0061a3f0 -> FUN_0061ba30 agrees, which d2d
-// doesn't ask: a room2 pinned by flag 0x400000 stays (FUN_0061aed0(room, 0) -> FUN_0061bac0 sets
-// it, (room, 1) clears it, as FUN_00535430 does at each end of a closing town portal pair; its
-// 22 callers are portal and quest objects), a room2 must be past status 1, and in a town
-// (FUN_006426a0) or the Arreat Summit (0x78) every room of the level must be past status 1.
+// FUN_0061a3f0 -> FUN_0061ba30 must agree too (room_may_go). A pinned room2 stays: `pins` holds the
+// rooms of the open town portal ends, FUN_0056d130 pinning both (FUN_0061aed0(room, 0)) and
+// FUN_00535430 clearing both as the pair closes; a pinned room keeps ageing and goes the sweep after
+// its pin clears. Status: a room not in `held` is past status 1, and a town or the Summit goes only
+// while none of its rooms is held.
+// ponytail: the pin is modelled for town portals (object 59) only; the other FUN_0061aed0 callers
+// (quest and red portal objects, FUN_0059dd80's missile, FUN_005b6ad0, a5q2's cages, and
+// FUN_005a9930, FUN_005abee0, FUN_005ad970, FUN_005b0a40 clearing it) are not traced to d2d's
+// state. The pin is one bit per room2, not a count, as FUN_0061bac0 sets it.
 std::vector<std::pair<const Level*, std::size_t>> sweep_idle_rooms(const GameData& game_data, Spawning& spawning,
-                                                                    std::span<const RoomPosition> players) {
+                                                                    std::span<const RoomPosition> players,
+                                                                    std::span<const RoomPosition> pins) {
     std::vector<std::pair<const Level*, std::size_t>> released;
     if (++spawning.room_sweep_frame < 12) return released;
     spawning.room_sweep_frame = 0;
@@ -903,12 +908,21 @@ std::vector<std::pair<const Level*, std::size_t>> sweep_idle_rooms(const GameDat
             if (!std::ranges::contains(held, key)) held.push_back(key);
         }
     }
+    std::vector<std::pair<const Level*, std::size_t>> pinned;
+    for (const auto& pin : pins) {
+        if (!pin.level) continue;
+        if (const int room = room_holding(room_rects(*pin.level), *pin.level, pin.cell_x, pin.cell_y); room >= 0)
+            pinned.push_back({ pin.level, std::size_t(room) });
+    }
     std::vector<const Level*> changed_levels;
     for (auto& [level, state] : spawning.levels) {
         if (!level || state.live.empty()) continue;
+        const bool level_near = std::ranges::any_of(held, [&](const auto& entry) { return entry.first == level; });
         bool changed = false;
         for (std::size_t room = 0; room < state.live.size(); ++room) {
-            if (age_live_room(state, room, std::ranges::contains(held, std::pair{ level, room }))) {
+            const bool room_near = std::ranges::contains(held, std::pair{ level, room });
+            const bool may_free = room_may_go(level->id, std::ranges::contains(pinned, std::pair{ level, room }), room_near, level_near);
+            if (age_live_room(state, room, room_near, may_free)) {
                 released.push_back({ level, room });
                 std::erase(spawning.room_order, std::pair{ level, room });
                 changed = true;
@@ -2760,14 +2774,23 @@ std::string_view cof_weapon_class(const Npc& npc, std::string_view mode) {
     return npc.base_w;
 }
 
+// FUN_0061ba30 (ECX room2), asked through FUN_0061a3f0: 0 while flag 0x400000 is set (FUN_0061bac0), or
+// room2 +0x44 < 2; a town (FUN_006426a0) or the Arreat Summit (level +0x1d0 == 0x78) also 0 while any
+// room of its level (level +0x10, next +0x24) has +0x44 < 2. (Its asserts on act +0x1b4 and
+// FUN_00642a00, the server's own state, don't change the answer.)
+bool room_may_go(int level_id, bool pinned, bool room_near, bool level_near) {
+    if (pinned || room_near) return false;
+    return !((d2d::rules::level_ids::is_town(level_id) || level_id == d2d::rules::level_ids::kArreatSummit) && level_near);
+}
+
 // One FUN_0061a790 age step as FUN_0052d240 uses it. `rooms_up` deliberately is
 // not cleared: room2 keeps the populated bit while room1 is absent.
-bool age_live_room(Spawning::LevelState& state, std::size_t room, bool held) {
+bool age_live_room(Spawning::LevelState& state, std::size_t room, bool held, bool may_free) {
     if (room >= state.live.size() || !state.live[room]) return false;
     if (state.idle_sweeps.size() != state.live.size()) state.idle_sweeps.resize(state.live.size());
     if (held) { state.idle_sweeps[room] = 0; return false; }
     if (state.idle_sweeps[room] < UINT8_MAX) ++state.idle_sweeps[room];
-    if (state.idle_sweeps[room] <= 10) return false;
+    if (state.idle_sweeps[room] <= 10 || !may_free) return false;
     state.live[room] = false;
     if (room < state.dying.size()) state.dying[room] = {};
     std::erase(state.order, room);
