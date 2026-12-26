@@ -164,9 +164,10 @@ struct Scene : GameData {
     mutable std::unordered_map<std::string, std::optional<d2d::dc6::Sprite>> item_sprites;
     mutable std::unordered_map<std::string, std::optional<d2d::dc6::Sprite>> flippy_sprites;
     mutable std::unordered_map<std::string, std::optional<d2d::dc6::Sprite>> hireable_icons;
-    const d2d::dc6::Sprite* flippy(const std::string& code) const;   // an item code's ground animation
-    // An item's inventory graphic: the unique's/set item's own invfile,
-    // else the picture variant (ItemTypes InvGfx<n>), else the base's.
+    // An item's ground animation's file, "" none (rules::ground_art), and the file's sprite.
+    [[nodiscard]] std::string_view flippy_file(const d2d::d2s::Item& item) const;
+    const d2d::dc6::Sprite* flippy(std::string_view file) const;
+    // An item's inventory graphic (rules::inventory_art).
     const d2d::dc6::Sprite* item_sprite(const d2d::d2s::Item& item) const;
     const d2d::dc6::Sprite* hireable_icon(const std::string& name) const;   // ui\Hireables\<name>.dc6: a merc's / pet's portrait
     // The item's colormap (256 entries), or null (FUN_0062c100): inv, the
@@ -193,6 +194,7 @@ struct Scene : GameData {
         return mapped(base, item_map(item, true));
     }
     std::vector<std::string> unique_inv, set_inv;             // invfile, rows as item_names
+    std::vector<std::string> unique_flippy, set_flippy;       // flippyfile, the same rows
     d2d::dc6::Sprite popbelt;                          // PANEL\ctrlpnl_popbelt
     std::unordered_map<std::string, std::array<std::string, 6>> type_invgfx;
     std::array<d2d::dc6::Sprite, 2> stash_panel;

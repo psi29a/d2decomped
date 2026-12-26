@@ -296,6 +296,8 @@ void load_ui_sprites(Scene& scene, const d2d::mpq::Stack& mpqs) {
     sprite(R"(data\global\ui\PANEL\minipanelbtn.dc6)", scene.minipanel_btn);
     scene.unique_inv = keys("UniqueItems", "invfile", false);
     scene.set_inv    = keys("SetItems", "invfile", false);
+    scene.unique_flippy = keys("UniqueItems", "flippyfile", false);
+    scene.set_flippy    = keys("SetItems", "flippyfile", false);
     auto font = [&](const char* name, auto& into) {
         if (auto loaded = try_font(scene, mpqs, name)) into = std::move(*loaded);
     };

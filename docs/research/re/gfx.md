@@ -154,6 +154,23 @@ these are its pieces:
 total: `FUN_004da920` adds one (line 0x81), `FUN_004da990` finds by
 (`+4`, `+8`), `FUN_004da9c0` frees all (line 0xa8). None has a caller.
 
+## Item pictures
+
+An item's cel is `FUN_004dabc0`'s, for the inventory (request mode 4) and the
+ground (3). In the inventory only an identified item (flag 0x10) shows more
+than its base: a set item its SetItems `invfile` (`+0x62`) or its base's
+`setinvfile` (`+0x60`), a unique its UniqueItems `invfile` (`+0x5a`, only for
+a row over 0, so never The Gnasher's) or its base's `uniqueinvfile` (`+0x40`).
+Without one, the type's variant (`FUN_0062e8d0`, `FUN_0062e920`), else the
+base's `invfile` (`+0x20`). On the ground a unique's or set item's own
+`flippyfile` (`+0x3a`, `+0x42`) shows identified or not. In 1.14d no set item
+has an `invfile` of its own, and three uniques have a `flippyfile`: Larzuk's
+Champion, Annihilus and Hellfire Torch.
+
+d2d: `rules::inventory_art` and `rules::ground_art`
+(`components/rules/items/item_art.cpp`), checked by `tools/emu/item_art.py`
+and `tests/test_item_art.cpp`.
+
 ## The motion record (unit graphics `+0x30`)
 
 0x4c bytes (`FUN_004da000`, line 0x4a; `FUN_004da080` frees it, line 0x64;
@@ -306,10 +323,10 @@ layer flags and the preloading are plumbing d2d replaces (replaced.tsv):
   `FUN_0046fda0`, `FUN_0046feb0`, `FUN_0046ff50`, `FUN_00470070`,
   `FUN_00470350`, `FUN_00470b70`.
 
-The rest of this page (the overlays, the tints, the COF box, the cel
-request and its pieces, the motion record's getters) stays counted: what
-they decide is drawing d2d does, but no d2d code has been compared with
-them yet.
+Done and compared: the item pictures (above).
+The rest of this page (the overlays, the COF box, the cel request's other
+pieces, the motion record's getters) stays counted: what they decide is
+drawing d2d does, but no d2d code has been compared with them yet.
 
 ## Plumbing d2d does its own way
 

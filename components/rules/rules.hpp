@@ -43,6 +43,7 @@ struct ItemInfo {
     int drop_frame = 0;
     std::string use_sound;             // usesound, played when the item is picked up, put down or worn
     int range_adder = 0;               // weapons.txt rangeadder (the item record's +0x104 byte, FUN_006288d0)
+    std::string unique_invfile, set_invfile;   // uniqueinvfile / setinvfile (+0x40, +0x60)
 };
 // ItemTypes.txt by Code: the Equiv parents, the BodyLocs.txt slots the
 // type can be worn in (BodyLoc1/2, not inherited), its class (ama, sor,

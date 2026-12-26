@@ -9,6 +9,8 @@
 #include <compcode.hpp>
 #include <d2s_items.hpp>
 #include <dc6.hpp>
+#include <item_art.hpp>
+#include <rules.hpp>
 
 #include <algorithm>
 #include <array>
@@ -77,12 +79,25 @@ const Scene::PlayerAnim* Scene::disguise_anim(std::span<const std::string_view> 
     return anim.cof.layer_defs().empty() ? nullptr : &anim;
 }
 
-const d2d::dc6::Sprite* Scene::flippy(const std::string& code) const {
-    const auto info = rules.item_info.find(code);
-    if (info == rules.item_info.end() || info->second.flippy.empty()) return nullptr;
-    auto [found, fresh] = flippy_sprites.try_emplace(info->second.flippy);
+// A unique's or set item's column at its row, "" without one.
+static std::string_view special_art(const d2d::d2s::Item& item, const std::vector<std::string>& unique, const std::vector<std::string>& set) {
+    if (item.quality != 5 && item.quality != 7) return {};
+    const auto& names = item.quality == 7 ? unique : set;
+    const int row = item.quality == 7 ? item.unique_id : item.set_id;
+    return row >= 0 && std::size_t(row) < names.size() ? std::string_view(names[std::size_t(row)]) : std::string_view{};
+}
+
+std::string_view Scene::flippy_file(const d2d::d2s::Item& item) const {
+    const auto info = rules.item_info.find(item.code);
+    return info == rules.item_info.end() ? std::string_view{} : d2d::rules::ground_art(info->second, special_art(item, unique_flippy, set_flippy));
+}
+
+const d2d::dc6::Sprite* Scene::flippy(std::string_view file) const {
+    if (file.empty()) return nullptr;
+    const std::string name(file);
+    auto [found, fresh] = flippy_sprites.try_emplace(name);
     if (fresh)
-        if (auto bytes = mpqs.try_read(R"(data\global\items\)" + info->second.flippy + ".dc6"))
+        if (auto bytes = mpqs.try_read(R"(data\global\items\)" + name + ".dc6"))
             found->second = d2d::dc6::Sprite(*bytes);
     return found->second ? &*found->second : nullptr;
 }
@@ -90,15 +105,12 @@ const d2d::dc6::Sprite* Scene::flippy(const std::string& code) const {
 const d2d::dc6::Sprite* Scene::item_sprite(const d2d::d2s::Item& item) const {
     const auto info = rules.item_info.find(item.code);
     if (info == rules.item_info.end()) return nullptr;
-    auto pick = [](const std::vector<std::string>& names, int index) {
-        return index >= 0 && std::size_t(index) < names.size() ? names[std::size_t(index)] : std::string{};
-    };
-    std::string file = item.quality == 7 ? pick(unique_inv, item.unique_id)
-                     : item.quality == 5 ? pick(set_inv, item.set_id) : std::string{};
-    if (file.empty() && item.picture >= 0 && item.picture < 6)
+    std::string_view picture;
+    if (item.picture >= 0 && item.picture < 6)
         if (const auto found = type_invgfx.find(info->second.type); found != type_invgfx.end())
-            file = found->second[std::size_t(item.picture)];   // 0x62e920
-    if (file.empty()) file = info->second.invfile;
+            picture = found->second[std::size_t(item.picture)];   // 0x62e920
+    const std::string file(d2d::rules::inventory_art(info->second, item.quality, item.identified, item.quality == 7 ? item.unique_id : item.set_id,
+                                                     special_art(item, unique_inv, set_inv), picture));
     if (file.empty()) return nullptr;
     auto [found, fresh] = item_sprites.try_emplace(file);
     if (fresh)
