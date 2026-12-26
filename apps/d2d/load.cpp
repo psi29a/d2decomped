@@ -25,6 +25,7 @@
 #include <gamedata_load.hpp>
 #include <language.hpp>
 #include <layer_effect.hpp>
+#include <layer_token.hpp>
 #include <level.hpp>
 #include <level_ids.hpp>
 #include <loading_screen.hpp>
@@ -81,6 +82,7 @@ Scene::PlayerAnim load_composite(const d2d::mpq::Stack& mpqs,
             if (layer.type >= 16) continue;
             const auto component = gfx[layer.type];
             std::string code = (component != 0 && component != 0xff && component < comp.size()) ? comp[component].code : "";
+            if (layer.type == 7 && gfx.holy_shield) code = d2d::rules::kHolyShield;
             if (code.empty()) {
                 if (layer.type >= 5 && layer.type <= 7) continue;   // empty hand / no shield
                 code = "lit";

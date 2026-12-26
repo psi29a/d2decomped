@@ -239,16 +239,17 @@ inline std::unordered_map<std::string, Piece> pieces(const txt::Table& weapons, 
 }
 
 // A character's look: the save's 16 layer graphics, then their 16 tints, and which of its layers hold an ethereal
-// item (bit n: layer n), which no save's header has.
+// item (bit n: layer n) and whether the shield is Holy Shield's, which no save's header has.
 struct Appearance : std::array<std::uint8_t, 32> {
     Appearance() : std::array<std::uint8_t, 32>{} {}
     Appearance(const std::array<std::uint8_t, 32>& saved) : std::array<std::uint8_t, 32>(saved) {}
     std::uint16_t ethereal = 0;
+    bool holy_shield = false;
 };
 
-// A worn item: its body location, code and colour (Colours::of). For the
-// save's look, `hand` is the layer FUN_0063c050 names it for (5 or 6, 0
-// none) and `crossbow` marks one item when the character's weapon class
+// A worn item: its body location, code and colour (Colours::of). `hand`
+// is the layer FUN_0063c050 names it for (5 or 6, 0 none). For the save's
+// look `crossbow` marks one item when the character's weapon class
 // is xbw (FUN_0064f380), which copies RH's item onto LH.
 struct Worn { int slot; std::string code; int colour = -1; int hand = 0; bool crossbow = false, ethereal = false; };
 

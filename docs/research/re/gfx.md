@@ -141,7 +141,7 @@ these are its pieces:
 | `FUN_004daa70` | Folds a draw type: 0, 1, 2, 4, 6 → 4; 3, 5 → 3 |
 | `FUN_004daab0` | The torso item's six armour tier bytes (Items `+0x116..+0x11b`), zeros when bypassed or unusable. A null inventory or missing item-table row leaves the output unchanged (`tools/emu/engine_armor_tiers.py`; equipment and table lookups hooked) |
 | `FUN_004dabc0` | An item's cel name (EDI the request, ESI the item): on the ground (`+0x10` 3) a unique's / set's own `+0x3a` / `+0x42`; in the inventory (4) a set's `+0x62` invfile (flag 0x10 in `+4`) or the base's `+0x60`, a unique's `+0x5a` (flag 1) or the base's `+0x40`, else the base `+0x20` or a variant `FUN_0062e920` |
-| `FUN_004dad80` | A layer's weapon token (EBX the layer, ESI the unit): `lit ` past 15; with a crossbow (`xbw `) the right hand's alternategfx / code for layers 5, 6; with a bow (`bow `) `lit ` on 5; layer 7 `shh ` when state 0x65 and a shield (`FUN_0063c8f0`); else 0 |
+| `FUN_004dad80` | A layer's weapon token (EBX the layer, ESI the unit): `lit ` past 15; with a crossbow (`xbw `) the right hand's alternategfx / code for layers 5, 6; with a bow (`bow `) `lit ` on 5; layer 7 `hsh ` when state 0x65 and a shield (`FUN_0063c8f0`); else 0 |
 | `FUN_004dae60` | Has the unit layer n: player 0..4, 8, 9; monster the MonStats2 `+0xe8` bit; object Objects.txt `+0x151 + n`; missile layer 1 |
 | `FUN_004daf70` | A layer's draw type by EAX input: 0 gives 0x10 (the local player, d2char.mpq present) or 8; 1 uses MonStats2 `+0xf4 + layer`, 4 when 8 and the class slot is clear; 3 (a missile) uses the Missiles.txt row's `+0x1a0` (1 without a row); 6 uses the overlay's; other kinds return 1. A negative layer returns 1 |
 | `FUN_004db090` | COF layer n's byte 1 (9-byte layer records from `+0x1c`, byte 0 the layer id; 0 for a null header, n >= 16 signed, or no match, so a negative n never matches). `FUN_004db050` returns byte 3 the same way. Caller `FUN_00471620` |
@@ -348,9 +348,10 @@ layer flags and the preloading are plumbing d2d replaces (replaced.tsv):
   `FUN_0046fda0`, `FUN_0046feb0`, `FUN_0046ff50`, `FUN_00470070`,
   `FUN_00470350`, `FUN_00470b70`.
 
-Done and compared: the item pictures and see-through layers (above).
-The rest of this page (the overlays, the COF box, the cel request's other
-pieces, the motion record's getters) stays counted: what they decide is
+Done and compared: the item pictures and see-through layers (above), the
+hands, shield and torso as drawn (compcode.md "The hands and shield as
+drawn"). The rest of this page (the overlays, the COF box, the cel request's
+other pieces, the motion record's getters) stays counted: what they decide is
 drawing d2d does, but no d2d code has been compared with them yet.
 
 ## Plumbing d2d does its own way

@@ -139,7 +139,7 @@ struct Scene : GameData {
     };
     // Loaded on first use and kept — decoding every composite up front
     // doubled startup. `mutable` so the const Scene renderers can fill it.
-    mutable std::map<std::array<std::uint8_t, 37>, PlayerAnim> composites;
+    mutable std::map<std::array<std::uint8_t, 38>, PlayerAnim> composites;
     // Class animations — 7 classes × 5 states, per the RE'd class table at
     // 0x00708a00. State order matches D2's suffix scheme: nu1, nu2, fw,
     // nu3, bw. Class order (rows in the table): assassin, druid, amazon,

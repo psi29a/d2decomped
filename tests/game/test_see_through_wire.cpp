@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // test-links: game
 // What a look adds to the save's bytes crosses the view codec: its ethereal
-// layers (FUN_004db360); a monster's MonProp fade and a pet's effect.
+// layers and Holy Shield's shield (FUN_004db360, FUN_004dad80); a monster's MonProp fade and a pet's effect.
 // Every View goes through it, a local game's too.
 
 #include <gamedata.hpp>
@@ -28,6 +28,7 @@ int main() try {
     sent.pets.push_back(std::move(pet));
     auto& other = sent.others.emplace_back();
     other.gfx.ethereal = 1u << 7;
+    other.gfx.holy_shield = true;
     auto& body = sent.bodies.emplace_back();
     body.gfx.ethereal = 1u << 6;
     auto& corpse = sent.corpses.emplace_back();
@@ -41,9 +42,9 @@ int main() try {
     View received;
     const bool applied = apply_view(game_data, encode_view(game_data, sent, encoder), received);
     assert(applied);
-    assert(received.gfx.ethereal == 1u << 5);
+    assert(received.gfx.ethereal == 1u << 5 && !received.gfx.holy_shield);
     assert(received.pets.size() == 1 && received.pets[0].fade == 1);
-    assert(received.others.size() == 1 && received.others[0].gfx.ethereal == 1u << 7);
+    assert(received.others.size() == 1 && received.others[0].gfx.ethereal == 1u << 7 && received.others[0].gfx.holy_shield);
     assert(received.bodies.size() == 1 && received.bodies[0].gfx.ethereal == 1u << 6);
     assert(received.corpses.size() == 1 && received.corpses[0].gfx.ethereal == 0x8001);
     assert(received.monsters.size() == 1 && received.monsters[0].props.fade == 2);

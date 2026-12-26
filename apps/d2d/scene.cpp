@@ -39,12 +39,13 @@ const std::uint8_t* Scene::monster_map(const std::string& code, int colour, int 
 // FUN_0064fa00 -> FUN_0064f060, rules::draw_weapon_class), the look bytes' class (FUN_00504af0) only the
 // char-select and roster previews'; `weapon_class` empty leaves that one's (a co-op partner's: not traced).
 const Scene::PlayerAnim& Scene::composite(int d2s_class, int mode, const Appearance& gfx, std::string_view weapon_class) const {
-    std::array<std::uint8_t, 37> key{ std::uint8_t(d2s_class), std::uint8_t(mode) };
+    std::array<std::uint8_t, 38> key{ std::uint8_t(d2s_class), std::uint8_t(mode) };
     std::copy(gfx.begin(), gfx.end(), key.begin() + 2);
     // The token as its id names it, as GameData::composite_timing keys it, so the key and the COF agree.
     const int class_id = weapon_class.empty() ? -1 : d2d::compcode::wclass_id(weapon_class);
     key[34] = class_id < 0 ? std::uint8_t(0xff) : std::uint8_t(class_id);
     key[35] = std::uint8_t(gfx.ethereal & 0xff); key[36] = std::uint8_t(gfx.ethereal >> 8);
+    key[37] = std::uint8_t(gfx.holy_shield);
     const std::string_view canonical = class_id < 0 ? std::string_view{} : d2d::compcode::kWClass[std::size_t(class_id)];
     auto found = composites.find(key);
     if (found == composites.end()) {
