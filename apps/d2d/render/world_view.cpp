@@ -678,6 +678,9 @@ void list_world(DrawList& list, int screen_w,
                 const std::uint32_t per_256 = unit.missile_rate > 0 ? std::uint32_t(unit.missile_rate) : std::uint32_t(unit.missile->anim_speed) * 16u;
                 const std::uint32_t frames = std::min<std::uint32_t>(std::uint32_t(unit.missile->anim_len), fpd);
                 auto frame = (elapsed_ms - unit.mode_ms) * per_256 / (40u * 256u) % frames;
+                // Client do 2 (blood) outlives its animation while its spot is on the screen: it plays once and stays.
+                if (unit.missile->clt_do == 2 && unit.missile->loop_anim == 0)
+                    frame = std::uint32_t(d2d::rules::held_frame(int((elapsed_ms - unit.mode_ms) / 40u), int(frames), int(per_256)));
                 if (unit.missile->clt_do == 5 && unit.missile_dies > unit.mode_ms) {
                     // Client do 5 (FUN_004d3540 / FUN_004d30c0): rise once, burn in SubStart..SubStop, sink at the end.
                     // The jump's draw on the client unit's seed (+0x20: FUN_00465fd0, client_unit_seed at its spot's room),

@@ -14,6 +14,11 @@
 
 namespace d2d::game {
 
+// The screen as client do 2 (blood) tests it, in client px: its top left (FUN_0045afc0 / FUN_0045afd0), width and height (0x7a5220 / 0x7a521c).
+struct ClientView {
+    int left = 0, top = 0, width = 0, height = 0;
+};
+
 struct ClientMissiles {
     const Level& level;
     std::uint32_t now_ms = 0;
@@ -21,6 +26,7 @@ struct ClientMissiles {
     std::vector<int>& undrawn;   // the owners a hit 34 stops drawing (its unit's +0xc8 bit 0x40000), by id
     const std::vector<Missile>* flying = nullptr;            // the level's missiles: a show's piece finds its control there
     std::vector<d2d::rules::Quake>* quakes = nullptr;        // the shakes its shows ask of who sees them
+    const ClientView* view = nullptr;                        // the screen a blood splash is kept on (none: its Range runs out)
 };
 
 // One client frame of its pCltDoFunc, after its step.

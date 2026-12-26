@@ -39,6 +39,7 @@
 #include "ui.hpp"
 
 #include <ammo_alert.hpp>
+#include <client_missiles.hpp>
 #include <combat.hpp>
 #include <cues.hpp>
 #include <d2s_items.hpp>
@@ -194,6 +195,17 @@ auto ClientSession::sync_panel_cam() -> void {
     const float want_x = float(shift) / kIsoW, want_y = -float(shift) / kIsoW;
     cam_x += want_x - panel_cam_x; cam_y += want_y - panel_cam_y;
     panel_cam_x = want_x; panel_cam_y = want_y;
+}
+
+// The screen as last drawn, for the next tick's blood (client do 2, FUN_004d33e0), in client px: its top left
+// (FUN_0045afc0 / FUN_0045afd0: the feet at camera_screen_y()), 0x7a5220 wide and 0x7a521c (the screen's less 0x28) high.
+// ponytail: none when hosting: each LAN player has their own screen and the World keeps one splash for all.
+auto ClientSession::tick_screen() const -> std::optional<d2d::game::ClientView> {
+    if (lan_host || !view.level || view.level != world.level) return std::nullopt;
+    const float across = cam_x + float(view.level->world_x), down = cam_y + float(view.level->world_y);
+    return d2d::game::ClientView{ .left = int(std::lround((across - down) * (kIsoW / 2))) - g_view_width / 2,
+                                  .top = int(std::lround((across + down) * (kIsoH / 2))) - camera_screen_y(),
+                                  .width = g_view_width, .height = ui_height() - 0x28 };
 }
 
 /**

@@ -7,6 +7,7 @@
 
 #include "ai/units.hpp"
 #include "character.hpp"
+#include "client_missiles.hpp"
 #include "cues.hpp"
 #include "gamedata.hpp"
 #include "loot.hpp"
@@ -936,6 +937,7 @@ struct Fight {
     void levelled_up(const d2d::d2s::Stats& before, std::uint32_t now_ms);
     struct Kill { int type; float x, y; int level; int super = -1; int id = -1; int killer = 0; int align = 0; };   // align: the dead one's side; super: its SuperUniques row; id: its unit id; killer: the player's (Hero::id), 0 a monster's
     std::vector<d2d::rules::Quake> quakes;         // the shows' since the World last took them
+    std::optional<ClientView> screen;              // the one screen this level shows on, set before each tick; none with LAN players
     std::vector<Kill> kills;                       // since the World last looked (its quests' death hooks)
     std::vector<int> cloaks;                       // Cloak of Shadows' state (153) put on a player or a Shadow since then: its auralen
 
