@@ -23,6 +23,7 @@ the do FUN_00620250, FUN_0046ace0, FUN_0045adf0, FUN_0045ae20, FUN_0056d2c0 (a p
 flame), FUN_005cc2e0, FUN_005cc440, FUN_006444a0 (an end far off), FUN_00646ca0 (calc3), FUN_00639df0 (state 0xc
 only) and FUN_005cc3b0. The Skills row is a fake table behind game.exe's pointer at 0x744304.
 """
+import itertools
 import struct
 import sys
 
@@ -94,7 +95,7 @@ class Rig:
         e.w32(self.game + 0xB8, self.mgr)
         e.w32(self.mgr + 0xA1C, self.blocks)
         nodes = [self.blocks + 0x30 * index for index in range(600)]
-        for node, after in zip(nodes, nodes[1:]):
+        for node, after in itertools.pairwise(nodes):
             e.w32(node + 0x1C, after)
         e.w32(self.blocks + 0x7080, nodes[0])
         e.w32(self.unit, 1)                              # a monster
@@ -200,18 +201,19 @@ def game(path):
 def compare(game_path, d2d_path):
     """Line-for-line: `N cases, M differ`; exit 1 on a difference or a bad input."""
     def read(path):
-        """The file's records, each a case and its two-number answer."""
+        """The file's records, each a case and its answer: a flame count, then 0 or 1."""
         with open(path) as file:
             records = [line.strip() for line in file.read().splitlines() if line.strip()]
         for record in records:
             case, sep, after = record.partition(" | ")
-            if not sep or parse(case) is None or len(after.split()) != 2:
+            answer = after.split()
+            if not sep or parse(case) is None or len(answer) != 2 or not answer[0].isdecimal() or answer[1] not in ("0", "1"):
                 sys.exit(f"bad record, {path}: {record}")
         return records
     theirs, ours = read(game_path), read(d2d_path)
     if not theirs or len(theirs) != len(ours):
         sys.exit(f"bad input: {len(theirs)} game lines, {len(ours)} d2d lines")
-    differ = [(a, b) for a, b in zip(theirs, ours) if a != b]
+    differ = [(a, b) for a, b in zip(theirs, ours, strict=True) if a != b]
     for a, b in differ[:10]:
         print(f"game {a}\nd2d  {b}")
     print(f"{len(theirs)} cases, {len(differ)} differ")
