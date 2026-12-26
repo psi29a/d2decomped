@@ -996,7 +996,7 @@ struct ClientSession {
     // difficulty, no loot about.
     void net_overlay();                   // the joined host's units into `view`
     void net_launch_missile(const NetGame::Unit& caster, const std::string& name, int skill_level, std::uint32_t born, bool lobbed = false);
-    void net_start_leap(std::uint64_t unit_key, const NetGame::Unit& unit, const d2d::rules::Skill& skill);
+    void net_start_leap(std::uint64_t unit_key, NetGame::Unit& unit, const d2d::rules::Skill& skill);
     std::optional<client::LeapPose> net_leap_pose(std::uint64_t unit_key, NetGame::Unit& unit);
     void net_step_missiles();
     void net_quests(std::uint32_t frame_ms);                    // ... and its NPCs' quest lines and balloons

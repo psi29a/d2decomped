@@ -148,7 +148,7 @@ void ClientSession::net_launch_missile(const NetGame::Unit& caster, const std::s
 }
 
 // The client's start of Leap (FUN_004c83c0) or Leap Attack: its landing found here as the host finds it, from the same map.
-void ClientSession::net_start_leap(std::uint64_t unit_key, const NetGame::Unit& unit, const d2d::rules::Skill& skill) {
+void ClientSession::net_start_leap(std::uint64_t unit_key, NetGame::Unit& unit, const d2d::rules::Skill& skill) {
     using d2d::rules::ServerDoFunction;
     if (skill.srvdofunc != ServerDoFunction::kLeap && skill.srvdofunc != ServerDoFunction::kLeapAttack) return;
     net_leaps.erase(unit_key);
@@ -197,6 +197,7 @@ void ClientSession::net_start_leap(std::uint64_t unit_key, const NetGame::Unit& 
             [&](int at_x, int at_y) { return d2d::game::free_spot_near(*level, nobody, &body, at_x, at_y, 2, 0x1c09); }, clear);
     else spot = d2d::game::leap_attack_spot(*level, nobody, body, to_x, to_y);
     if (!spot) return;
+    unit.moving = false;                                     // its path is the leap's now (FUN_004c85b0)
     const auto began = world_ms - std::min(world_ms, net_game->steady_now() - unit.skill_ms);
     net_leaps.insert_or_assign(unit_key, NetLeap{ HostLeap({ float(body.x), float(body.y) }, { centre(spot->first), centre(spot->second) }, takeoff, landing,
                                                            int(rows.size()), row_ms, velocity, began), unit.type == 0 ? rows : std::span<const d2d::rules::SeqFrame>{}, skill.id, unit.x, unit.y });
