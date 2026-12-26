@@ -335,6 +335,7 @@ void DrawList::clear() {
     holes.clear();
     loose.clear();
     held.clear();
+    leaning = nullptr;
     kept_.clear();
     tinted_.clear();
 }
@@ -385,6 +386,10 @@ int Hole::alpha(int pixel_x, int pixel_y, int base_alpha) const {
 }
 
 bool reaches_screen(const Draw& draw, int screen_w) {
+    if (draw.warp) {
+        const auto box = box_of(draw);
+        return box.right > 0 && box.left < screen_w && box.bottom > 0 && box.top < fb_height();
+    }
     const auto clip = clip_of(draw, screen_w, {});
     if (clip.x_begin >= clip.x_end) return false;
     for (int y = clip.y_begin; y < clip.y_end; ++y) {

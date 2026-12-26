@@ -614,10 +614,13 @@ void list_world(DrawList& list, int screen_w,
                 DrawList& list;
                 std::size_t from;
                 const Warp* warp;
-                Leaning(DrawList& into, const Warp* leaned) : list(into), from(into.draws.size()), warp(leaned) {}
+                Leaning(DrawList& into, const Warp* leaned) : list(into), from(into.draws.size()), warp(leaned) { list.leaning = leaned; }
                 Leaning(const Leaning&) = delete;
                 Leaning& operator=(const Leaning&) = delete;
-                ~Leaning() { if (warp) for (auto& draw : std::span(list.draws).subspan(from)) draw.warp = warp; }
+                ~Leaning() {
+                    list.leaning = nullptr;
+                    if (warp) for (auto& draw : std::span(list.draws).subspan(from)) draw.warp = warp;
+                }
             };
             const Leaning leaning{ list, !camera.on() ? nullptr : unit.order == 1 ? camera.lying(list) : Perspective::standing(list, ground_x, ground_y, feet) };
             const auto shown_x = [&](int x) { return feet.x + (x - ground_x) * feet.scale / 0x100; };
@@ -845,7 +848,7 @@ void render_world(const Canvas& framebuffer, const Scene& scene, const Level& le
 
 bool list_frame(DrawList& list, int screen_w, const d2d::dcc::Frame& frame, const d2d::palette::Palette& pal, int anchor_x, int anchor_y, int trans, const Tint* tint) {   // 0x608540: picks the rows by map, blend and clip
     Draw draw{ .pixels = frame.pixels.data(), .picture = frame.picture.number, .width = frame.width, .height = frame.height, .left = anchor_x + frame.box_left, .top = anchor_y + frame.box_top,
-               .bottom = ui_height(), .palettes = &pal, .tint = tint };
+               .bottom = ui_height(), .palettes = &pal, .tint = tint, .warp = list.leaning };
     if (trans >= 1 && trans <= 6) {                            // through the PL2's tables (blend.hpp)
         // 1 / 2 additive / multiply; 3..5 a quarter, half, three quarters of the layer (+0x23500 /
         // +0x13500 / +0x3500); 6 weighted by the colour's greatest channel (+0x5b500).
@@ -855,7 +858,7 @@ bool list_frame(DrawList& list, int screen_w, const d2d::dcc::Frame& frame, cons
         draw.mix = Mix::table;
         draw.blend = kModes[trans - 1];
     }
-    if (!perspective_on() && !reaches_screen(draw, screen_w)) return false;   // leaned back, it may come in
+    if (!reaches_screen(draw, screen_w)) return false;
     list.draws.push_back(draw);
     return true;
 }

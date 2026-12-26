@@ -132,6 +132,7 @@ struct DrawList {
     std::deque<Hole> holes;
     std::deque<std::vector<std::uint8_t>> loose;     // pictures of this frame alone
     std::vector<std::shared_ptr<const void>> held;   // what else must last as long
+    const Warp* leaning = nullptr;                   // how list_frame's next draws lean
 
     // `pal` as it is now, for as long as the list: its own copy, made once.
     [[nodiscard]] const d2d::palette::Palette& keep(const d2d::palette::Palette& pal);
@@ -156,7 +157,7 @@ struct Box { int left = 0, top = 0, right = 0, bottom = 0; };
 [[nodiscard]] Box box_of(const Draw& draw);
 // The screen rows it covers, unclipped.
 [[nodiscard]] Rows rows_of(const Draw& draw);
-// Whether any pixel of `draw` lands on a screen `screen_w` wide (not for a slanted one).
+// Whether any pixel of `draw` lands on a screen `screen_w` wide (not for a slanted one); of a warped one, any of its box.
 [[nodiscard]] bool reaches_screen(const Draw& draw, int screen_w);
 
 void paint(std::vector<std::uint8_t>& framebuffer, const Draw& draw, Rows rows = {});

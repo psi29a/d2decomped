@@ -109,6 +109,15 @@ int main() try {
     const auto left_of_band = Perspective(800).cursor(-100, 300), in_whole = Perspective(1400).cursor(200, 300);
     check(left_of_band[0] == in_whole[0] - 300 && left_of_band[1] == in_whole[1] && left_of_band[0] != -100, "the pointer left of the band");
     check(Perspective(800).cursor(-1, -1) == std::array{ -1, -1 }, "no pointer");
+    // Seen or not by where it leans, not where it lies flat.
+    const auto seen = [&](int left, int top) {
+        const d2d::client::Draw draw{ .width = 20, .height = 10, .left = left, .top = top, .warp = floor };
+        const auto box = d2d::client::box_of(draw);
+        const bool want = box.right > 0 && box.left < 800 && box.bottom > 0 && box.top < 600;
+        check(d2d::client::reaches_screen(draw, 800) == want, std::format("a leaned picture at {},{}", left, top));
+        return want;
+    };
+    check(seen(-40, 60) && !seen(-40, 560) && !seen(-4000, 300), "far off it comes in, near it goes out");
     // Painted: every pixel of a warped cel is its flat one's.
     std::array<d2d::palette::Rgba, 256> colours{};
     for (std::size_t index = 0; index < colours.size(); ++index) colours[index] = { std::uint8_t(index), 0, 0, 0xFF };
