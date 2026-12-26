@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // test-links: game dt1 palette font dc6 dcc cof picture
-// test-sources: apps/d2d/common.cpp apps/d2d/scene/render.cpp apps/d2d/render/canvas.cpp apps/d2d/render/object_frames.cpp apps/d2d/render/draw_list.cpp apps/d2d/render/tile_blit.cpp apps/d2d/render/world_view.cpp
+// test-sources: apps/d2d/common.cpp apps/d2d/scene/render.cpp apps/d2d/render/canvas.cpp apps/d2d/render/object_frames.cpp apps/d2d/render/draw_list.cpp apps/d2d/render/perspective.cpp apps/d2d/render/tile_blit.cpp apps/d2d/render/hit_flash.cpp apps/d2d/render/world_view.cpp
 // test-includes: apps/d2d
 // The line round a pad's foe (apps/d2d/render/outline.hpp): one pixel touching the shape all round, holes too, and a dark one beyond.
 #include "common.hpp"

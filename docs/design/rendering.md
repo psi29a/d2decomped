@@ -34,8 +34,7 @@ onto a texture of its own; the menus are painted by the CPU either way:
   cutscene mode, so a plain `-w` skips them).
 - Gamma and Contrast (Video Options) run DirectDraw's ramp, default
   gamma 155 and contrast 100, saved in d2d.cfg. Gamma 100 is the flat ramp.
-- Not there: Light Quality (always high), the 640×480 resolution, and
-  everything 3D below.
+- Everything 3D below is there too, off by default.
 
 ## Features we want, eventually
 
@@ -50,30 +49,34 @@ has now.
    d2d.cfg. Gamma 100 stays a valid saved value: the flat `-w` look the
    live checks were taken against. The rows start where game.exe does
    (Gamma at 10 of 0..20, Contrast at 99). `tests/test_gamma.cpp`.
-2. **The hit silhouette** (Glide / Direct3D only). A monster that's hit
-   or blocks gets its sprite drawn in its life colour (green, yellow, red,
-   or blue for some) for 3 draws, offset a pixel, behind it
-   (video-drivers.md "What the 3D drivers add"). Small: a counter on the
-   unit, set by the get-hit and block commands, and one solid-colour blit
-   of the COF layers. It's a 3D-mode feature, so a toggle,
-   `--toggle hit_flash=on|off`, with deviations.md naming the drivers it
-   comes from. Glide and Direct3D draw it alike.
-   - Cost: half a day, plus a look at Glide under a wrapper if one runs.
-3. **Coloured light** (Glide / Direct3D only). The light records already
-   carry RGB (lighting.md: the environment's colour, missiles' and
-   objects' lights); the software path uses the intensity alone. d2d's
-   RGB framebuffer can tint by it. Both drivers make a vertex colour of
-   light × channel / 255 (Glide `FUN_0050dc30`, `FUN_0050dbe0`; Direct3D
-   `FUN_006b9780`, `FUN_006b9730`) and the card multiplies the texture by
-   it. Behind a toggle.
-   - Cost: a day or two.
-4. **Perspective** (Glide / Direct3D only, the Perspective row). The floor
-   tilts and sprites move (and some shrink) with depth. The projection
-   itself is short and traced to its functions (Glide `0x50dd60`,
-   `0x50de10`), but drawing tilted floors and walls needs a GPU back end;
-   no CPU warp is planned. This is the one item that needs the draw
-   list below.
-   - Cost: weeks; only after the draw list.
+2. **The hit silhouette** (Glide / Direct3D only). Done, on every renderer:
+   `--toggle hit_flash=on`, off by default (deviations.md improvement 29).
+   A monster that's hit or blocks gets its shape drawn behind it, a pixel
+   wider all round, in its life's colour for three ticks (video-drivers.md
+   "What the 3D drivers add"). `tests/test_hit_flash.cpp`.
+3. **Coloured light** (Glide / Direct3D only). Done, on every renderer:
+   `--toggle coloured_light=on`, off by default (deviations.md improvement
+   30). Each light adds its own colour to the grid (lighting.md "Colour"),
+   and a draw's vertex colours (`Tint`: one for a unit, a floor's 6 x 6
+   corners, a wall's six) multiply its unlit picture. With it on, the world
+   blends in RGB as those drivers do, so no blend looks for the nearest
+   palette colour. `tests/test_light_colour.cpp` (`tools/emu/light_colour.py`),
+   `test_draw_list`, `test_gpu_renderer`.
+4. **Perspective** (Glide / Direct3D only, the Perspective row): done, on
+   the GPU renderers; off by default. The world is listed flat as ever,
+   then each draw gets a `Warp`: the way from a screen pixel back to the
+   flat picture, one plane for a floor, roof or unit, up to three for a
+   corner wall (`render/perspective.cpp`). The shader takes a pixel back
+   first, so lights, blends and clips are the flat view's. The camera is
+   game.exe's to the bit (`rules/world/perspective.cpp`,
+   `tests/test_perspective.cpp`, `tools/emu/perspective.py`). The CPU
+   painter can do it too, slowly, only to check the GPU's against.
+5. **Smooth floors** (Glide / Direct3D only). Done, on every renderer:
+   `--toggle smooth_floors=on`, off by default (deviations.md improvement
+   32): the floors of a FloorFilter level blended between their pixels.
+   `tests/test_floor_look.cpp`, `test_gpu_renderer`.
+6. **All of it at once.** Done: `--toggle look_3d=on`, items 2 to 5 and
+   Glide's own Contrast, 0 (deviations.md improvement 33).
 
 Not worth doing: OpenGL and RAVE (never built), a live windowed switch
 (no game.exe driver has one; d2d has Alt+Enter), the 1344×700 size
@@ -152,7 +155,10 @@ That is the main thread's time, the game's own work in it. No frame that was
 painted was slower; the one level load among them takes about 430 ms on both.
 Sending an area's new pictures took up to 0.2 ms (1.5 MB).
 
-Not tried: perspective, other cards, Direct3D 12, Metal.
+With Perspective on (2026-12-26, the same machine and frames, medians in
+ms): 0.58 on the GPU, against 0.52 flat and the CPU's 1.75 flat.
+
+Not tried: other cards, Direct3D 12, Metal.
 
 The maintainer's rules (2026-12-25): use the hardware wherever it can do
 the job, always strive to beat the CPU renderer, and never commit anything
@@ -183,7 +189,7 @@ slower than it. So:
 - **Perspective is the exception:** it's for the GPU renderers only. In
   software its row stays greyed and the view flat, as with game.exe's
   DirectDraw driver, and a GPU that fails to start falls back to that flat
-  view. No CPU warp is planned.
+  view.
 - **One shader source for all three,** put through SDL's converter
   (SDL_shadercross) by whoever changes a shader. Its output is committed as
   text, so building d2d doesn't need it. Direct3D 12 and Metal need testers.

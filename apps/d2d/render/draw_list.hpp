@@ -3,6 +3,7 @@
 // more than one renderer can draw it (docs/design/rendering.md "The draw list").
 #pragma once
 
+#include <light_colour.hpp>
 #include <palette.hpp>
 
 #include <array>
@@ -12,6 +13,7 @@
 #include <deque>
 #include <functional>
 #include <memory>
+#include <optional>
 #include <unordered_map>
 #include <utility>
 #include <vector>
@@ -45,6 +47,32 @@ struct FloorLight {
 // A wall's: a light at each edge of its 32-pixel columns.
 struct WallLight {
     std::array<int, 6> lights{};
+};
+
+// Coloured light: what a picture's colours are multiplied by, x / 255 a channel.
+struct Tint {
+    enum class Over : std::uint8_t {
+        flat,       // corners[0] all over
+        floor,      // the 6 x 6 corners of a floor's 5 x 5 blocks, row by row
+        wall,       // six, at the edges of its 32-pixel columns
+    };
+    Over over = Over::flat;
+    int y_shift = 0;                                 // FloorLight's
+    std::array<d2d::rules::LightColour, 36> corners{};
+};
+
+// A picture leaned back (perspective.hpp): it's placed on the screen as flat as any, and shown where this puts that.
+struct Warp {
+    struct Plane {
+        int left = INT_MIN, right = INT_MAX;         // the flat columns that lie in it
+        std::array<float, 9> to_flat{}, from_flat{}; // 3 x 3 row by row, the third row what the others are divided by
+    };
+    std::array<Plane, 3> planes{};
+    int count = 1;
+    struct Spot { int x, y, within_x, within_y; };   // a flat pixel, and where in it, in 16ths
+    // The spot seen at a screen pixel.
+    [[nodiscard]] std::optional<Spot> spot_at(int pixel_x, int pixel_y) const;
+    [[nodiscard]] std::optional<std::array<int, 2>> flat_at(int pixel_x, int pixel_y) const;
 };
 
 enum class Mix : std::uint8_t {
@@ -82,6 +110,8 @@ struct Draw {
     const d2d::palette::Palette* palettes = nullptr;
     const FloorLight* floor_light = nullptr;
     const WallLight* wall_light = nullptr;
+    const Tint* tint = nullptr;                      // in place of a light; a floor or wall one, unclipped too
+    const Warp* warp = nullptr;                      // its clips are then the flat picture's
     const Hole* hole = nullptr;
     int alpha = 0xFF;                                // Mix::hole's, away from the hole
     Mix mix = Mix::opaque;
@@ -91,6 +121,7 @@ struct Draw {
     // A unit's shadow: every other row, up from the bottom one, each a row up and a pixel left of the
     // last, all in palette index 0. (left, top) is where the bottom row starts.
     bool slanted = false;
+    bool smooth = false;                             // a blend of the four pixels round each spot (a floor: Mix::opaque, unclipped, no wall_light)
 };
 
 struct DrawList {
@@ -99,9 +130,12 @@ struct DrawList {
     std::deque<d2d::palette::Palette> palettes;
     std::deque<FloorLight> floor_lights;
     std::deque<WallLight> wall_lights;
+    std::deque<Tint> tints;
+    std::deque<Warp> warps;
     std::deque<Hole> holes;
     std::deque<std::vector<std::uint8_t>> loose;     // pictures of this frame alone
     std::vector<std::shared_ptr<const void>> held;   // what else must last as long
+    const Warp* leaning = nullptr;                   // how list_frame's next draws lean
 
     // `pal` as it is now, for as long as the list: its own copy, made once.
     [[nodiscard]] const d2d::palette::Palette& keep(const d2d::palette::Palette& pal);
@@ -118,9 +152,15 @@ private:
 // `pal` with each colour times the tint / 255, the alphas as they are.
 [[nodiscard]] d2d::palette::Palette scaled(const d2d::palette::Palette& pal, d2d::palette::Rgba tint);
 
+// The draws from `first` on blend in RGB as the 3D drivers do, not through the PL2's tables.
+void blend_in_rgb(DrawList& list, std::size_t first);
+
+// The screen it covers, unclipped; for a warped one at least that.
+struct Box { int left = 0, top = 0, right = 0, bottom = 0; };
+[[nodiscard]] Box box_of(const Draw& draw);
 // The screen rows it covers, unclipped.
 [[nodiscard]] Rows rows_of(const Draw& draw);
-// Whether any pixel of `draw` lands on a screen `screen_w` wide (not for a slanted one).
+// Whether any pixel of `draw` lands on a screen `screen_w` wide (not for a slanted one); of a warped one, any of its box.
 [[nodiscard]] bool reaches_screen(const Draw& draw, int screen_w);
 
 void paint(std::vector<std::uint8_t>& framebuffer, const Draw& draw, Rows rows = {});

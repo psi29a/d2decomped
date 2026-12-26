@@ -5,7 +5,7 @@
 #version 450
 layout(local_size_x = 8, local_size_y = 8) in;
 
-struct Draw { ivec4 place; uvec4 look; };   // left top width, height and the picture's width << 16 | cel's first byte (a box: its colour), palette's row, light's word or the share, flags
+struct Draw { ivec4 place; uvec4 look; };   // left top, width and the warp's number << 16, height and the picture's width << 16 | cel's first byte (a box: its colour), palette's row, light's word or the share, flags
 layout(std430, set = 0, binding = 0) readonly buffer Cels { uint cels[]; };
 layout(std430, set = 0, binding = 1) readonly buffer Tables { uint tables[]; };       // the PL2's six, in palette::Blend's order
 layout(std430, set = 0, binding = 2) readonly buffer Palettes { uint palettes[]; };   // rgb, and in alpha the index a blend finds the colour by, or for a cover its own
@@ -13,11 +13,11 @@ layout(std430, set = 0, binding = 3) readonly buffer Draws { Draw draws[]; };
 layout(std430, set = 0, binding = 4) readonly buffer Tiles { uint tiles[]; };         // each 32 x 32 tile's first entry, one past the last, then the draws
 layout(std430, set = 0, binding = 5) readonly buffer Lights { uint lights[]; };
 layout(rgba8, set = 1, binding = 0) uniform writeonly image2D picture;
-layout(set = 2, binding = 0) uniform Frame { ivec4 screen; uvec4 colours; };          // width height, tiles across, the hole's word | the PL2 palette's row, black's index, the display ramp's row
+layout(set = 2, binding = 0) uniform Frame { ivec4 screen; uvec4 colours; };          // width height, tiles across, the hole's word | the PL2 palette's row, black's index, the display ramp's row, the first warp's word
 
 const uint kOpaque = 0u, kTable = 1u, kHole = 2u;                                     // Mix; the rest shares
 const uint kTimes = 1u, kCover = 2u, kLighter = 3u;                                   // Share::How; the rest sums
-const uint kFloorLight = 1u, kWallLight = 2u, kSolid = 3u, kSlanted = 16u;
+const uint kFloorLight = 1u, kWallLight = 2u, kSolid = 3u, kSlanted = 16u, kSmooth = 256u, kTinted = 7u;   // kSmooth in the alpha's place, an opaque draw's only; the last in the blend's place: a tinted one never goes through a table
 
 uint light_byte(uint at) { return bitfieldExtract(lights[at >> 2], int(at & 3u) * 8, 8); }
 ivec3 rgb_of(uint colour) { return ivec3(colour & 255u, (colour >> 8) & 255u, (colour >> 16) & 255u); }
@@ -41,21 +41,77 @@ uint wall_level(uint light, int cel_x) {
     return uint(abs(right - left) < 10 ? left >> 3 : (left >> 3) + ((((right >> 3) - (left >> 3)) * along) >> 5));
 }
 
+bool is_tinted(Draw draw) { return ((draw.look.w >> 5) & 7u) == kTinted; }
+
+ivec3 tint_at(uint tint, ivec2 cel) {
+    uint over = lights[tint + 1u], first = tint + 3u;
+    if (over == 0u) return rgb_of(lights[first]);
+    if (over == 2u) {
+        int column = min(cel.x / 32, 4);
+        ivec3 left = rgb_of(lights[first + uint(column)]), right = rgb_of(lights[first + uint(column) + 1u]);
+        return left + (((right - left) * (cel.x - column * 32)) >> 5);
+    }
+    ivec2 from_top = ivec2(cel.x - 80, cel.y - int(lights[tint + 2u]));
+    ivec2 along = clamp(ivec2(from_top.x + 2 * from_top.y, 2 * from_top.y - from_top.x), 0, 159), within = along & 31;
+    uint corner = first + uint((along.y >> 5) * 6 + (along.x >> 5));
+    bool near_first = within.x + within.y <= 32;
+    ivec3 base = rgb_of(lights[near_first ? corner : corner + 7u]);
+    ivec3 beside_x = rgb_of(lights[near_first ? corner + 1u : corner + 6u]), beside_y = rgb_of(lights[near_first ? corner + 6u : corner + 1u]);
+    ivec2 step_in = near_first ? within : 32 - within;
+    return base + (((beside_x - base) * step_in.x + (beside_y - base) * step_in.y) >> 5);
+}
+
+ivec2 within;   // where in the flat pixel index_at last found its own, in 16ths
+
+// Warp::spot_at.
+bool unwarp(uint warp, inout ivec2 pixel) {
+    vec3 middle = vec3(vec2(pixel) + 0.5, 1.0);
+    for (uint word = colours.w + (warp - 1u) * 33u, plane = 0u; plane < 3u; ++plane, word += 11u) {
+        if (int(lights[word]) > int(lights[word + 1u])) return false;
+        vec3 rows[3];
+        for (uint row = 0u; row < 3u; ++row) rows[row] = uintBitsToFloat(uvec3(lights[word + 2u + row * 3u], lights[word + 3u + row * 3u], lights[word + 4u + row * 3u]));
+        vec2 spot = vec2(dot(rows[0], middle), dot(rows[1], middle)) / dot(rows[2], middle);
+        ivec2 flat_pixel = ivec2(floor(spot));
+        if (flat_pixel.x >= int(lights[word]) && flat_pixel.x < int(lights[word + 1u])) { within = ivec2((spot - floor(spot)) * 16.0); pixel = flat_pixel; return true; }
+    }
+    return false;
+}
+
+uint index_in(Draw draw, ivec2 cel) {
+    uint at = draw.look.x + uint(cel.y * int(uint(draw.place.w) >> 16) + cel.x);
+    return (draw.look.w >> 31) != 0u ? light_byte(at) : bitfieldExtract(cels[at >> 2], int(at & 3u) * 8, 8);
+}
+
 // The draw's palette index at a screen pixel, 0 for none; `cel` is where in its picture.
 uint index_at(Draw draw, ivec2 pixel, out ivec2 cel) {
+    uint warp = uint(draw.place.z) >> 16;
+    cel = ivec2(0);
+    within = ivec2(8);
+    if (warp != 0u && !unwarp(warp, pixel)) return 0u;
     cel = pixel - draw.place.xy;
-    int height = draw.place.w & 0xffff, stride = int(uint(draw.place.w) >> 16);
+    int height = draw.place.w & 0xffff;
     if (pixel.y >= int(bitfieldExtract(draw.look.w, 16, 15))) return 0u;
     if ((draw.look.w & kSlanted) != 0u) {
         int up = draw.place.y - pixel.y;
         cel = ivec2(cel.x + up, height - 1 - up * 2);
         if (up < 0) return 0u;
     }
-    if (cel.x < 0 || cel.y < 0 || cel.x >= draw.place.z || cel.y >= height) return 0u;
+    if (cel.x < 0 || cel.y < 0 || cel.x >= (draw.place.z & 0xffff) || cel.y >= height) return 0u;
     if (((draw.look.w >> 2) & 3u) == kSolid) return 1u;
-    uint at = draw.look.x + uint(cel.y * stride + cel.x);
-    if ((draw.look.w >> 31) != 0u) return light_byte(at);
-    return bitfieldExtract(cels[at >> 2], int(at & 3u) * 8, 8);
+    return index_in(draw, cel);
+}
+
+bool is_smooth(Draw draw) { return (draw.look.w & 3u) == kOpaque && (draw.look.w & kSmooth) != 0u; }
+
+// draw_list.cpp's smoothed.
+uint smoothed(Draw draw, ivec2 cel, uint index, uint row) {
+    ivec3 sum = ivec3(0);
+    for (int corner = 0; corner < 4; ++corner) {
+        ivec2 on = ivec2(corner & 1, corner >> 1), beside = cel - 1 + on, weight = on * within + (1 - on) * (16 - within);
+        uint found = beside.x < 0 || beside.y < 0 ? 0u : index_in(draw, beside);
+        sum += rgb_of(palettes[row + (found != 0u ? found : index)]) * weight.x * weight.y;
+    }
+    return packed(sum >> 8);
 }
 
 uint colour_of(Draw draw, ivec2 cel, uint index) {
@@ -63,7 +119,8 @@ uint colour_of(Draw draw, ivec2 cel, uint index) {
     uint kind = (draw.look.w >> 2) & 3u;
     if (kind == kSolid) return draw.look.x;
     uint level = kind == kFloorLight ? floor_level(draw.look.z, cel) : kind == kWallLight ? wall_level(draw.look.z, cel.x) : 0u;
-    return palettes[(draw.look.y + level) * 256u + index];
+    uint row = (draw.look.y + level) * 256u, colour = is_smooth(draw) ? smoothed(draw, cel, index, row) : palettes[row + index];
+    return is_tinted(draw) ? packed(rgb_of(colour) * tint_at(draw.look.z, cel) / 255) | (colour & 0xff000000u) : colour;
 }
 
 int hole_alpha(ivec2 pixel, int alpha) {
@@ -103,7 +160,7 @@ void main() {
         Draw draw = draws[tiles[entry - 1u]];
         if ((draw.look.w & 3u) != kOpaque) continue;
         uint index = index_at(draw, pixel, cel);
-        if (index != 0u) { shown = colour_of(draw, cel, index); blends_from = entry; break; }
+        if (index != 0u) { shown = colour_of(draw, cel, index); blends_from = entry; indexed = !is_tinted(draw) && !is_smooth(draw); break; }
     }
     for (uint entry = blends_from; entry < last; ++entry) {
         Draw draw = draws[tiles[entry]];
@@ -118,11 +175,11 @@ void main() {
             indexed = true;
         } else if (mixing == kHole) {
             int alpha = hole_alpha(pixel, int((draw.look.w >> 8) & 255u));
-            indexed = indexed && alpha == 0 || alpha >= 255;
+            indexed = alpha == 0 ? indexed : alpha >= 255 && !is_tinted(draw);
             shown = alpha >= 255 ? over : alpha == 0 ? shown : packed((rgb_of(shown) * (255 - alpha) + rgb_of(over) * alpha) / 255);
         } else {
-            ivec3 share = rgb_of(draw.look.z), below = rgb_of(shown), above = rgb_of(over);   // kept, the colour's, the parts
-            uint how = draw.look.z >> 24;
+            uint shares = is_tinted(draw) ? lights[draw.look.z] : draw.look.z, how = shares >> 24;
+            ivec3 share = rgb_of(shares), below = rgb_of(shown), above = rgb_of(over);   // kept, the colour's, the parts
             int alpha = int(over >> 24);
             shown = packed(how == kTimes ? min(below * above / share.z, ivec3(255)) : how == kCover ? (below * (255 - alpha) + above * alpha + 127) / 255
                          : how == kLighter ? max(below, above) : min((below * share.x + above * share.y) / share.z, ivec3(255)));
