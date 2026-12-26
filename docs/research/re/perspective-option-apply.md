@@ -6,7 +6,7 @@ cited in `docs/research/re/names.tsv`).
 
 | Address | Name | Reading | d2d |
 |---|---|---|---|
-| `FUN_0047d130` | `perspective_option_apply` | 69 bytes (`0x0047d130..0x0047d174`), `__fastcall void(void *ctx)`, plain `RET`, three callees (`FUN_004150e0`, `renderer_set_perspective`, `FUN_00476000`). Reads `val = [ctx+0x124]`, saves it under `Diablo II` / `Perspective` (`0x6cc8b8`, `0x6d73c8`, flags `0`) via `FUN_004150e0`, calls `renderer_set_perspective([ctx+0x124])`, and calls `FUN_00476000(ECX=DAT_007a0640, EDX=0, 0, DAT_007a5220, DAT_007a521c)`. Verified by `tools/emu/perspective_option_apply.py --mutation-check` | not ported |
+| `FUN_0047d130` | `perspective_option_apply` | 69 bytes (`0x0047d130..0x0047d174`), `__fastcall void(void *ctx)`, plain `RET`, three callees (`FUN_004150e0`, `renderer_set_perspective`, `FUN_00476000`). Reads `val = [ctx+0x124]`, saves it under `Diablo II` / `Perspective` (`0x6cc8b8`, `0x6d73c8`, flags `0`) via `FUN_004150e0`, calls `renderer_set_perspective([ctx+0x124])`, and calls `FUN_00476000(ECX=DAT_007a0640, EDX=0, 0, DAT_007a5220, DAT_007a521c)`. Verified by `tools/emu/perspective_option_apply.py --mutation-check` | `GameMenu::changed` and `activate` ("In d2d" below) |
 
 ## `FUN_0047d130` (`perspective_option_apply`)
 

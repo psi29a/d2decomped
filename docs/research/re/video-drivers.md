@@ -321,8 +321,8 @@ A spot (x, y) is its distance from the player in 16.16 subtiles, z pixels up.
 
 - **A point** (`FUN_0050dd60`, Direct3D's `FUN_006b9860`): a = x * 24 >> 16,
   c = y * 24 >> 16, s = (a + c) * 0x2d4, h = z * 0x4cc; the depth
-  d = (s * 0x376 + (h << 9)) >> 20 picks the scale k from the table at
-  `0x880b6c`. x = ((c - a) * k * 0x2d4 >> 20) + W/2,
+  d = (s * 0x376 + (h << 9)) >> 20 picks the scale k, entry
+  (d - 0x1000) & 0x1fff of the table at `0x880b6c` (d 0: entry 4096). x = ((c - a) * k * 0x2d4 >> 20) + W/2,
   y = (((h * 0x376 - (s << 9)) >> 10) * k >> 20) + H/2 - 0x20.
 - **The table** (`FUN_0050dcd0`), entry i of 0x2000: v = i - 0x1000 kept to
   -2999..2999, 0x2ee000 / (v - 3000).
