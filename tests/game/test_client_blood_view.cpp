@@ -19,6 +19,7 @@
 #include <exception>
 #include <fstream>
 #include <span>
+#include <stdexcept>
 #include <string>
 #include <vector>
 
@@ -50,10 +51,11 @@ int run_cases(const char* path) {
     GameData::MissileInfo blood;
     blood.clt_do = 2; blood.anim_len = 10; blood.anim_speed = 256;
     std::ifstream file(path);
+    if (!file) throw std::runtime_error("can't open " + std::string(path));
     std::string id;
     ClientView view;
     int sub_x = 0, sub_y = 0, count = 0;
-    while (file >> id >> view.left >> view.top >> view.width >> view.height >> sub_x >> sub_y) {
+    while (d2d::test::read_case(file, id, view.left, view.top, view.width, view.height, sub_x, sub_y)) {
         if (++count > d2d::test::kMaxCases) return 1;
         const Missile missile = frame_at(blood, float(sub_x) / 5, float(sub_y) / 5, &view);
         std::printf("%s %s\n", id.c_str(), missile.dies == kNow ? "out" : "in");

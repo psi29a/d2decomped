@@ -78,13 +78,13 @@ def main():
     if len(args) == 3 and args[0] == "gen":
         print("\n".join(gen(int(args[1]), int(args[2]))))
     elif len(args) == 2 and args[0] == "game":
-        lines = open(args[1]).read().split("\n")[:-1]
+        lines = open(args[1]).read().splitlines()
         base = game(lines)
         assert {"in", "out"} <= {v.split()[1] for v in base}
         print("\n".join(base))
     elif len(args) == 3 and args[0] == "--mutation-check":
-        lines = open(args[1]).read().split("\n")[:-1]
-        ours = open(args[2]).read().split("\n")[:-1]
+        lines = open(args[1]).read().splitlines()
+        ours = open(args[2]).read().splitlines()
         assert game(lines) == ours, "game.exe and d2d differ"
         for name, bump in MUTATIONS.items():
             assert game(lines, bump) != ours, f"mutation {name} not caught"
