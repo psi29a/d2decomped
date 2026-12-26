@@ -832,14 +832,14 @@ auto NetGame::handle(const d2d::net::Bytes& packet) -> void {
             unit.skill_x = unit.x; unit.skill_y = unit.y;
             if (aim) { unit.skill_x = aim->first; unit.skill_y = aim->second; }
             if (aim) unit.cast_starts.push_back(unit.skill);
+            unit.attack_aim = aim;
+            unit.cast_level = cast->level;
+            unit.cast_target = cast->target ? std::optional{key(cast->target->first, cast->target->second)} : std::nullopt;
             if (living_monster) {
                 unit.mode = cast->point ? 0x15 : 0x16;
                 unit.mode_ms = unit.skill_ms;
                 unit.attack_pose = {};
-                unit.attack_aim = aim;
                 unit.cast_action = false;
-                unit.cast_level = cast->level;
-                unit.cast_target = cast->target ? std::optional{key(cast->target->first, cast->target->second)} : std::nullopt;
                 unit.moving = false;
                 unit.follow = 0;
             }

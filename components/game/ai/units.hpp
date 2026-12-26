@@ -789,6 +789,7 @@ struct Missile {
     bool flight_over = false;                 // its flight ended (missile_fly false): its hit with no unit goes off
     std::uint32_t last_hit_ms = ~0u;          // when
     std::optional<int> area_radius;           // a monster's hit 1 (rules::area_hit_radius, as made): its area in subtiles, none to walk
+    std::optional<int> fire_frames;           // a monster's hit 14: how long its fires burn, 0 their row's Range; none: no skill, none laid
     std::optional<int> hit_count;             // a monster's hit 38 / 40 (rules::burst_count, as made): how many it sends, none to send
     std::optional<std::pair<int, int>> heal;  // a monster's hit 43: its skill's {min, max} physical, 256ths (rules::skill_phys, as made); none: no skill
     const GameData::MissileInfo* sub = nullptr;          // a monster's spawner's SubMissile1 (the Countess's firewall maker)
