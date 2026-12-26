@@ -855,6 +855,7 @@ auto ClientSession::net_overlay() -> void {
                 View::OtherPlayer other{ .cls = unit.cls, .name = unit.name, .id = unit.id };
                 const auto worn = worn_items(unit);
                 other.gfx = scene->look_of(worn);
+                const auto leap = net_leap_pose(unit_key, unit);   // first: over, it leaves the unit where it landed
                 other.unit.x = cell_x(unit.x);
                 other.unit.y = cell_y(unit.y);
                 other.unit.walking = unit.moving;
@@ -889,7 +890,6 @@ auto ClientSession::net_overlay() -> void {
                         }
                     }
                 }
-                const auto leap = net_leap_pose(unit_key, unit);
                 if (leap) {
                     other.unit.x = leap->x; other.unit.y = leap->y;
                     other.unit.jump = leap->jump; other.unit.jump_step = leap->jump_step;
@@ -947,6 +947,7 @@ auto ClientSession::net_overlay() -> void {
             }
             auto& monster = found->second;
             monster.id = int(unit.id);
+            const auto leap = net_leap_pose(unit_key, unit);       // first: over, it leaves the unit where it landed
             if (unit.moving) monster.unit.dir = direction16(unit.goal_x - unit.x, unit.goal_y - unit.y);
             monster.unit.x = cell_x(unit.x);
             monster.unit.y = cell_y(unit.y);
@@ -1005,7 +1006,7 @@ auto ClientSession::net_overlay() -> void {
             }
             monster.unit.jump = {};
             monster.seq_frame = -1;
-            if (const auto leap = net_leap_pose(unit_key, unit)) {
+            if (leap) {
                 monster.unit.x = leap->x; monster.unit.y = leap->y;
                 monster.unit.jump = leap->jump; monster.unit.jump_step = leap->jump_step;
                 if (const auto* rows = d2d::game::skill_seq(*scene, scene->monsters.types[std::size_t(unit.cls)], unit.skill); rows && std::size_t(leap->row) < rows->size()) {
