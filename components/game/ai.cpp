@@ -2367,7 +2367,7 @@ void countess_firewall(const GameData& game_data, const Monster& monster, int at
 // (FUN_005cc3b0), or at its own end if that's sooner. No flame made, it ends: so too when FUN_0056d2c0 finds no
 // point (no target, its path's point unset), the flame aimed there (skill_target_point).
 // It doesn't think while the breath goes on (monster_update holds it): each run that goes on drops its events 1 (the
-// think) and 0 (FUN_00540e60 in FUN_005cc4e0 / FUN_005cc690) before it files the next run.
+// mode's end) and 0 (FUN_00540e60 in FUN_005cc4e0 / FUN_005cc690) before it files the next run; its think stays.
 // A think filed mid-breath comes due and runs (monster_update): Taunt's do files one next frame whatever its put did
 // (FUN_005d8570 0x5d8741), the breath's own events 0 and 1 not touched (it drops only type 2). The think's mode
 // start drops events 0 and 1 (FUN_005a7c20 -> FUN_00553990: set_mode), so the breath ends; one that sets no mode
