@@ -24,7 +24,7 @@ Row of `build/gaps/functions.tsv` carrying status `cited` on 2026-12-23
 |---|---|---|
 | `0x004c6e56..0x004c6e6b` | `push -1; xor edx,edx; mov ecx,ebx; call FUN_006439b0; push esi; call FUN_00644530; test eax,eax; jnz +0x2e` | the record for skill id 0 and its `+0x24`; a nonzero value takes the first branch |
 | `0x004c6e9b..0x004c6eab` | `push 0; push esi; call FUN_00644620; push esi; push ebx; call FUN_00620210` | that record's field is cleared and it becomes the unit's current skill |
-| `0x004c6e6d..0x004c6e98` | `mov dword[ebp+8],5; push 5; push esi; call FUN_00644620; push -1; mov edx,5; call FUN_006439b0; call FUN_00620210` | the word becomes 5, the id-0 record takes 5 too, and the **id-5** record becomes current |
+| `0x004c6e6d..0x004c6e98` | `mov ecx,[ebp+8]; mov dword[ecx],5; push 5; push esi; call FUN_00644620; push -1; mov edx,5; mov ecx,ebx; call FUN_006439b0; mov esi,eax; push esi; push ebx; call FUN_00620210` | the pointed word becomes 5, the id-0 record takes 5 too, and the **id-5** record becomes current |
 
 The constants `0x26`, the ItemTypes row `0x2d` and the skill ids 0 and 5 were not traced past
 this function; `FUN_00644620` sets a record's `+0x24` and `FUN_00644530` reads it back

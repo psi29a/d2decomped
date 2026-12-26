@@ -285,6 +285,20 @@ disassembly (`0x5136f0..0x5137dd`, `0x5137e0..0x513a1b`):
 d2d plays the cinematics through ffmpeg (video.md, deviations.md 17), so
 neither has a counterpart.
 
+## The options record
+
+The engine hands the driver the address 0x72da48 at start (`FUN_004f52e0`,
+ECX of slot `+0x04`), kept at `0x7c9148`. Its words are the engine's own
+globals, so a driver reads an option with no reference to its address:
+
+| Offset | Global | What | Read by |
+|---|---|---|---|
+| `+0x00`, `+0x04` | `0x72da48`, `0x72da4c` | Perspective, on and offered | `FUN_0050dd30` |
+| `+0x08` | `0x72da50` | Light Quality Low: a floor is lit by its four corners alone | `FUN_0050d6a0`, `FUN_006b9170` |
+| `+0x0c` | `0x72da54` | Gamma | not traced |
+| `+0x10` | `0x72da58` | not traced | `FUN_00509b60`, `FUN_00509e90` |
+| `+0x14` | `0x72da5c` | Blended Shadows (lighting.md "Shadows") | `FUN_0050bf40`, `FUN_006b77a0` |
+
 ## What the 3D drivers add
 
 The engine's side of each, so d2d can tell what is the driver's look and
@@ -298,6 +312,8 @@ what is game logic:
   (`0x50dd60`, `FUN_0050de10`) measures from the centre `+0x60` set, in
   16.16 fixed point, through a 0x2000-entry table at `DAT_00880b6c`.
   [bugs.md](bugs.md) #38 is about the view shift that comes with it.
+  d2d: `rules/world/perspective.cpp` and `render/perspective.cpp`, on the GPU
+  renderers ("The camera" below).
 - **The hit silhouette** (`+0x94`): a monster's get-hit (unit command 6)
   and block (0x12) in `FUN_004aff60` set the unit's `+0x58` to 3
   (`FUN_00464c90`). Each unit draw (`FUN_00471ec0`) counts it down
@@ -309,9 +325,52 @@ what is game logic:
   pixels wider and taller than the cel, blend 4 at alpha 0x40. Both software drivers' slot is `ret 8`, so it never shows there.
 - **Coloured light** (`+0x78`, and the light's RGB): the software path
   reads the intensity only (lighting.md "Colour").
+- **Smooth floors:** the texture filter (`FUN_005095d0`, Direct3D's
+  `FUN_006b2030`) is point for everything but a floor tile (`FUN_0050d6a0`,
+  `FUN_006b9170`), bilinear when its last stack word isn't 0. The floor pass
+  `FUN_004de730` sends 1 for its first group (tile flags >> 14 & 7 == 1) when the
+  level's record has `+0x214`, Levels.txt FloorFilter (LAB_004de8b0); roofs push 0
+  (LAB_004dec9c). It's on for most levels, off for the Act 5 siege ones and the
+  mountain top. Direct3D puts a floor's corners on whole pixels (`FUN_006b8f10`'s
+  coordinates, no half pixel), so a flat floor is softened too: each pixel is the
+  mean of four. Glide's sampling point isn't traced. d2d: `--toggle
+  smooth_floors=on`, draw_list.cpp `smoothed`.
 - **Gamma by the card** (`+0x58`): no palette rebuild.
 - **Texture caches** (`+0xd4`, `+0x4c`): driver bookkeeping, nothing to
   port.
+
+### The camera
+
+A spot (x, y) is its distance from the player in 16.16 subtiles, z pixels up.
+
+- **A point** (`FUN_0050dd60`, Direct3D's `FUN_006b9860`): a = x * 24 >> 16,
+  c = y * 24 >> 16, s = (a + c) * 0x2d4, h = z * 0x4cc; the depth
+  d = (s * 0x376 + (h << 9)) >> 20 picks the scale k, entry
+  (d - 0x1000) & 0x1fff of the table at `0x880b6c` (d 0: entry 4096). x = ((c - a) * k * 0x2d4 >> 20) + W/2,
+  y = (((h * 0x376 - (s << 9)) >> 10) * k >> 20) + H/2 - 0x20.
+- **The table** (`FUN_0050dcd0`), entry i of 0x2000: v = i - 0x1000 kept to
+  -2999..2999, 0x2ee000 / (v - 3000).
+- **A unit** (`FUN_0050de10`): the same at z 0 but 0x10 lower, and its cels'
+  size at `0x880b64` (0x100 full): how far a mark 0x37400 above the feet
+  stands from them on the screen, * 0x466 >> 10 (0x4cc for an object whose
+  OrderFlag, Objects.txt +0x131 by mode, is 2). An OrderFlag 1 object lies
+  flat on the ground (`FUN_0050acc0`).
+- **Range** (`FUN_004f66e0`): a unit past 0x320000 on either axis isn't drawn.
+- **The player's own body** keeps its size: `FUN_00470ec0` turns perspective
+  off for it, after `FUN_004dc7b0` placed it. Shadows (`FUN_00471620`) are
+  placed but keep their size.
+- **Walls** stand on the vertices at `0x72f3a0`: by the tile's direction and
+  the edges of its five 32-pixel columns, (x, y, z). Corner tiles' edges run
+  two ways, their middle column square to the screen.
+- **A roof** is a floor its height up; **a side panel** moves the picture a
+  quarter of the screen.
+- **The cursor** (`FUN_004670a0`) isn't put through the inverse, only near it:
+  y' = y - y / 40, x' = x + (40 - y' / 4) * (x - W/2) / (W/2). Speech boxes
+  (`FUN_004a0b30`) stay where the flat view has them.
+
+In d2d a pixel is taken back to the flat picture through its plane exactly,
+where the drivers interpolate a texture between the corners they projected.
+On a view wider than 800 the camera and the cursor's slope stay the 800 one's.
 
 What d2d could take from these is in
 [docs/design/rendering.md](../../design/rendering.md).

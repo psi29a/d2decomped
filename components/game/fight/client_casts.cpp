@@ -75,11 +75,16 @@ auto Fight::cast_light(const d2d::rules::Skill& skill) const -> int {
     return thrown == game_data->missiles.end() ? 0 : std::clamp(thrown->second.light, 0, 18);
 }
 
+auto Fight::light_cast(UnitState& unit, const d2d::rules::Skill& skill) const -> void {
+    unit.cast_light = cast_light(skill);
+    if (unit.cast_light > 0) unit.cast_colour = game_data->missiles.at(skill.clt_missile).light_colour;
+}
+
 // A monster's next command (FUN_004aff60) leaves the light on, and so does a start whose cltmissile has none.
 auto Fight::light_monster_cast(Monster& monster, const d2d::rules::Skill& skill) const -> void {
     const int light = cast_light(skill);
     if (light <= 0) return;
-    monster.unit.cast_light = light;
+    light_cast(monster.unit, skill);
     if (++monster.unit.cast_lights == 0) monster.unit.cast_lights = 1;   // 0 is a unit that never had one
 }
 

@@ -22,6 +22,7 @@
 #include "panels/party.hpp"
 #include "platform.hpp"
 #include "render/ingame.hpp"
+#include "render/perspective.hpp"
 #include "scene.hpp"
 #include "screen.hpp"
 #include "skills/pad.hpp"
@@ -81,8 +82,9 @@ auto ClientSession::input(const Mouse& mouse, bool over_ui) const -> std::vector
         if (over_ui) return out;
         // Screen -> world: invert the iso projection around the player,
         // who sits at (kW/2, camera_screen_y()).
-        const float iso_u = float(mouse.x - ui_width() / 2) / (kIsoW / 2);
-        const float iso_v = float(mouse.y - camera_screen_y()) / (kIsoH / 2);
+        const auto [flat_x, flat_y] = Perspective(ui_width()).cursor(mouse.x, mouse.y);
+        const float iso_u = float(flat_x - ui_width() / 2) / (kIsoW / 2);
+        const float iso_v = float(flat_y - camera_screen_y()) / (kIsoH / 2);
         const float world_x = cam_x + (iso_u + iso_v) / 2, world_y = cam_y + (iso_v - iso_u) / 2;
         const int hovered_monster_index = hovered_monster();
         const bool live = hovered_monster_index >= 0 && view.monsters[std::size_t(hovered_monster_index)].alive();

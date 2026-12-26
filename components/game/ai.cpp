@@ -1045,6 +1045,13 @@ void andariel_missile(const GameData& game_data, const Monster& monster, const s
     if (missile_info.hit_func == 24)
         missiles.back().area_radius = missile_info.hit_par1 > 0 ? missile_info.hit_par1
                                       : std::max(carried ? d2d::rules::eval_calc(game_data.skills, carried->calc[0], {}, carried->id, lvl) : 0, 1);
+    // Hit 14 (FUN_005aabb0: the catapults' and the vampires' meteors): sHitPar1, else its skill's aurarangecalc, 1 at least;
+    // its fires' frames (FUN_004cc7c0). No skill: nothing.
+    if (missile_info.hit_func == 14 && carried) {
+        missiles.back().area_radius = missile_info.hit_par1 > 0 ? missile_info.hit_par1
+                                      : std::max(d2d::rules::eval_calc(game_data.skills, carried->aurarange, {}, carried->id, lvl), 1);
+        missiles.back().fire_frames = carried->par[2] + (lvl - 1) * carried->par[3];
+    }
     // Hits 38 / 40's count (FUN_005ac0a0 / FUN_005ac250): (lvl - 1) x sHitPar2 + sHitPar1, else the skill's calc4
     // (FUN_00646ca0 with the owner; here with no unit env, as hit 1's) as made; the hit reads it then.
     if (missile_info.hit_func == 38 || missile_info.hit_func == 40) {
@@ -1175,15 +1182,14 @@ int skill_level(const GameData& game_data, const Monster& monster, int id) {
     return 1;
 }
 
-namespace {
-// The sequence a monster's skill `id` plays, else nullptr.
-const SeqRows* skill_seq(const GameData& game_data, const d2d::rules::MonType& type_info, int id) {
+const std::vector<GameData::MonSeqFrame>* skill_seq(const GameData& game_data, const d2d::rules::MonType& type_info, int id) {
     for (std::size_t slot = 0; slot < type_info.skill.size(); ++slot)
         if (id >= 0 && skill_id(game_data, type_info.skill[slot]) == id)
             if (const auto found = game_data.mon_seqs.find(type_info.sk_mode[slot]); found != game_data.mon_seqs.end() && !found->second.empty()) return &found->second;
     return nullptr;
 }
 
+namespace {
 // The target search (FUN_005dd7f0): rules::search_pick over the player and
 // its pets, best under aidist (blank: 35) by the AI's distance. Line of
 // sight (sight_blocked, mask 4, each unit's size) counts only in a preset
@@ -2778,13 +2784,15 @@ bool monster_update(const GameData& game_data, const Level& level, Monster& mons
                     const int over = missile_info.srv_calc.empty() ? 0 : d2d::rules::eval_calc(game_data.skills, missile_info.srv_calc, {}, -1, lvl);
                     x.trail_loops = over > 0 ? trail->loop_frames(lvl * 2 - 2) : 0;
                 }
-                // The slingers' potions (rows 238 / 239), sent straight by the server; the client lobs its own (FUN_004af2e0).
-                // ponytail: the client's lands at the target, where this flies on along the ground.
+                // The slingers' potions (rows 238 / 239): the server's flies on straight past a miss, never seen; what shows is
+                // the client's own, lobbed to land at the target (FUN_004af2e0).
                 const auto sling = [&](Missile& potion) {
                     if (missile_info.id != 0xee && missile_info.id != 0xef) return;
-                    const auto dies = potion.dies;
-                    lob(level, potion);
-                    potion.dies = dies;
+                    auto& shown = missiles.emplace_back(potion);
+                    shown.unseen = false;
+                    shown.visual_only = true;
+                    lob(level, shown);
+                    potion.unseen = true;
                 };
                 sling(x);
                 missiles.push_back(x);

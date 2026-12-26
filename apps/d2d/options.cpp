@@ -55,13 +55,15 @@ std::optional<int> parse_options(int argc, char** argv, Options& options) {
                    "Preload a classic (not Expansion) character");
     app.add_flag  ("--no-save", options.no_save,
                    "Never write character saves (scripted tests)");
+    app.add_flag  ("--perspective", options.perspective,
+                  "The world leaned back under a camera, as game.exe's -per; needs a GPU renderer");
     app.add_flag  ("--direct", options.direct,
                    "Read loose files under the game folder (data\\global\\excel\\...) before the MPQs, as game.exe's -direct, music and video too");
     app.add_flag  ("--txt", options.txt,
                    "Read the excel tables from their .txt, as game.exe's -txt; else from their .bin, as game.exe does");
     // d2d's own changes to game.exe (deviations.md), most on by default:
     // --toggle trans_roof=off,... Names in kToggles.
-    app.add_option("--toggle", options.toggles, "Turn d2d's deviations on/off: name=on|off[,...] (trans_roof, autoloot, autoparty, pad_controls, click_keys, wasd_move (off by default: W A S D walk and fire none of their keys' functions), coop_lobby, light_grid, splash_centre, unit_slide, hwcursor, direct_casts, dismiss_effects, touch_classic_hud); scalemode=pixelart|nearest|linear");
+    app.add_option("--toggle", options.toggles, "Turn d2d's deviations on/off: name=on|off[,...] (trans_roof, autoloot, autoparty, pad_controls, click_keys, wasd_move (off by default: W A S D walk and fire none of their keys' functions), coloured_light (off by default: lights in their own colours), coop_lobby, hit_flash (off by default: a struck monster flashes in its life's colour), light_grid, look_3d (off by default: the 3D drivers' look: coloured_light, hit_flash, smooth_floors, Perspective and Glide's contrast), smooth_floors (off by default: floors blended between their pixels), splash_centre, unit_slide, hwcursor, direct_casts, dismiss_effects, touch_classic_hud); scalemode=pixelart|nearest|linear");
     app.add_option("--renderer", options.renderer, "What paints the game: software (the CPU, default), vulkan, direct3d12 or metal (also `renderer =` in d2d.cfg)")
         ->check(CLI::IsMember({"software", "vulkan", "direct3d12", "metal"}));
     app.add_flag  ("--list-renderers", "Print the renderers this computer can use, one a line, and exit");
