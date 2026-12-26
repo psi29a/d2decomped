@@ -17,7 +17,8 @@ import pefile
 import unicorn.x86_const
 from unicorn import Uc, UcError, UC_ARCH_X86, UC_MODE_32, UC_HOOK_CODE, UC_HOOK_MEM_INVALID, UC_PROT_ALL
 from unicorn.x86_const import *
-from unicorn.x86_const import UC_X86_REG_EAX, UC_X86_REG_EBX, UC_X86_REG_EDI, UC_X86_REG_ESI
+from unicorn.x86_const import (UC_X86_REG_EAX, UC_X86_REG_EBX, UC_X86_REG_EDI,
+                               UC_X86_REG_EIP, UC_X86_REG_ESI)
 
 import structs
 from mpq_cache import MpqCache
@@ -171,12 +172,16 @@ class Emu:
         """A struct's fields by name (docs/research/re/structs.tsv): e.view("unit", u).mode = 3."""
         return structs.view(self, kind, addr)
 
-    def call(self, addr, *args, ecx=0, edx=0, cdecl=False, limit=0, regs=None):
+    def call(self, addr, *args, ecx=0, edx=0, cdecl=False, limit=0, regs=None,
+             require_return=False):
         """Call one game.exe function with deterministic incoming registers.
 
         ``regs`` supplies custom-convention arguments such as EAX, EBX, ESI,
         and EDI.  Those four registers are cleared when omitted so one oracle
         call cannot accidentally inherit another call's result or arguments.
+        ``require_return`` rejects a stop before the RET_MAGIC sentinel (an
+        instruction-limit stop or a hook that ends the run early); oracles
+        that intentionally stop inside a hook leave it false.
         """
         mu = self.mu
         sp = STACK + STACK_SIZE - 0x1000
@@ -199,6 +204,12 @@ class Emu:
         except UcError as err:
             eip = mu.reg_read(UC_X86_REG_EIP)
             raise RuntimeError(f"emu fault at {eip:08x}: {err}; stack {self.backtrace()}") from None
+        if require_return:
+            eip = mu.reg_read(UC_X86_REG_EIP)
+            if eip != RET_MAGIC:
+                raise RuntimeError(
+                    f"emu call stopped at {eip:08x} before returning to {RET_MAGIC:08x}"
+                    + (f" (limit {limit})" if limit else ""))
         return mu.reg_read(UC_X86_REG_EAX)
 
     def backtrace(self):

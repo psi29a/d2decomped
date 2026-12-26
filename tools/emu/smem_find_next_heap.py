@@ -6,7 +6,7 @@ Run: cd tools/emu && .venv/bin/python smem_find_next_heap.py --exe /path/to/game
 
 # gaps-runs: 004124b0
 
-`FUN_004124b0` (0x4124b0..0x412650, three stack dwords RET 0xc: a hint id, an
+`FUN_004124b0` (0x4124b0..0x412650, Stdcall with three stack dwords and RET 0xc: a hint id, an
 out-word pointer and the report template; its callers include archive_mem_dump
 (archive-mem-dump.md's enumeration loop hands back "the next record, or the end
 of the list") and two sites in FUN_00413100) walks the debug allocator's chunk
@@ -51,7 +51,7 @@ import random
 from pathlib import Path
 
 import emu
-from unicorn.x86_const import UC_X86_REG_EAX, UC_X86_REG_ESI, UC_X86_REG_ESP
+from unicorn.x86_const import UC_X86_REG_EAX, UC_X86_REG_EIP, UC_X86_REG_ESI, UC_X86_REG_ESP
 
 FUNC = 0x4124B0
 NAME = "smem_find_next_heap"
@@ -259,11 +259,13 @@ class Rig:
                 nxt = chain[index + 1][1] if index + 1 < len(chain) else 0
                 machine.mu.mem_write(addr, u32(nxt).to_bytes(4, "little"))
             machine.w32(HEADS + cls * 4, chain[0][1])
-        machine.call(FUNC, hint & M32, self.out_slot, self.template, limit=LIMIT)
+        machine.call(FUNC, hint & M32, self.out_slot, self.template, limit=LIMIT,
+                     require_return=True)
         return {"result": machine.mu.reg_read(UC_X86_REG_EAX),
                 "log": tuple(self.events),
                 "out": machine.r32(self.out_slot),
                 "tmpl": bytes(machine.read(self.template, TEMPLATE_BLOCK)),
+                "eip": machine.mu.reg_read(UC_X86_REG_EIP),
                 "esp": machine.mu.reg_read(UC_X86_REG_ESP)}
 
 
@@ -391,6 +393,13 @@ def check(rig, seed, count, mutation=None):
         if got["log"] != want["log"]:
             return (f"case {number} FUN_{FUNC:08x} inputs={spec[:4]!r} log: "
                     f"{describe('log', got['log'], want['log'])}")
+        if got["eip"] != emu.RET_MAGIC:
+            return (f"case {number} FUN_{FUNC:08x} inputs={spec[:4]!r} eip: "
+                    f"got=0x{got['eip']:08x} want=0x{emu.RET_MAGIC:08x}")
+        entry_stack = emu.STACK + emu.STACK_SIZE - 0x1000
+        if got["esp"] != entry_stack:
+            return (f"case {number} FUN_{FUNC:08x} inputs={spec[:4]!r} esp: "
+                    f"got=0x{got['esp']:08x} want=0x{entry_stack:08x}")
     return None
 
 

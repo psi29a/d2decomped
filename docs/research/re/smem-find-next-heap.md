@@ -20,7 +20,7 @@ cd tools/emu
 
 | Address | Name | Reading | d2d |
 |---|---|---|---|
-| `FUN_004124b0` | `smem_find_next_heap` | Cdecl (id, out slot, template), ret 0xc: one round of a heap-record enumeration — finds the first record after `id` in the shared-memory buckets and fills the caller's 0x130-byte template with it plus the summed stats of that id | not ported |
+| `FUN_004124b0` | `smem_find_next_heap` | Stdcall (id, out slot, template), RET 0xc: one round of a heap-record enumeration — finds the first record after `id` in the shared-memory buckets and fills the caller's 0x130-byte template with it plus the summed stats of that id | not ported |
 
 ## The disassembly
 
@@ -38,7 +38,7 @@ cd tools/emu
 00412579 CMP [EBP-0x4],param_1 (last) / CMP [ESI+4],param_1         ; hit when last==id and node!=id
 00412583 MOV EAX,[ESI+4] / MOV [EBP-0x4],EAX                        ; track the walked id
 00412593 CALL [6cc214] / ADD [EBP+0x10],0x18 / loop to 0x100         ; leave, next class (no wrap)
-004125ac MOV [param_2],0 / XOR EAX,EAX / RET                        ; exhausted: *out = 0, return 0
+004125ac MOV [param_2],0 / XOR EAX,EAX / RET 0xc                   ; exhausted: *out = 0, return 0
 004125c0 MOV [param_2],[node+4] / MOV [template+4],[node+4]         ; the hit fills *out and template
 004125de MOV [template+0x10c],[node+0x5c] / [template+0x11c]=7fffffff
 004125ee CALL 4135d0 (template+8, node+0x60, 0x104)                 ; the name copy (strlcpy)
@@ -46,8 +46,11 @@ cd tools/emu
 00412603 ADD [template+0x114],[node+0x2c]+[node+0x34]               ; regions, +e included
 0041260f ADD [template+0x118],[node+0x30]+[node+0x34]               ; max, +e included
 00412618 ADD [template+0x120],[node+0x14] / 00412621 add +0x18 into +0x124
-00412638 CALL [6cc214] / LEA EAX,[ESI+1] (esi=0 at list end) / RET  ; leave, return 1
+00412638 CALL [6cc214] / LEA EAX,[ESI+1] (esi=0 at list end) / RET 0xc  ; leave, return 1
 ```
+
+The four exits each end `C2 0C 00` (`RET 0xc`), cleaning the three stack arguments;
+the caller pushes them and does not adjust ESP afterwards.
 
 ## What it does
 
@@ -57,7 +60,10 @@ ignorelist.md documents for the allocation path, whose bucket CS at
 `0x776cc0 + c*0x18` this function re-enters through the `[0x6cc218]` /
 `[0x6cc214]` stubs). Callers walk it as an iterator: pass an id, get back the
 next record's id, and stop when a round answers 0 — the loop archive-mem-dump.md
-traces.
+traces. The loop starts that walk with `id = 0`; the local `last` counter is
+also initialized to 0 for each call, so an `id = 0` call can already return the
+first live record whose id is nonzero (the fixed case `hint=0, nodes [block]`
+pins this).
 
 A zero `[0x7788d0]` runs `FUN_00411cd0` first; still zero, the report of
 chat-ignorelist.md fires (`ESI = 0x8510007d`, the format string at `0x6ced18`,
@@ -69,8 +75,10 @@ start from clean dwords.
 
 The scan starts at bucket `id & 0xff` and walks buckets upward with no wrap; a
 dead record (`+0x10` clear) is stepped over without touching the walked id. A
-live record whose id differs from the argument after one carrying the argument's
-id hits: its id goes to `*out` and into `template+4`, `[node+0x5c]` into
+live record whose id differs from the argument after a preceding record carrying
+the argument's id hits; because `last` starts at 0, the first live record whose
+id is nonzero also hits on an `id = 0` call, with no earlier matching id needed.
+The hit's id goes to `*out` and into `template+4`, `[node+0x5c]` into
 `template+0x10c`, the name at `node+0x60` through the bounded copy
 `FUN_004135d0` (at most 259 characters, then the NUL) into `template+8`, and
 `template+0x11c` becomes `0x7fffffff`. The oracle's long-name case pins that
