@@ -22,7 +22,7 @@ off with `--toggle name=off[,name=off...]` (apps/d2d/main.cpp `kToggles`):
 `autoparty` (improvement 7), `pad_controls` (improvement 11), `coop_lobby` (improvement 12),
 `splash_centre` (improvement 14), `click_keys` (improvement 15), `unit_slide` (improvement 16),
 `hwcursor` (improvement 19), `touch_classic_hud` (improvement 20),
-`direct_casts` (improvement 23, off by default), `wasd_move` (improvement 25, off by default: `--toggle wasd_move=on`),
+`item_glow` (improvement 34), `direct_casts` (improvement 23, off by default), `wasd_move` (improvement 25, off by default: `--toggle wasd_move=on`),
 `hit_flash` (improvement 29, off by default),
 `coloured_light` (improvement 30, off by default),
 `smooth_floors` (improvement 32, off by default),
@@ -66,6 +66,7 @@ off with `--toggle name=off[,name=off...]` (apps/d2d/main.cpp `kToggles`):
 | 31 | A player's name of 20 bytes or more in S->C 0x59 | `FUN_0053e8f0` copies the name with the bound 0x7fffffff: past 19 bytes it runs on past the 26-byte packet, over the builder's stack and its cookie (bugs.md 104) | `scmd::assign_player` keeps the name's first 16 bytes, the bytes game.exe's packet holds. No toggle: game.exe's behaviour is a memory overrun | Names are at most 15 characters, so it is latent | no | net/d2gs/scmd.cpp `assign_player`; test_scmd_builders |
 | 32 | Smooth floors | Glide and Direct3D blend a floor's first layer between its pixels where Levels.txt FloorFilter is 1 (`FUN_004de730`, `FUN_0050d6a0`, `FUN_006b9170`); DirectDraw and GDI don't (video-drivers.md "What the 3D drivers add") | Off, as the software drivers; `--toggle smooth_floors=on` draws them on every renderer, and the world blends in RGB with it as with coloured light. A see-through pixel beside a floor's edge counts as the edge's own, so tiles meet without a seam | d2d looks like the software drivers, and only the 3D ones have it | yes, when on | draw_list.cpp `smoothed`; test_floor_look, test_draw_list, test_gpu_renderer |
 | 33 | The 3D drivers' look | Comes with Glide or Direct3D; Glide's Contrast also starts at 0, the power curve that lifts dark colours, where the others start at 100 (`FUN_004f8ea0`, video-drivers.md) | Off; `--toggle look_3d=on` is improvements 29, 30 and 32, Perspective (GPU renderers) and Contrast 0. A Perspective or Contrast in d2d.cfg wins, a toggle named after it too, and Gamma and Contrast are each saved only when moved | One switch, and coloured light's nights stay readable | yes, when on | main.cpp `g_look_3d`; the parts have the tests |
+| 34 | Items on the ground glow | An item lies there unlit but by the lights round it, its label shown with Alt or under the cursor | Each magic, rare, set, unique or crafted item, quest item and rune lights the ground in its label's colour (stronger): a glow on the floor, a soft light the walls shade, and a beam over sets, uniques, quest items and runes from Vex up. It shows no more than the label's colour does, but without Alt. The light is the picture's alone: no monster sees by it. In its own colour only with `coloured_light`, plain otherwise; the glow has its colour either way. `--toggle item_glow=off` | A good drop is easy to miss; a player asked for something like Diablo 3's | yes | item_glow.cpp; test_item_glow |
 
 ## Approximations
 

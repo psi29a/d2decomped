@@ -38,7 +38,11 @@ int main() try {
     set_footprint(town, gate, true);
     const auto blocked = [&] { return town.blocked(4.1f, 4.1f, gate.stamp); };
     assert(blocked());
+    const auto shut = town.footprint_changes;
+    set_footprint(town, gate, true);
+    assert(town.footprint_changes == shut);                     // as it was already
     world.operate(0, 1000);
+    assert(town.footprint_changes != shut);
     assert(world.doors.at({ &town, 0 }).mode == 1 && !blocked());
     const std::uint32_t on_ms = 1000 + std::uint32_t(object_op_ticks(gate)) * kTickMs;
     assert(object_op_ticks(gate) == 13);

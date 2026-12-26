@@ -342,6 +342,7 @@ target_sources(d2d PRIVATE
     render/gpu_screen.cpp
     render/hit_flash.cpp
     render/ingame.cpp
+    render/item_glow.cpp
     render/object_frames.cpp
     render/perspective.cpp
     render/tile_blit.cpp
