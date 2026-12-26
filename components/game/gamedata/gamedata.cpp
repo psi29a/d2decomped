@@ -692,6 +692,32 @@ std::optional<NearHolder> near_room_holder(const GameData& game_data, const Leve
     return std::nullopt;
 }
 
+// FUN_00554ea0 -> FUN_0064e7b0 -> FUN_0064dea0: the spot search starts in the room holding the
+// target (FUN_00554ea0's FUN_00463740 from the caster's room) and asks FUN_00463740 of each subtile
+// from the room the last lookup found (ECX = [EBP + 8], rewritten at 0x64e043 and 0x64e13c before the
+// collision test, FUN_0064d9b0): a subtile no room holds is skipped. The grid d2d keeps per level reads
+// open where no room is (a preset's last DS1 column and row, room_rects; the gaps between a maze's
+// rooms), where game.exe has no room at all: without the test a blocked target could slide there.
+std::optional<std::pair<int, int>> room_warp_spot(const GameData& game_data, const Level& level, int x, int y, const Spawning* spawning) {
+    const float cell_x = (float(x) + 0.5f) / 5, cell_y = (float(y) + 0.5f) / 5;
+    const Level* holder = &level;
+    int room = room_holding(room_rects(level), level, cell_x, cell_y);
+    for (std::size_t index = 0; room < 0 && index < level.nearby.size(); ++index) {
+        const auto& neighbour = level.nearby[index];
+        room = room_holding(room_rects(*neighbour.level), *neighbour.level, cell_x - float(neighbour.dx), cell_y - float(neighbour.dy));
+        if (room >= 0) holder = neighbour.level;
+    }
+    if (room < 0) return std::nullopt;
+    NearHolder current{ holder, std::size_t(room) };
+    return level.warp_spot(x, y, [&](int sub_x, int sub_y) {
+        const int at_x = sub_x + (level.world_x - current.level->world_x) * 5, at_y = sub_y + (level.world_y - current.level->world_y) * 5;
+        const auto found = near_room_holder(game_data, *current.level, current.room, at_x, at_y, spawning);
+        if (!found) return false;
+        current = *found;
+        return true;
+    });
+}
+
 // A player's Leap start (srvstfunc 40, FUN_005d9d50) asks FUN_005d9ce0 of the
 // skill's target point (FUN_0056d2c0) before FUN_005d9a10 pulls it back to
 // aurarange: the caster in a room (FUN_00620bb0), the point in that room or
