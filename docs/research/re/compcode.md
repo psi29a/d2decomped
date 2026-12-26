@@ -189,7 +189,22 @@ d2d: type 0 is `rules::unit_weapon_class` (`tests/test_unit_weapon_class.cpp`), 
 modes (`Fight::player_anim` → `GameData::composite_timing`). The look bytes' class (`FUN_00504af0`,
 `compcode::weapon_class`) differs where it reads items this doesn't: a broken or flagged weapon (here
 hth), two claws (ht1 there, ht2 here), a Barbarian's pair (by hand there, by the wielded weapon here).
-The hero is still drawn by the look bytes' class (`Scene::composite`; a ponytail note at `player_anim`).
+The hero is drawn by this class too (below).
+
+**Which class draws the unit** (traced 2026-12-25). `FUN_00504af0` has two callers, `FUN_00504f80` (a
+list row's preview built by `FUN_00447fd0`) and `FUN_005066c0` (char-select and lobby previews; its other
+callers are the screens in `char-select.md`, not individually traced): both store its answer in the preview composite's +0x24, which
+`FUN_00504040` only validates. The in-game unit's COF name is `FUN_0046e740` -> `FUN_0064fa00(unit, name, &wclass,
+full 1, special 1, inv, mode)` -> `FUN_0064f5b0`, whose player branch asks `FUN_0064f060` about the unit (the
+rows above), so the in-game COF name is not taken from the look bytes (`FUN_0046e740`'s own callers are not walked up to the draw loop). The layers' own DCC names use the COF's per-layer
+weapon class, as d2d's `load_composite` does. With `special` set, mode 0 / 0x11 answer `hth` without the resolver and
+mode 0xb keeps the answer only for `1hs 1ht 1js 1jt 1ss 1st`, else `hth`.
+
+d2d: `rules::draw_weapon_class` (`rules::unit_weapon_class` through `rules::player_cof_class`,
+`tests/test_player_cof_class.cpp`; `tools/emu/player_cof_class.py` runs `FUN_0064f5b0` over the 14 tokens x 20
+modes against it). `Scene::composite` takes the class (its cache keyed by it): the hero's draw (`session/draw.cpp`,
+`view_seq`) passes it off the worn items, and a corpse, in mode 0's look, `hth`. Another player
+(`net.cpp`, `View::others`) still draws by the look bytes' class: not traced (the View carries no items).
 
 ## Disguise: `FUN_00645270`, `FUN_00645190`
 
