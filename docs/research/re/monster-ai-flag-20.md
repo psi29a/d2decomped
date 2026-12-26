@@ -14,6 +14,7 @@ only caller is the teleport MonUMod init `FUN_005a1600`, at `0x5a163e`
 005dd25c  TEST ECX,ECX
 005dd25e  JZ 0x005dd265                   ; no data: EAX = 0
 005dd260  MOV EAX, dword ptr [ECX + 0x28] ; AI-control block
+005dd263  JMP 0x005dd267                   ; resolved: keep EAX
 005dd265  XOR EAX,EAX                     ; failed resolve: EAX = 0
 005dd267  TEST EDX,EDX
 005dd269  JZ 0x005dd271

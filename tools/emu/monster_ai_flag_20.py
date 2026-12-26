@@ -19,7 +19,7 @@ sets or clears bit 0x20 of the word at block +8:
 There is no check on EAX itself: a failed resolve writes the word at
 address 8 and faults. The oracle treats that fault as the claim for the
 invalid-unit cases, checking the faulting instruction (`0x5dd26b` for the
-OR, `0x5dd271` for the AND).
+OR, `0x5dd271` for the AND) and that EAX is zero, so the address is 8.
 
 ## The oracle
 
@@ -49,6 +49,7 @@ import struct
 from pathlib import Path
 
 import emu
+from unicorn.x86_const import UC_X86_REG_EAX
 
 FUNC = 0x5DD250                  # set or clear bit 0x20 of the AI flag word
 UNIT_TYPE = 1                    # [unit] must be this, else the resolve fails
@@ -164,6 +165,9 @@ def compare(machine, seed, count, mutation=None):
                 return f"case {number}: faulted ({error}) but the model says ok"
             if want[1] not in str(error):
                 return f"case {number}: fault at {error}, the model says {want[1]}"
+            eax = machine.mu.reg_read(UC_X86_REG_EAX)
+            if eax != 0:
+                return f"case {number}: faulted with EAX {eax:#x}, expected 0 (address 8)"
             continue
         if want[0] == "fault":
             return f"case {number}: returned but the model says a fault at {want[1]}"

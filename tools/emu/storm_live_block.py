@@ -23,8 +23,9 @@ plus the two forwarded stack words and answers a random value read nowhere. The
 model computes the report events (codes and forwarded words) and the final EAX
 from the planted block before the call runs; fixed cases cover each exit path —
 null with and without a report, bad tag reported and silent, bit 2 beating bit 0,
-matching trailing word, wrong trailing word reported and silent, no flag bits —
-plus random ones. Twelve planted defects (`tag_offset_wrong`, `tag_word_swapped`,
+matching trailing word with a deterministic nonzero delta, wrong trailing word
+reported and silent (including a fixed zero-delta case), no flag bits — plus
+random ones. Twelve planted defects (`tag_offset_wrong`, `tag_word_swapped`,
 `bit2_bit0_swapped`, `reject_bit_missing`, `tail_ignore_byte`,
 `tail_keep_minus10_lost`, `tail_compare_inverted`, `codes_swapped`,
 `report_always`, `eax_from_report`, `tail_fail_returns_0`, `args_not_forwarded`)
@@ -97,8 +98,12 @@ class Rig:
             m.mu.mem_write(user - 5, struct.pack("<B", case["flags"]))
             m.mu.mem_write(user + 4, struct.pack("<H", DECOY))   # nothing reads it: the tag_offset_wrong target
         if case["ptr"]:
-            u16 = rng.randrange(8, TAIL_MAX_U16)
-            delta = rng.randrange(0, 8)
+            delta = case.get("delta")
+            if delta is None:
+                delta = rng.randrange(0, 8)
+            u16 = case.get("u16")
+            if u16 is None:
+                u16 = rng.randrange(delta + 10, TAIL_MAX_U16)
             tail = TAIL_OK if case["tail_ok"] else DECOY
             m.mu.mem_write(user - 8, struct.pack("<H", u16))
             m.mu.mem_write(user - 6, struct.pack("<B", delta))
@@ -173,9 +178,12 @@ def fixed_cases():
         dict(name="bad_tag_reported", ptr=1, report=1, tag_ok=False, flags=0, tail_ok=True),
         dict(name="bad_tag_silent", ptr=1, report=0, tag_ok=False, flags=0, tail_ok=True),
         dict(name="bit2_beats_bit0", ptr=1, report=1, tag_ok=True, flags=0x3, tail_ok=True),
-        dict(name="tail_match_silent", ptr=1, report=1, tag_ok=True, flags=0x1, tail_ok=True),
-        dict(name="tail_bad_reported", ptr=1, report=1, tag_ok=True, flags=0x1, tail_ok=False),
-        dict(name="tail_bad_silent", ptr=1, report=0, tag_ok=True, flags=0x1, tail_ok=False),
+        dict(name="tail_match_silent", ptr=1, report=1, tag_ok=True, flags=0x1, tail_ok=True,
+             delta=3, u16=21),   # nonzero delta separates the ignored-byte tail mutants
+        dict(name="tail_bad_reported", ptr=1, report=1, tag_ok=True, flags=0x1, tail_ok=False,
+             delta=0, u16=12),   # zero-delta coverage
+        dict(name="tail_bad_silent", ptr=1, report=0, tag_ok=True, flags=0x1, tail_ok=False,
+             delta=6, u16=17),
         dict(name="no_flag_bits", ptr=1, report=1, tag_ok=True, flags=0x0, tail_ok=False),
     ]
     for case in cases:
