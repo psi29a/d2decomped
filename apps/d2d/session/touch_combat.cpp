@@ -102,7 +102,7 @@ auto ClientSession::teleport_spot(const UnitState& unit, float x, float y) const
     const auto rooms = missile_rooms(*scene, *level, unit.x, unit.y, &world.fight.spawning);
     if (!std::ranges::any_of(rooms, [&](const auto& room) { return sub_x >= room[0] && sub_y >= room[1] && sub_x < room[0] + room[2] && sub_y < room[1] + room[3]; })) return std::nullopt;
     if (level->teleport == 2 && !pad_sees(unit, x, y)) return std::nullopt;
-    const auto spot = level->warp_spot(spot_x, spot_y);
+    const auto spot = room_warp_spot(*scene, *level, spot_x, spot_y, &world.fight.spawning);
     if (!spot) return std::nullopt;
     if (*spot == std::pair{ spot_x, spot_y }) return std::pair{ x, y };
     return std::pair{ (float(spot->first) + .5f) / 5, (float(spot->second) + .5f) / 5 };
@@ -185,7 +185,7 @@ touch::Target ClientSession::resolve_skill(PadPlayer& player_pad, int skill, flo
             const int sub_x = spot_x + level->world_x * 5, sub_y = spot_y + level->world_y * 5;
             return sub_x >= room[0] && sub_y >= room[1] && sub_x < room[0] + room[2] && sub_y < room[1] + room[3];
         })) target.valid = false;
-        const auto spot = level->warp_spot(spot_x, spot_y);
+        const auto spot = room_warp_spot(*scene, *level, spot_x, spot_y, &world.fight.spawning);
         if (!spot) target.valid = false;
         else if (*spot != std::pair{ spot_x, spot_y }) {
             target.x = (float(spot->first) + .5f) / 5; target.y = (float(spot->second) + .5f) / 5;
