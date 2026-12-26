@@ -4,6 +4,7 @@
 // test-includes: apps/d2d
 // The Perspective option's camera against game.exe's own runs (perspective_cases.inc, tools/emu/perspective.py), and
 // the warps that lean a flat picture back by it.
+#include "common.hpp"
 #include "render/draw_list.hpp"
 #include "render/perspective.hpp"
 #include "screen.hpp"
@@ -96,6 +97,18 @@ int main() try {
         const auto on_floor = put(floor->planes[0], 580, row);
         check(close(put(last, 580, row), on_floor[0], on_floor[1], .02), std::format("a direction {} wall's foot", direction));
     }
+    // The UI's band of a wide view sees what the whole view does, a side panel open too.
+    d2d::client::g_view_width = 1400;
+    for (const int side : { 0, 1, 2 }) {
+        d2d::client::g_drawn.panel_side = side;
+        const auto whole = Perspective(1400).unit(1000, 420), band = Perspective(800).unit(700, 420);
+        check(whole.x == band.x + 300 && whole.y == band.y && whole.scale == band.scale, std::format("the band's camera, panel side {}", side));
+    }
+    d2d::client::g_drawn.panel_side = 0;
+    d2d::client::g_view_width = 800;
+    const auto left_of_band = Perspective(800).cursor(-100, 300), in_whole = Perspective(1400).cursor(200, 300);
+    check(left_of_band[0] == in_whole[0] - 300 && left_of_band[1] == in_whole[1] && left_of_band[0] != -100, "the pointer left of the band");
+    check(Perspective(800).cursor(-1, -1) == std::array{ -1, -1 }, "no pointer");
     // Painted: every pixel of a warped cel is its flat one's.
     std::array<d2d::palette::Rgba, 256> colours{};
     for (std::size_t index = 0; index < colours.size(); ++index) colours[index] = { std::uint8_t(index), 0, 0, 0xFF };

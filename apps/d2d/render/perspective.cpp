@@ -54,9 +54,9 @@ constexpr std::array<std::array<int, 6>, 10> kWallFeet{ {
 
 }  // namespace
 
-// The view's shift under a side panel (FUN_004de260's quarter) moves the camera's middle with it.
+// The world view's shift under a side panel (FUN_004de260's quarter) moves the camera's middle with it, in the UI's band of it too.
 Perspective::Perspective(int screen_w)
-    : on_(perspective_on()), screen_w_(screen_w), middle_x_(screen_w / 2 - d2d::rules::panel_view_shift(g_drawn.panel_side, screen_w)) {}
+    : on_(perspective_on()), screen_w_(screen_w), middle_x_(screen_w / 2 - d2d::rules::panel_view_shift(g_drawn.panel_side, g_view_width)) {}
 
 Placed Perspective::unit(int flat_x, int flat_y, bool tall) const {
     if (!on_) return { flat_x, flat_y };
@@ -82,7 +82,7 @@ Placed Perspective::floor(int flat_x, int flat_y) const {
 }
 
 std::array<int, 2> Perspective::cursor(int mouse_x, int mouse_y) const {
-    return on_ && mouse_x >= 0 && mouse_y >= 0 ? d2d::rules::flat_cursor(mouse_x, mouse_y, screen_w_) : std::array{ mouse_x, mouse_y };
+    return on_ && mouse_y >= 0 ? d2d::rules::flat_cursor(mouse_x, mouse_y, screen_w_) : std::array{ mouse_x, mouse_y };
 }
 
 Warp::Plane Perspective::plane(double foot, double along, double down, int middle_y) const {
