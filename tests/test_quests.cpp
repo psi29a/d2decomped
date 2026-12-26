@@ -5,6 +5,7 @@
 #include <level_ids.hpp>
 #include <monster_ids.hpp>
 #include <quests.hpp>
+#include <quests_act4.hpp>
 #include <quests_act5.hpp>
 
 #include <algorithm>
@@ -343,6 +344,10 @@ int main() try {
     assert(quest_log(log_bits, 4, 5, 6, 6) == 12 && quest_log(log_bits, 4, 6, 13, 6) == 12);   // Cain: missed the rescue
     quest::set(log_bits, 4, 13);
     assert(quest_log(log_bits, 4, 5, 6, 6) == 6);
+    // a2q3 (record 10, quest 11: 0x544012) keeps its log 4 when it's over; a2q2 (quest 10) doesn't.
+    assert(quest_log(log_bits, 11, 4, 4, 4) == 4 && quest_log(log_bits, 11, 4, 3, 4) == 12 && quest_log(log_bits, 10, 4, 4, 4) == 12);
+    // a4q1 and a4q3 are over from state 4 (+0xd: 0x5b42b0, 0x5b6610).
+    assert((IzualQuest{ .state = 4, .log = 4 }.log_state(log_bits)) == 12 && (HellforgeQuest{ .state = 4, .log = 1 }.log_state(log_bits)) == 12);
 
     // The log (FUN_004a1950): hidden till there's something to say.
     QuestBits text_bits{};

@@ -98,7 +98,7 @@ struct IzualQuest {
     [[nodiscard]] std::vector<QuestMsg> talk(const QuestBits& quest_bits, int npc, int player) const;
     // The "!".
     [[nodiscard]] bool alert(const QuestBits& quest_bits, int npc) const;
-    [[nodiscard]] int log_state(const QuestBits& quest_bits) const { return quest_log(quest_bits, kQuest, state, log, 5); }
+    [[nodiscard]] int log_state(const QuestBits& quest_bits) const { return quest_log(quest_bits, kQuest, state, log, 4); }
 };
 
 // The Hellforge (a4q3.cpp, word 0x1b, FUN_005b6610). State: 0 shut, 1 open
@@ -151,7 +151,7 @@ struct HellforgeQuest {
     [[nodiscard]] std::vector<QuestMsg> talk(const QuestBits& quest_bits, int npc, bool stone, int player) const;
     // The "!".
     [[nodiscard]] bool alert(const QuestBits& quest_bits, int npc) const;
-    [[nodiscard]] int log_state(const QuestBits& quest_bits) const { return quest_log(quest_bits, kQuest, state, log, 5); }
+    [[nodiscard]] int log_state(const QuestBits& quest_bits) const { return quest_log(quest_bits, kQuest, state, log, 4); }
 };
 
 // Terror's End (a4q2.cpp, word 0x1a, FUN_005b54c0). State: 0 shut, 1 open

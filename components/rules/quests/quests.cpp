@@ -101,7 +101,7 @@ int quest_log(const QuestBits& quest_bits, int quest, int state, int log, int do
     if (state < done) return b14 || (quest == 4 && log == 6 && !b13) ? 12 : log;
     if (b13) return log;
     if (quest == 4 && b14) return state == 6 ? 12 : log;
-    return quest == 10 ? (log != 4 ? 12 : 4) : 12;
+    return quest == 11 && log == 4 ? 4 : 12;
 }
 
 PalaceSpots palace_spots(const QuestBits& game_bits, bool tombs_open, int tombs_state) {
