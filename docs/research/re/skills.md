@@ -3441,6 +3441,26 @@ cited module, not a quoted assert.
   the local player (`FUN_00463dd0`) with no item (owner -1), so the picker
   never lists a skill the player only started. d2d's start adds no skill:
   the picker's level comes from the save and the stats alone.
+- **FUN_004aa1f0** (`picker_count_line`, 0x4aa1f0..0x4aa399, `ret 0xc`): the count
+  an item entry keeps. ECX a record whose first word goes to `FUN_004e6ce0` (its +8
+  then its +0xa string id), EDX a state word, and three stack words a number, a box's
+  left edge and that box's bottom edge. It reads the cursor twice — `FUN_00468730` /
+  `FUN_00468740`, the rounds at 0x4aa202 and 0x4aa23e — against the 0x30 x 0x30 box
+  `[left, left + 0x30] x [bottom - 0x30, bottom]`: the state keeps 1 when the cursor is
+  outside that box or came in as 1, and inside the box it becomes 0 unless it was already
+  1. The second round ending outside returns keeping nothing, so this only ever hands a
+  hover text over while the cursor sits on the entry's own square. Otherwise
+  `FUN_00524a30` resolves id 0xf9e (the line break) into EBX, `FUN_004e6ce0` reads the
+  record's two ids, `FUN_005267e0` copies the second one's text into a 0x200-byte local
+  at -0x228 and `FUN_00526700` appends that break, the texts of 0x105c and 0xf9d, then
+  the number written `%i` (0x6d6454) by wsprintfA into a scratch at -0x28 and decoded by
+  `FUN_00526320` from there — handed nine on the stack it keeps eight units, so a
+  nine-character count arrives with its last character dropped — then the break again and
+  the first id's text. That string goes to `FUN_00502280`, which keeps the hover text and
+  its place (char-panel.md): the box's left edge in EDX, `bottom - 0x32` and the state
+  word on the stack, then 1. d2d lists such an entry (`skills/bar.hpp`) with no counterpart
+  of this draw yet; nothing else cites the function. Run:
+  `cd tools/emu && .venv/bin/python picker_count_line.py --exe /path/to/game.exe --mutation-check`.
 - **FUN_004aa7e0**(): the picker rebuild. Zeroes `0x7c0300` (0x3c5 bytes),
   sets the 60 ints at `0x7c05d0` to -1, zeroes `0x7c06c0`, then calls
   `FUN_004aa3a0` twice on one side (the asm in the paragraph above).
