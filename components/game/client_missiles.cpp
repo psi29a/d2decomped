@@ -354,6 +354,26 @@ void cold_burst(const ClientMissiles& client, Missile& missile) {
     }
 }
 
+// FUN_004cf640 (client hit 14: freezingarrow, glacialspike, monglacialspike): a freezingarrowexp1 on it, and
+// CltHitSubMissile2 there for each way of one of three sets (0x6db008: a count, then the ways), all turned by the same
+// eighth, facing the subtile next to it that way (0x6dafc8 / 0x6dafe8, FUN_00649ef0). They stand: both rows have no Vel.
+void ice_burst(const ClientMissiles& client, Missile& missile) {
+    static constexpr std::array<std::array<int, 4>, 3> kWays{ { { 0, 1, 4, 5 }, { 0, 2, 4, 6 }, { 0, 3, 5, -1 } } };
+    static constexpr std::array<int, 8> kWayX{ 0, 1, 1, 1, 0, -1, -1, -1 }, kWayY{ 1, 1, 0, -1, -1, -1, 0, 1 };
+    const auto &blast = missile.info->clt_hit_subs[0], &spray = missile.info->clt_hit_subs[1];
+    if (blast) client.laid.push_back(standing(client, missile, *blast, missile.x, missile.y));
+    if (!spray) return;
+    auto& seed = client_seed(client.level, missile);
+    const auto& ways = kWays[seed.next() % kWays.size()];
+    const auto turned = seed.next() & 7;
+    for (const int way : ways) {
+        if (way < 0) break;
+        const auto facing = std::size_t(way + turned) & 7;
+        client.laid.emplace_back(standing(client, missile, *spray, missile.x, missile.y)).dir =
+            missile_facing(missile.x, missile.y, float(kWayX[facing]) / 5, float(kWayY[facing]) / 5);
+    }
+}
+
 }  // namespace
 
 // Client do 13 (FUN_004d3f10, table 0x72a398 + 4 x 13): Blizzard's centre as the client's own (Skills.txt
@@ -448,6 +468,7 @@ void client_missile_hit(const ClientMissiles& client, Missile& missile, bool on_
         case 12:                                   // FUN_004cf500 (immolationarrow), its radius and frames as Fight::burst read them
             if (missile.clt_burn) scatter(client, missile, subs, 3, missile.clt_burn->first, missile.clt_burn->second, info.clt_hit_pars[1]);
             break;
+        case 14: ice_burst(client, missile); break;
         case 19:                                   // 0x4cfc80 (the blizzards' shards, Andariel's debris): one of CltHitSubMissile1..2 by number
             if (!info.clt_rows.empty()) here(info.clt_rows[std::size_t(info.clt_rows.size() > 1 ? client_seed(client.level, missile)(int(info.clt_rows.size())) : 0)]);
             break;

@@ -85,6 +85,7 @@ struct Rows {
         auto& rock = kind(1013); rock.clt_hit = 41; rock.clt_rows = { at(365), at(366) };
         auto& cold = kind(1014); cold.clt_hit = 48; cold.clt_rows = { at(88), at(89), at(417) };
         auto& meteor = kind(1015); meteor.clt_hit = 50; meteor.clt_hit_pars = { 10, 15, 0 }; meteor.clt_hit_subs = { at(456), at(423), nullptr, nullptr };
+        auto& spike = kind(96); spike.clt_hit = 14; spike.clt_hit_subs = { at(88), at(89), nullptr, nullptr };
         auto& potion = kind(7); potion.clt_hit = 3; potion.clt_hit_subs[0] = at(51); potion.clt_rows = { at(52), at(53), at(54) };
         auto& immolation = kind(85); immolation.clt_hit = 12; immolation.clt_hit_pars = { 0, 75, 0 }; immolation.clt_hit_subs = { at(69), at(104), at(105), nullptr };
         auto& shard = kind(8); shard.clt_hit = 19; shard.clt_rows = { at(163), at(164), at(165) };
@@ -147,7 +148,8 @@ std::string line_of(const Level& level, Rows& rows, const Case& given) {
     if (given.kind == "bone" || given.kind == "blood" || given.kind == "gore" || given.kind == "fists") return cast_line(given);
     static const std::map<std::string, int> kRow{ { "do4", 1 }, { "do6", 2 }, { "do17", 9 }, { "do20", 1 }, { "do21", 4 }, { "do22", 5 }, { "do28", 6 }, { "do36", 363 },
                                                   { "hit1", 62 }, { "hit3", 7 }, { "hit12", 85 }, { "hit19", 8 },
-                                                  { "do35", 1012 }, { "do42", 379 }, { "hit39", 10 }, { "hit41", 1013 }, { "hit48", 1014 }, { "hit50", 1015 } };
+                                                  { "do35", 1012 }, { "do42", 379 }, { "hit39", 10 }, { "hit41", 1013 }, { "hit48", 1014 }, { "hit50", 1015 },
+                                                  { "hit14", 96 } };
     const auto row = kRow.find(given.kind);
     if (row == kRow.end()) throw std::invalid_argument("no kind " + given.kind);
     std::vector<Missile> laid;
@@ -182,7 +184,7 @@ std::string line_of(const Level& level, Rows& rows, const Case& given) {
     }
     for (const auto& made : laid) {
         const bool flies = made.velocity_x != 0 || made.velocity_y != 0 || made.motion.toss.frames > 0;
-        if (given.kind == "hit48") {
+        if (given.kind == "hit48" || given.kind == "hit14") {
             // A freezingarrowexp2 by the subtile it faces, a chunk by its throw's frames and its pace.
             static constexpr std::array<std::pair<int, int>, 8> kRound{ { { 0, 1 }, { 1, 1 }, { 1, 0 }, { 1, -1 }, { 0, -1 }, { -1, -1 }, { -1, 0 }, { -1, 1 } } };
             const auto faced = std::ranges::find_if(kRound, [&](const auto& off) { return missile_facing(made.x, made.y, float(off.first) / 5, float(off.second) / 5) == made.dir; });
@@ -286,6 +288,29 @@ void in_flight(const Level& level, Rows& rows) {
     assert(trails >= 18 && trails <= 20);                               // over a subtile a frame: one trail each
 }
 
+// Hit 14 (FUN_004cf640) in our own games: a hero's Glacial Spike bursts into the ice where it strikes, a freezingarrowexp1
+// and three or four freezingarrowexp2; with no AlwaysExplode, not where its Range runs out.
+void ice(const Level& level, Rows& rows) {
+    for (const bool strikes : { true, false }) {
+        std::vector<Missile> missiles;
+        auto& spike = missiles.emplace_back();
+        spike.info = rows.at(96);
+        spike.x = spike.y = centre(50);
+        spike.velocity_x = missile_speed(8 * 256);
+        spike.aim_at = std::pair{ centre(90), centre(50) };
+        spike.friendly = true;
+        spike.dies = 10 * 40;
+        std::array<Foe, 1> nobody{};
+        d2d::rules::Rng rng{ 7 };
+        for (std::uint32_t now = 40; now <= 12 * 40; now += 40)
+            missiles_update(level, missiles, std::span<Foe>(nobody.data(), 0), rng, now, [](float, float) { return std::vector<std::array<int, 4>>{}; },
+                            [&](Missile&) { return strikes && now == 5 * 40; }, [](int) { return true; }, [](Missile&) {});
+        const auto count = [&](int id) { return std::ranges::count_if(missiles, [&](const Missile& made) { return made.info->id == id && made.visual_only && made.born == 5 * 40; }); };
+        if (strikes) assert(count(88) == 1 && (count(89) == 3 || count(89) == 4) && std::ssize(missiles) == 1 + count(89));
+        else assert(missiles.empty());
+    }
+}
+
 // A sub the server's hit function lays there too isn't laid twice (hit 55: a volcano's debris).
 void once(const Level& level) {
     GameData::MissileInfo rock, blast, fire;
@@ -351,9 +376,10 @@ int main(int argc, char** argv) try {
     }
     looks(level, rows);
     in_flight(level, rows);
+    ice(level, rows);
     once(level);
     undrawn_owner(level);
-    std::printf("OK: %zu cases as game.exe's, looks, trails, ends and hit 34\n", std::size(kCases));
+    std::printf("OK: %zu cases as game.exe's, looks, trails, the ice, ends and hit 34\n", std::size(kCases));
     return 0;
 } catch (const std::exception& error) {
     std::fprintf(stderr, "test_client_missiles: %s\n", error.what());

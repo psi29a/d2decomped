@@ -14,6 +14,7 @@
 
 #include <ai/units.hpp>
 #include <client_ask.hpp>
+#include <client_missiles.hpp>
 #include <colour_text.hpp>
 #include <combat.hpp>
 #include <cues.hpp>
@@ -143,6 +144,7 @@ void ClientSession::net_launch_missile(const NetGame::Unit& caster, const std::s
         host_cell(caster.x, level->world_x), host_cell(caster.y, level->world_y),
         host_cell(aim.first, level->world_x), host_cell(aim.second, level->world_y), born);
     missile.client_seed = d2d::game::client_unit_seed(*level, d2d::game::room_of(*level, missile.x, missile.y));
+    missile.client_seeded = true;
     if (slung || lobbed) d2d::game::lob(*level, missile);
     net_missiles.push_back({std::move(missile), caster.cast_target, born});
 }
@@ -244,27 +246,10 @@ void ClientSession::net_step_missiles() {
             }
             if (flying && (!hit || !missile.info->collide_kill)) continue;
             if (make_impact && missile.info->clt_hit == 14) {
-                // FUN_004cf640: the centre cel, then three or four ejecta
-                // cels from the same point, with the missile's seed.
-                const auto add = [&](const auto* row, float aim_x, float aim_y) {
-                    if (row) effects.push_back({host_missile(*row, missile.level, missile.x, missile.y,
-                        aim_x, aim_y, shown.stepped), std::nullopt, shown.stepped});
-                };
-                add(missile.info->clt_hit_subs[0], missile.x, missile.y);
-                static constexpr std::array<std::array<int, 4>, 3> kSpokes{{
-                    {0, 1, 4, 5}, {0, 2, 4, 6}, {0, 3, 5, -1},
-                }};
-                static constexpr std::array<int, 8> kSpokeX{0, 1, 1, 1, 0, -1, -1, -1};
-                static constexpr std::array<int, 8> kSpokeY{1, 1, 0, -1, -1, -1, 0, 1};
-                auto& seed = missile.client_seed;
-                const auto& offsets = kSpokes[seed.next() % kSpokes.size()];
-                const auto base = seed.next() & 7u;
-                for (const int offset : offsets) {
-                    if (offset < 0) break;
-                    const auto dir = (base + std::size_t(offset)) & 7u;
-                    add(missile.info->clt_hit_subs[1], missile.x + float(kSpokeX[dir]) / 5,
-                        missile.y + float(kSpokeY[dir]) / 5);
-                }
+                std::vector<d2d::game::Missile> laid;
+                std::vector<int> undrawn;
+                d2d::game::client_missile_hit({ *level, shown.stepped, laid, undrawn }, missile, hit);
+                for (auto& made : laid) effects.push_back({ std::move(made), std::nullopt, shown.stepped });
             }
             return true;
         }

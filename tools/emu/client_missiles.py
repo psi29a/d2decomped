@@ -26,6 +26,7 @@ A case is `id kind seed_lo seed_hi time way_x way_y`. Kinds:
     hit41   0x4d1f50 with FUN_004c7700 (rows 365, 366), its target its own subtile
     hit48   FUN_004d2760 (rows 88, 89, 417: 15 frames, pace 1152; its frames and pace)
     hit50   FUN_004d0b90 (rows 456 and 423, 10 tries)
+    hit14   FUN_004cf640 (rows 88, 89 and the subtile each faces)
 And of the casts (components/game/fight/client_casts.cpp), at the target the caster's spot + (way_x, way_y):
     bone    FUN_004f3680 (row 218)
     blood   FUN_004c9490 (rows 18..20), its caster standing
@@ -40,9 +41,9 @@ import sys
 
 MASK = 0xFFFFFFFF
 KINDS = ("do4", "do6", "do17", "do20", "do21", "do22", "do28", "do36", "hit1", "hit3", "hit12", "hit19", "bone", "blood", "gore", "fists",
-         "do35", "do42", "hit39", "hit41", "hit48", "hit50")
+         "do35", "do42", "hit39", "hit41", "hit48", "hit50", "hit14")
 CASTS = ("bone", "blood", "gore", "fists")
-THROWN = ("do35", "do42", "hit39", "hit41", "hit48", "hit50")
+THROWN = ("do35", "do42", "hit39", "hit41", "hit48", "hit50", "hit14")
 AT_X, AT_Y = 60, 70
 
 
@@ -96,6 +97,7 @@ def game(path, exe_path):
         "do35": row(12), "do42": 379, "hit39": row(10), "hit41": row(13), "hit48": row(14), "hit50": row(15),
         "do36": 363, "hit1": 62, "hit3": row(7, [(0x2C, 51), (0x2E, 52), (0x30, 54)]), "hit12": 85, "hit19": row(8, [(0x2C, 163), (0x2E, 165)]),
         "bone": 0, "blood": 0, "gore": 0, "fists": 0,
+        "hit14": row(96, [(0x2C, 88), (0x2E, 89)]),
     }
     row(379, [(0x96, 200)], [(0x38, 25), (0x3C, 150)])
     child, child_path = exe.alloc(0x200), exe.alloc(0x200)
@@ -237,7 +239,7 @@ def game(path, exe_path):
                 exe.call(0x4D0B90, 10, 15, 456, 423, regs={"eax": unit})
             else:
                 exe.call({"do35": 0x4D72C0, "do42": 0x4D66E0, "hit39": 0x4D1EC0, "hit41": 0x4D1F50, "hit48": 0x4D2760, "do4": 0x4D34E0, "do6": 0x4D3630, "do17": 0x4D44B0, "do20": 0x4D47F0, "do21": 0x4D48B0, "do22": 0x4D49F0, "do28": 0x4D5200,
-                          "do36": 0x4D7400, "hit3": 0x4CF300, "hit19": 0x4CFC80}[kind], ecx=unit)
+                          "do36": 0x4D7400, "hit3": 0x4CF300, "hit19": 0x4CFC80, "hit14": 0x4CF640}[kind], ecx=unit)
             if kind in ("do20", "do22"):
                 signed = [value - (1 << 32) if value >> 31 else value for value in (now["x"] & MASK, now["y"] & MASK)]
                 made.append(f"way {signed[0]} {signed[1]} 0")
