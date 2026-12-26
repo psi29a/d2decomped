@@ -827,12 +827,15 @@ auto ClientSession::net_overlay() -> void {
         // once, then lies DD; an act plays its mode for its animation's length,
         // then stands or walks again: the host sends decisions, not frames, and
         // the client plays the mode it sets (FUN_004aff60).
-        auto host_mode = [&](const NetGame::Unit& unit, const auto& npc) -> std::string_view {
+        const auto commanded_mode = [](const NetGame::Unit& unit) -> std::string_view {
             static constexpr std::array<std::string_view, 0x1e> kCommandMode = {
                 "WL", "WL", "", "", "SC", "SC", "GH", "NU", "DT", "DD", "A1", "A1", "S1", "S1", "S2", "S2",
                 "A2", "A2", "BL", "", "KB", "SQ", "SQ", "RN", "RN", "S1", "S3", "S3", "S4", "S4" };
+            return unit.mode >= 0 && std::size_t(unit.mode) < kCommandMode.size() ? kCommandMode[std::size_t(unit.mode)] : "";
+        };
+        auto host_mode = [&](const NetGame::Unit& unit, const auto& npc) -> std::string_view {
             const auto since = net_game->steady_now() - unit.mode_ms;
-            const std::string_view commanded = unit.mode >= 0 && std::size_t(unit.mode) < kCommandMode.size() ? kCommandMode[std::size_t(unit.mode)] : "";
+            const auto commanded = commanded_mode(unit);
             if (unit.mode == 8 || unit.mode == 9) return unit.mode == 8 && since < 1500 ? "DT" : "DD";
             if (unit.life == 0) return "DD";
             if (!commanded.empty() && commanded != "WL" && commanded != "NU") {
@@ -958,9 +961,9 @@ auto ClientSession::net_overlay() -> void {
             if (unit.life != 0) {
                 if (d2d::rules::monster_ids::is_council(unit.cls) && unit.mode >= 10 && unit.mode <= 13)
                     pose_mode = unit.mode <= 11 ? 4 : 8;
-                else if (const auto mode = host_mode(unit, monster.npc); (mode == "A1" || mode == "A2" || mode == "S1" || mode == "SC")
+                else if (const auto mode = commanded_mode(unit); (mode == "A1" || mode == "A2" || mode == "S1" || mode == "SC")
                          && mode_missile(scene->monsters.types[std::size_t(unit.cls)], mode))
-                    pose_mode = d2d::game::monster_mode(mode);
+                    pose_mode = d2d::game::monster_mode(mode);   // till attack_pose runs out, at its own rate
                 if (unit.mode == 0x15 || unit.mode == 0x16)
                     if ((cast = scene->skills.get(unit.skill)))
                         pose_mode = host_cast_mode(*scene, unit.cls, *cast);
