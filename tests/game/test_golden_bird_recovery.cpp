@@ -123,7 +123,7 @@ void check_final_save_after_failed_resync() {
             ++views;
             const auto result = recovery.receive(bytes, client, displayed,
                 [&](std::span<const std::uint8_t> payload) { return apply_view(data, payload, client); },
-                [&] { ++requests; return false; }, [] { return 2; }, [](int) {});
+                [&] { ++requests; return false; }, [] { return 2; }, [](int) {}, [](const Event&) {});
             assert(result == Result::disconnected);
             return result;
         },
@@ -172,7 +172,7 @@ void check_rejoin_recovers_initial_notice() {
         return recovery.receive(bytes, client, displayed,
             [&](std::span<const std::uint8_t> payload) { return apply_view(data, payload, client); },
             [&] { ++requests; return true; }, [] { return 2; },
-            [&](int quest) { notices.push_back(quest); });
+            [&](int quest) { notices.push_back(quest); }, [](const Event&) {});
     };
     const auto ignored = accept(encode_view(data, host, encoder));
     assert(ignored == Result::ignored && recovery.waiting && notices.empty());
@@ -211,7 +211,7 @@ void check_recovery_keyframe() {
             [&](std::span<const std::uint8_t> payload) { ++applied; return apply_view(data, payload, client); },
             [&] { ++requests; return send_ok; },
             [] { return kActThree; },
-            [&](int quest) { notices.push_back(quest); });
+            [&](int quest) { notices.push_back(quest); }, [](const Event&) {});
     };
 
     host.quest_log[Bird::kQuest] = 1;
@@ -291,12 +291,91 @@ void check_recovery_keyframe() {
     assert(lost == Result::disconnected && requests == 6);
 }
 
+void check_panel_recovery() {
+    using Result = d2d::client::LanViewResult;
+    constexpr int kOrifice = 42;
+    GameData data;
+    data.town.id = 75;
+    View host, client;
+    host.level = &data.town;
+    ViewEncoder encoder;
+    d2d::client::LanPanelHistory history;
+    d2d::client::LanRecovery recovery;
+    d2d::rules::QuestLogStates displayed{};
+    std::vector<Event> recovered;
+    const auto packet = [&](bool stash_open, int orifice) {
+        history.record(host, stash_open, orifice);
+        return encode_view(data, host, encoder);
+    };
+    const auto accept = [&](std::span<const std::uint8_t> bytes) {
+        return recovery.receive(bytes, client, displayed,
+            [&](std::span<const std::uint8_t> payload) { return apply_view(data, payload, client); },
+            [] { return true; }, [] { return 2; }, [](int) {},
+            [&](const Event& event) { recovered.push_back(event); });
+    };
+    const auto reject = [&](bool stash_open, int orifice) {
+        auto bytes = packet(stash_open, orifice);
+        bytes.resize(2);
+        const auto result = accept(bytes);
+        assert(result == Result::ignored && recovery.waiting);
+    };
+    const auto drop = [&](bool stash_open, int orifice) {
+        const auto result = accept(packet(stash_open, orifice));
+        assert(result == Result::ignored && recovery.waiting);
+        host.events.clear();
+    };
+    const auto replace = [&](bool stash_open, int orifice) {
+        encoder.reset();
+        const auto result = accept(packet(stash_open, orifice));
+        assert(result == Result::applied && !recovery.waiting);
+    };
+
+    replace(false, -1);
+    reject(false, -1);
+    host.events = { ev::OpenUI{ ev::OpenUI::stash }, ev::ServiceResult{ kOrifice, 0 } };
+    drop(true, kOrifice);
+    replace(true, kOrifice);
+    assert(client.events.empty() && recovered.size() == 2);
+    const auto* stash = std::get_if<ev::OpenUI>(&recovered[0]);
+    const auto* opened = std::get_if<ev::ServiceResult>(&recovered[1]);
+    assert(stash && stash->kind == ev::OpenUI::stash);
+    assert(opened && opened->npc == kOrifice && opened->kind == 0);
+
+    // Keep an already handled stash open from being replayed again while
+    // delivering the missed staff acceptance that closes the Orifice panel.
+    recovered.clear();
+    reject(true, kOrifice);
+    host.events = { ev::ServiceResult{ kOrifice, 5 } };
+    drop(true, -1);
+    replace(true, -1);
+    assert(client.events.empty() && recovered.size() == 1);
+    const auto* accepted = std::get_if<ev::ServiceResult>(&recovered.front());
+    assert(accepted && accepted->npc == kOrifice && accepted->kind == 5);
+
+    // A replacement may carry live events. The caller handles those once.
+    recovered.clear();
+    reject(false, -1);
+    host.events = { ev::OpenUI{ ev::OpenUI::stash }, ev::ServiceResult{ kOrifice, 0 } };
+    replace(true, kOrifice);
+    assert(recovered.empty() && client.events.size() == 2);
+    host.events.clear();
+
+    // If the host has since closed either interaction, its earlier open
+    // must not be replayed to the client.
+    reject(false, -1);
+    host.events = { ev::OpenUI{ ev::OpenUI::stash }, ev::ServiceResult{ kOrifice, 0 } };
+    drop(true, kOrifice);
+    replace(false, -1);
+    assert(client.events.empty() && recovered.empty());
+}
+
 }  // namespace
 
 int main() try {
     check_recovery(Bird::kFigurine, 1);
     check_recovery(Bird::kBird, 3);
     check_recovery_keyframe();
+    check_panel_recovery();
     check_final_save_after_failed_resync();
     check_rejoin_recovers_initial_notice();
 
