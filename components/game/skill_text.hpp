@@ -489,8 +489,10 @@ inline d2d::rules::CalcEnv with_missiles(const GameData& game_data, const d2d::r
 // level and "You have been granted this skill by an item"; "You have not
 // learned this skill yet" shows while `learned` is false, which game.exe
 // (FUN_004ed480) takes as no points in any of the class's skills.
+// FUN_004ef410 adds the required-level or maximum-level line when
+// `show_requirements` is set by the no-points skill tree.
 std::vector<TextLine> skill_tree_tip(const GameData& game_data, const d2d::rules::CalcEnv& env, int skill_id, int lvl, bool maxed,
-                                            bool item_granted, bool learned);
+                                     bool item_granted, bool learned, bool show_requirements);
 
 // The skill buttons' tooltip (FUN_004ef990): lines 0..9 at `lvl`, "Current
 // Skill Level: N", the short description and the name. A scroll's or
