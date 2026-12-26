@@ -532,6 +532,7 @@ struct ClientSession {
         std::vector<std::byte> save;            // their .d2s as last sent (the Hello's, then each Save): the next one's base
         std::uint32_t saved_ms = 0;             // when it was last sent (every kLanSaveMs while they play)
         LanQuestNotices quest_notices{};
+        LanPanelHistory panel_history{};
     };
     std::optional<d2d::net::lan::Host> lan_host;
     std::vector<LanPlayer> lan_players;

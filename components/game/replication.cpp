@@ -84,6 +84,7 @@ std::vector<std::uint8_t> encode_view(const GameData& game_data, const View& vie
         chunk.i32(view.attack).i32(view.attack_skill).i32(view.aura).i32(view.day.phase).i32(view.day.time).u8(view.day.eclipse).i32(view.day.dimmed).i32(view.day.environment).u8(view.den_cleared).u8(view.diablo_red).i32(view.light_bonus);
         for (const auto quest : view.quest_log) chunk.u8(quest);
         for (const auto serial : view.quest_notices) chunk.put(serial);
+        chunk.put(view.lan_panels.stash).put(view.lan_panels.orifice).i32(view.lan_panels.orifice_npc).i32(view.lan_panels.orifice_kind);
         for (const auto quest : view.game_quests) chunk.u16(quest);
         chunk.i32(view.den_left).i32(view.arreat_left);
         const auto& panel = view.panel;
@@ -364,6 +365,10 @@ static bool read_view(const GameData& game_data, std::span<const std::uint8_t> b
         view.attack = i32(); view.attack_skill = i32(); view.aura = i32(); view.day.phase = i32(); view.day.time = i32(); view.day.eclipse = byte() != 0; view.day.dimmed = i32(); view.day.environment = i32(); view.den_cleared = byte() != 0; view.diablo_red = byte() != 0; view.light_bonus = i32();
         for (auto& quest : view.quest_log) quest = std::uint8_t(byte());
         for (auto& serial : view.quest_notices) serial = input.get<std::uint64_t>();
+        view.lan_panels.stash = input.get<std::uint64_t>();
+        view.lan_panels.orifice = input.get<std::uint64_t>();
+        view.lan_panels.orifice_npc = i32();
+        view.lan_panels.orifice_kind = i32();
         for (auto& quest : view.game_quests) quest = std::uint16_t(u16());
         view.den_left = i32();
         view.arreat_left = i32();

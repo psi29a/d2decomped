@@ -172,6 +172,8 @@ auto ClientSession::lan_publish() -> void {
             out.events = std::move((*found)->events);
             (*found)->events.clear();
             lan_player.quest_notices.record(out, out.level ? d2d::rules::level_ids::act_of(out.level->id) : 0);
+            lan_player.panel_history.record(out, (*found)->storage_open,
+                (*found)->orifice.first == out.level ? (*found)->orifice.second : -1);
             const auto bytes = encode_view(*scene, out, lan_player.view_enc);
             if (!lan_host->send_view(lan_player.client, bytes)) lan_player.view_enc.reset();   // gone: lan_poll drops it
         }
@@ -234,6 +236,7 @@ auto ClientSession::lan_client_frame(const Mouse& mouse, Audio& audio, std::uint
                 static const int bad_view = std::getenv("D2D_LAN_BAD_VIEW") ? std::atoi(std::getenv("D2D_LAN_BAD_VIEW")) : 0;
                 if (++lan_views == bad_view) { bytes.resize(bytes.size() / 2); d2d::log::info("lan: View {} cut (D2D_LAN_BAD_VIEW)", lan_views); }
                 const auto queued = cues.due.size();
+                std::vector<Event> recovered_panels;
                 const auto result = lan_recovery.receive(bytes, view, quest_log.shown,
                     [&](std::span<const std::uint8_t> payload) { return take_view(payload, nullptr); },
                     [&] {
@@ -241,7 +244,8 @@ auto ClientSession::lan_client_frame(const Mouse& mouse, Audio& audio, std::uint
                         return lan_client->send_resync();
                     },
                     [&] { return view_act(); },
-                    [&](int quest) { quest_log_notify(quest_log, quest); });
+                    [&](int quest) { quest_log_notify(quest_log, quest); },
+                    [&](const Event& recovered) { recovered_panels.push_back(recovered); });
                 if (result != LanViewResult::applied) return result;
                 for (auto cue = cues.due.begin() + std::ptrdiff_t(queued); cue != cues.due.end(); ++cue) cue->when_ms += frame_ms;   // the host's delays, on our clock
                 const std::uint32_t to_ours = lan_host_clock.follow(view.clock_ms, frame_ms);   // the missiles' times too: their animation, motion and end
@@ -254,6 +258,7 @@ auto ClientSession::lan_client_frame(const Mouse& mouse, Audio& audio, std::uint
                     if (const auto* traded = std::get_if<ev::TradeResult>(&said)) trade_result(*traded, mouse.x, mouse.y);
                     handle(said, audio, frame_ms);
                 }
+                for (const auto& recovered : recovered_panels) handle(recovered, audio, frame_ms);
                 return result;
             },
             [&](std::span<const std::uint8_t> bytes) {
