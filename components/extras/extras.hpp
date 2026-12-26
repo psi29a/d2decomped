@@ -4,12 +4,11 @@
 // launcher's Game options all read this list.
 #pragma once
 
-#include <userdir.hpp>
-
 #include <cstddef>
 #include <iterator>
 #include <string>
 #include <string_view>
+#include <unordered_map>
 
 namespace d2d::extras {
 
@@ -56,8 +55,9 @@ constexpr std::size_t index_of(std::string_view name) {
     return index;
 }
 
-// What d2d.cfg says of it; nothing there, or neither 1 nor 0: its fallback.
-inline bool value(const d2d::userdir::Config& cfg, const Extra& extra) {
+// What d2d.cfg (a userdir::Config) says of it; nothing there, or neither 1 nor 0: its fallback.
+// No userdir.hpp here: its shlobj.h #defines `small` for every file that sees the game menu.
+inline bool value(const std::unordered_map<std::string, std::string>& cfg, const Extra& extra) {
     const auto found = cfg.find(std::string(extra.name));
     if (found == cfg.end() || (found->second != "1" && found->second != "0")) return extra.fallback;
     return found->second == "1";

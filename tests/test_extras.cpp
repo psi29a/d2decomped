@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// test-links: extras
+// test-links: extras userdir
 // d2d's on/off options (components/extras): the list the game menu and the
 // launcher share, its defaults, and what d2d.cfg's values mean.
 #include <extras.hpp>
