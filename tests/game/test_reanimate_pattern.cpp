@@ -2,21 +2,26 @@
 // test-links: game
 // An item's reanimate (FUN_005c07a0 as the death ends) sets the new unit's +0xc4 bit 31 (0x5c0900) and redoes its
 // pattern (FUN_00649ca0 -> FUN_00648580): the risen unit's collision is a pet's, 1 -> 3 and 2 -> 4 (UnitShape::owned),
-// not the MonStats row's own; an interact row keeps its own (FUN_00457490). The rise needs the game data; SKIPs without it.
+// not the MonStats row's own; an interact row keeps its own (FUN_00457490). The rise itself runs on made-up rows; a kill with a reanimate item needs the game data
+// and SKIPs without it.
 
 #include <ai.hpp>
 #include <ai/units.hpp>
 #include <character.hpp>
 #include <character_store.hpp>
+#include <cues.hpp>
 #include <d2s.hpp>
 #include <d2s_items.hpp>
+#include <ds1.hpp>
 #include <fight.hpp>
 #include <gamedata.hpp>
 #include <gamedata_load.hpp>
 #include <level.hpp>
 #include <level_ids.hpp>
+#include <loot.hpp>
 #include <npc.hpp>
 #include <rules.hpp>
+#include <test_data.hpp>
 #include <uniques.hpp>
 #include <world.hpp>
 
@@ -35,6 +40,50 @@
 namespace fs = std::filesystem;
 using namespace d2d::game;
 
+namespace {
+
+// Fight::reanimate_rise on made-up rows: a dead zombie's row of SizeX `size` rises with a pet's pattern, its own if it's an interact row.
+void rises(int size, bool interact, int pattern) {
+    d2d::test::TestData fixture;
+    fixture.monster(0, "zombie");
+    fixture.monster(1, "skeleton");
+    auto& risen_row = fixture.data.mon_npc[1];
+    risen_row.shape = UnitShape::monster(size, false, false, false);
+    risen_row.interact = interact;
+    Level arena;
+    arena.id = 2;
+    arena.ds1 = d2d::ds1::Map(30, 30, 0, 1);
+    arena.walk.resize(150 * 150);
+    auto& room = arena.rooms.emplace_back();
+    room.x = 0; room.y = 0; room.width = 30; room.height = 30;
+    arena.room_flags.push_back(0);
+    const Level* level = &arena;
+    d2d::rules::Rng random{ 7 };
+    Cues cues;
+    cues.game_data = &fixture.data;
+    Loot loot{ &fixture.data, level, random, cues };
+    loot.ground_level = level;
+    Fight fight{ &fixture.data, level, random, loot, cues };
+    Fight::Hero hero;
+    fight.heroes.push_back(&hero);
+    fight.act_as(hero);
+    auto& in_play = fight.spawning.levels[level];   // the room loaded, its seed drawn for the spot
+    in_play.rooms_up.assign(1, true);
+    in_play.room_seeds.assign(1, d2d::rules::Rng{ 1 });
+    auto& corpse = fight.monsters.emplace_back();
+    corpse.type = 0; corpse.mode = "DD"; corpse.hit_points = 0;
+    corpse.unit.x = corpse.unit.y = 13;
+    corpse.reanimate_row = 1;
+    corpse.reanimate_for = hero.id;
+    fight.reanimate_rise(1000, Crowd{});
+    assert(fight.monsters[0].corpse_used && hero.pets.size() == 1 && hero.pets[0].unlisted);
+    const auto& shape = hero.pets[0].monster.unit.shape;
+    assert(shape.pattern == pattern && shape.mask == risen_row.shape.mask);
+    assert(interact || shape.bit() == 0x2000);
+}
+
+}  // namespace
+
 // FUN_005c07a0's rise: the risen unit's pattern is a pet's (FUN_00648580 after bit 31).
 int main() try {
     for (const auto [size, plain, pets] : { std::array{ 1, 1, 3 }, std::array{ 3, 2, 4 } }) {
@@ -44,6 +93,9 @@ int main() try {
         row.interact = true;
         assert(row.owned_shape().pattern == plain);
     }
+    rises(1, false, 3);
+    rises(3, false, 4);
+    rises(1, true, 1);
     const char* mpq_dir = std::getenv("D2_MPQ_DIR");
     const char* patch = std::getenv("D2_PATCH_INSTALLER");
     if (!mpq_dir || !fs::exists(fs::path(mpq_dir) / "d2data.mpq")) { std::puts("SKIP: no d2data.mpq (D2_MPQ_DIR)"); return D2D_TEST_SKIPPED; }
