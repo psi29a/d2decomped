@@ -52,6 +52,7 @@
 #include "render/draw_list.hpp"
 #include "render/gpu_screen.hpp"
 #include "render/hit_flash.hpp"
+#include "render/perspective.hpp"
 #include "render/tile_blit.hpp"
 #include "render/world_view.hpp"
 #include "scene.hpp"
@@ -1607,6 +1608,7 @@ int run_windowed(std::vector<std::uint8_t>& framebuffer,
         current_phase.store(std::uint32_t(MainPhase::Render),
                             std::memory_order_relaxed);
         const auto now_ms = frame_clock->now_ms();
+        g_perspective_offered = win.gpu != nullptr;
         const bool list_frame = win.gpu && screen == Screen::InGame && d2d::palette::installed_blender();
         frame_list.clear();
         const Canvas canvas = list_frame ? Canvas(frame_list, g_view_width) : Canvas(framebuffer);
@@ -2859,6 +2861,7 @@ int main(int argc, char** argv) try {
     if (cfg.contains("music_volume")) g_music_volume = std::clamp(std::atoi(cfg["music_volume"].c_str()), 0, 100);
     if (cfg.contains("sound_mixer")) g_sound_mixer = std::atoi(cfg["sound_mixer"].c_str()) == 1 ? 1 : 0;   // < 3 kept (FUN_00514b60); 2 (EAX) has no provider here
     if (cfg.contains("positional_bias")) g_positional_bias = std::clamp(std::atoi(cfg["positional_bias"].c_str()), 0, 100);
+    d2d::client::g_perspective = options.perspective || std::atoi(cfg["perspective"].c_str()) != 0;
     if (cfg.contains("gamma")) g_gamma = std::clamp(std::atoi(cfg["gamma"].c_str()), d2d::palette::kGammaMin, d2d::palette::kGammaMax);
     if (cfg.contains("contrast")) g_contrast = std::clamp(std::atoi(cfg["contrast"].c_str()), d2d::palette::kContrastMin, d2d::palette::kContrastMax);
     d2d::palette::Palette::set_ramp(g_gamma, g_contrast);

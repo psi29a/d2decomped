@@ -1088,6 +1088,7 @@ std::optional<Npc> object_npc(const GameData& game_data, const d2d::txt::Table& 
         if (objects.get(row, "CycleAnim" + std::to_string(mode)) != "1") npc.cycle &= std::uint8_t(~(1u << mode));
         npc.frames[mode] = std::uint8_t(std::atoi(std::string(objects.get(row, "FrameCnt" + std::to_string(mode))).c_str()));
         npc.loop_from[mode] = std::uint8_t(std::atoi(std::string(objects.get(row, "Start" + std::to_string(mode))).c_str()));
+        npc.order[mode] = std::uint8_t(std::atoi(std::string(objects.get(row, "OrderFlag" + std::to_string(mode))).c_str()));
         npc.frame_delta[mode] = std::uint16_t(std::atoi(std::string(objects.get(row, "FrameDelta" + std::to_string(mode))).c_str()));
     }
     // Hover name: objects.txt Name through the string tables, for one Selectable in any mode; the

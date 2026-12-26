@@ -298,6 +298,8 @@ what is game logic:
   (`0x50dd60`, `FUN_0050de10`) measures from the centre `+0x60` set, in
   16.16 fixed point, through a 0x2000-entry table at `DAT_00880b6c`.
   [bugs.md](bugs.md) #38 is about the view shift that comes with it.
+  d2d: `rules/world/perspective.cpp` and `render/perspective.cpp`, on the GPU
+  renderers ("The camera" below).
 - **The hit silhouette** (`+0x94`): a monster's get-hit (unit command 6)
   and block (0x12) in `FUN_004aff60` set the unit's `+0x58` to 3
   (`FUN_00464c90`). Each unit draw (`FUN_00471ec0`) counts it down
@@ -312,6 +314,39 @@ what is game logic:
 - **Gamma by the card** (`+0x58`): no palette rebuild.
 - **Texture caches** (`+0xd4`, `+0x4c`): driver bookkeeping, nothing to
   port.
+
+### The camera
+
+A spot (x, y) is its distance from the player in 16.16 subtiles, z pixels up.
+
+- **A point** (`FUN_0050dd60`, Direct3D's `FUN_006b9860`): a = x * 24 >> 16,
+  c = y * 24 >> 16, s = (a + c) * 0x2d4, h = z * 0x4cc; the depth
+  d = (s * 0x376 + (h << 9)) >> 20 picks the scale k from the table at
+  `0x880b6c`. x = ((c - a) * k * 0x2d4 >> 20) + W/2,
+  y = (((h * 0x376 - (s << 9)) >> 10) * k >> 20) + H/2 - 0x20.
+- **The table** (`FUN_0050dcd0`), entry i of 0x2000: v = i - 0x1000 kept to
+  -2999..2999, 0x2ee000 / (v - 3000).
+- **A unit** (`FUN_0050de10`): the same at z 0 but 0x10 lower, and its cels'
+  size at `0x880b64` (0x100 full): how far a mark 0x37400 above the feet
+  stands from them on the screen, * 0x466 >> 10 (0x4cc for an object whose
+  OrderFlag, Objects.txt +0x131 by mode, is 2). An OrderFlag 1 object lies
+  flat on the ground (`FUN_0050acc0`).
+- **Range** (`FUN_004f66e0`): a unit past 0x320000 on either axis isn't drawn.
+- **The player's own body** keeps its size: `FUN_00470ec0` turns perspective
+  off for it, after `FUN_004dc7b0` placed it. Shadows (`FUN_00471620`) are
+  placed but keep their size.
+- **Walls** stand on the vertices at `0x72f3a0`: by the tile's direction and
+  the edges of its five 32-pixel columns, (x, y, z). Corner tiles' edges run
+  two ways, their middle column square to the screen.
+- **A roof** is a floor its height up; **a side panel** moves the picture a
+  quarter of the screen.
+- **The cursor** (`FUN_004670a0`) isn't put through the inverse, only near it:
+  y' = y - y / 40, x' = x + (40 - y' / 4) * (x - W/2) / (W/2). Speech boxes
+  (`FUN_004a0b30`) stay where the flat view has them.
+
+In d2d a pixel is taken back to the flat picture through its plane exactly,
+where the drivers interpolate a texture between the corners they projected.
+On a view wider than 800 the camera and the cursor's slope stay the 800 one's.
 
 What d2d could take from these is in
 [docs/design/rendering.md](../../design/rendering.md).

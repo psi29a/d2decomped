@@ -111,6 +111,7 @@ struct Unit {
     std::uint16_t says = 0;              // string id over its head (UnitState::says)
     std::string said;                    // else a player's own text over its head (0x26 type 5)
     bool shadow = true;                  // a composite casts one, objects too, where its COF layers say (FUN_004dc710 marks every object drawn; FUN_00471620)
+    int order = 0;                       // an object's OrderFlag in its mode (Npc::order): 1 lies on the ground, 2 stands taller, under perspective
     bool object = false;                 // an object: its cell holds half a subtile past game.exe's position, where it's drawn
     bool spirit = false;                 // local co-op's ghost: pale, half see-through, no shadow (docs/design/local-coop.md)
     std::optional<int> name_offset;      // an object's hover name sits this far over its feet, not over its frame (Npc::name_offset)

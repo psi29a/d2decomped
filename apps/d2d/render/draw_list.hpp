@@ -13,6 +13,7 @@
 #include <deque>
 #include <functional>
 #include <memory>
+#include <optional>
 #include <unordered_map>
 #include <utility>
 #include <vector>
@@ -60,6 +61,18 @@ struct Tint {
     std::array<d2d::rules::LightColour, 36> corners{};
 };
 
+// A picture leaned back (perspective.hpp): it's placed on the screen as flat as any, and shown where this puts that.
+struct Warp {
+    struct Plane {
+        int left = INT_MIN, right = INT_MAX;         // the flat columns that lie in it
+        std::array<float, 9> to_flat{}, from_flat{}; // 3 x 3 row by row, the third row what the others are divided by
+    };
+    std::array<Plane, 3> planes{};
+    int count = 1;
+    // The flat pixel seen at a screen pixel.
+    [[nodiscard]] std::optional<std::array<int, 2>> flat_at(int pixel_x, int pixel_y) const;
+};
+
 enum class Mix : std::uint8_t {
     opaque,
     table,      // through the PL2 table `Draw::blend`
@@ -96,6 +109,7 @@ struct Draw {
     const FloorLight* floor_light = nullptr;
     const WallLight* wall_light = nullptr;
     const Tint* tint = nullptr;                      // in place of a light; a floor or wall one, unclipped too
+    const Warp* warp = nullptr;                      // its clips are then the flat picture's
     const Hole* hole = nullptr;
     int alpha = 0xFF;                                // Mix::hole's, away from the hole
     Mix mix = Mix::opaque;
@@ -114,6 +128,7 @@ struct DrawList {
     std::deque<FloorLight> floor_lights;
     std::deque<WallLight> wall_lights;
     std::deque<Tint> tints;
+    std::deque<Warp> warps;
     std::deque<Hole> holes;
     std::deque<std::vector<std::uint8_t>> loose;     // pictures of this frame alone
     std::vector<std::shared_ptr<const void>> held;   // what else must last as long
@@ -136,6 +151,9 @@ private:
 // The draws from `first` on blend in RGB as the 3D drivers do, not through the PL2's tables.
 void blend_in_rgb(DrawList& list, std::size_t first);
 
+// The screen it covers, unclipped; for a warped one at least that.
+struct Box { int left = 0, top = 0, right = 0, bottom = 0; };
+[[nodiscard]] Box box_of(const Draw& draw);
 // The screen rows it covers, unclipped.
 [[nodiscard]] Rows rows_of(const Draw& draw);
 // Whether any pixel of `draw` lands on a screen `screen_w` wide (not for a slanted one).

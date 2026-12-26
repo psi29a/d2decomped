@@ -63,13 +63,15 @@ has now.
    blends in RGB as those drivers do, so no blend looks for the nearest
    palette colour. `tests/test_light_colour.cpp` (`tools/emu/light_colour.py`),
    `test_draw_list`, `test_gpu_renderer`.
-4. **Perspective** (Glide / Direct3D only, the Perspective row). The floor
-   tilts and sprites move (and some shrink) with depth. The projection
-   itself is short and traced to its functions (Glide `0x50dd60`,
-   `0x50de10`), but drawing tilted floors and walls needs a GPU back end;
-   no CPU warp is planned. This is the one item that needs the draw
-   list below.
-   - Cost: weeks; only after the draw list.
+4. **Perspective** (Glide / Direct3D only, the Perspective row): done, on
+   the GPU renderers; off by default. The world is listed flat as ever,
+   then each draw gets a `Warp`: the way from a screen pixel back to the
+   flat picture, one plane for a floor, roof or unit, up to three for a
+   corner wall (`render/perspective.cpp`). The shader takes a pixel back
+   first, so lights, blends and clips are the flat view's. The camera is
+   game.exe's to the bit (`rules/world/perspective.cpp`,
+   `tests/test_perspective.cpp`, `tools/emu/perspective.py`). The CPU
+   painter can do it too, slowly, only to check the GPU's against.
 
 Not worth doing: OpenGL and RAVE (never built), a live windowed switch
 (no game.exe driver has one; d2d has Alt+Enter), the 1344×700 size
@@ -148,7 +150,10 @@ That is the main thread's time, the game's own work in it. No frame that was
 painted was slower; the one level load among them takes about 430 ms on both.
 Sending an area's new pictures took up to 0.2 ms (1.5 MB).
 
-Not tried: perspective, other cards, Direct3D 12, Metal.
+With Perspective on (2026-12-26, the same machine and frames, medians in
+ms): 0.58 on the GPU, against 0.52 flat and the CPU's 1.75 flat.
+
+Not tried: other cards, Direct3D 12, Metal.
 
 The maintainer's rules (2026-12-25): use the hardware wherever it can do
 the job, always strive to beat the CPU renderer, and never commit anything
@@ -179,7 +184,7 @@ slower than it. So:
 - **Perspective is the exception:** it's for the GPU renderers only. In
   software its row stays greyed and the view flat, as with game.exe's
   DirectDraw driver, and a GPU that fails to start falls back to that flat
-  view. No CPU warp is planned.
+  view.
 - **One shader source for all three,** put through SDL's converter
   (SDL_shadercross) by whoever changes a shader. Its output is committed as
   text, so building d2d doesn't need it. Direct3D 12 and Metal need testers.

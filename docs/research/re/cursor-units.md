@@ -264,7 +264,7 @@ decompile and the disassembly, no oracle run:
   with perspective on (`FUN_004f51d0`, video-drivers.md "Perspective"; the
   3D drivers only), the projected point of its precise position
   (`FUN_004f6760`) with y + 0x10, x shifted by a quarter of `0x71146c` for
-  scroll modes 1 and 2. d2d has no perspective mode.
+  scroll modes 1 and 2 (`Perspective::unit`, render/perspective.cpp).
 - By unit type:
   - 0, a player: its name (`FUN_00452af0`, 0x80 units), drawn 0x48 above
     (`FUN_005022f0`).

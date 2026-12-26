@@ -55,6 +55,8 @@ std::optional<int> parse_options(int argc, char** argv, Options& options) {
                    "Preload a classic (not Expansion) character");
     app.add_flag  ("--no-save", options.no_save,
                    "Never write character saves (scripted tests)");
+    app.add_flag  ("--perspective", options.perspective,
+                  "The world leaned back under a camera, as game.exe's -per; needs a GPU renderer");
     app.add_flag  ("--direct", options.direct,
                    "Read loose files under the game folder (data\\global\\excel\\...) before the MPQs, as game.exe's -direct, music and video too");
     app.add_flag  ("--txt", options.txt,

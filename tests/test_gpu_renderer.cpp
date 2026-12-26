@@ -4,7 +4,8 @@
 // test-includes: apps/d2d
 // The GPU renderer against the CPU one: the same bytes for lists of every kind of draw, on three
 // screen widths, over frames that keep some pictures and change others, and past the room the
-// pictures start with. Skipped where SDL finds no GPU.
+// pictures start with. Draws leaned back (a Warp) may differ where a pixel falls on two of the
+// flat picture's. Skipped where SDL finds no GPU.
 #include "common.hpp"
 #include "render/draw_list.hpp"
 #include "render/gpu_renderer.hpp"
@@ -111,6 +112,25 @@ DrawList random_list(Random& random, const std::vector<Cel>& cels, const std::ar
     return list;
 }
 
+// Every draw leaned back, some across two planes that meet on a column.
+void lean(Random& random, DrawList& list, int width) {
+    for (auto& draw : list.draws) {
+        if (!draw.pixels || random.below(5) == 0) continue;
+        auto& warp = list.warps.emplace_back();
+        warp.count = 1 + random.below(3);
+        const float size = .8f + float(random.below(40)) / 100, tilt = float(random.below(60)) / 100000;
+        for (int index = 0; index < warp.count; ++index) {
+            auto& plane = warp.planes[std::size_t(index)];
+            if (index > 0) plane.left = warp.planes[std::size_t(index - 1)].right = draw.left + 20 * index;
+            // x = size (flat x - middle) / over + middle, y = size flat y / over; over = 1 - tilt flat y.
+            const float middle = float(width) / 2;
+            plane.from_flat = { size, -tilt * middle, middle * (1 - size), 0, size, 0, 0, -tilt, 1 };
+            plane.to_flat = { 1 / size, tilt * middle / size, -middle * (1 - size) / size, 0, 1 / size, 0, 0, tilt / size, 1 };
+        }
+        draw.warp = &warp;
+    }
+}
+
 std::vector<std::uint8_t> on_gpu(SDL_GPUDevice* device, GpuRenderer& renderer, const DrawList& list, int width, d2d::palette::Blender& blender) {
     auto* commands = SDL_AcquireGPUCommandBuffer(device);
     const auto* picture = renderer.paint(commands, list, width, int(kScreenHeight), blender);
@@ -157,6 +177,15 @@ int main() try {
                 assert(wrong == 0);
                 cels[std::size_t(random.below(40))] = random_cel(random, 90, 60);
                 levels[std::size_t(random.below(32))] = random_palette(random);
+            }
+            {
+                auto list = random_list(random, cels, levels, 800);
+                lean(random, list, 800);
+                const auto shown = on_gpu(device, *renderer, list, 800, blender), wanted = on_cpu(list, 800);
+                std::size_t wrong = 0;
+                for (std::size_t at = 0; at < wanted.size(); at += 4) wrong += !std::equal(&wanted[at], &wanted[at] + 4, &shown[at]);
+                std::printf("leaned back: %zu of %zu pixels differ\n", wrong, wanted.size() / 4);
+                assert(wrong < wanted.size() / 4 / 200);
             }
             // A copy asked for keeps its own frame's size, whatever is painted before it's taken.
             {

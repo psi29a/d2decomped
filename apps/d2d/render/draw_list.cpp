@@ -11,6 +11,7 @@
 #include <algorithm>
 #include <array>
 #include <bit>
+#include <climits>
 #include <cmath>
 #include <condition_variable>
 #include <cstddef>
@@ -18,6 +19,7 @@
 #include <cstring>
 #include <functional>
 #include <mutex>
+#include <optional>
 #include <span>
 #include <thread>
 #include <vector>
@@ -213,7 +215,55 @@ void paint_tinted(std::vector<std::uint8_t>& framebuffer, const Draw& draw, cons
     }
 }
 
+std::array<float, 2> through(const std::array<float, 9>& matrix, float x, float y) {
+    const float over = matrix[6] * x + matrix[7] * y + matrix[8];
+    return { (matrix[0] * x + matrix[1] * y + matrix[2]) / over, (matrix[3] * x + matrix[4] * y + matrix[5]) / over };
+}
+
+// The GPU's way, a pixel at a time: what its picture is checked against, and a frame the GPU failed to paint. Nothing
+// plays by this.
+void paint_warped(std::vector<std::uint8_t>& framebuffer, const Draw& draw, Rows rows, d2d::palette::Blender* blender) {
+    const int screen_w = fb_width(framebuffer);
+    const auto box = box_of(draw);
+    const auto lit_as = [&](int x, int y, std::uint8_t index) {
+        if (draw.slanted) return (*draw.palettes)[0];
+        if (draw.floor_light) return draw.palettes[floor_level(*draw.floor_light, x, y)][index];
+        if (draw.wall_light) return draw.palettes[wall_level(*draw.wall_light, x)][index];
+        const auto colour = (*draw.palettes)[index];
+        if (!draw.tint) return colour;
+        return times(colour, draw.tint->over == Tint::Over::flat ? draw.tint->corners[0] : draw.tint->over == Tint::Over::floor ? floor_tint(*draw.tint, x, y) : wall_tint(*draw.tint, x));
+    };
+    for (int pixel_y = std::max({ box.top, rows.begin, 0 }); pixel_y < std::min({ box.bottom, rows.end, fb_height() }); ++pixel_y)
+        for (int pixel_x = std::max(box.left, 0); pixel_x < std::min(box.right, screen_w); ++pixel_x) {
+            const auto flat = draw.warp->flat_at(pixel_x, pixel_y);
+            if (!flat || (*flat)[1] >= draw.bottom) continue;
+            int cel_x = (*flat)[0] - draw.left, cel_y = (*flat)[1] - draw.top;
+            if (draw.slanted) {
+                const int upward = -cel_y;
+                if (upward < 0) continue;
+                cel_x += upward;
+                cel_y = draw.height - 1 - upward * 2;
+            }
+            if (cel_x < 0 || cel_y < 0 || cel_x >= draw.width || cel_y >= draw.height) continue;
+            const auto index = draw.pixels[std::size_t(cel_y) * std::size_t(draw.width) + std::size_t(cel_x)];
+            if (index == 0) continue;
+            auto* pixel = framebuffer.data() + (std::size_t(pixel_y) * std::size_t(screen_w) + std::size_t(pixel_x)) * 4;
+            const auto colour = lit_as(cel_x, cel_y, index);
+            switch (draw.mix) {
+                case Mix::opaque: put(pixel, colour); break;
+                case Mix::table: put(pixel, d2d::palette::blend(blender, draw.blend, under(pixel), colour)); break;
+                case Mix::share: put(pixel, shared(draw.share, under(pixel), colour)); break;
+                case Mix::hole: {
+                    const int alpha = draw.hole->alpha(pixel_x, pixel_y, draw.alpha);
+                    put(pixel, alpha >= 0xFF ? colour : d2d::palette::alpha_blend(under(pixel), colour, alpha));
+                    break;
+                }
+            }
+        }
+}
+
 void paint_through(std::vector<std::uint8_t>& framebuffer, const Draw& draw, Rows rows, d2d::palette::Blender* blender) {
+    if (draw.warp && draw.pixels) { paint_warped(framebuffer, draw, rows, blender); return; }
     if (draw.slanted) { paint_slanted(framebuffer, draw, rows, blender); return; }
     const auto clip = clip_of(draw, fb_width(framebuffer), rows);
     if (!draw.pixels) { paint_box(framebuffer, draw, clip, blender); return; }
@@ -281,6 +331,7 @@ void DrawList::clear() {
     floor_lights.clear();
     wall_lights.clear();
     tints.clear();
+    warps.clear();
     holes.clear();
     loose.clear();
     held.clear();
@@ -288,8 +339,34 @@ void DrawList::clear() {
     tinted_.clear();
 }
 
+Box box_of(const Draw& draw) {
+    const int slant = draw.slanted ? (draw.height - 1) / 2 : 0;
+    const Box flat{ draw.left - slant, draw.slanted ? draw.top - slant : draw.top, draw.left + draw.width, draw.slanted ? draw.top + 1 : draw.top + draw.height };
+    if (!draw.warp) return flat;
+    Box out{ INT_MAX, INT_MAX, INT_MIN, INT_MIN };
+    for (const auto& plane : std::span(draw.warp->planes).first(std::size_t(draw.warp->count)))
+        for (const int flat_x : { std::max(flat.left, plane.left), std::min(flat.right, plane.right) })
+            for (const int flat_y : { flat.top, flat.bottom }) {
+                const auto [pixel_x, pixel_y] = through(plane.from_flat, float(flat_x), float(flat_y));
+                out = { std::min(out.left, int(std::floor(pixel_x)) - 1), std::min(out.top, int(std::floor(pixel_y)) - 1),
+                        std::max(out.right, int(std::ceil(pixel_x)) + 1), std::max(out.bottom, int(std::ceil(pixel_y)) + 1) };
+            }
+    return out;
+}
+
 Rows rows_of(const Draw& draw) {
-    return draw.slanted ? Rows{ draw.top - (draw.height - 1) / 2, draw.top + 1 } : Rows{ draw.top, draw.top + draw.height };
+    if (!draw.warp && !draw.slanted) return { draw.top, draw.top + draw.height };
+    const auto box = box_of(draw);
+    return { box.top, box.bottom };
+}
+
+std::optional<std::array<int, 2>> Warp::flat_at(int pixel_x, int pixel_y) const {
+    for (const auto& plane : std::span(planes).first(std::size_t(count))) {
+        const auto [flat_x, flat_y] = through(plane.to_flat, float(pixel_x) + .5f, float(pixel_y) + .5f);
+        const std::array spot{ int(std::floor(flat_x)), int(std::floor(flat_y)) };
+        if (spot[0] >= plane.left && spot[0] < plane.right) return spot;
+    }
+    return std::nullopt;
 }
 
 int Hole::alpha_at(int distance_sq) const {

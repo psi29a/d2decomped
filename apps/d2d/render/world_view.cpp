@@ -6,6 +6,7 @@
 #include "render/draw_list.hpp"
 #include "render/object_frames.hpp"
 #include "render/outline.hpp"
+#include "render/perspective.hpp"
 #include "render/tile_blit.hpp"
 
 #include "common.hpp"
@@ -157,6 +158,9 @@ void list_world(DrawList& list, int screen_w,
     if (map.width() == 0 || map.height() == 0) return;
     const auto& pal = scene.act_pal.entries().empty() ? scene.pal : scene.act_pal;
     const int cx0 = screen_w / 2;
+    const Perspective camera(screen_w);
+    const Warp* const on_ground = camera.on() ? camera.ground(list) : nullptr;
+    const auto lean = [&](std::size_t from, const Warp* warp) { for (auto& draw : std::span(list.draws).subspan(from)) draw.warp = warp; };
     g_drawn.level = &level;
     g_drawn.cells.clear();
     const int map_width  = map.width();
@@ -193,7 +197,8 @@ void list_world(DrawList& list, int screen_w,
     // {-0x20, -0x20, W, H + 0x20}, a side panel taking its half
     // (FUN_005130a0, the driver's wall draw).
     auto floor_drawn = [&](int screen_x, int screen_y) {
-        return screen_x >= -0x50 && screen_x < screen_w + 0x50 && screen_y >= -0x50 && screen_y < ui_height() - 0x2f;
+        const int wider = camera.on() ? 0x30 : 0;         // FUN_004ddb70
+        return screen_x >= -0x50 - wider && screen_x < screen_w + 0x50 + wider && screen_y >= -0x50 - wider && screen_y < ui_height() - 0x2f;
     };
     auto wall_drawn = [&](int screen_x, int screen_y, const d2d::dt1::Tile& tile) {
         const int left = g_drawn.panel_side == 2 ? screen_w / 2 - 0x20 : -0x20;
@@ -218,11 +223,13 @@ void list_world(DrawList& list, int screen_w,
         const int screen_y = layer == 0 ? wall_screen_y(iso_y, tile) : iso_y - (tile_height - kIsoH);
         const bool drawn = layer == 1 ? floor_drawn(screen_x, screen_y) : layer == 0 && wall_drawn(screen_x, screen_y, tile);
         if (drawn) g_drawn.cells.push_back({ cell_x, cell_y, source });
+        const auto listed = list.draws.size();
         // 0x4f6980, 0x4f6950: the renderer's slots of a shadow and a wall.
         if (layer == 2) list_shadow(list, tile, pal, screen_x, screen_y);   // 0x512f90
         else if (light && layer == 0) list_wall_lit(list, tile, *light, screen_x, screen_y, cell_x, cell_y, in_front, alpha);
         else if (light) list_tile_lit(list, tile, *light, screen_x, screen_y, cell_x, cell_y, alpha);
         else list_tile(list, tile, pal, screen_x, screen_y, alpha);
+        if (camera.on() && list.draws.size() > listed) lean(listed, layer == 0 ? camera.wall(list, tile.direction, iso_x, iso_y - 48) : on_ground);
         return drawn;
     };
     // Walls in front of the player see-through (FUN_004dd060 /
@@ -252,7 +259,8 @@ void list_world(DrawList& list, int screen_w,
     Hole hole{ {}, 70 };                                  // round each player's body
     for (const auto& [player_x, player_y] : players) {
         const auto [hole_x, hole_y] = iso_point(player_x, player_y);
-        hole.centres.emplace_back(hole_x, hole_y - 40);
+        const auto body = camera.unit(hole_x, hole_y);
+        hole.centres.emplace_back(body.x, body.y - 40);
     }
     // The area record at a cell (FUN_0066ce30's grid): null in a room
     // without Logicals (its one area has no rect).
@@ -499,10 +507,10 @@ void list_world(DrawList& list, int screen_w,
         const int shift = g_drawn.panel_side == 1 ? -(screen_w / 4) : g_drawn.panel_side == 2 ? screen_w / 4 : 0;
         const int left = g_drawn.panel_side == 2 ? screen_w / 4 * 2 : 0, right = g_drawn.panel_side == 1 ? screen_w - screen_w / 4 * 2 : screen_w;
         const auto overlay = [&](const std::array<d2d::dc6::Sprite, 4>& sprites, const d2d::rules::Rain::Splash& piece) {
-            const int at_x = piece.x + shift;
-            if (at_x < left || at_x >= right || piece.y < 0 || piece.y >= ui_height() - 0x2f) return;
+            const auto [at_x, at_y, size] = camera.floor(piece.x + shift, piece.y);
+            if (at_x < left || at_x >= right || at_y < 0 || at_y >= ui_height() - 0x2f) return;
             if (const auto frames = sprites[std::size_t(piece.kind)].frames(); piece.frame < int(frames.size()))
-                list_sprite(list, frames[std::size_t(piece.frame)], upal_splash, at_x, piece.y, Mix::share);
+                list_sprite(list, frames[std::size_t(piece.frame)], upal_splash, at_x, at_y, Mix::share);
         };
         for (const auto& rain_splash : rain->splashes) overlay(scene.rain_splash, rain_splash);
         for (const auto& bubble : rain->bubbles) overlay(scene.mud_bubble, bubble);
@@ -548,7 +556,13 @@ void list_world(DrawList& list, int screen_w,
             elapsed = object_elapsed(unit, elapsed);
             elapsed = get_hit_elapsed(unit, elapsed);
             if (past_cof(unit, elapsed)) continue;
+            if (!camera.reaches(ground_x, ground_y)) continue;
+            const auto listed = list.draws.size();
             list_unit_shadow(list, *unit.anim, unit.dir, elapsed, pal, anchor_x, anchor_y);
+            if (camera.on()) {                            // at its own size (FUN_00471620: slot +0x68 not asked)
+                const auto feet = camera.unit(ground_x, ground_y);
+                lean(listed, Perspective::standing(list, ground_x, ground_y, { feet.x, feet.y }));
+            }
         }
     }
     set_phase(MainPhase::IngameWalls);
@@ -591,6 +605,23 @@ void list_world(DrawList& list, int screen_w,
             const auto lifted = d2d::rules::motion_screen(in_air(unit, elapsed_ms));
             const int anchor_x = ground_x + lifted.x, anchor_y = ground_y + lifted.y;
             if (anchor_x < -200 || anchor_x > screen_w + 200 || anchor_y < -100 || anchor_y > ui_height() + 300) continue;
+            if (!camera.reaches(ground_x, ground_y)) continue;
+            // Under the camera our own player keeps its size (FUN_00470ec0 turns it off for them).
+            const bool own = unit.npc == -1 && unit.overlay_class == 1;
+            auto feet = camera.unit(ground_x, ground_y, unit.order == 2);
+            if (own) feet.scale = 0x100;
+            struct Leaning {                              // whatever this turn of the loop lists, however it ends
+                DrawList& list;
+                std::size_t from;
+                const Warp* warp;
+                Leaning(DrawList& into, const Warp* leaned) : list(into), from(into.draws.size()), warp(leaned) {}
+                Leaning(const Leaning&) = delete;
+                Leaning& operator=(const Leaning&) = delete;
+                ~Leaning() { if (warp) for (auto& draw : std::span(list.draws).subspan(from)) draw.warp = warp; }
+            };
+            const Leaning leaning{ list, !camera.on() ? nullptr : unit.order == 1 ? camera.lying(list) : Perspective::standing(list, ground_x, ground_y, feet) };
+            const auto shown_x = [&](int x) { return feet.x + (x - ground_x) * feet.scale / 0x100; };
+            const auto shown_y = [&](int y) { return feet.y + (y - ground_y) * feet.scale / 0x100; };
             // Bright-alpha (draw mode 7): the unit under the cursor
             // (FUN_00467a10 -> FUN_00471ec0) and a Ghostly champion
             // (umod 36, FUN_005a1080). Its light doubles, clamped
@@ -673,7 +704,7 @@ void list_world(DrawList& list, int screen_w,
                 bounds = { anchor_x + flippy->offset_x, anchor_y + flippy->offset_y - int(flippy->height) + 1,
                       anchor_x + flippy->offset_x + int(flippy->width), anchor_y + flippy->offset_y + 1 };
                 if (bounds[2] > 0 && bounds[0] < screen_w && bounds[3] > 0 && bounds[1] < ui_height()) Scene::note_drawn("items", unit.sprite_file);   // on screen
-                if (items) items->push_back({ &unit, { anchor_x, anchor_y } });
+                if (items) items->push_back({ &unit, { shown_x(anchor_x), shown_y(anchor_y) } });
             } else {
                 auto elapsed = unit.composite_elapsed ? *unit.composite_elapsed : std::uint32_t(float(elapsed_ms - unit.mode_ms) * unit.rate);
                 const auto last = std::uint32_t(std::max(int(unit.anim->cof.frames_per_direction()), 1) - 1) * unit.anim->ms_per_frame();
@@ -727,8 +758,8 @@ void list_world(DrawList& list, int screen_w,
                 // flames): FUN_00454f30 puts its box's bottom at the feet
                 // + 8 + NameOffset (objects.txt +0x168, FUN_00622270) + 2; the label
                 // draw takes 2 off box[1].
-                if (unit.name_offset) bounds[1] = anchor_y + 8 + *unit.name_offset + 2 + 2;
-                hits->push_back({ &unit, bounds });
+                const int label_y = unit.name_offset ? shown_y(anchor_y) + 8 + *unit.name_offset + 2 + 2 : shown_y(bounds[1]);
+                hits->push_back({ &unit, { shown_x(bounds[0]), label_y, shown_x(bounds[2]), shown_y(bounds[3]) } });
             }
         }
     };
@@ -791,6 +822,7 @@ void list_world(DrawList& list, int screen_w,
         // fills the table from FUN_0061c0e0): no lamps, and not the level's
         // own light (FUN_00474550 isn't called). A flat one is lit as a floor.
         if (floor_drawn(iso_x - kIsoW / 2, iso_y - (std::abs(tile.height) - kIsoH))) g_drawn.cells.push_back({ roof.cell_x, roof.cell_y, roof.source });
+        const auto listed = list.draws.size();
         const int sky = light ? std::clamp(light->environment, 0, 255) : 0;
         if (light && tile.roof_height && light->coloured())
             list_tile(list, tile, pal, iso_x - kIsoW / 2, iso_y - (std::abs(tile.height) - kIsoH), 255, cutout,
@@ -798,6 +830,7 @@ void list_world(DrawList& list, int screen_w,
         else if (light && tile.roof_height) list_tile(list, tile, (*light->pal)[std::size_t(sky >> 3)], iso_x - kIsoW / 2, iso_y - (std::abs(tile.height) - kIsoH), 255, cutout);
         else if (light) list_tile_lit(list, tile, *light, iso_x - kIsoW / 2, iso_y - (std::abs(tile.height) - kIsoH), roof.cell_x, roof.cell_y, 255, cutout);
         else list_tile(list, tile, pal, iso_x - kIsoW / 2, iso_y - (std::abs(tile.height) - kIsoH), 255, cutout);
+        if (camera.on() && list.draws.size() > listed) lean(listed, tile.roof_height ? camera.ground(list, tile.roof_height) : on_ground);
     }
 }
 
@@ -822,7 +855,7 @@ bool list_frame(DrawList& list, int screen_w, const d2d::dcc::Frame& frame, cons
         draw.mix = Mix::table;
         draw.blend = kModes[trans - 1];
     }
-    if (!reaches_screen(draw, screen_w)) return false;
+    if (!perspective_on() && !reaches_screen(draw, screen_w)) return false;   // leaned back, it may come in
     list.draws.push_back(draw);
     return true;
 }

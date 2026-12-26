@@ -5,7 +5,7 @@
 #version 450
 layout(local_size_x = 8, local_size_y = 8) in;
 
-struct Draw { ivec4 place; uvec4 look; };   // left top width, height and the picture's width << 16 | cel's first byte (a box: its colour), palette's row, light's word or the share, flags
+struct Draw { ivec4 place; uvec4 look; };   // left top, width and the warp's number << 16, height and the picture's width << 16 | cel's first byte (a box: its colour), palette's row, light's word or the share, flags
 layout(std430, set = 0, binding = 0) readonly buffer Cels { uint cels[]; };
 layout(std430, set = 0, binding = 1) readonly buffer Tables { uint tables[]; };       // the PL2's six, in palette::Blend's order
 layout(std430, set = 0, binding = 2) readonly buffer Palettes { uint palettes[]; };   // rgb, and in alpha the index a blend finds the colour by, or for a cover its own
@@ -13,7 +13,7 @@ layout(std430, set = 0, binding = 3) readonly buffer Draws { Draw draws[]; };
 layout(std430, set = 0, binding = 4) readonly buffer Tiles { uint tiles[]; };         // each 32 x 32 tile's first entry, one past the last, then the draws
 layout(std430, set = 0, binding = 5) readonly buffer Lights { uint lights[]; };
 layout(rgba8, set = 1, binding = 0) uniform writeonly image2D picture;
-layout(set = 2, binding = 0) uniform Frame { ivec4 screen; uvec4 colours; };          // width height, tiles across, the hole's word | the PL2 palette's row, black's index, the display ramp's row
+layout(set = 2, binding = 0) uniform Frame { ivec4 screen; uvec4 colours; };          // width height, tiles across, the hole's word | the PL2 palette's row, black's index, the display ramp's row, the first warp's word
 
 const uint kOpaque = 0u, kTable = 1u, kHole = 2u;                                     // Mix; the rest shares
 const uint kTimes = 1u, kCover = 2u, kLighter = 3u;                                   // Share::How; the rest sums
@@ -61,8 +61,24 @@ ivec3 tint_at(uint tint, ivec2 cel) {
     return base + (((beside_x - base) * step_in.x + (beside_y - base) * step_in.y) >> 5);
 }
 
+// Warp::flat_at.
+bool unwarp(uint warp, inout ivec2 pixel) {
+    vec3 middle = vec3(vec2(pixel) + 0.5, 1.0);
+    for (uint word = colours.w + (warp - 1u) * 33u, plane = 0u; plane < 3u; ++plane, word += 11u) {
+        if (int(lights[word]) > int(lights[word + 1u])) return false;
+        vec3 rows[3];
+        for (uint row = 0u; row < 3u; ++row) rows[row] = uintBitsToFloat(uvec3(lights[word + 2u + row * 3u], lights[word + 3u + row * 3u], lights[word + 4u + row * 3u]));
+        ivec2 flat_pixel = ivec2(floor(vec2(dot(rows[0], middle), dot(rows[1], middle)) / dot(rows[2], middle)));
+        if (flat_pixel.x >= int(lights[word]) && flat_pixel.x < int(lights[word + 1u])) { pixel = flat_pixel; return true; }
+    }
+    return false;
+}
+
 // The draw's palette index at a screen pixel, 0 for none; `cel` is where in its picture.
 uint index_at(Draw draw, ivec2 pixel, out ivec2 cel) {
+    uint warp = uint(draw.place.z) >> 16;
+    cel = ivec2(0);
+    if (warp != 0u && !unwarp(warp, pixel)) return 0u;
     cel = pixel - draw.place.xy;
     int height = draw.place.w & 0xffff, stride = int(uint(draw.place.w) >> 16);
     if (pixel.y >= int(bitfieldExtract(draw.look.w, 16, 15))) return 0u;
@@ -71,7 +87,7 @@ uint index_at(Draw draw, ivec2 pixel, out ivec2 cel) {
         cel = ivec2(cel.x + up, height - 1 - up * 2);
         if (up < 0) return 0u;
     }
-    if (cel.x < 0 || cel.y < 0 || cel.x >= draw.place.z || cel.y >= height) return 0u;
+    if (cel.x < 0 || cel.y < 0 || cel.x >= (draw.place.z & 0xffff) || cel.y >= height) return 0u;
     if (((draw.look.w >> 2) & 3u) == kSolid) return 1u;
     uint at = draw.look.x + uint(cel.y * stride + cel.x);
     if ((draw.look.w >> 31) != 0u) return light_byte(at);

@@ -2,6 +2,7 @@
 // ClientSession (session.hpp): the view to units: life bars, overlays, the frame's light, the automap's
 // frame. The rest is in this directory.
 #include "render/draw_list.hpp"
+#include "render/perspective.hpp"
 #include "session.hpp"
 
 #include "common.hpp"
@@ -848,7 +849,8 @@ auto ClientSession::warp_under_cursor(int hover_x, int hover_y, float view_x, fl
     const int side = automap.panel_side, half = ui_width() / 2;
     if (!level || hover_x < 0 || hover_y < 0 || hover_y > ui_height() - 0x31 || automap.covered || (side == 1 && hover_x >= half) || (side == 2 && hover_x < half))
         return label;
-    const float iso_u = float(hover_x - half) / (kIsoW / 2), iso_v = float(hover_y - camera_screen_y()) / (kIsoH / 2);
+    const auto [flat_x, flat_y] = Perspective(ui_width()).cursor(hover_x, hover_y);
+    const float iso_u = float(flat_x - half) / (kIsoW / 2), iso_v = float(flat_y - camera_screen_y()) / (kIsoH / 2);
     const float at_x = view_x + (iso_u + iso_v) / 2, at_y = view_y + (iso_v - iso_u) / 2;
     const auto subtile = [](float cells) { return int(std::floor(cells * 5)); };
     const auto player_at = subtile_screen(subtile(view.player.x), subtile(view.player.y), view_x, view_y);
@@ -880,7 +882,8 @@ auto ClientSession::warp_label_of(int warp_index, float view_x, float view_y) co
     const auto unit_at = subtile_screen(subtile(warp.unit_x), subtile(warp.unit_y), view_x, view_y);
     label.warp = warp_index;
     label.sub = { subtile(warp.unit_x), subtile(warp.unit_y) };
-    const auto spot = d2d::rules::warp_label_spot(half + unit_at[0], camera_screen_y() + unit_at[1], warp.select);
+    const auto feet = Perspective(ui_width()).unit(half + unit_at[0], camera_screen_y() + unit_at[1]);
+    const auto spot = d2d::rules::warp_label_spot(feet.x, feet.y, warp.select);
     label.x = spot[0];
     label.y = spot[1];
     if (d2d::rules::unit_range(label.sub[0] - subtile(view.player.x), label.sub[1] - subtile(view.player.y), 0, 2) > d2d::rules::kWarpLabelRange) return label;
