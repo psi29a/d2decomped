@@ -2888,6 +2888,12 @@ bool monster_update(const GameData& game_data, const Level& level, Monster& mons
                 monster.breath_next = now_ms;
                 monster.next_act = std::max(monster.next_act, monster.breath_until);
                 d2d::log::info("{} breathes its Inferno (sequence)", monster.npc.name);
+            } else if (const auto* breath = active_skill; breath && breath->srvdofunc == d2d::rules::ServerDoFunction::kMonsterBreath) {
+                // Baal Inferno (seq_baalinferno's event-4 row): do 95 (FUN_005cc4e0) as a plain mode's, its end set as the
+                // sequence started (srvst 53, the use above).
+                monster.breath = monster.skill;
+                monster.breath_state = true;
+                breathe(game_data, level, monster, foes, now_ms, missiles);
             } else if (const auto* leap = seq ? game_data.skills.get(monster.skill) : nullptr; leap && leap->srvdofunc == d2d::rules::ServerDoFunction::kLeapAttack) {
                 // Leap Attack's events (do 78, FUN_005da7e0): in the air they fly
                 // (FUN_005d9f70); down, the next strikes once (FUN_005da660): the
