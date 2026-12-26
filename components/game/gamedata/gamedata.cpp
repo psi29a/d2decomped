@@ -81,6 +81,16 @@ GameData::~GameData() = default;
 // Fight::player_anim times the hero's modes by the same look; move_anim_base
 // and move_velocity give its walk's rate and speed.
 auto GameData::disguise_of(std::span<const std::string_view> held, int mode) const -> std::optional<Disguise> {
+    const auto look = transformed_look(held, -1, mode);
+    if (look.type != 1 || look.cls < 0 || std::size_t(look.cls) >= mon_npc.size() || mon_npc[std::size_t(look.cls)].code.empty()
+        || look.mode < 0 || std::size_t(look.mode) >= kMonsterModes.size())
+        return std::nullopt;
+    return Disguise{ std::size_t(look.cls), kMonsterModes[std::size_t(look.mode)] };
+}
+
+// FUN_00645270 for a player of class `player_class` in player mode `mode`: its type, class and mode after the
+// disguise list (each entry held when `held` has that state), the unit's own when none is.
+auto GameData::transformed_look(std::span<const std::string_view> held, int player_class, int mode) const -> d2d::rules::DisguiseLook {
     std::vector<d2d::rules::DisguiseState> list;
     list.reserve(disguise_rows.size());
     bool flagged = false;
@@ -92,15 +102,12 @@ auto GameData::disguise_of(std::span<const std::string_view> held, int mode) con
         if (const auto info = states.find(name); info != states.end()) std::tie(entry.gfx_type, entry.gfx_class) = std::tuple{ info->second.gfx_type, info->second.gfx_class };
         flagged = flagged || entry.held;
     }
-    if (!flagged) return std::nullopt;
     std::vector<std::optional<std::uint32_t>> class_modes;
-    class_modes.reserve(mon_npc.size());
-    for (const auto& npc : mon_npc) class_modes.emplace_back(npc.modes);
-    const auto look = d2d::rules::disguise_look({ 0, -1, mode }, flagged, list, class_modes);
-    if (look.type != 1 || look.cls < 0 || std::size_t(look.cls) >= mon_npc.size() || mon_npc[std::size_t(look.cls)].code.empty()
-        || look.mode < 0 || std::size_t(look.mode) >= kMonsterModes.size())
-        return std::nullopt;
-    return Disguise{ std::size_t(look.cls), kMonsterModes[std::size_t(look.mode)] };
+    if (flagged) {
+        class_modes.reserve(mon_npc.size());
+        for (const auto& npc : mon_npc) class_modes.emplace_back(npc.modes);
+    }
+    return d2d::rules::disguise_look({ 0, player_class, mode }, flagged, list, class_modes);
 }
 
 // FUN_006213d0 (EAX the mode): a player (type 0) 0x65 in RN, else 0xd5 (rules::moving_anim_rate); a look's
