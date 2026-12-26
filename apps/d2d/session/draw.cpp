@@ -38,6 +38,7 @@
 #include "ui.hpp"
 
 #include <ammo_alert.hpp>
+#include <client_missiles.hpp>
 #include <combat.hpp>
 #include <cues.hpp>
 #include <d2s_items.hpp>
