@@ -305,10 +305,13 @@ void view_units(const Scene& scene, const View& view, float camera_x, float came
     const auto play_rate = [](Unit& drawn, const UnitState& unit, std::string_view mode) {
         if (unit.rate_pct != 0 && mode != "GH" && mode != "KB" && mode != "DT") drawn.rate = float(100 + unit.rate_pct) / 100.f;
     };
+    // A wraith, a willowisp and a few more cast none (MonStats2 Shadow).
+    const auto casts_shadow = [&](int type) { return type < 0 || std::size_t(type) >= scene.mon_npc.size() || scene.mon_npc[std::size_t(type)].shadow; };
     if (view.merc) {
         out.push_back({ view.merc->unit.x, view.merc->unit.y, &scene.npc_anim(*view.merc->npc, view.merc->mode), view.merc->unit.dir,
                         view.merc->mode == "DT" ? nullptr : merc_label, view.merc->unit.mode_ms, -2 });
         out.back().hold = view.merc->mode == "DT";
+        out.back().shadow = casts_shadow(view.merc->type);
         if (view.merc->type >= 0 && std::size_t(view.merc->type) < scene.mon_npc.size())
             out.back().cmap = scene.monster_map(view.merc->npc->code, scene.mon_npc[std::size_t(view.merc->type)].type_colour(), view.merc->type);
         play_rate(out.back(), view.merc->unit, view.merc->mode);
@@ -331,6 +334,7 @@ void view_units(const Scene& scene, const View& view, float camera_x, float came
                             !taken ? -3 : pets == &view.pets ? kOwnPetNpc - index : kPartyPetNpc - index });
             out.back().id = std::uint32_t(pet.id);
             out.back().hold = pet.mode == "DT";
+            out.back().shadow = casts_shadow(pet.type);
             out.back().cmap = scene.monster_map(pet.npc.code, pet.npc.colour, pet.type);
             out.back().jump = pet.unit.jump; out.back().jump_step = pet.unit.jump_step;
             play_rate(out.back(), pet.unit, pet.mode);
@@ -405,6 +409,7 @@ void view_units(const Scene& scene, const View& view, float camera_x, float came
         out.back().hold = !row && monster.mode == "DT";             // a death outlasting its frames (the host's 1500 ms) stays on the last, not back to the first
         if (!row && !down && monster.mode == "GH") out.back().get_hit_rate = std::uint16_t(d2d::rules::get_hit_rate(int(anim.speed ? anim.speed : anim.cof_speed), monster.props.fhr));   // struck: its frame steps at the get-hit rate (rules::get_hit_frame)
         out.back().overlay_class = monster.npc.overlay_class;
+        out.back().shadow = casts_shadow(monster.type);
         out.back().cmap = scene.monster_map(monster.npc.code, monster.npc.colour, monster.type);
         if (g_hit_flash && !row && !down && hit_flashes(monster.mode, now_ms - monster.unit.mode_ms)) {
             const auto states = monster_states(scene, monster, now_ms, view.aura);

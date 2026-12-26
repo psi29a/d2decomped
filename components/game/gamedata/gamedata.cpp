@@ -281,6 +281,7 @@ Npc monster_npc(const GameData& game_data, const d2d::txt::Table& monstats, cons
     npc.hit_class = std::atoi(std::string(ms2.get(row2, "HitClass")).c_str());
     npc.trans_lvl = std::atoi(std::string(monstats.get(row, "TransLvl")).c_str());
     npc.no_unique_shift = ms2.get(row2, "noUniqueShift") == "1";
+    npc.shadow = ms2.get(row2, "Shadow") == "1";   // FUN_004aedd0: +5 & 0x40 clears unit +0xc4 bit 5, which FUN_00471620 draws no shadow for
     npc.dead_col = ms2.get(row2, "deadCol") == "1";
     npc.height = std::atoi(std::string(ms2.get(row2, "Height")).c_str());
     npc.automap = std::atoi(std::string(ms2.get(row2, "automapCel")).c_str());   // MonStats2 +0x118 (FUN_00458dc0's unit type 1)
