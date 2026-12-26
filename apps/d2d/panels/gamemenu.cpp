@@ -9,6 +9,7 @@
 #include "render/canvas.hpp"
 #include "render/draw_list.hpp"
 #include "render/perspective.hpp"
+#include "render/tile_blit.hpp"
 #include "scene.hpp"
 #include "screen.hpp"
 #include "ui.hpp"
@@ -214,6 +215,11 @@ void GameMenu::changed(Audio& audio, int row) {
         perspective_changed = true;
         return;
     }
+    else if (name == "BlendShadow") {                         // FUN_0047d040: kept, then the drivers' record
+        g_blended_shadows = value[std::size_t(menu)][std::size_t(row)] != 0;
+        shadows_changed = true;
+        return;
+    }
     else if (name == "Gamma" || name == "Contrast") {
         const int steps = kMenus[menu].rows[std::size_t(row)].count;
         const int position = value[std::size_t(menu)][std::size_t(row)];
@@ -224,7 +230,7 @@ void GameMenu::changed(Audio& audio, int row) {
             // 0x47d2b0
             // 0x4f52b0: Contrast set.
             d2d::palette::Palette::set_ramp(d2d::palette::Palette::gamma(), d2d::palette::slider_value(steps, d2d::palette::kContrastMin, d2d::palette::kContrastMax, position));
-        video_changed = true;
+        (name == "Gamma" ? gamma_changed : contrast_changed) = true;
         return;
     }
     else return;
@@ -267,6 +273,8 @@ GameMenu::Action GameMenu::activate(const Scene& scene, Audio& audio) {
                 value[video][video_row] = g_resolution_setting != 0 ? 1 : 0;
             else if (video_name == "Perspective")               // 0x47d180: on only where it's offered
                 value[video][video_row] = perspective_on() ? 1 : 0;
+            else if (video_name == "BlendShadow")
+                value[video][video_row] = g_blended_shadows ? 1 : 0;
             else if (video_name == "Gamma")
                 value[video][video_row] = d2d::palette::slider_position(steps, d2d::palette::kGammaMin, d2d::palette::kGammaMax, d2d::palette::Palette::gamma());
             else if (video_name == "Contrast")

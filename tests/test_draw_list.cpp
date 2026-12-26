@@ -99,6 +99,11 @@ int main() try {
     assert(pixel_at(ground, 50, 60) == dark && pixel_at(ground, 51, 60).r == 0xFF && pixel_at(ground, 52, 60) == dark);
     assert(pixel_at(ground, 49, 59) == dark && pixel_at(ground, 51, 59) == dark && pixel_at(ground, 52, 59).r == 0xFF);
 
+    shadow.mix = Mix::opaque;                                      // Blended Shadows off: solid, FUN_0050b690
+    ground = blank_frame();
+    paint(ground, shadow);
+    assert(pixel_at(ground, 50, 60) == levels[0][0] && pixel_at(ground, 51, 60).r == 0xFF && pixel_at(ground, 49, 59) == levels[0][0]);
+
     // Only its one see-through pixel is left on the screen, or its row is past the draw's last one.
     const std::array<std::uint8_t, 2> half{ 5, 0 };
     const auto reaches = [&](int left, int top, int bottom) {

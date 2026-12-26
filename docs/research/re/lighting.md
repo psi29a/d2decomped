@@ -400,11 +400,17 @@ from the code, no oracle.
 
 - **Options:** Video Options "Blended Shadows" (registry, default on;
   `FUN_004f5200` sets 0x72da5c) and "Light Quality" (the grid's shadows).
-  Nothing reads 0x72da5c: the binary holds its address four times, the
-  store, a getter at 0x4f51f0 that nothing calls, and a toggle at 0x4f54d0
-  reached only through the uncalled thunk 0x4776a0 (a byte scan for the
-  address, for 0x72da48..0x72da58 as bases, and for calls and pointers to
-  the three). The option changes nothing; shadows are always blended.
+  0x72da5c is `+0x14` of the options record at 0x72da48 (video-drivers.md),
+  so no code names its address but the store, a getter at 0x4f51f0 that
+  nothing calls and a toggle at 0x4f54d0 behind the uncalled thunk 0x4776a0.
+  Only the 3D drivers read it: `FUN_0050bf40` (Glide) and `FUN_006b77a0`
+  (Direct3D), for a unit's shadow (`FUN_0050b690`, `FUN_006b7000`) and a
+  tile's (`FUN_0050cd40`, `FUN_006b86f0`). On, they blend at 0xc0 of 255;
+  off, the blend is state 1, opaque. A unit's shadow has the vertex colour 0
+  (`FUN_0050a7b0`), so it's solid black; a tile's is lit at 4 of 255 (the
+  4 pushed at LAB_004df5ac, `FUN_0050dbe0`), all but black. The software
+  drivers always blend. d2d applies the option where its world blends as the
+  3D drivers' (`blends_as_3d`); `tests/test_floor_look.cpp`.
 - **The alpha tables:** PL2 +0x3500, three 256 × 256 tables (D2WinPalette
   copies them to 0x7ee468.. and hands the driver pointers in that order,
   `FUN_004fb010`). Table k mixes T[a][b] = a · (1 − w) + b · w with

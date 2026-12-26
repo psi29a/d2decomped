@@ -210,6 +210,9 @@ void list_world(DrawList& list, int screen_w,
     };
     // FUN_004de730: the first group's floors alone, where the player's level says so.
     const bool smooth_floors = g_smooth_floors && level.floor_filter;
+    // The 3D drivers light a shadow tile at 4 of 255 (0x4df5ac) in the environment's colour (FUN_0050dbe0).
+    const Tint* const shadow_tint = light && light->coloured()
+        ? &list.tints.emplace_back(Tint{ .corners = { d2d::rules::lit_colour(4, light->environment_colour) } }) : nullptr;
     // `layer`: 0 wall, 1 floor, 2 shadow (the pass, not the DT1's own type field).
     // `source`: the Level::Pick or DS1 layer cell it's drawn for (g_drawn).
     // `in_front`: the wall's tile +0x24 bit 0 (wall_in_front).
@@ -227,7 +230,7 @@ void list_world(DrawList& list, int screen_w,
         if (drawn) g_drawn.cells.push_back({ cell_x, cell_y, source });
         const auto listed = list.draws.size();
         // 0x4f6980, 0x4f6950: the renderer's slots of a shadow and a wall.
-        if (layer == 2) list_shadow(list, tile, pal, screen_x, screen_y);   // 0x512f90
+        if (layer == 2) list_shadow(list, tile, pal, screen_x, screen_y, shadow_tint);   // 0x512f90
         else if (light && layer == 0) list_wall_lit(list, tile, *light, screen_x, screen_y, cell_x, cell_y, in_front, alpha);
         else if (light) list_tile_lit(list, tile, *light, screen_x, screen_y, cell_x, cell_y, alpha);
         else list_tile(list, tile, pal, screen_x, screen_y, alpha);
@@ -518,6 +521,7 @@ void list_world(DrawList& list, int screen_w,
         for (const auto& rain_splash : rain->splashes) overlay(scene.rain_splash, rain_splash);
         for (const auto& bubble : rain->bubbles) overlay(scene.mud_bubble, bubble);
     }
+    const auto shadows_from = list.draws.size();
     // Tile shadows (orientation 13), once every floor is down: a shadow
     // reaches over the cells after its own (FUN_004df510 → driver +0xa4,
     // after the floors' FUN_004ded10 and the splashes).
@@ -568,6 +572,8 @@ void list_world(DrawList& list, int screen_w,
             }
         }
     }
+    if (!g_blended_shadows && blends_as_3d(light))        // FUN_0050b690, FUN_0050cd40: blend state 1, nothing of the ground kept
+        for (auto& draw : std::span(list.draws).subspan(shadows_from)) draw.mix = Mix::opaque;
     set_phase(MainPhase::IngameWalls);
     // Walls / trees / roofs — same row-major sweep, per-cell one-pass
     // draw. All non-floor orientation types share the same iso

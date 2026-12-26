@@ -2863,6 +2863,7 @@ int main(int argc, char** argv) try {
     if (cfg.contains("sound_mixer")) g_sound_mixer = std::atoi(cfg["sound_mixer"].c_str()) == 1 ? 1 : 0;   // < 3 kept (FUN_00514b60); 2 (EAX) has no provider here
     if (cfg.contains("positional_bias")) g_positional_bias = std::clamp(std::atoi(cfg["positional_bias"].c_str()), 0, 100);
     d2d::client::g_perspective = options.perspective || std::atoi(cfg["perspective"].c_str()) != 0;
+    if (cfg.contains("blended_shadows")) g_blended_shadows = std::atoi(cfg["blended_shadows"].c_str()) != 0;
     if (cfg.contains("gamma")) g_gamma = std::clamp(std::atoi(cfg["gamma"].c_str()), d2d::palette::kGammaMin, d2d::palette::kGammaMax);
     if (cfg.contains("contrast")) g_contrast = std::clamp(std::atoi(cfg["contrast"].c_str()), d2d::palette::kContrastMin, d2d::palette::kContrastMax);
     d2d::palette::Palette::set_ramp(g_gamma, g_contrast);

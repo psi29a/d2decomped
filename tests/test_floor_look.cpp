@@ -2,8 +2,8 @@
 // test-links: game dt1 palette font dc6 dcc cof
 // test-sources: apps/d2d/common.cpp apps/d2d/render/canvas.cpp apps/d2d/render/draw_list.cpp apps/d2d/render/object_frames.cpp apps/d2d/render/perspective.cpp apps/d2d/render/tile_blit.cpp apps/d2d/render/hit_flash.cpp apps/d2d/render/world_view.cpp apps/d2d/scene/render.cpp
 // test-includes: apps/d2d
-// The 3D drivers' floors, on synthetic tiles: only the first group's of a FloorFilter level are smoothed (FUN_004de730,
-// FUN_004de410).
+// The 3D drivers' floors and shadows, on synthetic tiles: only the first group's floors of a FloorFilter level are smoothed
+// (FUN_004de730, FUN_004de410), and Blended Shadows off keeps nothing of the ground (FUN_0050cd40).
 #include "common.hpp"
 #include "render/canvas.hpp"
 #include "render/tile_blit.hpp"
@@ -35,15 +35,16 @@ int main() try {
     std::array<d2d::palette::Rgba, 256> colours{};
     colours[1] = { 40, 40, 40, 255 };
     colours[2] = { 200, 200, 200, 255 };
+    colours[3] = { 0, 0, 80, 255 };
     std::array<d2d::palette::Palette, 32> palettes;
     palettes.fill(d2d::palette::Palette(colours));
     scene.act_pal = palettes[31];
 
-    d2d::dt1::Tile floor;
-    floor.width = 160;
-    floor.height = 80;
+    d2d::dt1::Tile floor, shadow;
+    for (auto* tile : { &floor, &shadow }) { tile->width = 160; tile->height = 80; }
     floor.pixels.resize(std::size_t(160 * 80));
     for (std::size_t at = 0; at < floor.pixels.size(); ++at) floor.pixels[at] = at % 2 ? 1 : 2;   // stripes a pixel wide
+    shadow.pixels.assign(std::size_t(160 * 80), 3);
     d2d::game::Level level;
     level.ds1 = d2d::ds1::Map(1, 1, 0, 0);
 
@@ -72,6 +73,13 @@ int main() try {
     check(!smooth_with(true, false, 1), "nor a level's without FloorFilter");
     check(!smooth_with(false, true, 1) && shown() == striped, "nor any with the toggle off");
 
+    level.picks = { { { .layer = 1, .orient = 0, .tile = &floor, .group = 2 }, { .layer = 2, .orient = 13, .tile = &shadow } } };
+    g_smooth_floors = true;
+    check(shown() == std::set<std::array<int, 3>>{ { 9, 9, 70 }, { 49, 49, 109 } }, "three quarters of the shadow, a quarter of the floor");
+    g_blended_shadows = false;
+    check(shown() == std::set<std::array<int, 3>>{ { 0, 0, 80 } }, "Blended Shadows off: the shadow alone");
+    g_smooth_floors = false;
+    check(!shown().contains({ 0, 0, 80 }), "the software look doesn't read it");
     std::puts("test_floor_look: ok");
     return 0;
 } catch (const std::exception& error) {

@@ -85,6 +85,7 @@ DrawList random_list(Random& random, const std::vector<Cel>& cels, const std::ar
             draw.hole = &list.holes.front();
             if (draw.mix == Mix::hole) draw.alpha = 0x80 + random.below(0x80);
             draw.slanted = draw.mix == Mix::table && random.below(2) == 0;
+            if (draw.slanted && random.below(3) == 0) draw.mix = Mix::opaque;   // Blended Shadows off
             draw.share = { std::uint8_t(random.below(5)), std::uint8_t(random.below(5)), std::uint8_t(1 + random.below(5)), Share::How(random.below(4)) };
         }
         if (draw.mix == Mix::share) { draw.floor_light = nullptr; draw.wall_light = nullptr; }

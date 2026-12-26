@@ -26,6 +26,7 @@
 #include "render/ingame.hpp"
 #include "render/overhead.hpp"
 #include "render/perspective.hpp"
+#include "render/tile_blit.hpp"
 #include "scene.hpp"
 #include "screen.hpp"
 #include "skills/pad.hpp"
@@ -479,11 +480,15 @@ auto ClientSession::update(const Canvas& framebuffer, const Mouse& frame_mouse, 
                                                       { "npc_speech", std::to_string(g_npc_speech) } }))
                 d2d::log::warn("d2d.cfg: the volume not saved");
             game_menu.volume_changed = false;
-            if (game_menu.video_changed && !cfg_file.empty()
-                && !d2d::userdir::save_cfg(cfg_file, { { "gamma", std::to_string(d2d::palette::Palette::gamma()) },
-                                                      { "contrast", std::to_string(d2d::palette::Palette::contrast()) } }))
-                d2d::log::warn("d2d.cfg: gamma and contrast not saved");
-            game_menu.video_changed = false;
+            if (std::exchange(game_menu.gamma_changed, false) && !cfg_file.empty()
+                && !d2d::userdir::save_cfg(cfg_file, { { "gamma", std::to_string(d2d::palette::Palette::gamma()) } }))
+                d2d::log::warn("d2d.cfg: the gamma not saved");
+            if (std::exchange(game_menu.contrast_changed, false) && !cfg_file.empty()
+                && !d2d::userdir::save_cfg(cfg_file, { { "contrast", std::to_string(d2d::palette::Palette::contrast()) } }))
+                d2d::log::warn("d2d.cfg: the contrast not saved");
+            if (std::exchange(game_menu.shadows_changed, false) && !cfg_file.empty()
+                && !d2d::userdir::save_cfg(cfg_file, { { "blended_shadows", g_blended_shadows ? "1" : "0" } }))
+                d2d::log::warn("d2d.cfg: Blended Shadows not saved");
             if (game_menu.resolution_changed && !cfg_file.empty()
                 && !d2d::userdir::save_cfg(cfg_file, { { "resolution", std::to_string(g_resolution_setting) } }))
                 d2d::log::warn("d2d.cfg: the resolution not saved");

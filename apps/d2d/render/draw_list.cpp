@@ -216,7 +216,7 @@ void paint_slanted(std::vector<std::uint8_t>& framebuffer, const Draw& draw, Row
             const int pixel_x = draw.left + x - up / 2;
             if (row[x] == 0 || pixel_x < 0 || pixel_x >= screen_w) continue;
             auto* pixel = framebuffer.data() + (std::size_t(pixel_y) * std::size_t(screen_w) + std::size_t(pixel_x)) * 4;
-            put(pixel, draw.mix == Mix::share ? shared(draw.share, under(pixel), colour) : d2d::palette::blend(blender, draw.blend, under(pixel), colour));
+            put(pixel, draw.mix == Mix::opaque ? colour : draw.mix == Mix::share ? shared(draw.share, under(pixel), colour) : d2d::palette::blend(blender, draw.blend, under(pixel), colour));
         }
     }
 }
