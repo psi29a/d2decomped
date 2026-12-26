@@ -152,7 +152,7 @@ void ClientSession::net_start_leap(std::uint64_t unit_key, const NetGame::Unit& 
     using d2d::rules::ServerDoFunction;
     if (skill.srvdofunc != ServerDoFunction::kLeap && skill.srvdofunc != ServerDoFunction::kLeapAttack) return;
     net_leaps.erase(unit_key);
-    if (d2d::rules::level_ids::is_town(level->id)) return;
+    if (d2d::rules::level_ids::is_town(level->id) || (unit.type == 1 && std::size_t(unit.cls) >= scene->monsters.types.size())) return;
     d2d::game::UnitState body;
     body.x = host_cell(unit.x, level->world_x); body.y = host_cell(unit.y, level->world_y);
     const int from_x = body.x.subtile(), from_y = body.y.subtile();
