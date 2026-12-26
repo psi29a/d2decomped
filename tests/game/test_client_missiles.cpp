@@ -195,12 +195,14 @@ std::string line_of(const Level& level, Rows& rows, const Case& given) {
     for (const auto& made : laid) {
         const bool flies = made.velocity_x != 0 || made.velocity_y != 0 || made.motion.toss.frames > 0;
         if (given.kind == "hit48" || given.kind == "hit14") {
-            // A freezingarrowexp2 by the subtile it faces, a chunk by its throw's frames and its pace.
+            // A freezingarrowexp1 by where it lies, a freezingarrowexp2 on the missile by the subtile it faces, a chunk by its throw's frames and its pace.
             static constexpr std::array<std::pair<int, int>, 8> kRound{ { { 0, 1 }, { 1, 1 }, { 1, 0 }, { 1, -1 }, { 0, -1 }, { -1, -1 }, { -1, 0 }, { -1, 1 } } };
             const auto faced = std::ranges::find_if(kRound, [&](const auto& off) { return missile_facing(made.x, made.y, float(off.first) / 5, float(off.second) / 5) == made.dir; });
             const int pace = int(std::lround(std::hypot(made.velocity_x, made.velocity_y) * 4096 / 5));
-            assert(made.info->id != 89 || faced != kRound.end());
-            if (made.info->id == 89) add("89", faced->first, faced->second, 0);
+            const int off_x = subtile(made.x) - kAtX, off_y = subtile(made.y) - kAtY;
+            assert(made.info->id != 89 || (faced != kRound.end() && off_x == 0 && off_y == 0));
+            if (made.info->id == 88) add("88", off_x, off_y, 0);
+            else if (made.info->id == 89) add("89", faced->first, faced->second, 0);
             else add(std::to_string(made.info->id), made.way_x, made.way_y, made.motion.toss.frames * 10000 + pace);
             continue;
         }
@@ -318,11 +320,12 @@ void ice(const Level& level, Rows& rows) {
         spike.dies = 10 * 40;
         std::array<Foe, 1> nobody{};
         d2d::rules::Rng rng{ 7 };
+        std::pair<float, float> struck_at;
         for (std::uint32_t now = 40; now <= 12 * 40; now += 40)
             missiles_update(level, missiles, std::span<Foe>(nobody.data(), 0), rng, now, [](float, float) { return std::vector<std::array<int, 4>>{}; },
-                            [&](Missile&) { return strikes && now == 5 * 40; }, [](int) { return true; }, [](Missile&) {});
-        const auto count = [&](int id) { return std::ranges::count_if(missiles, [&](const Missile& made) { return made.info->id == id && made.visual_only && made.born == 5 * 40; }); };
-        if (strikes) assert(count(88) == 1 && (count(89) == 3 || count(89) == 4) && std::ssize(missiles) == 1 + count(89));
+                            [&](Missile& flying) { struck_at = { flying.x, flying.y }; return strikes && now == 5 * 40; }, [](int) { return true; }, [](Missile&) {});
+        const auto count = [&](int id) { return std::ranges::count_if(missiles, [&](const Missile& made) { return made.info->id == id && made.visual_only && made.born == 5 * 40 && std::pair{ made.x, made.y } == struck_at; }); };
+        if (strikes) assert(struck_at.first > centre(50) && count(88) == 1 && (count(89) == 3 || count(89) == 4) && std::ssize(missiles) == 1 + count(89));
         else assert(missiles.empty());
     }
 }
