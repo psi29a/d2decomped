@@ -2111,8 +2111,8 @@ auto Fight::burst(Missile& missile, std::uint32_t now_ms, int struck) -> void {
                 break;
             }
             case 22: {
-                // FUN_005add20 (Fist of the Heavens; the client's own hit 26, FUN_004d0060 -> FUN_004cffa0, sends the
-                // same bolts): needs HitSubMissile1 (0x5add6b), an owner
+                // FUN_005add20 (Fist of the Heavens; the client's own hit 26, FUN_004d0060 -> FUN_004cffa0, sends its
+                // own, their limit never set: bugs.md 171): needs HitSubMissile1 (0x5add6b), an owner
                 // (FUN_00552fd0, 0x5add79), and a resolved target unit (FUN_00552f60, 0x5adde4).
                 // Applies single-target damage ONLY to that target (FUN_005a89a0 -> FUN_005adcd0,
                 // 0x5ade6c..0x5ade8d), then walks owner's near rooms around the missile's subtile

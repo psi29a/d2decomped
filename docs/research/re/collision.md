@@ -4931,8 +4931,9 @@ Re-check: `python3 tools/ghidra/fn.py 004cddb0 004cf500`; disassemble
   TargetX is set to the counter minus 1 (`FUN_0064a710`) and its owner reset to the
   unit just hit (`FUN_0064a400`). Both return 1.
 
-d2d: no match by address in `components/` or `apps/`. Not traced:
-`FUN_004cdba0` internals, `FUN_004c5eb0`'s filter bit meaning for `0x88583`,
+d2d: `FUN_004cf640` is `ice_burst` (client_missiles.cpp); `FUN_004cf800` is the
+server's hit 12's hop (`Fight::skill_missile_hits`), run for both. Both are
+kinds of `tools/emu/client_missiles.py`. Not traced: `FUN_004c5eb0`'s filter bit meaning for `0x88583`,
 the tail of `004cf800` past `004cf990` (read by decompile only: counter, owner,
 return 1).
 
@@ -4966,7 +4967,14 @@ context pointer, flag; the same scan batch 26's callbacks `FUN_004cfd70` and
   skill row `+0x50` is 0, else `0xa683`. Callback `0x4cffa0`, flag `0`; context
   as above without the limit.
 
-d2d: no match by address in `components/` or `apps/`. Not traced: what the
+The limit `FUN_004cffa0` stops at (context `+0x10`) is the local `ebp - 0x20`,
+which nothing in `FUN_004d0060` writes: the client's bolts are capped by what
+the stack held (bugs.md 171).
+
+d2d: `FUN_004cfe30` with `FUN_004cfd70` is `Fight::burst` case 20, run for both
+(kind `hit25` of `tools/emu/client_missiles.py`, one room's units).
+`FUN_004d0060` with `FUN_004cffa0` isn't run: what d2d shows is the server's
+set (case 22), its limit and the skill's own aurafilter. Not traced: what the
 discarded `calc[3]` call could have as side effect (it is a calc evaluator, so
 probably none); the callbacks' effects beyond batch 26.
 
