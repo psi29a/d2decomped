@@ -4290,6 +4290,9 @@ third argument; not re-read here).
 
 Re-check: `python3 tools/ghidra/fn.py 004c2020 004c2050`; read 13 and 6
 bytes at `0x7117d0` / `0x7117e8` and disassemble `0045e240`..`0045e28f`.
+The first reading above is measured against the machine by
+`tools/emu/unit_item_flag_packet.py` (both callees hooked, six mutants):
+`cd tools/emu && .venv/bin/python unit_item_flag_packet.py --exe /path/to/game.exe --mutation-check`.
 
 ### Three item removal and sound helpers: `FUN_004c0ec0`, `FUN_004c1290`, `FUN_004c18b0` (batch 25)
 
