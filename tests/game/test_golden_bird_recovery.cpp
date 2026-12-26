@@ -102,14 +102,14 @@ void check_recovery(const char* code, int restored_log) {
 // Poll can report Bye before the session gets to a rejected View. The
 // disconnected session must still pass along the final save's bytes.
 void check_final_save_after_failed_resync() {
-    using Event = d2d::net::lan::Client::Event;
+    using LanEvent = d2d::net::lan::Client::Event;
     using Result = d2d::client::LanViewResult;
     const std::vector<std::uint8_t> final_save{ 0x55, 0xaa, 0x71 };
-    std::vector<Event> events{
-        { .type = Event::Type::View, .view = { 0x70, 0 } },
-        { .type = Event::Type::View, .view = { 0x70, 1 } },
-        { .type = Event::Type::Save, .view = final_save },
-        { .type = Event::Type::Lost, .reason = "the host left" },
+    std::vector<LanEvent> events{
+        { .type = LanEvent::Type::View, .view = { 0x70, 0 } },
+        { .type = LanEvent::Type::View, .view = { 0x70, 1 } },
+        { .type = LanEvent::Type::Save, .view = final_save },
+        { .type = LanEvent::Type::Lost, .reason = "the host left" },
     };
     GameData data;
     View client;
