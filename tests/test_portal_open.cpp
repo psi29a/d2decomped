@@ -33,6 +33,8 @@ int main() try {
     portal.frames[2] = 15;
     portal.frame_delta[1] = 200;
     portal.frame_delta[2] = 200;
+    portal.order[1] = 1;
+    portal.order[2] = 2;
     portal.cycle = 0b100;   // CycleAnim2 only: ON loops, OP holds
 
     d2d::client::Scene::PlayerAnim anim;   // animdata's TPOPHTH / TPONHTH
@@ -44,7 +46,7 @@ int main() try {
     d2d::client::Unit opening;
     opening.anim = &anim;
     d2d::client::object_timing(portal, "OP", opening);
-    assert(opening.frames == 15 && opening.frame_delta == 200 && opening.hold);
+    assert(opening.frames == 15 && opening.frame_delta == 200 && opening.hold && opening.order == 1);
     // Each tick on, never back, and on its last frame by ON (768 ms: tick 19).
     std::uint32_t last = 0;
     for (std::uint32_t elapsed = 0; elapsed < 768; elapsed += 8) {
@@ -60,7 +62,7 @@ int main() try {
     d2d::client::Unit open;
     open.anim = &anim;
     d2d::client::object_timing(portal, "ON", open);
-    assert(!open.hold);
+    assert(!open.hold && open.order == 2);
     assert(frame_at(open, 19 * 40) == 14);   // 3800 / 256
     assert(frame_at(open, 20 * 40) == 0);    // 4000 past 15 * 256: back to Start 0
     // portal_seed.py: three assignments at the same spot in a room seeded

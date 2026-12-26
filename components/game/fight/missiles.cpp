@@ -1988,8 +1988,6 @@ auto Fight::burst(Missile& missile, std::uint32_t now_ms, int struck) -> void {
             return launch(hit_sub->second, *skill, missile.level, x, y, dx, dy, frames > 0 ? frames : hit_sub->second.range + hit_sub->second.lev_range * missile.level, now_ms);
         };
         auto radius = [&](int par, const d2d::rules::Calc& radius_calc) { return par > 0 ? par : std::max(calc(*skill, radius_calc, missile.level), 1); };
-        static constexpr int kSpreadX[18] = { 2, -2, 0, 0, -3, 0, 3, -1, 1, -1, 2, -4, -3, -1, 0, 1, 3, 4 };
-        static constexpr int kSpreadY[18] = { -2, -2, 2, 5, 3, 3, 3, 2, 1, -1, -1, -2, -2, -3, -4, -3, -3, -2 };
         switch (missile_info.hit_func) {
             case 1: area(missile, missile.x, missile.y, radius(missile_info.hit_par1, skill->calc[0]), now_ms, {}, true); break;
             case 3: area(missile, missile.x, missile.y, radius(missile_info.hit_par1, skill->aurarange), now_ms); break;
@@ -2056,8 +2054,9 @@ auto Fight::burst(Missile& missile, std::uint32_t now_ms, int struck) -> void {
                 // (FUN_005ac550) is handed the burst's radius as its length (flag 0x8001).
                 const int frames = missile_info.hit_func == 14 ? skill->par[2] + (missile.level - 1) * skill->par[3] : burst;
                 if (sub)
-                    for (std::size_t j = 0; j < 18; j += std::size_t(std::max(missile_info.hit_par2, 1))) {
-                        auto& fire = sub_at(missile.x + float(kSpreadX[j]) / 5, missile.y + float(kSpreadY[j]) / 5, 0, 0, frames);
+                    for (std::size_t j = 0; j < std::size(d2d::rules::kMeteorFires); j += std::size_t(std::max(missile_info.hit_par2, 1))) {
+                        const auto& [off_x, off_y] = d2d::rules::kMeteorFires[j];
+                        auto& fire = sub_at(missile.x + float(off_x) / 5, missile.y + float(off_y) / 5, 0, 0, frames);
                         if (missile_info.hit_func != 14) fire.fixed = hit_sub->second.emin > 0 ? hit_sub->second.emin : -1;
                     }
                 break;

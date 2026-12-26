@@ -13,6 +13,7 @@
 #include "input/pad_glyph.hpp"
 #include "panels/panels.hpp"
 #include "platform.hpp"
+#include "render/perspective.hpp"
 #include "scene.hpp"
 #include "screen.hpp"
 #include "session.hpp"
@@ -286,8 +287,7 @@ void register_game_verbs(d2d::devctl::Channel& channel, Window& win, Screen& scr
             if (npc.name.empty() || (i < states.size() && states[i].hidden)) continue;
             const bool live = i < states.size() && !npc.path.empty();
             const float dx = (live ? states[i].x : npc.x) - session.player.x, dy = (live ? states[i].y : npc.y) - session.player.y;
-            const int screen_x = ui_width() / 2 + int(std::lround((dx - dy) * (kIsoW / 2)));
-            const int screen_y = camera_screen_y() + int(std::lround((dx + dy) * (kIsoH / 2)));
+            const auto [screen_x, screen_y, size] = Perspective(ui_width()).at(dx, dy);
             const bool menu = std::ranges::any_of(kNpcMenus, [&](const NpcMenu& menu_entry) { return menu_entry.hc_idx == npc.hc_idx; });
             out += std::format("{}\t{}\t{}\t{}\t{}\t{:.1f}\t{:.1f}\n", npc.name, screen_x, screen_y, menu ? 1 : 0, i, dx + session.player.x, dy + session.player.y);
         }
@@ -302,8 +302,7 @@ void register_game_verbs(d2d::devctl::Channel& channel, Window& win, Screen& scr
         for (const auto& monster : session.net_game ? session.view.monsters : session.fight.monsters) {   // a joined game: the host's
             if (monster.gone) continue;                                                        // left the game
             const float dx = monster.unit.x - session.player.x, dy = monster.unit.y - session.player.y;
-            const int screen_x = ui_width() / 2 + int(std::lround((dx - dy) * (kIsoW / 2)));
-            const int screen_y = camera_screen_y() + int(std::lround((dx + dy) * (kIsoH / 2)));
+            const auto [screen_x, screen_y, size] = Perspective(ui_width()).at(dx, dy);
             static constexpr std::array<const char*, 5> kBoss = { "-", "champion", "unique", "superunique", "minion" };
             std::string mods;
             for (const int mod : monster.mods) mods += (mods.empty() ? "" : ",") + std::to_string(mod);
@@ -318,10 +317,9 @@ void register_game_verbs(d2d::devctl::Channel& channel, Window& win, Screen& scr
     channel.on("ground", [&](const std::vector<std::string>&) {
         std::string out;
         for (const auto& ground_item : session.net_game ? session.view.ground : session.loot.ground) {   // a joined game: the host's
-            const float dx = ground_item.x - session.player.x, dy = ground_item.y - session.player.y;
+            const auto feet = Perspective(ui_width()).at(ground_item.x - session.player.x, ground_item.y - session.player.y);
             out += std::format("{}\t{}\t{}\t{}\t#{}\t{:.1f}\t{:.1f}\n", ground_item.item.code, d2d::tbl::plain_text(ground_item.label),
-                               ui_width() / 2 + int(std::lround((dx - dy) * (kIsoW / 2))),
-                               camera_screen_y() + int(std::lround((dx + dy) * (kIsoH / 2))), ground_item.id, ground_item.x, ground_item.y);
+                               feet.x, feet.y, ground_item.id, ground_item.x, ground_item.y);
         }
         return out + "ok\n";
     });

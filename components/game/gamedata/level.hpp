@@ -12,6 +12,7 @@
 #include <ds1.hpp>
 #include <dt1.hpp>
 #include <level_ids.hpp>
+#include <light_colour.hpp>
 #include <monsters.hpp>
 #include <montypes.hpp>
 #include <mpq.hpp>
@@ -81,9 +82,11 @@ struct Level {
     int song = 0, ambience = 0;                        // SoundEnviron Song / Day Ambience (Sounds.txt)
     int material = 1;                                  // SoundEnviron Material 1: its floor's where a tile says none (footsteps)
     int night_ambience = 0, day_event = 0, night_event = 0, event_delay = 0;   // its Night Ambience, Day / Night Event, Event Delay (sound ticks)
+    d2d::rules::LightColour light_colour;              // ... and Red, Green, Blue with it
     int light = -1;                                    // Levels.txt Intensity when it has its own light (caves: 0), -1 the day's
     bool rain = false;                                 // Levels.txt Rain: the weather reaches it
     bool mud = false;                                  // Levels.txt Mud: its water floors bubble
+    bool floor_filter = false;                         // Levels.txt FloorFilter: the 3D drivers smooth its floors
     // Levels.txt cmon1..4 / cpct1..4 / camt1..4: the client's critters (MonStats row, % a room, x count; critters.md).
     struct Critter { int row = -1, percent = 0, amount = 0; };
     std::array<Critter, 4> critters{};
@@ -155,6 +158,7 @@ struct Level {
     // it: they stamp the Crowd (ai.hpp).
     // Mutable: a door's footprint comes and goes as it's used (set_footprint).
     mutable std::vector<std::uint16_t> walk;
+    mutable std::uint32_t footprint_changes = 0;       // set_footprint's that changed `walk`
     std::vector<Npc> npcs;                             // what its DS1 places (and Cain)
     // The levels next to it in the act, (dx, dy) = their origin minus
     // ours, in cells. Past this map's edge, collision and
@@ -162,6 +166,8 @@ struct Level {
     // of neighbouring levels.
     struct Near { const Level* level; int dx, dy; };
     mutable std::vector<Near> nearby;                  // linked as neighbours get built (install_level)
+    // Another number once what `blocked` reads may have changed: here, next door or by a new neighbour.
+    [[nodiscard]] std::uint32_t collision_version() const;
     // The act palette (0 = ACT1) it draws with: its Pal, else its act's.
     [[nodiscard]] int palette_act() const { return pal >= 0 ? pal : d2d::rules::level_ids::act_of(id); }
     [[nodiscard]] bool inside(float x, float y) const {

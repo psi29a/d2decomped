@@ -162,7 +162,7 @@ against `main` at `f2906d3` for the options that status depends on
 | `-opengl` | VIDEO | OPENGL | bool | 11 | 0 | n/a, old renderer pick |
 | `-d3d` | VIDEO | D3D | bool | 13 | 0 | n/a, Direct3D |
 | `-rave` | VIDEO | RAVE | bool | 12 | 0 | n/a, Rave |
-| `-per` | VIDEO | PERSPECTIVE | bool | 14 | 0 | n/a, 3D-card perspective |
+| `-per` | VIDEO | PERSPECTIVE | bool | 14 | 0 | ready, `--perspective`; needs a GPU renderer |
 | `-lq` | VIDEO | QUALITY | bool | 15 | 0 | missing |
 | `-gamma` | VIDEO | GAMMA | int | 16 | 0 | missing |
 | `-vsync` | VIDEO | VSYNC | bool | 20 | 0 | partial, d2d turns vsync on unless `--fps-cap` sets a rate |
@@ -312,7 +312,7 @@ From `docs/PLAN.md` and the notes on
   (`argv[argc - 1]`), not each slot. Two slots, as in
   `Game.exe -w -nosave`, apply only the last one. d2d reads every
   slot, so both apply. That is the behavior to keep.
-- The translator wires `-nosave` and `-direct`. `-txt` is dropped with a
+- The translator wires `-nosave`, `-direct` and `-per`. `-txt` is dropped with a
   line saying d2d reads the `.txt` already. Mapping the other switches d2d
   already has is its own change.
 - The translator reads CLI11's registered option arity before scanning

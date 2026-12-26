@@ -482,6 +482,8 @@ auto World::clear_talkers(int level_id, int npc) -> bool {
     return !ids.empty();
 }
 
+// A player goes out of the game (FUN_00555600, FUN_005349d0), saved first: their party, quest lists, talks and portal
+// let go of them. The answer is why the save failed, or that they can't go; empty when saved.
 auto World::leave(int id) -> std::string {
         const auto found = std::ranges::find(players, id, [](const auto& player) { return player->id; });
         if (found == players.end()) return "no such player";
@@ -508,6 +510,7 @@ auto World::leave(int id) -> std::string {
             *players.front() = std::move(*next);
             players.erase(players.begin() + 1);
             act_as(was == next || was == players.front().get() ? lead() : *was);
+            frozen_river_left(nullptr);
             d2d::log::info("{} leads the game now", lead().character.name);
             return why;
         }
@@ -515,6 +518,7 @@ auto World::leave(int id) -> std::string {
         const bool was_leaving = was == found->get();
         players.erase(found);
         act_as(was_leaving ? lead() : *was);
+        frozen_river_left(nullptr);
         return why;
     }
 
@@ -818,6 +822,7 @@ auto World::show_palace() -> void {
         }
     }
 
+// The dead player back in their act's town at full life (FUN_0054c0e0), their screen's party with them.
 auto World::respawn(std::uint32_t now_ms) -> void {
         if (split_levels && !in_town(level)) {               // stage 9: back to their act's town, their screen's party with them (go_alone's rule)
             const Level* act_town = game_data->town_of(level->id);
@@ -837,6 +842,7 @@ auto World::respawn(std::uint32_t now_ms) -> void {
                 actor->player.walking = false; actor->player.path.clear();
             }
             act_as(*dead);
+            frozen_river_left(nullptr);
             fight.revive(now_ms);
             d2d::log::info("{} respawned in {}", actor->character.name, level_name(*town));
             return;

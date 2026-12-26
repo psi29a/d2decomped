@@ -115,9 +115,10 @@ ECX. d2d calls the caller the plain attack (`components/rules/combat/skills.hpp:
 - The record read at 0x56f1c0 decides only whether the finisher is released; the resolve call takes
   EBX, the getter's answer, either way, with a zero second word.
 - The buffer is written in two places and nowhere else by this block: bit 1 of its first dword
-  (0x56f156) and the low half of `FUN_0057ec10`'s answer at its +4 (0x56f15f). What
-  `FUN_005d3ac0`, `FUN_0057b7d0`, `FUN_005d3ba0` and `FUN_0057dbf0` do with it through EDX is
-  outside this claim (not traced).
+  (0x56f156) and the low half of `FUN_0057ec10`'s answer at its +4 (0x56f15f). The two charge
+  helpers `FUN_005d3ac0` and `FUN_005d3ba0` receive it through EDX; `FUN_0057b7d0` and
+  `FUN_0057dbf0` instead receive it on the stack (their call sites set EDX to ESI). What each
+  does with it is outside this claim (not traced).
 
 ## Callees
 
