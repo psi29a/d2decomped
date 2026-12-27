@@ -140,8 +140,10 @@ class Rig:
                 *self.list_watch(machine))
 
     def list_watch(self, machine):
-        """The list head and every planted record as game.exe holds them now."""
-        return (("the list head", machine.r32(LIST_HEAD)), *self.case["records"])
+        """The list head and every planted record read back from game.exe's memory."""
+        records = tuple((f"record {index}", bytes(machine.read(base, NODE_SIZE)))
+                        for index, base in enumerate(self.case["record_addrs"]))
+        return (("the list head", machine.r32(LIST_HEAD)), *records)
 
 
 class World:
@@ -167,7 +169,8 @@ class World:
             records.append((f"record {index}", struct.pack(f"<{words_per_record}I", *words)))
         head = bases[0] if bases else 0
         machine.w32(LIST_HEAD, head)
-        return {"nodes": nodes, "head": head, "records": tuple(records)}
+        return {"nodes": nodes, "head": head, "records": tuple(records),
+                "record_addrs": tuple(bases)}
 
 
 def frame_words(store, bend=None):
