@@ -643,7 +643,7 @@ void load_monsters(GameData& game_data, const d2d::mpq::Stack& mpqs) {
     }
 }
 
-// Skills.txt's rows (FUN_00614f60's columns) and the tables read with them.
+// Skills.txt's rows (FUN_00613f80's columns) and the tables read with them.
 void load_skills(GameData& game_data, const d2d::mpq::Stack& mpqs) {
     auto txt = [&](const char* name) {
         auto bytes = mpqs.try_read(std::string(R"(data\global\excel\)") + name + ".txt");
