@@ -742,11 +742,18 @@ auto World::apply(const Command& command, std::uint32_t now_ms) -> void {
         // skills the pair the other set kept (player data +0x80 / +0x84); a kept
         // one no longer usable (FUN_00647960 says 2 or 7) gives way to the
         // skill list's current one (+8 / +0xc: FUN_00620190 / FUN_006201d0),
-        // the one before the switch. Not while dying or dead (FUN_005541b0).
+        // the one before the switch. Not while dying or dead (FUN_005541b0),
+        // nor while a skill's in use: FUN_0054ce70 asks the unit's current
+        // skill (FUN_00620250) first, set as a skill starts (FUN_00580a70)
+        // and cleared as its mode ends (FUN_0057f020): the attacks, the
+        // casts, the throw and the sequences here.
+        // ponytail: the walk up to a skill's target holds the skill too
+        // (FUN_00580a70 sets it before the walk); d2d switches there.
         // 0x623300, 0x623350: the kept pair, read and set.
         if (std::holds_alternative<cmd::SwapWeapons>(command)) {
             namespace body = d2d::d2s::body_location;
-            if (!actor->character.expansion || fight.dead()) return;
+            const int mode = actor->pmode;
+            if (!actor->character.expansion || fight.dead() || attack_mode(mode) || mode == kModeA2 || mode == kModeSC || mode == kModeTH) return;
             // The hands come off first, right then left (FUN_0063d2b0 each),
             // then the switch's go in, right then left (FUN_0063d1d0 each).
             auto& items = actor->character.items;
