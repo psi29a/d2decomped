@@ -4,9 +4,11 @@
 // (FUN_00570c80), with life, mana and stamina (FUN_00570a80,
 // FUN_00570b60), against stock 1.14d's own, run by
 // tools/emu/stat_point_pools.py: rules::spend_stat_points, rules::respec.
-// No game data needed at runtime. With a file argument (the oracle's `gen`
-// cases or its `game` output) it prints each case line with d2d's stats
-// after, to diff against the `game` output.
+// No game data needed at runtime. Without arguments it replays
+// tests/stat_point_pools_cases.inc (stat_point_pools.py gen 1000 1, game,
+// inc). With a file argument (the oracle's `gen` cases or its `game`
+// output) it prints each case line with d2d's stats after, to diff
+// against the `game` output.
 #include <points.hpp>
 
 #include <array>
@@ -56,8 +58,21 @@ Outputs run(const Inputs& inputs) {
 
 int main(int argc, char** argv) try {
     if (argc < 2) {
-        std::printf("SKIP: test_stat_point_pools CASES.tsv (tools/emu/stat_point_pools.py's cases)\n");
-        return D2D_TEST_SKIPPED;
+        struct Case { Inputs inputs; Outputs out; };
+        const Case cases[] = {
+#include "stat_point_pools_cases.inc"
+        };
+        int failed = 0;
+        for (const auto& row : cases) {
+            if (run(row.inputs) == row.out) continue;
+            if (++failed <= 5) std::fprintf(stderr, "FAIL: op %lld stat %lld count %lld: d2d differs from game.exe\n", row.inputs[kOp], row.inputs[kStat], row.inputs[kCount]);
+        }
+        if (failed != 0) {
+            std::fprintf(stderr, "%d of %zu cases differ\n", failed, sizeof(cases) / sizeof(cases[0]));
+            return 1;
+        }
+        std::printf("OK: %zu stat point and reset cases as game.exe's\n", sizeof(cases) / sizeof(cases[0]));
+        return 0;
     }
     std::ifstream input(argv[1]);
     if (!input) {
