@@ -508,7 +508,7 @@ auto NetGame::handle(const d2d::net::Bytes& packet) -> void {
         if (!parsed) { log.note("item " + std::to_string(id) + " (0x9d action " + std::to_string(packet[1]) + ") didn't parse"); break; }
         if (owner == self_id) {                                       // a trade's hand-over frees it (item_reconcile.cpp)
             item_traffic_ms = steady_ms();
-            d2d::client::own_item_heard(own_items, trade.ours, id, packet[1], std::move(parsed->item));
+            d2d::client::own_item_heard(own_items, trade.ours, store_items, id, packet[1], std::move(parsed->item));
             break;
         }
         d2d::client::worn_item_heard(unit_at(0, owner).worn, id, packet[3], std::move(parsed->item));
