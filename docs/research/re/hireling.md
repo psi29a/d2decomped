@@ -63,7 +63,9 @@ merc into the hand (`FUN_0054d130`). With an item in hand
 - A healing, antidote or thawing potion (types 0x4c, 0x50, 0x51): the
   merc drinks it (`FUN_005bf240`).
 - Anything else must pass `FUN_0048b290` (the client checks the same
-  rule). It must be identified (flag 0x10) and not broken (0x100). It
+  rule), then `FUN_0062eaf0`, which refuses a class's item (ItemTypes
+  Class, `FUN_0062c0b0`) but a barbarian's on MonStats 560 / 561
+  (plrmsg-verified.md). It must be identified (flag 0x10) and not broken (0x100). It
   must be a helm or body armour, or by the merc's MonStats row:
   - 271 (rogue): a bow;
   - 338 (desert guard): a spear or polearm;
