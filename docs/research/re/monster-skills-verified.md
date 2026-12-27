@@ -134,3 +134,16 @@ Checked: `tools/emu/monsk_bar_skills.py`; `tests/game/test_berserk_swing.cpp`
 runs `Fight::swing` and `Fight::self_state` on 40 of game.exe's answers. No
 monster casts it. Not covered: the to-hit, the apply, the state's aurastats,
 the moment the state starts.
+
+## A leap's hit (FUN_005d9c80)
+
+The Leap start (FUN_005d9d50) calls it for a monster with a target: the A1
+swing's stats (FUN_005a4f50 mode 4), the swing (FUN_005a5490), its reactions
+(FUN_0057d4f0), and the target's type and id into the skill's record. d2d
+strikes once at the Leap's first event row with the monster's A1 swing. No
+change.
+
+Checked: `tools/emu/monsk_bar_skills.py`; `tests/game/test_leap_hit.cpp` runs
+`monster_update` through seq_leaperleap and counts one hit. Not covered: the
+swing's to-hit and reach (FUN_005a5490), where d2d uses its one melee reach
+for every monster.
