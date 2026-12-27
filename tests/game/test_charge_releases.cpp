@@ -219,12 +219,13 @@ int main() try {
         fight.prg(skill, ServerDoFunction::kReleaseSpread, 0, 1, 20.f, 20.f, kNowMs, seed_c0);
         assert(fight.pending.size() == 5);
 
-        // Count 5 clamps to charge 3 (srvmissilec missing -> 0 missiles, seed still stepped).
+        // Count 5 clamps to charge 3 (prgcalc[2] = 3) with seed stepped once.
+        skill.srvmissilec = "mis_a";
         clear_shots(fight);
         Rng seed_c5{ 77 }, stepped_c5{ 77 };
         static_cast<void>(stepped_c5.next());
         fight.prg(skill, ServerDoFunction::kReleaseSpread, 5, 1, 20.f, 20.f, kNowMs, seed_c5);
-        assert(fight.pending.empty());
+        assert(fight.pending.size() == 3);
         assert(seed_c5.low == stepped_c5.low && seed_c5.high == stepped_c5.high);
     }
 
@@ -253,8 +254,8 @@ int main() try {
         clear_shots(fight);
         Rng seed{ 123 };
         fight.prg(skill, ServerDoFunction::kReleaseScatter, 2, 1, 20.f, 20.f, kNowMs, seed);
-        // aurarange = 2 -> at most 2*2 = 4 tries (would be up to 81 if prgcalc[0] = 9 leaked in).
-        assert(fight.missiles.size() <= 4);
+        // aurarange = 2 -> 3 of 4 tries land for seed 123 (would fire up to 81 if prgcalc[0] = 9 leaked in, or 0 if fallback dropped).
+        assert(fight.missiles.size() == 3);
 
         clear_shots(fight);
         Rng neg_seed{ 123 };

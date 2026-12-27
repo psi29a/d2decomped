@@ -270,7 +270,7 @@ def run_all(exe_path, mutate=False):
 
     missile_pool = [m.alloc(0x100) for _ in range(80)]
     data_pool = [m.alloc(0x80) for _ in range(80)]
-    for mp, dp in zip(missile_pool, data_pool):
+    for mp, dp in zip(missile_pool, data_pool, strict=True):
         m.w32(mp + 0x00, 3)
         m.w32(mp + 0x14, dp)
         m.w32(mp + 0x2C, target_path)
