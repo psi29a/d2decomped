@@ -3,48 +3,33 @@
 // No packet takes a weapon-switch slot's item: C->S 0x1c has slots 1..10
 // (FUN_0054aec0), 0x19 a stored item (FUN_00549150), 0x24 a belt item
 // (FUN_005492f0) (tools/emu/item_packet_gates.py). So cmd::ToCursor leaves it,
-// for the lead, a co-op partner and a joined player. Needs the data; SKIPs
-// without it.
+// for the lead, a co-op partner and a joined player. Made-up rows
+// (test_data.hpp): no game data.
 
 #include <character.hpp>
-#include <character_store.hpp>
 #include <d2s_items.hpp>
-#include <gamedata.hpp>
-#include <gamedata_load.hpp>
 #include <protocol.hpp>
 #include <rules.hpp>
+#include <test_data.hpp>
 #include <world.hpp>
 
 #include <algorithm>
 #include <cassert>
 #include <cstdint>
 #include <cstdio>
-#include <cstdlib>
 #include <exception>
-#include <filesystem>
-#include <string>
-#include <vector>
 
 using namespace d2d::game;
-namespace fs = std::filesystem;
 namespace body = d2d::d2s::body_location;
 
 // Each switch slot, asked for by each of three players, stays worn.
 int main() try {
-    const char* mpq_dir = std::getenv("D2_MPQ_DIR");
-    if (!mpq_dir || !fs::exists(fs::path(mpq_dir) / "d2data.mpq")) { std::printf("SKIP: no d2data.mpq (D2_MPQ_DIR)\n"); return D2D_TEST_SKIPPED; }
-    const char* patch = std::getenv("D2_PATCH_INSTALLER");
-    auto data = load_game_data(mpq_dir, patch ? fs::path(patch) : fs::path{}, 0x1234);
-    assert(data && data->item_tables);
-
-    d2d::rules::Rng rng(7);
-    constexpr int kSorceress = 1;
-    auto made = new_character(*data, kSorceress, "Headless", false, true, rng);
+    d2d::test::TestData test;
+    test.data.rules.item_info["sst"] = { .type = "staf", .kind = 2 };
+    test.data.rules.types["staf"] = {};
     Character character;
-    character.character_class = kSorceress;
+    character.character_class = 1;
     character.name = "Headless";
-    character.header = made.header;
-    character.stats = made.stats;
     d2d::d2s::Item spare;
     spare.code = "sst";
     spare.id = 900;
@@ -53,8 +38,7 @@ int main() try {
     for (const int slot : { body::kRightArmSwitch, body::kLeftArmSwitch }) {
         spare.slot = slot;
         character.items = { spare };
-        character.panel = panel_stats(*data, character.header, character.items, character.stats);
-        World world(&*data, -1, -1);
+        World world(&test.data, -1, -1);
         world.enter(character);
         const int lead = world.actor->id;
         const int partner = world.join(character, false).id;    // one screen
