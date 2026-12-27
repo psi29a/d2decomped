@@ -414,7 +414,8 @@ rosters; the relation list `FUN_004dc320` / `004dc440` / `004dc3e0` and the look
   Our own level 9 and the town are the callers' rule (`FUN_0049bb60`, `FUN_0049bdd0`); this function checks the other player's level only.
 - All four boxes through their click (`FUN_0049b990`), down to the seven bytes `FUN_00478350` gets:
   `tools/emu/party_box_click.py` (5120 clicks, 13 model defects caught). d2d: `rules::party_box_click`,
-  `tests/test_party_box_click.cpp` (512 cases). The LAN host does the leaving (`World::toggle_hostility`).
+  `tests/test_party_box_click.cpp` (512 cases). The LAN host does the leaving (`World::toggle_hostility`); joined to
+  game.exe's, `NetGame::relation` takes our own record out as `FUN_00479f60` does (`tests/test_roster_click.cpp`).
 - `FUN_0047a100(id, x, y)` stores `+0x28` / `+0x2c`; `FUN_0047a690(id, life)` stores DL zero-extended as a dword at `+0x14`
   (`movzx ecx, bl`; clears `+0x15..+0x17`; both do nothing for an unknown id); `FUN_0047a210(unit)` returns the record name for a player unit (type
   0, else fatal 0x5dc; null 0x5db), or the unit's player data pointer when it has no record (fatal 0x5e5 if that is null).
