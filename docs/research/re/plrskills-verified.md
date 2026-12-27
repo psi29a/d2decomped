@@ -31,9 +31,9 @@ each takes ECX the unit and EDX the state.
 - A state with `nooverlays` (States +0x14 bit 3) makes none of this; stock
   overlay3 / 4 are only on such rows, whose setfuncs add them.
 
-d2d started the cast and the loops together, and casts on every aura state.
-The loops now wait (`StateClock::Seen::wait`); `tests/test_state_cast.cpp`
-holds game.exe's ticks. `dress` itself was built, not run: no test reaches it.
+d2d started the cast and the loops together, and cast on every aura state.
+It now waits (`StateClock::Seen::wait`); `tests/test_state_cast.cpp` holds
+game.exe's answers. `dress` itself was built, not run: no test reaches it.
 
 ## Colour shift
 

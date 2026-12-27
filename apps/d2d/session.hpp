@@ -160,7 +160,7 @@ inline bool dress_armor(const Scene& scene, Unit& unit, int key, const GameData:
     return true;
 }
 // Each state's start, sound and castoverlay, as it comes on: the cast row first, its overlay1 / 2 as it
-// ends (FUN_004d9920, rules::overlay_once_ms).
+// ends (FUN_004d9920, rules::state_cast_row, rules::overlay_once_ms); an aura state after another casts none.
 inline void see_states(const Scene& scene, const Unit& unit, int key, std::span<const std::string_view> names, StateClock& clk) {
     for (const auto name : names) {
         const auto found = scene.states.find(std::string(name));
@@ -170,7 +170,13 @@ inline void see_states(const Scene& scene, const Unit& unit, int key, std::span<
         const bool again = !fresh && clk.now - seen->second.last > 200;   // gone a while: a new one
         if (again) seen->second.start = clk.now;
         if (fresh || again) {
-            const int row = state.rows[4];   // castoverlay
+            const bool other_aura = std::ranges::any_of(names, [&](std::string_view with) {
+                const auto other = scene.states.find(std::string(with));
+                if (with == name || other == scene.states.end() || !other->second.aura) return false;
+                const auto earlier = clk.seen.find({ key, &other->second });
+                return earlier != clk.seen.end() && clk.now - earlier->second.last <= 200;
+            });
+            const int row = d2d::rules::state_cast_row(state.rows, state.aura, other_aura);
             const bool timed = row >= 0 && std::size_t(row) < scene.overlay_timing.size();
             seen->second.cast = row >= 0;
             seen->second.wait = timed ? d2d::rules::overlay_once_ms(scene.overlay_timing[std::size_t(row)][1], scene.overlay_timing[std::size_t(row)][0]) : 0;
