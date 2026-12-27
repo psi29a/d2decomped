@@ -165,7 +165,7 @@ def slot_after(case, slot, mutation=None):
 def expected_windows(case, mutation=None):
     """The four windows after that run, every cleared slot at zero."""
     filled = []
-    for (start, size), data in zip(WINDOWS, case.windows()):
+    for (start, size), data in zip(WINDOWS, case.windows(), strict=True):
         window = bytearray(data)
         for slot in SLOTS:
             offset = slot - start
@@ -262,7 +262,7 @@ class Rig:
         mu = machine.mu
         self.events = ()
         self.answer = answer_of(case)
-        for (start, _size), data in zip(WINDOWS, case.windows()):
+        for (start, _size), data in zip(WINDOWS, case.windows(), strict=True):
             mu.mem_write(start, data)
         self.stack_before = pattern(STACK_DEPTH, mask(case.seed))
         mu.mem_write(SP_INIT - STACK_DEPTH, self.stack_before)
@@ -290,7 +290,7 @@ def describe(key, found, want):
         position = next((offset for offset in range(length) if found[offset] != want[offset]), -1)
         return (f"byte {position:#x}: got={found[position]:#02x} want={want[position]:#02x}"
                 if position >= 0 else f"length got={len(found)} want={len(want)}")
-    for index, (found_window, want_window) in enumerate(zip(found, want)):
+    for index, (found_window, want_window) in enumerate(zip(found, want, strict=True)):
         length = min(len(found_window), len(want_window))
         position = next((offset for offset in range(length)
                          if found_window[offset] != want_window[offset]), -1)
