@@ -45,3 +45,30 @@ FUN_00579c00 never reads the dead flag, so it also raises (and charges for) a
 live merc; d2d refuses one. No stock client offers that, so it is left. Not
 covered: FUN_00579aa0's placement and state clearing, a merc in another act
 (FUN_00574ec0 is hooked), the classic game's refusal (FUN_0054bc00).
+
+## A quest's free mercenary (FUN_00579180)
+
+Two callers: Kashya's A1Q2 (0x590af6) and Asheara's Blade of the Old Religion
+(FUN_005b9240, 0x5b94ce). With no record or list, nothing. In the expansion a
+merc, alive or dead, means none is given (only FUN_00577010 runs); a classic
+game refuses only a live one. Else the first entry offered and not hired is
+marked hired, sent off the list (0x50 subtype 2), spawned at radius 4, 6 or
+12 and bound (FUN_00573270); with no room the function returns, the entry
+spent. Then FUN_00577010.
+
+Checked: `tools/emu/npc_free_merc.py` (both classes) and `World::kashya_merc`
+(`tests/game/test_npc_free_merc.cpp`): 20000 cases agree on the entry taken.
+Not covered: FUN_00573270's merc, a spawn with no room (d2d always places),
+d2d rerolling a list this emptied only at its next use (game.exe draws the
+new names and picks at once).
+
+**Differs, not fixed** (`components/game/world/quests/act3.cpp` is held):
+Asheara's reward has no "already has a merc" test. d2d's `blade_heard.merc`
+branch in `World::act3_said` replaces the player's mercenary (checked by
+running `act3_said(252, 589)` with a live merc: its seed, type and experience
+became the offer's). It needs `World::kashya_merc`'s guard:
+
+```cpp
+const auto& header = actor->character.header;
+if (blade_heard.merc && !(header.merc_seed && (actor->character.expansion || !header.merc_dead))) {
+```
