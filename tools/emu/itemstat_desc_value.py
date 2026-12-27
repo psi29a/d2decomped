@@ -169,6 +169,10 @@ def plant(machine, case):
     # a case whose rows plant at 0 reads nothing there: its pointer comes out 0 and the call answers 0
     for index in range(0 if not rows else min(_u32(case["count"]), ROW_FILL_LIMIT)):
         machine.mu.mem_write(rows + index * ROW_STRIDE + ROW_SHIFT_OFF, bytes([case["row_shift"] & 0xFF]))
+    if rows:                       # the selected row can sit past the fill limit: plant it too
+        index = case["index"] & 0xFFFF
+        if index < _u32(case["count"]):
+            machine.mu.mem_write(rows + index * ROW_STRIDE + ROW_SHIFT_OFF, bytes([case["row_shift"] & 0xFF]))
 
 
 def expected(case, claim=None):
@@ -291,7 +295,7 @@ def fixed_cases(machine):
         case(op=9, value=1 << 20),                     # above it
         case(desc_shift=1, tail_shift=1),              # an op byte read from another offset's field
         case(index=4),                                 # an index equal to the row count
-        case(index=0x8001, count=0x1_0000,             # a high-bit index: that sign test cannot fire
+        case(index=0x8001, count=0x1_0000, value=3,    # a high-bit index: that sign test cannot fire
              rows=new_rows(machine, 0x8002)),
         case(index=2, count=0x8000_0001),              # a bound whose high bit is set reads as negative
         case(index=0, rows=0),                         # a row pointer that computes to 0
