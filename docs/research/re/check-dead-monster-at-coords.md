@@ -137,7 +137,14 @@ the answer as its `catapult_gone` input, and tools/emu/mon_ais.py:608 hooks
 
 `catapult_spotter` (`components/game/ai/act5.cpp`) fills the think's
 `catapult_gone` with this check, so a spotter dies after its catapult.
-`strike_spot` (a free spot at the strike's point) isn't filled yet.
+
+`strike_spot` beside it says where a strike goes. `FUN_005ee040` rolls a point
+within aip4 of the target and has `FUN_0064e7e0` (-> `FUN_0064dea0`, mask 0x805)
+move it to the nearest spot clear of walls, missile walls and doors, in rings 3
+subtiles apart. No such spot, or a point in neither the spotter's own room nor
+one next to it: no strike, and it stands 15 frames.
+`tools/emu/catapult_strike.py` runs game.exe's, and
+`tests/game/test_catapult_strike.cpp` replays its cases on d2d's.
 
 The rule, from `tools/emu/catapult_gone.py`, which runs `FUN_005edf70` and
 `FUN_005429b0` over made-up rooms:

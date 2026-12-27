@@ -7,6 +7,7 @@
 
 #include "gamedata.hpp"
 #include "internal.hpp"
+#include "spawning.hpp"
 
 #include <monsters.hpp>
 #include <quests_act5.hpp>
@@ -19,6 +20,7 @@
 #include <cmath>
 #include <cstddef>
 #include <cstdlib>
+#include <optional>
 #include <span>
 #include <string>
 #include <utility>
@@ -232,6 +234,7 @@ struct Act5Ai : ThinkCtx {
     // record (restore 2), so it's never lost. One that never came up isn't dead: its spotter goes on.
     // Only this level's rooms are looked at: no act 5 map tried had a spotter's three spots in another level.
     void catapult_spotter() {
+        input.strike_spot = [part = *this](int at_x, int at_y) { return part.strike_spot(at_x, at_y); };
         static constexpr std::array<std::pair<int, int>, 4> kFacing{ { { 0, 1 }, { 1, 0 }, { 1, 0 }, { -1, 0 } } };
         const int own = room_of(level, unit.x, unit.y);
         if (own < 0 || type_info.trans_lvl < 0 || std::size_t(type_info.trans_lvl) >= kFacing.size()) return;
@@ -251,8 +254,27 @@ struct Act5Ai : ThinkCtx {
             });
         }
     }
+    // Where its strike at (at_x, at_y) goes (FUN_005ee040 -> FUN_0064e7e0(its room, &spot, 2, 0x805, 3) ->
+    // FUN_0064dea0): the point if its plus is clear of walls, missile walls and doors, else the nearest such spot in
+    // rings 3 apart. Each spot's room is looked up from the last one found (0x64e043, 0x64e13c), the first from the
+    // spotter's: a point in neither its room nor that one's near list finds none, and the search with it (0x64df1d).
+    [[nodiscard]] std::optional<std::pair<int, int>> strike_spot(int at_x, int at_y) const {
+        const int own = room_of(level, unit.x, unit.y);
+        if (own < 0) return std::nullopt;
+        NearHolder current{ &level, std::size_t(own) };
+        const auto enter = [&](int spot_x, int spot_y) {
+            const auto found = near_room_holder(game_data, *current.level, current.room, spot_x + (level.world_x - current.level->world_x) * 5,
+                                                spot_y + (level.world_y - current.level->world_y) * 5, spawning);
+            if (found) current = *found;
+            return found.has_value();
+        };
+        if (!enter(at_x, at_y)) return std::nullopt;
+        const auto spot = nearest_spot(at_x, at_y, [&](int spot_x, int spot_y) {
+            return enter(spot_x, spot_y) && !level.unit_blocked((float(spot_x) + 0.5f) / 5, (float(spot_y) + 0.5f) / 5, 0x805);
+        }, 3);
+        return spot && enter(spot->first, spot->second) ? spot : std::nullopt;
+    }
     // The catapult spotter's strike: its raw skill id in A1 at a point.
-    // ponytail: nothing fills its strike_spot (a free spot at the point, FUN_0064e7e0).
     bool catapult_spotter_skill() {
         if (act.act != d2d::rules::MonAct::skill) return false;
         use("A1", act.n);
