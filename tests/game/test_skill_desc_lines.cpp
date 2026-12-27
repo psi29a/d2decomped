@@ -43,6 +43,7 @@ int etype_of(int game_etype) {
     return kType[std::size_t(game_etype)];
 }
 
+// A calc that is just `value`.
 d2d::rules::Calc constant(int value) { return d2d::rules::Calc{ { { d2d::rules::Calc::Const, value } } }; }
 
 // The oracle's string table: "{id}" but for the punctuation and the line's own.
@@ -111,6 +112,7 @@ d2d::test::TestData data_for(const Given& given) {
 
 }  // namespace
 
+// Each row's line, box and written flag from d2d's desc_line against game.exe's (FUN_004edea0).
 int main() try {
     using namespace d2d::game;
     int failed = 0;

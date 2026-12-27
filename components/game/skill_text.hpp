@@ -193,9 +193,9 @@ inline bool desc_line(Builder& out, const d2d::rules::SkillTables& skill_tables,
         out.add((plus ? "+" : "") + std::to_string(low) + "-" + std::to_string(high)); out.newline();
     };
     const bool has_etype = skill.etype >= 0 && skill.etype < 5;
-    // FUN_004ec140: "<label>N[-M]", the label by EType when none is given.
+    // FUN_004ec140: "<label>N[-M]", the label as given.
     const auto element_range = [&](const std::string& label, int low, int high) {
-        out.add(label.empty() ? string_id(game_data, element_label(skill.etype)) : label); out.add(range(low, high)); out.newline();
+        out.add(label); out.add(range(low, high)); out.newline();
     };
     // FUN_004ec220: the skill's elemental damage (mastery in), under `label` as given (a row's unset
     // text is an empty one) or, with none, its EType's, and without an EType not at all (FUN_004ec140).
@@ -393,7 +393,7 @@ inline bool desc_line(Builder& out, const d2d::rules::SkillTables& skill_tables,
             if (game_data.monsters.row(skill.summon) < 0) break;   // written all the same (case 0x29)
             const auto golem = summon(game_data.monsters.row("firegolem"));
             const int low = golem.a1_min + calc_a, high = golem.a1_max + calc_b;
-            if (skill.etype >= 0 && skill.etype < 5) element_range({}, low, high);
+            if (has_etype) element_range(string_id(game_data, element_label(skill.etype)), low, high);
             break;
         }
         case 42:                                              // FUN_004ec900: "<a>: +calc a.calc b <b>"
@@ -425,8 +425,7 @@ inline bool desc_line(Builder& out, const d2d::rules::SkillTables& skill_tables,
         case 50: {                                            // FUN_004ec280: missile 1's damage under a
             if (!missile1) break;
             const int low = missile_elem(game_data, *missile1, env, skill.id, lvl, false) >> 8, high = missile_elem(game_data, *missile1, env, skill.id, lvl, true) >> 8;
-            if (low == 0 && high == 0) break;
-            out.add(text_a); out.add(range(low, high)); out.newline();
+            if (low != 0 || high != 0) element_range(text_a, low, high);
             break;
         }
         // FUN_004e7930 (51) / FUN_004ecc80 (66): text a formatted with calc a. Without a text
@@ -442,7 +441,7 @@ inline bool desc_line(Builder& out, const d2d::rules::SkillTables& skill_tables,
             if (calc_a == calc_b) { number_between(calc_a, text_a, text_b, false); break; }
             out.add(text_a); out.add(text_b); out.add((line.func == 58 ? "+" : "") + std::to_string(calc_a) + "-" + std::to_string(calc_b)); out.newline();
             break;
-        case 59: out.add(text_b); out.add(text_a); out.add(range(calc_a, calc_b)); out.newline(); break;   // 0x3b: zeros print too
+        case 59: out.add(text_b); element_range(text_a, calc_a, calc_b); break;   // 0x3b: zeros print too
         case 60: case 61: {                                   // FUN_004e7a90: calc a in 256ths, its fraction x (calc b or 10) >> 8
             if (calc_a == 0) break;
             const auto [whole, part] = fraction(calc_a, calc_b != 0 ? calc_b : 10);

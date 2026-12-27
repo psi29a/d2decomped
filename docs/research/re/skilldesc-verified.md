@@ -24,10 +24,13 @@ installed English tables for every skill with a SkillDesc row, and compares
 each tooltip, lines and colours, with d2d's. Levels 0, 1, 3, 5, 20, 25 and 60,
 current and next, item-granted, maxed and not, with and without points in the
 other skills, mastery stats, difficulties 0 and 2; a scroll's and tome's
-corner box (FUN_004ed3f0). `--levels 99` adds every button level up to 99.
+corner box (FUN_004ed3f0). `gen --levels 99` adds every button level up to 99.
 
 2026-12-27: 2773 tooltips of 222 skills, none differ (24751 with
-`--levels 99`). Before the fix above, only the Assassin's Attack did.
+`gen --levels 99`). Before the fix above, only the Assassin's Attack did.
+
+The format fixes below show in none of them: the same 24751 tooltips also
+match with the `skill_text.hpp` from before those fixes (2026-12-27).
 
 Not covered: English only; a unit with no items, weapon, strength or
 dexterity; the tree's and buttons' box layout and font sizes; the font measure

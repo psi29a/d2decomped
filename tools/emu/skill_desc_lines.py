@@ -22,7 +22,7 @@ import struct
 import sys
 
 from unicorn import UC_HOOK_CODE
-from unicorn.x86_const import UC_X86_REG_ECX, UC_X86_REG_EDX
+from unicorn.x86_const import UC_X86_REG_ECX
 
 import emu
 
@@ -54,6 +54,7 @@ def text_for(func, which):
 
 
 def make_case(rng, func, number):
+    """One made-up row of `func`; the first two say nothing and an equal pair."""
     pick = lambda *values: rng.choice(values)
     calc = lambda: pick(0, 0, 1, -1, 7, 24, 25, 26, 50, 75, -30, -95, 256, 300, 1000, 6401, rng.randrange(-200, 5000))
     case = dict(
@@ -87,7 +88,9 @@ def make_case(rng, func, number):
 
 
 class Oracle:
+    """FUN_004edea0 over made-up records, with hooks for what it reads."""
     def __init__(self, exe):
+        """Lay out the records and tables and hook the leaves."""
         self.game = game = emu.Emu(exe)
         self.skill_row = game.alloc(0x240)
         self.desc_row = game.alloc(0x120)
@@ -117,19 +120,23 @@ class Oracle:
         game.stub(0, {0x502280: 3})
 
     def expect(self, what, got, want):
+        """Stop when a hooked call was given something else than this case's."""
         if got != want:
             sys.exit(f"{what}: game.exe passed {got}, expected {want}; case {self.case}")
 
     def queue(self, mu, address, size, data):
+        """Keep the text of a box given to FUN_00502280."""
         self.queued.append(self.wide(mu.reg_read(UC_X86_REG_ECX)))
 
     def wide(self, address):
+        """The wide string at `address`."""
         out = []
         while (unit := self.game.r16(address + 2 * len(out))):
             out.append(chr(unit))
         return "".join(out)
 
     def text(self, string):
+        """The made-up string of an id."""
         if string == TEXT_A:
             return text_for(self.case["func"], "a")
         if string == TEXT_B:
@@ -141,27 +148,33 @@ class Oracle:
         return STRINGS.get(string, "{%x}" % string)
 
     def string(self, e):
+        """FUN_00524a30: the string of the id in ECX."""
         content = self.text(e.mu.reg_read(UC_X86_REG_ECX) & 0xffff)
         if content not in self.wides:
             self.wides[content] = e.put(content.encode("utf-16-le") + b"\0\0")
         return self.wides[content]
 
     def desc(self, e):
+        """FUN_004a89d0: the made-up SkillDesc row."""
         self.expect("FUN_004a89d0 skill", e.mu.reg_read(UC_X86_REG_ECX), SKILL)
         return self.desc_row
 
     def calc(self, e):
+        """FUN_00646d00: calc a or b."""
         self.expect("FUN_00646d00 unit, skill, level", (e.arg(0), e.arg(2), e.arg(3)), (self.unit, SKILL, self.case["level"]))
         return self.case[("calc_a", "calc_b")[e.arg(1) - 1]] & 0xffffffff
 
     def aura_calc(self, e):
+        """FUN_00646ca0: the summon's stat calc."""
         self.expect("FUN_00646ca0 unit, calc, skill, level", tuple(e.arg(i) for i in range(4)), (self.unit, 7, SKILL, self.case["level"]))
         return self.case["aura_value"] & 0xffffffff
 
     def leaf(self, e, name):
+        """Check a damage leaf's unit, skill and level."""
         self.expect(f"{name} unit, skill, level", (e.arg(0), e.arg(1), e.arg(2)), (self.unit, SKILL, self.case["level"]))
 
     def elem(self, high):
+        """FUN_00644d50 / FUN_00644e40: the case's emin or emax in 256ths."""
         def value(e):
             self.leaf(e, "FUN_00644e40" if high else "FUN_00644d50")
             self.expect("elemental mastery flag", e.arg(3), 1)
@@ -169,6 +182,7 @@ class Oracle:
         return value
 
     def phys(self, high):
+        """FUN_00647bc0 / FUN_00647d00: the case's mindam or maxdam in 256ths."""
         def value(e):
             self.leaf(e, "FUN_00647d00" if high else "FUN_00647bc0")
             self.expect("weapon share flag", e.arg(3), int(self.case["func"] == 49))
@@ -176,14 +190,17 @@ class Oracle:
         return value
 
     def to_hit(self, e):
+        """FUN_006449f0: the case's attack rating %."""
         self.leaf(e, "FUN_006449f0")
         return self.case["tohit"] & 0xffffffff
 
     def length(self, e):
+        """FUN_00644f20: the case's length in frames."""
         self.leaf(e, "FUN_00644f20")
         return self.case["elen"]
 
     def ranges(self, e):
+        """FUN_006538a0: the summon's life and A1 damage."""
         golem = self.case["func"] == 41
         self.expect("FUN_006538a0 monster, level", (e.arg(0), e.arg(3)), (GOLEM if golem else SUMMON, 10 + self.case["difficulty"]))
         self.expect("FUN_006538a0 difficulty", e.arg(2), self.case["difficulty"])
@@ -195,10 +212,12 @@ class Oracle:
         return 1
 
     def missile_row(self, e):
+        """FUN_0046ace0: a made-up Missiles.txt row, 0 for another id."""
         missile = e.mu.reg_read(UC_X86_REG_ECX)
         return self.missiles.get(missile, 0)
 
     def missile_damage(self, high):
+        """FUN_0064b100 / FUN_0064b1d0: the missile's min or max in 256ths."""
         def value(e):
             missile = MISSILE if self.case["missile"] else 0xffffffff     # no descmissile1: -1, worth nothing
             self.expect("missile damage owner, unit, missile, level", (e.arg(0), e.arg(1), e.arg(2), e.arg(3)),
@@ -207,21 +226,25 @@ class Oracle:
         return value
 
     def missile_etype(self, e):
+        """FUN_0064b0c0: the missile's EType."""
         self.expect("FUN_0064b0c0 missile", e.arg(0), MISSILE if self.case["missile"] else 0xffffffff)
         return self.case["m_etype"] if self.case["missile"] else 0
 
     def stat(self, e):
+        """FUN_00625480: the skill's mastery."""
         self.expect("FUN_00625480 unit, layer", (e.arg(0), e.arg(2)), (self.unit, 0))
         element = {0x149: 1, 0x14a: 2}.get(e.arg(1))
         self.expect("mastery stat of the skill's element", element, self.case["etype"])
         return self.case["mastery"]
 
     def difficulty_record(self, e):
+        """FUN_00611d30: the DifficultyLevels row with its AiCurseDivisor."""
         self.expect("FUN_00611d30 difficulty", e.arg(0), self.case["difficulty"])
         e.w32(self.difficulty_row + 0x1c, self.case["divisor"])
         return self.difficulty_row
 
     def run(self, case):
+        """Write the case's records and run FUN_004edea0: (written, the line, the corner box)."""
         self.case = case
         game, func = self.game, case["func"]
         write = lambda address, fmt, *values: game.mu.mem_write(address, struct.pack(fmt, *values))
@@ -250,11 +273,13 @@ class Oracle:
         game.mu.mem_write(self.buffer, bytes(0x2000))
         self.queued.clear()
         wrote = game.call(0x4edea0, self.skill_row, SKILL, case["level"], 0, 0, 0, ecx=self.unit, edx=self.buffer, limit=200_000)
-        assert game.mu.reg_read(emu.UC_X86_REG_EIP) == emu.RET_MAGIC, case
+        if game.mu.reg_read(emu.UC_X86_REG_EIP) != emu.RET_MAGIC:
+            sys.exit(f"the call did not return: {case}")
         return wrote, self.wide(self.buffer), "".join(self.queued)
 
 
 def c_string(text):
+    """`text` as a C string literal of UTF-8 bytes."""
     out = ""
     for byte in text.encode("utf-8"):
         out += chr(byte) if 32 <= byte < 127 and byte not in (34, 92) else "\\%03o" % byte
@@ -262,6 +287,7 @@ def c_string(text):
 
 
 def all_cases():
+    """PER_FORMAT cases of each format, from a stream of its own."""
     cases = []
     for func in FORMATS:                                # a stream per format: adding one shifts no other
         rng = random.Random(SEED * 100 + func)
@@ -270,6 +296,7 @@ def all_cases():
 
 
 def main():
+    """Run every case; report, mutate, or emit the C++ rows."""
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--exe")
     parser.add_argument("--inc", action="store_true", help="emit the C++ cases")

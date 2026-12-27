@@ -42,6 +42,7 @@ std::string canonical(std::span<const d2d::game::TextLine> lines) {
     return out;
 }
 
+// Attack's button for each class (FUN_004ef990): only class 6 has 0x5722.
 int attack_button() {
     d2d::test::TestData made;
     made.data.strings = d2d::test::made_up_table({ { 0xf9e, "", "\n" }, { 1, "Name", "Strike" }, { 2, "Short", "plain blow" } });
@@ -69,6 +70,7 @@ int sweep(const std::filesystem::path& cases_path) {
     if (!mpqs) return D2D_TEST_SKIPPED;
     auto data = d2d::game::load_game_data(mpqs, patch ? std::filesystem::path(patch) : std::filesystem::path{}, 0x1234);
     if (!data) return 1;
+    if (!data->patched) return D2D_TEST_SKIPPED;   // the oracle runs 1.14d's tables
     std::ifstream cases(cases_path);
     std::string kind;
     int skill_id = 0, level = 0, base = 0, synergy = 0, mastery = 0, clvl = 0, unit_class = 0, difficulty = 0;
@@ -92,6 +94,7 @@ int sweep(const std::filesystem::path& cases_path) {
 
 }  // namespace
 
+// The made-up check, or `--sweep CASES` for the whole-tooltip oracle.
 int main(int argc, char** argv) try {
     if (argc > 2 && std::string_view(argv[1]) == "--sweep") return sweep(argv[2]);
     return attack_button() == 0 ? 0 : 1;
