@@ -55,3 +55,26 @@ Two differences seen reading d2d's callers, not fixed here (`ai.cpp`):
   the gate.
 - `leap_attack_spot` tests the spot with the unit's own mask; game.exe uses
   0x1c09 for every unit. A monster's 0x3c01 lacks the grid's bit 0x8.
+
+## A calc's sklvl (FUN_00646c60)
+
+`sklvl(id, at, operand)` is two calls of FUN_00646460 (the operand reader):
+first operand `at` of the calling skill at its level, then operand `operand` of
+skill `id` at that result. The context is `{unit, calling skill, level}`.
+
+Checked: `tools/emu/calc_skill_level.py` (both functions on two planted rows,
+nothing hooked) against `rules::eval_calc` and `rules::calc_operand`
+(`tests/test_calc_skill_level.cpp`): 20000 cases agree over the operands that
+read the row and the level alone (ln12..ln78, dm12..dm56, par1..par8, lvl,
+mana, mps, usmc) and, as `at`, dm78 from level 1. Not covered: every operand
+that reads the unit, a missile row, the element or another calc.
+
+Two differences under data no shipped calc has, not fixed here
+(`components/rules/combat/skills.cpp`):
+
+- `dm78` (operand 7) has no level test in FUN_00646460, which calls
+  FUN_00645b20 directly: at level 0 it gives the smaller of Param7 and Param8,
+  where `calc_dm` gives 0, and a level of -6 divides by zero. The other three
+  `dm` operands test the level first.
+- `mana` (operand 21) is `((mana + lvlmana x (lvl - 1)) << manashift) >> 8`
+  with no minmana floor; d2d's operand takes `rules::mana_cost`, which has it.
