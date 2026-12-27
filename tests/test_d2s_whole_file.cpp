@@ -52,10 +52,12 @@ auto made_list(int count, int which) -> std::vector<d2d::d2s::Item> {
     return items;
 }
 
+auto same_item(const d2d::d2s::Item& read, const d2d::d2s::Item& made) -> bool {
+    return read.code == made.code && read.owner == made.owner && read.ear_level == made.ear_level && read.column == made.column && read.row == made.row;
+}
+
 auto same_items(const std::vector<d2d::d2s::Item>& read, const std::vector<d2d::d2s::Item>& made) -> bool {
-    return std::ranges::equal(read, made, [](const auto& left, const auto& right) {
-        return left.code == right.code && left.owner == right.owner && left.ear_level == right.ear_level && left.column == right.column && left.row == right.row;
-    });
+    return std::ranges::equal(read, made, same_item);
 }
 
 }  // namespace
@@ -80,7 +82,7 @@ int main() try {
         const auto merc_read = parse_merc(out, tables);
         const auto golem_read = parse_golem(out, tables);
         bool same = same_items(parse_items(out, tables), items) && same_items(parse_corpse(out, tables).items, corpse) && same_items(merc_read.items, merc)
-                    && golem_read.item.has_value() == golem.has_value() && golem_read.end == out.size();
+                    && golem_read.item.has_value() == golem.has_value() && (!golem || !golem_read.item || same_item(*golem_read.item, *golem)) && golem_read.end == out.size();
         if (one.size == 0) {
             same = same && out.size() > 0x2000;
             ++past_limit;
