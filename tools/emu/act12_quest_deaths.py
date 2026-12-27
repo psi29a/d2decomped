@@ -91,6 +91,7 @@ class Game:
         self.near_door, self.parties, self.voices = True, True, True
 
         def who(unit):
+            """The player index of a unit."""
             return self.players.index(unit)
 
         def rooms_near(e):

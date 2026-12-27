@@ -68,3 +68,46 @@ steps of players near him, left bit 14 off players on other levels and played
 a voice line at his death that the server doesn't send. Not covered: what a
 room next door is (d2d's near_room), the timers, sounds and client messages,
 and the log each player is sent.
+
+## Acts 1's and 2's death credit
+
+Each record's +0xc0 gets an event whose +8 is the dead monster and +0xc the
+killer, and passes its callbacks every player in the game (FUN_005537d0);
+a party callback (FUN_00540510) reaches each member. Nothing is credited
+with the record shut (+9), except where noted.
+
+| Boss | Credit | Party share (member's test) | Everyone else | Events |
+|---|---|---|---|---|
+| Blood Raven (FUN_00590ec0, state 4) | FUN_00590c40: in the *dead monster's* room or next to it (its id at data+8), without bits 0, 1: 13, 1 | each player with bit 13 (LAB_00590e70): Act 1, without 0, 1: 13, 1 (LAB_00590d60) | LAB_00590dd0: 14 without 0, 1 | 0x22 to each with bit 13, wherever (LAB_00590e30) |
+| The Countess (FUN_00595710, state 5) | FUN_00594f10, every player without bit 0: in level 25: 13, 0, bit 1 cleared; elsewhere 14 | each with bit 13 (LAB_005953d0): Act 1, without 0: 13, 0 (LAB_00595370) | LAB_00595320: 14 without 0 | 0x25 to each credited in the cellar |
+| Andariel (FUN_005965a0, state 4) | the killer without 0, 1: 13, 1, Act 2, the gems (FUN_00596210); **then every player in level 37 without 0, 15: the same** and her news lists (FUN_00596260) | each with bit 13 (LAB_00596440): Act 1, without 0, 1 (FUN_00596320) | LAB_005963e0: 14 without 0, 1 | 0x21 to each with 1 and 13 (LAB_00596170) |
+| Radament (FUN_00599020, state 4) | FUN_00598e20: in the *dead monster's* room or next to it, without 0, 1: 13, 1, 5 | from each player just credited: Act 2, without 0, 1: 13, 1, 5 (FUN_00598d40) | LAB_00598dc0: 14 | 0x32 to each with 13; a book for each with 5 and none carried (LAB_00598fa0) |
+| The Summoner (FUN_0059c150, state 2) | FUN_0059be70: by the dead monster, without 0, 1: 13, 1 | each with bit 13 (LAB_0059c0a0): Act 2, without 0, 1 (LAB_0059c020) | LAB_0059c0f0: 14 | at the timer, not here |
+| Duriel (FUN_0059d050, state 3) | the killer (record open), then, **open or not**, each player in level 73 (FUN_0059cfb0), without 0, 3, 4, 5: bit 5 | from each just credited: Act 2, the same test (LAB_0059cf20) | nothing | none (FUN_00545990 is a bare return) |
+
+Checked: `tools/emu/act12_quest_deaths.py` (the six death callbacks and every
+player and party callback) against `World::act1_kill` / `act2_kill`
+(`tests/game/test_act12_quest_deaths.cpp`), three players, record open and
+shut, 6000 cases. Before: the Summoner differed in 42 of 1000 (only parties of
+players near him shared) and Duriel in 32 of 942 (no party share, no share for
+a killer outside the Lair); both fixed, 0 differ. Not covered: the timers,
+quest log sends, client messages (0xd82), the Countess's treasure and sounds,
+states a record already holds, and what a room next door is (d2d's near_room).
+
+d2d still differs for four bosses (their code was held by other work): Blood
+Raven 158 of 1011, the Countess 252 of 1030, Andariel 902 of 1013, Radament
+131 of 1004. `--cases` shows each. With these changes, tried locally and not
+committed, all 6000 cases agreed:
+
+- `andariel_died`: with `!andy.active`, only set the state and `after_kill`,
+  then return. Give each player in level 37 without bits 0 and 15 bits 13 and
+  1, the lists and Act 2. Take the party share from every player with bit 13,
+  not only the killer.
+- `blood_raven_died`: take the `Fight::Kill` and measure "near" from
+  `kill.x, kill.y`; `party_bits_all(2, { 13, 1 })` in place of the near
+  players' parties; `each_in_game` for bit 14 and the line.
+- `countess_died`: `each_in_game` for `tower.killed`, with `level_of(player)`
+  as the cellar test; with `tower.active`, the party share from every player
+  with bit 13, then bit 14 to every player without bit 0.
+- `radament_died`: "near" from `kill.x, kill.y`; a party share only from a
+  player this death credited.
