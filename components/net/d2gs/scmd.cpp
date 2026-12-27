@@ -533,4 +533,58 @@ auto end_state(std::uint8_t unit_type, std::uint32_t unit_id, std::uint8_t state
     return out;
 }
 
+namespace {
+
+// Path types 5 and 6 are the ones after a target, 8 goes out as 0xb.
+auto follows_target(std::uint8_t path_type) -> bool { return path_type == 5 || path_type == 6; }
+auto wire_path_type(std::uint8_t path_type, std::uint8_t following) -> std::uint8_t {
+    if (follows_target(path_type)) return following;
+    return path_type == 8 ? std::uint8_t{ 0xb } : path_type;
+}
+
+// Stat 0x43 held to an i16.
+auto wire_velocity(std::int32_t velocity) -> std::uint16_t {
+    return static_cast<std::uint16_t>(std::clamp<std::int32_t>(velocity, -0x8000, 0x7fff));
+}
+
+} // namespace
+
+// FUN_0053b710: DL, u32 a0, u8 a1, u16 a2, a3, u8 a4 (+0xa), +0xb 0, the path's type (+0xc), stat 0x43 (+0xd), the
+// path's byte +0x91 (+0xf). It looks the monster up in the client's game for those and queues nothing without one;
+// the caller here has it in hand.
+auto monster_to_xy(std::uint8_t id, const MonsterMove& move, Place aim, Place path_end) -> Bytes {
+    const Place goal = follows_target(move.path_type) ? path_end : aim;
+    Bytes out{ id };
+    put_u32(out, move.monster_id);
+    put_u8(out, move.command);
+    put_u16(out, goal.x);
+    put_u16(out, goal.y);
+    put_u8(out, move.flag);
+    put_u8(out, 0);
+    put_u8(out, wire_path_type(move.path_type, 1));
+    put_u16(out, wire_velocity(move.velocity));
+    put_u8(out, move.path_byte);
+    return out;
+}
+
+// FUN_0053b5f0: DL, u32 a0, u8 a1, the monster's x, y (+6, +8), u8 a2, u32 a3 (+0xb), u8 a4 (+0xf), +0x10 0, the
+// path's type (+0x11), stat 0x43 (+0x12), the path's byte +0x91 (+0x14). Without the monster game.exe reads a null
+// unit; the caller here has it in hand.
+auto monster_to_unit(std::uint8_t id, const MonsterMove& move, Place from, std::uint8_t target_type, std::uint32_t target_id)
+    -> Bytes {
+    Bytes out{ id };
+    put_u32(out, move.monster_id);
+    put_u8(out, move.command);
+    put_u16(out, from.x);
+    put_u16(out, from.y);
+    put_u8(out, target_type);
+    put_u32(out, target_id);
+    put_u8(out, move.flag);
+    put_u8(out, 0);
+    put_u8(out, wire_path_type(move.path_type, 2));
+    put_u16(out, wire_velocity(move.velocity));
+    put_u8(out, move.path_byte);
+    return out;
+}
+
 } // namespace d2d::net::d2gs::scmd

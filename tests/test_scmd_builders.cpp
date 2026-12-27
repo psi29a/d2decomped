@@ -156,6 +156,16 @@ const std::map<unsigned, std::function<std::string(const Words&)>> kBuilders = {
       } },
     { 0x53e260, [](const Words& arg) { return to_hex(scmd::set_state(u8(arg[0]), arg[1], u8(arg[2]))); } },
     { 0x53e290, [](const Words& arg) { return to_hex(scmd::end_state(u8(arg[0]), arg[1], u8(arg[2]))); } },
+    { 0x53b710,
+      [](const Words& arg) {
+          const scmd::MonsterMove move{ arg[1], u8(arg[2]), u8(arg[5]), u8(arg[6]), u8(arg[10]), std::int32_t(arg[9]) };
+          return to_hex(scmd::monster_to_xy(u8(arg[0]), move, { u16(arg[3]), u16(arg[4]) }, { u16(arg[7]), u16(arg[8]) }));
+      } },
+    { 0x53b5f0,
+      [](const Words& arg) {
+          const scmd::MonsterMove move{ arg[1], u8(arg[2]), u8(arg[5]), u8(arg[6]), u8(arg[10]), std::int32_t(arg[9]) };
+          return to_hex(scmd::monster_to_unit(u8(arg[0]), move, { u16(arg[7]), u16(arg[8]) }, u8(arg[3]), arg[4]));
+      } },
 };
 
 // The copy builders: how many bytes of the caller's record each sends.

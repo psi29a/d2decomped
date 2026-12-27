@@ -1500,8 +1500,7 @@ for the queue it compares where the packet goes and the block's length, not
 the stock code's memory past the block.
 
 Not claimed: what the hooked `FUN_0053fd40` returns (see net-join.md), the
-unit-reading builders (`FUN_0053b5f0`, `FUN_0053b710`, `FUN_0053b7f0`,
-`FUN_0053d530`, the skill list `FUN_0053c5d0` and others) and the remaining
+unit-reading builders (`FUN_0053b7f0`, `FUN_0053d530`, the skill list `FUN_0053c5d0` and others) and the remaining
 SCmd.cpp senders after `FUN_0053e060`, which read units, rooms and items.
 
 ### The assign player builder (`FUN_0053e8f0`)
@@ -1527,6 +1526,8 @@ the packets a builder sends after its own, are the caller's.
 
 | Builder | Packet | What it reads, and d2d's |
 |---|---|---|
+| `FUN_0053b5f0` | 0x68 | five stack words: u32 a0 the monster, u8 a1, u8 a2 (+0xa), u32 a3 (+0xb), u8 a4 (+0xf); +6, +8 its place, +0x10 0, +0x11 the path's type (+0x3c: 5 and 6 go out as 2, 8 as 0xb), +0x12 stat 0x43 held to an i16, +0x14 the path's byte +0x91. No null test on the lookup: a missing monster faults (its sibling `FUN_0053b7f0` tests). `scmd::monster_to_unit` |
+| `FUN_0053b710` | 0x67 | five stack words: u32 a0 the monster, u8 a1, u16 a2, a3 (+6, +8), u8 a4 (+0xa); +0xb 0, +0xc the type (5 and 6 as 1, 8 as 0xb), +0xd and +0xf as `FUN_0053b5f0`'s last two. A path of type 5 or 6 sends its own last step (`FUN_00648a40` / `FUN_00648a60`; 0, 0 with no steps) in place of a2, a3. No monster: nothing. `scmd::monster_to_xy` |
 | `FUN_0053bc90` | 0x08 | nothing. `scmd::map_hide` |
 | `FUN_0053bcd0` | 0x09 | nothing. `scmd::assign_warp` |
 | `FUN_0053bd10` | 0x51 | the unit must be in the client's game (fatal, line 0x341). `scmd::assign_object` |

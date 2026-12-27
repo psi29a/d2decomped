@@ -25,7 +25,8 @@ bytes are the stack's: filled with 0xaa first), 0053dfb0, 0053dfe0 and the
 packet of 0053e8f0 (0x59, names of 0..19 bytes; the calls after its queue,
 0x53_7860 / 0x53_87C0 / 0x55_2F60, are hooked to 0, so 0x53_DA90 isn't reached).
 Then the unit batch, the builders that read units, rooms and lists (UnitRig says what is real and what scripted),
-each run over a stack filled with 0xaa so a byte it never writes shows: 0053bc90, 0053bcd0, 0053bd10, 0053e260, 0053e290.
+each run over a stack filled with 0xaa so a byte it never writes shows: 0053bc90, 0053bcd0, 0053bd10, 0053e260, 0053e290,
+0053b5f0, 0053b710.
 
 Hooked (their work is not claimed): 0x53_FD40 (game difficulty seed, returns a
 dword), 0x40_B430 / 0x40_B480 (pool, logged), 0x40_8A60 (fatal report, logged),
@@ -59,6 +60,8 @@ MUTATIONS = (
     "d4d0-flag-id", "copy-one-short", "copy-d7e0-skips-tail", "bits-msb-first", "bits-width-14", "bits-size-no-round",
     "zero-packet-wrong-size", "null-edi-still-copies", "assign-name-15", "7e-tail-zero",
     "object-unknown-sent",
+    "move-velocity-wraps", "move-velocity-floor", "move-type-6-kept", "move-target-ignored",
+    "move-type-8-kept", "move-unknown-sent", "chase-type-1",
 )
 mutation = None
 
@@ -770,8 +773,69 @@ def object_cases(rig, rng, count):
             yield 0x53_BD10, [edx, *stack], got
 
 
+PATH_TYPES = (4, 5, 6, 7, 8, 9, 0, 1, 2, 0xB, 0xFF)
+VELOCITIES = (0, 1, -1, 100, -0x7FFF, -0x8000, -0x8001, 0x7FFE, 0x7FFF, 0x8000, 0x8001, -0x80000000, 0x7FFFFFFF)
+
+
+def monster_path(rig, rng, index):
+    """A monster's path with an edge path type: (path, type byte, place, target, byte +0x91)."""
+    path = rig.make(rng, rng.getrandbits(32), 0x200)
+    kind = pick(index, PATH_TYPES, rng, lambda: rng.choice(PATH_TYPES))
+    step = rng.choice((0, 1, 2, 7))
+    rig.m.w32(path + 0x28, step)
+    rig.m.w32(path + 0x3C, (rng.getrandbits(24) << 8) | kind)
+    place = rig.m.r16(path + 2), rig.m.r16(path + 6)
+    target = (rig.m.r16(path + step * 4 + 0x98), rig.m.r16(path + step * 4 + 0x9A)) if step else (0, 0)
+    return path, kind, place, target, rig.m.read(path + 0x91, 1)[0]
+
+
+def clamped(value):
+    """Stat 0x43 as the packets carry it: held to an i16."""
+    if mut("move-velocity-wraps"):
+        return value
+    return max(-0x7FFF if mut("move-velocity-floor") else -0x8000, min(0x7FFF, value))
+
+
+def move_cases(rig, rng, count):
+    """FUN_0053b710 (0x67) and FUN_0053b5f0 (0x68): a monster on its way to x, y or to a unit."""
+    for index in range(count):
+        path, kind, place, target, last = monster_path(rig, rng, index)
+        velocity = pick(index, VELOCITIES, rng, lambda: rng.randrange(-300, 300))
+        rig.stat = velocity & 0xFFFFFFFF
+        edx = rand_word(rng)
+        stack = [rand_word(rng) for _ in range(5)]
+        unit = rig.make(rng, 1, x2c=path)
+        known = index % 16 != 15
+        rig.units = {(1, stack[0]): unit} if known else {}
+        looked = [("game", rig.client), ("unit", rig.game, 1, stack[0])]
+        asked = [*looked, ("stat", unit, 0x43, 0)]
+        chases = kind in ((5,) if mut("move-type-6-kept") else (5, 6))
+        got = rig.run(0x53_B710, stack, edx)
+        x, y = target if chases and not mut("move-target-ignored") else (stack[2], stack[3])
+        sent_kind = 1 if chases else 0xB if kind == 8 and not mut("move-type-8-kept") else kind
+        want = (u(edx, 1) + u(stack[0], 4) + u(stack[1], 1) + u(x, 2) + u(y, 2) + u(stack[4], 1) + b"\0" + u(sent_kind, 1)
+                + u(clamped(velocity), 2) + u(last, 1))
+        if not known and not mut("move-unknown-sent"):
+            check((got, rig.asked), (([], []), looked), "0x53b710 without the monster")
+            try:
+                rig.run(0x53_B5F0, stack, edx)
+            except RuntimeError:
+                continue                    # no null test here: it reads the missing unit's type (bugs.md)
+            raise mw.Mismatch("0x53b5f0 without the monster: expected a fault")
+        check((got, rig.asked), (sent(rig, want), asked), f"0x53b710 type {kind}")
+        yield 0x53_B710, [edx, *stack, kind, *target, rig.stat, last], got
+        stack = [stack[0], *(rand_word(rng) for _ in range(4))]
+        got = rig.run(0x53_B5F0, stack, edx)
+        sent_kind = (1 if mut("chase-type-1") else 2) if chases else 0xB if kind == 8 else kind
+        want = (u(edx, 1) + u(stack[0], 4) + u(stack[1], 1) + u(place[0], 2) + u(place[1], 2) + u(stack[2], 1) + u(stack[3], 4)
+                + u(stack[4], 1) + b"\0" + u(sent_kind, 1) + u(clamped(velocity), 2) + u(last, 1))
+        check((got, rig.asked), (sent(rig, want), asked), f"0x53b5f0 type {kind}")
+        yield 0x53_B5F0, [edx, *stack, kind, *place, rig.stat, last], got
+
+
 UNIT_GROUPS = (
     fixed_cases, object_cases,
+    move_cases,
 )
 
 
@@ -935,8 +999,9 @@ def inc(count):
     print("// tail block's length before (-1: no block) and the packet's size, answered `append` or `new` and the")
     print("// length after. Then the later batch: its fixed layouts and copies (53c8d0, 53d700, 53dfe0) as above;")
     print("// 53db70 with the stack filled with 0xaa; 53e8f0: EDX, stack words 0, 2, 3, then the name's bytes (- none).")
-    print("// Then the unit batch, over a stack filled with 0xaa: 53bc90, 53bcd0, 53bd10, 53e260, 53e290 as a builder (-")
-    print("// an empty string).")
+    print("// Then the unit batch, over a stack filled with 0xaa: 53bc90, 53bcd0, 53bd10, 53e260, 53e290 as a builder;")
+    print("// 53b710, 53b5f0: EDX, the stack words, the path's type, its end (53b710) or the monster's place, stat 0x43,")
+    print("// the path's byte +0x91 (- an empty string).")
     for line in lines:
         print(f'    "{line}",')
 

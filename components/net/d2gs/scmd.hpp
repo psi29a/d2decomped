@@ -146,4 +146,19 @@ auto assign_object(std::uint8_t id, std::uint8_t unit_type, std::uint32_t unit_i
 auto set_state(std::uint8_t unit_type, std::uint32_t unit_id, std::uint8_t state) -> Bytes;
 auto end_state(std::uint8_t unit_type, std::uint32_t unit_id, std::uint8_t state) -> Bytes;
 
+// A monster's move as the host's unit has it; the builders below make the wire's path type and velocity of it.
+struct MonsterMove {
+    std::uint32_t monster_id = 0;
+    std::uint8_t command = 0;
+    std::uint8_t flag = 0;         // 0x67 +0xa, 0x68 +0xf
+    std::uint8_t path_type = 0;    // the path's own, +0x3c
+    std::uint8_t path_byte = 0;    // the path's +0x91
+    std::int32_t velocity = 0;     // stat 0x43
+};
+// 0x67 to x, y; a path of type 5 or 6 (after a target) goes to the path's own `path_end` instead.
+auto monster_to_xy(std::uint8_t id, const MonsterMove& move, Place aim, Place path_end) -> Bytes;
+// 0x68 to a unit, from where the monster is.
+auto monster_to_unit(std::uint8_t id, const MonsterMove& move, Place from, std::uint8_t target_type, std::uint32_t target_id)
+    -> Bytes;
+
 } // namespace d2d::net::d2gs::scmd
