@@ -15,7 +15,7 @@ state's aurastats (FUN_005c6cc0), FUN_005d9d50 and FUN_005d9580 that call the tw
 
 A Berserk case line is `hit calc1 calc2 calc4 etype srcdam listed`.
 """
-# gaps-runs: 005d97f0, 005d9c80
+# gaps-runs: 005d97f0, 005d9460, 005d9c80
 import random
 import sys
 

@@ -147,3 +147,15 @@ Checked: `tools/emu/monsk_bar_skills.py`; `tests/game/test_leap_hit.cpp` runs
 `monster_update` through seq_leaperleap and counts one hit. Not covered: the
 swing's to-hit and reach (FUN_005a5490), where d2d uses its one melee reach
 for every monster.
+
+## The Whirlwind's end (FUN_005d9460)
+
+It clears the skill's flags and state 0x36, stops the move (FUN_00571b70),
+unmarks the point when given one, restores the path's collision (0x100 and
+mask 0x3c01 for a monster, 0x80 and 0x1c09 for a player), and takes off the
+row's aurastate and its stat list. It files no think. d2d ends a whirl by
+clearing `whirl` and setting NU: it keeps no collision mask, state or mark for
+a whirl, so there is nothing to diff.
+
+Checked: `tools/emu/monsk_bar_skills.py`. No C++ test. Not covered: its caller
+FUN_005d9580, and so the think that follows.
