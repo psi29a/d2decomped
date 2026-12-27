@@ -243,23 +243,29 @@ def run_oracle(gather_cases, share_cases):
         killer = make_player(100, 100, MODE_NU, 0, 50)
         party_obj = e.alloc(0x10)
         prev_node = 0
+        expected_members = []
         for idx, lvl in reversed(list(enumerate(case.levels))):
             member_id = idx + 1
             u = killer if idx == case.killer_index else make_player(100, 100, MODE_NU, 0, lvl)
             levels_by_unit[u] = lvl
             units_by_id[member_id] = u
+            expected_members.append(u)
             node = e.alloc(0x08)
             e.w32(node + 0x00, member_id)
             e.w32(node + 0x04, prev_node)
             prev_node = node
+        expected_members.reverse()
         e.w32(party_obj + 0x04, prev_node)
         e.call(FUNC_SHARE, game, dead, 20, 10, ecx=killer, regs={"eax": case.exp})
         if len(case.levels) == 1:
             assert len(awards) == 1 and awards[0][0] == killer, (case.name, awards, hex(killer))
             share_results.append([awards[0][2]])
-        else:
-            assert len(awards) == (len(case.levels) if sum(case.levels) > 0 else 0), (case.name, awards)
+        elif sum(case.levels) > 0:
+            assert [(a[0], a[1]) for a in awards] == list(zip(expected_members, case.levels, strict=True)), (case.name, awards)
             share_results.append([a[2] for a in awards])
+        else:
+            assert not awards, (case.name, awards)
+            share_results.append([])
 
     return gather_results, share_results
 

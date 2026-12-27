@@ -187,7 +187,9 @@ def run_oracle(cases):
         "ev_delay": 0,
         "bolts": [],
         "cloud": None,
+        "cloud_count": 0,
         "nova": None,
+        "nova_count": 0,
     }
 
     def on_queue_event(ev):
@@ -223,6 +225,7 @@ def run_oracle(cases):
         flag = ev.arg(7)
         assert tx == UNIT_X and ty == UNIT_Y and flag == 1, (tx, ty, flag)
         state["cloud"] = (mid, lvl)
+        state["cloud_count"] += 1
         return 0
 
     def on_spawn_nova(ev):
@@ -232,6 +235,7 @@ def run_oracle(cases):
         vel = ev.arg(4)
         assert vel == NOVA_VEL_SENTINEL, f"unexpected velocity {vel}"
         state["nova"] = (mid, lvl)
+        state["nova_count"] += 1
         return 0
 
     e.hook(HOOK_QUEUE_EVENT, on_queue_event, 4)
@@ -265,7 +269,9 @@ def run_oracle(cases):
         state["ev_delay"] = 0
         state["bolts"] = []
         state["cloud"] = None
+        state["cloud_count"] = 0
         state["nova"] = None
+        state["nova_count"] = 0
 
         u = 0
         mon_data = 0
@@ -309,8 +315,8 @@ def run_oracle(cases):
                 results.append((0, 0, 0))
         elif case.kind == KIND_COLD_DEATH:
             e.call(FUNC_COLD_DEATH, case.arg, case.flag, ecx=game, edx=u)
-            if state["nova"]:
-                results.append((1, state["nova"][0], state["nova"][1]))
+            if state["nova_count"]:
+                results.append((state["nova_count"], state["nova"][0], state["nova"][1]))
             else:
                 results.append((0, 0, 0))
         elif case.kind == KIND_POISON_H1:
@@ -318,7 +324,10 @@ def run_oracle(cases):
             results.append((state["ev_count"], state["ev_delay"], 0))
         elif case.kind == KIND_POISON_DEATH:
             e.call(FUNC_POISON_DEATH, case.arg, case.flag, ecx=game, edx=u)
-            results.append((1, state["cloud"][0], state["cloud"][1]))
+            if state["cloud_count"]:
+                results.append((state["cloud_count"], state["cloud"][0], state["cloud"][1]))
+            else:
+                results.append((0, 0, 0))
         elif case.kind == KIND_SCARAB_H1:
             e.call(FUNC_SCARAB_H1, case.arg, case.flag, ecx=game, edx=u)
             results.append((state["ev_count"], state["ev_delay"], 0))
