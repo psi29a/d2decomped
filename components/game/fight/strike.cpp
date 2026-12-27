@@ -841,15 +841,10 @@ auto Fight::start_swing(std::uint32_t now_ms, bool shown) -> bool {
                     // 0x4f4450: the client's Zeal and Fury.
                     int value = d2d::rules::eval_calc(game_data->skills, skill->calc[0], env, skill->id, lvl);
                     // 0x4f42e0: the client's.
-                    // Fend (FUN_005dae30): one per enemy in reach, at most calc1. FUN_0056bc80's filter (0x2a783) takes the
-                    // monsters and, after them here, the hostile players in melee (its 0x20000: melee_reach_to), 0xa783 the rest.
-                    if (skill->srvstfunc == ServerStartFunction::kFend) {
-                        int found = int(in_reach().size());
-                        for (const Hero* other : heroes)
-                            if (may_strike(*other) && melee_reach_to(*other, false)
-                                && player_takes(0xa783, other->player.x, other->player.y, false, false, actor->player.x, actor->player.y)) ++found;
-                        value = std::min(value, found);
-                    }
+                    // Fend (FUN_005dae30): one per enemy in reach (FUN_0056bc80), at most calc1.
+                    // ponytail: game.exe counts hostile players too; the hits after the first go round monsters only
+                    // (repeat_hit), so counting them here would hit one target twice.
+                    if (skill->srvstfunc == ServerStartFunction::kFend) value = std::min(value, int(in_reach().size()));
                     actor->kicks_left = std::max(value, 1) - 1;
                 }
             }

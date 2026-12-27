@@ -162,16 +162,17 @@ town. No merc, pet or Shadow has Fend.
 setters hooked) and, apart, FUN_0056bc80 with its walk and filter on a player
 or a monster; it freezes `tests/ama_fend_start_cases.inc` and
 `tests/ama_fend_start_walk_cases.inc`. `test_ama_fend_start` compares
-`Fight::start_swing` with monsters and hostile players, cast by the lead player
-and by a co-op partner. d2d counted monsters only until this check. In a joined
-game the host's swing counts; the joiner's own (shown) is its look.
+`Fight::start_swing` on the monster rows: they agree.
+
+**Difference (not fixed): d2d counts no hostile players.** Counting them alone
+would be worse. Its hits after the first go round monsters only
+(`Fight::repeat_hit`, `other_target`; players carry no unit id to order among
+them), so with a monster and a hostile player in reach a Fend would hit one of
+them twice where game.exe hits each once. The fix needs both: the count in
+`start_swing` (`may_strike`, `melee_reach_to` and `player_takes` with 0xa783)
+and a ring with players in it. Zeal has the same limit (`repeat_hit_player`).
 
 Not covered: the reach itself (skills.md "the melee skills"), the hits (do 13).
-**The hits after the first don't go round players**: d2d's ring is the
-monsters' (`Fight::repeat_hit`, `other_target`; players carry no unit id to
-order among them), so with a monster and a hostile player in reach a Fend at
-the monster hits it twice where game.exe hits each once, and one at a player
-keeps to that player. Zeal does the same (`repeat_hit_player`).
 
 ## The golems' do: FUN_005c5100
 

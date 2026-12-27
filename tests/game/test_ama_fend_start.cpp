@@ -2,11 +2,9 @@
 // test-links: game
 // How many hits Fend starts with (FUN_005dae30) against game.exe's rows (tools/emu/ama_fend_start.py): one per enemy
 // in reach, at most calc1. d2d counts the hits after the first in kicks_left (no hit and one hit both leave 0). The
-// enemies are monsters and hostile players (FUN_0056bc80's walk and filter: a player counted when an enemy, living,
-// in melee over a clear line), cast by the lead player and by a co-op partner. Fight::start_swing over made-up rows.
-// Not covered: the reach itself, the hits (do 13: d2d's ring goes round monsters only, strike.cpp).
+// units are FUN_0056bc80's walk's: an enemy, living, in melee over a clear line. Fight::start_swing over made-up rows.
+// Not covered: hostile players, whom game.exe counts and d2d doesn't yet; the reach itself; the hits (do 13).
 
-#include <character/character.hpp>
 #include <fight.hpp>
 #include <gamedata.hpp>
 #include <skill_scene.hpp>
@@ -59,56 +57,27 @@ int hits_after_first(d2d::test::SkillScene& scene, Fight::Hero& caster) {
     return caster.kicks_left;
 }
 
-// A co-op partner standing at subtile (x, y).
-Fight::Hero& partner(d2d::test::SkillScene& scene, int x, int y) {
-    auto& joined = scene.world.join(Character{}, true);
-    joined.player.x = d2d::test::at_subtile(x);
-    joined.player.y = d2d::test::at_subtile(y);
-    return joined;
-}
-
-// Which units are counted, players and monsters, by the walk's frozen rows and for either caster.
-int check_players() {
+// Which monsters are counted, by the walk's frozen rows. Its player rows aren't compared: d2d doesn't count them yet.
+int check_walk() {
     d2d::test::SkillScene scene(rows());
     scene.open.id = 2;                         // not a town
     scene.stand(200, 200);
     auto& fight = scene.world.fight;
-    auto& lead = *scene.world.actor;
-    auto& other = partner(scene, 201, 200);
-    fight.heroes = { &lead, &other };
     fight.skill_level = [](int) { return 1; };
     scene.test.data.skills.rows[std::size_t(kFend)].calc[0] = d2d::rules::compile_calc("12", scene.test.data.skills.names);
     int checked = 0;
     for (const auto& row : kWalk) {
-        fight.players_hostile = [&](const Fight::Hero&, const Fight::Hero&) { return row.player != 0 && row.enemy != 0; };
+        if (row.player) continue;
         fight.monsters.clear();
         scene.add(199, 200);                   // one monster beside the caster, always counted
-        const int at_x = row.melee ? 202 : 208;
-        other.player.x = d2d::test::at_subtile(at_x);
-        other.pmode = row.player && row.dead ? d2d::game::kModeDD : -1;
-        if (!row.player) {                     // the unit tested is a second monster: converted when not an enemy
-            auto& unit = scene.add(at_x, 200);
-            unit.align = row.enemy ? 0 : 2;
-            if (row.dead) { unit.hit_points = 0; unit.mode = "DD"; }
-        }
+        auto& unit = scene.add(row.melee ? 202 : 208, 200);
+        unit.align = row.enemy ? 0 : 2;        // converted when not an enemy
+        if (row.dead) { unit.hit_points = 0; unit.mode = "DD"; }
         scene.open.walk[std::size_t(200) * std::size_t(d2d::test::kSceneTiles * 5) + 201] = row.clear ? 0 : 0x04;
-        assert(hits_after_first(scene, lead) == row.counted);   // the first monster's hit, then one for the unit counted
+        assert(hits_after_first(scene, *scene.world.actor) == row.counted);   // the first monster's hit, then one for the unit counted
         ++checked;
     }
-    // The partner casting, the lead player the enemy beside it; and two players and a monster, held to calc1.
-    scene.open.walk[std::size_t(200) * std::size_t(d2d::test::kSceneTiles * 5) + 201] = 0;
-    fight.players_hostile = [](const Fight::Hero&, const Fight::Hero&) { return true; };
-    other.pmode = -1;
-    other.player.x = d2d::test::at_subtile(201);
-    fight.monsters.clear();
-    assert(hits_after_first(scene, other) == 0 && hits_after_first(scene, lead) == 0);   // one enemy: one hit
-    auto& third = partner(scene, 200, 201);
-    fight.heroes = { &lead, &other, &third };
-    scene.add(199, 200);
-    assert(hits_after_first(scene, other) == 2 && hits_after_first(scene, lead) == 2);
-    scene.test.data.skills.rows[std::size_t(kFend)].calc[0] = d2d::rules::compile_calc("2", scene.test.data.skills.names);
-    assert(hits_after_first(scene, lead) == 1);
-    return checked + 5;
+    return checked;
 }
 
 }  // namespace
@@ -140,7 +109,7 @@ int main() try {
         assert(actor.kicks_left == std::max(row.count, 1) - 1);
         ++checked;
     }
-    checked += check_players();
+    checked += check_walk();
     std::printf("OK: %d Fend starts as game.exe's (FUN_005dae30)\n", checked);
     return 0;
 } catch (const std::exception& error) {
