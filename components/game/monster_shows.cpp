@@ -160,7 +160,9 @@ void monster_do_shows(const SightLayer& sights, const d2d::rules::Skill& skill, 
             break;
         }
         case 73: static_cast<void>(sights.lay(rows[1], 1, cast.x, cast.y)); break;                                   // 0x4f03c0
-        // ponytail: FUN_004f0430 lifts it onto its mount by the unit's frame size (FUN_004706e0), which only the renderer knows.
+        // ponytail: not lifted onto its mount. FUN_004f0430 takes the mount's S7 cel offset in the frame it shows (FUN_004706e0,
+        // layer 0xe) as the motion record's (x, 0, -y). Missing: the mount's id in MonsterCast (fight/client_casts.cpp) and
+        // the drawer reading that cel for this sight, as world_view's ball_place does for a catapult's ball.
         case 74: static_cast<void>(sights.lay(rows[1], 1, centre(cast.to_x), centre(cast.to_y))); break;
         case 75: quakes.push_back({ 8, 200, 800, 600 }); break;                                                      // FUN_004f0710
         case 76: death_maul(sights, skill, cast, anim_rate); break;
