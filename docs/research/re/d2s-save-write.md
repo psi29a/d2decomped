@@ -112,6 +112,17 @@ the checksum; the six section writers, the inventory walk and one item's bytes
   the last one. d2d writes the whole file and reads it back; game.exe reads
   only 0x2000 bytes of it (`FUN_005344b0`).
 
+### The pets' readers
+
+| Address | Reading | d2d |
+|---|---|---|
+| `FUN_0056ac10` | Stack: merc unit or 0, `&cursor`, end, version, error out; ECX the game. A classic game, or no room for the tag: 0, nothing moved. A tag other than "jf": 0x16. With a merc its item list follows (`FUN_0056a7e0`; an error is 0x16 too), goes on it, and a living merc's life (stat 6) is filled to its maximum. | `parse_merc`; the life in `Fight::merc_joins`. A save without "jf" loads with no merc items instead of being refused |
+| `FUN_0056ae50` | Stack: `&cursor`, end, version; ECX the game, EDX the player. A classic game, or no room: 0, nothing moved. A tag other than "kf": 0x17. Then a byte: 0 no golem, else its item (`FUN_0056ace0`); 0x17 when the player has no Iron Golem skill or the item doesn't read. | `parse_golem`; without the skill the save loads (deviations.md) |
+
+The oracle runs both on the files it wrote, down to the making of one item
+(`FUN_00558cb0`), and their refusals; the test holds the C++ readers to the
+same ends.
+
 Run: `cd tools/emu && uv run python d2s_whole_file.py --mutation-check`
 
 ## Plumbing d2d does its own way
