@@ -271,8 +271,18 @@ not run). **Not ported:** d2d opens an empty tab too, and plays none of the thre
   - store open (0x7bcbf0 in 1..9): "Stash" (0xcf3) at x 101, baseline
     434, stash gold (stat 15) right-aligned to x 278.
 - Buying and selling:
-  - right-click stock buys; Buy or Sell toggled on makes a left click
-    buy the stock item or sell the clicked inventory item;
+  - right-click stock buys, but not with Sell or Repair toggled on;
+    Buy or Sell toggled on makes a left click buy the stock item or
+    sell the clicked inventory item;
+  - a right-click turns Buy, Sell or Repair off (`FUN_00491ad0`, panel
+    mode `0x7bcbf0` 2, 3, 4 -> `FUN_00487be0`, mode 1). Sell or Repair:
+    anywhere but the belt, stock included (nothing is bought). Buy: on
+    the vendor's half off the stock items; on an item it buys and stays
+    on. On the inventory grid (`FUN_004917c0`) all three go off, and the
+    item under it is used as well. With an item in hand, anywhere but the
+    belt. **Not ported:** d2d's right-click leaves the button on, and buys in
+    every mode (session/update.cpp). Oracle: `tools/emu/store_right_click.py
+    --mutation-check`;
   - Ctrl + left click on a grid item, the hand empty, sells it
     (`FUN_0048ffe0`: `GetAsyncKeyState(VK_CONTROL)` at `0x4901f4`, before
     Shift's belt at `0x49029d`). A store open (`FUN_004b3230`, its NPC
