@@ -124,12 +124,14 @@ class Rig:
         machine.mu.mem_write(block, bytes(text))
 
         self.seen.clear()
+        text_before = bytes(text)
         returned = machine.call(FUNC, case.ident, ecx=block, regs={"edx": INCOMING_EDX}, limit=1000)
         read = machine.mu.reg_read
         return {
             "calls": tuple(self.seen),
             "pattern": pattern,
             "text": bytes(machine.read(block, SOURCE_SIZE)),
+            "text_before": text_before,
             "region": bytes(machine.read(ID_WORD, REGION)),
             "eax": returned,
             "ecx": read(UC_X86_REG_ECX),
@@ -172,7 +174,7 @@ def model(case, got, mutation=None):
     return {
         "calls": ((kind, second, pushed),),
         "pattern": got["pattern"],
-        "text": bytes(got["text"]),                     # the source is only read
+        "text": got["text_before"],                     # the source is only read
         "region": bytes(region),
         "eax": 0,
         "ecx": KIND,                                    # ECX still holds the kind it passed
