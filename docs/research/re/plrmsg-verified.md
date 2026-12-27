@@ -50,5 +50,10 @@ shares. Not covered: what each action checks after the handler, FUN_00535610,
 and the dispatcher's own gate (network.md, `player_may_act.py`; d2d drops a
 dead player's commands in World::tick).
 
+d2d took a weapon-switch slot's item (d2d's slots 11 / 12) on
+`cmd::ToCursor`, which no packet can do; fixed in rules::pick_up
+(`tests/game/test_take_switch_slot.cpp`: the lead, a co-op partner and a
+joined player).
+
 d2d's commands carry less than the packets (ToBody no item id, ToCursor one
 command for 0x19, 0x1c and 0x24), so several gates hold by construction.
