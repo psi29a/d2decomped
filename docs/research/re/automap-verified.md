@@ -141,3 +141,19 @@ Not covered: the record's object-seed word (d2d draws it from the map seed,
 game.exe holds the game's: the test swaps it in), the reading back
 (FUN_00458750, automap_read_header.py has its header), picking the file
 (automap_index.py), a file that can't be opened, and lists past 0x2000 bytes.
+
+## Layer switch and leaving (FUN_00458d40, FUN_0045a5c0)
+
+FUN_00458d40 finds the layer's map in the chain at DAT_007a5160 or makes one
+(all zero, at the head); unless it is the current one it saves the current,
+frees its trees, makes it current and loads it. FUN_0045a5c0 saves, frees the
+trees, the loaded cel files and every map, and zeroes the globals.
+
+Checked: `tools/emu/automap_layers.py`, 500 walks over layer ids, callees
+hooked. d2d was compared by reading only (session/walk.cpp, setup.cpp): it
+saves the layer it leaves but keeps each layer's cells in memory, loading a
+layer's file the first time only, and drops them all on a new game. The same
+cells show either way, except that with saving off d2d's maps survive a layer
+change and game.exe has no such mode; a reloaded tree can also admit a later
+cel at an occupied spot differently (the drop depends on the tree's shape), not
+measured.
