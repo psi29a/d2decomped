@@ -1061,8 +1061,10 @@ auto World::explode(int npc_index, std::uint32_t now_ms) -> void {
         d2d::log::info("barrel {} exploded", npc_index);
     }
 
+// Arms a chest's trap for its event 4, 35 frames on (FUN_00582510). Trap 8 in act 1 with no undead family is
+// none (FUN_00582250); the family is by the level's act (FUN_005474c0).
 auto World::arm_trap(int trap, float x, float y, int alvl, std::uint32_t now_ms) -> void {
-        if (trap == 8 && d2d::rules::trap_undead(level->region[std::size_t(std::clamp(actor->character.header.active_difficulty(), 0, 2))], 0) < 0) return;   // FUN_00582250
+        if (trap == 8 && d2d::rules::trap_undead(level->region[std::size_t(std::clamp(actor->character.header.active_difficulty(), 0, 2))], d2d::rules::level_act(level->id)) < 0) return;
         traps.push_back({ level, trap, x, y, alvl, now_ms + 35 * kTickMs, false });
     }
 
@@ -1115,7 +1117,7 @@ auto World::spring_trap(int trap, float x, float y, int alvl, std::uint32_t now_
         // seed a step of the game seed (FUN_00552df0), its look, variant and
         // props drawn on it (spawn_monsters).
         if (trap == 8) {
-            const int fam = d2d::rules::trap_undead(level->region[std::size_t(diff)], 0);
+            const int fam = d2d::rules::trap_undead(level->region[std::size_t(diff)], d2d::rules::level_act(level->id));
             if (fam < 0 || fight.mon_level != level) { d2d::log::info("trap 8: no undead here"); return; }
             const int count = undead ? undead : int(fight.spawning.objects.next() & 1) + 1;
             const int type = level_monster(*game_data, *level, fam);

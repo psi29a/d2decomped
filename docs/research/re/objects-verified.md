@@ -22,5 +22,7 @@ Checked: `tools/emu/chest_trap_dispatch.py` (room, level, seed, spawn,
 position and object calls hooked, their arguments checked) and
 `rules::trap_undead` with `rules::level_act`
 (`tests/test_chest_trap_undead.cpp`): 20000 cases agree on family, veto, count
-and seed. Not covered: the placement itself (FUN_005b2490), the object's
+and seed. World's two callers passed act 0 on every level, so act 2's
+mummies were never chosen and a region with none of the other families vetoed
+the trap; fixed (`tests/game/test_chest_trap_act.cpp`). Not covered: the placement itself (FUN_005b2490), the object's
 making (FUN_00555230), trap 8's monster seeds, a chest with no room.
