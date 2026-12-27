@@ -121,3 +121,23 @@ if (skill.srvdofunc == ServerDoFunction::kStateAroundCaster) {
 
 Also not covered: the walk itself (`area_walk.py`, `aura_filter.py`), the
 stat's effect on the monster (its defence, its missiles' speed).
+
+## Impale's price: FUN_005daa40
+
+Impale's start (FUN_005dab40) calls it when its to-hit roll hits, with the
+game, `calc2` and `calc3`, the weapon (FUN_00535bc0) in EBX and the player in
+ESI. It does nothing for an item that isn't a weapon (FUN_00629bb0 type 45).
+A throwing weapon (FUN_006289f0) with quantity (stat 70) above 0 draws once on
+the player's seed; under `calc2` %, one is thrown (FUN_0056c3f0). Another with
+durability (FUN_00629930) draws once; under `calc2` %, stat 72 loses `calc3`:
+above 0 it is set and sent to the client, else the weapon breaks
+(FUN_0055f850) with the stat left alone. No other case draws.
+
+d2d's `Fight::impale_wear` agrees: `tools/emu/ama_impale_wear.py` runs the
+function (the item tests, stats, throw and break hooked; the draw real) and
+freezes `tests/ama_impale_wear_cases.inc`; `test_ama_impale_wear` compares the
+seed, the quantity, the durability and the break.
+
+Not covered: which weapon (d2d takes the equipped one in either hand, not
+FUN_00535bc0), an indestructible or socketed one (FUN_00629930 is hooked), a
+replenishing stack, the start's own roll (FUN_005dab40).
