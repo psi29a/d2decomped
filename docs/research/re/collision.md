@@ -1079,6 +1079,11 @@ array. d2d: reads the same as "Rects and units" above, cited from the decompile,
   pattern of `FUN_0064ea90`: `FUN_00648c30` picks it for a path whose owner
   is type 3 (see below). Callers: `FUN_00648c30`, `FUN_00649400`,
   `FUN_005ae520`, `FUN_0064ed20`, `FUN_0064ee70`. d2d: not ported.
+  `FUN_0064ee70` is the seven-slot relay: it clears through
+  `FUN_0064eba0` only when its own ECX is nonzero, always runs the footprint
+  test `FUN_0064d9b0`, then stamps slots 2 to 6 through this one — names.tsv
+  `grid_clear_test_then_stamp_shape` has the word order and
+  `tools/emu/grid_clear_test_then_stamp_shape.py` runs it.
 - **By unit pattern, `FUN_0064ea90`** (room, x, y, pattern, bits): 0 nothing;
   1 / 3 the plus with `bits` (`FUN_0064dc80`), then, only when `bits` is not
   0, the point with 0x1000 / 0x2000 (`FUN_0064ddb0`); 2 / 4 the 3x3 square
@@ -3473,7 +3478,12 @@ Not traced: the event kinds' consumers, `FUN_00553c70`'s callers' reasons.
 - `FUN_005766d0` (`FillNpcInventory`; fastcall): null game / unit / item
   raise lines 0x1a7 / 0x1a8 / 0x1a9. Takes the item to the NPC's cursor;
   with `bDeleteItem` it flags it, refreshes, queues it and sets the
-  delete command; otherwise frees it.
+  delete command; otherwise frees it. **Traced** to its two registers and
+  two stack words in npc-inventory-fill.md (2026-12-23): the three
+  arguments are that first word and ECX and EDX, the mark lands on the
+  EDX argument's `+0xc8`, and both callers hand a delete flag —
+  `FUN_005368f0` at `0x536999` a zero, `FUN_00576f50` at `0x576fe4` a one.
+  Re-check: `tools/emu/npc_inventory_fill.py --mutation-check`.
 - `FUN_00576770` (`SendMercForHireList`; fastcall, game, client, NPC,
   first-interaction flag): only for NPC classes **0x96, 0xc6, 0x203,
   0xfc**: sends state command 0x4f, finds the NPC's game record, builds its
@@ -3484,10 +3494,17 @@ Not traced: the event kinds' consumers, `FUN_00553c70`'s callers' reasons.
   count of -1 asserts 0x60. The decompile's `_DAT_00000000 = 0` there was
   not read in the disassembly.
 - `FUN_00576e40` (`ApplyScrollSkill`; fastcall ECX unit, EDX skill, stack
-  quantity used): for a valid skill the unit has, subtracts the quantity; at
-  zero or below it clamps to 0 and, if it was the right-hand skill,
-  reselects the default attack; stores the quantity and sends packet 0x22
-  to the owner (client lookup with line 0x40b).
+  quantity used): a negative skill does nothing. Otherwise
+  `FUN_006439f0(unit, skill)` names the unit's node for that skill and a null
+  one leaves through the short epilogue; its `+0x30` count less the quantity is
+  what gets stored while it stays signed above zero, and at zero or below that
+  value is cleared — reselecting the default attack through `FUN_005701b0` (the
+  words 0 then -1) only when `FUN_006201d0(unit)`'s right-hand skill is that
+  node. The value goes into the node, and a client lookup under line 0x40b for
+  `.\UNIT\SUNITNPC.CPP` names the recipient: packet 0x22 carries its owner from
+  `[unit+0xc]` (or -1 with type 6 when there is no unit), the skill and that
+  value, the type byte landing over EDX's own low half. apply-scroll-skill.md
+  holds the measured body; verified by tools/emu/apply_scroll_skill.py.
 
 Not traced: the callers' item flag meanings, which NPC each class id is.
 
@@ -4334,7 +4351,8 @@ line (an item-flag test, `items.md` / `act1-end.md` use it with 0x10 and
 
 d2d: `git grep` finds none of the three addresses in `components/` or
 `apps/`. Not traced: `FUN_004c16d0` (how the id and volume are picked),
-what sound row 0xd8 is, `FUN_004b9b50`, `FUN_006275b0`'s body.
+what sound row 0xd8 is, `FUN_004b9b50`. (`FUN_006275b0`'s body was read
+on 2026-12-23: see stat-cap-pass.md.)
 
 Re-check: `python3 tools/ghidra/fn.py 004c0ec0 004c1290 004c18b0`; the
 `6dab78`/`0x96`/`0x100` pushes are at `004c0edb`..`004c0ee5` and
@@ -5415,23 +5433,33 @@ arguments are restored but not saved by this path.
 
 | Function | What |
 |---|---|
-| `FUN_00541e20` | (ESI unit, EBX record, stack game; `ret 4`): the restore half of the park, traced with the save in prose above. |
+| `FUN_00541e20` | (ESI unit, EBX record, stack game; `ret 4`): the restore half. The class record of `unit+4` comes from the same table at `[0x744304]`, and its monstats byte `+0xd` against `[0x6ce26c]`, `[0x6ce268]`, `[0x6ce270]` (in that order) fetches AI command 10 (`FUN_0058efa0(game, unit, 10, 0)`), which takes the record's `+0x4c` into its `+0xc` and `+0x50` into its `+0x10` with no zero test and clears its `+0x14`; then `FUN_0058f000(unit)` answers the control field and `FUN_00666120` moves the record's `+0x24` there and clears it whenever that word is not 0, with no test on the field itself. Classes `0x10b` and `0xf3`, or `+0x18 & 0x800` with the word at `+0x3c` equal to 6, fetch command 10 again when either argument is not 0 and leave that command's `+0x14` alone. A type-1 unit reads the class record's word `+2` as a base id: base `0x44` puts `+0x4c` back with `FUN_0058ec00(unit, 3, +0x4c)` and base `0x21f` with index 1. Classes `0x138` and `0x137` write the low byte of `+0x4c` into monster data (`unit+0x14`) at `+0xe`, the first also at `+0xf`. A `+0x4c` equal to `[0x7314c0]` raises unit flag `0x4000000` from bit `[0x7314c4]` and `0x20000` from bit `[0x7314c8]` of `+0x50`. |
 | `FUN_00541fe0` | (EAX unit, EDI record, EBX game; plain `ret`): the save half. The class record of `unit+4` comes from the table at `[0x744304]` (`+0xa78` base, `+0xa80` count, `0x1a8` per record), and a class outside it leaves the record pointer at 0, which the next read faults on. Unit flag bit 0x1a sets record `+0x4c` to `[0x7314c0]` and ORs `[0x7314c4]` into `+0x50`; bit 0x11 writes the same word again and ORs `[0x7314c8]`. The class record's monstats byte `+0xd` against `[0x6ce26c]`, `[0x6ce268]`, `[0x6ce270]` (in that order) fetches AI command 10 (`FUN_0058efa0(game, unit, 10, 0)`); its `+0xc` copies into `+0x4c` and `+0x10` into `+0x50` only when `+0xc` is not 0, and the map-AI field (`FUN_0058f000(unit)`, then `FUN_00666120` with EDI+0x24) moves whenever its first dword is not 0. Classes `0x10b` and `0xf3`, or `+0x18 & 0x800` with the word at `+0x3c` equal to 6, fetch command 10 once more and copy both arguments with no zero test. A unit of type 1 reads the class record's word at `+2` as its base id (the class itself when the record is 0); base `0x44` takes `FUN_0058ec50(unit, 3)` and base `0x21f` takes `FUN_0058ec50(unit, 1)` into `+0x4c`. Classes `0x138` and `0x137` take the monster-data byte at `+0xe` (the pointer at `unit+0x14`, 0 without one) into `+0x4c`, the last store of the run. |
 | `FUN_005421a0` | (EAX unit, stack game; `ret 4`): the caller that allocates the `0x5c` record and parks it; see the prose above. |
 
-Verified by `tools/emu/park_record_ai_save.py --mutation-check` (the save half; the class table, the two flag words and the three monstats masks are written with case values).
+Verified by `tools/emu/park_record_ai_save.py --mutation-check` (the save half; the class table, the super-unique word with its two bits and the three monstats masks are written with case values) and `tools/emu/park_record_ai_restore.py --mutation-check` (the restore half, whose
+masks, super-unique word and its two bits are read from the image and required to hold what its model uses).
 
 
 `FUN_00541e20` (`00541e20`..`00541fd3`): **ESI** unit, **EBX** record, stack `game`, `RET 4`, caller
-`FUN_005424f0`. Mirror of the save: the same monstats-mask test creates command 10 with `+0xc`/`+0x10` from the
-record's `+0x4c`/`+0x50` (and `+0x14 = 0`) and hands the record's map-AI list back (`FUN_0058f000`,
-`FUN_00666120`); the class `0x10b`/`0xf3`/boss-6 leg restores the args if either is non-zero; base `0x44`
-and `0x21f` call `FUN_0058ec00(unit, 3 or 1, +0x4c)`; class `0x138` writes the byte to monster data `+0xe` and
-`+0xf`, class `0x137` only `+0xe`; when `+0x4c == 0xdeaddead` the record's `+0x50` bit `1` sets unit flag
-`0x4000000` and bit `2` sets `0x20000` again.
+`FUN_005424f0` at `0x542871`, which pushes its EDI. Mirror of the save: the same monstats-mask test creates command 10
+with `+0xc`/`+0x10` from the record's `+0x4c`/`+0x50` and clears that command's `+0x14`; the record's map-AI list moves
+back into the control field (`FUN_0058f000`, `FUN_00666120`); the class `0x10b`/`0xf3`/boss-6 leg restores the arguments
+when either is non-zero and leaves that command's `+0x14` alone; base `0x44` and `0x21f` call
+`FUN_0058ec00(unit, 3 or 1, +0x4c)`; class `0x138` writes the byte to monster data `+0xe` and `+0xf`, class `0x137` only
+`+0xe`; when `+0x4c == 0xdeaddead` the record's `+0x50` bit `[0x7314c4]` sets unit flag `0x4000000` and bit
+`[0x7314c8]` sets `0x20000`, ORed into what the flags already hold. The record itself is only read.
+
+Two of its rules are not the save half's, both measured here: the first command fetch copies whatever the two arguments
+hold where the save copies them only when the first is not 0, and it clears the command's `+0x14` where the second fetch
+leaves that word as it finds it. The list move also runs on the record's word alone, so with a control field answering 0
+(a unit that is not type 1 or has no monster data) the write goes through address 0 rather than being skipped; the save
+half tests the word at the field instead. `FUN_0058ec00` puts a word back into the AI control, index 1 to 3 choosing
+`+0x14`, `+0x18` or `+0x1c`, and does nothing for a unit that is not type 1 or has no data of its own.
 
 d2d: no port (it keeps no inactive-monster list). Not traced: the `FUN_005a0180` mask meanings (decompile names are
-leads), the AI command id `10` meaning, and the `FUN_005424f0` caller context. Traced since: `FUN_00544f20`'s effect
+leads), the AI command id `10` meaning, the meaning of a cleared command `+0x14`, and whether game.exe's loader maps its
+first page (the restore oracle maps it so those address-0 accesses do not fault). Traced since: `FUN_00544f20`'s effect
 is quests-act3.md's carrier-release gate (verified by `tools/emu/quest_bound_carrier_release.py`).
 
 Re-check: `python3 tools/ghidra/fn.py 005421a0 00541fe0 00541e20`; disassemble `005422e5`..`0054231c` for the call order.

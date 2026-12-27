@@ -31,6 +31,8 @@ output difference, so no C++ fix or regression test was added. Exact internals
 of the called render/control helpers (`FUN_0049d9a0`, `FUN_0049dc40`,
 `FUN_0049dee0`, `FUN_004a0770`, and `FUN_004a0880`) are not traced here; their
 arguments, ordering, and effects visible in these six functions are traced.
+`FUN_0049dee0` since has a trace of its own: screen-messages-tick.md, with
+`tools/emu/screen_messages_tick.py` running it.
 
 Re-check from `tools/emu`:
 

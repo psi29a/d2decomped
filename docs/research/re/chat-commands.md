@@ -131,7 +131,8 @@ The whole-line tests take no trailing blank: `/fps ` is chat.
 - `/fps` (`FUN_00477c60`) and `/framerate` (`FUN_00477c00`, video-drivers.md
   `+0x4c`) switch a frame-rate overlay: `/framerate` flips 0x7bb3a4 and
   clears 0x7bb3ac; `/fps` calls it unless the overlay is already on with
-  0x7bb3ac clear, then sets 0x7bb3ac. Read, not run: the oracle hooks both.
+  0x7bb3ac clear, then sets 0x7bb3ac. Run for real by `fps_overlay.py`
+  (fps-overlay.md), which hooks only `FUN_004f5290`.
 - `/nopickup`'s flag is read only by `FUN_00467ac0` (cursor-units.md, the
   unit under the cursor): with it set, units of type 4 (items) are passed
   over (0x467b16, 0x467c46), so the cursor doesn't take an item on the

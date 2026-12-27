@@ -43,7 +43,8 @@ types: 0 player, 1 monster (NPCs too), 2 object, 3 missile, 4 item,
 - **Dispatch** (`FUN_0045f7b0`): walks the received buffer packet by
   packet; an id over 0xae or a size that doesn't match the table is a
   fatal error (the game exits, error 0x1449 / 0x1450). A pre-pass unpacks
-  0x18, 0x95, 0x96 (`FUN_0045d900`, `FUN_0045da90`, `FUN_0045dbe0`; 0x18's verified `s2c_decoders.py`, d2d: `s2c::life_mana`).
+  0x18, 0x95, 0x96 (`FUN_0045d900`, `FUN_0045da90`, `FUN_0045dbe0`; 0x18's verified `s2c_decoders.py`, d2d: `s2c::life_mana`; the 0x95 one is traced in
+  pkt-0x95-life-mana-position-unpack.md).
 - **Unit handlers** (0x0c..0x10, 0x17, 0x4c, 0x4d, 0x67..0x72): the unit
   is looked up first (`FUN_00463990`: for 0x67..0x6d type 1 and the u32
   at +1, otherwise the type at +1 and the u32 at +2; hash at `0x7a5e70`,
@@ -345,7 +346,7 @@ network flush.
 | Builder | Opcode queued | Record size | Fields |
 |---|---|---|---|
 | `FUN_00571c60` | 0x23 set skill | 0x10 | skill slot, skill id, owner GUID |
-| `FUN_005717c0` | 0x99 skill on a unit | 0x14 | skill id, skill level, target type, target GUID, a byte |
+| `FUN_005717c0` | 0x99 skill on a unit | 0x14 | `unit_msg_skill_target`: ECX unit, EDX a word into +8, stack two bytes, a dword and a byte: +4 = 0x99, +0xa/+0xb the two bytes, +0xc that dword, +0x10 the last byte. Line 0x284. One caller `FUN_005fdca0` at 0x5fdd40 (unit-msg-skill-target.md) |
 | `FUN_00571840` | 0x9a skill at x, y | 0x14 | `unit_msg_skill_at_xy`: ECX unit, EDX skill id, stack level byte, x word, y word, flag byte: +4 = 0x9a, +8 u16 skill, +0xa u8 level, +0xc u16 x, +0xe u16 y, +0x10 u8 flag, +0 dword 0. Line 0x29b. One caller `FUN_005fdd60` (unit-msg-skill-at-xy.md) |
 | `FUN_005718c0` | 0x9e unit stat set | 0x14 | unit GUID, stat id (asserts ≤ 0xfe), value |
 | `FUN_00571960` | 0xa1 unit stat delta | 0x18 | unit GUID, stat id (asserts ≤ 0xfe), old value, new value — queued only when old != new |
