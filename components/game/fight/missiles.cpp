@@ -91,6 +91,7 @@ auto Fight::howl_run(Monster& howled, int frames, std::uint32_t now_ms) -> void 
         put_state(*game_data, howled, { kTerror, 1, now_ms + std::uint32_t(frames) * 40 }, now_ms);
         ai_toggle(*game_data, howled, 11);
         howled.next_act = now_ms + 40;
+        howled.scheduled_older_think_ms.reset();   // FUN_00540e60(2, 0), then filed anew (FUN_005417d0): behind a run already due then
     }
 
 // Concentration's share at (x, y) of a skill with that Param1, % (FUN_006461d0): Blessed Hammer's.

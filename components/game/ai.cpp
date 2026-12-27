@@ -2363,8 +2363,6 @@ void countess_firewall(const GameData& game_data, const Monster& monster, int at
 // Files a breath's next run for `run_ms` (FUN_005417d0 type 0). A frame's events run in filing order whatever their
 // type: FUN_005416b0 puts a node at its bucket's tail, FUN_00541060 walks from the head. So a think already filed for
 // `run_ms` runs first, as one pending when a mode queued its events (scheduled_older_think_ms). One filed later runs after.
-// ponytail: fight/missiles.cpp's Howl re-files a think without clearing that record: one already due on the re-run's
-// frame and re-filed for it still runs first.
 void file_breath_run(Monster& monster, std::uint32_t run_ms) {
     monster.breath_next = run_ms;
     if (monster.think_pending() && monster.next_act == run_ms) monster.scheduled_older_think_ms = run_ms;
