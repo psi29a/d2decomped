@@ -213,12 +213,12 @@ inline auto party(std::uint8_t action, std::uint32_t player) -> Bytes {
     return out;
 }
 
-// 0x5d: a relation flag toward a player (FUN_00478740): 1 loot, 2 hear,
-// 4 squelch, 8 hostile; on or off.
-inline auto relation(std::uint8_t flag, bool set, std::uint32_t player) -> Bytes {
+// 0x5d: a relation toward a player on or off (FUN_00478740). `type` isn't the relation's bit:
+// 1 loot, 2 hear, 3 squelch, 4 hostile (rules::party_box_click).
+inline auto relation(std::uint8_t type, bool set, std::uint32_t player) -> Bytes {
     Bytes out;
     put_u8(out, 0x5d);
-    put_u8(out, flag);
+    put_u8(out, type);
     put_u8(out, set ? 1 : 0);
     put_u32(out, player);
     return out;
