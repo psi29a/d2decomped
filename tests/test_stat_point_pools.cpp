@@ -9,16 +9,18 @@
 // inc). With a file argument (the oracle's `gen` cases or its `game`
 // output) it prints each case line with d2d's stats after, to diff
 // against the `game` output.
+#include <d2s_items.hpp>
 #include <points.hpp>
+#include <rules.hpp>
 
 #include <array>
 #include <cstddef>
-#include <cstdint>
 #include <cstdio>
 #include <exception>
 #include <fstream>
 #include <sstream>
 #include <string>
+#include <utility>
 
 namespace {
 
