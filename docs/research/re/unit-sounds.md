@@ -616,6 +616,11 @@ The merc answers an item given to it. **Not ported:** d2d plays none of these li
 - The item in hand on the portrait (`FUN_004936e0` -> `FUN_004934d0(1)`): 0x56 for
   an unidentified or broken item, 0x54 for those potions, 0x55 for a type its class
   doesn't take; nothing when it takes the type but fails the requirements (no 0x61).
+  An item refused for any of these falls to the ground: `FUN_004936e0` leaves the press
+  unhandled, so Storm hands it to the world's row under it (`FUN_0044bf40` ->
+  `FUN_00462d00` -> `FUN_004629a0`), which sends 0x17, the drop. **Not ported:** d2d
+  sends its 0x61 and keeps the item in hand (`update.cpp`, the merc's portrait).
+  Oracle: `tools/emu/portrait_refused_drop.py --mutation-check`.
 - The Hireling screen (`FUN_0048b7c0`) says 0x55 or 0x56 as it refuses (read, not run).
 - The server's answer to 0x61 (`FUN_0054d230`, by S->C 0x2c): 0x57 once worn, 0x56
   when `FUN_0054ced0` fails, 0x55 for a type or a requirement it refuses, nothing for
