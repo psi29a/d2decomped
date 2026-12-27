@@ -77,7 +77,9 @@ caster's enemy, FUN_00554200), `swaps_ai` (FUN_0056e2f0), alive, and MonStats
 `switchai` (FUN_00573040, the `set` lambda). The town test can't differ: the
 monsters walked are the level's, and Attract can't be cast in a town. It asked
 alignment 0 and `switchai` only until this check, so a champion, unique,
-Possessed or uninterruptable monster went for the lure.
+Possessed or uninterruptable monster went for the lure. A co-op partner casts
+through the same `spot`; no merc, pet or Shadow casts Attract; the host runs it
+for a joined game (the last three by reading, not a test).
 
 A player can't be cast at: FUN_0056e2f0 passes monsters only (FUN_005dd480
 asks unit type 1), so FUN_005c31f0 refuses one and the callback's kind 1 isn't
@@ -154,7 +156,7 @@ with the target's type and id. No seed function is called.
 
 The walk (FUN_0056b7e0, FUN_0056b3e0, all 0x2a783) counts players too: one
 that's an enemy (0x8000), living, in melee (0x20000), over a clear line, out of
-town.
+town. No merc, pet or Shadow has Fend.
 
 `tools/emu/ama_fend_start.py` runs the function (the walks, the calc and the
 setters hooked) and, apart, FUN_0056bc80 with its walk and filter on a player
