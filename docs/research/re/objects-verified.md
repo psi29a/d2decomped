@@ -50,7 +50,8 @@ the gem walk's order against the save's item order, the item's own seeds.
 ## A well on the pets (FUN_005856a0)
 
 The well's callback on each pet and the merc (FUN_00574de0): life below the
-maximum is set to it and sets the drink's flag; states 2 (poison) and 1
+maximum (stat 6 in 256ths, so a missing fraction counts) is set to it and
+sets the drink's flag; states 2 (poison) and 1
 (freeze) are removed, and the curses (FUN_00578c20), none of which sets the
 flag. The healer's FUN_00578ca0 does the same and counts each.
 
