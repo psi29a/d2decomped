@@ -193,7 +193,25 @@ Not covered: the roll, FUN_005d54b0, the stat 0x145 to-hit in d2d (added with
 the charges), the knockback roll (FUN_005d5a30). What FUN_0057dbf0 makes of
 record +0x60 is not traced; d2d's swing carries the row's HitClass.
 
+## The traps' do (FUN_005d6170, FUN_005d5e10)
+
+Unit flag +0xc4 |= 0x40. The point (FUN_0056d2c0), the summon's class
+(FUN_0056e620) inside MonStats, petmax (the row's +0xc0). A monster caster is
+replaced by its owner (FUN_0058f0d0) until the unit isn't a monster, and with
+none nothing is made. The point must be in a room near the owner's
+(FUN_00463740) which, unless the row is InTown, isn't a town. FUN_0056d940
+makes the unit (owner, class, mode, point, pet type, petmax), FUN_005c49e0
+levels it (bonus 0, the skill level), FUN_005c4470 adds the skill's stats.
+
+Checked: `tools/emu/trap_do.py` (1000 dos, every hooked call's arguments) and
+`tests/game/test_trap_do.cpp` (`Fight::summon`: one trap at the point, its
+level, none without a class). No difference in those. The town and room
+refusals sit in d2d's command and cast gates, not in `summon`, and were not
+compared.
+
+Not covered: a point of 0 (the unit's own spot), petmax in d2d, the unit flag.
+
 ## Not checked yet
 
-FUN_005d6170 (the traps' do), FUN_005d7310 (the Conversion turn's end; not an
+FUN_005d7310 (the Conversion turn's end; not an
 Assassin skill), FUN_005d7a00, FUN_005d3880 (prgdam 3, no 1.14d row).
