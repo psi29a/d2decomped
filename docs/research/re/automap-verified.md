@@ -127,3 +127,17 @@ By reading, `apps/d2d/session/view.cpp` (held):
    on it.
 5. Your own mark should be left out while you are dying or dead (hidden by
    the death screen in practice).
+
+## Writing the .ma file (FUN_004584c0, FUN_00458200)
+
+As automap.md "Writing" has it, and **d2d agrees**. Checked:
+`tools/emu/automap_save.py` and `save_automap` with `append_automap`
+(`tests/test_automap_save.cpp`): 600 runs of up to five saves into one file
+(60 frozen) agree on every byte: which saves write (none when every cell is
+already saved), the head, the chain through a layer's records, the sizes and
+each list's cells in (y, x, cel) order.
+
+Not covered: the record's object-seed word (d2d draws it from the map seed,
+game.exe holds the game's: the test swaps it in), the reading back
+(FUN_00458750, automap_read_header.py has its header), picking the file
+(automap_index.py), a file that can't be opened, and lists past 0x2000 bytes.
