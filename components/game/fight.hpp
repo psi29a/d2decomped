@@ -536,7 +536,11 @@ struct Fight {
     // The floor's material at (x, y) cells: the first floor tile's DT1 flags, else the level's SoundEnviron
     // Material 1.
     [[nodiscard]] int floor_material_at(float x, float y) const;
-    std::vector<Missile> pending;          // made this frame, joining `missiles` after its update
+    std::vector<Missile> pending;          // made this frame, joining `missiles` after its update (join_pending)
+    struct Flying { int sound; std::uint32_t dies; float x, y; int hit_sound; };
+    std::vector<Flying> flight_sounds(std::uint32_t now_ms);
+    void landing_sounds(std::span<const Flying> flying, std::uint32_t now_ms);   // of those gone since flight_sounds
+    void join_pending(std::uint32_t now_ms);
     std::vector<int> told;                 // skills logged as not built yet
     // The stats as a save keeps them: the maxima without items or Battle Orders.
     [[nodiscard]] d2d::d2s::Stats own_stats() const;
