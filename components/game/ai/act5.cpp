@@ -223,6 +223,8 @@ struct Act5Ai : ThinkCtx {
         }
     }
     // The catapult spotter's strike: its raw skill id in A1 at a point.
+    // ponytail: nothing fills its catapult_gone (FUN_005edf70) or strike_spot,
+    // so it outlives its catapult; check-dead-monster-at-coords.md has the rule.
     bool catapult_spotter_skill() {
         if (act.act != d2d::rules::MonAct::skill) return false;
         use("A1", act.n);

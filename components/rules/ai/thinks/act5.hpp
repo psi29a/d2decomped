@@ -237,8 +237,8 @@ struct Act5Thinks : Thinker {
         if (roll() < aip[0]) return roll() < aip[2] ? cast(0) : Think{ MonAct::a1 };
         return { MonAct::idle, aip[3] };
     }
-    // CatapultSpotter (126, FUN_005ee040): a check for its catapult (FUN_005edf70,
-    // 3 % of thinks once it has called one, state3): none, it dies (mode 0).
+    // CatapultSpotter (126, FUN_005ee040): if its catapult is dead (catapult_gone,
+    // 3 % of thinks once it has called one, state3), it dies (mode 0).
     // Every aip2 frames since its last call (state3) with a target, aip1 %:
     // a strike (0x6e3514[rand(5)], kept for aip5 calls: state its pick, state2
     // the calls left) at a point within aip4 of the target, where a spot's

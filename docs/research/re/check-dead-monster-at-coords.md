@@ -20,8 +20,7 @@ The oracle is `tools/emu/check_dead_monster_at_coords.py`. Re-check with
 
 The **d2d** column is as in [game-frontier.md](game-frontier.md). No C++ of
 this function turned up in the checkout's sources on 2026-12-18 (a repo-wide
-search for `CheckDeadMonster`); the ported caller reads its answer as the
-CatapultSpotter's `catapult_gone` input (components/rules/ai/thinks/act5.hpp:240).
+search for `CheckDeadMonster`); see "Not ported" below.
 The name follows monster-ai.md:1266-1273, which reads the caller's call as
 `SUNITINACTIVE_CheckDeadMonsterAtCoords(game, room, x, y, classId − 0x13)`,
 and collision.md:3333, whose bullet gives the same reading
@@ -134,6 +133,25 @@ class word — returning the first nonzero answer, 0 after three misses. The
 port at components/rules/ai/thinks/act5.hpp:240 (`catapult_spotter`) reads
 the answer as its `catapult_gone` input, and tools/emu/mon_ais.py:608 hooks
 `FUN_005edf70` in the Act 5 AI runs.
+
+## Not ported
+
+The spotter's think is ported and reads the answer as `catapult_gone`, but only
+a test ever sets it: nothing in `components/game` does. So in d2d a spotter
+whose catapult is destroyed goes on calling strikes, where game.exe's dies.
+`strike_spot` (a free spot at the strike's point) isn't filled either.
+
+What a port computes, from `tools/emu/catapult_gone.py`, which runs
+`FUN_005edf70` and `FUN_005429b0` over made-up rooms:
+
+- The catapult's class is the spotter's less 19: 516-519 for 497-500.
+- It's looked for against the spotter's facing, MonStats TransLvl
+  (`FUN_006510c0`, table 0x6ea9d0): 0 is +y, 1 and 2 are +x, 3 is -x.
+- One, two, then three of the spotter's own room's sizes from that room's
+  corner. At each spot: the room up that holds it, with a dead one in it; else
+  the put-away room whose corner is that spot, with a dead one on record.
+- The first found answers 1. A catapult always leaves its record (`restore` 2,
+  [inactive-monsters.md](inactive-monsters.md)).
 
 ## Reproducing
 

@@ -1231,8 +1231,8 @@ struct ThinkIn {
     // A riding imp's state 0x8f (FUN_00639df0; `rider` is its mount).
     std::array<std::array<int, 8>, 4> imp_aip{};
     bool riding = false;
-    // The catapult spotter's: its catapult gone (FUN_005edf70 finds none
-    // behind it); a free spot at its strike's point (FUN_0064e7e0, mask
+    // The catapult spotter's: its catapult dead (act5.cpp: nothing fills it
+    // yet); a free spot at its strike's point (FUN_0064e7e0, mask
     // 0x805). The generic spawner's: its spawn type unset (AI control +0x3c
     // -1) and none found for it (FUN_005e6020); room for its young
     // (FUN_005fd350).
