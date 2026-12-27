@@ -57,3 +57,14 @@ runs with a %s text only: an empty %s argument ends FUN_005269d0's text there
 With a tenth on either side game.exe prints both with one, "%d.%d-%d.%d":
 "10.2-2.0", not "10.2-2". One 1.14d row uses the format; the whole-tooltip
 sweep shows no level where it has a tenth.
+
+## The element's damage line (FUN_004ec220: formats 10, 24, 48)
+
+- It returns only when both values are 0 in 256ths, then shows them >> 8:
+  damage under 1 prints "0", where d2d left the line out.
+- Format 24 passes the row's text a as the label. Unset (0x1506, an empty
+  string) it stays unlabelled; d2d put the EType's label there.
+- Without a label FUN_004ec140 asks FUN_004e6f60 for the EType's, and writes
+  nothing for a skill with no EType; d2d wrote fire's.
+
+The whole-tooltip sweep shows no 1.14d skill that reaches these.

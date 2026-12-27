@@ -192,15 +192,19 @@ inline bool desc_line(Builder& out, const d2d::rules::SkillTables& skill_tables,
         if (space) out.id(kSpace);
         out.add((plus ? "+" : "") + std::to_string(low) + "-" + std::to_string(high)); out.newline();
     };
+    const bool has_etype = skill.etype >= 0 && skill.etype < 5;
     // FUN_004ec140: "<label>N[-M]", the label by EType when none is given.
     const auto element_range = [&](const std::string& label, int low, int high) {
         out.add(label.empty() ? string_id(game_data, element_label(skill.etype)) : label); out.add(range(low, high)); out.newline();
     };
-    // FUN_004ec220: the skill's elemental damage (mastery in).
-    const auto element = [&](const std::string& label) {
-        const int low = d2d::rules::elem_damage(skill_tables, skill, env, lvl, false, 0, true) >> 8;
-        const int high = d2d::rules::elem_damage(skill_tables, skill, env, lvl, true, 0, true) >> 8;
-        if (low != 0 || high != 0) element_range(label, low, high);
+    // FUN_004ec220: the skill's elemental damage (mastery in), under `label` as given (a row's unset
+    // text is an empty one) or, with none, its EType's, and without an EType not at all (FUN_004ec140).
+    // Zero is asked of the 256ths, so damage under 1 shows "0".
+    const auto element = [&](const std::string* label) {
+        const int low = d2d::rules::elem_damage(skill_tables, skill, env, lvl, false, 0, true);
+        const int high = d2d::rules::elem_damage(skill_tables, skill, env, lvl, true, 0, true);
+        if ((low == 0 && high == 0) || (!label && !has_etype)) return;
+        out.add(label ? *label : string_id(game_data, element_label(skill.etype))); out.add(range(low >> 8, high >> 8)); out.newline();
     };
     // FUN_004ec540: "Average <label>N-M per second".
     const auto average_line = [&](std::uint16_t label, int low, int high) {
@@ -293,7 +297,7 @@ inline bool desc_line(Builder& out, const d2d::rules::SkillTables& skill_tables,
             number_between(d2d::rules::skill_tohit(skill_tables, skill, env, lvl), string_id(game_data, 0x10a6), string_id(game_data, kPercentWord), true);
             break;
         case 9: both(); physical(calc_a, calc_b); break;
-        case 10: both(); element({}); break;
+        case 10: both(); element(nullptr); break;
         case 11: both(); length_line(); break;
         case 12: out.add(text_b); out.seconds(calc_a, text_a, false); break;
         case 13: {                                            // FUN_004ec090: the summon's average life + calc a % + calc b
@@ -349,7 +353,7 @@ inline bool desc_line(Builder& out, const d2d::rules::SkillTables& skill_tables,
             out.seconds(missile->range + missile->lev_range * lvl, text_a, false);
             break;
         }
-        case 24: out.add(text_b); element(text_a); break;
+        case 24: out.add(text_b); element(&text_a); break;
         case 25: coloured(text_a + text_b); break;
         case 26: both(); average(element_label(skill.etype), 25); break;
         case 27: both(); average(0x10a1, 75); break;
@@ -409,7 +413,7 @@ inline bool desc_line(Builder& out, const d2d::rules::SkillTables& skill_tables,
         case 47: damage_range(calc_a, calc_b, text_a, false, false); break;
         case 48: {                                            // FUN_004eddd0: length, element, damage and attack rating
             length_line();
-            element({});
+            element(nullptr);
             physical(0, 0);
             number_between(d2d::rules::skill_tohit(skill_tables, skill, env, lvl), string_id(game_data, 0x10a6), string_id(game_data, kPercentWord), true);
             break;
