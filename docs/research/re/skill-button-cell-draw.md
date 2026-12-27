@@ -53,6 +53,26 @@ later test skips the calls after it — before FUN_00625480(unit, 0x46, 0) suppl
 tail FUN_004a9260 takes (p4, p5) on the stack (ret 8) with the count in ECX on each path; its
 internal TEST/JLE means a non-positive count draws nothing but still runs the formatting.
 
+## The colour of the two buttons (FUN_00496cf0, FUN_00496be0)
+
+Each frame, for each hand, `FUN_00496cf0` calls `FUN_00496be0`. A skill whose level is under 1 is
+replaced by Attack there and then, so a skill lost with a piece of gear leaves the button at once.
+Then the draw colour (the last word to `FUN_004f64b0`), in this order:
+
+1. `FUN_004d9fc0` answers 6 for an aura before it checks anything else: colour 4.
+2. Any other answer but 0 is colour 1: the weapon, the mana, a state that forbids the skill
+   (`FUN_00647960`), or the client's cast delay (`0x7a04fc` against the frame).
+3. In town a skill without InTown (Skills.txt) is colour 1, an aura too.
+4. Otherwise 0.
+
+The skill picker (`FUN_004aa3a0`) colours by the same answers, without the town rule.
+
+d2d (`draw` in apps/d2d/skills/bar.hpp, `skill_refused` in
+components/game/fight/skill_checks.cpp) draws colour 1 for the weapon gate only: not for mana, the
+cast delay, a state or town, and an aura keeps its plain colours. Its button lets go of a charged
+skill that is gone (`drop_gone`), not of one that only gear gave.
+tools/emu/skill_button_state.py runs the functions above over 2,000 pairs of buttons.
+
 ## Verification
 
 tools/emu/skill_button_cell_draw.py drives stock game.exe against a pure model over fake structs:
