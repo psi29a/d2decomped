@@ -28,8 +28,9 @@ ONCE = 9   # do 29 / 33: Param1, the one frame they heal on
 
 
 def harness(e):
-    """Hook what the dos ask of the world; returns the list each effect is appended to."""
-    hits = []
+    """Hook what the dos ask of the world; returns the list each effect is appended to, the masks the
+    collision (FUN_0064cb30) was asked with, and what it answers."""
+    hits, asked, wall = [], [], [0]
 
     def ret(value):
         """A hook answering `value`."""
@@ -49,6 +50,11 @@ def harness(e):
         hits.append((e.s32(params + 0x14), e.s32(params + 0x18)))
         return 0
 
+    def collide(e):
+        """FUN_0064cb30: records the mask asked, answers `wall`."""
+        asked.append(e.arg(3) & 0xFFFF)
+        return wall[0]
+
     def calc(e):
         """FUN_00646ca0 by the formula asked: 1 the radius, 2 the frequency."""
         return {1: RADIUS, 2: EVERY}.get(e.arg(1), 1)
@@ -57,19 +63,21 @@ def harness(e):
                                    (0x45ae20, AT[1], 0), (0x64a280, 1, 1), (0x64a210, 1, 1), (0x64a730, 0, 1),
                                    (0x5541b0, 0, 0), (0x625480, 0, 3), (0x625d10, 100 << 8, 1),
                                    (0x625d60, 100 << 8, 1), (0x621e40, 0, 3), (0x5ae1f0, 1, 0),
-                                   (0x64cb30, 0, 4), (0x56bad0, 0, 5), (0x64a710, 0, 2)):
+                                   (0x56bad0, 0, 5), (0x64a710, 0, 2)):
         e.hook(address, ret(value), nstack)
     e.hook(0x646ca0, calc, 4)
+    e.hook(0x64cb30, collide, 4)
     e.hook(0x59fa30, make, 0)
     e.hook(0x56ede0, act(), 5)
     e.hook(0x56d810, act(), 3)
     e.hook(0x5a89a0, act(), 3)
     e.hook(0x627260, act(), 4)
-    return hits
+    return hits, asked, wall
 
 
-def frames(e, hits):
-    """{do: {frames passed: spot or None}} for the frames each do acts on."""
+def frames(e, hits, asked, wall):
+    """{do: {frames passed: spot or None}} for the frames each do acts on. For do 10 / 25 also checks
+    the mask asked (5, 0x45) and that a set one makes nothing."""
     table, rows, skills = e.alloc(0x1000), e.alloc(0x200), e.alloc(0x500)
     e.w32(0x744304, table)
     e.w32(table + 0xb64, rows)
@@ -97,9 +105,19 @@ def frames(e, hits):
         for passed in range(RANGE):
             e.mu.mem_write(data + 0x10, (RANGE - passed).to_bytes(2, "little"))
             hits.clear()
+            asked.clear()
             e.call(address, ecx=1, edx=unit)
             if hits:
                 found[do][passed] = hits[0]
+                if do in (10, 25):
+                    if asked != [5 if do == 10 else 0x45]:
+                        raise RuntimeError(f"do {do}: FUN_0064cb30 asked with {asked}")
+                    wall[0] = 1
+                    hits.clear()
+                    e.call(address, ecx=1, edx=unit)
+                    wall[0] = 0
+                    if hits:
+                        raise RuntimeError(f"do {do}: a missile made on a blocked spot")
     return found
 
 
@@ -139,7 +157,7 @@ def rule(first=0):
 def main():
     """Compare game.exe's frames with the rule, or write the test's cases."""
     e = emu.Emu()
-    game = frames(e, harness(e))
+    game = frames(e, *harness(e))
     # Only do 10 / 25's spots are the claim; the other makers' positions are their own.
     game = {do: {passed: spot if do in (10, 25) else None for passed, spot in got.items()} for do, got in game.items()}
     if sys.argv[1:] == ["inc"]:

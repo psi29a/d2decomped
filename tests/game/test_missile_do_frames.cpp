@@ -16,6 +16,7 @@
 #include <test_data.hpp>
 #include <world.hpp>
 
+#include <algorithm>
 #include <cassert>
 #include <cmath>
 #include <cstdint>
@@ -117,6 +118,20 @@ int main() try {
         now += 40;
     }
     assert(acted == int(std::size(kActs)));
+    // A drop asks its spot's mask first (FUN_0064cb30): do 10 mask 5, do 25 mask 0x45.
+    const auto drops_on = [&](int srv_do, std::uint16_t wall) {
+        std::ranges::fill(open.walk, wall);
+        fight.missiles.clear(); fight.pending.clear();
+        Missile made{ &test.data.missiles["do" + std::to_string(srv_do)], 8.1f, 8.1f, 0, 0, 0, now, now + 30 * 40, {} };
+        made.friendly = true; made.caster = world.actor->id; made.skill = 1; made.level = 1;
+        fight.missiles.push_back(std::move(made));
+        now += 40;
+        fight.missile_tick(now);                                      // 0 frames passed
+        return !fight.pending.empty();
+    };
+    assert(drops_on(10, 0) && drops_on(25, 0));
+    assert(!drops_on(10, 0x04) && !drops_on(25, 0x04));
+    assert(drops_on(10, 0x40) && !drops_on(25, 0x40));
     std::printf("OK: %d frames acted on, as game.exe's\n", acted);
     return 0;
 } catch (const std::exception& error) {

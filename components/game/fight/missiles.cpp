@@ -1228,24 +1228,23 @@ auto Fight::missile_tick(std::uint32_t now_ms) -> void {
             }
             if ((missile_info.srv_do == 10 || missile_info.srv_do == 25) && sub != game_data->missiles.end()) {
                 const int every = std::max(calc(*skill, skill->calc[1], missile.level), 1), radius = std::max(calc(*skill, skill->calc[0], missile.level), 1);
+                // FUN_005a9820: rand(2r) - r with r = radius - 1 on each axis, x first: -r..r-1 subtiles,
+                // on the missile's seed set to {its subtile x + the frames passed, 666} (FUN_0045adf0 + FUN_0064a3b0, 0x5a9877).
+                // No missile where the spot's room word has a bit of the mask (FUN_0064cb30): do 10 asks 5 (0x5aeb39),
+                // do 25 0x45 (0x5af957).
                 if (passed % every == 0) {
-                    // FUN_005a9820: rand(2r) - r with r = radius - 1 on each axis, x first: -r..r-1 subtiles,
-                    // on the missile's seed set to {its subtile x + the frames passed, 666} (FUN_0045adf0 + FUN_0064a3b0, 0x5a9877).
-                    // Blizzard's aren't ClientSend: what a client sees are its own centre's (client_shard).
                     const int reach = radius - 1;
-                    const bool unseen = missile_info.clt_do == 13;
                     auto& drop = missile.seed.emplace(std::uint32_t(level->world_x * 5 + int(std::floor(missile.x * 5)) + passed));
                     const float offset_x = float(int(drop(2 * reach)) - reach) / 5, offset_y = float(int(drop(2 * reach)) - reach) / 5;
-                    auto& dropped = launch(sub->second, *skill, missile.level, missile.x + offset_x, missile.y + offset_y, 0, 0, sub->second.range, now_ms);
-                    dropped.unseen = unseen;
-                    // The client's do 48 (FUN_004d59e0, Eruption's): the crack, facing anywhere, and its smoke, both none on mask 0x45.
-                    if (missile_info.clt_do == 48 && missile_info.clt_sub2_info) {
-                        const float crack_x = dropped.x, crack_y = dropped.y;
-                        const auto facing = [&] { return client_unit_seed(*level, room_of(*level, crack_x, crack_y))(64); };
-                        dropped.dir = facing();
-                        dropped.unseen = level->blocked(crack_x, crack_y, 0x45);
-                        if (!dropped.unseen) {
-                            Missile smoke = missile_from(dropped, *missile_info.clt_sub2_info, crack_x, crack_y, 0, 0, now_ms);
+                    const float spot_x = missile.x + offset_x, spot_y = missile.y + offset_y;
+                    if (!level->blocked(spot_x, spot_y, missile_info.srv_do == 10 ? 0x05 : 0x45)) {
+                        auto& dropped = launch(sub->second, *skill, missile.level, spot_x, spot_y, 0, 0, sub->second.range, now_ms);
+                        dropped.unseen = missile_info.clt_do == 13;    // Blizzard's aren't ClientSend: client_shard's are seen
+                        // The client's do 48 (FUN_004d59e0, Eruption's): the crack, facing anywhere, and its smoke.
+                        if (missile_info.clt_do == 48 && missile_info.clt_sub2_info) {
+                            const auto facing = [&] { return client_unit_seed(*level, room_of(*level, spot_x, spot_y))(64); };
+                            dropped.dir = facing();
+                            Missile smoke = missile_from(dropped, *missile_info.clt_sub2_info, spot_x, spot_y, 0, 0, now_ms);
                             smoke.visual_only = true;
                             smoke.dir = facing();
                             client_made.push_back(std::move(smoke));

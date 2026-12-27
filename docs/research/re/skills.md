@@ -1788,7 +1788,8 @@ hooked: `tools/emu/skills_combat_helpers.py`. No d2d comparison.
   srvmissilea standing at the target point (within 100). Blizzard's centre
   (missile do **10**, FUN_005aea60) and Eruption's (**25**, FUN_005af880)
   call FUN_005a9820: every calc2 frames SubMissile1 at a random point
-  rand(2r) - r on each axis, r = calc1 - 1 (-6..5 subtiles at calc1 7). These and missile do 14, 15, 26,
+  rand(2r) - r on each axis, r = calc1 - 1 (-6..5 subtiles at calc1 7), none where the spot's mask is set
+  (`FUN_0064cb30`: do 10 asks 5, do 25 0x45). These and missile do 14, 15, 26,
   27, 28, 29 and 33 count FUN_0064a3b0's frames passed (Range less the frames left, which FUN_005ae1f0 takes
   down after the do): 0 on a missile's first run, so a drop every N frames comes on 0, N, 2N and the recyclers
   (29 / 33) heal on exactly Param1 (`tools/emu/missile_do_frames.py`, `test_missile_do_frames`). d2d's first
