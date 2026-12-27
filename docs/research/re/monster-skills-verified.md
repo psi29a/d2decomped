@@ -45,13 +45,16 @@ On frame Param3 the do puts max(calc1 << 8, 0x100) x velocitypercent (stat
 as made (FUN_00573cb0). On an event-1 row with the target in reach
 (FUN_00622c40) it builds the record itself and applies it (FUN_0057c6c0).
 
-Difference found and fixed: d2d summed the run's percent from 100, so Diablo
+Differences found and fixed: the strike drew Diablo's critical hit (MonStats
+Crit 5: one more draw on his seed, and sometimes double damage), which the do
+never does (FUN_005a5560 is reached from the record builders FUN_0056b9c0,
+FUN_0057b7d0 and FUN_005ad730, none of which it calls). And d2d summed the run's percent from 100, so Diablo
 ran about a third too fast (100 for 75).
 
 Checked: `tools/emu/monsk_diab_run.py` (3000 calls over every branch; every
 hooked call's arguments; the row's Param2..6 and flags written by the oracle);
 `tests/game/test_diab_run.cpp` moves `monster_update` at 40 of game.exe's
-velocities. The do takes no seed draw outside the strike's rolls. The run is
+velocities and checks the strike's draws. The do takes no seed draw outside the strike's rolls. The run is
 the host's, whoever he runs at (the lead or a co-op partner); a joined game
 shows the host's Diablo. Not covered: the path finding and the run's end, the
 sequence's event column, the strike's rolls and reductions. A whirl's step

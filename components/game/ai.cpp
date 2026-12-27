@@ -2623,6 +2623,7 @@ bool monster_update(const GameData& game_data, const Level& level, Monster& mons
             stats.a1_min = d2d::rules::skill_phys(game_data.skills, *run_skill, {}, lvl, false) >> 8;
             stats.a1_max = std::max(d2d::rules::skill_phys(game_data.skills, *run_skill, {}, lvl, true) >> 8, stats.a1_min);
             for (auto& element : stats.elements) element.mode = "";
+            stats.crit = 0;   // the do builds its record (FUN_0056e170), not FUN_0057b7d0: no critical hit
             const auto taken = d2d::rules::monster_blow(foe.fighter, foe.level, foe.motion(), stats, false, monster.seed, false, (run_skill->result_flags & 1) != 0, false, foe.seed);
             foe.take(taken, monster.id);
             if (taken.hit) foe.struck_by(type_info.hit_class, taken.monster_crit);

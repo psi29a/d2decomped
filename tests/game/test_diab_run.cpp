@@ -108,7 +108,21 @@ int main() try {
             return 1;
         }
     }
-    std::puts("OK: Diablo's run goes at game.exe's velocity");
+    // Its strike has no critical hit: the record is built by the do (FUN_0056e170), not FUN_0057b7d0, so the only
+    // draw on his seed is the damage's.
+    Arena strike(20);
+    auto& diablo = strike.pack.front();
+    diablo.stats.crit = 100;
+    strike.foes.front().x = diablo.unit.x + 0.4f;
+    diablo.diab_run = 3; diablo.diab_run_ms = kNow;
+    diablo.next_act = kNow + 100000000;
+    diablo.seq_frame = -1;
+    d2d::rules::Rng want_seed = diablo.seed;
+    static_cast<void>(want_seed.next());
+    strike.update(kNow + 4000000);
+    assert(diablo.diab_run == 0);                                 // the sequence ran out, past its event row
+    assert(diablo.seed.next() == want_seed.next());
+    std::puts("OK: Diablo's run goes at game.exe's velocity; its strike draws no critical hit");
     return 0;
 } catch (const std::exception& error) {
     std::fprintf(stderr, "test_diab_run: %s\n", error.what());
