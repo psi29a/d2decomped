@@ -496,8 +496,9 @@ std::vector<TextLine> skill_tree_tip(const GameData& game_data, const d2d::rules
 
 // The skill buttons' tooltip (FUN_004ef990): lines 0..9 at `lvl`, "Current
 // Skill Level: N", the short description and the name. A scroll's or
-// tome's count goes to `corner` (FUN_004ed3f0's own box).
+// tome's count goes to `corner` (FUN_004ed3f0's own box). `unit_class` is the
+// player's (CharStats row): the Assassin's Attack has a line of its own.
 std::vector<TextLine> skill_button_tip(const GameData& game_data, const d2d::rules::CalcEnv& env, int skill_id, int lvl,
-                                              std::vector<TextLine>* corner = nullptr);
+                                              std::vector<TextLine>* corner = nullptr, int unit_class = -1);
 
 }  // namespace d2d::game
