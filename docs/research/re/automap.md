@@ -190,10 +190,12 @@ file.
   (test_automap_scroll).
 - `screen = cell * 10 / div - scroll`, drawn via `FUN_004f6510` (DC6,
   bottom-left anchoring), clipped to the screen (or to the small map's
-  box).
+  box). A cel is drawn only when that anchor is in a region per cel file,
+  and each list in order (y, x, cel): automap-verified.md "The cel draws".
 - Cells within ~150 px of the centre use fade draw modes 0/1/2 (the
   "AutoMapFade" option). The centre is (`0x7a5220` / 2, `0x7a521c` / 2),
-  y 280 at 800 x 600.
+  y 280 at 800 x 600. The distance is to the anchor plus a point per cel
+  file, +8, +16 for MaxiMap (automap-verified.md).
 
 ## Unit marks (`FUN_0045a860` → `FUN_0045a7f0`)
 
@@ -453,8 +455,9 @@ dropped, otherwise the cel decides.
     corner.
   - Fade (`FUN_004576c0`, Fade Automap cycles it): Centre gives cels
     within an octagon of 150 round the centre draw mode 2 / 1 / 0 (from
-    100 / 50 in). Everything is mode 1. Auto is 2 in town (mini: 1).
-    Mini takes Centre as Everything.
+    100 / 50 in). Everything is mode 1. d2d's Auto is 2 in town (mini: 1)
+    and its mini map takes Centre as Everything; game.exe goes by the act
+    and by when Centre was chosen (automap-verified.md "Differs").
   - Marks (`ClientSession::automap_frame`) as the table above: the player's
     corpses, our merc and pets (PetType automap), interacting NPCs with
     their names in gold (Names on), town portals and red ones, the other
