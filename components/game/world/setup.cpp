@@ -29,6 +29,7 @@
 #include <quests.hpp>
 #include <replenish.hpp>
 #include <rules.hpp>
+#include <set_list.hpp>
 #include <skills.hpp>
 #include <tome_count.hpp>
 #include <uniques.hpp>
@@ -324,6 +325,9 @@ auto World::take_character(const Character& entering) -> void {
         for (auto& item : actor->character.items) d2d::rules::replenish_arm(game_data->rules, item);   // each saved item made: FUN_00558cb0 -> FUN_00558530 / FUN_00558580
         for (auto& item : actor->character.merc_items) d2d::rules::replenish_arm(game_data->rules, item);   // the merc's "JM" list: the same item loader
         settle_requirements(*game_data, actor->character);   // the join: FUN_0052d440 -> FUN_0055df00 -> FUN_0055dbc0
+        // The merc is made with unit flag 0x200 (FUN_00573270), so its items' load ends with the pass too
+        // (FUN_0056ac10 -> FUN_0055df00): its set pieces go on again, so their hooks are filed last.
+        d2d::rules::restamp_worn_sets(actor->character.merc_items);
         // A new game keeps the life and mana the save held, exactly, fraction
         // and all, even above the maximum: game.exe's loader FUN_0056b180 reads
         // stats 6 and 8 after the stat block (0x56b283, 0x56b28f) and sets them
