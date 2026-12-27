@@ -44,7 +44,6 @@ struct NetGame {
         bool moving = false;
         bool running = false;         // a player's move is a run (command 0x17 / 0x18)
         int party = 0xffff;           // a player's party (0x8d, 0x75; 0xffff none)
-        int party_life = 100;         // a party member's life % (0x7f)
         int level = 0;                // a player's level (0x75 +7)
         int area = 0;                 // a party member's level id (0x7f +8)
         int relation = 0;             // the party button's state toward it (0x8b: 0 invite, 2 accept, 3 leave, 4 asked; roster +0x30)

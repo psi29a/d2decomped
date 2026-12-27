@@ -119,8 +119,8 @@ A d2d host (`d2d --host`, lan-host.md) keeps the control as `World::parties`
 and `World::party_counter` (world/party.cpp: `new_party`, `add_to_party`,
 `party_remove`); "The party buttons on the host" below. Joined to a
 game.exe host, `apps/d2d/netgame.cpp` only mirrors the wire results (S→C
-0x8b/0x8d/0x75/0x7f) into `NetGame::Unit::party` / `party_life` / `area` /
-`relation` (`apps/d2d/netgame.hpp`).
+0x8b/0x8d/0x75/0x7f) into `NetGame::Unit::party` / `area` / `relation`
+and the roster's records (`apps/d2d/netgame.hpp`).
 
 ### The member count itself: `FUN_00540460` (batch 32)
 
