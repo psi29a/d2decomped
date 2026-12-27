@@ -15,7 +15,7 @@
   --gold: #c7b377;      /* unique items */
   --dim: #8a7a55; --faint: #2a2115;
   --blood: #b01e14; --mana: #6969ff; --set: #3fbf3f; --text: #d8d0c0;
-  --out: #4f5f6b; --verified: var(--set); --ported: var(--gold); --oracle: #d08a3a; --cited: var(--mana); --untouched: #3b3329;
+  --out: #4f5f6b; --verified: var(--set); --ported: var(--gold); --oracle: #d08a3a; --cited: var(--mana); --untouched: #3b3329; --run: #4aa3d8; --named: #24506b;
   --font-sign: "Cinzel", Georgia, serif;
   --font-ui: "Barlow Condensed", "Arial Narrow", sans-serif;
   color-scheme: dark;
@@ -131,7 +131,12 @@ codex "Help me contribute: follow AGENTS.md from section 1"</pre><button class="
     <div class="big" id="big"></div>
     <div class="bar" id="bar" role="img"></div>
     <div class="legend" id="legend"></div>
-    <p class="note"><b>Verified</b>: an oracle in <code>tools/emu</code> runs game.exe's own code beside d2d's, or a test pins it.
+    <div id="checked" hidden>
+      <p id="checkedText"></p>
+      <div class="bar" id="checkedBar" role="img"></div>
+      <div class="legend" id="checkedLegend"></div>
+    </div>
+    <p class="note"><b>Verified</b>: an oracle in <code>tools/emu</code> or a test names it. <b>Run by an oracle</b>: a script in <code>tools/emu</code> runs game.exe's own function; it doesn't say every case agrees.
       <b>Ported</b>: d2d's code cites it. <b>Cited</b>: someone wrote the address down.
       <b>Out of scope</b>: library code, stubs and Win32 wrappers, left out on purpose, so counted as done. <span id="remaining"></span></p>
   </section>
@@ -217,6 +222,22 @@ codex "Help me contribute: follow AGENTS.md from section 1"</pre><button class="
     document.getElementById('legend').innerHTML = BANDS.concat(['untouched']).map(function (s) {
       return '<span><i style="background:var(--' + s + ')"></i>' + (NAMES[s] || s) + ' ' + (100 * band(t, s).bytes / bytes).toFixed(1) + '%</span>';
     }).join('');
+    if (t.oracle_runs) {   // of the ported code: run by an oracle, only named by a check, neither
+      var portedBytes = t.verified.bytes + t.ported.bytes || 1;
+      var parts = [['run by an oracle', t.oracle_runs.bytes, 'run'], ['only named by a check', t.verified.bytes - t.oracle_runs.bytes, 'named'],
+                   ['not checked yet', t.ported.bytes, 'untouched']];
+      var share = function (part) { return (100 * part[1] / portedBytes).toFixed(1) + '%'; };
+      document.getElementById('checkedText').textContent = 'Of the code d2d has ported, an oracle runs ' + share(parts[0]) + '.';
+      var checkedBar = document.getElementById('checkedBar');
+      checkedBar.innerHTML = parts.map(function (part) {
+        return '<i title="' + part[0] + ' ' + fmt(part[1]) + '" style="width:' + share(part) + ';background:var(--' + part[2] + ')"></i>';
+      }).join('');
+      checkedBar.setAttribute('aria-label', parts.map(function (part) { return share(part) + ' ' + part[0]; }).join(', '));
+      document.getElementById('checkedLegend').innerHTML = parts.map(function (part) {
+        return '<span><i style="background:var(--' + part[2] + ')"></i>' + part[0] + ' ' + share(part) + '</span>';
+      }).join('');
+      document.getElementById('checked').hidden = false;
+    }
     var left = Object.keys(d.remaining).filter(function (k) { return d.remaining[k]; });
     document.getElementById('remaining').textContent = left.length
       ? 'Left: ' + left.map(function (k) { return fmt(d.remaining[k]) + ' ' + k; }).join(', ') + '.' : 'Nothing left: every function ported or verified.';
