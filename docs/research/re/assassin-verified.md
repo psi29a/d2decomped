@@ -211,7 +211,25 @@ compared.
 
 Not covered: a point of 0 (the unit's own spot), petmax in d2d, the unit flag.
 
+## Blade Shield's start (FUN_005d7a00)
+
+Refused (0, nothing changed) when FUN_006439f0 says no, the count's missile
+(FUN_005d3cf0: row 277's `srvmissilea`, 553) is not over 0, `auralencalc` is
+not over 0, or `aurastate` (158) is not a state. Else the state's group comes
+off (FUN_0056c740), the state goes on (FUN_0056e970: the skill, the level, the
+length), and its list takes the aurastats (FUN_005c6cc0), stat 0x15e the skill
+and 0x15f the level (FUN_00639e30 sets the state).
+
+Checked: `tools/emu/blade_shield_start.py` (1000 starts, every hooked call's
+arguments and the put's record) and `tests/game/test_blade_shield_start.cpp`
+(`Fight::start_state`: one state, its level and end, over recasts). Same for
+every length over 0; `start_state` would keep an endless state for a length
+not over 0, which row 277's (500 + 125 a level) can't give, so it stays.
+
+Not covered: the gate, the group and state code, the aurastats' values; the
+Shadow's cast (`shadow_cast`, the same length formula, read only).
+
 ## Not checked yet
 
-FUN_005d7310 (the Conversion turn's end; not an
-Assassin skill), FUN_005d7a00, FUN_005d3880 (prgdam 3, no 1.14d row).
+FUN_005d7310
+, FUN_005d3880 (prgdam 3, no 1.14d row).
