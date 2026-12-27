@@ -179,7 +179,7 @@ auto ClientSession::walk(const Mouse& mouse, bool over_ui, Audio& audio, std::ui
                                     break;
                                 }
                             }
-            if (net_game->movie >= 0) world.movie = std::exchange(net_game->movie, -1);
+            if (net_game->movie >= 0) hero.movie = std::exchange(net_game->movie, -1);
             // The host's states on us with a skill in their list: the client's state funcs run on them
             // (Hurricane's debris, Fight::hurricane_debris).
             hero.host_states.clear();

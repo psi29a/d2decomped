@@ -53,7 +53,7 @@
 // merc_mana, merc_given, footstep_ms, step_sound_ms, walk_from_ms, stepping, merc_self_states, merc_blaze_subtile,
 // life_sent, armor_override (with armor_pct), cast_unit_type (with cast_unit), hook_filing (with merc_hook_filing).
 // Hashed since the first draft of this list: the Act 1 stones and Cain (stones_pending, tristram_due, stones_portal_in,
-// cain_walk, cain_portal, cain_portal_closes, camp_cain_placed), stand_on, opening2.told, movie, save_due,
+// cain_walk, cain_portal, cain_portal_closes, camp_cain_placed), stand_on, opening2.told, save_due,
 // end_movie, split_levels, day_frames, first_turn, not_there, and the Player's voice, join, talk and held-line members.
 // Added upstream after this list was first written, not hashed (best-effort, J): UnitState mode_starts, clouds_made, undrawn
 // and goo_frames; Missile goo_frames and hand; Fight::Hero charged (the items the charged skills come from), kept_golem,

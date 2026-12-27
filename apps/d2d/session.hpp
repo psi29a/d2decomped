@@ -582,6 +582,7 @@ struct ClientSession {
     // A seat's player joins with `character` / leaves (saved).
     void coop_join(int seat, const Character& joining);
     void coop_leave(int seat);
+    void coop_ending(int player_id);               // a partner took the last portal: their pad's player leaves (C->S 0x69)
     // Seat `seat`'s pad is gone: the skill its button held stops.
     void coop_let_go(int seat);
     // Typed text for a roster's name (Steam's keyboard on a Deck); whether one wants it.

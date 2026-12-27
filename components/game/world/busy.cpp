@@ -4,8 +4,10 @@
 #include "world.hpp"
 
 #include <level.hpp>
+#include <quests_act5.hpp>
 
 #include <algorithm>
+#include <utility>
 
 namespace d2d::game {
 
@@ -24,15 +26,29 @@ auto World::player_busy(const Player& player) const -> bool {
 }
 
 // FUN_005467e0 (Warriv's {2}, Meshif's {3}) and FUN_00546ac0 (the hellgate's {4}):
-// when the player data's +0x4c isn't 1 yet it is set to 1 and S->C 0x61 follows;
-// when it is, neither. d2d's World keeps one movie (`movie`, taken by the screen), so a
-// start while one is still pending is refused whole (no flag for this player): it can't
-// overwrite the pending index and lose that cinematic. ponytail: the refused player's
-// own movie isn't queued (the original sends each player theirs).
+// when the player data's +0x4c isn't 1 yet it is set to 1 and S->C 0x61 follows,
+// to that player's client alone; when it is, neither.
+// ponytail: a LAN joiner (own_screen) gets no movie: d2d's view carries none, so
+// none plays and the flag stays off.
 auto World::start_movie(int index) -> void {
-    if (actor->cutscene || movie >= 0) return;
+    if (actor->cutscene || actor->own_screen) return;
     actor->cutscene = true;
-    movie = index;
+    actor->movie = index;
+}
+
+// d2d's: local co-op's players share the screen, so the same cinematic pending
+// for two plays once. The last portal's ending (FUN_0058e740, {7}) stays its
+// taker's own: it takes them out of the game.
+auto World::take_movie() -> std::pair<int, int> {
+    constexpr int kEnding = d2d::rules::EveQuest::kEndMovie;
+    const Player* taker = nullptr;
+    for (const auto& player : players)
+        if (player->movie >= 0 && !player->own_screen && (!taker || (player->movie == kEnding && taker->movie != kEnding))) taker = player.get();
+    if (!taker) return { -1, -1 };
+    const std::pair taken{ taker->movie, taker->id };
+    for (auto& player : players)
+        if (player.get() == taker || (player->movie == taken.first && taken.first != kEnding)) player->movie = -1;
+    return taken;
 }
 
 }  // namespace d2d::game

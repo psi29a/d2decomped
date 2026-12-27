@@ -702,6 +702,16 @@ auto ClientSession::coop_leave(int seat) -> void {
         coop.erase(found);
     }
 
+// The last portal's ending taken by a local co-op partner: their client leaves
+// (0x4832b7 -> FUN_0044dd60, C->S 0x69), saved; the game goes on. d2d's call: no
+// endgame screen, the screen being the others' too.
+auto ClientSession::coop_ending(int player_id) -> void {
+        const auto found = std::ranges::find(coop, player_id, &CoopPlayer::id);
+        if (found == coop.end()) return;
+        partner_left = found->seat;                  // their pad logged out (main.cpp)
+        coop_leave(partner_left);
+    }
+
 auto ClientSession::coop_let_go(int seat) -> void {
         if (seat == focus_seat()) pad.going = {};
         if (seat == 0) lead_field.going = {};

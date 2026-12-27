@@ -2162,8 +2162,10 @@ int run_windowed(std::vector<std::uint8_t>& framebuffer,
                 // leave (FUN_0044f360, 0x44f72b) shows the endgame screen, below. The
                 // video's the branch with d2game.dll present (0x483055; bugs.md #162).
                 static constexpr std::array<const char*, 7> kSeen{ "d2intro", "act2start", "act3start", "act4start", "act4end", "d2xintro", "d2xout" };
-                const int movie = std::exchange(session.world.movie, -1);
-                const bool last_portal = movie == 7;
+                // Each player's own (World::take_movie); a co-op partner's 7 plays here and they alone leave.
+                const auto [movie, taker] = session.world.take_movie();
+                const bool last_portal = movie == 7 && taker == session.world.lead().id;
+                if (movie == 7 && !last_portal) session.coop_ending(taker);
                 if (last_portal) {
                     if (read_seen().find(kSeen[6]) == std::string::npos) {
                         std::error_code error;

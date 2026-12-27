@@ -540,14 +540,16 @@ main menu.
 - The clouds: `missiles_update`'s client do 55 (ai.hpp).
 - Corpse Explode: the BaalThrone think (ai/act5.cpp) spends the corpses.
 - Baal Taunt's sound: `Fight::monster_sounds` (cltstfunc 46).
-- The last portal: `World::movie` 7 -> main.cpp saves and leaves the
-  game (marking `d2xout` seen), plays D2X_OUT, then `Screen::Endgame` in
-  endgame2's layout. A host's 0x61 goes the same way (netgame.cpp).
+- The last portal: the taker's `movie` 7 (not busy, FUN_00535060; busy:
+  home without it or bit 10) -> main.cpp (`World::take_movie`). The lead
+  saves and leaves the game (marking `d2xout` seen), plays D2X_OUT, then
+  `Screen::Endgame` in endgame2's layout. A local co-op partner's D2X_OUT
+  plays on the shared screen and they alone leave (`coop_ending`; no
+  endgame screen, d2d's call). A host's 0x61 goes the same way
+  (netgame.cpp). ponytail: a LAN joiner gets bit 10 and no 0x61, and stays.
   Without bit 13 the portal plays `Fight::impossible`. The screen's skip
   for a character already titled past the game's difficulty isn't kept:
-  the portal needs this game's first clear. Only the lead's portal sets
-  the movie: a co-op partner or LAN joiner goes home with bit 10 and the
-  game goes on (their own leave and screen aren't sent: a ponytail).
+  the portal needs this game's first clear.
 - Not yet: Baal Taunt's missiles draw on the update's rng, not the
   missile's seed; the death missile's distance is the straight line
   (`FUN_006417f0` not traced); the record's +0xc isn't kept.

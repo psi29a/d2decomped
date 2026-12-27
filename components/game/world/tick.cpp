@@ -435,9 +435,9 @@ auto World::look_viewer() const -> const UnitState* { return here(lead()) ? &lea
 // One game frame (FUN_0052fc20): the movie flags off first, then the level's turns.
 auto World::tick(std::span<const Order> orders, std::uint32_t now_ms, std::uint32_t last_ms) -> void {
         // The movie flag goes off on C->S 0x48 (FUN_0054c590 -> FUN_005350b0: player data +0x4c = 0)
-        // as the client's movie ends. d2d's screen takes `movie` and plays it between two ticks
-        // (apps/d2d/main.cpp), so a tick that finds none pending is that report.
-        if (movie < 0) each_player_anywhere([](Player& player) { player.cutscene = false; });
+        // as the client's movie ends. d2d's screen takes each player's movie and plays it between
+        // two ticks (apps/d2d/main.cpp), so a tick that finds theirs not pending is that report.
+        each_player_anywhere([](Player& player) { if (player.movie < 0) player.cutscene = false; });
         // The day moves a frame a tick (40 ms); a stall doesn't fast-forward it.
         if (now_ms - day_at > 1000) day_at = now_ms;
         day_frames.clear();

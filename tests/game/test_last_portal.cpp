@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // test-links: game
 // Tyrael's last portal (object 565, OperateFn 72, FUN_0058e740): with word 0x28 bit 13, bit 10 and
-// cinematic 7 (0x58e7ea); without it nothing but "I can't" (0x58e80e). game.exe sends the 0x61 to the
-// taker's client alone; d2d has one movie for the session, so only the lead's portal sets it, and a
-// co-op partner's takes them home without ending the game. Made-up rows (test_data.hpp).
+// cinematic 7 (0x58e7ea) to the taker's client; without it nothing but "I can't" (0x58e80e), and a
+// player busy (FUN_00535060: an item in the hand) gets neither. A co-op partner's ending is theirs;
+// a LAN joiner's isn't sent. Made-up rows (test_data.hpp).
 
 #include <character.hpp>
 #include <ds1.hpp>
@@ -16,6 +16,7 @@
 #include <cassert>
 #include <cstdio>
 #include <exception>
+#include <utility>
 
 using namespace d2d::game;
 namespace q = d2d::rules::quest;
@@ -44,22 +45,43 @@ int main() try {
     auto& partner = world.join(partner_character);
     auto bits = [](World::Player& player) -> d2d::rules::QuestBits& { return player.character.header.quests[0]; };
 
+    constexpr int kEnding = d2d::rules::EveQuest::kEndMovie;
     // Without bit 13 (a repeat clear): no movie, no bit 10.
     world.act_as(lead);
     world.act5_operate(0, 1000);
-    assert(world.movie == -1 && !q::bit(bits(lead), kQuest, 10));
+    assert(lead.movie == -1 && !q::bit(bits(lead), kQuest, 10));
 
-    // The partner's first clear: home, bit 10, the session goes on.
+    // Busy, an item in the hand: home, neither the movie nor bit 10.
     q::set(bits(partner), kQuest, 13);
     world.act_as(partner);
-    world.act5_operate(0, 2000);
-    assert(world.movie == -1 && q::bit(bits(partner), kQuest, 10));
+    partner.held.emplace();
+    world.act5_operate(0, 1500);
+    assert(partner.movie == -1 && !q::bit(bits(partner), kQuest, 10));
+    partner.held.reset();
 
-    // The lead's: cinematic 7, the leave and the endgame screen (main.cpp).
+    // The partner's first clear: their own ending, bit 10; the lead's is not set.
+    world.act_as(partner);
+    world.act5_operate(0, 2000);
+    assert(partner.movie == kEnding && partner.cutscene && lead.movie == -1 && q::bit(bits(partner), kQuest, 10));
+    assert(world.take_movie() == std::pair(kEnding, partner.id));
+
+    // The lead's, with another movie pending on the partner: the ending first.
     q::set(bits(lead), kQuest, 13);
+    partner.movie = 3;
     world.act_as(lead);
     world.act5_operate(0, 3000);
-    assert(world.movie == d2d::rules::EveQuest::kEndMovie && q::bit(bits(lead), kQuest, 10));
+    assert(lead.movie == kEnding && q::bit(bits(lead), kQuest, 10));
+    assert(world.take_movie() == std::pair(kEnding, lead.id));
+    assert(world.take_movie() == std::pair(3, partner.id));
+
+    // A LAN joiner's: bit 10, no movie for the host's screen.
+    partner.own_screen = true;
+    partner.cutscene = false;
+    d2d::rules::quest::set(bits(partner), kQuest, 10, false);
+    world.act_as(partner);
+    world.act5_operate(0, 4000);
+    assert(partner.movie == -1 && !partner.cutscene && q::bit(bits(partner), kQuest, 10));
+    assert(world.take_movie() == std::pair(-1, -1));
     std::puts("last portal: ok");
     return 0;
 } catch (const std::exception& error) {

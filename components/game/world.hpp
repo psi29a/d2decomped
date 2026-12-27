@@ -358,6 +358,7 @@ struct World {
         std::array<int, 3> talking{ -1, -1, -1 };   // NPCs the client has a menu, speech or store open with (they stand)
         bool storage_open = false;             // the stash opened by its operate (interaction +0x6c, FUN_00564cd0), till C->S 0x12 / 0x17
         bool cutscene = false;                 // a movie started for the player (player data +0x4c, FUN_005467e0 ...), till it ends
+        int movie = -1;                        // the S->C 0x61 its screen hasn't taken (take_movie), -1 none
         // When the player last declared hostility (player data +0x160, FUN_0055b720); a waypoint
         // refuses for 10 s after (FUN_0054c5d0). Unset: never, as in single player.
         std::optional<std::uint32_t> hostile_at;
@@ -446,8 +447,10 @@ struct World {
     [[nodiscard]] const Level* level_of(const Player& player) const { return split_levels && player.on_level ? player.on_level : level; }
     // FUN_00535060: the player is busy: an item in the hand, an interaction open or a movie on.
     [[nodiscard]] bool player_busy(const Player& player) const;
-    // S->C 0x61 {index} to the acting player (FUN_005467e0, FUN_00546ac0): none while a movie is on already.
+    // S->C 0x61 {index} to the acting player (FUN_005467e0, FUN_00546ac0): none while their movie is on already.
     void start_movie(int index);
+    // The local screen takes its players' next movie, the ending first: {index, player id}, {-1, -1} none.
+    std::pair<int, int> take_movie();
     template <class Each> void each_in_game(Each&& each) {
         Player& was = *actor;
         const auto visit = [&](Player& player) {
@@ -718,7 +721,6 @@ struct World {
     // S->C 0x61 (FUN_0053d940): the cinematic the client plays now (its
     // table 0x721d9c: 7 D2X_OUT), -1 none; after the game's save
     // (FUN_0052e2a0: every player).
-    int movie = -1;
     bool save_due = false;
     bool end_movie = false;                // the client's DAT_007a0604: ACT04END and the endgame screen on leaving
     bool game_closed = false;              // classic, 95 s on (FUN_00530590), or 90 s without bit 13 (C->S 0x69)

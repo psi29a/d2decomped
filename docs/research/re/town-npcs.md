@@ -346,12 +346,12 @@ hooked; `--mutation-check` 6 ways).
   and `Player::cutscene`. Used at the NPC talk's gate (`TalkGate::busy`:
   with the player already listed even the same NPC's second click is refused,
   as the original's) and the visitor's busy test. `World::start_movie` sets
-  the flag and `movie` unless the flag is set already, at Warriv's and
+  that player's flag and `movie` unless the flag is set already, at Warriv's and
   Meshif's caravans and the hellgate. The flag goes off in `World::tick` once
-  `movie` was taken: d2d's screen plays the video between two ticks, so that
-  tick is its C->S 0x48. **Not ported:** the last portal's flag (act5.cpp),
-  the classic end's (the game closes), a LAN joiner's own movie (d2d plays
-  one movie for the session), the other interactions (waypoint, orifice,
+  their `movie` was taken: d2d's screen plays the video between two ticks, so
+  that tick is its C->S 0x48. The last portal (act5.cpp) sets both for its
+  taker. **Not ported:** the classic end's (the game closes), a LAN joiner's
+  movie (d2d's view carries none), the other interactions (waypoint, orifice,
   trade, Cube) and the pickup callers' busy tests.
 
 ## Checked

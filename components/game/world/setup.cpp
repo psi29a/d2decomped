@@ -533,6 +533,7 @@ auto World::enter(const Character& entering) -> void {
         fight.heroes.assign(1, &lead());
         lead().portal_pair = 0;
         lead().player.client_seeded = false;          // its client unit made anew (make_client_players)
+        lead().movie = -1;                            // the last game's cinematic with it
         loot.next_id = 1;                             // a new game's counters start at 0 (FUN_00530930: game +0x90 .. +0xa4)
         take_character(entering);
         stocks.clear();
