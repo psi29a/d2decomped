@@ -143,6 +143,8 @@ class Rig:
 
         self.calls = ()
         self.answer = case.answer
+        record_before = bytes(machine.read(record, BLOCK_SIZE))
+        local_before = bytes(machine.read(local, BLOCK_SIZE)) if local else b""
         eax = machine.call(FUNC, ecx=0 if case.null_record else record, edx=INCOMING_EDX, limit=1000,
                            regs={"ebx": INCOMING_EBX, "esi": INCOMING_ESI, "edi": INCOMING_EDI,
                                  "ebp": INCOMING_EBP})
@@ -150,7 +152,8 @@ class Rig:
         return {
             "record": record,
             "local": local,
-            "before_record": bytes(machine.read(record, BLOCK_SIZE)),
+            "record_before": record_before,
+            "local_before": local_before,
             "calls": self.calls,
             "eax": eax,
             "ecx": read(UC_X86_REG_ECX),
@@ -209,8 +212,8 @@ def model(case, got, mutation=None):
         "ebp": INCOMING_EBP,
         "esp": ENTRY_SP + (4 if mutation == "stack_imbalanced" else 0),
         "eip": emu.RET_MAGIC,
-        "record_after": got["record_after"],
-        "local_after": got["local_after"],
+        "record_after": got["record_before"],
+        "local_after": got["local_before"],
     }
 
 
