@@ -8,8 +8,8 @@
 namespace d2d::rules {
 
 // The box over a row's name (FUN_0049b030): string ids and text colours, the second line in a hardcore game alone. `ours` our
-// relation flags toward the player (1 may loot, 8 hostile), `theirs` theirs toward us (FUN_0047a5b0 .. FUN_0047a670). A string
-// takes the player's name but for the ones both share, which have no place for it.
+// relation flags toward the player (FUN_0047a5e0 8 hostile, FUN_0047a640 1 may loot), `theirs` theirs toward us (FUN_0047a5b0 8,
+// FUN_0047a610 1); FUN_0047a670 picks the woman's words. A string takes the player's name but for the ones both share.
 struct PartyHover { int first = 0, first_colour = 0, second = -1, second_colour = 0; };
 [[nodiscard]] constexpr PartyHover party_hover(int save_class, int ours, int theirs, bool hardcore) {
     const bool female = save_class == 0 || save_class == 1 || save_class == 6;

@@ -462,6 +462,10 @@ Rows run in address order.
 | `FUN_0047a640` | ECX record: as `FUN_0047a5e0` with mask 1 | `FUN_0049b030` |
 | `FUN_0047a670` | ECX record: null gives 1; a negative `+0x1c` (class) gives 1; classes 0, 1 and 6 give 0; any other class gives 1 | `FUN_0049b030` |
 
+The five from `FUN_0047a5b0` to `FUN_0047a670` were run since, inside
+`FUN_0049b030` (`tools/emu/party_name_hover.py`); d2d's answer to them is
+`rules::party_hover` (`tests/test_party_hover.cpp`, 224 cases).
+
 The send `FUN_00478740` takes ECX as the type byte, EDX as the id and a stack
 word as the flag; `FUN_00478780` takes ECX and EDX alone and sends 0x5e. Both
 are read here only as far as the packet bytes go (`FUN_00478350` is the
