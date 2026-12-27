@@ -3598,6 +3598,10 @@ bool monster_update(const GameData& game_data, const Level& level, Monster& mons
                             if (element.type < 0) { element = { d2d::rules::el_type_of_skill(added.etype), 100, added.elo >> 8, added.ehi >> 8, added.elen, "A1" }; break; }
                 }
                 for (int* damage : { &stats.a1_min, &stats.a1_max }) *damage = std::max(*damage * (100 + monster.dmg_pct + monster.aura_dmg) / 100, 0);
+                // MonFrenzy's strike (FUN_005cddd0, 0x5cde36..0x5cde4a) hands the skill's to-hit (FUN_006449f0) to the
+                // roll: points on the rating, before stat 119's % (FUN_0057d9b0, 0x57db93).
+                if (struck_with && struck_with->srvdofunc == d2d::rules::ServerDoFunction::kMonFrenzy)
+                    stats.to_hit += d2d::rules::skill_tohit(game_data.skills, *struck_with, {}, skill_level(game_data, monster, monster.skill));
                 stats.to_hit += stats.to_hit * (monster.aura_th + monster.given_to_hit) / 100;
                 if (monster.given_fire.second > 0) add_fire(stats, monster.given_fire);
                 const bool charge = struck_with && struck_with->srvdofunc == d2d::rules::ServerDoFunction::kCharge;
