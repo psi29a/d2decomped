@@ -1968,6 +1968,8 @@ auto Fight::shadow_cast(Pet& pet, std::uint32_t now_ms, const Crowd& crowd, int 
         const bool at_player = struck && may_strike(*struck);           // a hostile player: its missiles and spots at them
         const auto& foe = target >= 0 ? monsters[std::size_t(target)].unit : at_player ? struck->player : monster.unit;
         const Caster caster{ monster.unit.x, monster.unit.y, lvl, target, foe.x, foe.y, false, true, monster.id };
+        // FUN_005a75c0 -> FUN_0056faf0 -> FUN_0056f640: a lineofsight row (the sentries, Psychic Hammer) needs the line to its point.
+        if (!start_sight_open(*skill, foe.x, foe.y, std::pair{ float(monster.unit.x), float(monster.unit.y) })) return;
         // Its self states (do 18 Burst of Speed / Fade / Venom, 47 Cloak of
         // Shadows, 54 Blade Shield): auralen frames on it; Cloak blinds the
         // monsters within its aurarange (their cry, as the player's).

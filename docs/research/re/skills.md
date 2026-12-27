@@ -923,6 +923,12 @@ Oracle: `tools/emu/skill_sight.py` runs `FUN_0056f640` on 600 cases
 (start_sight.hpp), asked by `Fight::start_sight_open` in `cast_missile`,
 `cast_summon` and `cast` (`test_skill_sight_cast`).
 
+`FUN_0056f640` has two more callers, each testing from its own caster. A pet's cast (`FUN_005a75c0` ->
+`FUN_0056faf0` -> `FUN_0056f640`): a Shadow's Psychic Hammer and sentries (`Fight::shadow_cast`). An item's cast of
+a row with ItemCheckStart (flags bit 33, +8 & 2, the field table at `0x61682b`; `FUN_005fda80` `0x5fdc05..0x5fdc15`):
+of the 0x804 rows, stock 1.14d sets it on Hydra and Bone Prison (`Fight::item_cast`, `test_cast_sight`). Their
+start functions beyond this test aren't run for an item.
+
 ### Item charges (traced 2026-10-28)
 - Stat 0xcc (204, item_charged_skill): param skill << 6 | level, value
   max << 8 | left.

@@ -125,6 +125,8 @@ auto Fight::item_cast(const ItemCast& cast, std::uint32_t now_ms) -> bool {
             default: break;
         }
         if (in_town(level) && !skill->in_town) return false;
+        // A +8 & 2 row runs its start first (FUN_005fda80 0x5fdc15 -> FUN_0056f640): the line to the point.
+        if (skill->item_check_start && !start_sight_open(*skill, to_x, to_y, std::pair{ from_x, from_y })) return false;
         const int effect = cast.item_flag && skill->item_effect > 1 ? skill->item_effect : 0;
         constexpr int kTargetRing = 36;
         Caster caster{ from_x, from_y, cast.level, target, to_x, to_y, cast.merc };

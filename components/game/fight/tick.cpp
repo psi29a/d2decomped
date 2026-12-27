@@ -183,16 +183,18 @@ auto Fight::ask(int skill, std::uint32_t now_ms) -> int {
 // path's), and FUN_00645950 walks it to the caster's subtile under the row's mask (rules::start_sight_open).
 // A blocked line returns 0 with no sound (the InTown refusal's FUN_005809d0 is its own branch): nothing paid,
 // no mode. The client's start (FUN_004c6140, 0x4c617d..0x4c61e2) tests the same before its cltstfunc.
-// ponytail: a pet's cast (FUN_005a75c0 -> FUN_0056faf0 -> FUN_0056f640: a Shadow's Psychic Hammer and
-// sentries) and an item's start (+8 & 2, item_casts.cpp) don't ask it yet.
+// A pet's cast (FUN_005a75c0 -> FUN_0056faf0 -> FUN_0056f640: a Shadow's Psychic Hammer and sentries, shadow_cast)
+// and an item's start (+8 & 2, item_cast) ask it from their own caster.
 // A joined client's command carries floats (protocol.cpp), game.exe's a word per axis: a point that isn't
 // finite, or is farther off than any level, is refused before it's turned into subtiles.
-auto Fight::start_sight_open(const d2d::rules::Skill& skill, float target_x, float target_y) const -> bool {
+auto Fight::start_sight_open(const d2d::rules::Skill& skill, float target_x, float target_y,
+                             std::optional<std::pair<float, float>> from) const -> bool {
         if (skill.line_of_sight == 0 || !level) return true;
         constexpr float kFarCells = 65536.f;
         if (!std::isfinite(target_x) || !std::isfinite(target_y) || std::abs(target_x) > kFarCells || std::abs(target_y) > kFarCells) return false;
         auto sub = [](float cells) { return int(std::floor(cells * 5)); };
-        return d2d::rules::start_sight_open(skill.line_of_sight, sub(target_x), sub(target_y), sub(actor->player.x), sub(actor->player.y),
+        const auto [from_x, from_y] = from.value_or(std::pair{ float(actor->player.x), float(actor->player.y) });
+        return d2d::rules::start_sight_open(skill.line_of_sight, sub(target_x), sub(target_y), sub(from_x), sub(from_y),
                                             [this](int at_x, int at_y, int mask) {
                                                 return level->blocked((float(at_x) + 0.5f) / 5, (float(at_y) + 0.5f) / 5, std::uint16_t(mask));
                                             });

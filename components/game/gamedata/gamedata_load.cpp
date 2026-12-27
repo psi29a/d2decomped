@@ -643,6 +643,7 @@ void load_monsters(GameData& game_data, const d2d::mpq::Stack& mpqs) {
     }
 }
 
+// Skills.txt's rows (FUN_00614f60's columns) and the tables read with them.
 void load_skills(GameData& game_data, const d2d::mpq::Stack& mpqs) {
     auto txt = [&](const char* name) {
         auto bytes = mpqs.try_read(std::string(R"(data\global\excel\)") + name + ".txt");
@@ -698,6 +699,7 @@ void load_skills(GameData& game_data, const d2d::mpq::Stack& mpqs) {
         skill_row.use_attack_rate = text("UseAttackRate") == "1"; skill_row.in_town = text("InTown") == "1"; skill_row.attack_no_mana = text("AttackNoMana") == "1";
         skill_row.warp = text("warp") == "1";
         skill_row.line_of_sight = number("lineofsight");
+        skill_row.item_check_start = text("ItemCheckStart") == "1";
         skill_row.restrict_form = number("restrict");
         for (std::size_t slot = 0; slot < 3; ++slot) skill_row.restrict_states[slot] = text("State" + std::to_string(slot + 1));
         skill_row.reqlevel = std::max(number("reqlevel"), 1); if (number("maxlvl") > 0) skill_row.maxlvl = number("maxlvl");
