@@ -526,32 +526,33 @@ auto World::kashya_merc() -> void {
         d2d::log::info("Sisters' Burial Grounds: Kashya's reward, a mercenary");
     }
 
-// The Countess's death hook (FUN_00595710): each player in cellar 5 takes
-// part (FUN_00594f10: bits 13 and 0, unit event 0x25: their complete_tower
-// line held for the treasure's end, Player::tower_line_held), the rest bit
-// 14; then the party of any who took part, anywhere in Act 1 and lacking
-// bit 0, bits 13 and 0 (LAB_005953d0 -> LAB_00595370).
+// The Countess's death hook (FUN_00595710), the record open: every player
+// without bit 0 takes part in cellar 5 (FUN_00594f10: bits 13 and 0, unit
+// event 0x25: their complete_tower line held for the treasure's end,
+// Player::tower_line_held), else gets bit 14; then each with bit 13 brings
+// their party in Act 1 without bit 0, bits 13 and 0 (LAB_005953d0 ->
+// LAB_00595370), and bit 14 goes to whoever still lacks bit 0 (LAB_00595320).
 // Her drop is her SuperUniques TC's (negative picks: an item and a rune roll).
 auto World::countess_died(std::uint32_t now_ms) -> void {
         // 0x595420: bits 13 and 0 to each listed player without them.
         bool quest_kill = false;
-        std::vector<const Player*> took_part;
-        each_player([&](Player& player) {
-            if (!tower.killed(quests(), level->id == d2d::rules::TowerQuest::kCellar, player.id)) return;
-            took_part.push_back(&player);
+        each_in_game([&](Player& player, int) {
+            if (!tower.killed(quests(), level_of(player)->id == d2d::rules::TowerQuest::kCellar, player.id)) return;
             player.tower_line_held = now_ms;
             player.events.push_back(ev::MusicCue{ .back_ms = d2d::rules::quest_music_event(0x25)->back * 40 });   // 0x4cbaad: no jingle, the music off 1500 ticks
             quest_kill = true;
         });
-        if (quest_kill && act() == 0)
-            each_in_game([&](Player& player, int their_act) {   // the party anywhere in Act 1 (another level's turn too)
-                if (their_act != 0) return;
-                auto& bits = quests();
-                if (std::ranges::none_of(took_part, [&](const Player* one) { return one == &player || same_party(*one, player); })) return;
-                if (d2d::rules::quest::bit(bits, d2d::rules::TowerQuest::kQuest, 0)) return;
-                d2d::rules::quest::set(bits, d2d::rules::TowerQuest::kQuest, 13);
-                d2d::rules::quest::set(bits, d2d::rules::TowerQuest::kQuest, 0);
+        if (tower.active) {   // every player: the party of each with bit 13 (LAB_005953d0), then bit 14 (LAB_00595320)
+            constexpr int kTower = d2d::rules::TowerQuest::kQuest;
+            std::vector<int> credited;
+            each_in_game([&](Player& player, int) { if (player.party >= 0 && d2d::rules::quest::bit(quests(), kTower, 13)) credited.push_back(player.party); });
+            each_in_game([&](Player& player, int their_act) {
+                if (their_act != 0 || !std::ranges::contains(credited, player.party) || d2d::rules::quest::bit(quests(), kTower, 0)) return;
+                d2d::rules::quest::set(quests(), kTower, 13);
+                d2d::rules::quest::set(quests(), kTower, 0);
             });
+            each_in_game([&](Player&, int) { if (!d2d::rules::quest::bit(quests(), kTower, 0)) d2d::rules::quest::set(quests(), kTower, 14); });
+        }
         tower_treasure_made();
         if (quest_kill) d2d::log::info("The Forgotten Tower: the Countess is dead");
     }
