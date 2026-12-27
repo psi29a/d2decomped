@@ -77,3 +77,17 @@ Checked: `tools/emu/monsk_missile_casts.py` (400 Spider casts, 200 wall casts,
 missile, the wiggle's points, the Spider bolt's homing (missile do 11, whose
 target d2d keeps from the cast while game.exe reads the owner's when the path
 has none: not traced further).
+
+## Fire Claws (FUN_005c7e00)
+
+The start takes the target (FUN_00553540), rolls to-hit (FUN_0056e680, which
+ORs the row's ResultFlags into a hit's), and on a hit adds flags 2 and the
+row's, its hit class, calc1 as the record's damage %, the physical at the row's
+SrcDam (FUN_0057b7d0), the element (FUN_0056e0c0), and applies it
+(FUN_0057dbf0, 0x80). d2d matches. No change.
+
+Checked: `tools/emu/monsk_druid_strikes.py` (hits, misses, no target; every
+hooked call's arguments); `tests/game/test_fire_claws_swing.cpp` runs
+`Fight::swing` on 40 of game.exe's answers. The swing is the acting player's,
+lead or co-op partner; no monster casts it, and a joined game sends it to the
+host. Not covered: the to-hit, the physical and element rolls.
