@@ -42,6 +42,7 @@
 #include <cstdlib>
 #include <ctime>
 #include <format>
+#include <functional>
 #include <iterator>
 #include <memory>
 #include <optional>
@@ -86,6 +87,14 @@ void storm_life(Monster& unit, int pct) {
     std::int64_t life = unit.life_fine();
     storm_life(life, pct);
     unit.set_life_fine(int(life));
+}
+
+// FUN_00582da0's search hands its loop every unit in its rooms that LAB_00582710 passes (0x582710..0x58273e: a
+// player not in mode 0 / 0x11, a monster not in 0 / 0xc, through FUN_0063ea40; nothing else), and the loop strikes
+// each of type 0 or 1 that FUN_005541b0 calls standing (0x582e8c..0x582ea0). d2d's player and merc pass on their life.
+void storm_side(Fight::Hero& hero, const std::function<bool(float, float)>& about, int pct) {
+    if (auto& life = hero.character.stats.values[d2d::d2s::kLife]; life > 0 && about(hero.player.x, hero.player.y)) storm_life(life, pct);
+    if (hero.merc && hero.merc->hit_points > 0 && about(hero.merc->unit.x, hero.merc->unit.y)) storm_life(*hero.merc, pct);
 }
 
 // Operating a shrine (FUN_00583c70: its Shrines.txt effect) or a chest
@@ -646,10 +655,7 @@ auto World::operate(int npc_index, std::uint32_t now_ms, int force ) -> void {  
                 for (const auto& [room_level, room] : near_rooms(*game_data, *level, object.x, object.y))
                     if (room_level == level) rooms.push_back(room);
             const auto about = [&](float x, float y) { return std::ranges::contains(rooms, room_of(*level, x, y)); };
-            for (const auto& player : players) {
-                if (auto& life = player->character.stats.values[kLife]; life > 0 && about(player->player.x, player->player.y)) storm_life(life, shrine.arg0);
-                if (player->merc && player->merc->hit_points > 0 && about(player->merc->unit.x, player->merc->unit.y)) storm_life(*player->merc, shrine.arg0);
-            }
+            for (const auto& player : players) storm_side(*player, about, shrine.arg0);
             if (fight.mon_level == level)
                 for (auto& monster : fight.monsters)
                     if (monster.alive() && about(monster.unit.x, monster.unit.y)) storm_life(monster, shrine.arg0);
