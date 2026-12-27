@@ -96,3 +96,23 @@ at levels 1, 2, 10 and 40 through `rules::ai_mana_cost`), every class list
 (with `rules.class_first_skill` at its head), every class's and every
 MonStats row's walk velocity. It needs the game data, so CI checks only
 `ai_mana_cost`.
+
+## A skill point and the reset (FUN_00570080, FUN_00570360)
+
+FUN_00570080 (unit, skill) costs 1 point (stat 5), or the row's skpoints calc
+(+0x170, FUN_00646ca0 at the skill's level) when it has one. With fewer points
+it does nothing; else it takes them, grants a level (FUN_00647110) and gives
+the points back when the grant returns nothing. It tests no character level,
+prerequisite or maximum (FUN_00549490 does, before it).
+
+FUN_00570360 (game, player) walks the class's skills (FUN_00646140,
+FUN_006460f0): each one the player holds gives its base level (FUN_006442a0
+without bonuses) to the refund and is removed (FUN_0056deb0). The sum is added
+to stat 5, then FUN_0055f500 and FUN_0055fde0 run.
+
+Checked: `tools/emu/skill_points.py` (the stats, grant, skill list and message
+calls hooked) against `rules::learn_skill` and `rules::respec`
+(`tests/test_skill_points.cpp`): 20000 cases agree on the points left and the
+base levels. Not covered: the skpoints calc (d2d has none; no shipped row sets
+the column), the level gate, the attribute half of d2d's `respec`, and what
+removal and the two follow-ups do.
