@@ -15,21 +15,23 @@ check is `tools/emu/ui_hireables_frontier.py --mutation-check`.
 
 `FUN_004934d0` first requires expansion mode, a local player, its inventory
 (`FUN_0063c1e0(player+0x60)`), and pet-list type 7 (`FUN_00478f20`) for the
-hireling.  The held item must have stat 16 and not stat 256 (`FUN_006280a0`).
-Stats 0x4c, 0x50 or 0x51 return 1 immediately (and sound 0x54 when the stack
-argument requests feedback).  Stats 3 or 0x25 establish a general allow flag.
+hireling.  The held item must have item flag 0x10 (identified) and not 0x100
+(broken; `FUN_006280a0`).  The numbers below are item types (ItemTypes.txt rows,
+`FUN_00629bb0`).  Types 0x4c, 0x50 or 0x51 (hpot, apot, wpot) return 1
+immediately (and voice 0x54 when the stack argument requests feedback).  Types 3
+or 0x25 establish a general allow flag.
 It then resolves the merc unit and class (`FUN_00463990`, `FUN_00479120`):
 
-- class `0x10f` accepts stat `0x1b`;
-- class `0x152` accepts stat `0x21` or `0x22`;
-- class `0x167` additionally accepts stat 2, and accepts stat `0x1e` only when
-  `FUN_006289c0(item)` is nonzero;
-- class `0x230` accepts stat `0x1c` only when `FUN_006289c0(item)` is zero;
-- class `0x231` accepts stat `0x1e`.
+- class `0x10f` accepts type `0x1b`;
+- class `0x152` accepts type `0x21` or `0x22`;
+- class `0x167` additionally accepts type 2, and accepts type `0x1e` only when
+  `FUN_006289c0(item)` (two-handed) is zero;
+- class `0x230` accepts type `0x1c` only when `FUN_006289c0(item)` is zero;
+- class `0x231` accepts type `0x1e`.
 
-If neither a class rule nor the general flag accepts it, feedback sound 0x55
-is played and it returns 0.  A stat-16 failure or stat-256 presence uses sound
-0x56.  Finally `FUN_0062eaf0(item, merc, 0, 0, 0, 0)` (the common wear-rule
+If neither a class rule nor the general flag accepts it, voice 0x55
+is played and it returns 0.  An unidentified or broken item uses voice 0x56
+(`FUN_004cbde0`; not ported: d2d plays neither).  Finally `FUN_0062eaf0(item, merc, 0, 0, 0, 0)` (the common wear-rule
 check) can veto the result.  `HirelingPanel::draw` has the d2d counterpart via
 `rules::merc_slot`; the resource handles and stock font calls have no direct
 d2d counterpart.
