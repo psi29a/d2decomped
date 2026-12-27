@@ -182,7 +182,7 @@ struct PlayerJoin {
     std::uint16_t level = 0;
     std::uint16_t party = 0xffff;    // 0xffff none
     std::uint16_t word_20 = 0;
-    std::string_view first, second;  // from +0x22: the client's own two strings
+    std::string_view first, second;  // from +0x22: the client's own two strings; 4 and 27 bytes are kept
 };
 auto player_joined(const PlayerJoin& join) -> Bytes;
 // 0x65 the roster's sort key.

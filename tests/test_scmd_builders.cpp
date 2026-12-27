@@ -300,10 +300,33 @@ auto check_line(const std::string& line) -> bool {
     return false;
 }
 
+// 0x5b's two strings at their fields' ends and past them, where game.exe's client can't hold them: cut, with the
+// length word still the packet's size.
+auto join_strings_cut() -> bool {
+    const auto joined = [](std::size_t first_size, std::size_t second_size) {
+        const std::string first(first_size, 'a'), second(second_size, 'b');
+        scmd::PlayerJoin join;
+        join.first = first;
+        join.second = second;
+        return scmd::player_joined(join);
+    };
+    const auto full = joined(4, 27);
+    const std::string texts = to_hex(std::vector<std::uint8_t>(full.begin() + 0x22, full.end()));
+    std::string want = "6161616100";
+    for (int letter = 0; letter < 27; ++letter) want += "62";
+    want += "00";
+    return texts == want && full.size() == 0x43 && full[1] == 0x43 && full[2] == 0 && joined(3, 26).size() == 0x41
+        && joined(5, 27) == full && joined(4, 28) == full && joined(0x10000, 0x10000) == full;
+}
+
 } // namespace
 
 int main() try {
     int failed = 0;
+    if (!join_strings_cut()) {
+        std::printf("0x5b: the client's strings aren't cut at their fields\n");
+        ++failed;
+    }
     for (const char* line : kFixture) failed += check_line(line) ? 0 : 1;
     std::printf("%zu cases, %d mismatches\n", std::size(kFixture), failed);
     return failed == 0 ? 0 : 1;

@@ -646,10 +646,13 @@ auto put_c_text(Bytes& out, std::string_view text) -> void {
 
 // FUN_0053c940 (EDX the player, a0 its client): 0x5b, u16 the length, the player's id (+3), class (+7), name (+8),
 // level (+0x18, stat 0xc), party (+0x1a, FUN_00554630), two zero words, the client's word +0x45e (+0x20), then its
-// strings at +0x460 (four bytes) and +0x464.
+// strings at +0x460 (four bytes) and +0x464 (28 bytes, up to the byte at +0x480). It copies the second with no bound:
+// both are held to their fields when the player joins, FUN_00532690 (0x532960..0x532985), which ends the first after 3
+// characters at most and the second after 27. Here each is cut at its field, so the length always fits its u16.
 // Deviation: game.exe's name copy has no bound, so one of 16 bytes or more runs over the fields after it; cut here.
 // After its queue game.exe also sends the player's pets (0x7a / 0x81) to the client told: the caller's here.
 auto player_joined(const PlayerJoin& join) -> Bytes {
+    constexpr std::size_t kFirstField = 4, kSecondKept = 27;
     Bytes out{ 0x5b };
     put_u16(out, 0);
     put_u32(out, join.player_id);
@@ -659,8 +662,8 @@ auto player_joined(const PlayerJoin& join) -> Bytes {
     put_u16(out, join.party);
     put_u32(out, 0);
     put_u16(out, join.word_20);
-    put_c_text(out, join.first);
-    put_c_text(out, join.second);
+    put_c_text(out, join.first.substr(0, kFirstField));
+    put_c_text(out, join.second.substr(0, kSecondKept));
     out[1] = static_cast<std::uint8_t>(out.size());
     out[2] = static_cast<std::uint8_t>(out.size() >> 8);
     return out;
