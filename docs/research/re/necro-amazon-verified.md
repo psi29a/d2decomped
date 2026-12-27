@@ -179,3 +179,20 @@ d2d's `Fight::summon` agrees on the class guard and `petmax`:
 Not covered: FUN_0056d940 (d2d places the golem at the cast point; a spawn
 that finds no spot fails in game.exe and costs nothing there), the stats
 (`summon_stats.py`), Iron Golem's do 57.
+
+## The vines' do: FUN_005c6a80
+
+Do 115 (in SKILLS/SkillNec.cpp's file, the Druid's vines). It returns 0 for a
+skill id past Skills.txt, a class from FUN_0056e620 below 0, or a `pettype`
+outside PetType. Else the caster's +0xc4 |= 0x40 and FUN_0056d940 is asked for
+the pet (mode 8, `petmax` +0xc0). On one made: FUN_005b1900 files it, state
+150 (vine_beast) goes on, stat 12 (level) is set to `calc2` (+0x13c) and no
+lower than 1, and FUN_005c4470 puts the skill's passives on. It sets no
+defence or attack rating. No seed function is called here.
+
+d2d's `Fight::summon` agrees on the level and the untouched defence:
+`tools/emu/necro_vine.py` runs the function (every callee hooked) and freezes
+`tests/necro_vine_cases.inc`; `test_necro_vine` compares.
+
+Not covered: the spawn (FUN_0056d940), the vine_beast state (States.txt
+`setfunc` 11, the client's; d2d puts none), the passives (FUN_005c4470).
