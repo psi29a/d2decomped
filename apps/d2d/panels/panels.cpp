@@ -887,10 +887,13 @@ int automap_cel(const Scene& scene, const Level& level, int orientation, int mai
 }
 
 // FUN_00457b00 on the cell's list: false when the tree drops it (same (x, y), no group or the group of the cell it meets).
+// `cells` stays in the trees' order, (y, x, cel), which FUN_00459440 draws them in.
 bool Automap::add(const Cell& cell) {
     if (cell.list < 0 || cell.list > 3) return false;
     if (!trees[std::size_t(cell.list)].insert(cell.cel, cell.x, cell.y, d2d::rules::automap_cel_group(cell.cel))) return false;
-    cells.push_back(cell);
+    cells.insert(std::ranges::upper_bound(cells, std::tuple{ cell.y, cell.x, cell.cel }, {},
+                                          [](const Cell& other) { return std::tuple{ other.y, other.x, other.cel }; }),
+                 cell);
     return true;
 }
 

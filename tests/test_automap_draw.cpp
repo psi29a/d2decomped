@@ -3,8 +3,8 @@
 // test-sources: apps/d2d/panels/panels.cpp apps/d2d/render/canvas.cpp apps/d2d/render/draw_list.cpp apps/d2d/common.cpp apps/d2d/items/items.cpp apps/d2d/scene.cpp apps/d2d/panels/pad_prompt.cpp apps/d2d/input/pad_glyph.cpp apps/d2d/load.cpp apps/d2d/ui.cpp apps/d2d/scene/render.cpp
 // test-includes: apps/d2d
 // The automap's cel draws (draw_automap) against game.exe's FUN_00459700 / FUN_00459440: each cel's file, place,
-// draw mode, clip box and order. The fixture holds only what the two agree on: fade none or everything, cells added
-// in the tree's order (y, x, cel) and clear of the edges. Elsewhere they differ (docs/research/re/automap-verified.md),
+// draw mode, clip box and order. The fixture holds only what the two agree on: fade none or everything and cells clear
+// of the edges. Elsewhere they differ (docs/research/re/automap-verified.md),
 // which --cases shows on the case lines of tools/emu/automap_draw.py. Cels are blank stand-ins of the files' sizes.
 // Needs no game data.
 #include "panels/gamemenu.hpp"

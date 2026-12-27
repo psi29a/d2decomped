@@ -59,7 +59,7 @@ def scroll(W, H, mini, side, left, portraits, cx, cy):
 
 def gen(count, seed, inside=False):
     """Random layers. `inside`: only what game.exe and d2d agree on (see the test's header): fade none or everything,
-    cells added in the tree's order and clear of the edges."""
+    cells clear of the edges."""
     rng = random.Random(seed)
     for seq in range(count):
         W, H = rng.choice(((800, 600), (800, 600), (640, 480)))
@@ -97,8 +97,6 @@ def gen(count, seed, inside=False):
                 cells.append((lst, cel, x, y))
         if not cells:
             cells = [(0, 1, cdiv((200 + sx) * div, 10), cdiv((200 + sy) * div, 10))]
-        if inside:
-            cells.sort(key=lambda c: (c[0], c[3], c[2]))
         text = ";".join(f"{a}:{b},{c},{d}" for a, b, c, d in cells)
         yield f"{seq} {W} {H} {mini} {fade} {chosen} {act} {town} {side} {left} {portraits} {cx} {cy} {file} {text}"
 
