@@ -129,6 +129,8 @@ class Rig:
                 machine.w32(block + NEXT_OFF, records[0])       # back to the head
             elif index + 1 < len(records):
                 machine.w32(block + NEXT_OFF, records[index + 1])
+            else:
+                machine.w32(block + NEXT_OFF, 0)                # the end of an acyclic roster
         self.records = tuple(records)
         machine.w32(HEAD, records[0] if records else 0)
 
@@ -136,6 +138,8 @@ class Rig:
         """Plant the roster and call FUN_0047a290 with the id in ECX."""
         machine = self.machine
         self.plant(case)
+        head_before = machine.r32(HEAD)
+        blocks_before = tuple(bytes(machine.read(block, RECORD_SIZE)) for block in self.records)
         returned = machine.call(FUNC, ecx=identifier & MASK32, limit=LIMIT)
         read = machine.mu.reg_read
         return {
@@ -143,6 +147,7 @@ class Rig:
             "fields": tuple((first & MASK32, second & MASK32) for first, second in case.ids),
             "identifier": identifier & MASK32,
             "head": machine.r32(HEAD),
+            "head_before": head_before,
             "eax": returned,
             "ecx": read(UC_X86_REG_ECX),
             "edx": read(UC_X86_REG_EDX),
@@ -153,6 +158,7 @@ class Rig:
             "esp": read(UC_X86_REG_ESP),
             "eip": read(UC_X86_REG_EIP),
             "blocks": tuple(bytes(machine.read(block, RECORD_SIZE)) for block in self.records),
+            "blocks_before": blocks_before,
         }
 
 
@@ -202,7 +208,7 @@ def model(case, got, mutation=None):
     skip = () if answer["eip"] is not SKIP_EIP else ("eip",)
     popped = 4 if mutation == "ret_pops_a_word" else 0
     return {
-        "head": got["head"],
+        "head": got["head_before"],
         **answer,
         "ecx": identifier,
         "edx": 0,
@@ -213,7 +219,7 @@ def model(case, got, mutation=None):
         # A bare RET leaves the harness's return word: nothing was pushed.
         "esp": SP_TOP + popped - (4 if left_on_a_record and answer["eip"] is SKIP_EIP else 0),
         "_skip": skip,
-        "blocks": got["blocks"],                          # nothing writes a record
+        "blocks": got["blocks_before"],                   # nothing writes a record
     }
 
 
