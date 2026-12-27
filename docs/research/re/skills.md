@@ -2344,7 +2344,11 @@ at row 10, two rows on (`Fight::press_open`, `inferno_client_start`).
     the inventory (+0x60) and takes type 4 units with a stat list
     (FUN_00625820) only, so the owner's full-set bonus list is never
     relinked and its keys stay where they were: `rules::relink_hooks`
-    skips a prop with item -1) in the
+    skips a prop with item -1). What
+    comes off and goes on is the item's full list (FUN_006269f0 and
+    FUN_00626e10 push its full array, +0x48), gems and set sub-lists
+    merged by key, so a loaded item's keys file as one after a level,
+    smallest first. The walk goes in the
     inventory list's order, which is the order items joined it
     (FUN_0063af20 links at the tail, +0x10; the walk FUN_0063b2c0 /
     FUN_0063dfa0 starts at +0xc), so worn items in the order they were
@@ -2379,9 +2383,10 @@ at row 10, two rows on (`Fight::press_open`, `inferno_client_start`).
     alone. d2d: `game::gear_hung_props` (`test_gear_hooks_load`); V:
     `tools/emu/stats_hang_order.py` runs FUN_00626e10 for real (the entries
     pushed in array order through each parent, a gem on a hung holder after
-    the holder's, a merged list as one key-sorted run). Not traced: a
-    mercenary's items (FUN_0056ace0, FUN_0054ced0) and what the corpse's
-    load (FUN_0056a830) does. Each item handler below reads its value with
+    the holder's, a merged list as one key-sorted run). d2d's relink takes the items in `Character::items`' order, which is
+    that list's (a placement appends), not the stamps'. A mercenary's
+    items are traced in hireling.md "Its items' event hooks" (PR #1327).
+    Not traced: what the corpse's load (FUN_0056a830) does. Each item handler below reads its value with
     FUN_00625500(unit, key >> 16, key) and gives 0 for a value under 1
     unless noted. "Wearer" is the first stack argument, "other" the second.
     d2d: what handlers 8, 9, 13, 14, 17, 18, 20, 21, 28 and 30 do with their values is

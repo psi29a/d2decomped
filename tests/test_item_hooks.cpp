@@ -76,6 +76,23 @@ int main() try {
         const auto after = d2d::rules::item_hooks(gear, hit, filed);
         assert((after == std::vector<ItemHook>{ { kHit, 30, 4 }, { kHit, 10, 5 }, { kHit, 20, 3 } }));
     }
+    {   // A loaded item's gem was hung after it, yet the relink takes the item's whole list off and on, merged by key
+        // (FUN_006277f0 / FUN_00627910): item 7's own key 70 and its gem's 10 file smallest first.
+        d2d::rules::HookFiling filed;
+        const std::vector gear{ HungProp{ { kHit, 70, 5 }, 0x8000, 7 }, HungProp{ { kHit, 10, 3 }, 0x8001, 7 } };
+        d2d::rules::file_hooks(gear, filed);
+        assert((d2d::rules::item_hooks(gear, hit, filed) == std::vector<ItemHook>{ { kHit, 10, 3 }, { kHit, 70, 5 } }));
+        d2d::rules::relink_hooks(gear, filed);
+        assert((d2d::rules::item_hooks(gear, hit, filed) == std::vector<ItemHook>{ { kHit, 70, 5 }, { kHit, 10, 3 } }));
+    }
+    {   // FUN_0055f500 walks the inventory in its own order: item 7, first there but put on again since (a set piece's
+        // requirements pass), is still relinked first, so item 8's key runs first after it.
+        d2d::rules::HookFiling filed;
+        const std::vector gear{ HungProp{ { kHit, 20, 5 }, 9, 7 }, HungProp{ { kHit, 30, 3 }, 2, 8 } };
+        d2d::rules::file_hooks(gear, filed);
+        d2d::rules::relink_hooks(gear, filed);
+        assert((d2d::rules::item_hooks(gear, hit, filed) == std::vector<ItemHook>{ { kHit, 30, 3 }, { kHit, 20, 5 } }));
+    }
     std::printf("item_hooks: ok\n");
     return 0;
 } catch (const std::exception& error) {
