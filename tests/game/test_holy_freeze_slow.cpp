@@ -21,7 +21,8 @@
 // (test_data.hpp): a pulse puts the list, a lower level is refused while it
 // lasts, it ends the frame after the next pulse, the -50 floor, Conviction's
 // defense cut joining the player's own armor %; with the game data, the frozen
-// Conviction cases and a new sequence's player holding no list, and the frozen merc Conviction, defense and Holy Freeze cases.
+// Conviction cases and a new sequence's player holding no list, and the frozen merc Conviction, defense and Holy Freeze cases
+// and pet Holy Freeze cases.
 
 #include <ai.hpp>
 #include <ai/units.hpp>
@@ -415,6 +416,7 @@ std::array<int, 6> pet_holy_freeze_case(const GameData& data, World& world, int 
     std::array<int, 6> got{};
     for (std::size_t k = 0; k < 2; ++k) {
         const auto now_ms = std::uint32_t(frame + int(k)) * 40;
+        fight.pet_holy_freeze_end(pet, now_ms);   // the pets' turn's: a list at its end goes
         std::vector<Foe> foes{ fight.player_foe(now_ms), fight.pet_foe(pet) };
         fight.monster_auras(foes, now_ms);
         got[k * 3] = Fight::pet_buff_stat(pet, kVelocityPercent);
@@ -769,6 +771,45 @@ int frozen_merc_holy_freeze(const GameData& data, World& world) {
     return 0;
 }
 
+#include "../pet_holy_freeze_cases.inc"
+
+// tests/pet_holy_freeze_cases.inc (game.exe's own code, tools/emu/pet_holy_freeze.py inc 2000 1) through
+// --pet-holy-freeze's d2d side; then the list's stats reach the pet's attack and other rates (Fight::pet_speeds).
+int frozen_pet_holy_freeze(const GameData& data, World& world) {
+    // Made-up rows the reader refuses, as pet_holy_freeze.py does: a frame before the last one's (in a new sequence
+    // too), an unused level slot not 0, a row past MonStats, the pet changing within a sequence.
+    for (const char* text : { "1 101 0 0 0 0 0 289 0\n2 51 0 0 0 0 0 289 0\n", "1 101 1 1 42 0 0 289 0\n", "1 101 0 0 0 0 0 100000 0\n",
+                              "1 101 1 1 0 0 0 289 0\n1 151 1 1 0 0 0 289 1\n" }) {
+        std::istringstream input(text);
+        std::vector<std::array<int, 6>> rows;
+        bool refused = false;
+        try { pet_holy_freeze_cases(data, world, input, &rows); } catch (const std::invalid_argument&) { refused = true; }
+        if (!refused) throw std::runtime_error(std::string("--pet-holy-freeze took a bad case: ") + text);
+    }
+    d2d::rules::Rng make_rng{ 3 };
+    int differ = 0, seq_now = 0;
+    for (const auto& row : kPetHolyFreezeCases) {
+        if (&row == std::begin(kPetHolyFreezeCases) || row.seq != seq_now) new_hf_pet(world, row.row, row.diff);
+        seq_now = row.seq;
+        const std::array<int, 4> levels{ row.levels[0], row.levels[1], row.levels[2], row.levels[3] };
+        const auto got = pet_holy_freeze_case(data, world, row.frame, levels, row.n, make_rng);
+        if (!std::equal(got.begin(), got.end(), std::begin(row.got))) {
+            if (++differ <= 5) std::fprintf(stderr, "differs: seq %d frame %d\n", row.seq, row.frame);
+        }
+    }
+    if (differ) throw std::runtime_error(std::to_string(differ) + " of the frozen pet Holy Freeze cases differ from game.exe");
+    std::printf("OK: %zu frozen pet Holy Freeze cases match game.exe\n", std::size(kPetHolyFreezeCases));
+    // A clay golem (row 289) under a level-5 boss: -42 on each stat; its attack and other rates take it.
+    new_hf_pet(world, int(data.monsters.by_id.at("claygolem")), 0);
+    const auto got = pet_holy_freeze_case(data, world, 1, { 5, 0, 0, 0 }, 1, make_rng);
+    auto& pet = world.actor->pets.front();
+    Fight::pet_speeds(pet);
+    if (got[0] != -42 || pet.monster.attack_pct != pet.made_attack_rate + got[1] || pet.monster.anim_pct != got[2])
+        throw std::runtime_error("a pet's Holy Freeze list doesn't reach its rates: " + std::to_string(pet.monster.attack_pct) + " " + std::to_string(pet.monster.anim_pct));
+    std::printf("OK: a pet's Holy Freeze list reaches its attack and other rates\n");
+    return 0;
+}
+
 }  // namespace
 
 int main(int argc, char** argv) try {
@@ -830,7 +871,8 @@ int main(int argc, char** argv) try {
         frozen_merc_conviction(*data, world);
         refused_merc_defense(*data, world);
         frozen_merc_defense(*data, world);
-        return frozen_merc_holy_freeze(*data, world);
+        frozen_merc_holy_freeze(*data, world);
+        return frozen_pet_holy_freeze(*data, world);
     }
     if (mode == "--merc-conviction") return merc_conviction_cases(*data, world, std::cin);
     if (mode == "--merc-holy-freeze") return merc_holy_freeze_cases(*data, world, std::cin);

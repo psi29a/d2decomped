@@ -703,6 +703,7 @@ auto Fight::pets_turn(std::uint32_t now_ms, float elapsed, const Crowd& crowd, b
             const bool curse_spent = pet.curse.skill >= 0 && now_ms >= pet.curse.until;
             if (curse_spent) pet.curse = {};
             if (std::erase_if(pet.buffs, [&](const SelfState& buff) { return now_ms >= buff.until; }) > 0 || curse_spent) pet_buffs(pet);
+            pet_holy_freeze_end(pet, now_ms);
             pet_speeds(pet);
             if (!monster.alive() || pet.where != level || monster.type < 0 || std::size_t(monster.type) >= game_data->monsters.types.size()) continue;
             unit.turns_on = true;                                        // a monster unit's turn, a step a frame (turn_frame)
@@ -1904,6 +1905,7 @@ auto Fight::pet_buffs(Pet& pet) -> void {
         };
         for (const auto& buff : pet.buffs) add(buff);
         for (const auto& [id, value] : curse_stats(pet.curse, env)) if (id >= 0) pet.buff_stats[id] += value;
+        for (const auto& [id, value] : holy_freeze_stats(pet.holy_freeze, pet.monster)) pet.buff_stats[id] += value;   // a boss's list (monster_auras)
         // Battle Orders' maxhp percent on its life, as the player's (bo_life).
         auto& stats = pet.monster.stats;
         const int want = int(std::int64_t(stats.hit_points - pet.bo_life) * pet_buff_stat(pet, d2d::d2s::kMaxLifePercent) / 100);
