@@ -424,7 +424,8 @@ inline bool desc_line(Builder& out, const d2d::rules::SkillTables& skill_tables,
         case 50: {                                            // FUN_004ec280: missile 1's damage under a
             if (!missile1) break;
             const int low = missile_elem(game_data, *missile1, env, skill.id, lvl, false) >> 8, high = missile_elem(game_data, *missile1, env, skill.id, lvl, true) >> 8;
-            if (low != 0 || high != 0) element_range(text_a.empty() ? string_id(game_data, element_label(missile1->etype)) : text_a, low, high);
+            if (low == 0 && high == 0) break;
+            out.add(text_a); out.add(range(low, high)); out.newline();
             break;
         }
         // FUN_004e7930 (51) / FUN_004ecc80 (66): text a formatted with calc a. Without a text
@@ -439,7 +440,7 @@ inline bool desc_line(Builder& out, const d2d::rules::SkillTables& skill_tables,
             if (calc_a == calc_b) { number_between(calc_a, text_a, text_b, false); break; }
             out.add(text_a); out.add(text_b); out.add((line.func == 58 ? "+" : "") + std::to_string(calc_a) + "-" + std::to_string(calc_b)); out.newline();
             break;
-        case 59: out.add(text_b); if (calc_a != 0 || calc_b != 0) element_range(text_a, calc_a, calc_b); break;
+        case 59: out.add(text_b); out.add(text_a); out.add(range(calc_a, calc_b)); out.newline(); break;   // 0x3b: zeros print too
         case 60: case 61: {                                   // FUN_004e7a90: calc a in 256ths, its fraction x (calc b or 10) >> 8
             if (calc_a == 0) break;
             const auto [whole, part] = fraction(calc_a, calc_b != 0 ? calc_b : 10);

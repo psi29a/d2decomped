@@ -68,3 +68,9 @@ sweep shows no level where it has a tenth.
   nothing for a skill with no EType; d2d wrote fire's.
 
 The whole-tooltip sweep shows no 1.14d skill that reaches these.
+
+## Formats 50 and 59: the label is the row's text (FUN_004ec280, FUN_004ec140)
+
+Both pass text a to FUN_004ec140 as the label, so an unset one is empty, not
+the EType's. Format 59 also prints its line when both calcs are 0; d2d left it
+out. No 1.14d row that the sweep asks differs.
