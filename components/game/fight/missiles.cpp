@@ -1206,6 +1206,23 @@ auto Fight::missile_tick(std::uint32_t now_ms) -> void {
                 if (auto shard = client_shard(*level, missile, radius, every, age, now_ms))
                     client_made.push_back(std::move(*shard));
             }
+            // 17 (FUN_005af240, the Cairn Stones' missile 288): while its frames left are under Range - Param1 and over
+            // Param1, FUN_005a9820 every Param2 frames passed: SubMissile1 (cairnstonessky) standing at a point
+            // -(Param3 - 1)..(Param3 - 2) subtiles off on each axis, drawn as Blizzard's below, its owner the missile's
+            // and its skill and level too; none where the point's mask 5 is set (FUN_0064cb30).
+            if (missile_info.srv_do == 17 && sub != game_data->missiles.end() && level) {
+                const int passed = age - 1, left = missile_info.range - passed;         // d2d's first run is at age 1 (do 7's note)
+                if (passed >= 0 && left < missile_info.range - missile_info.param1 && left > missile_info.param1
+                    && missile_info.param2 > 0 && passed % missile_info.param2 == 0) {
+                    const int reach = missile_info.param3 - 1;
+                    auto& drop = missile.seed.emplace(std::uint32_t(level->world_x * 5 + at_x + passed));
+                    const int to_x = at_x + int(drop(2 * reach)) - reach;
+                    const int to_y = at_y + int(drop(2 * reach)) - reach;
+                    const float spot_x = (float(to_x) + 0.5f) / 5, spot_y = (float(to_y) + 0.5f) / 5;
+                    if (!level->blocked(spot_x, spot_y, 5))
+                        launch(sub->second, *skill, missile.level, spot_x, spot_y, 0, 0, sub->second.range, now_ms);
+                }
+            }
             if ((missile_info.srv_do == 10 || missile_info.srv_do == 25) && sub != game_data->missiles.end()) {
                 const int every = std::max(calc(*skill, skill->calc[1], missile.level), 1), radius = std::max(calc(*skill, skill->calc[0], missile.level), 1);
                 if (age % every == 0) {
@@ -1846,6 +1863,7 @@ auto Fight::missile_hit_blow(Missile& missile, const d2d::rules::Target& target,
         return blow;
     }
 
+// FUN_005adf10 on monster i: the missile's record rolled (FUN_005a89a0), then taken off it (FUN_0057c6c0).
 auto Fight::strike(Missile& missile, std::size_t monster_index, std::uint32_t now_ms, const d2d::rules::HitLengths& lengths, d2d::rules::MissileRoll* roll, bool direct) -> void {
         const auto* skill = game_data->skills.get(missile.skill);
         if (!skill || !monsters[monster_index].alive()) return;
@@ -1853,6 +1871,9 @@ auto Fight::strike(Missile& missile, std::size_t monster_index, std::uint32_t no
         d2d::rules::MissileFunction function;
         int freeze = lengths.freeze;
         auto blow = missile_hit_blow(missile, target, monsters[monster_index].seed, freeze, roll, direct, function, lengths);
+        // A CollideFriend row's (cairnstonessky) reaches a unit of the owner's side: its record is rolled, then
+        // FUN_0057c6c0 (0x57c6d5) takes nothing off it.
+        if (missile.info->collide_friend && d2d::rules::friends(2, monsters[monster_index].align)) return;
         auto& own_seed = missile_seed(missile, spawning.game);
         if (direct && blow.hit) {
             auto& struck = monsters[monster_index];
