@@ -213,17 +213,29 @@ auto World::act3_kill(const Fight::Kill& kill, std::uint32_t now_ms) -> void {
                 temple.count_needs(flails, cubes);
             }
             const auto death = temple.council_died(game_bits);
-            const bool in_act3 = d2d::rules::level_act(level->id) == 2;
-            const float killer_x = actor->player.x, killer_y = actor->player.y;
             int landed = 0;
             for (int copy = 0; copy < death.flails; ++copy) landed += loot.put({ .code = K::kFlailCode }, kill.x, kill.y, kill.level, fight.spawning.game, now_ms);
             if (death.flail_round) temple.flail_dropped = landed > 0;   // 0x5bbcad..0x5bbcc9: only landed flails count; the Cube drop's result is ignored (0x5bbd23)
             for (int copy = 0; copy < death.cubes; ++copy) loot.put({ .code = Temple::kCube }, kill.x, kill.y, kill.level, fight.spawning.game, now_ms);
-            each_player([&](Player& player) {
-                const bool khalim_done = d2d::rules::quest::bit(quests(), K::kQuest, 0);
-                if (death.last && Temple::council_credit(quests(), in_act3 && near_room(killer_x, killer_y, player.player.x, player.player.y), khalim_done))
-                    class_cue("act3_complete_blackened", now_ms);   // unit event 0x40
-            });
+            // The last death's share, every player in the game (FUN_005bae20: in act 3 by the last Councillor's body);
+            // then each with bit 13 brings their party in act 3 (LAB_005bb6c0, LAB_005bb640); then bit 14 to the rest
+            // (LAB_005bb710) and their line, unit event 0x40, to each with bit 13 (LAB_005bb770).
+            if (death.last) {   // only with the record open (council_died)
+                const auto share = [&](bool by_him) {
+                    static_cast<void>(Temple::council_credit(quests(), by_him, d2d::rules::quest::bit(quests(), K::kQuest, 0)));   // the bits say who
+                };
+                const auto took_part = [&] { return d2d::rules::quest::bit(quests(), Temple::kQuest, 13); };
+                each_in_game([&](Player& player, int their_act) {
+                    if (their_act == 2 && level_of(player) == level && near_room(kill.x, kill.y, player.player.x, player.player.y)) share(true);
+                });
+                std::vector<int> credited;
+                each_in_game([&](Player& player, int) { if (player.party >= 0 && took_part()) credited.push_back(player.party); });
+                each_in_game([&](Player& player, int their_act) { if (their_act == 2 && std::ranges::contains(credited, player.party)) share(true); });
+                each_in_game([&](Player&, int) {
+                    share(false);
+                    if (took_part()) class_cue("act3_complete_blackened", now_ms);
+                });
+            }
             if (death.last) d2d::log::info("The Blackened Temple: the Council is dead");
         }
         if (!hosted_quests && blade.killed(kill.id)) {   // FUN_005b9980: the guardian drops the Gidbinn
