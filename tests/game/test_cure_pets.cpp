@@ -2,7 +2,8 @@
 // test-links: game
 // A well's and a healer's cure on the player's pets: life filled and poison,
 // freeze and curse cleared (FUN_005856a0 for a well, FUN_00578ca0 for a
-// healer). A well counts only the life; a healer counts each.
+// healer). A well counts only the life; a healer counts each. Life is in
+// 256ths: a missing fraction is healed and counted, the merc's too.
 // Made-up rows (test_data.hpp): the rule, not the game's numbers.
 
 #include <ai/units.hpp>
@@ -63,6 +64,27 @@ int main() try {
     assert(world.fight.cure(1000, false));                // a healer counts them
     assert(clean(world));
     assert(!world.fight.cure(1000, false));
+
+    auto& unit = world.actor->pets.front().monster;
+    for (const bool well : { true, false }) {
+        unit.life_frac = 100;                             // full whole points, under its life
+        assert(world.fight.cure(1000, well));
+        assert(unit.life_fine() == unit.max_life_fine());
+        unit.max_life_frac = unit.life_frac = 40;         // full at a maximum with a fraction
+        assert(!world.fight.cure(1000, well));
+        assert(unit.life_fine() == unit.max_life_fine());   // not raised past it
+        unit.max_life_frac = unit.life_frac = 0;
+    }
+
+    world.actor->merc_st.life = 80;
+    auto& merc = world.actor->merc.emplace();
+    merc.set_life_fine(world.fight.merc_max_life() << 8);
+    assert(!world.fight.cure(1000, true));
+    for (const bool well : { true, false }) {
+        merc.life_frac = 100;
+        assert(world.fight.cure(1000, well));
+        assert(merc.life_fine() == world.fight.merc_max_life() << 8);
+    }
     std::puts("OK: a well and a healer clear a pet's poison, freeze and curse");
     return 0;
 } catch (const std::exception& error) {
