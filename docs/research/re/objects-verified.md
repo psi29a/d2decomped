@@ -180,3 +180,15 @@ Checked: `tools/emu/unit_operate_gate.py` (every call hooked, their arguments
 checked). World::monster_door's port was read against it (MonsterOK, then
 rules::object_reach), not run. Not covered: the reach itself and the dispatch
 (objects_mode_operate.py covers FUN_00584420).
+
+## A coded extra drop (FUN_00585970)
+
+The code's class (unknown: nothing), a floor spot by the object
+(FUN_00555da0; none: nothing), then an item of that class on the ground (mode
+3) with the asked quality, at FUN_00558200's level: for an object its room's
+area level, at least 1.
+
+Checked: `tools/emu/quest_extra_drop.py` (FUN_00558200 run for real; lookup,
+spot, floor, area level and item calls hooked, their arguments checked). d2d's
+extras (`loot.put` at the area level from the object, quality 0) were read
+against it. Not covered: the item's making.
