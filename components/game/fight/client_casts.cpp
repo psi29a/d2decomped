@@ -42,7 +42,7 @@ d2d::rules::Rng& seed_of(const Level& level, UnitState& unit) {
 }
 
 // What the client draws of the actor's own missiles laid this frame: Blaze's fires in place of the server's (no client is
-// told of a new missile, FUN_0053a500).
+// told of a new missile, FUN_0053a500), Blade Fury's blades.
 void show_laid(Fight& fight, const Level& level, std::uint32_t now_ms) {
     auto& actor = *fight.actor;
     std::vector<Missile> fires;
@@ -51,7 +51,8 @@ void show_laid(Fight& fight, const Level& level, std::uint32_t now_ms) {
         if (missile.caster != actor.id || missile.visual_only || missile.unseen || missile.look) continue;
         const auto* skill = fight.game_data->skills.get(missile.skill);
         if (!skill) continue;
-        if (skill->aurastate == "blaze" && (!missile.by_merc || actor.merc)) {
+        if (skill->clt_do_func == 6) blade_look(*fight.game_data, *skill, missile);
+        else if (skill->aurastate == "blaze" && (!missile.by_merc || actor.merc)) {
             auto& unit = missile.by_merc ? actor.merc->unit : actor.player;
             if (!blaze_fire(sights, *skill, { missile.x, missile.y, missile.level, seed_of(level, unit) })) continue;
             missile.unseen = true;

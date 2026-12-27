@@ -69,6 +69,9 @@ class Show:
     def shake(self, *values):
         self.events.append({"shake": values})
 
+    def skill_byte(self, skill, offset):
+        return self.tables["skills"][skill * 572 + offset]
+
     def free(self, x, y):
         return not (self.walls and blocked(AT_X + x, AT_Y + y))
 
@@ -626,6 +629,29 @@ def shiver_armor(show):
         show.make(212, to=(x, y), thrown=1, reach=1, height=show.seed(3) or 30)
 
 
+@cast(0x4F25A0, 266, {0x38: 5}, counted=True, real=(0x4F2260,), answers={0x639DF0: lambda: 1})
+def blade_fury(show):
+    """Cltdo 6 with its state on (prgcalc1 5 here), `d2c` its count."""
+    if show.d2c < 1:
+        show.make(show.mis["bladefragment2"], to=(show.x, show.y), pos=(0, 0, 15))
+        show.own(node18=5)
+    else:
+        show.own(node18=show.d2c - 1)
+    show.own(frame=show.skill_byte(266, 0x16) - 1)
+
+
+@cast(0x4F2450, 266, noted={0x6251F0: 0x5000, 0x626E10: 0, 0x625CE0: 0, 0x6252D0: 0, 0x639DB0: 0}, answers={0x639DF0: lambda: 0, 0x6256B0: lambda: 0})
+def blade_start(show):
+    """Cltst 8, its state (12) off: a list of 20 frames, the do's count at 0."""
+    show.own(call6251f0="0,2,20,1,77", node18=0, call626e10="77,20480,1", call625ce0="20480,%d" % 0x4F2440, call6252d0="20480,12", call639db0="77,12,1")
+
+
+@cast(0x4F2450, 266, noted={0x6260B0: 0}, answers={0x639DF0: lambda: 1, 0x6256B0: lambda: 0x5000})
+def blade_again(show):
+    """Cltst 8, its state on: the picture back, the list 7 frames on."""
+    show.own(frame=show.skill_byte(266, 0x16) - 1, call6260b0="20480,7")
+
+
 @cast(0x4E0A40, 161, answers={0x61A1B0: lambda: 1, 0x6427F0: lambda: 1})
 def maggot_up(show):
     """Cltst 32 in Act II: sand pile (dirt pile elsewhere)."""
@@ -664,7 +690,7 @@ class Game:
     # What sets something on a unit: its key and the stack words that hold it (the unit is word 0).
     SETS = {0x4DA1D0: ("pos", 3), 0x4DA200: ("vel", 4), 0x4DA250: ("accel", 4), 0x4DA2A0: ("limit", 4), 0x621780: ("rate", 1), 0x64A690: ("rate", 1),
             0x64A330: ("frames", 1), 0x64A2B0: ("frames", 1), 0x64A710: ("d28", 1), 0x64A760: ("d2c", 1), 0x648690: ("pace", 1),
-            0x64A5F0: ("held", 1), 0x648E70: ("points", 1), 0x648AD0: ("aim", 2), 0x648B90: ("aim_unit", 1), 0x621DC0: ("mode", 1)}
+            0x64A5F0: ("held", 1), 0x648E70: ("points", 1), 0x648AD0: ("aim", 2), 0x648B90: ("aim_unit", 1), 0x6212C0: ("frame", 1), 0x621DC0: ("mode", 1)}
     QUIET = {0x624390, 0x64E7B0, 0x465BF0, 0x621310, 0x4D30C0, 0x4DA000, 0x649970, 0x649030, 0x4DA690}
 
     def __init__(self):
@@ -696,7 +722,6 @@ class Game:
         self.case, self.events, self.unknown = {}, [], {}
         self.stones = [self.unit(2, 17, number, 0, 0) for number in (201, 202)]
         self.room = exe.alloc(0x100) - 0x5000
-        self.answers = {}
         self.real = self.REAL | {target for spec in KINDS.values() for target in (*spec["real"], spec["address"])}
 
     def unit(self, what, row, number, x, y):
@@ -793,8 +818,6 @@ class Game:
         """What stands in for a callee."""
         unit = lambda index=0: self.who(self.word(index))
         ecx = lambda: self.who(self.register("ECX"))
-        if target in self.answers:
-            return self.answers[target]
         getters = {
             0x64A3B0: lambda: unit()["age"], 0x64A380: lambda: unit()["left"], 0x64A730: lambda: unit()["d28"], 0x64A780: lambda: unit()["d2c"],
             0x64A280: lambda: self.case["skill"], 0x64A210: lambda: self.case["level"], 0x6488C0: lambda: unit()["x"], 0x648900: lambda: unit()["y"],
@@ -871,6 +894,15 @@ class Game:
             return 0
         return unknown
 
+    def told(self, target, answer, popped):
+        """A kind's own answer for a callee before the common one; `noted` ones leave their words as an event."""
+        spec = KINDS[self.case["kind"]]
+        if target in (noted := spec.get("noted", {})):
+            words = [str(word["id"]) if (word := self.who(self.word(index))) else str(self.word(index)) for index in range(popped)]
+            self.events.append({"self": f"call{target:x}", "value": ",".join(words)})
+            return noted[target]
+        return spec.get("answers", {}).get(target, answer)()
+
     def found(self):
         if KINDS[self.case["kind"]].get("stones"):
             number = self.register("ECX")
@@ -908,7 +940,7 @@ class Game:
                     self.hooked.add(target)
                     popped = self.body(target)[1]
                     answer = self.answer(target, popped)
-                    self.exe.hook(target, lambda _exe, answer=answer: signed(answer()) & MASK, popped)
+                    self.exe.hook(target, lambda _exe, target=target, answer=answer, popped=popped: signed(self.told(target, answer, popped)) & MASK, popped)
 
     def run(self, spec, case):
         self.case, self.events, self.made = case, [], 0
@@ -918,7 +950,6 @@ class Game:
         self.set_unit(self.second, second[0], second[1], case["x"], case["y"])
         self.first.update(age=case["time"], left=case["time"], d28=case["d28"], d2c=case["d2c"])
         self.second.update(id=55, d28=case.get("told", 0), left=case["time"], age=case["time"])
-        self.answers = spec.get("answers", {})
         self.first["z"] = case["told"]
         case["node18"] = AT_X + case["x"] if spec.get("node") else case["d2c"]
         if spec.get("stones"):
@@ -986,7 +1017,6 @@ def main():
     for case in gen(count, seed, only):
         spec = KINDS[case["kind"]]
         if not spec.get("ready"):
-            game.answers = spec.get("answers", {})
             game.prepare(spec["address"], spec["real"])
             spec["ready"] = True
         events, after = game.run(spec, case)
