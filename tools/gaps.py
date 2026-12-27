@@ -47,8 +47,9 @@ where there is one (a noreply address, or with --issues GitHub's view of the com
 Done means nothing left: no listed gap, and every counted function ported or
 verified. The last line says DONE, or what remains; gaps.json has it too.
 """
-import argparse, bisect, collections, datetime, functools, hashlib, json, os, re, subprocess, sys, tempfile
+import argparse, bisect, collections, datetime, hashlib, json, os, re, subprocess, sys, tempfile
 import ast
+import functools
 import warnings
 
 RE_DIR = "docs/research/re"
@@ -244,8 +245,9 @@ def executed_functions(path, text, funcs):
         while len(known) != before:
             before = len(known)
             for name, passed in helpers:
-                if name not in known:
-                    known.update({name: own for callee, at, own in passed if known.get(callee) == at})
+                own = next((own for callee, at, own in passed if known.get(callee) == at), None)
+                if own is not None:
+                    known.setdefault(name, own)
         return known
 
     def given(known):
