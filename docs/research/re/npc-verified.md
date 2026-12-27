@@ -72,3 +72,15 @@ became the offer's). It needs `World::kashya_merc`'s guard:
 const auto& header = actor->character.header;
 if (blade_heard.merc && !(header.merc_seed && (actor->character.expansion || !header.merc_dead))) {
 ```
+
+## The hire list (FUN_00576770, FUN_00577010)
+
+FUN_00576770 acts for classes 150, 198, 252 and 515: packet 0x4f, the roll
+(FUN_00576070) while the record's +0x21 is clear, then a 0x4e {u16 name id,
+u32 seed} for each entry offered and not hired. FUN_00577010 frees the list,
+clears +0x21 and rolls again once no such entry is left.
+
+Checked: `tools/emu/npc_hire_list.py` and `World::hire_offers` /
+`World::hire_list` (`tests/game/test_npc_hire_list.cpp`): 20000 lists agree
+on the entries listed and on rerolling. d2d's class list (`World::tick`'s
+talk) was read, not run. Not covered: the roll (`tools/emu/hire.py`).
