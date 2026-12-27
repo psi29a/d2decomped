@@ -33,7 +33,7 @@ The fade (DAT_007a51a8), asked of FUN_004576c0 for each cel:
   by town: acts 1 and 3 get mode 2 (mini: 1), acts 2, 4 and 5 are whole.
 
 Checked: `tools/emu/automap_draw.py` and `draw_automap`
-(`tests/test_automap_draw.cpp`, which builds apps/d2d/panels/panels.cpp):
+(`tests/test_automap_draw.cpp`, which builds apps/d2d/panels/automap.cpp):
 3000 layers, both screen sizes, both map sizes, four fades, both side panels,
 the left mini map, portraits, all four cel files. game.exe agrees with the
 reading above on all of them. The frozen test holds 80 layers d2d agrees on
@@ -81,7 +81,7 @@ sizes, side panels, Party and Names, on and past the box's edges; and
 `draw_automap`'s placement (`tests/test_automap_marks.cpp`, 80 full-map cases).
 
 Not covered: the line's pixels (FUN_004f6380) and the font's; names' places in
-d2d (no test draws them; by reading, panels.cpp centres them and puts them 10
+d2d (no test draws them; by reading, automap.cpp centres them and puts them 10
 above as game.exe does); the walk and its order (FUN_0045ac90: your own mark
 is one of its units there, d2d draws it last); a party member out of the near
 rooms (FUN_0045ab60); the shapeshift transform and the state 0x25 branch
@@ -90,8 +90,7 @@ callable from a test: compared by reading only).
 
 ### Differs, not fixed
 
-`apps/d2d/panels/panels.cpp`, `draw_automap`'s `mark` (held by an open pull
-request). On 1500 cases of its own placement d2d differs on 1016
+`draw_automap`'s `mark` (`apps/d2d/panels/automap.cpp`). On 1500 cases of its own placement d2d differs on 1016
 (2026-12-27), and on none with 1-3 (tried locally, then reverted; off-screen
 pixels ignored):
 

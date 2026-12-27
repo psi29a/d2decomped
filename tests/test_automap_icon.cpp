@@ -1,12 +1,11 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // test-links: dt1 palette font dc6 dcc cof game
-// test-sources: apps/d2d/panels/panels.cpp apps/d2d/render/canvas.cpp apps/d2d/render/draw_list.cpp apps/d2d/common.cpp apps/d2d/items/items.cpp apps/d2d/scene.cpp apps/d2d/panels/pad_prompt.cpp apps/d2d/input/pad_glyph.cpp apps/d2d/load.cpp apps/d2d/ui.cpp apps/d2d/scene/render.cpp
+// test-sources: apps/d2d/panels/automap.cpp apps/d2d/render/canvas.cpp apps/d2d/render/draw_list.cpp apps/d2d/common.cpp
 // test-includes: apps/d2d
 // The cell automap_icons adds for an object, against game.exe's FUN_00457e80 (tools/emu/automap_icon.py): the
 // unit's client px over 10, toward zero, plus (1, -3). One object in one room with the player on it; which objects
 // get an icon (FUN_00458dc0) isn't compared. Needs no game data.
-#include "panels/gamemenu.hpp"
-#include "panels/panels.hpp"
+#include "panels/automap.hpp"
 
 #include <gamedata.hpp>
 #include <level.hpp>
@@ -20,10 +19,7 @@
 #include <sstream>
 #include <stdexcept>
 #include <string>
-#include <string_view>
 #include <vector>
-
-std::vector<std::string_view> d2d::client::game_menu_images() { return {}; }   // load.cpp's: the loader is not run
 
 using namespace d2d::client;
 

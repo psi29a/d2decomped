@@ -489,7 +489,7 @@ dropped, otherwise the cel decides.
   - The top right's lines (above), but the game name / password and the
     game type 6 / 8 line.
 - The town miniatures: `rules::automap_miniature` (test_automap_miniature)
-  and `automap_town` (panels.cpp). Each frame (`ClientSession::automap_frame`), a
+  and `automap_town` (panels/automap.cpp). Each frame (`ClientSession::automap_frame`), a
   town on the current layer adds its grid to list 3 once its level is
   built, as game.exe adds it when the level comes up. Lut Gholein's
   preset file is `drlg::lut_gholein_file`. The layer's cel file goes
@@ -505,7 +505,7 @@ dropped, otherwise the cel decides.
   its cell, the map off the world).
 - devctl `debug automap` reveals the whole level.
 - Saved maps: `d2s_automap.hpp` reads and writes the files above;
-  `load_automap` / `save_automap` (panels.cpp) run on entering the game,
+  `load_automap` / `save_automap` (panels/automap.cpp) run on entering the game,
   on a layer change and on saving. Cells go in `rules::AutomapTree`
   (`automap_cells.hpp`), `FUN_00457b00`'s AVL tree, so a cel is dropped
   only against the cells on its search path, as game.exe's. A file's miniature cells are cut at their cel file's

@@ -6,7 +6,6 @@
 #include <automap_fade.hpp>
 
 #include <cassert>
-#include <cstddef>
 #include <cstdio>
 #include <exception>
 #include <sstream>

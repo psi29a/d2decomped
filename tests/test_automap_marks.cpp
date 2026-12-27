@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // test-links: dt1 palette font dc6 dcc cof game
-// test-sources: apps/d2d/panels/panels.cpp apps/d2d/render/canvas.cpp apps/d2d/render/draw_list.cpp apps/d2d/common.cpp apps/d2d/items/items.cpp apps/d2d/scene.cpp apps/d2d/panels/pad_prompt.cpp apps/d2d/input/pad_glyph.cpp apps/d2d/load.cpp apps/d2d/ui.cpp apps/d2d/scene/render.cpp
+// test-sources: apps/d2d/panels/automap.cpp apps/d2d/render/canvas.cpp apps/d2d/render/draw_list.cpp apps/d2d/common.cpp
 // test-includes: apps/d2d
 // Where draw_automap puts the unit marks, against game.exe's FUN_0045a860 / FUN_0045a7f0: the 13-point shape's
 // place, colour and order, on the full map. The fixture holds only what the two agree on (client px whole on the
@@ -8,8 +8,7 @@
 // (docs/research/re/automap-verified.md).
 // Which unit gets a mark and its colour are the session's (view.cpp): not run here. game.exe's lines are
 // rasterised as d2d's, so the line algorithm (FUN_004f6380) isn't compared. Needs no game data.
-#include "panels/gamemenu.hpp"
-#include "panels/panels.hpp"
+#include "panels/automap.hpp"
 #include "render/canvas.hpp"
 #include "render/draw_list.hpp"
 #include "scene.hpp"
@@ -33,8 +32,6 @@
 #include <string_view>
 #include <utility>
 #include <vector>
-
-std::vector<std::string_view> d2d::client::game_menu_images() { return {}; }   // load.cpp's: the loader is not run
 
 using namespace d2d::client;
 

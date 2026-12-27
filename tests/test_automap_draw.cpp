@@ -1,13 +1,12 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // test-links: dt1 palette font dc6 dcc cof game
-// test-sources: apps/d2d/panels/panels.cpp apps/d2d/render/canvas.cpp apps/d2d/render/draw_list.cpp apps/d2d/common.cpp apps/d2d/items/items.cpp apps/d2d/scene.cpp apps/d2d/panels/pad_prompt.cpp apps/d2d/input/pad_glyph.cpp apps/d2d/load.cpp apps/d2d/ui.cpp apps/d2d/scene/render.cpp
+// test-sources: apps/d2d/panels/automap.cpp apps/d2d/render/canvas.cpp apps/d2d/render/draw_list.cpp apps/d2d/common.cpp
 // test-includes: apps/d2d
 // The automap's cel draws (draw_automap) against game.exe's FUN_00459700 / FUN_00459440: each cel's file, place,
 // draw mode, clip box and order. The fixture holds only what the two agree on: every fade. Elsewhere they differ (docs/research/re/automap-verified.md),
 // which --cases shows on the case lines of tools/emu/automap_draw.py. Cels are blank stand-ins of the files' sizes.
 // Needs no game data.
-#include "panels/gamemenu.hpp"
-#include "panels/panels.hpp"
+#include "panels/automap.hpp"
 #include "render/canvas.hpp"
 #include "render/draw_list.hpp"
 #include "scene.hpp"
@@ -35,8 +34,6 @@
 #include <string_view>
 #include <utility>
 #include <vector>
-
-std::vector<std::string_view> d2d::client::game_menu_images() { return {}; }   // load.cpp's: the loader is not run
 
 using namespace d2d::client;
 
