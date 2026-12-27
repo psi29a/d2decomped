@@ -598,6 +598,32 @@ usesound +0x126 (words, Sounds.txt rows), dropsfxframe +0x128.
   ethereal; level against `FUN_0062b5b0` (the hover's Required Level);
   false for an unidentified item (flag 0x10) and a wrong class.
 
+## The mercenary's voice (`FUN_004cbde0` 0x54..0x57), traced 2026-12-26
+
+The merc answers an item given to it. **Not ported:** d2d plays none of these lines
+(`Fight::feed_merc`, `Fight::feed_merc_item`, `World::apply(cmd::MercItem)`).
+
+| Event | Rogue (MonStats 0x10f) | The others |
+|---|---|---|
+| 0x54 | 0x1207 hireable_female_thank_you | 0x1211 hireable_male_thanks_1 |
+| 0x55 | 0x1204 hireable_fem_cant_use_that_ever | 0x1208 hire_male_cant_use_that_ever_1 |
+| 0x56 | 0x1205 hireable_fem_cant_use_that_yet | 0x120b hire_male_cant_use_that_yet_1 |
+| 0x57 | 0x1206 hireable_female_i_will_use_that | 0x120e hireable_male_i_will_use_that_1 |
+
+- Shift and a right-click on a belt potion (`FUN_00498a90`): 0x54 for a healing,
+  antidote or thawing potion (types 0x4c, 0x50, 0x51), else 0x55; the potion's own
+  usesound isn't played then. The belt keys have no caller here.
+- The item in hand on the portrait (`FUN_004936e0` -> `FUN_004934d0(1)`): 0x56 for
+  an unidentified or broken item, 0x54 for those potions, 0x55 for a type its class
+  doesn't take; nothing when it takes the type but fails the requirements (no 0x61).
+- The Hireling screen (`FUN_0048b7c0`) says 0x55 or 0x56 as it refuses (read, not run).
+- The server's answer to 0x61 (`FUN_0054d230`, by S->C 0x2c): 0x57 once worn, 0x56
+  when `FUN_0054ced0` fails, 0x55 for a type or a requirement it refuses, nothing for
+  an unidentified or broken item or a potion.
+
+`tools/emu/merc_voice.py --mutation-check` runs the belt, the portrait, the server
+and the voice itself.
+
 ## NPC greetings (FUN_004e0590)
 
 By MonStats class (FUN_004e0370's records from 0x72ae28, 0x18 bytes):
