@@ -90,3 +90,35 @@ open pull requests). Both were tried on World::apply:
 
 An honest client asks for neither; a joined one that isn't can use the stash
 from the field.
+
+## The merc's items (FUN_0054d230, FUN_0062eaf0)
+
+FUN_0054d230 (C->S 0x61 with an item in hand), an expansion game (else 3):
+identified (0x10) and not broken (0x100), else nothing; a healing, antidote or
+thawing potion is drunk; else it must be body armour or a helm, or by the
+merc's MonStats row 271 a bow, 338 a spear or polearm, 359 a shield or
+one-handed sword, 560 a one-handed axe, 561 a sword, both barbarians a primal
+helm; then FUN_0062eaf0 (strength, dexterity, required level, class) and the
+equip FUN_0054ced0. A refusal plays voice 0x55, a failed equip 0x56, a good one
+0x57.
+
+FUN_0062eaf0 refuses an item whose type has a Class unless the wearer is that
+player, or a barbarian's item (class 4) on monster 560 / 561. So no merc takes
+a druid's pelt, an amazon's bow or spear or a paladin's shield, and only the
+barbarians a barbarian's helm. d2d's rules::merc_slot had no class test, so any
+merc took them; fixed (`tests/game/test_merc_wear_class.cpp`; the hired merc is
+the player's own, so the lead, a partner and a joined player go through the
+same call).
+
+Checked: `tools/emu/merc_wear.py` runs both functions on armor, weapons and
+potions for every merc row; `rules::merc_slot` agrees on 20000 cases. Not
+covered: items with affixes (the required level FUN_0062b5b0 answers the base's
+levelreq here, and "requirements -x%" is 0), the equip FUN_0054ced0 and which
+slot it picks.
+
+**d2d differs, not fixed here:** `rules::merc_slot` compares the merc's level
+with the base's levelreq only; FUN_0062eaf0 takes the item's own required
+level (FUN_0062b5b0: affixes, sockets, uniques). The server's call is in
+`components/game/world/commands.cpp` (held by open pull requests): pass
+`required_level(*game_data, *actor->held, cls)` into a new argument of
+merc_slot, and the same from the two panels that tint and filter.
