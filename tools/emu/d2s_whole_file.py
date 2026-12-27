@@ -34,7 +34,8 @@ Claims, against the model below, which is the file d2s::write_save makes from no
    game) and FUN_0056ae50 (stack: cursor, end, version; EDX the player), run for real down to FUN_00558cb0, the
    making of one item, whose length is answered from the file. Each ends where the model's section does, having
    made that section's items. In a classic game, or with no room for a tag, both answer 0 and move nothing; another
-   tag answers 0x16 and 0x17. FUN_0056ac10 fills a living merc's life (stat 6), a dead one's stays.
+   tag answers 0x16 and 0x17. FUN_0056ac10 sets a living merc's life (stat 6) to
+   its maximum (FUN_00625d10, stat 7), a dead one's stays.
 
 A size of 0 in the fixture: game.exe ends the process.
 """
@@ -50,7 +51,8 @@ LIMIT = 0x2000
 PLAYER, CORPSE, MERC, GOLEM = 1, 2, 3, 4
 MERC_PET, GOLEM_PET, GOLEM_CLASS = 7, 3, 0x123
 MUTATIONS = ("pets-in-classic", "no-merc-keeps-tag-out", "golem-before-merc", "corpse-list-bare", "sum-with-field",
-             "count-off", "limit-ignored")
+             "count-off", "limit-ignored", "merc-fills-maximum", "merc-life-not-maximum")
+LIFE, MAX_LIFE, MERC_MAXIMUM = 6, 7, 4321       # stats, and what the merc's FUN_00625d10 answers
 
 
 class Bits:
@@ -180,8 +182,8 @@ class Rig:
         m.hook(0x408A60, self.end_process, 0)
         m.hook(0x558CB0, self.make_item, 6)
         m.hook(0x5541B0, lambda e: self.dead, 0)
-        m.hook(0x625D10, lambda e: 4321, 1)
-        m.hook(0x627260, lambda e: self.filled.append((e.arg(0), e.arg(1), e.arg(2))) or 0, 4)
+        m.hook(0x625D10, lambda e: MERC_MAXIMUM if e.arg(0) == self.units[MERC] else 0, 1)
+        m.hook(0x627260, lambda e: self.filled.append(tuple(e.arg(at) for at in range(4))) or 0, 4)
 
     def end_process(self, _):
         raise Ended
@@ -280,6 +282,15 @@ def spot_at(case):
     return None if corpse < 1 else len(b"".join(sections(case))) + len(item_list(items, PLAYER)) + 4
 
 
+def model_life(rig, case, mutation=None):
+    """The stats FUN_0056ac10 sets (unit, stat, value, param): a living merc's life to its maximum (0x56acbc..0x56acc7)."""
+    expansion, _, _, merc, _ = case
+    if not expansion or merc < 0 or rig.dead:
+        return []
+    return [(rig.units[MERC], MAX_LIFE if mutation == "merc-fills-maximum" else LIFE,
+             MERC_MAXIMUM - 1 if mutation == "merc-life-not-maximum" else MERC_MAXIMUM, 0)]
+
+
 def check(rig, case, mutation=None):
     """A line on what differs, or None."""
     data = rig.write(case)
@@ -299,8 +310,9 @@ def check(rig, case, mutation=None):
     got = rig.read_merc(begin, len(data), rig.units[MERC] if merc >= 0 else 0)
     if got != (0, merc_end, items):
         return f"the merc's reader {got}, the model {(0, merc_end, items)}"
-    if bool(rig.filled) != bool(expansion and merc >= 0 and not rig.dead):
-        return f"the merc's life {rig.filled}"
+    filled = model_life(rig, case, mutation)
+    if rig.filled != filled:
+        return f"the merc's life {rig.filled}, the model {filled}"
     items = sorted(place for place in rig.lengths if place >= merc_end)
     got = rig.read_golem(merc_end, len(data))
     if got != (0, golem_end, items):
