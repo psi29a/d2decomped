@@ -152,14 +152,24 @@ picks one and counts them, and with none the count is set to 0 and nothing
 else. The count is held to `calc1`, stored on the skill in use (FUN_00644560)
 with the target's type and id. No seed function is called.
 
-d2d's `Fight::start_swing` agrees: `tools/emu/ama_fend_start.py` runs the
-function (the walks, the calc and the setters hooked) and freezes
-`tests/ama_fend_start_cases.inc`; `test_ama_fend_start` compares the hits left
-with up to 6 enemies beside the player.
+The walk (FUN_0056b7e0, FUN_0056b3e0, all 0x2a783) counts players too: one
+that's an enemy (0x8000), living, in melee (0x20000), over a clear line, out of
+town.
 
-Not covered: which units the filter takes (it takes hostile players, which
-d2d's `in_reach` doesn't count: tick.cpp), the reach itself (skills.md "the
-melee skills"), the hits (do 13).
+`tools/emu/ama_fend_start.py` runs the function (the walks, the calc and the
+setters hooked) and, apart, FUN_0056bc80 with its walk and filter on a player
+or a monster; it freezes `tests/ama_fend_start_cases.inc` and
+`tests/ama_fend_start_walk_cases.inc`. `test_ama_fend_start` compares
+`Fight::start_swing` with monsters and hostile players, cast by the lead player
+and by a co-op partner. d2d counted monsters only until this check. In a joined
+game the host's swing counts; the joiner's own (shown) is its look.
+
+Not covered: the reach itself (skills.md "the melee skills"), the hits (do 13).
+**The hits after the first don't go round players**: d2d's ring is the
+monsters' (`Fight::repeat_hit`, `other_target`; players carry no unit id to
+order among them), so with a monster and a hostile player in reach a Fend at
+the monster hits it twice where game.exe hits each once, and one at a player
+keeps to that player. Zeal does the same (`repeat_hit_player`).
 
 ## The golems' do: FUN_005c5100
 

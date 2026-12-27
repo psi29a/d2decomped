@@ -81,3 +81,58 @@ def check(condition, message):
     """An oracle's check that `python -O` keeps."""
     if not condition:
         raise SystemExit(f"FAIL {message}")
+
+
+class Walk:
+    """One unit beside a player caster for the real walk (FUN_0056b7e0) and filter (FUN_0056b3e0).
+
+    Set `kind` before a call: `enemy` (FUN_00554200's answer), `boss` (FUN_0063e9f0), `no_aura` (FUN_00457490),
+    `melee` (FUN_00622c40) and `blocked` (FUN_0064e260, the line, mask 4). Hooked besides: the rooms (FUN_00619790,
+    one holding the unit; FUN_0056b770 passes), positions (FUN_0045adf0 / FUN_0045ae20, FUN_006488c0 /
+    FUN_00648900), undead and prime evil (no), the MonStats row, the room out of town (FUN_00620bb0 / FUN_0061ab00)
+    and the game. Unit type at `unit` +0 (1 a monster, 0 a player), mode +0x10.
+    """
+    def __init__(self):
+        """Lay out the caster, the unit and its room, and hook what the walk and filter ask."""
+        self.e = e = emu.Emu()
+        self.caster, self.unit, self.game = e.alloc(0x200), e.alloc(0x200), e.alloc(0x200)
+        self.room, rooms, row, path = e.alloc(0x100), e.alloc(8), e.alloc(0x1a8), e.alloc(0x40)
+        e.w32(self.unit, 1)
+        e.w32(self.unit + 0x10, 1)                     # a living mode
+        e.w32(self.unit + 0x2c, path)
+        e.w32(self.unit + 0xc4, 0xc)                   # selectable and attackable (flags 0x80, 0x400)
+        e.w32(self.room + 0x74, self.unit)
+        e.w32(rooms, self.room)
+        self.kind, self.taken = {}, 0
+
+        def near(e):
+            e.w32(e.arg(1), rooms)
+            e.w32(e.arg(2), 1)
+            return 0
+
+        def take(_):
+            self.taken += 1
+            return 1
+
+        def answer(name):
+            return lambda e: self.kind.get(name, 0)
+
+        e.hook(0x620bb0, lambda e: self.room, 1)
+        e.hook(0x619790, near, 3)
+        e.hook(0x56b770, lambda e: 1, 0)
+        e.hook(0x45adf0, lambda e: 10, 0)
+        e.hook(0x45ae20, lambda e: 20, 0)
+        e.hook(0x6488c0, lambda e: 11, 1)
+        e.hook(0x648900, lambda e: 20, 1)
+        e.hook(0x63e990, lambda e: 0, 1)
+        e.hook(0x63e9f0, answer("boss"), 2)
+        e.hook(0x63edc0, lambda e: 0, 1)
+        e.hook(0x457490, answer("no_aura"), 0)
+        e.hook(0x451f80, lambda e: row, 0)
+        e.hook(0x61ab00, lambda e: 0, 1)
+        e.hook(0x554010, lambda e: self.game, 0)
+        e.hook(0x554200, answer("enemy"), 1)
+        e.hook(0x622c40, answer("melee"), 3)
+        e.hook(0x64e260, answer("blocked"), 4)
+        self.callback = e.alloc(0x10)
+        e.hook(self.callback, take, 0)
