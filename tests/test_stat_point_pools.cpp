@@ -9,6 +9,7 @@
 // inc). With a file argument (the oracle's `gen` cases or its `game`
 // output) it prints each case line with d2d's stats after, to diff
 // against the `game` output.
+#include <case_input.hpp>
 #include <d2s_items.hpp>
 #include <points.hpp>
 #include <rules.hpp>
@@ -35,6 +36,12 @@ enum Field : std::size_t { kOp, kStat, kCount, kLifeQ, kStaminaQ, kManaQ, kBaseS
                            kGearMana, kInStamina, kInMaxStamina, kGearStamina };
 
 // d2d's character stats hold the maxima as totals (gear in: Fight::own_stat).
+// Each oracle field's range: a below-base stat (0 up) stays valid, and a
+// pool's sum with its gear share can't overflow.
+constexpr long long kBig = 1LL << 28;
+constexpr long long kHighOf(std::size_t field) { return field == kOp ? 1 : field == kStat ? 15 : field == kCount ? 100 : field >= kLifeQ && field <= kManaQ ? 255 : kBig; }
+constexpr long long kLowOf(std::size_t field) { return field == kCount ? 1 : 0; }
+
 Outputs run(const Inputs& inputs) {
     using namespace d2d::d2s;
     Stats stats;
@@ -76,6 +83,11 @@ int main(int argc, char** argv) try {
         std::printf("OK: %zu stat point and reset cases as game.exe's\n", sizeof(cases) / sizeof(cases[0]));
         return 0;
     }
+    std::array<long long, kInputs> low{}, high{};
+    for (std::size_t field = 0; field < kInputs; ++field) {
+        low[field] = kLowOf(field);
+        high[field] = kHighOf(field);
+    }
     std::ifstream input(argv[1]);
     if (!input) {
         std::fprintf(stderr, "test_stat_point_pools: cannot open %s\n", argv[1]);
@@ -90,9 +102,9 @@ int main(int argc, char** argv) try {
         long long id = 0;
         Inputs inputs{};
         bool read = static_cast<bool>(fields >> id);
-        for (auto& value : inputs) read = read && static_cast<bool>(fields >> value);
-        if (!read || inputs[kOp] < 0 || inputs[kOp] > 1 || inputs[kCount] < 1 || inputs[kCount] > 100) {
-            std::fprintf(stderr, "test_stat_point_pools: %s:%d: not a case line (want 25 numbers, op 0 / 1, count 1..100)\n", argv[1], line_number);
+        for (std::size_t field = 0; read && field < kInputs; ++field) read = d2d::test::read_in(fields, inputs[field], low[field], high[field]);
+        if (!read) {
+            std::fprintf(stderr, "test_stat_point_pools: %s:%d: not a case line (want 25 numbers, each in its range: op 0 / 1, stat 0..15, count 1..100, quarters 0..255, stats and pools 0..2^28)\n", argv[1], line_number);
             return 1;
         }
         std::printf("%lld", id);
