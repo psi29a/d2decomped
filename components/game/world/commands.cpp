@@ -21,6 +21,7 @@
 #include <d2s_items.hpp>
 #include <hire.hpp>
 #include <hostile_toggle.hpp>
+#include <item_events.hpp>
 #include <item_gen.hpp>
 #include <item_price.hpp>
 #include <level_ids.hpp>
@@ -34,6 +35,7 @@
 #include <quests_act5.hpp>
 #include <replenish.hpp>
 #include <rules.hpp>
+#include <set_list.hpp>
 #include <skills.hpp>
 #include <sound_ids.hpp>
 #include <text_units.hpp>
@@ -64,6 +66,32 @@
 namespace d2d::game {
 
 namespace {
+
+// The requirements pass's last loop on the merc (FUN_0055dbc0, unit flag 0x200) for its hooks: each worn set
+// piece, neither broken nor flagged, off (FUN_0055c730, the keys only it kept up go) and on again (FUN_0055c2c0),
+// in body slot order, so they are filed anew, last.
+void merc_set_pass(const GameData& game_data, std::vector<d2d::d2s::Item>& items, d2d::rules::HookFiling& filed) {
+    d2d::rules::restamp_worn_sets(items);
+    for (int slot = d2d::d2s::body_location::kFirst; slot <= d2d::d2s::body_location::kLast; ++slot)
+        for (std::size_t at = 0; at < items.size(); ++at) {
+            const auto& piece = items[at];
+            if (piece.location != d2d::d2s::item_location::kEquipped || piece.slot != slot || piece.quality != 5 || (piece.flags & 0x4100u) != 0) continue;
+            auto without = items;
+            without.erase(without.begin() + std::ptrdiff_t(at));
+            d2d::rules::file_hooks(gear_hung_props(game_data, without), filed);
+            d2d::rules::file_hooks(gear_hung_props(game_data, items), filed);
+        }
+}
+
+// The merc's whole-inventory relink (FUN_0055f500; on a revive FUN_00577470, the same walk): each item's list off (FUN_006277f0) and on again
+// (FUN_00627910) in inventory order, which is `items`'; the list holds its gems, so an item's keys file as one.
+void relink_merc(const GameData& game_data, const std::vector<d2d::d2s::Item>& items, d2d::rules::HookFiling& filed) {
+    auto props = gear_hung_props(game_data, items);
+    d2d::rules::file_hooks(props, filed);
+    for (auto& given : props)
+        if (given.item >= 0) given.hung = std::uint64_t(std::ranges::find(items, given.item, &d2d::d2s::Item::id) - items.begin());
+    d2d::rules::relink_hooks(props, filed);
+}
 
 // A right skill set (FUN_005701b0, from C->S 0x3c's FUN_0054be70 and the
 // weapon switch): any but skill 5 (Left Hand Swing) clears state 0x55
@@ -405,6 +433,7 @@ auto World::deal(const Command& command, std::uint32_t now_ms) -> bool {
             if (result == d2d::rules::Trade::hireling) {
                 // 0x574ab0: the merc's node loses its dead bit.
                 spawn_merc();
+                relink_merc(*game_data, actor->character.merc_items, actor->merc_hook_filing);   // FUN_00579aa0 -> FUN_00577470
                 d2d::log::info("the merc is back");
             }
             actor->events.push_back(ev::TradeResult{ result, resurrect->npc });
@@ -889,6 +918,8 @@ auto World::apply(const Command& command, std::uint32_t now_ms) -> void {
                     worn.erase(found);
                     actor->held->location = d2d::d2s::item_location::kStored;
                     actor->held->slot = 0;
+                    d2d::rules::restamp_worn_sets(worn);                          // FUN_0055df00, then
+                    relink_merc(*game_data, worn, actor->merc_hook_filing);       // FUN_0055f500 on the merc (0x54d20c)
                 }
                 return;
             }
@@ -909,10 +940,14 @@ auto World::apply(const Command& command, std::uint32_t now_ms) -> void {
                 worn.erase(found);
                 actor->held->location = d2d::d2s::item_location::kStored;
                 actor->held->slot = 0;
+                d2d::rules::file_hooks(gear_hung_props(*game_data, worn), actor->merc_hook_filing);   // off before the new one's on
             }
             put.location = d2d::d2s::item_location::kEquipped;
             put.slot = slot;
             worn.push_back(std::move(put));
+            d2d::rules::stats_on(worn, worn.back());          // FUN_005606b0 -> FUN_0055c2c0: the newest, whatever it was
+            d2d::rules::file_hooks(gear_hung_props(*game_data, worn), actor->merc_hook_filing);
+            merc_set_pass(*game_data, worn, actor->merc_hook_filing);   // FUN_005606b0 -> FUN_0055dbc0, then FUN_0055df00
             return;
         }
         if (const auto* use_belt = std::get_if<cmd::UseBelt>(&command)) {

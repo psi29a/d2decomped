@@ -29,6 +29,7 @@
 #include <quests.hpp>
 #include <replenish.hpp>
 #include <rules.hpp>
+#include <set_list.hpp>
 #include <skills.hpp>
 #include <tome_count.hpp>
 #include <uniques.hpp>
@@ -303,6 +304,7 @@ auto World::monster_colour(const Monster& monster, bool friendly_pet) const -> i
         return colour >= 30 ? 2 : colour;
     }
 
+// A save's character made this game's: the loader (FUN_0056b180) and the join's passes (FUN_00539760).
 auto World::take_character(const Character& entering) -> void {
         actor->character.character_class = entering.character_class; actor->character.name = entering.name;
         actor->character.appearance = entering.appearance; actor->character.items = entering.items; actor->character.stats = entering.stats; actor->character.panel = entering.panel;
@@ -312,6 +314,13 @@ auto World::take_character(const Character& entering) -> void {
         actor->sent_log = {};
         actor->sent_log_joined = false;
         for (auto& quest_bits : actor->character.header.quests) d2d::rules::quest_bits_loaded(quest_bits);   // the save loader's FUN_0065c4d0(.., 1)
+        // The join's InvMode pass (FUN_00539760 -> FUN_00597b00, 0x539a0b) clears the transient item flags a save
+        // can hold (the table at 0x738c4c FUN_005979b0 walks), on each item and what's socketed in it.
+        constexpr std::uint32_t kTransientItemFlags = 0x20 | 0x2 | 0x8 | 0x80 | 0x40 | 0x1 | 0x200 | 0x40000;
+        for (auto& item : actor->character.items) {
+            item.flags &= ~kTransientItemFlags;
+            for (auto& socketed : item.socketed_items) socketed.flags &= ~kTransientItemFlags;
+        }
         for (auto& item : actor->character.items) item.id = -1;   // made anew in this game, each a new unit (FUN_00558cb0)
         const int kept = d2d::rules::wield_settle(game_data->rules, actor->character.items);
         item_ids();                                    // the kept weapon is its unit id (FUN_006233a0)
@@ -324,6 +333,9 @@ auto World::take_character(const Character& entering) -> void {
         for (auto& item : actor->character.items) d2d::rules::replenish_arm(game_data->rules, item);   // each saved item made: FUN_00558cb0 -> FUN_00558530 / FUN_00558580
         for (auto& item : actor->character.merc_items) d2d::rules::replenish_arm(game_data->rules, item);   // the merc's "JM" list: the same item loader
         settle_requirements(*game_data, actor->character);   // the join: FUN_0052d440 -> FUN_0055df00 -> FUN_0055dbc0
+        // The merc is made with unit flag 0x200 (FUN_00573270), so its items' load ends with the pass too
+        // (FUN_0056ac10 -> FUN_0055df00): its set pieces go on again, so their hooks are filed last.
+        d2d::rules::restamp_worn_sets(actor->character.merc_items);
         // A new game keeps the life and mana the save held, exactly, fraction
         // and all, even above the maximum: game.exe's loader FUN_0056b180 reads
         // stats 6 and 8 after the stat block (0x56b283, 0x56b28f) and sets them
