@@ -92,7 +92,8 @@ def model(case, bug=None):
     """An item lands (mode 5 to 3) or lies there (3): one overlay, its counter a
     random phase of the player's seed (the second of two rolls). It steps a frame a
     tick while shown, hides at the wrap, and shows again 4000 ms after, already on
-    the next frame. The first show needs no wait: the clock is past 4000 ms."""
+    the next frame. The first step needs no wait (the clock is past 4000 ms), but from
+    the last frame it wraps, so nothing shows until the wait is over."""
     (mode, land, seed, start, ticks) = case
     low, high, rolls = seed, 666, []
     for _ in range(2):

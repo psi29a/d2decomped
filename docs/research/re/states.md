@@ -102,9 +102,12 @@ offset, height and radius 0). **Not ported:** d2d draws no overlay on an item.
   client player's seed, `+0x20`), a frame a tick.
 - `FUN_00470c30`: a hidden kind 6 waits until `GetTickCount` is LoopWaitTime past
   `+0x30`, then shows and steps in the same tick; at the wrap it hides again and
-  `+0x30` = now. `+0x30` starts at 0, so the first gleam comes the tick after the item
-  lands, from the random frame on. Then: 4 s of nothing, frames 1 to 7 (a tick each,
-  frame 0 is never seen), and so on, each item on its own clock.
+  `+0x30` = now. `+0x30` starts at 0, so once Windows has been up 4 s there's no first
+  wait: the overlay steps on the tick after the item lands and shows the frame after
+  its random one. From the last frame (7, one item in eight) that step wraps and hides
+  it before it's drawn (`0x470e34`), so its first gleam comes 4 s later. Then: 4 s of
+  nothing, frames 1 to 7 (a tick each, frame 0 is never seen), and so on, each item on
+  its own clock.
 - Drawn by `FUN_0046e300` (it skips a kind 6 whose `+0x8` is 0) at the item's screen
   spot in draw mode 3 (the row's Trans).
 
