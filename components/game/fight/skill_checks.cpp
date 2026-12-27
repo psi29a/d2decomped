@@ -10,6 +10,7 @@
 #include <gamedata.hpp>
 #include <item_price.hpp>
 #include <rules.hpp>
+#include <skill_button.hpp>
 #include <skills.hpp>
 #include <wear.hpp>
 
@@ -178,6 +179,26 @@ bool skill_refused(const GameData& game_data, const Character& character, int id
     if (!skill) return false;
     const bool left = skill->srvdofunc == d2d::rules::ServerDoFunction::kLeftHandThrow;
     return left || skill->srvdofunc == d2d::rules::ServerDoFunction::kThrow ? !throw_ready(game_data, character, left) : !weapon_gate(game_data, character, *skill);
+}
+// FUN_004a9690 (0x4a97b0..0x4a985c), the button's count: Throw's is the wielded weapon's (FUN_0063bef0), Left Hand
+// Throw's the other hand's: cell 4 (the right arm), or cell 5 when cell 4 holds the wielded one, or both are none; a
+// weapon (FUN_00629bb0 0x2d). Each only of a throwable (FUN_0062ba80) stack (FUN_006289f0): its stat 0x46.
+// FUN_004a9260 draws nothing under 1.
+int throw_count(const GameData& game_data, const std::vector<d2d::d2s::Item>& items, int skill) {
+    constexpr int kThrowSkill = 2, kLeftHandThrowSkill = 4;
+    if (skill != kThrowSkill && skill != kLeftHandThrowSkill) return 0;
+    const auto* thrown = d2d::rules::wielded_weapon(game_data.rules, items);
+    if (skill == kLeftHandThrowSkill) {
+        const auto in_hand = [&](int slot) -> const d2d::d2s::Item* {
+            const auto found = std::ranges::find_if(items, [&](const auto& item) { return item.location == d2d::d2s::item_location::kEquipped && item.slot == slot; });
+            return found == items.end() ? nullptr : &*found;
+        };
+        const auto* right = in_hand(d2d::d2s::body_location::kRightArm);
+        thrown = thrown == right ? in_hand(d2d::d2s::body_location::kLeftArm) : right;
+        const auto info = thrown ? game_data.rules.item_info.find(thrown->code) : game_data.rules.item_info.end();
+        if (info == game_data.rules.item_info.end() || !d2d::rules::type_is(game_data.rules, info->second.type, "weap")) return 0;
+    }
+    return thrown && throwable(game_data, thrown->code) ? std::max(thrown->quantity, 0) : 0;
 }
 // A finishing move releases charges (FUN_005d5220 runs after Attack's
 // srvdofunc and the finishers'): Attack, Dragon Talon, Dragon Tail, each
