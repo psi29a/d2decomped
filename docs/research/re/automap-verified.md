@@ -71,3 +71,59 @@ below (tried locally, then reverted) it differs on none. All five are in
    no fade when the option was set this session, Everything when it came from
    the registry; `Automap` needs to know which, and the rewrite also stays
    when the map goes back to full size.
+
+## Unit marks (FUN_0045a860, FUN_00459bc0, FUN_0045a7f0, FUN_0045a760, FUN_0045a620)
+
+For each unit of the walk: a player that is dead (FUN_00464820) shows only in
+state 7, so a corpse shows and a dying player, you included, doesn't.
+FUN_00459bc0 then picks whether it shows and in which of FUN_0045a620's
+colours (automap.md's table holds; a dead monster means mode 0xc or +0xc4 bit
+0x200000; a pet whose PetType isn't automap, or a stranger's, gets none).
+
+The mark is at (client x / div - scroll x + 8, client y / div - scroll y - 8),
+division toward zero, and shows when that lies in FUN_00457520's box: full map
+x [-16, W], y [-16, H]; mini map x [box_x - 8, box_x + W/3], y [box_y,
+box_y + H/3]. **On the mini map FUN_0045a7f0 then draws it 1 left and 5
+down.** Names keep the spot before that move, centred, 10 above, in font 6:
+
+| unit | name's text colour | when |
+|---|---|---|
+| player of your party, not you | 2 | Names and Party on |
+| any other player, corpses (yours too) | 1 | Names and Party on |
+| interacting NPC | 4 | Names on |
+| bank (object 0x10b) | 0, and no mark | Names on (off: a mark in palette colour 0) |
+
+Checked: `tools/emu/automap_marks.py`, 3000 cases of 21 unit kinds, both map
+sizes, side panels, Party and Names, on and past the box's edges; and
+`draw_automap`'s placement (`tests/test_automap_marks.cpp`, 80 full-map cases).
+
+Not covered: the line's pixels (FUN_004f6380) and the font's; names' places in
+d2d (no test draws them; by reading, panels.cpp centres them and puts them 10
+above as game.exe does); the walk and its order (FUN_0045ac90: your own mark
+is one of its units there, d2d draws it last); a party member out of the near
+rooms (FUN_0045ab60); the shapeshift transform and the state 0x25 branch
+(hooked off); d2d's picking of units and colours (session/view.cpp's, not
+callable from a test: compared by reading only).
+
+### Differs, not fixed
+
+`apps/d2d/panels/panels.cpp`, `draw_automap`'s `mark` (held by an open pull
+request). On 1500 cases of its own placement d2d differs on 1016
+(2026-12-27), and on none with 1-3 (tried locally, then reverted; off-screen
+pixels ignored):
+
+1. Truncate, don't round: `int(std::lround((unit_x - unit_y) * 80)) / divisor`
+   and the same for y. 1 px off otherwise.
+2. The box above instead of the clip rectangle; marks just off the top or
+   left, and round the mini map's edge.
+3. Mini map: draw at (x - 1, y + 5), return the unmoved spot for the name.
+   Every mini map mark is (1, -5) off, your own too.
+
+By reading, `apps/d2d/session/view.cpp` (held):
+
+4. `view.others` not of your party, and `view.corpses`, should carry their
+   name in red text (colour 1) when Names and Party are on. d2d gives neither
+   a name. Seen by any single player with a corpse: game.exe writes your name
+   on it.
+5. Your own mark should be left out while you are dying or dead (hidden by
+   the death screen in practice).
