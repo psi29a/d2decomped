@@ -5,7 +5,7 @@
     uv run python act3_quest_deaths.py gen 6000 1 > cases.txt
     uv run python act3_quest_deaths.py game cases.txt > g.txt
     ../../build/tests/test_act3_quest_deaths --cases cases.txt | diff g.txt -
-    uv run python act3_quest_deaths.py inc 600 1 > all.inc    # the test keeps its a3q5 cases
+    uv run python act3_quest_deaths.py inc 600 1 > ../../tests/act3_quest_deaths_cases.inc
     uv run python act3_quest_deaths.py --mutation-check
 
 FUN_005bbc00 (the Council, both drop rounds done: data +0xd, +0xe) and

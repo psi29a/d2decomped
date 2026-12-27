@@ -2,7 +2,7 @@
 // test-links: game
 // Who the Council's and Mephisto's deaths credit: FUN_005bbc00 and FUN_005bc8b0 with their player and
 // party callbacks. World::act3_kill against game.exe's answers (tools/emu/act3_quest_deaths.py, which
-// lists the case line). --cases also takes Mephisto's (docs/research/re/quests-verified.md: d2d differs).
+// lists the case line).
 // Made-up rows (test_data.hpp): no game data.
 
 #include <character.hpp>

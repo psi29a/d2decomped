@@ -144,19 +144,13 @@ a record already holds, and what a room next door is (d2d's near_room).
 | Mephisto (FUN_005bc8b0, state 6 open or not) | record open: the killer without bit 0, then each in level 102 without 0, 0xb (FUN_005bc190): 13, 0, 0xb, act 4; a stone for each who lacked 0xb | each with bit 13 (LAB_005bc7c0): act 3, without 0, the same and a stone (FUN_005bc750) | LAB_005bc810: 14 without 0, 0xb | 0x42 to each with bit 13 (LAB_005bc870) |
 
 Checked: `tools/emu/act3_quest_deaths.py` against `World::act3_kill`, three
-players, 6000 cases. All 3079 Council cases agree
-(`tests/game/test_act3_quest_deaths.cpp`). Before, 982 differed: d2d measured
-"near" from the killer, had no party share, and left bit 14 and the line off
-players on other levels. Not covered: the flail and Cube rounds (their own
-test), the log send, the hellgate and its timers, and what a room next door is.
-
-d2d still differs for Mephisto (`World::mephisto_died`, held by other work):
-2757 of 2921. `--cases` shows them. With these changes, tried locally and not
-committed, all 2921 agreed: the killer is `kill.killer`, not the acting player
-(a monster's kill credits no killer); the credit, party share and bit 14 run
-only with `guardian.open`; the first pass is `each_in_game` with `level_of`;
-the line goes to each player with bit 13 after the bits, not to the killer
-before them.
+players, 6000 cases, all of which agree
+(`tests/game/test_act3_quest_deaths.cpp`). Before, 982 of 3079 Council cases
+differed (d2d measured "near" from the killer, had no party share, and left
+bit 14 and the line off players on other levels) and 2757 of 2921 Mephisto
+ones (a shut record still credited, and the line went to the acting player).
+Not covered: the flail and Cube rounds (their own test), the log send, the
+hellgate and its timers, and what a room next door is.
 
 ## Act 5's death credit (a5q1.cpp, a5q4.cpp, a5q5.cpp, a5q6.cpp)
 
