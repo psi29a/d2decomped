@@ -6,9 +6,9 @@
 #include <character.hpp>
 #include <d2s_items.hpp>
 #include <gamedata.hpp>
+#include <hire.hpp>
 #include <item_events.hpp>
 #include <level.hpp>
-#include <hire.hpp>
 #include <protocol.hpp>
 #include <world.hpp>
 
@@ -72,6 +72,8 @@ Level make_field() {
 
 }   // namespace
 
+// Each of the merc's filing moves: the join's pass (FUN_0055dbc0), a give (FUN_0054ced0), a take-off's and a revive's
+// relink (FUN_0055f500, FUN_00577470).
 int main() try {
     GameData game_data;
     game_data.rules.sets.resize(1);

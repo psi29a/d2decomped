@@ -13,6 +13,7 @@
 #include <exception>
 #include <utility>
 
+// A loaded item and its filler lose the flags FUN_005979b0 clears and keep the rest.
 int main() try {
     using namespace d2d::game;
     GameData game_data;

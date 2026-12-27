@@ -304,6 +304,7 @@ auto World::monster_colour(const Monster& monster, bool friendly_pet) const -> i
         return colour >= 30 ? 2 : colour;
     }
 
+// A save's character made this game's: the loader (FUN_0056b180) and the join's passes (FUN_00539760).
 auto World::take_character(const Character& entering) -> void {
         actor->character.character_class = entering.character_class; actor->character.name = entering.name;
         actor->character.appearance = entering.appearance; actor->character.items = entering.items; actor->character.stats = entering.stats; actor->character.panel = entering.panel;
