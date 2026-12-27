@@ -61,6 +61,11 @@ std::optional<std::vector<Item>> place_offers(const Tables& tables, const TradeS
         const auto [width, height] = item_size(tables, item->code);
         const auto [column, row] = free_spot(tables, occupied, recipient.columns, recipient.rows, width, height, player_grid);
         if (column < 0) return std::nullopt;
+        // game.exe makes a new item from the offered one's bits (FUN_0055a2a0)
+        // and puts back an ear's name, level and hardcore flag, or a
+        // personalized item's name (FUN_00567070). It takes that flag from the
+        // giver; the ear's own is the same, its victim (FUN_00558d90) having
+        // played in the same mode.
         auto& incoming = placed.emplace_back(*item);
         incoming.column = column;
         incoming.row = row;

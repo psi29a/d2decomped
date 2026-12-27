@@ -52,6 +52,20 @@ constexpr GateCase kGateCases[] = {
 #include "trade_takeable_cases.inc"
 };
 
+// FUN_00567070: what a traded ear or personalized item carries over.
+struct NamedCase {
+    std::string_view kind, name;
+    int level;
+    bool hardcore;
+    std::string_view arrives;
+    int arrives_level;
+    bool arrives_hardcore;
+};
+
+constexpr NamedCase kNamedCases[] = {
+#include "trade_ear_cases.inc"
+};
+
 constexpr int kColumns = 4;
 constexpr int kRows = 4;
 
@@ -166,6 +180,37 @@ void gates(const d2d::rules::Tables& tables, const GateCase& scenario) {
     assert(asked == scenario.asked);
 }
 
+void keeps_names(const d2d::rules::Tables& tables, const NamedCase& scenario) {
+    constexpr std::uint32_t kHardcoreEar = 0x8000;
+    constexpr std::uint32_t kPersonalized = 0x1000000;
+    std::vector<Item> giver{ placed('s', 0, 1) };
+    std::vector<Item> taker;
+    auto& given = giver.front();
+    if (scenario.kind == "ear") {
+        given.code = "ear";
+        given.ear_level = scenario.level;
+        if (scenario.hardcore) given.flags |= kHardcoreEar;
+    }
+    if (scenario.kind == "personal") {
+        given.personalized = true;
+        given.flags |= kPersonalized;
+    }
+    given.owner = scenario.name;
+    int giver_gold = 0;
+    int taker_gold = 0;
+    const std::array offer{ 1 };
+    const auto allow = [](const Item&) { return true; };
+    const auto result = d2d::rules::accept_player_trade(tables, TradeSide{ giver, giver_gold, 1, kColumns, kRows, 0, offer, allow },
+                                                        TradeSide{ taker, taker_gold, 1, kColumns, kRows, 0, {}, allow });
+    assert(result.failure == TradeFailure::none);
+    assert(giver.empty() && taker.size() == 1);
+    const auto& arrived = taker.front();
+    assert(arrived.owner == scenario.arrives);
+    assert(arrived.ear_level == scenario.arrives_level);
+    assert(((arrived.flags & kHardcoreEar) != 0) == scenario.arrives_hardcore);
+    assert(arrived.personalized == (scenario.kind == "personal"));
+}
+
 void invalid_offers(const d2d::rules::Tables& tables) {
     std::vector<Item> first_pack{ placed('s', 0, 10), placed('s', 2, 20) };
     first_pack[1].panel = d2d::d2s::item_panel::kStash;
@@ -196,8 +241,11 @@ int main() try {
     tables.item_info["t"].height = 2;
     tables.item_info["b"].width = 2;
     tables.item_info["b"].height = 2;
+    tables.item_info["ear"].width = 1;
+    tables.item_info["ear"].height = 1;
     for (const auto& scenario : kCases) run(tables, scenario);
     for (const auto& scenario : kGateCases) gates(tables, scenario);
+    for (const auto& scenario : kNamedCases) keeps_names(tables, scenario);
     invalid_offers(tables);
     return 0;
 } catch (const std::exception& error) {
