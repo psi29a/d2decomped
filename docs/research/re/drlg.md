@@ -1649,7 +1649,9 @@ status, links +0x1c / +0xe8; FUN_0061b210 moves it).
   groups, no monsters. FUN_00542b40 remakes the stored units instead:
   monsters through FUN_005424f0 (a superunique by FUN_005a4440,
   superuniques.md), everything else through FUN_005557d0 with its stored
-  mode. An object whose objects.txt row has +0x167 & 0x20 catches up on
+  mode. A monster stands: the mode it's made in is 1 (NU, 0x542584), or 0xc
+  (DD, 0x54258c) for one parked in mode 0 or 0xc (record +0x18 bit 4, set at
+  0x54244a), so none comes back mid-swing (d2d: `Fight::stand_down`). An object whose objects.txt row has +0x167 & 0x20 catches up on
   the frames it was away, one FUN_005417d0 event per step it missed.
   Not traced: whether the remakes step the game seed.
 - Proven by the emulator: the preset units come out the same whether the

@@ -612,7 +612,30 @@ auto Fight::restamp() -> void {
         for (auto& monster : monsters) seen(monster.unit);
     }
 
+// A room no player is by for more than ten of FUN_0052d240's sweeps (132 frames) is freed, its monsters parked as records
+// (FUN_005421a0). FUN_005424f0 remakes them in mode 1, NU (0x542584), or 0xc, DD, for one parked in mode 0 or 0xc
+// (0x54258c, 0x54243e): none comes back mid-swing. Gone for less they went on without the player, their blows at no one.
+// d2d keeps them as they stood, their events' times with them, so every swing under way landed on the first frame back.
+// ponytail: those down, aloft, riding, or in a leap, whirl, nest or run of several parts are left as they were, and what
+// walks isn't stopped; the frame a remade monster first thinks on isn't traced.
+auto Fight::stand_down(std::uint32_t left_ms, std::uint32_t now_ms) -> void {
+        constexpr std::uint32_t kRoomFreed = 132 * 40;
+        for (auto& monster : monsters) {
+            if (!monster.alive() || monster.mode == "NU" || monster.mode == "WL" || monster.mode == "RN" || monster.mode == "DT" || monster.mode == "DD") continue;
+            if (monster.uninterruptable() || monster.buried || monster.aloft || monster.riding || monster.rising || monster.diab_run != 0) continue;
+            if (now_ms - left_ms < kRoomFreed && monster.mode_until > now_ms) continue;
+            monster.skill = monster.charging = -1;
+            monster.struck = true;
+            set_mode(*game_data, monster, "NU", now_ms);
+        }
+    }
+
 auto Fight::world(bool in_moor, std::uint32_t now_ms, float elapsed, const Crowd& crowd) -> void {
+        if (mon_level) {
+            const auto [fought, first] = fought_at.try_emplace(mon_level, now_ms);
+            if (!first && now_ms - fought->second > 2 * 40) stand_down(fought->second, now_ms);
+            fought->second = now_ms;
+        }
         Hero& acting = *actor;
         frame_crowd = &crowd;
         struct Release { const Crowd*& held; ~Release() { held = nullptr; } } release{ frame_crowd };

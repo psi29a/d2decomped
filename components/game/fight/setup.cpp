@@ -213,6 +213,7 @@ auto Fight::new_game(int difficulty) -> void {
         actor->stunned = 0;
         actor->slow_until = 0;
         kept.clear();
+        fought_at.clear();
         kept_missiles.clear();
         kept_pending.clear();
         spawning.next_monster_id = 1;
