@@ -95,3 +95,25 @@ this death had credited or the killer (none for Duriel), and left bit 14 and
 Blood Raven's line off players on other levels. Not covered: the timers, quest
 log sends, client messages (0xd82), the Countess's treasure and sounds, states
 a record already holds, and what a room next door is (d2d's near_room).
+
+## Act 3's death credit (a3q5.cpp, a3q6.cpp)
+
+| Boss | Credit | Party share | Everyone else | Events |
+|---|---|---|---|---|
+| The last Councillor (FUN_005bbc00, state 6 / 7) | record open: FUN_005bae20, every player without bits 0, 4, in act 3, by the dead Councillor (its id at data+0): 13, and 0 with word 0x12 bit 0, else 4 | each with bit 13 (LAB_005bb6c0): act 3, without 0, 4, the same (LAB_005bb640) | LAB_005bb710: 14 without 0, 4 | 0x40 to each with bit 13 (LAB_005bb770) |
+| Mephisto (FUN_005bc8b0, state 6 open or not) | record open: the killer without bit 0, then each in level 102 without 0, 0xb (FUN_005bc190): 13, 0, 0xb, act 4; a stone for each who lacked 0xb | each with bit 13 (LAB_005bc7c0): act 3, without 0, the same and a stone (FUN_005bc750) | LAB_005bc810: 14 without 0, 0xb | 0x42 to each with bit 13 (LAB_005bc870) |
+
+Checked: `tools/emu/act3_quest_deaths.py` against `World::act3_kill`, three
+players, 6000 cases. All 3079 Council cases agree
+(`tests/game/test_act3_quest_deaths.cpp`). Before, 982 differed: d2d measured
+"near" from the killer, had no party share, and left bit 14 and the line off
+players on other levels. Not covered: the flail and Cube rounds (their own
+test), the log send, the hellgate and its timers, and what a room next door is.
+
+d2d still differs for Mephisto (`World::mephisto_died`, held by other work):
+2757 of 2921. `--cases` shows them. With these changes, tried locally and not
+committed, all 2921 agreed: the killer is `kill.killer`, not the acting player
+(a monster's kill credits no killer); the credit, party share and bit 14 run
+only with `guardian.open`; the first pass is `each_in_game` with `level_of`;
+the line goes to each player with bit 13 after the bits, not to the killer
+before them.
