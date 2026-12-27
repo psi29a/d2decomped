@@ -194,7 +194,7 @@ const std::map<unsigned, std::function<std::string(const Words&)>> kBuilders = {
 // The copy builders: how many bytes of the caller's record each sends.
 const std::map<unsigned, std::size_t> kRecords = {
     { 0x53c8d0, 0x28 }, { 0x53c900, 10 }, { 0x53d700, 0x61 }, { 0x53d710, 6 }, { 0x53d780, 8 }, { 0x53d7e0, 15 }, { 0x53d8d0, 7 },
-    { 0x53d960, 0x15 }, { 0x53dfe0, 2 }, { 0x53e060, 0x1a },
+    { 0x53d960, 0x15 }, { 0x53dfe0, 2 }, { 0x53e060, 0x1a }, { 0x53cad0, 0x15 }, { 0x53d830, 0x26 }, { 0x53d840, 0x2a },
 };
 
 auto text_of(const std::string& hex) -> std::string {
@@ -216,6 +216,14 @@ const std::map<unsigned, std::function<std::string(const std::vector<std::string
       [](const std::vector<std::string>& args) {
           return to_hex(scmd::portal_owner(word_of(args.at(0)), text_of(args.at(3)), word_of(args.at(1)), word_of(args.at(2))));
       } },
+    { 0x53c750,
+      [](const std::vector<std::string>& args) {
+          const auto byte = [&](std::size_t index) { return u8(word_of(args.at(index))); };
+          const std::string name = text_of(args.at(7)), message = text_of(args.at(8));
+          return said(scmd::chat({ byte(0), byte(1), byte(2), byte(3), word_of(args.at(4)), byte(5), byte(6), name, message }),
+                      0x53c78f);
+      } },
+    { 0x53c850, [](const std::vector<std::string>& args) { return said(scmd::event_message(from_hex(args.at(0))), 0x53c88a); } },
 };
 
 // The bytes game.exe never writes are its stack's, filled with 0xaa for the fixture; d2d sends zeros there. From

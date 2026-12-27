@@ -196,4 +196,16 @@ auto player_relation(std::uint32_t player_id, std::uint32_t toward_id, std::uint
 // 0x8d a player's party, 0xffff none (kNoUnitId for no player).
 auto assign_party(std::uint32_t player_id, std::uint16_t party) -> Bytes;
 
+// 0x26 chat; nullopt where game.exe stops on a fatal error (a message of 256 bytes or more). The name keeps 15 bytes.
+struct ChatLine {
+    std::uint8_t id = 0x26, type = 0, language = 0, unit_type = 0;
+    std::uint32_t unit_id = 0;
+    std::uint8_t colour = 0, byte_9 = 0;
+    std::string_view name, message;
+};
+auto chat(const ChatLine& line) -> std::optional<Bytes>;
+// 0x5a event message from its 40-byte record; nullopt when the name at +8 has no NUL in its 16 bytes (fatal), or the
+// record is short.
+auto event_message(std::span<const std::uint8_t> filled) -> std::optional<Bytes>;
+
 } // namespace d2d::net::d2gs::scmd

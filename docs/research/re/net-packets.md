@@ -1534,8 +1534,12 @@ the packets a builder sends after its own, are the caller's.
 | `FUN_0053bd10` | 0x51 | the unit must be in the client's game (fatal, line 0x341). `scmd::assign_object` |
 | `FUN_0053c4a0` | 0x21 | EDX the unit, u16 a0 the skill, u8 a1 its base level, u8 a2 (+2); +0xa the bonus (`FUN_00644300`). +0xb is never written: a byte of the stack goes out. With no client given (ECX 0) a monster's (type 1) goes to its leader's client (`FUN_0058f0d0`); no unit, no leader: nothing. `scmd::skill_level` |
 | `FUN_0053c5d0` | 0x94 | EDX the unit (null fatal, line 0x55a; no skill list +0xa8, line 0x55d); each skill of the list with its base level (`FUN_006442a0`, last argument 0). 0x100 skills or more: fatal, line 0x56e. `scmd::skill_list` |
+| `FUN_0053c750` | 0x26 | EDX a record: ten bytes, char[16] name at +0xa (15 go out), the message at +0x1a, fatal at 0x100 bytes or more (line 0x5ba). `scmd::chat` |
+| `FUN_0053c850` | 0x5a | EDX the 40 bytes; a name at +8 of 0x10 bytes or more is fatal (line 0x5da). `scmd::event_message` |
 | `FUN_0053c940` | 0x5b | ECX the client told, EDX the player, a0 its client. +0x18 its level (stat 0xc), +0x1a its party (`FUN_00554630`), +0x20 the client's word +0x45e, then the four bytes at its +0x460 as a string and the string at +0x464. The name copy has no bound: 16 characters run over +0x18 on. Then the player's pets (`FUN_00574f80`: 0x7a, 0x81), to the client told. `scmd::player_joined` |
+| `FUN_0053cad0` | 0x78 | the 0x15 bytes at EDX. `scmd::record` |
 | `FUN_0053d530` | 0x4c, 0x99 with a6 set | DL caster type, u32 a0 its id, u8 a1 and u32 a2 the target, u16 a3 the skill, u16 a4 (+0xe), u8 a5 the level. A target in the client's game but in none of the rooms near the client's player (`FUN_00619790`; or the player in no room) makes it 0x4d / 0x9a (17 bytes) at the target path's +0x10, +0x12, a3 widened to the u32. `scmd::skill_on_unit` |
+| `FUN_0053d830`, `FUN_0053d840` | 0x5e, 0x52 | the 0x26 / 0x2a bytes at EDX. `scmd::record` |
 | `FUN_0053d9c0` | 0x65 | nothing. `scmd::roster_key` |
 | `FUN_0053db90` | 0x82 | the portal a0 and its owner, both in the client's game (else nothing). 15 bytes of the name go out; the ones after its NUL are the stack's. `scmd::portal_owner` |
 | `FUN_0053ddc0` | 0x8b | u32 EDX, u8 a0 as it is. `scmd::relationship` |
@@ -1557,7 +1561,7 @@ stack words in order.
 | `FUN_0053c1d0` | 0xa | id (DL), u32 a0 at +1, u8 a1 at +5, u32 a2 at +6. A word a1 of 0xff or more is fatal (line 0x4b8, file string `0x6cc837`) |
 | `FUN_0053c6f0` | 8 | 0x93, u32 EDX at +1, u8 a0 at +5, u8 a1 at +6, u8 at +7 (a3 when the stack word a2 is not 0, else 4) (`ret 0x10`). An orphan (stubs.md): the client's 0x93 handler is `FUN_0045dd10` |
 | `FUN_0053cab0` | 2 | 0x77, u8 DL at +1 (run: `scmd_senders.py`; d2d: `scmd::trade_action`) |
-| `FUN_0053cad0` | 0x15 | the 0x15 bytes of the structure at EDX (the id is its first byte, set by the caller) |
+| `FUN_0053cad0` | 0x15 | the 0x15 bytes of the structure at EDX (the id is its first byte, set by the caller) (run: `scmd_senders.py`, "The unit batch") |
 | `FUN_0053cbe0` | 6 | 0x79, u8 a0 at +1, u32 EDX at +2 (run: `scmd_senders.py`; d2d: `scmd::trade_gold`) |
 | `FUN_0053cc90` | (none) | Not a sender: a change test (EAX = a unit; stack words a0 a unit, a1, a2; `ret 0xc`). It returns 0 in three cases: `FUN_00554010` (ECX = the unit) gives 0; `FUN_00540710` (ECX = that result, EDX = the unit) gives 0xffff or differs from the same call with EDX = a0; or `FUN_006221a0(unit)` is null. Otherwise it walks the 0x14-byte records at that data's +0x98 (next at +0x10) for a0's id (`[a0+0xc]`, or 0xffffffff when a0 is null). When none matches, it allocates one (`FUN_0040b430`, SCmd.cpp line 0x6fa, ECX = `[result+0x1c]`; a failed allocation returns 0), zeroes it, stores the id at +0 and links it at the head. If the record's +8 differs from a2, it stores a1 at +4 and a2 at +8 and returns 1; else it returns `FUN_0053cc10()`. Only caller `FUN_0053cd80` (`0x53cdda`) |
 | `FUN_0053d220` | 8 | 0x3f, u8 at +1 (a0 when the stack word a1 is 0, else 0xff), u32 at +2 (`[EDX+0xc]`, or 0 when EDX is null), u16 a3 at +6. The stack word at +0x10 is not read |
@@ -1567,8 +1571,8 @@ stack words in order.
 | `FUN_0053d3c0` | 0xb | 0x48, u8 at +1 (low byte of `[EDX]`, or 6 when EDX is null), u8 a0 at +2, u32 at +3 (`[EDX+0xc]`, or 0xffffffff when EDX is null), +7 to +10 zero |
 | `FUN_0053d6d0` | 7 | id (DL), u8 a0 at +1, u32 a1 at +2. The third stack word is not read |
 | `FUN_0053d7b0` | 7 | the 7 bytes of the structure at EDX (u32 at +0, u16 at +4, u8 at +6) |
-| `FUN_0053d830` | 0x26 | the 0x26 bytes of the structure at EDX |
-| `FUN_0053d840` | 0x2a | the 0x2a bytes of the structure at EDX |
+| `FUN_0053d830` | 0x26 | the 0x26 bytes of the structure at EDX (run: `scmd_senders.py`, "The unit batch") |
+| `FUN_0053d840` | 0x2a | the 0x2a bytes of the structure at EDX (run: `scmd_senders.py`, "The unit batch") |
 | `FUN_0053d850` | 8 | 0x11, u8 DL at +1, u32 a0 at +2, u16 a1 at +6 |
 | `FUN_0053d880` | 0xe | 0x57, u32 EDX at +1, u8 a0 at +5, u16 a1 at +6, u16 a2 at +8, u16 a3 at +0xa, u16 a4 at +0xc (`ret 0x14`) |
 | `FUN_0053d900` | 7 | 0x60, u8 at +1 (low byte of `FUN_006222c0(unit)`), u8 at +2 (`[[unit+0x14]+4]`, read with no null test), u32 at +3 (`[unit+0xc]`) |

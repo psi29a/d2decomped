@@ -28,7 +28,8 @@ Then the unit batch, the builders that read units, rooms and lists (UnitRig says
 each run over a stack filled with 0xaa so a byte it never writes shows: 0053bc90, 0053bcd0, 0053bd10, 0053e260, 0053e290,
 0053b5f0, 0053b710,
 0053c4a0, 0053c5d0, 0053d530,
-0053c940, 0053d9c0, 0053db90, 0053ddc0, 0053de50, 0053df00.
+0053c940, 0053d9c0, 0053db90, 0053ddc0, 0053de50, 0053df00,
+0053c750, 0053c850, 0053cad0, 0053d830, 0053d840.
 
 Hooked (their work is not claimed): 0x53_FD40 (game difficulty seed, returns a
 dword), 0x40_B430 / 0x40_B480 (pool, logged), 0x40_8A60 (fatal report, logged),
@@ -68,6 +69,7 @@ MUTATIONS = (
     "level-tail-zero", "level-leader-ignored", "level-nobody-sent", "list-bound-0xff", "list-bound-0x101", "list-reversed",
     "join-length-short", "join-word-20-zero", "relation-byte",
     "party-null-id-zero", "portal-name-16", "portal-tail-zero", "portal-lost-sent",
+    "chat-name-16", "chat-bound-0x101", "event-bound-0x11",
 )
 mutation = None
 
@@ -998,11 +1000,53 @@ def portal_cases(rig, rng, count):
             yield 0x53_DB90, [rig.owner, *stack, shown(name)], got
 
 
+COPIES_UNITS = {0x53_CAD0: 0x15, 0x53_D830: 0x26, 0x53_D840: 0x2A}
+
+
+def copy_cases(rig, rng, count):
+    """0x78, 0x5e and 0x52: the caller's record."""
+    for address, length in COPIES_UNITS.items():
+        for _ in range(count // 4):
+            data = rng.randbytes(0x30)
+            got = rig.run(address, [], rig.m.put(data))
+            check(got, sent(rig, data[:length]), f"{address:#x} copy {length}")
+            yield address, [data.hex()], got
+
+
+def chat_cases(rig, rng, count):
+    """FUN_0053c750: 0x26 from the caller's record: name at +0xa (16 bytes), message at +0x1a (fatal from 256 bytes)."""
+    for index in range(count):
+        name = text(rng, pick(index, (0, 1, 15, 16), rng, lambda: rng.randrange(16)))
+        message = text(rng, pick(index, (0, 1, 0xFE, 0xFF, 0x100, 0x101), rng, lambda: rng.randrange(60)))
+        head = rng.randbytes(10)
+        field = (name + b"\0" + rng.randbytes(16))[:16]         # whole: what follows the NUL is not text
+        record = rig.m.put(head + field + (message + b"\0").ljust(0x110, b"\x77"))
+        got = rig.run(0x53_C750, [], record)
+        kept = name[:16 if mut("chat-name-16") else 15]
+        if len(message) >= (0x101 if mut("chat-bound-0x101") else 0x100):
+            check(got, ([], [(FILE_STR, 0x53_C78F, 0x5BA)]), f"0x53c750 message {len(message)}")
+        else:
+            check(got, sent(rig, head + kept + b"\0" + message + b"\0"), f"0x53c750 message {len(message)}")
+        yield (0x53_C750, [*head[:4], int.from_bytes(head[4:8], "little"), *head[8:], shown(field), shown(message)], got)
+
+
+def event_cases(rig, rng, count):
+    """FUN_0053c850: 0x5a, 40 bytes of the caller's record; a name (+8) of 16 bytes or more is fatal."""
+    for index in range(count):
+        length = pick(index, (0, 1, 0xE, 0xF, 0x10, 0x11, 0x1F), rng, lambda: rng.randrange(16))
+        data = (rng.randbytes(8) + text(rng, length) + b"\0" + rng.randbytes(0x20))[:0x28]
+        got = rig.run(0x53_C850, [], rig.m.put(data + b"\0"))
+        bound = 0x11 if mut("event-bound-0x11") else 0x10
+        check(got, ([], [(FILE_STR, 0x53_C88A, 0x5DA)]) if length >= bound else sent(rig, data), f"0x53c850 name {length}")
+        yield 0x53_C850, [data.hex()], got
+
+
 UNIT_GROUPS = (
     fixed_cases, object_cases,
     move_cases,
     cast_cases, skill_level_cases, skill_list_cases,
     join_cases, relation_cases, portal_cases,
+    copy_cases, chat_cases, event_cases,
 )
 
 
@@ -1171,8 +1215,9 @@ def inc(count):
     print("// the path's byte +0x91; 53d530: EDX, the stack words, 1 when the client can't see the target, its place;")
     print("// 53c4a0: the unit's type and id, the stack words, the bonus; 53c5d0: the unit's id, then a skill and its")
     print("// level each; 53d9c0, 53ddc0, 53de50 as a builder; 53df00: the id, party; 53c940: the id, class, level, party,")
-    print("// word, name, the client's four bytes and string; 53db90: the owner's id, the stack words, its name (- an")
-    print("// empty string).")
+    print("// word, name, the client's four bytes and string; 53db90: the owner's id, the stack words, its name; 53cad0,")
+    print("// 53d830, 53d840, 53c850: the record's bytes; 53c750: the record's bytes 0..3, dword, bytes 8, 9, name field,")
+    print("// message (- an empty string).")
     for line in lines:
         print(f'    "{line}",')
 

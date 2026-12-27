@@ -481,8 +481,9 @@ auto assign_player(std::uint32_t player_id, std::uint8_t class_id, std::span<con
 
 // FUN_0053c900 (10), 0053d710 (6), 0053d780 (8), 0053d7e0 (15), 0053d8d0
 // (7), 0053d960 (0x15), 0053e060 (0x1a), 0053c8d0 (0x28), 0053d700 (0x61),
-// 0053dfe0 (2): the first n bytes of the structure at EDX, whose first byte
-// the caller set to the id.
+// 0053dfe0 (2), 0053cad0 (0x15, 0x78 trade with), 0053d830 (0x26, 0x5e the
+// quests open in this game), 0053d840 (0x2a, 0x52 the quest log): the first n
+// bytes of the structure at EDX, whose first byte the caller set to the id.
 auto record(std::span<const std::uint8_t> filled, std::size_t size) -> Bytes {
     const auto kept = filled.first(std::min(size, filled.size()));
     return { kept.begin(), kept.end() };
@@ -708,6 +709,30 @@ auto assign_party(std::uint32_t player_id, std::uint16_t party) -> Bytes {
     put_u32(out, player_id);
     put_u16(out, party);
     return out;
+}
+
+// FUN_0053c750: EDX a record, its bytes 0..9 as they are (id, type, language, unit type, u32 unit id, colour, +9),
+// the name at +0xa (bound 16) and the message at +0x1a (fatal at 0x100 bytes or more, from 0x53c78f), each with its
+// NUL and nothing between.
+auto chat(const ChatLine& line) -> std::optional<Bytes> {
+    constexpr std::size_t kNameKept = 15, kMessageLimit = 0x100;
+    if (c_text(line.message).size() >= kMessageLimit) return std::nullopt;
+    Bytes out{ line.id, line.type, line.language, line.unit_type };
+    put_u32(out, line.unit_id);
+    put_u8(out, line.colour);
+    put_u8(out, line.byte_9);
+    put_c_text(out, line.name.substr(0, kNameKept));
+    put_c_text(out, line.message);
+    return out;
+}
+
+// FUN_0053c850: the 0x28 bytes at EDX, fatal (from 0x53c88a) when the name at +8 is 0x10 bytes or longer.
+auto event_message(std::span<const std::uint8_t> filled) -> std::optional<Bytes> {
+    constexpr std::size_t kRecord = 0x28, kName = 8, kNameField = 16;
+    if (filled.size() < kRecord) return std::nullopt;
+    const auto name = filled.subspan(kName, kNameField);
+    if (std::ranges::find(name, std::uint8_t{ 0 }) == name.end()) return std::nullopt;
+    return record(filled, kRecord);
 }
 
 } // namespace d2d::net::d2gs::scmd
