@@ -27,7 +27,10 @@ and without transient bit 0x100000 (item data +0x14, read by FUN_00628140):
     (FUN_006280a0(item, 1, 0xd3, ".\\INVENTORY\\InvMode.cpp") sends packet 0x15
     through FUN_0053d420), not a state that stays.
 d2d sets no flag 1: it has no per-item changed packets (a host sends each
-client its View), so the bit has no reader there.
+client its View), so the bit has no reader there. It does clear the table's
+flags from a loaded save, as the join's pass: CLEARED below is its mask
+(components/game/world/setup.cpp), checked against FUN_005979b0 on a word of
+all ones.
 """
 import argparse
 import random
@@ -42,6 +45,7 @@ MESSAGE = 0x5EC0DE
 TARGET = 0x562590
 CLEAR = 0x5979B0
 MUT = set()
+CLEARED = 0x20 | 0x2 | 0x8 | 0x80 | 0x40 | 0x1 | 0x200 | 0x40000     # d2d's kTransientItemFlags
 
 
 def model_flags(flags, owner_inv):
@@ -154,6 +158,11 @@ def run(mutation):
     if 1 not in table:
         print(f"flag 1 is not in the transient table {table}")
         bad += 1
+    cleared = CLEARED & ~0x200 if "keep_repaired" in MUT else CLEARED
+    left = game.cleared(0xFFFFFFFF)
+    if left != 0xFFFFFFFF & ~cleared:
+        print(f"FUN_005979b0 of all ones leaves {left:#x}, d2d's mask leaves {0xFFFFFFFF & ~cleared:#x}")
+        bad += 1
     for case in range(600):
         flags = rng.choice((0, 1, 0x10, 0x4000, 0xFFFFFFFF)) if case < 5 else rng.randrange(1 << 32)
         with_inv = bool(case & 1)
@@ -181,7 +190,7 @@ def main():
         sys.exit(1)
     print(f"ok: {cases} FUN_00562590 cases (flag words, owner with and without an inventory; bit 1 cleared by FUN_005979b0)")
     if args.mutation_check:
-        for name in ("no_set", "keep4000"):
+        for name in ("no_set", "keep4000", "keep_repaired"):
             bad, _ = run((name,))
             print(f"mutant {name}: {'caught' if bad else 'NOT CAUGHT'} ({bad})")
             if not bad:

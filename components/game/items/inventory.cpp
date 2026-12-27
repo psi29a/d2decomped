@@ -51,9 +51,9 @@ Store open_store(const GameData& game_data, const Level& level, int npc, int act
 // (FUN_0055dbc0: a worn item the charm's stats now let through comes on) and
 // the player resent (FUN_00621000). Any other identify runs no pass (items.md
 // "Requirements kept").
-// ponytail: FUN_00562590's own flag 1 (FUN_006280d0(item, 1, 1)) isn't set: it is
-// a transient InvMode "item changed" bit (items.md "Identifying an item") that
-// nothing in d2d reads; only a d2s saved before FUN_005979b0 clears it would differ.
+// FUN_00562590's own flag 1 (FUN_006280d0(item, 1, 1), InvMode's "item changed") isn't set: it is transient, nothing
+// in d2d reads it, and d2d saves only between ticks, where game.exe's update pass (FUN_00553220 -> FUN_00597b00 ->
+// FUN_005979b0) has cleared it. Only a game.exe save written before that pass holds it, and take_character drops it.
 void charm_identified(const GameData& game_data, Character& character, d2d::d2s::Item& item) {
     if (!d2d::rules::inventory_charm(game_data.rules, item)) return;
     const int cls = character.header.cls;

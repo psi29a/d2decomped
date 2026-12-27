@@ -257,9 +257,13 @@ checked: `FUN_00597b00`'s `FUN_00628140(item, 1)` reads item data `+0x14`, a
 different word. d2d has no per-item packets (a host sends each client its View,
 net-packets.md), so it has no reader for the bit; the d2s writer's
 `FUN_006312b0` clears only 0x80000, so the bit could reach a save written
-between the identify and that pass. d2d sets no flag 1 for that reason. Not
-traced: the d2s's own handling of bit 0 in that window, and when the pass
-runs relative to a save.
+between the identify and that pass: the pass is in the frame's `FUN_0053b000`,
+after the unit updates `FUN_0052d440`, whose autosave (`FUN_0052ca10`, every
+0x2000 frames) therefore writes the bit, as can a leave handled before the
+frame. The join clears it again: `FUN_00539760` ends with `FUN_00597b00`
+(0x539a0b), over each inventory item and what's socketed in it. d2d sets no
+flag 1 (no reader, and it saves only between ticks) and clears the table's 8
+flags at the join (`World::take_character`, `test_transient_item_flags`).
 Oracle `tools/emu/item_identify_flag.py --mutation-check`: FUN_00562590's flag
 word (bit 1 on, 0x4000 off), its call order, the transient-0x100000 assert path, and FUN_005979b0 clearing bit 1.
 

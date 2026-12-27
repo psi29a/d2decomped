@@ -313,6 +313,13 @@ auto World::take_character(const Character& entering) -> void {
         actor->sent_log = {};
         actor->sent_log_joined = false;
         for (auto& quest_bits : actor->character.header.quests) d2d::rules::quest_bits_loaded(quest_bits);   // the save loader's FUN_0065c4d0(.., 1)
+        // The join's InvMode pass (FUN_00539760 -> FUN_00597b00, 0x539a0b) clears the transient item flags a save
+        // can hold (the table at 0x738c4c FUN_005979b0 walks), on each item and what's socketed in it.
+        constexpr std::uint32_t kTransientItemFlags = 0x20 | 0x2 | 0x8 | 0x80 | 0x40 | 0x1 | 0x200 | 0x40000;
+        for (auto& item : actor->character.items) {
+            item.flags &= ~kTransientItemFlags;
+            for (auto& socketed : item.socketed_items) socketed.flags &= ~kTransientItemFlags;
+        }
         for (auto& item : actor->character.items) item.id = -1;   // made anew in this game, each a new unit (FUN_00558cb0)
         const int kept = d2d::rules::wield_settle(game_data->rules, actor->character.items);
         item_ids();                                    // the kept weapon is its unit id (FUN_006233a0)
