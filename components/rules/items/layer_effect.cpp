@@ -3,7 +3,7 @@
 
 namespace d2d::rules {
 
-// FUN_004db360's first tests. A monster's fade over 15 (an Iron Golem's 16) shows only with an ethereal item on
+// FUN_004db360's first tests. A monster's fade over 15 (MonProp's irongolem row, which no 1.14d MonStats row names) shows only with an ethereal item on
 // it, and without one its layers' items aren't asked.
 int fade_effect(bool player, int fade, bool ethereal) {
     constexpr int kHalf = 1, kMostPlain = 15;

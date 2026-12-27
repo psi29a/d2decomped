@@ -197,7 +197,7 @@ auto World::view() const -> View {
             sheet.colour = d2d::rules::merc_sheet_colours(sheet_unit);
             view.merc_sheet = sheet;
         }
-        // Only an Iron Golem's MonProp fade is over 15, so only its item is asked (rules::fade_effect).
+        // Only MonProp's irongolem row has a fade over 15, so only a golem's item is asked (rules::fade_effect). No 1.14d MonStats row names it.
         const auto pet_fade = [](const Fight::Pet& pet) { return d2d::rules::fade_effect(false, pet.monster.props.fade, pet.golem_item && pet.golem_item->ethereal); };
         const auto pet_states = [&](const Fight::Pet& pet, const Player& owner) {
             std::vector<std::string_view> states;

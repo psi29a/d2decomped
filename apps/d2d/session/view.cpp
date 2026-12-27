@@ -421,7 +421,7 @@ void view_units(const Scene& scene, const View& view, float camera_x, float came
             if (scene.state_names.size() <= kRiding || !std::ranges::contains(states, std::string_view(scene.state_names[kRiding])))
                 out.back().hit_flash = life_tint(scene.monsters.types[std::size_t(monster.type)].interact, monster.hit_points, monster.stats.hit_points);
         }
-        out.back().effect = d2d::rules::fade_effect(false, monster.props.fade, false);   // MonProp's: 1 or 2, so no item is asked
+        out.back().effect = d2d::rules::fade_effect(false, monster.props.fade, false);   // MonProp's: 1 or 2 in 1.14d, so no item is asked
         out.back().ghostly = monster.alive() && std::ranges::find(monster.mods, d2d::rules::umod::ghostly) != monster.mods.end();
         dress(scene, out.back(), monster.id, monster_states(scene, monster, now_ms, view.aura), clk);
         if (!clk || !duriel_splat(scene, out.back(), monster, mpf, *clk)) flash(scene, out.back(), monster.one_shots);   // its thinks' and casts' overlays

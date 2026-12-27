@@ -187,8 +187,10 @@ effect before the COF's (`FUN_004db140`). In order:
 4. a player's ethereal item on component 5 or 6: 1; on 7 (a shield): 2.
 
 The kind is the shapeshifted unit's (`FUN_0046d9f0`). Stat 181 comes from
-MonProp (`baboon6` 1 or 2, `irongolem` 16) and from the Fade skill's
-passivestat, put on the self state by `FUN_005c6dc0`. The hovered unit's
+MonProp (`baboon6` 1 or 2) and from the Fade skill's passivestat, put on the
+self state by `FUN_005c6dc0`. MonProp's `irongolem` row has 16, but no
+MonStats row names it (monsters.md), so in 1.14d no monster's fade is over 15
+and an ethereal item never makes an Iron Golem see-through. The hovered unit's
 brightening applies only to a layer `FUN_004db360` gave nothing.
 
 d2d: `rules::fade_effect`, `rules::ethereal_effect` and `rules::layer_effect`
