@@ -198,7 +198,19 @@ auto World::act2_kill(const Fight::Kill& kill, std::uint32_t now_ms) -> void {
         if (kill.type == d2d::rules::SevenTombsQuest::kDuriel) {     // FUN_0059d050: each player in the Lair (FUN_0059cfb0)
             // The client's quake (durieldeathcontrol, do 36), whatever the quest: the death hook's (0x4ad368).
             each_player([](Player& player) { player.events.push_back(ev::QuestQuake{ d2d::rules::QuestQuake::duriel }); });
-            each_player([&](Player&) { tombs.duriel_died(quests(), level->id == d2d::rules::SevenTombsQuest::kLair); });
+            // The killer's bit 5, the record open, wherever they are; then each player in the Lair (FUN_0059cfb0). Each who
+            // gets it brings their party in Act 2 (LAB_0059cf20).
+            std::vector<int> credited;
+            const auto due = [&](bool by_him) {
+                const auto had = d2d::rules::quest::bit(quests(), d2d::rules::SevenTombsQuest::kQuest, 5);
+                tombs.duriel_died(quests(), by_him);
+                if (!had && d2d::rules::quest::bit(quests(), d2d::rules::SevenTombsQuest::kQuest, 5) && actor->party >= 0) credited.push_back(actor->party);
+            };
+            if (tombs.open) each_in_game([&](Player& player, int) { if (player.id == kill.killer) due(true); });
+            each_player([&](Player&) { due(level->id == d2d::rules::SevenTombsQuest::kLair); });
+            each_in_game([&](Player& player, int their_act) {
+                if (their_act == 1 && std::ranges::contains(credited, player.party)) tombs.duriel_died(quests(), true);
+            });
             // FUN_0059d050 at 0x59d15c: the registered prison door starts opening now.
             if (level->id == d2d::rules::SevenTombsQuest::kLair) {
                 const auto door = std::ranges::find(level->npcs, d2d::rules::object_ids::kTyraelDoor, &Npc::object_id);

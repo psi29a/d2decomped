@@ -420,9 +420,10 @@ lines after Tyrael, 13 took part, 14 by others, 15 closed.
 - **+0xa8** (`LAB_0059c760`): talk shut: Tyrael's → log 4; Jerhyn's 430 →
   log 1, his 442 → log 6; mark.
 - **Duriel's death** (+0xc0, `FUN_0059d050`): open → state 3, an
-  8-tick timer once (`LAB_0059cee0`: log 3 unless 3..5); players by him
-  (`FUN_0059cfb0`, the Lair) without bit 0 / 3 / 4 → bit 5; Tyrael talks
-  (data+0x18 2).
+  8-tick timer once (`LAB_0059cee0`: log 3 unless 3..5); the killer,
+  then (open or not) each player in the Lair (`FUN_0059cfb0`), without bit
+  0 / 3 / 4 / 5 → bit 5, each bringing their party's members in Act 2
+  (`LAB_0059cf20`); Tyrael talks (data+0x18 2).
 - **The orifice** (objects.txt 152, token HA, 3 x 3, one frame a mode;
   InitFn 21 at `0x59db50`, an entry of the InitFn table `0x731bc0` that
   Ghidra has no function for; OperateFn 25 `FUN_0059dc70`). In order:
