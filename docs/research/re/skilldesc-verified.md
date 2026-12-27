@@ -80,3 +80,9 @@ out. No 1.14d row that the sweep asks differs.
 It writes the length, then the damage line only when FUN_004e6f60 has a label
 for the skill's EType (`004edd3f`); d2d wrote fire's. Every 1.14d format 14
 skill has one.
+
+## Formats 41 and 51 with nothing to say
+
+Format 41 counts as written whatever FUN_004ecf50 does (a skill with no summon
+writes nothing); format 51 without a text writes a blank line. d2d returned
+false and wrote nothing. No 1.14d row is either.

@@ -390,7 +390,7 @@ inline bool desc_line(Builder& out, const d2d::rules::SkillTables& skill_tables,
             coloured(d2_format(text_a, { text_b }));
             break;
         case 41: {                                            // FUN_004ecf50: the Fire Golem's (MonStats 292) A1 damage + calc a - calc b
-            if (game_data.monsters.row(skill.summon) < 0) return false;
+            if (game_data.monsters.row(skill.summon) < 0) break;   // written all the same (case 0x29)
             const auto golem = summon(game_data.monsters.row("firegolem"));
             const int low = golem.a1_min + calc_a, high = golem.a1_max + calc_b;
             if (skill.etype >= 0 && skill.etype < 5) element_range({}, low, high);
@@ -430,8 +430,9 @@ inline bool desc_line(Builder& out, const d2d::rules::SkillTables& skill_tables,
             break;
         }
         // FUN_004e7930 (51) / FUN_004ecc80 (66): text a formatted with calc a. Without a text
-        // 66 writes nothing and 51 a blank line (0xf9e), but every 1.14d kind-51 line has one.
-        case 51: case 66: if (!text_a.empty()) { out.add(d2_format(text_a, { std::int64_t(calc_a) })); out.newline(); } break;
+        // 66 writes nothing and 51 a blank line (0xf9e).
+        case 51: out.add(d2_format(text_a, { std::int64_t(calc_a) })); out.newline(); break;
+        case 66: if (!text_a.empty()) { out.add(d2_format(text_a, { std::int64_t(calc_a) })); out.newline(); } break;
         case 53: case 54: case 55: case 56:                   // FUN_004ed3f0: the scroll / tome count, drawn on its own
             // FUN_004a9a90..: its search for the item ends in XOR EAX,EAX, so the count is always 0 (bugs.md).
             out.corner = d2_format(string_id(game_data, 0x1058), { std::int64_t(0) }) + "\n" + text_a;

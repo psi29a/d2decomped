@@ -33,8 +33,7 @@ NONE_TEXT = 0x1506
 TEXT_A, TEXT_B, MANA_TEXT = 0x1801, 0x1802, 0x1803
 # Every format d2d's desc_line has a case for; 44..46, 64, 65, 69, 74, 75 are
 # unused by 1.14d's SkillDesc and d2d writes nothing for them.
-NOT_YET = (41, 51)     # formats d2d writes otherwise
-FORMATS = tuple(f for f in (*range(1, 44), *range(47, 64), 66, 67, 68, 70, 71, 72, 73) if f not in NOT_YET)
+FORMATS = tuple(f for f in (*range(1, 44), *range(47, 64), 66, 67, 68, 70, 71, 72, 73))
 FIELDS = (
     "func level calc_a calc_b texts difficulty etype hitshift emin emax elen tohit mindam maxdam mana lvlmana "
     "manashift minmana summon hp_lo hp_hi a1_lo a1_hi aura_stat aura_value missile m_etype m_emin m_emax "
