@@ -27,7 +27,8 @@ packet of 0053e8f0 (0x59, names of 0..19 bytes; the calls after its queue,
 Then the unit batch, the builders that read units, rooms and lists (UnitRig says what is real and what scripted),
 each run over a stack filled with 0xaa so a byte it never writes shows: 0053bc90, 0053bcd0, 0053bd10, 0053e260, 0053e290,
 0053b5f0, 0053b710,
-0053c4a0, 0053c5d0, 0053d530.
+0053c4a0, 0053c5d0, 0053d530,
+0053c940, 0053d9c0, 0053db90, 0053ddc0, 0053de50, 0053df00.
 
 Hooked (their work is not claimed): 0x53_FD40 (game difficulty seed, returns a
 dword), 0x40_B430 / 0x40_B480 (pool, logged), 0x40_8A60 (fatal report, logged),
@@ -65,6 +66,8 @@ MUTATIONS = (
     "move-type-8-kept", "move-unknown-sent", "chase-type-1",
     "cast-last-room-missed", "cast-missing-unseen", "cast-alternate-low-byte", "cast-skill-32-bit",
     "level-tail-zero", "level-leader-ignored", "level-nobody-sent", "list-bound-0xff", "list-bound-0x101", "list-reversed",
+    "join-length-short", "join-word-20-zero", "relation-byte",
+    "party-null-id-zero", "portal-name-16", "portal-tail-zero", "portal-lost-sent",
 )
 mutation = None
 
@@ -923,10 +926,83 @@ def skill_list_cases(rig, rng, count):
     check(rig.run(0x53_C5D0, [], rig.make(rng, 0, xa8=0)), ([], [(FILE_STR, 0x53_C5EE, 0x55D)]), "0x53c5d0 no skill list")
 
 
+FIXED_PARTY = {
+    0x53_D9C0: (1, 7, [(0, 1, 0x65), (1, 4, "edx"), (5, 2, "a0")]),
+    0x53_DDC0: (1, 6, [(0, 1, 0x8B), (1, 4, "edx"), (5, 1, "a0")]),
+}
+
+
+def player(rig, rng, name=b""):
+    """A player whose data holds its name (+0) and its client (+0x9c)."""
+    data = rig.make(rng, 0, 0x100, x9c=rig.client)
+    rig.m.mu.mem_write(data, name + b"\0")
+    return rig.make(rng, 0, x14=data)
+
+
+def join_cases(rig, rng, count):
+    """FUN_0053c940: 0x5b, the player's name in 16 bytes and the client's two strings; then its pets (0x57_4F80)."""
+    for index in range(count):
+        name = text(rng, pick(index, (0, 1, 14, 15), rng, lambda: rng.randrange(16)))
+        first = text(rng, pick(index, (4, 3, 0, 1, 2), rng, lambda: rng.randrange(5)))
+        second = text(rng, pick(index, (0, 27, 1), rng, lambda: rng.randrange(28)))
+        unit = player(rig, rng, name)
+        other = rig.make(rng, rng.getrandbits(32), 0x500)
+        four = (first + b"\0\x77\x77\x77")[:4]                # whole, as the client keeps them: what follows a NUL is not text
+        rig.m.mu.mem_write(other + 0x460, four + second + b"\0")
+        rig.stat, rig.party = rand_word(rng), rng.choice((0, 0xFFFF, rng.getrandbits(16)))
+        word = rig.m.r16(other + 0x45E)
+        got = rig.run(0x53_C940, [other], unit)
+        size = 0x24 + len(first) + len(second) - (1 if mut("join-length-short") else 0)
+        want = (b"\x5b" + u(size, 2) + u(rig.m.r32(unit + 0xC), 4) + u(rig.m.r32(unit + 4), 1) + name.ljust(16, b"\0")
+                + u(rig.stat, 2) + u(rig.party, 2) + bytes(4) + u(0 if mut("join-word-20-zero") else word, 2)
+                + first + b"\0" + second + b"\0")
+        check((got, rig.asked), (sent(rig, want), [("stat", unit, 0xC, 0), ("party", unit), ("pets", rig.client, unit)]), "0x53c940")
+        yield (0x53_C940, [rig.m.r32(unit + 0xC), rig.m.r32(unit + 4), rig.stat, rig.party, word, shown(name), shown(four),
+                           shown(second)], got)
+
+
+def relation_cases(rig, rng, count):
+    """FUN_0053de50 (0x8c) and FUN_0053df00 (0x8d): ECX is the player told, whose client gets the packet. And 0x65, 0x8b."""
+    yield from fixed_layouts(rig, rng, count, FIXED_PARTY)
+    for index in range(count):
+        told = player(rig, rng)
+        edx = rand_word(rng)
+        stack = [rand_word(rng), rand_word(rng)]
+        got = rig.run(0x53_DE50, stack, edx, told)
+        check(got, sent(rig, b"\x8c" + u(edx, 4) + u(stack[0], 4) + u(stack[1], 1 if mut("relation-byte") else 2)), "0x53de50")
+        yield 0x53_DE50, [edx, *stack], got
+        about = 0 if index % 8 == 7 else rig.make(rng, 0)
+        rig.party = rng.choice((0, 0xFFFF, rng.getrandbits(16)))
+        ident = rig.m.r32(about + 0xC) if about else 0 if mut("party-null-id-zero") else 0xFFFFFFFF
+        got = rig.run(0x53_DF00, [], about, told)
+        check((got, rig.asked), (sent(rig, b"\x8d" + u(ident, 4) + u(rig.party, 2)), [("party", about)]), "0x53df00")
+        yield 0x53_DF00, [ident, rig.party], got
+
+
+def portal_cases(rig, rng, count):
+    """FUN_0053db90: 0x82 when the portal and its owner are both in the game; what follows the name is the stack's."""
+    for index in range(count):
+        name = text(rng, pick(index, (0, 1, 14, 15, 16, 17), rng, lambda: rng.randrange(16)))
+        owner, portal = player(rig, rng, name), rig.make(rng, 2)
+        stack = [rand_word(rng), rand_word(rng)]
+        rig.owner = rig.m.r32(owner + 0xC)
+        rig.units = {(2, stack[0]): portal, (0, rig.owner): owner}
+        lost = {6: (2, stack[0]), 7: (0, rig.owner)}.get(index % 8)
+        rig.units.pop(lost, None)
+        got = rig.run(0x53_DB90, stack, rig.client, rig.game)
+        kept = name[:16 if mut("portal-name-16") else 15]
+        fill = b"\0" if mut("portal-tail-zero") else bytes([STACK_FILL])
+        want = b"\x82" + u(rig.owner, 4) + (kept + b"\0").ljust(16, fill)[:16] + u(stack[0], 4) + u(stack[1], 4)
+        check(got, sent(rig, want) if lost is None or mut("portal-lost-sent") else ([], []), "0x53db90")
+        if lost is None:
+            yield 0x53_DB90, [rig.owner, *stack, shown(name)], got
+
+
 UNIT_GROUPS = (
     fixed_cases, object_cases,
     move_cases,
     cast_cases, skill_level_cases, skill_list_cases,
+    join_cases, relation_cases, portal_cases,
 )
 
 
@@ -1094,7 +1170,9 @@ def inc(count):
     print("// 53b710, 53b5f0: EDX, the stack words, the path's type, its end (53b710) or the monster's place, stat 0x43,")
     print("// the path's byte +0x91; 53d530: EDX, the stack words, 1 when the client can't see the target, its place;")
     print("// 53c4a0: the unit's type and id, the stack words, the bonus; 53c5d0: the unit's id, then a skill and its")
-    print("// level each (- an empty string).")
+    print("// level each; 53d9c0, 53ddc0, 53de50 as a builder; 53df00: the id, party; 53c940: the id, class, level, party,")
+    print("// word, name, the client's four bytes and string; 53db90: the owner's id, the stack words, its name (- an")
+    print("// empty string).")
     for line in lines:
         print(f'    "{line}",')
 

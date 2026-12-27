@@ -12,6 +12,7 @@
 #include <cstdint>
 #include <optional>
 #include <span>
+#include <string_view>
 #include <vector>
 
 namespace d2d::net::d2gs::scmd {
@@ -172,5 +173,27 @@ auto skill_level(std::uint8_t unit_type, std::uint32_t unit_id, std::uint16_t sk
 // 0x94 skill list: every skill with its base level; nullopt at 256 or more, fatal in game.exe.
 struct SkillEntry { std::uint16_t skill = 0; std::uint8_t level = 0; };
 auto skill_list(std::uint32_t unit_id, std::span<const SkillEntry> skills) -> std::optional<Bytes>;
+
+// 0x5b a player joined. The strings end at a NUL or their end; the name keeps 15 bytes.
+struct PlayerJoin {
+    std::uint32_t player_id = 0;
+    std::uint8_t class_id = 0;
+    std::string_view name;
+    std::uint16_t level = 0;
+    std::uint16_t party = 0xffff;    // 0xffff none
+    std::uint16_t word_20 = 0;
+    std::string_view first, second;  // from +0x22: the client's own two strings
+};
+auto player_joined(const PlayerJoin& join) -> Bytes;
+// 0x65 the roster's sort key.
+auto roster_key(std::uint32_t player_id, std::uint16_t key) -> Bytes;
+// 0x82 a portal's owner: the end in the receiver's area and the other. The name keeps 15 bytes.
+auto portal_owner(std::uint32_t owner_id, std::string_view name, std::uint32_t here_id, std::uint32_t there_id) -> Bytes;
+// 0x8b the party button's state toward a player.
+auto relationship(std::uint32_t player_id, std::uint8_t state) -> Bytes;
+// 0x8c a player's relation flags toward another.
+auto player_relation(std::uint32_t player_id, std::uint32_t toward_id, std::uint16_t flags) -> Bytes;
+// 0x8d a player's party, 0xffff none (kNoUnitId for no player).
+auto assign_party(std::uint32_t player_id, std::uint16_t party) -> Bytes;
 
 } // namespace d2d::net::d2gs::scmd

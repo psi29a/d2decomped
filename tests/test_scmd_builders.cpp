@@ -6,6 +6,7 @@
 #include <d2gs/scmd.hpp>
 #include <d2gs/wire.hpp>
 
+#include <algorithm>
 #include <cstddef>
 #include <cstdint>
 #include <cstdio>
@@ -53,6 +54,7 @@ auto said(const std::optional<Bytes>& packet, unsigned site) -> std::string {
 
 auto u8(std::uint32_t word) -> std::uint8_t { return static_cast<std::uint8_t>(word); }
 auto u16(std::uint32_t word) -> std::uint16_t { return static_cast<std::uint16_t>(word); }
+auto word_of(const std::string& hex) -> std::uint32_t { return std::uint32_t(std::stoul(hex, nullptr, 16)); }
 
 // EDX first, then the stack words; each builder reads them at its own widths.
 const std::map<unsigned, std::function<std::string(const Words&)>> kBuilders = {
@@ -144,6 +146,10 @@ const std::map<unsigned, std::function<std::string(const Words&)>> kBuilders = {
     { 0x53dfb0, [](const Words& arg) { return to_hex(scmd::corpse(u8(arg[2]), arg[0], arg[1])); } },
     { 0x53e020, [](const Words&) { return to_hex(scmd::pong()); } },
     // the unit batch: its arguments are the ones scmd_senders.py's header lists
+    { 0x53d9c0, [](const Words& arg) { return to_hex(scmd::roster_key(arg[0], u16(arg[1]))); } },
+    { 0x53ddc0, [](const Words& arg) { return to_hex(scmd::relationship(arg[0], u8(arg[1]))); } },
+    { 0x53de50, [](const Words& arg) { return to_hex(scmd::player_relation(arg[0], arg[1], u16(arg[2]))); } },
+    { 0x53df00, [](const Words& arg) { return to_hex(scmd::assign_party(arg[0], u16(arg[1]))); } },
     { 0x53bc90, [](const Words& arg) { return to_hex(scmd::map_hide(u8(arg[0]), u16(arg[1]), u16(arg[2]))); } },
     { 0x53bcd0,
       [](const Words& arg) {
@@ -189,6 +195,27 @@ const std::map<unsigned, std::function<std::string(const Words&)>> kBuilders = {
 const std::map<unsigned, std::size_t> kRecords = {
     { 0x53c8d0, 0x28 }, { 0x53c900, 10 }, { 0x53d700, 0x61 }, { 0x53d710, 6 }, { 0x53d780, 8 }, { 0x53d7e0, 15 }, { 0x53d8d0, 7 },
     { 0x53d960, 0x15 }, { 0x53dfe0, 2 }, { 0x53e060, 0x1a },
+};
+
+auto text_of(const std::string& hex) -> std::string {
+    std::string text;
+    if (hex == "-") return text;
+    for (const std::uint8_t byte : from_hex(hex)) text += static_cast<char>(byte);
+    return text;
+}
+
+// The builders with byte strings among their arguments (`-` an empty one).
+const std::map<unsigned, std::function<std::string(const std::vector<std::string>&)>> kTextBuilders = {
+    { 0x53c940,
+      [](const std::vector<std::string>& args) {
+          const std::string name = text_of(args.at(5)), first = text_of(args.at(6)), second = text_of(args.at(7));
+          return to_hex(scmd::player_joined({ word_of(args.at(0)), u8(word_of(args.at(1))), name, u16(word_of(args.at(2))),
+                                              u16(word_of(args.at(3))), u16(word_of(args.at(4))), first, second }));
+      } },
+    { 0x53db90,
+      [](const std::vector<std::string>& args) {
+          return to_hex(scmd::portal_owner(word_of(args.at(0)), text_of(args.at(3)), word_of(args.at(1)), word_of(args.at(2))));
+      } },
 };
 
 // The bytes game.exe never writes are its stack's, filled with 0xaa for the fixture; d2d sends zeros there. From
@@ -241,6 +268,8 @@ auto check_line(const std::string& line) -> bool {
         const Bytes name = args.at(4) == "-" ? Bytes{} : from_hex(args.at(4));
         const auto word = [&](std::size_t index) { return std::uint32_t(std::stoul(args.at(index), nullptr, 16)); };
         got = to_hex(scmd::assign_player(word(0), u8(word(1)), name, u16(word(2)), u16(word(3))));
+    } else if (const auto texts = kTextBuilders.find(address); texts != kTextBuilders.end()) {
+        got = texts->second(args);
     } else if (const auto copy = kRecords.find(address); copy != kRecords.end()) {
         got = to_hex(scmd::record(from_hex(args.at(0)), copy->second));
     } else {
@@ -254,6 +283,10 @@ auto check_line(const std::string& line) -> bool {
         got = builder->second(words);
     }
     if (address == 0x53c4a0) want = with_unwritten_zero(want, 11, 1);
+    if (address == 0x53db90) {
+        const std::size_t kept = std::min<std::size_t>(text_of(args.at(3)).size(), 15);
+        want = with_unwritten_zero(want, 5 + kept + 1, 15 - kept);
+    }
     if (got == want) return true;
     std::fprintf(stderr, "mismatch: %s\n  d2d: %s\n", line.c_str(), got.c_str());
     return false;

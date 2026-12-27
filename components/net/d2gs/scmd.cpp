@@ -17,6 +17,7 @@
 #include <initializer_list>
 #include <optional>
 #include <span>
+#include <string_view>
 #include <utility>
 
 namespace d2d::net::d2gs::scmd {
@@ -628,6 +629,84 @@ auto skill_list(std::uint32_t unit_id, std::span<const SkillEntry> skills) -> st
         put_u16(out, entry.skill);
         put_u8(out, entry.level);
     }
+    return out;
+}
+
+namespace {
+
+// The part of a text before its NUL, which is all a C string holds.
+auto c_text(std::string_view text) -> std::string_view { return text.substr(0, text.find('\0')); }
+auto put_c_text(Bytes& out, std::string_view text) -> void {
+    for (const char letter : c_text(text)) put_u8(out, static_cast<std::uint8_t>(letter));
+    put_u8(out, 0);
+}
+
+} // namespace
+
+// FUN_0053c940 (EDX the player, a0 its client): 0x5b, u16 the length, the player's id (+3), class (+7), name (+8),
+// level (+0x18, stat 0xc), party (+0x1a, FUN_00554630), two zero words, the client's word +0x45e (+0x20), then its
+// strings at +0x460 (four bytes) and +0x464.
+// Deviation: game.exe's name copy has no bound, so one of 16 bytes or more runs over the fields after it; cut here.
+// After its queue game.exe also sends the player's pets (0x7a / 0x81) to the client told: the caller's here.
+auto player_joined(const PlayerJoin& join) -> Bytes {
+    Bytes out{ 0x5b };
+    put_u16(out, 0);
+    put_u32(out, join.player_id);
+    put_u8(out, join.class_id);
+    put_name(out, c_text(join.name), 16);
+    put_u16(out, join.level);
+    put_u16(out, join.party);
+    put_u32(out, 0);
+    put_u16(out, join.word_20);
+    put_c_text(out, join.first);
+    put_c_text(out, join.second);
+    out[1] = static_cast<std::uint8_t>(out.size());
+    out[2] = static_cast<std::uint8_t>(out.size() >> 8);
+    return out;
+}
+
+// FUN_0053d9c0: 0x65, u32 EDX, u16 a0.
+auto roster_key(std::uint32_t player_id, std::uint16_t key) -> Bytes {
+    Bytes out{ 0x65 };
+    put_u32(out, player_id);
+    put_u16(out, key);
+    return out;
+}
+
+// FUN_0053db90: 0x82, the owner's id, its name (+5, bound 16), u32 a0 (+0x15), u32 a1 (+0x19). It finds the portal a0
+// and its owner in the client's game and sends nothing without both; the caller here has them.
+// Deviation: game.exe never writes the bytes after the name's NUL, so its stack's go out; zero here.
+auto portal_owner(std::uint32_t owner_id, std::string_view name, std::uint32_t here_id, std::uint32_t there_id) -> Bytes {
+    Bytes out{ 0x82 };
+    put_u32(out, owner_id);
+    put_name(out, c_text(name), 16);
+    put_u32(out, here_id);
+    put_u32(out, there_id);
+    return out;
+}
+
+// FUN_0053ddc0: 0x8b, u32 EDX, u8 a0.
+auto relationship(std::uint32_t player_id, std::uint8_t state) -> Bytes {
+    Bytes out{ 0x8b };
+    put_u32(out, player_id);
+    put_u8(out, state);
+    return out;
+}
+
+// FUN_0053de50 (ECX the player told): 0x8c, u32 EDX, u32 a0, u16 a1.
+auto player_relation(std::uint32_t player_id, std::uint32_t toward_id, std::uint16_t flags) -> Bytes {
+    Bytes out{ 0x8c };
+    put_u32(out, player_id);
+    put_u32(out, toward_id);
+    put_u16(out, flags);
+    return out;
+}
+
+// FUN_0053df00 (ECX the player told, EDX the player): 0x8d, its id (-1 for none), its party (FUN_00554630).
+auto assign_party(std::uint32_t player_id, std::uint16_t party) -> Bytes {
+    Bytes out{ 0x8d };
+    put_u32(out, player_id);
+    put_u16(out, party);
     return out;
 }
 
