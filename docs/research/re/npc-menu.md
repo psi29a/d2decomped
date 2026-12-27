@@ -273,6 +273,14 @@ rewritten from Clear Screen's two keys (key function 0x26, controls.md;
 | 0x102 character | `FUN_004b7a90` | (above) |
 | 0x200 move | `FUN_004b7270` | past the 80 ms: each widget's `+0x14`; a widget taking it takes the message, none moves the hovered line (`FUN_004b7200`, the message left) |
 
+- A line runs on the **release**, not the press, and it's the line under the mouse
+  then: press one, slide to another and let go, and the other runs; let go off
+  every line and none does. A press in the box off every line (the title, the
+  margins) does nothing. Run for real by `tools/emu/npc_menu_click.py
+  --mutation-check` (moves, presses and releases on boxes of 1 to 7 lines, from
+  0 ms on). **Not ported:** d2d (update.cpp, the `npc_menu.npc >= 0 && mouse.press_this_frame`
+  branch) runs the line on the press, and a press in the box off every line shuts
+  the menu; its moves are silent.
 - `FUN_004b7570` (EAX the message, one stack flag): takes it; with the
   flag, once the dialog has been drawn 5 times (`+0x54` ≥ 5, as Esc's
   `FUN_004b76d0`), the close callback `+0x60` and `FUN_00453ae0`.
