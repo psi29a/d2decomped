@@ -104,3 +104,24 @@ requests within 50 lines (#1342, #1321).
 
 Also read, not traced further: d2d's 0x42 case drops its cursor item without
 looking at the unit the packet names.
+
+## Equipped items (FUN_004c23e0, 4c3380, 4c3760, 4c3980, 4c4740)
+
+FUN_004c23e0 walks a unit's inventory and, for each item in a body grid or
+usable carried one, takes it out and puts it back (its set lists and stats
+with it). The other four are 0x9d actions (dispatcher FUN_0045ec70, read, not
+run): 8 (4c3380), 9 with header flag 0x80 (4c3760), 0x17 (4c3980, through
+FUN_004c3b00) and 0x11 (4c4740). Where they run the set lists (FUN_00663cc0
+(unit, item, 1, 1)) it is on the item FUN_0063ad90 hands back for the one put
+on; 4c3980 does not run them. That is what `character.cpp`'s set_lists_worn
+comment says. For the client's own player, body slots 4 and 5 clear the words
+0x7c78a8 / 0x7c78ac (4c3380, 4c4740).
+
+Checked: `tools/emu/item_client_equip.py` (1500 random cases each; every
+hooked call's arguments, the cleared words, the assert lines). A mercenary's
+or another player's item takes the same paths with the client's own player
+being someone else.
+
+Not covered: the callees' work (the equipment check, the lists, the grids).
+d2d keeps each owner's items in a map (`session/item_reconcile.cpp`) with no
+unit, inventory or grid, so nothing is diffed.
