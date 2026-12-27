@@ -170,7 +170,8 @@ int main(int argc, char** argv) try {
     d2d::test::TestData test;
     auto& types = test.data.monsters.types;
     types.resize(std::max<std::size_t>(types.size(), 0x230));
-    test.data.mon_bin.resize(0x230);
+    test.data.mon_bin.resize(0x2c6);
+    for (const std::size_t uber : { std::size_t{ 0x2c0 }, std::size_t{ 0x2c1 }, std::size_t{ 0x2c5 } }) test.data.mon_bin[uber] = uber;   // act5_kill looks them up: no case's boss
     for (const std::size_t row : { std::size_t{ 0x1f }, std::size_t{ d2d::rules::BetrayalQuest::kNihlathak }, std::size_t{ 0x21c }, std::size_t{ d2d::rules::EveQuest::kBaal } }) {
         types[row].base = int(row);
         test.data.mon_bin[row] = row;
