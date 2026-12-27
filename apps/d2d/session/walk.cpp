@@ -543,6 +543,7 @@ auto ClientSession::walk(const Mouse& mouse, bool over_ui, Audio& audio, std::ui
             }
             world.split_levels = lan_host.has_value();     // hosting: each player on their own level (lan-host stage 9)
             world.turn_done = world.split_levels ? std::function<void()>([this] { lan_publish(); }) : std::function<void()>{};
+            world.fight.screen = tick_screen();
             world.tick(orders, world_ms + kTickMs, world_ms);
             world_ms += kTickMs;
             ticked = true;
