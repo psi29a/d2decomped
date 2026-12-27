@@ -21,6 +21,7 @@
 #include "screen.hpp"
 #include "ui.hpp"
 
+#include <automap_fade.hpp>
 #include <combat.hpp>
 #include <cues.hpp>
 #include <d2s_items.hpp>
@@ -719,11 +720,15 @@ Lighting frame_light(const Scene& scene, const View& view, float cam_x, float ca
 // The automap's options from Options -> Automap (kept in d2d.cfg, as
 // game.exe keeps them in the registry) and this frame's marks.
 auto ClientSession::automap_frame() -> void {
-        const auto& values = game_menu.value[4];
+        auto& values = game_menu.value[4];
         // 0x4576f0, 0x457740, 0x457750, 0x457780, 0x4577b0, 0x4577c0, 0x4577e0, 0x4577f0, 0x45a710, 0x45a720,
         // 0x47d370, 0x47d3b0, 0x47d3f0, 0x47d430, 0x47d480, 0x47d4a0, 0x47d4d0: the options' getters and
         // setters, out of range 0.
         automap.mini = character.expansion ? values[1] : 0;
+        // The mini map turns Centre into another value, unsaved (rules::AutomapFade). Held for the whole run, as
+        // game.exe's globals are.
+        static d2d::rules::AutomapFade fade;
+        values[2] = fade.frame(values[2], automap.mini == 1, automap.open);
         automap.fade = values[2];
         automap.center = values[3] != 0;
         automap.party = values[4] != 0;
@@ -827,7 +832,7 @@ auto ClientSession::automap_frame() -> void {
         }
         if (character.expansion) automap.lines.push_back(string_id(*scene, 0x58ca));
         const std::array<std::pair<std::string, std::string>, 6> now = { {
-            { "automap_mode", std::to_string(values[1]) }, { "automap_fade", std::to_string(values[2]) }, { "automap_center", std::to_string(values[3]) },
+            { "automap_mode", std::to_string(values[1]) }, { "automap_fade", std::to_string(fade.saved) }, { "automap_center", std::to_string(values[3]) },
             { "automap_party", std::to_string(values[4]) }, { "automap_names", std::to_string(values[5]) }, { "automap_left", automap.left ? "1" : "0" } } };
         if (now != automap_saved) {
             if (automap_saved_once && !cfg_file.empty() && !d2d::userdir::save_cfg(cfg_file, { now.begin(), now.end() }))

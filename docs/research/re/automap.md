@@ -455,9 +455,10 @@ dropped, otherwise the cel decides.
     corner.
   - Fade (`FUN_004576c0`, Fade Automap cycles it): Centre gives cels
     within an octagon of 150 round the centre draw mode 2 / 1 / 0 (from
-    100 / 50 in). Everything is mode 1. d2d's Auto is 2 in town (mini: 1)
-    and its mini map takes Centre as Everything; game.exe goes by the act
-    and by when Centre was chosen (automap-verified.md "Differs").
+    100 / 50 in). Everything is mode 1. Auto is 2 in acts 1 and 3
+    (mini: 1), else whole. The mini map has no Centre: it becomes nothing
+    when a value was chosen since the start, else Everything, and the saved
+    value stays (automap-verified.md "The cel draws").
   - Marks (`ClientSession::automap_frame`) as the table above: the player's
     corpses, our merc and pets (PetType automap), interacting NPCs with
     their names in gold (Names on), town portals and red ones, the other

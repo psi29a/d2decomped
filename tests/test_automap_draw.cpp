@@ -3,7 +3,7 @@
 // test-sources: apps/d2d/panels/panels.cpp apps/d2d/render/canvas.cpp apps/d2d/render/draw_list.cpp apps/d2d/common.cpp apps/d2d/items/items.cpp apps/d2d/scene.cpp apps/d2d/panels/pad_prompt.cpp apps/d2d/input/pad_glyph.cpp apps/d2d/load.cpp apps/d2d/ui.cpp apps/d2d/scene/render.cpp
 // test-includes: apps/d2d
 // The automap's cel draws (draw_automap) against game.exe's FUN_00459700 / FUN_00459440: each cel's file, place,
-// draw mode, clip box and order. The fixture holds only what the two agree on: any fade but centre on the mini map. Elsewhere they differ (docs/research/re/automap-verified.md),
+// draw mode, clip box and order. The fixture holds only what the two agree on: every fade. Elsewhere they differ (docs/research/re/automap-verified.md),
 // which --cases shows on the case lines of tools/emu/automap_draw.py. Cels are blank stand-ins of the files' sizes.
 // Needs no game data.
 #include "panels/gamemenu.hpp"
@@ -15,6 +15,7 @@
 
 #include "case_input.hpp"
 
+#include <automap_fade.hpp>
 #include <dc6.hpp>
 #include <palette.hpp>
 
@@ -77,7 +78,9 @@ std::string answer(const Scene& scene, const std::string& line) {
     Automap automap;
     automap.open = true;
     automap.mini = mini;
-    automap.fade = fade;
+    // The session's value: the oracle's fade is what 0x7a51a8 holds, chosen 0x7a51ac.
+    d2d::rules::AutomapFade held{ .drawn = fade, .chosen = chosen, .saved = fade };
+    automap.fade = held.frame(fade, mini != 0, true);
     automap.panel_side = side;
     automap.left = left != 0;
     automap.portraits = portraits != 0;

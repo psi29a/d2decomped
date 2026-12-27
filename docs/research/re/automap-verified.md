@@ -37,7 +37,7 @@ Checked: `tools/emu/automap_draw.py` and `draw_automap`
 3000 layers, both screen sizes, both map sizes, four fades, both side panels,
 the left mini map, portraits, all four cel files. game.exe agrees with the
 reading above on all of them. The frozen test holds 80 layers d2d agrees on
-(any fade but centre on the mini map; on and past the edges, added in any order:
+(every fade; on and past the edges, added in any order:
 `Automap::add` keeps them in the trees').
 
 Not covered: the DC6 draw itself (FUN_004f6510: its clipping, blend tables and
@@ -45,15 +45,15 @@ pixels), the cels' real sizes (stand-ins of automap.md's sizes), cells sharing
 a place (the drop rule is `automap_tree.py`'s), and the scroll beyond what
 `automap_scroll.py` checks.
 
-### Differs, not fixed
-
-d2d still differs in the ways below (tried locally, then reverted: with all of
-them it differs on no case). All are in `draw_automap`:
-
-1. **Mini map with Centre fade.** d2d always takes Everything. game.exe takes
-   no fade when the option was set this session, Everything when it came from
-   the registry; `Automap` needs to know which, and the rewrite also stays
-   when the map goes back to full size.
+d2d's Fade Automap values (`rules::AutomapFade`, held in
+`ClientSession::automap_frame`) against FUN_0045a4c0, FUN_004576f0,
+FUN_004576c0 and the hotkey 0x468a70: `tools/emu/automap_fade.py`, 2000 runs;
+`tests/test_automap_fade.cpp` holds 60. The mini map's rewrite changes what is
+drawn (and what the menu shows), never the saved value; a choice of Centre
+made while the mini map is on is saved as nothing or everything. Not mirrored:
+game.exe loads the saved value again for each game (FUN_0045a4c0), d2d once a
+run; and d2d rewrites when the map is drawn, not when the menu only reads the
+value with the map off.
 
 ## Unit marks (FUN_0045a860, FUN_00459bc0, FUN_0045a7f0, FUN_0045a760, FUN_0045a620)
 

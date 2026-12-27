@@ -1021,9 +1021,10 @@ void draw_automap(const Canvas& framebuffer, const Scene& scene, const Automap& 
     // Portraits off, the box pokes 0x15 above the screen; D2GFX clips its
     // draws to the screen, so only the pixel writes stop at row 0.
     const int draw_y0 = std::max(clip_y0, 0);
-    // The fade (FUN_004576c0's mode; mini takes Centre as Everything):
-    // draw modes 0 / 1 / 2 (a quarter, half, three quarters seen), 5 whole.
-    const int fade = mini && automap.fade == 1 ? 2 : automap.fade;
+    // The fade (FUN_004576c0's mode; the session has put the mini map's Centre
+    // away, rules::AutomapFade): draw modes 0 / 1 / 2 (a quarter, half, three
+    // quarters seen), 5 whole.
+    const int fade = automap.fade;
     const auto mode_of = [&](int x, int y) {
         if (fade == 2) return 1;
         if (fade == 3) return automap.act == 0 || automap.act == 2 ? (mini ? 1 : 2) : 5;   // acts 1 and 3 (FUN_004576c0's mode 3)
