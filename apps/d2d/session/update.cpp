@@ -17,6 +17,7 @@
 #include "panels/belt_popup.hpp"
 #include "panels/controls.hpp"
 #include "panels/mini_panel.hpp"
+#include "panels/npc_menu_mouse.hpp"
 #include "panels/panels.hpp"
 #include "panels/party.hpp"
 #include "panels/storage_close.hpp"
@@ -253,7 +254,14 @@ auto ClientSession::update(const Canvas& framebuffer, const Mouse& frame_mouse, 
         }
         // A move over the NPC menu's lines selects the line under it, none off them (FUN_004b7200); before that
         // the first choosable line stays lit (FUN_004b85f0, FUN_004b82f0).
-        if (npc_menu.npc >= 0) npc_menu.track_mouse(mouse.x, mouse.y, touch_enabled ? touch::kNpcLinePad : 0);
+        // The mouse follows game.exe's menu (npc_menu_mouse.hpp); a finger and a pad keep d2d's own rules.
+        const bool by_mouse = last_device == touch::LastDevice::MouseKeyboard;
+        const int menu_pad = touch_enabled ? touch::kNpcLinePad : 0;
+        if (npc_menu.npc >= 0) {
+            if (!npc_menu.opened_ms) npc_menu.opened_ms = frame_ms;
+            if (!by_mouse) npc_menu.track_mouse(mouse.x, mouse.y, menu_pad);
+            else if (npc_menu.mouse_moved(mouse.x, mouse.y)) npc_menu.mouse_event(MenuEvent::kMove, mouse.x, mouse.y, menu_pad, frame_ms);
+        }
         if (!gold_box && !game_menu.open) {
             // At most 255 units (the edit box's wchar buffer), each a code-page byte: the window is ANSI, so WM_CHAR
             // hands the box bytes (tbl::box_units, FUN_0047ca70).
@@ -868,8 +876,7 @@ auto ClientSession::update(const Canvas& framebuffer, const Mouse& frame_mouse, 
             mouse.press_this_frame = false;
             press_on_ui = true;                                        // held on, it walks no one behind the box
         }
-        // An open NPC menu takes every click: an entry runs its action,
-        // anything else closes it.
+        // An open NPC menu takes every click: an entry runs its action, a click outside the box closes it.
         bool menu_click = false;
         if (g_drawn.level == level) {                                 // drawn last frame, in this level: flag 0x20000
             automap_mark(automap_reveal, *level, g_drawn.cells);
@@ -1027,6 +1034,23 @@ auto ClientSession::update(const Canvas& framebuffer, const Mouse& frame_mouse, 
                 }
             }
         };
+        // The menu's line this frame's click runs, -1 to shut it, nothing while it stays. The mouse runs the
+        // line it's let go on, after a press in the box (FUN_004b73e0, FUN_004b72e0); a finger or a pad's A
+        // runs the one under it on the press, and shuts the menu off every line.
+        const auto menu_picked = [&]() -> std::optional<int> {
+            if (npc_menu.npc < 0) return std::nullopt;
+            if (mouse.press_this_frame) {
+                menu_click = true;                        // the click is the menu's, not a walk
+                menu_press = true;                        // ... and its release (a store button under it)
+                if (!by_mouse) return npc_menu.line_at(mouse.x, mouse.y, menu_pad);
+                npc_menu.mouse_event(MenuEvent::kPress, mouse.x, mouse.y, menu_pad, frame_ms);
+                if (npc_menu.pressed && !npc_menu.takes_press(mouse.x, mouse.y)) return -1;
+            }
+            if (!mouse.release_this_frame || !npc_menu.pressed) return std::nullopt;
+            menu_click = true;
+            const int line = npc_menu.mouse_event(MenuEvent::kRelease, mouse.x, mouse.y, menu_pad, frame_ms).run;
+            return line >= 0 ? std::optional(line) : std::nullopt;
+        };
         // 0x4a0770: the speech over: its voice cut, then the menu.
         const bool speech_press = speech.npc >= 0 && (mouse.press_this_frame || mouse.rpress_this_frame);
         const bool on_talker = speech_press && !touch_enabled && !pad_playing && hovered_npc == speech.npc;
@@ -1056,10 +1080,8 @@ auto ClientSession::update(const Canvas& framebuffer, const Mouse& frame_mouse, 
             if (mouse.release_this_frame) list_release();   // let go in the same frame: game.exe takes its messages in order
         } else if (npc_menu.list && mouse.release_this_frame && (npc_menu.list->pressed >= 0 || npc_menu.list->part != d2d::rules::ListPart::kNone)) {
             list_release();
-        } else if (npc_menu.npc >= 0 && mouse.press_this_frame) {
-            menu_click = true;                            // the click is the menu's, not a walk
-            menu_press = true;                            // ... and its release (a store button under it)
-            const int line_index = npc_menu.line_at(mouse.x, mouse.y, touch_enabled ? touch::kNpcLinePad : 0);
+        } else if (const auto picked = menu_picked()) {
+            const int line_index = *picked;
             const auto action = line_index >= 0 ? npc_menu.lines[std::size_t(line_index)].action : NpcMenuState::kClose;
             const int npc_menu_arg = line_index >= 0 ? npc_menu.lines[std::size_t(line_index)].arg : -1;
             const int who = npc_menu.npc;
@@ -1076,11 +1098,11 @@ auto ClientSession::update(const Canvas& framebuffer, const Mouse& frame_mouse, 
                 send(cmd::OpenTrade{ who, action == NpcMenuState::kGamble });
             } else if (action == NpcMenuState::kTalk) {
                 npc_menu = open_talk_menu(*scene, *level, who, screen_x, screen_y, npc_quest);
-                npc_menu.track_mouse(mouse.x, mouse.y, touch_enabled ? touch::kNpcLinePad : 0);   // seed the mouse baseline: the next move selects
+                npc_menu.track_mouse(mouse.x, mouse.y, menu_pad);   // seed the mouse baseline: the next move selects
                 if (touch_enabled) layout_npc_menu_touch(*scene, npc_menu);
             } else if (action == NpcMenuState::kRespec) {
                 npc_menu = open_respec_menu(*scene, who, screen_x, screen_y);
-                npc_menu.track_mouse(mouse.x, mouse.y, touch_enabled ? touch::kNpcLinePad : 0);   // seed the mouse baseline: the next move selects
+                npc_menu.track_mouse(mouse.x, mouse.y, menu_pad);   // seed the mouse baseline: the next move selects
                 if (touch_enabled) layout_npc_menu_touch(*scene, npc_menu);
             } else if (action == NpcMenuState::kRespecOk) {
                 send(cmd::Respec{ who });
@@ -1110,7 +1132,6 @@ auto ClientSession::update(const Canvas& framebuffer, const Mouse& frame_mouse, 
                     speech = start_speech(*scene, who, found->topics[std::size_t(topic)].string, frame_ms);   // 0x4b40d0, 0x4b5bc0
                 }
             }
-            menu_click = true;
         }
         // Store: tabs (80 wide, the panel's top 30) switch; the buttons press;
         // close (button 4 at non-repair vendors) closes.

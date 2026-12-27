@@ -221,8 +221,19 @@ try:
                 p = l.split("\t")
                 if p[0].lower() == text:
                     return int(p[1]), int(p[2])
+        # A line runs on the release, and it's the line under the mouse then; a
+        # press on the box's title does nothing (FUN_004b73e0, FUN_004b72e0).
+        lines = cmd("menu").splitlines()
+        title_x, title_y = (int(value) for value in lines[0].split("\t")[1:])
+        time.sleep(0.1); frames(2)                              # past the menu's first 80 ms
+        cmd(f"click {title_x} {title_y}"); frames(6)
+        assert cmd("menu").splitlines() == lines, "a click on the menu's title changed it"
         x, y = menu_line("talk")
-        cmd(f"move {x} {y}"); frames(2); cmd(f"click {x} {y}"); frames(6)
+        cmd(f"click {x} {y} down"); frames(6)
+        assert cmd("menu").splitlines() == lines, "a line ran on the press"
+        cmd(f"click {title_x} {title_y} up"); frames(6)
+        assert cmd("menu").splitlines() == lines, "a release off every line ran one"
+        cmd(f"click {title_x} {title_y} down"); frames(3); cmd(f"click {x} {y} up"); frames(6)
         assert menu_line("introduction"), "talk submenu did not open"   # 4 lines, more with quest topics
         x, y = menu_line("introduction")
         cmd(f"move {x} {y}"); frames(2); cmd(f"click {x} {y}"); frames(6)
