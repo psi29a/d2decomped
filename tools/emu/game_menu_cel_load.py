@@ -190,7 +190,7 @@ class Rig:
     def on_load(self, event):
         """The cel loader: the path it is handed and the flag beside it."""
         path = self.machine.cstr(event.mu.reg_read(emu.UC_X86_REG_ECX))
-        self.rows.append(("load", path, event.arg(0)))
+        self.rows.append(("load", path, event.mu.reg_read(emu.UC_X86_REG_EDX)))
         handle = self.handle_region + HANDLE_STEP * self.handles
         self.handles += 1
         return handle
@@ -215,7 +215,7 @@ class Rig:
     def on_release(self, event):
         """A record's release pointer: called with the record in ECX and 0 in EDX."""
         base = event.mu.reg_read(emu.UC_X86_REG_ECX) & 0xFFFFFFFF
-        self.rows.append(("release", (base - self.records) // RECORD_SIZE, event.arg(0)))
+        self.rows.append(("release", base - self.records, event.mu.reg_read(emu.UC_X86_REG_EDX)))
         return (0, 0)
 
     # ---- one run --------------------------------------------------------
@@ -313,7 +313,8 @@ class Model:
                     loaded += 1
 
             if release and self.m != "the_release_pointer_is_never_used":
-                rows.append(("release", index + 1 if self.m == "the_release_names_the_next_record" else index, 0))
+                rows.append(("release", (index + 1 if self.m == "the_release_names_the_next_record"
+                                        else index) * RECORD_SIZE, 0))
         return rows, bytes(image)
 
     def handle(self, number):
