@@ -585,6 +585,7 @@ struct ClientSession {
     // A seat's player joins with `character` / leaves (saved).
     void coop_join(int seat, const Character& joining);
     void coop_leave(int seat);
+    void coop_ending(int player_id);               // a partner took the last portal: their pad's player leaves (C->S 0x69)
     // Seat `seat`'s pad is gone: the skill its button held stops.
     void coop_let_go(int seat);
     // Typed text for a roster's name (Steam's keyboard on a Deck); whether one wants it.
@@ -1066,6 +1067,7 @@ struct ClientSession {
 
     // What the World told the client.
     void handle(const Event& event, Audio& audio, std::uint32_t frame_ms);
+    void shut_npc_windows(int npc);                // S->C 0x62 (0x4b5320): a quest took the NPC away
     // S->C 0x89 {event} (the quest event table 0x7129d8): 3 starts the staff's light show.
     void unique_event(int event, std::uint32_t frame_ms);
     // The light show's client missiles (FUN_004cd540): moving `step_x`, `step_y`
@@ -1085,6 +1087,7 @@ struct ClientSession {
     StaffShow staff_show;                // 0x46b100: the orifice it plays at, from when
     void staff_show_tick(std::uint32_t frame_ms);   // a client frame of it (FUN_004d6820 on the staff)
     int menu_after_speech = -1;                    // the NPC whose menu opens once its quest speech ends
+    std::vector<int> unclickable_npcs;             // Level::npcs indices a quest's 0x5d made unclickable (ev::OpenUI::unclickable), till the level changes
     bool questdone_sound = false;                  // the quest log's done animation began (draw → update)
     bool quest_log_was_open = false;               // UI 0xf last frame: shutting it marks the animations seen (FUN_004a28d0)
     int replay_speech = 0;                         // questlast: a quest message to play again

@@ -179,7 +179,7 @@ auto ClientSession::walk(const Mouse& mouse, bool over_ui, Audio& audio, std::ui
                                     break;
                                 }
                             }
-            if (net_game->movie >= 0) world.movie = std::exchange(net_game->movie, -1);
+            if (net_game->movie >= 0) hero.movie = std::exchange(net_game->movie, -1);
             // The host's states on us with a skill in their list: the client's state funcs run on them
             // (Hurricane's debris, Fight::hurricane_debris).
             hero.host_states.clear();
@@ -567,8 +567,15 @@ auto ClientSession::walk(const Mouse& mouse, bool over_ui, Audio& audio, std::ui
             const auto said = std::exchange(other->events, {});
             for (const auto& event : said)
                 if (std::holds_alternative<ev::MusicCue>(event)) handle(event, audio, frame_ms);
-            const auto opens = std::ranges::find_if(said, [](const Event& event) { return std::holds_alternative<ev::OpenUI>(event); });
-            if (opens == said.end()) continue;
+            // The last window asked for, unless a quest shut it again (S->C 0x62); a
+            // 0x5d's unclickable NPC is the shared screen's.
+            const Event* opens = nullptr;
+            for (const auto& event : said)
+                if (const auto* asked = std::get_if<ev::OpenUI>(&event)) {
+                    if (asked->kind == ev::OpenUI::unclickable) handle(event, audio, frame_ms);
+                    else opens = asked->kind == ev::OpenUI::shut ? nullptr : &event;
+                }
+            if (!opens) continue;
             if (!focus_free()) {
                 // A talk whose menu never shows ends at once: off the NPC's talkers; a stash's
                 // shuts as its close button would, or it stays their interaction (FUN_00564d50).
@@ -583,6 +590,17 @@ auto ClientSession::walk(const Mouse& mouse, bool over_ui, Audio& audio, std::ui
         }
         report_talk();
         if (net_game) net_quests(frame_ms);
+    }
+
+// The NPC's windows shut as S->C 0x62 does on the client (LAB_004b5320 ->
+// FUN_004b3c20: menu, store, item panel and speech); another NPC's stay.
+auto ClientSession::shut_npc_windows(int npc) -> void {
+        if (npc < 0) return;
+        if (store.npc == npc) { send(cmd::CloseTrade{}); store = {}; inv_open = false; }
+        if (npc_menu.npc == npc) npc_menu = {};
+        if (speech.npc == npc) speech = {};
+        if (use_item.npc == npc) use_item = {};
+        if (menu_after_speech == npc) menu_after_speech = -1;
     }
 
 // One World event on the client: its line, sound, panel or log entry (a quest's log
@@ -634,6 +652,7 @@ auto ClientSession::handle(const Event& event, Audio& audio, std::uint32_t frame
             prev_x += float(level_changed->from->world_x - level->world_x);
             prev_y += float(level_changed->from->world_y - level->world_y);
             npc_menu = {}; store = {}; speech = {}; waypoint = {}; use_item = {}; menu_after_speech = -1;
+            unclickable_npcs.clear();                             // its units come anew, clickable
             cairn_flash.reset();
             shake = {}; quest_quakes.clear(); audio.stop_quake();
             spark_trail.clear();                                  // the trails were the last level's
@@ -694,6 +713,14 @@ auto ClientSession::handle(const Event& event, Audio& audio, std::uint32_t frame
             return;
         }
         const auto& open_ui = std::get<ev::OpenUI>(event);
+        if (open_ui.kind == ev::OpenUI::shut) {   // S->C 0x62 (0x4b5320): a quest took the NPC away
+            shut_npc_windows(open_ui.npc);
+            return;
+        }
+        if (open_ui.kind == ev::OpenUI::unclickable) {   // the 0x5d with it (LAB_004a2c70 / LAB_004a2c90)
+            unclickable_npcs.push_back(open_ui.npc);
+            return;
+        }
         if (open_ui.kind == ev::OpenUI::stash) {
             report_storage_closes();                // a close earlier this frame first
             stash_open = inv_open = true; char_open = quest_log.open = false;

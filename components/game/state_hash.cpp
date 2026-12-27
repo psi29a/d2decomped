@@ -443,7 +443,7 @@ void put_player(Stream& out, const game::World::Player& player) {
     out.b(player.ghost); out.b(player.out); out.i(player.exp_lost); out.i(player.gold_lost); out.i(player.last_pmode);
     out.i(player.hand_status[0]); out.i(player.hand_status[1]);
     // P3c: the client-facing and voice members, the join flags, what the NPC window and the party screen left.
-    out.b(player.own_screen); out.b(player.sent_log_joined); out.b(player.later_join);
+    out.b(player.own_screen); out.b(player.sent_log_joined); out.b(player.later_join); out.i(player.movie);
     out.i(player.voice_level); out.t(player.voice_level_at); out.i(player.voice_checked); out.t(player.voice_until); out.t(player.swung_at);
     for (std::size_t word = 0; word < 16; ++word) { std::uint64_t bits = 0; for (std::size_t bit = 0; bit < 64; ++bit) bits |= std::uint64_t(player.voice_found.test(word * 64 + bit)) << bit; out.u(bits); }
     for (const int npc : player.talking) out.i(npc);
@@ -711,7 +711,7 @@ StateHash hash_state(const game::World& world, const game::GameData& data, std::
         put_portal(world.cain_portal); out.t(world.cain_portal_closes); out.b(world.camp_cain_placed);
         out.level(world.stand_on.level); out.i(world.stand_on.npc); out.t(world.stand_on.due); out.u(world.stand_on.count);
         put_players_list(out, world.opening2.told);
-        out.i(world.movie); out.b(world.save_due); out.b(world.end_movie); out.b(world.split_levels); out.b(world.first_turn);
+        out.b(world.save_due); out.b(world.end_movie); out.b(world.split_levels); out.b(world.first_turn);
         out.count(world.day_frames.size()); for (const auto when : world.day_frames) out.t(when);
         out.count(world.not_there.size()); for (const int id : world.not_there) out.i(id);
         // vendors and hire (both maps are ordered by their integer keys)

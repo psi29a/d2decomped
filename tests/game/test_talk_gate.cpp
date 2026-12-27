@@ -136,15 +136,32 @@ int main() try {
     assert(warriv != world.level->npcs.end());
     world.deal(cmd::Caravan{ int(warriv - world.level->npcs.begin()) }, 0);
     assert(world.level->id == d2d::rules::level_ids::kLutGholein);
-    assert(world.movie == 2);
+    assert(first->movie == 2);
     assert(!talk(d2d::rules::monster_ids::kJerhyn));
-    assert(world.movie == 2);   // the refused talk's ticks left it as it was: the flag stays while it's pending
-    // A partner's movie started while this one is pending doesn't overwrite it, nor make them busy.
+    assert(first->movie == 2);   // the refused talk's ticks left it as it was: the flag stays while it's pending
+    // A partner's movie while this one is pending is theirs: both stand, taken one by one (the shared screen).
+    // A second movie for the same player is refused.
     world.actor = &partner;
     world.start_movie(3);
+    world.start_movie(4);
     world.actor = first;
-    assert(world.movie == 2 && !partner.cutscene);
-    world.movie = -1;           // the screen took it
+    assert(first->movie == 2 && partner.movie == 3 && partner.cutscene);
+    assert(world.take_movie() == std::pair(2, first->id));
+    assert(world.take_movie() == std::pair(3, partner.id));
+    assert(world.take_movie() == std::pair(-1, -1));
+    // The same one for two plays once; a LAN joiner gets none, and no flag.
+    first->cutscene = partner.cutscene = false;
+    world.start_movie(2);
+    world.actor = &partner;
+    world.start_movie(2);
+    partner.own_screen = true;
+    partner.cutscene = false; partner.movie = -1;
+    world.start_movie(3);
+    assert(partner.movie == -1 && !partner.cutscene);
+    partner.own_screen = false;
+    world.start_movie(2);
+    world.actor = first;
+    assert(world.take_movie() == std::pair(2, first->id) && partner.movie == -1);
     world.tick({}, now + kTickMs, now);
     now += kTickMs;
     assert(talk(d2d::rules::monster_ids::kJerhyn));
