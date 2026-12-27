@@ -250,8 +250,16 @@ auto World::rite_shares(std::uint32_t now_ms) -> void {
 auto World::act5_kill(const Fight::Kill& kill, std::uint32_t now_ms) -> void {
         if (hosted_quests) return;
         // Shenk the Overseer (superunique 0x2a, bound to 0x1f: FUN_00587330).
-        if (kill.super == d2d::rules::SiegeQuest::kShenk) {   // each player in his room or its near list; the rest bit 14
-            each_player([&](Player& player) { siege.killed(quests(), rooms_near(*game_data, *level, player.player.x, player.player.y, kill.x, kill.y)); });
+        if (kill.super == d2d::rules::SiegeQuest::kShenk && siege.open) {   // every player in the game by him (FUN_00587100), then
+            // each with bit 13 brings their party in Act 5 (LAB_00587240, 0x5871c0), then the rest bit 14 (LAB_00587290).
+            const auto has = [&](int bit) { return d2d::rules::quest::bit(quests(), d2d::rules::SiegeQuest::kQuest, bit); };
+            each_in_game([&](Player& player, int) {
+                if (level_of(player) == level && rooms_near(*game_data, *level, player.player.x, player.player.y, kill.x, kill.y)) siege.killed(quests(), true);
+            });
+            std::vector<int> credited;
+            each_in_game([&](Player& player, int) { if (player.party >= 0 && has(13)) credited.push_back(player.party); });
+            each_in_game([&](Player& player, int their_act) { if (their_act == 4 && std::ranges::contains(credited, player.party) && !has(1) && !has(13)) siege.killed(quests(), true); });
+            each_in_game([&](Player&, int) { siege.killed(quests(), false); });
             d2d::log::info("Siege on Harrogath: Shenk is dead");
         }
         // Rescue on Mount Arreat (FUN_00588040, units bound to 0x20): a door

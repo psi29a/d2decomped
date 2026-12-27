@@ -165,18 +165,13 @@ A killer of Baal's without bit 0 before gets a gold pile per player
 FUN_0058dea0 credited (party members not counted).
 
 Checked: `tools/emu/act5_quest_deaths.py` (FUN_0058c5c0's experience, the
-missiles, the gold and the save hooked). d2d's `World::act5_kill` is held by
-other work and differs; of 6000 cases, events left out: Shenk 399 of 1464,
-Nihlathak 314 of 1524, the Ancients 89 of 1506, Baal 801 of 1506. With these
-changes to `components/game/world/quests/act5.cpp`, tried locally and not
-committed, all 6000 agreed:
+missiles, the gold and the save hooked) against `World::act5_kill`, 6000
+cases, events left out. Fixed (`tests/game/test_act5_quest_deaths.cpp`), with
+the cases that differed before:
 
-- Shenk and Nihlathak: every player in the game, not this level's; then the
-  party share; then bit 14.
-- The Ancients: the killer is paid before the Summit's players.
-- Baal: no credit without a killer or with the record shut; party members get
-  the next difficulty (`party_bits_all` doesn't give it); bit 14 for everyone
-  without bit 0; the killer's gold looked up in the whole game.
+- Shenk, 399 of 1464: every player in the game, not this level's; then the party share; then bit 14.
+
+Still differing: Nihlathak (314 of 1524), the Ancients (89 of 1506), Baal (801 of 1506).
 
 d2d sends no unit events 0x50, 0x52 or 0x53 (`act5.cpp` has no `class_cue`).
 Which lines they play is not traced.

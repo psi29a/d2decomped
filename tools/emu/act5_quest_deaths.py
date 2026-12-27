@@ -4,6 +4,7 @@
     export D2_MPQ_DIR=/path/to/d2
     uv run python act5_quest_deaths.py gen 6000 1 > cases.txt
     uv run python act5_quest_deaths.py game cases.txt > g.txt
+    uv run python act5_quest_deaths.py inc 600 1 > ../../tests/act5_quest_deaths_cases.inc
     uv run python act5_quest_deaths.py --mutation-check
 
 FUN_00587330 (Shenk), FUN_0058b7a0 (Nihlathak), FUN_0058c9a0 (the last of the
