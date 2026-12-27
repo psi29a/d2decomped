@@ -129,3 +129,17 @@ Checked: `tools/emu/shrine_portal.py` (every call hooked, their arguments
 checked). World::operate's port (`free_spot_near`, size 3, mask 0x1c09, then
 `open_portal_at` at +5, +5) was read against it, not run by the oracle. Not
 covered: the search and the portal themselves.
+
+## The warping shrine's filter (FUN_00582750)
+
+Passes a unit other than the player that is a monster, not the player's friend
+(FUN_00650d70), of alignment 0 (FUN_006259b0), alive and in mode NU or WL,
+with MonStats2 mWL and a Height, neither boss nor primeevil (MonStats +0xc &
+0xc0), and with none of the monster data's +0x16 & 0x1f (superunique 2,
+champion 4, unique 8, minion 0x10, and 1).
+
+Checked: `tools/emu/shrine_warp_filter.py` (only the alignment getter hooked).
+World::operate's lambda was read against it, not run: it tests rules::Boss
+none, which has no counterpart of bit 1 (what sets it: not traced). Not
+covered: the search over the rooms (FUN_0065a800) and the change itself
+(FUN_005a4940).
