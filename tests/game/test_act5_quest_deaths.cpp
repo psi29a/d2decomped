@@ -7,12 +7,12 @@
 
 #include <character.hpp>
 #include <cues.hpp>
+#include <d2s_items.hpp>
 #include <ds1.hpp>
 #include <fight.hpp>
 #include <gamedata.hpp>
 #include <level.hpp>
 #include <level_ids.hpp>
-#include <monster_ids.hpp>
 #include <quests.hpp>
 #include <quests_act5.hpp>
 #include <test_data.hpp>
@@ -23,6 +23,7 @@
 #include <algorithm>
 #include <array>
 #include <cstddef>
+#include <cstdint>
 #include <cstdio>
 #include <exception>
 #include <memory>
