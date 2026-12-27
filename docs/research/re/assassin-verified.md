@@ -33,3 +33,38 @@ Not covered: the target and range tests, what each srvprgfunc does, the
 overlay. d2d queues a `launch`ed missile (Royal Strike's meteor) apart from
 the ones it puts straight in the list, so between those two kinds the order in
 the list still is not the call order; not traced further.
+
+## What the charges add to the hit (FUN_005d3ac0, FUN_005d3ba0)
+
+Both walk the same states in the same order, and do nothing on a record
+without flag 1. Level: the higher of the state's and the unit's now.
+FUN_005d3ac0, before the weapon's roll, takes prgdam 1 (FUN_005d3680: ED +=
+calc1 x count). FUN_005d3ba0, after it, takes:
+
+- prgdam 2 (FUN_005d3790): FUN_004e6ca0 (Param1 + Param2 x (level - 1)) to
+  life leech at 1 charge, life and mana at 2, both doubled at 3.
+- prgdam 4 (FUN_005d3970): the element roll FUN_0056e0c0 (minimum plus a draw
+  on the unit's seed below maximum minus minimum, no draw when they are
+  equal) into the record with its length; cold (EType 4) with 3 charges adds
+  length / Param5 to the freeze; record flag |= 0x4000; calc1 over 0, capped
+  at 100, moves that share of the physical (FUN_00483360, truncating) into the
+  element.
+
+Checked: `tools/emu/charge_damage.py` (2000 records; the element roll, the
+division and the element write run for real) against
+`tests/test_charge_damage.cpp` (`rules::charge_bonus` summed as
+`Fight::add_charges` sums it). They agree on ED, leech, freeze, the converted
+share and each element's range.
+
+**Difference, not fixed** (combat.cpp is held by an open PR): game.exe rolls
+each charge's element on its own, after the gear's elements are in the record,
+one draw per charge in state order. d2d adds the charge's range to
+`Fighter::elem` and rolls gear and charge as one range inside the blow. With
+gear of the same element that is one draw where game.exe takes two, and a flat
+spread where game.exe's is the sum of two; with no such gear the draw count
+matches but its place in the seed sequence does not. The change it needs:
+`rules::Swing` carries the charges' elements apart, and the blow rolls them
+after `fighter.elem`.
+
+Not covered: prgdam 3 (FUN_005d3880, no 1.14d row), the calc and element
+values themselves (hooked), the overlays, the live blow.
