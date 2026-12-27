@@ -6,6 +6,7 @@
 #include <d2gs/scmd.hpp>
 #include <d2gs/wire.hpp>
 
+#include <algorithm>
 #include <cstddef>
 #include <cstdint>
 #include <cstdio>
@@ -53,6 +54,7 @@ auto said(const std::optional<Bytes>& packet, unsigned site) -> std::string {
 
 auto u8(std::uint32_t word) -> std::uint8_t { return static_cast<std::uint8_t>(word); }
 auto u16(std::uint32_t word) -> std::uint16_t { return static_cast<std::uint16_t>(word); }
+auto word_of(const std::string& hex) -> std::uint32_t { return std::uint32_t(std::stoul(hex, nullptr, 16)); }
 
 // EDX first, then the stack words; each builder reads them at its own widths.
 const std::map<unsigned, std::function<std::string(const Words&)>> kBuilders = {
@@ -143,13 +145,97 @@ const std::map<unsigned, std::function<std::string(const Words&)>> kBuilders = {
       } },
     { 0x53dfb0, [](const Words& arg) { return to_hex(scmd::corpse(u8(arg[2]), arg[0], arg[1])); } },
     { 0x53e020, [](const Words&) { return to_hex(scmd::pong()); } },
+    // the unit batch: its arguments are the ones scmd_senders.py's header lists
+    { 0x53d9c0, [](const Words& arg) { return to_hex(scmd::roster_key(arg[0], u16(arg[1]))); } },
+    { 0x53ddc0, [](const Words& arg) { return to_hex(scmd::relationship(arg[0], u8(arg[1]))); } },
+    { 0x53de50, [](const Words& arg) { return to_hex(scmd::player_relation(arg[0], arg[1], u16(arg[2]))); } },
+    { 0x53df00, [](const Words& arg) { return to_hex(scmd::assign_party(arg[0], u16(arg[1]))); } },
+    { 0x53bc90, [](const Words& arg) { return to_hex(scmd::map_hide(u8(arg[0]), u16(arg[1]), u16(arg[2]))); } },
+    { 0x53bcd0,
+      [](const Words& arg) {
+          return to_hex(scmd::assign_warp(u8(arg[0]), u8(arg[1]), arg[2], u8(arg[3]), { u16(arg[4]), u16(arg[5]) }));
+      } },
+    { 0x53bd10,
+      [](const Words& arg) {
+          return to_hex(scmd::assign_object(u8(arg[0]), u8(arg[1]), arg[2], u16(arg[3]), { u16(arg[4]), u16(arg[5]) }, u8(arg[6]),
+                                            u8(arg[7])));
+      } },
+    { 0x53e260, [](const Words& arg) { return to_hex(scmd::set_state(u8(arg[0]), arg[1], u8(arg[2]))); } },
+    { 0x53e290, [](const Words& arg) { return to_hex(scmd::end_state(u8(arg[0]), arg[1], u8(arg[2]))); } },
+    { 0x53b710,
+      [](const Words& arg) {
+          const scmd::MonsterMove move{ arg[1], u8(arg[2]), u8(arg[5]), u8(arg[6]), u8(arg[10]), std::int32_t(arg[9]) };
+          return to_hex(scmd::monster_to_xy(u8(arg[0]), move, { u16(arg[3]), u16(arg[4]) }, { u16(arg[7]), u16(arg[8]) }));
+      } },
+    { 0x53b5f0,
+      [](const Words& arg) {
+          const scmd::MonsterMove move{ arg[1], u8(arg[2]), u8(arg[5]), u8(arg[6]), u8(arg[10]), std::int32_t(arg[9]) };
+          return to_hex(scmd::monster_to_unit(u8(arg[0]), move, { u16(arg[7]), u16(arg[8]) }, u8(arg[3]), arg[4]));
+      } },
+    { 0x53d530,
+      [](const Words& arg) {
+          std::optional<scmd::Place> unseen;
+          if (arg[8] != 0) unseen = { u16(arg[9]), u16(arg[10]) };
+          return to_hex(scmd::skill_on_unit(u8(arg[0]), arg[1], u8(arg[2]), arg[3], u16(arg[4]), u16(arg[5]), u8(arg[6]),
+                                            arg[7] != 0, unseen));
+      } },
+    { 0x53c4a0,
+      [](const Words& arg) {
+          return to_hex(scmd::skill_level(u8(arg[0]), arg[1], u16(arg[2]), u8(arg[3]), u8(arg[5]), u8(arg[4])));
+      } },
+    { 0x53c5d0,
+      [](const Words& arg) {
+          std::vector<scmd::SkillEntry> skills;
+          for (std::size_t at = 1; at + 1 < arg.size(); at += 2) skills.push_back({ u16(arg[at]), u8(arg[at + 1]) });
+          return said(scmd::skill_list(arg[0], skills), 0x53c5ee);
+      } },
 };
 
 // The copy builders: how many bytes of the caller's record each sends.
 const std::map<unsigned, std::size_t> kRecords = {
     { 0x53c8d0, 0x28 }, { 0x53c900, 10 }, { 0x53d700, 0x61 }, { 0x53d710, 6 }, { 0x53d780, 8 }, { 0x53d7e0, 15 }, { 0x53d8d0, 7 },
-    { 0x53d960, 0x15 }, { 0x53dfe0, 2 }, { 0x53e060, 0x1a },
+    { 0x53d960, 0x15 }, { 0x53dfe0, 2 }, { 0x53e060, 0x1a }, { 0x53cad0, 0x15 }, { 0x53d830, 0x26 }, { 0x53d840, 0x2a },
 };
+
+auto text_of(const std::string& hex) -> std::string {
+    std::string text;
+    if (hex == "-") return text;
+    for (const std::uint8_t byte : from_hex(hex)) text += static_cast<char>(byte);
+    return text;
+}
+
+// The builders with byte strings among their arguments (`-` an empty one).
+const std::map<unsigned, std::function<std::string(const std::vector<std::string>&)>> kTextBuilders = {
+    { 0x53c940,
+      [](const std::vector<std::string>& args) {
+          const std::string name = text_of(args.at(5)), first = text_of(args.at(6)), second = text_of(args.at(7));
+          return to_hex(scmd::player_joined({ word_of(args.at(0)), u8(word_of(args.at(1))), name, u16(word_of(args.at(2))),
+                                              u16(word_of(args.at(3))), u16(word_of(args.at(4))), first, second }));
+      } },
+    { 0x53db90,
+      [](const std::vector<std::string>& args) {
+          return to_hex(scmd::portal_owner(word_of(args.at(0)), text_of(args.at(3)), word_of(args.at(1)), word_of(args.at(2))));
+      } },
+    { 0x53c750,
+      [](const std::vector<std::string>& args) {
+          const auto byte = [&](std::size_t index) { return u8(word_of(args.at(index))); };
+          const std::string name = text_of(args.at(7)), message = text_of(args.at(8));
+          return said(scmd::chat({ byte(0), byte(1), byte(2), byte(3), word_of(args.at(4)), byte(5), byte(6), name, message }),
+                      0x53c78f);
+      } },
+    { 0x53c850, [](const std::vector<std::string>& args) { return said(scmd::event_message(from_hex(args.at(0))), 0x53c88a); } },
+};
+
+// The bytes game.exe never writes are its stack's, filled with 0xaa for the fixture; d2d sends zeros there. From
+// `first`, `count` of them: they must be the fill, and read as zeros the rest must match.
+auto with_unwritten_zero(const std::string& want, std::size_t first, std::size_t count) -> std::string {
+    std::string zeroed = want;
+    for (std::size_t digit = 2 * first; digit < 2 * (first + count); ++digit) {
+        if (zeroed.at(digit) != 'a') return "not the stack fill at " + std::to_string(digit / 2);
+        zeroed[digit] = '0';
+    }
+    return zeroed;
+}
 
 // FUN_0053b280 on a client whose tail block holds `before` bytes (-1: no block): where the packet went and the
 // block's length after.
@@ -169,7 +255,7 @@ auto queue_answer(const std::vector<std::string>& args) -> std::string {
 auto check_line(const std::string& line) -> bool {
     const auto bar = line.find(" | ");
     std::stringstream stream(line.substr(0, bar));
-    const std::string want = line.substr(bar + 3);
+    std::string want = line.substr(bar + 3);
     std::string token;
     stream >> token;
     const auto address = unsigned(std::stoul(token, nullptr, 16));
@@ -190,6 +276,8 @@ auto check_line(const std::string& line) -> bool {
         const Bytes name = args.at(4) == "-" ? Bytes{} : from_hex(args.at(4));
         const auto word = [&](std::size_t index) { return std::uint32_t(std::stoul(args.at(index), nullptr, 16)); };
         got = to_hex(scmd::assign_player(word(0), u8(word(1)), name, u16(word(2)), u16(word(3))));
+    } else if (const auto texts = kTextBuilders.find(address); texts != kTextBuilders.end()) {
+        got = texts->second(args);
     } else if (const auto copy = kRecords.find(address); copy != kRecords.end()) {
         got = to_hex(scmd::record(from_hex(args.at(0)), copy->second));
     } else {
@@ -202,15 +290,43 @@ auto check_line(const std::string& line) -> bool {
         for (const auto& arg : args) words.push_back(std::uint32_t(std::stoul(arg, nullptr, 16)));
         got = builder->second(words);
     }
+    if (address == 0x53c4a0) want = with_unwritten_zero(want, 11, 1);
+    if (address == 0x53db90) {
+        const std::size_t kept = std::min<std::size_t>(text_of(args.at(3)).size(), 15);
+        want = with_unwritten_zero(want, 5 + kept + 1, 15 - kept);
+    }
     if (got == want) return true;
     std::fprintf(stderr, "mismatch: %s\n  d2d: %s\n", line.c_str(), got.c_str());
     return false;
+}
+
+// 0x5b's two strings at their fields' ends and past them, where game.exe's client can't hold them: cut, with the
+// length word still the packet's size.
+auto join_strings_cut() -> bool {
+    const auto joined = [](std::size_t first_size, std::size_t second_size) {
+        const std::string first(first_size, 'a'), second(second_size, 'b');
+        scmd::PlayerJoin join;
+        join.first = first;
+        join.second = second;
+        return scmd::player_joined(join);
+    };
+    const auto full = joined(4, 27);
+    const std::string texts = to_hex(std::vector<std::uint8_t>(full.begin() + 0x22, full.end()));
+    std::string want = "6161616100";
+    for (int letter = 0; letter < 27; ++letter) want += "62";
+    want += "00";
+    return texts == want && full.size() == 0x43 && full[1] == 0x43 && full[2] == 0 && joined(3, 26).size() == 0x41
+        && joined(5, 27) == full && joined(4, 28) == full && joined(0x10000, 0x10000) == full;
 }
 
 } // namespace
 
 int main() try {
     int failed = 0;
+    if (!join_strings_cut()) {
+        std::printf("0x5b: the client's strings aren't cut at their fields\n");
+        ++failed;
+    }
     for (const char* line : kFixture) failed += check_line(line) ? 0 : 1;
     std::printf("%zu cases, %d mismatches\n", std::size(kFixture), failed);
     return failed == 0 ? 0 : 1;

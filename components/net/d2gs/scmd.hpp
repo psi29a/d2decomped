@@ -12,6 +12,7 @@
 #include <cstdint>
 #include <optional>
 #include <span>
+#include <string_view>
 #include <vector>
 
 namespace d2d::net::d2gs::scmd {
@@ -134,5 +135,80 @@ auto party_roster(std::uint32_t player_id, std::uint16_t party, std::uint16_t le
 // The builders that send the first `size` bytes of a record the caller filled
 // (its first byte is the id): 0x53 act data, 0x2c, 0x50, 0x58, 0x63 ...
 auto record(std::span<const std::uint8_t> filled, std::size_t size) -> Bytes;
+
+// A place in subtiles, as the packets carry it.
+struct Place { std::uint16_t x = 0, y = 0; };
+
+// 0x08 map hide: map_reveal's fields.
+auto map_hide(std::uint8_t level, std::uint16_t x, std::uint16_t y) -> Bytes;
+// 0x09 assign warp: its LvlWarp row.
+auto assign_warp(std::uint8_t id, std::uint8_t unit_type, std::uint32_t unit_id, std::uint8_t warp_class, Place place) -> Bytes;
+// 0x51 assign object: its Objects.txt row, mode and interact type.
+auto assign_object(std::uint8_t id, std::uint8_t unit_type, std::uint32_t unit_id, std::uint16_t object_class, Place place,
+                   std::uint8_t mode, std::uint8_t interact) -> Bytes;
+// 0xa7 a state set without stats, 0xa9 a state ended.
+auto set_state(std::uint8_t unit_type, std::uint32_t unit_id, std::uint8_t state) -> Bytes;
+auto end_state(std::uint8_t unit_type, std::uint32_t unit_id, std::uint8_t state) -> Bytes;
+
+// A monster's move as the host's unit has it; the builders below make the wire's path type and velocity of it.
+struct MonsterMove {
+    std::uint32_t monster_id = 0;
+    std::uint8_t command = 0;
+    std::uint8_t flag = 0;         // 0x67 +0xa, 0x68 +0xf
+    std::uint8_t path_type = 0;    // the path's own, +0x3c
+    std::uint8_t path_byte = 0;    // the path's +0x91
+    std::int32_t velocity = 0;     // stat 0x43
+};
+// 0x67 to x, y; a path of type 5 or 6 (after a target) goes to the path's own `path_end` instead.
+auto monster_to_xy(std::uint8_t id, const MonsterMove& move, Place aim, Place path_end) -> Bytes;
+// 0x68 to a unit, from where the monster is.
+auto monster_to_unit(std::uint8_t id, const MonsterMove& move, Place from, std::uint8_t target_type, std::uint32_t target_id)
+    -> Bytes;
+
+// 0x4c skill on a unit, or 0x99 when `alternate`; with `unseen_at` (the target's place, when this client's rooms
+// don't hold it) skill_at_xy's packet there.
+auto skill_on_unit(std::uint8_t caster_type, std::uint32_t caster_id, std::uint8_t target_type, std::uint32_t target_id,
+                   std::uint16_t skill, std::uint16_t word_e, std::uint8_t level, bool alternate,
+                   std::optional<Place> unseen_at) -> Bytes;
+// 0x21 skill level: the points in it and the bonus on top; its last byte is zero here (game.exe's is its stack's).
+auto skill_level(std::uint8_t unit_type, std::uint32_t unit_id, std::uint16_t skill, std::uint8_t base, std::uint8_t bonus,
+                 std::uint8_t byte_2) -> Bytes;
+// 0x94 skill list: every skill with its base level; nullopt at 256 or more, fatal in game.exe.
+struct SkillEntry { std::uint16_t skill = 0; std::uint8_t level = 0; };
+auto skill_list(std::uint32_t unit_id, std::span<const SkillEntry> skills) -> std::optional<Bytes>;
+
+// 0x5b a player joined. The strings end at a NUL or their end; the name keeps 15 bytes.
+struct PlayerJoin {
+    std::uint32_t player_id = 0;
+    std::uint8_t class_id = 0;
+    std::string_view name;
+    std::uint16_t level = 0;
+    std::uint16_t party = 0xffff;    // 0xffff none
+    std::uint16_t word_20 = 0;
+    std::string_view first, second;  // from +0x22: the client's own two strings; 4 and 27 bytes are kept
+};
+auto player_joined(const PlayerJoin& join) -> Bytes;
+// 0x65 the roster's sort key.
+auto roster_key(std::uint32_t player_id, std::uint16_t key) -> Bytes;
+// 0x82 a portal's owner: the end in the receiver's area and the other. The name keeps 15 bytes.
+auto portal_owner(std::uint32_t owner_id, std::string_view name, std::uint32_t here_id, std::uint32_t there_id) -> Bytes;
+// 0x8b the party button's state toward a player.
+auto relationship(std::uint32_t player_id, std::uint8_t state) -> Bytes;
+// 0x8c a player's relation flags toward another.
+auto player_relation(std::uint32_t player_id, std::uint32_t toward_id, std::uint16_t flags) -> Bytes;
+// 0x8d a player's party, 0xffff none (kNoUnitId for no player).
+auto assign_party(std::uint32_t player_id, std::uint16_t party) -> Bytes;
+
+// 0x26 chat; nullopt where game.exe stops on a fatal error (a message of 256 bytes or more). The name keeps 15 bytes.
+struct ChatLine {
+    std::uint8_t id = 0x26, type = 0, language = 0, unit_type = 0;
+    std::uint32_t unit_id = 0;
+    std::uint8_t colour = 0, byte_9 = 0;
+    std::string_view name, message;
+};
+auto chat(const ChatLine& line) -> std::optional<Bytes>;
+// 0x5a event message from its 40-byte record; nullopt when the name at +8 has no NUL in its 16 bytes (fatal), or the
+// record is short.
+auto event_message(std::span<const std::uint8_t> filled) -> std::optional<Bytes>;
 
 } // namespace d2d::net::d2gs::scmd
