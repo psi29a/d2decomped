@@ -2366,13 +2366,10 @@ auto Fight::spot(const d2d::rules::Skill& skill, std::uint32_t now_ms, const Cas
                 const auto dragon_kick = [&] {
                     auto flight_swing = skill_swing(skill, lvl, env, true);
                     flight_swing.ar_pct += progressive_tohit();
-                    flight_swing.stored = true;                         // its hooks only where the kick can land
                     auto kicker = kick_fighter();
                     kicker.hook_order = hit_hook_order(false);
-                    const auto struck = target_of(std::size_t(tgt));
-                    const int clvl = int(actor->character.stats.get(d2d::d2s::kLevel));
-                    auto kick = d2d::rules::player_blow(kicker, struck, clvl, actor->seed, flight_swing, nullptr, &monsters[std::size_t(tgt)].seed);
-                    if (monsters[std::size_t(tgt)].takes_blow()) d2d::rules::strike_hooks(kick, kicker, struck, clvl, actor->seed);
+                    const auto kick = d2d::rules::player_blow(kicker, target_of(std::size_t(tgt)), int(actor->character.stats.get(d2d::d2s::kLevel)), actor->seed, flight_swing,
+                                                              nullptr, &monsters[std::size_t(tgt)].seed);
                     if (land(std::size_t(tgt), kick, true, now_ms, striker_of(caster))) player_thorns(std::size_t(tgt), kick);   // a melee blow like any kick
                     release(std::size_t(tgt), now_ms);
                 };

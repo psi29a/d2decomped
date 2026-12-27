@@ -109,6 +109,26 @@ int main() try {
     struck.hit_points = 100000;
     actor.merc->set_life_fine(50 * 256);
     const auto& arrow = data->missiles.at("arrow");
+    // Nor does its arrow (FUN_0057c6c0 returns before the walk for a unit that's no foe).
+    const auto seed_after_arrow = [&](int crushing, int align) {
+        auto& props = actor.character.merc_items.front().props;
+        props.push_back({ d2d::d2s::kCrushingBlow, 0, crushing });
+        struck.align = align;
+        struck.hit_points = 100000;
+        actor.merc->seed = d2d::rules::Rng{ 11 };
+        struck.seed = d2d::rules::Rng{ 12 };
+        Missile missile{ &arrow, struck.unit.x, struck.unit.y, 0, 0, 0, 1000, 2000, {} };
+        missile.by_merc = true;
+        missile.level = 20;
+        fight.plain_missile_hits(missile, fight.monsters.size() - 1, 1000);
+        props.pop_back();
+        struck.align = 0;
+        return actor.merc->seed.low;
+    };
+    assert(seed_after_arrow(50, 0) != seed_after_arrow(0, 0));
+    assert(seed_after_arrow(50, 2) == seed_after_arrow(0, 2));
+    struck.hit_points = 100000;
+    actor.merc->set_life_fine(50 * 256);
     struck.slow_until = 0;                                 // its swings slowed it too: only the arrow's slow may count
     struck.slow_speed = struck.slow_rate = 0;
     bool landed = false;

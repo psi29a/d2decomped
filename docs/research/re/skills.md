@@ -2404,7 +2404,10 @@ at row 10, two rows on (`Fight::press_open`, `inferno_client_start`).
     FUN_0057dbf0 only files it (FUN_0057ca80), and FUN_0057d4f0 raises the events through
     FUN_0057c6c0 after its reach check (FUN_00622c40), so one dropped out of reach, or by a
     Conversion that takes (FUN_005d0350 returns before FUN_0057d4f0), leaves the seed alone
-    (`Fight::resolve_hooks`). Oracle:
+    (`Fight::resolve_hooks`). Nor does a blow at a unit that is no foe of the striker's (a
+    converted monster): FUN_0057c6c0 asks FUN_00554200 first (0x57c6d5) and, the record
+    without flag 0x1000, returns before both walks (0x57c6e1..0x57c6f5); d2d:
+    `Target::takes_blow`, asked by `strike_hooks` for a swing, kick or missile. Oracle:
     `tools/emu/item_hook_order.py` (FUN_005c0c30 for real over node lists of the five
     handlers, `test_item_hook_order`). Not traced: whether a skill cast's own draws come
     inside its hook (d2d casts after the walk); PvP (the handlers draw on a player struck,

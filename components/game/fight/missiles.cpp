@@ -2486,6 +2486,7 @@ auto Fight::in_aura(const Monster& monster) -> bool {
 // monster's (monster_states).
 auto Fight::target_of(std::size_t monster_index, bool enemy_auras_over, std::uint32_t now_ms) -> d2d::rules::Target {
         auto target = monsters[monster_index].target(*game_data);
+        target.takes_blow = monsters[monster_index].takes_blow();
         const auto base = target.res;
         // Its curse and cry (Amplify Damage, Lower Resist, Decrepify, Battle
         // Cry, Inner Sight, Cloak of Shadows) and self state (Chilling

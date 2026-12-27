@@ -1215,10 +1215,11 @@ Blow disease_blow(std::pair<int, int> poison, int length, const Target& target, 
 // handler's draw on the wearer's seed (roll_hit_hooks): Crushing Blow and Open Wounds here, the freeze, Howl and skill on
 // hit's draws kept for Fight::land; then the leech. FUN_0057dbf0 only stores the record: a stored one (Swing::stored)
 // comes here from FUN_0057d4f0, past its reach check (FUN_00622c40), so one dropped before that draws nothing.
+// FUN_0057c6c0 returns before the walk for a unit that is no foe of the striker's (FUN_00554200, 0x57c6d5..0x57c6f5).
 // A hook the order lacks (gear that went on without its hook) rolls after them, as before; PvP rolls no freeze, Howl or
 // skill on hit (d2d applies none on a player).
 void strike_hooks(Blow& blow, const Fighter& fighter, const Target& struck, int clvl, Rng& rng) {
-    if (!blow.hit) return;
+    if (!blow.hit || !struck.takes_blow) return;
     const bool player = struck.unit_type == 0;
     if (fighter.hit_events && !fighter.hook_order.empty()) {
         std::vector<ItemHook> steps;

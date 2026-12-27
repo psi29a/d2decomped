@@ -430,6 +430,7 @@ struct Target {
     std::array<int, 5> absorb_pct{}, absorb_flat{};
     bool moving = false, running = false;
     bool cannot_freeze = false, half_freeze = false;   // a player's stats 153 / 118 (FUN_0057c140): its cold lengths none / halved
+    bool takes_blow = true;                         // false: no blow lands on it (Monster::takes_blow), so strike_hooks draws nothing
     [[nodiscard]] std::int64_t paired(std::int64_t field) const { return pair_fine(int(field), pair_pct); }   // MulDiv, FUN_0057c1e0 0x57c2d4
 };
 // A player as a player's blow strikes it (FUN_00554200's pair, relation 8): its defense, block, dodges,
