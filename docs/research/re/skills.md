@@ -743,7 +743,9 @@ flag 0x2000, set by what isn't traced.
     Fire: `lvl*3`) part of the physical moves to the element
     (FUN_00483360 / FUN_0056c8e0), not fully read.
 - The release (FUN_005d5220), after Attack's srvdofunc and the finishers',
-  on a hit (damage flags & 1): for each progressive state, with n = its
+  on a hit (damage flags & 1): for each progressive state **in state-id order**
+  (the data tables' list at +0x16c: Tiger 122, Cobra 123, Royal Strike 124,
+  Fists of Fire 125, Blades of Ice 126, Claws of Thunder 127), with n = its
   count (1..3), `srvprgfunc1..n-1` for the earlier charges and
   `srvprgfunc{n}` last (indices into srvdofunc: Fists of Fire's fire
   bursts, Claws of Thunder's novas, Blades of Ice's, Royal Strike's meteor
