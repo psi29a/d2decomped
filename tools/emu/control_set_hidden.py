@@ -299,7 +299,9 @@ def differs(got, want):
             if position >= 0:
                 return f"{key} differs at byte {position:#x}"
         elif isinstance(expected_value, tuple) and isinstance(found, tuple):
-            for index, (found_part, want_part) in enumerate(zip(found, expected_value)):
+            if len(found) != len(expected_value):
+                return f"{key}: got {len(found)} parts want {len(expected_value)}"
+            for index, (found_part, want_part) in enumerate(zip(found, expected_value, strict=True)):
                 inner = differs({f"{index}": found_part}, {f"{index}": want_part})
                 if inner:
                     return f"{key} {inner}"
