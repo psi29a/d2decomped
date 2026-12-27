@@ -7,7 +7,8 @@
 // the monster; the action frame lands it and drops it; a landed one plays the
 // skill's srvoverlay (doubledamage1) on the monster, a missed one doesn't. A
 // monster out of reach at the start gets a miss with no roll; with the record
-// gone before the action frame there is no blow. Needs the game data.
+// gone before the action frame there is no blow. Its strike hooks (Crushing Blow) draw as it resolves in reach
+// (FUN_0057d4f0 -> FUN_0057c6c0), so a record dropped out of reach draws none. Needs the game data.
 
 #include <ai.hpp>
 #include <ai/units.hpp>
@@ -127,6 +128,29 @@ int main() try {
         assert(fight.monsters[0].hit_points == 50000 && !flashed());
         now += 10000;
     }
+    // The player's seed after a landed record's swing: Crushing Blow's draw shows only when the record resolves in reach.
+    int resolved = 0;
+    for (std::uint32_t first = 1; first <= 20; ++first) {
+        const auto seed_after = [&](int crushing, bool leaves) {
+            now += 10000;
+            rng = d2d::rules::Rng{ 3 };                             // the same Fallen each time
+            place(0.6f);
+            actor.player_combat.crushing = crushing;
+            actor.seed = d2d::rules::Rng{ first };
+            start(now);
+            const auto* record = actor.hit_records.find(player, { 1, fight.monsters[0].id });
+            const bool hit = record && record->blow.hit;
+            if (leaves) fight.monsters[0].unit.x += 8.f;
+            play_out(now);
+            assert(actor.hit_records.nodes.empty());
+            actor.player_combat.crushing = 0;
+            return std::pair{ actor.seed.low, hit };
+        };
+        assert(seed_after(50, true) == seed_after(0, true));
+        const auto [crushed, hit] = seed_after(50, false);
+        if (hit) { ++resolved; assert(crushed != seed_after(0, false).first); }
+    }
+    assert(resolved > 0);
     std::puts("OK: a do-2 skill lands the blow its start built");
     return 0;
 } catch (const std::exception& error) {
