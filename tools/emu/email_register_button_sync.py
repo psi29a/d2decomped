@@ -105,11 +105,22 @@ class Rig:
                 "btn": machine.r32(self.button + 8)}
 
 
+def wide_length(text):
+    """The u16 units before the first zero: wide_length stops on a zero unit as on the
+    terminator, so a zero inside the text ends it there."""
+    if text is None:
+        return 0
+    for index, unit in enumerate(text):
+        if (unit & 0xFFFF) == 0:
+            return index
+    return len(text)
+
+
 def model(rig, case, mutation=None):
     """What FUN_00436cf0 should answer, from the disassembly and the case."""
     (seed, first, second, button_null, pattern) = case
-    length_one = 0 if first is None else len(first)
-    length_two = 0 if second is None else len(second)
+    length_one = wide_length(first)
+    length_two = wide_length(second)
     if mutation == "require_both":
         enable = length_one > 0 and length_two > 0
     elif mutation == "ignore_second_box":
@@ -143,6 +154,7 @@ def fixed_cases():
         (2, (65,), None, True, 0x5A5A5A5B),              # one text, null button
         (3, (65, 66, 67), (68,), False, 0x5A5A5A5A),     # unequal lengths
         (4, None, None, True, 0x5A5A5A5B),               # null boxes, null button
+        (5, None, (0, 65, 66), False, 1),                # a zero unit ends the second box
     ]
 
 
