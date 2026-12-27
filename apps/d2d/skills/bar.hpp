@@ -44,6 +44,7 @@
 #include "ui.hpp"
 
 #include <character.hpp>
+#include <colour_text.hpp>
 #include <d2s_items.hpp>
 #include <hotkey.hpp>
 #include <item_text.hpp>
@@ -127,11 +128,12 @@ struct SkillBar {
         return level(pick.skill);
     }
     using IconColour = d2d::game::IconColour;
-    // A skill's colour as asked here, by its weapon gate alone: the picker's and the pad tray's icons.
+    // A skill's colour as asked here, an aura's or by its weapon gate alone: the picker's and the pad tray's icons.
     // ponytail: game.exe's picker (FUN_004aa3a0) reddens for mana, the cast delay and a state too; the View has the
     // status of the two hands' skills only.
     [[nodiscard]] IconColour icon_colour(Pick pick, bool barred = false) const {
-        return d2d::game::skill_button_colour(skill_refused(*scene, character, pick.skill) ? 2 : 0, barred);
+        const auto* skill = scene->skills.get(pick.skill);
+        return d2d::game::skill_button_colour(skill && skill->aura ? 6 : skill_refused(*scene, character, pick.skill) ? 2 : 0, barred);
     }
     // The hand's button's colour (skill_button.hpp). The View's status is of the character's own skill in the World's
     // hand: a charged entry, or a pick the World hasn't taken yet, goes by icon_colour.
@@ -321,6 +323,9 @@ struct SkillBar {
         }
         const d2d::palette::Palette disabled_pal{ grey_entries };
         const auto& refused_pal = scene->act_text_red.entries().empty() ? pal : scene->act_text_red;
+        // ... and an aura in text colour 4.
+        const auto& gold_shift = scene->act_colours[std::size_t(int(IconColour::kGold) - d2d::tbl::kLowestColour)];
+        const auto& aura_pal = gold_shift.entries().empty() ? pal : gold_shift;
         auto icon = [&](Pick pick, int x, int y, IconColour colour) {
             const int id = pick.skill;
             const auto prayer = scene->skills.by_name.find("Prayer");   // Resurrect wears Prayer's gold
@@ -332,7 +337,7 @@ struct SkillBar {
             if (skill->icon < 0 || spr.frames_per_direction() <= std::uint32_t(skill->icon)) return;
             const auto& frame = spr.frame(0, std::uint32_t(skill->icon));
             const bool portal_disabled = mode_on && !portal_available && skillpad::portal_name(skill->name);
-            blit_sprite(framebuffer, frame, portal_disabled ? disabled_pal : colour == IconColour::kRed ? refused_pal : pal, x, y - int(frame.height) + 1);
+            blit_sprite(framebuffer, frame, portal_disabled ? disabled_pal : colour == IconColour::kRed ? refused_pal : colour == IconColour::kGold ? aura_pal : pal, x, y - int(frame.height) + 1);
             if (const auto charged = entry(pick); charged && charged->left > 0) {   // SPELLSEL_DrawSkillLevel: the charges left
                 std::string count = std::to_string(charged->left);
                 while (scene->font_small.measure(count) > 0x28) count.pop_back();

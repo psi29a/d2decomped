@@ -68,7 +68,8 @@ Then the draw colour (the last word to `FUN_004f64b0`), in this order:
 The skill picker (`FUN_004aa3a0`) colours by the same answers, without the town rule.
 
 d2d: `skill_button_colour` (components/game/skill_button.hpp) from `View::hand_status`, drawn by
-`SkillBar::hand_colour` (apps/d2d/skills/bar.hpp). An aura keeps its plain colours, and the picker
+`SkillBar::hand_colour` (apps/d2d/skills/bar.hpp). An aura's icon goes through
+the PL2's text shift 4 (`Scene::act_colours`), the picker's too; for red the picker
 goes by the weapon gate alone: the View has the status of the two hands' skills only.
 tools/emu/skill_button_state.py runs the functions above over 2,000 pairs of buttons.
 
