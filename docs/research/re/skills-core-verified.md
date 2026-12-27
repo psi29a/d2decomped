@@ -4,6 +4,46 @@ Stock 1.14d's own code (Unicorn, tools/emu) for functions of
 `.\SKILLS\Skills.cpp` that had a d2d port or a doc entry and no oracle.
 Not the whole file: see "Not covered".
 
+## The ammo a skill's start asks for (FUN_0056c4e0, client FUN_004c54f0)
+
+Who calls it: srvstfunc 4 (LAB_005da8b0), Strafe's start (0x5dacd0),
+srvstfunc 65 (0x56cab0: Throw, Left Hand Throw) and srvstfunc 1
+(FUN_0056ca40: Attack, with a bow or crossbow). The client's copy answers
+cltstfunc 1, 2 (FUN_004c5f70), 11 and 13.
+
+A unit in ECX. Null: 0. Not a player: 1. Then:
+
+1. The weapon: the skill's, FUN_00535bc0 (the client's FUN_00623990, hand
+   0). None: the server answers 0, the client 1; FUN_004c5f70 then asks for
+   a weapon itself and answers 0.
+2. A weapon that shoots (FUN_0062e6f0): with the used skill Attack (id 0)
+   and the weapon's stat 157 (item_magicarrow), 1. Else the right hand
+   (slot 4), then the left (5): the first item that is stackable
+   (FUN_006289f0), Throwable (FUN_0062ba80) or has stat 125.
+3. Any other weapon: only the hand holding that weapon, under the same
+   three tests.
+4. The item's answer is FUN_0062a310's (some left), and an empty quiver in
+   the right hand isn't passed over for a full one in the left.
+
+So Left Hand Throw, weapsel 1, asks the left (not wielded) weapon alone.
+
+Checked: `tools/emu/skill_ammo_start.py`, exhaustive (9248 cases) over the
+weapon, Shoots, skill, stat 157 and both hands, for all three functions;
+callees hooked, `--mutation-check` 8 ways.
+
+**d2d differs, not changed.** `Fight::ammo_index` (fight/missiles.cpp) is
+not run against this; read beside it, a bow or crossbow agrees, and any
+other weapon takes the right hand's throwable, else the left's, whatever
+the skill. With a throwing weapon in each hand, Left Hand Throw
+(`Fight::cast_missile`'s check) asks the right one. The change, for a
+weapsel 1 skill and no bow: take
+`rules::throw_hand(tables, items, nullptr, true)` and only that item.
+It is left out because the start is half of it: with the right weapon
+broken at 0, game.exe's do (FUN_0056f550) still picks that broken item as
+the other hand's and hands it to FUN_0056ecb0, while d2d's throw (`quantity > 0`) flies
+nothing, so accepting the start alone would charge a cast that throws
+nothing. The do path for a broken item is not traced.
+
 ## The client's nova ring (FUN_004c70d0)
 
 ECX the unit, EDX what the ring starts at; row, second row, skill, level,
@@ -47,3 +87,11 @@ skill at different levels: each grant here overwrites, so the last granted
 stands; `charged_skills` keeps the item's first. The order the stat hook
 (0x55b800) makes those grants in isn't traced, nor whether any 1.14d item
 can roll the pair.
+
+## Not covered
+
+No oracle was written for these, so nothing is claimed about them:
+FUN_0056b6c0, 0056bd90, 0056caf0, 0056d810, 0056d8d0, 0056de40, 0056e230,
+0056e450, 0056e900, 0056fcb0, 00644150, 00644360, FUN_004c5960, 004c5e30,
+004c6030, 004c6660, 004c7630, 004c7890, 004c7990, 004c7b20. FUN_0056c3f0,
+the spend's own pick, is not run either.
