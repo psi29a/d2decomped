@@ -342,6 +342,7 @@ hooked; the oracle checks the loader's own pointer guards and writes.
 | `FUN_00638d80` | Loads itemtypes (0xe4) and builds the is-a bit matrix `0x96c834` (rows of `0x96c830` dwords, line 0x893) that `FUN_00629b50` reads |
 | `FUN_006393e0` | Unconditionally frees the ItemTypes matrix (line 0x8a7), then table rows and link; leaves their globals unchanged. Verified by `tools/emu/item_tbls.py` |
 | `FUN_00639420` | Does `DATA\GLOBAL\EXCEL\<name><ext>` open (`FUN_00516e46`). Caller `FUN_006394a0` |
+| `FUN_006394a0` | Loads runes (0x120), Name's string id at `+0x82`. Verified by `tools/emu/load_runes.py` |
 | `FUN_00639c90` / `FUN_00639cb0` | Free runes / its count address |
 | `FUN_00639cc0` | Writes runes row n (0x120 bytes), growing the array (line 0x95b) only when n is at least the current count. For the first row, bin mode allocates 0x124 bytes, writes count 1 before the row and passes `0xfffffffc` as the old pointer to realloc when the table pointer is null. For later n it preserves old rows, zeroes rows skipped since the old count, copies row n and sets count to n + 1. An in-range n replaces only that row without growth or count change. Verified by `tools/emu/item_tbls.py` (the realloc copy uses the hook's model) |
 
@@ -935,6 +936,9 @@ others alike.
 
 * **FUN_006547d0** (`load_treasure.py`, with `FUN_0065a390` and `FUN_00654440`):
   every TreasureClassEx column. drops.md has the record.
+* **FUN_006394a0** (`load_runes.py`): Runes.txt's columns but `Rune Name`. The
+  loader's own field, `+0x82`, is Name's string id; its low 12 bits are the
+  runeword id d2d saves.
 
 ## Fourteen more functions, run in the emulator
 
