@@ -72,21 +72,18 @@ No seed function is called. `tools/emu/necro_attract.py` runs the three and
 freezes `tests/necro_attract_cases.inc`; `test_necro_attract` compares
 `Fight::spot` at three levels and difficulties.
 
-**Difference (not fixed: strike.cpp is another open PR's).** d2d's walk asks a
-monster only for alignment 0 and MonStats `switchai` (the `set` lambda), not
-FUN_005c31f0. So a champion, unique, superunique, Possessed or
-uninterruptable monster within `aurarange` of an Attracted one goes for it in
-d2d and not in game.exe. The change, in `Fight::spot`'s `kAttract` branch:
+d2d's walk asks the same of each monster: alignment 0 (which also makes it the
+caster's enemy, FUN_00554200), `swaps_ai` (FUN_0056e2f0), alive, and MonStats
+`switchai` (FUN_00573040, the `set` lambda). The town test can't differ: the
+monsters walked are the level's, and Attract can't be cast in a town. It asked
+alignment 0 and `switchai` only until this check, so a champion, unique,
+Possessed or uninterruptable monster went for the lure.
 
-```cpp
-within(lure.unit.x, lure.unit.y, calc(skill, skill.aurarange, lvl), [&](std::size_t index) {
-    auto& other = monsters[index];
-    if (!other.align && other.alive() && swaps_ai(*game_data, other)) set(other, 2, lure.id);
-});
-```
+A player can't be cast at: FUN_0056e2f0 passes monsters only (FUN_005dd480
+asks unit type 1), so FUN_005c31f0 refuses one and the callback's kind 1 isn't
+reached. d2d casts it at monsters only too.
 
-The test leaves those walked kinds out. Also not covered: the walk's rooms and
-aurafilter, a hostile player cast at (kind 1), the state's end.
+Not covered: the walk's rooms and aurafilter, the state's end.
 
 ## Inner Sight and Slow Missiles: FUN_005db1c0, FUN_005db150
 

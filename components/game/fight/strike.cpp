@@ -2517,7 +2517,12 @@ auto Fight::spot(const d2d::rules::Skill& skill, std::uint32_t now_ms, const Cas
                             put(std::size_t(actor->attack_mon));
                             lure.align = 1;
                             leave_party(monsters, lure);   // FUN_0056e580 (0x5c3c51), after its alignment
-                            within(lure.unit.x, lure.unit.y, calc(skill, skill.aurarange, lvl), [&](std::size_t index) { if (!monsters[index].align) set(monsters[index], 2, lure.id); });
+                            // FUN_005c3b30 asks FUN_005c31f0 of each unit walked too: evil, swaps_ai, alive, out of town
+                            // (these monsters' level is), and so the caster's enemy.
+                            within(lure.unit.x, lure.unit.y, calc(skill, skill.aurarange, lvl), [&](std::size_t index) {
+                                auto& other = monsters[index];
+                                if (!other.align && other.alive() && swaps_ai(*game_data, other)) set(other, 2, lure.id);
+                            });
                         }
                     }
                 } else {

@@ -2,10 +2,9 @@
 // test-links: game
 // Attract (do 59: FUN_005c3b90, its walk's callback FUN_005c3b30) against game.exe's rows
 // (tools/emu/necro_attract.py): the monster cast at is taken only when FUN_005c31f0 lets (evil, AI swappable, alive,
-// out of town, hostile), made neutral with the state till auralen / AiCurseDivisor, and the monsters round it go for
-// it (kind 2) till then. No random number is taken. Fight::spot over made-up rows. Not covered: a walked champion,
-// unique or boss with MonStats switchai, which game.exe's callback refuses and d2d's takes (strike.cpp:
-// necro-amazon-verified.md); the walk's rooms and aurafilter; the state's end.
+// out of town, hostile), made neutral with the state till auralen / AiCurseDivisor, and the monsters round it that
+// FUN_005c31f0 takes too go for it (kind 2) till then. No random number is taken. Fight::spot over made-up rows. Not
+// covered: the walk's rooms and aurafilter; the state's end.
 
 #include <ai/units.hpp>
 #include <skill_scene.hpp>
@@ -78,8 +77,7 @@ int main() try {
             assert(scene.world.actor->seed.low == seed);
             ++checked;
 
-            // One beside a lure taken: on the radius, and a subtile past it.
-            if (row.align == 0 && !row.dead && !row.swaps) continue;   // the difference above
+            // One beside a lure taken: on the radius, and a subtile past it. The walk asks the lure's tests of it.
             for (const auto& [off, reached] : { std::pair{ radius, true }, std::pair{ radius + 1, false } }) {
                 fight.monsters.clear();
                 scene.add(300, 200);
