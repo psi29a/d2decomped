@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // test-links: game
 // A player's casts lay what only a client shows (components/game/fight/client_casts.cpp), on the real tables: a curse's
-// ring and Mind Blast's from their do, the necromancer's flashes from their start, Sanctuary's gleams each frame. What
-// each lays where is test_client_missiles', against game.exe.
+// ring and Mind Blast's from their do, the necromancer's flashes from their start, Sanctuary's gleams each frame,
+// Shiver Armor's ice. What each lays where is test_client_missiles' and test_player_shows', against game.exe.
 
 #include <ai/units.hpp>
 #include <character.hpp>
@@ -127,6 +127,23 @@ int main() try {
     }
     assert(gleams > 0);
     std::printf("OK: the start flashes; %td gleams in 200 frames of Sanctuary\n", gleams);
+
+    // Shiver Armor (its state's client function 87): a sparkle every ten frames while it's on, thrown up to 30 pixels high.
+    hero.aura = -1;
+    fight.skill_level = {};
+    hero.self_states.push_back({ data->skills.by_name.at("Shiver Armor"), 1, now + 1000 * kFrame, 0 });
+    std::vector<std::uint32_t> thrown;
+    for (int frame = 0; frame < 40; ++frame) {
+        fight.pending.clear();
+        now += kFrame;
+        fight.sanctuary_gleams(now);
+        if (fight.pending.empty()) continue;
+        assert(fight.pending.size() == 1 && fight.pending[0].info->name == "sparkle" && fight.pending[0].visual_only);
+        assert(fight.pending[0].motion.toss.height >= 1 && fight.pending[0].motion.toss.height <= 30);
+        thrown.push_back(now);
+    }
+    assert(thrown.size() == 4);
+    for (std::size_t at = 1; at < thrown.size(); ++at) assert(thrown[at] - thrown[at - 1] == 10 * kFrame);
     return 0;
 } catch (const std::exception& error) {
     std::fprintf(stderr, "test_cast_sights: %s\n", error.what());

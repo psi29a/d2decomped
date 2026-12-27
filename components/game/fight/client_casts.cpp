@@ -8,6 +8,7 @@
 #include "gamedata.hpp"
 #include "level.hpp"
 #include "monster_shows.hpp"
+#include "player_shows.hpp"
 
 #include <level_ids.hpp>
 #include <missiles.hpp>
@@ -30,6 +31,14 @@ namespace {
 int subtile(float cells) { return int(std::floor(cells * 5)); }
 float centre(int spot) { return (float(spot) + 0.5f) / 5; }
 
+d2d::rules::Rng& seed_of(const Level& level, UnitState& unit) {
+    if (!unit.client_seeded) {
+        unit.client_seed = client_unit_seed(level, room_of(level, unit.x, unit.y));
+        unit.client_seeded = true;
+    }
+    return unit.client_seed;
+}
+
 }  // namespace
 
 auto Fight::lay_sight(const std::string& name, int lvl, float x, float y, std::uint32_t now_ms) -> Missile* {
@@ -41,11 +50,7 @@ auto Fight::send_sight(Missile& made, int off_x, int off_y) -> void { SightLayer
 auto Fight::sheds_blood(Monster& monster, int count, bool seldom, std::uint32_t now_ms) -> void {
     if (!level) return;
     auto& unit = monster.unit;
-    if (!unit.client_seeded) {
-        unit.client_seed = client_unit_seed(*level, room_of(*level, unit.x, unit.y));
-        unit.client_seeded = true;
-    }
-    blood_trail({ *game_data, *level, pending, now_ms }, { unit.x, unit.y, unit.facing.now, monster.npc.bleed, monster.mode == "GH", 0 }, count, seldom, unit.client_seed);
+    blood_trail({ *game_data, *level, pending, now_ms }, { unit.x, unit.y, unit.facing.now, monster.npc.bleed, monster.mode == "GH", 0 }, count, seldom, seed_of(*level, unit));
 }
 
 // A monster's cast that started or landed this frame, on its client unit's seed (monster_shows.hpp).
@@ -59,13 +64,9 @@ auto Fight::monster_shows(Monster& monster, std::uint32_t now_ms) -> void {
         monster_start_shows(sights, *started, { unit.x, unit.y, monster.skill_x, monster.skill_y, d2d::game::skill_level(*game_data, monster, started->id), unit.facing.now });
     const auto* done = landed.skill >= 0 ? game_data->skills.get(landed.skill) : nullptr;
     if (!done) return;
-    if (!unit.client_seeded) {
-        unit.client_seed = client_unit_seed(*level, room_of(*level, unit.x, unit.y));
-        unit.client_seeded = true;
-    }
     const int lvl = d2d::game::skill_level(*game_data, monster, done->id);
     monster_do_shows(sights, *done, { landed.from_x, landed.from_y, landed.to_x, landed.to_y, lvl, unit.facing.now },
-                     d2d::rules::eval_calc(game_data->skills, done->calc[0], {}, done->id, lvl), unit.client_seed, quakes);
+                     d2d::rules::eval_calc(game_data->skills, done->calc[0], {}, done->id, lvl), seed_of(*level, unit), quakes);
 }
 
 // The end of FUN_004c6140, FUN_004c5680: a started skill's cltmissile lights its caster, from 1 up to the row's Light,
@@ -179,10 +180,16 @@ auto Fight::do_sights(const d2d::rules::Skill& skill, std::uint32_t now_ms) -> v
     if (corpse >= 0) corpse_sights(skill, lvl, monsters[std::size_t(corpse)], seed, now_ms);
 }
 
+// A client frame of the actor's state functions (FUN_004c72f0).
 // Sanctuary's gleams (States.txt sanctuary's cltactivefunc 86, FUN_004c97c0), a client frame while the aura is on out
 // of town: r the aurarange at the level and r1 at level 1, r² / r1² / (rand(18) + 1) tries of rand(2r + 1) - r each
 // way; one inside the circle stands two subtiles down each way from there.
 auto Fight::sanctuary_gleams(std::uint32_t now_ms) -> void {
+    // ponytail: none in town, where the original's state runs too: this is called out of town only (fight/tick.cpp).
+    if (const auto* state = level && !dead() ? state_of("shiverarmor") : nullptr; state && now_ms < state->until)
+        if (const auto* shiver = game_data->skills.get(state->skill))
+            shiver_sparkle({ *game_data, *level, pending, now_ms }, *shiver, { actor->player.x, actor->player.y, state->level, actor->player.client_seed },
+                           { calc(*shiver, shiver->clt_calc[0], state->level), calc(*shiver, shiver->clt_calc[1], state->level), calc(*shiver, shiver->clt_calc[2], state->level) }, int(now_ms / 40));
     const auto* skill = actor->aura > 0 ? game_data->skills.get(actor->aura) : nullptr;
     if (!skill || skill->aurastate != "sanctuary" || !level || d2d::rules::level_ids::is_town(level->id) || dead()) return;
     const int lvl = skill_level ? skill_level(skill->id) : 1;
