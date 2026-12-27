@@ -358,6 +358,8 @@ hooked; the oracle checks the loader's own pointer guards and writes.
 | `FUN_00654080` | Appends an item with the class's running totals (`+8`, `+0xc`) |
 | `FUN_006540c0` | Changes an item's chance and moves the totals after it |
 | `FUN_00654410` | Splits off the next number at character AL (`FUN_00687740`), `_atol` |
+| `FUN_00654440` | Adds a TreasureClassEx cell and its Prob to a class (drops.md). Verified by `tools/emu/load_treasure.py` |
+| `FUN_006547d0` | Loads treasureclassex into the classes `FUN_0065a390` holds, up to the first empty name (drops.md). Verified by `tools/emu/load_treasure.py` |
 | `FUN_00654d50` | Frees the treasure classes (lines 0x643, 0x647) |
 | `FUN_00654dd0` | A treasure class by name. No caller |
 | `FUN_00654e80` | (difficulty, act, chest): the parsed treasure class at `0x96c5f4[15 d + 3 a + c]`, each clamped (d 0..2, a 0..4, c 0..2). Caller `FUN_00585b90` (objects.md "Chest treasure class") |
@@ -590,7 +592,8 @@ is read) and with `--mutation-check`.
   (a negative count is kept). `FUN_0065a390` is fatal (0x616) when the parsed
   treasure class count is 0xffff or more, also signed; its three callees
   (`FUN_006541c0`, `FUN_006547d0(pool)`, `FUN_0065a2c0`) run in that order after
-  the link (line 0x60e) and are hooked, so their own work is not covered.
+  the link (line 0x60e) and are hooked, so their own work is not covered
+  here (`FUN_006547d0`'s is, by `load_treasure.py`).
 - `FUN_00655720` after the compile: all 512 dwords of the two id-line tables
   `0x96bdd8..0x96c5d8` are set to -1; per row the string ids of NameFirst and
   NameLast go to `+0x114` / `+0x116` (low 16 bits of the lookup result); with
@@ -917,6 +920,21 @@ units.hpp:479, fight/states.cpp:480) and reads the row fields itself. Run by
 struct with decoy dwords beside base and count, the returned pointer and
 both memory images compared against a model; 8 mutants, each caught by the
 fixed cases (a wrapping id, id -1, id == count, a negative count).
+
+### Whole loads against d2d's (`load_*.py`)
+
+Each oracle runs one loader whole in stock game.exe 1.14d, `CompileTxt`, the
+column parser, the links and its own code after them included, on your own
+table (from its `.bin` and its `.txt`, which give the same lines) and on
+made-up rows. `tests/game/test_load_*.cpp` prints the same lines from what d2d
+keeps of the table: the made-up ones are frozen in `tests/load_*_cases.inc`,
+the 1.14d table's as a digest only. Re-check:
+`cd tools/emu && uv run python load_treasure.py --mutation-check`, with
+`--d2d <file>` of what `test_load_treasure real` prints for a line diff; the
+others alike.
+
+* **FUN_006547d0** (`load_treasure.py`, with `FUN_0065a390` and `FUN_00654440`):
+  every TreasureClassEx column. drops.md has the record.
 
 ## Fourteen more functions, run in the emulator
 
