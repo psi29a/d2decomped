@@ -68,3 +68,29 @@ after `fighter.elem`.
 
 Not covered: prgdam 3 (FUN_005d3880, no 1.14d row), the calc and element
 values themselves (hooked), the overlays, the live blow.
+
+## The releases at the target (FUN_005d4e70, FUN_005d4f40, FUN_005d5010)
+
+Do 37 (Claws of Thunder's third) and 143 (Fists of Fire's first, Royal
+Strike's second) step the unit's seed once before they look at anything (LAB_005d4e7a, LAB_005d4f4a);
+do 40 (Royal Strike's first) does not. Then each takes the missile for the
+charges held (FUN_005d3cf0: `srvmissile` a, b or c; none ends it) and the
+target's spot (FUN_0056d2c0). 37 and 143 step the ring by the count's
+`prgcalc` (FUN_005d3da0), else `aurarangecalc`; 40 wants a level over 0 and
+stands one missile there (FUN_0056ede0). Fists of Fire has no `srvmissilea`,
+so its first charge's release is only the seed step.
+
+Difference found and fixed: d2d's 37 and 143 took no step, so every later draw
+on the unit's seed (Fists of Fire's own area damage, do 38, comes next) was one
+behind.
+
+Checked: `tools/emu/release_ring.py` (2000 cases: the six rows, counts 1 to 3,
+levels 0, 1, 20 and 25, no target, missing missiles, every hooked call's
+arguments) and `tests/game/test_release_ring_seed.cpp`
+(`Fight::release`). The same `Fight::prg` serves the lead player, a co-op
+partner and a Shadow.
+
+Not covered: the ring loops and path callbacks (FUN_005d4150, FUN_005d4870,
+FUN_005d40f0), what FUN_0056ede0 makes. d2d falls back to `prgcalc1` before
+`aurarangecalc` when the count's calc is 0; no 1.14d charge-up row has a
+`prgcalc1`, so nothing differs.

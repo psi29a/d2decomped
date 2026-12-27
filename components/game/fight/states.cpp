@@ -971,6 +971,10 @@ auto Fight::prg(const d2d::rules::Skill& skill, ServerDoFunction func, int count
         }
         // Do 39 (FUN_005d3f90) steps the caster's seed first thing and draws its tries on {that low, 666}.
         d2d::rules::Rng scatter{ func == ServerDoFunction::kReleaseScatter ? seed.next() : 0 };
+        // 37 / 143 (FUN_005d4e70, FUN_005d4f40) step it first too and draw nothing on it, a missing missile or not:
+        // Fists of Fire's first charge runs 143 with no missile (tools/emu/release_ring.py).
+        if (func == ServerDoFunction::kReleaseMissileAtUnits || func == ServerDoFunction::kReleaseMissileAtUnitsSecondScan)
+            static_cast<void>(seed.next());
         if ((func == ServerDoFunction::kReleaseNova || func == ServerDoFunction::kReleaseScatter) && missile_info) {
             auto put = [&](float x, float y, float velocity_x, float velocity_y, int range) {
                 Missile missile{ missile_info, x, y, velocity_x, velocity_y, missile_heading(velocity_x, velocity_y), now_ms, now_ms + std::uint32_t(std::max(range, 1)) * 40, {} };
