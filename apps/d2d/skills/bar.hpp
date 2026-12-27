@@ -148,11 +148,19 @@ struct SkillBar {
         return settled ? d2d::game::skill_button_colour(hand_status[on_left ? 0 : 1], barred) : icon_colour(pick, barred);
     }
     // Each frame: a hand whose charged entry is gone (used up, unequipped,
-    // swapped out) goes back to Attack on the left, skill 0 on the right.
+    // swapped out), or whose own skill is at level 0 now (the gear that gave it
+    // is off: FUN_00496cf0), goes back to Attack, skill 0. An own skill only once
+    // it was seen at a level: a joined game's items come after its hands.
     void drop_gone() {
-        if (left_item >= 0 && !entry(hand(true))) choose(true, { 0, -1 });
-        if (right_item >= 0 && !entry(hand(false))) choose(false, { 0, -1 });
+        for (const bool on_left : { true, false }) {
+            const Pick pick = hand(on_left);
+            auto& known = held[on_left ? 0 : 1];
+            if (pick.skill == 0 || pick.skill == kResurrectSkill) known = pick;
+            else if (pick.item >= 0 ? entry(pick).has_value() : level(pick.skill) > 0) known = pick;
+            else if (pick.item >= 0 || known == pick) choose(on_left, { 0, -1 });
+        }
     }
+    std::array<Pick, 2> held{};            // the left / right hand's pick when last seen there (drop_gone)
 
     // Which items the hotkeys' and the hands' charged skills come from (World's Hero::charged).
     void take_items(const d2d::d2s::SkillPlaces& charged) {

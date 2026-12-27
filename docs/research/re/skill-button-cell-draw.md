@@ -77,6 +77,7 @@ d2d: `skill_button_colour` (components/game/skill_button.hpp) from `View::hand_s
 `SkillBar::hand_colour` (apps/d2d/skills/bar.hpp). An aura's icon goes through
 the PL2's text shift 4 (`Scene::act_colours`), the picker's too; for red the picker
 goes by the weapon gate alone: the View has the status of the two hands' skills only.
+`SkillBar::drop_gone` puts a hand whose skill is at level 0 now back to Attack.
 tools/emu/skill_button_state.py runs the functions above over 2,000 pairs of buttons.
 
 ## Verification

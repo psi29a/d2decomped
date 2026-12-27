@@ -99,6 +99,23 @@ void check_world(d2d::test::TestData& fixture) {
     assert(colour(kDelayed) == IconColour::kRed && colour(kAttack) == IconColour::kPlain);
 }
 
+// A skill only gear gives is at level 0 once it's off: the button's hand goes to Attack (FUN_00496cf0, SkillBar::drop_gone).
+void check_lost(d2d::test::TestData& fixture) {
+    constexpr int kSorceress = 1, kWarCry = 154;
+    auto& cry = fixture.skill(kWarCry, "War Cry");
+    cry.cls = "bar";
+    Character character;
+    character.character_class = kSorceress;
+    auto& helm = character.items.emplace_back();
+    helm.location = d2d::d2s::item_location::kEquipped;
+    helm.slot = d2d::d2s::body_location::kHead;
+    helm.props = { { .stat = 97, .param = kWarCry, .value = 3 } };
+    assert(skill_level(fixture.data, character, kWarCry, {}) > 0);
+    character.items.clear();
+    assert(skill_level(fixture.data, character, kWarCry, {}) == 0);
+    assert(skill_level(fixture.data, character, 0, {}) == 1);           // Attack stays
+}
+
 }  // namespace
 
 int main() try {
@@ -106,6 +123,7 @@ int main() try {
     check_colours();
     check_counts(fixture);
     check_world(fixture);
+    check_lost(fixture);
     std::puts("OK: the skill buttons' colour and Throw's count (FUN_00496be0, FUN_004a9690)");
     return 0;
 } catch (const std::exception& error) {
