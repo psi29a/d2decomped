@@ -79,9 +79,13 @@ Checked: `tools/emu/object_one_shots.py` (every call out hooked, its arguments
 compared in order) and d2d's `object_op_ticks` on the four event delays
 (`tests/game/test_object_one_shot_delay.cpp`). The rest of d2d's port
 (`World::operate`, `operate_door`) was read against the calls, not run by the
-oracle. Not covered: the blasts, the drops and the warps themselves. d2d keeps
-Wirt's body used when the leg finds no floor; whether FUN_00559a30 answers 0
-for that was not traced.
+oracle. Not covered: the blasts, the drops and the warps themselves.
+
+Wirt's body, further: FUN_00559a30 returns FUN_00558d90's item, or 0 when
+FUN_00555da0 finds no floor, so the body then keeps mode 0 and can be operated
+again. Checked: `tools/emu/wirt_leg.py` (FUN_00559a30 run for real; floor and
+item calls hooked). d2d used the body up; fixed
+(`tests/game/test_wirt_no_floor.cpp`).
 
 ## Teleport pads (FUN_00581bf0, FUN_00581b50)
 

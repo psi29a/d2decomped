@@ -159,10 +159,12 @@ auto World::operate(int npc_index, std::uint32_t now_ms, int force ) -> void {  
         auto to_mode = [&](int mode) {               // FUN_00624690 and its footprint (FUN_00623830); its sound is the client's (ClientSession::object_sounds)
             set_footprint(*level, object, object.collision >> mode & 1);   // 0x6219c0
         };
-        // Wirt's body (FUN_00583e70) drops the leg once and starts event 7.
+        // Wirt's body (FUN_00583e70) drops the leg once and starts event 7. With
+        // no floor for the leg (FUN_00559a30 answers 0) it stays unused.
         if (object.operate_fn == d2d::rules::operate_fn::kWirtBody) {
-            if (object.preoperated || fight.remote_monsters || !operated.try_emplace({ level, npc_index }, now_ms).second) return;
-            loot.put({ .code = "leg" }, object.x, object.y, here, fight.spawning.game, now_ms);
+            if (object.preoperated || fight.remote_monsters || operated.contains({ level, npc_index })) return;
+            if (!loot.put({ .code = "leg" }, object.x, object.y, here, fight.spawning.game, now_ms)) return;
+            operated.try_emplace({ level, npc_index }, now_ms);
             to_mode(1);
             wirt_gold.emplace(std::pair{ level, npc_index }, WirtGold{ now_ms + 10 * kTickMs, 0, here });
             return;
