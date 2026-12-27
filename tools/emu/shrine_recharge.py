@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
-"""The recharging shrines' effects, by game.exe's own FUN_005828e0, FUN_00582860 and FUN_005828a0.
+"""The recharging shrines' effects, by game.exe's own FUN_005828e0, LAB_00582860 and LAB_005828a0.
 
     export D2_MPQ_DIR=/path/to/d2
     uv run python shrine_recharge.py inc > ../../tests/shrine_recharge_cases.inc   # the test's fixture

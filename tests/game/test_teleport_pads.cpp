@@ -13,6 +13,7 @@
 #include <npc.hpp>
 #include <object_ids.hpp>
 #include <rules.hpp>
+#include <spawning.hpp>
 #include <world.hpp>
 
 #include <algorithm>
@@ -84,16 +85,16 @@ int main() try {
     assert(sanctuary);
     populate_level(*data, world.fight.spawning, *sanctuary);
     // Two pads of a row in one room, well inside the level.
-    int from = -1, to = -1;
+    int from = -1, mate = -1;
     for (std::size_t i = 0; i < sanctuary->npcs.size() && from < 0; ++i) {
         const auto& pad = sanctuary->npcs[i];
         if (pad.operate_fn != d2d::rules::operate_fn::kTeleportPad) continue;
         for (std::size_t j = i + 1; j < sanctuary->npcs.size(); ++j)
-            if (const auto& other = sanctuary->npcs[j]; other.object_id == pad.object_id && other.room == pad.room) { from = int(i); to = int(j); break; }
+            if (const auto& other = sanctuary->npcs[j]; other.object_id == pad.object_id && other.room == pad.room) { from = int(i); mate = int(j); break; }
     }
     assert(from >= 0);
     const auto& first = sanctuary->npcs[std::size_t(from)];
-    const auto& second = sanctuary->npcs[std::size_t(to)];
+    const auto& second = sanctuary->npcs[std::size_t(mate)];
     world.arrive(sanctuary, first.x, first.y, "test");
     world.fight.monsters.clear();                            // their stamps aren't in the case
     const int pad_x = int(std::floor(second.x * 5)), pad_y = int(std::floor(second.y * 5));

@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // test-links: rules
-// The recharging shrines (FUN_005828e0, FUN_00582860, FUN_005828a0) against
+// The recharging shrines (FUN_005828e0, LAB_00582860, LAB_005828a0) against
 // game.exe's answers (tools/emu/shrine_recharge.py). Needs no game data.
 #include <shrines.hpp>
 
