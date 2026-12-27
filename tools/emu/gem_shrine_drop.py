@@ -27,7 +27,7 @@ import struct
 import sys
 
 import emu
-from unicorn.x86_const import UC_X86_REG_EBX, UC_X86_REG_ECX, UC_X86_REG_EDX, UC_X86_REG_ESI
+from unicorn.x86_const import UC_X86_REG_ECX, UC_X86_REG_EDX
 
 GEM_SHRINE = 0x582C40
 CHIPPED = ("gcw", "gcr", "gcg", "gcb", "gcy", "gcv")

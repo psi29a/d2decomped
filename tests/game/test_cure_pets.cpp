@@ -5,17 +5,13 @@
 // healer). A well counts only the life; a healer counts each.
 // Made-up rows (test_data.hpp): the rule, not the game's numbers.
 
-#include <ai.hpp>
 #include <ai/units.hpp>
 #include <character.hpp>
-#include <gamedata.hpp>
-#include <level.hpp>
-#include <rules.hpp>
+#include <fight.hpp>
 #include <test_data.hpp>
 #include <world.hpp>
 
 #include <cassert>
-#include <cstdint>
 #include <cstdio>
 #include <exception>
 #include <utility>

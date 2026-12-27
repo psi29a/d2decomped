@@ -10,6 +10,7 @@
 #include <ai.hpp>
 #include <ai/units.hpp>
 #include <character.hpp>
+#include <d2s_items.hpp>
 #include <ds1.hpp>
 #include <gamedata.hpp>
 #include <level.hpp>

@@ -30,7 +30,7 @@ import struct
 import sys
 
 import emu
-from unicorn.x86_const import UC_X86_REG_EAX, UC_X86_REG_ECX, UC_X86_REG_EDX
+from unicorn.x86_const import UC_X86_REG_ECX, UC_X86_REG_EDX
 
 TRAP8, FIRES, VETO, FAMILY = 0x5822F0, 0x582380, 0x582250, 0x5474C0
 MONSTATS = 734

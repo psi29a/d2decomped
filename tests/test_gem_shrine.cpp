@@ -4,6 +4,7 @@
 // which is dropped, the chipped gem's rand(6) included, against game.exe's
 // answers. Needs no game data.
 // --cases FILE: the answers to tools/emu/gem_shrine_drop.py's case file.
+#include <d2s_items.hpp>
 #include <rules.hpp>
 #include <shrines.hpp>
 
