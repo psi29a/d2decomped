@@ -790,7 +790,18 @@ game.exe's client plays it (`NetGame::Unit::hit_class`).
 Left: the player's quest lines, state 0x92, the town's floor material (its DS1 tiles
 aren't in `room_floors`: dirt). Cursor item sounds (identify, repair, break,
 point-drop and convert) are cued at their successful actions; only the
-convert-ready cue remains.
+convert-ready cue remains. The identify-ready one is d2d's own: game.exe plays
+Sounds.txt 12 (cursor_identify_ready) only for unit event 5 (`FUN_004cb9c0`,
+0x4cbd1b), and no sender of 5 was found (2026-12-26; identify done is 6, 0x562649).
+Searched: every rel32 call or jump to `FUN_00553380` and to `FUN_004cb9c0` in the
+image, with EDX traced back at each, through the wrappers `FUN_005455f0`,
+`FUN_00595420` and `FUN_0055c9a0`; every dword equal to either address (none, so no
+table or loaded pointer); the events the client's own tables hold (0x711ddc, the
+level phrases at 0x72a2c4). Not ruled out: an S->C 0x2c another host builds with 5,
+and the plays of `FUN_004b9a00` whose row isn't a constant. A right-click on the scroll or the tome
+plays the item's own usesound instead (`FUN_00487740`, the belt's `FUN_00498a90`:
+`FUN_004c1e20` then `FUN_004b9a00`; misc.txt isc `item_scroll`, ibk `item_book`),
+and S->C 0x3f's handler (`FUN_004c4620`) plays nothing.
 
 Player attack modes follow the Skills.txt `anim` token: S3 (the Barbarian's
 Left Hand Swing and the Druid's Rabies / Hunger) and S4 are attack modes too,
