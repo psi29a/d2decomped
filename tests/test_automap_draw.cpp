@@ -3,8 +3,7 @@
 // test-sources: apps/d2d/panels/panels.cpp apps/d2d/render/canvas.cpp apps/d2d/render/draw_list.cpp apps/d2d/common.cpp apps/d2d/items/items.cpp apps/d2d/scene.cpp apps/d2d/panels/pad_prompt.cpp apps/d2d/input/pad_glyph.cpp apps/d2d/load.cpp apps/d2d/ui.cpp apps/d2d/scene/render.cpp
 // test-includes: apps/d2d
 // The automap's cel draws (draw_automap) against game.exe's FUN_00459700 / FUN_00459440: each cel's file, place,
-// draw mode, clip box and order. The fixture holds only what the two agree on: fade none or everything and cells clear
-// of the edges. Elsewhere they differ (docs/research/re/automap-verified.md),
+// draw mode, clip box and order. The fixture holds only what the two agree on: fade none or everything. Elsewhere they differ (docs/research/re/automap-verified.md),
 // which --cases shows on the case lines of tools/emu/automap_draw.py. Cels are blank stand-ins of the files' sizes.
 // Needs no game data.
 #include "panels/gamemenu.hpp"
@@ -19,6 +18,7 @@
 #include <dc6.hpp>
 #include <palette.hpp>
 
+#include <algorithm>
 #include <cassert>
 #include <cstddef>
 #include <cstdint>
@@ -107,6 +107,9 @@ std::string answer(const Scene& scene, const std::string& line) {
     for (const auto& draw : draws.draws) {
         const auto found = cels.find(draw.pixels);
         if (found == cels.end()) continue;                      // the marks' boxes
+        // As the oracle: only the draws that write a pixel (inside the clip box and the screen).
+        if (draw.left > std::min(draw.clip_right, width) - 1 || draw.left + draw.width <= std::max(draw.clip_left, 0)
+            || draw.top + draw.height <= std::max(draw.clip_top, 0) || draw.top > std::min(draw.bottom, height) - 1) continue;
         const int mode = draw.mix == Mix::table ? (draw.blend == d2d::palette::Blend::kAlpha25 ? 0 : draw.blend == d2d::palette::Blend::kAlpha50 ? 1 : 2) : 5;
         out += ' ' + std::to_string(found->second.first) + ':' + std::to_string(found->second.second);
         for (const int value : { draw.left, draw.top + draw.height - 1, mode, draw.clip_left, draw.clip_top, draw.clip_right - 1, draw.bottom - 1 })

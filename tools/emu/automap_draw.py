@@ -58,8 +58,7 @@ def scroll(W, H, mini, side, left, portraits, cx, cy):
 
 
 def gen(count, seed, inside=False):
-    """Random layers. `inside`: only what game.exe and d2d agree on (see the test's header): fade none or everything,
-    cells clear of the edges."""
+    """Random layers. `inside`: only what game.exe and d2d agree on (see the test's header): fade none or everything."""
     rng = random.Random(seed)
     for seq in range(count):
         W, H = rng.choice(((800, 600), (800, 600), (640, 480)))
@@ -77,13 +76,7 @@ def gen(count, seed, inside=False):
         for _ in range(rng.randrange(1, 40)):
             lst = rng.randrange(4) if file else rng.randrange(3)
             cel = rng.randrange(64) if lst < 3 else rng.randrange(4)
-            if inside:
-                if mini:
-                    at_x = rng.randrange(box_x + 1, box_x + cdiv(W, 3) - 8)
-                    at_y = rng.randrange(max(box_y, 0x39) + 8, box_y + cdiv(H - 40, 3))
-                else:
-                    at_x, at_y = rng.randrange(8, W - 24), rng.randrange(8, H - 48)
-            elif rng.random() < 0.4:       # round the centre, where the fade is
+            if rng.random() < 0.4:       # round the centre, where the fade is
                 at_x = cdiv(W, 2) + shift + rng.randrange(-190, 190)
                 at_y = cdiv(H - 40, 2) + rng.randrange(-200, 170)
             elif rng.random() < 0.5:       # round the edges

@@ -1037,10 +1037,9 @@ void draw_automap(const Canvas& framebuffer, const Scene& scene, const Automap& 
     // List 3, a town's miniature, takes the layer's cel file (FUN_00459700's
     // fourth pass); the centre fade is MaxiMap's alone (FUN_00459440:
     // *param_2 == 0x7a5168), the other fades every file's.
-    const auto& miniature = automap.cel_file > 0 && automap.cel_file < 4
-                                ? (mini && scene.automap_miniatures_small[std::size_t(automap.cel_file)].frames_per_direction() > 0
-                                       ? scene.automap_miniatures_small[std::size_t(automap.cel_file)] : scene.automap_miniatures[std::size_t(automap.cel_file)])
-                                : scene.automap_miniatures[0];
+    const int town_file = automap.cel_file > 0 && automap.cel_file < 4 ? automap.cel_file : 0;
+    const auto& miniature = mini && scene.automap_miniatures_small[std::size_t(town_file)].frames_per_direction() > 0
+                                ? scene.automap_miniatures_small[std::size_t(town_file)] : scene.automap_miniatures[std::size_t(town_file)];
     for (int list = 0; list < 4; ++list)                            // a pass a list, as FUN_00459700
     for (const auto& cell : automap.cells) {
         const auto& list_cels = list == 3 ? miniature : cels;
@@ -1048,7 +1047,7 @@ void draw_automap(const Canvas& framebuffer, const Scene& scene, const Automap& 
         const auto& frame = list_cels.frame(0, std::uint32_t(cell.cel));
         const int x = cell.x * 10 / divisor - scroll_x, bottom = cell.y * 10 / divisor - scroll_y;
         const int top = bottom - int(frame.height) + 1;
-        if (x > clip_x1 || x + int(frame.width) < clip_x0 || bottom < clip_y0 || top > clip_y1) continue;
+        if (!d2d::rules::automap_cel_shown(x, bottom, list == 3 ? town_file : 0, screen_w, screen_h, mini, on_left, automap.portraits)) continue;
         const int mode = list == 3 && fade == 1 ? 5 : mode_of(x, bottom);
         constexpr d2d::palette::Blend kShares[]{ d2d::palette::Blend::kAlpha25, d2d::palette::Blend::kAlpha50, d2d::palette::Blend::kAlpha75 };   // the cel's share over what's there (PL2 alpha tables, pl2.md)
         Draw draw{ .pixels = frame.pixels.data(), .picture = frame.picture.number, .width = int(frame.width), .height = int(frame.height), .left = x, .top = top,
