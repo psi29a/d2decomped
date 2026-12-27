@@ -115,3 +115,21 @@ rows, levels 1, 20 and 25) and `tests/game/test_charge_level.cpp`
 Not covered: the calcs' values, the list's end callback, the state code. d2d
 computes `aurastatcalc2` once at the release's level instead of summing it at
 each charge's; the 1.14d rows' calcs are constants (`par4`).
+
+## The charge-up's do (FUN_005d3490 do 34, FUN_005d35d0 do 35)
+
+No target (FUN_00553540): 0, nothing. Else a record: the roll (FUN_0057ec10)
+at the skill's to-hit alone (FUN_006449f0; no stat 0x145), stored
+(FUN_0057dbf0) with the row's SrcDam, 0x80 when 0 (128 on all six rows). If
+the stored record has its hit flag the charge is added (FUN_005d3320), then
+the blow resolves (FUN_0057d4f0). Do 35 is do 34 after setting unit flag +0xc4
+0x40, or clearing it when the unit has no inventory or holds two claws (both
+ItemTypes 0x2d, distinct) and the sequence event (+0x38 >> 8) is even.
+
+Checked: `tools/emu/charge_hit.py` (2000 dos on the six rows) and, for d2d's
+swing, `tests/game/test_charge_level.cpp` (`Fight::skill_swing`: no ED, no
+flat damage, SrcDam 128, no kick). d2d adds a charge on a landed blow
+(`strike.cpp`, `pets.cpp`), read there and not run by this check.
+
+Not covered: the to-hit's value, the roll, the blow; what reads flag 0x40 and
+d2d's choice of hand were not compared.
