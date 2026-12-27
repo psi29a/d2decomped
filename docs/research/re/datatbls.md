@@ -950,6 +950,8 @@ others alike.
   looks up; the stat (0x62) puts that state on its owner (`FUN_0055b800`, case
   0x62). d2d's `apply_mod` finds no state by name and puts 0, and nothing in
   d2d reads that stat, so the oracle leaves that param out.
+* **FUN_00669130** (`load_cube.py`): every CubeMain.txt column, inputs and
+  outputs compiled. cube.md has the record.
 
 ## Fourteen more functions, run in the emulator
 
