@@ -3,10 +3,12 @@
 // test-includes: apps/d2d
 // The client's party roster against game.exe's (roster_queries_cases.inc, tools/emu/roster_queries.py):
 // LEAVE's and the party button's C->S 0x5e bytes (FUN_00479fc0, FUN_00479eb0), and the party portraits
-// (FUN_00493b50, their bars FUN_00493a00) from a roster's records, which a player out of sight keeps.
+// (FUN_00493b50, their bars FUN_00493a00) from a roster's records, which a player out of sight keeps. A player's
+// 0x0d stop sets that life too (0x45ccc0, FUN_0047a690).
 #include "panels/party.hpp"
 
 #include <d2gs/c2s.hpp>
+#include <d2gs/s2c.hpp>
 
 #include <cstddef>
 #include <cstdint>
@@ -61,6 +63,20 @@ bool same_portraits(const PortraitCase& row) {
     return true;
 }
 
+// A 0x0d for player 9 with the life byte 0x28 puts 0x28 on its record; one for a monster doesn't.
+bool stop_sets_life() {
+    d2d::client::PartyRoster roster;
+    roster.join(9).life = 90;
+    for (const std::uint8_t type : { std::uint8_t{ 1 }, std::uint8_t{ 0 } }) {
+        const std::vector<std::uint8_t> packet{ 0x0d, type, 9, 0, 0, 0, 0x13, 1, 0, 2, 0, 3, 0x28 };
+        const auto stop = d2d::net::d2gs::s2c::unit_command(packet);
+        if (!stop) return false;
+        if (stop->party_life) roster.life_heard(stop->party_life->first, stop->party_life->second);
+        if (roster.find(9)->life != (type == 0 ? 0x28 : 90)) return false;
+    }
+    return true;
+}
+
 }  // namespace
 
 int main() try {
@@ -81,6 +97,7 @@ int main() try {
     }
     d2d::client::PartyRoster roster;
     if (roster.member_heard(7, 50, 1)) return 1;                     // FUN_0047a0d0 with no record: nothing
+    if (!stop_sets_life()) return 1;
     std::printf("test_roster_queries: %d cases\n", checked);
     return 0;
 } catch (const std::exception& error) {

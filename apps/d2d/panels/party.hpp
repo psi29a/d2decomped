@@ -142,6 +142,10 @@ struct PartyRoster {
         record->area = area;
         return true;
     }
+    // A player's 0x0d stop (0x45ccc0 -> FUN_0047a690): its life byte, as it is, on a known record.
+    void life_heard(std::uint32_t id, std::uint8_t life) {
+        if (auto* record = find(id)) record->life = life;
+    }
     // The records the party portraits show (FUN_00493b50): every other one carrying our own record's party
     // word, in list order, in sight or not; a class past 6 has no icon.
     [[nodiscard]] std::vector<const Record*> portraits(std::uint32_t own_id) const {

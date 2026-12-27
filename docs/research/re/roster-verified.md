@@ -41,6 +41,11 @@ member out of sight keeps the portrait. d2d walked the world's units, which
 S->C 0x0a removes, so that portrait vanished; it now draws
 `PartyRoster::portraits`, in the roster's order.
 
+A player's S->C 0x0d stop writes the same `+0x14` (`0x45ccc0`, when `+1` is 0:
+`FUN_0047a690` with the byte at `+0xc`, stored as it is, so the bar shows that
+byte capped at 100 until the next 0x7f; 0 takes the bar away).
+`PartyRoster::life_heard`; its store is `tools/emu/roster_small.py`'s.
+
 ## The word held by one record
 
 `FUN_00479bc0` calls a party of one no party: white name, the long name cut,

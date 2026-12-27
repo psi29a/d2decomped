@@ -699,6 +699,7 @@ auto NetGame::handle(const d2d::net::Bytes& packet) -> void {
     case 0x0d:   // a unit stops at s[0], s[1]: its unit command (0x13 hit, 8 dying, 9 dead) (FUN_0045ccc0)
         if (const auto stop = d2d::net::d2gs::s2c::unit_command(packet)) {
             auto& unit = unit_at(stop->type, stop->id);
+            if (stop->party_life) roster.life_heard(stop->party_life->first, stop->party_life->second);   // FUN_0047a690
             place(unit, float(stop->record[0]), float(stop->record[1]));
             if (unit.type == 0) unit.mode = stop->command;   // a player's death (8, then its corpse's 9): net-packets.md "Player death"
             if (stop->type == 0 && stop->id == self_id && stop->command == 8) died = true;
