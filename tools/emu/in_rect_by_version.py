@@ -131,7 +131,8 @@ def model(case, mutation=None):
         low_y = lo_y <= y if mutation != "y_lower_bound_exclusive" else lo_y < y
         high_y = y <= hi_y if mutation != "y_upper_bound_exclusive" else y < hi_y
         inside = lower and upper and low_y and high_y
-    return 1 if inside else (0 if mutation != "answer_inverted" else 1)
+    value = 1 if inside else 0
+    return 1 - value if mutation == "answer_inverted" else value
 
 
 def registers_of(case, mutation=None):
