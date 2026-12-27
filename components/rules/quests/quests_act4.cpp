@@ -81,6 +81,7 @@ auto IzualQuest::said(QuestBits& quest_bits, int npc, int string, int player) ->
     }
     if (npc == kGhost && string == kGhostSpeech) {
         quest::set(quest_bits, kQuest, 5);
+        ghost_told = true;   // FUN_005b39a0 sets data +0x12: the ghost may leave (FUN_005b43f0)
         if (log != 4) { log = 4; news = true; }
     }
     return out;
