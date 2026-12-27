@@ -930,9 +930,11 @@ private:
             pageLayout->addWidget(box);
         }
         QCheckBox* look = nullptr;             // look_3d, and the boxes it ticks
-        std::vector<QCheckBox*> look_parts;
+        std::vector<std::pair<QCheckBox*, std::string>> look_parts;
         for (const auto& extra : d2d::extras::kExtras) {
-            auto* box = cfgCheckBox(QString::fromUtf8(extra.label.data(), qsizetype(extra.label.size())), std::string(extra.name), "1", "0");
+            const auto label = QString::fromUtf8(extra.label.data(), qsizetype(extra.label.size()));
+            const bool is_look = extra.name == d2d::extras::kLook;   // saved with its parts, below
+            auto* box = is_look ? new QCheckBox(label, this) : cfgCheckBox(label, std::string(extra.name), "1", "0");
             {
                 const QSignalBlocker quiet(box);
                 box->setChecked(d2d::extras::value(cfg, extra));
@@ -944,10 +946,26 @@ private:
             box->setToolTip(tip->text());
             groups[std::size_t(extra.group)]->addWidget(box);
             groups[std::size_t(extra.group)]->addWidget(tip);
-            if (extra.name == d2d::extras::kLook) look = box;
-            if (d2d::extras::in_look(extra.name)) look_parts.push_back(box);
+            if (is_look) look = box;
+            if (d2d::extras::in_look(extra.name)) look_parts.emplace_back(box, std::string(extra.name));
         }
-        if (look) connect(look, &QCheckBox::toggled, &dialog, [look_parts](bool checked) { for (auto* part : look_parts) part->setChecked(checked); });
+        // look_3d and its parts are one write: all kept, or none and every box stays as it was.
+        if (look) connect(look, &QCheckBox::toggled, &dialog, [this, look, look_parts](bool checked) {
+            const std::string setting = checked ? "1" : "0";
+            std::vector<std::pair<std::string, std::string>> values{ { std::string(d2d::extras::kLook), setting } };
+            for (const auto& [part, name] : look_parts) values.emplace_back(name, setting);
+            const auto file = d2d::userdir::user_dir("d2d") / "d2d.cfg";
+            if (!d2d::userdir::save_cfg(file, values)) {
+                const QSignalBlocker quiet(look);
+                look->setChecked(!checked);
+                QMessageBox::warning(this, tr("Settings"), tr("Could not write %1").arg(from_path(file)));
+                return;
+            }
+            for (const auto& [part, name] : look_parts) {
+                const QSignalBlocker quiet(part);
+                part->setChecked(checked);
+            }
+        });
         auto* cap = new QSpinBox(&dialog);   // below the page: a wheel that scrolls it can't turn this
         cap->setRange(0, 1000);
         cap->setSpecialValueText(tr("Display's refresh"));   // 0
