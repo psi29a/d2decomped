@@ -41,3 +41,23 @@ new staff or will id appears in the Cube, and never on the first look. In
 game.exe a flash started while the Cube is shut is drawn when it opens, unless
 closing the Cube stopped it; whether a join or load reaches this step was not
 traced.
+
+## An item unit's mode, and the equipment check's packet (FUN_004c1910, FUN_004c1bc0)
+
+FUN_004c1910 ignores a mode of 7 or more (signed). Leaving mode 3 or 5 for
+neither takes the unit off its room (FUN_00623830). Mode 3 (on the ground)
+and 5 (dropping) set the position, link the unit into the room and set the
+animation rate; 3 sets unit flag 2 (targetable), 5 clears it and queues the
+drop sound (FUN_004c18b0). Mode 4 (cursor) plays sound 0xeb and, like 0, 1, 2
+and 6, clears flag 2. Each of those then clears flags 0xc and sets 0x20. With
+the last argument set it also adds the new item's stat list and socket
+properties, and an inventory to a socketable item that has none. FUN_004c1bc0
+runs FUN_004c1350 on the unit its packet names, when there is one.
+
+Checked: `tools/emu/item_client_mode.py` (every old mode into every new one,
+out-of-range modes, random flags; 200 packets).
+
+Not covered: the callees. d2d has no client item unit, so nothing is diffed.
+One lead, not traced: game.exe leaves an item not targetable while it drops
+(mode 5), and d2d gives a flipping item its click box; game.exe's hover code
+was not read.
