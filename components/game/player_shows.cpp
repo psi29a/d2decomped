@@ -3,9 +3,12 @@
 #include "player_shows.hpp"
 
 #include "ai.hpp"
+#include "ai/units.hpp"
 #include "monster_shows.hpp"
 
 #include <skills.hpp>
+
+#include <cstddef>
 
 namespace d2d::game {
 
@@ -18,6 +21,12 @@ void shiver_sparkle(const SightLayer& sights, const d2d::rules::Skill& skill, co
     if (!made) return;
     SightLayer::send(*made, off_x, off_y);
     lob(sights.level, *made, height > 0 ? height : kLobHeight);
+}
+
+// FUN_004e3ab0, a unit under state blaze on a new subtile: cltmissileb, c or a by its seed.
+Missile* blaze_fire(const SightLayer& sights, const d2d::rules::Skill& skill, const ShownUnit& unit) {
+    const auto pick = std::size_t(unit.seed(3));
+    return sights.lay(skill.clt_missile_abc[(pick + 1) % 3], unit.level, unit.x, unit.y);
 }
 
 }  // namespace d2d::game

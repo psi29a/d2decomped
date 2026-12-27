@@ -18,5 +18,7 @@ struct ShownUnit {
 struct Sparkles { int every = 0, spread = 0, rise = 0; };   // cltcalc1..3: frames, subtiles, pixels
 // Shiver Armor's ice, on its state's frame `count`.
 void shiver_sparkle(const SightLayer& sights, const d2d::rules::Skill& skill, const ShownUnit& unit, const Sparkles& how, int count);
+// Blaze's fire where the unit walks: null, no such row.
+Missile* blaze_fire(const SightLayer& sights, const d2d::rules::Skill& skill, const ShownUnit& unit);
 
 }  // namespace d2d::game

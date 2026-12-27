@@ -21,8 +21,10 @@
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
+#include <iterator>
 #include <string>
 #include <utility>
+#include <vector>
 
 namespace d2d::game {
 
@@ -37,6 +39,26 @@ d2d::rules::Rng& seed_of(const Level& level, UnitState& unit) {
         unit.client_seeded = true;
     }
     return unit.client_seed;
+}
+
+// What the client draws of the actor's own missiles laid this frame: Blaze's fires in place of the server's (no client is
+// told of a new missile, FUN_0053a500).
+void show_laid(Fight& fight, const Level& level, std::uint32_t now_ms) {
+    auto& actor = *fight.actor;
+    std::vector<Missile> fires;
+    const SightLayer sights{ *fight.game_data, level, fires, now_ms };
+    for (auto& missile : fight.pending) {
+        if (missile.caster != actor.id || missile.visual_only || missile.unseen || missile.look) continue;
+        const auto* skill = fight.game_data->skills.get(missile.skill);
+        if (!skill) continue;
+        if (skill->aurastate == "blaze" && (!missile.by_merc || actor.merc)) {
+            auto& unit = missile.by_merc ? actor.merc->unit : actor.player;
+            if (!blaze_fire(sights, *skill, { missile.x, missile.y, missile.level, seed_of(level, unit) })) continue;
+            missile.unseen = true;
+            missile.sound = ++fight.missile_sounds;          // and unheard: the client's own has the TravelSound
+        }
+    }
+    std::ranges::move(fires, std::back_inserter(fight.pending));
 }
 
 }  // namespace
@@ -180,11 +202,12 @@ auto Fight::do_sights(const d2d::rules::Skill& skill, std::uint32_t now_ms) -> v
     if (corpse >= 0) corpse_sights(skill, lvl, monsters[std::size_t(corpse)], seed, now_ms);
 }
 
-// A client frame of the actor's state functions (FUN_004c72f0).
+// A client frame of the actor's state functions (FUN_004c72f0), after what the frame laid.
 // Sanctuary's gleams (States.txt sanctuary's cltactivefunc 86, FUN_004c97c0), a client frame while the aura is on out
 // of town: r the aurarange at the level and r1 at level 1, r² / r1² / (rand(18) + 1) tries of rand(2r + 1) - r each
 // way; one inside the circle stands two subtiles down each way from there.
 auto Fight::sanctuary_gleams(std::uint32_t now_ms) -> void {
+    if (level) show_laid(*this, *level, now_ms);
     // ponytail: none in town, where the original's state runs too: this is called out of town only (fight/tick.cpp).
     if (const auto* state = level && !dead() ? state_of("shiverarmor") : nullptr; state && now_ms < state->until)
         if (const auto* shiver = game_data->skills.get(state->skill))

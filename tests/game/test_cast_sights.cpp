@@ -2,7 +2,7 @@
 // test-links: game
 // A player's casts lay what only a client shows (components/game/fight/client_casts.cpp), on the real tables: a curse's
 // ring and Mind Blast's from their do, the necromancer's flashes from their start, Sanctuary's gleams each frame,
-// Shiver Armor's ice. What each lays where is test_client_missiles' and test_player_shows', against game.exe.
+// Shiver Armor's ice and Blaze's fires. What each lays where is test_client_missiles' and test_player_shows', against game.exe.
 
 #include <ai/units.hpp>
 #include <character.hpp>
@@ -144,6 +144,21 @@ int main() try {
     }
     assert(thrown.size() == 4);
     for (std::size_t at = 1; at < thrown.size(); ++at) assert(thrown[at] - thrown[at - 1] == 10 * kFrame);
+
+    // Blaze: each fire the server lays as the caster walks goes unseen under one of the client's three.
+    hero.self_states.clear();
+    hero.self_states.push_back({ data->skills.by_name.at("Blaze"), 1, now + 1000 * kFrame, 0 });
+    fight.missiles.clear(); fight.pending.clear();
+    for (int step = 0; step < 30; ++step) {
+        hero.player.x = hero.player.x + 0.2f;
+        hero.player.walking = true;
+        tick();
+        assert(fight.missiles.empty() || !fight.missiles.back().info || fight.missiles.back().sound > 0);
+    }
+    const auto laid_fires = count(fight.missiles, "blaze"), small = count(fight.missiles, "firesmall"), medium = count(fight.missiles, "firemedium"), big = count(fight.missiles, "firewall");
+    std::printf("%td fires: %td small, %td medium, %td big\n", laid_fires, small, medium, big);
+    assert(laid_fires >= 20 && small > 0 && medium > 0 && big > 0 && small + medium + big == laid_fires);
+    for (const auto& fire : fight.missiles) assert(fire.unseen == (fire.info->name == "blaze") && fire.visual_only != fire.unseen);
     return 0;
 } catch (const std::exception& error) {
     std::fprintf(stderr, "test_cast_sights: %s\n", error.what());
