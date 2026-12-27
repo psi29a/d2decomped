@@ -52,7 +52,7 @@ import os
 import random
 from pathlib import Path
 
-from unicorn.x86_const import UC_X86_REG_EDX
+from unicorn.x86_const import UC_X86_REG_ECX, UC_X86_REG_EDX
 
 import emu
 
@@ -94,8 +94,7 @@ class Machine(emu.Emu):
     def __init__(self, path):
         super().__init__(path)
         self.record = 0
-        self.floor_cells = 0
-        self.floor_rows = 0
+        self.floor_object = 0      # the floor grid object inside the block, at +0x28
         self.cells = {}            # a floor cell's address to its (row, column)
 
 
@@ -135,8 +134,7 @@ def plant(machine, case):
     machine.w32(record + RECORD_ROWS, case["y"])
     machine.w32(record + RECORD_COLS, case["x"])
     machine.record = record
-    machine.floor_cells = floor_cells
-    machine.floor_rows = floor_rows
+    machine.floor_object = block + FLOOR_OBJECT
 
 
 class World:
@@ -154,12 +152,18 @@ class World:
     def _set_cell(self, event):
         """FUN_0067c4f0: a row offset, a column in EDX and a word, stored the way its setter does."""
         machine = self.machine
+        grid = event.mu.reg_read(UC_X86_REG_ECX)
         row = event.arg(0)
         column = event.mu.reg_read(UC_X86_REG_EDX)
         word = event.arg(1)
         kind = event.arg(2)
-        offset = machine.r32(machine.floor_rows + 4 * row)
-        machine.w32(machine.floor_cells + 4 * (offset + column), word)
+        if grid != machine.floor_object:
+            self.log.append(("grid", grid))               # not the floor grid: nothing to store
+            return 0
+        cells = machine.r32(grid + GRID_CELLS)
+        rows = machine.r32(grid + GRID_ROW_OFFSETS)
+        offset = machine.r32(rows + 4 * row)
+        machine.w32(cells + 4 * (offset + column), word)
         self.log.append(("set", row, column, word & 0xFFFFFFFF, kind))
         return 0
 
@@ -264,8 +268,8 @@ def verify(machine, world, case, claim=None):
     planted["claim"] = claim
     plant(machine, planted)
     world.log.clear()
+    want = expected(machine, planted)             # from the planted state, before the run
     machine.call(FUNC, machine.record, limit=CALL_LIMIT)
-    want = expected(machine, planted)
     if world.log != want:
         raise CaseFailure(diff(world.log, want))
     planted["writes"] = want
