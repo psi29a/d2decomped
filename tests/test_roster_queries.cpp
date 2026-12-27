@@ -44,6 +44,7 @@ std::uint8_t action_of(const ClickCase& row) {
     return row.state == 0 ? 6 : row.state == 4 ? 7 : row.state == 2 ? 8 : 9;
 }
 
+// A roster filled with the case's records shows game.exe's portraits, with its bars.
 bool same_portraits(const PortraitCase& row) {
     d2d::client::PartyRoster roster;
     // join puts each new record at the head, so the list is filled from its tail.
@@ -79,6 +80,7 @@ bool stop_sets_life() {
 
 }  // namespace
 
+// Every frozen click and portrait case, then the no-record and 0x0d paths.
 int main() try {
     int checked = 0;
     for (const auto& row : kClicks) {

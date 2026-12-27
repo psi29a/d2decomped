@@ -50,8 +50,8 @@ byte capped at 100 until the next 0x7f; 0 takes the bar away).
 
 `FUN_00479bc0` calls a party of one no party: white name, the long name cut,
 no LEAVE. d2d tests the word alone. The host disbands a party left below two
-(`FUN_005407a0`), so a lone word lasts only between two 0x8d packets; not
-changed.
+(`FUN_005407a0`), so a lone word should not last past its 0x8d packets (not
+observed live); not changed.
 
 ## d2d's own LAN games: the automap (not ported)
 
@@ -73,5 +73,9 @@ Not written here: an open pull request changes lines next to both.
 
 ## Not covered
 
-The drawing itself (icons, fonts), the `+0x38` id list in d2d, and
+party.md "d2d's ceilings" still lists the record's life (`+0x14`) as not kept;
+it is now. It sits beside lines an open pull request rewrites, so take
+"its life (`+0x14`), " out of that sentence after it merges.
+
+The wiring in netgame.cpp and session/draw.cpp (compiled, not tested). The drawing itself (icons, fonts), the `+0x38` id list in d2d, and
 `FUN_0047a690`'s second caller (`0x45f120`).
