@@ -518,6 +518,7 @@ Good: `level 2: 20/20 seeds match game.exe`.
 | The hire list sent and rerolled (FUN_00576770: the four classes, the roll while +0x21 is clear, a 0x4e for each entry offered and not hired; FUN_00577010: rerolled once none is left) | `set -o pipefail; uv run python npc_hire_list.py --mutation-check && uv run python npc_hire_list.py gen 20000 1 > cases.txt && uv run python npc_hire_list.py game cases.txt > g.txt && ../../build/tests/test_npc_hire_list --cases cases.txt \| grep -E '^[0-9]+ ' \| diff g.txt -` | `ok` and five caught mutants, then no output |
 | A healer on one pet or merc (FUN_00578ca0 with the curse walk FUN_00578c20: life to the maximum, curses in state order, then poison and freeze, each counting) | `uv run python npc_heal_pet.py --mutation-check` | `ok`, then five caught mutants |
 | A vendor's trade or gamble opening (FUN_00578b30, FUN_00578ae0: stock filled once, the hire list's roll on a trade, a gamble list rolled only for a player holding none; records and calls) | `uv run python npc_trade_open.py --mutation-check` | `ok`, then five caught mutants |
+| The gamble identify (FUN_00578640), a talk's end (FUN_00579130) and the hireling's re-seat (FUN_005773d0): their gates and the calls' arguments | `uv run python npc_gates.py --mutation-check` | `ok`, then six caught mutants |
 
 ## When it breaks
 

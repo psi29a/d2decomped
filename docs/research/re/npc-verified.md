@@ -111,3 +111,18 @@ Checked: `tools/emu/npc_trade_open.py`, game.exe only. d2d's side is
 `World::deal` (`stocks`, `kept_gambles`; `tests/game/test_game.cpp` has the
 kept list), read, not run against these cases. Not covered: what sets record
 +0xc and +0x23, the fill and the rolls.
+
+## Three small gates (FUN_00578640, FUN_00579130, FUN_005773d0)
+
+- FUN_00578640 identifies only the item the player data's +0x6c remembers,
+  when it exists and is still unidentified.
+- FUN_00579130 resets the talker (+0x64 = -1, +0x68 = 6, +0x6c = 0), then
+  unlinks it (FUN_00572e00) from the list at monster data +0x30, or passes
+  none for a null unit, a non-monster or no monster data.
+- FUN_005773d0 moves the pets to the player's spot (FUN_005754b0) only with a
+  live merc (FUN_00574ec0(7, 0)): unit types 2, 4 and 5 give +0xc / +0x10 of
+  the path, the rest the path getters, 0, 0 with no path.
+
+Checked: `tools/emu/npc_gates.py`, game.exe only. d2d identifies a gambled
+item as it is bought (`rules::store_gamble`) and has no counterpart call for
+the other two. Not covered: FUN_005754b0, FUN_00572e00 and FUN_00562590.
