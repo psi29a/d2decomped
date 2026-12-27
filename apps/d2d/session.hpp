@@ -43,6 +43,7 @@
 #include "render/world_view.hpp"
 #include "scene.hpp"
 #include "session/host_leap.hpp"
+#include "session/host_shows.hpp"
 #include "session/lan_recovery.hpp"
 #include "session/unit_filing.hpp"
 #include "skills/bar.hpp"
@@ -53,6 +54,7 @@
 #include <ambient_dip.hpp>
 #include <births.hpp>
 #include <chat_history.hpp>
+#include <client_missiles.hpp>
 #include <client_sparks.hpp>
 #include <critters.hpp>
 #include <d2s_items.hpp>
@@ -330,6 +332,7 @@ struct ClientSession {
         std::uint32_t stepped = 0;
     };
     std::vector<HostMissile> net_missiles;
+    std::unique_ptr<client::HostShows> net_shows;   // from another player's first cast
     struct NetLeap { client::HostLeap flight; std::span<const d2d::rules::SeqFrame> rows; int skill = -1; float host_x = 0, host_y = 0; };   // host_*: where the host had it, act subtiles
     std::unordered_map<std::uint64_t, NetLeap> net_leaps;   // by unit key (type << 32 | id)
     const d2d::game::Level* net_missile_level = nullptr;
@@ -582,6 +585,7 @@ struct ClientSession {
     // A seat's player joins with `character` / leaves (saved).
     void coop_join(int seat, const Character& joining);
     void coop_leave(int seat);
+    void coop_ending(int player_id);               // a partner took the last portal: their pad's player leaves (C->S 0x69)
     // Seat `seat`'s pad is gone: the skill its button held stops.
     void coop_let_go(int seat);
     // Typed text for a roster's name (Steam's keyboard on a Deck); whether one wants it.
@@ -963,6 +967,8 @@ struct ClientSession {
     GameMenu game_menu;                    // Esc's menu (UI 9)
     d2d::rules::LightQuality light_quality;    // the Video Options row and the frame rate (FUN_00475780)
     MiniPanel mini;                        // the mini-panel (UI 0x15) and the HUD's button for it
+    std::function<void(std::size_t extra, bool enabled)> on_extra;   // main applies one of the menu's D2D Options (extras::kExtras)
+    bool auto_party = true;                // the "autoparty" option, the World's from the next game (enter)
     std::filesystem::path cfg_file;        // where the menu's volumes are kept (d2d.cfg; empty: not kept)
 
     ClientSession(const Scene* game_scene, CharCreateUI& player_character, int start_x = -1, int start_y = -1)
@@ -1004,6 +1010,9 @@ struct ClientSession {
     void net_start_leap(std::uint64_t unit_key, NetGame::Unit& unit, const d2d::rules::Skill& skill);
     std::optional<client::LeapPose> net_leap_pose(std::uint64_t unit_key, NetGame::Unit& unit);
     void net_step_missiles();
+    void net_show_cast(const NetGame::Unit& caster, std::vector<d2d::d2s::Item> worn);
+    void net_show_cast(const NetGame::Unit& caster, const Monster& monster, std::string_view mode, bool sequence);
+    void net_step_shows();
     void net_quests(std::uint32_t frame_ms);                    // ... and its NPCs' quest lines and balloons
     void take_npc_quest(int npc, std::vector<d2d::rules::QuestMsg> lines, std::uint32_t frame_ms);   // an NPC's quest lines: a greeting plays, the rest under Talk
     void new_game();
@@ -1012,6 +1021,7 @@ struct ClientSession {
     // panels, the automap and the mini-panel; closing reopens those two.
     void open_game_menu();
     void close_game_menu();
+    void save_extras();   // D2D Options switched and not yet in d2d.cfg
 
     // One InGame frame: keys, panels, clicks, walking, NPCs, then the render.
     // Esc with nothing open opens the game menu; its Exit saves and goes
@@ -1057,6 +1067,7 @@ struct ClientSession {
 
     // What the World told the client.
     void handle(const Event& event, Audio& audio, std::uint32_t frame_ms);
+    void shut_npc_windows(int npc);                // S->C 0x62 (0x4b5320): a quest took the NPC away
     // S->C 0x89 {event} (the quest event table 0x7129d8): 3 starts the staff's light show.
     void unique_event(int event, std::uint32_t frame_ms);
     // The light show's client missiles (FUN_004cd540): moving `step_x`, `step_y`
@@ -1076,6 +1087,7 @@ struct ClientSession {
     StaffShow staff_show;                // 0x46b100: the orifice it plays at, from when
     void staff_show_tick(std::uint32_t frame_ms);   // a client frame of it (FUN_004d6820 on the staff)
     int menu_after_speech = -1;                    // the NPC whose menu opens once its quest speech ends
+    std::vector<int> unclickable_npcs;             // Level::npcs indices a quest's 0x5d made unclickable (ev::OpenUI::unclickable), till the level changes
     bool questdone_sound = false;                  // the quest log's done animation began (draw → update)
     bool quest_log_was_open = false;               // UI 0xf last frame: shutting it marks the animations seen (FUN_004a28d0)
     int replay_speech = 0;                         // questlast: a quest message to play again
@@ -1089,6 +1101,7 @@ struct ClientSession {
     float panel_cam_x = 0, panel_cam_y = 0;        // the side panels' part of cam_x / cam_y (the weather scrolls without it)
     std::optional<std::pair<int, int>> cursor_move; // where a panel key put the cursor (rules::panel_view_cursor_x), for main to warp it there
     void sync_panel_cam();                         // the panels' quarter onto cam_x / cam_y (draw.cpp)
+    [[nodiscard]] std::optional<d2d::game::ClientView> tick_screen() const;   // the screen the next tick keeps blood on (draw.cpp)
     int rain_vol = 0;                              // the rain sound's volume 0..255
     // The Den of Evil cleared (docs/research/re/quests.md "The Den lights
     // up"): S→C 0x89 event 0 starts a count (FUN_0046b0c0); for 30 frames

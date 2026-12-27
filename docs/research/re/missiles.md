@@ -287,13 +287,21 @@ the callback-related code includes the following routines. These are static
 traces of the shipped x86 binary; they have not been replayed as end-to-end
 client scenarios.
 
-- **`FUN_004d33e0`** checks whether the missile is locally active, initializes
-  its animation state when needed, and compares its current subtile against
-  the client view bounds. In bounds it sets path flag `0x80` and advances the
-  normal client missile step (`FUN_004d30c0`); out of bounds it dispatches
-  the generic client handler (`FUN_004d2d70`, no hit, `ended` 0). The address
-  `0x72a3a0` contains a pointer table beginning with this routine and the
-  entry at `0x004d3460`; this is indirect dispatch, not a direct call site.
+- **`FUN_004d33e0`** (client do 2, blood): its client px (the unit's path +8 / +0xc through
+  `FUN_00620650` / `FUN_006206b0`) less the screen's top left (`FUN_0045afc0`,
+  `FUN_0045afd0`) must be 0..`DAT_007a5220` across and 0..`DAT_007a521c` + 0x40 down
+  (both ends in). In view it sets the range (`0x64a330`, the data's +0x10) to 0x80 and
+  runs the normal client step (`FUN_004d30c0`, which takes one off); out of view it
+  calls `FUN_004d2d70` (no unit, no hit): the missile goes. So a blood splash lives while
+  its spot is on the screen, whatever its Missiles.txt Range. Oracle:
+  `tools/emu/client_blood_view.py`; port: `splash` in `components/game/client_missiles.cpp`,
+  which reads `ClientMissiles::view` (`ClientSession::tick_screen` before each tick; none on
+  a LAN host, whose players each have their own screen: there the Range runs out). Not traced:
+  what `FUN_004d2d70`'s end lays for a blood row. Its animation plays once: with LoopAnim (+0x137) 0
+  `FUN_004d30c0` steps the frame (`FUN_00621310`) only while `FUN_006217c0` is 0, so the splash
+  holds its last frame (`rules::held_frame`, `tests/test_held_frame.cpp`). The address `0x72a3a0` contains a
+  pointer table beginning with this routine and the entry at `0x004d3460`; this is
+  indirect dispatch, not a direct call site.
 - **`FUN_004d55c0`** validates the missile class and its data row, then
   compares the missile's stored skill value with the skill on a related
   unit. When the values agree and a path exists, it creates the row's
@@ -1755,6 +1763,7 @@ then the hit functions, in id order):
 
 | Function | id | What it lays |
 |---|---|---|
+| `0x4d3460` through `FUN_004ce050` | do 3 | on a frame its path entered a new subtile, CltSubMissile1 there, looping level x 2 - 2 times when CltCalc1 is over 0. The two trap poison balls (rows 245, 246) name plaguejavcloud there and nothing in SubMissile1, so only a client has their clouds. Plague Javelin's (row 43) are the client's alone too: its server do is 3 (`FUN_005ae480`), which lays nothing. Poison Javelin's and the viper's rows name the server's own (do 2), drawn once |
 | `FUN_004d34e0`, `FUN_004d56b0` through `FUN_004ce140` | do 4, 45 | on rand(CltParam1) 0 (or no frames left, a Range of 0 only: `FUN_004d30c0` takes a missile off in the step its count reaches 0), CltParam2 CltSubMissile1, each sent CltParam3 + rand(CltParam3) subtiles off each way |
 | `FUN_004d4590` | do 18 | a bone spear's trail, a subtile at a time from age InitSteps |
 | `FUN_004d48b0`, `FUN_004cc910` | do 21 | Blood Raven's bolts: the next in 25 frames, 10 from age 125, 3 from 175, 15 from 300 |
@@ -1766,8 +1775,11 @@ then the hit functions, in id order):
 | `FUN_004cf250` through `FUN_004cef50` | hit 1 | a disc of fireexplosion2, each starting rand(RandStart) frames in |
 | `FUN_004cf300` | hit 3 | a fire potion's blast and one of its debris rows |
 | `FUN_004cf500` through `FUN_004cddb0` | hit 12 | Immolation Arrow's fires: a random look each, the skill's frames -12..12 |
+| `FUN_004cf640` | hit 14 | Freezing Arrow's and Glacial Spike's ice: a freezingarrowexp1, and a freezingarrowexp2 facing each way of one of three sets (4, 4 or 3 ways, `0x6db008`), turned by a random eighth |
 | `0x4cfc80` | hit 19 | one of the impacts from CltHitSubMissile1 to 2 by number |
+| `FUN_004d0380` | hit 29 | as Grim Ward's totem (rows 250, 253, 256) ends, its "stop" row, facing its way: cHitPar1 frames, or when that's 0 calc1 of its skill at its level, at least 5; its do 11 (`0x4d3d00`) takes it off sooner if its animation (9 frames) is over. The skill it reads is the totem's level (bugs.md 170). The start rows (249, 252, 255) name the server's own totem |
 | `0x4ccca0` | hit 34 | nothing: its unit (`FUN_004639d0`, the dying Mephisto `FUN_0046b9a0` handed it at `+4`) gains `+0xc8` bit 0x40000, not drawn; mephistodonotdraw's, at its Range's end (70, AlwaysExplode). d2d: `Monster::undrawn` |
+| `FUN_004d06f0` through `FUN_004cef50` | hit 32 | a Vampire's firehead: an explodingarrowexp and a disc of fireexplosion2. It also puts overlay 0x97 (`FUN_00470390`) on the unit it struck, which d2d doesn't draw |
 | `0x4d0920` through `FUN_004cddb0` | hit 36 | a Hell Meteor's fires, three in four, 25 frames -12..12 |
 | `FUN_004d1ec0` | hit 39 | half the Maggot Queen's gore leaves one of the two rows after its own |
 | `0x4d1f50` through `FUN_004c7700` | hit 41 | Duriel's rock: three pieces thrown apart, and smoke |
@@ -1792,12 +1804,26 @@ straight on, unseen). `tests/game/test_lobbed.cpp`.
 A row with AlwaysExplode goes off at its Range's end too (`FUN_004d2d70`), so
 Blizzard's shards break on the ground. `tools/emu/client_missiles.py` runs
 the kinds its `KINDS` lists in game.exe and prints every `FUN_004cd540` request and the
-seed after; `tests/game/test_client_missiles.cpp` gives the same lines.
+seed after; `tests/game/test_client_missiles.cpp` gives the same lines. Not
+compared: the overlays a hit puts on a unit, the calcs that give hit 12 its
+radius and frames, and `FUN_004d0e00`'s test for a large monster (the server's
+hit 47 makes it first, so d2d's client hit isn't asked on another).
+`FUN_004d0b90` throws row 0x1c8 (456, moltenboulder-flyingrocks) whatever the
+column says; d2d reads the column, which holds that row for both that use it.
 
 Several client functions send what the server's do or hit function sends too,
 from columns of their own (CltParam1..5 for Param1..5, cHitPar1..3 for
-sHitPar1..3); the shipped rows hold the same values in both, so d2d's one set
-is what a client shows. The table below names d2d's function for each.
+sHitPar1..3, CltSubMissile and CltHitSubMissile for SubMissile and
+HitSubMissile). Most shipped rows hold the same values in both, so d2d's one
+set is what a client shows; the table below names d2d's function for each. The
+rows that name a missile for the client alone (the trap poison balls, Plague
+Javelin, Grim Ward's totems) are in the table above. `tools/emu/client_missiles.py` runs
+these too (its `SHARED` kinds) and `test_client_missiles` d2d's one function on
+the same values: do 3, 16, 19, 49, 50, 52 and 56, hits 2, 16, 25, 28, 29, 30, 47
+and 62. Not compared: the units a scan passes (hooked: hit 16's and 25's
+filters are only checked as asked for), a piece's facing, and do 56 setting off
+what it made at once (`FUN_004d2d70`). Hit 26 (Fist of the Heavens) differs
+(bugs.md 171).
 
 ### Shared creation and data helpers
 

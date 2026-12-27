@@ -43,7 +43,8 @@ types: 0 player, 1 monster (NPCs too), 2 object, 3 missile, 4 item,
 - **Dispatch** (`FUN_0045f7b0`): walks the received buffer packet by
   packet; an id over 0xae or a size that doesn't match the table is a
   fatal error (the game exits, error 0x1449 / 0x1450). A pre-pass unpacks
-  0x18, 0x95, 0x96 (`FUN_0045d900`, `FUN_0045da90`, `FUN_0045dbe0`; 0x18's verified `s2c_decoders.py`, d2d: `s2c::life_mana`).
+  0x18, 0x95, 0x96 (`FUN_0045d900`, `FUN_0045da90`, `FUN_0045dbe0`; 0x18's verified `s2c_decoders.py`, d2d: `s2c::life_mana`; the 0x95 one is traced in
+  pkt-0x95-life-mana-position-unpack.md).
 - **Unit handlers** (0x0c..0x10, 0x17, 0x4c, 0x4d, 0x67..0x72): the unit
   is looked up first (`FUN_00463990`: for 0x67..0x6d type 1 and the u32
   at +1, otherwise the type at +1 and the u32 at +2; hash at `0x7a5e70`,
@@ -345,7 +346,7 @@ network flush.
 | Builder | Opcode queued | Record size | Fields |
 |---|---|---|---|
 | `FUN_00571c60` | 0x23 set skill | 0x10 | skill slot, skill id, owner GUID |
-| `FUN_005717c0` | 0x99 skill on a unit | 0x14 | skill id, skill level, target type, target GUID, a byte |
+| `FUN_005717c0` | 0x99 skill on a unit | 0x14 | `unit_msg_skill_target`: ECX unit, EDX a word into +8, stack two bytes, a dword and a byte: +4 = 0x99, +0xa/+0xb the two bytes, +0xc that dword, +0x10 the last byte. Line 0x284. One caller `FUN_005fdca0` at 0x5fdd40 (unit-msg-skill-target.md) |
 | `FUN_00571840` | 0x9a skill at x, y | 0x14 | `unit_msg_skill_at_xy`: ECX unit, EDX skill id, stack level byte, x word, y word, flag byte: +4 = 0x9a, +8 u16 skill, +0xa u8 level, +0xc u16 x, +0xe u16 y, +0x10 u8 flag, +0 dword 0. Line 0x29b. One caller `FUN_005fdd60` (unit-msg-skill-at-xy.md) |
 | `FUN_005718c0` | 0x9e unit stat set | 0x14 | unit GUID, stat id (asserts ≤ 0xfe), value |
 | `FUN_00571960` | 0xa1 unit stat delta | 0x18 | unit GUID, stat id (asserts ≤ 0xfe), old value, new value — queued only when old != new |
@@ -716,8 +717,9 @@ ids).
   (`FUN_0053d010` → `FUN_0053cef0`; `FUN_006287b0(&flags, 0x20, 1)`),
   which the client's `FUN_004c2c80` frees; without 0x20 an action 5
   item goes onto the cursor. d2d: `client::own_item_heard`.
-- **0x62** (7; `FUN_004b5320`): +1 u8, +2 u32 (UI / NPC state, types 1,
-  2, 4, 6) **(?)**.
+- **0x62** (7; `LAB_004b5320`): +1 u8 type (1 an NPC: its unit flag
+  +0xc4 |= 2 and the NPC window shut, town-npcs.md "Gone"; 2, 4, 6 call
+  0x456300, not traced), +2 u32 unit id.
 - **0x63 waypoints** (21; `0x45e670`): +1 u32 waypoint object id, +5 the
   known waypoints' bits (`FUN_00661030`).
 - **0x4e / 0x4f / 0x50 hirelings**: 0x4e (7) +1 u16 name id, +3 u32
@@ -1056,7 +1058,7 @@ skill to the others only (0x4c / 0x4d), not back to it.
 | 31 quest message heard | 9 | u32 NPC id, u32 message (+5; the client's `FUN_004786a0` zero-extends the u16) | `54ba90` → `FUN_005443b0`: the NPC by id (type 1), every record of the player's act gets +0xcc; no open chat needed | `cmd::QuestMessage`; a joined d2d sends it with the host's NPC (an object's for the Moldy Tome). The client sends it as a quest line starts (0x4b4812) and again when one playing is cut (0x4b4670 / 0x4b46d0) |
 | 3d operate object | 5 | u32 object id | `54bf10` → `FUN_005845d0`: a door under the cursor (`FUN_00466de0`, each 500 ms), within 10, between ON and S3 by its doorway (objects.md "A door under the cursor") | `cmd::DoorHover`; a joined d2d sends it for the host's object (`c2s::door_hover`) |
 | 3f phrase | 3 | u16 phrase (0x19..0x20) | `54c070` | none |
-| 40 update quests | 1 | — | `54c0c0` → `FUN_00546040` | none |
+| 40 update quests | 1 | — | `54c0c0` → `FUN_00546040`; the client sends it as the quest log opens (0x4a4052, 0x4a40a4) | `cmd::UpdateQuests` |
 | 41 resurrect | 1 | — | `54c0e0` (dead only) | `cmd::Resurrect` |
 | 49 waypoint | 9 | u32 waypoint object id, u16 level (+5) | `54c5d0` → `FUN_00584f60` | `cmd::Waypoint` |
 | 58 quest state | 3 | u16 quest (< 0x2a) | `54c9c0` | none |
@@ -1284,7 +1286,6 @@ host-side checks game.exe's server makes (flood guards, ranges).
 - Whether the client's pathing is the server's; how a walking monster
   is stepped per frame.
 - 0x0e's +7 byte; 0x57's fields; 0x27 past +10; 0x58's UI values.
-- 0x52's 41 bytes against quests.md's log states.
 - New stat / skill points after a level-up: stats 4 / 5 through
   0x1d..0x1f?
 - 0x18's buffer numbers other than 4 (stash). (The 0x16 pick-up's third
@@ -1513,7 +1514,7 @@ player's unit id), u8 a0 (+5, class), the string a1 copied with
 u16 a2 (+0x16, x), u16 a3 (+0x18, y). It queues the packet, then looks the id
 up as a type 0 unit in the client's game (`FUN_005387c0`, `FUN_00552f60`) and,
 if found, calls `FUN_0053da90(client player unit from FUN_00537860, found
-unit)` (the 0x75 packet). Its one caller `FUN_00571f90` (`00571ff0`) passes the
+unit)` (the 0x75 packet; d2d: `scmd::party_roster`). Its one caller `FUN_00571f90` (`00571ff0`) passes the
 id at record +0xc, the class byte at +4, the name pointer at +0x14 and two
 words of its frame. Re-check: `python3 tools/ghidra/fn.py 0053e8f0 00571f90`.
 

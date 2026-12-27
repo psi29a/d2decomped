@@ -435,9 +435,9 @@ auto World::look_viewer() const -> const UnitState* { return here(lead()) ? &lea
 // One game frame (FUN_0052fc20): the movie flags off first, then the level's turns.
 auto World::tick(std::span<const Order> orders, std::uint32_t now_ms, std::uint32_t last_ms) -> void {
         // The movie flag goes off on C->S 0x48 (FUN_0054c590 -> FUN_005350b0: player data +0x4c = 0)
-        // as the client's movie ends. d2d's screen takes `movie` and plays it between two ticks
-        // (apps/d2d/main.cpp), so a tick that finds none pending is that report.
-        if (movie < 0) each_player_anywhere([](Player& player) { player.cutscene = false; });
+        // as the client's movie ends. d2d's screen takes each player's movie and plays it between
+        // two ticks (apps/d2d/main.cpp), so a tick that finds theirs not pending is that report.
+        each_player_anywhere([](Player& player) { if (player.movie < 0) player.cutscene = false; });
         // The day moves a frame a tick (40 ms); a stall doesn't fast-forward it.
         if (now_ms - day_at > 1000) day_at = now_ms;
         day_frames.clear();
@@ -749,12 +749,15 @@ auto World::tick_level(std::span<const Order> orders, std::uint32_t now_ms, std:
                 if (actor->pmode == kModeDD) { if (shared_screen()) become_ghost(player); else make_corpse(now_ms); fight.pets_die(now_ms); release_orifice(player); }   // co-op (one screen): a ghost, the gear kept; a screen of one's own: a corpse, as game.exe
                 actor->last_pmode = actor->pmode;
             }
-            const auto speaks = [](const Command& command) { return std::holds_alternative<cmd::Say>(command) || std::holds_alternative<cmd::Phrase>(command); };
-            for (const auto& command : cmds) if (speaks(command)) apply(command, now_ms);   // the dead too
-            if (!fight.dead() || actor->ghost) {
+            const auto dead_too = [](const Command& command) {   // 0x40's FUN_0054c0c0 -> FUN_00546040 tests no mode
+                return std::holds_alternative<cmd::Say>(command) || std::holds_alternative<cmd::Phrase>(command) || std::holds_alternative<cmd::UpdateQuests>(command);
+            };
+            if (fight.dead() && !actor->ghost) {
+                for (const auto& command : cmds) if (dead_too(command)) apply(command, now_ms);
+            } else {
             for (const auto& command : cmds) {
-                if (std::holds_alternative<cmd::Resurrect>(command) || speaks(command)) continue;
-                if (actor->ghost && !std::holds_alternative<cmd::Move>(command) && !std::holds_alternative<cmd::Run>(command)) continue;   // a ghost only walks
+                if (std::holds_alternative<cmd::Resurrect>(command)) continue;
+                if (actor->ghost && !dead_too(command) && !std::holds_alternative<cmd::Move>(command) && !std::holds_alternative<cmd::Run>(command)) continue;   // a ghost only walks
                 const auto worn = [&] {
                     std::vector<std::pair<std::uint32_t, int>> worn_now;
                     for (const auto& item : actor->character.items)
@@ -1068,6 +1071,19 @@ auto World::tick_level(std::span<const Order> orders, std::uint32_t now_ms, std:
             if (const auto found = other_npcs.find(neighbour.level); found != other_npcs.end()) fissure_frame(*neighbour.level, found->second, false, now_ms);
         open_barricades();                                       // the fight's kills, before a warp or portal below moves `level`
         den_count(now_ms);                                       // the killers' credit, then their party's (den_count)
+        for (const auto& kill : hosted_quests ? std::vector<Fight::Kill>{} : fight.kills) {
+            const auto killer = std::ranges::find(players, kill.killer, [](const auto& player) { return player->id; });
+            act_as(killer == players.end() ? lead() : **killer);   // the hooks read the killer's quests
+            credit_party([&] {
+                act1_kill(kill, now_ms);
+                act2_kill(kill, now_ms);
+                act3_kill(kill, now_ms);
+                act4_kill(kill, now_ms);
+                act5_kill(kill, now_ms);
+            });
+        }
+        act_as(lead());
+        fight.kills.clear();
         each_player([&](Player& player) {
             if (std::exchange(player.reassigned, false)) player.events.push_back(ev::Reassigned{});
             if (std::exchange(player.storm_struck, false)) player.events.push_back(ev::Lightning{});
@@ -1086,19 +1102,6 @@ auto World::tick_level(std::span<const Order> orders, std::uint32_t now_ms, std:
                 use_portal(now_ms);
             }
         });
-        for (const auto& kill : hosted_quests ? std::vector<Fight::Kill>{} : fight.kills) {
-            const auto killer = std::ranges::find(players, kill.killer, [](const auto& player) { return player->id; });
-            act_as(killer == players.end() ? lead() : **killer);   // the hooks read the killer's quests
-            credit_party([&] {
-                act1_kill(kill, now_ms);
-                act2_kill(kill, now_ms);
-                act3_kill(kill, now_ms);
-                act4_kill(kill, now_ms);
-                act5_kill(kill, now_ms);
-            });
-        }
-        act_as(lead());
-        fight.kills.clear();
         worldstone_shakes(now_ms);
         // d2d's own: to all on the level, not only those with the show in their near rooms.
         for (const auto& quake : std::exchange(fight.quakes, {})) each_player([&](Player& player) { player.events.push_back(ev::Quake{ quake }); });

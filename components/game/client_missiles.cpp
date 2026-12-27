@@ -145,9 +145,23 @@ void puffs(const ClientMissiles& client, Missile& missile) {
     }
 }
 
-// FUN_004d33e0 (client do 2: blood): it stops where its animation ends.
-// ponytail: game.exe keeps it there while its spot is on the screen; here its Range runs out.
+// FUN_004d33e0 (client do 2: blood): with its client px (the path's +8 / +0xc: (x - y) 80, (x + y) 40 over the act's
+// tiles) from the screen's top left in 0..width and 0..height + 0x40 its Range is put back to 0x80 (0x80 less this
+// frame's step) and it steps as FUN_004d30c0; off it, it is taken off (FUN_004d2d70, no unit, no hit). It stops
+// where its animation ends. ponytail: with no view given (a LAN host's, ClientMissiles::view) its Range runs out; whether
+// FUN_004d2d70's end path lays anything for a blood row is not traced.
 void splash(const ClientMissiles& client, Missile& missile) {
+    if (client.view) {
+        const auto& view = *client.view;
+        const float across = missile.x + float(client.level.world_x), down = missile.y + float(client.level.world_y);
+        const int from_left = int(std::lround((across - down) * 80)) - view.left, from_top = int(std::lround((across + down) * 40)) - view.top;
+        if (from_left < 0 || from_left > view.width || from_top < 0 || from_top > view.height + 0x40) {
+            missile.dies = client.now_ms;
+            missile.unseen = true;
+            return;
+        }
+        missile.dies = client.now_ms + 0x7f * 40u;
+    }
     if (age_of(client, missile) * missile.info->anim_speed / 16 >= missile.info->anim_len - 1) missile.velocity_x = missile.velocity_y = 0;
 }
 
@@ -194,6 +208,17 @@ void spear_trail(const ClientMissiles& client, const Missile& missile) {
     Missile trail = standing(client, missile, *info.clt_sub_info, missile.x, missile.y);
     trail.dir = missile.dir;
     client.laid.push_back(std::move(trail));
+}
+
+// FUN_004ce050 (client do 3, 0x4d3460: the poison javelins, the trap poison balls): on a frame its flight entered a
+// new subtile, CltSubMissile1 standing there for its Range and the loops CltCalc1 gives it (Missile::trail_loops). The
+// trap balls' and Plague Javelin's (server do 3) are the client's alone; where do 2 lays the same row, that one is drawn.
+void cloud_trail(const ClientMissiles& client, const Missile& missile) {
+    const auto& info = *missile.info;
+    if (!info.clt_sub_info || missile.flight.crossed.empty() || (info.srv_do == 2 && info.subs[0] == info.clt_sub_info)) return;
+    Missile cloud = standing(client, missile, *info.clt_sub_info, centre(subtile(missile.x)), centre(subtile(missile.y)));
+    cloud.dies += std::uint32_t(std::max(missile.trail_loops, 0)) * 40;
+    client.laid.push_back(std::move(cloud));
 }
 
 // FUN_004d48b0 (client do 21: brdeathcontrol): its count out (data +0x28, 50 as Blood Raven's death makes it), a
@@ -354,6 +379,26 @@ void cold_burst(const ClientMissiles& client, Missile& missile) {
     }
 }
 
+// FUN_004cf640 (client hit 14: freezingarrow, glacialspike, monglacialspike): a freezingarrowexp1 on it, and
+// CltHitSubMissile2 there for each way of one of three sets (0x6db008: a count, then the ways), all turned by the same
+// eighth, facing the subtile next to it that way (0x6dafc8 / 0x6dafe8, FUN_00649ef0). They stand: both rows have no Vel.
+void ice_burst(const ClientMissiles& client, Missile& missile) {
+    static constexpr std::array<std::array<int, 4>, 3> kWays{ { { 0, 1, 4, 5 }, { 0, 2, 4, 6 }, { 0, 3, 5, -1 } } };
+    static constexpr std::array<int, 8> kWayX{ 0, 1, 1, 1, 0, -1, -1, -1 }, kWayY{ 1, 1, 0, -1, -1, -1, 0, 1 };
+    const auto &blast = missile.info->clt_hit_subs[0], &spray = missile.info->clt_hit_subs[1];
+    if (blast) client.laid.push_back(standing(client, missile, *blast, missile.x, missile.y));
+    if (!spray) return;
+    auto& seed = client_seed(client.level, missile);
+    const auto& ways = kWays[seed.next() % kWays.size()];
+    const auto turned = seed.next() & 7;
+    for (const int way : ways) {
+        if (way < 0) break;
+        const auto facing = std::size_t(way + turned) & 7;
+        client.laid.emplace_back(standing(client, missile, *spray, missile.x, missile.y)).dir =
+            missile_facing(missile.x, missile.y, float(kWayX[facing]) / 5, float(kWayY[facing]) / 5);
+    }
+}
+
 }  // namespace
 
 // Client do 13 (FUN_004d3f10, table 0x72a398 + 4 x 13): Blizzard's centre as the client's own (Skills.txt
@@ -399,6 +444,7 @@ void client_missile_do(const ClientMissiles& client, Missile& missile) {
     if (!missile.info || missile.unseen || client_show_do(client, missile)) return;
     switch (missile.info->clt_do) {
         case 2: splash(client, missile); break;
+        case 3: cloud_trail(client, missile); break;
         case 4: case 45: puffs(client, missile); break;   // 0x4d34e0
         case 10: monster_shards(client, missile); break;
         case 15: spider_trail(client, missile); break;
@@ -448,8 +494,18 @@ void client_missile_hit(const ClientMissiles& client, Missile& missile, bool on_
         case 12:                                   // FUN_004cf500 (immolationarrow), its radius and frames as Fight::burst read them
             if (missile.clt_burn) scatter(client, missile, subs, 3, missile.clt_burn->first, missile.clt_burn->second, info.clt_hit_pars[1]);
             break;
+        case 14: ice_burst(client, missile); break;
         case 19:                                   // 0x4cfc80 (the blizzards' shards, Andariel's debris): one of CltHitSubMissile1..2 by number
             if (!info.clt_rows.empty()) here(info.clt_rows[std::size_t(info.clt_rows.size() > 1 ? client_seed(client.level, missile)(int(info.clt_rows.size())) : 0)]);
+            break;
+        case 29:                                   // FUN_004d0380 (Grim Ward's totem, as it ends; its start's totem is the server's)
+            if (missile.clt_hit_range <= 0) break;   // no skill row: nothing
+            if (auto* piece = here(client_only(subs[0]))) {
+                // Its Range, or its animation's end when that comes first (its client do 11, 0x4d3d00).
+                const int shown = piece->info->clt_do == 11 ? piece->info->anim_len * 16 / std::max(piece->info->anim_speed, 1) : missile.clt_hit_range;
+                piece->dir = missile.dir;
+                piece->dies = piece->born + std::uint32_t(std::max(std::min(missile.clt_hit_range, shown), 1)) * 40;
+            }
             break;
         case 31:                                   // FUN_004d14a0 (the ice chunks, the catapult's): what they melt into, at half speed
             if (on_unit) break;

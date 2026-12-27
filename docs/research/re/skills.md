@@ -2340,7 +2340,15 @@ at row 10, two rows on (`Fight::press_open`, `inferno_client_start`).
     (FUN_0055c730 → FUN_006277f0): the requirements pass FUN_0055dbc0
     does both to each worn set piece, body slots 1..10, on every server
     move and a join; a level gained relinks every contributing item
-    (FUN_0055f500: FUN_006277f0 then FUN_00627910, each in turn) in the
+    (FUN_0055f500: FUN_006277f0 then FUN_00627910, each in turn; it walks
+    the inventory (+0x60) and takes type 4 units with a stat list
+    (FUN_00625820) only, so the owner's full-set bonus list is never
+    relinked and its keys stay where they were: `rules::relink_hooks`
+    skips a prop with item -1). What
+    comes off and goes on is the item's full list (FUN_006269f0 and
+    FUN_00626e10 push its full array, +0x48), gems and set sub-lists
+    merged by key, so a loaded item's keys file as one after a level,
+    smallest first. The walk goes in the
     inventory list's order, which is the order items joined it
     (FUN_0063af20 links at the tail, +0x10; the walk FUN_0063b2c0 /
     FUN_0063dfa0 starts at +0xc), so worn items in the order they were
@@ -2375,9 +2383,10 @@ at row 10, two rows on (`Fight::press_open`, `inferno_client_start`).
     alone. d2d: `game::gear_hung_props` (`test_gear_hooks_load`); V:
     `tools/emu/stats_hang_order.py` runs FUN_00626e10 for real (the entries
     pushed in array order through each parent, a gem on a hung holder after
-    the holder's, a merged list as one key-sorted run). Not traced: a
-    mercenary's items (FUN_0056ace0, FUN_0054ced0) and what the corpse's
-    load (FUN_0056a830) does. Each item handler below reads its value with
+    the holder's, a merged list as one key-sorted run). d2d's relink takes the items in `Character::items`' order, which is
+    that list's (a placement appends), not the stamps'. A mercenary's
+    items are traced in hireling.md "Its items' event hooks" (PR #1327).
+    Not traced: what the corpse's load (FUN_0056a830) does. Each item handler below reads its value with
     FUN_00625500(unit, key >> 16, key) and gives 0 for a value under 1
     unless noted. "Wearer" is the first stack argument, "other" the second.
     d2d: what handlers 8, 9, 13, 14, 17, 18, 20, 21, 28 and 30 do with their values is
@@ -2385,6 +2394,30 @@ at row 10, two rows on (`Fight::press_open`, `inferno_client_start`).
     `CASES` a handler, 500 on 2026-12-12, in `tests/item_events_cases.inc`,
     `test_item_events`); 31
     (item_reanimate, below) is the fight's own.
+  - **The strike hooks' draws share one seed, so their order shows.** FUN_005c0c30
+    runs the striker's hooks of event 5 / 6 (FUN_0057c6c0, 0x57c7e3) newest key first, and
+    each handler draws on the wearer's seed (+0x20 / +0x24): Crushing Blow (stat 136,
+    FUN_005bffc0) and Open Wounds (135, FUN_005bfe60) one step % 100 under the value
+    (value over 0), the freeze (134, FUN_005bfc60) one step % 100 whatever its chance,
+    Howl (112) a step & 127 (a monster, no champion / unique, value over 0), skill on hit
+    (198, FUN_005c0470) a step % 100 for each layer (chance 1 or more, the record's flag
+    0x20 set). Stun (FUN_0057aae0) comes after both walks. d2d: `rules::roll_hit_hooks`
+    makes the draws in `Fighter::hook_order` (`Fight::hit_hook_order`: the filing's
+    order) inside `rules::strike_hooks`, Crushing Blow and Open Wounds used there, the freeze,
+    Howl and skills taken from `Blow::hook_rolls` by `Fight::item_hit_events`. A stored record
+    (a do-2 skill's, Conversion's, Sacrifice's, Talon's first kick) draws none as it is built:
+    FUN_0057dbf0 only files it (FUN_0057ca80), and FUN_0057d4f0 raises the events through
+    FUN_0057c6c0 after its reach check (FUN_00622c40), so one dropped out of reach, or by a
+    Conversion that takes (FUN_005d0350 returns before FUN_0057d4f0), leaves the seed alone
+    (`Fight::resolve_hooks`). Nor does a blow at a unit that is no foe of the striker's (a
+    converted monster): FUN_0057c6c0 asks FUN_00554200 first (0x57c6d5) and, the record
+    without flag 0x1000, returns before both walks (0x57c6e1..0x57c6f5); d2d:
+    `Target::takes_blow`, asked by `strike_hooks` for a swing, kick or missile. Oracle:
+    `tools/emu/item_hook_order.py` (FUN_005c0c30 for real over node lists of the five
+    handlers, `test_item_hook_order`). Not traced: whether a skill cast's own draws come
+    inside its hook (d2d casts after the walk); PvP (the handlers draw on a player struck,
+    d2d applies no freeze, Howl or skill on hit there, so draws none); a pet's or a
+    Shadow's fighter has no `hook_order` (their gear hooks aren't modelled).
   - **8** item_howl (stat 112, FUN_005bfa10, domeleedamage /
     domissiledamage): other must be a monster (type 1) and not champion or
     unique (FUN_005a0180 mask 0xc); a roll FUN_00472210 (ECX wearer +0x20,
@@ -3441,6 +3474,26 @@ cited module, not a quoted assert.
   the local player (`FUN_00463dd0`) with no item (owner -1), so the picker
   never lists a skill the player only started. d2d's start adds no skill:
   the picker's level comes from the save and the stats alone.
+- **FUN_004aa1f0** (`picker_count_line`, 0x4aa1f0..0x4aa399, `ret 0xc`): the count
+  an item entry keeps. ECX a record whose first word goes to `FUN_004e6ce0` (its +8
+  then its +0xa string id), EDX a state word, and three stack words a number, a box's
+  left edge and that box's bottom edge. It reads the cursor twice — `FUN_00468730` /
+  `FUN_00468740`, the rounds at 0x4aa202 and 0x4aa23e — against the 0x30 x 0x30 box
+  `[left, left + 0x30] x [bottom - 0x30, bottom]`: the state keeps 1 when the cursor is
+  outside that box or came in as 1, and inside the box it becomes 0 unless it was already
+  1. The second round ending outside returns keeping nothing, so this only ever hands a
+  hover text over while the cursor sits on the entry's own square. Otherwise
+  `FUN_00524a30` resolves id 0xf9e (the line break) into EBX, `FUN_004e6ce0` reads the
+  record's two ids, `FUN_005267e0` copies the second one's text into a 0x200-byte local
+  at -0x228 and `FUN_00526700` appends that break, the texts of 0x105c and 0xf9d, then
+  the number written `%i` (0x6d6454) by wsprintfA into a scratch at -0x28 and decoded by
+  `FUN_00526320` from there — handed nine on the stack it keeps eight units, so a
+  nine-character count arrives with its last character dropped — then the break again and
+  the first id's text. That string goes to `FUN_00502280`, which keeps the hover text and
+  its place (char-panel.md): the box's left edge in EDX, `bottom - 0x32` and the state
+  word on the stack, then 1. d2d lists such an entry (`skills/bar.hpp`) with no counterpart
+  of this draw yet; nothing else cites the function. Run:
+  `cd tools/emu && .venv/bin/python picker_count_line.py --exe /path/to/game.exe --mutation-check`.
 - **FUN_004aa7e0**(): the picker rebuild. Zeroes `0x7c0300` (0x3c5 bytes),
   sets the 60 ints at `0x7c05d0` to -1, zeroes `0x7c06c0`, then calls
   `FUN_004aa3a0` twice on one side (the asm in the paragraph above).

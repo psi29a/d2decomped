@@ -47,9 +47,15 @@ dropped, the compare dropped and its sign flipped, the 0x40 bit dropped, the
 the 8 status bits dropped, the flags word called on the 10 road, the level mask
 dropped and widened, the record byte ignored and its two cuts moved, and a fit
 status answering 1.
+
+`--inc FILE` writes tests/join_refusal_cases.inc: with the realm clock off, every
+mix of status bits 4, 8 and 0x20, game and difficulty 0..3, and for each the
+S->C 0xb4 reason for progression bytes 0..0x2f. The reason is the answer's dword
+at 0x6e1208, the table FUN_0056b180 (0x56b3a7) turns the answer with.
 """
 import argparse
 import hashlib
+import itertools
 import os
 import random
 from pathlib import Path
@@ -67,6 +73,7 @@ CLOCK_TABLE = 0x883D50      # the vtable whose +0x54 entry fills a FILETIME
 COMPARE_SLOT = 0x6CC390     # the CompareFileTime import slot
 FLAGS_WORD = 0x53FD40       # the flags word the status bits 4 and 8 weigh
 VTABLE_TIME = 0x54          # the entry of that vtable that fills the FILETIME
+REASONS = 0x6E1208          # dwords: the refusal's reason on the wire, by answer
 FLAG_BIT = 0x800
 REC_LEVEL = 0x6D            # the record byte the level is weighed against
 REC_PAIR = 0x70             # the record word the status bit 0x20 weighs
@@ -301,12 +308,35 @@ FIXED = (
 )
 
 
+def write_cases(machine, path):
+    """Game.exe's refusal reasons for each status, game and progression byte."""
+    record, pointer = machine.alloc(REC_SIZE), machine.alloc(REC_SIZE)
+    flags = [0]
+    machine.hook(FLAGS_WORD, lambda e: flags[0], 0)
+    machine.w32(CLOCK_FLAG, 0)
+    lines = ["// Stock game.exe 1.14d, FUN_00569d80; tools/emu/player_status_check.py --inc.",
+             "// status bits, expansion game, hardcore game, difficulty, S->C 0xb4's reason by progression byte (0: let in)"]
+    for bits, pair, hardcore, difficulty in itertools.product(range(8), range(2), range(2), range(4)):
+        status = (bits & 1) * FOUR_BIT | (bits >> 1 & 1) * EIGHT_BIT | (bits >> 2) * PAIR_BIT
+        machine.w32(record + REC_PAIR, pair)
+        machine.mu.mem_write(record + REC_LEVEL, bytes([difficulty]))
+        flags[0] = FLAG_BIT * hardcore
+        reasons = []
+        for progression in range(0x30):
+            answer = machine.call(FUNC, pointer, ecx=record, edx=status | progression << 8, limit=CALL_LIMIT)
+            reasons.append(machine.r32(REASONS + 4 * answer))
+        lines.append(f"{{ {status:#x}u, {pair}, {hardcore}, {difficulty}, {{ {', '.join(map(str, reasons))} }} }},")
+    path.write_text("\n".join(lines) + "\n", encoding="utf-8", newline="\n")
+    print(f"{len(lines) - 2} rows of {0x30} written to {path}")
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--exe", type=Path, help="game.exe 1.14d")
     parser.add_argument("--count", type=int, default=32)
     parser.add_argument("--seed", type=int, default=20261215)
     parser.add_argument("--mutation-check", action="store_true")
+    parser.add_argument("--inc", type=Path, metavar="FILE", help="write the C++ test's cases")
     args = parser.parse_args()
     if args.count <= 0:
         raise SystemExit("--count must be greater than 0")
@@ -321,6 +351,9 @@ def main():
     machine = emu.Emu(str(exe))
     self_check(machine)
     rig = Rig(machine)
+    if args.inc:
+        write_cases(machine, args.inc)
+        return
     rig.install()
 
     made = 0

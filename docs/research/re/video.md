@@ -75,7 +75,10 @@ Cinematics menu (`CinematicsSelection[EXP]` panels).
   "A busy player"), the last portal {7} (`FUN_0058e740`). `FUN_005467e0`
   also has a {5} for Tyrael (0x16f) as a caravan, but the client's menu
   table (0x7253e0) gives him no travel entry. d2d's own quests and a host's
-  0x61 both go through `World::movie`.
+  0x61 both go through the player's `movie`, which the screen takes
+  (`World::take_movie`): local co-op's players share it, a co-op partner's
+  ending plays there and takes them alone out of the game, and a LAN joiner
+  gets none yet (d2d's view has no movie).
 
 ## Cinematics menu (LoD: `FUN_00431600` → `FUN_004313d0`)
 

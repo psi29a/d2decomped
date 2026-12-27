@@ -23,6 +23,7 @@
 
 #include <cues.hpp>
 #include <d2s_items.hpp>
+#include <extras.hpp>
 #include <hotkey.hpp>
 #include <level.hpp>
 #include <level_ids.hpp>
@@ -212,6 +213,7 @@ auto ClientSession::enter() -> void {
         automap_reveal.new_game();                // its rooms' tiles come with clear flags
         other_automaps.clear();
         quest_log = {};                           // done animations play again in a new game
+        unclickable_npcs.clear();                 // ... and its units come anew, clickable
         net_alerts.reset();
         alert_clocks.clear();                      // ClientSession is reused when a second game starts on the same level
         spark_trail.clear();                       // ... and the trails were the last game's
@@ -249,6 +251,7 @@ auto ClientSession::enter() -> void {
         tree_close_down = false;
         chat_history = {};                              // 0x44e360
         panel_tohit_class = panel_behit_class = 0x13;   // FUN_00467a00: a new game's
+        world.auto_party = auto_party;
         world.enter(character);
         lan_places.reset();
         const auto places = d2d::d2s::take_places(character.header);
@@ -321,7 +324,19 @@ auto ClientSession::open_game_menu() -> void {
         game_menu.show(0);
     }
 
+// The D2D Options switched in the menu go to d2d.cfg together; those that don't stay marked, for the next change or the menu's close.
+auto ClientSession::save_extras() -> void {
+        std::vector<std::pair<std::string, std::string>> values;
+        for (std::size_t extra = 0; extra < d2d::extras::kCount; ++extra)
+            if (game_menu.extra_unsaved[extra]) values.emplace_back(d2d::extras::kExtras[extra].name, game_menu.extra_on[extra] ? "1" : "0");
+        if (values.empty()) return;
+        if (cfg_file.empty() || d2d::userdir::save_cfg(cfg_file, values)) game_menu.extra_unsaved.fill(false);   // no file: --no-save, nothing's kept
+        else d2d::log::warn("d2d.cfg: {} of D2D Options not saved", values.size());
+    }
+
+// The menu shut, what it hid open again.
 auto ClientSession::close_game_menu() -> void {
+        save_extras();
         game_menu.open = false;
         automap.open = game_menu.restore_automap;
         mini.open = game_menu.restore_mini;
@@ -339,6 +354,8 @@ auto ClientSession::toggle_quest_log() -> void {
         if (quest_log.open) { quest_log.open = false; return; }
         if (d2d::client::npc_dialog_refuses(d2d::client::kUiQuestLog, npc_menu.npc >= 0 || speech.npc >= 0)) return;
         quest_log_open(quest_log, quest_bits(), quest_state(), view_act());
+        quest_log.asked = true;
+        send(cmd::UpdateQuests{});
         char_open = stash_open = cube_open = party.open = false;
     }
 

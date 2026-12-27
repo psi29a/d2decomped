@@ -632,9 +632,8 @@ void render_charcreate(std::vector<std::uint8_t>& framebuffer,
             np_owned = u16_to_utf8(*found);
             if (!np_owned.empty()) nprompt = np_owned.c_str();
         }
-        // FUN_00432ef0 moves the prompt (record 0xc9) six pixels up in
-        // language 9. The name edit control stays at its original position.
-        const int prompt_y = kNameTop - 14 - (scene.language == 9 ? 6 : 0);
+        // The name edit control stays where it is (create_label_lift).
+        const int prompt_y = kNameTop - 14 - create_label_lift(scene.language);
         scene.font.draw_tinted(framebuffer, kScreenWidth, kScreenHeight, pal, 321, prompt_y,
                            nprompt, 200, 200, 200);
         blit_sprite(framebuffer, scene.textbox.frame(0, 0), pal, 319, kNameTop);
@@ -653,8 +652,7 @@ void render_charcreate(std::vector<std::uint8_t>& framebuffer,
         // click zone.
         const int line_height = scene.font.line_height();
         const int label_x = kHardcoreX + kHardcoreW + 5;
-        // FUN_00432ef0 moves both Hardcore label variants (0xbd, 0xca).
-        const int label_y = kHardcoreY + (kHardcoreH - line_height) / 2 - (scene.language == 9 ? 6 : 0);
+        const int label_y = kHardcoreY + (kHardcoreH - line_height) / 2 - create_label_lift(scene.language);
         if (create_ui.hardcore)
             scene.font.draw_tinted(framebuffer, kScreenWidth, kScreenHeight, pal, label_x, label_y,
                                create_ui.hardcore_label, 255, 208, 80);
@@ -669,7 +667,7 @@ void render_charcreate(std::vector<std::uint8_t>& framebuffer,
         const bool locked = kUiToSaveClass[std::size_t(create_ui.selected)] >= 5;
         const auto& box = locked && scene.clickbox_grey.frames_per_direction() > 0 ? scene.clickbox_grey.frame(0, 0) : scene.clickbox.frame(0, create_ui.expansion ? 1 : 0);
         blit_sprite(framebuffer, box, pal, kHardcoreX, kExpansionY);
-        const int label_y = kExpansionY + (kHardcoreH - scene.font.line_height()) / 2;
+        const int label_y = kExpansionY + (kHardcoreH - scene.font.line_height()) / 2 - create_label_lift(scene.language);
         const auto shade = create_ui.expansion ? std::array<std::uint8_t, 3>{ 255, 208, 80 } : std::array<std::uint8_t, 3>{ 180, 180, 180 };
         scene.font.draw_tinted(framebuffer, kScreenWidth, kScreenHeight, pal, kHardcoreX + kHardcoreW + 5, label_y, create_ui.expansion_label, shade[0], shade[1], shade[2]);
     }

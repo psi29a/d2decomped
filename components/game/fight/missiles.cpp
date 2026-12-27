@@ -1748,7 +1748,9 @@ auto Fight::missile_hit_blow(Missile& missile, const d2d::rules::Target& target,
         const Pet* shooter = missile_pet(missile);
         const int clvl = missile.by_merc ? actor->merc_st.level : shooter ? shooter->monster.stats.level : int(actor->character.stats.get(d2d::d2s::kLevel));
         // A pet's missile (a Shadow's Blade Fury, a Hydra's) its own unit's (missile_owner_fighter).
-        const auto fighter = missile_owner_event_fighter(missile_owner_fighter(missile), missile.target_id);
+        auto owner_fighter = missile_owner_fighter(missile);
+        if (!missile.by_merc && !missile_pet(missile) && !pet_made(missile)) owner_fighter.hook_order = hit_hook_order(false);   // the player's; the merc's comes with merc_fighter
+        const auto fighter = missile_owner_event_fighter(std::move(owner_fighter), missile.target_id);
         const d2d::rules::CalcEnv env = missile.by_merc ? merc_calc_env() : calc_env();
         const auto* hurts_by = damage_skill(missile);
         auto damage = missile.fixed >= 0 ? d2d::rules::MissileDamage{ .etype = missile.info->etype < 0 ? 0 : missile.info->etype, .elo = missile.fixed, .ehi = missile.fixed }
@@ -2006,7 +2008,14 @@ auto Fight::burst(Missile& missile, std::uint32_t now_ms, int struck) -> void {
             case 26:   // 0x4d0380: the client's hit 29
                 // Grim Ward's start (FUN_005ab8d0): one sub-missile on the spot, flags 0x8001, its
                 // Range sHitPar1, else calc1 at least 5 (tools/emu/hit_grim_ward.py).
-                if (sub) sub_at(missile.x, missile.y, 0, 0, missile_info.hit_par1 > 0 ? missile_info.hit_par1 : std::max(calc(*skill, skill->calc[0], missile.level), 5));
+                if (sub) {
+                    auto& totem = sub_at(missile.x, missile.y, 0, 0, missile_info.hit_par1 > 0 ? missile_info.hit_par1 : std::max(calc(*skill, skill->calc[0], missile.level), 5));
+                    // The client's totem is made with its level as its skill too (0x4d0478, bugs.md 170), so the piece it
+                    // ends in (hit 29 again) lasts calc1 of the Skills.txt row of that number, at least 5.
+                    const auto* misread = game_data->skills.get(missile.level);
+                    if (const auto& ends = *totem.info; ends.clt_hit == 29 && misread)
+                        totem.clt_hit_range = ends.clt_hit_pars[0] > 0 ? ends.clt_hit_pars[0] : std::max(calc(*misread, misread->calc[0], missile.level), 5);
+                }
                 break;
             case 2: {
                 // FUN_005a9d80 -> FUN_005a9370, from the unit struck (else the missile): HitSubMissile1 every
@@ -2104,8 +2113,8 @@ auto Fight::burst(Missile& missile, std::uint32_t now_ms, int struck) -> void {
                 break;
             }
             case 22: {
-                // FUN_005add20 (Fist of the Heavens; the client's own hit 26, FUN_004d0060 -> FUN_004cffa0, sends the
-                // same bolts): needs HitSubMissile1 (0x5add6b), an owner
+                // FUN_005add20 (Fist of the Heavens; the client's own hit 26, FUN_004d0060 -> FUN_004cffa0, sends its
+                // own, their limit never set: bugs.md 171): needs HitSubMissile1 (0x5add6b), an owner
                 // (FUN_00552fd0, 0x5add79), and a resolved target unit (FUN_00552f60, 0x5adde4).
                 // Applies single-target damage ONLY to that target (FUN_005a89a0 -> FUN_005adcd0,
                 // 0x5ade6c..0x5ade8d), then walks owner's near rooms around the missile's subtile
@@ -2484,6 +2493,7 @@ auto Fight::in_aura(const Monster& monster) -> bool {
 // monster's (monster_states).
 auto Fight::target_of(std::size_t monster_index, bool enemy_auras_over, std::uint32_t now_ms) -> d2d::rules::Target {
         auto target = monsters[monster_index].target(*game_data);
+        target.takes_blow = monsters[monster_index].takes_blow();
         const auto base = target.res;
         // Its curse and cry (Amplify Damage, Lower Resist, Decrepify, Battle
         // Cry, Inner Sight, Cloak of Shadows) and self state (Chilling
