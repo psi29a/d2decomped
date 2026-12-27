@@ -116,6 +116,8 @@ int main() try {
                     const auto& msl = fight.pending[idx++];
                     assert(msl.velocity_x * float(off_x) > 0.f);
                     assert(msl.velocity_y * float(off_y) > 0.f);
+                    // Same direction as (off_x, off_y): cross product vanishes.
+                    assert(std::fabs(msl.velocity_x * float(off_y) - msl.velocity_y * float(off_x)) < 1e-3f);
                 }
             }
         } else {
