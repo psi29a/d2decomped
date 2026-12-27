@@ -159,8 +159,15 @@ auto World::act4_said(int hc_idx, int message_string) -> void {
             if (heard.gives_stone) { give_item(d2d::rules::HellforgeQuest::kStone, now); d2d::log::info("The Hellforge: Cain's soulstone"); }
             if (heard.chain) act4_chain();
         }
+        // Tyrael's 670 and 681 give every player in the game the state's bit (FUN_005537d0 with LAB_005b3860 /
+        // LAB_005b4560), not only the one who spoke.
+        if (hc_idx == d2d::rules::IzualQuest::kTyrael && message_string == d2d::rules::IzualQuest::kTold)
+            each_in_game([&](Player&, int) { izual.mark(quests()); });
         // Terror's End (FUN_005b4670): LoD, Tyrael's portal 5 cells east of him (FUN_005b45e0).
-        if (terror.said(quests(), hc_idx, message_string, actor->character.header.expansion()).portal && game_data->builder) {
+        const bool opens_portal = terror.said(quests(), hc_idx, message_string, actor->character.header.expansion()).portal;
+        if (hc_idx == d2d::rules::TerrorQuest::kTyrael && message_string == d2d::rules::TerrorQuest::kTold)
+            each_in_game([&](Player&, int) { terror.mark(quests()); });
+        if (opens_portal && game_data->builder) {
             const auto tyrael = std::ranges::find(level->npcs, d2d::rules::TerrorQuest::kTyrael, &Npc::hc_idx);
             if (tyrael != level->npcs.end()) {
                 make_quest_object(*level, d2d::rules::object_ids::kLastPortal, int(tyrael->x * 5) + 5, int(tyrael->y * 5));
