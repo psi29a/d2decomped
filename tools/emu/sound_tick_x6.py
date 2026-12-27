@@ -117,6 +117,7 @@ class Rig:
         machine = self.machine
         block = machine.alloc(BLOCK_SIZE + 16)
         machine.mu.mem_write(block, bytes(fill(BLOCK_SIZE, 0x2A)))
+        block_before = bytes(machine.read(block, BLOCK_SIZE))
 
         self.requests = ()
         eax = machine.call(FUNC, regs={"eax": case.base, "ebx": INCOMING_EBX,
@@ -135,6 +136,7 @@ class Rig:
             "esp": machine.mu.reg_read(UC_X86_REG_ESP),
             "eip": machine.mu.reg_read(UC_X86_REG_EIP),
             "block_after": bytes(machine.read(block, BLOCK_SIZE)),
+            "block_before": block_before,
         }
 
 
@@ -185,7 +187,7 @@ def model(case, got, mutation=None):
         "ebp": INCOMING_EBP,
         "esp": ENTRY_SP + (8 if mutation == "stack_imbalanced" else 0),
         "eip": emu.RET_MAGIC,
-        "block_after": got["block_after"],
+        "block_after": got["block_before"],
     }
 
 
