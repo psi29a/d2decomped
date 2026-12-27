@@ -52,6 +52,16 @@ inline auto read_state_stats(BitReader& bits, std::span<const std::pair<int, int
     }
 }
 
+// 0xaa: the states a unit comes with, in the packet's order; a state without a stat list has default
+// stats, one whose list doesn't read has none and ends the snapshot.
+struct SnapshotState { int state = 0; std::optional<StateStats> stats; };
+auto state_snapshot(std::span<const std::uint8_t> packet, std::span<const std::pair<int, int>> send_bits)
+    -> std::vector<SnapshotState>;
+
+// 0x95 / 0x96: our place, and life, mana (0x95 alone) and stamina in whole points.
+struct OwnVitals { std::optional<std::uint16_t> life, mana; std::uint16_t stamina = 0, x = 0, y = 0; };
+auto own_vitals(std::span<const std::uint8_t> packet) -> std::optional<OwnVitals>;
+
 struct MonsterCommand {
     std::uint32_t id;
     std::uint8_t command;

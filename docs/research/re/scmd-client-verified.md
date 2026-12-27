@@ -27,3 +27,36 @@ opens its menu on the 0x63 itself. That order is not changed here.
 Run: `tools/emu/scmd_waypoints.py` (`--mutation-check`); d2d's decoder is
 checked on its cases by `tests/test_scmd_waypoints.cpp`. The copy into the
 character in `ClientSession::walk` has no test (it needs a joined game).
+
+## 0xaa states, 0x95 / 0x96 vitals, 0xb3 save chunks: compared, d2d agrees
+
+`tools/emu/scmd_client.py` runs the handlers and freezes what they made for
+`tests/test_scmd_client.cpp`.
+
+- **0xaa (FUN_0045efa0)**: from +7, +6 - 7 bytes of bits. Each state (8 bits,
+  0xff ends) is set (FUN_004d9b20), its stats (9 bits, 0x1ff ends, when the
+  bit after the state is set) are added (FUN_004d9d70: state, stat, value,
+  param) and it is closed (FUN_004d9e60). A stat's param is read signed and
+  cut to 16 bits; its value is signed where ItemStatCost says Signed, which
+  in 1.14d holds for the four animation stats d2d reads signed (67, 68, 93,
+  96) and not for 350 / 351 (skill, level). The oracle's ItemStatCost is a
+  made-up table of those stats and three others. `s2c::state_snapshot` (the
+  loop moved out of `NetGame::handle`) gives the same states and values.
+- **0x95 (FUN_0045da90) / 0x96 (FUN_0045dbe0)**: same life, mana, stamina and
+  place as `s2c::own_vitals` (also moved out of `NetGame::handle`).
+- **0xb3 (FUN_0045c620)**: a chunk with +2 set drops what was held; at
+  exactly the total (+3) it writes (FUN_0045c520) and frees. `JoinSession`
+  completes on the same chunk with the same bytes.
+
+Not the same, not changed (whether a 1.14d host sends what would show it was
+not traced):
+
+- 0xaa: d2d empties a unit's states before the snapshot; game.exe only adds.
+- 0xaa for a unit the client hasn't got does nothing in game.exe (read, not
+  run); d2d makes the unit.
+- 0xaa with an unknown stat: game.exe keeps the state's earlier stats; d2d
+  drops that state's.
+- 0xb3: d2d completes at the total or past it and keeps the bytes, so a
+  following chunk without +2 would add to them; game.exe starts afresh.
+  FUN_0045c520 writes only a save with the magic and length it wants (read,
+  not run); d2d's write after `take_save_back` doesn't check them itself.
