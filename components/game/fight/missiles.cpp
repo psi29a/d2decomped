@@ -2006,7 +2006,14 @@ auto Fight::burst(Missile& missile, std::uint32_t now_ms, int struck) -> void {
             case 26:   // 0x4d0380: the client's hit 29
                 // Grim Ward's start (FUN_005ab8d0): one sub-missile on the spot, flags 0x8001, its
                 // Range sHitPar1, else calc1 at least 5 (tools/emu/hit_grim_ward.py).
-                if (sub) sub_at(missile.x, missile.y, 0, 0, missile_info.hit_par1 > 0 ? missile_info.hit_par1 : std::max(calc(*skill, skill->calc[0], missile.level), 5));
+                if (sub) {
+                    auto& totem = sub_at(missile.x, missile.y, 0, 0, missile_info.hit_par1 > 0 ? missile_info.hit_par1 : std::max(calc(*skill, skill->calc[0], missile.level), 5));
+                    // The client's totem is made with its level as its skill too (0x4d0478, bugs.md 170), so the piece it
+                    // ends in (hit 29 again) lasts calc1 of the Skills.txt row of that number, at least 5.
+                    const auto* misread = game_data->skills.get(missile.level);
+                    if (const auto& ends = *totem.info; ends.clt_hit == 29 && misread)
+                        totem.clt_hit_range = ends.clt_hit_pars[0] > 0 ? ends.clt_hit_pars[0] : std::max(calc(*misread, misread->calc[0], missile.level), 5);
+                }
                 break;
             case 2: {
                 // FUN_005a9d80 -> FUN_005a9370, from the unit struck (else the missile): HitSubMissile1 every
@@ -2104,8 +2111,8 @@ auto Fight::burst(Missile& missile, std::uint32_t now_ms, int struck) -> void {
                 break;
             }
             case 22: {
-                // FUN_005add20 (Fist of the Heavens; the client's own hit 26, FUN_004d0060 -> FUN_004cffa0, sends the
-                // same bolts): needs HitSubMissile1 (0x5add6b), an owner
+                // FUN_005add20 (Fist of the Heavens; the client's own hit 26, FUN_004d0060 -> FUN_004cffa0, sends its
+                // own, their limit never set: bugs.md 171): needs HitSubMissile1 (0x5add6b), an owner
                 // (FUN_00552fd0, 0x5add79), and a resolved target unit (FUN_00552f60, 0x5adde4).
                 // Applies single-target damage ONLY to that target (FUN_005a89a0 -> FUN_005adcd0,
                 // 0x5ade6c..0x5ade8d), then walks owner's near rooms around the missile's subtile

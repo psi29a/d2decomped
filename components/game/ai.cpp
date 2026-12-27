@@ -992,6 +992,16 @@ static int next_in_class_step(std::span<const d2d::rules::MonType> types, int ro
     return row;
 }
 
+// The frames a trail's SubLoop adds to each cloud, (level x 2 - 2) loops where the row's calc is over 0: do 2's by SrvCalc1
+// (FUN_005a9720); with no SubMissile1 the client's own (do 3, 0x4d3460 -> FUN_004ce050) by CltCalc1.
+int trail_loops_of(const GameData& game_data, const GameData::MissileInfo& info, int skill, int lvl) {
+    const bool servers = info.srv_do == 2 && info.subs[0];
+    const auto* trail = servers ? info.subs[0] : info.clt_do == 3 ? info.clt_sub_info : nullptr;
+    const auto& calc = servers ? info.srv_calc : info.clt_calc;
+    if (!trail || calc.empty() || d2d::rules::eval_calc(game_data.skills, calc, {}, skill, lvl) <= 0) return 0;
+    return trail->loop_frames(lvl * 2 - 2);
+}
+
 void andariel_missile(const GameData& game_data, const Monster& monster, const std::string& name, float dx, float dy, std::uint32_t now_ms,
                       std::vector<Missile>& missiles, int lvl, const d2d::rules::Skill* carried) {
     const auto found = game_data.missiles.find(name);
@@ -1029,6 +1039,7 @@ void andariel_missile(const GameData& game_data, const Monster& monster, const s
                          now_ms + std::uint32_t(std::max(missile_info.range, 1)) * 40, stats });
     missiles.back().level = lvl; missiles.back().aim_at = { monster.unit.x + dx, monster.unit.y + dy }; missiles.back().owner = monster.id;
     missiles.back().owner_align = monster.align;
+    missiles.back().trail_loops = trail_loops_of(game_data, missile_info, carried ? carried->id : -1, lvl);
     if (carried) {
         missiles.back().skill = carried->id;
         meteor_centre(missiles.back(), *carried, d2d::rules::eval_calc(game_data.skills, carried->calc[0], {}, carried->id, lvl), lvl);
@@ -2791,11 +2802,10 @@ bool monster_update(const GameData& game_data, const Level& level, Monster& mons
                 x.src = monster_shot_stats(missile_info, monster.swing_stats(), first, cast, s1_shot, lvl);
                 // A do 2 row (the viper's poison javelin, FUN_005ae400): its trail from the subtile after its own; its
                 // SrvCalc1 (FUN_0064b7c0) over 0 makes each cloud loop its SubLoop (level x 2 - 2) times (FUN_005a9720).
-                if (const auto* trail = missile_info.subs[0]; missile_info.srv_do == 2 && trail) {
+                if (missile_info.srv_do == 2 && missile_info.subs[0]) {
                     x.subtile_x = int(std::floor(float(unit.x) * 5)); x.subtile_y = int(std::floor(float(unit.y) * 5));
-                    const int over = missile_info.srv_calc.empty() ? 0 : d2d::rules::eval_calc(game_data.skills, missile_info.srv_calc, {}, -1, lvl);
-                    x.trail_loops = over > 0 ? trail->loop_frames(lvl * 2 - 2) : 0;
                 }
+                x.trail_loops = trail_loops_of(game_data, missile_info, -1, lvl);
                 // The slingers' potions (rows 238 / 239): the server's flies on straight past a miss, never seen; what shows is
                 // the client's own, lobbed to land at the target (FUN_004af2e0).
                 const auto sling = [&](Missile& potion) {
