@@ -4,6 +4,7 @@
 // object, player}): the gem shrine's rand(6) on the player's (FUN_00582c40: ctx +8, with no gem to raise),
 // the exploding and poison shrines' count on the shrine's (FUN_005830e0 / FUN_00583410: ctx +4), and the
 // warping shrine's boss on the monster's (FUN_005a4940); none on the fight's rng.
+// The gem shrine takes the gem it raises and drops the better one on the ground (FUN_00582ac0).
 // Made-up rows (test_data.hpp): the rule, not the game's numbers.
 
 #include <ai.hpp>
@@ -70,6 +71,17 @@ int main() try {
     auto fight_rng = world.fight.rng, player_seed = world.actor->seed, shrine_seed = open.npcs[kShrine].seed;
     world.operate(kShrine, now, 0);                                  // gem
     assert(!same(world.actor->seed, player_seed) && same(open.npcs[kShrine].seed, shrine_seed) && same(world.fight.rng, fight_rng));
+    // A gem in the inventory: it goes, and the better one lies on the ground.
+    data.rules.item_base["gcv"].better_gem = "gfv";
+    data.rules.item_info["gfv"].flippy = "flpgsd";                // only what has one lands
+    auto& gem = world.actor->character.items.emplace_back();
+    gem.code = "gcv"; gem.location = d2d::d2s::item_location::kStored; gem.panel = d2d::d2s::item_panel::kInventory;
+    const auto lying = world.loot.ground.size();
+    player_seed = world.actor->seed;
+    now += 40000;
+    world.operate(kShrine, now, 0);
+    assert(world.actor->character.items.empty() && same(world.actor->seed, player_seed));
+    assert(world.loot.ground.size() == lying + 1 && world.loot.ground.back().item.code == "gfv");
     for (const int row : { 1, 2 }) {                                 // exploding, poison
         now += 40000;
         fight_rng = world.fight.rng; player_seed = world.actor->seed; shrine_seed = open.npcs[kShrine].seed;

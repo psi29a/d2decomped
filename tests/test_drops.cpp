@@ -271,14 +271,17 @@ int main() try {
         }
         assert(blast_taken(10000, 10, 50) == 3720 && blast_taken(1000, 10, 0) == 0 && blast_taken(1000, 0, -50) == 1500 && blast_taken(1000, 0, 100) == 0);
     }
-    // The gem shrine: a gem goes up; with none, a chipped one.
+    // The gem shrine: the first gem with a better grade gives it (FUN_00582c40); with none, a chipped one.
     tables.item_base["gcv"].better_gem = "gfv";
     tables.item_base["gpv"].better_gem = "non";
     std::vector<d2d::d2s::Item> inv(2);
     inv[0].code = "gpv"; inv[1].code = "gcv"; inv[0].panel = inv[1].panel = 1;
     Rng gold_rng{ 5 };
-    assert(gem_shrine(tables, inv, gold_rng).empty() && inv[1].code == "gfv" && inv[0].code == "gpv");
-    assert(gem_shrine(tables, inv, gold_rng).substr(0, 2) == "gc");
+    const auto raised = gem_shrine(tables, inv, gold_rng);
+    assert(raised.code == "gfv" && raised.taken == 1);
+    inv.pop_back();
+    const auto chipped = gem_shrine(tables, inv, gold_rng);
+    assert(chipped.code.starts_with("gc") && !chipped.taken);
     // Doors (FUN_00581d40): closed opens; open closes, or sticks while occupied.
     assert(door_mode(0, true) == 2 && door_mode(2, false) == 0 && door_mode(2, true) == 5);
     assert(door_mode(5, true) == -1 && door_mode(5, false) == 0 && door_mode(1, false) == -1);

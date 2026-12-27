@@ -436,8 +436,9 @@ In d2d: `components/rules/world/shrines.hpp`, `ClientSession::operate`.
   order, every container opened) matches.
 - Built: every recharge and boost shrine (the skill shrine as
   item_allskills 127 on the skill levels), gem (18: `FUN_00582c40`, the
-  first inventory gem with a misc.txt BetterGem goes up one, else a
-  chipped gem, `rand(6)`: gcw gcr gcg gcb gcy gcv), warping (20: see
+  first inventory gem with a misc.txt BetterGem goes and the next grade is
+  made on the ground, `FUN_00582ac0`, else a chipped gem there, `rand(6)`:
+  gcw gcr gcg gcb gcy gcv), warping (20: see
   monsters.md), locked chests and keys, the empty quarter, and all eight
   traps (`ClientSession::spring_trap`; rules in shrines.hpp: `kTrapMissile`,
   `kTrapLevel`, `kPoisonNova`, `trap_undead`). Of the trap monster d2d
