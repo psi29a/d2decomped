@@ -125,6 +125,38 @@ machine.call(0x4010c0)
         self.assertIsNone(gaps.declared_oracle_runs("tools/emu/plain.py", "machine.call(0x401000)"))
         self.assertIsNone(gaps.declared_oracle_runs("tests/oracle.py", source))
 
+    def test_an_oracle_runs_what_its_code_calls(self):
+        funcs = gaps.Functions([(address, f"FUN_{address:08x}", 0x20)
+                                for address in (0x401000, 0x401040, 0x401080, 0x4010c0)])
+
+        def runs(source, path="tools/emu/oracle.py"):
+            return gaps.executed_functions(path, source, funcs)
+        self.assertEqual(runs('"""FUN_00401000 through FUN_00401040."""\n# FUN_00401080\nmachine.call(0x4010c0)\n'), {0x4010c0})
+        self.assertEqual(runs("RUN = 0x401000\nmachine.call(RUN, 0x401040)\n"), {0x401000})
+        self.assertEqual(runs("for entry in (0x401000, 0x401040):\n    machine.call(entry)\n"), {0x401000, 0x401040})
+        self.assertEqual(runs("FIRST, SECOND = 0x401000, 0x401040\nmachine.call(SECOND)\n"), {0x401040})
+        self.assertEqual(runs('ENTRIES = {"find": 0x401000, "sort": 0x401040}\nmachine.call("sort", 1)\n'), {0x401040})
+        # Through the script's own functions, less what it hooks, however it does.
+        self.assertEqual(runs("SKIP = {0x401040: 1}\ndef quiet(address):\n    machine.hook(address, nothing, 0)\n"
+                              "def run(name, address):\n    machine.call(address)\ndef check(address):\n    run(1, address)\n"
+                              "for entry in SKIP:\n    quiet(entry)\nmachine.stub(0, {0x401080: 1})\n"
+                              "check(0x401000)\ncheck(0x401040)\ncheck(0x401080)\n"), {0x401000})
+        # Only read, or named beside calls that are all hooked: no run.
+        self.assertEqual(runs("code = machine.read(0x401000, 32)\n"), set())
+        self.assertEqual(runs("machine.hook(0x401000, nothing, 0)\nmachine.call(0x401000)\nEXPECTED = 0x401040\n"), set())
+        self.assertEqual(runs("# gaps-runs: FUN_00401040\nmachine.call(0x401000)\n"), {0x401040})
+        self.assertEqual(runs("machine.call(0x401000)\n", "tests/oracle.py"), set())
+        self.assertEqual(runs("machine.call(0x401000)\n", "tools/emu/emu.py"), set())
+
+    def test_an_oracle_runs_what_its_rig_calls(self):
+        funcs = gaps.Functions([(0x401000, "FUN_00401000", 0x20)])
+        with tempfile.TemporaryDirectory() as directory, patch.object(gaps, "RIG_DIR", directory):
+            Path(directory, "_test_rig.py").write_text("class Rig:\n    def go(self, label, address):\n        self.machine.call(address)\n")
+            gaps.rig_functions.cache_clear()
+            source = 'from _test_rig import Rig\nRig().go("first", 0x401000)\n'
+            self.assertEqual(gaps.executed_functions("tools/emu/oracle.py", source, funcs), {0x401000})
+        gaps.rig_functions.cache_clear()
+
     def test_library_ranges_leave_out_only_what_d2d_doesnt_port(self):
         ranges = [(0x427160, 0x42e120)]
         self.assertTrue(gaps.unnamed_library(0x427160, "cited", ranges))       # the first entry
@@ -209,7 +241,8 @@ machine.call(0x4010c0)
     def test_written_badge_tracks_byte_weighted_gap_map(self):
         totals = {status: {"functions": 1, "bytes": size} for status, size in
                   zip(gaps.LEVELS, (5, 5, 40, 30, 20))}
-        totals.update(library=0, dead=0, platform=0, unnamed_library=0, replaced=0, out_of_scope={"functions": 0, "bytes": 0})
+        totals.update(library=0, dead=0, platform=0, unnamed_library=0, replaced=0, out_of_scope={"functions": 0, "bytes": 0},
+                      oracle_runs={"functions": 1, "bytes": 5})
         summary = {"totals": totals, "generated": {"commit": "abc", "date": "2026-01-01"},
                    "remaining": {}, "modules": {}, "port_next": [], "blocking": [], "gaps": [],
                    "oracles": {"scripts": [], "missing": {}}, "credits": []}
@@ -221,6 +254,10 @@ machine.call(0x4010c0)
                 page = (Path(directory) / "gaps.md").read_text(encoding="utf-8")
                 self.assertIn(expected, badge.attrib["aria-label"])
                 self.assertIn(f"**{expected} done**", page)
+                run, checked = ("10.0%", "40.0%") if ported_bytes == 30 else ("3.3%", "13.3%")   # 5 and 20 of 50, then of 150
+                self.assertIn(run, ET.parse(Path(directory) / "checked.svg").getroot().attrib["aria-label"])
+                self.assertIn(f"**{run} of the ported code is run by an oracle**", page)
+                self.assertIn(f"**{checked} has some check**", page)
             # Out-of-scope code counts as done, of all bytes: (20 + 30 + 100) / (100 + 100).
             totals["ported"]["bytes"] = 30
             totals["out_of_scope"] = {"functions": 1, "bytes": 100}

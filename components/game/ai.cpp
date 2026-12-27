@@ -992,6 +992,16 @@ static int next_in_class_step(std::span<const d2d::rules::MonType> types, int ro
     return row;
 }
 
+// The frames a trail's SubLoop adds to each cloud, (level x 2 - 2) loops where the row's calc is over 0: do 2's by SrvCalc1
+// (FUN_005a9720); with no SubMissile1 the client's own (do 3, 0x4d3460 -> FUN_004ce050) by CltCalc1.
+int trail_loops_of(const GameData& game_data, const GameData::MissileInfo& info, int skill, int lvl) {
+    const bool servers = info.srv_do == 2 && info.subs[0];
+    const auto* trail = servers ? info.subs[0] : info.clt_do == 3 ? info.clt_sub_info : nullptr;
+    const auto& calc = servers ? info.srv_calc : info.clt_calc;
+    if (!trail || calc.empty() || d2d::rules::eval_calc(game_data.skills, calc, {}, skill, lvl) <= 0) return 0;
+    return trail->loop_frames(lvl * 2 - 2);
+}
+
 void andariel_missile(const GameData& game_data, const Monster& monster, const std::string& name, float dx, float dy, std::uint32_t now_ms,
                       std::vector<Missile>& missiles, int lvl, const d2d::rules::Skill* carried) {
     const auto found = game_data.missiles.find(name);
@@ -1029,6 +1039,7 @@ void andariel_missile(const GameData& game_data, const Monster& monster, const s
                          now_ms + std::uint32_t(std::max(missile_info.range, 1)) * 40, stats });
     missiles.back().level = lvl; missiles.back().aim_at = { monster.unit.x + dx, monster.unit.y + dy }; missiles.back().owner = monster.id;
     missiles.back().owner_align = monster.align;
+    missiles.back().trail_loops = trail_loops_of(game_data, missile_info, carried ? carried->id : -1, lvl);
     if (carried) {
         missiles.back().skill = carried->id;
         meteor_centre(missiles.back(), *carried, d2d::rules::eval_calc(game_data.skills, carried->calc[0], {}, carried->id, lvl), lvl);
@@ -2068,11 +2079,12 @@ bool think(const GameData& game_data, const Level& level, Monster& monster, std:
                 const std::string_view played = seq ? std::string_view(seq->front().mode) : std::string_view(type_info.sk_mode[0]);
                 ctx.use(played, lay);
                 if (seq) monster.mode_until = now_ms + std::uint32_t(seq->size()) * sequence_step_ms(anim_rate_pct(game_data, monster, "SQ"));
-                monster.skill_x = lay_x; monster.skill_y = lay_y;
+                // FUN_005cbd10 doesn't read the point cast at: its young's spot is her own plus spawnx / spawny.
+                monster.skill_x = x + type_info.spawn_x; monster.skill_y = y + type_info.spawn_y;
                 monster.nesting = true;
                 // FUN_005cbd10 stamps it (pattern 1, bits 0x100) till the young is out (FUN_005cbe00).
                 // 0x4e0fd0: the client's start marks the spot.
-                monster.landing_mark = landing_stamp((float(lay_x) + 0.5f) / 5, (float(lay_y) + 0.5f) / 5, unit.shape.mask);
+                monster.landing_mark = landing_stamp((float(monster.skill_x) + 0.5f) / 5, (float(monster.skill_y) + 0.5f) / 5, unit.shape.mask);
                 return true;
             }
             if (act.n == 0) { set_mode(game_data, monster, "S1", now_ms); return true; }   // FUN_005de440: mode 8 where she stands
@@ -2299,10 +2311,11 @@ bool think(const GameData& game_data, const Level& level, Monster& monster, std:
             }
             const bool explode = plain_skill && plain_skill->srvdofunc == d2d::rules::ServerDoFunction::kCorpseExplosion;   // Nihlathak's, at the corpse he found
             monster.skill_unit = name == "Resurrect" || name == "Resurrect2" || explode ? corpse : act.unit == ThinkUnit::aid ? aid : -1;
-            // Where a Nest's young come out: Blood Raven's spot off the
-            // target, else spawnx / spawny off itself.
-            monster.skill_x = act.x || act.y ? target_x + act.x : x + type_info.spawn_x;
-            monster.skill_y = act.x || act.y ? target_y + act.y : y + type_info.spawn_y;
+            // A Nest's young come out off itself by spawnx / spawny, wherever it was cast (FUN_005cbd10:
+            // FUN_0056e620 -> FUN_0063ea70, so Blood Raven's point off the target goes unread).
+            const bool at_point = (act.x || act.y) && !(start_skill && start_skill->srvdofunc == d2d::rules::ServerDoFunction::kNest);
+            monster.skill_x = at_point ? target_x + act.x : x + type_info.spawn_x;
+            monster.skill_y = at_point ? target_y + act.y : y + type_info.spawn_y;
             if (act.spot) { monster.skill_x = target_x; monster.skill_y = target_y; }   // at the target's spot (UberIzual's teleport)
             if (monster.skill_unit >= 0) turn_to(unit, pack[std::size_t(monster.skill_unit)].unit.x.subtile(), pack[std::size_t(monster.skill_unit)].unit.y.subtile());
             if (row && row->aim) row->aim(ctx);                    // its own aim (a point on the map, its find: ai/)
@@ -2363,8 +2376,6 @@ void countess_firewall(const GameData& game_data, const Monster& monster, int at
 // Files a breath's next run for `run_ms` (FUN_005417d0 type 0). A frame's events run in filing order whatever their
 // type: FUN_005416b0 puts a node at its bucket's tail, FUN_00541060 walks from the head. So a think already filed for
 // `run_ms` runs first, as one pending when a mode queued its events (scheduled_older_think_ms). One filed later runs after.
-// ponytail: fight/missiles.cpp's Howl re-files a think without clearing that record: one already due on the re-run's
-// frame and re-filed for it still runs first.
 void file_breath_run(Monster& monster, std::uint32_t run_ms) {
     monster.breath_next = run_ms;
     if (monster.think_pending() && monster.next_act == run_ms) monster.scheduled_older_think_ms = run_ms;
@@ -2621,6 +2632,7 @@ bool monster_update(const GameData& game_data, const Level& level, Monster& mons
             stats.a1_min = d2d::rules::skill_phys(game_data.skills, *run_skill, {}, lvl, false) >> 8;
             stats.a1_max = std::max(d2d::rules::skill_phys(game_data.skills, *run_skill, {}, lvl, true) >> 8, stats.a1_min);
             for (auto& element : stats.elements) element.mode = "";
+            stats.crit = 0;   // the do builds its record (FUN_0056e170), not FUN_0057b7d0: no critical hit
             const auto taken = d2d::rules::monster_blow(foe.fighter, foe.level, foe.motion(), stats, false, monster.seed, false, (run_skill->result_flags & 1) != 0, false, foe.seed);
             foe.take(taken, monster.id);
             if (taken.hit) foe.struck_by(type_info.hit_class, taken.monster_crit);
@@ -2636,9 +2648,8 @@ bool monster_update(const GameData& game_data, const Level& level, Monster& mons
         if (monster.diab_run == 2) {   // 0x4e1e50: the client's own
             const int loop = std::max(par[3] - par[5] + 1, 1);
             monster.seq_frame = par[2] + frames <= par[3] ? par[2] + frames : par[5] + (par[2] + frames - par[5]) % loop;
-            const float chill = now_ms < monster.chill_until ? float(100 + type_info.diff[std::size_t(monster.difficulty)].cold_effect) / 100.f : 1.f;
-            const float pace = float(std::max(100 + monster.speed_pct + monster.boss_speed, 10)) / 100;
-            const int step = int(float(path_velocity(std::max(d2d::rules::eval_calc(game_data.skills, run_skill->calc[0], {}, monster.skill, lvl), 1))) * pace * chill);
+            // FUN_005cd380: max(calc1 << 8, 0x100) x velocitypercent (stat 0x43: his 75, the chill, the pace and the rest) / 100.
+            const int step = path_velocity(std::max(d2d::rules::eval_calc(game_data.skills, run_skill->calc[0], {}, monster.skill, lvl), 1), monster.walk_pct);
             if (!move_frame(level, monster, nullptr, true, type_info.size, step, crowd)) { monster.diab_run = 3; monster.diab_run_ms = now_ms; }
             return false;
         }
@@ -2791,11 +2802,10 @@ bool monster_update(const GameData& game_data, const Level& level, Monster& mons
                 x.src = monster_shot_stats(missile_info, monster.swing_stats(), first, cast, s1_shot, lvl);
                 // A do 2 row (the viper's poison javelin, FUN_005ae400): its trail from the subtile after its own; its
                 // SrvCalc1 (FUN_0064b7c0) over 0 makes each cloud loop its SubLoop (level x 2 - 2) times (FUN_005a9720).
-                if (const auto* trail = missile_info.subs[0]; missile_info.srv_do == 2 && trail) {
+                if (missile_info.srv_do == 2 && missile_info.subs[0]) {
                     x.subtile_x = int(std::floor(float(unit.x) * 5)); x.subtile_y = int(std::floor(float(unit.y) * 5));
-                    const int over = missile_info.srv_calc.empty() ? 0 : d2d::rules::eval_calc(game_data.skills, missile_info.srv_calc, {}, -1, lvl);
-                    x.trail_loops = over > 0 ? trail->loop_frames(lvl * 2 - 2) : 0;
                 }
+                x.trail_loops = trail_loops_of(game_data, missile_info, -1, lvl);
                 // The slingers' potions (rows 238 / 239): the server's flies on straight past a miss, never seen; what shows is
                 // the client's own, lobbed to land at the target (FUN_004af2e0).
                 const auto sling = [&](Missile& potion) {
@@ -2888,6 +2898,12 @@ bool monster_update(const GameData& game_data, const Level& level, Monster& mons
                 monster.breath_next = now_ms;
                 monster.next_act = std::max(monster.next_act, monster.breath_until);
                 d2d::log::info("{} breathes its Inferno (sequence)", monster.npc.name);
+            } else if (const auto* breath = active_skill; breath && breath->srvdofunc == d2d::rules::ServerDoFunction::kMonsterBreath) {
+                // Baal Inferno (seq_baalinferno's event-4 row): do 95 (FUN_005cc4e0) as a plain mode's, its end set as the
+                // sequence started (srvst 53, the use above).
+                monster.breath = monster.skill;
+                monster.breath_state = true;
+                breathe(game_data, level, monster, foes, now_ms, missiles);
             } else if (const auto* leap = seq ? game_data.skills.get(monster.skill) : nullptr; leap && leap->srvdofunc == d2d::rules::ServerDoFunction::kLeapAttack) {
                 // Leap Attack's events (do 78, FUN_005da7e0): in the air they fly
                 // (FUN_005d9f70); down, the next strikes once (FUN_005da660): the

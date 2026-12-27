@@ -45,11 +45,23 @@ a LAN of d2d machines lacks is only the transport.
 - View size with four players on four levels: today's deltas are about
   0.4 KB a tick for one player (PLAN.md "Views as deltas").
 
+## Who can't join
+
+The host makes game.exe's checks of a joiner's save, in its order: the first
+to fail decides the text (FUN_00569d80, d2s-header.md "Status check on read";
+`d2gs::join_refusal`, components/net/d2gs/refusal.hpp).
+
+1. An expansion character in a classic game (0x2776), a classic one in an
+   expansion game (0x2775).
+2. A dead hardcore character (0x14ef), a hardcore one in a softcore game
+   (0x14f1), a softcore one in a hardcore game (0x14f2).
+3. A Nightmare game without Normal done (0x14f4; 0x5522 for an expansion
+   character), a Hell game without Nightmare done (0x14f3; 0x5521).
+
+The joiner goes back to character select with the text; no save is written.
+
 ## Hardcore
 
-The host makes game.exe's join checks (FUN_00539760, net-join.md): a dead
-hardcore character, softcore into a hardcore game and hardcore into a
-softcore one are refused with game.exe's texts (0x14ef, 0x14f2, 0x14f1). A
-joiner who dies in hardcore gets its dead save back and is dropped with
+A joiner who dies in hardcore gets its dead save back and is dropped with
 "Your deeds of valor will be remembered" (0x13e8); a dead host keeps the
 game up behind the game menu, and its Save and Exit ends it.

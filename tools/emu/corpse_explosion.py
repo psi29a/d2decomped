@@ -4,6 +4,7 @@ hits what's round the corpse.
 
     uv run python corpse_explosion.py gen 100000 1 > cases.txt     # `type difficulty level clvl seed_low seed_high calc1 calc2 calc3 range`
     uv run python corpse_explosion.py game < cases.txt > game.txt   # each case and `| physical element walk reach2`
+    uv run python corpse_explosion.py entry < cases.txt > entry.txt # the same through FUN_005c50b0 (a tail jump here)
     ../../build/tests/test_corpse_explosion --corpse-explosion < cases.txt | grep ' | ' > d2d.txt
     uv run python corpse_explosion.py compare game.txt d2d.txt      # `N cases, M differ`; exit 1 on a difference or a bad input
 
@@ -26,7 +27,9 @@ the L- ones); a monster corpse only (unit type 1; a player's, FUN_006253b0's max
 import random
 import sys
 
-USAGE = "usage: corpse_explosion.py gen N SEED | game < CASES | compare GAME D2D"
+import emu
+
+USAGE = "usage: corpse_explosion.py gen N SEED | game < CASES | entry < CASES | compare GAME D2D"
 CORPSE_EXPLOSION = 74
 ROWS = 734                                                              # MonStats rows in 1.14d ([0x744304] +0xa80)
 
@@ -37,8 +40,10 @@ def boot():
 
 
 class Rig:
-    def __init__(self, e):
-        self.e = e
+    """game.exe with the function's callees hooked and made-up tables."""
+    def __init__(self, e, entry=0x5c4df0):
+        """Units and hooks; `entry` is the address each case calls."""
+        self.e, self.entry = e, entry
         self.game, self.owner, self.corpse = e.alloc(0x200), e.alloc(0x200), e.alloc(0x200)
         self.levels, self.calcs, self.calls, self.element, self.walk = {}, [], 0, 0, None
         hooks = ((0x553540, lambda e: self.corpse, 2), (0x645680, lambda e: 1, 1), (0x639db0, lambda e: 0, 3),
@@ -66,6 +71,7 @@ class Rig:
         return 0
 
     def run(self, row, difficulty, level, clvl, seed_low, seed_high, calc1, calc2, calc3, aura_range):
+        """One case through the entry: the blow, element, walk radius and squared reach."""
         e = self.e
         self.levels, self.calls, self.element, self.walk = {self.corpse: level, self.owner: clvl}, 0, 0, None
         self.calcs = [aura_range, calc1, calc2, calc3]
@@ -76,7 +82,9 @@ class Rig:
         e.mu.mem_write(self.game + 0x6a, bytes([1]))
         e.w32(self.game + 0x74, 0)
         e.mu.mem_write(self.game + 0x6d, bytes([difficulty]))
-        e.call(0x5c4df0, CORPSE_EXPLOSION, 1, ecx=self.game, edx=self.owner)
+        e.call(self.entry, CORPSE_EXPLOSION, 1, ecx=self.game, edx=self.owner, limit=2_000_000)
+        if e.mu.reg_read(emu.UC_X86_REG_EIP) != emu.RET_MAGIC:
+            raise SystemExit(f"FUN_{self.entry:08x} did not return within budget")
         signed = lambda v: v - (1 << 32) if v & 0x80000000 else v
         walk, physical, reach2 = self.walk if self.walk else (0, 0, 0)
         return f"{signed(physical)} {signed(self.element)} {signed(walk)} {signed(reach2)}"
@@ -98,8 +106,9 @@ def gen(count, seed):
               calc1, calc2, rng.choice((0, 50, rng.randint(-20, 130))), rng.randint(0, 30))
 
 
-def game():
-    rig = Rig(boot())
+def game(entry=0x5c4df0):
+    """Run each case on stdin through `entry` (the do, or the jump to it) and print the blow."""
+    rig = Rig(boot(), entry)
     for line in sys.stdin:
         field = line.split()
         if not field:
@@ -137,13 +146,16 @@ def compare(game_path, d2d_path):
 
 
 def main():
+    """Dispatch gen, game, entry and compare."""
     a = sys.argv[1:]
-    if not a or (a[0], len(a)) not in {("gen", 3), ("game", 1), ("compare", 3)}:
+    if not a or (a[0], len(a)) not in {("gen", 3), ("game", 1), ("entry", 1), ("compare", 3)}:
         sys.exit(USAGE)
     if a[0] == "gen":
         gen(int(a[1]), int(a[2]))
     elif a[0] == "game":
         game()
+    elif a[0] == "entry":
+        game(0x5c50b0)
     else:
         compare(a[1], a[2])
 

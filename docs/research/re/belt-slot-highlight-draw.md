@@ -6,7 +6,7 @@ cited in `docs/research/re/names.tsv`).
 
 | Address | Name | Reading | d2d |
 |---|---|---|---|
-| `FUN_004978d0` | `belt_slot_highlight_draw` | 73 bytes (`0x004978d0..0x00497918`), `__usercall void(ESI=colour_idx, uint32_t slot)`, `RET 4`, three callees (`hud_colours_init`, `belt_box_rect`, `gfx_rect_size_draw`). Calls `hud_colours_init()`; returns immediately if `ESI == 2`. Otherwise queries `belt_box_rect(DAT_00722354, DAT_007a5218, &rect, slot)`, reads palette byte `*(uint8_t*)(0x7bef6c + ESI)`, and calls `gfx_rect_size_draw(ECX=rect[0], EDX=rect[2], 0x1d, 0x1d, colour, 0)`. Verified by `tools/emu/belt_slot_highlight_draw.py --mutation-check` | not ported |
+| `FUN_004978d0` | `belt_slot_highlight_draw` | 73 bytes (`0x004978d0..0x00497918`), `__usercall void(ESI=colour_idx, uint32_t slot)`, `RET 4`, three callees (`hud_colours_init`, `belt_box_rect`, `gfx_rect_size_draw`). Calls `hud_colours_init()`; returns immediately if `ESI == 2`. Otherwise queries `belt_box_rect(DAT_00722354, DAT_007a5218, &rect, slot)`, reads palette byte `*(uint8_t*)(0x7bef6c + ESI)`, and calls `gfx_rect_size_draw(ECX=rect[0], EDX=rect[2], 0x1d, 0x1d, colour, 0)`. Verified by `tools/emu/belt_slot_highlight_draw.py --mutation-check` | `held_mark` (apps/d2d/items/cursor.cpp): the same 29x29 box over the belt place the held item would take, coloured by `held_place_on_belt` |
 
 ## `FUN_004978d0` (`belt_slot_highlight_draw`)
 

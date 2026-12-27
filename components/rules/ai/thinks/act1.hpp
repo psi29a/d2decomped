@@ -217,8 +217,9 @@ struct Act1Thinks : Thinker {
     // first think) she heads back until within 5 (the flag: *command);
     // past 20 she closes to a spot half as far off (12 at least); every
     // think adds 3 to the state, and out of melee, with fewer than 8 + 2 *
-    // difficulty raised (state2), rand(100) < state raises a zombie (Nest)
-    // 5..19 off the target; past 5, 5 % moves 12 about the target, else
+    // difficulty raised (state2), rand(100) < state casts Nest at a point
+    // 5..19 off the target (the Nest start ignores it: the zombie rises round
+    // her); past 5, 5 % moves 12 about the target, else
     // not hit 80 % strikes ((difficulty + 4) * 10 % Quick Strike, else A1),
     // else circles 4; within 5, 30 % backs off to 12 running, else A1.
     // A walk that can't set off (home at 0x5e645b and 0x5e64ac, past 20

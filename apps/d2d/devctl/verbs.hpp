@@ -13,7 +13,9 @@
 #include "input/pad_glyph.hpp"
 #include "panels/panels.hpp"
 #include "platform.hpp"
+#include "render/hit_flash.hpp"
 #include "render/perspective.hpp"
+#include "render/tile_blit.hpp"
 #include "scene.hpp"
 #include "screen.hpp"
 #include "session.hpp"
@@ -411,6 +413,8 @@ void register_game_verbs(d2d::devctl::Channel& channel, Window& win, Screen& scr
              + " pets=" + [&]() -> std::string { std::string list; for (const auto& pet : session.hero.pets) list += (list.empty() ? "" : ",") + std::to_string(pet.monster.hit_points) + "/" + std::to_string(pet.monster.stats.hit_points) + ":" + std::string(pet.monster.mode); if (list.empty()) return "-"; return list; }()
              + " lskill=" + std::to_string(session.skillbar.left) + " rskill=" + std::to_string(session.skillbar.right)
              + " picker=" + std::to_string(session.skillbar.picking) + " hover=" + std::to_string(session.hovered_npc) + " hireling=" + std::to_string(int(session.hireling.open)) + " help=" + std::to_string(int(session.help.open)) + " wset=" + std::to_string(character.header.weapon_set)
+             + " extras=" + std::to_string(int(session.wasd_move)) + "," + std::to_string(int(session.world.autoloot_gold))   // some of D2D Options, as they run
+             + "," + std::to_string(int(g_coloured_light)) + "," + std::to_string(int(g_hit_flash)) + "," + std::to_string(int(g_smooth_floors))
              + " gamemenu=" + std::to_string(session.game_menu.open ? session.game_menu.menu + 1 : 0) + ":" + std::to_string(session.game_menu.sel)
              + " mini=" + (session.mini.open ? "1" : "0") + " volume=" + std::to_string(audio.master_volume) + "," + std::to_string(audio.music_volume)
              + " charges=" + [&]() -> std::string {

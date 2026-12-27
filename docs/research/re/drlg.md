@@ -42,8 +42,9 @@ out again and rebuilds the camp, and the World writes it back on saving.
 
 
 
-Allocates the act (0x48c bytes), seeds it, then FUN_00641f60,
-FUN_0061b7e0 and **FUN_00678ad0 (act placement, by act 0..4)**. A level's
+Allocates the act (0x48c bytes), seeds it, then FUN_00641f60
+(town_tiles_path_load: its own act number at +0x480 picks that town's tile-set path,
+town-tiles-path-load.md), FUN_0061b7e0 and **FUN_00678ad0 (act placement, by act 0..4)**. A level's
 own record (FUN_00642ae0, 0x230 bytes) comes from its Levels.txt row;
 FUN_006424a0 generates it by DrlgType: 1 maze (FUN_00673b30), 2 preset
 (FUN_00668100), 3 outdoor (FUN_00675360). FUN_00642d10 positions a level
@@ -1615,7 +1616,18 @@ status, links +0x1c / +0xe8; FUN_0061b210 moves it).
     spot (FUN_00463740) and the twin's (FUN_0056cf40) room; FUN_00535430
     clears both (room, 1) as a town portal pair closes (it removes the two
     units, FUN_00555600, first). FUN_00581410 pins the red portal twins the
-    same way.
+    same way. FUN_0056d130 pins whatever object it makes, so the red portals
+    (object 60) hold their rooms too, and only a town portal pair is ever
+    cleared, but for one: FUN_005a9930 (the CairnStones missile) clears its
+    own room's pin right after making the Tristram portal (`(room, 1)`),
+    while the stones' timer's route (FUN_00592d50) does not. In d2d an
+    unpinned room goes, and its floor items are kept as records with a fresh
+    time, where the original's go on ageing. Not yet done in d2d: in
+    `World::tick`'s `sweep_rooms` (`world/tick.cpp`), pin
+    `portal_object(end) == 59 || (portal_object(end) == 60 && end != 2)`
+    in place of the `== 59` test (slot 2 is left out until the two routes are
+    told apart). The other quest objects' and missiles' callers are not traced
+    to d2d's state.
   - `tools/emu/room_free_gate.py --mutation-check` runs FUN_0061ba30,
     FUN_0061bac0 and the thunk on made-up levels.
   Then:

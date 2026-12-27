@@ -7,8 +7,11 @@ art in `draw_inventory` (panels.cpp), `tests/smoke_d2d.py`.
 ## The packets
 
 - **C→S 0x60** (1 byte) → `FUN_0054ce70`: only on an expansion game (client
-  +0x70); `FUN_00620250` then the mode check `FUN_005541b0` (a player in
-  mode 0 death or 0x11 dead can't), then `FUN_005616a0` does it.
+  +0x70). Nothing while the player has a current skill (`FUN_00620250`,
+  the skill list's +0x10): a skill holds it from its start (`FUN_00580a70`)
+  to its mode's end (`FUN_0057f020`), so no switch mid-swing or mid-cast.
+  Then the mode check `FUN_005541b0` (a player in mode 0 death or 0x11 dead
+  can't), then `FUN_005616a0` does it (scmd-server-verified.md).
 - **S→C 0x97** (1 byte): the client toggles `DAT_007bcc4c`, the set its
   inventory shows. Reset to 0 when the panel's art loads (`FUN_004868b0`).
 - **S→C 0x9d action 0x17** (`FUN_004c3b00`): an item's new place after the

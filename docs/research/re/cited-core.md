@@ -34,7 +34,7 @@ an oracle entry point.
 
 ## ENGINE
 
-`FUN_004706e0` takes unit in ECX, draw mode in EDX, then width and height
+`FUN_004706e0` takes unit in ECX, composite layer in EDX, then x and y offset
 output pointers on the stack (`ret 8`). It obtains the remapped unit type,
 class and mode, builds the COF name, and tries the ordinary then preload COF
 lookup. If neither returns a header it leaves both outputs untouched.

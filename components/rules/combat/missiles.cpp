@@ -209,6 +209,13 @@ bool missile_touches(int x, int y, int unit_x, int unit_y, int size, int missile
 }
 
 
+// FUN_004d30c0 steps a LoopAnim-0 missile's frame counter (+0x44, 256ths, by the rate +0x4c) only while FUN_006217c0
+// is 0: while the next step stays under the length (+0x48). So it plays once and holds the last frame it reached.
+int held_frame(int ticks, int anim_len, int rate) {
+    if (anim_len <= 0 || rate <= 0) return 0;
+    return std::min(std::max(ticks, 0), (anim_len * 256 - 1) / rate) * rate / 256;
+}
+
 // The frame a client do 5 missile (the ground fires: blaze, firewall, meteorfire, immolationfire) shows after `ticks`
 // client frames of its `life` (frames left at birth, missile data +0x10), its frame counter (unit +0x44) in 256ths.
 // Each frame FUN_004d3540 first picks: at frame SubStart - 1 a jump of rand(SubStop - SubStart) (FUN_0045c3e0 on the

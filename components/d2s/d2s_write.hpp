@@ -256,7 +256,9 @@ inline bool convert_to_expansion(std::vector<std::byte>& bytes) {
     return true;
 }
 
-// The whole file. `original`: the save as read (empty for a character made
+// The whole file, as FUN_00569ad0 writes it (tools/emu/d2s_whole_file.py),
+// but for a corpse's 12 bytes, zeros here, and a file past 0x2000 bytes, which
+// ends game.exe (d2s-save-write.md). `original`: the save as read (empty for a character made
 // in d2d); its unknown header bytes and trailing lists are kept.
 // `corpse`: the corpse's items to write in the corpse list (an empty vector:
 // none), or nullptr to keep the original's. `merc`: what the merc wears, for

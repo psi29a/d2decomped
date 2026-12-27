@@ -2,7 +2,7 @@
 """game.exe's skill tooltip lines (FUN_004edea0) as the oracle.
 
     uv run python skill_tips.py [levels] [difficulty] > game.txt
-    ../../build/tests/test_game --skill-tips [levels] [difficulty] | grep '^[0-9]' | iconv -f latin1 -t utf-8 > d2d.txt
+    ../../build/tests/test_game --skill-tips [levels] [difficulty] | grep -E '^[0-9]+ [0-9]+ [0-9]+: ' > d2d.txt
     diff game.txt d2d.txt
 
 Loads the string tables (FUN_005259c0) and every excel table, then for
