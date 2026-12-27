@@ -165,7 +165,9 @@ Without one, the type's variant (`FUN_0062e8d0`, `FUN_0062e920`), else the
 base's `invfile` (`+0x20`). On the ground a unique's or set item's own
 `flippyfile` (`+0x3a`, `+0x42`) shows identified or not. In 1.14d no set item
 has an `invfile` of its own, and three uniques have a `flippyfile`: Larzuk's
-Champion, Annihilus and Hellfire Torch.
+Champion, Annihilus and Hellfire Torch. The client has the row only of an
+identified item (`FUN_0062cbe0` cases 5 and 7 read it with flag 0x10), so an
+unidentified one lies in its base's art.
 
 d2d: `rules::inventory_art` and `rules::ground_art`
 (`components/rules/items/item_art.cpp`), checked by `tools/emu/item_art.py`

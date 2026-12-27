@@ -171,8 +171,10 @@ std::vector<std::uint8_t> encode_view(const GameData& game_data, const View& vie
     {
         wire::Out chunk;
         chunk.u16(int(view.ground.size()));
+        // The row only of an identified item, as FUN_0062cbe0's cases 5 and 7 read one: its picture and tint (Scene::flippy_file, item_map).
+        const auto named_row = [](const d2d::d2s::Item& item) { return !item.identified ? -1 : item.quality == 7 ? item.unique_id : item.quality == 5 ? item.set_id : -1; };
         for (const auto& ground_item : view.ground)
-            chunk.i32(ground_item.id).str(ground_item.item.code).i32(ground_item.gold).f32(ground_item.x).f32(ground_item.y).u32(ground_item.now_ms).str(ground_item.label).u8(ground_item.rgb[0]).u8(ground_item.rgb[1]).u8(ground_item.rgb[2]);
+            chunk.i32(ground_item.id).u8(ground_item.item.quality).i32(named_row(ground_item.item)).str(ground_item.item.code).i32(ground_item.gold).f32(ground_item.x).f32(ground_item.y).u32(ground_item.now_ms).str(ground_item.label).u8(ground_item.rgb[0]).u8(ground_item.rgb[1]).u8(ground_item.rgb[2]);
         wire::section(out, enc.section[3], std::move(chunk.bytes));
     }
     {
@@ -493,7 +495,9 @@ static bool read_view(const GameData& game_data, std::span<const std::uint8_t> b
         view.ground.clear();
         for (int count = u16(); count > 0 && input.ok; --count) {
             Loot::GroundItem ground_item;
-            ground_item.id = i32(); ground_item.item.code = input.str(); ground_item.gold = i32(); ground_item.x = f32(); ground_item.y = f32(); ground_item.now_ms = u32(); ground_item.label = input.str();
+            ground_item.id = i32(); ground_item.item.quality = byte();
+            (ground_item.item.quality == 5 ? ground_item.item.set_id : ground_item.item.unique_id) = i32();
+            ground_item.item.code = input.str(); ground_item.gold = i32(); ground_item.x = f32(); ground_item.y = f32(); ground_item.now_ms = u32(); ground_item.label = input.str();
             for (auto& channel : ground_item.rgb) channel = std::uint8_t(byte());
             view.ground.push_back(std::move(ground_item));
         }
