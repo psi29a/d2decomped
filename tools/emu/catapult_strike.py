@@ -25,7 +25,6 @@ target x y, aip4, seed, walls (x y w h bits, ...), then the skill (0: it stands
 15) and its x y.
 """
 import argparse
-import os
 import random
 import struct
 import sys
@@ -107,8 +106,8 @@ def model(case, wrong=None):
 
 
 class Rig:
-    def __init__(self):
-        self.oracle = tele.Oracle()
+    def __init__(self, exe=None):
+        self.oracle = tele.Oracle(exe)
         machine = self.machine = self.oracle.e
         self.game, self.params, self.control, self.row, self.unit = (machine.alloc(size) for size in (0x200, 0x40, 0x40, 0x200, 0x100))
         self.told = None
@@ -154,8 +153,7 @@ def main():
     parser.add_argument("--mutation-check", action="store_true")
     parser.add_argument("--out", help="write the test's cases here")
     args = parser.parse_args()
-    if args.exe: os.environ["D2_MPQ_DIR"] = str(Path(args.exe).resolve().parent.parent)
-    rig = Rig()
+    rig = Rig(args.exe)
     rng = random.Random(args.seed)
     cases = [make_case(rng) for _ in range(300 if args.out else args.cases)]
     answers = [rig.run(case) for case in cases]
