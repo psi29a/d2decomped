@@ -166,7 +166,7 @@ FUN_0058dea0 credited (party members not counted).
 
 Checked: `tools/emu/act5_quest_deaths.py` (FUN_0058c5c0's experience, the
 missiles, the gold and the save hooked) against `World::act5_kill`, 6000
-cases, events left out. Fixed (`tests/game/test_act5_quest_deaths.cpp`), with
+cases. Fixed (`tests/game/test_act5_quest_deaths.cpp`), with
 the cases that differed before:
 
 - Shenk, 399 of 1464: every player in the game, not this level's; then the party share; then bit 14.
@@ -174,5 +174,5 @@ the cases that differed before:
 - the Ancients, 89 of 1506: the killer is paid before the Summit's players.
 - Baal, 801 of 1506: no credit without a killer or with the record shut; party members get the next difficulty; bit 14 for everyone without bit 0; the killer's gold looked up in the whole game.
 
-d2d sends no unit events 0x50, 0x52 or 0x53 (`act5.cpp` has no `class_cue`).
-Which lines they play is not traced.
+Unit events 0x50, 0x52 and 0x53 start the client's jingle and class line
+(unit-sounds.md "Quest music"); d2d plays both to each player with bit 13.

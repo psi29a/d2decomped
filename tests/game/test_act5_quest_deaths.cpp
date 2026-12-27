@@ -2,7 +2,7 @@
 // test-links: game
 // Who act 5's boss deaths credit: FUN_00587330, FUN_0058b7a0, FUN_0058c9a0 and FUN_0058df20 with their
 // player and party callbacks. World::act5_kill against game.exe's answers (tools/emu/act5_quest_deaths.py,
-// which lists the case line). d2d sends none of their unit events, so that column isn't compared.
+// which lists the case line). An event is the jingle and the class line its unit event starts.
 // Made-up rows (test_data.hpp): no game data.
 
 #include <character.hpp>
@@ -31,6 +31,7 @@
 #include <stdexcept>
 #include <string>
 #include <utility>
+#include <variant>
 #include <vector>
 
 using namespace d2d::game;
@@ -53,12 +54,12 @@ Spec spec_of(const std::string& text) {
 }
 
 // One boss: its quest word, level, class and SuperUniques row.
-struct Boss { const char* name; int word, level, type, super; };
+struct Boss { const char* name; int word, level, type, super; const char* voice; const char* jingle; int event; };
 constexpr Boss kBosses[] = {
-    { "a5q1", 0x23, 110, 0x1f, d2d::rules::SiegeQuest::kShenk },
-    { "a5q4", 0x26, 124, d2d::rules::BetrayalQuest::kNihlathak, -1 },
-    { "a5q5", 0x27, 120, 0x21c, -1 },
-    { "a5q6", 0x28, 132, d2d::rules::EveQuest::kBaal, -1 },
+    { "a5q1", 0x23, 110, 0x1f, d2d::rules::SiegeQuest::kShenk, "amazon_act5_defeat_overseer", "music_quest_shenk", 0x50 },
+    { "a5q4", 0x26, 124, d2d::rules::BetrayalQuest::kNihlathak, -1, "amazon_act5_defeat_nihlathak", "music_quest_nihlathak", 0x52 },
+    { "a5q5", 0x27, 120, 0x21c, -1, nullptr, nullptr, 0 },
+    { "a5q6", 0x28, 132, d2d::rules::EveQuest::kBaal, -1, "amazon_act5_defeat_baal", "music_quest_baal", 0x53 },
 };
 
 // The quest word's set bits, `word.bit,...` or `-`.
@@ -69,7 +70,7 @@ std::string bits_text(const d2d::rules::QuestBits& bits, int word) {
     return out.empty() ? "-" : out;
 }
 
-// d2d's answer to `seq QUEST OPEN KILLER P0 P1 P2`, the events left out.
+// d2d's answer to `seq QUEST OPEN KILLER P0 P1 P2`.
 std::string answer(d2d::test::TestData& test, const std::string& line) {
     std::istringstream fields(line);
     int seq = 0, open = 0, killer = 0;
@@ -132,7 +133,7 @@ std::string answer(d2d::test::TestData& test, const std::string& line) {
     world.elsewhere.clear();
 
     std::string out = std::to_string(seq);
-    std::string next, paid;
+    std::string next, paid, events;
     for (std::size_t i = 0; i < 3; ++i) {
         const auto& bits = heroes[i]->character.header.quests[0];
         std::string text = bits_text(bits, boss->word);
@@ -141,9 +142,20 @@ std::string answer(d2d::test::TestData& test, const std::string& line) {
                 if (d2d::rules::quest::bit(bits, 0x25, bit)) text = "37." + std::to_string(bit) + (text == "-" ? "" : "," + text);
         out += " " + text;
         if (heroes[i]->character.header.progression != 0) next += (next.empty() ? "" : ",") + std::to_string(i);
+        if (boss->voice) {
+            const bool spoke = std::ranges::any_of(world.cues.due, [&](const auto& cue) {
+                return cue.unit == unit_key(kSoundOnPlayer, ids[i]) && cue.sound == test.data.sound_index.at(boss->voice);
+            });
+            const bool jingle = std::ranges::any_of(static_cast<World::Player&>(*heroes[i]).events, [&](const auto& event) {
+                const auto* music = std::get_if<ev::MusicCue>(&event);
+                return music && music->sound == test.data.sound_index.at(boss->jingle);
+            });
+            if (spoke != jingle) events += "half ";
+            if (spoke) events += (events.empty() ? "" : ",") + std::to_string(i) + "." + std::to_string(boss->event);
+        }
         if (heroes[i]->character.stats.get(d2d::d2s::kExp) != 0) paid += (paid.empty() ? "" : ",") + std::to_string(i);
     }
-    return out + " " + (next.empty() ? "-" : next) + " - " + (paid.empty() ? "-" : paid) + " " + std::to_string(world.loot.ground.size());
+    return out + " " + (next.empty() ? "-" : next) + " " + (events.empty() ? "-" : events) + " " + (paid.empty() ? "-" : paid) + " " + std::to_string(world.loot.ground.size());
 }
 
 // game.exe's answers to the oracle's cases.
@@ -163,20 +175,12 @@ int main(int argc, char** argv) try {
         types[row].base = int(row);
         test.data.mon_bin[row] = row;
     }
+    for (const auto& boss : kBosses)
+        if (boss.voice) { test.data.sound_index.emplace(boss.voice, boss.event); test.data.sound_index.emplace(boss.jingle, boss.event + 0x100); }
     test.data.rules.item_info["gld"].flippy = "gold";
     test.data.max_level = 99;
     for (int level = 0; level <= 99; ++level) test.data.exp_next.push_back(std::int64_t(level) * 1000000);
-    // The events column (the third from the end) is game.exe's only: d2d sends none of act 5's.
-    std::vector<std::string> expected;
-    std::vector<act4_case::OracleCase> cases;
-    expected.reserve(std::size(kOracleCases));
-    for (const auto& [line, expect] : kOracleCases) {
-        std::string masked = expect;
-        const auto end = masked.rfind(' ', masked.rfind(' ') - 1), start = masked.rfind(' ', end - 1);
-        masked.replace(start + 1, end - start - 1, "-");
-        cases.push_back({ line, expected.emplace_back(std::move(masked)).c_str() });
-    }
-    return act4_case::run(argc, argv, cases, [&](const std::string& line) { return answer(test, line); });
+    return act4_case::run(argc, argv, kOracleCases, [&](const std::string& line) { return answer(test, line); });
 } catch (const std::exception& error) {
     std::fprintf(stderr, "test_act5_quest_deaths: %s\n", error.what());
     return 1;
