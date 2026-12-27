@@ -74,3 +74,9 @@ The whole-tooltip sweep shows no 1.14d skill that reaches these.
 Both pass text a to FUN_004ec140 as the label, so an unset one is empty, not
 the EType's. Format 59 also prints its line when both calcs are 0; d2d left it
 out. No 1.14d row that the sweep asks differs.
+
+## Format 14 without an EType (FUN_004edca0)
+
+It writes the length, then the damage line only when FUN_004e6f60 has a label
+for the skill's EType (`004edd3f`); d2d wrote fire's. Every 1.14d format 14
+skill has one.

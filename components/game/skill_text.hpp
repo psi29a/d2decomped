@@ -314,6 +314,7 @@ inline bool desc_line(Builder& out, const d2d::rules::SkillTables& skill_tables,
             const int low = d2d::rules::elem_damage(skill_tables, skill, env, lvl, false, 0, true) * length >> 8;
             const int high = d2d::rules::elem_damage(skill_tables, skill, env, lvl, true, 0, true) * length >> 8;
             out.seconds(length, string_id(game_data, kOver), false);
+            if (!has_etype) break;                            // FUN_004edca0 (0x4edd3f): no EType, no damage line
             out.id(element_label(skill.etype)); out.add(range(low, high)); out.newline();
             break;
         }
