@@ -317,7 +317,7 @@ struct SkillBar {
             if (id < 0 || id == kResurrectSkill) return;
             std::vector<TextLine> corner;   // a scroll's or tome's count, its own box first (FUN_004ed3f0)
             const int lvl = pick.item >= 0 ? level(pick) : env.level ? env.level(id) : 1;
-            const auto lines = d2d::game::skill_button_tip(*scene, env, id, lvl, &corner);
+            const auto lines = d2d::game::skill_button_tip(*scene, env, id, lvl, &corner, cls());
             if (!corner.empty()) draw_hover_text(framebuffer, *scene, corner, ui_width() - 0x80, ui_width() - 0x80, ui_height() - 0x34, ui_height() - 0x34);
             draw_hover_text(framebuffer, *scene, lines, x, x + kIcon, y, y - kIcon);
         };

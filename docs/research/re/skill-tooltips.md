@@ -67,7 +67,8 @@ magic, 4 cold, 5 poison); 107. `rules::item_skill_bonus` /
 ## FUN_004ef990 (the buttons)
 
 Lines 0..9 at the level, 0x109e + level and "\n\n" if any wrote, "str
-short" (+0xa), "\n", "str name". The Amazon-only 0x5722 line isn't ported.
+short" (+0xa), "\n", "str name". Skill 0 on a player of class 6 (the Assassin)
+has string 0x5722 before "str short", on its line (`004efaec`..`004efb11`).
 
 ## FUN_004ef410 (skill requirements)
 

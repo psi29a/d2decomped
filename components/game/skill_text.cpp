@@ -65,7 +65,7 @@ std::vector<TextLine> skill_tree_tip(const GameData& game_data, const d2d::rules
 }
 
 std::vector<TextLine> skill_button_tip(const GameData& game_data, const d2d::rules::CalcEnv& env, int skill_id, int lvl,
-                                              std::vector<TextLine>* corner) {
+                                              std::vector<TextLine>* corner, int unit_class) {
     using namespace skill_text;
     const auto* skill = game_data.skills.get(skill_id);
     if (!skill) return {};
@@ -74,6 +74,10 @@ std::vector<TextLine> skill_button_tip(const GameData& game_data, const d2d::rul
     bool any = false;
     for (std::size_t index = 0; index < 10; ++index) any = desc_line(out, game_data.skills, *skill, line_env, lvl, skill->desc_lines[index], 0) || any;
     if (any) { out.id(0x109e); out.add(std::to_string(lvl)); out.newline(); out.newline(); }
+    // FUN_004ef990 (0x4efaec..0x4efb11): skill 0 on a player of class 6, the
+    // Assassin, puts 0x5722 before the short description, on its line.
+    constexpr int kAssassin = 6;
+    if (skill_id == 0 && unit_class == kAssassin) out.id(0x5722);
     out.add(key_text(game_data, skill->str_short)); out.newline();
     out.add(key_text(game_data, skill->str_name));
     if (corner) *corner = out.corner.empty() ? std::vector<TextLine>{} : to_lines(out.corner);
