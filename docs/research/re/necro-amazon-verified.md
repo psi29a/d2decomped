@@ -196,3 +196,17 @@ d2d's `Fight::summon` agrees on the level and the untouched defence:
 
 Not covered: the spawn (FUN_0056d940), the vine_beast state (States.txt
 `setfunc` 11, the client's; d2d puts none), the passives (FUN_005c4470).
+
+## A Blood Golem struck: FUN_005c6690
+
+Aura event function 26 (Skills.txt BloodGolem `auraeventfunc2` and `3`;
+pet-ai.md has the rest). For a monster struck by a hit of total above 0 whose
+owner lives with at least 1 life: share = total · `Param5` % (FUN_004e6c70,
+FUN_00483360), the owner's life becomes max(life − share, 1) and the hit's
+total max(total − share, 0). No seed function is called.
+
+`Param5` is 0 in 1.14d, so it changes nothing; d2d has no code for it, so
+there is nothing to compare and no C++ test. `tools/emu/necro_blood_golem_struck.py`
+runs the function over `Param5` 0 to 150 against a Python reading.
+
+Not covered: the event's dispatch, a `Param5` above 0 in d2d.
