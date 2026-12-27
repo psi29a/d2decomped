@@ -168,3 +168,15 @@ limits), and `automap_icons` with one object (`tests/test_automap_icon.cpp`,
 120 cases). Not covered: which units get an icon (FUN_00458dc0: the
 conditions, the unit flags, the view's draw list), and a client px between
 whole values (d2d rounds its float position first; game.exe holds an integer).
+
+## The game's name and password (FUN_00459e90)
+
+From the launch record at DAT_007a0438: nothing without a record, or with both
+the name (+0x1f) and the address string (+0x37) empty; else "Game: " + name
+when the name isn't empty, then "Password: " + password (+0x245) when that
+isn't, in the right-aligned lines' place and colour. **d2d agrees** for what
+it runs: single player and TCP/IP games have no name or password, and it draws
+neither line.
+
+Checked: `tools/emu/automap_lines.py --mutation-check`, the 16 combinations.
+d2d isn't run (session/view.cpp pushes no such line).

@@ -1,9 +1,10 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
-"""game.exe's automap top-right text lines: "EXPANSION", "v 1.14d" and
-"Difficulty: %s" (FUN_00459ff0, FUN_0045a0a0, FUN_0045a190; docs/research/
-re/automap.md "The top right").
+"""game.exe's automap top-right text lines: "EXPANSION", "v 1.14d",
+"Difficulty: %s" and the game's name and password (FUN_00459ff0, FUN_0045a0a0,
+FUN_0045a190, FUN_00459e90; docs/research/re/automap.md "The top right").
 
-Usage: uv run python automap_lines.py   (export D2_MPQ_DIR=<dir with bin/game.exe> first)
+Usage: uv run python automap_lines.py [--mutation-check]   (export D2_MPQ_DIR=<dir with bin/game.exe> first)
+--mutation-check also runs the name / password lines against three wrong readings.
 
 Each runs game.exe's own code with the string table lookup (FUN_00524a30)
 answering a marker "[<id>]", the difficulty (FUN_0044dcd0) as the case says
@@ -13,7 +14,7 @@ pushed arguments (y, 4, 0) on the stack for the draw to pop. Checked: the
 string ids, the colour 4, the line step of 0x10, the text's x = the screen's
 width DAT_007a5220 less its measured width less 0x10, and that Normal (0)
 draws no difficulty line. The wide-string copy and format
-(FUN_005267e0, FUN_005269d0, FUN_00526320) and the C format (FUN_00413a40)
+(FUN_005267e0, FUN_005269d0, FUN_00526320, FUN_00526700) and the C formats (FUN_00413a40, FUN_006823fd)
 are game.exe's own.
 """
 import sys
@@ -30,6 +31,38 @@ def wide(e, address):
     while e.read(address + len(raw), 2) != b"\0\0":
         raw += e.read(address + len(raw), 2)
     return raw.decode("utf-16-le")
+
+
+NAME_MUTANTS = ("address_ignored", "password_needs_name", "address_drawn")
+
+
+def check_names(e, state, line_of, mutant=None):
+    """FUN_00459e90: the game's name and password, from the launch record at DAT_007a0438 (+0x1f, +0x245), with
+    FUN_0044b820's address string (+0x37) letting an empty name still reach the password."""
+    record = e.alloc(0x400)
+    runs = 0
+    for base in (0, record):
+        for name in (b"", b"mygame"):
+            for password in (b"", b"pw"):
+                for address in (b"", b"10.0.0.1"):
+                    e.mu.mem_write(record, bytes(0x400))
+                    for offset, text in ((0x1f, name), (0x245, password), (0x37, address)):
+                        e.mu.mem_write(record + offset, text + b"\0")
+                    e.w32(0x7a0438, base)
+                    e.w32(Y, 0x18)
+                    state["drawn"].clear()
+                    e.call(0x459e90)
+                    lines = []
+                    if base and (name or (address and mutant != "address_ignored")):
+                        if name or mutant == "address_drawn":
+                            lines.append(f"[0x1055]{name.decode()}")
+                        if password and (name or mutant != "password_needs_name"):
+                            lines.append(f"[0x1056]{password.decode()}")
+                    want = [line_of(text, 0x18 + 0x10 * at) for at, text in enumerate(lines)]
+                    assert state["drawn"] == want, (base != 0, name, password, address, state["drawn"])
+                    assert e.r32(Y) == 0x18 + 0x10 * len(want)
+                    runs += 1
+    return runs
 
 
 def main():
@@ -89,6 +122,17 @@ def main():
                 assert e.r32(Y) == start + 0x10
             checked += 1
     print(f"ok: {checked} automap top-right line runs")
+
+    names = check_names(e, state, line_of)
+    if "--mutation-check" in sys.argv[1:]:
+        for mutant in NAME_MUTANTS:
+            try:
+                check_names(e, state, line_of, mutant)
+            except AssertionError:
+                print(f"caught: {mutant}")
+            else:
+                sys.exit(f"automap_lines: mutant {mutant} was not caught")
+    print(f"ok: {names} automap game name and password runs")
     return 0
 
 
