@@ -154,6 +154,7 @@ class Rig:
         self.entries = tuple(entries)
         self.slots = tuple(slots)
         machine.w32(ENTRIES, array)
+        self.entry_images = tuple(bytes(machine.read(block, ENTRY_SIZE)) for block, _ in entries)
         return array
 
     def run(self, case):
@@ -178,6 +179,9 @@ class Rig:
             "esp": read(UC_X86_REG_ESP),
             "eip": read(UC_X86_REG_EIP),
             "array_after": bytes(machine.read(array, ARRAY_LENGTH * 4)),
+            "entries_before": self.entry_images,
+            "entries_after": tuple(bytes(machine.read(block, ENTRY_SIZE))
+                                   for block, _ in self.entries),
         }
 
 
@@ -225,6 +229,7 @@ def model(case, got, mutation=None):
         "esp": SP_TOP + (4 if mutation == "ret_leaves_a_word" else 0),
         "eip": emu.RET_MAGIC,
         "array_after": bytes(array),
+        "entries_after": got["entries_before"],
     }
 
 
@@ -234,7 +239,8 @@ MUTATIONS = (
     "null_tested_on_the_array", "ret_leaves_a_word",
 )
 
-KEYS = ("calls", "eax", "ecx", "edx", "ebx", "esi", "edi", "ebp", "esp", "eip", "array_after")
+KEYS = ("calls", "eax", "ecx", "edx", "ebx", "esi", "edi", "ebp", "esp", "eip", "array_after",
+        "entries_after")
 
 
 def fixed_cases():
