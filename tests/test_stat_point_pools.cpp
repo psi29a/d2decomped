@@ -1,0 +1,94 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// test-links: rules
+// A stat point spent (FUN_0054bd10 -> FUN_00570d60) and Akara's reset
+// (FUN_00570c80), with life, mana and stamina (FUN_00570a80,
+// FUN_00570b60), against stock 1.14d's own, run by
+// tools/emu/stat_point_pools.py: rules::spend_stat_points, rules::respec.
+// No game data needed at runtime. With a file argument (the oracle's `gen`
+// cases or its `game` output) it prints each case line with d2d's stats
+// after, to diff against the `game` output.
+#include <points.hpp>
+
+#include <array>
+#include <cstddef>
+#include <cstdint>
+#include <cstdio>
+#include <exception>
+#include <fstream>
+#include <sstream>
+#include <string>
+
+namespace {
+
+constexpr std::size_t kInputs = 24;
+constexpr std::size_t kOutputs = 11;
+using Inputs = std::array<long long, kInputs>;
+using Outputs = std::array<long long, kOutputs>;
+
+// The fields of a case line, in the oracle's order.
+enum Field : std::size_t { kOp, kStat, kCount, kLifeQ, kStaminaQ, kManaQ, kBaseStr, kBaseEne, kBaseDex, kBaseVit,
+                           kInStr, kInEne, kInDex, kInVit, kPoints, kInLife, kInMaxLife, kGearLife, kInMana, kInMaxMana,
+                           kGearMana, kInStamina, kInMaxStamina, kGearStamina };
+
+// d2d's character stats hold the maxima as totals (gear in: Fight::own_stat).
+Outputs run(const Inputs& inputs) {
+    using namespace d2d::d2s;
+    Stats stats;
+    const std::array<std::pair<int, Field>, 5> plain{ { { kStr, kInStr }, { kEne, kInEne }, { kDex, kInDex }, { kVit, kInVit }, { kStatPts, kPoints } } };
+    for (const auto& [stat, field] : plain) stats.values[std::size_t(stat)] = inputs[field];
+    stats.values[kLife] = inputs[kInLife];
+    stats.values[kMaxLife] = inputs[kInMaxLife] + inputs[kGearLife];
+    stats.values[kMana] = inputs[kInMana];
+    stats.values[kMaxMana] = inputs[kInMaxMana] + inputs[kGearMana];
+    stats.values[kStamina] = inputs[kInStamina];
+    stats.values[kMaxStamina] = inputs[kInMaxStamina] + inputs[kGearStamina];
+    const d2d::rules::ClassGains gains{ .life_per_vit = int(inputs[kLifeQ]), .stamina_per_vit = int(inputs[kStaminaQ]), .mana_per_energy = int(inputs[kManaQ]) };
+    if (inputs[kOp] == 0)
+        static_cast<void>(d2d::rules::spend_stat_points(stats, int(inputs[kStat]), int(inputs[kCount]), gains));   // the count spent isn't compared
+    else
+        d2d::rules::respec(stats, { int(inputs[kBaseStr]), int(inputs[kBaseEne]), int(inputs[kBaseDex]), int(inputs[kBaseVit]) }, gains);
+    return { stats.values[kStr], stats.values[kEne], stats.values[kDex], stats.values[kVit], stats.values[kStatPts],
+             stats.values[kLife], stats.values[kMaxLife], stats.values[kMana], stats.values[kMaxMana], stats.values[kStamina],
+             stats.values[kMaxStamina] };
+}
+
+}  // namespace
+
+int main(int argc, char** argv) try {
+    if (argc < 2) {
+        std::printf("SKIP: test_stat_point_pools CASES.tsv (tools/emu/stat_point_pools.py's cases)\n");
+        return D2D_TEST_SKIPPED;
+    }
+    std::ifstream input(argv[1]);
+    if (!input) {
+        std::fprintf(stderr, "test_stat_point_pools: cannot open %s\n", argv[1]);
+        return 1;
+    }
+    std::string line;
+    int line_number = 0;
+    while (std::getline(input, line)) {
+        ++line_number;
+        if (line.find_first_not_of(" \t\r") == std::string::npos) continue;
+        std::istringstream fields(line);
+        long long id = 0;
+        Inputs inputs{};
+        bool read = static_cast<bool>(fields >> id);
+        for (auto& value : inputs) read = read && static_cast<bool>(fields >> value);
+        if (!read || inputs[kOp] < 0 || inputs[kOp] > 1 || inputs[kCount] < 1 || inputs[kCount] > 100) {
+            std::fprintf(stderr, "test_stat_point_pools: %s:%d: not a case line (want 25 numbers, op 0 / 1, count 1..100)\n", argv[1], line_number);
+            return 1;
+        }
+        std::printf("%lld", id);
+        for (const auto value : inputs) std::printf("\t%lld", value);
+        for (const auto value : run(inputs)) std::printf("\t%lld", value);
+        std::printf("\n");
+    }
+    if (input.bad() || !input.eof()) {
+        std::fprintf(stderr, "test_stat_point_pools: %s: read error after line %d\n", argv[1], line_number);
+        return 1;
+    }
+    return 0;
+} catch (const std::exception& error) {
+    std::fprintf(stderr, "test_stat_point_pools: %s\n", error.what());
+    return 1;
+}
