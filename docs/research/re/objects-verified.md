@@ -26,3 +26,6 @@ and seed. World's two callers passed act 0 on every level, so act 2's
 mummies were never chosen and a region with none of the other families vetoed
 the trap; fixed (`tests/game/test_chest_trap_act.cpp`). Not covered: the placement itself (FUN_005b2490), the object's
 making (FUN_00555230), trap 8's monster seeds, a chest with no room.
+
+d2d made the small fire even past the room's east edge; fixed
+(`tests/game/test_chest_trap_act.cpp`).

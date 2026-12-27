@@ -1103,9 +1103,10 @@ auto World::spring_traps(std::uint32_t now_ms) -> void {
 auto World::spring_trap(int trap, float x, float y, int alvl, std::uint32_t now_ms, int undead) -> void {
         cues.cue("object_trap_trigger", now_ms, x, y);
         const int diff = std::clamp(actor->character.header.active_difficulty(), 0, 2);
-        if (trap == 5 || trap == 7) {                  // FUN_00582380: large at the chest, small a subtile east
+        if (trap == 5 || trap == 7) {                  // FUN_00582380: large at the chest, small a subtile east of it
             fires.push_back({ level, &game_data->trap_fires[0], x, y });
-            fires.push_back({ level, &game_data->trap_fires[1], x + 0.2f, y });
+            if (room_of(*level, x + 0.2f, y) == room_of(*level, x, y))     // only inside the chest's room
+                fires.push_back({ level, &game_data->trap_fires[1], x + 0.2f, y });
             d2d::log::info("trap {}: fire", trap);
             return;
         }

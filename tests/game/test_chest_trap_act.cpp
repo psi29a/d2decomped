@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // test-links: game
 // Chest traps by the level they're on: trap 8's undead family and its veto take
-// the level's act (FUN_005474c0, FUN_00582250).
+// the level's act (FUN_005474c0, FUN_00582250), and trap 5 / 7's small fire is
+// made only when the subtile east is in the chest's room (FUN_00582380).
 
 #include <character.hpp>
 #include <character_store.hpp>
@@ -65,12 +66,27 @@ int main() try {
         for (float x = 4.1f; x < float(waste.ds1.width()) - 8.f && inside_x < 0; x += 1.f)
             if (room_of(waste, x, y) >= 0 && open_around(waste, x, y)) { inside_x = x; inside_y = y; }
     assert(inside_x > 0);
+    // A spot on a room's east edge: a subtile east is out of it.
+    float edge_x = -1, edge_y = -1;
+    for (float y = 4.1f; y < float(waste.ds1.height()) - 4.f && edge_x < 0; y += 1.f)
+        for (float x = 4.1f; x < float(waste.ds1.width()) - 8.f && edge_x < 0; x += 0.2f) {
+            const int room = room_of(waste, x, y);
+            if (room >= 0 && room_of(waste, x + 0.2f, y) != room) { edge_x = x; edge_y = y; }
+        }
+    assert(edge_x > 0);
     world.level = &waste;
     world.fight.enter(&waste);
     world.actor->player.x = inside_x;
     world.actor->player.y = inside_y;
     const std::uint32_t now = 1000 * kTickMs;
     world.tick({}, now, now - kTickMs);
+
+    world.spring_trap(5, inside_x, inside_y, 8, now);
+    assert(world.fires.size() == 2);
+    world.fires.clear();
+    world.spring_trap(7, edge_x, edge_y, 8, now);
+    assert(world.fires.size() == 1);                      // the old port made both
+    std::puts("OK: a chest on its room's east edge gets no small fire");
 
     // Act 2's family is the mummies (96..100): a region of them alone arms trap 8, and they rise.
     for (auto& region : waste.region) region = { 98 };
