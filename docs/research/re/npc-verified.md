@@ -30,3 +30,18 @@ open pull request): short of gold, game.exe answers S->C 0x2a code 0xc; d2d's
 `ev::TradeResult{ d2d::rules::Trade::no_gold, actor->talking[0] }` when
 `talking[0] >= 0` (`ClientSession::trade_result` shows the refusal box).
 The client's handling of 0xc for identify was not traced here.
+
+## A dead merc's resurrection (FUN_00579c00)
+
+The NPC must be the one talked to and class 150, 198, 252, 367 or 515, and
+FUN_00574ec0(7, 1) must find a merc, else code 9. The price is
+level^2 / 2 * 15, 50000 at most (FUN_006637b0); short of it, 0xc. Else the
+dead flag (+0xc4 bit 0x10000) is cleared, the merc set standing at full life
+and put by the player (FUN_00579aa0), code 5.
+
+Checked: `tools/emu/npc_resurrect.py` and `rules::kMercNpcs` with
+`rules::resurrect_merc` (`tests/test_npc_resurrect.cpp`): 20000 cases agree.
+FUN_00579c00 never reads the dead flag, so it also raises (and charges for) a
+live merc; d2d refuses one. No stock client offers that, so it is left. Not
+covered: FUN_00579aa0's placement and state clearing, a merc in another act
+(FUN_00574ec0 is hooked), the classic game's refusal (FUN_0054bc00).
