@@ -8,9 +8,8 @@
 // replaced by the case's. Needs no game data.
 #include "panels/gamemenu.hpp"
 #include "panels/panels.hpp"
-#include "scene.hpp"
 
-#include <spawning.hpp>
+#include <gamedata.hpp>
 
 #include <cassert>
 #include <cstddef>
@@ -19,10 +18,12 @@
 #include <exception>
 #include <filesystem>
 #include <fstream>
+#include <ios>
 #include <iterator>
 #include <sstream>
 #include <stdexcept>
 #include <string>
+#include <string_view>
 #include <system_error>
 #include <vector>
 
@@ -32,10 +33,10 @@ using namespace d2d::client;
 
 namespace {
 
-std::uint32_t word(const std::vector<unsigned char>& bytes, std::size_t at) {
-    assert(at + 4 <= bytes.size());
-    return std::uint32_t(bytes[at]) | std::uint32_t(bytes[at + 1]) << 8 | std::uint32_t(bytes[at + 2]) << 16
-         | std::uint32_t(bytes[at + 3]) << 24;
+std::uint32_t word(const std::vector<unsigned char>& bytes, std::size_t spot) {
+    assert(spot + 4 <= bytes.size());
+    return std::uint32_t(bytes[spot]) | std::uint32_t(bytes[spot + 1]) << 8 | std::uint32_t(bytes[spot + 2]) << 16
+         | std::uint32_t(bytes[spot + 3]) << 24;
 }
 
 // The file d2d's saves of a case line leave, in hex.

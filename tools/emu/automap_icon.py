@@ -11,6 +11,7 @@ hooked: the unit's client px (FUN_00620650, FUN_006206b0), the chunk pool's allo
 
 A case line is `seq cel px py`; an answer `seq cel,x,y`, or `seq fatal` past a signed word.
 """
+# gaps-runs: FUN_00457e80 FUN_00457c30 FUN_00457b00
 import random
 import struct
 import sys

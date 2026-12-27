@@ -10,6 +10,7 @@ FUN_00478a00, the allocator FUN_0040b380 and the free FUN_0040b3c0. d2d isn't ru
 
 A case is a run of layer ids, then leaving with some of the four cel files loaded.
 """
+# gaps-runs: FUN_00458d40 FUN_0045a5c0
 import random
 import sys
 

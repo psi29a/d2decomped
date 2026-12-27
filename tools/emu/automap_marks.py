@@ -20,6 +20,7 @@ A case line is `seq W H mini side left portraits party names cx cy units`: party
 player's client px, units `kind:x,y` (client px; kinds in KINDS) split by `;`. An answer is `seq` then in call
 order `m:colour,x,y` a mark (the shape's origin) and `n:text,colour,x,y` a name (x: its left, y: its line).
 """
+# gaps-runs: FUN_0045a860 FUN_00459bc0 FUN_0045a7f0 FUN_0045a760 FUN_0045a620 FUN_00464820 FUN_00478d90
 import random
 import sys
 

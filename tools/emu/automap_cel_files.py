@@ -8,6 +8,7 @@ The function runs for every size option, expansion answer and set of files alrea
 (FUN_006823fd, one or no %s here), the cel loader (FUN_004788b0: the name kept), the frame count (FUN_006019f0),
 the free (FUN_00478a00) and the expansion test (FUN_00408f20). d2d's loader (load.cpp) isn't run.
 """
+# gaps-runs: FUN_0045a2b0
 import sys
 
 import checked_emu

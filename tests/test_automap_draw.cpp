@@ -10,10 +10,14 @@
 #include "panels/gamemenu.hpp"
 #include "panels/panels.hpp"
 #include "render/canvas.hpp"
+#include "render/draw_list.hpp"
 #include "scene.hpp"
 #include "screen.hpp"
 
 #include "case_input.hpp"
+
+#include <dc6.hpp>
+#include <palette.hpp>
 
 #include <cassert>
 #include <cstddef>
@@ -23,6 +27,7 @@
 #include <fstream>
 #include <map>
 #include <memory>
+#include <span>
 #include <sstream>
 #include <stdexcept>
 #include <string>

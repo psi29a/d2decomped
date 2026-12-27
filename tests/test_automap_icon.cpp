@@ -7,8 +7,8 @@
 // get an icon (FUN_00458dc0) isn't compared. Needs no game data.
 #include "panels/gamemenu.hpp"
 #include "panels/panels.hpp"
-#include "scene.hpp"
 
+#include <gamedata.hpp>
 #include <level.hpp>
 #include <test_data.hpp>
 
@@ -20,6 +20,8 @@
 #include <sstream>
 #include <stdexcept>
 #include <string>
+#include <string_view>
+#include <vector>
 
 std::vector<std::string_view> d2d::client::game_menu_images() { return {}; }   // load.cpp's: the loader is not run
 

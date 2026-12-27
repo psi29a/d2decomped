@@ -11,6 +11,7 @@
 #include "panels/gamemenu.hpp"
 #include "panels/panels.hpp"
 #include "render/canvas.hpp"
+#include "render/draw_list.hpp"
 #include "scene.hpp"
 #include "screen.hpp"
 

@@ -13,6 +13,7 @@ in-memory file. Hooked: the file's opening (FUN_00457f40, automap_index.py's), r
 A case line is `seq object save/save/...`: object the game's +0x80 word, a save `layer file cells` with cells
 `list:cel,x,y,saved;...` (or `-`). An answer is `seq` and the file's bytes in hex (`-`: never opened).
 """
+# gaps-runs: FUN_004584c0 FUN_00458200 FUN_00458440 FUN_00458470
 import random
 import struct
 import sys

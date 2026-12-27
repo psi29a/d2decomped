@@ -21,6 +21,7 @@ player's client px, file the layer's cel file, cells `list:cel,x,y;...`. An answ
 the screen clips it). Only draws that write a pixel are listed (game.exe also calls the draw for cels wholly
 outside the box, which its driver clips away).
 """
+# gaps-runs: FUN_00459700 FUN_00459440 FUN_004576c0 FUN_00457640 FUN_0045b440
 import random
 import sys
 

@@ -17,6 +17,7 @@ draws no difficulty line. The wide-string copy and format
 (FUN_005267e0, FUN_005269d0, FUN_00526320, FUN_00526700) and the C formats (FUN_00413a40, FUN_006823fd)
 are game.exe's own.
 """
+# gaps-runs: FUN_00459ff0 FUN_0045a0a0 FUN_0045a190 FUN_00459e90
 import sys
 
 import checked_emu
