@@ -78,32 +78,24 @@ down.** Names keep the spot before that move, centred, 10 above, in font 6:
 
 Checked: `tools/emu/automap_marks.py`, 3000 cases of 21 unit kinds, both map
 sizes, side panels, Party and Names, on and past the box's edges; and
-`draw_automap`'s placement (`tests/test_automap_marks.cpp`, 80 full-map cases).
+`draw_automap`'s marks and names (`tests/test_automap_marks.cpp`, 80 cases,
+both map sizes; a stand-in font).
 
-Not covered: the line's pixels (FUN_004f6380) and the font's; names' places in
-d2d (no test draws them; by reading, automap.cpp centres them and puts them 10
-above as game.exe does); the walk and its order (FUN_0045ac90: your own mark
-is one of its units there, d2d draws it last); a party member out of the near
-rooms (FUN_0045ab60); the shapeshift transform and the state 0x25 branch
-(hooked off); d2d's picking of units and colours (session/view.cpp's, not
+Not covered: the line's pixels (FUN_004f6380) and the real font's; the walk and
+its order (FUN_0045ac90: your own mark is one of its units there, d2d draws it
+last); a party member out of the near rooms (FUN_0045ab60); the shapeshift
+transform and the state 0x25 branch (hooked off); d2d's picking of units and colours (session/view.cpp's, not
 callable from a test: compared by reading only).
 
 ### Differs, not fixed
 
-`draw_automap`'s `mark` (`apps/d2d/panels/automap.cpp`). On 1500 cases of its own placement d2d differs on 1016
-(2026-12-27), and on none with these (tried locally, then reverted; off-screen
-pixels ignored):
-
-1. Mini map: draw at (x - 1, y + 5), return the unmoved spot for the name.
-   Every mini map mark is (1, -5) off, your own too.
-
 By reading, `apps/d2d/session/view.cpp` (held):
 
-2. `view.others` not of your party, and `view.corpses`, should carry their
+1. `view.others` not of your party, and `view.corpses`, should carry their
    name in red text (colour 1) when Names and Party are on. d2d gives neither
    a name. Seen by any single player with a corpse: game.exe writes your name
    on it.
-3. Your own mark should be left out while you are dying or dead (hidden by
+2. Your own mark should be left out while you are dying or dead (hidden by
    the death screen in practice).
 
 ## Writing the .ma file (FUN_004584c0, FUN_00458200)

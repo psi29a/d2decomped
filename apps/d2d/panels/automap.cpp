@@ -235,9 +235,12 @@ void draw_automap(const Canvas& framebuffer, const Scene& scene, const Automap& 
     };
     const auto mark = [&](float unit_x, float unit_y, const std::array<std::uint8_t, 3>& colour) {
         // The unit's client px over the divisor, toward zero (FUN_0045a860).
-        const int marker_x = int(std::lround((unit_x - unit_y) * 80)) / divisor - scroll_x + 8;
-        const int marker_y = int(std::lround((unit_x + unit_y) * 40)) / divisor - scroll_y - 8;
+        int marker_x = int(std::lround((unit_x - unit_y) * 80)) / divisor - scroll_x + 8;
+        int marker_y = int(std::lround((unit_x + unit_y) * 40)) / divisor - scroll_y - 8;
         if (!d2d::rules::automap_mark_shown(marker_x, marker_y, screen_w, screen_h, mini, on_left, automap.portraits)) return std::optional<std::pair<int, int>>{};
+        // The mini map's shape goes 1 left and 5 down (FUN_0045a7f0); a name keeps the unmoved spot.
+        const std::pair unmoved{ marker_x, marker_y };
+        if (mini) { --marker_x; marker_y += 5; }
         Pen pen(framebuffer, { colour[0], colour[1], colour[2], 0xFF });
         for (int i = 0; i + 1 < 13; ++i) {                   // Bresenham, like a D2GFX line
             int left = marker_x + kMark[i][0] * 2, top = marker_y + kMark[i][1] * 2;
@@ -251,7 +254,7 @@ void draw_automap(const Canvas& framebuffer, const Scene& scene, const Automap& 
                 if (doubled_error <= dx) { err += dx; top += step_y; }
             }
         }
-        return std::optional{ std::pair{ marker_x, marker_y } };
+        return std::optional{ unmoved };
     };
     const auto& name_font = scene.font_tiny.line_height() > 0 ? scene.font_tiny : scene.font;
     for (const auto& other : automap.marks) {

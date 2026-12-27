@@ -68,20 +68,22 @@ def scroll(W, H, mini, side, left, portraits, cx, cy):
 
 def gen(count, seed, inside=False):
     """Units of every kind round the player and past the mark box. `inside`: only what d2d's draw is compared on
-    (the full map, no names, your own mark
-    last)."""
+    (Party on, no stranger or corpse with
+    Names on, your own mark last)."""
     rng = random.Random(seed)
     for seq in range(count):
         W, H = rng.choice(((800, 600), (800, 600), (640, 480)))
-        mini = 0 if inside else rng.randrange(2)
+        mini = rng.randrange(2)
         side, left, portraits = rng.choice((0, 0, 1, 2)), rng.randrange(2), rng.randrange(2)
         party, names = rng.randrange(2), rng.randrange(2)
+        if inside:
+            party = 1
         cx, cy = rng.randrange(-40000, 40000), rng.randrange(-40000, 40000)
         sx, sy, box = scroll(W, H, mini, side, left, portraits, cx, cy)
         div = 20 if mini else 10
         units = []
         for _ in range(rng.randrange(1, 10)):
-            kind = rng.choice(INSIDE if inside else KINDS)
+            kind = rng.choice(KINDS if not inside else INSIDE if not names else ("mate", "npc", "pet", "portal"))
             if rng.random() < 0.5:
                 at_x = rng.choice((box[0], box[1])) + rng.randrange(-20, 21)
                 at_y = rng.choice((box[2], box[3])) + rng.randrange(-20, 21)
@@ -90,7 +92,6 @@ def gen(count, seed, inside=False):
             x, y = (at_x + sx - 8) * div + rng.randrange(div), (at_y + sy + 8) * div + rng.randrange(div)
             units.append(f"{kind}:{x},{y}")
         if inside:
-            party, names = 1, 0
             units.append(f"self:{cx},{cy}")            # your own mark: d2d draws it last
         yield " ".join(map(str, (seq, W, H, mini, side, left, portraits, party, names, cx, cy))) + " " + ";".join(units)
 
