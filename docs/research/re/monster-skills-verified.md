@@ -114,3 +114,23 @@ place of `ed_pct +=`. The life and mana steal stay.
 
 Checked: `tools/emu/monsk_druid_strikes.py` (the same run). No C++ test: it
 would fail until the change.
+
+## Berserk (FUN_005d97f0)
+
+The start takes the target, rolls to-hit (FUN_0057ec10 with FUN_006449f0's
+rating), and on a hit sets calc1 as the record's damage %, and with an EType
+writes calc4 as the converted % (+0x68), the type (+0x65) only when calc4 is
+over 0. It applies the record at the row's SrcDam, 0x80 when 0. Hit or miss it
+then puts the aurastate on for calc2 frames, 10 when calc2 is 0 or less, or
+renews the one already there. d2d's swing and state length match.
+
+One difference, not fixed: game.exe puts the state on at the skill's start,
+d2d on the swing's action frame (`components/game/fight/strike.cpp`, a file
+another pull request holds; the change is to call `Fight::self_state` where
+the swing starts). In play the defense penalty starts a few frames later in
+d2d.
+
+Checked: `tools/emu/monsk_bar_skills.py`; `tests/game/test_berserk_swing.cpp`
+runs `Fight::swing` and `Fight::self_state` on 40 of game.exe's answers. No
+monster casts it. Not covered: the to-hit, the apply, the state's aurastats,
+the moment the state starts.
