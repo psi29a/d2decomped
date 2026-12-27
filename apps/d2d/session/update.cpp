@@ -25,6 +25,8 @@
 #include "render/canvas.hpp"
 #include "render/ingame.hpp"
 #include "render/overhead.hpp"
+#include "render/perspective.hpp"
+#include "render/tile_blit.hpp"
 #include "scene.hpp"
 #include "screen.hpp"
 #include "skills/pad.hpp"
@@ -478,15 +480,22 @@ auto ClientSession::update(const Canvas& framebuffer, const Mouse& frame_mouse, 
                                                       { "npc_speech", std::to_string(g_npc_speech) } }))
                 d2d::log::warn("d2d.cfg: the volume not saved");
             game_menu.volume_changed = false;
-            if (game_menu.video_changed && !cfg_file.empty()
-                && !d2d::userdir::save_cfg(cfg_file, { { "gamma", std::to_string(d2d::palette::Palette::gamma()) },
-                                                      { "contrast", std::to_string(d2d::palette::Palette::contrast()) } }))
-                d2d::log::warn("d2d.cfg: gamma and contrast not saved");
-            game_menu.video_changed = false;
+            if (std::exchange(game_menu.gamma_changed, false) && !cfg_file.empty()
+                && !d2d::userdir::save_cfg(cfg_file, { { "gamma", std::to_string(d2d::palette::Palette::gamma()) } }))
+                d2d::log::warn("d2d.cfg: the gamma not saved");
+            if (std::exchange(game_menu.contrast_changed, false) && !cfg_file.empty()   // on its own: look_3d has another default
+                && !d2d::userdir::save_cfg(cfg_file, { { "contrast", std::to_string(d2d::palette::Palette::contrast()) } }))
+                d2d::log::warn("d2d.cfg: the contrast not saved");
+            if (std::exchange(game_menu.shadows_changed, false) && !cfg_file.empty()
+                && !d2d::userdir::save_cfg(cfg_file, { { "blended_shadows", g_blended_shadows ? "1" : "0" } }))
+                d2d::log::warn("d2d.cfg: Blended Shadows not saved");
             if (game_menu.resolution_changed && !cfg_file.empty()
                 && !d2d::userdir::save_cfg(cfg_file, { { "resolution", std::to_string(g_resolution_setting) } }))
                 d2d::log::warn("d2d.cfg: the resolution not saved");
             game_menu.resolution_changed = false;
+            if (std::exchange(game_menu.perspective_changed, false) && !cfg_file.empty()
+                && !d2d::userdir::save_cfg(cfg_file, { { "perspective", g_perspective ? "1" : "0" } }))
+                d2d::log::warn("d2d.cfg: the perspective not saved");
             if (action != GameMenu::kNone) close_game_menu();
             if (action == GameMenu::kControls) {          // CfgOptions (0x47f400): UI 0xb
                 controls.family = pad_family;
@@ -1049,8 +1058,7 @@ auto ClientSession::update(const Canvas& framebuffer, const Mouse& frame_mouse, 
             const auto& npc = level->npcs[std::size_t(who)];
             const auto& state = view.npc_states[std::size_t(who)];
             const float dx = (npc.path.empty() ? npc.x : state.x) - view.player.x, dy = (npc.path.empty() ? npc.y : state.y) - view.player.y;
-            const int screen_x = ui_width() / 2 + int(std::lround((dx - dy) * (kIsoW / 2)));
-            const int screen_y = camera_screen_y() + int(std::lround((dx + dy) * (kIsoH / 2)));
+            const auto [screen_x, screen_y, size] = Perspective(ui_width()).at(dx, dy);
             npc_menu = {};
             if (action == NpcMenuState::kHire) {
                 send(cmd::OpenHire{ who });             // Kashya's list: the World rolls it

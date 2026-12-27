@@ -6,6 +6,7 @@
 
 #include <dt1.hpp>
 #include <light.hpp>
+#include <light_colour.hpp>
 #include <palette.hpp>
 
 #include <algorithm>
@@ -38,8 +39,7 @@ void blit_dt1_tile(std::vector<std::uint8_t>& framebuffer,
                    const d2d::palette::Palette& pal,
                    int screen_x, int screen_y, int alpha_all = 255, const Hole* hole = nullptr, Rows rows = {});
 
-// A shadow tile (orientation 13), always blended (Blended Shadows is never
-// read, lighting.md): through the palette's alpha table 0 (PL2 +0x3500) as
+// A shadow tile (orientation 13), as the software drivers always blend it: through the palette's alpha table 0 (PL2 +0x3500) as
 // T0[ground][tile], a quarter of the ground under three quarters of the
 // tile, unlit (driver +0xa4, callback FUN_004f82d0 at alpha 0xc0). Drawn
 // once every floor is down (FUN_004df510).
@@ -52,11 +52,20 @@ void blit_dt1_shadow(std::vector<std::uint8_t>& framebuffer, const d2d::dt1::Til
 // (FUN_004de260 → FUN_004f84f0) and draws a unit at the light where it
 // stands; here a pixel takes the light bilinear between the subtile
 // corners round where it lies on the ground.
+// --toggle coloured_light: each light in its own colour, as in Glide and Direct3D (deviations.md #30).
+inline bool g_coloured_light = false;
+// --toggle smooth_floors: a FloorFilter level's floors blended between their pixels, as in Glide and Direct3D (deviations.md #32).
+inline bool g_smooth_floors = false;
+// Video Options' Blended Shadows. Only the 3D drivers read it, so it counts where the world blends as theirs.
+inline bool g_blended_shadows = true;
+
 struct Lighting {
     d2d::rules::LightGrid grid;
     const std::array<d2d::palette::Palette, 32>* pal = nullptr;
     int ambient = 255;                                     // the day's (or the level's) light, before any lamp
     int environment = 255;                                 // the environment's (+0xc, FUN_0061c0e0): what raised roofs take
+    d2d::rules::LightColour environment_colour;            // ... and its colour
+    [[nodiscard]] bool coloured() const { return !grid.colours.empty(); }
     struct Stamp { int x, y, radius8; bool shadowed; };   // eighths of a subtile, as game.exe's light list (0x7b5668)
     std::vector<Stamp> stamps;                             // what lit it (devctl `debug light`)
     // The light at (x, y), cells, 0..255.
@@ -73,7 +82,13 @@ struct Lighting {
     // keeps the byte, FUN_00620100), not a blend. A blend would pull in the
     // dark subtiles of a wall it stands against.
     [[nodiscard]] int unit_at(float x, float y) const { return grid.at(int(std::floor(x * 5)), int(std::floor(y * 5))); }
+    // The colour there, for a unit lit at `level`.
+    [[nodiscard]] d2d::rules::LightColour unit_colour(float x, float y, int level) const {
+        return d2d::rules::lit_colour(level, grid.colours[grid.entry_at(int(std::floor(x * 5)), int(std::floor(y * 5)))]);
+    }
 };
+
+[[nodiscard]] inline bool blends_as_3d(const Lighting* light) { return g_smooth_floors || (light && light->coloured()); }
 
 // A floor (or a flat roof) of cell (cell_x, cell_y), lit as game.exe's
 // software modes do (FUN_004ddef0's 8 x 8 table round the cell, the block
@@ -96,11 +111,11 @@ void blit_dt1_wall_lit(std::vector<std::uint8_t>& framebuffer, const d2d::dt1::T
 
 // The same four as draws on a list; the tile has to outlive it.
 void list_tile(DrawList& list, const d2d::dt1::Tile& tile, const d2d::palette::Palette& pal, int screen_x, int screen_y,
-               int alpha_all = 255, const Hole* hole = nullptr);
+               int alpha_all = 255, const Hole* hole = nullptr, const Tint* tint = nullptr);
 void list_tile_lit(DrawList& list, const d2d::dt1::Tile& tile, const Lighting& light, int screen_x, int screen_y, int cell_x, int cell_y,
                    int alpha_all = 255, const Hole* hole = nullptr);
 void list_wall_lit(DrawList& list, const d2d::dt1::Tile& tile, const Lighting& light, int screen_x, int screen_y, int cell_x, int cell_y,
                    bool in_front, int alpha_all = 255, const Hole* hole = nullptr);
-void list_shadow(DrawList& list, const d2d::dt1::Tile& tile, const d2d::palette::Palette& pal, int screen_x, int screen_y);
+void list_shadow(DrawList& list, const d2d::dt1::Tile& tile, const d2d::palette::Palette& pal, int screen_x, int screen_y, const Tint* tint = nullptr);
 
 }  // namespace d2d::client

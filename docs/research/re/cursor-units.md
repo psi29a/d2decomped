@@ -215,7 +215,8 @@ unit, ESI the record it fills, and one stack word — the caller's own
   its answer, or an empty `+0x3c`, answers 0 as well.
 - The stack word over the record's `+0x30` runs the diagnostic of line 0x5df
   (`FUN_00408090` hands back its own call site, and the line it was handed stays
-  on the stack for `FUN_00408a60` to read as its third word) and then goes on.
+  on the stack for `FUN_00408a60` to read as its third word) and then terminates
+  at `FUN_00681e09(-1)`, which does not return.
 - The record's four words come from the resolved descriptor: `+0` =
   `FUN_00620650(unit)` + `[desc+0xc]` − 0xc, `+8` = that + `[desc+4]` + 0x18,
   `+4` = `FUN_006206b0(unit)` + `[desc+0x10]` + 0xc, `+0xc` = less `[desc+8]`
@@ -264,7 +265,7 @@ decompile and the disassembly, no oracle run:
   with perspective on (`FUN_004f51d0`, video-drivers.md "Perspective"; the
   3D drivers only), the projected point of its precise position
   (`FUN_004f6760`) with y + 0x10, x shifted by a quarter of `0x71146c` for
-  scroll modes 1 and 2. d2d has no perspective mode.
+  scroll modes 1 and 2 (`Perspective::unit`, render/perspective.cpp).
 - By unit type:
   - 0, a player: its name (`FUN_00452af0`, 0x80 units), drawn 0x48 above
     (`FUN_005022f0`).

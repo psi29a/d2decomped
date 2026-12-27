@@ -137,7 +137,7 @@ struct Scene : GameData {
     };
     // Loaded on first use and kept — decoding every composite up front
     // doubled startup. `mutable` so the const Scene renderers can fill it.
-    mutable std::map<std::array<std::uint8_t, 34>, PlayerAnim> composites;
+    mutable std::map<std::array<std::uint8_t, 35>, PlayerAnim> composites;
     // Class animations — 7 classes × 5 states, per the RE'd class table at
     // 0x00708a00. State order matches D2's suffix scheme: nu1, nu2, fw,
     // nu3, bw. Class order (rows in the table): assassin, druid, amazon,
@@ -301,7 +301,8 @@ struct Scene : GameData {
     std::shared_ptr<SpriteStore> sprite_store;         // null: a scene made by hand
     mutable std::map<std::string, PlayerAnim> npc_anims;   // by root/code/mode/components
     const PlayerAnim& npc_anim(const Npc& npc, std::string_view mode) const;
-    const PlayerAnim& composite(int d2s_class, int mode, const Appearance& gfx) const;
+    // `weapon_class`: the unit's (rules::draw_weapon_class); empty takes the look bytes' (FUN_00504af0).
+    const PlayerAnim& composite(int d2s_class, int mode, const Appearance& gfx, std::string_view weapon_class = {}) const;
     // A player holding a disguise state with a monster's look (a Druid's
     // wolf or bear): that monster's animation for player mode `mode`; null
     // with no such state (GameData::disguise_of).

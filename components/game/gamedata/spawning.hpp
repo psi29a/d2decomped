@@ -177,12 +177,19 @@ struct RoomPosition { const Level* level; float cell_x, cell_y; };
 // list is synced across all players in that act before stepping.
 void step_client_ring(const GameData& game_data, Spawning& spawning,
                       std::span<const RoomPosition> players = {});
-bool age_live_room(Spawning::LevelState& state, std::size_t room, bool held);
+// `may_free` false (room_may_go said no): it still ages, but isn't released.
+bool age_live_room(Spawning::LevelState& state, std::size_t room, bool held, bool may_free = true);
+// FUN_0061ba30, the gate FUN_0061a3f0 puts on freeing a room1: not pinned (flag 0x400000), its room2 past
+// status 1 (`room_near`: within a player's depth-1 near set), and in a town or the Arreat Summit every room
+// of the level past status 1 (`level_near`: some room of the level is within one).
+bool room_may_go(int level_id, bool pinned, bool room_near, bool level_near);
 // FUN_0052d240: every twelfth server frame, age live room1s not held by a
 // player's depth-1 near set and release those older than ten sweeps. Returns
-// the rooms whose tiles were dropped; their population stays stored.
+// the rooms whose tiles were dropped; their population stays stored. `pins`: the
+// rooms holding an open town portal's ends (FUN_0061aed0), kept up while it stands.
 std::vector<std::pair<const Level*, std::size_t>> sweep_idle_rooms(const GameData& game_data, Spawning& spawning,
-                                                                    std::span<const RoomPosition> players);
+                                                                    std::span<const RoomPosition> players,
+                                                                    std::span<const RoomPosition> pins = {});
 // Where a missile in the room holding (x, y) cells can be: that room's rect, then its near list's, act subtiles
 // {x, y, w, h}.
 std::vector<std::array<int, 4>> missile_rooms(const GameData& game_data, const Level& level, float x, float y, const Spawning* spawning = nullptr);
@@ -190,6 +197,9 @@ std::vector<std::array<int, 4>> missile_rooms(const GameData& game_data, const L
 // room `from`'s own and its near list's (neighbour levels' rooms too).
 struct NearHolder { const Level* level; std::size_t room; };
 std::optional<NearHolder> near_room_holder(const GameData& game_data, const Level& level, std::size_t from, int x, int y, const Spawning* spawning = nullptr);
+// Where a Teleport to subtile (x, y), off `level`'s origin, lands: Level::warp_spot on subtiles a
+// room holds, never outside the map. None, also when no room holds (x, y).
+std::optional<std::pair<int, int>> room_warp_spot(const GameData& game_data, const Level& level, int x, int y, const Spawning* spawning = nullptr);
 // May a player's Leap start for the point (to_x, to_y), subtiles off `level`'s origin, from (from_x, from_y) cells:
 // the point in the caster's room or its near list, not in a town room unless the skill is InTown.
 bool leap_point_open(const GameData& game_data, const Level& level, float from_x, float from_y, int to_x, int to_y, bool skill_in_town,

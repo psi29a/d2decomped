@@ -8,6 +8,7 @@
 #include "gamedata.hpp"
 
 #include <combat.hpp>
+#include <light_colour.hpp>
 #include <missiles.hpp>
 #include <mon_equip.hpp>
 #include <monsters.hpp>
@@ -120,6 +121,7 @@ struct UnitState {
     std::vector<std::pair<float, float>> path;   // the route being followed, cells
     d2d::rules::NpcBrain brain;       // a town NPC's AI commands (town_npcs.hpp)
     int cast_light = 0;               // the radius it's lit to while it casts, 0 none (Fight::cast_light)
+    d2d::rules::LightColour cast_colour;   // ... in its cltmissile's colour
     std::uint8_t cast_lights = 0;     // how many it has had: a monster's outlasts its mode, and each new one grows from 1
     int shot_at = -1;                 // a town NPC's A1 target (a monster id) till its action frame shoots: Flavie's arrow
 };
@@ -789,6 +791,7 @@ struct Missile {
     bool flight_over = false;                 // its flight ended (missile_fly false): its hit with no unit goes off
     std::uint32_t last_hit_ms = ~0u;          // when
     std::optional<int> area_radius;           // a monster's hit 1 (rules::area_hit_radius, as made): its area in subtiles, none to walk
+    std::optional<int> fire_frames;           // a monster's hit 14: how long its fires burn, 0 their row's Range; none: no skill, none laid
     std::optional<int> hit_count;             // a monster's hit 38 / 40 (rules::burst_count, as made): how many it sends, none to send
     std::optional<std::pair<int, int>> heal;  // a monster's hit 43: its skill's {min, max} physical, 256ths (rules::skill_phys, as made); none: no skill
     const GameData::MissileInfo* sub = nullptr;          // a monster's spawner's SubMissile1 (the Countess's firewall maker)

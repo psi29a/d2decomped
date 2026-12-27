@@ -36,10 +36,11 @@ against a model by `tools/emu/wall2_tile_draw.py`, which moves the row from `por
 - Skipping: a node whose flags now hold 0x408 is not drawn (0x4df083..0x4df08b), and neither is one whose
   bits 0x1c000 disagree with the selector word — one when any of them is set (`NEG / SBB`, 0x4df091..0x4df098;
   `CMP [ebp+0xc],eax` at 0x4df09c skips when they are equal).
-- A node that reaches 0x4df0a5 lights and draws. The id is `*(*([tile+0x18]))`; the count is
+- A node that reaches 0x4df0a5 lights and draws. The id is `*([tile+0x18])`; the count is
   `[id*4 + 0x6db9d8]` (the per-direction light table of direction_spot_lookup, names.tsv); the entry table
-  is `0x72abc8` or `0x72a9e8`, picked by bit 0 of `+0x24`, entries at `base + id*0x30`, two dwords 8 bytes
-  apart. Per entry, `FUN_00475aa0` (four stack words) is called with the node's `+4`/`+8` bases plus each
+  is `0x72abc8` or `0x72a9e8`, picked by bit 0 of `+0x24`, entries at `base + id*0x30`. Each entry is
+  eight bytes: two consecutive dwords at `+0` and `+4`. Per entry, `FUN_00475aa0` (four stack words) is
+  called with the node's `+4`/`+8` bases plus each
   dword times 8 and four output-byte pointers; its four bytes become one dword, the fourth kept highest,
   and the counter increments before each store (`ADD edi,1` at 0x4df10c precedes the store), so the first
   packed dword sits exactly where the draw call's pointer points.

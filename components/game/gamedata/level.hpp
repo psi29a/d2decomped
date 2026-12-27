@@ -12,6 +12,7 @@
 #include <ds1.hpp>
 #include <dt1.hpp>
 #include <level_ids.hpp>
+#include <light_colour.hpp>
 #include <monsters.hpp>
 #include <montypes.hpp>
 #include <mpq.hpp>
@@ -81,9 +82,11 @@ struct Level {
     int song = 0, ambience = 0;                        // SoundEnviron Song / Day Ambience (Sounds.txt)
     int material = 1;                                  // SoundEnviron Material 1: its floor's where a tile says none (footsteps)
     int night_ambience = 0, day_event = 0, night_event = 0, event_delay = 0;   // its Night Ambience, Day / Night Event, Event Delay (sound ticks)
+    d2d::rules::LightColour light_colour;              // ... and Red, Green, Blue with it
     int light = -1;                                    // Levels.txt Intensity when it has its own light (caves: 0), -1 the day's
     bool rain = false;                                 // Levels.txt Rain: the weather reaches it
     bool mud = false;                                  // Levels.txt Mud: its water floors bubble
+    bool floor_filter = false;                         // Levels.txt FloorFilter: the 3D drivers smooth its floors
     // Levels.txt cmon1..4 / cpct1..4 / camt1..4: the client's critters (MonStats row, % a room, x count; critters.md).
     struct Critter { int row = -1, percent = 0, amount = 0; };
     std::array<Critter, 4> critters{};
@@ -155,6 +158,7 @@ struct Level {
     // it: they stamp the Crowd (ai.hpp).
     // Mutable: a door's footprint comes and goes as it's used (set_footprint).
     mutable std::vector<std::uint16_t> walk;
+    mutable std::uint32_t footprint_changes = 0;       // set_footprint's that changed `walk`
     std::vector<Npc> npcs;                             // what its DS1 places (and Cain)
     // The levels next to it in the act, (dx, dy) = their origin minus
     // ours, in cells. Past this map's edge, collision and
@@ -162,6 +166,8 @@ struct Level {
     // of neighbouring levels.
     struct Near { const Level* level; int dx, dy; };
     mutable std::vector<Near> nearby;                  // linked as neighbours get built (install_level)
+    // Another number once what `blocked` reads may have changed: here, next door or by a new neighbour.
+    [[nodiscard]] std::uint32_t collision_version() const;
     // The act palette (0 = ACT1) it draws with: its Pal, else its act's.
     [[nodiscard]] int palette_act() const { return pal >= 0 ? pal : d2d::rules::level_ids::act_of(id); }
     [[nodiscard]] bool inside(float x, float y) const {
@@ -221,26 +227,35 @@ struct Level {
     // subtile itself when it is free, else the first square ring of subtiles
     // round it (1 to 49: FUN_0064dea0 goes on only while ring + 1 < 50) holding
     // a free one, in it the one of least |dx| + |dy|; ties are FUN_0064dea0's
-    // scan order: the left and right columns (row by row, left first), then the
-    // top and bottom rows (column by column, top first), then the corners (row
-    // by row). None: nullopt.
+    // scan order: the left and right columns (row by row from the top, left
+    // before right), then the top and bottom rows (column by column, top before
+    // bottom). None: nullopt.
     // VERIFIED: ring limit and scan order read in FUN_0064dea0; the ring and the
     // distance also against game.exe's own run (sk_tele_spot.py, dense obstacles).
     [[nodiscard]] std::optional<std::pair<int, int>> warp_spot(int x, int y) const {
-        const auto is_free = [&](int sub_x, int sub_y) { return !unit_blocked((float(sub_x) + 0.5f) / 5, (float(sub_y) + 0.5f) / 5); };
+        return warp_spot(x, y, [](int, int) { return true; });
+    }
+    // The same with FUN_0064dea0's room test before each subtile's collision
+    // (FUN_00463740): `in_room(x, y)` false skips it. It is asked in the scan's
+    // order, so it can follow the room the last one was in (room_warp_spot).
+    template <class InRoom>
+    [[nodiscard]] std::optional<std::pair<int, int>> warp_spot(int x, int y, InRoom&& in_room) const {
+        const auto is_free = [&](int sub_x, int sub_y) {
+            return in_room(sub_x, sub_y) && !unit_blocked((float(sub_x) + 0.5f) / 5, (float(sub_y) + 0.5f) / 5);
+        };
         if (is_free(x, y)) return std::pair{ x, y };
         for (int ring = 1; ring < 50; ++ring) {
             std::optional<std::pair<int, int>> best;
             int best_distance = 0;
             const auto consider = [&](int column, int row) {
+                if (!is_free(x + column, y + row)) return;
                 const int distance = std::abs(column) + std::abs(row);
-                if ((best && distance >= best_distance) || !is_free(x + column, y + row)) return;
+                if (best && distance >= best_distance) return;
                 best = std::pair{ x + column, y + row };
                 best_distance = distance;
             };
-            for (int row = 1 - ring; row < ring; ++row) { consider(-ring, row); consider(ring, row); }
+            for (int row = -ring; row <= ring; ++row) { consider(-ring, row); consider(ring, row); }
             for (int column = 1 - ring; column < ring; ++column) { consider(column, -ring); consider(column, ring); }
-            for (const int row : { -ring, ring }) { consider(-ring, row); consider(ring, row); }
             if (best) return best;
         }
         return std::nullopt;

@@ -447,8 +447,13 @@ auto World::tick(std::span<const Order> orders, std::uint32_t now_ms, std::uint3
             room_positions.reserve(players.size());
             for (const auto& player : players)
                 room_positions.push_back({ level_of(*player), player->player.x, player->player.y });
+            // FUN_0056d130 pins both ends' rooms (FUN_0061aed0(room, 0)) of a town portal pair, FUN_00535430
+            // clears them as it closes: a room holding an open end is not freed meanwhile.
+            std::vector<RoomPosition> pins;
+            for (std::size_t end = 0; end < portal.size(); ++end)
+                if (portal[end].level && portal_object(end) == 59) pins.push_back({ portal[end].level, portal[end].x, portal[end].y });
             for (std::size_t at = 0; at < day_frames.size(); ++at) {
-                sweep_idle_rooms(*game_data, fight.spawning, room_positions);
+                sweep_idle_rooms(*game_data, fight.spawning, room_positions, pins);
                 step_client_ring(*game_data, fight.spawning, room_positions);   // each active act's client frame (FUN_0044c790 -> FUN_0061b920)
                 ground_expiry_frame(quest_clock.frame - std::uint32_t(day_frames.size() - 1 - at));   // FUN_0052d310, last in the frame
             }

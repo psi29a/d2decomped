@@ -2,6 +2,7 @@
 // ClientSession (session.hpp): drawing: menus, the view, chat, hints and portraits. The rest is in this
 // directory.
 #include "render/draw_list.hpp"
+#include "render/perspective.hpp"
 #include "session.hpp"
 
 #include "common.hpp"
@@ -45,6 +46,7 @@
 #include <durability_alert.hpp>
 #include <font.hpp>
 #include <gamedata.hpp>
+#include <hand_pick.hpp>
 #include <hire.hpp>
 #include <hover_box.hpp>
 #include <level.hpp>
@@ -110,9 +112,8 @@ auto ClientSession::open_menu(int npc) -> void {
         if (game::npc_has_no_menu(npc_info.hc_idx)) { npc_menu = {}; return; }
         const auto& state = view.npc_states[std::size_t(npc)];
         const float dx = (npc_info.path.empty() ? npc_info.x : state.x) - view.player.x, dy = (npc_info.path.empty() ? npc_info.y : state.y) - view.player.y;
-        npc_menu = open_npc_menu(*scene, *level, npc,
-            ui_width() / 2 + int(std::lround((dx - dy) * (kIsoW / 2))),
-            camera_screen_y() + int(std::lround((dx + dy) * (kIsoH / 2))),
+        const auto feet = Perspective(ui_width()).at(dx, dy);
+        npc_menu = open_npc_menu(*scene, *level, npc, feet.x, feet.y,
             int(character.stats.get(d2d::d2s::kLevel)), d2d::rules::unidentified(character.items), [&] {
                 const int difficulty = character.header.active_difficulty();
                 const auto& quest_bits = character.header.quests[std::size_t(std::clamp(difficulty, 0, 2))];
@@ -425,7 +426,9 @@ auto ClientSession::draw_view(const Canvas& framebuffer, const Canvas* wide, con
         const bool town = d2d::rules::level_ids::is_town(level->id);                       // TN/TW in town, NU/WL outside
         // A dead player has no DD composite: DT held on its last frame.
         const auto cls = std::max(character.character_class, 0);
-        if (pmode == kModeDD && !view.ghost) unit.mode_ms = frame_ms - (scene->composite(cls, kModeDT, view.gfx).length_ms() - 1);
+        // The hero's composite by its unit's weapon class, off what it wears (FUN_0046e740 -> FUN_0064fa00).
+        const auto class_in = [&](int drawn_mode) { return d2d::rules::draw_weapon_class(scene->rules, character.items, cls, drawn_mode); };
+        if (pmode == kModeDD && !view.ghost) unit.mode_ms = frame_ms - (scene->composite(cls, kModeDT, view.gfx, class_in(kModeDT)).length_ms() - 1);
         int mode = view.ghost ? (unit.walking ? (town ? kModeTW : kModeWL) : town ? kModeTN : kModeNU)   // a ghost walks along, its body lies apart
                  : pmode == kModeDD ? kModeDT : pmode >= 0 ? pmode : unit.walking ? (run_on ? kModeRN : town ? kModeTW : kModeWL) : town ? kModeTN : kModeNU;
         std::uint32_t mode_ms = unit.mode_ms;
@@ -435,19 +438,19 @@ auto ClientSession::draw_view(const Canvas& framebuffer, const Canvas* wide, con
         // A disguise's walk is its monster's record (Scene::disguise_anim).
         if (pmode < 0 && !view.ghost && (mode == kModeWL || mode == kModeRN || mode == kModeTW)) {
             const auto* shown = scene->disguise_anim(look_states, mode);
-            if (const auto& walk_anim = shown ? *shown : scene->composite(cls, mode, view.gfx); walk_anim.speed || walk_anim.cof_speed)
+            if (const auto& walk_anim = shown ? *shown : scene->composite(cls, mode, view.gfx, class_in(mode)); walk_anim.speed || walk_anim.cof_speed)
                 rate = float(d2d::rules::moving_anim_rate_base(scene->move_anim_base(scene->disguise_of(look_states, mode), mode == kModeRN), view.walk_percent))
                      / float(walk_anim.speed ? walk_anim.speed : walk_anim.cof_speed);
         }
         // A stand plays at stat 69's % (FUN_00623f50's last branch): Fanaticism's quicker, a chill's slower.
         if (pmode < 0 && !view.ghost && (mode == kModeNU || mode == kModeTN)) rate = float(view.stance_rate) / 100.f;
-        if (!view.seq.empty() && (attack_mode(pmode) || pmode == kModeSC)) { std::tie(mode, mode_ms) = view_seq(*scene, int(cls), view, frame_ms); rate = 1.f; }   // an SQ skill's frame
+        if (!view.seq.empty() && (attack_mode(pmode) || pmode == kModeSC)) { std::tie(mode, mode_ms) = view_seq(*scene, int(cls), character.items, view, frame_ms); rate = 1.f; }   // an SQ skill's frame
         // A get-hit as game.exe's client draws it (FUN_00463390, combat.md "Drawn frame"): its frame steps at the
         // get-hit rate (rules::get_hit_frame), once through and held, and the client's mode ends a tick before the
         // server's event. A knockback slide (drawn GH) keeps its stretch.
         if (pmode == kModeGH && !view.knocked && !view.ghost) {
             const auto* shown_hit = scene->disguise_anim(look_states, kModeGH);   // a wolf's GH record, as Fight::player_anim times it
-            const auto& hit_anim = shown_hit ? *shown_hit : scene->composite(cls, kModeGH, view.gfx);
+            const auto& hit_anim = shown_hit ? *shown_hit : scene->composite(cls, kModeGH, view.gfx, class_in(kModeGH));
             const int frames = int(hit_anim.frames ? hit_anim.frames : hit_anim.cof_frames);
             const int hit_rate = d2d::rules::get_hit_rate(int(hit_anim.speed ? hit_anim.speed : hit_anim.cof_speed), view.fhr);
             const int frame = d2d::rules::player_get_hit_frame(frames, hit_rate, int((frame_ms - unit.mode_ms) / kTickMs), int((view.pmode_until - unit.mode_ms) / kTickMs));
@@ -578,13 +581,13 @@ auto ClientSession::draw_view(const Canvas& framebuffer, const Canvas* wide, con
                       !(pmode == kModeDD && !view.corpses.empty()),    // dead, the corpse lies there instead
                       &player_look, all_names || near_names,   // Alt, or a slot bound to Show Items
                       Hud{ view.poisoned, run_toggled(), run_down, character.header.weapon_set != 0, coop_hud_hidden() || touch_compact,
-                          left_panel_open(), inv_open || tree_open, view.stamina_blue, view.stamina_shrine, std::move(belt_names), &character.header, frame_ms / 40, pad_bar, &hud_hovers, view.life_preview, view.mana_preview, life_text, mana_text, holy_shield, run_key_names, false, false, touch_compact, view.uninterruptable, pad_tips, &item_tip, panel_tohit_class, panel_behit_class, &durability_icons, &ammo_icons, &use_marks, warp_fade.alpha(frame_ms), &warp_label, &draw_tree, &globe_texts, gold_box.has_value(), flash_frame, flash_held, mark }, wide, { hero_x - cam_x, hero_y - cam_y }, view.ghost, alert_clocks, object_flashes, npc_ids, object_names);
+                          left_panel_open(), inv_open || tree_open, view.stamina_blue, view.stamina_shrine, std::move(belt_names), &character.header, frame_ms / 40, pad_bar, &hud_hovers, view.life_preview, view.mana_preview, life_text, mana_text, holy_shield, run_key_names, false, false, touch_compact, view.uninterruptable, pad_tips, &item_tip, panel_tohit_class, panel_behit_class, &durability_icons, &ammo_icons, &use_marks, warp_fade.alpha(frame_ms), &warp_label, &draw_tree, &globe_texts, gold_box.has_value(), flash_frame, flash_held, mark }, wide, { hero_x - cam_x, hero_y - cam_y }, view.ghost, alert_clocks, object_flashes, class_in(mode), npc_ids, object_names);
         warp_taken_level = view.level;
         warp_taken = warp_label.shown ? warp_label.warp : -1;
         for (const auto& body : view.bodies)                       // local co-op: a body being raised
             if (body.raisers > 0 || body.raised > 0) {
-                const float dx = body.x - cam_x, dy = body.y - cam_y;
-                draw_raise_aura(framebuffer, ui_width() / 2 + int(std::lround((dx - dy) * (kIsoW / 2))), camera_screen_y() + int(std::lround((dx + dy) * (kIsoH / 2))), body.raised, frame_ms);
+                const auto feet = Perspective(ui_width()).at(body.x - cam_x, body.y - cam_y);
+                draw_raise_aura(framebuffer, feet.x, feet.y, body.raised, frame_ms);
             }
         if (scene->store_buttons.frames_per_direction() > 11) {     // the close buttons, over their panels
             const auto& pal = scene->act_pal.entries().empty() ? scene->pal : scene->act_pal;
@@ -645,7 +648,10 @@ auto ClientSession::draw_view(const Canvas& framebuffer, const Canvas* wide, con
         // FUN_00454880's panels: the left ones, the right ones (inventory, skill tree), and those that hide the bar.
         const bool left_up = char_open || quest_log.open || waypoint.open || party.open || hireling.open;
         const auto bar_span = d2d::rules::monster_bar_span(ui_width(), left_up, inv_open || tree_open, store.npc >= 0 || stash_open || cube_open);
-        view_overlays(framebuffer, *scene, view, hovered_monster(), cam_x, cam_y, unit.x, unit.y, &light, bar_span);
+        // FUN_00452580's gate: no unique label with side-panel state 3 or an NPC talk open (FUN_004b3230).
+        const bool talk_open = npc_menu.npc >= 0 || speech.npc >= 0 || store.npc >= 0;
+        view_overlays(framebuffer, *scene, view, hovered_monster(), cam_x, cam_y, unit.x, unit.y, &light, bar_span,
+                      d2d::rules::unique_label_made(view_state(), talk_open));
         if ((!coop_hud_hidden() || skillbar.picking) && (!touch_hides_classic_hud() || skillbar.picking != 0))
             skillbar.draw(framebuffer, held ? -1 : mouse.x, held ? -1 : mouse.y, tip_env());
         if (net_game && net_game->trade.state != 0) {

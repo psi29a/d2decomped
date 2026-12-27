@@ -3,6 +3,7 @@
 // monster, an NPC and an object are made from.
 #pragma once
 
+#include <light_colour.hpp>
 #include <rules.hpp>
 
 #include <array>
@@ -69,6 +70,8 @@ struct Npc {
     std::optional<int> name_offset;      // objects.txt NameOffset: its hover name's height over its feet (FUN_00454f30)
     int automap = 0;                     // objects.txt AutoMap (+0x1bc) / MonStats2 automapCel (+0x118): its automap icon's cel, 0 none (FUN_00458dc0)
     bool interact = false;               // MonStats interact (flags bit 9): a white automap mark (FUN_00459bc0)
+    // Its shape once a player's (+0xc4 bit 31): a pet's pattern, an interact row's own (FUN_00648580).
+    [[nodiscard]] UnitShape owned_shape() const { return interact ? shape : shape.owned(); }
     UnitShape shape;                     // an NPC's collision (MonStats / MonStats2)
     int object_id = 0;                   // an object's objects.txt Id
     bool door = false, monster_ok = false;   // objects.txt IsDoor (+0x13a), MonsterOK (+0x16d): monsters open it (FUN_005b0f50)
@@ -80,6 +83,7 @@ struct Npc {
     std::uint16_t stamp = 0x400;
     std::uint8_t collision = 0;          // an object's HasCollision0..7, a bit a mode (NU OP ON S1..S5)
     std::uint8_t selectable = 0;         // its Selectable0..7, the same way
+    std::array<std::uint8_t, 8> order{}; // its OrderFlag0..7 (+0x131)
     std::uint8_t cycle = 0xff;           // its CycleAnim0..7: loops in that mode, else holds the last frame
     std::array<std::uint8_t, 8> frames{};      // its FrameCnt0..7: a mode's length (FUN_004bcbb0), not its COF's
     std::array<std::uint8_t, 8> loop_from{};   // its Start0..7: the frame a mode starts on and a loop goes back to
@@ -122,6 +126,7 @@ struct Npc {
     bool group = false;                  // made by an object group (ObjectRooms::groups), after its room's presets
     bool preoperated = false;            // a PreOperate object that starts opened (ON)
     int light = 0;                       // a monster's light radius, subtiles (MonStats2 Light)
+    d2d::rules::LightColour light_colour;   // ... and its colour (light-r / -g / -b), or an object's (Red, Green, Blue)
     int bleed = 0;                       // MonStats2 bleed: how much blood it sheds
     int trans_lvl = 0;                   // MonStats TransLvl: its palshift.dat colour (Fallen 0, Carver 1 ...)
     // The palshift.dat table a colour is drawn with, -1 none (FUN_00477530): 0 and 1 only on the Necromancer's skeletons.

@@ -68,6 +68,10 @@ std::optional<int> burst_count(int level, int hit_par1, int hit_par2, std::optio
 // makes more than `count` (every arm ends on one), and none for a count over 40.
 SubtileOffsets star_offsets(int count);
 
+// Hits 14 and 47's fires (FUN_005aaa90, 0x6e2550 / 0x6e2598; the client's 0x6db540 / 0x6db588): their spots round it.
+inline constexpr std::pair<int, int> kMeteorFires[] = { { 2, -2 }, { -2, -2 }, { 0, 2 }, { 0, 5 }, { -3, 3 }, { 0, 3 }, { 3, 3 }, { -1, 2 }, { 1, 1 },
+                                                        { -1, -1 }, { 2, -1 }, { -4, -2 }, { -3, -2 }, { -1, -3 }, { 0, -4 }, { 1, -3 }, { 3, -3 }, { 4, -2 } };
+
 // Hit 40's scatter round the target spot (and Shock Web's): the spots the missiles are sent at,
 // from a unit at the start spot, `seed` that unit's (set anew from the target's x). A count
 // under 2 or a radius under 2 sends one, at the target; else `count` draws, each spot kept

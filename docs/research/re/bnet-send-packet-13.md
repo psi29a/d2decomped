@@ -3,7 +3,7 @@
 Row of `build/gaps/functions.tsv` carrying status `cited`: `0044aa80` (37 bytes; callers `FUN_0043f850`, the
 CANCEL path [chatdlg.md](chatdlg.md) line 288 reads, and `FUN_00441b70`). It is the body-for-body sibling of
 [the 0x12 send](bnet-send-packet-12.md) with opcode 0x13 — CANCELGAMECREATE per
-[docs/design/battlenet.md](../design/battlenet.md)'s table.
+[docs/design/battlenet.md](../../design/battlenet.md)'s table.
 
 | Address | Name | Reading | d2d |
 |---|---|---|---|

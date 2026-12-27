@@ -108,10 +108,20 @@ auto World::act5_enter(const Level& from, const Level& into) -> void {
         prison.enter(quests(), from.id, into.id);
         if (!was_gone && prison.town_left) nihlathak_leaves();
         act5_hide();
-        if (from.id == d2d::rules::act5_detail::kFrozenRiver) frozen_kept = false;   // her level is left: her unit goes with it
+        if (from.id == d2d::rules::act5_detail::kFrozenRiver) frozen_river_left(actor);
         betrayal.enter(quests(), from.id, into.id);
         eve.enter(quests(), from.id, into.id);
         rite.enter(quests(), from.id, into.id, int(actor->character.stats.get(d2d::d2s::kLevel)), actor->character.header.active_difficulty());
+    }
+
+// The frozen Anya FUN_005890b0 left standing goes with her level, once its last player is out: by a warp or a walk
+// (act5_enter, before `leaving`'s own level is set), a respawn or a game left (null: whoever went is out already).
+auto World::frozen_river_left(const Player* leaving) -> void {
+        bool still_there = false;
+        each_player_anywhere([&](const Player& other) {
+            if (&other != leaving && level_of(other)->id == d2d::rules::act5_detail::kFrozenRiver) still_there = true;
+        });
+        if (!still_there) frozen_kept = false;
     }
 
 auto World::act5_talk_closed(int hc_idx) -> void {

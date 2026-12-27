@@ -146,4 +146,22 @@ std::string_view unit_weapon_class(const Tables& tables, const std::vector<d2d::
     return hands_wield(tables, right_held, left_held, player_class == kBarbarian) == 2 ? std::string_view(base->wclass2) : std::string_view(base->wclass);
 }
 
+// FUN_0064f5b0 for a player with its `special` flag set (the unit draw's FUN_0064fa00): mode 0 or 0x11 names
+// "hth " without asking the resolver, and mode 0xb keeps the resolver's token only when it is one of the six
+// one-hand classes, else "hth " (compcode.md "The COF name").
+std::string_view player_cof_class(std::string_view unit_class, int mode) {
+    constexpr std::string_view kBaseClass = "hth";
+    constexpr int kModeDeath = 0, kModeThrow = 0xb, kModeDead = 0x11;
+    if (mode == kModeDeath || mode == kModeDead) return kBaseClass;
+    if (mode != kModeThrow) return unit_class;
+    for (const std::string_view one_hand : { "1hs", "1ht", "1js", "1jt", "1ss", "1st" })
+        if (unit_class == one_hand) return unit_class;
+    return kBaseClass;
+}
+
+// The in-game hero's COF class: FUN_0064f060's pick for the unit (unit_weapon_class), named by FUN_0064f5b0 (player_cof_class).
+std::string_view draw_weapon_class(const Tables& tables, const std::vector<d2d::d2s::Item>& items, int player_class, int mode) {
+    return player_cof_class(unit_weapon_class(tables, items, player_class, mode), mode);
+}
+
 }  // namespace d2d::rules

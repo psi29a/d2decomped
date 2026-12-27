@@ -4,6 +4,7 @@
 #include "panels/panels.hpp"
 #include "render/canvas.hpp"
 #include "render/draw_list.hpp"
+#include "render/perspective.hpp"
 #include "screen.hpp"
 #include "session.hpp"
 
@@ -645,7 +646,8 @@ void ClientSession::draw_touch(const Canvas& framebuffer) {
             const float monster_x = monster->unit.x, monster_y = monster->unit.y;
             const int screen_x = screen_w / 2 + int((monster_x - cam_x - monster_y + cam_y) * kIsoW / 2);
             const int screen_y = camera_screen_y() + int((monster_x - cam_x + monster_y - cam_y) * kIsoH / 2);
-            ring(float(screen_x), float(screen_y), 14, false);
+            const auto feet = Perspective(screen_w).unit(screen_x, screen_y);
+            ring(float(feet.x), float(feet.y), 14, false);
         }
     }
     if (touch_input.aiming) {
@@ -656,7 +658,8 @@ void ClientSession::draw_touch(const Canvas& framebuffer) {
                 const float unit_x = monster->unit.x, unit_y = monster->unit.y;
                 const int mark_x = screen_w / 2 + int((unit_x - cam_x - unit_y + cam_y) * kIsoW / 2);
                 const int mark_y = camera_screen_y() + int((unit_x - cam_x + unit_y - cam_y) * kIsoH / 2);
-                ring(float(mark_x), float(mark_y), 16, false);
+                const auto feet = Perspective(screen_w).unit(mark_x, mark_y);
+                ring(float(feet.x), float(feet.y), 16, false);
             }
         }
         const auto* info = scene->skills.get(target.skill);
