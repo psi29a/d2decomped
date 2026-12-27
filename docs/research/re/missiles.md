@@ -1681,7 +1681,11 @@ mode, and `FUN_005abd70` has none, so an owner in DT or DD takes the life as one
 and it stays dead. `tools/emu/hit_leech_owner.py --mutation-check` runs FUN_005abd70, FUN_00552fd0 and FUN_00552f60 for real on a synthetic hash.
 d2d: `Fight::leech_shooter` heals any owner still in its monsters or pets; `Monster::alive()` reads the mode
 (DT, DD) as well as the life, so a corpse with life is no more targeted, raised-as-living or drawn alive.
-Not traced: when a dead unit leaves the hash (its corpse freed).
+When a dead unit leaves the hash: a room's release (`FUN_0052d240`, at least 132 frames after the last player is
+near, drlg.md "Freeing a room") hands each unit to `FUN_005433f0`, a monster on to `FUN_005431f0`, which stores it or
+not by its flags and then removes it with `FUN_00555600` whether it is alive or dead (but for one path, a unit with
+the sign bit of `+0xc4` that `FUN_0058f0d0` answers 0 for, which stays). No timer of the sweep's own frees a corpse
+in a room that is up. Not traced: the other callers of `FUN_00555600` that may take a corpse sooner.
 
 ## Server hit functions on a monster's missile
 
