@@ -186,6 +186,7 @@ inline void see_states(const Scene& scene, const Unit& unit, int key, std::span<
         seen->second.x = unit.x; seen->second.y = unit.y; seen->second.off = false;
     }
 }
+// The unit's state overlays and colour shift by its states' names; `clk` times those that play once or wait.
 inline void dress(const Scene& scene, Unit& unit, int key, std::span<const std::string_view> names, StateClock* clk, std::pair<int, int> armor = { -1, 0 }) {
     StateClock::Auras* auras = nullptr;
     if (clk) see_states(scene, unit, key, names, *clk);

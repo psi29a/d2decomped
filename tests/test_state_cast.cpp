@@ -12,6 +12,7 @@
 
 using namespace d2d::rules;
 
+// Each frozen case against d2d's rule.
 int main() try {
     struct Cast { int one, two, cast, aura, other_aura, played; };
     static constexpr Cast casts[]{
@@ -21,11 +22,11 @@ int main() try {
         const std::array<int, 5> rows{ sample.one, sample.two, -1, -1, sample.cast };
         assert(state_cast_row(rows, sample.aura != 0, sample.other_aura != 0) == sample.played);
     }
-    struct Wait { int frames, rate; std::uint32_t ms; };
+    struct Wait { int frames, rate; std::uint32_t wait_ms; };
     static constexpr Wait waits[]{
 #include "plrskills_tick_cases.inc"
     };
-    for (const auto& sample : waits) assert(overlay_once_ms(sample.rate, sample.frames) == sample.ms);
+    for (const auto& sample : waits) assert(overlay_once_ms(sample.rate, sample.frames) == sample.wait_ms);
     std::printf("ok\n");
 } catch (const std::exception& error) {
     std::fprintf(stderr, "%s\n", error.what());

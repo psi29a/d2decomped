@@ -39,10 +39,12 @@ game.exe's answers. `dress` itself was built, not run: no test reaches it.
 
 The stock rows with a `colorshift` are the only ones with a `colorpri`, so
 d2d's choice (highest `colorpri` among states with a shift) matches: the
-oracle runs `FUN_004d97f0` on every set of up to three of the stock rows. A
+oracle runs `FUN_004d97f0` on each set of up to three of the stock rows that
+have a `colorpri` or `colorshift`, and three that have neither. A
 table with a `colorpri` and no shift, or two shifts at one `colorpri`, would
 differ. The light colour is read by the 3D drivers only (lighting.md), and
-so is the mode test on shift 104.
+so is the mode test on shift 104. The oracle's unit is never the local player,
+so those two were read, not run.
 
 ## Not covered
 
