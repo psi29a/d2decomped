@@ -324,12 +324,14 @@ to verify the changed record pool for every language id.
 | 0x1f, 0x20 | 260→240, 350→344 | Change Password and Battle.net login |
 | 0x51, 0x5f | 173→155, 173→156 | Create Account and Please Read |
 | 0xbd, 0xca | 581→575, 561→555 | Character creation Hardcore labels, both assigned string 0x1406 |
-| 0xbf, 0xc1, 0xc3, 0xd3 | 561→555, 581→575, 601→595, 561→555 | Character creation alternate and ladder records |
+| 0xbf, 0xc1, 0xc3 | 561→555, 581→575, 601→595 | Ladder Character label (0x2aaf), Battle.net realm only (`0x7795ec` 1, `0x4357a5`, `0x435802`) |
+| 0xd3 | 561→555 | Expansion Character label (0x58cb), with the expansion (`0x4356f5`) |
 | 0xc9 | 512→506 | Character Name prompt, string 0x1405 |
 | 0x103, 0x10c | 76→70, 250→238 | TCP/IP heading and join prompt |
 
-d2d applies the stock shifts to its Character Name and Hardcore
-labels and to the TCP/IP heading and join prompt.
+d2d applies the stock shifts to its Character Name, Hardcore and
+Expansion Character labels and to the TCP/IP heading and join prompt.
+The other records are on Battle.net screens (out of scope).
 
 ## Follow-ups
 
