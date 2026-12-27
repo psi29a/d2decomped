@@ -21,7 +21,6 @@
 #include "screen.hpp"
 #include "ui.hpp"
 
-#include <automap_fade.hpp>
 #include <automap_marks.hpp>
 #include <combat.hpp>
 #include <cues.hpp>
@@ -726,9 +725,8 @@ auto ClientSession::automap_frame() -> void {
         // 0x47d370, 0x47d3b0, 0x47d3f0, 0x47d430, 0x47d480, 0x47d4a0, 0x47d4d0: the options' getters and
         // setters, out of range 0.
         automap.mini = character.expansion ? values[1] : 0;
-        // The mini map turns Centre into another value, unsaved (rules::AutomapFade). Held for the whole run, as
-        // game.exe's globals are.
-        static d2d::rules::AutomapFade fade;
+        // The mini map turns Centre into another value, unsaved (rules::AutomapFade).
+        auto& fade = Automap::fade_option;
         values[2] = fade.frame(values[2], automap.mini == 1, automap.open);
         automap.fade = values[2];
         automap.center = values[3] != 0;

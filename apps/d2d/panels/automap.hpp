@@ -7,6 +7,7 @@
 #include "scene.hpp"
 
 #include <automap_cells.hpp>
+#include <automap_fade.hpp>
 
 #include <array>
 #include <cstdint>
@@ -47,6 +48,7 @@ struct Automap {
     // marks and names (0x7113e4 / 0x7113e8), the mini map on the left
     // ("AutoMap Left", 0x7a51e0).
     int mini = 0, fade = 0;
+    static inline d2d::rules::AutomapFade fade_option{};   // held for the whole run, as game.exe's globals are
     bool center = true, party = true, names = true, left = false;
     // Set each frame by the game: the side a panel is open on (0x7a5210:
     // 1 right, 2 left, 0 none or both), in town, portraits shown, the
