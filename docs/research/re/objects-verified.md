@@ -143,3 +143,17 @@ World::operate's lambda was read against it, not run: it tests rules::Boss
 none, which has no counterpart of bit 1 (what sets it: not traced). Not
 covered: the search over the rooms (FUN_0065a800) and the change itself
 (FUN_005a4940).
+
+## A waypoint touched (FUN_00584e30)
+
+It sets the level's waypoint bit (FUN_00660ec0, the difficulty's record) if the
+level has an index, on every touch. Mode 0: mode 1 and event 1 at frame +
+FrameCnt1 + 1. Mode 1 or 2: unless the player is busy (FUN_00535060), the menu
+(packet 0x63) and the player busy with the waypoint (FUN_00554120).
+
+Checked: `tools/emu/waypoint_operate.py` (every call hooked, their arguments
+checked). World::tick's port was read against it, not run: it sets the bit,
+lights an unlit one and opens the menu otherwise, but opens it for a busy
+player too (an item in the hand, a talk, the stash). Not fixed here: tick.cpp
+and busy.cpp are in an open pull request. Not covered: the packet's client
+side.
