@@ -6,9 +6,10 @@ SkillDesc.txt. Port: `components/game/skill_text.hpp`.
 ## Callers
 
 - `FUN_004abf60` draws a tree icon; hovered (48x48 up from its
-  bottom-left), `FUN_004eef00` builds the tooltip (`FUN_004ef410` when
-  its level argument is -1: the same with "Required Level : " (0x105b) and
-  "Maximum Level Reached" (0x1111); not ported).
+  bottom-left), it calls `FUN_004eef00` for the usual tooltip. In the
+  no-points pass (`FUN_004ac4d0`), a skill without a positive effective
+  level keeps the -1 display marker. That selects `FUN_004ef410` instead
+  (`004ac10f`, `004ac13f`).
 - `FUN_004a8d50` (the skill buttons and the picker's icons) calls
   `FUN_004ef990`.
 
@@ -67,6 +68,26 @@ magic, 4 cold, 5 poison); 107. `rules::item_skill_bonus` /
 
 Lines 0..9 at the level, 0x109e + level and "\n\n" if any wrote, "str
 short" (+0xa), "\n", "str name". The Amazon-only 0x5722 line isn't ported.
+
+## FUN_004ef410 (skill requirements)
+
+The synergy block still uses the next level. The main and secondary
+description blocks use the current level or level one if it is zero.
+One main block is shown, under the first-level or current-level heading.
+Before appending the long description (above the stat lines when drawn),
+the builder adds string 0x105b plus the skill's required level and the
+current level, or string 0x1111 if the base level has reached its cap
+(`004ef6ad–004ef7be`). The description blocks get the red line colour
+instead of the regular builder's white. `FUN_00502280` uses the icon's left
+edge as the center of this tooltip and the same vertical anchor
+(`004ef951–004ef97e`).
+
+`tools/emu/skill_tree_tips.py` captures the queued text for both stock
+builders with the installed English string tables and SkillDesc rows.
+Character skill levels and learned state are supplied by hooks, and
+font measurement is stubbed. `test_skill_tree_tooltips` compares the
+complete visible lines and their colors against eight stock fingerprints,
+including an explicit maxed case with an effective level of zero.
 
 ## Lines (FUN_004edea0)
 
