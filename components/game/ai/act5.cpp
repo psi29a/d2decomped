@@ -21,6 +21,7 @@
 #include <cstdlib>
 #include <span>
 #include <string>
+#include <utility>
 #include <vector>
 
 namespace d2d::game {
@@ -222,9 +223,36 @@ struct Act5Ai : ThinkCtx {
             monster.aware = true;
         }
     }
+    // Whether the catapult spotter's catapult is destroyed (FUN_005edf70 -> FUN_005429b0): the class 19 before its
+    // own, dead in one of the three rooms behind it. The spots looked at are one, two and three of its own room's
+    // sizes from that room's corner, against its TransLvl's way (0x6ea9d0: 0 +y, 1 and 2 +x, 3 -x). game.exe looks in
+    // the room up that holds the spot, or in the records of the put-away room whose corner is the spot. d2d keeps a
+    // put-away room's monsters where they stood, so such a room is one no longer in LevelState::live, and it counts
+    // only from its corner. A catapult's corpse can't be used up (MonStats2 corpseSel 0) and always leaves its
+    // record (restore 2), so it's never lost. One that never came up isn't dead: its spotter goes on.
+    // Only this level's rooms are looked at: no act 5 map tried had a spotter's three spots in another level.
+    void catapult_spotter() {
+        static constexpr std::array<std::pair<int, int>, 4> kFacing{ { { 0, 1 }, { 1, 0 }, { 1, 0 }, { -1, 0 } } };
+        const int own = room_of(level, unit.x, unit.y);
+        if (own < 0 || type_info.trans_lvl < 0 || std::size_t(type_info.trans_lvl) >= kFacing.size()) return;
+        const auto rect = level_room(level, std::size_t(own));
+        if (!rect) return;
+        const auto [way_x, way_y] = kFacing[std::size_t(type_info.trans_lvl)];
+        const int catapult = monster.type - 0x13;
+        for (int step = 1; step <= 3 && !input.catapult_gone; ++step) {
+            const int tile_x = rect->x - way_x * rect->width * step, tile_y = rect->y - way_y * rect->height * step;
+            const int room = room_of(level, float(tile_x), float(tile_y));
+            if (room < 0) continue;
+            const bool room_up = !rooms_in_play || std::size_t(room) >= rooms_in_play->live.size() || rooms_in_play->live[std::size_t(room)];
+            const auto there = level_room(level, std::size_t(room));
+            if (!room_up && there && (there->x != tile_x || there->y != tile_y)) continue;
+            input.catapult_gone = std::ranges::any_of(pack, [&](const Monster& other) {
+                return other.type == catapult && !other.gone && mode_dead(other) && room_of(level, other.unit.x, other.unit.y) == room;
+            });
+        }
+    }
     // The catapult spotter's strike: its raw skill id in A1 at a point.
-    // ponytail: nothing fills its catapult_gone (FUN_005edf70) or strike_spot,
-    // so it outlives its catapult; check-dead-monster-at-coords.md has the rule.
+    // ponytail: nothing fills its strike_spot (a free spot at the point, FUN_0064e7e0).
     bool catapult_spotter_skill() {
         if (act.act != d2d::rules::MonAct::skill) return false;
         use("A1", act.n);
@@ -423,7 +451,7 @@ constexpr auto kRows = std::to_array<AiRow>({
     { .ai_name = "DesertTurret", .prep = &part_as<Act5Ai, &Act5Ai::desert_turret>, .aim = &part_as<ThinkCtx, &ThinkCtx::aim_ground> },
     { .ai_name = "NpcBarb", .thinks_alone = true },
     { .ai_name = "HellMeteor", .aim = &part_as<ThinkCtx, &ThinkCtx::aim_ground> },
-    { .ai_name = "CatapultSpotter", .skill = &part_as<Act5Ai, &Act5Ai::catapult_spotter_skill> },
+    { .ai_name = "CatapultSpotter", .prep = &part_as<Act5Ai, &Act5Ai::catapult_spotter>, .skill = &part_as<Act5Ai, &Act5Ai::catapult_spotter_skill> },
     { .ai_name = "Wussie", .thinks_alone = true, .think = &part_as<Act5Ai, &Act5Ai::wussie> },
     { .ai_name = "BaalThrone", .thinks_alone = true, .think = &part_as<Act5Ai, &Act5Ai::baal_throne> },
     { .ai_name = "BaalToStairs", .think_targeted = &part_as<Act5Ai, &Act5Ai::baal_to_stairs> },

@@ -54,12 +54,14 @@ Each act has a list of put-away rooms at game +0xd8 + 4 x act, by x going down.
 | `FUN_005418c0` | takes the node of a room that's coming back out of the list, handing over its items and its other units | not needed |
 | `FUN_00541c50` | drops the first record of a class in an act, with its minion list and map AI | not needed |
 | `FUN_00541d20` | finds a room's node by its corner, or makes one, behind those with the same x | not needed |
-| `FUN_005429b0` | is a dead one of a class at a spot, in a room up or put away? See [check-dead-monster-at-coords.md](check-dead-monster-at-coords.md) | not ported: d2d never asks |
+| `FUN_005429b0` | is a dead one of a class at a spot, in a room up or put away? See [check-dead-monster-at-coords.md](check-dead-monster-at-coords.md) | `catapult_spotter` (`ai/act5.cpp`), for a catapult's spotter |
 | `FUN_00543140` | `FUN_00541c50` for a monster, the same on the other units' list for the rest. Quests call it to take away an Ancient, Cain, Anya or Nihlathak while put away | not needed |
 
 d2d keeps every monster of a level in memory (`Fight::monsters`, and
 `Fight::kept` for the other levels); `sweep_idle_rooms` only lets go of a room's
-tiles. So there's no list to search, and a quest takes its monster out of those.
+tiles. So there's no list to search: a catapult's spotter looks for its dead
+catapult in the same `Fight::monsters` whether the room is up or not, and a
+quest takes its monster out of those.
 
 ## Where d2d differs
 
