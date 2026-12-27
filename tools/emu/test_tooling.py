@@ -60,6 +60,14 @@ class CallRegisterTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "unknown x86 register"):
             machine.call(0x401000, regs={"not_a_register": 1})
 
+    def test_call_rejects_a_stop_before_returning(self):
+        machine = self.machine()
+        machine.mu.reg_write(UC_X86_REG_EIP, 0x401234)
+        machine.call(0x401000, limit=7)  # intentional stops stay compatible
+        machine.mu.reg_write(UC_X86_REG_EIP, 0x401234)
+        with self.assertRaisesRegex(RuntimeError, "before returning"):
+            machine.call(0x401000, limit=7, require_return=True)
+
 
 class CacheTests(unittest.TestCase):
     def test_mpq_cat_reports_missing_file_distinctly(self):
