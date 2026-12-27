@@ -3,6 +3,7 @@
 # D2Decomp
 
 [![game.exe code progress](https://psi29a.github.io/d2decomped/progress.svg)](https://psi29a.github.io/d2decomped/gaps.html)
+[![ported code an oracle runs](https://psi29a.github.io/d2decomped/checked.svg)](https://psi29a.github.io/d2decomped/gaps.html)
 
 ![D2Decomp widescreen gameplay](https://mindwerks.net/assets/images/2026/10/d2decomp-widescreen-rogue-encampment.png)
 
@@ -50,7 +51,7 @@ but there are still gameplay and fidelity gaps, including skills and the
 uber levels. See the [open gaps](docs/research/re/todo.md) and
 [roadmap](docs/PLAN.md).
 
-The badge is the [gap map](https://psi29a.github.io/d2decomped/gaps.html)'s
+The first badge is the [gap map](https://psi29a.github.io/d2decomped/gaps.html)'s
 estimate of the share of game.exe 1.14d function bytes marked ported or
 verified, based on address citations in the repository, plus the library
 code, stubs, Win32 wrappers, plumbing d2d replaces (docs/research/re/replaced.tsv)
@@ -58,6 +59,10 @@ and Battle.net with its Warden (docs/research/re/out-of-scope.tsv) left out of s
 is not a measure of gameplay
 completeness or a guarantee of correctness. It updates when the gap map is
 published after a push to `main`.
+
+The second badge is about the code d2d has ported: the share of its bytes whose
+game.exe function a script in `tools/emu` really runs, going by the script's
+code. It doesn't say that d2d agreed in every case.
 
 ## Bring your own game
 

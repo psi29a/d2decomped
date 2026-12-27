@@ -33,6 +33,10 @@ constexpr std::uint32_t overlay_once_ms(int rate, int frames) {
     return rate <= 0 || frames <= 0 ? 0 : std::uint32_t((frames * 16 + rate - 1) / rate) * 40;
 }
 
+// The castoverlay a state plays as it comes on, its overlay1 / 2 waiting for its end (FUN_004d9920, a
+// kind 4 node, 9 for an aura state); -1: none, they start at once. `rows`: overlay1..4, castoverlay.
+int state_cast_row(const std::array<int, 5>& rows, bool aura, bool other_aura);
+
 // A unit's one-shot overlays (FUN_00470390 kind 2, played once), newest first as its list at
 // unit +0x2c: a new one takes the one of its row off first (FUN_0046f0c0, the first found),
 // but rows 0x8c..0x8e and 0x9e, which stack; other rows play together. {Overlay.txt row, start}.

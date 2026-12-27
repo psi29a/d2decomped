@@ -157,8 +157,8 @@ second scroll.
   (S->C 0x5d `{0x21, 0x20}` to each) and her unit stays, +0xe3 unset, so the
   caller drops her inactive record (`FUN_00543140(0x20f, 4)`); with no one
   listed the unit is removed and +0xe3 = 1. d2d: act5.cpp's `anya_home` branch
-  (`act5_hide(true)`); the callback's 0x5d isn't sent and what happens to the
-  unit when her level unloads isn't traced. tests/game/test_quest_talkers.cpp.
+  (`act5_hide(true)`); the 0x5d leaves her unclickable for that talker (town-npcs.md "Gone"); what
+  happens to the unit when her level unloads isn't traced. tests/game/test_quest_talkers.cpp.
 - `FUN_005893e0` (into 112 from state 0, into 113 / 114, 20131 heard):
   town Anya removed unless home, town Nihlathak removed, +0x88 = 1. Temple
   (121..124) at state < 5: state 6, Anya home, bit 14 unless 13.
@@ -540,14 +540,16 @@ main menu.
 - The clouds: `missiles_update`'s client do 55 (ai.hpp).
 - Corpse Explode: the BaalThrone think (ai/act5.cpp) spends the corpses.
 - Baal Taunt's sound: `Fight::monster_sounds` (cltstfunc 46).
-- The last portal: `World::movie` 7 -> main.cpp saves and leaves the
-  game (marking `d2xout` seen), plays D2X_OUT, then `Screen::Endgame` in
-  endgame2's layout. A host's 0x61 goes the same way (netgame.cpp).
+- The last portal: the taker's `movie` 7 (not busy, FUN_00535060; busy:
+  home without it or bit 10) -> main.cpp (`World::take_movie`). The lead
+  saves and leaves the game (marking `d2xout` seen), plays D2X_OUT, then
+  `Screen::Endgame` in endgame2's layout. A local co-op partner's D2X_OUT
+  plays on the shared screen and they alone leave (`coop_ending`; no
+  endgame screen, d2d's call). A host's 0x61 goes the same way
+  (netgame.cpp). ponytail: a LAN joiner gets bit 10 and no 0x61, and stays.
   Without bit 13 the portal plays `Fight::impossible`. The screen's skip
   for a character already titled past the game's difficulty isn't kept:
-  the portal needs this game's first clear. Only the lead's portal sets
-  the movie: a co-op partner or LAN joiner goes home with bit 10 and the
-  game goes on (their own leave and screen aren't sent: a ponytail).
+  the portal needs this game's first clear.
 - Not yet: Baal Taunt's missiles draw on the update's rng, not the
   missile's seed; the death missile's distance is the straight line
   (`FUN_006417f0` not traced); the record's +0xc isn't kept.

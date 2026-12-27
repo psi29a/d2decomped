@@ -223,7 +223,7 @@ operations at `+0xa` and the room-membership test do not.
 | `FUN_00538590` | u32 `+0`: the client id | `FUN_0052caf0` reads it for the disconnect path |
 | `FUN_005385f0` | byte `+8`: the player class | `FUN_00532590` passes it as the class to `FUN_00555230`; `FUN_00538620` is its setter |
 | `FUN_00538650` | u16 `+0xa`: set mask `DX` when its stack argument is nonzero, else clear that mask | `FUN_00580ec0` (`00580f7c`) and `FUN_0057fca0` (`0057fd3f`) set 8, the save's died bit (status `+0x24`), with EDX = 8 |
-| `FUN_00538670` | return `u16 +0xa & DX` | `FUN_0052d350` tests bit 0 in its client-timeout check; other callers supply their own masks |
+| `FUN_00538670` | return `u16 +0xa & DX` | `FUN_0052d350` pushes mask 4 at 0x52d396, so its client-timeout check reads bit 2 (host-idle-timeout.md); other callers supply their own masks |
 | `FUN_00538700` | u32 `+0x484`: store the restored unit id in `EDX` | `FUN_0056ae50` stores the unit made from the save's `0x666b` subsection, or `-1` for a null unit; `FUN_005394a0` later resolves values other than 0 and `-1` |
 | `FUN_00538760` | u32 `+0x488`: store `EDX` | `FUN_0056a090` copies save header `+0x2c` here at `0056a1ca..0056a1cf`; `FUN_00538790` reads it back for the save written by `FUN_00568f20`. What those four save bytes mean is not traced |
 | `FUN_005387c0` | u32 `+0x1a8`: the client's **game pointer** (corrected: it is not a unit id) | `FUN_00539a30` stores its ECX there; `FUN_00538ce0` and `FUN_00538f10` read `[+0x1a8] + 0x1c` as the pool id; `0053c54b..0053c554` passes the result as ECX (the game) to `FUN_00552f60`, the unit lookup by type and id |
@@ -626,7 +626,7 @@ pointers. Not run in `tools/emu`. Rows run in address order.
 | `FUN_0052e510` | the same code as celcmp.md's `FUN_00602260` (an item's next) | orphan (stubs.md) |
 | `FUN_0052e530` | the same code as celcmp.md's `FUN_00602310` | orphan (stubs.md) |
 | `FUN_0052e590`, `FUN_0052e5b0` | the same code as celcmp.md's `FUN_00602620` (unlink and delete a record) | orphan (stubs.md) |
-| `FUN_0052e5d0` | the same code as celcmp.md's `FUN_00602a10` (as `FUN_00602620`, then leave `+0x50` when the flag is set) | `FUN_0052e770` (`0x52e84a`, flag −1) |
+| `FUN_0052e5d0` | the same code as celcmp.md's `FUN_00602a10` (as `FUN_00602620`, then leave `+0x50` when the flag is set). Measured 2026-12-23: the unlink goes through `FUN_0052e490` (RET 4), the delete is vtable slot 0 with the record word, and while the flag is clear its answer is the function's; checked by `tools/emu/record_drop_and_unlock.py --mutation-check` | `FUN_0052e770` (`0x52e84a`, flag −1) |
 | `FUN_0052e600` | ECX list, stack item (`ret 4`): the item's next (0 when not positive), then unlinks the item (`FUN_0044f820`) and frees it (`FUN_00412650`, tag `0x70f56c`, line −2). Returns the next | orphan (stubs.md) |
 | `FUN_0052e6b0` | the same code as celcmp.md's `FUN_00603250` (the lookup: `FUN_0052e650(key, +0x44)`) | orphan (stubs.md) |
 | `FUN_0052e710` | the same code as celcmp.md's `FUN_00603400` (enter `+0x50`, look up, leave on a miss) | orphan (stubs.md) |
@@ -1004,7 +1004,7 @@ returned B3 chunks.
   - +9 u32, a value read from a module's memory multiplied by 0xb640de41, i.e. an anti-cheat probe (the code multiplies by -0x49bf21bf). A zero there is fine for TCP.
 - **Pong** (S->C 0x8f, 33 bytes: the id, then 32 zero bytes; `FUN_0053e020`). The host answers every ping
   (`FUN_0052c400` → `FUN_005389a0`), keeps a latency average, and stamps client +0x3d8.
-- **The host has no idle timeout in TCP.** `FUN_0052d350` would drop a client after 45 s without packets, or 10 s in some states. But its condition requires `DAT_00883d50` ≠ 0, i.e. a realm. A TCP host drops a client only when 3 sends in a row fail (`FUN_0052e320`, `FUN_0052e110`), or when the client leaves.
+- **The host has no idle timeout in TCP.** `FUN_0052d350` would drop a client after 45 s without packets, or 10 s in some states (its three rules and their fields: host-idle-timeout.md). But its condition requires `DAT_00883d50` ≠ 0, i.e. a realm. A TCP host drops a client only when 3 sends in a row fail (`FUN_0052e320`, `FUN_0052e110`), or when the client leaves.
 - **Client timeouts** (`FUN_0044eec0`, only for remote types):
   - disconnect if the socket closes (`FUN_0052a640` = 0);
   - disconnect after 300000 ms from start when `DAT_007a0624` is set;

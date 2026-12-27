@@ -17,6 +17,7 @@
 #include <initializer_list>
 #include <optional>
 #include <span>
+#include <string_view>
 #include <utility>
 
 namespace d2d::net::d2gs::scmd {
@@ -462,8 +463,9 @@ auto corpse(std::uint8_t added, std::uint32_t player_id, std::uint32_t corpse_id
 // packet holds the name's first 16 bytes. Deviation: game.exe's copy of a
 // name of 20 bytes or more runs on past the packet, over its stack (bugs.md
 // 104); here it stops at 16.
-// ponytail: after its queue game.exe also calls FUN_00537860, FUN_005387c0,
-// FUN_00552f60 and FUN_0053da90 for the unit; this returns the bytes alone.
+// After its queue game.exe sends the same client the player's party_roster
+// (FUN_0053da90) from that client's unit (FUN_00537860) to the player unit of
+// the id in its game (FUN_005387c0, FUN_00552f60), when there is one.
 auto assign_player(std::uint32_t player_id, std::uint8_t class_id, std::span<const std::uint8_t> name, std::uint16_t x,
                    std::uint16_t y) -> Bytes {
     constexpr std::size_t kNameField = 16;
@@ -478,13 +480,275 @@ auto assign_player(std::uint32_t player_id, std::uint8_t class_id, std::span<con
     return out;
 }
 
+// FUN_0053da90: 13 bytes, 0x75, u32 the other player's unit id (+0xc), u16 its
+// party id (FUN_00554630), u16 its level (stat 0xc), u16 the viewer's relation
+// flags toward it (FUN_0055b350) and u16 the viewer's party button state
+// (FUN_0055b3f0): party.md "The mask bits".
+auto party_roster(std::uint32_t player_id, std::uint16_t party, std::uint16_t level, std::uint16_t relation,
+                  std::uint16_t button) -> Bytes {
+    Bytes out{ 0x75 };
+    put_u32(out, player_id);
+    for (const std::uint16_t word : { party, level, relation, button }) put_u16(out, word);
+    return out;
+}
+
 // FUN_0053c900 (10), 0053d710 (6), 0053d780 (8), 0053d7e0 (15), 0053d8d0
 // (7), 0053d960 (0x15), 0053e060 (0x1a), 0053c8d0 (0x28), 0053d700 (0x61),
-// 0053dfe0 (2): the first n bytes of the structure at EDX, whose first byte
-// the caller set to the id.
+// 0053dfe0 (2), 0053cad0 (0x15, 0x78 trade with), 0053d830 (0x26, 0x5e the
+// quests open in this game), 0053d840 (0x2a, 0x52 the quest log): the first n
+// bytes of the structure at EDX, whose first byte the caller set to the id.
 auto record(std::span<const std::uint8_t> filled, std::size_t size) -> Bytes {
     const auto kept = filled.first(std::min(size, filled.size()));
     return { kept.begin(), kept.end() };
+}
+
+// FUN_0053bc90: FUN_0053bc50's fields under 0x08.
+auto map_hide(std::uint8_t level, std::uint16_t x, std::uint16_t y) -> Bytes {
+    Bytes out = map_reveal(level, x, y);
+    out[0] = 0x08;
+    return out;
+}
+
+// FUN_0053bcd0: DL, u8 a0, u32 a1, u8 a2, u16 a3 (+7), u16 a4 (+9).
+auto assign_warp(std::uint8_t id, std::uint8_t unit_type, std::uint32_t unit_id, std::uint8_t warp_class, Place place) -> Bytes {
+    Bytes out{ id, unit_type };
+    put_u32(out, unit_id);
+    put_u8(out, warp_class);
+    put_u16(out, place.x);
+    put_u16(out, place.y);
+    return out;
+}
+
+// FUN_0053bd10: DL, u8 a0, u32 a1, u16 a2 (+6), a3, a4 (+8, +0xa), u8 a5, a6. It first looks the unit up in the
+// client's game and stops on a fatal error (from 0x53bd41) without one; the caller here has the unit in hand.
+auto assign_object(std::uint8_t id, std::uint8_t unit_type, std::uint32_t unit_id, std::uint16_t object_class, Place place,
+                   std::uint8_t mode, std::uint8_t interact) -> Bytes {
+    Bytes out{ id, unit_type };
+    put_u32(out, unit_id);
+    put_u16(out, object_class);
+    put_u16(out, place.x);
+    put_u16(out, place.y);
+    put_u8(out, mode);
+    put_u8(out, interact);
+    return out;
+}
+
+// FUN_0053e260: 0xa7, DL, u32 a0, u8 a1.
+auto set_state(std::uint8_t unit_type, std::uint32_t unit_id, std::uint8_t state) -> Bytes {
+    Bytes out{ 0xa7, unit_type };
+    put_u32(out, unit_id);
+    put_u8(out, state);
+    return out;
+}
+
+// FUN_0053e290: the same under 0xa9.
+auto end_state(std::uint8_t unit_type, std::uint32_t unit_id, std::uint8_t state) -> Bytes {
+    Bytes out = set_state(unit_type, unit_id, state);
+    out[0] = 0xa9;
+    return out;
+}
+
+namespace {
+
+// Path types 5 and 6 are the ones after a target, 8 goes out as 0xb.
+auto follows_target(std::uint8_t path_type) -> bool { return path_type == 5 || path_type == 6; }
+auto wire_path_type(std::uint8_t path_type, std::uint8_t following) -> std::uint8_t {
+    if (follows_target(path_type)) return following;
+    return path_type == 8 ? std::uint8_t{ 0xb } : path_type;
+}
+
+// Stat 0x43 held to an i16.
+auto wire_velocity(std::int32_t velocity) -> std::uint16_t {
+    return static_cast<std::uint16_t>(std::clamp<std::int32_t>(velocity, -0x8000, 0x7fff));
+}
+
+} // namespace
+
+// FUN_0053b710: DL, u32 a0, u8 a1, u16 a2, a3, u8 a4 (+0xa), +0xb 0, the path's type (+0xc), stat 0x43 (+0xd), the
+// path's byte +0x91 (+0xf). It looks the monster up in the client's game for those and queues nothing without one;
+// the caller here has it in hand.
+auto monster_to_xy(std::uint8_t id, const MonsterMove& move, Place aim, Place path_end) -> Bytes {
+    const Place goal = follows_target(move.path_type) ? path_end : aim;
+    Bytes out{ id };
+    put_u32(out, move.monster_id);
+    put_u8(out, move.command);
+    put_u16(out, goal.x);
+    put_u16(out, goal.y);
+    put_u8(out, move.flag);
+    put_u8(out, 0);
+    put_u8(out, wire_path_type(move.path_type, 1));
+    put_u16(out, wire_velocity(move.velocity));
+    put_u8(out, move.path_byte);
+    return out;
+}
+
+// FUN_0053b5f0: DL, u32 a0, u8 a1, the monster's x, y (+6, +8), u8 a2, u32 a3 (+0xb), u8 a4 (+0xf), +0x10 0, the
+// path's type (+0x11), stat 0x43 (+0x12), the path's byte +0x91 (+0x14). Without the monster game.exe reads a null
+// unit; the caller here has it in hand.
+auto monster_to_unit(std::uint8_t id, const MonsterMove& move, Place from, std::uint8_t target_type, std::uint32_t target_id)
+    -> Bytes {
+    Bytes out{ id };
+    put_u32(out, move.monster_id);
+    put_u8(out, move.command);
+    put_u16(out, from.x);
+    put_u16(out, from.y);
+    put_u8(out, target_type);
+    put_u32(out, target_id);
+    put_u8(out, move.flag);
+    put_u8(out, 0);
+    put_u8(out, wire_path_type(move.path_type, 2));
+    put_u16(out, wire_velocity(move.velocity));
+    put_u8(out, move.path_byte);
+    return out;
+}
+
+// FUN_0053d530: 0x4c, or 0x99 when a6 != 0; DL, u32 a0, u16 a3 (+6), u8 a5 (+8), u8 a1, u32 a2 (+0xa), u16 a4
+// (+0xe). It looks the target up in the client's game: one that's there, in none of the rooms near the client's
+// player (or the player in no room), makes it FUN_0053d4d0's packet at the target's place.
+auto skill_on_unit(std::uint8_t caster_type, std::uint32_t caster_id, std::uint8_t target_type, std::uint32_t target_id,
+                   std::uint16_t skill, std::uint16_t word_e, std::uint8_t level, bool alternate,
+                   std::optional<Place> unseen_at) -> Bytes {
+    if (unseen_at) return skill_at_xy(caster_type, caster_id, unseen_at->x, unseen_at->y, skill, word_e, level, alternate);
+    Bytes out{ static_cast<std::uint8_t>(alternate ? 0x99 : 0x4c), caster_type };
+    put_u32(out, caster_id);
+    put_u16(out, skill);
+    put_u8(out, level);
+    put_u8(out, target_type);
+    put_u32(out, target_id);
+    put_u16(out, word_e);
+    return out;
+}
+
+// FUN_0053c4a0: 0x21, the unit's type, u8 a2, its id (+3), u16 a0 (+7), u8 a1 (+9), the skill's bonus levels (+0xa,
+// FUN_00644300). With no client given it sends a monster's to its leader's; who gets it is the caller's here.
+// Deviation: game.exe never writes +0xb, so a byte of its stack goes out; zero here. The client doesn't read it.
+auto skill_level(std::uint8_t unit_type, std::uint32_t unit_id, std::uint16_t skill, std::uint8_t base, std::uint8_t bonus,
+                 std::uint8_t byte_2) -> Bytes {
+    Bytes out{ 0x21, unit_type, byte_2 };
+    put_u32(out, unit_id);
+    put_u16(out, skill);
+    put_u8(out, base);
+    put_u8(out, bonus);
+    put_u8(out, 0);
+    return out;
+}
+
+// FUN_0053c5d0: 0x94, u8 the count (fatal at 0x100 or more, from 0x53c5ee), the unit's id (+2), then u16 skill and
+// u8 base level (FUN_006442a0 without the bonus) for each of the unit's list, in its order.
+auto skill_list(std::uint32_t unit_id, std::span<const SkillEntry> skills) -> std::optional<Bytes> {
+    if (skills.size() >= 0x100) return std::nullopt;
+    Bytes out{ 0x94, static_cast<std::uint8_t>(skills.size()) };
+    put_u32(out, unit_id);
+    for (const auto& entry : skills) {
+        put_u16(out, entry.skill);
+        put_u8(out, entry.level);
+    }
+    return out;
+}
+
+namespace {
+
+// The part of a text before its NUL, which is all a C string holds.
+auto c_text(std::string_view text) -> std::string_view { return text.substr(0, text.find('\0')); }
+auto put_c_text(Bytes& out, std::string_view text) -> void {
+    for (const char letter : c_text(text)) put_u8(out, static_cast<std::uint8_t>(letter));
+    put_u8(out, 0);
+}
+
+} // namespace
+
+// FUN_0053c940 (EDX the player, a0 its client): 0x5b, u16 the length, the player's id (+3), class (+7), name (+8),
+// level (+0x18, stat 0xc), party (+0x1a, FUN_00554630), two zero words, the client's word +0x45e (+0x20), then its
+// strings at +0x460 (four bytes) and +0x464 (28 bytes, up to the byte at +0x480). It copies the second with no bound:
+// both are held to their fields when the player joins, FUN_00532690 (0x532960..0x532985), which ends the first after 3
+// characters at most and the second after 27. Here each is cut at its field, so the length always fits its u16.
+// Deviation: game.exe's name copy has no bound, so one of 16 bytes or more runs over the fields after it; cut here.
+// After its queue game.exe also sends the player's pets (0x7a / 0x81) to the client told: the caller's here.
+auto player_joined(const PlayerJoin& join) -> Bytes {
+    constexpr std::size_t kFirstField = 4, kSecondKept = 27;
+    Bytes out{ 0x5b };
+    put_u16(out, 0);
+    put_u32(out, join.player_id);
+    put_u8(out, join.class_id);
+    put_name(out, c_text(join.name), 16);
+    put_u16(out, join.level);
+    put_u16(out, join.party);
+    put_u32(out, 0);
+    put_u16(out, join.word_20);
+    put_c_text(out, join.first.substr(0, kFirstField));
+    put_c_text(out, join.second.substr(0, kSecondKept));
+    out[1] = static_cast<std::uint8_t>(out.size());
+    out[2] = static_cast<std::uint8_t>(out.size() >> 8);
+    return out;
+}
+
+// FUN_0053d9c0: 0x65, u32 EDX, u16 a0.
+auto roster_key(std::uint32_t player_id, std::uint16_t key) -> Bytes {
+    Bytes out{ 0x65 };
+    put_u32(out, player_id);
+    put_u16(out, key);
+    return out;
+}
+
+// FUN_0053db90: 0x82, the owner's id, its name (+5, bound 16), u32 a0 (+0x15), u32 a1 (+0x19). It finds the portal a0
+// and its owner in the client's game and sends nothing without both; the caller here has them.
+// Deviation: game.exe never writes the bytes after the name's NUL, so its stack's go out; zero here.
+auto portal_owner(std::uint32_t owner_id, std::string_view name, std::uint32_t here_id, std::uint32_t there_id) -> Bytes {
+    Bytes out{ 0x82 };
+    put_u32(out, owner_id);
+    put_name(out, c_text(name), 16);
+    put_u32(out, here_id);
+    put_u32(out, there_id);
+    return out;
+}
+
+// FUN_0053ddc0: 0x8b, u32 EDX, u8 a0.
+auto relationship(std::uint32_t player_id, std::uint8_t state) -> Bytes {
+    Bytes out{ 0x8b };
+    put_u32(out, player_id);
+    put_u8(out, state);
+    return out;
+}
+
+// FUN_0053de50 (ECX the player told): 0x8c, u32 EDX, u32 a0, u16 a1.
+auto player_relation(std::uint32_t player_id, std::uint32_t toward_id, std::uint16_t flags) -> Bytes {
+    Bytes out{ 0x8c };
+    put_u32(out, player_id);
+    put_u32(out, toward_id);
+    put_u16(out, flags);
+    return out;
+}
+
+// FUN_0053df00 (ECX the player told, EDX the player): 0x8d, its id (-1 for none), its party (FUN_00554630).
+auto assign_party(std::uint32_t player_id, std::uint16_t party) -> Bytes {
+    Bytes out{ 0x8d };
+    put_u32(out, player_id);
+    put_u16(out, party);
+    return out;
+}
+
+// FUN_0053c750: EDX a record, its bytes 0..9 as they are (id, type, language, unit type, u32 unit id, colour, +9),
+// the name at +0xa (bound 16) and the message at +0x1a (fatal at 0x100 bytes or more, from 0x53c78f), each with its
+// NUL and nothing between.
+auto chat(const ChatLine& line) -> std::optional<Bytes> {
+    constexpr std::size_t kNameKept = 15, kMessageLimit = 0x100;
+    if (c_text(line.message).size() >= kMessageLimit) return std::nullopt;
+    Bytes out{ line.id, line.type, line.language, line.unit_type };
+    put_u32(out, line.unit_id);
+    put_u8(out, line.colour);
+    put_u8(out, line.byte_9);
+    put_c_text(out, line.name.substr(0, kNameKept));
+    put_c_text(out, line.message);
+    return out;
+}
+
+// FUN_0053c850: the 0x28 bytes at EDX, fatal (from 0x53c88a) when the name at +8 is 0x10 bytes or longer.
+auto event_message(std::span<const std::uint8_t> filled) -> std::optional<Bytes> {
+    constexpr std::size_t kRecord = 0x28, kName = 8, kNameField = 16;
+    if (filled.size() < kRecord) return std::nullopt;
+    const auto name = filled.subspan(kName, kNameField);
+    if (std::ranges::find(name, std::uint8_t{ 0 }) == name.end()) return std::nullopt;
+    return record(filled, kRecord);
 }
 
 } // namespace d2d::net::d2gs::scmd

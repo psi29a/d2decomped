@@ -839,7 +839,7 @@ Object events (table 0x6e19b0):
 - Rows: 9 entries of 5 bytes at 0x7bf03c: {u32 levelId, u8 enabled}.
 - Per act, the index range comes from the 11-byte table at 0x7224b1 (+4 first, +5 last index).
 - A row is enabled iff its bit is set and levelId ≠ the current level. The current level's row is shown but disabled.
-- Hit test FUN_0049c510 (EBX = mx, EDI = my): row i hits if enabled and x ∈ [rx, rx+0x118), y ∈ [ry, ry+0x1e), with rect {rx, ry} = 0x7224f8 + i*24. Returns i or -1.
+- Hit test FUN_0049c510 (EBX = mx, EDI = my): row i hits if enabled and x ∈ (rx, rx+0x118), y ∈ (ry, ry+0x1e), ends out, with rect {rx, ry} = 0x7224f8 + i*24. Returns i or -1.
 - Mouse-down stores the row in DAT_007bf06d. Mouse-up FUN_0049d010: if it is the same row:
   - FUN_004786a0(CL = 0x49, EDX = DAT_007bf07d, push row.levelId);
   - close the panel (FUN_0049c6c0, FUN_00455f20(0)).

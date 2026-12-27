@@ -33,7 +33,7 @@ position able to pass. Both getters run before any comparison, whatever the four
 ## The callees it reaches
 
 - `FUN_00468730` and `FUN_00468740`: one instruction each, returning `DAT_0x7a6ab0` and `DAT_0x7a6aac`, the cursor's x
-  and y (names.tsv documents both through `cursor_refresh` and `cursor_in_rect`).
+  and y (names.tsv documents both through `cursor_in_rect`).
 
 ## How it is reached
 

@@ -257,9 +257,13 @@ checked: `FUN_00597b00`'s `FUN_00628140(item, 1)` reads item data `+0x14`, a
 different word. d2d has no per-item packets (a host sends each client its View,
 net-packets.md), so it has no reader for the bit; the d2s writer's
 `FUN_006312b0` clears only 0x80000, so the bit could reach a save written
-between the identify and that pass. d2d sets no flag 1 for that reason. Not
-traced: the d2s's own handling of bit 0 in that window, and when the pass
-runs relative to a save.
+between the identify and that pass: the pass is in the frame's `FUN_0053b000`,
+after the unit updates `FUN_0052d440`, whose autosave (`FUN_0052ca10`, every
+0x2000 frames) therefore writes the bit, as can a leave handled before the
+frame. The join clears it again: `FUN_00539760` ends with `FUN_00597b00`
+(0x539a0b), over each inventory item and what's socketed in it. d2d sets no
+flag 1 (no reader, and it saves only between ticks) and clears the table's 8
+flags at the join (`World::take_character`, `test_transient_item_flags`).
 Oracle `tools/emu/item_identify_flag.py --mutation-check`: FUN_00562590's flag
 word (bit 1 on, 0x4000 off), its call order, the transient-0x100000 assert path, and FUN_005979b0 clearing bit 1.
 
@@ -793,7 +797,7 @@ or client-state parity. Recheck with
 | `FUN_004c2340` | Parses the alternate saved-item packet form, removes a matching prior unit, creates the new item with `004c0ff0`, sets its mode to `0x46`, assigns it to the cursor, and updates the inventory/client. |
 | `FUN_004c23e0` | Walks an inventory list and processes entries whose inventory location is equipped or otherwise active. It detaches/reinserts accepted items, updates body location and wielded-weapon state, removes transient flags, and empties the inventory list when traversal finishes. |
 | `FUN_004c2650` | Handles an item packet only when its parsed mode byte is 4; if no matching unit exists, creates it, moves it to the cursor and refreshes the client. A duplicate unit or failed construction takes the assert path. |
-| `FUN_004c2810` | Removes the located item from its existing owner/equipment when applicable, recalculates equipment state, constructs the packet's replacement item, and refreshes the client. It asserts for owner type 0 and when owner type 1 has no client player; other owner types proceed to replacement construction without that equipment-removal path. |
+| `FUN_004c2810` | S->C 0x9c action 3, an item lying on the ground. A unit of that id is removed first: in mode 1 off the client player's body (asserting with no client player, line 0x3e9), in mode 0 it asserts (line 0x3fd). Then the item is built from the packet; no mode change. Run in the emulator: [item-units-verified.md](item-units-verified.md). |
 | `FUN_004c2ad0` | Processes an item update against the current player. Depending on item flags, updates an existing item or constructs a replacement, applies the packet's item location and coordinates, triggers an equip recalculation for a matching player item, then refreshes the client and inventory. |
 | `FUN_004c2c80` | Processes an item action for a player or other unit. If an item belongs to the player, updates its location/equipment and derived stats; branches on item flags to place a replacement on the cursor or remove the item, then refreshes inventory and local UI state. |
 | `FUN_004c3380` | Handles an equipment-location update. Selects the hand slot, removes the old equipped item, inserts the new item and recomputes equipped stats; for the local player it also updates cursor-item state and clears hand-specific globals for locations 4 and 5. |

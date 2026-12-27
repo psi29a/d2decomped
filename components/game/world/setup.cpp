@@ -29,6 +29,7 @@
 #include <quests.hpp>
 #include <replenish.hpp>
 #include <rules.hpp>
+#include <set_list.hpp>
 #include <skills.hpp>
 #include <tome_count.hpp>
 #include <uniques.hpp>
@@ -303,6 +304,7 @@ auto World::monster_colour(const Monster& monster, bool friendly_pet) const -> i
         return colour >= 30 ? 2 : colour;
     }
 
+// A save's character made this game's: the loader (FUN_0056b180) and the join's passes (FUN_00539760).
 auto World::take_character(const Character& entering) -> void {
         actor->character.character_class = entering.character_class; actor->character.name = entering.name;
         actor->character.appearance = entering.appearance; actor->character.items = entering.items; actor->character.stats = entering.stats; actor->character.panel = entering.panel;
@@ -312,6 +314,13 @@ auto World::take_character(const Character& entering) -> void {
         actor->sent_log = {};
         actor->sent_log_joined = false;
         for (auto& quest_bits : actor->character.header.quests) d2d::rules::quest_bits_loaded(quest_bits);   // the save loader's FUN_0065c4d0(.., 1)
+        // The join's InvMode pass (FUN_00539760 -> FUN_00597b00, 0x539a0b) clears the transient item flags a save
+        // can hold (the table at 0x738c4c FUN_005979b0 walks), on each item and what's socketed in it.
+        constexpr std::uint32_t kTransientItemFlags = 0x20 | 0x2 | 0x8 | 0x80 | 0x40 | 0x1 | 0x200 | 0x40000;
+        for (auto& item : actor->character.items) {
+            item.flags &= ~kTransientItemFlags;
+            for (auto& socketed : item.socketed_items) socketed.flags &= ~kTransientItemFlags;
+        }
         for (auto& item : actor->character.items) item.id = -1;   // made anew in this game, each a new unit (FUN_00558cb0)
         const int kept = d2d::rules::wield_settle(game_data->rules, actor->character.items);
         item_ids();                                    // the kept weapon is its unit id (FUN_006233a0)
@@ -324,6 +333,9 @@ auto World::take_character(const Character& entering) -> void {
         for (auto& item : actor->character.items) d2d::rules::replenish_arm(game_data->rules, item);   // each saved item made: FUN_00558cb0 -> FUN_00558530 / FUN_00558580
         for (auto& item : actor->character.merc_items) d2d::rules::replenish_arm(game_data->rules, item);   // the merc's "JM" list: the same item loader
         settle_requirements(*game_data, actor->character);   // the join: FUN_0052d440 -> FUN_0055df00 -> FUN_0055dbc0
+        // The merc is made with unit flag 0x200 (FUN_00573270), so its items' load ends with the pass too
+        // (FUN_0056ac10 -> FUN_0055df00): its set pieces go on again, so their hooks are filed last.
+        d2d::rules::restamp_worn_sets(actor->character.merc_items);
         // A new game keeps the life and mana the save held, exactly, fraction
         // and all, even above the maximum: game.exe's loader FUN_0056b180 reads
         // stats 6 and 8 after the stat block (0x56b283, 0x56b28f) and sets them
@@ -458,27 +470,29 @@ auto World::raise_golem(std::uint32_t now_ms) -> void {
 // A talker's node goes as it leaves the level or the game (d2d's call: game.exe's
 // FUN_00579130 resets a talker, then unlinks it through FUN_00572e00; its callers
 // FUN_005350f0 / FUN_005351c0 aren't traced). An emptied list goes with it.
-// ponytail: the 0x62 each talker is sent when a quest clears an NPC's list
-// (FUN_0053d6d0: the client shuts its NPC window, 0x4b5320) has no event in
-// d2d's session, and the callback's 0x5d quest alert (FUN_00589070 /
-// FUN_00592880) isn't sent.
 void World::drop_talker(int player_id) {
     if (auto* player = player_by_id(player_id)) release_orifice(*player);   // FUN_005350f0 / FUN_00555500 end any interaction
     for (auto& [npc, list] : npc_talkers) list.remove(player_id);
     std::erase_if(npc_talkers, [](const auto& entry) { return entry.second.talkers.empty(); });
 }
 
-// A quest takes an NPC away (FUN_00573180, flag 0, no callback): the NPC's
-// talkers, newest first, are told (FUN_0053d6d0 DL 0x62) and reset
-// (FUN_00554190: their interaction ends, d2d's `talking`), then the list is
-// empty (FUN_00572dc0). True when anyone was listed.
-auto World::clear_talkers(int level_id, int npc) -> bool {
+// A quest takes an NPC away (FUN_00573180): each of the NPC's talkers, newest
+// first, is sent S->C 0x62 (FUN_0053d6d0: the client shuts its NPC window,
+// 0x4b5320; ev::OpenUI::shut) and reset (FUN_00554190: their interaction ends,
+// d2d's `talking`), then gets the callback's packet if there is one
+// (`unclickable`: FUN_00589070 / FUN_00592880's 0x5d, ev::OpenUI::unclickable);
+// then the list is empty (FUN_00572dc0). True when anyone was listed.
+auto World::clear_talkers(int level_id, int npc, bool unclickable) -> bool {
     const auto found = npc_talkers.find({ level_id, npc });
     if (found == npc_talkers.end()) return false;
     const auto ids = found->second.clear();
     npc_talkers.erase(found);
     for (const int id : ids)
-        if (auto* player = player_by_id(id)) std::ranges::replace(player->talking, npc, -1);
+        if (auto* player = player_by_id(id)) {
+            std::ranges::replace(player->talking, npc, -1);
+            player->events.push_back(ev::OpenUI{ ev::OpenUI::shut, npc });
+            if (unclickable) player->events.push_back(ev::OpenUI{ ev::OpenUI::unclickable, npc });
+        }
     return !ids.empty();
 }
 
@@ -531,6 +545,7 @@ auto World::enter(const Character& entering) -> void {
         fight.heroes.assign(1, &lead());
         lead().portal_pair = 0;
         lead().player.client_seeded = false;          // its client unit made anew (make_client_players)
+        lead().movie = -1;                            // the last game's cinematic with it
         loot.next_id = 1;                             // a new game's counters start at 0 (FUN_00530930: game +0x90 .. +0xa4)
         take_character(entering);
         stocks.clear();

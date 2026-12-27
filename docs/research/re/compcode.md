@@ -204,7 +204,13 @@ d2d: `rules::draw_weapon_class` (`rules::unit_weapon_class` through `rules::play
 `tests/test_player_cof_class.cpp`; `tools/emu/player_cof_class.py` runs `FUN_0064f5b0` over the 14 tokens x 20
 modes against it). `Scene::composite` takes the class (its cache keyed by it): the hero's draw (`session/draw.cpp`,
 `view_seq`) passes it off the worn items, and a corpse, in mode 0's look, `hth`. Another player
-(`net.cpp`, `View::others`) still draws by the look bytes' class: not traced (the View carries no items).
+(`net.cpp`, `View::others`) still draws by the look bytes' class, which game.exe does not: `FUN_0046e740`
+takes the unit being drawn (EAX) and hands `FUN_0064fa00` that unit's own inventory (`+0x60`), whoever
+it is; the one exception is a disguised unit (`+0xc8` bit 3) with state 0x25, which takes the inventory
+of `FUN_004639d0`'s unit. It is called from the unit draws (`FUN_0046e8d0`, `FUN_0046e980`,
+`FUN_0046ea50`, `FUN_0046fa80`, `FUN_00470610`). So another player's class is the same
+`FUN_0064f060` answer over the items the client holds for them. Not ported: d2d's `View::OtherPlayer`
+carries no items or class. Which items the server sends a client for another player was not traced.
 
 ## Disguise: `FUN_00645270`, `FUN_00645190`
 

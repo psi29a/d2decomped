@@ -64,6 +64,22 @@ int main() try {
     const auto doubled = player_blow(pet, target, 99, crit_seed);
     check(plain.hit && doubled.phys_fine == plain.phys_fine * 2, "a pet's critical hit isn't twice the plain one");
     check(!plain.monster_crit && doubled.monster_crit, "the doubled record isn't marked");
+    // The critical hit's roll is the record's, before the strike hooks: the wearer's Crushing Blow draws after it.
+    int apart = 0;
+    for (std::uint32_t start = 1; start <= 200; ++start) {
+        auto hireling = simple_fighter(10, 30, 100000);
+        Rng record{ start }, whole{ start };
+        const auto bare = player_blow(hireling, target, 99, record);
+        if (!bare.hit) continue;
+        Rng hooks_first = record;
+        hireling.monster_crit = 50; hireling.crushing = 50;
+        const auto blow = player_blow(hireling, target, 99, whole);
+        const bool crit = record.next() % 100u < 50u, crush = record.next() % 100u < 50u;
+        check(blow.monster_crit == crit && blow.crushing == crush, "the hook drew before the critical hit's roll");
+        check(whole.low == record.low && whole.high == record.high, "the critical hit and the hook aren't one draw each");
+        apart += (hooks_first.next() % 100u < 50u) != crush;
+    }
+    check(apart > 0, "no seed tells the two orders apart");
     if (failures) return 1;
     std::puts("ok");
     return 0;

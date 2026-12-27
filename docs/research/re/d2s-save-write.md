@@ -13,7 +13,7 @@ writers don't touch data +0x2c). Re-check with
 
 | Address | Name | Reading | d2d |
 |---|---|---|---|
-| `FUN_00569ad0` | `d2s_save_write` | The .d2s writer: sequences one character's record into the caller buffer — six section writers over a cursor cell, two `items_write_at` passes over separate cells joined by a clamp formula, the corpse section between them and again after, and under a gate on the context's +0x70 word the "jf"/"kf" pet pairs; stores the written size in the caller's word and the buffer's +8, its save checksum answer in the buffer's +0xc; returns 0 or the failing writer's code, 2 for a null record or one whose first word is nonzero. `tools/emu/d2s_save_write.py` runs it | counterpart in shape: `write_save` (components/d2s/d2s_write.hpp); not compared |
+| `FUN_00569ad0` | `d2s_save_write` | The .d2s writer: sequences one character's record into the caller buffer — six section writers over a cursor cell, two `items_write_at` passes over separate cells joined by a clamp formula, the corpse section between them and again after, and under a gate on the context's +0x70 word the "jf"/"kf" pet pairs; stores the written size in the caller's word and the buffer's +8, its save checksum answer in the buffer's +0xc; returns 0 or the failing writer's code, 2 for a null record or one whose first word is nonzero. `tools/emu/d2s_save_write.py` runs it | `write_save` (components/d2s/d2s_write.hpp): the same file, but for the two differences under "The whole file" |
 
 The **d2d** column is as in [game-frontier.md](game-frontier.md).
 
@@ -92,6 +92,38 @@ count and at `--count 1` (runs of 2026-12-21: ok 1012 and ok 13 cases; each
 mutation printed "caught").
 
 Run: `cd tools/emu && .venv/bin/python d2s_save_write.py --exe /path/to/game.exe --mutation-check`
+
+## The whole file
+
+`tools/emu/d2s_whole_file.py` runs the writer with the list writers under it
+for real (`FUN_005697b0`, `FUN_005697f0`, `FUN_005699a0`, `FUN_00569a00`) and
+the checksum; the six section writers, the inventory walk and one item's bytes
+(`FUN_006313e0`) are the oracle's. `tests/test_d2s_whole_file.cpp` holds
+`write_save` to its sizes and checksums. d2d differs twice:
+
+- **A corpse's 12 bytes.** A dword the writer never sets (`0x56994e` reads it
+  from its own frame), then the corpse's x and y. The reader steps over all 12
+  (`FUN_0056a830`). d2d writes zeros.
+- **A file past 0x2000 bytes.** Every caller passes that limit. The first items
+  pass measures the lists in a 0x8000-byte scratch; when they don't fit, the
+  second gives the player's items only what the corpse and the pets leave. The
+  item that doesn't fit makes `FUN_006313e0` answer 0, and `FUN_005316d0` ends
+  the process (line 0x75c, `0x53171b`): the game closes, the save on disk is
+  the last one. d2d writes the whole file and reads it back; game.exe reads
+  only 0x2000 bytes of it (`FUN_005344b0`).
+
+### The pets' readers
+
+| Address | Reading | d2d |
+|---|---|---|
+| `FUN_0056ac10` | Stack: merc unit or 0, `&cursor`, end, version, error out; ECX the game. A classic game, or no room for the tag: 0, nothing moved. A tag other than "jf": 0x16. With a merc its item list follows (`FUN_0056a7e0`; an error is 0x16 too), goes on it, and a living merc's life (stat 6) is filled to its maximum. | `parse_merc`; the life in `Fight::merc_joins`. A save without "jf" loads with no merc items instead of being refused |
+| `FUN_0056ae50` | Stack: `&cursor`, end, version; ECX the game, EDX the player. A classic game, or no room: 0, nothing moved. A tag other than "kf": 0x17. Then a byte: 0 no golem, else its item (`FUN_0056ace0`); 0x17 when the player has no Iron Golem skill or the item doesn't read. | `parse_golem`; without the skill the save loads (deviations.md) |
+
+The oracle runs both on the files it wrote, down to the making of one item
+(`FUN_00558cb0`), and their refusals; the test holds the C++ readers to the
+same ends.
+
+Run: `cd tools/emu && uv run python d2s_whole_file.py --mutation-check`
 
 ## Plumbing d2d does its own way
 

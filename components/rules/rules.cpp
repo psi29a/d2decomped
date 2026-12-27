@@ -1663,8 +1663,11 @@ void heal(d2d::d2s::Stats& stats) {
     stats.values[kStamina] = std::max(stats.values[kStamina], stats.values[kMaxStamina]);
 }
 
+// A weapon-switch slot's item (11 / 12) stays: C->S 0x1c takes slots 1..10 (FUN_0054aec0), 0x19 a stored item
+// (FUN_00549150), 0x24 a belt one (FUN_005492f0); tools/emu/item_packet_gates.py.
 bool pick_up(std::vector<d2d::d2s::Item>& items, std::optional<d2d::d2s::Item>& held, std::size_t index) {
     if (held || index >= items.size()) return false;
+    if (items[index].location == d2d::d2s::item_location::kEquipped && items[index].slot > d2d::d2s::body_location::kLast) return false;
     held = std::move(items[index]);
     items.erase(items.begin() + std::ptrdiff_t(index));
     return true;

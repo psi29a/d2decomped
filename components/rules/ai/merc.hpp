@@ -293,7 +293,8 @@ MercAttack merc_attack(const MercFightView& view, int& chance_growth, int x, int
 // or polearm (338, the desert guard), a shield or a one-handed sword (359,
 // the iron wolf), a one-handed axe (560) or a sword (561), the two
 // barbarians also a primal helm; then its strength, dexterity and level
-// against the item's (FUN_0062eaf0, meets_stats). Where it goes: the head,
+// against the item's (FUN_0062eaf0, meets_stats). Another class's item is
+// refused, but a barbarian's by the barbarian mercs. Where it goes: the head,
 // the torso, a shield the left hand, the rest the right.
 [[nodiscard]] int merc_slot(const Tables& tables, const d2d::d2s::Item& item, int merc_class, int str, int dex, int level);
 

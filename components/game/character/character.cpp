@@ -194,8 +194,10 @@ std::vector<d2d::d2s::ItemProp> gear_props(const GameData& game_data, const std:
 // FUN_0055c2c0) and filled row by row, so it's filed before that piece's keys and in its rows' order; the piece is
 // the one that last went on (rules::set_list_piece), whatever was put on after it.
 // The low 16 bits order what one piece pushes: a set's rows 0.., then the item's own list, then a loaded item's gems.
-// ponytail: a mercenary's items (FUN_0056ace0, FUN_0054ced0) and the level-up relink of a set's list (FUN_0055f500
-// walks type 4 units only, so game.exe leaves the owner's set list alone; rules::relink_hooks takes it too) aren't traced.
+// A mercenary's go the same way, and its moves and revive relink them (docs/research/re/hireling.md "Its items' event
+// hooks").
+// ponytail: FUN_0055f500 walks type 4 units only, so game.exe's level-up relink leaves the owner's set list alone;
+// rules::relink_hooks takes it too.
 std::vector<d2d::rules::HungProp> gear_hung_props(const GameData& game_data, const std::vector<d2d::d2s::Item>& items) {
     constexpr std::uint64_t kOwn = 0x8000;
     const auto place = [&](const d2d::d2s::Item& item) { return std::uint64_t(item.set_stamp) << 32 | std::uint64_t(&item - items.data()) << 16; };

@@ -35,9 +35,10 @@ namespace d2d::rules {
 // The corpse (FUN_0057f700) frees with (.., 1, 1) too, through FUN_0057f410,
 // with no pass after it; but its loop takes every worn piece off the player
 // (each hand index), so no piece is left to give a partial bonus: d2d's
-// World::Player::Corpse takes all the items, the same. A merc's moves
-// (FUN_0054ced0, FUN_0054d130) run no pass (FUN_0055dbc0 takes a player or
-// unit flag 0x200), and d2d's merc has no set list at all (merc_gear).
+// World::Player::Corpse takes all the items, the same. A merc is made with
+// unit flag 0x200 (FUN_00573270, +0xc4 |= 0x4020200), which FUN_0055dbc0
+// takes as it takes a player, so its load (FUN_0056ac10) and moves
+// (FUN_0054ced0, FUN_0054d130) run the pass too.
 // A piece's stats going on rebuild its set's list with it (stamp, list back).
 // FUN_0055c460 and FUN_0055fe60 only call FUN_0055c2c0 (the latter with 0).
 void stats_on(std::vector<d2d::d2s::Item>& items, d2d::d2s::Item& item) {
