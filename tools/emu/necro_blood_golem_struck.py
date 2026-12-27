@@ -79,6 +79,7 @@ def sweep(world, mutation=None):
 
 def main():
     """Run the checks, print the frozen rows with --inc, or the mutants with --mutation-check."""
+    skill_rig.usage("--mutation-check")
     world = World()
     count = sweep(world)
     skill_rig.check(isinstance(count, int), count)

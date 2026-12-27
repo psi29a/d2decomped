@@ -54,6 +54,7 @@ def sweep(rig, record, mutation=None):
 
 def main():
     """Run the checks, print the frozen rows with --inc, or the mutants with --mutation-check."""
+    skill_rig.usage("--mutation-check", "--inc")
     rig = skill_rig.Rig({ROW: ("", 1)})
     record = rig.e.alloc(0x100)
     if "--inc" in sys.argv:

@@ -8,6 +8,7 @@ words it pops. Each call appends (address, registers..., stack words...) to `log
 (a number, or a callable of the logged tuple).
 """
 import struct
+import sys
 
 from unicorn.x86_const import (UC_X86_REG_EAX, UC_X86_REG_ECX, UC_X86_REG_EDX, UC_X86_REG_EIP, UC_X86_REG_ESP)
 
@@ -17,6 +18,24 @@ REGS = {"c": UC_X86_REG_ECX, "d": UC_X86_REG_EDX, "a": UC_X86_REG_EAX}
 TABLES_PTR = 0x744304            # the loaded data tables' block
 SKILL_STRIDE = 0x23c
 SKILLS = 400
+
+
+def call(e, address, *args, ecx=0, edx=0, regs=None):
+    """EAX of one call that must return within its budget, its `args` popped."""
+    result = e.call(address, *args, ecx=ecx, edx=edx, regs=regs, limit=200_000)
+    if e.mu.reg_read(UC_X86_REG_EIP) != emu.RET_MAGIC:
+        raise SystemExit(f"FUN_{address:08x} did not return within budget")
+    want = emu.STACK + emu.STACK_SIZE - 0x1000
+    if (esp := e.mu.reg_read(UC_X86_REG_ESP)) != want:
+        raise SystemExit(f"FUN_{address:08x} left the stack at {esp:08x}, not {want:08x}")
+    return result
+
+
+def usage(*flags):
+    """Refuse an argument that isn't one of `flags`."""
+    unknown = sorted(set(sys.argv[1:]) - set(flags))
+    if unknown:
+        raise SystemExit(f"usage: {sys.argv[0]} {' '.join(f'[{flag}]' for flag in flags)}; not {unknown}")
 
 
 class Rig:
@@ -64,13 +83,7 @@ class Rig:
     def run(self, address, *args, ecx=0, edx=0, regs=None):
         """EAX of one call, the log cleared first; the callee must pop its `args`."""
         self.log = []
-        result = self.e.call(address, *args, ecx=ecx, edx=edx, regs=regs, limit=200_000)
-        if self.e.mu.reg_read(UC_X86_REG_EIP) != emu.RET_MAGIC:
-            raise SystemExit(f"FUN_{address:08x} did not return within budget")
-        want = emu.STACK + emu.STACK_SIZE - 0x1000
-        if (esp := self.e.mu.reg_read(UC_X86_REG_ESP)) != want:
-            raise SystemExit(f"FUN_{address:08x} left the stack at {esp:08x}, not {want:08x}")
-        return result
+        return call(self.e, address, *args, ecx=ecx, edx=edx, regs=regs)
 
     def called(self):
         """The hooked addresses in call order."""

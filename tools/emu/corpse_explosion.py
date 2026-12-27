@@ -27,6 +27,8 @@ the L- ones); a monster corpse only (unit type 1; a player's, FUN_006253b0's max
 import random
 import sys
 
+import emu
+
 USAGE = "usage: corpse_explosion.py gen N SEED | game < CASES | entry < CASES | compare GAME D2D"
 CORPSE_EXPLOSION = 74
 ROWS = 734                                                              # MonStats rows in 1.14d ([0x744304] +0xa80)
@@ -80,7 +82,9 @@ class Rig:
         e.mu.mem_write(self.game + 0x6a, bytes([1]))
         e.w32(self.game + 0x74, 0)
         e.mu.mem_write(self.game + 0x6d, bytes([difficulty]))
-        e.call(self.entry, CORPSE_EXPLOSION, 1, ecx=self.game, edx=self.owner)
+        e.call(self.entry, CORPSE_EXPLOSION, 1, ecx=self.game, edx=self.owner, limit=2_000_000)
+        if e.mu.reg_read(emu.UC_X86_REG_EIP) != emu.RET_MAGIC:
+            raise SystemExit(f"FUN_{self.entry:08x} did not return within budget")
         signed = lambda v: v - (1 << 32) if v & 0x80000000 else v
         walk, physical, reach2 = self.walk if self.walk else (0, 0, 0)
         return f"{signed(physical)} {signed(self.element)} {signed(walk)} {signed(reach2)}"
