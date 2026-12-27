@@ -180,6 +180,17 @@ client's pick (C->S 0x27). Town Portal's (pSpell 2) has only the second,
 `FUN_005be290`. Re-check: `tools/emu`, `emu.Emu().r32(0x741790 + 8 * n)` and
 `emu.Emu().r32(0x741790 + 8 * n + 4)`, the pair's first and second.
 
+The client's half of that use cursor, `FUN_004c4620` (S->C 0x3f, 8 bytes; traced
+2026-12-26): for code `+1` 0 (Identify) or 2 (the list at `0x727a40`, its count at
+`0x727a48`) it **opens the inventory** when it's shut (`FUN_00453a90(1)` 0, then
+`FUN_00455f20(1, 0, 0)`), before the item is looked up. Then, item found: with skill
+`+6` == -1 its flag 4 goes on, and the use cursor is set (`FUN_00468010(item, code)`).
+Code 0xff with skill -1 opens nothing: flag 4 off, the use mark off (`FUN_004c2180`),
+the cursor off (`FUN_00468070`). `FUN_00455f20` refuses a dead player. So Identify
+from a hotkey, or from a scroll in the belt, brings up the inventory to pick from.
+**Not ported:** d2d sets the pick (`ev::UseCursor`, session/walk.cpp) and leaves the
+inventory shut. Oracle: `tools/emu/cursor_use_inventory.py --mutation-check`.
+
 The pick itself (C->S 0x27, `FUN_00561ed0`) reads nothing while an item
 is in the hand (`FUN_0063c1e0`, 0x561fc6) or the player is in a trade
 (`FUN_005678a0`). On a target off the bags and body (mode 2 and up,

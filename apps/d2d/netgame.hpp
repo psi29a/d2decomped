@@ -174,6 +174,8 @@ struct NetGame {
     float self_x = 0, self_y = 0;     // where the host put us (0x15)
     float host_x = 0, host_y = 0;     // where the host has us now (0x95 / 0x96 / 0x18)
     std::uint32_t waypoint_menu = 0;  // the waypoint whose menu the host opened for us (0x63); 0x49 only then
+    // The host's known waypoints from the last 0x63, till the ClientSession takes them into the character.
+    std::optional<std::array<std::uint8_t, 14>> waypoints_known;
     std::uint32_t walked_ms = 0;      // the host's last word of our walk (0x96), steady ms: still walking
     std::unordered_map<std::uint64_t, Unit> units;
     // A monster command's life and hit class on the unit (S->C 0x69..0x6c, as FUN_004aff60 reads its s[2] / s[6]):
@@ -249,11 +251,13 @@ struct NetGame {
     auto merc_item(std::uint16_t slot) -> void;   // the merc's items (0x61): 0 give the held one, 1..10 take that one
     // The Party screen's (docs/research/re/party.md): its big button
     // (FUN_00479eb0: 0x5e 6 invite / 7 cancel / 8 accept / 9 leave, the
-    // state as game.exe sets it before the host answers) and a relation
-    // flag toggled (0x5d: 1 loot, 2 hear, 4 squelch, 8 hostile).
+    // state as game.exe sets it before the host answers) and a click on
+    // the box of a relation flag (1 loot, 2 hear, 4 squelch, 8 hostile;
+    // 0x5d sends the action instead: 1, 2, 3, 4).
     auto party_button(std::uint32_t player) -> void;
     auto relation(std::uint32_t player, int flag) -> void;
-    auto leave_party() -> void;                   // LEAVE (FUN_00479f60: 0x5e 9)
+    auto leave_party() -> void;                   // LEAVE (FUN_00479fc0: 0x5e 9)
+    auto out_of_party() -> void;                  // FUN_00479f60: our record out of the party, nothing sent
     auto regroup_roster() -> void;                // FUN_00479ab0 on `roster` (PartyRoster::regroup)
     auto trade_gold(std::uint32_t gold) -> void;   // our offer (0x4f 8); an accept up is taken back first (7), as FUN_004b9110 does
     auto trade_settling() const -> bool;   // a trade just ended: the host sends our items again (a cancel: all of them, new ids)
@@ -292,6 +296,7 @@ struct NetGame {
     int den_left = 0;
     int arreat_left = 0;   // DAT_007bf2ac
     bool quest_log_known = false;
+    bool quest_log_answer = false;             // a 0x52 for the ClientSession to take
     // An NPC's quest lines as the host has them for us (0x27 mode 1), for
     // the client to take: what its menu greets with and lists under Talk.
     struct NpcQuest { std::uint32_t id = 0; std::vector<d2d::rules::QuestMsg> lines; };

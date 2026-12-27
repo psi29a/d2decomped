@@ -6,10 +6,13 @@
 #include <d2gs/bit_buffer.hpp>
 #include <d2gs/wire.hpp>
 
+#include <algorithm>
 #include <cstddef>
 #include <cstdint>
 #include <optional>
 #include <span>
+#include <utility>
+#include <vector>
 
 namespace d2d::net::d2gs::s2c {
 
@@ -117,6 +120,59 @@ auto skill_level(std::span<const std::uint8_t> packet) -> std::optional<SkillLev
 auto set_skill(std::span<const std::uint8_t> packet) -> std::optional<SetSkill> {
     if (packet.size() != 13 || packet[0] != 0x23) return std::nullopt;
     return SetSkill{ read_u32(packet, 2), packet[6] != 0, read_u16(packet, 7), read_u32(packet, 9) };
+}
+
+// FUN_0045efa0: from +7, (+6 - 7) bytes of bits: a state (8, 0xff ends), a bit for a stat list, then stats
+// (9, 0x1ff ends) as FUN_0045ee20 reads them; it sets each state (FUN_004d9b20) and removes none
+// (tools/emu/scmd_client.py).
+auto state_snapshot(std::span<const std::uint8_t> packet, std::span<const std::pair<int, int>> send_bits)
+    -> std::vector<SnapshotState> {
+    std::vector<SnapshotState> out;
+    if (packet.size() < 8 || packet[0] != 0xaa || packet[6] < 8) return out;
+    BitReader bits{packet.first(std::min<std::size_t>(packet.size(), packet[6])).subspan(7)};
+    for (;;) {
+        const int state = int(bits.read(8));
+        if (bits.cursor().overflow || state == 0xff) return out;
+        auto& entry = out.emplace_back();
+        entry.state = state;
+        entry.stats = bits.read(1) ? read_state_stats(bits, send_bits) : std::optional{StateStats{}};
+        if (!entry.stats || bits.cursor().overflow) {
+            entry.stats.reset();
+            return out;
+        }
+    }
+}
+
+// FUN_0045da90 (0x95: 8 id, 15 life, 15 mana, 15 stamina, 16 x, 16 y, two bytes) and FUN_0045dbe0 (0x96:
+// 8 id, 15 stamina, 16 x, 16 y, two bytes); nullopt where the packet ends before y (tools/emu/scmd_client.py).
+auto own_vitals(std::span<const std::uint8_t> packet) -> std::optional<OwnVitals> {
+    if (packet.empty() || (packet[0] != 0x95 && packet[0] != 0x96)) return std::nullopt;
+    BitReader bits(packet);
+    bits.read(8);
+    OwnVitals out;
+    if (packet[0] == 0x95) {
+        out.life = std::uint16_t(bits.read(15));
+        out.mana = std::uint16_t(bits.read(15));
+    }
+    out.stamina = std::uint16_t(bits.read(15));
+    out.x = std::uint16_t(bits.read(16));
+    out.y = std::uint16_t(bits.read(16));
+    if (bits.cursor().overflow) return std::nullopt;
+    return out;
+}
+
+// FUN_0045e670 copies the 21 bytes to FUN_0049cf90, which keeps +1 (the object) and hands +5 (16 bytes: u16
+// version, 14 of bits) to FUN_00661030 over the menu's record: version 0x102 as sent, 0 or 0x101 all clear,
+// any other fatal; bit 0 (the Rogue Encampment) always set. The menu's rows come from that record alone
+// (FUN_0049c7f0) (tools/emu/scmd_client.py).
+auto waypoint_list(std::span<const std::uint8_t> packet) -> std::optional<WaypointList> {
+    if (packet.size() != 21 || packet[0] != 0x63) return std::nullopt;
+    const std::uint16_t version = read_u16(packet, 5);
+    if (version != 0 && version != 0x101 && version != 0x102) return std::nullopt;
+    WaypointList out{ .object = read_u32(packet, 1) };
+    if (version == 0x102) std::ranges::copy(packet.subspan(7), out.known.begin());
+    out.known[0] |= 1;
+    return out;
 }
 
 // FUN_0045e890: FUN_00478bb0(ECX the u32 at +8, EDX the u32 at +4, +1, u16 +2,

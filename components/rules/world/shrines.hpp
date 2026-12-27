@@ -15,6 +15,7 @@
 #include <cstdint>
 #include <cstdlib>
 #include <format>
+#include <functional>
 #include <optional>
 #include <string>
 #include <string_view>
@@ -88,9 +89,10 @@ inline std::string_view shrine_state(int code) { return code >= 6 && code <= 15 
 // on (timer 5), not minutes.
 inline std::uint32_t shrine_reset_frames(int reset) { return reset > 0 ? std::uint32_t(reset) * 1200u + 1 : 0; }
 
-// The gem shrine: the first gem in the inventory with a better grade (misc.txt BetterGem) goes up one; with
-// none, a chipped gem, rand(6) on the player's seed.
-std::string gem_shrine(const Tables& tables, std::vector<d2s::Item>& items, Rng& seed);
+// The gem shrine (FUN_00582c40): the gem it drops at the player's feet, and which item goes for it (none for
+// a chipped one). `place` puts a code on the ground, false with no spot.
+struct GemDrop { std::string code; std::optional<std::size_t> taken; };
+GemDrop gem_shrine(const Tables& tables, const std::vector<d2s::Item>& items, Rng& seed, const std::function<bool(const std::string&)>& place);
 
 // FUN_00585b90: a chest's treasure class, "Act %d%s Chest %s" (FUN_0065a2c0:
 // "", " (N)", " (H)"; A..C).

@@ -117,9 +117,12 @@ Beside them, in `.\StrTable\` code with no source string:
   place the second occurs in the first, comparing units below 0x100
   through the table at `0x730578` (ASCII small letters and cp1252's to
   their capitals), or 0. No call, jump or pointer to it.
-- `FUN_00527090` (ECX narrow set of at most 20 characters, stack a
+- `FUN_00527090` (`char_set_has_unit`, ECX narrow set, stack a
   16-bit unit pointer; `ret 4`): 1 when the unit is one of the set's
-  characters (widened byte by byte). `FUN_005271a0` (ECX the set, EDI
+  characters (widened byte by byte), over the units that survive its copy: a
+  longer set keeps its first 19, and one of exactly 20 writes its terminating
+  zero into the cookie word above it (char-set-has-unit.md, bugs.md row 163).
+  `FUN_005271a0` (ECX the set, EDI
   16-bit text): 1 when the text's last unit is in the set (an empty text
   reads the unit before it). The label writer `FUN_005272b0`
   (cursor-units.md) calls them, at `0x52745e` and at `0x527360` /

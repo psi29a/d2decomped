@@ -45,7 +45,6 @@
 #include <cstdlib>
 #include <format>
 #include <functional>
-#include <iterator>
 #include <limits>
 #include <map>
 #include <optional>
@@ -183,16 +182,18 @@ auto Fight::ask(int skill, std::uint32_t now_ms) -> int {
 // path's), and FUN_00645950 walks it to the caster's subtile under the row's mask (rules::start_sight_open).
 // A blocked line returns 0 with no sound (the InTown refusal's FUN_005809d0 is its own branch): nothing paid,
 // no mode. The client's start (FUN_004c6140, 0x4c617d..0x4c61e2) tests the same before its cltstfunc.
-// ponytail: a pet's cast (FUN_005a75c0 -> FUN_0056faf0 -> FUN_0056f640: a Shadow's Psychic Hammer and
-// sentries) and an item's start (+8 & 2, item_casts.cpp) don't ask it yet.
+// A pet's cast (FUN_005a75c0 -> FUN_0056faf0 -> FUN_0056f640: a Shadow's Psychic Hammer and sentries, shadow_cast)
+// and an item's start (+8 & 2, item_cast) ask it from their own caster.
 // A joined client's command carries floats (protocol.cpp), game.exe's a word per axis: a point that isn't
 // finite, or is farther off than any level, is refused before it's turned into subtiles.
-auto Fight::start_sight_open(const d2d::rules::Skill& skill, float target_x, float target_y) const -> bool {
+auto Fight::start_sight_open(const d2d::rules::Skill& skill, float target_x, float target_y,
+                             std::optional<std::pair<float, float>> from) const -> bool {
         if (skill.line_of_sight == 0 || !level) return true;
         constexpr float kFarCells = 65536.f;
         if (!std::isfinite(target_x) || !std::isfinite(target_y) || std::abs(target_x) > kFarCells || std::abs(target_y) > kFarCells) return false;
         auto sub = [](float cells) { return int(std::floor(cells * 5)); };
-        return d2d::rules::start_sight_open(skill.line_of_sight, sub(target_x), sub(target_y), sub(actor->player.x), sub(actor->player.y),
+        const auto [from_x, from_y] = from.value_or(std::pair{ float(actor->player.x), float(actor->player.y) });
+        return d2d::rules::start_sight_open(skill.line_of_sight, sub(target_x), sub(target_y), sub(from_x), sub(from_y),
                                             [this](int at_x, int at_y, int mask) {
                                                 return level->blocked((float(at_x) + 0.5f) / 5, (float(at_y) + 0.5f) / 5, std::uint16_t(mask));
                                             });
@@ -837,36 +838,7 @@ auto Fight::world(bool in_moor, std::uint32_t now_ms, float elapsed, const Crowd
             missile_tick(now_ms);
             // The merc's arrows strike the first live monster they reach.
             const auto reach = [&](float x, float y) { return missile_rooms(*game_data, *level, x, y, &spawning); };
-            // A missile's sounds (FUN_004cd540, FUN_004d2d70): its TravelSound from its first frame,
-            // on it while it flies; its HitSound where it struck (gone before its end).
-            struct Flying { int sound; std::uint32_t dies; float x, y; int hit_sound; };
-            std::vector<Flying> flying;
-            for (auto& missile : missiles) {
-                if (!missile.info) continue;
-                // A row's ProgSound (+0x34) plays only where a client function plays it, never on a loop of its
-                // animation: do 9 (FUN_004d39c0, Meteor's centre with its skill) once at age CltParam1 - 2, FUN_004ba790
-                // first stopping one playing on it (no do-9 row has a TravelSound); do 51's recycler blast at its birth
-                // (missiles_update).
-                // Molten Boulder's (do 47, FUN_004d5950) as each bounce comes off its count (FUN_004da320).
-                // ponytail: the Andariel control's columns (0x4d5310 -> 0x4ce850 at age 0x13b) aren't made.
-                if (const int age = int(now_ms - missile.born) / 40; missile.info->clt_do == 47 && missile.info->prog_sound > 0 && age > 0 && age != missile.prog_sound_phase
-                    && d2d::rules::motion_after(missile.motion, age).bounces < d2d::rules::motion_after(missile.motion, age - 1).bounces) {
-                    cues.cue_on(missile.sound ? unit_key(kSoundOnMissile, missile.sound) : 0, missile.info->prog_sound, now_ms, missile.x, missile.y);
-                    missile.prog_sound_phase = age;
-                }
-                if (missile.info->clt_do == 9) {
-                    const int age = int(now_ms - missile.born) / 40;
-                    if (missile.info->prog_sound > 0 && missile.clt_light_to > 0 && age == std::max(missile.info->clt_params[0], 1) - 2 && age != missile.prog_sound_phase) {
-                        cues.cue_on(missile.sound ? unit_key(kSoundOnMissile, missile.sound) : 0, missile.info->prog_sound, now_ms, missile.x, missile.y);
-                        missile.prog_sound_phase = age;
-                    }
-                }
-                if (missile.sound == 0) {
-                    missile.sound = ++missile_sounds;
-                    cues.cue_on(unit_key(kSoundOnMissile, missile.sound), missile.info->travel_sound, now_ms, missile.x, missile.y, missile.sound);
-                }
-                flying.push_back({ missile.sound, missile.dies, missile.x, missile.y, missile.info->hit_sound });
-            }
+            const auto flying = flight_sounds(now_ms);
             monster_foes(true);                                  // a monster's missile strikes the monsters hostile to its owner (FUN_005a8730)
             // Hit 55 (FUN_005acb60) reads the mana as it stands when the missile lands: Prayer's payments
             // (aura_pulse) come after player_foe's copy.
@@ -946,7 +918,7 @@ auto Fight::world(bool in_moor, std::uint32_t now_ms, float elapsed, const Crowd
                 return pet ? &pet->seed : nullptr;
             }, [&](int owner, int rolled) { leech_shooter(owner, rolled); },
             [&](const Foe& foe, const Missile& missile, d2d::rules::Rng& seed) { vortex_heals(foe, missile, seed, now_ms); },
-            [&](int owner) { if (const int index = monster_index(owner); index >= 0) monsters[std::size_t(index)].undrawn = true; }, &quakes);
+            [&](int owner) { if (const int index = monster_index(owner); index >= 0) monsters[std::size_t(index)].undrawn = true; }, &quakes, screen ? &*screen : nullptr);
             if (actor) {                                         // an Inferno that finds no mana makes no record: out before the hooks read them
                 Hero& was_acting = *actor;
                 for (const auto& side : sides) {
@@ -969,23 +941,12 @@ auto Fight::world(bool in_moor, std::uint32_t now_ms, float elapsed, const Crowd
                 act_as(*side.hero);
                 return_fire(foes[side.at], now_ms);              // the missiles that reached the player just now
             }
-            for (const auto& flown : flying)
-                if (now_ms < flown.dies && !std::ranges::contains(missiles, flown.sound, &Missile::sound))
-                    cues.cue_on(unit_key(kSoundOnMissile, flown.sound), flown.hit_sound, now_ms, flown.x, flown.y);
+            landing_sounds(flying, now_ms);
             for (auto& monster : monsters) {
                 if (near_players(monster.unit.x, monster.unit.y)) monster_sounds(monster, now_ms);
                 else { monster.seq_sounds = 0; monster.skill_sound = -1; }   // a far Jab's event-3 rows and skill start go unheard, not saved for later
             }
-            std::ranges::move(pending, std::back_inserter(missiles));
-            pending.clear();
-            // Each missile its sound id (its identity on the client: View::Shot::sound) before any view sees
-            // it, the frame it's made: its TravelSound starts then too.
-            for (auto& missile : missiles)
-                if (missile.info && missile.sound == 0) {
-                    missile.sound = ++missile_sounds;
-                    cues.cue_on(unit_key(kSoundOnMissile, missile.sound), missile.info->travel_sound, now_ms, missile.x, missile.y, missile.sound);
-                    if (missile.birth_sound > 0) cues.cue_on(unit_key(kSoundOnMissile, missile.sound), missile.birth_sound, now_ms, missile.x, missile.y);   // FUN_004b9a00 on it, no delay
-                }
+            join_pending(now_ms);
             for (const auto& side : sides) {
                 act_as(*side.hero);
                 hurt_side(std::span(foes).subspan(side.at, 2), now_ms);
@@ -1058,7 +1019,8 @@ auto Fight::monster_foe(Monster& monster, std::uint32_t now_ms) -> Foe {
 // Hit 31 (firehead, FUN_005abd70) writes stat 6 on the owner FUN_00552fd0 finds (FUN_00552f60's hash walk by id): a wild
 // Vampire or a revived one. Neither tests the unit's mode, so a dead owner whose unit stays takes the life too: its
 // corpse's stat 6 goes up and it stays a corpse (Monster::alive() reads the mode as well as the life).
-// ponytail: how long a dead unit stays findable (until its corpse is freed) is not traced; d2d's is its Monster entry.
+// ponytail: d2d finds a dead owner for as long as its Monster entry stands. game.exe's goes when its room is freed
+// (missiles.md "When a dead unit leaves the hash"); what else frees a corpse sooner is not traced.
 auto Fight::leech_shooter(int owner, int rolled) -> void {
         const int index = monster_index(owner);
         Monster* shooter = index >= 0 ? &monsters[std::size_t(index)] : pet_monster(owner);

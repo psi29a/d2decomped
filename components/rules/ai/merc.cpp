@@ -6,6 +6,7 @@
 #include "rules.hpp"
 #include "wear.hpp"
 
+#include <d2s.hpp>
 #include <d2s_items.hpp>
 
 #include <algorithm>
@@ -29,6 +30,7 @@ const Hireling* hireling_row(const Tables& tables, bool expansion, int id, int l
     return found;
 }
 
+// The body slot a merc takes `item` in, 0 none (FUN_0054d230, FUN_0062eaf0).
 int merc_slot(const Tables& tables, const d2d::d2s::Item& item, int merc_class, int str, int dex, int level) {
     namespace body = d2d::d2s::body_location;
     const auto* info = info_of(tables, item);
@@ -44,6 +46,11 @@ int merc_slot(const Tables& tables, const d2d::d2s::Item& item, int merc_class, 
     else if (merc_class == 560 && of_type("axe") && !info->two_handed) slot = body::kRightArm;
     else if (merc_class == 561 && of_type("swor")) slot = body::kRightArm;
     if ((merc_class == 560 || merc_class == 561) && of_type("phlm")) slot = body::kHead;
+    // FUN_0062eaf0: a class's item (FUN_0062c0b0) is no merc's, but a barbarian's on the barbarian mercs
+    // (tools/emu/merc_wear.py).
+    if (const int item_class = type_class(tables, info->type);
+        item_class != kNoClass && !(item_class == d2d::d2s::kBarbarian && (merc_class == 560 || merc_class == 561)))
+        return 0;
     if (slot == 0 || !meets_stats(*info, item, str, dex, level, -1, &tables)) return 0;
     return slot;
 }

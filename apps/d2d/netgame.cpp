@@ -4,6 +4,7 @@
 #include "game_api.hpp"
 #include "panels/party.hpp"
 #include "session/item_reconcile.hpp"
+#include "session/roster_click.hpp"
 
 #include <ansi.hpp>
 #include <d2gs/bit_buffer.hpp>
@@ -182,24 +183,27 @@ auto NetGame::party_button(std::uint32_t player) -> void {   // 0x49bad0
 auto NetGame::leave_party() -> void {
     for (const auto& [unit_key, unit] : units)                                    // the party left: autoparty doesn't ask them back
         if (unit.type == 0 && unit.id != self_id && unit.relation == 3 && !std::ranges::contains(no_auto_invite, unit.id)) no_auto_invite.push_back(unit.id);
-    if (auto* own = roster.find(self_id)) {
-        own->party = 0xffff;                                                      // FUN_00479f60: our record out of the party, then the regroup
-        own->relation = 1;
-        if (const auto self = units.find(key(0, self_id)); self != units.end()) { self->second.party = 0xffff; self->second.relation = 1; }
-        regroup_roster();
-    }
-    send({ d2d::net::d2gs::c2s::party(9, self_id) });
+    out_of_party();
+    send({ d2d::net::d2gs::c2s::party(9, self_id) });                             // FUN_00479fc0
+}
+
+auto NetGame::out_of_party() -> void {
+    auto* own = roster.find(self_id);
+    if (!own) return;
+    own->party = 0xffff;
+    own->relation = 1;
+    if (const auto self = units.find(key(0, self_id)); self != units.end()) { self->second.party = 0xffff; self->second.relation = 1; }
+    regroup_roster();
 }
 
 auto NetGame::regroup_roster() -> void { roster.regroup(self_id, d2d::net::d2gs::s2c::roster_by_sort_key(game_flags)); }
 
-auto NetGame::relation(std::uint32_t player, int flag) -> void {   // 0x479da0, 0x479de0
-    auto* record = roster.find(player);
-    const auto unit = units.find(key(0, player));
-    const int flags = (record ? record->flags : unit != units.end() ? unit->second.flags : 0) ^ flag;   // FUN_00479d30; 0x4dc3e0
-    if (record) record->flags = flags;
-    if (unit != units.end()) unit->second.flags = flags;
-    send({ d2d::net::d2gs::c2s::relation(std::uint8_t(flag), (flags & flag) != 0, player) });
+auto NetGame::relation(std::uint32_t player, int flag) -> void {   // FUN_0049b990 (session/roster_click.cpp)
+    const auto click = d2d::client::roster_box_click(roster, self_id, player, flag);
+    if (click.sent.type == 0) return;
+    if (const auto unit = units.find(key(0, player)); unit != units.end()) unit->second.flags = roster.find(player)->flags;
+    send({ d2d::net::d2gs::c2s::relation(std::uint8_t(click.sent.type), click.sent.enable, player) });
+    if (click.leaves_party) out_of_party();                       // after the send, 0x47a05b
 }
 
 auto NetGame::trade_cancel() -> void {
@@ -411,30 +415,19 @@ auto NetGame::handle(const d2d::net::Bytes& packet) -> void {
             stat_changes.push_back({ 10, std::int64_t(own->stamina) << 8, false });
         }
         break;
-    case 0x95:   // our life, mana, stamina and place: bits 8 id, 15, 15, 15, 16 x, 16 y
-    case 0x96: { // ... walk verify: 8 id, 15 stamina, 16 x, 16 y; 0x45da90, 0x45dbe0
-        const std::size_t skip = packet[0] == 0x96 ? 23 : 53;
-        if (size * 8 < skip + 32) break;
-        auto bits_at = [&](std::size_t first, int count) {
-            std::uint32_t value = 0;
-            for (int bit = 0; bit < count; ++bit) value |= std::uint32_t(packet[(first + std::size_t(bit)) / 8] >> ((first + std::size_t(bit)) % 8) & 1) << bit;
-            return value;
-        };
-        host_x = float(bits_at(skip, 16));
-        host_y = float(bits_at(skip + 16, 16));
-        spot_heard_ms = steady_ms();
-        if (packet[0] == 0x96) walked_ms = steady_ms();
-        // Life, mana, stamina: whole points, stats 6 / 8 / 10 take them << 8
-        // (FUN_0045d4b0); 0x96 has stamina alone.
-        if (packet[0] == 0x96) {
-            stat_changes.push_back({ 10, std::int64_t(bits_at(8, 15)) << 8, false });
-        } else {
-            stat_changes.push_back({ 6, std::int64_t(bits_at(8, 15)) << 8, false });
-            stat_changes.push_back({ 8, std::int64_t(bits_at(23, 15)) << 8, false });
-            stat_changes.push_back({ 10, std::int64_t(bits_at(38, 15)) << 8, false });
+    case 0x95:   // our life, mana, stamina and place; 0x45da90
+    case 0x96:   // ... walk verify: stamina and place alone; 0x45dbe0
+        if (const auto own = d2d::net::d2gs::s2c::own_vitals(packet)) {
+            host_x = float(own->x);
+            host_y = float(own->y);
+            spot_heard_ms = steady_ms();
+            if (packet[0] == 0x96) walked_ms = steady_ms();
+            // Whole points; stats 6 / 8 / 10 take them << 8 (FUN_0045d4b0).
+            if (own->life) stat_changes.push_back({ 6, std::int64_t(*own->life) << 8, false });
+            if (own->mana) stat_changes.push_back({ 8, std::int64_t(*own->mana) << 8, false });
+            stat_changes.push_back({ 10, std::int64_t(own->stamina) << 8, false });
         }
         break;
-    }
     case 0x51:   // assign object: +1 type (2), +2 id, +6 Objects.txt row, +8 x, +0xa y, +0xc mode
         if (size >= 12) {
             auto& unit = unit_at(packet[1], read_u32(packet, 2));
@@ -504,7 +497,7 @@ auto NetGame::handle(const d2d::net::Bytes& packet) -> void {
         if (!parsed) { log.note("item " + std::to_string(id) + " (0x9d action " + std::to_string(packet[1]) + ") didn't parse"); break; }
         if (owner == self_id) {                                       // a trade's hand-over frees it (item_reconcile.cpp)
             item_traffic_ms = steady_ms();
-            d2d::client::own_item_heard(own_items, trade.ours, id, packet[1], std::move(parsed->item));
+            d2d::client::own_item_heard(own_items, trade.ours, store_items, id, packet[1], std::move(parsed->item));
             break;
         }
         d2d::client::worn_item_heard(unit_at(0, owner).worn, id, packet[3], std::move(parsed->item));
@@ -569,7 +562,7 @@ auto NetGame::handle(const d2d::net::Bytes& packet) -> void {
         if (size >= 10) sky = Sky{ int(read_u32(packet, 1)), int(read_u32(packet, 5)), packet[9] != 0 };
         break;
     case 0x52:   // player quest info: 41 log states by quest word (FUN_004a40d0 -> 0x7bf355)
-        if (size >= 42) { std::copy_n(packet.begin() + 1, 41, quest_log.begin()); quest_log_known = true; }
+        if (size >= 42) { std::copy_n(packet.begin() + 1, 41, quest_log.begin()); quest_log_known = quest_log_answer = true; }
         break;
     case 0x29:   // game quest info: the game's 48 quest words (FUN_0065c4d0 -> 0x7c0d47)
         if (size >= 97) for (std::size_t word = 0; word < 48; ++word) game_quests[word] = read_u16(packet, 1 + 2 * word);
@@ -680,14 +673,9 @@ auto NetGame::handle(const d2d::net::Bytes& packet) -> void {
             unit.states.clear();
             unit.animation_states.clear();
             if (own) self_state_skills.clear();
-            d2d::net::d2gs::BitReader bits{std::span(packet).first(std::min<std::size_t>(size, packet[6])).subspan(7)};
-            for (;;) {
-                const int state = int(bits.read(8));
-                if (bits.cursor().overflow || state == 0xff) break;
+            for (const auto& [state, stats] : d2d::net::d2gs::s2c::state_snapshot(packet, stat_send_bits)) {
                 if (!std::ranges::contains(unit.states, state)) unit.states.push_back(state);
-                const auto stats = bits.read(1) ? d2d::net::d2gs::s2c::read_state_stats(bits, stat_send_bits)
-                                                : std::optional{d2d::net::d2gs::s2c::StateStats{}};
-                if (!stats || bits.cursor().overflow) break;
+                if (!stats) break;
                 if (!stats->animation.empty()) unit.animation_states.insert_or_assign(state, stats->animation);
                 if (own && stats->skill >= 0) self_state_skills.insert_or_assign(state, std::pair{ stats->skill, stats->level });
                 if (state == kCloakOfShadowsState)
@@ -908,7 +896,10 @@ auto NetGame::handle(const d2d::net::Bytes& packet) -> void {
         if (size >= 7) unit_at(packet[1], read_u32(packet, 2)).life = packet[6];
         break;
     case 0x63:   // the waypoint menu's open (FUN_0045e670): +1 its object, then our waypoints
-        if (size >= 5) waypoint_menu = read_u32(packet, 1);
+        if (const auto list = d2d::net::d2gs::s2c::waypoint_list(packet)) {
+            waypoint_menu = list->object;
+            waypoints_known = list->known;
+        }
         break;
     case 0x0a:   // remove: type, id (4: an item); a player's roster record stays (FUN_0045cc10 frees only the unit)
         if (size >= 6) {

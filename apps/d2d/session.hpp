@@ -43,6 +43,7 @@
 #include "render/world_view.hpp"
 #include "scene.hpp"
 #include "session/host_leap.hpp"
+#include "session/host_shows.hpp"
 #include "session/lan_recovery.hpp"
 #include "session/unit_filing.hpp"
 #include "skills/bar.hpp"
@@ -53,6 +54,7 @@
 #include <ambient_dip.hpp>
 #include <births.hpp>
 #include <chat_history.hpp>
+#include <client_missiles.hpp>
 #include <client_sparks.hpp>
 #include <critters.hpp>
 #include <d2s_items.hpp>
@@ -113,7 +115,8 @@ void draw_monster_bar(const Canvas& framebuffer, const Scene& scene, const Monst
 // aura state's overlay1 / 2 show one state's at a time (kind 8,
 // rules::aura_overlays_tick, states.md "Rotating overlays").
 struct StateClock {
-    struct Seen { std::uint32_t start = 0, last = 0; float x = 0, y = 0; bool off = false; };
+    // `wait`: how long its overlay1 / 2 wait for its castoverlay to end; `cast`: that plays (FUN_004d9920).
+    struct Seen { std::uint32_t start = 0, last = 0; float x = 0, y = 0; bool off = false, cast = true; std::uint32_t wait = 0; };
     std::map<std::pair<int, const GameData::StateInfo*>, Seen> seen;   // by (unit key, state)
     std::uint32_t now = 0;
     struct Sound { int sound; float x, y; };
@@ -158,8 +161,37 @@ inline bool dress_armor(const Scene& scene, Unit& unit, int key, const GameData:
     }
     return true;
 }
+// Each state's start, sound and castoverlay, as it comes on: the cast row first, its overlay1 / 2 as it
+// ends (FUN_004d9920, rules::state_cast_row, rules::overlay_once_ms); an aura state after another casts none.
+inline void see_states(const Scene& scene, const Unit& unit, int key, std::span<const std::string_view> names, StateClock& clk) {
+    for (const auto name : names) {
+        const auto found = scene.states.find(std::string(name));
+        if (name.empty() || found == scene.states.end()) continue;
+        const auto& state = found->second;
+        auto [seen, fresh] = clk.seen.try_emplace({ key, &state }, StateClock::Seen{ clk.now, clk.now });
+        const bool again = !fresh && clk.now - seen->second.last > 200;   // gone a while: a new one
+        if (again) seen->second.start = clk.now;
+        if (fresh || again) {
+            const bool other_aura = std::ranges::any_of(names, [&](std::string_view with) {
+                const auto other = scene.states.find(std::string(with));
+                if (with == name || other == scene.states.end() || !other->second.aura) return false;
+                const auto earlier = clk.seen.find({ key, &other->second });
+                return earlier != clk.seen.end() && clk.now - earlier->second.last <= 200;
+            });
+            const int row = d2d::rules::state_cast_row(state.rows, state.aura, other_aura);
+            const bool timed = row >= 0 && std::size_t(row) < scene.overlay_timing.size();
+            seen->second.cast = row >= 0;
+            seen->second.wait = timed ? d2d::rules::overlay_once_ms(scene.overlay_timing[std::size_t(row)][1], scene.overlay_timing[std::size_t(row)][0]) : 0;
+        }
+        if (seen->second.start == clk.now && state.on_sound > 0) clk.sounds.push_back({ state.on_sound, unit.x, unit.y });
+        seen->second.last = clk.now;
+        seen->second.x = unit.x; seen->second.y = unit.y; seen->second.off = false;
+    }
+}
+// The unit's state overlays and colour shift by its states' names; `clk` times those that play once or wait.
 inline void dress(const Scene& scene, Unit& unit, int key, std::span<const std::string_view> names, StateClock* clk, std::pair<int, int> armor = { -1, 0 }) {
     StateClock::Auras* auras = nullptr;
+    if (clk) see_states(scene, unit, key, names, *clk);
     if (clk) {
         auto [found, fresh] = clk->auras.try_emplace(key, StateClock::Auras{ {}, clk->now, clk->now });
         auras = &found->second;
@@ -169,10 +201,13 @@ inline void dress(const Scene& scene, Unit& unit, int key, std::span<const std::
         // The ticks since the last call run on the overlays already there; a state come on since joins now.
         for (; clk->now - auras->ticked >= 40; auras->ticked += 40)
             d2d::rules::aura_overlays_tick(auras->list, [&](int row) { return std::ranges::contains(active, row, &GameData::StateInfo::row); });
-        for (const auto* state : active)
+        for (const auto* state : active) {
+            const auto& since = clk->seen.at({ key, state });
+            if (clk->now - since.start < since.wait) continue;   // still casting
             for (int row = 0; row < 2; ++row)   // FUN_004d9920: overlay1, then overlay2, each at the head
                 if (state->over[std::size_t(row)] && std::ranges::none_of(auras->list, [&](const auto& made) { return made.state == state->row && made.row == row; }))
                     d2d::rules::aura_overlay_made(auras->list, { .state = state->row, .row = row });
+        }
     }
     int pri = -1;
     for (const auto name : names) {
@@ -185,22 +220,15 @@ inline void dress(const Scene& scene, Unit& unit, int key, std::span<const std::
             pri = state.pri;
             unit.shift = scene.colour_shifts.data() + (state.shift - 1) * 256;
         }
-        std::uint32_t start = 0;
-        if (clk) {
-            auto [seen, fresh] = clk->seen.try_emplace({ key, &state }, StateClock::Seen{ clk->now, clk->now });
-            if (!fresh && clk->now - seen->second.last > 200) seen->second.start = clk->now;   // gone a while: a new one
-            if (seen->second.start == clk->now && state.on_sound > 0) clk->sounds.push_back({ state.on_sound, unit.x, unit.y });
-            seen->second.last = clk->now;
-            seen->second.x = unit.x; seen->second.y = unit.y; seen->second.off = false;
-            start = seen->second.start;
-        }
+        const StateClock::Seen since = clk ? clk->seen.at({ key, &state }) : StateClock::Seen{};
         if (clk && dress_armor(scene, unit, key, state, armor, *clk)) continue;
         for (std::size_t row = 0; row < state.over.size(); ++row) {
             const bool kind8 = auras && state.aura && row < 2;   // shown only while its state's turn
-            if (state.over[row] && (!kind8 || std::ranges::any_of(auras->list, [&](const auto& made) { return made.state == state.row && made.row == int(row) && made.shown; })))
-                unit.overs.push_back({ state.over[row], start, false });
+            const bool casting = clk && row < 2 && clk->now - since.start < since.wait;
+            if (state.over[row] && !casting && (!kind8 || std::ranges::any_of(auras->list, [&](const auto& made) { return made.state == state.row && made.row == int(row) && made.shown; })))
+                unit.overs.push_back({ state.over[row], since.start + (row < 2 ? since.wait : 0), false });
         }
-        if (state.cast) unit.overs.push_back({ state.cast, start, true });
+        if (state.cast && since.cast) unit.overs.push_back({ state.cast, since.start, true });
     }
 }
 // The unit's one-shot overlays (rules::OneShots: Overlay.txt rows), each
@@ -330,6 +358,7 @@ struct ClientSession {
         std::uint32_t stepped = 0;
     };
     std::vector<HostMissile> net_missiles;
+    std::unique_ptr<client::HostShows> net_shows;   // from another player's first cast
     struct NetLeap { client::HostLeap flight; std::span<const d2d::rules::SeqFrame> rows; int skill = -1; float host_x = 0, host_y = 0; };   // host_*: where the host had it, act subtiles
     std::unordered_map<std::uint64_t, NetLeap> net_leaps;   // by unit key (type << 32 | id)
     const d2d::game::Level* net_missile_level = nullptr;
@@ -582,6 +611,7 @@ struct ClientSession {
     // A seat's player joins with `character` / leaves (saved).
     void coop_join(int seat, const Character& joining);
     void coop_leave(int seat);
+    void coop_ending(int player_id);               // a partner took the last portal: their pad's player leaves (C->S 0x69)
     // Seat `seat`'s pad is gone: the skill its button held stops.
     void coop_let_go(int seat);
     // Typed text for a roster's name (Steam's keyboard on a Deck); whether one wants it.
@@ -963,6 +993,8 @@ struct ClientSession {
     GameMenu game_menu;                    // Esc's menu (UI 9)
     d2d::rules::LightQuality light_quality;    // the Video Options row and the frame rate (FUN_00475780)
     MiniPanel mini;                        // the mini-panel (UI 0x15) and the HUD's button for it
+    std::function<void(std::size_t extra, bool enabled)> on_extra;   // main applies one of the menu's D2D Options (extras::kExtras)
+    bool auto_party = true;                // the "autoparty" option, the World's from the next game (enter)
     std::filesystem::path cfg_file;        // where the menu's volumes are kept (d2d.cfg; empty: not kept)
 
     ClientSession(const Scene* game_scene, CharCreateUI& player_character, int start_x = -1, int start_y = -1)
@@ -1004,6 +1036,9 @@ struct ClientSession {
     void net_start_leap(std::uint64_t unit_key, NetGame::Unit& unit, const d2d::rules::Skill& skill);
     std::optional<client::LeapPose> net_leap_pose(std::uint64_t unit_key, NetGame::Unit& unit);
     void net_step_missiles();
+    void net_show_cast(const NetGame::Unit& caster, std::vector<d2d::d2s::Item> worn);
+    void net_show_cast(const NetGame::Unit& caster, const Monster& monster, std::string_view mode, bool sequence);
+    void net_step_shows();
     void net_quests(std::uint32_t frame_ms);                    // ... and its NPCs' quest lines and balloons
     void take_npc_quest(int npc, std::vector<d2d::rules::QuestMsg> lines, std::uint32_t frame_ms);   // an NPC's quest lines: a greeting plays, the rest under Talk
     void new_game();
@@ -1012,6 +1047,7 @@ struct ClientSession {
     // panels, the automap and the mini-panel; closing reopens those two.
     void open_game_menu();
     void close_game_menu();
+    void save_extras();   // D2D Options switched and not yet in d2d.cfg
 
     // One InGame frame: keys, panels, clicks, walking, NPCs, then the render.
     // Esc with nothing open opens the game menu; its Exit saves and goes
@@ -1057,6 +1093,7 @@ struct ClientSession {
 
     // What the World told the client.
     void handle(const Event& event, Audio& audio, std::uint32_t frame_ms);
+    void shut_npc_windows(int npc);                // S->C 0x62 (0x4b5320): a quest took the NPC away
     // S->C 0x89 {event} (the quest event table 0x7129d8): 3 starts the staff's light show.
     void unique_event(int event, std::uint32_t frame_ms);
     // The light show's client missiles (FUN_004cd540): moving `step_x`, `step_y`
@@ -1076,6 +1113,7 @@ struct ClientSession {
     StaffShow staff_show;                // 0x46b100: the orifice it plays at, from when
     void staff_show_tick(std::uint32_t frame_ms);   // a client frame of it (FUN_004d6820 on the staff)
     int menu_after_speech = -1;                    // the NPC whose menu opens once its quest speech ends
+    std::vector<int> unclickable_npcs;             // Level::npcs indices a quest's 0x5d made unclickable (ev::OpenUI::unclickable), till the level changes
     bool questdone_sound = false;                  // the quest log's done animation began (draw → update)
     bool quest_log_was_open = false;               // UI 0xf last frame: shutting it marks the animations seen (FUN_004a28d0)
     int replay_speech = 0;                         // questlast: a quest message to play again
@@ -1089,6 +1127,7 @@ struct ClientSession {
     float panel_cam_x = 0, panel_cam_y = 0;        // the side panels' part of cam_x / cam_y (the weather scrolls without it)
     std::optional<std::pair<int, int>> cursor_move; // where a panel key put the cursor (rules::panel_view_cursor_x), for main to warp it there
     void sync_panel_cam();                         // the panels' quarter onto cam_x / cam_y (draw.cpp)
+    [[nodiscard]] std::optional<d2d::game::ClientView> tick_screen() const;   // the screen the next tick keeps blood on (draw.cpp)
     int rain_vol = 0;                              // the rain sound's volume 0..255
     // The Den of Evil cleared (docs/research/re/quests.md "The Den lights
     // up"): S→C 0x89 event 0 starts a count (FUN_0046b0c0); for 30 frames

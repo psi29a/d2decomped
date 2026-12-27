@@ -79,6 +79,11 @@ Rush rush_of(const GameData& game_data, const World::Player& player, std::uint32
 
 }  // namespace
 
+auto World::shot(const Missile& missile) -> View::Shot {
+    return { missile.look ? missile.look : missile.info, missile.x, missile.y, missile.dir, missile.born, missile.sound, missile.anim_rate, missile.motion_z, missile.dies,
+             missile.client_seeded ? std::optional{ missile.client_seed } : std::nullopt, missile.motion, missile.light, missile.born };
+}
+
 auto World::view() const -> View {
         View view;
         view.level = level;
@@ -302,8 +307,7 @@ auto World::view() const -> View {
                 }
             for (const auto& missile : fight.missiles)
                 if (missile.info && !missile.unseen)   // the server's alone (Blizzard's shards): the client shows its own
-                    view.missiles.push_back({ missile.look ? missile.look : missile.info, missile.x, missile.y, missile.dir, missile.born, missile.sound, missile.anim_rate, missile.motion_z, missile.dies,
-                                              missile.client_seeded ? std::optional{ missile.client_seed } : std::nullopt, missile.motion, missile.light, missile.born });
+                    view.missiles.push_back(shot(missile));
         }
         if (actor->attack_mon >= 0 && std::size_t(actor->attack_mon) < fight.monsters.size()) view.attack = fight.monsters[std::size_t(actor->attack_mon)].id;
         view.attack_skill = actor->attack_skill;
@@ -356,7 +360,7 @@ auto World::view() const -> View {
         {   // FUN_00544190: a record's +0xe8 if it has one (Tools), else FUN_00543f90
             // The log as the client has it: what the join sent, then only what a 0x5d sent (the records'
             // FUN_00544300 flag-1 sends, ev::QuestNews: rules::quest_log_sent_by_event), each through FUN_00544190's
-            // act test. The join's own sends (FUN_00546270: its FUN_0053d670 and FUN_00544520 are the 0x28 quest
+            // act test, and the 0x52 an opened log asks for (ev::QuestLogs). The join's own sends (FUN_00546270: its FUN_0053d670 and FUN_00544520 are the 0x28 quest
             // words and the 0x29 game flags, no log) are the first player's two +0xd4 sends (rules::join_log_sends);
             // a later player's +0xd8s send to everyone as the World's. A done quest (bits 0 / 15 without 13 / 14)
             // isn't sent (the records' per-player callbacks), so it reads as 0.
@@ -376,11 +380,13 @@ auto World::view() const -> View {
                 for (int quest = 1; quest < int(actor->sent_log.size()); ++quest)
                     if (!d2d::rules::quest_log_send_in_act(quest, act())) actor->sent_log[std::size_t(quest)] = 0;
             }
-            for (const auto& event : actor->events)
+            for (const auto& event : actor->events) {
+                if (const auto* logs = std::get_if<ev::QuestLogs>(&event)) actor->sent_log = logs->states;
                 if (const auto* news = std::get_if<ev::QuestNews>(&event);
                     // 0x545920
                     news && news->quest > 0 && std::size_t(news->quest) < actor->sent_log.size() && d2d::rules::quest_log_send_in_act(news->quest, act()))
                     actor->sent_log[std::size_t(news->quest)] = news->state >= 0 ? std::uint8_t(news->state) : worked_out[std::size_t(news->quest)];
+            }
             view.quest_log = actor->sent_log;
             for (std::size_t quest = 1; quest < view.game_quests.size(); ++quest)
                 view.game_quests[quest] = std::uint16_t((game_quest_done(quest) ? 1 << 13 : 0)

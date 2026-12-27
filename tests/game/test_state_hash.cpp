@@ -785,6 +785,7 @@ int main() try {
     // and Cain, the stand's event, movie and save flags).
     auto first_player = [](game::World& wld) -> game::World::Player& { return *wld.players.front(); };
     auto flip = [](bool& flag) { return set(flag, !flag); };
+    add("player.movie", "players", [first_player](auto& wld, auto&) { return bump(first_player(wld).movie); });
     add("player.own_screen", "players", [first_player, flip](auto& wld, auto&) { return flip(first_player(wld).own_screen); });
     add("player.sent_log_joined", "players", [first_player, flip](auto& wld, auto&) { return flip(first_player(wld).sent_log_joined); });
     add("player.later_join", "players", [first_player, flip](auto& wld, auto&) { return flip(first_player(wld).later_join); });
@@ -831,7 +832,6 @@ int main() try {
     add("world.stand_on.due", "game", [](auto& wld, auto&) { return bump(wld.stand_on.due); });
     add("world.stand_on.count", "game", [](auto& wld, auto&) { return bump(wld.stand_on.count); });
     add("world.opening2.told", "game", [](auto& wld, auto&) { return bump(wld.opening2.told.count); });
-    add("world.movie", "game", [](auto& wld, auto&) { return bump(wld.movie); });
     add("world.save_due", "game", [flip](auto& wld, auto&) { return flip(wld.save_due); });
     add("world.end_movie", "game", [flip](auto& wld, auto&) { return flip(wld.end_movie); });
     add("world.split_levels", "game", [flip](auto& wld, auto&) { return flip(wld.split_levels); });
@@ -910,13 +910,14 @@ int main() try {
         events.push_back(ev::UniqueEvent{ 3 });
         events.push_back(ev::UseCursor{ 8 });
         events.push_back(ev::Quake{ { 5, 6, 7, 8 } });
-        static_assert(std::variant_size_v<Event> == 16, "a new Event alternative needs a line in take_event_lines and a case here");
+        events.push_back(ev::QuestLogs{});
+        static_assert(std::variant_size_v<Event> == 17, "a new Event alternative needs a line in take_event_lines and a case here");
         const auto lines = take_event_lines(world, 41);
-        check(lines.size() == 16, "event lines: one line per event");
+        check(lines.size() == 17, "event lines: one line per event");
         check(events.empty(), "event lines: the players' lists are emptied");
         check(take_event_lines(world, 42).empty(), "event lines: nothing said, nothing logged");
-        const char* kinds[] = { "LevelChanged", "Reassigned", "Lightning", "QuestQuake", "OpenUI", "Speech", "QuestNews", "MusicCue", "TradeResult", "AmbientDip", "ServiceResult", "Message", "StoneOrder", "UniqueEvent", "UseCursor", "Quake" };
-        for (std::size_t at = 0; at < lines.size() && at < 16; ++at)
+        const char* kinds[] = { "LevelChanged", "Reassigned", "Lightning", "QuestQuake", "OpenUI", "Speech", "QuestNews", "MusicCue", "TradeResult", "AmbientDip", "ServiceResult", "Message", "StoneOrder", "UniqueEvent", "UseCursor", "Quake", "QuestLogs" };
+        for (std::size_t at = 0; at < lines.size() && at < 17; ++at)
             check(lines[at].find(std::string(" ") + kinds[at]) != std::string::npos && lines[at].rfind("41 player ", 0) == 0, "event lines: line " + std::to_string(at) + " names " + kinds[at]);
         check(lines[4] == std::format("41 player {} OpenUI kind 2 npc 7 quest 5/true", world.players.front()->id), "event lines: OpenUI writes its quest messages");
         events.push_back(ev::Speech{ 3, 127 });

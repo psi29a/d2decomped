@@ -10,6 +10,7 @@ Writes, from the repo alone (no game files, no Ghidra):
   history.json   with --history: the totals at main's last commit of each day, for the trend chart
   gaps.md        the gap map page (GitHub Pages; tools/site/index.html is the landing page)
   progress.svg   badge for the README, using the gap map's byte-weighted percentage
+  checked.svg    badge for the README: of the code d2d has ported, how much an oracle runs
   _includes/head-custom.html  the Pages theme's head hook: dark colours when the system asks
   symbols.tsv    d2d's names and citations, for tools/ghidra/decompile.sh to put in Ghidra
                  (names: docs/research/re/names.tsv, else a C++ function citing one FUN_)
@@ -21,6 +22,9 @@ LAB_xxxxxxxx, 0x4b35b0 or a bare 00xxxxxx, mapped to the function holding it):
   oracle    in tools/emu/ or tests/ only (checked, but no d2d code cites it)
   cited     anywhere else (docs, notes, tools)
   untouched nowhere
+Verified says an oracle or a test names the function. functions.tsv's oracle_runs is stricter:
+a tools/emu script runs game.exe's own body (its "# gaps-runs:" line, else what its code calls;
+a comment, a docstring or a hooked address isn't a run). It doesn't say the run was compared with d2d.
 Library code Ghidra named by its signature (the CRT), the stubs/orphans in
 stubs.md, the Win32 wrappers in win32.tsv (tools/ghidra/win32.py: plumbing
 SDL3 and the C++ library replace) and the library code Ghidra didn't name, by
@@ -45,9 +49,11 @@ verified. The last line says DONE, or what remains; gaps.json has it too.
 """
 import argparse, bisect, collections, datetime, hashlib, json, os, re, subprocess, sys, tempfile
 import ast
+import functools
 import warnings
 
 RE_DIR = "docs/research/re"
+RIG_DIR = "tools/emu"
 OUT_OF_SCOPE = ("library", "dead", "platform", "unnamed_library", "replaced", "off_limits")
 LEVELS = ("untouched", "cited", "oracle", "ported", "verified")
 ADDRESS = re.compile(r"(?i)\b(?:thunk_FUN_|FUN_|LAB_|0x)(?:00)?([4-7][0-9a-f]{5})\b|\b00([4-7][0-9a-f]{5})\b")
@@ -150,6 +156,105 @@ def oracle_run_addresses(path, text, funcs):
     replaced = replaced_oracle_functions(path, text, funcs)
     return [address for line in text.splitlines() for address in addresses(line)
             if funcs.holding(address) not in replaced]
+
+
+def call_name(node):
+    return node.func.attr if isinstance(node.func, ast.Attribute) else getattr(node.func, "id", "")
+
+
+def handed_on(function):
+    """(its name, [(a function it calls, which argument, which of its own parameters that is)])."""
+    parameters = [a.arg for a in function.args.args if a.arg != "self"]
+    return function.name, [(call_name(call), at, parameters.index(value.id))
+                           for call in ast.walk(function) if isinstance(call, ast.Call)
+                           for at, value in enumerate(call.args) if isinstance(value, ast.Name) and value.id in parameters]
+
+
+@functools.lru_cache(maxsize=None)
+def rig_functions(name):
+    """handed_on() for the functions of tools/emu/<name>.py and of the tools/emu files it imports."""
+    try:
+        with open(os.path.join(RIG_DIR, f"{name}.py"), encoding="utf-8") as f, warnings.catch_warnings():
+            warnings.simplefilter("ignore", SyntaxWarning)
+            nodes = list(ast.walk(ast.parse(f.read())))
+    except (OSError, SyntaxError):
+        return []
+    return [handed_on(n) for n in nodes if isinstance(n, ast.FunctionDef)] + imported_functions(nodes, name)
+
+
+def imported_functions(nodes, importer=""):
+    names = {alias.name for n in nodes if isinstance(n, ast.Import) for alias in n.names}
+    names |= {n.module for n in nodes if isinstance(n, ast.ImportFrom) and n.module}
+    return [f for name in sorted(names - {importer, "emu"}) for f in rig_functions(name)]
+
+
+def executed_functions(path, text, funcs):
+    """Entries of the functions a tools/emu oracle runs, read from its code alone.
+
+    A ``# gaps-runs:`` line settles it. Without one: the entries handed to ``call``, straight or
+    through a function of its own or of a rig it imports, less the ones it hooks or stubs. An
+    address it only reads isn't a run, and one run in a way this can't follow needs the line.
+    """
+    if not path.startswith("tools/emu/") or not path.endswith(".py") or os.path.basename(path) in HELPERS:
+        return set()
+    declared = declared_oracle_runs(path, text)
+    if declared is not None:
+        return set(filter(None, map(funcs.holding, declared)))
+    try:
+        with warnings.catch_warnings():
+            warnings.simplefilter("ignore", SyntaxWarning)
+            nodes = list(ast.walk(ast.parse(text, filename=path)))
+    except SyntaxError:
+        return set()
+
+    def numbers(node):
+        return {n.value for n in ast.walk(node) if isinstance(n, ast.Constant) and type(n.value) is int}
+
+    named = collections.defaultdict(set)   # a variable: the numbers it's assigned or loops over
+    labels = collections.defaultdict(set)  # a table's key: its numbers (``call("set_bit", ...)``)
+    for node in nodes:
+        if isinstance(node, ast.Dict):
+            for key, value in zip(node.keys, node.values):
+                if isinstance(key, ast.Constant) and isinstance(key.value, str):
+                    labels[key.value] |= numbers(value)
+        for target in node.targets if isinstance(node, ast.Assign) else ():
+            pairs = [(target, node.value)]
+            if isinstance(target, ast.Tuple) and isinstance(node.value, ast.Tuple) and len(target.elts) == len(node.value.elts):
+                pairs = zip(target.elts, node.value.elts)
+            for name, value in pairs:
+                if isinstance(name, ast.Name):
+                    named[name.id] |= numbers(value)
+
+    def reached(node):
+        parts = list(ast.walk(node))
+        return numbers(node).union(*(named.get(n.id, ()) for n in parts if isinstance(n, ast.Name)),
+                                   *(labels.get(n.value, ()) for n in parts if isinstance(n, ast.Constant) and isinstance(n.value, str)))
+
+    for node in nodes:
+        if isinstance(node, (ast.For, ast.comprehension)):
+            looped = reached(node.iter)
+            for target in ast.walk(node.target):
+                if isinstance(target, ast.Name):
+                    named[target.id] |= looped
+
+    helpers = [handed_on(n) for n in nodes if isinstance(n, ast.FunctionDef)] + imported_functions(nodes)
+
+    def passing_on(known):
+        """`known`, function names and which argument is the address, with the helpers that pass theirs on."""
+        known, before = dict(known), 0
+        while len(known) != before:
+            before = len(known)
+            for name, passed in helpers:
+                own = next((own for callee, at, own in passed if known.get(callee) == at), None)
+                if own is not None:
+                    known.setdefault(name, own)
+        return known
+
+    def given(known):
+        return set().union(*(reached(node.args[known[call_name(node)]]) for node in nodes if isinstance(node, ast.Call)
+                             and len(node.args) > known.get(call_name(node), len(node.args))))
+
+    return (given(passing_on({"call": 0, "emu_start": 0})) & funcs.entries) - given(passing_on({"hook": 0, "stub": 1}))
 
 
 def tables(lines, stop=None):
@@ -281,7 +386,7 @@ def build(with_issues):
     split = {int(a, 16): [tuple(int(end, 16) for end in part.split("-")) for part in parts.split(",")]
              for a, parts in read_tsv("game-ranges.tsv", optional=True)}
     funcs = Functions(((int(a, 16), n, int(s)) for a, n, s, _ in read_tsv("game-functions.tsv")), split)
-    info = {a: {"name": n, "size": s, "kinds": set(), "refs": [], "gaps": [], "d2d": set()} for a, n, s in funcs.rows}
+    info = {a: {"name": n, "size": s, "kinds": set(), "refs": [], "gaps": [], "d2d": set(), "oracle_runs": False} for a, n, s in funcs.rows}
 
     # Who cites what.
     for path in git("ls-files").splitlines():
@@ -295,6 +400,8 @@ def build(with_issues):
         lines = text.splitlines()
         declared_runs = declared_oracle_runs(path, text)
         replaced = replaced_oracle_functions(path, text, funcs)
+        for address in executed_functions(path, text, funcs):
+            info[address]["oracle_runs"] = True
         # An address in a ponytail: note names what's missing: cited, not ported.
         in_note = set()
         if level(path) == 2:
@@ -406,7 +513,7 @@ def build(with_issues):
             "file": path, "file_inferred": a not in files and bool(path), "module": module_of(path) if path else "",
             "callers": len(callers[a]), "callees": len(callees[a]), "ported_callers": ported_callers,
             "frontier": status == "untouched" and not out and not unnamed and not d2d_replaces and not off_limits and ported_callers > 0,
-            "refs": entry["refs"], "gaps": entry["gaps"],
+            "refs": entry["refs"], "gaps": entry["gaps"], "oracle_runs": entry["oracle_runs"],
             # Two d2d functions citing one address: neither name is the whole of it.
             "d2d_name": f"d2d_{traced[a]}" if a in traced else next(iter(entry["d2d"])) if len(entry["d2d"]) == 1 else "",
         })
@@ -414,6 +521,8 @@ def build(with_issues):
     counted = [r for r in records if not any(r[reason] for reason in OUT_OF_SCOPE)]
     totals = {s: {"functions": sum(1 for r in counted if r["status"] == s),
                   "bytes": sum(r["size"] for r in counted if r["status"] == s)} for s in LEVELS}
+    run = [r for r in counted if r["status"] == "verified" and r["oracle_runs"]]
+    totals["oracle_runs"] = {"functions": len(run), "bytes": sum(r["size"] for r in run)}   # part of verified
     for reason in OUT_OF_SCOPE:
         totals[reason] = sum(1 for r in records if r[reason])
     # Left out on purpose: counted as done, its own band on the page.
@@ -546,14 +655,14 @@ def shade(pct):
     return f"hsl({1.2 * pct:.0f}, 70%, 42%)"
 
 
-def progress_badge(done):
+def progress_badge(share, label="game.exe code", what="done", colour="#176b3a"):
     """A self-contained badge using the same rounded percentage as the gap map."""
-    return f'''<svg xmlns="http://www.w3.org/2000/svg" width="172" height="20" role="img" aria-label="game.exe code: {done:.1f}% done">
-<title>game.exe code: {done:.1f}% done</title>
+    return f'''<svg xmlns="http://www.w3.org/2000/svg" width="172" height="20" role="img" aria-label="{label}: {share:.1f}% {what}">
+<title>{label}: {share:.1f}% {what}</title>
 <rect width="172" height="20" rx="3" fill="#555"/>
-<path fill="#176b3a" d="M108 0h61a3 3 0 0 1 3 3v14a3 3 0 0 1-3 3h-61z"/>
+<path fill="{colour}" d="M108 0h61a3 3 0 0 1 3 3v14a3 3 0 0 1-3 3h-61z"/>
 <g fill="#fff" text-anchor="middle" font-family="Verdana, sans-serif" font-size="11">
-<text x="54" y="14">game.exe code</text><text x="140" y="14">{done:.1f}%</text>
+<text x="54" y="14">{label}</text><text x="140" y="14">{share:.1f}%</text>
 </g></svg>
 '''
 
@@ -583,7 +692,7 @@ def write(out, summary, records, frontier):
     with open(os.path.join(out, "gaps.json"), "w", encoding="utf-8") as f:
         json.dump(summary, f, indent=1)
     columns = ("address", "size", "status", "module", "file", "callers", "callees", "ported_callers",
-               "frontier", "library", "dead", "platform", "unnamed_library", "replaced", "off_limits", "gaps", "refs")
+               "frontier", "library", "dead", "platform", "unnamed_library", "replaced", "off_limits", "oracle_runs", "gaps", "refs")
     # For tools/ghidra/scripts/ApplySymbols.java: a name where d2d has one, a comment where d2d cites it.
     taken = collections.Counter(r["d2d_name"] for r in records if r["d2d_name"])
     with open(os.path.join(out, "symbols.tsv"), "w", encoding="utf-8") as f:
@@ -605,6 +714,9 @@ def write(out, summary, records, frontier):
     done = done_share(t)
     with open(os.path.join(out, "progress.svg"), "w", encoding="utf-8") as f:
         f.write(progress_badge(done))
+    run, checked = checked_shares(t)
+    with open(os.path.join(out, "checked.svg"), "w", encoding="utf-8") as f:
+        f.write(progress_badge(run, "oracle-run code", "of the ported code", "#1f5f8b"))
     md = ["---\ntitle: D2Decomp gap map\n---\n", "# D2Decomp gap map\n",
           f"What of game.exe 1.14d d2d has looked at, ported and verified. Generated from "
           f"`{summary['generated']['commit']}` on {summary['generated']['date']} by `tools/gaps.py`. "
@@ -613,6 +725,13 @@ def write(out, summary, records, frontier):
           f"**{done:.1f}% done**: verified, ported or out of scope, by code bytes.\n",
           f'<div style="background:var(--track, #ddd);border-radius:4px;height:1.2em"><div style="width:{done:.1f}%;height:100%;'
           f'border-radius:4px;background:{shade(done)}"></div></div>\n',
+          f"**{run:.1f}% of the ported code is run by an oracle**: a script in `tools/emu` runs game.exe's own function "
+          f"({t['oracle_runs']['functions']:,} of {t['verified']['functions'] + t['ported']['functions']:,} functions; the share is by code bytes). "
+          f"**{checked:.1f}% has some check**: an oracle or a test names it (\"verified\" below). Neither says that every "
+          f"case agrees.\n",
+          f'<div style="background:var(--track, #ddd);border-radius:4px;height:1.2em;display:flex;overflow:hidden">'
+          f'<div title="run by an oracle" style="width:{run:.1f}%;background:#1f5f8b"></div>'
+          f'<div title="named by a check" style="width:{checked - run:.1f}%;background:#8fb8d4"></div></div>\n',
           "## game.exe functions\n", "| Status | Functions | Share | Code bytes | Share |", "|---|---|---|---|---|"]
     for s in reversed(LEVELS):
         md.append(f"| {s} | {t[s]['functions']:,} | {100 * t[s]['functions'] / total:.1f}% "
@@ -736,6 +855,12 @@ def done_share(totals):
     return 100 * (totals["verified"]["bytes"] + totals["ported"]["bytes"] + out) / (sum(totals[s]["bytes"] for s in LEVELS) + out)
 
 
+def checked_shares(totals):
+    """% of the ported code's bytes an oracle runs, and % any oracle or test names."""
+    ported = max(totals["verified"]["bytes"] + totals["ported"]["bytes"], 1)
+    return 100 * totals["oracle_runs"]["bytes"] / ported, 100 * totals["verified"]["bytes"] / ported
+
+
 def done_line(remaining):
     left = ", ".join(f"{n} {what}" for what, n in remaining.items() if n)
     return f"remaining: {left}" if left else "DONE: no gaps, every function ported or verified. Play and report is what's left."
@@ -753,4 +878,5 @@ if __name__ == "__main__":
         history(options.out)
     t = summary["totals"]
     print(" ".join(f"{s} {t[s]['functions']}" for s in reversed(LEVELS)), f"-> {options.out}")
+    print("of the ported code, {:.1f}% run by an oracle, {:.1f}% with any check".format(*checked_shares(t)))
     print(done_line(summary["remaining"]))

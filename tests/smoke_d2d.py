@@ -440,8 +440,8 @@ try:
         for name in names:
             cmd("key " + name); frames(2)
     keys("Up", "Up", "Return")
-    assert state()["gamemenu"] == "2:4", state()
-    keys("Up", "Up", "Up", "Up", "Return")
+    assert state()["gamemenu"] == "2:5", state()
+    keys("Up", "Up", "Up", "Up", "Up", "Return")
     assert state()["gamemenu"] == "3:7", state()
     keys("Down", "Left")
     st = state()
@@ -450,6 +450,50 @@ try:
     assert state()["volume"] == "100,50", state()
     cmd("key Escape"); frames()                     # closes the menu
     assert state()["gamemenu"].startswith("0:") and state()["screen"] == "ingame"
+    # Options -> D2D Options (deviations.md improvement 35) -> Controls: Walk with
+    # W A S D on, then Gameplay's gold off, each kept in d2d.cfg alone and at once.
+    def kept():
+        with open(os.path.join(user, "d2d.cfg")) as config:
+            return dict(line.strip().split(" = ", 1) for line in config if " = " in line)
+    def running():                                  # wasd_move, autoloot, coloured_light, hit_flash, smooth_floors as the game uses them
+        return state()["extras"]
+    want = kept()                                   # what d2d.cfg holds: each switch may change its own keys alone
+    def wrote(**keys_set):
+        want.update(keys_set)
+        return kept() == want
+    assert not {"wasd_move", "autoloot"} & want.keys(), want
+    assert running() == "0,1,0,0,0", running()
+    cmd("key Escape"); frames()
+    keys("Up", "Up", "Return", "Up", "Up", "Return")
+    assert state()["gamemenu"] == "6:5", state()
+    keys("Up", "Return")
+    assert state()["gamemenu"] == "10:5", state()
+    cmd("screenshot d2d_options.png")
+    keys("Down", "Return")
+    assert wrote(wasd_move="1"), (kept(), want)
+    assert running() == "1,1,0,0,0", running()
+    keys("Left")                                    # back off, as the later steps' keys want it
+    assert wrote(wasd_move="0") and running() == "0,1,0,0,0", (kept(), running())
+    keys("Up", "Return")                            # Previous, over the title: D2D Options again
+    assert state()["gamemenu"] == "6:5", state()
+    keys("Down", "Return")
+    assert state()["gamemenu"] == "7:6", state()
+    keys("Down", "Return")
+    assert wrote(autoloot="0"), (kept(), want)
+    assert running() == "0,0,0,0,0", running()
+    keys("Return")
+    assert wrote(autoloot="1") and running() == "0,1,0,0,0", (kept(), running())
+    # Display's 3D graphics card look: its three parts switched and kept with it, Contrast and Perspective not written.
+    look = ("look_3d", "coloured_light", "hit_flash", "smooth_floors")
+    keys("Up", "Return", "Down", "Down", "Return")
+    assert state()["gamemenu"] == "8:5", state()
+    keys("Up", "Return")
+    assert wrote(**dict.fromkeys(look, "1")), (kept(), want)
+    assert running() == "0,1,1,1,1", running()
+    keys("Return")
+    assert wrote(**dict.fromkeys(look, "0")) and running() == "0,1,0,0,0", (kept(), running())
+    cmd("key Escape"); frames()
+    assert state()["gamemenu"].startswith("0:"), state()
     cmd("key Escape"); frames()
     keys("Up", "Return")                            # Save and Exit Game: back to the roster
     assert state()["screen"] == "charselect"

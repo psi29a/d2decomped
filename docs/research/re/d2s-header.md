@@ -95,6 +95,24 @@ answers 0 when the status fits:
   set); from 2 up, under 8 answers 14 (under 10 while that bit is set).
   The record byte 0 fits whatever the level.
 
+`FUN_0056b180` turns the answer into S->C 0xb4's reason through the dwords at
+0x6e1208 (0x56b3a7), and the client shows its text (tcpip-menu.md):
+
+| Answer | Set at | Reason | Text |
+|---|---|---|---|
+| 8 | 0x569d9c | 0x18 | 0x2776, an expansion character in a classic game |
+| 9 | 0x569db0 | 0x17 | 0x2775, a classic character in an expansion game |
+| 10 | 0x569e23 | 0x15 | 0x14ef, a dead hardcore character |
+| 11 | 0x569e3f | 0x14 | 0x14f1, hardcore in a softcore game |
+| 12 | 0x569e5b | 0x13 | 0x14f2, softcore in a hardcore game |
+| 13 | 0x569ea6 | 0x11 | 0x14f4 (0x5522 for an expansion character), Nightmare not open |
+| 14 | 0x569e85 | 0x12 | 0x14f3 (0x5521), Hell not open |
+
+d2d's LAN host refuses by the same rule: `join_refusal`
+(components/net/d2gs/refusal.hpp), held to game.exe's answers by
+tests/test_refusal.cpp (`player_status_check.py --inc`). The realm clock's 25
+and 26 are left out.
+
 Oracle: `cd tools/emu && .venv/bin/python player_status_check.py --exe
 <game.exe> --mutation-check` (the clock vtable and `CompareFileTime`
 are the oracle's, `FUN_0053fd40` is hooked).

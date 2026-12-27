@@ -155,10 +155,17 @@ and each sound 0xb70..0x123f against d2d's copy of the tables
   A valid archive key table supplies the install defaults. The shipped
   1.14d table fails the size and version checks (controls.md "The table").
   Character and save-folder bindings take precedence in the client.
-- Chat still sends UTF-8 bytes (`d2d::net::d2gs::c2s::chat`).
-- Language 9 uses the original shifts for the character creation name and
-  Hardcore labels, the TCP/IP heading, and the join prompt. The remaining
-  stock moves are recorded in [frontend-menu-table.md](frontend-menu-table.md#language-9-positions).
+- Chat is narrowed to code page 1252 to send and widened by the line's
+  language byte on receipt ([chat-commands.md](chat-commands.md) "Chat").
+  game.exe narrows with the system's code page (`CP_ACP`); d2d has 1252's
+  table only.
+- Language 9 uses the original shifts for the character creation name,
+  Hardcore and Expansion Character labels, the TCP/IP heading, and the
+  join prompt; the rest of [the table](frontend-menu-table.md#language-9-positions)
+  is Battle.net's.
+- Not ported: in languages 6..9 the character panel takes its art from
+  `DATA\LOCAL\UI\InvChar` (`FUN_004967f0`), and in Japanese its values
+  take the smaller font (`FUN_004a7d00`); read in the decompile only.
 - The id goes in the join's 0x68 (+0x14, `0x477fab`) and each chat's 0x15
   (+2, `0x7bb5dc`, which `FUN_0047b090` sets from `FUN_00525150` as the
   game starts), and a player's overhead text in language 6, 7, 9 or 0xc

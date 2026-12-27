@@ -50,3 +50,66 @@ and /tmp/t498_mc1.txt). ESI survival, ESP back where the call began and the
 blocks unchanged are checked on both paths.
 
 d2d: not ported. No disagreement found.
+
+---
+
+# FUN_00547ed0 — `spawn_count_dec_by_slot`
+
+Traced 2026-12-22 with tools/emu/spawn_count_dec_by_slot.py. 113 bytes, one caller.
+
+## Disassembly (0x547ed0..0x547f3e)
+
+| Address | Instruction | Meaning |
+| --- | --- | --- |
+| 00547ed0 | `PUSH EBP` / `MOV EBP,ESP` | frame; ESI and EDI spilled below it |
+| 00547ed3 | `MOV EAX,[ECX+EDX*4]` | the record at the slot EDX names |
+| 00547ed7 | `MOV ESI,[EBP+8]` / `MOV ESI,[ECX+ESI*4]` | and the one at the first stack word's slot |
+| 00547ede | `MOV EDI,[EBP+0x18]` | a unit, from the fifth stack word |
+| 00547ee1 | `TEST EDI,EDI` / `JZ 0x00547f22` | no unit takes the other path |
+| 00547ee5 | `CMP ESI,EAX` / `JZ 0x00547ef0` | one record in both slots skips the store call |
+| 00547ee9 | `MOV ECX,EDI` / `CALL 0x00573500` | FUN_00573500(unit, EDX): a type-1 unit's data +0x58 takes EDX |
+| 00547ef0 | `CMP dword [EBP+0x14],0` / `JNZ exit` | the fourth stack word stops this path |
+| 00547ef6 | `PUSH EDI` / `CALL 0x006259b0` | the unit's alignment; nonzero leaves here |
+| 00547f00 | `ADD dword [ESI+0x2cc],-1` | the other record's spawned count falls |
+| 00547f07 | `LEA EDX,[EAX+1]` / `MOV ECX,EDI` / `CALL 0x005a0180` | the flag test with mask 1 — that answer is 0 here |
+| 00547f15 | `ADD dword [ESI+0x2c8],-1` | and that record's +0x2c8 where the flag answers nonzero |
+| 00547f22 | `CMP dword [EBP+0x14/0x10/0xc],0` / `JNZ exit` | with no unit each of those three words must be zero |
+| 00547f34 | `ADD dword [EAX+0x2cc],-1` | the record at EDX loses its spawned count |
+| 00547f3b | `POP EDI` / `POP ESI` / `POP EBP` / `RET 0x14` | both exits, five stack words popped |
+
+## Reading
+
+ECX a base whose dwords at index*4 point at per-level records — the same array
+FUN_00547d90 reads — and EDX one of its slots. Five stack words: a second slot,
+three tests, and a unit (`RET 0x14`).
+
+With no unit this drops the record at EDX's `+0x2cc`, the spawned count FUN_00547d90
+grows, by one, and only when those three words are zero. With a unit it calls
+FUN_00573500 for a type-1 monster's data unless both slots hold one record, then —
+unless the fourth word is nonzero and FUN_006259B0 (the alignment of names.tsv's
+pet answer) answers 0 — drops that *other* record's `+0x2cc`, asks FUN_005A0180
+(the monster flag test, drops.md) about the unit with mask 1 because the alignment
+answer is 0 by then, and drops its `+0x2c8` too where that answers nonzero. ESI and
+EDI are spilled and restored on both paths, so they come back as they went in.
+
+Its only call site is 0x542954 in `quest_panel_build` (names.tsv:2397), which passes
+`[EDI+0xf0]` as the base, `[EBX+0x2c]` as EDX and five pushed words: FUN_0061a1b0's
+answer for its own first word, two quest words, `[[EBX+0x18]] & 0x40` and a unit in
+ESI. quests.md "A monster dies" ties these counters to the Den's remaining count.
+
+## Oracle
+
+    cd tools/emu && .venv/bin/python spawn_count_dec_by_slot.py --exe /path/to/game.exe --mutation-check
+
+The oracle plants four records under an array of its own, each with a pattern per
+dword, plus a unit block, and hooks the three callees: each answers a marker of its
+own and what it was given is recorded. It compares those calls in order, then each
+planted block afterwards — so a counter that moved on the wrong record shows — and
+the nine registers at the return. Eight fixed cases walk both counters on both
+paths, an alignment answer, a zero flag answer, one record in both slots and each of
+the three words; twelve bent decisions are each caught by a fixed case at the default
+count and at --count 1 (run 2026-12-22, logs /tmp/h115_mc_default.txt and
+/tmp/h115_mc1.txt), and 4000 random cases at --seed 7 agree. The three callees are
+stubbed, so their own bodies are traced rather than run here.
+
+d2d: not ported. No disagreement found.
