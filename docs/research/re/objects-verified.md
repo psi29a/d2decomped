@@ -45,3 +45,15 @@ taken and the seed. d2d had changed the gem in place in the inventory; fixed
 (`tests/game/test_shrine_seeds.cpp`). Not covered: the gem walk's order against
 the save's item order, a full floor (d2d drops one gem try, game.exe tries the
 next gem), the item's own seeds.
+
+## A well on the pets (FUN_005856a0)
+
+The well's callback on each pet and the merc (FUN_00574de0): life below the
+maximum is set to it and sets the drink's flag; states 2 (poison) and 1
+(freeze) are removed, and the curses (FUN_00578c20), none of which sets the
+flag. The healer's FUN_00578ca0 does the same and counts each.
+
+Checked: `tools/emu/well_pet_cure.py` (life, state and curse calls hooked,
+their arguments checked). d2d filled a pet's life and left its poison, freeze
+and curse; fixed (`tests/game/test_cure_pets.cpp`). Not covered: which units
+FUN_00574de0 walks, the state list removal itself.
