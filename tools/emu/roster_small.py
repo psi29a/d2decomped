@@ -6,7 +6,7 @@
 The roster is a linked list of records: head at 0x7bb5c0, next at record +0x80. A record
 has the unit id at +0x10, an optional second id list at +0x38 (nodes of id, next), the
 relation cell pointer at +0x34 (a cell holding the first node of id, mask, next), the
-level at +0x20, the area at +0x22, a flags dword at +0x30, the name at +0x66 and state
+level at +0x20, the party at +0x22 ("area" in the names below), a flags dword at +0x30, the name at +0x66 and state
 words (+0x14, +0x1c, +0x24, +0x28, +0x2c). The local player unit is the pointer at 0x7a6a70
 (FUN_00463dd0 returns it; its id is at +0xc).
 

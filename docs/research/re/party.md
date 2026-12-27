@@ -650,6 +650,20 @@ uv run python party_regroup.py inc 2000 7 | diff - ../../tests/party_regroup_cas
   with the player.
 - The tooltip box's size is d2d's.
 
+### Roster functions d2d has no caller for
+
+What game.exe uses the rest for, and what d2d has there instead.
+
+| Function | game.exe's use | d2d |
+|---|---|---|
+| `FUN_0047a100`, `FUN_0047a1b0` | S->C 0x90 stores a party member's place; `FUN_0045ab60` marks a member out of sight on the automap while in our act | NetGame drops 0x90, and `View::RosterRow` has no place, so only players in sight are marked |
+| `FUN_0047a170` | `FUN_0049f490` drops a line from a squelched player (0x26) | a LAN host sends them none (`World::hand_out_announced`), as game.exe's own host (`FUN_0054a470`); the client doesn't test again |
+| `FUN_0047a210`, `FUN_0047a6b0` | another player's name and life (0 for ourselves, else life * 128 / 100) for the label `FUN_00452af0` / `FUN_00452c70` draws under the cursor | the name on a plain box: no life bar, no hostile colour |
+| `FUN_0047a270`, `FUN_0047a290` | S->C 0x82 stores a player's two portal ids; `FUN_00454f30` puts the owner's name on a town portal's label in a multiplayer game | `View::Portal` has no owner; NetGame reads 0x82 for our own portal only |
+| `FUN_0047a370` | S->C 0x8c: one player's relation to another, then the redraw and `FUN_00479230`'s recolour of that player's pets | NetGame stores the word |
+| `FUN_0047a3d0` | S->C 0x8e: a corpse's id on its owner's record | NetGame keeps our own corpses only |
+| `FUN_0047a4f0` | may this corpse be looted: ours, or its owner's loot box is on toward us (`FUN_00465c60` the hover, `FUN_00481400` the click) | only our own corpses are shown, so nobody else's can be looted |
+
 ## The hostile button on the host — FUN_005a5e50
 
 C->S 0x5d (`FUN_0054c2a0`): byte 1 the action (above 10 returns 2), byte 2 `on`,
