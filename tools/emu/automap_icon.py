@@ -47,7 +47,10 @@ def gen(count, seed, placed=False):
             if rng.random() < 0.5:
                 return rng.randrange(-60, 60)
             return rng.choice((-1, 1)) * (327680 + rng.randrange(-60, 60))
-        cel = rng.randrange(1500) if placed or rng.random() < 0.9 else rng.choice((32767, 32768, -32768, -32769))
+        if placed:
+            cel = rng.randrange(1, 1500)     # d2d skips cel 0
+        else:
+            cel = rng.randrange(1500) if rng.random() < 0.9 else rng.choice((32767, 32768, -32768, -32769))
         yield f"{seq} {cel} {spot()} {spot()}"
 
 
