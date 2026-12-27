@@ -57,3 +57,36 @@ joined player).
 
 d2d's commands carry less than the packets (ToBody no item id, ToCursor one
 command for 0x19, 0x1c and 0x24), so several gates hold by construction.
+
+## The page: 0x18 and 0x19 (FUN_0054abb0, FUN_00560420)
+
+Pages (item data +0x45): 0 inventory, 2 trade, 3 Cube, 4 stash.
+
+FUN_0054abb0 (C->S 0x18, 17 bytes, the cursor's item into a grid), after the
+cursor check: page 4 only when the player's room is a town's (FUN_00620bb0,
+FUN_0061ab00; else 3), page 2 only while trading (else 3), page 3 and 0 with no
+further check, any other page 2. It then sets the page and FUN_00560200 puts
+the item. It doesn't ask whether the stash or the Cube is open.
+
+FUN_00560420, which FUN_0054acd0 (0x19) ends in: a player who isn't busy
+(FUN_00535060: no interaction, empty cursor, no movie) takes from page 0 only
+(else 3). The other places it is taken from were not traced.
+
+Checked: `tools/emu/item_page_gates.py` (84 cases; the room, its town test,
+the trade check, the put and, to stop FUN_00560420 past its checks,
+FUN_0063ad90 hooked). Not covered: whether opening the Cube sets the
+interaction (it must, for its items to come out; not traced), what
+FUN_00560200 checks.
+
+**d2d differs, not fixed here** (`components/game/world/commands.cpp` is in
+open pull requests). Both were tried on World::apply:
+
+- `cmd::ToGrid` puts into the stash from anywhere. game.exe asks for a town:
+  refuse `to_grid->panel == item_panel::kStash && !in_town(level_of(*actor))`.
+- `cmd::ToCursor` takes a stash item with no window open. game.exe asks for a
+  busy player: refuse a `found` that is stored with `panel == kStash` while
+  `!actor->storage_open`. (The Cube's items can't take the same test until
+  d2d keeps the Cube's interaction: world/busy.cpp's note.)
+
+An honest client asks for neither; a joined one that isn't can use the stash
+from the field.
