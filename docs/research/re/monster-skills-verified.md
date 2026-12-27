@@ -59,3 +59,21 @@ the host's, whoever he runs at (the lead or a co-op partner); a joined game
 shows the host's Diablo. Not covered: the path finding and the run's end, the
 sequence's event column, the strike's rolls and reductions. A whirl's step
 (FUN_005d8f50) still sums from 100 in d2d: not traced.
+
+## Spider and the firestorm wall (FUN_005ccfa0, FUN_005cd1c0, FUN_005cd110)
+
+The Finger Mages' do makes one srvmissilea at its target, or at its path's
+point without one, at the skill's level (record flags 3). It evaluates calc1
+into the record's +0x34, which FUN_0059fa30 reads only under flag 8, so calc1
+has no effect. DiabWall's do makes calc1 makers (flags 0x21) at the spot
+FUN_0056d2c0 gives, each with its index and the callback FUN_005cd110: 77
+frames at most, a seed {path target x + index, 666}, and on a draw of 20 or
+more of 100 path type 10 (the wiggle). d2d matches. No change.
+
+Checked: `tools/emu/monsk_missile_casts.py` (400 Spider casts, 200 wall casts,
+3000 callbacks); `tests/game/test_diab_wall_wiggle.cpp` runs `missile_fly` on
+60 of game.exe's callbacks, `tests/game/test_monster_missile_casts.cpp` runs
+`monster_update` for both casts. Not covered: FUN_0059fa30's making of the
+missile, the wiggle's points, the Spider bolt's homing (missile do 11, whose
+target d2d keeps from the cast while game.exe reads the owner's when the path
+has none: not traced further).
