@@ -97,3 +97,17 @@ Checked: `tools/emu/npc_heal_pet.py`, game.exe only. d2d's pet half is
 `Fight::cure`, changed by the open PR #1329, so it was not compared here; the
 player's half is `tools/emu/healer_refill.py`. Not covered: which states
 States.txt flags, the list removal itself, which units FUN_00574de0 walks.
+
+## A trade or gamble opening (FUN_00578b30, FUN_00578ae0)
+
+With no NPC or record, nothing. Gamble: only with record +0xc set, the
+player's proxy +4 = 1, then FUN_00578ae0, which rolls (FUN_00578790) unless a
+node of the record's list +8 holds the player's guid. Trade: only with record
++0x23 set, proxy +4 = 0; the stock fills while +0x20 is clear; while +0x21 is
+clear the four hire classes roll their list, and +0x21 is set for every
+class.
+
+Checked: `tools/emu/npc_trade_open.py`, game.exe only. d2d's side is
+`World::deal` (`stocks`, `kept_gambles`; `tests/game/test_game.cpp` has the
+kept list), read, not run against these cases. Not covered: what sets record
++0xc and +0x23, the fill and the rolls.
