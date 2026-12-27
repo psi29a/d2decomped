@@ -88,26 +88,10 @@ with the record shut (+9), except where noted.
 Checked: `tools/emu/act12_quest_deaths.py` (the six death callbacks and every
 player and party callback) against `World::act1_kill` / `act2_kill`
 (`tests/game/test_act12_quest_deaths.cpp`), three players, record open and
-shut, 6000 cases. Before: the Summoner differed in 42 of 1000 (only parties of
-players near him shared) and Duriel in 32 of 942 (no party share, no share for
-a killer outside the Lair); both fixed, 0 differ. Not covered: the timers,
-quest log sends, client messages (0xd82), the Countess's treasure and sounds,
-states a record already holds, and what a room next door is (d2d's near_room).
-
-d2d still differs for four bosses (their code was held by other work): Blood
-Raven 158 of 1011, the Countess 252 of 1030, Andariel 902 of 1013, Radament
-131 of 1004. `--cases` shows each. With these changes, tried locally and not
-committed, all 6000 cases agreed:
-
-- `andariel_died`: with `!andy.active`, only set the state and `after_kill`,
-  then return. Give each player in level 37 without bits 0 and 15 bits 13 and
-  1, the lists and Act 2. Take the party share from every player with bit 13,
-  not only the killer.
-- `blood_raven_died`: take the `Fight::Kill` and measure "near" from
-  `kill.x, kill.y`; `party_bits_all(2, { 13, 1 })` in place of the near
-  players' parties; `each_in_game` for bit 14 and the line.
-- `countess_died`: `each_in_game` for `tower.killed`, with `level_of(player)`
-  as the cellar test; with `tower.active`, the party share from every player
-  with bit 13, then bit 14 to every player without bit 0.
-- `radament_died`: "near" from `kill.x, kill.y`; a party share only from a
-  player this death credited.
+shut: 6000 cases agree. Before, d2d measured "near" for Blood Raven and
+Radament from the killer, credited Andariel's killer with the record shut and
+left out the others in her lair, shared most party credit only from players
+this death had credited or the killer (none for Duriel), and left bit 14 and
+Blood Raven's line off players on other levels. Not covered: the timers, quest
+log sends, client messages (0xd82), the Countess's treasure and sounds, states
+a record already holds, and what a room next door is (d2d's near_room).

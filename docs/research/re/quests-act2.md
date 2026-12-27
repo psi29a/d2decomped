@@ -169,9 +169,9 @@ d2d: `rules::RadamentQuest`, `World::radament_died`, the book in
 state 2 / log 1 / bit 2; out of town → state 3; the kill → bits
 1 2 3 5 13, log 3, the book dropped; read → +1 skill point, bit 5 clear;
 Atma 334 → state 5, log 0xd; the log's Act 2 tab says "Quest completed".
-The kill's credit goes to the players in the Lair by the killer (his
-room or one next to it, `World::near_room`) and their party
-(`World::kill_credit`); the rewarded list is a player list; the chain goes
+The kill's credit goes to the players in the Lair by Radament's body (its
+room or one next to it, `World::near_room`, FUN_00598e20) and their party
+(`World::radament_died`); the rewarded list is a player list; the chain goes
 on to record 13 (`tombs.chain()`).
 
 ## The Tainted Sun (a2q3.cpp, record 10, quest 11)
