@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // test-links: game
-// The control panel's two skill buttons: the icon's colour (FUN_00496be0, tools/emu/skill_button_state.py --dump), and
-// the statuses a player meets, through World::hand_statuses. Made-up rows: no game data.
+// The control panel's two skill buttons: the icon's colour (FUN_00496be0, tools/emu/skill_button_state.py --dump), the
+// count on Throw's and Left Hand Throw's (FUN_004a9690, tools/emu/skill_button_count.py --dump), and the statuses a
+// player meets, through World::hand_statuses. Made-up rows: no game data.
 #include <d2s_items.hpp>
 #include <ds1.hpp>
 #include <fight.hpp>
@@ -17,6 +18,8 @@
 #include <cstdint>
 #include <cstdio>
 #include <exception>
+#include <tuple>
+#include <vector>
 
 using namespace d2d::game;
 
@@ -27,8 +30,42 @@ constexpr ColourCase kColours[] = {
 #include <skill_button_colour_cases.inc>
 };
 
+struct CountCase { int skill; const char* right; int right_count; const char* left; int left_count, wielded, drawn; };
+constexpr CountCase kCounts[] = {
+#include <skill_button_count_cases.inc>
+};
+
+// The oracle's KINDS.
+struct Kind { const char* code; bool weapon, throws, stacks; };
+constexpr Kind kKinds[] = {
+    { "jav", true, true, true }, { "opl", true, true, true }, { "one", true, true, false }, { "bow", true, false, true },
+    { "hax", true, false, false }, { "arr", false, false, true }, { "odd", false, true, true }, { "buc", false, false, false },
+};
+
 void check_colours() {
     for (const auto& row : kColours) assert(int(skill_button_colour(row.status, row.town && !row.in_town)) == row.colour);
+}
+
+void check_counts(d2d::test::TestData& fixture) {
+    namespace body = d2d::d2s::body_location;
+    for (const auto& kind : kKinds) {
+        fixture.data.rules.item_info[kind.code].type = kind.weapon ? "weap" : "misc";
+        fixture.data.rules.item_base[kind.code].stackable = kind.stacks;
+        if (kind.throws) fixture.data.thrown[kind.code] = "missile";
+    }
+    for (const auto& row : kCounts) {
+        std::vector<d2d::d2s::Item> items;
+        for (const auto& [code, count, slot, hand] : { std::tuple{ row.right, row.right_count, body::kRightArm, 1 }, std::tuple{ row.left, row.left_count, body::kLeftArm, 2 } }) {
+            if (!*code) continue;
+            auto& item = items.emplace_back();
+            item.code = code;
+            item.location = d2d::d2s::item_location::kEquipped;
+            item.slot = slot;
+            item.quantity = count;
+            item.wielded = row.wielded == hand;
+        }
+        assert(throw_count(fixture.data, items, row.skill) == row.drawn);
+    }
 }
 
 // Each status the button reddens for, as the World leaves it.
@@ -67,8 +104,9 @@ void check_world(d2d::test::TestData& fixture) {
 int main() try {
     d2d::test::TestData fixture;
     check_colours();
+    check_counts(fixture);
     check_world(fixture);
-    std::puts("OK: the skill buttons' colour (FUN_00496be0)");
+    std::puts("OK: the skill buttons' colour and Throw's count (FUN_00496be0, FUN_004a9690)");
     return 0;
 } catch (const std::exception& error) {
     std::fprintf(stderr, "test_skill_button: %s\n", error.what());

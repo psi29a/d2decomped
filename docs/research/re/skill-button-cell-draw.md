@@ -53,6 +53,12 @@ later test skips the calls after it — before FUN_00625480(unit, 0x46, 0) suppl
 tail FUN_004a9260 takes (p4, p5) on the stack (ret 8) with the count in ECX on each path; its
 internal TEST/JLE means a non-positive count draws nothing but still runs the formatting.
 
+So Throw's button (skill 2) shows the wielded stack's quantity and Left Hand Throw's (4) the other
+hand's: a stack of 1 shows 1, an empty one nothing, at x + 4 and the icon's bottom − 1 in colour 3.
+The picker's icons (`FUN_004a9870`) show an item skill's charges alone. d2d: `throw_count`
+(components/game/skill_button.hpp); tools/emu/skill_button_count.py runs the hands' reads, the item
+tests and `FUN_004a9260` for real over 2,000 cases.
+
 ## The colour of the two buttons (FUN_00496cf0, FUN_00496be0)
 
 Each frame, for each hand, `FUN_00496cf0` calls `FUN_00496be0`. A skill whose level is under 1 is

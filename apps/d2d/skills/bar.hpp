@@ -18,7 +18,8 @@
 // Charged items (SpellSel's skill grid, FUN_004aa7e0's top row): one entry
 // per item and skill (game::charged_skills), its charges left drawn on the
 // icon and the button (SPELLSEL_DrawSkillLevel: at x + 4, the icon's bottom
-// - 1, colour 3, nothing at 0). A hand or hotkey keeps the entry's item; a
+// - 1, colour 3, nothing at 0). Throw's and Left Hand Throw's buttons show
+// their stack's count there (game::throw_count). A hand or hotkey keeps the entry's item; a
 // hand whose entry is gone goes back to Attack / skill 0
 // (SKILLS_AddOrRemoveItemSkill's remove).
 // A hotkey bound to an entry that's gone stays bound, a no-op till the item's
@@ -326,7 +327,7 @@ struct SkillBar {
         // ... and an aura in text colour 4.
         const auto& gold_shift = scene->act_colours[std::size_t(int(IconColour::kGold) - d2d::tbl::kLowestColour)];
         const auto& aura_pal = gold_shift.entries().empty() ? pal : gold_shift;
-        auto icon = [&](Pick pick, int x, int y, IconColour colour) {
+        auto icon = [&](Pick pick, int x, int y, IconColour colour, bool button = false) {
             const int id = pick.skill;
             const auto prayer = scene->skills.by_name.find("Prayer");   // Resurrect wears Prayer's gold
             const auto* skill = scene->skills.get(id == kResurrectSkill && prayer != scene->skills.by_name.end() ? prayer->second : id);
@@ -338,8 +339,10 @@ struct SkillBar {
             const auto& frame = spr.frame(0, std::uint32_t(skill->icon));
             const bool portal_disabled = mode_on && !portal_available && skillpad::portal_name(skill->name);
             blit_sprite(framebuffer, frame, portal_disabled ? disabled_pal : colour == IconColour::kRed ? refused_pal : colour == IconColour::kGold ? aura_pal : pal, x, y - int(frame.height) + 1);
-            if (const auto charged = entry(pick); charged && charged->left > 0) {   // SPELLSEL_DrawSkillLevel: the charges left
-                std::string count = std::to_string(charged->left);
+            const auto charged = entry(pick);
+            const int thrown = button ? d2d::game::throw_count(*scene, character.items, id) : 0;   // the buttons' own (FUN_004a9690), not the picker's
+            if (const int left_over = thrown > 0 ? thrown : charged ? charged->left : 0; left_over > 0) {   // SPELLSEL_DrawSkillLevel (FUN_004a9260)
+                std::string count = std::to_string(left_over);
                 while (scene->font_small.measure(count) > 0x28) count.pop_back();
                 scene->font_small.draw_tinted(framebuffer, std::uint32_t(ui_width()), std::uint32_t(ui_height()), pal, x + 4, y - 1 - scene->font_small.line_height(), count,
                                               d2d::game::kTxtBlue[0], d2d::game::kTxtBlue[1], d2d::game::kTxtBlue[2]);
@@ -347,8 +350,8 @@ struct SkillBar {
         };
         const bool tray = mode_on && skillpad::tray_visible(legend_on, wheel_on, picking);
         if (!tray && !pad_corners) {                     // the tray shows both already
-            icon(hand(true), kButtonLeftX, ui_height(), hand_colour(true));
-            icon(hand(false), button_right_x(), ui_height(), hand_colour(false));
+            icon(hand(true), kButtonLeftX, ui_height(), hand_colour(true), true);
+            icon(hand(false), button_right_x(), ui_height(), hand_colour(false), true);
         }
         if (tray || pad_corners)
             for (const auto& [left_x, corner] : { std::pair{ kButtonLeftX, 0 }, std::pair{ button_right_x(), 1 } }) {
