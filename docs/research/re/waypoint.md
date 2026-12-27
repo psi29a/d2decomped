@@ -45,6 +45,26 @@ waygatebackground, waygatetabs or expwaygatetabs, waygateicons into
 - **Cancel**: buysellbtn frame 10 (11 pressed) at 0x111, bottom 0x1a1.
   Hovering (0x111..0x135, 0x183..0x1a5) shows "Cancel" (0x1022).
 
+## Clicks (`FUN_0049d160` press, `FUN_0049d010` release), traced 2026-12-26
+
+Both mouse buttons run the same two handlers (waypoint-panel-key-close.md's
+table). `tools/emu/waypoint_clicks.py --mutation-check` runs them for real, with
+the hit tests, the tab clamp and the row list. **Not ported:** the last column is what
+d2d does today.
+
+| Click | game.exe | d2d (`Session` update.cpp, `waypoint_tab_at`, `waypoint_row_at`) |
+|---|---|---|
+| a row | Sounds.txt 4 (cursor_button_click) on the press; let go on the same row it sends 0x49, shuts the panel and plays Sounds.txt 0x8b7 (player_townportal_enter). Let go anywhere else: nothing | travels on the press, no sound |
+| the row of the level you're in | not a row (`FUN_0049c7f0` leaves it off): nothing | sends 0x49 and shuts the panel |
+| Cancel | Sounds.txt 4 on the press; shuts when let go on it, if the press was on it too | shuts on any release over it, no sound |
+| another act's tab | on the press, Sounds.txt 6 (cursor_switch) | no sound |
+| the tab of an act not open yet | the clamp `FUN_0049c760`: down to the first act whose quest records are done (7, 15, 23, and 28 for act 5, checked from the tab down) | nothing |
+| act 5's tab once Diablo is dead (26, so the tab is drawn) but Harrogath not reached (28) | act 4's list | act 5's list |
+| x past W / 2, or y past H - 0x31 | sends 0x49 with level 0 and shuts the panel; the message is left, so the click goes on to the world | the panel stays up |
+
+The tab test has no lower bound on x or y (`FUN_0049c490`: y <= 0x1e, x <= 0x140,
+signed), so a click on the border left of the tabs, or over them, picks a tab too.
+
 ## Data
 
 - Levels.txt: the `Waypoint` column is the index (0..38), `Act` the tab,
