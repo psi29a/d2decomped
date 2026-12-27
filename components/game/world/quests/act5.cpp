@@ -308,6 +308,12 @@ auto World::act5_kill(const Fight::Kill& kill, std::uint32_t now_ms) -> void {
             }
         }
         if (statue >= 0 && rite.ancient_died()) {
+            // The killer first, wherever they are (0x58ca51); their Summit share then finds them done.
+            each_in_game([&](Player& player, int) {
+                const int diff = std::clamp(actor->character.header.active_difficulty(), 0, 2);
+                const int clvl = int(actor->character.stats.get(d2d::d2s::kLevel));
+                if (player.id == kill.killer && d2d::rules::RiteQuest::level_enough(clvl, diff) && rite.reward(quests(), true, clvl, diff)) rite_experience(diff, now_ms);
+            });
             rite_shares(now_ms);
             // Object 561 where the last fell (FUN_00555230): OperateFn 69, their farewell.
             if (game_data->builder) {
