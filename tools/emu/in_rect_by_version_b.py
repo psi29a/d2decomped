@@ -140,11 +140,9 @@ def inside(case, which, mutation=None):
     y = signed(mask(incoming_of(case)["edi"]))
     if mutation == "x_lower_bound_strict":
         left = mask(left + 1)
-    if mutation == "x_upper_bound_inclusive":
-        right = mask(right - 1)
     if x < signed(left):
         return False
-    if x >= signed(right):
+    if (x > signed(right)) if mutation == "x_upper_bound_inclusive" else (x >= signed(right)):
         return False
     if mutation != "y_negative_test_dropped" and y < 0:
         return False
