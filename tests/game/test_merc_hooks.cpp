@@ -8,6 +8,7 @@
 #include <gamedata.hpp>
 #include <item_events.hpp>
 #include <level.hpp>
+#include <merc.hpp>
 #include <protocol.hpp>
 #include <world.hpp>
 
@@ -94,6 +95,7 @@ int main() try {
     auto& row = game_data.rules.hirelings.emplace_back();
     row.version = 0;                                        // a classic header's
     row.cls = 338;
+    row.exp_per_level = 1;                                  // a level-0 merc: a revive costs nothing
     {   // A new item is filed after what the merc wears, the old one's keys gone first; a set piece then again after it.
         World world(&game_data, -1, -1);
         auto helm = worn(1, body::kHead, 2, kFreeze);
@@ -130,6 +132,19 @@ int main() try {
         outfit(world, field, { helm, worn(3, body::kRightArm, 0, kStupid) });
         assert((walk(world) == std::vector<int>{ kStupid, kHowl, kFreeze }));
         world.apply(cmd::MercItem{ body::kRightArm }, 1000);
+        assert((walk(world) == std::vector<int>{ kFreeze, kHowl }));
+    }
+    {   // A revive relinks what the dead merc wears.
+        World world(&game_data, -1, -1);
+        Level town = make_field();
+        town.npcs.emplace_back().hc_idx = d2d::rules::kMercNpcs.front();
+        outfit(world, town, { worn(1, body::kHead, 2, kHowl), worn(2, body::kTorso, 1, kFreeze) });
+        assert((walk(world) == std::vector<int>{ kHowl, kFreeze }));
+        world.actor->character.stats.values[d2d::d2s::kLife] = 256;
+        world.actor->character.header.merc_seed = 1;
+        world.actor->character.header.merc_dead = true;
+        world.apply(cmd::ResurrectMerc{ 0 }, 1000);
+        assert(!world.actor->character.header.merc_dead);
         assert((walk(world) == std::vector<int>{ kFreeze, kHowl }));
     }
     std::puts("OK: merc hook filing order");

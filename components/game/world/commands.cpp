@@ -83,7 +83,7 @@ void merc_set_pass(const GameData& game_data, std::vector<d2d::d2s::Item>& items
         }
 }
 
-// The merc's whole-inventory relink (FUN_0055f500): each item's list off (FUN_006277f0) and on again
+// The merc's whole-inventory relink (FUN_0055f500; on a revive FUN_00577470, the same walk): each item's list off (FUN_006277f0) and on again
 // (FUN_00627910) in inventory order, which is `items`'; the list holds its gems, so an item's keys file as one.
 void relink_merc(const GameData& game_data, const std::vector<d2d::d2s::Item>& items, d2d::rules::HookFiling& filed) {
     auto props = gear_hung_props(game_data, items);
@@ -433,6 +433,7 @@ auto World::deal(const Command& command, std::uint32_t now_ms) -> bool {
             if (result == d2d::rules::Trade::hireling) {
                 // 0x574ab0: the merc's node loses its dead bit.
                 spawn_merc();
+                relink_merc(*game_data, actor->character.merc_items, actor->merc_hook_filing);   // FUN_00579aa0 -> FUN_00577470
                 d2d::log::info("the merc is back");
             }
             actor->events.push_back(ev::TradeResult{ result, resurrect->npc });
