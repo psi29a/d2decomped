@@ -774,6 +774,14 @@ int whirlwind_gap(int attack_frames);
 struct ChargeBonus { int ar_pct = 0, ed_pct = 0, life_steal = 0, mana_steal = 0, etype = -1, elem_lo = 0, elem_hi = 0, elem_len = 0, freeze_len = 0, conv_pct = 0; };
 ChargeBonus charge_bonus(const SkillTables& skill_tables, const Skill& skill, const CalcEnv& env, int lvl, int charges);
 
+// A charge-up's charges as a finishing hit finds them: the skill, its aurastate's id, the count, the level the
+// state holds and the unit's now, its row's prgstack and srvprgfunc1..3.
+struct HeldCharge { int skill = 0, state = 0, count = 0, stored = 0, current = 0; bool prgstack = false; std::array<ServerDoFunction, 3> funcs{}; };
+// One srvprgfunc a release runs: whose, which, for which charge, at what level.
+struct ChargeRelease { int skill = 0; ServerDoFunction func = ServerDoFunction::kNone; int count = 0, level = 0; };
+// What a finishing hit releases, in call order (FUN_005d5220).
+std::vector<ChargeRelease> charge_releases(std::span<const HeldCharge> held);
+
 // ---- a character's skill levels
 
 // Item bonuses to one skill, over the item properties the character wears (ItemStatCost ids).

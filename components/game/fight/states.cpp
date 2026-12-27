@@ -917,15 +917,15 @@ auto Fight::release(std::vector<Charge>& held, std::size_t monster_index, std::u
 // The finisher's charges go off at the struck unit's spot (a monster's, a hostile player's): FUN_005d3cf0's prg
 // reads only the target's place.
 auto Fight::release(std::vector<Charge>& held, float target_x, float target_y, std::uint32_t now_ms, bool player_levels, d2d::rules::Rng& seed) -> void {
-        const auto released = held;
+        std::vector<d2d::rules::HeldCharge> charges;
+        const auto& names = game_data->state_names;
+        for (const auto& charge : held)
+            if (const auto* skill = game_data->skills.get(charge.skill))
+                charges.push_back({ .skill = skill->id, .state = int(std::ranges::find(names, skill->aurastate) - names.begin()), .count = charge.count, .stored = charge.level,
+                                    .current = player_levels && skill_level ? skill_level(skill->id) : 0, .prgstack = skill->prgstack, .funcs = skill->prgfunc });
         held.clear();
-        for (const auto& charge : released) {
-            const auto* skill = game_data->skills.get(charge.skill);
-            if (!skill) continue;
-            const int lvl = std::max(charge.level, player_levels && skill_level ? skill_level(skill->id) : 0);
-            const int count = std::clamp(charge.count, 1, 3);
-            for (int k = skill->prgstack ? 1 : count; k <= count; ++k) prg(*skill, skill->prgfunc[std::size_t(k - 1)], k, lvl, target_x, target_y, now_ms, seed);
-        }
+        for (const auto& release : d2d::rules::charge_releases(charges))
+            prg(*game_data->skills.get(release.skill), release.func, release.count, release.level, target_x, target_y, now_ms, seed);
     }
 
 auto Fight::prg(const d2d::rules::Skill& skill, ServerDoFunction func, int count, int lvl, float target_x, float target_y, std::uint32_t now_ms, d2d::rules::Rng& seed) -> void {

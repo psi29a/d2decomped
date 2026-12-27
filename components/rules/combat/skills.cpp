@@ -1162,6 +1162,24 @@ ChargeBonus charge_bonus(const SkillTables& skill_tables, const Skill& skill, co
     return bonus;
 }
 
+// FUN_005d5220 walks the progressive states by their ids (the data tables' list at +0x16c), not in the order the
+// charges were gained. Each charge's level is the higher of the state's (stat 0x15f) and the unit's now; it runs
+// srvprgfunc{count}, the ones below it too with prgstack (tools/emu/charge_release.py).
+std::vector<ChargeRelease> charge_releases(std::span<const HeldCharge> held) {
+    std::vector<HeldCharge> ordered(held.begin(), held.end());
+    std::ranges::stable_sort(ordered, {}, &HeldCharge::state);
+    std::vector<ChargeRelease> releases;
+    for (const auto& charge : ordered) {
+        const int level = std::max(charge.stored, charge.current);
+        if (level <= 0) continue;
+        const int count = std::clamp(charge.count, 1, 3);
+        for (int k = charge.prgstack ? 1 : count; k <= count; ++k)
+            if (const auto func = charge.funcs[std::size_t(k - 1)]; func != ServerDoFunction::kNone)
+                releases.push_back({ .skill = charge.skill, .func = func, .count = k, .level = level });
+    }
+    return releases;
+}
+
 // Item bonuses to one skill (FUN_00644180, a player's), over the item
 // properties the character wears (ItemStatCost ids): 127 +all skills (any
 // skill it has, its class's or not); for its own class's 83 +class skills
