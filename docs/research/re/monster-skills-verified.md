@@ -25,3 +25,15 @@ answers for Blood Raven's and a vile mother's cast. The start takes no seed
 draw. The host runs the cast, whoever it fights; a joined game shows the
 host's monsters. Not covered: FUN_005b2f20's free-spot search
 (tools/emu/monsters.py), the overlay, the thinks that choose to cast.
+
+## Quick Strike's missile (FUN_005cbf90)
+
+The do takes the unit's target (FUN_00553540), drops the pair's combat record
+and fires the skill row's srvmissilea (+0x48) at the skill's level
+(FUN_0056ecb0), or for a monster with a negative one the mode's missile.
+
+d2d fires the monster's MissA1 at its MissA level. For the only user, Blood
+Raven, both are raven1 at level 1. No change.
+
+Checked: `tools/emu/srvdo_quick_strike.py --mutation-check` (runs the parent;
+callees hooked). No C++ test: d2d takes another route to the same missile.
