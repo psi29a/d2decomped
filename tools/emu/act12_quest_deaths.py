@@ -5,7 +5,7 @@
     uv run python act12_quest_deaths.py gen 6000 1 > cases.txt
     uv run python act12_quest_deaths.py game cases.txt > g.txt
     ../../build/tests/test_act12_quest_deaths --cases cases.txt | diff g.txt -
-    uv run python act12_quest_deaths.py inc 400 1 > ../../tests/act12_quest_deaths_cases.inc    # a2q5, a2q6
+    uv run python act12_quest_deaths.py inc 600 1 > ../../tests/act12_quest_deaths_cases.inc
     uv run python act12_quest_deaths.py --mutation-check
 
 The record's +0xc0 runs for real on a record built by its init, for Blood
@@ -30,7 +30,6 @@ each player's quest word, who got the next difficulty (`0,2` or `-`), the
 unit events sent (`player.event`, or `-`) and the items dropped.
 """
 import random
-import sys
 
 import emu
 from _act4_world import ALLOC, BIT_SET, FLAG_BYTES, PLAYER_DATA, fmt_bits, parse_bits, run_cli
@@ -253,10 +252,5 @@ def mutation_check(exe=None):
         print(f"caught: {mutant}: {wrong} cases")
 
 
-def cli_gen(count, seed):
-    """gen for the command line: `inc` takes only the quests d2d's test freezes."""
-    return gen(count, seed, ("a2q5", "a2q6") if "inc" in sys.argv else tuple(QUESTS))
-
-
 if __name__ == "__main__":
-    run_cli(__doc__, "act12_quest_deaths.py", cli_gen, answers, mutation_check, "Who the Summoner's and Duriel's deaths credit")
+    run_cli(__doc__, "act12_quest_deaths.py", gen, answers, mutation_check, "Who acts 1's and 2's boss deaths credit")

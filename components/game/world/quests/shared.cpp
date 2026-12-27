@@ -215,6 +215,7 @@ auto World::andariel_died(const Fight::Kill& kill, std::uint32_t now_ms) -> void
         namespace quest = d2d::rules::quest;
         constexpr int kQuest = d2d::rules::AndyQuest::kQuest;
         andy.leave_hook = true;   // rec+0xc8 = LAB_005961c0 (0x5967d1), whoever killed her
+        if (!andy.active) { quest::state_to(andy.state, 4); andy.after_kill = 1; return; }   // shut (+9): no one's credited
         const bool first = kill.killer != 0 && andy.killed(quests());   // the killer's (FUN_00596210); a monster's kill none
         if (kill.killer == 0) { quest::state_to(andy.state, 4); andy.after_kill = 1; }
         if (first) {
@@ -222,17 +223,24 @@ auto World::andariel_died(const Fight::Kill& kill, std::uint32_t now_ms) -> void
             for (const auto* codes : { d2d::rules::AndyQuest::kChipped, d2d::rules::AndyQuest::kChipped, d2d::rules::AndyQuest::kStandard })
                 loot.put({ codes[fight.spawning.quests.next() % 7] }, kill.x, kill.y, kill.level, fight.spawning.game, now_ms);
         }
-        // Every player (FUN_005965a0's passes): the news lists for those in her
-        // lair (FUN_00596260); the killer's party in Act 1, neither done nor
-        // due, the lists and the killer's share (0x596440 -> FUN_00596320);
+        // Every player (FUN_005965a0's passes): those in her lair neither done nor
+        // closed get the news lists and the killer's share (FUN_00596260 ->
+        // FUN_00596210); then each with bit 13 brings their party in Act 1,
+        // neither done nor due, the same (0x596440 -> FUN_00596320);
         // anyone else neither done nor due bit 14 (0x5963e0); each with bits 1
         // and 13 their act1_complete_andariel (0x596170, unit event 0x21).
-        const bool killer_took_part = quest::bit(quests(), kQuest, 13);
-        each_player([&](Player& player) { if (level->id == d2d::rules::level_ids::kCatacombsLevel4) andy.in_lair(quests(), player.id); });
-        const Player& killer = *actor;
-        each_in_game([&](Player& player, int their_act) {      // the party in Act 1, whatever level they're on
+        each_player([&](Player& player) {
             auto& bits = quests();
-            if (&player == &killer || !same_party(player, killer) || !killer_took_part || their_act != 0 || quest::bit(bits, kQuest, 0) || quest::bit(bits, kQuest, 1)) return;
+            if (level->id != d2d::rules::level_ids::kCatacombsLevel4 || quest::bit(bits, kQuest, 0) || quest::bit(bits, kQuest, 15)) return;
+            andy.in_lair(bits, player.id);
+            quest::set(bits, kQuest, 13); quest::set(bits, kQuest, 1);
+            open_act(1);
+        });
+        std::vector<int> credited;
+        each_in_game([&](Player& player, int) { if (player.party >= 0 && quest::bit(quests(), kQuest, 13)) credited.push_back(player.party); });
+        each_in_game([&](Player& player, int their_act) {
+            auto& bits = quests();
+            if (!std::ranges::contains(credited, player.party) || their_act != 0 || quest::bit(bits, kQuest, 0) || quest::bit(bits, kQuest, 1)) return;
             andy.cain.add(player.id); andy.akara.add(player.id); andy.kashya.add(player.id);
             quest::set(bits, kQuest, 13); quest::set(bits, kQuest, 1);
             open_act(1);

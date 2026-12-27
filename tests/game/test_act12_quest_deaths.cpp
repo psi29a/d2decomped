@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // test-links: game
-// Who the Summoner's and Duriel's deaths credit: FUN_0059c150 and FUN_0059d050 with their player callbacks
-// (FUN_0059be70, LAB_0059c0a0, LAB_0059c020, LAB_0059c0f0, FUN_0059cfb0, LAB_0059cf20).
-// World::act2_kill against game.exe's answers (tools/emu/act12_quest_deaths.py, which lists the case line).
-// --cases also takes acts 1's and 2's other bosses (docs/research/re/quests-verified.md: d2d differs).
+// Who acts 1's and 2's boss deaths credit: FUN_00590ec0, FUN_00595710, FUN_005965a0, FUN_00599020,
+// FUN_0059c150 and FUN_0059d050 with their player and party callbacks.
+// World::act1_kill / act2_kill against game.exe's answers (tools/emu/act12_quest_deaths.py, which
+// lists the case line).
 // Made-up rows (test_data.hpp): no game data.
 
 #include <character.hpp>
