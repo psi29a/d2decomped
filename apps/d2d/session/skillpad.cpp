@@ -147,7 +147,9 @@ auto ClientSession::rebuild_wheel() -> void {
 auto ClientSession::present_skill_pad() -> void {
     ensure_skill_sheet(focused().character.name);
     skillbar.panel_shortcuts_open = mini.open && !(left_panel_open() && mini_right());
-    skillbar.portal_available = portal_tome(focused().character.name) >= 0 && level && !d2d::rules::level_ids::is_town(level->id);
+    skillbar.hand_status = view.hand_status;
+    skillbar.in_town = level && d2d::rules::level_ids::is_town(level->id);
+    skillbar.portal_available = portal_tome(focused().character.name) >= 0 && level && !skillbar.in_town;
     skillbar.mode_on = !game_menu.open && !controls.open
         && (!touch_hides_classic_hud() || skillbar.picking == 3);
     skillbar.wheel_on = false;

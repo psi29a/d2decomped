@@ -67,10 +67,9 @@ Then the draw colour (the last word to `FUN_004f64b0`), in this order:
 
 The skill picker (`FUN_004aa3a0`) colours by the same answers, without the town rule.
 
-d2d (`draw` in apps/d2d/skills/bar.hpp, `skill_refused` in
-components/game/fight/skill_checks.cpp) draws colour 1 for the weapon gate only: not for mana, the
-cast delay, a state or town, and an aura keeps its plain colours. Its button lets go of a charged
-skill that is gone (`drop_gone`), not of one that only gear gave.
+d2d: `skill_button_colour` (components/game/skill_button.hpp) from `View::hand_status`, drawn by
+`SkillBar::hand_colour` (apps/d2d/skills/bar.hpp). An aura keeps its plain colours, and the picker
+goes by the weapon gate alone: the View has the status of the two hands' skills only.
 tools/emu/skill_button_state.py runs the functions above over 2,000 pairs of buttons.
 
 ## Verification

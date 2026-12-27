@@ -48,6 +48,7 @@
 #include <hotkey.hpp>
 #include <item_text.hpp>
 #include <rules.hpp>
+#include <skill_button.hpp>
 #include <skill_text.hpp>
 #include <skills.hpp>
 #include <wear.hpp>
@@ -74,6 +75,8 @@ struct SkillBar {
     int picking = 0;                       // the picker open: 1 left, 2 right, 0 none
     bool coop = false;                     // local co-op: Resurrect (kResurrectSkill) on the right, its icon Prayer's
     std::vector<std::pair<int, int>> tome_counts;   // the scroll and tome skills' counts (View::tome_counts)
+    std::array<int, 2> hand_status{};      // the World's status of the hands' skills (View::hand_status)
+    bool in_town = false;                  // the level on show is a town
 
     // Buttons: panel.cpp draws the left / right skill icons on the HUD bar
     // (game.exe positions not fully traced; d2d's guess). Picker: spellsel.cpp
@@ -122,6 +125,24 @@ struct SkillBar {
     [[nodiscard]] int level(Pick pick) const {
         if (const auto charged = entry(pick)) return charged->level;
         return level(pick.skill);
+    }
+    using IconColour = d2d::game::IconColour;
+    // A skill's colour as asked here, by its weapon gate alone: the picker's and the pad tray's icons.
+    // ponytail: game.exe's picker (FUN_004aa3a0) reddens for mana, the cast delay and a state too; the View has the
+    // status of the two hands' skills only.
+    [[nodiscard]] IconColour icon_colour(Pick pick, bool barred = false) const {
+        return d2d::game::skill_button_colour(skill_refused(*scene, character, pick.skill) ? 2 : 0, barred);
+    }
+    // The hand's button's colour (skill_button.hpp). The View's status is of the character's own skill in the World's
+    // hand: a charged entry, or a pick the World hasn't taken yet, goes by icon_colour.
+    // ponytail: a charged entry's button misses game.exe's red for the cast delay and a state.
+    [[nodiscard]] IconColour hand_colour(bool on_left) const {
+        const Pick pick = hand(on_left);
+        const auto* skill = scene->skills.get(pick.skill);
+        if (!skill) return IconColour::kPlain;              // co-op's Resurrect
+        const bool barred = in_town && !skill->in_town;
+        const bool settled = pick.item < 0 && std::uint32_t(pick.skill) == (on_left ? character.header.left_skill : character.header.right_skill);
+        return settled ? d2d::game::skill_button_colour(hand_status[on_left ? 0 : 1], barred) : icon_colour(pick, barred);
     }
     // Each frame: a hand whose charged entry is gone (used up, unequipped,
     // swapped out) goes back to Attack on the left, skill 0 on the right.
@@ -290,8 +311,7 @@ struct SkillBar {
             draw_hover_text(framebuffer, *scene, lines, x, x + kIcon, y, y - kIcon);
         };
         const auto& pal = scene->act_pal.entries().empty() ? scene->pal : scene->act_pal;
-        // A skill it can't use now draws in text colour 1 (FUN_004aa3a0's and
-        // FUN_004a8d30's draw colour off FUN_004d9fc0: 0 usable, 4 status 6, else 1).
+        // A skill it can't use now draws in text colour 1 (hand_colour, icon_colour).
         std::array<d2d::palette::Rgba, 256> grey_entries{};
         for (std::size_t index = 0; index < grey_entries.size(); ++index) {
             auto colour = pal[std::uint8_t(index)];
@@ -301,7 +321,7 @@ struct SkillBar {
         }
         const d2d::palette::Palette disabled_pal{ grey_entries };
         const auto& refused_pal = scene->act_text_red.entries().empty() ? pal : scene->act_text_red;
-        auto icon = [&](Pick pick, int x, int y) {
+        auto icon = [&](Pick pick, int x, int y, IconColour colour) {
             const int id = pick.skill;
             const auto prayer = scene->skills.by_name.find("Prayer");   // Resurrect wears Prayer's gold
             const auto* skill = scene->skills.get(id == kResurrectSkill && prayer != scene->skills.by_name.end() ? prayer->second : id);
@@ -312,7 +332,7 @@ struct SkillBar {
             if (skill->icon < 0 || spr.frames_per_direction() <= std::uint32_t(skill->icon)) return;
             const auto& frame = spr.frame(0, std::uint32_t(skill->icon));
             const bool portal_disabled = mode_on && !portal_available && skillpad::portal_name(skill->name);
-            blit_sprite(framebuffer, frame, portal_disabled ? disabled_pal : pick.item < 0 && skill_refused(*scene, character, id) ? refused_pal : pal, x, y - int(frame.height) + 1);
+            blit_sprite(framebuffer, frame, portal_disabled ? disabled_pal : colour == IconColour::kRed ? refused_pal : pal, x, y - int(frame.height) + 1);
             if (const auto charged = entry(pick); charged && charged->left > 0) {   // SPELLSEL_DrawSkillLevel: the charges left
                 std::string count = std::to_string(charged->left);
                 while (scene->font_small.measure(count) > 0x28) count.pop_back();
@@ -322,8 +342,8 @@ struct SkillBar {
         };
         const bool tray = mode_on && skillpad::tray_visible(legend_on, wheel_on, picking);
         if (!tray && !pad_corners) {                     // the tray shows both already
-            icon(hand(true), kButtonLeftX, ui_height());
-            icon(hand(false), button_right_x(), ui_height());
+            icon(hand(true), kButtonLeftX, ui_height(), hand_colour(true));
+            icon(hand(false), button_right_x(), ui_height(), hand_colour(false));
         }
         if (tray || pad_corners)
             for (const auto& [left_x, corner] : { std::pair{ kButtonLeftX, 0 }, std::pair{ button_right_x(), 1 } }) {
@@ -385,7 +405,7 @@ struct SkillBar {
                     if (skillpad::binds_action(skill)) {
                         if (!draw_action_icon(framebuffer, *scene, skill, column_x, kTrayBottom - kIcon, kIcon))
                             draw_prompt_within(framebuffer, *scene, { column_x + 1, kTrayBottom - kIcon, kIcon - 2, kIcon }, std::string(skillpad::action_label(skill, false)));
-                    } else if (skill >= 0) icon({ skill, -1 }, column_x, kTrayBottom);
+                    } else if (skill >= 0) icon({ skill, -1 }, column_x, kTrayBottom, icon_colour({ skill, -1 }));
                     if (skill >= 0 && skill_refused(*scene, character, skill))
                         for (int step = 4; step < kIcon - 4; ++step) plot(column_x + step, kTrayBottom - kIcon + step);
                     pen.lift();
@@ -454,7 +474,7 @@ struct SkillBar {
                     const float angle = skillpad::wedge_center(slot, page.shown);
                     const int x = centre_x + int(std::lround(std::cos(angle) * float(ring))) - kIcon / 2, y = centre_y + int(std::lround(std::sin(angle) * float(ring))) - kIcon / 2;
                     if (skillpad::binds_action(shown) || shown == skillpad::kEmpty) draw_action_icon(framebuffer, *scene, shown, x, y, kIcon);
-                    else icon({ shown, -1 }, x, y + kIcon - 1);
+                    else icon({ shown, -1 }, x, y + kIcon - 1, icon_colour({ shown, -1 }));
                     if (page.start + slot == highlight) draw_frame(framebuffer, x - 2, y - 2, kIcon + 4, kIcon + 4, kPromptFrame);
                 }
                 const int chosen = wheel_ids[std::size_t(highlight)];
@@ -476,7 +496,7 @@ struct SkillBar {
         for (std::size_t row = 0; row < row_list.size(); ++row)
             for (std::size_t column = 0; column < row_list[row].size(); ++column) {
                 const auto [icon_x, icon_y] = picker_at(row_list, on_left, int(row), int(column));
-                icon(row_list[row][column], icon_x, icon_y);
+                icon(row_list[row][column], icon_x, icon_y, icon_colour(row_list[row][column]));
                 for (std::size_t k = 0; k < 16; ++k) {
                     const auto hotkey = character.header.hotkeys[k];
                     if (bound(k) == row_list[row][column] && ((hotkey & 0x8000) != 0) == on_left) {

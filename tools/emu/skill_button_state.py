@@ -11,9 +11,13 @@ Given for each hand: the skill's level and flags (InTown, aura) and the answers 
 the checks FUN_00647960 makes (weapon, mana, state); and whether the player is in
 town and still in the client's cast delay (0x7a04fc against the frame). Logged: the
 skill and the draw colour the icon's blit gets (FUN_004f64b0's last word).
+
+`--dump` prints tests/skill_button_colour_cases.inc for tests/game/test_skill_button.cpp:
+FUN_004d9fc0's status, in a town, the skill's InTown, the colour.
 """
 import argparse
 import hashlib
+import itertools
 import random
 from pathlib import Path
 
@@ -111,6 +115,26 @@ class Rig:
             raise SystemExit("FUN_00496cf0 did not return")
         return list(zip(((ATTACK, FIRST, FIRST + 1)[held] for held in self.held), self.colours))
 
+    def status(self, case):
+        """FUN_004d9fc0 of the left hand's skill."""
+        self.run(case)
+        self.now = case[2][0]
+        return self.machine.call(0x4D9FC0, ecx=self.player, edx=self.entries[1], limit=20000)
+
+
+def dump(rig):
+    """Each (status, town, InTown) game.exe reaches, with its colour."""
+    rows = {}
+    for town, delay, aura, in_town, weapon, mana, state in itertools.product((False, True), repeat=7):
+        hand = (1, aura * AURA | in_town * IN_TOWN, weapon, mana, state)
+        case = (town, delay, (hand, hand))
+        key = (rig.status(case), int(town), int(in_town))
+        colour = rig.run(case)[0][1]
+        if rows.setdefault(key, colour) != colour:
+            raise SystemExit(f"FAIL {key} has two colours")
+    for key in sorted(rows):
+        print("{ " + ", ".join(map(str, (*key, rows[key]))) + " },")
+
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
@@ -118,11 +142,15 @@ def main():
     parser.add_argument("--seed", type=int, default=1)
     parser.add_argument("--count", type=int, default=2000)
     parser.add_argument("--mutation-check", action="store_true")
+    parser.add_argument("--dump", action="store_true")
     args = parser.parse_args()
     exe = args.exe or Path(emu.data_path()) / "bin" / "game.exe"
     if hashlib.sha256(exe.read_bytes()).hexdigest() != SHA256:
         raise SystemExit(f"{exe} is not game.exe 1.14d")
     rig, rng = Rig(exe), random.Random(args.seed)
+    if args.dump:
+        dump(rig)
+        return
 
     def hand():
         return (rng.choice((0, 1, 5, 20)), rng.choice((0, IN_TOWN)) | rng.choice((0, 0, AURA)), rng.random() < 0.8, rng.random() < 0.7, rng.random() < 0.9)
