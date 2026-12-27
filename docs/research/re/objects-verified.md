@@ -157,3 +157,15 @@ lights an unlit one and opens the menu otherwise, but opens it for a busy
 player too (an item in the hand, a talk, the stash). Not fixed here: tick.cpp
 and busy.cpp are in an open pull request. Not covered: the packet's client
 side.
+
+## Waypoint travel (FUN_00584f60)
+
+It acts only for an object whose OperateFn's table entry is FUN_00584e30. The
+interaction ends first. Then, unless the destination is the object's level or 0,
+and with the destination's waypoint bit set, FUN_0053aec0 moves the player,
+spot kind 0xd for a town or levels 46, 74 and 133..136, else 0.
+
+Checked: `tools/emu/waypoint_travel.py` (every call hooked, their arguments
+checked; the operate table is game.exe's). d2d's cmd::Waypoint was read against
+it: the same gates. Not covered: FUN_0053aec0's spot kinds against d2d's
+preset-tile arrival, and what follows a move (packet, effect, sound).
