@@ -161,4 +161,16 @@ auto monster_to_xy(std::uint8_t id, const MonsterMove& move, Place aim, Place pa
 auto monster_to_unit(std::uint8_t id, const MonsterMove& move, Place from, std::uint8_t target_type, std::uint32_t target_id)
     -> Bytes;
 
+// 0x4c skill on a unit, or 0x99 when `alternate`; with `unseen_at` (the target's place, when this client's rooms
+// don't hold it) skill_at_xy's packet there.
+auto skill_on_unit(std::uint8_t caster_type, std::uint32_t caster_id, std::uint8_t target_type, std::uint32_t target_id,
+                   std::uint16_t skill, std::uint16_t word_e, std::uint8_t level, bool alternate,
+                   std::optional<Place> unseen_at) -> Bytes;
+// 0x21 skill level: the points in it and the bonus on top; its last byte is zero here (game.exe's is its stack's).
+auto skill_level(std::uint8_t unit_type, std::uint32_t unit_id, std::uint16_t skill, std::uint8_t base, std::uint8_t bonus,
+                 std::uint8_t byte_2) -> Bytes;
+// 0x94 skill list: every skill with its base level; nullopt at 256 or more, fatal in game.exe.
+struct SkillEntry { std::uint16_t skill = 0; std::uint8_t level = 0; };
+auto skill_list(std::uint32_t unit_id, std::span<const SkillEntry> skills) -> std::optional<Bytes>;
+
 } // namespace d2d::net::d2gs::scmd

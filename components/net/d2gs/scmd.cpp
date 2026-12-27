@@ -587,4 +587,48 @@ auto monster_to_unit(std::uint8_t id, const MonsterMove& move, Place from, std::
     return out;
 }
 
+// FUN_0053d530: 0x4c, or 0x99 when a6 != 0; DL, u32 a0, u16 a3 (+6), u8 a5 (+8), u8 a1, u32 a2 (+0xa), u16 a4
+// (+0xe). It looks the target up in the client's game: one that's there, in none of the rooms near the client's
+// player (or the player in no room), makes it FUN_0053d4d0's packet at the target's place.
+auto skill_on_unit(std::uint8_t caster_type, std::uint32_t caster_id, std::uint8_t target_type, std::uint32_t target_id,
+                   std::uint16_t skill, std::uint16_t word_e, std::uint8_t level, bool alternate,
+                   std::optional<Place> unseen_at) -> Bytes {
+    if (unseen_at) return skill_at_xy(caster_type, caster_id, unseen_at->x, unseen_at->y, skill, word_e, level, alternate);
+    Bytes out{ static_cast<std::uint8_t>(alternate ? 0x99 : 0x4c), caster_type };
+    put_u32(out, caster_id);
+    put_u16(out, skill);
+    put_u8(out, level);
+    put_u8(out, target_type);
+    put_u32(out, target_id);
+    put_u16(out, word_e);
+    return out;
+}
+
+// FUN_0053c4a0: 0x21, the unit's type, u8 a2, its id (+3), u16 a0 (+7), u8 a1 (+9), the skill's bonus levels (+0xa,
+// FUN_00644300). With no client given it sends a monster's to its leader's; who gets it is the caller's here.
+// Deviation: game.exe never writes +0xb, so a byte of its stack goes out; zero here. The client doesn't read it.
+auto skill_level(std::uint8_t unit_type, std::uint32_t unit_id, std::uint16_t skill, std::uint8_t base, std::uint8_t bonus,
+                 std::uint8_t byte_2) -> Bytes {
+    Bytes out{ 0x21, unit_type, byte_2 };
+    put_u32(out, unit_id);
+    put_u16(out, skill);
+    put_u8(out, base);
+    put_u8(out, bonus);
+    put_u8(out, 0);
+    return out;
+}
+
+// FUN_0053c5d0: 0x94, u8 the count (fatal at 0x100 or more, from 0x53c5ee), the unit's id (+2), then u16 skill and
+// u8 base level (FUN_006442a0 without the bonus) for each of the unit's list, in its order.
+auto skill_list(std::uint32_t unit_id, std::span<const SkillEntry> skills) -> std::optional<Bytes> {
+    if (skills.size() >= 0x100) return std::nullopt;
+    Bytes out{ 0x94, static_cast<std::uint8_t>(skills.size()) };
+    put_u32(out, unit_id);
+    for (const auto& entry : skills) {
+        put_u16(out, entry.skill);
+        put_u8(out, entry.level);
+    }
+    return out;
+}
+
 } // namespace d2d::net::d2gs::scmd

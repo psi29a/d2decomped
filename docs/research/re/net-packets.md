@@ -465,7 +465,7 @@ delta (7), 0xa2 u16 delta (8). Stat 12 fires the level-up event too.
 
 | Id | Size | Handler | Layout |
 |---|---|---|---|
-| 0x21 skill level | 12 | `0x45dcd0` (builder `FUN_0053c4a0`) | +1 u8 type, +2 u8 **(?)**, +3 u32 id, +7 u16 skill, +9 u8 base level, +10 u8 bonus level, +11 u8 **(?)**. The client hands `FUN_00647280` (unit, skill, +9, +2) and reads neither +10 nor +11 (verified `s2c_decoders.py`; d2d: `s2c::skill_level`) |
+| 0x21 skill level | 12 | `0x45dcd0` (builder `FUN_0053c4a0`) | +1 u8 type, +2 u8 **(?)**, +3 u32 id, +7 u16 skill, +9 u8 base level, +10 u8 bonus level, +11 a byte the builder never writes. The client hands `FUN_00647280` (unit, skill, +9, +2) and reads neither +10 nor +11 (verified `s2c_decoders.py`; d2d: `s2c::skill_level`) |
 | 0x22 item skill | 12 | `0x45ddb0` (`FUN_0053c520`) | +1 type, +3 u32 id, +7 u16 skill, +9 u8 count (the client reads one byte, `0045ddfb`; the builder stores the low byte of its third word), +2 and +10 have no store in the builder's decompile (bugs.md #103), +11 u8 flag (≠ 0: ignored; the builder sets 1 when the unit is found in the client's game and `FUN_00639df0(unit, 7)` is nonzero, else 0; what that call tests is not traced) |
 | 0x23 set skill | 13 | `0x45de10` (`FUN_0053c590`) | +1 type, +2 u32 id, +6 u8 hand (0 right, 1 left), +7 u16 skill, +9 u32 item id (−1 none: a scroll / book's skill otherwise). The client finds the player by +2 alone (EDX 0), then +6 set: `FUN_00643bc0`, else `FUN_00643c50` (verified `s2c_decoders.py`; d2d: `s2c::set_skill`) |
 | 0x94 skill list | var | `0x45dd60` (`FUN_0053c5d0`) | +1 u8 count, +2 u32 id, then count × `{u16 skill, u8 level}` |
@@ -1500,8 +1500,9 @@ for the queue it compares where the packet goes and the block's length, not
 the stock code's memory past the block.
 
 Not claimed: what the hooked `FUN_0053fd40` returns (see net-join.md), the
-unit-reading builders (`FUN_0053b7f0`, `FUN_0053d530`, the skill list `FUN_0053c5d0` and others) and the remaining
-SCmd.cpp senders after `FUN_0053e060`, which read units, rooms and items.
+unit-reading builders outside "The unit batch" below (`FUN_0053b7f0` and
+others) and the remaining SCmd.cpp senders after `FUN_0053e060`, which read
+units, rooms and items.
 
 ### The assign player builder (`FUN_0053e8f0`)
 
@@ -1531,6 +1532,9 @@ the packets a builder sends after its own, are the caller's.
 | `FUN_0053bc90` | 0x08 | nothing. `scmd::map_hide` |
 | `FUN_0053bcd0` | 0x09 | nothing. `scmd::assign_warp` |
 | `FUN_0053bd10` | 0x51 | the unit must be in the client's game (fatal, line 0x341). `scmd::assign_object` |
+| `FUN_0053c4a0` | 0x21 | EDX the unit, u16 a0 the skill, u8 a1 its base level, u8 a2 (+2); +0xa the bonus (`FUN_00644300`). +0xb is never written: a byte of the stack goes out. With no client given (ECX 0) a monster's (type 1) goes to its leader's client (`FUN_0058f0d0`); no unit, no leader: nothing. `scmd::skill_level` |
+| `FUN_0053c5d0` | 0x94 | EDX the unit (null fatal, line 0x55a; no skill list +0xa8, line 0x55d); each skill of the list with its base level (`FUN_006442a0`, last argument 0). 0x100 skills or more: fatal, line 0x56e. `scmd::skill_list` |
+| `FUN_0053d530` | 0x4c, 0x99 with a6 set | DL caster type, u32 a0 its id, u8 a1 and u32 a2 the target, u16 a3 the skill, u16 a4 (+0xe), u8 a5 the level. A target in the client's game but in none of the rooms near the client's player (`FUN_00619790`; or the player in no room) makes it 0x4d / 0x9a (17 bytes) at the target path's +0x10, +0x12, a3 widened to the u32. `scmd::skill_on_unit` |
 | `FUN_0053e260`, `FUN_0053e290` | 0xa7, 0xa9 | nothing. `scmd::set_state`, `scmd::end_state` |
 
 ### Read from the disassembly: more SCmd.cpp builders

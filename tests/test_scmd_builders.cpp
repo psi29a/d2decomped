@@ -166,6 +166,23 @@ const std::map<unsigned, std::function<std::string(const Words&)>> kBuilders = {
           const scmd::MonsterMove move{ arg[1], u8(arg[2]), u8(arg[5]), u8(arg[6]), u8(arg[10]), std::int32_t(arg[9]) };
           return to_hex(scmd::monster_to_unit(u8(arg[0]), move, { u16(arg[7]), u16(arg[8]) }, u8(arg[3]), arg[4]));
       } },
+    { 0x53d530,
+      [](const Words& arg) {
+          std::optional<scmd::Place> unseen;
+          if (arg[8] != 0) unseen = { u16(arg[9]), u16(arg[10]) };
+          return to_hex(scmd::skill_on_unit(u8(arg[0]), arg[1], u8(arg[2]), arg[3], u16(arg[4]), u16(arg[5]), u8(arg[6]),
+                                            arg[7] != 0, unseen));
+      } },
+    { 0x53c4a0,
+      [](const Words& arg) {
+          return to_hex(scmd::skill_level(u8(arg[0]), arg[1], u16(arg[2]), u8(arg[3]), u8(arg[5]), u8(arg[4])));
+      } },
+    { 0x53c5d0,
+      [](const Words& arg) {
+          std::vector<scmd::SkillEntry> skills;
+          for (std::size_t at = 1; at + 1 < arg.size(); at += 2) skills.push_back({ u16(arg[at]), u8(arg[at + 1]) });
+          return said(scmd::skill_list(arg[0], skills), 0x53c5ee);
+      } },
 };
 
 // The copy builders: how many bytes of the caller's record each sends.
@@ -173,6 +190,17 @@ const std::map<unsigned, std::size_t> kRecords = {
     { 0x53c8d0, 0x28 }, { 0x53c900, 10 }, { 0x53d700, 0x61 }, { 0x53d710, 6 }, { 0x53d780, 8 }, { 0x53d7e0, 15 }, { 0x53d8d0, 7 },
     { 0x53d960, 0x15 }, { 0x53dfe0, 2 }, { 0x53e060, 0x1a },
 };
+
+// The bytes game.exe never writes are its stack's, filled with 0xaa for the fixture; d2d sends zeros there. From
+// `first`, `count` of them: they must be the fill, and read as zeros the rest must match.
+auto with_unwritten_zero(const std::string& want, std::size_t first, std::size_t count) -> std::string {
+    std::string zeroed = want;
+    for (std::size_t digit = 2 * first; digit < 2 * (first + count); ++digit) {
+        if (zeroed.at(digit) != 'a') return "not the stack fill at " + std::to_string(digit / 2);
+        zeroed[digit] = '0';
+    }
+    return zeroed;
+}
 
 // FUN_0053b280 on a client whose tail block holds `before` bytes (-1: no block): where the packet went and the
 // block's length after.
@@ -192,7 +220,7 @@ auto queue_answer(const std::vector<std::string>& args) -> std::string {
 auto check_line(const std::string& line) -> bool {
     const auto bar = line.find(" | ");
     std::stringstream stream(line.substr(0, bar));
-    const std::string want = line.substr(bar + 3);
+    std::string want = line.substr(bar + 3);
     std::string token;
     stream >> token;
     const auto address = unsigned(std::stoul(token, nullptr, 16));
@@ -225,6 +253,7 @@ auto check_line(const std::string& line) -> bool {
         for (const auto& arg : args) words.push_back(std::uint32_t(std::stoul(arg, nullptr, 16)));
         got = builder->second(words);
     }
+    if (address == 0x53c4a0) want = with_unwritten_zero(want, 11, 1);
     if (got == want) return true;
     std::fprintf(stderr, "mismatch: %s\n  d2d: %s\n", line.c_str(), got.c_str());
     return false;

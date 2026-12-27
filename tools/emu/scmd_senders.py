@@ -26,7 +26,8 @@ packet of 0053e8f0 (0x59, names of 0..19 bytes; the calls after its queue,
 0x53_7860 / 0x53_87C0 / 0x55_2F60, are hooked to 0, so 0x53_DA90 isn't reached).
 Then the unit batch, the builders that read units, rooms and lists (UnitRig says what is real and what scripted),
 each run over a stack filled with 0xaa so a byte it never writes shows: 0053bc90, 0053bcd0, 0053bd10, 0053e260, 0053e290,
-0053b5f0, 0053b710.
+0053b5f0, 0053b710,
+0053c4a0, 0053c5d0, 0053d530.
 
 Hooked (their work is not claimed): 0x53_FD40 (game difficulty seed, returns a
 dword), 0x40_B430 / 0x40_B480 (pool, logged), 0x40_8A60 (fatal report, logged),
@@ -62,6 +63,8 @@ MUTATIONS = (
     "object-unknown-sent",
     "move-velocity-wraps", "move-velocity-floor", "move-type-6-kept", "move-target-ignored",
     "move-type-8-kept", "move-unknown-sent", "chase-type-1",
+    "cast-last-room-missed", "cast-missing-unseen", "cast-alternate-low-byte", "cast-skill-32-bit",
+    "level-tail-zero", "level-leader-ignored", "level-nobody-sent", "list-bound-0xff", "list-bound-0x101", "list-reversed",
 )
 mutation = None
 
@@ -833,9 +836,97 @@ def move_cases(rig, rng, count):
         yield 0x53_B5F0, [edx, *stack, kind, *place, rig.stat, last], got
 
 
+def cast_cases(rig, rng, count):
+    """FUN_0053d530: 0x4c / 0x99 on a unit the client sees (or the host can't find), else 0x4d / 0x9a at its place."""
+    for index in range(count):
+        edx = rand_word(rng)
+        stack = [rand_word(rng) for _ in range(7)]
+        stack[6] = pick(index // 6, (0, 1, 0x100, 0x80000000), rng)
+        path = rig.make(rng, rng.getrandbits(32), 0x40)
+        unit = rig.make(rng, stack[1] & 0xFF, x2c=path)
+        near = [rng.getrandbits(32) | 1 for _ in range(rng.choice((1, 2, 9)))]
+        # missing, in the first room, in the last, in none, no rooms near, the viewer in no room
+        case = index % 6
+        rooms = rig.m.put(struct.pack(f"<{len(near)}I", *near))
+        room = rig.make(rng, rooms, 0x30, x24=0 if case == 4 else len(near))
+        rig.viewer = rig.make(rng, 0)
+        rig.units = {(stack[1] & 0xFF, stack[2]): unit} if case else {}
+        rig.rooms = {rig.viewer: 0 if case == 5 else room, unit: near[0] if case in (1, 4) else near[-1] if case == 2 else 2}
+        got = rig.run(0x53_D530, stack, edx)
+        seen = case in (0, 1) or (case == 2 and not (mut("cast-last-room-missed") and len(near) > 1))
+        if mut("cast-missing-unseen") and case == 0:
+            seen = False
+        other = stack[6] != 0
+        if mut("cast-alternate-low-byte"):
+            other = stack[6] & 0xFF != 0
+        x, y = rig.m.r16(path + 0x10), rig.m.r16(path + 0x12)
+        if seen:
+            want = (u(0x99 if other else 0x4C, 1) + u(edx, 1) + u(stack[0], 4) + u(stack[3], 2) + u(stack[5], 1) + u(stack[1], 1)
+                    + u(stack[2], 4) + u(stack[4], 2))
+        else:
+            skill = stack[3] if mut("cast-skill-32-bit") else stack[3] & 0xFFFF
+            want = (u(0x9A if other else 0x4D, 1) + u(edx, 1) + u(stack[0], 4) + u(skill, 4) + u(stack[5], 1) + u(x, 2) + u(y, 2)
+                    + u(stack[4], 2))
+        check(got, sent(rig, want), f"0x53d530 case {case}")
+        check(rig.asked[:2], [("game", rig.client), ("unit", rig.game, stack[1] & 0xFF, stack[2])], "0x53d530 lookup")
+        yield 0x53_D530, [edx, *stack, int(not seen), x, y], got
+
+
+def skill_level_cases(rig, rng, count):
+    """FUN_0053c4a0: 0x21; its last byte is never written. No client: a monster's leader's, or nothing."""
+    for index in range(count):
+        stack = [rand_word(rng) for _ in range(3)]
+        rig.bonus = rand_word(rng)
+        # a client given (the usual), a monster's leader with a client, no leader, not a monster, no unit
+        case = {3: 1, 4: 2, 5: 3, 6: 4}.get(index % 8, 0)
+        unit = rig.make(rng, 1 if case in (1, 2) else rng.choice((0, 2, 0xFF)) if case == 3 else rng.choice((0, 1, 0x105)))
+        led_by = 0x4567_8900
+        rig.leader = rig.make(rng, 0, x14=rig.make(rng, 0, 0x100, x9c=led_by)) if case == 1 else 0
+        got = rig.run(0x53_C4A0, stack, 0 if case == 4 else unit, 0 if case in (1, 2, 3) else rig.client)
+        kind, ident = rig.m.r32(unit), rig.m.r32(unit + 0xC)
+        want = (b"\x21" + u(kind, 1) + u(stack[2], 1) + u(ident, 4) + u(stack[0], 2) + u(stack[1], 1) + u(rig.bonus, 1)
+                + (b"\0" if mut("level-tail-zero") else bytes([STACK_FILL])))
+        if case in (0, 1):
+            to = rig.client if case == 0 or mut("level-leader-ignored") else led_by
+            check(got, sent(rig, want, to), f"0x53c4a0 case {case}")
+            check(rig.asked[-1], ("bonus", unit, stack[0] & 0xFFFF), "0x53c4a0 bonus")
+            yield 0x53_C4A0, [kind, ident, *stack, rig.bonus], got
+        else:
+            check(got, sent(rig, want) if mut("level-nobody-sent") else ([], []), f"0x53c4a0 case {case}")
+
+
+def skill_list_cases(rig, rng, count):
+    """FUN_0053c5d0: 0x94, every skill of the unit's list in its order with its base level; 256 or more is fatal."""
+    for index in range(count // 2):
+        held = pick(index, (0, 1, 2, 0xFE, 0xFF, 0x100, 0x101), rng, lambda: rng.randrange(40))
+        skills = [(rng.getrandbits(16), rand_word(rng) if held < 0x40 else rng.randrange(20)) for _ in range(held)]
+        node, rig.levels = 0, {}
+        for skill, level in reversed(skills):
+            node = rig.make(rng, rig.m.put(u(skill, 2)), 0x40, x4=node)
+            rig.levels[node] = level
+        unit = rig.make(rng, 0, xa8=rig.make(rng, 0, 0x10, x4=node))
+        ident = rig.m.r32(unit + 0xC)
+        got = rig.run(0x53_C5D0, [], unit)
+        size = 6 + 3 * held
+        pool = [("alloc", 0x3456_7890, size, ".\\GAME\\SCmd.cpp", 0x568, 0)]
+        if held >= (0xFF if mut("list-bound-0xff") else 0x101 if mut("list-bound-0x101") else 0x100):
+            check((got, rig.w.log), (([], [(FILE_STR, 0x53_C5EE, 0x56E)]), pool), f"0x53c5d0 {held} skills")
+        else:
+            order = reversed(skills) if mut("list-reversed") else skills
+            want = b"\x94" + u(held, 1) + u(ident, 4) + b"".join(u(skill, 2) + u(level, 1) for skill, level in order)
+            check(got, sent(rig, want), f"0x53c5d0 {held} skills")
+            check([entry[:3] for entry in rig.w.log], [pool[0][:3], ("free", 0x3456_7890, rig.w.log[1][2])], "0x53c5d0 pool")
+            check([entry for entry in rig.asked if entry[0] == "level"][:1], [("level", unit, rig.m.r32(rig.m.r32(unit + 0xA8) + 4), 0)]
+                  if held else [], "0x53c5d0 base level")
+        yield 0x53_C5D0, [ident, *(word for pair in skills for word in pair)], got
+    check(rig.run(0x53_C5D0, [], 0), ([], [(FILE_STR, 0x53_C5EE, 0x55A)]), "0x53c5d0 no unit")
+    check(rig.run(0x53_C5D0, [], rig.make(rng, 0, xa8=0)), ([], [(FILE_STR, 0x53_C5EE, 0x55D)]), "0x53c5d0 no skill list")
+
+
 UNIT_GROUPS = (
     fixed_cases, object_cases,
     move_cases,
+    cast_cases, skill_level_cases, skill_list_cases,
 )
 
 
@@ -1001,7 +1092,9 @@ def inc(count):
     print("// 53db70 with the stack filled with 0xaa; 53e8f0: EDX, stack words 0, 2, 3, then the name's bytes (- none).")
     print("// Then the unit batch, over a stack filled with 0xaa: 53bc90, 53bcd0, 53bd10, 53e260, 53e290 as a builder;")
     print("// 53b710, 53b5f0: EDX, the stack words, the path's type, its end (53b710) or the monster's place, stat 0x43,")
-    print("// the path's byte +0x91 (- an empty string).")
+    print("// the path's byte +0x91; 53d530: EDX, the stack words, 1 when the client can't see the target, its place;")
+    print("// 53c4a0: the unit's type and id, the stack words, the bonus; 53c5d0: the unit's id, then a skill and its")
+    print("// level each (- an empty string).")
     for line in lines:
         print(f'    "{line}",')
 
