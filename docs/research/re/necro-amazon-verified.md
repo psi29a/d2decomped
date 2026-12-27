@@ -141,3 +141,22 @@ seed, the quantity, the durability and the break.
 Not covered: which weapon (d2d takes the equipped one in either hand, not
 FUN_00535bc0), an indestructible or socketed one (FUN_00629930 is hooked), a
 replenishing stack, the start's own roll (FUN_005dab40).
+
+## Fend's start: FUN_005dae30
+
+Start 9. It returns 0 for a skill id past Skills.txt or a caster with no skill
+in use (FUN_00620250). The reach is FUN_00622870's weapon range + 4
+(FUN_0056e510). With a unit cast at, FUN_0056bc80 counts the units in reach
+(filter 0x20003, and FUN_0056bc80's own 0xa783 bits); without one, FUN_0056bd10
+picks one and counts them, and with none the count is set to 0 and nothing
+else. The count is held to `calc1`, stored on the skill in use (FUN_00644560)
+with the target's type and id. No seed function is called.
+
+d2d's `Fight::start_swing` agrees: `tools/emu/ama_fend_start.py` runs the
+function (the walks, the calc and the setters hooked) and freezes
+`tests/ama_fend_start_cases.inc`; `test_ama_fend_start` compares the hits left
+with up to 6 enemies beside the player.
+
+Not covered: which units the filter takes (it takes hostile players, which
+d2d's `in_reach` doesn't count: tick.cpp), the reach itself (skills.md "the
+melee skills"), the hits (do 13).
