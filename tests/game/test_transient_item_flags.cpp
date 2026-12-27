@@ -2,6 +2,7 @@
 // test-links: game
 // A save's transient item flags are gone once it joins: FUN_00539760 runs FUN_00597b00 (0x539a0b), whose
 // FUN_005979b0 clears the 8 of the table at 0x738c4c. docs/research/re/items.md "Identifying an item". No game data.
+#include <character.hpp>
 #include <d2s_items.hpp>
 #include <gamedata.hpp>
 #include <level.hpp>

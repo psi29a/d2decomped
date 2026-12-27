@@ -8,11 +8,10 @@
 #include <gamedata.hpp>
 #include <item_events.hpp>
 #include <level.hpp>
-#include <merc.hpp>
+#include <hire.hpp>
 #include <protocol.hpp>
 #include <world.hpp>
 
-#include <algorithm>
 #include <array>
 #include <cassert>
 #include <cstdint>
