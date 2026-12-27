@@ -66,6 +66,9 @@ class Game:
                                     "par0": e.r32(row + 0x148), "par1": e.r32(row + 0x14C), "par5": e.r32(row + 0x158),
                                     "etype": e.read(row + 0x1DC, 1)[0], "calc": e.r32(row + 0x138)}
         need(len(self.rows) == len(self.states) == 6, f"six charge-up states: {self.states}")
+        # prgdam 3's arm (FUN_005d3880) is never taken: no row of the table holds 3 in that byte (+0x44).
+        third = [skill for skill in range(count) if e.read(rows + skill * 0x23C + 0x44, 1)[0] == 3]
+        need(not third, f"rows with prgdam 3: {third}")
         self.unit, self.record = e.alloc(0x200), e.alloc(0x80)
         self.now = {}
 
@@ -222,7 +225,7 @@ def mutation_check():
     got = [game.answer(case) for case in cases]
     wrong = [(c, g, model(c, game.rows, game.states)) for c, g in zip(cases, got) if g != model(c, game.rows, game.states)]
     need(not wrong, f"game.exe differs from the reading: {wrong[:3]}")
-    print(f"ok: {len(cases)} charged records")
+    print(f"ok: {len(cases)} charged records; no Skills.txt row has prgdam 3 (FUN_005d3880)")
     for mutant in MUTANTS:
         caught = sum(g != model(c, game.rows, game.states, mutant) for g, c in zip(got, cases))
         need(caught, f"mutant {mutant} was not caught")

@@ -56,18 +56,32 @@ division and the element write run for real) against
 `Fight::add_charges` sums it). They agree on ED, leech, freeze, the converted
 share and each element's range.
 
-**Difference, not fixed** (combat.cpp is held by an open PR): game.exe rolls
-each charge's element on its own, after the gear's elements are in the record,
-one draw per charge in state order. d2d adds the charge's range to
-`Fighter::elem` and rolls gear and charge as one range inside the blow. With
-gear of the same element that is one draw where game.exe takes two, and a flat
-spread where game.exe's is the sum of two; with no such gear the draw count
-matches but its place in the seed sequence does not. The change it needs:
-`rules::Swing` carries the charges' elements apart, and the blow rolls them
-after `fighter.elem`.
+**Difference, not fixed** (combat.cpp is held by an open PR, #1264): game.exe
+rolls each charge's element on its own, in the record, after the gear's
+elements are there. d2d's `Fight::add_charges` adds the range, cut to whole
+points, to `Fighter::elem`, and `player_blow` rolls gear and charge as one
+range. The change it needs:
 
-Not covered: prgdam 3 (FUN_005d3880, no 1.14d row), the calc and element
-values themselves (hooked), the overlays, the live blow.
+- `rules::Swing` takes a list of the charges' rolls, each {element, minimum,
+  maximum, length}, minimum and maximum in **256ths** (`elem_damage`'s value,
+  without `charge_bonus`'s `>> 8`), in the states' id order (122..127, as
+  `charge_releases` sorts), not the order gained.
+- `Fight::add_charges` (`fight/states.cpp`; the Shadow's calls in
+  `fight/pets.cpp` go through it) fills that list instead of adding to
+  `fighter.elem`. ED, leech, freeze length, conversion and `cold_len` stay.
+- `player_blow` (`rules/combat/combat.cpp`), on a hit, after the
+  `fighter.elem` loop, for each entry in order: value = minimum, plus
+  `physical_rng(maximum - minimum)` when maximum > minimum (below the
+  difference, so the maximum itself never comes; **not** `Rng::range`, which
+  is inclusive; no draw when equal). Add it in 256ths to that element's field
+  before resistances. A cold one chills as the gear's cold does.
+
+The check: `tools/emu/charge_damage.py`'s draws count (one per range with
+maximum > minimum) and `tests/test_charge_damage.cpp`.
+
+Not covered: the calc and element values themselves (hooked), the overlays,
+the live blow. prgdam 3 (FUN_005d3880) is never reached: the oracle stops if
+any Skills.txt row of 1.14d's has 3 in prgdam (+0x44).
 
 ## The releases at the target (FUN_005d4e70, FUN_005d4f40, FUN_005d5010)
 
@@ -144,12 +158,24 @@ none), the weapon's share (FUN_0057b7d0, SrcDam 128) and the charges' rest
 the charges (FUN_005d5220) **before** it resolves the blow (FUN_0057d4f0), and
 clears unit flag +0xc4 0x40 on an even event, sets it on an odd one.
 
-**Difference, not fixed** (strike.cpp is held by an open PR): d2d releases
-after the blow lands for every skill but Attack (`released` needs `swing_skill
-== 0` in both of `strike.cpp`'s paths). The change: also true for
-`ServerDoFunction::kDragonClaw`. It shows when the release's own damage (Fists
-of Fire's area hit, Blades of Ice's) and the claw's blow meet on one target:
-which of the two gets the kill and in what order the seeds are drawn.
+**Difference, not fixed** (strike.cpp and pets.cpp are held by open PRs): d2d
+releases after the blow lands for every skill but Attack. The change:
+
+- `fight/strike.cpp`, both `const bool released = finishing && blow.hit &&
+  actor->swing_skill == 0;` lines (the blow at a monster and at a hostile
+  player): also true when the swing's skill has `srvdofunc ==
+  ServerDoFunction::kDragonClaw`, so `release` runs before `land` /
+  `land_on_player`. The `!released` release after them then skips it.
+- `fight/pets.cpp`, `shadow_cast`'s two hit paths (at a player and at a
+  monster) release after `pet_hits_player` / `pet_strike`: for Dragon Claw,
+  release first when the blow hit.
+
+Keep it a hit's release only (FUN_005d5220 wants the record's flag 1). It
+shows when the release's own damage (Fists of Fire's area hit, Blades of
+Ice's) and the claw's blow meet on one target: which of the two gets the kill
+and in what order the seeds are drawn. A test: one monster the release alone
+kills, a finisher hit that would also kill it; game.exe's kill is the
+release's.
 
 Checked: `tools/emu/dragon_claw.py` (1000 dos). d2d was compared by reading.
 Not covered: the values of the to-hit, calcs and weapon roll; the other
