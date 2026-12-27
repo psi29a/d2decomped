@@ -147,6 +147,9 @@ class Rig:
 
         self.calls = ()
         self.answer = case.relation
+        record_before = bytes(machine.read(record, BLOCK_SIZE))
+        local_before = bytes(machine.read(local, BLOCK_SIZE))
+        global_before = machine.r32(LOCAL_UNIT_GLOBAL)
         returned = machine.call(FUNC, ecx=record if case.has_record else 0, edx=INCOMING_EDX,
                                 limit=1000, regs={"ebx": INCOMING_EBX, "esi": INCOMING_ESI,
                                                   "edi": INCOMING_EDI, "ebp": INCOMING_EBP})
@@ -154,6 +157,9 @@ class Rig:
         return {
             "record": record,
             "local": local,
+            "record_before": record_before,
+            "local_before": local_before,
+            "global_before": global_before,
             "calls": self.calls,
             "eax": returned,
             "ecx": read(UC_X86_REG_ECX),
@@ -185,8 +191,8 @@ def model(case, got, mutation=None):
     nonzero. ESI goes back as it came in and nothing is written."""
     # The blocks exist whatever the case; a dropped test still reads through its null pointer, so
     # that word answers 0 rather than the block's own.
-    record_id = word(got["record_after"], RECORD_ID_OFF) if case.has_record else NULL_READ
-    local_word = (word(got["local_after"], LOCAL_ID_OFF) if case.local_id is not None
+    record_id = word(got["record_before"], RECORD_ID_OFF) if case.has_record else NULL_READ
+    local_word = (word(got["local_before"], LOCAL_ID_OFF) if case.local_id is not None
                   else NO_LOCAL_ID)
 
     asked = True
@@ -200,7 +206,7 @@ def model(case, got, mutation=None):
     elif mutation == "local_id_not_dereferenced":     # its block instead of its id
         passed = (got["local"], record_id)
     else:
-        wrong_record = word(got["record_after"], WRONG_RECORD_OFF) \
+        wrong_record = word(got["record_before"], WRONG_RECORD_OFF) \
             if mutation == "record_id_offset_wrong" else record_id
         missing_zero = 0 if mutation == "missing_local_id_zeroed" and case.local_id is None \
             else local_word
@@ -229,9 +235,9 @@ def model(case, got, mutation=None):
         "ebp": INCOMING_EBP,
         "esp": ENTRY_SP + (4 if mutation == "ret_leaves_a_word" else 0),
         "eip": emu.RET_MAGIC,
-        "record_after": got["record_after"],
-        "local_after": got["local_after"],
-        "global_after": got["global_after"],
+        "record_after": got["record_before"],
+        "local_after": got["local_before"],
+        "global_after": got["global_before"],
     }
 
 
