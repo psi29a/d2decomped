@@ -1889,7 +1889,6 @@ address	replacement	doc
 00581ad0	d2d's host sends each client its View, encoded against what it was sent last (components/game/replication.cpp encode_view): no changed-unit list, changed-state words or per-client update pass	net-packets.md
 00586ad0	d2d keeps a unit's timers on the unit	game-frontier.md
 00586c40	d2d's quest classes hold their own state (components/rules/quests)	quests.md
-00589070	d2d's View carries each player's quest words and log every tick: no quest packets to resend	quests.md
 0058d0c0	World::doors keeps each statue's and the altar's mode by level and object (components/game/world/quests/act5.cpp)	quests-act5.md
 0058d110	World::doors keeps each statue's and the altar's mode by level and object (components/game/world/quests/act5.cpp)	quests-act5.md
 0058d150	World::doors keeps each statue's and the altar's mode by level and object (components/game/world/quests/act5.cpp)	quests-act5.md
@@ -1906,7 +1905,6 @@ address	replacement	doc
 0058f810	d2d holds game state in C++ containers that free themselves (no pool to allocate from or free to)	state-memory.md
 0058f9b0	d2d's quest classes hold their own state (components/rules/quests)	quests.md
 00592860	d2d's quest classes hold their own state (components/rules/quests)	quests.md
-00592880	d2d's View carries each player's quest words and log every tick: no quest packets to resend	quests.md
 005973f0	d2d's host sends each client its View, encoded against what it was sent last (components/game/replication.cpp encode_view): no changed-item flags, no per-item, missile or monster packets	net-packets.md
 00597890	d2d's host sends each client its View, encoded against what it was sent last (components/game/replication.cpp encode_view): no changed-item flags, no per-item, missile or monster packets	net-packets.md
 005979b0	d2d's host sends each client its View, encoded against what it was sent last (components/game/replication.cpp encode_view): no changed-item flags, no per-item, missile or monster packets	net-packets.md

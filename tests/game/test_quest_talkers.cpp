@@ -5,8 +5,11 @@
 // (FUN_005893e0 -> FUN_00589340) goes whoever is listed; the frozen Anya (FUN_005890b0) stays while
 // anyone is; Jerhyn stays outside while anyone is listed on him (FUN_0059ef70); Tristram's Cain
 // goes with the rescue's end unless anyone is listed on him (FUN_005928c0). The real World on made-up levels.
+// Each listed talker is sent S->C 0x62 (FUN_0053d6d0: ev::OpenUI::shut), and for Cain and the frozen Anya the
+// callback's 0x5d after it (FUN_00592880 / FUN_00589070: ev::OpenUI::unclickable); a player not listed, nothing.
 
 #include <ai/units.hpp>
+#include <character.hpp>
 #include <ds1.hpp>
 #include <gamedata.hpp>
 #include <level.hpp>
@@ -23,6 +26,8 @@
 #include <exception>
 #include <memory>
 #include <utility>
+#include <variant>
+#include <vector>
 
 using namespace d2d::game;
 
@@ -45,6 +50,18 @@ void list_talker(World& world, const Level& level, int npc) {
     world.actor->talking = { npc, -1, -1 };
 }
 
+// The window events `player` was sent about `npc`, in order.
+std::vector<ev::OpenUI::Kind> windows(const World::Player& player, int npc) {
+    std::vector<ev::OpenUI::Kind> sent;
+    for (const auto& event : player.events)
+        if (const auto* open = std::get_if<ev::OpenUI>(&event); open && open->npc == npc) sent.push_back(open->kind);
+    return sent;
+}
+
+// A quest's 0x62 alone, and one with its callback's 0x5d after it.
+const std::vector<ev::OpenUI::Kind> kShut{ ev::OpenUI::shut };
+const std::vector<ev::OpenUI::Kind> kShutUnclickable{ ev::OpenUI::shut, ev::OpenUI::unclickable };
+
 }  // namespace
 
 // Each quest's leave on made-up levels: the talkers reset (FUN_00573180), the unit's fate as game.exe's.
@@ -66,6 +83,7 @@ int main() try {
     assert(world.prison.town_left);
     assert(world.npc_talkers.find(std::pair{ town->id, 0 }) == world.npc_talkers.end());
     assert(world.actor->talking[0] == -1);
+    assert(windows(*world.actor, 0) == kShut);   // no callback: 0x62 alone
     assert(world.npc_states[0].hidden);
     // The frozen Anya, listed: Malah's scroll (20132) sends Anya home (+0x84 2); the frozen one's talkers
     // reset and she stays; unlisted she goes.
@@ -87,6 +105,7 @@ int main() try {
         assert(home.npc_talkers.empty());
         assert(home.npc_states[0].hidden == !listed);
         if (listed) assert(home.actor->talking[0] == -1);
+        assert(windows(*home.actor, 0) == (listed ? kShutUnclickable : std::vector<ev::OpenUI::Kind>{}));
     }
     // The scroll heard in Harrogath, not on the river: the listed frozen Anya is still kept when her level comes up.
     for (const bool listed : { true, false }) {
@@ -134,6 +153,7 @@ int main() try {
         assert(palace.npc_states[0].hidden == !listed && palace.npc_states[1].hidden == listed);
         assert(palace.npc_talkers.empty());
         if (listed) assert(palace.actor->talking[0] == -1);
+        assert(windows(*palace.actor, 0) == (listed ? kShut : std::vector<ev::OpenUI::Kind>{}));
     }
     // Tristram's Cain, out of his cage and walking, as a player who missed the rescue reaches Lut Gholein
     // (FUN_00596ca0 -> FUN_005928c0): he goes, unless listed: then his talkers reset and he stays.
@@ -158,6 +178,38 @@ int main() try {
         assert((rogues.cain_walk.npc == 0) == listed);
         assert(rogues.npc_states[0].hidden == !listed);
         if (listed) assert(rogues.actor->talking[0] == -1);
+        assert(windows(*rogues.actor, 0) == (listed ? kShutUnclickable : std::vector<ev::OpenUI::Kind>{}));
+    }
+    // Two players: each talker is sent its own, a third player nothing; one who left mid-talk (drop_talker)
+    // is off the list and gets nothing.
+    {
+        GameData two_data;
+        auto lut = std::make_unique<Level>();
+        with_npc(*lut, d2d::rules::level_ids::kHarrogath, d2d::rules::act5_detail::kNihlathak);
+        const Level* lut_at = lut.get();
+        two_data.levels[d2d::rules::level_ids::kHarrogath] = std::move(lut);
+        World two(&two_data, -1, -1);
+        two.level = lut_at;
+        Character joiner;
+        joiner.name = "Partner";
+        auto& lead = two.lead();
+        auto& talker = two.join(joiner);
+        joiner.name = "Third";
+        auto& third = two.join(joiner);
+        joiner.name = "Gone";
+        auto& gone = two.join(joiner);
+        two.level = lut_at;
+        auto& list = two.npc_talkers[std::pair{ lut_at->id, 0 }];
+        for (auto* player : { &lead, &talker, &gone }) {
+            const auto added = list.add(player->id, d2d::rules::TalkGate{});
+            assert(added == d2d::rules::Join::added);
+        }
+        two.drop_talker(gone.id);
+        lead.events.clear(); talker.events.clear(); third.events.clear(); gone.events.clear();
+        const bool listed = two.clear_talkers(lut_at->id, 0);
+        assert(listed);
+        assert(windows(lead, 0) == kShut && windows(talker, 0) == kShut);
+        assert(windows(third, 0).empty() && windows(gone, 0).empty());
     }
     std::printf("OK: a quest that takes an NPC away resets its talkers\n");
     return 0;

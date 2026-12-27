@@ -716,8 +716,9 @@ ids).
   (`FUN_0053d010` → `FUN_0053cef0`; `FUN_006287b0(&flags, 0x20, 1)`),
   which the client's `FUN_004c2c80` frees; without 0x20 an action 5
   item goes onto the cursor. d2d: `client::own_item_heard`.
-- **0x62** (7; `FUN_004b5320`): +1 u8, +2 u32 (UI / NPC state, types 1,
-  2, 4, 6) **(?)**.
+- **0x62** (7; `LAB_004b5320`): +1 u8 type (1 an NPC: its unit flag
+  +0xc4 |= 2 and the NPC window shut, town-npcs.md "Gone"; 2, 4, 6 call
+  0x456300, not traced), +2 u32 unit id.
 - **0x63 waypoints** (21; `0x45e670`): +1 u32 waypoint object id, +5 the
   known waypoints' bits (`FUN_00661030`).
 - **0x4e / 0x4f / 0x50 hirelings**: 0x4e (7) +1 u16 name id, +3 u32

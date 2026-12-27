@@ -157,8 +157,8 @@ second scroll.
   (S->C 0x5d `{0x21, 0x20}` to each) and her unit stays, +0xe3 unset, so the
   caller drops her inactive record (`FUN_00543140(0x20f, 4)`); with no one
   listed the unit is removed and +0xe3 = 1. d2d: act5.cpp's `anya_home` branch
-  (`act5_hide(true)`); the callback's 0x5d isn't sent and what happens to the
-  unit when her level unloads isn't traced. tests/game/test_quest_talkers.cpp.
+  (`act5_hide(true)`); the 0x5d leaves her unclickable for that talker (town-npcs.md "Gone"); what
+  happens to the unit when her level unloads isn't traced. tests/game/test_quest_talkers.cpp.
 - `FUN_005893e0` (into 112 from state 0, into 113 / 114, 20131 heard):
   town Anya removed unless home, town Nihlathak removed, +0x88 = 1. Temple
   (121..124) at state < 5: state 6, Anya home, bit 14 unless 13.

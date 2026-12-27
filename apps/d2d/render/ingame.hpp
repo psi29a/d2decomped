@@ -74,6 +74,7 @@ void render_ingame(const Canvas& framebuffer,
                    std::span<const ObjectFlash> object_flashes = {},
                    std::string_view weapon_class = {},            // the player's unit's (rules::draw_weapon_class), its composite's
                    std::span<const std::uint32_t> npc_ids = {},   // a joined game's: the host's unit id by Level::npcs index, 0 none
-                   std::span<const std::string> object_names = {});   // by Level::npcs index, "" its own
+                   std::span<const std::string> object_names = {},   // by Level::npcs index, "" its own
+                   std::span<const int> unclickable = {});   // Level::npcs indices the cursor passes over (a quest's S->C 0x5d)
 
 }  // namespace d2d::client

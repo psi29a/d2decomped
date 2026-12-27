@@ -198,7 +198,7 @@ auto World::act5_said(int hc_idx, int message_string) -> void {
             if (river)
                 for (std::size_t i = 0; i < river->npcs.size(); ++i)
                     if (river->npcs[i].hc_idx == d2d::rules::PrisonQuest::kFrozen && npc_talkers.contains({ river->id, int(i) }))
-                        stays = clear_talkers(river->id, int(i)) || stays;
+                        stays = clear_talkers(river->id, int(i), true) || stays;
             frozen_kept = stays;                      // her level may not be the one heard on: kept for when it comes up
             act5_hide();
             d2d::log::info("Prison of Ice: Anya goes home");

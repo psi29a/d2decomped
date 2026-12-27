@@ -63,14 +63,15 @@ auto World::act1_join() -> void {
 // the monsters): Tristram's Cain, while he is out (walking to his portal),
 // goes unless anyone is listed on him. Listed, his talkers are reset
 // (FUN_00573180) and he stays, the departure left undone (+0x61 stays clear).
-// ponytail: his unit's end when Tristram unloads isn't traced, and the 0x5d
-// alert FUN_00592880 sends each talker isn't sent.
+// Each talker also gets FUN_00592880's 0x5d: their client can't click him
+// (LAB_004a2c70).
+// ponytail: his unit's end when Tristram unloads isn't traced.
 auto World::cain_leaves_tristram() -> void {
         const Level* tristram = game_data->level(d2d::rules::CainQuest::kTristram);
         if (!tristram) return;
         for (std::size_t i = 0; i < tristram->npcs.size(); ++i) {
             if (tristram->npcs[i].hc_idx != d2d::rules::monster_ids::kCain) continue;
-            if (clear_talkers(tristram->id, int(i)) || cain_walk.npc != int(i)) continue;
+            if (clear_talkers(tristram->id, int(i), true) || cain_walk.npc != int(i)) continue;
             cain_walk.npc = -1;                                                  // FUN_005a7e60 / FUN_005a7c20: removed, +0x61 set
             if (level == tristram && i < npc_states.size()) npc_states[i].hidden = true;
         }

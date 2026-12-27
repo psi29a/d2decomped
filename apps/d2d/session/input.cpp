@@ -519,7 +519,7 @@ auto ClientSession::pad_pick(const PadPlayer& player_pad, const UnitState& unit,
             for (std::size_t i = 0; i < level->npcs.size(); ++i) {
                 const auto& npc = level->npcs[i];
                 const UnitState* state = i < view.npc_states.size() ? &view.npc_states[i] : nullptr;
-                if ((state && state->hidden) || npc.name.empty()) continue;
+                if ((state && state->hidden) || npc.name.empty() || std::ranges::contains(unclickable_npcs, int(i))) continue;
                 const std::string_view object_mode = state && !state->mode.empty() ? std::string_view(state->mode) : std::string_view(npc.mode);
                 if (npc.root == "objects" ? !(npc.selectable >> game::mode_index(object_mode) & 1) : object_mode == "DT" || object_mode == "DD") continue;
                 things.push_back({ int(i), state ? state->x : npc.x, state ? state->y : npc.y });

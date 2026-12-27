@@ -92,7 +92,7 @@ struct QuestQuake { d2d::rules::QuestQuake::Kind kind = d2d::rules::QuestQuake::
 // Arrived at an object or NPC that opens a panel (game.exe's 0x58 "open
 // UI" and the NPC interaction).
 // A talk carries the NPC's quest messages for the player (quests.hpp).
-struct OpenUI { enum Kind { stash, waypoint, talk, trade, hire } kind = stash; int npc = -1; std::vector<d2d::rules::QuestMsg> quest; };
+struct OpenUI { enum Kind { stash, waypoint, talk, trade, hire, shut, unclickable } kind = stash; int npc = -1; std::vector<d2d::rules::QuestMsg> quest; };
 // An object's message for the player (S->C 0x27 mode 2: the Moldy Tome's
 // 127): the speech box plays it, and the client answers it heard.
 struct Speech { int npc = -1; int string = 0; };
@@ -648,7 +648,7 @@ struct World {
     std::map<std::pair<int, int>, d2d::rules::NpcTalkers> npc_talkers;
     // A player off every talker list, as it leaves the level or the game.
     void drop_talker(int player_id);
-    bool clear_talkers(int level_id, int npc);          // a quest takes the NPC away: its talkers reset (FUN_00573180)
+    bool clear_talkers(int level_id, int npc, bool unclickable = false);   // a quest takes the NPC away (FUN_00573180)
     void release_orifice(Player& player);              // its panel shut without the staff: shut again (FUN_005854d0)
     // The hire lists (FUN_00576070), one per act's hire NPC (Kashya, Greiz):
     // rolled when first asked for, a hired offer leaves it, and once none is

@@ -274,8 +274,9 @@ on one stream of operations; `rules::NpcTalkers`
   is unlinked and reset, no gamble list touched.
 - **Gone** (FUN_00573180, from the quests that take an NPC away; flag byte 0,
   Jerhyn's callers 1): every talker told (FUN_0053d6d0, DL 0x62:
-  S->C 0x62, 7 bytes, client 0x4b5320 shuts the NPC window, flag |= 2 on
-  the unit) and reset (FUN_00554190: unit +0x64 = -1, +0x68 = 6, +0x6c = 0),
+  S->C 0x62, 7 bytes {0x62, unit type 1, unit id}, client LAB_004b5320:
+  unit flag +0xc4 |= 2, selectable, then the NPC window shut by the dialog
+  state 0x7c0c6b) and reset (FUN_00554190: unit +0x64 = -1, +0x68 = 6, +0x6c = 0),
   the callback (if any) run with each talker, the list emptied. Callers:
   - Nihlathak's leave of Harrogath (+0x88; FUN_005893e0's block on +0x93 ->
     FUN_00589340, also FUN_00589540): clears when FUN_00572dc0 says anyone is
@@ -285,11 +286,21 @@ on one stream of operations; `rules::NpcTalkers`
     Anya) and Tristram's Cain (FUN_005928c0, class 0x92): with anyone listed
     they clear with a callback (FUN_00589070 / FUN_00592880: S->C 0x5d
     `{0x21, 0x20}` / `{0x04, 0x01}` to each talker) and return 1 without
-    removing the unit; with no one listed the unit is removed.
+    removing the unit; with no one listed the unit is removed. Those 0x5d
+    are not log news: the client's FUN_004a2cb0 runs LAB_004a2c90 (quest
+    0x21, flags 0x20) or LAB_004a2c70 (quest 4, flags 1) over its monsters
+    (FUN_00464990), which takes +0xc4 bit 1 (selectable) off class 0x20f /
+    0x92: the talker's client can't click her / him.
   - Jerhyn (FUN_0059ef70 / FUN_0059f0c0, +0xc == 1 and his unit found): clear
     (flag 1: only a talker whose interaction names him is reset), and the
     move is skipped (FUN_0059ef70 returns; FUN_0059f0c0's case 0x28 goes on).
-- tests/game/test_quest_talkers.cpp.
+- d2d: `World::clear_talkers` sends each talker `ev::OpenUI::shut`, and
+  `ev::OpenUI::unclickable` with a callback; the session shuts that NPC's
+  windows (`ClientSession::shut_npc_windows`) and passes the NPC over till
+  the level changes. ponytail: the client's unit is made anew when its room
+  comes back, not only on a level change. A game joined to game.exe doesn't
+  handle 0x62 or these 0x5d. tests/game/test_quest_talkers.cpp; the packets
+  and the client's handlers: `tools/emu/quest_talker_gone.py`.
 - FUN_00579130 resets a talker, then unlinks its node (FUN_00572e00);
   what its callers FUN_005350f0 / FUN_005351c0 are isn't traced.
 
