@@ -155,7 +155,7 @@ class Rig:
 
 
 def plain(case):
-    """The case with no rooms that overlap and no flag 0x10000."""
+    """The case as `row` can write it: no rooms that overlap, none both wide and short, no flag 0x10000."""
     spotter, own, rooms = case
     kept = [dict(room, units=[(*unit[:3], False) for unit in room["units"]]) for room in rooms]
     for index in range(len(kept) - 1):
@@ -163,6 +163,8 @@ def plain(case):
         elif kept[index]["w"] == 80 and kept[index]["state"] != "none":
             if index + 1 == own: kept[index]["w"] = 40
             else: kept[index + 1]["state"] = "none"
+    for room in kept:
+        if room["w"] == 80: room["h"] = 40
     return spotter, own, kept
 
 
