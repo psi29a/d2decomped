@@ -78,3 +78,21 @@ Two differences under data no shipped calc has, not fixed here
   `dm` operands test the level first.
 - `mana` (operand 21) is `((mana + lvlmana x (lvl - 1)) << manashift) >> 8`
   with no minmana floor; d2d's operand takes `rules::mana_cost`, which has it.
+
+## The row getters and walk velocity (FUN_00644710, FUN_00645040, FUN_006459f0, FUN_00646140, FUN_006460f0, FUN_0056e5b0)
+
+| Function | Answer |
+|---|---|
+| FUN_0056e5b0(unit) | a player's CharStats WalkVelocity, a monster's MonStats Velocity, each << 8; 0x600 with no row |
+| FUN_00644710(skill) | reqlevel (+0x174); 0x7fffffff outside the table |
+| FUN_00645040(skill) | class (+0xc); 7 for none or outside the table |
+| FUN_006459f0(skill, level) | `((mana + lvlmana x (level - 1)) << manashift) >> 8`, at least 0 (+0x18a, +0x18c, +0x188); no level test, no minmana; fatal outside the table |
+| FUN_00646140(class), FUN_006460f0(class, n) | the class's skill count and its n-th skill id; -1 outside |
+
+Checked: `tools/emu/skill_rows.py` runs them on the tables game.exe itself
+loads from the MPQs, and `test_skill_rows --dump` prints what d2d loaded: the
+two outputs are identical for every skill (reqlevel, class, the AI mana cost
+at levels 1, 2, 10 and 40 through `rules::ai_mana_cost`), every class list
+(with `rules.class_first_skill` at its head), every class's and every
+MonStats row's walk velocity. It needs the game data, so CI checks only
+`ai_mana_cost`.

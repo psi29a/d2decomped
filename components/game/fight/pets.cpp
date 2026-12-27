@@ -1533,7 +1533,7 @@ auto Fight::pet_think_turn(Pet& pet, std::uint32_t now_ms, float elapsed, const 
                 }
                 entry.ai_ok = d2d::rules::shadow_ai_may_use(shadow_may_have(row, type_info, *game_data->skills.get(pet.skill)), row->aitype, scene.driver_melee, scene.driver,
                                                             charged, target_in, row->progressive, held != pet.charges.end() ? std::optional<int>(held->count) : std::nullopt);
-                entry.mana = std::max(((row->mana + row->lvlmana * (lvl - 1)) << (row->manashift & 31)) >> 8, 0);   // FUN_006459f0
+                entry.mana = d2d::rules::ai_mana_cost(row->mana, row->lvlmana, row->manashift, lvl);   // FUN_006459f0
                 entry.kind = listed != pet.skill_list.end() ? listed->kind : skill_kind(*row, missile_weapon(*game_data, game_data->look_of(pet.gear)));
                 entry.mode = listed != pet.skill_list.end() ? listed->mode : monster_mode(row->monanim);
                 entry.delay = d2d::rules::eval_calc(game_data->skills, row->delay, calc_env(), row->id, lvl);
