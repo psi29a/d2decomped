@@ -47,11 +47,12 @@ where there is one (a noreply address, or with --issues GitHub's view of the com
 Done means nothing left: no listed gap, and every counted function ported or
 verified. The last line says DONE, or what remains; gaps.json has it too.
 """
-import argparse, bisect, collections, datetime, hashlib, json, os, re, subprocess, sys, tempfile
+import argparse, bisect, collections, datetime, functools, hashlib, json, os, re, subprocess, sys, tempfile
 import ast
 import warnings
 
 RE_DIR = "docs/research/re"
+RIG_DIR = "tools/emu"
 OUT_OF_SCOPE = ("library", "dead", "platform", "unnamed_library", "replaced", "off_limits")
 LEVELS = ("untouched", "cited", "oracle", "ported", "verified")
 ADDRESS = re.compile(r"(?i)\b(?:thunk_FUN_|FUN_|LAB_|0x)(?:00)?([4-7][0-9a-f]{5})\b|\b00([4-7][0-9a-f]{5})\b")
@@ -160,11 +161,38 @@ def call_name(node):
     return node.func.attr if isinstance(node.func, ast.Attribute) else getattr(node.func, "id", "")
 
 
+def handed_on(function):
+    """(its name, [(a function it calls, which argument, which of its own parameters that is)])."""
+    parameters = [a.arg for a in function.args.args if a.arg != "self"]
+    return function.name, [(call_name(call), at, parameters.index(value.id))
+                           for call in ast.walk(function) if isinstance(call, ast.Call)
+                           for at, value in enumerate(call.args) if isinstance(value, ast.Name) and value.id in parameters]
+
+
+@functools.lru_cache(maxsize=None)
+def rig_functions(name):
+    """handed_on() for the functions of tools/emu/<name>.py and of the tools/emu files it imports."""
+    try:
+        with open(os.path.join(RIG_DIR, f"{name}.py"), encoding="utf-8") as f, warnings.catch_warnings():
+            warnings.simplefilter("ignore", SyntaxWarning)
+            nodes = list(ast.walk(ast.parse(f.read())))
+    except (OSError, SyntaxError):
+        return []
+    return [handed_on(n) for n in nodes if isinstance(n, ast.FunctionDef)] + imported_functions(nodes, name)
+
+
+def imported_functions(nodes, importer=""):
+    names = {alias.name for n in nodes if isinstance(n, ast.Import) for alias in n.names}
+    names |= {n.module for n in nodes if isinstance(n, ast.ImportFrom) and n.module}
+    return [f for name in sorted(names - {importer, "emu"}) for f in rig_functions(name)]
+
+
 def executed_functions(path, text, funcs):
     """Entries of the functions a tools/emu oracle runs, read from its code alone.
 
-    A ``# gaps-runs:`` line settles it. Without one: the entries handed to ``call``, else every
-    entry the code names, in both cases less the ones it hooks or stubs.
+    A ``# gaps-runs:`` line settles it. Without one: the entries handed to ``call``, straight or
+    through a function of its own or of a rig it imports, less the ones it hooks or stubs. An
+    address it only reads isn't a run, and one run in a way this can't follow needs the line.
     """
     if not path.startswith("tools/emu/") or not path.endswith(".py") or os.path.basename(path) in HELPERS:
         return set()
@@ -182,14 +210,24 @@ def executed_functions(path, text, funcs):
         return {n.value for n in ast.walk(node) if isinstance(n, ast.Constant) and type(n.value) is int}
 
     named = collections.defaultdict(set)   # a variable: the numbers it's assigned or loops over
+    labels = collections.defaultdict(set)  # a table's key: its numbers (``call("set_bit", ...)``)
     for node in nodes:
-        if isinstance(node, ast.Assign):
-            for target in node.targets:
-                if isinstance(target, ast.Name):
-                    named[target.id] |= numbers(node.value)
+        if isinstance(node, ast.Dict):
+            for key, value in zip(node.keys, node.values):
+                if isinstance(key, ast.Constant) and isinstance(key.value, str):
+                    labels[key.value] |= numbers(value)
+        for target in node.targets if isinstance(node, ast.Assign) else ():
+            pairs = [(target, node.value)]
+            if isinstance(target, ast.Tuple) and isinstance(node.value, ast.Tuple) and len(target.elts) == len(node.value.elts):
+                pairs = zip(target.elts, node.value.elts)
+            for name, value in pairs:
+                if isinstance(name, ast.Name):
+                    named[name.id] |= numbers(value)
 
     def reached(node):
-        return numbers(node).union(*(named.get(n.id, ()) for n in ast.walk(node) if isinstance(n, ast.Name)))
+        parts = list(ast.walk(node))
+        return numbers(node).union(*(named.get(n.id, ()) for n in parts if isinstance(n, ast.Name)),
+                                   *(labels.get(n.value, ()) for n in parts if isinstance(n, ast.Constant) and isinstance(n.value, str)))
 
     for node in nodes:
         if isinstance(node, (ast.For, ast.comprehension)):
@@ -198,27 +236,23 @@ def executed_functions(path, text, funcs):
                 if isinstance(target, ast.Name):
                     named[target.id] |= looped
 
-    # Which argument is the hooked address: Emu's own, and the script's functions that pass theirs on.
-    hookers = {"hook": 0, "stub": 1}
-    for node in nodes:
-        if not isinstance(node, ast.FunctionDef) or node.name in hookers:
-            continue
-        parameters = [a.arg for a in node.args.args if a.arg != "self"]
-        for call in ast.walk(node):
-            if isinstance(call, ast.Call) and call_name(call) == "hook" and call.args \
-                    and isinstance(call.args[0], ast.Name) and call.args[0].id in parameters:
-                hookers[node.name] = parameters.index(call.args[0].id)
+    helpers = [handed_on(n) for n in nodes if isinstance(n, ast.FunctionDef)] + imported_functions(nodes)
 
-    hooked, called = set(), set()
-    for node in nodes:
-        if not isinstance(node, ast.Call):
-            continue
-        name = call_name(node)
-        if name in hookers and len(node.args) > hookers[name]:
-            hooked |= reached(node.args[hookers[name]])
-        elif name == "call" and node.args:
-            called |= reached(node.args[0])
-    return (called & funcs.entries) - hooked or (set().union(*map(numbers, nodes[:1])) & funcs.entries) - hooked
+    def passing_on(known):
+        """`known`, function names and which argument is the address, with the helpers that pass theirs on."""
+        known, before = dict(known), 0
+        while len(known) != before:
+            before = len(known)
+            for name, passed in helpers:
+                if name not in known:
+                    known.update({name: own for callee, at, own in passed if known.get(callee) == at})
+        return known
+
+    def given(known):
+        return set().union(*(reached(node.args[known[call_name(node)]]) for node in nodes if isinstance(node, ast.Call)
+                             and len(node.args) > known.get(call_name(node), len(node.args))))
+
+    return (given(passing_on({"call": 0, "emu_start": 0})) & funcs.entries) - given(passing_on({"hook": 0, "stub": 1}))
 
 
 def tables(lines, stop=None):
