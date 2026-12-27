@@ -52,3 +52,38 @@ Not covered: the walk's rooms and aurafilter (`area_walk.py`,
 `aura_filter.py` run those); d2d's walk takes only targetable monsters, which
 filter 2 doesn't ask for; the state's end and curse resistance; the passive
 stats (none on Confuse's row).
+
+## Attract: FUN_005c3b90 (0x5c3bcc), FUN_005c3b30, FUN_005c3b00
+
+- **FUN_005c3b90** (do 59) reads the unit cast at (FUN_00553540) and returns
+  0 unless FUN_005c31f0 takes it and the row's `aurastat1` and
+  `auratargetstate` are in range. FUN_005c31f0, in order: evil (FUN_006259b0
+  0), FUN_0056e2f0(unit, 0x13), alive, its room out of town, an enemy of the
+  caster. Then the **caster's** +0xc4 |= 0x40, the target's alignment 1, unit
+  list 9, FUN_0056e580, the walk FUN_0056e780 (round the caster's target,
+  radius `aurarange`, filter `aurafilter`) with FUN_005c3b30, and the state for
+  `auralen` / AiCurseDivisor with end callback FUN_005c3b00.
+- **FUN_005c3b30** asks **FUN_005c31f0 again** of each unit walked. One it
+  takes gets the think's kind 2 (1 for a player cast at) with the target's id
+  (FUN_00573090) and event 10 at the state's end.
+- **FUN_005c3b00**, the state's end: alignment 0, the state off, off the list.
+
+No seed function is called. `tools/emu/necro_attract.py` runs the three and
+freezes `tests/necro_attract_cases.inc`; `test_necro_attract` compares
+`Fight::spot` at three levels and difficulties.
+
+**Difference (not fixed: strike.cpp is another open PR's).** d2d's walk asks a
+monster only for alignment 0 and MonStats `switchai` (the `set` lambda), not
+FUN_005c31f0. So a champion, unique, superunique, Possessed or
+uninterruptable monster within `aurarange` of an Attracted one goes for it in
+d2d and not in game.exe. The change, in `Fight::spot`'s `kAttract` branch:
+
+```cpp
+within(lure.unit.x, lure.unit.y, calc(skill, skill.aurarange, lvl), [&](std::size_t index) {
+    auto& other = monsters[index];
+    if (!other.align && other.alive() && swaps_ai(*game_data, other)) set(other, 2, lure.id);
+});
+```
+
+The test leaves those walked kinds out. Also not covered: the walk's rooms and
+aurafilter, a hostile player cast at (kind 1), the state's end.
