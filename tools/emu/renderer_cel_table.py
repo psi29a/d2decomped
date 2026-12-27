@@ -144,6 +144,8 @@ class Rig:
         machine.w32(DRIVER_TABLE, NULL_TABLE if case.null_table else table)
 
         self.calls = ()
+        table_before = bytes(machine.read(table, TABLE_SIZE))
+        driver_before = machine.r32(DRIVER_TABLE)
         returned = machine.call(FUNC, *case.args, ecx=INCOMING_ECX, edx=INCOMING_EDX,
                                 limit=CALL_LIMIT,
                                 regs={"ebx": INCOMING_EBX, "esi": INCOMING_ESI,
@@ -163,6 +165,8 @@ class Rig:
             "eip": read(UC_X86_REG_EIP),
             "table_after": bytes(machine.read(table, TABLE_SIZE)),
             "driver_after": machine.r32(DRIVER_TABLE),
+            "table_before": table_before,
+            "driver_before": driver_before,
         }
 
 
@@ -216,8 +220,8 @@ def model(case, got, mutation=None):
         # A port that leaves a word of the six behind is off by four here
         "esp": ENTRY_SP + (4 if mutation == "frame_leaves_a_word" else 0),
         "eip": emu.RET_MAGIC,
-        "table_after": got["table_after"],
-        "driver_after": got["driver_after"],
+        "table_after": got["table_before"],
+        "driver_after": got["driver_before"],
     }
 
 
