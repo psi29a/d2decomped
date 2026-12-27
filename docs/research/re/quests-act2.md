@@ -358,8 +358,9 @@ state → block `0x738d44` (−1, 0, 1, 2, 3, 4). Bits: 0 done, 1 reward due,
   (`LAB_0059bf80`), and it returns 0 (0x59bfee), so it's due again 3 ticks
   on; then log 4 (`FUN_00544300`, 0x59c006), data+8 clear, done: the voice
   on the 4th quest step, the log on the 8th); players by him (his room or next to it)
-  without bit 0 / 1 → bits 13, 1 (`FUN_0059be70`), their party; the rest
-  bit 14 (`LAB_0059c0f0`).
+  without bit 0 / 1 → bits 13, 1 (`FUN_0059be70`); then every player with
+  bit 13 brings their party's members in Act 2 (`LAB_0059c0a0`,
+  `LAB_0059c020`); the rest bit 14 (`LAB_0059c0f0`).
 - **+0xcc** (`FUN_0059bd70`): 419..429 with bit 1: bit 13 → log 0xd, the
   game's bit 13, state 3; rewarded, bit 0, bit 1 off.
 - **+0xa0** (`FUN_0059bbc0`): bit 1 → block 1; rewarded → 2; open, state ≠

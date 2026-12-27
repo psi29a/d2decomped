@@ -207,10 +207,13 @@ auto World::act2_kill(const Fight::Kill& kill, std::uint32_t now_ms) -> void {
             d2d::log::info("The Seven Tombs: Duriel is dead");
         }
         // The Summoner (FUN_0059c150): each player by him (his room or one next to it) takes part
-        // (FUN_0059be70), their party in Act 2, the rest heard of it (LAB_0059c0f0).
+        // (FUN_0059be70), then each with bit 13, near him or not, brings their party in Act 2 (LAB_0059c0a0,
+        // LAB_0059c020), the rest heard of it (LAB_0059c0f0).
         if (kill.type == d2d::rules::monster_ids::kSummoner && summoner.open) {
             const auto by_kill = [&](const Player& player) { return level->id == d2d::rules::SummonerQuest::kSanctuary && near_room(kill.x, kill.y, player.player.x, player.player.y); };
-            kill_credit(d2d::rules::SummonerQuest::kQuest, 1, { 13, 1 }, by_kill, [&](Player&) { summoner.killed(quests(), true); }, [&](Player&) { summoner.killed(quests(), false); });
+            each_player([&](Player& player) { if (by_kill(player)) summoner.killed(quests(), true); });
+            party_bits_all(d2d::rules::SummonerQuest::kQuest, { 13, 1 });
+            each_in_game([&](Player&, int) { summoner.killed(quests(), false); });
             d2d::log::info("The Summoner: dead");
         }
     }
