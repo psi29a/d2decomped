@@ -4,14 +4,17 @@
 // `--storm-struck` is the d2d side of tools/emu/storm_struck.py: each case (pct, then {mode, life, room} for the
 // player, the merc and three pets, mode -1 none, then the noise count, which d2d has no part in) and
 // `| player merc pet1 pet2 pet3`, each one's life after storm_side (-1 none).
-// Without arguments it checks that --storm-struck refuses what the oracle refuses.
+// Without arguments it replays tests/storm_struck_cases.inc (game.exe's own code, tools/emu/storm_struck.py inc
+// 2000 1) and checks that --storm-struck refuses what the oracle refuses.
 
 #include "../case_input.hpp"
+#include "../storm_struck_cases.inc"
 
 #include <ai/units.hpp>
 #include <d2s_items.hpp>
 #include <fight.hpp>
 #include <gamedata.hpp>
+#include <level.hpp>
 #include <world/internal.hpp>
 
 #include <array>
@@ -20,6 +23,7 @@
 #include <cstdio>
 #include <exception>
 #include <iostream>
+#include <iterator>
 #include <limits>
 #include <sstream>
 #include <stdexcept>
@@ -66,6 +70,7 @@ bool read_storm_case(std::istream& input, Case& fields) {
 // A case's side after storm_side: rooms 0..2 are the search's (a place x of room + 0.5), 3 another room on the
 // level; a pet in room 4 is on another level, its place one of the search's rooms here.
 After storm_case(const Case& fields) {
+    static const Level here, other;
     Fight::Hero hero;
     const auto place = [](UnitState& unit, int room) { unit.x = float(room % (kNear + 1)) + 0.5f; unit.y = 0.5f; };
     hero.character.stats.values[d2d::d2s::kLife] = fields[2];
@@ -82,9 +87,10 @@ After storm_case(const Case& fields) {
         auto& made = hero.pets.emplace_back();
         made.monster.mode = kMonsterModes[std::size_t(mode)];
         made.monster.set_life_fine(life);
+        made.where = room > kNear ? &other : &here;
         place(made.monster.unit, room);
     }
-    storm_side(hero, [](float x, float) { return x < float(kNear); }, fields[0]);
+    storm_side(hero, &here, [](float x, float) { return x < float(kNear); }, fields[0]);
     After after{ hero.character.stats.values[d2d::d2s::kLife], -1, -1, -1, -1 };
     if (hero.merc) after[1] = hero.merc->life_fine();
     std::size_t listed = 0;
@@ -145,15 +151,40 @@ int refused() {
     return 0;
 }
 
+// tests/storm_struck_cases.inc through --storm-struck's reader: each unit's life after as game.exe's.
+int frozen() {
+    std::string text;
+    for (const auto& row : kStormStruckCases) {
+        for (const int field : row.fields) text += std::to_string(field) + ' ';
+        text += '\n';
+    }
+    std::istringstream input(text);
+    std::vector<After> rows;
+    storm_cases(input, &rows);
+    int differ = 0;
+    for (std::size_t k = 0; k < rows.size(); ++k)
+        for (std::size_t unit = 0; unit < std::size_t(kSide); ++unit)
+            if (rows[k][unit] != kStormStruckCases[k].after[unit]) {
+                if (++differ <= 5)
+                    std::fprintf(stderr, "differ: case %zu unit %zu: game %d, d2d %lld\n", k, unit, kStormStruckCases[k].after[unit],
+                                 static_cast<long long>(rows[k][unit]));
+            }
+    if (rows.size() != std::size(kStormStruckCases) || differ != 0)
+        throw std::runtime_error(std::to_string(differ) + " units of " + std::to_string(std::size(kStormStruckCases)) + " frozen cases differ");
+    std::printf("OK: %zu frozen Storm shrine cases (player, merc, pets) as game.exe's\n", rows.size());
+    return 0;
+}
+
 }  // namespace
 
 int main(int argc, char** argv) try {
-    const std::string_view mode = argc < 2 ? "--refused" : argv[1];
-    if (argc > 2 || (mode != "--refused" && mode != "--storm-struck")) {
+    const std::string_view mode = argc < 2 ? "--frozen" : argv[1];
+    if (argc > 2 || (mode != "--frozen" && mode != "--storm-struck")) {
         std::fprintf(stderr, "usage: test_storm_struck [--storm-struck < cases]\n");
         return 2;
     }
     if (mode == "--storm-struck") return storm_cases(std::cin);
+    frozen();
     return refused();
 } catch (const std::exception& error) {
     std::fprintf(stderr, "test_storm_struck: %s\n", error.what());
