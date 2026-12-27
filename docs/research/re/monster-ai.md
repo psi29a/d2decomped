@@ -1146,7 +1146,9 @@ think elsewhere. All are search type 1 (no target found: no think).
 - **The vile mother's lay** (`FUN_005f9e30`): eight tries from the
   target's eighth on, each 3 × `DAT_006ea998` / `DAT_006ea978`[{6, 4, 2,
   2, 2, 0, 6, 6}[eighth]]; the first free (`FUN_005fd350`) takes Skill1
-  (Nest, seq_vileres) there.
+  (Nest, seq_vileres) there. The point only passes that test: Nest's start
+  puts the young at her own spot plus spawnx / spawny
+  ([monster-skills-verified.md](monster-skills-verified.md)).
 - **MinionSpawner** (start 62, `FUN_005d2420` → `FUN_0056e620` →
   `FUN_0063ea70`): the caster's MonStats spawn at its spot + spawnx /
   spawny in spawnmode (outside 0..15: NU). With no spawn row (Nihlathak),

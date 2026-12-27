@@ -2068,11 +2068,12 @@ bool think(const GameData& game_data, const Level& level, Monster& monster, std:
                 const std::string_view played = seq ? std::string_view(seq->front().mode) : std::string_view(type_info.sk_mode[0]);
                 ctx.use(played, lay);
                 if (seq) monster.mode_until = now_ms + std::uint32_t(seq->size()) * sequence_step_ms(anim_rate_pct(game_data, monster, "SQ"));
-                monster.skill_x = lay_x; monster.skill_y = lay_y;
+                // FUN_005cbd10 doesn't read the point cast at: its young's spot is her own plus spawnx / spawny.
+                monster.skill_x = x + type_info.spawn_x; monster.skill_y = y + type_info.spawn_y;
                 monster.nesting = true;
                 // FUN_005cbd10 stamps it (pattern 1, bits 0x100) till the young is out (FUN_005cbe00).
                 // 0x4e0fd0: the client's start marks the spot.
-                monster.landing_mark = landing_stamp((float(lay_x) + 0.5f) / 5, (float(lay_y) + 0.5f) / 5, unit.shape.mask);
+                monster.landing_mark = landing_stamp((float(monster.skill_x) + 0.5f) / 5, (float(monster.skill_y) + 0.5f) / 5, unit.shape.mask);
                 return true;
             }
             if (act.n == 0) { set_mode(game_data, monster, "S1", now_ms); return true; }   // FUN_005de440: mode 8 where she stands
@@ -2299,10 +2300,11 @@ bool think(const GameData& game_data, const Level& level, Monster& monster, std:
             }
             const bool explode = plain_skill && plain_skill->srvdofunc == d2d::rules::ServerDoFunction::kCorpseExplosion;   // Nihlathak's, at the corpse he found
             monster.skill_unit = name == "Resurrect" || name == "Resurrect2" || explode ? corpse : act.unit == ThinkUnit::aid ? aid : -1;
-            // Where a Nest's young come out: Blood Raven's spot off the
-            // target, else spawnx / spawny off itself.
-            monster.skill_x = act.x || act.y ? target_x + act.x : x + type_info.spawn_x;
-            monster.skill_y = act.x || act.y ? target_y + act.y : y + type_info.spawn_y;
+            // A Nest's young come out off itself by spawnx / spawny, wherever it was cast (FUN_005cbd10:
+            // FUN_0056e620 -> FUN_0063ea70, so Blood Raven's point off the target goes unread).
+            const bool at_point = (act.x || act.y) && !(start_skill && start_skill->srvdofunc == d2d::rules::ServerDoFunction::kNest);
+            monster.skill_x = at_point ? target_x + act.x : x + type_info.spawn_x;
+            monster.skill_y = at_point ? target_y + act.y : y + type_info.spawn_y;
             if (act.spot) { monster.skill_x = target_x; monster.skill_y = target_y; }   // at the target's spot (UberIzual's teleport)
             if (monster.skill_unit >= 0) turn_to(unit, pack[std::size_t(monster.skill_unit)].unit.x.subtile(), pack[std::size_t(monster.skill_unit)].unit.y.subtile());
             if (row && row->aim) row->aim(ctx);                    // its own aim (a point on the map, its find: ai/)
