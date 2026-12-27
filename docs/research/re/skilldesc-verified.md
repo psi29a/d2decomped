@@ -14,8 +14,7 @@ out. `skill_button_tip` now takes the class.
 
 Checked: `tests/game/test_skill_tip_text.cpp` (made-up rows and strings).
 
-Not covered: the skill bar (`apps/d2d/skills/bar.hpp`) does not pass the class
-yet, so the game itself still shows the old line.
+The skill bar (`apps/d2d/skills/bar.hpp`) passes the class; no test draws it.
 
 ## Every skill's tooltip (FUN_004eef00, FUN_004ef410, FUN_004ef990)
 
