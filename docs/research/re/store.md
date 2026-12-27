@@ -165,16 +165,19 @@ A left press on the strip (y 61..91 at 800x600) opens the tab under it (x to
 160, 240, 320, 399) only when that tab has stock (the record's second flag,
 `0x72211e`) and isn't the open one, with Sounds.txt 6 (cursor_switch); an empty
 tab stays shut, in silence. `tools/emu/store_tab_click.py --mutation-check` runs
-it with the page scan. The same handler plays Sounds.txt 4 on Close's press
-(`0x491d98`) and Sounds.txt 1 (cursor_pass) on a live button's (`0x49214f`; read,
-not run). **Not ported:** d2d opens an empty tab too, and plays none of the three.
+it with the page scan. d2d's mouse: `store_tab_press` (apps/d2d/panels/store_clicks.hpp), the
+oracle's cases in `test_store_clicks`; a finger still opens an empty tab, in silence.
+
+The same handler plays Sounds.txt 4 on Close's press (`0x491d98`) and Sounds.txt 1
+(cursor_pass) on a live button's (`0x49214f`; read, not run). **Not ported:** d2d
+plays neither.
 
 ## d2d
 
 - Panel, tabs, buttons, grid and hover text are as above.
 - The store opens on its vendor's page, a gamble window too, else the next with stock, as
   above (`rules::Store::first_tab`, `tests/test_store_opening_tab.cpp`).
-- Clicking a tab switches it; Close and Esc close the store.
+- Clicking a tab with stock switches to it; Close and Esc close the store.
 - Stock:
   - each listed item Min..Max times, plus PermStoreItems once;
   - packed first-fit: armour → tab 0, weapons → 1 (spilling into 2),

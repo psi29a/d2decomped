@@ -22,6 +22,7 @@
 #include "panels/party.hpp"
 #include "panels/storage_close.hpp"
 #include "panels/store.hpp"
+#include "panels/store_clicks.hpp"
 #include "platform.hpp"
 #include "render/canvas.hpp"
 #include "render/ingame.hpp"
@@ -1134,7 +1135,7 @@ auto ClientSession::update(const Canvas& framebuffer, const Mouse& frame_mouse, 
                 }
             }
         }
-        // Store: tabs (80 wide, the panel's top 30) switch; the buttons press;
+        // Store: tabs (80 wide, the panel's top 30) switch, for the mouse one with stock only; the buttons press;
         // close (button 4 at non-repair vendors) closes.
         store.pressed.fill(false);
         if (!mouse.down && !mouse.release_this_frame) menu_press = false;
@@ -1157,7 +1158,12 @@ auto ClientSession::update(const Canvas& framebuffer, const Mouse& frame_mouse, 
                     break;
                 }
             }
-            if (mouse.press_this_frame && mouse.y >= panel_dy() && mouse.y <= panel_dy() + 30
+            if (by_mouse && mouse.press_this_frame) {
+                std::array<bool, 4> stocked{};
+                for (std::size_t tab = 0; tab < stocked.size(); ++tab) stocked[tab] = !store.tabs[tab].empty();
+                const int open = store_tab_press(store.tab, stocked, mouse.x - touch_store_panel_x(), mouse.y - panel_dy());
+                if (std::exchange(store.tab, open) != open) audio.play_sfx(*scene, d2d::rules::sound_ids::kCursorSwitch, 1.f, 0);
+            } else if (mouse.press_this_frame && mouse.y >= panel_dy() && mouse.y <= panel_dy() + 30
                 && mouse.x >= touch_store_panel_x() && mouse.x < touch_store_panel_x() + 320)
                 store.tab = (mouse.x - touch_store_panel_x()) / 80;
             // Right-click on stock buys; with Buy or Sell toggled on,

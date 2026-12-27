@@ -321,6 +321,13 @@ try:
         near("Akara")
         pick("trade")
         assert state()["store_tab"] == "3", "Akara's store didn't open on her misc tab (tab 3)"
+        # The mouse opens a tab with stock only (FUN_00491d20): not her empty armour.
+        cmd("click 120 75"); frames(4)
+        assert state()["store_tab"] == "3", "a click opened Akara's empty armour tab"
+        cmd("click 200 75"); frames(4)
+        assert state()["store_tab"] == "1", "a click didn't open Akara's weapons tab"
+        cmd("click 360 75"); frames(4)
+        assert state()["store_tab"] == "3", "a click didn't open Akara's misc tab again"
         # A pad in a store (a virtual SDL pad): the shoulders step the tabs,
         # the d-pad hops the cursor onto stock, X buys it, a held A sells your item.
         def press(button):
