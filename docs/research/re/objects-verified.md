@@ -169,3 +169,14 @@ Checked: `tools/emu/waypoint_travel.py` (every call hooked, their arguments
 checked; the operate table is game.exe's). d2d's cmd::Waypoint was read against
 it: the same gates. Not covered: FUN_0053aec0's spot kinds against d2d's
 preset-tile arrival, and what follows a move (packet, effect, sound).
+
+## A unit operating an object (FUN_00584540)
+
+No such object: 0. A monster on a row without MonsterOK (+0x16d), or any unit
+out of reach (FUN_00623660): 1, nothing done. Else (no unit too) FUN_00584420
+with a result word of 1, which is returned.
+
+Checked: `tools/emu/unit_operate_gate.py` (every call hooked, their arguments
+checked). World::monster_door's port was read against it (MonsterOK, then
+rules::object_reach), not run. Not covered: the reach itself and the dispatch
+(objects_mode_operate.py covers FUN_00584420).
