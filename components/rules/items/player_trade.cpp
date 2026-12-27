@@ -76,6 +76,9 @@ TradeResult check_gold(const TradeSide& sender, const TradeSide& recipient, int 
     return {};
 }
 
+// FUN_005672d0 (the giver, the taker): the giver's items on the trade page in
+// inventory order, each put to the taker's gate (FUN_0055cc90), up to the
+// first refusal.
 bool may_receive(const TradeSide& recipient, const std::vector<const Item*>& offered) {
     return std::ranges::all_of(offered, [&](const Item* item) { return recipient.may_receive && recipient.may_receive(*item); });
 }
