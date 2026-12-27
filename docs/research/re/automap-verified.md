@@ -180,3 +180,14 @@ neither line.
 
 Checked: `tools/emu/automap_lines.py --mutation-check`, the 16 combinations.
 d2d isn't run (session/view.cpp pushes no such line).
+
+## Loading the cel files (FUN_0045a2b0)
+
+It frees the four handles held, then loads MaxiMap, Act2Map, Act4Map and,
+in the expansion, ExTnMap; with the small map (DAT_007a5150 1) all four `S`
+files, ExTnMapS **even in a classic game**. Each file's frame count goes to
+DAT_007a5178.. (0 with no handle).
+
+Checked: `tools/emu/automap_cel_files.py`, 96 states. d2d was compared by
+reading (load.cpp): the same names; it loads both sizes at once, and ExTnMap
+whenever the MPQs hold it. No visible difference found.
