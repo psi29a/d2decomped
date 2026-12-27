@@ -159,3 +159,10 @@ a whirl, so there is nothing to diff.
 
 Checked: `tools/emu/monsk_bar_skills.py`. No C++ test. Not covered: its caller
 FUN_005d9580, and so the think that follows.
+
+## Jump's do (FUN_005cb940): not ported
+
+Skills.txt row 165 (Jump, srvdofunc 89) is in no MonStats row's Skill1..8
+(1.14d data), and d2d has no port of the do: its sources only name the address
+where they list which do-funcs set the skill's flags. Nothing to diff; no
+oracle.
