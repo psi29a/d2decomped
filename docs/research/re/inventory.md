@@ -115,7 +115,42 @@ and cleared offers. The fixture includes a second-move failure after the
 first player has an item placed. D2D stages both packs and the purse
 updates until the trade succeeds, so refusal needs no inventory repair.
 `tests/test_player_trade.cpp` checks the fixture and both inventories on
-refusal.
+refusal. The pickup gates' order is `tools/emu/trade_takeable.py`, an ear's
+or personalized item's name `tools/emu/item_copy_ear_fields.py`; the same
+test runs both fixtures. Nothing in d2d calls the routine yet: a game d2d
+hosts has no trade between players.
+
+### A trade that ends early
+
+The host copies both players' items as the trade opens (`FUN_00566b30`,
+called at `0x568266` and `0x5682a5`; player data `+0x5c`). Whatever ends it
+early puts both back from that copy (`FUN_005678f0`), under new item ids:
+
+| What happens | Function | The two are told |
+|---|---|---|
+| Either cancels, or an item doesn't fit the offer page | `FUN_005679e0` | S->C 0x77 0xc, both |
+| Either leaves the game or dies | `FUN_00568640` | S->C 0x77 0xc, the partner |
+| No room, too much gold, or a refused item at the accept | `FUN_00567b00` | S->C 0x79 0 and 1, then 0x77 6: the window stays up, both offers empty |
+
+An item picked back up from an offer (`FUN_00567400`, from `FUN_00560420`)
+goes out of the partner's page as well: its copy there is found by id
+(`FUN_005673c0`) and taken off with item flag 0x20, which the partner's
+client hears as S->C 0x9d action 5 with the partner as owner. Both backups'
+`+0x14` then take the clock plus 10,000 ms and both clients get 0x77 0xe,
+which locks Accept (`0x7bce28`); an accept either gave is taken back (0x79
+0 and 1, 0x77 6). 0x77 0xf unlocks it.
+
+The states (player data `+0x50`) that event 0xd (`FUN_005689d0`) steps,
+the next frame unless a count is given:
+
+| State | Next |
+|---|---|
+| 5 | 6, then 3 (open) |
+| 7 | 8, then 0xb (+0x7d) if the lock's clock is set, else 3 |
+| 0xb | 3 and 0x77 0xf once the 10 s are up, else again (+0x19) |
+| 9 | 0xa, then 0 (none) |
+| 0xc | 0xd (+4), then 0 |
+| 0xe | 0xf, 0x10 (+5), then `FUN_005679e0` with 0xc, or again (+5) |
 
 ## The look's token table (`FUN_0063d710`, `FUN_0063d900`)
 

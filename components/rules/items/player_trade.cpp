@@ -61,6 +61,11 @@ std::optional<std::vector<Item>> place_offers(const Tables& tables, const TradeS
         const auto [width, height] = item_size(tables, item->code);
         const auto [column, row] = free_spot(tables, occupied, recipient.columns, recipient.rows, width, height, player_grid);
         if (column < 0) return std::nullopt;
+        // game.exe makes a new item from the offered one's bits (FUN_0055a2a0)
+        // and puts back an ear's name, level and hardcore flag, or a
+        // personalized item's name (FUN_00567070). It takes that flag from the
+        // giver; the ear's own is the same, its victim (FUN_00558d90) having
+        // played in the same mode.
         auto& incoming = placed.emplace_back(*item);
         incoming.column = column;
         incoming.row = row;
@@ -76,6 +81,9 @@ TradeResult check_gold(const TradeSide& sender, const TradeSide& recipient, int 
     return {};
 }
 
+// FUN_005672d0 (the giver, the taker): the giver's items on the trade page in
+// inventory order, each put to the taker's gate (FUN_0055cc90), up to the
+// first refusal.
 bool may_receive(const TradeSide& recipient, const std::vector<const Item*>& offered) {
     return std::ranges::all_of(offered, [&](const Item* item) { return recipient.may_receive && recipient.may_receive(*item); });
 }
