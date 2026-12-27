@@ -1104,7 +1104,9 @@ auto Fight::missile_tick(std::uint32_t now_ms) -> void {
             merc_blow = casting_merc = missile.by_merc;                              // a merc's burst kills and fires as the merc's
             const auto* skill = game_data->skills.get(missile.skill);
             if (!skill) continue;
-            const int age = int(now_ms - missile.born) / 40;
+            // The dos below count FUN_0064a3b0's frames passed (Range less those left, FUN_005ae1f0 taking one after
+            // the do): 0 on a missile's first run, which here is at age 1.
+            const int age = int(now_ms - missile.born) / 40, passed = age - 1;
             const auto& missile_info = *missile.info;
             // A war cry's nova reaching an ally (hit 18, FUN_005ab0b0: FUN_00554de0)
             // gives it the state too, the caster's auralen and level
@@ -1131,7 +1133,7 @@ auto Fight::missile_tick(std::uint32_t now_ms) -> void {
             // frame (+0x38: 45) the owner, alive, under its max life (29) or mana (33) in whole points, takes
             // MulDiv(max, calc1, 100) of its skill at the missile's level (0x5afe5f), up to the max, then the
             // row's ProgOverlay (+0x36: steallife / stealmana) on the owner (FUN_00621e40).
-            if ((missile_info.srv_do == 29 || missile_info.srv_do == 33) && age >= missile_info.param1 && !missile.healed && !dead()) {
+            if ((missile_info.srv_do == 29 || missile_info.srv_do == 33) && passed == missile_info.param1 && !missile.healed && !dead()) {
                 missile.healed = true;
                 using namespace d2d::d2s;
                 const bool life = missile_info.srv_do == 29;
@@ -1189,7 +1191,7 @@ auto Fight::missile_tick(std::uint32_t now_ms) -> void {
             }
             // 26 (FUN_005af980, the vines; the client's own do 49, FUN_004d5ba0 -> FUN_004ced20): every Param1 frames (at least 1) SubMissile1 at its subtile
             // (FUN_0056ede0), at its level; a sub row naming a Skill carries that skill (Plague Poppy's trail).
-            if (missile_info.srv_do == 26 && sub != game_data->missiles.end() && age % std::max(missile_info.param1, 1) == 0) {
+            if (missile_info.srv_do == 26 && sub != game_data->missiles.end() && passed % std::max(missile_info.param1, 1) == 0) {
                 const auto* trail_skill = skill_named(sub->second.skill);
                 launch(sub->second, trail_skill ? *trail_skill : *skill, missile.level, (float(at_x) + 0.5f) / 5, (float(at_y) + 0.5f) / 5, 0, 0,
                        sub->second.range + sub->second.lev_range * missile.level, now_ms);
@@ -1204,7 +1206,7 @@ auto Fight::missile_tick(std::uint32_t now_ms) -> void {
                 };
                 const int radius = client_calc(skill->calc[0]);    // calc1 (+0x138) first, 0x4d3fce
                 const int every = client_calc(skill->calc[1]);     // then calc2 (+0x13c), 0x4d3fe6
-                if (auto shard = client_shard(*level, missile, radius, every, age, now_ms))
+                if (auto shard = client_shard(*level, missile, radius, every, passed, now_ms))
                     client_made.push_back(std::move(*shard));
             }
             // 17 (FUN_005af240, the Cairn Stones' missile 288): while its frames left are under Range - Param1 and over
@@ -1212,7 +1214,7 @@ auto Fight::missile_tick(std::uint32_t now_ms) -> void {
             // -(Param3 - 1)..(Param3 - 2) subtiles off on each axis, drawn as Blizzard's below, its owner the missile's
             // and its skill and level too; none where the point's mask 5 is set (FUN_0064cb30).
             if (missile_info.srv_do == 17 && sub != game_data->missiles.end() && level) {
-                const int passed = age - 1, left = missile_info.range - passed;         // d2d's first run is at age 1 (do 7's note)
+                const int left = missile_info.range - passed;
                 if (passed >= 0 && left < missile_info.range - missile_info.param1 && left > missile_info.param1
                     && missile_info.param2 > 0 && passed % missile_info.param2 == 0) {
                     const int reach = missile_info.param3 - 1;
@@ -1226,13 +1228,13 @@ auto Fight::missile_tick(std::uint32_t now_ms) -> void {
             }
             if ((missile_info.srv_do == 10 || missile_info.srv_do == 25) && sub != game_data->missiles.end()) {
                 const int every = std::max(calc(*skill, skill->calc[1], missile.level), 1), radius = std::max(calc(*skill, skill->calc[0], missile.level), 1);
-                if (age % every == 0) {
+                if (passed % every == 0) {
                     // FUN_005a9820: rand(2r) - r with r = radius - 1 on each axis, x first: -r..r-1 subtiles,
-                    // on the missile's seed set to {its subtile x + its age, 666} (FUN_0045adf0 + FUN_0064a3b0, 0x5a9877).
+                    // on the missile's seed set to {its subtile x + the frames passed, 666} (FUN_0045adf0 + FUN_0064a3b0, 0x5a9877).
                     // Blizzard's aren't ClientSend: what a client sees are its own centre's (client_shard).
                     const int reach = radius - 1;
                     const bool unseen = missile_info.clt_do == 13;
-                    auto& drop = missile.seed.emplace(std::uint32_t(level->world_x * 5 + int(std::floor(missile.x * 5)) + age));
+                    auto& drop = missile.seed.emplace(std::uint32_t(level->world_x * 5 + int(std::floor(missile.x * 5)) + passed));
                     const float offset_x = float(int(drop(2 * reach)) - reach) / 5, offset_y = float(int(drop(2 * reach)) - reach) / 5;
                     auto& dropped = launch(sub->second, *skill, missile.level, missile.x + offset_x, missile.y + offset_y, 0, 0, sub->second.range, now_ms);
                     dropped.unseen = unseen;
@@ -1303,7 +1305,7 @@ auto Fight::missile_tick(std::uint32_t now_ms) -> void {
             // 15 (FUN_005af030, Frozen Orb; the client's own do 19, FUN_004d46d0): every Param1 frames SubMissile1
             // toward direction `turn` of 64 (0x6e2b78 / 0x6e2a78), turning
             // Param2 on.
-            if (missile_info.srv_do == 15 && sub != game_data->missiles.end() && age % std::max(missile_info.param1, 1) == 0) {
+            if (missile_info.srv_do == 15 && sub != game_data->missiles.end() && passed % std::max(missile_info.param1, 1) == 0) {
                 const auto [aim_x, aim_y] = d2d::rules::kNovaRing[std::size_t(missile.turn & 63)];
                 launch(sub->second, *skill, missile.level, missile.x, missile.y, float(aim_x), float(aim_y), sub->second.range, now_ms).aim_at
                     = offset_target(missile.x, missile.y, aim_x, aim_y);   // FUN_0059fa30 flag 2, from the orb
@@ -1316,7 +1318,7 @@ auto Fight::missile_tick(std::uint32_t now_ms) -> void {
             // skill and level, the missile its caster and its spot the point
             // (FUN_0056d2c0, no target unit): Terror round it, aurarangecalc
             // wide, auralencalc / AiCurseDivisor long, the AI swap with it.
-            if (missile_info.srv_do == 14 && age % std::max(missile_info.param1, 1) == 0 && missile_info.param2 == int(ServerDoFunction::kCurse)) {
+            if (missile_info.srv_do == 14 && passed % std::max(missile_info.param1, 1) == 0 && missile_info.param2 == int(ServerDoFunction::kCurse)) {
                 auto curse = *skill;
                 curse.srvdofunc = ServerDoFunction::kCurse;
                 spot(curse, now_ms, Caster{ .x = missile.x, .y = missile.y, .level = missile.level, .to_x = missile.x, .to_y = missile.y });
@@ -1366,14 +1368,14 @@ auto Fight::missile_tick(std::uint32_t now_ms) -> void {
             }
             // 27 (FUN_005afa30, Tornado): every Param1 (else calc4) frames its
             // damage within Param2 (else aurarange) subtiles.
-            if (missile_info.srv_do == 27 && age % std::max(missile_info.param1 > 0 ? missile_info.param1 : calc(*skill, skill->calc[3], missile.level), 1) == 0)
+            if (missile_info.srv_do == 27 && passed % std::max(missile_info.param1 > 0 ? missile_info.param1 : calc(*skill, skill->calc[3], missile.level), 1) == 0)
                 area(missile, missile.x, missile.y, missile_info.param2 > 0 ? missile_info.param2 : std::max(calc(*skill, skill->aurarange, missile.level), 1), now_ms);
             // 28 (FUN_005afb80, Volcano; the client's own do 50, FUN_004d5c10): every Param1 (else calc4) frames
             // SubMissile1 thrown at a point within Param2 (else aurarange),
-            // between frames Param3 and Param4 (both out) of its age: FUN_0064a3b0 is its
+            // between frames Param3 and Param4 (both out) passed: FUN_0064a3b0 is its
             // range (+0xe) less the frames left (+0x10, ticked down by FUN_005ae1f0).
-            if (missile_info.srv_do == 28 && sub != game_data->missiles.end() && age > missile_info.param3 && age < missile_info.param4
-                && age % std::max(missile_info.param1 > 0 ? missile_info.param1 : calc(*skill, skill->calc[3], missile.level), 1) == 0) {
+            if (missile_info.srv_do == 28 && sub != game_data->missiles.end() && passed > missile_info.param3 && passed < missile_info.param4
+                && passed % std::max(missile_info.param1 > 0 ? missile_info.param1 : calc(*skill, skill->calc[3], missile.level), 1) == 0) {
                 const int radius = std::max(missile_info.param2 > 0 ? missile_info.param2 : calc(*skill, skill->aurarange, missile.level), 1);
                 // Its seed set to {data +0x28, 666} (0x5afcb7), rand(2r + 1) - r on each axis, x first; the low word
                 // kept as the next throw's (FUN_0064a710).

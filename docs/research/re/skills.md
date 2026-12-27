@@ -1788,7 +1788,11 @@ hooked: `tools/emu/skills_combat_helpers.py`. No d2d comparison.
   srvmissilea standing at the target point (within 100). Blizzard's centre
   (missile do **10**, FUN_005aea60) and Eruption's (**25**, FUN_005af880)
   call FUN_005a9820: every calc2 frames SubMissile1 at a random point
-  rand(2r) - r on each axis, r = calc1 - 1 (-6..5 subtiles at calc1 7). Meteor's centre hits (**14**, FUN_005aabb0) when
+  rand(2r) - r on each axis, r = calc1 - 1 (-6..5 subtiles at calc1 7). These and missile do 14, 15, 26,
+  27, 28, 29 and 33 count FUN_0064a3b0's frames passed (Range less the frames left, which FUN_005ae1f0 takes
+  down after the do): 0 on a missile's first run, so a drop every N frames comes on 0, N, 2N and the recyclers
+  (29 / 33) heal on exactly Param1 (`tools/emu/missile_do_frames.py`, `test_missile_do_frames`). d2d's first
+  run of a player's missile is at age 1, so `Fight::missile_tick` counts age - 1. Meteor's centre hits (**14**, FUN_005aabb0) when
   its Range runs out (FUN_005adf10 with no unit): the skill's damage within
   sHitPar1 (else aurarange) subtiles (FUN_0056bad0), then FUN_005aaa90
   puts HitSubMissile1 at 18 offsets (x 0x6e2550, y 0x6e2598; every
