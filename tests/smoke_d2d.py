@@ -455,7 +455,10 @@ try:
     def kept():
         with open(os.path.join(user, "d2d.cfg")) as config:
             return dict(line.strip().split(" = ", 1) for line in config if " = " in line)
+    def running():                                  # wasd_move, autoloot, coloured_light, hit_flash, smooth_floors as the game uses them
+        return state()["extras"]
     assert not {"wasd_move", "autoloot"} & kept().keys(), kept()
+    assert running() == "0,1,0,0,0", running()
     cmd("key Escape"); frames()
     keys("Up", "Up", "Return", "Up", "Up", "Return")
     assert state()["gamemenu"] == "6:5", state()
@@ -464,24 +467,27 @@ try:
     cmd("screenshot d2d_options.png")
     keys("Down", "Return")
     assert kept().get("wasd_move") == "1" and "click_keys" not in kept(), kept()
+    assert running() == "1,1,0,0,0", running()
     keys("Left")                                    # back off, as the later steps' keys want it
-    assert kept()["wasd_move"] == "0", kept()
+    assert kept()["wasd_move"] == "0" and running() == "0,1,0,0,0", (kept(), running())
     keys("Up", "Return")                            # Previous, over the title: D2D Options again
     assert state()["gamemenu"] == "6:5", state()
     keys("Down", "Return")
     assert state()["gamemenu"] == "7:6", state()
     keys("Down", "Return")
     assert kept().get("autoloot") == "0" and "autoparty" not in kept(), kept()
+    assert running() == "0,0,0,0,0", running()
     keys("Return")
-    assert kept()["autoloot"] == "1", kept()
+    assert kept()["autoloot"] == "1" and running() == "0,1,0,0,0", (kept(), running())
     # Display's 3D graphics card look: its three parts switched and kept with it, Contrast and Perspective not written.
     look = ("look_3d", "coloured_light", "hit_flash", "smooth_floors")
     keys("Up", "Return", "Down", "Down", "Return")
     assert state()["gamemenu"] == "8:5", state()
     keys("Up", "Return")
     assert [kept().get(name) for name in look] == ["1"] * 4 and not {"contrast", "perspective"} & kept().keys(), kept()
+    assert running() == "0,1,1,1,1", running()
     keys("Return")
-    assert [kept().get(name) for name in look] == ["0"] * 4, kept()
+    assert [kept().get(name) for name in look] == ["0"] * 4 and running() == "0,1,0,0,0", (kept(), running())
     cmd("key Escape"); frames()
     assert state()["gamemenu"].startswith("0:"), state()
     cmd("key Escape"); frames()
