@@ -118,3 +118,14 @@ is given the difference to it (FUN_006272b0), so an over-maximum one comes
 down. Checked: `tools/emu/shrine_recharge.py` (stat calls hooked, their
 arguments checked) and `rules::shrine_recharge`
 (`tests/test_shrine_recharge.cpp`): 300 cases agree.
+
+## Portal shrine (FUN_00582a30)
+
+From the player's subtile FUN_0064e7b0 finds a free 3 x 3 (mask 0x1c09) in the
+player's room; FUN_0056d130 then makes the portal (object 0x3b) to the act's
+town 5 subtiles on each axis of it. None free: no portal.
+
+Checked: `tools/emu/shrine_portal.py` (every call hooked, their arguments
+checked). World::operate's port (`free_spot_near`, size 3, mask 0x1c09, then
+`open_portal_at` at +5, +5) was read against it, not run by the oracle. Not
+covered: the search and the portal themselves.
