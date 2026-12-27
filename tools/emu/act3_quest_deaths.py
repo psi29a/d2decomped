@@ -23,7 +23,6 @@ STONES`.
 """
 import random
 
-import emu
 from _act4_world import BIT_SET, FLAG_BYTES, fmt_bits, parse_bits, run_cli
 from act12_quest_deaths import BOSS_ROOM, FAR_ROOM, MONSTER_ID, NEXT_ROOM, Game
 
