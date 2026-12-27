@@ -720,9 +720,10 @@ auto Fight::monster_sounds(Monster& monster, std::uint32_t now_ms) -> void {
                 monster.hit_class = 0;
             }
             // Its skill's start (FUN_004c6140): cltstfunc 46 (FUN_004f0160, Baal
-            // Taunt's) plays the prgsound on it.
-            if (const auto* skill = monster.skill >= 0 ? game_data->skills.get(monster.skill) : nullptr; skill && skill->clt_st_func == 46 && skill->prg_sound > 0)
-                play(skill->prg_sound, now_ms);
+            // Taunt's) gates on cltmissilea (FUN_004f21b0) and plays prgsound unplaced (EDX 0).
+            if (const auto* skill = monster.skill >= 0 ? game_data->skills.get(monster.skill) : nullptr;
+                skill && skill->clt_st_func == 46 && skill->prg_sound > 0 && game_data->missiles.contains(skill->clt_missile_abc[0]))
+                cues.cue_on(0, skill->prg_sound, now_ms, monster.unit.x, monster.unit.y);
             // Dying (FUN_004cc410 with mode 0, before its DeathSound) and dead (FUN_004cc5b0's mode 0xc):
             // FUN_004cb2c0 lets go of its own sounds of its MonSounds row, still due or playing
             // (FUN_004ba790 flag 1 on each node of its list at unit +0x78).
