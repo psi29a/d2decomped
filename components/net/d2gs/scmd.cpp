@@ -462,8 +462,9 @@ auto corpse(std::uint8_t added, std::uint32_t player_id, std::uint32_t corpse_id
 // packet holds the name's first 16 bytes. Deviation: game.exe's copy of a
 // name of 20 bytes or more runs on past the packet, over its stack (bugs.md
 // 104); here it stops at 16.
-// ponytail: after its queue game.exe also calls FUN_00537860, FUN_005387c0,
-// FUN_00552f60 and FUN_0053da90 for the unit; this returns the bytes alone.
+// After its queue game.exe sends the same client the player's party_roster
+// (FUN_0053da90) from that client's unit (FUN_00537860) to the player unit of
+// the id in its game (FUN_005387c0, FUN_00552f60), when there is one.
 auto assign_player(std::uint32_t player_id, std::uint8_t class_id, std::span<const std::uint8_t> name, std::uint16_t x,
                    std::uint16_t y) -> Bytes {
     constexpr std::size_t kNameField = 16;
@@ -475,6 +476,18 @@ auto assign_player(std::uint32_t player_id, std::uint8_t class_id, std::span<con
     out.resize(out.size() + kNameField - kept.size(), 0);
     put_u16(out, x);
     put_u16(out, y);
+    return out;
+}
+
+// FUN_0053da90: 13 bytes, 0x75, u32 the other player's unit id (+0xc), u16 its
+// party id (FUN_00554630), u16 its level (stat 0xc), u16 the viewer's relation
+// flags toward it (FUN_0055b350) and u16 the viewer's party button state
+// (FUN_0055b3f0): party.md "The mask bits".
+auto party_roster(std::uint32_t player_id, std::uint16_t party, std::uint16_t level, std::uint16_t relation,
+                  std::uint16_t button) -> Bytes {
+    Bytes out{ 0x75 };
+    put_u32(out, player_id);
+    for (const std::uint16_t word : { party, level, relation, button }) put_u16(out, word);
     return out;
 }
 

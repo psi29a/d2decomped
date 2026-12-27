@@ -128,6 +128,9 @@ auto corpse(std::uint8_t added, std::uint32_t player_id, std::uint32_t corpse_id
 // 0x59 assign player: its first 16 name bytes.
 auto assign_player(std::uint32_t player_id, std::uint8_t class_id, std::span<const std::uint8_t> name, std::uint16_t x,
                    std::uint16_t y) -> Bytes;
+// 0x75 party roster: a player as one client sees it (FUN_0053da90).
+auto party_roster(std::uint32_t player_id, std::uint16_t party, std::uint16_t level, std::uint16_t relation,
+                  std::uint16_t button) -> Bytes;
 // The builders that send the first `size` bytes of a record the caller filled
 // (its first byte is the id): 0x53 act data, 0x2c, 0x50, 0x58, 0x63 ...
 auto record(std::span<const std::uint8_t> filled, std::size_t size) -> Bytes;

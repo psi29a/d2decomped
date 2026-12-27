@@ -1513,7 +1513,7 @@ player's unit id), u8 a0 (+5, class), the string a1 copied with
 u16 a2 (+0x16, x), u16 a3 (+0x18, y). It queues the packet, then looks the id
 up as a type 0 unit in the client's game (`FUN_005387c0`, `FUN_00552f60`) and,
 if found, calls `FUN_0053da90(client player unit from FUN_00537860, found
-unit)` (the 0x75 packet). Its one caller `FUN_00571f90` (`00571ff0`) passes the
+unit)` (the 0x75 packet; d2d: `scmd::party_roster`). Its one caller `FUN_00571f90` (`00571ff0`) passes the
 id at record +0xc, the class byte at +4, the name pointer at +0x14 and two
 words of its frame. Re-check: `python3 tools/ghidra/fn.py 0053e8f0 00571f90`.
 
