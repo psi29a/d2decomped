@@ -3,6 +3,9 @@
 
     export D2_MPQ_DIR=/path/to/d2
     uv run python countess_chest.py [--mutation-check]
+    uv run python countess_chest.py inc > ../../tests/game/countess_chest_cases.inc
+
+`inc` prints the C++ test's frozen cases.
 
 FUN_00585e00 and the potion codes FUN_00558450 / FUN_005584c0 (game.exe's
 tables) run for real. Hooked, their arguments checked: the record FUN_00640e90,
@@ -102,6 +105,15 @@ def model(case, mutant=None):
     return calls, 0xFFFFFFFD
 
 
+def inc(exe=None):
+    """Print the act 1 cases tests/game/test_object_oracles.cpp freezes: the potions asked."""
+    print("// game.exe's FUN_00585e00 (tools/emu/countess_chest.py inc), act 1: the chest's mode before,")
+    print("// the difficulty, and the potion codes it drops in order.")
+    for (was, difficulty, act, operates), (calls, _flags) in observe(exe):
+        if act == 0 and operates == 0:
+            codes = " ".join(call[1] for call in calls if call[0] == "drop")
+            print(f'    {{ {was}, {difficulty}, "{codes}" }},')
+
 def main():
     """Run the check, with --mutation-check the mutants too."""
     args = sys.argv[1:]
@@ -110,6 +122,9 @@ def main():
         at = args.index("--exe")
         exe = args[at + 1]
         del args[at:at + 2]
+    if args == ["inc"]:
+        inc(exe)
+        return
     if args not in ([], ["--mutation-check"]):
         sys.exit(__doc__)
     seen = list(observe(exe))

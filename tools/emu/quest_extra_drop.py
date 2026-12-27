@@ -3,6 +3,9 @@
 
     export D2_MPQ_DIR=/path/to/d2
     uv run python quest_extra_drop.py [--mutation-check]
+    uv run python quest_extra_drop.py inc > ../../tests/game/quest_extra_drop_cases.inc
+
+`inc` prints the C++ test's frozen cases.
 
 FUN_00585970 and the item level FUN_00558200 run for real. Hooked, their
 arguments checked: the code lookup FUN_00633680, the object's spot and room,
@@ -94,6 +97,15 @@ def model(case, mutant=None):
     return ilvl, 0, klass, 3, 33, 50, 0 if mutant == "quality_dropped" else quality
 
 
+def inc(exe=None):
+    """Print the cases tests/game/test_object_oracles.cpp freezes: whether an item is made, and its level.
+    Quality 0 alone, as d2d's extra drops ask it."""
+    print("// game.exe's FUN_00585970 (tools/emu/quest_extra_drop.py inc), no quality asked: code known, floor")
+    print("// found, area level; then item made, its item level.")
+    for (klass, has_floor, alvl, quality, difficulty), made in observe(exe):
+        if difficulty == 0 and quality == 0:
+            print(f"    {{ {int(klass != -1)}, {has_floor}, {alvl}, {int(made is not None)}, {made[0] if made else 0} }},")
+
 def main():
     """Run the check, with --mutation-check the mutants too."""
     args = sys.argv[1:]
@@ -102,6 +114,9 @@ def main():
         at = args.index("--exe")
         exe = args[at + 1]
         del args[at:at + 2]
+    if args == ["inc"]:
+        inc(exe)
+        return
     if args not in ([], ["--mutation-check"]):
         sys.exit(__doc__)
     seen = list(observe(exe))

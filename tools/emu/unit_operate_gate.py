@@ -3,6 +3,9 @@
 
     export D2_MPQ_DIR=/path/to/d2
     uv run python unit_operate_gate.py [--mutation-check]
+    uv run python unit_operate_gate.py inc > ../../tests/game/unit_operate_gate_cases.inc
+
+`inc` prints the C++ test's frozen cases.
 
 Every call is hooked, its arguments checked: the object FUN_00552f60, its record
 FUN_00640e90, the reach FUN_00623660 and the operate dispatch FUN_00584420 (its
@@ -84,6 +87,14 @@ def model(case, mutant=None):
     return 1 if mutant == "answer_kept" else answer, ["operate"]
 
 
+def inc(exe=None):
+    """Print the monster cases tests/game/test_object_oracles.cpp freezes: whether the dispatch runs."""
+    print("// game.exe's FUN_00584540 (tools/emu/unit_operate_gate.py inc), a monster: object there, its")
+    print("// MonsterOK, in reach; then whether it's operated.")
+    for (has, kind, ok, reaches, answer), (_eax, log) in observe(exe):
+        if kind == 1 and answer == 0:
+            print(f"    {{ {has}, {ok}, {reaches}, {int('operate' in log)} }},")
+
 def main():
     """Run the check, with --mutation-check the mutants too."""
     args = sys.argv[1:]
@@ -92,6 +103,9 @@ def main():
         at = args.index("--exe")
         exe = args[at + 1]
         del args[at:at + 2]
+    if args == ["inc"]:
+        inc(exe)
+        return
     if args not in ([], ["--mutation-check"]):
         sys.exit(__doc__)
     seen = list(observe(exe))

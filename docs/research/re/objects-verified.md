@@ -154,9 +154,10 @@ FrameCnt1 + 1. Mode 1 or 2: unless the player is busy (FUN_00535060), the menu
 (packet 0x63) and the player busy with the waypoint (FUN_00554120).
 
 Checked: `tools/emu/waypoint_operate.py` (every call hooked, their arguments
-checked). World::tick's port was read against it, not run: it sets the bit,
-lights an unlit one and opens the menu otherwise, but opens it for a busy
-player too (an item in the hand, a talk, the stash). Not fixed here: tick.cpp
+checked). World::tick's port runs the cases of a player not busy
+(`tests/game/test_object_oracles.cpp`): it sets the bit, lights an unlit one
+and opens the menu otherwise. The busy cases are left out, as d2d opens it for
+a busy player too (an item in the hand, a talk, the stash). Not fixed here: tick.cpp
 and busy.cpp are in an open pull request. Not covered: the packet's client
 side.
 
@@ -168,8 +169,9 @@ and with the destination's waypoint bit set, FUN_0053aec0 moves the player,
 spot kind 0xd for a town or levels 46, 74 and 133..136, else 0.
 
 Checked: `tools/emu/waypoint_travel.py` (every call hooked, their arguments
-checked; the operate table is game.exe's). d2d's cmd::Waypoint was read against
-it: the same gates. Not covered: FUN_0053aec0's spot kinds against d2d's
+checked; the operate table is game.exe's). d2d's cmd::Waypoint moves the player
+on the same cases (`tests/game/test_object_oracles.cpp`). Not covered: the
+interaction's end, FUN_0053aec0's spot kinds against d2d's
 preset-tile arrival, and what follows a move (packet, effect, sound).
 
 ## A unit operating an object (FUN_00584540)
@@ -179,8 +181,11 @@ out of reach (FUN_00623660): 1, nothing done. Else (no unit too) FUN_00584420
 with a result word of 1, which is returned.
 
 Checked: `tools/emu/unit_operate_gate.py` (every call hooked, their arguments
-checked). World::monster_door's port was read against it (MonsterOK, then
-rules::object_reach), not run. Not covered: the reach itself and the dispatch
+checked). World::monster_door opens a door on the monster's cases
+(`tests/game/test_object_oracles.cpp`: MonsterOK, then rules::object_reach).
+The player's, no unit's and the returned word have no d2d function to call: a
+player's reach is tested inside World::tick's interaction, and nothing returns
+the word. Not covered: the reach itself and the dispatch
 (objects_mode_operate.py covers FUN_00584420).
 
 ## A coded extra drop (FUN_00585970)
@@ -192,8 +197,10 @@ area level, at least 1.
 
 Checked: `tools/emu/quest_extra_drop.py` (FUN_00558200 run for real; lookup,
 spot, floor, area level and item calls hooked, their arguments checked). d2d's
-extras (`loot.put` at the area level from the object, quality 0) were read
-against it. Not covered: the item's making.
+`loot.put`, as its extras call it (no quality asked), agrees on whether an item
+is made and on its level (`tests/game/test_object_oracles.cpp`). Not compared:
+an asked quality (a made-up base has no affixes to keep it, and d2d's extras
+ask none) and the request's mode and spot. Not covered: the item's making.
 
 ## The Countess's chest (FUN_00585e00)
 
@@ -205,6 +212,9 @@ set, else mode 2, and unit flag 2 cleared.
 
 Checked: `tools/emu/countess_chest.py` (round, drop, level, mode and event
 calls hooked, their arguments checked; the potion tables are game.exe's).
-World::tower_treasure's port was read against it: the rounds and the grades
-agree; it asks no quality for the potions and sets no mode itself. Not changed:
+World::tower_treasure drops the same potions in act 1, once
+(`tests/game/test_object_oracles.cpp`). Its rounds were read, not run (a
+made-up game has no treasure classes), and agree; it asks no quality for the
+potions and sets no mode itself, so those aren't compared, nor are other acts
+(d2d's is the Countess's chest alone). Not changed:
 world/quests is in an open pull request. Not covered: the rounds and drops.

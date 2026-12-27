@@ -3,6 +3,9 @@
 
     export D2_MPQ_DIR=/path/to/d2
     uv run python waypoint_travel.py [--mutation-check]
+    uv run python waypoint_travel.py inc > ../../tests/game/waypoint_travel_cases.inc
+
+`inc` prints the C++ test's frozen cases.
 
 The operate table at 0x732d18 is game.exe's own. Every call is hooked, its
 arguments checked: the object FUN_00552f60 and its record FUN_00621b30, the
@@ -102,6 +105,13 @@ def model(case, mutant=None):
     return calls + [("move", to, 0xD if special else 0)]
 
 
+def inc(exe=None):
+    """Print the cases tests/game/test_object_oracles.cpp freezes: whether the player moves."""
+    print("// game.exe's FUN_00584f60 (tools/emu/waypoint_travel.py inc), from level 40: object there, its")
+    print("// OperateFn, destination, the destination has a waypoint, its bit; then whether the player moves.")
+    for (has_object, operate, to, has_index, lit), log in observe(exe):
+        print(f"    {{ {has_object}, {operate}, {to}, {has_index}, {lit}, {int(any(c[0] == 'move' for c in log))} }},")
+
 def main():
     """Run the check, with --mutation-check the mutants too."""
     args = sys.argv[1:]
@@ -110,6 +120,9 @@ def main():
         at = args.index("--exe")
         exe = args[at + 1]
         del args[at:at + 2]
+    if args == ["inc"]:
+        inc(exe)
+        return
     if args not in ([], ["--mutation-check"]):
         sys.exit(__doc__)
     seen = list(observe(exe))
