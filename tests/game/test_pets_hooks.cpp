@@ -147,6 +147,7 @@ int main() try {
     int replayed = 0;
 
     // 1. Replay Vine Attack (005d1cd0 / 005d1c30) through Fight::pet_cast.
+    test.data.skills.rows.resize(16);
     auto& vine_summon = test.skill(10, "PoisonCreeper");
     vine_summon.srvdofunc = ServerDoFunction::kVine;
     vine_summon.sumskill[0] = "VineAttack";
@@ -178,8 +179,8 @@ int main() try {
             const auto& msl = fight.pending[std::size_t(idx)];
             assert(msl.bolt == idx);
             const auto [head_x, head_y] = kHeadings[std::size_t(idx & 3)];
-            assert((head_x == 0 ? msl.velocity_x == 0.f : (msl.velocity_x > 0.f) == (head_x > 0)));
-            assert((head_y == 0 ? msl.velocity_y == 0.f : (msl.velocity_y > 0.f) == (head_y > 0)));
+            assert((head_x == 0 ? msl.velocity_x == 0.f : msl.velocity_x * float(head_x) > 0.f));
+            assert((head_y == 0 ? msl.velocity_y == 0.f : msl.velocity_y * float(head_y) > 0.f));
         }
         ++replayed;
     }

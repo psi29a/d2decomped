@@ -11,9 +11,9 @@ of `005d1c30` are covered directly by `tools/emu/pets_hooks.py`. All 11 target
 addresses execute unhooked via direct `call(...)` under Unicorn against stock
 `Game.exe` 1.14d.
 
-Commit 1 on this branch gates Death Sentry `cltdofunc 78` `prgsound` queueing
-in `Fight::pet_cast` (`components/game/fight/pets.cpp`) on `cltmissilea` being
-present in `game_data->missiles`, matching `004f0cd0`.
+`Fight::pet_cast` (`components/game/fight/pets.cpp`) queues Death Sentry
+`cltdofunc 78` `prgsound` only when `cltmissilea` is present in
+`game_data->missiles`, matching `004f0cd0`.
 
 ## Verified addresses
 
