@@ -210,3 +210,12 @@ there is nothing to compare and no C++ test. `tools/emu/necro_blood_golem_struck
 runs the function over `Param5` 0 to 150 against a Python reading.
 
 Not covered: the event's dispatch, a `Param5` above 0 in d2d.
+
+## Corpse Explosion's other entry: FUN_005c50b0
+
+A frame and a jump to FUN_005c4df0, the do `corpse_explosion.py` already runs.
+`corpse_explosion.py entry` runs its cases through FUN_005c50b0; on 5,288
+cases (`gen 5000 1`) its blow, element, walk radius and reach are the do's own
+and d2d's (`test_corpse_explosion --corpse-explosion`, game data needed).
+
+Not covered: the walk itself (FUN_0056b7e0) and who calls which entry.
