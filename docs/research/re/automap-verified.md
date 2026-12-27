@@ -157,3 +157,14 @@ cells show either way, except that with saving off d2d's maps survive a layer
 change and game.exe has no such mode; a reloaded tree can also admit a later
 cel at an occupied spot differently (the drop depends on the tree's shape), not
 measured.
+
+## A unit's icon cell (FUN_00457e80)
+
+A list 2 cell {cel, client x / 10 + 1, client y / 10 - 3}, division toward
+zero; any of the three past a signed word is an assert. **d2d agrees.**
+
+Checked: `tools/emu/automap_icon.py`, 3000 cases (both signs, past the
+limits), and `automap_icons` with one object (`tests/test_automap_icon.cpp`,
+120 cases). Not covered: which units get an icon (FUN_00458dc0: the
+conditions, the unit flags, the view's draw list), and a client px between
+whole values (d2d rounds its float position first; game.exe holds an integer).
