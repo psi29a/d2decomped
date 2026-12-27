@@ -319,6 +319,7 @@ hooked; the oracle checks the loader's own pointer guards and writes.
 | `FUN_00634260` | Rare affix row n is 1-based: n from 1 through count returns table + `0x48 * (n - 1)`; a missing table is fatal at line 0x31f. Verified by `tools/emu/item_tbls.py` |
 | `FUN_006342b0` | Loads uniqueitems (0x14c; more than 0x7ffe is fatal, 0x37c): the row number at `+0`, the name link, the name's string at `+0x22` (0x1507 when missing) |
 | `FUN_00634d90` | Frees uniqueitems |
+| `FUN_00634dc0` | Loads sets (0x128) and setitems (0x1b8) and links them. Verified by `tools/emu/load_sets.py` |
 | `FUN_00636730` | Frees sets and setitems |
 | `FUN_00636770` | Loads qualityitems (0x70), the two effect strings at `+0x6c` / `+0x6e` |
 | `FUN_00636b00` / `FUN_00636b10` / `FUN_00636b20` | Free / count address / row (fatal 0x4f2, 0x4f3) |
@@ -939,6 +940,16 @@ others alike.
 * **FUN_006394a0** (`load_runes.py`): Runes.txt's columns but `Rune Name`. The
   loader's own field, `+0x82`, is Name's string id; its low 12 bits are the
   runeword id d2d saves.
+* **FUN_00634dc0** (`load_sets.py`): Sets.txt and SetItems.txt, but the items'
+  `flippyfile` and `invfile`. After the parse it links each item to its set
+  in row order: the set's count (`+0xc`) and item pointers (`+0x110`, six),
+  the item's place (`+0x2e`) and its set's version (`+0x22`). An item past a
+  set's sixth keeps place 0 and version 0 and isn't counted.
+  Six sets' full bonuses have a `state` mod naming a States row
+  (`fullsetgeneric` 175, `monsterset` 176: Trang-Oul's), which `FUN_006336a0`
+  looks up; the stat (0x62) puts that state on its owner (`FUN_0055b800`, case
+  0x62). d2d's `apply_mod` finds no state by name and puts 0, and nothing in
+  d2d reads that stat, so the oracle leaves that param out.
 
 ## Fourteen more functions, run in the emulator
 
