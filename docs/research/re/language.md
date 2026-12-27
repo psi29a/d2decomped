@@ -155,7 +155,10 @@ and each sound 0xb70..0x123f against d2d's copy of the tables
   A valid archive key table supplies the install defaults. The shipped
   1.14d table fails the size and version checks (controls.md "The table").
   Character and save-folder bindings take precedence in the client.
-- Chat still sends UTF-8 bytes (`d2d::net::d2gs::c2s::chat`).
+- Chat is narrowed to code page 1252 to send and widened by the line's
+  language byte on receipt ([chat-commands.md](chat-commands.md) "Chat").
+  game.exe narrows with the system's code page (`CP_ACP`); d2d has 1252's
+  table only.
 - Language 9 uses the original shifts for the character creation name,
   Hardcore and Expansion Character labels, the TCP/IP heading, and the
   join prompt; the rest of [the table](frontend-menu-table.md#language-9-positions)
