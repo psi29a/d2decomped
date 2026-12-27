@@ -340,8 +340,11 @@ target_sources(d2d PRIVATE
     render/draw_list.cpp
     render/gpu_renderer.cpp
     render/gpu_screen.cpp
+    render/hit_flash.cpp
     render/ingame.cpp
+    render/item_glow.cpp
     render/object_frames.cpp
+    render/perspective.cpp
     render/tile_blit.cpp
     render/world_view.cpp
     scene.cpp
@@ -350,6 +353,7 @@ target_sources(d2d PRIVATE
     session/controls.cpp
     session/corpse_select.cpp
     session/draw.cpp
+    session/host_leap.cpp
     session/input.cpp
     session/item_reconcile.cpp
     session/lan.cpp

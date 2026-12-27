@@ -26,7 +26,7 @@ word travels with them (the caller's own `[ebp-0x18]`, filled by FUN_00621810).
     00464108  mov ebx,[ebp-0x14]                          ; what it resolved: the record's +0x3c
              test ebx,ebx / mov [ebp-4],ebx / je done     ; an empty one answers here
     00464116  mov edx,[ebp+8] / cmp edx,[ebp-0x20] / jbe   ; the stack word over the record's +0x30
-             ...                                          ; runs the diagnostic of line 0x5df, then goes on
+             ...                                          ; runs the diagnostic of line 0x5df and does not return
     0046413d  call 0x601920 / add eax,-0xc                ; [desc+0xc] - 0xc ...
     0046414a  call 0x620650                               ; ... plus the unit's own x: the record +0
              call 0x6018c0 / lea edx,[eax+ecx+0x18]       ; [desc+4] + that + 0x18: the record +8
@@ -51,8 +51,9 @@ its +0x30 bound, which nothing in this chain writes. The four descriptor fields
 and the unit's own x/y words are planted too; the descriptor accessors
 (0x6018c0/0f0/920/950), the motion record helpers and the CRT `memset` run for
 real, and the diagnostic trio of 0x408090 / 0x408a60 / 0x681e09 is hooked so
-the assert line can be read. The model derives the same rows in the same order
-and the same four record words, then diffs both against the run.
+the assert line can be read and exit(-1) stops the run as it does in game.exe.
+The model derives the same rows in the same order and the same four record
+words, then diffs both against the run.
 
 `--mutation-check` bends the model one defect at a time and requires each to
 fail; the fixed cases go first so `--count 1` reaches them.
@@ -81,7 +82,7 @@ MOTION_Y = 0x4DA0D0             # ... +0x38
 MOTION_Z = 0x4DA0F0             # ... +0x3c
 ASSERT_LINE = 0x408090          # assert_caller_address (names.tsv): its pushed line is the evidence
 REPORT = 0x408A60               # the diagnostic printer; its caller cleans three words
-FATAL_EXIT = 0x681E09           # exit(-1) with one word, and game.exe keeps going after it
+FATAL_EXIT = 0x681E09           # exit(-1) with one word; it never returns to its caller
 LEFT_WORD = 0x0C                # FUN_00601920 reads [desc+0xc] ...
 WIDTH_WORD = 0x04               # ... FUN_006018c0 reads [desc+4], FUN_00601950 [desc+0x10] and
 TOP_WORD = 0x10                 # ... FUN_006018f0 [desc+8]; the four accessors run for real
@@ -118,6 +119,10 @@ def signed(value):
 
 class CaseFailure(Exception):
     pass
+
+
+class Fatal(Exception):
+    """The call reached exit(-1) and never returned to its caller."""
 
 
 class World:
@@ -197,9 +202,9 @@ class World:
         return 0
 
     def _fatal(self, event):
-        """exit(-1): its one word, then execution goes on as it does in game.exe."""
+        """exit(-1): its one word, and the run stops here because the exit does not return."""
         self.log.append(("fatal", word(event, 0)))
-        return 0
+        raise Fatal
 
 
 def claim_on(case, name):
@@ -253,7 +258,8 @@ def box(case, claim=None):
 def expected(case):
     """The rows one case should record, then its answer and the four words it writes.
 
-    The answer is 0 and the words None while the call bails: it leaves the record alone.
+    The answer and words are 0 and None while the call bails, and None and None when
+    exit(-1) ends the call through the fatal branch.
     """
     claim = case.get("claim")
     rows = [("gate", case["unit"], case["layer"])]
@@ -282,6 +288,7 @@ def expected(case):
         rows.append(("line", 0x5DF))
         rows.append(("report", REPORT_NAME, CALL_SITE, 0x5DF))
         rows.append(("fatal", WORD_MINUS_ONE))
+        return rows, None, None
     left, right, top, bottom = box(case, claim)
     return rows, 1, (left, top, right, bottom)
 
@@ -308,12 +315,20 @@ def verify(machine, world, case, claim=None):
         machine.w32(case["record_pointer"] + HEIGHT_WORD, case["desc_height"])
         machine.w32(case["record_pointer"] + LEFT_WORD, case["desc_left"])
         machine.w32(case["record_pointer"] + TOP_WORD, case["desc_top"])
-    answer = machine.call(FUNC, case["word"], limit=80_000,
-                          regs={"EAX": case["layer"], "EDI": case["unit"], "ESI": case["record"]})
+    fatal = False
+    answer = None
+    try:
+        answer = machine.call(FUNC, case["word"], limit=80_000,
+                              regs={"EAX": case["layer"], "EDI": case["unit"], "ESI": case["record"]})
+    except Fatal:
+        fatal = True
     want_rows, want_answer, want_words = expected(planted)
     if world.log != want_rows:
         raise CaseFailure(diff(world.log, want_rows))
-    if answer != want_answer:
+    if fatal != (want_answer is None):
+        raise CaseFailure("the call stopped at exit(-1)" if fatal
+                          else "the model stops at exit(-1) but the call returned")
+    if not fatal and answer != want_answer:
         raise CaseFailure(f"the answer: got {answer:#x} want {want_answer}")
     got = tuple(machine.r32(case["record"] + 4 * index) for index in range(4))
     asked = (SENTINEL, SENTINEL, SENTINEL, SENTINEL) if want_words is None else want_words

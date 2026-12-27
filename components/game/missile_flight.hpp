@@ -191,7 +191,7 @@ void missiles_update(const Level& level, std::vector<Missile>& ms_, std::span<Fo
             const int low = missile.src.a2_min << 8, high = missile.src.a2_max << 8;
             return low > 0 && high > 0 ? low + int(missile_seed(missile, game_seed)(high - low)) : 0;
         };
-        const int physical = missile.info->hit_func == 24 || missile.info->hit_func == 56 ? physical_roll() : 0;
+        const int physical = missile.info->hit_func == 14 || missile.info->hit_func == 24 || missile.info->hit_func == 56 ? physical_roll() : 0;
         const int rolled = element_roll(missile);
         const int flags = missile.info->result_flags;
         if (!d2d::rules::area_hit_rolls(flags)) return;
@@ -857,6 +857,8 @@ void missiles_update(const Level& level, std::vector<Missile>& ms_, std::span<Fo
     // velocity, its skill and level. Each wanders as Charged Bolt's: the create callback 0x5ac040 is
     // FUN_005c9290's path type 10 on {its target x, 666} (FUN_00650e40), with no index added and its frames
     // at most 255, uncut (catapultchargedballbolt's Range is 20): Missile::bolt 0.
+    // Hit 14 (FUN_005aabb0: a meteor), with an owner and a skill: a HitSubMissile1 on every sHitPar2th of the eighteen spots,
+    // burning for its skill's frames; its blast is area_hit's.
     // Hit 40 (FUN_005ac250: the spike ball): with an owner, FUN_005d5bf0 for its count and a quarter of it:
     // rules::scatter_targets round its target point (FUN_0056d2c0: a missile made at a point aims a subtile on),
     // on its own seed; each spot gets one HitSubMissile1 from it (flags 0x420: from its spot, the target
@@ -882,6 +884,18 @@ void missiles_update(const Level& level, std::vector<Missile>& ms_, std::span<Fo
         }
         if (monsters && hit_func == 25) {
             eight_ring(missile, at_x, at_y);
+            return;
+        }
+        if (monsters && hit_func == 14 && missile.fire_frames) {        // FUN_005aabb0 -> FUN_005aaa90
+            const auto stride = std::size_t(std::max(missile.info->hit_par2, 1));
+            for (std::size_t spot = 0; spot < std::size(d2d::rules::kMeteorFires); spot += stride) {
+                const auto& [off_x, off_y] = d2d::rules::kMeteorFires[spot];
+                Missile fire = missile_from(missile, *sub, from_x + float(off_x) / 5, from_y + float(off_y) / 5, 0, 0, now_ms);
+                fire.row = d2d::rules::row_damage(sub->etype, sub->emin, sub->emax, sub->emin_lev, sub->emax_lev, sub->hitshift, sub->elen, sub->elen_lev, missile.level);
+                if (*missile.fire_frames > 0) fire.dies = now_ms + std::uint32_t(*missile.fire_frames) * 40;
+                fire.unseen = missile.info->clt_hit == 50;   // the client lays its own (FUN_004d0b90)
+                laid.push_back(std::move(fire));
+            }
             return;
         }
         if (monsters && hit_func == 38 && missile.hit_count) {

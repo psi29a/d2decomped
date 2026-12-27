@@ -29,6 +29,13 @@ constexpr int panel_view_shift(int state, int width) {
     return state == panel_view::kRightOpen ? width / 4 : state == panel_view::kLeftOpen ? -(width / 4) : 0;
 }
 
+// Whether the monster bar's label may be the unique's one (FUN_00452580, called by FUN_00454ad0): not with the
+// side-panel state 3 (FUN_0045ae90, `state`) and not while an NPC talk is open (FUN_004b3230, which returns
+// DAT_007c0d29, set by FUN_004b1640 with the talked-to unit). Then the plain Demon / Undead + DescStr label shows.
+constexpr bool unique_label_made(int state, bool talk_open) {
+    return state != panel_view::kCovered && !talk_open;
+}
+
 // The cursor's x after a key (or Esc's close-all) took the view from
 // `before` to `after`, as FUN_00455f20 / FUN_00456300 move it when their
 // flag is set (FUN_00468770, SetCursorPos; y stays). `x` and `width` are

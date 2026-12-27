@@ -270,6 +270,7 @@ def fixed_cases():
     plain = [(8, 0, False), (9, 0, True), (10, 3, False), (11, 20, False)]
     rows = plain + [(40, 0, True)]
     signed_row = [(7, 0, True)]
+    zero_rows = [(5, 0, False), (0, 0, False)]
     return [
         # a plain entry: an unsigned stat read and stored, then the terminator consumed
         case(rows, len(rows), SIGN_FLAG, entry(rows, 0, 0x1234) + entry(rows, 2, 5, 5)),
@@ -278,11 +279,11 @@ def fixed_cases():
         # the same row with the mask byte without 0x20: read unsigned instead
         case(signed_row, 1, 0x00, entry(signed_row, 0, 0xFF)),
         # a signed row of exactly 32 bits: the width test is below 32, so unsigned
-        case([(6, 0, True)], 1, SIGN_FLAG, [(6, 9), (0x80000000, 32)]),
+        case([(32, 0, True)], 1, SIGN_FLAG, entry([(32, 0, True)], 0, 0x80000000)),
         # a signed row of 40 bits: still unsigned, and x86 folds the shift past 32
         case(rows, len(rows), SIGN_FLAG, entry(rows, 4, -1)),
         # a parameter wider than 16 bits: sign-extended by the reader, then truncated
-        case(plain, len(plain), SIGN_FLAG, [(0, 9), (-1, 3), (0x1F, 8), (2, 9), (-2, 20), (7, 8)]),
+        case(plain, len(plain), SIGN_FLAG, entry(plain, 3, 7, param=-2)),
         # an empty stream over a table of count 0: the read past the end answers 0, which is
         # already at the count, so 0x12 before any setter call
         case([(3, 0, True)], 0, SIGN_FLAG, [], pad=0, end_from_block=2),
@@ -290,8 +291,8 @@ def fixed_cases():
         case(rows, len(rows), SIGN_FLAG, entry(rows, 0, 1), end_from_block=1),
         # an id past the table count, after a good entry: the calls already made stay recorded
         case(rows, len(plain), SIGN_FLAG, entry(rows, 0, 3) + [(17, 9)]),
-        # a row with no width at all: 0x12, cursor untouched
-        case([(5, 0, False), (0, 0, False)], 2, SIGN_FLAG, entry([(5, 0, False), (0, 0, False)], 1, 4) + [(0, 9)]),
+        # a good entry, then a row with no width at all: 0x12 after the first setter, cursor untouched
+        case(zero_rows, 2, SIGN_FLAG, entry(zero_rows, 0, 4) + entry(zero_rows, 1, 0)),
         # a wrong tag: 0x12 without reading a single bit
         case(rows, len(rows), SIGN_FLAG, entry(rows, 0, 1), tag=0x6668),
         # no terminator in the block: every read past it answers 0, so it spins
@@ -325,7 +326,7 @@ def random_case(rng):
     block = case(rows, count, mask, words, tag=TAG if rng.random() < 0.9 else rng.randrange(0x10000),
                  pad=rng.randint(0, 8), unused=rng.randrange(0x100000000))
     if rng.random() < 0.2:                                            # cut the block short
-        block["end_from_block"] = rng.randint(0, len(block["bytes"]) + 4)
+        block["end_from_block"] = rng.randint(0, len(block["bytes"]))
     return block
 
 

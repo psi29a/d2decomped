@@ -468,9 +468,10 @@ Traced 2026-12-22 with tools/emu/lvltypes_names_by_act.py; the body is `Disasm 0
 The word the caller pushes is bumped **in place, one byte**, at `ADD byte ptr [EBP + 0x8],0x1` before
 anything reads it, and `MOV EBX,[EBP + 0x8]` then keeps that bumped value: a word whose low byte is
 0xff comes out of the bump as 0x…00 rather than carrying. Both loops read only EBX and their own
-counters — `CMP EDI,0x24` for the rows, `CMP ESI,0x20` for the file names inside one — and both callees
-take their three words on the stack and pop them (`FUN_0061EAE0` at `RET 0x8`, `FUN_0061EB40` at
-`RET 0xc`, `FUN_00600790` at `RET 0x8`), which is why no loop body has an `ADD ESP`.
+counters — `CMP EDI,0x24` for the rows, `CMP ESI,0x20` for the file names inside one — and the three
+callees take their words on the stack and pop them (`FUN_0061EAE0` takes two at `RET 0x8`,
+`FUN_0061EB40` takes three at `RET 0xc`, `FUN_00600790` takes two at `RET 0x8`), which is why no
+loop body has an `ADD ESP`.
 
 What decides whether a name goes anywhere is one byte: the copy leaves its first byte at `[EBP - 0x3c]`
 and `CMP AL,0x30` / `TEST AL,AL` drop it when that byte is '0' or NUL and nothing else. Everything past

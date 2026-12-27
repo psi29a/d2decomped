@@ -1786,8 +1786,8 @@ to the target, as the server's (`FUN_0056ee90`), so it lands there.
 `FUN_004c60a0`, `FUN_004c7e10`), a skill with Skills.txt `lob`
 (`FUN_004c6680`), Shock Web and the catapult's spikes (`FUN_004c7700`),
 Volcano's rocks (do 50, height CltParam5), Mephisto's rocks (do 26, hit 33:
-height 0) and the slingers' potions (`FUN_004af2e0`, whose server copy flies
-straight). `tests/game/test_lobbed.cpp`.
+height 0) and the slingers' potions (`FUN_004af2e0`; the server's copy flies
+straight on, unseen). `tests/game/test_lobbed.cpp`.
 
 A row with AlwaysExplode goes off at its Range's end too (`FUN_004d2d70`), so
 Blizzard's shards break on the ground. `tools/emu/client_missiles.py` runs

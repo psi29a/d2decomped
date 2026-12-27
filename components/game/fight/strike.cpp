@@ -2409,9 +2409,9 @@ auto Fight::spot(const d2d::rules::Skill& skill, std::uint32_t now_ms, const Cas
                     const auto rects = missile_rooms(*game_data, *level, actor->player.x, actor->player.y, &spawning);
                     if (!std::ranges::any_of(rects, [&](const std::array<int, 4>& rect) {
                             return sub_x >= rect[0] && sub_y >= rect[1] && sub_x < rect[0] + rect[2] && sub_y < rect[1] + rect[3]; })) break;
-                    // Then the nearest free spot to it (FUN_0064e7b0), the point itself when it is free.
+                    // Then the nearest free spot to it in a room (FUN_0064e7b0), the point itself when it is free.
                     const int spot_x = int(std::floor(target_x * 5)), spot_y = int(std::floor(target_y * 5));
-                    const auto spot = level->warp_spot(spot_x, spot_y);
+                    const auto spot = room_warp_spot(*game_data, *level, spot_x, spot_y, &spawning);
                     if (!spot) break;
                     if (*spot != std::pair{ spot_x, spot_y }) { target_x = (float(spot->first) + 0.5f) / 5; target_y = (float(spot->second) + 0.5f) / 5; }
                 }

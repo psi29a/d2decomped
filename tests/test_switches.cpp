@@ -74,6 +74,7 @@ int main() try {
         expect_argv(inline_value, {"d2d", "--data=-direct", "--no-save"});
         const auto empty_inline = run({"d2d", "--data=", "-direct", "-nosave"});
         expect_argv(empty_inline, {"d2d", "--data=", "-direct", "--no-save"});
+        expect_argv(run({"d2d", "-per"}), {"d2d", "--perspective"});
         const auto flag = run({"d2d", "--headless", "-nosave"});
         expect_argv(flag, {"d2d", "--headless", "--no-save"});
         const auto unknown = run({"d2d", "--unknown", "-nosave"});
