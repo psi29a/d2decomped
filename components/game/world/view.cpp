@@ -140,10 +140,18 @@ auto World::view() const -> View {
                     if (!std::ranges::contains(states, state)) states.push_back(state);
             return states;
         };
+        // A merc's: the auras over it, then its own casts' that still run (Fight::merc_add_state: Treachery's Fade).
+        const auto merc_states_over = [&](const Player& owner) {
+            auto states = states_over(owner.merc->unit.x, owner.merc->unit.y, owner.merc_aura, owner, &*owner.merc, false, 1);
+            for (const auto& own : owner.merc_self_states)
+                if (const auto* skill = now < own.until ? game_data->skills.get(own.skill) : nullptr; skill && !skill->aurastate.empty() && !std::ranges::contains(states, std::string_view(skill->aurastate)))
+                    states.emplace_back(skill->aurastate);
+            return states;
+        };
         if (actor->merc && actor->merc_npc) {
             view.merc = View::Merc{ actor->merc->unit, actor->merc_npc, actor->merc->mode, 0, actor->merc->one_shots, {}, actor->merc->id, actor->merc->type };
             if (actor->merc->alive() && actor->merc->mode != "DT")   // its own aura runs while it lives (Fight::auras_at)
-                view.merc->states = states_over(actor->merc->unit.x, actor->merc->unit.y, actor->merc_aura, *actor, &*actor->merc, false, 1);
+                view.merc->states = merc_states_over(*actor);
             const auto fighter = fight.merc_fighter();
             view.merc->fhr = fighter.fhr;
             const auto gear = fight.merc_gear();
@@ -217,7 +225,7 @@ auto World::view() const -> View {
                 const bool live = player->merc->alive() && player->merc->mode != "DT";
                 view.party_pets.push_back({ player->merc->npc, player->merc->unit, player->merc->mode, "hireable", 100, {},
                                             int(fight.merc_gear(*player).sum[std::size_t(d2d::d2s::kFasterGetHitRate)]),
-                                            live ? states_over(player->merc->unit.x, player->merc->unit.y, player->merc_aura, *player, &*player->merc, false, 1) : std::vector<std::string_view>{},
+                                            live ? merc_states_over(*player) : std::vector<std::string_view>{},
                                             player->merc->id, std::uint32_t(player->id), player->merc->type });
                 view.party_pets.back().npc.colour = player->merc_npc->type_colour();
             }

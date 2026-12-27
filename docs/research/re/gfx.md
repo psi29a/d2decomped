@@ -195,8 +195,9 @@ d2d: `rules::fade_effect`, `rules::ethereal_effect` and `rules::layer_effect`
 (`components/rules/items/layer_effect.cpp`), checked by
 `tools/emu/layer_effect.py` and `tests/test_layer_effect.cpp`. A look carries
 its ethereal layers (`compcode::Appearance::ethereal`), a view a pet's effect
-and a monster's fade (`tests/game/test_see_through_wire.cpp`). Not done: the
-hover brightens an ethereal weapon with the rest of the unit.
+and a monster's fade (`tests/game/test_see_through_wire.cpp`), and the states
+a merc cast on itself (`tests/game/test_aura_states.cpp`). Not done: the hover
+brightens an ethereal weapon with the rest of the unit.
 
 ## The motion record (unit graphics `+0x30`)
 
