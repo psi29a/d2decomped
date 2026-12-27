@@ -461,23 +461,34 @@ auto World::canyon_portal(std::uint32_t now_ms) -> void {
         d2d::log::info("The Arcane Sanctuary: the way to the Canyon of the Magi");
     }
 
-// Radament's death hook (FUN_00599020): each player near the killer
-// (FUN_00598e20: in its room or one next to it) takes part (13, 1, 5),
-// then their party in Act 2 (FUN_00598d40), the rest heard of it
+// Radament's death hook (FUN_00599020): each player near his body
+// (FUN_00598e20: in its room or one next to it) takes part (13, 1, 5) and
+// brings their party in Act 2 (FUN_00598d40), the rest heard of it
 // (LAB_00598dc0); a book each for those due one without one drops at him
 // (LAB_00598fa0, FUN_00559a30).
 auto World::radament_died(const Fight::Kill& kill, std::uint32_t now_ms) -> void {
         if (!radament.open) return;
-        const float killer_x = actor->player.x, killer_y = actor->player.y;
         int books = 0;
         bool any = false;
-        const auto by_kill = [&](const Player& player) { return level->id == d2d::rules::RadamentQuest::kLair && near_room(killer_x, killer_y, player.player.x, player.player.y); };
+        const auto by_kill = [&](const Player& player) { return level_of(player) == level && level->id == d2d::rules::RadamentQuest::kLair && near_room(kill.x, kill.y, player.player.x, player.player.y); };
         const auto credit = [&](bool took_part) {
             const auto result = radament.killed(quests(), game_bits, took_part, carries("ass"));
             books += result.books;
             if (result.took_part) { class_cue("act2_complete_radament", d2d::rules::quest_line_due(0x32, now_ms)); any = true; }
         };
-        kill_credit(d2d::rules::RadamentQuest::kQuest, 1, { 13, 1, 5 }, by_kill, [&](Player&) { credit(true); }, [&](Player&) { credit(false); });
+        constexpr int kRadament = d2d::rules::RadamentQuest::kQuest;
+        std::vector<int> credited;
+        each_player([&](Player& player) {
+            if (!by_kill(player)) return;
+            const bool had = d2d::rules::quest::bit(quests(), kRadament, 0) || d2d::rules::quest::bit(quests(), kRadament, 1);
+            credit(true);
+            if (!had && d2d::rules::quest::bit(quests(), kRadament, 13) && player.party >= 0) credited.push_back(player.party);
+        });
+        each_in_game([&](Player& player, int their_act) {
+            if (their_act != 1 || !std::ranges::contains(credited, player.party) || d2d::rules::quest::bit(quests(), kRadament, 0) || d2d::rules::quest::bit(quests(), kRadament, 1)) return;
+            for (const int bit : { 13, 1, 5 }) d2d::rules::quest::set(quests(), kRadament, bit);
+        });
+        each_in_game([&](Player& player, int) { if (!by_kill(player)) credit(false); });
         for (int i = 0; i < books; ++i) loot.put({ .code = "ass" }, kill.x, kill.y, kill.level, fight.spawning.game, now_ms);
         if (any) music_cue("music_quest_radament");
         if (radament.state == 4) d2d::log::info("Radament's Lair: Radament is dead, return to Atma");
