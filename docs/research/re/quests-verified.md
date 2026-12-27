@@ -24,3 +24,24 @@ only the line add FUN_006612f0 and the player's data are hooked) against
 (`tests/test_act4_quest_offers.cpp`): 3000 cases agree, lines in order. Not
 covered: the client's use of the lines, an NPC unit of 0 (the talk passes -1),
 and states above 5.
+
+## Act 4's heard lines, join and marks (a4q1.cpp, a4q2.cpp)
+
+FUN_005b39a0 (The Fallen Angel): Tyrael's 670 sets data +0x11, state 2 and
+runs the mark callback LAB_005b3860 over every player (FUN_005537d0); 676
+with bit 1 pays 2 skill points, with bit 13 also state 5, the chain (+0xf0)
+and game flag 13; Izual's ghost's 675 sets data +0x12 and +0xf, bit 5 and log
+4. FUN_005b4670 (Terror's End): 681 sets data +0, state 2 and runs
+LAB_005b4560 over every player; 684 / 685 clear bits 7 / 6; 20000 (LoD) sets
+bit 9 and, once (data +0x45), makes the portal; 20001 sets bit 8. The join
+FUN_005b5080 writes state and log from bits 2..4 and clears bit 9 (LoD,
+without word 0x1c bit 0); it leaves +9, which FUN_00546270 has set.
+
+Checked: `tools/emu/act4_quest_heard.py` (those functions and both mark
+callbacks on records built by their inits) against `rules::IzualQuest` and
+`rules::TerrorQuest` (`tests/test_act4_quest_heard.cpp`): 3000 cases agree
+once two things were fixed. d2d never set the flag the ghost's leave reads
+(`tests/test_izual_ghost_heard.cpp`), and only the speaker was marked
+(`tests/game/test_act4_quest_marks.cpp`). Not covered: the chain, sound and
+portal placement behind their hooks, and game flag 13 on 676, which d2d's
+act 4 records don't keep.
