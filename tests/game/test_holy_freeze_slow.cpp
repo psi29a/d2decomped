@@ -15,6 +15,8 @@
 // the player's merc (`... hire`), its velocitypercent, attackrate and other_animrate, `| v a o v' a' o'`.
 // `--merc-defense-cut` is the d2d side of tools/emu/merc_defense_cut.py: Conviction on a merc with its own base defense
 // and armor % (`... hire armor pct`), its foe's defense, `| d d'`.
+// `--pet-holy-freeze` is the d2d side of tools/emu/pet_holy_freeze.py: Holy Freeze on a pet of a MonStats row at a
+// difficulty (`... row diff`), its velocitypercent, attackrate and other_animrate, `| v a o v' a' o'`.
 // Without arguments it runs made-up rows
 // (test_data.hpp): a pulse puts the list, a lower level is refused while it
 // lasts, it ends the frame after the next pulse, the -50 floor, Conviction's
@@ -378,6 +380,90 @@ int merc_holy_freeze_cases(const GameData& data, World& world, std::istream& inp
     return 0;
 }
 
+// A new pet of MonStats row `row` at difficulty `diff` beside the player for a sequence (pet_holy_freeze.py's new
+// unit): no buff, curse or list of its own.
+void new_hf_pet(World& world, int row, int diff) {
+    auto& hero = *world.actor;
+    hero.pets.clear();
+    auto& pet = hero.pets.emplace_back();
+    pet.monster.type = row;
+    pet.monster.difficulty = diff;
+    pet.monster.id = 4242;
+    pet.monster.mode = "NU";
+    pet.monster.hit_points = pet.monster.stats.hit_points = 1000;
+    pet.monster.unit.x = hero.player.x + 1; pet.monster.unit.y = hero.player.y;
+    pet.where = world.level;
+}
+
+// The bosses of a case with Holy Freeze on the pet (standing on it): the pet's velocitypercent, attackrate and
+// other_animrate (Fight::pet_buff_stat) after Fight::monster_auras at the pulse's frame and the next.
+std::array<int, 6> pet_holy_freeze_case(const GameData& data, World& world, int frame, const std::array<int, 4>& levels, int bosses,
+                                        d2d::rules::Rng& make_rng) {
+    using namespace d2d::d2s;
+    auto& fight = world.fight;
+    auto& pet = world.actor->pets.front();
+    const int holy_freeze = data.skills.by_name.at("Holy Freeze");
+    const auto zombie = int(data.monsters.by_id.at("zombie1"));
+    fight.monsters.clear();
+    for (int k = 0; k < bosses; ++k) {
+        auto& boss = fight.monsters.emplace_back(make_monster(data, zombie, pet.monster.unit.x, pet.monster.unit.y, make_rng, 0));
+        boss.hit_points = boss.stats.hit_points = 1000000;
+        boss.aura = holy_freeze;
+        boss.aura_lvl = levels[std::size_t(k)];
+        boss.aura_next = 0;
+    }
+    std::array<int, 6> got{};
+    for (std::size_t k = 0; k < 2; ++k) {
+        const auto now_ms = std::uint32_t(frame + int(k)) * 40;
+        std::vector<Foe> foes{ fight.player_foe(now_ms), fight.pet_foe(pet) };
+        fight.monster_auras(foes, now_ms);
+        got[k * 3] = Fight::pet_buff_stat(pet, kVelocityPercent);
+        got[k * 3 + 1] = Fight::pet_buff_stat(pet, kAttackRate);
+        got[k * 3 + 2] = Fight::pet_buff_stat(pet, kOtherAnimRate);
+    }
+    return got;
+}
+
+// tools/emu/pet_holy_freeze.py's cases (`... row diff`): a new pet each sequence. `rows`: what the cases gave, else
+// printed.
+int pet_holy_freeze_cases(const GameData& data, World& world, std::istream& input, std::vector<std::array<int, 6>>* rows = nullptr) {
+    using d2d::test::read_in;
+    constexpr int kLastFrame = int((std::uint64_t{ 1 } << 32) / 40 - 52);   // the next pulse's list ends inside the 32-bit clock
+    const int last_row = int(data.monsters.types.size()) - 1;
+    int count = 0, last = 0, seq_now = 0;
+    std::array<int, 2> pet_now{};
+    d2d::rules::Rng make_rng{ 3 };
+    std::string line;
+    while (std::getline(input, line)) {
+        if (line.find_first_not_of(" \t\r") == std::string::npos) continue;
+        std::istringstream fields(line);
+        int seq = 0, frame = 0, bosses = 0, row = 0, diff = 0;
+        std::array<int, 4> levels{};
+        bool read = read_in(fields, seq, 1, d2d::test::kMaxCases) && read_in(fields, frame, 1, kLastFrame) && read_in(fields, bosses, 0, 4);
+        for (auto& level : levels) read = read && read_in(fields, level, 0, 99);
+        read = read && read_in(fields, row, 0, last_row) && read_in(fields, diff, 0, 2);
+        if (!read || !(fields >> std::ws).eof()) throw std::invalid_argument("a malformed or out-of-range case: " + line);
+        if (frame <= last || (frame - 1) % 50 != 0) throw std::invalid_argument("frames out of order or off a pulse: " + line);   // across sequences too
+        for (int k = 0; k < 4; ++k)   // an unused slot 0, as the producer writes it
+            if ((k < bosses) == (levels[std::size_t(k)] == 0)) throw std::invalid_argument("a level out of range: " + line);
+        last = frame;
+        if (count == 0 || seq != seq_now) {
+            new_hf_pet(world, row, diff);
+            pet_now = { row, diff };
+        } else if (pet_now != std::array<int, 2>{ row, diff }) {   // one pet a sequence, as the producer
+            throw std::invalid_argument("the pet changed within a sequence: " + line);
+        }
+        seq_now = seq;
+        const auto got = pet_holy_freeze_case(data, world, frame, levels, bosses, make_rng);
+        if (rows) rows->push_back(got);
+        else std::printf("%s | %d %d %d %d %d %d\n", line.c_str(), got[0], got[1], got[2], got[3], got[4], got[5]);
+        ++count;
+    }
+    if (input.bad()) throw std::runtime_error("the case file can't be read");
+    if (count == 0) throw std::runtime_error("no case on stdin");
+    return 0;
+}
+
 // Made-up rows: a Holy Freeze (do 81) of velocitypercent, attackrate and other_animrate -5 x level, perdelay 50;
 // bosses two subtiles from the player on an open level out of town.
 void made_up_checks() {
@@ -699,9 +785,9 @@ int main(int argc, char** argv) try {
     }
     const std::string_view mode = argc < 2 ? "--frozen" : argv[1];
     if (mode != "--frozen" && mode != "--holy-freeze-slow" && mode != "--conviction-list" && mode != "--merc-conviction" && mode != "--merc-holy-freeze"
-        && mode != "--merc-defense-cut") {
+        && mode != "--merc-defense-cut" && mode != "--pet-holy-freeze") {
         std::fputs("usage: test_holy_freeze_slow [--frozen | --holy-freeze-slow < CASES | --conviction-list < CASES | --merc-conviction < CASES"
-                   " | --merc-holy-freeze < CASES | --merc-defense-cut < CASES]\n",
+                   " | --merc-holy-freeze < CASES | --merc-defense-cut < CASES | --pet-holy-freeze < CASES]\n",
                    stderr);
         return 1;
     }
@@ -749,6 +835,7 @@ int main(int argc, char** argv) try {
     if (mode == "--merc-conviction") return merc_conviction_cases(*data, world, std::cin);
     if (mode == "--merc-holy-freeze") return merc_holy_freeze_cases(*data, world, std::cin);
     if (mode == "--merc-defense-cut") return merc_defense_cases(*data, world, std::cin);
+    if (mode == "--pet-holy-freeze") return pet_holy_freeze_cases(*data, world, std::cin);
     return mode == "--conviction-list" ? conviction_cases(*data, world, std::cin) : slow_cases(*data, world);
 } catch (const std::exception& error) {
     std::fprintf(stderr, "test_holy_freeze_slow: %s\n", error.what());
