@@ -365,6 +365,7 @@ target_sources(d2d PRIVATE
     session/pad_panels.cpp
     session/pad_target.cpp
     session/preload.cpp
+    session/roster_click.cpp
     session/setup.cpp
     session/skillpad.cpp
     session/staff_show.cpp

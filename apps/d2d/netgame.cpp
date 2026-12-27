@@ -4,6 +4,7 @@
 #include "game_api.hpp"
 #include "panels/party.hpp"
 #include "session/item_reconcile.hpp"
+#include "session/roster_click.hpp"
 
 #include <ansi.hpp>
 #include <d2gs/bit_buffer.hpp>
@@ -182,24 +183,27 @@ auto NetGame::party_button(std::uint32_t player) -> void {   // 0x49bad0
 auto NetGame::leave_party() -> void {
     for (const auto& [unit_key, unit] : units)                                    // the party left: autoparty doesn't ask them back
         if (unit.type == 0 && unit.id != self_id && unit.relation == 3 && !std::ranges::contains(no_auto_invite, unit.id)) no_auto_invite.push_back(unit.id);
-    if (auto* own = roster.find(self_id)) {
-        own->party = 0xffff;                                                      // FUN_00479f60: our record out of the party, then the regroup
-        own->relation = 1;
-        if (const auto self = units.find(key(0, self_id)); self != units.end()) { self->second.party = 0xffff; self->second.relation = 1; }
-        regroup_roster();
-    }
-    send({ d2d::net::d2gs::c2s::party(9, self_id) });
+    out_of_party();
+    send({ d2d::net::d2gs::c2s::party(9, self_id) });                             // FUN_00479fc0
+}
+
+auto NetGame::out_of_party() -> void {
+    auto* own = roster.find(self_id);
+    if (!own) return;
+    own->party = 0xffff;
+    own->relation = 1;
+    if (const auto self = units.find(key(0, self_id)); self != units.end()) { self->second.party = 0xffff; self->second.relation = 1; }
+    regroup_roster();
 }
 
 auto NetGame::regroup_roster() -> void { roster.regroup(self_id, d2d::net::d2gs::s2c::roster_by_sort_key(game_flags)); }
 
-auto NetGame::relation(std::uint32_t player, int flag) -> void {   // 0x479da0, 0x479de0
-    auto* record = roster.find(player);
-    const auto unit = units.find(key(0, player));
-    const int flags = (record ? record->flags : unit != units.end() ? unit->second.flags : 0) ^ flag;   // FUN_00479d30; 0x4dc3e0
-    if (record) record->flags = flags;
-    if (unit != units.end()) unit->second.flags = flags;
-    send({ d2d::net::d2gs::c2s::relation(std::uint8_t(flag), (flags & flag) != 0, player) });
+auto NetGame::relation(std::uint32_t player, int flag) -> void {   // FUN_0049b990 (session/roster_click.cpp)
+    const auto click = d2d::client::roster_box_click(roster, self_id, player, flag);
+    if (click.sent.type == 0) return;
+    if (const auto unit = units.find(key(0, player)); unit != units.end()) unit->second.flags = roster.find(player)->flags;
+    send({ d2d::net::d2gs::c2s::relation(std::uint8_t(click.sent.type), click.sent.enable, player) });
+    if (click.leaves_party) out_of_party();                       // after the send, 0x47a05b
 }
 
 auto NetGame::trade_cancel() -> void {
@@ -504,7 +508,7 @@ auto NetGame::handle(const d2d::net::Bytes& packet) -> void {
         if (!parsed) { log.note("item " + std::to_string(id) + " (0x9d action " + std::to_string(packet[1]) + ") didn't parse"); break; }
         if (owner == self_id) {                                       // a trade's hand-over frees it (item_reconcile.cpp)
             item_traffic_ms = steady_ms();
-            d2d::client::own_item_heard(own_items, trade.ours, id, packet[1], std::move(parsed->item));
+            d2d::client::own_item_heard(own_items, trade.ours, store_items, id, packet[1], std::move(parsed->item));
             break;
         }
         d2d::client::worn_item_heard(unit_at(0, owner).worn, id, packet[3], std::move(parsed->item));

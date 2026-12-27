@@ -68,10 +68,13 @@ std::uint32_t host_match(const d2d::d2s::Item& local, const std::unordered_map<s
 // trade's hand-over: FUN_005670e0 sends each of the giver's offered items so (FUN_0053d010 -> FUN_0053cef0
 // action 5, the flag set by FUN_006287b0(&flags, 0x20, 1)) and the taker gets a new one, 0x9c action 4
 // into its bags (FUN_00560200). Without the flag it goes onto the cursor (d2d_inv_set_cursor_item).
+// The partner's offer is copies the host keeps on our page 2, so one taken back
+// out (FUN_00567400 -> FUN_00560420, flag 0x20) is heard as ours too.
 void own_item_heard(std::unordered_map<std::uint32_t, d2d::d2s::Item>& host, std::vector<d2d::d2s::Item>& offered,
-                    std::uint32_t id, int action, d2d::d2s::Item&& item) {
+                    std::unordered_map<std::uint32_t, d2d::d2s::Item>& theirs, std::uint32_t id, int action, d2d::d2s::Item&& item) {
     if (action == 5 && (item.flags & 0x20) != 0) {
         host.erase(id);
+        theirs.erase(id);
         std::erase_if(offered, [&](const d2d::d2s::Item& gave) { return std::uint32_t(gave.id) == id; });
         return;
     }

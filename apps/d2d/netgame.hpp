@@ -250,11 +250,13 @@ struct NetGame {
     auto merc_item(std::uint16_t slot) -> void;   // the merc's items (0x61): 0 give the held one, 1..10 take that one
     // The Party screen's (docs/research/re/party.md): its big button
     // (FUN_00479eb0: 0x5e 6 invite / 7 cancel / 8 accept / 9 leave, the
-    // state as game.exe sets it before the host answers) and a relation
-    // flag toggled (0x5d: 1 loot, 2 hear, 4 squelch, 8 hostile).
+    // state as game.exe sets it before the host answers) and a click on
+    // the box of a relation flag (1 loot, 2 hear, 4 squelch, 8 hostile;
+    // 0x5d sends the action instead: 1, 2, 3, 4).
     auto party_button(std::uint32_t player) -> void;
     auto relation(std::uint32_t player, int flag) -> void;
-    auto leave_party() -> void;                   // LEAVE (FUN_00479f60: 0x5e 9)
+    auto leave_party() -> void;                   // LEAVE (FUN_00479fc0: 0x5e 9)
+    auto out_of_party() -> void;                  // FUN_00479f60: our record out of the party, nothing sent
     auto regroup_roster() -> void;                // FUN_00479ab0 on `roster` (PartyRoster::regroup)
     auto trade_gold(std::uint32_t gold) -> void;   // our offer (0x4f 8); an accept up is taken back first (7), as FUN_004b9110 does
     auto trade_settling() const -> bool;   // a trade just ended: the host sends our items again (a cancel: all of them, new ids)
