@@ -172,8 +172,7 @@ the cases that differed before:
 - Shenk, 399 of 1464: every player in the game, not this level's; then the party share; then bit 14.
 - Nihlathak, 314 of 1524: every player in the game; the party share; bit 14 after it.
 - the Ancients, 89 of 1506: the killer is paid before the Summit's players.
-
-Still differing: Baal (801 of 1506).
+- Baal, 801 of 1506: no credit without a killer or with the record shut; party members get the next difficulty; bit 14 for everyone without bit 0; the killer's gold looked up in the whole game.
 
 d2d sends no unit events 0x50, 0x52 or 0x53 (`act5.cpp` has no `class_cue`).
 Which lines they play is not traced.

@@ -333,16 +333,23 @@ auto World::act5_kill(const Fight::Kill& kill, std::uint32_t now_ms) -> void {
         if (kill.type == int(game_data->mon_bin[std::size_t(d2d::rules::EveQuest::kBaal)]) && eve.state != 5) {
             eve.killed();
             const auto killer = std::ranges::find(players, kill.killer, [](const auto& player) { return player->id; });
-            const bool first = killer != players.end() && !d2d::rules::quest::bit((*killer)->character.header.quests[std::size_t(std::clamp((*killer)->character.header.active_difficulty(), 0, 2))], d2d::rules::EveQuest::kQuest, 0);
-            // The passes (FUN_0058dea0, LAB_0058dd90, LAB_0058dde0): those whose OWN
-            // level is the Chamber (every player of the game, on any level); then each
-            // with bit 13 brings their party in Act 5, bits 0 and 13 (LAB_0058dd90 ->
-            // FUN_00540510 -> FUN_0058dc60); then the rest bit 14.
+            bool first = false;   // the killer, wherever they are, without bit 0 till now
+            each_in_game([&](Player& player, int) { if (player.id == kill.killer) first = !d2d::rules::quest::bit(quests(), d2d::rules::EveQuest::kQuest, 0); });
+            // The passes (FUN_0058dea0, LAB_0058dd90, LAB_0058dde0), only with a killer (0x58df20) and the record open: those whose OWN
+            // level is the Chamber (every player of the game, on any level); then each with bit 13 brings their party
+            // in Act 5, the next difficulty theirs too (LAB_0058dd90 -> FUN_00540510 -> FUN_0058dc60); then the rest bit 14.
             int done_here = 0;
             const auto in_chamber = [&](const Player& player) { return level_of(player)->id == d2d::rules::EveQuest::kChamber; };
-            each_in_game([&](Player& player, int) { if (in_chamber(player) && d2d::rules::EveQuest::reward(quests(), true)) { open_act(5); ++done_here; } });
-            if (done_here > 0 && act() == 4) party_bits_all(d2d::rules::EveQuest::kQuest, { 0, 13 });
-            each_in_game([&](Player& player, int) { if (!in_chamber(player) || !d2d::rules::quest::bit(quests(), d2d::rules::EveQuest::kQuest, 13)) d2d::rules::EveQuest::reward(quests(), false); });
+            const auto has = [&](int bit) { return d2d::rules::quest::bit(quests(), d2d::rules::EveQuest::kQuest, bit); };
+            if (kill.killer != 0 && eve.open) {
+                each_in_game([&](Player& player, int) { if (in_chamber(player) && d2d::rules::EveQuest::reward(quests(), true)) { open_act(5); ++done_here; } });
+                std::vector<int> credited;
+                each_in_game([&](Player& player, int) { if (player.party >= 0 && has(13)) credited.push_back(player.party); });
+                each_in_game([&](Player& player, int their_act) {
+                    if (their_act == 4 && std::ranges::contains(credited, player.party) && !has(1) && d2d::rules::EveQuest::reward(quests(), true)) open_act(5);
+                });
+                each_in_game([&](Player&, int) { d2d::rules::EveQuest::reward(quests(), false); });
+            }
             if (first) {
                 const int diff = std::clamp(actor->character.header.active_difficulty(), 0, 2);
                 for (int pile = 0; pile < done_here; ++pile) {
