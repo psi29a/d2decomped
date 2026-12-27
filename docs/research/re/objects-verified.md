@@ -57,3 +57,28 @@ Checked: `tools/emu/well_pet_cure.py` (life, state and curse calls hooked,
 their arguments checked). d2d filled a pet's life and left its poison, freeze
 and curse; fixed (`tests/game/test_cure_pets.cpp`). Not covered: which units
 FUN_00574de0 walks, the state list removal itself.
+
+## Six one-shot objects (OperateFns 30, 33, 18, 34, 19, 20)
+
+Each acts only with no object or mode 0 (the portal's other branch: mode not 0).
+
+- Trap object (FUN_00581cd0): FUN_005dfa00 kind 0 then 1 on the player, mode 1,
+  event 1 at frame + FrameCnt1 + 1.
+- Wirt's body (FUN_00583e70): object +0xb8 = 'leg ', FUN_00559a30; only if it
+  answers, mode 1, event 1, event 7 at frame + 10. Returns 1.
+- Secret door (FUN_00583ff0): mode 1, unit flag 2 cleared, event 1, footprint
+  (FUN_00623830).
+- Sanctuary portal (FUN_005846b0): mode 1 and event 1. Not in mode 0: from
+  level 74 to 54 (FUN_0053aec0, spot 0), from 54 to 74 (spot 0xb), then
+  FUN_0059baf0 with the level left; any other level, nothing.
+- Armor stand and weapon rack (FUN_00584160, FUN_005841d0): FUN_005594c0 /
+  FUN_00559630 at the object's spot (quality argument -1), then mode 2 at
+  once, no event, unit flag 2 cleared. Return 1.
+
+Checked: `tools/emu/object_one_shots.py` (every call out hooked, its arguments
+compared in order) and d2d's `object_op_ticks` on the four event delays
+(`tests/game/test_object_one_shot_delay.cpp`). The rest of d2d's port
+(`World::operate`, `operate_door`) was read against the calls, not run by the
+oracle. Not covered: the blasts, the drops and the warps themselves. d2d keeps
+Wirt's body used when the leg finds no floor; whether FUN_00559a30 answers 0
+for that was not traced.
