@@ -35,7 +35,9 @@ def wide(e, address):
 def main():
     """Run the three line functions and check what they draw."""
     e = checked_emu.CheckedEmu()
+    e.call = emu.Emu.call.__get__(e)      # the CRT's start runs past CheckedEmu's instruction budget
     e.crt_init()
+    del e.call
     state = {"difficulty": 0, "drawn": []}
     markers = {}
 
