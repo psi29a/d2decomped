@@ -122,7 +122,7 @@ def model(case, claim=None):
         if not case["driver"]:
             line = ask("line", ASSERT_LINE, answer=case["line_answer"])
             assert_word = wanted if claim == "assert_line_word_is_the_state" else line
-            ask("assert", ASSERT_FILE, assert_word, answer=case["format_answer"])
+            ask("assert", ASSERT_FILE, assert_word, ASSERT_LINE, answer=case["format_answer"])
             ask("exit", -1, answer=case["fatal_answer"])
             return log, current, case["fatal_answer"] & 0xFFFFFFFF
 
@@ -187,8 +187,9 @@ def install(machine, state):
         state["log"].append(entry)
         return entry[-1]
 
-    machine.hook(ASSERT_CALLER, lambda callee: note("line", (ASSERT_LINE,), state["line_answer"]), 0)
-    machine.hook(ASSERT_LOG, lambda callee: note("assert", (callee.arg(0), callee.arg(1)), state["format_answer"]), 0)
+    machine.hook(ASSERT_CALLER, lambda callee: note("line", (callee.arg(0),), state["line_answer"]), 0)
+    machine.hook(ASSERT_LOG, lambda callee: note("assert", (callee.arg(0), callee.arg(1), callee.arg(2)),
+                                                state["format_answer"]), 0)
     def on_fatal(callee):
         """FUN_00681e09(-1) does not return: the run stops where it was called."""
         callee.w32(callee.mu.reg_read(UC_X86_REG_ESP), emu.RET_MAGIC)
