@@ -87,3 +87,37 @@ within(lure.unit.x, lure.unit.y, calc(skill, skill.aurarange, lvl), [&](std::siz
 
 The test leaves those walked kinds out. Also not covered: the walk's rooms and
 aurafilter, a hostile player cast at (kind 1), the state's end.
+
+## Inner Sight and Slow Missiles: FUN_005db1c0, FUN_005db150
+
+- **FUN_005db1c0** (do 6) returns 0 for a skill id past Skills.txt, an
+  `auratargetstate` outside States or an `aurastat1` outside ItemStatCost
+  (below 0 too). It runs the calcs `auralen`, `aurastatcalc1`, `aurarange` in
+  that order and walks FUN_0056b7e0 round the caster (radius `aurarange`,
+  filter `aurafilter`, its last-but-two word 1: units with MonStats `noAura`
+  are passed by) with FUN_005db150. No AiCurseDivisor.
+- **FUN_005db150** puts the state (FUN_0056e970) on the unit: the skill and
+  level, `auralen` frames, `aurastat1` with its value, no end callback.
+
+No seed function is called. `tools/emu/ama_inner_sight.py` runs both and
+freezes `tests/ama_inner_sight_cases.inc`; `test_ama_inner_sight` compares
+`Fight::spot` on evil plain monsters on the radius, past it and dead.
+
+**Difference (not fixed: strike.cpp is another open PR's).** d2d's do 6 goes
+through `within`, which asks only `targetable` and the radius: no aurafilter,
+no noAura. game.exe's filters are 0x8583 (Inner Sight: enemies only) and
+0xc583 (Slow Missiles: enemies only and **no bosses**, 0x4000). So in d2d Slow
+Missiles lands on act bosses, and both land on a converted monster, which
+game.exe passes by. Hostile players are in both filters and d2d's do 6 takes
+none. The change, in `Fight::spot`'s `put` lambda:
+
+```cpp
+// FUN_0056b7e0's filter and its noAura skip (do 6, FUN_005db1c0).
+if (skill.srvdofunc == ServerDoFunction::kStateAroundCaster) {
+    const auto* type_info = mon_type_at(*game_data, monster.type);
+    if (!aura_takes(skill, monster, caster.x, caster.y, monster.align == 2) || (type_info && type_info->no_aura)) return;
+}
+```
+
+Also not covered: the walk itself (`area_walk.py`, `aura_filter.py`), the
+stat's effect on the monster (its defence, its missiles' speed).
