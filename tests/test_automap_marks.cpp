@@ -3,8 +3,8 @@
 // test-sources: apps/d2d/panels/automap.cpp apps/d2d/render/canvas.cpp apps/d2d/render/draw_list.cpp apps/d2d/common.cpp
 // test-includes: apps/d2d
 // Where draw_automap puts the unit marks, against game.exe's FUN_0045a860 / FUN_0045a7f0: the 13-point shape's
-// place, colour and order, on the full map. The fixture holds only what the two agree on (the full map, well inside
-// the screen, no names, your own mark last); elsewhere they differ
+// place, colour and order, on the full map. The fixture holds only what the two agree on (the full map, no names, your
+// own mark last); pixels off the screen aren't compared; elsewhere they differ
 // (docs/research/re/automap-verified.md).
 // Which unit gets a mark and its colour are the session's (view.cpp): not run here. game.exe's lines are
 // rasterised as d2d's, so the line algorithm (FUN_004f6380) isn't compared. Needs no game data.
@@ -138,13 +138,24 @@ constexpr OracleCase kOracleCases[] = {
 
 }  // namespace
 
+// The pixels on the case's screen (the case line's W and H): a mark at the box's edge pokes past it.
+Pixels on_screen(const Pixels& pixels, const std::string& line) {
+    std::istringstream fields(line);
+    int seq = 0, width = 0, height = 0;
+    if (!(fields >> seq >> width >> height)) throw std::invalid_argument("a malformed case line: " + line);
+    Pixels out;
+    for (const auto& [at, colour] : pixels)
+        if (at.first >= 0 && at.first < width && at.second >= 0 && at.second < height) out[at] = colour;
+    return out;
+}
+
 // game.exe's frozen marks.
 int main() try {
     const auto scene = std::make_unique<Scene>();
     load(*scene);
     int wrong = 0;
     for (const auto& oracle_case : kOracleCases)
-        if (drawn(*scene, oracle_case.line) != expected(oracle_case.expect) && ++wrong <= 5)
+        if (on_screen(drawn(*scene, oracle_case.line), oracle_case.line) != on_screen(expected(oracle_case.expect), oracle_case.line) && ++wrong <= 5)
             std::fprintf(stderr, "automap marks: '%s': game.exe '%s'\n", oracle_case.line, oracle_case.expect);
     assert(wrong == 0);
     std::puts("OK: the automap's mark places (FUN_0045a860, FUN_0045a7f0)");

@@ -68,8 +68,8 @@ def scroll(W, H, mini, side, left, portraits, cx, cy):
 
 def gen(count, seed, inside=False):
     """Units of every kind round the player and past the mark box. `inside`: only what d2d's draw is compared on
-    (the full map, well inside the screen,
-    no names, your own mark last)."""
+    (the full map, no names, your own mark
+    last)."""
     rng = random.Random(seed)
     for seq in range(count):
         W, H = rng.choice(((800, 600), (800, 600), (640, 480)))
@@ -82,16 +82,12 @@ def gen(count, seed, inside=False):
         units = []
         for _ in range(rng.randrange(1, 10)):
             kind = rng.choice(INSIDE if inside else KINDS)
-            if inside:
-                at_x, at_y = rng.randrange(40, W - 40), rng.randrange(40, H - 80)
-                x, y = (at_x + sx - 8) * div + rng.randrange(div), (at_y + sy + 8) * div + rng.randrange(div)
+            if rng.random() < 0.5:
+                at_x = rng.choice((box[0], box[1])) + rng.randrange(-20, 21)
+                at_y = rng.choice((box[2], box[3])) + rng.randrange(-20, 21)
             else:
-                if rng.random() < 0.5:
-                    at_x = rng.choice((box[0], box[1])) + rng.randrange(-20, 21)
-                    at_y = rng.choice((box[2], box[3])) + rng.randrange(-20, 21)
-                else:
-                    at_x, at_y = rng.randrange(-60, W + 60), rng.randrange(-60, H + 60)
-                x, y = (at_x + sx - 8) * div + rng.randrange(div), (at_y + sy + 8) * div + rng.randrange(div)
+                at_x, at_y = rng.randrange(-60, W + 60), rng.randrange(-60, H + 60)
+            x, y = (at_x + sx - 8) * div + rng.randrange(div), (at_y + sy + 8) * div + rng.randrange(div)
             units.append(f"{kind}:{x},{y}")
         if inside:
             party, names = 1, 0

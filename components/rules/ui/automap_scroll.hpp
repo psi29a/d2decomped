@@ -18,6 +18,14 @@ constexpr std::array<int, 2> automap_mini_corner(int width, bool on_left, bool p
     return { on_left ? 0 : width * 2 / 3, on_left ? (portraits ? 0x60 : 0) : 0x4e };
 }
 
+// Whether FUN_0045a860 marks a unit whose mark would be at (x, y): the whole
+// screen and 16 more left and above, or a third of it at the mini corner, 8 more left.
+constexpr bool automap_mark_shown(int x, int y, int width, int height, bool mini, bool on_left, bool portraits) {
+    if (!mini) return x >= -16 && x <= width && y >= -16 && y <= height;
+    const auto [box_x, box_y] = automap_mini_corner(width, on_left, portraits);
+    return x >= box_x - 8 && x <= box_x + width / 3 && y >= box_y && y <= box_y + height / 3;
+}
+
 // Whether FUN_00459440 draws a cel of cel file `file` (0 MaxiMap, 1..3 a
 // miniature) whose anchor, its bottom left, is (x, y): inside the map's area
 // (the screen less 40 rows, or a third of it at the mini corner) widened by

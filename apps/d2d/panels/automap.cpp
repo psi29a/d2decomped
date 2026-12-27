@@ -29,6 +29,7 @@
 #include <cstdint>
 #include <cstdlib>
 #include <filesystem>
+#include <optional>
 #include <span>
 #include <string>
 #include <string_view>
@@ -236,7 +237,7 @@ void draw_automap(const Canvas& framebuffer, const Scene& scene, const Automap& 
         // The unit's client px over the divisor, toward zero (FUN_0045a860).
         const int marker_x = int(std::lround((unit_x - unit_y) * 80)) / divisor - scroll_x + 8;
         const int marker_y = int(std::lround((unit_x + unit_y) * 40)) / divisor - scroll_y - 8;
-        if (marker_x < clip_x0 - 8 || marker_x > clip_x1 || marker_y < clip_y0 || marker_y > clip_y1) return std::pair{ -1, -1 };
+        if (!d2d::rules::automap_mark_shown(marker_x, marker_y, screen_w, screen_h, mini, on_left, automap.portraits)) return std::optional<std::pair<int, int>>{};
         Pen pen(framebuffer, { colour[0], colour[1], colour[2], 0xFF });
         for (int i = 0; i + 1 < 13; ++i) {                   // Bresenham, like a D2GFX line
             int left = marker_x + kMark[i][0] * 2, top = marker_y + kMark[i][1] * 2;
@@ -250,12 +251,13 @@ void draw_automap(const Canvas& framebuffer, const Scene& scene, const Automap& 
                 if (doubled_error <= dx) { err += dx; top += step_y; }
             }
         }
-        return std::pair{ marker_x, marker_y };
+        return std::optional{ std::pair{ marker_x, marker_y } };
     };
     const auto& name_font = scene.font_tiny.line_height() > 0 ? scene.font_tiny : scene.font;
     for (const auto& other : automap.marks) {
-        const auto [mark_x, mark_y] = mark(other.x, other.y, nearest(other.rgb[0], other.rgb[1], other.rgb[2]));
-        if (mark_x < 0 || other.name.empty()) continue;
+        const auto at = mark(other.x, other.y, nearest(other.rgb[0], other.rgb[1], other.rgb[2]));
+        if (!at || other.name.empty()) continue;
+        const auto [mark_x, mark_y] = *at;
         name_font.draw_tinted(framebuffer, std::uint32_t(ui_width()), std::uint32_t(ui_height()), pal, mark_x - name_font.measure(other.name) / 2, mark_y - 10 - name_font.line_height() + 1,
                               other.name, other.name_rgb[0], other.name_rgb[1], other.name_rgb[2]);
     }
