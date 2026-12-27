@@ -192,3 +192,17 @@ Checked: `tools/emu/quest_extra_drop.py` (FUN_00558200 run for real; lookup,
 spot, floor, area level and item calls hooked, their arguments checked). d2d's
 extras (`loot.put` at the area level from the object, quality 0) were read
 against it. Not covered: the item's making.
+
+## The Countess's chest (FUN_00585e00)
+
+In mode 0 only: three chest rounds asking magic (FUN_00585b90, quality 4), two
+healing then two mana potions as coded drops (FUN_00559a30, quality 2) of grade
+act + 1, two grades up past normal (at most 4: FUN_00558450, FUN_005584c0),
+then mode 1 with event 1 at frame + FrameCnt1 + 1 when objects.txt +0x140 is
+set, else mode 2, and unit flag 2 cleared.
+
+Checked: `tools/emu/countess_chest.py` (round, drop, level, mode and event
+calls hooked, their arguments checked; the potion tables are game.exe's).
+World::tower_treasure's port was read against it: the rounds and the grades
+agree; it asks no quality for the potions and sets no mode itself. Not changed:
+world/quests is in an open pull request. Not covered: the rounds and drops.
