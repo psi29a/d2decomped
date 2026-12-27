@@ -240,7 +240,8 @@ def run_oracle(gather_cases, share_cases):
         units_by_id.clear()
         awards.clear()
         dead = make_monster(100, 100)
-        killer = make_player(100, 100, MODE_NU, 0, 50)
+        killer_lvl = case.levels[case.killer_index] if 0 <= case.killer_index < len(case.levels) else 50
+        killer = make_player(100, 100, MODE_NU, 0, killer_lvl)
         party_obj = e.alloc(0x10)
         prev_node = 0
         expected_members = []
@@ -256,9 +257,9 @@ def run_oracle(gather_cases, share_cases):
             prev_node = node
         expected_members.reverse()
         e.w32(party_obj + 0x04, prev_node)
-        e.call(FUNC_SHARE, game, dead, 20, 10, ecx=killer, regs={"eax": case.exp})
+        e.call(FUNC_SHARE, game, dead, killer_lvl, 10, ecx=killer, regs={"eax": case.exp})
         if len(case.levels) == 1:
-            assert len(awards) == 1 and awards[0][0] == killer, (case.name, awards, hex(killer))
+            assert len(awards) == 1 and (awards[0][0], awards[0][1]) == (killer, killer_lvl), (case.name, awards, hex(killer), killer_lvl)
             share_results.append([awards[0][2]])
         elif sum(case.levels) > 0:
             assert [(a[0], a[1]) for a in awards] == list(zip(expected_members, case.levels, strict=True)), (case.name, awards)
