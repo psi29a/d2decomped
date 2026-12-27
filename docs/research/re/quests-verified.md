@@ -45,3 +45,26 @@ once two things were fixed. d2d never set the flag the ghost's leave reads
 (`tests/game/test_act4_quest_marks.cpp`). Not covered: the chain, sound and
 portal placement behind their hooks, and game flag 13 on 676, which d2d's
 act 4 records don't keep.
+
+## Act 4's death credit (a4q1.cpp, a4q2.cpp)
+
+FUN_005b4020 (Izual) and FUN_005b52e0 (Diablo, class 0xf3) run their player
+callbacks only with the record open (+9, shut at the first join when that
+player had done the quest: FUN_00544410). Izual: the killer's bits 13 and 1
+with 2..11 cleared; FUN_005b3f20 the same bits, steps kept, for each player
+in his room or a neighbour; LAB_005b3de0 the party of each with bit 13
+(LAB_005b3d70: act 4, steps cleared); LAB_005b3cd0 bit 14 for the rest.
+Diablo: FUN_005b5140 (near, without bits 0 and 1: FUN_005b4d20), LAB_005b4df0
+(FUN_005b4da0: the party's members in act 4 without bit 0), LAB_005b4970 (bit
+14 without bit 0), FUN_005b49c0.
+
+Checked: `tools/emu/act4_quest_deaths.py` (both death callbacks and every
+player callback; rooms, levels, parties and the next difficulty hooked)
+against `World::act4_kill` (`tests/game/test_act4_quest_deaths.cpp`): 3000
+cases with three players agree on each player's bits, the record's state,
+the ghost due / Diablo dead and who gets the next difficulty. Before, d2d
+credited players in a shut record, had no party share for Izual, cleared the
+steps of players near him, left bit 14 off players on other levels and played
+a voice line at his death that the server doesn't send. Not covered: what a
+room next door is (d2d's near_room), the timers, sounds and client messages,
+and the log each player is sent.

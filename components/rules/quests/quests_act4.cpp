@@ -58,10 +58,12 @@ auto IzualQuest::enter(QuestBits& quest_bits, int into) -> void {
     mark(quest_bits);
 }
 
-// Izual died (FUN_005b4020): state 4; the player's bits 13 and 1 (reward
-// due) unless done or due; his ghost due 3 ticks on (FUN_005b3e60).
+// Izual died (FUN_005b4020): state 4; unless the record is shut, the killer's
+// bits 13 and 1 (reward due) unless done or due, and his ghost due 3 ticks on
+// (LAB_005b3e60).
 auto IzualQuest::killed(QuestBits& quest_bits, float x, float y) -> void {
     quest::state_to(state, 4);
+    if (!open) return;
     if (!quest::bit(quest_bits, kQuest, 0) && !quest::bit(quest_bits, kQuest, 1)) {
         quest::set(quest_bits, kQuest, 13); quest::set(quest_bits, kQuest, 1);
         act4_detail::clear_steps(quest_bits, kQuest);
@@ -217,12 +219,13 @@ auto TerrorQuest::release_step() -> bool {
     return ++release_runs >= kReleaseRuns;
 }
 
-// Diablo died (FUN_005b52e0 class 0xf3 -> FUN_005b4d20 for the player):
-// whether the classic ending (bits 6 / 7 and the next difficulty) applies.
+// Diablo died (FUN_005b52e0 class 0xf3 -> FUN_005b4d20 for the player),
+// nothing for them with the record shut.
 auto TerrorQuest::diablo_died(QuestBits& quest_bits, bool expansion, int player) -> void {
     dead = true;
-    if (open) { log = 13; news = true; }
-    if (quest::bit(quest_bits, kQuest, 0) || quest::bit(quest_bits, kQuest, 1)) return;
+    if (!open) return;
+    log = 13; news = true;
+    if (quest::bit(quest_bits, kQuest, 0)) return;
     quest::set(quest_bits, kQuest, 13); quest::set(quest_bits, kQuest, 0);
     act4_detail::clear_steps(quest_bits, kQuest);
     if (!expansion) { quest::set(quest_bits, kQuest, 6); quest::set(quest_bits, kQuest, 7); }

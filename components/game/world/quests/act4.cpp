@@ -184,19 +184,28 @@ auto World::act4_alert(int hc_idx) -> bool {
 auto World::act4_kill(const Fight::Kill& kill, std::uint32_t now_ms) -> void {
         if (hosted_quests) return;
         if (kill.type == d2d::rules::IzualQuest::kIzual) {                // FUN_005b4020, his ghost 3 ticks on
-            // The killer and every player in his room or one next to it
-            // (FUN_005b3f20) bits 13 and 1; then each with bit 13 its line
-            // (LAB_005b3de0 -> sound event 0x4a), the rest bit 14 (LAB_005b3cd0).
             namespace quest = d2d::rules::quest;
             constexpr int kIzualQuest = d2d::rules::IzualQuest::kQuest;
-            each_player([&](Player& player) {                  // kill.killer 0: no player's kill
-                if ((kill.killer != 0 && player.id == kill.killer) || near_room(kill.x, kill.y, player.player.x, player.player.y)) izual.killed(quests(), kill.x, kill.y);
-            });
-            each_player([&](Player&) {
-                auto& bits = quests();
-                if (quest::bit(bits, kIzualQuest, 13)) class_cue("act4_free_izual", now_ms);
-                else if (!quest::bit(bits, kIzualQuest, 0) && !quest::bit(bits, kIzualQuest, 1)) quest::set(bits, kIzualQuest, 14);
-            });
+            quest::state_to(izual.state, 4);
+            // A record shut at the first join (+9 clear) credits no one and keeps no spot.
+            if (izual.open) {
+                izual.ghost_due = true; izual.spot_x = kill.x; izual.spot_y = kill.y;
+                const auto owed = [&] { return !quest::bit(quests(), kIzualQuest, 0) && !quest::bit(quests(), kIzualQuest, 1); };
+                const auto credit = [&] { quest::set(quests(), kIzualQuest, 13); quest::set(quests(), kIzualQuest, 1); };
+                // The killer, wherever they are (bits 2..11 cleared).
+                each_in_game([&](Player& player, int) { if (kill.killer != 0 && player.id == kill.killer) izual.killed(quests(), kill.x, kill.y); });
+                // Every player in his room or one next to it (FUN_005b3f20), their steps kept.
+                each_player([&](Player& player) { if (owed() && near_room(kill.x, kill.y, player.player.x, player.player.y)) credit(); });
+                // Then the party of each with bit 13, its members in Act 4 (LAB_005b3de0 -> LAB_005b3d70).
+                std::vector<int> credited;
+                each_in_game([&](Player& player, int) { if (player.party >= 0 && quest::bit(quests(), kIzualQuest, 13)) credited.push_back(player.party); });
+                each_in_game([&](Player& player, int their_act) {
+                    if (their_act != 3 || !owed() || !std::ranges::contains(credited, player.party)) return;
+                    credit();
+                    d2d::rules::act4_detail::clear_steps(quests(), kIzualQuest);
+                });
+                each_in_game([&](Player&, int) { if (owed()) quest::set(quests(), kIzualQuest, 14); });   // LAB_005b3cd0
+            }
             // His death (mode 0) runs his questcomplete mod's client hook (0x4ad2f0,
             // class 0x100): the jingle for each client seeing him.
             music_cue_near("music_quest_izual", kill.x, kill.y);
@@ -219,27 +228,33 @@ auto World::act4_kill(const Fight::Kill& kill, std::uint32_t now_ms) -> void {
             // the 90 / 95 s timer runs (act4_update). LoD goes on to Tyrael's portal.
             namespace quest = d2d::rules::quest;
             constexpr int kTerrorQuest = d2d::rules::TerrorQuest::kQuest;
-            const auto done = [&] { return quest::bit(quests(), kTerrorQuest, 0) || quest::bit(quests(), kTerrorQuest, 1); };
+            const auto done = [&] { return quest::bit(quests(), kTerrorQuest, 0); };
             const auto takes_part = [&](const Player& player) {
                 const bool was_done = done(), their_expansion = player.character.header.expansion();
                 terror.diablo_died(quests(), their_expansion, player.id);
                 if (!was_done && !their_expansion) open_act(4);
             };
-            each_player([&](Player& player) { if (near_room(kill.x, kill.y, player.player.x, player.player.y)) takes_part(player); });
-            std::vector<int> credited;
-            each_in_game([&](Player& player, int) { if (player.party >= 0 && quest::bit(quests(), kTerrorQuest, 13)) credited.push_back(player.party); });
-            each_in_game([&](Player& player, int their_act) {
-                if (their_act == 3 && std::ranges::contains(credited, player.party) && !quest::bit(quests(), kTerrorQuest, 0)) takes_part(player);
-            });
-            each_in_game([&](Player&, int) { if (!done()) quest::set(quests(), kTerrorQuest, 14); });
-            if (!terror.dead) { terror.dead = true; if (terror.open) { terror.log = 13; terror.news = true; } }   // no one by him: the record's death all the same
-            // FUN_005b49c0: each player with bit 13 gets unit event 0x4b, the client's
-            // quest music (act4_kill_diablo, music_quest_diablo; rules::QuestMusic).
-            each_player([&](Player&) {
-                if (!quest::bit(quests(), kTerrorQuest, 13)) return;
-                class_cue("act4_kill_diablo", d2d::rules::quest_line_due(0x4b, now_ms));
-                music_cue("music_quest_diablo");
-            });
+            // A record shut at the first join (+9 clear) runs none of the players' callbacks.
+            if (terror.open) {
+                // FUN_005b5140 also leaves out a player with bit 1; the party share and bit 14 look at bit 0 alone.
+                each_player([&](Player& player) {
+                    if (!quest::bit(quests(), kTerrorQuest, 1) && near_room(kill.x, kill.y, player.player.x, player.player.y)) takes_part(player);
+                });
+                std::vector<int> credited;
+                each_in_game([&](Player& player, int) { if (player.party >= 0 && quest::bit(quests(), kTerrorQuest, 13)) credited.push_back(player.party); });
+                each_in_game([&](Player& player, int their_act) {
+                    if (their_act == 3 && std::ranges::contains(credited, player.party) && !done()) takes_part(player);
+                });
+                each_in_game([&](Player&, int) { if (!done()) quest::set(quests(), kTerrorQuest, 14); });
+                // FUN_005b49c0: each player with bit 13 gets unit event 0x4b, the client's
+                // quest music (act4_kill_diablo, music_quest_diablo; rules::QuestMusic).
+                each_player([&](Player&) {
+                    if (!quest::bit(quests(), kTerrorQuest, 13)) return;
+                    class_cue("act4_kill_diablo", d2d::rules::quest_line_due(0x4b, now_ms));
+                    music_cue("music_quest_diablo");
+                });
+            }
+            if (!terror.dead) { terror.dead = true; if (terror.open) { terror.log = 13; terror.news = true; } }   // no one by him, or shut: the record's death all the same
             if (!expansion) {
                 diablo_dead_at = std::max(now_ms, 1u);
                 end_movie = d2d::rules::quest::bit(quests(), kTerrorQuest, 13);
