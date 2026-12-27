@@ -240,7 +240,7 @@ def model(case, got, mutation=None):
         log = (("enter", given, first), ("leave", given, first))
 
     local_after = after if not using_global else got["before"]
-    global_after = after if using_global else got["global_after"]
+    global_after = after if using_global else got["global_before"]
     return {
         "log": log,
         "eax": LEAVE_ANSWER,                          # what the leave answers is EAX at the end
@@ -271,7 +271,7 @@ def idle(got, mutation=None, address=0, using_global=False):
         "esp": ENTRY_SP + (4 if mutation == "ret_leaves_a_word" else 0),
         "eip": emu.RET_MAGIC,
         "local_after": got["before"],                  # nothing wrote into either block
-        "global_after": got["global_after"],
+        "global_after": got["global_before"],
     }
 
 
