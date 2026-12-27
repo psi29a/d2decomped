@@ -777,8 +777,15 @@ auto ClientSession::automap_frame() -> void {
             if (type && type->automap && pet.mode != "DT" && pet.mode != "DD" && close_by(pet.unit.x, pet.unit.y)) add(pet.unit.x, pet.unit.y, kTeal);
         }
         constexpr std::array<int, 3> kPartyPet{ 0x48, 0xa0, 0x34 };
+        // Whether another player is in ours: in a LAN game by the host's roster; local co-op is one party.
+        const auto our_party = [&](std::int64_t id) {
+            if (!lan_game()) return true;
+            const auto row = std::ranges::find(view.roster, std::uint32_t(id), &View::RosterRow::id);
+            return view.party >= 0 && row != view.roster.end() && row->party == view.party;
+        };
         if (automap.party)
             for (const auto& pet : view.party_pets) {
+                if (!our_party(pet.owner)) continue;
                 const auto* type = world.game_data->pet_type(pet.pettype);
                 if (type && type->automap && pet.mode != "DT" && pet.mode != "DD" && close_by(pet.unit.x, pet.unit.y)) add(pet.unit.x, pet.unit.y, kPartyPet);
             }
@@ -812,7 +819,7 @@ auto ClientSession::automap_frame() -> void {
                 add(portal.x, portal.y, kYellow);
         }
         for (const auto& other : view.others) {
-            bool same_party = !net_game;                                 // local co-op: one party
+            bool same_party = !net_game && our_party(other.id);
             if (net_game)
                 if (const auto unit = net_game->units.find(std::uint64_t(other.id)); unit != net_game->units.end())
                     same_party = own_party != 0xffff && unit->second.party == own_party;
