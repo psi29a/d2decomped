@@ -22,6 +22,7 @@
 #include "ui.hpp"
 
 #include <automap_fade.hpp>
+#include <automap_marks.hpp>
 #include <combat.hpp>
 #include <cues.hpp>
 #include <d2s_items.hpp>
@@ -762,8 +763,16 @@ auto ClientSession::automap_frame() -> void {
         };
         // Of the automap's colours (FUN_0045a620, 0x7a51b0..0x7a51ba).
         constexpr std::array<int, 3> kMagenta{ 0xff, 0, 0xff }, kTeal{ 0x44, 0x70, 0x74 }, kWhite{ 0xf4, 0xf4, 0xf4 }, kYellow{ 0xf4, 0xf4, 0 };
-        constexpr std::array<std::uint8_t, 3> kGold{ 199, 179, 119 }, kGreen{ 0, 255, 0 };
-        for (const auto& corpse : view.corpses) if (close_by(corpse.x, corpse.y)) add(corpse.x, corpse.y, kMagenta);
+        constexpr std::array<std::uint8_t, 3> kGold{ 199, 179, 119 }, kGreen{ 0, 255, 0 }, kRed{ 255, 77, 77 };
+        // Players and corpses (FUN_0045a860): your mark, and who is named in green or red. A local co-op ghost
+        // (d2d's own) walks on, so it keeps its mark.
+        using d2d::rules::AutomapPlayer;
+        const auto player_mark = [&](AutomapPlayer who, bool dead) { return d2d::rules::automap_player_mark(who, dead, automap.party, automap.names); };
+        automap.self_shown = player_mark(AutomapPlayer::self, view.dead && !view.ghost).shown;
+        const auto& own_name = focus != 0 ? focused().character.name : character.name;   // the screen's player: their corpses
+        const bool corpse_named = player_mark(AutomapPlayer::corpse, true).name_colour != 0;
+        for (const auto& corpse : view.corpses)
+            if (close_by(corpse.x, corpse.y)) add(corpse.x, corpse.y, kMagenta, corpse_named ? own_name : std::string{}, kRed);
         if (view.merc && view.merc->mode != "DT" && view.merc->mode != "DD" && close_by(view.merc->unit.x, view.merc->unit.y)) add(view.merc->unit.x, view.merc->unit.y, kTeal);
         for (const auto& pet : view.pets) {
             const auto* type = world.game_data->pet_type(pet.pettype);
@@ -809,9 +818,15 @@ auto ClientSession::automap_frame() -> void {
             if (net_game)
                 if (const auto unit = net_game->units.find(std::uint64_t(other.id)); unit != net_game->units.end())
                     same_party = own_party != 0xffff && unit->second.party == own_party;
-            if (same_party ? automap.party : close_by(other.unit.x, other.unit.y))
-                add(other.unit.x, other.unit.y, same_party ? std::array<int, 3>{ 0, 0xff, 0 } : std::array<int, 3>{ 0xff, 0, 0 },
-                    same_party && automap.names ? other.name : std::string{}, kGreen);
+            const bool in_rooms = close_by(other.unit.x, other.unit.y);
+            if (!same_party && !in_rooms) continue;
+            // A dead player's unit shows nothing. Out of the near rooms there is no unit: the roster marks the
+            // party (FUN_0045ab60).
+            const bool dead = in_rooms && (other.dead || other.mode == kModeDT || other.mode == kModeDD);
+            const auto [shown, name_colour] = player_mark(same_party ? AutomapPlayer::mate : AutomapPlayer::stranger, dead);
+            if (!shown) continue;
+            add(other.unit.x, other.unit.y, same_party ? std::array<int, 3>{ 0, 0xff, 0 } : std::array<int, 3>{ 0xff, 0, 0 },
+                name_colour != 0 ? other.name : std::string{}, name_colour == 2 ? kGreen : kRed);
         }
         // The top right (FUN_0045ad60): the level's name (FUN_0045a050 -> FUN_00453e70: rules::level_title_string, else
         // its LevelName text: level_title), the version, the

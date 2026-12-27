@@ -84,19 +84,15 @@ both map sizes; a stand-in font).
 Not covered: the line's pixels (FUN_004f6380) and the real font's; the walk and
 its order (FUN_0045ac90: your own mark is one of its units there, d2d draws it
 last); a party member out of the near rooms (FUN_0045ab60); the shapeshift
-transform and the state 0x25 branch (hooked off); d2d's picking of units and colours (session/view.cpp's, not
+transform and the state 0x25 branch (hooked off); d2d's picking of other units and colours (session/view.cpp's, not
 callable from a test: compared by reading only).
 
-### Differs, not fixed
-
-By reading, `apps/d2d/session/view.cpp` (held):
-
-1. `view.others` not of your party, and `view.corpses`, should carry their
-   name in red text (colour 1) when Names and Party are on. d2d gives neither
-   a name. Seen by any single player with a corpse: game.exe writes your name
-   on it.
-2. Your own mark should be left out while you are dying or dead (hidden by
-   the death screen in practice).
+d2d's choice for players and corpses is `rules::automap_player_mark`, called by
+`ClientSession::automap_frame`; the marks fixture runs it, not the caller. A
+dead party member out of the near rooms keeps the mark, from the roster
+(FUN_0045ab60, which has no dead test: read, not run). That a corpse's name is
+its owner's is read too (the oracle hooks the names). A local co-op ghost is
+d2d's own and keeps its mark.
 
 ## Writing the .ma file (FUN_004584c0, FUN_00458200)
 

@@ -3,11 +3,12 @@
 // test-sources: apps/d2d/panels/automap.cpp apps/d2d/render/canvas.cpp apps/d2d/render/draw_list.cpp apps/d2d/common.cpp
 // test-includes: apps/d2d
 // Where draw_automap puts the unit marks and names, against game.exe's FUN_0045a860 / FUN_0045a7f0 /
-// FUN_0045a760: the 13-point shape's place, colour and order, each name's letters, place and colour, on the full map. The fixture holds only what the two agree on (Party on, no stranger or corpse
-// with Names on, your own mark last); mark pixels and letters off the screen
+// FUN_0045a760: the 13-point shape's place, colour and order, each name's letters, place and colour, on the full map. The fixture holds only what the two agree on (the kinds d2d has, your own
+// unit last); mark pixels and letters off the screen
 // aren't compared; elsewhere they differ
 // (docs/research/re/automap-verified.md).
-// Which unit gets a mark and its colour are the session's (view.cpp): not run here. game.exe's lines are
+// Which players are marked and named is rules::automap_player_mark, run here; how session/view.cpp calls it, and
+// which other units get a mark and their colours, are not. game.exe's lines are
 // rasterised as d2d's, so the line algorithm (FUN_004f6380) isn't compared. Needs no game data.
 #include "panels/automap.hpp"
 #include "render/canvas.hpp"
@@ -17,9 +18,11 @@
 
 #include "case_input.hpp"
 
+#include <automap_marks.hpp>
 #include <dc6.hpp>
 #include <font.hpp>
 
+#include <algorithm>
 #include <array>
 #include <cassert>
 #include <cstddef>
@@ -94,10 +97,17 @@ void load(Scene& scene) {
     scene.font_tiny = stand_in_font();
 }
 
+// A case line's player kind (tools/emu/automap_marks.py), who it is and whether it's dead.
+struct PlayerKind { std::string_view name; d2d::rules::AutomapPlayer who; bool dead; };
+constexpr std::array<PlayerKind, 6> kPlayers{ { { "self", d2d::rules::AutomapPlayer::self, false },
+    { "selfdying", d2d::rules::AutomapPlayer::self, true }, { "mate", d2d::rules::AutomapPlayer::mate, false },
+    { "stranger", d2d::rules::AutomapPlayer::stranger, false }, { "deadstranger", d2d::rules::AutomapPlayer::stranger, true },
+    { "corpse", d2d::rules::AutomapPlayer::corpse, true } } };
+
 // The mark colour a case line's kind of unit has in game.exe (FUN_00459bc0); d2d's session picks its own.
 int colour_of(std::string_view kind) {
-    constexpr std::pair<std::string_view, int> kKinds[]{ { "mate", 13 }, { "stranger", 11 }, { "corpse", 12 },
-                                                          { "npc", 16 }, { "pet", 14 }, { "portal", 18 } };
+    constexpr std::pair<std::string_view, int> kKinds[]{ { "mate", 13 }, { "stranger", 11 }, { "deadstranger", 11 },
+                                                          { "corpse", 12 }, { "npc", 16 }, { "pet", 14 }, { "portal", 18 } };
     for (const auto& [name, colour] : kKinds)
         if (kind == name) return colour;
     return -1;
@@ -127,14 +137,23 @@ Picture drawn(const Scene& scene, const std::string& line) {
         if (colon == std::string::npos || std::sscanf(unit.c_str() + colon + 1, "%d,%d", &x, &y) != 2)
             throw std::invalid_argument("a malformed unit: " + line);
         const auto kind = std::string_view(unit).substr(0, colon);
+        const auto* player = std::ranges::find(kPlayers, kind, &PlayerKind::name);
+        const auto shows = player == kPlayers.end() ? d2d::rules::AutomapPlayerMark{ true, 0 }
+                                                    : d2d::rules::automap_player_mark(player->who, player->dead, party != 0, names != 0);
+        if (player != kPlayers.end() && player->who == d2d::rules::AutomapPlayer::self) {
+            automap.self_shown = shows.shown;                    // draw_automap adds your own
+            continue;
+        }
+        if (!shows.shown) continue;
         const int colour = colour_of(kind);
-        if (colour < 0) continue;                                // your own: draw_automap adds it
+        if (colour < 0) throw std::invalid_argument("an unknown unit: " + line);
         const auto& rgb = kColours[std::size_t(colour - kFirstColour)];
-        // The names game.exe's hooks give (session/view.cpp picks d2d's).
+        // The names game.exe's hooks give: "Ann" a player's, "Akara" an NPC's.
         Automap::Mark mark{ cell_x(x, y), cell_y(x, y), { rgb[0], rgb[1], rgb[2] }, {}, {} };
-        if (names != 0 && (kind == "mate" || kind == "npc")) {
-            const auto& text = kTextColours[kind == "mate" ? 2 : 4];
-            mark.name = kind == "mate" ? "Ann" : "Akara";
+        const int text_colour = kind == "npc" && names != 0 ? 4 : shows.name_colour;
+        if (text_colour != 0) {
+            const auto& text = kTextColours[std::size_t(text_colour)];
+            mark.name = kind == "npc" ? "Akara" : "Ann";
             mark.name_rgb = { std::uint8_t(text[0]), std::uint8_t(text[1]), std::uint8_t(text[2]) };
         }
         automap.marks.push_back(std::move(mark));
@@ -208,8 +227,8 @@ Picture on_screen(Picture picture, const std::string& line) {
     int seq = 0, width = 0, height = 0;
     if (!(fields >> seq >> width >> height)) throw std::invalid_argument("a malformed case line: " + line);
     std::erase_if(picture.pixels, [&](const auto& pixel) {
-        const auto [x, y] = pixel.first;
-        return x < 0 || x >= width || y < 0 || y >= height;
+        const auto [column, row] = pixel.first;
+        return column < 0 || column >= width || row < 0 || row >= height;
     });
     std::erase_if(picture.letters, [&](const Letter& letter) {   // a glyph is 8 x 10
         return letter.left <= -8 || letter.left >= width || letter.top <= -10 || letter.top >= height;

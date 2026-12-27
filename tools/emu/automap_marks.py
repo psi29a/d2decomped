@@ -32,7 +32,7 @@ SHAPE = ((0, -1), (2, -2), (4, -1), (2, 0), (4, 1), (2, 2), (0, 1), (-2, 2), (-4
 COLOURS = {0x7A51B0: 10, 0x7A51B1: 11, 0x7A51B2: 12, 0x7A51B3: 13, 0x7A51B4: 14, 0x7A51B5: 15, 0x7A51B6: 16, 0x7A51B7: 17, 0x7A51B8: 18}
 KINDS = ("self", "selfdying", "mate", "stranger", "deadstranger", "corpse", "barecorpse", "npc", "statue", "monster", "dead",
          "hidden", "pet", "matepet", "strangerpet", "unlisted", "portal", "redportal", "redportalsealed", "bank", "shrine")
-INSIDE = ("mate", "stranger", "corpse", "npc", "pet", "portal")
+INSIDE = ("mate", "stranger", "deadstranger", "corpse", "npc", "pet", "portal")
 MUTANTS = ("no_mini_offset", "strangers_unnamed", "corpse_without_state", "screen_box", "rounded_px", "statue_white", "red_anywhere")
 
 
@@ -68,22 +68,20 @@ def scroll(W, H, mini, side, left, portraits, cx, cy):
 
 def gen(count, seed, inside=False):
     """Units of every kind round the player and past the mark box. `inside`: only what d2d's draw is compared on
-    (Party on, no stranger or corpse with
-    Names on, your own mark last)."""
+    (the kinds d2d has, your own unit
+    last)."""
     rng = random.Random(seed)
     for seq in range(count):
         W, H = rng.choice(((800, 600), (800, 600), (640, 480)))
         mini = rng.randrange(2)
         side, left, portraits = rng.choice((0, 0, 1, 2)), rng.randrange(2), rng.randrange(2)
         party, names = rng.randrange(2), rng.randrange(2)
-        if inside:
-            party = 1
         cx, cy = rng.randrange(-40000, 40000), rng.randrange(-40000, 40000)
         sx, sy, box = scroll(W, H, mini, side, left, portraits, cx, cy)
         div = 20 if mini else 10
         units = []
         for _ in range(rng.randrange(1, 10)):
-            kind = rng.choice(KINDS if not inside else INSIDE if not names else ("mate", "npc", "pet", "portal"))
+            kind = rng.choice(INSIDE if inside else KINDS)
             if rng.random() < 0.5:
                 at_x = rng.choice((box[0], box[1])) + rng.randrange(-20, 21)
                 at_y = rng.choice((box[2], box[3])) + rng.randrange(-20, 21)
@@ -92,7 +90,7 @@ def gen(count, seed, inside=False):
             x, y = (at_x + sx - 8) * div + rng.randrange(div), (at_y + sy + 8) * div + rng.randrange(div)
             units.append(f"{kind}:{x},{y}")
         if inside:
-            units.append(f"self:{cx},{cy}")            # your own mark: d2d draws it last
+            units.append(f"{rng.choice(('self', 'self', 'selfdying'))}:{cx},{cy}")   # you: d2d draws it last
         yield " ".join(map(str, (seq, W, H, mini, side, left, portraits, party, names, cx, cy))) + " " + ";".join(units)
 
 

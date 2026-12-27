@@ -58,6 +58,7 @@ struct Automap {
     bool portraits = false, covered = false;
     struct Mark { float x = 0, y = 0; std::array<int, 3> rgb{}; std::string name; std::array<std::uint8_t, 3> name_rgb{}; };
     std::vector<Mark> marks;
+    bool self_shown = true;       // your own mark: none while dying or dead (rules::automap_player_mark)
     std::vector<std::string> lines;
 };
 
