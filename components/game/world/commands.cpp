@@ -83,6 +83,16 @@ void merc_set_pass(const GameData& game_data, std::vector<d2d::d2s::Item>& items
         }
 }
 
+// The merc's whole-inventory relink (FUN_0055f500): each item's list off (FUN_006277f0) and on again
+// (FUN_00627910) in inventory order, which is `items`'; the list holds its gems, so an item's keys file as one.
+void relink_merc(const GameData& game_data, const std::vector<d2d::d2s::Item>& items, d2d::rules::HookFiling& filed) {
+    auto props = gear_hung_props(game_data, items);
+    d2d::rules::file_hooks(props, filed);
+    for (auto& given : props)
+        if (given.item >= 0) given.hung = std::uint64_t(std::ranges::find(items, given.item, &d2d::d2s::Item::id) - items.begin());
+    d2d::rules::relink_hooks(props, filed);
+}
+
 // A right skill set (FUN_005701b0, from C->S 0x3c's FUN_0054be70 and the
 // weapon switch): any but skill 5 (Left Hand Swing) clears state 0x55
 // (nomanaregen, 0x5701db), the one Prayer's paid pulses set.
@@ -901,6 +911,8 @@ auto World::apply(const Command& command, std::uint32_t now_ms) -> void {
                     worn.erase(found);
                     actor->held->location = d2d::d2s::item_location::kStored;
                     actor->held->slot = 0;
+                    d2d::rules::restamp_worn_sets(worn);                          // FUN_0055df00, then
+                    relink_merc(*game_data, worn, actor->merc_hook_filing);       // FUN_0055f500 on the merc (0x54d20c)
                 }
                 return;
             }

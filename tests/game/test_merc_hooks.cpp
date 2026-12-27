@@ -116,6 +116,22 @@ int main() try {
         world.apply(cmd::MercItem{ 0 }, 1000);
         assert((walk(world) == std::vector<int>{ kFreeze, kHowl }));
     }
+    {   // Taking one off relinks the rest in the order they joined, whatever went on last.
+        World world(&game_data, -1, -1);
+        outfit(world, field, { worn(1, body::kHead, 2, kHowl), worn(2, body::kTorso, 1, kFreeze), worn(3, body::kRightArm, 3, kStupid) });
+        assert((walk(world) == std::vector<int>{ kStupid, kHowl, kFreeze }));
+        world.apply(cmd::MercItem{ body::kRightArm }, 1000);
+        assert((walk(world) == std::vector<int>{ kFreeze, kHowl }));
+    }
+    {   // An item's gems are in its list, so the relink files its keys as one, smallest first.
+        World world(&game_data, -1, -1);
+        auto helm = worn(1, body::kHead, 0, kFreeze);
+        helm.socketed_items.emplace_back().props = { { kHowl, 0, 2 } };
+        outfit(world, field, { helm, worn(3, body::kRightArm, 0, kStupid) });
+        assert((walk(world) == std::vector<int>{ kStupid, kHowl, kFreeze }));
+        world.apply(cmd::MercItem{ body::kRightArm }, 1000);
+        assert((walk(world) == std::vector<int>{ kFreeze, kHowl }));
+    }
     std::puts("OK: merc hook filing order");
     return 0;
 } catch (const std::exception& error) {
