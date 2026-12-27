@@ -805,7 +805,9 @@ auto Fight::pets_turn(std::uint32_t now_ms, float elapsed, const Crowd& crowd, b
                 const auto sub = [](float cells) { return int(std::floor(cells * 5)); };
                 const int own_x = sub(unit.x), own_y = sub(unit.y), owner_x = sub(actor->player.x), owner_y = sub(actor->player.y);
                 const int gap = d2d::rules::near_distance(owner_x - own_x, owner_y - own_y, kind.size);
-                monster.walk_pct = std::max(kMonsterVelocityPct + pet.speed_pct, 25);   // its walk %: 75 + its stats' (FUN_00573cb0); monster_update's past the step
+                // Its walk %: 75 (FUN_00573cb0) + stat 0x43 on all its lists (FUN_00623f50, 0x624140: FUN_00625480), its
+                // buffs' and a boss's Holy Freeze list's too; monster_update's past the step.
+                monster.walk_pct = std::max(kMonsterVelocityPct + pet.speed_pct + pet_buff_stat(pet, d2d::d2s::kVelocityPercent), 25);
                 const auto walk_speed = cells_per_sec(float(kind.velocity)) * float(monster.walk_pct) / 100;
                 const int stride = int(std::lround(walk_speed * elapsed * 5 * 4096));
                 const int aidel = kind.diff[std::size_t(monster.difficulty)].aidel;
@@ -917,7 +919,7 @@ auto Fight::pets_turn(std::uint32_t now_ms, float elapsed, const Crowd& crowd, b
             monster.leader = -1;                                        // its leader is its owner (the step above), no pack
             // Its velocitypercent (Revive's, its buffs') and a curse's damage % on it as a monster's own (the walk %,
             // the swing); its damagepercent and to-hit % are in its stats already (summon_one).
-            monster.speed_pct = pet.speed_pct;
+            monster.speed_pct = pet.speed_pct + pet_buff_stat(pet, d2d::d2s::kVelocityPercent);
             monster.dmg_pct = std::max(pet_buff_stat(pet, d2d::d2s::kDamagePercent), -90);
             monster.given_to_hit = pet_buff_stat(pet, d2d::d2s::kToHitPercent);
             monster.given_fire = { pet_buff_stat(pet, d2d::d2s::kFireMinDamage), pet_buff_stat(pet, d2d::d2s::kFireMaxDamage) };

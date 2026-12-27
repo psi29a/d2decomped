@@ -22,7 +22,7 @@
 // lasts, it ends the frame after the next pulse, the -50 floor, Conviction's
 // defense cut joining the player's own armor %; with the game data, the frozen
 // Conviction cases and a new sequence's player holding no list, and the frozen merc Conviction, defense and Holy Freeze cases
-// and pet Holy Freeze cases.
+// and pet Holy Freeze cases, and a revived pet's walk under the list.
 
 #include <ai.hpp>
 #include <ai/units.hpp>
@@ -810,6 +810,61 @@ int frozen_pet_holy_freeze(const GameData& data, World& world) {
     return 0;
 }
 
+// A revived zombie (Revive, do 58) `off` cells west of its owner: 8 cells off, it walks to it (its owner step,
+// FUN_005b0ff0); within 0x14 subtiles it runs its MonStats think (monster_update). Its walk % is 75 + stat 0x43 on
+// all its lists (FUN_00623f50, 0x624140, FUN_00625480), so a boss's Holy Freeze list on it slows the walk, as it
+// does a summon's (pet_walk_pct). `level` 0: no list. Its walk % while walking and the cells it went in `frames`.
+std::pair<int, float> revived_walk(const GameData& data, World& world, int level, int frames, float off = 8) {
+    auto& fight = world.fight;
+    auto& hero = *world.actor;
+    const int revive = data.skills.by_name.at("Revive"), zombie = data.monsters.row("zombie1");
+    fight.skill_level = [revive](int skill) { return skill == revive ? 1 : 0; };
+    fight.skill_base = fight.skill_level;
+    fight.monsters.clear();
+    hero.pets.clear();
+    fight.monsters.emplace_back().type = zombie;   // the corpse
+    fight.summon_one(*data.skills.get(revive), zombie, 1, fight.calc_env(), hero.player.x - off, hero.player.y, 100000, 0);
+    fight.monsters.clear();
+    auto& pet = hero.pets.back();
+    pet.holy_freeze = { .skill = level ? data.skills.by_name.at("Holy Freeze") : -1, .level = level, .monster_level = 60, .until = 0xffffffffu };
+    fight.pet_buffs(pet);
+    const float from = pet.monster.unit.x;
+    int walk_pct = 0;
+    std::uint32_t now = 200000;
+    for (int frame = 0; frame < frames; ++frame, now += 40) {
+        fight.pets_turn(now, 0.04f, Crowd{}, false);
+        if (pet.monster.mode == "WL") walk_pct = pet.monster.walk_pct;
+    }
+    return { walk_pct, pet.monster.unit.x - from };
+}
+
+// A revived pet's walk under a boss's Holy Freeze: its owner step's walk and its own think's both take the list's
+// velocitypercent (floored at its coldeffect, FUN_0057af30), once.
+void revived_pet_holy_freeze(const GameData& data, World& world) {
+    Level open = *world.level;
+    std::ranges::fill(open.walk, std::uint16_t(0));
+    const Level* const was = world.level;
+    world.level = &open;
+    world.fight.enter(&open);
+    const auto [plain_pct, plain_went] = revived_walk(data, world, 0, 25);
+    const auto [slow_pct, slow_went] = revived_walk(data, world, 20, 25);
+    const auto& pet = world.actor->pets.back();
+    const int speed = Fight::pet_buff_stat(pet, d2d::d2s::kVelocityPercent);
+    std::printf("a revived zombie's walk: %d %% (%.2f cells), under Holy Freeze 20 (%d): %d %% (%.2f cells)\n", plain_pct, double(plain_went),
+                speed, slow_pct, double(slow_went));
+    if (speed >= 0 || speed < chill_pct(data, pet.monster) || plain_pct != std::max(75 + pet.speed_pct, 25) || slow_pct != std::max(plain_pct + speed, 25)
+        || !(plain_went > 0 && slow_went > 0 && slow_went < plain_went))
+        throw std::runtime_error("a revived pet's walk doesn't take its Holy Freeze list");
+    // Within 0x14 subtiles of its owner it thinks as its monster: monster_update's walk % takes the list once
+    // (Monster::speed_pct).
+    (void)revived_walk(data, world, 20, 25, 2);
+    if (const auto& settled = world.actor->pets.back(); settled.homing || settled.monster.speed_pct != settled.speed_pct + speed)
+        throw std::runtime_error("a revived pet's own think doesn't take its Holy Freeze list");
+    world.level = was;
+    world.fight.enter(was);
+    std::printf("OK: a revived pet's walk takes its Holy Freeze list\n");
+}
+
 }  // namespace
 
 int main(int argc, char** argv) try {
@@ -872,7 +927,9 @@ int main(int argc, char** argv) try {
         refused_merc_defense(*data, world);
         frozen_merc_defense(*data, world);
         frozen_merc_holy_freeze(*data, world);
-        return frozen_pet_holy_freeze(*data, world);
+        frozen_pet_holy_freeze(*data, world);
+        revived_pet_holy_freeze(*data, world);
+        return 0;
     }
     if (mode == "--merc-conviction") return merc_conviction_cases(*data, world, std::cin);
     if (mode == "--merc-holy-freeze") return merc_holy_freeze_cases(*data, world, std::cin);
