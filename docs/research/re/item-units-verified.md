@@ -125,3 +125,18 @@ being someone else.
 Not covered: the callees' work (the equipment check, the lists, the grids).
 d2d keeps each owner's items in a map (`session/item_reconcile.cpp`) with no
 unit, inventory or grid, so nothing is diffed.
+
+## The 0x9d action 0x15 handler (FUN_004c4c70)
+
+Only for a player unit (type 0) with an inventory; by the header's location
+byte (+8): 0, the client's own only, places the item on its page (page 0xff:
+removes and stops, returning 0); 1, anyone's, puts it on body slot +0x11
+(set lists on the item put on; categories 4 for slots 0xb / 0xc, else 3; the
+own player's cursor cleared unless header flag 8); 2, own only, takes the unit
+of that id off the body's side and puts the new item in the grid; 4, own only,
+onto the cursor. Anything else does nothing.
+
+Checked: `tools/emu/item_client_body.py` (4500 random cases, 62 call paths).
+
+Not covered: the callees and the dispatcher. d2d keeps only the equipped
+items of other players (`worn_item_heard`), so nothing is diffed.
