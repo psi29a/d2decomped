@@ -1211,7 +1211,7 @@ works it out locally; d2d's View gets it from its own World today.
 | — | 0x26 / 0x5a (chat, events) | **no field**: d2d's client takes 0x26 types 1 / 2 itself (`NetGame::chat`) |
 | — | 0x07 / 0x08 (rooms in play) | d2d reveals client-side; fine for drawing, but units only exist in rooms in play |
 | — | 0x20, 0x9e..0xa2 (other units' stats) | **no field** |
-| — | 0x63 known waypoints | d2d has them in the character; the packet overrides |
+| — | 0x63 known waypoints | d2d copies them into the character (scmd-client-verified.md) |
 
 ## What d2d needs
 

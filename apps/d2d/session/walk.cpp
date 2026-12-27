@@ -257,6 +257,12 @@ auto ClientSession::walk(const Mouse& mouse, bool over_ui, Audio& audio, std::ui
                 }
                 if (was_held && !hero.held) net_cursor = 0;            // the hand's item went back: none on the host's cursor
             }
+            // The waypoints the host says we have (0x63) are the menu's: FUN_0049cf90 fills its record from the
+            // packet, so one the host granted shows here too.
+            if (const auto known = std::exchange(net_game->waypoints_known, std::nullopt)) {
+                auto& record = hero.character.header.waypoints[std::size_t(hero.character.header.active_difficulty())];
+                std::ranges::copy_n(known->begin(), record.size(), record.begin());
+            }
             // A trade's end: the host sends our items again (a cancel, all
             // of them, new ids; live 2026-10-05): one item a spot, the last.
             if (net_game->trade_settling()) {

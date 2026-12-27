@@ -415,30 +415,19 @@ auto NetGame::handle(const d2d::net::Bytes& packet) -> void {
             stat_changes.push_back({ 10, std::int64_t(own->stamina) << 8, false });
         }
         break;
-    case 0x95:   // our life, mana, stamina and place: bits 8 id, 15, 15, 15, 16 x, 16 y
-    case 0x96: { // ... walk verify: 8 id, 15 stamina, 16 x, 16 y; 0x45da90, 0x45dbe0
-        const std::size_t skip = packet[0] == 0x96 ? 23 : 53;
-        if (size * 8 < skip + 32) break;
-        auto bits_at = [&](std::size_t first, int count) {
-            std::uint32_t value = 0;
-            for (int bit = 0; bit < count; ++bit) value |= std::uint32_t(packet[(first + std::size_t(bit)) / 8] >> ((first + std::size_t(bit)) % 8) & 1) << bit;
-            return value;
-        };
-        host_x = float(bits_at(skip, 16));
-        host_y = float(bits_at(skip + 16, 16));
-        spot_heard_ms = steady_ms();
-        if (packet[0] == 0x96) walked_ms = steady_ms();
-        // Life, mana, stamina: whole points, stats 6 / 8 / 10 take them << 8
-        // (FUN_0045d4b0); 0x96 has stamina alone.
-        if (packet[0] == 0x96) {
-            stat_changes.push_back({ 10, std::int64_t(bits_at(8, 15)) << 8, false });
-        } else {
-            stat_changes.push_back({ 6, std::int64_t(bits_at(8, 15)) << 8, false });
-            stat_changes.push_back({ 8, std::int64_t(bits_at(23, 15)) << 8, false });
-            stat_changes.push_back({ 10, std::int64_t(bits_at(38, 15)) << 8, false });
+    case 0x95:   // our life, mana, stamina and place; 0x45da90
+    case 0x96:   // ... walk verify: stamina and place alone; 0x45dbe0
+        if (const auto own = d2d::net::d2gs::s2c::own_vitals(packet)) {
+            host_x = float(own->x);
+            host_y = float(own->y);
+            spot_heard_ms = steady_ms();
+            if (packet[0] == 0x96) walked_ms = steady_ms();
+            // Whole points; stats 6 / 8 / 10 take them << 8 (FUN_0045d4b0).
+            if (own->life) stat_changes.push_back({ 6, std::int64_t(*own->life) << 8, false });
+            if (own->mana) stat_changes.push_back({ 8, std::int64_t(*own->mana) << 8, false });
+            stat_changes.push_back({ 10, std::int64_t(own->stamina) << 8, false });
         }
         break;
-    }
     case 0x51:   // assign object: +1 type (2), +2 id, +6 Objects.txt row, +8 x, +0xa y, +0xc mode
         if (size >= 12) {
             auto& unit = unit_at(packet[1], read_u32(packet, 2));
@@ -684,14 +673,9 @@ auto NetGame::handle(const d2d::net::Bytes& packet) -> void {
             unit.states.clear();
             unit.animation_states.clear();
             if (own) self_state_skills.clear();
-            d2d::net::d2gs::BitReader bits{std::span(packet).first(std::min<std::size_t>(size, packet[6])).subspan(7)};
-            for (;;) {
-                const int state = int(bits.read(8));
-                if (bits.cursor().overflow || state == 0xff) break;
+            for (const auto& [state, stats] : d2d::net::d2gs::s2c::state_snapshot(packet, stat_send_bits)) {
                 if (!std::ranges::contains(unit.states, state)) unit.states.push_back(state);
-                const auto stats = bits.read(1) ? d2d::net::d2gs::s2c::read_state_stats(bits, stat_send_bits)
-                                                : std::optional{d2d::net::d2gs::s2c::StateStats{}};
-                if (!stats || bits.cursor().overflow) break;
+                if (!stats) break;
                 if (!stats->animation.empty()) unit.animation_states.insert_or_assign(state, stats->animation);
                 if (own && stats->skill >= 0) self_state_skills.insert_or_assign(state, std::pair{ stats->skill, stats->level });
                 if (state == kCloakOfShadowsState)
@@ -915,7 +899,10 @@ auto NetGame::handle(const d2d::net::Bytes& packet) -> void {
         if (size >= 7) unit_at(packet[1], read_u32(packet, 2)).life = packet[6];
         break;
     case 0x63:   // the waypoint menu's open (FUN_0045e670): +1 its object, then our waypoints
-        if (size >= 5) waypoint_menu = read_u32(packet, 1);
+        if (const auto list = d2d::net::d2gs::s2c::waypoint_list(packet)) {
+            waypoint_menu = list->object;
+            waypoints_known = list->known;
+        }
         break;
     case 0x0a:   // remove: type, id (4: an item); a player's roster record stays (FUN_0045cc10 frees only the unit)
         if (size >= 6) {
