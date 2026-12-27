@@ -84,3 +84,16 @@ Checked: `tools/emu/npc_hire_list.py` and `World::hire_offers` /
 `World::hire_list` (`tests/game/test_npc_hire_list.cpp`): 20000 lists agree
 on the entries listed and on rerolling. d2d's class list (`World::tick`'s
 talk) was read, not run. Not covered: the roll (`tools/emu/hire.py`).
+
+## A healer on a pet (FUN_00578ca0, FUN_00578c20)
+
+Life below the maximum (signed) is set to it and sets the caller's flag.
+FUN_00578c20 walks every state (count at DataTables+0xc4): on, flagged by
+FUN_0063a460 and with a stat list, the list is removed and counts. Then
+poison (state 2) and freeze (state 1) the same. Unlike the well
+(FUN_005856a0), each removal sets the flag.
+
+Checked: `tools/emu/npc_heal_pet.py`, game.exe only. d2d's pet half is
+`Fight::cure`, changed by the open PR #1329, so it was not compared here; the
+player's half is `tools/emu/healer_refill.py`. Not covered: which states
+States.txt flags, the list removal itself, which units FUN_00574de0 walks.
