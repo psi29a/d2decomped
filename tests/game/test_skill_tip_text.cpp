@@ -1,17 +1,25 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // test-links: game
 // The skill buttons' tooltip (FUN_004ef990) on made-up rows and strings: the
-// Assassin's Attack has a line of its own. No game data.
+// Assassin's Attack has a line of its own. No game data. With `--sweep CASES`
+// (the game data needed), d2d's tooltips as tools/emu/skill_tip_sweep.py
+// prints game.exe's.
 #include <colour_text.hpp>
+#include <gamedata_load.hpp>
 #include <skill_text.hpp>
 
 #include "../test_data.hpp"
 #include "made_up_strings.hpp"
 
 #include <cstdio>
+#include <cstdlib>
 #include <exception>
+#include <filesystem>
+#include <fstream>
 #include <span>
 #include <string>
+#include <string_view>
+#include <vector>
 
 namespace {
 
@@ -51,9 +59,39 @@ int attack_button() {
     return failed;
 }
 
+// One sweep case per line: `kind skill level base synergy mastery clvl class
+// difficulty maxed item learned`; synergy is every other skill's level.
+int sweep(const std::filesystem::path& cases_path) {
+    const char* mpqs = std::getenv("D2_MPQ_DIR");
+    const char* patch = std::getenv("D2_PATCH_INSTALLER");
+    if (!mpqs) return D2D_TEST_SKIPPED;
+    auto data = d2d::game::load_game_data(mpqs, patch ? std::filesystem::path(patch) : std::filesystem::path{}, 0x1234);
+    if (!data) return 1;
+    std::ifstream cases(cases_path);
+    std::string kind;
+    int skill_id = 0, level = 0, base = 0, synergy = 0, mastery = 0, clvl = 0, unit_class = 0, difficulty = 0;
+    int maxed = 0, item = 0, learned = 0;
+    while (cases >> kind >> skill_id >> level >> base >> synergy >> mastery >> clvl >> unit_class >> difficulty >> maxed >> item >> learned) {
+        data->difficulty = difficulty;
+        d2d::rules::CalcEnv env;
+        env.clvl = clvl;
+        env.level = [&](int id) { return id == skill_id ? level : synergy; };
+        env.base_level = [&](int id) { return id == skill_id ? base : synergy; };
+        env.stat = [&](int stat) { return stat == 12 ? clvl : stat >= 329 && stat <= 332 ? mastery : 0; };
+        std::vector<d2d::game::TextLine> corner;   // a button's own box (FUN_004ed3f0)
+        const auto lines = kind == "button" ? d2d::game::skill_button_tip(*data, env, skill_id, level, &corner, unit_class)
+                                            : d2d::game::skill_tree_tip(*data, env, skill_id, level, maxed != 0, item != 0, learned != 0,
+                                                                        kind == "need");
+        std::printf("tip %s %d %d %d %d %d %d %s^%s\n", kind.c_str(), skill_id, level, base, synergy, mastery, difficulty, canonical(lines).c_str(),
+                    canonical(corner).c_str());
+    }
+    return 0;
+}
+
 }  // namespace
 
-int main() try {
+int main(int argc, char** argv) try {
+    if (argc > 2 && std::string_view(argv[1]) == "--sweep") return sweep(argv[2]);
     return attack_button() == 0 ? 0 : 1;
 } catch (const std::exception& error) {
     std::fprintf(stderr, "%s\n", error.what());
