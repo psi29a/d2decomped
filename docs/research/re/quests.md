@@ -1032,8 +1032,8 @@ is the View's working-out of record 9's log at the pickup.
 | 0x5ba15c | a3q4 | 3 | 1 | Meshif's with data +0xb | `GoldenBirdQuest::talk_closed` |
 | 0x5ba73d | a3q4 | 3 | 1 | the bird picked up, neither bit 0 nor 1 (`FUN_005ba6a0`) | `GoldenBirdQuest::picked_up` |
 | 0x5ba75d | a3q4 | 1 | 1 | the figurine picked up | `GoldenBirdQuest::picked_up`; a save's corpse's at the join not sent (whether the joiner is on the list then isn't traced) |
-| 0x5ba9d1 | a3q4 | 6 | 1 | the last carrier leaves, state under 4 (`LAB_005ba9a0`, +0xc4; data +0x15) | not ported (as a3q1's) |
-| 0x5baa5a | a3q4 | 1 / 3 | 1 | a joiner brings the first back with data +0x15 (`FUN_005ba9e0`, +0xd8) | not ported (as a3q1's) |
+| 0x5ba9d1 | a3q4 | 6 | 1 | the last quest item leaves, figurine made here, state under 4 (`LAB_005ba9a0`, +0xc4; data +0x15) | `GoldenBirdQuest::carrier_left` |
+| 0x5baa5a | a3q4 | 1 / 3 | 1 | a joiner brings the first back with data +0x15 (`FUN_005ba9e0`, +0xd8) | `GoldenBirdQuest::join_more` |
 | 0x5bac45 | a3q4 | 1 | 1 | its carrier's death at log 0 (`FUN_005bab60`) | `GoldenBirdQuest::killed` |
 | 0x5bb0ee | a3q5 | 2 | 1 | Ormus's talk closes after 594 (`LAB_005bb0c0`, data +4) | `BlackenedTempleQuest::talk_closed` |
 | 0x5bb1c0 | a3q5 | 2 | 0 | out of the docks told, log under 3 (`LAB_005bb120`) | `BlackenedTempleQuest::enter` |
