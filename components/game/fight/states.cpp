@@ -55,7 +55,9 @@ void end_state(const GameData& game_data, Monster& monster, Monster::SkillState&
     if (slot.swaps) ai_toggle(game_data, monster, 0);
     if (monster.own_level > 0 && slot.skill >= 0) {             // Conversion's end (FUN_005d01a0): its level and life back, life in proportion
         if (const auto* skill = game_data.skills.get(slot.skill); skill && skill->auratarget == "conversion") {
-            monster.hit_points = std::max(int(std::int64_t(monster.hit_points) * monster.own_max_life / std::max(monster.stats.hit_points, 1)), 1);
+            // life >> 8 x the old max over this one, MulDiv's 32-bit product and all (bugs.md 61), no fraction
+            monster.hit_points = std::max(d2d::rules::mul_div(monster.own_max_life, monster.hit_points - (monster.life_frac > 0), monster.stats.hit_points), 1);
+            monster.life_frac = 0;
             monster.stats.level = monster.own_level; monster.stats.hit_points = monster.own_max_life;
             monster.max_life_frac = monster.own_max_life_frac;
             if (monster.hit_points == monster.stats.hit_points) monster.life_frac = std::max(monster.life_frac, monster.max_life_frac);

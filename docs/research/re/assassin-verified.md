@@ -240,7 +240,16 @@ than the converted max**. Stats 0xc, 6 and 7 are written and list 0x6d
 removed. Then every list with flag 8 goes.
 
 Checked: `tools/emu/mind_blast_end.py` (1000 ends, every hooked call's
-arguments, FUN_00483360 for real).
+arguments, FUN_00483360 for real) against `tests/game/test_mind_blast_end.cpp`
+(`end_state`).
+
+Difference found and fixed: d2d did the proportion in 64 bits and from the
+life rounded up, keeping the fraction. game.exe takes life >> 8, drops the
+fraction, and its product wraps: old max x life over 2^31 (both about 46000,
+Hell's bigger monsters) ends the monster at 1 life. `end_state` now calls
+`rules::mul_div`; FUN_005d01a0 (read) takes the same call, so Conversion's end
+changes with it. It runs on the monster, whoever turned it (lead, partner,
+Shadow); a joined game has the host's.
 
 **Difference, not fixed** (strike.cpp and ai/units.hpp are held by open PRs):
 the clamp. A full-life monster out-levelling the caster ends at the converted
@@ -258,5 +267,4 @@ Not covered: what the hooked calls do.
 
 ## Not checked yet
 
-FUN_005d3880
-, FUN_005d3880 (prgdam 3, no 1.14d row).
+FUN_005d3880 (prgdam 3): no Skills.txt row of 1.14d's has it.
