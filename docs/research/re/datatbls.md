@@ -282,6 +282,7 @@ hooked; the oracle checks the loader's own pointer guards and writes.
 
 | Address | What |
 |---|---|
+| `FUN_0061c540` | Loads levels (0x220; more than 0x3ff is fatal, 199). Verified by `tools/emu/load_levels.py` |
 | `FUN_0061ddf0` | Returns `0x96c9f4` and puts `0x96c9f8` in ECX's slot |
 | `FUN_0061de00` | Loads leveldefs (0x9c), then `FUN_0061dd00` |
 | `FUN_0061e440` | Frees leveldefs and `0x96c9f4` (line 0x1d9) |
@@ -952,6 +953,12 @@ others alike.
   d2d reads that stat, so the oracle leaves that param out.
 * **FUN_00669130** (`load_cube.py`): every CubeMain.txt column, inputs and
   outputs compiled. cube.md has the record.
+* **FUN_0061c540** (`load_levels.py`): the Levels.txt columns d2d keeps in its
+  levels; the oracle's docstring lists the others. The loader counts each
+  monster list up to its first empty slot (`+0x33` mon, `+0x34` nmon, `+0x35`
+  umon) and keeps the texts of LevelName (`+0x16e`) and LevelWarp (`+0x1be`).
+  Its column list puts `camt1`..`camt4` all at `+0xdc`, so only the last
+  counts; 1.14d leaves the four blank.
 
 ## Fourteen more functions, run in the emulator
 
