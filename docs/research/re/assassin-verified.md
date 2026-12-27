@@ -229,7 +229,34 @@ not over 0, which row 277's (500 + 125 a level) can't give, so it stays.
 Not covered: the gate, the group and state code, the aurastats' values; the
 Shadow's cast (`shadow_cast`, the same length formula, read only).
 
+## The end of Mind Blast's conversion (FUN_005d7310)
+
+FUN_005d7430 files this callback on state 0x35; Conversion's own is
+FUN_005d01a0. The state comes off (FUN_00639db0). With list 0x6d, the old
+level is stat 0xb0 and the old max life >> 8 stat 0xb1: the new life is
+FUN_00483360(old max, life >> 8, converted max >> 8), a 32-bit product when it
+fits neither large branch ([bugs.md](bugs.md) 61), at least 1, and **no more
+than the converted max**. Stats 0xc, 6 and 7 are written and list 0x6d
+removed. Then every list with flag 8 goes.
+
+Checked: `tools/emu/mind_blast_end.py` (1000 ends, every hooked call's
+arguments, FUN_00483360 for real).
+
+**Difference, not fixed** (strike.cpp and ai/units.hpp are held by open PRs):
+the clamp. A full-life monster out-levelling the caster ends at the converted
+max (old max x caster level / its level), not its old max; FUN_005d01a0 has no
+clamp. d2d files Mind Blast's state as the Conversion skill's
+(`strike.cpp`, `spot`'s `kMindBlast` branch), so `end_state` can't tell them
+apart. The change: a `bool clamp_life` in `Monster::SkillState`
+(`ai/units.hpp`), set on the state Mind Blast pushes (not on one already
+there: game.exe keeps the first list's callback), and in `end_state`
+(`states.cpp`), before the max is restored, hold the new life to
+`monster.stats.hit_points`. It shows on any monster Mind Blast turns that is
+above the caster's level.
+
+Not covered: what the hooked calls do.
+
 ## Not checked yet
 
-FUN_005d7310
+FUN_005d3880
 , FUN_005d3880 (prgdam 3, no 1.14d row).
