@@ -26,4 +26,20 @@ namespace d2d::net::d2gs {
     return kShown[std::size_t(row)];
 }
 
+// The game a character asks to join.
+struct JoinedGame { bool expansion = false, hardcore = false; int difficulty = 0; };
+
+// The reason a host refuses a save by its status word (+0x24; the progression is its high byte), 0 when it fits: the first
+// check to fail decides (FUN_00569d80, its answer through 0x6e1208; tools/emu/player_status_check.py --inc).
+[[nodiscard]] constexpr std::uint32_t join_refusal(std::uint32_t status, const JoinedGame& game) {
+    const bool expansion = (status & 0x20) != 0, hardcore = (status & 4) != 0, died = (status & 8) != 0;
+    if (expansion != game.expansion) return expansion ? 0x18 : 0x17;
+    if (hardcore && died) return 0x15;
+    if (hardcore != game.hardcore) return hardcore ? 0x14 : 0x13;
+    const std::uint32_t acts_a_difficulty = expansion ? 5 : 4, progression = status >> 8 & 0x1f;
+    if (game.difficulty >= 2) return progression < 2 * acts_a_difficulty ? 0x12 : 0;
+    if (game.difficulty == 1) return progression < acts_a_difficulty ? 0x11 : 0;
+    return 0;
+}
+
 }  // namespace d2d::net::d2gs
