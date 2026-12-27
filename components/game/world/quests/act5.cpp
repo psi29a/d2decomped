@@ -364,8 +364,24 @@ auto World::act5_kill(const Fight::Kill& kill, std::uint32_t now_ms) -> void {
             }
         // Nihlathak (MonStats base 0x20e, bound to 0x22: FUN_0058b7a0).
         if (std::size_t(kill.type) < game_data->monsters.types.size() && game_data->monsters.types[std::size_t(kill.type)].base == d2d::rules::BetrayalQuest::kNihlathak) {
-            bool timer = false;                        // each player by him (FUN_0058b7a0's pass)
-            each_player([&](Player& player) { timer |= betrayal.killed(quests(), rooms_near(*game_data, *level, player.player.x, player.player.y, kill.x, kill.y)); });
+            // Every player in the game by him with the Prison of Ice done or due (FUN_0058b4a0), then each with bit 13
+            // brings their party in Act 5 with the same (LAB_0058b680, 0x58b5b0), then the rest bit 14 (LAB_0058b6d0).
+            bool timer = false;
+            if (betrayal.open) {
+                const auto has = [&](int quest, int bit) { return d2d::rules::quest::bit(quests(), quest, bit); };
+                const auto prison_done = [&] { return has(d2d::rules::PrisonQuest::kQuest, 0) || has(d2d::rules::PrisonQuest::kQuest, 1); };
+                each_in_game([&](Player& player, int) {
+                    if (prison_done() && level_of(player) == level && rooms_near(*game_data, *level, player.player.x, player.player.y, kill.x, kill.y))
+                        timer |= betrayal.killed(quests(), true);
+                });
+                std::vector<int> credited;
+                each_in_game([&](Player& player, int) { if (player.party >= 0 && has(d2d::rules::BetrayalQuest::kQuest, 13)) credited.push_back(player.party); });
+                each_in_game([&](Player& player, int their_act) {
+                    if (their_act == 4 && std::ranges::contains(credited, player.party) && prison_done() && !has(d2d::rules::BetrayalQuest::kQuest, 13))
+                        timer |= betrayal.killed(quests(), true);
+                });
+                each_in_game([&](Player&, int) { timer |= betrayal.killed(quests(), false); });
+            }
             // S->C 0x89 event 17 (0x46b4a0): he's torn apart, no corpse left.
             fight.start_show("nehlithakcontrol", kill.x, kill.y, now_ms);
             fight.start_show("nihlithak1", kill.x, kill.y, now_ms);
