@@ -3,8 +3,8 @@
 // test-sources: apps/d2d/panels/automap.cpp apps/d2d/render/canvas.cpp apps/d2d/render/draw_list.cpp apps/d2d/common.cpp
 // test-includes: apps/d2d
 // Where draw_automap puts the unit marks, against game.exe's FUN_0045a860 / FUN_0045a7f0: the 13-point shape's
-// place, colour and order, on the full map. The fixture holds only what the two agree on (client px whole on the
-// map, well inside the screen, no names, your own mark last); elsewhere they differ
+// place, colour and order, on the full map. The fixture holds only what the two agree on (the full map, well inside
+// the screen, no names, your own mark last); elsewhere they differ
 // (docs/research/re/automap-verified.md).
 // Which unit gets a mark and its colour are the session's (view.cpp): not run here. game.exe's lines are
 // rasterised as d2d's, so the line algorithm (FUN_004f6380) isn't compared. Needs no game data.

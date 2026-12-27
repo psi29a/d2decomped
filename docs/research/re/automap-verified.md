@@ -91,23 +91,21 @@ callable from a test: compared by reading only).
 ### Differs, not fixed
 
 `draw_automap`'s `mark` (`apps/d2d/panels/automap.cpp`). On 1500 cases of its own placement d2d differs on 1016
-(2026-12-27), and on none with 1-3 (tried locally, then reverted; off-screen
+(2026-12-27), and on none with these (tried locally, then reverted; off-screen
 pixels ignored):
 
-1. Truncate, don't round: `int(std::lround((unit_x - unit_y) * 80)) / divisor`
-   and the same for y. 1 px off otherwise.
-2. The box above instead of the clip rectangle; marks just off the top or
+1. The box above instead of the clip rectangle; marks just off the top or
    left, and round the mini map's edge.
-3. Mini map: draw at (x - 1, y + 5), return the unmoved spot for the name.
+2. Mini map: draw at (x - 1, y + 5), return the unmoved spot for the name.
    Every mini map mark is (1, -5) off, your own too.
 
 By reading, `apps/d2d/session/view.cpp` (held):
 
-4. `view.others` not of your party, and `view.corpses`, should carry their
+3. `view.others` not of your party, and `view.corpses`, should carry their
    name in red text (colour 1) when Names and Party are on. d2d gives neither
    a name. Seen by any single player with a corpse: game.exe writes your name
    on it.
-5. Your own mark should be left out while you are dying or dead (hidden by
+4. Your own mark should be left out while you are dying or dead (hidden by
    the death screen in practice).
 
 ## Writing the .ma file (FUN_004584c0, FUN_00458200)

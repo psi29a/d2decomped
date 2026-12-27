@@ -233,8 +233,9 @@ void draw_automap(const Canvas& framebuffer, const Scene& scene, const Automap& 
         return std::array<std::uint8_t, 3>{ colour.r, colour.g, colour.b };
     };
     const auto mark = [&](float unit_x, float unit_y, const std::array<std::uint8_t, 3>& colour) {
-        const int marker_x = int(std::lround((unit_x - unit_y) * 80 / float(divisor))) - scroll_x + 8;
-        const int marker_y = int(std::lround((unit_x + unit_y) * 40 / float(divisor))) - scroll_y - 8;
+        // The unit's client px over the divisor, toward zero (FUN_0045a860).
+        const int marker_x = int(std::lround((unit_x - unit_y) * 80)) / divisor - scroll_x + 8;
+        const int marker_y = int(std::lround((unit_x + unit_y) * 40)) / divisor - scroll_y - 8;
         if (marker_x < clip_x0 - 8 || marker_x > clip_x1 || marker_y < clip_y0 || marker_y > clip_y1) return std::pair{ -1, -1 };
         Pen pen(framebuffer, { colour[0], colour[1], colour[2], 0xFF });
         for (int i = 0; i + 1 < 13; ++i) {                   // Bresenham, like a D2GFX line
