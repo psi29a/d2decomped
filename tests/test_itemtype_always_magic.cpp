@@ -36,7 +36,8 @@ int main() try {
         tables.item_base["x"].level = 1;
         if (!has_type_row) {
             // No ItemTypes row reachable: d2d falls back to quality 2.
-            assert(made_quality(tables, "x", 1) == 2);
+            const int got = made_quality(tables, "x", 1);
+            assert(got == 2);
             continue;
         }
         tables.types["t"].always_magic = test.row_byte != 0;
