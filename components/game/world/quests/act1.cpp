@@ -64,8 +64,9 @@ auto World::act1_join() -> void {
 // goes unless anyone is listed on him. Listed, his talkers are reset
 // (FUN_00573180) and he stays, the departure left undone (+0x61 stays clear).
 // Each talker also gets FUN_00592880's 0x5d: their client can't click him
-// (LAB_004a2c70).
-// ponytail: his unit's end when Tristram unloads isn't traced.
+// (LAB_004a2c70). Kept so, he sleeps with Tristram's room and wakes with it as
+// any monster does (Levels SaveMonsters 1, MonStats2 restore 1: FUN_005431f0 ->
+// FUN_005421a0, back by FUN_005424f0); d2d's npc_states hold him meanwhile.
 auto World::cain_leaves_tristram() -> void {
         const Level* tristram = game_data->level(d2d::rules::CainQuest::kTristram);
         if (!tristram) return;
