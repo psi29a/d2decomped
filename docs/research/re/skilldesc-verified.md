@@ -33,3 +33,21 @@ Not covered: English only; a unit with no items, weapon, strength or
 dexterity; the tree's and buttons' box layout and font sizes; the font measure
 is stubbed. The scroll and tome count search (FUN_004a9a90 ..) runs on a unit
 with no inventory. Game text is never committed, so CI doesn't run this.
+
+## The line formats (FUN_004edea0 and SkillDesc.cpp under it)
+
+`tools/emu/skill_desc_lines.py` runs FUN_004edea0 on made-up records, strings
+and values, 24 lines a format: zeros, equal pairs, negatives, levels 1, 2, 20
+and 25, with and without the row's texts. It runs FUN_004ec090, 004ec140,
+004ec220, 004ec280, 004ec2e0, 004ec510, 004ec540, 004ec620, 004ec6f0,
+004ec740, 004ec7e0, 004ec900, 004ecc80, 004eccf0, 004ecf50, 004ed150 and
+004ed3f0 and the number formatters for real, and checks the unit, skill,
+level, missile and flags of each hooked call.
+`tests/game/test_skill_desc_lines.cpp` gives `desc_line` the same rows.
+
+Not covered: the hooked leaves (calcs, damage, length, attack rating, the
+summon's and missile's numbers have their own oracles or none); level 0, which
+no builder asks a line at; formats 44..46, 64, 65, 69, 74 and 75, which no
+1.14d row uses and d2d doesn't write; a colour that isn't one digit. Format 40
+runs with a %s text only: an empty %s argument ends FUN_005269d0's text there
+(0x526b38), d2d's `d2_format` goes on. No 1.14d row has one.
