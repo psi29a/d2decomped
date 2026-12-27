@@ -322,8 +322,8 @@ Assassin, a Shadow) goes on, by the used skill's record byte `+0x168`, Skills.tx
 `weapsel` (every 1.14d row's matches, read from the loaded tables in `tools/emu`,
 `drlg.boot()`): Double Swing, Double Throw, Frenzy and the
 Assassin's claw skills Fists of Fire, Dragon Claw, Claws of Thunder,
-Blades of Ice 3; Whirlwind 2; Dragon Talon, Dragon Tail, Dragon Flight 4;
-every other row 0):
+Blades of Ice 3; Whirlwind 2; Left Hand Throw, Left Hand Swing 1; Kick,
+Smite, Dragon Talon, Dragon Tail, Dragon Flight 4; every other row 0):
 - 0: the right-hand component's item (`d2d_inv_worn_by_component(inv, 5)`)
   when it's a weapon (ItemTypes 0x2d), else the left hand's (6).
 - 1: the left hand's.
