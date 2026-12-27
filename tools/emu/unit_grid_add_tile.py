@@ -26,8 +26,9 @@ one tile entry into the grid's array and links it into a cell. Read from
     004dd5c5  the cell, the first stack word: its +0x10 takes the slot when it is empty,
               and otherwise the walk reaches the last entry of that chain and links it
 
-The counter is stored before the slot is written, so a counter near 1900 puts its own
-slot over `[EDI+0xea64]`; one case starts there.
+The counter is stored before the slot is written; the slot of an accepted entry starts
+at `[EDI+4]` plus the counter times 20, below `[EDI+0xea64]` (only index 3000 would reach
+that field, and the 0xbb8 guard rejects it).
 
 ## Callers
 
@@ -49,8 +50,8 @@ Twelve model defects are planted and each has to be caught:
 `the_entry_link_keeps_what_was_there`.
 
 Eight fixed cases cover an empty chain, chains of one and two, the counter just below
-the limit and at it, a counter whose slot covers that field, no source object at all (the
-helper's zero branch) and a room that adds nothing. Random cases draw those shapes: 1000
+the limit and at it, an interior counter, no source object at all (the helper's zero
+branch) and a room that adds nothing. Random cases draw those shapes: 1000
 by default and `--seed 7 --count 4000`. The function leaves EAX unspecified on both of
 its exits, so the answer is not compared; the blocks are.
 
@@ -258,7 +259,7 @@ def fixed_cases():
         case(chain_length=2),                               # where the walk goes further
         case(counter=ENTRY_LIMIT - 1),                      # the last entry that fits
         case(counter=ENTRY_LIMIT),                          # a full array: nothing at all
-        case(counter=0x780),                                # a slot over its own counter
+        case(counter=0x780),                                # an entry in the middle of the array
         case(spots=None),                                   # no source object: zeros
         case(room_first=0, room_second=0),                  # a room that adds nothing
     ]
