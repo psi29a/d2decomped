@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // test-links: d2gs net
-// The client's 0xaa, 0x95, 0x96 and 0xb3 against game.exe's handlers (scmd_client_cases.inc,
-// tools/emu/scmd_client.py: FUN_0045efa0, FUN_0045da90, FUN_0045dbe0, FUN_0045c620): the states and their
+// The client's 0xaa, 0x95, 0x96, 0xb3 and 0x01 against game.exe's handlers (scmd_client_cases.inc,
+// tools/emu/scmd_client.py: FUN_0045efa0, FUN_0045da90, FUN_0045dbe0, FUN_0045c620, FUN_0045c8b0): the states and their
 // stats, our vitals and place, and the save joined from its chunks.
 #include <d2gs/exe_tables.hpp>
 #include <d2gs/frame.hpp>
@@ -60,6 +60,13 @@ auto vitals_text(const std::vector<std::uint8_t>& packet) -> std::string {
     return std::format("{} {} {} {} {}", maybe(got->life), maybe(got->mana), got->stamina, got->x, got->y);
 }
 
+// 0x01 as `difficulty flags`: the fields NetGame::handle keeps.
+auto flags_text(const std::vector<std::uint8_t>& packet) -> std::string {
+    const auto flags = s2c::game_flags(packet);
+    if (!flags || packet.size() < 2) return "unread";
+    return std::format("{} {}", packet[1], *flags);
+}
+
 // A join session fed 0xb3 chunks through the wire's framing (a made-up code: not game.exe's table).
 class Joiner {
 public:
@@ -104,7 +111,8 @@ int main() try {
     int checked = 0;
     for (const auto& row : kCases) {
         const auto packet = bytes_of(row.packet);
-        const auto said = row.kind == 's' ? snapshot_text(packet) : row.kind == 'v' ? vitals_text(packet) : joiner.feed(packet);
+        const auto said = row.kind == 's' ? snapshot_text(packet) : row.kind == 'v' ? vitals_text(packet)
+                          : row.kind == 'g' ? flags_text(packet) : joiner.feed(packet);
         if (said != row.expected) {
             std::fprintf(stderr, "packet %.*s:\n  game.exe %.*s\n  d2d      %s\n", int(row.packet.size()), row.packet.data(),
                          int(row.expected.size()), row.expected.data(), said.c_str());
