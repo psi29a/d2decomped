@@ -44,10 +44,10 @@ int main() try {
         const auto event = entry.event == 0 ? MenuEvent::kMove : entry.event == 1 ? MenuEvent::kPress : MenuEvent::kRelease;
         const auto step = menu.mouse_event(event, entry.x, entry.y, 0, 1000U + unsigned(entry.tick));
         const bool shut = event == MenuEvent::kPress && menu.pressed && !menu.takes_press(entry.x, entry.y);
-        if (menu.selected == entry.lit && step.run == entry.run && shut == (entry.shut != 0)) continue;
+        if (menu.selected == entry.lit && step.run == entry.run && step.sounds == (entry.sound != 0) && shut == (entry.shut != 0)) continue;
         ++failed;
-        std::fprintf(stderr, "menu %d, event %d at (%d, %d), %d ms: d2d lit %d run %d shut %d, game.exe %d %d %d\n", entry.menu, entry.event,
-                     entry.x, entry.y, entry.tick, menu.selected, step.run, int(shut), entry.lit, entry.run, entry.shut);
+        std::fprintf(stderr, "menu %d, event %d at (%d, %d), %d ms: d2d lit %d run %d sound %d shut %d, game.exe %d %d %d %d\n", entry.menu, entry.event,
+                     entry.x, entry.y, entry.tick, menu.selected, step.run, int(step.sounds), int(shut), entry.lit, entry.run, entry.sound, entry.shut);
     }
     if (failed) return 1;
     std::printf("ok: %zu events\n", sizeof(kCases) / sizeof(kCases[0]));

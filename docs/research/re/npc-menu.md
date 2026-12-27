@@ -283,8 +283,10 @@ rewritten from Clear Screen's two keys (key function 0x26, controls.md;
   d2d's mouse does the same: `menu_step` (apps/d2d/panels/npc_menu_mouse.hpp),
   `NpcMenuState::takes_press`; `test_npc_menu_click` has the oracle's cases
   (`npc_menu_click_cases.inc`). A finger's tap and a pad's A, which game.exe
-  hasn't got, run the line on the press, and off every line shut the menu.
-  **Not ported:** the moves are silent.
+  hasn't got, run the line on the press, and off every line shut the menu, in
+  silence.
+- A move or press onto a line that isn't the lit one plays Sounds.txt 1
+  (cursor_pass, `FUN_004b7200`); off every line, or back onto the lit line, none.
 - `FUN_004b7570` (EAX the message, one stack flag): takes it; with the
   flag, once the dialog has been drawn 5 times (`+0x54` ≥ 5, as Esc's
   `FUN_004b76d0`), the close callback `+0x60` and `FUN_00453ae0`.

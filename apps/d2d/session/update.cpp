@@ -260,7 +260,8 @@ auto ClientSession::update(const Canvas& framebuffer, const Mouse& frame_mouse, 
         if (npc_menu.npc >= 0) {
             if (!npc_menu.opened_ms) npc_menu.opened_ms = frame_ms;
             if (!by_mouse) npc_menu.track_mouse(mouse.x, mouse.y, menu_pad);
-            else if (npc_menu.mouse_moved(mouse.x, mouse.y)) npc_menu.mouse_event(MenuEvent::kMove, mouse.x, mouse.y, menu_pad, frame_ms);
+            else if (npc_menu.mouse_moved(mouse.x, mouse.y) && npc_menu.mouse_event(MenuEvent::kMove, mouse.x, mouse.y, menu_pad, frame_ms).sounds)
+                audio.play_sfx(*scene, d2d::rules::sound_ids::kCursorPass, 1.f, 0);
         }
         if (!gold_box && !game_menu.open) {
             // At most 255 units (the edit box's wchar buffer), each a code-page byte: the window is ANSI, so WM_CHAR
@@ -1043,7 +1044,7 @@ auto ClientSession::update(const Canvas& framebuffer, const Mouse& frame_mouse, 
                 menu_click = true;                        // the click is the menu's, not a walk
                 menu_press = true;                        // ... and its release (a store button under it)
                 if (!by_mouse) return npc_menu.line_at(mouse.x, mouse.y, menu_pad);
-                npc_menu.mouse_event(MenuEvent::kPress, mouse.x, mouse.y, menu_pad, frame_ms);
+                if (npc_menu.mouse_event(MenuEvent::kPress, mouse.x, mouse.y, menu_pad, frame_ms).sounds) audio.play_sfx(*scene, d2d::rules::sound_ids::kCursorPass, 1.f, 0);
                 if (npc_menu.pressed && !npc_menu.takes_press(mouse.x, mouse.y)) return -1;
             }
             if (!mouse.release_this_frame || !npc_menu.pressed) return std::nullopt;
