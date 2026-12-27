@@ -43,7 +43,7 @@ NEXT = {ITEMS: 0x0, MONSTERS: 0x58, OTHERS: 0x30}      # each list's record link
 SIZE = {ITEMS: 0x10, MONSTERS: 0x5C, OTHERS: 0x34}
 POOL_WORD = 0x00770000
 MUTATIONS = ("newest first among equal x", "drop the last of a class", "drop every one of a class",
-             "class not cut to 16 bits", "map AI never freed", "take leaves the node", "find makes a node")
+             "class not cut to 16 bits", "map AI never freed", "take leaves the node", "take frees nothing", "find makes a node")
 
 
 class Rig:
@@ -187,11 +187,10 @@ def run(rig, rng, wrong=None):
             got, want = list(rig.freed), model.drop(act, unit_type, asked)
         else:
             rig.room = (at_x, at_y, act)
+            node = rig.find(act, at_x, at_y, 0)
             machine.call(TAKE, rig.outs, rig.outs + 4, regs={"EAX": 0x1000, "EBX": rig.game})
-            got = machine.r32(rig.outs), machine.r32(rig.outs + 4)
-            want = model.take(act, at_x, at_y)
-            freed = [line for line, _ in rig.freed]
-            if len(freed) > 1 or freed not in ([], [0xB6]): return f"{said}: freed {freed}"
+            got = machine.r32(rig.outs), machine.r32(rig.outs + 4), rig.freed
+            want = *model.take(act, at_x, at_y), [(0xB6, node)] if node and wrong != "take frees nothing" else []
         if got != want: return f"{said}: game.exe {got}, model {want}"
         if rig.lists() != model.acts: return f"{said}: the lists differ"
     return None
