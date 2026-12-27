@@ -133,3 +133,38 @@ flat damage, SrcDam 128, no kick). d2d adds a charge on a landed blow
 
 Not covered: the to-hit's value, the roll, the blow; what reads flag 0x40 and
 d2d's choice of hand were not compared.
+
+## Dragon Claw (FUN_005d6340, FUN_005d6200)
+
+Each of the two sequence events: no target, nothing. FUN_005d6200 rolls at the
+skill's to-hit plus stat 0x145; on a hit it flags the record |= 2, adds the
+charges (FUN_005d3ac0), ED += calc1, the row's element (EType 0 on row 260, so
+none), the weapon's share (FUN_0057b7d0, SrcDam 128) and the charges' rest
+(FUN_005d3ba0), and stores the record with 0x80. FUN_005d6340 then releases
+the charges (FUN_005d5220) **before** it resolves the blow (FUN_0057d4f0), and
+clears unit flag +0xc4 0x40 on an even event, sets it on an odd one.
+
+**Difference, not fixed** (strike.cpp is held by an open PR): d2d releases
+after the blow lands for every skill but Attack (`released` needs `swing_skill
+== 0` in both of `strike.cpp`'s paths). The change: also true for
+`ServerDoFunction::kDragonClaw`. It shows when the release's own damage (Fists
+of Fire's area hit, Blades of Ice's) and the claw's blow meet on one target:
+which of the two gets the kill and in what order the seeds are drawn.
+
+Checked: `tools/emu/dragon_claw.py` (1000 dos). d2d was compared by reading.
+Not covered: the values of the to-hit, calcs and weapon roll; the other
+finishers' order.
+
+## The count's missile (FUN_005d3cf0)
+
+`srvmissile` a, b or c by the state's count, clamped to 1..3 (a row that is
+not progressive: a). It runs for real in `tools/emu/release_ring.py`; d2d's
+`Fight::prg` picks the same by the release's count (read, and the ring test
+for Fists of Fire's missing first missile). Not covered: a non-progressive
+row.
+
+## Not checked yet
+
+FUN_005d40f0 (the ring's path callback), FUN_005d5880 (the kick's record),
+FUN_005d6170 (the traps' do), FUN_005d7310 (the Conversion turn's end; not an
+Assassin skill), FUN_005d7a00, FUN_005d3880 (prgdam 3, no 1.14d row).
