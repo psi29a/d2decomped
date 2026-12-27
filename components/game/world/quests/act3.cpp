@@ -160,7 +160,10 @@ auto World::act3_said(int hc_idx, int message_string) -> void {
             give_item(Blade::kRing, now, Blade::kRingLevel[std::size_t(std::clamp(actor->character.header.active_difficulty(), 0, 2))], 6);
             d2d::log::info("The Blade of the Old Religion: Ormus's ring");
         }
-        if (blade_heard.merc) {
+        // None with a mercenary already (the expansion: a dead one too), as Kashya's (World::kashya_merc).
+        const auto& header = actor->character.header;
+        const bool has_merc = header.merc_seed && (actor->character.expansion || !header.merc_dead);
+        if (blade_heard.merc && !has_merc) {
             // FUN_00579180: the first one for hire, free, the list rolled anew.
             auto offers = hire_offers(act());
             if (!offers.empty()) {

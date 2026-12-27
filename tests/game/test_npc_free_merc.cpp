@@ -1,10 +1,13 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // test-links: game
 // Kashya's free mercenary (World::kashya_merc) against game.exe's FUN_00579180 answers: which listed
-// entry is taken, or none with a merc already (the expansion: a dead one too). Not compared: Asheara's
-// (World::act3_said, the same FUN_00579180) and the list's reroll. Needs no game data.
+// entry is taken, or none with a merc already (the expansion: a dead one too). Asheara's (World::act3_said, the
+// same FUN_00579180 at 0x5b94ce) by its merc rule alone. Not compared: the list's reroll. Needs no game data.
 // --cases FILE: the answers to the case lines of tools/emu/npc_free_merc.py.
 #include <d2s_items.hpp>
+#include <level.hpp>
+#include <level_ids.hpp>
+#include <quests_act3.hpp>
 #include <test_data.hpp>
 #include <world.hpp>
 
@@ -52,6 +55,24 @@ std::string answer(World& world, const std::string& line) {
     return std::to_string(seq) + " taken=" + std::to_string(taken);
 }
 
+// Whether Asheara's line 589 gives her free mercenary to a player with `merc` (0 none, 1 alive, 2 dead).
+bool asheara_gives(World& world, bool expansion, int merc) {
+    constexpr std::uint32_t kOwn = 0x77, kOffered = 0x2000;
+    auto& entries = world.hire_lists[2];
+    entries.clear();
+    entries.push_back({ 1, kOffered, true, false });
+    auto& character = world.actor->character;
+    character.expansion = expansion;
+    character.header.quests = {};
+    character.header.merc_seed = merc != 0 ? kOwn : 0U;
+    character.header.merc_dead = merc == 2;
+    world.blade = {};
+    world.act3_said(d2d::rules::BladeQuest::kAsheara, d2d::rules::BladeQuest::kAshearaMerc);
+    const bool given = character.header.merc_seed == kOffered;
+    assert(given || character.header.merc_seed == (merc != 0 ? kOwn : 0U));   // else theirs is untouched
+    return given;
+}
+
 struct OracleCase { const char* line; const char* expect; };
 constexpr OracleCase kOracleCases[] = {
 #include "npc_free_merc_cases.inc"
@@ -65,6 +86,8 @@ int main(int argc, char** argv) try {
     for (const int version : { 0, 100 }) {
         auto& row = test.data.rules.hirelings.emplace_back();
         row.version = version; row.act = 1; row.difficulty = 1; row.level = 3; row.names = 8;
+        auto& mage = test.data.rules.hirelings.emplace_back(row);
+        mage.act = 3;
     }
     World world(&test.data, -1, -1);
     auto& stats = world.actor->character.stats;
@@ -84,7 +107,15 @@ int main(int argc, char** argv) try {
             std::fprintf(stderr, "free merc: '%s': game.exe '%s', d2d '%s'\n", oracle_case.line, oracle_case.expect, got.c_str());
     }
     assert(wrong == 0);
-    std::puts("OK: Kashya's free mercenary (FUN_00579180)");
+    Level docks;
+    docks.id = d2d::rules::level_ids::kKurastDocks;
+    world.level = &docks;
+    for (const bool expansion : { false, true }) {
+        assert(asheara_gives(world, expansion, 0));
+        assert(!asheara_gives(world, expansion, 1));
+        assert(asheara_gives(world, expansion, 2) == !expansion);
+    }
+    std::puts("OK: Kashya's and Asheara's free mercenaries (FUN_00579180)");
     return 0;
 } catch (const std::exception& error) {
     std::fprintf(stderr, "test_npc_free_merc: %s\n", error.what());

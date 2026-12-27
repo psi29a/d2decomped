@@ -62,16 +62,8 @@ Not covered: FUN_00573270's merc, a spawn with no room (d2d always places),
 d2d rerolling a list this emptied only at its next use (game.exe draws the
 new names and picks at once).
 
-**Differs, not fixed** (`components/game/world/quests/act3.cpp` is held):
-Asheara's reward has no "already has a merc" test. d2d's `blade_heard.merc`
-branch in `World::act3_said` replaces the player's mercenary (checked by
-running `act3_said(252, 589)` with a live merc: its seed, type and experience
-became the offer's). It needs `World::kashya_merc`'s guard:
-
-```cpp
-const auto& header = actor->character.header;
-if (blade_heard.merc && !(header.merc_seed && (actor->character.expansion || !header.merc_dead))) {
-```
+d2d's Asheara (`World::act3_said`) had no "already has a merc" test and
+replaced the player's mercenary; fixed (the same test, its merc rule alone).
 
 ## The hire list (FUN_00576770, FUN_00577010)
 
