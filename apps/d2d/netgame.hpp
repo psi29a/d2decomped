@@ -175,6 +175,8 @@ struct NetGame {
     float self_x = 0, self_y = 0;     // where the host put us (0x15)
     float host_x = 0, host_y = 0;     // where the host has us now (0x95 / 0x96 / 0x18)
     std::uint32_t waypoint_menu = 0;  // the waypoint whose menu the host opened for us (0x63); 0x49 only then
+    // The host's known waypoints from the last 0x63, till the ClientSession takes them into the character.
+    std::optional<std::array<std::uint8_t, 14>> waypoints_known;
     std::uint32_t walked_ms = 0;      // the host's last word of our walk (0x96), steady ms: still walking
     std::unordered_map<std::uint64_t, Unit> units;
     // A monster command's life and hit class on the unit (S->C 0x69..0x6c, as FUN_004aff60 reads its s[2] / s[6]):

@@ -135,6 +135,11 @@ auto skill_level(std::span<const std::uint8_t> packet) -> std::optional<SkillLev
 struct SetSkill { std::uint32_t id = 0; bool left = false; std::uint16_t skill = 0; std::uint32_t item = 0; };
 auto set_skill(std::span<const std::uint8_t> packet) -> std::optional<SetSkill>;
 
+// 0x63: the waypoint menu's object and the host's known waypoints (bit n of byte n / 8); nullopt for a
+// record version game.exe stops on.
+struct WaypointList { std::uint32_t object = 0; std::array<std::uint8_t, 14> known{}; };
+auto waypoint_list(std::span<const std::uint8_t> packet) -> std::optional<WaypointList>;
+
 // 0x81: a merc assigned to its owner.
 struct MercAssign {
     std::uint8_t byte1 = 0;

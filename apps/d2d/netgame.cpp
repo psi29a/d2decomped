@@ -911,7 +911,10 @@ auto NetGame::handle(const d2d::net::Bytes& packet) -> void {
         if (size >= 7) unit_at(packet[1], read_u32(packet, 2)).life = packet[6];
         break;
     case 0x63:   // the waypoint menu's open (FUN_0045e670): +1 its object, then our waypoints
-        if (size >= 5) waypoint_menu = read_u32(packet, 1);
+        if (const auto list = d2d::net::d2gs::s2c::waypoint_list(packet)) {
+            waypoint_menu = list->object;
+            waypoints_known = list->known;
+        }
         break;
     case 0x0a:   // remove: type, id (4: an item); a player's roster record stays (FUN_0045cc10 frees only the unit)
         if (size >= 6) {

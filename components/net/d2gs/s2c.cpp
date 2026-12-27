@@ -6,6 +6,7 @@
 #include <d2gs/bit_buffer.hpp>
 #include <d2gs/wire.hpp>
 
+#include <algorithm>
 #include <cstddef>
 #include <cstdint>
 #include <optional>
@@ -117,6 +118,20 @@ auto skill_level(std::span<const std::uint8_t> packet) -> std::optional<SkillLev
 auto set_skill(std::span<const std::uint8_t> packet) -> std::optional<SetSkill> {
     if (packet.size() != 13 || packet[0] != 0x23) return std::nullopt;
     return SetSkill{ read_u32(packet, 2), packet[6] != 0, read_u16(packet, 7), read_u32(packet, 9) };
+}
+
+// FUN_0045e670 copies the 21 bytes to FUN_0049cf90, which keeps +1 (the object) and hands +5 (16 bytes: u16
+// version, 14 of bits) to FUN_00661030 over the menu's record: version 0x102 as sent, 0 or 0x101 all clear,
+// any other fatal; bit 0 (the Rogue Encampment) always set. The menu's rows come from that record alone
+// (FUN_0049c7f0) (tools/emu/scmd_client.py).
+auto waypoint_list(std::span<const std::uint8_t> packet) -> std::optional<WaypointList> {
+    if (packet.size() != 21 || packet[0] != 0x63) return std::nullopt;
+    const std::uint16_t version = read_u16(packet, 5);
+    if (version != 0 && version != 0x101 && version != 0x102) return std::nullopt;
+    WaypointList out{ .object = read_u32(packet, 1) };
+    if (version == 0x102) std::ranges::copy(packet.subspan(7), out.known.begin());
+    out.known[0] |= 1;
+    return out;
 }
 
 // FUN_0045e890: FUN_00478bb0(ECX the u32 at +8, EDX the u32 at +4, +1, u16 +2,
