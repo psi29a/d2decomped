@@ -6,7 +6,9 @@
 // prints game.exe's.
 #include <colour_text.hpp>
 #include <gamedata_load.hpp>
+#include <item_text.hpp>
 #include <skill_text.hpp>
+#include <skills.hpp>
 
 #include "../test_data.hpp"
 #include "made_up_strings.hpp"

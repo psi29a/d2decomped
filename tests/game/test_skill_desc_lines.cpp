@@ -4,6 +4,7 @@
 // FUN_004ed3f0) against game.exe's own answers on made-up rows
 // (tools/emu/skill_desc_lines.py). No game data.
 #include <skill_text.hpp>
+#include <skills.hpp>
 
 #include "../test_data.hpp"
 #include "made_up_strings.hpp"
@@ -12,6 +13,7 @@
 #include <cstdio>
 #include <exception>
 #include <string>
+#include <utility>
 #include <vector>
 
 namespace {

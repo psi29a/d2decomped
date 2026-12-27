@@ -22,14 +22,14 @@ inline d2d::tbl::Table made_up_table(const std::vector<Text>& texts) {
     constexpr std::size_t kHeader = 21, kNode = 17, kSlots = 30000;
     const std::size_t nodes = kHeader + kSlots * 2;
     std::vector<std::byte> bytes(nodes + texts.size() * kNode);
-    const auto put = [&](std::size_t at, std::uint32_t value, int width) {
-        for (int i = 0; i < width; ++i) bytes[at + std::size_t(i)] = std::byte((value >> (8 * i)) & 0xff);
+    const auto put = [&](std::size_t offset, std::uint32_t value, int width) {
+        for (int i = 0; i < width; ++i) bytes[offset + std::size_t(i)] = std::byte((value >> (8 * i)) & 0xff);
     };
     const auto append = [&](const std::string& text) {
-        const std::size_t at = bytes.size();
+        const std::size_t start = bytes.size();
         for (const char letter : text) bytes.push_back(std::byte(letter));
         bytes.push_back(std::byte{ 0 });
-        return at;
+        return start;
     };
     put(2, kSlots, 2);
     put(4, std::uint32_t(texts.size()), 4);
