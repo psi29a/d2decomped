@@ -20,3 +20,24 @@ indices out of the table, drop and use ids of -1, 0 and more) against d2d's
 
 Not covered: building the rows from the real tables; the callers; the drop
 sound (FUN_004c1d60), which is not in this set.
+
+## Into a grid (FUN_004c2970)
+
+Sets the item's position, adds it to the owner's inventory (FUN_0063b210;
+missing inventory asserts, line 0x413; a refusal ends there), places it on the
+page's grid (FUN_0063bcc0; a refusal ends there) and, for the client's own
+player, plays the item's drop sound (page 1) or takes the cursor away
+(otherwise). Page 3 (the Cube) with row code (+0x80) `hst ` or `qf2 ` starts
+the Transmute flash (FUN_0048a540).
+
+Checked: `tools/emu/item_client_place.py` (1520 cases; every hooked call's
+arguments). The codes that start the flash are frozen for
+`tests/test_transmute_flash_item.cpp`, which runs d2d's
+`rules::transmute_flash_item`. They agree.
+
+Not covered, and not compared: when the flash starts. d2d does not call this
+step; `watch_transmute_flash` (app code, not run by a test) starts it when a
+new staff or will id appears in the Cube, and never on the first look. In
+game.exe a flash started while the Cube is shut is drawn when it opens, unless
+closing the Cube stopped it; whether a join or load reaches this step was not
+traced.
