@@ -926,6 +926,12 @@ Oracle: `tools/emu/skill_sight.py` runs `FUN_0056f640` on 600 cases
 (start_sight.hpp), asked by `Fight::start_sight_open` in `cast_missile`,
 `cast_summon` and `cast` (`test_skill_sight_cast`).
 
+`FUN_0056f640` has two more callers, each testing from its own caster. A pet's cast (`FUN_005a75c0` ->
+`FUN_0056faf0` -> `FUN_0056f640`): a Shadow's Psychic Hammer and sentries (`Fight::shadow_cast`). An item's cast of
+a row with ItemCheckStart (flags bit 33, +8 & 2, the field table at `0x61682b`; `FUN_005fda80` `0x5fdc05..0x5fdc15`):
+of the 0x804 rows, stock 1.14d sets it on Hydra and Bone Prison (`Fight::item_cast`, `test_cast_sight`). Their
+start functions beyond this test aren't run for an item.
+
 ### Item charges (traced 2026-10-28)
 - Stat 0xcc (204, item_charged_skill): param skill << 6 | level, value
   max << 8 | left.
@@ -1785,7 +1791,12 @@ hooked: `tools/emu/skills_combat_helpers.py`. No d2d comparison.
   srvmissilea standing at the target point (within 100). Blizzard's centre
   (missile do **10**, FUN_005aea60) and Eruption's (**25**, FUN_005af880)
   call FUN_005a9820: every calc2 frames SubMissile1 at a random point
-  rand(2r) - r on each axis, r = calc1 - 1 (-6..5 subtiles at calc1 7). Meteor's centre hits (**14**, FUN_005aabb0) when
+  rand(2r) - r on each axis, r = calc1 - 1 (-6..5 subtiles at calc1 7), none where the spot's mask is set
+  (`FUN_0064cb30`: do 10 asks 5, do 25 0x45). These and missile do 14, 15, 26,
+  27, 28, 29 and 33 count FUN_0064a3b0's frames passed (Range less the frames left, which FUN_005ae1f0 takes
+  down after the do): 0 on a missile's first run, so a drop every N frames comes on 0, N, 2N and the recyclers
+  (29 / 33) heal on exactly Param1 (`tools/emu/missile_do_frames.py`, `test_missile_do_frames`). d2d's first
+  run of a player's missile is at age 1, so `Fight::missile_tick` counts age - 1. Meteor's centre hits (**14**, FUN_005aabb0) when
   its Range runs out (FUN_005adf10 with no unit): the skill's damage within
   sHitPar1 (else aurarange) subtiles (FUN_0056bad0), then FUN_005aaa90
   puts HitSubMissile1 at 18 offsets (x 0x6e2550, y 0x6e2598; every

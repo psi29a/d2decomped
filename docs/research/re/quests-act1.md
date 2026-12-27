@@ -376,6 +376,17 @@ while n < 5:
   (`FUN_005af240`) once, at Param1 + Param5 (140) frames left of its 300, if data +0x28 is 0.
 - FUN_005a9930 calls `FUN_0056d130(room, x, y, level, 0, 0x3c, 1)`: object 60, permanent red portal. Then FUN_0061aed0(room, 1).
 - The level should be 38 (0x26) from the missiles.bin param. This is inferred: the extracted Missiles.txt lacks the func columns.
+- The lightning. Do 17 (`FUN_005af240`): while the frames left (`FUN_0064a380`) are under Range - Param1 (260) and over
+  Param1 (40), and SubMissile1 (+0x18, `cairnstonessky`) is over 0, it calls `FUN_005a9820(game, Param3, SubMissile1, 5)`
+  with EAX = Param2 (+0x3c). That is Blizzard's drop (missiles.md): every 2nd frame passed, at rand(32) - 16 subtiles
+  off on each axis (x first) on the missile's seed set to {its subtile x + frames passed, 666}, none where mask 5 is
+  set (`FUN_0064cb30`): 109 drops over open ground. Each is a server missile (`FUN_0059fa30`, one game seed step) of
+  the cairnstones missile's owner, which is the player who lit the last stone (`FUN_00593710` 0x593a19: EDX =
+  argument +8), at its skill 0 and level 1. The row: lightning 1 to 6 (HitShift 8), do 1, Range 5, CollideType 3,
+  CollideKill, CollideFriend, no SrcDamage and no ToHit, so it strikes whoever it touches. `FUN_0057c6c0`'s hostility
+  check (0x57c6d5) takes nothing off the owner's side. Oracle: `tools/emu/cairn_sky.py` (`--mutation-check`);
+  d2d: `Fight::missile_tick`, `tests/game/test_cairn_sky.cpp`. Not ported: CollideFriend spends a sky missile on the
+  owner's side too (the owner, their merc, pets and party), unharmed.
 
 Re-created on join by stone InitFn 6, **FUN_005935e0** (not a Ghidra function; read from the disassembly):
 

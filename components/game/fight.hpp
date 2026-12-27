@@ -1373,8 +1373,9 @@ struct Fight {
     // (0), which goes in its place, silently.
     int ask(int skill, std::uint32_t now_ms);
     // The server start's line test (Skills.txt lineofsight): may the skill start at that point? A refusal pays
-    // nothing and plays no mode.
-    [[nodiscard]] bool start_sight_open(const d2d::rules::Skill& skill, float target_x, float target_y) const;
+    // nothing and plays no mode. `from`: a caster other than the acting player (a Shadow, a merc's item).
+    [[nodiscard]] bool start_sight_open(const d2d::rules::Skill& skill, float target_x, float target_y,
+                                        std::optional<std::pair<float, float>> from = {}) const;
     // The end of the swing skill's do: its delay (Skills.txt `delay`, frames) above 0 puts the player in
     // skilldelay till now plus it.
     void start_delay(std::uint32_t now_ms);

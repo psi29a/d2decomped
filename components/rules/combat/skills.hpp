@@ -312,6 +312,7 @@ struct Skill {
     bool attack_no_mana = false;
     bool warp = false;                     // warp (flags bit 0x26, FUN_00613f80 at 0x616282): Teleport, Dragon Flight
     int line_of_sight = 0;                 // lineofsight (+0x18f): the start's line test (start_sight.hpp), 0 none
+    bool item_check_start = false;         // ItemCheckStart (flags bit 33, +8 & 2): an item's cast runs the start too
     // restrict (+0x228) and State1..3 (+0x22a, FUN_00644060): 0 not in a restrict state (wolf, bear,
     // delerium), 2 in one and in one of the listed states, any other value anywhere.
     int restrict_form = 0;

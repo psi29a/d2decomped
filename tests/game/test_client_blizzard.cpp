@@ -35,6 +35,7 @@
 #include <exception>
 #include <filesystem>
 #include <fstream>
+#include <iterator>
 #include <set>
 #include <stdexcept>
 #include <string>
@@ -129,6 +130,9 @@ int real_fight() {
         caster.x = world.actor->player.x; caster.y = world.actor->player.y; caster.level = 1 + cast % 20;
         caster.to_x = (float(at_x + cast % 7 - 3) + 0.5f) / 5; caster.to_y = (float(at_y + cast % 5 - 2) + 0.5f) / 5;
         world.fight.fire(skill, now, caster);
+        // A cast's missile joins the flight at the end of its own frame (Fight::world), so its first run is the next one.
+        std::ranges::move(world.fight.pending, std::back_inserter(world.fight.missiles));
+        world.fight.pending.clear();
         for (int frame = 1; frame <= 110; ++frame) {
             now += kTickMs;
             world.fight.world(true, now, 0.04f, crowd);
@@ -166,7 +170,7 @@ int real_fight() {
     std::printf("casts 40: client shards %d (rows %zu), %d impacts, server shards %d, offsets %d..%d\n", client_shards, rows_seen.size(), impacts, server_shards,
                 *offsets.begin(), *offsets.rbegin());
     assert(client_shards > 0 && server_shards > 0 && rows_seen.size() == 4);
-    assert(impacts == client_shards * 21 / 25);                  // a cast's last 4 of 25 still fall as its 110 frames end
+    assert(impacts == client_shards * 22 / 25);                  // drops on 0, 4 .. 96 frames passed, 24 to fall: the last 3 of 25 still do as 110 end
     assert(*offsets.begin() >= -5 && *offsets.rbegin() <= 6 && offsets.contains(6));   // radius 7: -(r - 2)..(r - 1)
     return 0;
 }
