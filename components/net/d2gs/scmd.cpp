@@ -487,4 +487,50 @@ auto record(std::span<const std::uint8_t> filled, std::size_t size) -> Bytes {
     return { kept.begin(), kept.end() };
 }
 
+// FUN_0053bc90: FUN_0053bc50's fields under 0x08.
+auto map_hide(std::uint8_t level, std::uint16_t x, std::uint16_t y) -> Bytes {
+    Bytes out = map_reveal(level, x, y);
+    out[0] = 0x08;
+    return out;
+}
+
+// FUN_0053bcd0: DL, u8 a0, u32 a1, u8 a2, u16 a3 (+7), u16 a4 (+9).
+auto assign_warp(std::uint8_t id, std::uint8_t unit_type, std::uint32_t unit_id, std::uint8_t warp_class, Place place) -> Bytes {
+    Bytes out{ id, unit_type };
+    put_u32(out, unit_id);
+    put_u8(out, warp_class);
+    put_u16(out, place.x);
+    put_u16(out, place.y);
+    return out;
+}
+
+// FUN_0053bd10: DL, u8 a0, u32 a1, u16 a2 (+6), a3, a4 (+8, +0xa), u8 a5, a6. It first looks the unit up in the
+// client's game and stops on a fatal error (from 0x53bd41) without one; the caller here has the unit in hand.
+auto assign_object(std::uint8_t id, std::uint8_t unit_type, std::uint32_t unit_id, std::uint16_t object_class, Place place,
+                   std::uint8_t mode, std::uint8_t interact) -> Bytes {
+    Bytes out{ id, unit_type };
+    put_u32(out, unit_id);
+    put_u16(out, object_class);
+    put_u16(out, place.x);
+    put_u16(out, place.y);
+    put_u8(out, mode);
+    put_u8(out, interact);
+    return out;
+}
+
+// FUN_0053e260: 0xa7, DL, u32 a0, u8 a1.
+auto set_state(std::uint8_t unit_type, std::uint32_t unit_id, std::uint8_t state) -> Bytes {
+    Bytes out{ 0xa7, unit_type };
+    put_u32(out, unit_id);
+    put_u8(out, state);
+    return out;
+}
+
+// FUN_0053e290: the same under 0xa9.
+auto end_state(std::uint8_t unit_type, std::uint32_t unit_id, std::uint8_t state) -> Bytes {
+    Bytes out = set_state(unit_type, unit_id, state);
+    out[0] = 0xa9;
+    return out;
+}
+
 } // namespace d2d::net::d2gs::scmd

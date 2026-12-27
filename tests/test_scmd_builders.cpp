@@ -143,6 +143,19 @@ const std::map<unsigned, std::function<std::string(const Words&)>> kBuilders = {
       } },
     { 0x53dfb0, [](const Words& arg) { return to_hex(scmd::corpse(u8(arg[2]), arg[0], arg[1])); } },
     { 0x53e020, [](const Words&) { return to_hex(scmd::pong()); } },
+    // the unit batch: its arguments are the ones scmd_senders.py's header lists
+    { 0x53bc90, [](const Words& arg) { return to_hex(scmd::map_hide(u8(arg[0]), u16(arg[1]), u16(arg[2]))); } },
+    { 0x53bcd0,
+      [](const Words& arg) {
+          return to_hex(scmd::assign_warp(u8(arg[0]), u8(arg[1]), arg[2], u8(arg[3]), { u16(arg[4]), u16(arg[5]) }));
+      } },
+    { 0x53bd10,
+      [](const Words& arg) {
+          return to_hex(scmd::assign_object(u8(arg[0]), u8(arg[1]), arg[2], u16(arg[3]), { u16(arg[4]), u16(arg[5]) }, u8(arg[6]),
+                                            u8(arg[7])));
+      } },
+    { 0x53e260, [](const Words& arg) { return to_hex(scmd::set_state(u8(arg[0]), arg[1], u8(arg[2]))); } },
+    { 0x53e290, [](const Words& arg) { return to_hex(scmd::end_state(u8(arg[0]), arg[1], u8(arg[2]))); } },
 };
 
 // The copy builders: how many bytes of the caller's record each sends.

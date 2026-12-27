@@ -24,6 +24,8 @@ Then (their cases follow the others in the fixture): 0053b3d0, 0053bc50,
 bytes are the stack's: filled with 0xaa first), 0053dfb0, 0053dfe0 and the
 packet of 0053e8f0 (0x59, names of 0..19 bytes; the calls after its queue,
 0x53_7860 / 0x53_87C0 / 0x55_2F60, are hooked to 0, so 0x53_DA90 isn't reached).
+Then the unit batch, the builders that read units, rooms and lists (UnitRig says what is real and what scripted),
+each run over a stack filled with 0xaa so a byte it never writes shows: 0053bc90, 0053bcd0, 0053bd10, 0053e260, 0053e290.
 
 Hooked (their work is not claimed): 0x53_FD40 (game difficulty seed, returns a
 dword), 0x40_B430 / 0x40_B480 (pool, logged), 0x40_8A60 (fatal report, logged),
@@ -56,6 +58,7 @@ MUTATIONS = (
     "ushort-bound-0x100", "stat-bound-32-bit", "ushort-tier-0x100", "ushort-tier-0xfffe", "d2e0-null-byte-zero", "d2e0-null-id-zero",
     "d4d0-flag-id", "copy-one-short", "copy-d7e0-skips-tail", "bits-msb-first", "bits-width-14", "bits-size-no-round",
     "zero-packet-wrong-size", "null-edi-still-copies", "assign-name-15", "7e-tail-zero",
+    "object-unknown-sent",
 )
 mutation = None
 
@@ -359,11 +362,11 @@ def later_rig(rig):
         rig.later = True
 
 
-def call_filled(rig, address, stack, edx):
+def call_filled(rig, address, stack, edx, ecx=None):
     """A builder run with the stack below it filled with STACK_FILL (FUN_0053db70's unwritten bytes)."""
     top = mw.emu.STACK + mw.emu.STACK_SIZE - 0x1000
     rig.m.mu.mem_write(top - 0x200, bytes([STACK_FILL]) * 0x200)
-    return rig.call(address, stack, edx)
+    return rig.call(address, stack, edx, ecx)
 
 
 def call_assign(rig, rng):
@@ -649,6 +652,136 @@ def run_queue(rng, count):
     return cases + 1
 
 
+class UnitRig(Rig):
+    """The builders that read units. Real: the path getters, the client getter 0x55_31C0 with 0x62_21A0, the
+    skill list walk, the string copy. Scripted: unit lookups, stats, rooms, parties."""
+
+    def __init__(self):
+        """Build the machine and script the callees; `asked` logs what they were asked."""
+        super().__init__()
+        self.game = self.m.alloc(0x40)
+        self.m.w32(self.game + 0x1C, 0x3456_7890)
+        self.asked, self.units, self.rooms, self.levels = [], {}, {}, {}
+        self.stat = self.bonus = self.party = self.viewer = self.owner = self.leader = 0
+        self.script(0x53_87C0, 0, "game", ("ecx",), lambda _: self.game)
+        self.script(0x55_2F60, 1, "unit", ("ecx", "edx"), lambda e: self.units.get((self.reg("edx"), e.arg(0)), 0))
+        self.script(0x62_5480, 3, "stat", (), lambda _: self.stat)
+        self.script(0x55_4630, 0, "party", ("ecx",), lambda _: self.party)
+        self.script(0x53_7860, 2, "viewer", (), lambda _: self.viewer)
+        self.script(0x62_0BB0, 1, "room", (), lambda e: self.rooms[e.arg(0)])
+        self.script(0x55_2B10, 0, "portal-owner", ("ecx",), lambda _: self.owner)
+        self.script(0x57_4F80, 0, "pets", ("ecx", "edx"), lambda _: 0)
+        self.script(0x58_F0D0, 0, "leader", ("ecx",), lambda _: self.leader)
+        self.script(0x64_4300, 2, "bonus", (), lambda _: self.bonus)
+        self.script(0x64_42A0, 3, "level", (), lambda e: self.levels[e.arg(1)])
+
+    def reg(self, name):
+        """An incoming register."""
+        return self.m.mu.reg_read(mw.REGISTERS[name])
+
+    def script(self, address, nstack, name, regs, answer_with):
+        """Hook a callee: log (name, registers, stack words), answer with answer_with(emu)."""
+        def hook(current):
+            """Log the question, give the scripted answer."""
+            self.asked.append((name, *(self.reg(r) for r in regs), *(current.arg(i) for i in range(nstack))))
+            return answer_with(current)
+        self.m.hook(address, hook, nstack)
+
+    def _report(self, current):
+        """The fatal report with its source line: one site can serve several checks."""
+        self.fatals.append((current.arg(0), current.arg(1), current.arg(2)))
+
+    def make(self, rng, kind, size=0xB0, **fields):
+        """A unit (or any block) of random bytes: its type at +0, then `x14=value` words."""
+        block = self.m.alloc(size)
+        self.m.mu.mem_write(block, rng.randbytes(size))
+        self.m.w32(block, kind)
+        for name, value in fields.items():
+            self.m.w32(block + int(name[1:], 16), value)
+        return block
+
+    def run(self, address, stack, edx, ecx=None):
+        """One builder over a stack filled with STACK_FILL: (queued, fatals), the scripted callees' log cleared."""
+        self.asked.clear()
+        self.w.log.clear()
+        queued, fatals, _ = call_filled(self, address, stack, edx, ecx)
+        return queued, fatals
+
+
+def pick(index, edges, rng, other=None):
+    """Every edge value once, in turn, then random ones: no boundary is left to chance."""
+    return edges[index] if index < len(edges) else other() if other else rand_word(rng)
+
+
+def sent(rig, packet, client=None):
+    """What a run that queued one packet looks like."""
+    return [(rig.client if client is None else client, bytes(packet), len(packet))], []
+
+
+def text(rng, length):
+    """`length` random non-zero bytes."""
+    return bytes(rng.randrange(1, 256) for _ in range(length))
+
+
+def shown(data):
+    """A byte string as a fixture argument (`-` for none)."""
+    return data.hex() or "-"
+
+
+FIXED_UNITS = {
+    0x53_BC90: (2, 6, [(0, 1, 0x08), (1, 2, "a0"), (3, 2, "a1"), (5, 1, "dl")]),
+    0x53_BCD0: (5, 0xB, [(0, 1, "dl"), (1, 1, "a0"), (2, 4, "a1"), (6, 1, "a2"), (7, 2, "a3"), (9, 2, "a4")]),
+    0x53_E260: (2, 7, [(0, 1, 0xA7), (1, 1, "dl"), (2, 4, "a0"), (6, 1, "a1")]),
+    0x53_E290: (2, 7, [(0, 1, 0xA9), (1, 1, "dl"), (2, 4, "a0"), (6, 1, "a1")]),
+}
+
+
+def fixed_layouts(rig, rng, count, layouts):
+    """The unit batch's builders that look nothing up."""
+    for address, (nstack, size, fields) in layouts.items():
+        for _ in range(count):
+            edx = rand_word(rng)
+            stack = [rand_word(rng) for _ in range(nstack)]
+            got = rig.run(address, stack, edx)
+            check((got, rig.asked), (sent(rig, fixed_model((size, fields), edx, stack)), []), f"{address:#x}")
+            yield address, [edx, *stack], got
+
+
+def fixed_cases(rig, rng, count):
+    """0x08, 0x09, 0xa7 and 0xa9."""
+    yield from fixed_layouts(rig, rng, count, FIXED_UNITS)
+
+
+def object_cases(rig, rng, count):
+    """FUN_0053bd10: 0x51 for a unit the client's game has, else fatal (line 0x341)."""
+    for index in range(count):
+        edx = rand_word(rng)
+        stack = [rand_word(rng) for _ in range(7)]
+        known = index % 8 != 7
+        rig.units = {(stack[0] & 0xFF, stack[1]): 0x1000} if known else {}
+        got = rig.run(0x53_BD10, stack, edx)
+        layout = [(0, 1, "dl"), (1, 1, "a0"), (2, 4, "a1"), (6, 2, "a2"), (8, 2, "a3"), (0xA, 2, "a4"), (0xC, 1, "a5"),
+                  (0xD, 1, "a6")]
+        want = sent(rig, fixed_model((0xE, layout), edx, stack))
+        if not known and not mut("object-unknown-sent"):
+            want = [], [(FILE_STR, 0x53_BD41, 0x341)]
+        check((got, rig.asked), (want, [("game", rig.client), ("unit", rig.game, stack[0] & 0xFF, stack[1])]), "0x53bd10")
+        if known:
+            yield 0x53_BD10, [edx, *stack], got
+
+
+UNIT_GROUPS = (
+    fixed_cases, object_cases,
+)
+
+
+def unit_cases(count):
+    """The unit batch, each case checked: yields (address, the fixture's arguments, game.exe's answer)."""
+    rig = UnitRig()
+    for group in UNIT_GROUPS:       # a seed each: a new group leaves the others' cases as they are
+        yield from group(rig, random.Random(group.__name__), count)
+
+
 def answer(queued, fatals):
     """One builder run as the test reads it: the packet's hex, `fatal <site>`, or `-` for nothing queued."""
     if fatals:
@@ -784,6 +917,9 @@ def fixture_lines(rng, count):
     for _ in range(count):
         args, name, queued, fatals = call_assign(rig, rng)
         lines.append(f"{ASSIGN_PLAYER:x} {' '.join(f'{a:x}' for a in args)} {name.hex() or '-'} | {answer(queued, fatals)}")
+    for address, args, (queued, fatals) in unit_cases(count // 2):
+        shown_args = " ".join(arg if isinstance(arg, str) else f"{arg:x}" for arg in args)
+        lines.append(f"{address:x} {shown_args} | {answer(queued, fatals)}")
     return lines
 
 
@@ -799,6 +935,8 @@ def inc(count):
     print("// tail block's length before (-1: no block) and the packet's size, answered `append` or `new` and the")
     print("// length after. Then the later batch: its fixed layouts and copies (53c8d0, 53d700, 53dfe0) as above;")
     print("// 53db70 with the stack filled with 0xaa; 53e8f0: EDX, stack words 0, 2, 3, then the name's bytes (- none).")
+    print("// Then the unit batch, over a stack filled with 0xaa: 53bc90, 53bcd0, 53bd10, 53e260, 53e290 as a builder (-")
+    print("// an empty string).")
     for line in lines:
         print(f'    "{line}",')
 
@@ -817,6 +955,7 @@ def run_all():
     cases += run_bits(rig, rng, 80)
     cases += run_queue(rng, 150)
     cases += run_later(rig, rng, 60)
+    cases += sum(1 for _ in unit_cases(60))
     return cases
 
 

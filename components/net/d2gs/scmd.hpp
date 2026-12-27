@@ -132,4 +132,18 @@ auto assign_player(std::uint32_t player_id, std::uint8_t class_id, std::span<con
 // (its first byte is the id): 0x53 act data, 0x2c, 0x50, 0x58, 0x63 ...
 auto record(std::span<const std::uint8_t> filled, std::size_t size) -> Bytes;
 
+// A place in subtiles, as the packets carry it.
+struct Place { std::uint16_t x = 0, y = 0; };
+
+// 0x08 map hide: map_reveal's fields.
+auto map_hide(std::uint8_t level, std::uint16_t x, std::uint16_t y) -> Bytes;
+// 0x09 assign warp: its LvlWarp row.
+auto assign_warp(std::uint8_t id, std::uint8_t unit_type, std::uint32_t unit_id, std::uint8_t warp_class, Place place) -> Bytes;
+// 0x51 assign object: its Objects.txt row, mode and interact type.
+auto assign_object(std::uint8_t id, std::uint8_t unit_type, std::uint32_t unit_id, std::uint16_t object_class, Place place,
+                   std::uint8_t mode, std::uint8_t interact) -> Bytes;
+// 0xa7 a state set without stats, 0xa9 a state ended.
+auto set_state(std::uint8_t unit_type, std::uint32_t unit_id, std::uint8_t state) -> Bytes;
+auto end_state(std::uint8_t unit_type, std::uint32_t unit_id, std::uint8_t state) -> Bytes;
+
 } // namespace d2d::net::d2gs::scmd
