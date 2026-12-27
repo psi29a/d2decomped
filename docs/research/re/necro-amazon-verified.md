@@ -96,28 +96,31 @@ Not covered: the walk's rooms and aurafilter, the state's end.
 - **FUN_005db150** puts the state (FUN_0056e970) on the unit: the skill and
   level, `auralen` frames, `aurastat1` with its value, no end callback.
 
-No seed function is called. `tools/emu/ama_inner_sight.py` runs both and
-freezes `tests/ama_inner_sight_cases.inc`; `test_ama_inner_sight` compares
-`Fight::spot` on evil plain monsters on the radius, past it and dead.
+- **The walk** (FUN_0056b7e0, FUN_0056b3e0) takes a monster within the radius
+  that the row's filter lets and, with that word 1, has no MonStats `noAura`
+  (FUN_00457490 0x1b). The filters are 0x8583 (Inner Sight: living, selectable,
+  out of town, enemies) and 0xc583 (Slow Missiles: the same and no bosses,
+  0x4000). A converted monster is on the caster's side and passed by.
 
-**Difference (not fixed: strike.cpp is another open PR's).** d2d's do 6 goes
-through `within`, which asks only `targetable` and the radius: no aurafilter,
-no noAura. game.exe's filters are 0x8583 (Inner Sight: enemies only) and
-0xc583 (Slow Missiles: enemies only and **no bosses**, 0x4000). So in d2d Slow
-Missiles lands on act bosses, and both land on a converted monster, which
-game.exe passes by. Hostile players are in both filters and d2d's do 6 takes
-none. The change, in `Fight::spot`'s `put` lambda:
+No seed function is called. `tools/emu/ama_inner_sight.py` runs all four and
+freezes `tests/ama_inner_sight_cases.inc` and
+`tests/ama_inner_sight_walk_cases.inc`; `test_ama_inner_sight` compares
+`Fight::spot`, cast by the player and by the merc (Hireling.txt's Rogue casts
+Inner Sight through it). d2d's walk asked only `targetable` and the radius
+until this check: Slow Missiles landed on act bosses, and both on converted
+and `noAura` monsters. A co-op partner casts through the same `spot` as the
+lead player, and the host runs it for a joined game.
 
-```cpp
-// FUN_0056b7e0's filter and its noAura skip (do 6, FUN_005db1c0).
-if (skill.srvdofunc == ServerDoFunction::kStateAroundCaster) {
-    const auto* type_info = mon_type_at(*game_data, monster.type);
-    if (!aura_takes(skill, monster, caster.x, caster.y, monster.align == 2) || (type_info && type_info->no_aura)) return;
-}
-```
+**Hostile players aren't taken** (both filters have 0x1). d2d has no place for
+this state on another player: `Hero::curses` holds a monster's curse,
+`Hero::marks` a missile hit's state, and neither a player's state. It needs a
+slot there (fight.hpp), its `armorclass` read into the struck player's defence,
+Slow Missiles' effect on that player's missiles, and the state in its view. The
+Necromancer's curses (do 30, `aurafilter` 0x3 for Amplify Damage and the rest
+of that kind) reach no player in d2d either.
 
-Also not covered: the walk itself (`area_walk.py`, `aura_filter.py`), the
-stat's effect on the monster (its defence, its missiles' speed).
+Also not covered: the walk's rooms, the stat's effect on the monster (its
+defence, its missiles' speed).
 
 ## Impale's price: FUN_005daa40
 

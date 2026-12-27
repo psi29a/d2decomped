@@ -2456,6 +2456,12 @@ auto Fight::spot(const d2d::rules::Skill& skill, std::uint32_t now_ms, const Cas
                     // Confuse (FUN_005c3d50): evil, hostile, alive, and FUN_0056e2f0's test.
                     if (skill.srvdofunc == ServerDoFunction::kConfuse && (monster.align || !monster.alive() || !swaps_ai(*game_data, monster))) return;
                     if (special && (monster.align == 1 || !swaps_ai(*game_data, monster))) return;
+                    // Do 6's walk (FUN_0056b7e0) takes what its aurafilter does (FUN_0056b3e0; enemies only, so no
+                    // converted monster) and passes MonStats noAura by. The player, the merc (Inner Sight) alike.
+                    if (skill.srvdofunc == ServerDoFunction::kStateAroundCaster) {
+                        const auto* type_info = mon_type_at(*game_data, monster.type);
+                        if (!aura_takes(skill, monster, caster.x, caster.y, monster.align == 2) || (type_info && type_info->no_aura)) return;
+                    }
                     if (!put_state(*game_data, monster, { skill.id, lvl, until, special != 0 }, now_ms)) return;
                     if (special) ai_toggle(*game_data, monster, special);
                     if (skill.srvdofunc == ServerDoFunction::kConfuse) { monster.align = 1; set(monster, 3, 0); }
