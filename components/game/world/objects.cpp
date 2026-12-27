@@ -299,6 +299,10 @@ auto World::operate(int npc_index, std::uint32_t now_ms, int force ) -> void {  
             actor->player.path.clear(); actor->player.walking = false;
             actor->player.goal_x = spot_x; actor->player.goal_y = spot_y;
             actor->interact_npc = -1;
+            // The arrival (FUN_00554ea0): a footstep, the spot the pets' searches start at, and the pets (FUN_005754b0).
+            fight.footstep(spot->first, spot->second, now_ms);
+            actor->warp_spot = *spot;
+            fight.pets_relocate(level, level, spot_x, spot_y, now_ms);
             bring_party(level, level, spot_x, spot_y, true, false);   // one screen: the party with them (the leash would undo a lone jump)
             d2d::log::info("teleport pad {} -> {}", npc_index, target);
             return;

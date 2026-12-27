@@ -15,10 +15,15 @@ is in the case's blocked set), the move FUN_00554ea0 and what follows it
 The pad chosen is checked on every room layout: another object of the same
 class in the pad's room list, else in the near rooms in list order, the pad's
 own room skipped there. The landing is checked on random blocked sets.
+The move itself, FUN_00554ea0 for a player, runs for real from every cursor of
+its footstep ring: the second search (the player's size), the arrival spot
+(+0x148 / +0x14c of the player's data), the ring's next slot and the pets'
+FUN_005754b0.
+
 `inc` prints blocked sets and game.exe's landings for d2d
 (tests/game/test_teleport_pads.cpp).
 """
-# gaps-runs: 0x581bf0 0x581b50
+# gaps-runs: 0x581bf0 0x581b50 0x554ea0
 import itertools
 import random
 import struct
@@ -31,6 +36,7 @@ PAD_OPERATE = 0x581BF0
 PAD_X, PAD_Y = 500, 600
 CLASS = 192
 MUTANTS = ("lands_on_blocked", "size_one", "near_first", "any_class", "self_taken")
+ARRIVAL_MUTANTS = ("no_footstep", "cursor_stays", "pets_left")
 
 
 def need(cond, what):
@@ -172,6 +178,51 @@ def blocked_sets(count, seed):
         yield tuple((dx, dy) for dy in range(-reach, reach + 1) for dx in range(-reach, reach + 1))
 
 
+def arrivals(exe=None):
+    """FUN_00554ea0 for a player from each cursor: (cursor, spot, what game.exe wrote)."""
+    e = emu.Emu(exe=exe)
+    game, player, room, path, data = e.alloc(0x200), e.alloc(0x200), e.alloc(0x100), e.alloc(0x40), e.alloc(0x200)
+    e.w32(player + 0x2C, path)
+    calls = []
+
+    def search(e):
+        """FUN_0064e7b0(room, &spot, size 2, 0x1c09, 0): the spot moved a subtile on."""
+        need((e.arg(0), e.arg(2), e.arg(3), e.arg(4)) == (room, 2, 0x1C09, 0), "second search args")
+        x, y = struct.unpack("<ii", e.read(e.arg(1), 8))
+        e.mu.mem_write(e.arg(1), struct.pack("<ii", x + 1, y + 1))
+        return room
+
+    e.hook(0x620BB0, lambda e: room, 1)
+    e.hook(0x620510, lambda e: 2, 1)
+    e.hook(0x64E7B0, search, 5)
+    e.hook(0x650BE0, lambda e: 1, 5)
+    e.hook(0x6221A0, lambda e: data, 1)
+    e.hook(0x5754B0, lambda e: calls.append((e.arg(0), e.arg(1))) or 0, 2)
+    e.hook(0x5531C0, lambda e: 0, 1)
+    e.hook(0x619730, lambda e: 0, 2)
+    e.hook(0x61A1B0, lambda e: 0, 1)
+    e.hook(0x53BC50, lambda e: 0, 2)
+    e.hook(0x64C040, lambda e: 0, 1)
+    e.hook(0x554670, lambda e: 0, 1)
+    e.hook(0x541800, lambda e: 0, 5)
+    for cursor, (x, y) in itertools.product(range(20), ((PAD_X, PAD_Y), (7, 9000))):
+        e.mu.mem_write(data, bytes(0x200))
+        e.mu.mem_write(data + 0xA0, bytes([cursor]))
+        calls.clear()
+        need(e.call(0x554EA0, room, x, y, 0, 0, ecx=game, edx=player) == 1, "the move refused")
+        ring = [struct.unpack("<ii", e.read(data + 0xA8 + 8 * at, 8)) for at in range(20)]
+        yield cursor, (x + 1, y + 1), (struct.unpack("<ii", e.read(data + 0x148, 8)), ring, e.read(data + 0xA0, 1)[0], list(calls))
+
+
+def arrival_model(cursor, spot, mutant=None):
+    """(arrival spot, footstep ring, cursor, pets moved to) by the reading."""
+    ring = [(0, 0)] * 20
+    if mutant != "no_footstep":
+        ring[cursor] = spot
+    after = cursor if mutant == "cursor_stays" else (cursor + 1) % 20
+    return spot, ring, after, [] if mutant == "pets_left" else [spot]
+
+
 def check(exe=None, mutate=False):
     """game.exe against the reading, then each mutant caught."""
     game = Game(exe)
@@ -186,8 +237,15 @@ def check(exe=None, mutate=False):
 
     wrong = [(own, near, got) for own, near, blocked, got in seen if got != model(own, near, blocked)]
     need(not wrong, f"game.exe differs from the reading: {wrong[:3]}")
-    print(f"ok: {len(seen)} teleport pad cases")
+    moved = list(arrivals(exe))
+    wrong = [(cursor, got) for cursor, spot, got in moved if got != arrival_model(cursor, spot)]
+    need(not wrong, f"game.exe's move differs from the reading: {wrong[:3]}")
+    print(f"ok: {len(seen)} teleport pad cases, {len(moved)} arrivals")
     if mutate:
+        for mutant in ARRIVAL_MUTANTS:
+            caught = sum(got != arrival_model(cursor, spot, mutant) for cursor, spot, got in moved)
+            need(caught, f"mutant {mutant} was not caught")
+            print(f"caught: {mutant}: {caught} cases")
         for mutant in MUTANTS:
             caught = sum(got != model(own, near, blocked, mutant) for own, near, blocked, got in seen)
             need(caught, f"mutant {mutant} was not caught")

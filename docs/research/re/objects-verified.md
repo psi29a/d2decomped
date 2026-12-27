@@ -93,6 +93,12 @@ of 0x1c09 (rings to 49, least |dx| + |dy|). None: nothing happens. Else
 FUN_00554ea0 moves the player there, searching once more at the player's size
 from that spot.
 
+The player's move (FUN_00554ea0) stores the spot as the arrival (player data
++0x148 / +0x14c), writes it to the footstep ring (+0xa8, cursor +0xa0, 20
+slots) and moves the pets (FUN_005754b0). d2d did none of the three for the
+player operating the pad; fixed. The arrival writes and the pets' call are
+checked by the oracle's arrivals (the second search hooked).
+
 Checked: `tools/emu/teleport_pads.py` (room, footprint and move calls hooked,
 their arguments checked; the search runs for real) and d2d's operate on 45 of
 its blocked sets (`tests/game/test_teleport_pads.cpp`). d2d used

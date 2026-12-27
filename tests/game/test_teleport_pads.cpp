@@ -2,7 +2,8 @@
 // test-links: game
 // A teleport pad's landing (FUN_00581bf0, FUN_00581b50: FUN_0064e7b0, a 3 x 3,
 // mask 0x1c09, from the other pad's subtile) on game.exe's blocked sets; with no
-// free spot the player stays.
+// free spot the player stays. The arrival is FUN_00554ea0's: a footstep, the
+// spot the pets' search walks from, and the pets moved (FUN_005754b0).
 
 #include <character.hpp>
 #include <character_store.hpp>
@@ -25,6 +26,8 @@
 #include <filesystem>
 #include <sstream>
 #include <string>
+#include <string_view>
+#include <utility>
 
 namespace fs = std::filesystem;
 using namespace d2d::game;
@@ -108,9 +111,24 @@ int main() try {
             std::fprintf(stderr, "pad '%.60s': game.exe %d (%d, %d), d2d %d (%d, %d)\n", oracle_case.blocked, int(oracle_case.moved), oracle_case.x,
                          oracle_case.y, int(moved), off_x, off_y);
     }
-    sanctuary->walk = walk;
     assert(wrong == 0);
-    std::puts("OK: a teleport pad lands where game.exe does (FUN_00581b50)");
+    wall(*sanctuary, pad_x, pad_y, "");
+    Fight::Hero::Pet pet;
+    pet.monster.hit_points = pet.monster.stats.hit_points = 100;
+    pet.where = sanctuary;
+    world.actor->pets.clear();
+    world.actor->pets.push_back(std::move(pet));
+    world.actor->player.x = first.x;
+    world.actor->player.y = first.y;
+    const int cursor = world.actor->footstep_cursor;
+    world.operate(from, now += kTickMs);
+    sanctuary->walk = walk;
+    assert((world.actor->footsteps[std::size_t(cursor)] == std::pair{ pad_x, pad_y }));
+    assert(world.actor->footstep_cursor == (cursor + 1) % 20);
+    assert((world.actor->warp_spot == std::pair{ pad_x, pad_y }));
+    const auto& moved = world.actor->pets.front().monster.unit;
+    assert(float(moved.x) == float(world.actor->player.x) && float(moved.y) == float(world.actor->player.y));
+    std::puts("OK: a teleport pad lands and arrives as game.exe does (FUN_00581b50, FUN_00554ea0)");
     return 0;
 } catch (const std::exception& error) {
     std::fprintf(stderr, "test_teleport_pads: %s\n", error.what());
