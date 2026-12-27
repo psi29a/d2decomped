@@ -122,3 +122,24 @@ level (FUN_0062b5b0: affixes, sockets, uniques). The server's call is in
 `components/game/world/commands.cpp` (held by open pull requests): pass
 `required_level(*game_data, *actor->held, cls)` into a new argument of
 merc_slot, and the same from the two panels that tint and filter.
+
+## The merc's packet (FUN_0054d430, FUN_0054d130)
+
+C->S 0x61 [u16 slot], in order: length 3 and an expansion game (3); busy and in
+a player trade (3); then nothing happens (0) while the player has a current
+skill (FUN_00620250) or is dead, with no hired merc (FUN_00574ec0, pet type 7)
+or a dead one, or with the merc's room not near the player's (FUN_0065a590);
+with an item in hand, unless it is a quest item (FUN_00628cd0), FUN_0054d230
+(the slot sent is not read); else slot 0 does nothing and FUN_0054d130 takes a
+slot's item: 1..10 (else 3), an item in mode 1 in the merc's inventory (else 2).
+
+Checked: `tools/emu/merc_item_packet.py` (506 cases; the skill, dead, merc,
+near-room and quest tests, the slot lookup and FUN_0054d230 hooked,
+FUN_0054d130 stopped at its first change). Not covered: what each hooked test
+answers, the removal itself.
+
+**d2d differs, not fixed here** (`components/game/world/commands.cpp` is in
+open pull requests): `cmd::MercItem` has the dead, expansion and slot tests but
+no near-room one (0x65a590, world's room test in gamedata.cpp) and none for a
+player mid-skill; and with an item in hand a slot other than 0 is dropped,
+which game.exe ignores (no sender does that).

@@ -515,6 +515,7 @@ Good: `level 2: 20/20 seeds match game.exe`.
 | The client's item packets (PlrMsg.cpp: the gates FUN_005490e0, 00549150, 005491b0, 00549220, 005492f0, 00549350 and the handlers of C->S 0x17, 0x19..0x1f, 0x21, 0x24, 0x25, 0x27..0x29 for real; ItemMode.cpp's actions hooked, their arguments asserted; `--mutation-check` 14 ways) | `.venv/bin/python item_packet_gates.py --mutation-check` | `ok: 15900 cases`, then fourteen caught mutants |
 | Which inventory page an item goes into or comes out of (FUN_0054abb0: stash in town only, Cube always, trade page while trading; FUN_00560420 from FUN_0054acd0: past page 0 only while busy; `--mutation-check` 5 ways) | `.venv/bin/python item_page_gates.py --mutation-check` | `ok: 84 cases`, then five caught mutants |
 | What a hired merc takes from the hand (FUN_0054d230 with FUN_0062eaf0 for real, ItemTypes / Weapons / Armor answered from the tables; `rules::merc_slot`, `--mutation-check` 5 ways) | `set -o pipefail; uv run python merc_wear.py gen 20000 1 > cases.txt && uv run python merc_wear.py game cases.txt > g.txt && ../../build/tests/test_merc_wear_class --cases cases.txt \| grep wear= \| diff g.txt -` | no output |
+| The merc's item packet (FUN_0054d430 and FUN_0054d130: what stops C->S 0x61, in order; `--mutation-check` 7 ways) | `.venv/bin/python merc_item_packet.py --mutation-check` | `ok: 506 cases`, then seven caught mutants |
 
 ## When it breaks
 
