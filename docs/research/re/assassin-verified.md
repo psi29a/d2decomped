@@ -163,8 +163,22 @@ not progressive: a). It runs for real in `tools/emu/release_ring.py`; d2d's
 for Fists of Fire's missing first missile). Not covered: a non-progressive
 row.
 
+## Release 37's path callback (FUN_005d40f0)
+
+No missile: nothing. Else the missile's total frames (FUN_0064a300); over 77
+they are written back as 77 (FUN_0064a2b0, FUN_0064a330). Its path then takes
+type 10 (FUN_00648cf0), those frames (FUN_00648e70) and is built
+(FUN_00649970).
+
+Checked: `tools/emu/ring_range.py` (1000 calls, every hooked call's arguments)
+and `tests/game/test_release_ring_range.cpp`: `Fight::release`'s
+ring missiles die after game.exe's frames. No difference.
+
+Not covered: the path itself, and the frames the missile starts with
+(FUN_0056ede0).
+
 ## Not checked yet
 
-FUN_005d40f0 (the ring's path callback), FUN_005d5880 (the kick's record),
+FUN_005d5880 (the kick's record),
 FUN_005d6170 (the traps' do), FUN_005d7310 (the Conversion turn's end; not an
 Assassin skill), FUN_005d7a00, FUN_005d3880 (prgdam 3, no 1.14d row).
