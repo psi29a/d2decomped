@@ -41,10 +41,11 @@ tried. With none raised, a chipped gem, one step of the player's seed % 6.
 Checked: `tools/emu/gem_shrine_drop.py` (walk, record, spot, item and removal
 calls hooked, their arguments checked) and `rules::gem_shrine`
 (`tests/test_gem_shrine.cpp`): 20000 cases agree on the code made, the gem
-taken and the seed. d2d had changed the gem in place in the inventory; fixed
-(`tests/game/test_shrine_seeds.cpp`). Not covered: the gem walk's order against
-the save's item order, a full floor (d2d drops one gem try, game.exe tries the
-next gem), the item's own seeds.
+taken and the seed, drop-spot searches failing among them. d2d had changed the
+gem in place in the inventory, and with no spot gave up where game.exe tries
+the next gem and at last a chipped one; fixed
+(`tests/game/test_shrine_seeds.cpp`, `tests/test_gem_shrine.cpp`). Not covered:
+the gem walk's order against the save's item order, the item's own seeds.
 
 ## A well on the pets (FUN_005856a0)
 

@@ -622,11 +622,13 @@ auto World::operate(int npc_index, std::uint32_t now_ms, int force ) -> void {  
             if (const auto spot = free_spot_near(*level, crowd_now(), &actor->player, int(std::floor(actor->player.x * 5)), int(std::floor(actor->player.y * 5)), 3, 0x1c09))
                 open_portal_at((float(spot->first + 5) + 0.5f) / 5, (float(spot->second + 5) + 0.5f) / 5, now_ms);
         // Gem (FUN_00582c40): the better gem, or a chipped one, on the ground at the player's feet, the rand(6) on
-        // the player's unit seed (ctx +8); the raised gem goes once the new one has a spot. A joined game's is the host's.
+        // the player's unit seed (ctx +8); the raised gem goes once the new one has a spot, one with none
+        // stays and the next is tried. A joined game's is the host's.
         if (shrine.code == 18 && !fight.remote_monsters) {
-            const auto gem = d2d::rules::gem_shrine(game_data->rules, actor->character.items, actor->seed);
-            if (loot.put({ .code = gem.code }, actor->player.x, actor->player.y, 1, fight.spawning.game, now_ms) && gem.taken)
-                actor->character.items.erase(actor->character.items.begin() + std::ptrdiff_t(*gem.taken));
+            const auto gem = d2d::rules::gem_shrine(game_data->rules, actor->character.items, actor->seed, [&](const std::string& code) {
+                return loot.put({ .code = code }, actor->player.x, actor->player.y, 1, fight.spawning.game, now_ms);
+            });
+            if (gem.taken) actor->character.items.erase(actor->character.items.begin() + std::ptrdiff_t(*gem.taken));
         }
         // Storm (FUN_00582da0): every live player and monster in the shrine's
         // room, when the box Arg1 subtiles about it fits inside (FUN_0065a6b0),

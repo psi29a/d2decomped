@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // test-links: rules
 // The gem shrine's choice (FUN_00582c40, FUN_00582ac0): which gem goes and
-// which is dropped, the chipped gem's rand(6) included, against game.exe's
-// answers. Needs no game data.
+// which is dropped, drop spots that fail and the chipped gem's rand(6)
+// included, against game.exe's answers. Needs no game data.
 // --cases FILE: the answers to tools/emu/gem_shrine_drop.py's case file.
 #include <d2s_items.hpp>
 #include <rules.hpp>
@@ -10,6 +10,7 @@
 
 #include "case_input.hpp"
 
+#include <algorithm>
 #include <cassert>
 #include <cstddef>
 #include <cstdint>
@@ -24,12 +25,13 @@
 
 namespace {
 
-// d2d's answer to a case line `seq lo hi n better...`: n inventory gems, each with its BetterGem code.
+// d2d's answer to a case line `seq lo hi full n better...`: n inventory gems, each with its BetterGem code;
+// bit k of `full` set: the k-th placing finds no spot.
 std::string answer(const std::string& line) {
     std::istringstream fields(line);
     int seq = 0, count = 0;
-    std::uint32_t low = 0, high = 0;
-    if (!(fields >> seq >> low >> high) || !d2d::test::read_in(fields, count, 0, 32))
+    std::uint32_t low = 0, high = 0, full = 0;
+    if (!(fields >> seq >> low >> high >> full) || !d2d::test::read_in(fields, count, 0, 32))
         throw std::invalid_argument("a malformed case line: " + line);
     d2d::rules::Tables tables;
     std::vector<d2d::d2s::Item> items(static_cast<std::size_t>(count));
@@ -42,8 +44,14 @@ std::string answer(const std::string& line) {
     }
     d2d::rules::Rng seed{ low };
     seed.high = high;
-    const auto gem = d2d::rules::gem_shrine(tables, items, seed);
-    return std::to_string(seq) + " drop=" + gem.code + " taken=" + std::to_string(gem.taken ? int(*gem.taken) : -1) + " seed="
+    std::string placed = "-";
+    int attempt = 0;
+    const auto gem = d2d::rules::gem_shrine(tables, items, seed, [&](const std::string& code) {
+        if (((full >> std::min(attempt++, 31)) & 1U) != 0) return false;
+        placed = code;
+        return true;
+    });
+    return std::to_string(seq) + " drop=" + placed + " taken=" + std::to_string(gem.taken ? int(*gem.taken) : -1) + " seed="
            + std::to_string(seed.low) + "," + std::to_string(seed.high);
 }
 

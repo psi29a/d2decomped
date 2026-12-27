@@ -277,10 +277,10 @@ int main() try {
     std::vector<d2d::d2s::Item> inv(2);
     inv[0].code = "gpv"; inv[1].code = "gcv"; inv[0].panel = inv[1].panel = 1;
     Rng gold_rng{ 5 };
-    const auto raised = gem_shrine(tables, inv, gold_rng);
+    const auto raised = gem_shrine(tables, inv, gold_rng, [](const std::string&) { return true; });
     assert(raised.code == "gfv" && raised.taken == 1);
     inv.pop_back();
-    const auto chipped = gem_shrine(tables, inv, gold_rng);
+    const auto chipped = gem_shrine(tables, inv, gold_rng, [](const std::string&) { return true; });
     assert(chipped.code.starts_with("gc") && !chipped.taken);
     // Doors (FUN_00581d40): closed opens; open closes, or sticks while occupied.
     assert(door_mode(0, true) == 2 && door_mode(2, false) == 0 && door_mode(2, true) == 5);

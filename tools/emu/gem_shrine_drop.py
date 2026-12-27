@@ -15,11 +15,12 @@ FUN_00555da0, the item made FUN_00558d90 (its request's class, mode and spot
 read), the old gem's removal FUN_0055df10, and the player's position, room,
 item level, packets and sound.
 
-A case line is `seq lo hi n better...` (the player's seed, then the gem items in
-walk order, each its BetterGem code or `non`) and an answer
-`seq drop=CODE taken=I seed=LO,HI` (I: -1 for none). That is what
-rules::gem_shrine does when every item has a spot; game.exe alone is also
-checked with spots that fail: a gem with none stays and the next is tried.
+A case line is `seq lo hi full n better...` (the player's seed, bit k of `full`
+set when the k-th drop-spot search finds none, then the gem items in walk
+order, each its BetterGem code or `non`) and an answer
+`seq drop=CODE taken=I seed=LO,HI` (CODE: `-` when nothing lands; I: -1 for
+none). A gem with no spot stays and the next is tried; with none raised, the
+chipped one. rules::gem_shrine answers the same lines.
 """
 # gaps-runs: 0x582c40 0x582ac0
 import random
@@ -32,7 +33,7 @@ from unicorn.x86_const import UC_X86_REG_ECX, UC_X86_REG_EDX
 GEM_SHRINE = 0x582C40
 CHIPPED = ("gcw", "gcr", "gcg", "gcb", "gcy", "gcv")
 BETTER = ("gfv", "gsv", "gzv", "gpv", "skf", "non")
-MUTANTS = ("last_gem", "keep_gem", "into_inventory", "chipped_order")
+MUTANTS = ("last_gem", "keep_gem", "into_inventory", "chipped_order", "stops_when_full")
 
 
 def need(cond, what):
@@ -47,11 +48,12 @@ def code_dword(code):
 
 
 def gen(count, seed):
-    """Player seeds and short gem lists (none, perfect only, several upgradable)."""
+    """Player seeds, refused spots and short gem lists (none, perfect only, several upgradable)."""
     rng = random.Random(seed)
     for seq in range(count):
         items = [rng.choice(BETTER) if rng.random() < 0.6 else "non" for _ in range(rng.randrange(0, 6))]
-        yield f"{seq} {rng.getrandbits(32)} {rng.getrandbits(32)} {len(items)} " + " ".join(items)
+        full = rng.getrandbits(6) if rng.random() < 0.3 else 0
+        yield f"{seq} {rng.getrandbits(32)} {rng.getrandbits(32)} {full} {len(items)} " + " ".join(items)
 
 
 class Game:
@@ -110,7 +112,7 @@ class Game:
 
         e.hook(0x63CD80, walk, 3)
         e.hook(0x6335F0, record, 1)
-        e.hook(0x633680, lookup, 0)
+        e.hook(0x633680, lookup, 1)
         e.hook(0x555DA0, spot, 3)
         e.hook(0x558D90, make, 1)
         e.hook(0x55DF10, remove, 2)
@@ -150,35 +152,39 @@ def line(seq, made, taken, seed):
 
 
 def answers(lines, exe=None):
-    """game.exe's answer to each case line, every spot found."""
+    """game.exe's answer to each case line."""
     game = Game(exe)
     for text in lines:
-        seq, lo, hi, count, *better = text.split()
+        seq, lo, hi, full, count, *better = text.split()
         need(int(count) == len(better), "a malformed case")
         e = game.e
         brk = e.brk
-        made, taken, seed = game.run(int(lo), int(hi), better)
+        made, taken, seed = game.run(int(lo), int(hi), better, [not int(full) >> at & 1 for at in range(8)])
         e.brk = brk
-        # one item, on the ground (mode 3) at the spot
-        need(len(made) == 1 and made[0][1:] == (3, 11, 12) and len(taken) <= 1, f"case {seq}: {made} {taken}")
+        # at most one item, on the ground (mode 3) at the spot
+        need(len(made) <= 1 and all(m[1:] == (3, 11, 12) for m in made) and len(taken) <= 1, f"case {seq}: {made} {taken}")
         yield line(int(seq), made, taken, seed)
 
 
 def model(case, mutant=None):
     """The reading, line for line: the witness the mutation check compares."""
-    seq, lo, hi, _count, *better = case.split()
-    seed = (int(lo), int(hi))
+    seq, lo, hi, full, _count, *better = case.split()
+    seed, full = (int(lo), int(hi)), int(full)
     raised = [at for at, code in enumerate(better) if code != "non"]
-    if raised:
-        at = raised[-1] if mutant == "last_gem" else raised[0]
-        taken = -1 if mutant == "keep_gem" else at
-        drop = "-" if mutant == "into_inventory" else better[at]
-    else:
-        step = seed[0] * 0x6AC690C5 + seed[1]
-        seed = (step & 0xFFFFFFFF, step >> 32)
-        chipped = CHIPPED[::-1] if mutant == "chipped_order" else CHIPPED
-        drop, taken = chipped[seed[0] % 6], -1
-    return f"{int(seq)} drop={drop} taken={taken} seed={seed[0]},{seed[1]}"
+    if mutant == "last_gem":
+        raised = raised[::-1]
+    for attempt, at in enumerate(raised):
+        if not full >> attempt & 1:
+            taken = -1 if mutant == "keep_gem" else at
+            drop = "-" if mutant == "into_inventory" else better[at]
+            return f"{int(seq)} drop={drop} taken={taken} seed={seed[0]},{seed[1]}"
+        if mutant == "stops_when_full":
+            return f"{int(seq)} drop=- taken=-1 seed={seed[0]},{seed[1]}"
+    step = seed[0] * 0x6AC690C5 + seed[1]
+    seed = (step & 0xFFFFFFFF, step >> 32)
+    chipped = CHIPPED[::-1] if mutant == "chipped_order" else CHIPPED
+    drop = "-" if full >> len(raised) & 1 else chipped[seed[0] % 6]
+    return f"{int(seq)} drop={drop} taken=-1 seed={seed[0]},{seed[1]}"
 
 
 def spot_cases(game):

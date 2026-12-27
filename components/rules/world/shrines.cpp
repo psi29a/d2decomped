@@ -89,19 +89,21 @@ void shrine_recharge(const ShrineRow& shrine, std::int64_t& life, std::int64_t m
 }
 
 // The gem shrine (FUN_00582c40): the first gem in the inventory with a better grade (misc.txt BetterGem)
-// gives that grade, made on the ground (FUN_00582ac0, item mode 3) with the old gem removed; with none, a
-// chipped gem, rand(6) on the player's seed.
+// that `place` puts on the ground gives that grade (FUN_00582ac0, item mode 3) and goes; one with no spot
+// stays and the next is tried. With none raised, a chipped gem, rand(6) on the player's seed.
 // ponytail: game.exe walks the inventory grid's item list (FUN_0063cd80); this is the save's item order.
-GemDrop gem_shrine(const Tables& tables, const std::vector<d2s::Item>& items, Rng& seed) {
+GemDrop gem_shrine(const Tables& tables, const std::vector<d2s::Item>& items, Rng& seed, const std::function<bool(const std::string&)>& place) {
     for (std::size_t index = 0; index < items.size(); ++index) {
         const auto& item = items[index];
         if (item.location != d2d::d2s::item_location::kStored || item.panel != d2d::d2s::item_panel::kInventory) continue;
         const auto found = tables.item_base.find(item.code);
         if (found == tables.item_base.end() || found->second.better_gem.empty() || found->second.better_gem == "non") continue;
-        return { found->second.better_gem, index };
+        if (place(found->second.better_gem)) return { found->second.better_gem, index };
     }
     static constexpr const char* kChipped[6] = { "gcw", "gcr", "gcg", "gcb", "gcy", "gcv" };
-    return { kChipped[seed(6)], std::nullopt };
+    GemDrop chipped{ kChipped[seed(6)], std::nullopt };
+    static_cast<void>(place(chipped.code));                 // no spot: nothing lands, and nothing else to try
+    return chipped;
 }
 
 // The act's two marker levels (0x6e1988: act 1 Blood Moor and Catacombs 4, 2
