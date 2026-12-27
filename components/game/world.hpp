@@ -1055,7 +1055,7 @@ struct World {
     void mephisto_died(const Fight::Kill& kill, std::uint32_t now_ms);
     void mephisto_bridge(std::uint32_t now_ms);
     void gidbinn_stand(std::uint32_t now_ms);   // Ormus's walk to the Gidbinn stand and its modes (a3q3)
-    void blood_raven_died(std::uint32_t now_ms);
+    void blood_raven_died(const Fight::Kill& kill, std::uint32_t now_ms);
     void radament_died(const Fight::Kill& kill, std::uint32_t now_ms);
     [[nodiscard]] std::string killer_name(const Fight::Hero::Striker& killer) const;   // the slain message's (FUN_0049eb10), "" none
     // (x, y) in the room of (from_x, from_y) or one next to it.

@@ -276,7 +276,7 @@ auto World::act1_kill(const Fight::Kill& kill, std::uint32_t now_ms) -> void {
             each_player([](Player& player) { player.events.push_back(ev::QuestQuake{}); });
             andariel_died(kill, now_ms);
         }   // a pet's kill too, the player dead
-        if (kill.type == d2d::rules::monster_ids::kBloodRaven) blood_raven_died(now_ms);
+        if (kill.type == d2d::rules::monster_ids::kBloodRaven) blood_raven_died(kill, now_ms);
         if (kill.super == d2d::rules::TowerQuest::kCountess) countess_died(now_ms);
         if (kill.super == d2d::rules::CainQuest::kCowKing) cow_king_died(kill, now_ms);
     }
