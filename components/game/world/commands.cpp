@@ -21,6 +21,7 @@
 #include <d2s_items.hpp>
 #include <hire.hpp>
 #include <hostile_toggle.hpp>
+#include <item_events.hpp>
 #include <item_gen.hpp>
 #include <item_price.hpp>
 #include <level_ids.hpp>
@@ -34,6 +35,7 @@
 #include <quests_act5.hpp>
 #include <replenish.hpp>
 #include <rules.hpp>
+#include <set_list.hpp>
 #include <skills.hpp>
 #include <sound_ids.hpp>
 #include <text_units.hpp>
@@ -64,6 +66,22 @@
 namespace d2d::game {
 
 namespace {
+
+// The requirements pass's last loop on the merc (FUN_0055dbc0, unit flag 0x200) for its hooks: each worn set
+// piece, neither broken nor flagged, off (FUN_0055c730, the keys only it kept up go) and on again (FUN_0055c2c0),
+// in body slot order, so they are filed anew, last.
+void merc_set_pass(const GameData& game_data, std::vector<d2d::d2s::Item>& items, d2d::rules::HookFiling& filed) {
+    d2d::rules::restamp_worn_sets(items);
+    for (int slot = d2d::d2s::body_location::kFirst; slot <= d2d::d2s::body_location::kLast; ++slot)
+        for (std::size_t at = 0; at < items.size(); ++at) {
+            const auto& piece = items[at];
+            if (piece.location != d2d::d2s::item_location::kEquipped || piece.slot != slot || piece.quality != 5 || (piece.flags & 0x4100u) != 0) continue;
+            auto without = items;
+            without.erase(without.begin() + std::ptrdiff_t(at));
+            d2d::rules::file_hooks(gear_hung_props(game_data, without), filed);
+            d2d::rules::file_hooks(gear_hung_props(game_data, items), filed);
+        }
+}
 
 // A right skill set (FUN_005701b0, from C->S 0x3c's FUN_0054be70 and the
 // weapon switch): any but skill 5 (Left Hand Swing) clears state 0x55
@@ -903,10 +921,14 @@ auto World::apply(const Command& command, std::uint32_t now_ms) -> void {
                 worn.erase(found);
                 actor->held->location = d2d::d2s::item_location::kStored;
                 actor->held->slot = 0;
+                d2d::rules::file_hooks(gear_hung_props(*game_data, worn), actor->merc_hook_filing);   // off before the new one's on
             }
             put.location = d2d::d2s::item_location::kEquipped;
             put.slot = slot;
             worn.push_back(std::move(put));
+            d2d::rules::stats_on(worn, worn.back());          // FUN_005606b0 -> FUN_0055c2c0: the newest, whatever it was
+            d2d::rules::file_hooks(gear_hung_props(*game_data, worn), actor->merc_hook_filing);
+            merc_set_pass(*game_data, worn, actor->merc_hook_filing);   // FUN_005606b0 -> FUN_0055dbc0, then FUN_0055df00
             return;
         }
         if (const auto* use_belt = std::get_if<cmd::UseBelt>(&command)) {

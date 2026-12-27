@@ -8,6 +8,7 @@
 #include <gamedata.hpp>
 #include <item_events.hpp>
 #include <level.hpp>
+#include <protocol.hpp>
 #include <world.hpp>
 
 #include <algorithm>
@@ -38,6 +39,18 @@ Item worn(int id, int slot, std::uint32_t stamp, int stat) {
     item.set_stamp = stamp;
     item.props = { { stat, 0, 2 } };
     return item;
+}
+
+// `world`'s player with a living merc wearing `items`, its hooks filed.
+void outfit(World& world, Level& field, std::initializer_list<Item> items) {
+    world.level = &field;
+    world.fight.enter(&field);
+    auto& hero = *world.actor;
+    hero.character.expansion = true;
+    hero.merc.emplace();
+    hero.merc->hit_points = 1;
+    hero.character.merc_items = items;
+    world.fight.gear_worn(0);
 }
 
 // The stats of the merc's hooks in the order its event walk runs them.
@@ -75,6 +88,32 @@ int main() try {
         entering.merc_items.push_back(std::move(helm));
         entering.merc_items.push_back(worn(2, body::kTorso, 0, kHowl));
         world.take_character(entering);
+        assert((walk(world) == std::vector<int>{ kFreeze, kHowl }));
+    }
+    game_data.rules.item_info["qui"].type = "tors";
+    auto& row = game_data.rules.hirelings.emplace_back();
+    row.version = 0;                                        // a classic header's
+    row.cls = 338;
+    {   // A new item is filed after what the merc wears, the old one's keys gone first; a set piece then again after it.
+        World world(&game_data, -1, -1);
+        auto helm = worn(1, body::kHead, 2, kFreeze);
+        outfit(world, field, { worn(2, body::kTorso, 1, kHowl), helm });
+        assert((walk(world) == std::vector<int>{ kFreeze, kHowl }));
+        world.actor->held = worn(3, 0, 0, kHowl);           // the same key as the one it replaces
+        world.actor->held->location = d2d::d2s::item_location::kStored;
+        world.apply(cmd::MercItem{ 0 }, 1000);
+        assert(world.actor->held && world.actor->held->id == 2);
+        assert((walk(world) == std::vector<int>{ kHowl, kFreeze }));
+    }
+    {   // The pass after it puts the worn set piece on again: its key is the newest.
+        World world(&game_data, -1, -1);
+        auto helm = worn(1, body::kHead, 1, kFreeze);
+        helm.quality = 5;
+        helm.set_id = 0;
+        outfit(world, field, { helm });
+        world.actor->held = worn(3, 0, 0, kHowl);
+        world.actor->held->location = d2d::d2s::item_location::kStored;
+        world.apply(cmd::MercItem{ 0 }, 1000);
         assert((walk(world) == std::vector<int>{ kFreeze, kHowl }));
     }
     std::puts("OK: merc hook filing order");
