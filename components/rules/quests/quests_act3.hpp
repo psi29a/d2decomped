@@ -557,7 +557,7 @@ struct KhalimQuest {
     struct Parts { bool eye = false, brain = false, heart = false, flail = false, will = false; };   // 0x5bda30: its init
     bool open = true;              // +9
     int state = 0;                 // +0xc: 1 given out, 2 told
-    int log = 0;                   // +0xb
+    int log = 1;                   // +0xb (0x5bda30)
     bool told_pending = false;     // data+1
     bool stairs_open = false;      // data+8 2: the sewers' stairs
 

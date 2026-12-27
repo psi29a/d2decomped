@@ -42,8 +42,9 @@ out again and rebuilds the camp, and the World writes it back on saving.
 
 
 
-Allocates the act (0x48c bytes), seeds it, then FUN_00641f60,
-FUN_0061b7e0 and **FUN_00678ad0 (act placement, by act 0..4)**. A level's
+Allocates the act (0x48c bytes), seeds it, then FUN_00641f60
+(town_tiles_path_load: its own act number at +0x480 picks that town's tile-set path,
+town-tiles-path-load.md), FUN_0061b7e0 and **FUN_00678ad0 (act placement, by act 0..4)**. A level's
 own record (FUN_00642ae0, 0x230 bytes) comes from its Levels.txt row;
 FUN_006424a0 generates it by DrlgType: 1 maze (FUN_00673b30), 2 preset
 (FUN_00668100), 3 outdoor (FUN_00675360). FUN_00642d10 positions a level
