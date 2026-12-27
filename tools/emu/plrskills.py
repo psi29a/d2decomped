@@ -13,7 +13,7 @@ count +0xb6c). Compared with d2d:
   against rules::overlay_once_ms: when the loops start. `inc` freezes both for
   tests/test_state_cast.cpp.
 - FUN_004d97f0 (the state colour shift) with a model of d2d's choice (session.hpp `dress`),
-  on the stock States.txt rows (needs D2_MPQ_DIR, as the next).
+  on the stock States.txt rows.
 - FUN_004d9180 / 004d96b0 / 004d9740's missiles with the names d2d spells out
   (deaths.cpp), from the stock States.txt / Skills.txt.
 
@@ -24,7 +24,6 @@ Recorded only, nothing in d2d is called: FUN_004d88a0, 004d9090, 004d90f0, 004d9
 """
 import argparse
 import itertools
-import os
 import struct
 import sys
 
@@ -49,6 +48,7 @@ class World:
     """The made-up tables, one player unit and a log of the calls out."""
 
     def __init__(self):
+        """The tables at 0x744304, a unit and an empty log."""
         self.e = m = emu.Emu()
         self.data = m.alloc(0x1000)
         self.states = m.alloc(ROW * STATES)
@@ -76,6 +76,7 @@ class World:
         self.e.mu.mem_write(self.states + ROW * state, bytes(raw))
 
     def skill(self, skill, prgsound=0, cltmissilea=-1):
+        """A Skills row: its prgsound (+0x10e) and cltmissilea (+0xea)."""
         at = self.skills + 0x23C * skill
         self.e.mu.mem_write(at, bytes(0x23C))
         self.e.mu.mem_write(at + 0x10E, struct.pack("<h", prgsound))
@@ -84,6 +85,7 @@ class World:
     def hook(self, addr, name, nstack, regs=(), value=0):
         """Record `name` with the named registers then the stack words (all of them), answer `value`."""
         def fn(cur):
+            """Log the call's registers and stack words, answer `value`."""
             seen = [emu_signed(cur.mu.reg_read(getattr(emu, "UC_X86_REG_" + reg.upper()))) for reg in regs]
             seen += [emu_signed(cur.arg(k)) for k in range(nstack)]
             self.log.append((name, *seen))
@@ -91,6 +93,7 @@ class World:
         self.e.hook(addr, fn, nstack)
 
     def call(self, addr, ecx=None, edx=STATE, args=()):
+        """Run `addr` with the unit in ECX and the state in EDX; the calls it made."""
         self.log = []
         self.e.call(addr, *args, ecx=self.unit if ecx is None else ecx, edx=edx)
         return self.log
@@ -108,6 +111,7 @@ def cast_row(overlays, aura, other_aura, mutation=None):
 class Overlays(World):
     """FUN_004d9920 with its state calls scripted and FUN_00470390 recorded."""
     def __init__(self):
+        """Hook FUN_004d9920's state tests, the adds and the 1ofN draw."""
         super().__init__()
         self.aura = self.other = 0
         self.hook(0x470390, "add", 6, ("ecx", "edx"))
@@ -118,6 +122,7 @@ class Overlays(World):
         self.hook(RAND_HOOK, "rand", 0, ("ecx", "edx"), value=0)
 
     def run(self, overlays, aura, other, nooverlays=False):
+        """The FUN_00470390 calls for a state with these overlays."""
         self.aura, self.other = int(aura), int(other)
         self.row(STATE, overlay1=overlays[0], overlay2=overlays[1], cast=overlays[4],
                  flags14=8 if nooverlays else 0)
@@ -143,11 +148,13 @@ class Ticks(TickRig):
     """The tick over a cast's kind 4 / 9 node: the tick its overlay1 / 2 appear."""
 
     def __init__(self):
+        """The tick rig with the state still on (FUN_00639df0)."""
         super().__init__()
         self.e.hook(0x639DF0, lambda _: 1, 2)
         self.frames, self.rate = 1, 16
 
     def make(self, kind, row, p5=-1, p6=-1, counter=0, stamp=0):
+        """A node at the list's head with this cast's Frames and AnimRate."""
         m = self.e
         node = m.alloc(0xA8)
         for off, value in ((0, kind), (4, row), (8, p5), (0xC, p6), (0x10, STATE), (0x14, self.rate << 4),
@@ -158,6 +165,7 @@ class Ticks(TickRig):
         return node
 
     def _add(self, cur):
+        """FUN_00470390: a loop node of the kind and row asked for."""
         row = emu_signed(cur.mu.reg_read(emu.UC_X86_REG_EDX))
         self.make(cur.arg(0), row)
         return 0
@@ -216,6 +224,7 @@ def excel(game, name):
 class Shift(World):
     """FUN_004d97f0 over a States table of (colorpri, colorshift) rows."""
     def __init__(self, rows):
+        """A States table of these (colorpri, colorshift) rows."""
         super().__init__()
         self.rows = rows
         self.table = self.e.alloc(ROW * len(rows))
@@ -228,6 +237,7 @@ class Shift(World):
         self.hook(0x463DD0, "local", 0)
 
     def winner(self, on):
+        """The shift FUN_004d97f0 leaves at unit +0x6c with the states `on`."""
         self.on = on
         self.e.w32(self.unit + 0x6C, 0xEE)
         self.call(0x4D97F0, args=(self.unit,))
@@ -265,12 +275,14 @@ def check_shift(rows, mutation, wrong):
 class Missiles(World):
     """FUN_004d9180 / 96b0 / 9740 with the FUN_004cd540 record read back."""
     def __init__(self):
+        """Hook the missile maker and the blood."""
         super().__init__()
         self.record = None
         self.e.hook(0x4CD540, self._missile, 0)
         self.hook(0x4AF890, "blood", 1, ("ecx", "edx"))
 
     def _missile(self, cur):
+        """Keep the non-zero words of FUN_004cd540's record."""
         at = cur.mu.reg_read(emu.UC_X86_REG_ECX)
         words = struct.unpack("<23i", bytes(cur.mu.mem_read(at, 0x5C)))
         self.record = {4 * k: v for k, v in enumerate(words) if v}
@@ -278,6 +290,7 @@ class Missiles(World):
         return 0
 
     def setfunc(self, addr):
+        """Run a setfunc; its calls, record and the unit's +0xc4 / +0xc8."""
         self.record = None
         self.e.w32(self.unit + 0xC4, 0)
         self.e.w32(self.unit + 0xC8, 0)
@@ -436,7 +449,7 @@ def check_dispatch(mutation, wrong):
         check_equal("9c30 removerlay", [c for c in log if c[0] == "add"], [("add", unit, 0x14, 4, 0, -1, -1, 0, 0)], wrong)
 
 
-def run(mutation=None, data=True):
+def run(mutation=None):
     """Every check with one model broken (`mutation`) or none; (differences, shift sets)."""
     wrong = []
     check_overlays(Overlays(), Ticks(), mutation, wrong)
@@ -445,12 +458,10 @@ def run(mutation=None, data=True):
     check_sounds(mutation, wrong)
     check_mark(mutation, wrong)
     check_dispatch(mutation, wrong)
-    count = 0
-    if data:
-        tables = World()
-        rows = [(int(row["colorpri"] or 0), int(row["colorshift"] or 0)) for row in excel(tables, "States.txt")]
-        count = check_shift(rows, mutation, wrong)
-        check_missile_names(tables, mutation, wrong)
+    tables = World()
+    rows = [(int(row["colorpri"] or 0), int(row["colorshift"] or 0)) for row in excel(tables, "States.txt")]
+    count = check_shift(rows, mutation, wrong)
+    check_missile_names(tables, mutation, wrong)
     return wrong, count
 
 
@@ -486,16 +497,13 @@ def main():
         print("// cast Frames, AnimRate, the milliseconds until its overlay1 / 2 start")
         emit_ticks()
         return 0
-    data = "D2_MPQ_DIR" in os.environ
-    wrong, count = run(data=data)
+    wrong, count = run()
     if wrong:
         for what, got, want in wrong[:12]:
             print(f"differ {what}: {got} != {want}")
         sys.exit(f"{len(wrong)} differences")
-    print(f"ok: PlrSkills state callbacks; {count} colour shift sets" + ("" if data else " (no D2_MPQ_DIR: stock rows not checked)"))
+    print(f"ok: PlrSkills state callbacks; {count} colour shift sets")
     if args.mutation_check:
-        if not data:
-            sys.exit("--mutation-check needs D2_MPQ_DIR")
         for name in MUTATIONS:
             if not run(name)[0]:
                 sys.exit(f"mutation {name} was not caught")
