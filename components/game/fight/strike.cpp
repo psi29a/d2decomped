@@ -841,7 +841,10 @@ auto Fight::start_swing(std::uint32_t now_ms, bool shown) -> bool {
                     // 0x4f4450: the client's Zeal and Fury.
                     int value = d2d::rules::eval_calc(game_data->skills, skill->calc[0], env, skill->id, lvl);
                     // 0x4f42e0: the client's.
-                    if (skill->srvstfunc == ServerStartFunction::kFend) value = std::min(value, int(in_reach().size()));   // Fend (FUN_005dae30): one per enemy in reach (FUN_0056bc80), at most calc1
+                    // Fend (FUN_005dae30): one per enemy in reach (FUN_0056bc80), at most calc1.
+                    // ponytail: game.exe counts hostile players too; the hits after the first go round monsters only
+                    // (repeat_hit), so counting them here would hit one target twice.
+                    if (skill->srvstfunc == ServerStartFunction::kFend) value = std::min(value, int(in_reach().size()));
                     actor->kicks_left = std::max(value, 1) - 1;
                 }
             }
@@ -2475,6 +2478,12 @@ auto Fight::spot(const d2d::rules::Skill& skill, std::uint32_t now_ms, const Cas
                     // Confuse (FUN_005c3d50): evil, hostile, alive, and FUN_0056e2f0's test.
                     if (skill.srvdofunc == ServerDoFunction::kConfuse && (monster.align || !monster.alive() || !swaps_ai(*game_data, monster))) return;
                     if (special && (monster.align == 1 || !swaps_ai(*game_data, monster))) return;
+                    // Do 6's walk (FUN_0056b7e0) takes what its aurafilter does (FUN_0056b3e0; enemies only, so no
+                    // converted monster) and passes MonStats noAura by. The player, the merc (Inner Sight) alike.
+                    if (skill.srvdofunc == ServerDoFunction::kStateAroundCaster) {
+                        const auto* type_info = mon_type_at(*game_data, monster.type);
+                        if (!aura_takes(skill, monster, caster.x, caster.y, monster.align == 2) || (type_info && type_info->no_aura)) return;
+                    }
                     if (!put_state(*game_data, monster, { skill.id, lvl, until, special != 0 }, now_ms)) return;
                     if (special) ai_toggle(*game_data, monster, special);
                     if (skill.srvdofunc == ServerDoFunction::kConfuse) { monster.align = 1; set(monster, 3, 0); }
@@ -2536,7 +2545,12 @@ auto Fight::spot(const d2d::rules::Skill& skill, std::uint32_t now_ms, const Cas
                             put(std::size_t(actor->attack_mon));
                             lure.align = 1;
                             leave_party(monsters, lure);   // FUN_0056e580 (0x5c3c51), after its alignment
-                            within(lure.unit.x, lure.unit.y, calc(skill, skill.aurarange, lvl), [&](std::size_t index) { if (!monsters[index].align) set(monsters[index], 2, lure.id); });
+                            // FUN_005c3b30 asks FUN_005c31f0 of each unit walked too: evil, swaps_ai, alive, out of town
+                            // (these monsters' level is), and so the caster's enemy.
+                            within(lure.unit.x, lure.unit.y, calc(skill, skill.aurarange, lvl), [&](std::size_t index) {
+                                auto& other = monsters[index];
+                                if (!other.align && other.alive() && swaps_ai(*game_data, other)) set(other, 2, lure.id);
+                            });
                         }
                     }
                 } else {

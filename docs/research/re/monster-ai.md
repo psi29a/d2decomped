@@ -209,7 +209,7 @@ Every missile made here (Andariel's, the Shaman's, a MissA shot, the player's sk
 ## Confuse and Attract
 
 - Confuse (FUN_005c3f20, each unit FUN_005c3de0; the test FUN_005c3d50): a monster that's evil (FUN_006259b0 0), an enemy of the caster (FUN_00554200), alive and passes FUN_0056e2f0 (not a boss, unique or superunique; swaps_ai) gets the curse state, alignment 1, list 9, kind 3 (FUN_00573090) and event 10 at the end. Its remove callback (FUN_005c3db0) puts alignment 0 back (not on +0xc4 & 0x80000000), drops the state and takes it off the list.
-- Attract (FUN_005c3b90): the caster's target, evil, alive, not in town and hostile, gets +0xc4 | 0x40, alignment 1, list 9 and the state. FUN_0056e780 then runs callback 0x5c3b30 over the area round it (FUN_0056d2c0): each hostile unit gets kind 2 (kind 1 if the target's a player) with the target's id, and event 10.
+- Attract (FUN_005c3b90): the caster's target, evil, alive, not in town and hostile (FUN_005c31f0), gets alignment 1, list 9 and the state; the caster gets +0xc4 | 0x40 (0x5c3c2f). FUN_0056e780 then runs callback 0x5c3b30 over the area round it (FUN_0056d2c0): each unit FUN_005c31f0 takes (the same test) gets kind 2 (kind 1 if the target's a player) with the target's id, and event 10.
 - So the cursed monster hunts whoever is near (Confuse: anyone in mode 5, evil or good by the draw), and Attract's crowd hunts the lured one until it dies or the curse ends.
 
 ### Monsters hitting monsters

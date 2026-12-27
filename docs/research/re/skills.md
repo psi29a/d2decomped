@@ -616,12 +616,13 @@ flag 0x2000, set by what isn't traced.
   handed the last target's unit id: the unit with the **next higher id**,
   else the **lowest id** (round the ring). So Zeal's and Fend's hits (do
   13) and Frenzy's / Double Swing's second hand go round the enemies in
-  reach in id order. d2d keeps its monsters in a vector, so its callers
+  reach in id order; players in reach are among them, which d2d's ring leaves
+  out (its hostile players only count toward Fend's hits). d2d keeps its monsters in a vector, so its callers
   (Zeal, Charge, Strafe, Chain Lightning's hop) pick through
   `Fight::pick_after`, which hands `rules::ring_pick` the ids and gives
   back the index (`tests/game/test_pick_by_id.cpp`).
-- **Fend**, start 9 (FUN_005dae30): the hit count = min(enemies in reach
-  (FUN_0056bc80), **calc1** = 12), the first target the clicked one (or the
+- **Fend**, start 9 (FUN_005dae30): the hit count = min(enemies in reach,
+  hostile players among them (FUN_0056bc80), **calc1** = 12), the first target the clicked one (or the
   search's); then do 13 as Zeal: ED calc2 (ln34).
 - **Impale**, start 7 (FUN_005dab40; sequence 8, one hit): toht; the
   physical (FUN_0057b420) with ED calc1, the element, flags 1; on a hit
@@ -2181,7 +2182,8 @@ at row 10, two rows on (`Fight::press_open`, `inferno_client_start`).
   swap the monster's AI (special 10 / 11)
   and land only where FUN_0056e2f0 lets (monster-ai.md "Curse thinks"). **59**
   (FUN_005c3b90, Attract) on one target past `FUN_005c31f0` (evil,
-  `FUN_0056e2f0(unit, 0x13)`, alive, out of town, hostile; d2d: `swaps_ai`).
+  `FUN_0056e2f0(unit, 0x13)`, alive, out of town, hostile, asked of each unit
+  its walk draws too; d2d: `swaps_ai`).
   **6** (FUN_005db1c0, Inner Sight / Slow Missiles) round the caster. **71**
   (FUN_005d8570, Taunt) on a monster past `FUN_005d8510` (`FUN_0056e2f0(unit,
   0xc)`, alive, not player-owned) and `FUN_005c35c0` / `FUN_005c3420`: the
