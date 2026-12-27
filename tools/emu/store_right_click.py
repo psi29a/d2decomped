@@ -99,17 +99,17 @@ def main():
 
     def difference(bug=None):
         return next((f"mode {case[0]}, {case[1]}, hand {case[2]}, hovered {case[3]}, buys {case[4]}, uses {case[5]}: "
-                     f"game.exe {got}, model {model(case, bug)}" for case, got in zip(cases, runs) if got != model(case, bug)), None)
+                     f"game.exe {got}, model {model(case, bug)}" for case, got in zip(cases, runs, strict=True) if got != model(case, bug)), None)
 
     if found := difference():
         raise SystemExit(f"FAIL {found}")
-    print(f"ok: {len(runs)} right presses, {sum(got[0] != case[0] for case, got in zip(cases, runs))} turned Buy, Sell or Repair off")
+    print(f"ok: {len(runs)} right presses, {sum(got[0] != case[0] for case, got in zip(cases, runs, strict=True))} turned Buy, Sell or Repair off")
     if args.out:
         rows = [f"// tools/emu/store_right_click.py --seed {args.seed} --count {args.count} --out: a right press with a store open",
                 "// mode (1 plain, 2 Buy, 3 Sell, 4 Repair), place (0 stock, 1 vendor, 2 bag, 3 worn, 4 world), in hand, an item hovered, mode after, buys"]
         places = ("stock", "vendor", "bag", "worn", "world")
         rows += [f"{{{case[0]}, {places.index(case[1].split()[0])}, {int(case[2])}, {int(case[3])}, {got[0]}, {int(got[1])}}},"
-                 for case, got in sorted({(case[:4], got[:2]) for case, got in zip(cases, runs)})]
+                 for case, got in sorted({(case[:4], got[:2]) for case, got in zip(cases, runs, strict=True)})]
         args.out.write_text("\n".join(rows) + "\n", encoding="utf-8", newline="\n")
     if args.mutation_check:
         for bug in MUTATIONS:

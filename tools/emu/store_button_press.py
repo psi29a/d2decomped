@@ -90,7 +90,7 @@ def main():
 
     def difference(bug=None):
         return next((f"vendor {case[0]:#x}, gamble {case[1]}, button {case[2]}, held {case[3]}: game.exe {got}, model {model(case, bug)}"
-                     for case, got in zip(cases, runs) if got != model(case, bug)), None)
+                     for case, got in zip(cases, runs, strict=True) if got != model(case, bug)), None)
 
     if found := difference():
         raise SystemExit(f"FAIL {found}")
@@ -98,7 +98,7 @@ def main():
     if args.out:
         rows = ["// tools/emu/store_button_press.py --out: a press on a store's button",
                 "// the vendor's class, the button from the left, its sound (Sounds.txt, 0 none)"]
-        rows += [f"{{{case[0]}, {case[2]}, {sum(got)}}}," for case, got in zip(cases, runs) if not case[1] and case[3] is None]
+        rows += [f"{{{case[0]}, {case[2]}, {sum(got)}}}," for case, got in zip(cases, runs, strict=True) if not case[1] and case[3] is None]
         args.out.write_text("\n".join(rows) + "\n", encoding="utf-8", newline="\n")
     if args.mutation_check:
         for bug in MUTATIONS:

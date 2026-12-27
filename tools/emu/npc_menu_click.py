@@ -157,7 +157,7 @@ def main():
 
     def difference(bug=None):
         return next((f"lines {case[0]}, {[(hex(kind), x, y, tick) for kind, x, y, tick in case[2]]}: game.exe {got}, model {model(case, bug)}"
-                     for case, got in zip(menus, runs) if got != model(case, bug)), None)
+                     for case, got in zip(menus, runs, strict=True) if got != model(case, bug)), None)
 
     if found := difference():
         raise SystemExit(f"FAIL {found}")
@@ -166,8 +166,8 @@ def main():
     if args.out:
         rows = [f"// tools/emu/npc_menu_click.py --seed {args.seed} --count {args.count} --out: game.exe's box after each event",
                 "// menu, its lines, the choosable ones (bits), event (0 move, 1 press, 2 release), x, y, ms open, lit line, sound, line run, shut"]
-        for menu, (case, run) in enumerate(zip(menus, runs)):
-            for (kind, x, y, tick), event in zip(case[2], run):
+        for menu, (case, run) in enumerate(zip(menus, runs, strict=True)):
+            for (kind, x, y, tick), event in zip(case[2], run, strict=False):
                 values = (menu, len(case[0]), sum(1 << index for index, choosable in enumerate(case[0]) if choosable),
                           (MOVE, PRESS, RELEASE).index(kind), x, y, tick, *event)
                 rows.append("{" + ", ".join(map(str, values)) + "},")

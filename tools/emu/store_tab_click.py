@@ -106,17 +106,17 @@ def main():
 
     def difference(bug=None):
         return next((f"open {case[0]}, stock pages {sorted(set(case[1]))}, press x {case[2]}: game.exe {got}, model {model(case, bug)}"
-                     for case, got in zip(cases, runs) if got != model(case, bug)), None)
+                     for case, got in zip(cases, runs, strict=True) if got != model(case, bug)), None)
 
     if found := difference():
         raise SystemExit(f"FAIL {found}")
-    empty = sum(got != model(case, "empty_tab_opens") for case, got in zip(cases, runs))
+    empty = sum(got != model(case, "empty_tab_opens") for case, got in zip(cases, runs, strict=True))
     print(f"ok: {len(runs)} presses, {empty} on an empty tab")
     if args.out:
         rows = [f"// tools/emu/store_tab_click.py --seed {args.seed} --count {args.count} --out: a press on the store's tabs at 800x600",
                 "// the open tab, the tabs with stock (bits), x, y, the open tab after, its sounds (Sounds.txt, 0 none)"]
         rows += [f"{{{case[0]}, {sum(1 << page for page in set(case[1]))}, {case[2]}, {case[3]}, {got[0]}, {sum(got[1])}}},"
-                 for case, got in zip(cases, runs)]
+                 for case, got in zip(cases, runs, strict=True)]
         args.out.write_text("\n".join(rows) + "\n", encoding="utf-8", newline="\n")
     if args.mutation_check:
         for bug in MUTATIONS:
