@@ -29,6 +29,7 @@ int main() try {
     const char* patch = std::getenv("D2_PATCH_INSTALLER");
     auto data = load_game_data(data_dir, patch ? std::filesystem::path(patch) : std::filesystem::path{}, 3397892852u);
     assert(data);
+    if (!data->patched) return D2D_TEST_SKIPPED;                     // 1.14d's tables: set D2_PATCH_INSTALLER
 
     d2d::rules::Rng rng(7);
     auto made = new_character(*data, 1, "Headless", false, true, rng);
