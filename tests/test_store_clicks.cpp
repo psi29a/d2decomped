@@ -1,8 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // test-links: rules
 // test-includes: apps/d2d
-// The mouse on a store as game.exe's FUN_00491d20 takes it: a press on the tabs
-// (tools/emu/store_tab_click.py) and on the buttons (store_button_press.py), each oracle's cases in its .inc.
+// The mouse on a store as game.exe's FUN_00491d20 and FUN_00491ad0 take it: a press on the tabs
+// (tools/emu/store_tab_click.py), on the buttons (store_button_press.py) and the right button
+// (store_right_click.py), each oracle's cases in its .inc.
 #include "panels/store_clicks.hpp"
 
 #include <vendor.hpp>
@@ -35,8 +36,22 @@ int main() try {
         ++failed;
         std::fprintf(stderr, "vendor %d, button %d: d2d %d, game.exe's sound %d\n", entry.vendor, entry.button, int(live), entry.sound);
     }
+    struct RightCase { int mode, place, in_hand, hovered, after, buys; };
+    constexpr RightCase right_cases[] = {
+#include "store_right_click_cases.inc"
+    };
+    for (const auto& entry : right_cases) {
+        using d2d::client::StoreSpot;
+        const auto spot = entry.place == 0 && entry.hovered != 0 ? StoreSpot::kStock : entry.place <= 1 ? StoreSpot::kVendor
+                        : entry.place == 2 ? StoreSpot::kBag : StoreSpot::kElsewhere;
+        const auto press = d2d::client::store_right_press(entry.mode - 1, spot, entry.in_hand != 0);
+        if (press.mode + 1 == entry.after && press.buys == (entry.buys != 0)) continue;
+        ++failed;
+        std::fprintf(stderr, "mode %d, place %d, in hand %d, hovered %d: d2d mode %d buys %d, game.exe %d %d\n", entry.mode, entry.place, entry.in_hand,
+                     entry.hovered, press.mode + 1, int(press.buys), entry.after, entry.buys);
+    }
     if (failed) return 1;
-    std::printf("ok: %zu tab presses, %zu button presses\n", std::size(tab_cases), std::size(button_cases));
+    std::printf("ok: %zu tab presses, %zu button presses, %zu right presses\n", std::size(tab_cases), std::size(button_cases), std::size(right_cases));
     return 0;
 } catch (const std::exception& error) {
     std::fprintf(stderr, "test_store_clicks: %s\n", error.what());

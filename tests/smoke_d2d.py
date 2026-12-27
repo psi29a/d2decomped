@@ -328,6 +328,18 @@ try:
         assert state()["store_tab"] == "1", "a click didn't open Akara's weapons tab"
         cmd("click 360 75"); frames(4)
         assert state()["store_tab"] == "3", "a click didn't open Akara's misc tab again"
+        # A right-click turns Sell off and buys nothing; with Buy on it buys, and off the
+        # stock turns it off (FUN_00491ad0).
+        cmd("debug clearinv"); frames(2)
+        carried = int(state()["items"])
+        cmd("click 265 460"); frames(4)
+        assert state()["store_mode"] == "2", "the Sell button didn't toggle on"
+        cmd("rclick 110 137"); frames(4)                      # her first stock cell
+        assert state()["store_mode"] == "0" and int(state()["items"]) == carried, "a right-click with Sell on bought, or left it on"
+        cmd("click 212 460"); frames(4); cmd("rclick 110 137"); frames(4)
+        assert state()["store_mode"] == "1" and int(state()["items"]) == carried + 1, "a right-click with Buy on didn't buy, or turned it off"
+        cmd("rclick 90 440"); frames(4)
+        assert state()["store_mode"] == "0" and int(state()["items"]) == carried + 1, "a right-click off the stock left Buy on"
         # A pad in a store (a virtual SDL pad): the shoulders step the tabs,
         # the d-pad hops the cursor onto stock, X buys it, a held A sells your item.
         def press(button):

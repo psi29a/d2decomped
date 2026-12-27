@@ -1168,18 +1168,28 @@ auto ClientSession::update(const Canvas& framebuffer, const Mouse& frame_mouse, 
             } else if (mouse.press_this_frame && mouse.y >= panel_dy() && mouse.y <= panel_dy() + 30
                 && mouse.x >= touch_store_panel_x() && mouse.x < touch_store_panel_x() + 320)
                 store.tab = (mouse.x - touch_store_panel_x()) / 80;
-            // Right-click on stock buys; with Buy or Sell toggled on,
-            // a left click buys the stock item / sells your item. Shift +
+            // Right-click on stock buys, but with Sell or Repair toggled on the mouse's turns that
+            // off (store_right_press). With Buy or Sell toggled on, a left click buys the stock item / sells your item. Shift +
             // right click on a multibuy item fills (FUN_004b2650: mouse
             // flag 4, Items +0x1a5).
             const int store_index = store_item_at(*scene, store, mouse.x, mouse.y, touch_store_panel_x());
+            bool right_buys = mouse.rpress_this_frame;
+            if (by_mouse && mouse.rpress_this_frame && !over_belt) {
+                const bool on_grid = mouse.x >= lay.grid_x && mouse.x < lay.grid_x + lay.cols * lay.box_w
+                                  && mouse.y >= lay.grid_y && mouse.y < lay.grid_y + lay.rows * lay.box_h;
+                const bool vendor_half = mouse.x <= lay.panel_x && mouse.y <= lay.panel_y + 441;   // invLeft 0x7bcaa0, invBottom 0x7bcaac
+                const auto spot = on_grid ? StoreSpot::kBag : store_index >= 0 ? StoreSpot::kStock : vendor_half ? StoreSpot::kVendor : StoreSpot::kElsewhere;
+                const auto right_press = store_right_press(store.mode, spot, bool(held));
+                store.mode = right_press.mode;
+                right_buys = right_press.buys;
+            }
             // A buy with something on the cursor is never asked (FUN_004b3870 at 0x4b3a77: FUN_0063c1e0 on the
             // player's inventory, return 0); d2d's server would take it.
             d2d::rules::ShopClick buy_click;
             buy_click.npc_class = store.hc_idx;
             buy_click.sell = 0;
             buy_click.hand = bool(held);
-            if (store_index >= 0 && (mouse.rpress_this_frame || (mouse.press_this_frame && store.mode == 1)) && d2d::rules::shop_click(buy_click).handled)
+            if (store_index >= 0 && (right_buys || (mouse.press_this_frame && store.mode == 1)) && d2d::rules::shop_click(buy_click).handled)
             {
                 const auto& stock = store.tabs[std::size_t(store.tab)][std::size_t(store_index)];
                 const auto base = scene->rules.item_base.find(stock.code);

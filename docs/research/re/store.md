@@ -288,9 +288,10 @@ the four buttons, toggled on or not: Buy, Sell, Repair, Repair all, and Close (f
     the vendor's half off the stock items; on an item it buys and stays
     on. On the inventory grid (`FUN_004917c0`) all three go off, and the
     item under it is used as well. With an item in hand, anywhere but the
-    belt. **Not ported:** d2d's right-click leaves the button on, and buys in
-    every mode (session/update.cpp). Oracle: `tools/emu/store_right_click.py
-    --mutation-check`;
+    belt. d2d's mouse: `store_right_press` (apps/d2d/panels/store_clicks.hpp),
+    the cases of `tools/emu/store_right_click.py --mutation-check` in
+    `test_store_clicks`; a pad's right-click buys in every mode and leaves the
+    button on;
   - Ctrl + left click on a grid item, the hand empty, sells it
     (`FUN_0048ffe0`: `GetAsyncKeyState(VK_CONTROL)` at `0x4901f4`, before
     Shift's belt at `0x49029d`). A store open (`FUN_004b3230`, its NPC
