@@ -138,12 +138,15 @@ class Rig:
 
 
 def write_text(line, words, mutation):
-    """The bytes wide_copy leaves in the line for `words`: each unit little-endian
-    and then a zero unit, unless a planted defect says otherwise."""
+    """The bytes wide_copy leaves in the line for `words`: each unit little-endian up to
+    the first zero unit and then that zero unit, unless a planted defect says otherwise."""
+    stopped = next((index for index, word in enumerate(words) if (word & 0xFFFF) == 0),
+                   len(words))
+    kept = words[:stopped]
     if mutation == "copies_narrow":                      # one byte per character instead of a unit
-        payload = b"".join(word.to_bytes(1, "little") for word in words) + b"\x00"
+        payload = b"".join(word.to_bytes(1, "little") for word in kept) + b"\x00"
     else:
-        payload = b"".join((word & 0xFFFF).to_bytes(2, "little") for word in words)
+        payload = b"".join((word & 0xFFFF).to_bytes(2, "little") for word in kept)
         if mutation != "copies_without_the_terminator":
             payload += (0).to_bytes(2, "little")         # wide_copy writes the unit it stops on
     start = 1 if mutation == "copy_starts_a_byte_up" else 0
@@ -211,6 +214,7 @@ def fixed_cases():
         Case(words=(0x68, 0xE9, 0x4E1A, 0xD83C)),                     # a h with non-ASCII units
         Case(words=(0x6F,), colour=0x1),                              # the colour is not a pointer
         Case(words=None, colour=OLD_COLOUR),                          # an old colour, null text
+        Case(words=(0x68, 0, 0x65)),                                  # a zero unit ends the copy
     )
 
 
