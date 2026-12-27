@@ -22,6 +22,7 @@
 #include <d2s_items.hpp>
 #include <level_ids.hpp>
 #include <log.hpp>
+#include <party_hover.hpp>
 #include <player_relations.hpp>
 #include <protocol.hpp>
 #include <sound_ids.hpp>
@@ -250,8 +251,8 @@ auto ClientSession::lan_party_click(const PartyPanel::Click& click) -> void {
             const int action = row->button == 0 ? 6 : row->button == 4 ? 7 : row->button == 2 ? 8 : row->button == 3 ? 9 : 0;
             if (action) send(cmd::PartyScreen{ action, int(row->id), 0 });
         } else if (click.kind == PartyPanel::Click::kFlag) {
-            const int action = click.flag == 1 ? 1 : click.flag == 2 ? 2 : click.flag == 4 ? 3 : click.flag == 8 ? 4 : 0;
-            if (action) send(cmd::PartyScreen{ action, int(row->id), (row->flags ^ std::uint32_t(click.flag)) & std::uint32_t(click.flag) });
+            const auto box = d2d::rules::party_box_click(click.flag, int(row->flags), row->level);
+            if (box.type != 0) send(cmd::PartyScreen{ box.type, int(row->id), box.enable ? std::uint32_t(click.flag) : 0U });
         }
     }
 

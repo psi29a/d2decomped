@@ -402,16 +402,19 @@ rosters; the relation list `FUN_004dc320` / `004dc440` / `004dc3e0` and the look
   query is `FUN_004dc440(mine, other, mask)`, 0 when `mine == other` or either record is missing.
   `FUN_00479d30` (custom call: EBX the record, DI the mask, EDI clobbered) adds the node when missing
   and then sets every mask bit when none of them is set, else clears them all (`neg`/`sbb`/`add 1` at `00479d80`; fatal line 0x463 on a null record).
-- `FUN_00479e20` (squelch) toggles bit 4, sends C->S 0x5d with ECX 3 and the new bit-4 value (4 or 0, the raw
-  masked value), then calls the ignore-list object's slot 0 (add) when the bit is now set, else slot 1 (delete),
+- `FUN_00479e20` (squelch) toggles bit 4, sends C->S 0x5d with ECX 3 and the new bit-4 value (4 or 0, which
+  `FUN_00478740` writes as 1 or 0), then calls the ignore-list object's slot 0 (add) when the bit is now set, else slot 1 (delete),
   with the record name `+0x66`. A null record does nothing.
 - `FUN_00479fe0` (hostile): a null record does nothing; it proceeds only when bit 8 is already set or the
   record's level (`+0x20`, unsigned word) is at least 9. It toggles bit 8, sends 0x5d with ECX 4 and the
-  new value, and if the bit is now set and the record's area `+0x22` is not 0xffff and equals the local
+  new value, and if the bit is now set and the record's party `+0x22` is not 0xffff and equals the local
   record's, runs `FUN_00479f60` (own `+0x22` := 0xffff, `+0x30` := 1, two redraws; fatal 0x4ed without an own record). With no own record `FUN_00479fe0`
-  is fatal 0x75 instead, from `FUN_00479320` called at `0047a04a` just before the area compare, so 0x4ed
+  is fatal 0x75 instead, from `FUN_00479320` called at `0047a04a` just before the party compare, so 0x4ed
   is not reached from it.
-  The "both at level 9 and in town" rule in Clicks above is the caller's; this function checks the other player's level only.
+  Our own level 9 and the town are the callers' rule (`FUN_0049bb60`, `FUN_0049bdd0`); this function checks the other player's level only.
+- All four boxes through their click (`FUN_0049b990`), down to the seven bytes `FUN_00478350` gets:
+  `tools/emu/party_box_click.py` (5120 clicks, 13 model defects caught). d2d: `rules::party_box_click`,
+  `tests/test_party_box_click.cpp` (512 cases). The LAN host does the leaving (`World::toggle_hostility`).
 - `FUN_0047a100(id, x, y)` stores `+0x28` / `+0x2c`; `FUN_0047a690(id, life)` stores DL zero-extended as a dword at `+0x14`
   (`movzx ecx, bl`; clears `+0x15..+0x17`; both do nothing for an unknown id); `FUN_0047a210(unit)` returns the record name for a player unit (type
   0, else fatal 0x5dc; null 0x5db), or the unit's player data pointer when it has no record (fatal 0x5e5 if that is null).
@@ -592,8 +595,9 @@ uv run python party_regroup.py inc 2000 7 | diff - ../../tests/party_regroup_cas
   - hear at 0x10a: 0 / 2;
   - squelch at 0x11f: 8 / 10.
 
-  The hostile box is washed red when it can't be used: either player
-  under level 9, or the player out of town.
+  The hostile box is washed red when it can't be used (0x49a78b): our
+  own level under 9, the player out of town, or theirs under 9 while we
+  aren't hostile to them.
 - `FUN_0049a9b0`: `Menu\partybar` frames 0 / 1 at x 0xc / 0x10b between
   two parties.
 - `buysellbtn` 10 / 11 at (0x116, bottom 0x1a5) closes the screen.
@@ -610,9 +614,12 @@ uv run python party_regroup.py inc 2000 7 | diff - ../../tests/party_regroup_cas
 - The party button runs `FUN_00479eb0`. State 0 → 4 sends C→S 0x5e 6
   (invite); 4 → 0 sends 7 (cancel); 2 → 1 sends 8 (accept); 3 → 1
   sends 9 (leave).
-- A box flips its flag on our side (`FUN_00479d30`) and sends C→S 0x5d
-  {flag, on, player} (`FUN_00478740`). Hostility needs both players at
-  level 9 and the player in town (`FUN_00479fe0`).
+- A box (`FUN_0049b990`) flips its flag on our side (`FUN_00479d30`) and
+  sends C→S 0x5d {type, on, player} (`FUN_00478740`). The type is the
+  host's action, not the flag's bit: 1 loot (`FUN_00479da0`, hardcore
+  only), 2 hear (`FUN_00479de0`), 3 squelch (`FUN_00479e20`), 4 hostile
+  (`FUN_00479fe0`). The hostile box needs our own level 9 and a town, and
+  their level 9 unless we're already hostile.
 - LEAVE on top sends C→S 0x5e 9.
 
 ### d2d's ceilings
@@ -635,8 +642,12 @@ uv run python party_regroup.py inc 2000 7 | diff - ../../tests/party_regroup_cas
   `FUN_004792e0`'s second match), its life (`+0x14`), 0x75's `+0x30`.
 - Area names come from 0x7f's level id.
 - A party member's life bar (`FUN_0049a460`) isn't drawn.
-- Squelch (`FUN_00479e20`) also adds the player to the Battle.net ignore
-  list; d2d sends the flag only.
+- Squelch (`FUN_00479e20`) also puts the player's name on the ignore list
+  (chat-ignorelist.md; slot 0, `FUN_00610eb0`, kept in the `ignorelist`
+  file unless "Persistent Ignore" is off), in TCP/IP games too:
+  `FUN_0049f490` drops chat by that name, so a squelched player who leaves
+  and joins again stays silenced. d2d sends the flag only, and it goes
+  with the player.
 - The tooltip box's size is d2d's.
 
 ## The hostile button on the host — FUN_005a5e50
