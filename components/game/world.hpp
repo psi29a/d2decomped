@@ -358,7 +358,7 @@ struct World {
         std::array<int, 3> talking{ -1, -1, -1 };   // NPCs the client has a menu, speech or store open with (they stand)
         bool storage_open = false;             // the stash opened by its operate (interaction +0x6c, FUN_00564cd0), till C->S 0x12 / 0x17
         bool cutscene = false;                 // a movie started for the player (player data +0x4c, FUN_005467e0 ...), till it ends
-        int movie = -1;                        // the S->C 0x61 its screen hasn't taken (take_movie), -1 none
+        int movie = -1;                        // the S->C 0x61 its screen hasn't taken (take_movie; client table 0x721d9c), -1 none
         // When the player last declared hostility (player data +0x160, FUN_0055b720); a waypoint
         // refuses for 10 s after (FUN_0054c5d0). Unset: never, as in single player.
         std::optional<std::uint32_t> hostile_at;
@@ -718,10 +718,7 @@ struct World {
     std::uint32_t diablo_dead_at = 0;      // a4q2's +0x18, classic: the 90 / 95 s end (FUN_005b4be0)
     bool fortress_warp_done = false;       // a4q2's +5: the 90 s step
     bool last_portal_made = false;         // a4q2's +0x40 == 2: Tyrael's portal made this game (InitFn 78)
-    // S->C 0x61 (FUN_0053d940): the cinematic the client plays now (its
-    // table 0x721d9c: 7 D2X_OUT), -1 none; after the game's save
-    // (FUN_0052e2a0: every player).
-    bool save_due = false;
+    bool save_due = false;                 // the game's save (FUN_0052e2a0: every player)
     bool end_movie = false;                // the client's DAT_007a0604: ACT04END and the endgame screen on leaving
     bool game_closed = false;              // classic, 95 s on (FUN_00530590), or 90 s without bit 13 (C->S 0x69)
     std::uint32_t gems_at = 0;             // the forge's event 7 (FUN_005b6710): the next round of gems
