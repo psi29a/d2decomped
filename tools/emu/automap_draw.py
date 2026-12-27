@@ -58,12 +58,15 @@ def scroll(W, H, mini, side, left, portraits, cx, cy):
 
 
 def gen(count, seed, inside=False):
-    """Random layers. `inside`: only what game.exe and d2d agree on (see the test's header): fade none or everything."""
+    """Random layers. `inside`: only what game.exe and d2d agree on (see the test's header): fade none, everything, or centre on the
+    full map."""
     rng = random.Random(seed)
     for seq in range(count):
         W, H = rng.choice(((800, 600), (800, 600), (640, 480)))
         mini = rng.randrange(2)
-        fade = rng.choice((0, 2) if inside else (0, 1, 2, 3))
+        fade = rng.choice((0, 1, 2) if inside else (0, 1, 2, 3))
+        if inside and mini and fade == 1:
+            fade = 2
         chosen = rng.choice((0, fade))
         act, town = rng.randrange(5), rng.randrange(2)
         side, left, portraits = rng.choice((0, 0, 1, 2)), rng.randrange(2), rng.randrange(2)

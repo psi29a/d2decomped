@@ -1048,7 +1048,8 @@ void draw_automap(const Canvas& framebuffer, const Scene& scene, const Automap& 
         const int x = cell.x * 10 / divisor - scroll_x, bottom = cell.y * 10 / divisor - scroll_y;
         const int top = bottom - int(frame.height) + 1;
         if (!d2d::rules::automap_cel_shown(x, bottom, list == 3 ? town_file : 0, screen_w, screen_h, mini, on_left, automap.portraits)) continue;
-        const int mode = list == 3 && fade == 1 ? 5 : mode_of(x, bottom);
+        // The centre fade measures to the cel's fade point, MaxiMap's 8 right and 16 down of its anchor (FUN_00459440).
+        const int mode = list == 3 && fade == 1 ? 5 : mode_of(x + 8, bottom + 0x10);
         constexpr d2d::palette::Blend kShares[]{ d2d::palette::Blend::kAlpha25, d2d::palette::Blend::kAlpha50, d2d::palette::Blend::kAlpha75 };   // the cel's share over what's there (PL2 alpha tables, pl2.md)
         Draw draw{ .pixels = frame.pixels.data(), .picture = frame.picture.number, .width = int(frame.width), .height = int(frame.height), .left = x, .top = top,
                    .bottom = clip_y1 + 1, .clip_left = clip_x0, .clip_top = draw_y0, .clip_right = clip_x1 + 1, .palettes = &pal };
