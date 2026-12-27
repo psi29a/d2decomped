@@ -69,6 +69,46 @@ a voice line at his death that the server doesn't send. Not covered: what a
 room next door is (d2d's near_room), the timers, sounds and client messages,
 and the log each player is sent.
 
+## The killer a death event names
+
+FUN_0057ccb0 (the death; ECX game, EDX the dead unit, stack the killer unit)
+calls FUN_00543a30 for a unit with quests, which builds the event and runs
+each record's +0xc0 (FUN_005439a0). Its +0xc, in call order:
+
+- No unit, in a single-player game (+0x6a = 3): the first client's player
+  (FUN_00539070, FUN_00537860). Otherwise no unit stays none.
+- A player: that player.
+- A monster: its data's owner record (+0x14, then +0x28; FUN_0058f090).
+  Flagged (+0x28) with owner type 0 (+0x30), the player of that id
+  (+0x2c, FUN_00552f60); any other monster, none.
+- Anything else: none.
+
+So a pet's or mercenary's kill, a hostile player's pet's too, names the
+player who owns it, and an unowned monster names nobody. The killer
+FUN_0057ccb0 gets: a blow's attacker (FUN_0057cee0, 0x57d00f); for flat thorns
+the thorned unit (FUN_005bf670 calls FUN_0057cee0 with it at 0x5bf700); for a
+death by poison or bleeding the owner of that state list (FUN_005a6920,
+0x5a6adb).
+
+Without a killer unit, a boss's callback skips only what is the killer's:
+Andariel's first-kill drops (FUN_005965a0), Duriel's bit 5 and party
+(FUN_0059d050), Izual's killer bits (FUN_005b4020), Mephisto's killer bits
+(FUN_005bc8b0), the Ancients' killer pay (FUN_0058c9a0). Their player loops
+still run. Diablo (FUN_005b52e0) runs its loops too, without the killer's
+message. Baal (FUN_0058df20) runs no loop at all.
+
+Checked: `tools/emu/quest_death_killer.py` runs FUN_00543a30 on each kind of
+killer. Not run: the callers of FUN_0057ccb0.
+
+d2d's `Fight::Kill::killer` is the hero acting when `Fight::killed` runs
+(deaths.cpp), 0 without credit. A mercenary's or pet's blow runs with its
+owner acting (`merc_turn`, `pets_turn`), and poison and bleeding act as the
+state's owner (strike.cpp), so those match. A thorns kill inside
+`monster_update` does not: tick.cpp calls `killed` with the first hero acting,
+whoever's thorns it was. The fix is in `components/game/fight/tick.cpp` with
+`monster_update` (ai.cpp) saying which foe struck back. Whether every pet's
+and mercenary's missile carries its caster was not checked.
+
 ## Acts 1's and 2's death credit
 
 Each record's +0xc0 gets an event whose +8 is the dead monster and +0xc the
@@ -145,5 +185,4 @@ committed, all 6000 agreed:
   without bit 0; the killer's gold looked up in the whole game.
 
 d2d sends no unit events 0x50, 0x52 or 0x53 (`act5.cpp` has no `class_cue`).
-Which lines they play, and which killer unit game.exe records for a pet's or
-mercenary's kill, is not traced.
+Which lines they play is not traced.
