@@ -318,8 +318,10 @@ inline bool desc_line(Builder& out, const d2d::rules::SkillTables& skill_tables,
             const int low_whole = calc_a / 25, low_tenth = calc_a % 25 * 10 / 25, high_whole = calc_b / 25, high_tenth = calc_b % 25 * 10 / 25;
             if (low_whole == 0 && low_tenth == 0 && high_whole == 0) break;
             out.id(kDuration);
+            // FUN_004e7650: one tenth on either side puts a tenth on both ("10.2-2.0").
             out.add(low_tenth == 0 && high_tenth == 0 ? std::to_string(low_whole) + "-" + std::to_string(high_whole)
-                                                      : tenths(low_whole, low_tenth, false) + "-" + tenths(high_whole, high_tenth, false));
+                                                      : std::to_string(low_whole) + "." + std::to_string(low_tenth) + "-"
+                                                            + std::to_string(high_whole) + "." + std::to_string(high_tenth));
             out.id(kSeconds); out.newline();
             break;
         }

@@ -51,3 +51,9 @@ no builder asks a line at; formats 44..46, 64, 65, 69, 74 and 75, which no
 1.14d row uses and d2d doesn't write; a colour that isn't one digit. Format 40
 runs with a %s text only: an empty %s argument ends FUN_005269d0's text there
 (0x526b38), d2d's `d2_format` goes on. No 1.14d row has one.
+
+## Format 16's tenths (FUN_004e7650)
+
+With a tenth on either side game.exe prints both with one, "%d.%d-%d.%d":
+"10.2-2.0", not "10.2-2". One 1.14d row uses the format; the whole-tooltip
+sweep shows no level where it has a tenth.
