@@ -168,9 +168,14 @@ tab stays shut, in silence. `tools/emu/store_tab_click.py --mutation-check` runs
 it with the page scan. d2d's mouse: `store_tab_press` (apps/d2d/panels/store_clicks.hpp), the
 oracle's cases in `test_store_clicks`; a finger still opens an empty tab, in silence.
 
-The same handler plays Sounds.txt 4 on Close's press (`0x491d98`) and Sounds.txt 1
-(cursor_pass) on a live button's (`0x49214f`; read, not run). **Not ported:** d2d
-plays neither.
+The same handler plays Sounds.txt 1 (cursor_pass, `0x49214f`) for a press on any of
+the four buttons, toggled on or not: Buy, Sell, Repair, Repair all, and Close (frame
+10); the empty slot of a vendor who repairs nothing makes none.
+`tools/emu/store_button_press.py --mutation-check` runs it for every vendor, with
+`FUN_00487ed0`'s buttons. d2d's mouse: `store_button_live`. **Not ported:** Sounds.txt
+4 on a press on the inventory's close button beside the store (`FUN_00486e10`,
+`0x491d98`; read, not run), and the empty slot's press turning Buy or Sell off
+(`0x4921c9`).
 
 ## d2d
 

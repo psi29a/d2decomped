@@ -1146,6 +1146,8 @@ auto ClientSession::update(const Canvas& framebuffer, const Mouse& frame_mouse, 
                 const int button_x = store_x - 1 + kStoreButtonX[i], button_y = panel_at_y(416) - 32 + 1;
                 const bool hovered = mouse.x >= button_x && mouse.x < button_x + 32 && mouse.y >= button_y && mouse.y < button_y + 32;
                 if (hovered && mouse.down) store.pressed[std::size_t(i)] = true;
+                if (hovered && by_mouse && mouse.press_this_frame && store_button_live(store_button_frames(store)[2] == 6, i))
+                    audio.play_sfx(*scene, d2d::rules::sound_ids::kCursorPass, 1.f, 0);
                 if (hovered && mouse.release_this_frame && i < 2) store.mode = store.mode == i + 1 ? 0 : i + 1;
                 // Repair vendors: repair (6) toggles like buy/sell,
                 // repair all (18) fixes everything worn and carried.
