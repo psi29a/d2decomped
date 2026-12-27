@@ -29,3 +29,19 @@ making (FUN_00555230), trap 8's monster seeds, a chest with no room.
 
 d2d made the small fire even past the room's east edge; fixed
 (`tests/game/test_chest_trap_act.cpp`).
+
+## The gem shrine (FUN_00582c40, FUN_00582ac0)
+
+FUN_00582c40 walks the inventory's gems (FUN_0063cd80, ItemTypes row 0x14). The
+first whose record's BetterGem (+0xbc) isn't `non` is raised: FUN_00582ac0
+makes that code at the free spot by the player (mode 3, on the ground, quality
+2), then destroys the old gem. With no spot the gem stays and the next is
+tried. With none raised, a chipped gem, one step of the player's seed % 6.
+
+Checked: `tools/emu/gem_shrine_drop.py` (walk, record, spot, item and removal
+calls hooked, their arguments checked) and `rules::gem_shrine`
+(`tests/test_gem_shrine.cpp`): 20000 cases agree on the code made, the gem
+taken and the seed. d2d had changed the gem in place in the inventory; fixed
+(`tests/game/test_shrine_seeds.cpp`). Not covered: the gem walk's order against
+the save's item order, a full floor (d2d drops one gem try, game.exe tries the
+next gem), the item's own seeds.
