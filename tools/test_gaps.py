@@ -225,7 +225,8 @@ machine.call(0x4010c0)
     def test_written_badge_tracks_byte_weighted_gap_map(self):
         totals = {status: {"functions": 1, "bytes": size} for status, size in
                   zip(gaps.LEVELS, (5, 5, 40, 30, 20))}
-        totals.update(library=0, dead=0, platform=0, unnamed_library=0, replaced=0, out_of_scope={"functions": 0, "bytes": 0})
+        totals.update(library=0, dead=0, platform=0, unnamed_library=0, replaced=0, out_of_scope={"functions": 0, "bytes": 0},
+                      oracle_runs={"functions": 1, "bytes": 5})
         summary = {"totals": totals, "generated": {"commit": "abc", "date": "2026-01-01"},
                    "remaining": {}, "modules": {}, "port_next": [], "blocking": [], "gaps": [],
                    "oracles": {"scripts": [], "missing": {}}, "credits": []}
@@ -237,6 +238,10 @@ machine.call(0x4010c0)
                 page = (Path(directory) / "gaps.md").read_text(encoding="utf-8")
                 self.assertIn(expected, badge.attrib["aria-label"])
                 self.assertIn(f"**{expected} done**", page)
+                run, checked = ("10.0%", "40.0%") if ported_bytes == 30 else ("3.3%", "13.3%")   # 5 and 20 of 50, then of 150
+                self.assertIn(run, ET.parse(Path(directory) / "checked.svg").getroot().attrib["aria-label"])
+                self.assertIn(f"**{run} of the ported code is run by an oracle**", page)
+                self.assertIn(f"**{checked} has some check**", page)
             # Out-of-scope code counts as done, of all bytes: (20 + 30 + 100) / (100 + 100).
             totals["ported"]["bytes"] = 30
             totals["out_of_scope"] = {"functions": 1, "bytes": 100}

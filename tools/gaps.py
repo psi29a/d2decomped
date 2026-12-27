@@ -619,14 +619,14 @@ def shade(pct):
     return f"hsl({1.2 * pct:.0f}, 70%, 42%)"
 
 
-def progress_badge(done):
+def progress_badge(share, label="game.exe code", what="done", colour="#176b3a"):
     """A self-contained badge using the same rounded percentage as the gap map."""
-    return f'''<svg xmlns="http://www.w3.org/2000/svg" width="172" height="20" role="img" aria-label="game.exe code: {done:.1f}% done">
-<title>game.exe code: {done:.1f}% done</title>
+    return f'''<svg xmlns="http://www.w3.org/2000/svg" width="172" height="20" role="img" aria-label="{label}: {share:.1f}% {what}">
+<title>{label}: {share:.1f}% {what}</title>
 <rect width="172" height="20" rx="3" fill="#555"/>
-<path fill="#176b3a" d="M108 0h61a3 3 0 0 1 3 3v14a3 3 0 0 1-3 3h-61z"/>
+<path fill="{colour}" d="M108 0h61a3 3 0 0 1 3 3v14a3 3 0 0 1-3 3h-61z"/>
 <g fill="#fff" text-anchor="middle" font-family="Verdana, sans-serif" font-size="11">
-<text x="54" y="14">game.exe code</text><text x="140" y="14">{done:.1f}%</text>
+<text x="54" y="14">{label}</text><text x="140" y="14">{share:.1f}%</text>
 </g></svg>
 '''
 
@@ -678,6 +678,9 @@ def write(out, summary, records, frontier):
     done = done_share(t)
     with open(os.path.join(out, "progress.svg"), "w", encoding="utf-8") as f:
         f.write(progress_badge(done))
+    run, checked = checked_shares(t)
+    with open(os.path.join(out, "checked.svg"), "w", encoding="utf-8") as f:
+        f.write(progress_badge(run, "oracle-run code", "of the ported code", "#1f5f8b"))
     md = ["---\ntitle: D2Decomp gap map\n---\n", "# D2Decomp gap map\n",
           f"What of game.exe 1.14d d2d has looked at, ported and verified. Generated from "
           f"`{summary['generated']['commit']}` on {summary['generated']['date']} by `tools/gaps.py`. "
@@ -686,6 +689,13 @@ def write(out, summary, records, frontier):
           f"**{done:.1f}% done**: verified, ported or out of scope, by code bytes.\n",
           f'<div style="background:var(--track, #ddd);border-radius:4px;height:1.2em"><div style="width:{done:.1f}%;height:100%;'
           f'border-radius:4px;background:{shade(done)}"></div></div>\n',
+          f"**{run:.1f}% of the ported code is run by an oracle**: a script in `tools/emu` runs game.exe's own function "
+          f"({t['oracle_runs']['functions']:,} of {t['verified']['functions'] + t['ported']['functions']:,} functions; the share is by code bytes). "
+          f"**{checked:.1f}% has some check**: an oracle or a test names it (\"verified\" below). Neither says that every "
+          f"case agrees.\n",
+          f'<div style="background:var(--track, #ddd);border-radius:4px;height:1.2em;display:flex;overflow:hidden">'
+          f'<div title="run by an oracle" style="width:{run:.1f}%;background:#1f5f8b"></div>'
+          f'<div title="named by a check" style="width:{checked - run:.1f}%;background:#8fb8d4"></div></div>\n',
           "## game.exe functions\n", "| Status | Functions | Share | Code bytes | Share |", "|---|---|---|---|---|"]
     for s in reversed(LEVELS):
         md.append(f"| {s} | {t[s]['functions']:,} | {100 * t[s]['functions'] / total:.1f}% "
@@ -809,6 +819,12 @@ def done_share(totals):
     return 100 * (totals["verified"]["bytes"] + totals["ported"]["bytes"] + out) / (sum(totals[s]["bytes"] for s in LEVELS) + out)
 
 
+def checked_shares(totals):
+    """% of the ported code's bytes an oracle runs, and % any oracle or test names."""
+    ported = max(totals["verified"]["bytes"] + totals["ported"]["bytes"], 1)
+    return 100 * totals["oracle_runs"]["bytes"] / ported, 100 * totals["verified"]["bytes"] / ported
+
+
 def done_line(remaining):
     left = ", ".join(f"{n} {what}" for what, n in remaining.items() if n)
     return f"remaining: {left}" if left else "DONE: no gaps, every function ported or verified. Play and report is what's left."
@@ -826,4 +842,5 @@ if __name__ == "__main__":
         history(options.out)
     t = summary["totals"]
     print(" ".join(f"{s} {t[s]['functions']}" for s in reversed(LEVELS)), f"-> {options.out}")
+    print("of the ported code, {:.1f}% run by an oracle, {:.1f}% with any check".format(*checked_shares(t)))
     print(done_line(summary["remaining"]))
