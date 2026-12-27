@@ -1112,7 +1112,7 @@ address	name	evidence
 00470290	gfx_shutdown	both caches, frees 0x7a80fc (Gfx.cpp 0x7f9)
 00470350	gfx_preload_tick	FUN_00470070 every 600 ms
 00470610	gfx_unit_mode_load	current mode by transformed type: player FUN_0046e740, monster FUN_0046f9e0, object FUN_0046e980 (Gfx.cpp 0xd17, 0xd26)
-004706e0	gfx_unit_frame_size	FUN_00601920 / FUN_00601950 (Gfx.cpp 0xd4d, 0xd7a)
+004706e0	gfx_unit_layer_offset	A composite layer's cel x / y offset: FUN_00601920 / FUN_00601950 (Gfx.cpp 0xd4d, 0xd7a)
 00470860	gfx_unit_hit	COF box +8..+0x14 grown by 16 (Gfx.cpp 0xd90, 0xda4)
 004709a0	gfx_unit_on_screen	COF box vs 0x71146c x 0x711470 (Gfx.cpp 0xdc2, 0xdd3)
 00470b70	gfx_unit_preload_reset	resets a monster's 0x7a80fc slot, then FUN_0046feb0 (Gfx.cpp 0x1072)
