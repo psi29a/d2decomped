@@ -15,7 +15,7 @@ Not covered: what the hooked functions roll and reduce (their own oracles), the 
 
 A case line is `skill hit physical calc1 calc2 calc3`.
 """
-# gaps-runs: 005c7e00
+# gaps-runs: 005c7e00, 005c7f10
 import random
 import sys
 

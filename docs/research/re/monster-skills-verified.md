@@ -91,3 +91,26 @@ hooked call's arguments); `tests/game/test_fire_claws_swing.cpp` runs
 `Fight::swing` on 40 of game.exe's answers. The swing is the acting player's,
 lead or co-op partner; no monster casts it, and a joined game sends it to the
 host. Not covered: the to-hit, the physical and element rolls.
+
+## Hunger (FUN_005c7f10): d2d differs, not fixed
+
+The do takes the target, rolls to-hit, builds the finished physical damage
+(FUN_0057b7d0: enhanced damage, strength, a critical hit, conversion) and the
+element, then adds muldiv(physical, calc1, 100) to the record's physical
+(+0x8). calc2 and calc3 are added to its life and mana steal (+0x38 / +0x3c).
+calc1 is -75 at every level (Param5), so Hunger does a quarter of the finished
+physical.
+
+d2d adds calc1 to the enhanced damage % instead (`Fight::build_blow`,
+components/game/fight/strike.cpp), so a Druid with damage bonuses loses far
+less: at +200 % (weapon and strength together) Hunger does 225/300 = 75 % of
+a plain hit, against game.exe's 25 %.
+
+The change needed, in files another pull request holds: a `phys_more` percent
+on `rules::Swing`; `rules::player_blow`'s record applying
+`phys += muldiv(phys, phys_more, 100)` once the physical is finished (after
+the critical hit and the conversion); and `build_blow` setting it to calc1 in
+place of `ed_pct +=`. The life and mana steal stay.
+
+Checked: `tools/emu/monsk_druid_strikes.py` (the same run). No C++ test: it
+would fail until the change.

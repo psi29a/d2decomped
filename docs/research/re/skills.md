@@ -2754,7 +2754,7 @@ at row 10, two rows on (`Fight::press_open`, `inferno_client_start`).
   shift back too. d2d: `Fight::shift_back` in the SC cast;
   `test_skill_ready`. **120** (FUN_005c77c0, Feral Rage / Maul):
   the state, its count (stat 0xa9) up by one to calc2. **122**
-  (FUN_005c7f10, Hunger): the hit with calc1 damage % and calc2 / calc3
+  (FUN_005c7f10, Hunger): the hit, calc1 % of its finished physical more (d2d differs: [monster-skills-verified.md](monster-skills-verified.md)) and calc2 / calc3
   stolen. st **56** (FUN_005c7690) / **58** (FUN_005c7e00): the
   werebeast hits.
 - Do **124** (FUN_005c8190, Armageddon / Hurricane): the state and a timer
