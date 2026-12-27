@@ -110,3 +110,11 @@ its blocked sets (`tests/game/test_teleport_pads.cpp`). d2d used
 `Level::nearest_free` (a point, other scan order, never refusing); fixed. Not
 covered: FUN_0064d9b0's footprint itself, the order among several pads of a
 class in one room (d2d takes the level list's first, game.exe the room list's).
+
+## Recharging shrines (FUN_005828e0, FUN_00582860, FUN_005828a0)
+
+Codes 1, 2 and 3 set life and mana, life, or mana to the maximum: stat 6 or 8
+is given the difference to it (FUN_006272b0), so an over-maximum one comes
+down. Checked: `tools/emu/shrine_recharge.py` (stat calls hooked, their
+arguments checked) and `rules::shrine_recharge`
+(`tests/test_shrine_recharge.cpp`): 300 cases agree.
