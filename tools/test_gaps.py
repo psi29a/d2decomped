@@ -125,6 +125,22 @@ machine.call(0x4010c0)
         self.assertIsNone(gaps.declared_oracle_runs("tools/emu/plain.py", "machine.call(0x401000)"))
         self.assertIsNone(gaps.declared_oracle_runs("tests/oracle.py", source))
 
+    def test_an_oracle_runs_what_its_code_calls(self):
+        funcs = gaps.Functions([(address, f"FUN_{address:08x}", 0x20)
+                                for address in (0x401000, 0x401040, 0x401080, 0x4010c0)])
+
+        def runs(source, path="tools/emu/oracle.py"):
+            return gaps.executed_functions(path, source, funcs)
+        self.assertEqual(runs('"""FUN_00401000 through FUN_00401040."""\n# FUN_00401080\nmachine.call(0x4010c0)\n'), {0x4010c0})
+        self.assertEqual(runs("RUN = 0x401000\nmachine.call(RUN, 0x401040)\n"), {0x401000})
+        self.assertEqual(runs("for entry in (0x401000, 0x401040):\n    machine.call(entry)\n"), {0x401000, 0x401040})
+        # No call by name (its own runner): what the code names, less what it hooks, however it does.
+        self.assertEqual(runs("SKIP = {0x401040: 1}\ndef quiet(address):\n    machine.hook(address, nothing, 0)\n"
+                              "for entry in SKIP:\n    quiet(entry)\nmachine.stub(0, {0x401080: 1})\nrun(0x401000)\n"), {0x401000})
+        self.assertEqual(runs("# gaps-runs: FUN_00401040\nmachine.call(0x401000)\n"), {0x401040})
+        self.assertEqual(runs("machine.call(0x401000)\n", "tests/oracle.py"), set())
+        self.assertEqual(runs("machine.call(0x401000)\n", "tools/emu/emu.py"), set())
+
     def test_library_ranges_leave_out_only_what_d2d_doesnt_port(self):
         ranges = [(0x427160, 0x42e120)]
         self.assertTrue(gaps.unnamed_library(0x427160, "cited", ranges))       # the first entry

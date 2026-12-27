@@ -10,6 +10,7 @@ Writes, from the repo alone (no game files, no Ghidra):
   history.json   with --history: the totals at main's last commit of each day, for the trend chart
   gaps.md        the gap map page (GitHub Pages; tools/site/index.html is the landing page)
   progress.svg   badge for the README, using the gap map's byte-weighted percentage
+  checked.svg    badge for the README: of the code d2d has ported, how much an oracle runs
   _includes/head-custom.html  the Pages theme's head hook: dark colours when the system asks
   symbols.tsv    d2d's names and citations, for tools/ghidra/decompile.sh to put in Ghidra
                  (names: docs/research/re/names.tsv, else a C++ function citing one FUN_)
@@ -21,6 +22,9 @@ LAB_xxxxxxxx, 0x4b35b0 or a bare 00xxxxxx, mapped to the function holding it):
   oracle    in tools/emu/ or tests/ only (checked, but no d2d code cites it)
   cited     anywhere else (docs, notes, tools)
   untouched nowhere
+Verified says an oracle or a test names the function. functions.tsv's oracle_runs is stricter:
+a tools/emu script runs game.exe's own body (its "# gaps-runs:" line, else what its code calls;
+a comment, a docstring or a hooked address isn't a run). It doesn't say the run was compared with d2d.
 Library code Ghidra named by its signature (the CRT), the stubs/orphans in
 stubs.md, the Win32 wrappers in win32.tsv (tools/ghidra/win32.py: plumbing
 SDL3 and the C++ library replace) and the library code Ghidra didn't name, by
@@ -152,6 +156,71 @@ def oracle_run_addresses(path, text, funcs):
             if funcs.holding(address) not in replaced]
 
 
+def call_name(node):
+    return node.func.attr if isinstance(node.func, ast.Attribute) else getattr(node.func, "id", "")
+
+
+def executed_functions(path, text, funcs):
+    """Entries of the functions a tools/emu oracle runs, read from its code alone.
+
+    A ``# gaps-runs:`` line settles it. Without one: the entries handed to ``call``, else every
+    entry the code names, in both cases less the ones it hooks or stubs.
+    """
+    if not path.startswith("tools/emu/") or not path.endswith(".py") or os.path.basename(path) in HELPERS:
+        return set()
+    declared = declared_oracle_runs(path, text)
+    if declared is not None:
+        return set(filter(None, map(funcs.holding, declared)))
+    try:
+        with warnings.catch_warnings():
+            warnings.simplefilter("ignore", SyntaxWarning)
+            nodes = list(ast.walk(ast.parse(text, filename=path)))
+    except SyntaxError:
+        return set()
+
+    def numbers(node):
+        return {n.value for n in ast.walk(node) if isinstance(n, ast.Constant) and type(n.value) is int}
+
+    named = collections.defaultdict(set)   # a variable: the numbers it's assigned or loops over
+    for node in nodes:
+        if isinstance(node, ast.Assign):
+            for target in node.targets:
+                if isinstance(target, ast.Name):
+                    named[target.id] |= numbers(node.value)
+
+    def reached(node):
+        return numbers(node).union(*(named.get(n.id, ()) for n in ast.walk(node) if isinstance(n, ast.Name)))
+
+    for node in nodes:
+        if isinstance(node, (ast.For, ast.comprehension)):
+            looped = reached(node.iter)
+            for target in ast.walk(node.target):
+                if isinstance(target, ast.Name):
+                    named[target.id] |= looped
+
+    # Which argument is the hooked address: Emu's own, and the script's functions that pass theirs on.
+    hookers = {"hook": 0, "stub": 1}
+    for node in nodes:
+        if not isinstance(node, ast.FunctionDef) or node.name in hookers:
+            continue
+        parameters = [a.arg for a in node.args.args if a.arg != "self"]
+        for call in ast.walk(node):
+            if isinstance(call, ast.Call) and call_name(call) == "hook" and call.args \
+                    and isinstance(call.args[0], ast.Name) and call.args[0].id in parameters:
+                hookers[node.name] = parameters.index(call.args[0].id)
+
+    hooked, called = set(), set()
+    for node in nodes:
+        if not isinstance(node, ast.Call):
+            continue
+        name = call_name(node)
+        if name in hookers and len(node.args) > hookers[name]:
+            hooked |= reached(node.args[hookers[name]])
+        elif name == "call" and node.args:
+            called |= reached(node.args[0])
+    return (called & funcs.entries) - hooked or (set().union(*map(numbers, nodes[:1])) & funcs.entries) - hooked
+
+
 def tables(lines, stop=None):
     """(line number, heading, {column: cell}) for each body row of each markdown table."""
     def separator(line):
@@ -281,7 +350,7 @@ def build(with_issues):
     split = {int(a, 16): [tuple(int(end, 16) for end in part.split("-")) for part in parts.split(",")]
              for a, parts in read_tsv("game-ranges.tsv", optional=True)}
     funcs = Functions(((int(a, 16), n, int(s)) for a, n, s, _ in read_tsv("game-functions.tsv")), split)
-    info = {a: {"name": n, "size": s, "kinds": set(), "refs": [], "gaps": [], "d2d": set()} for a, n, s in funcs.rows}
+    info = {a: {"name": n, "size": s, "kinds": set(), "refs": [], "gaps": [], "d2d": set(), "oracle_runs": False} for a, n, s in funcs.rows}
 
     # Who cites what.
     for path in git("ls-files").splitlines():
@@ -295,6 +364,8 @@ def build(with_issues):
         lines = text.splitlines()
         declared_runs = declared_oracle_runs(path, text)
         replaced = replaced_oracle_functions(path, text, funcs)
+        for address in executed_functions(path, text, funcs):
+            info[address]["oracle_runs"] = True
         # An address in a ponytail: note names what's missing: cited, not ported.
         in_note = set()
         if level(path) == 2:
@@ -406,7 +477,7 @@ def build(with_issues):
             "file": path, "file_inferred": a not in files and bool(path), "module": module_of(path) if path else "",
             "callers": len(callers[a]), "callees": len(callees[a]), "ported_callers": ported_callers,
             "frontier": status == "untouched" and not out and not unnamed and not d2d_replaces and not off_limits and ported_callers > 0,
-            "refs": entry["refs"], "gaps": entry["gaps"],
+            "refs": entry["refs"], "gaps": entry["gaps"], "oracle_runs": entry["oracle_runs"],
             # Two d2d functions citing one address: neither name is the whole of it.
             "d2d_name": f"d2d_{traced[a]}" if a in traced else next(iter(entry["d2d"])) if len(entry["d2d"]) == 1 else "",
         })
@@ -414,6 +485,8 @@ def build(with_issues):
     counted = [r for r in records if not any(r[reason] for reason in OUT_OF_SCOPE)]
     totals = {s: {"functions": sum(1 for r in counted if r["status"] == s),
                   "bytes": sum(r["size"] for r in counted if r["status"] == s)} for s in LEVELS}
+    run = [r for r in counted if r["status"] == "verified" and r["oracle_runs"]]
+    totals["oracle_runs"] = {"functions": len(run), "bytes": sum(r["size"] for r in run)}   # part of verified
     for reason in OUT_OF_SCOPE:
         totals[reason] = sum(1 for r in records if r[reason])
     # Left out on purpose: counted as done, its own band on the page.
@@ -583,7 +656,7 @@ def write(out, summary, records, frontier):
     with open(os.path.join(out, "gaps.json"), "w", encoding="utf-8") as f:
         json.dump(summary, f, indent=1)
     columns = ("address", "size", "status", "module", "file", "callers", "callees", "ported_callers",
-               "frontier", "library", "dead", "platform", "unnamed_library", "replaced", "off_limits", "gaps", "refs")
+               "frontier", "library", "dead", "platform", "unnamed_library", "replaced", "off_limits", "oracle_runs", "gaps", "refs")
     # For tools/ghidra/scripts/ApplySymbols.java: a name where d2d has one, a comment where d2d cites it.
     taken = collections.Counter(r["d2d_name"] for r in records if r["d2d_name"])
     with open(os.path.join(out, "symbols.tsv"), "w", encoding="utf-8") as f:
