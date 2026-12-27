@@ -1026,7 +1026,7 @@ void draw_automap(const Canvas& framebuffer, const Scene& scene, const Automap& 
     const int fade = mini && automap.fade == 1 ? 2 : automap.fade;
     const auto mode_of = [&](int x, int y) {
         if (fade == 2) return 1;
-        if (fade == 3) return automap.in_town ? (mini ? 1 : 2) : 5;
+        if (fade == 3) return automap.act == 0 || automap.act == 2 ? (mini ? 1 : 2) : 5;   // acts 1 and 3 (FUN_004576c0's mode 3)
         if (fade != 1 || mini) return 5;
         const int centre_x = screen_w / 2 + shift, centre_y = (screen_h - 40) / 2;   // 0x7a5220 / 2, 0x7a521c / 2
         if (x < centre_x - 0x8c || x > centre_x + 0x8c || y < centre_y - 0x96 || y > centre_y + 0x82) return 5;

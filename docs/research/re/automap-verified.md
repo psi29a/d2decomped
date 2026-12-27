@@ -37,7 +37,7 @@ Checked: `tools/emu/automap_draw.py` and `draw_automap`
 3000 layers, both screen sizes, both map sizes, four fades, both side panels,
 the left mini map, portraits, all four cel files. game.exe agrees with the
 reading above on all of them. The frozen test holds 80 layers d2d agrees on
-(fade none, everything or, on the full map, centre; on and past the edges, added in any order:
+(any fade but centre on the mini map; on and past the edges, added in any order:
 `Automap::add` keeps them in the trees').
 
 Not covered: the DC6 draw itself (FUN_004f6510: its clipping, blend tables and
@@ -50,11 +50,7 @@ a place (the drop rule is `automap_tree.py`'s), and the scroll beyond what
 d2d still differs in the ways below (tried locally, then reverted: with all of
 them it differs on no case). All are in `draw_automap`:
 
-1. **Auto fade.** `in_town` must become "act 1 or act 3" (`Automap` in
-   panels.hpp, set in session/view.cpp, both held). Very visible with Fade
-   Automap on Auto: d2d fades only in town, game.exe everywhere in acts 1 and
-   3 and nowhere in the other towns.
-2. **Mini map with Centre fade.** d2d always takes Everything. game.exe takes
+1. **Mini map with Centre fade.** d2d always takes Everything. game.exe takes
    no fade when the option was set this session, Everything when it came from
    the registry; `Automap` needs to know which, and the rewrite also stays
    when the map goes back to full size.

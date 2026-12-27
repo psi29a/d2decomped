@@ -14,8 +14,8 @@ FUN_00457520, FUN_004576c0 and the draw run for real. Hooked: the player unit (F
 (FUN_00492c10), the chunk pool's allocator and the DC6 draw FUN_004f6510, which is recorded.
 
 A case line is `seq W H mini fade chosen act town side left portraits cx cy file cells`: fade the option held in
-DAT_007a51a8, chosen the last one set this session (DAT_007a51ac), act the player's act byte, town whether the
-level is a town (d2d's input; game.exe has none), side 1 / 2 a panel open, left "AutoMap Left", cx / cy the
+DAT_007a51a8, chosen the last one set this session (DAT_007a51ac), act the player's act byte, town a coin for the act_rule_town
+mutant (read by no one else), side 1 / 2 a panel open, left "AutoMap Left", cx / cy the
 player's client px, file the layer's cel file, cells `list:cel,x,y;...`. An answer is `seq` then one
 `file:cel,x,bottom,mode,x0,y0,x1,y1` a draw, in draw order (file: the cel file's handle, 0 MaxiMap; y0 no lower than 0:
 the screen clips it). Only draws that write a pixel are listed (game.exe also calls the draw for cels wholly
@@ -58,13 +58,12 @@ def scroll(W, H, mini, side, left, portraits, cx, cy):
 
 
 def gen(count, seed, inside=False):
-    """Random layers. `inside`: only what game.exe and d2d agree on (see the test's header): fade none, everything, or centre on the
-    full map."""
+    """Random layers. `inside`: only what game.exe and d2d agree on (see the test's header): any fade but centre on the mini map."""
     rng = random.Random(seed)
     for seq in range(count):
         W, H = rng.choice(((800, 600), (800, 600), (640, 480)))
         mini = rng.randrange(2)
-        fade = rng.choice((0, 1, 2) if inside else (0, 1, 2, 3))
+        fade = rng.choice((0, 1, 2, 3))
         if inside and mini and fade == 1:
             fade = 2
         chosen = rng.choice((0, fade))

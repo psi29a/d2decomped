@@ -368,7 +368,8 @@ struct Automap {
     // name_rgb) and the top right's lines (FUN_0045ad60). `covered`: both
     // sides or a store / stash / cube (0x7a5210 3), when it isn't drawn.
     int panel_side = 0;
-    bool in_town = false, portraits = false, covered = false;
+    int act = 0;                  // the player's act, 0..4 (their unit's +0x18), which Auto fades by
+    bool portraits = false, covered = false;
     struct Mark { float x = 0, y = 0; std::array<int, 3> rgb{}; std::string name; std::array<std::uint8_t, 3> name_rgb{}; };
     std::vector<Mark> marks;
     std::vector<std::string> lines;
