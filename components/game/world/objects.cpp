@@ -273,8 +273,11 @@ auto World::operate(int npc_index, std::uint32_t now_ms, int force ) -> void {  
         }
         // A teleport pad (OperateFn 27, FUN_00581bf0): another pad of its row
         // in its own room, else in a room near it (FUN_00619790's list),
-        // and the player to a free spot by it (FUN_00581b50: FUN_0064e7b0,
-        // size 3), a joined game's by the host (0x15). Used every time.
+        // and the player to the free spot nearest its subtile for a 3 x 3
+        // (FUN_00581b50: FUN_0064e7b0, mask 0x1c09; none: no jump), a joined
+        // game's by the host (0x15). Used every time.
+        // ponytail: with several pads of a row in one room, game.exe takes the
+        // newest unit's (room +0x74); d2d takes the first in the level's list.
         if (object.operate_fn == d2d::rules::operate_fn::kTeleportPad) {
             if (fight.remote_monsters) return;
             auto pad_in = [&](int room) {
@@ -288,7 +291,10 @@ auto World::operate(int npc_index, std::uint32_t now_ms, int force ) -> void {  
             for (const auto& [room_level, room] : near_rooms(*game_data, *level, object.x, object.y))
                 if (target < 0 && room_level == level && room != object.room) target = pad_in(room);
             if (target < 0) return;
-            const auto [spot_x, spot_y] = level->nearest_free(level->npcs[std::size_t(target)].x, level->npcs[std::size_t(target)].y);
+            const auto& pad = level->npcs[std::size_t(target)];
+            const auto spot = free_spot_near(*level, crowd_now(), &actor->player, int(std::floor(pad.x * 5)), int(std::floor(pad.y * 5)), 3, 0x1c09);
+            if (!spot) return;
+            const float spot_x = (float(spot->first) + 0.5f) / 5, spot_y = (float(spot->second) + 0.5f) / 5;
             actor->player.x = spot_x; actor->player.y = spot_y;
             actor->player.path.clear(); actor->player.walking = false;
             actor->player.goal_x = spot_x; actor->player.goal_y = spot_y;

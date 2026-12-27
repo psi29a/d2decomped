@@ -1,0 +1,118 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// test-links: game
+// A teleport pad's landing (FUN_00581bf0, FUN_00581b50: FUN_0064e7b0, a 3 x 3,
+// mask 0x1c09, from the other pad's subtile) on game.exe's blocked sets; with no
+// free spot the player stays.
+
+#include <character.hpp>
+#include <character_store.hpp>
+#include <gamedata_load.hpp>
+#include <level.hpp>
+#include <level_ids.hpp>
+#include <npc.hpp>
+#include <object_ids.hpp>
+#include <rules.hpp>
+#include <world.hpp>
+
+#include <algorithm>
+#include <cassert>
+#include <cmath>
+#include <cstddef>
+#include <cstdint>
+#include <cstdio>
+#include <cstdlib>
+#include <exception>
+#include <filesystem>
+#include <sstream>
+#include <string>
+
+namespace fs = std::filesystem;
+using namespace d2d::game;
+
+namespace {
+
+// game.exe's cases: the blocked subtiles about the other pad ("dx,dy ...", or "square N") and the landing.
+struct OracleCase { const char* blocked; bool moved; int x, y; };
+constexpr OracleCase kOracleCases[] = {
+#include "teleport_pad_cases.inc"
+};
+
+// The walk grid cleared, then `blocked` walled about subtile (x, y).
+void wall(const Level& level, int x, int y, const char* blocked) {
+    std::ranges::fill(level.walk, std::uint16_t{ 0 });
+    const int width = level.ds1.width() * 5, height = level.ds1.height() * 5;
+    const auto block = [&](int off_x, int off_y) {
+        const int at_x = x + off_x, at_y = y + off_y;
+        if (at_x >= 0 && at_y >= 0 && at_x < width && at_y < height) level.walk[std::size_t(at_y) * std::size_t(width) + std::size_t(at_x)] = 0x0001;
+    };
+    std::istringstream text(blocked);
+    if (std::string word; std::string_view(blocked).starts_with("square ")) {
+        int reach = 0;
+        text >> word >> reach;
+        for (int off_y = -reach; off_y <= reach; ++off_y)
+            for (int off_x = -reach; off_x <= reach; ++off_x) block(off_x, off_y);
+        return;
+    }
+    int off_x = 0, off_y = 0;
+    for (char comma = 0; text >> off_x >> comma >> off_y;) block(off_x, off_y);
+}
+
+}  // namespace
+
+int main() try {
+    const char* mpq_dir = std::getenv("D2_MPQ_DIR");
+    if (!mpq_dir || !fs::exists(fs::path(mpq_dir) / "d2data.mpq")) return D2D_TEST_SKIPPED;
+    const char* patch = std::getenv("D2_PATCH_INSTALLER");
+    auto data = load_game_data(mpq_dir, patch ? fs::path(patch) : fs::path{}, 0x1234);
+    assert(data);
+    if (!data->patched) return D2D_TEST_SKIPPED;
+
+    d2d::rules::Rng rng{ 7 };
+    auto made = new_character(*data, 1, "Headless", false, true, rng);
+    Character character;
+    character.character_class = 1;
+    character.name = "Headless";
+    character.header = made.header;
+    character.stats = made.stats;
+    character.items = made.items;
+    World world(&*data, -1, -1);
+    world.enter(character);
+    const auto* sanctuary = data->level(d2d::rules::level_ids::kArcaneSanctuary);
+    assert(sanctuary);
+    populate_level(*data, world.fight.spawning, *sanctuary);
+    // Two pads of a row in one room, well inside the level.
+    int from = -1, to = -1;
+    for (std::size_t i = 0; i < sanctuary->npcs.size() && from < 0; ++i) {
+        const auto& pad = sanctuary->npcs[i];
+        if (pad.operate_fn != d2d::rules::operate_fn::kTeleportPad) continue;
+        for (std::size_t j = i + 1; j < sanctuary->npcs.size(); ++j)
+            if (const auto& other = sanctuary->npcs[j]; other.object_id == pad.object_id && other.room == pad.room) { from = int(i); to = int(j); break; }
+    }
+    assert(from >= 0);
+    const auto& first = sanctuary->npcs[std::size_t(from)];
+    const auto& second = sanctuary->npcs[std::size_t(to)];
+    world.arrive(sanctuary, first.x, first.y, "test");
+    world.fight.monsters.clear();                            // their stamps aren't in the case
+    const int pad_x = int(std::floor(second.x * 5)), pad_y = int(std::floor(second.y * 5));
+    const auto walk = sanctuary->walk;
+    std::uint32_t now = 1000 * kTickMs;
+    int wrong = 0;
+    for (const auto& oracle_case : kOracleCases) {
+        wall(*sanctuary, pad_x, pad_y, oracle_case.blocked);
+        world.actor->player.x = first.x;
+        world.actor->player.y = first.y;
+        world.operate(from, now += kTickMs);
+        const int off_x = int(std::floor(world.actor->player.x * 5)) - pad_x, off_y = int(std::floor(world.actor->player.y * 5)) - pad_y;
+        const bool moved = float(world.actor->player.x) != first.x || float(world.actor->player.y) != first.y;
+        if ((moved != oracle_case.moved || (moved && (off_x != oracle_case.x || off_y != oracle_case.y))) && ++wrong <= 5)
+            std::fprintf(stderr, "pad '%.60s': game.exe %d (%d, %d), d2d %d (%d, %d)\n", oracle_case.blocked, int(oracle_case.moved), oracle_case.x,
+                         oracle_case.y, int(moved), off_x, off_y);
+    }
+    sanctuary->walk = walk;
+    assert(wrong == 0);
+    std::puts("OK: a teleport pad lands where game.exe does (FUN_00581b50)");
+    return 0;
+} catch (const std::exception& error) {
+    std::fprintf(stderr, "test_teleport_pads: %s\n", error.what());
+    return 1;
+}

@@ -82,3 +82,20 @@ compared in order) and d2d's `object_op_ticks` on the four event delays
 oracle. Not covered: the blasts, the drops and the warps themselves. d2d keeps
 Wirt's body used when the leg finds no floor; whether FUN_00559a30 answers 0
 for that was not traced.
+
+## Teleport pads (FUN_00581bf0, FUN_00581b50)
+
+FUN_00581bf0 looks for another object of the pad's class in the pad's room's
+unit list, then in its near rooms in FUN_00619790's order (its own skipped),
+and takes the first. FUN_00581b50 (EAX that room, ECX the pad found, ESI the
+player) searches FUN_0064e7b0 from that pad's subtile for a 3 x 3 with no bit
+of 0x1c09 (rings to 49, least |dx| + |dy|). None: nothing happens. Else
+FUN_00554ea0 moves the player there, searching once more at the player's size
+from that spot.
+
+Checked: `tools/emu/teleport_pads.py` (room, footprint and move calls hooked,
+their arguments checked; the search runs for real) and d2d's operate on 45 of
+its blocked sets (`tests/game/test_teleport_pads.cpp`). d2d used
+`Level::nearest_free` (a point, other scan order, never refusing); fixed. Not
+covered: FUN_0064d9b0's footprint itself, the order among several pads of a
+class in one room (d2d takes the level list's first, game.exe the room list's).
