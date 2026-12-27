@@ -298,8 +298,8 @@ def verify(machine, world, case, claim=None):
     machine.convert_answer = case["convert_answer"]
     plant(machine, planted)
     world.log.clear()
-    machine.call(FUNC, regs={"edi": case["incoming_edi"]}, limit=CALL_LIMIT)
     want = expected(machine, world, planted)
+    machine.call(FUNC, regs={"edi": case["incoming_edi"]}, limit=CALL_LIMIT)
     if world.log != want:
         raise CaseFailure(diff(world.log, want))
     return case
