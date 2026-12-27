@@ -117,3 +117,33 @@ committed, all 2921 agreed: the killer is `kill.killer`, not the acting player
 only with `guardian.open`; the first pass is `each_in_game` with `level_of`;
 the line goes to each player with bit 13 after the bits, not to the killer
 before them.
+
+## Act 5's death credit (a5q1.cpp, a5q4.cpp, a5q5.cpp, a5q6.cpp)
+
+| Boss | Credit (record open) | Party share | Everyone else | Events |
+|---|---|---|---|---|
+| Shenk (FUN_00587330) | FUN_00587100, every player without 0x23.0, by his body: bits 1, 13 | each with 13 (LAB_00587240, 0x5871c0): act 5, without 0, 1, 13 | LAB_00587290: 14 without 0, 1, 13 | 0x50 to each with 13 (LAB_005872f0) |
+| Nihlathak (FUN_0058b7a0, state 4) | FUN_0058b4a0: by his body, with 0x25.0 or .1, without 0, 1, 14: 1, 13 | each with 13 (LAB_0058b680, 0x58b5b0): act 5, the same conditions and without 13 | LAB_0058b6d0: 14 without 0, 1, 13 | 0x52 to each with 13 (LAB_0058b730) |
+| The last Ancient (FUN_0058c9a0, state 5) | first the killer, wherever they are (0x58ca51): without 0, level 20 x (difficulty + 1): 0, 13, experience. Then FUN_0058c7e0, the same on level 120 | only from a player FUN_0058c7e0 just paid, so not from the killer (FUN_0058c6d0): act 5, without 0, of the level | LAB_0058c780: 14 without 0, 13 | none |
+| Baal (FUN_0058df20) | only with a killer unit: FUN_0058dea0, level 132, without 0, 1: 13, 0, the next difficulty | each with 13 (LAB_0058dd90): act 5, without 0, 1, the same (FUN_0058dc60) | LAB_0058dde0: 14 without 0 | 0x53 to each with 13 (FUN_0058de30) |
+
+A killer of Baal's without bit 0 before gets a gold pile per player
+FUN_0058dea0 credited (party members not counted).
+
+Checked: `tools/emu/act5_quest_deaths.py` (FUN_0058c5c0's experience, the
+missiles, the gold and the save hooked). d2d's `World::act5_kill` is held by
+other work and differs; of 6000 cases, events left out: Shenk 399 of 1464,
+Nihlathak 314 of 1524, the Ancients 89 of 1506, Baal 801 of 1506. With these
+changes to `components/game/world/quests/act5.cpp`, tried locally and not
+committed, all 6000 agreed:
+
+- Shenk and Nihlathak: every player in the game, not this level's; then the
+  party share; then bit 14.
+- The Ancients: the killer is paid before the Summit's players.
+- Baal: no credit without a killer or with the record shut; party members get
+  the next difficulty (`party_bits_all` doesn't give it); bit 14 for everyone
+  without bit 0; the killer's gold looked up in the whole game.
+
+d2d sends no unit events 0x50, 0x52 or 0x53 (`act5.cpp` has no `class_cue`).
+Which lines they play, and which killer unit game.exe records for a pet's or
+mercenary's kill, is not traced.
