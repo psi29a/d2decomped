@@ -94,3 +94,24 @@ Not covered: the ring loops and path callbacks (FUN_005d4150, FUN_005d4870,
 FUN_005d40f0), what FUN_0056ede0 makes. d2d falls back to `prgcalc1` before
 `aurarangecalc` when the count's calc is 0; no 1.14d charge-up row has a
 `prgcalc1`, so nothing differs.
+
+## Adding a charge (FUN_005d3320)
+
+The end is the game's frame (+0xa8) plus `auralencalc`. With no list for
+`aurastate` yet, one is made (FUN_006251f0, kind 2) and only then are stats
+0x15e and 0x15f written: skill and level. Every hit moves the end
+(FUN_006260b0) and files event 12 there; below 3 charges the count
+(`aurastat1`) goes up one, `aurastat2` (progressive_tohit) gains
+`aurastatcalc2` (FUN_00627030, added, not set) and the state is set.
+
+Difference found and fixed: d2d kept the highest level of any charge. It showed
+only when a later charge was made at a higher level than the first (gear
+swapped between hits) and lost again before the finisher.
+
+Checked: `tools/emu/charge_add.py` (1000 runs of one to six hits on the six
+rows, levels 1, 20 and 25) and `tests/game/test_charge_level.cpp`
+(`Fight::charge`, which serves the player and a Shadow).
+
+Not covered: the calcs' values, the list's end callback, the state code. d2d
+computes `aurastatcalc2` once at the release's level instead of summing it at
+each charge's; the 1.14d rows' calcs are constants (`par4`).

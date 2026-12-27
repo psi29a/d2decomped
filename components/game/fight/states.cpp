@@ -827,11 +827,11 @@ auto Fight::charge(const d2d::rules::Skill& skill, std::uint32_t now_ms) -> void
         charge(actor->charges, skill, skill_level ? skill_level(skill.id) : 1, now_ms, unit_key(kSoundOnPlayer, actor->id), actor->player.x, actor->player.y);
     }
 
-// A charge on `held` (the player's, or a Shadow's), at most 3, auralen on.
+// A charge on `held` (the player's, or a Shadow's), at most 3, auralen on. The level is the first charge's: FUN_005d3320
+// writes stat 0x15f only when it makes the state's list (tools/emu/charge_add.py); a release takes the unit's when higher.
 auto Fight::charge(std::vector<Charge>& held, const d2d::rules::Skill& skill, int lvl, std::uint32_t now_ms, std::uint64_t unit, float x, float y) -> void {
         auto found = std::ranges::find(held, skill.id, &Charge::skill);
-        if (found == held.end()) found = held.insert(held.end(), Charge{ skill.id });
-        found->level = std::max(found->level, lvl);
+        if (found == held.end()) found = held.insert(held.end(), Charge{ skill.id, lvl });
         found->count = std::min(found->count + 1, 3);
         const auto env = calc_env();
         found->until = now_ms + std::uint32_t(std::max(d2d::rules::eval_calc(game_data->skills, skill.auralen, env, skill.id, lvl), 1)) * 40;
