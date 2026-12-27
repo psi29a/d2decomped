@@ -177,8 +177,23 @@ ring missiles die after game.exe's frames. No difference.
 Not covered: the path itself, and the frames the missile starts with
 (FUN_0056ede0).
 
+## A Dragon Talon kick's record (FUN_005d5880)
+
+To-hit: the skill's (FUN_006449f0) plus stat 0x145; the roll (FUN_0057ec10).
+On a hit, the last kick's flag adds result flags 0xc, the record's ED is
+Param1 + Param2 x (level - 1), 0 below level 1, and FUN_005d54b0 computes the
+damage. Hit or miss, record +0x60 is set to 1 and the record is stored
+(FUN_0057dbf0) with the row's SrcDam, 0x80 when 0 (row 255's is 0).
+
+Checked: `tools/emu/talon_kick.py` (1000 kicks, every hooked call's arguments)
+and `tests/game/test_talon_kick.cpp` (`Fight::skill_swing`: a kick, ED and
+SrcDam at levels 1, 2, 20, 25 and 60). No difference in those.
+
+Not covered: the roll, FUN_005d54b0, the stat 0x145 to-hit in d2d (added with
+the charges), the knockback roll (FUN_005d5a30). What FUN_0057dbf0 makes of
+record +0x60 is not traced; d2d's swing carries the row's HitClass.
+
 ## Not checked yet
 
-FUN_005d5880 (the kick's record),
 FUN_005d6170 (the traps' do), FUN_005d7310 (the Conversion turn's end; not an
 Assassin skill), FUN_005d7a00, FUN_005d3880 (prgdam 3, no 1.14d row).
