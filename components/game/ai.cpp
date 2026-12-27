@@ -2638,9 +2638,8 @@ bool monster_update(const GameData& game_data, const Level& level, Monster& mons
         if (monster.diab_run == 2) {   // 0x4e1e50: the client's own
             const int loop = std::max(par[3] - par[5] + 1, 1);
             monster.seq_frame = par[2] + frames <= par[3] ? par[2] + frames : par[5] + (par[2] + frames - par[5]) % loop;
-            const float chill = now_ms < monster.chill_until ? float(100 + type_info.diff[std::size_t(monster.difficulty)].cold_effect) / 100.f : 1.f;
-            const float pace = float(std::max(100 + monster.speed_pct + monster.boss_speed, 10)) / 100;
-            const int step = int(float(path_velocity(std::max(d2d::rules::eval_calc(game_data.skills, run_skill->calc[0], {}, monster.skill, lvl), 1))) * pace * chill);
+            // FUN_005cd380: max(calc1 << 8, 0x100) x velocitypercent (stat 0x43: his 75, the chill, the pace and the rest) / 100.
+            const int step = path_velocity(std::max(d2d::rules::eval_calc(game_data.skills, run_skill->calc[0], {}, monster.skill, lvl), 1), monster.walk_pct);
             if (!move_frame(level, monster, nullptr, true, type_info.size, step, crowd)) { monster.diab_run = 3; monster.diab_run_ms = now_ms; }
             return false;
         }

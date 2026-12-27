@@ -37,3 +37,22 @@ Raven, both are raven1 at level 1. No change.
 
 Checked: `tools/emu/srvdo_quick_strike.py --mutation-check` (runs the parent;
 callees hooked). No C++ test: d2d takes another route to the same missile.
+
+## Diablo's run (FUN_005cd380)
+
+On frame Param3 the do puts max(calc1 << 8, 0x100) x velocitypercent (stat
+0x43) / 100 on the path (FUN_00483360) and runs it; Diablo's stat 0x43 is 75
+as made (FUN_00573cb0). On an event-1 row with the target in reach
+(FUN_00622c40) it builds the record itself and applies it (FUN_0057c6c0).
+
+Difference found and fixed: d2d summed the run's percent from 100, so Diablo
+ran about a third too fast (100 for 75).
+
+Checked: `tools/emu/monsk_diab_run.py` (3000 calls over every branch; every
+hooked call's arguments; the row's Param2..6 and flags written by the oracle);
+`tests/game/test_diab_run.cpp` moves `monster_update` at 40 of game.exe's
+velocities. The do takes no seed draw outside the strike's rolls. The run is
+the host's, whoever he runs at (the lead or a co-op partner); a joined game
+shows the host's Diablo. Not covered: the path finding and the run's end, the
+sequence's event column, the strike's rolls and reductions. A whirl's step
+(FUN_005d8f50) still sums from 100 in d2d: not traced.
