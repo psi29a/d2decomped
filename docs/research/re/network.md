@@ -94,7 +94,7 @@ handler and the callees named were read and agree.
 | 15 | var | 0x54a5d0 ✓ | chat message: copied, sent on to the clients (`FUN_0052ded0`) |
 | 16 | 13 | 0x54aad0 ✓ | pick up item / unit interact (type ≤ 5, refuses self-player, `FUN_00548b00`; verified `plrmsg_party_unit.py`) |
 | 17 | 5 | 0x54ab40 ✓ | drop item: the cursor's item (its id at +1) at the nearest free spot to the player (`FUN_00563c00` → `FUN_00555da0`); refused while dead or trading. d2d: `cmd::Drop` |
-| 18 | 17 | 0x54abb0 ✓ | cursor item to a buffer (page < 5; `FUN_00560200`) |
+| 18 | 17 | 0x54abb0 ✓ | cursor item into a grid (`FUN_00560200`): page 0 or 3, the stash (4) only in a town, the trade page (2) only while trading (plrmsg-verified.md) |
 | 19 | 5 | 0x54acd0 ✓ | the player's item (`FUN_00549150`) to an empty cursor (`FUN_0063c1e0`; a full one sends `FUN_00549a60`'s message): not in mode 1 (`FUN_00628250`), allowed by `FUN_00535610`, then `FUN_00560420` |
 | 1a | 9 | 0x54ad90 ✓ | cursor item to body slot `+5` (1..10): the cursor-item check (`FUN_005490e0`), then `FUN_005606b0` |
 | 1b | 9 | 0x54ae30 ✓ | as 0x1a, but `FUN_00563d20` |
