@@ -160,3 +160,22 @@ with up to 6 enemies beside the player.
 Not covered: which units the filter takes (it takes hostile players, which
 d2d's `in_reach` doesn't count: tick.cpp), the reach itself (skills.md "the
 melee skills"), the hits (do 13).
+
+## The golems' do: FUN_005c5100
+
+Do 56. It sets the caster's +0xc4 bit 0x40, then does nothing (returns 0) for
+skill 0 or a `summon` (+0xbc) that is no MonStats row. A `pettype` (+0xbe) at
+or past PetType's row count is taken as 0 and a `summode` (+0xbf) of 16 or
+more as 1. The spawn request to FUN_0056d940 carries the caster, the class,
+the mode, the pettype and `petmax` (+0xc0, FUN_00646ca0). With no pet made it
+returns 0; else FUN_005c50c0 makes its stats, the client is told
+(FUN_005531c0, FUN_0053cdf0) and FUN_005b1900 files it. A skill id past
+Skills.txt would be read through a null row. No seed function is called here.
+
+d2d's `Fight::summon` agrees on the class guard and `petmax`:
+`tools/emu/necro_golem.py` runs the function (every callee hooked) and freezes
+`tests/necro_golem_cases.inc`; `test_necro_golem` casts past `petmax`.
+
+Not covered: FUN_0056d940 (d2d places the golem at the cast point; a spawn
+that finds no spot fails in game.exe and costs nothing there), the stats
+(`summon_stats.py`), Iron Golem's do 57.
