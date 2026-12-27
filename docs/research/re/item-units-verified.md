@@ -61,3 +61,46 @@ Not covered: the callees. d2d has no client item unit, so nothing is diffed.
 One lead, not traced: game.exe leaves an item not targetable while it drops
 (mode 5), and d2d gives a flipping item its click box; game.exe's hover code
 was not read.
+
+## Items in the world (0x9c actions 0, 2, 3, 4, 0xe; 0x42)
+
+The dispatcher FUN_0045eb10 (read, not run) sends action 0 to FUN_004c25b0, 2
+to FUN_004c26f0, 3 to FUN_004c2810, 4 to FUN_004c2ad0, 0xe to FUN_004c4130;
+FUN_004c2050 is S->C 0x42.
+
+- **Action 0** builds the item. One in mode 3 with header flag 0x2000 goes to
+  mode 5 (it flips and sounds).
+- **Action 2** keeps the unit of that id (takes it off the cursor first) or,
+  with header flag bit 0 or no unit, builds it, then sets mode 5 at the
+  header's spot.
+- **Action 3** builds the item as lying there: no mode change, so no flip. A
+  unit of that id is removed first, off the body when it is in mode 1; one in
+  mode 0 asserts (line 0x3fd).
+- **Action 4** moves the unit of that id (header flag bit 0: rebuilds it) or
+  builds it, and unless the page byte is 0xff runs FUN_004c2970.
+- **0xe** puts the item into the client player's inventory.
+- **0x42** frees the cursor item only when the unit it names is the client's
+  own player.
+
+Checked: `tools/emu/item_client_ground.py` (1500 random cases each; every
+hooked call's arguments, the assert lines included).
+
+Not covered: the callees' work and the dispatcher. d2d reads these packets
+into maps (`apps/d2d/netgame.cpp`), so there is no function to call. Read
+against that code:
+
+**Difference, not fixed** (a joined game, any player's drop): d2d gives every
+ground item it newly hears of the drop animation (`session/net.cpp` sets
+`now_ms` on first sight; `world_view.cpp` flips from it), whatever the action,
+and plays neither the flip nor the drop sound (only `Loot::land`, the hosted
+path, queues them). game.exe flips and sounds for action 2, for action 0 with
+flag 0x2000 (and an item sent in mode 5), and shows action 3 lying. So in d2d
+items in a room coming into view flip, silently, and real drops are silent.
+The change: `NetGame::GroundItem` gets `drops` (action 2, or mode 5, or action
+0 in mode 3 with flag 0x2000), set in `netgame.cpp`'s 0x9c case;
+`session/net.cpp` starts a non-dropping item past its last frame and cues
+`item_flippy` and `flippy_sound` for a dropping one. Both files have open pull
+requests within 50 lines (#1342, #1321).
+
+Also read, not traced further: d2d's 0x42 case drops its cursor item without
+looking at the unit the packet names.
