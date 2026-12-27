@@ -752,11 +752,12 @@ auto World::tick_level(std::span<const Order> orders, std::uint32_t now_ms, std:
             const auto dead_too = [](const Command& command) {   // 0x40's FUN_0054c0c0 -> FUN_00546040 tests no mode
                 return std::holds_alternative<cmd::Say>(command) || std::holds_alternative<cmd::Phrase>(command) || std::holds_alternative<cmd::UpdateQuests>(command);
             };
-            for (const auto& command : cmds) if (dead_too(command)) apply(command, now_ms);
-            if (!fight.dead() || actor->ghost) {
+            if (fight.dead() && !actor->ghost) {
+                for (const auto& command : cmds) if (dead_too(command)) apply(command, now_ms);
+            } else {
             for (const auto& command : cmds) {
-                if (std::holds_alternative<cmd::Resurrect>(command) || dead_too(command)) continue;
-                if (actor->ghost && !std::holds_alternative<cmd::Move>(command) && !std::holds_alternative<cmd::Run>(command)) continue;   // a ghost only walks
+                if (std::holds_alternative<cmd::Resurrect>(command)) continue;
+                if (actor->ghost && !dead_too(command) && !std::holds_alternative<cmd::Move>(command) && !std::holds_alternative<cmd::Run>(command)) continue;   // a ghost only walks
                 const auto worn = [&] {
                     std::vector<std::pair<std::uint32_t, int>> worn_now;
                     for (const auto& item : actor->character.items)

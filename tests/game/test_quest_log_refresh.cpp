@@ -9,6 +9,7 @@
 #include <level.hpp>
 #include <protocol.hpp>
 #include <quests.hpp>
+#include <quests_act3.hpp>
 #include <world.hpp>
 
 #include <algorithm>
@@ -69,14 +70,39 @@ int main() try {
     // A dead player's log too, and one answer however often it asks.
     game.actor->events.clear();
     game.actor->character.stats.values[d2d::d2s::kLife] = 0;
+    game.actor->pmode = game.actor->last_pmode = kModeDD;
     game.den.log = 3;
     Level ground;
     ground.ds1 = d2d::ds1::Map(1, 1, 0, 0);
     game.level = &ground;
     const std::vector<Order> asks(2, Order{ game.actor->id, cmd::UpdateQuests{} });
+    if (!game.fight.dead()) { std::puts("the player isn't dead"); return 1; }
     game.tick(asks, 2000, 1960);
     const auto is_answer = [](const auto& event) { return std::holds_alternative<ev::QuestLogs>(event); };
     if (std::ranges::count_if(game.actor->events, is_answer) != 1) { std::puts("the dead get no answer, or more than one"); return 1; }
+    // The living's commands go in the order they came: Cain's word on the flail (FUN_005b8060) is in the answer asked for after it.
+    World docks(&data, -1, -1);
+    Level town;
+    town.ds1 = d2d::ds1::Map(1, 1, 0, 0);
+    town.npcs.emplace_back().hc_idx = KhalimQuest::kCain;
+    docks.level = &town;
+    docks.npc_states.resize(1);
+    docks.actor->character.stats.values[d2d::d2s::kLife] = 100 << 8;
+    docks.khalim.state = 2;
+    docks.khalim.log = 7;
+    quest::set(docks.quests(), 0xf, 0);
+    quest::set(docks.quests(), KhalimQuest::kQuest, 2);
+    for (const char* part : { KhalimQuest::kEyeCode, KhalimQuest::kBrainCode, KhalimQuest::kHeartCode, KhalimQuest::kFlailCode })
+        docks.actor->character.items.emplace_back().code = part;
+    const auto untold = docks.current_quest_logs(docks.quests())[std::size_t(KhalimQuest::kQuest)];
+    const std::vector<Order> talk{ Order{ docks.actor->id, cmd::QuestMessage{ 0, KhalimQuest::kFlail } }, Order{ docks.actor->id, cmd::UpdateQuests{} } };
+    docks.tick(talk, 2000, 1960);
+    const auto told = docks.current_quest_logs(docks.quests())[std::size_t(KhalimQuest::kQuest)];
+    const auto answer = std::ranges::find_if(docks.actor->events, is_answer);
+    if (answer == docks.actor->events.end()) { std::puts("no answer after Cain's word"); return 1; }
+    const auto answered = std::get<ev::QuestLogs>(*answer).states[std::size_t(KhalimQuest::kQuest)];
+    std::printf("Khalim's Will: %d untold, %d told, answered %d\n", int(untold), int(told), int(answered));
+    if (untold == told || answered != told) { std::puts("the refresh went ahead of Cain's word"); return 1; }
     std::puts("OK: an opened quest log is brought up to date");
     return 0;
 } catch (const std::exception& error) {
