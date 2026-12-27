@@ -115,7 +115,8 @@ void draw_monster_bar(const Canvas& framebuffer, const Scene& scene, const Monst
 // aura state's overlay1 / 2 show one state's at a time (kind 8,
 // rules::aura_overlays_tick, states.md "Rotating overlays").
 struct StateClock {
-    struct Seen { std::uint32_t start = 0, last = 0; float x = 0, y = 0; bool off = false; };
+    // `wait`: how long its overlay1 / 2 wait for its castoverlay to end; `cast`: that plays (FUN_004d9920).
+    struct Seen { std::uint32_t start = 0, last = 0; float x = 0, y = 0; bool off = false, cast = true; std::uint32_t wait = 0; };
     std::map<std::pair<int, const GameData::StateInfo*>, Seen> seen;   // by (unit key, state)
     std::uint32_t now = 0;
     struct Sound { int sound; float x, y; };
@@ -160,8 +161,37 @@ inline bool dress_armor(const Scene& scene, Unit& unit, int key, const GameData:
     }
     return true;
 }
+// Each state's start, sound and castoverlay, as it comes on: the cast row first, its overlay1 / 2 as it
+// ends (FUN_004d9920, rules::state_cast_row, rules::overlay_once_ms); an aura state after another casts none.
+inline void see_states(const Scene& scene, const Unit& unit, int key, std::span<const std::string_view> names, StateClock& clk) {
+    for (const auto name : names) {
+        const auto found = scene.states.find(std::string(name));
+        if (name.empty() || found == scene.states.end()) continue;
+        const auto& state = found->second;
+        auto [seen, fresh] = clk.seen.try_emplace({ key, &state }, StateClock::Seen{ clk.now, clk.now });
+        const bool again = !fresh && clk.now - seen->second.last > 200;   // gone a while: a new one
+        if (again) seen->second.start = clk.now;
+        if (fresh || again) {
+            const bool other_aura = std::ranges::any_of(names, [&](std::string_view with) {
+                const auto other = scene.states.find(std::string(with));
+                if (with == name || other == scene.states.end() || !other->second.aura) return false;
+                const auto earlier = clk.seen.find({ key, &other->second });
+                return earlier != clk.seen.end() && clk.now - earlier->second.last <= 200;
+            });
+            const int row = d2d::rules::state_cast_row(state.rows, state.aura, other_aura);
+            const bool timed = row >= 0 && std::size_t(row) < scene.overlay_timing.size();
+            seen->second.cast = row >= 0;
+            seen->second.wait = timed ? d2d::rules::overlay_once_ms(scene.overlay_timing[std::size_t(row)][1], scene.overlay_timing[std::size_t(row)][0]) : 0;
+        }
+        if (seen->second.start == clk.now && state.on_sound > 0) clk.sounds.push_back({ state.on_sound, unit.x, unit.y });
+        seen->second.last = clk.now;
+        seen->second.x = unit.x; seen->second.y = unit.y; seen->second.off = false;
+    }
+}
+// The unit's state overlays and colour shift by its states' names; `clk` times those that play once or wait.
 inline void dress(const Scene& scene, Unit& unit, int key, std::span<const std::string_view> names, StateClock* clk, std::pair<int, int> armor = { -1, 0 }) {
     StateClock::Auras* auras = nullptr;
+    if (clk) see_states(scene, unit, key, names, *clk);
     if (clk) {
         auto [found, fresh] = clk->auras.try_emplace(key, StateClock::Auras{ {}, clk->now, clk->now });
         auras = &found->second;
@@ -171,10 +201,13 @@ inline void dress(const Scene& scene, Unit& unit, int key, std::span<const std::
         // The ticks since the last call run on the overlays already there; a state come on since joins now.
         for (; clk->now - auras->ticked >= 40; auras->ticked += 40)
             d2d::rules::aura_overlays_tick(auras->list, [&](int row) { return std::ranges::contains(active, row, &GameData::StateInfo::row); });
-        for (const auto* state : active)
+        for (const auto* state : active) {
+            const auto& since = clk->seen.at({ key, state });
+            if (clk->now - since.start < since.wait) continue;   // still casting
             for (int row = 0; row < 2; ++row)   // FUN_004d9920: overlay1, then overlay2, each at the head
                 if (state->over[std::size_t(row)] && std::ranges::none_of(auras->list, [&](const auto& made) { return made.state == state->row && made.row == row; }))
                     d2d::rules::aura_overlay_made(auras->list, { .state = state->row, .row = row });
+        }
     }
     int pri = -1;
     for (const auto name : names) {
@@ -187,22 +220,15 @@ inline void dress(const Scene& scene, Unit& unit, int key, std::span<const std::
             pri = state.pri;
             unit.shift = scene.colour_shifts.data() + (state.shift - 1) * 256;
         }
-        std::uint32_t start = 0;
-        if (clk) {
-            auto [seen, fresh] = clk->seen.try_emplace({ key, &state }, StateClock::Seen{ clk->now, clk->now });
-            if (!fresh && clk->now - seen->second.last > 200) seen->second.start = clk->now;   // gone a while: a new one
-            if (seen->second.start == clk->now && state.on_sound > 0) clk->sounds.push_back({ state.on_sound, unit.x, unit.y });
-            seen->second.last = clk->now;
-            seen->second.x = unit.x; seen->second.y = unit.y; seen->second.off = false;
-            start = seen->second.start;
-        }
+        const StateClock::Seen since = clk ? clk->seen.at({ key, &state }) : StateClock::Seen{};
         if (clk && dress_armor(scene, unit, key, state, armor, *clk)) continue;
         for (std::size_t row = 0; row < state.over.size(); ++row) {
             const bool kind8 = auras && state.aura && row < 2;   // shown only while its state's turn
-            if (state.over[row] && (!kind8 || std::ranges::any_of(auras->list, [&](const auto& made) { return made.state == state.row && made.row == int(row) && made.shown; })))
-                unit.overs.push_back({ state.over[row], start, false });
+            const bool casting = clk && row < 2 && clk->now - since.start < since.wait;
+            if (state.over[row] && !casting && (!kind8 || std::ranges::any_of(auras->list, [&](const auto& made) { return made.state == state.row && made.row == int(row) && made.shown; })))
+                unit.overs.push_back({ state.over[row], since.start + (row < 2 ? since.wait : 0), false });
         }
-        if (state.cast) unit.overs.push_back({ state.cast, start, true });
+        if (state.cast && since.cast) unit.overs.push_back({ state.cast, since.start, true });
     }
 }
 // The unit's one-shot overlays (rules::OneShots: Overlay.txt rows), each
