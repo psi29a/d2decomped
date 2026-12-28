@@ -136,7 +136,8 @@ class Rig:
         self.answers["scmd_status"] = spec["scmd_status"] & 0xFFFFFFFF
         self.events = []
         eax = self.machine.call(FUNC, spec["client"], spec["extra"],
-                                ecx=spec["ecx"], edx=spec["unit"], limit=CALL_LIMIT)
+                                ecx=spec["ecx"], edx=spec["unit"], limit=CALL_LIMIT,
+                                require_return=True)
         return tuple(self.events), wrap(eax)
 
 
