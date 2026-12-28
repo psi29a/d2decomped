@@ -2959,16 +2959,17 @@ std::string drink_at(const Tables& tables, std::vector<d2d::d2s::Item>& items, s
 // filled, its fillers Rune1.. in order, a `complete` row, none of its
 // etypes, one of its itypes.
 
-// A `ladder` row only in a ladder game (FUN_00562660: game +0x74), which
-// d2d's never are.
-const Tables::Runeword* runeword_row(const Tables& tables, const d2d::d2s::Item& item) {
+// A `ladder` row only in a ladder game (FUN_00562660, 0x56280b: the row's
+// +0x81 against game +0x74), which d2d's never are: `ladder_allowed` is the
+// d2d.cfg's ladder_runewords (deviations.md improvement 38).
+const Tables::Runeword* runeword_row(const Tables& tables, const d2d::d2s::Item& item, bool ladder_allowed) {
     const auto base = tables.item_base.find(item.code);
     const auto info = tables.item_info.find(item.code);
     if ((item.quality >= 4 && item.quality <= 9) || base == tables.item_base.end() || base->second.quest || info == tables.item_info.end()
         || item.socketed_items.empty() || int(item.socketed_items.size()) != item.sockets)
         return nullptr;
     for (const auto& row : tables.runewords) {
-        if (!row.complete || row.ladder || row.runes.size() != item.socketed_items.size()) continue;
+        if (!row.complete || (row.ladder && !ladder_allowed) || row.runes.size() != item.socketed_items.size()) continue;
         if (!std::ranges::equal(row.runes, item.socketed_items, {}, {}, &d2d::d2s::Item::code)) continue;
         if (std::ranges::any_of(row.etypes, [&](const std::string& type) { return type_is(tables, info->second.type, type); })) continue;
         if (std::ranges::any_of(row.itypes, [&](const std::string& type) { return type_is(tables, info->second.type, type); })) return &row;
@@ -2984,8 +2985,8 @@ const Tables::Runeword* runeword_row(const Tables& tables, const d2d::d2s::Item&
 // The seed is the item's unit's (item_seed): fresh from its fingerprint
 // for one loaded from a save, where its making left it for one made in
 // play.
-bool make_runeword(const Tables& tables, d2d::d2s::Item& item) {
-    const auto* row = item.runeword ? nullptr : runeword_row(tables, item);
+bool make_runeword(const Tables& tables, d2d::d2s::Item& item, bool ladder_allowed) {
+    const auto* row = item.runeword ? nullptr : runeword_row(tables, item, ladder_allowed);
     if (!row) return false;
     const auto base = tables.item_base.find(item.code);
     const auto info = tables.item_info.find(item.code);

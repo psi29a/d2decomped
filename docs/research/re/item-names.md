@@ -217,7 +217,8 @@ PL2 +0x6b600, 3 bytes a colour); colour 0 is untinted. d2d: tbl
   x 7): not quality 4..9, not a quest base (Items +0x12a), every socket
   filled (`FUN_006299b0`), the fillers' classes Rune1.. in order, none of
   the etypes and one of the itypes (`FUN_00629bb0`). A `server` row needs a
-  ladder game (game +0x74, `FUN_00562660`). `FUN_006600a0` (unless the item
+  ladder game (game +0x74, `FUN_00562660` at 0x56280b; d2d's
+  `ladder_runewords`, on by default, opens them, deviations.md improvement 38). `FUN_006600a0` (unless the item
   has stat list 0xab / 0x40) sets item flag 0x4000000 and puts each T1 mod
   through `FUN_0065fd70` kind 6 into that list. d2d: `rules::runeword_row`,
   `make_runeword` (the save id as item_text reads it; the seed is the
