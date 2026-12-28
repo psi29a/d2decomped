@@ -258,7 +258,7 @@ class Rig:
         if name == "next":
             return self.record(name, (word,), self.next_of.get(word, 0))
         if name == "page":
-            return self.record(name, (word,), self.page_of.get(word, 0) & 0xFF)
+            return self.record(name, (word,), self.page_of.get(word, 0))
         ecx = mask(machine.mu.reg_read(CONSTANTS["ecx"]))               # [EBP+8] of the call itself
         edx = mask(machine.mu.reg_read(CONSTANTS["edx"]))               # and the EBX it carries
         return self.record(name, (ecx, edx, word), self.take_of.get(word, 1))
