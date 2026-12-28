@@ -242,7 +242,7 @@ class Rig:
         self.target = _u32(cfg["target"])
         self.plant(cfg)
         machine.call(FUNC, _u32(cfg["game"]), _u32(cfg["unit"]), _u32(cfg["missile_id"]),
-                     limit=CALL_LIMIT)
+                     limit=CALL_LIMIT, require_return=True)
         if not self.frame:
             return {"events": tuple(self.events), "block": None}
         block = (machine.r32((self.frame + BLOCK_FIRST_WORD) & 0xFFFFFFFF),
