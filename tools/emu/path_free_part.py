@@ -260,7 +260,7 @@ def check(machine, rig, case, built, claim):
     before = start_blocks(machine, built)
     rig.reports.clear()
     rig.answer = built["answer"]        # the block the hooked helper answers with
-    machine.call(FUNC, built["part"], limit=CALL_LIMIT)
+    machine.call(FUNC, built["part"], limit=CALL_LIMIT, require_return=True)
 
     reports = []
     want = walk(case, built, before, reports, claim)
