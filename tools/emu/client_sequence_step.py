@@ -21,7 +21,6 @@ Hooked, not claimed: all 22 callees. Checks game.exe only; d2d is not compared.
 import argparse
 import hashlib
 import random
-import struct
 import sys
 from pathlib import Path
 
@@ -305,18 +304,20 @@ def run_suite(engine, cases, mutant=None):
             "v20": v20 & 0xFFFFFFFF, "tx": tx & 0xFFFFFFFF, "ty": ty & 0xFFFFFFFF,
         })
         engine.mu.mem_write(unit_addr, bytes(0x100))
-        engine.w32(unit_addr, u_type)
-        engine.w32(unit_addr + 0x10, u_mode)
-        engine.w32(unit_addr + 0x2C, u_2c)
-        engine.w32(unit_addr + 0x38, u_38)
-        engine.w32(unit_addr + 0x48, u_48)
-        engine.mu.mem_write(unit_addr + 0x4E, struct.pack("<B", u_4e & 0xFF))
-        engine.w32(unit_addr + 0xC4, u_c4)
-        engine.w32(cand_addr, cand_type)
-        engine.w32(cand_addr + 0xC, cand_id)
+        unit = engine.view("unit", unit_addr)
+        unit.type = u_type
+        unit.mode = u_mode
+        unit.path = u_2c
+        unit.seq_pos = u_38
+        unit.anim_length = u_48
+        unit.frame_event = u_4e
+        unit.flags = u_c4
+        candidate = engine.view("unit", cand_addr)
+        candidate.type = cand_type
+        candidate.id = cand_id
 
         got_ret = engine.call(FUNC, 0, ecx=unit_addr, limit=LIMIT) & 0xFFFFFFFF
-        got = (got_ret, engine.r32(unit_addr + 0x48), engine.r32(unit_addr + 0xC4), list(events))
+        got = (got_ret, unit.anim_length, unit.flags, list(events))
         want = model(case, unit_addr, skill_addr, target_addr, cand_addr, mutant=mutant)
         if got != want:
             failures.append((idx, got, want))
