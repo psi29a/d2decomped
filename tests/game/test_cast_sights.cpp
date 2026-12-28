@@ -187,6 +187,9 @@ int main() try {
     assert(flames(shaman) == 0 && flames(shaman) == 2);
     shaman.unit.mode_ms = now;                              // another mode
     assert(flames(shaman) == 0 && !shaman.breath_aim);
+    auto struck = breathes("fetishshaman1", "FetishInferno", "A1");
+    set_mode(*data, struck, "GH", now);                     // hit in the tick its breath began
+    assert(flames(struck) == 0);
     auto diablo = breathes("diablo", "DiabLight", "SC");
     assert(flames(diablo) == 0);
     diablo.landed.skill = diablo.skill;

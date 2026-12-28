@@ -436,6 +436,7 @@ void set_mode(const GameData& game_data, Monster& monster, std::string_view mode
     // A mode's start clears the unit's events 0 and 1 (FUN_005a7c20 -> FUN_00553990, 0x5a7de7): a breath's next run
     // with them, so a new mode (a get-hit, a knockback) ends the breath.
     monster.breath = -1;
+    monster.breath_aim.reset();                               // and the client's flames go with their mode
     // FUN_005a68e0: a last command 0x13 or over loses 0x10 and the new one is dropped: a hit's 0x13
     // is 3 (GH), so it reads as got hit through one more mode.
     if (monster.left_mode == "hit") monster.left_mode = "GH";
