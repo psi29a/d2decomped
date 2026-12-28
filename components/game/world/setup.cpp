@@ -846,7 +846,17 @@ auto World::show_palace() -> void {
     }
 
 // The dead player back in their act's town at full life (FUN_0054c0e0), their screen's party with them.
+// Only once their corpse lies there: C->S 0x41 is taken in mode 0x11 alone (FUN_0054d750 at 0x54d7a2, 0x54c107), and
+// the death's end sets it (FUN_0057fca0, 0x57fd8e) after the corpse (FUN_0057f700, 0x57fd1c) and the pets (FUN_00575bc0,
+// 0x57fd25). d2d's death can end and its respawn come in one tick, before World::tick has seen mode DD: its end is done here.
+// What they were walking to is forgotten: a walk is its mode, which the death ended (FUN_00580ec0 -> FUN_00553570(0)).
 auto World::respawn(std::uint32_t now_ms) -> void {
+        if (actor->pmode == kModeDD && actor->last_pmode != kModeDD) {
+            if (shared_screen()) become_ghost(*actor);
+            else make_corpse(now_ms);
+            fight.pets_die(now_ms);
+            release_orifice(*actor);
+        }
         if (split_levels && !in_town(level)) {               // stage 9: back to their act's town, their screen's party with them (go_alone's rule)
             const Level* act_town = game_data->town_of(level->id);
             const Level* town = act_town ? act_town : &game_data->town;
@@ -856,7 +866,7 @@ auto World::respawn(std::uint32_t now_ms) -> void {
                 act_as(*player);
                 actor->events.push_back(ev::LevelChanged{ level, false });
                 actor->on_level = town;
-                actor->interact_npc = actor->pick_item = actor->take_warp = -1;
+                actor->interact_npc = actor->pick_item = actor->take_warp = actor->take_portal = actor->take_corpse = -1;
                 actor->attack_mon = actor->merc_target = -1;     // the level's monsters stay behind (Fight::enter)
                 for (auto& pet : actor->pets) pet.target = -1;
                 std::tie(actor->player.x, actor->player.y) = town->nearest_free(town->start.first, town->start.second);
@@ -880,7 +890,8 @@ auto World::respawn(std::uint32_t now_ms) -> void {
             std::tie(actor->player.x, actor->player.y) = level->start.first >= 0 ? level->start : std::pair{ actor->player.x, actor->player.y };
             bring_party(from, level, actor->player.x, actor->player.y, false);
         }
-        actor->take_warp = -1;
+        actor->take_warp = actor->take_portal = actor->take_corpse = -1;
+        actor->player.walking = false; actor->player.path.clear();
         std::tie(actor->player.x, actor->player.y) = level->start.first >= 0 ? level->start : std::pair{ actor->player.x, actor->player.y };
         std::tie(actor->player.x, actor->player.y) = level->nearest_free(actor->player.x, actor->player.y);
         actor->target_x = actor->player.x; actor->target_y = actor->player.y;
