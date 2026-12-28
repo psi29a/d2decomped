@@ -83,17 +83,18 @@ FUNC = 0x547F70            # unit_stop_send: ECX a unit, EDX the client record i
 HELPER = 0x621F20          # takes the unit in ECX and pushed as its one stack word; answers a byte here
 GET_X = 0x6488C0           # path_get_x: the word at path +2, an internal error on a null path
 GET_Y = 0x648900           # path_get_y: the word at path +6, the same on a null path
-STOP = 0x53B4B0            # scmd_unit_stop: ECX the client with its low byte 0xd, seven words, RET 0x1c
+STOP = 0x53B4B0            # scmd_unit_stop: ECX the whole client value, EDX the packet id in its low byte, seven words, RET 0x1c
 UNIT_SIZE = 0xC0           # the byte at +0xb0 sits inside it
 PATH_SIZE = 0x40           # the direct branch reads +0xc and +0x10 out of it
 ID_OFFSET = 0xC            # the unit id this function pushes
 DIRTY = 0xDEADBEEF         # what a fixture is filled with before a case sets its fields
 FRAME_FILL = 0xCACACACA    # what stands under the entry point: both frame slots keep it above their low byte
 FRAME_WINDOW = 0x80        # bytes of that fill rewritten before every case
-PACKET_ID = 0xD            # the byte `MOV DL,0xd` puts in the client register's low half
+PACKET_ID = 0xD            # the byte `MOV DL,0xd` puts in EDX's low half; ECX keeps the whole client value
 STOP_CODE = 0x13           # the third word scmd_unit_stop receives
 CALL_LIMIT = 4000
 FAULT = "fault"
+FAULT_EIP = 0x547FB8       # the read through the null path at the direct branch
 
 
 class CaseFailure(RuntimeError):
@@ -172,7 +173,10 @@ class Rig:
         with contextlib.redirect_stdout(io.StringIO()):   # a fault is part of the claim, not news each run
             try:
                 machine.call(FUNC, ecx=case["unit"], edx=case["client"], limit=CALL_LIMIT)
-            except RuntimeError:
+            except RuntimeError as err:
+                at_fault = machine.mu.reg_read(emu.UC_X86_REG_EIP) == FAULT_EIP
+                if not at_fault or list(self.events) != [("helper", case["unit"], case["unit"])]:
+                    raise CaseFailure(f"unexpected fault: {err}") from None
                 return FAULT                              # the direct branch reads through a null path
         if machine.mu.reg_read(emu.UC_X86_REG_EIP) != emu.RET_MAGIC:
             raise CaseFailure(f"FUN_{FUNC:08x} did not return within the budget")
