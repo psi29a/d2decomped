@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Fight (fight.hpp): a missile's sounds (FUN_004cd540, FUN_004d2d70): its TravelSound from its first frame, on it while it
 // flies; its HitSound where it struck (gone before its end).
+#include <ai/units.hpp>
 #include <cues.hpp>
 #include <fight.hpp>
 #include <gamedata.hpp>
@@ -13,6 +14,12 @@
 #include <vector>
 
 namespace d2d::game {
+
+// What sounds as it's made (FUN_004b9a00, no delay): on it, or, one its monster lays (spider_lays), on that monster.
+static void birth_cue(Cues& cues, const Missile& missile, std::uint32_t now_ms) {
+    const bool laid = !missile.visual_only && missile.owner >= 0;
+    cues.cue_on(laid ? unit_key(kSoundOnMonster, missile.owner) : unit_key(kSoundOnMissile, missile.sound), missile.birth_sound, now_ms, missile.x, missile.y);
+}
 
 // A row's ProgSound (+0x34) plays only where a client function plays it, never on a loop of its
 // animation: do 9 (FUN_004d39c0, Meteor's centre with its skill) once at age CltParam1 - 2, FUN_004ba790
@@ -38,6 +45,7 @@ auto Fight::flight_sounds(std::uint32_t now_ms) -> std::vector<Flying> {
         if (missile.sound == 0) {
             missile.sound = ++missile_sounds;
             cues.cue_on(unit_key(kSoundOnMissile, missile.sound), missile.info->travel_sound, now_ms, missile.x, missile.y, missile.sound);
+            birth_cue(cues, missile, now_ms);
         }
         flying.push_back({ missile.sound, missile.dies, missile.x, missile.y, missile.info->hit_sound });
     }
@@ -59,7 +67,7 @@ auto Fight::join_pending(std::uint32_t now_ms) -> void {
         if (missile.info && missile.sound == 0) {
             missile.sound = ++missile_sounds;
             cues.cue_on(unit_key(kSoundOnMissile, missile.sound), missile.info->travel_sound, now_ms, missile.x, missile.y, missile.sound);
-            if (missile.birth_sound > 0) cues.cue_on(unit_key(kSoundOnMissile, missile.sound), missile.birth_sound, now_ms, missile.x, missile.y);   // FUN_004b9a00 on it, no delay
+            birth_cue(cues, missile, now_ms);
         }
 }
 

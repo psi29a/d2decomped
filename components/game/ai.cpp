@@ -4299,11 +4299,14 @@ void block_anim(const GameData& game_data, Monster& monster, std::uint32_t now_m
 }
 
 // FUN_005ce4f0 (0x5a84bb, tools/emu/spider_goo.py): while Spider Lay's state is on, a walk frame that enters a new subtile
-// lays spidergoolay behind it (rules::spider_lay_offset), sent twice as far again.
+// lays spidergoolay behind it (rules::spider_lay_offset), sent twice as far again. The client's own (FUN_004e2d40, from 0x4807e9)
+// sounds spider_web_1 on the spider with each.
+// ponytail: the client's goes at 3 where the server's goes at its row's Vel, 1; this is the server's, shown.
 void spider_lays(const GameData& game_data, const Monster& monster, int from_x, int from_y, std::uint32_t now_ms, std::vector<Missile>& missiles) {
     const auto& unit = monster.unit;
     const int at_x = unit.x.subtile(), at_y = unit.y.subtile();
     if (now_ms >= monster.laid_until || !monster.alive() || (monster.mode != "WL" && monster.mode != "RN") || (at_x == from_x && at_y == from_y)) return;
+    constexpr int kWebSound = 0x726;
     const auto* lay = game_data.skills.get(skill_id(game_data, "SpiderLay"));
     const auto goo = game_data.missiles.find("spidergoolay");
     if (!lay || goo == game_data.missiles.end()) return;
@@ -4316,6 +4319,7 @@ void spider_lays(const GameData& game_data, const Monster& monster, int from_x, 
     laid.owner = monster.id; laid.owner_align = monster.align;
     laid.skill = lay->id; laid.level = lvl;
     laid.aim_at = { x + float(off_x) * 2 / 5, y + float(off_y) * 2 / 5 };
+    laid.birth_sound = kWebSound;
     laid.goo_frames = std::max(d2d::rules::eval_calc(game_data.skills, lay->calc[3], {}, lay->id, lvl), 5);   // FUN_005aae10
     missiles.push_back(std::move(laid));
 }
