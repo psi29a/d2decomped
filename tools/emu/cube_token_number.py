@@ -236,7 +236,7 @@ def expected(case, got, mutation=None):
         "ecx": CLOBBERED if mutation == "ecx_clobbered" else scanner_ecx,
         "edx": CLOBBERED if mutation == "edx_clobbered" else scanner_edx,
         "ebx": CLOBBERED if mutation == "ebx_clobbered" else INCOMING_EBX,
-        "esi": CLOBBERED if mutation == "esi_clobbered" else got["esi"],
+        "esi": CLOBBERED if mutation == "esi_clobbered" else mask(got["region"] + GUARD),
         "edi": (CLOBBERED if mutation == "edi_clobbered" else text
                 if mutation == "edi_not_restored" else INCOMING_EDI),
         "ebp": INCOMING_EBP,
