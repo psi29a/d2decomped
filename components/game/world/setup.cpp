@@ -539,13 +539,21 @@ auto World::leave(int id) -> std::string {
 // A player enters with their character (a save loaded, or made): the
 // World takes its copy, the merc comes along, a fresh game; the Act
 // 1 quest-gated NPCs (Cain) are there once their quest is done.
+// The player is a new unit (FUN_00555230, in FUN_0056a090 for a save and FUN_00569f80 for a new character):
+// lead() keeps its place, and all the last game's player had goes.
 auto World::enter(const Character& entering) -> void {
-        act_as(lead());                               // a new game: its first player alone
-        players.resize(1);
+        players.resize(1);                            // a new game: its first player alone
+        {
+            Player fresh;
+            next_player_id = 1;                       // as World() and its first add_player
+            fresh.id = next_player_id++;
+            fresh.player.x = lead().player.x; fresh.player.y = lead().player.y;   // where a level with no start keeps them
+            fresh.player.dir = 4;                     // south, facing the viewer
+            lead() = std::move(fresh);
+        }
         fight.heroes.assign(1, &lead());
-        lead().portal_pair = 0;
-        lead().player.client_seeded = false;          // its client unit made anew (make_client_players)
-        lead().movie = -1;                            // the last game's cinematic with it
+        act_as(lead());
+        parties.clear(); party_counter = 0;           // the party control is the game's (+0x1d2c)
         loot.next_id = 1;                             // a new game's counters start at 0 (FUN_00530930: game +0x90 .. +0xa4)
         take_character(entering);
         stocks.clear();
@@ -558,10 +566,8 @@ auto World::enter(const Character& entering) -> void {
         const int save_act = act_byte & 0x80 ? act_byte & 7 : 0;
         const Level* act_town = save_act > 0 && save_act < int(d2d::rules::level_ids::kActTowns.size()) ? game_data->level(d2d::rules::level_ids::kActTowns[std::size_t(save_act)]) : nullptr;
         level = act_town && act_town->start.first >= 0 ? act_town : &game_data->town;   // set_map_seed may have rebuilt the camp
-        lead().on_level = nullptr;                    // not the last game's level (split levels set it on the first tick)
         other_npcs.clear();
         npc_states = npc_start(*level);
-        actor->interact_npc = actor->pick_item = actor->take_warp = -1;
         wanted_near = nullptr;
         if (level->start.first >= 0) std::tie(actor->player.x, actor->player.y) = level->nearest_free(level->start.first, level->start.second);
         actor->target_x = actor->player.x; actor->target_y = actor->player.y;
@@ -669,7 +675,7 @@ auto World::new_game() -> void {
         cain_walk = {};
         cain_portal = {};
         cain_portal_closes = 0;
-        std::ranges::fill(portal, Portal{});
+        portal.assign(kGamePortals, Portal{});
         actor->take_portal = -1;
         actor->take_corpse = -1;
         actor->last_pmode = -1;
