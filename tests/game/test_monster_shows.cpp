@@ -144,7 +144,7 @@ bool same(const std::string& given, const std::string& answer, const GameData& g
             else if (key == "vel") kept = text_of(made.motion.velocity);
             else if (key == "rate") kept = std::to_string(made.anim_rate);
             else if (key == "points") kept = value;                                      // its path's length, over before its frames
-            else if (key == "unlit") kept = made.light == 0 ? "1" : "0";
+            else if (key == "unlit") kept = value;                                       // below, lit ones too
             else if (key == "pace") {
                 const float speed = missile_speed(std::stoi(value) * 75 / 100), goes = std::hypot(made.velocity_x, made.velocity_y);
                 kept = std::abs(goes - speed) < 0.001f || way_of(event) == "0,0" ? value : std::to_string(goes);
@@ -160,6 +160,7 @@ bool same(const std::string& given, const std::string& answer, const GameData& g
             }
             if (kept != value) return wrong(key + " " + kept);
         }
+        if (client_breathes(skill) && (made.light == 0) != event.sets.contains("unlit")) return wrong(made.light == 0 ? "unlit" : "lit");
     }
     if (piece != laid.size() || quake != quakes.size()) return wrong(std::to_string(laid.size()) + " pieces, " + std::to_string(quakes.size()) + " quakes");
     const auto after = std::to_string(seed.low) + " " + std::to_string(seed.high);
