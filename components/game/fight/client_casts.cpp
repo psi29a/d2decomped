@@ -233,7 +233,7 @@ auto Fight::sanctuary_gleams(std::uint32_t now_ms) -> void {
     if (const auto* state = level && !dead() ? state_of("shiverarmor") : nullptr; state && now_ms < state->until)
         if (const auto* shiver = game_data->skills.get(state->skill))
             shiver_sparkle({ *game_data, *level, pending, now_ms }, *shiver, { actor->player.x, actor->player.y, state->level, actor->player.client_seed },
-                           { calc(*shiver, shiver->clt_calc[0], state->level), calc(*shiver, shiver->clt_calc[1], state->level), calc(*shiver, shiver->clt_calc[2], state->level) }, int(now_ms / 40));
+                           { calc(*shiver, shiver->clt_calc[0], state->level), calc(*shiver, shiver->clt_calc[1], state->level), calc(*shiver, shiver->clt_calc[2], state->level) }, actor->player.shiver_frames++);   // the skill's own count (FUN_006444a0)
     // The druid's vines' vine_beast, on the row the client keeps on each.
     // ponytail: not seen yet: gamedata_load.cpp keeps no cltmissiled and loads neither its row nor cltmissilec's second.
     constexpr int kVineAttack = 294;

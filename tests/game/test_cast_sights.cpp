@@ -135,6 +135,8 @@ int main() try {
     fight.skill_level = {};
     hero.self_states.push_back({ data->skills.by_name.at("Shiver Armor"), 1, now + 1000 * kFrame, 0 });
     std::vector<std::uint32_t> thrown;
+    now += (14 - now / kFrame % 10) % 10 * kFrame;           // the next frame isn't a tenth of the world's: the count is its own
+    const auto first_frame = now + kFrame;
     for (int frame = 0; frame < 40; ++frame) {
         fight.pending.clear();
         now += kFrame;
@@ -144,7 +146,7 @@ int main() try {
         assert(fight.pending[0].motion.toss.height >= 1 && fight.pending[0].motion.toss.height <= 30);
         thrown.push_back(now);
     }
-    assert(thrown.size() == 4);
+    assert(thrown.size() == 4 && thrown.front() == first_frame);
     for (std::size_t at = 1; at < thrown.size(); ++at) assert(thrown[at] - thrown[at - 1] == 10 * kFrame);
 
     // Blaze: each fire the server lays as the caster walks goes unseen under one of the client's three.

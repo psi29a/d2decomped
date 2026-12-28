@@ -39,7 +39,7 @@
 // old_file, file (pointers); Door hovered; Corpse gfx; GroundItem label, rgb.
 // Sound and client look state: Monster first_sight, taunt_sound, flee_sound, help_sound, sounded, skill_sound, seq_sound,
 // seq_sounds, sound_ms, neutral_ms, step_ms, sound_tick, one_shots, looks, vine_trail, breath_aim; UnitState and Missile client_seed and
-// client_seeded, Missile light, clt_burn, clt_frame, clt_hit_range, clt_launched, clt_light_to, birth_sound,
+// client_seeded, UnitState shiver_frames, Missile light, clt_burn, clt_frame, clt_hit_range, clt_launched, clt_light_to, birth_sound,
 // prog_sound_phase; Fight missile_sounds, neutral_ms, neutral_gap, sound_rng, cloaks, missile_frame.
 // Save-format and runtime item fields (mostly redundant with the hashed item fields, J): Item set_stamp, set_list_freed,
 // charm_short, lists_worn, flags, tome, set_lists, rw_extra, charm_prefix, main_props, set_list_sizes, ear_class,

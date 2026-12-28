@@ -115,6 +115,7 @@ struct UnitState {
     bool hidden = false;              // a quest-gated NPC who isn't here (yet)
     d2d::rules::Rng client_seed;      // the client unit's seed (+0x20: client_unit_seed), once client_seeded: its look's draw
     bool client_seeded = false;
+    int shiver_frames = 0;            // client frames its Shiver Armor's state function has run (Fight::sanctuary_gleams)
     bool alert = false;               // has something new to say on a quest: the balloon over its head
     std::string_view mode;            // an object's mode now, "" = its start mode (Npc::mode)
     std::uint16_t says = 0;           // string id over its head (a shrine's message), 0 none
