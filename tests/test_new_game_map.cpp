@@ -51,6 +51,17 @@ int main() try {
     assert(game_map_seed(save, { .difficulty = 0, .single_player = false, .forced = 0x333, .fresh = 0x222 }) == 0x333);
     // d2d's own: a map id of 0 is no map (deviations.md improvement 2).
     assert(game_map_seed(save_of({ 0x80, 0, 0 }, 0), { .difficulty = 0, .forced = {}, .fresh = 0x222 }) == 0x222);
+
+    // One run: a new map for each game that takes one, the next known ahead; a kept map uses none up.
+    static std::uint32_t drawn = 0x80000010;
+    d2d::d2s::MapSeeds seeds({}, [] { return drawn++; });
+    const d2d::d2s::Header made = save_of({ 0x80, 0, 0 }, 0);
+    assert(seeds.would_be(made, 0, true) == 0x10 && seeds.would_be(made, 0, true) == 0x10);
+    const auto first = seeds.start(made, 0, true), kept = seeds.start(save, 0, true), second = seeds.start(save, 1, true), hosted = seeds.start(save, 0, false);
+    assert(first == 0x10 && kept == 0x111 && second == 0x11 && hosted == 0x12);
+    d2d::d2s::MapSeeds fixed(0x90000333, [] { return drawn++; });   // --seed's as it's given
+    const auto one = fixed.start(made, 0, true), two = fixed.start(save, 0, true), three = fixed.start(save, 1, false);
+    assert(one == 0x90000333 && two == one && three == one);
     return wrong != 0;
 } catch (const std::exception& error) {
     std::fprintf(stderr, "test_new_game_map: %s\n", error.what());

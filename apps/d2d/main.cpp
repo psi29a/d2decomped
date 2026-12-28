@@ -519,13 +519,8 @@ static std::string   g_cli_lan_connect;    // --connect's and --host's own, what
 static int           g_cli_lan_host_port = 0;
 static std::string   g_last_tcp_ip;         // d2d.cfg last_tcp_ip: the join box's start (game.exe's LastTcpIp)
 static fs::path      g_game_exe;            // --game-exe: its tables (the codec's, read at runtime)
-static bool          g_seed_fixed = false;  // --seed
-static std::uint32_t g_map_seed = 0;
-// The map of a game on `save` at `difficulty` (new_game.hpp): --seed's, the save's (single player), or the random one
-// this run started with.
-static std::uint32_t game_seed(const d2d::d2s::Header& save, int difficulty, bool single_player) {
-    return d2d::d2s::game_map_seed(save, { .difficulty = difficulty, .single_player = single_player, .forced = g_seed_fixed ? std::optional(g_map_seed) : std::nullopt, .fresh = g_map_seed });
-}
+static std::uint32_t random_seed() { return std::random_device{}(); }
+static d2d::d2s::MapSeeds g_map_seeds({}, random_seed);   // this run's games' maps; main gives it --seed
 static int         g_scale = 1;          // window = game res * g_scale
 static std::string g_renderer{ d2d::client::kSoftware };   // d2d.cfg renderer, --renderer
 static SDL_ScaleMode g_scale_mode = SDL_SCALEMODE_PIXELART;   // d2d.cfg scalemode, --toggle scalemode=
@@ -1031,7 +1026,7 @@ int run_windowed(std::vector<std::uint8_t>& framebuffer,
         // made as char-create's OK makes one (unsaved until the game saves).
         static_cast<Character&>(character) = made_character(*scene, kUiToSaveClass[std::size_t(std::max(character.selected, 0))],
                                                             character.name.empty() ? std::string("Tester") : character.name, character.hardcore, character.expansion, session.rng);
-        set_map_seed(*scene, game_seed(character.header, 0, g_lan_host_port == 0), 0);   // a made character: Normal
+        set_map_seed(*scene, g_map_seeds.start(character.header, 0, g_lan_host_port == 0), 0);   // a made character: Normal
         session.enter();
     }
     std::array<bool, 8> frontend_played{};   // title-screen ambience picks
@@ -2135,7 +2130,7 @@ int run_windowed(std::vector<std::uint8_t>& framebuffer,
                         }
                     } else if (g_join_host.empty()) {
                         const int difficulty = chosen_difficulty >= 0 ? chosen_difficulty : header.active_difficulty();
-                        set_map_seed(*scene, game_seed(header, difficulty, g_lan_host_port == 0), difficulty);   // the save's own bytes, not the pick's
+                        set_map_seed(*scene, g_map_seeds.start(header, difficulty, g_lan_host_port == 0), difficulty);   // the save's own bytes, not the pick's
                         if (g_lan_host_port > 0 && !session.lan_host) {   // TCP/IP's HOST GAME
                             if (auto listening = d2d::net::lan::Host::listen(std::uint16_t(g_lan_host_port))) {
                                 session.lan_host.emplace(std::move(*listening));
@@ -2330,7 +2325,7 @@ int run_windowed(std::vector<std::uint8_t>& framebuffer,
                     screen = Screen::InGame;
                     static_cast<Character&>(character) = made_character(*scene, kUiToSaveClass[std::size_t(std::max(character.selected, 0))],
                                                                         character.name, character.hardcore, character.expansion, session.rng);
-                    set_map_seed(*scene, game_seed(character.header, 0, g_lan_host_port == 0), 0);   // a made character: Normal
+                    set_map_seed(*scene, g_map_seeds.start(character.header, 0, g_lan_host_port == 0), 0);   // a made character: Normal
                     session.enter();
                     session.save();
                     load_saves(*scene, save_dir);
@@ -2675,7 +2670,6 @@ int main(int argc, char** argv) try {
 
     // The command line over d2d.cfg's defaults (options.cpp: the one file that includes CLI11).
     Options options;
-    options.map_seed = std::random_device{}();   // --seed fixes it (3 puts the Blood Moor east, townE1)
     options.scale = cfg.contains("scale") ? std::atoi(cfg["scale"].c_str()) : 1;
     options.fps_cap = cfg.contains("fps_cap") ? std::atoi(cfg["fps_cap"].c_str()) : 0;
     options.touch_controls = g_touch_controls;
@@ -2697,7 +2691,6 @@ int main(int argc, char** argv) try {
     bool        start_hardcore = options.start_hardcore;
     bool        start_classic = options.start_classic;
     bool        no_save = options.no_save;
-    const std::uint32_t map_seed = options.map_seed;
     int scale = options.scale;
     const int view_width = options.view_width;
     const bool cli_widescreen = options.widescreen;
@@ -2722,8 +2715,8 @@ int main(int argc, char** argv) try {
         d2d::log::error("--enable-crash-test requires a successful Sentry initialization");
         return 2;
     }
-    g_seed_fixed = options.seed_given;
-    g_map_seed = map_seed;
+    if (options.seed_given) g_map_seeds = d2d::d2s::MapSeeds(options.map_seed, random_seed);   // 3 puts the Blood Moor east, townE1
+    const std::uint32_t map_seed = g_map_seeds.would_be({}, 0, true);
     // The MPQs: first hit wins, each a hard stop (install-detect.md,
     // decision 5). No guessing: the launcher writes `data =` into d2d.cfg.
     {
@@ -2804,7 +2797,7 @@ int main(int argc, char** argv) try {
     // The rest loads while the title shows (run_windowed waits before the menus).
     std::future<std::string> loading;
     if (scene) loading = std::async(std::launch::async, [&scene, save_dir, map_seed] {
-        return finish_scene(*scene, save_dir, map_seed, [](const d2d::d2s::Header& save) { return game_seed(save, save.active_difficulty(), true); });
+        return finish_scene(*scene, save_dir, map_seed, [](const d2d::d2s::Header& save) { return g_map_seeds.would_be(save, save.active_difficulty(), true); });
     });
 
     std::atomic<std::uint64_t> frame_count{0};
