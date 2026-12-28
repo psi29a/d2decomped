@@ -41,8 +41,8 @@ using Case = std::array<int, kFields>;
 using After = std::array<std::int64_t, kSide>;
 
 // One case line, each field read in its range (storm_struck.py's parse): pct 0..100; the player's mode 0..18, the
-// merc's and pets' -1..15; life 0..2^31 - 1; rooms 0..3, a pet's 0..4; noise 0..3. None (-1) has life 0 and room 0,
-// a dead player (0, 0x11) or merc (0, 0xc) life 0.
+// merc's and pets' -1..15; life 0..2^31 - 1; rooms 0..4; noise 0..3. None (-1) has life 0 and room 0, a dead player
+// (0, 0x11) or merc (0, 0xc) life 0; the merc is in room 4 (another level) when its player is, and only then.
 bool read_storm_case(std::istream& input, Case& fields) {
     std::string line;
     while (std::getline(input, line)) {
@@ -55,11 +55,12 @@ bool read_storm_case(std::istream& input, Case& fields) {
             int& life = fields[std::size_t(2 + 3 * unit)];
             int& room = fields[std::size_t(3 + 3 * unit)];
             if (!d2d::test::read_in(row, mode, unit == 0 ? 0 : -1, (unit == 0 ? kPlayerModeRows : kMonsterModeRows) - 1) ||
-                !d2d::test::read_in(row, life, 0, std::numeric_limits<int>::max()) || !d2d::test::read_in(row, room, 0, unit >= 2 ? kNear + 1 : kNear))
+                !d2d::test::read_in(row, life, 0, std::numeric_limits<int>::max()) || !d2d::test::read_in(row, room, 0, kNear + 1))
                 throw bad();
             const bool dead = unit == 0 ? mode == 0 || mode == 0x11 : unit == 1 && (mode == 0 || mode == 0xc);
             if ((mode < 0 && (life != 0 || room != 0)) || (dead && life != 0)) throw bad();
         }
+        if (fields[4] >= 0 && (fields[6] > kNear) != (fields[3] > kNear)) throw bad();
         if (!d2d::test::read_in(row, fields[kFields - 1], 0, 3) || !(row >> std::ws).eof()) throw bad();
         return true;
     }
@@ -68,7 +69,7 @@ bool read_storm_case(std::istream& input, Case& fields) {
 }
 
 // A case's side after storm_side: rooms 0..2 are the search's (a place x of room + 0.5), 3 another room on the
-// level; a pet in room 4 is on another level, its place one of the search's rooms here.
+// level; room 4 is another level, its place one of the search's rooms here.
 After storm_case(const Case& fields) {
     static const Level here, other;
     Fight::Hero hero;
@@ -130,7 +131,9 @@ int refused() {
                               "50 1 25600 0 16 512 1 1 512 2 -1 0 0 -1 0 0 3\n",       // a merc mode past MonMode
                               "50 1 -1 0 1 512 1 1 512 2 -1 0 0 -1 0 0 3\n",           // life under 0
                               "50 1 2147483648 0 1 512 1 1 512 2 -1 0 0 -1 0 0 3\n",   // life past 32 bits
-                              "50 1 25600 4 1 512 1 1 512 2 -1 0 0 -1 0 0 3\n",        // the player on another level
+                              "50 1 25600 5 1 512 1 1 512 2 -1 0 0 -1 0 0 3\n",        // a player room past 4
+                              "50 1 25600 0 1 512 4 1 512 2 -1 0 0 -1 0 0 3\n",        // the merc on another level, its player here
+                              "50 1 25600 4 1 512 1 1 512 2 -1 0 0 -1 0 0 3\n",        // the player on another level, its merc here
                               "50 1 25600 0 1 512 1 1 512 5 -1 0 0 -1 0 0 3\n",        // a pet room past 4
                               "50 1 25600 0 1 512 1 1 512 2 -1 1 0 -1 0 0 3\n",        // none with life
                               "50 17 256 0 1 512 1 1 512 2 -1 0 0 -1 0 0 3\n",         // a dead player with life
@@ -147,7 +150,7 @@ int refused() {
     std::vector<After> rows;
     storm_cases(good, &rows);
     std::printf("OK: --storm-struck refuses a missing or extra field, a word, a field out of its range, none with life, "
-                "a dead player or merc with life and no case\n");
+                "a dead player or merc with life, a merc and its player on different levels and no case\n");
     return 0;
 }
 
