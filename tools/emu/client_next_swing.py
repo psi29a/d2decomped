@@ -2,6 +2,7 @@
 """The client's next swing of Zeal, Fend and Fury (game.exe 1.14d, cltdofunc 21: FUN_004f4c20).
 
     uv run python client_next_swing.py [N] [SEED] [--exe game.exe]     # checks the reading, N cases
+    uv run python client_next_swing.py --mutation-check [--exe game.exe]
 
 # gaps-runs: FUN_004f4c20
 
@@ -17,8 +18,25 @@ import random
 import sys
 
 import emu
+from _mutants import mutant, report
 
 SWINGS = (0, 251, 262, 268, 274, 280, 286)          # rules::sound_ids::kSwing's first classes
+
+
+def reading(case, back, frame):
+    """The result, the frame after and the calls."""
+    left, struck = case["left"] - 1, (case["target"] and case["reach"]) or case["first"]
+    if not struck:
+        return 0, frame, []
+    if left <= 0:
+        return 1, frame, [("left", 0)]
+    if not case["next"]:
+        return 0, frame, [("left", left)]
+    return 1, (100 - back) * frame // 100, [("left", left), ("turn", 9, 8), ("target", 41), ("sound", SWINGS[case["class"]], True, 0)]
+
+
+MUTATIONS = (('case["target"] and case["reach"]', 'case["target"]'), (' or case["first"]', ""), ("left <= 0", "left < 0"), ("return 0, frame, [(", "return 1, frame, [("),
+             ("(100 - back)", "back"), (', ("sound", SWINGS[case["class"]], True, 0)', ""), ("True, 0)", "True, 6)"), ('("target", 41)', '("target", 40)'))
 
 
 def main():
@@ -26,6 +44,7 @@ def main():
     parser.add_argument("count", nargs="?", type=int, default=5000)
     parser.add_argument("seed", nargs="?", type=int, default=7)
     parser.add_argument("--exe")
+    parser.add_argument("--mutation-check", action="store_true")
     options = parser.parse_args()
     game, rng, wrong = emu.Emu(options.exe), random.Random(options.seed), 0
     tables, rows = game.alloc(0x1000), game.alloc(0x23C * 3)
@@ -36,7 +55,7 @@ def main():
     for number, foe in enumerate(foes):
         game.w32(foe, 1)
         game.w32(foe + 0xC, 40 + number)
-    case, calls = {}, []
+    case, calls, seen = {}, [], []
     reg = game.mu.reg_read
 
     def look(cur):
@@ -62,18 +81,13 @@ def main():
         calls.clear()
         result = game.call(0x4F4C20, 3, ecx=unit, edx=case["skill"])
         got = (result, game.r32(unit + 0x44) >> 8, list(calls))
-        left, struck = case["left"] - 1, (case["target"] and case["reach"]) or case["first"]
-        if not struck:
-            want = (0, frame, [])
-        elif left <= 0:
-            want = (1, frame, [("left", 0)])
-        elif not case["next"]:
-            want = (0, frame, [("left", left)])
-        else:
-            want = (1, (100 - back) * frame // 100, [("left", left), ("turn", 9, 8), ("target", 41), ("sound", SWINGS[case["class"]], True, 0)])
+        want = reading(case, back, frame)
+        seen.append((dict(case), back, frame, got))
         if got != want:
             wrong += 1
             print("DIFF", case, frame, back, got, want, file=sys.stderr)
+    if options.mutation_check and not wrong:
+        return report({f"{old!r} -> {new!r}": any(mutant(reading, old, new)(*given) != got for *given, got in seen) for old, new in MUTATIONS})
     print(f"{options.count} cases, {wrong} differ")
     return wrong != 0
 

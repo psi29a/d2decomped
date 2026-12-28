@@ -2,6 +2,7 @@
 """When a monster's cltdofunc runs on the client, a frame of FUN_004af4c0 (game.exe 1.14d).
 
     uv run python monster_do_frames.py [N] [SEED] [--exe game.exe]
+    uv run python monster_do_frames.py --mutation-check [--exe game.exe]
 
 # gaps-runs: FUN_004af4c0
 
@@ -12,6 +13,7 @@ Answered here: the unit's used skill and its flags, the walk's end, states, the 
 import argparse
 
 import emu
+from _mutants import mutant, report
 from unicorn.x86_const import UC_X86_REG_EDX
 
 FUNCTION, SKILL_ROW, UNIT_BITS = 0x4AF4C0, 0x23C, 0x40
@@ -38,11 +40,17 @@ def model(case):
     return runs, frame, flags
 
 
+MUTATIONS = (('case["flags"] & 1 and case["over"]', 'case["flags"] & 1'), ('case["do"] == 0x43', "False"), ("runs, waits = 1, False", "runs, waits = 1, True"),
+             ('case["event"] == 4 or', ""), ("in (1, 2, 3)", "in (1, 2)"), ('whole > case["anim"]', 'whole >= case["anim"]'), ("0xBFF", "0xAFF"),
+             ('152 and case["state"]', "152"), ("runs += whole >=", "runs += whole >"), ('case["roll"] - 4', 'case["roll"] - 3'))
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     parser.add_argument("count", nargs="?", type=int, default=20000)
     parser.add_argument("seed", nargs="?", type=int, default=7)
     parser.add_argument("--exe")
+    parser.add_argument("--mutation-check", action="store_true")
     options = parser.parse_args()
     game = emu.Emu(options.exe)
     unit, node, tables, skills, stats = game.alloc(0x200), game.alloc(0x40), game.alloc(0x1000), game.alloc(SKILL_ROW * 4), game.alloc(0x134)
@@ -80,7 +88,7 @@ def main():
         state = (state * 0x41C64E6D + 12345) & 0x7FFFFFFF
         return (state >> 12) % below
 
-    bad, breaths = 0, 0
+    bad, breaths, seen = 0, 0, []
     for number in range(options.count):
         case.update(do=(95, 126, 152, 0x43, 17)[number % 5], frame=draw(20) << 8 | draw(256), event=draw(6), done=draw(2), flags=draw(4), over=draw(2), state=draw(2),
                     anim=draw(16), back=draw(16), roll=draw(4))
@@ -94,12 +102,15 @@ def main():
 
         game.call(FUNCTION, regs={"esi": unit})
         ran = log["runs"], game.s32(unit + 0x44), log["flags"]
+        seen.append((dict(case), ran))
         asked = log.get("state", 0xC) == 0xC and log.get("bits", UNIT_BITS) == UNIT_BITS and log.get("below", 4) == 4
         breaths += case["do"] == 95
         if ran != model(case) or not asked:
             bad += 1
             if bad < 4:
                 print("DIFFERS", case, "game.exe", ran, "model", model(case), log)
+    if options.mutation_check and not bad:
+        raise SystemExit(report({f"{old!r} -> {new!r}": any(mutant(model, old, new)(given) != ran for given, ran in seen) for old, new in MUTATIONS}))
     print(f"{options.count} cases ({breaths} breaths), {bad} differ")
     raise SystemExit(1 if bad else 0)
 

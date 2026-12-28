@@ -2,6 +2,7 @@
 """A Shadow's max life by its skill level (game.exe 1.14d, do 49's FUN_005d6cf0), for rules::shadow_life.
 
     uv run python shadow_life.py [N] [SEED] [--exe game.exe]     # tests/shadow_life_cases.inc: life, Param1, level, its life
+    uv run python shadow_life.py --mutation-check [--exe game.exe]
 
 # gaps-runs: FUN_005d6cf0
 
@@ -11,6 +12,19 @@ Real: the function, its percent (FUN_00483360). Answered here: the life read (FU
 import argparse
 
 import emu
+from _mutants import mutant, report
+
+
+def percent(value, times, over):
+    """FUN_00483360 on these inputs: the value above 0x100000 is divided first."""
+    return value // over * times if value > 0x100000 else value * times // over
+
+
+def model(life, param, level):
+    return life + percent(life, (level - 1) * param, 100) if level > 1 else life
+
+
+MUTATIONS = (("level > 1", "level > 0 and level != 2"), ("(level - 1) * param", "level * param"), ("life + percent", "percent"), ("(level - 1) * param, 100", "(level - 1) * 15, 100"))
 
 
 def main():
@@ -18,13 +32,14 @@ def main():
     parser.add_argument("count", nargs="?", type=int, default=200)
     parser.add_argument("seed", nargs="?", type=int, default=7)
     parser.add_argument("--exe")
+    parser.add_argument("--mutation-check", action="store_true")
     options = parser.parse_args()
     game = emu.Emu(options.exe)
     unit, record, tables, skills = game.alloc(0x200), game.alloc(0x23C), game.alloc(0x1000), game.alloc(0x23C * 2)
     game.w32(0x744304, tables)
     game.w32(tables + 0xB98, skills)
     game.w32(tables + 0xBA0, 2)
-    case, sets = {}, []
+    case, sets, seen = {}, [], []
     game.hook(0x625D10, lambda _: case["life"], 1)
     game.hook(0x627260, lambda _: sets.append((game.arg(1), game.arg(2))) or 0, 4)
     game.hook(0x6251F0, lambda _: 0, 5)
@@ -46,7 +61,14 @@ def main():
         else:
             assert [stat for stat, _ in sets] == [7, 6] and sets[0][1] == sets[1][1], sets
             life = (sets[0][1] ^ 0x80000000) - 0x80000000
+        assert model(case["life"], case["param"], case["level"]) == life, (case, life)
+        seen.append((case["life"], case["param"], case["level"], life))
+        if options.mutation_check:
+            continue
         print(f'{{ {case["life"]}, {case["param"]}, {case["level"]}, {life} }},')
+
+    if options.mutation_check:
+        raise SystemExit(report({f"{old} -> {new}": any(mutant(model, old, new)(*given) != life for *given, life in seen) for old, new in MUTATIONS}))
 
 
 if __name__ == "__main__":

@@ -3,6 +3,7 @@
 
     uv run python client_shows.py check [N] [SEED] [KIND ...]   # N cases a kind: models against game.exe, the differences
     uv run python client_shows.py inc [N] [SEED] [KIND ...]     # the cases and game.exe's lines, for a C++ test
+    uv run python client_shows.py mutations                    # MUTANTS' defects, one at a time: each must differ
 
 A case is `id kind seed_lo seed_hi time d28 d2c x y level walls told way`. x, y: what the kind's second unit (the control, the
 object, the target) stands off the first by; walls 1: subtiles by `blocked` are not free. The answer is
@@ -17,6 +18,8 @@ game.exe's; the Missiles and Skills rows are the 1.14d .bin files'.
 """
 import struct
 import sys
+
+from _mutants import mutant, report
 
 MASK = 0xFFFFFFFF
 AT_X, AT_Y = 1000, 2000
@@ -1036,6 +1039,24 @@ def gen(count, seed, only):
             number += 1
 
 
+# A model's defects, (its text, the change, the function it is in when not the model's own).
+MUTANTS = {
+    "shiver_armor": (("% 10 == 0", "% 10 == 1", None), ("show.seed(11) - 5, show", "show.seed(11) - 4, show", None), ("or 30", "or 29", None), ("212", "211", None)),
+    "blaze_fire": (("show.seed(3)", "show.seed(2)", None), ('mis["firesmall"], show.mis["firemedium"]', 'mis["firemedium"], show.mis["firesmall"]', None)),
+    "blade_fury": (("d2c < 1", "d2c < 2", None), ("(0, 0, 15)", "(0, 0, 0)", None), ("node18=5", "node18=6", None), ("show.d2c - 1", "show.d2c", None)),
+    "blade_start": (("0,2,20,1", "0,2,21,1", None), ("node18=0", "node18=5", None)),
+    "blade_again": (('20480,7"', '20480,8"', None), (" - 1,", ",", None)),
+    "vine_trail": ((">= 35 or", "> 35 or", None), ("d2c >= 35", "d2c > 35", None), ("row = 468", "row = 467", None), ("466 + show.seed(2)", "466", None),
+                   ("and show.told & 1", "", None), ("floor=1", "floor=None", None)),
+    "arcane_tower": (("range(64)", "range(32)", None), ("(0, 0, 120)", "(0, 0, 0)", None), ("(0, 0, -6)", "(0, 0, 0)", None), ("\"B\") << 8) +", "\"B\") << 7) +", None)),
+    "spider_web": (("2 * x, 2 * y", "x, y", None), ("sound=1", "sound=0", None), ("(-2, -2), (0, -2)", "(0, -2), (-2, -2)", None), ("0x300", "0x100", None)),
+    "poison_nova": (("0x38", "0x3C", None), ("range(1, 16, 2)", "range(1, 16, 4)", None), ("loops=4", "loops=1", None)),
+    "breath": (("range(2)", "range(1)", None), ("- 1 + show.level", "+ show.level", None), ("(-2, -1, 0, 1, 2)", "(-1, -3, -2, -1, 0)", None),
+               ("show.seed.next() & 3", "show.seed.next() & 1", flame), ("speed << 8", "speed << 7", flame), ("points=frames", "points=1", flame)),
+    "diablight": (("(-1, -3, -2, -1, 0)", "(-2, -1, 0, 1, 2)", None), ("node18=0", "node18=1", None), ("- 1 + show.level", "+ show.level", None)),
+}
+
+
 def fold(events):
     return " ".join(sorted_text for sorted_text in [text(events)] if sorted_text)
 
@@ -1044,9 +1065,14 @@ def main():
     mode, args = (sys.argv[1] if len(sys.argv) > 1 else ""), sys.argv[2:]
     numbers = [int(value) for value in args if value.isdigit()]
     only = [value for value in args if not value.isdigit()]
-    if mode not in ("check", "inc", "show"):
+    if mode not in ("check", "inc", "show", "mutations"):
         sys.exit(__doc__)
-    count, seed = (numbers + [200, 7][len(numbers):])[:2]
+    planted = {}
+    if mode == "mutations":
+        only = list(MUTANTS)
+        planted = {name: [(f"{name}: {old!r} -> {new!r}", mutant(KINDS[name]["model"], old, new, within)) for old, new, within in defects] for name, defects in MUTANTS.items()}
+    caught = {label: False for defects in planted.values() for label, _ in defects}
+    count, seed = (numbers + [1000 if mode == "mutations" else 200, 7][len(numbers):])[:2]
     game, bad, total = Game(), 0, {}
     for case in gen(count, seed, only):
         spec = KINDS[case["kind"]]
@@ -1055,11 +1081,18 @@ def main():
             spec["ready"] = True
         events, after = game.run(spec, case)
         line = f"{case['id']} {case['kind']} | {fold(events)} | {after[0]} {after[1]}"
-        show = Show(case, game.tables["missiles"])
-        show.tables, show.mis = game.tables, game.missiles
-        show.stones = {number: Seed(case["low"] ^ number) for number in (201, 202)}
-        spec["model"](show)
-        own = f"{case['id']} {case['kind']} | {fold(show.events)} | {show.seed.low} {show.seed.high}"
+
+
+        def modelled(model, case=case):
+            show = Show(case, game.tables["missiles"])
+            show.tables, show.mis = game.tables, game.missiles
+            show.stones = {number: Seed(case["low"] ^ number) for number in (201, 202)}
+            model(show)
+            return f"{case['id']} {case['kind']} | {fold(show.events)} | {show.seed.low} {show.seed.high}"
+
+        own = modelled(spec["model"])
+        for label, model in planted.get(case["kind"], ()):
+            caught[label] = caught[label] or modelled(model) != line
         given = " ".join(str(case[key]) for key in ("id", "kind", "low", "high", "time", "d28", "d2c", "x", "y", "level", "walls", "told", "way"))
         if mode == "inc":
             print(f'{{ "{given}", "{line}" }},')
@@ -1075,6 +1108,8 @@ def main():
     if mode == "check":
         for name, (ran, wrong) in total.items():
             print(f"{name}: {ran} cases, {wrong} differ")
+    if mode == "mutations" and not bad:
+        sys.exit(report(caught))
     sys.exit(1 if bad else 0)
 
 
