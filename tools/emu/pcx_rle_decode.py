@@ -40,7 +40,9 @@ function as `pcx_rle_decode`.
 Nothing is hooked: the decoder's only callee is `FUN_00681ef0`, the CRT memset of the
 stride-one arm, and it runs as game.exe wrote it. The destination sits in a block the oracle
 fills with one byte value, so every store this model predicts lands where the run puts it
-and everything else stays that fill.
+and everything else stays that fill. The whole 0x300-byte span (the block and the tail past
+it) is read back and compared: a stride-one run's memset has no destination clamp and can
+write past the destination word, and the model raises instead of dropping a store outside it.
 
 ## The oracle
 
@@ -66,6 +68,7 @@ LITERAL_AT = 0xC0                           # a control byte at 0xc0 or above is
 RUN_MASK = 0x3F                             # ... of (b & 0x3f) copies of the next byte
 MEMSET = 0x681EF0                           # the CRT memset of the stride-one arm, left as game.exe wrote it
 BLOCK = 0x100                               # the block both sides start from
+SPAN = 0x300                                # read back whole: the block plus the tail a stride-one run can run past it
 RUN_STEPS = 512                             # a bound on one run's inner loop, far past its own RUN_MASK
 LEFT_PAD = 0x20                             # room below the destination for a store under it
 FILL = 0xA5                                 # the byte everything starts as
@@ -93,16 +96,17 @@ def _encode(rng, length):
 class Block:
     """The destination block as one side or the other leaves it."""
 
-    def __init__(self, size=BLOCK):
+    def __init__(self, size=SPAN):
         self.data = bytearray([FILL]) * 0
         self.data = bytearray([FILL] * size)
 
     def store(self, offset, value):
         at = LEFT_PAD + offset
-        if 0 <= at < len(self.data):
-            self.data[at] = value & 0xFF
-            return True
-        return False                       # a store outside the block neither side can see
+        if not 0 <= at < len(self.data):
+            raise CaseFailure(f"a store at destination offset {offset:#x} lands outside the observed "
+                              f"{len(self.data) - LEFT_PAD:#x}-byte destination")
+        self.data[at] = value & 0xFF
+        return True
 
 
 class Rig:
@@ -114,18 +118,18 @@ class Rig:
         if head != STOCK:
             raise CaseFailure(f"FUN_{FUNC:08x} does not open with the {head.hex()} this oracle reads")
         self.source = machine.alloc(BLOCK)
-        self.block = machine.alloc(BLOCK)
+        self.block = machine.alloc(SPAN)
         self.destination = self.block + LEFT_PAD
 
     def run(self, cfg):
         """The block after the run, as game.exe left it."""
         machine = self.machine
         machine.mu.mem_write(self.source, bytes(cfg["source"]) + bytes([FILL]) * (BLOCK - len(cfg["source"])))
-        machine.mu.mem_write(self.block, bytes([FILL]) * BLOCK)
+        machine.mu.mem_write(self.block, bytes([FILL]) * SPAN)
         machine.call(FUNC, self.source, cfg["width"], cfg["line"], cfg["stride"],
                      ecx=self.destination, edx=cfg["source_len"], regs={"eax": cfg["dest_len"]},
                      limit=CALL_LIMIT)
-        return bytes(machine.read(self.block, BLOCK))
+        return bytes(machine.read(self.block, SPAN))
 
 
 def model(cfg, claim=None):
