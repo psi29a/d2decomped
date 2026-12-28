@@ -11,6 +11,34 @@ The tests put the same three in a World (`tests/quest_party.hpp`). A difference
 an oracle knows of is named by its `differs()`; those cases are left out of the
 test's frozen ones, and no other of the 24000 or so differs.
 
+## Prison of Ice (Quests/a5q3.cpp)
+
+FUN_0058a410 sets record 0x21 up, FUN_0058a110 joins, FUN_00589160 chains,
+FUN_00589b00 is the talk, FUN_00589f10 the balloon, FUN_0058a300 the log,
+FUN_00589580 what hearing a line does, FUN_00589d80 the level changes.
+FUN_0058a500 makes object 558 at the frozen river's marker once, FUN_0058a6c0
+superunique 60 in the Halls of Vaught, FUN_005891d0 Anya at her marker in
+Harrogath and runs the chain.
+
+Checked: `tools/emu/quest_anya_steps.py` and `tests/game/test_quest_anya_steps.cpp`,
+24020 cases. Differences:
+
+- Hearing Malah's 20116 (FUN_00589580) and a level change that moves the quest
+  on (FUN_00589d80) mark every player in the game: bit 2 or 3 by the state
+  through 0x588f10, and bit 14 through 0x589aa0 when Nihlathak's levels shut it.
+  d2d marks only the player who heard or moved.
+- Anya's item: with game +0x6a not 3 (TCP/IP), Nightmare's table needs a
+  player past level 45 and Hell's one past 65 (0x5898d9 .. 0x5898ff), else
+  the table below serves. d2d goes by the difficulty alone.
+- From Harrogath into Nihlathak's levels at state 2, a player with bit 0 or 1
+  returns first (0x589e57, 0x589e6f): the quest stays open. d2d shuts it.
+
+The log asks the party for the potion under the wrong record: 0x58a270 looks up
+record 3, not 0x21, so a member's potion never shows. d2d matches.
+
+Not covered: an item that can't be made, the packets, the mode the river's
+object starts in, what the chain does past the one call FUN_005891d0 makes.
+
 ## The Search for Cain (Quests/a1q4.cpp)
 
 FUN_005971b0 sets record 4 up, FUN_00597030 joins, FUN_00593d70 chains,
