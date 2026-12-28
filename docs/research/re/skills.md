@@ -3133,10 +3133,13 @@ Cited from the decompile (no oracle run); re-check with
   0x5a7fed is 0: no state gate), and FUN_0056fcb0's skill-id branch
   (0x56fd67..0x56fe26: the aura's state and its 0x15e / 0x15f, then the
   cast at 0x56fe0d and the arming at 0x56fe1b, the cast's answer
-  untested) has no room or distance input. Event 8 is dropped only by
+  untested) has no room or distance input. Event 8 is dropped by
   its own re-arming, the handler's failures, FUN_0056f640 (0x56f7c3),
-  FUN_0057f330 (0x57f374), or with all of a unit's events at its init or
-  monster_free (FUN_00540ee0). So a boss pulses on its grid while no
+  FUN_0057f330 (0x57f374), the dead-mode start FUN_005a7390 (0x5a73be),
+  the skill/aura switch FUN_005701b0 (0x570306), Revive's FUN_005c5430
+  (0x5c5587), or with all of a unit's events at its init or
+  monster_free (FUN_00540ee0); none of the 141 FUN_00540e60 callers
+  depends on distance, the room or the AI. So a boss pulses on its grid while no
   player is near, as long as its unit lives: a server room1 goes only in
   FUN_0052d240 (every 12th frame), past 10 sweeps without a player
   (FUN_0061a790), so a room left is up at least 120 frames, and a portal's
