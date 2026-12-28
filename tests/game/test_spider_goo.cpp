@@ -101,7 +101,16 @@ int main() try {
         static_cast<void>(rig.fight.flight_sounds(1000));
         static_cast<void>(rig.fight.flight_sounds(1040));
         assert(webs() == 1 && std::ranges::count(rig.fight.cues.due, 0x726, &Cues::Cue::sound) == 1);
-        std::puts("OK: a laying spider's trail and its sound");
+        // A revived one's too, which is its player's pet and none of the level's.
+        rig.world.actor->pets.emplace_back().monster = spider;
+        const Monster revived = spider;
+        rig.fight.monsters.clear(); rig.fight.missiles.clear(); rig.fight.cues.due.clear();
+        rig.fight.missiles.push_back(goo);
+        static_cast<void>(rig.fight.flight_sounds(1080));
+        assert(rig.fight.cues.due.size() == 1);
+        const auto& web = rig.fight.cues.due.front();
+        assert(web.sound == 0x726 && web.unit == unit_key(kSoundOnMonster, 9) && web.x == float(revived.unit.x) && web.y == float(revived.unit.y) && web.x != goo.x);
+        std::puts("OK: a laying spider's trail and its sound, a revived one's too");
     }
     for (const bool turned : { false, true }) {
         Rig rig;
