@@ -69,7 +69,7 @@ bool read_storm_case(std::istream& input, Case& fields) {
 }
 
 // A case's side after storm_side: rooms 0..2 are the search's (a place x of room + 0.5), 3 another room on the
-// level; room 4 is another level, its place one of the search's rooms here.
+// level; room 4 is another level (the player's: the hero's, its merc with it), its place one of the search's rooms here.
 After storm_case(const Case& fields) {
     static const Level here, other;
     Fight::Hero hero;
@@ -91,7 +91,7 @@ After storm_case(const Case& fields) {
         made.where = room > kNear ? &other : &here;
         place(made.monster.unit, room);
     }
-    storm_side(hero, &here, [](float x, float) { return x < float(kNear); }, fields[0]);
+    storm_side(hero, fields[3] > kNear ? &other : &here, &here, [](float x, float) { return x < float(kNear); }, fields[0]);
     After after{ hero.character.stats.values[d2d::d2s::kLife], -1, -1, -1, -1 };
     if (hero.merc) after[1] = hero.merc->life_fine();
     std::size_t listed = 0;

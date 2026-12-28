@@ -94,9 +94,13 @@ void storm_life(Monster& unit, int pct) {
 // each of type 0 or 1 that FUN_005541b0 calls standing (0x582e8c..0x582ea0). d2d's player and merc pass on their life.
 // No step reads who owns a unit (the search, the filter and the loop read its type, mode, +0xc6 flags and room
 // link only), so a pet in the rooms is struck as any monster: one not in DT or DD (Monster::alive), on this level.
-void storm_side(Fight::Hero& hero, const Level* level, const std::function<bool(float, float)>& about, int pct) {
-    if (auto& life = hero.character.stats.values[d2d::d2s::kLife]; life > 0 && about(hero.player.x, hero.player.y)) storm_life(life, pct);
-    if (hero.merc && hero.merc->hit_points > 0 && about(hero.merc->unit.x, hero.merc->unit.y)) storm_life(*hero.merc, pct);
+// The search finds a unit only on its rooms' lists (FUN_0065ac70: room +0x74 along unit +0xe8), so a player on
+// another level, and its merc with it (Fight::pets_relocate), is never struck: split levels keep one who left mid
+// turn (go_alone) in `players` till the turn ends, its place then on its new level's map.
+void storm_side(Fight::Hero& hero, const Level* on, const Level* level, const std::function<bool(float, float)>& about, int pct) {
+    const bool here = on == level;
+    if (auto& life = hero.character.stats.values[d2d::d2s::kLife]; here && life > 0 && about(hero.player.x, hero.player.y)) storm_life(life, pct);
+    if (here && hero.merc && hero.merc->hit_points > 0 && about(hero.merc->unit.x, hero.merc->unit.y)) storm_life(*hero.merc, pct);
     for (auto& pet : hero.pets)
         if (pet.where == level && pet.monster.alive() && about(pet.monster.unit.x, pet.monster.unit.y)) storm_life(pet.monster, pct);
 }
@@ -643,7 +647,7 @@ auto World::operate(int npc_index, std::uint32_t now_ms, int force ) -> void {  
             });
             if (gem.taken) actor->character.items.erase(actor->character.items.begin() + std::ptrdiff_t(*gem.taken));
         }
-        // Storm (FUN_00582da0): every live player and monster (the pets too) in the shrine's
+        // Storm (FUN_00582da0): every live player and monster on its level (the pets too) in the shrine's
         // room, when the box Arg1 subtiles about it fits inside (FUN_0065a6b0),
         // else in its near rooms (FUN_0065ac70: FUN_0065a710's room test
         // passes every room, its compares never fail; the filter LAB_00582710
@@ -659,7 +663,7 @@ auto World::operate(int npc_index, std::uint32_t now_ms, int force ) -> void {  
                 for (const auto& [room_level, room] : near_rooms(*game_data, *level, object.x, object.y))
                     if (room_level == level) rooms.push_back(room);
             const auto about = [&](float x, float y) { return std::ranges::contains(rooms, room_of(*level, x, y)); };
-            for (const auto& player : players) storm_side(*player, level, about, shrine.arg0);
+            for (const auto& player : players) storm_side(*player, level_of(*player), level, about, shrine.arg0);
             if (fight.mon_level == level)
                 for (auto& monster : fight.monsters)
                     if (monster.alive() && about(monster.unit.x, monster.unit.y)) storm_life(monster, shrine.arg0);
