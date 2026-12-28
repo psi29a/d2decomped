@@ -91,6 +91,7 @@ auto Fight::howl_run(Monster& howled, int frames, std::uint32_t now_ms) -> void 
         put_state(*game_data, howled, { kTerror, 1, now_ms + std::uint32_t(frames) * 40 }, now_ms);
         ai_toggle(*game_data, howled, 11);
         howled.next_act = now_ms + 40;
+        howled.scheduled_older_think_ms.reset();   // FUN_00540e60(2, 0), then filed anew (FUN_005417d0): behind a run already due then
     }
 
 // Concentration's share at (x, y) of a skill with that Param1, % (FUN_006461d0): Blessed Hammer's.
@@ -1103,7 +1104,9 @@ auto Fight::missile_tick(std::uint32_t now_ms) -> void {
             merc_blow = casting_merc = missile.by_merc;                              // a merc's burst kills and fires as the merc's
             const auto* skill = game_data->skills.get(missile.skill);
             if (!skill) continue;
-            const int age = int(now_ms - missile.born) / 40;
+            // The dos below count FUN_0064a3b0's frames passed (Range less those left, FUN_005ae1f0 taking one after
+            // the do): 0 on a missile's first run, which here is at age 1.
+            const int age = int(now_ms - missile.born) / 40, passed = age - 1;
             const auto& missile_info = *missile.info;
             // A war cry's nova reaching an ally (hit 18, FUN_005ab0b0: FUN_00554de0)
             // gives it the state too, the caster's auralen and level
@@ -1130,7 +1133,7 @@ auto Fight::missile_tick(std::uint32_t now_ms) -> void {
             // frame (+0x38: 45) the owner, alive, under its max life (29) or mana (33) in whole points, takes
             // MulDiv(max, calc1, 100) of its skill at the missile's level (0x5afe5f), up to the max, then the
             // row's ProgOverlay (+0x36: steallife / stealmana) on the owner (FUN_00621e40).
-            if ((missile_info.srv_do == 29 || missile_info.srv_do == 33) && age >= missile_info.param1 && !missile.healed && !dead()) {
+            if ((missile_info.srv_do == 29 || missile_info.srv_do == 33) && passed == missile_info.param1 && !missile.healed && !dead()) {
                 missile.healed = true;
                 using namespace d2d::d2s;
                 const bool life = missile_info.srv_do == 29;
@@ -1188,7 +1191,7 @@ auto Fight::missile_tick(std::uint32_t now_ms) -> void {
             }
             // 26 (FUN_005af980, the vines; the client's own do 49, FUN_004d5ba0 -> FUN_004ced20): every Param1 frames (at least 1) SubMissile1 at its subtile
             // (FUN_0056ede0), at its level; a sub row naming a Skill carries that skill (Plague Poppy's trail).
-            if (missile_info.srv_do == 26 && sub != game_data->missiles.end() && age % std::max(missile_info.param1, 1) == 0) {
+            if (missile_info.srv_do == 26 && sub != game_data->missiles.end() && passed % std::max(missile_info.param1, 1) == 0) {
                 const auto* trail_skill = skill_named(sub->second.skill);
                 launch(sub->second, trail_skill ? *trail_skill : *skill, missile.level, (float(at_x) + 0.5f) / 5, (float(at_y) + 0.5f) / 5, 0, 0,
                        sub->second.range + sub->second.lev_range * missile.level, now_ms);
@@ -1203,29 +1206,45 @@ auto Fight::missile_tick(std::uint32_t now_ms) -> void {
                 };
                 const int radius = client_calc(skill->calc[0]);    // calc1 (+0x138) first, 0x4d3fce
                 const int every = client_calc(skill->calc[1]);     // then calc2 (+0x13c), 0x4d3fe6
-                if (auto shard = client_shard(*level, missile, radius, every, age, now_ms))
+                if (auto shard = client_shard(*level, missile, radius, every, passed, now_ms))
                     client_made.push_back(std::move(*shard));
+            }
+            // 17 (FUN_005af240, the Cairn Stones' missile 288): while its frames left are under Range - Param1 and over
+            // Param1, FUN_005a9820 every Param2 frames passed: SubMissile1 (cairnstonessky) standing at a point
+            // -(Param3 - 1)..(Param3 - 2) subtiles off on each axis, drawn as Blizzard's below, its owner the missile's
+            // and its skill and level too; none where the point's mask 5 is set (FUN_0064cb30).
+            if (missile_info.srv_do == 17 && sub != game_data->missiles.end() && level) {
+                const int left = missile_info.range - passed;
+                if (passed >= 0 && left < missile_info.range - missile_info.param1 && left > missile_info.param1
+                    && missile_info.param2 > 0 && passed % missile_info.param2 == 0) {
+                    const int reach = missile_info.param3 - 1;
+                    auto& drop = missile.seed.emplace(std::uint32_t(level->world_x * 5 + at_x + passed));
+                    const int to_x = at_x + int(drop(2 * reach)) - reach;
+                    const int to_y = at_y + int(drop(2 * reach)) - reach;
+                    const float spot_x = (float(to_x) + 0.5f) / 5, spot_y = (float(to_y) + 0.5f) / 5;
+                    if (!level->blocked(spot_x, spot_y, 5))
+                        launch(sub->second, *skill, missile.level, spot_x, spot_y, 0, 0, sub->second.range, now_ms);
+                }
             }
             if ((missile_info.srv_do == 10 || missile_info.srv_do == 25) && sub != game_data->missiles.end()) {
                 const int every = std::max(calc(*skill, skill->calc[1], missile.level), 1), radius = std::max(calc(*skill, skill->calc[0], missile.level), 1);
-                if (age % every == 0) {
-                    // FUN_005a9820: rand(2r) - r with r = radius - 1 on each axis, x first: -r..r-1 subtiles,
-                    // on the missile's seed set to {its subtile x + its age, 666} (FUN_0045adf0 + FUN_0064a3b0, 0x5a9877).
-                    // Blizzard's aren't ClientSend: what a client sees are its own centre's (client_shard).
+                // FUN_005a9820: rand(2r) - r with r = radius - 1 on each axis, x first: -r..r-1 subtiles,
+                // on the missile's seed set to {its subtile x + the frames passed, 666} (FUN_0045adf0 + FUN_0064a3b0, 0x5a9877).
+                // No missile where the spot's room word has a bit of the mask (FUN_0064cb30): do 10 asks 5 (0x5aeb39),
+                // do 25 0x45 (0x5af957).
+                if (passed % every == 0) {
                     const int reach = radius - 1;
-                    const bool unseen = missile_info.clt_do == 13;
-                    auto& drop = missile.seed.emplace(std::uint32_t(level->world_x * 5 + int(std::floor(missile.x * 5)) + age));
+                    auto& drop = missile.seed.emplace(std::uint32_t(level->world_x * 5 + int(std::floor(missile.x * 5)) + passed));
                     const float offset_x = float(int(drop(2 * reach)) - reach) / 5, offset_y = float(int(drop(2 * reach)) - reach) / 5;
-                    auto& dropped = launch(sub->second, *skill, missile.level, missile.x + offset_x, missile.y + offset_y, 0, 0, sub->second.range, now_ms);
-                    dropped.unseen = unseen;
-                    // The client's do 48 (FUN_004d59e0, Eruption's): the crack, facing anywhere, and its smoke, both none on mask 0x45.
-                    if (missile_info.clt_do == 48 && missile_info.clt_sub2_info) {
-                        const float crack_x = dropped.x, crack_y = dropped.y;
-                        const auto facing = [&] { return client_unit_seed(*level, room_of(*level, crack_x, crack_y))(64); };
-                        dropped.dir = facing();
-                        dropped.unseen = level->blocked(crack_x, crack_y, 0x45);
-                        if (!dropped.unseen) {
-                            Missile smoke = missile_from(dropped, *missile_info.clt_sub2_info, crack_x, crack_y, 0, 0, now_ms);
+                    const float spot_x = missile.x + offset_x, spot_y = missile.y + offset_y;
+                    if (!level->blocked(spot_x, spot_y, missile_info.srv_do == 10 ? 0x05 : 0x45)) {
+                        auto& dropped = launch(sub->second, *skill, missile.level, spot_x, spot_y, 0, 0, sub->second.range, now_ms);
+                        dropped.unseen = missile_info.clt_do == 13;    // Blizzard's aren't ClientSend: client_shard's are seen
+                        // The client's do 48 (FUN_004d59e0, Eruption's): the crack, facing anywhere, and its smoke.
+                        if (missile_info.clt_do == 48 && missile_info.clt_sub2_info) {
+                            const auto facing = [&] { return client_unit_seed(*level, room_of(*level, spot_x, spot_y))(64); };
+                            dropped.dir = facing();
+                            Missile smoke = missile_from(dropped, *missile_info.clt_sub2_info, spot_x, spot_y, 0, 0, now_ms);
                             smoke.visual_only = true;
                             smoke.dir = facing();
                             client_made.push_back(std::move(smoke));
@@ -1285,7 +1304,7 @@ auto Fight::missile_tick(std::uint32_t now_ms) -> void {
             // 15 (FUN_005af030, Frozen Orb; the client's own do 19, FUN_004d46d0): every Param1 frames SubMissile1
             // toward direction `turn` of 64 (0x6e2b78 / 0x6e2a78), turning
             // Param2 on.
-            if (missile_info.srv_do == 15 && sub != game_data->missiles.end() && age % std::max(missile_info.param1, 1) == 0) {
+            if (missile_info.srv_do == 15 && sub != game_data->missiles.end() && passed % std::max(missile_info.param1, 1) == 0) {
                 const auto [aim_x, aim_y] = d2d::rules::kNovaRing[std::size_t(missile.turn & 63)];
                 launch(sub->second, *skill, missile.level, missile.x, missile.y, float(aim_x), float(aim_y), sub->second.range, now_ms).aim_at
                     = offset_target(missile.x, missile.y, aim_x, aim_y);   // FUN_0059fa30 flag 2, from the orb
@@ -1298,7 +1317,7 @@ auto Fight::missile_tick(std::uint32_t now_ms) -> void {
             // skill and level, the missile its caster and its spot the point
             // (FUN_0056d2c0, no target unit): Terror round it, aurarangecalc
             // wide, auralencalc / AiCurseDivisor long, the AI swap with it.
-            if (missile_info.srv_do == 14 && age % std::max(missile_info.param1, 1) == 0 && missile_info.param2 == int(ServerDoFunction::kCurse)) {
+            if (missile_info.srv_do == 14 && passed % std::max(missile_info.param1, 1) == 0 && missile_info.param2 == int(ServerDoFunction::kCurse)) {
                 auto curse = *skill;
                 curse.srvdofunc = ServerDoFunction::kCurse;
                 spot(curse, now_ms, Caster{ .x = missile.x, .y = missile.y, .level = missile.level, .to_x = missile.x, .to_y = missile.y });
@@ -1348,14 +1367,14 @@ auto Fight::missile_tick(std::uint32_t now_ms) -> void {
             }
             // 27 (FUN_005afa30, Tornado): every Param1 (else calc4) frames its
             // damage within Param2 (else aurarange) subtiles.
-            if (missile_info.srv_do == 27 && age % std::max(missile_info.param1 > 0 ? missile_info.param1 : calc(*skill, skill->calc[3], missile.level), 1) == 0)
+            if (missile_info.srv_do == 27 && passed % std::max(missile_info.param1 > 0 ? missile_info.param1 : calc(*skill, skill->calc[3], missile.level), 1) == 0)
                 area(missile, missile.x, missile.y, missile_info.param2 > 0 ? missile_info.param2 : std::max(calc(*skill, skill->aurarange, missile.level), 1), now_ms);
             // 28 (FUN_005afb80, Volcano; the client's own do 50, FUN_004d5c10): every Param1 (else calc4) frames
             // SubMissile1 thrown at a point within Param2 (else aurarange),
-            // between frames Param3 and Param4 (both out) of its age: FUN_0064a3b0 is its
+            // between frames Param3 and Param4 (both out) passed: FUN_0064a3b0 is its
             // range (+0xe) less the frames left (+0x10, ticked down by FUN_005ae1f0).
-            if (missile_info.srv_do == 28 && sub != game_data->missiles.end() && age > missile_info.param3 && age < missile_info.param4
-                && age % std::max(missile_info.param1 > 0 ? missile_info.param1 : calc(*skill, skill->calc[3], missile.level), 1) == 0) {
+            if (missile_info.srv_do == 28 && sub != game_data->missiles.end() && passed > missile_info.param3 && passed < missile_info.param4
+                && passed % std::max(missile_info.param1 > 0 ? missile_info.param1 : calc(*skill, skill->calc[3], missile.level), 1) == 0) {
                 const int radius = std::max(missile_info.param2 > 0 ? missile_info.param2 : calc(*skill, skill->aurarange, missile.level), 1);
                 // Its seed set to {data +0x28, 666} (0x5afcb7), rand(2r + 1) - r on each axis, x first; the low word
                 // kept as the next throw's (FUN_0064a710).
@@ -1748,7 +1767,9 @@ auto Fight::missile_hit_blow(Missile& missile, const d2d::rules::Target& target,
         const Pet* shooter = missile_pet(missile);
         const int clvl = missile.by_merc ? actor->merc_st.level : shooter ? shooter->monster.stats.level : int(actor->character.stats.get(d2d::d2s::kLevel));
         // A pet's missile (a Shadow's Blade Fury, a Hydra's) its own unit's (missile_owner_fighter).
-        const auto fighter = missile_owner_event_fighter(missile_owner_fighter(missile), missile.target_id);
+        auto owner_fighter = missile_owner_fighter(missile);
+        if (!missile.by_merc && !missile_pet(missile) && !pet_made(missile)) owner_fighter.hook_order = hit_hook_order(false);   // the player's; the merc's comes with merc_fighter
+        const auto fighter = missile_owner_event_fighter(std::move(owner_fighter), missile.target_id);
         const d2d::rules::CalcEnv env = missile.by_merc ? merc_calc_env() : calc_env();
         const auto* hurts_by = damage_skill(missile);
         auto damage = missile.fixed >= 0 ? d2d::rules::MissileDamage{ .etype = missile.info->etype < 0 ? 0 : missile.info->etype, .elo = missile.fixed, .ehi = missile.fixed }
@@ -1846,6 +1867,7 @@ auto Fight::missile_hit_blow(Missile& missile, const d2d::rules::Target& target,
         return blow;
     }
 
+// FUN_005adf10 on monster i: the missile's record rolled (FUN_005a89a0), then taken off it (FUN_0057c6c0).
 auto Fight::strike(Missile& missile, std::size_t monster_index, std::uint32_t now_ms, const d2d::rules::HitLengths& lengths, d2d::rules::MissileRoll* roll, bool direct) -> void {
         const auto* skill = game_data->skills.get(missile.skill);
         if (!skill || !monsters[monster_index].alive()) return;
@@ -1853,6 +1875,9 @@ auto Fight::strike(Missile& missile, std::size_t monster_index, std::uint32_t no
         d2d::rules::MissileFunction function;
         int freeze = lengths.freeze;
         auto blow = missile_hit_blow(missile, target, monsters[monster_index].seed, freeze, roll, direct, function, lengths);
+        // A CollideFriend row's (cairnstonessky) reaches a unit of the owner's side: its record is rolled, then
+        // FUN_0057c6c0 (0x57c6d5) takes nothing off it.
+        if (missile.info->collide_friend && d2d::rules::friends(2, monsters[monster_index].align)) return;
         auto& own_seed = missile_seed(missile, spawning.game);
         if (direct && blow.hit) {
             auto& struck = monsters[monster_index];
@@ -2006,7 +2031,14 @@ auto Fight::burst(Missile& missile, std::uint32_t now_ms, int struck) -> void {
             case 26:   // 0x4d0380: the client's hit 29
                 // Grim Ward's start (FUN_005ab8d0): one sub-missile on the spot, flags 0x8001, its
                 // Range sHitPar1, else calc1 at least 5 (tools/emu/hit_grim_ward.py).
-                if (sub) sub_at(missile.x, missile.y, 0, 0, missile_info.hit_par1 > 0 ? missile_info.hit_par1 : std::max(calc(*skill, skill->calc[0], missile.level), 5));
+                if (sub) {
+                    auto& totem = sub_at(missile.x, missile.y, 0, 0, missile_info.hit_par1 > 0 ? missile_info.hit_par1 : std::max(calc(*skill, skill->calc[0], missile.level), 5));
+                    // The client's totem is made with its level as its skill too (0x4d0478, bugs.md 170), so the piece it
+                    // ends in (hit 29 again) lasts calc1 of the Skills.txt row of that number, at least 5.
+                    const auto* misread = game_data->skills.get(missile.level);
+                    if (const auto& ends = *totem.info; ends.clt_hit == 29 && misread)
+                        totem.clt_hit_range = ends.clt_hit_pars[0] > 0 ? ends.clt_hit_pars[0] : std::max(calc(*misread, misread->calc[0], missile.level), 5);
+                }
                 break;
             case 2: {
                 // FUN_005a9d80 -> FUN_005a9370, from the unit struck (else the missile): HitSubMissile1 every
@@ -2104,8 +2136,8 @@ auto Fight::burst(Missile& missile, std::uint32_t now_ms, int struck) -> void {
                 break;
             }
             case 22: {
-                // FUN_005add20 (Fist of the Heavens; the client's own hit 26, FUN_004d0060 -> FUN_004cffa0, sends the
-                // same bolts): needs HitSubMissile1 (0x5add6b), an owner
+                // FUN_005add20 (Fist of the Heavens; the client's own hit 26, FUN_004d0060 -> FUN_004cffa0, sends its
+                // own, their limit never set: bugs.md 171): needs HitSubMissile1 (0x5add6b), an owner
                 // (FUN_00552fd0, 0x5add79), and a resolved target unit (FUN_00552f60, 0x5adde4).
                 // Applies single-target damage ONLY to that target (FUN_005a89a0 -> FUN_005adcd0,
                 // 0x5ade6c..0x5ade8d), then walks owner's near rooms around the missile's subtile
@@ -2484,6 +2516,7 @@ auto Fight::in_aura(const Monster& monster) -> bool {
 // monster's (monster_states).
 auto Fight::target_of(std::size_t monster_index, bool enemy_auras_over, std::uint32_t now_ms) -> d2d::rules::Target {
         auto target = monsters[monster_index].target(*game_data);
+        target.takes_blow = monsters[monster_index].takes_blow();
         const auto base = target.res;
         // Its curse and cry (Amplify Damage, Lower Resist, Decrepify, Battle
         // Cry, Inner Sight, Cloak of Shadows) and self state (Chilling

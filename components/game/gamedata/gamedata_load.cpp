@@ -491,7 +491,7 @@ void load_monsters(GameData& game_data, const d2d::mpq::Stack& mpqs) {
         for (auto [column, into] : { std::pair{ "TravelSound", &missile_info.travel_sound }, std::pair{ "HitSound", &missile_info.hit_sound },
                                     std::pair{ "ProgSound", &missile_info.prog_sound } })
             if (const auto found = game_data.sound_index.find(std::string(missiles_table.get(row_index, column))); found != game_data.sound_index.end()) *into = found->second;
- missile_info.elen = number("ELen"); missile_info.dmg_sym_text = missiles_table.get(row_index, "DmgSymPerCalc"); missile_info.edmg_sym_text = missiles_table.get(row_index, "EDmgSymPerCalc"); missile_info.hit_calc_text = missiles_table.get(row_index, "SHitCalc1"); missile_info.srv_calc_text = missiles_table.get(row_index, "SrvCalc1");
+ missile_info.elen = number("ELen"); missile_info.dmg_sym_text = missiles_table.get(row_index, "DmgSymPerCalc"); missile_info.edmg_sym_text = missiles_table.get(row_index, "EDmgSymPerCalc"); missile_info.hit_calc_text = missiles_table.get(row_index, "SHitCalc1"); missile_info.srv_calc_text = missiles_table.get(row_index, "SrvCalc1"); missile_info.clt_calc_text = missiles_table.get(row_index, "CltCalc1");
         for (int i = 0; i < 5; ++i) {
             missile_info.emin_lev[std::size_t(i)] = number("MinELev" + std::to_string(i + 1));
             missile_info.emax_lev[std::size_t(i)] = number("MaxELev" + std::to_string(i + 1));
@@ -643,6 +643,7 @@ void load_monsters(GameData& game_data, const d2d::mpq::Stack& mpqs) {
     }
 }
 
+// Skills.txt's rows (FUN_00613f80's columns) and the tables read with them.
 void load_skills(GameData& game_data, const d2d::mpq::Stack& mpqs) {
     auto txt = [&](const char* name) {
         auto bytes = mpqs.try_read(std::string(R"(data\global\excel\)") + name + ".txt");
@@ -698,6 +699,7 @@ void load_skills(GameData& game_data, const d2d::mpq::Stack& mpqs) {
         skill_row.use_attack_rate = text("UseAttackRate") == "1"; skill_row.in_town = text("InTown") == "1"; skill_row.attack_no_mana = text("AttackNoMana") == "1";
         skill_row.warp = text("warp") == "1";
         skill_row.line_of_sight = number("lineofsight");
+        skill_row.item_check_start = text("ItemCheckStart") == "1";
         skill_row.restrict_form = number("restrict");
         for (std::size_t slot = 0; slot < 3; ++slot) skill_row.restrict_states[slot] = text("State" + std::to_string(slot + 1));
         skill_row.reqlevel = std::max(number("reqlevel"), 1); if (number("maxlvl") > 0) skill_row.maxlvl = number("maxlvl");
@@ -840,6 +842,13 @@ void load_skills(GameData& game_data, const d2d::mpq::Stack& mpqs) {
             missile_info.srv_calc = d2d::rules::compile_calc(missile_info.srv_calc_text, skill_tables.names, &err);
             ++calcs;
             if (!err.empty()) bad.push_back(name + " SrvCalc1: " + err);
+        }
+    for (auto& [name, missile_info] : game_data.missiles)
+        if (missile_info.clt_do == 3 && !missile_info.clt_calc_text.empty()) {
+            std::string err;
+            missile_info.clt_calc = d2d::rules::compile_calc(missile_info.clt_calc_text, skill_tables.names, &err);
+            ++calcs;
+            if (!err.empty()) bad.push_back(name + " CltCalc1: " + err);
         }
     for (auto& [name, missile_info] : game_data.missiles)
         if (!missile_info.dmg_calc_text.empty()) {

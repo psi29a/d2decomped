@@ -519,7 +519,7 @@ auto ClientSession::pad_pick(const PadPlayer& player_pad, const UnitState& unit,
             for (std::size_t i = 0; i < level->npcs.size(); ++i) {
                 const auto& npc = level->npcs[i];
                 const UnitState* state = i < view.npc_states.size() ? &view.npc_states[i] : nullptr;
-                if ((state && state->hidden) || npc.name.empty()) continue;
+                if ((state && state->hidden) || npc.name.empty() || std::ranges::contains(unclickable_npcs, int(i))) continue;
                 const std::string_view object_mode = state && !state->mode.empty() ? std::string_view(state->mode) : std::string_view(npc.mode);
                 if (npc.root == "objects" ? !(npc.selectable >> game::mode_index(object_mode) & 1) : object_mode == "DT" || object_mode == "DD") continue;
                 things.push_back({ int(i), state ? state->x : npc.x, state ? state->y : npc.y });
@@ -700,6 +700,16 @@ auto ClientSession::coop_leave(int seat) -> void {
         if (found->id > 0)                              // still choosing: no one in the game to leave
             if (const auto why = world.leave(found->id); !why.empty()) d2d::log::warn("co-op seat {}: {}", seat, why);
         coop.erase(found);
+    }
+
+// The last portal's ending taken by a local co-op partner: their client leaves
+// (0x4832b7 -> FUN_0044dd60, C->S 0x69), saved; the game goes on. d2d's call: no
+// endgame screen, the screen being the others' too.
+auto ClientSession::coop_ending(int player_id) -> void {
+        const auto found = std::ranges::find(coop, player_id, &CoopPlayer::id);
+        if (found == coop.end()) return;
+        partner_left = found->seat;                  // their pad logged out (main.cpp)
+        coop_leave(partner_left);
     }
 
 auto ClientSession::coop_let_go(int seat) -> void {

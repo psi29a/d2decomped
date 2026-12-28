@@ -786,6 +786,21 @@ auto World::item_event(std::string_view code, std::uint32_t now_ms, bool corpse)
         if (const auto state = khalim.pickup_log_state(bits, code, khalim_parts())) actor->events.push_back(ev::QuestNews{ Khalim::kQuest, *state });
     }
 
+// S->C 0x52's states (FUN_00546040): each record's +0xe8 or FUN_00543f90, no act test, 0 for a record whose own
+// log (+0xb) is 0.
+auto World::current_quest_logs(const d2d::rules::QuestBits& bits) const -> d2d::rules::QuestLogStates {
+        d2d::rules::QuestLogStates states{};
+        act1_log(states, bits);
+        act2_log(states, bits);
+        act3_log(states, bits);
+        act4_log(states, bits);
+        act5_log(states, bits);
+        const auto shut = [&](const auto&... records) { ((records.log == 0 ? void(states[std::size_t(records.kQuest)] = 0) : void()), ...); };
+        shut(den, burial, tools, cain, tower, andy, radament, tainted, arcane, summoner, tombs);   // a2q2's starts at 0xd (0x59eb00)
+        shut(golden_bird, blade, khalim, temple, guardian, lam_esen, izual, hellforge, terror, siege, rescue, prison, betrayal, rite, eve);
+        return states;
+    }
+
 // Event 5 (0x543db0 -> FUN_005439a0): an item the player dropped, to the records bound to it; only
 // a3q1's has a handler (+0xb4, LAB_005b7a00: Lam Esen's Tome).
 auto World::item_drop_event(std::string_view code) -> void {
@@ -976,13 +991,16 @@ auto World::cain_operate(int npc_index, std::uint32_t now_ms) -> void {
         // 288 (cairnstones) made at that spot (FUN_0059fa30 flag 1), its Range in frames.
         // Its do 17 (FUN_005af240) opens the portal with Param1 + Param5 of those left.
         // 0x5abe50: its end makes the portal.
-        // ponytail: it also drops a cairnstonessky (1 to 6 lightning, 5 frames) within Param3 subtiles every Param2
-        // frames between its first and last Param1; d2d draws the client's bolts and strikes no one.
+        // It also drops cairnstonessky (1 to 6 lightning) around it (Fight::missile_tick's do 17), the operator's:
+        // FUN_00593710 hands FUN_0056ede0 its operator (EDX = its argument +8, 0x593a19), skill 0 at level 1.
+        // ponytail: a sky missile doesn't touch the owner's side (CollideFriend: game.exe spends it on them,
+        // unharmed).
         tristram_due = { level, spot_x, spot_y, now_ms };
         if (const auto stones = game_data->missiles.find("cairnstones"); stones != game_data->missiles.end()) {
             tristram_due.born += std::uint32_t(std::max(stones->second.range - stones->second.param1 - stones->second.param5, 0)) * kTickMs;
             Missile flash{ &stones->second, spot_x, spot_y, 0, 0, 0, now_ms, now_ms + std::uint32_t(std::max(stones->second.range, 1)) * kTickMs, {} };
-            flash.visual_only = true;
+            flash.visual_only = true;                                   // hits nothing itself
+            flash.friendly = true; flash.caster = actor->id; flash.skill = 0; flash.level = 1;
             flash.seed = d2d::rules::Rng{ fight.spawning.game.next() };   // FUN_0056ede0 -> FUN_0059fa30: a server missile's step
             fight.missiles.push_back(std::move(flash));
         }

@@ -65,4 +65,5 @@ target_link_libraries(d2d-launcher PRIVATE
     selfupdate
     userdir
     steam_shortcuts
+    extras
 )

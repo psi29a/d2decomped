@@ -102,7 +102,8 @@ void DebugVerbs::add_level() {
         const auto& level = *session.level;
         const std::size_t count = level.rooms.size();
         std::string out = std::format("up {}\n", level.laid_up);
-        for (std::size_t step = 0; step < count; ++step) {
+        const std::size_t steps = level.laid.empty() ? count : level.laid.size();   // outdoors only the rooms up so far are laid
+        for (std::size_t step = 0; step < steps; ++step) {
             const std::size_t list_index = level.laid.empty() ? step : level.laid[step];
             const auto& room = level.rooms[count - 1 - list_index];   // the list is newest first
             out += std::format("{} {} {}\n", list_index, room.x, room.y);

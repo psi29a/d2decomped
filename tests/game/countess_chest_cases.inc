@@ -1,0 +1,11 @@
+// game.exe's FUN_00585e00 (tools/emu/countess_chest.py inc), act 1: the chest's mode before,
+// the difficulty, and the potion codes it drops in order.
+    { 0, 0, "hp1 hp1 mp1 mp1" },
+    { 0, 1, "hp3 hp3 mp3 mp3" },
+    { 0, 2, "hp3 hp3 mp3 mp3" },
+    { 1, 0, "" },
+    { 1, 1, "" },
+    { 1, 2, "" },
+    { 2, 0, "" },
+    { 2, 1, "" },
+    { 2, 2, "" },

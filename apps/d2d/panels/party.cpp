@@ -43,9 +43,11 @@ bool inside(int mouse_x, int mouse_y, int x, int bottom, int width, int height) 
     return mouse_x >= panel_dx() + x && mouse_x <= panel_dx() + x + width && mouse_y >= panel_dy() + bottom - height && mouse_y <= panel_dy() + bottom;
 }
 
-// Hostility needs both players at level 9 and the player in town
-// (FUN_0049bb60's checks).
-bool hostile_allowed(const PartyPanel::Row& row, const PartyPanel::Own& own) { return row.level >= 9 && own.level >= 9 && own.in_town; }
+// The hostile box works for a player at level 9 in town, on one at level 9 or already hostile
+// (FUN_0049bb60's checks; the red wash is the same, 0x49a78b).
+bool hostile_allowed(const PartyPanel::Row& row, const PartyPanel::Own& own) {
+    return d2d::rules::party_box_click(8, row.flags, row.level).type != 0 && own.level >= 9 && own.in_town;
+}
 
 }  // namespace
 

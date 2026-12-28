@@ -28,7 +28,7 @@ missile and the handler answers 1; each failed gate answers 0. Re-check with
         D2Decomp -process game.exe -noanalysis -readOnly \
         -scriptPath tools/ghidra/scripts -postScript Disasm 0x5cbf90 0x5cc060 /tmp/d.txt
 
-# gaps-runs: 005cbfc7
+# gaps-runs: 005cbf90, 005cbfc7
 
 The oracle runs the real parent so the branch executes with its genuine
 inherited frame, and hooks the five callees as recorders: the unit getter

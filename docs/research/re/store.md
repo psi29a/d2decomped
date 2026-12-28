@@ -159,6 +159,16 @@ Read from the decompile and the switch at `0x4919d5`:
   clears it once passed and, when `0x7bcc0c` is 1, scans again with the
   page byte as it stands.
 
+### A press on the tabs (`FUN_00491d20`), traced 2026-12-26
+
+A left press on the strip (y 61..91 at 800x600) opens the tab under it (x to
+160, 240, 320, 399) only when that tab has stock (the record's second flag,
+`0x72211e`) and isn't the open one, with Sounds.txt 6 (cursor_switch); an empty
+tab stays shut, in silence. `tools/emu/store_tab_click.py --mutation-check` runs
+it with the page scan. The same handler plays Sounds.txt 4 on Close's press
+(`0x491d98`) and Sounds.txt 1 (cursor_pass) on a live button's (`0x49214f`; read,
+not run). **Not ported:** d2d opens an empty tab too, and plays none of the three.
+
 ## d2d
 
 - Panel, tabs, buttons, grid and hover text are as above.
@@ -261,8 +271,18 @@ Read from the decompile and the switch at `0x4919d5`:
   - store open (0x7bcbf0 in 1..9): "Stash" (0xcf3) at x 101, baseline
     434, stash gold (stat 15) right-aligned to x 278.
 - Buying and selling:
-  - right-click stock buys; Buy or Sell toggled on makes a left click
-    buy the stock item or sell the clicked inventory item;
+  - right-click stock buys, but not with Sell or Repair toggled on;
+    Buy or Sell toggled on makes a left click buy the stock item or
+    sell the clicked inventory item;
+  - a right-click turns Buy, Sell or Repair off (`FUN_00491ad0`, panel
+    mode `0x7bcbf0` 2, 3, 4 -> `FUN_00487be0`, mode 1). Sell or Repair:
+    anywhere but the belt, stock included (nothing is bought). Buy: on
+    the vendor's half off the stock items; on an item it buys and stays
+    on. On the inventory grid (`FUN_004917c0`) all three go off, and the
+    item under it is used as well. With an item in hand, anywhere but the
+    belt. **Not ported:** d2d's right-click leaves the button on, and buys in
+    every mode (session/update.cpp). Oracle: `tools/emu/store_right_click.py
+    --mutation-check`;
   - Ctrl + left click on a grid item, the hand empty, sells it
     (`FUN_0048ffe0`: `GetAsyncKeyState(VK_CONTROL)` at `0x4901f4`, before
     Shift's belt at `0x49029d`). A store open (`FUN_004b3230`, its NPC

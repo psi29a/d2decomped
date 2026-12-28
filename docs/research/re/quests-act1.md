@@ -376,6 +376,17 @@ while n < 5:
   (`FUN_005af240`) once, at Param1 + Param5 (140) frames left of its 300, if data +0x28 is 0.
 - FUN_005a9930 calls `FUN_0056d130(room, x, y, level, 0, 0x3c, 1)`: object 60, permanent red portal. Then FUN_0061aed0(room, 1).
 - The level should be 38 (0x26) from the missiles.bin param. This is inferred: the extracted Missiles.txt lacks the func columns.
+- The lightning. Do 17 (`FUN_005af240`): while the frames left (`FUN_0064a380`) are under Range - Param1 (260) and over
+  Param1 (40), and SubMissile1 (+0x18, `cairnstonessky`) is over 0, it calls `FUN_005a9820(game, Param3, SubMissile1, 5)`
+  with EAX = Param2 (+0x3c). That is Blizzard's drop (missiles.md): every 2nd frame passed, at rand(32) - 16 subtiles
+  off on each axis (x first) on the missile's seed set to {its subtile x + frames passed, 666}, none where mask 5 is
+  set (`FUN_0064cb30`): 109 drops over open ground. Each is a server missile (`FUN_0059fa30`, one game seed step) of
+  the cairnstones missile's owner, which is the player who lit the last stone (`FUN_00593710` 0x593a19: EDX =
+  argument +8), at its skill 0 and level 1. The row: lightning 1 to 6 (HitShift 8), do 1, Range 5, CollideType 3,
+  CollideKill, CollideFriend, no SrcDamage and no ToHit, so it strikes whoever it touches. `FUN_0057c6c0`'s hostility
+  check (0x57c6d5) takes nothing off the owner's side. Oracle: `tools/emu/cairn_sky.py` (`--mutation-check`);
+  d2d: `Fight::missile_tick`, `tests/game/test_cairn_sky.cpp`. Not ported: CollideFriend spends a sky missile on the
+  owner's side too (the owner, their merc, pets and party), unharmed.
 
 Re-created on join by stone InitFn 6, **FUN_005935e0** (not a Ghidra function; read from the disassembly):
 
@@ -463,7 +474,10 @@ The Cain AI functions do not test stat 6 after writing it: their branch conditio
 2. If the tree is known: tree mode 1.
 3. If arg1 and !+0x46: +0x46 = 1 and timer LAB_00593260 (1 tick), which runs 5928c0 over monsters and clears +0x46.
 4. Else if arg2: run FUN_005928c0 over monsters now.
-   - FUN_005928c0 handles monster 0x92. If FUN_00572dc0 == 0: remove the unit (FUN_005a7e60 / 5a7c20) and set +0x61 = 1. Otherwise `FUN_00573180(FUN_00592880, 0)` resets every talker (each told S->C 0x62 and reset) and runs FUN_00592880 for each, which sends S->C 0x5d `{4, 1}`; nothing is queued, and the unit stays (+0x61 clear, so FUN_00596ca0's next step drops his inactive record). d2d: `World::cain_leaves_tristram` (the 0x5d isn't sent). tests/game/test_quest_talkers.cpp.
+   - FUN_005928c0 handles monster 0x92. If FUN_00572dc0 == 0: remove the unit (FUN_005a7e60 / 5a7c20) and set +0x61 = 1. Otherwise `FUN_00573180(FUN_00592880, 0)` resets every talker (each told S->C 0x62 and reset) and runs FUN_00592880 for each, which sends S->C 0x5d `{4, 1}` (the client can't click him: town-npcs.md "Gone"); nothing is queued, and the unit stays (+0x61 clear, so FUN_00596ca0's next step drops his inactive record). d2d: `World::cain_leaves_tristram`. Kept so, nothing ends him when Tristram unloads: FUN_005433f0 hands a monster to
+     FUN_005431f0, which parks him (FUN_00542e10 -> FUN_005421a0) since Levels SaveMonsters (+0x94, `FUN_00642820`)
+     is 1 for Tristram and MonStats2 `restore` (+0x130) is 1 for cain1 (2 would park anywhere, 0 never), and
+     FUN_005424f0 remakes him as the room comes back. d2d's `npc_states` hold him meanwhile. tests/game/test_quest_talkers.cpp.
 5. If arg2:
    - if !+0x61: FUN_00543140(game, 1, 0x92, 0);
    - +0x50 = 1;

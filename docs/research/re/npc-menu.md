@@ -273,6 +273,14 @@ rewritten from Clear Screen's two keys (key function 0x26, controls.md;
 | 0x102 character | `FUN_004b7a90` | (above) |
 | 0x200 move | `FUN_004b7270` | past the 80 ms: each widget's `+0x14`; a widget taking it takes the message, none moves the hovered line (`FUN_004b7200`, the message left) |
 
+- A line runs on the **release**, not the press, and it's the line under the mouse
+  then: press one, slide to another and let go, and the other runs; let go off
+  every line and none does. A press in the box off every line (the title, the
+  margins) does nothing. Run for real by `tools/emu/npc_menu_click.py
+  --mutation-check` (moves, presses and releases on boxes of 1 to 7 lines, from
+  0 ms on). **Not ported:** d2d (update.cpp, the `npc_menu.npc >= 0 && mouse.press_this_frame`
+  branch) runs the line on the press, and a press in the box off every line shuts
+  the menu; its moves are silent.
 - `FUN_004b7570` (EAX the message, one stack flag): takes it; with the
   flag, once the dialog has been drawn 5 times (`+0x54` ≥ 5, as Esc's
   `FUN_004b76d0`), the close callback `+0x60` and `FUN_00453ae0`.
@@ -517,7 +525,8 @@ at the end of the hire window (`0x4b6356`), the Agree-to-trade windows
 (`0x4b8b8c`, `0x4b8ca2`) and the message log (`0x4a018b`), and
 `FUN_004b4db0`'s talk window (`0x4b4fba`: its line index + 1). A mouse move
 (`FUN_004b7200`) sets +0x44 and +0x48 to the line under the mouse
-(`FUN_004b7180`), -1 off every line, and plays sound 0 when it changes to a
+(`FUN_004b7180`), -1 off every line, and plays Sounds.txt 1 (cursor_pass: ECX is
+EDX + 1 at `0x4b724e`) when it changes to a
 line. Enter (`FUN_004b79d0`) runs the selected line's handler (+0x170); when
 none is selected it selects the first choosable one. d2d:
 `NpcMenuState::selected`, `select_first`, `select_line`, `track_mouse`
@@ -527,7 +536,7 @@ sets it, as game.exe's (d2d lit a line only under the mouse). Oracle:
 `tools/emu/shop_action.py` runs `FUN_004b82f0` for real over 826 windows (line
 counts 0..10, selectable patterns, indices -3..11, the null window);
 `test_shop_action` gives d2d the cases, `test_npc_menu_select` the state. Not ported (ponytail): the keys (`FUN_004b7870` / `4b78f0` up and down,
-`FUN_004b79d0` Enter: the table at 0x7273e4) and the move's sound 0.
+`FUN_004b79d0` Enter: the table at 0x7273e4) and the move's cursor_pass.
 
 ## Plumbing d2d does its own way
 

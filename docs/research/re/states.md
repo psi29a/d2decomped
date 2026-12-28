@@ -84,6 +84,36 @@ against game.exe. d2d: `rules::aura_overlay_made` / `aura_overlays_rotate` /
 with a `StateClock` (the player); other units draw every state's overlays
 together. Ported from the model, not diffed against game.exe.
 
+## The gleam of an item on the ground (`FUN_004c1ad0`), kind 6, traced 2026-12-26
+
+Every item on the ground wears an overlay, Overlay.txt row 0x46 (`itemgleam`:
+Gleam.dcc, version 0, so without the expansion too; 1 direction, 8 frames; AnimRate 16,
+LoopWaitTime 4000, Trans 3, every
+offset, height and radius 0). **Not ported:** d2d draws no overlay on an item.
+
+- `FUN_004c1ad0` (ECX item; its one caller is `FUN_00480810`, once a client frame,
+  after the overlays' own step `FUN_00470c30`) switches on the item's mode (`+0x10`):
+  5 (dropping) waits for the flippy's end (`FUN_006217c0`), then sets mode 3 and adds
+  the overlay; 3 (on the ground) sets the selectable bit (`+0xc4` bit 1) and adds the
+  overlay if the item has none (`FUN_0046e100`, which walks that item's own overlays);
+  0, 1, 2, 4 and 6 clear the bit. Quality and type aren't read.
+- It is added with kind 6 (`FUN_00470390`: 6, 8, 0, 0, 8, 0): hidden (`+0x8` 0), at a
+  random point of its 8 frames (`+0x18` = the second of two rolls of 0x800 on the
+  client player's seed, `+0x20`), a frame a tick.
+- `FUN_00470c30`: a hidden kind 6 waits until `GetTickCount` is LoopWaitTime past
+  `+0x30`, then shows and steps in the same tick; at the wrap it hides again and
+  `+0x30` = now. `+0x30` starts at 0, so once Windows has been up 4 s there's no first
+  wait: the overlay steps on the tick after the item lands and shows the frame after
+  its random one. From the last frame (7, one item in eight) that step wraps and hides
+  it before it's drawn (`0x470e34`), so its first gleam comes 4 s later. Then: 4 s of
+  nothing, frames 1 to 7 (a tick each, frame 0 is never seen), and so on, each item on
+  its own clock.
+- Drawn by `FUN_0046e300` (it skips a kind 6 whose `+0x8` is 0) at the item's screen
+  spot in draw mode 3 (the row's Trans).
+
+Oracle: `tools/emu/item_gleam.py --mutation-check` runs the three functions over
+items lying, landing and in the other modes, up to 330 ticks each.
+
 ## Worn items
 
 `itemtype` and `itemtrans`: while the state is on, worn items of that type

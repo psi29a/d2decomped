@@ -70,6 +70,7 @@
 #include <d2s_items.hpp>
 #include <d2s_write.hpp>
 #include <devctl.hpp>
+#include <extras.hpp>
 #include <install.hpp>
 #include <join.hpp>
 #include <lan.hpp>
@@ -459,9 +460,48 @@ static bool        g_wasd_move = false;   // W, A, S, D walk the player as the l
 static bool        g_click_keys = true;   // Configure Controls' Attack / Use and Right-hand Skill keys (deviations.md); off: --toggle click_keys=off
 static keys::Clicks g_click_bindings = keys::kNoClicks;   // d2d.cfg click_attack / click_skill
 static bool        g_coop_lobby = true;   // the title's "SINGLE PLAYER / COOP" and character select's co-op lobby; off: --toggle coop_lobby=off // Configure Controls' gamepad page (deviations.md); off: --toggle pad_controls=off
+static bool        g_look_3d = false;     // all of the 3D drivers' look at once (deviations.md improvement 33)
+static bool        g_perspective_picked = false, g_contrast_picked = false;   // d2d.cfg or the command line names it: look_3d leaves it
+// Where each of d2d's on/off options lives, in extras::kExtras' order: d2d.cfg, --toggle and the game menu set them.
+static constexpr std::pair<std::string_view, bool*> kExtraFlags[] = {
+    { "autoloot", &g_autoloot },
+    { "autoparty", &g_autoparty },
+    { "coop_lobby", &g_coop_lobby },
+    { "direct_casts", &g_direct_casts },
+    { "dismiss_effects", &g_dismiss_effects },
+    { "trans_roof", &g_roof_cutout },
+    { "unit_slide", &g_unit_slide },
+    { "hwcursor", &g_hw_cursor },
+    { "look_3d", &g_look_3d },
+    { "light_grid", &g_light_grid },
+    { "coloured_light", &g_coloured_light },
+    { "hit_flash", &g_hit_flash },
+    { "item_glow", &g_item_glow },
+    { "smooth_floors", &g_smooth_floors },
+    { "splash_centre", &g_splash_centre },
+    { "wasd_move", &g_wasd_move },
+    { "click_keys", &g_click_keys },
+    { "pad_controls", &g_pad_controls },
+    { "touch_classic_hud", &touch::g_touch_classic_hud },
+};
+static_assert(std::ranges::equal(kExtraFlags, d2d::extras::kExtras, {}, &std::pair<std::string_view, bool*>::first, &d2d::extras::Extra::name));
+
+// The options a session or its World keeps its own copy of.
+static void give_extras(ClientSession& session) {
+    session.auto_party = g_autoparty;         // from the next game on (ClientSession::enter)
+    session.world.autoloot_gold = g_autoloot;
+    session.world.direct_casts = g_direct_casts;
+    session.world.dismiss_effects = g_dismiss_effects;
+    session.pad_controls_page = g_pad_controls;
+    session.wasd_move = g_wasd_move;
+    if (g_click_keys != session.click_keys_on) {   // off: the keys click nothing, and are kept for on again
+        if (!g_click_keys) g_click_bindings = session.click_keys;
+        session.click_keys = g_click_keys ? g_click_bindings : keys::kNoClicks;
+        session.click_keys_on = g_click_keys;
+    }
+}
 static int         g_master_volume = 100, g_music_volume = 50;   // d2d.cfg master_volume / music_volume (the game menu sets them)
 static int         g_sound_mixer = 0, g_positional_bias = 50;     // d2d.cfg sound_mixer (0 or 1) / positional_bias (FUN_00514b60's defaults)
-static bool        g_look_3d = false;
 static int         g_gamma = 155, g_contrast = 100;   // d2d.cfg gamma / contrast (DirectDraw FUN_006be190; 100 is the flat ramp)
 static int         g_start_class = -1;   // none: char-create opens with no class picked
 static std::string g_start_name;
@@ -932,7 +972,6 @@ int run_windowed(std::vector<std::uint8_t>& framebuffer,
     ClientSession session(scene ? &*scene : nullptr, character, g_start_cam_x, g_start_cam_y);
     session.set_pad_config(g_pad_config);
     session.touch_enabled = g_touch_controls;
-    session.world.auto_party = g_autoparty;   // a d2d host: LAN joiners into the first player's party (deviations.md 7)
     if (g_touch_controls) session.last_device = touch::LastDevice::Touch;
     if (g_lan_host_port > 0) {
         if (auto listening = d2d::net::lan::Host::listen(std::uint16_t(g_lan_host_port))) {
@@ -944,6 +983,7 @@ int run_windowed(std::vector<std::uint8_t>& framebuffer,
     // A click key held: not W, A, S or D while they walk (wasd_move, key_walk.hpp).
     const auto click_key_held = [&](std::uint16_t key) { return !key_walk::takes(session.wasd_move, key) && key_held(key); };
     const auto attack_key_held = [&] { return std::ranges::any_of(session.click_keys[keys::kClickAttack], click_key_held); };
+    bool attack_key_down = false;   // an Attack / Use key, not another source, holds mouse.down
     // A pad's seat; a new seat's player picks their character (ClientSession::coop_seat's roster).
     const auto take_seat = [&](const Gamepads::Pad& pad) {
         if (const int seat = seats.connect(pad.key, int(pad.id)); seat > 0) session.coop_seat(seat, seats.colour(seat), gamepads.sample(pad.id));
@@ -952,20 +992,28 @@ int run_windowed(std::vector<std::uint8_t>& framebuffer,
     // it when the player leaves the game or quits; the roster is read again.
     const CharacterStore characters{ save_dir, scene && scene->item_tables ? &*scene->item_tables : nullptr };
     session.world.characters = g_no_save ? nullptr : &characters;
-    session.world.autoloot_gold = g_autoloot;
-    session.world.direct_casts = g_direct_casts;
-    session.world.dismiss_effects = g_dismiss_effects;
     if (!g_no_save) {
         session.cfg_file = g_user_dir / "d2d.cfg";
         d2d::userdir::Config cfg;
         d2d::userdir::load_cfg(session.cfg_file, cfg);
         session.hireling_hint = cfg["popup_hireling"] != "1";   // FUN_004939b0 reads the registry's PopupHireling each game
     }
-    if (g_click_keys) session.click_keys = g_click_bindings;
+    session.click_keys = g_click_bindings;
+    give_extras(session);
+    for (std::size_t index = 0; index < d2d::extras::kCount; ++index) session.game_menu.extra_on[index] = *kExtraFlags[index].second;
+    session.game_menu.perspective_picked = g_perspective_picked;
+    session.game_menu.contrast_picked = g_contrast_picked;
+    session.on_extra = [&](std::size_t index, bool enabled) {
+        *kExtraFlags[index].second = enabled;
+        give_extras(session);
+        if (kExtraFlags[index].second == &g_look_3d) {   // as at the start: a Perspective or Contrast picked stays
+            if (!session.game_menu.perspective_picked) g_perspective = enabled;
+            if (!session.game_menu.contrast_picked)
+                d2d::palette::Palette::set_ramp(d2d::palette::Palette::gamma(), enabled ? d2d::palette::kContrastMin : d2d::palette::kContrastMax);
+        }
+        if (scene && kExtraFlags[index].second == &g_coop_lobby) title = title_ui(*scene, g_coop_lobby);   // its button's words
+    };
     if (!g_no_save) session.key_dir = save_dir;                 // <name>.key and default.key beside the saves, as game.exe keeps them
-    session.pad_controls_page = g_pad_controls;
-    session.click_keys_on = g_click_keys;
-    session.wasd_move = g_wasd_move;
     session.shot_dir = g_user_dir / "screenshots";
     for (int option = 0; option < 5; ++option) session.game_menu.value[4][std::size_t(option) + 1] = g_automap_options[std::size_t(option)];
     session.automap.left = g_automap_options[5] != 0;
@@ -1126,7 +1174,7 @@ int run_windowed(std::vector<std::uint8_t>& framebuffer,
                     const float touch_x = event.tfinger.x, touch_y = event.tfinger.y;
                     if (session.touch_event(std::int64_t(event.tfinger.fingerID), phase, touch_x, touch_y)) continue;
                     mouse.x = int(touch::to_legacy_x(touch_x)); mouse.y = int(touch_y);
-                    if (phase == touch::Phase::Down) { mouse.down = true; mouse.press_this_frame = true; }
+                    if (phase == touch::Phase::Down) { mouse.down = true; mouse.press_this_frame = true; attack_key_down = false; }
                     if (phase == touch::Phase::Up) { mouse.down = false; mouse.release_this_frame = true; }
                     if (phase == touch::Phase::Cancel) mouse.down = false;
                     continue;
@@ -1161,7 +1209,10 @@ int run_windowed(std::vector<std::uint8_t>& framebuffer,
                     if (click == keys::kClickAttack && !down && mouse.down && !attack_key_held()
                         && !(SDL_GetMouseState(nullptr, nullptr) & SDL_BUTTON_LMASK)) { mouse.down = false; mouse.release_this_frame = true; }
                     if (live && down && !(event.type == SDL_EVENT_KEY_DOWN && event.key.repeat)) {
-                        if (click == keys::kClickAttack) { mouse.down = true; mouse.press_this_frame = true; }
+                        if (click == keys::kClickAttack) {
+                            if (!mouse.down) attack_key_down = true;
+                            mouse.down = mouse.press_this_frame = true;
+                        }
                         else mouse.rpress_this_frame = mouse.rdown = true;
                     }
                     if (live || !down) continue;
@@ -1177,7 +1228,17 @@ int run_windowed(std::vector<std::uint8_t>& framebuffer,
             if (screen == Screen::InGame && event.type == SDL_EVENT_KEY_DOWN && !session.controls.open
                 && key_walk::takes(session.wasd_move, virtual_key(event.key.key)) && !keys_this_frame.empty() && keys_this_frame.back() == event.key.key)
                 keys_this_frame.pop_back();
-            if (keep_down) { mouse.down = true; mouse.release_this_frame = false; }   // an Attack / Use key still holds it
+            if (keep_down) { mouse.down = attack_key_down = true; mouse.release_this_frame = false; }   // an Attack / Use key still holds it
+        }
+        // An Attack / Use key's hold ends with the key, or once it no longer clicks (click_keys off, wasd_move on):
+        // the button goes up without clicking the menu row that switched it.
+        if (attack_key_down && (!mouse.down || !attack_key_held())) {
+            if (mouse.down && !(SDL_GetMouseState(nullptr, nullptr) & SDL_BUTTON_LMASK)) {
+                mouse.down = false;
+                mouse.release_this_frame = true;
+                session.game_menu.held = session.game_menu.drag = false;
+            }
+            attack_key_down = false;
         }
         // The right button is held while a source holds it: the physical button or a Right-hand Skill key.
         if (mouse.rdown && !(SDL_GetMouseState(nullptr, nullptr) & SDL_BUTTON_RMASK) && !(session.click_keys_on && std::ranges::any_of(session.click_keys[keys::kClickSkill], click_key_held)))
@@ -1403,7 +1464,7 @@ int run_windowed(std::vector<std::uint8_t>& framebuffer,
             if (session.touch_pointer.active || session.touch_pointer.press || session.touch_pointer.release) {
                 mouse.x = int(session.touch_pointer.x);
                 mouse.y = int(session.touch_pointer.y);
-                if (session.touch_pointer.press) { mouse.down = true; mouse.press_this_frame = true; }
+                if (session.touch_pointer.press) { mouse.down = true; mouse.press_this_frame = true; attack_key_down = false; }
                 if (session.touch_pointer.release) { mouse.down = false; mouse.release_this_frame = true; }
                 session.touch_pointer.press = session.touch_pointer.release = false;
             }
@@ -1543,7 +1604,7 @@ int run_windowed(std::vector<std::uint8_t>& framebuffer,
             }
             if (screen == Screen::InGame) session.pad_buttons(pad_actions, mouse);
             if (pad_actions.tab_step != 0) session.pad_tab(pad_actions.tab_step);
-            if (pad_actions.click_press && !pad_field)   { mouse.down = true;  mouse.press_this_frame = true; }
+            if (pad_actions.click_press && !pad_field)   { mouse.down = true;  mouse.press_this_frame = true; attack_key_down = false; }
             if (pad_actions.click_release && mouse.down) { mouse.down = false; mouse.release_this_frame = true; }
             if (pad_actions.rclick_press && screen == Screen::InGame && !pad_field && session.pad_back(mouse.x, mouse.y)) {
                 pad_actions.rclick_press = false;
@@ -2162,8 +2223,10 @@ int run_windowed(std::vector<std::uint8_t>& framebuffer,
                 // leave (FUN_0044f360, 0x44f72b) shows the endgame screen, below. The
                 // video's the branch with d2game.dll present (0x483055; bugs.md #162).
                 static constexpr std::array<const char*, 7> kSeen{ "d2intro", "act2start", "act3start", "act4start", "act4end", "d2xintro", "d2xout" };
-                const int movie = std::exchange(session.world.movie, -1);
-                const bool last_portal = movie == 7;
+                // Each player's own (World::take_movie); a co-op partner's 7 plays here and they alone leave.
+                const auto [movie, taker] = session.world.take_movie();
+                const bool last_portal = movie == 7 && taker == session.world.lead().id;
+                if (movie == 7 && !last_portal) session.coop_ending(taker);
                 if (last_portal) {
                     if (read_seen().find(kSeen[6]) == std::string::npos) {
                         std::error_code error;
@@ -2196,6 +2259,7 @@ int run_windowed(std::vector<std::uint8_t>& framebuffer,
                     write_save_back();
                     session.net_game.reset();
                     session.net_monsters.clear();
+                    session.net_shows.reset();
                     session.world.fight.remote_monsters = false;
                     session.world.hosted_quests = false;
                     session.world.host_warps = false;
@@ -2772,27 +2836,7 @@ int main(int argc, char** argv) try {
     g_start_screen   = std::move(start_screen);
     g_video          = !no_video && cfg["video"] != "0";
     {
-        static const std::pair<std::string_view, bool*> kToggles[] = {
-            { "trans_roof", &g_roof_cutout },   // the see-through circle in roofs round the player
-            { "direct_casts", &g_direct_casts }, // optional, touch/controller location casts
-            { "dismiss_effects", &g_dismiss_effects }, // optional, validated effect dismissal
-            { "autoloot", &g_autoloot },        // gold walked over goes into the purse
-            { "autoparty", &g_autoparty },      // a joined game: invite the others, accept their invites; a d2d host: its joiners partied
-            { "pad_controls", &g_pad_controls },   // Configure Controls' gamepad page
-            { "click_keys", &g_click_keys },       // Attack / Use and Right-hand Skill on more keys (Mouse 3..5)
-            { "wasd_move", &g_wasd_move },         // W, A, S, D walk the player (off by default)
-            { "coop_lobby", &g_coop_lobby },       // SINGLE PLAYER / COOP, partners pick their characters on character select
-            { "coloured_light", &g_coloured_light },   // lights in their own colours, as the 3D drivers (off by default)
-            { "hit_flash", &g_hit_flash },         // a struck monster's shape behind it in its life's colour, as the 3D drivers (off by default)
-            { "look_3d", &g_look_3d },             // all of the 3D drivers' look at once (off by default)
-            { "item_glow", &g_item_glow },         // magic items on the ground glow, the best under a beam
-            { "light_grid", &g_light_grid },       // the light grid over the whole view, not game.exe's 48 x 48
-            { "smooth_floors", &g_smooth_floors }, // floors blended between their pixels, as the 3D drivers (off by default)
-            { "splash_centre", &g_splash_centre }, // rain splashes and mud bubbles centred on their water
-            { "unit_slide", &g_unit_slide },       // units slide between ticks, not step at 25 Hz
-            { "hwcursor", &g_hw_cursor },          // the gauntlet as the OS cursor, not drawn into the frame
-            { "touch_classic_hud", &d2d::client::touch::g_touch_classic_hud },   // touch: keep the PC bottom bar on the field
-        };
+        for (std::size_t index = 0; index < d2d::extras::kCount; ++index) *kExtraFlags[index].second = d2d::extras::value(cfg, d2d::extras::kExtras[index]);
         if (const auto mode = scale_mode_named(cfg["scalemode"])) g_scale_mode = *mode;
         if (!options.renderer.empty()) g_renderer = options.renderer;
         else if (const auto& name = cfg["renderer"]; renderer_named(name)) g_renderer = name;
@@ -2809,13 +2853,13 @@ int main(int argc, char** argv) try {
                 else d2d::log::warn("--toggle: unknown '{}' (scalemode=pixelart|nearest|linear)", std::string(item));
                 continue;
             }
-            const auto toggle = std::ranges::find(kToggles, name, &std::pair<std::string_view, bool*>::first);
-            if (toggle == std::end(kToggles) || (value != "on" && value != "off")) {
-                d2d::log::warn("--toggle: unknown '{}' (known: trans_roof, autoloot, autoparty, pad_controls, click_keys, wasd_move, coloured_light, coop_lobby, hit_flash, item_glow, light_grid, look_3d, smooth_floors, splash_centre, unit_slide, hwcursor, direct_casts, dismiss_effects, touch_classic_hud; values on|off; scalemode=pixelart|nearest|linear)", std::string(item));
+            const std::size_t extra = d2d::extras::index_of(name);
+            if (extra == d2d::extras::kCount || (value != "on" && value != "off")) {
+                d2d::log::warn("--toggle: unknown '{}' (known: {}; values on|off; scalemode=pixelart|nearest|linear)", std::string(item), d2d::extras::known_names());
                 continue;
             }
-            *toggle->second = value == "on";
-            if (name == "look_3d") g_coloured_light = g_hit_flash = g_smooth_floors = g_look_3d;   // one named after it still counts
+            *kExtraFlags[extra].second = value == "on";
+            if (name == d2d::extras::kLook) g_coloured_light = g_hit_flash = g_smooth_floors = g_look_3d;   // one named after it still counts
         }
     }
     g_user_dir       = user_dir;
@@ -2869,6 +2913,8 @@ int main(int argc, char** argv) try {
     if (cfg.contains("sound_mixer")) g_sound_mixer = std::atoi(cfg["sound_mixer"].c_str()) == 1 ? 1 : 0;   // < 3 kept (FUN_00514b60); 2 (EAX) has no provider here
     if (cfg.contains("positional_bias")) g_positional_bias = std::clamp(std::atoi(cfg["positional_bias"].c_str()), 0, 100);
     d2d::client::g_perspective = options.perspective || (cfg.contains("perspective") ? std::atoi(cfg["perspective"].c_str()) != 0 : g_look_3d);
+    g_perspective_picked = options.perspective || cfg.contains("perspective");
+    g_contrast_picked = cfg.contains("contrast");
     if (cfg.contains("blended_shadows")) g_blended_shadows = std::atoi(cfg["blended_shadows"].c_str()) != 0;
     if (cfg.contains("gamma")) g_gamma = std::clamp(std::atoi(cfg["gamma"].c_str()), d2d::palette::kGammaMin, d2d::palette::kGammaMax);
     if (g_look_3d) g_contrast = d2d::palette::kContrastMin;   // Glide's own default (FUN_004f8ea0)

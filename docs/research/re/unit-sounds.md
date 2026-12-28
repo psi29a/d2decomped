@@ -598,6 +598,37 @@ usesound +0x126 (words, Sounds.txt rows), dropsfxframe +0x128.
   ethereal; level against `FUN_0062b5b0` (the hover's Required Level);
   false for an unidentified item (flag 0x10) and a wrong class.
 
+## The mercenary's voice (`FUN_004cbde0` 0x54..0x57), traced 2026-12-26
+
+The merc answers an item given to it. **Not ported:** d2d plays none of these lines
+(`Fight::feed_merc`, `Fight::feed_merc_item`, `World::apply(cmd::MercItem)`).
+
+| Event | Rogue (MonStats 0x10f) | The others |
+|---|---|---|
+| 0x54 | 0x1207 hireable_female_thank_you | 0x1211 hireable_male_thanks_1 |
+| 0x55 | 0x1204 hireable_fem_cant_use_that_ever | 0x1208 hire_male_cant_use_that_ever_1 |
+| 0x56 | 0x1205 hireable_fem_cant_use_that_yet | 0x120b hire_male_cant_use_that_yet_1 |
+| 0x57 | 0x1206 hireable_female_i_will_use_that | 0x120e hireable_male_i_will_use_that_1 |
+
+- Shift and a right-click on a belt potion (`FUN_00498a90`): 0x54 for a healing,
+  antidote or thawing potion (types 0x4c, 0x50, 0x51), else 0x55; the potion's own
+  usesound isn't played then. The belt keys have no caller here.
+- The item in hand on the portrait (`FUN_004936e0` -> `FUN_004934d0(1)`): 0x56 for
+  an unidentified or broken item, 0x54 for those potions, 0x55 for a type its class
+  doesn't take; nothing when it takes the type but fails the requirements (no 0x61).
+  An item refused for any of these falls to the ground: `FUN_004936e0` leaves the press
+  unhandled, so Storm hands it to the world's row under it (`FUN_0044bf40` ->
+  `FUN_00462d00` -> `FUN_004629a0`), which sends 0x17, the drop. **Not ported:** d2d
+  sends its 0x61 and keeps the item in hand (`update.cpp`, the merc's portrait).
+  Oracle: `tools/emu/portrait_refused_drop.py --mutation-check`.
+- The Hireling screen (`FUN_0048b7c0`) says 0x55 or 0x56 as it refuses (read, not run).
+- The server's answer to 0x61 (`FUN_0054d230`, by S->C 0x2c): 0x57 once worn, 0x56
+  when `FUN_0054ced0` fails, 0x55 for a type or a requirement it refuses, nothing for
+  an unidentified or broken item or a potion.
+
+`tools/emu/merc_voice.py --mutation-check` runs the belt, the portrait, the server
+and the voice itself.
+
 ## NPC greetings (FUN_004e0590)
 
 By MonStats class (FUN_004e0370's records from 0x72ae28, 0x18 bytes):
@@ -790,7 +821,18 @@ game.exe's client plays it (`NetGame::Unit::hit_class`).
 Left: the player's quest lines, state 0x92, the town's floor material (its DS1 tiles
 aren't in `room_floors`: dirt). Cursor item sounds (identify, repair, break,
 point-drop and convert) are cued at their successful actions; only the
-convert-ready cue remains.
+convert-ready cue remains. The identify-ready one is d2d's own: game.exe plays
+Sounds.txt 12 (cursor_identify_ready) only for unit event 5 (`FUN_004cb9c0`,
+0x4cbd1b), and no sender of 5 was found (2026-12-26; identify done is 6, 0x562649).
+Searched: every rel32 call or jump to `FUN_00553380` and to `FUN_004cb9c0` in the
+image, with EDX traced back at each, through the wrappers `FUN_005455f0`,
+`FUN_00595420` and `FUN_0055c9a0`; every dword equal to either address (none, so no
+table or loaded pointer); the events the client's own tables hold (0x711ddc, the
+level phrases at 0x72a2c4). Not ruled out: an S->C 0x2c another host builds with 5,
+and the plays of `FUN_004b9a00` whose row isn't a constant. A right-click on the scroll or the tome
+plays the item's own usesound instead (`FUN_00487740`, the belt's `FUN_00498a90`:
+`FUN_004c1e20` then `FUN_004b9a00`; misc.txt isc `item_scroll`, ibk `item_book`),
+and S->C 0x3f's handler (`FUN_004c4620`) plays nothing.
 
 Player attack modes follow the Skills.txt `anim` token: S3 (the Barbarian's
 Left Hand Swing and the Druid's Rabies / Hunger) and S4 are attack modes too,
