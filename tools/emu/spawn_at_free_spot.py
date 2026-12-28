@@ -163,7 +163,7 @@ def spawn_words(case, mutation=None):
         first_word, second_word = second_word, first_word
     incoming = incoming_of(case)
     if mutation == "spawn_first_word_is_the_finder_answer":
-        first_word = mask(incoming["ebx"])
+        first_word = finder_answer(case)
     words = [first_word, second_word, 0, mask(incoming["edi"]), 1, mask(incoming["esi"]), 0]
     if mutation == "spawn_third_word_is_one":
         words[2] = 1
