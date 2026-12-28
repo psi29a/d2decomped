@@ -263,7 +263,7 @@ class Model:
             rows.append(("glyph", word, found))
             record = found
             found += 1
-            drawn = mutation != "gate_dropped" and x > left
+            drawn = mutation == "gate_dropped" or x > left
             if drawn:
                 source = 0 if mutation == "source_word_dropped" else (PREFILL ^ 0x5A5A5A5A) & MASK
                 rows.append(("draw", x, y, MASK, 5, colour, cel_of(record), source))
