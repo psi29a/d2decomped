@@ -41,7 +41,12 @@ game takes the map seed from +0xab when that difficulty's byte has 0x80
 and no seed is set. Then the hotkeys and hands.
 
 So a save's map is kept only on the difficulty it was last played on:
-Nightmare picked on a save last played on Normal gets a new map. d2d:
+Nightmare picked on a save last played on Normal gets a new map. And only
+in single player: the create packet's type byte (+0x11, game +0x6a) is 3
+there, 2 for a TCP/IP host and 1 for an open Battle.net one
+(`FUN_00477ca0`), so a hosted game always has a new map. The save written
+in it (`FUN_00568f20`, no type asked) holds that map, and the next single
+player game on that difficulty plays it. d2d:
 `game_map_seed` (`components/d2s/new_game.hpp`), asked with the save's own
 bytes, not the header with the picked difficulty already set. Oracle:
 `tools/emu/new_game_map.py --exe <game.exe> --mutation-check`

@@ -33,8 +33,7 @@ int main() try {
     using d2d::d2s::game_map_seed;
     int wrong = 0;
     for (const auto& row : kLoads) {
-        if (row.type != 3) continue;
-        d2d::d2s::NewGame game{ .difficulty = row.difficulty, .forced = {}, .fresh = row.seed };
+        d2d::d2s::NewGame game{ .difficulty = row.difficulty, .single_player = row.type == 3, .forced = {}, .fresh = row.seed };
         if (row.forced != 0) game.forced = row.seed;
         const auto seed = game_map_seed(save_of(row.played, row.map_id), game);
         if (seed == row.answer) continue;
@@ -47,6 +46,9 @@ int main() try {
     assert(game_map_seed(save, { .difficulty = 0, .forced = {}, .fresh = 0x222 }) == 0x111);
     assert(game_map_seed(save, { .difficulty = 1, .forced = {}, .fresh = 0x222 }) == 0x222);
     assert(game_map_seed(save, { .difficulty = 0, .forced = 0x333, .fresh = 0x222 }) == 0x333);
+    // A game hosted for others: a new map on every difficulty, --seed's when given.
+    assert(game_map_seed(save, { .difficulty = 0, .single_player = false, .forced = {}, .fresh = 0x222 }) == 0x222);
+    assert(game_map_seed(save, { .difficulty = 0, .single_player = false, .forced = 0x333, .fresh = 0x222 }) == 0x333);
     // d2d's own: a map id of 0 is no map (deviations.md improvement 2).
     assert(game_map_seed(save_of({ 0x80, 0, 0 }, 0), { .difficulty = 0, .forced = {}, .fresh = 0x222 }) == 0x222);
     return wrong != 0;
