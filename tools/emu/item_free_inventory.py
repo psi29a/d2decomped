@@ -142,6 +142,8 @@ class Rig:
             filled[neighbour:neighbour + 4] = \
                 ((case.onward + neighbour) & MASK32).to_bytes(4, "little")
         machine.mu.mem_write(item, bytes(filled))
+        game_before = bytes(machine.read(game, BLOCK_SIZE))      # the planted images, before the call
+        item_before = bytes(machine.read(item, BLOCK_SIZE))
 
         self.calls = ()
         self.answer = case.has_inventory
@@ -164,6 +166,8 @@ class Rig:
             "eip": read(UC_X86_REG_EIP),
             "game_after": bytes(machine.read(game, BLOCK_SIZE)),
             "item_after": bytes(machine.read(item, BLOCK_SIZE)),
+            "game_before": game_before,
+            "item_before": item_before,
         }
 
 
@@ -200,8 +204,8 @@ def model(case, got, mutation=None):
         "ebp": INCOMING_EBP,
         "esp": SP_TOP + (4 if mutation == "ret_leaves_a_word" else 0),
         "eip": emu.RET_MAGIC,
-        "game_after": got["game_after"],
-        "item_after": got["item_after"],
+        "game_after": got["game_before"],
+        "item_after": got["item_before"],
     }
 
 
