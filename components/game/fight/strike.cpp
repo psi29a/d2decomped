@@ -35,6 +35,7 @@
 #include <sequences.hpp>
 #include <shrines.hpp>
 #include <skills.hpp>
+#include <sound_ids.hpp>
 #include <uniques.hpp>
 #include <wear.hpp>
 
@@ -1693,11 +1694,18 @@ auto Fight::repeat_hit_player(int struck_player, std::uint32_t now_ms) -> void {
         restart_swing(game_data->skills.get(actor->swing_skill)->par[1], now_ms);
     }
 
-// The swing starting over now (FUN_0056e210 -> FUN_00553b10): from (100 - keep) % of the frames played.
+// The swing starting over now (FUN_0056e210 -> FUN_00553b10): from (100 - keep) % of the frames played. The server
+// tells no one; each client turns its own frames back (FUN_004c76d0) in the skill's cltdofunc, which plays none of the
+// start's sounds again: Zeal's, Fend's and Fury's (FUN_004f4c20) the weapon's swing alone, at once, Dragon Talon's
+// (FUN_004f2160) and Strafe's (FUN_004f4a30) nothing.
 auto Fight::restart_swing(int keep, std::uint32_t now_ms) -> void {
         const auto played = (now_ms - actor->player.mode_ms) / 40;   // game frames into the swing
         const auto frames_kept = played * std::uint32_t(std::clamp(100 - keep, 0, 100)) / 100;   // the animation's frames kept
+        const auto sounded = std::ptrdiff_t(cues.due.size());
         set_pmode(swing_mode(), now_ms);
+        cues.due.erase(cues.due.begin() + sounded, cues.due.end());                              // a start's sounds
+        if (const auto* skill = game_data->skills.get(actor->swing_skill); skill && skill->srvdofunc == ServerDoFunction::kRepeatedHit)
+            cues.cue_on(unit_key(kSoundOnPlayer, actor->id), d2d::rules::sound_ids::kSwing[std::size_t(actor->player_combat.hit_class & 0xf)].sound, now_ms, actor->player.x, actor->player.y);
         const auto& anim = player_anim(actor->pmode);
         const auto back = anim.frames ? frames_kept * (actor->pmode_until - now_ms) / anim.frames : 0;
         actor->player.mode_ms -= back;
