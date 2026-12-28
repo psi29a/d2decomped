@@ -227,10 +227,10 @@ def check(rig, machine, case, claim):
         difference = f"handed the section {rig.events} where the model says {want['events']}"
     else:
         want_region = expected_region(region, want["slot"], want["mark"] if want["slot"] is not None else 0)
-        moved = sorted(f"{SLOT_BASE + index * 4:08x}: {got_region[index * 4:index * 4 + 2].hex()} for "
-                       f"{want_region[index * 4:index * 4 + 2].hex()}"
+        moved = sorted(f"{SLOT_BASE + index * 4:08x}: {got_region[index * 4:index * 4 + 4].hex()} for "
+                       f"{want_region[index * 4:index * 4 + 4].hex()}"
                        for index in range(LAST_INDEX + 1)
-                       if got_region[index * 4:index * 4 + 2] != want_region[index * 4:index * 4 + 2])
+                       if got_region[index * 4:index * 4 + 4] != want_region[index * 4:index * 4 + 4])
         if moved:
             difference = "left a slot wrong: " + "; ".join(moved[:3])
         elif counter_after != _u16(want["counter"]):
