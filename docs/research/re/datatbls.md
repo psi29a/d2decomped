@@ -951,14 +951,16 @@ others alike.
   looks up; the stat (0x62) puts that state on its owner (`FUN_0055b800`, case
   0x62). d2d's `apply_mod` finds no state by name and puts 0, and nothing in
   d2d reads that stat, so the oracle leaves that param out.
-* **FUN_00669130** (`load_cube.py`): every CubeMain.txt column, inputs and
+* **FUN_00669130** (`load_cube.py`): every CubeMain.txt column but
+  `description` (d2d keeps it; the oracle doesn't compare it), inputs and
   outputs compiled. cube.md has the record.
 * **FUN_0061c540** (`load_levels.py`): the Levels.txt columns d2d keeps in its
   levels; the oracle's docstring lists the others. The loader counts each
   monster list up to its first empty slot (`+0x33` mon, `+0x34` nmon, `+0x35`
   umon) and keeps the texts of LevelName (`+0x16e`) and LevelWarp (`+0x1be`).
   Its column list puts `camt1`..`camt4` all at `+0xdc`, so only the last
-  counts; 1.14d leaves the four blank.
+  counts; 1.14d leaves the four blank. d2d keeps all four, as its critters'
+  counts, and the oracle doesn't compare them.
 
 ## Fourteen more functions, run in the emulator
 
