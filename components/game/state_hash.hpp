@@ -38,7 +38,7 @@
 // players_hostile (std::function hooks), told (a log of skills not built yet); Spawning each_unit (a hook); Repick
 // old_file, file (pointers); Door hovered; Corpse gfx; GroundItem label, rgb.
 // Sound and client look state: Monster first_sight, taunt_sound, flee_sound, help_sound, sounded, skill_sound, seq_sound,
-// seq_sounds, sound_ms, neutral_ms, step_ms, sound_tick, one_shots, looks; UnitState and Missile client_seed and
+// seq_sounds, sound_ms, neutral_ms, step_ms, sound_tick, one_shots, looks, vine_trail; UnitState and Missile client_seed and
 // client_seeded, Missile light, clt_burn, clt_frame, clt_hit_range, clt_launched, clt_light_to, birth_sound,
 // prog_sound_phase; Fight missile_sounds, neutral_ms, neutral_gap, sound_rng, cloaks, missile_frame.
 // Save-format and runtime item fields (mostly redundant with the hashed item fields, J): Item set_stamp, set_list_freed,

@@ -214,6 +214,17 @@ auto Fight::sanctuary_gleams(std::uint32_t now_ms) -> void {
         if (const auto* shiver = game_data->skills.get(state->skill))
             shiver_sparkle({ *game_data, *level, pending, now_ms }, *shiver, { actor->player.x, actor->player.y, state->level, actor->player.client_seed },
                            { calc(*shiver, shiver->clt_calc[0], state->level), calc(*shiver, shiver->clt_calc[1], state->level), calc(*shiver, shiver->clt_calc[2], state->level) }, int(now_ms / 40));
+    // The druid's vines' vine_beast, on the row the client keeps on each.
+    // ponytail: not seen yet: gamedata_load.cpp keeps no cltmissiled and loads neither its row nor cltmissilec's second.
+    constexpr int kVineAttack = 294;
+    if (const auto* pods = level ? game_data->skills.get(kVineAttack) : nullptr)
+        for (auto& pet : actor->pets) {
+            const auto* summoned = game_data->skills.get(pet.skill);
+            if (!summoned || summoned->aurastate != "vine_beast" || !pet.monster.alive()) continue;
+            auto& unit = pet.monster.unit;
+            vine_trail({ *game_data, *level, pending, now_ms }, *pods, { unit.x, unit.y, pet.level, seed_of(*level, unit) },
+                       { pet.monster.mode, unit.facing.now, calc(*pods, pods->clt_calc[1], pet.level) }, pet.monster.vine_trail, missiles);
+        }
     const auto* skill = actor->aura > 0 ? game_data->skills.get(actor->aura) : nullptr;
     if (!skill || skill->aurastate != "sanctuary" || !level || d2d::rules::level_ids::is_town(level->id) || dead()) return;
     const int lvl = skill_level ? skill_level(skill->id) : 1;
