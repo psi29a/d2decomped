@@ -212,7 +212,7 @@ def expected_blocks(got, case, mutation=None):
 def events_for(got, case, mutation=None):
     """What runs, in order: the free when both words are there, then the three calls after it."""
     unit_there = not case.unit_null
-    text_there = bool(case.text) and mutation != "text_null_test_dropped"
+    text_there = bool(case.text) or mutation == "text_null_test_dropped"
     events = ()
     if unit_there and text_there and mutation != "free_text_skipped":
         first, second = mask(case.game_field), mask(case.text)
