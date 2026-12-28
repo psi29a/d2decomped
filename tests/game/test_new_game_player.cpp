@@ -140,6 +140,8 @@ int main() try {
     assert(guest.party >= 0 && played->lead().party == guest.party);
     played->fight.gear_worn(now);
     play(*played, might);
+    played->loot.found_uniques.assign(8, true);       // uniques that dropped: one of each a game
+    played->fissures[{ played->level, 0 }] = { .next_ms = now + 100000, .stopped = true };
     played->enter(second);
     const auto after = hash_state(*played, *untouched, now, 0);
     int differ = 0;
@@ -150,7 +152,7 @@ int main() try {
     const auto& player = played->lead();
     assert(player.conviction.skill == -1 && !player.body && player.just_portaled_until == 0 && player.merc_self_states.empty() && player.one_shots.empty());
     assert(differ == 0);
-    std::printf("OK: a new game after another is a first game: the player, their party and the rest\n");
+    std::printf("OK: a new game after another is a first game: the player, their party, its uniques and the rest\n");
     return 0;
 } catch (const std::exception& error) {
     std::fprintf(stderr, "test_new_game_player: %s\n", error.what());

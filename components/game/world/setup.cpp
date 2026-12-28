@@ -620,6 +620,7 @@ auto World::new_game() -> void {
         loot.ground.clear();
         loot.kept.clear();
         loot.ground_level = level;
+        loot.found_uniques.clear();               // each unique may drop again (FUN_00530930 zeroes game +0x1b24)
         cues.due.clear();
         // The first join (FUN_00546270): quests the player's done or closed
         // are shut for the game (FUN_00544410, game flag 15), every quest's
@@ -644,6 +645,7 @@ auto World::new_game() -> void {
         operated.clear();
         wirt_gold.clear();
         object_events.clear();
+        fissures.clear();
         // The levels as built: no room populated (the units come again as
         // they do), doors back as they were made.
         for (const auto& [id, built] : game_data->levels) {
