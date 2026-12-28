@@ -19,7 +19,10 @@ are the code's and 21 real 1.14d saves agree with them.
   (`FUN_00568dc0`: which item gives the skill, its place in the inventory
   list from 1; 0 none; bugs.md 166). A skill id of 0x8000 or more is fatal
   (line 0x1eb). d2d: `d2s::take_places`, `Hero::charged`.
-- The played difficulty's byte (+0xa8 + difficulty): the act `| 0x80`.
+- The played difficulty's byte (+0xa8 + difficulty): the act `| 0x80`. The
+  other two stay 0, so another difficulty starts in act 1 again, and coming
+  back does too. d2d kept each difficulty's act; now `d2s::played_on`
+  (`tests/test_new_game_map.cpp`).
 - Appearance (+0x88, +0x98): sixteen `0xff`, then `SaveCharAppearance`.
 - The merc (`FUN_00568e60`): seed (+0xb3), name index less the
   Hireling.txt row's NameFirst (+0xb7), type (+0xb9), experience (+0xbb),

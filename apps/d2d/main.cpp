@@ -2085,9 +2085,7 @@ int run_windowed(std::vector<std::uint8_t>& framebuffer,
                     static_cast<Character&>(character) = character_of_save(*scene, std::size_t(csu.selected));
                     character.selected   = kSaveClassToUi[header.cls];
                     character.hardcore   = header.hardcore();
-                    if (chosen_difficulty >= 0)   // the pick is now the save's current difficulty, its act kept
-                        for (int index = 0; index < 3; ++index)
-                            character.header.difficulty[std::size_t(index)] = std::uint8_t((character.header.difficulty[std::size_t(index)] & 0x7f) | (index == chosen_difficulty ? 0x80 : 0));
+                    if (chosen_difficulty >= 0) character.header.difficulty = d2d::d2s::played_on(header.difficulty, chosen_difficulty);
                     if (!g_lan_connect.empty()) {
                         // --connect: a d2d host's game. The host plays the character and keeps it;
                         // this World only draws what the host's Views say (lan-host.md).

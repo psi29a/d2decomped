@@ -1,15 +1,26 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// What a new game takes from the character's save: its map seed.
+// What a new game takes from the character's save: its map seed and its act.
 #pragma once
 
 #include "d2s.hpp"
 
 #include <algorithm>
+#include <array>
 #include <cstddef>
 #include <cstdint>
 #include <optional>
 
 namespace d2d::d2s {
+
+// The save's difficulty bytes in a game on `difficulty`: that one's act (its low 7 bits, 5 or more act 1, FUN_0056a090)
+// with 0x80, the others 0, as FUN_00568f20 saves them. So the act is kept on the difficulty last played only.
+[[nodiscard]] inline std::array<std::uint8_t, 3> played_on(const std::array<std::uint8_t, 3>& bytes, int difficulty) {
+    const auto index = std::size_t(std::clamp(difficulty, 0, 2));
+    const int act = bytes[index] & 0x7f;
+    std::array<std::uint8_t, 3> played{};
+    played[index] = std::uint8_t(0x80 | (act < 5 ? act : 0));
+    return played;
+}
 
 // A game about to start: its difficulty, whether it's single player's (not one others join), the seed forced on it
 // (--seed) and the seed of a new map.

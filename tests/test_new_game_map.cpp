@@ -1,11 +1,12 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // test-links: d2s
-// The map a new game gets, against game.exe's FUN_0056a090 (new_game_map_cases.inc: tools/emu/new_game_map.py --inc).
+// The map and the act a new game gets, against game.exe's FUN_0056a090 and FUN_00568f20 (new_game_map_cases.inc: tools/emu/new_game_map.py --inc).
 #include <d2s.hpp>
 #include <new_game.hpp>
 
 #include <array>
 #include <cassert>
+#include <cstddef>
 #include <cstdint>
 #include <cstdio>
 #include <exception>
@@ -18,6 +19,12 @@ constexpr Load kLoads[] = {
 #define LOAD_CASES
 #include "new_game_map_cases.inc"
 #undef LOAD_CASES
+};
+
+// Difficulty, the player's act; the three bytes game.exe saves.
+struct Save { int difficulty, act; std::array<std::uint8_t, 3> played; };
+constexpr Save kSaves[] = {
+#include "new_game_map_cases.inc"
 };
 
 d2d::d2s::Header save_of(const std::array<std::uint8_t, 3>& played, std::uint32_t map_id) {
@@ -38,6 +45,21 @@ int main() try {
         const auto seed = game_map_seed(save_of(row.played, row.map_id), game);
         if (seed == row.answer) continue;
         std::printf("type %d, forced %d, difficulty %d: %#x, theirs %#x\n", row.type, row.forced, row.difficulty, unsigned(seed), unsigned(row.answer));
+        ++wrong;
+    }
+
+    // The act: the game's difficulty's byte alone is read, and it alone is written.
+    using d2d::d2s::played_on;
+    for (const auto& row : kLoads)
+        if (const auto played = played_on(row.played, row.difficulty); (played[std::size_t(row.difficulty)] & 0x7f) != row.act) {
+            std::printf("difficulty %d, byte %#x: act %d, theirs %d\n", row.difficulty, unsigned(row.played[std::size_t(row.difficulty)]), played[std::size_t(row.difficulty)] & 0x7f, row.act);
+            ++wrong;
+        }
+    for (const auto& row : kSaves) {
+        std::array<std::uint8_t, 3> before{ 0x01, 0x82, 0x03 };       // acts on the others, as d2d's older saves have them
+        before[std::size_t(row.difficulty)] = std::uint8_t(row.act);
+        if (played_on(before, row.difficulty) == row.played) continue;
+        std::printf("difficulty %d, act %d: the other difficulties' bytes differ\n", row.difficulty, row.act);
         ++wrong;
     }
 
