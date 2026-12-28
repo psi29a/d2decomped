@@ -34,7 +34,10 @@ value is modelled exactly.
 Fixed cases cover the happy walk with a terminator, an out-of-range record id
 and target id, the failing mode gate, a null argument, an unexpanded list, an
 empty record count and records whose targets end early or run past three
-words. Random cases re-roll the modes, records, ops, target lists and gates.
+words. A case may set its own `table_count`; the boundary cases declare 104,
+so record 777 and target 999 really are past the table while every other id in
+them stays inside it. Random cases re-roll the modes, records, ops, target
+lists and gates.
 
 `--mutation-check` flips one expectation per defect; some case catches each:
 `total_key_param_set`, `total_list_from_arg2`, `store_row_zeroed`,
@@ -112,7 +115,8 @@ def build(machine, case):
     for _op, targets in case["rows"].values():
         spec_ids.extend(w for w in targets if w != 0xFFFF)
     phantom_ids = list(case.get("phantom", {}).get("ids", ()))
-    case["table_count"] = max(spec_ids + phantom_ids + [0]) + 1
+    if "table_count" not in case:
+        case["table_count"] = max(spec_ids + phantom_ids + [0]) + 1
 
     case["table_base"] = machine.alloc(0xC00)
     case["rows_at"] = machine.alloc(case["table_count"] * ROW_STRIDE + 0x10)
@@ -120,7 +124,8 @@ def build(machine, case):
     machine.w32(case["table_base"] + COUNT_AT, case["table_count"])
     machine.w32(TABLES_AT, case["table_base"])
     for stat, (op, targets) in case["rows"].items():
-        plant_row(machine, case["rows_at"], stat, op, targets)
+        if stat < case["table_count"]:             # a row past the declared table is never planted
+            plant_row(machine, case["rows_at"], stat, op, targets)
 
     if case.get("arg1_null"):
         case["struct_a"] = 0
@@ -315,6 +320,7 @@ def fixed_cases():
               20: (3, [101, 102, 0xFFFF]),
               30: (7, [103, 999, 0xFFFF])},
         totals={101: 0x11110000, 102: JUNK, 103: 2, 999: 7},
+        table_count=104,                              # 999 is past the declared table: its row is null
     ))
     cases.append(base(mode_word=5))                       # the mode gate fails
     cases.append(base(arg1_null=True, records=[10],       # a null argument
@@ -330,9 +336,9 @@ def fixed_cases():
               50: (7, [101, 102, 103, 999])},            # more targets than the cap
         totals={101: 5, 102: 6, 103: 7, 999: 8},
     ))
-    cases.append(base(records=[777],                      # an id past the table
+    cases.append(base(records=[777],                      # an id past the declared table
                       count_word=1, rows={777: (6, [101, 0xFFFF])},
-                      totals={101: 9}))
+                      totals={101: 9}, table_count=104))
     return cases
 
 
