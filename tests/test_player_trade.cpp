@@ -56,7 +56,7 @@ constexpr GateCase kGateCases[] = {
 struct NamedCase {
     std::string_view kind, name;
     int level;
-    bool hardcore;
+    bool own_flag, hardcore;                      // the ear's 0x8000, and its giver's mode
     std::string_view arrives;
     int arrives_level;
     bool arrives_hardcore;
@@ -189,7 +189,9 @@ void keeps_names(const d2d::rules::Tables& tables, const NamedCase& scenario) {
     if (scenario.kind == "ear") {
         given.code = "ear";
         given.ear_level = scenario.level;
-        if (scenario.hardcore) given.flags |= kHardcoreEar;
+        // game.exe takes the giver's; an ear in play has the same (item_copy_ear_fields.py), so the copy keeps it.
+        assert(scenario.own_flag == scenario.hardcore);
+        if (scenario.own_flag) given.flags |= kHardcoreEar;
     }
     if (scenario.kind == "personal") {
         given.personalized = true;
