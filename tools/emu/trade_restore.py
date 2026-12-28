@@ -373,7 +373,7 @@ def make(**overrides):
 
 def fixed_cases():
     """A unit without a backup, each test's two answers and items that qualify."""
-    chain = [node(4, 0, first=1), node(4, 0x21, next_index=2), node(3)]
+    chain = [node(4, 0, first=1, next_index=1), node(4, 0x21, next_index=2), node(3)]
     return [
         ("no trade backup", make(backup=0)),
         ("a null unit with a backup", make(unit=0)),
@@ -396,7 +396,8 @@ def random_cases(rng, count):
                       rng.choice([0, 0, rng.randrange(0x100)])) for _ in range(rng.randrange(0, 4))]
         if len(nodes) == 1 and nodes[0]["first"] == NULL_INDEX:
             nodes.append(node(rng.choice([3, 4]), first=1))     # a second answer to walk to
-            nodes[0]["first"], nodes[1]["next_index"] = 1, rng.randrange(0, 2)
+            nodes[0]["first"], nodes[0]["next"] = 1, 1          # the walk goes on to that second node
+            nodes[1]["next"] = NULL_INDEX                       # and stops there, never back at zero
         case = make(backup=rng.choice([0x1_0000, 0, rng.randrange(0x20_0000)]),
                     unit=rng.choice([1, 1, 0]),
                     id_word=rng.choice([0x21, 0, rng.randrange(0x100)]),
