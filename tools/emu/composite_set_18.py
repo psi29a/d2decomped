@@ -238,7 +238,7 @@ def model(case, got, mutation=None):
             events = events[:1] + (("report", INCOMING_EBX, LINE_ANSWER), events[2])
 
     if stopping:
-        block, answer = got["composite_after"], REPORT_ANSWER     # nothing written; EAX is the report's
+        block, answer = got["before"], REPORT_ANSWER     # nothing written; EAX is the report's
     else:
         block = stored_block(got, case.value, mutation)
         answer = case.value if mutation == "answer_is_the_value" else (got["composite"] & MASK32)
@@ -248,7 +248,7 @@ def model(case, got, mutation=None):
         "stopped": stopping,
         "eax": answer,
         "ecx": case.value,
-        "edx": got["edx"],
+        "edx": 0,
         "ebx": INCOMING_EBX,
         "esi": INCOMING_ESI,
         "edi": INCOMING_EDI,
