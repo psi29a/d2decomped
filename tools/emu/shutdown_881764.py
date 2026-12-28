@@ -155,11 +155,10 @@ def expectation_of(case, releases, mutation=None):
         state["eax"] = mask(answers[f"release_{name}"])
 
     words = (("buffer", mask(case["buffer"])), ("device", mask(case["device"])))
-    release(*words[0])
     if mutation == "objects_released_in_the_other_order":
-        release(*words[1]), release(*words[0])
-    else:
-        release(*words[1])
+        words = (words[1], words[0])
+    release(*words[0])
+    release(*words[1])
 
     lock_flag = mask(case["lock_flag"])
     deleted = lock_flag != 0 or mutation == "lock_deletes_without_the_flag"
