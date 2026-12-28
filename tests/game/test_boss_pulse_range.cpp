@@ -7,7 +7,10 @@
 // `start`; from frame `away` until `back` the player stands 40 cells off (more
 // than near_players' 30), and Fight::monster_auras runs each frame to `end`.
 // It prints the case with `| frames`, the frames a pulse put or renewed the
-// player's Conviction list.
+// player's Conviction list. Without arguments: the reader refuses made-up bad
+// lines, then, with the game data, tests/boss_pulse_range_cases.inc (game.exe's
+// own code, boss_pulse_range.py inc 300 1) replays through the same side: a
+// boss back in reach pulses next on its grid, not at once.
 
 #include <ai.hpp>
 #include <ai/units.hpp>
@@ -23,6 +26,7 @@
 #include <skills.hpp>
 #include <world.hpp>
 
+#include <algorithm>
 #include <cstdint>
 #include <cstdio>
 #include <cstdlib>
@@ -30,6 +34,7 @@
 #include <filesystem>
 #include <fstream>
 #include <istream>
+#include <iterator>
 #include <sstream>
 #include <stdexcept>
 #include <string>
@@ -104,23 +109,60 @@ int oracle_cases(const GameData& data, World& world, const char* path) {
     return 0;
 }
 
+// Made-up lines the reader refuses, as boss_pulse_range.py's parse does: a field missing or one too many, a level
+// past 60, `away` not after `start`, `back` before `away`, `end` before `back` or past `start` + 400.
+void refused_cases() {
+    for (const char* text : { "1 1 100 120 150", "1 1 100 120 150 200 7", "1 61 100 120 150 200", "1 1 100 100 150 200",
+                              "1 1 100 120 110 200", "1 1 100 120 150 140", "1 1 100 120 150 501", "1 0 100 120 150 200" }) {
+        bool refused = false;
+        try { parse_case(text); } catch (const std::invalid_argument&) { refused = true; }
+        if (!refused) throw std::runtime_error(std::string("the reader took a bad case: ") + text);
+    }
+    std::printf("OK: the reader refuses short and long lines and cases out of range\n");
+}
+
+#include "../boss_pulse_range_cases.inc"
+
+int frozen_cases(const GameData& data, World& world) {
+    int differ = 0;
+    for (const auto& row : kBossPulseCases) {
+        const auto got = pulse_frames(data, world, { row.seq, row.level, row.start, row.away, row.back, row.end });
+        if (!std::equal(got.begin(), got.end(), std::begin(row.frames), std::begin(row.frames) + row.count)) {
+            if (++differ <= 5) std::fprintf(stderr, "differs: seq %d\n", row.seq);
+        }
+    }
+    if (differ) throw std::runtime_error(std::to_string(differ) + " of the frozen boss pulse cases differ from game.exe");
+    std::printf("OK: %zu frozen boss pulse cases match game.exe\n", std::size(kBossPulseCases));
+    return 0;
+}
+
 }  // namespace
 
 int main(int argc, char** argv) try {
     const char* mpq_dir = std::getenv("D2_MPQ_DIR");
     const char* patch = std::getenv("D2_PATCH_INSTALLER");
     const bool have_data = mpq_dir && fs::exists(fs::path(mpq_dir) / "d2data.mpq");
-    if (argc != 3 || std::string_view(argv[1]) != "--cases") {
-        if (argc == 1) {
-            std::printf("SKIP: no frozen cases yet; --cases FILE runs boss_pulse_range.py's\n");
-            return D2D_TEST_SKIPPED;
-        }
+    const bool frozen = argc == 1;
+    if (!frozen && (argc != 3 || std::string_view(argv[1]) != "--cases")) {
         std::fputs("usage: test_boss_pulse_range [--cases CASES]\n", stderr);
         return 1;
     }
-    if (!have_data) throw std::runtime_error("--cases needs D2_MPQ_DIR");
+    if (frozen) refused_cases();
+    if (!have_data) {
+        if (frozen) {
+            std::printf("SKIP: tests/boss_pulse_range_cases.inc needs D2_MPQ_DIR (Skills.txt's Conviction)\n");
+            return 0;
+        }
+        throw std::runtime_error("--cases needs D2_MPQ_DIR");
+    }
     auto data = load_game_data(fs::path(mpq_dir), patch ? fs::path(patch) : fs::path{}, 0x1234);
-    if (!data || !data->patched) throw std::runtime_error("--cases: the oracle is 1.14d's game.exe: set D2_PATCH_INSTALLER");
+    if (!data || !data->patched) {
+        if (frozen) {   // the frozen cases are 1.14d's; the reader's checks passed
+            std::printf("SKIP: tests/boss_pulse_range_cases.inc needs D2_PATCH_INSTALLER\n");
+            return 0;
+        }
+        throw std::runtime_error("--cases: the oracle is 1.14d's game.exe: set D2_PATCH_INSTALLER");
+    }
     d2d::rules::Rng rng(7);
     constexpr int kPaladin = 3;
     auto made = new_character(*data, kPaladin, "Headless", false, true, rng);
@@ -138,7 +180,7 @@ int main(int argc, char** argv) try {
     world.level = blood_moor;
     world.actor->aura = -1;
     world.actor->player.x = world.actor->player.y = 10.5f;
-    return oracle_cases(*data, world, argv[2]);
+    return frozen ? frozen_cases(*data, world) : oracle_cases(*data, world, argv[2]);
 } catch (const std::exception& error) {
     std::fprintf(stderr, "test_boss_pulse_range: %s\n", error.what());
     return 1;
