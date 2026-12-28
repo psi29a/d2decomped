@@ -148,7 +148,7 @@ def model(case, got, mutation=None):
     """What it does: read the bytes of [text, text + size) and answer the offset of the first NUL
     in them, or -1 when there is none — including for an empty window. ESI comes back as it went
     in, ECX holds the end and nothing is written."""
-    block = got["block_after"]
+    block = block_of(case)
     end = (got["block"] + case.size) & MASK32
     if mutation == "size_ignored":                   # strnlen: no window at all
         answer = answer_for(case, block, len(block))
