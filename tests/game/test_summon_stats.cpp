@@ -9,7 +9,8 @@
 // gives (`skill=level`), each through the owner's calcs at the case's levels.
 // `--summon-resist`, `--summon-level` and `--revive-life` do the same for
 // tools/emu/summon_resist.py, summon_level.py and revive_life.py.
-// Without arguments: summon_life on a few typed-in numbers, then, with the
+// Without arguments: summon_life on a few typed-in numbers, shadow_life on
+// tests/shadow_life_cases.inc, then, with the
 // game data, a Necromancer's Raise Skeleton through the real
 // Fight::summon_one (the corpse left out), its pet's max life to the 256th,
 // an Amazon's Decoy, a Raven (its MonProp stupidity's Dim Vision on a hit)
@@ -156,6 +157,11 @@ int life_checks() {
     assert(summon_life(0x100001, 300) == 0x100001 + 0x100001 / 100 * 300);   // over 0x100000: the hundredth first
     assert(summon_life(1000 * 256, 0x10001) == 1000 * 256 + 0x10001 / 100 * 1000 * 256);   // a pct over 0x10000 likewise
     assert(summon_life(4000 * 256, 3000) < 0);                        // 1,024,000 x 3,000 wraps in 32 bits, as game.exe's
+    // A Shadow's, as tools/emu/shadow_life.py runs game.exe's FUN_005d6cf0: life, Param1, level, its life.
+    constexpr int kShadowLives[][4] = {
+#include "../shadow_life_cases.inc"
+    };
+    for (const auto& [life, param1, lvl, raised] : kShadowLives) assert(d2d::rules::shadow_life(life, param1, lvl) == raised);
     std::puts("OK: a summon's life");
     return 0;
 }

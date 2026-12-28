@@ -731,6 +731,8 @@ SummonStats summon_stats(const SkillTables& skill_tables, const Skill& skill, co
 
 // Its max life in 256ths.
 int summon_life(int max_fine, int pct);
+// A Shadow's (do 49).
+[[nodiscard]] int shadow_life(int max_fine, int param1, int lvl);
 
 // Its skills: sumskill k at sumsk calc k, the ones at level 1 or more, in order, as (skill id, level).
 std::vector<std::pair<int, int>> summon_skill_levels(const SkillTables& skill_tables, const Skill& skill, const CalcEnv& env, int lvl);
