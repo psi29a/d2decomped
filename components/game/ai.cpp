@@ -3403,7 +3403,7 @@ bool monster_update(const GameData& game_data, const Level& level, Monster& mons
                     // FUN_005ccd10: srvmissilea toward the even 8 of rules::kPoisonNova at
                     // Param1 << 6, then every calc2th from the second at Param2 << 6
                     // (calc2 2: the 8 between; under 2: none), as the chest trap's. Each runs on by calc1 of its
-                    // row's loop (flag 8).
+                    // row's loop (flag 8). FUN_004e1770, the client's do 55, sends the same.
                     const auto ring = game_data.missiles.find(cast->srvmissilea);
                     const int step = d2d::rules::eval_calc(game_data.skills, cast->calc[1], {}, monster.skill, lvl);
                     const int loops = d2d::rules::eval_calc(game_data.skills, cast->calc[0], {}, monster.skill, lvl);
