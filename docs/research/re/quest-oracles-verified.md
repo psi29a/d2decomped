@@ -85,3 +85,36 @@ altar:
 
 Not covered: the voices of those credited, the chest's own drops, d2d's near
 rooms against a level of several rooms (the test's level is one room).
+
+## The Seven Tombs (Quests/a2q6.cpp)
+
+FUN_0059d5b0 sets record 0xd up, FUN_0059d450 chains to record 0xa,
+FUN_0059d300 is the balloon, FUN_0059ca50 the log (nothing before Radament's
+done). FUN_0059cb20 is what a line does: Tyrael's 302 opens the portal, then
+FUN_0059c860 credits every player in the Lair without bit 13, 3 or 4 (bits 13
+and 3, Act 3 opened), 0x59c9a0 the party of each player with bit 13 in Act 2
+(0x59c920), and 0x59c9f0 gives the rest bit 14. FUN_0059dc70 is the orifice's
+click, FUN_0059dd80 the staff placed, FUN_0059dbd0 the same for the party in
+Act 2 without quest 10's bit 0. FUN_0059d9d0 sends a stairs' user through
+each warp unit of its room, newest first.
+
+Checked: `tools/emu/quest_tombs_steps.py` and `tests/game/test_quest_tombs_steps.cpp`,
+24027 cases, the talk (FUN_0059c3c0) and the join (0x59d4f0) too. Differences:
+
+- Tyrael's 302 credits only the player he talks to in d2d: the others in the
+  Lair and the party get neither the quest nor Act 3, and no one gets bit 14.
+- Drognan's 439 is held back by the game's quest 12 flag (EDX 0xc at 0x59c61e:
+  the journal's portal is open). d2d asks quest 13's.
+- The orifice without the staff says "impossible" (0x59dd15, unit event 0x13);
+  d2d is silent. A busy player gets nothing (FUN_00535060: an item in the hand
+  among others); d2d opens the panel with one in hand.
+- d2d passes on the staff only to those on the orifice's level, and takes the
+  parts of a member who is trading, which game.exe leaves (FUN_005678a0).
+- A join by a player done with the quest sets data +0x3d (0x59d5a4), on which
+  Tyrael leaves the Lair at his first think (FUN_0059df50). d2d leaves him there.
+- With several warps in the stairs' room d2d goes through the newest;
+  game.exe goes through each, so the oldest is the last.
+
+Not covered: a portal that finds no room (d2d ends the quest all the same), the
+log state data +0x10 forces, the rooms the staff wakes (FUN_0061aed0), a click on
+an orifice its user has open, whether a room with two warps comes up in play.
