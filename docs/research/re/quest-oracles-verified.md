@@ -60,3 +60,28 @@ Checked: `tools/emu/quest_cain_steps.py` and `tests/game/test_quest_cain_steps.c
 
 Not covered: a game without the record, a player with no room, the objects'
 modes and event times, the packets, how many scrolls are out (data +0x7c).
+
+## The Tainted Sun (Quests/a2q3.cpp)
+
+FUN_0059eea0 sets record 0xa up, FUN_0059a5d0 joins (FUN_0059a570 darkens the
+act), FUN_0059a270 is the talk, FUN_0059a1c0 the balloon, FUN_0059ee00 the level
+changes, FUN_0059a100 / FUN_0059a170 the sky sent to a player in Act 2, dark or
+not. FUN_0059a7e0 is the altar: FUN_0059a680 credits those on the altar's level
+without bit 0 or 15 (bits 13 and 1), 0x59a040 each credited player's party in
+Act 2 without bit 0 or 1, 0x599fe0 gives the rest bit 14; then an amulet for
+each player who wants one, the chest and the gold.
+
+Checked: `tools/emu/quest_sun_steps.py` and `tests/game/test_quest_sun_steps.cpp`,
+24016 cases, the gold and the quest seed after it too. Differences, all at the
+altar:
+
+- game.exe credits the whole level, then the party anywhere in Act 2, and
+  gives everyone else without bit 0 or 1 bit 14. d2d looks only at the players on
+  the level, those near the altar or in the user's party, and gives no bit 14.
+- The amulets are counted over every player in the game; d2d counts those on
+  the level.
+- Bit 14 stays when bits 13 and 1 come; d2d clears it. Bit 15 shuts a player
+  out of the level's credit; d2d doesn't look at it.
+
+Not covered: the voices of those credited, the chest's own drops, d2d's near
+rooms against a level of several rooms (the test's level is one room).
