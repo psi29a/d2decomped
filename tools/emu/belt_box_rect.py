@@ -275,8 +275,9 @@ def attempt(machine, rig, spec, bend=None):
     case["bend"] = bend or ""
     plant(machine, case)
     rig.begin()
+    expectation = expected_of(machine, case)
     got = run(machine, rig, case)
-    return compare(case, rig, expected_of(machine, case), got)
+    return compare(case, rig, expectation, got)
 
 
 def mutated_check(machine, rig, spec, bend):
