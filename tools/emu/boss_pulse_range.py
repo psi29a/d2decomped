@@ -132,6 +132,9 @@ def model(case):
     return [start] + [frame for frame in range(start + 1, end + 1) if (frame - 1) % PERDELAY == 0]
 
 
+MAX_SEQ = 1_000_000  # test_boss_pulse_range's d2d::test::kMaxCases
+
+
 def gen(count, seed):
     """`seq level start away back end`: starts on and off the grid, absences across zero to several pulses."""
     rng = random.Random(seed)
@@ -153,7 +156,7 @@ def parse(line):
     if len(words) != 6 or not all(word.isdecimal() for word in words):
         return None
     seq, level, start, away, back, end = case = tuple(map(int, words))
-    ok = LEVEL[0] <= level <= LEVEL[1] and START_RANGE[0] <= start <= START_RANGE[1]
+    ok = seq <= MAX_SEQ and LEVEL[0] <= level <= LEVEL[1] and START_RANGE[0] <= start <= START_RANGE[1]
     return case if ok and start < away <= back <= end <= start + SPAN else None
 
 
@@ -227,17 +230,21 @@ def check(patches=()):
 def mutation_check():
     """game.exe against the model, then each mutant, which must differ somewhere."""
     run, differ = check()
-    assert run and not differ, (run, differ)
+    if not run or differ:
+        sys.exit(f"mismatch: {run} cases, {differ} differ")
     print(f"ok: {run} cases, game.exe pulses at the start and on the 50-frame grid with no player input")
     for patches, what in MUTATIONS:
         _, caught = check(patches)
-        assert caught, f"not caught: {what}"
+        if not caught:
+            sys.exit(f"not caught: {what}")
         print(f"caught: {what}")
 
 
 if __name__ == "__main__":
     a = sys.argv[1:]
     if len(a) == 3 and a[0] == "gen":
+        if not 0 <= int(a[1]) <= MAX_SEQ + 1:
+            sys.exit(f"gen: count 0..{MAX_SEQ + 1}")
         for one in gen(int(a[1]), int(a[2])):
             print(*one)
     elif len(a) == 2 and a[0] == "game":
