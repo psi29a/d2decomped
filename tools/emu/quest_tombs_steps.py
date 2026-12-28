@@ -33,9 +33,9 @@ FUN_0059cb20 with FUN_0059c860 (the Lair), 0x59c9a0 / 0x59c920 (the party) and
 
 What d2d answers otherwise (differs()): it credits only the one Tyrael talked to,
 says nothing at an orifice without the staff, opens one with an item in the hand,
-looks at no one off the orifice's level, leaves Tyrael standing in a game whose
-first player has done the quest, asks the wrong quest for Drognan's line, takes a trading player's parts too, and of several warps in the stairs' room
-takes the newest where game.exe's last word is the oldest. `inc` leaves those out.
+looks at no one off the orifice's level, takes a trading player's parts too, asks
+the wrong quest for Drognan's line, and of several warps in the stairs' room takes
+the newest where game.exe's last word is the oldest. `inc` leaves those out.
 """
 # gaps-runs: 0x59d300 0x59dc70 0x59d5b0 0x59ca50 0x59c860 0x59dbd0 0x59d450 0x59d9d0
 # gaps-runs: 0x59c3c0 0x59cb20 0x59dd80 0x59c810 0x5452c0 0x544760 0x543790 0x5537d0 0x540510
@@ -310,8 +310,6 @@ def differs(case, got):
     fields, out = [int(one) for one in rest], [int(one) for one in got.split()]
     if kind == "orifice":
         return fields[0] == 0 and fields[1] == fields[2]
-    if kind == "join":
-        return out[4] != 0
     if kind == "talk":                                                           # Drognan's 439 goes by the wrong quest
         npc, flags, state, arcane, summoner, _, rewarded = fields
         if npc != 177 or state != 2 or arcane == summoner or flags & 0x2100 == 0x2000:

@@ -112,10 +112,12 @@ Checked: `tools/emu/quest_tombs_steps.py` and `tests/game/test_quest_tombs_steps
   among others); d2d opens the panel with one in hand.
 - d2d passes on the staff only to those on the orifice's level, and takes the
   parts of a member who is trading, which game.exe leaves (FUN_005678a0).
-- A join by a player done with the quest sets data +0x3d (0x59d5a4), on which
-  Tyrael leaves the Lair at his first think (FUN_0059df50). d2d leaves him there.
 - With several warps in the stairs' room d2d goes through the newest;
   game.exe goes through each, so the oldest is the last.
+
+A join by a player done with the quest sets data +0x3d (0x59d5a4), on which
+Tyrael leaves the Lair at his first think (FUN_0059df50). d2d left him standing
+there; fixed, without his going being seen.
 
 Not covered: a portal that finds no room (d2d ends the quest all the same), the
 log state data +0x10 forces, the rooms the staff wakes (FUN_0061aed0), a click on
