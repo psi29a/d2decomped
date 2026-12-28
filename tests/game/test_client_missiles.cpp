@@ -209,8 +209,9 @@ std::string shared_line(const Case& given) {
     missile.seed = d2d::rules::Rng{};
     missile.seed->low = given.low; missile.seed->high = given.high;
     missile.client_seeded = true;
-    const bool by_age = kind == "do19" || kind == "do49" || kind == "do50" || kind == "do56";
-    missile.born = by_age ? kNow - std::uint32_t(given.time) * 40 : kNow;
+    const bool by_passed = kind == "do19" || kind == "do49" || kind == "do50", by_age = kind == "do56";
+    // The case's time is FUN_0064a3b0's frames passed; in Fight::missile_tick the first run, none passed, is at age 1.
+    missile.born = by_age || by_passed ? kNow - std::uint32_t(given.time + (by_passed ? 1 : 0)) * 40 : kNow;
     missile.dies = kNow + 100 * 40;
     std::vector<Missile> made;
     std::string out;
