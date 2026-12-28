@@ -15,10 +15,13 @@
 
 namespace d2d::game {
 
-// What sounds as it's made (FUN_004b9a00, no delay): on it, or, one its monster lays (spider_lays), on that monster.
-static void birth_cue(Cues& cues, const Missile& missile, std::uint32_t now_ms) {
-    const bool laid = !missile.visual_only && missile.owner >= 0;
-    cues.cue_on(laid ? unit_key(kSoundOnMonster, missile.owner) : unit_key(kSoundOnMissile, missile.sound), missile.birth_sound, now_ms, missile.x, missile.y);
+// What sounds as it's made (FUN_004b9a00, no delay): on it, or, one its monster lays (spider_lays), on that monster, where
+// it stands (0x4e2ea7).
+static void birth_cue(Cues& cues, const Missile& missile, std::span<const Monster> monsters, std::uint32_t now_ms) {
+    if (missile.birth_sound <= 0) return;
+    const auto layer = missile.visual_only || missile.owner < 0 ? monsters.end() : std::ranges::find(monsters, missile.owner, &Monster::id);
+    if (layer != monsters.end()) cues.cue_on(unit_key(kSoundOnMonster, layer->id), missile.birth_sound, now_ms, layer->unit.x, layer->unit.y);
+    else cues.cue_on(unit_key(kSoundOnMissile, missile.sound), missile.birth_sound, now_ms, missile.x, missile.y);
 }
 
 // A row's ProgSound (+0x34) plays only where a client function plays it, never on a loop of its
@@ -45,7 +48,7 @@ auto Fight::flight_sounds(std::uint32_t now_ms) -> std::vector<Flying> {
         if (missile.sound == 0) {
             missile.sound = ++missile_sounds;
             cues.cue_on(unit_key(kSoundOnMissile, missile.sound), missile.info->travel_sound, now_ms, missile.x, missile.y, missile.sound);
-            birth_cue(cues, missile, now_ms);
+            birth_cue(cues, missile, monsters, now_ms);
         }
         flying.push_back({ missile.sound, missile.dies, missile.x, missile.y, missile.info->hit_sound });
     }
@@ -67,7 +70,7 @@ auto Fight::join_pending(std::uint32_t now_ms) -> void {
         if (missile.info && missile.sound == 0) {
             missile.sound = ++missile_sounds;
             cues.cue_on(unit_key(kSoundOnMissile, missile.sound), missile.info->travel_sound, now_ms, missile.x, missile.y, missile.sound);
-            birth_cue(cues, missile, now_ms);
+            birth_cue(cues, missile, monsters, now_ms);
         }
 }
 

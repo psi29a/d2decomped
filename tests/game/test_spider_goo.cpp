@@ -93,10 +93,10 @@ int main() try {
         assert(walks(1, 5000) == 2);                    // over
         const auto& goo = laid.front();
         assert(int(std::floor(goo.x * 5)) == 25 + 2 + 2 && goo.goo_frames == 20 && goo.owner == 9 && goo.velocity_x > 0 && goo.velocity_y == 0);
-        // Each with spider_web_1 on the spider (FUN_004e2d40), once.
+        // Each with spider_web_1 on the spider, where it stands (FUN_004e2d40), once.
         rig.fight.missiles.push_back(goo);
         const auto webs = [&] {
-            return std::ranges::count_if(rig.fight.cues.due, [](const auto& cue) { return cue.sound == 0x726 && cue.unit == unit_key(kSoundOnMonster, 9); });
+            return std::ranges::count_if(rig.fight.cues.due, [&](const auto& cue) { return cue.sound == 0x726 && cue.unit == unit_key(kSoundOnMonster, 9) && cue.x == float(spider.unit.x) && cue.y == float(spider.unit.y); });
         };
         static_cast<void>(rig.fight.flight_sounds(1000));
         static_cast<void>(rig.fight.flight_sounds(1040));
