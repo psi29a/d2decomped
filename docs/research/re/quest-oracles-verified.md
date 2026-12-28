@@ -30,8 +30,10 @@ Checked: `tools/emu/quest_anya_steps.py` and `tests/game/test_quest_anya_steps.c
 - Anya's item: with game +0x6a not 3 (TCP/IP), Nightmare's table needs a
   player past level 45 and Hell's one past 65 (0x5898d9 .. 0x5898ff), else
   the table below serves. d2d goes by the difficulty alone.
-- From Harrogath into Nihlathak's levels at state 2, a player with bit 0 or 1
-  returns first (0x589e57, 0x589e6f): the quest stays open. d2d shuts it.
+
+From Harrogath into Nihlathak's levels at state 2, a player with bit 0 or 1
+returns first (0x589e57, 0x589e6f): the quest stays open. d2d shut it for
+everyone; fixed.
 
 The log asks the party for the potion under the wrong record: 0x58a270 looks up
 record 3, not 0x21, so a member's potion never shows. d2d matches.

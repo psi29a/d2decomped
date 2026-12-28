@@ -1,5 +1,5 @@
 // tools/emu/quest_anya_steps.py inc 720 1: a case line, then game.exe's answer.
-// 53 left out: the differences docs/research/re/quest-oracles-verified.md lists.
+// 52 left out: the differences docs/research/re/quest-oracles-verified.md lists.
     { "init", "0 0 5 34 37 0 0" },
     { "block 0", "1 513 20116 1" },
     { "block 1", "5 511 20119 0 520 20118 0 513 20117 0 514 20120 0 515 20121 0" },
@@ -617,6 +617,7 @@
     { "said 513 20132 0 6 6 1 0 0 0 1 1", "6 6 0 0 0 0 0 0 0 0 0 0" },
     { "reward 1 6 1 90 3664582094 3750588947", "543586361 6 2065111449 1528469228" },
     { "level 109 110 0 3 0 1 2 0", "3 0 2 0 0" },
+    { "level 109 123 8710 2 3 1 0 0", "2 3 0 0 8710" },
     { "level 109 114 10 2 0 1 1 1", "3 1 1 1 10" },
     { "join 388 0", "2 1 0 0 0" },
     { "chain 6 0", "6 1" },
