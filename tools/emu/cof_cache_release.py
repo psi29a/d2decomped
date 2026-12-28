@@ -231,10 +231,12 @@ def release(words, case, target, claim=None):
     cof_block = target if claim == "the_cof_free_takes_the_entry_itself" else after[target + COF_FIELD]
     frees_cof = flag != 0 or claim == "the_cof_is_freed_whatever_the_flag"
     swap_order = claim == "the_cof_and_the_entry_are_freed_in_the_other_order"
-    if frees_cof and not swap_order:
-        events.append(("free", cof_block, FILE_TAG, LINE_COF, 0))
+    cof_free = ("free", cof_block, FILE_TAG, LINE_COF, 0)
+    if frees_cof:
         if claim != "the_cof_field_keeps_its_pointer":
             after[target + COF_FIELD] = 0
+        if not swap_order:
+            events.append(cof_free)
 
     if previous == 0:
         after[CACHE_HEAD] = previous if claim == "the_global_takes_the_previous_entry" else nxt
@@ -247,9 +249,12 @@ def release(words, case, target, claim=None):
         after[previous + NEXT] = nxt
         after[nxt + PREV] = previous
 
+    entry_free = ("free", target, FILE_TAG, LINE_ENTRY, 0)
     if swap_order and frees_cof:
-        events.append(("free", target, FILE_TAG, LINE_ENTRY, 0))
-    events.append(("free", target, FILE_TAG, LINE_ENTRY, 0))
+        events.append(entry_free)
+        events.append(cof_free)
+    else:
+        events.append(entry_free)
     return events, after, after[CACHE_HEAD]
 
 
