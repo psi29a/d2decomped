@@ -335,7 +335,7 @@ def attempt(world, rig, machine, values, bend=None):
     events, stores, registers, stopped_by = expected_of(case, bend)
     rig.begin(case)
     got = run(machine, case)
-    return compare(case, rig, events, stores, registers, stopped_by, machine, got), stopped_by is None
+    return compare(case, rig, events, stores, registers, stopped_by, machine, got), stopped_by is not None
 
 
 def mutated_check(world, rig, machine, values, bend):
