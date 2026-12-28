@@ -31,6 +31,7 @@
 #include <cstdlib>
 #include <exception>
 #include <filesystem>
+#include <utility>
 
 using namespace d2d::game;
 
@@ -187,6 +188,24 @@ int main() try {
     const auto& right_alone = world.actor->hand_combat[0];
     const auto& left_alone = world.actor->hand_combat[1];
     assert(left_alone.phys_hi > right_alone.phys_hi && right_alone.phys_hi < world.actor->player_combat.phys_hi + 1);
+    {   // Enhanced damage (stats 18 / 17): each axe's stays on that axe (op 13), the armor's is the hero's (FUN_0057b420).
+        const auto held = items;
+        const auto enhance = [](d2d::d2s::Item& item, int percent) {
+            item.props.push_back({ d2d::d2s::kMinDamagePercent, 0, percent });
+            item.props.push_back({ d2d::d2s::kMaxDamagePercent, 0, percent });
+        };
+        enhance(*in_hand(d2d::d2s::body_location::kRightArm), 50);
+        enhance(*in_hand(d2d::d2s::body_location::kLeftArm), 70);
+        d2d::d2s::Item armor{ .code = "qui", .location = d2d::d2s::item_location::kEquipped, .slot = d2d::d2s::body_location::kTorso, .identified = true };
+        armor.durability = armor.max_durability = 20;
+        enhance(armor, 300);
+        items.push_back(std::move(armor));
+        fight.update_fighters(now);
+        for (const d2d::rules::Fighter* fighter : { &std::as_const(world.actor->player_combat), &right_alone, &left_alone })
+            assert(fighter->unit_min_pct == 300 && fighter->unit_max_pct == 300);
+        items = held;
+        fight.update_fighters(now);
+    }
     const auto attack_blow = fight.blow_fighter(data->skills.get(0));
     assert(attack_blow.phys_hi == right_alone.phys_hi);              // Attack: the right hand's alone
     const std::array<d2d::rules::SeqFrame, 4> frames{};

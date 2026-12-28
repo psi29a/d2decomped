@@ -186,6 +186,15 @@ auto Fight::player_fighter(d2d::rules::Fighter* kick ,
         auto fighter = d2d::rules::make_fighter(game_data->rules, weapon, shield, fighter_stats(sum), weapon_sum, actor->character.stats, gains,
                                           int(actor->character.panel.defense), res, boots, throwing, other_hand,
                                           actor->character.character_class == d2d::d2s::kBarbarian);
+        // The other hand's weapon keeps its own stats 17 / 18 too (op 13): not the unit's.
+        if (weapon && other_hand && !only_hand && gear_active(*other_hand))
+            if (const auto info = game_data->rules.item_info.find(other_hand->code); info != game_data->rules.item_info.end() && info->second.kind == 2) {
+                d2d::rules::StatSum other{};
+                add(other, other_hand->props);
+                for (const auto& socketed : other_hand->socketed_items) add(other, socket_props(*game_data, *other_hand, socketed));
+                fighter.unit_min_pct -= int(other[kMinDamagePercent]);
+                fighter.unit_max_pct -= int(other[kMaxDamagePercent]);
+            }
         constexpr std::array<std::size_t, 4> kFromPanel{ 0, 2, 1, 3 };   // the panel's order: fire, cold, lightning, poison
         for (std::size_t k = 0; k < 4; ++k) {                              // the totals and caps for a state's lowering (add_resist)
             fighter.res_total[k] = int(actor->character.panel.res_raw[kFromPanel[k]]);
