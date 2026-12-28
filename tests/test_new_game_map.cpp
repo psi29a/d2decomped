@@ -1,0 +1,56 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// test-links: d2s
+// The map a new game gets, against game.exe's FUN_0056a090 (new_game_map_cases.inc: tools/emu/new_game_map.py --inc).
+#include <d2s.hpp>
+#include <new_game.hpp>
+
+#include <array>
+#include <cassert>
+#include <cstdint>
+#include <cstdio>
+#include <exception>
+
+namespace {
+
+// Game type (3 single player), a seed forced, difficulty, the game's own seed; the save's three bytes and map id; game.exe's seed and act.
+struct Load { int type, forced, difficulty; std::uint32_t seed; std::array<std::uint8_t, 3> played; std::uint32_t map_id, answer; int act; };
+constexpr Load kLoads[] = {
+#define LOAD_CASES
+#include "new_game_map_cases.inc"
+#undef LOAD_CASES
+};
+
+d2d::d2s::Header save_of(const std::array<std::uint8_t, 3>& played, std::uint32_t map_id) {
+    d2d::d2s::Header save;
+    save.difficulty = played;
+    save.map_id = map_id;
+    return save;
+}
+
+}  // namespace
+
+int main() try {
+    using d2d::d2s::game_map_seed;
+    int wrong = 0;
+    for (const auto& row : kLoads) {
+        if (row.type != 3) continue;
+        d2d::d2s::NewGame game{ .difficulty = row.difficulty, .forced = {}, .fresh = row.seed };
+        if (row.forced != 0) game.forced = row.seed;
+        const auto seed = game_map_seed(save_of(row.played, row.map_id), game);
+        if (seed == row.answer) continue;
+        std::printf("type %d, forced %d, difficulty %d: %#x, theirs %#x\n", row.type, row.forced, row.difficulty, unsigned(seed), unsigned(row.answer));
+        ++wrong;
+    }
+
+    // Last played on Normal: Normal keeps its map, Nightmare picked in the box gets a new one.
+    const auto save = save_of({ 0x80, 0, 0 }, 0x111);
+    assert(game_map_seed(save, { .difficulty = 0, .forced = {}, .fresh = 0x222 }) == 0x111);
+    assert(game_map_seed(save, { .difficulty = 1, .forced = {}, .fresh = 0x222 }) == 0x222);
+    assert(game_map_seed(save, { .difficulty = 0, .forced = 0x333, .fresh = 0x222 }) == 0x333);
+    // d2d's own: a map id of 0 is no map (deviations.md improvement 2).
+    assert(game_map_seed(save_of({ 0x80, 0, 0 }, 0), { .difficulty = 0, .forced = {}, .fresh = 0x222 }) == 0x222);
+    return wrong != 0;
+} catch (const std::exception& error) {
+    std::fprintf(stderr, "test_new_game_map: %s\n", error.what());
+    return 1;
+}

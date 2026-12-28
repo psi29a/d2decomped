@@ -40,6 +40,13 @@ difficulty's low 7 bits, **5 or more becomes act 1**; a single-player
 game takes the map seed from +0xab when that difficulty's byte has 0x80
 and no seed is set. Then the hotkeys and hands.
 
+So a save's map is kept only on the difficulty it was last played on:
+Nightmare picked on a save last played on Normal gets a new map. d2d:
+`game_map_seed` (`components/d2s/new_game.hpp`), asked with the save's own
+bytes, not the header with the picked difficulty already set. Oracle:
+`tools/emu/new_game_map.py --exe <game.exe> --mutation-check`
+(`tests/test_new_game_map.cpp`).
+
 ## What this changed in d2d
 
 - `Header::active_act` clamped `& 7` to 4; it is now `& 0x7f`, and 5 or
