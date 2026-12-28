@@ -44,16 +44,22 @@ def trunc_div2(v):
 
 
 class Rig:
-    def __init__(self, machine, case):
+    def __init__(self, machine):
+        self.case = None
+        self.panel_calls = []
+        self.str_calls = []
+        self.draw_calls = []
+        machine.hook(MOUSE_X_FN, lambda e: self.case["mx"] & 0xFFFFFFFF, 0)
+        machine.hook(MOUSE_Y_FN, lambda e: self.case["my"] & 0xFFFFFFFF, 0)
+        machine.hook(PANEL_OPEN_FN, self._on_panel, 0)
+        machine.hook(STR_GET_FN, self._on_str, 0)
+        machine.hook(TIP_DRAW_FN, self._on_draw, 3)
+
+    def reset(self, case):
         self.case = case
         self.panel_calls = []
         self.str_calls = []
         self.draw_calls = []
-        machine.hook(MOUSE_X_FN, lambda e: case["mx"] & 0xFFFFFFFF, 0)
-        machine.hook(MOUSE_Y_FN, lambda e: case["my"] & 0xFFFFFFFF, 0)
-        machine.hook(PANEL_OPEN_FN, self._on_panel, 0)
-        machine.hook(STR_GET_FN, self._on_str, 0)
-        machine.hook(TIP_DRAW_FN, self._on_draw, 3)
 
     def _on_panel(self, e):
         self.panel_calls.append(e.mu.reg_read(UC_X86_REG_ECX))
@@ -71,8 +77,8 @@ class Rig:
         return 0
 
 
-def run_case(machine, case):
-    rig = Rig(machine, case)
+def run_case(machine, rig, case):
+    rig.reset(case)
     machine.w32(G_WIDTH, case["w"] & 0xFFFFFFFF)
     machine.w32(G_HEIGHT, case["h"] & 0xFFFFFFFF)
     machine.call(FUNC, limit=LIMIT, require_return=True)
@@ -155,10 +161,11 @@ def main():
         cases.append(make_case(rng))
 
     machine = emu.Emu(args.exe)
+    rig = Rig(machine)
     actuals = []
     fails = []
     for idx, case in enumerate(cases):
-        actual = run_case(machine, case)
+        actual = run_case(machine, rig, case)
         exp = predict(case)
         actuals.append((case, actual))
         if actual != exp:

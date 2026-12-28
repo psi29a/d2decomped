@@ -35,9 +35,9 @@ LIMIT = 10000
 
 
 class Rig:
-    def __init__(self, machine, find_ret, fail_alloc_at):
-        self.find_ret = find_ret
-        self.fail_alloc_at = fail_alloc_at
+    def __init__(self, machine):
+        self.find_ret = 0
+        self.fail_alloc_at = 0
         self.find_calls = []
         self.alloc_calls = []
         self.assert_line = None
@@ -46,6 +46,13 @@ class Rig:
         machine.hook(ASSERT_CALLER, self._on_assert_caller, 0)
         machine.hook(ASSERT_LOG, lambda e: 0, 0)
         machine.hook(EXIT_FN, self._on_exit, 0)
+
+    def reset(self, find_ret, fail_alloc_at):
+        self.find_ret = find_ret
+        self.fail_alloc_at = fail_alloc_at
+        self.find_calls = []
+        self.alloc_calls = []
+        self.assert_line = None
 
     def _on_find(self, e):
         self.find_calls.append(e.mu.reg_read(UC_X86_REG_EDX))
@@ -81,7 +88,7 @@ def read_id_list(machine, head):
     return vals
 
 
-def run_case(machine, case):
+def run_case(machine, rig, case):
     old_head = 0x55550000
     machine.w32(G_ROSTER_HEAD, old_head)
     existing_rec = 0
@@ -95,7 +102,7 @@ def run_case(machine, case):
             machine.w32(node + 4, head)
             head = node
         machine.w32(existing_rec + 0x38, head)
-    rig = Rig(machine, existing_rec, case["fail_alloc_at"])
+    rig.reset(existing_rec, case["fail_alloc_at"])
     machine.call(FUNC, ecx=case["roster_id"], edx=case["val"], limit=LIMIT, require_return=False)
     head_after = machine.r32(G_ROSTER_HEAD)
     if rig.assert_line is not None:
@@ -232,10 +239,11 @@ def main():
         cases.append(make_case(rng))
 
     machine = emu.Emu(args.exe)
+    rig = Rig(machine)
     actuals = []
     fails = []
     for idx, case in enumerate(cases):
-        actual = run_case(machine, case)
+        actual = run_case(machine, rig, case)
         exp = predict(case)
         actuals.append((case, actual))
         if actual != exp:

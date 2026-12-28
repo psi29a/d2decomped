@@ -41,13 +41,18 @@ def s32(v):
 
 
 class Rig:
-    def __init__(self, machine, case):
-        self.case = case
+    def __init__(self, machine):
+        self.case = None
         self.finds = []
         self.dispatches = []
         machine.hook(FIND_UNIT_FN, self._on_find, 0)
         machine.hook(START_A_FN, lambda e: self._on_dispatch("start_a", e), 5)
         machine.hook(START_B_FN, lambda e: self._on_dispatch("start_b", e), 5)
+
+    def reset(self, case):
+        self.case = case
+        self.finds = []
+        self.dispatches = []
 
     def _on_find(self, e):
         uid = e.mu.reg_read(UC_X86_REG_ECX)
@@ -63,8 +68,8 @@ class Rig:
         return 0
 
 
-def run_case(machine, case):
-    rig = Rig(machine, case)
+def run_case(machine, rig, case):
+    rig.reset(case)
     mask = machine.mu.mem_read(G_FLAG_MASK, 1)[0]
     sgpt = machine.alloc(0xC00)
     tbl = machine.alloc(max(case["n_skills"], 1) * ROW_STRIDE)
@@ -198,10 +203,11 @@ def main():
         cases.append(make_case(rng))
 
     machine = emu.Emu(args.exe)
+    rig = Rig(machine)
     actuals = []
     fails = []
     for idx, case in enumerate(cases):
-        actual = run_case(machine, case)
+        actual = run_case(machine, rig, case)
         exp = predict(case)
         actuals.append((case, actual))
         if actual != exp:

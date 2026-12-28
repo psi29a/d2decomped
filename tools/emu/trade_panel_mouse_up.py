@@ -58,21 +58,27 @@ LIMIT = 15000
 
 
 class Rig:
-    def __init__(self, machine, case, player_ptr):
-        self.case = case
+    def __init__(self, machine):
+        self.case = None
+        self.player_ptr = 0
         self.events = []
-        machine.hook(PLAYER_FN, lambda e: player_ptr, 0)
-        machine.hook(MSG_STATE_FN, lambda e: case["msg_state"], 0)
-        machine.hook(INV_CHECK_FN, lambda e: case["inv_chk"], 1)
-        machine.hook(EARLY_HIT_FN, lambda e: case["early_hit"], 0)
+        machine.hook(PLAYER_FN, lambda e: self.player_ptr, 0)
+        machine.hook(MSG_STATE_FN, lambda e: self.case["msg_state"], 0)
+        machine.hook(INV_CHECK_FN, lambda e: self.case["inv_chk"], 1)
+        machine.hook(EARLY_HIT_FN, lambda e: self.case["early_hit"], 0)
         machine.hook(CB_B8CB0, self._make_ev("b8cb0"), 0)
-        machine.hook(RECT_A_FN, lambda e: case["rect_a"], 0)
-        machine.hook(RECT_B_FN, lambda e: case["rect_b"], 0)
+        machine.hook(RECT_A_FN, lambda e: self.case["rect_a"], 0)
+        machine.hook(RECT_B_FN, lambda e: self.case["rect_b"], 0)
         machine.hook(CB_B9070, self._on_b9070, 0)
-        machine.hook(FALLBACK_CHK_FN, lambda e: case["fb_chk"], 0)
+        machine.hook(FALLBACK_CHK_FN, lambda e: self.case["fb_chk"], 0)
         machine.hook(ACTION_FN, self._on_action, 0)
         machine.hook(MSG_DONE_FN, self._on_done, 1)
         machine.hook(CB_B90B0, self._make_ev("b90b0"), 0)
+
+    def reset(self, case, player_ptr):
+        self.case = case
+        self.player_ptr = player_ptr
+        self.events = []
 
     def _make_ev(self, tag):
         def _fn(e):
@@ -93,7 +99,7 @@ class Rig:
         return 0
 
 
-def run_case(machine, case):
+def run_case(machine, rig, case):
     player = machine.alloc(0x80)
     machine.w32(player + 0x60, 0x3333)
     msg = machine.alloc(0x28)
@@ -115,7 +121,7 @@ def run_case(machine, case):
     machine.w32(G_R0, 7)
     machine.w32(G_R1, 8)
 
-    rig = Rig(machine, case, player)
+    rig.reset(case, player)
     machine.call(FUNC, msg, limit=LIMIT, require_return=True)
     return {
         "events": rig.events,
@@ -268,10 +274,11 @@ def main():
         cases.append(make_case(rng))
 
     machine = emu.Emu(args.exe)
+    rig = Rig(machine)
     actuals = []
     fails = []
     for idx, case in enumerate(cases):
-        got = run_case(machine, case)
+        got = run_case(machine, rig, case)
         actual = (got["events"], got["g"], got["msg_flags"])
         exp = predict(case, got["msg"])
         actuals.append((case, got["msg"], actual))

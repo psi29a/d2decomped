@@ -34,6 +34,9 @@ class Rig:
         self.allocs = []
         machine.hook(ALLOC_FN, self._on_alloc, 2)
 
+    def reset(self):
+        self.allocs = []
+
     def _on_alloc(self, e):
         size = e.mu.reg_read(UC_X86_REG_ECX)
         tag = e.mu.reg_read(UC_X86_REG_EDX)
@@ -57,8 +60,8 @@ def read_utf16z(machine, ptr):
     return out.decode("utf-16-le")
 
 
-def run_case(machine, case):
-    rig = Rig(machine)
+def run_case(machine, rig, case):
+    rig.reset()
     src = machine.alloc(0x28)
     for i, text in enumerate(case["lines"]):
         raw = text.encode("utf-16-le") + bytes(2)
@@ -145,10 +148,11 @@ def main():
         cases.append(make_case(rng))
 
     machine = emu.Emu(args.exe)
+    rig = Rig(machine)
     actuals = []
     fails = []
     for idx, case in enumerate(cases):
-        actual = run_case(machine, case)
+        actual = run_case(machine, rig, case)
         exp = predict(case)
         actuals.append((case, actual))
         if actual != exp:

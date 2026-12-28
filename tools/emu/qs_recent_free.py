@@ -41,6 +41,9 @@ class Rig:
         machine.slots[leave_stub] = ("LeaveCriticalSection", self._on_leave)
         machine.hook(FREE_FN, self._on_free, 2)
 
+    def reset(self):
+        self.events = []
+
     def _on_enter(self, e):
         self.events.append(("enter", e.arg(0)))
         return 0, 1
@@ -56,8 +59,8 @@ class Rig:
         return 0
 
 
-def run_case(machine, case):
-    rig = Rig(machine)
+def run_case(machine, rig, case):
+    rig.reset()
     obj = machine.alloc(0x900)
     nodes = []
     for _ in range(case["n_nodes"]):
@@ -144,10 +147,11 @@ def main():
         cases.append(make_case(rng))
 
     machine = emu.Emu(args.exe)
+    rig = Rig(machine)
     results = []
     fails = []
     for idx, case in enumerate(cases):
-        got = run_case(machine, case)
+        got = run_case(machine, rig, case)
         exp = predict(got["obj"], got["nodes"])
         actual = (got["events"], got["head_after"])
         results.append((got, actual))

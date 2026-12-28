@@ -111,6 +111,7 @@ def model(case, game_addr, unit_addr, pd1_addr, partner_addr, pd2_addr, mutant=N
             events.append(("unit_find", game_addr, 0, interact_id & 0xFFFFFFFF))
             if has_partner:
                 events.append(("player_data", unit_addr))
+                out_state = pd1_s16 & 0xFFFFFFFF
                 events.append(("player_data", partner_addr))
                 fast_ok = (pd1_s16 in (1, 2)) and (pd2_s16 in (1, 2))
                 ready = fast_ok
@@ -307,7 +308,7 @@ def run_suite(engine, cases, mutant=None):
         engine.w32(pd2_addr + 0x58, 0x22222222)
 
         engine.call(FUNC, 0, 0, ecx=game_addr, edx=unit_addr, limit=LIMIT)
-        out_state = state_val & 0xFFFFFFFF if state_val == 16 else engine.r32(pd1_addr + 0x50)
+        out_state = engine.r32(pd1_addr + 0x50)
         got = (
             out_state,
             engine.r32(unit_addr + 0xC8),

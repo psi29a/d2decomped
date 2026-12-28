@@ -49,8 +49,8 @@ def c_div(a, b):
 
 
 class Rig:
-    def __init__(self, machine, case):
-        self.case = case
+    def __init__(self, machine):
+        self.case = None
         self.assert_line = None
         self.events = []
         machine.hook(ASSERT_CALLER, self._on_assert_caller, 0)
@@ -62,6 +62,11 @@ class Rig:
         machine.hook(GET_X_FN, self._on_get_x, 0)
         machine.hook(GET_Y_FN, self._on_get_y, 0)
         machine.hook(WALK_FN, self._on_walk, 1)
+
+    def reset(self, case):
+        self.case = case
+        self.assert_line = None
+        self.events = []
 
     def _on_assert_caller(self, e):
         self.assert_line = e.arg(0)
@@ -106,8 +111,8 @@ class Rig:
         return 0
 
 
-def run_case(machine, case):
-    rig = Rig(machine, case)
+def run_case(machine, rig, case):
+    rig.reset(case)
     click = machine.alloc(0x28)
     machine.w32(click + 0x00, case["flags"])
     machine.w32(click + 0x04, case["player"])
@@ -256,10 +261,11 @@ def main():
         cases.append(make_case(rng))
 
     machine = emu.Emu(args.exe)
+    rig = Rig(machine)
     actuals = []
     fails = []
     for idx, case in enumerate(cases):
-        actual = run_case(machine, case)
+        actual = run_case(machine, rig, case)
         exp = predict(case)
         actuals.append((case, actual))
         if actual != exp:

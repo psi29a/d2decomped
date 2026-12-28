@@ -39,6 +39,9 @@ class Rig:
         self.notifies = []
         machine.hook(NOTIFY_FN, self._on_notify, 1)
 
+    def reset(self):
+        self.notifies = []
+
     def _on_notify(self, e):
         cl = e.mu.reg_read(UC_X86_REG_ECX) & 0xFF
         edx = e.mu.reg_read(UC_X86_REG_EDX)
@@ -47,8 +50,8 @@ class Rig:
         return 0
 
 
-def run_case(machine, case):
-    rig = Rig(machine)
+def run_case(machine, rig, case):
+    rig.reset()
     rec = machine.alloc(0x10)
     machine.mu.mem_write(rec, struct.pack("<h", case["skill_id"]))
     for i, v in enumerate(case["picker"]):
@@ -176,10 +179,11 @@ def main():
         cases.append(make_case(rng))
 
     machine = emu.Emu(args.exe)
+    rig = Rig(machine)
     actuals = []
     fails = []
     for idx, case in enumerate(cases):
-        actual = run_case(machine, case)
+        actual = run_case(machine, rig, case)
         exp = predict(case)
         actuals.append((case, actual))
         if actual != exp:

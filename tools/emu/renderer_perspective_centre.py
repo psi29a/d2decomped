@@ -34,15 +34,20 @@ LIMIT = 2000
 
 
 class Rig:
-    def __init__(self, machine, slot_ret):
+    def __init__(self, machine):
         self.assert_line = None
         self.slot_calls = []
-        self.slot_ret = slot_ret
+        self.slot_ret = 0
         machine.hook(ASSERT_CALLER, self._on_assert_caller, 0)
         machine.hook(ASSERT_LOG, lambda e: 0, 0)
         machine.hook(EXIT_FN, self._on_exit, 0)
         self.slot_stub = emu.STUB + 16 * (len(machine.slots) + 1)
         machine.slots[self.slot_stub] = ("slot_60", self._on_slot)
+
+    def reset(self, slot_ret):
+        self.assert_line = None
+        self.slot_calls = []
+        self.slot_ret = slot_ret
 
     def _on_assert_caller(self, e):
         self.assert_line = e.arg(0)
@@ -59,8 +64,8 @@ class Rig:
         return self.slot_ret, 0
 
 
-def run_case(machine, case):
-    rig = Rig(machine, case["slot_ret"])
+def run_case(machine, rig, case):
+    rig.reset(case["slot_ret"])
     vtable = machine.alloc(0x80)
     machine.w32(vtable + 0x60, rig.slot_stub)
     machine.w32(G_MODE, case["mode"])
@@ -155,10 +160,11 @@ def main():
         cases.append(make_case(rng))
 
     machine = emu.Emu(args.exe)
+    rig = Rig(machine)
     actuals = []
     fails = []
     for idx, case in enumerate(cases):
-        actual = run_case(machine, case)
+        actual = run_case(machine, rig, case)
         exp = predict(case)
         actuals.append((case, actual))
         if actual != exp:

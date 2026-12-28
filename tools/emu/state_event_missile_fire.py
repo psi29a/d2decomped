@@ -42,20 +42,27 @@ LIMIT = 15000
 
 
 class Rig:
-    def __init__(self, machine, case, stat_row_ptr, srow_ptr):
+    def __init__(self, machine):
+        self.case = None
+        self.stat_row_ptr = 0
+        self.srow_ptr = 0
+        self.spawns = []
+        self.overlays = []
+        machine.hook(CASTER_FN, lambda e: self.case["caster"], 0)
+        machine.hook(CHECK_FN, lambda e: self.case["check_ok"], 0)
+        machine.hook(STAT_ROW_FN, lambda e: self.stat_row_ptr, 0)
+        machine.hook(SKILL_ROW_FN, lambda e: self.srow_ptr, 0)
+        machine.hook(GET_X_FN, lambda e: self.case["cx"] & 0xFFFFFFFF, 0)
+        machine.hook(GET_Y_FN, lambda e: self.case["cy"] & 0xFFFFFFFF, 0)
+        machine.hook(SPAWN_FN, self._on_spawn, 0)
+        machine.hook(OV_ADD_FN, self._on_ov, 6)
+
+    def reset(self, case, stat_row_ptr, srow_ptr):
         self.case = case
         self.stat_row_ptr = stat_row_ptr
         self.srow_ptr = srow_ptr
         self.spawns = []
         self.overlays = []
-        machine.hook(CASTER_FN, lambda e: case["caster"], 0)
-        machine.hook(CHECK_FN, lambda e: case["check_ok"], 0)
-        machine.hook(STAT_ROW_FN, lambda e: stat_row_ptr, 0)
-        machine.hook(SKILL_ROW_FN, lambda e: srow_ptr, 0)
-        machine.hook(GET_X_FN, lambda e: case["cx"] & 0xFFFFFFFF, 0)
-        machine.hook(GET_Y_FN, lambda e: case["cy"] & 0xFFFFFFFF, 0)
-        machine.hook(SPAWN_FN, self._on_spawn, 0)
-        machine.hook(OV_ADD_FN, self._on_ov, 6)
 
     def _on_spawn(self, e):
         blk = e.read(e.mu.reg_read(UC_X86_REG_ECX), 0x5C)
@@ -70,7 +77,7 @@ class Rig:
         return 0
 
 
-def run_case(machine, case):
+def run_case(machine, rig, case):
     mask = machine.mu.mem_read(G_MASK, 1)[0]
     sgpt = machine.alloc(0xC00)
     machine.w32(sgpt + 0xB6C, case["n_missiles"])
@@ -87,7 +94,7 @@ def run_case(machine, case):
         machine.mu.mem_write(srow + 0xEA, struct.pack("<h", case["missile_id"]))
         machine.mu.mem_write(srow + 0x110, struct.pack("<h", case["ov_id"]))
 
-    rig = Rig(machine, case, stat_row, srow)
+    rig.reset(case, stat_row, srow)
     eax = machine.call(
         FUNC,
         target, 0, case["skill_id"], case["slvl"],
@@ -219,10 +226,11 @@ def main():
         cases.append(make_case(rng))
 
     machine = emu.Emu(args.exe)
+    rig = Rig(machine)
     actuals = []
     fails = []
     for idx, case in enumerate(cases):
-        actual = run_case(machine, case)
+        actual = run_case(machine, rig, case)
         exp = predict(case)
         actuals.append((case, actual))
         if actual != exp:

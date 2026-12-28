@@ -41,8 +41,8 @@ LIMIT = 4000
 
 
 class Rig:
-    def __init__(self, machine, case):
-        self.case = case
+    def __init__(self, machine):
+        self.case = None
         self.assign_calls = []
         self.events = []
         self.hwnd_seq = 0
@@ -51,6 +51,12 @@ class Rig:
         machine.hook(UNREG_FN, self._on_unreg, 1)
         machine.hook(CONTROLS_SET_FN, self._on_set, 0)
         machine.slots[machine.r32(IAT_GET_TICK)] = ("GetTickCount", self._on_tick)
+
+    def reset(self, case):
+        self.case = case
+        self.assign_calls = []
+        self.events = []
+        self.hwnd_seq = 0
 
     def _on_assign(self, e):
         ecx = e.mu.reg_read(UC_X86_REG_ECX)
@@ -80,8 +86,8 @@ class Rig:
         return self.case["tick"], 0
 
 
-def run_case(machine, case):
-    rig = Rig(machine, case)
+def run_case(machine, rig, case):
+    rig.reset(case)
     table = machine.alloc(16 * 10)
     machine.w32(table + case["slot_idx"] * 10, case["slot_val"])
     machine.w32(G_TABLE_PTR, table)
@@ -188,10 +194,11 @@ def main():
         cases.append(make_case(rng))
 
     machine = emu.Emu(args.exe)
+    rig = Rig(machine)
     actuals = []
     fails = []
     for idx, case in enumerate(cases):
-        actual = run_case(machine, case)
+        actual = run_case(machine, rig, case)
         exp = predict(case)
         actuals.append((case, actual))
         if actual != exp:

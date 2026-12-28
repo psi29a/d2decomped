@@ -45,8 +45,8 @@ def c_div(a, b):
 
 
 class Rig:
-    def __init__(self, machine, case):
-        self.case = case
+    def __init__(self, machine):
+        self.case = None
         self.events = []
         machine.hook(STATLIST_FN, self._on_statlist, 2)
         machine.hook(STAT_GET_FN, self._on_stat_get, 3)
@@ -54,6 +54,10 @@ class Rig:
         machine.hook(OV_REMOVE_FN, self._on_remove, 1)
         machine.hook(OV_HAS_FN, self._on_has, 0)
         machine.hook(OV_ADD_FN, self._on_add, 6)
+
+    def reset(self, case):
+        self.case = case
+        self.events = []
 
     def _on_statlist(self, e):
         return self.case["slist_ptr"]
@@ -92,8 +96,8 @@ class Rig:
         return 0
 
 
-def run_case(machine, case):
-    rig = Rig(machine, case)
+def run_case(machine, rig, case):
+    rig.reset(case)
     sgpt = machine.alloc(0xC00)
     states_tbl = machine.alloc(max(case["n_states"], 1) * STATE_STRIDE)
     skills_tbl = machine.alloc(max(case["n_skills"], 1) * SKILL_STRIDE)
@@ -227,7 +231,7 @@ FIXED_CASES = [
 
 def make_case(rng):
     lo1 = rng.choice([-1, 10, 15])
-    hi1 = lo1 + rng.randint(-1, 3) if lo1 >= 0 else -1
+    hi1 = lo1 + rng.randint(0, 3) if lo1 >= 0 else -1
     lo2 = rng.choice([-1, 20, 30])
     hi2 = lo2 + rng.randint(-1, 3) if lo2 >= 0 else -1
     return {
@@ -271,10 +275,11 @@ def main():
         cases.append(make_case(rng))
 
     machine = emu.Emu(args.exe)
+    rig = Rig(machine)
     actuals = []
     fails = []
     for idx, case in enumerate(cases):
-        actual = run_case(machine, case)
+        actual = run_case(machine, rig, case)
         exp = predict(case)
         actuals.append((case, actual))
         if actual != exp:

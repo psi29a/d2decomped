@@ -40,8 +40,8 @@ LIMIT = 15000
 
 
 class Rig:
-    def __init__(self, machine, case):
-        self.case = case
+    def __init__(self, machine):
+        self.case = None
         self.events = []
         machine.hook(STRLEN_FN, self._on_strlen, 1)
         machine.hook(STRCPY_FN, self._on_strcpy, 3)
@@ -52,6 +52,10 @@ class Rig:
         machine.hook(NOTIFY_PLR_FN, self._on_notify, 1)
         machine.hook(GET_FRAME_FN, self._on_get_frame, 1)
         machine.hook(SCHED_EVT_FN, self._on_sched, 4)
+
+    def reset(self, case):
+        self.case = case
+        self.events = []
 
     def _on_strlen(self, e):
         return self.case["msg_len"] & 0xFFFFFFFF
@@ -91,8 +95,8 @@ class Rig:
         return 0
 
 
-def run_case(machine, case):
-    rig = Rig(machine, case)
+def run_case(machine, rig, case):
+    rig.reset(case)
     game = machine.alloc(0x100)
     machine.w32(game + 0x1C, 0x7001)
     machine.w32(game + 0xA8, case["game_frame"])
@@ -242,10 +246,11 @@ def main():
         cases.append(make_case(rng))
 
     machine = emu.Emu(args.exe)
+    rig = Rig(machine)
     actuals = []
     fails = []
     for idx, case in enumerate(cases):
-        got = run_case(machine, case)
+        got = run_case(machine, rig, case)
         actual = (got["ret"], got["events"], got["plr_msg"], got["plr_flags"])
         exp = predict(case, got["game"], got["player"])
         actuals.append((case, got["game"], got["player"], actual))

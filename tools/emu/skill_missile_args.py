@@ -26,10 +26,14 @@ LIMIT = 2000
 
 
 class Rig:
-    def __init__(self, machine, ret_val):
+    def __init__(self, machine):
+        self.calls = []
+        self.ret_val = 0
+        machine.hook(CALLEE, self._on_callee, 0)
+
+    def reset(self, ret_val):
         self.calls = []
         self.ret_val = ret_val
-        machine.hook(CALLEE, self._on_callee, 0)
 
     def _on_callee(self, e):
         ecx = e.mu.reg_read(UC_X86_REG_ECX)
@@ -39,8 +43,8 @@ class Rig:
         return self.ret_val
 
 
-def run_case(machine, case):
-    rig = Rig(machine, case["ret_val"])
+def run_case(machine, rig, case):
+    rig.reset(case["ret_val"])
     eax = machine.call(
         FUNC,
         case["s1"], case["s2"], case["s3"], case["s4"], case["s5"], case["s6"],
@@ -140,10 +144,11 @@ def main():
         cases.append(make_case(rng))
 
     machine = emu.Emu(args.exe)
+    rig = Rig(machine)
     actuals = []
     fails = []
     for idx, case in enumerate(cases):
-        actual = run_case(machine, case)
+        actual = run_case(machine, rig, case)
         exp = predict(case)
         actuals.append((case, actual))
         if actual != exp:
