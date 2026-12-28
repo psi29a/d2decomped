@@ -2860,7 +2860,9 @@ bool monster_update(const GameData& game_data, const Level& level, Monster& mons
                         const auto [aim_x, aim_y] = d2d::rules::kNovaRing[std::size_t(k)];
                         const std::size_t had = missiles.size();
                         andariel_missile(game_data, monster, tower->srvmissilea, float(aim_x), float(aim_y), now_ms, missiles, lvl, tower);
-                        if (missiles.size() > had) missiles.back().aim_at = offset_target(unit.x, unit.y, aim_x, aim_y);
+                        if (missiles.size() == had) continue;
+                        missiles.back().aim_at = offset_target(unit.x, unit.y, aim_x, aim_y);
+                        missiles.back().motion = { { 0, 0, 120 }, { 0, 0, -6 } };   // FUN_004e21d0, the client's: down from the spire's top to the ground
                     }
                 monster.seq_once = true;
             } else if (skill("GargoyleTrap")) {                               // srvdofunc 93 (FUN_005cc050; the client's own do 51, FUN_004e1120): srvmissilea shafire3 square on at its target

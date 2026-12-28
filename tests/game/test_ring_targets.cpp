@@ -124,7 +124,9 @@ int main() try {
             monster_update(*data, here, pack[0], player, rng, frame * 40, 0.04f, crowd, shots, pack);
         assert(shots.size() == 64);
         assert(nova_ring(shots, pack[0].unit.x, pack[0].unit.y));
-        std::puts("OK: Arcane Tower's nova aims round its ring");
+        // Each starts 120 up and falls 6 a frame (FUN_004e21d0).
+        assert(std::ranges::all_of(shots, [](const Missile& shot) { return shot.motion.position[2] == 120 && shot.motion.velocity[2] == -6; }));
+        std::puts("OK: Arcane Tower's nova aims round its ring, down from the spire's top");
     }
 
     d2d::rules::Rng made_rng{ 7 };
