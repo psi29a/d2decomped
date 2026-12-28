@@ -233,7 +233,7 @@ def model(case, got, mutation=None):
             events = events[:2] + (("exit", 0),)
 
     if stopping:
-        block, answer = got["widget_after"], REPORT_ANSWER   # nothing is written, EAX is the report's
+        block, answer = got["before"], REPORT_ANSWER   # nothing is written, EAX is the report's
     else:
         block = _stored_block(got, case.value, mutation)
         answer = 1 if mutation == "answer_clobbered" else INCOMING_EAX
@@ -242,8 +242,8 @@ def model(case, got, mutation=None):
         "events": events,
         "stopped": stopping,
         "eax": answer,
-        "ecx": got["ecx"],
-        "edx": got["edx"],
+        "ecx": 0 if case.null_widget else got["widget"],
+        "edx": case.value,
         "ebx": INCOMING_EBX,
         "esi": INCOMING_ESI,
         "edi": INCOMING_EDI,
