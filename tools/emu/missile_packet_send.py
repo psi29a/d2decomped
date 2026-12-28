@@ -310,7 +310,8 @@ def verify(machine, world, case, claim=None):
     faulted = False
     try:
         machine.call(FUNC, 0 if case["unit_null"] else case["unit"], case["flag"],
-                     ecx=case["client"], edx=case["edx"], limit=CALL_LIMIT)
+                     ecx=case["client"], edx=case["edx"], limit=CALL_LIMIT,
+                     require_return=True)
     except RuntimeError:
         faulted = True
     want_log, _ = expected(machine, case, claim)
