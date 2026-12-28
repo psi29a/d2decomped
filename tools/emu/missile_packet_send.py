@@ -94,6 +94,7 @@ LOOKUP = 0x552FD0              # FUN_00552fd0: fastcall, and its ECX never read
 STAT_VALUE = 0x625480          # unit_stat_value(unit, stat id, layer): ret 0xc
 QUEUE = 0x53B280               # FUN_0053b280, the S->C packet queue: ret 8
 STAT_ID = 0x148
+FAULT_EIP = 0x59FF4B             # the row flag read that faults on an unmapped row
 
 UNIT_SIZE = 0x60
 DATA_SIZE = 0x60
@@ -307,15 +308,19 @@ def verify(machine, world, case, claim=None):
     world.lookup_answer = case["lookup"]
     world.stat_value = case["stat"]
     world.log.clear()
+    # The model reads the planted row flag, so it runs before the call can
+    # touch that byte.
+    want_log, _ = expected(machine, case, claim)
+    model_faults = bool(want_log) and want_log[-1][0] == FAULT
     faulted = False
     try:
         machine.call(FUNC, 0 if case["unit_null"] else case["unit"], case["flag"],
                      ecx=case["client"], edx=case["edx"], limit=CALL_LIMIT,
                      require_return=True)
-    except RuntimeError:
+    except RuntimeError as err:
+        if not str(err).startswith(f"emu fault at {FAULT_EIP:08x}:"):
+            raise CaseFailure(f"the run stopped before returning: {err}") from None
         faulted = True
-    want_log, _ = expected(machine, case, claim)
-    model_faults = bool(want_log) and want_log[-1][0] == FAULT
     if model_faults != faulted:
         raise CaseFailure(f"the model{' reads an unmapped row' if model_faults else ' sees a send'} "
                           f"but the run {'faulted' if faulted else 'did not'}")
