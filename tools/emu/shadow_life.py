@@ -12,12 +12,16 @@ Real: the function, its percent (FUN_00483360). Answered here: the life read (FU
 import argparse
 
 import emu
+from _game_world import signed
 from _mutants import mutant, report
 
 
 def percent(value, times, over):
-    """FUN_00483360 on these inputs: the value above 0x100000 is divided first."""
-    return value // over * times if value > 0x100000 else value * times // over
+    """FUN_00483360 on these inputs: the value above 0x100000 is divided first; each product wraps at 32 bits."""
+    if value > 0x100000:
+        return signed(value // over * times)
+    product = signed(value * times)
+    return abs(product) // over * (-1 if product < 0 else 1)
 
 
 def model(life, param, level):
