@@ -2,8 +2,9 @@
 // test-links: game
 // A player's casts lay what only a client shows (components/game/fight/client_casts.cpp), on the real tables: a curse's
 // ring and Mind Blast's from their do, the necromancer's flashes from their start, Sanctuary's gleams each frame,
-// Shiver Armor's ice and Blaze's fires. What each lays where is test_client_missiles' and test_player_shows', against game.exe.
+// Shiver Armor's ice and Blaze's fires; and a monster's breath. What each lays where is test_client_missiles' and test_player_shows', against game.exe.
 
+#include <ai.hpp>
 #include <ai/units.hpp>
 #include <character.hpp>
 #include <character_store.hpp>
@@ -26,6 +27,7 @@
 #include <exception>
 #include <filesystem>
 #include <tuple>
+#include <utility>
 #include <vector>
 
 using namespace d2d::game;
@@ -159,6 +161,40 @@ int main() try {
     std::printf("%td fires: %td small, %td medium, %td big\n", laid_fires, small, medium, big);
     assert(laid_fires >= 20 && small > 0 && medium > 0 && big > 0 && small + medium + big == laid_fires);
     for (const auto& fire : fight.missiles) assert(fire.unseen == (fire.info->name == "blaze") && fire.visual_only != fire.unseen);
+
+    // A monster's breath (FUN_004af4c0): two flames each frame of its mode, DiabLight's one from its action while state 0xc holds.
+    const auto breathes = [&](const char* id, const char* skill, const char* mode) {
+        auto breather = make_monster(*data, data->monsters.row(id), from + 3, from, rng, 0);
+        breather.id = 77;
+        breather.skill = data->skills.by_name.at(skill);
+        breather.mode = mode;
+        breather.unit.mode_ms = now;
+        breather.breath_aim = { now, std::pair{ from, from } };
+        return breather;
+    };
+    const auto flames = [&](Monster& breather) {
+        now += kFrame;
+        fight.pending.clear();
+        fight.monster_shows(breather, now);
+        for (const auto& flame : fight.pending) assert(flame.visual_only && flame.velocity_x < 0 && flame.dies > flame.born);
+        return fight.pending.size();
+    };
+    auto shaman = breathes("fetishshaman1", "FetishInferno", "A1");
+    for (int frame = 0; frame < 20; ++frame) assert(flames(shaman) == 2);
+    shaman.frozen_until = now + 2 * kFrame;
+    assert(flames(shaman) == 0 && flames(shaman) == 2);
+    shaman.unit.mode_ms = now;                              // another mode
+    assert(flames(shaman) == 0 && !shaman.breath_aim);
+    auto diablo = breathes("diablo", "DiabLight", "SC");
+    assert(flames(diablo) == 0);
+    diablo.landed.skill = diablo.skill;
+    assert(flames(diablo) == 1);
+    diablo.breath = diablo.skill;
+    diablo.breath_state = true;
+    assert(flames(diablo) == 1 && flames(diablo) == 1);
+    diablo.breath_state = false;
+    assert(flames(diablo) == 0);
+    std::puts("OK: a breath's flames, the client's own each frame");
     return 0;
 } catch (const std::exception& error) {
     std::fprintf(stderr, "test_cast_sights: %s\n", error.what());

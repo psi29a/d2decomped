@@ -468,6 +468,9 @@ struct Monster {
     int breath = -1;
     std::uint32_t breath_until = 0, breath_next = 0;
     bool breath_state = false;
+    // A breath's mode under way (its mode_ms) and where it's aimed, for the client's flames (Fight::monster_shows).
+    struct BreathAim { std::uint32_t mode_ms = 0; std::optional<std::pair<float, float>> target; };
+    std::optional<BreathAim> breath_aim;
     // Act 4's: Diablo's kept point (his leader word, kind 10: his own spot at
     // his first think, FUN_0058ef40); a knight's Bone Armor up since its
     // think, and its absorb pool (stat 132, the cast's aurastat calc, in 256ths).

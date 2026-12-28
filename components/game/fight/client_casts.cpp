@@ -62,6 +62,25 @@ void show_laid(Fight& fight, const Level& level, std::uint32_t now_ms) {
     std::ranges::move(fires, std::back_inserter(fight.pending));
 }
 
+// FUN_004af4c0: a breath's cltdofunc each frame of its mode, whatever the server's own pace; DiabLight's (srvdofunc 152) at its
+// action, then while state 0xc holds. The server's go unseen and unheard.
+void breath_flames(Fight& fight, Monster& monster, bool landed, std::uint32_t now_ms) {
+    const auto* skill = fight.game_data->skills.get(monster.skill);
+    if (!skill || !client_breathes(*skill) || !monster.alive() || monster.unit.mode_ms != monster.breath_aim->mode_ms) {
+        monster.breath_aim.reset();
+        return;
+    }
+    for (auto& missile : fight.missiles)
+        if (missile.owner == monster.id && missile.unseen && missile.sound == 0) missile.sound = ++fight.missile_sounds;
+    if (!fight.level || !monster.breath_aim->target || now_ms < monster.frozen_until) return;
+    if (skill->clt_do_func == 56 && !landed && (monster.breath < 0 || !monster.breath_state)) return;
+    const auto& unit = monster.unit;
+    const int lvl = skill_level(*fight.game_data, monster, skill->id);
+    monster_do_shows({ *fight.game_data, *fight.level, fight.pending, now_ms }, *skill,
+                     { unit.x, unit.y, subtile(monster.breath_aim->target->first), subtile(monster.breath_aim->target->second), lvl, unit.facing.now },
+                     d2d::rules::eval_calc(fight.game_data->skills, skill->calc[0], {}, skill->id, lvl), seed_of(*fight.level, monster.unit), fight.quakes);
+}
+
 }  // namespace
 
 auto Fight::lay_sight(const std::string& name, int lvl, float x, float y, std::uint32_t now_ms) -> Missile* {
@@ -80,13 +99,14 @@ auto Fight::sheds_blood(Monster& monster, int count, bool seldom, std::uint32_t 
 auto Fight::monster_shows(Monster& monster, std::uint32_t now_ms) -> void {
     const auto landed = std::exchange(monster.landed, {});
     if (landed.skill >= 0) monster.unit.cast_light = 0;
+    if (monster.breath_aim) breath_flames(*this, monster, landed.skill >= 0, now_ms);
     if (!level || (monster.skill_sound < 0 && landed.skill < 0)) return;
     const SightLayer sights{ *game_data, *level, missiles, now_ms };
     auto& unit = monster.unit;
     if (const auto* started = monster.skill_sound >= 0 ? game_data->skills.get(monster.skill_sound) : nullptr)
         monster_start_shows(sights, *started, { unit.x, unit.y, monster.skill_x, monster.skill_y, d2d::game::skill_level(*game_data, monster, started->id), unit.facing.now });
     const auto* done = landed.skill >= 0 ? game_data->skills.get(landed.skill) : nullptr;
-    if (!done) return;
+    if (!done || client_breathes(*done)) return;
     const int lvl = d2d::game::skill_level(*game_data, monster, done->id);
     monster_do_shows(sights, *done, { landed.from_x, landed.from_y, landed.to_x, landed.to_y, lvl, unit.facing.now },
                      d2d::rules::eval_calc(game_data->skills, done->calc[0], {}, done->id, lvl), seed_of(*level, unit), quakes);

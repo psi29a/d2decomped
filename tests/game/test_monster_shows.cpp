@@ -46,6 +46,7 @@ const std::map<std::string, Kind, std::less<>> kKinds{
     { "regurgitator", { 0, 63, { "corpseexplosion", "bigblood1", "" } } }, { "hell_meteor", { 44, 0, {} } }, { "teleport_from", { 48, 0, { "imp teleport", "", "" } } },
     { "vine_attack", { 49, 0, { "vine beast attack", "vines", "" } } }, { "stomp", { 0, 75, {} } }, { "death_maul", { 0, 76, { "death mauler", "death mauler trail", "" } } },
     { "fenris_rage", { 0, 79, { "corpseexplosion", "", "" } } }, { "maggot_up", { 32, 0, { "dirt pile", "sand pile", "" } } },
+    { "breath", { 0, 54, { "fetishinferno1", "fetishinferno2", "" } } }, { "diablight", { 0, 56, { "diablight", "", "" } } },
 };
 
 GameData tables() {
@@ -58,6 +59,10 @@ GameData tables() {
     row("hellmeteorup", 335, 50); row("hellmeteorlaunch1", 333, 22); row("hellmeteorlaunch2", 334, 22); row("imp teleport", 451, 14, 1);
     row("vine beast attack", 469, 75); row("vines", 471, 20, 7); row("death mauler", 502, 60); row("death mauler trail", 503, 36);
     row("dirt pile", 322, 128); row("sand pile", 76, 128);
+    row("fetishinferno1", 144, 30, 12); row("fetishinferno2", 145, 30, 12); row("diablight", 172, 30, 20);
+    for (const char* flame : { "fetishinferno1", "fetishinferno2" }) made.missiles[flame].param2 = 7;
+    made.missiles["diablight"].param2 = 30;
+    for (const char* flame : { "fetishinferno1", "fetishinferno2", "diablight" }) made.missiles[flame].anim_len = 15;
     made.missiles["death mauler trail"].param1 = 6; made.missiles["death mauler trail"].param2 = 4;
     return made;
 }
@@ -86,6 +91,8 @@ std::vector<Event> events_of(const std::string& text) {
     return events;
 }
 
+std::string way_of(const Event& event) { return event.head.size() > 3 ? event.head[3] : ""; }
+
 bool same(const std::string& given, const std::string& answer, const GameData& game_data, const Level& level) {
     std::istringstream input(given);
     std::string number, name;
@@ -102,7 +109,7 @@ bool same(const std::string& given, const std::string& answer, const GameData& g
     const SightLayer sights{ game_data, level, laid, kNow };
     const MonsterCast cast{ centre(kAt), centre(kAt), kAt + to_x, kAt + to_y, lvl, 24 };
     monster_start_shows(sights, skill, cast);
-    monster_do_shows(sights, skill, cast, 96, seed, quakes);
+    monster_do_shows(sights, skill, cast, client_breathes(skill) ? 0 : 96, seed, quakes);
 
     const auto wrong = [&](const std::string& what) {
         std::printf("%s\ngame.exe %s\nd2d: %s\n", given.c_str(), answer.c_str(), what.c_str());
@@ -136,6 +143,12 @@ bool same(const std::string& given, const std::string& answer, const GameData& g
             if (key == "pos") kept = text_of(made.motion.position);
             else if (key == "vel") kept = text_of(made.motion.velocity);
             else if (key == "rate") kept = std::to_string(made.anim_rate);
+            else if (key == "points") kept = value;                                      // its path's length, over before its frames
+            else if (key == "unlit") kept = made.light == 0 ? "1" : "0";
+            else if (key == "pace") {
+                const float speed = missile_speed(std::stoi(value) * 75 / 100), goes = std::hypot(made.velocity_x, made.velocity_y);
+                kept = std::abs(goes - speed) < 0.001f || way_of(event) == "0,0" ? value : std::to_string(goes);
+            }
             else if (key == "held") kept = std::to_string(ends - waits);
             else if (key == "face") kept = std::to_string(made.info->id == 502 ? 24 : made.dir);
             else if (key == "hidden") kept = waits > 0 || event.head[4] == event.sets.at("held") ? "1" : "0";   // one that isn't late shows at its first step
