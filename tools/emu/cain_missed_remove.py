@@ -67,20 +67,20 @@ def run_case(machine, case):
     calls = []
     for kind, a, b in rig.calls:
         if kind == "find":
-            a = 0 if a == game else a
+            a = "game" if a == game else a
         else:
-            a = 0 if a == rec + 0xB4 else a
+            a = "missed_list" if a == rec + 0xB4 else a
         calls.append((kind, a, b))
     return eax, calls
 
 
 def model(case, qid=4, off=0xB4, null_id=0xFFFFFFFF, pid_off=True):
-    calls = [("find", 0, qid)]
+    calls = [("find", "game", qid)]
     if case["player"] == 0:
         pid = null_id
     else:
         pid = case["pid"] if pid_off else case["player"]
-    calls.append(("remove", 0 if off == 0xB4 else off, pid))
+    calls.append(("remove", "missed_list" if off == 0xB4 else off, pid))
     return case["ret_val"], calls
 
 

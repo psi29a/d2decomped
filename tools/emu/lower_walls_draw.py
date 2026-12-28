@@ -58,14 +58,14 @@ def run_case(machine, case):
     else:
         rig.reset()
     machine.call(FUNC, ecx=ctx, limit=LIMIT, require_return=True)
-    return [((a - cells) // CELL if (a - cells) % CELL == 0 and cells <= a < cells + CELL * max(n, 1) else a,
-             0 if c == ctx else c) for a, c in rig.calls]
+    return [(("cell", (a - cells) // CELL) if (a - cells) % CELL == 0 and cells <= a < cells + CELL * max(n, 1) else a,
+             "context" if c == ctx else c) for a, c in rig.calls]
 
 
 def model(case, step=CELL, square=True, pass_ctx=True):
     side = case["side"]
     n = ((side * side) if square else side) & 0xFFFFFFFF
-    return [((i * step) // CELL, 0 if pass_ctx else 1) for i in range(n)]
+    return [(("cell", (i * step) // CELL), "context" if pass_ctx else 1) for i in range(n)]
 
 
 def predict(case):
@@ -82,7 +82,7 @@ def mutated_predict(name, case):
     if name == "one_extra_cell":
         out = model(case)
         n = (case["side"] * case["side"]) & 0xFFFFFFFF
-        return out + [(n, 0)]
+        return out + [(("cell", n), "context")]
     raise ValueError(name)
 
 

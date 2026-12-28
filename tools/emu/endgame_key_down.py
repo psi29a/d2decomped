@@ -58,7 +58,7 @@ def run_case(machine, case):
     else:
         rig.reset(case["ret_val"])
     eax = machine.call(FUNC, msg, limit=LIMIT, require_return=True)
-    calls = [(0 if m == msg else m, a, b) for m, a, b in rig.calls]
+    calls = [("message" if m == msg else m, a, b) for m, a, b in rig.calls]
     return eax, machine.r32(FLAG), calls
 
 
@@ -66,7 +66,7 @@ def model(case, set_flag=True, bit=REPEAT_BIT, store18=1, store1c=0):
     flag = case["flag_before"]
     if set_flag and not case["flags"] & bit:
         flag = 1
-    return case["ret_val"], flag, [(0, store18, store1c)]
+    return case["ret_val"], flag, [("message", store18, store1c)]
 
 
 def predict(case):

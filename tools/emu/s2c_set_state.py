@@ -49,11 +49,11 @@ class Rig:
         return self.unit
 
     def _on_first(self, e):
-        self.calls.append(("first", 0 if e.mu.reg_read(UC_X86_REG_ECX) == self.unit else e.ecx, e.mu.reg_read(UC_X86_REG_EDX)))
+        self.calls.append(("first", "unit" if e.mu.reg_read(UC_X86_REG_ECX) == self.unit else e.ecx, e.mu.reg_read(UC_X86_REG_EDX)))
         return self.r1
 
     def _on_second(self, e):
-        self.calls.append(("second", 0 if e.mu.reg_read(UC_X86_REG_ECX) == self.unit else e.ecx, e.mu.reg_read(UC_X86_REG_EDX)))
+        self.calls.append(("second", "unit" if e.mu.reg_read(UC_X86_REG_ECX) == self.unit else e.ecx, e.mu.reg_read(UC_X86_REG_EDX)))
         return self.r2
 
 
@@ -89,7 +89,7 @@ def model(case, order=("first", "second"), state_off=6, id_off=2):
     st = b[state_off]
     rets = {"first": case["r1"], "second": case["r2"]}
     for step in order:
-        calls.append((step, 0, st))
+        calls.append((step, "unit", st))
     return rets[order[-1]], calls
 
 

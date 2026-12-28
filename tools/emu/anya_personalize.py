@@ -53,7 +53,7 @@ class Rig:
     def _mk(self, kind, i):
         def hook(e):
             a0 = e.arg(0)
-            self.calls.append((kind, 0 if a0 == self.bits else a0, e.arg(1), e.arg(2)))
+            self.calls.append((kind, "quest_bits" if a0 == self.bits else a0, e.arg(1), e.arg(2)))
             return self.rets[i]
         return hook
 
@@ -77,7 +77,7 @@ def run_case(machine, case):
     calls = []
     for entry in rig.calls:
         if entry[0] == "player_data":
-            calls.append(("player_data", 0 if entry[1] == player else entry[1]))
+            calls.append(("player_data", "player" if entry[1] == player else entry[1]))
         else:
             calls.append(entry)
     return eax, calls
@@ -86,9 +86,9 @@ def run_case(machine, case):
 def model(case, quest_id=0x26, clear_val=0, set_val=1, test_val=0xF, order=("clear", "set", "test")):
     vals = {"clear": clear_val, "set": set_val, "test": test_val}
     rets = {"clear": case["rets"][0], "set": case["rets"][1], "test": case["rets"][2]}
-    calls = [("player_data", 0)]
+    calls = [("player_data", "player")]
     for k in order:
-        calls.append((k, 0, quest_id, vals[k]))
+        calls.append((k, "quest_bits", quest_id, vals[k]))
     return rets[order[-1]], calls
 
 

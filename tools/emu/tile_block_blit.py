@@ -45,12 +45,12 @@ class Rig:
 
     def _on_rle(self, e):
         ecx = e.mu.reg_read(UC_X86_REG_ECX)
-        self.calls.append(("rle", 0 if ecx == self.data else ecx, e.mu.reg_read(UC_X86_REG_EDX), e.arg(0), e.arg(1)))
+        self.calls.append(("rle", "data" if ecx == self.data else ecx, e.mu.reg_read(UC_X86_REG_EDX), e.arg(0), e.arg(1)))
         return self.r1
 
     def _on_plain(self, e):
         ecx = e.mu.reg_read(UC_X86_REG_ECX)
-        self.calls.append(("plain", 0 if ecx == self.data else ecx, e.mu.reg_read(UC_X86_REG_EDX), e.arg(0)))
+        self.calls.append(("plain", "data" if ecx == self.data else ecx, e.mu.reg_read(UC_X86_REG_EDX), e.arg(0)))
         return self.r2
 
 
@@ -77,8 +77,8 @@ def model(case, shift=3, stride_shift=8, mask=0x04, flag_off_bit=True, f_arg=0xF
     else:
         rle = True
     if rle:
-        return case["r1"], [("rle", 0, case["edx"], table, f_arg)]
-    return case["r2"], [("plain", 0, case["edx"], table)]
+        return case["r1"], [("rle", "data", case["edx"], table, f_arg)]
+    return case["r2"], [("plain", "data", case["edx"], table)]
 
 
 def predict(case):

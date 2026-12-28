@@ -55,7 +55,7 @@ def run_case(machine, case):
     else:
         rig.reset()
     eax = machine.call(FUNC, case["s1"], ecx=unit, limit=LIMIT, require_return=True)
-    calls = [(0 if c == unit else c, d, s) for c, d, s in rig.calls]
+    calls = [("unit" if c == unit else c, d, s) for c, d, s in rig.calls]
     return eax, machine.r32(NEXT_BLEED), calls
 
 
@@ -65,7 +65,7 @@ def model(case, add=5, strict=True, edx=1, ret=1):
     calls = []
     if fire:
         nxt = (frame + add) & 0xFFFFFFFF
-        calls.append((0, edx, 0))
+        calls.append(("unit", edx, 0))
     return ret, nxt, calls
 
 

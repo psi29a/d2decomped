@@ -74,7 +74,7 @@ def run_case(machine, case):
     else:
         rig.reset(head, levels)
     machine.call(FUNC, limit=LIMIT, require_return=True)
-    index = {room: i for i, room in enumerate(rooms)}
+    index = {room: ("room", i) for i, room in enumerate(rooms)}
     calls = [(kind, index.get(arg, arg) if kind != "room_list" else arg) for kind, arg in rig.calls]
     return calls
 
@@ -85,9 +85,9 @@ def model(case, level_test=DEN_LEVEL, call_beams=True, query=True):
     i = 0
     while i < n:
         if query:
-            calls.append(("level_id", i))
+            calls.append(("level_id", ("room", i)))
         if call_beams and case["levels"][i] == level_test:
-            calls.append(("den_beams", i))
+            calls.append(("den_beams", ("room", i)))
         i += 1
     return calls
 
@@ -104,8 +104,8 @@ def mutated_predict(name, case):
     if name == "beams_for_each_room":
         calls = [("room_list", case["act"])]
         for i in range(len(case["levels"])):
-            calls.append(("level_id", i))
-            calls.append(("den_beams", i))
+            calls.append(("level_id", ("room", i)))
+            calls.append(("den_beams", ("room", i)))
         return calls
     if name == "first_room_only":
         full = model(case)
