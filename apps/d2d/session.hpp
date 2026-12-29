@@ -929,6 +929,7 @@ struct ClientSession {
     bool  cube_open = false;               // right-click the Horadric Cube item
     bool  transmute_down = false;          // its Transmute button held (FUN_0048a190)
     bool  stash_was_open = false, cube_was_open = false;   // at the last report_storage_closes
+    int   waypoint_was_npc = -1;           // the waypoint panel's object then, -1 shut
     d2d::rules::TransmuteFlash transmute_flash;
     std::vector<std::uint32_t> transmute_flash_items;      // the ids of the staff or Khalim's Will in the Cube last frame
     bool  transmute_flash_items_known = false;              // that list taken once: what a loaded save holds flashes nothing

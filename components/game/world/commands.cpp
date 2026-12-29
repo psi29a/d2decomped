@@ -652,8 +652,11 @@ auto World::deal(const Command& command, std::uint32_t now_ms) -> bool {
         // shows its loading screen for the act's load (ClientSession::act_loading).
         if (const auto* travel = std::get_if<cmd::Waypoint>(&command)) {
             // FUN_0054c5d0 tests the clock before the target (FUN_00549570), speaking
-            // event 0x13 (FUN_00553380 at 0x54c61c) and ending interaction (FUN_00554190);
-            // server-side interaction teardown isn't ported (the client closes its panel on click).
+            // event 0x13 (FUN_00553380 at 0x54c61c) and ending interaction (FUN_00554190).
+            // Level 0 is the panel shut with no travel (FUN_00584f60 ends it too); after a travel's
+            // own 0x49 ended it, d2d's client's report of the shut panel does nothing.
+            if (travel->level == 0 && !actor->waypoint_open) return true;
+            actor->waypoint_open = false;
             if (d2d::rules::waypoint_refused(actor->hostile_at, now_ms)) {
                 fight.impossible(now_ms);                                      // FUN_00553380(player, 0x13, player)
                 return true;
@@ -849,7 +852,8 @@ auto World::apply(const Command& command, std::uint32_t now_ms) -> void {
             return;
         }
         if (std::holds_alternative<cmd::CloseStorage>(command)) {
-            actor->storage_open = false;   // FUN_00554190, as FUN_00564d50 (0x12) and FUN_00566ae0 (0x17) end the interaction
+            // FUN_00554190, as FUN_00564d50 (0x12) and FUN_00566ae0 (0x17) end the interaction
+            (std::get<cmd::CloseStorage>(command).cube ? actor->cube_open : actor->storage_open) = false;
             tome_rebuild();
             return;
         }
@@ -900,6 +904,14 @@ auto World::apply(const Command& command, std::uint32_t now_ms) -> void {
         if (const auto* use = std::get_if<cmd::UseItem>(&command)) {
             const auto found = std::ranges::find(actor->character.items, use->item, &d2d::d2s::Item::id);
             if (found != actor->character.items.end() && (found->code == "tsc" || found->code == "tbk")) read_portal(found, now_ms);
+            else if (found != actor->character.items.end() && found->code == "box") {   // the Cube opened (FUN_005bf0c0)
+                // Busy with the stash, that interaction ends (its tomes rebuilt); busy otherwise, nothing.
+                if (std::exchange(actor->storage_open, false)) tome_rebuild();
+                if (!player_busy(*actor)) {
+                    actor->cube_open = true;   // FUN_00554120(player, 4, id), till its close button
+                    tome_rebuild();
+                }
+            }
             else if (found != actor->character.items.end() && found->code == d2d::rules::GoldenBirdQuest::kPotion) {   // the Potion of Life (0x55e44e)
                 if (!hosted_quests && d2d::rules::GoldenBirdQuest::drink(quests())) {
                     actor->character.stats.values[d2d::d2s::kMaxLife] += std::int64_t(d2d::rules::GoldenBirdQuest::kLifeBonus) << 8;

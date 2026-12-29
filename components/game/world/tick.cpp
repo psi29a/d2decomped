@@ -835,7 +835,10 @@ auto World::tick_level(std::span<const Order> orders, std::uint32_t now_ms, std:
                         set_waypoint(0);
                         set_waypoint(waypoint_index(*game_data, level->id));
                         if (npc.mode == "NU" && !operated.contains({ level, actor->interact_npc })) operated[{ level, actor->interact_npc }] = now_ms;
-                        else actor->events.push_back(ev::OpenUI{ ev::OpenUI::waypoint, actor->interact_npc });
+                        else if (!player_busy(*actor)) {   // 0x584e30: busy, no panel
+                            actor->waypoint_open = true;   // FUN_00554120(player, 2, id), till C->S 0x49
+                            actor->events.push_back(ev::OpenUI{ ev::OpenUI::waypoint, actor->interact_npc });
+                        }
                     } else {
                         if (d2d::rules::is_healer(npc.hc_idx)) { d2d::rules::heal(actor->character.stats); fight.cure(now_ms, false); }
                         // In Hell, a Den of Evil done before the reset existed
@@ -854,8 +857,8 @@ auto World::tick_level(std::span<const Order> orders, std::uint32_t now_ms, std:
                         // with Tristram Cain once a talk with him closed (a1q4 +0x93, FUN_00594610).
                         // FUN_00535060's three arms are one player_busy: the hand, an interaction
                         // (an NPC's talk or the stash) and the movie flag.
-                        // ponytail: a trade, the waypoint's and other objects' panels, the Cube
-                        // aren't kept as interactions (busy.cpp).
+                        // ponytail: a trade and other objects' panels aren't kept as interactions
+                        // (busy.cpp).
                         const d2d::rules::TalkGate gate{ .interacting = actor->talking[0] >= 0 && actor->talking[0] != actor->interact_npc,
                                                          .dying = state.mode == "DT" || state.mode == "DD",
                                                          .busy = player_busy(*actor),

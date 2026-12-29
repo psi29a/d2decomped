@@ -842,9 +842,10 @@ auto ClientSession::take_focus(int id) -> void {
         focused().charged = skillbar.items();         // the last owner's charged entries, kept
         // Whatever the last owner had open shuts (it's theirs, not the next one's).
         inv_open = char_open = stash_open = cube_open = tree_open = belt_open = false;
+        waypoint = {};
         report_storage_closes();                      // as the last owner's
         quest_log.open = false; automap.open = false; skillbar.picking = 0;
-        npc_menu = {}; speech = {}; waypoint = {}; store = {}; use_item = {}; menu_after_speech = -1;
+        npc_menu = {}; speech = {}; store = {}; use_item = {}; menu_after_speech = -1;
         focus = id == hero.id ? 0 : id;
         auto& owner = focused();
         static_cast<Character&>(character) = owner.character;
@@ -878,12 +879,21 @@ auto ClientSession::order_as(int player_id, Command command) -> void {
 // next frame still make a close; and again just before the stash or the Cube opens, so a close
 // and a reopen in one frame (the Quest Log's key, then a right-click on the Cube) still make
 // one. A joined game's Cube close goes to its host (net.cpp); its stash close isn't sent there.
+// The waypoint panel's shutting is heard the same way (C->S 0x49, level 0) and the Cube's opening.
 auto ClientSession::report_storage_closes() -> void {
         const bool report = have_world && !net_game;
         if (std::exchange(stash_was_open, stash_open) && !stash_open && report) order_as(focus_id(), cmd::CloseStorage{ false });
+        const int waypoint_npc = std::exchange(waypoint_was_npc, waypoint.open ? waypoint.npc : -1);
+        if (waypoint_npc >= 0 && !waypoint.open && report) order_as(focus_id(), cmd::Waypoint{ waypoint_npc, 0 });
+        const bool cube_opened = !cube_was_open && cube_open;
         const bool cube_closed = std::exchange(cube_was_open, cube_open) && !cube_open;
         if (cube_closed) transmute_flash.stop();                       // FUN_0048a050 clears 0x7bcc10
         if (cube_closed && report) order_as(focus_id(), cmd::CloseStorage{ true });
+        // Opened here without a command: the World hears it as the use it is (C->S 0x20). A joined
+        // game's host opened it itself.
+        if (cube_opened && report)
+            if (const auto box = std::ranges::find(character.items, std::string_view("box"), &d2d::d2s::Item::code); box != character.items.end())
+                order_as(focus_id(), cmd::UseItem{ box->id });
     }
 
 // FUN_004c2970 -> FUN_0048a540: the client player's Horadric Staff or Khalim's Will put in the Cube (made

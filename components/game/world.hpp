@@ -359,6 +359,8 @@ struct World {
         std::uint32_t swung_at = 0;            // when the player's last swing sound began (unit +0x7c, FUN_004cb6a0), 0 none
         std::array<int, 3> talking{ -1, -1, -1 };   // NPCs the client has a menu, speech or store open with (they stand)
         bool storage_open = false;             // the stash opened by its operate (interaction +0x6c, FUN_00564cd0), till C->S 0x12 / 0x17
+        bool waypoint_open = false;            // the waypoint's panel (FUN_00584e30: kind 2), till C->S 0x49
+        bool cube_open = false;                // the Cube's (FUN_005bf0c0: kind 4), till C->S 0x17
         bool cutscene = false;                 // a movie started for the player (player data +0x4c, FUN_005467e0 ...), till it ends
         int movie = -1;                        // the S->C 0x61 its screen hasn't taken (take_movie; client table 0x721d9c), -1 none
         // When the player last declared hostility (player data +0x160, FUN_0055b720); a waypoint
