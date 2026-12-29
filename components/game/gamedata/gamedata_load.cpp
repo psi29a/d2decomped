@@ -174,7 +174,7 @@ void load_town(GameData& game_data, d2d::mpq::Stack& mpqs, const char* ds1_path)
 // Blood Moor went) and where both sit.
 void place_act1(GameData& game_data, d2d::mpq::Stack& mpqs, const d2d::drlg::OutdoorAssets& act1, std::uint32_t map_seed) {
     game_data.map_seed = map_seed;
-    const auto layout = d2d::drlg::act1_from_map_seed(d2d::drlg::level_defs(act1.levels), map_seed);
+    const auto layout = d2d::drlg::act1_from_map_seed(d2d::drlg::level_defs(act1.levels, game_data.difficulty), map_seed);
     static constexpr std::array<const char*, 4> kTown = { R"(data\global\tiles\ACT1\TOWN\townN1.ds1)",
                                                            R"(data\global\tiles\ACT1\TOWN\townE1.ds1)",
                                                            R"(data\global\tiles\ACT1\TOWN\townS1.ds1)",
@@ -184,10 +184,10 @@ void place_act1(GameData& game_data, d2d::mpq::Stack& mpqs, const d2d::drlg::Out
         if (placement.level == 1) { game_data.town.world_x = placement.x; game_data.town.world_y = placement.y; }
     game_data.layouts.act1_layout = layout;
     // Each act's layout, as FUN_00678ad0 picks it by act.
-    game_data.layouts.act2_layout = d2d::drlg::act2_layout(d2d::drlg::level_defs(act1.levels), d2d::drlg::act_seed(map_seed));
-    game_data.layouts.act3_layout = d2d::drlg::act3_layout(d2d::drlg::level_defs(act1.levels), d2d::drlg::act_seed(map_seed));
-    game_data.layouts.act4_layout = d2d::drlg::act4_layout(d2d::drlg::level_defs(act1.levels), d2d::drlg::act_seed(map_seed));
-    game_data.layouts.act5_layout = d2d::drlg::act5_layout(d2d::drlg::level_defs(act1.levels), d2d::drlg::act_seed(map_seed));
+    game_data.layouts.act2_layout = d2d::drlg::act2_layout(d2d::drlg::level_defs(act1.levels, game_data.difficulty), d2d::drlg::act_seed(map_seed));
+    game_data.layouts.act3_layout = d2d::drlg::act3_layout(d2d::drlg::level_defs(act1.levels, game_data.difficulty), d2d::drlg::act_seed(map_seed));
+    game_data.layouts.act4_layout = d2d::drlg::act4_layout(d2d::drlg::level_defs(act1.levels, game_data.difficulty), d2d::drlg::act_seed(map_seed));
+    game_data.layouts.act5_layout = d2d::drlg::act5_layout(d2d::drlg::level_defs(act1.levels, game_data.difficulty), d2d::drlg::act_seed(map_seed));
 }
 
 // Monster tables (MonStats, MonStats2, MonLvl), unique names and mods, and
