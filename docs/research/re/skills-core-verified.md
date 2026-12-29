@@ -88,10 +88,24 @@ stands; `charged_skills` keeps the item's first. The order the stat hook
 (0x55b800) makes those grants in isn't traced, nor whether any 1.14d item
 can roll the pair.
 
+## The client's skill unit filter (FUN_004c5960)
+
+ECX the caster, EDX the unit, the flags on the stack. The bits are the
+server's (rules::aura_filter_takes): the unit's kind (0x1 a player, 0x2 a
+monster), dead or living (0x1000), undead, boss, prime evil, unit flags 4
+and 8, out of town, same or other side (FUN_004c5910, FUN_00465c60), no npc
+on a friendly walk, melee reach, not in state 0x56, a clear line. A monster
+whose data word (FUN_00479150) is -1 is nobody's ally.
+
+Checked: `tools/emu/client_unit_filter.py` (20002 monster and 20000 player
+cases; `--mutation-check` 4 ways). d2d's `aura_filter_takes` answers 300 of
+each the same (tests/test_client_unit_filter.cpp).
+
 ## Not covered
 
-No oracle was written for these, so nothing is claimed about them:
+No oracle was written for these here, so nothing is claimed about them:
 FUN_0056b6c0, 0056bd90, 0056caf0, 0056d810, 0056d8d0, 0056de40, 0056e230,
-0056e450, 0056e900, 0056fcb0, 00644150, 00644360, FUN_004c5960, 004c5e30,
-004c6030, 004c6660, 004c7630, 004c7890, 004c7990, 004c7b20. FUN_0056c3f0,
-the spend's own pick, is not run either.
+0056e450, 0056e900, 0056fcb0, 00644150, 00644360, FUN_004c6030, 004c7630,
+004c7890, 004c7990, 004c7b20. FUN_0056c3f0, the spend's own pick, is not run
+either. FUN_004c5e30 and 004c6660 have their own checks
+(tools/emu/radius_scan_first.py, setup_hooks.py).
