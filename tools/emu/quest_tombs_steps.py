@@ -308,8 +308,6 @@ def differs(case, got):
     """The cases d2d answers otherwise, told from game.exe's answer."""
     kind, *rest = case.split()
     fields, out = [int(one) for one in rest], [int(one) for one in got.split()]
-    if kind == "orifice":
-        return fields[0] == 0 and fields[1] == fields[2]
     if kind == "talk":                                                           # Drognan's 439 goes by the wrong quest
         npc, flags, state, arcane, summoner, _, rewarded = fields
         if npc != 177 or state != 2 or arcane == summoner or flags & 0x2100 == 0x2000:

@@ -546,11 +546,13 @@ auto World::operate(int npc_index, std::uint32_t now_ms, int force ) -> void {  
         }
         // The orifice (OperateFn 25, FUN_0059dc70): in mode 0 with the Horadric Staff carried (FUN_00558110 'hst ')
         // the player's busy with it (FUN_00554120(player, 2, it)), it opens (mode 1) and S->C 0x58 kind 0 opens
-        // the client's item panel (0x59dd6e); without, "I can't" (FUN_00553380). The staff goes in by C->S 0x44
+        // the client's item panel (0x59dd6e); without, "I can't" (0x59dd18: unit event 0x13). A busy player gets
+        // neither (FUN_00535060, 0x59dcf4). The staff goes in by C->S 0x44
         // (object_item).
         if (object.operate_fn == d2d::rules::operate_fn::kOrifice) {
             if (operated.contains({ level, npc_index }) || hosted_quests) return;
-            if (!carries("hst")) { d2d::log::info("I can't use this yet."); return; }
+            if (player_busy(*actor)) return;
+            if (!carries("hst")) { class_cue("impossible_1", now_ms); return; }
             operated[{ level, npc_index }] = now_ms;
             actor->orifice = { level, npc_index };
             to_mode(1);

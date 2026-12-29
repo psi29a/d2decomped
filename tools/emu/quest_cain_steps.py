@@ -30,8 +30,8 @@ the party goes through FUN_005930b0. `rogues` is FUN_00597310, its players
 through FUN_00592b10. Hooked and only checked for being asked: object modes and
 events, Cain's spawn, the packets.
 
-d2d has no such voice, and passes the rescue on to the party of a player in
-Tristram who had bit 13 and was done already; `inc` leaves those cases out.
+d2d passes the rescue on to the party of a player in Tristram who had bit 13
+and was done already; `inc` leaves those cases out.
 """
 # gaps-runs: 0x597030 0x593480 0x5971b0 0x592fb0 0x592e90 0x597310 0x593d70 0x593130 0x592b10 0x5930b0
 # gaps-runs: 0x593290 0x596ca0 0x544300 0x5537d0 0x540510
@@ -229,10 +229,8 @@ def answers(cases, exe=None, mutant=None):
 
 
 def differs(case, answer):
-    """The cases d2d answers otherwise: a refusal's voice, and a done player's party paid."""
+    """The cases d2d answers otherwise: a done player's party paid."""
     kind, *rest = case.split()
-    if kind == "voice":
-        return answer == "1"
     if kind != "gibbet" or answer[0] == "0":
         return False
     fields = [int(one) for one in rest]

@@ -970,7 +970,11 @@ auto World::cain_operate(int npc_index, std::uint32_t now_ms) -> void {
             return;
         }
         if (object.operate_fn == d2d::rules::operate_fn::kGibbet) {
-            if (!cain.gibbet(quest_bits, fresh)) return;
+            const bool done = d2d::rules::quest::bit(quest_bits, Cain::kQuest, 0) || d2d::rules::quest::bit(quest_bits, Cain::kQuest, 1);
+            if (!cain.gibbet(quest_bits, fresh)) {
+                if (done && !hosted_quests && cain.active && !cain.resolved && cain.state < 6) class_cue("impossible_1", now_ms);   // 0x5935c9: unit event 0x13
+                return;
+            }
             class_cue("act1_rescue_cain", now_ms);   // FUN_00593290: unit event 0x30
             party_bits(d2d::rules::CainQuest::kQuest, { 13, 1 });     // the party in Act 1 (FUN_005930b0)
             operated[{ level, npc_index }] = now_ms;

@@ -54,8 +54,6 @@ part of it: bit 14 and list A.
 Checked: `tools/emu/quest_cain_steps.py` and `tests/game/test_quest_cain_steps.cpp`,
 24011 cases. Differences:
 
-- A player with bit 0 or 1 who uses the Gibbet while it's shut and the quest
-  open says "impossible" (0x5935c9, unit event 0x13). d2d is silent.
 - Only a player newly credited passes the rescue on to their party. d2d passes
   it on from anyone in Tristram with bit 13, one done already too: their
   member elsewhere in Act 1 gets bits 13 and 1 where game.exe gives bit 14.
@@ -100,9 +98,6 @@ Checked: `tools/emu/quest_tombs_steps.py` and `tests/game/test_quest_tombs_steps
 
 - Drognan's 439 is held back by the game's quest 12 flag (EDX 0xc at 0x59c61e:
   the journal's portal is open). d2d asks quest 13's.
-- The orifice without the staff says "impossible" (0x59dd15, unit event 0x13);
-  d2d is silent. A busy player gets nothing (FUN_00535060: an item in the hand
-  among others); d2d opens the panel with one in hand.
 - A party member trading with a player keeps the staff's parts (0x59dc28,
   FUN_005678a0); a d2d World has no trade between players.
 - With several warps in the stairs' room d2d goes through the newest;

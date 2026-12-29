@@ -451,7 +451,8 @@ lines after Tyrael, 13 took part, 14 by others, 15 closed.
      (`FUN_00554120(player, 2, orifice id)`: player +0x64 the id, +0x68
      2, +0x6c 1), the orifice goes to mode 1, and S->C **0x58 {orifice id,
      UI 0}** (7 bytes, built at 0x59dd54) opens the panel. Without the
-     staff: `FUN_00553380`, "I can't use this yet". In mode 1, a click by
+     staff: `FUN_00553380`, "I can't use this yet"; a busy player
+     (`FUN_00535060`, an item in the hand among others) gets neither. In mode 1, a click by
      the player busy on it releases them (`FUN_00554190`) and sets mode 2.
   2. **The panel** is the item panel (`.\UI\UseItem.cpp`, act1-end.md
      "The item panel"): 0x58 UI 0 (`FUN_0045e490` -> `FUN_004c0550`) sets

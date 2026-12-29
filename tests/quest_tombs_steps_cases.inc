@@ -1,5 +1,5 @@
 // tools/emu/quest_tombs_steps.py inc 700 1: a case line, then game.exe's answer.
-// 9 left out: the differences docs/research/re/quest-oracles-verified.md lists.
+// 7 left out: the differences docs/research/re/quest-oracles-verified.md lists.
     { "init", "0 0 4 14" },
     { "block 0", "1 201 430 1" },
     { "block 1", "11 176 434 0 175 433 0 198 441 0 199 432 0 201 431 0 177 439 0 202 438 0 244 440 0 210 436 0 200 435 0 178 437 0" },
@@ -8,8 +8,10 @@
     { "block 4", "11 176 445 0 175 446 0 198 451 0 199 443 0 177 449 0 201 442 0 251 302 1 202 444 0 244 452 0 200 448 0 178 447 0" },
     { "block 5", "1 210 450 1" },
     { "block 6", "6 176 445 1 175 446 1 177 449 1 202 444 1 244 452 1 178 447 1" },
+    { "orifice 0 0 0", "0 1 0" },
     { "orifice 0 0 1", "1 0 1" },
     { "orifice 0 1 0", "0 0 0" },
+    { "orifice 0 1 1", "0 0 0" },
     { "orifice 1 0 0", "0 0 0" },
     { "orifice 1 0 1", "0 0 0" },
     { "orifice 1 1 0", "0 0 0" },
