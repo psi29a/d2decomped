@@ -1651,7 +1651,7 @@ status, links +0x1c / +0xe8; FUN_0061b210 moves it).
   superuniques.md), everything else through FUN_005557d0 with its stored
   mode. A monster stands: the mode it's made in is 1 (NU, 0x542584), or 0xc
   (DD, 0x54258c) for one parked in mode 0 or 0xc (record +0x18 bit 4, set at
-  0x54244a), so none comes back mid-swing (d2d: `Fight::stand_down`). An object whose objects.txt row has +0x167 & 0x20 catches up on
+  0x54244a), so none comes back mid-swing (d2d: `Fight::put_away`). An object whose objects.txt row has +0x167 & 0x20 catches up on
   the frames it was away, one FUN_005417d0 event per step it missed.
   Not traced: whether the remakes step the game seed.
 - Proven by the emulator: the preset units come out the same whether the
@@ -1672,7 +1672,7 @@ kept (it keeps ageing and goes the sweep after the pair closes), and a town or
 the Summit goes only while none of its rooms is in a player's depth-1 near
 set (d2d's status below 2; a room not in that set is past status 1).
 ponytail: d2d does not yet draw a new room1 seed on the return, pins no
-red or quest portal's room (its other `FUN_0061aed0` callers), and keeps live units in the level instead of storing/remaking them. game.exe frees a
+red or quest portal's room (its other `FUN_0061aed0` callers), and stops a freed room's monsters in the level instead of storing and remaking them (inactive-monsters.md). game.exe frees a
 room about 5 s after the last player moves 2+ rooms away, and rebuilds it on
 return, with a new room1 seed, its edge tiles re-laid against the rooms
 up then, and its units restored from storage. d2d lays a room as it comes

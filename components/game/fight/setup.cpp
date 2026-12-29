@@ -214,6 +214,7 @@ auto Fight::new_game(int difficulty) -> void {
         actor->slow_until = 0;
         kept.clear();
         fought_at.clear();
+        away_on.clear();
         kept_missiles.clear();
         kept_pending.clear();
         spawning.next_monster_id = 1;

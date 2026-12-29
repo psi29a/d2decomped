@@ -58,22 +58,40 @@ Each act has a list of put-away rooms at game +0xd8 + 4 x act, by x going down.
 | `FUN_00543140` | `FUN_00541c50` for a monster, the same on the other units' list for the rest. Quests call it to take away an Ancient, Cain, Anya or Nihlathak while put away | not needed |
 
 d2d keeps every monster of a level in memory (`Fight::monsters`, and
-`Fight::kept` for the other levels); `sweep_idle_rooms` only lets go of a room's
-tiles. So there's no list to search: a catapult's spotter looks for its dead
+`Fight::kept` for the other levels). As `sweep_idle_rooms` frees a room,
+`Fight::put_away` stops its live monsters where they stand, and
+`Fight::bring_back` wakes them once the room is up. So there's no list to search: a catapult's spotter looks for its dead
 catapult in the same `Fight::monsters` whether the room is up or not, and a
 quest takes its monster out of those.
 
+## In d2d
+
+`Fight::put_away` and `Fight::bring_back` (`fight/inactive.cpp`,
+`tests/game/test_left_behind.cpp`) do this for the live evil monsters: a
+returning one stands, its poison, curses and chill gone, with the life it had,
+or all of it from 7500 frames on. Put away, it doesn't think, heal or get hit.
+
+A room that stayed up is another case: it's there for 132 frames after the last
+player leaves, and for as long as an open town portal pins it (drlg.md "The
+pin"). Its monsters go on without a player, so a swing under way ends and
+strikes no one. d2d doesn't run a level with no player on it;
+`Fight::stand_down` ends those swings as a player is back on it
+(`tests/game/test_return_no_swing.cpp`).
+
+`tools/emu/quest_panel_build.py --mutation-check` runs `FUN_005424f0` (the mode
+and the life it's made with), `tools/emu/unload_monster_store.py
+--mutation-check` runs `FUN_005431f0`.
+
 ## Where d2d differs
 
-Not ported, all of it, since d2d's monsters are never put away:
+Not ported:
 
 | | game.exe | d2d |
 |---|---|---|
-| a wounded one, 5 minutes or more later | full life | still wounded, but for its regen |
-| the same, sooner | the life it had | regen goes on while you're on its level |
-| poison, curses, chill | gone | poison goes on hurting, and can kill it, while you're on its level |
 | corpses | 1 in 3 of the common ones left; no unique's or minion's | all still there, to raise or explode |
 | after the seals | the Sanctuary's put-away monsters aren't there | they die with the rest (`World::diablo_release`) |
-| friendly fighters | gone | still there |
+| friendly fighters | gone | still there, and never put away |
 | `restore` 0 classes | gone | still there |
-| a returning one | stands, up to 5 off if its spot's taken | in the mode and place it was |
+| a riding imp and its mount | put away like the rest | never put away |
+| one whose spot's taken | up to 5 off | on its spot |
+| a room up with no player on its level | its monsters walk and heal | they stand still |
