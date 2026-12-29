@@ -739,6 +739,10 @@ auto World::tick_level(std::span<const Order> orders, std::uint32_t now_ms, std:
                 if (actor->pmode == kModeDT) {
                     death_penalty(now_ms);
                     actor->interact_npc = -1;
+                    // FUN_00580ec0 -> FUN_005350f0: its interaction ends, the stash's and the waypoint's
+                    // (FUN_005854d0) and the Cube's, whose tomes are rebuilt (FUN_00567330).
+                    actor->storage_open = actor->waypoint_open = false;
+                    if (std::exchange(actor->cube_open, false)) tome_rebuild();
                     actor->character.header.status |= 0x08;   // the save's died bit (FUN_00580ec0: FUN_00538650 with 8 at 00580f7c); 0x44b860
                     // The slain message (FUN_00580ec0 -> FUN_0054d8a0) goes out only with a killer, named as
                     // the client's FUN_0049eb10 shows it: a monster's MonStats NameStr or its SuperUnique's

@@ -3,8 +3,8 @@
 // The waypoint's and the Cube's panels are interactions, so a player with one up is busy (FUN_00535060):
 // FUN_00584e30 sets the waypoint's and opens no panel for a busy player, C->S 0x49 ends it (FUN_0054c5d0,
 // FUN_00584f60; level 0 too, the panel shut); FUN_005bf0c0 sets the Cube's, ending the stash's and refusing
-// any other, and its close button ends it (FUN_00566ae0).
-// Made-up data; the waypoint's operate needs the game's MPQs.
+// any other, and its close button ends it (FUN_00566ae0). A death ends each (FUN_005350f0, FUN_00567330).
+// Made-up data; the waypoint's operate and the death need the game's MPQs.
 #include <d2s_items.hpp>
 #include <gamedata.hpp>
 #include <gamedata_load.hpp>
@@ -93,6 +93,20 @@ bool operate(const GameData& data) {
     return true;
 }
 
+// A death ends every panel's interaction.
+bool death(const GameData& data) {
+    World world(&data, -1, -1);
+    const auto* moor = data.level(d2d::rules::level_ids::kBloodMoor);
+    assert(moor);
+    const auto [at_x, at_y] = moor->nearest_free(float(moor->ds1.width()) / 2, float(moor->ds1.height()) / 2);
+    world.arrive(moor, at_x, at_y, "a test");
+    auto& player = *world.players.front();
+    player.storage_open = player.waypoint_open = player.cube_open = true;
+    world.fight.die(1000);
+    world.tick({}, 1040, 1000);
+    return !player.storage_open && !player.waypoint_open && !player.cube_open;
+}
+
 }   // namespace
 
 // Each panel's interaction is kept and ended as game.exe does.
@@ -105,6 +119,7 @@ int main() try {
     if (!data) { std::puts("FAIL: load_game_data failed"); return 1; }
     if (!data->patched) { std::puts("OK (the operate skipped: needs the 1.14d data, D2_PATCH_INSTALLER)"); return 0; }
     if (!operate(*data)) { std::puts("FAIL: the waypoint's operate"); return 1; }
+    if (!death(*data)) { std::puts("FAIL: a death"); return 1; }
     std::puts("OK: the waypoint's and the Cube's interactions");
     return 0;
 } catch (const std::exception& error) {

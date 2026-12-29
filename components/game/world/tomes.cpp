@@ -41,12 +41,12 @@ auto World::tome_add(const d2d::d2s::Item& item) -> void { tome_apply(d2d::rules
 auto World::tome_remove(const d2d::d2s::Item& item) -> void { tome_apply(d2d::rules::tome_update(game_data->rules, actor->tomes, item, false)); }
 
 // FUN_0055fa40. Its zeroing pass clears no hand; its adds can't reach 0.
-// game.exe rebuilds at the stash's operate (FUN_005bf0c0), its close
-// button (FUN_00564d50 0x12) and the Cube's close (FUN_00566ae0 0x17):
-// cmd::CloseStorage. Both also end the interaction (FUN_00554190), which
-// d2d's World doesn't keep.
-// ponytail: a trade's end (FUN_00567c70) and FUN_00567330 rebuild too;
-// d2d's World has no trades.
+// game.exe rebuilds at the stash's operate and the Cube's opening (both
+// FUN_005bf0c0), their close buttons (FUN_00564d50 0x12, FUN_00566ae0 0x17:
+// cmd::CloseStorage) and the Cube's interaction ended at a death
+// (FUN_005350f0 -> FUN_00567330: World::tick).
+// ponytail: a trade's end (FUN_00567c70, FUN_005679e0) rebuilds too; d2d's
+// World has no trades (rules::may_receive has no caller).
 auto World::tome_rebuild() -> void {
         for (const auto& change : d2d::rules::tome_rebuild(game_data->rules, actor->tomes, actor->character.items)) tome_apply(change);
     }
