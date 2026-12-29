@@ -23,11 +23,12 @@ the target and heads diagonally; it doesn't fly over from the caster. What it
 hits from there is not traced.
 
 d2d (`Fight::item_cast`, `components/game/fight/item_casts.cpp`) sends it
-from the caster. Not changed here: open pull request #1351 edits the same
-lines. The change to make after it, not yet tried: before
+from the caster. Not ported. The change, not yet tried: before
 `if (missile_skill(*skill))`, for `effect == 151` with a target, set
 `caster.x = to_x`, `caster.y = to_y`, `caster.to_x = to_x + 0.2f` and
 `caster.to_y = to_y + 0.2f` (one subtile on each axis), with a test.
+`tools/emu/deaths_item_hooks.py` checks the same function's gates with
+`FUN_0056ecb0` hooked.
 
 ## Still missing around these
 
