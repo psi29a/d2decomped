@@ -12,9 +12,11 @@ caller of the inactive-unit record store), drlg.md:1601 ("Monsters are stored
 
 | Address | Name | Reading | d2d |
 |---|---|---|---|
-| `FUN_005431f0` | `unload_monster_store` | The store an unloaded room's monsters go through: the unit in ESI (its one caller carries it down), one stack word, the game pointer, `RET 0x4`. It asks the dead test about the unit and computes a save flag through a chain of gates — level check, hidden/dead state, alignment, a monster data bit, the AI-flag bit 31 with its owner lookup and the pet-release check — ending at an object-type table that clears the flag on a miss, sets it for a type byte of 2 and keeps it otherwise; a nonzero pet-check answer diverts to the flag-word exit (OR `unit+0xc8` with 0x100, optional save through inactive_unit_save, path free), otherwise the removal exit. `tools/emu/unload_monster_store.py` runs it | not compared |
+| `FUN_005431f0` | `unload_monster_store` | The store an unloaded room's monsters go through: the unit in ESI (its one caller carries it down), one stack word, the game pointer, `RET 0x4`. It asks the dead test about the unit and computes a save flag through a chain of gates — level check, hidden/dead state, alignment, a monster data bit, the AI-flag bit 31 with its owner lookup and the pet-release check — ending at MonStats2 `restore`: 0 or no row clears the flag, 2 sets it, 1 keeps it; a nonzero pet-check answer diverts to the flag-word exit (OR `unit+0xc8` with 0x100, optional save through inactive_unit_save, path free), otherwise the removal exit. `tools/emu/unload_monster_store.py` runs it | not compared |
 
 The **d2d** column is as in [game-frontier.md](game-frontier.md).
+
+In plain words, with what comes back: [inactive-monsters.md](inactive-monsters.md).
 
 ## Reading
 
@@ -29,8 +31,8 @@ The prologue saves EBX/EDI/ESI and hands its one stack word straight to
 also the level-id input of `0x61a1b0` a few instructions later. The dead test
 `0x5541b0` sets the dead flag; then two arms each force the save-flag word on:
 the level-check answer `0x642820(level id)` and bit 25 of `unit+0xc4`. A subid
-word of 0xC at `unit+0x10` runs a hash over the pair at path-answer +0x6c (or at
-addresses 0 and 4 when the answer is null): multiply by `0x6ac690c5`, add, store
+word of 0xC at `unit+0x10` (a corpse) steps the room's seed at +0x6c (or at
+addresses 0 and 4 when there's no room), so a corpse is kept 1 time in 3: multiply by `0x6ac690c5`, add, store
 back with the carry folded into the high word, multiply the sum by `0xaaaaaaab`,
 and keep the flag only while the low result equals `(product >> 32 >> 1) * 3` —
 otherwise it clears to 0 (restoring the forced word when it keeps).
@@ -45,11 +47,11 @@ whose first word is nonzero clears the flag outright; an owner with a zero first
 word goes to the pet check `pet_release_check` (`0x5752b0(game, owner, unit)`),
 whose answer is stored and whose flag-clear runs the same. Bit 9 clears too.
 
-The object-type table behind the global at `0x744304` then decides: a signed
+MonStats2's `restore` (tables at `0x744304`) then decides: a signed
 class outside the limit at +0xa80, a record word (stride 0x1a8, +0x18) outside
-the limit at +0xa98 or a null record base clears the flag; a type byte of 2 at
-+0x130 (stride 0x134 off the base at +0xa90) sets it; any other nonzero byte
-leaves it. At the end, a stored nonzero pet-check answer takes exit A — OR
+the limit at +0xa98 or a null record base clears the flag; `restore` at
++0x130 (stride 0x134 off the base at +0xa90) clears it at 0, sets it at 2 and
+leaves it at 1. At the end, a stored nonzero pet-check answer takes exit A — OR
 `0x100` into `unit+0xc8`, save through `inactive_unit_save` (`0x542e10`) when
 the flag survived, then the path free `0x64c450` — and exits with its answer;
 exit B saves under the same condition and removes the unit through `0x555600`.
