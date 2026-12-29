@@ -19,6 +19,7 @@
 #include <object_ids.hpp>
 #include <optional>
 #include <outdoor_data.hpp>
+#include <quest_music.hpp>
 #include <quests.hpp>
 #include <rules.hpp>
 #include <shake.hpp>
@@ -260,6 +261,33 @@ auto World::act2_update() -> void {
                 if (d2d::rules::quest_log_goes_to(player->character.header.quests[difficulty], quest)) player->events.push_back(ev::QuestNews{ quest, *log });
             }
         }
+    }
+
+// FUN_0059a7e0 walks every player in the game (FUN_005537d0). With the
+// record open: the share to all on the altar's level (FUN_0059a680 compares
+// levels, not rooms; a closed one, bit 15, has none from it), then to the
+// Act 2 party of each with bit 13 (LAB_0059a0b0, 0x59a040), then the line
+// (LAB_0059a730) to everyone with bit 13 and bit 14 to whoever is neither
+// done nor due (LAB_00599fe0). Open or not, a Viper Amulet is counted for
+// each other player who wants one (LAB_0059a770).
+auto World::sun_altar_walks(std::uint32_t now_ms, bool& took_part) -> int {
+        using Sun = d2d::rules::TaintedSunQuest;
+        const int operator_id = actor->id;
+        int amulets = 0;
+        each_in_game([&](Player& player, int) {
+            if (player.id != operator_id) amulets += Sun::wants_amulet(quests(), carries("vip"), carries("hst")) ? 1 : 0;
+        });
+        if (!tainted.open) return amulets;
+        each_player([&](Player&) { static_cast<void>(Sun::credit(quests())); });   // the line: below
+        party_bits_all(Sun::kQuest, { 1, 13 });
+        each_in_game([&](Player&, int) {
+            if (d2d::rules::quest::bit(quests(), Sun::kQuest, 13)) {
+                class_cue("act2_complete_tainted", d2d::rules::quest_line_due(0x34, now_ms));
+                took_part = true;
+            }
+            Sun::missed(quests());
+        });
+        return amulets;
     }
 
 }  // namespace d2d::game

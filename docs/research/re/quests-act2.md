@@ -205,9 +205,11 @@ its room up → open and state < 2: dark, state 3; log 0 → 2; its mode
 data+8). OperateFn 24, `FUN_0059a7e0`: a player who has it (bit 0 / 1) and
 quest 10 done or carrying "vip" / "hst" gets voice 0x13; else once: mode
 1, the sun back (`FUN_0061c4d0`, S→C 0x53 `{2, 0, 0}`: sunrise), state 4,
-the game's bit 13; the operator bits 1 and 13 (14 off), the players in the
-altar's room too (`FUN_0059a680`), their parties (`0x59a040`); bit 13 →
-voice 0x34 (act2_complete_tainted); a Viper Amulet ("vip", item flag 0x10)
+the game's bit 13; the operator bits 1 and 13 (14 off), then every player
+on the altar's level without bit 15 (`FUN_0059a680`), the Act 2 parties of
+those with bit 13 (`0x59a040`); bit 13 → voice 0x34
+(act2_complete_tainted), bit 14 to those neither done nor due
+(`LAB_00599fe0`); a Viper Amulet ("vip", item flag 0x10)
 for each player without one, the staff or quest 10 done; the act's chest
 class with quality forced magic (`FUN_00585b90`, EDX 4); rand(5) + 5 gold
 piles on the quest seed (`FUN_00585970`); a 10-tick timer
@@ -222,8 +224,8 @@ altar in `World::operate`; a joined game takes 0x53 (`NetGame::sky`).
 Checked live (devctl, 2026-10-11): the Lost City darkens (light 32), the
 Act 1 sky stays clear, the temple is state 3, the altar gives state 4 →
 log 3, bits 1 2 13, the amulet, the chest roll and 8 gold piles, sunrise.
-The rewarded list is a player list; the altar credits the players in its
-room and the party in Act 2 (`World::operate`, OperateFn 24). N-player
+The rewarded list is a player list; the altar walks every player
+(`World::sun_altar_walks`). N-player
 gap: one day clock for all acts.
 
 ## The Horadric Staff (a2q2.cpp, record 9, quest 10)

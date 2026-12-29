@@ -74,19 +74,14 @@ Act 2 without bit 0 or 1, 0x599fe0 gives the rest bit 14; then an amulet for
 each player who wants one, the chest and the gold.
 
 Checked: `tools/emu/quest_sun_steps.py` and `tests/game/test_quest_sun_steps.cpp`,
-24016 cases, the gold and the quest seed after it too. Differences, all at the
-altar:
+24016 cases, the gold and the quest seed after it too. d2d agrees. At the
+altar it once credited only those near it or in the user's party, gave no
+bit 14, counted amulets on the level only, cleared bit 14 with a share and
+let a closed quest (bit 15) have one; `World::sun_altar_walks` does as
+game.exe does.
 
-- game.exe credits the whole level, then the party anywhere in Act 2, and
-  gives everyone else without bit 0 or 1 bit 14. d2d looks only at the players on
-  the level, those near the altar or in the user's party, and gives no bit 14.
-- The amulets are counted over every player in the game; d2d counts those on
-  the level.
-- Bit 14 stays when bits 13 and 1 come; d2d clears it. Bit 15 shuts a player
-  out of the level's credit; d2d doesn't look at it.
-
-Not covered: the voices of those credited, the chest's own drops, d2d's near
-rooms against a level of several rooms (the test's level is one room).
+Not covered: the voices of those credited, the chest's own drops, and which
+players the walk passes by (`FUN_005537d0` skips units with flag 7).
 
 ## The Seven Tombs (Quests/a2q6.cpp)
 

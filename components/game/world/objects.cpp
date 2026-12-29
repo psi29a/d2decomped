@@ -22,7 +22,6 @@
 #include <object_ids.hpp>
 #include <protocol.hpp>
 #include <quest_clock.hpp>
-#include <quest_music.hpp>
 #include <quests.hpp>
 #include <quests_act3.hpp>
 #include <quests_act5.hpp>
@@ -364,22 +363,9 @@ auto World::operate(int npc_index, std::uint32_t now_ms, int force ) -> void {  
             operated.try_emplace({ level, npc_index }, now_ms);
             to_mode(1);
             fight.start_show("taintedsuncontrol", object.x, object.y, now_ms);     // S->C 0x89 event 6 (0x46b1e0)
-            // The others: in the altar's room (FUN_0059a680) or the party
-            // (0x59a040; local co-op is one party) in Act 2, their share and
-            // voice; an amulet each who wants one (LAB_0059a770).
-            const int operator_id = actor->id;
-            const Player& operating = *actor;
-            int amulets = use.amulets;
-            bool took_part = use.took_part;
-            if (use.took_part) class_cue("act2_complete_tainted", d2d::rules::quest_line_due(0x34, now_ms));
-            each_player([&](Player& player) {
-                if (player.id == operator_id) return;
-                if (tainted.open && (near_room(object.x, object.y, player.player.x, player.player.y) || (act() == 1 && same_party(player, operating))) && d2d::rules::TaintedSunQuest::credit(quests())) {
-                    class_cue("act2_complete_tainted", d2d::rules::quest_line_due(0x34, now_ms));
-                    took_part = true;
-                }
-                amulets += d2d::rules::TaintedSunQuest::wants_amulet(quests(), carries("vip"), carries("hst")) ? 1 : 0;
-            });
+            // The voices and everyone else's share (sun_altar_walks).
+            bool took_part = false;
+            const int amulets = use.amulets + sun_altar_walks(now_ms, took_part);
             if (took_part) music_cue("music_quest_tainted");
             for (int amulet = 0; amulet < amulets; ++amulet) {
                 loot.put({ .code = "vip" }, object.x, object.y, here, fight.spawning.game, now_ms);

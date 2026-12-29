@@ -1188,6 +1188,7 @@ auto TaintedSunQuest::said(QuestBits& quest_bits, QuestBits& game_bits, int npc,
     if (!open) quest::set(game_bits, kQuest, 13);
 }
 
+// The altar used (FUN_0059a7e0): refused, or once: the operator's bits, the sun back, state 4.
 auto TaintedSunQuest::use_altar(QuestBits& quest_bits, QuestBits& game_bits, bool has_amulet, bool has_staff) -> Use {
     const bool has_it = quest::bit(quest_bits, kQuest, 0) || quest::bit(quest_bits, kQuest, 1);
     if (has_it && (quest::bit(quest_bits, 10, 0) || has_amulet || has_staff)) return { .refused = true };
@@ -1198,7 +1199,12 @@ auto TaintedSunQuest::use_altar(QuestBits& quest_bits, QuestBits& game_bits, boo
     if (!open) return out;
     dark = false;
     quest::state_to(state, 4);
-    out.took_part = credit(quest_bits);       // LAB_0059a730: voice 0x34
+    if (!quest::bit(quest_bits, kQuest, 0)) {   // the operator's own share: a closed one too
+        quest::set(quest_bits, kQuest, 1);
+        quest::set(quest_bits, kQuest, 13);
+        quest::set(quest_bits, kQuest, 14, false);
+    }
+    out.took_part = quest::bit(quest_bits, kQuest, 13);   // LAB_0059a730: voice 0x34
     quest::set(game_bits, kQuest, 13);
     log_in = quest_timer_steps(10);
     return out;
