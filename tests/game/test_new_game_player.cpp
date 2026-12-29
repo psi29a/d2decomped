@@ -68,7 +68,7 @@ void play(World& world, int skill) {
     player.absorb_pool = 100; player.absorb_max = 25600; player.absorb_skill = skill;
     player.storm_next = player.blade_next = player.armageddon_next = player.hurricane_next = late;
     player.strafe_left = 3; player.channel = skill; player.kicks_left = 2; player.attack_skill = player.swing_skill = skill;
-    player.leap.emplace();
+    player.leap = Fight::Leap{};
     player.knock = { 0.f, 0.f, 1.f, 1.f };
     player.smove.active = true;
     player.portal_due = true; player.portal_skill = skill;
