@@ -854,8 +854,9 @@ auto Fight::start_swing(std::uint32_t now_ms, bool shown) -> bool {
                     int value = d2d::rules::eval_calc(game_data->skills, skill->calc[0], env, skill->id, lvl);
                     // 0x4f42e0: the client's.
                     // Fend (FUN_005dae30): one per enemy in reach (FUN_0056bc80), at most calc1.
-                    // ponytail: game.exe counts hostile players too; the hits after the first go round monsters only
-                    // (repeat_hit), so counting them here would hit one target twice.
+                    // ponytail: game.exe counts hostile players too. Its hits then ring monsters and players by unit id
+                    // (FUN_0056bd10); d2d's players have no game unit id to order among the monsters', so repeat_hit goes
+                    // round monsters only, and counting players here would hit one target twice.
                     if (skill->srvstfunc == ServerStartFunction::kFend) value = std::min(value, int(in_reach().size()));
                     actor->kicks_left = std::max(value, 1) - 1;
                 }
