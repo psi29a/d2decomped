@@ -29,8 +29,8 @@ word, past the last record read, the answer is stored through the first stack
 word, and the answer is checked once more: with item flag 0x4000000 set (the
 item data +0x18 flags of FUN_00628110) and no Runes.txt row (FUN_0062bed0),
 item_put_back (0x563470) takes it back and the stored word becomes 0. The
-result is 1; the failure paths return 0 and leave both caller words as the
-caller left them.
+result is 1; the failure paths return 0, clear the answer word the prologue
+zeroed and leave the cursor word as the caller left it.
 
 Its one call site (XrefsTo, 2026-12-28) is FUN_0056ae50, the save reader's
 "kf" subsection handler: it checks the tag word 0x666b, then hands this
