@@ -101,7 +101,7 @@ def _u32(value):
 
 
 def _float(value):
-    return struct.unpack("<I", struct.pack("<f", value))[0]
+    return int.from_bytes(struct.pack("<f", value), "little")
 
 
 def slot_size(alignment, claim=None):
