@@ -154,11 +154,13 @@ int main() try {
         assert(!d2d::rules::runeword_row(tables, sword));
         std::printf("OK: Spirit (a ladder runeword) is refused unless allowed\n");
     }
-    // The setting is the World's: Spirit's last rune through cmd::Socket, off and on.
-    for (const bool allowed : { false, true }) {
+    // The setting is the World's: Spirit's last rune through cmd::Socket, off and on, and on in a game.exe host's game,
+    // which makes none (0x56280b): ours is only a copy of its item.
+    for (const auto& [allowed, joined] : { std::pair{ false, false }, std::pair{ true, false }, std::pair{ true, true } }) {
         auto world = fresh();
         assert(world->ladder_runewords);   // on by default
         world->ladder_runewords = allowed;
+        world->hosted_quests = joined;
         d2d::d2s::Item sword = stored(100, "lsd", panel::kInventory, 0, 0);
         sword.socketed = true; sword.sockets = 4;
         for (const char* rune : { "r07", "r10", "r09" }) {
@@ -172,9 +174,9 @@ int main() try {
         const auto& items = world->actor->character.items;
         const auto filled = std::ranges::find(items, 100, &d2d::d2s::Item::id);
         assert(filled != items.end() && !world->actor->held && filled->socketed_items.size() == 4);
-        assert(filled->runeword == allowed && filled->props.empty() != allowed);
+        assert(filled->runeword == (allowed && !joined) && filled->props.empty() == !filled->runeword);
     }
-    std::printf("OK: with ladder_runewords on, the last rune makes Spirit\n");
+    std::printf("OK: with ladder_runewords on, the last rune makes Spirit, but not in a game.exe host's game\n");
     // 4. A mod's skill name is matched without case: Cerebus' Blessing (ladder, index `Cerebus`) writes `feral rage` for Skills.txt's `Feral Rage`.
     {
         const auto feral_rage = tables.skill_id.find("Feral Rage");
