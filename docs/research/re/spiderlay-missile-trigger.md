@@ -109,4 +109,3 @@ The two missiles, the server's (`FUN_005ce4f0`, row Vel 1) and this one (velocit
 (`FUN_0053a500`), so it only holds who steps in it. This one is a sight: AlwaysExplode, so at its
 Range's end (`FUN_004d2d70`) its ExplosionMissile spidergoo is the puddle seen, further out than the one
 that holds (tests/game/test_spider_goo.cpp).
-

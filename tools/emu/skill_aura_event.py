@@ -11,7 +11,6 @@ FUN_005417d0), the perdelay calc (FUN_00646ca0), the state, its list and the lis
 
 d2d's side of the frame it files is rules::aura_next_frame (tests/test_aura_next_frame.cpp).
 """
-import itertools
 import random
 import sys
 
@@ -140,7 +139,7 @@ def model(game, case, bug=None):
 def cases(count=40000):
     """Every branch, then random frames and delays."""
     rng = random.Random(0x56FCB0)
-    for i in range(count):
+    for _ in range(count):
         event = rng.choice((-1, -1, -1, SKILL, SKILL, SKILL, 0, -2, 7, 8, 100))
         flag = lambda p=0.85: int(rng.random() < p)
         yield {"event": event, "node": flag(), "right id": SKILL if flag() else 5, "level": rng.randrange(1, 60),

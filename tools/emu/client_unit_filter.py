@@ -58,7 +58,6 @@ class Game:
                 return self.now[name]
             return run
 
-        ecx = lambda h: h.mu.reg_read(UC_X86_REG_ECX)
         answering(0x63E990, 1, asked("undead", 1, lambda h: h.arg(0)))
         answering(0x63E9F0, 2, asked("boss", 2, lambda h: h.arg(1)))
         answering(0x63EDC0, 1, asked("prime", 1, lambda h: h.arg(0)))

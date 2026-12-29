@@ -78,7 +78,7 @@ def vitals(g, bug):
     cases = 0
     for over in range(27):
         have = {stat: 100 + (over // 3 ** i) % 3 - 1 for i, stat in enumerate((6, 8, 10))}
-        g.answers = {"max life": 100, "max mana": 100, "max stamina": 100, "read": lambda unit, stat, layer: have[stat]}
+        g.answers = {"max life": 100, "max mana": 100, "max stamina": 100, "read": lambda unit, stat, layer, have=have: have[stat]}
         g.call(0x56B6C0, ecx=u)
         want = []
         for name, stat in (("max life", 6), ("max mana", 8), ("max stamina", 10)):
@@ -109,9 +109,9 @@ def pet_cap(g, bug):
         for values in ((5, -3, 0), (0, 0, 0), (2, 9, 4)):
             level = {skill: levels[(pick // 4 ** i) % 4] for i, skill in enumerate(listed)}
             value = dict(zip(listed, values))
-            g.answers = {"node": lambda unit, skill: 0 if level[skill] is None else 0x50000 + skill,
-                         "level": lambda unit, node, bonus: level[node - 0x50000],
-                         "calc": lambda unit, field, skill, lvl: value[skill]}
+            g.answers = {"node": lambda unit, skill, level=level: 0 if level[skill] is None else 0x50000 + skill,
+                         "level": lambda unit, node, bonus, level=level: level[node - 0x50000],
+                         "calc": lambda unit, field, skill, lvl, value=value: value[skill]}
             g.call(0x56BD90, 1, ecx=0x777, edx=g.unit)
             best = max([0] + [value[s] if bug else max(value[s], 1) for s in listed if (level[s] or 0) > 0])
             check(f"cap {level} {value}", g.log[-1], ("cap", 0x777, g.unit, 2, best & NEG))
