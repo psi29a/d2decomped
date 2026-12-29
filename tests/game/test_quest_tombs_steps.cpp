@@ -170,6 +170,19 @@ Numbers talk(std::span<const int> fields) {
     return out;
 }
 
+// What everyone gets as a talk closes.
+Numbers closed(std::span<const int> fields) {
+    d2d::test::QuestParty party(Tombs::kQuest, { ids::kLutGholein, ids::kLutGholein, ids::kLostCity });
+    auto& world = party.world;
+    for (std::size_t index = 0; index < 3; ++index) party.set(index, fields[5 + index], -1);
+    world.tombs.jerhyn_pending = fields[1] != 0;
+    world.tombs.tyrael_pending = fields[2] != 0;
+    world.tombs.reward_pending = fields[3] != 0;
+    world.tombs.state = fields[4];
+    world.act2_talk_closed(fields[0]);
+    return { world.tombs.log, party.word(0), party.word(1), party.word(2) };
+}
+
 // Jerhyn's 430 heard with the three records so.
 Numbers jerhyn(std::span<const int> fields) {
     d2d::test::QuestParty party(Tombs::kQuest, { ids::kLutGholein, ids::kLutGholein, ids::kLutGholein });
@@ -212,6 +225,7 @@ Numbers answer(const std::string& kind, std::span<const int> fields) {
     if (kind == "staff") { want(17); return staff(fields); }
     if (kind == "tyrael") { want(11); return tyrael(fields); }
     if (kind == "stairs") return stairs(fields);
+    if (kind == "closed") { want(8); return closed(fields); }
     if (kind == "jerhyn") { want(6); return jerhyn(fields); }
     if (kind == "joined") { want(5); return joined(fields); }
     Tombs tombs;

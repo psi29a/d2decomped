@@ -1074,14 +1074,15 @@ auto SevenTombsQuest::said(QuestBits& quest_bits, QuestBits& game_bits, int npc,
 
 // The talk with `npc` closed (LAB_0059c760): Tyrael's log 4 (0x59c798), Jerhyn's log 1 after 430 (0x59c7c4) or
 // 6 after 442 (0x59c7e2), each flag 1.
-auto SevenTombsQuest::talk_closed(QuestBits& quest_bits, int npc) -> void {
-    if (npc == kTyrael) { if (tyrael_pending) { log = 4; tyrael_pending = false; news = true; } return; }
-    if (npc != kJerhyn) return;
+auto SevenTombsQuest::talk_closed(QuestBits& quest_bits, int npc) -> bool {
+    if (npc == kTyrael) { if (tyrael_pending) { log = 4; tyrael_pending = false; news = true; } return false; }
+    if (npc != kJerhyn) return false;
     if (jerhyn_pending) { log = 1; jerhyn_pending = false; }
     else if (reward_pending) { log = 6; reward_pending = false; }
-    else return;
+    else return false;
     news = true;
     mark(quest_bits);
+    return true;                                         // 0x59c7fb
 }
 
 // Duriel died (FUN_0059d050). `by_him`: the player at his death without
@@ -1147,9 +1148,11 @@ auto TaintedSunQuest::enter(int from, int dest, int player) -> bool {
 // A quest-clock step (QuestClock). The darkness's dark_in counts ticks:
 // it goes on the (dark_in + 1)th step (LAB_0059ed80: log 1, flag 1 at 0x59a364); the altar's timer
 // (LAB_0059a700) sends log 3 (flag 1, 0x59a71e).
-auto TaintedSunQuest::tick(QuestBits& quest_bits) -> void {
-    if (dark_in >= 0 && dark_in-- == 0 && !dark) { darken(); news = true; mark(quest_bits); }
+auto TaintedSunQuest::tick(QuestBits& quest_bits) -> bool {
+    const bool darkens = dark_in >= 0 && dark_in-- == 0 && !dark;
+    if (darkens) { darken(); news = true; mark(quest_bits); }
     if (log_in > 0 && --log_in == 0 && state == 4) { log = 3; news = true; }
+    return darkens;                                      // 0x59edb3
 }
 
 // The altar's room comes up (InitFn 20 -> FUN_0059a3f0): in the temple,
@@ -1295,11 +1298,13 @@ auto CainQuest::said(QuestBits& quest_bits, int npc, int string, bool bks, int p
 }
 
 // The talk with `npc` closed (FUN_005921b0): Tristram Cain's sets +0x93.
-auto CainQuest::talk_closed(QuestBits& quest_bits, int npc) -> void {
+auto CainQuest::talk_closed(QuestBits& quest_bits, int npc) -> bool {
     if (npc == kCain) tristram_talked = true;
-    if (npc != kAkara) return;
+    if (npc != kAkara) return false;
+    const bool marks = akara_log || decipher_log;        // 0x5921fe, 0x592230
     if (akara_log) { log = 1; akara_log = false; news = true; mark(quest_bits); }      // flag 1 (0x5921e9)
     if (decipher_log) { log = 3; mark(quest_bits); decipher_log = false; news = true; }   // flag 1 (0x59221f)
+    return marks;
 }
 
 // The player went from level `from` to `dest` (FUN_00596de0). True:

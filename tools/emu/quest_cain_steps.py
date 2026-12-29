@@ -20,6 +20,8 @@ A case line, all numbers; WORD is quest 4's 16 flags (bit n is bit n):
     gibbet MODE STATE OPEN RESOLVED then WORD LEVEL PARTY for each of 3 players (the first uses it)
                                   -> OPENED LOG WORD WORD WORD
     voice (as gibbet)             -> 1 when the player using it says "impossible" (unit event 0x13)
+    closed AKARA DECIPHER STATE WORD WORD WORD -> LOG WORD WORD WORD (the talk with Akara closed: her 97 / the scroll heard in it)
+    tristram STATE RESOLVED CAMP WORD WORD WORD -> STATE LOG WORD WORD WORD (the first player goes into Tristram)
     rogues STATE RESOLVED CAMP then WORD PARTY for each of 3 players (the first arrives)
                                   -> STATE LOG RESOLVED CAMP_DUE GAME_FLAG then WORD MISSED each
 
@@ -31,7 +33,7 @@ through FUN_00592b10. Hooked and only checked for being asked: object modes and
 events, Cain's spawn, the packets.
 """
 # gaps-runs: 0x597030 0x593480 0x5971b0 0x592fb0 0x592e90 0x597310 0x593d70 0x593130 0x592b10 0x5930b0
-# gaps-runs: 0x593290 0x596ca0 0x544300 0x5537d0 0x540510
+# gaps-runs: 0x5921b0 0x592130 0x596de0 0x593290 0x596ca0 0x544300 0x5537d0 0x540510
 import random
 
 import _quest_world as rig
@@ -49,6 +51,9 @@ MUTANTS = {
     "the act test of a party member": (0x5930FF, b"\x75\x1d", b"\x90\x90"),
     "a party member's bit 13": (0x593101, b"\x6a\x0d", b"\x6a\x0c"),
     "the Gibbet's state 6": (0x5934B1, b"\x80\x78\x0c\x06", b"\x80\x78\x0c\x05"),
+    "the mark at state 2": (0x592177, b"\x6a\x02", b"\x6a\x03"),
+    "the mark's bit 3": (0x592190, b"\x6a\x03", b"\x6a\x02"),
+    "Tristram's state": (0x596E10, b"\x80\x7f\x0c\x06", b"\x80\x7f\x0c\x07"),
     "the missed bit": (0x592B41, b"\x6a\x0e", b"\x6a\x0c"),
     "the missed list": (0x592B77, b"\x8d\x88\xb4\x00\x00\x00", b"\x8d\x88\x38\x01\x00\x00"),
     "the Rogues' state": (0x5973A5, b"\xba\x07\x00\x00\x00", b"\xba\x06\x00\x00\x00"),
@@ -76,7 +81,7 @@ def gen(count, seed):
     for index in range(10):
         yield f"block {index}"
     yield f"gibbet 0 5 1 0 0 38 -1 {1 | 1 << 13} 38 1 0 4 1"                      # one done already, their party elsewhere
-    kinds = ("join", "chain", "alert", "order", "gibbet", "gibbet", "rogues", "voice")
+    kinds = ("join", "chain", "alert", "order", "gibbet", "gibbet", "rogues", "voice", "closed", "tristram")
     for number in range(count):
         kind = kinds[number % len(kinds)]
         if kind == "join":
@@ -88,6 +93,12 @@ def gen(count, seed):
             yield f"alert {word(rng)} {npc} {rng.randrange(8)} {rng.randrange(2)} {rng.randrange(2)} {rng.randrange(2)}"
         elif kind == "order":
             yield f"order {rng.getrandbits(32)} {rng.getrandbits(32)}"
+        elif kind in ("closed", "tristram"):
+            words = " ".join(str(word(rng) & rng.choice((0xFFFC, 0xFFF0, 0xFFFF))) for _ in range(3))
+            if kind == "closed":
+                yield f"closed {int(rng.random() < .6)} {int(rng.random() < .4)} {rng.randrange(1, 7)} {words}"
+            else:
+                yield f"tristram {rng.choice((5, 6, 6, 6, 7))} {int(rng.random() < .15)} {int(rng.random() < .15)} {words}"
         elif kind in ("gibbet", "voice"):
             players = " ".join(f"{word(rng) if index else word(rng) & rng.choice((0xFFFC, 0xFFFF))} {rng.choice(LEVELS) if index else 38} "
                                f"{rng.choice((-1, 1, 1, 2))}" for index in range(3))
@@ -183,6 +194,22 @@ def answer(world, case):
         e.w32(world.quests + 0x1C, fields[1])
         e.call(0x592E90, ecx=record, require_return=True)
         return [e.r16(data + 2 * at) for at in range(5)] + [e.r32(world.quests + 0x18), e.r32(world.quests + 0x1C)]
+    if kind in ("closed", "tristram"):
+        for player, flags in zip(world.players, fields[3:]):
+            world.word(player, CAIN, flags)
+            player.level = 1
+        if kind == "closed":
+            world.put(data + 0x53, fields[0])
+            world.put(data + 0x64, fields[1])
+            world.put(record + 0xC, fields[2])
+            e.w32(world.cain + 4, AKARA)
+            e.call(0x5921B0, ecx=record, edx=world.operate(lead, 0, {8: world.cain, 0xC: lead.unit}), require_return=True)
+            return [world.byte(record + 0xB)] + [world.word(player, CAIN) for player in world.players]
+        world.put(record + 0xC, fields[0])
+        world.put(data + 0x50, fields[1])
+        world.put(data + 0x51, fields[2])
+        e.call(0x596DE0, ecx=record, edx=world.operate(lead, 0, {0xC: lead.unit, 0x14: 4, 0x18: 38}), require_return=True)
+        return [world.byte(record + 0xC), world.byte(record + 0xB)] + [world.word(player, CAIN) for player in world.players]
     if kind in ("gibbet", "voice"):
         mode, state, opened, resolved = fields[:4]
         players_of(world, fields[4:], True)

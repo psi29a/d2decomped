@@ -113,7 +113,7 @@ auto World::act2_talk(std::vector<d2d::rules::QuestMsg>& out, int hc_idx, bool f
 auto World::act2_talk_closed(int hc_idx) -> void {
         radament.talk_closed(quests(), hc_idx);
         arcane.talk_closed(quests(), hc_idx);
-        tombs.talk_closed(quests(), hc_idx);
+        if (tombs.talk_closed(quests(), hc_idx)) each_in_game([&](Player&, int) { tombs.mark(quests()); });
     }
 
 auto World::act2_said(int hc_idx, int message_string) -> void {
@@ -123,6 +123,7 @@ auto World::act2_said(int hc_idx, int message_string) -> void {
         if (radament_was != 5 && radament.state == 5) d2d::rules::act2_chain(d2d::rules::RadamentQuest::kQuest, radament, tombs, tainted, arcane);
         const int tainted_was = tainted.state;
         tainted.said(quests(), game_bits, hc_idx, message_string, actor->id);
+        if (tainted_was == 1 && tainted.state == 2) each_in_game([&](Player&, int) { tainted.mark(quests()); });   // Drognan's 348 (0x59ed05)
         // Its own end (0x59ed15) or Jerhyn's 430 (0x59cc72..0x59cccf) runs the Tainted Sun's +0xf0.
         if ((tainted_was != 5 && tainted.state == 5) || (hc_idx == d2d::rules::SevenTombsQuest::kJerhyn && message_string == d2d::rules::SevenTombsQuest::kStart))
             d2d::rules::act2_chain(d2d::rules::TaintedSunQuest::kQuest, radament, tombs, tainted, arcane);
@@ -147,7 +148,7 @@ auto World::act2_said(int hc_idx, int message_string) -> void {
 
 auto World::act2_quest_step() -> void {
         radament.tick();
-        tainted.tick(quests());
+        if (tainted.tick(quests())) each_in_game([&](Player&, int) { tainted.mark(quests()); });
         if (tombs.tick()) durielportal_open(day_at);
         if (summoner.tick())                                // each player with bit 13 in the Sanctuary: voice 0x33
             each_in_game([&](Player& player, int) {

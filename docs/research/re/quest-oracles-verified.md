@@ -57,6 +57,10 @@ Checked: `tools/emu/quest_cain_steps.py` and `tests/game/test_quest_cain_steps.c
 24011 cases. Only a player newly credited passes the rescue on to their party;
 one in Tristram who was done already brings no one.
 
+Marks (0x592130) go to every player in the game: as the talk with Akara closes
+(FUN_005921b0) and as someone goes into Tristram with Cain not freed
+(FUN_00596de0). d2d marked only the one who did it; fixed.
+
 Not covered: a game without the record, a player with no room, the objects'
 modes and event times, the packets, how many scrolls are out (data +0x7c).
 
@@ -76,6 +80,9 @@ altar it once credited only those near it or in the user's party, gave no
 bit 14, counted amulets on the level only, cleared bit 14 with a share and
 let a closed quest (bit 15) have one; `World::sun_altar_walks` does as
 game.exe does.
+
+Drognan's 348 (0x59ed05) and the darkness's timer (0x59ed80) mark every player in
+the game (0x59a4f0). d2d marked one; fixed.
 
 Not covered: the voices of those credited, the chest's own drops, and which
 players the walk passes by (`FUN_005537d0` skips units with flag 7).
@@ -111,6 +118,10 @@ A join by a player done with the quest sets data +0x3d (0x59d5a4), on which
 Tyrael leaves the Lair at his first think (FUN_0059df50). d2d left him standing
 there; fixed: he is there and goes at that think (quests-act2.md "A game
 joined done").
+
+Jerhyn's talk closed (0x59c760) marks every player in the game (FUN_0059c6c0); a
+level change marks only who made it (0x59d27a, 0x59d2ed). d2d marked only the
+talker as well; fixed.
 
 Not covered: a portal that finds no room (d2d ends the quest all the same), the
 log state data +0x10 forces, the rooms the staff wakes (FUN_0061aed0), a click on

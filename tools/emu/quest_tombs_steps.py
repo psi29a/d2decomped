@@ -24,6 +24,8 @@ A case line, all numbers; WORD is quest 14's 16 flags (bit n is bit n), STAFF qu
                             -> TICKS PLACED, then STAFF ITEMS each (ITEMS: 1 the staff, 2 the amulet, 4 the shaft)
     tyrael OPEN PORTAL then WORD LEVEL PARTY for each of 3 players (the first hears his 302)
                             -> STATE PORTAL, then WORD ACT_3_OPEN each
+    closed NPC TOLD TYRAEL THANKED STATE WORD WORD WORD
+                            -> LOG WORD WORD WORD (the talk closed: Jerhyn's 430, Tyrael's 302, Jerhyn's 442 heard in it)
     jerhyn SUN_STATE SUN_OPEN ARCANE_STATE ARCANE_OPEN STATE OPEN
                             -> STATE ARCANE_STATE after his 430 (the Tainted Sun's chain on to the Arcane Sanctuary's)
     joined RADAMENT SUN ARCANE WORD STAFF
@@ -43,7 +45,7 @@ the wrong quest for Drognan's line, and of several warps in the stairs' room tak
 the newest where game.exe's last word is the oldest. `inc` leaves those out.
 """
 # gaps-runs: 0x59d300 0x59dc70 0x59d5b0 0x59ca50 0x59c860 0x59dbd0 0x59d450 0x59d9d0
-# gaps-runs: 0x5991c0 0x599230 0x59a480 0x59b500 0x59b530 0x59c3c0 0x59cb20 0x59dd80 0x59c810 0x5452c0 0x544760 0x543790 0x5537d0 0x540510
+# gaps-runs: 0x5991c0 0x599230 0x59a480 0x59b500 0x59b530 0x59c760 0x59c6c0 0x544410 0x59c3c0 0x59cb20 0x59dd80 0x59c810 0x5452c0 0x544760 0x543790 0x5537d0 0x540510
 import random
 
 import _quest_world as rig
@@ -69,6 +71,8 @@ MUTANTS = {
     "the log's 6": (0x59CACE, b"\xc6\x07\x06", b"\xc6\x07\x05"),
     "the chain at state 0": (0x59D453, b"\x80\x7e\x0c\x00", b"\x80\x7e\x0c\x01"),
     "the chain's next": (0x59D477, b"\xba\x0a\x00\x00\x00", b"\xba\x0b\x00\x00\x00"),
+    "the mark from state 2": (0x59C6F1, b"\x80\x78\x0c\x02", b"\x80\x78\x0c\x03"),
+    "the log after his thanks": (0x59C7DA, b"\xba\x06\x00\x00\x00", b"\xba\x05\x00\x00\x00"),
     "the Sun's chain at state 5": (0x59A483, b"\x80\x7e\x0c\x05", b"\x80\x7e\x0c\x04"),
     "the Sanctuary opened": (0x59B519, b"\xba\x01\x00\x00\x00", b"\xba\x02\x00\x00\x00"),
     "Radament's chain at state 5": (0x5991C3, b"\x80\x7e\x0c\x05", b"\x80\x7e\x0c\x02"),
@@ -104,11 +108,13 @@ def gen(count, seed):
     yield from (f"block {index}" for index in range(7))
     yield from (f"orifice {mode} {held} {staff}" for mode in range(3) for held in (0, 1) for staff in (0, 1))
     yield from ("stairs", "stairs 5", "stairs 2 5", "stairs 5 2 1", "stairs 0 1 2 3 4", "stairs 2 5 5", "stairs 5 1 5 2 5")
-    kinds = ("jerhyn", "joined", "join", "chain", "talk", "talk", "alert", "alert", "log", "log", "staff", "staff", "tyrael", "tyrael")
+    kinds = ("jerhyn", "joined", "closed", "join", "chain", "talk", "talk", "alert", "alert", "log", "log", "staff", "staff", "tyrael", "tyrael")
     for number in range(count):
         kind = kinds[number % len(kinds)]
         if kind == "join":
             yield f"join {word(rng) & rng.choice((0xFFFF, 0x7FFE, 0x7FFE))} {flag(.4) | flag(.3) << 9 | flag(.3) << 13}"
+        elif kind == "closed":
+            yield f"closed {rng.choice((201, 201, 201, 251))} {flag(.5)} {flag(.5)} {flag(.5)} {rng.randrange(1, 6)} {' '.join(str(word(rng) & rng.choice((0xFFFE, 0xFFFF))) for _ in range(3))}"
         elif kind == "jerhyn":
             yield f"jerhyn {rng.choice((0, 1, 3, 4, 5, 5, 5))} {flag(.6)} {rng.choice((0, 0, 0, 1, 2, 4))} {flag(.8)} {rng.choice((0, 1, 1, 1, 2))} {flag(.8)}"
         elif kind == "joined":
@@ -222,6 +228,15 @@ def answer(world, case):
         world.word(lead, STAFF_WORD, f[1])
         e.call(0x59D4F0, ecx=record, edx=event, require_return=True)
         return [world.byte(record + 0xC), world.byte(record + 0xB), world.byte(data + 0xC), world.byte(data + 0xD), world.byte(data + 0x3D), world.word(lead, STAFF_WORD)]
+    if kind == "closed":
+        for player, flags in zip(world.players, f[5:]):
+            world.word(player, FLAGS, flags)
+        e.w32(world.npc + 4, f[0])
+        for offset, value in zip((8, 9, 0xA), f[1:4]):
+            world.put(data + offset, value)
+        world.put(record + 0xC, f[4])
+        e.call(0x59C760, ecx=record, edx=event, require_return=True)
+        return [world.byte(record + 0xB)] + [world.word(player, FLAGS) for player in world.players]
     if kind == "jerhyn":
         sun, arcane = world.records[SUN][0], world.record(ARCANE, ARCANE_INIT)[0]
         e.w32(sun + 0xF0, SUN_CHAIN)
