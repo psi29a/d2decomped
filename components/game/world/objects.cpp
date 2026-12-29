@@ -98,8 +98,8 @@ void storm_life(Monster& unit, int pct) {
 // of the searched rooms, and its merc with it (Fight::pets_relocate), is never struck; d2d's search keeps only this
 // level's rooms. Split levels keep one who left mid turn (go_alone) in `players` till the turn ends, its place then
 // on its new level's map.
-void storm_side(Fight::Hero& hero, const Level* on, const Level* level, const std::function<bool(float, float)>& about, int pct) {
-    const bool here = on == level;
+void storm_side(Fight::Hero& hero, const Level* hero_level, const Level* level, const std::function<bool(float, float)>& about, int pct) {
+    const bool here = hero_level == level;
     if (auto& life = hero.character.stats.values[d2d::d2s::kLife]; here && life > 0 && about(hero.player.x, hero.player.y)) storm_life(life, pct);
     if (here && hero.merc && hero.merc->hit_points > 0 && about(hero.merc->unit.x, hero.merc->unit.y)) storm_life(*hero.merc, pct);
     for (auto& pet : hero.pets)
