@@ -29,9 +29,6 @@ FUN_005971b0 (the record's set-up) makes the record every case starts from.
 the party goes through FUN_005930b0. `rogues` is FUN_00597310, its players
 through FUN_00592b10. Hooked and only checked for being asked: object modes and
 events, Cain's spawn, the packets.
-
-d2d passes the rescue on to the party of a player in Tristram who had bit 13
-and was done already; `inc` leaves those cases out.
 """
 # gaps-runs: 0x597030 0x593480 0x5971b0 0x592fb0 0x592e90 0x597310 0x593d70 0x593130 0x592b10 0x5930b0
 # gaps-runs: 0x593290 0x596ca0 0x544300 0x5537d0 0x540510
@@ -78,6 +75,7 @@ def gen(count, seed):
     yield "init"
     for index in range(10):
         yield f"block {index}"
+    yield f"gibbet 0 5 1 0 0 38 -1 {1 | 1 << 13} 38 1 0 4 1"                      # one done already, their party elsewhere
     kinds = ("join", "chain", "alert", "order", "gibbet", "gibbet", "rogues", "voice")
     for number in range(count):
         kind = kinds[number % len(kinds)]
@@ -228,16 +226,5 @@ def answers(cases, exe=None, mutant=None):
         yield " ".join(map(str, answer(world, case)))
 
 
-def differs(case, answer):
-    """The cases d2d answers otherwise: a done player's party paid."""
-    kind, *rest = case.split()
-    if kind != "gibbet" or answer[0] == "0":
-        return False
-    fields = [int(one) for one in rest]
-    players = [fields[at:at + 3] for at in (4, 7, 10)]
-    done = {party for flags, level, party in players[1:] if level == 38 and flags & 3 and flags >> 13 & 1 and party >= 0}
-    return any(party in done and not flags & 3 and level in (1, 4) for flags, level, party in players[1:]) and players[0][2] not in done
-
-
 if __name__ == "__main__":
-    rig.run_cli(__doc__, "quest_cain_steps.py", gen, answers, MUTANTS, differs)
+    rig.run_cli(__doc__, "quest_cain_steps.py", gen, answers, MUTANTS)

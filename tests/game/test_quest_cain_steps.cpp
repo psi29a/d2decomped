@@ -5,8 +5,6 @@
 // balloons, the stones' order, and with three players in a World the Gibbet's
 // credit and the rescue missed at Act 2's door. No game data.
 //   test_quest_cain_steps CASES   d2d's answers, to diff with the oracle's
-// What d2d does otherwise is left out of the frozen cases
-// (docs/research/re/quest-oracles-verified.md).
 #include <level.hpp>
 #include <level_ids.hpp>
 #include <monster_ids.hpp>

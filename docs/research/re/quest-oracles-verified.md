@@ -53,11 +53,8 @@ bits 13 and 1). FUN_00597310 is the Rogues' rescue, FUN_00592b10 each player's
 part of it: bit 14 and list A.
 
 Checked: `tools/emu/quest_cain_steps.py` and `tests/game/test_quest_cain_steps.cpp`,
-24011 cases. Differences:
-
-- Only a player newly credited passes the rescue on to their party. d2d passes
-  it on from anyone in Tristram with bit 13, one done already too: their
-  member elsewhere in Act 1 gets bits 13 and 1 where game.exe gives bit 14.
+24011 cases. Only a player newly credited passes the rescue on to their party;
+one in Tristram who was done already brings no one.
 
 Not covered: a game without the record, a player with no room, the objects'
 modes and event times, the packets, how many scrolls are out (data +0x7c).
