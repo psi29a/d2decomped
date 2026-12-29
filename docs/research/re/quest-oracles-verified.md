@@ -23,13 +23,14 @@ Harrogath and runs the chain.
 Checked: `tools/emu/quest_anya_steps.py` and `tests/game/test_quest_anya_steps.cpp`,
 24020 cases. Differences:
 
-- Hearing Malah's 20116 (FUN_00589580) and a level change that moves the quest
-  on (FUN_00589d80) mark every player in the game: bit 2 or 3 by the state
-  through 0x588f10, and bit 14 through 0x589aa0 when Nihlathak's levels shut it.
-  d2d marks only the player who heard or moved.
 - Anya's item: with game +0x6a not 3 (TCP/IP), Nightmare's table needs a
   player past level 45 and Hell's one past 65 (0x5898d9 .. 0x5898ff), else
   the table below serves. d2d goes by the difficulty alone.
+
+Hearing Malah's 20116 (FUN_00589580) and a level change that moves the quest
+on (FUN_00589d80) mark every player in the game: bit 2 or 3 by the state
+through 0x588f10, and bit 14 through 0x589aa0 when Nihlathak's levels shut it.
+d2d marked only the player who heard or moved; fixed.
 
 From Harrogath into Nihlathak's levels at state 2, a player with bit 0 or 1
 returns first (0x589e57, 0x589e6f): the quest stays open. d2d shut it for

@@ -106,7 +106,8 @@ auto World::act5_enter(const Level& from, const Level& into) -> void {
         siege.enter(quests(), from.id, into.id);
         rescue.enter(quests(), from.id, into.id, actor->id);
         const bool was_gone = prison.town_left;
-        prison.enter(quests(), from.id, into.id);
+        if (const auto entered = prison.enter(quests(), from.id, into.id); entered.marks || entered.shut)
+            each_in_game([&](Player&, int) { d2d::rules::PrisonQuest::share(quests(), entered); });
         if (!was_gone && prison.town_left) nihlathak_leaves();
         act5_hide();
         if (from.id == d2d::rules::act5_detail::kFrozenRiver) frozen_river_left(actor);
@@ -186,6 +187,8 @@ auto World::act5_said(int hc_idx, int message_string) -> void {
         const bool was_gone = prison.town_left;
         const auto heard = prison.said(quests(), hc_idx, message_string, carries(d2d::rules::PrisonQuest::kPotionCode), carries(d2d::rules::PrisonQuest::kScrollCode),
                                        actor->character.header.active_difficulty(), actor->character.header.cls, [&] { return fight.spawning.quests.next(); });
+        if (hc_idx == d2d::rules::PrisonQuest::kMalah && message_string == d2d::rules::PrisonQuest::kTold)   // 0x5895f6: every player's bits
+            each_in_game([&](Player&, int) { d2d::rules::act5_detail::mark(quests(), d2d::rules::PrisonQuest::kQuest, prison.state); });
         if (!was_gone && prison.town_left) nihlathak_leaves();
         if (heard.give) {
             give_item(heard.give, now, heard.rare ? int(actor->character.stats.get(d2d::d2s::kLevel)) : 1, heard.rare ? 6 : 2);

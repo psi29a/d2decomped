@@ -31,9 +31,8 @@ bit n), POTIONS data +0xd8, ANYA +0x84, LEFT +0x88 (Nihlathak out of town):
 
 FUN_0058a410 (the record's set-up) makes the record every case starts from.
 Hooked and only checked for being asked: the items, objects and monsters
-made, the packets. d2d marks only the player who heard or moved where game.exe
-marks everyone in the game, and gives Anya's item by difficulty alone, as a
-single player game (type 3) does. `inc` leaves those cases out.
+made, the packets. d2d gives Anya's item by difficulty alone, as a single
+player game (type 3) does; `inc` leaves those cases out.
 """
 # gaps-runs: 0x589580 0x589b00 0x589d80 0x5891d0 0x58a300 0x58a410 0x589f10 0x58a110 0x58a500 0x589160 0x58a6c0
 # gaps-runs: 0x5893e0 0x58a2a0 0x543790 0x544300 0x544350 0x5537d0 0x540510
@@ -332,11 +331,9 @@ def answers(cases, exe=None, mutant=None):
 
 
 def differs(case, got):
-    """The cases d2d answers otherwise: the other players' marks, and an item below the difficulty's level."""
+    """The cases d2d answers otherwise: an item below the difficulty's level."""
     kind, *rest = case.split()
     fields = [int(one) for one in rest]
-    if kind in ("told", "crowd"):
-        return [int(one) for one in got.split()][1:] != fields[-2:]
     if kind == "reward":
         difficulty, _, game_type, level = fields[:4]
         return game_type != 3 and difficulty > 0 and level <= (45, 65)[difficulty - 1]

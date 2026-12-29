@@ -290,8 +290,10 @@ struct PrisonQuest {
     void opened() { if (open && state == 0) state = 1; }
     // FUN_005893e0's record part: Nihlathak leaves town.
     void leave_town() { town_left = true; }
-    // A level change.
-    void enter(QuestBits& quest_bits, int from, int into);
+    // A level change: the player's own bits, and what every player in the game gets the same way (share).
+    struct Entered { int marks = 0; bool shut = false; };   // the state marked with (0 none); Nihlathak's levels shut it
+    Entered enter(QuestBits& quest_bits, int from, int into);
+    static void share(QuestBits& quest_bits, const Entered& entered);
     // Fana's InitFn (74, FUN_0058aa50): the log 2.
     void fana_seen() { if (open && log < 2) { log = 2; news = true; } }
     // Fana used.
