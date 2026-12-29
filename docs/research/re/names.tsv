@@ -2646,6 +2646,7 @@ address	name	evidence
 00526490	ascii_casefold_equal	Two stack words, plain ret: operands below 0x100 map through the cp1252 uppercase table at 0x730578 before comparing; at or above 0x100 they compare raw. No callers (XrefsTo empty, measured 2026-12-05).
 00526540	wcs_ncmp	Wide compare of at most n characters: 0 equal, -1 or 1. 4 callers, ported: FUN_00501a80, FUN_00501df0 (unnamed-frontier.md)
 00526590	wide_casefold_strcmp	Fastcall ECX s1, EDX s2 (NUL-terminated u16), plain ret: three-way compare like wcscmp after mapping units below 0x100 through the cp1252 uppercase table at 0x730578; one string ending first decides the sign. Callers FUN_00435030 and FUN_00436910 (XrefsTo two entries, measured 2026-12-05).
+00526610	colour_text_compare	UTF-16 case-insensitive compare, ECX first string, EDX second, one stack count (ret 4): units below 0x100 folded through the word table at 0x730578 (a-z to A-Z); walks while the first string continues until the second ends, the count is used up, or folded units differ, reloading the equal pair just compared before advancing; answers -1, 1 or 0 from the folded second unit still held against the folded first; verified by tools/emu/colour_text_compare.py
 005266c0	wcs_find_char_next	wcschr (ECX string, the stack word): the first c, null when it's absent or c is 0. Its second test (0x5266e8) re-reads the matched character, never 0, so a match always comes back. Only caller FUN_0048be80 (unnamed-frontier.md)
 00526700	wcs_cat	Fastcall ECX dst, EDX src: the destination is walked to its first zero unit (unit 0 when that unit is already zero), then the source is copied unit by unit with its terminator, EAX keeping the destination. The bounded sibling FUN_00526740 is wcs_ncat; wide_copy is FUN_005267e0. Verified wide_concat.py (wcs_cat.md)
 00526740	wcs_ncat	Appends at most n wide characters and a NUL. Callers FUN_005269d0 and one more (unnamed-frontier.md)
@@ -4527,6 +4528,7 @@ address	name	evidence
 00656390	hireling_by_name	NameFirst/NameLast range at +0x114/+0x116
 00656440	hireling_by_id	row +8 == id
 006564d0	hireling_next_by_seller	next hireling row after prev with +0x14 == seller, +0x10 == difficulty + 1, version 0 / 100; verified by monster_loaders.py
+00656580	monster_row_find_next	Four stack words (ret 0x10) flag, two ids, row pointer or null: key word 0x64 when flag nonzero else 0; scans rows of 0x118 from table pointer 0x96bdd0, count 0x96bdd4, starting at 0 or after the given row; match word +0 == key, dword +0xc == id1+1, dword +0x10 == id2+1, and when the given row's +0x1c is nonzero dword +0x1c equal to it; returns row pointer or 0; verified by tools/emu/monster_row_find_next.py
 00656620	npc_load	"npc" 0x4c; verified by monster_loaders.py
 00656900	npc_row	0x4c rows keyed by +0
 00656930	monsounds_load	"monsounds" 0x94 (MonsterTbls.cpp 0x96f)
