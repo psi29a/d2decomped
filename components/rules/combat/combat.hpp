@@ -681,6 +681,9 @@ int vengeance_chill_length(int elen, int cold_fine, int gear_len, int srcdam);
 // A melee blow's record enhanced damage % (FUN_0057b7d0's +0xc before FUN_0057b420): the swing's, + the demons' and
 // the undead's against such a monster.
 int melee_record_pct(const Fighter& fighter, const Target& target, const Swing& swing);
+// A melee blow's physical as it is built (FUN_0057b420), in 256ths: `low` and `high` with `pct` (at least -90), then
+// the unit's own stats 18 and 17, one on each end (what armor and jewelry give).
+[[nodiscard]] std::pair<std::int64_t, std::int64_t> melee_physical(std::int64_t low, std::int64_t high, std::int64_t pct, int min_pct, int max_pct);
 // A missile blow's physical in 256ths (FUN_0064b860's record, FUN_005a89a0's hit): the range the hit rolls
 // (low + rand(high - low); both 0 for none), the record's +0x78 percent and the hit's, which scales the roll.
 struct MissilePhysical { std::int64_t low = 0, high = 0; int record_pct = 0, hit_pct = 0; };
