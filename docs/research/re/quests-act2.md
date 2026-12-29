@@ -61,6 +61,9 @@ and calls a2q4's hook:
   and the palace spot is made. d2d: `World::show_palace` leaves the three
   Jerhyns as they are while it finds anyone listed on the outside one (it
   resets every listed talker; they all talk to him). tests/game/test_quest_talkers.cpp.
+  Hearing him moves nothing (`FUN_0059af50` doesn't call it): his greeting
+  plays out. d2d asks as a player's level changes, on the way in, where
+  game.exe does on the way out of 40.
 - **The harem blocker**: `BlockHaremRoomForPlayerAccess` (`FUN_0059b710`,
   called from `SetTimerByMonsterId`) spawns an invisible object (classId
   0x13e) 2 west / 1 north of the player — or, if that spot is taken, at
