@@ -98,8 +98,6 @@ each warp unit of its room, newest first.
 Checked: `tools/emu/quest_tombs_steps.py` and `tests/game/test_quest_tombs_steps.cpp`,
 24027 cases, the talk (FUN_0059c3c0) and the join (0x59d4f0) too. Differences:
 
-- Tyrael's 302 credits only the player he talks to in d2d: the others in the
-  Lair and the party get neither the quest nor Act 3, and no one gets bit 14.
 - Drognan's 439 is held back by the game's quest 12 flag (EDX 0xc at 0x59c61e:
   the journal's portal is open). d2d asks quest 13's.
 - The orifice without the staff says "impossible" (0x59dd15, unit event 0x13);

@@ -428,8 +428,10 @@ lines after Tyrael, 13 took part, 14 by others, 15 closed.
 - **+0xcc** (`FUN_0059cb20`): Tyrael's 302 (once) → a town portal by the
   player (`FUN_0056d130`: object 59 to level 40), state 4; heard in the
   Lair without bits 13 / 3 / 4 → bits 13, 3 and Act 3 open
-  (`FUN_0059c860` → `FUN_00538680`); not done and no bit 3 / 4 → bit 14
-  (`LAB_0059c9f0`). Jerhyn's 430 → state 2; his 442 with bit 3 → state 5
+  (`FUN_0059c860` → `FUN_0059c810` → `FUN_00538680`), every player there; the
+  party in Act 2 of each with bit 13 the same (0x59c9a0, 0x59c920: no bit 0,
+  3, 4); not done and no bit 3 / 4 → bit 14 (`LAB_0059c9f0`). d2d:
+  `tyrael_credit` (act2.cpp). Jerhyn's 430 → state 2; his 442 with bit 3 → state 5
   (bit 13), bit 4 on, bit 3 off. Meshif's 450 with bit 4 → the staff and
   its parts taken if quest 10 is done; bit 13: the game's bit 13, state
   5, log 0xd; done, bit 4 off, rewarded. The town's 444..449, 452 → bits

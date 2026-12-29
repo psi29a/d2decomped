@@ -319,10 +319,6 @@ def differs(case, got):
         return fields.count(WARP) > 1
     if kind == "staff":
         return any(out[2 + 2 * index] != fields[2 + 5 * index] and (fields[4 + 5 * index] != fields[4] or out[3 + 2 * index]) for index in (1, 2))
-    if kind == "tyrael":                                                         # the others, d2d's untouched
-        if fields[2] & 0x2019 == 0x2000 and out[2] & 8:                          # and one with bit 13 alone, through their own party
-            return True
-        return any(out[2 + 2 * index] != fields[2 + 3 * index] for index in (1, 2))
     return False
 
 

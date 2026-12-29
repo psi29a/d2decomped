@@ -30,6 +30,33 @@
 
 namespace d2d::game {
 
+namespace {
+
+// Tyrael's portal is open: each player in the game's share of it, as FUN_0059cb20 walks them. Those in the Lair without bit
+// 13, 3 or 4 (FUN_0059c860), then the party in Act 2 of each with bit 13 (0x59c9a0, 0x59c920: not with bit 0, 3 or 4) get
+// bits 13 and 3 and Act 3 (FUN_0059c810); the rest without bit 0, 3 or 4 get bit 14 (0x59c9f0).
+void tyrael_credit(World& world) {
+        using Tombs = d2d::rules::SevenTombsQuest;
+        const auto has = [&](int bit) { return d2d::rules::quest::bit(world.quests(), Tombs::kQuest, bit); };
+        const auto credit = [&] {
+            d2d::rules::quest::set(world.quests(), Tombs::kQuest, 13);
+            d2d::rules::quest::set(world.quests(), Tombs::kQuest, 3);
+            world.open_act(2);
+        };
+        world.each_in_game([&](World::Player& player, int) {
+            if (world.level_of(player)->id == Tombs::kLair && !has(13) && !has(3) && !has(4)) credit();
+        });
+        std::vector<int> credited;
+        world.each_in_game([&](World::Player& player, int) { if (player.party >= 0 && has(13)) credited.push_back(player.party); });
+        world.each_in_game([&](World::Player& player, int their_act) {
+            if (has(0) || has(3) || has(4)) return;
+            if (their_act == 1 && std::ranges::contains(credited, player.party)) credit();
+            else d2d::rules::quest::set(world.quests(), Tombs::kQuest, 14);
+        });
+    }
+
+}  // namespace
+
 auto World::act2_log(d2d::rules::QuestLogStates& log, const d2d::rules::QuestBits& bits) const -> void {
         log[d2d::rules::RadamentQuest::kQuest] = std::uint8_t(radament.log_state(bits));
         log[d2d::rules::TaintedSunQuest::kQuest] = std::uint8_t(tainted.log_state(bits));
@@ -108,6 +135,7 @@ auto World::act2_said(int hc_idx, int message_string) -> void {
             const Level* lut = game_data->town_of(level->id);
             open_portal_at(from_x, from_y, now, -1, lut && lut->spawn_at[10].first >= 0 ? std::optional(lut->spawn_at[10]) : std::nullopt);
             if (heard.act3) open_act(2);                                  // Act 3 open
+            tyrael_credit(*this);
             d2d::log::info("The Seven Tombs: Tyrael's portal");
         } else if (heard.take_staff) {
             for (const char* code : { "hst", "vip", "msf" }) take_carried(code);

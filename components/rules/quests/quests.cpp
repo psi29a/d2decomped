@@ -1032,7 +1032,6 @@ auto SevenTombsQuest::said(QuestBits& quest_bits, QuestBits& game_bits, int npc,
             quest::set(quest_bits, kQuest, 3);
             out.act3 = true;
         }
-        if (!quest::bit(quest_bits, kQuest, 0) && !quest::bit(quest_bits, kQuest, 3) && !quest::bit(quest_bits, kQuest, 4)) quest::set(quest_bits, kQuest, 14);   // LAB_0059c9f0
         tyrael_portal = true;
         tyrael_pending = true;
         return out;
