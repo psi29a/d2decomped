@@ -19,6 +19,7 @@
 #include <client_missiles.hpp>
 #include <colour_text.hpp>
 #include <combat.hpp>
+#include <compcode.hpp>
 #include <cues.hpp>
 #include <d2gs/c2s.hpp>
 #include <d2s_items.hpp>
@@ -860,7 +861,8 @@ auto ClientSession::net_overlay() -> void {
                 if (unit.id == net_game->self_id) continue;
                 View::OtherPlayer other{ .cls = unit.cls, .name = unit.name, .id = unit.id };
                 auto worn = worn_items(unit);
-                other.gfx = scene->look_of(worn);
+                other.states = host_states(unit.states);
+                other.gfx = scene->look_of(worn, other.states, d2d::compcode::LookTarget::sprite, unit.cls);
                 const auto leap = net_leap_pose(unit_key, unit);   // first: over, it leaves the unit where it landed
                 other.unit.x = cell_x(unit.x);
                 other.unit.y = cell_y(unit.y);
@@ -898,7 +900,6 @@ auto ClientSession::net_overlay() -> void {
                     other.mode = row.mode;
                     other.unit.mode_ms = world_ms - mpf * row.frame - mpf / 2;
                 }
-                other.states = host_states(unit.states);
                 other.hostile = (unit.flags & 8) != 0;
                 other.dead = unit.mode == 8 || unit.mode == 9;
                 other.one_shots = unit.cast_overlays;

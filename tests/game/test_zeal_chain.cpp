@@ -11,15 +11,18 @@
 #include <ai/units.hpp>
 #include <character.hpp>
 #include <character_store.hpp>
+#include <cues.hpp>
 #include <d2s_items.hpp>
 #include <fight.hpp>
 #include <gamedata.hpp>
 #include <gamedata_load.hpp>
 #include <rules.hpp>
+#include <sound_ids.hpp>
 #include <world.hpp>
 
 #include <algorithm>
 #include <cassert>
+#include <cstddef>
 #include <cstdint>
 #include <cstdio>
 #include <cstdlib>
@@ -78,6 +81,7 @@ int main() try {
         actor.character.stats.values[d2d::d2s::kMana] = 100 << 8;
         actor.attack_skill = zeal; actor.attack_mon = 0; actor.pmode = -1;
         std::uint32_t now = 1000;
+        world.cues.due.clear();
         assert(fight.start_swing(now));
         assert(actor.swing_skill == zeal && actor.kicks_left == 4);
         out.action = actor.action_ms; out.swing = actor.pmode_until - now;
@@ -106,6 +110,15 @@ int main() try {
     assert(one.took == three.took);
     std::puts("OK: Zeal's next hit starts on the last one's action frame");
 
+    // Its sounds (FUN_004f4c20): the start's once, then the weapon's swing at each new start, on its frame.
+    const auto heard = [&](int sound) { return std::ranges::count(world.cues.due, sound, &Cues::Cue::sound); };
+    const int swing_sound = d2d::rules::sound_ids::kSwing[std::size_t(actor.player_combat.hit_class & 0xf)].sound;
+    assert(data->skills.get(zeal)->st_sound > 0 && heard(data->skills.get(zeal)->st_sound) == 1);
+    assert(swing_sound > 0 && heard(swing_sound) == 5);
+    std::vector<std::uint32_t> swung;
+    for (const auto& cue : world.cues.due) if (cue.sound == swing_sound) swung.push_back(cue.when_ms);
+    for (std::size_t hit = 1; hit < swung.size(); ++hit) assert(swung[hit] == 1000 + std::uint32_t(hit) * to_tick(one.action));
+
     // Dragon Talon (FUN_005d5970, FUN_005d5a30): the kick its start built and the next land together, then one a swing cut
     // at its action frame: calc1 kicks in calc1 - 1 swings, all at one monster.
     const int talon = data->skills.by_name.at("Dragon Talon");
@@ -114,6 +127,7 @@ int main() try {
     actor.character.stats.values[d2d::d2s::kMana] = 100 << 8;
     actor.attack_skill = talon; actor.attack_mon = 1; actor.pmode = -1;
     std::uint32_t now = 5000;
+    world.cues.due.clear();
     assert(fight.start_swing(now) && actor.swing_skill == talon);
     const int kicks = actor.kicks_left + 1;
     assert(kicks >= 4 && actor.hit_records.find(fight.player_key(), { 1, fight.monsters[1].id }));
@@ -130,6 +144,7 @@ int main() try {
     assert(now - 5000 == std::uint32_t(kicks - 2) * to_tick(action) + to_tick(swing));
     assert(!actor.hit_records.find(fight.player_key(), { 1, fight.monsters[1].id }));
     assert(fight.monsters[0].hit_points == 50000 && fight.monsters[2].hit_points == 50000);
+    assert(data->skills.get(talon)->st_sound > 0 && heard(data->skills.get(talon)->st_sound) == 1);   // FUN_004f2160 plays none
     std::printf("OK: Dragon Talon's %d kicks take %d swings\n", kicks, kicks - 1);
 
     // Impale's price is rolled as it starts (FUN_005dab40), when that start's to-hit hits; none as the blow lands.

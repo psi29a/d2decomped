@@ -215,6 +215,7 @@ auto World::andariel_died(const Fight::Kill& kill, std::uint32_t now_ms) -> void
         namespace quest = d2d::rules::quest;
         constexpr int kQuest = d2d::rules::AndyQuest::kQuest;
         andy.leave_hook = true;   // rec+0xc8 = LAB_005961c0 (0x5967d1), whoever killed her
+        if (!andy.active) { quest::state_to(andy.state, 4); andy.after_kill = 1; return; }   // shut (+9): no one's credited
         const bool first = kill.killer != 0 && andy.killed(quests());   // the killer's (FUN_00596210); a monster's kill none
         if (kill.killer == 0) { quest::state_to(andy.state, 4); andy.after_kill = 1; }
         if (first) {
@@ -222,17 +223,24 @@ auto World::andariel_died(const Fight::Kill& kill, std::uint32_t now_ms) -> void
             for (const auto* codes : { d2d::rules::AndyQuest::kChipped, d2d::rules::AndyQuest::kChipped, d2d::rules::AndyQuest::kStandard })
                 loot.put({ codes[fight.spawning.quests.next() % 7] }, kill.x, kill.y, kill.level, fight.spawning.game, now_ms);
         }
-        // Every player (FUN_005965a0's passes): the news lists for those in her
-        // lair (FUN_00596260); the killer's party in Act 1, neither done nor
-        // due, the lists and the killer's share (0x596440 -> FUN_00596320);
+        // Every player (FUN_005965a0's passes): those in her lair neither done nor
+        // closed get the news lists and the killer's share (FUN_00596260 ->
+        // FUN_00596210); then each with bit 13 brings their party in Act 1,
+        // neither done nor due, the same (0x596440 -> FUN_00596320);
         // anyone else neither done nor due bit 14 (0x5963e0); each with bits 1
         // and 13 their act1_complete_andariel (0x596170, unit event 0x21).
-        const bool killer_took_part = quest::bit(quests(), kQuest, 13);
-        each_player([&](Player& player) { if (level->id == d2d::rules::level_ids::kCatacombsLevel4) andy.in_lair(quests(), player.id); });
-        const Player& killer = *actor;
-        each_in_game([&](Player& player, int their_act) {      // the party in Act 1, whatever level they're on
+        each_player([&](Player& player) {
             auto& bits = quests();
-            if (&player == &killer || !same_party(player, killer) || !killer_took_part || their_act != 0 || quest::bit(bits, kQuest, 0) || quest::bit(bits, kQuest, 1)) return;
+            if (level->id != d2d::rules::level_ids::kCatacombsLevel4 || quest::bit(bits, kQuest, 0) || quest::bit(bits, kQuest, 15)) return;
+            andy.in_lair(bits, player.id);
+            quest::set(bits, kQuest, 13); quest::set(bits, kQuest, 1);
+            open_act(1);
+        });
+        std::vector<int> credited;
+        each_in_game([&](Player& player, int) { if (player.party >= 0 && quest::bit(quests(), kQuest, 13)) credited.push_back(player.party); });
+        each_in_game([&](Player& player, int their_act) {
+            auto& bits = quests();
+            if (!std::ranges::contains(credited, player.party) || their_act != 0 || quest::bit(bits, kQuest, 0) || quest::bit(bits, kQuest, 1)) return;
             andy.cain.add(player.id); andy.akara.add(player.id); andy.kashya.add(player.id);
             quest::set(bits, kQuest, 13); quest::set(bits, kQuest, 1);
             open_act(1);
@@ -261,33 +269,38 @@ auto World::mephisto_died(const Fight::Kill& kill, std::uint32_t now_ms) -> void
         guardian.mephisto_dead();
         each_player([&](Player& player) { guardian.killed(player.id); });   // the killer and each player in the level: one level in co-op
         guardian.arm_log();   // 12 ticks on, the log 4 (0x5bc9d6 -> 0x5bc720)
-        class_cue("act3_complete_guardian", d2d::rules::quest_line_due(0x42, now_ms));   // FUN_005bc8b0: unit event 0x42
         music_cue("music_quest_mephisto");
         bridge_check = now_ms + 24 * kTickMs;
         int owed = 0;
-        const int killer = actor->id;
-        each_player([&](Player& player) {
-            auto& bits = quests();
-            const bool had_stone = d2d::rules::quest::bit(bits, 0x16, 0xb);
-            if (d2d::rules::quest::bit(bits, 0x16, 0)) return;
-            if (player.id != killer && (level->id != d2d::rules::level_ids::kDuranceOfHateLevel3 || had_stone)) return;
-            for (const int bit : { 0xd, 0, 0xb }) d2d::rules::quest::set(bits, 0x16, bit);
-            open_act(3);
-            owed += had_stone ? 0 : 1;
-        });
-        // Then the party of each player with bit 0xd now (LAB_005bc7c0 -> FUN_005bc750): a member in Act 3 without bit 0
-        // gets the same and owes one more stone, held or not; then bit 14 for whoever has neither bit 0 nor 0xb (LAB_005bc810).
-        std::vector<int> credited;
-        each_in_game([&](Player& player, int) { if (player.party >= 0 && d2d::rules::quest::bit(quests(), 0x16, 0xd)) credited.push_back(player.party); });
-        each_in_game([&](Player& player, int their_act) {
-            if (their_act != 2 || !std::ranges::contains(credited, player.party) || d2d::rules::quest::bit(quests(), 0x16, 0)) return;
-            for (const int bit : { 0xd, 0, 0xb }) d2d::rules::quest::set(quests(), 0x16, bit);
-            open_act(3);
-            ++owed;
-        });
-        each_in_game([&](Player&, int) {
-            if (!d2d::rules::quest::bit(quests(), 0x16, 0) && !d2d::rules::quest::bit(quests(), 0x16, 0xb)) d2d::rules::quest::set(quests(), 0x16, 14);
-        });
+        // The record open (+9): the killer (none for a monster's kill) and each on level 102 without bits 0 and 0xb, then
+        // the party of each with bit 0xd (LAB_005bc7c0 -> FUN_005bc750): a member in Act 3 without bit 0 gets the same
+        // and owes one more stone, held or not; then bit 14 for whoever has neither bit 0 nor 0xb (LAB_005bc810) and
+        // unit event 0x42 to each with bit 0xd (LAB_005bc870).
+        if (guardian.open) {
+            const auto has = [&](int bit) { return d2d::rules::quest::bit(quests(), 0x16, bit); };
+            const auto credit = [&] {
+                for (const int bit : { 0xd, 0, 0xb }) d2d::rules::quest::set(quests(), 0x16, bit);
+                open_act(3);
+            };
+            each_in_game([&](Player& player, int) {
+                const bool had_stone = has(0xb);
+                if (has(0)) return;
+                if (player.id != kill.killer && (level_of(player)->id != d2d::rules::level_ids::kDuranceOfHateLevel3 || had_stone)) return;
+                credit();
+                owed += had_stone ? 0 : 1;
+            });
+            std::vector<int> credited;
+            each_in_game([&](Player& player, int) { if (player.party >= 0 && has(0xd)) credited.push_back(player.party); });
+            each_in_game([&](Player& player, int their_act) {
+                if (their_act != 2 || !std::ranges::contains(credited, player.party) || has(0)) return;
+                credit();
+                ++owed;
+            });
+            each_in_game([&](Player&, int) {
+                if (!has(0) && !has(0xb)) d2d::rules::quest::set(quests(), 0x16, 14);
+                if (has(0xd)) class_cue("act3_complete_guardian", d2d::rules::quest_line_due(0x42, now_ms));
+            });
+        }
         for (int stone = 0; stone < owed; ++stone) loot.put({ .code = "mss" }, kill.x, kill.y, kill.level, fight.spawning.game, now_ms);
         if (const Level* durance = game_data->level(d2d::rules::level_ids::kDuranceOfHateLevel3)) {
             const auto gate = std::ranges::find(durance->npcs, d2d::rules::object_ids::kHellgate, &Npc::object_id);
@@ -331,18 +344,18 @@ auto World::mephisto_bridge(std::uint32_t now_ms) -> void {
         }
     }
 
-// Blood Raven's death hook (FUN_00590ec0): each player near the killer
-// (FUN_00590c40: in its room or one next to it) takes part, then their
-// party in Act 1 (LAB_00590e70 -> FUN_00590d60), the rest heard of it
+// Blood Raven's death hook (FUN_00590ec0): each player near her body
+// (FUN_00590c40: in its room or one next to it) takes part, then each with
+// bit 13 brings their party in Act 1 (LAB_00590e70 -> LAB_00590d60), the rest heard of it
 // (LAB_00590dd0: bit 14); each with bit 13 says act1_complete_burial
 // (LAB_00590e30, voice 0x22).
-auto World::blood_raven_died(std::uint32_t now_ms) -> void {
+auto World::blood_raven_died(const Fight::Kill& kill, std::uint32_t now_ms) -> void {
         if (!burial.open) return;
-        const float killer_x = actor->player.x, killer_y = actor->player.y;
-        const auto by_kill = [&](const Player& player) { return level->id == d2d::rules::BurialQuest::kBurial && near_room(killer_x, killer_y, player.player.x, player.player.y); };
-        kill_credit(d2d::rules::BurialQuest::kQuest, 0, { 13, 1 }, by_kill, [&](Player&) { burial.killed(quests(), true); }, [&](Player&) { burial.killed(quests(), false); });
+        each_player([&](Player& player) { if (level->id == d2d::rules::BurialQuest::kBurial && near_room(kill.x, kill.y, player.player.x, player.player.y)) burial.killed(quests(), true); });
+        party_bits_all(d2d::rules::BurialQuest::kQuest, { 13, 1 });
+        each_in_game([&](Player&, int) { burial.killed(quests(), false); });
         bool any = false;
-        each_player([&](Player&) { if (d2d::rules::quest::bit(quests(), d2d::rules::BurialQuest::kQuest, 13)) { class_cue("act1_complete_burial", d2d::rules::quest_line_due(0x22, now_ms)); any = true; } });
+        each_in_game([&](Player&, int) { if (d2d::rules::quest::bit(quests(), d2d::rules::BurialQuest::kQuest, 13)) { class_cue("act1_complete_burial", d2d::rules::quest_line_due(0x22, now_ms)); any = true; } });
         if (!any) return;
         music_cue("music_quest_bloodraven");
         d2d::log::info("Sisters' Burial Grounds: Blood Raven is dead, return to Kashya");
@@ -453,23 +466,34 @@ auto World::canyon_portal(std::uint32_t now_ms) -> void {
         d2d::log::info("The Arcane Sanctuary: the way to the Canyon of the Magi");
     }
 
-// Radament's death hook (FUN_00599020): each player near the killer
-// (FUN_00598e20: in its room or one next to it) takes part (13, 1, 5),
-// then their party in Act 2 (FUN_00598d40), the rest heard of it
+// Radament's death hook (FUN_00599020): each player near his body
+// (FUN_00598e20: in its room or one next to it) takes part (13, 1, 5) and
+// brings their party in Act 2 (FUN_00598d40), the rest heard of it
 // (LAB_00598dc0); a book each for those due one without one drops at him
 // (LAB_00598fa0, FUN_00559a30).
 auto World::radament_died(const Fight::Kill& kill, std::uint32_t now_ms) -> void {
         if (!radament.open) return;
-        const float killer_x = actor->player.x, killer_y = actor->player.y;
         int books = 0;
         bool any = false;
-        const auto by_kill = [&](const Player& player) { return level->id == d2d::rules::RadamentQuest::kLair && near_room(killer_x, killer_y, player.player.x, player.player.y); };
+        const auto by_kill = [&](const Player& player) { return level_of(player) == level && level->id == d2d::rules::RadamentQuest::kLair && near_room(kill.x, kill.y, player.player.x, player.player.y); };
         const auto credit = [&](bool took_part) {
             const auto result = radament.killed(quests(), game_bits, took_part, carries("ass"));
             books += result.books;
             if (result.took_part) { class_cue("act2_complete_radament", d2d::rules::quest_line_due(0x32, now_ms)); any = true; }
         };
-        kill_credit(d2d::rules::RadamentQuest::kQuest, 1, { 13, 1, 5 }, by_kill, [&](Player&) { credit(true); }, [&](Player&) { credit(false); });
+        constexpr int kRadament = d2d::rules::RadamentQuest::kQuest;
+        std::vector<int> credited;
+        each_player([&](Player& player) {
+            if (!by_kill(player)) return;
+            const bool had = d2d::rules::quest::bit(quests(), kRadament, 0) || d2d::rules::quest::bit(quests(), kRadament, 1);
+            credit(true);
+            if (!had && d2d::rules::quest::bit(quests(), kRadament, 13) && player.party >= 0) credited.push_back(player.party);
+        });
+        each_in_game([&](Player& player, int their_act) {
+            if (their_act != 1 || !std::ranges::contains(credited, player.party) || d2d::rules::quest::bit(quests(), kRadament, 0) || d2d::rules::quest::bit(quests(), kRadament, 1)) return;
+            for (const int bit : { 13, 1, 5 }) d2d::rules::quest::set(quests(), kRadament, bit);
+        });
+        each_in_game([&](Player& player, int) { if (!by_kill(player)) credit(false); });
         for (int i = 0; i < books; ++i) loot.put({ .code = "ass" }, kill.x, kill.y, kill.level, fight.spawning.game, now_ms);
         if (any) music_cue("music_quest_radament");
         if (radament.state == 4) d2d::log::info("Radament's Lair: Radament is dead, return to Atma");
@@ -518,32 +542,33 @@ auto World::kashya_merc() -> void {
         d2d::log::info("Sisters' Burial Grounds: Kashya's reward, a mercenary");
     }
 
-// The Countess's death hook (FUN_00595710): each player in cellar 5 takes
-// part (FUN_00594f10: bits 13 and 0, unit event 0x25: their complete_tower
-// line held for the treasure's end, Player::tower_line_held), the rest bit
-// 14; then the party of any who took part, anywhere in Act 1 and lacking
-// bit 0, bits 13 and 0 (LAB_005953d0 -> LAB_00595370).
+// The Countess's death hook (FUN_00595710), the record open: every player
+// without bit 0 takes part in cellar 5 (FUN_00594f10: bits 13 and 0, unit
+// event 0x25: their complete_tower line held for the treasure's end,
+// Player::tower_line_held), else gets bit 14; then each with bit 13 brings
+// their party in Act 1 without bit 0, bits 13 and 0 (LAB_005953d0 ->
+// LAB_00595370), and bit 14 goes to whoever still lacks bit 0 (LAB_00595320).
 // Her drop is her SuperUniques TC's (negative picks: an item and a rune roll).
 auto World::countess_died(std::uint32_t now_ms) -> void {
         // 0x595420: bits 13 and 0 to each listed player without them.
         bool quest_kill = false;
-        std::vector<const Player*> took_part;
-        each_player([&](Player& player) {
-            if (!tower.killed(quests(), level->id == d2d::rules::TowerQuest::kCellar, player.id)) return;
-            took_part.push_back(&player);
+        each_in_game([&](Player& player, int) {
+            if (!tower.killed(quests(), level_of(player)->id == d2d::rules::TowerQuest::kCellar, player.id)) return;
             player.tower_line_held = now_ms;
             player.events.push_back(ev::MusicCue{ .back_ms = d2d::rules::quest_music_event(0x25)->back * 40 });   // 0x4cbaad: no jingle, the music off 1500 ticks
             quest_kill = true;
         });
-        if (quest_kill && act() == 0)
-            each_in_game([&](Player& player, int their_act) {   // the party anywhere in Act 1 (another level's turn too)
-                if (their_act != 0) return;
-                auto& bits = quests();
-                if (std::ranges::none_of(took_part, [&](const Player* one) { return one == &player || same_party(*one, player); })) return;
-                if (d2d::rules::quest::bit(bits, d2d::rules::TowerQuest::kQuest, 0)) return;
-                d2d::rules::quest::set(bits, d2d::rules::TowerQuest::kQuest, 13);
-                d2d::rules::quest::set(bits, d2d::rules::TowerQuest::kQuest, 0);
+        if (tower.active) {   // every player: the party of each with bit 13 (LAB_005953d0), then bit 14 (LAB_00595320)
+            constexpr int kTower = d2d::rules::TowerQuest::kQuest;
+            std::vector<int> credited;
+            each_in_game([&](Player& player, int) { if (player.party >= 0 && d2d::rules::quest::bit(quests(), kTower, 13)) credited.push_back(player.party); });
+            each_in_game([&](Player& player, int their_act) {
+                if (their_act != 0 || !std::ranges::contains(credited, player.party) || d2d::rules::quest::bit(quests(), kTower, 0)) return;
+                d2d::rules::quest::set(quests(), kTower, 13);
+                d2d::rules::quest::set(quests(), kTower, 0);
             });
+            each_in_game([&](Player&, int) { if (!d2d::rules::quest::bit(quests(), kTower, 0)) d2d::rules::quest::set(quests(), kTower, 14); });
+        }
         tower_treasure_made();
         if (quest_kill) d2d::log::info("The Forgotten Tower: the Countess is dead");
     }

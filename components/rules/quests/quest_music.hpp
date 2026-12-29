@@ -25,12 +25,12 @@ struct QuestMusic {
     bool speaks = false, from_block = false;
 };
 
-// By unit event (FUN_004cb9c0, 0x4cba52..0x4cbbfd), the classic ones, then
+// By unit event (FUN_004cb9c0, 0x4cba52..0x4cbbfd), then
 // the client's own: S->C 0x89 events 3 and 14 (0x46b630's table at
 // 0x7129d8: 0x46b146 the Horadric Staff, 0x46b33e the Hellforge) and the
 // questcomplete mod's death hook (0x4ad2f0: 0x46b883 the Compelling Orb,
 // 0x46bc28 Izual).
-inline constexpr std::array<QuestMusic, 12> kQuestMusic{ {
+inline constexpr std::array<QuestMusic, 15> kQuestMusic{ {
     { 0x21, "music_quest_andariel", 0, 0x1db, 0x1a9, true, false },
     { 0x22, "music_quest_bloodraven", 0x1db, 0x320, 0x20d, true, true },
     { 0x23, "music_quest_den", 0, 0x12c, 0xfa, true, true },
@@ -39,6 +39,9 @@ inline constexpr std::array<QuestMusic, 12> kQuestMusic{ {
     { 0x34, "music_quest_tainted", 0, 0x1a9, 0x177, true, true },
     { 0x42, "music_quest_mephisto", 0, 0x1a9, 0x177, true, false },
     { 0x4b, "music_quest_diablo", 0, 0x1db, 0x145, true, false },
+    { 0x50, "music_quest_shenk", 0, 0x1f4, 0x1db, true, true },
+    { 0x52, "music_quest_nihlathak", 0, 0x226, 0x190, true, true },
+    { 0x53, "music_quest_baal", 0, 0x20d, 0x1a9, true, true },
     { 0, "music_quest_horadric", 0, 0x2d5, 0, false, true },
     { 0, "music_quest_forge", 0, 0x15e, 0, false, false },
     { 0, "music_quest_compelling", 0, 0x15e, 0, false, false },

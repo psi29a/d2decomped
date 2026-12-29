@@ -16,10 +16,11 @@ namespace d2d::client {
 // one snapshot (press_this_frame against the frame's last x / y), so a
 // press and a release with a move between them in one frame tested the
 // press at the release (#545): off a button and onto it, a click. Ending
-// the frame's poll at the first pointer event after a press keeps every
-// reader of the snapshot right; the rest comes a frame (~16 ms) later.
+// the frame's poll at the first pointer event after a press or a release
+// keeps every reader of the snapshot right; the rest comes a frame (~16 ms)
+// later. An NPC's menu runs the line under the release (FUN_004b72e0).
 bool waits_for_next_frame(const Mouse& mouse, std::uint32_t next_type) {
-    if (!mouse.press_this_frame && !mouse.rpress_this_frame) return false;
+    if (!mouse.press_this_frame && !mouse.rpress_this_frame && !mouse.release_this_frame && !mouse.rrelease_this_frame) return false;
     switch (next_type) {
         case SDL_EVENT_MOUSE_MOTION:
         case SDL_EVENT_MOUSE_BUTTON_DOWN:
