@@ -28,6 +28,7 @@ one run with `--toggle name=off[,name=off...]` (components/extras/extras.hpp `kE
 `coloured_light` (improvement 30, off by default),
 `smooth_floors` (improvement 32, off by default),
 `look_3d` (improvement 33, off by default).
+Improvement 38 goes off with `ladder_runewords = 0` in d2d.cfg alone: no `--toggle`, menu or launcher option.
 `--toggle scalemode=pixelart|nearest|linear` picks the upscale filter (Additions).
 
 ## Improvements
@@ -71,6 +72,7 @@ one run with `--toggle name=off[,name=off...]` (components/extras/extras.hpp `kE
 | 35 | Options' rows | Sound, Video, Automap, Configure Controls and Previous (0x714210, menu.md) | A sixth, D2D OPTIONS, above Configure Controls: a page each for Gameplay, Display, Effects and Controls with d2d's own on/off options, the same ones as the launcher's Game options and `--toggle`. A change counts at once (autoparty and coop_lobby: from the next game) and is kept in d2d.cfg as `name = 1` or `0`; what `--toggle` set is for that run and isn't kept. Its words are drawn in the game's fonts: there are no pictures of them. No toggle | Players found these only on the command line | yes | gamemenu.cpp `kExtrasMenu`, components/extras/extras.hpp; test_extras, smoke_d2d.py |
 | 36 | The last byte of S->C 0x21 | `FUN_0053c4a0` never writes +0xb of its 12-byte packet: a byte of the server's stack goes out | `scmd::skill_level` sends it as zero. No toggle: game.exe's byte is whatever its stack held | The client (`FUN_0045dcd0`) doesn't read it | no | net/d2gs/scmd.cpp `skill_level`; test_scmd_builders |
 | 37 | The name fields of S->C 0x82 and 0x5b | `FUN_0053db90` never writes the bytes after the owner's name, so its stack's go out; `FUN_0053c940` copies the player's name with no bound, so 16 characters or more run over the level and the fields after it | `scmd::portal_owner` sends zeros there, `scmd::player_joined` keeps the name's first 15 bytes. No toggle: stack bytes and a memory overrun | Names are at most 15 characters, so the overrun is latent | no | net/d2gs/scmd.cpp `portal_owner`, `player_joined`; test_scmd_builders |
+| 38 | The ladder's runewords | A Runes.txt row with `server` set (+0x81) makes its runeword only in a ladder game (game +0x74; `FUN_00562660`, 0x56280b): never in single player or TCP/IP | They're made as any other, in single player and in a game d2d hosts (the host's setting counts; a game.exe host takes the runes and makes none). `ladder_runewords = 0` in d2d.cfg refuses them, as game.exe. Only the last filler going in makes one: an item already filled stays as it was | d2d hosts no ladder games, so making them took a data mod | yes | rules.cpp `runeword_row`, world/commands.cpp `cmd::Socket`; test_runeword, test_ladder_content |
 
 ## Approximations
 

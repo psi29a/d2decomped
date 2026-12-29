@@ -456,6 +456,7 @@ static std::array<int, 6> g_automap_options{ 0, 0, 1, 1, 1, 0 };   // d2d.cfg au
 static bool        g_pad_controls = true;
 static bool        g_direct_casts = false;    // host opt-in for touch/controller location casts
 static bool        g_dismiss_effects = false;   // host opt-in for effect dismissal
+static bool        g_ladder_runewords = true;   // the ladder's runewords can be made (deviations.md improvement 38); off: d2d.cfg ladder_runewords = 0
 static bool        g_wasd_move = false;   // W, A, S, D walk the player as the left stick (deviations.md improvement 25); on: --toggle wasd_move=on
 static bool        g_click_keys = true;   // Configure Controls' Attack / Use and Right-hand Skill keys (deviations.md); off: --toggle click_keys=off
 static keys::Clicks g_click_bindings = keys::kNoClicks;   // d2d.cfg click_attack / click_skill
@@ -486,12 +487,13 @@ static constexpr std::pair<std::string_view, bool*> kExtraFlags[] = {
 };
 static_assert(std::ranges::equal(kExtraFlags, d2d::extras::kExtras, {}, &std::pair<std::string_view, bool*>::first, &d2d::extras::Extra::name));
 
-// The options a session or its World keeps its own copy of.
+// The options a session or its World keeps its own copy of (ladder_runewords is d2d.cfg's alone).
 static void give_extras(ClientSession& session) {
     session.auto_party = g_autoparty;         // from the next game on (ClientSession::enter)
     session.world.autoloot_gold = g_autoloot;
     session.world.direct_casts = g_direct_casts;
     session.world.dismiss_effects = g_dismiss_effects;
+    session.world.ladder_runewords = g_ladder_runewords;
     session.pad_controls_page = g_pad_controls;
     session.wasd_move = g_wasd_move;
     if (g_click_keys != session.click_keys_on) {   // off: the keys click nothing, and are kept for on again
@@ -2894,6 +2896,7 @@ int main(int argc, char** argv) try {
     if (cfg["widescreen"] != "0") g_widescreen = true;
 #endif
     g_forced_view_w  = std::clamp(view_width, 0, kMaxViewWidth);
+    g_ladder_runewords = cfg["ladder_runewords"] != "0";
     if (cfg.contains("npc_speech")) g_npc_speech = std::clamp(std::atoi(cfg["npc_speech"].c_str()), 0, 2);
     if (cfg.contains("resolution")) g_resolution_setting = std::atoi(cfg["resolution"].c_str());
     if (cfg.contains("master_volume")) g_master_volume = std::clamp(std::atoi(cfg["master_volume"].c_str()), 0, 100);

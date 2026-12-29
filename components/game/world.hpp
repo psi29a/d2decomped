@@ -573,6 +573,7 @@ struct World {
     Fight fight{ game_data, level, rng, loot, cues };   // the fight (fight.hpp)
     bool direct_casts = false;              // host opt-in; only flagged touch/controller commands
     bool dismiss_effects = false;           // optional deviation, controlled by the host
+    bool ladder_runewords = true;           // d2d: the ladder's runewords can be made (deviations.md #38), the host's choice
     bool  autoloot_gold = true;            // d2d: gold walked over goes into the purse (deviations.md #5, --toggle autoloot)
     std::vector<int> not_there;            // levels walked toward that aren't built (logged once)
     struct WirtGold { std::uint32_t next_ms; int left, item_level; };
