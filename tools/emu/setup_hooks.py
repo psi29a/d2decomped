@@ -447,7 +447,7 @@ def test_player_hp_regen(results, dump_rows):
             and len(state["syncs"]) == want_sync
         )
         results.append((f"player_regen/{name}", ok, f"life={got_life} drop={state['unlinks']} syncs={state['syncs']}"))
-        dump_rows.append((3, regen, life, max_life, 0, got_life, state["unlinks"], len(state["syncs"]), name))
+        dump_rows.append((3, regen, life, max_life, pct, got_life, state["unlinks"], len(state["syncs"]), name))
 
 
 def test_seq_step_scan(results, dump_rows):

@@ -4,10 +4,11 @@
 Verified 9 functions referenced by `components/game/fight/setup.cpp` directly
 against stock `game.exe` 1.14d via `tools/emu/setup_hooks.py` (41 checks, 0
 differ on 2026-12-27; `--break` exits non-zero). Zero-MPQ replay in
-`tests/game/test_setup_hooks.cpp` exercises 13 of 28 dumped rows from
-`tests/setup_hooks_cases.inc` through real d2d `Fight` methods (15 rows cover
+`tests/game/test_setup_hooks.cpp` exercises 12 of 28 dumped rows from
+`tests/setup_hooks_cases.inc` through real d2d `Fight` methods (16 rows cover
 hook-level or boundary checks verified directly in the Python oracle), plus
-one `Fight::player_joins` game-seed advancement check.
+one built-in sequence-1 timing check and one `Fight::player_joins` game-seed
+advancement check.
 
 | Address | Size | Target role | Key ABI / behavior verified |
 | --- | --- | --- | --- |
@@ -26,5 +27,7 @@ one `Fight::player_joins` game-seed advancement check.
 - `components/game/fight/setup.cpp` (`Fight::monster_sounds`, `cltstfunc 46` /
   `004f0160`): Baal Taunt previously played `prg_sound` on the monster unit
   without checking `cltmissilea`. It now gates on
-  `game_data->missiles.contains(skill->clt_missile_abc[0])` and cues unplaced
-  with `key = 0` (`edx = 0` to `0x4b9a00`).
+  `game_data->missiles.contains(skill->clt_missile_abc[0])` and cues with
+  `key = 0` (`edx = 0` to `0x4b9a00`, no unit handle; matching
+  `inferno_client_start` — `play_cues` still positions `unit == 0` cues at
+  monster coordinates until `Cues::Cue` adds an unplaced flag).

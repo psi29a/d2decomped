@@ -720,7 +720,9 @@ auto Fight::monster_sounds(Monster& monster, std::uint32_t now_ms) -> void {
                 monster.hit_class = 0;
             }
             // Its skill's start (FUN_004c6140): cltstfunc 46 (FUN_004f0160, Baal
-            // Taunt's) gates on cltmissilea (FUN_004f21b0) and plays prgsound unplaced (EDX 0).
+            // Taunt's) gates on cltmissilea (FUN_004f21b0) and passes EDX 0 (no unit handle).
+            // ponytail: play_cues still routes unit == 0 cues through play_world at (cue.x, cue.y),
+            // same as inferno_client_start below; full unplaced playback awaits a Cues::Cue flag.
             if (const auto* skill = monster.skill >= 0 ? game_data->skills.get(monster.skill) : nullptr;
                 skill && skill->clt_st_func == 46 && skill->prg_sound > 0 && game_data->missiles.contains(skill->clt_missile_abc[0]))
                 cues.cue_on(0, skill->prg_sound, now_ms, monster.unit.x, monster.unit.y);
