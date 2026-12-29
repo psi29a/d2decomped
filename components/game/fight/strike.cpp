@@ -739,7 +739,8 @@ auto Fight::auras_of(const Hero& from, float x, float y, bool enemy, const AuraF
             const int origin_x = int(std::floor(from_x * 5)), origin_y = int(std::floor(from_y * 5));
             // A friendly one's walk is do 65's FUN_0056b7e0 (0x5cf224, from the caster's own subtile) as an enemy one's:
             // whole subtiles, the place inside one no part (tools/emu/friendly_aura_reach.py).
-            if ((enemy && radius <= 0) || !d2d::rules::area_reach(target_x - origin_x, target_y - origin_y, radius)) return;
+            // A radius of 0 or less reaches no other unit (the walk returns at 0x56b80d); a friendly one's caster still has its own.
+            if (radius <= 0 ? (enemy || target_x != origin_x || target_y != origin_y) : !d2d::rules::area_reach(target_x - origin_x, target_y - origin_y, radius)) return;
             if (!takes(*skill, from_x, from_y)) return;
             out.push_back({ skill, lvl, std::move(env), by_hero });
         };
