@@ -131,6 +131,19 @@ void chain(int quest, DenQuest& den, BurialQuest& burial, CainQuest& cain, Tower
     }
 }
 
+// Act 2's +0xf0s: FUN_005991c0 and FUN_0059a480 pass on once their quest is done (state 5) or shut, FUN_0059d450 always,
+// LAB_0059b500 only as it opens (FUN_0059b4a0: back round to the Seven Tombs', to stop here).
+void act2_chain(int quest, const RadamentQuest& radament, SevenTombsQuest& tombs, const TaintedSunQuest& tainted, ArcaneQuest& arcane) {
+    for (;;) {
+        switch (quest) {
+        case RadamentQuest::kQuest: if (radament.open && radament.state != 5) return; quest = SevenTombsQuest::kQuest; break;
+        case SevenTombsQuest::kQuest: tombs.chain(); quest = TaintedSunQuest::kQuest; break;
+        case TaintedSunQuest::kQuest: if (tainted.open && tainted.state != 5) return; quest = ArcaneQuest::kQuest; break;
+        default: if (!arcane.open || arcane.state != 0) return; arcane.chain(); quest = SevenTombsQuest::kQuest; break;
+        }
+    }
+}
+
 QuestText quest_text(const d2d::rules::QuestBits& quest_bits, int quest, const QuestState& quest_state) {
     // The entries at 0x723f30: quests 1..6, 9..14, 17..22, 25..27 and 35..40 have a record.
     const bool act4 = quest >= 25 && quest <= 27, act5 = quest >= 35 && quest <= 40;

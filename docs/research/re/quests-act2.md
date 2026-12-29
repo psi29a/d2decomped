@@ -394,7 +394,8 @@ open), 4 Jerhyn's reward heard, 5 at Duriel's death, 6..11 the town's
 lines after Tyrael, 13 took part, 14 by others, 15 closed.
 
 - **Open** (`FUN_0059d450`): the chain from Radament's +0xf0, and from
-  the Tainted Sun's through the Arcane Sanctuary's: state 0 → 1.
+  the Tainted Sun's through the Arcane Sanctuary's: state 0 → 1, then always
+  on to the Tainted Sun's +0xf0 (0x59d477). d2d: `rules::act2_chain`.
 - **Join** (`LAB_0059d4f0`): quest 10 bit 9 off; quest 10 done → the
   staff was placed in an earlier game (data+0xc, +0xd); bit 0 / 15 →
   data +0x3d (`0x59d5a4`; its only write) and nothing else; bit 2 → log
@@ -431,7 +432,8 @@ lines after Tyrael, 13 took part, 14 by others, 15 closed.
   (`FUN_0059c860` → `FUN_0059c810` → `FUN_00538680`), every player there; the
   party in Act 2 of each with bit 13 the same (0x59c9a0, 0x59c920: no bit 0,
   3, 4); not done and no bit 3 / 4 → bit 14 (`LAB_0059c9f0`). d2d:
-  `tyrael_credit` (act2.cpp). Jerhyn's 430 → state 2; his 442 with bit 3 → state 5
+  `tyrael_credit` (act2.cpp). Jerhyn's 430 → state 2, then the Tainted
+  Sun's +0xf0 (0x59cc72); his 442 with bit 3 → state 5
   (bit 13), bit 4 on, bit 3 off. Meshif's 450 with bit 4 → the staff and
   its parts taken if quest 10 is done; bit 13: the game's bit 13, state
   5, log 0xd; done, bit 4 off, rewarded. The town's 444..449, 452 → bits

@@ -82,7 +82,7 @@ auto World::act2_join() -> void {
         tombs.join(quests());
         staff = {};
         staff.join(quests(), staff_items(), false);
-        if (radament.state == 5 || !radament.open) tombs.chain();   // Act 2's root, Radament's +0xf0 (FUN_005991c0): on to record 13's
+        d2d::rules::act2_chain(d2d::rules::RadamentQuest::kQuest, radament, tombs, tainted, arcane);   // Act 2's root (FUN_00546270 at 0x546455)
     }
 
 auto World::act2_enter(const Level& from, const Level& into) -> void {
@@ -120,10 +120,12 @@ auto World::act2_said(int hc_idx, int message_string) -> void {
         opening2.said(quests(), game_bits, hc_idx, message_string, actor->id);
         const int radament_was = radament.state;
         radament.said(quests(), game_bits, hc_idx, message_string, actor->id);
-        if (radament_was != 5 && radament.state == 5) tombs.chain();        // Radament's +0xf0: on to record 13's
+        if (radament_was != 5 && radament.state == 5) d2d::rules::act2_chain(d2d::rules::RadamentQuest::kQuest, radament, tombs, tainted, arcane);
         const int tainted_was = tainted.state;
         tainted.said(quests(), game_bits, hc_idx, message_string, actor->id);
-        if (tainted_was != 5 && tainted.state == 5 && arcane.chain()) tombs.chain();   // the Tainted Sun's +0xf0: on to record 11's, then 13's
+        // Its own end (0x59ed15) or Jerhyn's 430 (0x59cc72..0x59cccf) runs the Tainted Sun's +0xf0.
+        if ((tainted_was != 5 && tainted.state == 5) || (hc_idx == d2d::rules::SevenTombsQuest::kJerhyn && message_string == d2d::rules::SevenTombsQuest::kStart))
+            d2d::rules::act2_chain(d2d::rules::TaintedSunQuest::kQuest, radament, tombs, tainted, arcane);
         arcane.said(quests(), game_bits, hc_idx, message_string, room_of(*level, actor->player.x, actor->player.y), actor->id);
         summoner.said(quests(), game_bits, message_string, actor->id);
         if (const auto heard = tombs.said(quests(), game_bits, hc_idx, message_string, level->id == d2d::rules::SevenTombsQuest::kLair, actor->id); heard.town_portal) {

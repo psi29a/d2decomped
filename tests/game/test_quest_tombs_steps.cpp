@@ -170,6 +170,27 @@ Numbers talk(std::span<const int> fields) {
     return out;
 }
 
+// Jerhyn's 430 heard with the three records so.
+Numbers jerhyn(std::span<const int> fields) {
+    d2d::test::QuestParty party(Tombs::kQuest, { ids::kLutGholein, ids::kLutGholein, ids::kLutGholein });
+    auto& world = party.world;
+    world.tainted.state = fields[0]; world.tainted.open = fields[1] != 0;
+    world.arcane.state = fields[2]; world.arcane.open = fields[3] != 0;
+    world.tombs.state = fields[4]; world.tombs.open = fields[5] != 0;
+    world.act2_said(Tombs::kJerhyn, Tombs::kStart);
+    return { world.tombs.state, world.arcane.state };
+}
+
+// The game's first join with these flags (World::act2_join).
+Numbers joined(std::span<const int> fields) {
+    d2d::test::QuestParty party(Tombs::kQuest, { ids::kLutGholein, ids::kLutGholein, ids::kLutGholein });
+    auto& world = party.world;
+    constexpr std::array kQuests{ d2d::rules::RadamentQuest::kQuest, d2d::rules::TaintedSunQuest::kQuest, d2d::rules::ArcaneQuest::kQuest, Tombs::kQuest, kStaffQuest };
+    for (std::size_t index = 0; index < kQuests.size(); ++index) d2d::test::set_quest_word(world.quests(), kQuests[index], fields[index]);
+    world.act2_join();
+    return { world.radament.state, world.tainted.state, world.arcane.state, world.tombs.state };
+}
+
 Numbers init() {
     Tombs tombs;
     Numbers out{ tombs.state, tombs.log };
@@ -191,6 +212,8 @@ Numbers answer(const std::string& kind, std::span<const int> fields) {
     if (kind == "staff") { want(17); return staff(fields); }
     if (kind == "tyrael") { want(11); return tyrael(fields); }
     if (kind == "stairs") return stairs(fields);
+    if (kind == "jerhyn") { want(6); return jerhyn(fields); }
+    if (kind == "joined") { want(5); return joined(fields); }
     Tombs tombs;
     d2d::rules::QuestBits bits{};
     if (kind == "join") {

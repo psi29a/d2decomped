@@ -100,6 +100,13 @@ Checked: `tools/emu/quest_tombs_steps.py` and `tests/game/test_quest_tombs_steps
 - With several warps in the stairs' room d2d goes through the newest;
   game.exe goes through each, so the oldest is the last.
 
+Act 2's chain runs on: Radament's (FUN_005991c0) to FUN_0059d450, always on to the
+Tainted Sun's (FUN_0059a480), which done or shut opens the Arcane Sanctuary
+(LAB_0059b500: state 0 -> 1). FUN_00546270 runs it at the game's first join
+(0x546455), Jerhyn's 430 from the Tainted Sun's on (0x59cc72). d2d stopped at the
+Seven Tombs, so in a game loaded with Radament and the Tainted Sun done Drognan had nothing
+to say of the Sanctuary; fixed.
+
 A join by a player done with the quest sets data +0x3d (0x59d5a4), on which
 Tyrael leaves the Lair at his first think (FUN_0059df50). d2d left him standing
 there; fixed: he is there and goes at that think (quests-act2.md "A game

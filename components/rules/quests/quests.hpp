@@ -1042,6 +1042,8 @@ struct ToolsQuest {
 
 // The chain from `quest`: 1 → 2 → 4 → 3 → 6, 5 → 3.
 void chain(int quest, DenQuest& den, BurialQuest& burial, CainQuest& cain, TowerQuest& tower, ToolsQuest& tools, AndyQuest& andy);
+// Act 2's: Radament's 9 → the Seven Tombs' 14 → the Tainted Sun's 11 → the Arcane Sanctuary's 12, → 14 as it opens.
+void act2_chain(int quest, const RadamentQuest& radament, SevenTombsQuest& tombs, const TaintedSunQuest& tainted, ArcaneQuest& arcane);
 
 // The quest log (client side, QuestLog.cpp).
 // What the log says about a quest (FUN_004a1950): its record (0x7237a4 on,
