@@ -30,6 +30,7 @@
 #include <cstdio>
 #include <cstdlib>
 #include <exception>
+#include <iterator>
 #include <map>
 #include <memory>
 #include <span>
@@ -99,10 +100,10 @@ void load(Scene& scene) {
 
 // A case line's player kind (tools/emu/automap_marks.py), who it is and whether it's dead.
 struct PlayerKind { std::string_view name; d2d::rules::AutomapPlayer who; bool dead; };
-constexpr std::array<PlayerKind, 6> kPlayers{ { { "self", d2d::rules::AutomapPlayer::self, false },
+constexpr PlayerKind kPlayers[]{ { "self", d2d::rules::AutomapPlayer::self, false },
     { "selfdying", d2d::rules::AutomapPlayer::self, true }, { "mate", d2d::rules::AutomapPlayer::mate, false },
     { "stranger", d2d::rules::AutomapPlayer::stranger, false }, { "deadstranger", d2d::rules::AutomapPlayer::stranger, true },
-    { "corpse", d2d::rules::AutomapPlayer::corpse, true } } };
+    { "corpse", d2d::rules::AutomapPlayer::corpse, true } };
 
 // The mark colour a case line's kind of unit has in game.exe (FUN_00459bc0); d2d's session picks its own.
 int colour_of(std::string_view kind) {
@@ -138,9 +139,9 @@ Picture drawn(const Scene& scene, const std::string& line) {
             throw std::invalid_argument("a malformed unit: " + line);
         const auto kind = std::string_view(unit).substr(0, colon);
         const auto* player = std::ranges::find(kPlayers, kind, &PlayerKind::name);
-        const auto shows = player == kPlayers.end() ? d2d::rules::AutomapPlayerMark{ true, 0 }
-                                                    : d2d::rules::automap_player_mark(player->who, player->dead, party != 0, names != 0);
-        if (player != kPlayers.end() && player->who == d2d::rules::AutomapPlayer::self) {
+        const auto shows = player == std::end(kPlayers) ? d2d::rules::AutomapPlayerMark{ true, 0 }
+                                                        : d2d::rules::automap_player_mark(player->who, player->dead, party != 0, names != 0);
+        if (player != std::end(kPlayers) && player->who == d2d::rules::AutomapPlayer::self) {
             automap.self_shown = shows.shown;                    // draw_automap adds your own
             continue;
         }
