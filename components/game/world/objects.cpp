@@ -95,9 +95,9 @@ void storm_life(Monster& unit, int pct) {
 // No step reads who owns a unit (the search, the filter and the loop read its type, mode, +0xc6 flags and room
 // link only), so a pet in the rooms is struck as any monster: one not in DT or DD (Monster::alive), on this level.
 // The search finds a unit only on its rooms' lists (FUN_0065ac70: room +0x74 along unit +0xe8), so a player in none
-// of the searched rooms, and its merc with it (Fight::pets_relocate), is never struck; d2d's search keeps only this
-// level's rooms. Split levels keep one who left mid turn (go_alone) in `players` till the turn ends, its place then
-// on its new level's map.
+// of the searched rooms is never struck, nor a merc in none (each is tested on its own place); d2d's search keeps
+// only this level's rooms. Split levels keep one who left mid turn (go_alone), and its merc with it
+// (Fight::pets_relocate), in `players` till the turn ends, its place then on its new level's map.
 void storm_side(Fight::Hero& hero, const Level* hero_level, const Level* level, const std::function<bool(float, float)>& about, int pct) {
     const bool here = hero_level == level;
     if (auto& life = hero.character.stats.values[d2d::d2s::kLife]; here && life > 0 && about(hero.player.x, hero.player.y)) storm_life(life, pct);
