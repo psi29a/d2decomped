@@ -864,9 +864,9 @@ auto Fight::fire(const d2d::rules::Skill& skill, std::uint32_t now_ms, const Cas
             // (FUN_005c72f0 -> FUN_005c7040, param_7 0): calc1. Each of those wanders as Charged Bolt's (the create
             // callback FUN_005c9290: path type 10 on {target x + its index, 666}), its index from 0.
             const bool firestorm = skill.srvdofunc == ServerDoFunction::kFirestorm;
-            // The client's own (cltdo 67..69: FUN_004f1850, FUN_004f18f0, FUN_004f1990 -> FUN_004f16f0) send the same,
-            // Firestorm's makers and Tornado at twice the animation's speed.
-            const int rate = skill.clt_do_func == 67 || skill.clt_do_func == 69 ? 0x200 : 0;
+            // The client's own (cltdo 67..69: FUN_004f1850, FUN_004f18f0, FUN_004f1990 -> FUN_004f16f0) send the same:
+            // Firestorm's makers and Tornado at 0x200, Twister at 0x100 (FUN_00621780).
+            const int rate = skill.clt_do_func == 67 || skill.clt_do_func == 69 ? 0x200 : skill.clt_do_func == 68 ? 0x100 : 0;
             if (calc1 > 0 && firestorm) send(dx, dy, range).anim_rate = rate;
             for (int k = 0; k < calc1 - (firestorm ? 1 : 0); ++k) {
                 auto& wanderer = send(dx, dy, range);

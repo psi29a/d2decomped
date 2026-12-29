@@ -22,7 +22,7 @@
 // World::Player sent_log (a copy of the quest bits the client was told), relations, body (a corpse's raised share), store
 // (the NPC window's stock); World::day, doors_laid, wanted_near, objects_inited, greeted_with, group_last,
 // announced; Fight::area_seen and pending; Spawning::marker_records. Host settings and pointers, not state: World::direct_casts,
-// dismiss_effects, autoloot_gold, characters, host_warps, auto_party, game_data, actor (a pointer), turn_done (a callback),
+// dismiss_effects, ladder_runewords, autoloot_gold, characters, host_warps, auto_party, game_data, actor (a pointer), turn_done (a callback),
 // elsewhere (a pointer list filled during a turn) and the references of Loot and Fight.
 // World::cues (the sounds due) is NOT hashed: written in, it made the two-run control fail at tick 141 (a class line, sound
 // 2219, is due in the run whose clock origin is off the tick grid and not in the other; cause not found, U).
@@ -38,8 +38,8 @@
 // players_hostile (std::function hooks), told (a log of skills not built yet); Spawning each_unit (a hook); Repick
 // old_file, file (pointers); Door hovered; Corpse gfx; GroundItem label, rgb.
 // Sound and client look state: Monster first_sight, taunt_sound, flee_sound, help_sound, sounded, skill_sound, seq_sound,
-// seq_sounds, sound_ms, neutral_ms, step_ms, sound_tick, one_shots, looks; UnitState and Missile client_seed and
-// client_seeded, Missile light, clt_burn, clt_frame, clt_hit_range, clt_launched, clt_light_to, birth_sound,
+// seq_sounds, sound_ms, neutral_ms, step_ms, sound_tick, one_shots, looks, vine_trail, breath_aim; UnitState and Missile client_seed and
+// client_seeded, UnitState shiver_frames, Missile light, clt_burn, clt_frame, clt_hit_range, clt_launched, clt_light_to, birth_sound,
 // prog_sound_phase; Fight missile_sounds, neutral_ms, neutral_gap, sound_rng, cloaks, missile_frame.
 // Save-format and runtime item fields (mostly redundant with the hashed item fields, J): Item set_stamp, set_list_freed,
 // charm_short, lists_worn, flags, tome, set_lists, rw_extra, charm_prefix, main_props, set_list_sizes, ear_class,

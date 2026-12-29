@@ -567,6 +567,7 @@ struct ClientSession {
         std::uint32_t saved_ms = 0;             // when it was last sent (every kLanSaveMs while they play)
         LanQuestNotices quest_notices{};
         LanPanelHistory panel_history{};
+        std::vector<d2d::game::Cues::Cue> kept_cues{};   // on them, from a turn after their level's: their next View's (joiner_cues)
     };
     std::optional<d2d::net::lan::Host> lan_host;
     std::vector<LanPlayer> lan_players;

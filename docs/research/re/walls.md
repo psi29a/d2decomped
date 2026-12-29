@@ -9,7 +9,10 @@ Each frame the client sorts a room's tiles into lists (`FUN_004dd7c0`):
   compared; a single-entry list is appended to without comparing, so order can
   be non-ascending) — verified against a model (2026-12-16), Run:
   `cd tools/emu && .venv/bin/python roof_list_add.py --exe /path/to/game.exe --mutation-check`;
-- orientations 16..19 (lower walls): their own list (`FUN_004dd350`);
+- orientations 16..19 (lower walls): their own list (`FUN_004dd350`,
+  `lower_wall_list_add`), by group — verified against a model (2026-12-27),
+  Run: `cd tools/emu && .venv/bin/python lower_wall_list_add.py --exe
+  /path/to/game.exe --mutation-check`;
 - every other wall: `FUN_004dd180`, which fades it.
 
 Every wall has a non-zero group: the DRLG sets (tile word >> 18 & 3) + 1

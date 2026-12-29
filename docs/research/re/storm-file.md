@@ -445,7 +445,7 @@ bits and mask, `+0x14` / `+0x18` the bit buffer and its count, `+0x1c` /
 | `FUN_006b1160` | A copy, dwords then bytes |
 | `FUN_006b11a0` | A fill with one byte, dwords then bytes |
 | `FUN_006b1210` | Writes 0x800 bytes through the write callback, clears the buffer (0x802 bytes) and puts back the byte past them and the partly filled byte |
-| `FUN_006b1290` | Indexes a range by pair hash: counts each pair, turns the counts into running totals, then fills the position list from the range's end, so each hash's positions run in order |
+| `FUN_006b1290` | Indexes a range by pair hash: counts each pair, turns the counts into running totals, then fills the position list from the range's end, so each hash's positions run in order (implode-index.md) |
 
 ## Remaining gaps
 
