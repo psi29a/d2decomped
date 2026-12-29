@@ -60,7 +60,7 @@ def run_case(machine, case):
     for off, key in ((0x86, "b86"), (0x87, "b87"), (0x88, "b88")):
         machine.mu.mem_write(rec + off, bytes([case[key]]))
     machine.w32(event + 8, 0 if case["null"] else npc)
-    machine.mu.mem_write(npc + 4, (case["cls"] & 0xFFFF).to_bytes(2, "little"))
+    machine.view("unit", npc)["class"] = case["cls"]
     machine.call(FUNC, ecx=quest, edx=event, limit=LIMIT, require_return=True)
     out = (machine.read(quest + 0x14, 1)[0], machine.read(rec + 0x86, 1)[0],
            machine.read(rec + 0x87, 1)[0], machine.read(rec + 0x88, 1)[0], list(CALLS))
@@ -103,6 +103,10 @@ def mutated_predict(name, case):
                 and case["b88"] != 0):
             out[4] = out[4] + [("portal", quest, npc)]
         return tuple(out)
+    if name == "dword_class":
+        if case["cls"] != (case["cls"] & 0xFFFF):
+            return model(dict(case, null=True))
+        return model(case)
     raise ValueError(name)
 
 
@@ -111,9 +115,11 @@ MUTATIONS = {
     "talk_2": "record +0x86 compared with 2",
     "keeps_talk": "record +0x86 not cleared",
     "portal_ignores_88": "portal opened even when record +0x88 is set",
+    "dword_class": "class compared as a 32-bit value",
 }
 
 FIXED_CASES = [
+    {"null": False, "cls": 0x10200, "q14": 5, "b86": 1, "b87": 1, "b88": 0},
     {"null": False, "cls": 0x200, "q14": 5, "b86": 1, "b87": 1, "b88": 0},
     {"null": False, "cls": 0x200, "q14": 5, "b86": 2, "b87": 1, "b88": 1},
     {"null": False, "cls": 0x201, "q14": 5, "b86": 1, "b87": 1, "b88": 0},

@@ -42,6 +42,7 @@ class Rig:
         self.item = 0
         self.grid = machine.alloc(0x20)
         self.entries = machine.alloc(0x40)
+        self.pages = [machine.alloc(0x10) for _ in range(16)]
         machine.hook(GRID_LOOKUP, self._grid, 1)
         machine.hook(PLACE_TEST, self._place, 6)
 
@@ -53,7 +54,7 @@ class Rig:
     def _place(self, engine):
         page_slot = engine.arg(3)
         inv_slot = engine.arg(4)
-        self.calls.append(("place", engine.arg(0) == self.inv, engine.arg(1) == self.entries + 4 * self.case["page"],
+        self.calls.append(("place", engine.arg(0) == self.inv, engine.arg(1) == self.pages[self.case["page"]],
                            engine.arg(2),
                            page_slot == inv_slot + 8,
                            self.machine.r32(page_slot) == self.case["page"],
@@ -79,7 +80,7 @@ def run_case(machine, case):
     machine.w32(rig.inv, case["magic"])
     machine.w32(rig.grid + 0xC, rig.entries)
     for index in range(16):
-        machine.w32(rig.entries + 4 * index, 0 if index in case["null_pages"] else rig.entries + 4 * index)
+        machine.w32(rig.entries + 4 * index, 0 if index in case["null_pages"] else rig.pages[index])
     answer = machine.call(FUNC, 0 if case["null_inv"] else rig.inv, 0 if case["null_item"] else rig.item,
                           case["page"], case["fourth"], limit=LIMIT, require_return=True)
     return answer, rig.calls
@@ -116,6 +117,10 @@ def mutated_predict(name, case):
         altered = dict(case)
         altered["null_item"] = False
         return model(altered)
+    if name == "slot_address":
+        answer, calls = model(case)
+        calls = [c[:2] + (False,) + c[3:] if c[0] == "place" else c for c in calls]
+        return answer, calls
     raise ValueError(name)
 
 
@@ -124,6 +129,7 @@ MUTATIONS = {
     "magic_off": "inventory signature not checked",
     "place_inverted": "answer inverted from the placement test",
     "item_unchecked": "null item not rejected",
+    "slot_address": "address of the grid slot passed instead of the stored page pointer",
 }
 
 FIXED_CASES = [

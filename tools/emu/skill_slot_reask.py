@@ -42,6 +42,8 @@ def on_find(e):
 def on_check(e):
     slot = e.mu.reg_read(UC_X86_REG_EBX)
     CALLS.append(("check", e.r32(slot), e.arg(0)))
+    if STATE["replace"]:
+        e.w32(slot, STATE["replacement"])
     return STATE["check"]
 
 
@@ -61,6 +63,9 @@ def run_case(machine, case):
     unit = machine.alloc(0x10)
     slot = machine.alloc(0x10)
     node = machine.alloc(0x10)
+    replacement = machine.alloc(0x10)
+    STATE["replacement"] = replacement
+    STATE["replace"] = case.get("replace", False)
     machine.w32(slot, case["sid"])
     machine.w32(slot + 4, case["guid"])
     STATE["node"] = node
@@ -69,12 +74,12 @@ def run_case(machine, case):
     STATE["newid"] = case["newid"]
     eax = machine.call(FUNC, case["arg"], limit=LIMIT, require_return=True,
                        regs={"eax": unit, "esi": slot})
-    case["_p"] = (unit, node)
+    case["_p"] = (unit, node, replacement)
     return eax, machine.r32(slot), machine.r32(slot + 4), list(CALLS)
 
 
-def model(case, line=0x32C):
-    unit, node = case["_p"]
+def model(case, line=0x32C, keep_original=False):
+    unit, node, replacement = case["_p"]
     calls = [("find", unit, case["sid"], case["guid"])]
     sid, guid = case["sid"], case["guid"]
     if case["nnull"]:
@@ -82,7 +87,8 @@ def model(case, line=0x32C):
     calls.append(("check", node, case["arg"]))
     if case["check"] == 0:
         return 0, sid, guid, calls
-    calls.append(("id", node, 0x6D6A34, line))
+    current = replacement if case.get("replace", False) and not keep_original else node
+    calls.append(("id", current, 0x6D6A34, line))
     if case["newid"] != sid:
         guid = 0xFFFFFFFF
     sid = case["newid"]
@@ -107,6 +113,8 @@ def mutated_predict(name, case):
     if name == "check_inverted":
         c = dict(case, check=0 if case["check"] != 0 else 1)
         return model(c)
+    if name == "original_node":
+        return model(case, keep_original=True)
     raise ValueError(name)
 
 
@@ -115,9 +123,11 @@ MUTATIONS = {
     "null_returns_0": "no node returns 0",
     "guid_kept": "guid kept when the id changed",
     "check_inverted": "FUN_004610c0 result inverted",
+    "original_node": "original node used after FUN_004610c0 replaces it",
 }
 
 FIXED_CASES = [
+    {"nnull": False, "check": 1, "sid": 5, "guid": 77, "newid": 6, "arg": 9, "replace": True},
     {"nnull": False, "check": 1, "sid": 5, "guid": 77, "newid": 6, "arg": 9},
     {"nnull": False, "check": 1, "sid": 5, "guid": 77, "newid": 5, "arg": 9},
     {"nnull": False, "check": 0, "sid": 5, "guid": 77, "newid": 6, "arg": 9},

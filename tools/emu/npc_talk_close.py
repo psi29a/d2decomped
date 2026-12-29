@@ -111,7 +111,7 @@ def run_case(machine, case):
     machine.w32(STATE, case["state"])
     machine.w32(BOX, rig.box if case["box"] else 0)
     machine.call(FUNC, limit=LIMIT, require_return=True)
-    return machine.r32(STATE), machine.r32(BOX) == rig.box, rig.calls
+    return machine.r32(STATE), machine.r32(BOX), rig.calls
 
 
 def model(case, handlers=8, ui=0xE):
@@ -130,7 +130,7 @@ def model(case, handlers=8, ui=0xE):
         box = False
     calls.append(("ui", ui, 1, 0))
     calls.append(("rect", 0))
-    return 0, box, calls
+    return 0, 0, calls
 
 
 def predict(case):
@@ -149,8 +149,11 @@ def mutated_predict(name, case):
     if name == "box_kept":
         state, box, calls = model(case)
         if case["box"]:
-            box = True
+            box = RIG.box
         return state, box, calls
+    if name == "box_nonzero":
+        state, box, calls = model(case)
+        return state, 1, calls
     raise ValueError(name)
 
 
@@ -159,6 +162,7 @@ MUTATIONS = {
     "ui_d": "UI 0xd set instead of 0xe",
     "state_kept": "DAT_007c5474 not cleared",
     "box_kept": "DAT_007c5484 not cleared after the box is destroyed",
+    "box_nonzero": "DAT_007c5484 set to an unexpected nonzero value",
 }
 
 FIXED_CASES = [
