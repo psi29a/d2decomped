@@ -49,6 +49,7 @@
 #include <hand_pick.hpp>
 #include <hire.hpp>
 #include <hover_box.hpp>
+#include <layer_effect.hpp>
 #include <level.hpp>
 #include <level_ids.hpp>
 #include <light.hpp>
@@ -380,6 +381,7 @@ auto ClientSession::draw_view(const Canvas& framebuffer, const Canvas* wide, con
         player_look.x = view.player.x; player_look.y = view.player.y;
         player_look.copies = rush_copies(view.player);
         player_look.jump = view.player.jump; player_look.jump_step = view.player.jump_step;
+        player_look.effect = d2d::rules::fade_effect(true, scene->fades(look_states) ? 1 : 0, false);
         player_look.id = net_game ? net_game->self_id : std::uint32_t(hero.id);
         dress(*scene, player_look, -1, look_states, &state_clock, { view.armor_pool, view.armor_max });
         // Setfunc 7 (FUN_004d9090: Hurricane's) plays the prgsound of the state's skill (its stat 0x15e)
