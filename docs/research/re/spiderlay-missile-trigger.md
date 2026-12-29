@@ -101,3 +101,12 @@ model predicts the ordered hook log — including the 23 dwords of the missile r
 (including a negative unit type against the signed compares), the two early returns, the null path,
 each of the eight direction bytes and its (dx, dy) pair, and distinct answer values; 22 planted model
 defects are each caught by a fixed case at the default count and at `--count 1` (run 2026-12-18).
+
+## In d2d
+
+The two missiles, the server's (`FUN_005ce4f0`, row Vel 1) and this one (velocity 3), are both made by
+`spider_lays`. The server's is `unseen`, with its hit 15 puddle: no client gets a new missile
+(`FUN_0053a500`), so it only holds who steps in it. This one is a sight: AlwaysExplode, so at its
+Range's end (`FUN_004d2d70`) its ExplosionMissile spidergoo is the puddle seen, further out than the one
+that holds (tests/game/test_spider_goo.cpp).
+

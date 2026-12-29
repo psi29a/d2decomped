@@ -250,6 +250,7 @@ void missiles_update(const Level& level, std::vector<Missile>& ms_, std::span<Fo
         Missile goo = missile_from(missile, *sub, missile.x, missile.y, 0, 0, now_ms);
         goo.skill = missile.skill;
         goo.goo_frames = missile.goo_frames;
+        goo.unseen = missile.unseen;                 // the server's puddle: no client's (a laying spider's)
         laid.push_back(std::move(goo));
     };
     const auto eight_ring = [&](const Missile& missile, int at_x, int at_y) {
@@ -1042,7 +1043,9 @@ void missiles_update(const Level& level, std::vector<Missile>& ms_, std::span<Fo
             meteor_hit(missile);
             client_missile_hit(client, missile, now_ms < missile.dies && !missile.flight_over);
         }
-        if (const auto* explosion = missile.info ? missile.info->explosion : nullptr; explosion && !missile.visual_only && missile.goo_frames == 0 && (now_ms < missile.dies || missile.info->always_explode)) {   // the goo itself is there
+        // A sight goes off with nothing, but the client's spidergoolay (hit 15, FUN_004e2d40's): AlwaysExplode, so
+        // FUN_004d2d70 leaves its ExplosionMissile, the puddle seen.
+        if (const auto* explosion = missile.info ? missile.info->explosion : nullptr; explosion && (!missile.visual_only || missile.info->hit_func == 15) && missile.goo_frames == 0 && (now_ms < missile.dies || missile.info->always_explode)) {   // the goo itself is there
             Missile burst{ explosion, missile.x, missile.y, 0, 0, 0, now_ms, now_ms + std::uint32_t(std::max(explosion->range, 1)) * 40, {} };
             burst.visual_only = true;
             laid.push_back(std::move(burst));

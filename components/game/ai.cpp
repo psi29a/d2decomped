@@ -4307,9 +4307,9 @@ void block_anim(const GameData& game_data, Monster& monster, std::uint32_t now_m
 }
 
 // FUN_005ce4f0 (0x5a84bb, tools/emu/spider_goo.py): while Spider Lay's state is on, a walk frame that enters a new subtile
-// lays spidergoolay behind it (rules::spider_lay_offset), sent twice as far again. The client's own (FUN_004e2d40, from 0x4807e9)
-// sounds spider_web_1 on the spider with each.
-// ponytail: the client's goes at 3 where the server's goes at its row's Vel, 1; this is the server's, shown.
+// lays spidergoolay behind it (rules::spider_lay_offset), sent twice as far again. The server's, at its row's Vel, holds who
+// steps in its goo and no client gets it (FUN_0053a500 sends a new missile to none). The client makes its own (FUN_004e2d40,
+// from 0x4807e9; record +0x28: velocity 3) with spider_web_1 on the spider: the one seen, its puddle where it ends.
 void spider_lays(const GameData& game_data, const Monster& monster, int from_x, int from_y, std::uint32_t now_ms, std::vector<Missile>& missiles) {
     const auto& unit = monster.unit;
     const int at_x = unit.x.subtile(), at_y = unit.y.subtile();
@@ -4327,9 +4327,16 @@ void spider_lays(const GameData& game_data, const Monster& monster, int from_x, 
     laid.owner = monster.id; laid.owner_align = monster.align;
     laid.skill = lay->id; laid.level = lvl;
     laid.aim_at = { x + float(off_x) * 2 / 5, y + float(off_y) * 2 / 5 };
-    laid.birth_sound = kWebSound;
+    constexpr int kClientVelocity = 3;
+    const float shown_speed = missile_speed(d2d::rules::missile_velocity(kClientVelocity, 0, lvl, slow_missiles_pct(game_data, monster, goo->second, now_ms)));
+    Missile shown = laid;
+    shown.velocity_x = float(off_x) / length * shown_speed; shown.velocity_y = float(off_y) / length * shown_speed;
+    shown.visual_only = true;
+    laid.birth_sound = kWebSound;                          // on the spider, once (fight/missile_sounds.cpp birth_cue)
+    laid.unseen = true;
     laid.goo_frames = std::max(d2d::rules::eval_calc(game_data.skills, lay->calc[3], {}, lay->id, lvl), 5);   // FUN_005aae10
     missiles.push_back(std::move(laid));
+    missiles.push_back(std::move(shown));
 }
 
 // A monster's frame: finish an attack / get-hit / death; flee; notice the
