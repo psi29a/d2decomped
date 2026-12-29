@@ -3,7 +3,8 @@
 // Who a friendly aura reaches (do 65's walk, FUN_0056b7e0 from 0x5cf224): the player's on a unit (the merc), the
 // merc's on the player. `--cases FILE` is the d2d side of tools/emu/friendly_aura_reach.py: each case line
 // `kind radius caster_x caster_y unit_x unit_y` (16.16 subtiles) printed with ` | ` and 1 when Fight::friendly_auras
-// at the unit's spot holds the caster's aura. Made-up rows (test_data.hpp): no game files needed.
+// at the unit's spot holds the caster's aura; with no argument, the frozen replay. Made-up rows (test_data.hpp): no
+// game files needed.
 #include <ai/units.hpp>
 #include <cues.hpp>
 #include <fight.hpp>
@@ -23,6 +24,7 @@
 #include <fstream>
 #include <ios>
 #include <istream>
+#include <iterator>
 #include <sstream>
 #include <stdexcept>
 #include <string>
@@ -143,6 +145,17 @@ void plain_cases(Arena& arena) {
     std::printf("OK: a friendly aura holds its own spot and stops well past its radius\n");
 }
 
+#include "../friendly_aura_reach_cases.inc"
+
+// The frozen replay (friendly_aura_reach.py inc 1500 1): each case as game.exe's walk answered it.
+void frozen_cases(Arena& arena) {
+    int differ = 0;
+    for (const auto& row : kFriendlyAuraReachCases)
+        differ += int(arena.reaches({ row.kind, row.radius, row.caster_x, row.caster_y, row.unit_x, row.unit_y }) != (row.walked != 0));
+    if (differ != 0) throw std::runtime_error("friendly aura reach: " + std::to_string(differ) + " frozen cases differ from game.exe");
+    std::printf("OK: %zu frozen friendly aura reach cases match game.exe\n", std::size(kFriendlyAuraReachCases));
+}
+
 }  // namespace
 
 int main(int argc, char** argv) try {
@@ -155,6 +168,7 @@ int main(int argc, char** argv) try {
     if (oracle) return oracle_cases(arena, argv[2]);
     refused_cases();
     plain_cases(arena);
+    frozen_cases(arena);
     return 0;
 } catch (const std::exception& error) {
     std::fprintf(stderr, "%s\n", error.what());
