@@ -59,7 +59,8 @@ def run_case(machine, case):
     if not light:
         return None, list(CALLS)
     fields = tuple(machine.r32(light + off) for off in (0x18, 0x1C, 0x2C))
-    return (fields, machine.r32(light + 0x30) != 0), list(CALLS)
+    pointer = machine.r32(light + 0x30)
+    return (fields, "original buffer" if buf != 0 and pointer == buf else pointer), list(CALLS)
 
 
 def s32(v):
@@ -71,7 +72,7 @@ def model(case, cap=CAP, kind2=2, scale=8):
     radius = s32(case["radius"])
     if not case["light"]:
         return None, []
-    fields = [0xEEEEEEEE, 0xEEEEEEEE, 0xEEEEEEEE, 1 if case["buf"] else 0]
+    fields = [0xEEEEEEEE, 0xEEEEEEEE, 0xEEEEEEEE, "original buffer" if case["buf"] else 0]
     calls = []
     if radius > 0:
         r = min(radius, cap)
@@ -81,7 +82,7 @@ def model(case, cap=CAP, kind2=2, scale=8):
             if case["buf"]:
                 calls.append(("free", True, 0x6D6F10, 0x14A, 0))
             fields[3] = 0
-    return (tuple(fields[:3]), fields[3] != 0), calls
+    return (tuple(fields[:3]), fields[3]), calls
 
 
 

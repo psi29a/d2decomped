@@ -98,7 +98,7 @@ def run_case(machine, case):
     return after, list(CALLS)
 
 
-def model(case, level_id=0x78, quest=0x23):
+def model(case, level_id=0x78, quest=0x23, invert_d11=False):
     calls = [("room", True)]
     before = ((bytes([0xEE, case["d11"]])).hex(), 0xEEEEEEEE)
     if not case["room"]:
@@ -109,7 +109,7 @@ def model(case, level_id=0x78, quest=0x23):
     calls.append(("get", True, quest))
     if not case["record"] or case["open"] == 0:
         return before, calls
-    if case["dc"] != 0 or case["d0"] != 0 or case["d11"] == 0:
+    if case["dc"] != 0 or case["d0"] != 0 or ((case["d11"] == 0) != invert_d11):
         return before, calls
     calls.append(("count", True, 0, 0, CALLBACK, 0))
     if case["others"]:
@@ -130,12 +130,7 @@ def mutated_predict(name, case):
     if name == "others_ignored":
         return model(dict(case, others=0))
     if name == "byte_11_clear_required":
-        altered = dict(case)
-        altered["d11"] = 0 if case["d11"] != 0 else 1
-        after, calls = model(altered)
-        if after[0] == "0000" and case["d11"] != 0:
-            pass
-        return after, calls
+        return model(case, invert_d11=True)
     raise ValueError(name)
 
 

@@ -67,6 +67,8 @@ def on_font(e):
 
 def on_copy(e):
     buf = ecx(e)
+    if buf != e.mu.reg_read(UC_X86_REG_EBP) - 0x210:
+        raise RuntimeError(f"copy destination {buf:#x} is not the local buffer")
     STATE["buf"] = buf
     zeroed = all(b == 0 for b in e.read(buf, 0x200))
     CALLS.append(("copy", e.mu.reg_read(UC_X86_REG_EDX) == STATE["text"], zeroed))

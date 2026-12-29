@@ -152,11 +152,15 @@ FIXED_CASES = [
 
 
 def make_case(rng):
-    return {"item": rng.choice([1, 1, 1, 0]), "kind": rng.choice([4, 4, 4, 3, 0]),
-            "a": rng.choice([0, 0, 1, 2]), "b": rng.choice([0, 0, 1]),
-            "index": rng.choice([-1, 0, 1, 2, 5, 6]), "count": 6,
-            "null_rows": rng.choice([0, 0, 0, 1]),
-            "base": ((-STRIDE * rng.choice([0, 1, 2, 5, 6])) & 0xFFFFFFFF)}
+    item = rng.choice([1, 1, 1, 0])
+    kind = rng.choice([4, 4, 4, 3, 0])
+    a = rng.choice([0, 0, 1, 2])
+    b = rng.choice([0, 0, 1])
+    index = rng.choice([-1, 0, 1, 2, 5, 6])
+    null_rows = rng.choice([0, 0, 0, 1])
+    return {"item": item, "kind": kind, "a": a, "b": b, "index": index, "count": 6,
+            "null_rows": null_rows,
+            "base": ((-STRIDE * index) & 0xFFFFFFFF) if null_rows else 0}
 def sha256(path):
     return hashlib.sha256(Path(path).read_bytes()).hexdigest()
 

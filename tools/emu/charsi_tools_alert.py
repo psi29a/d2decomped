@@ -9,8 +9,8 @@ FUN_00591c30 (0x00591c30..0x00591c9f, 112 bytes) is the Tools quest balloon
 over Charsi. Fastcall with the quest record in ECX and the NPC class in
 EDX, plus three stack words (ret 0xc): the player and, second, the quest
 bits. It answers 0 unless the class is 0x9a and quest bit
-FUN_0065c310(bits, 0, 3) is not 1. It answers 1 when the record state +0xc
-is 1 and FUN_0065c310(bits, 1, 3) is 0. Otherwise, when the player's stat
+FUN_0065c310(bits, 3, 0) is not 1. It answers 1 when the record state +0xc
+is 1 and FUN_0065c310(bits, 3, 1) is 0. Otherwise, when the player's stat
 FUN_006253b0(player, 0xc, 0) is at least 8 and FUN_00558110(game, player,
 0x206d6468) finds the item, with game = FUN_00554010(player), it answers
 1; else 0. The callees are stubbed and recorded.

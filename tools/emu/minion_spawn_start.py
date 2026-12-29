@@ -111,7 +111,7 @@ def mutated_predict(name, case):
         return model(case, mode=0)
     if name == "outputs_swapped":
         out, calls = model(case)
-        calls = [(c[0], c[1], case["c"] if c[0] == "sb" else case["b"] if c[0] == "sc" else (c[2] if len(c) > 2 else None)) for c in calls]
+        calls = [(c[0], c[1], case["c"] if c[0] == "sb" else case["b"]) if c[0] in ("sb", "sc") else c for c in calls]
         return out, calls
     if name == "null_skill_ok":
         if not case["skill"]:
@@ -119,7 +119,7 @@ def mutated_predict(name, case):
         return model(case)
     if name == "result_ignored":
         out, calls = model(case)
-        calls = [(c[0], c[1], 0 if c[0] == "s18" else (c[2] if len(c) > 2 else None)) for c in calls]
+        calls = [(c[0], c[1], 0) if c[0] == "s18" else c for c in calls]
         return out, calls
     raise ValueError(name)
 

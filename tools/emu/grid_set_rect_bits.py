@@ -176,7 +176,19 @@ FIXED_CASES = [
 
 
 def make_case(rng):
-    return dict(rng.choice(FIXED_CASES))
+    case = rng.choice(FIXED_CASES)
+    dx, dy = rng.randrange(0, 1000), rng.randrange(0, 1000)
+
+    def shift(rect):
+        return [rect[0] + dx, rect[1] + dy, rect[2] + dx, rect[3] + dy]
+
+    pieces = {}
+    for key, values in case["pieces"].items():
+        original = [int(v) for v in key.split(",")]
+        pieces[key_of(shift(original))] = [shift(v) for v in values]
+    return {"found": case["found"], "grid": case["grid"], "rect": shift(case["rect"]),
+            "bits": rng.choice([0, 1, 5, 7, 0xFFFF, 0xFFFFFFFF, rng.randrange(1 << 32)]),
+            "pieces": pieces}
 def sha256(path):
     return hashlib.sha256(Path(path).read_bytes()).hexdigest()
 
