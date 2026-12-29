@@ -420,7 +420,7 @@ def check_one(machine, rig, spec):
         machine.call(FUNC, regs={"esi": spec["_unit"]}, limit=CALL_LIMIT)
         # ESI is the unit at entry; the model's expectation is keyed off it
         assert spec["_unit"], "the unit block must be allocated"
-    except Exception:  # noqa: BLE001 - a faulted run is what the model predicts
+    except RuntimeError:
         faulted = True
     want, left = model(machine, spec)
     want_fault = left.pop("fault", False)

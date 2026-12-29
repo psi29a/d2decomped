@@ -374,7 +374,7 @@ def check(want, got):
     """One difference between the model and what game.exe left behind."""
     if got["calls"] != want["calls"]:
         return f"calls {got['calls']} != expected {want['calls']}"
-    for name, (base, size) in zip(BLOCK_NAMES, BLOCKS):
+    for name, (base, size) in zip(BLOCK_NAMES, BLOCKS, strict=True):
         if got[name] != want["mem"].block(base, size):
             return f"{name} block differs"
     for name, expected in want["registers"].items():
@@ -469,7 +469,7 @@ class Rig:
                   "above": bytes(mu.mem_read(ENTRY_ESP, ABOVE)),
                   "esp": mu.reg_read(UC_X86_REG_ESP),
                   "eip": mu.reg_read(UC_X86_REG_EIP)}
-        for name, (base, size) in zip(BLOCK_NAMES, BLOCKS):
+        for name, (base, size) in zip(BLOCK_NAMES, BLOCKS, strict=True):
             result[name] = bytes(mu.mem_read(base, size))
         result.update({name: mu.reg_read(getattr(x86_const, "UC_X86_REG_" + name.upper()))
                        for name in REGISTERS})

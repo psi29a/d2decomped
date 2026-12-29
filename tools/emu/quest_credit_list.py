@@ -350,7 +350,7 @@ def model(rig, case, mutation=None):
 
 def check(want, got, number):
     """One difference between the model and what game.exe left behind."""
-    for name, expected, observed in zip(("calls", "flags"), want, got):
+    for name, expected, observed in zip(("calls", "flags"), want, got, strict=True):
         if expected != observed:
             for index in range(min(len(expected), len(observed))):
                 if expected[index] != observed[index]:

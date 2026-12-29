@@ -381,7 +381,8 @@ def verify(rig, records, scripts, mutation=None):
         return (f"caller words ({answer:#x}, {cursor:#x}) "
                 f"want ({want_answer:#x}, {want_cursor:#x})")
     if log != want_log:
-        for index, (got, want) in enumerate(zip(log, want_log)):
+        # strict=False: a shorter log is the length report below.
+        for index, (got, want) in enumerate(zip(log, want_log, strict=False)):
             if got != want:
                 return f"call {index}: {got} want {want}"
         return f"call log length {len(log)} want {len(want_log)}"

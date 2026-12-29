@@ -165,7 +165,8 @@ class Rig:
         """(stacked, count, seed): call FUN_00440140 and report what it did."""
         stacked, count, seed = case
         machine = self.machine
-        self.controls = {index: value for index, value in zip(ENTRIES, stacked)}
+        # stacked always holds SLOTS words; the three entries are a prefix of it.
+        self.controls = {index: value for index, value in zip(ENTRIES, stacked, strict=False)}
         self.stacked = []
         self.calls = []
         machine.mu.mem_write(self.stack_at, pattern(STACK_REGION + 2 * GUARD, seed))

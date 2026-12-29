@@ -350,7 +350,7 @@ def check_one(machine, rig, spec):
         machine.call(FUNC, spec["_struck"] if spec["struck"] else 0,
                      ecx=spec["_unit"] if spec["unit"] else 0,
                      edx=spec["skill"] & MASK, limit=CALL_LIMIT)
-    except Exception:  # noqa: BLE001 - a faulted run is what the model predicts
+    except RuntimeError:
         faulted = True
     want, left = model(spec)
     want_fault = left.pop("fault", False) or left.pop("null_read", False)

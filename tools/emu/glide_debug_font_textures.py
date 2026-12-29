@@ -253,11 +253,14 @@ def verify(rig, cfg, claim=None):
     cfg["block"] = rig.block
     want = model(cfg, claim)
     names = ("answer", "the out word", "the table", "the last glyph", "the log", "the state block")
-    for index, (g, w) in enumerate(zip(got, want)):
+    if len(got) != len(want):
+        raise CaseFailure(f"the run answered {len(got)} items, the model wants {len(want)}")
+    for index, (g, w) in enumerate(zip(got, want, strict=True)):
         if g == w:
             continue
         if isinstance(w, list):
-            for step, (a, b) in enumerate(zip(g, w)):
+            # strict=False: a shorter list is the length report below.
+            for step, (a, b) in enumerate(zip(g, w, strict=False)):
                 if a != b:
                     raise CaseFailure(f"{names[index]} step {step}: got {a} want {b}")
             raise CaseFailure(f"{names[index]} length {len(g)} want {len(w)}")

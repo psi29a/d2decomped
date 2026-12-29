@@ -154,7 +154,7 @@ def pack(fields, width=SOURCE_BYTES):
     """Build a source from field values, LSB-first in stream order."""
     value = 0
     pos = 0
-    for field, bits in zip(fields, WIDTHS):
+    for field, bits in zip(fields, WIDTHS, strict=True):
         value |= (field & ((1 << bits) - 1)) << pos
         pos += bits
     return value.to_bytes(16, "little")[:width]

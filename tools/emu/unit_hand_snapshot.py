@@ -150,7 +150,7 @@ def model(case, mutation=None):
     ids = list(STAT_IDS)
     if mutation == "stats_order_swapped":
         ids = [ids[0], ids[2], ids[1]]
-    for slot, stat in zip((OFF_LIFE, OFF_MANA, OFF_STAM), ids):
+    for slot, stat in zip((OFF_LIFE, OFF_MANA, OFF_STAM), ids, strict=True):
         events.append(("stat", case["_unit"], stat, 0))
         words[slot] = _u32(stats[stat])
 

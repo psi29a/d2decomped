@@ -200,7 +200,7 @@ class Rig:
         tables(self.machine, [(spec["class"], spec["type"]) for spec in items])
         rows_of(self.machine)
         self.inv, self.nodes = fixture(self.machine, items)
-        for spec, (node, _data) in zip(items, self.nodes):
+        for spec, (node, _data) in zip(items, self.nodes, strict=True):
             self.by_node[node] = spec
             self.rows[spec["slot"]] = spec["fields"]
             self.charges[node] = spec["charges"]
@@ -514,11 +514,11 @@ def verify(machine, rig, case, claim=None):
     nodes = rig.build(items)
     if claim == "charges_test_dropped":
         # The read itself is the mutant's: a book that carries charges answers 0.
-        rig.stat_answers = {node: 0 for node, item in zip(nodes, items)
+        rig.stat_answers = {node: 0 for node, item in zip(nodes, items, strict=True)
                             if item["type"] == TYPE_BOOK and item["charges"] > 0}
     elif claim == "charges_test_signed":
         # The count's own test reads zero: a book holding none feeds nothing.
-        rig.stat_answers = {node: 0 for node, item in zip(nodes, items)
+        rig.stat_answers = {node: 0 for node, item in zip(nodes, items, strict=True)
                             if item["type"] == TYPE_BOOK and item["charges"] == 0}
     got = rig.run(skill)
     want_calls, want_ret = model(items, skill, nodes, claim=claim)
