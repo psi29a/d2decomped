@@ -30,9 +30,9 @@ after the call, so slots answer with nstack 0 like the other boundaries here).
 ## One round of the loop
 
 The inner read loop pulls up to 0x1000 bytes through the read callback into
-`W+D+off+0x29d0`. `FUN_006b1290` then indexes the range — three variants pick the
-start (the entry cursor, that plus 0x204−D, or that minus D) and the counter K tells
-them apart; with D ≠ 0x1000 the first round increments K twice. The cursor walk at
+`W+D+off+0x29d0`. `FUN_006b1290` then indexes the range (implode-index.md) — three
+variants pick the start (the entry cursor, that plus 0x204−D, or that minus D) and
+the counter K tells them apart; with D ≠ 0x1000 the first round increments K twice. The cursor walk at
 `+0x27cc`-relative addresses decides per position:
 
 - no match, or a two-byte match whose distance word reaches 0x100: emit a literal
