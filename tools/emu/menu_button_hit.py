@@ -108,7 +108,7 @@ def sha256(path):
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--exe", default=os.environ.get("D2_GAME_EXE", ""))
-    ap.add_argument("--count", type=int, default=30)
+    ap.add_argument("--count", type=int, default=len(FIXED_CASES) + 30)
     ap.add_argument("--seed", type=int, default=538)
     ap.add_argument("--mutation-check", action="store_true")
     args = ap.parse_args()

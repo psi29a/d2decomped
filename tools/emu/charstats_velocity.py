@@ -48,28 +48,26 @@ def run_case(machine, case):
     idx = case["index"]
     if idx < 0 or idx >= count:
         return "skipped"
-    machine.call(FUNC, 0, idx, out1, out2, limit=LIMIT, require_return=True)
     base = machine.r32(tables + 0xBC4)
     row = base + idx * 0xC4
-    seen = (machine.r32(out1), machine.r32(out2), machine.read(row + 0x40, 1)[0], machine.read(row + 0x41, 1)[0], count)
-    case["seen"] = seen
-    return seen
+    case["expected"] = (machine.read(row + 0x40, 1)[0], machine.read(row + 0x41, 1)[0], count)
+    machine.call(FUNC, 0, idx, out1, out2, limit=LIMIT, require_return=True)
+    return (machine.r32(out1), machine.r32(out2), machine.read(row + 0x40, 1)[0], machine.read(row + 0x41, 1)[0], machine.r32(tables + 0xBC8))
 
 
 def model(case, swap=False, off=0):
-    a, b, walk, run, count = case["seen"]
+    walk, run, count = case["expected"]
     if swap:
-        walk, run = run, walk
-    return walk, run, walk if not swap else run, run if not swap else walk, count
-
-
-def predict(case):
-    a, b, walk, run, count = case["seen"]
+        return run, walk, walk, run, count
     return walk, run, walk, run, count
 
 
+def predict(case):
+    return model(case)
+
+
 def mutated_predict(name, case):
-    a, b, walk, run, count = case["seen"]
+    walk, run, count = case["expected"]
     if name == "swapped":
         return run, walk, walk, run, count
     if name == "walk_twice":

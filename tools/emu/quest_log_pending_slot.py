@@ -77,7 +77,8 @@ def mutated_predict(name, case):
         return [SENT] * 8, rows
     if name == "off_by_one_key":
         shifted = [(r[0] + 1, r[1], r[2]) for r in rows]
-        return model(case, shifted)
+        out, _ = model(case, shifted)
+        return out, rows
     raise ValueError(name)
 
 
