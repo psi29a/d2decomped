@@ -3972,8 +3972,8 @@ void finish_unit_seed(const GameData& game_data, Monster& monster) {
 // round its path's point (+0x10 / +0x12: where its route was planned to).
 // A monster foe is judged by its owner's side, the chain followed to its end (0x554250), found by id in `pack`
 // (a minion of another unique, confused or attracted, takes that unique's alignment: no enemy of an evil boss); the
-// boss's own owner goes once (0x55421d). A foe whose owner isn't in `pack` is its own.
-// ponytail: the missile hook's call (fight/tick.cpp) passes no `pack`, so a shot's hit judges a foe by itself.
+// boss's own owner goes once (0x55421d). A foe whose owner isn't in `pack` is its own. Both calls pass the level's
+// monsters, a melee hit's and a shot's (fight/tick.cpp; tests/game/test_cursed_shot.cpp).
 
 // Poison hit (FUN_005a1e00): poisonmindam / maxdam (stats 57 / 58) =
 // MonLvl damage x MonUMod constants rows 0x10 / 0x13 + difficulty, or
