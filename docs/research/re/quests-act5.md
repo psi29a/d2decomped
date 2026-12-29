@@ -175,7 +175,8 @@ second scroll.
   (drehyaiced goes, `FUN_005891d0`); again once if lost.
 - Anya 20136 with bit 1: a rare class item at the player's level
   (0x735f6c / 0x735efc / 0x735f34 by difficulty, {codes, count} per class,
-  rand(count) on the quest seed), bit 9 (done with 8), bit 10.
+  rand(count) on the quest seed; not a single player game (+0x6a not 3):
+  normal's up to level 45 in Nightmare, 65 in Hell, 0x5898d0), bit 9 (done with 8), bit 10.
 
 - **Anya's walk home**: once thawed, `Q33_AnyaTimerCallback`
   (`FUN_0058a730`) re-arms itself every 25 frames and drives her anim

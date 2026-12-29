@@ -21,11 +21,12 @@ superunique 60 in the Halls of Vaught, FUN_005891d0 Anya at her marker in
 Harrogath and runs the chain.
 
 Checked: `tools/emu/quest_anya_steps.py` and `tests/game/test_quest_anya_steps.cpp`,
-24020 cases. Differences:
+24020 cases.
 
-- Anya's item: with game +0x6a not 3 (TCP/IP), Nightmare's table needs a
-  player past level 45 and Hell's one past 65 (0x5898d9 .. 0x5898ff), else
-  the table below serves. d2d goes by the difficulty alone.
+Anya's item: with game +0x6a not 3 (not a single player game), Nightmare's
+table needs a player past level 45 and Hell's one past 65 (0x5898d9 ..
+0x5898ff), else normal's serves (0x5898c4). d2d takes a game it hosts
+(`World::split_levels`) for one.
 
 Hearing Malah's 20116 (FUN_00589580) and a level change that moves the quest
 on (FUN_00589d80) mark every player in the game: bit 2 or 3 by the state

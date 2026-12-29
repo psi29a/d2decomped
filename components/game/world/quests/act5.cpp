@@ -185,8 +185,9 @@ auto World::act5_said(int hc_idx, int message_string) -> void {
         // normal); Anya's item, rare at the player's level, rand(count) on the
         // quest seed (FUN_005438b0); Anya home (FUN_005890b0, FUN_005891d0).
         const bool was_gone = prison.town_left;
+        const int item_table = d2d::rules::PrisonQuest::anya_item_table(actor->character.header.active_difficulty(), int(actor->character.stats.get(d2d::d2s::kLevel)), !split_levels);   // hosting: not a single player game
         const auto heard = prison.said(quests(), hc_idx, message_string, carries(d2d::rules::PrisonQuest::kPotionCode), carries(d2d::rules::PrisonQuest::kScrollCode),
-                                       actor->character.header.active_difficulty(), actor->character.header.cls, [&] { return fight.spawning.quests.next(); });
+                                       item_table, actor->character.header.cls, [&] { return fight.spawning.quests.next(); });
         if (hc_idx == d2d::rules::PrisonQuest::kMalah && message_string == d2d::rules::PrisonQuest::kTold)   // 0x5895f6: every player's bits
             each_in_game([&](Player&, int) { d2d::rules::act5_detail::mark(quests(), d2d::rules::PrisonQuest::kQuest, prison.state); });
         if (!was_gone && prison.town_left) nihlathak_leaves();

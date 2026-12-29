@@ -308,6 +308,13 @@ auto PrisonQuest::enter(QuestBits& quest_bits, int from, int into) -> Entered {
     return entered;
 }
 
+// 0x5898d0..0x5898ff: normal's, but in Nightmare and Hell theirs in a single player game (game +0x6a 3) or past level 45 / 65.
+auto PrisonQuest::anya_item_table(int difficulty, int level, bool single_player) -> int {
+    if (difficulty == 1) return single_player || level > 45 ? 1 : 0;
+    if (difficulty == 2) return single_player || level > 65 ? 2 : 0;
+    return 0;
+}
+
 // FUN_005537d0's walks in FUN_00589d80: 0x588f10 marks a player with the state, 0x589aa0 gives bit 14.
 auto PrisonQuest::share(QuestBits& quest_bits, const Entered& entered) -> void {
     act5_detail::mark(quest_bits, kQuest, entered.marks);

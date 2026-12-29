@@ -3,12 +3,12 @@
 // Prison of Ice against game.exe's own functions (Quests/a5q3.cpp,
 // tools/emu/quest_anya_steps.py): the join, the chain, the talks, the balloons,
 // the log, what's heard, the level changes, and in a World the frozen Anya's
-// object, Nihlathak in the Halls of Vaught and Anya back in Harrogath. No game
-// data.
+// object, Nihlathak in the Halls of Vaught, Anya back in Harrogath and the item
+// she gives. No game data.
 //   test_quest_anya_steps CASES   d2d's answers, to diff with the oracle's
-// What d2d does otherwise is left out of the frozen cases
-// (docs/research/re/quest-oracles-verified.md).
 #include <ai/units.hpp>
+#include <d2s.hpp>
+#include <d2s_items.hpp>
 #include <ds1.hpp>
 #include <gamedata.hpp>
 #include <level.hpp>
@@ -168,15 +168,30 @@ Numbers said(std::span<const int> fields) {
              code_number(heard.give), heard.give ? heard.rare ? 6 : 2 : 0, heard.anya_home, d2d::test::quest_word(bits, Prison::kQuest) };
 }
 
+// Anya's item from her thanks in a World: a single player's, or a hosted one's (game +0x6a not 3).
 Numbers reward(std::span<const int> fields) {
-    Prison prison;
-    d2d::rules::QuestBits bits{};
-    d2d::rules::quest::set(bits, Prison::kQuest, 1);
-    d2d::rules::Rng rng;
-    rng.low = std::uint32_t(fields[4]);
-    rng.high = std::uint32_t(fields[5]);
-    const auto heard = prison.said(bits, Prison::kAnya, Prison::kAnyaReward, false, false, fields[0], fields[1], [&] { return rng.next(); });
-    return { code_number(heard.give), heard.rare ? 6 : 2, rng.low, rng.high };
+    d2d::test::QuestParty party(Prison::kQuest, { ids::kHarrogath, ids::kHarrogath, ids::kHarrogath });
+    auto& world = party.world;
+    auto& player = *party.players[0];
+    for (const auto& by_class : Prison::kAnyaItems)
+        for (const auto& items : by_class)
+            for (const char* code : items) party.test.data.rules.item_info[code].flippy = "flp";   // none: it does not lie on the floor
+    party.levels[0].rooms.push_back({ .x = 0, .y = 0, .width = 20, .height = 20 });
+    player.player.x = player.player.y = 10;
+    player.character.header.difficulty = {};
+    player.character.header.difficulty[std::size_t(fields[0])] = 0x80;
+    player.character.header.cls = std::uint8_t(fields[1]);
+    player.character.stats.values[d2d::d2s::kLevel] = fields[3];
+    party.set(0, 1 << 1, -1);
+    world.split_levels = fields[2] != 3;
+    auto& seed = world.fight.spawning.quests;
+    seed.low = std::uint32_t(fields[4]);
+    seed.high = std::uint32_t(fields[5]);
+    world.act5_said(Prison::kAnya, Prison::kAnyaReward);
+    const auto& carried = player.character.items;
+    if (carried.size() + world.loot.ground.size() != 1) return {};
+    const auto& given = carried.empty() ? world.loot.ground.front().item : carried.front();
+    return { code_number(given.code.c_str()), given.quality, seed.low, seed.high };
 }
 
 Numbers init() {
