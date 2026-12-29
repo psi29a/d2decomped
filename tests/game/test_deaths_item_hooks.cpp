@@ -32,6 +32,7 @@
 #include <exception>
 #include <memory>
 #include <string>
+#include <string_view>
 #include <utility>
 #include <vector>
 
@@ -63,6 +64,28 @@ constexpr int kKindItemCl = 4;
 constexpr int kKindItemCorpse = 5;
 constexpr int kKindItemStriker = 6;
 constexpr int kKindItemCastXy = 7;
+
+bool is_known_hook_only(int kind, std::string_view name) {
+    switch (kind) {
+        case kKindDragonTailDo:
+            return name == "no_target" || name == "bad_skill_neg" || name == "bad_skill_oob" || name == "bad_mid";
+        case kKindPartyAlive:
+            return name == "null_unit";
+        case kKindCorpseHide:
+            return name == "visible_0";
+        case kKindItemCl:
+            return name == "spawn_null" || name == "bad_skill_oob" || name == "bad_mid";
+        case kKindItemCorpse:
+            return name == "found_no_out";
+        case kKindItemStriker:
+            return name == "already_has_target" || name == "fallback_null";
+        case kKindItemCastXy:
+            return name == "null_caster" || name == "no_game" || name == "resolve_fail"
+                || name == "use_input_xy" || name == "use_resolved_xy";
+        default:
+            return false;
+    }
+}
 
 constexpr std::uint32_t kNowMs = 4000;
 constexpr int kMonTableSize = 0x240;
@@ -214,7 +237,10 @@ void replay_cases() {
             world.fight.heroes = { &hero_one, hero_two.get() };
             const auto [players_count, party_alive] = world.fight.drop_counts();
             (void)players_count;
-            assert(party_alive == (row.arg1 ? 1 : 2));
+            const int expected_delta = row.arg1 ? 0 : 1;
+            assert(row.want1 == expected_delta);
+            assert(row.want0 == row.arg2 + row.want1);
+            assert(party_alive == 1 + row.want1);
             ++replayed;
             continue;
         }
@@ -356,6 +382,7 @@ void replay_cases() {
             continue;
         }
 
+        assert(is_known_hook_only(row.kind, row.name));
         ++hook_only;
     }
 
