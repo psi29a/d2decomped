@@ -1090,6 +1090,13 @@ void load_tables(GameData& game_data, const d2d::mpq::Stack& mpqs) {
         const auto found = game_data.overlays.find(std::string(name));
         return found == game_data.overlays.end() || found->second.file.empty() || found->second.file == "null" ? nullptr : &found->second;
     };
+    // A mod's param as FUN_006336a0 looks it up once no skill has it: a MonType row, then a States one.
+    const auto param_rows = [&](const d2d::txt::Table& table, const char* column) {
+        for (std::size_t row = 0; row < table.size(); ++row)
+            if (const auto name = table.get(row, column); !name.empty()) game_data.rules.param_row.emplace(d2d::rules::lower_case(name), int(row));
+    };
+    param_rows(txt("MonType"), "type");
+    param_rows(txt("States"), "state");
     struct StateSounds { std::string state, on, off; };
     std::vector<StateSounds> state_sounds;     // resolved once Sounds.txt is in, below
     if (const auto states_table = txt("States"); states_table.size() > 0)

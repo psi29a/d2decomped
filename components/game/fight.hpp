@@ -326,6 +326,18 @@ struct Fight {
         // Each item's stat 151 at a skill, as last seen: a change is the stat callback's (FUN_0055b800 case 0x97).
         struct GearAuraSource { int skill = 0, item = -1; bool merc = false; int value = 0; };
         std::vector<GearAuraSource> gear_aura_sources;
+        // The States.txt rows its gear's stat 98 holds on the player (`merc` false) and the merc, and the lists they come
+        // from as last seen (Fight::gear_states_worn); `stamp`: when the list went on (Item::set_stamp).
+        struct GearState { int row = 0; bool merc = false; friend bool operator==(const GearState&, const GearState&) = default; };
+        std::vector<GearState> gear_states;
+        struct GearStateSource {
+            int row = 0, item = -1;
+            bool merc = false;
+            std::uint32_t stamp = 0;
+            int value = 0;
+            friend bool operator==(const GearStateSource&, const GearStateSource&) = default;
+        };
+        std::vector<GearStateSource> gear_state_sources;
         // The order its gear's event hooks were filed in, the player's and the merc's (rules::file_hooks).
         d2d::rules::HookFiling hook_filing, merc_hook_filing;
         // The skill the player attacks with (Skills.txt id; 0 Attack), the one
@@ -1162,6 +1174,14 @@ struct Fight {
     void gear_aura_changed(int skill, bool merc, int item, int total, std::uint32_t now_ms);
     // A level gained relinks the player's items (FUN_0055f500): each aura item off, then on.
     void gear_auras_relinked(std::uint32_t now_ms);
+    // Hero::gear_states after the gear (stat 98: a full set's state), and the stat callback for one change:
+    // `total` the new sum at that States.txt row.
+    void gear_states_worn();
+    void gear_state_changed(int row, bool merc, int total);
+    // The gear's states of that States.txt group go off `hero` or its merc: true when one did.
+    bool end_gear_states(Hero& hero, bool merc, int group) const;
+    // Their names, for the look and the disguise.
+    [[nodiscard]] std::vector<std::string_view> gear_states(const Hero& hero, bool merc) const;
     // Hero::gear_aura_events[index]'s pulse (unit event 9) and its cast.
     void gear_aura_pulse(std::size_t index, std::uint32_t now_ms);
     void gear_aura_cast(const d2d::rules::Skill& skill, int lvl, bool merc, std::uint32_t now_ms);

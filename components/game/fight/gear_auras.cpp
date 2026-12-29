@@ -168,6 +168,7 @@ auto Fight::gear_aura_states(const Hero& hero, bool merc) const -> std::vector<s
                 && !std::ranges::contains(out, std::string_view(skill->aurastate)))
                 out.emplace_back(skill->aurastate);
         }
+        for (const auto name : gear_states(hero, merc)) out.push_back(name);   // a full set's
         return out;
     }
 

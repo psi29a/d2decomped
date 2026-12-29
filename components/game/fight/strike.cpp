@@ -511,6 +511,7 @@ auto Fight::update_fighters(std::uint32_t now_ms) -> void {
         for (const auto& aura : friendly_auras(actor->player.x, actor->player.y)) active.push_back(aura.skill->aurastate);
         if (const auto* curse = game_data->skills.get(actor->curses[0].skill); curse && now_ms < actor->curses[0].until) active.push_back(curse->auratarget);
         for (const auto& state : actor->potion_states) if (now_ms < state.until) active.push_back(state.state);
+        for (const auto name : gear_states(*actor, false)) active.push_back(name);
         if (const int row = actor->boost.shrine; now_ms < actor->boost.until && row > 0 && std::size_t(row) < game_data->shrines.size())
             active.push_back(d2d::rules::shrine_state(game_data->shrines[std::size_t(row)].code));
         for (const auto name : active)
