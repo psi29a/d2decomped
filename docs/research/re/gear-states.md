@@ -70,7 +70,8 @@ So in a town an aura is on its holder (`FUN_0056b740` tests no radius, filter
 or room) and on nobody else: every friendly aura's `aurafilter` has 0x2000, the town
 rooms `FUN_0056b7e0` passes over. d2d: `World::tick_level` runs
 `Fight::gear_aura_frame` where no fight runs, on the same clocks the fight goes
-on with; `test_gear_aura_town`. In a game joined on a game.exe host
+on with; `Fight::auras_at` keeps a friendly aura in a town to its caster;
+`test_gear_aura_town`, `test_merc_aura`. In a game joined on a game.exe host
 the states are the host's to send (S->C 0xa8), so d2d adds none in a town.
 
 Oracle: `tools/emu/gear_aura_town.py --mutation-check` (the callback, event 9

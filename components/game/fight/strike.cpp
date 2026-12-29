@@ -718,7 +718,9 @@ auto Fight::enemy_auras(const Monster& monster) const -> std::vector<AuraOn> { r
 
 auto Fight::auras_at(float x, float y, bool enemy, const Monster* taker) const -> std::vector<AuraOn> {
         return auras_of(*actor, x, y, enemy, [&](const d2d::rules::Skill& skill, float from_x, float from_y) {
-            return !taker || aura_takes(skill, *taker, from_x, from_y, enemy ? taker->align == 2 : true);   // a friendly one on a pet: as an ally; an enemy query skips a converted monster
+            if (!enemy && from_x == x && from_y == y) return true;   // its caster's own (FUN_0056b740): no filter, in a town too
+            if (taker) return aura_takes(skill, *taker, from_x, from_y, enemy ? taker->align == 2 : true);   // a friendly one on a pet: as an ally; an enemy query skips a converted monster
+            return enemy || !in_town(level) || player_takes(skill.aura_filter, x, y, false, true, from_x, from_y);   // in a town none on an ally (0x2000)
         });
     }
 

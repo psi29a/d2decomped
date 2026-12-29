@@ -3,7 +3,7 @@
 // The gear's auras (item_aura, stat 151) in a town, from the game's start: the stat callback is on a unit before its
 // items load (FUN_005348c0, a merc's FUN_00573cb0) and event 9 runs in any room (tools/emu/gear_aura_town.py). So an
 // `immediate` row shows on its holder from the first tick, another from its first pulse, the merc's too, each once a
-// perdelay, and leaving the town changes no pulse's time. Made-up data (test_data.hpp).
+// perdelay, and leaving the town changes no pulse's time. In a town an aura is on no ally. Made-up data (test_data.hpp).
 #include <ai/units.hpp>
 #include <character.hpp>
 #include <d2s.hpp>
@@ -49,6 +49,7 @@ void aura_row(d2d::test::TestData& test, int id, const std::string& name, bool i
     row.aurastate = row.auratarget = name;
     row.srvdofunc = d2d::rules::ServerDoFunction::kFriendlyAura;
     row.aura_filter = kFriendly;
+    row.aurarange.code = { { d2d::rules::Calc::Const, 20 } };
     test.state(name);
 }
 
@@ -116,10 +117,15 @@ int main() try {
     assert(pulses >= 2);
     assert(shows("might", false) && actor.gear_auras.size() == 2 && actor.gear_aura_events.size() == 2);
 
+    // Each on its holder only: a town's rooms are passed over for an ally (aurafilter 0x2000).
+    const auto covering = [&] { return fight.friendly_auras(actor.player.x, actor.player.y).size(); };
+    assert(covering() == 1 && fight.friendly_auras(actor.merc->unit.x, actor.merc->unit.y).size() == 1);
+
     // Out of the town between two pulses: the same clocks.
     const auto might_due = event(false), meditation_due = event(true);
     world.level = &moor;
     fight.enter(&moor);
+    assert(covering() == 2);
     while (now + kTickMs < std::min(might_due, meditation_due)) {
         tick();
         assert(event(false) == might_due && event(true) == meditation_due);
