@@ -62,7 +62,7 @@ seen, a type-2, type-4 and type-5 unit on the static branch, type-3 and type-6
 units through the getters, a type-2 unit with a null path that faults, a null
 path through the getters, a spawn that answers zero, a seed whose high word
 carries into the new low and the maximum seed. Forty-five more are random at
-the default count. Every case that returns also pins `ESP` against the stack
+the default count. A case that returns also pins `ESP` against the stack
 the plain `RET` leaves and `EIP` at `emu.RET_MAGIC`; the null-static-path case
 is an expected-fault check instead: the run faults on the read at `0x4ae480`,
 the model predicts that fault, and no return-state assertion runs for it.

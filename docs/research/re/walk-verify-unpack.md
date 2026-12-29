@@ -79,14 +79,14 @@ s2c_names.hpp:48 names the id "walk verify".
 
 `FUN_00411020` is `PUSH EBP` / `MOV EBP,ESP` / `POP EBP` / `JMP 0x410f60`, the
 `bits_read` thunk bit-buffer.md describes.  Those three instructions write
-neither ECX nor EDX: on every case here (six reads, 71 bits) it is the reader
+neither ECX nor EDX: on the cases here (six reads, 71 bits) it is the reader
 body that leaves 7 in both — the offset the 71-bit stream ends at and the bits
-taken in its last step — an observed reader result, not a guarantee for every
-packet.  EAX holds the last field, here the dy byte.
+taken in its last step — an observed reader result, not a guarantee for other
+packets.  EAX holds the last field, here the dy byte.
 
 The six widths total 71 bits against a reader initialised over nine bytes (72),
 so a well-formed packet leaves the past-the-end clamp with nothing to floor and
-one bit of the nine unused.  The unpacker always declares nine source bytes and
+one bit of the nine unused.  The unpacker declares nine source bytes and
 takes no physical source length, so a shorter allocation does not activate the
 clamp.
 
