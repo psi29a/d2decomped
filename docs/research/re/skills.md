@@ -1425,7 +1425,10 @@ hooked: `tools/emu/skills_combat_helpers.py`. No d2d comparison.
   armor %, as a player's: FUN_006223f0 scales the bare defense once by the sum, `Fighter::armor`; `tools/emu/merc_defense_cut.py`); a boss's Holy Freeze on the
   merc too (FUN_005d07c0 passes a monster whose coldeffect is below 0, 0x5d0811..0x5d081d, the hireling rows' -50,
   and FUN_0057af30 floors it there: `Hero::merc_holy_freeze`, read by its walk, `merc_state_stats` and `anim_pct`,
-  as FUN_00623f50 reads 0x43 / 0x44 / 0x45 at 0x624140 / 0x624202 / 0x624336; `tools/emu/merc_holy_freeze.py`), the player's and merc's
+  as FUN_00623f50 reads 0x43 / 0x44 / 0x45 at 0x624140 / 0x624202 / 0x624336; `tools/emu/merc_holy_freeze.py`) and on
+  the player's pets (nothing in the callback reads an owner; FUN_0056e970 refuses a row with MonStats npc, +0xd & 1 at
+  0x56e9eb..0x56e9f4, or without MonStats2 isAtt, +5 & 2 at 0x56e9f6..0x56ea08; a Hydra's blank coldeffect skips it:
+  `Pet::holy_freeze`, in its `buff_stats`, read by `pet_walk_pct` and `pet_speeds`; `tools/emu/pet_holy_freeze.py`), the player's and merc's
   enemy auras on a monster, and a boss's friendly/enemy auras in `Fight::monster_auras`
   (one state per friendly aura, `!no_aura` on non-caster allies, `align == 2` hostility gate). **66** (FUN_005cf3a0: Holy Fire, Holy Shock, Sanctuary,
   Conviction) and **81** (FUN_005d0920, Holy Freeze): the caster's
@@ -3131,6 +3134,29 @@ Cited from the decompile (no oracle run); re-check with
   states a pulse puts (FUN_005cf010 lasts it to the next pulse + 1). Every
   1.14d aura's perdelay is 50; the Druid spirits' auras and the masteries
   have none, so 5. d2d: `rules::aura_next_frame`, `Fight::aura_due`.
+  Nothing in that loop asks where the players are: the walk
+  (FUN_005414d0 -> FUN_00541060) runs every node due that frame, the
+  dispatch FUN_005a7f80 sends event 8 straight to its handler (byte
+  0x5a7fed is 0: no state gate), and FUN_0056fcb0's skill-id branch
+  (0x56fd67..0x56fe26: the aura's state and its 0x15e / 0x15f, then the
+  cast at 0x56fe0d and the arming at 0x56fe1b, the cast's answer
+  untested) has no room or distance input. Event 8 is dropped by
+  its own re-arming, the handler's failures, FUN_0056f640 (0x56f7c3),
+  FUN_0057f330 (0x57f374), the dead-mode start FUN_005a7390 (0x5a73be),
+  the skill/aura switch FUN_005701b0 (0x570306), Revive's FUN_005c5430
+  (0x5c5587), or with all of a unit's events at its init or
+  monster_free (FUN_00540ee0); none of the 141 FUN_00540e60 callers
+  depends on distance, the room or the AI. So a boss pulses on its grid while no
+  player is near, as long as its unit lives: a server room1 goes only in
+  FUN_0052d240 (every 12th frame), past 10 sweeps without a player
+  (FUN_0061a790), so a room left is up at least 120 frames, and a portal's
+  pinned room for good (drlg.md "Freeing"). d2d skips a boss no player is
+  within 30 of, and keeps a left level's monsters whole; one back in reach
+  pulses next on its grid (`Fight::monster_auras`' `late`), not on the
+  frame it came back. `tools/emu/boss_pulse_range.py`,
+  `test_boss_pulse_range`. Not modelled: a unit of a freed room remade
+  (FUN_005424f0) and when its aura starts again; d2d has no remade units
+  (drlg.md's ponytail on unit storage).
 - **The gear's auras** (item_aura, stat 151; traced 2026-12-15). The
   unit's stat callback FUN_0055b800 (ItemMode.cpp; ECX game, EDX unit,
   stack item, key = stat << 16 | layer, old, new) has case 0x97: a new

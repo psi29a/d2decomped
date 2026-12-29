@@ -18,7 +18,7 @@ cd tools/emu
 
 | Address | Name | Reading | d2d |
 |---|---|---|---|
-| `FUN_004e3ab0` | `blaze_state_missile_trigger` | ECX the unit, no stack words, plain RET. Under path flag 8 and a state-`0xd` stat list: skill and level from stats `0x15e` / `0x15f`, the Skills.txt row's cltmissilea..c (`+0xea`/`+0xec`/`+0xee`) select one through the unit RNG, then a `0x5c` record (type `0x21`, position at `+0x14`, skill and level at `+0x2c` / `+0x30`) goes to make missile | not compared: the two state/trigger calls of `FUN_004807c0` are the d2d gaps collision.md records (frontier-ring.md covers the caller chain) |
+| `FUN_004e3ab0` | `blaze_state_missile_trigger` | ECX the unit, no stack words, plain RET. Under path flag 8 and a state-`0xd` stat list: skill and level from stats `0x15e` / `0x15f`, the Skills.txt row's cltmissilea..c (`+0xea`/`+0xec`/`+0xee`) select one through the unit RNG, then a `0x5c` record (type `0x21`, position at `+0x14`, skill and level at `+0x2c` / `+0x30`) goes to make missile | `game::blaze_fire` (player_shows.cpp; tools/emu/client_shows.py `blaze_fire`), once for each fire the server's twin `FUN_005c9d90` lays |
 
 ## The disassembly
 
@@ -72,6 +72,12 @@ getters `FUN_0045adf0` / `FUN_0045ae20`, the selected row at `+0x10`, skill and 
 at `+0x2c` / `+0x30` — fed to make missile (`FUN_004cd540`). The record's `+0x10`
 starts as cltmissilea even when no selection runs, so a state without b or c still
 spawns its primary client missile.
+
+A client in the room sees these alone, not the server's own `blaze` (srvmissilea):
+`FUN_0053a500` gives a client each newly made unit in its rooms (`+0xc4` bit 4) but a
+missile (type 3). `FUN_0059fee0` (packet 0x73) sends a ClientSend row's missile to a
+client that comes into its room later, through `FUN_00571f90`; d2d shows that one the
+client's fires instead.
 
 ## The oracle
 

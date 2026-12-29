@@ -8,6 +8,7 @@
 #include <level_ids.hpp>
 #include <missiles.hpp>
 #include <monsters.hpp>
+#include <rules.hpp>
 #include <shake.hpp>
 #include <skills.hpp>
 
@@ -16,6 +17,8 @@
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
+#include <span>
+#include <string>
 #include <utility>
 #include <vector>
 
@@ -63,6 +66,23 @@ void death_maul(const SightLayer& sights, const d2d::rules::Skill& skill, const 
         if (anim_rate > 0) fingers->anim_rate = anim_rate;
         delay(sights, *fingers, count * late);
     }
+}
+
+// FUN_004e14d0, a breath's flame: three in four unlit, a step of `pace` on its row's Vel, for calc1 frames or, under 1, Param2 - 1
+// and its level; its picture's frames over those (FUN_004e1400).
+void flame(const SightLayer& sights, const std::string& row, const MonsterCast& cast, int calc1, std::span<const int, 5> pace, d2d::rules::Rng& seed) {
+    auto* made = sights.lay(row, cast.level, cast.x, cast.y);
+    if (!made) return;
+    if ((seed.next() & 3) != 0) made->light = 0;
+    const int velocity = (made->info->vel + pace[seed.next() % 5]) << 8;
+    SightLayer::send(*made, cast.to_x - subtile(cast.x), cast.to_y - subtile(cast.y));
+    if (const float length = std::hypot(made->velocity_x, made->velocity_y); length > 0) {
+        const float share = missile_speed(velocity * 75 / 100) / length;
+        made->velocity_x *= share; made->velocity_y *= share;
+    }
+    const int frames = std::clamp(calc1 < 1 ? made->info->param2 - 1 + cast.level : calc1, 1, 255);
+    made->dies = made->born + std::uint32_t(frames) * 40;
+    made->anim_rate = (made->info->anim_len << 8) / frames;
 }
 
 }  // namespace
@@ -132,7 +152,8 @@ void blood_trail(const SightLayer& sights, const Bleeder& bleeder, int count, bo
     }
 }
 
-bool client_lays_its_own(const d2d::rules::Skill& skill) { return skill.clt_st_func == 44 || skill.clt_do_func == 76; }
+bool client_breathes(const d2d::rules::Skill& skill) { return skill.clt_do_func == 54 || skill.clt_do_func == 56; }
+bool client_lays_its_own(const d2d::rules::Skill& skill) { return skill.clt_st_func == 44 || skill.clt_do_func == 76 || client_breathes(skill); }
 
 void monster_start_shows(const SightLayer& sights, const d2d::rules::Skill& skill, const MonsterCast& cast) {
     const auto& rows = skill.clt_missile_abc;
@@ -149,10 +170,18 @@ void monster_start_shows(const SightLayer& sights, const d2d::rules::Skill& skil
     }
 }
 
-void monster_do_shows(const SightLayer& sights, const d2d::rules::Skill& skill, const MonsterCast& cast, int anim_rate, d2d::rules::Rng& seed,
+void monster_do_shows(const SightLayer& sights, const d2d::rules::Skill& skill, const MonsterCast& cast, int calc1, d2d::rules::Rng& seed,
                       std::vector<d2d::rules::Quake>& quakes) {
+    static constexpr std::array kBreathPace{ -2, -1, 0, 1, 2 }, kLightPace{ -1, -3, -2, -1, 0 };   // 0x6dbaa0, 0x6dbb38
     const auto& rows = skill.clt_missile_abc;
     switch (skill.clt_do_func) {
+        case 54:                                             // FUN_004e1620 (Fetish Inferno): two, each cltmissilea or, one in two, a cltmissileb
+            for (int made = 0; made < 2; ++made) {
+                const bool other = !rows[1].empty() && (seed.next() & 1) != 0;
+                flame(sights, rows[other ? 1 : 0], cast, calc1, kBreathPace, seed);
+            }
+            break;
+        case 56: flame(sights, rows[0], cast, calc1, kLightPace, seed); break;                                       // FUN_004e1a20 (DiabLight)
         case 63: {                                           // FUN_004e2530 (RegurgitatorEat)
             float gore_x = cast.x, gore_y = cast.y;
             sights.scatter_gore(rows[0], cast.level, gore_x, gore_y, 2, 1, seed);
@@ -165,7 +194,7 @@ void monster_do_shows(const SightLayer& sights, const d2d::rules::Skill& skill, 
         // the drawer reading that cel for this sight, as world_view's ball_place does for a catapult's ball.
         case 74: static_cast<void>(sights.lay(rows[1], 1, centre(cast.to_x), centre(cast.to_y))); break;
         case 75: quakes.push_back({ 8, 200, 800, 600 }); break;                                                      // FUN_004f0710
-        case 76: death_maul(sights, skill, cast, anim_rate); break;
+        case 76: death_maul(sights, skill, cast, calc1); break;
         case 79: static_cast<void>(sights.lay(rows[0], cast.level, centre(cast.to_x), centre(cast.to_y))); break;    // FUN_004f0e30 (fenris rage): the corpse
         default: break;
     }

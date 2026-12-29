@@ -257,6 +257,7 @@ struct Fight {
             std::optional<d2d::d2s::Item> golem_item;  // an Iron Golem's, as it was picked up: the save keeps it (World::saved_golem)
             std::vector<d2d::d2s::Item> gear;          // its MonEquip items (FUN_005d6b60), worn
             BossAura conviction;                       // a boss's Conviction list on it (Hero::conviction)
+            BossAura holy_freeze;                      // a boss's Holy Freeze list on it (Hero::merc_holy_freeze): in buff_stats
             // Its A1 before damagepercent and to-hit before item_tohit_percent,
             // those percents, and its summoning skill's damage and to-hit in its
             // swings (a SkillDamage row's: pet_skill_damage) as they stand now.
@@ -999,6 +1000,8 @@ struct Fight {
     // A boss's Holy Freeze list on the merc (Hero::merc_holy_freeze, dropped at its end by merc_foe and the frame's
     // state ends): its stats as FUN_005cedc0 sets them (rules::aura_list, floored at its MonStats coldeffect).
     [[nodiscard]] std::vector<std::pair<int, int>> merc_holy_freeze_stats() const;
+    // The same of a boss's Holy Freeze list on any monster unit (the merc, a pet).
+    [[nodiscard]] std::vector<std::pair<int, int>> holy_freeze_stats(const Hero::BossAura& list, const Monster& unit) const;
     // Its maximum life with its gear.
     [[nodiscard]] int merc_max_life() const;
     // Its maximum mana with its gear (256ths), and its mana leech's points onto its mana, up to that.
@@ -1207,6 +1210,8 @@ struct Fight {
     // Its IAS, FCR, FHR and stats 68 / 69 on its monster: as made, then its buffs' (its mode rates read them).
     static void pet_speeds(Pet& pet);
     void pet_buffs(Pet& pet);
+    // A boss's Holy Freeze list on a pet ends at its frame (Pet::holy_freeze), its stats with it.
+    void pet_holy_freeze_end(Pet& pet, std::uint32_t now_ms);
     // A Shadow's: the owner's fighter with its own damagepercent (a curse's) in.
     [[nodiscard]] static d2d::rules::Fighter shadow_fighter(const Pet& pet, d2d::rules::Fighter fighter);
     // A Shadow's own blow record: its MonEquip gear at its level (a kick's with no weapon), as any monster unit's.

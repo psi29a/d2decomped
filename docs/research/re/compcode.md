@@ -287,7 +287,7 @@ necromancer's head, 16 none; the token table and the per-item writer are in
   holding its alternategfx or its code (`FUN_0063d900`, so a Halberd, `hal`
   drawn as `pax`, is 34, `hal`'s entry, not 36: `compcode::look_index`,
   `tests/look_index.inc`); a one-hand weapon (component 5) in the left
-  hand goes on LH; bows are component 6 (LH) wherever they're held;
+  hand goes on LH when nothing is wielded; bows are component 6 (LH) wherever they're held;
   circlets aren't drawn (0xff). The save's look (`FUN_0063da70`) puts the
   hands by `FUN_0063c050` instead: its component-5 item on RH and its 6 on
   LH, a one-hand weapon by whether it's the wielded one, so a lone short
@@ -307,7 +307,7 @@ necromancer's head, 16 none; the token table and the per-item writer are in
   `FUN_0063d900` miss (0) sets the code and the tint to 0xff on the
   item's own component layer (not its hand); a hit by an item
   `FUN_0063c050` names neither 5 nor 6 goes on its component too (a
-  component-5 item in the left hand on RH, not the sprite's LH; in 1.14d
+  component-5 item in the left hand on RH; in 1.14d
   every weapon a second hand can hold is one-handed by its wclass, even a
   two-handed sword's `1hs`, so `FUN_0063c050` names both), and a miss on
   RH's item in
@@ -338,6 +338,30 @@ lArm, S1 rspad, S2 lspad; any other layer is fatal (`Composit.cpp` line
 and columns (`kTier`). Verified by `tools/emu/composit_layers.py`, which
 also reads both tables from compcode.hpp, and checks that
 `each_layer`'s `kLayer` lists the same layers.
+
+### The hands and shield as drawn
+
+The sprite's cel request (`FUN_004db7b0`) takes the hands from
+`FUN_0063c050`, as the save does: a lone one-hand weapon in the left hand is
+on RH, the only layer with `1hs` art. `FUN_004dad80` then overrides a token:
+
+- with the weapon class `xbw`, RH and LH both show the right hand's item: a
+  crossbow's art is in two halves (`AMRHLXBTNXBW.dcc`, `AMLHLXBTNXBW.dcc`);
+  LH, with no item of its own, isn't tinted (`FUN_004db570`);
+- with `bow`, RH is `lit `;
+- in state 0x65 (`holyshield`) with a usable shield in cell 4 or 5
+  (`FUN_0063c8f0`), SH is `hsh `, Holy Shield's large shield, a token no
+  Items row has.
+
+A broken item (flags 0x100, 0x4000: `FUN_0062a4e0`) isn't drawn: its torso's
+tiers read bare (`FUN_004daab0`), its hand or shield `lit `, for which there's
+no art, and it isn't tinted (`FUN_004db570`).
+
+d2d: `GameData::look_of` for the sprite, `rules::layer_token`
+(`components/rules/items/layer_token.cpp`), checked by
+`tools/emu/layer_token.py`, `tests/test_layer_token.cpp` and
+`tests/game/test_sprite_look.cpp`. Gear with no weapon wielded (a preview's)
+keeps each one-hand weapon on its own hand.
 
 ### Tints (+0x98)
 

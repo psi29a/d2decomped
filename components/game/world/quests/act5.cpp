@@ -21,6 +21,7 @@
 #include <monsters.hpp>
 #include <object_ids.hpp>
 #include <quest_clock.hpp>
+#include <quest_music.hpp>
 #include <quests.hpp>
 #include <quests_act5.hpp>
 #include <rules.hpp>
@@ -249,9 +250,26 @@ auto World::rite_shares(std::uint32_t now_ms) -> void {
 
 auto World::act5_kill(const Fight::Kill& kill, std::uint32_t now_ms) -> void {
         if (hosted_quests) return;
+        // A boss's end for a player with its bit 13: unit event 0x50 / 0x52 / 0x53, the client's jingle and class line
+        // (FUN_004cb9c0, rules::kQuestMusic).
+        const auto defeated = [&](const char* jingle, const char* line, int event) {
+            music_cue(jingle);
+            class_cue(line, d2d::rules::quest_line_due(event, now_ms));
+        };
         // Shenk the Overseer (superunique 0x2a, bound to 0x1f: FUN_00587330).
-        if (kill.super == d2d::rules::SiegeQuest::kShenk) {   // each player in his room or its near list; the rest bit 14
-            each_player([&](Player& player) { siege.killed(quests(), rooms_near(*game_data, *level, player.player.x, player.player.y, kill.x, kill.y)); });
+        if (kill.super == d2d::rules::SiegeQuest::kShenk && siege.open) {   // every player in the game by him (FUN_00587100), then
+            // each with bit 13 brings their party in Act 5 (LAB_00587240, 0x5871c0), then the rest bit 14 (LAB_00587290).
+            const auto has = [&](int bit) { return d2d::rules::quest::bit(quests(), d2d::rules::SiegeQuest::kQuest, bit); };
+            each_in_game([&](Player& player, int) {
+                if (level_of(player) == level && rooms_near(*game_data, *level, player.player.x, player.player.y, kill.x, kill.y)) siege.killed(quests(), true);
+            });
+            std::vector<int> credited;
+            each_in_game([&](Player& player, int) { if (player.party >= 0 && has(13)) credited.push_back(player.party); });
+            each_in_game([&](Player& player, int their_act) { if (their_act == 4 && std::ranges::contains(credited, player.party) && !has(1) && !has(13)) siege.killed(quests(), true); });
+            each_in_game([&](Player&, int) {
+                siege.killed(quests(), false);
+                if (has(13)) defeated("music_quest_shenk", "act5_defeat_overseer", 0x50);   // LAB_005872f0
+            });
             d2d::log::info("Siege on Harrogath: Shenk is dead");
         }
         // Rescue on Mount Arreat (FUN_00588040, units bound to 0x20): a door
@@ -300,6 +318,12 @@ auto World::act5_kill(const Fight::Kill& kill, std::uint32_t now_ms) -> void {
             }
         }
         if (statue >= 0 && rite.ancient_died()) {
+            // The killer first, wherever they are (0x58ca51); their Summit share then finds them done.
+            each_in_game([&](Player& player, int) {
+                const int diff = std::clamp(actor->character.header.active_difficulty(), 0, 2);
+                const int clvl = int(actor->character.stats.get(d2d::d2s::kLevel));
+                if (player.id == kill.killer && d2d::rules::RiteQuest::level_enough(clvl, diff) && rite.reward(quests(), true, clvl, diff)) rite_experience(diff, now_ms);
+            });
             rite_shares(now_ms);
             // Object 561 where the last fell (FUN_00555230): OperateFn 69, their farewell.
             if (game_data->builder) {
@@ -319,16 +343,26 @@ auto World::act5_kill(const Fight::Kill& kill, std::uint32_t now_ms) -> void {
         if (kill.type == int(game_data->mon_bin[std::size_t(d2d::rules::EveQuest::kBaal)]) && eve.state != 5) {
             eve.killed();
             const auto killer = std::ranges::find(players, kill.killer, [](const auto& player) { return player->id; });
-            const bool first = killer != players.end() && !d2d::rules::quest::bit((*killer)->character.header.quests[std::size_t(std::clamp((*killer)->character.header.active_difficulty(), 0, 2))], d2d::rules::EveQuest::kQuest, 0);
-            // The passes (FUN_0058dea0, LAB_0058dd90, LAB_0058dde0): those whose OWN
-            // level is the Chamber (every player of the game, on any level); then each
-            // with bit 13 brings their party in Act 5, bits 0 and 13 (LAB_0058dd90 ->
-            // FUN_00540510 -> FUN_0058dc60); then the rest bit 14.
+            bool first = false;   // the killer, wherever they are, without bit 0 till now
+            each_in_game([&](Player& player, int) { if (player.id == kill.killer) first = !d2d::rules::quest::bit(quests(), d2d::rules::EveQuest::kQuest, 0); });
+            // The passes (FUN_0058dea0, LAB_0058dd90, LAB_0058dde0), only with a killer (0x58df20) and the record open: those whose OWN
+            // level is the Chamber (every player of the game, on any level); then each with bit 13 brings their party
+            // in Act 5, the next difficulty theirs too (LAB_0058dd90 -> FUN_00540510 -> FUN_0058dc60); then the rest bit 14.
             int done_here = 0;
             const auto in_chamber = [&](const Player& player) { return level_of(player)->id == d2d::rules::EveQuest::kChamber; };
-            each_in_game([&](Player& player, int) { if (in_chamber(player) && d2d::rules::EveQuest::reward(quests(), true)) { open_act(5); ++done_here; } });
-            if (done_here > 0 && act() == 4) party_bits_all(d2d::rules::EveQuest::kQuest, { 0, 13 });
-            each_in_game([&](Player& player, int) { if (!in_chamber(player) || !d2d::rules::quest::bit(quests(), d2d::rules::EveQuest::kQuest, 13)) d2d::rules::EveQuest::reward(quests(), false); });
+            const auto has = [&](int bit) { return d2d::rules::quest::bit(quests(), d2d::rules::EveQuest::kQuest, bit); };
+            if (kill.killer != 0 && eve.open) {
+                each_in_game([&](Player& player, int) { if (in_chamber(player) && d2d::rules::EveQuest::reward(quests(), true)) { open_act(5); ++done_here; } });
+                std::vector<int> credited;
+                each_in_game([&](Player& player, int) { if (player.party >= 0 && has(13)) credited.push_back(player.party); });
+                each_in_game([&](Player& player, int their_act) {
+                    if (their_act == 4 && std::ranges::contains(credited, player.party) && !has(1) && d2d::rules::EveQuest::reward(quests(), true)) open_act(5);
+                });
+                each_in_game([&](Player&, int) {
+                    d2d::rules::EveQuest::reward(quests(), false);
+                    if (has(13)) defeated("music_quest_baal", "act5_defeat_baal", 0x53);   // FUN_0058de30
+                });
+            }
             if (first) {
                 const int diff = std::clamp(actor->character.header.active_difficulty(), 0, 2);
                 for (int pile = 0; pile < done_here; ++pile) {
@@ -356,8 +390,27 @@ auto World::act5_kill(const Fight::Kill& kill, std::uint32_t now_ms) -> void {
             }
         // Nihlathak (MonStats base 0x20e, bound to 0x22: FUN_0058b7a0).
         if (std::size_t(kill.type) < game_data->monsters.types.size() && game_data->monsters.types[std::size_t(kill.type)].base == d2d::rules::BetrayalQuest::kNihlathak) {
-            bool timer = false;                        // each player by him (FUN_0058b7a0's pass)
-            each_player([&](Player& player) { timer |= betrayal.killed(quests(), rooms_near(*game_data, *level, player.player.x, player.player.y, kill.x, kill.y)); });
+            // Every player in the game by him with the Prison of Ice done or due (FUN_0058b4a0), then each with bit 13
+            // brings their party in Act 5 with the same (LAB_0058b680, 0x58b5b0), then the rest bit 14 (LAB_0058b6d0).
+            bool timer = false;
+            if (betrayal.open) {
+                const auto has = [&](int quest, int bit) { return d2d::rules::quest::bit(quests(), quest, bit); };
+                const auto prison_done = [&] { return has(d2d::rules::PrisonQuest::kQuest, 0) || has(d2d::rules::PrisonQuest::kQuest, 1); };
+                each_in_game([&](Player& player, int) {
+                    if (prison_done() && level_of(player) == level && rooms_near(*game_data, *level, player.player.x, player.player.y, kill.x, kill.y))
+                        timer |= betrayal.killed(quests(), true);
+                });
+                std::vector<int> credited;
+                each_in_game([&](Player& player, int) { if (player.party >= 0 && has(d2d::rules::BetrayalQuest::kQuest, 13)) credited.push_back(player.party); });
+                each_in_game([&](Player& player, int their_act) {
+                    if (their_act == 4 && std::ranges::contains(credited, player.party) && prison_done() && !has(d2d::rules::BetrayalQuest::kQuest, 13))
+                        timer |= betrayal.killed(quests(), true);
+                });
+                each_in_game([&](Player&, int) {
+                    timer |= betrayal.killed(quests(), false);
+                    if (has(d2d::rules::BetrayalQuest::kQuest, 13)) defeated("music_quest_nihlathak", "act5_defeat_nihlathak", 0x52);   // LAB_0058b730
+                });
+            }
             // S->C 0x89 event 17 (0x46b4a0): he's torn apart, no corpse left.
             fight.start_show("nehlithakcontrol", kill.x, kill.y, now_ms);
             fight.start_show("nihlithak1", kill.x, kill.y, now_ms);

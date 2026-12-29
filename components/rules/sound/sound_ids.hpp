@@ -17,6 +17,7 @@ inline constexpr int kCursorPass = 1;          // a menu choice or slider moves
 inline constexpr int kCursorSelect = 2;        // a menu row taken
 inline constexpr int kCursorButtonClick = 4;   // a HUD / mini-panel button pressed
 inline constexpr int kCursorPointDrop = 5;
+inline constexpr int kCursorSwitch = 6;        // a store's tab opened (FUN_00491d20)
 inline constexpr int kCursorDurabilityBreak = 9;
 inline constexpr int kCursorConvertReady = 10;
 inline constexpr int kCursorConvertItem = 11;

@@ -36,7 +36,11 @@ int main() try {
     assert(row(0x32).jingle_at == 475 && row(0x32).back == 1100 && row(0x32).line_at == 525);
     assert(row(0x34).back == 425 && row(0x34).line_at == 375 && row(0x42).back == 425 && !row(0x42).from_block);
     assert(row(0x4b).jingle == "music_quest_diablo" && row(0x4b).back == 475 && row(0x4b).line_at == 325);
-    assert(!quest_music_event(0x24) && !quest_music_event(0));
+    // Act 5's defeats (FUN_004cb9c0, tools/emu/quest_music_events.py): Shenk, Nihlathak, Baal.
+    assert(row(0x50).jingle == "music_quest_shenk" && row(0x50).back == 500 && row(0x50).line_at == 475 && row(0x50).from_block && row(0x50).speaks);
+    assert(row(0x52).jingle == "music_quest_nihlathak" && row(0x52).back == 550 && row(0x52).line_at == 400 && row(0x52).from_block);
+    assert(row(0x53).jingle == "music_quest_baal" && row(0x53).back == 525 && row(0x53).line_at == 425 && row(0x53).from_block);
+    assert(!quest_music_event(0x24) && !quest_music_event(0) && !quest_music_event(0x51));
     assert(quest_music_jingle("music_quest_horadric")->back == 725 && quest_music_jingle("music_quest_horadric")->from_block);
     assert(quest_music_jingle("music_quest_forge")->back == 350 && quest_music_jingle("music_quest_compelling")->back == 350);
     assert(quest_music_jingle("music_quest_izual")->back == 250 && !quest_music_jingle(""));

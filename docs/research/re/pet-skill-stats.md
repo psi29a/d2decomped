@@ -40,6 +40,15 @@ three different meanings depending on the path: the incoming value passes
 through at the level gate, a refused list maker answers 0, and the tail answers
 either the sumumod word itself or the add_umod result.
 
+## d2d
+
+`Fight::summon_one` (components/game/fight/summons.cpp) does this for do 49:
+no life per level, stats or sumumod at skill level 1; from level 2 on
+`rules::shadow_life`, `rules::summon_stats` and the sumumod.
+`tools/emu/shadow_life.py` runs the entry with game.exe's own percent
+(`FUN_00483360`) for tests/shadow_life_cases.inc (tests/game/test_summon_stats.cpp);
+tests/game/test_shadow_gear.cpp summons a Shadow at both sides of the gate.
+
 ## The oracle
 
 `tools/emu/pet_skill_stats.py` replays the entry under Unicorn over fake tables
