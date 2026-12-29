@@ -80,7 +80,7 @@ def mutated_predict(name, case):
         flag = case["flag_before"]
         if case["flags"] & REPEAT_BIT:
             flag = 1
-        return case["ret_val"], flag, [(0, 1, 0)]
+        return case["ret_val"], flag, [("message", 1, 0)]
     if name == "no_flag_store":
         return model(case, set_flag=False)
     if name == "keep_msg_18":
