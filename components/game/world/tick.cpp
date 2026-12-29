@@ -1109,7 +1109,9 @@ auto World::tick_level(std::span<const Order> orders, std::uint32_t now_ms, std:
         // Fight::hurt_side): the leash again after it.
         std::vector<std::pair<float, float>> before_fight;
         for (const auto& player : players) before_fight.emplace_back(player->player.x, player->player.y);
-        fight.world(monsters_about(), now_ms, elapsed, crowd);
+        const bool fought = monsters_about();
+        fight.world(fought, now_ms, elapsed, crowd);
+        if (!fought && !fight.remote_monsters) each_player([&](Player&) { fight.gear_aura_frame(now_ms); });   // a town's; out of one Fight::aura_pulse runs it
         leash(before_fight);
         fissure_frame(*level, npc_states, true, now_ms);         // the objects' timers after the commands and the fight
         for (const auto& neighbour : level->nearby)

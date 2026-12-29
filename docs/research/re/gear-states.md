@@ -53,3 +53,25 @@ modes, walk and swings.
 Oracle: `tools/emu/gear_state.py --mutation-check` runs `FUN_0055b800`,
 `FUN_0056c740` and `FUN_006336a0`; its `inc` writes the runs
 `tests/game/test_gear_states.cpp` checks.
+
+## The gear's auras in a town
+
+skills.md "The gear's auras" has stat 151's callback (`FUN_0055b800`, case
+0x97) and its pulse (`FUN_0056fe40`, unit event 9). Neither asks where the
+unit stands. The callback is on the unit before its items load (above), so the
+load itself arms each item's event and casts an `immediate` row; a merc's items
+the same. `FUN_0056f7f0`, the cast, has a town test (`0x56f857..0x56f890`), but
+only for a unit with a skill selected (`FUN_00620250`: its skill list's +0x10)
+whose flag 1 (`FUN_006446a0`) is off, on a row without `InTown`: a unit just
+loaded has none selected, and every 1.14d aura row is `InTown`. A refusal
+there clears the selected skill, and the event is armed again all the same.
+
+So in a town an aura is on its holder (`FUN_0056b740` tests no radius, filter
+or room) and on nobody else: every friendly aura's `aurafilter` has 0x2000, the town
+rooms `FUN_0056b7e0` passes over. d2d: `World::tick_level` runs
+`Fight::gear_aura_frame` where no fight runs, on the same clocks the fight goes
+on with; `test_gear_aura_town`. In a game joined on a game.exe host
+the states are the host's to send (S->C 0xa8), so d2d adds none in a town.
+
+Oracle: `tools/emu/gear_aura_town.py --mutation-check` (the callback, event 9
+and `FUN_0056f7f0` run into the do function, in towns and out).

@@ -228,6 +228,9 @@ auto Fight::new_game(int difficulty) -> void {
         actor->self_states.clear();
         actor->gear_states.clear();                          // its gear puts these on anew as it loads (gear_worn)
         actor->gear_state_sources.clear();
+        actor->gear_auras.clear();
+        actor->gear_aura_events.clear();
+        actor->gear_aura_sources.clear();
         actor->host_states.clear();                          // a joined game's host's, gone with it
         actor->boost = {};
         actor->stamina_pot = {};

@@ -981,8 +981,8 @@ struct Fight {
     // The aura states on a unit at (x, y) whose own aura is `own_aura` (0 none), by
     // States.txt name, for its look: its own aura's, then the friendly auras it stands in.
     [[nodiscard]] std::vector<std::string_view> aura_states_on(float x, float y, int own_aura, const Monster* taker = nullptr) const;
-    // The aurastates of `hero`'s gear's enemy auras (do 66 / 81) on their holder (the merc's with `merc`):
-    // FUN_005cf3a0 / FUN_005d0920 put each on its caster as they pulse; a friendly one's is auras_of's.
+    // The aurastates of `hero`'s gear's auras on their holder (the merc's with `merc`), and its gear's own states:
+    // each do puts its aurastate on its caster as it pulses (FUN_0056b740), in a town too.
     [[nodiscard]] std::vector<std::string_view> gear_aura_states(const Hero& hero, bool merc) const;
     // The same names from a list of auras (auras_of's, several heroes' joined).
     [[nodiscard]] std::vector<std::string_view> aura_states_of(int own_aura, const std::vector<AuraOn>& auras) const;
@@ -1167,6 +1167,8 @@ struct Fight {
     void aura_pulse(std::uint32_t now_ms);
     // One pulse of an aura the player holds (its own or its gear's) at level `lvl`.
     void player_aura_pulse(const d2d::rules::Skill& skill, int lvl, std::uint32_t now_ms);
+    // The gear's part of it, which a town's frame runs by itself: gear_worn, then the pulses due.
+    void gear_aura_frame(std::uint32_t now_ms);
     // Hero::gear_auras after the gear (stat 151): an item's change arms that item's
     // pulse, and casts at once when the skill is `immediate`; a total of 0 turns the aura off.
     void gear_auras_worn(std::uint32_t now_ms);
