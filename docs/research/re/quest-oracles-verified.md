@@ -103,8 +103,8 @@ Checked: `tools/emu/quest_tombs_steps.py` and `tests/game/test_quest_tombs_steps
 - The orifice without the staff says "impossible" (0x59dd15, unit event 0x13);
   d2d is silent. A busy player gets nothing (FUN_00535060: an item in the hand
   among others); d2d opens the panel with one in hand.
-- d2d passes on the staff only to those on the orifice's level, and takes the
-  parts of a member who is trading, which game.exe leaves (FUN_005678a0).
+- A party member trading with a player keeps the staff's parts (0x59dc28,
+  FUN_005678a0); a d2d World has no trade between players.
 - With several warps in the stairs' room d2d goes through the newest;
   game.exe goes through each, so the oldest is the last.
 

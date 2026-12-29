@@ -467,7 +467,7 @@ lines after Tyrael, 13 took part, 14 by others, 15 closed.
      player, orifice)`.
   4. **Placed** (`FUN_0059dd80`): quest 10 bits 0 and 13, the staff and
      its parts gone (`FUN_00544160` 'hst ', 'vip ', 'msf '), the party's
-     the same (`FUN_0059dbd0`); `FUN_00545760` (S->C 0x89); data +0xd and
+     in Act 2 the same (`FUN_0059dbd0`; one trading keeps the parts); `FUN_00545760` (S->C 0x89); data +0xd and
      +0xe = 1; once (+3), the quest timer `FUN_0059d870` at
      **(Range - 75) / 20** of Missiles.txt row 338 `horadricstaff`
      (+0x96, Range 440, loader `FUN_00661b20` at 0x66250f): **18 ticks**;

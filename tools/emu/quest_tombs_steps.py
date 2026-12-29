@@ -318,7 +318,7 @@ def differs(case, got):
     if kind == "stairs":
         return fields.count(WARP) > 1
     if kind == "staff":
-        return any(out[2 + 2 * index] != fields[2 + 5 * index] and (fields[4 + 5 * index] != fields[4] or out[3 + 2 * index]) for index in (1, 2))
+        return any(out[2 + 2 * index] != fields[2 + 5 * index] and out[3 + 2 * index] for index in (1, 2))   # one trading keeps the parts
     return False
 
 
