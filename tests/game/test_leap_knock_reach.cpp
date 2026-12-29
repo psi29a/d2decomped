@@ -3,7 +3,7 @@
 // Who Leap's landing knocks back (do 77's blast, FUN_0056bad0 from 0x5da443): the monsters round the leaper.
 // `--cases FILE` is the d2d side of tools/emu/leap_knock_reach.py: each case line `radius leaper_x leaper_y unit_x
 // unit_y` (16.16 subtiles) printed with ` | ` and 1 when Fight::hurt_side's landing puts the monster in KB; with no
-// argument, the plain cases. Made-up rows (test_data.hpp): no game files needed.
+// argument, the frozen replay. Made-up rows (test_data.hpp): no game files needed.
 #include <ai/units.hpp>
 #include <ds1.hpp>
 #include <fight.hpp>
@@ -21,6 +21,7 @@
 #include <fstream>
 #include <ios>
 #include <istream>
+#include <iterator>
 #include <span>
 #include <sstream>
 #include <stdexcept>
@@ -146,6 +147,26 @@ void plain_cases(Arena& arena) {
     std::printf("OK: Leap's landing knocks back on its own spot and stops well past its radius\n");
 }
 
+// A radius of 0 or less knocks back nothing, the leaper's own subtile included (FUN_0056b7e0 returns at 0x56b80d).
+void no_radius_cases(Arena& arena) {
+    constexpr std::uint32_t kCentre = (1000u << 16) | 0x8000u;
+    for (const int radius : { 0, -1 })
+        if (arena.knocks({ radius, kCentre, kCentre, kCentre, kCentre }))
+            throw std::runtime_error("leap knock reach: a radius of " + std::to_string(radius) + " knocked back");
+    std::printf("OK: Leap's landing with a radius of 0 or less knocks back nothing\n");
+}
+
+#include "../leap_knock_reach_cases.inc"
+
+// The frozen replay (leap_knock_reach.py inc 1500 1): each case as game.exe's walk answered it.
+void frozen_cases(Arena& arena) {
+    int differ = 0;
+    for (const auto& row : kLeapKnockReachCases)
+        differ += int(arena.knocks({ row.radius, row.leaper_x, row.leaper_y, row.unit_x, row.unit_y }) != (row.knocked != 0));
+    if (differ != 0) throw std::runtime_error("leap knock reach: " + std::to_string(differ) + " frozen cases differ from game.exe");
+    std::printf("OK: %zu frozen Leap knockback reach cases match game.exe\n", std::size(kLeapKnockReachCases));
+}
+
 }  // namespace
 
 int main(int argc, char** argv) try {
@@ -158,6 +179,8 @@ int main(int argc, char** argv) try {
     if (oracle) return oracle_cases(arena, argv[2]);
     refused_cases();
     plain_cases(arena);
+    no_radius_cases(arena);
+    frozen_cases(arena);
     return 0;
 } catch (const std::exception& error) {
     std::fprintf(stderr, "%s\n", error.what());
