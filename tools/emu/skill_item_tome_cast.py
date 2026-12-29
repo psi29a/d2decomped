@@ -495,13 +495,15 @@ if _missing:
 def random_case(rng):
     """A random list of one to four items with random types, owners and charges."""
     count = rng.randrange(0, 4)
+    # distinct slots: one slot carries one row, so two items must not share one
+    slots = rng.sample(range(ROW_SLOTS), count)
     items = []
-    for index in range(count):
+    for index, slot in enumerate(slots):
         items.append(_item(
             index,
             rng.choice((-1, 0, 1, 1, 2, 2, rng.randrange(-2, 4))),
             rng.choice((TYPE_BOOK, TYPE_STAFF, TYPE_BOOK, 0x14, 0x1A)),
-            rng.randrange(0, ROW_SLOTS),
+            slot,
             rng.choice((rng.randrange(0, 6), rng.randrange(-2, 6))),
             rng.choice((0, 0, 1, rng.randrange(-3, 12))),
             rng.randrange(0, 40),

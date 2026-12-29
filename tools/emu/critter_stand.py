@@ -108,8 +108,9 @@ class Rig:
         mu = e.mu
         command = mu.reg_read(U.UC_X86_REG_ECX)
         unit = self.name_of(mu.reg_read(U.UC_X86_REG_EDX))
-        base = mu.reg_read(U.UC_X86_REG_EBP) - 0x1C
-        self.events.append(("handler", command, unit, e.r32(base), e.r32(base + 4)))
+        # the one stack word the call pushed is the pointer to the point block
+        block = e.arg(0)
+        self.events.append(("handler", command, unit, e.r32(block), e.r32(block + 4)))
         return 0
 
     # ---- id lookup: every structure is materialized at a fixed address ----
@@ -239,9 +240,9 @@ def model(case, mutation=None):
     command = 6 if mutation == "command_wrong" else COMMAND
     unit = "null" if mutation == "unit_wrong_register" else "unit"
     # the handler is handed the pointer to the local block, and this oracle reads the
-    # two words of the point out of it; block_offset shifts that read one dword up,
-    # which lands on the two zero dwords the prologue wrote after the point.
-    x, y = (0, 0) if mutation == "block_offset" else (x, y)
+    # two words of the point out of it; block_offset hands it one dword further up,
+    # which reads the y word as the first coordinate and a zero dword as the second.
+    x, y = (y, 0) if mutation == "block_offset" else (x, y)
     events.append(("handler", command, unit, x, y))
     return tuple(events)
 

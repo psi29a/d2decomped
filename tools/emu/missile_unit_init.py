@@ -214,6 +214,8 @@ def random_spec(rng):
 
 def plant_unit(machine, spec):
     """A unit block with planted words and a sentinel at the offsets nothing writes."""
+    if spec["unit"] == 0:
+        return 0                 # the null-unit case: ECX is zero, no block is planted
     unit = machine.alloc(UNIT_BYTES)
     machine.mu.mem_write(unit, bytes([FILL_BYTE]) * UNIT_BYTES)
     machine.w32(unit + UNIT_TYPE, 3)
@@ -272,6 +274,9 @@ def model(machine, rig, case):
     """The events game.exe should record, and the memory it should leave behind."""
     spec = case["spec"]
     unit = case["unit"]
+    if unit == 0:
+        # the null-unit gate: nothing runs and no unit word the check reads moves
+        return [], {"mode": 0, "path": 0, "flags": 0, "slot": SENTINEL, "data": 0}
     index = spec["index"]
     count = len(spec["rows"]) if spec.get("count") is None else spec["count"]
     limit = count + 1 if mutation == "count_gate_off_by_one" else count

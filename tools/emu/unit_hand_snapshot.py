@@ -32,8 +32,9 @@ re-roll those choices. Ten planted defects (`stats_order_swapped`,
 `absent_hand_id_minus_one`, `line_numbers_swapped`, `file_pointer_swapped`,
 `null_hand_still_reads` and `second_hand_needs_first`) diverge on a fixed case,
 so each is caught at the default count and at `--count 1`. The harness checks
-EBX and ESI return as sentinels, EDI returns carrying the unit pointer it took
-in, the record's seven words match the model, and ESP ends balanced.
+EBX comes back as the sentinel, ESI as the record pointer it came in with,
+EDI carries the unit pointer it took in, the record's seven words match the
+model, and ESP ends balanced.
 """
 import argparse
 import hashlib
@@ -252,6 +253,9 @@ def compare(rig, seed, count, mutation=None):
         # in this harness (the caller's own EDI), so the register comes back as 0.
         if result["ebx"] != D_EBX:
             return f"case {number}: EBX came back {result['ebx']:#x}, expected {D_EBX:#x}"
+        if result["esi"] != case["_record"]:
+            return (f"case {number}: ESI came back {result['esi']:#x}, "
+                    f"expected the record at {case['_record']:#x}")
         if result["edi"] != want["edi"]:
             return (f"case {number}: EDI came back {result['edi']:#x}, "
                     f"expected {want['edi']:#x}")

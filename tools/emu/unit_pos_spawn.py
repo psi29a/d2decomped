@@ -121,6 +121,7 @@ MOTION_FLAG_10 = 0x4DA620                       # motion_flag_10, fastcall, plai
 PATH_GET_Y = 0x648900                           # path_get_y, the word at path +6
 PATH_GET_X = 0x6488C0                           # path_get_x, the word at path +2
 NEW_FLAG = 0x40000                              # the bit OR'd into the new unit's +0xc8
+FAULT_EIP = 0x4AE480                             # the static-path read that faults on a null path
 NEW_WORD = 0xC8
 # the two position getters answer values that differ, and neither is a static
 # path word, so a swapped x and y cannot pass for a right one
@@ -419,19 +420,19 @@ def check_one(machine, rig, spec):
     plant(machine, spec)
     rig.reset(spec)
     faulted = False
+    fault_error = ""
     try:
         machine.call(FUNC, regs={"esi": spec["_unit"]}, limit=CALL_LIMIT)
         # ESI is the unit at entry; the model's expectation is keyed off it
         assert spec["_unit"], "the unit block must be allocated"
-    except RuntimeError:
+    except RuntimeError as err:
         faulted = True
+        fault_error = str(err)
     want, left = model(machine, spec)
     want_fault = left.pop("fault", False)
     if faulted != want_fault:
         raise CaseFailure(f"the run {'faulted' if faulted else 'returned'}, "
                           f"the model wants a {'fault' if want_fault else 'return'}")
-    if faulted:
-        return len(rig.events)
     diffs = []
     if rig.events != want:
         diffs.append(f"the calls were {rig.events}, the model wants {want}")
@@ -455,12 +456,17 @@ def check_one(machine, rig, spec):
         if got != new_flag & MASK:
             diffs.append(f"the word at {spec['_new'] + structs.FIELDS['unit']['flags_ex'][0]:#x} "
                          f"left at {got:#x}, the model wants {new_flag & MASK:#x}")
-    esp = mu.reg_read(UC_X86_REG_ESP)
-    if esp != emu.STACK + emu.STACK_SIZE - 0x1000:
-        diffs.append(f"ESP left at {esp:#x}, the model wants "
-                     f"{emu.STACK + emu.STACK_SIZE - 0x1000:#x}")
-    if mu.reg_read(UC_X86_REG_EIP) != emu.RET_MAGIC:
-        diffs.append(f"the run stopped at {mu.reg_read(UC_X86_REG_EIP):#x}")
+    if faulted:
+        # the fault the model predicts is the null-path read itself
+        if not fault_error.startswith(f"emu fault at {FAULT_EIP:08x}:"):
+            diffs.append(f"the run stopped without the expected fault: {fault_error[:90]}")
+    else:
+        esp = mu.reg_read(UC_X86_REG_ESP)
+        if esp != emu.STACK + emu.STACK_SIZE - 0x1000:
+            diffs.append(f"ESP left at {esp:#x}, the model wants "
+                         f"{emu.STACK + emu.STACK_SIZE - 0x1000:#x}")
+        if mu.reg_read(UC_X86_REG_EIP) != emu.RET_MAGIC:
+            diffs.append(f"the run stopped at {mu.reg_read(UC_X86_REG_EIP):#x}")
     if diffs:
         raise CaseFailure("; ".join(diffs))
     return len(rig.events)

@@ -123,7 +123,7 @@ class Rig:
         machine.hook(ROW, self.on_row, 0)
         machine.hook(TO_HIT, self.on_to_hit, 3)
         machine.hook(FILL, self.on_fill, 0)
-        machine.hook(ROLL, self.on_roll, 5)
+        machine.hook(ROLL, self.on_roll, 3)
         machine.hook(BLAST, self.on_blast, 3)
 
     def on_target(self, e):
@@ -317,16 +317,10 @@ def check(rig, case, mutation=None):
     if got_eax != want_eax:
         diffs.append(f"EAX: got {got_eax:#010x}, model says {want_eax:#010x}")
 
-    # The callee-saved registers are reloaded before the two hit calls; the null-target
-    # path returns before that, so it hands the entry values back untouched.
-    if spec["target"] == 0:
-        reloads = ((UC_X86_REG_EBX, D_EBX), (UC_X86_REG_ESI, D_ESI), (UC_X86_REG_EDI, D_EDI))
-    else:
-        # The blast hook pops its three words and leaves EAX holding its answer, so
-        # the pops at the end hand back what the two hit calls left in those slots:
-        # the roll's answer in EBX's, the record's address in EDI's.
-        reloads = ((UC_X86_REG_EBX, spec["roll_answer"] & 0xFFFF),
-                   (UC_X86_REG_ESI, 0), (UC_X86_REG_EDI, D_EBX))
+    # The callee-saved registers are pushed once at entry and popped once at the
+    # end, so every path hands the entry values back (the hooks pop exactly the
+    # words their call sites pushed).
+    reloads = ((UC_X86_REG_EBX, D_EBX), (UC_X86_REG_ESI, D_ESI), (UC_X86_REG_EDI, D_EDI))
     for register, keep in reloads:
         after = machine.mu.reg_read(register) & 0xFFFFFFFF
         if after != keep:

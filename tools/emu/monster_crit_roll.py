@@ -100,6 +100,7 @@ ONE_SHOT_OVERLAY = 0x621E40                     # the one-shot overlay, skills.m
 OVERLAY_FLAG = 0x10
 OVERLAY_STAT = 0x36
 DOUBLED_WORDS = (0x8, 0x10, 0x1C, 0x20, 0x24, 0x28)
+FAULT_EIP = 0x5A55F3                           # the first doubled-word read, where a null record faults
 # the planted value of each doubled word, distinct and with the top bit set so a
 # dropped or tripled word cannot be mistaken for a doubled one
 WORD_SEED = 0x40000000
@@ -346,19 +347,19 @@ def check_one(machine, rig, spec):
     plant(machine, spec)
     rig.reset(spec)
     faulted = False
+    fault_error = ""
     try:
         machine.call(FUNC, spec["_struck"] if spec["struck"] else 0,
                      ecx=spec["_unit"] if spec["unit"] else 0,
                      edx=spec["skill"] & MASK, limit=CALL_LIMIT)
-    except RuntimeError:
+    except RuntimeError as err:
         faulted = True
+        fault_error = str(err)
     want, left = model(spec)
     want_fault = left.pop("fault", False) or left.pop("null_read", False)
     if faulted != want_fault:
         raise CaseFailure(f"the run {'faulted' if faulted else 'returned'}, "
                           f"the model wants a {'fault' if want_fault else 'return'}")
-    if faulted:
-        return len(rig.events)
     diffs = []
     if rig.events != want:
         diffs.append(f"the calls were {rig.events}, the model wants {want}")
@@ -373,12 +374,17 @@ def check_one(machine, rig, spec):
         got = machine.r32(address)
         if got != value & MASK:
             diffs.append(f"the word at {address:#x} left at {got:#x}, the model wants {value & MASK:#x}")
-    esp = mu.reg_read(UC_X86_REG_ESP)
-    if esp != emu.STACK + emu.STACK_SIZE - 0x1000:
-        diffs.append(f"ESP left at {esp:#x}, the model wants "
-                     f"{emu.STACK + emu.STACK_SIZE - 0x1000:#x}")
-    if mu.reg_read(UC_X86_REG_EIP) != emu.RET_MAGIC:
-        diffs.append(f"the run stopped at {mu.reg_read(UC_X86_REG_EIP):#x}")
+    if faulted:
+        # the fault the model predicts is the unmapped doubled-word read itself
+        if not fault_error.startswith(f"emu fault at {FAULT_EIP:08x}:"):
+            diffs.append(f"the run stopped without the expected fault: {fault_error[:90]}")
+    else:
+        esp = mu.reg_read(UC_X86_REG_ESP)
+        if esp != emu.STACK + emu.STACK_SIZE - 0x1000:
+            diffs.append(f"ESP left at {esp:#x}, the model wants "
+                         f"{emu.STACK + emu.STACK_SIZE - 0x1000:#x}")
+        if mu.reg_read(UC_X86_REG_EIP) != emu.RET_MAGIC:
+            diffs.append(f"the run stopped at {mu.reg_read(UC_X86_REG_EIP):#x}")
     if diffs:
         raise CaseFailure("; ".join(diffs))
     return len(rig.events)

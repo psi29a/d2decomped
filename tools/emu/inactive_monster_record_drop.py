@@ -372,6 +372,10 @@ def model(case, mutation=None):
 
 def check(want, got):
     """One difference between the model and what game.exe left behind."""
+    if got["eip"] != emu.RET_MAGIC:
+        return f"EIP {got['eip']:#x} != expected {emu.RET_MAGIC:#x}"
+    if got["esp"] != ESP_AFTER_RET:
+        return f"ESP {got['esp']:#x} != expected {ESP_AFTER_RET:#x}"
     if got["calls"] != want["calls"]:
         return f"calls {got['calls']} != expected {want['calls']}"
     for name, (base, size) in zip(BLOCK_NAMES, BLOCKS, strict=True):
