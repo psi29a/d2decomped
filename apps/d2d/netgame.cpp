@@ -687,6 +687,7 @@ auto NetGame::handle(const d2d::net::Bytes& packet) -> void {
     case 0x0d:   // a unit stops at s[0], s[1]: its unit command (0x13 hit, 8 dying, 9 dead) (FUN_0045ccc0)
         if (const auto stop = d2d::net::d2gs::s2c::unit_command(packet)) {
             auto& unit = unit_at(stop->type, stop->id);
+            if (stop->party_life) roster.life_heard(stop->party_life->first, stop->party_life->second);   // FUN_0047a690
             place(unit, float(stop->record[0]), float(stop->record[1]));
             if (unit.type == 0) unit.mode = stop->command;   // a player's death (8, then its corpse's 9): net-packets.md "Player death"
             if (stop->type == 0 && stop->id == self_id && stop->command == 8) died = true;
@@ -878,12 +879,8 @@ auto NetGame::handle(const d2d::net::Bytes& packet) -> void {
     case 0x7f:   // party member: +1 is a player, +2 u16 life %, +4 the id, +8 u16 area; a known player regroups (FUN_0047a0d0)
         if (size >= 10 && packet[1] == 1) {
             auto& member = unit_at(0, read_u32(packet, 4));
-            member.party_life = read_u16(packet, 2);
             member.area = read_u16(packet, 8);
-            if (auto* record = roster.find(read_u32(packet, 4))) {
-                record->area = member.area;
-                regroup_roster();
-            }
+            if (roster.member_heard(read_u32(packet, 4), read_u16(packet, 2), member.area)) regroup_roster();
         }
         else if (size >= 10)   // a pet's (FUN_00479010): its list node's life (+0x1c)
             if (const auto pet = std::ranges::find(pets, read_u32(packet, 4), &Pet::id); pet != pets.end()) pet->life = read_u16(packet, 2);

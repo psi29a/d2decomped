@@ -40,6 +40,7 @@
 #include <memory>
 #include <string_view>
 #include <utility>
+#include <vector>
 
 using namespace d2d::game;
 
@@ -184,6 +185,18 @@ int main() try {
     assert(!neck);                                                                       // the level-17 amulet's row is skipped
     assert(gloves && gloves->quality == 6 && gloves->ilvl == 99);                       // the level-11 row's rare gloves
     for (const auto& item : master.gear) assert(item.ilvl == 99);
+
+    // FUN_005d6cf0: at skill level 1 neither its skill's stats (resists, defense, to-hit), its sumumod nor more life;
+    // from level 2 all three, Param1 % of its rolled life for each level past the first.
+    const auto first = summon(*data, "Shadow Master", 1, false).pet;
+    const auto umod = data->skills.get(master.skill)->sumumod;
+    const auto has_umod = [umod](const Fight::Pet& pet) { return std::ranges::find(pet.monster.mods, umod) != pet.monster.mods.end(); };
+    assert(!has_umod(first) && has_umod(master));
+    const auto& life = data->monsters.types.at(std::size_t(master.monster.type)).diff[0];
+    assert(life.min_hp == life.max_hp && first.monster.stats.hit_points == life.min_hp);
+    const int raised = life.min_hp * (100 + 11 * data->skills.get(master.skill)->par[0]);
+    assert(master.monster.stats.hit_points == (raised + 99) / 100);                     // this seed's gear has no life on it
+    for (std::size_t element = 0; element < first.res.size(); ++element) assert(first.res[element] < master.res[element]);
     std::printf("OK: a Shadow wears its MonEquip gear (warrior %zu items, master %zu)\n", warrior.gear.size(), master.gear.size());
     return 0;
 } catch (const std::exception& error) {

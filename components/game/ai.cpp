@@ -436,6 +436,7 @@ void set_mode(const GameData& game_data, Monster& monster, std::string_view mode
     // A mode's start clears the unit's events 0 and 1 (FUN_005a7c20 -> FUN_00553990, 0x5a7de7): a breath's next run
     // with them, so a new mode (a get-hit, a knockback) ends the breath.
     monster.breath = -1;
+    monster.breath_aim.reset();                               // and the client's flames go with their mode
     // FUN_005a68e0: a last command 0x13 or over loses 0x10 and the new one is dropped: a hit's 0x13
     // is 3 (GH), so it reads as got hit through one more mode.
     if (monster.left_mode == "hit") monster.left_mode = "GH";
@@ -1535,6 +1536,7 @@ auto ThinkCtx::use(std::string_view mode, int skill) -> void {     // FUN_005dea
         const int length = d2d::rules::eval_calc(game_data.skills, calc, env, skill, skill_level(game_data, monster, skill));
         monster.breath_until = std::uint32_t(d2d::rules::breath_end(int(now_ms / 40), length)) * 40;
         monster.breath_state = true;
+        if (client_breathes(*fire)) monster.breath_aim = { unit.mode_ms, std::pair{ (float(target_x) + 0.5f) / 5, (float(target_y) + 0.5f) / 5 } };
     }
 }
 
@@ -2404,6 +2406,7 @@ void breathe(const GameData& game_data, const Level& level, Monster& monster, st
     const bool made = missiles.size() > sent;
     if (made) {
         auto& flame = missiles.back();
+        flame.unseen = client_lays_its_own(*cast);
         int range = d2d::rules::eval_calc(game_data.skills, cast->calc[0], {}, monster.breath, lvl);
         if (range < 1) range = flame.info->param2 - 1 + lvl;
         range = std::clamp(range, 1, 255);
@@ -2445,6 +2448,7 @@ bool monster_update(const GameData& game_data, const Level& level, Monster& mons
     d2d::rules::Region* const level_region = spawning ? spawning->region(level.id) : nullptr;   // a made monster's look (FUN_00547bc0)
     auto& unit = monster.unit;
     unit.turns_on = true;
+    if (monster.breath_aim) monster.breath_aim->target = skill_target_point(level, monster, foes);
     // FUN_004b13a0 turns every monster path a step each client frame (FUN_00648640). A walk's own
     // step does it while walking; DiabRun's wind-up is RN with no step, so it turns here too.
     if (!unit.walking || monster.diab_run == 1) turn_frame(unit);
@@ -2860,7 +2864,9 @@ bool monster_update(const GameData& game_data, const Level& level, Monster& mons
                         const auto [aim_x, aim_y] = d2d::rules::kNovaRing[std::size_t(k)];
                         const std::size_t had = missiles.size();
                         andariel_missile(game_data, monster, tower->srvmissilea, float(aim_x), float(aim_y), now_ms, missiles, lvl, tower);
-                        if (missiles.size() > had) missiles.back().aim_at = offset_target(unit.x, unit.y, aim_x, aim_y);
+                        if (missiles.size() == had) continue;
+                        missiles.back().aim_at = offset_target(unit.x, unit.y, aim_x, aim_y);
+                        missiles.back().motion = { { 0, 0, 120 }, { 0, 0, -6 } };   // FUN_004e21d0, the client's: down from the spire's top to the ground
                     }
                 monster.seq_once = true;
             } else if (skill("GargoyleTrap")) {                               // srvdofunc 93 (FUN_005cc050; the client's own do 51, FUN_004e1120): srvmissilea shafire3 square on at its target
@@ -3401,7 +3407,7 @@ bool monster_update(const GameData& game_data, const Level& level, Monster& mons
                     // FUN_005ccd10: srvmissilea toward the even 8 of rules::kPoisonNova at
                     // Param1 << 6, then every calc2th from the second at Param2 << 6
                     // (calc2 2: the 8 between; under 2: none), as the chest trap's. Each runs on by calc1 of its
-                    // row's loop (flag 8).
+                    // row's loop (flag 8). FUN_004e1770, the client's do 55, sends the same.
                     const auto ring = game_data.missiles.find(cast->srvmissilea);
                     const int step = d2d::rules::eval_calc(game_data.skills, cast->calc[1], {}, monster.skill, lvl);
                     const int loops = d2d::rules::eval_calc(game_data.skills, cast->calc[0], {}, monster.skill, lvl);
@@ -4297,11 +4303,14 @@ void block_anim(const GameData& game_data, Monster& monster, std::uint32_t now_m
 }
 
 // FUN_005ce4f0 (0x5a84bb, tools/emu/spider_goo.py): while Spider Lay's state is on, a walk frame that enters a new subtile
-// lays spidergoolay behind it (rules::spider_lay_offset), sent twice as far again.
+// lays spidergoolay behind it (rules::spider_lay_offset), sent twice as far again. The client's own (FUN_004e2d40, from 0x4807e9)
+// sounds spider_web_1 on the spider with each.
+// ponytail: the client's goes at 3 where the server's goes at its row's Vel, 1; this is the server's, shown.
 void spider_lays(const GameData& game_data, const Monster& monster, int from_x, int from_y, std::uint32_t now_ms, std::vector<Missile>& missiles) {
     const auto& unit = monster.unit;
     const int at_x = unit.x.subtile(), at_y = unit.y.subtile();
     if (now_ms >= monster.laid_until || !monster.alive() || (monster.mode != "WL" && monster.mode != "RN") || (at_x == from_x && at_y == from_y)) return;
+    constexpr int kWebSound = 0x726;
     const auto* lay = game_data.skills.get(skill_id(game_data, "SpiderLay"));
     const auto goo = game_data.missiles.find("spidergoolay");
     if (!lay || goo == game_data.missiles.end()) return;
@@ -4314,6 +4323,7 @@ void spider_lays(const GameData& game_data, const Monster& monster, int from_x, 
     laid.owner = monster.id; laid.owner_align = monster.align;
     laid.skill = lay->id; laid.level = lvl;
     laid.aim_at = { x + float(off_x) * 2 / 5, y + float(off_y) * 2 / 5 };
+    laid.birth_sound = kWebSound;
     laid.goo_frames = std::max(d2d::rules::eval_calc(game_data.skills, lay->calc[3], {}, lay->id, lvl), 5);   // FUN_005aae10
     missiles.push_back(std::move(laid));
 }

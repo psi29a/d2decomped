@@ -1001,6 +1001,9 @@ int summon_life(int max_fine, int pct) {
     return int(std::uint32_t(max_fine) + std::uint32_t(mul_div(max_fine, pct, 100)));
 }
 
+// FUN_005d6cf0, a Shadow's: Param1 % of its rolled life for each level past the first.
+int shadow_life(int max_fine, int param1, int lvl) { return lvl > 1 ? summon_life(max_fine, (lvl - 1) * param1) : max_fine; }
+
 // Its skills (FUN_0056deb0): sumskill k at sumsk calc k, the ones at level 1
 // or more, in order, as (skill id, level). A name is looked up as written,
 // then ignoring case.

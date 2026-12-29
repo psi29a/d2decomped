@@ -71,11 +71,14 @@ ghost spoke, +0x14 the killer.
   killer; in this game: the killer's bits 13 + 1 if not done (and cleared
   2..11), +0x10, his spot (`FUN_00620870`), every player in his room or its
   neighbours (`FUN_00619790`) bits 13 + 1 (`FUN_005b3f20`), the "returns"
-  callbacks (`LAB_005b3de0`: bit 13 → sound event `LAB_005b3d70`;
+  callbacks (`LAB_005b3de0`: with bit 13 and a party, `FUN_00540510` with
+  `LAB_005b3d70`: a member in act 4 without bit 0 or 1 gets bits 13 + 1, its
+  2..11 cleared;
   `LAB_005b3cd0`: not done → bit 14, message 0). Once: the 3-tick timer
   `FUN_005b3e60`: log 4 to everyone; the ghost (0x196) at his spot, mode 8,
   within −1, then 3, then 5 (`FUN_005b2f20`).
-  d2d plays the participant's `act4_free_izual` class voice at the kill.
+  All of it from the killer on needs the record open (+9). No unit event at
+  the death: 0x4a is the ghost leaving (`LAB_005b3d30`).
 - **Izual's first think** (`FUN_005b4390`, from his AI `FUN_005f89b0`'s
   first call): with +9 and the log (+0xb) under 2, data +0x14 cleared and
   every player not done (bit 0 or 15 without 13 / 14, `FUN_005b3940`) sent
@@ -152,7 +155,7 @@ deaths.
   reset, classic `FUN_00530590` (the game ends).
 - **Diablo dies** (+0xc0 `FUN_005b52e0`, class 0xf3): (classic: `FUN_00545760` first)
   +0x14, his room (+0x3c); with a killer, once: +2 0, +3 / +4 / +5 1, +1,
-  the tick; the timer. Every player: logs; unit callbacks `FUN_005b5140`
+  the tick; the timer. With the record open (+9), every player: logs; unit callbacks `FUN_005b5140`
   (in his room or a neighbour, not done: `FUN_005b4d20` — bits 13 and 0,
   bits 2..11 cleared; classic bits 6 / 7, sound 0x250 and the next
   difficulty opened `FUN_00538680(diff)`; +0x1c count), `LAB_005b4df0`,

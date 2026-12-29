@@ -147,7 +147,7 @@ All addresses are 1.14d game.exe.
 - Every player's movement adds and removes refs, so this is N-player by design.
 - Every 12 frames FUN_0052d240 counts idle checks per room1 (FUN_0061a790). A room is idle while room1+0x78, its player count, is zero.
 - After more than 10 idle checks (about 4.8 s), each unit in room+0x74 (next +0xe8) goes to FUN_005433f0, and the room1 is freed (FUN_0061a910).
-- FUN_005433f0 sends monsters to FUN_005431f0, believed to be the unit proxy store that brings them back when the room reloads (unverified).
+- FUN_005433f0 sends monsters to FUN_005431f0, which keeps a record of them; FUN_005424f0 brings them back when the room reloads ([inactive-monsters.md](../research/re/inactive-monsters.md)).
 - So levels with no players cool down and unload. No level is frozen while occupied.
 
 **Client interest.**
@@ -258,7 +258,7 @@ Items 1-5 are independent of networking and can land on their own with in-proces
 ## 7. Open questions
 
 1. What exactly is game type 0 (+0x6a)? Does `/players` stay ignored (it applies only for 1-3), and what are the death gold rule and corpse handling for open games (FUN_005357d0 checks 3 only)?
-2. Is FUN_005431f0 really the unit proxy store? Unloaded rooms' monsters need to come back with the same HP and mode.
+2. Is FUN_005431f0 really the unit proxy store? Answered: yes. They come back standing or dead, with the same HP, or full after 5 minutes ([inactive-monsters.md](../research/re/inactive-monsters.md)).
 3. Is FUN_00553220 the per-room client update, and what does a client get when a room enters or leaves its interest?
 4. What does an open-game host send back to the client's save (exp, items, quests), and when? This is in net-join.md's scope. The host needs the answer.
 5. When a player leaves, does game.exe rescale anything live? The expectation is no, since scaling happens only at spawn.

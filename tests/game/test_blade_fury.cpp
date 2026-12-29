@@ -18,6 +18,7 @@
 #include <world.hpp>
 
 #include <algorithm>
+#include <array>
 #include <cassert>
 #include <cstdint>
 #include <cstdio>
@@ -107,6 +108,8 @@ int main() try {
             rig.step();
             if (held && rig.world->actor->channel == kBladeFury) static_cast<void>(rig.cast());
             if (rig.threw()) ticks_thrown.push_back(int((rig.now - start) / kTickMs));
+            for (const auto& blade : rig.world->fight.missiles)      // drawn as the client's, 15 pixels up (FUN_004f25a0)
+                assert(blade.skill != kBladeFury || (blade.look && blade.look->name == "bladefragment2" && blade.motion.position == std::array<std::int32_t, 3>{ 0, 0, 15 }));
             // A blade's mana goes as it's thrown, and on no other tick (which only regenerate).
             assert(rig.threw() ? had - rig.mana() > cost / 2 && had - rig.mana() <= cost : rig.mana() >= had);
             had = rig.mana();

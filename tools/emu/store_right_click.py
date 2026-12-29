@@ -3,6 +3,7 @@
 FUN_004888c0 and FUN_00487be0 run for real, against a model.
 
 Run: cd tools/emu && uv run python store_right_click.py --exe /path/to/game.exe --mutation-check
+     (--count 400 --out ../../tests/store_right_click_cases.inc writes tests/test_store_clicks.cpp's cases)
 
 # gaps-runs: FUN_00491ad0 FUN_004917c0 FUN_00487be0
 
@@ -85,6 +86,7 @@ def main():
     parser.add_argument("--exe", type=Path)
     parser.add_argument("--seed", type=int, default=1)
     parser.add_argument("--count", type=int, default=2000)
+    parser.add_argument("--out", type=Path)
     parser.add_argument("--mutation-check", action="store_true")
     args = parser.parse_args()
     exe = args.exe or Path(emu.data_path()) / "bin" / "game.exe"
@@ -97,11 +99,18 @@ def main():
 
     def difference(bug=None):
         return next((f"mode {case[0]}, {case[1]}, hand {case[2]}, hovered {case[3]}, buys {case[4]}, uses {case[5]}: "
-                     f"game.exe {got}, model {model(case, bug)}" for case, got in zip(cases, runs) if got != model(case, bug)), None)
+                     f"game.exe {got}, model {model(case, bug)}" for case, got in zip(cases, runs, strict=True) if got != model(case, bug)), None)
 
     if found := difference():
         raise SystemExit(f"FAIL {found}")
-    print(f"ok: {len(runs)} right presses, {sum(got[0] != case[0] for case, got in zip(cases, runs))} turned Buy, Sell or Repair off")
+    print(f"ok: {len(runs)} right presses, {sum(got[0] != case[0] for case, got in zip(cases, runs, strict=True))} turned Buy, Sell or Repair off")
+    if args.out:
+        rows = [f"// tools/emu/store_right_click.py --seed {args.seed} --count {args.count} --out: a right press with a store open",
+                "// mode (1 plain, 2 Buy, 3 Sell, 4 Repair), place (0 stock, 1 vendor, 2 bag, 3 worn, 4 world), in hand, an item hovered, mode after, buys"]
+        places = ("stock", "vendor", "bag", "worn", "world")
+        rows += [f"{{{case[0]}, {places.index(case[1].split()[0])}, {int(case[2])}, {int(case[3])}, {got[0]}, {int(got[1])}}},"
+                 for case, got in sorted({(case[:4], got[:2]) for case, got in zip(cases, runs, strict=True)})]
+        args.out.write_text("\n".join(rows) + "\n", encoding="utf-8", newline="\n")
     if args.mutation_check:
         for bug in MUTATIONS:
             if not (caught := difference(bug)):

@@ -49,9 +49,11 @@ struct Bleeder {
 void blood_trail(const SightLayer& sights, const Bleeder& bleeder, int count, bool seldom, d2d::rules::Rng& seed);
 
 void monster_start_shows(const SightLayer& sights, const d2d::rules::Skill& skill, const MonsterCast& cast);
-void monster_do_shows(const SightLayer& sights, const d2d::rules::Skill& skill, const MonsterCast& cast, int anim_rate, d2d::rules::Rng& seed,
+void monster_do_shows(const SightLayer& sights, const d2d::rules::Skill& skill, const MonsterCast& cast, int calc1, d2d::rules::Rng& seed,
                       std::vector<d2d::rules::Quake>& quakes);
 // The client lays its own of what the server's do makes, which goes unseen.
 [[nodiscard]] bool client_lays_its_own(const d2d::rules::Skill& skill);
+// A breath, its do run each client frame of its mode.
+[[nodiscard]] bool client_breathes(const d2d::rules::Skill& skill);
 
 }  // namespace d2d::game
