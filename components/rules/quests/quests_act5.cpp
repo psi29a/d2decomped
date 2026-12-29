@@ -293,7 +293,8 @@ auto PrisonQuest::enter(QuestBits& quest_bits, int from, int into) -> void {
         else if (moved) act5_detail::mark(quest_bits, kQuest, state);
         leave_town();
     }
-    if (from == act5_detail::kHarrogath && state == 2 && !quest::bit(quest_bits, kQuest, 0) && !quest::bit(quest_bits, kQuest, 1)) {
+    if (from == act5_detail::kHarrogath && state == 2) {
+        if (quest::bit(quest_bits, kQuest, 0) || quest::bit(quest_bits, kQuest, 1)) return;   // 0x589e57, 0x589e6f: before Nihlathak's levels
         quest::state_to(state, 3);
         if (log == 0) { log = 1; news = true; }
         act5_detail::mark(quest_bits, kQuest, state);
