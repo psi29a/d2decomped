@@ -10,7 +10,7 @@
 #include <fight.hpp>
 #include <gamedata.hpp>
 #include <level.hpp>
-#include <rules.hpp>
+#include <d2s_items.hpp>
 #include <test_data.hpp>
 #include <uniques.hpp>
 #include <world.hpp>
