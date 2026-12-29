@@ -1026,15 +1026,12 @@ auto ClientSession::draw_portraits(const Canvas& framebuffer, bool left_open) ->
         name_y = name_y == 0x48 ? 0x52 : 0x48;
         x += 0x38;
     };
-    if (net_game)
-        if (const auto self = net_game->units.find(std::uint64_t(net_game->self_id)); self != net_game->units.end() && self->second.party != 0xffff)
-            for (const auto& [unit_key, unit] : net_game->units) {
-                if (unit.type != 0 || unit.id == net_game->self_id || unit.party != self->second.party || unit.cls < 0 || unit.cls > 6) continue;
-                portrait(&scene->class_icons[std::size_t(unit.cls)], unit.party_life, unit.name, 0);
-            }
+    if (net_game)                                                     // the roster's: a member out of sight keeps theirs
+        for (const auto* record : net_game->roster.portraits(net_game->self_id))
+            portrait(&scene->class_icons[std::size_t(record->cls)], party_portrait_life(record->life), record->name, 0);
     if (lan_game() && view.party >= 0)                                // a LAN game's: the host's roster (its 0x7f life %)
         for (const auto& row : view.roster)
-            if (row.party == view.party && row.cls >= 0 && row.cls <= 6) portrait(&scene->class_icons[std::size_t(row.cls)], row.life, row.name, 0);
+            if (row.party == view.party && row.cls >= 0 && row.cls <= 6) portrait(&scene->class_icons[std::size_t(row.cls)], party_portrait_life(row.life), row.name, 0);
     const auto& game_data = *world.game_data;
     const auto icon_of = [&](const GameData::PetType& type, int monster_class) {
         for (std::size_t i = 0; i < type.class_icons.size(); ++i)
