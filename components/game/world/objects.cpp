@@ -295,16 +295,20 @@ auto World::operate(int npc_index, std::uint32_t now_ms, int force ) -> void {  
         // and the player to the free spot nearest its subtile for a 3 x 3
         // (FUN_00581b50: FUN_0064e7b0, mask 0x1c09; none: no jump), a joined
         // game's by the host (0x15). Used every time.
-        // ponytail: with several pads of a row in one room, game.exe takes the
-        // newest unit's (room +0x74); d2d takes the first in the level's list.
+        // A room's units run newest first (room +0x74, next +0xe8): of several,
+        // the one made last (the highest unit id).
         if (object.operate_fn == d2d::rules::operate_fn::kTeleportPad) {
             if (fight.remote_monsters) return;
+            // The first pad on a room's unit list that isn't this one, -1 none (FUN_00581bf0's walk).
             auto pad_in = [&](int room) {
+                int newest = -1;
                 for (std::size_t index = 0; index < level->npcs.size(); ++index) {
                     const auto& other = level->npcs[index];
-                    if (int(index) != npc_index && other.root == "objects" && other.object_id == object.object_id && other.room == room) return int(index);
+                    if (int(index) != npc_index && other.root == "objects" && other.object_id == object.object_id && other.room == room
+                        && (newest < 0 || other.unit_id > level->npcs[std::size_t(newest)].unit_id))
+                        newest = int(index);
                 }
-                return -1;
+                return newest;
             };
             int target = pad_in(object.room);
             for (const auto& [room_level, room] : near_rooms(*game_data, *level, object.x, object.y))

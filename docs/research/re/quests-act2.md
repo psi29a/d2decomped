@@ -343,7 +343,8 @@ state → block `0x738d44` (−1, 0, 1, 2, 3, 4). Bits: 0 done, 1 reward due,
 - **The Sanctuary's portal** (objects.txt 298, OperateFn 34,
   `FUN_005846b0`): shut, it opens (mode 1); open, 54 → 74 and 74 → 54
   (`FUN_0053aec0`). **Teleport pads** (OperateFn 27, `FUN_00581bf0`): the
-  other pad of the row in the room, else a near room; the player beside it.
+  other pad of the row in the room, else a near room (the first on the room's
+  unit list, +0x74: the newest made); the player beside it.
 
 ## The Summoner (a2q5.cpp, record 12, quest 13)
 
