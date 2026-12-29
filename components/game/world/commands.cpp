@@ -95,10 +95,16 @@ void relink_merc(const GameData& game_data, const std::vector<d2d::d2s::Item>& i
 
 // A right skill set (FUN_005701b0, from C->S 0x3c's FUN_0054be70 and the
 // weapon switch): any but skill 5 (Left Hand Swing) clears state 0x55
-// (nomanaregen, 0x5701db), the one Prayer's paid pulses set.
+// (nomanaregen, 0x5701db), the one Prayer's paid pulses set. An aura's first pulse is then the next on
+// its perdelay's grid (FUN_0056ff10 -> FUN_0056cda0), not one at once: the state alone is on till then. An
+// `immediate` row also casts at once; those (do 65's) have no pulse but their state, which d2d shows at once.
 constexpr int kLeftHandSwing = 5;
-void right_skill_set(Fight::Hero& hero, int skill) {
-    if (skill != kLeftHandSwing) hero.no_mana_regen = false;
+void right_skill_set(Fight& fight, Fight::Hero& hero, int skill, std::uint32_t now_ms) {
+    if (skill == kLeftHandSwing) return;
+    hero.no_mana_regen = false;
+    const auto* row = fight.game_data->skills.get(skill);
+    const int lvl = fight.skill_level ? fight.skill_level(skill) : 1;
+    if (row && row->aura && lvl > 0) hero.aura_next = fight.aura_due(*row, lvl, now_ms);
 }
 
 }  // namespace
@@ -225,11 +231,11 @@ auto World::hand_skills(std::uint32_t now_ms) -> void {
             if (potion(item) && !a_throw(skill)) {
                 kept = skill;
                 skill = kThrow;
-                if (!left) right_skill_set(*actor, kThrow);
+                if (!left) right_skill_set(fight, *actor, kThrow, now_ms);
             }
             if (refused(skill) && kept != skill && game_data->skills.get(int(kept)) && !refused(kept)) {
                 skill = kept;
-                if (!left) right_skill_set(*actor, int(kept));
+                if (!left) right_skill_set(fight, *actor, int(kept), now_ms);
             }
         };
         if (!wielded) return;
@@ -470,7 +476,7 @@ auto World::deal(const Command& command, std::uint32_t now_ms) -> bool {
             if (lost(hands.left_skill)) hands.left_skill = 0;
             if (lost(hands.right_skill)) {
                 hands.right_skill = 0;
-                right_skill_set(*actor, 0);
+                right_skill_set(fight, *actor, 0, now_ms);
                 actor->aura = 0;
             }
             d2d::rules::quest::set(quests(), d2d::rules::kRespecQuest, 0);
@@ -827,7 +833,7 @@ auto World::apply(const Command& command, std::uint32_t now_ms) -> void {
             std::swap(header.left_skill, header.left_swap);
             std::swap(header.right_skill, header.right_swap);
             header.left_skill = usable(header.left_skill, true) ? header.left_skill : header.left_swap;
-            if (usable(header.right_skill, false)) right_skill_set(*actor, int(header.right_skill));   // FUN_005701b0 at 0x561aa9
+            if (usable(header.right_skill, false)) right_skill_set(fight, *actor, int(header.right_skill), now_ms);   // FUN_005701b0 at 0x561aa9
             else header.right_skill = header.right_swap;
             const auto* right = game_data->skills.get(int(header.right_skill));
             actor->aura = right && right->aura ? int(header.right_skill) : 0;
@@ -837,7 +843,7 @@ auto World::apply(const Command& command, std::uint32_t now_ms) -> void {
             if (select->skill == kResurrectSkill && (select->left || players.size() < 2)) return;   // the right button's, in co-op
             if (select->skill == kResurrectSkill && actor->character.header.right_skill != std::uint32_t(kResurrectSkill)) actor->right_before = actor->character.header.right_skill;
             (select->left ? actor->character.header.left_skill : actor->character.header.right_skill) = std::uint32_t(select->skill);
-            if (!select->left) right_skill_set(*actor, select->skill);   // FUN_005701b0 at 0x54bee4
+            if (!select->left) right_skill_set(fight, *actor, select->skill, now_ms);   // FUN_005701b0 at 0x54bee4
             if (!select->left) if (const auto* skill = game_data->skills.get(select->skill)) actor->aura = skill->aura ? select->skill : 0;
             return;
         }
@@ -1111,7 +1117,7 @@ auto World::apply(const Command& command, std::uint32_t now_ms) -> void {
                 actor->held->row = actor->held->panel = 0;
                 target->socketed_items.push_back(std::move(*actor->held));
                 actor->held.reset();
-                d2d::rules::make_runeword(tables, *target);
+                d2d::rules::make_runeword(tables, *target, ladder_runewords && !hosted_quests);   // joined to a game.exe host: it makes none
                 d2d::rules::replenish_arm(tables, *target);   // 0x56282c / 0x562835: what the socket added may replenish it
                 const auto& type = tables.item_info.at(target->socketed_items.back().code).type;   // misc.txt's usesound by kind
                 cues.cue(d2d::rules::type_is(tables, type, "rune") ? "item_rune" : d2d::rules::type_is(tables, type, "jewl") ? "item_jewel" : "item_gem", now_ms, actor->player.x, actor->player.y);

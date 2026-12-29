@@ -732,8 +732,13 @@ timing oracle and regression cases.
 - **Stats:** each stat goes back to the class's CharStats base, with the
   difference moved to or from stat 4. Energy (`FUN_00570a80`) and
   vitality (`FUN_00570b60`) also change max mana, life and stamina by the
-  per-point quarters. Current values rise with them, or are cut down to
-  the new max.
+  per-point quarters. Current values rise with them; then a current
+  above its total max (`FUN_00625480`) is set to it (0x570b1b, 0x570c0b,
+  0x570c5e). A stat already at its base changes nothing (0x570a85,
+  0x570b69 return for 0), so a stamina potion's max + 0x100 (0x5bef4e)
+  stays. A stat point spent (`FUN_0054bd10` -> `FUN_00570d60`) runs the
+  same two with 1, so there it is cut. Oracle:
+  `tools/emu/stat_point_pools.py` (tests/test_stat_point_pools.cpp).
 
 d2d: `rules::respec`, `cmd::Respec` (0x38 kind 3), `open_respec_menu`.
 Quest menus now open after the quest speech, as game.exe builds them

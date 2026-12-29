@@ -401,6 +401,7 @@ void register_game_verbs(d2d::devctl::Channel& channel, Window& win, Screen& scr
              + " stash=" + (session.stash_open ? "1" : "0")
              + " cube=" + (session.cube_open ? "1" : "0")
              + " store=" + std::to_string(session.store.npc >= 0 ? session.store.vendor : -1) + " store_tab=" + std::to_string(session.store.tab)
+             + " store_mode=" + std::to_string(session.store.mode)
              + " gold=" + std::to_string(character.stats.get(d2d::d2s::kGold))
              + " statpts=" + std::to_string(character.stats.get(d2d::d2s::kStatPts))
              + " str=" + std::to_string(character.stats.get(d2d::d2s::kStr))

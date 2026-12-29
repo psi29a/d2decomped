@@ -20,7 +20,7 @@ import emu  # noqa: E402
 import skill_tips  # noqa: E402
 
 _BOOTED = skill_tips.boot()
-emu.Emu = lambda: _BOOTED          # the Skills.txt records are loaded (sk_mana.py's boot); sk_tele_spot builds its rooms on it
+emu.Emu = lambda exe=None: _BOOTED  # the Skills.txt records are loaded (sk_mana.py's boot); sk_tele_spot builds its rooms on it
 import sk_tele_spot as T  # noqa: E402
 
 RECORD, TELE = 0x23c, 54

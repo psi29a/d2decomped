@@ -469,7 +469,9 @@ auto Fight::summon_one(const d2d::rules::Skill& skill, int type, int lvl, const 
         // come in that way — then life (with maxhp) + calc1 %, then its
         // sumskills at their sumsk calcs.
         std::unordered_map<int, int> pet_stats;
-        const auto summoned = d2d::rules::summon_stats(game_data->skills, skill, env, lvl);
+        // A Shadow's do gives its own (FUN_005d6cf0): the same stats and sumumod, from skill level 2 on.
+        const bool shadow = skill.srvdofunc == ServerDoFunction::kMirrorImage;
+        const auto summoned = shadow && lvl < 2 ? d2d::rules::SummonStats{} : d2d::rules::summon_stats(game_data->skills, skill, env, lvl);
         for (const auto* stats : { &summoned.passive, &summoned.aura })
             for (const auto& [stat_id, value] : *stats) pet_stats[stat_id] += value;
         // Last in FUN_005c4470 (0x5c49c7), FUN_005d6b60 at the skill's level:
@@ -488,7 +490,6 @@ auto Fight::summon_one(const d2d::rules::Skill& skill, int type, int lvl, const 
             std::uint32_t worn = 0;
             for (const auto& item : actor->character.items)
                 if (item.location == d2d::d2s::item_location::kEquipped && item.slot > 0 && item.slot < 11) worn |= 1u << item.slot;
-            const bool shadow = skill.srvdofunc == ServerDoFunction::kMirrorImage;
             const int ilvl = shadow ? d2d::rules::shadow_gear_level(skill.par[0], skill.par[1], lvl, game_data->max_level)
                                     : d2d::rules::summon_gear_level(calc(skill, skill.calc[1], lvl), lvl, clvl);
             std::vector<d2d::d2s::Item> items;
@@ -570,8 +571,10 @@ auto Fight::summon_one(const d2d::rules::Skill& skill, int type, int lvl, const 
         }
         // The Decoy's do (FUN_005dc000 0x5dc0ec..0x5dc12f) sets its life first: the owner's max life x calc3 / 100
         // (FUN_00483360), 256ths; calc1 % then goes on that, as on Revive's (above).
+        // A Shadow's rises before its gear goes on (rules::shadow_life), and by no calc1.
         const int base_fine = skill.srvdofunc == ServerDoFunction::kDecoy
                                   ? d2d::rules::mul_div(int(actor->character.stats.values[kMaxLife]), calc(skill, skill.calc[2], lvl), 100)
+                              : shadow ? d2d::rules::shadow_life(monster.stats.hit_points << 8, skill.par[0], lvl)
                               : revive ? revived.life_fine
                                        : monster.stats.hit_points << 8;
         // A life that wraps to 0 or below (bugs.md 123) is set as it is (stats 7 and 6, 0x5c4816 / 0x5c4821);
@@ -579,7 +582,7 @@ auto Fight::summon_one(const d2d::rules::Skill& skill, int type, int lvl, const 
         // kills it (life <= 0 after it, 0x57c8e2): a zero-life monster's `lifeless` (make_monster).
         // The max life it reads is the unit's whole (FUN_00625d10): the items' maxhp and their
         // item_maxhp_percent (76, op 11) of the base, as a merc's and a made monster's (gear_life_fine).
-        int life_fine = d2d::rules::summon_life(base_fine + stat(kMaxLife) + d2d::rules::mul_div(base_fine, stat(kMaxLifePercent), 100), calc(skill, skill.calc[0], lvl));
+        int life_fine = d2d::rules::summon_life(base_fine + stat(kMaxLife) + d2d::rules::mul_div(base_fine, stat(kMaxLifePercent), 100), shadow ? 0 : calc(skill, skill.calc[0], lvl));
         monster.lifeless = life_fine <= 0;
         if (life_fine <= 0) life_fine = 256;
         monster.stats.hit_points = int((std::int64_t(life_fine) + 255) >> 8);
@@ -693,7 +696,7 @@ auto Fight::summon_one(const d2d::rules::Skill& skill, int type, int lvl, const 
         }
         // FUN_005c4470 (0x5c4934): its skill's sumumod, 1..0x2a, through
         // FUN_005a4850(sumumod, 1): a trap's 32, a Shadow's 42.
-        if (skill.sumumod > 0 && skill.sumumod < 0x2b) monster.mods.push_back(skill.sumumod);
+        if (skill.sumumod > 0 && skill.sumumod < 0x2b && !(shadow && lvl < 2)) monster.mods.push_back(skill.sumumod);
         set_mode(*game_data, monster, "NU", now_ms);
         pet.monster.id = spawning.next_monster_id++;                              // a unit id as a monster's (a guided missile's hold on it)
         if (skill.srvdofunc == ServerDoFunction::kRevive) revived_ids.emplace_back(pet.monster.id, actor->id);

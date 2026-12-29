@@ -154,10 +154,11 @@ d2d::d2s::Item socket_item(const Tables& tables, const d2d::d2s::Item& item);
 bool nameable(const Tables& tables, const d2d::d2s::Item& item);
 
 // The runeword `item`'s sockets spell, or null: not magic ..
-const Tables::Runeword* runeword_row(const Tables& tables, const d2d::d2s::Item& item);
+// A ladder row only with `ladder_allowed`, as in a ladder game.
+const Tables::Runeword* runeword_row(const Tables& tables, const d2d::d2s::Item& item, bool ladder_allowed = false);
 
 // The last filler in.
-bool make_runeword(const Tables& tables, d2d::d2s::Item& item);
+bool make_runeword(const Tables& tables, d2d::d2s::Item& item, bool ladder_allowed = false);
 
 // FUN_00562660's checks: `filler` is a socket filler (item type "sock":
 // gems, runes, jewels) and `target` identified, socketed, with a socket free.

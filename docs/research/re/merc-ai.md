@@ -285,7 +285,11 @@ equal, 360 through the path test; the invis rule is read, not run).
 A friendly aura it starts (do 65, `FUN_005cf010`: Act 2's Prayer, Defiance,
 Blessed Aim, Thorns, Might) puts its aurastats on itself and on the player
 within its aurarangecalc subtiles of it, at its level for the skill; the
-player's friendly aura and a totem's go on the merc the same way. Prayer's
+player's friendly aura and a totem's go on the merc the same way. Who is
+within: FUN_0056b7e0 (0x5cf224, x and y 0: the caster's own subtile) takes a
+unit whose whole subtile is in the circle (dx^2 + dy^2 <= r^2, FUN_006492a0),
+its place inside the subtile no part (`Fight::auras_of`'s `area_reach`;
+`tools/emu/friendly_aura_reach.py`, `test_friendly_aura_reach`). Prayer's
 hitpoints (edns, 256ths) heal the caster and, each perdelay frames, every
 unit FUN_0056b7e0 takes (the player, the merc, the player's pets: a whole
 subtile in the aurarange circle, aurafilter 0x12003, no town, no

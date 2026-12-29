@@ -50,7 +50,8 @@ using Bytes = std::vector<std::uint8_t>;
 // 33: the View carries each quest's latest notice serial for resync.
 // 34: Views carry the latest stash-open and Orifice replies for resync.
 // 35: an opened quest log asks for every log state (cmd::UpdateQuests, ev::QuestLogs).
-inline constexpr std::uint32_t kProtocolVersion = 35;
+// 36: a look says which layers are ethereal and when its shield is Holy Shield's (compcode::Appearance), a monster its fade, a pet its draw's (View::Pet::fade), a ground item its quality and an identified one's row.
+inline constexpr std::uint32_t kProtocolVersion = 36;
 inline constexpr std::uint16_t kDefaultPort = 6113;      // game.exe hosts on 4000; this is a different protocol
 inline constexpr std::size_t kMaxPayload = 8u << 20;     // a View or a save is far smaller
 inline constexpr int kMaxClients = 3;                    // the host plays too: four players

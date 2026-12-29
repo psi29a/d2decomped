@@ -24,6 +24,8 @@
 #include <gamedata.hpp>
 #include <gamedata_load.hpp>
 #include <language.hpp>
+#include <layer_effect.hpp>
+#include <layer_token.hpp>
 #include <level.hpp>
 #include <level_ids.hpp>
 #include <loading_screen.hpp>
@@ -80,6 +82,7 @@ Scene::PlayerAnim load_composite(const d2d::mpq::Stack& mpqs,
             if (layer.type >= 16) continue;
             const auto component = gfx[layer.type];
             std::string code = (component != 0 && component != 0xff && component < comp.size()) ? comp[component].code : "";
+            if (layer.type == 7 && gfx.holy_shield) code = d2d::rules::kHolyShield;
             if (code.empty()) {
                 if (layer.type >= 5 && layer.type <= 7) continue;   // empty hand / no shield
                 code = "lit";
@@ -92,6 +95,7 @@ Scene::PlayerAnim load_composite(const d2d::mpq::Stack& mpqs,
                           kModeCode[mode], weapon_class.c_str());
             if (d2d::compcode::Tint tint; d2d::compcode::tint_of(gfx[16 + layer.type], tint) && colormaps[std::size_t(tint.transform)].size() >= 21 * 256)
                 out.tint[layer.type] = colormaps[std::size_t(tint.transform)].data() + tint.colour * 256;
+            if (gfx.ethereal >> layer.type & 1) out.effect[layer.type] = d2d::rules::ethereal_effect(layer.type);
             if (auto bytes = mpqs.try_read(path)) out.dcc[layer.type] = std::move(*bytes);
             else if (code != "LIT") {                     // no such piece in this mode (death has only LIT's): the lit one
                 std::snprintf(path, sizeof(path), R"(data\global\CHARS\%s\%s\%s%sLIT%s%s.dcc)",
@@ -296,6 +300,8 @@ void load_ui_sprites(Scene& scene, const d2d::mpq::Stack& mpqs) {
     sprite(R"(data\global\ui\PANEL\minipanelbtn.dc6)", scene.minipanel_btn);
     scene.unique_inv = keys("UniqueItems", "invfile", false);
     scene.set_inv    = keys("SetItems", "invfile", false);
+    scene.unique_flippy = keys("UniqueItems", "flippyfile", false);
+    scene.set_flippy    = keys("SetItems", "flippyfile", false);
     auto font = [&](const char* name, auto& into) {
         if (auto loaded = try_font(scene, mpqs, name)) into = std::move(*loaded);
     };

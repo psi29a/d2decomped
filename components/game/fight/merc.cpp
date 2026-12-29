@@ -141,13 +141,18 @@ auto Fight::merc_state_stats(d2d::rules::StatSum& sum) const -> void {
     }
 
 auto Fight::merc_holy_freeze_stats() const -> std::vector<std::pair<int, int>> {
-        const auto* skill = actor->merc ? game_data->skills.get(actor->merc_holy_freeze.skill) : nullptr;
+        if (!actor->merc) return {};
+        return holy_freeze_stats(actor->merc_holy_freeze, *actor->merc);
+    }
+
+auto Fight::holy_freeze_stats(const Hero::BossAura& list, const Monster& unit) const -> std::vector<std::pair<int, int>> {
+        const auto* skill = game_data->skills.get(list.skill);
         if (!skill) return {};
-        const d2d::rules::CalcEnv env{ [](int) { return 0; }, [](int) { return 0; }, [](int) { return 0; }, actor->merc_holy_freeze.monster_level, nullptr };
+        const d2d::rules::CalcEnv env{ [](int) { return 0; }, [](int) { return 0; }, [](int) { return 0; }, list.monster_level, nullptr };
         std::array<int, 6> values{};
         for (std::size_t i = 0; i < skill->aurastat.size() && i < values.size(); ++i)
-            values[i] = d2d::rules::eval_calc(game_data->skills, skill->aura_calc[i], env, skill->id, actor->merc_holy_freeze.level);
-        return d2d::rules::aura_list(skill->aurastat, values, chill_pct(*game_data, *actor->merc));   // FUN_0057af30: its coldeffect
+            values[i] = d2d::rules::eval_calc(game_data->skills, skill->aura_calc[i], env, skill->id, list.level);
+        return d2d::rules::aura_list(skill->aurastat, values, chill_pct(*game_data, unit));   // FUN_0057af30: its coldeffect
     }
 
 // The merc as a striker: its level's stats and its gear's, its hooks in their walk's order (FUN_005c0c30).
