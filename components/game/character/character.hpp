@@ -6,6 +6,7 @@
 
 #include "gamedata.hpp"
 
+#include <compcode.hpp>
 #include <d2s.hpp>
 #include <d2s_items.hpp>
 #include <item_events.hpp>
@@ -130,7 +131,7 @@ struct Character {
     int character_class = -1;    // the save's class (0 Amazon .. 6 Assassin, d2s order), -1 none yet
     // Gear the in-game character wears: a loaded save's appearance bytes,
     // or unset for a fresh character (starting gear).
-    std::optional<std::array<std::uint8_t, 32>> appearance;   // + the tints
+    std::optional<d2d::compcode::Appearance> appearance;
     std::vector<d2d::d2s::Item> items;   // a loaded save's items
     d2d::d2s::Stats stats;               // ... and attributes
     std::vector<d2d::d2s::Item> corpse;  // ... and its corpse's items (d2s corpse list)

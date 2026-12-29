@@ -278,9 +278,15 @@ rewritten from Clear Screen's two keys (key function 0x26, controls.md;
   every line and none does. A press in the box off every line (the title, the
   margins) does nothing. Run for real by `tools/emu/npc_menu_click.py
   --mutation-check` (moves, presses and releases on boxes of 1 to 7 lines, from
-  0 ms on). **Not ported:** d2d (update.cpp, the `npc_menu.npc >= 0 && mouse.press_this_frame`
-  branch) runs the line on the press, and a press in the box off every line shuts
-  the menu; its moves are silent.
+  0 ms on, until one outside the box shuts it: `0x4b4620` for the menu, `0x4b4010`
+  for the talk submenu, the close callback for the hire window and the store's box).
+  d2d's mouse does the same: `menu_step` (apps/d2d/panels/npc_menu_mouse.hpp),
+  `NpcMenuState::takes_press`; `test_npc_menu_click` has the oracle's cases
+  (`npc_menu_click_cases.inc`). A finger's tap and a pad's A, which game.exe
+  hasn't got, run the line on the press, and off every line shut the menu, in
+  silence.
+- A move or press onto a line that isn't the lit one plays Sounds.txt 1
+  (cursor_pass, `FUN_004b7200`); off every line, or back onto the lit line, none.
 - `FUN_004b7570` (EAX the message, one stack flag): takes it; with the
   flag, once the dialog has been drawn 5 times (`+0x54` ≥ 5, as Esc's
   `FUN_004b76d0`), the close callback `+0x60` and `FUN_00453ae0`.

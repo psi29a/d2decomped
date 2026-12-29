@@ -41,8 +41,8 @@ built in the emulator's heap, so the unit walk and the record walk run game.exe'
 own code over them; the argument room is a word the hooks take and this function's
 own code does not read through. The observable is the answer plus the ordered log
 of the hooked calls. A mutant plants one wrong rule in the model; each is caught
-when the run disagrees on a case. Checks game.exe only; d2d has no counterpart
-here (not ported; the caller's port reads the answer as its catapult_gone input,
+when the run disagrees on a case. Checks game.exe only; d2d's is its caller's
+catapult_spotter (components/game/ai/act5.cpp; catapult_gone.py checks the two,
 monster-ai.md:1266).
 """
 import argparse

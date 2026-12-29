@@ -45,6 +45,7 @@ add_library(game STATIC
     items/loot.cpp
     monster_shows.cpp
     objgroups.cpp
+    player_shows.cpp
     protocol.cpp
     replication.cpp
     roof_pops.cpp
