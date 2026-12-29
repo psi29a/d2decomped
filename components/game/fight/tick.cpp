@@ -1820,7 +1820,12 @@ auto Fight::monster_auras(std::vector<Foe>& foes, std::uint32_t now_ms) -> void 
                 if (const auto held = holder[at].find(state); held != holder[at].end() && held->second.second == index)
                     cut(foes[at], *skill, [&](std::size_t stat) { return val(skill->aura_calc[stat]); });
             if (now_ms < aura_monster.aura_next) continue;
+            // Event 8 files its next pulse whoever is near (FUN_0056fcb0 -> FUN_0056cda0: no room or distance input,
+            // tools/emu/boss_pulse_range.py), so a boss skipped past a pulse (no player within 30, its level left)
+            // pulses next on its grid, not on the frame it comes back. aura_next 0: its start, a pulse at once (FUN_0056fc50).
+            const bool late = aura_monster.aura_next != 0 && aura_due(*skill, aura_monster.aura_lvl, now_ms - 40) != now_ms / 40 * 40;
             aura_monster.aura_next = aura_due(*skill, aura_monster.aura_lvl, now_ms);
+            if (late) continue;
             for (std::size_t at = 0; at < foes.size(); ++at) {
                 auto* list = foe_list(at, *skill);
                 if (!list || !takes_foe(index, *skill, foes[at])) continue;
