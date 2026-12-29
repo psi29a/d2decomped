@@ -98,17 +98,20 @@ struct PartyPanel {
     void draw(const Canvas& framebuffer, const Scene& scene, const std::vector<Row>& rows, const Own& own, int mouse_x, int mouse_y) const;
 };
 
+// A party portrait's bar (FUN_00493a00): the record's life % capped at 100; 0 draws none (-1).
+constexpr int party_portrait_life(int life) { return life == 0 ? -1 : std::min(life, 100); }
+
 // The Party roster's list (0x7bb5c0, from its head; party.md "The roster"): its records are its
 // own, apart from the world's units. S->C 0x5b makes one (FUN_0047a6f0) and 0x5c frees it
 // (0x47a8b0). A unit's 0x0a (FUN_0045cc10) only unlinks and frees the unit (FUN_00465e80,
 // FUN_00465870), so a player out of sight keeps its record.
 struct PartyRoster {
-    // A record (0x84 bytes, zeroed when made): +0x10 id, +0x66 name, +0x1c class, +0x20 level,
+    // A record (0x84 bytes, zeroed when made): +0x10 id, +0x14 life % (0x7f; FUN_0047a150), +0x66 name, +0x1c class, +0x20 level,
     // +0x22 party (0xffff none), +0x24 area, +0x30 the party button's state, our relation flags
     // toward it (its +0x34 nodes), +0x18 sort key. Read by FUN_0047a0c0 (+0x10), FUN_00479ba0 (+0x1c),
     // FUN_00479b90 (+0x20), FUN_0047a1e0 (+0x24), FUN_00479d20 (+0x30), FUN_004795c0 (+0x66); FUN_004795a0 walks the
     // list (+0x80).
-    struct Record { std::uint32_t id = 0; std::string name; int cls = 0, level = 0, party = 0xffff, area = 0, relation = 0, flags = 0, sort_key = 0, their_flags = 0; };
+    struct Record { std::uint32_t id = 0; std::string name; int cls = 0, level = 0, party = 0xffff, area = 0, relation = 0, flags = 0, sort_key = 0, their_flags = 0, life = 0; };
     std::vector<Record> records;
     // 0x479320, 0x479b80, 0x479bb0, 0x47a150, 0x47a1f0, 0x47a310: its fields, each read by id.
     [[nodiscard]] Record* find(std::uint32_t id) {
@@ -130,6 +133,29 @@ struct PartyRoster {
         return *records.insert(records.begin(), Record{ .id = id });
     }
     void leave(std::uint32_t id) { std::erase_if(records, [id](const Record& record) { return record.id == id; }); }
+    // S->C 0x7f's store (FUN_0047a0d0): a known record takes the life % and the area. True when there is one,
+    // for the regroup that follows.
+    [[nodiscard]] bool member_heard(std::uint32_t id, int life, int area) {
+        auto* record = find(id);
+        if (!record) return false;
+        record->life = life;
+        record->area = area;
+        return true;
+    }
+    // A player's 0x0d stop (0x45ccc0 -> FUN_0047a690): its life byte, as it is, on a known record.
+    void life_heard(std::uint32_t id, std::uint8_t life) {
+        if (auto* record = find(id)) record->life = life;
+    }
+    // The records the party portraits show (FUN_00493b50): every other one carrying our own record's party
+    // word, in list order, in sight or not; a class past 6 has no icon.
+    [[nodiscard]] std::vector<const Record*> portraits(std::uint32_t own_id) const {
+        std::vector<const Record*> out;
+        const auto* own = find(own_id);
+        if (!own || own->party == 0xffff) return out;
+        for (const auto& record : records)
+            if (record.party == own->party && record.id != own_id && record.cls >= 0 && record.cls <= 6) out.push_back(&record);
+        return out;
+    }
     // FUN_00479ab0 on the records: our own party from our own record (FUN_004792e0), else 0xffff.
     void regroup(std::uint32_t own_id, bool by_sort_key) {
         const auto* own = find(own_id);

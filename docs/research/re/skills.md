@@ -122,7 +122,11 @@ SrcDam (0 → 128), +0x1dc conversion element, +0x1e0 / +0x1e4 EMin / EMax,
   the max always: Lightning's 1-x stays 1 (emu-checked: `skill_damage.py`).
 - **Elemental length** (FUN_00644f20): `ELen + ELevLen1..3` over 2..8,
   9..16, 17 up, plus ELenSymPerCalc as a percent.
-- **To-hit** (FUN_006449f0): `ToHit + LevToHit × (lvl − 1)`, or ToHitCalc.
+- **To-hit** (`skill_to_hit`, FUN_006449f0; stdcall, `RET 0xc`, unit / skill id / level): `ToHit +
+  LevToHit × (lvl − 1)` from `+0x198` / `+0x19c` when the row's `+0x1a0` ToHitCalc is -1, otherwise
+  the calc bytecode at `+0x1a0` run through `FUN_006c0bc0` over the row's `+0x40` / `+0x44` range.
+  A bad id or a level of 0 or less answers 0, and so does a level outside that range. The section "The
+  state 0x26 hit" below reads it per disguise state.
 - **Mana cost** (FUN_0056bf.. / FUN_0056c160, 8.8 mana):
   `(mana + lvlmana × (lvl − 1)) << manashift`, at least `minmana × 256`;
   skills cast from item charges don't cost mana.
@@ -867,9 +871,9 @@ for a spot or self cast (world/commands.cpp) and in `start_swing` for a
 unit; `tests/game/test_skill_ready.cpp`. Attack at a spot, the fallback's
 or a shift click's own (`FUN_00461700(0)`), swings where the player
 stands: its start, srvstfunc 1 `FUN_0056ca40`, sets the animation's first
-frame, takes the state 0x26 branch (`FUN_005c8980`), checks a missile
-weapon's ammo (`FUN_0056c4e0`) and asks for no target; d2d
-`World::apply`'s `attack_spot`. A shift click first picks a monster beside
+frame, takes the state 0x26 branch (`FUN_005c8980`, the section "The state 0x26
+hit" below), checks a missile weapon's ammo (`FUN_0056c4e0`) and asks for no
+target; d2d `World::apply`'s `attack_spot`. A shift click first picks a monster beside
 the player (SearchEnemyXY, `FUN_00467660`; d2d `ClientSession::shift_pick`). Not
 kept: another melee skill at a spot, and a joined game asks only the
 weapon (the host asks the rest).
@@ -1421,7 +1425,10 @@ hooked: `tools/emu/skills_combat_helpers.py`. No d2d comparison.
   armor %, as a player's: FUN_006223f0 scales the bare defense once by the sum, `Fighter::armor`; `tools/emu/merc_defense_cut.py`); a boss's Holy Freeze on the
   merc too (FUN_005d07c0 passes a monster whose coldeffect is below 0, 0x5d0811..0x5d081d, the hireling rows' -50,
   and FUN_0057af30 floors it there: `Hero::merc_holy_freeze`, read by its walk, `merc_state_stats` and `anim_pct`,
-  as FUN_00623f50 reads 0x43 / 0x44 / 0x45 at 0x624140 / 0x624202 / 0x624336; `tools/emu/merc_holy_freeze.py`), the player's and merc's
+  as FUN_00623f50 reads 0x43 / 0x44 / 0x45 at 0x624140 / 0x624202 / 0x624336; `tools/emu/merc_holy_freeze.py`) and on
+  the player's pets (nothing in the callback reads an owner; FUN_0056e970 refuses a row with MonStats npc, +0xd & 1 at
+  0x56e9eb..0x56e9f4, or without MonStats2 isAtt, +5 & 2 at 0x56e9f6..0x56ea08; a Hydra's blank coldeffect skips it:
+  `Pet::holy_freeze`, in its `buff_stats`, read by `pet_walk_pct` and `pet_speeds`; `tools/emu/pet_holy_freeze.py`), the player's and merc's
   enemy auras on a monster, and a boss's friendly/enemy auras in `Fight::monster_auras`
   (one state per friendly aura, `!no_aura` on non-caster allies, `align == 2` hostility gate). **66** (FUN_005cf3a0: Holy Fire, Holy Shock, Sanctuary,
   Conviction) and **81** (FUN_005d0920, Holy Freeze): the caster's
@@ -3127,6 +3134,29 @@ Cited from the decompile (no oracle run); re-check with
   states a pulse puts (FUN_005cf010 lasts it to the next pulse + 1). Every
   1.14d aura's perdelay is 50; the Druid spirits' auras and the masteries
   have none, so 5. d2d: `rules::aura_next_frame`, `Fight::aura_due`.
+  Nothing in that loop asks where the players are: the walk
+  (FUN_005414d0 -> FUN_00541060) runs every node due that frame, the
+  dispatch FUN_005a7f80 sends event 8 straight to its handler (byte
+  0x5a7fed is 0: no state gate), and FUN_0056fcb0's skill-id branch
+  (0x56fd67..0x56fe26: the aura's state and its 0x15e / 0x15f, then the
+  cast at 0x56fe0d and the arming at 0x56fe1b, the cast's answer
+  untested) has no room or distance input. Event 8 is dropped by
+  its own re-arming, the handler's failures, FUN_0056f640 (0x56f7c3),
+  FUN_0057f330 (0x57f374), the dead-mode start FUN_005a7390 (0x5a73be),
+  the skill/aura switch FUN_005701b0 (0x570306), Revive's FUN_005c5430
+  (0x5c5587), or with all of a unit's events at its init or
+  monster_free (FUN_00540ee0); none of the 141 FUN_00540e60 callers
+  depends on distance, the room or the AI. So a boss pulses on its grid while no
+  player is near, as long as its unit lives: a server room1 goes only in
+  FUN_0052d240 (every 12th frame), past 10 sweeps without a player
+  (FUN_0061a790), so a room left is up at least 120 frames, and a portal's
+  pinned room for good (drlg.md "Freeing"). d2d skips a boss no player is
+  within 30 of, and keeps a left level's monsters whole; one back in reach
+  pulses next on its grid (`Fight::monster_auras`' `late`), not on the
+  frame it came back. `tools/emu/boss_pulse_range.py`,
+  `test_boss_pulse_range`. Not modelled: a unit of a freed room remade
+  (FUN_005424f0) and when its aura starts again; d2d has no remade units
+  (drlg.md's ponytail on unit storage).
 - **The gear's auras** (item_aura, stat 151; traced 2026-12-15). The
   unit's stat callback FUN_0055b800 (ItemMode.cpp; ECX game, EDX unit,
   stack item, key = stat << 16 | layer, old, new) has case 0x97: a new
@@ -4030,3 +4060,55 @@ Nothing to port: `replaced.tsv` has a row for each.
 | `FUN_005c6bf0`, `FUN_005c6c50` | a shape's end gives the skill node of stat 0x15e its human mode back (FUN_00645270 of a player's own mode) | keeps a character's skill levels in an array (d2s::Stats::skills), its item skills on the items and a cast's own words on the player or monster: no skill node list |
 | `FUN_00643860`, `FUN_00643ad0`, `FUN_00644340`, `FUN_006444d0`, `FUN_00644500`, `FUN_00644530`, `FUN_00647530` | skill node list access: find by id (the best item-given one), first, next, left, right, current, the node's scratch words +0x18..+0x24, flags, owner item +0x34 | keeps a character's skill levels in an array (d2s::Stats::skills), its item skills on the items and a cast's own words on the player or monster: no skill node list |
 | `FUN_00647b20` | the client adds S->C 0x21's bonus to its node +0x2c, floor 0, a node made when missing, for rows with Skills +6 bit 1 | keeps a character's skill levels in an array (d2s::Stats::skills), its item skills on the items and a cast's own words on the player or monster: no skill node list |
+
+## The state 0x26 hit: `FUN_005c8980` (`skill_state_26_blast`)
+
+Read 2026-12-28 from `Disasm 0x5c8980 0x5c8ac4` (118 instructions) with Ghidra
+headless, and run by `tools/emu/skill_state_26_blast.py`. The function takes
+**ECX** the game record, **EDX** the unit and one stack word the level, and
+returns with `RET 0x4`.
+
+`FUN_00553540(game, unit)` gives the unit's target; a null answer returns 0 at
+once, before the disguise walk. Otherwise the body walks the disguise list of
+the record behind `[0x744304]` — the id words at `+0x17c` with a short count at
+`+0x180`, the pair compcode.md:198 and unit-strip-disguise-states.md describe —
+and for each sign-extended id:
+
+- `FUN_00639df0(unit, id)` must answer non-zero, and the id must be below the
+  state count at `[0x744304]+0xc4`; either failure skips to the next id.
+- The state's own row pointer comes out of the record before the list is asked
+  for: `[0x744304]+0xbc + id * 0x3c`, the `states_row` shape of datatbls.md, and
+  a null one skips to the next id.
+- The state's stat list comes from `FUN_006256b0(unit, id)`; a null list skips
+  to the next id.
+- Stat `0x15e` off that list (`FUN_00625d00(list, 0x15e, 0)`) names a skill. A
+  negative answer or one at or past `[0x744304]+0xba0` skips to the next id.
+- `FUN_006449f0(unit, skill, level)` — the skill's to-hit, the "To-hit" bullet
+  above — adds into a running total, and `skill_row(skill)` (`FUN_0045c4b0`)
+  gives the row whose `+0x1a5` SrcDam byte replaces the `0x80` default the
+  function started with when that byte is non-zero; a zero byte leaves whatever
+  the default or an earlier row put there.
+
+The walk's end zero-fills a `0x70`-byte record through `FUN_00681ef0`, rolls
+`FUN_0057ec10(game, unit, target, total, 0)` — the to-hit roll of combat.md
+"To hit" — stores the answer's low word at record `+4` and `1` at record `+0x60`,
+and hands the record to `FUN_0057dbf0` with the SrcDam byte. The answer is 1 on
+the walk path and 0 only on the null-target path.
+
+The record's `+4` word is the flags word the rest of the strike family reads
+(skill-damage-apply.md: "a flags word at +4 whose bit 0 is the hit"), and `+0x60`
+is the word skill_damage_apply fills from the row's `+0x134`; here it takes a
+flat 1. The SrcDam byte is the `+0x1a5` of the Skills.txt field table above,
+which notes it reads 0 as 128 — the `0x80` this function starts with.
+
+Callers (XrefsTo, measured 2026-12-28, two sites): the state 0x26 branch of
+`FUN_0056ca40` at `0x56ca69` — the srvstfunc 1 start the "Attack at a spot"
+paragraph above describes, which reaches the call when `FUN_0063a7b0(unit, 0x26)`
+(the meleeonly set of combat.md:997) answers non-zero and passes its own stack
+word with the unit — and `FUN_005c8ad0` at `0x5c8b5a`, the Rabies do that
+skills-frontier.md:115 names, which reaches the call after the unit's current
+skill (`FUN_00620250`) answers a node whose id (`FUN_00643ce0`) matches the skill
+id its own stack word carries.
+
+Re-check: `python3 tools/ghidra/fn.py 005c8980`; oracle with
+`cd tools/emu && .venv/bin/python skill_state_26_blast.py --exe <game.exe> --mutation-check`.

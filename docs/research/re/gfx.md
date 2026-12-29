@@ -141,7 +141,7 @@ these are its pieces:
 | `FUN_004daa70` | Folds a draw type: 0, 1, 2, 4, 6 → 4; 3, 5 → 3 |
 | `FUN_004daab0` | The torso item's six armour tier bytes (Items `+0x116..+0x11b`), zeros when bypassed or unusable. A null inventory or missing item-table row leaves the output unchanged (`tools/emu/engine_armor_tiers.py`; equipment and table lookups hooked) |
 | `FUN_004dabc0` | An item's cel name (EDI the request, ESI the item): on the ground (`+0x10` 3) a unique's / set's own `+0x3a` / `+0x42`; in the inventory (4) a set's `+0x62` invfile (flag 0x10 in `+4`) or the base's `+0x60`, a unique's `+0x5a` (flag 1) or the base's `+0x40`, else the base `+0x20` or a variant `FUN_0062e920` |
-| `FUN_004dad80` | A layer's weapon token (EBX the layer, ESI the unit): `lit ` past 15; with a crossbow (`xbw `) the right hand's alternategfx / code for layers 5, 6; with a bow (`bow `) `lit ` on 5; layer 7 `shh ` when state 0x65 and a shield (`FUN_0063c8f0`); else 0 |
+| `FUN_004dad80` | A layer's weapon token (EBX the layer, ESI the unit): `lit ` past 15; with a crossbow (`xbw `) the right hand's alternategfx / code for layers 5, 6; with a bow (`bow `) `lit ` on 5; layer 7 `hsh ` when state 0x65 and a shield (`FUN_0063c8f0`); else 0 |
 | `FUN_004dae60` | Has the unit layer n: player 0..4, 8, 9; monster the MonStats2 `+0xe8` bit; object Objects.txt `+0x151 + n`; missile layer 1 |
 | `FUN_004daf70` | A layer's draw type by EAX input: 0 gives 0x10 (the local player, d2char.mpq present) or 8; 1 uses MonStats2 `+0xf4 + layer`, 4 when 8 and the class slot is clear; 3 (a missile) uses the Missiles.txt row's `+0x1a0` (1 without a row); 6 uses the overlay's; other kinds return 1. A negative layer returns 1 |
 | `FUN_004db090` | COF layer n's byte 1 (9-byte layer records from `+0x1c`, byte 0 the layer id; 0 for a null header, n >= 16 signed, or no match, so a negative n never matches). `FUN_004db050` returns byte 3 the same way. Caller `FUN_00471620` |
@@ -153,6 +153,53 @@ these are its pieces:
 16-byte nodes (`+0` .. `+8` data, `+0xc` next) with a count and a byte
 total: `FUN_004da920` adds one (line 0x81), `FUN_004da990` finds by
 (`+4`, `+8`), `FUN_004da9c0` frees all (line 0xa8). None has a caller.
+
+## Item pictures
+
+An item's cel is `FUN_004dabc0`'s, for the inventory (request mode 4) and the
+ground (3). In the inventory only an identified item (flag 0x10) shows more
+than its base: a set item its SetItems `invfile` (`+0x62`) or its base's
+`setinvfile` (`+0x60`), a unique its UniqueItems `invfile` (`+0x5a`, only for
+a row over 0, so never The Gnasher's) or its base's `uniqueinvfile` (`+0x40`).
+Without one, the type's variant (`FUN_0062e8d0`, `FUN_0062e920`), else the
+base's `invfile` (`+0x20`). On the ground a unique's or set item's own
+`flippyfile` (`+0x3a`, `+0x42`) shows identified or not. In 1.14d no set item
+has an `invfile` of its own, and three uniques have a `flippyfile`: Larzuk's
+Champion, Annihilus and Hellfire Torch. The client has the row only of an
+identified item (`FUN_0062cbe0` cases 5 and 7 read it with flag 0x10), so an
+unidentified one lies in its base's art.
+
+d2d: `rules::inventory_art` and `rules::ground_art`
+(`components/rules/items/item_art.cpp`), checked by `tools/emu/item_art.py`
+and `tests/test_item_art.cpp`.
+
+## See-through layers
+
+The composite draw (`FUN_00470ec0`) asks `FUN_004db360` for each layer's draw
+effect before the COF's (`FUN_004db140`). In order:
+
+1. a player with stat 0xb5 (181, `fade`) set: effect 1, every layer;
+2. a monster's fade 1..15: effect 1; over 15: 1 when it carries an ethereal
+   item (flag 0x400000), else the COF's, its layers' items not asked;
+3. the layer's own item row's `transtbl` (`+0x12d`) when `transparent`
+   (`+0x12c`) is set. `FUN_004db7b0` finds the row by the layer's token
+   (`FUN_00633640`). misc.txt's `tch`, a Fallen's torch, is effect 3;
+4. a player's ethereal item on component 5 or 6: 1; on 7 (a shield): 2.
+
+The kind is the shapeshifted unit's (`FUN_0046d9f0`). Stat 181 comes from
+MonProp (`baboon6` 1 or 2) and from the Fade skill's passivestat, put on the
+self state by `FUN_005c6dc0`. MonProp's `irongolem` row has 16, but no
+MonStats row names it (monsters.md), so in 1.14d no monster's fade is over 15
+and an ethereal item never makes an Iron Golem see-through. The hovered unit's
+brightening applies only to a layer `FUN_004db360` gave nothing.
+
+d2d: `rules::fade_effect`, `rules::ethereal_effect` and `rules::layer_effect`
+(`components/rules/items/layer_effect.cpp`), checked by
+`tools/emu/layer_effect.py` and `tests/test_layer_effect.cpp`. A look carries
+its ethereal layers (`compcode::Appearance::ethereal`), a view a pet's effect
+and a monster's fade (`tests/game/test_see_through_wire.cpp`), and the states
+a merc cast on itself (`tests/game/test_aura_states.cpp`). Not done: the hover
+brightens an ethereal weapon with the rest of the unit.
 
 ## The motion record (unit graphics `+0x30`)
 
@@ -306,10 +353,11 @@ layer flags and the preloading are plumbing d2d replaces (replaced.tsv):
   `FUN_0046fda0`, `FUN_0046feb0`, `FUN_0046ff50`, `FUN_00470070`,
   `FUN_00470350`, `FUN_00470b70`.
 
-The rest of this page (the overlays, the tints, the COF box, the cel
-request and its pieces, the motion record's getters) stays counted: what
-they decide is drawing d2d does, but no d2d code has been compared with
-them yet.
+Done and compared: the item pictures and see-through layers (above), the
+hands, shield and torso as drawn (compcode.md "The hands and shield as
+drawn"). The rest of this page (the overlays, the COF box, the cel request's
+other pieces, the motion record's getters) stays counted: what they decide is
+drawing d2d does, but no d2d code has been compared with them yet.
 
 ## Plumbing d2d does its own way
 

@@ -78,6 +78,7 @@
 #include <log.hpp>
 #include <log_file.hpp>
 #include <mpq.hpp>
+#include <new_game.hpp>
 #include <palette.hpp>
 #include <screen_size.hpp>
 #include <screenshot.hpp>
@@ -456,6 +457,7 @@ static std::array<int, 6> g_automap_options{ 0, 0, 1, 1, 1, 0 };   // d2d.cfg au
 static bool        g_pad_controls = true;
 static bool        g_direct_casts = false;    // host opt-in for touch/controller location casts
 static bool        g_dismiss_effects = false;   // host opt-in for effect dismissal
+static bool        g_ladder_runewords = true;   // the ladder's runewords can be made (deviations.md improvement 38); off: d2d.cfg ladder_runewords = 0
 static bool        g_wasd_move = false;   // W, A, S, D walk the player as the left stick (deviations.md improvement 25); on: --toggle wasd_move=on
 static bool        g_click_keys = true;   // Configure Controls' Attack / Use and Right-hand Skill keys (deviations.md); off: --toggle click_keys=off
 static keys::Clicks g_click_bindings = keys::kNoClicks;   // d2d.cfg click_attack / click_skill
@@ -486,12 +488,13 @@ static constexpr std::pair<std::string_view, bool*> kExtraFlags[] = {
 };
 static_assert(std::ranges::equal(kExtraFlags, d2d::extras::kExtras, {}, &std::pair<std::string_view, bool*>::first, &d2d::extras::Extra::name));
 
-// The options a session or its World keeps its own copy of.
+// The options a session or its World keeps its own copy of (ladder_runewords is d2d.cfg's alone).
 static void give_extras(ClientSession& session) {
     session.auto_party = g_autoparty;         // from the next game on (ClientSession::enter)
     session.world.autoloot_gold = g_autoloot;
     session.world.direct_casts = g_direct_casts;
     session.world.dismiss_effects = g_dismiss_effects;
+    session.world.ladder_runewords = g_ladder_runewords;
     session.pad_controls_page = g_pad_controls;
     session.wasd_move = g_wasd_move;
     if (g_click_keys != session.click_keys_on) {   // off: the keys click nothing, and are kept for on again
@@ -510,11 +513,6 @@ static bool        g_start_classic = false;
 static bool        g_no_save = false;         // --no-save: nothing is written (scripted tests)
 static int         g_start_cam_x = -1;   // -1 = "use map center"
 static int         g_start_cam_y = -1;
-// A game's map seed (FUN_0052c280): a fixed one if given, else the save's
-// own when it was last played on this difficulty (single player,
-// FUN_0056a090), else a new one — the random one this run started with.
-// A saved 0 means none here: d2d's early saves hold 0 (deviations.md
-// improvement 2; game.exe takes it as the seed).
 static std::string   g_join_host;           // the game.exe TCP/IP host char-select joins: --join, or TCP/IP's JOIN GAME
 static std::string   g_cli_join;            // --join's own, what SINGLE PLAYER goes back to
 static std::string   g_lan_connect;        // --connect: char-select's OK joins this d2d host (lan-host.md)
@@ -523,12 +521,8 @@ static std::string   g_cli_lan_connect;    // --connect's and --host's own, what
 static int           g_cli_lan_host_port = 0;
 static std::string   g_last_tcp_ip;         // d2d.cfg last_tcp_ip: the join box's start (game.exe's LastTcpIp)
 static fs::path      g_game_exe;            // --game-exe: its tables (the codec's, read at runtime)
-static bool          g_seed_fixed = false;  // --seed
-static std::uint32_t g_map_seed = 0;
-static std::uint32_t game_seed(const d2d::d2s::Header& header) {
-    if (!g_seed_fixed && header.difficulty[std::size_t(header.active_difficulty())] & 0x80 && header.map_id) return header.map_id;
-    return g_map_seed;
-}
+static std::uint32_t random_seed() { return std::random_device{}(); }
+static d2d::d2s::MapSeeds g_map_seeds({}, random_seed);   // this run's games' maps; main gives it --seed
 static int         g_scale = 1;          // window = game res * g_scale
 static std::string g_renderer{ d2d::client::kSoftware };   // d2d.cfg renderer, --renderer
 static SDL_ScaleMode g_scale_mode = SDL_SCALEMODE_PIXELART;   // d2d.cfg scalemode, --toggle scalemode=
@@ -1034,7 +1028,7 @@ int run_windowed(std::vector<std::uint8_t>& framebuffer,
         // made as char-create's OK makes one (unsaved until the game saves).
         static_cast<Character&>(character) = made_character(*scene, kUiToSaveClass[std::size_t(std::max(character.selected, 0))],
                                                             character.name.empty() ? std::string("Tester") : character.name, character.hardcore, character.expansion, session.rng);
-        set_map_seed(*scene, game_seed(character.header), character.header.active_difficulty());
+        set_map_seed(*scene, g_map_seeds.start(character.header, 0, g_lan_host_port == 0), 0);   // a made character: Normal
         session.enter();
     }
     std::array<bool, 8> frontend_played{};   // title-screen ambience picks
@@ -2093,9 +2087,7 @@ int run_windowed(std::vector<std::uint8_t>& framebuffer,
                     static_cast<Character&>(character) = character_of_save(*scene, std::size_t(csu.selected));
                     character.selected   = kSaveClassToUi[header.cls];
                     character.hardcore   = header.hardcore();
-                    if (chosen_difficulty >= 0)   // the pick is now the save's current difficulty, its act kept
-                        for (int index = 0; index < 3; ++index)
-                            character.header.difficulty[std::size_t(index)] = std::uint8_t((character.header.difficulty[std::size_t(index)] & 0x7f) | (index == chosen_difficulty ? 0x80 : 0));
+                    if (chosen_difficulty >= 0) character.header.difficulty = d2d::d2s::played_on(header.difficulty, chosen_difficulty);
                     if (!g_lan_connect.empty()) {
                         // --connect: a d2d host's game. The host plays the character and keeps it;
                         // this World only draws what the host's Views say (lan-host.md).
@@ -2137,7 +2129,8 @@ int run_windowed(std::vector<std::uint8_t>& framebuffer,
                             session.enter();
                         }
                     } else if (g_join_host.empty()) {
-                        set_map_seed(*scene, game_seed(character.header), character.header.active_difficulty());
+                        const int difficulty = chosen_difficulty >= 0 ? chosen_difficulty : header.active_difficulty();
+                        set_map_seed(*scene, g_map_seeds.start(header, difficulty, g_lan_host_port == 0), difficulty);   // the save's own bytes, not the pick's
                         if (g_lan_host_port > 0 && !session.lan_host) {   // TCP/IP's HOST GAME
                             if (auto listening = d2d::net::lan::Host::listen(std::uint16_t(g_lan_host_port))) {
                                 session.lan_host.emplace(std::move(*listening));
@@ -2332,7 +2325,7 @@ int run_windowed(std::vector<std::uint8_t>& framebuffer,
                     screen = Screen::InGame;
                     static_cast<Character&>(character) = made_character(*scene, kUiToSaveClass[std::size_t(std::max(character.selected, 0))],
                                                                         character.name, character.hardcore, character.expansion, session.rng);
-                    set_map_seed(*scene, game_seed(character.header), character.header.active_difficulty());
+                    set_map_seed(*scene, g_map_seeds.start(character.header, 0, g_lan_host_port == 0), 0);   // a made character: Normal
                     session.enter();
                     session.save();
                     load_saves(*scene, save_dir);
@@ -2677,7 +2670,6 @@ int main(int argc, char** argv) try {
 
     // The command line over d2d.cfg's defaults (options.cpp: the one file that includes CLI11).
     Options options;
-    options.map_seed = std::random_device{}();   // --seed fixes it (3 puts the Blood Moor east, townE1)
     options.scale = cfg.contains("scale") ? std::atoi(cfg["scale"].c_str()) : 1;
     options.fps_cap = cfg.contains("fps_cap") ? std::atoi(cfg["fps_cap"].c_str()) : 0;
     options.touch_controls = g_touch_controls;
@@ -2699,7 +2691,6 @@ int main(int argc, char** argv) try {
     bool        start_hardcore = options.start_hardcore;
     bool        start_classic = options.start_classic;
     bool        no_save = options.no_save;
-    const std::uint32_t map_seed = options.map_seed;
     int scale = options.scale;
     const int view_width = options.view_width;
     const bool cli_widescreen = options.widescreen;
@@ -2724,8 +2715,8 @@ int main(int argc, char** argv) try {
         d2d::log::error("--enable-crash-test requires a successful Sentry initialization");
         return 2;
     }
-    g_seed_fixed = options.seed_given;
-    g_map_seed = map_seed;
+    if (options.seed_given) g_map_seeds = d2d::d2s::MapSeeds(options.map_seed, random_seed);   // 3 puts the Blood Moor east, townE1
+    const std::uint32_t map_seed = g_map_seeds.would_be({}, 0, true);
     // The MPQs: first hit wins, each a hard stop (install-detect.md,
     // decision 5). No guessing: the launcher writes `data =` into d2d.cfg.
     {
@@ -2805,7 +2796,9 @@ int main(int argc, char** argv) try {
     }
     // The rest loads while the title shows (run_windowed waits before the menus).
     std::future<std::string> loading;
-    if (scene) loading = std::async(std::launch::async, [&scene, save_dir, map_seed] { return finish_scene(*scene, save_dir, map_seed, game_seed); });
+    if (scene) loading = std::async(std::launch::async, [&scene, save_dir, map_seed] {
+        return finish_scene(*scene, save_dir, map_seed, [](const d2d::d2s::Header& save) { return g_map_seeds.would_be(save, save.active_difficulty(), true); });
+    });
 
     std::atomic<std::uint64_t> frame_count{0};
     std::atomic<bool>          quit{false};
@@ -2894,6 +2887,7 @@ int main(int argc, char** argv) try {
     if (cfg["widescreen"] != "0") g_widescreen = true;
 #endif
     g_forced_view_w  = std::clamp(view_width, 0, kMaxViewWidth);
+    g_ladder_runewords = cfg["ladder_runewords"] != "0";
     if (cfg.contains("npc_speech")) g_npc_speech = std::clamp(std::atoi(cfg["npc_speech"].c_str()), 0, 2);
     if (cfg.contains("resolution")) g_resolution_setting = std::atoi(cfg["resolution"].c_str());
     if (cfg.contains("master_volume")) g_master_volume = std::clamp(std::atoi(cfg["master_volume"].c_str()), 0, 100);

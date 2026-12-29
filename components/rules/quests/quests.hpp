@@ -366,7 +366,7 @@ struct RadamentQuest {
     bool engaged(int level_id);
     // Radament died (FUN_00599020). The books to drop at him (one each for a
     // player due one without one, LAB_00598fa0); `took_part` (FUN_00598e20:
-    // the player's room is the killer's or next to it) also plays the
+    // the player's room is Radament's or next to it) also plays the
     // class's act2_complete_radament (voice 0x32).
     struct Kill { int books = 0; bool took_part = false; };
     Kill killed(QuestBits& quest_bits, QuestBits& game_bits, bool nearby, bool has_book);

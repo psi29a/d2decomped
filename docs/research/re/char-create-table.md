@@ -192,7 +192,7 @@ Two runtime primitives own the pool:
 | 9    | `FUN_00506b70` | (unknown)                       |
 | 10   | `FUN_00507e50` | The kind-10 control built from `.\Src\D2WinProgressBar.cpp` (`d2win_progressbar_new`, checked by tools/emu/d2win_progressbar_new.py --mutation-check); its handler `kind10_draw_red_rect` paints one rectangle at the record's x, y |
 | 12   | `FUN_00507ca0` | The account list (`D2WinAccountList.cpp`): see "Kind 12" below |
-| 13   | `FUN_004fd770` | (unknown)                       |
+| 13   | `FUN_004fd770` | The image widget (`.\Src\D2WinImage.cpp`): `image_widget_new` (image-widget-new.md) |
 
 So there is no "drawer that iterates the master table". Each kind's
 handler registers itself with the game's global draw/tick lists at
