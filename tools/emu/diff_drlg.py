@@ -15,6 +15,8 @@ come out the same in any order (d2d's are made once, list order).
 `game` one game, $LEVELS (default 2,8,4,9; the level argument unused) made
 in turn, their rooms brought up in $ORDER and populated, every container
 opened: the object seed, the game seed and the drops (objgroups.game_dump).
+The rooms alone, `tiles`, `units` and `seeds` build the level at $DIFFICULTY
+(0..2, default 0), both sides: a maze's room count is by difficulty (LvlMaze).
 `layout` the level's act's outdoor rectangles (act 2: and Lut Gholein's file).
 `npcs` the camp's NPCs thinking (level 40: Lut Gholein's) ($THINKS each, default 40; npcs.py).
 Several kinds share one emulator boot (sweep.sh); each result line then
@@ -78,7 +80,7 @@ def compare(e, first, last, lid, what, ours_dir, env):
         elif what in ("objgroups", "drops"):
             game = objgroups.quest_stubbed(e, objgroups.dump, seed, lid, what == "drops", int(os.environ.get("DIFFICULTY", 0))).splitlines()   # Travincal reads a quest flag (FUN_00544760)
         else:
-            game = drlg.level_dump(e, seed, lid).splitlines()
+            game = drlg.level_dump(e, seed, lid, int(env.get("DIFFICULTY", 0))).splitlines()
         if tiles and what not in ("monsters", "objgroups", "drops", "collision", "game", "npcs"):
             if what == "units": drlg.bring_up(e, drlg._last_level, seed, env["ORDER"])
             t = drlg.tiles_dump(e, drlg._last_level)

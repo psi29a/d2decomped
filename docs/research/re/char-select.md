@@ -156,7 +156,7 @@ the Win32 folder calls and the two downstream functions hooked.
   `FUN_00439af0(difficulty)`: config `+0x210` = 0 / 1 / 2, then the game
   starts as OK does.
 - d2d: `CharSelectUI::pick_difficulty` (main.cpp sets the picked
-  difficulty as the save's current one, its act kept), not when joining.
+  difficulty as the save's current one: `d2s::played_on`), not when joining.
 - A D2Win button (`FUN_00501290`, `.\Src\D2WinButton.cpp`, control type 6)
   clicks only when a press on it armed it: mouse down (`FUN_00501090`, its
   `+0x24`) sets `+0x44` and `+0x48`; mouse up (`FUN_00501150`, `+0x28`)
