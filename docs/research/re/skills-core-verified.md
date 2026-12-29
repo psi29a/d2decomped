@@ -101,11 +101,25 @@ Checked: `tools/emu/client_unit_filter.py` (20002 monster and 20000 player
 cases; `--mutation-check` 4 ways). d2d's `aura_filter_takes` answers 300 of
 each the same (tests/test_client_unit_filter.cpp).
 
+## The aura's pulse event (FUN_0056fcb0)
+
+Unit event 8, the skill in the event. -1 is the right skill's aura: its node,
+id and level, the row's aura bit (+4 & 0x20), the unit not dead, then the
+cast (FUN_0056f7f0) and the next pulse (FUN_0056cda0). A skill id over 0 is
+one held by a state: the row's aurastate on the unit, its list, the unit's
+node of the skill, the list's stat 0x15e naming the skill; cast at stat
+0x15f's level and armed again. Every other case drops event 8 for the id
+(0 and below -1: nothing).
+
+Checked: `tools/emu/skill_aura_event.py` (40000 events; `--mutation-check` 5
+ways). The frame it files is `rules::aura_next_frame`'s
+(tests/test_aura_next_frame.cpp); the gates aren't compared with d2d.
+
 ## Not covered
 
 No oracle was written for these here, so nothing is claimed about them:
 FUN_0056b6c0, 0056bd90, 0056caf0, 0056d810, 0056d8d0, 0056de40, 0056e230,
-0056e450, 0056e900, 0056fcb0, 00644150, 00644360, FUN_004c6030, 004c7630,
-004c7890, 004c7990, 004c7b20. FUN_0056c3f0, the spend's own pick, is not run
-either. FUN_004c5e30 and 004c6660 have their own checks
+0056e450, 0056e900, 00644150, 00644360, FUN_004c6030, 004c7630, 004c7890,
+004c7990, 004c7b20. FUN_0056c3f0, the spend's own pick, is not run either.
+FUN_004c5e30 and 004c6660 have their own checks
 (tools/emu/radius_scan_first.py, setup_hooks.py).
