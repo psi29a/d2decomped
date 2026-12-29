@@ -149,7 +149,12 @@ int main(int argc, char** argv) try {
                     natural = int(caster.mode_until / 40) - start;
                 }
                 for (std::size_t made = sent; made < shots.size(); ++made)
-                    if (start >= 0 && shots[made].info && shots[made].info->name == cast.srvmissilea) flames.push_back(frame - start);
+                    if (start >= 0 && shots[made].info && shots[made].info->name == cast.srvmissilea) {
+                        flames.push_back(frame - start);
+                        assert(shots[made].unseen);                     // the client's own show (Fight::monster_shows)
+                    }
+                assert(caster.breath_aim.has_value() == (start >= 0));
+                if (caster.breath_aim) assert(caster.breath_aim->mode_ms == caster.unit.mode_ms && caster.breath_aim->target && caster.breath_aim->target->first > 10);
                 if (start >= 0 && !flames.empty() && caster.breath < 0) mode_end = int(caster.mode_until / 40) - start;
             }
             if (start < 0 || flames.empty()) continue;

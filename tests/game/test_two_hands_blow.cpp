@@ -31,6 +31,7 @@
 #include <cstdlib>
 #include <exception>
 #include <filesystem>
+#include <utility>
 
 using namespace d2d::game;
 
@@ -122,10 +123,40 @@ void synthetic() {
     std::printf("synthetic: ok\n");
 }
 
+// Enhanced damage (stats 18 / 17): each weapon's stays on that weapon (op 13), the armor's is the hero's (FUN_0057b420),
+// for the fighter with both weapons as for each hand's.
+void armor_damage() {
+    namespace s = d2d::d2s;
+    d2d::test::TestData test;
+    test.data.rules.item_info["axe"].kind = 2;
+    test.data.rules.item_base["axe"] = { .mindam = 4, .maxdam = 11 };
+    test.data.rules.item_info["qui"].kind = 1;
+    test.data.rules.item_base["qui"] = {};
+    World world(&test.data, -1, -1);
+    auto& items = world.actor->character.items;
+    items.clear();
+    const auto wear = [&](const char* code, int slot, int percent) {
+        s::Item item{ .code = code, .location = s::item_location::kEquipped, .slot = slot, .identified = true };
+        item.durability = item.max_durability = 20;
+        item.props = { { s::kMinDamagePercent, 0, percent }, { s::kMaxDamagePercent, 0, percent } };
+        items.push_back(std::move(item));
+    };
+    wear("axe", s::body_location::kRightArm, 50);
+    wear("axe", s::body_location::kLeftArm, 70);
+    wear("qui", s::body_location::kTorso, 300);
+    const auto of_armor = [&](const s::Item* hand) {
+        const auto fighter = world.fight.player_fighter(nullptr, nullptr, nullptr, nullptr, hand);
+        return fighter.armed && fighter.unit_min_pct == 300 && fighter.unit_max_pct == 300;
+    };
+    assert(of_armor(nullptr) && of_armor(&items[0]) && of_armor(&items[1]));
+    std::printf("armor's enhanced damage: ok\n");
+}
+
 }  // namespace
 
 int main() try {
     synthetic();
+    armor_damage();
     const char* mpq_dir = std::getenv("D2_MPQ_DIR");
     const char* home = std::getenv("HOME");
     const fs::path data_dir = mpq_dir ? fs::path(mpq_dir) : fs::path(home ? home : "") / "Workspace/private/diablo2";

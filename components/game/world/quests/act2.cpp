@@ -198,7 +198,19 @@ auto World::act2_kill(const Fight::Kill& kill, std::uint32_t now_ms) -> void {
         if (kill.type == d2d::rules::SevenTombsQuest::kDuriel) {     // FUN_0059d050: each player in the Lair (FUN_0059cfb0)
             // The client's quake (durieldeathcontrol, do 36), whatever the quest: the death hook's (0x4ad368).
             each_player([](Player& player) { player.events.push_back(ev::QuestQuake{ d2d::rules::QuestQuake::duriel }); });
-            each_player([&](Player&) { tombs.duriel_died(quests(), level->id == d2d::rules::SevenTombsQuest::kLair); });
+            // The killer's bit 5, the record open, wherever they are; then each player in the Lair (FUN_0059cfb0). Each who
+            // gets it brings their party in Act 2 (LAB_0059cf20).
+            std::vector<int> credited;
+            const auto due = [&](bool by_him) {
+                const auto had = d2d::rules::quest::bit(quests(), d2d::rules::SevenTombsQuest::kQuest, 5);
+                tombs.duriel_died(quests(), by_him);
+                if (!had && d2d::rules::quest::bit(quests(), d2d::rules::SevenTombsQuest::kQuest, 5) && actor->party >= 0) credited.push_back(actor->party);
+            };
+            if (tombs.open) each_in_game([&](Player& player, int) { if (player.id == kill.killer) due(true); });
+            each_player([&](Player&) { due(level->id == d2d::rules::SevenTombsQuest::kLair); });
+            each_in_game([&](Player& player, int their_act) {
+                if (their_act == 1 && std::ranges::contains(credited, player.party)) tombs.duriel_died(quests(), true);
+            });
             // FUN_0059d050 at 0x59d15c: the registered prison door starts opening now.
             if (level->id == d2d::rules::SevenTombsQuest::kLair) {
                 const auto door = std::ranges::find(level->npcs, d2d::rules::object_ids::kTyraelDoor, &Npc::object_id);
@@ -207,10 +219,13 @@ auto World::act2_kill(const Fight::Kill& kill, std::uint32_t now_ms) -> void {
             d2d::log::info("The Seven Tombs: Duriel is dead");
         }
         // The Summoner (FUN_0059c150): each player by him (his room or one next to it) takes part
-        // (FUN_0059be70), their party in Act 2, the rest heard of it (LAB_0059c0f0).
+        // (FUN_0059be70), then each with bit 13, near him or not, brings their party in Act 2 (LAB_0059c0a0,
+        // LAB_0059c020), the rest heard of it (LAB_0059c0f0).
         if (kill.type == d2d::rules::monster_ids::kSummoner && summoner.open) {
             const auto by_kill = [&](const Player& player) { return level->id == d2d::rules::SummonerQuest::kSanctuary && near_room(kill.x, kill.y, player.player.x, player.player.y); };
-            kill_credit(d2d::rules::SummonerQuest::kQuest, 1, { 13, 1 }, by_kill, [&](Player&) { summoner.killed(quests(), true); }, [&](Player&) { summoner.killed(quests(), false); });
+            each_player([&](Player& player) { if (by_kill(player)) summoner.killed(quests(), true); });
+            party_bits_all(d2d::rules::SummonerQuest::kQuest, { 13, 1 });
+            each_in_game([&](Player&, int) { summoner.killed(quests(), false); });
             d2d::log::info("The Summoner: dead");
         }
     }

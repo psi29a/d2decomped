@@ -114,6 +114,9 @@ set_tests_properties(test_load_gold_missing_cases PROPERTIES SKIP_REGULAR_EXPRES
 # End-to-end: headless d2d driven over devctl (SDL dummy driver).
 # Python3_EXECUTABLE rather than `python3`: Windows installs it as python.exe.
 if (Python3_Interpreter_FOUND)
+    # The scripts' own socket helper, without d2d.
+    add_test(NAME test_devctl_client
+             COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/test_devctl_client.py)
     add_test(NAME smoke_d2d
              COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/smoke_d2d.py $<TARGET_FILE:d2d>)
     # Local co-op over devctl's virtual pads (docs/design/local-coop.md).

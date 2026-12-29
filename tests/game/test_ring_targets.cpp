@@ -104,6 +104,39 @@ int main() try {
         std::puts("OK: a monster's Frost Nova aims round its ring");
     }
 
+    // The poison nova (do 90, FUN_005ccd10; the client's 55, FUN_004e1770: tools/emu/client_shows.py poison_nova): the even
+    // ways of its ring at Param1 << 6, then the odd at Param2 << 6, for calc1 loops more.
+    {
+        const auto& skill = *data->skills.get(data->skills.by_name.at("PrimePoisonNova"));
+        const auto& row = data->missiles.at(skill.srvmissilea);
+        assert(skill.srvmissilea == skill.clt_missile_abc[0] && row.param1 != row.param2);
+        Level here;
+        here.id = d2d::rules::level_ids::kArcaneSanctuary;
+        here.ds1 = d2d::ds1::Map(16, 16, 1, 1);
+        here.walk.assign(80 * 80, 0);
+        const Crowd crowd;
+        std::vector<Missile> shots;
+        std::array<Foe, 1> player{};
+        player[0].x = 10.1f; player[0].y = 8.1f;
+        d2d::rules::Rng rng{ 7 };
+        std::vector<Monster> pack{ make_monster(*data, data->monsters.row("summoner"), 8.3f, 8.7f, rng, 0) };
+        pack[0].aware = true;
+        pack[0].skill = skill.id;
+        set_mode(*data, pack[0], "SC", 0);
+        for (std::uint32_t frame = 1; frame <= 100 && shots.empty(); ++frame)
+            monster_update(*data, here, pack[0], player, rng, frame * 40, 0.04f, crowd, shots, pack);
+        assert(shots.size() == 16);
+        const int loops = d2d::rules::eval_calc(data->skills, skill.calc[0], {}, skill.id, shots[0].level);
+        for (std::size_t made = 0; made < shots.size(); ++made) {
+            const auto& shot = shots[made];
+            const auto [off_x, off_y] = d2d::rules::kPoisonNova[made < 8 ? 2 * made : 2 * made - 15];
+            const float speed = missile_speed(((made < 8 ? row.param1 : row.param2) << 6) * 75 / 100), length = std::hypot(float(off_x), float(off_y));
+            assert(shot.info == &row && std::abs(shot.velocity_x - float(off_x) / length * speed) < 0.001f && std::abs(shot.velocity_y - float(off_y) / length * speed) < 0.001f);
+            assert(shot.dies - shot.born == std::uint32_t(d2d::rules::missile_range(row.range, row.lev_range, shot.level) + row.loop_frames(loops)) * 40);
+        }
+        std::puts("OK: a poison nova's two paces");
+    }
+
     // Arcane Tower (do 106, FUN_005cd870 -> FUN_0056d400): with a target, the nova of its srvmissilea.
     {
         const auto& types = data->monsters.types;
@@ -124,7 +157,9 @@ int main() try {
             monster_update(*data, here, pack[0], player, rng, frame * 40, 0.04f, crowd, shots, pack);
         assert(shots.size() == 64);
         assert(nova_ring(shots, pack[0].unit.x, pack[0].unit.y));
-        std::puts("OK: Arcane Tower's nova aims round its ring");
+        // Each starts 120 up and falls 6 a frame (FUN_004e21d0).
+        assert(std::ranges::all_of(shots, [](const Missile& shot) { return shot.motion.position[2] == 120 && shot.motion.velocity[2] == -6; }));
+        std::puts("OK: Arcane Tower's nova aims round its ring, down from the spire's top");
     }
 
     d2d::rules::Rng made_rng{ 7 };

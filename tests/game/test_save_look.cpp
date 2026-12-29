@@ -63,7 +63,7 @@ int main() try {
         const std::vector<d2d::d2s::Item> items = { worn("ssd", left_cell, true) };
         const auto look = data->look_of(items, {}, kSave);
         assert(look[kRight] == index_of("ssd") && look[kLeft] == 0xff);
-        assert(data->look_of(items)[kRight] == 0xff);   // the sprite's own rule keeps it on LH
+        assert(data->look_of(items)[kRight] == look[kRight]);   // the sprite's too (FUN_004db7b0)
     }
     {   // two one-hand weapons: the wielded one on RH, the other on LH, whichever hand holds each
         const std::vector<d2d::d2s::Item> items = { worn("ssd", right_cell), worn("axe", left_cell, true) };
@@ -79,7 +79,7 @@ int main() try {
         const std::vector<d2d::d2s::Item> items = { worn("lxb", right_cell, true), worn("cqv", left_cell) };
         const auto look = data->look_of(items, {}, kSave);
         assert(look[kRight] == index_of("lxb") && look[kLeft] == index_of("lxb"));
-        assert(data->look_of(items)[kLeft] == 0xff);   // not the sprite's
+        assert(data->look_of(items)[kLeft] == look[kLeft]);   // the sprite's too (FUN_004dad80)
         // dying (DT) or dead (DD): FUN_0064f060 answers the class's hth, so no copy on LH; any other mode keeps it
         for (const int mode : { kModeDT, kModeDD }) {
             const auto dead = data->look_of(items, {}, kSave, kAmazon, mode);

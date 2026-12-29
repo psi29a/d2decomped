@@ -21,6 +21,7 @@
 
 #include <ambient_dip.hpp>
 #include <combat.hpp>
+#include <compcode.hpp>
 #include <d2s_items.hpp>
 #include <ground_expiry.hpp>
 #include <hud_globe.hpp>
@@ -542,7 +543,8 @@ auto World::tick_level(std::span<const Order> orders, std::uint32_t now_ms, std:
             each_player([&](Player& player) {
                 std::vector<std::string_view> active_states;
                 for (const auto& state : player.self_states) if (const auto* skill = game_data->skills.get(state.skill)) active_states.push_back(skill->aurastate);
-                player.character.appearance = game_data->look_of(player.character.items, active_states);
+                player.character.appearance = game_data->look_of(player.character.items, active_states, d2d::compcode::LookTarget::sprite,
+                                                                        int(player.character.header.cls), player.pmode);
             });
         // Levels: finished builds come in; the ones next to the player's
         // start building when it changes (GameData::level).

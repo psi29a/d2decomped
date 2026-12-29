@@ -8,6 +8,7 @@
 
 #include <ai.hpp>
 #include <ai/units.hpp>
+#include <cues.hpp>
 #include <d2s_items.hpp>
 #include <ds1.hpp>
 #include <fight.hpp>
@@ -92,7 +93,24 @@ int main() try {
         assert(walks(1, 5000) == 2);                    // over
         const auto& goo = laid.front();
         assert(int(std::floor(goo.x * 5)) == 25 + 2 + 2 && goo.goo_frames == 20 && goo.owner == 9 && goo.velocity_x > 0 && goo.velocity_y == 0);
-        std::puts("OK: a laying spider's trail");
+        // Each with spider_web_1 on the spider, where it stands (FUN_004e2d40), once.
+        rig.fight.missiles.push_back(goo);
+        const auto webs = [&] {
+            return std::ranges::count_if(rig.fight.cues.due, [&](const auto& cue) { return cue.sound == 0x726 && cue.unit == unit_key(kSoundOnMonster, 9) && cue.x == float(spider.unit.x) && cue.y == float(spider.unit.y); });
+        };
+        static_cast<void>(rig.fight.flight_sounds(1000));
+        static_cast<void>(rig.fight.flight_sounds(1040));
+        assert(webs() == 1 && std::ranges::count(rig.fight.cues.due, 0x726, &Cues::Cue::sound) == 1);
+        // A revived one's too, which is its player's pet and none of the level's.
+        rig.world.actor->pets.emplace_back().monster = spider;
+        const Monster revived = spider;
+        rig.fight.monsters.clear(); rig.fight.missiles.clear(); rig.fight.cues.due.clear();
+        rig.fight.missiles.push_back(goo);
+        static_cast<void>(rig.fight.flight_sounds(1080));
+        assert(rig.fight.cues.due.size() == 1);
+        const auto& web = rig.fight.cues.due.front();
+        assert(web.sound == 0x726 && web.unit == unit_key(kSoundOnMonster, 9) && web.x == float(revived.unit.x) && web.y == float(revived.unit.y) && web.x != goo.x);
+        std::puts("OK: a laying spider's trail and its sound, a revived one's too");
     }
     for (const bool turned : { false, true }) {
         Rig rig;
