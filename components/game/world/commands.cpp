@@ -788,8 +788,9 @@ auto World::apply(const Command& command, std::uint32_t now_ms) -> void {
         // skill (FUN_00620250) first, set as a skill starts (FUN_00580a70)
         // and cleared as its mode ends (FUN_0057f020): the attacks, the
         // casts, the throw and the sequences here.
-        // ponytail: the walk up to a skill's target holds the skill too
-        // (FUN_00580a70 sets it before the walk); d2d switches there.
+        // The walk up to a skill's target holds none, so it switches there:
+        // FUN_00548a50 starts it with skill 0 and the walk's start clears the
+        // used skill (FUN_0057f090, 0x57f11f; tools/emu/skill_walk_hold.py).
         // 0x623300, 0x623350: the kept pair, read and set.
         if (std::holds_alternative<cmd::SwapWeapons>(command)) {
             namespace body = d2d::d2s::body_location;
