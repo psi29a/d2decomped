@@ -96,8 +96,6 @@ each warp unit of its room, newest first.
 Checked: `tools/emu/quest_tombs_steps.py` and `tests/game/test_quest_tombs_steps.cpp`,
 24027 cases, the talk (FUN_0059c3c0) and the join (0x59d4f0) too. Differences:
 
-- Drognan's 439 is held back by the game's quest 12 flag (EDX 0xc at 0x59c61e:
-  the journal's portal is open). d2d asks quest 13's.
 - A party member trading with a player keeps the staff's parts (0x59dc28,
   FUN_005678a0); a d2d World has no trade between players.
 - With several warps in the stairs' room d2d goes through the newest;

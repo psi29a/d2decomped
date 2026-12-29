@@ -418,7 +418,7 @@ lines after Tyrael, 13 took part, 14 by others, 15 closed.
 - **Mark** (`FUN_0059c6c0`): state > 1, not done → bit 2.
 - **+0xa0** (`FUN_0059c3c0`): blocks by state − 1: 0 Jerhyn's 430
   (greeting); 1 the town's 431..441 (Drognan quiet with the game's
-  quest 13 bit 13); 2 Tyrael's 302; 3 the town's 442..452 with Jerhyn's
+  quest 12 bit 13, the journal's portal open: EDX 0xc at 0x59c61e); 2 Tyrael's 302; 3 the town's 442..452 with Jerhyn's
   442 and Tyrael's 302 as greetings; 4 the same, Jerhyn's not; 5 Meshif's
   450; 6 the six town lines (444..449, 452) as greetings. Nothing when
   done or past state 3 without bit 13.

@@ -625,8 +625,8 @@ struct SevenTombsQuest {
     };
     // The town's first lines after Tyrael, by the bit each sets.
     static constexpr std::array<std::pair<int, int>, 6> kTownLines{ { { 176, 6 }, { 175, 7 }, { 177, 8 }, { 202, 9 }, { 244, 10 }, { 178, 11 } } };
-    // `summoner_done`: the game's quest 13 bit 13 (Drognan stays quiet in block 1).
-    [[nodiscard]] std::vector<QuestMsg> talk(const QuestBits& quest_bits, int npc, bool summoner_done, int player) const;
+    // `arcane_done`: the game's quest 12 bit 13 (Drognan stays quiet in block 1).
+    [[nodiscard]] std::vector<QuestMsg> talk(const QuestBits& quest_bits, int npc, bool arcane_done, int player) const;
     [[nodiscard]] bool alert(const QuestBits& quest_bits, int npc) const;
     // What hearing `string` from `npc` does (FUN_0059cb20).
     struct Heard { bool town_portal = false, act3 = false, take_staff = false; };

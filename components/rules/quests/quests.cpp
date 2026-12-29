@@ -985,8 +985,8 @@ auto SevenTombsQuest::enter(QuestBits& quest_bits, int from, int dest, int playe
     mark(quest_bits);
 }
 
-// `summoner_done`: the game's quest 13 bit 13 (Drognan stays quiet in block 1).
-auto SevenTombsQuest::talk(const QuestBits& quest_bits, int npc, bool summoner_done, int player) const -> std::vector<QuestMsg> {
+// `arcane_done`: the game's quest 12 bit 13 (0x59c61e), the journal's portal open: Drognan stays quiet in block 1.
+auto SevenTombsQuest::talk(const QuestBits& quest_bits, int npc, bool arcane_done, int player) const -> std::vector<QuestMsg> {
     auto lines = [&](int block) {
         std::vector<QuestMsg> out;
         for (const auto& entry : kBlocks[block]) if (entry.npc == npc) out.push_back({ entry.string, entry.greet });
@@ -1002,7 +1002,7 @@ auto SevenTombsQuest::talk(const QuestBits& quest_bits, int npc, bool summoner_d
     const bool b13 = quest::bit(quest_bits, kQuest, 13);
     if ((quest::bit(quest_bits, kQuest, 0) && !b13) || (state > 3 && !b13)) return {};
     const int block = state - 1;
-    if (block == 1 && npc == 177 && summoner_done) return {};
+    if (block == 1 && npc == 177 && arcane_done) return {};
     if (block < 0 || block > 4) return {};
     return lines(block);
 }

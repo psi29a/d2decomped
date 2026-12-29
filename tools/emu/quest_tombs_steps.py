@@ -308,11 +308,6 @@ def differs(case, got):
     """The cases d2d answers otherwise, told from game.exe's answer."""
     kind, *rest = case.split()
     fields, out = [int(one) for one in rest], [int(one) for one in got.split()]
-    if kind == "talk":                                                           # Drognan's 439 goes by the wrong quest
-        npc, flags, state, arcane, summoner, _, rewarded = fields
-        if npc != 177 or state != 2 or arcane == summoner or flags & 0x2100 == 0x2000:
-            return False
-        return out == [1, 439, 0] or not (flags & 0x18 or rewarded or flags & 0x2001 == 1)
     if kind == "stairs":
         return fields.count(WARP) > 1
     if kind == "staff":

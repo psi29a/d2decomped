@@ -107,7 +107,7 @@ auto World::act2_talk(std::vector<d2d::rules::QuestMsg>& out, int hc_idx, bool f
                               return std::uint32_t(guard_line - 187);
                           }, actor->id), std::back_inserter(out));
         std::ranges::copy(summoner.talk(quests(), hc_idx, actor->id), std::back_inserter(out));
-        std::ranges::copy(tombs.talk(quests(), hc_idx, d2d::rules::quest::bit(game_bits, d2d::rules::SummonerQuest::kQuest, 13), actor->id), std::back_inserter(out));
+        std::ranges::copy(tombs.talk(quests(), hc_idx, d2d::rules::quest::bit(game_bits, d2d::rules::ArcaneQuest::kQuest, 13), actor->id), std::back_inserter(out));
     }
 
 auto World::act2_talk_closed(int hc_idx) -> void {
