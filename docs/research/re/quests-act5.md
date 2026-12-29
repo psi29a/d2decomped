@@ -339,7 +339,8 @@ those helpers are not established by this check.
   do 34 (`FUN_005b04a0`): from frame Param1 (25), each frame rand(2) picks
   SubMissile1 (lightning control, delay Param2 3) or SubMissile2 (poison
   control, Param3 45), laid when its age divides by that delay; Range 75.
-  The controls live a frame (srvdo 3, AlwaysExplode); at their end hit 58
+  The controls hit as they're laid (0x5b0620) and again a frame on, as their
+  Range (1) ends (missile-do-34.md): hit 58
   (`FUN_005acdf0`): baal taunt lightning at a random subtile within sHitPar1
   (10), or hit 59 (`FUN_005acf20` → `FUN_005a9370`): baal taunt poison the
   8 even ways of 0x6e2510 / 0x6e24d0 at Param1 << 7 and the odd ones at

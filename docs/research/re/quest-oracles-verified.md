@@ -54,7 +54,7 @@ bits 13 and 1). FUN_00597310 is the Rogues' rescue, FUN_00592b10 each player's
 part of it: bit 14 and list A.
 
 Checked: `tools/emu/quest_cain_steps.py` and `tests/game/test_quest_cain_steps.cpp`,
-24011 cases. Only a player newly credited passes the rescue on to their party;
+24012 cases. Only a player newly credited passes the rescue on to their party;
 one in Tristram who was done already brings no one.
 
 Marks (0x592130) go to every player in the game: as the talk with Akara closes
