@@ -80,7 +80,8 @@ int main() try {
             item.sockets = int(word.runes.size());
             for (const auto& rune : word.runes) item.socketed_items.push_back({ .code = rune });
             if (d2d::rules::runeword_row(tables, item, true) != &word) continue;
-            assert(!d2d::rules::make_runeword(tables, item) && !item.runeword);
+            const bool barred = d2d::rules::make_runeword(tables, item);
+            assert(!barred && !item.runeword);
             made = d2d::rules::make_runeword(tables, item, true);
             assert(made && item.runeword && item.runeword_id == word.save_id && !item.props.empty());
             assert(word.save_id == 2718 || data->item_names.runeword[std::size_t(word.save_id - 27)] == word.name);
