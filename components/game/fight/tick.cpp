@@ -1636,7 +1636,8 @@ auto Fight::hurt_side(std::span<Foe> side, std::uint32_t now_ms) -> void {
 // resistances and defense from the frame's start, and again from the pulse
 // that puts a new one, so a pulse sees the lists put before it. A merc's and a pet's Conviction list is put the same
 // way (Hero::merc_conviction, Pet::conviction): the pulse walks every unit its aurafilter takes, whoever owns it.
-// A merc's Holy Freeze list too (Hero::merc_holy_freeze): its walk, attack and other modes' rates read it (merc.cpp).
+// A merc's Holy Freeze list too (Hero::merc_holy_freeze): its walk, attack and other modes' rates read it (merc.cpp);
+// and a pet's (Pet::holy_freeze, in its buff_stats: pet_walk_pct and pet_speeds read it).
 auto Fight::monster_auras(std::vector<Foe>& foes, std::uint32_t now_ms) -> void {
         for (auto& monster : monsters) monster.aura_dmg = monster.aura_th = monster.aura_rate = 0;
         // Each aura's reach (its aurarange in subtiles, FUN_0056b7e0), worked out once; <= 0 walks nothing.
@@ -1682,17 +1683,33 @@ auto Fight::monster_auras(std::vector<Foe>& foes, std::uint32_t now_ms) -> void 
             }
             return nullptr;
         };
-        // A merc foe's Holy Freeze list: FUN_005d07c0 passes a monster unit whose MonStats coldeffect is below 0
-        // (0x5d0811..0x5d081d; the hireling rows' is -50). A pet's isn't kept.
-        const auto merc_holy_freeze = [&](const Foe& foe) -> Hero::BossAura* {
+        // A pet foe's owner and pet (by its monster's id), else nulls.
+        const auto pet_of = [&](const Foe& foe) -> std::pair<Hero*, Pet*> {
+            if (!foe.pet || foe.hireling) return {};
+            for (Hero* hero : heroes)
+                for (auto& pet : hero->pets)
+                    if (pet.monster.id == foe.id) return { hero, &pet };
+            return {};
+        };
+        // A merc foe's or a pet foe's Holy Freeze list: FUN_005d07c0 passes a monster unit whose MonStats coldeffect
+        // is below 0 (0x5d0811..0x5d081d; the hireling and summon rows' is -50, a Hydra's blank), and FUN_0056e970
+        // puts it on a monster whose MonStats row isn't npc (+0xd & 1, 0x56e9eb..0x56e9f4) and whose MonStats2 row has
+        // isAtt (0x56e9f6..0x56ea08). Neither reads who owns the unit.
+        const auto takes_holy_freeze = [&](const Monster& unit) {
+            const auto row = std::size_t(unit.type);
+            return unit.type >= 0 && row < game_data->monsters.types.size() && chill_pct(*game_data, unit) < 0
+                && !(row < game_data->mon_is_npc.size() && game_data->mon_is_npc[row]) && game_data->monsters.types[row].is_att;
+        };
+        const auto ally_holy_freeze = [&](const Foe& foe) -> Hero::BossAura* {
+            if (Pet* pet = pet_of(foe).second) return takes_holy_freeze(pet->monster) ? &pet->holy_freeze : nullptr;
             if (!foe.hireling) return nullptr;
             for (Hero* hero : heroes)
-                if (foe.id == -3 - 2 * hero->id) return hero->merc && chill_pct(*game_data, *hero->merc) < 0 ? &hero->merc_holy_freeze : nullptr;
+                if (foe.id == -3 - 2 * hero->id) return hero->merc && takes_holy_freeze(*hero->merc) ? &hero->merc_holy_freeze : nullptr;
             return nullptr;
         };
         const auto foe_list = [&](std::size_t foe_at, const d2d::rules::Skill& skill) -> Hero::BossAura* {
             if (Hero* hero = hero_at(foes[foe_at])) return list_of(*hero, skill);
-            if (skill.srvdofunc == ServerDoFunction::kHolyFreeze) return merc_holy_freeze(foes[foe_at]);
+            if (skill.srvdofunc == ServerDoFunction::kHolyFreeze) return ally_holy_freeze(foes[foe_at]);
             return skill.srvdofunc == ServerDoFunction::kEnemyAura && !skill.auratarget.empty() ? ally_conviction(foes[foe_at]) : nullptr;
         };
         // A unit holds one stat list per aura state (FUN_005cedc0 -> FUN_0056e970): a higher level replaces it, an equal
@@ -1819,6 +1836,12 @@ auto Fight::monster_auras(std::vector<Foe>& foes, std::uint32_t now_ms) -> void 
                 held.monster_level = aura_monster.stats.level;              // FUN_005cedc0 sets the stats again
                 held.until = aura_monster.aura_next + 40;                   // the frame after its next pulse
                 if (skill->srvdofunc == ServerDoFunction::kEnemyAura) convict(at);
+                if (const auto [owner, pet] = pet_of(foes[at]); pet && skill->srvdofunc == ServerDoFunction::kHolyFreeze) {
+                    Hero& acting = *actor;
+                    act_as(*owner);                                         // pet_buffs works its states out as its owner's
+                    pet_buffs(*pet);                                        // its stats from the new list
+                    act_as(acting);
+                }
             }
             if (skill->etype < 0 || skill->etype > 2) continue;
             // FUN_0056e0c0 once a pulse (256ths, on the aura's monster's seed), before the walk:
@@ -1850,6 +1873,14 @@ auto Fight::monster_auras(std::vector<Foe>& foes, std::uint32_t now_ms) -> void 
                     foe.striker_id = aura_monster.id;
                 }
         }
+    }
+
+// A boss's Holy Freeze list on a pet goes at its frame (its state's end event 12, FUN_00627460), in town too, and
+// pet_buffs takes its stats off.
+auto Fight::pet_holy_freeze_end(Pet& pet, std::uint32_t now_ms) -> void {
+        if (pet.holy_freeze.skill < 0 || now_ms < pet.holy_freeze.until) return;
+        pet.holy_freeze = {};
+        pet_buffs(pet);
     }
 
 // A magic shrine's missiles from (x, y), at level clvl / 5 (1..8): the

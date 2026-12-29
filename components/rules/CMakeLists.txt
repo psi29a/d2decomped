@@ -32,7 +32,10 @@ add_library(rules STATIC
     items/durability_alert.cpp
     items/ground_expiry.cpp
     items/hand_pick.cpp
+    items/item_art.cpp
     items/item_events.cpp
+    items/layer_effect.cpp
+    items/layer_token.cpp
     items/player_trade.cpp
     items/replenish.cpp
     items/set_list.cpp

@@ -110,6 +110,8 @@ the machine sleeping: look for a time gap in its `$TMPDIR/d2d_quests_*/d2d.log`
 be short (AF_UNIX limit), so put it in `/tmp`. The smoke, co-op and pad
 scripts connect through `devctl_client.py`, Windows included
 (docs/control_channel.md "Windows"); `quests_d2d.py` doesn't yet.
+`test_devctl_client` checks that helper without d2d: its wait for a socket
+that isn't listening yet, and its removal of one a killed run left behind.
 
 `test_shake` checks screen-shake envelopes and quake-loop instance volumes
 against 175 captured stock 1.14d cases, plus 26 control-missile frame cases,

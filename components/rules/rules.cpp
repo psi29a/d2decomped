@@ -1573,7 +1573,11 @@ std::int64_t mana_per_frame(std::int64_t max_mana, int regen_seconds, int bonus_
 // a packet, one at a time while stat 4 lasts (FUN_00570d60: strength and
 // dexterity + 1; energy FUN_00570a80, vitality FUN_00570b60: CharStats
 // ManaPerMagic +0x48, LifePerVitality +0x46, StaminaPerVitality +0x47, in
-// quarters, to the current and max); a stat past 3 spends none.
+// quarters, to the current and max, then a current above its max cut to
+// it: 0x570b1b, 0x570c0b, 0x570c5e, the totals as d2d's maxima hold them);
+// a stat past 3 spends none. A cut at the first point leaves the current at
+// the max for the rest, so one cut after the whole count is the same.
+// tools/emu/stat_point_pools.py runs it against game.exe (tests/test_stat_point_pools.cpp).
 int spend_stat_points(d2d::d2s::Stats& stats, int stat, int count, const ClassGains& gains) {
     using namespace d2d::d2s;
     count = int(std::min<std::int64_t>(count, stats.get(kStatPts)));
@@ -1583,6 +1587,7 @@ int spend_stat_points(d2d::d2s::Stats& stats, int stat, int count, const ClassGa
     auto both = [&](int cur, int max, int quarters) {
         stats.values[std::size_t(cur)] += std::int64_t(quarters) * 64 * count;
         stats.values[std::size_t(max)] += std::int64_t(quarters) * 64 * count;
+        stats.values[std::size_t(cur)] = std::min(stats.values[std::size_t(cur)], stats.values[std::size_t(max)]);
     };
     if (stat == kVit) { both(kLife, kMaxLife, gains.life_per_vit); both(kStamina, kMaxStamina, gains.stamina_per_vit); }
     if (stat == kEne) both(kMana, kMaxMana, gains.mana_per_energy);
@@ -1594,12 +1599,17 @@ int spend_stat_points(d2d::d2s::Stats& stats, int stat, int count, const ClassGa
 // goes back to the class's CharStats base (str, energy, dex, vit — `base`
 // in stat order), the difference to or from stat 4; energy and vitality
 // take their mana / life and stamina max with them (current too when they
-// rise, else clamped to the new max).
+// rise), then a current above its max is cut to it. A stat already at its
+// base changes nothing (FUN_00570a80 / FUN_00570b60 return at once for 0:
+// 0x570a85, 0x570b69), so a current above its max (a stamina potion's
+// max + 0x100, 0x5bef4e) stays.
+// tools/emu/stat_point_pools.py runs it against game.exe (tests/test_stat_point_pools.cpp).
 void respec(d2d::d2s::Stats& stats, const std::array<int, 4>& base, const ClassGains& gains) {
     using namespace d2d::d2s;
     for (auto& skill_level : stats.skills) { stats.values[kSkillPts] += skill_level; skill_level = 0; }
     for (int stat = 0; stat < 4; ++stat) {
         const std::int64_t delta = base[std::size_t(stat)] - stats.values[std::size_t(stat)];
+        if (delta == 0) continue;
         stats.values[kStatPts] -= delta;
         stats.values[std::size_t(stat)] += delta;
         auto pool = [&](int cur, int max, int quarters) {

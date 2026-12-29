@@ -1155,6 +1155,9 @@ struct ThinkIn {
     // his room on its seed, each FUN_005b2f20 at radius -1), asked only when
     // act 14 is chosen; none (or no callback): no spot.
     std::function<std::optional<std::pair<int, int>>()> room_spot;
+    // The catapult spotter's: the free spot for a strike at (x, y)
+    // (FUN_0064e7e0); none (or no callback): no strike.
+    std::function<std::optional<std::pair<int, int>>(int x, int y)> strike_spot;
     // The curse thinks' (special AI 10 / 11): it can swing (an A1 mode,
     // FUN_0046c140 bit 4, and not interact, MonStats flag 9), it has an RN
     // mode (bit 15), Terror's state (0x38) is on it. The other thinks': the
@@ -1231,12 +1234,10 @@ struct ThinkIn {
     // A riding imp's state 0x8f (FUN_00639df0; `rider` is its mount).
     std::array<std::array<int, 8>, 4> imp_aip{};
     bool riding = false;
-    // The catapult spotter's: its catapult gone (FUN_005edf70 finds none
-    // behind it); a free spot at its strike's point (FUN_0064e7e0, mask
-    // 0x805). The generic spawner's: its spawn type unset (AI control +0x3c
-    // -1) and none found for it (FUN_005e6020); room for its young
-    // (FUN_005fd350).
-    bool catapult_gone = false, strike_spot = true, spawn_unset = false, spawn_found = true, spawn_room = true;
+    // The catapult spotter's: its catapult dead (FUN_005edf70). The generic
+    // spawner's: its spawn type unset (AI control +0x3c -1) and none found
+    // for it (FUN_005e6020); room for its young (FUN_005fd350).
+    bool catapult_gone = false, spawn_unset = false, spawn_found = true, spawn_room = true;
     // The putrid defiler's: a unit within 25 its search takes (FUN_005efa50:
     // FUN_005d2140's test), in reach (FUN_00622c40: `reach`).
     bool defile = false;

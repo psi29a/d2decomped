@@ -7,6 +7,7 @@
 #include "audio/audio.hpp"
 #include "load.hpp"
 #include "panels/panels.hpp"
+#include "session/lan_cues.hpp"
 #include "session/lan_recovery.hpp"
 #include "ui.hpp"
 
@@ -154,19 +155,18 @@ auto ClientSession::lan_publish() -> void {
         if (!lan_host || !scene) return;
         for (auto& lan_player : lan_players) {
             const auto found = std::ranges::find_if(world.players, [&](const auto& seated) { return seated->id == lan_player.id; });
-            if (found == world.players.end() || !world.here(**found)) continue;   // split levels: this turn's level only (a leaver: on its new level's)
+            // Split levels: this turn's level only (a leaver: on its new level's). World::tick leaves the others out of `players`.
+            const bool on_turn = found != world.players.end() && world.here(**found);
+            // The tick's sounds (publish takes them after): this turn's, and what other levels' turns put on the joiner itself.
+            const auto cues_here = joiner_cues(world.cues.due, lan_cue_from, game::unit_key(game::kSoundOnPlayer, lan_player.id), on_turn, lan_player.kept_cues);
+            if (!on_turn) continue;
             world.act_as(**found);
             auto out = world.view();
             world.act_as(world.lead());
             out.clock_ms = world.now;                      // inside the tick: its time, not world_ms (the last one's)
-            // The tick's sounds (publish takes them after) that this joiner could hear where it stands,
-            // as delays from now: its clock isn't ours, it adds its own (lan_client_frame). This turn's,
-            // and an earlier turn's on the joiner itself (split levels: a quest line given from another
-            // level's turn, each_in_game); a joiner's published once a frame, so none goes twice.
-            const auto own = game::unit_key(game::kSoundOnPlayer, lan_player.id);
-            for (std::size_t index = 0; index < world.cues.due.size(); ++index) {
-                const auto& cue = world.cues.due[index];
-                if (index < lan_cue_from && cue.unit != own) continue;
+            // Those it could hear where it stands go as delays from now: its clock isn't ours, it adds its
+            // own (lan_client_frame).
+            for (const auto& cue : cues_here) {
                 if (cue.sound <= 0 || std::size_t(cue.sound) >= world.game_data->sounds.size()) continue;
                 const auto& row = world.game_data->sounds[std::size_t(cue.sound)];
                 const auto [screen_x, screen_y2] = d2d::rules::screen_offset(cue.x - out.player.x, cue.y - out.player.y);
