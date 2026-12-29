@@ -922,13 +922,13 @@ void step_client_ring(const GameData& game_data, Spawning& spawning, std::span<c
 // (FUN_0061a790: held while some client sees it, room1 +0x78), and one past 10 sweeps freed
 // (FUN_0061a910).
 // FUN_0061a3f0 -> FUN_0061ba30 must agree too (room_may_go). A pinned room2 stays: `pins` holds the
-// rooms of the open town portal ends, FUN_0056d130 pinning both (FUN_0061aed0(room, 0)) and
-// FUN_00535430 clearing both as the pair closes; a pinned room keeps ageing and goes the sweep after
+// rooms of the open portal ends, FUN_0056d130 pinning both (FUN_0061aed0(room, 0)) and
+// FUN_00535430 clearing a town pair's as it closes; a pinned room keeps ageing and goes the sweep after
 // its pin clears. Status: a room not in `held` is past status 1, and a town or the Summit goes only
 // while none of its rooms is held.
-// ponytail: the pin is modelled for town portals (object 59) only. FUN_0056d130 pins the red portals'
-// too (drlg.md "The pin" has the change); the quest objects' and missiles' FUN_0061aed0 calls are not
-// traced to d2d's state. The pin is one bit per room2, not a count, as FUN_0061bac0 sets it.
+// ponytail: `pins` is the ends open now (World::tick; drlg.md "The pin"), so a room two ends share stays
+// pinned when a town pair closes there, where game.exe's one bit per room2 (FUN_0061bac0) clears. The other
+// quest objects' and missiles' FUN_0061aed0 calls are not traced to d2d's state.
 std::vector<std::pair<const Level*, std::size_t>> sweep_idle_rooms(const GameData& game_data, Spawning& spawning,
                                                                     std::span<const RoomPosition> players,
                                                                     std::span<const RoomPosition> pins) {

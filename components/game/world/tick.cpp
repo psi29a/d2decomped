@@ -448,11 +448,15 @@ auto World::tick(std::span<const Order> orders, std::uint32_t now_ms, std::uint3
             room_positions.reserve(players.size());
             for (const auto& player : players)
                 room_positions.push_back({ level_of(*player), player->player.x, player->player.y });
-            // FUN_0056d130 pins both ends' rooms (FUN_0061aed0(room, 0)) of a town portal pair, FUN_00535430
-            // clears them as it closes: a room holding an open end is not freed meanwhile.
+            // FUN_0056d130 pins the rooms (FUN_0061aed0(room, 0)) of both ends of any portal it opens, town or red,
+            // FUN_00581410 the preset red portals' and FUN_005888d0 a cage's; FUN_00535430 clears a town pair's as
+            // it closes, and the CairnStones missile (FUN_005a9930) its own end's (slot 2, the stones done this
+            // game; the stones' timer FUN_00592d50 leaves it). Slot 6 (Duriel's, object 100) is no FUN_0056d130's.
             std::vector<RoomPosition> pins;
+            const auto pin = [&](const Portal& end) { if (end.level) pins.push_back({ end.level, end.x, end.y }); };
             for (std::size_t end = 0; end < portal.size(); ++end)
-                if (portal[end].level && portal_object(end) == 59) pins.push_back({ portal[end].level, portal[end].x, portal[end].y });
+                if (portal_object(end) != 100 && !(end == 2 && cain.stones_done)) pin(portal[end]);
+            for (const auto& cage : cage_portal) pin(cage);
             for (std::size_t at = 0; at < day_frames.size(); ++at) {
                 sweep_idle_rooms(*game_data, fight.spawning, room_positions, pins);
                 step_client_ring(*game_data, fight.spawning, room_positions);   // each active act's client frame (FUN_0044c790 -> FUN_0061b920)

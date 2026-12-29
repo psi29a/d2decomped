@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // test-links: game
 // FUN_0052d240 frees a room1 only when FUN_0061a3f0 -> FUN_0061ba30 agrees (room_may_go): not pinned (room2
-// flag 0x400000, FUN_0061aed0(room, 0); an open town portal's ends, FUN_0056d130 / FUN_00535430), and a town
+// flag 0x400000, FUN_0061aed0(room, 0); an open portal's ends, FUN_0056d130 / FUN_00535430, but the
+// CairnStones missile's own, FUN_005a9930), and a town
 // (or the Arreat Summit) goes only while none of its rooms is in a player's depth-1 near set. Oracle:
 // tools/emu/room_free_gate.py. The sweeps part needs the game's MPQs.
 #include <gamedata.hpp>
@@ -14,11 +15,13 @@
 #include <algorithm>
 #include <cassert>
 #include <cstddef>
+#include <cstdint>
 #include <cstdio>
 #include <cstdlib>
 #include <exception>
 #include <filesystem>
 #include <span>
+#include <tuple>
 #include <utility>
 #include <vector>
 
@@ -89,6 +92,29 @@ int main() try {
         for (std::size_t index = 1; index < held_up.size(); ++index) assert(!spawning.levels.at(moor).live[held_up[index]]);
         const auto later = sweeps(*data, spawning, 1, {}, {});                   // the pair closed (FUN_00535430): gone at once
         assert(std::ranges::contains(later, std::pair<const Level*, std::size_t>{ moor, held_up.front() }));
+    }
+    {   // World::tick pins red portal ends too (FUN_0056d130) and a cage's (FUN_005888d0), not the CairnStones
+        // missile's own end (FUN_005a9930, the stones done).
+        const auto* moor = data->level(d2d::rules::level_ids::kBloodMoor);
+        const auto* town = data->level(d2d::rules::level_ids::kRogueEncampment);
+        for (const auto& [slot, stones_done, stays] : { std::tuple{ 4, false, true }, std::tuple{ 2, false, true }, std::tuple{ 2, true, false },
+                                                        std::tuple{ -1, false, true } }) {   // -1: a cage's
+            World world(&*data, -1, -1);
+            const auto [at_x, at_y] = moor->nearest_free(float(moor->ds1.width()) / 2, float(moor->ds1.height()) / 2);
+            world.arrive(moor, at_x, at_y, "a test");
+            auto& spawning = world.fight.spawning;
+            const auto& live = spawning.levels.at(moor).live;
+            const auto first_up = std::ranges::find(live, true);
+            assert(first_up != live.end());
+            const auto room = std::size_t(first_up - live.begin());
+            const auto [pin_x, pin_y] = centre(*moor, room);
+            (slot < 0 ? world.cage_portal[0] : world.portal[std::size_t(slot)]) = { moor, pin_x, pin_y, 0 };
+            world.cain.stones_done = stones_done;
+            const auto [to_x, to_y] = town->nearest_free(float(town->ds1.width()) / 2, float(town->ds1.height()) / 2);
+            world.arrive(town, to_x, to_y, "a test");
+            for (std::uint32_t frame = 1; frame <= 400; ++frame) world.tick({}, 1000 + frame * 40, 1000 + (frame - 1) * 40);
+            assert(spawning.levels.at(moor).live[room] == stays);
+        }
     }
     {   // A town keeps every room while a player holds one of them (and frees them once none is).
         const auto* town = data->level(d2d::rules::level_ids::kRogueEncampment);

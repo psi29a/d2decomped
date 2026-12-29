@@ -1622,12 +1622,14 @@ status, links +0x1c / +0xe8; FUN_0061b210 moves it).
     own room's pin right after making the Tristram portal (`(room, 1)`),
     while the stones' timer's route (FUN_00592d50) does not. In d2d an
     unpinned room goes, and its floor items are kept as records with a fresh
-    time, where the original's go on ageing. Not yet done in d2d: in
-    `World::tick`'s `sweep_rooms` (`world/tick.cpp`), pin
-    `portal_object(end) == 59 || (portal_object(end) == 60 && end != 2)`
-    in place of the `== 59` test (slot 2 is left out until the two routes are
-    told apart). The other quest objects' and missiles' callers are not traced
-    to d2d's state.
+    time, where the original's go on ageing. d2d (`World::tick`'s
+    `sweep_rooms`, `world/tick.cpp`) pins every open portal end but slot 6
+    (object 100, not `FUN_0056d130`'s) and slot 2 after the missile's route
+    (`CainQuest::stones_done`), and the cages' portals (`FUN_005888d0` pins
+    the room of each it makes); it derives the pins from the ends open now,
+    so it keeps no bit for a town pair's close to clear off a shared room.
+    The other quest objects' and missiles' callers are not traced to d2d's
+    state (`tests/game/test_room_free_gate.cpp`).
   - `tools/emu/room_free_gate.py --mutation-check` runs FUN_0061ba30,
     FUN_0061bac0 and the thunk on made-up levels.
   Then:
