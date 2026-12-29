@@ -52,11 +52,11 @@ missing, a failure on a later step (the answer freed), a batch that fills its
 limit, a runeword answer with a row, a flagged answer without a row (put back,
 the stored word cleared to 0), a non-flagged answer, and random runs.
 
-Ten mutants are planted in the model: `cursor_not_advanced`,
+Eleven mutants are planted in the model: `cursor_not_advanced`,
 `limit_off_by_one`, `stored_unit_dropped`, `cursor_not_stored`,
 `failure_not_reported`, `free_skipped`, `header_minus1_ignored`,
-`runeword_check_skipped`, `put_back_flag_ignored` and `zero_limit_takes_one`.
-Each is caught at the default count and at --count 1.
+`runeword_check_skipped`, `put_back_flag_ignored`, `zero_limit_takes_one` and
+`failure_clears_cursor`. Each is caught at the default count and at --count 1.
 
 d2d has no counterpart of this function by name; the save reader's "kf"
 subsection is described from the caller's side in net-join.md:227.
@@ -98,8 +98,9 @@ class CaseFailure(Exception):
     pass
 
 
-def model(records, scripts, mutation=None, end=0):
-    """(result, answer_word, cursor_word, log) for one case; end is the caller's end word.
+def model(records, scripts, mutation=None, end=0, start=FILLER_REF):
+    """(result, answer_word, cursor_word, log) for one case; end is the caller's end word
+    and start the cursor word the caller planted.
 
     records[i] is the byte size of step i; scripts[i] is the scripted
     (header_word, limit, unit, insert_result, item_flags, runeword_row) of
@@ -110,7 +111,7 @@ def model(records, scripts, mutation=None, end=0):
     log = []
     answer_word = 0            # the prologue zeroes the caller's answer word
     cursor_word = None
-    cursor = 0
+    cursor = start
     answer = 0
     steps = []                 # the records read, in order
 
@@ -120,11 +121,11 @@ def model(records, scripts, mutation=None, end=0):
         Only the first step looks at the header's answer; the loop calls it
         without testing the result, so a -1 there changes nothing.
         """
-        log.append(("header", cursor, end - cursor))
+        log.append(("header", cursor, (end - cursor) & 0xFFFFFFFF))
         if first and script(index)[0] == -1 and mutation != "header_minus1_ignored":
             return False
         unit = script(index)[2]
-        log.append(("from_record", cursor, end - cursor))
+        log.append(("from_record", cursor, (end - cursor) & 0xFFFFFFFF))
         if unit is None:
             return None
         steps.append(index)
@@ -138,7 +139,8 @@ def model(records, scripts, mutation=None, end=0):
 
     def fail():
         result = 1 if mutation == "failure_not_reported" else 0
-        return (result, answer_word, cursor_word, log)
+        word = 0 if mutation == "failure_clears_cursor" else cursor_word
+        return (result, answer_word, word, log)
 
     limit = script(0)[1]
     if mutation == "zero_limit_takes_one":
@@ -336,7 +338,7 @@ class Rig:
         self.log = []
         self.scripts = scripts
         self.records = records
-        self.cursor = 0
+        self.cursor = FILLER_REF
         self.step = 0
         # the scripted units have to be readable: the function loads [unit + 0xc]
         self.cells = {}
@@ -350,7 +352,7 @@ class Rig:
         answer_cell = machine.alloc(4)
         machine.w32(answer_cell, FILLER_OUT)
         cursor_cell = machine.alloc(4)
-        machine.w32(cursor_cell, 0)
+        machine.w32(cursor_cell, FILLER_REF)
         end_cell = machine.alloc(4)
         machine.w32(end_cell, UNIT_AREA + 0x1000)
         self.end_cell = end_cell
@@ -377,7 +379,7 @@ def verify(rig, records, scripts, mutation=None):
     if want_answer is None:
         want_answer = FILLER_OUT
     if want_cursor is None:
-        want_cursor = 0            # the cursor cell starts at 0 and the failure paths leave it
+        want_cursor = FILLER_REF   # the failure paths leave the caller's cursor word alone
     if answer != want_answer or cursor != want_cursor:
         return (f"caller words ({answer:#x}, {cursor:#x}) "
                 f"want ({want_answer:#x}, {want_cursor:#x})")
@@ -401,6 +403,7 @@ MUTATIONS = [
     "runeword_check_skipped",    # the tail never looks for a Runes.txt row
     "put_back_flag_ignored",     # a flagged answer without a row is kept
     "zero_limit_takes_one",      # a limit of 0 still reads one record
+    "failure_clears_cursor",     # the failure path stores 0 over the caller's cursor word
 ]
 
 

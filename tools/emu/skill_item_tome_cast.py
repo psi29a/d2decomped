@@ -67,7 +67,7 @@ from pathlib import Path
 import emu
 from unicorn.x86_const import (UC_X86_REG_EAX, UC_X86_REG_EBX, UC_X86_REG_ECX,
                                UC_X86_REG_EDX, UC_X86_REG_EBP, UC_X86_REG_EDI,
-                               UC_X86_REG_ESI, UC_X86_REG_ESP)
+                               UC_X86_REG_EIP, UC_X86_REG_ESI, UC_X86_REG_ESP)
 
 GAME_SHA256 = "631066c1649c4ea9ffe48bf97e24c00bca1f7a6759c21150f1a79982589adaaf"
 FUNC = 0x5BF3E9
@@ -233,6 +233,12 @@ class Rig:
             machine.mu.reg_write(register, 0)
         machine.mu.reg_write(UC_X86_REG_EAX, self.inv)   # the inventory, pushed at 0x5bf3ec
         machine.mu.emu_start(FUNC, emu.RET_MAGIC, count=4000)
+        if machine.mu.reg_read(UC_X86_REG_EIP) != emu.RET_MAGIC:
+            raise CaseFailure(f"the body stopped at {machine.mu.reg_read(UC_X86_REG_EIP):#x} "
+                              f"before returning")
+        if machine.mu.reg_read(UC_X86_REG_ESP) != self.frame + 0x10:
+            raise CaseFailure(f"ESP after return is {machine.mu.reg_read(UC_X86_REG_ESP):#x}, "
+                              f"want {self.frame + 0x10:#x}")
         answer = machine.mu.reg_read(UC_X86_REG_EAX)
         machine.w32(self.frame, 0)
         machine.mu.reg_write(UC_X86_REG_ESP, self.frame - 0x10)
