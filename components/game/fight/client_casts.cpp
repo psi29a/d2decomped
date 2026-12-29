@@ -8,6 +8,7 @@
 #include "gamedata.hpp"
 #include "level.hpp"
 #include "monster_shows.hpp"
+#include "player_shows.hpp"
 
 #include <level_ids.hpp>
 #include <missiles.hpp>
@@ -20,8 +21,10 @@
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
+#include <iterator>
 #include <string>
 #include <utility>
+#include <vector>
 
 namespace d2d::game {
 
@@ -29,6 +32,54 @@ namespace {
 
 int subtile(float cells) { return int(std::floor(cells * 5)); }
 float centre(int spot) { return (float(spot) + 0.5f) / 5; }
+
+d2d::rules::Rng& seed_of(const Level& level, UnitState& unit) {
+    if (!unit.client_seeded) {
+        unit.client_seed = client_unit_seed(level, room_of(level, unit.x, unit.y));
+        unit.client_seeded = true;
+    }
+    return unit.client_seed;
+}
+
+// What the client draws of the actor's own missiles laid this frame: Blaze's fires in place of the server's (no client is
+// told of a new missile, FUN_0053a500), Blade Fury's blades.
+void show_laid(Fight& fight, const Level& level, std::uint32_t now_ms) {
+    auto& actor = *fight.actor;
+    std::vector<Missile> fires;
+    const SightLayer sights{ *fight.game_data, level, fires, now_ms };
+    for (auto& missile : fight.pending) {
+        if (missile.caster != actor.id || missile.visual_only || missile.unseen || missile.look) continue;
+        const auto* skill = fight.game_data->skills.get(missile.skill);
+        if (!skill) continue;
+        if (skill->clt_do_func == 6) blade_look(*fight.game_data, *skill, missile);
+        else if (skill->aurastate == "blaze" && (!missile.by_merc || actor.merc)) {
+            auto& unit = missile.by_merc ? actor.merc->unit : actor.player;
+            if (!blaze_fire(sights, *skill, { missile.x, missile.y, missile.level, seed_of(level, unit) })) continue;
+            missile.unseen = true;
+            missile.sound = ++fight.missile_sounds;          // and unheard: the client's own has the TravelSound
+        }
+    }
+    std::ranges::move(fires, std::back_inserter(fight.pending));
+}
+
+// FUN_004af4c0: a breath's cltdofunc each frame of its mode, whatever the server's own pace; DiabLight's (srvdofunc 152) at its
+// action, then while state 0xc holds. The server's go unseen and unheard.
+void breath_flames(Fight& fight, Monster& monster, bool landed, std::uint32_t now_ms) {
+    const auto* skill = fight.game_data->skills.get(monster.skill);
+    if (!skill || !client_breathes(*skill) || !monster.alive() || monster.unit.mode_ms != monster.breath_aim->mode_ms) {
+        monster.breath_aim.reset();
+        return;
+    }
+    for (auto& missile : fight.missiles)
+        if (missile.owner == monster.id && missile.unseen && missile.sound == 0) missile.sound = ++fight.missile_sounds;
+    if (!fight.level || !monster.breath_aim->target || now_ms < monster.frozen_until) return;
+    if (skill->clt_do_func == 56 && !landed && (monster.breath < 0 || !monster.breath_state)) return;
+    const auto& unit = monster.unit;
+    const int lvl = skill_level(*fight.game_data, monster, skill->id);
+    monster_do_shows({ *fight.game_data, *fight.level, fight.pending, now_ms }, *skill,
+                     { unit.x, unit.y, subtile(monster.breath_aim->target->first), subtile(monster.breath_aim->target->second), lvl, unit.facing.now },
+                     d2d::rules::eval_calc(fight.game_data->skills, skill->calc[0], {}, skill->id, lvl), seed_of(*fight.level, monster.unit), fight.quakes);
+}
 
 }  // namespace
 
@@ -41,31 +92,24 @@ auto Fight::send_sight(Missile& made, int off_x, int off_y) -> void { SightLayer
 auto Fight::sheds_blood(Monster& monster, int count, bool seldom, std::uint32_t now_ms) -> void {
     if (!level) return;
     auto& unit = monster.unit;
-    if (!unit.client_seeded) {
-        unit.client_seed = client_unit_seed(*level, room_of(*level, unit.x, unit.y));
-        unit.client_seeded = true;
-    }
-    blood_trail({ *game_data, *level, pending, now_ms }, { unit.x, unit.y, unit.facing.now, monster.npc.bleed, monster.mode == "GH", 0 }, count, seldom, unit.client_seed);
+    blood_trail({ *game_data, *level, pending, now_ms }, { unit.x, unit.y, unit.facing.now, monster.npc.bleed, monster.mode == "GH", 0 }, count, seldom, seed_of(*level, unit));
 }
 
 // A monster's cast that started or landed this frame, on its client unit's seed (monster_shows.hpp).
 auto Fight::monster_shows(Monster& monster, std::uint32_t now_ms) -> void {
     const auto landed = std::exchange(monster.landed, {});
     if (landed.skill >= 0) monster.unit.cast_light = 0;
+    if (monster.breath_aim) breath_flames(*this, monster, landed.skill >= 0, now_ms);
     if (!level || (monster.skill_sound < 0 && landed.skill < 0)) return;
     const SightLayer sights{ *game_data, *level, missiles, now_ms };
     auto& unit = monster.unit;
     if (const auto* started = monster.skill_sound >= 0 ? game_data->skills.get(monster.skill_sound) : nullptr)
         monster_start_shows(sights, *started, { unit.x, unit.y, monster.skill_x, monster.skill_y, d2d::game::skill_level(*game_data, monster, started->id), unit.facing.now });
     const auto* done = landed.skill >= 0 ? game_data->skills.get(landed.skill) : nullptr;
-    if (!done) return;
-    if (!unit.client_seeded) {
-        unit.client_seed = client_unit_seed(*level, room_of(*level, unit.x, unit.y));
-        unit.client_seeded = true;
-    }
+    if (!done || client_breathes(*done)) return;
     const int lvl = d2d::game::skill_level(*game_data, monster, done->id);
     monster_do_shows(sights, *done, { landed.from_x, landed.from_y, landed.to_x, landed.to_y, lvl, unit.facing.now },
-                     d2d::rules::eval_calc(game_data->skills, done->calc[0], {}, done->id, lvl), unit.client_seed, quakes);
+                     d2d::rules::eval_calc(game_data->skills, done->calc[0], {}, done->id, lvl), seed_of(*level, unit), quakes);
 }
 
 // The end of FUN_004c6140, FUN_004c5680: a started skill's cltmissile lights its caster, from 1 up to the row's Light,
@@ -179,10 +223,28 @@ auto Fight::do_sights(const d2d::rules::Skill& skill, std::uint32_t now_ms) -> v
     if (corpse >= 0) corpse_sights(skill, lvl, monsters[std::size_t(corpse)], seed, now_ms);
 }
 
+// A client frame of the actor's state functions (FUN_004c72f0), after what the frame laid.
 // Sanctuary's gleams (States.txt sanctuary's cltactivefunc 86, FUN_004c97c0), a client frame while the aura is on out
 // of town: r the aurarange at the level and r1 at level 1, r² / r1² / (rand(18) + 1) tries of rand(2r + 1) - r each
 // way; one inside the circle stands two subtiles down each way from there.
 auto Fight::sanctuary_gleams(std::uint32_t now_ms) -> void {
+    if (level) show_laid(*this, *level, now_ms);
+    // ponytail: none in town, where the original's state runs too: this is called out of town only (fight/tick.cpp).
+    if (const auto* state = level && !dead() ? state_of("shiverarmor") : nullptr; state && now_ms < state->until)
+        if (const auto* shiver = game_data->skills.get(state->skill))
+            shiver_sparkle({ *game_data, *level, pending, now_ms }, *shiver, { actor->player.x, actor->player.y, state->level, actor->player.client_seed },
+                           { calc(*shiver, shiver->clt_calc[0], state->level), calc(*shiver, shiver->clt_calc[1], state->level), calc(*shiver, shiver->clt_calc[2], state->level) }, actor->player.shiver_frames++);   // the skill's own count (FUN_006444a0)
+    // The druid's vines' vine_beast, on the row the client keeps on each.
+    // ponytail: not seen yet: gamedata_load.cpp keeps no cltmissiled and loads neither its row nor cltmissilec's second.
+    constexpr int kVineAttack = 294;
+    if (const auto* pods = level ? game_data->skills.get(kVineAttack) : nullptr)
+        for (auto& pet : actor->pets) {
+            const auto* summoned = game_data->skills.get(pet.skill);
+            if (!summoned || summoned->aurastate != "vine_beast" || !pet.monster.alive()) continue;
+            auto& unit = pet.monster.unit;
+            vine_trail({ *game_data, *level, pending, now_ms }, *pods, { unit.x, unit.y, pet.level, seed_of(*level, unit) },
+                       { pet.monster.mode, unit.facing.now, calc(*pods, pods->clt_calc[1], pet.level) }, pet.monster.vine_trail, missiles);
+        }
     const auto* skill = actor->aura > 0 ? game_data->skills.get(actor->aura) : nullptr;
     if (!skill || skill->aurastate != "sanctuary" || !level || d2d::rules::level_ids::is_town(level->id) || dead()) return;
     const int lvl = skill_level ? skill_level(skill->id) : 1;

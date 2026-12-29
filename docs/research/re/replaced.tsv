@@ -1768,6 +1768,7 @@ address	replacement	doc
 00543590	d2d holds game state in C++ containers that free themselves (no pool to allocate from or free to)	state-memory.md
 005435c0	d2d's quests hook their own monsters as they die: no list of quest records on the unit	preset-specials.md
 00543800	d2d holds game state in C++ containers that free themselves (no pool to allocate from or free to)	state-memory.md
+005449e0	d2d keeps each quest object's event 7 as a time on its own quest, not in one dispatcher (components/game/world/quests)	quest-object-event-dispatch.md
 005455b0	d2d's View carries each player's quest words and log every tick: no quest packets to resend	quests.md
 005456f0	d2d's View carries each player's quest words and log every tick: no quest packets to resend	quests.md
 00545780	quest_talk (components/game/world/quests/shared.cpp) asks every quest for that NPC's lines each time a talk opens or a line is heard (tick.cpp:844, commands.cpp): no list to send again	quests.md

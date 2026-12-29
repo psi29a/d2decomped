@@ -515,7 +515,10 @@ int main() try {
                         input.reach = read() != 0; input.command_busy = read() != 0;
                         input.attacker = read() != 0; input.hurt_minion = read() != 0; input.free_minion = read() != 0;
                         for (auto& row : input.imp_aip) for (auto& value : row) value = read();
-                        input.catapult_gone = read() != 0; input.strike_spot = read() != 0; input.spawn_unset = read() != 0;
+                        input.catapult_gone = read() != 0;
+                        const bool strike_free = read() != 0;          // mon_ais.py's FUN_0064e7e0 keeps the point
+                        input.strike_spot = [strike_free](int at_x, int at_y) { return strike_free ? std::optional(std::pair{ at_x, at_y }) : std::nullopt; };
+                        input.spawn_unset = read() != 0;
                         input.spawn_found = read() != 0; input.spawn_room = read() != 0; input.defile = read() != 0;
                         input.ancient = read(); input.asleep = read() != 0; input.state36 = read() != 0; input.picked = read() != 0;
                         if (ai_of(which) == "ImpRide") input.riding = read() != 0;

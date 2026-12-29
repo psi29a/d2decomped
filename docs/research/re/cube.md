@@ -28,13 +28,14 @@ when it shuts.
 
 ## The rows (FUN_00669130)
 
-0x148 bytes a row; `DAT_0096d628`, `FUN_0066a1b0(i)` the row.
+0x148 bytes a row; `DAT_0096d628`, `FUN_0066a1b0(i)` the row. Checked against
+d2d's by `tools/emu/load_cube.py` and `tests/game/test_load_cube.cpp`.
 
 | off | column |
 |---|---|
 | +0 / +1 / +2 | enabled, ladder, min diff |
 | +3 | class (ama..ass, −1 any) |
-| +4 / +8 / +0xc | op, param (a stat name or number, `FUN_006690e0`), value |
+| +4 / +8 / +0xc | op, param, value: plain numbers (the list gives param a callback, `LAB_006690e0`, but its type, 2, doesn't call it) |
 | +0x10 / +0x12 | numinputs, version |
 | +0x14 + 8i | input i (7) |
 | +0x4c + 0x54k | output k (3: output, output b, output c) |

@@ -751,20 +751,13 @@ if (local_28 == 0 && local_54 != 0) {           // bright pass gate
 - `local_54 = FUN_00464370()` — cursor hover check ("is this the unit
   under the cursor"), which lighting.md confirms doubles a hovered unit's
   light. Not the ghostly gate.
-- `local_28 = FUN_004db360(&local_c, local_40)` in
-  `.\ENGINE\GfxUtil.cpp` — a state-driven draw-type override reading
-  stat 0xb5 and the layer's state at `+0x12d`. This IS the state /
-  ghostly path in game.exe, but the +0x16 & 0x40 bit itself isn't read
-  here — the ghostly mod's link is through the stat / state pipeline
-  (untraced this pass).
+- `local_28 = FUN_004db360(&local_c, local_40)`: a layer's see-through
+  effect from the unit's stat 0xb5 and its items (gfx.md "See-through
+  layers"). Not the Ghostly gate: `FUN_005a1080` sets the bit and stats
+  0x24 and 0x36..0x38, never 0xb5.
 
-**Ponytail note:** the formula above (double the alpha, clamp
-[0x40, 0xff], draw type 7) is the same shape D2 uses for both the
-cursor highlight and the ghostly effect — the difference is which gate
-sets `local_c = 7`. Wiring it in d2d for cursor hover is the smaller,
-verified port; the +0x16 → 0x40 → type 7 hookup for champion-Ghostly
-monsters needs a second trace of `FUN_004db360` and stat 0xb5's
-setter (a state or a stat FUN_005a1080 sets after `|= 0x40`).
+The doubled light is the cursor highlight's. What reads the 0x40 bit for the
+draw isn't traced; d2d draws a Ghostly champion as a highlighted unit.
 
 Concrete examples of monsters that carry `|= 0x40`: any champion mob
 rolled with cpick 36 (Blood Moor fallen1 champions, Cold Plains

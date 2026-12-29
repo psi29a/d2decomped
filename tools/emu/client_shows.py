@@ -3,6 +3,7 @@
 
     uv run python client_shows.py check [N] [SEED] [KIND ...]   # N cases a kind: models against game.exe, the differences
     uv run python client_shows.py inc [N] [SEED] [KIND ...]     # the cases and game.exe's lines, for a C++ test
+    uv run python client_shows.py mutations                    # MUTANTS' defects, one at a time: each must differ
 
 A case is `id kind seed_lo seed_hi time d28 d2c x y level walls told way`. x, y: what the kind's second unit (the control, the
 object, the target) stands off the first by; walls 1: subtiles by `blocked` are not free. The answer is
@@ -17,6 +18,8 @@ game.exe's; the Missiles and Skills rows are the 1.14d .bin files'.
 """
 import struct
 import sys
+
+from _mutants import mutant, report
 
 MASK = 0xFFFFFFFF
 AT_X, AT_Y = 1000, 2000
@@ -68,6 +71,9 @@ class Show:
 
     def shake(self, *values):
         self.events.append({"shake": values})
+
+    def skill_byte(self, skill, offset):
+        return self.tables["skills"][skill * 572 + offset]
 
     def free(self, x, y):
         return not (self.walls and blocked(AT_X + x, AT_Y + y))
@@ -626,6 +632,52 @@ def shiver_armor(show):
         show.make(212, to=(x, y), thrown=1, reach=1, height=show.seed(3) or 30)
 
 
+@cast(0x4F25A0, 266, {0x38: 5}, counted=True, real=(0x4F2260,), answers={0x639DF0: lambda: 1})
+def blade_fury(show):
+    """Cltdo 6 with its state on (prgcalc1 5 here), `d2c` its count."""
+    if show.d2c < 1:
+        show.make(show.mis["bladefragment2"], to=(show.x, show.y), pos=(0, 0, 15))
+        show.own(node18=5)
+    else:
+        show.own(node18=show.d2c - 1)
+    show.own(frame=show.skill_byte(266, 0x16) - 1)
+
+
+@cast(0x4F2450, 266, noted={0x6251F0: 0x5000, 0x626E10: 0, 0x625CE0: 0, 0x6252D0: 0, 0x639DB0: 0}, answers={0x639DF0: lambda: 0, 0x6256B0: lambda: 0})
+def blade_start(show):
+    """Cltst 8, its state (12) off: a list of 20 frames, the do's count at 0."""
+    show.own(call6251f0="0,2,20,1,77", node18=0, call626e10="77,20480,1", call625ce0="20480,%d" % 0x4F2440, call6252d0="20480,12", call639db0="77,12,1")
+
+
+@cast(0x4F2450, 266, noted={0x6260B0: 0}, answers={0x639DF0: lambda: 1, 0x6256B0: lambda: 0x5000})
+def blade_again(show):
+    """Cltst 8, its state on: the picture back, the list 7 frames on."""
+    show.own(frame=show.skill_byte(266, 0x16) - 1, call6260b0="20480,7")
+
+
+def vine_steps(case, roll):
+    case.update(d2c=roll(70), way=roll(4), x=roll(81) - 40, y=roll(81) - 40)
+
+
+@cast(0x4F0F30, 294, {0x118: 35}, real=(0x4F0590,), node_spot=True, vary=vine_steps, noted={0x4D2D70: 0}, mode=lambda case: case["way"],
+      asked={0x643CE0: lambda case: 294, 0x6442A0: lambda case: case["level"], 0x641CB0: lambda case: case["told"] & 1})
+def vine_trail(show):
+    """Cltactive 89 (cltcalc2 35): `way` its mode (1 NU, 2 WL), `d2c` its count, x, y where it last laid; `told` odd: a neutral vine covers it."""
+    done = distance_to(show.x, show.y) >= 35 or show.d2c >= 35
+    show.own(node18=show.d2c + 1)
+    if show.way not in (1, 2):
+        return
+    if show.way == 1:
+        row = 468
+        if done and show.told & 1:
+            show.own(call4d2d70="0")
+    else:
+        row = 466 + show.seed(2)
+    if done:
+        show.own(node18=0, node1c=0, node20=0)
+        show.make(row, face=24, floor=1)
+
+
 @cast(0x4E0A40, 161, answers={0x61A1B0: lambda: 1, 0x6427F0: lambda: 1})
 def maggot_up(show):
     """Cltst 32 in Act II: sand pile (dirt pile elsewhere)."""
@@ -664,7 +716,7 @@ class Game:
     # What sets something on a unit: its key and the stack words that hold it (the unit is word 0).
     SETS = {0x4DA1D0: ("pos", 3), 0x4DA200: ("vel", 4), 0x4DA250: ("accel", 4), 0x4DA2A0: ("limit", 4), 0x621780: ("rate", 1), 0x64A690: ("rate", 1),
             0x64A330: ("frames", 1), 0x64A2B0: ("frames", 1), 0x64A710: ("d28", 1), 0x64A760: ("d2c", 1), 0x648690: ("pace", 1),
-            0x64A5F0: ("held", 1), 0x648E70: ("points", 1), 0x648AD0: ("aim", 2), 0x648B90: ("aim_unit", 1), 0x621DC0: ("mode", 1)}
+            0x64A5F0: ("held", 1), 0x648E70: ("points", 1), 0x648AD0: ("aim", 2), 0x648B90: ("aim_unit", 1), 0x6212C0: ("frame", 1), 0x621DC0: ("mode", 1)}
     QUIET = {0x624390, 0x64E7B0, 0x465BF0, 0x621310, 0x4D30C0, 0x4DA000, 0x649970, 0x649030, 0x4DA690}
 
     def __init__(self):
@@ -696,7 +748,6 @@ class Game:
         self.case, self.events, self.unknown = {}, [], {}
         self.stones = [self.unit(2, 17, number, 0, 0) for number in (201, 202)]
         self.room = exe.alloc(0x100) - 0x5000
-        self.answers = {}
         self.real = self.REAL | {target for spec in KINDS.values() for target in (*spec["real"], spec["address"])}
 
     def unit(self, what, row, number, x, y):
@@ -793,8 +844,6 @@ class Game:
         """What stands in for a callee."""
         unit = lambda index=0: self.who(self.word(index))
         ecx = lambda: self.who(self.register("ECX"))
-        if target in self.answers:
-            return self.answers[target]
         getters = {
             0x64A3B0: lambda: unit()["age"], 0x64A380: lambda: unit()["left"], 0x64A730: lambda: unit()["d28"], 0x64A780: lambda: unit()["d2c"],
             0x64A280: lambda: self.case["skill"], 0x64A210: lambda: self.case["level"], 0x6488C0: lambda: unit()["x"], 0x648900: lambda: unit()["y"],
@@ -805,7 +854,7 @@ class Game:
             0x64D910: lambda: self.wall(self.word(1), self.word(2)), 0x463740: lambda: 0x5000 + self.room, 0x61A1B0: lambda: 131,
             0x620510: lambda: 1, 0x64A300: lambda: self.tables["missiles"][unit()["row"] * 420 + 0x96], 0x4DA150: lambda: unit()["z"],
             0x4C52E0: self.target_point, 0x4648F0: lambda: self.second["at"], 0x646CA0: self.calculated, 0x620250: lambda: 0x5000 + self.room, 0x6439F0: lambda: 0x5000 + self.room,
-            0x6444A0: lambda: self.case["node18"], 0x6444D0: lambda: AT_Y + self.case["y"], 0x4F21B0: lambda: self.skill_word(0xEA), 0x6492A0: lambda: 1,
+            0x6444A0: lambda: self.case["node18"], 0x6444D0: self.node_spot, 0x644500: lambda: AT_Y + self.case["y"], 0x4F21B0: lambda: self.skill_word(0xEA), 0x6492A0: lambda: 1,
             0x620100: lambda: 24, 0x63E7A0: lambda: self.case["way"], 0x6505C0: lambda: 1, 0x625D00: lambda: 46 if self.word(1) == 0x15E else 5, 0x6486C0: lambda: 1536, 0x639DF0: lambda: 0,
         }
         if target in getters:
@@ -858,6 +907,9 @@ class Game:
             return lambda: self.note(ecx(), "gone", 1) or 0
         if target == 0x644560:
             return lambda: self.events.append({"self": "node18", "value": self.word(1)}) or 0
+        if target in (0x6445A0, 0x6445E0):
+            key, at = ("node1c", AT_X) if target == 0x6445A0 else ("node20", AT_Y)
+            return lambda: self.events.append({"self": key, "value": self.word(1) - at}) or 0
         if target == 0x649EF0 or target == 0x4E1970:
             return lambda: 0
         if target in (0x6488A0, 0x648820):
@@ -870,6 +922,21 @@ class Game:
             self.events.append({"self": f"call{target:x}", "value": ",".join(names)})
             return 0
         return unknown
+
+    def told(self, target, answer, popped):
+        """A kind's own answer for a callee before the common one; `noted` ones leave their words as an event."""
+        spec = KINDS[self.case["kind"]]
+        if target in (noted := spec.get("noted", {})):
+            words = [str(word["id"]) if (word := self.who(self.word(index))) else str(self.word(index)) for index in range(popped)]
+            self.events.append({"self": f"call{target:x}", "value": ",".join(words)})
+            return noted[target]
+        if target in (asked := spec.get("asked", {})):
+            return asked[target](self.case)
+        return spec.get("answers", {}).get(target, answer)()
+
+    def node_spot(self):
+        """FUN_006444d0, the node's +0x1c: a spot's x, or the y the corpse's cast keeps there."""
+        return AT_X + self.case["x"] if KINDS[self.case["kind"]].get("node_spot") else AT_Y + self.case["y"]
 
     def found(self):
         if KINDS[self.case["kind"]].get("stones"):
@@ -908,7 +975,7 @@ class Game:
                     self.hooked.add(target)
                     popped = self.body(target)[1]
                     answer = self.answer(target, popped)
-                    self.exe.hook(target, lambda _exe, answer=answer: signed(answer()) & MASK, popped)
+                    self.exe.hook(target, lambda _exe, target=target, answer=answer, popped=popped: signed(self.told(target, answer, popped)) & MASK, popped)
 
     def run(self, spec, case):
         self.case, self.events, self.made = case, [], 0
@@ -918,8 +985,9 @@ class Game:
         self.set_unit(self.second, second[0], second[1], case["x"], case["y"])
         self.first.update(age=case["time"], left=case["time"], d28=case["d28"], d2c=case["d2c"])
         self.second.update(id=55, d28=case.get("told", 0), left=case["time"], age=case["time"])
-        self.answers = spec.get("answers", {})
         self.first["z"] = case["told"]
+        if spec.get("mode"):
+            self.exe.w32(self.first["at"] + 0x10, spec["mode"](case))
         case["node18"] = AT_X + case["x"] if spec.get("node") else case["d2c"]
         if spec.get("stones"):
             for number, (x, y), node, after in ((201, (case["x"], case["y"]), self.stones[0], self.stones[1]), (202, (-case["x"], -case["y"]), self.stones[1], None)):
@@ -971,6 +1039,24 @@ def gen(count, seed, only):
             number += 1
 
 
+# A model's defects, (its text, the change, the function it is in when not the model's own).
+MUTANTS = {
+    "shiver_armor": (("% 10 == 0", "% 10 == 1", None), ("show.seed(11) - 5, show", "show.seed(11) - 4, show", None), ("or 30", "or 29", None), ("212", "211", None)),
+    "blaze_fire": (("show.seed(3)", "show.seed(2)", None), ('mis["firesmall"], show.mis["firemedium"]', 'mis["firemedium"], show.mis["firesmall"]', None)),
+    "blade_fury": (("d2c < 1", "d2c < 2", None), ("(0, 0, 15)", "(0, 0, 0)", None), ("node18=5", "node18=6", None), ("show.d2c - 1", "show.d2c", None)),
+    "blade_start": (("0,2,20,1", "0,2,21,1", None), ("node18=0", "node18=5", None)),
+    "blade_again": (('20480,7"', '20480,8"', None), (" - 1,", ",", None)),
+    "vine_trail": ((">= 35 or", "> 35 or", None), ("d2c >= 35", "d2c > 35", None), ("row = 468", "row = 467", None), ("466 + show.seed(2)", "466", None),
+                   ("and show.told & 1", "", None), ("floor=1", "floor=None", None)),
+    "arcane_tower": (("range(64)", "range(32)", None), ("(0, 0, 120)", "(0, 0, 0)", None), ("(0, 0, -6)", "(0, 0, 0)", None), ("\"B\") << 8) +", "\"B\") << 7) +", None)),
+    "spider_web": (("2 * x, 2 * y", "x, y", None), ("sound=1", "sound=0", None), ("(-2, -2), (0, -2)", "(0, -2), (-2, -2)", None), ("0x300", "0x100", None)),
+    "poison_nova": (("0x38", "0x3C", None), ("range(1, 16, 2)", "range(1, 16, 4)", None), ("loops=4", "loops=1", None)),
+    "breath": (("range(2)", "range(1)", None), ("- 1 + show.level", "+ show.level", None), ("(-2, -1, 0, 1, 2)", "(-1, -3, -2, -1, 0)", None),
+               ("show.seed.next() & 3", "show.seed.next() & 1", flame), ("speed << 8", "speed << 7", flame), ("points=frames", "points=1", flame)),
+    "diablight": (("(-1, -3, -2, -1, 0)", "(-2, -1, 0, 1, 2)", None), ("node18=0", "node18=1", None), ("- 1 + show.level", "+ show.level", None)),
+}
+
+
 def fold(events):
     return " ".join(sorted_text for sorted_text in [text(events)] if sorted_text)
 
@@ -979,23 +1065,34 @@ def main():
     mode, args = (sys.argv[1] if len(sys.argv) > 1 else ""), sys.argv[2:]
     numbers = [int(value) for value in args if value.isdigit()]
     only = [value for value in args if not value.isdigit()]
-    if mode not in ("check", "inc", "show"):
+    if mode not in ("check", "inc", "show", "mutations"):
         sys.exit(__doc__)
-    count, seed = (numbers + [200, 7][len(numbers):])[:2]
+    planted = {}
+    if mode == "mutations":
+        only = list(MUTANTS)
+        planted = {name: [(f"{name}: {old!r} -> {new!r}", mutant(KINDS[name]["model"], old, new, within)) for old, new, within in defects] for name, defects in MUTANTS.items()}
+    caught = {label: False for defects in planted.values() for label, _ in defects}
+    count, seed = (numbers + [1000 if mode == "mutations" else 200, 7][len(numbers):])[:2]
     game, bad, total = Game(), 0, {}
     for case in gen(count, seed, only):
         spec = KINDS[case["kind"]]
         if not spec.get("ready"):
-            game.answers = spec.get("answers", {})
             game.prepare(spec["address"], spec["real"])
             spec["ready"] = True
         events, after = game.run(spec, case)
         line = f"{case['id']} {case['kind']} | {fold(events)} | {after[0]} {after[1]}"
-        show = Show(case, game.tables["missiles"])
-        show.tables, show.mis = game.tables, game.missiles
-        show.stones = {number: Seed(case["low"] ^ number) for number in (201, 202)}
-        spec["model"](show)
-        own = f"{case['id']} {case['kind']} | {fold(show.events)} | {show.seed.low} {show.seed.high}"
+
+
+        def modelled(model, case=case):
+            show = Show(case, game.tables["missiles"])
+            show.tables, show.mis = game.tables, game.missiles
+            show.stones = {number: Seed(case["low"] ^ number) for number in (201, 202)}
+            model(show)
+            return f"{case['id']} {case['kind']} | {fold(show.events)} | {show.seed.low} {show.seed.high}"
+
+        own = modelled(spec["model"])
+        for label, model in planted.get(case["kind"], ()):
+            caught[label] = caught[label] or modelled(model) != line
         given = " ".join(str(case[key]) for key in ("id", "kind", "low", "high", "time", "d28", "d2c", "x", "y", "level", "walls", "told", "way"))
         if mode == "inc":
             print(f'{{ "{given}", "{line}" }},')
@@ -1011,6 +1108,8 @@ def main():
     if mode == "check":
         for name, (ran, wrong) in total.items():
             print(f"{name}: {ran} cases, {wrong} differ")
+    if mode == "mutations" and not bad:
+        sys.exit(report(caught))
     sys.exit(1 if bad else 0)
 
 
