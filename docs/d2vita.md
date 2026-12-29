@@ -13,9 +13,11 @@ Leave the original `Game.exe` where it is. Don't replace it with the one from
 the `d2vita-win32` zip: D2Vita can't run that one (see "Win32" below), and
 D2Vita itself then stops working too.
 
-Nobody has told us yet how far d2d gets on a real Vita. If it crashes, open an
-issue with the newest `psp2core-*.psp2dmp` from `ux0:data/` and
-`ux0:data/d2vita/1.14d/d2d.log`. Read the log first; it has file paths in it.
+v0.19.1 and older crash on a Vita as they start (#1386): the main thread's
+stack was too small. Nobody has told us yet how far a newer one gets. If it
+crashes, open an issue with the newest `psp2core-*.psp2dmp` from `ux0:data/`
+and `ux0:data/d2vita/1.14d/d2d.log`. Read the log first; it has file paths in
+it.
 
 ## The two builds
 
@@ -65,8 +67,10 @@ A `data =` line in `d2d.cfg` points it at other MPQs.
 
 Not there yet:
 
-- It hasn't run on a Vita. The newlib heap (300 MiB, `apps/d2d/main.cpp`) is
-  a guess.
+- It hasn't got past loading on a Vita yet. The first try (#1386, v0.19.1)
+  got its 300 MiB newlib heap, found the game folder, then ran out of stack.
+  Stacks are now 4 MiB for the main thread and 1 MiB for the others
+  (`apps/d2d/main.cpp`), not measured on a Vita.
 - No network: the Vita needs `sceNetInit` before sockets, and d2d doesn't
   call it. LAN and TCP/IP join fail.
 - devctl is off: the Vita has no Unix sockets.
