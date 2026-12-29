@@ -24,6 +24,10 @@ struct AutomapFade {
         if (cels && mini && drawn == 1) drawn = mini_value();   // FUN_004576c0: not saved, and it stays
         return drawn;
     }
+
+    // One hotkey press (0x468a70): FUN_004576c0's mini map value, then the next
+    // one as a choice (FUN_004576f0). Each press of a frame in its own turn.
+    constexpr int press(int option, bool mini) { return frame((frame(option, mini, true) + 1) % 4, mini, false); }
 };
 
 }  // namespace d2d::rules

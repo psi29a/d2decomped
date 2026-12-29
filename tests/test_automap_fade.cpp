@@ -33,7 +33,7 @@ std::string answer(const std::string& line) {
         if (op[0] == 'L') option = fade.frame(value(), mini, false);
         else if (op[0] == 'S') mini = value() != 0;
         else if (op[0] == 'C') option = fade.frame(value() == option ? (value() + 1) % 4 : value(), mini, false);
-        else if (op[0] == 'H') option = fade.frame((option + 1) % 4, mini, false);
+        else if (op[0] == 'H') option = fade.press(option, mini);
         else option = fade.frame(option, mini, true);
         out += ' ' + std::to_string(option) + ',' + std::to_string(fade.saved);
     }
@@ -47,8 +47,19 @@ constexpr OracleCase kOracleCases[] = {
 
 }  // namespace
 
-// game.exe's frozen runs.
+// Two presses with no draw between, as in one frame: from none on the mini map, everything and then auto
+// (0x468a70), not everything alone.
+void two_presses_in_one_frame() {
+    d2d::rules::AutomapFade fade;
+    fade.frame(0, true, false);
+    const int first = fade.press(0, true);
+    const int second = fade.press(first, true);
+    assert(first == 2 && second == 3);
+}
+
+// Two presses in one frame, then game.exe's frozen runs.
 int main() try {
+    two_presses_in_one_frame();
     int wrong = 0;
     for (const auto& oracle_case : kOracleCases)
         if (const auto got = answer(oracle_case.line); got != oracle_case.expect && ++wrong <= 5)

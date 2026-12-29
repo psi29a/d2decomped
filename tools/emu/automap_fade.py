@@ -19,7 +19,7 @@ import sys
 import checked_emu
 
 FADE_KEY = 0x6D66A0
-MUTANTS = ("rewrite_saved", "chosen_from_load", "choice_keeps_centre", "rewrite_not_kept")
+MUTANTS = ("rewrite_saved", "chosen_from_load", "choice_keeps_centre", "rewrite_not_kept", "hotkey_skips_rewrite")
 
 
 def need(cond, what):
@@ -29,19 +29,19 @@ def need(cond, what):
 
 
 def gen(count, seed):
-    """Random runs of ops, a load first. A choice is never the value drawn (a menu step or the hotkey changes it),
-    and the hotkey comes after a draw (the option d2d's hotkey steps is the one last drawn)."""
+    """Random runs of ops, a load first. A choice is never the value drawn (a menu step or the hotkey changes it).
+    A draw may be missing after the mini map's switch or a hotkey press, as with two presses in one frame."""
     rng = random.Random(seed)
     for seq in range(count):
         ops = [f"L{rng.randrange(4)}", f"S{rng.randrange(2)}", "D"]
         for _ in range(rng.randrange(1, 12)):
             kind = rng.choice(("S", "C", "C", "H", "D"))
             if kind == "S":
-                ops += [f"S{rng.randrange(2)}", "D"]
+                ops += [f"S{rng.randrange(2)}"] + ["D"] * rng.randrange(2)
             elif kind == "C":
                 ops += [f"C{rng.randrange(4)}", "D"]
             elif kind == "H":
-                ops += ["H", "D"]
+                ops += ["H"] + ["D"] * rng.randrange(2)
             else:
                 ops.append("D")
         yield f"{seq} " + ";".join(ops)
@@ -136,7 +136,7 @@ def model(line, mutant=None):
             value = int(op[1:])
             choose((value + 1) % 4 if value == drawn else value)
         elif op[0] == "H":
-            choose((ask() + 1) % 4)
+            choose(((drawn if mutant == "hotkey_skips_rewrite" else ask()) + 1) % 4)
         else:
             ask()
         out.append(f"{drawn},{saved}")

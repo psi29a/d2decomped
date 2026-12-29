@@ -396,10 +396,7 @@ auto ClientSession::update(const Canvas& framebuffer, const Mouse& frame_mouse, 
             }   // 0x468980: UI 0x18, which 1.14d never draws
             // The automap's (0x468a60..0x468ad0), the same values as Options -> Automap.
             auto& automap_values = game_menu.value[4];
-            if (fires(keys::kFadeAutomap)) {   // 0x468a70: the next fade, each press its own choice (FUN_004576f0)
-                const int now = Automap::fade_option.frame(automap_values[2], automap.mini == 1, true);   // FUN_004576c0
-                automap_values[2] = Automap::fade_option.frame((now + 1) % 4, automap.mini == 1, false);
-            }
+            if (fires(keys::kFadeAutomap)) automap_values[2] = Automap::fade_option.press(automap_values[2], automap.mini == 1);
             if (fires(keys::kPartyOnAutomap)) automap_values[4] = !automap_values[4];
             if (fires(keys::kNamesOnAutomap)) automap_values[5] = !automap_values[5];
             if (fires(keys::kToggleMiniMap)) automap.left = !automap.left;          // "AutoMap Left": the mini map's corner

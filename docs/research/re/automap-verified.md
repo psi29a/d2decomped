@@ -48,7 +48,9 @@ a place (the drop rule is `automap_tree.py`'s), and the scroll beyond what
 d2d's Fade Automap values (`rules::AutomapFade`, held in
 `ClientSession::automap_frame`) against FUN_0045a4c0, FUN_004576f0,
 FUN_004576c0 and the hotkey 0x468a70: `tools/emu/automap_fade.py`, 2000 runs;
-`tests/test_automap_fade.cpp` holds 60. The mini map's rewrite changes what is
+`tests/test_automap_fade.cpp` holds 60. The hotkey is FUN_004576c0, then the
+next value as a choice (FUN_004576f0), so two presses in one frame count as two
+(`AutomapFade::press`). The mini map's rewrite changes what is
 drawn (and what the menu shows), never the saved value; a choice of Centre
 made while the mini map is on is saved as nothing or everything. Not mirrored:
 game.exe loads the saved value again for each game (FUN_0045a4c0), d2d once a
