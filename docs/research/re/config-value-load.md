@@ -39,7 +39,7 @@ JNZ  0x414e1a
 ```
 
 A zero mask falls through to `PUSH 0x57 ; CALL 0x41c340`, then `XOR EAX,EAX` and
-the return: Storm's last error is set to `0x57` (ERROR_INVALID_HANDLE) and the
+the return: Storm's last error is set to `0x57` (ERROR_INVALID_PARAMETER) and the
 answer is 0. Both byte reads happen before the branch, so a null subkey or a null
 value name faults inside the guard rather than being reported through it. An
 empty string is the input the guard actually rejects.

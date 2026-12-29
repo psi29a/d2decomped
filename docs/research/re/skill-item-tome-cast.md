@@ -57,11 +57,11 @@ not refuse a staff. A book's count does. The oracle pins both halves.
     cd tools/emu && .venv/bin/python skill_item_tome_cast.py --exe /path/to/game.exe --mutation-check
 
 The oracle builds a real inventory over game.exe's own item records, so
-`FUN_0063b2c0`, `FUN_0063dfd0`, `FUN_0063e020`, `FUN_0063dfa0`, `FUN_00629bb0`,
-`FUN_00627f80` and `FUN_006374b0` run for real against the ItemTypes tables the
-oracle installs. It hooks the Items record lookup, the stat-slot reader, the
-type test, the row lookup, the charge read, the two coordinate accessors and
-the two packet senders, and checks which calls happen, in what order, with
+`FUN_0063b2c0`, `FUN_0063dfd0`, `FUN_0063e020` and `FUN_0063dfa0` run for real
+against the ItemTypes tables the oracle installs. It scripts the Items record
+lookup, the stat-slot reader (`FUN_00627f80`), the type test (`FUN_00629bb0`),
+the row lookup (`FUN_006374b0`), the charge read, the two coordinate accessors
+and the two packet senders, and checks which calls happen, in what order, with
 which arguments, and the returned value. The fixed cases run whatever `--count`
 asks for, so `--count 1` walks them too. They cover a book behind a book whose
 count is negative, an empty inventory, a staff behind a book that misses its

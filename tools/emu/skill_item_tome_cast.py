@@ -50,10 +50,11 @@ belt) with one extra leading zero word. Both answers are dropped and the
 function returns 1; an empty inventory and the walk's end return 0.
 
 The oracle builds a real inventory over game.exe's own item records, so
-`FUN_0063b2c0`, `FUN_0063dfd0`, `FUN_0063e020`, `FUN_0063dfa0`,
-`FUN_00629bb0`, `FUN_00627f80` and `FUN_006374b0` run for real against the
-ItemTypes tables the oracle installs. It hooks the Items record lookup, the
-four coordinate accessors and the two packet senders, and checks which calls
+`FUN_0063b2c0`, `FUN_0063dfd0`, `FUN_0063e020` and `FUN_0063dfa0` run for
+real against the ItemTypes tables the oracle installs. It scripts the Items
+record lookup, the stat-slot reader (`FUN_00627f80`), the type test
+(`FUN_00629bb0`), the row lookup (`FUN_006374b0`), the charge read, the two
+coordinate accessors and the two packet senders, and checks which calls
 happen, in what order, with which arguments, and the returned value.
 """
 import argparse

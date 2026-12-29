@@ -25,8 +25,8 @@ Over a record image it does three passes:
 Both passes are do-while, so an empty or inverted range still processes exactly one
 pair: the count pass at start and the position pass at end-1. The MOV CX at
 0x6b1321 reloads ECX with the running total, so the slot index is that total less
-one while the count bucket stays 4*b0 + 5*b1; the two disagree whenever b0 and b1
-differ, and the oracle pins that as observed.
+one while the count bucket stays 4*b0 + 5*b1; the two are different calculations and
+the oracle pins both as observed.
 
 The oracle runs game.exe's own function against a Python model that replays the
 same three passes over one mutable image of the record, so the order of the stores
@@ -59,7 +59,7 @@ COUNTS = 0xDC8                            # 2304 words, indexed by 4*b0 + 5*b1
 POSITIONS = 0x49D0                        # word slots, indexed by 8*b0
 DATA_OFF = 0x2DD0                         # where the indexed bytes sit in the image
 DATA_LEN = 0x1000
-W_SIZE = 0x8000                           # past the farthest slot the code can reach
+W_SIZE = POSITIONS + 2 * 0xFFFF + 2      # the whole region the code can reach
 SLACK = 0x10000                            # the model image grows past it on demand
 RESTORED = {"ebx": UC_X86_REG_EBX, "esi": UC_X86_REG_ESI, "edi": UC_X86_REG_EDI,
             "ebp": UC_X86_REG_EBP}
@@ -159,7 +159,7 @@ def run_one(machine, case, seed, mutation):
         rec[DATA_OFF + i] = byte
     machine.mu.mem_write(W, bytes(rec))
 
-    start, end = case["start"], case["end"]
+    start, end = case["start"] + DATA_OFF, case["end"] + DATA_OFF
     before = bytes(machine.mu.mem_read(W, W_SIZE))
     incoming = {"ebx": 0x2468ACE0, "esi": 0x13579BDF, "edi": 0xDECD0DED, "ebp": 0xBADF00D1}
 

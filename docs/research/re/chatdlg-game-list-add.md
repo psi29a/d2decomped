@@ -84,7 +84,7 @@ anything else adds the game here. The record is cleared afterwards
 ## The bound
 
 `bugs.md:146` (#140) records that neither add checks the count. The array runs
-from `0x77bdc8` to the redraw's snapshot at `0x78a440`, 0xC678 bytes, which at
+from `0x77bdc8` to the redraw's snapshot at `0x78a440`, 0xE678 bytes, which at
 0x3b per entry is 1000 entries; a 1,001st game writes over the snapshot and
 further ones run on into `0x798ab8`. The disassembly confirms it: the count at
 `0x798ccc` is read, multiplied by 0x3b and used as an offset with no compare

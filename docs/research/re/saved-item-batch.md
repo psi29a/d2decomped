@@ -44,8 +44,9 @@ there.
 | 0x56ae2d  | `JL 0x56adb0`                                     | the counter is compared after the body, so the limit is a lower bound      |
 
 Two details the loop turns on. The limit is copied once into `[EBP-0x14]`
-before the loop and compared against afterwards, so a batch reads one record
-per unit of the limit and a limit of 0 or less reads only the first record.
+before the loop and compared against afterwards: a successful batch reads one
+initial record plus max(limit, 0) later records, so a limit of 0 or less reads
+only the first record.
 The header's `-1` is tested only on the first step: inside the loop the call at
 `0056adc4` has no `CMP` after it, so a `-1` there changes nothing and the step
 proceeds to item_from_record.

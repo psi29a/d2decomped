@@ -25,8 +25,9 @@ and drops.md describe for the same fields.
 Two details a port has to keep. The roll comes from the **new** low word, the
 one the step just stored, because `MUL EBX` at `0x5a55d6` leaves the product in
 EDX:EAX and the divide runs on that result; the old seed value plays no part in
-the comparison. And the comparison is strict: the carry from `SUB BL,AL` is the
-test, so a roll equal to Crit misses.
+the comparison. And the comparison is strict: `CMP BL,[row+0xa6]` overwrites the
+flags of the earlier `SUB BL,AL`, and the `JNC` after it tests that compare's carry,
+so a roll equal to Crit misses.
 
 ## What the oracle pins
 

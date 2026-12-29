@@ -98,6 +98,7 @@ from pathlib import Path
 from unicorn.x86_const import UC_X86_REG_ECX, UC_X86_REG_EDX, UC_X86_REG_EIP, UC_X86_REG_ESP
 
 import emu
+import structs
 
 GAME_SHA256 = "631066c1649c4ea9ffe48bf97e24c00bca1f7a6759c21150f1a79982589adaaf"
 FUNC = 0x4AE400
@@ -260,13 +261,15 @@ def random_spec(rng):
 
 def plant(machine, spec):
     """The unit, its seed, its type and its path record the case asks for."""
-    machine.w32(spec["_unit"] + UNIT_TYPE, spec["type"] & MASK)
-    machine.w32(spec["_unit"] + SEED_LOW, spec["low"] & MASK)
-    machine.w32(spec["_unit"] + SEED_HIGH, spec["high"] & MASK)
+    unit = structs.view(machine, "unit", spec["_unit"])
+    unit.type = spec["type"] & MASK
+    unit.seed_low = spec["low"] & MASK
+    unit.seed_high = spec["high"] & MASK
     # a null path is planted as 0, so the static branch reads through a null pointer
-    machine.w32(spec["_unit"] + UNIT_PATH, spec["_path"] if spec["path"] else 0)
-    machine.w32(spec["_path"] + PATH_X, STATIC_X_VALUE)
-    machine.w32(spec["_path"] + PATH_Y, STATIC_Y_VALUE)
+    unit.path = spec["_path"] if spec["path"] else 0
+    path = structs.view(machine, "static_path", spec["_path"])
+    path.x = STATIC_X_VALUE
+    path.y = STATIC_Y_VALUE
 
 
 def model(machine, spec):
@@ -433,19 +436,25 @@ def check_one(machine, rig, spec):
     if rig.events != want:
         diffs.append(f"the calls were {rig.events}, the model wants {want}")
     mu = machine.mu
+    unit = structs.view(machine, "unit", spec["_unit"])
     for key in ("seed_low", "seed_high"):
-        offset = left.pop(f"{key}_offset", {"seed_low": SEED_LOW, "seed_high": SEED_HIGH}[key])
-        got = machine.r32(spec["_unit"] + offset)
+        offset = left.pop(f"{key}_offset", None)
+        if offset is None:
+            got = getattr(unit, key)
+            where = spec["_unit"] + structs.FIELDS["unit"][key][0]
+        else:
+            got = machine.r32(spec["_unit"] + offset)   # a mutant's wrong address
+            where = spec["_unit"] + offset
         if got != left[key] & MASK:
-            diffs.append(f"the word at {spec['_unit'] + offset:#x} left at {got:#x}, "
+            diffs.append(f"the word at {where:#x} left at {got:#x}, "
                          f"the model wants {left[key] & MASK:#x}")
     new_flag = left.pop("new_flag", None)
     if new_flag is not None:
         # the bit goes on the unit the spawn answered with
-        got = machine.r32(spec["_new"] + NEW_WORD)
+        got = structs.view(machine, "unit", spec["_new"]).flags_ex
         if got != new_flag & MASK:
-            diffs.append(f"the word at {spec['_new'] + NEW_WORD:#x} left at {got:#x}, "
-                         f"the model wants {new_flag & MASK:#x}")
+            diffs.append(f"the word at {spec['_new'] + structs.FIELDS['unit']['flags_ex'][0]:#x} "
+                         f"left at {got:#x}, the model wants {new_flag & MASK:#x}")
     esp = mu.reg_read(UC_X86_REG_ESP)
     if esp != emu.STACK + emu.STACK_SIZE - 0x1000:
         diffs.append(f"ESP left at {esp:#x}, the model wants "

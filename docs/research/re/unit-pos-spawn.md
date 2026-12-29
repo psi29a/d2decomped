@@ -11,7 +11,7 @@ and the bit at `+0xc8` of the spawned block. Re-check with
 
 | Address | Name | Reading | d2d |
 |---|---|---|---|
-| `FUN_004ae400` | `unit_pos_spawn` | Naked: ESI the unit, no stack word, a plain `RET`, nothing handed back. Steps the unit's seed `{+0x20, +0x24}` through the `0x6ac690c5` multiply and adds the old high word, storing both back; the new low word mod 5 through the `0xcccccccd` divide picks one of five dwords at `0x6da5dc` as the record id. The unit's own type then selects its position twice over: types 2, 4 and 5 read the static path's `+0xc` / `+0x10` with no null check, the other types call `FUN_00648900` then `FUN_006488c0` on `+0x2c`, a null path answering 0. `FUN_004cdb40(unit, record id, x, y, 0, 1)` (`RET 0x10`) makes the unit; a nonzero answer goes through `FUN_00621ce0` twice with the arguments swapped between the two calls, then `FUN_004da000` and `FUN_004da620` with 1, and its `+0xc8` takes bit `0x40000`. Three call sites: `FUN_004af2e0` at `0x4af3b1`, `FUN_004af6a0` at `0x4af7f5` and `unit_client_event_hook` at `0x4ae5cd` for event codes `0x1f1`..`0x1f4`. Not compared with d2d yet |
+| `FUN_004ae400` | `unit_pos_spawn` | Naked: ESI the unit, no stack word, a plain `RET`, nothing handed back. Steps the unit's seed `{+0x20, +0x24}` through the `0x6ac690c5` multiply and adds the old high word, storing both back; the new low word mod 5 through the `0xcccccccd` divide picks one of five dwords at `0x6da5dc` as the record id. The unit's own type then selects its position twice over: types 2, 4 and 5 read the static path's `+0xc` / `+0x10` with no null check, the other types call `FUN_00648900` then `FUN_006488c0` on `+0x2c`, a null path answering 0. `FUN_004cdb40(unit, record id, x, y, 0, 1)` (`RET 0x10`) makes the unit; a nonzero answer goes through `FUN_00621ce0` twice with the arguments swapped between the two calls, then `FUN_004da000` and `FUN_004da620` with 1, and its `+0xc8` takes bit `0x40000`. Three call sites: `FUN_004af2e0` at `0x4af3b1`, `FUN_004af6a0` at `0x4af7f5` and `unit_client_event_hook` at `0x4ae5cd` for event codes `0x1f1`..`0x1f4`. | Not compared with d2d yet |
 
 ## The row and the seed
 
@@ -62,8 +62,10 @@ seen, a type-2, type-4 and type-5 unit on the static branch, type-3 and type-6
 units through the getters, a type-2 unit with a null path that faults, a null
 path through the getters, a spawn that answers zero, a seed whose high word
 carries into the new low and the maximum seed. Forty-five more are random at
-the default count. Each case also pins `ESP` against the stack the plain `RET`
-leaves and `EIP` at `emu.RET_MAGIC`.
+the default count. Every case that returns also pins `ESP` against the stack
+the plain `RET` leaves and `EIP` at `emu.RET_MAGIC`; the null-static-path case
+is an expected-fault check instead: the run faults on the read at `0x4ae480`,
+the model predicts that fault, and no return-state assertion runs for it.
 
 The five seeds were measured against the run rather than assumed: with the low
 word 0, 10, 8, 5 and 3 and a high word of 0 the new low words are `0x0`,

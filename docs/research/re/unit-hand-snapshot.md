@@ -26,9 +26,12 @@ the two id/owner pairs out of record +0xc/+0x14 and +0x10/+0x18.
 ## Reading
 
 The record is a seven-word snapshot: three vitals then, per hand, the skill id
-and the owning unit's pointer. `FUN_00643ad0` answers `node +0x34`, the unit that
-owns the skill node, and `-1` for a null node (0x643ada..0x643af4 asserts and
-exits); `FUN_00643ce0` answers `*(short *)node`, the skill id. A hand with no
+and the skill node's owner word. `FUN_00643ad0` answers `node +0x34`, an owner
+identifier matched by value, not by address: -1 for a player's own skill node
+(skills-frontier.md:122, items-mode-early.md:22) and the owner's id word
+otherwise (skills-frontier.md:124). It answers `-1` for a null node
+(0x643ada..0x643af4 asserts and exits); `FUN_00643ce0` answers `*(short *)node`,
+the skill id. A hand with no
 node therefore stores -1 and 0, which is what `skill_sync_readback` gates on: its
 left block jumps to the right block when record +0x10 is zero, so the empty arm's
 id 0 is the "nothing remembered" marker while the -1 owner is only ever read back

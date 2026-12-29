@@ -25,20 +25,22 @@ and answers 1 on the first equality.
     else:          buffer[EAX-1] = 0              ; the cut, as narrow_to_wide does
     ESI = wide_length(buffer)                     ; the widened set's length
     EAX = wide_length(EDI)                        ; the text's length
-    EAX <= 0: answer 0                            ; an empty text
+    ESI <= 0: skip the loop                       ; an empty set keeps EAX as the text length
     for ECX in 0 .. ESI-1:
       if word[EDI + EAX*2 - 2] == buffer[ECX]: answer 1
-    answer 0
+    answer 0                                      ; XOR AL,AL
 
 Three facts the disassembly fixes and the oracle pins:
 
 - The unit compared is the text's LAST one, read at `EDI + len*2 - 2`. An empty
   text (EAX 0) therefore reads the word BEFORE the text pointer, at `EDI - 2`;
   the callers' name buffers carry a real unit there, and the oracle plants one.
-- The widening is `narrow_to_wide`'s rule with a count of 20: a set of 20 or
-  more non-zero bytes whose 21st byte is 0 cuts its last word (`buffer[19] = 0`)
-  and, because the cut lands at index 20, stores over the low half of the stack
-  cookie at `[EBP-4]`. A set shorter than 20 leaves the cookie intact. The real
+- The widening is `narrow_to_wide`'s rule with a count of 20. A set of 20
+  non-zero bytes whose 21st byte is 0 writes the terminator slot `buffer[20]`,
+  past the 20-word frame buffer: in the real frame that store lands on the low
+  half of the stack cookie at `[EBP-4]`, and `buffer[19]` keeps its byte. Only
+  a non-zero 21st byte clears the word before the cursor (`buffer[19] = 0`, the
+  cut). A set shorter than 20 leaves the cookie intact. The real
   `__security_check_cookie` (0x681a48) compares ECX with `0x749de0` and jumps to
   its mismatch path (0x6889d6) otherwise, so a 20-byte set takes that path in
   the game; the oracle hooks the check, as label_compose.py does, and records
@@ -57,9 +59,9 @@ and `"sz"` at 0x6e0398 (label_compose.md records both; `"aeiou"` sits at
 The oracle hooks wide_length and the cookie check, runs the entry for real and
 compares the returned EAX, the set block and the text block against a model of
 the widening and the comparison above. The fixed cases cover the empty set, the
-empty text with a planted unit before it, a text with an interior NUL, a unit
-above 0xff, a set of 19, 20 and 21 characters, a set with an interior NUL and a
-set whose 21st byte is non-zero; random cases cover the rest. `--mutation-check`
+empty text with a planted unit before it, a unit above 0xff, a set of 19, 20
+and 21 characters, a set with an interior NUL and a set whose 21st byte is
+non-zero; random cases cover the rest. `--mutation-check`
 plants one defect per run; a mutant must be caught.
 
 `d2d` keeps its own label connectors (not compared).
@@ -210,9 +212,9 @@ def case(setb=(), units=(), pre=PRE):
 
 
 def fixed_cases():
-    """The empty set, the empty text, the interior NUL, the unit above 0xff,
-    the set at 19, 20 and 21 characters, the set with an interior NUL and the
-    set whose 21st byte is non-zero."""
+    """The empty set, the empty text, the unit above 0xff, the set at 19, 20 and
+    21 characters, the set with an interior NUL and the set whose 21st byte is
+    non-zero."""
     return [
         case(),                                                     # empty set, empty text
         case(setb=b"s", units=()),                                  # empty text, pre "s"

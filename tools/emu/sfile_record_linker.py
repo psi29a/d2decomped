@@ -21,9 +21,10 @@ and a null anchor, which is the generic splice.
   predecessor slot takes N's successor; the code then re-reads N's two words and
   gives the successor's +4 the raw BEFORE word; N's own words are cleared.
 - the mode-1 splice (a2 - 1 == 0, from `0x417dc1`): D is the anchor word or the
-  head slot; N.NEXT := D and N.BEFORE := [D].BEFORE (T). Then ECX turns to scratch
-  holding T and U = [D].BEFORE, so the write target is T + U when U is not
-  negative, T + D - F.BEFORE with F = [D] when U is, and ~T when T is negative.
+  head slot; N.NEXT := D and N.BEFORE := [D].BEFORE (T). U is the list object's
+  first word, read as ESI before ECX is overwritten with T, so the write target
+  is T + U when U is not negative, T + D - F.BEFORE with F = [D] when U is, and
+  ~T when T is negative.
   The node word goes there, then [D].BEFORE takes the raw first word — zero when
   it was NULL.
 - the generic splice (any other a2, from `0x417dd3`): S = [D]; N.NEXT := S and
@@ -117,7 +118,7 @@ def replay(get, put, ecx, a1, a2, a3, claim=None):
         put(node, anchor)
         t = get(anchor + BEFORE_FIELD)
         put(node + BEFORE_FIELD, t)
-        u = s32(get(ecx))                            # 0x417dd3: ECX is scratch here, holding T
+        u = s32(get(ecx))                            # U: the object's first word, read before ECX holds T
         if t >= 0x80000000:                          # negative T: ~T, U ignored
             write_at = wrap32(~t)
         elif u < 0 and claim != "offset_bias_skipped":
@@ -139,15 +140,17 @@ def replay(get, put, ecx, a1, a2, a3, claim=None):
 def strict_replay(words, track_set, ecx, a1, a2, a3, claim=None):
     """Replay over a candidate word dict; a read miss or an out-of-track write
     raises CaseFailure so the random draw can be rejected."""
+    work = dict(words)                            # a working copy: each write is read back
     writes = {}
 
     def get(addr):
-        return words[addr]                        # KeyError marks an untracked read
+        return work[addr]                         # KeyError marks an untracked read
 
     def put(addr, value):
         if addr not in track_set:
             raise CaseFailure(f"write at {addr:#x} leaves the tracked words")
-        writes[addr] = wrap32(value)
+        work[addr] = wrap32(value)
+        writes[addr] = work[addr]
 
     node = replay(get, put, ecx, a1, a2, a3, claim=claim)
     return node, writes
@@ -214,9 +217,9 @@ def _empty_head_complement_path(machine, seed):
 def _append_after_first_record(machine, seed):
     del seed
     obj, arena, slots, head, words, track = two_records(machine)
-    # T is the head's BEFORE word and U is that same word by 0x417df3, so the write
-    # lands at T + T; pick T so that sum is an arena word
-    words[wrap32(head + BEFORE_FIELD)] = wrap32(arena + 0x80 - words[head])
+    # T is the head's BEFORE word and U is the object's first word, zero here, so
+    # the write lands at T; pick T as an arena word
+    words[wrap32(head + BEFORE_FIELD)] = wrap32(arena + 0x80)
     return cfg_of(obj, arena, slots, words, (slots[2], 1, 0), "append after first record")
 
 

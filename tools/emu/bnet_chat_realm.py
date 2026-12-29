@@ -196,10 +196,10 @@ def fixed_specs():
         {"tag": "the zero-argument path", "arg": 0, "realm": 0, "state": 0,
          "pending": 0x555, "flags": 0xC, "tab1": 0xA1, "tab2": 0xA2,
          "tab3": 0xA3, "control": 0xA4, "busy": 7},
-        # the flag bits set with the record word wrong: the pair is read out of the record
-        {"tag": "the flag bits with the record word wrong", "arg": 0, "realm": 1,
+        # the flag bits set with the pending control and the busy word set
+        {"tag": "the flag bits with the pending control set", "arg": 0, "realm": 1,
          "state": 0, "pending": 0x555, "flags": 0xC, "tab1": 0xA1, "tab2": 0xA2,
-         "tab3": 0xA3, "control": 0xA4, "busy": 7, "record_word": 0xC},
+         "tab3": 0xA3, "control": 0xA4, "busy": 7},
     ]
 
 
@@ -236,20 +236,19 @@ def plant(machine, spec):
     for address, value in planted(spec):
         machine.w32(address, value & MASK)
     flags = spec["flags"] & 0xFFFF
-    if mutation == "record_word_wrong":
-        flags = (flags ^ 0xC) & 0xFFFF
     machine.mu.mem_write(spec["record"] + FLAG_WORD, flags.to_bytes(2, "little"))
 
 
 def model(spec):
     """The calls the branches make, in order: the realm check, then the arm it picks."""
     calls = []
-    if spec["arg"] & MASK:
+    arg_set = bool(spec["arg"] & MASK)
+    if mutation == "argument_test_inverted":
+        arg_set = not arg_set
+    if arg_set:
         calls.append(("realm",))
         realm_down = not spec["realm"]
-        if mutation == "argument_test_inverted":
-            realm_down = bool(spec["realm"])
-        elif mutation == "realm_test_inverted":
+        if mutation == "realm_test_inverted":
             realm_down = bool(spec["realm"])
         if realm_down:
             text = TEXT_REALM_DOWN
@@ -298,6 +297,8 @@ def model(spec):
     if close:
         calls.append(("close_all",))
     flags = spec["flags"] & 0xFFFF
+    if mutation == "record_word_wrong":
+        flags = (flags ^ 0xC) & 0xFFFF       # a wrong flag word read
     pair = bool(flags & 0x8) and bool(flags & 0x4)
     if mutation == "flag_bit_widened":
         pair = bool(flags & 0xC)
@@ -366,14 +367,19 @@ class Rig:
         self.events.append(("text", self.seen_text))
         return TEXT_POINTER
 
+    def text_argument(self, machine):
+        """The id the getter resolved, or the bad ECX when the pointer is not its answer."""
+        ecx = machine.mu.reg_read(UC_X86_REG_ECX) & MASK
+        return self.seen_text if ecx == TEXT_POINTER else ("bad_text_pointer", ecx)
+
     def on_message_box(self, machine):
         """The text argument is the pointer the getter returned, which stands for the id."""
-        self.events.append(("message_box", self.seen_text,
+        self.events.append(("message_box", self.text_argument(machine),
                             machine.mu.reg_read(UC_X86_REG_EDX) & MASK))
         return 0
 
     def on_reopen(self, machine):
-        self.events.append(("reopen", self.seen_text,
+        self.events.append(("reopen", self.text_argument(machine),
                             machine.mu.reg_read(UC_X86_REG_EDX) & MASK))
         return 1
 
@@ -417,12 +423,6 @@ def check_one(machine, rig, spec):
     if machine.r16(spec["record"] + FLAG_WORD) != spec["flags"] & 0xFFFF:
         diffs.append(f"the flag word left at {machine.r16(spec['record'] + FLAG_WORD):#x}, "
                      f"the model wants {spec['flags'] & 0xFFFF:#x}")
-    # the body reads the flag word out of the record, so a wrong word steers the pair test
-    if spec["arg"] & MASK and mutation == "record_word_wrong":
-        flags = (spec["flags"] ^ 0xC) & 0xFFFF
-        pair = bool(flags & 0x8) and bool(flags & 0x4)
-        if not pair:
-            diffs.append("the record word read as the wrong pair, so the tab enables should run")
     # the realm-up arm zeroes the state word, so the expected value is the model's own
     left = spec["state"] & MASK
     if spec["arg"] & MASK and spec["realm"] and mutation != "realm_up_state_kept":

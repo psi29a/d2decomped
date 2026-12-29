@@ -32,9 +32,12 @@ error 0x100 when the budget ended negative and 0x101 when the written run
 including the NUL exceeds the room; both go through the assert pair and
 `exit(-1)`.
 
-## The two error branches are unreachable
+## The two error branches
 
-Neither report can fire on any input, and the copy's own guards are why. A
+For any nonnegative room, neither report can fire, and the copy's own guards
+are why. A negative room (stack word 0xffffffff) makes the budget negative
+before the loop and reports 0x100; whether the caller can pass one is not
+established here. A
 plain byte charges one unit and writes one byte, a named escape charges two and
 writes two, and a truncated `\xHH` charges two units (the source byte plus the
 marker) while writing only the marker. That last case is what keeps the written

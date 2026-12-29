@@ -28,8 +28,8 @@ stores the value at `DAT_00778f20` and answers 1. `FUN_00515530` is
 `sample_create` (src-frontier.md:196, verified by tools/emu/sample_create.py):
 ECX the flags, EDX a payload stored at `DAT_00881804`, and the sample it
 answers with. So this function stores its argument at `DAT_008817a0`, hands the
-DirectSound object to the api-table setter as the payload of a flags-1 sample,
-and keeps that sample in `DAT_00881794` — the word `music_playing`
+DirectSound object to the api-table setter, then creates a flags-1 sample whose
+payload is the original argument and keeps that sample in `DAT_00881794` — the word `music_playing`
 (`FUN_00514840`) tests and the Ctrl+M path clears (d2win-messages.md:167). The
 api-table setter's own write of `DAT_00778f20` belongs to it, not here: this
 function ignores its answer.

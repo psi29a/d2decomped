@@ -162,7 +162,7 @@ def model(cfg, claim=None):
         log.append(("glide", cfg["texture"], table[-1], 3, PALETTE))
     log.append(("free", out_word, ".\\Src\\glDebugFont.cpp", FREE_LINE))
     if claim == "free_line_changed":
-        log[-1] = ("free", out_word, FILE_STRING, ALLOC_LINE)
+        log[-1] = ("free", out_word, log[-1][2], ALLOC_LINE)
     if claim == "out_word_dropped":
         out_word = cfg["preset"]
     if claim == "glyph_stride_dropped":
@@ -172,10 +172,7 @@ def model(cfg, claim=None):
     if claim == "table_stride_dropped":
         table = [table[0]] * GLYPHS
     if claim == "texture_id_ignored":
-        log = [(kind, 0 if kind == "glide" else value) if kind == "glide"
-               else (kind, value, 0 if index == 1 else rest, *rest[2:])
-               for kind, value, index, *rest in [(entry[0], *entry[1:2], entry[2], *entry[3:])
-                                                 for entry in log]]
+        log = [(entry[0], 0, *entry[2:]) if entry[0] == "glide" else entry for entry in log]
     if claim == "mip_level_changed":
         log = [(entry[0], entry[1], entry[2], 0 if entry[0] == "glide" else entry[3],
                 *(entry[4:])) if entry[0] == "glide" else entry for entry in log]

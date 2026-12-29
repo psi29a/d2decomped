@@ -140,6 +140,9 @@ def fixed_specs():
         # the last row, mode 1, flags already carrying 0x20 and 0x04
         {"rows": plain, "index": 2, "unit": 3, "mode": 1, "path": 0x44,
          "flags": 0x24, "row_flag": 1, "test_byte": 0x08, "x": 0x44, "y": 0x55, "z": 3, "words": WORDS},
+        # the last row's tested byte (9) misses a 0x02 mask but would hit 0x03
+        {"rows": plain, "index": 2, "unit": 3, "mode": 1, "path": 0x45,
+         "flags": 0, "row_flag": 0, "test_byte": 0x02, "x": 0x45, "y": 0x56, "z": 4, "words": WORDS},
         # no rows planted: the count gate turns the index away before the lookup
         {"rows": (), "index": 0, "unit": 3, "mode": 0, "path": 0x55,
          "flags": 0, "row_flag": 0, "test_byte": 0x04,
@@ -399,6 +402,7 @@ def check_one(machine, rig, spec):
     case = build(machine, spec)
     rig.reset(spec)
     machine.w32(TABLE, case["table"])
+    machine.mu.mem_write(TEST_BYTE, bytes([spec["test_byte"] & 0xFF]))
     for slot, word in enumerate(case["words"]):
         machine.w32(FIELD_TABLE + 8 * slot, word)
     try:

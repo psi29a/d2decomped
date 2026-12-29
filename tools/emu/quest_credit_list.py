@@ -267,7 +267,7 @@ def fixed_cases():
         case_of(ids=[0x22], miss=(0x22,), seed=4),
         # a zero voice id: the credit runs and the voice does not
         case_of(ids=[0x11], voice=0, seed=5),
-        # three members: a hit, a miss and one already done
+        # three members: a lookup miss and two already credited (the slot is preset)
         case_of(ids=[0x11, 0x22, 0x33], count=3, miss=(0x22,), preset=(slot,), seed=6),
         # a zero count with a member present: the walk still stops
         case_of(ids=[0x11], count=0, seed=7),

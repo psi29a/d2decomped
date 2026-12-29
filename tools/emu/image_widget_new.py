@@ -5,7 +5,7 @@ r"""Verify FUN_004fd770 (image_widget_new) in stock game.exe 1.14d.
 
 # gaps-runs: 004fd770
 
-FUN_004fd770 (`0x4fd770..0x4fd815`, 165 bytes, fastcall ECX and EDX plus five
+FUN_004fd770 (`0x4fd770..0x4fd818`, 168 bytes, fastcall ECX and EDX plus five
 stack dwords at [EBP+8]/[EBP+C]/[EBP+10]/[EBP+14]/[EBP+18], `ret 0x14`) builds
 the kind-13 control that char-create-table.md's record processor sends to it;
 `.\Src\D2WinImage.cpp` is the source tag it passes.

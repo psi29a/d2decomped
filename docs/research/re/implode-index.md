@@ -36,9 +36,9 @@ one from the running total of that pair's hash and storing `i - W - 0x27cc` at
 out ascending, which is the order `FUN_006b0d90` (storm-file.md) walks it in.
 
 The `MOV CX,[EAX]` at 0x6b1321 reloads ECX with the running total, so the slot index
-is that total less one while the count bucket stays 4*b0 + 5*b1. The two indexes
-therefore disagree whenever b0 and b1 differ; the oracle pins the disagreement as
-observed rather than reading it as a bug. Both loops are do-while, so an empty or
+is that total less one while the count bucket stays 4*b0 + 5*b1. The two indexes are
+different calculations — one is the pair's count bucket, the other the running
+total — and the oracle pins both as observed rather than reading either as a bug. Both loops are do-while, so an empty or
 inverted range still processes exactly one pair: the count pass at start and the
 position pass at end-1.
 

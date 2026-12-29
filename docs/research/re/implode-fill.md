@@ -9,7 +9,7 @@ Traced 2026-12-22 with tools/emu/implode_fill.py. 110 bytes, two call sites.
 | 006b11a0 | `MOV EDX,[ESP+4]` | the first stack word becomes the destination |
 | 006b11a4..11b1 | `PUSH EBX` / `PUSH ESI` / `PUSH EDI` / `PUSH EBP` | frame, the four saved registers |
 | 006b11a6 | `XOR EBX,EBX` | BL = 0, so the upper bytes of EBX are clear |
-| 006b11a8 | `MOV ESI,[ESP+0x14]` | past the four pushes this is the third stack word: the size |
+| 006b11a8 | `MOV ESI,[ESP+0x14]` | past the two pushes (EBX, ESI) this is the third stack word: the size |
 | 006b11ad | `MOV BL,[ESP+0x14]` | BL = the second stack word, the fill byte |
 | 006b11b2..11b6 | `MOV EBP,ESI` / `SHR EBP,2` | EBP = the dword count |
 | 006b11b9..11c5 | `MOV EAX,EBX` / `SHL ECX,0x10` / `OR EAX,ECX` / `SHL EAX,8` / `OR EAX,ECX` / `OR EAX,EBX` | EAX = the byte repeated four times, `b * 0x01010101` |
@@ -34,8 +34,9 @@ empty store.
 
 The four `POP`s restore EBX, ESI, EDI and EBP to the values the caller had, so they
 read back as the caller left them. EAX holds the fill dword, ECX holds `b << 16`
-when the tail path does not run and zero when it does, and EDX points past the
-dwords written — a size under four leaves it at the destination.
+only for a zero size (otherwise the dword loop's `REP STOSD` consumes it to zero),
+and EDX moves over the complete dwords only: a size under four leaves it at the
+destination.
 
 Two call sites, both clearing a buffer with a fill byte of zero: `implode_main_loop`
 (`FUN_006b0a10`) at `0x6b0a55` pushes a size of `0x800`, zero and the destination

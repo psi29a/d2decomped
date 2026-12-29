@@ -23,7 +23,7 @@ anchor, which is the generic splice.
 | 00417dac..ba | `MOV EDX,[EAX]` / `MOV ESI,[EAX+4]` / `MOV [EDX+4],ESI` / `MOV [EAX],0` / `MOV [EAX+4],0` | after that store the code re-reads N's two words and hands them back raw: the successor's +4 takes the encoded BEFORE word as written, then N's words are cleared |
 | 00417dc1..d1 | `MOV EDX,[EBP+0x10]` / `TEST` / `JNZ` / `LEA EDX,[ECX+4]` / `MOV ESI,[EBP+0xc]` / `SUB ESI,1` / `JZ 00417de9` | D is the anchor word or the head slot; a mode word of 1 takes the mode-1 splice at 0x417de9 |
 | 00417dd3..e6 | `MOV ECX,[EDX]` / `MOV [EAX],ECX` / `MOV ESI,[ECX+4]` / `MOV [EAX+4],ESI` / `MOV [ECX+4],EBX` / `POP...` / `MOV [EDX],EAX` / `RET 0xc` | the generic splice for any other mode word: S = [D]; N.NEXT := S and N.BEFORE := [S].BEFORE put N between D and S; [S].BEFORE takes the raw record word — zero when the record was NULL — and [D] takes N |
-| 00417de9..f3 | `MOV [EAX],EDX` / `MOV ESI,[EDX+4]` / `MOV [EAX+4],ESI` / `MOV ESI,[ECX]` / `MOV ECX,[EDX+4]` | the mode-1 splice: N.NEXT := D and N.BEFORE := T = [D].BEFORE; ECX then turns to scratch holding T and U is read from [D].BEFORE, the same word |
+| 00417de9..f3 | `MOV [EAX],EDX` / `MOV ESI,[EDX+4]` / `MOV [EAX+4],ESI` / `MOV ESI,[ECX]` / `MOV ECX,[EDX+4]` | the mode-1 splice: N.NEXT := D and N.BEFORE := T = [D].BEFORE; U is the object's first word, read as ESI before ECX is overwritten with T |
 | 00417df6..805 | `TEST` / `JGE 00417e08` / `NOT ECX` / `MOV [ECX],EAX` / `MOV [EDX+4],EBX` | T negative ignores U: the node word goes to ~T, then [D].BEFORE takes the raw record word |
 | 00417e08..1e | `TEST ESI,ESI` / `JGE 00417e13` / `MOV EDI,[EDX]` / `SUB/ADD` or `ADD ECX,ESI` / `MOV [ECX],EAX` / `MOV [EDX+4],EBX` | T non-negative: U negative reads F = [D] and writes to T + D − F.BEFORE; U not negative writes to T + U. The raw record word lands in [D].BEFORE, so a NULL record stores 0 there rather than the head pointer |
 
@@ -32,11 +32,10 @@ anchor, which is the generic splice.
 The list is circular and the head's BEFORE word tracks the newest record, which
 is what storm-file.md:70's "newest first" inserts against. The difference from
 `sfile_list_linker` is where the mode-1 write target's second term comes from:
-`FUN_00417b80` reads the object's +0 word, while this copy leaves ECX holding T
-at `0x417df3` and reads U from `[D].BEFORE`, the word it has just stored into
-N.BEFORE. With D the head slot on the constructor's path, T and U are the same
-word, so the target is T + T; with a negative T the `NOT` arm writes to ~T and
-ignores U. The raw-record-word stores in [D].BEFORE mean a NULL record writes 0
+`FUN_00417b80` reads the object's +0 word, while this copy reads U from the
+object's first word as ESI at `0x417df3` (before `MOV ECX,[EDX+4]` overwrites
+ECX with T); with the object word at zero, U is zero and the target is T. With
+a negative T the `NOT` arm writes to ~T and ignores U. The raw-record-word stores in [D].BEFORE mean a NULL record writes 0
 where a live record writes its own pointer, and the mode-1 splice with T = 0
 writes through address 0 — reachable when the unlink block has just cleared the
 head's words on a NULL-record call. Whichever exit runs, EAX leaves holding N

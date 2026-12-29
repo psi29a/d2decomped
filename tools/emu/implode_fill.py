@@ -68,8 +68,9 @@ therefore fills one, two or three bytes.
 
 The four `POP`s restore EBX, ESI, EDI and EBP to the zeros `Emu.call` writes
 before the call, so those four registers read back as zero.  EAX holds the fill
-dword, ECX holds `(b << 16)` when the tail path does not run and zero when it
-does, EDX points past the bytes written and ESP is where the call left it.
+dword, ECX holds `b << 16` only for a zero size (the dword loop's `REP STOSD`
+consumes it to zero otherwise), EDX moves over the complete dwords only and ESP
+is where the call left it.
 
 storm-file.md:438 lists it among the PKWARE implode helpers as "A fill with one
 byte, dwords then bytes".  `XrefsTo 0x6b11a0` on 2026-12-22 lists two call
@@ -130,6 +131,7 @@ def fixed_cases():
         (0x41, 3, "three bytes"),
         (0x41, 4, "one dword"),
         (0x41, 5, "a dword and a byte"),
+        (0x41, 6, "a dword and two bytes"),
         (0x41, 7, "a dword and three bytes"),
         (0x41, 8, "two dwords"),
         (0x00, 9, "the fill byte 0"),

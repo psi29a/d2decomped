@@ -232,6 +232,8 @@ class Rig:
             raise SystemExit(f"FUN_{FUNC:08x} left the stack dirty")
         if self.fatals:
             return ("abort", self.fatals[-1], self.reported, self.sprintf)
+        if self.sprintf is not None:
+            return ("null", result, self.reported, self.sprintf)
         return ("copy", result, self.reported, self.sprintf)
 
 
@@ -248,17 +250,17 @@ def verify(rig, text, room, quote, mutation=None):
     want_outcome, want_body, want_error = model(text, room, quote, mutation)
     outcome, result, reported, sprintf = rig.run(output, planted, room, quote)
 
+    if outcome != want_outcome:
+        return f"room {room}: the call answered {outcome}, the model wants {want_outcome}"
     if outcome == "abort":
-        if result != "abort":
-            return f"room {room}: expected the internal error 0x{want_error:x}, the call returned"
-        if want_error is not None and reported and reported[-1] != want_error:
+        if reported and reported[-1] != want_error:
             return f"room {room}: reported 0x{reported[-1]:x} want 0x{want_error:x}"
         return None
     if outcome == "null":
         window = min(OUT_SIZE, room + 8)
         got = bytes(rig.machine.read(output, window))
         want_window = (want_body + FILLER * window)[:window]
-        if result != "copy" or got != want_window:
+        if got != want_window:
             return f"room {room}: snprintf wrote {got!r} want {want_window!r}"
         return None
 

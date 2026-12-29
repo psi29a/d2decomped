@@ -72,7 +72,7 @@ from pathlib import Path
 
 from unicorn.x86_const import (UC_X86_REG_EAX, UC_X86_REG_EBX, UC_X86_REG_EBP,
                                UC_X86_REG_ECX, UC_X86_REG_EDX, UC_X86_REG_EIP,
-                               UC_X86_REG_ESP)
+                               UC_X86_REG_ESI, UC_X86_REG_ESP)
 
 import emu
 
@@ -115,6 +115,8 @@ NODE_STEP = 7                 # how much each dword of that region adds
 NODE_REGION = 0x400000        # the rig's node region size
 NODE_BIAS = 0x100000          # where the node table sits inside that region
 OWNER_OFFSET = 4              # the node's owner word, four bytes past its address
+NODE_RAMP = b"".join(((NODE_FILL + index * NODE_STEP) & MASK).to_bytes(4, "little")
+                           for index in range(NODE_REGION // 4))
 
 MUTATIONS = ("sign_test_dropped", "sign_test_inverted", "decode_dropped",
              "take_header_wrong", "no_slot_code_wrong", "past_count_code_wrong",
@@ -339,13 +341,13 @@ class Rig:
         machine.w32(FLOOR_BUFFER_WORD, self.floor)
         machine.hook(DECODE, self.on_decode, 0)
         machine.hook(TAKE_SLOT, self.on_take, 0)
-        machine.hook(MARK_USED, self.on_mark, 1)
+        machine.hook(MARK_USED, self.on_mark, 0)
         machine.hook(ASSERT_ADDRESS, self.on_assert, 0)
         machine.hook(REPORT, self.on_report, 0)
         machine.hook(EXIT_NOW, self.on_exit, 1)
         self.fake(DOWNLOAD_SLOT, "grTexDownloadMipMap", 4, self.on_download)
         self.fake(SOURCE_SLOT, "grTexSource", 4, self.on_source)
-        machine.hook(0x509460, self.on_combine, 1)
+        machine.hook(0x509460, self.on_combine, 0)
 
     def fake(self, slot, name, nstack, handler):
         """Point a Glide function pointer at a stub of this rig's.
@@ -362,12 +364,9 @@ class Rig:
         self.events = []
         self.spec = spec
         plant(self.machine, self.block, spec)
-        # a ramp across the region, so a wrong index or stride shows up in the
-        # value the Glide calls are logged with
-        ramp = bytearray()
-        for index in range(NODE_REGION // 4):
-            ramp += ((NODE_FILL + index * NODE_STEP) & MASK).to_bytes(4, "little")
-        self.machine.mu.mem_write(self.nodes, bytes(ramp))
+        # the same ramp every case, built once, so a wrong index or stride shows
+        # up in the value the Glide calls are logged with
+        self.machine.mu.mem_write(self.nodes, NODE_RAMP)
 
     def on_decode(self, machine):
         # EAX is the destination the body loaded from the pixel-buffer word
@@ -408,10 +407,8 @@ class Rig:
 
     def on_combine(self, machine):
         # the bind tail-jumps here after POP ESI, so the word on the stack is the
-        # caller's return address; replacing it ends the run at emu.RET_MAGIC
-        sp = machine.mu.reg_read(UC_X86_REG_ESP)
+        # caller's return address; the stub's own RET ends the run at emu.RET_MAGIC
         self.events.append(("combine", machine.mu.reg_read(UC_X86_REG_ECX)))
-        machine.w32(sp, emu.RET_MAGIC)
         return 0
 
 
@@ -455,26 +452,20 @@ def check_one(machine, rig, spec):
     if left != want_id & 0xFFFF:
         diffs.append(f"the block's id word left at {left:#x}, the model wants "
                      f"{want_id & 0xFFFF:#x}")
-    # the bind pushes ESI and tail-jumps to the state setter, whose hook pops the
-    # address the JMP pushed; a fatal case leaves the diagnostic trio's own
-    # ADD ESP,0xc behind as well, so its stack ends four bytes higher
+    # both hooks pop no stack argument: the mark-used call site at 0x50fc74 pushes
+    # none, and the tail jump to the state setter runs after POP ESI, so every
+    # path ends level with the entry
     entry = emu.STACK + emu.STACK_SIZE - 0x1000
-    # the tail jump's hook pops the address the JMP pushed, so a run that
-    # reaches the state setter ends four bytes above the entry; a case whose
-    # slot raise jumps to the shared diagnostic leaves its reason code behind
-    # and ends eight bytes higher
-    # the mark-used hook is registered to pop one argument while the call site at
-    # 0x50fc74 pushes none, so a run that reaches it ends four bytes above the
-    # entry; a run that binds directly ends level with it
-    want_esp = entry + (8 if any(c[0] == "mark" for c in rig.events) else 4)
     esp = mu.reg_read(UC_X86_REG_ESP)
-    if esp != want_esp:
-        diffs.append(f"ESP left at {esp:#x}, the model wants {want_esp:#x}")
+    if esp != entry:
+        diffs.append(f"ESP left at {esp:#x}, the model wants {entry:#x}")
     if mu.reg_read(UC_X86_REG_EIP) != emu.RET_MAGIC:
         diffs.append(f"the run stopped at {mu.reg_read(UC_X86_REG_EIP):#x}")
-    for name, register in (("EBX", UC_X86_REG_EBX), ("EBP", UC_X86_REG_EBP)):
+    for name, register in (("EBX", UC_X86_REG_EBX), ("EBP", UC_X86_REG_EBP),
+                           ("ESI", UC_X86_REG_ESI)):
         if mu.reg_read(register) != 0:
-            diffs.append(f"{name} came back as {mu.reg_read(register):#x}")
+            diffs.append(f"{name} came back as {mu.reg_read(register):#x}, "
+                         f"the model wants 0x0")
     # the node read leaves EDX holding the sign-extended id times five (LEA
     # EDX,[EAX+EAX*4] then LEA EDX,[EAX+EDX*4]), and nothing reloads it before
     # the tail jump

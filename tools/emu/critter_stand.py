@@ -275,7 +275,8 @@ def main():
     parser.add_argument("--exe", type=Path,
                         help="game.exe 1.14d (default: bin/game.exe in the data folder emu.py finds)")
     parser.add_argument("--seed", type=int, default=1)
-    parser.add_argument("--count", type=int, default=24, help="random cases after the fixed ones")
+    parser.add_argument("--count", type=int, default=24,
+                        help="total cases, the fixed ones included")
     parser.add_argument("--mutation-check", action="store_true",
                         help="plant one defect per run and require the cases to catch it")
     args = parser.parse_args()
@@ -289,7 +290,7 @@ def main():
     difference = compare(rig, args.seed, args.count)
     if difference:
         raise SystemExit(f"FAIL {difference}")
-    print(f"ok: {len(fixed_cases()) + args.count} calls of FUN_{FUNC:08x} critter_stand")
+    print(f"ok: {max(args.count, len(fixed_cases()))} calls of FUN_{FUNC:08x} critter_stand")
 
     if args.mutation_check:
         for mutation in MUTATIONS:

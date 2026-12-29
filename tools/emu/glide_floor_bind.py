@@ -432,6 +432,7 @@ class Rig:
             self.machine.w32(address, value & MASK)
         self.machine.mu.mem_write(self.tile, TILE_FILL_BYTES)
         self.machine.w32(self.tile + TILE_ID, spec["id"] & 0xFFFF)
+        self.tile_before = bytes(self.machine.read(self.tile, TILE_SIZE))
         # a ramp across the region, so a wrong index or stride shows up in the
         # value the Glide calls are logged with
         self.machine.mu.mem_write(self.nodes, NODE_RAMP)
@@ -501,7 +502,7 @@ def check_one(machine, rig, spec):
     mu = machine.mu
     # the tile keeps its fill everywhere but the word the bind writes
     tile = bytes(machine.read(rig.tile, TILE_SIZE))
-    expected = bytearray(tile)
+    expected = bytearray(rig.tile_before)
     for offset, value in want.tile_writes.items():
         expected[offset:offset + 2] = (value & 0xFFFF).to_bytes(2, "little")
     if tile != bytes(expected):

@@ -98,8 +98,8 @@ class CaseFailure(Exception):
     pass
 
 
-def model(records, scripts, mutation=None):
-    """(result, answer_word, cursor_word, log) for one case.
+def model(records, scripts, mutation=None, end=0):
+    """(result, answer_word, cursor_word, log) for one case; end is the caller's end word.
 
     records[i] is the byte size of step i; scripts[i] is the scripted
     (header_word, limit, unit, insert_result, item_flags, runeword_row) of
@@ -120,12 +120,11 @@ def model(records, scripts, mutation=None):
         Only the first step looks at the header's answer; the loop calls it
         without testing the result, so a -1 there changes nothing.
         """
-        size = size_of(index)
-        log.append(("header", cursor, size))
+        log.append(("header", cursor, end - cursor))
         if first and script(index)[0] == -1 and mutation != "header_minus1_ignored":
             return False
         unit = script(index)[2]
-        log.append(("from_record", cursor, size))
+        log.append(("from_record", cursor, end - cursor))
         if unit is None:
             return None
         steps.append(index)
@@ -221,21 +220,21 @@ def random_case(rng):
 def fixed_cases():
     """(records, scripts): the edges the disassembly's branches turn on."""
     u = lambda i: UNIT_AREA + 0x100 * i
-    good = lambda i: (0, 0, u(i), 1, 0, 0)
+    good = lambda i, limit=0: (0, limit, u(i), 1, 0, 0)
     return [
-        ([], [(-1, 0, None, 0, 0, 0)]),                       # the first header answers -1
-        ([3], [good(0)]),                                     # limit 0: the later steps are skipped
-        ([3], [(0, 1, u(0), 1, 0, 0)]),                       # limit 1, the second record missing
-        ([3], [(0, 1, u(0), 1, FLAG_RUNEWORD, 0x6E0000)]),    # a runeword answer with a row
-        ([3], [(0, 1, u(0), 1, FLAG_RUNEWORD, 0)]),           # flagged, no row: put back
-        ([3], [(0, 0, None, 1, 0, 0)]),                       # a null item on the first step
-        ([3, 3], [good(0), good(1)]),                         # two steps, both good
-        ([3, 3], [good(0), (-1, 0, None, 1, 0, 0)]),          # the second header fails: no free
-        ([3, 3], [good(0), (0, 0, None, 1, 0, 0)]),           # a null item later: the answer freed
-        ([3, 3], [good(0), (0, 0, u(1), 0, 0, 0)]),           # the insert fails: the answer freed
-        ([3, 3, 3], [good(0), good(1), good(2)]),             # a batch that fills its limit
+        ([], [(-1, 0, None, 0, 0, 0)]),                        # the first header answers -1
+        ([3], [good(0)]),                                      # limit 0: the later steps are skipped
+        ([3], [(0, 1, u(0), 1, 0, 0)]),                        # limit 1, the second record missing
+        ([3], [(0, 0, u(0), 1, FLAG_RUNEWORD, 0x6E0000)]),     # a runeword answer with a row
+        ([3], [(0, 0, u(0), 1, FLAG_RUNEWORD, 0)]),            # flagged, no row: put back
+        ([3], [(0, 0, None, 1, 0, 0)]),                        # a null item on the first step
+        ([3, 3], [good(0, 1), good(1)]),                       # two steps, both good
+        ([3, 3], [good(0, 1), (-1, 0, u(1), 1, 0, 0)]),        # a -1 header later changes nothing
+        ([3, 3], [good(0, 1), (0, 0, None, 1, 0, 0)]),         # a null item later: the answer freed
+        ([3, 3], [good(0, 1), (0, 0, u(1), 0, 0, 0)]),         # the insert fails: the answer freed
+        ([3, 3, 3], [good(0, 2), good(1), good(2)]),           # a batch that fills its limit
         ([3, 3], [(0, 0, u(0), 1, FLAG_RUNEWORD, 0), good(1)]),   # the tail reads the answer
-        ([3, 3], [good(0), (0, 0, u(1), 1, FLAG_RUNEWORD, 0)]),   # a later step's flag ignored
+        ([3, 3], [good(0, 1), (0, 0, u(1), 1, FLAG_RUNEWORD, 0)]),   # a later step's flag ignored
     ]
 
 
@@ -255,7 +254,7 @@ class Rig:
         machine.hook(FROM_RECORD, self.on_from_record, 6)
         machine.hook(STUB, self.on_stub, 0)
         machine.hook(SET_MODE, self.on_set_mode, 2)
-        machine.hook(UNIT_ID, self.on_unit_id, 5)
+        machine.hook(UNIT_ID, self.on_unit_id, 0)
         machine.hook(INSERT, self.on_insert, 7)
         machine.hook(ITEM_FLAGS, self.on_item_flags, 1)
         machine.hook(RUNEWORD, self.on_runeword, 1)
@@ -274,7 +273,7 @@ class Rig:
         script = self.script(index)
         machine.w32(reader, script[0] & 0xFFFFFFFF)
         machine.w32(reader + 0x14, script[1] & 0xFFFFFFFF)
-        self.log.append(("header", self.cursor, self.size(index)))
+        self.log.append(("header", machine.arg(0), machine.arg(1)))
         return 1
 
     def on_stub(self, machine):
@@ -290,7 +289,7 @@ class Rig:
         index = self.step - 1
         script = self.script(index)
         machine.w32(machine.arg(4), self.size(index))
-        self.log.append(("from_record", self.cursor, self.size(index)))
+        self.log.append(("from_record", machine.arg(0), machine.arg(1)))
         return self.cells.get(script[2], script[2] or 0)
 
     def size(self, index):
@@ -354,6 +353,7 @@ class Rig:
         machine.w32(cursor_cell, 0)
         end_cell = machine.alloc(4)
         machine.w32(end_cell, UNIT_AREA + 0x1000)
+        self.end_cell = end_cell
         # param4 is the client record: the function reads its +0xc for the unit id
         record = machine.alloc(0x40)
         result = machine.call(FUNC, answer_cell, cursor_cell, end_cell, record,
@@ -369,8 +369,9 @@ class Rig:
 
 def verify(rig, records, scripts, mutation=None):
     """Runs one case on game.exe and compares it with the model."""
-    want_result, want_answer, want_cursor, want_log = model(records, scripts, mutation)
     result, answer, cursor, log = rig.run(records, scripts)
+    want_result, want_answer, want_cursor, want_log = model(records, scripts, mutation,
+                                                           end=rig.end_cell)
     if result != want_result:
         return f"result {result} want {want_result}"
     if want_answer is None:

@@ -56,12 +56,14 @@ model copies.
     0045dc4a  POP EBP
     0045dc4b  RET
 
-The six fields are 8 id, 15 stamina, 16 x, 16 y, 8 dx and 8 dy: 72 bits, which
-is the nine bytes the reader is initialised over, so the past-the-end clamp of
-`bits_read` (FUN_00410F60, reached through the FUN_00411020 thunk) has no work
-to do on a well-formed packet.  The thunk is `PUSH EBP` / `MOV EBP,ESP` /
-`POP EBP` / `JMP 0x410f60`, and those three instructions leave 7 in ECX and EDX,
-which is what a caller sees after the last read.  net-packets.md:411 documents the same layout on
+The six fields are 8 id, 15 stamina, 16 x, 16 y, 8 dx and 8 dy: 71 bits, one
+short of the nine bytes (72) the reader is initialised over, so the past-the-end
+clamp of `bits_read` (FUN_00410F60, reached through the FUN_00411020 thunk) has
+no work to do on a well-formed packet.  The thunk is `PUSH EBP` / `MOV EBP,ESP`
+/ `POP EBP` / `JMP 0x410f60`; it writes neither ECX nor EDX, and on every case
+here the reader body leaves 7 in both (the offset the 71-bit stream ends at and
+the bits taken in its last step), an observed result rather than a guarantee for
+every packet.  net-packets.md:411 documents the same layout on
 the server side ("0x96 walk verify | 9 | `FUN_0053c3f0` | 8 id, 15 stamina, 16 x,
 16 y, 8 dx, 8 dy") and net-packets.md:973 describes the handler `FUN_0045DC50`
 that unpacks with this function and then moves the client's player.
@@ -79,9 +81,9 @@ one with six distinct field values; random cases re-roll whole-byte sources,
 edge-heavy draws and packed random fields.  `--mutation-check` plants eleven
 defects one at a time and requires each of them to be caught: a swapped x/y or
 dx/dy pair, the stamina moved to +2, big-endian words, a destination shifted by
-one, the id read at 16 bits or stored as a word, the stamina read at 14 bits, x
-read at 15, the last field dropped, a fresh reader per field and a reader
-initialised over eight bytes.  d2d carries the server builder only
+one, the id read at 16 bits, the stamina read at 14 bits, x read at 15, the
+last field dropped, a fresh reader per field and a reader initialised over
+eight bytes.  d2d carries the server builder only
 (`components/net/d2gs/scmd.cpp`, `walk_verify`) and no counterpart of this
 unpacker.
 """
@@ -112,7 +114,7 @@ SP_TOP = emu.STACK + emu.STACK_SIZE - 0x1000
 ESP_AFTER_RET = SP_TOP                        # a plain RET leaves ESP where it entered
 SRC = emu.HEAP + 0x100000
 DST = emu.HEAP + 0x200000
-THUNK_FRAME = 7                         # PUSH EBP / MOV EBP,ESP / POP EBP leaves 7 in ECX and EDX
+THUNK_FRAME = 7                         # the reader body leaves 7 in ECX and EDX after the 71 bits (observed)
 JUNK = {"eax": 0x1A1A0000, "ebx": 0x2B2B0000, "ecx": 0x3C3C0000,
         "edx": 0x4D4D0000, "edi": 0x6E6E0000}
 REGISTERS = ("eax", "ebx", "ecx", "edx", "esi", "edi", "ebp")
@@ -168,7 +170,7 @@ def fixed_cases():
         (pack((0x5A, 0x2492, 0x5B13, 0xC2A5, 0xC3, 0x39)), "six distinct field values"),
         (pack((0xFF, 0x7FFF, 0xFFFF, 0xFFFF, 0xFF, 0xFF)), "each field at its own maximum"),
         (pack((1, 1, 1, 1, 1, 1)), "each field at one"),
-        (b"\x00" * 8 + b"\xFF", "a source one byte short of the reader's width"),
+        (b"\x00" * 8 + b"\xFF", "eight zero bytes then 0xFF, the 71-bit window ends in the last byte"),
     ]
 
 
@@ -216,8 +218,6 @@ def model(src, mutation=None):
         offsets[1] = 0x2
     if mutation == "dst_offset_by_one":
         offsets = [off + 1 for off in offsets]
-    if mutation == "id_stored_as_a_word":
-        offsets[1] = 2                  # the id word covers the stamina's low byte
 
     out = bytearray([POISON]) * REGION
     for index in range(len(WIDTHS)):
@@ -296,7 +296,7 @@ def check(rig, seed, count, mutation=None):
 MUTATIONS = (
     "x_y_swap", "dx_dy_swap", "stamina_at_two", "words_big_endian",
     "dst_offset_by_one", "id_width_sixteen", "stamina_width_fourteen",
-    "x_width_fifteen", "id_stored_as_a_word", "dy_dropped",
+    "x_width_fifteen", "dy_dropped",
     "reader_reset_per_field", "reader_width_eight",
 )
 

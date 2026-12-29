@@ -10,7 +10,7 @@ stores the real callee makes. Re-check with
 
 | Address | Name | Reading | d2d |
 |---|---|---|---|
-| `FUN_004cd0a0` | `missile_unit_init` | Custom registers: **ECX** the unit, **EDX** the room, two stack words at `[EBP+8]` and `[EBP+0xc]`. A null unit, a row index at +4 below zero, or an index at or past the count word at `[[0x744304]+0xb6c]` skips to the epilogue with nothing done. Past the gates the index is scaled by 0x1a4 and added to the row base at `[[0x744304]+0xb64]`, giving the Missiles.txt row. `missile_data_alloc` (`FUN_0064a100`, RET 4) runs on the unit and its answer is stored at row +0x14, then `FUN_00624690(row +0x183, unit)` sets the unit's mode at +0x10. `unit_path_make` (`FUN_00649d00`, RET 0x18) takes the two stack words, the room, the unit, the row and a trailing 1, and its path record lands at unit +0x2c. `path_restamp_bits` (`FUN_00648c30`, RET 8) restamps that record with 0x40 when the row's +0x184 byte is set and with 0 otherwise. `FUN_00648ce0` (RET 8) stores the dword at `[row +0x183]*8 + 0x72a354` at record +0x50. The tail then tests the row's +0x187 byte against the mask byte at `0x6ce278` (stock 0x10): a hit ORs bit 2 into the unit's flag word at +0xc4, a miss clears it, and in both cases bits 1 and 3 are cleared and bit 5 forced. One caller (XrefsTo, measured 2026-12-24): `LAB_004cd105`'s function, which monster-ai.md:259 cites | not compared with d2d yet |
+| `FUN_004cd0a0` | `missile_unit_init` | Custom registers: **ECX** the unit, **EDX** the room, two stack words at `[EBP+8]` and `[EBP+0xc]`. A null unit, a row index at +4 below zero, or an index at or past the count word at `[[0x744304]+0xb6c]` skips to the epilogue with nothing done. Past the gates the index is scaled by 0x1a4 and added to the row base at `[[0x744304]+0xb64]`, giving the Missiles.txt row. `missile_data_alloc` (`FUN_0064a100`, RET 4) runs on the unit and installs the missile data at unit +0x14 (the hook writes that field and answers 0), then `FUN_00624690(row +0x183, unit)` sets the unit's mode at +0x10. `unit_path_make` (`FUN_00649d00`, RET 0x18) takes the two stack words, the room, the unit, the row and a trailing 1, and its path record lands at unit +0x2c. `path_restamp_bits` (`FUN_00648c30`, RET 8) restamps that record with 0x40 when the row's +0x184 byte is set and with 0 otherwise. `FUN_00648ce0` (RET 8) stores the dword at `[row +0x183]*8 + 0x72a354` at record +0x50. The tail then tests the row's +0x187 byte against the mask byte at `0x6ce278` (stock 0x10): a hit ORs bit 2 into the unit's flag word at +0xc4, a miss clears it, and in both cases bits 1 and 3 are cleared and bit 5 forced. One caller (XrefsTo, measured 2026-12-24): `LAB_004cd105`'s function, which monster-ai.md:259 cites | not compared with d2d yet |
 
 ## The row lookup and the mask table
 
@@ -34,14 +34,13 @@ holds `1 << i` for i from 0, which is how the byte gets its value.
 ## What the oracle pins
 
 Sixteen planted model defects, each caught: the row index bound dropped or moved
-to the count's neighbour word, the stride taken as 0x100 or 0x200 bytes, the row
-base read from +0xb6c in place of +0xb64, the missile data store placed at unit
-+0x18, the mode call given the row's +0x184 byte, the path record stored at unit
-+0x30, the restamp bits taken as 0x20 or as the row byte itself, the field table
-indexed by the mode byte shifted one slot, the field store dropped, the tested
-row byte read from +0x184, the mask byte taken as 0x04, the flag branch's bit
-taken as bit 0, the clear branch's mask clearing bit 4, and the tail's forced
-bit 5 removed.
+one row, the count bound moved one row, the row base read one stride off (the
+next block taken as the row), the mode byte read one off, the +0x184 gate
+inverted, the restamp bits taken as 0x80 or given on the wrong side of the gate,
+the field table indexed one slot off the mode byte, the mask byte flipped, the
++4 test inverted, the flag branch's set bit taken as bit 0, the clear branch's
+mask clearing bit 4, the tail's forced bit 5 removed, the path call's record
+dropped and the field store dropped.
 
 Fixed cases cover an in-range index, the first and last row, the first index
 past the count, a negative index, a null unit, a count short of the rows planted

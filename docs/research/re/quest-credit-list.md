@@ -52,8 +52,8 @@ the order of the calls are the claim. The observable is the ordered hook log
 together with the flag bytes after the call.
 
 Eight fixed cases cover an empty list, one member credited, one member whose slot
-already holds, a lookup miss, a zero voice id, three members mixing a hit a miss
-and one already done, a zero count with a member present, and bit 1 of the slot set
+already holds, a lookup miss, a zero voice id, three members with the slot preset
+(a lookup miss and two already credited), a zero count with a member present, and bit 1 of the slot set
 with bit 0 clear; random cases up to `--count` (default 24) roll the list length,
 the count, the quest slot, the misses and the presets. Nine planted defects —
 `count_gate_dropped`, `lookup_type_wrong`, `miss_not_skipped`, `test_bit_wrong`,

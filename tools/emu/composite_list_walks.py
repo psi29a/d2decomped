@@ -73,8 +73,8 @@ list, a single node, two nodes, one node short of the region and the whole
 region; random cases re-roll the chain length.
 
 `--mutation-check` plants twelve defects one at a time and requires each of them
-to be caught: the second and third passes swapped, the shadow, items, hover or
-name draw dropped, the name and hover draws split into two passes, the last node
+to be caught: the second and third passes swapped, the shadow, items or hover
+draw dropped, the name and hover draws split into two passes, the last node
 skipped, one step short of the end, the head read twice or not at all, the
 chain's first link cleared, the node stride taken as 0x80 and ESI left at the
 last node.  d2d has no counterpart: there is no Battle.net chat screen to draw

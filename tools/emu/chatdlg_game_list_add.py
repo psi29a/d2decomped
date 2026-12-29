@@ -54,7 +54,7 @@ REC_COUNT_OFF = 0x14         # MOVZX EAX,word ptr [ECX+0x14]
 REC_NAME_OFF = 0x1C          # LEA EAX,[ECX+0x1c]
 REC_DESC_OFF = 0x2C          # LEA EAX,[ECX+0x2c]
 
-ARRAY_BYTES = 0xC678         # 0x77bdc8..0x78a440, the redraw's snapshot (bugs.md #140)
+ARRAY_BYTES = 0xE678         # 0x77bdc8..0x78a440, the redraw's snapshot (bugs.md #140)
 RECORD_BYTES = 0x18C         # the record at 0x799108 (mcp-connect.md:63)
 SENTINEL = 0x5C              # what the rig fills the array with
 CALL_LIMIT = 20000
@@ -100,6 +100,7 @@ class Rig:
         m.mu.mem_write(self.record + REC_NAME_OFF, case["name"].encode("latin-1") + b"\0")
         m.mu.mem_write(self.record + REC_DESC_OFF, case["description"].encode("latin-1") + b"\0")
 
+        before = m.read(self.array, ARRAY_BYTES + 0x400)
         try:
             m.call(FUNC, ecx=self.record, limit=CALL_LIMIT)
         except RuntimeError as error:
@@ -117,7 +118,8 @@ class Rig:
                 "player_count": m.r16(entry + COUNT_OFF),
                 "name": self.string_at(entry + NAME_OFF),
                 "description": self.string_at(entry + DESC_OFF),
-                "sentinel_kept": m.read(entry + 0x20, 4) == bytes([SENTINEL]) * 4}
+                "sentinel_kept": m.read(entry + 0x20, 4) == bytes([SENTINEL]) * 4,
+                "array_kept": m.read(self.array, ARRAY_BYTES + 0x400) == before}
 
     def string_at(self, addr):
         """The bytes up to the first zero at addr."""
@@ -206,21 +208,23 @@ def model(case, mutation=None):
         entry["description"] = case["description"][:-1] if case["description"] else ""
 
     if matched:
+        # a duplicate leaves the whole array byte for byte as it was
         return {"count": 0 if mutation == "match_returns_zero" else count,
                 **({"id": 0, "word": 0, "player_count": 0, "name": "", "description": "",
-                    "sentinel_kept": True} if mutation == "match_returns_zero" else
+                    "sentinel_kept": True, "array_kept": None} if mutation == "match_returns_zero" else
                    {"id": None, "word": None, "player_count": None, "name": None,
-                    "description": None, "sentinel_kept": None})}
+                    "description": None, "sentinel_kept": None, "array_kept": True})}
 
     new_count = count if mutation == "count_not_raised" else count + 1
-    return {"count": new_count, **entry}
+    return {"count": new_count, **entry, "array_kept": None}
 
 
 def check(want, got, number):
     """One difference between the model and what game.exe left behind."""
     if got["count"] != want["count"]:
         return f"case {number} count {got['count']:#x} != expected {want['count']:#x}"
-    for field in ("id", "word", "player_count", "name", "description", "sentinel_kept"):
+    for field in ("id", "word", "player_count", "name", "description", "sentinel_kept",
+                  "array_kept"):
         if want[field] is None:
             continue
         if got[field] != want[field]:

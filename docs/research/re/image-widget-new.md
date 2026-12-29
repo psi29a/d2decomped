@@ -5,7 +5,7 @@ The kind-13 control builder. `char-create-table.md`'s record processor
 the descriptor; XrefsTo finds that one call site at 0x4f94af and nothing else.
 The source tag it passes is `.\Src\D2WinImage.cpp`, line 0x3b.
 
-## The disassembly (0x4fd770..0x4fd815)
+## The disassembly (0x4fd770..0x4fd818)
 
 | Address | Instruction | Role |
 |---------|-------------|------|
@@ -19,7 +19,7 @@ The source tag it passes is `.\Src\D2WinImage.cpp`, line 0x3b.
 | 0x4fd808 | `CALL 0x004f9210` | the control list append, one stack word |
 | 0x4fd80e..0x4fd815 | `MOV EAX,ESI` / `MOV ESP,EBP` / `POP EBP` / `RET 0x14` | the record in EAX; five stack words popped |
 
-One hundred and sixty-five bytes (0xa5, the final `RET` at 0x4fd815), fastcall on
+One hundred and sixty-eight bytes (0xa8 through the three-byte `RET 0x14` at 0x4fd815, exclusive end 0x4fd818), fastcall on
 ECX and EDX plus five stack dwords. The two flag words at `0x6ce268` and
 `0x6ce270` are the same pair `widget_entry_hit_dispatch` gates on and
 `control_set_hidden` tests, so a fresh control starts with the screen's current

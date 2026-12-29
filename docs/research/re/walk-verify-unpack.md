@@ -21,7 +21,7 @@ which reads a longer packet with the same reader.
 
 | Address | Name | Reading | d2d |
 |---|---|---|---|
-| `FUN_0045DBE0` | `walk_verify_unpack` | EAX the source bytes, ESI the destination, no stack word, plain `RET`.  `bitreader_init` (`FUN_00410E40`) over nine source bytes, then six reads through the `bits_read` thunk `FUN_00411020`: 8 id at `+0`, 15 stamina at `+1`, 16 x at `+3`, 16 y at `+5`, 8 dx at `+7` and 8 dy at `+8`, the words little-endian.  The six widths total 72 bits, which is the reader's width, so the past-the-end clamp has no work to do on a well-formed packet.  XrefsTo: 2 (2026-12-22) | the server builder only, `walk_verify` in `components/net/d2gs/scmd.cpp`; no counterpart of this unpacker |
+| `FUN_0045DBE0` | `walk_verify_unpack` | EAX the source bytes, ESI the destination, no stack word, plain `RET`.  `bitreader_init` (`FUN_00410E40`) over nine source bytes, then six reads through the `bits_read` thunk `FUN_00411020`: 8 id at `+0`, 15 stamina at `+1`, 16 x at `+3`, 16 y at `+5`, 8 dx at `+7` and 8 dy at `+8`, the words little-endian.  The six widths total 71 bits, one short of the reader's nine-byte width, so the past-the-end clamp has no work to do on a well-formed packet.  XrefsTo: 2 (2026-12-22) | the server builder only, `walk_verify` in `components/net/d2gs/scmd.cpp`; no counterpart of this unpacker |
 
 ## The disassembly
 
@@ -78,15 +78,17 @@ s2c_names.hpp:48 names the id "walk verify".
 ## The reader
 
 `FUN_00411020` is `PUSH EBP` / `MOV EBP,ESP` / `POP EBP` / `JMP 0x410f60`, the
-`bits_read` thunk bit-buffer.md describes.  Those three instructions leave 7 in
-ECX and EDX, so a caller that reads either register after the last read sees
-that constant rather than anything from the packet.  EAX holds the last field,
-here the dy byte.
+`bits_read` thunk bit-buffer.md describes.  Those three instructions write
+neither ECX nor EDX: on every case here (six reads, 71 bits) it is the reader
+body that leaves 7 in both — the offset the 71-bit stream ends at and the bits
+taken in its last step — an observed reader result, not a guarantee for every
+packet.  EAX holds the last field, here the dy byte.
 
-The six widths total 72 bits against a reader initialised over nine bytes, so a
-well-formed packet leaves the past-the-end clamp with nothing to floor.  A short source still
-reads: the clamp floors the count at zero and sets the state's overflow flag,
-and the fields past the end come back as zero.
+The six widths total 71 bits against a reader initialised over nine bytes (72),
+so a well-formed packet leaves the past-the-end clamp with nothing to floor and
+one bit of the nine unused.  The unpacker always declares nine source bytes and
+takes no physical source length, so a shorter allocation does not activate the
+clamp.
 
 ## The callers
 
@@ -108,10 +110,10 @@ applies the store map above, deriving its expectation from the source bytes
 alone.
 
 The fixed cases cover a zeroed source, a source of 0xff bytes, six distinct field
-values, each field at its own maximum, each field at one and a source one byte
-short of the reader's width.  Random cases re-roll whole-byte sources,
-edge-heavy draws and packed random fields.  `--mutation-check` plants twelve
+values, each field at its own maximum, each field at one and a nine-byte source
+of eight zero bytes then 0xFF.  Random cases re-roll whole-byte sources,
+edge-heavy draws and packed random fields.  `--mutation-check` plants eleven
 defects one at a time: a swapped x/y or dx/dy pair, the stamina moved to `+2`,
-big-endian words, a destination shifted by one, the id read at 16 bits, the id
-stored as a word, the stamina read at 14 bits, x read at 15, the last field
-dropped, a fresh reader per field and a reader initialised over eight bytes.
+big-endian words, a destination shifted by one, the id read at 16 bits, the
+stamina read at 14 bits, x read at 15, the last field dropped, a fresh reader
+per field and a reader initialised over eight bytes.
