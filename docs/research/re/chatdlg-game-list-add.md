@@ -94,9 +94,9 @@ against any limit.
 
 `tools/emu/chatdlg_game_list_add.py` runs `FUN_00442b90` on game.exe against a
 materialized array and count, both at the absolute addresses the function uses.
-The array is filled with a sentinel and every entry's id is scripted, so the
+The array is filled with a sentinel and each entry's id is scripted, so the
 scan's stop condition and the new entry's bytes are both observable. Fixed
-cases cover an empty list, a list whose ids all differ, the matching id at the
+cases cover an empty list, a list whose ids differ, the matching id at the
 first entry, at the last entry and in the middle, an empty name and description,
 and a name shorter than the previous entry's so the old tail stays behind;
 random cases re-roll the count, the ids, the strings and the record's words.
