@@ -35,6 +35,7 @@
 #include <sequences.hpp>
 #include <shrines.hpp>
 #include <skills.hpp>
+#include <sound_ids.hpp>
 #include <uniques.hpp>
 #include <wear.hpp>
 
@@ -186,6 +187,15 @@ auto Fight::player_fighter(d2d::rules::Fighter* kick ,
         auto fighter = d2d::rules::make_fighter(game_data->rules, weapon, shield, fighter_stats(sum), weapon_sum, actor->character.stats, gains,
                                           int(actor->character.panel.defense), res, boots, throwing, other_hand,
                                           actor->character.character_class == d2d::d2s::kBarbarian);
+        // The other hand's weapon keeps its own stats 17 / 18 too (op 13): not the unit's.
+        if (weapon && other_hand && !only_hand && gear_active(*other_hand))
+            if (const auto info = game_data->rules.item_info.find(other_hand->code); info != game_data->rules.item_info.end() && info->second.kind == 2) {
+                d2d::rules::StatSum other{};
+                add(other, other_hand->props);
+                for (const auto& socketed : other_hand->socketed_items) add(other, socket_props(*game_data, *other_hand, socketed));
+                fighter.unit_min_pct -= int(other[kMinDamagePercent]);
+                fighter.unit_max_pct -= int(other[kMaxDamagePercent]);
+            }
         constexpr std::array<std::size_t, 4> kFromPanel{ 0, 2, 1, 3 };   // the panel's order: fire, cold, lightning, poison
         for (std::size_t k = 0; k < 4; ++k) {                              // the totals and caps for a state's lowering (add_resist)
             fighter.res_total[k] = int(actor->character.panel.res_raw[kFromPanel[k]]);
@@ -727,8 +737,10 @@ auto Fight::auras_of(const Hero& from, float x, float y, bool enemy, const AuraF
             const int radius = d2d::rules::eval_calc(game_data->skills, skill->aurarange, env, skill->id, lvl);
             const int target_x = int(std::floor(x * 5)), target_y = int(std::floor(y * 5));
             const int origin_x = int(std::floor(from_x * 5)), origin_y = int(std::floor(from_y * 5));
-            if (enemy ? (radius <= 0 || !d2d::rules::area_reach(target_x - origin_x, target_y - origin_y, radius))
-                      : std::hypot(from_x - x, from_y - y) * 5 > float(radius)) return;
+            // A friendly one's walk is do 65's FUN_0056b7e0 (0x5cf224, from the caster's own subtile) as an enemy one's:
+            // whole subtiles, the place inside one no part (tools/emu/friendly_aura_reach.py).
+            // A radius of 0 or less reaches no other unit (the walk returns at 0x56b80d); a friendly one's caster still has its own.
+            if (radius <= 0 ? (enemy || target_x != origin_x || target_y != origin_y) : !d2d::rules::area_reach(target_x - origin_x, target_y - origin_y, radius)) return;
             if (!takes(*skill, from_x, from_y)) return;
             out.push_back({ skill, lvl, std::move(env), by_hero });
         };
@@ -841,7 +853,10 @@ auto Fight::start_swing(std::uint32_t now_ms, bool shown) -> bool {
                     // 0x4f4450: the client's Zeal and Fury.
                     int value = d2d::rules::eval_calc(game_data->skills, skill->calc[0], env, skill->id, lvl);
                     // 0x4f42e0: the client's.
-                    if (skill->srvstfunc == ServerStartFunction::kFend) value = std::min(value, int(in_reach().size()));   // Fend (FUN_005dae30): one per enemy in reach (FUN_0056bc80), at most calc1
+                    // Fend (FUN_005dae30): one per enemy in reach (FUN_0056bc80), at most calc1.
+                    // ponytail: game.exe counts hostile players too; the hits after the first go round monsters only
+                    // (repeat_hit), so counting them here would hit one target twice.
+                    if (skill->srvstfunc == ServerStartFunction::kFend) value = std::min(value, int(in_reach().size()));
                     actor->kicks_left = std::max(value, 1) - 1;
                 }
             }
@@ -867,7 +882,7 @@ auto Fight::start_swing(std::uint32_t now_ms, bool shown) -> bool {
             if (asks_reach && !melee_reach_to(target, false, false)) actor->kicks_left = 0;
             else {
                 const bool foe = target.targetable() && target.align != 2 && melee_reach_to(target, true);
-                auto built = foe ? build_blow(struck) : Hero::BuiltBlow{};
+                auto built = foe ? build_blow(struck, true) : Hero::BuiltBlow{};
                 const bool hits = built.blow.hit;
                 actor->hit_records.add(player_key(), { 1, target.id }, std::move(built));
                 if (hits && used->srvstfunc == ServerStartFunction::kImpale) impale_wear(*used, now_ms);
@@ -879,7 +894,7 @@ auto Fight::start_swing(std::uint32_t now_ms, bool shown) -> bool {
             // At a hostile player the same, its record keyed by unit type 0 (FUN_0057dbf0 takes the target's type and id).
             if (Hero* struck = hero_of(actor->attack_player); struck && ((used->srvdofunc != ServerDoFunction::kSacrifice && used->srvdofunc != ServerDoFunction::kDragonTalon) || melee_reach_to(*struck, false))) {
                 const bool foe = may_strike(*struck) && melee_reach_to(*struck, true);
-                auto built = foe ? build_blow(player_struck(*struck), struck->seed, d2d::rules::knockback_calc(true, false, false)) : Hero::BuiltBlow{};
+                auto built = foe ? build_blow(player_struck(*struck), struck->seed, d2d::rules::knockback_calc(true, false, false), true) : Hero::BuiltBlow{};
                 const bool hits = built.blow.hit;
                 actor->hit_records.add(player_key(), { 0, struck->id }, std::move(built));
                 if (hits && used->srvstfunc == ServerStartFunction::kImpale) impale_wear(*used, now_ms);
@@ -1280,8 +1295,7 @@ auto Fight::land(std::size_t monster_index, const d2d::rules::Blow& blow, bool b
         const auto raise_attack_event = [&] {
             if (attack_event) item_event_skills(d2d::rules::kStatSkillOnAttack, striker == merc_foe_id(), int(monster_index), true, true, now_ms);
         };
-        if (!target.targetable()) { raise_attack_event(); return false; }   // under the sand, aloft: nothing reaches it
-        if (target.align == 2) { raise_attack_event(); return false; }      // converted: no foe of the player's side (FUN_00554200)
+        if (!target.takes_blow()) { raise_attack_event(); return false; }   // under the sand, aloft: nothing reaches it; or converted (FUN_00554200)
         if (mode_live(target)) target.struck_by = striker;                  // FUN_00621d50: not once it's dying (FUN_005541b0)
         // Prevent Monster Heal (FUN_0057d810, run as the to-hit roll passes):
         // a player's only, not on the ubers (hcIdx 704..709); state 0x34
@@ -1691,11 +1705,18 @@ auto Fight::repeat_hit_player(int struck_player, std::uint32_t now_ms) -> void {
         restart_swing(game_data->skills.get(actor->swing_skill)->par[1], now_ms);
     }
 
-// The swing starting over now (FUN_0056e210 -> FUN_00553b10): from (100 - keep) % of the frames played.
+// The swing starting over now (FUN_0056e210 -> FUN_00553b10): from (100 - keep) % of the frames played. The server
+// tells no one; each client turns its own frames back (FUN_004c76d0) in the skill's cltdofunc, which plays none of the
+// start's sounds again: Zeal's, Fend's and Fury's (FUN_004f4c20) the weapon's swing alone, at once, Dragon Talon's
+// (FUN_004f2160) and Strafe's (FUN_004f4a30) nothing.
 auto Fight::restart_swing(int keep, std::uint32_t now_ms) -> void {
         const auto played = (now_ms - actor->player.mode_ms) / 40;   // game frames into the swing
         const auto frames_kept = played * std::uint32_t(std::clamp(100 - keep, 0, 100)) / 100;   // the animation's frames kept
+        const auto sounded = std::ptrdiff_t(cues.due.size());
         set_pmode(swing_mode(), now_ms);
+        cues.due.erase(cues.due.begin() + sounded, cues.due.end());                              // a start's sounds
+        if (const auto* skill = game_data->skills.get(actor->swing_skill); skill && skill->srvdofunc == ServerDoFunction::kRepeatedHit)
+            cues.cue_on(unit_key(kSoundOnPlayer, actor->id), d2d::rules::sound_ids::kSwing[std::size_t(actor->player_combat.hit_class & 0xf)].sound, now_ms, actor->player.x, actor->player.y);
         const auto& anim = player_anim(actor->pmode);
         const auto back = anim.frames ? frames_kept * (actor->pmode_until - now_ms) / anim.frames : 0;
         actor->player.mode_ms -= back;
@@ -1824,9 +1845,10 @@ auto Fight::hit(std::uint32_t now_ms, float reach ) -> void {
             if (!monsters[target].alive()) actor->attack_mon = -1;
             return;
         }
-        auto made = built ? *built : build_blow(target);
+        auto made = built ? std::move(*built) : build_blow(target);
         auto& blow = made.blow;
         const auto target_view = target_of(target);
+        resolve_hooks(made, target_view);
         const auto frozen = freeze_on(target, target_view, blow, made.freeze_len);
         // Attack lets its charges go before its blow lands (FUN_0056f070: FUN_005d5220, then FUN_0057d4f0).
         // 0x56f115: its part on a unit.
@@ -1907,7 +1929,8 @@ auto Fight::hit_player(std::uint32_t now_ms, float reach) -> void {
             static_cast<void>(land_on_player(*struck, disease));   // sure to land
             return;
         }
-        const auto made = built ? *built : build_blow(player_struck(*struck), struck->seed, d2d::rules::knockback_calc(true, false, false));
+        auto made = built ? std::move(*built) : build_blow(player_struck(*struck), struck->seed, d2d::rules::knockback_calc(true, false, false));
+        resolve_hooks(made, player_struck(*struck));
         const auto& blow = made.blow;
         const bool released = finishing && blow.hit && actor->swing_skill == 0;      // before the blow, as at a monster
         if (released) release(actor->charges, struck->player.x, struck->player.y, now_ms, true, actor->seed);
@@ -2020,11 +2043,22 @@ auto Fight::knockback_on(const d2d::rules::Skill& skill, int lvl, std::size_t in
         return d2d::rules::knockback_roll(chance, seed);
     }
 
-auto Fight::build_blow(std::size_t monster_index) -> Hero::BuiltBlow {
+// The swing's blow at a monster: its knockback column, then as below.
+auto Fight::build_blow(std::size_t monster_index, bool stored) -> Hero::BuiltBlow {
         const auto target = monsters[monster_index].target(*game_data);
         const auto boss = monsters[monster_index].boss;
         const int column = d2d::rules::knockback_calc(target.hireling, target.boss, boss == d2d::rules::Boss::champion || boss == d2d::rules::Boss::unique);
-        return build_blow(target_of(monster_index), monsters[monster_index].seed, column);
+        return build_blow(target_of(monster_index), monsters[monster_index].seed, column, stored);
+    }
+
+// FUN_0057dbf0 stores a skill's record with no event raised; FUN_0057d4f0 raises the strike events (FUN_0057c6c0 ->
+// FUN_005c0c30) as it resolves in reach, so the hooks run in the order they are filed then. A record dropped before
+// (out of reach, or the target converted by FUN_005d0350) draws none.
+auto Fight::resolve_hooks(Hero::BuiltBlow& made, const d2d::rules::Target& target) -> void {
+        if (!made.striker) return;
+        made.striker->hook_order = hit_hook_order(false);
+        d2d::rules::strike_hooks(made.blow, *made.striker, target, int(actor->character.stats.get(d2d::d2s::kLevel)), actor->seed);
+        made.striker.reset();
     }
 
 auto Fight::talon_knocks(int column) -> bool {
@@ -2034,8 +2068,10 @@ auto Fight::talon_knocks(int column) -> bool {
         return d2d::rules::knockback_roll(column == 0 ? 100 : calc(*skill, skill->calc[std::size_t(column)], lvl), actor->seed);
     }
 
-auto Fight::build_blow(const d2d::rules::Target& target, d2d::rules::Rng& struck_seed, int knock_column) -> Hero::BuiltBlow {
+// The swing's record on `target` (FUN_0057dbf0); a `stored` one keeps its striker for resolve_hooks.
+auto Fight::build_blow(const d2d::rules::Target& target, d2d::rules::Rng& struck_seed, int knock_column, bool stored) -> Hero::BuiltBlow {
         auto current_swing = swing();
+        current_swing.stored = stored;
         const auto* skill = game_data->skills.get(actor->swing_skill);
         // Talon's last kick (FUN_005d5a30, param1 down to 0) rolls its knockback before the kick's own draws (FUN_005d5880).
         if (skill && skill->srvdofunc == ServerDoFunction::kDragonTalon && actor->kicks_left == 0) {
@@ -2043,6 +2079,7 @@ auto Fight::build_blow(const d2d::rules::Target& target, d2d::rules::Rng& struck
         }
         actor->talon_column = knock_column;
         auto fighter = current_swing.kick ? kick_fighter() : blow_fighter(skill);
+        fighter.hook_order = hit_hook_order(false);
         if (finisher(skill)) add_charges(fighter, current_swing);
         if (skill && skill->srvstfunc != ServerStartFunction::kVengeance && std::ranges::contains(std::array{ ServerDoFunction::kResolveHit, ServerDoFunction::kRepeatedHit, ServerDoFunction::kSacrifice, ServerDoFunction::kJab, ServerDoFunction::kDragonClaw,
                 ServerDoFunction::kFrenzy, ServerDoFunction::kDoubleSwing, ServerDoFunction::kWhirlwind, ServerDoFunction::kCharge, ServerDoFunction::kLeapAttack,
@@ -2055,8 +2092,10 @@ auto Fight::build_blow(const d2d::rules::Target& target, d2d::rules::Rng& struck
             fighter.life_steal += calc(*skill, skill->calc[1], lvl); fighter.mana_steal += calc(*skill, skill->calc[2], lvl);
         }
         // Its rolls on the player's seed, the block on the struck unit's (combat.md "To-hit and block").
-        return { d2d::rules::player_blow(fighter, target, int(actor->character.stats.get(d2d::d2s::kLevel)), actor->seed, current_swing, nullptr, &struck_seed),
-                 current_swing.freeze_len };
+        Hero::BuiltBlow built{ .blow = d2d::rules::player_blow(fighter, target, int(actor->character.stats.get(d2d::d2s::kLevel)), actor->seed, current_swing, nullptr, &struck_seed),
+                               .freeze_len = current_swing.freeze_len };
+        if (stored) built.striker = std::move(fighter);
+        return built;
     }
 
 // What Conversion (FUN_005d0350) and Mind Blast (FUN_005d7430) do once
@@ -2349,7 +2388,9 @@ auto Fight::spot(const d2d::rules::Skill& skill, std::uint32_t now_ms, const Cas
                 const auto dragon_kick = [&] {
                     auto flight_swing = skill_swing(skill, lvl, env, true);
                     flight_swing.ar_pct += progressive_tohit();
-                    const auto kick = d2d::rules::player_blow(kick_fighter(), target_of(std::size_t(tgt)), int(actor->character.stats.get(d2d::d2s::kLevel)), actor->seed, flight_swing,
+                    auto kicker = kick_fighter();
+                    kicker.hook_order = hit_hook_order(false);
+                    const auto kick = d2d::rules::player_blow(kicker, target_of(std::size_t(tgt)), int(actor->character.stats.get(d2d::d2s::kLevel)), actor->seed, flight_swing,
                                                               nullptr, &monsters[std::size_t(tgt)].seed);
                     if (land(std::size_t(tgt), kick, true, now_ms, striker_of(caster))) player_thorns(std::size_t(tgt), kick);   // a melee blow like any kick
                     release(std::size_t(tgt), now_ms);
@@ -2456,6 +2497,12 @@ auto Fight::spot(const d2d::rules::Skill& skill, std::uint32_t now_ms, const Cas
                     // Confuse (FUN_005c3d50): evil, hostile, alive, and FUN_0056e2f0's test.
                     if (skill.srvdofunc == ServerDoFunction::kConfuse && (monster.align || !monster.alive() || !swaps_ai(*game_data, monster))) return;
                     if (special && (monster.align == 1 || !swaps_ai(*game_data, monster))) return;
+                    // Do 6's walk (FUN_0056b7e0) takes what its aurafilter does (FUN_0056b3e0; enemies only, so no
+                    // converted monster) and passes MonStats noAura by. The player, the merc (Inner Sight) alike.
+                    if (skill.srvdofunc == ServerDoFunction::kStateAroundCaster) {
+                        const auto* type_info = mon_type_at(*game_data, monster.type);
+                        if (!aura_takes(skill, monster, caster.x, caster.y, monster.align == 2) || (type_info && type_info->no_aura)) return;
+                    }
                     if (!put_state(*game_data, monster, { skill.id, lvl, until, special != 0 }, now_ms)) return;
                     if (special) ai_toggle(*game_data, monster, special);
                     if (skill.srvdofunc == ServerDoFunction::kConfuse) { monster.align = 1; set(monster, 3, 0); }
@@ -2517,7 +2564,12 @@ auto Fight::spot(const d2d::rules::Skill& skill, std::uint32_t now_ms, const Cas
                             put(std::size_t(actor->attack_mon));
                             lure.align = 1;
                             leave_party(monsters, lure);   // FUN_0056e580 (0x5c3c51), after its alignment
-                            within(lure.unit.x, lure.unit.y, calc(skill, skill.aurarange, lvl), [&](std::size_t index) { if (!monsters[index].align) set(monsters[index], 2, lure.id); });
+                            // FUN_005c3b30 asks FUN_005c31f0 of each unit walked too: evil, swaps_ai, alive, out of town
+                            // (these monsters' level is), and so the caster's enemy.
+                            within(lure.unit.x, lure.unit.y, calc(skill, skill.aurarange, lvl), [&](std::size_t index) {
+                                auto& other = monsters[index];
+                                if (!other.align && other.alive() && swaps_ai(*game_data, other)) set(other, 2, lure.id);
+                            });
                         }
                     }
                 } else {
@@ -2664,9 +2716,11 @@ auto Fight::player_modes(bool held, std::uint32_t now_ms, float elapsed) -> bool
 // under the value (rules::howl_roll), Howl's run for 0x14 frames (FUN_005ddd00's length at 0x5dddbf: the caller's
 // push at 0x5bfa7c).
 // The three run in the order the wearer's hooks do (rules::item_hooks): the newest key first, so of one item skill on
-// hit (198), then the freeze (134), then the howl (112). The freeze and the howl take the values the blow carried.
-// ponytail: the order of these among the wearer's other event 5 / 6 hooks (crushing blow, open wounds: rolled in
-// player_blow) isn't kept.
+// hit (198), then Crushing Blow (136) and Open Wounds (135), then the freeze (134), then the howl (112). Their draws are
+// made together in that order by rules::strike_hooks (Fighter::hook_order, Blow::hook_rolls; FUN_005c0c30 walks the
+// hooks, each handler on the wearer's seed); the freeze, the howl and the skills here take theirs from the blow, the
+// values the blow carried. A blow with none (a fighter without an order: a pet's, a fan's side missile) rolls them now.
+// ponytail: a skill cast's own draws come after all the hooks' here; FUN_005c0470 casts inside its hook (not traced).
 auto Fight::item_hit_events(std::size_t monster_index, const d2d::rules::Blow& blow, int striker, std::uint32_t now_ms) -> void {
         if (!blow.striker_events) return;
         const bool by_merc = striker == merc_foe_id();
@@ -2677,28 +2731,34 @@ auto Fight::item_hit_events(std::size_t monster_index, const d2d::rules::Blow& b
         for (const auto& hook : worn_hooks(by_merc, kHitStats)) {
             if (hook.stat == d2d::rules::kStatFreeze && !froze) { froze = true; item_freeze(monster_index, blow, by_merc, now_ms); }
             else if (hook.stat == d2d::rules::kStatHowl && !howled) { howled = true; item_howl(monster_index, blow, by_merc, now_ms); }
-            else if (hook.stat == d2d::rules::kStatSkillOnHit && (!by_merc || actor->merc->alive()))
-                item_event_skill(d2d::rules::event_skill(hook), by_merc, int(monster_index), true, true, now_ms);
+            else if (hook.stat == d2d::rules::kStatSkillOnHit && (!by_merc || actor->merc->alive())) {
+                const auto* drawn = d2d::rules::rolled_hook(blow.hook_rolls, hook.stat, hook.layer);
+                item_event_skill(d2d::rules::event_skill(hook), by_merc, int(monster_index), true, true, now_ms, drawn ? drawn->result : -1);
+            }
         }
         if (!froze) item_freeze(monster_index, blow, by_merc, now_ms);   // a blow made before its gear came off
         if (!howled) item_howl(monster_index, blow, by_merc, now_ms);
     }
 
+// FUN_005bfc60's freeze: the length player_blow drew in the hooks' order (Blow::hook_rolls), else drawn now.
 auto Fight::item_freeze(std::size_t monster_index, const d2d::rules::Blow& blow, bool by_merc, std::uint32_t now_ms) -> void {
         if (blow.item_freeze <= 0) return;
+        const auto* drawn = d2d::rules::rolled_hook(blow.hook_rolls, d2d::rules::kStatFreeze);
         auto& seed = striker_seed(by_merc ? merc_foe_id() : player_foe_id());
         const int wearer_level = by_merc ? actor->merc_st.level : int(actor->character.stats.get(d2d::d2s::kLevel));
-        if (const int length = d2d::rules::item_freeze_length(blow.item_freeze, wearer_level, monsters[monster_index].stats.level, blow.missile, seed); length > 0)
+        if (const int length = drawn ? drawn->result : d2d::rules::item_freeze_length(blow.item_freeze, wearer_level, monsters[monster_index].stats.level, blow.missile, seed); length > 0)
             frozen_armor_freeze(monster_index, length, by_merc ? int(merc_gear().sum[d2d::d2s::kPassiveColdPierce]) : pierce()[2], now_ms);
     }
 
+// FUN_005bfa10's howl: the roll player_blow drew in the hooks' order (Blow::hook_rolls), else drawn now.
 auto Fight::item_howl(std::size_t monster_index, const d2d::rules::Blow& blow, bool by_merc, std::uint32_t now_ms) -> void {
         constexpr int kHowlFrames = 0x14;
         if (blow.item_howl <= 0) return;
         auto& target = monsters[monster_index];
         auto& seed = striker_seed(by_merc ? merc_foe_id() : player_foe_id());
         const bool special = target.boss == d2d::rules::Boss::champion || target.boss == d2d::rules::Boss::unique || target.boss == d2d::rules::Boss::superunique;
-        if (!special && d2d::rules::howl_roll(blow.item_howl, seed)) howl_run(target, kHowlFrames, now_ms);
+        const auto* drawn = d2d::rules::rolled_hook(blow.hook_rolls, d2d::rules::kStatHowl);
+        if (!special && (drawn ? drawn->result > 0 : d2d::rules::howl_roll(blow.item_howl, seed))) howl_run(target, kHowlFrames, now_ms);
     }
 
 // Whirlwind ends where it was sent (or at a wall); Charge follows its

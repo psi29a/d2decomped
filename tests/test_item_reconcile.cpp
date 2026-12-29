@@ -111,13 +111,19 @@ int main() try {
     std::unordered_map<std::uint32_t, d2d::d2s::Item> own{ { 21, stored("amu", 0, 0) } };
     std::vector<d2d::d2s::Item> ours{ stored("amu", 0, 0) };
     ours.back().id = 21;
+    std::unordered_map<std::uint32_t, d2d::d2s::Item> theirs{ { 31, stored("rin", 2, 0) } };
     auto given = stored("amu", 0, 0);
     given.flags = 0x20;
-    d2d::client::own_item_heard(own, ours, 21, 5, std::move(given));
-    assert(own.empty() && ours.empty());
-    d2d::client::own_item_heard(own, ours, 22, 5, stored("rin", 1, 1));
+    d2d::client::own_item_heard(own, ours, theirs, 21, 5, std::move(given));
+    assert(own.empty() && ours.empty() && theirs.size() == 1);
+    // The partner's offer taken back out goes off the window's page (FUN_00567400).
+    auto withdrawn = stored("rin", 2, 0);
+    withdrawn.flags = 0x20;
+    d2d::client::own_item_heard(own, ours, theirs, 31, 5, std::move(withdrawn));
+    assert(theirs.empty() && own.empty());
+    d2d::client::own_item_heard(own, ours, theirs, 22, 5, stored("rin", 1, 1));
     assert(own.at(22).location == d2d::d2s::item_location::kCursor);
-    d2d::client::own_item_heard(own, ours, 23, 6, stored("cap", 0, 0));   // any other action: as sent
+    d2d::client::own_item_heard(own, ours, theirs, 23, 6, stored("cap", 0, 0));   // any other action: as sent
     assert(own.at(23).location == d2d::d2s::item_location::kStored);
     // Stock 1.14d reports the replacement in the right hand as wielded
     // without resending the left-hand potion. Only the replacement can be wielded.

@@ -158,7 +158,8 @@ void render_ingame(const Canvas& framebuffer,
                    std::span<const ObjectFlash> object_flashes,
                    std::string_view weapon_class,
                    std::span<const std::uint32_t> npc_ids,
-                   std::span<const std::string> object_names) {
+                   std::span<const std::string> object_names,
+                   std::span<const int> unclickable) {
     // Widescreen: the world (and its labels) draw on `wide`; its centre
     // 800x600 is then copied into `framebuffer`, where the HUD and panels draw
     // as at 800x600. Mouse x is relative to that centre, so the world's is
@@ -190,7 +191,7 @@ void render_ingame(const Canvas& framebuffer,
         if (!units.empty()) {
             units.back().rate = player_rate;
             units.back().overlay_class = 1;                 // FUN_006223a0: a player's Height2
-            if (player_look) { units.back().copies = player_look->copies; units.back().shift = player_look->shift; units.back().overs = player_look->overs; units.back().says = player_look->says; units.back().said = player_look->said; units.back().id = player_look->id; units.back().jump = player_look->jump; units.back().jump_step = player_look->jump_step; }
+            if (player_look) { units.back().copies = player_look->copies; units.back().shift = player_look->shift; units.back().effect = player_look->effect; units.back().overs = player_look->overs; units.back().says = player_look->says; units.back().said = player_look->said; units.back().id = player_look->id; units.back().jump = player_look->jump; units.back().jump_step = player_look->jump_step; }
             if (player_spirit) { units.back().spirit = true; units.back().shadow = false; }
         }
         // An object in a mode its CycleAnim doesn't loop (a chest's OP) stops on the last frame (FUN_004bcbb0).
@@ -222,7 +223,9 @@ void render_ingame(const Canvas& framebuffer,
             const std::string_view object_mode = state && !state->mode.empty() ? std::string_view(state->mode) : std::string_view(npc.mode);
             // A monster dying or lying dead (DT, DD: the second Tristram Cain, World::cain_step; Tyrael gone,
             // npc_collapse) isn't picked (FUN_005541b0's dead test: mode 0 or 0xc).
-            const bool unselectable = npc.root == "objects" ? !(npc.selectable >> game::mode_index(object_mode) & 1) : object_mode == "DT" || object_mode == "DD";
+            // ... nor is one a quest's 0x5d took the selectable bit off (LAB_004a2c70 / LAB_004a2c90).
+            const bool unselectable = std::ranges::contains(unclickable, int(i))
+                || (npc.root == "objects" ? !(npc.selectable >> game::mode_index(object_mode) & 1) : object_mode == "DT" || object_mode == "DD");
             units.push_back({ x, y, &anim, state ? state->dir : 0, unselectable ? &none : i < object_names.size() && !object_names[i].empty() ? &object_names[i] : &npc.name, state ? state->mode_ms : 0, int(i) });
             if (state && state->alert) {
                 units.back().overlay = &scene.npc_alert;

@@ -16,12 +16,10 @@ The oracle is `tools/emu/check_dead_monster_at_coords.py`. Re-check with
 
 | Address | Name | Reading | d2d |
 |---|---|---|---|
-| `FUN_005429b0` | `check_dead_monster_at_coords` | 263 bytes per the gaps row, ECX game, EDX room, stack x, y, class, `RET 0xc`, the answer in EAX. A null game, a null room or a zero x or y raises the internal error with lines 0x6da / 0x6db / 0x6dc. The act comes from the argument room's level (`FUN_0061a1b0` room_level_id, `FUN_006427f0` level_act_index). `FUN_00463740(room, x, y)` finds the cell at the point; a miss searches the act's room-list word at [game+0xbc+act*4] through `FUN_00619da0`. The cell's unit chain at +0x74: a type-1 unit of the class whose dead test `FUN_005541b0` answers nonzero returns 1; otherwise the node `FUN_00541d20` finds (stack game, act, y, create=0, x in EBX) walks its record chain at [node+0xc]: a record of the class with flag byte +0x18 bit 4 returns 1, else 0. `XrefsTo 0x5429b0` on 2026-12-18 lists one call site, in `FUN_005edf70`. `tools/emu/check_dead_monster_at_coords.py` runs it | no counterpart |
+| `FUN_005429b0` | `check_dead_monster_at_coords` | 263 bytes per the gaps row, ECX game, EDX room, stack x, y, class, `RET 0xc`, the answer in EAX. A null game, a null room or a zero x or y raises the internal error with lines 0x6da / 0x6db / 0x6dc. The act comes from the argument room's level (`FUN_0061a1b0` room_level_id, `FUN_006427f0` level_act_index). `FUN_00463740(room, x, y)` finds the cell at the point; a miss searches the act's room-list word at [game+0xbc+act*4] through `FUN_00619da0`. The cell's unit chain at +0x74: a type-1 unit of the class whose dead test `FUN_005541b0` answers nonzero returns 1; otherwise the node `FUN_00541d20` finds (stack game, act, y, create=0, x in EBX) walks its record chain at [node+0xc]: a record of the class with flag byte +0x18 bit 4 returns 1, else 0. `XrefsTo 0x5429b0` on 2026-12-18 lists one call site, in `FUN_005edf70`. `tools/emu/check_dead_monster_at_coords.py` runs it | `catapult_spotter` (`components/game/ai/act5.cpp`) |
 
-The **d2d** column is as in [game-frontier.md](game-frontier.md). No C++ of
-this function turned up in the checkout's sources on 2026-12-18 (a repo-wide
-search for `CheckDeadMonster`); the ported caller reads its answer as the
-CatapultSpotter's `catapult_gone` input (components/rules/ai/thinks/act5.hpp:240).
+The **d2d** column is as in [game-frontier.md](game-frontier.md); see
+"In d2d" below.
 The name follows monster-ai.md:1266-1273, which reads the caller's call as
 `SUNITINACTIVE_CheckDeadMonsterAtCoords(game, room, x, y, classId − 0x13)`,
 and collision.md:3333, whose bullet gives the same reading
@@ -134,6 +132,45 @@ class word — returning the first nonzero answer, 0 after three misses. The
 port at components/rules/ai/thinks/act5.hpp:240 (`catapult_spotter`) reads
 the answer as its `catapult_gone` input, and tools/emu/mon_ais.py:608 hooks
 `FUN_005edf70` in the Act 5 AI runs.
+
+## In d2d
+
+`catapult_spotter` (`components/game/ai/act5.cpp`) fills the think's
+`catapult_gone` with this check, so a spotter dies after its catapult.
+
+`strike_spot` beside it says where a strike goes. `FUN_005ee040` rolls a point
+within aip4 of the target and has `FUN_0064e7e0` (-> `FUN_0064dea0`, mask 0x805)
+move it to the nearest spot clear of walls, missile walls and doors, in rings 3
+subtiles apart. No such spot, or a point in neither the spotter's own room nor
+one next to it: no strike, and it stands 15 frames.
+`tools/emu/catapult_strike.py` runs game.exe's, and
+`tests/game/test_catapult_strike.cpp` replays its cases on d2d's.
+
+The rule, from `tools/emu/catapult_gone.py`, which runs `FUN_005edf70` and
+`FUN_005429b0` over made-up rooms:
+
+- The catapult's class is the spotter's less 19: 516-519 for 497-500.
+- It's looked for against the spotter's facing, MonStats TransLvl
+  (`FUN_006510c0`, table 0x6ea9d0): 0 is +y, 1 and 2 are +x, 3 is -x.
+- One, two, then three of the spotter's own room's sizes from that room's
+  corner. At each spot: the room up that holds it, with a dead one in it; else
+  the put-away room whose corner is that spot, with a dead one on record.
+- The first found answers 1. A catapult always leaves its record (`restore` 2,
+  [inactive-monsters.md](inactive-monsters.md)), and its corpse can't be used
+  up (MonStats2 `corpseSel` 0).
+- Its own room is never looked at. Some spotters stand in their catapult's
+  room, and those with no other of the class behind them go on calling strikes
+  after it's destroyed: by this rule game.exe's do too. On the maps d2d made
+  from three seeds (2026-12-27) that was none in the Bloody Foothills, and some
+  in the Frigid Highlands, the Arreat Plateau and the Frozen Tundra.
+
+d2d never puts a monster away: it stays where it stood while its room's tiles
+go. A put-away room is one that came up and isn't in `LevelState::live` now, so
+the same list answers for both kinds of room, and for a put-away one only at its
+corner. In a LAN game the host thinks for the spotter, and the others see it die.
+`tests/game/test_catapult_gone.cpp` replays the oracle's cases
+(`catapult_gone.py --out`), and `tests/game/test_catapult_spotter.cpp` kills a
+catapult in the Bloody Foothills.
 
 ## Reproducing
 

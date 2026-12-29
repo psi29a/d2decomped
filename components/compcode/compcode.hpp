@@ -238,11 +238,20 @@ inline std::unordered_map<std::string, Piece> pieces(const txt::Table& weapons, 
     return out;
 }
 
-// A worn item: its body location, code and colour (Colours::of). For the
-// save's look, `hand` is the layer FUN_0063c050 names it for (5 or 6, 0
-// none) and `crossbow` marks one item when the character's weapon class
+// A character's look: the save's 16 layer graphics, then their 16 tints, and which of its layers hold an ethereal
+// item (bit n: layer n) and whether the shield is Holy Shield's, which no save's header has.
+struct Appearance : std::array<std::uint8_t, 32> {
+    Appearance() : std::array<std::uint8_t, 32>{} {}
+    Appearance(const std::array<std::uint8_t, 32>& saved) : std::array<std::uint8_t, 32>(saved) {}
+    std::uint16_t ethereal = 0;
+    bool holy_shield = false;
+};
+
+// A worn item: its body location, code and colour (Colours::of). `hand`
+// is the layer FUN_0063c050 names it for (5 or 6, 0 none). For the save's
+// look `crossbow` marks one item when the character's weapon class
 // is xbw (FUN_0064f380), which copies RH's item onto LH.
-struct Worn { int slot; std::string code; int colour = -1; int hand = 0; bool crossbow = false; };
+struct Worn { int slot; std::string code; int colour = -1; int hand = 0; bool crossbow = false, ethereal = false; };
 
 // Colours::gem from gems.txt, keeping the codes whose misc.txt type is a
 // "gem" (ItemTypes 20: not runes or jewels).
@@ -375,6 +384,12 @@ inline std::array<std::uint8_t, 16> tints(const std::unordered_map<std::string, 
         layers[std::size_t(layer)] = worn_item.colour < 0 || !tints_with(transform) ? 0xff : std::uint8_t((transform * 32 + worn_item.colour + 1) & 0xff);
     });
     return layers;
+}
+// The layers an ethereal item draws on, a bit each (Appearance::ethereal).
+inline std::uint16_t ethereal_layers(const std::unordered_map<std::string, Piece>& pcs, const std::vector<Worn>& worn) {
+    unsigned layers = 0;
+    each_layer(pcs, worn, [&](int layer, const Worn& worn_item, const Piece&) { if (worn_item.ethereal) layers |= 1u << layer; });
+    return std::uint16_t(layers);
 }
 // FUN_0063e510 over the worn items in their list order (d2d's item list
 // stands in for the inventory's): FUN_0063da70 writes each head or hand

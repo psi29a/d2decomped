@@ -17,10 +17,12 @@
 #include "panels/belt_popup.hpp"
 #include "panels/controls.hpp"
 #include "panels/mini_panel.hpp"
+#include "panels/npc_menu_mouse.hpp"
 #include "panels/panels.hpp"
 #include "panels/party.hpp"
 #include "panels/storage_close.hpp"
 #include "panels/store.hpp"
+#include "panels/store_clicks.hpp"
 #include "platform.hpp"
 #include "render/canvas.hpp"
 #include "render/ingame.hpp"
@@ -41,6 +43,7 @@
 #include <d2gs/c2s.hpp>
 #include <d2s.hpp>
 #include <d2s_items.hpp>
+#include <extras.hpp>
 #include <help_button.hpp>
 #include <hire_list.hpp>
 #include <hud_globe.hpp>
@@ -252,7 +255,15 @@ auto ClientSession::update(const Canvas& framebuffer, const Mouse& frame_mouse, 
         }
         // A move over the NPC menu's lines selects the line under it, none off them (FUN_004b7200); before that
         // the first choosable line stays lit (FUN_004b85f0, FUN_004b82f0).
-        if (npc_menu.npc >= 0) npc_menu.track_mouse(mouse.x, mouse.y, touch_enabled ? touch::kNpcLinePad : 0);
+        // The mouse follows game.exe's menu (npc_menu_mouse.hpp); a finger and a pad keep d2d's own rules.
+        const bool by_mouse = last_device == touch::LastDevice::MouseKeyboard;
+        const int menu_pad = touch_enabled ? touch::kNpcLinePad : 0;
+        if (npc_menu.npc >= 0) {
+            if (!npc_menu.opened_ms) npc_menu.opened_ms = frame_ms;
+            if (!by_mouse) npc_menu.track_mouse(mouse.x, mouse.y, menu_pad);
+            else if (npc_menu.mouse_moved(mouse.x, mouse.y) && npc_menu.mouse_event(MenuEvent::kMove, mouse.x, mouse.y, menu_pad, frame_ms).sounds)
+                audio.play_sfx(*scene, d2d::rules::sound_ids::kCursorPass, 1.f, 0);
+        }
         if (!gold_box && !game_menu.open) {
             // At most 255 units (the edit box's wchar buffer), each a code-page byte: the window is ANSI, so WM_CHAR
             // hands the box bytes (tbl::box_units, FUN_0047ca70).
@@ -496,6 +507,13 @@ auto ClientSession::update(const Canvas& framebuffer, const Mouse& frame_mouse, 
             if (std::exchange(game_menu.perspective_changed, false) && !cfg_file.empty()
                 && !d2d::userdir::save_cfg(cfg_file, { { "perspective", g_perspective ? "1" : "0" } }))
                 d2d::log::warn("d2d.cfg: the perspective not saved");
+            bool switched = false;
+            for (std::size_t extra = 0; extra < d2d::extras::kCount; ++extra) {   // d2d's own: only those switched here, not what --toggle set
+                if (!std::exchange(game_menu.extra_changed[extra], false)) continue;
+                switched = game_menu.extra_unsaved[extra] = true;
+                if (on_extra) on_extra(extra, game_menu.extra_on[extra]);
+            }
+            if (switched) save_extras();
             if (action != GameMenu::kNone) close_game_menu();
             if (action == GameMenu::kControls) {          // CfgOptions (0x47f400): UI 0xb
                 controls.family = pad_family;
@@ -860,8 +878,7 @@ auto ClientSession::update(const Canvas& framebuffer, const Mouse& frame_mouse, 
             mouse.press_this_frame = false;
             press_on_ui = true;                                        // held on, it walks no one behind the box
         }
-        // An open NPC menu takes every click: an entry runs its action,
-        // anything else closes it.
+        // An open NPC menu takes every click: an entry runs its action, a click outside the box closes it.
         bool menu_click = false;
         if (g_drawn.level == level) {                                 // drawn last frame, in this level: flag 0x20000
             automap_mark(automap_reveal, *level, g_drawn.cells);
@@ -1019,6 +1036,23 @@ auto ClientSession::update(const Canvas& framebuffer, const Mouse& frame_mouse, 
                 }
             }
         };
+        // The menu's line this frame's click runs, -1 to shut it, nothing while it stays. The mouse runs the
+        // line it's let go on, after a press in the box (FUN_004b73e0, FUN_004b72e0); a finger or a pad's A
+        // runs the one under it on the press, and shuts the menu off every line.
+        const auto menu_picked = [&]() -> std::optional<int> {
+            if (npc_menu.npc < 0) return std::nullopt;
+            if (mouse.press_this_frame) {
+                menu_click = true;                        // the click is the menu's, not a walk
+                menu_press = true;                        // ... and its release (a store button under it)
+                if (!by_mouse) return npc_menu.line_at(mouse.x, mouse.y, menu_pad);
+                if (npc_menu.mouse_event(MenuEvent::kPress, mouse.x, mouse.y, menu_pad, frame_ms).sounds) audio.play_sfx(*scene, d2d::rules::sound_ids::kCursorPass, 1.f, 0);
+                if (npc_menu.pressed && !npc_menu.takes_press(mouse.x, mouse.y)) return -1;
+            }
+            if (!mouse.release_this_frame || !npc_menu.pressed) return std::nullopt;
+            menu_click = true;
+            const int line = npc_menu.mouse_event(MenuEvent::kRelease, mouse.x, mouse.y, menu_pad, frame_ms).run;
+            return line >= 0 ? std::optional(line) : std::nullopt;
+        };
         // 0x4a0770: the speech over: its voice cut, then the menu.
         const bool speech_press = speech.npc >= 0 && (mouse.press_this_frame || mouse.rpress_this_frame);
         const bool on_talker = speech_press && !touch_enabled && !pad_playing && hovered_npc == speech.npc;
@@ -1048,10 +1082,8 @@ auto ClientSession::update(const Canvas& framebuffer, const Mouse& frame_mouse, 
             if (mouse.release_this_frame) list_release();   // let go in the same frame: game.exe takes its messages in order
         } else if (npc_menu.list && mouse.release_this_frame && (npc_menu.list->pressed >= 0 || npc_menu.list->part != d2d::rules::ListPart::kNone)) {
             list_release();
-        } else if (npc_menu.npc >= 0 && mouse.press_this_frame) {
-            menu_click = true;                            // the click is the menu's, not a walk
-            menu_press = true;                            // ... and its release (a store button under it)
-            const int line_index = npc_menu.line_at(mouse.x, mouse.y, touch_enabled ? touch::kNpcLinePad : 0);
+        } else if (const auto picked = menu_picked()) {
+            const int line_index = *picked;
             const auto action = line_index >= 0 ? npc_menu.lines[std::size_t(line_index)].action : NpcMenuState::kClose;
             const int npc_menu_arg = line_index >= 0 ? npc_menu.lines[std::size_t(line_index)].arg : -1;
             const int who = npc_menu.npc;
@@ -1068,11 +1100,11 @@ auto ClientSession::update(const Canvas& framebuffer, const Mouse& frame_mouse, 
                 send(cmd::OpenTrade{ who, action == NpcMenuState::kGamble });
             } else if (action == NpcMenuState::kTalk) {
                 npc_menu = open_talk_menu(*scene, *level, who, screen_x, screen_y, npc_quest);
-                npc_menu.track_mouse(mouse.x, mouse.y, touch_enabled ? touch::kNpcLinePad : 0);   // seed the mouse baseline: the next move selects
+                npc_menu.track_mouse(mouse.x, mouse.y, menu_pad);   // seed the mouse baseline: the next move selects
                 if (touch_enabled) layout_npc_menu_touch(*scene, npc_menu);
             } else if (action == NpcMenuState::kRespec) {
                 npc_menu = open_respec_menu(*scene, who, screen_x, screen_y);
-                npc_menu.track_mouse(mouse.x, mouse.y, touch_enabled ? touch::kNpcLinePad : 0);   // seed the mouse baseline: the next move selects
+                npc_menu.track_mouse(mouse.x, mouse.y, menu_pad);   // seed the mouse baseline: the next move selects
                 if (touch_enabled) layout_npc_menu_touch(*scene, npc_menu);
             } else if (action == NpcMenuState::kRespecOk) {
                 send(cmd::Respec{ who });
@@ -1102,9 +1134,8 @@ auto ClientSession::update(const Canvas& framebuffer, const Mouse& frame_mouse, 
                     speech = start_speech(*scene, who, found->topics[std::size_t(topic)].string, frame_ms);   // 0x4b40d0, 0x4b5bc0
                 }
             }
-            menu_click = true;
         }
-        // Store: tabs (80 wide, the panel's top 30) switch; the buttons press;
+        // Store: tabs (80 wide, the panel's top 30) switch, for the mouse one with stock only; the buttons press;
         // close (button 4 at non-repair vendors) closes.
         store.pressed.fill(false);
         if (!mouse.down && !mouse.release_this_frame) menu_press = false;
@@ -1115,6 +1146,8 @@ auto ClientSession::update(const Canvas& framebuffer, const Mouse& frame_mouse, 
                 const int button_x = store_x - 1 + kStoreButtonX[i], button_y = panel_at_y(416) - 32 + 1;
                 const bool hovered = mouse.x >= button_x && mouse.x < button_x + 32 && mouse.y >= button_y && mouse.y < button_y + 32;
                 if (hovered && mouse.down) store.pressed[std::size_t(i)] = true;
+                if (hovered && by_mouse && mouse.press_this_frame && store_button_live(store_button_frames(store)[2] == 6, i))
+                    audio.play_sfx(*scene, d2d::rules::sound_ids::kCursorPass, 1.f, 0);
                 if (hovered && mouse.release_this_frame && i < 2) store.mode = store.mode == i + 1 ? 0 : i + 1;
                 // Repair vendors: repair (6) toggles like buy/sell,
                 // repair all (18) fixes everything worn and carried.
@@ -1127,21 +1160,36 @@ auto ClientSession::update(const Canvas& framebuffer, const Mouse& frame_mouse, 
                     break;
                 }
             }
-            if (mouse.press_this_frame && mouse.y >= panel_dy() && mouse.y <= panel_dy() + 30
+            if (by_mouse && mouse.press_this_frame) {
+                std::array<bool, 4> stocked{};
+                for (std::size_t tab = 0; tab < stocked.size(); ++tab) stocked[tab] = !store.tabs[tab].empty();
+                const int open = store_tab_press(store.tab, stocked, mouse.x - touch_store_panel_x(), mouse.y - panel_dy());
+                if (std::exchange(store.tab, open) != open) audio.play_sfx(*scene, d2d::rules::sound_ids::kCursorSwitch, 1.f, 0);
+            } else if (mouse.press_this_frame && mouse.y >= panel_dy() && mouse.y <= panel_dy() + 30
                 && mouse.x >= touch_store_panel_x() && mouse.x < touch_store_panel_x() + 320)
                 store.tab = (mouse.x - touch_store_panel_x()) / 80;
-            // Right-click on stock buys; with Buy or Sell toggled on,
-            // a left click buys the stock item / sells your item. Shift +
+            // Right-click on stock buys, but with Sell or Repair toggled on the mouse's turns that
+            // off (store_right_press). With Buy or Sell toggled on, a left click buys the stock item / sells your item. Shift +
             // right click on a multibuy item fills (FUN_004b2650: mouse
             // flag 4, Items +0x1a5).
             const int store_index = store_item_at(*scene, store, mouse.x, mouse.y, touch_store_panel_x());
+            bool right_buys = mouse.rpress_this_frame;
+            if (by_mouse && mouse.rpress_this_frame && !over_belt) {
+                const bool on_grid = mouse.x >= lay.grid_x && mouse.x < lay.grid_x + lay.cols * lay.box_w
+                                  && mouse.y >= lay.grid_y && mouse.y < lay.grid_y + lay.rows * lay.box_h;
+                const bool vendor_half = mouse.x <= lay.panel_x && mouse.y <= lay.panel_y + 441;   // invLeft 0x7bcaa0, invBottom 0x7bcaac
+                const auto spot = on_grid ? StoreSpot::kBag : store_index >= 0 ? StoreSpot::kStock : vendor_half ? StoreSpot::kVendor : StoreSpot::kElsewhere;
+                const auto right_press = store_right_press(store.mode, spot, bool(held));
+                store.mode = right_press.mode;
+                right_buys = right_press.buys;
+            }
             // A buy with something on the cursor is never asked (FUN_004b3870 at 0x4b3a77: FUN_0063c1e0 on the
             // player's inventory, return 0); d2d's server would take it.
             d2d::rules::ShopClick buy_click;
             buy_click.npc_class = store.hc_idx;
             buy_click.sell = 0;
             buy_click.hand = bool(held);
-            if (store_index >= 0 && (mouse.rpress_this_frame || (mouse.press_this_frame && store.mode == 1)) && d2d::rules::shop_click(buy_click).handled)
+            if (store_index >= 0 && (right_buys || (mouse.press_this_frame && store.mode == 1)) && d2d::rules::shop_click(buy_click).handled)
             {
                 const auto& stock = store.tabs[std::size_t(store.tab)][std::size_t(store_index)];
                 const auto base = scene->rules.item_base.find(stock.code);

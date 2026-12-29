@@ -300,6 +300,7 @@ struct Skill {
     std::string monanim;                   // +0x11: a monster's mode for it (FUN_00647110; xx: SQ)
     std::string clt_missile;                // +0xe8: the missile made on the client's action frame
     std::array<std::string, 3> clt_missile_abc;   // cltmissilea..c (+0xea / +0xec / +0xee): a client func's rows (Hurricane's debris)
+    std::string clt_missile_d;                    // cltmissiled (+0xf0): the druid's vines' neutral one
     std::array<Calc, 3> clt_calc;                 // cltcalc1..3 (+0x114 / +0x118 / +0x11c)
     int aitype = 0, aibonus = 0;           // +0x230 / +0x232: how the Shadows' AIs score it (pet-ai.md)
     int attack_rank = 0;                   // attackrank (+0x18e): Diablo's target score weighs it (FUN_005e8530)
@@ -312,6 +313,7 @@ struct Skill {
     bool attack_no_mana = false;
     bool warp = false;                     // warp (flags bit 0x26, FUN_00613f80 at 0x616282): Teleport, Dragon Flight
     int line_of_sight = 0;                 // lineofsight (+0x18f): the start's line test (start_sight.hpp), 0 none
+    bool item_check_start = false;         // ItemCheckStart (flags bit 33, +8 & 2): an item's cast runs the start too
     // restrict (+0x228) and State1..3 (+0x22a, FUN_00644060): 0 not in a restrict state (wolf, bear,
     // delerium), 2 in one and in one of the listed states, any other value anywhere.
     int restrict_form = 0;
@@ -729,6 +731,8 @@ SummonStats summon_stats(const SkillTables& skill_tables, const Skill& skill, co
 
 // Its max life in 256ths.
 int summon_life(int max_fine, int pct);
+// A Shadow's (do 49).
+[[nodiscard]] int shadow_life(int max_fine, int param1, int lvl);
 
 // Its skills: sumskill k at sumsk calc k, the ones at level 1 or more, in order, as (skill id, level).
 std::vector<std::pair<int, int>> summon_skill_levels(const SkillTables& skill_tables, const Skill& skill, const CalcEnv& env, int lvl);
@@ -773,6 +777,14 @@ int whirlwind_gap(int attack_frames);
 // hands stat 0x145 to FUN_0057ec10).
 struct ChargeBonus { int ar_pct = 0, ed_pct = 0, life_steal = 0, mana_steal = 0, etype = -1, elem_lo = 0, elem_hi = 0, elem_len = 0, freeze_len = 0, conv_pct = 0; };
 ChargeBonus charge_bonus(const SkillTables& skill_tables, const Skill& skill, const CalcEnv& env, int lvl, int charges);
+
+// A charge-up's charges as a finishing hit finds them: the skill, its aurastate's id, the count, the level the
+// state holds and the unit's now, its row's prgstack and srvprgfunc1..3.
+struct HeldCharge { int skill = 0, state = 0, count = 0, stored = 0, current = 0; bool prgstack = false; std::array<ServerDoFunction, 3> funcs{}; };
+// One srvprgfunc a release runs: whose, which, for which charge, at what level.
+struct ChargeRelease { int skill = 0; ServerDoFunction func = ServerDoFunction::kNone; int count = 0, level = 0; };
+// What a finishing hit releases, in call order (FUN_005d5220).
+std::vector<ChargeRelease> charge_releases(std::span<const HeldCharge> held);
 
 // ---- a character's skill levels
 

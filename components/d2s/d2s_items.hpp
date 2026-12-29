@@ -594,9 +594,9 @@ inline CorpseList parse_corpse(std::span<const std::byte> save, const ItemTables
 }
 
 // The merc's items (LoD, after the corpse list; PlrSave2.cpp, written by
-// FUN_005699a0): "jf", then with a hired merc (the player's hireling pet,
-// FUN_00574ec0(7)) "JM" <u16 count> and its items (what it wears: head,
-// torso, the hands). `has`: the "jf" is there; `end`: the byte after the
+// FUN_005699a0, read by FUN_0056ac10): "jf", then with a hired merc (the
+// player's hireling pet, FUN_00574ec0(7)) "JM" <u16 count> and its items (what
+// it wears: head, torso, the hands). `has`: the "jf" is there; `end`: the byte after the
 // section (the golem's "kf").
 struct MercList { std::size_t begin = 0, end = 0; std::vector<Item> items; bool has = false; };
 inline MercList parse_merc(std::span<const std::byte> save, const ItemTables& item_tables) {
@@ -614,7 +614,7 @@ inline MercList parse_merc(std::span<const std::byte> save, const ItemTables& it
     return merc;
 }
 
-// The Iron Golem's item (LoD, last, after the merc's: FUN_00569a00 writes it, FUN_0056ace0 reads it): "kf", then 1 and
+// The Iron Golem's item (LoD, last, after the merc's: FUN_00569a00 writes it, FUN_0056ae50 reads it): "kf", then 1 and
 // the item, or 0. `has`: the "kf" is there; `end`: the byte after the section. An item that doesn't parse throws.
 struct GolemItem { std::size_t begin = 0, end = 0; std::optional<Item> item; bool has = false; };
 inline GolemItem parse_golem(std::span<const std::byte> save, const ItemTables& item_tables) {

@@ -387,7 +387,12 @@ the state-list owner needed to credit a later poison kill.
   enhanced damage + stat 25 (`damagepercent`) + str × StrBonus / 100 +
   dex × DexBonus / 100 + mastery damage (`madm`), at least −90. Then
   `min' = min + min × (stat 18 + p) / 100`, `max' = max + max × (stat 17 + p)
-  / 100`, a roll between them, times SrcDam / 128.
+  / 100`, a roll between them, times SrcDam / 128. Stats 18 / 17 there are
+  the unit's own, off the weapon: armor's and jewelry's (Fortitude's 300 % in
+  armor), and they join after the -90 floor. Smite builds its blow the same
+  way on the shield (EDX 0, its min / max given). d2d: `rules::melee_physical`;
+  `tools/emu/melee_build.py` runs the function (4000 cases, 0 differ,
+  2026-12-28), its fixture `tests/melee_build_cases.inc`.
 - Before that build, `FUN_0057b7d0` adds to the skill's enhanced damage
   (record +0xc) for a player, or a unit of alignment 2 (`FUN_006259b0`),
   striking a monster: the attacker's stat 121 against a demon

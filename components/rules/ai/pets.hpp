@@ -263,6 +263,12 @@ PetAct necropet_think(const PetView& view, Rng& seed, AreaAt&& area_at, TryMove&
 // / WalkVelocity - 100 over its WalkVelocity; 0 without a walk.
 int run_percent(int walk_velocity, int run_velocity);
 
+// What a pet's AI takes a skill to cost in mana (FUN_006459f0): no minmana
+// floor, never below 0.
+constexpr int ai_mana_cost(int mana, int lvlmana, int manashift, int lvl) {
+    return std::max(((mana + lvlmana * (lvl - 1)) << (manashift & 31)) >> 8, 0);
+}
+
 // Blood Golem's life steal (domeleedamage, aura event func 23, FUN_005c6530):
 // FUN_0057c6c0 raises it on the golem as its melee hit lands (0x57c7e3),
 // before the struck unit's life goes down. Only off an evil unit

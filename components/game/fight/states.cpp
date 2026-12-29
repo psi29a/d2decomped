@@ -55,7 +55,9 @@ void end_state(const GameData& game_data, Monster& monster, Monster::SkillState&
     if (slot.swaps) ai_toggle(game_data, monster, 0);
     if (monster.own_level > 0 && slot.skill >= 0) {             // Conversion's end (FUN_005d01a0): its level and life back, life in proportion
         if (const auto* skill = game_data.skills.get(slot.skill); skill && skill->auratarget == "conversion") {
-            monster.hit_points = std::max(int(std::int64_t(monster.hit_points) * monster.own_max_life / std::max(monster.stats.hit_points, 1)), 1);
+            // life >> 8 x the old max over this one, MulDiv's 32-bit product and all (bugs.md 61), no fraction
+            monster.hit_points = std::max(d2d::rules::mul_div(monster.own_max_life, monster.hit_points - (monster.life_frac > 0), monster.stats.hit_points), 1);
+            monster.life_frac = 0;
             monster.stats.level = monster.own_level; monster.stats.hit_points = monster.own_max_life;
             monster.max_life_frac = monster.own_max_life_frac;
             if (monster.hit_points == monster.stats.hit_points) monster.life_frac = std::max(monster.life_frac, monster.max_life_frac);
@@ -827,11 +829,11 @@ auto Fight::charge(const d2d::rules::Skill& skill, std::uint32_t now_ms) -> void
         charge(actor->charges, skill, skill_level ? skill_level(skill.id) : 1, now_ms, unit_key(kSoundOnPlayer, actor->id), actor->player.x, actor->player.y);
     }
 
-// A charge on `held` (the player's, or a Shadow's), at most 3, auralen on.
+// A charge on `held` (the player's, or a Shadow's), at most 3, auralen on. The level is the first charge's: FUN_005d3320
+// writes stat 0x15f only when it makes the state's list (tools/emu/charge_add.py); a release takes the unit's when higher.
 auto Fight::charge(std::vector<Charge>& held, const d2d::rules::Skill& skill, int lvl, std::uint32_t now_ms, std::uint64_t unit, float x, float y) -> void {
         auto found = std::ranges::find(held, skill.id, &Charge::skill);
-        if (found == held.end()) found = held.insert(held.end(), Charge{ skill.id });
-        found->level = std::max(found->level, lvl);
+        if (found == held.end()) found = held.insert(held.end(), Charge{ skill.id, lvl });
         found->count = std::min(found->count + 1, 3);
         const auto env = calc_env();
         found->until = now_ms + std::uint32_t(std::max(d2d::rules::eval_calc(game_data->skills, skill.auralen, env, skill.id, lvl), 1)) * 40;
@@ -917,15 +919,15 @@ auto Fight::release(std::vector<Charge>& held, std::size_t monster_index, std::u
 // The finisher's charges go off at the struck unit's spot (a monster's, a hostile player's): FUN_005d3cf0's prg
 // reads only the target's place.
 auto Fight::release(std::vector<Charge>& held, float target_x, float target_y, std::uint32_t now_ms, bool player_levels, d2d::rules::Rng& seed) -> void {
-        const auto released = held;
+        std::vector<d2d::rules::HeldCharge> charges;
+        const auto& names = game_data->state_names;
+        for (const auto& charge : held)
+            if (const auto* skill = game_data->skills.get(charge.skill))
+                charges.push_back({ .skill = skill->id, .state = int(std::ranges::find(names, skill->aurastate) - names.begin()), .count = charge.count, .stored = charge.level,
+                                    .current = player_levels && skill_level ? skill_level(skill->id) : 0, .prgstack = skill->prgstack, .funcs = skill->prgfunc });
         held.clear();
-        for (const auto& charge : released) {
-            const auto* skill = game_data->skills.get(charge.skill);
-            if (!skill) continue;
-            const int lvl = std::max(charge.level, player_levels && skill_level ? skill_level(skill->id) : 0);
-            const int count = std::clamp(charge.count, 1, 3);
-            for (int k = skill->prgstack ? 1 : count; k <= count; ++k) prg(*skill, skill->prgfunc[std::size_t(k - 1)], k, lvl, target_x, target_y, now_ms, seed);
-        }
+        for (const auto& release : d2d::rules::charge_releases(charges))
+            prg(*game_data->skills.get(release.skill), release.func, release.count, release.level, target_x, target_y, now_ms, seed);
     }
 
 auto Fight::prg(const d2d::rules::Skill& skill, ServerDoFunction func, int count, int lvl, float target_x, float target_y, std::uint32_t now_ms, d2d::rules::Rng& seed) -> void {
@@ -934,8 +936,8 @@ auto Fight::prg(const d2d::rules::Skill& skill, ServerDoFunction func, int count
         const auto& mname = count <= 1 ? skill.srvmissilea : count == 2 ? skill.srvmissileb : skill.srvmissilec;
         const auto mit = game_data->missiles.find(mname);
         const GameData::MissileInfo* missile_info = mit == game_data->missiles.end() ? nullptr : &mit->second;
-        int radius = d2d::rules::eval_calc(game_data->skills, skill.prgcalc[std::size_t(count - 1)], env, skill.id, lvl);
-        if (radius == 0) radius = d2d::rules::eval_calc(game_data->skills, skill.prgcalc[0], env, skill.id, lvl);
+        const int clamped = std::clamp(count, 1, 3);
+        const int prg_val = d2d::rules::eval_calc(game_data->skills, skill.prgcalc[std::size_t(clamped - 1)], env, skill.id, lvl);
         if (func == ServerDoFunction::kReleaseAreaHit) {
             // Do 38 (FUN_005d3e80 -> FUN_005d3da0 -> FUN_0056b7e0 -> FUN_005d3cb0):
             // radius is prgcalc[charge - 1] (falling back to aurarangecalc at 0x5d3efd);
@@ -944,7 +946,7 @@ auto Fight::prg(const d2d::rules::Skill& skill, ServerDoFunction func, int count
             // area_reach of (target_x, target_y) (none when <= 0) passing skill.aura_filter
             // (0 -> 0x583, kClearLine traced from caster at 0x56b65b) and FUN_0057c6c0's
             // hostility check (align != 2).
-            int area_radius = d2d::rules::eval_calc(game_data->skills, skill.prgcalc[std::size_t(std::clamp(count, 1, 3) - 1)], env, skill.id, lvl);
+            int area_radius = prg_val;
             if (area_radius == 0) area_radius = d2d::rules::eval_calc(game_data->skills, skill.aurarange, env, skill.id, lvl);
             d2d::rules::MissileDamage damage = d2d::rules::missile_damage(game_data->skills, skill, env, lvl);
             damage.srcdam = 0;
@@ -969,8 +971,13 @@ auto Fight::prg(const d2d::rules::Skill& skill, ServerDoFunction func, int count
                     land_on_player(*other, d2d::rules::missile_blow(damage, player_struck(*other), pierce, seed, { .hit = true }, &roll));
             return;
         }
-        // Do 39 (FUN_005d3f90) steps the caster's seed first thing and draws its tries on {that low, 666}.
+        // Do 39 (FUN_005d3f90) and do 41 (FUN_005d5080) step the caster's seed first thing and draw on {that low, 666}.
         d2d::rules::Rng scatter{ func == ServerDoFunction::kReleaseScatter ? seed.next() : 0 };
+        const std::uint32_t spread_seed = func == ServerDoFunction::kReleaseSpread ? seed.next() : 0;
+        // 37 / 143 (FUN_005d4e70, FUN_005d4f40) step it first too and draw nothing on it, a missing missile or not:
+        // Fists of Fire's first charge runs 143 with no missile (tools/emu/release_ring.py).
+        if (func == ServerDoFunction::kReleaseMissileAtUnits || func == ServerDoFunction::kReleaseMissileAtUnitsSecondScan)
+            static_cast<void>(seed.next());
         if ((func == ServerDoFunction::kReleaseNova || func == ServerDoFunction::kReleaseScatter) && missile_info) {
             auto put = [&](float x, float y, float velocity_x, float velocity_y, int range) {
                 Missile missile{ missile_info, x, y, velocity_x, velocity_y, missile_heading(velocity_x, velocity_y), now_ms, now_ms + std::uint32_t(std::max(range, 1)) * 40, {} };
@@ -990,12 +997,15 @@ auto Fight::prg(const d2d::rules::Skill& skill, ServerDoFunction func, int count
                     shot.struck = shared; shot.aim_at = offset_target(target_x, target_y, aim_x, aim_y);   // FUN_0056d400 round the target
                 }
             } else {
-                for (int k = 0; k < radius * radius; ++k) {
-                    const auto [offset_x, offset_y] = d2d::rules::release_scatter_offset(scatter, radius);
-                    if (offset_x * offset_x + offset_y * offset_y > radius * radius) continue;
-                    const float x = target_x + float(offset_x) / 5, y = target_y + float(offset_y) / 5;
-                    if (!level->blocked(x, y, 0x04)) put(x, y, 0, 0, missile_info->range + missile_info->lev_range * lvl);
-                }
+                // FUN_005d3f90 falls back to aurarange when prgcalc[clamped - 1] is 0; non-positive fires none.
+                const int radius = prg_val != 0 ? prg_val : d2d::rules::eval_calc(game_data->skills, skill.aurarange, env, skill.id, lvl);
+                if (radius > 0)
+                    for (int k = 0; k < radius * radius; ++k) {
+                        const auto [offset_x, offset_y] = d2d::rules::release_scatter_offset(scatter, radius);
+                        if (offset_x * offset_x + offset_y * offset_y > radius * radius) continue;
+                        const float x = target_x + float(offset_x) / 5, y = target_y + float(offset_y) / 5;
+                        if (!level->blocked(x, y, 0x04)) put(x, y, 0, 0, missile_info->range + missile_info->lev_range * lvl);
+                    }
             }
             return;
         }
@@ -1015,11 +1025,14 @@ auto Fight::prg(const d2d::rules::Skill& skill, ServerDoFunction func, int count
         // The client's own releases send the same: 36's ring (prg 10, FUN_004f2e90 -> FUN_004c70d0), 37's (prg 11,
         // FUN_004f2f20 -> FUN_004f2b20, the callback FUN_004f2ac0), 143's (prg 83, FUN_004f2fe0 -> FUN_004f2dd0, the
         // route FUN_004f2be0), 40's (prg 14, FUN_004f33b0), 41's (prg 15, FUN_004f3430 -> FUN_004f3290) and 39's (prg 9).
-        if (func == ServerDoFunction::kReleaseAtTarget) { launch(*missile_info, skill, lvl, target_x, target_y, 0, 0, missile_info->range, now_ms); return; }
+        if (func == ServerDoFunction::kReleaseAtTarget) {
+            if (lvl > 0) launch(*missile_info, skill, lvl, target_x, target_y, 0, 0, missile_info->range, now_ms);
+            return;
+        }
         if (func == ServerDoFunction::kReleaseSpread) {
-            // FUN_005d5080 steps the caster's seed (EDX, 0x5d508a) and draws on {that low, 666} (0x5d50ae).
-            d2d::rules::Rng spread{ seed.next() };
-            for (int k = 0; k < std::max(radius, 1); ++k) {
+            // FUN_005d5080 uses prgcalc[clamped - 1] with no fallback and fires none when <= 0.
+            d2d::rules::Rng spread{ spread_seed };
+            for (int k = 0; k < prg_val; ++k) {
                 const auto [offset_x, offset_y] = d2d::rules::release_spread_offset(spread);
                 auto& released = launch(*missile_info, skill, lvl, target_x, target_y, float(offset_x) / 5, float(offset_y) / 5, missile_info->range + missile_info->lev_range * lvl, now_ms);
                 released.way_x = offset_x; released.way_y = offset_y;
@@ -1028,7 +1041,7 @@ auto Fight::prg(const d2d::rules::Skill& skill, ServerDoFunction func, int count
             return;
         }
         if (func == ServerDoFunction::kReleaseMissileAtUnits || func == ServerDoFunction::kReleaseMissileAtUnitsSecondScan) {
-            int step = radius > 0 ? radius : d2d::rules::eval_calc(game_data->skills, skill.aurarange, env, skill.id, lvl);
+            int step = prg_val > 0 ? prg_val : d2d::rules::eval_calc(game_data->skills, skill.aurarange, env, skill.id, lvl);
             if (step < 1) step = 1;
             const bool second = func == ServerDoFunction::kReleaseMissileAtUnitsSecondScan;
             const auto* hop_skill = game_data->skills.get(d2d::rules::kReleaseHopSkill);

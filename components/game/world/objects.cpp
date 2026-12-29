@@ -42,6 +42,7 @@
 #include <cstdlib>
 #include <ctime>
 #include <format>
+#include <functional>
 #include <iterator>
 #include <memory>
 #include <optional>
@@ -86,6 +87,23 @@ void storm_life(Monster& unit, int pct) {
     std::int64_t life = unit.life_fine();
     storm_life(life, pct);
     unit.set_life_fine(int(life));
+}
+
+// FUN_00582da0's search hands its loop every unit in its rooms that LAB_00582710 passes (0x582710..0x58273e: a
+// player not in mode 0 / 0x11, a monster not in 0 / 0xc, through FUN_0063ea40; nothing else), and the loop strikes
+// each of type 0 or 1 that FUN_005541b0 calls standing (0x582e8c..0x582ea0). d2d's player and merc pass on their life.
+// No step reads who owns a unit (the search, the filter and the loop read its type, mode, +0xc6 flags and room
+// link only), so a pet in the rooms is struck as any monster: one not in DT or DD (Monster::alive), on this level.
+// The search finds a unit only on its rooms' lists (FUN_0065ac70: room +0x74 along unit +0xe8), so a player in none
+// of the searched rooms is never struck, nor a merc in none (each is tested on its own place); d2d's search keeps
+// only this level's rooms. Split levels keep one who left mid turn (go_alone), and its merc with it
+// (Fight::pets_relocate), in `players` till the turn ends, its place then on its new level's map.
+void storm_side(Fight::Hero& hero, const Level* hero_level, const Level* level, const std::function<bool(float, float)>& about, int pct) {
+    const bool here = hero_level == level;
+    if (auto& life = hero.character.stats.values[d2d::d2s::kLife]; here && life > 0 && about(hero.player.x, hero.player.y)) storm_life(life, pct);
+    if (here && hero.merc && hero.merc->hit_points > 0 && about(hero.merc->unit.x, hero.merc->unit.y)) storm_life(*hero.merc, pct);
+    for (auto& pet : hero.pets)
+        if (pet.where == level && pet.monster.alive() && about(pet.monster.unit.x, pet.monster.unit.y)) storm_life(pet.monster, pct);
 }
 
 // Operating a shrine (FUN_00583c70: its Shrines.txt effect) or a chest
@@ -159,10 +177,12 @@ auto World::operate(int npc_index, std::uint32_t now_ms, int force ) -> void {  
         auto to_mode = [&](int mode) {               // FUN_00624690 and its footprint (FUN_00623830); its sound is the client's (ClientSession::object_sounds)
             set_footprint(*level, object, object.collision >> mode & 1);   // 0x6219c0
         };
-        // Wirt's body (FUN_00583e70) drops the leg once and starts event 7.
+        // Wirt's body (FUN_00583e70) drops the leg once and starts event 7. With
+        // no floor for the leg (FUN_00559a30 answers 0) it stays unused.
         if (object.operate_fn == d2d::rules::operate_fn::kWirtBody) {
-            if (object.preoperated || fight.remote_monsters || !operated.try_emplace({ level, npc_index }, now_ms).second) return;
-            loot.put({ .code = "leg" }, object.x, object.y, here, fight.spawning.game, now_ms);
+            if (object.preoperated || fight.remote_monsters || operated.contains({ level, npc_index })) return;
+            if (!loot.put({ .code = "leg" }, object.x, object.y, here, fight.spawning.game, now_ms)) return;
+            operated.try_emplace({ level, npc_index }, now_ms);
             to_mode(1);
             wirt_gold.emplace(std::pair{ level, npc_index }, WirtGold{ now_ms + 10 * kTickMs, 0, here });
             return;
@@ -273,8 +293,11 @@ auto World::operate(int npc_index, std::uint32_t now_ms, int force ) -> void {  
         }
         // A teleport pad (OperateFn 27, FUN_00581bf0): another pad of its row
         // in its own room, else in a room near it (FUN_00619790's list),
-        // and the player to a free spot by it (FUN_00581b50: FUN_0064e7b0,
-        // size 3), a joined game's by the host (0x15). Used every time.
+        // and the player to the free spot nearest its subtile for a 3 x 3
+        // (FUN_00581b50: FUN_0064e7b0, mask 0x1c09; none: no jump), a joined
+        // game's by the host (0x15). Used every time.
+        // ponytail: with several pads of a row in one room, game.exe takes the
+        // newest unit's (room +0x74); d2d takes the first in the level's list.
         if (object.operate_fn == d2d::rules::operate_fn::kTeleportPad) {
             if (fight.remote_monsters) return;
             auto pad_in = [&](int room) {
@@ -288,11 +311,18 @@ auto World::operate(int npc_index, std::uint32_t now_ms, int force ) -> void {  
             for (const auto& [room_level, room] : near_rooms(*game_data, *level, object.x, object.y))
                 if (target < 0 && room_level == level && room != object.room) target = pad_in(room);
             if (target < 0) return;
-            const auto [spot_x, spot_y] = level->nearest_free(level->npcs[std::size_t(target)].x, level->npcs[std::size_t(target)].y);
+            const auto& pad = level->npcs[std::size_t(target)];
+            const auto spot = free_spot_near(*level, crowd_now(), &actor->player, int(std::floor(pad.x * 5)), int(std::floor(pad.y * 5)), 3, 0x1c09);
+            if (!spot) return;
+            const float spot_x = (float(spot->first) + 0.5f) / 5, spot_y = (float(spot->second) + 0.5f) / 5;
             actor->player.x = spot_x; actor->player.y = spot_y;
             actor->player.path.clear(); actor->player.walking = false;
             actor->player.goal_x = spot_x; actor->player.goal_y = spot_y;
             actor->interact_npc = -1;
+            // The arrival (FUN_00554ea0): a footstep, the spot the pets' searches start at, and the pets (FUN_005754b0).
+            fight.footstep(spot->first, spot->second, now_ms);
+            actor->warp_spot = *spot;
+            fight.pets_relocate(level, level, spot_x, spot_y, now_ms);
             bring_party(level, level, spot_x, spot_y, true, false);   // one screen: the party with them (the leash would undo a lone jump)
             d2d::log::info("teleport pad {} -> {}", npc_index, target);
             return;
@@ -609,11 +639,16 @@ auto World::operate(int npc_index, std::uint32_t now_ms, int force ) -> void {  
         if (shrine.code == 17)
             if (const auto spot = free_spot_near(*level, crowd_now(), &actor->player, int(std::floor(actor->player.x * 5)), int(std::floor(actor->player.y * 5)), 3, 0x1c09))
                 open_portal_at((float(spot->first + 5) + 0.5f) / 5, (float(spot->second + 5) + 0.5f) / 5, now_ms);
-        // Gem (FUN_00582c40): one up, or a chipped gem at the player's feet, its rand(6) on the player's unit seed (ctx +8).
-        if (shrine.code == 18)
-            if (const auto code = d2d::rules::gem_shrine(game_data->rules, actor->character.items, actor->seed); !code.empty())
-                loot.put({ .code = code }, actor->player.x, actor->player.y, 1, fight.spawning.game, now_ms);
-        // Storm (FUN_00582da0): every live player and monster in the shrine's
+        // Gem (FUN_00582c40): the better gem, or a chipped one, on the ground at the player's feet, the rand(6) on
+        // the player's unit seed (ctx +8); the raised gem goes once the new one has a spot, one with none
+        // stays and the next is tried. A joined game's is the host's.
+        if (shrine.code == 18 && !fight.remote_monsters) {
+            const auto gem = d2d::rules::gem_shrine(game_data->rules, actor->character.items, actor->seed, [&](const std::string& code) {
+                return loot.put({ .code = code }, actor->player.x, actor->player.y, 1, fight.spawning.game, now_ms);
+            });
+            if (gem.taken) actor->character.items.erase(actor->character.items.begin() + std::ptrdiff_t(*gem.taken));
+        }
+        // Storm (FUN_00582da0): every live player and monster on its level (the pets too) in the shrine's
         // room, when the box Arg1 subtiles about it fits inside (FUN_0065a6b0),
         // else in its near rooms (FUN_0065ac70: FUN_0065a710's room test
         // passes every room, its compares never fail; the filter LAB_00582710
@@ -629,10 +664,7 @@ auto World::operate(int npc_index, std::uint32_t now_ms, int force ) -> void {  
                 for (const auto& [room_level, room] : near_rooms(*game_data, *level, object.x, object.y))
                     if (room_level == level) rooms.push_back(room);
             const auto about = [&](float x, float y) { return std::ranges::contains(rooms, room_of(*level, x, y)); };
-            for (const auto& player : players) {
-                if (auto& life = player->character.stats.values[kLife]; life > 0 && about(player->player.x, player->player.y)) storm_life(life, shrine.arg0);
-                if (player->merc && player->merc->hit_points > 0 && about(player->merc->unit.x, player->merc->unit.y)) storm_life(*player->merc, shrine.arg0);
-            }
+            for (const auto& player : players) storm_side(*player, level_of(*player), level, about, shrine.arg0);
             if (fight.mon_level == level)
                 for (auto& monster : fight.monsters)
                     if (monster.alive() && about(monster.unit.x, monster.unit.y)) storm_life(monster, shrine.arg0);
@@ -1061,8 +1093,10 @@ auto World::explode(int npc_index, std::uint32_t now_ms) -> void {
         d2d::log::info("barrel {} exploded", npc_index);
     }
 
+// Arms a chest's trap for its event 4, 35 frames on (FUN_00582510). Trap 8 in act 1 with no undead family is
+// none (FUN_00582250); the family is by the level's act (FUN_005474c0).
 auto World::arm_trap(int trap, float x, float y, int alvl, std::uint32_t now_ms) -> void {
-        if (trap == 8 && d2d::rules::trap_undead(level->region[std::size_t(std::clamp(actor->character.header.active_difficulty(), 0, 2))], 0) < 0) return;   // FUN_00582250
+        if (trap == 8 && d2d::rules::trap_undead(level->region[std::size_t(std::clamp(actor->character.header.active_difficulty(), 0, 2))], d2d::rules::level_act(level->id)) < 0) return;
         traps.push_back({ level, trap, x, y, alvl, now_ms + 35 * kTickMs, false });
     }
 
@@ -1101,9 +1135,10 @@ auto World::spring_traps(std::uint32_t now_ms) -> void {
 auto World::spring_trap(int trap, float x, float y, int alvl, std::uint32_t now_ms, int undead) -> void {
         cues.cue("object_trap_trigger", now_ms, x, y);
         const int diff = std::clamp(actor->character.header.active_difficulty(), 0, 2);
-        if (trap == 5 || trap == 7) {                  // FUN_00582380: large at the chest, small a subtile east
+        if (trap == 5 || trap == 7) {                  // FUN_00582380: large at the chest, small a subtile east of it
             fires.push_back({ level, &game_data->trap_fires[0], x, y });
-            fires.push_back({ level, &game_data->trap_fires[1], x + 0.2f, y });
+            if (room_of(*level, x + 0.2f, y) == room_of(*level, x, y))     // only inside the chest's room
+                fires.push_back({ level, &game_data->trap_fires[1], x + 0.2f, y });
             d2d::log::info("trap {}: fire", trap);
             return;
         }
@@ -1115,7 +1150,7 @@ auto World::spring_trap(int trap, float x, float y, int alvl, std::uint32_t now_
         // seed a step of the game seed (FUN_00552df0), its look, variant and
         // props drawn on it (spawn_monsters).
         if (trap == 8) {
-            const int fam = d2d::rules::trap_undead(level->region[std::size_t(diff)], 0);
+            const int fam = d2d::rules::trap_undead(level->region[std::size_t(diff)], d2d::rules::level_act(level->id));
             if (fam < 0 || fight.mon_level != level) { d2d::log::info("trap 8: no undead here"); return; }
             const int count = undead ? undead : int(fight.spawning.objects.next() & 1) + 1;
             const int type = level_monster(*game_data, *level, fam);

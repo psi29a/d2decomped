@@ -21,6 +21,7 @@
 #include <combat.hpp>
 #include <dc6.hpp>
 #include <dt1.hpp>
+#include <layer_effect.hpp>
 #include <level.hpp>
 #include <level_ids.hpp>
 #include <light_colour.hpp>
@@ -652,7 +653,9 @@ void list_world(DrawList& list, int screen_w,
             // Objects too: the unit draw (FUN_004dc7b0) sends an object
             // (type 2, 0x4dc909) through the same FUN_00471ec0, whose
             // hover test (0x4720f6) and mode 7 don't look at the type.
-            const bool bright = unit.highlight || unit.ghostly;
+            // A faded unit isn't brightened (0x471358 on: only with FUN_004db360's 0).
+            // ponytail: game.exe asks a layer at a time, so an ethereal weapon stays see-through under the cursor; here the whole unit brightens.
+            const bool bright = (unit.highlight && unit.effect < 0) || unit.ghostly;
             const int unit_light = !light ? 0xff : bright ? std::clamp(light->unit_at(unit.x, unit.y) * 2, 0x40, 0xff) : light->unit_at(unit.x, unit.y);
             const Tint* tint = light && light->coloured() ? &list.tints.emplace_back(Tint{ .corners = { light->unit_colour(unit.x, unit.y, unit_light) } }) : nullptr;
             const auto& lpal = !light || tint ? upal0 : (*light->pal)[std::size_t(unit_light >> 3)];
@@ -689,6 +692,9 @@ void list_world(DrawList& list, int screen_w,
                 const std::uint32_t per_256 = unit.missile_rate > 0 ? std::uint32_t(unit.missile_rate) : std::uint32_t(unit.missile->anim_speed) * 16u;
                 const std::uint32_t frames = std::min<std::uint32_t>(std::uint32_t(unit.missile->anim_len), fpd);
                 auto frame = (elapsed_ms - unit.mode_ms) * per_256 / (40u * 256u) % frames;
+                // Client do 2 (blood) outlives its animation while its spot is on the screen: it plays once and stays.
+                if (unit.missile->clt_do == 2 && unit.missile->loop_anim == 0)
+                    frame = std::uint32_t(d2d::rules::held_frame(int((elapsed_ms - unit.mode_ms) / 40u), int(frames), int(per_256)));
                 if (unit.missile->clt_do == 5 && unit.missile_dies > unit.mode_ms) {
                     // Client do 5 (FUN_004d3540 / FUN_004d30c0): rise once, burn in SubStart..SubStop, sink at the end.
                     // The jump's draw on the client unit's seed (+0x20: FUN_00465fd0, client_unit_seed at its spot's room),
@@ -744,7 +750,7 @@ void list_world(DrawList& list, int screen_w,
                         if (copy.before != before) continue;
                         const auto older = (elapsed + 8 * frame_ms - std::uint32_t(copy.frames_back) * frame_ms) % std::max(frame_ms * 8, 1u);
                         list_composite(list, screen_w, *unit.anim, upal, copy.facing >= 0 ? int(game::missile_direction(copy.facing, 16)) : unit.dir, copy.frames_back ? older : elapsed,
-                                       anchor_x + copy.x, anchor_y + copy.y, -1, true, tint);
+                                       anchor_x + copy.x, anchor_y + copy.y, -1, true, tint, unit.effect);
                     }
                 };
                 if (!blank && unit.hit_flash) {
@@ -755,7 +761,7 @@ void list_world(DrawList& list, int screen_w,
                 }
                 if (!blank) draw_copies(true);
                 if (!blank && unit.spirit) list_composite(list, screen_w, *unit.anim, list.palettes.emplace_back(tinted(upal, 205, 230, 255)), unit.dir, elapsed, anchor_x, anchor_y, 4, true, tint);   // half, pale
-                else if (!blank) list_composite(list, screen_w, *unit.anim, upal, unit.dir, elapsed, anchor_x, anchor_y, -1, true, tint);
+                else if (!blank) list_composite(list, screen_w, *unit.anim, upal, unit.dir, elapsed, anchor_x, anchor_y, -1, true, tint, unit.effect);
                 if (!blank) draw_copies(false);
                 if (const auto cel = unit.ball ? scene.missile_cels.find(unit.ball->name) : scene.missile_cels.end(); unit.ball && cel != scene.missile_cels.end()) {
                     const auto& spr = cel->second;
@@ -927,10 +933,10 @@ void list_outline(DrawList& list, const Scene::PlayerAnim& anim, int dir_want, s
 }
 
 void list_composite(DrawList& list, int screen_w, const Scene::PlayerAnim& anim, const d2d::palette::Palette& pal, int dir_want,
-                    std::uint32_t elapsed_ms, int anchor_x, int anchor_y, int trans, bool last_shown, const Tint* tint) {
+                    std::uint32_t elapsed_ms, int anchor_x, int anchor_y, int trans, bool last_shown, const Tint* tint, int unit_effect) {
     bool listed = false;
     composite_frames(anim, dir_want, elapsed_ms, [&](const d2d::dcc::Frame& frame, const d2d::cof::Layer* layer) {
-        listed |= list_frame(list, screen_w, frame, pal, anchor_x, anchor_y, trans >= 0 ? trans : layer_trans(layer), tint);
+        listed |= list_frame(list, screen_w, frame, pal, anchor_x, anchor_y, trans >= 0 ? trans : layer_trans(layer, layer ? d2d::rules::layer_effect(unit_effect, anim.effect[layer->type]) : d2d::rules::kNoEffect), tint);
     }, last_shown);
     // D2D_ANIM_LOG counts what reached the screen, not what loaded (the Tree of Inifuss loaded and drew nothing).
     if (listed && !anim.noted && !anim.kind.empty()) { anim.noted = true; Scene::note_drawn(anim.kind, anim.name); }

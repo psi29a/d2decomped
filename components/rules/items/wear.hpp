@@ -335,7 +335,7 @@ std::vector<d2d::d2s::Item> spill_belt(const Tables& tables, std::vector<d2d::d2
 // else it's returned, for the caller to drop at the player's feet.
 std::vector<d2d::d2s::Item> empty_cube(const Tables& tables, std::vector<d2d::d2s::Item>& items, int cols, int rows);
 
-// Pick up item i into the (empty) cursor.
+// Pick up item i into the (empty) cursor; a weapon-switch slot's item stays (FUN_0054aec0).
 bool pick_up(std::vector<d2d::d2s::Item>& items, std::optional<d2d::d2s::Item>& held, std::size_t index);
 
 // Picking an item up (FUN_00563560, the server's auto-place; gold apart):

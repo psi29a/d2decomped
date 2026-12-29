@@ -68,11 +68,11 @@ UNITS = 0x1000
 
 
 class Oracle:
-    def __init__(self):
+    def __init__(self, exe=None):
         from unicorn.x86_const import UC_X86_REG_ECX
 
         import emu
-        self.e = e = emu.Emu()
+        self.e = e = emu.Emu(exe)
         self.rooms, self.coll = {}, {}
         for i in range(GRID):
             for j in range(GRID):

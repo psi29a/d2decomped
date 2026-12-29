@@ -222,8 +222,7 @@ Fighter make_fighter(const Tables& tables, const d2d::d2s::Item* weapon, const d
     if (shield) if (const auto found = tables.item_base.find(shield->code); found != tables.item_base.end()) {
         fighter.smite_lo = found->second.mindam + int(stat(kNormalDamage));      // FUN_0057b420 adds stat 111 to both ends (0x57b4c3..0x57b4d6)
         fighter.smite_hi = found->second.maxdam + int(stat(kNormalDamage));
-        fighter.smite_pct = int(std::max<std::int64_t>(str * found->second.str_bonus / 100 + dex * found->second.dex_bonus / 100 + stat(kDamagePercent), -90)
-                          + stat(kMaxDamagePercent) - weapon_stat(kMaxDamagePercent));
+        fighter.smite_pct = int(str * found->second.str_bonus / 100 + dex * found->second.dex_bonus / 100 + stat(kDamagePercent));   // stats 18 / 17 join in melee_physical
     }
     if (shield) if (const auto found = tables.item_base.find(shield->code); found != tables.item_base.end() && found->second.block > 0)
         fighter.block = int(std::clamp<std::int64_t>((found->second.block + gains.block + stat(kToBlock)) * (dex - 15) / (clvl * 2), 0, 75));
@@ -969,6 +968,15 @@ int melee_record_pct(const Fighter& fighter, const Target& target, const Swing& 
     return swing.ed_pct + demon_bonus + undead_bonus;
 }
 
+// FUN_0057b420's percents: the record's, stat 25, strength and dexterity and the mastery in one sum, at least -90
+// (0x57b5a8); then stat 18 joins it for the low end and stat 17 for the high one (0x57b504..0x57b5da), after that
+// floor. A weapon's own two stay on the weapon (op 13), so these are the rest of the gear's: Fortitude's in armor.
+// Smite's on the shield too. tools/emu/melee_build.py.
+std::pair<std::int64_t, std::int64_t> melee_physical(std::int64_t low, std::int64_t high, std::int64_t pct, int min_pct, int max_pct) {
+    const std::int64_t whole = std::max<std::int64_t>(pct, -90);
+    return { low + low * (whole + min_pct) / 100, high + high * (whole + max_pct) / 100 };
+}
+
 // A missile's record (FUN_0064b860) from its owner's weapon: stats 21 / 22 x 256 x SrcDamage / 128 toward zero
 // (0x64bc43..0x64bc67, only the weapon's part), + the row's own physical (FUN_0064af20 / FUN_0064aff0, 0x64bdf7).
 // Its +0x78 (0x64bdc2..0x64bddc): the unit's stat 25, the mastery % and the str / dex bonus (d2d: phys_pct), + the
@@ -1211,6 +1219,59 @@ Blow disease_blow(std::pair<int, int> poison, int length, const Target& target, 
     return blow;
 }
 
+// FUN_0057c6c0 as a hit record resolves: the wearer's event 5 / 6 hooks run in the order FUN_005c0c30 walks them, each its
+// handler's draw on the wearer's seed (roll_hit_hooks): Crushing Blow and Open Wounds here, the freeze, Howl and skill on
+// hit's draws kept for Fight::land; then the leech. FUN_0057dbf0 only stores the record: a stored one (Swing::stored)
+// comes here from FUN_0057d4f0, past its reach check (FUN_00622c40), so one dropped before that draws nothing.
+// FUN_0057c6c0 returns before the walk for a unit that is no foe of the striker's (FUN_00554200, 0x57c6d5..0x57c6f5).
+// A hook the order lacks (gear that went on without its hook) rolls after them, as before; PvP rolls no freeze, Howl or
+// skill on hit (d2d applies none on a player).
+void strike_hooks(Blow& blow, const Fighter& fighter, const Target& struck, int clvl, Rng& rng) {
+    if (!blow.hit || !struck.takes_blow) return;
+    const bool player = struck.unit_type == 0;
+    if (fighter.hit_events && !fighter.hook_order.empty()) {
+        std::vector<ItemHook> steps;
+        for (auto hook : fighter.hook_order) {
+            switch (hook.stat) {
+            case kStatCrushingBlow: hook.value = fighter.crushing; break;
+            case kStatOpenWounds: hook.value = fighter.open_wounds; break;
+            case kStatFreeze: hook.value = player ? 0 : fighter.item_freeze; break;
+            case kStatHowl: hook.value = player ? 0 : fighter.item_howl; break;
+            case kStatSkillOnHit: if (player) hook.value = 0; break;
+            default: continue;
+            }
+            steps.push_back(hook);
+        }
+        blow.hook_rolls = roll_hit_hooks(steps, { .missile = blow.missile, .monster = !player, .special = struck.special, .wearer_level = clvl, .other_level = struck.level }, rng);
+    }
+    const auto rolled = [&](int stat, int chance) {
+        const auto* done = rolled_hook(blow.hook_rolls, stat);
+        return done ? done->result > 0 : chance > 0 && rng(100) < chance;
+    };
+    // Crushing Blow (FUN_005bffc0, before LAB_0057c852 takes the hit's damage): the life the target has BEFORE the hit, in
+    // 256ths, / the divisor, less the raw damage resist's share (100 at most, none at 0 or less: not resisted's).
+    const int life_fine = struck.life_fine >= 0 ? struck.life_fine : struck.hit_points * 256;
+    int crushing_fine = 0;
+    if (rolled(kStatCrushingBlow, fighter.crushing)) {
+        blow.crushing = true;
+        crushing_fine = life_fine / (struck.crush_divisor * (blow.missile ? 2 : 1));
+        // The unit's own damage resist: FUN_005bffc0 runs apart from FUN_0057c1e0, so no bypass (`struck`, unbypassed).
+        if (struck.res[0] > 0) crushing_fine -= mul_div(crushing_fine, std::min(struck.res[0], 100), 100);
+    }
+    // The leech cuts the physical to the life the crush left: FUN_0057c6c0 reads stat 6 at 0x57c7f8, after the strike events.
+    Target after_crush = struck;
+    after_crush.life_fine = life_fine - crushing_fine;
+    const int fine = std::max(blow.phys_fine, 0);
+    blow.life = leech_fine(fine, after_crush, fighter.life_steal, struck.life_steal_divisor);
+    blow.mana = leech_fine(fine, after_crush, fighter.mana_steal, struck.mana_steal_divisor);
+    blow.bleed = rolled(kStatOpenWounds, fighter.open_wounds);
+    if (blow.bleed) blow.bleed_fine = open_wounds_fine(clvl, struck.special);
+    const std::int64_t total = (std::int64_t(blow.damage) << 8) + blow.frac + crushing_fine;
+    blow.damage = int(total >> 8);
+    blow.frac = int(total & 255);
+    blow.crush_fine = crushing_fine;
+}
+
 static Blow player_record(const Fighter& attacker, const Target& struck, int clvl, Rng& rng, const Swing& swing, Rng* damage_rng, Rng* defender_rng) {
     std::optional<Fighter> shared;
     if (swing.missile) shared = missile_owner_share(attacker, swing);
@@ -1244,15 +1305,13 @@ static Blow player_record(const Fighter& attacker, const Target& struck, int clv
     std::int64_t low, high;                                  // 256ths
     int missile_pct = 0;                                     // a missile's hit %: on the roll, not on its ends
     if (swing.smite) {
-        const std::int64_t smite_pct = std::max<std::int64_t>(fighter.smite_pct + swing.ed_pct, -90);
         // FUN_0057b420 makes a minimum below 1 (in 256ths) one point (0x57b4d8) and, when the maximum is not above the minimum, the minimum plus
         // one point (0x57b4ea..0x57b4f4), both before the percents.
         std::int64_t base_low = (std::int64_t(fighter.smite_lo) << 8) + swing.skill_lo;
         if (base_low < 1) base_low = 256;
         std::int64_t base_high = (std::int64_t(fighter.smite_hi) << 8) + swing.skill_hi;
         if (base_high <= base_low) base_high = base_low + 256;
-        low = base_low * (100 + smite_pct) / 100;
-        high = base_high * (100 + smite_pct) / 100;
+        std::tie(low, high) = melee_physical(base_low, base_high, std::int64_t(fighter.smite_pct) + swing.ed_pct, fighter.unit_min_pct, fighter.unit_max_pct);
     } else if (swing.kick) {
         const std::int64_t kick_pct = fighter.kick_pct + swing.ed_pct;
         low = swing.skill_lo + std::int64_t(swing.skill_lo) * swing.ed_pct / 100 + (std::int64_t(fighter.kick_lo) << 8) * (100 + kick_pct) / 100;
@@ -1264,9 +1323,8 @@ static Blow player_record(const Fighter& attacker, const Target& struck, int clv
         high = physical.high;
         missile_pct = physical.hit_pct;
     } else {
-        const std::int64_t physical_pct = std::max<std::int64_t>(fighter.phys_pct + melee_record_pct(fighter, target, swing), -90);
-        low = fighter.phys_lo + fighter.phys_lo * physical_pct / 100;
-        high = fighter.phys_hi + fighter.phys_hi * physical_pct / 100;
+        const std::int64_t percent = std::int64_t(fighter.phys_pct) + melee_record_pct(fighter, target, swing);
+        std::tie(low, high) = melee_physical(fighter.phys_lo, fighter.phys_hi, percent, fighter.unit_min_pct, fighter.unit_max_pct);
     }
     Rng& physical_rng = damage_rng ? *damage_rng : rng;
     std::int64_t damage = swing.rolled ? *swing.rolled : high > low ? low + physical_rng(int(high - low)) : low;
@@ -1455,58 +1513,48 @@ static Blow player_record(const Fighter& attacker, const Target& struck, int clv
     }
     if (conv > 0 && swing.conv_type == 2)
         blow.chill_ticks = std::max(blow.chill_ticks, resisted(std::max(fighter.elem[2].second > 0 ? fighter.cold_len : 0, 50), target.res[4]));
-    // Crushing Blow (FUN_005bffc0, run by the strike event 5 or 6 of FUN_0057c6c0, before LAB_0057c852 takes the hit's damage):
-    // the life the target has BEFORE the hit, in 256ths, / the divisor, less the raw damage resist's share (100 at most, none
-    // at 0 or less: not resisted's).
-    int crushing_fine = 0;
-    if (fighter.crushing > 0 && rng(100) < fighter.crushing) {
-        blow.crushing = true;
-        crushing_fine = (target.life_fine >= 0 ? target.life_fine : target.hit_points * 256) / (target.crush_divisor * (swing.missile ? 2 : 1));
-        // The unit's own damage resist: FUN_005bffc0 runs apart from FUN_0057c1e0, so no bypass (`struck`, not `target`).
-        if (struck.res[0] > 0) crushing_fine -= mul_div(crushing_fine, std::min(struck.res[0], 100), 100);
-    }
-    // The leech cuts the physical to the life the crush left: FUN_0057c6c0 reads stat 6 at 0x57c7f8, after the strike events.
-    Target after_crush = target;
-    after_crush.life_fine = (target.life_fine >= 0 ? target.life_fine : target.hit_points * 256) - crushing_fine;
-    blow.life = leech_fine(fine, after_crush, fighter.life_steal, target.life_steal_divisor);
-    blow.mana = leech_fine(fine, after_crush, fighter.mana_steal, target.mana_steal_divisor);
-    blow.bleed = fighter.open_wounds > 0 && rng(100) < fighter.open_wounds;
     blow.slow = fighter.item_slow;   // its gear's domeleedamage / domissiledamage (event 5 / 6) carry item_slow's func 19
     blow.item_freeze = fighter.item_freeze; blow.item_howl = fighter.item_howl;
     blow.missile = swing.missile;
-    if (blow.bleed) blow.bleed_fine = open_wounds_fine(clvl, target.special);
     blow.knockback = fighter.knockback || swing.knockback;
     blow.stun_ticks = std::min(stun, 250);
     // The record's total (the fields, a player's under 0 summed in) is clamped once (0057c852); the crush is no part of it
-    // (FUN_005bffc0 takes the life itself), so it comes on after the clamp.
+    // (FUN_005bffc0 takes the life itself), so strike_hooks adds it after the clamp.
     std::int64_t total = (std::int64_t(phys + elem) << 8) + blow.frac + under;
     if (player) blow.sum = int(total);
-    total = std::max<std::int64_t>(total, 0) + crushing_fine;
+    total = std::max<std::int64_t>(total, 0);
     blow.damage = int(total >> 8);
     blow.frac = int(total & 255);
-    blow.crush_fine = crushing_fine;
     blow.elemental = marking > 0 || blow.poison > 0;
+    if (!swing.stored) strike_hooks(blow, fighter, struck, clvl, rng);
     return blow;
 }
 
 // A pet's or a hireling's swing may be its MonStats' critical hit: the record's draws again, each field doubled where
-// the pair's percent is taken (a missile's is its caller's, Fight::missile_hit_blow).
+// the pair's percent is taken (a missile's is its caller's, Fight::missile_hit_blow). Its roll is the record's (FUN_0057b7d0 ->
+// FUN_005a5560), so the strike hooks (FUN_0057c6c0) draw after it.
 Blow player_blow(const Fighter& attacker, const Target& struck, int clvl, Rng& rng, const Swing& swing, Rng* damage_rng, Rng* defender_rng) {
     if (swing.missile || attacker.monster_crit <= 0) return player_record(attacker, struck, clvl, rng, swing, damage_rng, defender_rng);
     const Rng rng_before = rng, defender_before = defender_rng ? *defender_rng : Rng{}, damage_before = damage_rng ? *damage_rng : Rng{};
-    auto plain = player_record(attacker, struck, clvl, rng, swing, damage_rng, defender_rng);
-    if (!plain.hit || !monster_crit(attacker.monster_crit, rng)) return plain;
+    Swing recorded = swing;
+    recorded.stored = true;
+    auto plain = player_record(attacker, struck, clvl, rng, recorded, damage_rng, defender_rng);
+    if (!plain.hit || !monster_crit(attacker.monster_crit, rng)) {
+        if (!swing.stored) strike_hooks(plain, attacker, struck, clvl, rng);
+        return plain;
+    }
     const Rng rng_after = rng, defender_after = defender_rng ? *defender_rng : Rng{}, damage_after = damage_rng ? *damage_rng : Rng{};
     rng = rng_before;
     if (defender_rng) *defender_rng = defender_before;
     if (damage_rng) *damage_rng = damage_before;
     Target twice = struck;
     twice.pair_pct *= 2;
-    auto doubled = player_record(attacker, twice, clvl, rng, swing, damage_rng, defender_rng);
+    auto doubled = player_record(attacker, twice, clvl, rng, recorded, damage_rng, defender_rng);
     doubled.monster_crit = true;
     rng = rng_after;
     if (defender_rng) *defender_rng = defender_after;
     if (damage_rng) *damage_rng = damage_after;
+    if (!swing.stored) strike_hooks(doubled, attacker, twice, clvl, rng);
     return doubled;
 }
 

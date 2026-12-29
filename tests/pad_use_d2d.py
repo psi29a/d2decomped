@@ -392,7 +392,7 @@ if seed_ux:
 
 if portal_ux:
     cmd("debug clearinv"); frames(4)
-    cmd("debug equip tbk 12"); frames(4)
+    cmd("debug equip tbk 10"); frames(4)
     item = cmd("items").split("[tbk ")[1].split(" id=")[1].split()[0].rstrip("]")
     cmd(f"cmd hand {item}"); frames(4)
     cmd("cmd grid 0 0"); frames(4)
@@ -604,7 +604,7 @@ if touch_ux:
     if not corpse_ux:
         def carried(code, column, row):
             """Create a carried item at the requested inventory cell and return its generated item ID."""
-            cmd(f"debug equip {code} 12"); frames(5)
+            cmd(f"debug equip {code} 10"); frames(5)
             item = cmd("items").split(f"[{code} ")[1].split(" id=")[1].split()[0]
             cmd(f"cmd hand {item}"); frames(4)
             cmd(f"cmd grid {column} {row}"); frames(4)
@@ -748,7 +748,7 @@ attack_button = "righttrigger"
 if identify_ux:
     def identify_item(code, column):
         """Place an identified fixture item in inventory and return its generated ID."""
-        cmd(f"debug equip {code} 12"); frames(4)
+        cmd(f"debug equip {code} 10"); frames(4)
         item = cmd("items").split(f"[{code} ")[1].split(" id=")[1].split()[0].rstrip("]")
         cmd(f"cmd hand {item}"); frames(4)
         cmd(f"cmd grid {column} 0"); frames(4)
@@ -784,13 +784,13 @@ if identify_ux:
 
 # A town portal: read in the Blood Moor, A at its mouth takes it to camp.
 cmd("debug goto 2"); frames(20)
-cmd("debug equip tsc 12")
+cmd("debug equip tsc 10")
 until("the scroll in items", lambda: "[tsc " in cmd("items"))   # the client's copy, published on a tick
 scroll = cmd("items").split("[tsc ")[1].split(" id=")[1].split()[0].rstrip("]")
 if skill_buttons:
     def bag_item(code, column, row):
         """Create an inventory item, place it in the requested cell, and return its generated ID."""
-        cmd(f"debug equip {code} 12"); frames(5)
+        cmd(f"debug equip {code} 10"); frames(5)
         item = cmd("items").split(f"[{code} ")[1].split(" id=")[1].split()[0].rstrip("]")
         cmd(f"cmd hand {item}"); frames(5)
         cmd(f"cmd grid {column} {row}"); frames(5)

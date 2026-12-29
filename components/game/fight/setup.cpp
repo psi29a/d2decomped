@@ -531,26 +531,38 @@ auto Fight::put_drink_state(std::vector<PotionState>& states, const GameData::St
 // (state 2), freeze (state 1: a player's is chill, FUN_0057b230, so
 // none) and the curses (FUN_00578c20, the states flagged at
 // DataTables+0xfc); chill stays. Each pet and the merc (FUN_00574de0)
-// gets its life filled and its poison and curse cleared (FUN_00578ca0 /
-// FUN_005856a0). True when anything was: for a well (`well`) a pet's or
-// the merc's life only, as FUN_005856a0 counts.
+// gets its life filled and its poison, freeze and curses cleared
+// (FUN_00578ca0 / FUN_005856a0). Life is compared and filled in 256ths
+// (stat 6 against the maximum), so a missing fraction counts too. True
+// when anything was: for a well (`well`) a pet's or the merc's life
+// only, as FUN_005856a0 counts.
 // 0x63a460: whether a state is flagged there.
 auto Fight::cure(std::uint32_t now_ms, bool well) -> bool {
         bool counts = now_ms < actor->curses[0].until;
         counts |= std::erase_if(actor->regen, [](const Regen& regen_entry) { return regen_entry.poison; }) > 0;
         actor->curses[0] = {};
         if (actor->merc && actor->merc->hit_points > 0) {
-            const int max_life = merc_max_life();
-            counts |= actor->merc->hit_points < max_life;
-            counts |= !well && (now_ms < actor->curses[1].until || now_ms < actor->merc_poison_until);
-            actor->merc->hit_points = max_life;
+            if (const int max_life = merc_max_life() << 8; actor->merc->life_fine() < max_life) {
+                actor->merc->set_life_fine(max_life);
+                counts = true;
+            }
+            counts |= !well && (now_ms < actor->curses[1].until || now_ms < actor->merc_poison_until || now_ms < actor->merc->frozen_until);
+            actor->merc->frozen_until = 0;
             actor->curses[1] = {};
             actor->merc_poison_until = 0; actor->merc_poison_acc = 0;
         }
         for (auto& pet : actor->pets)
-            if (pet.monster.alive()) {
-                counts |= pet.monster.hit_points < pet.monster.stats.hit_points;
-                pet.monster.hit_points = pet.monster.stats.hit_points;
+            if (auto& unit = pet.monster; unit.alive()) {
+                if (unit.life_fine() < unit.max_life_fine()) {
+                    unit.set_life_fine(unit.max_life_fine());
+                    counts = true;
+                }
+                counts |= !well && (now_ms < unit.poison_until || now_ms < unit.frozen_until || now_ms < unit.curse.until || now_ms < pet.curse.until);
+                unit.poison_until = 0;
+                unit.poison_rate = 0;
+                unit.frozen_until = 0;
+                unit.curse = {};
+                if (std::exchange(pet.curse, {}).skill >= 0) pet_buffs(pet);   // its curse's stats go with it
             }
         return counts;
     }
@@ -708,9 +720,12 @@ auto Fight::monster_sounds(Monster& monster, std::uint32_t now_ms) -> void {
                 monster.hit_class = 0;
             }
             // Its skill's start (FUN_004c6140): cltstfunc 46 (FUN_004f0160, Baal
-            // Taunt's) plays the prgsound on it.
-            if (const auto* skill = monster.skill >= 0 ? game_data->skills.get(monster.skill) : nullptr; skill && skill->clt_st_func == 46 && skill->prg_sound > 0)
-                play(skill->prg_sound, now_ms);
+            // Taunt's) gates on cltmissilea (FUN_004f21b0) and passes EDX 0 (no unit handle).
+            // ponytail: play_cues still routes unit == 0 cues through play_world at (cue.x, cue.y),
+            // same as inferno_client_start below; full unplaced playback awaits a Cues::Cue flag.
+            if (const auto* skill = monster.skill >= 0 ? game_data->skills.get(monster.skill) : nullptr;
+                skill && skill->clt_st_func == 46 && skill->prg_sound > 0 && game_data->missiles.contains(skill->clt_missile_abc[0]))
+                cues.cue_on(0, skill->prg_sound, now_ms, monster.unit.x, monster.unit.y);
             // Dying (FUN_004cc410 with mode 0, before its DeathSound) and dead (FUN_004cc5b0's mode 0xc):
             // FUN_004cb2c0 lets go of its own sounds of its MonSounds row, still due or playing
             // (FUN_004ba790 flag 1 on each node of its list at unit +0x78).
@@ -806,7 +821,9 @@ auto Fight::gfx() const -> const GameData::Appearance& {
 // Its weapon class is the unit's (FUN_0064f380 -> FUN_0064f060: rules::unit_weapon_class).
 // The draw names its COF by it too (FUN_0046e740 -> FUN_0064fa00: rules::draw_weapon_class), FUN_00504af0's look-byte
 // class being the char-select and roster previews'.
-// ponytail: another player (session/net.cpp, session/view.cpp) still draws by the look bytes': their class isn't traced.
+// ponytail: another player (session/net.cpp, session/view.cpp) still draws by the look bytes'. FUN_0046e740 names every
+// player unit's COF off its own inventory (+0x60), so theirs is draw_weapon_class over their items, which the View's
+// OtherPlayer doesn't carry (docs/research/re/compcode.md).
 auto Fight::player_anim(int mode) const -> const GameData::AnimTiming& {
         if (const auto shown = player_disguise(mode)) return game_data->npc_timing(game_data->mon_npc[shown->row], shown->mode);
         const int cls = std::max(actor->character.character_class, 0);

@@ -140,7 +140,7 @@ struct GameData : ScreenLayouts {
     // walk/run modes store 0), frames per direction and the event frame.
     struct AnimInfo { std::uint32_t speed = 0, frames = 0; int action = -1; };
     std::unordered_map<std::string, AnimInfo> anim_data;
-    using Appearance = std::array<std::uint8_t, 32>;   // the save's 16 layer graphics, then their 16 tints
+    using Appearance = d2d::compcode::Appearance;
     std::vector<d2d::compcode::Entry> comp;         // appearance byte -> component
     std::unordered_map<std::string, d2d::compcode::Piece> item_pieces;
     d2d::compcode::Colours item_colours;
@@ -202,6 +202,8 @@ struct GameData : ScreenLayouts {
     };
     std::unordered_map<std::string, StateInfo> states;
     std::vector<std::string> state_names;              // States.txt's names by row (a host's 0xa8 / 0xa9 state ids)
+    std::vector<std::string> fade_states;              // the states that give stat 181 (Fade's)
+    [[nodiscard]] bool fades(std::span<const std::string_view> held) const;   // one of them among `held`
     std::vector<int> disguise_rows;                    // States.txt rows with disguise set, in row order (data tables +0x17c: FUN_00645270's list)
     // A player holding `held` (States.txt names) in player mode `mode`: the
     // MonStats row (mon_npc) and MonMode token it shows as when a disguise
@@ -495,6 +497,7 @@ struct GameData : ScreenLayouts {
                          std::string edmg_sym_text; d2d::rules::Calc edmg_sym;   // EDmgSymPerCalc (+0x118), compiled with the skills
                          std::string hit_calc_text; d2d::rules::Calc hit_calc;   // SHitCalc1 (+0x88): Immolation Arrow's fire length
                          std::string srv_calc_text; d2d::rules::Calc srv_calc;   // SrvCalc1 (+0x80): do 2's, over 0 its trail loops (FUN_005ae400)
+                         std::string clt_calc_text; d2d::rules::Calc clt_calc;   // CltCalc1 (+0x84): the same for client do 3 (0x4d3460)
                          // Its server functions' inputs: pSrvDoFunc (table 0x73c768), Param1..,
                          // sHitPar2, the rows it spawns (SubMissile1, HitSubMissile1).
                          int clt_do = 0;   // pCltDoFunc (the client's, table 0x72a398 + 4 x n)

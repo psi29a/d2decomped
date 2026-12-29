@@ -115,6 +115,7 @@ struct UnitState {
     bool hidden = false;              // a quest-gated NPC who isn't here (yet)
     d2d::rules::Rng client_seed;      // the client unit's seed (+0x20: client_unit_seed), once client_seeded: its look's draw
     bool client_seeded = false;
+    int shiver_frames = 0;            // client frames its Shiver Armor's state function has run (Fight::sanctuary_gleams)
     bool alert = false;               // has something new to say on a quest: the balloon over its head
     std::string_view mode;            // an object's mode now, "" = its start mode (Npc::mode)
     std::uint16_t says = 0;           // string id over its head (a shrine's message), 0 none
@@ -246,6 +247,8 @@ struct Monster {
     bool help_sound = false;                  // a caged prisoner's cry (RescueQuest::kHelpMe)
     int skill_sound = -1;                     // the skill it just started (its start sounds, FUN_004c6140: Fight::monster_sounds), -1 none
     struct Landed { int skill = -1, to_x = 0, to_y = 0; float from_x = 0, from_y = 0; };
+    struct VineTrail { int count = 0, x = 0, y = 0; };
+    VineTrail vine_trail;                     // a druid's vine: the frames since its client last laid one, and the act subtile it lay on (player_shows.hpp)
     Landed landed;                            // the skill whose do just ran, for what only a client shows of it (monster_shows.hpp)
     // In a game target list (+0xd0 not 0xb): an evil monster's search takes a
     // good one only from list 8. A prisoner (FUN_00588600's) is in none till its
@@ -466,6 +469,9 @@ struct Monster {
     int breath = -1;
     std::uint32_t breath_until = 0, breath_next = 0;
     bool breath_state = false;
+    // A breath's mode under way (its mode_ms) and where it's aimed, for the client's flames (Fight::monster_shows).
+    struct BreathAim { std::uint32_t mode_ms = 0; std::optional<std::pair<float, float>> target; };
+    std::optional<BreathAim> breath_aim;
     // Act 4's: Diablo's kept point (his leader word, kind 10: his own spot at
     // his first think, FUN_0058ef40); a knight's Bone Armor up since its
     // think, and its absorb pool (stat 132, the cast's aurastat calc, in 256ths).
@@ -533,6 +539,7 @@ struct Monster {
     // stands for revive / corpseexp / redeemed), not shattered (state 107).
     [[nodiscard]] bool usable_corpse() const { return !gone && mode == "DD" && !corpse_used && !shatter; }
     [[nodiscard]] bool targetable() const { return alive() && killable && !buried && !aloft && !riding && !rising; }   // unit flags 0xe: not a buried maggot, a vulture aloft, a riding imp, an unkillable one
+    [[nodiscard]] bool takes_blow() const { return targetable() && align != 2; }   // Fight::land's test: a converted one is no foe (FUN_00554200)
     // The cursor drops it (FUN_00466870 -> FUN_00465c60, cursor-units.md): in town
     // nothing for alignment; elsewhere MonStats2 alSel passes, noSel refuses, else
     // the player's alignment (2: a converted monster, FUN_00650d70) refuses.
@@ -775,10 +782,10 @@ struct Missile {
     d2d::rules::MotionRecord motion;                // its motion record as launched (a falling Blizzard shard, Meteor's meteor), stepped each frame it lives
     int light = -1;                           // its light radius now, subtiles (FUN_004742d0); -1 its row's Light
     int clt_light_to = 0;                     // a client do 9 centre's: the light it grows to (meteor_centre); 0 no skill
-    int clt_hit_range = 0;                    // a client hit 18 centre's: its CltHitSubMissile2..4's Range (meteor_centre)
+    int clt_hit_range = 0;                    // a client hit 18 centre's: its CltHitSubMissile2..4's Range (meteor_centre); a hit 29 totem's: its piece's (Fight::burst)
     int clt_frame = -1;                       // a client do 9 centre's last frame run (`frame` is the server burst's)
     bool clt_launched = false;                // a client do 9 centre's meteor and tail laid
-    int trail_loops = 0;                      // a monster's do 2: the frames its trail's SubLoop adds (FUN_0059fa30's [0xd] x the sub's loop)
+    int trail_loops = 0;                      // a monster's do 2, or client do 3: the frames its trail's SubLoop adds (FUN_0059fa30's [0xd] x the sub's loop)
     int rider = -1;                           // the unit it rides (do 20, FUN_005a99e0: Blade Sentinel's blade on its bladecreeper), a Monster::id
     int infected = -1;                        // a Rabies plague's (do 30) unit: a Monster::id, or -2 - 2 x Hero::id for a player
     int turn = 0;                             // Frozen Orb's direction index (do 15)

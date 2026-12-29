@@ -17,7 +17,8 @@ d2d copies.
 **Visible:** can a player tell?
 
 **Toggles:** an improvement that changes what a player sees can be turned
-off with `--toggle name=off[,name=off...]` (apps/d2d/main.cpp `kToggles`):
+off in the game's Options, D2D Options (improvement 35), in the launcher's Game options, by `name = 0` in d2d.cfg, or for
+one run with `--toggle name=off[,name=off...]` (components/extras/extras.hpp `kExtras`):
 `light_grid` (improvement 1), `trans_roof` (improvement 4), `autoloot` (improvement 5),
 `autoparty` (improvement 7), `pad_controls` (improvement 11), `coop_lobby` (improvement 12),
 `splash_centre` (improvement 14), `click_keys` (improvement 15), `unit_slide` (improvement 16),
@@ -27,6 +28,7 @@ off with `--toggle name=off[,name=off...]` (apps/d2d/main.cpp `kToggles`):
 `coloured_light` (improvement 30, off by default),
 `smooth_floors` (improvement 32, off by default),
 `look_3d` (improvement 33, off by default).
+Improvement 38 goes off with `ladder_runewords = 0` in d2d.cfg alone: no `--toggle`, menu or launcher option.
 `--toggle scalemode=pixelart|nearest|linear` picks the upscale filter (Additions).
 
 ## Improvements
@@ -34,7 +36,7 @@ off with `--toggle name=off[,name=off...]` (apps/d2d/main.cpp `kToggles`):
 | # | What | game.exe | d2d | Why | Visible | Where |
 |---|---|---|---|---|---|---|
 | 1 | The light grid's size | 48 × 48 subtiles round the player (±24): a light further off adds nothing, and at 800 × 600 the view's corners read the grid's clamped edge (bugs.md #11) | Sized to the view's corners plus the widest light (18 subtiles) | Lights stay lit wherever they are on screen, at any resolution | yes: torches glow from the screen's edges; `--toggle light_grid=off` for game.exe's | light.hpp `LightGrid`, session.hpp `frame_light`, lighting.md |
-| 2 | A save's map id of 0 | Reused as the seed (a map from seed 0) | Treated as "none": the run's random seed | d2d's early saves wrote 0 | only for those saves | main.cpp `game_seed`, drlg.md |
+| 2 | A save's map id of 0 | Reused as the seed (a map from seed 0) | Treated as "none": a new random seed | d2d's early saves wrote 0 | only for those saves | new_game.hpp `game_map_seed`, drlg.md |
 | 3 | A wrapped tint byte (Transform 8) | Read back as Transform 8 (`FUN_005038d0`) | The same | — | no | matched since ab51cf0: not a deviation after all (bugs.md #12) |
 | 4 | Roofs over the player | Drawn whole: a player under a roof or behind a tent top is hidden (walls in front fade to half; a roof goes only where a preset's pop zone takes it, walls.md "Roofs pop") | A soft circle round the player's body (radius 70 px) shows through roofs: a quarter of the roof in the inner half, back to solid at the rim. `--toggle trans_roof=off` turns it off | Keep the player, and loot on a hut's floor, in sight | yes | tile_blit.hpp `Hole`, world_view.hpp `g_roof_cutout` |
 | 5 | Gold on the ground | Picked up only by clicking it | Walking within half a cell of gold puts it in the purse (on by default). `--toggle autoloot=off` turns it off | Less clicking for coins | yes | world/ `autoloot_gold`, main.cpp `g_autoloot` |
@@ -67,6 +69,10 @@ off with `--toggle name=off[,name=off...]` (apps/d2d/main.cpp `kToggles`):
 | 32 | Smooth floors | Glide and Direct3D blend a floor's first layer between its pixels where Levels.txt FloorFilter is 1 (`FUN_004de730`, `FUN_0050d6a0`, `FUN_006b9170`); DirectDraw and GDI don't (video-drivers.md "What the 3D drivers add") | Off, as the software drivers; `--toggle smooth_floors=on` draws them on every renderer, and the world blends in RGB with it as with coloured light. A see-through pixel beside a floor's edge counts as the edge's own, so tiles meet without a seam | d2d looks like the software drivers, and only the 3D ones have it | yes, when on | draw_list.cpp `smoothed`; test_floor_look, test_draw_list, test_gpu_renderer |
 | 33 | The 3D drivers' look | Comes with Glide or Direct3D; Glide's Contrast also starts at 0, the power curve that lifts dark colours, where the others start at 100 (`FUN_004f8ea0`, video-drivers.md) | Off; `--toggle look_3d=on` is improvements 29, 30 and 32, Perspective (GPU renderers) and Contrast 0. A Perspective or Contrast in d2d.cfg wins, a toggle named after it too, and Gamma and Contrast are each saved only when moved | One switch, and coloured light's nights stay readable | yes, when on | main.cpp `g_look_3d`; the parts have the tests |
 | 34 | Items on the ground glow | An item lies there unlit but by the lights round it, its label shown with Alt or under the cursor | Each magic, rare, set, unique or crafted item, quest item and rune lights the ground in its label's colour (stronger): a glow on the floor, a soft light the walls shade, and a beam over sets, uniques, quest items and runes from Vex up. It shows no more than the label's colour does, but without Alt. The light is the picture's alone: no monster sees by it. In its own colour only with `coloured_light`, plain otherwise; the glow has its colour either way. `--toggle item_glow=off` | A good drop is easy to miss; a player asked for something like Diablo 3's | yes | item_glow.cpp; test_item_glow |
+| 35 | Options' rows | Sound, Video, Automap, Configure Controls and Previous (0x714210, menu.md) | A sixth, D2D OPTIONS, above Configure Controls: a page each for Gameplay, Display, Effects and Controls with d2d's own on/off options, the same ones as the launcher's Game options and `--toggle`. A change counts at once (autoparty and coop_lobby: from the next game) and is kept in d2d.cfg as `name = 1` or `0`; what `--toggle` set is for that run and isn't kept. Its words are drawn in the game's fonts: there are no pictures of them. No toggle | Players found these only on the command line | yes | gamemenu.cpp `kExtrasMenu`, components/extras/extras.hpp; test_extras, smoke_d2d.py |
+| 36 | The last byte of S->C 0x21 | `FUN_0053c4a0` never writes +0xb of its 12-byte packet: a byte of the server's stack goes out | `scmd::skill_level` sends it as zero. No toggle: game.exe's byte is whatever its stack held | The client (`FUN_0045dcd0`) doesn't read it | no | net/d2gs/scmd.cpp `skill_level`; test_scmd_builders |
+| 37 | The name fields of S->C 0x82 and 0x5b | `FUN_0053db90` never writes the bytes after the owner's name, so its stack's go out; `FUN_0053c940` copies the player's name with no bound, so 16 characters or more run over the level and the fields after it | `scmd::portal_owner` sends zeros there, `scmd::player_joined` keeps the name's first 15 bytes. No toggle: stack bytes and a memory overrun | Names are at most 15 characters, so the overrun is latent | no | net/d2gs/scmd.cpp `portal_owner`, `player_joined`; test_scmd_builders |
+| 38 | The ladder's runewords | A Runes.txt row with `server` set (+0x81) makes its runeword only in a ladder game (game +0x74; `FUN_00562660`, 0x56280b): never in single player or TCP/IP | They're made as any other, in single player and in a game d2d hosts (the host's setting counts; a game.exe host takes the runes and makes none). `ladder_runewords = 0` in d2d.cfg refuses them, as game.exe. Only the last filler going in makes one: an item already filled stays as it was | d2d hosts no ladder games, so making them took a data mod | yes | rules.cpp `runeword_row`, world/commands.cpp `cmd::Socket`; test_runeword, test_ladder_content |
 
 ## Approximations
 

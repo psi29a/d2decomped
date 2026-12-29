@@ -242,8 +242,8 @@ def act3_layout_dump(e, seed):
     return "\n".join(out)
 
 
-def level_dump(e, seed, lid):
-    act = alloc_act(e, act_of(lid), seed, lid)
+def level_dump(e, seed, lid, difficulty=0):
+    act = alloc_act(e, act_of(lid), seed, lid, difficulty)
     lvl = find_level(e, act, lid)
     if not lvl: raise SystemExit(f"drlg: level {lid} not built")
     global _last_level

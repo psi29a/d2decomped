@@ -19,7 +19,10 @@ are the code's and 21 real 1.14d saves agree with them.
   (`FUN_00568dc0`: which item gives the skill, its place in the inventory
   list from 1; 0 none; bugs.md 166). A skill id of 0x8000 or more is fatal
   (line 0x1eb). d2d: `d2s::take_places`, `Hero::charged`.
-- The played difficulty's byte (+0xa8 + difficulty): the act `| 0x80`.
+- The played difficulty's byte (+0xa8 + difficulty): the act `| 0x80`. The
+  other two stay 0, so another difficulty starts in act 1 again, and coming
+  back does too. d2d kept each difficulty's act; now `d2s::played_on`
+  (`tests/test_new_game_map.cpp`).
 - Appearance (+0x88, +0x98): sixteen `0xff`, then `SaveCharAppearance`.
 - The merc (`FUN_00568e60`): seed (+0xb3), name index less the
   Hireling.txt row's NameFirst (+0xb7), type (+0xb9), experience (+0xbb),
@@ -39,6 +42,18 @@ returns 2 before anything else is read. Then the act: the played
 difficulty's low 7 bits, **5 or more becomes act 1**; a single-player
 game takes the map seed from +0xab when that difficulty's byte has 0x80
 and no seed is set. Then the hotkeys and hands.
+
+So a save's map is kept only on the difficulty it was last played on:
+Nightmare picked on a save last played on Normal gets a new map. And only
+in single player: the create packet's type byte (+0x11, game +0x6a) is 3
+there, 2 for a TCP/IP host and 1 for an open Battle.net one
+(`FUN_00477ca0`), so a hosted game always has a new map. The save written
+in it (`FUN_00568f20`, no type asked) holds that map, and the next single
+player game on that difficulty plays it. d2d:
+`game_map_seed` (`components/d2s/new_game.hpp`), asked with the save's own
+bytes, not the header with the picked difficulty already set. Oracle:
+`tools/emu/new_game_map.py --exe <game.exe> --mutation-check`
+(`tests/test_new_game_map.cpp`).
 
 ## What this changed in d2d
 
@@ -94,6 +109,24 @@ answers 0 when the status fits:
   +0x6d: below 2, a level under 4 answers 13 (under 5 while bit 0x20 is
   set); from 2 up, under 8 answers 14 (under 10 while that bit is set).
   The record byte 0 fits whatever the level.
+
+`FUN_0056b180` turns the answer into S->C 0xb4's reason through the dwords at
+0x6e1208 (0x56b3a7), and the client shows its text (tcpip-menu.md):
+
+| Answer | Set at | Reason | Text |
+|---|---|---|---|
+| 8 | 0x569d9c | 0x18 | 0x2776, an expansion character in a classic game |
+| 9 | 0x569db0 | 0x17 | 0x2775, a classic character in an expansion game |
+| 10 | 0x569e23 | 0x15 | 0x14ef, a dead hardcore character |
+| 11 | 0x569e3f | 0x14 | 0x14f1, hardcore in a softcore game |
+| 12 | 0x569e5b | 0x13 | 0x14f2, softcore in a hardcore game |
+| 13 | 0x569ea6 | 0x11 | 0x14f4 (0x5522 for an expansion character), Nightmare not open |
+| 14 | 0x569e85 | 0x12 | 0x14f3 (0x5521), Hell not open |
+
+d2d's LAN host refuses by the same rule: `join_refusal`
+(components/net/d2gs/refusal.hpp), held to game.exe's answers by
+tests/test_refusal.cpp (`player_status_check.py --inc`). The realm clock's 25
+and 26 are left out.
 
 Oracle: `cd tools/emu && .venv/bin/python player_status_check.py --exe
 <game.exe> --mutation-check` (the clock vtable and `CompareFileTime`

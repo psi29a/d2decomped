@@ -24,9 +24,10 @@ namespace d2d::client {
 // else one of its code. `held` goes back to
 // the bags at one when the host has no item of its code on the cursor. Returns the items moved.
 // One of ours heard as 0x9d (an item owned by a unit, us the owner) with `action`: `host` (NetGame::own_items)
-// and `offered` (the trade's page, NetGame::Trade::ours) as game.exe's client would have it after.
+// and `offered` (the trade's page, NetGame::Trade::ours) as game.exe's client would have it after;
+// `theirs` (NetGame::store_items) too, where the partner's offer is drawn from.
 void own_item_heard(std::unordered_map<std::uint32_t, d2d::d2s::Item>& host, std::vector<d2d::d2s::Item>& offered,
-                    std::uint32_t id, int action, d2d::d2s::Item&& item);
+                    std::unordered_map<std::uint32_t, d2d::d2s::Item>& theirs, std::uint32_t id, int action, d2d::d2s::Item&& item);
 
 // Another player's 0x9d item update, including its equipment component byte.
 void worn_item_heard(std::unordered_map<std::uint32_t, d2d::d2s::Item>& worn, std::uint32_t id,

@@ -92,12 +92,14 @@ struct QuestQuake { d2d::rules::QuestQuake::Kind kind = d2d::rules::QuestQuake::
 // Arrived at an object or NPC that opens a panel (game.exe's 0x58 "open
 // UI" and the NPC interaction).
 // A talk carries the NPC's quest messages for the player (quests.hpp).
-struct OpenUI { enum Kind { stash, waypoint, talk, trade, hire } kind = stash; int npc = -1; std::vector<d2d::rules::QuestMsg> quest; };
+struct OpenUI { enum Kind { stash, waypoint, talk, trade, hire, shut, unclickable } kind = stash; int npc = -1; std::vector<d2d::rules::QuestMsg> quest; };
 // An object's message for the player (S->C 0x27 mode 2: the Moldy Tome's
 // 127): the speech box plays it, and the client answers it heard.
 struct Speech { int npc = -1; int string = 0; };
 // A quest's log state sent again (S->C 0x5d, no flags): the Quest Log button.
 struct QuestNews { int quest = 0; int state = -1; };   // S->C 0x5d's quest and state byte (the record's log); -1 the View's
+// Every quest's log state (S->C 0x52), cmd::UpdateQuests' answer.
+struct QuestLogs { d2d::rules::QuestLogStates states{}; };
 // A quest's music sequence (rules::QuestMusic): the level's song fades out
 // now, `sound` plays `jingle_ms` on, the song comes back `back_ms` on (from
 // its Block 1 cue with `from_block`); 0 / 0: the sound at once, the song on.
@@ -131,7 +133,7 @@ struct UniqueEvent { int event = 0; };
 // read through its skill; the client picks the item to identify with it (C->S 0x27, FUN_005be230).
 struct UseCursor { int item = -1; };
 }  // namespace ev
-using Event = std::variant<ev::LevelChanged, ev::Reassigned, ev::Lightning, ev::QuestQuake, ev::OpenUI, ev::Speech, ev::QuestNews, ev::MusicCue, ev::TradeResult, ev::AmbientDip, ev::ServiceResult, ev::Message, ev::StoneOrder, ev::UniqueEvent, ev::UseCursor, ev::Quake>;
+using Event = std::variant<ev::LevelChanged, ev::Reassigned, ev::Lightning, ev::QuestQuake, ev::OpenUI, ev::Speech, ev::QuestNews, ev::MusicCue, ev::TradeResult, ev::AmbientDip, ev::ServiceResult, ev::Message, ev::StoneOrder, ev::UniqueEvent, ev::UseCursor, ev::Quake, ev::QuestLogs>;
 
 using QuestNoticeSerials = std::array<std::uint64_t, d2d::rules::kQuestLogCount>;
 
@@ -203,7 +205,7 @@ struct View {
     std::vector<d2d::d2s::Item> merc_items;   // what the merc wears, for the Hireling screen's slots
     // pettype: its skill's Skills.txt pettype (PetType.txt row); life: percent.
     struct Pet { Npc npc; UnitState unit; std::string_view mode; std::string_view pettype; int life = 100; d2d::rules::OneShots one_shots; int fhr = 0;
-                 std::vector<std::string_view> states; int id = -1; std::uint32_t owner = 0; int type = -1; };   // fhr: a party merc's (its items', merc_gear), for its get-hit; states: its own aura's and the friendly auras' over it; id: its Monster::id (a merc's may be -1); owner: its player's id; type: its MonStats row
+                 std::vector<std::string_view> states; int id = -1; std::uint32_t owner = 0; int type = -1; int fade = -1; };   // fade: rules::fade_effect of its stat 181 and items; fhr: a party merc's (its items', merc_gear), for its get-hit; states: its own aura's and the friendly auras' over it; id: its Monster::id (a merc's may be -1); owner: its player's id; type: its MonStats row
     std::vector<Pet> pets;                 // the player's summons on this level
     std::vector<Pet> party_pets;           // the other players' mercs ("hireable") and summons on it (local co-op; life unused)
     std::vector<Monster> monsters;         // the level's
@@ -358,6 +360,7 @@ struct World {
         std::array<int, 3> talking{ -1, -1, -1 };   // NPCs the client has a menu, speech or store open with (they stand)
         bool storage_open = false;             // the stash opened by its operate (interaction +0x6c, FUN_00564cd0), till C->S 0x12 / 0x17
         bool cutscene = false;                 // a movie started for the player (player data +0x4c, FUN_005467e0 ...), till it ends
+        int movie = -1;                        // the S->C 0x61 its screen hasn't taken (take_movie; client table 0x721d9c), -1 none
         // When the player last declared hostility (player data +0x160, FUN_0055b720); a waypoint
         // refuses for 10 s after (FUN_0054c5d0). Unset: never, as in single player.
         std::optional<std::uint32_t> hostile_at;
@@ -446,8 +449,10 @@ struct World {
     [[nodiscard]] const Level* level_of(const Player& player) const { return split_levels && player.on_level ? player.on_level : level; }
     // FUN_00535060: the player is busy: an item in the hand, an interaction open or a movie on.
     [[nodiscard]] bool player_busy(const Player& player) const;
-    // S->C 0x61 {index} to the acting player (FUN_005467e0, FUN_00546ac0): none while a movie is on already.
+    // S->C 0x61 {index} to the acting player (FUN_005467e0, FUN_00546ac0): none while their movie is on already.
     void start_movie(int index);
+    // The local screen takes its players' next movie, the ending first: {index, player id}, {-1, -1} none.
+    std::pair<int, int> take_movie();
     template <class Each> void each_in_game(Each&& each) {
         Player& was = *actor;
         const auto visit = [&](Player& player) {
@@ -568,6 +573,7 @@ struct World {
     Fight fight{ game_data, level, rng, loot, cues };   // the fight (fight.hpp)
     bool direct_casts = false;              // host opt-in; only flagged touch/controller commands
     bool dismiss_effects = false;           // optional deviation, controlled by the host
+    bool ladder_runewords = true;           // d2d: the ladder's runewords can be made (deviations.md #38), the host's choice
     bool  autoloot_gold = true;            // d2d: gold walked over goes into the purse (deviations.md #5, --toggle autoloot)
     std::vector<int> not_there;            // levels walked toward that aren't built (logged once)
     struct WirtGold { std::uint32_t next_ms; int left, item_level; };
@@ -648,7 +654,7 @@ struct World {
     std::map<std::pair<int, int>, d2d::rules::NpcTalkers> npc_talkers;
     // A player off every talker list, as it leaves the level or the game.
     void drop_talker(int player_id);
-    bool clear_talkers(int level_id, int npc);          // a quest takes the NPC away: its talkers reset (FUN_00573180)
+    bool clear_talkers(int level_id, int npc, bool unclickable = false);   // a quest takes the NPC away (FUN_00573180)
     void release_orifice(Player& player);              // its panel shut without the staff: shut again (FUN_005854d0)
     // The hire lists (FUN_00576070), one per act's hire NPC (Kashya, Greiz):
     // rolled when first asked for, a hired offer leaves it, and once none is
@@ -715,11 +721,7 @@ struct World {
     std::uint32_t diablo_dead_at = 0;      // a4q2's +0x18, classic: the 90 / 95 s end (FUN_005b4be0)
     bool fortress_warp_done = false;       // a4q2's +5: the 90 s step
     bool last_portal_made = false;         // a4q2's +0x40 == 2: Tyrael's portal made this game (InitFn 78)
-    // S->C 0x61 (FUN_0053d940): the cinematic the client plays now (its
-    // table 0x721d9c: 7 D2X_OUT), -1 none; after the game's save
-    // (FUN_0052e2a0: every player).
-    int movie = -1;
-    bool save_due = false;
+    bool save_due = false;                 // the game's save (FUN_0052e2a0: every player)
     bool end_movie = false;                // the client's DAT_007a0604: ACT04END and the endgame screen on leaving
     bool game_closed = false;              // classic, 95 s on (FUN_00530590), or 90 s without bit 13 (C->S 0x69)
     std::uint32_t gems_at = 0;             // the forge's event 7 (FUN_005b6710): the next round of gems
@@ -767,6 +769,7 @@ struct World {
     void act3_log(d2d::rules::QuestLogStates& log, const d2d::rules::QuestBits& bits) const;
     void act4_log(d2d::rules::QuestLogStates& log, const d2d::rules::QuestBits& bits) const;
     void act5_log(d2d::rules::QuestLogStates& log, const d2d::rules::QuestBits& bits) const;
+    [[nodiscard]] d2d::rules::QuestLogStates current_quest_logs(const d2d::rules::QuestBits& bits) const;
     // A new game's join: each record's join, the chains.
     void act1_join();
     void act2_join();
@@ -865,6 +868,7 @@ struct World {
     // What the client is told (View).
     [[nodiscard]] int monster_colour(const Monster& monster, bool friendly_pet = false) const;
     [[nodiscard]] View view() const;
+    [[nodiscard]] static View::Shot shot(const Missile& missile);
 
     // The character to the CharacterStore: the save's header with what the game changed (level, when last
     // played, the gear's look), its stats and items.
@@ -1055,7 +1059,7 @@ struct World {
     void mephisto_died(const Fight::Kill& kill, std::uint32_t now_ms);
     void mephisto_bridge(std::uint32_t now_ms);
     void gidbinn_stand(std::uint32_t now_ms);   // Ormus's walk to the Gidbinn stand and its modes (a3q3)
-    void blood_raven_died(std::uint32_t now_ms);
+    void blood_raven_died(const Fight::Kill& kill, std::uint32_t now_ms);
     void radament_died(const Fight::Kill& kill, std::uint32_t now_ms);
     [[nodiscard]] std::string killer_name(const Fight::Hero::Striker& killer) const;   // the slain message's (FUN_0049eb10), "" none
     // (x, y) in the room of (from_x, from_y) or one next to it.

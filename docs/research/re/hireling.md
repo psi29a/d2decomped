@@ -63,7 +63,9 @@ merc into the hand (`FUN_0054d130`). With an item in hand
 - A healing, antidote or thawing potion (types 0x4c, 0x50, 0x51): the
   merc drinks it (`FUN_005bf240`).
 - Anything else must pass `FUN_0048b290` (the client checks the same
-  rule). It must be identified (flag 0x10) and not broken (0x100). It
+  rule), then `FUN_0062eaf0`, which refuses a class's item (ItemTypes
+  Class, `FUN_0062c0b0`) but a barbarian's on MonStats 560 / 561
+  (plrmsg-verified.md). It must be identified (flag 0x10) and not broken (0x100). It
   must be a helm or body armour, or by the merc's MonStats row:
   - 271 (rogue): a bow;
   - 338 (desert guard): a spear or polearm;
@@ -89,6 +91,34 @@ merc into the hand (`FUN_0054d130`). With an item in hand
   applied, as with the player's `can_wear`.
 - In a joined game d2d sends 0x61 to the host. The merc's items as the
   host has them (its item packets for the merc) aren't read back yet.
+
+## Its items' event hooks
+
+The merc is made with unit flags `+0xc4 |= 0x4020200` (`FUN_00573270`).
+Flag 0x200 passes `FUN_0055dbc0`'s gate (a player, or that flag), so the
+requirements pass, whose last loop puts each worn set piece off and on in
+body slot order (skills.md "Item stats"), runs on the merc too:
+
+- **Load** (the save's "jf" list, `FUN_0056ac10`): `FUN_0056a7e0` puts the
+  items on the merc one by one as it does the player's, then
+  `FUN_0055df00` (0x56aca1) runs the pass.
+- **Given an item** (`FUN_0054ced0`): what's in the slot comes off
+  (`FUN_0055c730`), the pass runs, `FUN_005606b0` puts the new one on
+  (`FUN_0055c2c0`, then the pass), and `FUN_0055df00` runs it once more. So
+  the new item's keys are filed last, then each set piece's own again.
+- **Taken off** (`FUN_0054d130`): `FUN_0055c730`, `FUN_0055df00`, then
+  `FUN_0055f500` on the merc (0x54d20c): each item's list off and on in
+  inventory order. An item's list holds its gems' and set lists, so its
+  keys are filed as one, smallest first.
+- **Revived** (`FUN_00579aa0` -> `FUN_00577470`): the same walk over its
+  inventory.
+
+d2d: `restamp_worn_sets` at the join, `merc_set_pass` and `relink_merc`
+(`world/commands.cpp`), `test_merc_hooks`. Not ported: `FUN_0054ced0` asks
+`FUN_0062eaf0` again once the old item's stats are off, and puts that item
+back (`FUN_0055c460`) if the merc no longer meets the new one's
+requirements; the pass's requirements loops on the merc's items. No
+game.exe oracle: the list hang itself is `tools/emu/stats_hang_order.py`'s.
 
 ## In the save (`FUN_005699a0`, PlrSave2.cpp)
 

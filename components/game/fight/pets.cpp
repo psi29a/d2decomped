@@ -703,6 +703,7 @@ auto Fight::pets_turn(std::uint32_t now_ms, float elapsed, const Crowd& crowd, b
             const bool curse_spent = pet.curse.skill >= 0 && now_ms >= pet.curse.until;
             if (curse_spent) pet.curse = {};
             if (std::erase_if(pet.buffs, [&](const SelfState& buff) { return now_ms >= buff.until; }) > 0 || curse_spent) pet_buffs(pet);
+            pet_holy_freeze_end(pet, now_ms);
             pet_speeds(pet);
             if (!monster.alive() || pet.where != level || monster.type < 0 || std::size_t(monster.type) >= game_data->monsters.types.size()) continue;
             unit.turns_on = true;                                        // a monster unit's turn, a step a frame (turn_frame)
@@ -804,7 +805,9 @@ auto Fight::pets_turn(std::uint32_t now_ms, float elapsed, const Crowd& crowd, b
                 const auto sub = [](float cells) { return int(std::floor(cells * 5)); };
                 const int own_x = sub(unit.x), own_y = sub(unit.y), owner_x = sub(actor->player.x), owner_y = sub(actor->player.y);
                 const int gap = d2d::rules::near_distance(owner_x - own_x, owner_y - own_y, kind.size);
-                monster.walk_pct = std::max(kMonsterVelocityPct + pet.speed_pct, 25);   // its walk %: 75 + its stats' (FUN_00573cb0); monster_update's past the step
+                // Its walk %: 75 (FUN_00573cb0) + stat 0x43 on all its lists (FUN_00623f50, 0x624140: FUN_00625480), its
+                // buffs' and a boss's Holy Freeze list's too; monster_update's past the step.
+                monster.walk_pct = std::max(kMonsterVelocityPct + pet.speed_pct + pet_buff_stat(pet, d2d::d2s::kVelocityPercent), 25);
                 const auto walk_speed = cells_per_sec(float(kind.velocity)) * float(monster.walk_pct) / 100;
                 const int stride = int(std::lround(walk_speed * elapsed * 5 * 4096));
                 const int aidel = kind.diff[std::size_t(monster.difficulty)].aidel;
@@ -916,7 +919,7 @@ auto Fight::pets_turn(std::uint32_t now_ms, float elapsed, const Crowd& crowd, b
             monster.leader = -1;                                        // its leader is its owner (the step above), no pack
             // Its velocitypercent (Revive's, its buffs') and a curse's damage % on it as a monster's own (the walk %,
             // the swing); its damagepercent and to-hit % are in its stats already (summon_one).
-            monster.speed_pct = pet.speed_pct;
+            monster.speed_pct = pet.speed_pct + pet_buff_stat(pet, d2d::d2s::kVelocityPercent);
             monster.dmg_pct = std::max(pet_buff_stat(pet, d2d::d2s::kDamagePercent), -90);
             monster.given_to_hit = pet_buff_stat(pet, d2d::d2s::kToHitPercent);
             monster.given_fire = { pet_buff_stat(pet, d2d::d2s::kFireMinDamage), pet_buff_stat(pet, d2d::d2s::kFireMaxDamage) };
@@ -1533,7 +1536,7 @@ auto Fight::pet_think_turn(Pet& pet, std::uint32_t now_ms, float elapsed, const 
                 }
                 entry.ai_ok = d2d::rules::shadow_ai_may_use(shadow_may_have(row, type_info, *game_data->skills.get(pet.skill)), row->aitype, scene.driver_melee, scene.driver,
                                                             charged, target_in, row->progressive, held != pet.charges.end() ? std::optional<int>(held->count) : std::nullopt);
-                entry.mana = std::max(((row->mana + row->lvlmana * (lvl - 1)) << (row->manashift & 31)) >> 8, 0);   // FUN_006459f0
+                entry.mana = d2d::rules::ai_mana_cost(row->mana, row->lvlmana, row->manashift, lvl);   // FUN_006459f0
                 entry.kind = listed != pet.skill_list.end() ? listed->kind : skill_kind(*row, missile_weapon(*game_data, game_data->look_of(pet.gear)));
                 entry.mode = listed != pet.skill_list.end() ? listed->mode : monster_mode(row->monanim);
                 entry.delay = d2d::rules::eval_calc(game_data->skills, row->delay, calc_env(), row->id, lvl);
@@ -1904,6 +1907,7 @@ auto Fight::pet_buffs(Pet& pet) -> void {
         };
         for (const auto& buff : pet.buffs) add(buff);
         for (const auto& [id, value] : curse_stats(pet.curse, env)) if (id >= 0) pet.buff_stats[id] += value;
+        for (const auto& [id, value] : holy_freeze_stats(pet.holy_freeze, pet.monster)) pet.buff_stats[id] += value;   // a boss's list (monster_auras)
         // Battle Orders' maxhp percent on its life, as the player's (bo_life).
         auto& stats = pet.monster.stats;
         const int want = int(std::int64_t(stats.hit_points - pet.bo_life) * pet_buff_stat(pet, d2d::d2s::kMaxLifePercent) / 100);
@@ -1968,6 +1972,8 @@ auto Fight::shadow_cast(Pet& pet, std::uint32_t now_ms, const Crowd& crowd, int 
         const bool at_player = struck && may_strike(*struck);           // a hostile player: its missiles and spots at them
         const auto& foe = target >= 0 ? monsters[std::size_t(target)].unit : at_player ? struck->player : monster.unit;
         const Caster caster{ monster.unit.x, monster.unit.y, lvl, target, foe.x, foe.y, false, true, monster.id };
+        // FUN_005a75c0 -> FUN_0056faf0 -> FUN_0056f640: a lineofsight row (the sentries, Psychic Hammer) needs the line to its point.
+        if (!start_sight_open(*skill, foe.x, foe.y, std::pair{ float(monster.unit.x), float(monster.unit.y) })) return;
         // Its self states (do 18 Burst of Speed / Fade / Venom, 47 Cloak of
         // Shadows, 54 Blade Shield): auralen frames on it; Cloak blinds the
         // monsters within its aurarange (their cry, as the player's).
@@ -2136,9 +2142,9 @@ auto Fight::pet_cast(Pet& pet, std::uint32_t now_ms, const Crowd& crowd) -> void
                     // 0x4f0c20: the client's start.
                     if (const auto* bone_skill = skill_named(pet_skill->sumskill[k]); bone_skill && bone_skill->srvdofunc == ServerDoFunction::kCorpseExplosion && !monsters[std::size_t(target)].corpse_used) {
                         corpse_blast(*bone_skill, pet.shot_level, std::size_t(target), pet.monster.stats.level, 0, now_ms);
-                        // Its client do, cltdofunc 78 (FUN_004f0cd0): the prgsound on the cltmissile it makes
-                        // (FUN_004cdb40: corpseexplosion, which d2d doesn't draw), at the corpse.
-                        if (bone_skill->clt_do_func == 78)
+                        // Its client do, cltdofunc 78 (FUN_004f0cd0): the prgsound on the cltmissilea (+0xea) it makes
+                        // (FUN_004cdb40: corpseexplosion, which d2d doesn't draw), at the corpse; skipped if cltmissilea is absent.
+                        if (bone_skill->clt_do_func == 78 && game_data->missiles.contains(bone_skill->clt_missile_abc[0]))
                             cues.cue_on(0, bone_skill->prg_sound, now_ms, monsters[std::size_t(target)].unit.x, monsters[std::size_t(target)].unit.y);
                         break;
                     }

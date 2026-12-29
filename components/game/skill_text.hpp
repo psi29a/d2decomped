@@ -192,15 +192,19 @@ inline bool desc_line(Builder& out, const d2d::rules::SkillTables& skill_tables,
         if (space) out.id(kSpace);
         out.add((plus ? "+" : "") + std::to_string(low) + "-" + std::to_string(high)); out.newline();
     };
-    // FUN_004ec140: "<label>N[-M]", the label by EType when none is given.
+    const bool has_etype = skill.etype >= 0 && skill.etype < 5;
+    // FUN_004ec140: "<label>N[-M]", the label as given.
     const auto element_range = [&](const std::string& label, int low, int high) {
-        out.add(label.empty() ? string_id(game_data, element_label(skill.etype)) : label); out.add(range(low, high)); out.newline();
+        out.add(label); out.add(range(low, high)); out.newline();
     };
-    // FUN_004ec220: the skill's elemental damage (mastery in).
-    const auto element = [&](const std::string& label) {
-        const int low = d2d::rules::elem_damage(skill_tables, skill, env, lvl, false, 0, true) >> 8;
-        const int high = d2d::rules::elem_damage(skill_tables, skill, env, lvl, true, 0, true) >> 8;
-        if (low != 0 || high != 0) element_range(label, low, high);
+    // FUN_004ec220: the skill's elemental damage (mastery in), under `label` as given (a row's unset
+    // text is an empty one) or, with none, its EType's, and without an EType not at all (FUN_004ec140).
+    // Zero is asked of the 256ths, so damage under 1 shows "0".
+    const auto element = [&](const std::string* label) {
+        const int low = d2d::rules::elem_damage(skill_tables, skill, env, lvl, false, 0, true);
+        const int high = d2d::rules::elem_damage(skill_tables, skill, env, lvl, true, 0, true);
+        if ((low == 0 && high == 0) || (!label && !has_etype)) return;
+        out.add(label ? *label : string_id(game_data, element_label(skill.etype))); out.add(range(low >> 8, high >> 8)); out.newline();
     };
     // FUN_004ec540: "Average <label>N-M per second".
     const auto average_line = [&](std::uint16_t label, int low, int high) {
@@ -293,7 +297,7 @@ inline bool desc_line(Builder& out, const d2d::rules::SkillTables& skill_tables,
             number_between(d2d::rules::skill_tohit(skill_tables, skill, env, lvl), string_id(game_data, 0x10a6), string_id(game_data, kPercentWord), true);
             break;
         case 9: both(); physical(calc_a, calc_b); break;
-        case 10: both(); element({}); break;
+        case 10: both(); element(nullptr); break;
         case 11: both(); length_line(); break;
         case 12: out.add(text_b); out.seconds(calc_a, text_a, false); break;
         case 13: {                                            // FUN_004ec090: the summon's average life + calc a % + calc b
@@ -310,6 +314,7 @@ inline bool desc_line(Builder& out, const d2d::rules::SkillTables& skill_tables,
             const int low = d2d::rules::elem_damage(skill_tables, skill, env, lvl, false, 0, true) * length >> 8;
             const int high = d2d::rules::elem_damage(skill_tables, skill, env, lvl, true, 0, true) * length >> 8;
             out.seconds(length, string_id(game_data, kOver), false);
+            if (!has_etype) break;                            // FUN_004edca0 (0x4edd3f): no EType, no damage line
             out.id(element_label(skill.etype)); out.add(range(low, high)); out.newline();
             break;
         }
@@ -318,8 +323,10 @@ inline bool desc_line(Builder& out, const d2d::rules::SkillTables& skill_tables,
             const int low_whole = calc_a / 25, low_tenth = calc_a % 25 * 10 / 25, high_whole = calc_b / 25, high_tenth = calc_b % 25 * 10 / 25;
             if (low_whole == 0 && low_tenth == 0 && high_whole == 0) break;
             out.id(kDuration);
+            // FUN_004e7650: one tenth on either side puts a tenth on both ("10.2-2.0").
             out.add(low_tenth == 0 && high_tenth == 0 ? std::to_string(low_whole) + "-" + std::to_string(high_whole)
-                                                      : tenths(low_whole, low_tenth, false) + "-" + tenths(high_whole, high_tenth, false));
+                                                      : std::to_string(low_whole) + "." + std::to_string(low_tenth) + "-"
+                                                            + std::to_string(high_whole) + "." + std::to_string(high_tenth));
             out.id(kSeconds); out.newline();
             break;
         }
@@ -347,7 +354,7 @@ inline bool desc_line(Builder& out, const d2d::rules::SkillTables& skill_tables,
             out.seconds(missile->range + missile->lev_range * lvl, text_a, false);
             break;
         }
-        case 24: out.add(text_b); element(text_a); break;
+        case 24: out.add(text_b); element(&text_a); break;
         case 25: coloured(text_a + text_b); break;
         case 26: both(); average(element_label(skill.etype), 25); break;
         case 27: both(); average(0x10a1, 75); break;
@@ -383,10 +390,10 @@ inline bool desc_line(Builder& out, const d2d::rules::SkillTables& skill_tables,
             coloured(d2_format(text_a, { text_b }));
             break;
         case 41: {                                            // FUN_004ecf50: the Fire Golem's (MonStats 292) A1 damage + calc a - calc b
-            if (game_data.monsters.row(skill.summon) < 0) return false;
+            if (game_data.monsters.row(skill.summon) < 0) break;   // written all the same (case 0x29)
             const auto golem = summon(game_data.monsters.row("firegolem"));
             const int low = golem.a1_min + calc_a, high = golem.a1_max + calc_b;
-            if (skill.etype >= 0 && skill.etype < 5) element_range({}, low, high);
+            if (has_etype) element_range(string_id(game_data, element_label(skill.etype)), low, high);
             break;
         }
         case 42:                                              // FUN_004ec900: "<a>: +calc a.calc b <b>"
@@ -407,7 +414,7 @@ inline bool desc_line(Builder& out, const d2d::rules::SkillTables& skill_tables,
         case 47: damage_range(calc_a, calc_b, text_a, false, false); break;
         case 48: {                                            // FUN_004eddd0: length, element, damage and attack rating
             length_line();
-            element({});
+            element(nullptr);
             physical(0, 0);
             number_between(d2d::rules::skill_tohit(skill_tables, skill, env, lvl), string_id(game_data, 0x10a6), string_id(game_data, kPercentWord), true);
             break;
@@ -418,12 +425,13 @@ inline bool desc_line(Builder& out, const d2d::rules::SkillTables& skill_tables,
         case 50: {                                            // FUN_004ec280: missile 1's damage under a
             if (!missile1) break;
             const int low = missile_elem(game_data, *missile1, env, skill.id, lvl, false) >> 8, high = missile_elem(game_data, *missile1, env, skill.id, lvl, true) >> 8;
-            if (low != 0 || high != 0) element_range(text_a.empty() ? string_id(game_data, element_label(missile1->etype)) : text_a, low, high);
+            if (low != 0 || high != 0) element_range(text_a, low, high);
             break;
         }
         // FUN_004e7930 (51) / FUN_004ecc80 (66): text a formatted with calc a. Without a text
-        // 66 writes nothing and 51 a blank line (0xf9e), but every 1.14d kind-51 line has one.
-        case 51: case 66: if (!text_a.empty()) { out.add(d2_format(text_a, { std::int64_t(calc_a) })); out.newline(); } break;
+        // 66 writes nothing and 51 a blank line (0xf9e).
+        case 51: out.add(d2_format(text_a, { std::int64_t(calc_a) })); out.newline(); break;
+        case 66: if (!text_a.empty()) { out.add(d2_format(text_a, { std::int64_t(calc_a) })); out.newline(); } break;
         case 53: case 54: case 55: case 56:                   // FUN_004ed3f0: the scroll / tome count, drawn on its own
             // FUN_004a9a90..: its search for the item ends in XOR EAX,EAX, so the count is always 0 (bugs.md).
             out.corner = d2_format(string_id(game_data, 0x1058), { std::int64_t(0) }) + "\n" + text_a;
@@ -433,7 +441,7 @@ inline bool desc_line(Builder& out, const d2d::rules::SkillTables& skill_tables,
             if (calc_a == calc_b) { number_between(calc_a, text_a, text_b, false); break; }
             out.add(text_a); out.add(text_b); out.add((line.func == 58 ? "+" : "") + std::to_string(calc_a) + "-" + std::to_string(calc_b)); out.newline();
             break;
-        case 59: out.add(text_b); if (calc_a != 0 || calc_b != 0) element_range(text_a, calc_a, calc_b); break;
+        case 59: out.add(text_b); element_range(text_a, calc_a, calc_b); break;   // 0x3b: zeros print too
         case 60: case 61: {                                   // FUN_004e7a90: calc a in 256ths, its fraction x (calc b or 10) >> 8
             if (calc_a == 0) break;
             const auto [whole, part] = fraction(calc_a, calc_b != 0 ? calc_b : 10);
@@ -496,8 +504,9 @@ std::vector<TextLine> skill_tree_tip(const GameData& game_data, const d2d::rules
 
 // The skill buttons' tooltip (FUN_004ef990): lines 0..9 at `lvl`, "Current
 // Skill Level: N", the short description and the name. A scroll's or
-// tome's count goes to `corner` (FUN_004ed3f0's own box).
+// tome's count goes to `corner` (FUN_004ed3f0's own box). `unit_class` is the
+// player's (CharStats row): the Assassin's Attack has a line of its own.
 std::vector<TextLine> skill_button_tip(const GameData& game_data, const d2d::rules::CalcEnv& env, int skill_id, int lvl,
-                                              std::vector<TextLine>* corner = nullptr);
+                                              std::vector<TextLine>* corner = nullptr, int unit_class = -1);
 
 }  // namespace d2d::game

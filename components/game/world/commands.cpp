@@ -21,6 +21,7 @@
 #include <d2s_items.hpp>
 #include <hire.hpp>
 #include <hostile_toggle.hpp>
+#include <item_events.hpp>
 #include <item_gen.hpp>
 #include <item_price.hpp>
 #include <level_ids.hpp>
@@ -34,6 +35,7 @@
 #include <quests_act5.hpp>
 #include <replenish.hpp>
 #include <rules.hpp>
+#include <set_list.hpp>
 #include <skills.hpp>
 #include <sound_ids.hpp>
 #include <text_units.hpp>
@@ -65,12 +67,44 @@ namespace d2d::game {
 
 namespace {
 
+// The requirements pass's last loop on the merc (FUN_0055dbc0, unit flag 0x200) for its hooks: each worn set
+// piece, neither broken nor flagged, off (FUN_0055c730, the keys only it kept up go) and on again (FUN_0055c2c0),
+// in body slot order, so they are filed anew, last.
+void merc_set_pass(const GameData& game_data, std::vector<d2d::d2s::Item>& items, d2d::rules::HookFiling& filed) {
+    d2d::rules::restamp_worn_sets(items);
+    for (int slot = d2d::d2s::body_location::kFirst; slot <= d2d::d2s::body_location::kLast; ++slot)
+        for (std::size_t at = 0; at < items.size(); ++at) {
+            const auto& piece = items[at];
+            if (piece.location != d2d::d2s::item_location::kEquipped || piece.slot != slot || piece.quality != 5 || (piece.flags & 0x4100u) != 0) continue;
+            auto without = items;
+            without.erase(without.begin() + std::ptrdiff_t(at));
+            d2d::rules::file_hooks(gear_hung_props(game_data, without), filed);
+            d2d::rules::file_hooks(gear_hung_props(game_data, items), filed);
+        }
+}
+
+// The merc's whole-inventory relink (FUN_0055f500; on a revive FUN_00577470, the same walk): each item's list off (FUN_006277f0) and on again
+// (FUN_00627910) in inventory order, which is `items`'; the list holds its gems, so an item's keys file as one.
+void relink_merc(const GameData& game_data, const std::vector<d2d::d2s::Item>& items, d2d::rules::HookFiling& filed) {
+    auto props = gear_hung_props(game_data, items);
+    d2d::rules::file_hooks(props, filed);
+    for (auto& given : props)
+        if (given.item >= 0) given.hung = std::uint64_t(std::ranges::find(items, given.item, &d2d::d2s::Item::id) - items.begin());
+    d2d::rules::relink_hooks(props, filed);
+}
+
 // A right skill set (FUN_005701b0, from C->S 0x3c's FUN_0054be70 and the
 // weapon switch): any but skill 5 (Left Hand Swing) clears state 0x55
-// (nomanaregen, 0x5701db), the one Prayer's paid pulses set.
+// (nomanaregen, 0x5701db), the one Prayer's paid pulses set. An aura's first pulse is then the next on
+// its perdelay's grid (FUN_0056ff10 -> FUN_0056cda0), not one at once: the state alone is on till then. An
+// `immediate` row also casts at once; those (do 65's) have no pulse but their state, which d2d shows at once.
 constexpr int kLeftHandSwing = 5;
-void right_skill_set(Fight::Hero& hero, int skill) {
-    if (skill != kLeftHandSwing) hero.no_mana_regen = false;
+void right_skill_set(Fight& fight, Fight::Hero& hero, int skill, std::uint32_t now_ms) {
+    if (skill == kLeftHandSwing) return;
+    hero.no_mana_regen = false;
+    const auto* row = fight.game_data->skills.get(skill);
+    const int lvl = fight.skill_level ? fight.skill_level(skill) : 1;
+    if (row && row->aura && lvl > 0) hero.aura_next = fight.aura_due(*row, lvl, now_ms);
 }
 
 }  // namespace
@@ -197,11 +231,11 @@ auto World::hand_skills(std::uint32_t now_ms) -> void {
             if (potion(item) && !a_throw(skill)) {
                 kept = skill;
                 skill = kThrow;
-                if (!left) right_skill_set(*actor, kThrow);
+                if (!left) right_skill_set(fight, *actor, kThrow, now_ms);
             }
             if (refused(skill) && kept != skill && game_data->skills.get(int(kept)) && !refused(kept)) {
                 skill = kept;
-                if (!left) right_skill_set(*actor, int(kept));
+                if (!left) right_skill_set(fight, *actor, int(kept), now_ms);
             }
         };
         if (!wielded) return;
@@ -405,6 +439,7 @@ auto World::deal(const Command& command, std::uint32_t now_ms) -> bool {
             if (result == d2d::rules::Trade::hireling) {
                 // 0x574ab0: the merc's node loses its dead bit.
                 spawn_merc();
+                relink_merc(*game_data, actor->character.merc_items, actor->merc_hook_filing);   // FUN_00579aa0 -> FUN_00577470
                 d2d::log::info("the merc is back");
             }
             actor->events.push_back(ev::TradeResult{ result, resurrect->npc });
@@ -441,7 +476,7 @@ auto World::deal(const Command& command, std::uint32_t now_ms) -> bool {
             if (lost(hands.left_skill)) hands.left_skill = 0;
             if (lost(hands.right_skill)) {
                 hands.right_skill = 0;
-                right_skill_set(*actor, 0);
+                right_skill_set(fight, *actor, 0, now_ms);
                 actor->aura = 0;
             }
             d2d::rules::quest::set(quests(), d2d::rules::kRespecQuest, 0);
@@ -648,6 +683,12 @@ auto World::deal(const Command& command, std::uint32_t now_ms) -> bool {
             if (watched->quest >= 0 && watched->quest < d2d::rules::quest::kWatchable) d2d::rules::quest::set(quests(), watched->quest, d2d::rules::quest::kDoneWatched);
             return true;
         }
+        if (std::holds_alternative<cmd::UpdateQuests>(command)) {
+            if (hosted_quests) return true;
+            std::erase_if(actor->events, [](const Event& event) { return std::holds_alternative<ev::QuestLogs>(event); });   // one answer a View
+            actor->events.push_back(ev::QuestLogs{ current_quest_logs(quests()) });
+            return true;
+        }
         if (const auto* message = std::get_if<cmd::QuestMessage>(&command)) {   // only what that NPC has to say; 0x54ba90
             if (hosted_quests || std::size_t(message->npc) >= level->npcs.size()) return true;
             if (level->npcs[std::size_t(message->npc)].operate_fn == d2d::rules::operate_fn::kJournal) {     // the journal's 396 (a2q4's +0xcc: no NPC)
@@ -742,11 +783,18 @@ auto World::apply(const Command& command, std::uint32_t now_ms) -> void {
         // skills the pair the other set kept (player data +0x80 / +0x84); a kept
         // one no longer usable (FUN_00647960 says 2 or 7) gives way to the
         // skill list's current one (+8 / +0xc: FUN_00620190 / FUN_006201d0),
-        // the one before the switch. Not while dying or dead (FUN_005541b0).
+        // the one before the switch. Not while dying or dead (FUN_005541b0),
+        // nor while a skill's in use: FUN_0054ce70 asks the unit's current
+        // skill (FUN_00620250) first, set as a skill starts (FUN_00580a70)
+        // and cleared as its mode ends (FUN_0057f020): the attacks, the
+        // casts, the throw and the sequences here.
+        // ponytail: the walk up to a skill's target holds the skill too
+        // (FUN_00580a70 sets it before the walk); d2d switches there.
         // 0x623300, 0x623350: the kept pair, read and set.
         if (std::holds_alternative<cmd::SwapWeapons>(command)) {
             namespace body = d2d::d2s::body_location;
-            if (!actor->character.expansion || fight.dead()) return;
+            const int mode = actor->pmode;
+            if (!actor->character.expansion || fight.dead() || attack_mode(mode) || mode == kModeA2 || mode == kModeSC || mode == kModeTH) return;
             // The hands come off first, right then left (FUN_0063d2b0 each),
             // then the switch's go in, right then left (FUN_0063d1d0 each).
             auto& items = actor->character.items;
@@ -785,7 +833,7 @@ auto World::apply(const Command& command, std::uint32_t now_ms) -> void {
             std::swap(header.left_skill, header.left_swap);
             std::swap(header.right_skill, header.right_swap);
             header.left_skill = usable(header.left_skill, true) ? header.left_skill : header.left_swap;
-            if (usable(header.right_skill, false)) right_skill_set(*actor, int(header.right_skill));   // FUN_005701b0 at 0x561aa9
+            if (usable(header.right_skill, false)) right_skill_set(fight, *actor, int(header.right_skill), now_ms);   // FUN_005701b0 at 0x561aa9
             else header.right_skill = header.right_swap;
             const auto* right = game_data->skills.get(int(header.right_skill));
             actor->aura = right && right->aura ? int(header.right_skill) : 0;
@@ -795,7 +843,7 @@ auto World::apply(const Command& command, std::uint32_t now_ms) -> void {
             if (select->skill == kResurrectSkill && (select->left || players.size() < 2)) return;   // the right button's, in co-op
             if (select->skill == kResurrectSkill && actor->character.header.right_skill != std::uint32_t(kResurrectSkill)) actor->right_before = actor->character.header.right_skill;
             (select->left ? actor->character.header.left_skill : actor->character.header.right_skill) = std::uint32_t(select->skill);
-            if (!select->left) right_skill_set(*actor, select->skill);   // FUN_005701b0 at 0x54bee4
+            if (!select->left) right_skill_set(fight, *actor, select->skill, now_ms);   // FUN_005701b0 at 0x54bee4
             if (!select->left) if (const auto* skill = game_data->skills.get(select->skill)) actor->aura = skill->aura ? select->skill : 0;
             return;
         }
@@ -883,6 +931,8 @@ auto World::apply(const Command& command, std::uint32_t now_ms) -> void {
                     worn.erase(found);
                     actor->held->location = d2d::d2s::item_location::kStored;
                     actor->held->slot = 0;
+                    d2d::rules::restamp_worn_sets(worn);                          // FUN_0055df00, then
+                    relink_merc(*game_data, worn, actor->merc_hook_filing);       // FUN_0055f500 on the merc (0x54d20c)
                 }
                 return;
             }
@@ -903,10 +953,14 @@ auto World::apply(const Command& command, std::uint32_t now_ms) -> void {
                 worn.erase(found);
                 actor->held->location = d2d::d2s::item_location::kStored;
                 actor->held->slot = 0;
+                d2d::rules::file_hooks(gear_hung_props(*game_data, worn), actor->merc_hook_filing);   // off before the new one's on
             }
             put.location = d2d::d2s::item_location::kEquipped;
             put.slot = slot;
             worn.push_back(std::move(put));
+            d2d::rules::stats_on(worn, worn.back());          // FUN_005606b0 -> FUN_0055c2c0: the newest, whatever it was
+            d2d::rules::file_hooks(gear_hung_props(*game_data, worn), actor->merc_hook_filing);
+            merc_set_pass(*game_data, worn, actor->merc_hook_filing);   // FUN_005606b0 -> FUN_0055dbc0, then FUN_0055df00
             return;
         }
         if (const auto* use_belt = std::get_if<cmd::UseBelt>(&command)) {
@@ -1063,7 +1117,7 @@ auto World::apply(const Command& command, std::uint32_t now_ms) -> void {
                 actor->held->row = actor->held->panel = 0;
                 target->socketed_items.push_back(std::move(*actor->held));
                 actor->held.reset();
-                d2d::rules::make_runeword(tables, *target);
+                d2d::rules::make_runeword(tables, *target, ladder_runewords && !hosted_quests);   // joined to a game.exe host: it makes none
                 d2d::rules::replenish_arm(tables, *target);   // 0x56282c / 0x562835: what the socket added may replenish it
                 const auto& type = tables.item_info.at(target->socketed_items.back().code).type;   // misc.txt's usesound by kind
                 cues.cue(d2d::rules::type_is(tables, type, "rune") ? "item_rune" : d2d::rules::type_is(tables, type, "jewl") ? "item_jewel" : "item_gem", now_ms, actor->player.x, actor->player.y);

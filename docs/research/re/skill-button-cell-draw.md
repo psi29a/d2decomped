@@ -53,6 +53,33 @@ later test skips the calls after it — before FUN_00625480(unit, 0x46, 0) suppl
 tail FUN_004a9260 takes (p4, p5) on the stack (ret 8) with the count in ECX on each path; its
 internal TEST/JLE means a non-positive count draws nothing but still runs the formatting.
 
+So Throw's button (skill 2) shows the wielded stack's quantity and Left Hand Throw's (4) the other
+hand's: a stack of 1 shows 1, an empty one nothing, at x + 4 and the icon's bottom − 1 in colour 3.
+The picker's icons (`FUN_004a9870`) show an item skill's charges alone. d2d: `throw_count`
+(components/game/skill_button.hpp); tools/emu/skill_button_count.py runs the hands' reads, the item
+tests and `FUN_004a9260` for real over 2,000 cases.
+
+## The colour of the two buttons (FUN_00496cf0, FUN_00496be0)
+
+Each frame, for each hand, `FUN_00496cf0` calls `FUN_00496be0`. A skill whose level is under 1 is
+replaced by Attack there and then, so a skill lost with a piece of gear leaves the button at once.
+Then the draw colour (the last word to `FUN_004f64b0`), in this order:
+
+1. `FUN_004d9fc0` answers 6 for an aura before it checks anything else: colour 4.
+2. Any other answer but 0 is colour 1: the weapon, the mana, a state that forbids the skill
+   (`FUN_00647960`), or the client's cast delay (`0x7a04fc` against the frame).
+3. In town a skill without InTown (Skills.txt) is colour 1, an aura too.
+4. Otherwise 0.
+
+The skill picker (`FUN_004aa3a0`) colours by the same answers, without the town rule.
+
+d2d: `skill_button_colour` (components/game/skill_button.hpp) from `View::hand_status`, drawn by
+`SkillBar::hand_colour` (apps/d2d/skills/bar.hpp). An aura's icon goes through
+the PL2's text shift 4 (`Scene::act_colours`), the picker's too; for red the picker
+goes by the weapon gate alone: the View has the status of the two hands' skills only.
+`SkillBar::drop_gone` puts a hand whose skill is at level 0 now back to Attack.
+tools/emu/skill_button_state.py runs the functions above over 2,000 pairs of buttons.
+
 ## Verification
 
 tools/emu/skill_button_cell_draw.py drives stock game.exe against a pure model over fake structs:

@@ -3,9 +3,11 @@
 #pragma once
 
 #include "ai/units.hpp"
+#include "fight.hpp"
 #include "gamedata.hpp"
 
 #include <cstdint>
+#include <functional>
 #include <optional>
 #include <utility>
 #include <vector>
@@ -31,5 +33,10 @@ void take_fire_blast(std::int64_t& life, std::int64_t max_life, int damage, int 
 // tools/emu/storm_shrine.py runs game.exe's.
 void storm_life(std::int64_t& life, int pct);
 void storm_life(Monster& unit, int pct);
+
+// The Storm shrine's strike on a hero's side: its life stat and its merc when the hero is `on` the shrine's
+// `level`, its live pets on `level`, each with life left that `about` (in the search's rooms, by its place) takes.
+// tools/emu/storm_struck.py runs game.exe's search.
+void storm_side(Fight::Hero& hero, const Level* hero_level, const Level* level, const std::function<bool(float, float)>& about, int pct);
 
 }  // namespace d2d::game

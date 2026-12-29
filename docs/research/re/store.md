@@ -159,12 +159,30 @@ Read from the decompile and the switch at `0x4919d5`:
   clears it once passed and, when `0x7bcc0c` is 1, scans again with the
   page byte as it stands.
 
+### A press on the tabs (`FUN_00491d20`), traced 2026-12-26
+
+A left press on the strip (y 61..91 at 800x600) opens the tab under it (x to
+160, 240, 320, 399) only when that tab has stock (the record's second flag,
+`0x72211e`) and isn't the open one, with Sounds.txt 6 (cursor_switch); an empty
+tab stays shut, in silence. `tools/emu/store_tab_click.py --mutation-check` runs
+it with the page scan. d2d's mouse: `store_tab_press` (apps/d2d/panels/store_clicks.hpp), the
+oracle's cases in `test_store_clicks`; a finger still opens an empty tab, in silence.
+
+The same handler plays Sounds.txt 1 (cursor_pass, `0x49214f`) for a press on any of
+the four buttons, toggled on or not: Buy, Sell, Repair, Repair all, and Close (frame
+10); the empty slot of a vendor who repairs nothing makes none.
+`tools/emu/store_button_press.py --mutation-check` runs it for every vendor, with
+`FUN_00487ed0`'s buttons. d2d's mouse: `store_button_live`. **Not ported:** Sounds.txt
+4 on a press on the inventory's close button beside the store (`FUN_00486e10`,
+`0x491d98`; read, not run), and the empty slot's press turning Buy or Sell off
+(`0x4921c9`).
+
 ## d2d
 
 - Panel, tabs, buttons, grid and hover text are as above.
 - The store opens on its vendor's page, a gamble window too, else the next with stock, as
   above (`rules::Store::first_tab`, `tests/test_store_opening_tab.cpp`).
-- Clicking a tab switches it; Close and Esc close the store.
+- Clicking a tab with stock switches to it; Close and Esc close the store.
 - Stock:
   - each listed item Min..Max times, plus PermStoreItems once;
   - packed first-fit: armour → tab 0, weapons → 1 (spilling into 2),
@@ -261,8 +279,19 @@ Read from the decompile and the switch at `0x4919d5`:
   - store open (0x7bcbf0 in 1..9): "Stash" (0xcf3) at x 101, baseline
     434, stash gold (stat 15) right-aligned to x 278.
 - Buying and selling:
-  - right-click stock buys; Buy or Sell toggled on makes a left click
-    buy the stock item or sell the clicked inventory item;
+  - right-click stock buys, but not with Sell or Repair toggled on;
+    Buy or Sell toggled on makes a left click buy the stock item or
+    sell the clicked inventory item;
+  - a right-click turns Buy, Sell or Repair off (`FUN_00491ad0`, panel
+    mode `0x7bcbf0` 2, 3, 4 -> `FUN_00487be0`, mode 1). Sell or Repair:
+    anywhere but the belt, stock included (nothing is bought). Buy: on
+    the vendor's half off the stock items; on an item it buys and stays
+    on. On the inventory grid (`FUN_004917c0`) all three go off, and the
+    item under it is used as well. With an item in hand, anywhere but the
+    belt. d2d's mouse: `store_right_press` (apps/d2d/panels/store_clicks.hpp),
+    the cases of `tools/emu/store_right_click.py --mutation-check` in
+    `test_store_clicks`; a pad's right-click buys in every mode and leaves the
+    button on;
   - Ctrl + left click on a grid item, the hand empty, sells it
     (`FUN_0048ffe0`: `GetAsyncKeyState(VK_CONTROL)` at `0x4901f4`, before
     Shift's belt at `0x49029d`). A store open (`FUN_004b3230`, its NPC

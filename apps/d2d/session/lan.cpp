@@ -7,10 +7,12 @@
 #include "audio/audio.hpp"
 #include "load.hpp"
 #include "panels/panels.hpp"
+#include "session/lan_cues.hpp"
 #include "session/lan_recovery.hpp"
 #include "ui.hpp"
 
 #include <cues.hpp>
+#include <d2gs/refusal.hpp>
 #include <gamedata.hpp>
 #include <lan.hpp>
 #include <level.hpp>
@@ -61,11 +63,16 @@ auto ClientSession::lan_poll() -> void {
                 auto joining = character_of_bytes(*scene, std::as_bytes(std::span(event.hello.save)));
                 if (!joining) { lan_host->kick(event.client, "the host couldn't read your character"); continue; }
                 if (world.players.size() >= 4) { lan_host->kick(event.client, "the game is full"); continue; }
-                // game.exe's join checks (FUN_00539760, net-join.md): a dead hardcore character (0x15),
-                // softcore into hardcore (0x13), hardcore into softcore (0x14); their texts (tcpip-menu.md).
-                const bool hardcore_game = hero.character.header.hardcore();
-                if (joining->header.hardcore() && joining->header.died()) { lan_host->kick(event.client, string_id(*scene, 0x14ef)); continue; }
-                if (joining->header.hardcore() != hardcore_game) { lan_host->kick(event.client, string_id(*scene, hardcore_game ? 0x14f2 : 0x14f1)); continue; }
+                // game.exe's join checks, in its order (FUN_00569d80, d2s-header.md), and its texts (tcpip-menu.md).
+                const auto& asking = joining->header;
+                const auto& hosting = hero.character.header;
+                const auto reason = d2d::net::d2gs::join_refusal(std::uint32_t(asking.status | asking.progression << 8),
+                                                                 { .expansion = hosting.expansion(), .hardcore = hosting.hardcore(), .difficulty = scene->difficulty });
+                if (reason != 0) {
+                    lan_host->kick(event.client, string_id(*scene, d2d::net::d2gs::refusal_string(reason, asking.expansion())));
+                    d2d::log::info("lan: {} refused (reason {:#x})", joining->name, reason);
+                    continue;
+                }
                 auto& seated = world.join(*joining, true);   // on their own machine: their own level (World::split_levels), the host's screen stays one
                 const int seat_id = seated.id;
                 const auto& raw = event.hello.save;
@@ -148,19 +155,18 @@ auto ClientSession::lan_publish() -> void {
         if (!lan_host || !scene) return;
         for (auto& lan_player : lan_players) {
             const auto found = std::ranges::find_if(world.players, [&](const auto& seated) { return seated->id == lan_player.id; });
-            if (found == world.players.end() || !world.here(**found)) continue;   // split levels: this turn's level only (a leaver: on its new level's)
+            // Split levels: this turn's level only (a leaver: on its new level's). World::tick leaves the others out of `players`.
+            const bool on_turn = found != world.players.end() && world.here(**found);
+            // The tick's sounds (publish takes them after): this turn's, and what other levels' turns put on the joiner itself.
+            const auto cues_here = joiner_cues(world.cues.due, lan_cue_from, game::unit_key(game::kSoundOnPlayer, lan_player.id), on_turn, lan_player.kept_cues);
+            if (!on_turn) continue;
             world.act_as(**found);
             auto out = world.view();
             world.act_as(world.lead());
             out.clock_ms = world.now;                      // inside the tick: its time, not world_ms (the last one's)
-            // The tick's sounds (publish takes them after) that this joiner could hear where it stands,
-            // as delays from now: its clock isn't ours, it adds its own (lan_client_frame). This turn's,
-            // and an earlier turn's on the joiner itself (split levels: a quest line given from another
-            // level's turn, each_in_game); a joiner's published once a frame, so none goes twice.
-            const auto own = game::unit_key(game::kSoundOnPlayer, lan_player.id);
-            for (std::size_t index = 0; index < world.cues.due.size(); ++index) {
-                const auto& cue = world.cues.due[index];
-                if (index < lan_cue_from && cue.unit != own) continue;
+            // Those it could hear where it stands go as delays from now: its clock isn't ours, it adds its
+            // own (lan_client_frame).
+            for (const auto& cue : cues_here) {
                 if (cue.sound <= 0 || std::size_t(cue.sound) >= world.game_data->sounds.size()) continue;
                 const auto& row = world.game_data->sounds[std::size_t(cue.sound)];
                 const auto [screen_x, screen_y2] = d2d::rules::screen_offset(cue.x - out.player.x, cue.y - out.player.y);

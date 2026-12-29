@@ -221,8 +221,19 @@ try:
                 p = l.split("\t")
                 if p[0].lower() == text:
                     return int(p[1]), int(p[2])
+        # A line runs on the release, and it's the line under the mouse then; a
+        # press on the box's title does nothing (FUN_004b73e0, FUN_004b72e0).
+        lines = cmd("menu").splitlines()
+        title_x, title_y = (int(value) for value in lines[0].split("\t")[1:])
+        time.sleep(0.1); frames(2)                              # past the menu's first 80 ms
+        cmd(f"click {title_x} {title_y}"); frames(6)
+        assert cmd("menu").splitlines() == lines, "a click on the menu's title changed it"
         x, y = menu_line("talk")
-        cmd(f"move {x} {y}"); frames(2); cmd(f"click {x} {y}"); frames(6)
+        cmd(f"click {x} {y} down"); frames(6)
+        assert cmd("menu").splitlines() == lines, "a line ran on the press"
+        cmd(f"click {title_x} {title_y} up"); frames(6)
+        assert cmd("menu").splitlines() == lines, "a release off every line ran one"
+        cmd(f"click {title_x} {title_y} down"); frames(3); cmd(f"click {x} {y} up"); frames(6)
         assert menu_line("introduction"), "talk submenu did not open"   # 4 lines, more with quest topics
         x, y = menu_line("introduction")
         cmd(f"move {x} {y}"); frames(2); cmd(f"click {x} {y}"); frames(6)
@@ -310,6 +321,25 @@ try:
         near("Akara")
         pick("trade")
         assert state()["store_tab"] == "3", "Akara's store didn't open on her misc tab (tab 3)"
+        # The mouse opens a tab with stock only (FUN_00491d20): not her empty armour.
+        cmd("click 120 75"); frames(4)
+        assert state()["store_tab"] == "3", "a click opened Akara's empty armour tab"
+        cmd("click 200 75"); frames(4)
+        assert state()["store_tab"] == "1", "a click didn't open Akara's weapons tab"
+        cmd("click 360 75"); frames(4)
+        assert state()["store_tab"] == "3", "a click didn't open Akara's misc tab again"
+        # A right-click turns Sell off and buys nothing; with Buy on it buys, and off the
+        # stock turns it off (FUN_00491ad0).
+        cmd("debug clearinv"); frames(2)
+        carried = int(state()["items"])
+        cmd("click 265 460"); frames(4)
+        assert state()["store_mode"] == "2", "the Sell button didn't toggle on"
+        cmd("rclick 110 137"); frames(4)                      # her first stock cell
+        assert state()["store_mode"] == "0" and int(state()["items"]) == carried, "a right-click with Sell on bought, or left it on"
+        cmd("click 212 460"); frames(4); cmd("rclick 110 137"); frames(4)
+        assert state()["store_mode"] == "1" and int(state()["items"]) == carried + 1, "a right-click with Buy on didn't buy, or turned it off"
+        cmd("rclick 90 440"); frames(4)
+        assert state()["store_mode"] == "0" and int(state()["items"]) == carried + 1, "a right-click off the stock left Buy on"
         # A pad in a store (a virtual SDL pad): the shoulders step the tabs,
         # the d-pad hops the cursor onto stock, X buys it, a held A sells your item.
         def press(button):
@@ -440,8 +470,8 @@ try:
         for name in names:
             cmd("key " + name); frames(2)
     keys("Up", "Up", "Return")
-    assert state()["gamemenu"] == "2:4", state()
-    keys("Up", "Up", "Up", "Up", "Return")
+    assert state()["gamemenu"] == "2:5", state()
+    keys("Up", "Up", "Up", "Up", "Up", "Return")
     assert state()["gamemenu"] == "3:7", state()
     keys("Down", "Left")
     st = state()
@@ -450,6 +480,50 @@ try:
     assert state()["volume"] == "100,50", state()
     cmd("key Escape"); frames()                     # closes the menu
     assert state()["gamemenu"].startswith("0:") and state()["screen"] == "ingame"
+    # Options -> D2D Options (deviations.md improvement 35) -> Controls: Walk with
+    # W A S D on, then Gameplay's gold off, each kept in d2d.cfg alone and at once.
+    def kept():
+        with open(os.path.join(user, "d2d.cfg")) as config:
+            return dict(line.strip().split(" = ", 1) for line in config if " = " in line)
+    def running():                                  # wasd_move, autoloot, coloured_light, hit_flash, smooth_floors as the game uses them
+        return state()["extras"]
+    want = kept()                                   # what d2d.cfg holds: each switch may change its own keys alone
+    def wrote(**keys_set):
+        want.update(keys_set)
+        return kept() == want
+    assert not {"wasd_move", "autoloot"} & want.keys(), want
+    assert running() == "0,1,0,0,0", running()
+    cmd("key Escape"); frames()
+    keys("Up", "Up", "Return", "Up", "Up", "Return")
+    assert state()["gamemenu"] == "6:5", state()
+    keys("Up", "Return")
+    assert state()["gamemenu"] == "10:5", state()
+    cmd("screenshot d2d_options.png")
+    keys("Down", "Return")
+    assert wrote(wasd_move="1"), (kept(), want)
+    assert running() == "1,1,0,0,0", running()
+    keys("Left")                                    # back off, as the later steps' keys want it
+    assert wrote(wasd_move="0") and running() == "0,1,0,0,0", (kept(), running())
+    keys("Up", "Return")                            # Previous, over the title: D2D Options again
+    assert state()["gamemenu"] == "6:5", state()
+    keys("Down", "Return")
+    assert state()["gamemenu"] == "7:6", state()
+    keys("Down", "Return")
+    assert wrote(autoloot="0"), (kept(), want)
+    assert running() == "0,0,0,0,0", running()
+    keys("Return")
+    assert wrote(autoloot="1") and running() == "0,1,0,0,0", (kept(), running())
+    # Display's 3D graphics card look: its three parts switched and kept with it, Contrast and Perspective not written.
+    look = ("look_3d", "coloured_light", "hit_flash", "smooth_floors")
+    keys("Up", "Return", "Down", "Down", "Return")
+    assert state()["gamemenu"] == "8:5", state()
+    keys("Up", "Return")
+    assert wrote(**dict.fromkeys(look, "1")), (kept(), want)
+    assert running() == "0,1,1,1,1", running()
+    keys("Return")
+    assert wrote(**dict.fromkeys(look, "0")) and running() == "0,1,0,0,0", (kept(), running())
+    cmd("key Escape"); frames()
+    assert state()["gamemenu"].startswith("0:"), state()
     cmd("key Escape"); frames()
     keys("Up", "Return")                            # Save and Exit Game: back to the roster
     assert state()["screen"] == "charselect"

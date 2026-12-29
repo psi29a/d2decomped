@@ -1001,6 +1001,9 @@ int summon_life(int max_fine, int pct) {
     return int(std::uint32_t(max_fine) + std::uint32_t(mul_div(max_fine, pct, 100)));
 }
 
+// FUN_005d6cf0, a Shadow's: Param1 % of its rolled life for each level past the first.
+int shadow_life(int max_fine, int param1, int lvl) { return lvl > 1 ? summon_life(max_fine, (lvl - 1) * param1) : max_fine; }
+
 // Its skills (FUN_0056deb0): sumskill k at sumsk calc k, the ones at level 1
 // or more, in order, as (skill id, level). A name is looked up as written,
 // then ignoring case.
@@ -1160,6 +1163,24 @@ ChargeBonus charge_bonus(const SkillTables& skill_tables, const Skill& skill, co
         default: break;
     }
     return bonus;
+}
+
+// FUN_005d5220 walks the progressive states by their ids (the data tables' list at +0x16c), not in the order the
+// charges were gained. Each charge's level is the higher of the state's (stat 0x15f) and the unit's now; it runs
+// srvprgfunc{count}, the ones below it too with prgstack (tools/emu/charge_release.py).
+std::vector<ChargeRelease> charge_releases(std::span<const HeldCharge> held) {
+    std::vector<HeldCharge> ordered(held.begin(), held.end());
+    std::ranges::stable_sort(ordered, {}, &HeldCharge::state);
+    std::vector<ChargeRelease> releases;
+    for (const auto& charge : ordered) {
+        const int level = std::max(charge.stored, charge.current);
+        if (level <= 0) continue;
+        const int count = std::clamp(charge.count, 1, 3);
+        for (int k = charge.prgstack ? 1 : count; k <= count; ++k)
+            if (const auto func = charge.funcs[std::size_t(k - 1)]; func != ServerDoFunction::kNone)
+                releases.push_back({ .skill = charge.skill, .func = func, .count = k, .level = level });
+    }
+    return releases;
 }
 
 // Item bonuses to one skill (FUN_00644180, a player's), over the item

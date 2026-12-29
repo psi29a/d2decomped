@@ -63,14 +63,16 @@ auto World::act1_join() -> void {
 // the monsters): Tristram's Cain, while he is out (walking to his portal),
 // goes unless anyone is listed on him. Listed, his talkers are reset
 // (FUN_00573180) and he stays, the departure left undone (+0x61 stays clear).
-// ponytail: his unit's end when Tristram unloads isn't traced, and the 0x5d
-// alert FUN_00592880 sends each talker isn't sent.
+// Each talker also gets FUN_00592880's 0x5d: their client can't click him
+// (LAB_004a2c70). Kept so, he sleeps with Tristram's room and wakes with it as
+// any monster does (Levels SaveMonsters 1, MonStats2 restore 1: FUN_005431f0 ->
+// FUN_005421a0, back by FUN_005424f0); d2d's npc_states hold him meanwhile.
 auto World::cain_leaves_tristram() -> void {
         const Level* tristram = game_data->level(d2d::rules::CainQuest::kTristram);
         if (!tristram) return;
         for (std::size_t i = 0; i < tristram->npcs.size(); ++i) {
             if (tristram->npcs[i].hc_idx != d2d::rules::monster_ids::kCain) continue;
-            if (clear_talkers(tristram->id, int(i)) || cain_walk.npc != int(i)) continue;
+            if (clear_talkers(tristram->id, int(i), true) || cain_walk.npc != int(i)) continue;
             cain_walk.npc = -1;                                                  // FUN_005a7e60 / FUN_005a7c20: removed, +0x61 set
             if (level == tristram && i < npc_states.size()) npc_states[i].hidden = true;
         }
@@ -276,7 +278,7 @@ auto World::act1_kill(const Fight::Kill& kill, std::uint32_t now_ms) -> void {
             each_player([](Player& player) { player.events.push_back(ev::QuestQuake{}); });
             andariel_died(kill, now_ms);
         }   // a pet's kill too, the player dead
-        if (kill.type == d2d::rules::monster_ids::kBloodRaven) blood_raven_died(now_ms);
+        if (kill.type == d2d::rules::monster_ids::kBloodRaven) blood_raven_died(kill, now_ms);
         if (kill.super == d2d::rules::TowerQuest::kCountess) countess_died(now_ms);
         if (kill.super == d2d::rules::CainQuest::kCowKing) cow_king_died(kill, now_ms);
     }
