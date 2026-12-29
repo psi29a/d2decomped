@@ -70,6 +70,7 @@ def run_case(machine, case):
     machine.mu.mem_write(rig.record + 9, bytes([case["flag9"]]))
     machine.w32(rig.record + 0x18, rig.data)
     machine.mu.mem_write(rig.data, bytes(0x140))
+    machine.mu.mem_write(rig.data + 0x108, bytes(case.get("marks", [0, 0, 0, 0])))
     for i, v in enumerate(case["counts"]):
         machine.w32(rig.data + 0x114 + 4 * i, v)
     machine.call(FUNC, rig.player, ecx=rig.game, limit=LIMIT, require_return=True)
@@ -78,17 +79,17 @@ def run_case(machine, case):
     return rig.calls, counts, marks
 
 
-def model(case, quest=0x20, limit=5, step=1):
+def model(case, quest=0x20, limit=5, step=1, increment_mark=False):
     calls = [("record", True, quest)]
     counts = list(case["counts"])
-    marks = [0, 0, 0, 0]
+    marks = list(case.get("marks", [0, 0, 0, 0]))
     if not case["null_record"] and case["flag9"] != 0:
         calls.append(("slot", True, True))
         slot = case["slot"]
         if slot >= 0:
             counts[slot] = (counts[slot] + step) & 0xFFFFFFFF
             if counts[slot] >= limit:
-                marks[slot] = 1
+                marks[slot] = (marks[slot] + 1) & 0xFF if increment_mark else 1
     return calls, counts, marks
 
 
@@ -107,6 +108,8 @@ def mutated_predict(name, case):
         c = dict(case)
         c["flag9"] = 1
         return model(c)
+    if name == "increment_mark":
+        return model(case, increment_mark=True)
     raise ValueError(name)
 
 
@@ -115,6 +118,7 @@ MUTATIONS = {
     "limit_4": "mark set from a count of 4 instead of 5",
     "step_2": "counter raised by 2 instead of 1",
     "ignore_flag9": "record byte +9 not checked",
+    "increment_mark": "mark incremented instead of set to 1",
 }
 
 FIXED_CASES = [
@@ -125,6 +129,8 @@ FIXED_CASES = [
     {"null_record": False, "flag9": 1, "slot": 2, "counts": [0, 0, 4, 0]},
     {"null_record": False, "flag9": 1, "slot": 1, "counts": [0, 9, 0, 0]},
     {"null_record": False, "flag9": 2, "slot": 3, "counts": [0, 0, 0, 0]},
+    {"null_record": False, "flag9": 1, "slot": 0, "counts": [5, 0, 0, 0], "marks": [1, 0, 0, 0]},
+    {"null_record": False, "flag9": 1, "slot": 1, "counts": [0, 1, 0, 0], "marks": [1, 2, 3, 4]},
 ]
 
 

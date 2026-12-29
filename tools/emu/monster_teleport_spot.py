@@ -33,14 +33,14 @@ INNER = 0x005B2A00
 class Rig:
     def __init__(self, machine):
         self.answer = 0
-        self.seen = None
+        self.seen = []
         machine.hook(INNER, self._inner, 0)
 
     def _inner(self, e):
         p = e.mu.reg_read(UC_X86_REG_ECX)
         words = [e.r32(p + 4 * i) for i in range(9)]
         words.append(e.r16(p + 0x24))
-        self.seen = words
+        self.seen.append(words)
         return self.answer
 
 
@@ -55,16 +55,16 @@ def setup(machine):
 def run_case(machine, case):
     rig = RIG
     rig.answer = case["answer"]
-    rig.seen = None
+    rig.seen = []
     eax = machine.call(FUNC, *case["stack"], ecx=case["ecx"], edx=case["edx"], limit=LIMIT, require_return=True)
-    return eax, rig.seen
+    return eax, list(rig.seen)
 
 
 def model(case, zero=0, swap=False):
     s = case["stack"]
     a, b = (s[3], s[4]) if not swap else (s[4], s[3])
     words = [case["ecx"], case["edx"], s[0], a, b, zero, s[1], s[2], s[5], s[6] & 0xFFFF]
-    return case["answer"], words
+    return case["answer"], [words]
 
 
 def predict(case):
@@ -84,6 +84,9 @@ def mutated_predict(name, case):
         c = dict(case)
         c["answer"] = 0
         return model(c)
+    if name == "duplicate_request":
+        answer, requests = model(case)
+        return answer, requests + requests
     raise ValueError(name)
 
 
@@ -92,6 +95,7 @@ MUTATIONS = {
     "swap_45": "stack words 4 and 5 swapped",
     "shift_stack": "stack words placed one slot off",
     "answer_0": "inner answer not returned",
+    "duplicate_request": "inner request submitted twice",
 }
 
 FIXED_CASES = [

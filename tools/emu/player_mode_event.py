@@ -13,6 +13,7 @@ handler answers 2, FUN_00581020 is called with ECX = context, EDX = unit and
 the same two stack words.
 """
 import argparse
+import functools
 import hashlib
 import os
 import random
@@ -45,11 +46,11 @@ class Rig:
             stub = machine.alloc(8)
             machine.mu.mem_write(stub, b"\xb8" + struct.pack("<I", ans) + b"\xc2\x08\x00")
             self.stubs[ans] = stub
-            machine.hook(stub, self._handler, 2)
+            machine.hook(stub, functools.partial(self._handler, ans), 2)
         machine.hook(FOLLOW, self._follow, 2)
 
-    def _handler(self, e):
-        self.calls.append(("handler", e.mu.reg_read(UC_X86_REG_EDX) == self.unit and (self.unit != 0 or e.mu.reg_read(UC_X86_REG_EDX) == 0),
+    def _handler(self, handler, e):
+        self.calls.append(("handler", ("handler stub", handler), e.mu.reg_read(UC_X86_REG_EDX) == self.unit and (self.unit != 0 or e.mu.reg_read(UC_X86_REG_EDX) == 0),
                            e.arg(0), e.arg(1)))
         return self.answer
 
@@ -88,7 +89,7 @@ def model(case, follow_on=2, null_mode=0):
     h = case["handlers"][mode]
     if h is None:
         return []
-    calls = [("handler", True, case["a"], case["b"])]
+    calls = [("handler", ("handler stub", h), True, case["a"], case["b"])]
     if case["answer"] == follow_on:
         calls.append(("follow", True, True, case["a"], case["b"]))
     return calls
@@ -105,6 +106,9 @@ def mutated_predict(name, case):
         return model(case, null_mode=1)
     if name == "no_follow":
         return model(case, follow_on=-1)
+    if name == "wrong_handler":
+        calls = model(case)
+        return [(c[0], ("handler stub", (c[1][1] + 1) % 4), *c[2:]) if c[0] == "handler" else c for c in calls]
     raise ValueError(name)
 
 
@@ -112,6 +116,7 @@ MUTATIONS = {
     "follow_on_1": "FUN_00581020 called when the handler answers 1",
     "null_mode_1": "null unit treated as mode 1",
     "no_follow": "FUN_00581020 never called",
+    "wrong_handler": "a different mode handler is called",
 }
 
 
