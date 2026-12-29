@@ -47,11 +47,11 @@ class Rig:
         self.game = machine.alloc(0x80)
         self.player = machine.alloc(0x20)
         self.bits = machine.alloc(0x40)
-        self.quest = machine.alloc(0x20)
+        self.quests = [machine.alloc(0x20) for _ in range(3)]
         self.room = machine.alloc(0x20)
         self.record = machine.alloc(0x20)
         for d in range(3):
-            machine.w32(self.bits + 0x10 + 4 * d, self.quest)
+            machine.w32(self.bits + 0x10 + 4 * d, self.quests[d])
         machine.hook(QUEST_BITS, self._bits, 1)
         machine.hook(QUEST_BIT, self._bit, 3)
         machine.hook(UNIT_ROOM, self._room, 1)
@@ -69,7 +69,7 @@ class Rig:
         return self.bits
 
     def _bit(self, e):
-        self.calls.append(("bit", e.arg(0) == self.quest, e.arg(1), e.arg(2)))
+        self.calls.append(("bit", e.arg(0) == self.quests[self.case["diff"]], e.arg(1), e.arg(2)))
         return self.case["bits"].get(str(e.arg(2)), 0) if e.arg(1) == 0x28 else 0
 
     def _room(self, e):
@@ -89,7 +89,7 @@ class Rig:
         return self.record if self.case["record"] else 0
 
     def _set(self, e):
-        self.calls.append(("set", e.arg(0) == self.quest, e.arg(1), e.arg(2)))
+        self.calls.append(("set", e.arg(0) == self.quests[self.case["diff"]], e.arg(1), e.arg(2)))
         return 0
 
 

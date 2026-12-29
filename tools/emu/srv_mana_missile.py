@@ -8,13 +8,15 @@
 FUN_005c8fa0 (0x005c8fa0..0x005c902c, 141 bytes) is a server skill start
 function, ECX saved, EDX unit, two stack words skill index and extra,
 ret 8. It answers 0 when the index is negative, not below the Skills count
-([0x744304]+0xba0) or the Skills table is null. Unless FUN_00639df0(unit,
+([0x744304]+0xba0) or the computed Skills row pointer is null. Unless FUN_00639df0(unit,
 0xc) is non-zero, the unit's mana FUN_00625480(unit, 8, 0) must be at
 least the signed word row +0x184 shifted left by 8, else it answers 0.
 The signed word row +0x48 must be >= 0 and below the Missiles count
 ([0x744304]+0xb6c), else it answers 0. Otherwise it answers
 FUN_005c8e30(ECX saved, EDX unit, index, extra, missile). The callees are
 stubbed and recorded.
+Nonzero skill indices with a null Skills table read unmapped memory and are
+outside the supported test cases.
 """
 import argparse
 import hashlib
@@ -81,7 +83,7 @@ def run_case(machine, case):
     rig.reset(case)
     m = machine
     m.w32(rig.tables + 0xBA0, 4)
-    m.w32(rig.tables + 0xB6C, 4)
+    m.w32(rig.tables + 0xB6C, case.get("missiles", 4))
     m.w32(rig.tables + 0xB98, rig.rows if case["table"] else 0)
     for i in range(4):
         m.mu.mem_write(rig.rows + i * 0x23C + 0x184, (case["cost"] & 0xFFFF).to_bytes(2, "little"))
@@ -91,11 +93,13 @@ def run_case(machine, case):
     return answer, list(rig.calls)
 
 
-def model(case, shift=8, signed_cost=True):
+def model(case, shift=8, signed_cost=True, unsigned_missile=False):
     calls = []
     skill = case["skill"]
     if skill < 0 or skill >= 4 or (not case["table"] and skill == 0):
         return 0, calls
+    if not case["table"]:
+        raise ValueError("nonzero skill index with a null Skills table reads unmapped memory")
     calls.append(("state", True, 0xC))
     if case["state"] == 0:
         calls.append(("stat", True, 8, 0))
@@ -109,9 +113,9 @@ def model(case, shift=8, signed_cost=True):
             if not (shift == 8 and cost < 0 and mana >= cost << shift):
                 return 0, calls
     missile = case["missile"]
-    if missile >= 0x8000:
+    if missile >= 0x8000 and not unsigned_missile:
         missile -= 0x10000
-    if missile < 0 or missile >= 4:
+    if missile < 0 or missile >= case.get("missiles", 4):
         return 0, calls
     calls.append(("start", 0x7777, True, skill, case["extra"], missile))
     return case["result"], calls
@@ -129,10 +133,7 @@ def mutated_predict(name, case):
     if name == "state_ignored":
         return model(dict(case, state=0))
     if name == "missile_unsigned":
-        alt = dict(case)
-        if case["missile"] >= 0x8000:
-            alt["missile"] = 0
-        return model(alt)
+        return model(case, unsigned_missile=True)
     raise ValueError(name)
 
 
@@ -146,6 +147,7 @@ MUTATIONS = {
 BASE = {"skill": 1, "extra": 9, "table": True, "state": 0, "mana": 0x1000, "cost": 0x10, "missile": 2, "result": 5}
 
 FIXED_CASES = [
+    dict(BASE, missile=0xFFFF, missiles=0x10000),
     dict(BASE),
     dict(BASE, skill=-1),
     dict(BASE, skill=4),

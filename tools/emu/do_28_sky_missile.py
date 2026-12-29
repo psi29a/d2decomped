@@ -8,12 +8,14 @@
 FUN_005ca3e0 (0x005ca3e0..0x005ca46f, 144 bytes) is skill do function 28,
 ECX saved, EDX unit, two stack words skill index and extra, ret 8. It
 answers 0 when the index is negative, not below the Skills count
-([0x744304]+0xba0) or the Skills table is null. The signed word row +0x48
+([0x744304]+0xba0) or the computed Skills row pointer is null. The signed word row +0x48
 must be >= 0 and below the Missiles count ([0x744304]+0xb6c), else it
 answers 0. A non-null unit gets flag 0x40 in +0xc4. When
 FUN_0056e450(EDX unit, missile) is 0 it answers 0. Otherwise it calls
 FUN_0056ede0(ECX saved, EDX unit, index, extra, missile, 0, 0) and answers
 1 when that is non-zero, else 0. The callees are stubbed and recorded.
+Nonzero skill indices with a null Skills table read unmapped memory and are
+outside the supported test cases.
 """
 import argparse
 import hashlib
@@ -77,7 +79,7 @@ def run_case(machine, case):
     rig.reset(case)
     m = machine
     m.w32(rig.tables + 0xBA0, 4)
-    m.w32(rig.tables + 0xB6C, 4)
+    m.w32(rig.tables + 0xB6C, case.get("missiles", 4))
     m.w32(rig.tables + 0xB98, rig.rows if case["table"] else 0)
     for i in range(4):
         m.mu.mem_write(rig.rows + i * 0x23C + 0x48, (case["missile"] & 0xFFFF).to_bytes(2, "little"))
@@ -88,16 +90,18 @@ def run_case(machine, case):
     return answer, m.r32(rig.unit + 0xC4), list(rig.calls)
 
 
-def model(case, flag=0x40, zero_ok=False):
+def model(case, flag=0x40, zero_ok=False, unsigned_missile=False):
     calls = []
     flags = 0x11111111
     skill = case["skill"]
     if skill < 0 or skill >= 4 or (not case["table"] and skill == 0):
         return 0, flags, calls
+    if not case["table"]:
+        raise ValueError("nonzero skill index with a null Skills table reads unmapped memory")
     missile = case["missile"]
-    if missile >= 0x8000:
+    if missile >= 0x8000 and not unsigned_missile:
         missile -= 0x10000
-    if missile < 0 or missile >= 4:
+    if missile < 0 or missile >= case.get("missiles", 4):
         return 0, flags, calls
     if case["unit"]:
         flags |= flag
@@ -122,10 +126,7 @@ def mutated_predict(name, case):
     if name == "can_ignored":
         return model(dict(case, can=1))
     if name == "missile_unsigned":
-        alt = dict(case)
-        if case["missile"] >= 0x8000:
-            alt["missile"] = 0
-        return model(alt)
+        return model(case, unsigned_missile=True)
     raise ValueError(name)
 
 
@@ -139,6 +140,7 @@ MUTATIONS = {
 BASE = {"skill": 1, "extra": 9, "table": True, "missile": 2, "unit": True, "can": 1, "result": 5}
 
 FIXED_CASES = [
+    dict(BASE, missile=0xFFFF, missiles=0x10000),
     dict(BASE),
     dict(BASE, skill=-1),
     dict(BASE, skill=4),

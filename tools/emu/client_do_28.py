@@ -8,7 +8,7 @@
 FUN_004e3910 (0x004e3910..0x004e3999, 138 bytes) is the client skill do
 function 28, fastcall ECX unit, EDX skill index, one stack word, ret 4. It
 answers 0 when the index is negative, not below the Skills count
-([0x744304]+0xba0) or the Skills table is null. It takes the unit's missile
+([0x744304]+0xba0) or the computed Skills row pointer is null. It takes the unit's missile
 index with FUN_004f21b0 and answers 0 when that is negative or not below
 the Missiles count ([0x744304]+0xb6c). A non-null unit gets flag 0x40 in
 +0xc4. When FUN_004c7b20(unit, missile) is 0 it answers 0. Otherwise it

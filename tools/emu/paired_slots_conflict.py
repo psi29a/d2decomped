@@ -97,15 +97,12 @@ def mutated_predict(name, case):
         return model(case, ignore_block=True)
     if name == "shield_block_ignored":
         alt = {"a": dict(case["a"]), "b": dict(case["b"])}
-        alt["a"]["24"] = 0
+        alt["a"][str(0x24)] = 0
         return model(alt)
     if name == "two_hand_flag_ignored":
         alt = {"a": dict(case["a"]), "b": dict(case["b"])}
-        alt["a"]["24"] = case["a"]["24"]
-        alt["a"]["16"] = 0
-        alt["b"]["24"] = case["b"]["24"]
-        alt["a"]["18"] = 0
-        alt["b"]["18"] = 0
+        alt["a"][str(0x18)] = 0
+        alt["b"][str(0x18)] = 0
         return model(alt)
     raise ValueError(name)
 

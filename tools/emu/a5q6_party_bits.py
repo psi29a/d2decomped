@@ -12,7 +12,7 @@ difficulty (game +0x6d). When bit 0 or bit 1 of quest 0x28 is 1 it
 returns. It returns when the player's room (FUN_00620bb0) is null, the
 room's level (FUN_0061a1b0) is 0, or the level's act (FUN_006427f0) is not
 4. Otherwise it sets bits 0 and 0xd of quest 0x28 (FUN_0065c360) and calls
-FUN_00538680(FUN_005531c0(player, EDX 0x6e1af0, 0x180, difficulty), EDX 5,
+FUN_00538680(FUN_005531c0(player, EDX 0x6e1af0, 0x180), EDX 5,
 difficulty). The callees are stubbed and recorded.
 """
 import argparse
@@ -48,9 +48,9 @@ class Rig:
         self.game = machine.alloc(0x80)
         self.player = machine.alloc(0x20)
         self.bits = machine.alloc(0x40)
-        self.quest = machine.alloc(0x20)
+        self.quests = [machine.alloc(0x20) for _ in range(3)]
         for d in range(3):
-            machine.w32(self.bits + 0x10 + 4 * d, self.quest)
+            machine.w32(self.bits + 0x10 + 4 * d, self.quests[d])
         self.room = machine.alloc(0x20)
         self.party = machine.alloc(0x20)
         machine.hook(QUEST_BITS, self._bits, 1)
@@ -71,7 +71,7 @@ class Rig:
         return self.bits
 
     def _bit(self, e):
-        self.calls.append(("bit", e.arg(0) == self.quest, e.arg(1), e.arg(2)))
+        self.calls.append(("bit", e.arg(0) == self.quests[self.case["diff"]], e.arg(1), e.arg(2)))
         return self.case["bits"].get(str(e.arg(2)), 0) if e.arg(1) == 0x28 else 0
 
     def _room(self, e):
@@ -87,7 +87,7 @@ class Rig:
         return self.case["act"]
 
     def _set(self, e):
-        self.calls.append(("set", e.arg(0) == self.quest, e.arg(1), e.arg(2)))
+        self.calls.append(("set", e.arg(0) == self.quests[self.case["diff"]], e.arg(1), e.arg(2)))
         return 0
 
     def _party(self, e):
