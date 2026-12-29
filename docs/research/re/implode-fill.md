@@ -35,7 +35,7 @@ empty store.
 The four `POP`s restore EBX, ESI, EDI and EBP to the values the caller had, so they
 read back as the caller left them. EAX holds the fill dword, ECX holds `b << 16`
 only for a zero size (otherwise the dword loop's `REP STOSD` consumes it to zero),
-and EDX moves over the complete dwords only: a size under four leaves it at the
+and EDX moves past the dwords it stored: a size under four leaves it at the
 destination.
 
 Two call sites, both clearing a buffer with a fill byte of zero: `implode_main_loop`
