@@ -1421,7 +1421,10 @@ hooked: `tools/emu/skills_combat_helpers.py`. No d2d comparison.
   armor %, as a player's: FUN_006223f0 scales the bare defense once by the sum, `Fighter::armor`; `tools/emu/merc_defense_cut.py`); a boss's Holy Freeze on the
   merc too (FUN_005d07c0 passes a monster whose coldeffect is below 0, 0x5d0811..0x5d081d, the hireling rows' -50,
   and FUN_0057af30 floors it there: `Hero::merc_holy_freeze`, read by its walk, `merc_state_stats` and `anim_pct`,
-  as FUN_00623f50 reads 0x43 / 0x44 / 0x45 at 0x624140 / 0x624202 / 0x624336; `tools/emu/merc_holy_freeze.py`), the player's and merc's
+  as FUN_00623f50 reads 0x43 / 0x44 / 0x45 at 0x624140 / 0x624202 / 0x624336; `tools/emu/merc_holy_freeze.py`) and on
+  the player's pets (nothing in the callback reads an owner; FUN_0056e970 refuses a row with MonStats npc, +0xd & 1 at
+  0x56e9eb..0x56e9f4, or without MonStats2 isAtt, +5 & 2 at 0x56e9f6..0x56ea08; a Hydra's blank coldeffect skips it:
+  `Pet::holy_freeze`, in its `buff_stats`, read by `pet_walk_pct` and `pet_speeds`; `tools/emu/pet_holy_freeze.py`), the player's and merc's
   enemy auras on a monster, and a boss's friendly/enemy auras in `Fight::monster_auras`
   (one state per friendly aura, `!no_aura` on non-caster allies, `align == 2` hostility gate). **66** (FUN_005cf3a0: Holy Fire, Holy Shock, Sanctuary,
   Conviction) and **81** (FUN_005d0920, Holy Freeze): the caster's
