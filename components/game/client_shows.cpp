@@ -398,7 +398,7 @@ bool client_show_do(const ClientMissiles& client, Missile& missile) {
 bool client_show_hit(const ClientMissiles& client, Missile& missile, bool on_unit) {
     const auto& info = *missile.info;
     switch (info.clt_hit) {
-        case 37: {                                           // FUN_004d1bd0 (radamenthandofgod): its count of holy bolts, on {its frames left, 666}
+        case 37: {                                           // FUN_004d1bd0 -> FUN_004d1be4 (radamenthandofgod): its count of holy bolts, on {its frames left, 666}
             const auto* bolt = row_of(missile, 0);
             if (on_unit || !bolt) return true;
             auto& seed = seed_of(client, missile);
