@@ -969,6 +969,10 @@ void missiles_update(const Level& level, std::vector<Missile>& ms_, std::span<Fo
                 Missile bolt = missile_from(missile, *sub, from_x, from_y, float(off_x) / span * speed, float(off_y) / span * speed, now_ms);
                 bolt.aim_at = offset_target(missile.x, missile.y, off_x, off_y);
                 bolt.bolt = 0;
+                // The charged ball's bolts name Charged Bolt, so their record is that skill's, not the row's
+                // (FUN_0064b860); its SrcDam is 0, so no share of the owner's damage.
+                if (const auto* damaging = skills ? record_skill(*skills, *sub, skills->get(missile.skill)) : nullptr)
+                    bolt.src = skill_missile_blow(*skills, *sub, *damaging, bolt.level, missile.src.level, {});
                 laid.push_back(std::move(bolt));
             }
             return;

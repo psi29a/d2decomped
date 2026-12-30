@@ -228,6 +228,42 @@ inclusive `rng.range(phys_lo, phys_hi)` whenever `phys_hi > 0`, even with
 not cover a physical missile, so this change does not validate the physical
 range.
 
+## Whose skill a record takes — FUN_0064b860
+
+`FUN_0059fa30` sets the new missile's skill and level (`FUN_0064a240`,
+`FUN_0064a1e0`), then builds its record (`FUN_0059f900` → `FUN_0064b860`).
+The builder picks the damage (0x64b8ce..0x64b9c2) by the Missiles row, not
+by the caster:
+
+| Row | The record's damage |
+|---|---|
+| Skill (+0x194) under 1, no MissileSkill (+5 bit 7) | the row's own, EType +0xe4 |
+| Skill over 0, no MissileSkill | the row's Skill, whoever fired it |
+| MissileSkill | the missile's own skill (`FUN_0064a280`) when over 0, else the row's |
+
+The skill gives the physical (`FUN_00647bc0` / `FUN_00647d00`), the element
+(`FUN_00644d50` / `00644e40` / `00644f20`, EType +0x1dc) and the SrcDam
+(+0x1a5; 0 when the row's SrcDamage is -1) of the owner's stats 21 / 22, all
+at the missile's level. The missile's skill stat stays the caster's, so a
+hit function's calcs are still the caster's skill's. Re-check:
+`tools/emu/monster_missile_record.py --mutation-check`.
+
+Stock monster casts whose row names another skill than the caster's
+(Missiles.txt, Skills.txt and MonStats.txt 1.14d): ShamanIce's glacialspike
+(Glacial Spike, the Fallen Shaman of MonStats 645), PrimeBolt's
+chargedstrikebolt (Charged Strike, Mephisto), HydraMissile's hydra (Hydra),
+and the Catapult Charged Ball's catapultchargedballbolt (Charged Bolt, hit
+38's sub). d2d: `record_skill` and `skill_missile_blow`, in
+`andariel_missile` and hit 38's bolts (`test_monster_row_skill`,
+`test_carried_missile`). The MissileSkill rows a monster fires (firearrow,
+coldarrow, explodingarrowexp2, freezingarrowexp3) keep the arrow's skill.
+
+The mode shots whose row names a Skill (MissA1 chainlightning of
+trap-lightning and seventombs, firebolt / nova of trap-nova, infernoflame1 of
+venomlord's MissS1) are not ported here: the chest traps already take the
+row's skill (`World::spring_trap`), 7TIllusion has no think in d2d, and
+d2d's Megademon never shoots its S1.
+
 ## The client's hit and explosion — FUN_004d2d70 (ECX missile, EDX unit hit or 0, stack `ended`)
 
 Missiles.txt record (0x1a4 bytes, table at `PTR_DAT_00744304 + 0xb64`,
