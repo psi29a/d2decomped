@@ -27,6 +27,7 @@
 #include "frontend/frontend.hpp"
 #include "frontend/lobby.hpp"
 #include "frontend/menu_hand.hpp"
+#include "frontend/menu_music.hpp"
 #include "frontend/roster.hpp"
 #include "frontend/title_rules.hpp"
 #include "frontend/video.hpp"
@@ -507,6 +508,7 @@ static void give_extras(ClientSession& session) {
     }
 }
 static int         g_master_volume = 100, g_music_volume = 50;   // d2d.cfg master_volume / music_volume (the game menu sets them)
+static bool        g_menu_music = true;       // d2d.cfg menu_music: Ctrl+M on the menus (game.exe's Options Music)
 static int         g_sound_mixer = 0, g_positional_bias = 50;     // d2d.cfg sound_mixer (0 or 1) / positional_bias (FUN_00514b60's defaults)
 static int         g_gamma = 155, g_contrast = 100;   // d2d.cfg gamma / contrast (DirectDraw FUN_006be190; 100 is the flat ramp)
 static int         g_start_class = -1;   // none: char-create opens with no class picked
@@ -1037,6 +1039,7 @@ int run_windowed(std::vector<std::uint8_t>& framebuffer,
     }
     std::array<bool, 8> frontend_played{};   // title-screen ambience picks
     bool frontend_restart = true;             // the playlist starts at track 0 (frontend_track)
+    bool menu_music_fades = false;            // Ctrl+M turned it off: the song stops as its fade ends
     std::uint32_t last_ms = 0;
 
     // Watchdog — writes to stderr the second the main thread stops
@@ -1697,7 +1700,24 @@ int run_windowed(std::vector<std::uint8_t>& framebuffer,
         // by path at full volume (frontend_track picks it). Entering a game
         // stops it (FUN_00514930); back on the menus it starts over.
         if (screen == Screen::InGame) frontend_restart = true;
-        if (scene && screen != Screen::InGame && screen != Screen::Video && audio.ok && audio.music.sound == 0) {
+        if (game_screen) menu_music_fades = false;               // the channel is the game's
+        if (!game_screen && screen != Screen::Endgame)
+            for (const auto key : keys_this_frame) {
+                if (key != SDLK_M) continue;
+                const auto pressed = music_key((SDL_GetModState() & SDL_KMOD_CTRL) != 0, audio.ok, g_menu_music, audio.music.src != 0);
+                if (!pressed.taken) continue;
+                g_menu_music = pressed.music_on;
+                if (pressed.fade) audio.fade(audio.music, 0.f, kMenuMusicFadeMs);
+                menu_music_fades = menu_music_fades || !pressed.music_on;
+                frontend_restart = frontend_restart || pressed.restart;
+                if (!d2d::userdir::save_cfg(g_user_dir / "d2d.cfg", { { "menu_music", g_menu_music ? "1" : "0" } }))
+                    d2d::log::warn("d2d.cfg: menu_music not saved");
+            }
+        if (menu_music_fades && audio.music.fade_t1 == 0) {
+            audio.stop(audio.music);
+            menu_music_fades = false;
+        }
+        if (scene && g_menu_music && !game_screen && audio.ok && audio.music.sound == 0) {
             static constexpr const char* kFrontendMusic[8] = {
                 R"(data\global\music\introedit.wav)", R"(data\global\music\act5\icecaves.wav)",
                 R"(data\global\music\act5\xtemple.wav)", R"(data\global\music\act2\desert.wav)",
@@ -2913,6 +2933,7 @@ int main(int argc, char** argv) try {
             if (cfg.contains(kAutomapKeys[option].first)) g_automap_options[option] = std::clamp(std::atoi(cfg[kAutomapKeys[option].first].c_str()), 0, kAutomapKeys[option].second);
     }
     if (cfg.contains("music_volume")) g_music_volume = std::clamp(std::atoi(cfg["music_volume"].c_str()), 0, 100);
+    g_menu_music = cfg["menu_music"] != "0";
     if (cfg.contains("sound_mixer")) g_sound_mixer = std::atoi(cfg["sound_mixer"].c_str()) == 1 ? 1 : 0;   // < 3 kept (FUN_00514b60); 2 (EAX) has no provider here
     if (cfg.contains("positional_bias")) g_positional_bias = std::clamp(std::atoi(cfg["positional_bias"].c_str()), 0, 100);
     d2d::client::g_perspective = options.perspective || (cfg.contains("perspective") ? std::atoi(cfg["perspective"].c_str()) != 0 : g_look_3d);

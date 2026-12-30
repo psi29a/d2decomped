@@ -11,10 +11,8 @@ id, 3 a key down, 2 a key up). The handlers are in `.\Src\D2WinMain.cpp` by
 the asm. No oracle ran for the handlers, which are **cited**; only the
 window-procedure getter at the end has one.
 
-d2d ports none of these handlers: its front end reads SDL events itself
-(apps/d2d/frontend). The one thing a player would notice is missing: d2d
-has no Ctrl+M music toggle (`git grep -n "Options Music" -- apps components`
-finds nothing).
+d2d's front end reads SDL events itself (apps/d2d/frontend), so it ports none
+of these handlers but Ctrl+M's.
 
 ## The message record
 
@@ -171,6 +169,9 @@ menu sounds, frontier-ring.md):
 - Either way **`FUN_00514d90`** stores the new state (0 or 1) in
   `DAT_008817c0` and the registry value `Diablo II` / `Options Music`
   (`FUN_004150e0`). Then handled 1, result 0.
+- d2d: `music_key` (apps/d2d/frontend/menu_music.hpp), the setting kept as
+  `menu_music` in d2d.cfg; `tools/emu/menu_music_key.py`,
+  tests/test_menu_music.cpp.
 
 **`FUN_00515c60`** (ECX = a sample, EDX = a target, stack = a time) asserts
 the sample (line 0x39e). Once sound is up (`FUN_00513b50`), under the lock
