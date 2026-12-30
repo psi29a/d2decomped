@@ -41,6 +41,7 @@ namespace d2d::userdir {
 
 namespace fs = std::filesystem;
 
+// The folder for `app`'s saves, settings and logs: the environment's, else the system's per-user place above.
 inline fs::path user_dir(std::string_view app) {
     // D2D_USER_DIR, set: the whole user dir. The headless test scripts keep
     // each run apart from the real one with it (on Windows, d2d's dir doesn't

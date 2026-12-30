@@ -29,6 +29,7 @@ void set_env(const char* name, const char* value) {
 
 }  // namespace
 
+// The .cfg files, then the user folder with and without the environment's.
 int main() try {
     const auto dir = fs::temp_directory_path() / "d2d_test_userdir";
     fs::create_directories(dir);
