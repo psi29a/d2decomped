@@ -1123,7 +1123,7 @@ struct World {
     // The compelling orb's break: its mist to object 386 (FUN_005dfee0); when it lands, now_ms without one.
     std::uint32_t orb_mist(const Monster& orb, std::uint32_t now_ms);
     bool place_camp_cain();                                        // camp Cain made by his start object (FUN_00592960); false: no spot
-    [[nodiscard]] std::vector<RoomPosition> pinned_rooms() const;   // the open portal ends' rooms, kept from the sweep
+    [[nodiscard]] std::vector<RoomPosition> pinned_rooms() const;   // the portals' and quests' rooms kept from the sweep
     bool camp_cain_placed = false;                                 // placed since the town's NPC states were last current
     void camp_cain_state();                                        // those states take his new spot once they're current
     void music_cue(std::string_view sound);                       // one-shot quest music

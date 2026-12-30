@@ -9,6 +9,8 @@
 #include <gamedata_load.hpp>
 #include <level.hpp>
 #include <level_ids.hpp>
+#include <npc.hpp>
+#include <object_ids.hpp>
 #include <spawning.hpp>
 #include <test_data.hpp>
 #include <world.hpp>
@@ -81,6 +83,67 @@ void pin_rule() {
     assert(world.pinned_rooms().size() == 1);
 }
 
+// The quests' pins (World::pinned_rooms): the staff's two while the way down's timer runs (FUN_0059dd80 /
+// FUN_0059d870), the open gibbet's (FUN_00593480), the thawed Anya's (FUN_0058abc0), Baal's light's
+// (FUN_0058df20 / FUN_005ad970), the Countess's treasure's (FUN_005954f0 / FUN_005abeb0).
+void quest_pins(const GameData& data) {
+    namespace ids = d2d::rules::level_ids;
+    World world(&data, -1, -1);
+    const auto pinned = [&](const Level* level, float x, float y) {
+        const auto pins = world.pinned_rooms();
+        return std::ranges::any_of(pins, [&](const RoomPosition& pin) { return pin.level == level && pin.cell_x == x && pin.cell_y == y; });
+    };
+    // The staff tomb, whichever of the seven holds the orifice.
+    const Level* tomb = nullptr;
+    for (int id = ids::kFirstTalRashasTomb; id <= ids::kLastTalRashasTomb && !tomb; ++id) {
+        const auto* level = data.level(id);
+        populate_level(data, world.fight.spawning, *level);
+        if (std::ranges::contains(level->npcs, d2d::rules::operate_fn::kOrifice, &Npc::operate_fn)) tomb = level;
+    }
+    assert(tomb);
+    const auto& orifice = *std::ranges::find(tomb->npcs, d2d::rules::operate_fn::kOrifice, &Npc::operate_fn);
+    world.tombs.true_tomb = tomb->id;
+    assert(world.pinned_rooms().empty());
+    world.tombs.timer_started = true;
+    assert(world.pinned_rooms().size() == 2 && pinned(tomb, orifice.x, orifice.y) && pinned(tomb, orifice.x - 13.f / 5, orifice.y + 3.f / 5));
+    world.tombs.lair_open = true;                                               // the way opened: both cleared
+    assert(world.pinned_rooms().empty());
+    world.tombs.lair_open = false;
+    world.tombs.later = true;                                                   // placed in an earlier game: InitFn 21's timer
+    assert(world.pinned_rooms().empty());
+    world.tombs = {};
+
+    const auto* tristram = data.level(ids::kTristram);
+    populate_level(data, world.fight.spawning, *tristram);
+    const auto gibbet = std::ranges::find(tristram->npcs, d2d::rules::operate_fn::kGibbet, &Npc::operate_fn);
+    assert(gibbet != tristram->npcs.end());
+    const std::pair<const Level*, int> cage{ tristram, int(gibbet - tristram->npcs.begin()) };
+    world.operated.try_emplace(cage, 0U);
+    assert(world.pinned_rooms().size() == 1 && pinned(tristram, gibbet->x, gibbet->y));
+    world.operated.clear();
+
+    world.treasure.push_back({ tristram, cage.second, 2, d2d::rules::Rng{ 1 } });   // any object stands for a chest
+    assert(world.pinned_rooms().size() == 1 && pinned(tristram, gibbet->x, gibbet->y));
+    world.treasure.front().left = 0;                                            // the spawner ended
+    assert(world.pinned_rooms().empty());
+    world.treasure.clear();
+
+    world.fana = cage;                                                          // any object stands for hers
+    assert(world.pinned_rooms().empty());                                       // not thawed
+    world.prison.thawing = true;
+    assert(pinned(tristram, gibbet->x, gibbet->y));
+    world.prison.thawing = false;
+    world.prison.thaw_step = 2;                                                 // and for good after
+    assert(pinned(tristram, gibbet->x, gibbet->y));
+    world.fana = { nullptr, -1 };
+
+    const auto* chamber = data.level(ids::kWorldstoneChamber);
+    world.baal_fell = { 7.f, 9.f };
+    assert(world.pinned_rooms().empty());
+    world.tyrael_at = 1;
+    assert(world.pinned_rooms().size() == 1 && pinned(chamber, 7.f, 9.f));
+}
+
 }   // namespace
 
 // A pinned room outlives the sweeps that free its neighbours and goes the sweep after the pin clears; a town
@@ -95,6 +158,7 @@ int main() try {
     if (!data) { std::puts("FAIL: load_game_data failed"); return 1; }
     if (!data->patched) { std::puts("SKIP: needs the 1.14d data (D2_PATCH_INSTALLER)"); return D2D_TEST_SKIPPED; }
 
+    quest_pins(*data);
     {   // A pin on the arrival room holds it while the rest go.
         const auto* moor = data->level(d2d::rules::level_ids::kBloodMoor);
         assert(moor && !moor->rooms.empty());

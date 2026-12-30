@@ -25,6 +25,7 @@
 #include <d2s_items.hpp>
 #include <ground_expiry.hpp>
 #include <hud_globe.hpp>
+#include <level_ids.hpp>
 #include <light.hpp>
 #include <melee_reach.hpp>
 #include <monster_ids.hpp>
@@ -437,12 +438,33 @@ auto World::look_viewer() const -> const UnitState* { return here(lead()) ? &lea
 // FUN_00581410 the preset red portals' and FUN_005888d0 a cage's; FUN_00535430 clears a town pair's as
 // it closes, and the CairnStones missile (FUN_005a9930) its own end's (slot 2, the stones done this
 // game; the stones' timer FUN_00592d50 leaves it). Slot 6 (Duriel's, object 100) is no FUN_0056d130's.
+// The quests' pins that d2d's state tells (drlg.md "The pin"): the staff's two rooms while the way down's
+// timer runs (FUN_0059dd80 pins the orifice's room and the one at x - 13, y + 3; FUN_0059d870 clears them,
+// none for a staff placed in an earlier game); the gibbet's once open (FUN_00593480); frozen Anya's once
+// thawed (FUN_0058abc0); the Chamber's under Baal's light till Tyrael comes (FUN_0058df20, FUN_005ad970); the
+// Countess's chests' while their treasure spawners fly (FUN_005954f0, hit func 33 FUN_005abeb0).
 auto World::pinned_rooms() const -> std::vector<RoomPosition> {
         std::vector<RoomPosition> pins;
         const auto pin = [&](const Portal& end) { if (end.level) pins.push_back({ end.level, end.x, end.y }); };
         for (std::size_t end = 0; end < portal.size(); ++end)
             if (portal_object(end) != 100 && !(end == 2 && cain.stones_done)) pin(portal[end]);
         for (const auto& cage : cage_portal) pin(cage);
+        const auto pin_npc = [&](const Level* where, const Npc& npc) { pins.push_back({ where, npc.x, npc.y }); };
+        if (const Level* tomb = tombs.timer_started && !tombs.lair_open && !tombs.later ? game_data->level(tombs.true_tomb) : nullptr)
+            if (const auto orifice = std::ranges::find(tomb->npcs, d2d::rules::operate_fn::kOrifice, &Npc::operate_fn);
+                orifice != tomb->npcs.end()) {
+                pin_npc(tomb, *orifice);
+                pins.push_back({ tomb, orifice->x - 13.f / 5, orifice->y + 3.f / 5 });
+            }
+        for (const auto& [object, when] : operated)
+            if (const auto& [where, index] = object; where && where->npcs[std::size_t(index)].operate_fn == d2d::rules::operate_fn::kGibbet)
+                pin_npc(where, where->npcs[std::size_t(index)]);
+        if (fana.first && (prison.thawing || prison.thaw_step > 0)) pin_npc(fana.first, fana.first->npcs[std::size_t(fana.second)]);
+        if (const Level* chamber = tyrael_at ? game_data->level(d2d::rules::level_ids::kWorldstoneChamber) : nullptr)
+            pins.push_back({ chamber, baal_fell.first, baal_fell.second });
+        for (const auto& spawner : treasure)
+            if (spawner.level && spawner.left > 0 && std::size_t(spawner.npc) < spawner.level->npcs.size())
+                pin_npc(spawner.level, spawner.level->npcs[std::size_t(spawner.npc)]);
         return pins;
     }
 
