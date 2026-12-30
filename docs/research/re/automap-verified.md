@@ -99,9 +99,9 @@ d2d's own and keeps its mark.
 ## Writing the .ma file (FUN_004584c0, FUN_00458200)
 
 As automap.md "Writing" has it, and **d2d agrees**. Checked:
-`tools/emu/automap_save.py` and `save_automap` with `append_automap`
-(`tests/test_automap_save.cpp`): 600 runs of up to five saves into one file
-(60 frozen) agree on every byte: which saves write (none when every cell is
+`tools/emu/automap_save.py`, 600 runs of up to five saves into one file
+against the reading, and `save_automap` with `append_automap` against 60 of
+game.exe's (`tests/test_automap_save.cpp`). Both agree on every byte: which saves write (none when every cell is
 already saved), the head, the chain through a layer's records, the sizes and
 each list's cells in (y, x, cel) order.
 
@@ -129,7 +129,8 @@ measured.
 ## A unit's icon cell (FUN_00457e80)
 
 A list 2 cell {cel, client x / 10 + 1, client y / 10 - 3}, division toward
-zero; any of the three past a signed word is an assert. **d2d agrees.**
+zero; any of the three past a signed word is an assert. **d2d agrees** on the cell; it
+has no such assert, and its test has no such case.
 
 Checked: `tools/emu/automap_icon.py`, 3000 cases (both signs, past the
 limits), and `automap_icons` with one object (`tests/test_automap_icon.cpp`,

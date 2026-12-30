@@ -30,9 +30,11 @@ def need(cond, what):
 
 def gen(count, seed):
     """Random runs of ops, a load first. A choice is never the value drawn (a menu step or the hotkey changes it).
-    A draw may be missing after the mini map's switch or a hotkey press, as with two presses in one frame."""
+    A draw may be missing after the mini map's switch or a hotkey press, as with two presses in one frame.
+    The first run is fixed: a press right after the mini map's switch, Centre still drawn."""
     rng = random.Random(seed)
-    for seq in range(count):
+    yield "0 L1;S0;D;S1;H;D"
+    for seq in range(1, count):
         ops = [f"L{rng.randrange(4)}", f"S{rng.randrange(2)}", "D"]
         for _ in range(rng.randrange(1, 12)):
             kind = rng.choice(("S", "C", "C", "H", "D"))

@@ -60,6 +60,9 @@ void load_cels(Scene& scene) {
     }
 }
 
+// A case's cell, either way: past a map's, and x 10 stays an int.
+constexpr int kCellLimit = 32768;
+
 // d2d's draws for a case line of tools/emu/automap_draw.py, written as its answers are.
 std::string answer(const Scene& scene, const std::string& line) {
     std::istringstream fields(line);
@@ -86,7 +89,8 @@ std::string answer(const Scene& scene, const std::string& line) {
     std::istringstream list(cells);
     for (std::string cell; std::getline(list, cell, ';');) {
         int which = 0, cel = 0, x = 0, y = 0;
-        if (std::sscanf(cell.c_str(), "%d:%d,%d,%d", &which, &cel, &x, &y) != 4) throw std::invalid_argument("a malformed cell: " + line);
+        if (std::sscanf(cell.c_str(), "%d:%d,%d,%d", &which, &cel, &x, &y) != 4
+            || x < -kCellLimit || x > kCellLimit || y < -kCellLimit || y > kCellLimit) throw std::invalid_argument("a malformed cell: " + line);
         automap.add({ cel, x, y, which });
     }
     std::map<const std::uint8_t*, std::pair<int, std::uint32_t>> cels;   // a draw's pixels -> (file, cel)

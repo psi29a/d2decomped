@@ -57,9 +57,17 @@ void two_presses_in_one_frame() {
     assert(first == 2 && second == 3);
 }
 
-// Two presses in one frame, then game.exe's frozen runs.
+// A press right after the mini map came on, Centre still drawn: FUN_004576c0 turns it into everything first, so auto.
+void press_after_mini_switch() {
+    d2d::rules::AutomapFade fade;
+    fade.frame(1, false, false);
+    assert(fade.press(1, true) == 3);
+}
+
+// The two press checks, then game.exe's frozen runs.
 int main() try {
     two_presses_in_one_frame();
+    press_after_mini_switch();
     int wrong = 0;
     for (const auto& oracle_case : kOracleCases)
         if (const auto got = answer(oracle_case.line); got != oracle_case.expect && ++wrong <= 5)
