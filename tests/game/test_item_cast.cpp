@@ -40,6 +40,7 @@
 namespace fs = std::filesystem;
 using namespace d2d::game;
 
+// The item casts' checks in turn (FUN_005fda80).
 int main() try {
     const char* mpq_dir = std::getenv("D2_MPQ_DIR");
     const char* patch = std::getenv("D2_PATCH_INSTALLER");
@@ -169,14 +170,16 @@ int main() try {
         fight.monsters.clear();
     }
 
-    // The merc's Chilling Armor (Fortitude when struck): its aurastats go on; Cyclone Armor, all absorb, doesn't.
+    // The merc's Chilling Armor (Fortitude when struck): its aurastats go on; Cyclone Armor's pool
+    // with it (test_merc_armors spends one).
     {
         actor->merc_st.level = 30; actor->merc_st.def = 200; actor->merc_st.life = 500;
         auto& merc = actor->merc.emplace(victim);
         merc.hit_points = 500;
         const auto before = fight.merc_fighter().armor;
         const bool cyclone = fight.item_cast({ .skill = skill_id("Cyclone Armor"), .level = 5, .merc = true, .item_flag = true }, now);
-        assert(!cyclone && actor->merc_self_states.empty());
+        assert(cyclone && actor->merc_self_states.size() == 1);
+        actor->merc_self_states.clear();
         const bool chilling = fight.item_cast({ .skill = skill_id("Chilling Armor"), .level = 5, .merc = true, .item_flag = true }, now);
         assert(chilling && actor->merc_self_states.size() == 1);
         assert(before && fight.merc_fighter().armor && fight.merc_fighter().armor->pct > before->pct);

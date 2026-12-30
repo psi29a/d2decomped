@@ -2622,8 +2622,10 @@ at row 10, two rows on (`Fight::press_open`, `inferno_client_start`).
     target), none without a target; 151 (FUN_005ca260) is do 26's bolt with
     dx, dy = target - caster. With flag 0 a Nova is the caster's own ring.
     d2d: `Fight::item_cast` (`test_item_cast`; its ponytail lists what is
-    approximated). The merc's self states go through `Fight::merc_add_state`: Chilling Armor's (Fortitude) stats,
-    not its bolt; Bone and Cyclone Armor (absorbdamage, the Bone and Rain runewords) aren't taken.
+    approximated). The merc's self states go through `Fight::merc_add_state`. FUN_005c9480 registers a row's aura
+    events (FUN_0056e740) on whatever unit casts, so the merc's Chilling Armor (Fortitude) answers a ReturnFire
+    missile (`Fight::return_fire`) and its Bone and Cyclone Armor take from their pool in the state's stats
+    (`Fight::absorb`; `test_merc_armors`). Energy Shield isn't taken.
   - **22** Bone Armor (FUN_005c6370, absorbdamage): its pool stat
     (record +0x54) takes the hit's physical (+8); at 0 the state goes.
   - **24** Energy Shield (FUN_005ca6c0): calc1 % of each damage type of

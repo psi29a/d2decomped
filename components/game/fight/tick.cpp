@@ -964,6 +964,7 @@ auto Fight::world(bool in_moor, std::uint32_t now_ms, float elapsed, const Crowd
             for (const auto& side : sides) {
                 act_as(*side.hero);
                 return_fire(foes[side.at], now_ms);              // the missiles that reached the player just now
+                if (actor->merc) return_fire(foes[side.at + 1], now_ms);   // ... and its merc
             }
             landing_sounds(flying, now_ms);
             for (auto& monster : monsters) {
@@ -1332,6 +1333,7 @@ auto Fight::thorns_back(const d2d::rules::StruckBlow& blow, std::uint32_t now_ms
                 }
     }
 
+// A player's frame of blows and its merc's, taken off their life after their states' absorbs (FUN_0057c6c0).
 auto Fight::hurt_side(std::span<Foe> side, std::uint32_t now_ms) -> void {
         // Other players' blows on this one (hit_player), as a monster's land in its frame: the striker a player
         // (Foe's id for a player, -2 - 2 x Hero::id), so a death they cause names them (FUN_0054d8a0).
@@ -1357,6 +1359,8 @@ auto Fight::hurt_side(std::span<Foe> side, std::uint32_t now_ms) -> void {
             // FUN_0057ac50 files a monster's event 3 (its regeneration) for the next frame, the merc's too.
             if (actor->merc && actor->merc->hit_points > 0) actor->merc->stats.regen = d2d::rules::merc_life_regen(actor->merc_st.life);
         }
+        // Its Bone / Cyclone Armor's absorbs (event 0xb, inside FUN_0057c1e0) come first: the drains read what is left.
+        if (actor->merc && actor->merc->hit_points > 0 && actor->merc->mode != "DT") side[1].damage = absorb(side[1], now_ms);
         // Each record's drain heals its striker on the merc's life as the records before left it (unit_drain_heal).
         if (actor->merc && actor->merc->hit_points > 0 && actor->merc->mode != "DT") {
             std::int64_t life = actor->merc->life_fine();
@@ -1385,7 +1389,7 @@ auto Fight::hurt_side(std::span<Foe> side, std::uint32_t now_ms) -> void {
         // record at a time (FUN_0057c6c0 then FUN_0057cee0 per hit): the divisor by that blow's hit class
         // (16 for every Act 1 melee class and any blow with an element), 37.5 % from that share of max
         // life, 75 % from twice it, sure from four times; every blow rolls; a hit inside a get-hit starts no new one (FUN_0057edd0).
-        // What the unit's states absorbed (Bone Armor, Cyclone Armor, Energy Shield: absorb) is off the
+        // What the unit's states absorbed (Bone Armor, Cyclone Armor, Energy Shield: absorb, the merc's armors above) is off the
         // blows already: an armor's from each blow's own part (rules::absorb_blows).
         // The merc's life carries the 256ths as a monster's (hurt).
         if (actor->merc && side[1].frac > 0 && actor->merc->mode != "DT") {

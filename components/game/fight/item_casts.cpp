@@ -58,8 +58,7 @@ using d2d::rules::ServerDoFunction;
 // caster in a room and the point (FUN_0056d2c0) in it or its near list, not a town's; Bone Prison's (19,
 // LAB_005c3270) wants a target unit (FUN_00553540; FUN_00648ad0's point clears it) in a room that isn't a town's.
 // ponytail: the helpers' packets (0x99 / 0x9a: ItemCltEffect on a joined client) aren't sent. The merc casts its
-// missiles, curses (Caster's spot kinds) and self states only; a self state's aura event isn't hooked: its
-// Chilling Armor answers no missile, and Bone and Cyclone Armor (their pool is the event's) aren't taken.
+// missiles, curses (Caster's spot kinds) and self states only, Energy Shield not among them.
 auto Fight::item_cast(const ItemCast& cast, std::uint32_t now_ms) -> bool {
         const auto* skill = cast.skill > 0 ? game_data->skills.get(cast.skill) : nullptr;
         if (!skill || skill->item_effect == 0 || cast.level < 1) return false;

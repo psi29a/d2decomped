@@ -47,6 +47,7 @@ int worn_weapon(const std::vector<d2d::d2s::Item>& items) {
 
 }  // namespace
 
+// The gear auras' and the merc's item states' checks in turn (FUN_005bf510, FUN_005c9480).
 int main() try {
     const char* mpq_dir = std::getenv("D2_MPQ_DIR");
     const char* home = std::getenv("HOME");
@@ -289,7 +290,7 @@ int main() try {
 
     // An item's self state cast by the merc (FUN_005c9480, do 18; Blaze's do 23): its aurastats on the merc (Venom's
     // poison on its blows) for auralen frames; Blaze's fire where it walks into a new subtile (FUN_005c9d90);
-    // Chilling Armor's too (its bolt isn't made).
+    // Chilling Armor's too (its bolt: test_merc_armors).
     {
         const auto* venom = data->skills.get(data->skills.by_name.at("Venom"));
         const auto poison_min = std::size_t(venom->aurastat[0]);
