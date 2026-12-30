@@ -19,7 +19,7 @@ namespace d2d::net::d2gs::s2c {
 // FUN_0045db20 (0x95) and FUN_0045dc50 (0x96) end in the correction FUN_004804e0(the player, x, y, 0, x + dx, y + dy);
 // dx and dy are the packet's last two bytes, negative above 0x80 (0x80 itself is +128), the sums 16 bits. Before it
 // they set stats 6, 8 and 10 (0x96: 10) to own_vitals' values << 8. After it 0x95 raises a player in mode 0x11 when the
-// life isn't 0 (FUN_00480e70 mode 5, FUN_004647d0); d2d's NetGame takes the 0x15 for that.
+// life isn't 0 (480e70 mode 5, 4647d0); d2d's NetGame takes the 0x15 for that.
 auto own_goal(std::span<const std::uint8_t> packet) -> std::optional<std::pair<std::uint16_t, std::uint16_t>> {
     const auto own = own_vitals(packet);
     if (!own) return std::nullopt;
@@ -48,7 +48,7 @@ auto near_units(std::span<const std::uint8_t> packet) -> std::vector<UnitSpot> {
 }
 
 // FUN_0045d540: u8 stat at +1, u32 id at +2, the value at +6: 0x9e u8, 0x9f u16, 0xa0 u32 (FUN_00627260), 0xa1 u8, 0xa2
-// u16 added (FUN_006272b0), all unsigned. Stat 12 on a unit it has shows the level up first (FUN_0045d3b0).
+// u16 added (FUN_006272b0), all unsigned. Stat 12 on a unit it has shows the level up first (45d3b0).
 auto monster_stat(std::span<const std::uint8_t> packet) -> std::optional<MonsterStat> {
     if (packet.size() < 7 || packet[0] < 0x9e || packet[0] > 0xa2) return std::nullopt;
     MonsterStat out{ read_u32(packet, 2), packet[1], packet[6], packet[0] >= 0xa1 };
@@ -69,8 +69,8 @@ auto unit_life(std::span<const std::uint8_t> packet) -> std::optional<UnitLife> 
     return UnitLife{ packet[1], read_u32(packet, 2), packet[6], std::uint8_t(packet[6] * 100 / 128) };
 }
 
-// FUN_0045e400, for unit type +5 of 1 alone: u32 id at +1; the name seed +6 (FUN_004ac780), the mods' first three bytes
-// +8, +9 and +0xa, flag 4 (champion) when the word at +0xc isn't 0, flag 8 (unique) always (FUN_004ac810), then the mods'
+// FUN_0045e400, for unit type +5 of 1 alone: u32 id at +1; the name seed +6 (4ac780), the mods' first three bytes
+// +8, +9 and +0xa, flag 4 (champion) when the word at +0xc isn't 0, flag 8 (unique) always (4ac810), then the mods'
 // looks (FUN_004ad020).
 auto monster_mods(std::span<const std::uint8_t> packet) -> std::optional<MonsterMods> {
     if (packet.size() < 14 || packet[0] != 0x57 || packet[5] != 1) return std::nullopt;
@@ -78,7 +78,7 @@ auto monster_mods(std::span<const std::uint8_t> packet) -> std::optional<Monster
 }
 
 // FUN_0045e130: u8 length at +1, the bits from +2: the id, 1 bit set, 9 stat, the value (id and value: a 0 bit and 8
-// bits, 1 0 and 16, or 1 1 and 32), the param (a 0 bit and 8 bits, or 1 and 16); then FUN_004c1f30(id, set, stat, value,
+// bits, 1 0 and 16, or 1 1 and 32), the param (a 0 bit and 8 bits, or 1 and 16); then 4c1f30(id, set, stat, value,
 // param).
 auto item_stat(std::span<const std::uint8_t> packet) -> std::optional<ItemStat> {
     if (packet.size() < 2 || packet[0] != 0x3e || packet[1] < 2 || packet[1] > packet.size()) return std::nullopt;

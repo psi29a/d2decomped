@@ -762,7 +762,7 @@ auto id_dword(std::uint8_t id, std::uint32_t word) -> Bytes {
     return out;
 }
 
-// FUN_0053b470: DL, u8 a0, u32 a1, u8 a2, u8 a3, u32 a4 (+8). Its caller FUN_00581a20 passes 0x0e, 2, the object's id,
+// FUN_0053b470: DL, u8 a0, u32 a1, u8 a2, u8 a3, u32 a4 (+8). Its caller 581a20 passes 0x0e, 2, the object's id,
 // 3, bit 1 of its +0xc4 and its mode.
 auto object_state(std::uint8_t id, std::uint8_t unit_type, std::uint32_t unit_id, std::uint8_t command, std::uint8_t byte_7,
                   std::uint32_t mode) -> Bytes {
@@ -774,7 +774,7 @@ auto object_state(std::uint8_t id, std::uint8_t unit_type, std::uint32_t unit_id
     return out;
 }
 
-// FUN_0053c1d0: DL, u32 a0, u8 a1 (the word is fatal at 0xff or more, from 0x53c1ea), u32 a2. Its caller FUN_00548520
+// FUN_0053c1d0: DL, u32 a0, u8 a1 (the word is fatal at 0xff or more, from 0x53c1ea), u32 a2. Its caller 548520
 // sends 0x20 to a client whose own player isn't the unit (-1 for none), else FUN_0053be40's.
 auto player_stat(std::uint8_t id, std::uint32_t player_id, std::uint16_t stat, std::uint32_t value) -> std::optional<Bytes> {
     if (stat >= kStatLimit) return std::nullopt;
@@ -816,8 +816,8 @@ auto check_equipment(std::uint8_t unit_type, std::uint32_t unit_id) -> Bytes {
     return out;
 }
 
-// FUN_0053d880: 0x57, u32 EDX, u8 a0, u16 a1 (+6), a2, a3, a4. Its caller FUN_00597c70 passes 1, the name seed
-// (FUN_005a0140), the mod list's bytes 0 and 1, its byte 2 and FUN_005a0180(monster, 4).
+// FUN_0053d880: 0x57, u32 EDX, u8 a0, u16 a1 (+6), a2, a3, a4. Its caller 597c70 passes 1, the name seed
+// (5a0140), the mod list's bytes 0 and 1, its byte 2 and FUN_005a0180(monster, 4).
 auto monster_enchants(std::uint32_t unit_id, std::uint8_t unit_type, const MonsterEnchant& enchant) -> Bytes {
     Bytes out{ 0x57 };
     put_u32(out, unit_id);
@@ -826,7 +826,7 @@ auto monster_enchants(std::uint32_t unit_id, std::uint8_t unit_type, const Monst
     return out;
 }
 
-// FUN_0053d900 (EDX the object): 0x60, the low byte of FUN_006222c0, its data's byte +4 (read with no null test), its id.
+// FUN_0053d900 (EDX the object): 0x60, the low byte of 6222c0, its data's byte +4 (read with no null test), its id.
 auto portal_state(std::uint8_t state, std::uint8_t area, std::uint32_t object_id) -> Bytes {
     Bytes out{ 0x60, state, area };
     put_u32(out, object_id);
@@ -878,7 +878,7 @@ auto send_to_all(std::span<PacketQueue* const> clients, std::span<const std::uin
 }
 
 // FUN_0053e130 (ECX the client): 0x16, u16 9 x count + 13, u8 the client's count (+0x3bc), then its 9-byte records at
-// +0x1cc. It writes them straight into the queue's head block and nothing for a count of 0; its caller FUN_0052da00
+// +0x1cc. It writes them straight into the queue's head block and nothing for a count of 0; its caller 52da00
 // asks for as many as still fit there.
 // Deviation: the length is 9 more than what it writes, so 9 bytes of the block's old contents go out; zero here. The
 // client (0x45d2e0) reads the records alone.
@@ -920,7 +920,7 @@ auto item_tail(Bytes out, std::span<const std::uint8_t> bits) -> std::optional<B
 } // namespace
 
 // FUN_0053eae0 (ECX the client, EDX the item, a0 the event, a1 flags, a2 header only): 0x9c, the event, u8 length,
-// the category (FUN_00623d60), u32 item id (-1 none), the bits FUN_006313e0 writes. a1 goes into the item's flags
+// the category (FUN_00623d60), u32 item id (-1 none), the bits 6313e0 writes. a1 goes into the item's flags
 // (+0x18) for the writing and the old ones come back; then its contents (item_contents). Each event has its sender:
 // FUN_0053ec00 New, FUN_0053ec20 PickedUp (which first zeroes the item's place), FUN_0053ec90 Dropped, FUN_0053ecf0
 // InView, FUN_0053ed50 IntoGrid, FUN_0053edb0 Updated, FUN_0053ee10 GridSwapped, FUN_0053ee70 IntoBelt, FUN_0053eed0
@@ -957,11 +957,11 @@ auto item_contents(std::uint32_t item_id, bool sealed, std::span<const ItemPiece
 }
 
 // FUN_0053e2e0 (ECX the client, EDX the monster; nothing for another unit): 0xac, u32 id, u16 class, u16 x, u16 y
-// (its path's, 0 without one), u8 life (FUN_005a5650), u8 total length, then the bits.
+// (its path's, 0 without one), u8 life (5a5650), u8 total length, then the bits.
 // The boss block is for a monster with a mod (FUN_005a0380) or unit flag +0xc4 bit 9; its flags are FUN_005a0180's 4,
-// 8, 2, 0x10 and 0x40, its row FUN_005a01e0, its seed FUN_005a0140. The hirer is the player FUN_0058f0d0 finds when
+// 8, 2, 0x10 and 0x40, its row FUN_005a01e0, its seed 5a0140. The hirer is the player FUN_0058f0d0 finds when
 // the monster is his PetType row 7 (FUN_00574a20). The owner is +0x98 when flag +0xc8 bit 10 is set and +0x94 is 0; 28
-// of its 31 bits are kept. The stats are the list FUN_006257d0(unit, 0, 0x40), those whose ItemStatCost flags (+4) have
+// of its 31 bits are kept. The stats are the list 6257d0(unit, 0, 0x40), those whose ItemStatCost flags (+4) have
 // the byte at 0x6ce268 and whose send bits (+8) aren't 0: a list with none of them takes a second 0 bit.
 auto assign_monster(const MonsterAssign& monster) -> Bytes {
     constexpr std::size_t kHead = 0xd, kMostMods = 9;
