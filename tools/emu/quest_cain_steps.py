@@ -195,7 +195,7 @@ def answer(world, case):
         e.call(0x592E90, ecx=record, require_return=True)
         return [e.r16(data + 2 * at) for at in range(5)] + [e.r32(world.quests + 0x18), e.r32(world.quests + 0x1C)]
     if kind in ("closed", "tristram"):
-        for player, flags in zip(world.players, fields[3:]):
+        for player, flags in zip(world.players, fields[3:], strict=True):
             world.word(player, CAIN, flags)
             player.level = 1
         if kind == "closed":

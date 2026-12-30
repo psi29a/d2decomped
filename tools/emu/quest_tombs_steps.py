@@ -229,10 +229,10 @@ def answer(world, case):
         e.call(0x59D4F0, ecx=record, edx=event, require_return=True)
         return [world.byte(record + 0xC), world.byte(record + 0xB), world.byte(data + 0xC), world.byte(data + 0xD), world.byte(data + 0x3D), world.word(lead, STAFF_WORD)]
     if kind == "closed":
-        for player, flags in zip(world.players, f[5:]):
+        for player, flags in zip(world.players, f[5:], strict=True):
             world.word(player, FLAGS, flags)
         e.w32(world.npc + 4, f[0])
-        for offset, value in zip((8, 9, 0xA), f[1:4]):
+        for offset, value in zip((8, 9, 0xA), f[1:4], strict=True):
             world.put(data + offset, value)
         world.put(record + 0xC, f[4])
         e.call(0x59C760, ecx=record, edx=event, require_return=True)
@@ -250,9 +250,9 @@ def answer(world, case):
         return [world.byte(record + 0xC), world.byte(arcane + 0xC)]
     if kind == "joined":
         radament, sun, arcane = (world.record(number, init)[0] for number, init in ((RADAMENT, RADAMENT_INIT), (SUN, SUN_INIT), (ARCANE, ARCANE_INIT)))
-        for quest, flags in zip((9, 11, 12, FLAGS, STAFF_WORD), f):
+        for quest, flags in zip((9, 11, 12, FLAGS, STAFF_WORD), f, strict=True):
             world.word(lead, quest, flags)
-        for number, flags in zip((RADAMENT, SUN, ARCANE, TOMBS), f):
+        for number, flags in zip((RADAMENT, SUN, ARCANE, TOMBS), f, strict=False):
             if flags & 0x8001:                                                   # done or closed: shut for the game
                 e.call(0x544410, ecx=number, regs={"eax": world.game}, require_return=True)
         for at, join in ((radament, RADAMENT_JOIN), (sun, SUN_JOIN), (arcane, ARCANE_JOIN), (record, 0x59D4F0)):

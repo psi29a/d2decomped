@@ -205,7 +205,7 @@ def answer(world, case):
             raise rig.Unexpected(f"the darkness's timer {started}")
         return [world.byte(record + 0xC), started[0][2] if started else 0, int(world.listed(record + REWARDED, lead)), e.r32(world.quests + 0x18), e.r32(world.quests + 0x1C)]
     if kind in ("told", "dark"):
-        for player, flags in zip(world.players, f[2:]):
+        for player, flags in zip(world.players, f[2:], strict=True):
             world.word(player, FLAGS, flags)
         words = lambda: [world.word(player, FLAGS) for player in world.players]
         world.put(record + 0xC, f[0])
