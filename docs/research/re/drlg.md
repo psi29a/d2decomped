@@ -1646,7 +1646,7 @@ status, links +0x1c / +0xe8; FUN_0061b210 moves it).
     | `FUN_0059dd80` | a2q6, the staff placed: the orifice's and the one at (x - 13, y + 3) subtiles | pinned |
     | `FUN_005b6ad0` | a4q2, a seal boss made: its spawn room's, no clear seen | not ported: the spot isn't kept (`world/quests/act4.cpp`) |
     | `FUN_005dfee0` / `FUN_005abee0` | a catapult's shot (missile 368, hit func 35): its marker's (class 0x182) till it lands | not ported: an AI's, one flight |
-    | `FUN_005eeaa0` | the AncientStatue think | unreachable (stubs.md) |
+    | `LAB_005eeaa0` | the AncientStatue think | unreachable (stubs.md) |
   - `tools/emu/room_free_gate.py --mutation-check` runs FUN_0061ba30,
     FUN_0061bac0 and the thunk on made-up levels.
   Then:
