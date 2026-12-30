@@ -124,6 +124,8 @@ int main() try {
     pet.monster.id = 102;
     pet.where = &open;
     assert(spent() && !hero.pets.empty() && hero.pets.front().monster.hit_points == 1000);
+    pet.untargetable = true;                        // an unkillable pet (FUN_005a8730's unit flags): flown past
+    assert(!spent());
     std::printf("OK: %zu drops; 6 lightning on an enemy, none on one of its side\n", drops);
     return 0;
 } catch (const std::exception& error) {

@@ -905,13 +905,13 @@ auto Fight::world(bool in_moor, std::uint32_t now_ms, float elapsed, const Crowd
                     };
                     const auto met_monster = [&](const Monster& unit) {
                         const auto* type_info = mon_type_at(*game_data, unit.type);
-                        return unit.alive() && met(unit.unit, type_info ? type_info->size : 0);
+                        return unit.targetable() && met(unit.unit, type_info ? type_info->size : 0);
                     };
                     for (const Hero* mate : heroes) {
                         if (may_strike(*mate)) continue;
                         if (mate->pmode != kModeDT && mate->pmode != kModeDD && met(mate->player, 2)) return true;
                         if (mate->merc && met_monster(*mate->merc)) return true;
-                        if (std::ranges::any_of(mate->pets, [&](const Pet& pet) { return pet.where == level && met_monster(pet.monster); })) return true;
+                        if (std::ranges::any_of(mate->pets, [&](const Pet& pet) { return pet.where == level && !pet.untargetable && met_monster(pet.monster); })) return true;
                     }
                 }
                 return false;
