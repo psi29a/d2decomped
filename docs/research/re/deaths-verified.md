@@ -25,7 +25,7 @@ All entries in the table below are in address order.
 - `0057e6c0` awards nothing when total level sum is `0`, while `d2d::rules::party_shares` returns a vector of `0`s (same resulting XP gain).
 - `005a2ee0` passes raw `stat(0xc)` to `0059fa30` without clamping to at least `1`; `Fight::boss_events` passes `mlvl = max(stats.level, 1)`. Normal monster rows always have level >= 1.
 - `test_party_xp.cpp` replays all 12 share cases through `d2d::rules::party_shares` and 10 of 14 gather cases through `Fight::killed` (using level-10 heroes on a level-10 monster), skipping the 4 cases that cannot happen in live levels (`dead_x == 0`, `mem_x == 0`, `gone`, `dead == nullptr`).
-- `test_boss_mod_hooks.cpp` replays 20 of 32 oracle cases through `Fight::boss_events` (checking delays, spawn counts, and missile levels) plus a Fire Enchanted blast damage check, skipping 12 internal hook-only rows (null unit, `flag == 0` guards, `le_ev4_gh_skip`, and `sc_bolts_lvl0_raw`).
+- `test_boss_mod_hooks.cpp` replays every row `boss_mod_hooks.py --dump` writes through `Fight::boss_events` and `Fight::struck_event` (delays, spawn counts, missile levels), and checks a Fire Enchanted blast's damage.
 
 ## How to re-check
 
