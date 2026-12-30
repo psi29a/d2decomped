@@ -123,7 +123,7 @@ struct Act3Thinks : Thinker {
             if ((*input.command == 1 || *input.command == 14) && input.command_unit) {
                 *input.state = *input.state2 = 0;
                 effect(ThinkEffect::command_done);
-                if (*input.command == 1) return aimed({ MonAct::a1 }, ThinkUnit::kin);
+                if (*input.command == 1) return aimed({ MonAct::a1 }, ThinkUnit::second);   // the unit sent at (ThinkCtx::shaman_command)
                 set_pace(50, 0);
                 return aimed(walk_in, ThinkUnit::kin);
             }

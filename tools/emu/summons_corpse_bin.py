@@ -307,9 +307,19 @@ def run_oracle(cases):
     return results
 
 
+def d2d_has(case):
+    """Whether d2d's replay can build the case. Not a null unit, a player as a corpse, a caller that
+    takes a dying corpse (game.exe has none), or the hash of units by id."""
+    if case.null_unit or case.allow_dt or case.kind == KIND_TARGET_POS:
+        return False
+    return case.unit_type == 1 or case.kind == KIND_ALIVE
+
+
 def format_inc(cases, results):
     lines = [INC_HEADER]
     for case, (ret, ox, oy) in zip(cases, results):
+        if not d2d_has(case):
+            continue
         lines.append(
             f'{{ {case.kind}, {case.unit_type}, {case.cls}, {case.mode}, {case.gone}, '
             f'{case.allow_dt}, {case.null_unit}, {case.in_hash}, {case.tx}, {case.ty}, '
