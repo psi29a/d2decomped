@@ -44,6 +44,7 @@
 #include "scene.hpp"
 #include "session/host_leap.hpp"
 #include "session/host_shows.hpp"
+#include "session/lan_ignore.hpp"
 #include "session/lan_recovery.hpp"
 #include "session/unit_filing.hpp"
 #include "skills/bar.hpp"
@@ -611,6 +612,8 @@ struct ClientSession {
     std::optional<d2d::net::lan::Client> lan_client;
     // A d2d-to-d2d LAN game, hosting or joined: a multiplayer game (the wide mini-panel, the Party screen).
     [[nodiscard]] bool lan_game() const { return lan_host.has_value() || lan_client.has_value(); }
+    // A LAN game's squelched names on this screen (session/lan_ignore.hpp); a joined game.exe host's are NetGame's.
+    d2d::rules::IgnoreList lan_ignored;
     // A Party screen click in a LAN game: its command to the host (World::party_action).
     void lan_party_click(const PartyPanel::Click& click);
     std::string lan_lost;                         // why the host's game ended for us ("" while it's on)

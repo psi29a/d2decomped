@@ -16,6 +16,7 @@
 #include "render/world_view.hpp"
 #include "scene.hpp"
 #include "session/item_reconcile.hpp"
+#include "session/lan_ignore.hpp"
 #include "ui.hpp"
 
 #include <ambient_dip.hpp>
@@ -619,7 +620,9 @@ auto ClientSession::handle(const Event& event, Audio& audio, std::uint32_t frame
             auto text = [&](std::uint16_t id) { return string_id(*scene, id); };
             auto named = [&](std::uint16_t id) { auto pattern = text(id); if (const auto spot = pattern.find("%s"); spot != std::string::npos) pattern.replace(spot, 2, message->name); return pattern; };
             switch (message->kind) {
-            case ev::Message::chat: add_chat(message->name + text(0xfd0) + message->text, 0, message->name.size()); break;   // "name: text", the name gold
+            case ev::Message::chat:   // "name: text", the name gold; a listed speaker's is dropped
+                if (!d2d::client::lan_line_ignored(lan_ignored, *message)) add_chat(message->name + text(0xfd0) + message->text, 0, message->name.size());
+                break;
             case ev::Message::joined: if (message->name != character.name) add_chat(named(0xe39), 4); break;             // "%s joined our world..."
             case ev::Message::left: add_chat(named(0xe3a), 4); break;                                                      // "%s left our world..."
             case ev::Message::slain: add_chat(message->name + (message->text.empty() ? text(0xe41) : text(0xe3f) + message->text), 4); break;   // " was slain." / " was slain by " + the killer

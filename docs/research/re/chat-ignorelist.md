@@ -12,7 +12,8 @@ three do nothing). Names are keyed by `FUN_0060dff0` (from the first `*`,
 else the whole name, 17 characters) and matched without case
 (`FUN_00413590`). The file holds one `name` a line (`%s\n`), a second list
 as `!text`. `rules::IgnoreList` is the name list: squelch adds and removes,
-and a joined client drops 0x26 lines by it (`FUN_0049f490`). V:
+and a joined client drops 0x26 lines by it (`FUN_0049f490`), as a d2d LAN
+game's screens drop a listed speaker's chat (`session/lan_ignore.hpp`). V:
 `tools/emu/ignore_key.py`. Not ported: the account map (slot 6), the text
 list (slot 5, `/filtermsg`), the chat commands and "Persistent Ignore".
 
