@@ -936,6 +936,22 @@ a row with ItemCheckStart (flags bit 33, +8 & 2, the field table at `0x61682b`; 
 of the 0x804 rows, stock 1.14d sets it on Hydra and Bone Prison (`Fight::item_cast`, `test_cast_sight`). Their
 start functions beyond this test aren't run for an item.
 
+### Bone Prison's start wants a unit (srvstfunc 19, traced 2026-12-30)
+`LAB_005c3270` takes the path's target unit (`FUN_00553540`), returns 0
+without one, else 0 when that unit's room is a town's (`FUN_00620bb0`,
+`FUN_0061ab00`). A cast at a spot names no unit: the cast mode's
+at-a-spot entry (0x6e1740, `0x57fe90`) clears the target (`FUN_00620c10(0)`)
+before `FUN_0056faf0`. At a unit, `FUN_0056cc60` also clears a dead or
+untargetable one. Refused, `FUN_0056f640` pays nothing, and `FUN_0056faf0`
+puts the player back in mode 5 (`FUN_005809d0`), no sound. The client's
+cltst 22 (`FUN_004f3eb0`) asks for no unit, so a click with nothing under
+`FUN_00467490` (SearchEnemyNear) still goes to the host and plays no mode
+there. d2d: `Fight::cast_summon` (`unit`), `World::apply`;
+test_bone_prison_cast. A summon at a unit casts from where the player
+stands (range none); d2d walked up and swung instead. Not ported: the mode
+5 ends a walk, and do 62 rings the target's spot as the do finds it
+(`FUN_0056d2c0`), d2d the spot the command had.
+
 ### Item charges (traced 2026-10-28)
 - Stat 0xcc (204, item_charged_skill): param skill << 6 | level, value
   max << 8 | left.

@@ -1429,11 +1429,18 @@ auto World::apply(const Command& command, std::uint32_t now_ms) -> void {
                 actor->player.walking = false;
                 if (direct && use_skill.x == actor->player.x && use_skill.y == actor->player.y) actor->player.facing = facing;   // no turn at its own spot
             }
-        } else if (skill && !live && fight.summon_skill(*skill) && (in_moor || skill->in_town)) {   // Raise Skeleton: the corpse there
+        } else if (skill && fight.summon_skill(*skill) && (in_moor || skill->in_town)) {   // Raise Skeleton: the corpse there
+            // At a unit too: a summon's range is none, so it casts from where the player stands (no walk).
             // In town as any InTown skill (Skills +5 bit 0, FUN_0056f640's only town test): the golems,
             // the Valkyrie, the Druid's summons, the Shadows.
             actor->interact_npc = actor->pick_item = -1;
-            if (fight.cast_summon(use_skill.skill, use_skill.x, use_skill.y, now_ms, use_skill.unit_type == 4 ? use_skill.unit : -1)) actor->player.walking = false;
+            // The unit a start may ask for (FUN_0056cc60 drops a dead or untargetable one): a live monster, or a
+            // hostile player out of town. The cast goes to its spot (FUN_0056d2c0).
+            const bool at_player = pvp && !in_town(level_of(static_cast<const Player&>(*struck_player)));
+            const float at_x = live ? float(target->unit.x) : at_player ? float(struck_player->player.x) : use_skill.x;
+            const float at_y = live ? float(target->unit.y) : at_player ? float(struck_player->player.y) : use_skill.y;
+            if (fight.cast_summon(use_skill.skill, at_x, at_y, now_ms, use_skill.unit_type == 4 ? use_skill.unit : -1, live || at_player))
+                actor->player.walking = false;
         } else if (skill && direct && !skill->passive && !skill->target_corpse && !skill->target_ally && !skill->target_pet
                    && skill->range == "h2h" && skill_built(*skill)) {
             if (actor->pmode >= 0) return;

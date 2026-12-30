@@ -1190,8 +1190,8 @@ struct Fight {
     [[nodiscard]] int trap_shot(const d2d::rules::Skill& skill) const;
     // Casting one at (tx, ty) (the corpse there for Raise Skeleton), or at
     // ground item `item` (its unit id; Iron Golem's): its mana and SC, the
-    // summon on the action frame.
-    bool cast_summon(int skill, float target_x, float target_y, std::uint32_t now_ms, int item = -1);
+    // summon on the action frame. `unit`: a unit was named (Bone Prison needs one).
+    bool cast_summon(int skill, float target_x, float target_y, std::uint32_t now_ms, int item = -1, bool unit = false);
     // The unraised corpse within 2 cells of (x, y) nearest it, or -1; with a corpse skill's start, one its test passes.
     [[nodiscard]] int corpse_near(float x, float y, d2d::rules::ServerStartFunction start = d2d::rules::ServerStartFunction::kNone) const;
     [[nodiscard]] bool corpse_takes(d2d::rules::ServerStartFunction start, const Monster& corpse) const;

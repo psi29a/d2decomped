@@ -74,7 +74,10 @@ auto Fight::trap_shot(const d2d::rules::Skill& skill) const -> int {
         return -1;
     }
 
-auto Fight::cast_summon(int skill, float target_x, float target_y, std::uint32_t now_ms, int item) -> bool {
+// A summon's cast (FUN_0056f640): its start's tests, then the cost and SC. `unit`: the cast names a target unit.
+// ponytail: do 62 (FUN_005c5d00) rings the target's spot as the do finds it (FUN_0056d2c0); d2d keeps the spot
+// the command had.
+auto Fight::cast_summon(int skill, float target_x, float target_y, std::uint32_t now_ms, int item, bool unit) -> bool {
         const auto* skill_row = game_data->skills.get(skill);
         if (!skill_row || dead() || actor->pmode >= 0 || !summon_skill(*skill_row)) return false;
         const int corpse = skill_row->target_corpse ? corpse_near(target_x, target_y, skill_row->srvstfunc) : -1;
@@ -95,6 +98,9 @@ auto Fight::cast_summon(int skill, float target_x, float target_y, std::uint32_t
             && !leap_point_open(*game_data, *level, actor->player.x, actor->player.y, int(std::floor(target_x * 5)), int(std::floor(target_y * 5)),
                                 false, &spawning))
             return false;
+        // Bone Prison's start (srvstfunc 19, LAB_005c3270): the path's target unit (FUN_00553540), none for a cast
+        // at a spot (the mode's entry 0x57fe90 clears it), and its room not a town's (FUN_0061ab00). Nothing paid.
+        if (skill_row->srvstfunc == d2d::rules::ServerStartFunction::kBonePrison && !unit) return false;
         const int lvl = cast_level(skill);
         pay(*skill_row, lvl);
         actor->swing_skill = skill;
