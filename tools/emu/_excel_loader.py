@@ -185,10 +185,11 @@ def write_cases(path, script, tables, lines, real):
     print(f"{path}: {len(lines)} made-up rows, {len(real)} real ones digested")
 
 
-def main(doc, script, cases, made, dump, mutations, texts=None):
+def main(doc, script, cases, made, dump, mutations, texts=None, stale=()):
     """The oracle's command line. made: {table: text}; dump(loaders, tables or None): the lines after running
     the loader on them (None: your own table); mutations(loaders): yields (what, lines) that must differ from
-    the made-up table's lines; texts(loaders): more lines for --d2d, in your game's language."""
+    the made-up table's lines; texts(loaders): more lines for --d2d, in your game's language; stale: the starts
+    of the lines the shipped .bin has otherwise than its .txt, all of them, whose .bin's are kept."""
     parser = argparse.ArgumentParser(description=doc.splitlines()[0])
     parser.add_argument("what", nargs="?", choices=("check", "cases", "print"), default="check")
     parser.add_argument("--d2d", help="a file of what the d2d test prints with `real`: its lines for your own table against game.exe's")
@@ -197,9 +198,10 @@ def main(doc, script, cases, made, dump, mutations, texts=None):
     loaders = Loaders()
     real = dump(loaders, None)
     from_bin = dump(Loaders(compile_txt=False, names_from=loaders), None)
-    if from_bin != real:
+    if len(from_bin) != len(real) or any((one != other) != one.startswith(tuple(stale)) for one, other in zip(from_bin, real)):
         show_diff(from_bin, real)
         sys.exit("game.exe's lines from the .bin (above as d2d) and the .txt differ")
+    real = from_bin
     lines = dump(loaders, made)
     path = ROOT / "tests" / cases
     if args.what == "print":
