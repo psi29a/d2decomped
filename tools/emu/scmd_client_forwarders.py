@@ -24,18 +24,18 @@ import emu
 # Handler: the packet's size, its callee, how many bytes of a copy of the packet the callee gets in
 # which register, and that call's other register (None: not checked).
 COPIES = {
+    0x45E050: (6, 0x49F8C0, 6, "ecx", None),        # 0x76
     0x45E070: (40, 0x49EB10, 40, "ecx", None),
     0x45E0A0: (40, 0x4A1600, 40, "ecx", None),
+    0x45E220: (8, 0x4C4620, 8, "ecx", None),        # 0x3f
     0x45E270: (6, 0x4C2050, 6, "ecx", None),
+    0x45E3D0: (7, 0x4B3240, 7, "ecx", None),        # 0x4e
     0x45E490: (7, 0x4C0550, 7, "ecx", None),
     0x45E540: (6, 0x4A2CB0, 6, "edx", 1),
-    0x45EA40: (6, 0x4B3380, 6, "ecx", None),
-    0x45E050: (6, 0x49F8C0, 6, "ecx", None),        # 0x76
-    0x45E220: (8, 0x4C4620, 8, "ecx", None),        # 0x3f
-    0x45E3D0: (7, 0x4B3240, 7, "ecx", None),        # 0x4e
     0x45E580: (26, 0x4B3510, 26, "ecx", None),      # 0x91
     0x45E7B0: (10, 0x462F60, 10, "ecx", None),      # 0x74
     0x45E910: (6, 0x4C51B0, 6, "ecx", None),        # 0x7c
+    0x45EA40: (6, 0x4B3380, 6, "ecx", None),
 }
 MUTANTS = ("copy_a_byte_short", "chat_name_after_message", "gain_is_a_set", "stat_index_is_value",
            "revive_without_life", "other_act_drawn", "reassign_y_is_x")

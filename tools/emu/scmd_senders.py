@@ -1159,7 +1159,7 @@ def everyone_cases(rig, rng, count):
                 client = rng.choice((0, 0x4000_0000 + 0x100 * len(clients)))
                 clients.append(client)
                 chain.append((rig.make(rng, 0, 0x100, x14=rig.make(rng, 0, 0x100, x9c=client)), client))
-            for (unit, _), after in zip(chain, [*(unit for unit, _ in chain[1:]), 0]):
+            for (unit, _), after in zip(chain, [*(unit for unit, _ in chain[1:]), 0], strict=True):
                 rig.m.w32(unit + 0xE4, after)
             rig.m.w32(heads + 4 * slot, chain[0][0])
             ghosts.update(unit for unit, _ in chain if rng.random() < 0.2)
@@ -1245,7 +1245,7 @@ class Items:
         self.bits[item] = rng.randbytes(size)
         if inside is not None:
             rig.m.w32(item + 0x60, rig.make(rng, 0x1020304, 0x40, xc=inside[0] if inside else 0))
-            for held, after in zip(inside, [*inside[1:], 0]):
+            for held, after in zip(inside, [*inside[1:], 0], strict=False):   # nothing inside: one 0
                 rig.m.w32(rig.m.r32(held + 0x14) + 0x64, after)
         return item
 
@@ -1315,7 +1315,7 @@ def item_cases(rig, rng, count):
                 fatal = [(FILE_STR, 0x53_CFA8 if owned else 0x53_EB10, 0x7B4 if owned else 0x78C)]
             else:
                 want.append(items.packet(item, event, owner))
-                for held, was in zip(told, before[1:]):
+                for held, was in zip(told, before[1:], strict=False):   # sealed: none told
                     wrote.append((held, 0, (was[0] | flags | 8, *was[1:])))
                     if len(items.bits[held]) > 0xEF:
                         fatal = [(FILE_STR, 0x53_CFA8, 0x7B4)]
@@ -1425,7 +1425,7 @@ def assign_cases(rig, rng, count):
         now, whole = (rig.stat - (rig.stat >> 31 << 32)) >> 8, rig.max_life >> 8
         life = 0x80 if whole <= 0 or now >= whole else int(now * 128 / whole) & 0xFF
         place = struct.unpack("<HxxH", rig.m.read(path + 2, 6)) if path else (0, 0)
-        comps = list(zip(values, choices)) if any(values) else []
+        comps = list(zip(values, choices, strict=True)) if any(values) else []
         mode = rig.m.r32(unit + 0x10)
         boss = None
         if mods or extra & 0x200:

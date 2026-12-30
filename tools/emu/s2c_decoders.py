@@ -111,8 +111,8 @@ def main():
             return 0
         name = f"U{len(units) + 1}"
         units[name] = e.alloc(0x200)
-        e.w32(units[name], reg(UC_X86_REG_EDX))
-        e.w32(units[name] + 0xC4, own["flags"])
+        found = e.view("unit", units[name])
+        found.type, found.flags = reg(UC_X86_REG_EDX), own["flags"]
         calls.append(f"463990 {reg(UC_X86_REG_ECX)} {reg(UC_X86_REG_EDX)} {name}")
         return units[name]
 
@@ -177,7 +177,7 @@ def main():
             return 0
         name = own["pick"] if own["pick"] in units else "U0"
         units.setdefault(name, own["unit"])
-        flagged = e.r32(units["U1"] + 0xC4) >> 9 & 1 if "U1" in units else 0
+        flagged = e.view("unit", units["U1"]).flags >> 9 & 1 if "U1" in units else 0
         calls.append(f"463de0 {name} {own['mode']} {flagged}")
         return units[name]
 
@@ -217,7 +217,7 @@ def main():
             units.clear()
             e.mu.mem_write(packet, data + rng.randbytes(8))
             e.mu.mem_write(mods, bytes(0x10))
-            e.w32(own["unit"] + 0x10, own["mode"])
+            e.view("unit", own["unit"]).mode = own["mode"]
             e.call(HANDLERS[opcode], ecx=packet)
             assert reg(UC_X86_REG_ESP) == top, f"{opcode:x}: the stack after its ret"
             if opcode == 0x57 and any(call.startswith("4ac740") for call in calls):
