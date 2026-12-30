@@ -733,7 +733,7 @@ public:
 #ifdef Q_OS_ANDROID
         upgrade_->setHidden(true);
 #else
-        upgrade_->setHidden(QString::fromUtf8(d2::kUpdateApiUrl).isEmpty());
+        upgrade_->setHidden(QString::fromUtf8(d2::kUpdateApiUrl).isEmpty() || qEnvironmentVariableIntValue("RECOMPLAUNCHER") == 1);   // RecompLauncher updates its own copy
 #endif
         updater_ = new Updater(this);
         connect(upgrade_, &QPushButton::clicked, updater_, &Updater::check);
