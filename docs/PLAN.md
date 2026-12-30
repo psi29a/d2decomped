@@ -960,7 +960,7 @@ About 135 pull requests since v0.19.1 (2026-12-25).
 - **Controller** (#1263, #1286): every screen steps from choice to choice
   with the pad's own icons, no cursor to steer.
 - **Options** (#1306): d2d's extras, one list for the game's D2D Options and
-  the launcher. New ones: `item_glow` (#1311), `wasd_move`, and
+  the launcher. New ones: `item_glow` (#1311), and
   `ladder_runewords`, in d2d.cfg alone (#1388).
 - **New games** (#1378, #1392): nothing carries over from the last one, the
   map is new when game.exe's is, uniques drop again.
