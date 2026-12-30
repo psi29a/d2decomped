@@ -208,9 +208,11 @@ its room up → open and state < 2: dark, state 3; log 0 → 2; its mode
 data+8). OperateFn 24, `FUN_0059a7e0`: a player who has it (bit 0 / 1) and
 quest 10 done or carrying "vip" / "hst" gets voice 0x13; else once: mode
 1, the sun back (`FUN_0061c4d0`, S→C 0x53 `{2, 0, 0}`: sunrise), state 4,
-the game's bit 13; the operator bits 1 and 13 (14 off), the players in the
-altar's room too (`FUN_0059a680`), their parties (`0x59a040`); bit 13 →
-voice 0x34 (act2_complete_tainted); a Viper Amulet ("vip", item flag 0x10)
+the game's bit 13; the operator bits 1 and 13 (14 off), then every player
+on the altar's level without bit 15 (`FUN_0059a680`), the Act 2 parties of
+those with bit 13 (`0x59a040`); bit 13 → voice 0x34
+(act2_complete_tainted), bit 14 to those neither done nor due
+(`LAB_00599fe0`); a Viper Amulet ("vip", item flag 0x10)
 for each player without one, the staff or quest 10 done; the act's chest
 class with quality forced magic (`FUN_00585b90`, EDX 4); rand(5) + 5 gold
 piles on the quest seed (`FUN_00585970`); a 10-tick timer
@@ -225,8 +227,8 @@ altar in `World::operate`; a joined game takes 0x53 (`NetGame::sky`).
 Checked live (devctl, 2026-10-11): the Lost City darkens (light 32), the
 Act 1 sky stays clear, the temple is state 3, the altar gives state 4 →
 log 3, bits 1 2 13, the amulet, the chest roll and 8 gold piles, sunrise.
-The rewarded list is a player list; the altar credits the players in its
-room and the party in Act 2 (`World::operate`, OperateFn 24). N-player
+The rewarded list is a player list; the altar walks every player
+(`World::sun_altar_walks`). N-player
 gap: one day clock for all acts.
 
 ## The Horadric Staff (a2q2.cpp, record 9, quest 10)
@@ -344,7 +346,8 @@ state → block `0x738d44` (−1, 0, 1, 2, 3, 4). Bits: 0 done, 1 reward due,
 - **The Sanctuary's portal** (objects.txt 298, OperateFn 34,
   `FUN_005846b0`): shut, it opens (mode 1); open, 54 → 74 and 74 → 54
   (`FUN_0053aec0`). **Teleport pads** (OperateFn 27, `FUN_00581bf0`): the
-  other pad of the row in the room, else a near room; the player beside it.
+  other pad of the row in the room, else a near room (the first on the room's
+  unit list, +0x74: the newest made); the player beside it.
 
 ## The Summoner (a2q5.cpp, record 12, quest 13)
 
@@ -394,7 +397,18 @@ lines after Tyrael, 13 took part, 14 by others, 15 closed.
   the Tainted Sun's through the Arcane Sanctuary's: state 0 → 1.
 - **Join** (`LAB_0059d4f0`): quest 10 bit 9 off; quest 10 done → the
   staff was placed in an earlier game (data+0xc, +0xd); bit 0 / 15 →
-  closed; bit 2 → log 1, state 2; bit 3 → 5 / 5; bit 4 → 6 / 5.
+  data +0x3d (`0x59d5a4`; its only write) and nothing else; bit 2 → log
+  1, state 2; bit 3 → 5 / 5; bit 4 → 6 / 5. The game's first player only
+  (+0xd4; a later one's +0xd8, `LAB_0059d4d0`, clears word 10 bit 9).
+- **A game joined done:** Tyrael is in the Lair and goes at his first
+  think: `FUN_0059df50` returns true on +0x3d before its sweep for a
+  player within 12, and `FUN_005ddf20` finds nobody, as it takes only a
+  player he has a quest message for. A talk still holds him
+  (`FUN_005e7350`). He goes as after the portal (`FUN_005ddfc0` mode 0,
+  DT then DD), and `FUN_0059c750` sends unit event 0x36 to players with
+  bit 13, which the save's load has just cleared (`FUN_0065c4d0`), so in
+  an ordinary game nobody hears it. d2d: `SevenTombsQuest::tyrael_done`,
+  `World::tyrael_frame`; test_tyrael_leaves.
 - **Log** (+0xe8): Act 2 not opened (quest 8 bit 0) or done → 0; bit 3 →
   5; bit 4 → 6; closed → 0; bit 5 or state < 3 → the record's; else 0xc.
 - **+0xac** (`FUN_0059d1c0`, levels 40..74): out of 40 → off the rewarded

@@ -22,7 +22,6 @@
 #include <object_ids.hpp>
 #include <protocol.hpp>
 #include <quest_clock.hpp>
-#include <quest_music.hpp>
 #include <quests.hpp>
 #include <quests_act3.hpp>
 #include <quests_act5.hpp>
@@ -296,16 +295,20 @@ auto World::operate(int npc_index, std::uint32_t now_ms, int force ) -> void {  
         // and the player to the free spot nearest its subtile for a 3 x 3
         // (FUN_00581b50: FUN_0064e7b0, mask 0x1c09; none: no jump), a joined
         // game's by the host (0x15). Used every time.
-        // ponytail: with several pads of a row in one room, game.exe takes the
-        // newest unit's (room +0x74); d2d takes the first in the level's list.
+        // A room's units run newest first (room +0x74, next +0xe8): of several,
+        // the one made last (the highest unit id).
         if (object.operate_fn == d2d::rules::operate_fn::kTeleportPad) {
             if (fight.remote_monsters) return;
+            // The first pad on a room's unit list that isn't this one, -1 none (FUN_00581bf0's walk).
             auto pad_in = [&](int room) {
+                int newest = -1;
                 for (std::size_t index = 0; index < level->npcs.size(); ++index) {
                     const auto& other = level->npcs[index];
-                    if (int(index) != npc_index && other.root == "objects" && other.object_id == object.object_id && other.room == room) return int(index);
+                    if (int(index) != npc_index && other.root == "objects" && other.object_id == object.object_id && other.room == room
+                        && (newest < 0 || other.unit_id > level->npcs[std::size_t(newest)].unit_id))
+                        newest = int(index);
                 }
-                return -1;
+                return newest;
             };
             int target = pad_in(object.room);
             for (const auto& [room_level, room] : near_rooms(*game_data, *level, object.x, object.y))
@@ -364,22 +367,9 @@ auto World::operate(int npc_index, std::uint32_t now_ms, int force ) -> void {  
             operated.try_emplace({ level, npc_index }, now_ms);
             to_mode(1);
             fight.start_show("taintedsuncontrol", object.x, object.y, now_ms);     // S->C 0x89 event 6 (0x46b1e0)
-            // The others: in the altar's room (FUN_0059a680) or the party
-            // (0x59a040; local co-op is one party) in Act 2, their share and
-            // voice; an amulet each who wants one (LAB_0059a770).
-            const int operator_id = actor->id;
-            const Player& operating = *actor;
-            int amulets = use.amulets;
-            bool took_part = use.took_part;
-            if (use.took_part) class_cue("act2_complete_tainted", d2d::rules::quest_line_due(0x34, now_ms));
-            each_player([&](Player& player) {
-                if (player.id == operator_id) return;
-                if (tainted.open && (near_room(object.x, object.y, player.player.x, player.player.y) || (act() == 1 && same_party(player, operating))) && d2d::rules::TaintedSunQuest::credit(quests())) {
-                    class_cue("act2_complete_tainted", d2d::rules::quest_line_due(0x34, now_ms));
-                    took_part = true;
-                }
-                amulets += d2d::rules::TaintedSunQuest::wants_amulet(quests(), carries("vip"), carries("hst")) ? 1 : 0;
-            });
+            // The voices and everyone else's share (sun_altar_walks).
+            bool took_part = false;
+            const int amulets = use.amulets + sun_altar_walks(now_ms, took_part);
             if (took_part) music_cue("music_quest_tainted");
             for (int amulet = 0; amulet < amulets; ++amulet) {
                 loot.put({ .code = "vip" }, object.x, object.y, here, fight.spawning.game, now_ms);

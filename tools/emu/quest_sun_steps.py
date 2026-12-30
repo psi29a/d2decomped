@@ -26,9 +26,6 @@ FUN_0059eea0 (the record's set-up) makes the record every case starts from.
 `join` has Act 2 made already. `altar` is FUN_0059a7e0, its players through
 FUN_0059a680 (its level), 0x59a040 (the party) and 0x599fe0 (the rest). Hooked
 and only checked for being asked: the drops, the chest, the packets.
-
-d2d credits those near the altar, not on its level, looks at no one off the
-level, gives no one bit 14 and doesn't look at bit 15; `inc` leaves those out.
 """
 # gaps-runs: 0x59a7e0 0x59a270 0x59eea0 0x59a1c0 0x59a5d0 0x59ee00 0x59a680 0x59a100 0x59a570 0x59a170
 # gaps-runs: 0x59a350 0x59edc0 0x4bc500 0x543790 0x545310 0x5537d0 0x540510
@@ -91,7 +88,7 @@ def gen(count, seed):
             yield (f"enter {rng.choice(LEVELS)} {rng.choice(LEVELS)} {rng.choice((0, 0, 0, 1, 2, 2, 3, 4))} {flag(.85)} {flag(.2)} {flag(.5)} "
                    f"{rng.getrandbits(32)} {rng.getrandbits(32)}")
         else:
-            here = flag(.6)                                                      # most with everyone on the level, as d2d counts them
+            here = flag(.6)                                                      # most with everyone on the level
             players = []
             for index in range(3):
                 level = TEMPLE if index == 0 or here else rng.choice(PLACES)
@@ -239,22 +236,5 @@ def answers(cases, exe=None, mutant=None):
         yield " ".join(map(str, answer(world, case)))
 
 
-def differs(case, got):
-    """The altar's cases d2d answers otherwise, by what the other players are and where."""
-    kind, *rest = case.split()
-    if kind != "altar" or got[0] == "0":
-        return False
-    fields = [int(one) for one in rest]
-    for index in (1, 2):
-        flags, done, amulet, staff, level, _ = fields[4 + 6 * index:10 + 6 * index]
-        after = int(got.split()[8 + index])
-        if level != TEMPLE:
-            if after != flags or not (done or amulet or staff):                  # d2d passes them over: no credit, no amulet
-                return True
-        elif after != (flags if flags & 1 or not fields[1] else (flags | 0x2002) & ~0x4000):
-            return True
-    return False
-
-
 if __name__ == "__main__":
-    rig.run_cli(__doc__, "quest_sun_steps.py", gen, answers, MUTANTS, differs)
+    rig.run_cli(__doc__, "quest_sun_steps.py", gen, answers, MUTANTS)
