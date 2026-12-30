@@ -43,7 +43,8 @@ void end_states(Monster& monster, std::uint32_t now_ms) {
     for (auto* const held : { &monster.curse, &monster.frenzy, &monster.self_state }) held->until = std::min(held->until, now_ms);
     for (auto& held : monster.states) held.until = std::min(held.until, now_ms);
     for (auto* const until : { &monster.poison_until, &monster.bleed_until, &monster.chill_until, &monster.stunned_until, &monster.frozen_until,
-                               &monster.stun_until, &monster.no_heal_until, &monster.slow_until, &monster.just_hit_until, &monster.set_until })
+                               &monster.stun_until, &monster.no_heal_until, &monster.slow_until, &monster.just_hit_until, &monster.set_until,
+                               &monster.laid_until })
         *until = std::min(*until, now_ms);
     monster.dot_acc = 0;
 }
@@ -53,7 +54,8 @@ void end_states(Monster& monster, std::uint32_t now_ms) {
 // The level's monsters whose rooms stayed up went on without a player (an open town portal's room is never freed,
 // FUN_0061aed0; any other lasts 132 frames): their swings ended, and struck no one. d2d doesn't run a level with no
 // player on it, so what ended meanwhile ends here.
-// ponytail: they don't walk or heal meanwhile, as game.exe's do.
+// ponytail: they don't walk or heal meanwhile, as game.exe's do, and a leap, whirl or nest still under way (the hero back
+// within its second or so) is cut short, not carried on.
 auto Fight::stand_down(std::uint32_t now_ms) -> void {
         for (auto& monster : monsters) {
             if (!monster.alive() || monster.away || monster.buried || monster.aloft || monster.riding || monster.rising) continue;

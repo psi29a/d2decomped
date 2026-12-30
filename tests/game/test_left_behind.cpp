@@ -78,6 +78,7 @@ int main() try {
         foe.unit.y = hero.player.y;
         foe.poison_rate = 0.001;
         foe.poison_until = now + 1'000'000;
+        foe.laid_until = now + 1'000'000;                   // Spider Lay's state, 0x16 (FUN_005c9c10)
         set_mode(*data, foe, "A1", now);
         world.arrive(town, town->start.first, town->start.second, "town");
         run(ticks);
@@ -94,13 +95,13 @@ int main() try {
 
     auto* foe = &leave_for(500);
     assert(!foe->away && foe->targetable());
-    assert(foe->mode == "NU" && foe->hit_points == kWounded && foe->poison_until <= now);
+    assert(foe->mode == "NU" && foe->hit_points == kWounded && foe->poison_until <= now && foe->laid_until <= now);
 
     foe = &leave_for(7700);
     assert(!foe->away && foe->mode == "NU" && foe->hit_points == kWhole);
 
-    foe = &leave_for(60);                                   // its room still up: the poison too
-    assert(!foe->away && foe->hit_points == kWounded && foe->poison_until > now);
+    foe = &leave_for(60);                                   // its room still up: its states too
+    assert(!foe->away && foe->hit_points == kWounded && foe->poison_until > now && foe->laid_until > now);
 
     world.portal[0].level = moor;
     world.portal[0].x = spot_x;
