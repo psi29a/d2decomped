@@ -176,10 +176,14 @@ The tail, in order:
    (at most 9); 16 bits of name seed; 1 bit, then if set 32 bits of an
    owning player's id.
 4. **Owner**, 1 bit; if set 31 bits of the owner's id (`+0x98 &
-   0x8fffffff`, sent when flags2 bit 10 is set and the owner is a
-   player; `FUN_00621cc0(unit, 0, id)`).
-5. **Stats**, 1 bit; if set a stat list as in 0xa8, only stats whose
-   ItemStatCost flags (+4) match `DAT_006ce268`.
+   0x8fffffff`, so its low 28; sent when flags2 bit 10 is set and the
+   owner's type `+0x94` is 0, a player; `FUN_00621cc0(unit, 0, id)`).
+5. **Stats**, 1 bit; if set a stat list as in 0xa8 (the monster's list
+   `FUN_006257d0(unit, 0, 0x40)`, at most 16), only stats whose
+   ItemStatCost flags (+4) match `DAT_006ce268` and that have send bits
+   (+8). A list with none of those writes two 0 bits, no list one.
+
+d2d builds it with `scmd::assign_monster` (run: `scmd_senders.py`).
 
 The bits are LSB-first. d2d reads the boss (`s2c::monster_boss`, checked
 on Lord De Seis's: row 37, mods 5 / 30 / 22) and names the host's monster

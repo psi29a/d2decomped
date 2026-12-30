@@ -12,6 +12,7 @@
 
 #include <algorithm>
 #include <array>
+#include <bit>
 #include <cstddef>
 #include <cstdint>
 #include <initializer_list>
@@ -952,6 +953,71 @@ auto item_contents(std::uint32_t item_id, bool sealed, std::span<const ItemPiece
         if (!packet) return std::nullopt;
         out.push_back(std::move(*packet));
     }
+    return out;
+}
+
+// FUN_0053e2e0 (ECX the client, EDX the monster; nothing for another unit): 0xac, u32 id, u16 class, u16 x, u16 y
+// (its path's, 0 without one), u8 life (FUN_005a5650), u8 total length, then the bits.
+// The boss block is for a monster with a mod (FUN_005a0380) or unit flag +0xc4 bit 9; its flags are FUN_005a0180's 4,
+// 8, 2, 0x10 and 0x40, its row FUN_005a01e0, its seed FUN_005a0140. The hirer is the player FUN_0058f0d0 finds when
+// the monster is his PetType row 7 (FUN_00574a20). The owner is +0x98 when flag +0xc8 bit 10 is set and +0x94 is 0; 28
+// of its 31 bits are kept. The stats are the list FUN_006257d0(unit, 0, 0x40), those whose ItemStatCost flags (+4) have
+// the byte at 0x6ce268 and whose send bits (+8) aren't 0: a list with none of them takes a second 0 bit.
+auto assign_monster(const MonsterAssign& monster) -> Bytes {
+    constexpr std::size_t kHead = 0xd, kMostMods = 9;
+    std::array<std::uint8_t, 0xf4> buffer{};
+    BitWriter writer(buffer);
+    const auto bits = [&](std::uint32_t value, int count) { writer.write(static_cast<std::int32_t>(value), count); };
+    const auto flag = [&](bool set) { bits(set ? 1 : 0, 1); };
+
+    const bool mode_kept = monster.mode == 0 || monster.mode == 8 || monster.mode == 9 || monster.mode == 0xc;
+    bits(mode_kept ? monster.mode : 1, 4);
+    flag(!monster.components.empty());
+    for (const auto& component : monster.components)
+        bits(component.value, component.choices < 3 ? 1 : std::bit_width(static_cast<unsigned>(component.choices - 1)));
+
+    flag(monster.boss.has_value());
+    if (monster.boss) {
+        const auto& boss = *monster.boss;
+        for (const bool set : { boss.champion, boss.unique, boss.superunique, boss.minion, boss.ghostly }) flag(set);
+        if (boss.superunique) bits(boss.super_row, 16);
+        for (const std::uint8_t mod : boss.mods.first(std::min(boss.mods.size(), kMostMods))) {
+            if (mod == 0) break;
+            bits(mod, 8);
+        }
+        bits(0, 8);
+        bits(boss.name_seed, 16);
+        flag(boss.hirer.has_value());
+        if (boss.hirer) bits(*boss.hirer, 32);
+    }
+
+    flag(monster.owner.has_value());
+    if (monster.owner) bits(*monster.owner & 0x0fffffff, 31);
+
+    bool any = false;
+    if (monster.stats) {
+        for (const auto& stat : *monster.stats) {
+            if (stat.value_bits <= 0) continue;
+            if (!any) flag(true);
+            any = true;
+            bits(stat.stat, 9);
+            bits(stat.param, stat.param_bits);
+            bits(static_cast<std::uint32_t>(stat.value), stat.value_bits);
+        }
+        if (any) bits(0x1ff, 9);
+        else flag(false);
+    }
+    if (!any) flag(false);
+
+    Bytes out{ 0xac };
+    put_u32(out, monster.unit_id);
+    put_u16(out, monster.monster_class);
+    put_u16(out, monster.place.x);
+    put_u16(out, monster.place.y);
+    put_u8(out, monster.life);
+    const auto used = static_cast<std::size_t>(writer.cursor().bytes_used());
+    put_u8(out, static_cast<std::uint8_t>(kHead + used));
+    out.insert(out.end(), buffer.begin(), buffer.begin() + static_cast<std::ptrdiff_t>(used));
     return out;
 }
 

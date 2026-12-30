@@ -274,4 +274,29 @@ auto item_owned(ItemEvent event, const ItemPiece& item, std::uint8_t owner_type,
 // keeps them back. nullopt as item_in_world.
 auto item_contents(std::uint32_t item_id, bool sealed, std::span<const ItemPiece> inside) -> std::optional<std::vector<Bytes>>;
 
+// 0xac a monster, an NPC, a merc or a summons comes into view.
+struct MonsterAssign {
+    struct Component { std::uint8_t value = 0; int choices = 0; };   // of MonStats2's `choices`
+    struct Boss {
+        bool champion = false, unique = false, superunique = false, minion = false, ghostly = false;
+        std::uint16_t super_row = 0;               // SuperUniques.txt's, sent for a superunique
+        std::span<const std::uint8_t> mods;        // up to nine, to the first 0
+        std::uint16_t name_seed = 0;
+        std::optional<std::uint32_t> hirer;        // whose merc it is
+    };
+    // A stat and what ItemStatCost sends of it: no value bits, not sent.
+    struct Stat { std::uint16_t stat = 0, param = 0; std::int32_t value = 0; int value_bits = 0, param_bits = 0; };
+
+    std::uint32_t unit_id = 0;
+    std::uint16_t monster_class = 0;
+    Place place;
+    std::uint8_t life = 0;                         // of 128
+    std::uint32_t mode = 1;                        // dead, dying and 0xc are sent, all else as 1
+    std::span<const Component> components;         // sixteen, or none when all are 0
+    std::optional<Boss> boss;
+    std::optional<std::uint32_t> owner;            // a player's id
+    std::optional<std::span<const Stat>> stats;    // its stat list's first sixteen
+};
+auto assign_monster(const MonsterAssign& monster) -> Bytes;
+
 } // namespace d2d::net::d2gs::scmd

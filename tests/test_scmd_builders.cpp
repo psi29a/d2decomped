@@ -330,6 +330,62 @@ auto item_answer(unsigned address, const std::vector<std::string>& args) -> std:
     return text;
 }
 
+auto split_on(const std::string& text, char mark) -> std::vector<std::string> {
+    std::vector<std::string> parts;
+    std::stringstream stream(text);
+    for (std::string part; std::getline(stream, part, mark);) parts.push_back(part);
+    return parts;
+}
+
+// FUN_0053e2e0's packet from its fixture line: the id, class, x, y, life, mode, then each block of its bits, - for one
+// it leaves out.
+auto monster_answer(const std::vector<std::string>& args) -> std::string {
+    scmd::MonsterAssign monster;
+    monster.unit_id = word_of(args.at(0));
+    monster.monster_class = u16(word_of(args.at(1)));
+    monster.place = { u16(word_of(args.at(2))), u16(word_of(args.at(3))) };
+    monster.life = u8(word_of(args.at(4)));
+    monster.mode = word_of(args.at(5));
+
+    std::vector<scmd::MonsterAssign::Component> components;
+    if (args.at(6) != "-")
+        for (const auto& part : split_on(args[6], ',')) {
+            const auto pair = split_on(part, ':');
+            components.push_back({ u8(word_of(pair.at(0))), int(word_of(pair.at(1))) });
+        }
+    monster.components = components;
+
+    Bytes mods;
+    if (args.at(7) != "-") {
+        const auto parts = split_on(args[7], ':');
+        const std::uint32_t flags = word_of(parts.at(0));
+        if (parts.at(2) != "-") mods = from_hex(parts[2]);
+        auto& boss = monster.boss.emplace();
+        boss.champion = (flags & 4) != 0;
+        boss.unique = (flags & 8) != 0;
+        boss.superunique = (flags & 2) != 0;
+        boss.minion = (flags & 0x10) != 0;
+        boss.ghostly = (flags & 0x40) != 0;
+        boss.super_row = u16(word_of(parts.at(1)));
+        boss.mods = mods;
+        boss.name_seed = u16(word_of(parts.at(3)));
+        if (parts.at(4) != "-") boss.hirer = word_of(parts[4]);
+    }
+    if (args.at(8) != "-") monster.owner = word_of(args[8]);
+
+    std::vector<scmd::MonsterAssign::Stat> stats;
+    if (args.at(9) != "-") {
+        if (args[9] != "none")
+            for (const auto& part : split_on(args[9], ',')) {
+                const auto fields = split_on(part, ':');
+                stats.push_back({ u16(word_of(fields.at(0))), u16(word_of(fields.at(1))), std::int32_t(word_of(fields.at(2))),
+                                  int(word_of(fields.at(3))), int(word_of(fields.at(4))) });
+            }
+        monster.stats = stats;
+    }
+    return to_hex(scmd::assign_monster(monster));
+}
+
 // The bytes game.exe never writes are its stack's, filled with 0xaa for the fixture; d2d sends zeros there. From
 // `first`, `count` of them: they must be the fill, and read as zeros the rest must match.
 auto with_unwritten_zero(const std::string& want, std::size_t first, std::size_t count) -> std::string {
@@ -382,6 +438,8 @@ auto check_line(const std::string& line) -> bool {
         got = to_hex(scmd::assign_player(word(0), u8(word(1)), name, u16(word(2)), u16(word(3))));
     } else if (kInWorld.contains(address) || kOwned.contains(address)) {
         got = item_answer(address, args);
+    } else if (address == 0x53e2e0) {
+        got = monster_answer(args);
     } else if (const auto texts = kTextBuilders.find(address); texts != kTextBuilders.end()) {
         got = texts->second(args);
     } else if (const auto copy = kRecords.find(address); copy != kRecords.end()) {
