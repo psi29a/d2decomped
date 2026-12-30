@@ -3,6 +3,7 @@
 
     D2_MPQ_DIR=... D2_BUILD=... D2_PATCH_INSTALLER=/path/to/LODPatch_114d.exe \
         .venv/bin/python monster_hit_rest.py [--mutation-check]
+    ... monster_hit_rest.py inc > ../../tests/monster_hit_rest_cases.inc   (what game.exe did, for the C++ test)
 
 game.exe's tables loaded (skill_tips.boot); each function runs for real on a missile unit (type 3) of a real
 Missiles.txt row, with the unit, path and stat callees hooked: they stand for those layers, not the claim.
@@ -21,6 +22,7 @@ at a time and fails unless some case catches each.
   HitSubMissile1..4 over 0 (+0x24..): the owner, this missile, the class, its skill and level; FUN_005adf10
   runs the made one's hit at once only when the arrow's sHitPar1 is over 0 (it is 0 in both rows).
 """
+import contextlib
 import struct
 import sys
 
@@ -46,8 +48,8 @@ class Run:
         e.w32(self.skill_record + 0x64, RANGE_CALC)
         e.w32(self.skill_record + 0x60, LENGTH_CALC)
         self.game, self.owner, self.missile, self.target, self.other, self.path, self.made = (e.alloc(0x100) for _ in range(7))
-        e.w32(self.missile, 3)
-        e.w32(self.missile + 0x2C, self.path)
+        missile = e.view("unit", self.missile)
+        missile.type, missile.path = 3, self.path
         state = self.state = {"owned": 1, "skill": SKILL, "range": 0, "length": 0, "walk": [], "made": [], "hit": [],
                               "town": 0, "data": 0, "aimed": 0}
 
@@ -87,10 +89,20 @@ class Run:
 
     def on(self, row):
         """Point the missile at Missiles.txt `row` and forget what was recorded; its record's address."""
-        self.e.w32(self.missile + 4, row)
+        self.e.view("unit", self.missile)["class"] = row
         for key in ("walk", "made", "hit"):
             self.state[key].clear()
         return self.records + row * 0x1A4
+
+    @contextlib.contextmanager
+    def pars(self, record, par1, par2):
+        """The row's sHitPar1 / 2 as given, its own back after (a failed check too)."""
+        own = self.e.read(record + 0x4C, 8)
+        self.e.mu.mem_write(record + 0x4C, struct.pack("<ii", par1, par2))
+        try:
+            yield
+        finally:
+            self.e.mu.mem_write(record + 0x4C, own)
 
 
 def check(found, want, what):
@@ -99,8 +111,8 @@ def check(found, want, what):
         raise AssertionError(f"{what}: game.exe {found}, model {want}")
 
 
-def spirit(run, defect):
-    """Hit 10 over its rows; how many cases ran."""
+def spirit(run, defect, kept=None):
+    """Hit 10 over its rows; how many cases ran. `kept` takes game.exe's answers out of town."""
     count = 0
     for row in SPIRIT_ROWS:
         record = run.on(row)
@@ -110,6 +122,8 @@ def spirit(run, defect):
                 for struck in (run.target, run.other):
                     run.state.update(town=town, data=data, aimed=run.target)
                     ret = run.e.call(0x5AA650, struck, ecx=run.game, edx=run.missile, limit=100000, require_return=True)
+                    if kept is not None and not town:
+                        kept.append((data, int(struck == run.target), ret))
                     want = 1 if town and defect != "town_strikes" else 3
                     if not (town and defect != "town_strikes") and data & 1:
                         if struck != run.target and defect != "strike_others":
@@ -121,8 +135,8 @@ def spirit(run, defect):
     return count
 
 
-def spikes(run, defect):
-    """Hit 13 over its rows, sHitPar1 / 2 and both calcs varied; how many cases ran."""
+def spikes(run, defect, kept=None):
+    """Hit 13 over its rows, sHitPar1 / 2 and both calcs varied; how many cases ran. `kept` takes the walks."""
     e, state, count = run.e, run.state, 0
     for row in GLACIAL_SPIKE_ROWS:
         record = run.on(row)
@@ -135,11 +149,13 @@ def spikes(run, defect):
                     for length in (-1, 0, 75):
                         for skill_ok in (1, 0):
                             run.on(row)
-                            e.w32(record + 0x4C, par1)
-                            e.w32(record + 0x50, par2)
                             state.update(owned=1, skill=SKILL if skill_ok else -1, range=radius, length=length)
-                            ret = e.call(0x5AA8B0, run.target, ecx=run.game, edx=run.missile, limit=100000, require_return=True)
+                            with run.pars(record, par1, par2):
+                                ret = e.call(0x5AA8B0, run.target, ecx=run.game, edx=run.missile, limit=100000, require_return=True)
                             walked = [w[:5] + (w[5] or w[6],) for w in state["walk"]]
+                            if kept is not None:
+                                at, frames = (walked[0][2], walked[0][5]) if walked else (-1, 0)
+                                kept.append((int(row != 336), par1, par2, radius, length, skill_ok, at, frames))
                             over = par1 if par1 > 0 else radius if defect == "radius_not_clamped" else max(radius, 1)
                             frames = par2 if par2 > 0 else max(length, 1) if defect == "length_floored" else length
                             flags = (0, 0) if defect == "flags_dropped" else (hit_flags, result_flags)
@@ -150,13 +166,11 @@ def spikes(run, defect):
                             check((ret, walked), (3 if defect == "blow_after_walk" and skill_ok else 1, want),
                                   f"hit 13 row {row} par {par1}/{par2} calcs {radius}/{length} skill {skill_ok}")
                             count += 1
-        e.w32(record + 0x4C, own[0])
-        e.w32(record + 0x50, own[1])
     return count
 
 
-def arrows(run, defect):
-    """Hit 4 over its rows, its own sHitPar1 varied; how many cases ran."""
+def arrows(run, defect, kept=None):
+    """Hit 4 over its rows, its own sHitPar1 varied; how many cases ran. `kept` takes the rows' own."""
     e, state, count = run.e, run.state, 0
     for row in ARROW_ROWS:
         record = run.on(row)
@@ -165,27 +179,46 @@ def arrows(run, defect):
         own = e.r32(record + 0x4C)
         for par1 in (own, 0, 3):
             run.on(row)
-            e.w32(record + 0x4C, par1)
             state.update(owned=1, skill=SKILL)
-            ret = e.call(0x5B07A0, run.target, ecx=run.game, edx=run.missile, limit=100000, require_return=True)
+            with run.pars(record, par1, e.r32(record + 0x50)):
+                ret = e.call(0x5B07A0, run.target, ecx=run.game, edx=run.missile, limit=100000, require_return=True)
+            if kept is not None and par1 == own:
+                kept.append((len(state["made"]), state["made"][0][11], state["made"][0][12], len(state["hit"]), ret))
             made = [(block[0], block[1], block[2], block[4], block[11], block[12]) for block in state["made"]]
             check(made, [(0, run.owner, run.missile, sub, SKILL, 7) for sub in subs], f"hit 4 row {row}'s subs")
             check(ret, 2 if defect == "arrow_ends_free" else 3, f"hit 4 row {row}'s return")
             at_once = par1 > 0 or defect == "sub_hit_always"
             check(state["hit"], [(run.target, 1)] * len(subs) if at_once else [], f"hit 4 row {row} par {par1}")
             count += 1
-        e.w32(record + 0x4C, own)
     return count
 
 
+def inc(run):
+    """Print game.exe's answers, once each, as the arrays the C++ test includes (each checked on the way)."""
+    print("// Stock game.exe 1.14d, FUN_005aa650, FUN_005aa8b0, FUN_005b07a0; generated by tools/emu/monster_hit_rest.py inc.")
+    for section, what in ((spirit, "constexpr GuidedCase kGuided[] = {   // guided, its target, returned"),
+                          (spikes, "constexpr SpikeCase kSpikes[] = {     // cold, sHitPar1, sHitPar2, range calc, length calc, "
+                                   "has a skill, radius walked (-1: no walk), frames"),
+                          (arrows, "constexpr ArrowCase kArrows[] = {     // subs made, their skill and level, hits run at once, returned")):
+        kept = []
+        section(run, None, kept)
+        print(what)
+        for case in dict.fromkeys(kept):
+            print("    { " + ", ".join(map(str, case)) + " },")
+        print("};")
+
+
 def main():
-    """Run every section, or each mutation over them all."""
-    if sys.argv[1:] not in ([], ["--mutation-check"]):
-        sys.exit("usage: monster_hit_rest.py [--mutation-check]")
+    """Run every section, then with --mutation-check each mutation over them all."""
+    if sys.argv[1:] not in ([], ["--mutation-check"], ["inc"]):
+        sys.exit("usage: monster_hit_rest.py [--mutation-check | inc]")
     run = Run()
+    if sys.argv[1:] == ["inc"]:
+        inc(run)
+        return
+    for name, section in (("hit 10", spirit), ("hit 13", spikes), ("hit 4", arrows)):
+        print(f"{name}: {section(run, None)} cases ok")
     if not sys.argv[1:]:
-        for name, section in (("hit 10", spirit), ("hit 13", spikes), ("hit 4", arrows)):
-            print(f"{name}: {section(run, None)} cases ok")
         return
     missed = []
     for defect in MUTATIONS:

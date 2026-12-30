@@ -246,7 +246,8 @@ The skill gives the physical (`FUN_00647bc0` / `FUN_00647d00`), the element
 (+0x1a5; 0 when the row's SrcDamage is -1) of the owner's stats 21 / 22, all
 at the missile's level. The missile's skill stat stays the caster's, so a
 hit function's calcs are still the caster's skill's. Re-check:
-`tools/emu/monster_missile_record.py --mutation-check`.
+`tools/emu/monster_missile_record.py --mutation-check`
+(frozen for `test_monster_record_skill`).
 
 Stock monster casts whose row names another skill than the caster's
 (Missiles.txt, Skills.txt and MonStats.txt 1.14d): ShamanIce's glacialspike
