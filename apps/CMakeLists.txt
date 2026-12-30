@@ -86,7 +86,9 @@ if(TARGET crashpad_handler)   # a release build's crash reports
     list(INSERT beside_d2d 1 crashpad_handler)
 endif()
 install(TARGETS d2d-launcher BUNDLE DESTINATION . RUNTIME DESTINATION .)
-install(FILES "${PROJECT_SOURCE_DIR}/LICENSE" "${PROJECT_SOURCE_DIR}/README.md" DESTINATION .)
+# recomplauncher.json: RecompLauncher sets the package up from it, at its top (the AppImage's too).
+install(FILES "${PROJECT_SOURCE_DIR}/LICENSE" "${PROJECT_SOURCE_DIR}/README.md"
+    "${PROJECT_SOURCE_DIR}/assets/recomplauncher.json" DESTINATION .)
 
 if(APPLE)
     set_target_properties(d2d-launcher PROPERTIES

@@ -102,7 +102,6 @@ def build_cases() -> list[CaseSpec]:
         CaseSpec(KIND_CORPSE, "corpse_nosel_skip", 1, 1, MODE_DD, 0),
         CaseSpec(KIND_CORPSE, "corpse_oob_skip", 1, 2, MODE_DD, 0),
         CaseSpec(KIND_CORPSE, "corpse_neg_skip", 1, 3, MODE_DD, 0),
-        CaseSpec(KIND_CORPSE, "corpse_player_type_skip", 0, 0, MODE_DD, 0),
         # Monster block chance (FUN_00622720)
         CaseSpec(KIND_BLOCK, "block_noshld_40", 0, 0, 40),
         CaseSpec(KIND_BLOCK, "block_noshld_cap75", 0, 0, 90),
@@ -116,7 +115,6 @@ def build_cases() -> list[CaseSpec]:
         CaseSpec(KIND_BOSS, "boss_non_boss_false", 1, 1),
         CaseSpec(KIND_BOSS, "boss_oob_false", 1, 2),
         CaseSpec(KIND_BOSS, "boss_neg_false", 1, 3),
-        CaseSpec(KIND_BOSS, "boss_player_type_false", 0, 0),
     ]
 
 

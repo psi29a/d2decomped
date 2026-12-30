@@ -17,13 +17,14 @@
 namespace d2d::net::d2gs::s2c {
 
 struct AnimationStats {
-    int velocity = 0, attack_rate = 0, ias = 0, frw = 0;
-    [[nodiscard]] bool empty() const { return velocity == 0 && attack_rate == 0 && ias == 0 && frw == 0; }
+    int velocity = 0, attack_rate = 0, ias = 0, frw = 0, other_rate = 0;   // other_rate: stat 69, other_animrate
+    // No state raises or lowers any rate.
+    [[nodiscard]] bool empty() const { return velocity == 0 && attack_rate == 0 && ias == 0 && frw == 0 && other_rate == 0; }
 };
 
 struct StateStats {
     AnimationStats animation;
-    int skill = -1, level = 0;
+    int skill = -1, level = 0, charges = 0;   // stats 0x15e, 0x15f, 0xa9 (a charge skill's, FUN_004d9480)
 };
 
 // FUN_0045ee20 and FUN_0045efa0 read state lists using ItemStatCost's send widths.
@@ -42,8 +43,10 @@ inline auto read_state_stats(BitReader& bits, std::span<const std::pair<int, int
         switch (stat) {
         case 67: out.animation.velocity = bits.read_signed(width); break;
         case 68: out.animation.attack_rate = bits.read_signed(width); break;
+        case 69: out.animation.other_rate = bits.read_signed(width); break;
         case 93: out.animation.ias = bits.read_signed(width); break;
         case 96: out.animation.frw = bits.read_signed(width); break;
+        case 0xa9: out.charges = int(bits.read(width)); break;
         case 0x15e: out.skill = int(bits.read(width)); break;
         case 0x15f: out.level = int(bits.read(width)); break;
         default: bits.read(width); break;

@@ -15,6 +15,7 @@ import sk_mana
 
 ROW = {"startmana": 0, "minmana": 1, "manashift": 0, "mana": 0, "lvlmana": 0}
 TELEPORT = 54                                                    # Skills.txt row 54, Teleport (V: test_sk_mana.cpp finds it by name)
+INFERNO = 41
 
 
 class GridTests(unittest.TestCase):
@@ -26,11 +27,12 @@ class GridTests(unittest.TestCase):
     def test_formula_has_no_minmana_floor(self):
         self.assertEqual(sk_mana.formula(ROW, 25), 0)
 
-    def test_thresholds_surround_the_formula_and_the_floor(self):
-        row = {"mana": 24 * 256, "lvlmana": 0, "manashift": 0, "minmana": 1}
+    def test_thresholds_surround_the_formula_the_floor_and_startmana(self):
+        """Each limit, a 256th either side of it, and 0."""
+        row = {"mana": 24 * 256, "lvlmana": 0, "manashift": 0, "minmana": 1, "startmana": 4}
         values = sk_mana.thresholds(row, 1)
         self.assertEqual(values, sorted(set(values)))
-        for wanted in (24 * 256 - 1, 24 * 256, 24 * 256 + 1, 255, 256, 257, 0):
+        for wanted in (24 * 256 - 1, 24 * 256, 24 * 256 + 1, 255, 256, 257, 1023, 1024, 1025, 0):
             self.assertIn(wanted, values)
         self.assertTrue(all(value >= 0 for value in sk_mana.thresholds(ROW, 25)))
 
@@ -75,6 +77,14 @@ class GameTests(unittest.TestCase):
         self.assertEqual(self.oracle.run(TELEPORT, 1, 24 * 256 - 1)[0], 0)
         check, paid, _ = self.oracle.run(TELEPORT, 1, 24 * 256)
         self.assertEqual((check != 0, paid), (True, 24 * 256))
+
+    def test_inferno_wants_its_startmana(self):
+        """FUN_006440f0: over its price but under startmana, refused; at startmana, cast."""
+        row = self.oracle.row(INFERNO)
+        start = row["startmana"] << 8
+        self.assertGreater(start - 1, sk_mana.formula(row, 1))
+        self.assertEqual(self.oracle.run(INFERNO, 1, start - 1)[0], 0)
+        self.assertNotEqual(self.oracle.run(INFERNO, 1, start)[0], 0)
 
     def test_gen_covers_every_row_and_is_repeatable(self):
         first, second = sk_mana.gen(50, 1, self.oracle), sk_mana.gen(50, 1, self.oracle)

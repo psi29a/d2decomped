@@ -51,7 +51,9 @@ using Bytes = std::vector<std::uint8_t>;
 // 34: Views carry the latest stash-open and Orifice replies for resync.
 // 35: an opened quest log asks for every log state (cmd::UpdateQuests, ev::QuestLogs).
 // 36: a look says which layers are ethereal and when its shield is Holy Shield's (compcode::Appearance), a monster its fade, a pet its draw's (View::Pet::fade), a ground item its quality and an identified one's row.
-inline constexpr std::uint32_t kProtocolVersion = 36;
+// 37: the Movie frame: a joiner's cinematic (S->C 0x61).
+// 38: the View carries each player's Maul or Feral Rage charges (View::stacks).
+inline constexpr std::uint32_t kProtocolVersion = 38;
 inline constexpr std::uint16_t kDefaultPort = 6113;      // game.exe hosts on 4000; this is a different protocol
 inline constexpr std::size_t kMaxPayload = 8u << 20;     // a View or a save is far smaller
 inline constexpr int kMaxClients = 3;                    // the host plays too: four players
@@ -69,6 +71,7 @@ enum class Kind : std::uint8_t {
     Bye = 8,       // either way: leaving on purpose (a joiner's: the host answers with a Save, then closes; the host's: on its way out)
     Save = 9,      // host -> client: the joiner's character, a whole .d2s
     Resync = 10,   // client -> host: a View didn't apply; the next one whole, please
+    Movie = 11,    // host -> client: u8, a cinematic to play now (S->C 0x61's index, 1..7)
 };
 
 struct Frame { Kind kind{}; Bytes payload; };
@@ -113,6 +116,8 @@ public:
     auto send_view(int client, std::span<const std::uint8_t> view) -> bool;
     auto kick(int client, const std::string& reason) -> void;
     auto send_save(int client, std::span<const std::uint8_t> save) -> bool;
+    // S->C 0x61 to that client alone. False when it has gone or `index` isn't 1..7.
+    auto send_movie(int client, int index) -> bool;
     // Ends a connection without a word (after a goodbye's last Save, which gets there first).
     auto close(int client) -> void;
     // Sent with each Welcome after the player id: what a joiner needs to make the same game (lan-host.md).
@@ -143,11 +148,12 @@ private:
 class Client {
 public:
     struct Event {
-        enum class Type { Welcome, View, Save, Refused, Lost } type{};
+        enum class Type { Welcome, View, Save, Refused, Lost, Movie } type{};
         int player = -1;            // Welcome
         Bytes info;                 // Welcome: the host's welcome_info
         Bytes view;                 // View; Save: the .d2s
         std::string reason;         // Refused / Lost
+        int movie = -1;             // Movie: its index
     };
     // Connects and says hello (`hello.version` is set here).
     static auto join(const std::string& host, Hello hello, std::uint16_t port = kDefaultPort, int timeout_ms = 3000) -> std::expected<Client, std::string>;

@@ -149,21 +149,12 @@ std::size_t count_pending(const Fight& fight, std::string_view name, int* level_
     return count;
 }
 
-// Replays every oracle row that maps directly to Fight::boss_events.
-// Internal hook-only rows (null unit pointer, flag == 0 guards on hooks d2d
-// gates structurally) and FUN_005a2ee0's raw level-0 case (normal monsters
-// always have level >= 1) are counted as skipped.
+// Every oracle row through Fight::boss_events. `flag` is the unique's (monster data +0x16 & 8): without it a mod does nothing.
 void replay_oracle_cases() {
     int replayed = 0;
-    int skipped = 0;
 
     for (const auto& spec : kCases) {
-        const std::string_view name = spec.name;
-        if (name.ends_with("_null") || (spec.kind != kKindScarabH1 && spec.kind != kKindPoisonDeath && spec.kind != kKindScarabBolts && spec.flag == 0)) {
-            ++skipped;
-            continue;
-        }
-
+        const d2d::rules::Boss boss = spec.flag != 0 ? d2d::rules::Boss::unique : d2d::rules::Boss::none;
         d2d::test::TestData fixtures;
         populate_data(fixtures.data);
         Level field = make_open_level();
@@ -173,7 +164,7 @@ void replay_oracle_cases() {
         fight.mon_level = &field;
 
         if (spec.kind == kKindFireH1) {
-            fight.monsters.push_back(make_monster(1, spec.mode, spec.mlvl, d2d::rules::Boss::unique, { d2d::rules::umod::fire }));
+            fight.monsters.push_back(make_monster(1, spec.mode, spec.mlvl, boss, { d2d::rules::umod::fire }));
             fight.boss_events({}, kNowMs);
             if (spec.want_count == 1) {
                 assert(fight.monsters[0].fx_at == kNowMs + std::uint32_t(spec.want_val) * 40);
@@ -185,7 +176,7 @@ void replay_oracle_cases() {
         }
 
         if (spec.kind == kKindLeH1) {
-            fight.monsters.push_back(make_monster(1, spec.mode, spec.mlvl, d2d::rules::Boss::unique, { d2d::rules::umod::lightning }));
+            fight.monsters.push_back(make_monster(1, spec.mode, spec.mlvl, boss, { d2d::rules::umod::lightning }));
             fight.boss_events({}, kNowMs);
             if (spec.want_count == 1) {
                 assert(fight.monsters[0].bolts_due == kNowMs + std::uint32_t(spec.want_val) * 40);
@@ -197,20 +188,14 @@ void replay_oracle_cases() {
         }
 
         if (spec.kind == kKindLeEv4) {
-            Monster mon = make_monster(1, spec.mode, spec.mlvl, d2d::rules::Boss::unique, { d2d::rules::umod::lightning });
+            Monster mon = make_monster(1, spec.mode, spec.mlvl, boss, { d2d::rules::umod::lightning });
             mon.fx_mode = mon.mode;  // already in mode when event 4 arrives
             mon.bolts_at = std::uint32_t(spec.last_frame) * 40;
-            mon.struck_event = true;
+            fight.struck_event(mon, false);
             fight.monsters.push_back(std::move(mon));
             fight.boss_events({}, kNowMs);
             int level = -1;
             const std::size_t made = count_pending(fight, "lightunique", &level);
-            // FUN_005a2ba0 skips mode == GH; Fight::boss_events only sets bolts_due
-            // on entering GH, while event 4 checks mode != GH directly.
-            if (spec.mode == kModeGH) {
-                ++skipped;
-                continue;
-            }
             assert(made == std::size_t(spec.want_count));
             if (spec.want_count > 0) assert(level == spec.want_lvl);
             ++replayed;
@@ -218,7 +203,7 @@ void replay_oracle_cases() {
         }
 
         if (spec.kind == kKindLeBolts) {
-            Monster mon = make_monster(1, spec.mode, spec.mlvl, d2d::rules::Boss::unique, { d2d::rules::umod::lightning });
+            Monster mon = make_monster(1, spec.mode, spec.mlvl, boss, { d2d::rules::umod::lightning });
             mon.fx_mode = mon.mode;
             mon.bolts_at = std::uint32_t(spec.last_frame) * 40;
             mon.struck_event = true;
@@ -233,20 +218,22 @@ void replay_oracle_cases() {
         }
 
         if (spec.kind == kKindColdDeath) {
-            fight.monsters.push_back(make_monster(1, spec.mode, spec.mlvl, d2d::rules::Boss::unique, { d2d::rules::umod::cold }));
+            fight.monsters.push_back(make_monster(1, spec.mode, spec.mlvl, boss, { d2d::rules::umod::cold }));
             fight.boss_events({}, kNowMs);
-            assert(fight.monsters[0].fx_at == kNowMs + 4 * 40);
+            assert(fight.monsters[0].fx_at == (spec.want_count > 0 ? kNowMs + 4 * 40 : 0));
             fight.boss_events({}, kNowMs + 4 * 40);
             int level = -1;
             const std::size_t made = count_pending(fight, "coldunique", &level);
-            assert(made == 64);
-            assert(level == spec.want_lvl);
+            assert(made == (spec.want_count > 0 ? 64 : 0));
+            if (spec.want_count > 0) assert(level == spec.want_lvl);
             ++replayed;
             continue;
         }
 
         if (spec.kind == kKindPoisonH1) {
-            fight.monsters.push_back(make_monster(0x60, spec.mode, spec.mlvl, d2d::rules::Boss::none));
+            // The hook is Cold Enchanted's too (mod 18), which needs the flag; a mummy's Poisondead doesn't.
+            if (spec.arg == d2d::rules::umod::cold) fight.monsters.push_back(make_monster(1, spec.mode, spec.mlvl, boss, { spec.arg }));
+            else fight.monsters.push_back(make_monster(0x60, spec.mode, spec.mlvl, d2d::rules::Boss::none));
             fight.boss_events({}, kNowMs);
             if (spec.want_count == 1) {
                 assert(fight.monsters[0].fx_at == kNowMs + std::uint32_t(spec.want_val) * 40);
@@ -283,11 +270,6 @@ void replay_oracle_cases() {
         }
 
         if (spec.kind == kKindScarabBolts) {
-            if (spec.mlvl == 0) {
-                // FUN_005a2ee0 passes raw stat(0xc); Fight::boss_events uses max(level, 1).
-                ++skipped;
-                continue;
-            }
             fight.monsters.push_back(make_monster(0x5B, kModeGH, spec.mlvl, d2d::rules::Boss::none));
             fight.boss_events({}, kNowMs);
             fight.boss_events({}, kNowMs + 2 * 40);
@@ -299,8 +281,8 @@ void replay_oracle_cases() {
         }
     }
 
-    assert(replayed == 20 && skipped == 12);
-    std::printf("boss mod hooks: %d oracle cases replayed against Fight::boss_events (%d skipped)", replayed, skipped);
+    assert(replayed == int(std::size(kCases)));
+    std::printf("boss mod hooks: %d oracle cases replayed against Fight::boss_events", replayed);
 }
 
 void verify_fire_enchanted_blast_deals_damage() {

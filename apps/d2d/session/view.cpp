@@ -21,6 +21,7 @@
 #include "screen.hpp"
 #include "ui.hpp"
 
+#include <automap_marks.hpp>
 #include <combat.hpp>
 #include <cues.hpp>
 #include <d2s_items.hpp>
@@ -368,7 +369,7 @@ void view_units(const Scene& scene, const View& view, float camera_x, float came
                                 / float(walk_anim.speed ? walk_anim.speed : walk_anim.cof_speed);
         if (other.ghost) { out.back().spirit = true; out.back().shadow = false; out.back().pick_rank = 1; }   // local co-op's dead, walking along
         out.back().effect = d2d::rules::fade_effect(true, scene.fades(other.states) ? 1 : 0, false);
-        dress(scene, out.back(), -2 - int(other.id & 0xffffff), other.states, clk);
+        dress(scene, out.back(), -2 - int(other.id & 0xffffff), other.states, clk, { -1, 0 }, other.stacks);
         flash(scene, out.back(), other.one_shots);
     }
     auto shot = [&](const View::Shot& shot_state) {
@@ -730,11 +731,14 @@ Lighting frame_light(const Scene& scene, const View& view, float cam_x, float ca
 // The automap's options from Options -> Automap (kept in d2d.cfg, as
 // game.exe keeps them in the registry) and this frame's marks.
 auto ClientSession::automap_frame() -> void {
-        const auto& values = game_menu.value[4];
+        auto& values = game_menu.value[4];
         // 0x4576f0, 0x457740, 0x457750, 0x457780, 0x4577b0, 0x4577c0, 0x4577e0, 0x4577f0, 0x45a710, 0x45a720,
         // 0x47d370, 0x47d3b0, 0x47d3f0, 0x47d430, 0x47d480, 0x47d4a0, 0x47d4d0: the options' getters and
         // setters, out of range 0.
         automap.mini = character.expansion ? values[1] : 0;
+        // The mini map turns Centre into another value, unsaved (rules::AutomapFade).
+        auto& fade = Automap::fade_option;
+        values[2] = fade.frame(values[2], automap.mini == 1, automap.open);
         automap.fade = values[2];
         automap.center = values[3] != 0;
         automap.party = values[4] != 0;
@@ -743,7 +747,7 @@ auto ClientSession::automap_frame() -> void {
         automap.panel_side = side_state == d2d::rules::panel_view::kRightOpen || side_state == d2d::rules::panel_view::kLeftOpen ? side_state : 0;
         automap.covered = side_state == d2d::rules::panel_view::kCovered;
         g_drawn.panel_side = automap.panel_side;
-        automap.in_town = level && d2d::rules::level_ids::is_town(level->id);
+        automap.act = level ? d2d::rules::level_ids::act_of(level->id) : 0;   // this screen's player's
         if (level) automap_town(automap, *world.game_data, level->layer);   // a town on this layer: its miniature (FUN_004591a0)
         automap.portraits = portraits_shown;
         automap.marks.clear();
@@ -768,16 +772,31 @@ auto ClientSession::automap_frame() -> void {
         };
         // Of the automap's colours (FUN_0045a620, 0x7a51b0..0x7a51ba).
         constexpr std::array<int, 3> kMagenta{ 0xff, 0, 0xff }, kTeal{ 0x44, 0x70, 0x74 }, kWhite{ 0xf4, 0xf4, 0xf4 }, kYellow{ 0xf4, 0xf4, 0 };
-        constexpr std::array<std::uint8_t, 3> kGold{ 199, 179, 119 }, kGreen{ 0, 255, 0 };
-        for (const auto& corpse : view.corpses) if (close_by(corpse.x, corpse.y)) add(corpse.x, corpse.y, kMagenta);
+        constexpr std::array<std::uint8_t, 3> kGold{ 199, 179, 119 }, kGreen{ 0, 255, 0 }, kRed{ 255, 77, 77 };
+        // Players and corpses (FUN_0045a860): your mark, and who is named in green or red. A local co-op ghost
+        // (d2d's own) walks on, so it keeps its mark.
+        using d2d::rules::AutomapPlayer;
+        const auto player_mark = [&](AutomapPlayer who, bool dead) { return d2d::rules::automap_player_mark(who, dead, automap.party, automap.names); };
+        automap.self_shown = player_mark(AutomapPlayer::self, view.dead && !view.ghost).shown;
+        const auto& own_name = focus != 0 ? focused().character.name : character.name;   // the screen's player: their corpses
+        const bool corpse_named = player_mark(AutomapPlayer::corpse, true).name_colour != 0;
+        for (const auto& corpse : view.corpses)
+            if (close_by(corpse.x, corpse.y)) add(corpse.x, corpse.y, kMagenta, corpse_named ? own_name : std::string{}, kRed);
         if (view.merc && view.merc->mode != "DT" && view.merc->mode != "DD" && close_by(view.merc->unit.x, view.merc->unit.y)) add(view.merc->unit.x, view.merc->unit.y, kTeal);
         for (const auto& pet : view.pets) {
             const auto* type = world.game_data->pet_type(pet.pettype);
             if (type && type->automap && pet.mode != "DT" && pet.mode != "DD" && close_by(pet.unit.x, pet.unit.y)) add(pet.unit.x, pet.unit.y, kTeal);
         }
         constexpr std::array<int, 3> kPartyPet{ 0x48, 0xa0, 0x34 };
+        // Whether another player is in ours: in a LAN game by the host's roster; local co-op is one party.
+        const auto our_party = [&](std::int64_t id) {
+            if (!lan_game()) return true;
+            const auto row = std::ranges::find(view.roster, std::uint32_t(id), &View::RosterRow::id);
+            return view.party >= 0 && row != view.roster.end() && row->party == view.party;
+        };
         if (automap.party)
             for (const auto& pet : view.party_pets) {
+                if (!our_party(pet.owner)) continue;
                 const auto* type = world.game_data->pet_type(pet.pettype);
                 if (type && type->automap && pet.mode != "DT" && pet.mode != "DD" && close_by(pet.unit.x, pet.unit.y)) add(pet.unit.x, pet.unit.y, kPartyPet);
             }
@@ -811,13 +830,19 @@ auto ClientSession::automap_frame() -> void {
                 add(portal.x, portal.y, kYellow);
         }
         for (const auto& other : view.others) {
-            bool same_party = !net_game;                                 // local co-op: one party
+            bool same_party = !net_game && our_party(other.id);
             if (net_game)
                 if (const auto unit = net_game->units.find(std::uint64_t(other.id)); unit != net_game->units.end())
                     same_party = own_party != 0xffff && unit->second.party == own_party;
-            if (same_party ? automap.party : close_by(other.unit.x, other.unit.y))
-                add(other.unit.x, other.unit.y, same_party ? std::array<int, 3>{ 0, 0xff, 0 } : std::array<int, 3>{ 0xff, 0, 0 },
-                    same_party && automap.names ? other.name : std::string{}, kGreen);
+            const bool in_rooms = close_by(other.unit.x, other.unit.y);
+            if (!same_party && !in_rooms) continue;
+            // A dead player's unit shows nothing. Out of the near rooms there is no unit: the roster marks the
+            // party (FUN_0045ab60).
+            const bool dead = in_rooms && (other.dead || other.mode == kModeDT || other.mode == kModeDD);
+            const auto [shown, name_colour] = player_mark(same_party ? AutomapPlayer::mate : AutomapPlayer::stranger, dead);
+            if (!shown) continue;
+            add(other.unit.x, other.unit.y, same_party ? std::array<int, 3>{ 0, 0xff, 0 } : std::array<int, 3>{ 0xff, 0, 0 },
+                name_colour != 0 ? other.name : std::string{}, name_colour == 2 ? kGreen : kRed);
         }
         // The top right (FUN_0045ad60): the level's name (FUN_0045a050 -> FUN_00453e70: rules::level_title_string, else
         // its LevelName text: level_title), the version, the
@@ -838,7 +863,7 @@ auto ClientSession::automap_frame() -> void {
         }
         if (character.expansion) automap.lines.push_back(string_id(*scene, 0x58ca));
         const std::array<std::pair<std::string, std::string>, 6> now = { {
-            { "automap_mode", std::to_string(values[1]) }, { "automap_fade", std::to_string(values[2]) }, { "automap_center", std::to_string(values[3]) },
+            { "automap_mode", std::to_string(values[1]) }, { "automap_fade", std::to_string(fade.saved) }, { "automap_center", std::to_string(values[3]) },
             { "automap_party", std::to_string(values[4]) }, { "automap_names", std::to_string(values[5]) }, { "automap_left", automap.left ? "1" : "0" } } };
         if (now != automap_saved) {
             if (automap_saved_once && !cfg_file.empty() && !d2d::userdir::save_cfg(cfg_file, { now.begin(), now.end() }))

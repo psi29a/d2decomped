@@ -116,6 +116,17 @@ auto World::view() const -> View {
         view.pmode_until = actor->pmode_until; view.knocked = actor->knock.has_value(); view.fhr = actor->player_combat.fhr;
         view.walk_percent = walk_percent(*actor, now);
         view.stance_rate = std::clamp(actor->other_rate, 15, 175);
+        // The player's Maul or Feral Rage charges (their states' setfunc 16, FUN_004d9480): one at a time, one group.
+        const auto stacks_of = [&](const Player& player) {
+            for (const auto& own : player.self_states) {
+                const auto* skill = now < own.until ? game_data->skills.get(own.skill) : nullptr;
+                if (!skill) continue;
+                if (const auto state = game_data->states.find(skill->aurastate); state != game_data->states.end() && state->second.set_func == 16)
+                    return View::Stacks{ own.level, own.most };
+            }
+            return View::Stacks{};
+        };
+        view.stacks = stacks_of(*actor);
         view.armor_pool = actor->absorb_pool * 256 + actor->absorb_frac; view.armor_max = actor->absorb_max;
         view.seq.assign(actor->seq.begin(), actor->seq.end()); view.seq_frame_ms = actor->seq_frame_ms; view.seq_loop = actor->seq_loop;
         view.gfx = fight.gfx();
@@ -252,7 +263,7 @@ auto World::view() const -> View {
                                         player->character.appearance ? *player->character.appearance : game_data->starting_gear[std::size_t(cls)],
                                         player->ghost ? -1 : player->pmode, running(*player), std::move(states), player->ghost,
                                         hostile_to(*player), false, walk_percent(*player, now),
-                                        player->one_shots });
+                                        player->one_shots, stacks_of(*player) });
                 view.others.back().unit.rush = rush_of(*game_data, *player, now);
                 if (player->pmode < 0) view.others.back().unit.cast_light = 0;
             }

@@ -438,7 +438,10 @@ In d2d: `components/rules/world/shrines.hpp`, `ClientSession::operate`.
   item_allskills 127 on the skill levels), gem (18: `FUN_00582c40`, the
   first inventory gem with a misc.txt BetterGem goes and the next grade is
   made on the ground, `FUN_00582ac0`, else a chipped gem there, `rand(6)`:
-  gcw gcr gcg gcb gcy gcv), warping (20: see
+  gcw gcr gcg gcb gcy gcv; "first" is the pack grid's list, `FUN_0063cd80`,
+  which `FUN_0063afd0` appends to on each placement, so the save's order as
+  loaded with a moved gem last, as d2d's item list:
+  `tools/emu/pack_grid_order.py`, `tests/test_pack_grid_order.cpp`), warping (20: see
   monsters.md), locked chests and keys, the empty quarter, and all eight
   traps (`ClientSession::spring_trap`; rules in shrines.hpp: `kTrapMissile`,
   `kTrapLevel`, `kPoisonNova`, `trap_undead`). Of the trap monster d2d
@@ -511,7 +514,7 @@ The shrine effect table at 0x6e1850 has 12-byte entries {fn, stat, state},
 indexed by Shrines.txt Code, run from `FUN_00583c70`.
 
 - 17 portal: `FUN_00582a30` opens a town portal (`FUN_0056d130`, object 0x3b) from the nearest free spot to the player + 5 subtiles on each axis (collision 0x1c09, size 3). Built (server.hpp `open_portal_at`).
-- 19 storm: `FUN_00582da0`. Every player and monster found by the unit search over Arg1 (2000) loses Arg0 % (50) of its current life's whole points (stat 6 >> 8, 0x582ea2..0x582ed1), its fraction of a point kept: a monster's and the merc's too (`storm_life`, `tools/emu/storm_shrine.py`). The search (`FUN_0065ac70` over the shrine's room or its near rooms, the filter `LAB_00582710`: a player not in mode 0 / 0x11, a monster not in 0 / 0xc) and the loop (0x582e8c..0x582ea0: type 0 or 1, `FUN_005541b0`, which also refuses a unit with +0xc6 bit 0) read no owner, so the player's pets are struck as any monster (`storm_side`, `tools/emu/storm_struck.py`). Then 16 missile 62 (fireball) shots at level clvl / 5 (1..8):
+- 19 storm: `FUN_00582da0`. Every player and monster found by the unit search over Arg1 (2000) loses Arg0 % (50) of its current life's whole points (stat 6 >> 8, 0x582ea2..0x582ed1), its fraction of a point kept: a monster's and the merc's too (`storm_life`, `tools/emu/storm_shrine.py`). The search (`FUN_0065ac70` over the shrine's room or its near rooms, the filter `LAB_00582710`: a player not in mode 0 / 0x11, a monster not in 0 / 0xc) and the loop (0x582e8c..0x582ea0: type 0 or 1, `FUN_005541b0`, which also refuses a unit with +0xc6 bit 0) read no owner, so the player's pets are struck as any monster (`storm_side`, `tools/emu/storm_struck.py`). The search finds a unit only on its rooms' lists (room +0x74 along unit +0xe8), so a player in none of the searched rooms is never struck, nor a merc in none (each is tested on its own place); d2d's search keeps the shrine level's rooms only, and its split levels keep a hero who left mid turn, with its merc (`pets_relocate`), in the turn's players, so `storm_side` tests the hero's level first. Whether game.exe's near list (`FUN_00619790`) holds a neighbouring level's rooms isn't traced. Then 16 missile 62 (fireball) shots at level clvl / 5 (1..8):
   - x offset ±5k subtiles for k = 1..4 (+ when k is odd);
   - y offset 5, −10, 15, −20.
 - 21 exploding / 22 poison: `FUN_005830e0` / `FUN_00583410`.

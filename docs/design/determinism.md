@@ -67,7 +67,7 @@ input, or the transport; the World never sees it.
 | Where | What it times | Kind |
 |---|---|---|
 | `apps/d2d/main.cpp`, the frame's `now_ms` (`FrameClock::now_ms()`, `frame_clock.hpp`) | the frame clock every screen draws by; the session ticks the World from it. By default the wall (`SDL_GetTicks() - start`); `--headless --frame-clock stepping` gives one 40 ms tick a frame | game-visible through the session's mapping (above); the source is injectable |
-| `apps/d2d/main.cpp`, `std::random_device` | the map seed, when `--seed` isn't given | game-visible on purpose: game.exe makes a new seed for each game too; `--seed` fixes it |
+| `apps/d2d/main.cpp`, `std::random_device` | each new game's map seed, when `--seed` isn't given (`d2s::MapSeeds`) | game-visible on purpose: game.exe makes a new seed for each game too; `--seed` fixes it |
 | `apps/d2d/main.cpp`, `SDL_GetTicksNS` (frame start, elapsed) | the frame cap | presentation |
 | `apps/d2d/main.cpp`, the title's `SDL_GetTicks` | the title screen before the frame clock starts | presentation |
 | `apps/d2d/main.cpp`, `pad_last_ms` / `pad_now` | the gamepad cursor's speed | presentation (input) |

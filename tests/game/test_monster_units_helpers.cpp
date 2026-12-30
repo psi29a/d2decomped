@@ -10,8 +10,10 @@
 
 #include <ai/units.hpp>
 #include <gamedata.hpp>
+#include <skills.hpp>
 #include <test_data.hpp>
 #include <uniques.hpp>
+#include <world.hpp>
 
 #include <cassert>
 #include <cstddef>
@@ -88,23 +90,17 @@ d2d::test::TestData make_fixture() {
     return fixture;
 }
 
-bool run_oracle_case(const UnitHelperCase& row, d2d::test::TestData& fixture) {
+void run_oracle_case(const UnitHelperCase& row, d2d::test::TestData& fixture) {
     auto& data = fixture.data;
     if (row.kind == kKindCorpse) {
-        if (row.param0 != 1) {
-            std::printf("SKIP: %s (Monster has no unit type != 1)\n", row.name);
-            return false;
-        }
-        if (row.param1 != 0) {
-            std::printf("SKIP: %s (Monster::usable_corpse does not check MonStats2 corpse_sel or class bounds)\n", row.name);
-            return false;
-        }
         Monster mon;
+        mon.type = row.param1 == 0 ? kCorpseSelRow : row.param1 == 1 ? kNoCorpseSelRow : row.param1 == 2 ? kRowLimit : -1;
         mon.mode = mode_name(row.param2);
         mon.hit_points = 5;  // DD with hp > 0 must still be usable.
         mon.corpse_used = row.param3 != 0;
-        assert(mon.usable_corpse() == (row.want != 0));
-        return true;
+        World world(&data, -1, -1);
+        assert((mon.usable_corpse() && world.fight.corpse_takes(d2d::rules::ServerStartFunction::kCorpseBlast, mon)) == (row.want != 0));
+        return;
     }
 
     if (row.kind == kKindBlock) {
@@ -122,14 +118,10 @@ bool run_oracle_case(const UnitHelperCase& row, d2d::test::TestData& fixture) {
 
         const int got = mon.block_chance(data);
         assert(got == row.want);
-        return true;
+        return;
     }
 
     if (row.kind == kKindBoss) {
-        if (row.param0 != 1) {
-            std::printf("SKIP: %s (Monster has no unit type != 1)\n", row.name);
-            return false;
-        }
         int cls_row = kBossRow;
         if (row.param1 == 1) cls_row = kNonBossRow;
         else if (row.param1 == 2) cls_row = kRowLimit;
@@ -142,9 +134,8 @@ bool run_oracle_case(const UnitHelperCase& row, d2d::test::TestData& fixture) {
         const int divisor = mon.crush_divisor(data);
         const int expected_divisor = row.want ? 8 : 4;
         assert(divisor == expected_divisor);
-        return true;
+        return;
     }
-    return false;
 }
 
 void test_extra_checks(d2d::test::TestData& fixture) {
@@ -237,17 +228,10 @@ void test_extra_checks(d2d::test::TestData& fixture) {
 
 int main() try {
     d2d::test::TestData fixture = make_fixture();
-    std::ptrdiff_t replayed = 0;
-    std::ptrdiff_t skipped = 0;
-    for (const auto& row : kCases) {
-        if (run_oracle_case(row, fixture)) ++replayed;
-        else ++skipped;
-    }
-    assert(replayed + skipped == std::ssize(kCases));
-    assert(replayed == 15 && skipped == 5);
+    for (const auto& row : kCases) run_oracle_case(row, fixture);
     test_extra_checks(fixture);
 
-    std::printf("test_monster_units_helpers: ok (%td replayed, %td skipped + extra checks)\n", replayed, skipped);
+    std::printf("test_monster_units_helpers: ok (%td cases replayed + extra checks)\n", std::ssize(kCases));
     return 0;
 } catch (const std::exception& error) {
     std::fprintf(stderr, "test_monster_units_helpers: %s\n", error.what());

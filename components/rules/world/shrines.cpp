@@ -92,7 +92,9 @@ void shrine_recharge(const ShrineRow& shrine, std::int64_t& life, std::int64_t m
 // The gem shrine (FUN_00582c40): the first gem in the inventory with a better grade (misc.txt BetterGem)
 // that `place` puts on the ground gives that grade (FUN_00582ac0, item mode 3) and goes; one with no spot
 // stays and the next is tried. With none raised, a chipped gem, rand(6) on the player's seed.
-// ponytail: game.exe walks the inventory grid's item list (FUN_0063cd80); this is the save's item order.
+// game.exe walks the pack grid's item list (FUN_0063cd80), which each placement appends to (FUN_0063afd0 ->
+// FUN_0063af70, after FUN_0063aaf0 takes it out): the save's order as loaded, a moved gem last. d2d's `items`
+// is that order, a gem leaving it at each lift and joining its end at each put (tools/emu/pack_grid_order.py).
 GemDrop gem_shrine(const Tables& tables, const std::vector<d2s::Item>& items, Rng& seed, const std::function<bool(const std::string&)>& place) {
     for (std::size_t index = 0; index < items.size(); ++index) {
         const auto& item = items[index];

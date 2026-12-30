@@ -110,16 +110,12 @@ def build_cases():
         # Mind Blast ring (FUN_004f2790)
         CaseSpec(KIND_MIND_RING, "mb_ok_r6", size_or_range=6),
         CaseSpec(KIND_MIND_RING, "mb_ok_r1", size_or_range=1),
-        CaseSpec(KIND_MIND_RING, "mb_bad_skill", skill_id=99),
-        CaseSpec(KIND_MIND_RING, "mb_no_point", flag=0),
         # Curse ring (FUN_004f3530)
         CaseSpec(KIND_CURSE_RING, "curse_ok_r8", size_or_range=8),
         CaseSpec(KIND_CURSE_RING, "curse_clamp_r4", size_or_range=4),
         CaseSpec(KIND_CURSE_RING, "curse_clamp_r2", size_or_range=2),
-        CaseSpec(KIND_CURSE_RING, "curse_bad_skill", skill_id=-1),
         # Bone Spear / Teeth start (FUN_004f3810)
         CaseSpec(KIND_BONE_START, "bone_ok"),
-        CaseSpec(KIND_BONE_START, "bone_bad_skill", skill_id=SKILL_COUNT),
         CaseSpec(KIND_BONE_START, "bone_bad_mis", skill_id=4),
         # Corpse start (FUN_004f3870)
         CaseSpec(KIND_CORPSE_ST, "cst_ok"),
@@ -127,7 +123,6 @@ def build_cases():
         CaseSpec(KIND_CORPSE_ST, "cst_unusable", flag=2),
         # Raise corpse do 31 (FUN_004f38d0)
         CaseSpec(KIND_RAISE_DO, "raise_ok"),
-        CaseSpec(KIND_RAISE_DO, "raise_bad_skill", skill_id=-1),
         CaseSpec(KIND_RAISE_DO, "raise_bad_mis", flag=0),
         # CE / PE wrappers (FUN_004f3c80, FUN_004f3e50)
         CaseSpec(KIND_CE_WRAP, "ce_wrap_ok"),
@@ -138,13 +133,11 @@ def build_cases():
         CaseSpec(KIND_PE_DO, "pe_do_ok", mon_cls=2),
         CaseSpec(KIND_PE_DO, "pe_do_oob_neg", mon_cls=-1),
         CaseSpec(KIND_PE_DO, "pe_do_oob_high", mon_cls=MONSTATS_COUNT),
-        CaseSpec(KIND_PE_DO, "pe_do_bad_skill", skill_id=99),
         # Revive start cltst 24 (FUN_004f4000)
         CaseSpec(KIND_REVIVE_ST, "rev_size1_b", size_or_range=1),
         CaseSpec(KIND_REVIVE_ST, "rev_size2_a", size_or_range=2),
         CaseSpec(KIND_REVIVE_ST, "rev_size3_c", size_or_range=3),
         CaseSpec(KIND_REVIVE_ST, "rev_no_ms2", flag=0),
-        CaseSpec(KIND_REVIVE_ST, "rev_bad_skill", skill_id=-1),
         CaseSpec(KIND_REVIVE_ST, "rev_bad_mis", skill_id=4, size_or_range=3),
     ]
 

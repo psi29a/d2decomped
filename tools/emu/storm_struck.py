@@ -13,8 +13,9 @@
 A case is the shrine's Arg0 (`pct`) and one hero's side: the player (mode, life, room), its merc and three pets
 (mode, life, room; mode -1: none), then `noise`, 0..3 units of types 2, 3 and 4 (an object, a missile, an item) in
 the rooms. Modes are game.exe's (the player's PlrMode row: 0 DT, 0x11 DD; a monster's MonMode row: 0 DT, 0xc DD).
-A room is 0..2, the shrine's near rooms; 3, a room on the level not among them; 4 (a pet only), another level: in
-no room list at all. Life is stat 6 in 256ths. A dead player or merc (DT or DD) has life 0: d2d's tests on those
+A room is 0..2, the shrine's near rooms; 3, a room on the level not among them; 4, another level: in no room list
+the search walks. The merc is on another level with its player and only then (d2d's merc goes where its player
+goes); a pet's is its own. Life is stat 6 in 256ths. A dead player or merc (DT or DD) has life 0: d2d's tests on those
 two are life tests, outside this claim; a pet's mode is the claim and takes any life.
 
 FUN_00582da0 (ECX the shrine's context {game, the shrine object, the player who used it}, EDX its row: Arg0 +4,
@@ -38,7 +39,7 @@ FIELDS, OUTS, PETS = 17, 5, 3
 LIFE, PCT = (0, 0x7FFFFFFF), (0, 100)
 PLAYER_MODES, MONSTER_MODES = 19, 16          # PlrMode.txt / MonMode.txt rows
 PLAYER_DEAD, MONSTER_DEAD = (0, 0x11), (0, 0xC)
-NEAR, ROOMS = 3, 4                            # rooms 0..2 the near list, 3 another; 4 another level (a pet)
+NEAR, ROOMS = 3, 4                            # rooms 0..2 the near list, 3 another; 4 another level
 STORM, STAT_ADD, STAT_GET = 0x582DA0, 0x6272B0, 0x625480
 READS = {0x0, 0x10, 0xC6, 0xE8}               # the unit fields the search and the loop may read
 UNIT = 0x100
@@ -177,8 +178,10 @@ def random_case(rng):
         return [mode, life(), room]
 
     case = [rng.choice((50, 50, rng.randint(*PCT)))]
-    player = unit(PLAYER_MODES, PLAYER_DEAD, ROOMS, False)
+    player = unit(PLAYER_MODES, PLAYER_DEAD, ROOMS + 1, False)
     merc = unit(MONSTER_MODES, MONSTER_DEAD, ROOMS, True)
+    if merc[0] >= 0 and player[2] == ROOMS:       # the merc with its player on another level
+        merc[2] = ROOMS
     for dead, side in ((PLAYER_DEAD, player), (MONSTER_DEAD, merc)):
         if side[0] in dead:
             side[1] = 0
@@ -200,6 +203,10 @@ def edges():
                 out.append([50, 1, 25600, 0, -1, 0, 0, mode, life, room, -1, 0, 0, -1, 0, 0, 0])
     for pct in (0, 1, 99, 100):
         out.append([pct, 1, 25600, 0, 1, 51200, 1, 2, 5119, 2, 12, 5119, 0, 1, 1 << 20, 3, 3])
+    for mode in range(PLAYER_MODES):              # the player and its merc on another level, a pet here and one there
+        for life in (255, 256, 5119, LIFE[1]):
+            dead = mode in PLAYER_DEAD
+            out.append([50, mode, 0 if dead else life, ROOMS, 1, life, ROOMS, 1, life, 0, 1, life, ROOMS, -1, 0, 0, 1])
     return out
 
 
@@ -221,11 +228,12 @@ def parse(line):
     for k in range(2 + PETS):
         mode, life, room = case[1 + 3 * k:4 + 3 * k]
         modes, dead = (PLAYER_MODES, PLAYER_DEAD) if k == 0 else (MONSTER_MODES, MONSTER_DEAD)
-        rooms = ROOMS + 1 if k >= 2 else ROOMS
-        if not (0 if k == 0 else -1) <= mode < modes or not LIFE[0] <= life <= LIFE[1] or not 0 <= room < rooms:
+        if not (0 if k == 0 else -1) <= mode < modes or not LIFE[0] <= life <= LIFE[1] or not 0 <= room <= ROOMS:
             sys.exit(f"case out of range: {line.strip()!r}")
         if (mode < 0 and (life or room)) or (k < 2 and mode in dead and life):
             sys.exit(f"case out of range: {line.strip()!r}")
+    if case[4] >= 0 and (case[6] == ROOMS) != (case[3] == ROOMS):
+        sys.exit(f"case out of range (the merc on another level without its player, or here without them): {line.strip()!r}")
     return case
 
 

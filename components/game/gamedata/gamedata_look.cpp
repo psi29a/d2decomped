@@ -36,7 +36,8 @@ namespace d2d::game {
 // except in DT and DD (0 and 0xc) without compositeDeath, hth too for a
 // class with no row; gfxtype 2 a player of class gfxclass in the same mode
 // (GameData::transformed_look; tools/emu/save_look.py, docs/research/re/save-look.md).
-// ponytail: the sprite's weapon class is still the look bytes' (FUN_00504af0), not the form's.
+// The sprite in a gfxtype 1 state is the form's monster (Scene::disguise_anim), its COF's weapon class the
+// monster's (FUN_0064fa00 -> FUN_0064f5b0, cof_weapon_class), so the sprite's look here isn't drawn then.
 auto GameData::look_of(const std::vector<d2d::d2s::Item>& items, std::span<const std::string_view> active_states,
                        d2d::compcode::LookTarget target, int player_class, int mode,
                        std::span<const std::string_view> shifted) const -> Appearance {

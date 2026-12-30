@@ -1103,7 +1103,8 @@ array. d2d: reads the same as "Rects and units" above, cited from the decompile,
   `FUN_005adf10`, `FUN_005b01f0`, `FUN_0064ed20`. The pairing of 1 / 2 / 3 to
   point / plus / box is read from the set side and from `FUN_0064ec10`
   (plus `FUN_0064da40` and point `FUN_0064db70` for patterns 1 / 3); the
-  bodies of the three clears were not read here. d2d: not ported.
+  point and plus bodies are read below, the box body by
+  `tools/emu/coll_clear_shape3_box.py`. d2d: not ported.
 - **Point clear, `FUN_0064db70`** (ECX room, EBX x, EAX bits, stack y): the clear twin of the
   point above. The same lookup chain — `FUN_00463740` picks the cell, `FUN_0061a010` reads the
   grid — the index `(y - y0) * w - x0 + x`, then the low word of `~bits` is ANDed into
@@ -1112,6 +1113,19 @@ array. d2d: reads the same as "Rects and units" above, cited from the decompile,
   2026-12-17, three sites in two functions): the shape-1 arm of `FUN_0064eba0` at 0x64ebc4 and
   the pattern clear `FUN_0064ec10` at 0x64ec56 / 0x64ecad. **Verified**:
   `tools/emu/grid_clear_point_bits.py --mutation-check`.
+- **Plus clear, `FUN_0064da40`** (ECX room, EBX x, EDI y, stack bits, stack room again): the clear
+  twin of the plus above (`FUN_0064dc80`, the OR side). It walks five subtiles — `(x-1, y)`,
+  `(x, y)`, `(x+1, y)`, `(x, y-1)`, `(x, y+1)`, the four arms plus the centre — and repeats one
+  chain per subtile: `FUN_00463740` picks the cell, `FUN_0061a010` reads the grid, the index is
+  `(y - y0) * w - x0 + x`, then the low word of `~bits` is ANDed into `word[index]` of the array at
+  +0x20. The three guards of the chain are tested per subtile and jump past that subtile only, so a
+  missing cell skips one arm and the walk carries on with the next. Nothing is returned. The second
+  stack dword holds the room record again and the body reloads it into ECX before each lookup.
+  Callers (xref run 2026-12-28, six sites in two functions): the shape-2 arm of `FUN_0064eba0` at
+  0x64ebda, and the pattern clear `FUN_0064ec10` at 0x64ec3f / 0x64ec83 / 0x64ec9a / 0x64ecda /
+  0x64ecf1 — patterns 1 and 3 clear the box first and then call this with 0x1000 / 0x2000, and
+  pattern 5 is the plus alone. **Verified**:
+  `tools/emu/grid_clear_plus_bits.py --mutation-check`.
 - **Restamp a path's bits, `FUN_00648c30`** (path, new bits): the path is
   the unit's +0x2c record: room +0x1c, x +2, y +6 (words), the owner
   at +0x30 (its first dword is the unit type), shapes +0x44 and +0x48, the
@@ -2583,11 +2597,8 @@ three row fields (`+0x1e`, `+0x20`, `+0x22`) `andycontrol0`'s own write-up
 `FUN_004cea00` and `FUN_004b9a00`'s own bodies beyond what's cited above,
 and what the `6`/`0x14` second argument means to `FUN_004cea00`.
 
-d2d: not ported as a function; `shake.hpp`'s screen-shake and quake-loop
-volume are the parts of `andycontrol0` already ported, and `FUN_004cc950`
-said this decal-frame computation and its caller's use of the result were
-listed there under "Not done" (the control missiles' fire/debris
-visuals) — this completes that trace; no disagreement found.
+d2d: `andariel_burns` (client_shows.cpp) does `FUN_004ce850`'s work and calls
+for the floor fires and the roof (`test_client_shows`).
 
 Re-check: `python3 tools/ghidra/fn.py 004ce530 004ce850 004cecc0
 004d5310 004d4f20`; disassemble `004ce530`..`004ce649`,
@@ -2882,11 +2893,8 @@ record's `+0x1e` field and the same progress value — a frame or intensity
 pick for Andariel's death-effect decal, not traced further.
 
 Not traced: `record->+0x96`'s own meaning beyond "a bound used past
-EAX == 0x55", and `FUN_004ce850`'s own use of the returned index. d2d:
-not ported as a function; `shake.hpp`'s screen-shake and quake-loop
-volume are the parts of `andycontrol0` already ported, and this
-particular decal-frame computation is listed there under "Not done"
-(the control missiles' fire/debris visuals) rather than disagreed with.
+EAX == 0x55", and `FUN_004ce850`'s own use of the returned index. d2d: it is `andariel_burns`'s `size` (client_shows.cpp, `test_client_shows`);
+`shake.hpp` has the screen shake and quake loop.
 
 Re-check: `python3 tools/ghidra/fn.py 004cc950 004d5310`; disassemble
 `004cc950`..`004cc998` to confirm the EAX=progress/ECX=record order and

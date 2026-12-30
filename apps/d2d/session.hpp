@@ -44,6 +44,7 @@
 #include "scene.hpp"
 #include "session/host_leap.hpp"
 #include "session/host_shows.hpp"
+#include "session/lan_ignore.hpp"
 #include "session/lan_recovery.hpp"
 #include "session/unit_filing.hpp"
 #include "skills/bar.hpp"
@@ -126,6 +127,9 @@ struct StateClock {
     // Bone / Cyclone Armor's layers (States setfunc 6 / 8), by (unit key, state row): staged as the pool changes.
     struct Armor { d2d::rules::ArmorOverlays layers; int pool = -1, max = 0; std::uint32_t ticked = 0, last = 0; };
     std::map<std::pair<int, int>, Armor> armors;
+    // Setfunc 16's rows now shown and since when (a kind 3 overlay starts as it is added), by (unit key, state row).
+    struct Stacked { std::array<int, 2> rows{ -1, -1 }; std::array<std::uint32_t, 2> since{}; };
+    std::map<std::pair<int, int>, Stacked> stacked;
     std::map<int, d2d::rules::Flight> flights;                // a vulture's, by monster id
     std::map<int, std::uint32_t> splats;                      // when Duriel's death burst, by monster id
     struct Load { const GameData::MissileInfo* ball = nullptr; std::uint32_t since = 0, fired = 0; bool attacks = false; d2d::rules::Rng seed; };
@@ -188,8 +192,20 @@ inline void see_states(const Scene& scene, const Unit& unit, int key, std::span<
         seen->second.x = unit.x; seen->second.y = unit.y; seen->second.off = false;
     }
 }
+// A Maul or Feral Rage state's front and back overlay by its charges (FUN_004d9480, rules::stacked_overlay_rows);
+// each loops from when its row came on.
+inline void dress_stacks(const Scene& scene, Unit& unit, int key, const GameData::StateInfo& state, View::Stacks stacks, std::uint32_t start, StateClock* clk) {
+    const auto rows = d2d::rules::stacked_overlay_rows(state.rows, stacks.count, stacks.max);
+    auto* held = clk ? &clk->stacked[{ key, state.row }] : nullptr;
+    for (std::size_t run = 0; run < rows.size(); ++run) {
+        const int row = rows[run];
+        if (held && held->rows[run] != row) { held->rows[run] = row; held->since[run] = clk->now; }
+        if (row >= 0 && std::size_t(row) < scene.overlay_rows.size() && scene.overlay_rows[std::size_t(row)])
+            unit.overs.push_back({ scene.overlay_rows[std::size_t(row)], held ? held->since[run] : start, false });
+    }
+}
 // The unit's state overlays and colour shift by its states' names; `clk` times those that play once or wait.
-inline void dress(const Scene& scene, Unit& unit, int key, std::span<const std::string_view> names, StateClock* clk, std::pair<int, int> armor = { -1, 0 }) {
+inline void dress(const Scene& scene, Unit& unit, int key, std::span<const std::string_view> names, StateClock* clk, std::pair<int, int> armor = { -1, 0 }, View::Stacks stacks = {}) {
     StateClock::Auras* auras = nullptr;
     if (clk) see_states(scene, unit, key, names, *clk);
     if (clk) {
@@ -222,6 +238,7 @@ inline void dress(const Scene& scene, Unit& unit, int key, std::span<const std::
         }
         const StateClock::Seen since = clk ? clk->seen.at({ key, &state }) : StateClock::Seen{};
         if (clk && dress_armor(scene, unit, key, state, armor, *clk)) continue;
+        if (state.set_func == 16) { dress_stacks(scene, unit, key, state, stacks, since.start, clk); continue; }
         for (std::size_t row = 0; row < state.over.size(); ++row) {
             const bool kind8 = auras && state.aura && row < 2;   // shown only while its state's turn
             const bool casting = clk && row < 2 && clk->now - since.start < since.wait;
@@ -291,6 +308,18 @@ inline std::vector<std::string_view> player_states(const Scene& scene, const Vie
     else if (view.aura > 0) if (const auto* skill = scene.skills.get(view.aura)) out.push_back(skill->aurastate);
     if (const auto state = d2d::rules::shrine_state(view.boost_code); !state.empty()) out.push_back(state);   // its overlays
     return out;
+}
+// A joined game's Maul or Feral Rage charges on a player's unit (FUN_004d9480): its state list's stat 0xa9 and the
+// skill's calc2 at the list's level (stats 0x15e / 0x15f).
+inline View::Stacks host_stacks(const Scene& scene, const NetGame::Unit& unit) {
+    for (const auto& [row, held] : unit.charged_states) {
+        if (row < 0 || std::size_t(row) >= scene.state_names.size()) continue;
+        const auto state = scene.states.find(scene.state_names[std::size_t(row)]);
+        const auto* skill = scene.skills.get(held.skill);
+        if (skill && state != scene.states.end() && state->second.set_func == 16)
+            return { held.charges, d2d::rules::eval_calc(scene.skills, skill->calc[1], {}, skill->id, held.level) };
+    }
+    return {};
 }
 constexpr std::uint32_t kPortalOpenMs = 15 * 40 * 256 / 200;
 // Whether either hand's skill takes a pet of ours / of our party (Skills.txt TargetPet, TargetAlly).
@@ -583,6 +612,8 @@ struct ClientSession {
     std::optional<d2d::net::lan::Client> lan_client;
     // A d2d-to-d2d LAN game, hosting or joined: a multiplayer game (the wide mini-panel, the Party screen).
     [[nodiscard]] bool lan_game() const { return lan_host.has_value() || lan_client.has_value(); }
+    // A LAN game's squelched names on this screen (session/lan_ignore.hpp); a joined game.exe host's are NetGame's.
+    d2d::rules::IgnoreList lan_ignored;
     // A Party screen click in a LAN game: its command to the host (World::party_action).
     void lan_party_click(const PartyPanel::Click& click);
     std::string lan_lost;                         // why the host's game ended for us ("" while it's on)
@@ -929,6 +960,7 @@ struct ClientSession {
     bool  cube_open = false;               // right-click the Horadric Cube item
     bool  transmute_down = false;          // its Transmute button held (FUN_0048a190)
     bool  stash_was_open = false, cube_was_open = false;   // at the last report_storage_closes
+    int   waypoint_was_npc = -1;           // the waypoint panel's object then, -1 shut
     d2d::rules::TransmuteFlash transmute_flash;
     std::vector<std::uint32_t> transmute_flash_items;      // the ids of the staff or Khalim's Will in the Cube last frame
     bool  transmute_flash_items_known = false;              // that list taken once: what a loaded save holds flashes nothing

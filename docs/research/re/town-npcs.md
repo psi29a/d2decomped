@@ -329,9 +329,9 @@ hooked; `--mutation-check` 6 ways).
   Meshif {3}, Tyrael's branch {5}), `FUN_00546ac0` ({4}, the hellgate) and
   `FUN_005b4a80` (the classic Diablo end); `FUN_0058e740` (the last portal,
   {7}) sets it after its own `FUN_00535060` answered 0 and
-  `FUN_00554190`. `FUN_005b5880` (Tyrael's portal, OperateFn 73) writes no
-  +0x4c and sends no 0x61 (disassembled 0x5b5880..0x5b58d6): d2d's `movie = 5`
-  at that portal (act4.cpp) has no counterpart there; not changed.
+  `FUN_00554190`. So does `FUN_005b5880` (Tyrael's portal, OperateFn 73), the
+  first time (word 0x1c bit 0 clear), with a client (`FUN_005531c0`) not busy:
+  0x5b5941..0x5b5980, +0x4c = 1, S->C 0x5d {0x17, 2} and 0x61 {5}.
 - **It is cleared** by C->S 0x48 (`FUN_0054c590`, names.tsv): an answer 2 when
   already 0, else `FUN_005350b0` (+0x4c = 0, fatal "line 0x1c7" if it was 0).
 - **Callers** (game-calls.tsv): the NPC talk (`FUN_00548b00` case 1 and
@@ -342,8 +342,13 @@ hooked; `--mutation-check` 6 ways).
   others.
 - **d2d** (`World::player_busy`, components/game/world/busy.cpp): the hand,
   the player listed among an NPC's talkers on its level (the talk's
-  interaction), `Player::storage_open` (the stash, off at cmd::CloseStorage)
-  and `Player::cutscene`. Used at the NPC talk's gate (`TalkGate::busy`:
+  interaction), `Player::storage_open` (the stash, off at cmd::CloseStorage),
+  `Player::waypoint_open` (set as the panel opens, never for a busy player;
+  off at cmd::Waypoint, level 0 the panel shut with no travel),
+  `Player::cube_open` (cmd::UseItem on the Cube, which ends the stash's and
+  does nothing for a player busy otherwise; off at cmd::CloseStorage of the
+  Cube) and `Player::cutscene` (`tests/game/test_panel_interactions.cpp`).
+  Used at the NPC talk's gate (`TalkGate::busy`:
   with the player already listed even the same NPC's second click is refused,
   as the original's) and the visitor's busy test. `World::start_movie` sets
   that player's flag and `movie` unless the flag is set already, at Warriv's and
@@ -351,8 +356,8 @@ hooked; `--mutation-check` 6 ways).
   their `movie` was taken: d2d's screen plays the video between two ticks, so
   that tick is its C->S 0x48. The last portal (act5.cpp) sets both for its
   taker. **Not ported:** the classic end's (the game closes), a LAN joiner's
-  movie (d2d's view carries none), the other interactions (waypoint, orifice,
-  trade, Cube) and the pickup callers' busy tests.
+  movie (d2d's view carries none), the other interactions (orifice,
+  trade) and the pickup callers' busy tests.
 
 ## Checked
 

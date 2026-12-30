@@ -25,6 +25,7 @@
 #include <span>
 #include <stdexcept>
 #include <string>
+#include <unordered_map>
 #include <utility>
 #include <vector>
 
@@ -57,6 +58,78 @@ std::vector<std::byte> make_save(std::uint32_t version, const char* name,
 bool throws(const std::vector<std::byte>& bytes) {
     try { d2d::d2s::parse_header(bytes); } catch (const std::runtime_error&) { return true; }
     return false;
+}
+
+constexpr std::size_t kItemLevelBit = 143;  // 7 bits; the writer's order (d2s_write.hpp) for a three-letter code
+
+template <class Visit>
+void each_own_item_level(std::vector<std::byte>& bytes, const d2d::d2s::ItemTables& item_tables, Visit visit) {
+    const std::size_t items_at = d2d::d2s::parse_stats(bytes, item_tables).items_at;
+    const int count = int(bytes[items_at + 2]) | int(bytes[items_at + 3]) << 8;
+    d2d::d2s::detail::Bits bits{ bytes, (items_at + 4) * 8, d2d::d2s::detail::save_version(bytes) };
+    for (int index = 0; index < count; ++index) {
+        const std::size_t level_at = bits.pos + kItemLevelBit;
+        const auto item = d2d::d2s::detail::item(bits, item_tables);
+        if (item.simple) continue;
+        std::uint32_t word = 0;
+        std::memcpy(&word, bytes.data() + level_at / 8, 4);
+        word = (word & ~(0x7fu << (level_at % 8))) | std::uint32_t(visit(item.ilvl)) << (level_at % 8);
+        std::memcpy(bytes.data() + level_at / 8, &word, 4);
+    }
+}
+
+void sum_up(std::vector<std::byte>& bytes) {
+    const std::uint32_t checksum = d2d::d2s::save_checksum(bytes);
+    std::memcpy(bytes.data() + 0x0C, &checksum, 4);
+}
+
+d2d::d2s::Item worn_item(const char* code, int slot, int durability, int defense = -1) {
+    d2d::d2s::Item item;
+    item.code = code;
+    item.location = 1;
+    item.slot = slot;
+    item.ilvl = 1;
+    item.identified = true;
+    item.defense = defense;
+    item.max_durability = item.durability = durability;
+    return item;
+}
+
+// A dressed character of each class with a dressed merc, and one as d2d wrote it before December 2026, its gear's
+// level 0.
+std::vector<std::pair<std::string, std::vector<std::byte>>> made_saves(const d2d::d2s::ItemTables& item_tables, const std::vector<d2d::compcode::Entry>& comp,
+                                                                       const std::unordered_map<std::string, d2d::compcode::Piece>& pcs) {
+    std::vector<d2d::d2s::Item> gear{ worn_item("cap", 1, 12, 3), worn_item("hax", 4, 28), worn_item("lbt", 9, 12, 2) };
+    const std::vector<d2d::d2s::Item> merc_gear{ worn_item("cap", 1, 12, 3) }, no_corpse;
+    gear[1].uid = 0x9a94;                              // its bytes in the save spell "JM", as an item's start does
+    std::vector<d2d::compcode::Worn> worn;
+    for (const auto& item : gear) worn.push_back({ item.slot, item.code });
+    std::vector<std::pair<std::string, std::vector<std::byte>>> saves;
+    for (int cls = 0; cls < 7; ++cls) {
+        d2d::d2s::Header header;
+        header.name = "Class" + std::string(1, char('A' + cls));
+        header.cls = std::uint8_t(cls);
+        header.level = 1;
+        header.status = 0x20;
+        header.difficulty = { 0x80, 0, 0 };
+        header.appearance = d2d::compcode::look(comp, pcs, worn, d2d::compcode::LookTarget::save);
+        header.tints = d2d::compcode::tints(pcs, worn);
+        header.merc_seed = 0x5c096f0e;
+        header.merc_type = 8;
+        d2d::d2s::Stats stats;
+        stats.values[d2d::d2s::kLevel] = 1;
+        stats.values[d2d::d2s::kVit] = 20;
+        stats.values[d2d::d2s::kLife] = stats.values[d2d::d2s::kMaxLife] = 50 << 8;
+        saves.emplace_back(header.name, d2d::d2s::write_save({}, header, stats, gear, item_tables, &no_corpse, &merc_gear));
+    }
+    auto older = saves.front();
+    older.first = "Older";
+    int zeroed = 0;
+    each_own_item_level(older.second, item_tables, [&](int level) { assert(level == 1); ++zeroed; return 0; });
+    assert(zeroed == int(gear.size()));
+    sum_up(older.second);
+    saves.push_back(std::move(older));
+    return saves;
 }
 
 }  // namespace
@@ -387,8 +460,8 @@ int main() try {
         namespace fs = std::filesystem;
         const fs::path mpq_dir = mpq_env ? fs::path(mpq_env)
             : fs::path(std::getenv("HOME") ? std::getenv("HOME") : "") / "Workspace/private/diablo2";
-        if (!saves_env || !patch_env || !fs::exists(mpq_dir / "d2data.mpq")) {
-            std::printf("SKIP real items: set D2_SAVES_DIR and D2_PATCH_INSTALLER\n");
+        if (!patch_env || !fs::exists(mpq_dir / "d2data.mpq")) {
+            std::printf("SKIP: real items need D2_MPQ_DIR and D2_PATCH_INSTALLER\n");
         } else {
             d2d::mpq::Stack stack;
             stack.push_installer(patch_env);                // ItemStatCost.txt is 1.14d-only
@@ -412,12 +485,18 @@ int main() try {
                 col("SetItems", "chrtransform", false), col("MagicPrefix", "transformcolor", true),
                 col("MagicSuffix", "transformcolor", true), col("AutoMagic", "transformcolor", true),
                 d2d::compcode::gem_colours(tab("ItemTypes"), tab("misc"), tab("gems")) };
-            int saves = 0, merc_gear = 0;
-            for (const auto& entry : fs::directory_iterator(saves_env)) {
-                if (entry.path().extension() != ".d2s") continue;
-                std::ifstream file(entry.path(), std::ios::binary);
-                std::vector<char> raw{std::istreambuf_iterator<char>(file), {}};
-                const auto bytes = std::as_bytes(std::span(raw));
+            // Your own saves too, from D2_SAVES_DIR.
+            std::vector<std::pair<std::string, std::vector<std::byte>>> saves = made_saves(item_tables, comp, pcs);
+            if (saves_env)
+                for (const auto& entry : fs::directory_iterator(saves_env)) {
+                    if (entry.path().extension() != ".d2s") continue;
+                    std::ifstream file(entry.path(), std::ios::binary);
+                    const std::vector<char> raw{std::istreambuf_iterator<char>(file), {}};
+                    const auto bytes = std::as_bytes(std::span(raw));
+                    saves.emplace_back(entry.path().filename().string(), std::vector<std::byte>(bytes.begin(), bytes.end()));
+                }
+            int merc_gear = 0;
+            for (const auto& [save_name, bytes] : saves) {
                 const auto stats = d2d::d2s::parse_stats(bytes, item_tables);
                 const auto hdr = d2d::d2s::parse_header(bytes);
                 assert(stats.get(d2d::d2s::kLevel) == hdr.level);      // two copies agree
@@ -449,7 +528,7 @@ int main() try {
                     // The tints too (compcode::tints).
                     const auto tints = d2d::compcode::tints(pcs, worn);
                     for (std::size_t layer = 0; layer < 16; ++layer)
-                        if (tints[layer] != hdr.tints[layer]) std::printf("tint %s layer %zu: %02x, save %02x\n", entry.path().filename().string().c_str(), layer, tints[layer], hdr.tints[layer]);
+                        if (tints[layer] != hdr.tints[layer]) std::printf("tint %s layer %zu: %02x, save %02x\n", save_name.c_str(), layer, tints[layer], hdr.tints[layer]);
                     assert(tints == hdr.tints);
                 }
                 int equipped = 0;
@@ -461,17 +540,18 @@ int main() try {
                     if (item.quality == 5) assert(item.set_id >= 0);
                 }
                 assert(items.size() > 0 && (equipped > 0 || d2d::d2s::parse_corpse(bytes, item_tables).has));   // a death leaves the worn on the corpse
-                // Written back (d2s_write.hpp), the same bytes. d2d's own saves
-                // from before d2d wrote game.exe's +0x34 (0xffffffff) mend.
+                // Written back (d2s_write.hpp), the same bytes. d2d's own saves from before it
+                // wrote game.exe's +0x34 (0xffffffff) and item levels (FUN_0062fff0: 1..99) mend.
                 const auto again = d2d::d2s::write_save(bytes, hdr, stats, items, item_tables);
                 std::vector<std::byte> expected(bytes.begin(), bytes.end());
+                assert(expected.size() > 0x38);
                 std::memset(expected.data() + 0x34, 0xff, 4);
-                const std::uint32_t checksum = d2d::d2s::save_checksum(expected);
-                std::memcpy(expected.data() + 0x0C, &checksum, 4);
+                each_own_item_level(expected, item_tables, [](int level) { return std::clamp(level, 1, 99); });
+                sum_up(expected);
                 if (again.size() != expected.size() || !std::equal(again.begin(), again.end(), expected.begin())) {
                     std::size_t offset = 0;
                     while (offset < std::min(again.size(), expected.size()) && again[offset] == expected[offset]) ++offset;
-                    std::printf("%s: written back differs at 0x%zx (sizes %zu / %zu)\n", entry.path().filename().string().c_str(),
+                    std::printf("%s: written back differs at 0x%zx (sizes %zu / %zu)\n", save_name.c_str(),
                                 offset, again.size(), bytes.size());
                     assert(false);
                 }
@@ -504,7 +584,6 @@ int main() try {
                     assert(st3.get(d2d::d2s::kGold) == 12345 && d2d::d2s::parse_header(written).level == 97);
                     assert(d2d::d2s::save_checksum(written) == [&] { std::uint32_t stored; std::memcpy(&stored, written.data() + 0x0C, 4); return stored; }());
                 }
-                ++saves;
             }
             // A character made in d2d (no file yet): a fresh header.
             {
@@ -573,8 +652,8 @@ int main() try {
                 const auto first_save = d2d::d2s::write_save(converted, hired, fresh_stats, { std::move(axe) }, item_tables, &no_corpse, &merc_worn, &golem);
                 assert(d2d::d2s::parse_merc_items(first_save, item_tables).size() == 1 && d2d::d2s::parse_golem(first_save, item_tables).item);
             }
-            std::printf("items: %d real saves parsed, %d merc items\n", saves, merc_gear);
-            assert(saves > 0);
+            assert(merc_gear > 0);
+            std::printf("items: %zu saves parsed, %d merc items\n", saves.size(), merc_gear);
         }
     }
 
