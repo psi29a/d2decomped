@@ -218,10 +218,17 @@ def sweep(width, height):
             cmd("debug kill")
 
 
+def click_line(line):
+    """Click on a line of `menu`'s. A menu takes no click in its first 80 ms (kMenuDeafMs), and `until`
+    can see it before that."""
+    time.sleep(0.15)
+    cmd(f"click {line[1]} {line[2]}")
+
+
 def menu_pick(text):
     line = [l.split("\t") for l in cmd("menu").splitlines() if l.startswith(text + "\t")]
     assert line, f"no {text!r} in the menu: {cmd('menu')!r}"
-    cmd(f"click {line[0][1]} {line[0][2]}")
+    click_line(line[0])
 
 
 def use_item_panel(x, y):
@@ -246,7 +253,7 @@ def service(name, slot, done, what):
     assert item, f"nothing worn in slot {slot}"
     open_menu(name)
     line = [l.split("\t") for l in cmd("menu").splitlines() if "\t" in l][-2]
-    cmd(f"click {line[1]} {line[2]}")
+    click_line(line)
     x, y = cmd(f"debug itemat {item.group(2)}").split()[1:3]
     use_item_panel(x, y)
     until(what, done)
@@ -286,7 +293,7 @@ def topic(name):
         raise AssertionError(f"{name}: no talk submenu; menu was {first!r}, now {cmd('menu')!r}, {cmd('debug quest 6 show')}")
     topics = [l.split("\t") for l in cmd("menu").splitlines()[1:] if l.split("\t")[0] not in ("talk", "introduction", "gossip", "cancel", "ok")]
     assert topics, f"{name} has no quest topic: {cmd('menu')!r}"
-    cmd(f"click {topics[0][1]} {topics[0][2]}")
+    click_line(topics[0])
     until(f"{name} speaks", lambda: state()["speech"] != "0")
     cut_speech(name)
 
@@ -438,7 +445,7 @@ def act1():
     assert any(l.split("\t")[0].lower().startswith(("go east", "east")) for l in cmd("menu").splitlines()), f"no way east: {cmd('menu')!r}"
     print("OK: Sisters to the Slaughter (Warriv offers the way east)")
     east = [l.split("\t") for l in cmd("menu").splitlines() if l.split("\t")[0].lower().startswith(("go east", "east"))]
-    cmd(f"click {east[0][1]} {east[0][2]}")
+    click_line(east[0])
     until("the caravan lands in Lut Gholein", lambda: level() == 40, 30)
     assert "through Warriv's caravan" in log_text(), "no caravan arrival logged"
     print("OK: Warriv's caravan lands in Lut Gholein")
