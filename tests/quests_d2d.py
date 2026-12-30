@@ -834,8 +834,13 @@ def act4():
     for seal in seals:
         cmd(f"debug warp {seal[1]} {seal[2]}"); time.sleep(0.5)
         cmd(f"debug operate {seal[0]}")
-        kill_until("its boss dead", lambda: True, 1)
-    kill_until("the seals broken", lambda: "the seals are broken" in log_text())
+    # Each boss comes about a second after its seal, Lord De Seis two rooms off: with no one near him his room is freed and he's
+    # put away (FUN_005431f0), so go to each and kill it there.
+    def kill_bosses():
+        for boss in [row for row in alive() if row[7] == "superunique"]:
+            cmd(f"debug warp {int(float(boss[1]))} {int(float(boss[2]))}"); time.sleep(0.5); cmd("debug kill")
+        return "the seals are broken" in log_text()
+    until("the seals broken", kill_bosses, 30)
     # The release's quake (shake.hpp: 6 to 10 s) and taunt (10 s) come before Diablo does.
     until("Diablo arrival's quake reaches the camera and loop", quake_on, 10)
     until("Diablo arrival's remaining-frame taunt", lambda: any(row.split(':')[0] == '4638' for row in state()['sfx'].split(',')), 10)

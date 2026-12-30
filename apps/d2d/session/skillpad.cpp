@@ -15,6 +15,7 @@
 #include "skills/portal.hpp"
 #include "skills/tree.hpp"
 
+#include <client_ask.hpp>
 #include <d2s_items.hpp>
 #include <level_ids.hpp>
 #include <log.hpp>
@@ -148,6 +149,20 @@ auto ClientSession::present_skill_pad() -> void {
     ensure_skill_sheet(focused().character.name);
     skillbar.panel_shortcuts_open = mini.open && !(left_panel_open() && mini_right());
     skillbar.hand_status = view.hand_status;
+    // Each icon's status, asked on the screen's player as game.exe's client does: a joined game.exe game's as its
+    // click is (net.cpp), our own World's and a co-op partner's with that player acting.
+    if (lan_client) skillbar.status = {};
+    else skillbar.status = [this](int skill, const d2d::game::ChargedSkill& entry) {
+        constexpr int kSkillDelayState = 121;
+        if (net_game)
+            return d2d::game::client_status(world.fight, skill, entry, std::ranges::contains(net_game->self_states, kSkillDelayState), net_skill_guard, world_ms);
+        auto& before = *world.actor;
+        auto& owner = focused();
+        world.act_as(owner);
+        const int asked = d2d::game::client_status(world.fight, skill, entry, owner.skill_delay > world_ms, 0, world_ms);
+        world.act_as(before);
+        return asked;
+    };
     skillbar.in_town = level && d2d::rules::level_ids::is_town(level->id);
     skillbar.portal_available = portal_tome(focused().character.name) >= 0 && level && !skillbar.in_town;
     skillbar.mode_on = !game_menu.open && !controls.open

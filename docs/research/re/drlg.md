@@ -1649,7 +1649,9 @@ status, links +0x1c / +0xe8; FUN_0061b210 moves it).
   groups, no monsters. FUN_00542b40 remakes the stored units instead:
   monsters through FUN_005424f0 (a superunique by FUN_005a4440,
   superuniques.md), everything else through FUN_005557d0 with its stored
-  mode. An object whose objects.txt row has +0x167 & 0x20 catches up on
+  mode. A monster stands: the mode it's made in is 1 (NU, 0x542584), or 0xc
+  (DD, 0x54258c) for one parked in mode 0 or 0xc (record +0x18 bit 4, set at
+  0x54244a), so none comes back mid-swing (d2d: `Fight::put_away`). An object whose objects.txt row has +0x167 & 0x20 catches up on
   the frames it was away, one FUN_005417d0 event per step it missed.
   Not traced: whether the remakes step the game seed.
 - Proven by the emulator: the preset units come out the same whether the
@@ -1670,7 +1672,7 @@ kept (it keeps ageing and goes the sweep after the pair closes), and a town or
 the Summit goes only while none of its rooms is in a player's depth-1 near
 set (d2d's status below 2; a room not in that set is past status 1).
 ponytail: d2d does not yet draw a new room1 seed on the return, pins no
-red or quest portal's room (its other `FUN_0061aed0` callers), and keeps live units in the level instead of storing/remaking them. game.exe frees a
+red or quest portal's room (its other `FUN_0061aed0` callers), and stops a freed room's monsters in the level instead of storing and remaking them (inactive-monsters.md). game.exe frees a
 room about 5 s after the last player moves 2+ rooms away, and rebuilds it on
 return, with a new room1 seed, its edge tiles re-laid against the rooms
 up then, and its units restored from storage. d2d lays a room as it comes
@@ -2640,7 +2642,7 @@ The rest weren't compared here.
 |---|---|---|
 | `FUN_00642230` | the Act 2 boss tomb (act +0x94), through `FUN_0061aeb0` | `Act2::join` (`roll_act2_tombs(...).boss`), `components/game/world/quests/act2.cpp` |
 | `FUN_00642630` | a level's first room holding the point, half-open (`FUN_0066b980`) | `room_holding`, `components/game/gamedata/gamedata.cpp` |
-| `FUN_00642750` | LevelDefs +0x34, the level type the automap's lookup keys on (`FUN_00457cf0`) | `automap_cel`, `apps/d2d/panels/panels.cpp` |
+| `FUN_00642750` | LevelDefs +0x34, the level type the automap's lookup keys on (`FUN_00457cf0`) | `automap_cel`, `apps/d2d/panels/automap.cpp` |
 | `FUN_00642860` | a level's Vis / Warp node from LevelDefs +0x48 / +0x68 | `level_vis`, `components/drlg/outdoor_data.cpp` |
 | `FUN_00642a00` | the act's client flag (+0x8c bit 0): `FUN_0061b920`'s ring steps every 5th frame with it, else 7th; d2d has only the client's ring (5), not the flag-clear branch | `step_client_ring`, `components/game/gamedata/gamedata.cpp` |
 | `FUN_00642bb0` | the act's level with that id, made (`FUN_00642ae0`) when there is none | `GameData::level` |

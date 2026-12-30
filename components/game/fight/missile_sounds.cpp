@@ -38,7 +38,6 @@ static void birth_cue(Fight& fight, const Missile& missile, std::uint32_t now_ms
 // first stopping one playing on it (no do-9 row has a TravelSound); do 51's recycler blast at its birth
 // (missiles_update).
 // Molten Boulder's (do 47, FUN_004d5950) as each bounce comes off its count (FUN_004da320).
-// ponytail: the Andariel control's columns (0x4d5310 -> 0x4ce850 at age 0x13b) aren't made.
 auto Fight::flight_sounds(std::uint32_t now_ms) -> std::vector<Flying> {
     std::vector<Flying> flying;
     for (auto& missile : missiles) {

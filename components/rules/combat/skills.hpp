@@ -83,6 +83,7 @@ enum class ServerStartFunction : int {
     kRaiseSkeleton = 15,          // LAB_005c3070: a corpse rules::raise_takes passes
     kPoisonDagger = 16,            // FUN_005c30a0
     kCorpseBlast = 17,             // LAB_005c31c0: Corpse / Poison Explosion, a corpse rules::blast_takes passes
+    kBonePrison = 19,              // LAB_005c3270: a target unit whose room isn't a town's
     kRevive = 21,                  // LAB_005c3350: a corpse rules::revive_takes passes
     kChargeUp = 23,                // the Assassin's charge-ups (FUN_005d3490 hits)
     kDragonTalon = 24,             // FUN_005d5970: calc1 kicks

@@ -40,6 +40,7 @@
 #include <string>
 #include <string_view>
 #include <unordered_map>
+#include <unordered_set>
 #include <utility>
 #include <vector>
 
@@ -160,6 +161,7 @@ struct Fight {
         int strafe_left = 0, strafe_at = -1;       // Strafe's arrows to come (one a restarted swing) and the next one's target
         int channel = -1, last_frame = -1;     // Inferno's skill while its cast lasts
         int blade_wait = 0;                    // Blade Fury throws once the frame is past it (the skill entry's +0x18)
+        int blade_count = 0;                   // and the client's own frames to its next blade (blade_throw)
         bool channel_armed = false;            // its do has run once (the skill entry's +0x18, FUN_005c8ca0): a flame each do from then
         // The monster being attacked (walked up to, then struck), the player's
         // non-walking mode (A1 attack, GH get-hit, BL block, DT dying, DD dead;
@@ -531,6 +533,8 @@ struct Fight {
     std::unordered_map<const Level*, std::vector<Monster>> kept;   // the other levels', while the player is away
     std::unordered_map<const Level*, std::vector<Missile>> kept_missiles;   // a level's in flight while another has its turn (World::swap_to)
     std::unordered_map<const Level*, std::vector<Missile>> kept_pending;    // and its `pending`
+    std::unordered_map<const Level*, std::uint32_t> fought_at;     // when each level last had its frame, ms (stand_down)
+    std::unordered_set<const Level*> away_on;                      // the levels with monsters put away (bring_back)
     Spawning spawning;                                   // the game's rooms in play and what they spawned (new_game)
     std::vector<Missile> missiles;         // in flight in the Blood Moor
     int missile_sounds = 0;                // the last Missile::sound handed out
@@ -640,6 +644,8 @@ struct Fight {
     [[nodiscard]] int cast_light(const d2d::rules::Skill& skill) const;   // the caster's light from its start to its do
     void light_monster_cast(Monster& monster, const d2d::rules::Skill& skill) const;
     void sanctuary_gleams(std::uint32_t now_ms);
+    void town_sights(std::uint32_t now_ms);   // a town's frame of the state functions' sights
+    void blade_sights(std::uint32_t now_ms);  // a client frame of the actor's Blade Fury, its blades the client's own
     void falling_rock(const d2d::rules::Skill& skill, int lvl, float x, float y, std::uint32_t now_ms);
     void release_sights(const d2d::rules::Skill& skill, int lvl, int radius, float x, float y, std::uint32_t now_ms);
     [[nodiscard]] bool dead() const;
@@ -1479,6 +1485,11 @@ struct Fight {
     // The player went to `to`: an outdoor level's monsters come back, the last one's are kept as they were;
     // nothing in flight follows.
     void enter(const Level* destination);
+    // Back on a level no player was on for a while: a swing or a cast that ran out meanwhile is over, and struck no one.
+    void stand_down(std::uint32_t now_ms);
+    // Rooms just freed (sweep_idle_rooms), and rooms up again: their monsters put away, and back.
+    void put_away(std::span<const std::pair<const Level*, std::size_t>> freed, std::uint32_t frame, std::uint32_t now_ms);
+    void bring_back(std::uint32_t frame);
     // Another level's turn (lan-host stage 9, World::swap_to): its monsters
     // and missiles in, this one's kept, nobody's target dropped.
     void take_turn(const Level* destination);

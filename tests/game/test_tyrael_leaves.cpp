@@ -6,6 +6,9 @@
 // then FUN_00553380(player, 0x36)); one without it hears nothing. His think
 // (World::tyrael_frame, each frame of the Lair's turn) waits while a player is
 // within 12 subtiles of him. He goes in mode 0 (FUN_005ddfc0): DT, then DD.
+// A game joined done (data +0x3d, LAB_0059d4f0 at 0x59d5a4) has him still
+// there, and he goes at his first think, however near a player stands
+// (FUN_0059df50 returns before the sweep); the load has cleared bit 13.
 
 #include <ai.hpp>
 #include <character.hpp>
@@ -112,6 +115,28 @@ int main() try {
     world.elsewhere.clear();
     world.split_levels = false;
     std::printf("OK: a player arrived from another turn keeps him\n");
+    // A game joined with the quest done: still there, gone at his first think beside a player, unheard.
+    d2d::rules::quest::set(character.header.quests[0], Tombs::kQuest, 0);
+    d2d::rules::quest::set(character.header.quests[0], Tombs::kQuest, 13);   // the load drops it (FUN_0065c4d0)
+    World done(&*data, -1, -1);
+    done.enter(character);
+    assert(!done.tombs.open && done.tombs.tyrael_done && !done.tombs.tyrael_gone);
+    populate_level(*data, done.fight.spawning, *lair);
+    done.level = lair;
+    done.npc_states = npc_start(*lair);
+    const auto slot = std::size_t(tyrael - lair->npcs.begin());
+    assert(!done.npc_states[slot].hidden && done.npc_states[slot].mode != "DT");
+    done.actor->player.x = tyrael->x + 1;
+    done.actor->player.y = tyrael->y;
+    done.actor->talking[0] = int(slot);                                 // in a talk (FUN_00572dc0): he waits
+    done.tyrael_frame();
+    assert(!done.tombs.tyrael_gone);
+    done.actor->talking[0] = -1;
+    done.cues.due.clear();
+    done.tyrael_frame();
+    assert(done.tombs.tyrael_gone && done.npc_states[slot].mode == "DT");
+    assert(std::ranges::count(done.cues.due, voice->second, &Cues::Cue::sound) == 0);
+    std::printf("OK: a game joined done has him go at his first think, unheard\n");
     return 0;
 } catch (const std::exception& error) {
     std::fprintf(stderr, "%s\n", error.what());

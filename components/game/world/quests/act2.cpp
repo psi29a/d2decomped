@@ -19,6 +19,7 @@
 #include <object_ids.hpp>
 #include <optional>
 #include <outdoor_data.hpp>
+#include <quest_music.hpp>
 #include <quests.hpp>
 #include <rules.hpp>
 #include <shake.hpp>
@@ -111,7 +112,6 @@ auto World::act2_said(int hc_idx, int message_string) -> void {
         } else if (heard.take_staff) {
             for (const char* code : { "hst", "vip", "msf" }) take_carried(code);
         }
-        if (hc_idx == d2d::rules::ArcaneQuest::kDrognan || hc_idx == d2d::rules::ArcaneQuest::kJerhyn) show_palace();   // the guard steps aside
         if (staff.said(quests(), hc_idx, message_string, actor->id)) take_carried("tr1");   // the scroll read: it goes
     }
 
@@ -128,7 +128,8 @@ auto World::act2_quest_step() -> void {
 
 // Tyrael's think (NpcStationary, FUN_005e73a0), each frame of the Lair's
 // turn: once his portal is open (FUN_0059df50: record +0xf) and no player is
-// within 12 of him (FUN_006416d0, the sweep at 0x59df30), not in a talk
+// within 12 of him (FUN_006416d0, the sweep at 0x59df30), or at once in a game
+// joined done (+0x3d returns before the sweep), and not in a talk
 // (FUN_005e7350: FUN_00572dc0 0, then mode 0), he leaves (FUN_005ddfc0 mode
 // 0: npc_collapse, DT then DD), for good; every player (FUN_0059c750 -> FUN_005537d0) with the quest's
 // bit 13 gets unit event 0x36, act2_complete_tombs (LAB_0059c710).
@@ -156,13 +157,14 @@ auto World::tyrael_frame() -> void {
                 break;
             }
         }
-        if (!tombs.tyrael_portal || tombs.tyrael_gone) return;
+        if (!(tombs.tyrael_portal || tombs.tyrael_done) || tombs.tyrael_gone) return;
         for (std::size_t i = 0; i < level->npcs.size() && i < npc_states.size(); ++i) {
             const auto& npc = level->npcs[i];
             if (npc.hc_idx != d2d::rules::SevenTombsQuest::kTyrael) continue;
             // Every player on the Lair: this turn's, and one ticked in an earlier turn that came here since (elsewhere).
             const auto holds = [&](const Player& player) {
-                return level_of(player) == level && (player.talking[0] == int(i) || std::hypot(npc.x - player.player.x, npc.y - player.player.y) * 5 < 12);
+                if (level_of(player) != level) return false;
+                return player.talking[0] == int(i) || (!tombs.tyrael_done && std::hypot(npc.x - player.player.x, npc.y - player.player.y) * 5 < 12);
             };
             const bool held = std::ranges::any_of(players, [&](const auto& player) { return holds(*player); })
                            || std::ranges::any_of(elsewhere, [&](const Player* player) { return holds(*player); });
@@ -260,6 +262,33 @@ auto World::act2_update() -> void {
                 if (d2d::rules::quest_log_goes_to(player->character.header.quests[difficulty], quest)) player->events.push_back(ev::QuestNews{ quest, *log });
             }
         }
+    }
+
+// FUN_0059a7e0 walks every player in the game (FUN_005537d0). With the
+// record open: the share to all on the altar's level (FUN_0059a680 compares
+// levels, not rooms; a closed one, bit 15, has none from it), then to the
+// Act 2 party of each with bit 13 (LAB_0059a0b0, 0x59a040), then the line
+// (LAB_0059a730) to everyone with bit 13 and bit 14 to whoever is neither
+// done nor due (LAB_00599fe0). Open or not, a Viper Amulet is counted for
+// each other player who wants one (LAB_0059a770).
+auto World::sun_altar_walks(std::uint32_t now_ms, bool& took_part) -> int {
+        using Sun = d2d::rules::TaintedSunQuest;
+        const int operator_id = actor->id;
+        int amulets = 0;
+        each_in_game([&](Player& player, int) {
+            if (player.id != operator_id) amulets += Sun::wants_amulet(quests(), carries("vip"), carries("hst")) ? 1 : 0;
+        });
+        if (!tainted.open) return amulets;
+        each_player([&](Player&) { static_cast<void>(Sun::credit(quests())); });   // the line: below
+        party_bits_all(Sun::kQuest, { 1, 13 });
+        each_in_game([&](Player&, int) {
+            if (d2d::rules::quest::bit(quests(), Sun::kQuest, 13)) {
+                class_cue("act2_complete_tainted", d2d::rules::quest_line_due(0x34, now_ms));
+                took_part = true;
+            }
+            Sun::missed(quests());
+        });
+        return amulets;
     }
 
 }  // namespace d2d::game

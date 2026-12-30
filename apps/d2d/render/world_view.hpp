@@ -24,6 +24,7 @@
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
+#include <functional>
 #include <optional>
 #include <span>
 #include <string>
@@ -220,12 +221,15 @@ template <class Fn> void composite_frames(const Scene::PlayerAnim& anim, int dir
 // A unit's copies `now_ms`: a charge holds one more each frame it runs, two at most.
 std::vector<d2d::rules::UnitCopy> rush_copies(const game::UnitState& unit);
 
+// A layer's palette and tint in place of the composite's: asked for each layer drawn, in draw order, with whether it
+// draws see-through (FUN_00470ec0, rules::CursorLight).
+using LayerLook = std::function<std::pair<const d2d::palette::Palette*, const Tint*>(bool see_through)>;
 // `trans`: every layer's draw mode instead of its own (-1: its own).
 void draw_composite(const Canvas& framebuffer, const Scene::PlayerAnim& anim,
                     const d2d::palette::Palette& pal, int dir_want,
                     std::uint32_t elapsed_ms, int anchor_x, int anchor_y, int trans = -1, bool last_shown = true);
 void list_composite(DrawList& list, int screen_w, const Scene::PlayerAnim& anim, const d2d::palette::Palette& pal, int dir_want,
-                    std::uint32_t elapsed_ms, int anchor_x, int anchor_y, int trans = -1, bool last_shown = true, const Tint* tint = nullptr, int unit_effect = d2d::rules::kNoEffect);
+                    std::uint32_t elapsed_ms, int anchor_x, int anchor_y, int trans = -1, bool last_shown = true, const Tint* tint = nullptr, int unit_effect = d2d::rules::kNoEffect, const LayerLook& look = {});
 
 // A unit's shadow (driver +0x90, 0x5122e0 → FUN_00608d60): each frame
 // from its bottom row up, every other row, a row up and a pixel left each

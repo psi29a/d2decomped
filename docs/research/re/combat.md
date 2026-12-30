@@ -360,8 +360,8 @@ the state-list owner needed to credit a later poison kill.
   else 0. d2d: `MonStats::unblockable`, set by `monster_shot_stats` for the MissA / MissS1 /
   MissC shots (`!(phys.low > 0 && phys.high > 0)`), by `missile_blow` from the row's own
   physical (`!(min > 0 && max > 0)`: the Fallen Shaman's fire and Radament's bolt have none) and,
-  for a row that names a Skill, by `andariel_missile` from the carried skill's physical after it
-  replaces the row's (`FUN_0064b860`): a Death Mauler's maul has none in the row and 10 to 20 in
+  for a row that names a Skill, by `skill_missile_blow` from that skill's physical after it
+  replaces the row's (`FUN_0064b860`, missiles.md "Whose skill a record takes"): a Death Mauler's maul has none in the row and 10 to 20 in
   DeathMaul, so it stays blockable. Read by `monster_blow` for a missile. Checked by
   `tools/emu/missile_block.py` against `test_monster_missile --missile-block` and
   `--missile-block-skill`. Limits: the compared shooters are `mm_diff.py`'s Act 1 / 2 rows
@@ -1218,6 +1218,10 @@ of life) / length, [0xc] cold length, [0xd] freeze length.
 - **Resurrecting** (C → S 0x41, `FUN_0054c0e0`): hardcore ends the game;
   otherwise life, mana and stamina full, and the player goes to the act's
   town at its start.
+  Taken in mode 0x11 alone (`0x54d7a2` in the dispatcher `FUN_0054d750`,
+  `0x54c107` again), which the death's end sets (`0x57fd8e`) after it makes
+  the corpse (`0x57fd1c`): nobody gets up with their gear on
+  (`tools/emu/respawn_corpse.py`).
 - **Taking one's corpse** (`FUN_0057fb70`): its experience, when not 0, back to the
   player as an award (`FUN_0057eab0` -> `FUN_0057e510`: lastexp, the cap, the level-up;
   `tools/emu/corpse_exp.py`); `FUN_00562f30` then runs two phases — Phase 1 repeats body

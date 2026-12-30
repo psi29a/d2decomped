@@ -323,6 +323,7 @@ target_sources(d2d PRIVATE
     main.cpp
     netgame.cpp
     options.cpp
+    panels/automap.cpp
     panels/automap_reveal.cpp
     panels/char_tooltips.cpp
     panels/controls.cpp
