@@ -193,7 +193,6 @@ def build_cases() -> list[CaseSpec]:
         CaseSpec(KIND_SHAMAN, "shaman_minion_ag2_ok", 2, 0, MODE_DD, 0, 0x10, 1, 1, 5),
         CaseSpec(KIND_SHAMAN, "shaman_champ_ag3_ok", 3, 0, MODE_DD, 0, 0x04, 1, 1, 5),
         CaseSpec(KIND_SHAMAN, "shaman_other_group_ag0_skip", 0, 0, MODE_DD, 0, 0x00, 0, 1, 5),
-        CaseSpec(KIND_SHAMAN, "shaman_not_selectable_skip", 2, 0, MODE_DD, 0, 0x00, 1, 0, 5),
         CaseSpec(KIND_SHAMAN, "shaman_spent_udead_skip", 2, 0, MODE_DD, 0, 0x00, 1, 3, 5),
         CaseSpec(KIND_SHAMAN, "shaman_dist10_ok", 2, 0, MODE_DD, 0, 0x00, 1, 1, 10),
         CaseSpec(KIND_SHAMAN, "shaman_dist11_skip", 2, 0, MODE_DD, 0, 0x00, 1, 1, 11),

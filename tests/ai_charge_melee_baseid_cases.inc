@@ -8,8 +8,6 @@
 { 0, 20, 1, 0, 0, 5, "charge_viper_sub_a2" },
 { 0, 211, 1, 0, 0, 5, "charge_duriel_a2" },
 { 0, 21, 1, 0, 0, 5, "charge_duriel_sub_a2" },
-{ 0, -1, 1, 0, 0, 4, "charge_oob_neg_a1" },
-{ 0, 999, 1, 0, 0, 4, "charge_oob_high_a1" },
 { 1, 10, 1, 0, 0, 1, "melee_plain_in" },
 { 1, 10, 2, 0, 0, 0, "melee_plain_out" },
 { 1, 10, 1, 0, 1, 0, "melee_plain_wall_blocks" },

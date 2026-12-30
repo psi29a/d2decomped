@@ -1312,6 +1312,46 @@ auto Fight::pet_blade(Pet& pet, std::uint32_t now_ms) -> void {
         launch(row->second, *skill1, std::max(pet.level, 1), x, y, 0, 0, 10, now_ms).rider = pet.monster.id;
     }
 
+// The corpse a pet's think sees. FUN_005d2f80 has two callers, Fenris's think
+// (FUN_005ed2a0, 0x5ed5c0: radius 10) and the cycle vines' (FUN_005ec8c0,
+// 0x5ec9cb: its Skill1's aurarangecalc, Skills +0x64, at its level in it, held
+// to 5..50; none without a Skill1, 0x5ec963). Both hand it the pet in EDX, the
+// owner on the stack unread: the unit finder (FUN_0065a950, filter 0x1002: a
+// corpse) round the pet's own whole subtile, each corpse in when dx^2 + dy^2 <=
+// r^2 on whole subtiles (FUN_0065aa40, 0x65aadd; tools/emu/pet_corpse_reach.py).
+// The Death Sentry's (FUN_0056e390) is corpse_near round itself; no other think
+// searches.
+// ponytail: game.exe takes the first corpse of its room walk (FUN_0065ac70) that
+// FUN_00623600 and FUN_00554200 pass; d2d the nearest usable_corpse (not traced).
+auto Fight::pet_corpse(const Pet& pet) -> int {
+        const auto& monster = pet.monster;
+        const auto& type_info = game_data->monsters.types[std::size_t(monster.type)];
+        if (type_info.ai_name == "DeathSentry") return corpse_near(monster.unit.x, monster.unit.y);
+        int radius = 10;
+        if (type_info.ai_name == "CycleOfLife") {
+            const auto* skill1 = skill_named(type_info.skill[0]);
+            if (!skill1) return -1;
+            int skill1_level = 1;                                      // its level in Skill1: the summon's sumsk calc
+            if (const auto* summoning = game_data->skills.get(pet.skill))
+                for (const auto& [given_id, given_level] : d2d::rules::summon_skill_levels(game_data->skills, *summoning, calc_env(), pet.level))
+                    if (given_id == skill1->id) skill1_level = given_level;
+            radius = std::clamp(calc(*skill1, skill1->aurarange, skill1_level), 5, 0x32);   // never 0 or less (0x5eca10)
+        } else if (type_info.ai_name != "DruidWolf") {
+            return -1;
+        }
+        const int from_x = monster.unit.x.subtile(), from_y = monster.unit.y.subtile();
+        int best = -1;
+        std::int64_t best_distance = 0;
+        for (std::size_t i = 0; i < monsters.size(); ++i) {
+            const auto& corpse = monsters[i];
+            const int dx = corpse.unit.x.subtile() - from_x, dy = corpse.unit.y.subtile() - from_y;
+            if (!corpse.usable_corpse() || !d2d::rules::area_reach(dx, dy, radius)) continue;
+            const std::int64_t distance = std::int64_t(dx) * dx + std::int64_t(dy) * dy;
+            if (best < 0 || distance < best_distance) { best = int(i); best_distance = distance; }
+        }
+        return best;
+    }
+
 // A traced pet's frame outside an attack (rules::traced_pet_ai): a walk
 // goes on, then at its think the AI's rules::*_think on a PetScene, its
 // follows and follow-or-fight tests by rules::PetFollow as NecroPet's. The
@@ -1356,13 +1396,10 @@ auto Fight::pet_think_turn(Pet& pet, std::uint32_t now_ms, float elapsed, const 
         const bool own_search = type_info.ai_name == "Vines" || type_info.ai_name == "AssassinSentry" || type_info.ai_name == "DeathSentry";
         int second_gap = 0x7fffffff;
         const int second = own_search ? pet_second_foe(monster, size, crowd, second_gap, search.players) : found;
-        // The corpse: near the owner for Fenris (10) and the cycle vines
-        // (their skill's calc), near itself for the Death Sentry.
+        // The corpse (pet_corpse), and the reach the Death Sentry's blast halves (scene.radius).
         const auto* summoning = game_data->skills.get(pet.skill);
         const int corpse_reach = summoning && type_info.ai_name != "DruidWolf" ? std::clamp(d2d::rules::eval_calc(game_data->skills, summoning->calc[0], calc_env(), summoning->id, monster.stats.level), 5, 0x32) : 10;
-        const bool by_self = type_info.ai_name == "DeathSentry";
-        int corpse = corpse_near(by_self ? unit.x : actor->player.x, by_self ? unit.y : actor->player.y);
-        if (corpse >= 0 && !by_self && std::hypot(monsters[std::size_t(corpse)].unit.x - actor->player.x, monsters[std::size_t(corpse)].unit.y - actor->player.y) * 5 > float(corpse_reach)) corpse = -1;
+        const int corpse = pet_corpse(pet);
         std::array<int, 6> index{ -1, -1, -1, found, second, corpse };   // by PetUnit: a unit's index (a corpse a monster's)
         d2d::rules::PetScene scene;
         scene.cls = monster.npc.hc_idx; scene.owner_id = 1; scene.owner_mode = actor->owner_mode; scene.town = town; scene.frame = int(now_ms / 40);
