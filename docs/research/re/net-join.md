@@ -1305,3 +1305,25 @@ Nothing to port: `replaced.tsv` has a row for each.
 | `FUN_0053f4b0`, `FUN_0053f5d0`, `FUN_0053fca0`, `FUN_0053fce0` | makes or reads the game's flag word; difficulty, expansion and hardcore are World fields. Bit 2 (arena) comes only from -arena | its host runs one game, its World, on one thread: no table of games, no keys, names or locks |
 | `FUN_00564250`, `FUN_005642e0`, `FUN_00564340`, `FUN_00564400`, `FUN_00564460`, `FUN_00564a00` | Task.cpp: the 32 locked timer queues that share the server's games between worker threads (rings at 0x88c788, locks 0x88c7a8) | its host has one thread |
 | `FUN_0061a550`, `FUN_0061a5a0` | a room's client pointer array checked and bubble-sorted | its host keeps each joined client in Host::Client (components/net/lan.hpp) and the player's act, class and name in the World: no client record, id or name tables |
+
+Game.cpp and Clients.cpp, read in game.exe 2026-12-30:
+
+| Functions | What | In d2d |
+|---|---|---|
+| `FUN_0044ce60`, `FUN_0044ce70` | the last ping's round trip `DAT_007a04a4` (the overlay, and a few subtiles on our own player's tolerance, 0x480574) and its average, halved into the next 0x6d | measures none; its own player goes back to the host's spot by its own rule (session/walk.cpp) |
+| `FUN_0044dc80` | `DAT_007a04f4` := ECX, 0x01's expansion byte (0x45c8b0); the end and credits screens read it | the character's save and `NetGame::game_flags` |
+| `FUN_0044e040` | whether a (start, length) pair of ticks still runs; `0x7a0684`'s is the time the disconnect message stays up | character select shows the reason (`lan_lost`, NetGame) |
+| `FUN_0052c8e0`, `FUN_0052cbe0` | the gates of 0x69 (client state 4) and 0x6e (the id not in the table) | `Host::Client`'s `joined` and `leaving` |
+| `FUN_0052d720` | the frame-rate sample | none kept |
+| `FUN_0052d7b0` | per act: when the time of day changed (`FUN_0061c040`), 0x53 to each client in state 4 there, and `FUN_0055fde0` for every player | the day in each View. What `FUN_0055fde0` refreshes on the player's items isn't checked against d2d |
+| `FUN_0052dfb0`, `FUN_00538410` | a unit's remove (0x0a) and add packets to a client that has its room | whole Views |
+| `FUN_0052e320`, `FUN_0052e440`, `FUN_0052fd90` | the flush: every 40 ms each client's queue, three frames at most, the third failed send in a row drops it; a game empty for 300 s closes | `lan_publish` each tick; a failed or silent connection is `Host::Event::Left`; the host plays, so its game is never empty |
+| `FUN_0052e9c0` | closes every game: B0 to each client, the save, its chunks, the client off | `ClientSession::save`, then `Host`'s Bye as it closes |
+| `FUN_005300f0`, `FUN_00530270` | the library's lost connection: the client saved and off; 0x6e's drop | `Host::Event::Left`, then `lan_remove` |
+| `FUN_00530bf0` | the host's own game made: record, name, difficulty, expansion and ladder flags, its client, act and start | `World::new_game` and `lan::Host::listen` |
+| `FUN_00537d10`, `FUN_00537fd0` | the nearest players for 0x16 | every View has the players |
+| `FUN_005387f0` | whether a client is on a unit's room's list | whole Views |
+| `FUN_00538f80`, `FUN_00538fc0` | the save sender's start and whether there is one to send | `Host::send_save`, whole |
+| `FUN_00539360`, `FUN_005393f0` | a ring of five frames at which `FUN_0054cc40` resynced a client's walk | the host walks its players from their orders |
+| `FUN_00539a30` | a client's record, 8 a game | `Host::poll` seats `kMaxClients` |
+| `FUN_00539da0` | a client off: saved with everyone else (`FUN_0052c900`), off the lists, 0x5c to the others, its unit out of the party, its pets, quests, town and trade, then freed | `lan_remove` and `World::leave` |
