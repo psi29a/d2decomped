@@ -254,7 +254,7 @@ void put_monster(Stream& out, const Monster& monster) {
     put_state(out, monster.curse); put_state(out, monster.self_state); put_state(out, monster.frenzy);
     out.count(monster.states.size());
     for (const auto& state : monster.states) put_state(out, state);
-    out.b(monster.away.has_value()); out.u(monster.away ? monster.away->frame : 0);
+    out.b(monster.away.has_value()); out.u(monster.away ? monster.away->frame : 0); out.u(monster.away ? monster.away->room : 0);
     put_monster_more(out, monster);
 }
 
