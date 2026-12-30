@@ -977,6 +977,7 @@ struct Fight {
     // subtiles of its holder, at the holder's level and calc env.
     // `by_hero`: the hero itself holds it (its own aura or its gear's), so its passivestats are its too.
     struct AuraOn { const d2d::rules::Skill* skill = nullptr; int level = 0; d2d::rules::CalcEnv env; bool by_hero = false; };
+    // `taker`: whose they are asked for, none the player, else its merc or a pet: its own aura needs no filter.
     [[nodiscard]] std::vector<AuraOn> friendly_auras(float x, float y, const Monster* taker = nullptr) const;
     // The aura states on a unit at (x, y) whose own aura is `own_aura` (0 none), by
     // States.txt name, for its look: its own aura's, then the friendly auras it stands in.
@@ -987,7 +988,8 @@ struct Fight {
     // The same names from a list of auras (auras_of's, several heroes' joined).
     [[nodiscard]] std::vector<std::string_view> aura_states_of(int own_aura, const std::vector<AuraOn>& auras) const;
     // Whether an aura's filter takes the unit asked about, from its holder's spot (from_x, from_y).
-    using AuraFilter = std::function<bool(const d2d::rules::Skill&, float from_x, float from_y)>;
+    // `holder`: the merc or pet that holds it, none the hero itself.
+    using AuraFilter = std::function<bool(const d2d::rules::Skill&, const Monster* holder, float from_x, float from_y)>;
     // `from`'s auras (its own, its merc's, its totems') covering (x, y) that `takes` passes, one of each state.
     [[nodiscard]] std::vector<AuraOn> auras_of(const Hero& from, float x, float y, bool enemy, const AuraFilter& takes) const;
     // A player at (x, y) by FUN_0056b3e0's type 0 (`ally`: FUN_00554de0 to the aura's holder; `dead`: a ghost).
@@ -996,7 +998,7 @@ struct Fight {
     [[nodiscard]] int concentration_share(float x, float y, int param1) const;
     // The enemy auras (do 66, Holy Freeze's 81) over the monster the same way.
     [[nodiscard]] std::vector<AuraOn> enemy_auras(const Monster& monster) const;
-    // `taker`: for an enemy aura, the monster its filter must take.
+    // `taker`: for an enemy aura, the monster its filter must take; for a friendly one, friendly_auras'.
     [[nodiscard]] std::vector<AuraOn> auras_at(float x, float y, bool enemy, const Monster* taker = nullptr) const;
     // An enemy aura's pulse (do 66 / 81 with an EType): its element at every
     // live monster within its aurarange of (x, y), struck by `striker`.

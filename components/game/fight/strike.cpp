@@ -717,9 +717,11 @@ auto Fight::aura_states_of(int own_aura, const std::vector<AuraOn>& auras) const
 auto Fight::enemy_auras(const Monster& monster) const -> std::vector<AuraOn> { return auras_at(monster.unit.x, monster.unit.y, true, &monster); }
 
 auto Fight::auras_at(float x, float y, bool enemy, const Monster* taker) const -> std::vector<AuraOn> {
-        return auras_of(*actor, x, y, enemy, [&](const d2d::rules::Skill& skill, float from_x, float from_y) {
-            if (!enemy && from_x == x && from_y == y) return true;   // its caster's own (FUN_0056b740): no filter, in a town too
-            if (taker) return aura_takes(skill, *taker, from_x, from_y, enemy ? taker->align == 2 : true);   // a friendly one on a pet: as an ally; an enemy query skips a converted monster
+        return auras_of(*actor, x, y, enemy, [&](const d2d::rules::Skill& skill, const Monster* holder, float from_x, float from_y) {
+            if (!enemy && holder == taker) return true;   // its caster's own (FUN_0056b740): no filter, in a town too
+            // ponytail: the merc's own stats take an ally's aura outside a town with no aurafilter asked; its look asks it (World::view).
+            const bool by_merc = !enemy && actor->merc && taker == &*actor->merc;
+            if (taker && !by_merc) return aura_takes(skill, *taker, from_x, from_y, enemy ? taker->align == 2 : true);   // a friendly one on a pet: as an ally; an enemy query skips a converted monster
             return enemy || !in_town(level) || player_takes(skill.aura_filter, x, y, false, true, from_x, from_y);   // in a town none on an ally (0x2000)
         });
     }
@@ -732,7 +734,7 @@ auto Fight::auras_of(const Hero& from, float x, float y, bool enemy, const AuraF
         const std::function<int(int)> base = acting ? skill_base : std::function<int(int)>([this, &from](int id) { return skill_base_level(*game_data, from.character, id); });
         const std::function<int(int)> levels = acting ? skill_level
                                                       : std::function<int(int)>([this, &from](int id) { return hero_level ? hero_level(from, id) : skill_base_level(*game_data, from.character, id); });
-        const auto add = [&](int skill_id, int lvl, d2d::rules::CalcEnv&& env, float from_x, float from_y, bool by_hero = false) {
+        const auto add = [&](int skill_id, int lvl, d2d::rules::CalcEnv&& env, const Monster* holder, float from_x, float from_y) {
             const auto* skill = game_data->skills.get(skill_id);
             const bool kind = enemy ? skill && skill->aura && (skill->srvdofunc == ServerDoFunction::kEnemyAura || skill->srvdofunc == ServerDoFunction::kHolyFreeze)
                                     : skill && skill->srvdofunc == ServerDoFunction::kFriendlyAura;
@@ -744,32 +746,32 @@ auto Fight::auras_of(const Hero& from, float x, float y, bool enemy, const AuraF
             // whole subtiles, the place inside one no part (tools/emu/friendly_aura_reach.py).
             // A radius of 0 or less reaches no other unit (the walk returns at 0x56b80d); a friendly one's caster still has its own.
             if (radius <= 0 ? (enemy || target_x != origin_x || target_y != origin_y) : !d2d::rules::area_reach(target_x - origin_x, target_y - origin_y, radius)) return;
-            if (!takes(*skill, from_x, from_y)) return;
-            out.push_back({ skill, lvl, std::move(env), by_hero });
+            if (!takes(*skill, holder, from_x, from_y)) return;
+            out.push_back({ skill, lvl, std::move(env), holder == nullptr });
         };
         const auto no_skills = [](int) { return 0; };
         const auto hero_env = [&]() -> d2d::rules::CalcEnv {
             return { base, levels, [&from](int id) { return id >= 0 && std::size_t(id) < from.psum.size() ? int(from.psum[std::size_t(id)]) : 0; }, int(from.character.stats.get(kLevel)), nullptr };
         };
-        add(from.aura, levels ? levels(from.aura) : 1, hero_env(), from.player.x, from.player.y, true);
+        add(from.aura, levels ? levels(from.aura) : 1, hero_env(), nullptr, from.player.x, from.player.y);
         // Its gear's (stat 151, gear_auras_worn) at the stat's level, once cast and while their pulses run
         // (FUN_005bf510 casts only an `immediate` row; another's state comes with its first pulse, FUN_0056fe40):
         // the player's from the player, the merc's from the merc in the merc's env.
         const bool merc_here = from.merc && from.merc->alive() && from.merc->mode != "DT";
         for (const auto& worn : from.gear_auras) {
             if (!worn.on()) continue;
-            if (!worn.merc) add(worn.skill, worn.level, hero_env(), from.player.x, from.player.y, true);
-            else if (merc_here) add(worn.skill, worn.level, { no_skills, no_skills, no_skills, from.merc_st.level, nullptr }, from.merc->unit.x, from.merc->unit.y);
+            if (!worn.merc) add(worn.skill, worn.level, hero_env(), nullptr, from.player.x, from.player.y);
+            else if (merc_here) add(worn.skill, worn.level, { no_skills, no_skills, no_skills, from.merc_st.level, nullptr }, &*from.merc, from.merc->unit.x, from.merc->unit.y);
         }
         // The merc's (its AI's pick, merc_turn), at its level for that skill (mercs have no synergies).
         if (merc_here)
             for (std::size_t k = 0; k < from.merc_ids.size(); ++k)
                 if (from.merc_ids[k] == from.merc_aura && from.merc_aura > 0)
-                    add(from.merc_aura, from.merc_levels[k], { no_skills, no_skills, no_skills, from.merc_st.level, nullptr }, from.merc->unit.x, from.merc->unit.y);
+                    add(from.merc_aura, from.merc_levels[k], { no_skills, no_skills, no_skills, from.merc_st.level, nullptr }, &*from.merc, from.merc->unit.x, from.merc->unit.y);
         // A totem's (Oak Sage, Heart of Wolverine, Spirit of Barbs).
         for (const auto& pet : from.pets)
             if (pet.monster.alive() && pet.where == level)
-                add(pet.aura, pet.aura_level, { base, levels, no_skills, int(from.character.stats.get(kLevel)), nullptr }, pet.monster.unit.x, pet.monster.unit.y);
+                add(pet.aura, pet.aura_level, { base, levels, no_skills, int(from.character.stats.get(kLevel)), nullptr }, &pet.monster, pet.monster.unit.x, pet.monster.unit.y);
         // FUN_005cedc0 puts an aura's state through FUN_0056e970 (do 65 on allies; do 66's FUN_005cf2a0, 0x5cf349, and Holy
         // Freeze's FUN_005d07c0, 0x5d0885, on enemies): a unit holds one list per state, a second source failing under a
         // higher stored level and only extending an equal one. So of two sources of one aura (the player's and the merc's

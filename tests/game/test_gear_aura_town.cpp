@@ -27,6 +27,7 @@
 #include <memory>
 #include <string>
 #include <string_view>
+#include <utility>
 
 using namespace d2d::game;
 
@@ -91,7 +92,7 @@ int main() try {
     merc.type = 0;
     merc.hit_points = merc.stats.hit_points = 100;
     merc.unit.x = 11; merc.unit.y = 10;
-    actor.merc = merc;
+    actor.merc = std::move(merc);
     actor.character.merc_items = { aura_item(kMeditation) };
     for (auto* items : { &actor.character.items, &actor.character.merc_items }) for (auto& item : *items) item.flags = 0;   // no Items.txt row to require
 
@@ -119,7 +120,17 @@ int main() try {
 
     // Each on its holder only: a town's rooms are passed over for an ally (aurafilter 0x2000).
     const auto covering = [&] { return fight.friendly_auras(actor.player.x, actor.player.y).size(); };
-    assert(covering() == 1 && fight.friendly_auras(actor.merc->unit.x, actor.merc->unit.y).size() == 1);
+    const auto each_its_own = [&] {
+        const auto players = fight.friendly_auras(actor.player.x, actor.player.y);
+        const auto mercs = fight.friendly_auras(actor.merc->unit.x, actor.merc->unit.y, &*actor.merc);
+        return players.size() == 1 && players[0].skill->id == kMight && players[0].by_hero
+            && mercs.size() == 1 && mercs[0].skill->id == kMeditation && !mercs[0].by_hero;
+    };
+    assert(each_its_own());
+    const auto apart = actor.merc->unit.x;
+    actor.merc->unit.x = actor.player.x;                               // on one spot: still each its caster's own
+    assert(each_its_own());
+    actor.merc->unit.x = apart;
 
     // Out of the town between two pulses: the same clocks.
     const auto might_due = event(false), meditation_due = event(true);
