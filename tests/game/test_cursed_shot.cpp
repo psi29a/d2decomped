@@ -6,11 +6,11 @@
 #include <ai/units.hpp>
 #include <character.hpp>
 #include <d2s.hpp>
+#include <d2s_items.hpp>
 #include <ds1.hpp>
 #include <fight.hpp>
 #include <gamedata.hpp>
 #include <level.hpp>
-#include <d2s_items.hpp>
 #include <test_data.hpp>
 #include <uniques.hpp>
 #include <world.hpp>
