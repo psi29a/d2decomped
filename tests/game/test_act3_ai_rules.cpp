@@ -31,6 +31,7 @@
 #include <cstdint>
 #include <cstdio>
 #include <exception>
+#include <iterator>
 #include <string>
 #include <string_view>
 #include <utility>
@@ -214,14 +215,7 @@ void replay_hydra(const GameData& data, const CaseRow& row) {
     assert(hydra.seed.low == std::uint32_t(row.w2));
 }
 
-bool replay_blowgun(const GameData& data, const CaseRow& row) {
-    // cmd == 1 target liveness is handled in components/game/ai.cpp:1777
-    // (outside this PR's scope while #1199 touches ai.cpp).
-    if (row.p0 == 1 && row.p2 == 0) {
-        std::printf("SKIP: %.*s (ai.cpp:1777 cmd=1 liveness deferred behind #1199)\n",
-                    int(row.name.size()), row.name.data());
-        return false;
-    }
+void replay_blowgun(const GameData& data, const CaseRow& row) {
     Level level = make_level();
     const Crowd crowd;
     std::vector<Missile> shots;
@@ -240,11 +234,12 @@ bool replay_blowgun(const GameData& data, const CaseRow& row) {
     auto& shooter = pack[0];
     shooter.ai_command = row.p0;
     shooter.command_corpse = row.p0 == 14 ? row.p1 : -1;
+    shooter.command_foe = row.p0 == 1 ? row.p1 : -1;
     shooter.ai_state = row.p3;
     shooter.ai_state2 = row.p4;
 
     std::array<Foe, 1> foes{};
-    foes[0].id = row.p0 == 1 ? row.p1 : 99;
+    foes[0].id = row.p0 == 1 && row.p2 != 0 ? row.p1 : 99;
     foes[0].alive = true;
     foes[0].size = 2;
     foes[0].x = subtile_center(kHomeX + 20);
@@ -264,7 +259,6 @@ bool replay_blowgun(const GameData& data, const CaseRow& row) {
         assert(sub_of(shooter.unit.goal_x) != kCorpseX || sub_of(shooter.unit.goal_y) != kCorpseY);
         if (row.w3 == 50) assert(shooter.move_pct == 50);
     }
-    return true;
 }
 
 void replay_wanderer(const GameData& data, const CaseRow& row) {
@@ -407,7 +401,49 @@ void run_behavioral_checks(const GameData& data) {
         assert(sub_of(pack[2].unit.goal_x) != kCorpseX || sub_of(pack[2].unit.goal_y) != kCorpseY);
     }
 
-    // 4. Hydra untargeted expiration and 10-frame idle (not aidel = 15).
+    // 4. The shaman's command 1 names its own target: its fetishes go at that one, not the one nearer to them.
+    {
+        Level level = make_level();
+        const Crowd crowd;
+        std::vector<Missile> shots;
+        d2d::rules::Rng rng(7);
+        std::array<Foe, 2> foes{};
+        for (auto& foe : foes) { foe.alive = true; foe.size = 2; foe.threat = 14; }
+        foes[0].id = 98; foes[0].x = subtile_center(kHomeX + 6); foes[0].y = subtile_center(kHomeY);
+        foes[1].id = 99; foes[1].x = subtile_center(kHomeX); foes[1].y = subtile_center(kHomeY + 20);
+        for (const int row : { kRowBlowgun, kRowFetish }) {
+            std::vector<Monster> pack{ make_unit(data, row, kHomeX, kHomeY, 20) };
+            pack[0].ai_command = 1;
+            pack[0].command_foe = 99;
+            monster_update(data, level, pack[0], foes, rng, 40000, 0.04f, crowd, shots, pack);
+            assert(pack[0].ai_command == 0);
+            assert(pack[0].chase == 99);
+        }
+        // Its unit gone, a copy left from another level: no command, so its own target.
+        Monster left_behind = make_unit(data, kRowBlowgun, kHomeX, kHomeY + 20, 99);
+        left_behind.gone = true;
+        foes[1].monster = &left_behind;
+        for (const int row : { kRowBlowgun, kRowFetish }) {
+            std::vector<Monster> pack{ make_unit(data, row, kHomeX, kHomeY, 20) };
+            pack[0].ai_command = 1;
+            pack[0].command_foe = 99;
+            monster_update(data, level, pack[0], foes, rng, 40000, 0.04f, crowd, shots, pack);
+            assert(pack[0].chase != 99);
+        }
+        foes[1].monster = nullptr;
+        // Sent by the shaman itself: Skill1's inferno at a target under its level's distance off.
+        auto casting = make_fixture();
+        casting.skill(1, "ShamanFire");
+        casting.data.monsters.types[kRowShaman].skill[0] = "ShamanFire";
+        casting.data.monsters.types[kRowShaman].sk_mode[0] = "S1";
+        casting.data.monsters.types[kRowShaman].sk_lvl[0] = 20;
+        std::vector<Monster> pack{ make_unit(casting.data, kRowShaman, kHomeX, kHomeY, 10), make_unit(casting.data, kRowBlowgun, kHomeX, kHomeY + 14, 20) };
+        pack[0].leader = pack[1].leader = 0;
+        monster_update(casting.data, level, pack[0], foes, rng, 40000, 0.04f, crowd, shots, pack);
+        assert(pack[1].ai_command == 1 && pack[1].command_foe == 98);
+    }
+
+    // 5. Hydra untargeted expiration and 10-frame idle (not aidel = 15).
     {
         Level level = make_level();
         const Crowd crowd;
@@ -434,14 +470,13 @@ void run_behavioral_checks(const GameData& data) {
 int main() try {
     const auto fixture = make_fixture();
     int replayed = 0;
-    int skipped = 0;
     for (const auto& row : kCases) {
         if (row.kind == kKindHydra) {
             replay_hydra(fixture.data, row);
             ++replayed;
         } else if (row.kind == kKindBlowgun) {
-            if (replay_blowgun(fixture.data, row)) ++replayed;
-            else ++skipped;
+            replay_blowgun(fixture.data, row);
+            ++replayed;
         } else if (row.kind == kKindWanderer) {
             replay_wanderer(fixture.data, row);
             ++replayed;
@@ -450,8 +485,8 @@ int main() try {
         }
     }
     run_behavioral_checks(fixture.data);
-    assert(replayed == 29 && skipped == 1);
-    std::printf("OK: act3_ai_rules (%d replayed, %d skipped, 4 behavioral checks)\n", replayed, skipped);
+    assert(replayed == int(std::size(kCases)));
+    std::printf("OK: act3_ai_rules (%d replayed, 5 behavioral checks)\n", replayed);
     return 0;
 } catch (const std::exception& error) {
     std::fprintf(stderr, "test_act3_ai_rules: %s\n", error.what());

@@ -72,12 +72,9 @@ std::string shown(const std::string& given, const GameData& game_data, const Lev
         if (!fire || laid.size() != 1) throw std::runtime_error("no fire");
     } else if (name == "blade_fury") {
         skill.clt_missile_abc = { "bladefragment2", "", "" };
-        if (count < 1) {                                                         // d2d's blades are the server's: their aim and pace aren't checked
-            auto& blade = laid.emplace_back();
-            blade.info = &game_data.missiles.at("bladefragment1");
-            blade.x = blade.y = centre(kAt);
-            blade_look(game_data, skill, blade);
-        }
+        int left = count;
+        const bool thrown = blade_throw(sights, skill, unit, to_x, to_y, 5, left) != nullptr;
+        if (thrown != (count < 1) || left != (count < 1 ? 5 : count - 1)) throw std::runtime_error("its count " + std::to_string(left));
     } else if (name == "vine_trail") {
         skill.clt_missile_abc = { "", "", "vine beast walk 1" };
         skill.clt_missile_d = "vine beast neutral";

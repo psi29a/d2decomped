@@ -6,6 +6,7 @@
 #include "input/stick_gait.hpp"
 
 #include <cassert>
+#include <cstdint>
 #include <cstdio>
 #include <exception>
 #include <optional>
@@ -78,6 +79,22 @@ int main() try {
         gait.run_ended();
         expect(gait.step(false, true, 1.f, 1016), kAsIs);
         expect(gait.step(false, false, 0.f, 1032), kAsIs);
+    }
+    {   // the clock's first millisecond, 0: the waits start there, they aren't over
+        StickGait gait;
+        expect(gait.step(true, true, 1.f, 0), kAsIs);
+        expect(gait.step(true, true, .3f, 0), kAsIs);
+        expect(gait.toggle(true), false);
+        expect(gait.step(true, true, .3f, 0), kAsIs);
+        assert(gait.toggled);
+    }
+    {   // the clock wraps to 0 in the middle of a wait: 79 ms, then 80
+        StickGait gait;
+        constexpr std::uint32_t kStart = 0U - 79U;
+        expect(gait.step(true, true, 1.f, kStart - 16), kAsIs);
+        expect(gait.step(true, true, .3f, kStart), kAsIs);
+        expect(gait.step(true, true, .3f, 0), kAsIs);
+        expect(gait.step(true, true, .3f, 1), false);
     }
     return 0;
 } catch (const std::exception& error) {

@@ -346,7 +346,7 @@ WebAssembly mod is compiled bytecode.
 | 8, 9 item and input verbs | `Command`s; they already cover item moves and NPC trades |
 | 10 atomic save | on main (`components/d2s/save_file.hpp`) |
 | 11 dry-run cube | a read call into the cube rules (2.3) |
-| 12 ladder runewords | a data mod: Runes.txt `server` (#876) |
+| 12 ladder runewords | on by default (deviations.md improvement 38; `ladder_runewords = 0` in d2d.cfg turns them off) |
 | 13 vault | their fork |
 
 ## Open questions

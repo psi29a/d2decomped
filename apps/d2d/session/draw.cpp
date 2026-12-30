@@ -383,7 +383,11 @@ auto ClientSession::draw_view(const Canvas& framebuffer, const Canvas* wide, con
         player_look.jump = view.player.jump; player_look.jump_step = view.player.jump_step;
         player_look.effect = d2d::rules::fade_effect(true, scene->fades(look_states) ? 1 : 0, false);
         player_look.id = net_game ? net_game->self_id : std::uint32_t(hero.id);
-        dress(*scene, player_look, -1, look_states, &state_clock, { view.armor_pool, view.armor_max });
+        auto stacks = view.stacks;
+        if (net_game)
+            for (const auto& [seen_key, seen] : net_game->units)
+                if (seen.type == 0 && seen.id == net_game->self_id) stacks = host_stacks(*scene, seen);
+        dress(*scene, player_look, -1, look_states, &state_clock, { view.armor_pool, view.armor_max }, stacks);
         // Setfunc 7 (FUN_004d9090: Hurricane's) plays the prgsound of the state's skill (its stat 0x15e)
         // on the unit as it comes on; remfunc 4 (FUN_004d90f0) stops it as it goes (stop_owners).
         // Remfunc 4 alone stops it, so a state without one plays it unowned.
@@ -475,7 +479,7 @@ auto ClientSession::draw_view(const Canvas& framebuffer, const Canvas* wide, con
         const bool pad_tips = pad_playing && (pad_screen() != kPadNone || gold_box);   // descriptions stay in one place (draw_pad_tips)
         auto belt_names = belt_key_names;
         if (pad_bar) {
-            const auto name = [&](pad::Action action) {
+            const auto name = [&](pad::Action action) -> std::string {
                 const auto button = pad::button_of(pad_config.bindings, action);
                 return looting() || button == pad::Bindings::kNone ? std::string{} : pad::glyph(button);
             };

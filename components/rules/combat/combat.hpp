@@ -17,6 +17,7 @@
 #include <array>
 #include <cstddef>
 #include <cstdint>
+#include <functional>
 #include <limits>
 #include <optional>
 #include <span>
@@ -82,6 +83,9 @@ struct Fighter {
     // Its hooks of Crushing Blow, Open Wounds, freeze, Howl and skill on hit in the order its event walk runs them
     // (item_hooks); empty: Crushing Blow, then Open Wounds, the rest rolled by the caller. player_blow rolls them in this order.
     std::vector<ItemHook> hook_order;
+    // Casts a skill on hit inside its hook (its roll given), before the older hooks draw; the struck unit's life after
+    // it, 256ths. Empty: the caller casts it once the blow lands (Blow::hook_rolls).
+    std::function<int(const ItemHook& hook, int roll)> skill_hook;
     int mastery_crit = 0;                           // stat 344, the weapon's mastery (FUN_00645830)
     int bypass = 0;                                 // the record's 0x100 / 0x200 / 0x400: skill_bypass_undead / _demons / _beasts (103, 104, 106; Sanctuary's)
     int weapon_block = 0;                           // stat 348, two claws only (FUN_0057dca0)
@@ -355,6 +359,9 @@ int player_get_hit_frame(int frames, int rate, int tick, int held);
 // Chain Lightning) to the cast branch, which has no such term. tools/emu/seq_rate.py runs the function on every sequence record.
 inline constexpr int kSequenceRatePenalty = 30;
 int sequence_sias(bool use_attack_rate, std::string_view seqtrans);
+// FUN_00623f50's last branch (Leap, Leap Attack: no UseAttackRate, not a cast): AnimData speed x stat 69 (other_animrate,
+// 100 on a player's unit, FUN_00460bf0) held to 15..175. Attack speed (stats 93 and 68) isn't read.
+int other_rate_speed(int speed, int other_rate);
 // The row a sequence stands on as it reaches row `row`: +0x38 goes on by the
 // rate (`speed`, 256ths of a row a frame) from 0, one step a frame
 // (FUN_00623e00), and an event is read with +0x38 at the step's row

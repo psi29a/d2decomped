@@ -395,6 +395,10 @@ skill_entry	0x28	u32	level	the stored base level (FUN_006442a0, FUN_00647540)	to
 skill_entry	0x30	u32	quantity	a scroll or tome's count (FUN_00647640: usable above 0)	tools/emu/skill_status.py:119
 skill_entry	0x34	i32	item	the charged item's id, -1 for the character's own skill	tools/emu/skill_status.py:120
 skill_entry	0x38	u32	charges	an item entry's charges (FUN_00647540: usable above 0)	tools/emu/skill_status.py:121
+skill_list	0x04	ptr	first	the first skill_entry (FUN_00647320)	tools/emu/item_skill_grant.py:7
+skill_list	0x08	ptr	left	the left hand's entry (FUN_00647320)	tools/emu/item_skill_grant.py:7
+skill_list	0x0c	ptr	right	the right hand's entry (FUN_00647320)	tools/emu/item_skill_grant.py:7
+skill_list	0x10	ptr	used	the entry in use (FUN_00647320)	tools/emu/item_skill_grant.py:7
 slog_record	0x04	u32	init_flag	dword set to 1 by slog_record_init	docs/research/re/source-slog-record.md:26
 slog_record	0x08	ptr	file_handle	Win32 file handle flushed and closed by the SLog routines	docs/research/re/slog-close.md:9
 slog_record	0x0c	u32	total_len	buffered total length	docs/research/re/slog-record-flush.md:9
@@ -483,6 +487,7 @@ unit	0x88	u32	ambient_reserved	sign-edge toggle reserving its ambient sounds' gr
 unit	0x90	ptr	events	the head of its event list (FUN_005c0c30)	docs/research/re/combat.md:402
 unit	0xa0	u32	struck_by	who last struck it (FUN_00621d50 from FUN_0057c6c0)	components/game/ai/units.hpp:228
 unit	0xa4	ptr	chat_node	current chatter record	docs/research/re/ai-control.md:153
+unit	0xa8	ptr	skills	its skill list (FUN_00647320)	docs/research/re/skills-core-verified.md:67
 unit	0xac	ptr	hit_records	head of the unit's pre-built melee hit-record list (FUN_0057ca80 / FUN_0057d690)	docs/research/re/combat.md:1142
 unit	0xb0	u32	hit_class	the last hit's class: the impact its GH / KB / DT plays	components/game/ai/units.hpp:227
 unit	0xb8	u32	death_item_code	a monster's: the 4-character code FUN_005bbc00 asks the drop for	tools/emu/council_rounds.py:37

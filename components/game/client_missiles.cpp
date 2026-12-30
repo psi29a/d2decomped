@@ -147,9 +147,9 @@ void puffs(const ClientMissiles& client, Missile& missile) {
 
 // FUN_004d33e0 (client do 2: blood): with its client px (the path's +8 / +0xc: (x - y) 80, (x + y) 40 over the act's
 // tiles) from the screen's top left in 0..width and 0..height + 0x40 its Range is put back to 0x80 (0x80 less this
-// frame's step) and it steps as FUN_004d30c0; off it, it is taken off (FUN_004d2d70, no unit, no hit). It stops
-// where its animation ends. ponytail: with no view given (a LAN host's, ClientMissiles::view) its Range runs out; whether
-// FUN_004d2d70's end path lays anything for a blood row is not traced.
+// frame's step) and it steps as FUN_004d30c0; off it, it is taken off (FUN_004d2d70, no unit, no hit). That end lays
+// nothing and plays nothing for any of the six rows of do 2 (tools/emu/blood_end.py). It stops where its animation
+// ends. ponytail: with no view given (a LAN host's, ClientMissiles::view) it isn't culled off screen: its Range runs out.
 void splash(const ClientMissiles& client, Missile& missile) {
     if (client.view) {
         const auto& view = *client.view;

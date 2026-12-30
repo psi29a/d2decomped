@@ -29,6 +29,7 @@ void set_env(const char* name, const char* value) {
 
 }  // namespace
 
+// The .cfg files, then the user folder with and without the environment's.
 int main() try {
     const auto dir = fs::temp_directory_path() / "d2d_test_userdir";
     fs::create_directories(dir);
@@ -83,6 +84,7 @@ int main() try {
     fs::remove_all(dir);
 
     set_env("D2D_USER_DIR", "");                       // empty: not set
+    set_env("RECOMPLAUNCHER_DATA", "");
     const auto user = d2d::userdir::user_dir("d2d");
     assert(user.filename() == "d2d");
 #if defined(__APPLE__)
@@ -100,7 +102,14 @@ int main() try {
     (void)::_wputenv_s(L"D2D_USER_DIR", unicode.c_str());
     assert(d2d::userdir::user_dir("d2d") == unicode);
 #endif
+    // RecompLauncher's data folder is the whole dir too; D2D_USER_DIR wins over it.
+    const auto launcher_data = fs::temp_directory_path() / "d2d_recompdata";
+    set_env("D2D_USER_DIR", forced.string().c_str());
+    set_env("RECOMPLAUNCHER_DATA", launcher_data.string().c_str());
+    assert(d2d::userdir::user_dir("d2d") == forced);
     set_env("D2D_USER_DIR", "");
+    assert(d2d::userdir::user_dir("d2d") == launcher_data);
+    set_env("RECOMPLAUNCHER_DATA", "");
     assert(d2d::userdir::user_dir("d2d") == user);
     std::printf("user dir: %s\nOK\n", user.string().c_str());
     return 0;

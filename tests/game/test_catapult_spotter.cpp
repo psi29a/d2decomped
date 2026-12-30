@@ -89,8 +89,16 @@ int main() try {
     std::printf("the catapult up: the spotter is in mode %s, its last strike at frame %d\n", std::string(fight.monsters[spotter].mode).c_str(), fight.monsters[spotter].ai_state3);
     assert(fight.monsters[spotter].alive() && fight.monsters[spotter].ai_state3 > 1);
     // Every catapult is destroyed. The spotter asks at 3 % of its thinks.
-    for (std::size_t index = 0; index < fight.monsters.size(); ++index)
-        if (auto& monster = fight.monsters[index]; monster.type == catapult_type && hurt(*data, monster, monster.hit_points, now)) fight.killed(index, now);
+    // The player goes up to each: one in a freed room is put away, and can't be hit.
+    for (std::size_t index = 0; index < fight.monsters.size(); ++index) {
+        if (fight.monsters[index].type != catapult_type) continue;
+        stand_at(fight.monsters[index].unit.x, fight.monsters[index].unit.y);
+        run(2);
+        auto& catapult = fight.monsters[index];
+        assert(!catapult.away);
+        if (hurt(*data, catapult, catapult.hit_points, now)) fight.killed(index, now);
+    }
+    stand_at(fight.monsters[spotter].unit.x, fight.monsters[spotter].unit.y);
     int frames = 0;
     for (; frames < 6000 && fight.monsters[spotter].mode != "DD"; ++frames) run(1);
     std::printf("the catapult destroyed: the spotter is in mode %s after %d frames\n", std::string(fight.monsters[spotter].mode).c_str(), frames);

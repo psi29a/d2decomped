@@ -236,6 +236,12 @@ struct MonsterShotPhys { int low = 0, high = 0; };
 MonsterShotPhys monster_shot_phys(const GameData::MissileInfo& info, int src_min, int src_max, int lvl);
 // The owner's stats as the missile carries them (what monster_blow rolls on impact).
 d2d::rules::MonStats monster_shot_stats(const GameData::MissileInfo& info, d2d::rules::MonStats stats, bool first, bool cast, bool s1_shot, int lvl);
+// The skill whose damage a monster missile's record takes (the row's Skill; a MissileSkill row's `carried`), or
+// null for the row's own.
+const d2d::rules::Skill* record_skill(const d2d::rules::SkillTables& skills, const GameData::MissileInfo& info, const d2d::rules::Skill* carried);
+// That skill's blow at `lvl`; `own` is the owner's damage for its SrcDam share.
+d2d::rules::MonStats skill_missile_blow(const d2d::rules::SkillTables& skills, const GameData::MissileInfo& info, const d2d::rules::Skill& damaging,
+                                        int lvl, int monster_level, std::array<int, 2> own);
 // `info` from (x, y) cells along (dx, dy), as `from`'s (its owner, level, monster level), with its own row's
 // blow.
 Missile missile_from(const Missile& from, const GameData::MissileInfo& info, float x, float y, float dx, float dy, std::uint32_t now_ms);

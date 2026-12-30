@@ -5,6 +5,7 @@ rules::roll_hit_hooks (components/rules/items/item_events.cpp) and tests/test_it
 
     uv run python item_hook_order.py game [--exe game.exe]        # each case line + game.exe's answer
     uv run python item_hook_order.py inc [--exe game.exe] > ../../tests/item_hook_order_cases.inc
+    uv run python item_hook_order.py inc --casting [--exe game.exe] > ../../tests/item_hook_cast_cases.inc
     uv run python item_hook_order.py --mutation-check [--exe game.exe]
 
 FUN_005c0c30 (the dispatcher) runs for real over a list of event nodes hung at the striker's +0x90 (head first, as
@@ -20,6 +21,10 @@ level are set as item_events.py sets them.
 A case line is `low event special striker_level other_level count` then six `stat layer value` triples (head first,
 unused ones 0), then `|` and `seed_low_after crush wounds freeze_length howl skill_casts` (skill_casts: bit i the
 hook at place i cast; a skill hook's layer is skill << 6 | place + 1).
+
+With --casting the cast helpers' hook stands for a cast that draws and hurts: place + 1 steps of the striker's seed, and
+the struck unit's life halved. FUN_005c0470 calls the helper itself, so the older hooks draw after those steps and
+Crushing Blow reads the life left. `crush` is then the life FUN_005bffc0 writes (256ths, 0 none).
 """
 import argparse
 import hashlib
@@ -33,6 +38,7 @@ import emu  # noqa: E402
 SHA256 = "631066c1649c4ea9ffe48bf97e24c00bca1f7a6759c21150f1a79982589adaaf"
 GAME = 0x1000
 HIGH = 666
+LIFE = 100 << 8
 CASES = 3000
 SKILL_ROWS = 357
 DISPATCH = 0x5C0C30
@@ -57,6 +63,15 @@ def rig(machine):
     machine.w32(row + 4, 0)
     state = {}
 
+    def step(count):
+        """`count` steps of the striker's seed (FUN_005c0470's own, 0x6ac690c5)."""
+        for _ in range(count):
+            grown = machine.r32(striker + 0x20) * 0x6AC690C5 + machine.r32(striker + 0x24)
+            machine.w32(striker + 0x20, grown & 0xFFFFFFFF)
+            machine.w32(striker + 0x24, grown >> 32)
+
+    state["step"] = step
+
     def value(current):
         """FUN_00625500 hook: the key's value."""
         return state["values"].get(current.arg(2) & 0xFFFFFFFF, 0) & 0xFFFFFFFF
@@ -68,7 +83,7 @@ def rig(machine):
     def write(current):
         """FUN_00627260 hook: notes a crush's life write."""
         if current.arg(0) == other and current.arg(1) == 6:
-            state["crush"] = 1
+            state["crush"] = signed(current.arg(2)) if state["casting"] else 1
         return 0
 
     def put_state(current):
@@ -87,8 +102,15 @@ def rig(machine):
         return 0
 
     def cast(current):
-        """Cast helper hook: sets the hook's place bit."""
-        state["mask"] |= 1 << ((current.arg(0) & 0x3F) - 1)   # the cast's level is its hook's place
+        """Cast helper hook: sets the hook's place bit; with --casting, the cast's draws and its hurt."""
+        place = (current.arg(0) & 0x3F) - 1   # the cast's level is its hook's place
+        state["mask"] |= 1 << place
+        if state["casting"]:
+            if state["late"]:
+                state["owed"] += place + 1
+            else:
+                step(place + 1)
+            state["stats"][other, 6] //= 2
         return 1
 
     machine.hook(0x625500, value, 3)
@@ -129,16 +151,18 @@ def hang(machine, striker, node_base, event, hooks, state, reverse):
     machine.w32(striker + 0x90, nodes[0] if nodes else 0)
 
 
-def run_case(machine, parts, case, mutation=None):
+def run_case(machine, parts, case, mutation=None, casting=False):
     """One walk of the dispatcher over the case's hooks: the outcomes and the seed after."""
     striker, other, record, node_base, state = parts
     low, event, special, striker_level, other_level, hooks = case
-    state.update(values={}, stats={(striker, 12): striker_level, (other, 12): other_level, (other, 6): 100 << 8}, special=special,
+    state.update(values={}, stats={(striker, 12): striker_level, (other, 12): other_level, (other, 6): LIFE}, special=special,
+                 casting=casting, late=mutation == "late", owed=0,
                  crush=0, wounds=0, freeze=0, howl=0, mask=0)
     machine.w32(striker + 0x20, low)
     machine.w32(striker + 0x24, HIGH)
     hang(machine, striker, node_base, 6 if mutation == "event" else event, hooks, state, mutation == "reverse")
     machine.call(DISPATCH, striker, other, record, ecx=GAME, edx=event)
+    state["step"](state["owed"])
     return (machine.r32(striker + 0x20), state["crush"], state["wounds"], state["freeze"], state["howl"], state["mask"])
 
 
@@ -161,10 +185,10 @@ def cases(count, seed):
     return out
 
 
-def evaluate(machine, mutation=None):
+def evaluate(machine, mutation=None, casting=False):
     """Every case's (case, outcome) under the optional negative control."""
     parts = rig(machine)
-    return [(case, run_case(machine, parts, case, mutation)) for case in cases(CASES, 7)]
+    return [(case, run_case(machine, parts, case, mutation, casting)) for case in cases(CASES, 7)]
 
 
 def line(case, result):
@@ -180,23 +204,27 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("mode", choices=("game", "inc"), nargs="?")
     parser.add_argument("--exe", type=Path)
+    parser.add_argument("--casting", action="store_true")
     parser.add_argument("--mutation-check", action="store_true")
     args = parser.parse_args()
     exe = args.exe or Path(emu.data_path()) / "bin" / "game.exe"
     if hashlib.sha256(exe.read_bytes()).hexdigest() != SHA256:
         raise SystemExit("requires stock game.exe 1.14d (1.14.3.71)")
     machine = emu.Emu(str(exe))
-    rows = evaluate(machine)
+    rows = evaluate(machine, casting=args.casting)
     if args.mutation_check:
-        for mutation in ("reverse", "event"):
-            changed = sum(1 for (_, result), (_, base) in zip(evaluate(emu.Emu(str(exe)), mutation), rows) if result != base)
+        casts = evaluate(emu.Emu(str(exe)), casting=True)
+        for mutation in ("reverse", "event", "late"):
+            casting = mutation == "late"   # the casts' draws put after the whole walk
+            mutant = evaluate(emu.Emu(str(exe)), mutation, casting)
+            changed = sum(1 for (_, result), (_, base) in zip(mutant, casts if casting else rows, strict=True) if result != base)
             if not changed:
                 raise SystemExit(f"mutation {mutation} not caught")
             print(f"caught: {mutation} ({changed} of {len(rows)} cases differ)")
         print("mutation check ok")
         return
     if args.mode == "inc":
-        print(f"// Stock game.exe 1.14d; generated by tools/emu/item_hook_order.py inc ({CASES} cases, seed 7).")
+        print(f"// Stock game.exe 1.14d; generated by tools/emu/item_hook_order.py inc{' --casting' if args.casting else ''} ({CASES} cases, seed 7).")
         print("// low, event, special, wearer level, other level, count, 6 x (stat, layer, value) | seed low after, crush, wounds, freeze, howl, skill casts (bit i: the hook at place i)")
     for case, result in rows:
         ins, outs = line(case, result)

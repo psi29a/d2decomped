@@ -7,10 +7,36 @@
 #pragma once
 
 #include <array>
+#include <cstddef>
 
 namespace d2d::rules {
 
 struct AutomapScroll { int x, y; };
+
+// The mini map's top left corner (FUN_00457520): right, or left under the portraits.
+constexpr std::array<int, 2> automap_mini_corner(int width, bool on_left, bool portraits) {
+    return { on_left ? 0 : width * 2 / 3, on_left ? (portraits ? 0x60 : 0) : 0x4e };
+}
+
+// Whether FUN_0045a860 marks a unit whose mark would be at (x, y): the whole
+// screen and 16 more left and above, or a third of it at the mini corner, 8 more left.
+constexpr bool automap_mark_shown(int x, int y, int width, int height, bool mini, bool on_left, bool portraits) {
+    if (!mini) return x >= -16 && x <= width && y >= -16 && y <= height;
+    const auto [box_x, box_y] = automap_mini_corner(width, on_left, portraits);
+    return x >= box_x - 8 && x <= box_x + width / 3 && y >= box_y && y <= box_y + height / 3;
+}
+
+// Whether FUN_00459440 draws a cel of cel file `file` (0 MaxiMap, 1..3 a
+// miniature) whose anchor, its bottom left, is (x, y): inside the map's area
+// (the screen less 40 rows, or a third of it at the mini corner) widened by
+// that file's margins.
+constexpr bool automap_cel_shown(int x, int y, int file, int width, int height, bool mini, bool on_left, bool portraits) {
+    constexpr std::array<int, 4> kMarginX{ 0x10, 0xa0, 0x88, 0xb4 }, kMarginY{ 0x20, 0x64, 0x5a, 0xaa };
+    const auto [box_x, box_y] = mini ? automap_mini_corner(width, on_left, portraits) : std::array<int, 2>{ 0, 0 };
+    const int area_w = mini ? width / 3 : width, area_h = mini ? (height - 40) / 3 : height - 40;
+    const int margin_x = mini && file == 0 ? 8 : kMarginX[std::size_t(file)], margin_y = mini && file == 0 ? 0x10 : kMarginY[std::size_t(file)];
+    return x >= box_x - margin_x && x <= box_x + area_w + margin_x && y >= box_y - margin_y && y <= box_y + area_h + margin_y;
+}
 
 // `client_x` / `client_y`: the player's client px; `width` x `height` the
 // screen; `mini` the small map (divisor 20) in its corner, `on_left` the
@@ -19,7 +45,7 @@ struct AutomapScroll { int x, y; };
 constexpr AutomapScroll automap_scroll(int client_x, int client_y, int width, int height, bool mini, bool on_left, bool portraits,
                                        int side) {
     const int divisor = mini ? 20 : 10;
-    const int box_x = on_left ? 0 : width * 2 / 3, box_y = on_left ? (portraits ? 0x60 : 0) : 0x4e;   // FUN_00457520
+    const auto [box_x, box_y] = automap_mini_corner(width, on_left, portraits);
     const int offset_x = mini ? width / 3 - box_x - 0x10 : 0, offset_y = mini ? height / 3 - box_y - 0x10 : 0;   // 0x7a5188 / 0x7a518c
     const int shift = mini ? 0 : side == 1 ? -(width / 4) : side == 2 ? width / 4 : 0;
     // The view's top left (0x7a520c / 0x7a5208): the player less half the
