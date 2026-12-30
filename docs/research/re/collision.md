@@ -2597,11 +2597,8 @@ three row fields (`+0x1e`, `+0x20`, `+0x22`) `andycontrol0`'s own write-up
 `FUN_004cea00` and `FUN_004b9a00`'s own bodies beyond what's cited above,
 and what the `6`/`0x14` second argument means to `FUN_004cea00`.
 
-d2d: not ported as a function; `shake.hpp`'s screen-shake and quake-loop
-volume are the parts of `andycontrol0` already ported, and `FUN_004cc950`
-said this decal-frame computation and its caller's use of the result were
-listed there under "Not done" (the control missiles' fire/debris
-visuals) — this completes that trace; no disagreement found.
+d2d: `andariel_burns` (client_shows.cpp) does `FUN_004ce850`'s work and calls
+for the floor fires and the roof (`test_client_shows`).
 
 Re-check: `python3 tools/ghidra/fn.py 004ce530 004ce850 004cecc0
 004d5310 004d4f20`; disassemble `004ce530`..`004ce649`,
@@ -2896,11 +2893,8 @@ record's `+0x1e` field and the same progress value — a frame or intensity
 pick for Andariel's death-effect decal, not traced further.
 
 Not traced: `record->+0x96`'s own meaning beyond "a bound used past
-EAX == 0x55", and `FUN_004ce850`'s own use of the returned index. d2d:
-not ported as a function; `shake.hpp`'s screen-shake and quake-loop
-volume are the parts of `andycontrol0` already ported, and this
-particular decal-frame computation is listed there under "Not done"
-(the control missiles' fire/debris visuals) rather than disagreed with.
+EAX == 0x55", and `FUN_004ce850`'s own use of the returned index. d2d: it is `andariel_burns`'s `size` (client_shows.cpp, `test_client_shows`);
+`shake.hpp` has the screen shake and quake loop.
 
 Re-check: `python3 tools/ghidra/fn.py 004cc950 004d5310`; disassemble
 `004cc950`..`004cc998` to confirm the EAX=progress/ECX=record order and

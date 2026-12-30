@@ -5,6 +5,7 @@
 #include <tcp.hpp>
 
 #include <algorithm>
+#include <array>
 #include <chrono>
 #include <cstddef>
 #include <cstdint>
@@ -35,7 +36,8 @@ auto get_u32(std::span<const std::uint8_t> bytes, std::size_t offset) -> std::ui
 auto now_ms() -> std::uint64_t {
     return std::uint64_t(std::chrono::duration_cast<std::chrono::milliseconds>(Clock::now().time_since_epoch()).count());
 }
-auto known(std::uint8_t kind) -> bool { return kind >= std::uint8_t(Kind::Hello) && kind <= std::uint8_t(Kind::Resync); }
+// A frame kind this protocol has.
+auto known(std::uint8_t kind) -> bool { return kind >= std::uint8_t(Kind::Hello) && kind <= std::uint8_t(Kind::Movie); }
 
 auto send_frame(TcpConnection& connection, Kind kind, std::span<const std::uint8_t> payload) -> bool {
     return connection.send(encode_frame(kind, payload)).has_value();
@@ -222,6 +224,13 @@ auto Host::send_save(int client, std::span<const std::uint8_t> save) -> bool {
     return send_frame(found->connection, Kind::Save, save);
 }
 
+// FUN_0053d940: the index is the whole message.
+auto Host::send_movie(int client, int index) -> bool {
+    const auto found = std::ranges::find(clients_, client, &Client::number);
+    if (found == clients_.end() || !found->joined || index < 1 || index > 7) return false;
+    return send_frame(found->connection, Kind::Movie, std::array{ std::uint8_t(index) });
+}
+
 auto Host::close(int client) -> void {
     const auto found = std::ranges::find(clients_, client, &Client::number);
     if (found == clients_.end()) return;
@@ -245,6 +254,7 @@ auto Client::join(const std::string& host, Hello hello, std::uint16_t port, int 
     return client;
 }
 
+// Reads the host's frames since the last poll, as events.
 auto Client::poll() -> std::vector<Event> {
     std::vector<Event> events;
     if (!connected_) return events;
@@ -264,6 +274,10 @@ auto Client::poll() -> std::vector<Event> {
                 break;
             case Kind::View: events.push_back({ .type = Event::Type::View, .view = std::move(frame->payload) }); break;
             case Kind::Save: events.push_back({ .type = Event::Type::Save, .view = std::move(frame->payload) }); break;
+            case Kind::Movie:
+                if (frame->payload.size() == 1 && frame->payload[0] >= 1 && frame->payload[0] <= 7)
+                    events.push_back({ .type = Event::Type::Movie, .movie = frame->payload[0] });
+                break;
             case Kind::Refuse:
                 connected_ = false;
                 events.push_back({ .type = Event::Type::Refused, .reason = std::string(frame->payload.begin(), frame->payload.end()) });

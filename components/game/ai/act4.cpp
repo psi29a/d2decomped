@@ -124,7 +124,7 @@ struct Act4Ai : ThinkCtx {
     void chooser(int point_far) {
         const auto picked = eval_chooser(point_far);
         input.has_word = monster.has_point; input.word_x = monster.point_x; input.word_y = monster.point_y;
-        input.target = true;
+        input.target = picked.target != nullptr;   // the chooser's own unit, none even when the search found one
         input.players_looked = picked.looked;
         input.score = picked.score;
         const auto& pick = target->pick;

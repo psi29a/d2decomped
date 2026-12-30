@@ -79,7 +79,6 @@ constexpr std::array<int, 8> kThreats{ 0, 1, 2, 10, 14, 1, 2, 11 };
 
 constexpr int kModeDt = 0;
 constexpr int kModeDd = 12;
-constexpr int kModePlrDead = 17;
 
 float subtile_center(int sub) { return (float(sub) + 0.5f) / 5.f; }
 
@@ -156,10 +155,6 @@ Monster make_searcher(const GameData& data, int mode, int gone) {
 }
 
 void run_second_case(const SecondTargetCase& row) {
-    if (row.c0_type == 0 && row.c0_mode == kModePlrDead) {
-        std::printf("SKIP: %s (Fight::pet_second_foe takes pre-filtered live hostile players)\n", row.name);
-        return;
-    }
     d2d::test::TestData fixture = make_fixture();
     const Level level = make_open_level(row.town != 0);
     const Crowd crowd;
@@ -183,13 +178,16 @@ void run_second_case(const SecondTargetCase& row) {
             hero.player.x = subtile_center(10 + dx);
             hero.player.y = subtile_center(10);
             hero.player.room_stamp = std::uint32_t(stamp);
+            hero.pmode = mode;
             player_slot_cand = cand_idx;
         }
     };
 
     add_cand(0, 1, row.c0_type, row.c0_class, row.c0_mode, row.c0_gone, row.c0_flag4, row.c0_align, row.c0_dx, row.c0_stamp);
     add_cand(1, row.c1_present, row.c1_type, row.c1_class, row.c1_mode, row.c1_gone, row.c1_flag4, row.c1_align, row.c1_dx, row.c1_stamp);
-    for (auto& hero : owned_players) player_ptrs.push_back(&hero);
+    fight.players_hostile = [](const Fight::Hero&, const Fight::Hero&) { return true; };
+    for (auto& hero : owned_players)
+        if (fight.may_strike(hero)) player_ptrs.push_back(&hero);   // as pet_nears, whose players pet_second_foe takes
 
     int pet_gap = -1;
     const int pet_pick = fight.pet_second_foe(searcher, 1, crowd, pet_gap, player_ptrs);

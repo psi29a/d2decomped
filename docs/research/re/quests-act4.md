@@ -302,7 +302,10 @@ LoD never runs the 90 / 95 s steps. The game goes on; Tyrael's portal
 (OperateFn 73, `FUN_005b5880`, LoD only, act 4 only) sets word 0x1c bits 0
 and 13 the first time and sends S→C 0x5d {0x17, flags 2} and S→C 0x61 {5}
 (`FUN_0053d940`: play cinematic 5), then warps to Harrogath (109). The
-hellgate sends 0x61 {4} the same way.
+cinematic and +0x4c = 1 go only to a player with a client (`FUN_005531c0`)
+and not busy (`FUN_00535060`). The hellgate sends 0x61 {4} the same way.
+d2d: `World::act4_operate` (`test_last_portal`); a LAN joiner's goes in the
+host's Movie frame.
 
 The client's cinematics (`FUN_00482ef0`, table 0x721d9c, 12 bytes each):
 0 d2_promo, 1 d2intro, 2..4 ACT0{2,3,4}START, 5 ACT04END, 6 D2X_INTRO, 7

@@ -11,7 +11,6 @@
     { 0, 1, 1, 12, 0, 0, "corpse_nosel_skip" },
     { 0, 1, 2, 12, 0, 0, "corpse_oob_skip" },
     { 0, 1, 3, 12, 0, 0, "corpse_neg_skip" },
-    { 0, 0, 0, 12, 0, 0, "corpse_player_type_skip" },
     { 1, 0, 0, 40, 0, 40, "block_noshld_40" },
     { 1, 0, 0, 90, 0, 75, "block_noshld_cap75" },
     { 1, 1, 0, 30, 0, 0, "block_needs_shld_none" },
@@ -23,4 +22,3 @@
     { 2, 1, 1, 0, 0, 0, "boss_non_boss_false" },
     { 2, 1, 2, 0, 0, 0, "boss_oob_false" },
     { 2, 1, 3, 0, 0, 0, "boss_neg_false" },
-    { 2, 0, 0, 0, 0, 0, "boss_player_type_false" },

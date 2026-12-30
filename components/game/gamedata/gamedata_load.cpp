@@ -372,7 +372,7 @@ void load_monsters(GameData& game_data, const d2d::mpq::Stack& mpqs) {
     for (std::size_t row_index = 0; row_index < skills_table.size(); ++row_index) {
         skill_missiles.emplace(skills_table.get(row_index, "srvmissile"));
         skill_missiles.emplace(skills_table.get(row_index, "CltMissile"));
-        for (const char* column : { "srvmissilea", "srvmissileb", "srvmissilec", "cltmissilea", "cltmissileb", "cltmissilec" }) skill_missiles.emplace(skills_table.get(row_index, column));
+        for (const char* column : { "srvmissilea", "srvmissileb", "srvmissilec", "cltmissilea", "cltmissileb", "cltmissilec", "cltmissiled" }) skill_missiles.emplace(skills_table.get(row_index, column));
         const auto srvdofunc = d2d::rules::ServerDoFunction(num(skills_table.get(row_index, "srvdofunc")));
         if (const std::string missile_name(skills_table.get(row_index, "srvmissilea"));
             (srvdofunc == d2d::rules::ServerDoFunction::kVariantMissile || srvdofunc == d2d::rules::ServerDoFunction::kDoomKnightMissile) && !missile_name.empty())   // necromage1..4, undeadmissile1..4
@@ -425,6 +425,10 @@ void load_monsters(GameData& game_data, const d2d::mpq::Stack& mpqs) {
         missile_ids.emplace(name, id);
     }
     const auto id_of = [&](const std::string& name) { const auto found = missile_ids.find(name); return found == missile_ids.end() ? -1 : found->second; };
+    // cltactivefunc 89 (FUN_004f0f30, the druid's walking vines, on Skills.txt row 294): cltmissilec or the row after it, by number.
+    if (constexpr std::size_t kVineAttack = 294; skills_table.size() > kVineAttack)
+        if (const auto next = missile_names.find(id_of(std::string(skills_table.get(kVineAttack, "cltmissilec"))) + 1); next != missile_names.end())
+            skill_missiles.emplace(next->second);
     // and the rows those name in turn, to a fixed point: every sub, hit and explosion column, the server's and the
     // client's, and the ones a client function takes by number (client do 13's between CltSubMissile1 and 2: blizzard1..4;
     // client_rows).
@@ -712,6 +716,7 @@ void load_skills(GameData& game_data, const d2d::mpq::Stack& mpqs) {
         skill_row.do_sound = sound("dosound"); skill_row.tgt_sound = sound("tgtsound"); skill_row.prg_sound = sound("prgsound"); skill_row.clt_st_func = number("cltstfunc");
         skill_row.do_sound_a = sound("dosound a"); skill_row.do_sound_b = sound("dosound b"); skill_row.clt_do_func = number("cltdofunc");
         skill_row.clt_missile = text("cltmissile");
+        skill_row.clt_missile_d = text("cltmissiled");
         for (std::size_t i = 0; i < 3; ++i) {
             skill_row.clt_missile_abc[i] = text("cltmissile" + std::string(1, char('a' + i)));
             skill_row.clt_calc[i] = calc("cltcalc" + std::to_string(i + 1));

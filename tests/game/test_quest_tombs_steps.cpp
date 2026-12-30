@@ -198,7 +198,7 @@ Numbers answer(const std::string& kind, std::span<const int> fields) {
         d2d::test::set_quest_word(bits, Tombs::kQuest, fields[0]);
         d2d::test::set_quest_word(bits, kStaffQuest, fields[1]);
         tombs.join(bits);
-        return { tombs.state, tombs.log, tombs.later, tombs.staff_placed, tombs.tyrael_gone, d2d::test::quest_word(bits, kStaffQuest) };
+        return { tombs.state, tombs.log, tombs.later, tombs.staff_placed, tombs.tyrael_done, d2d::test::quest_word(bits, kStaffQuest) };
     }
     if (kind == "chain") {
         want(2);

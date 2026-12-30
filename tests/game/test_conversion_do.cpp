@@ -158,7 +158,7 @@ int main() try {
             prebuilt.blow.hit = entry.record_hit != 0;
             prebuilt.blow.phys = entry.record_hit ? 50 : 0;
             prebuilt.blow.damage = entry.record_hit ? 50 : 0;
-            actor.hit_records.add(player_key, target_key, prebuilt);
+            actor.hit_records.add(player_key, target_key, std::move(prebuilt));
         }
 
         const std::uint32_t now_ms = std::uint32_t(entry.frame) * 40;

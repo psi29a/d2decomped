@@ -562,6 +562,8 @@ def main():
             sys.exit(1)
         print(INC_HEADER)
         for spec, (win_idx, score, looked) in results:
+            if any(cand.present and cand.act != spec.boss_act for cand in spec.cands):
+                continue   # d2d's think is given its own level's foes, no other act's
             c_strs = []
             for cand in spec.cands:
                 c_strs.append(

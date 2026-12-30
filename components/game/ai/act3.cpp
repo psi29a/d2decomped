@@ -35,15 +35,6 @@ struct Act3Ai : ThinkCtx {
         return other.type >= 0 && std::size_t(other.type) < game_data.monsters.types.size()
                  ? game_data.monsters.types[std::size_t(other.type)].base : -1;
     }
-    // A blowgun fetish's 0xe (FUN_005e1250): the corpse its shaman raises,
-    // while that unit is still about (FUN_00552f60 finds it by id; dead or raised).
-    void fetish_blowgun() {
-        if (*input.command == 14)
-            if (const auto raised = std::ranges::find_if(pack, [&](const Monster& other) { return other.id == monster.command_corpse && !other.gone; }); raised != pack.end()) {
-                input.command_unit = true;
-                kin = int(raised - pack.begin());
-            }
-    }
     // The Fetish Shaman's (FUN_005f9a80: FUN_005dd0b0 mode 1, filter
     // FUN_005f99a0): the closest corpse (DD, not gone) by squared distance
     // within aip5 squared, selectable, of BaseId 0x8d (or 0x18c unless aip2 is
@@ -204,7 +195,7 @@ struct Act3Ai : ThinkCtx {
 constexpr auto kRows = std::to_array<AiRow>({
     { .ai_name = "ThornHulk", .prep = &part_as<Act3Ai, &Act3Ai::thorn_hulk> },
     { .ai_name = "Tentacle", .thinks_alone = true, .prep = &part_as<Act3Ai, &Act3Ai::tentacle> },
-    { .ai_name = "FetishBlowgun", .prep = &part_as<Act3Ai, &Act3Ai::fetish_blowgun> },
+    { .ai_name = "FetishBlowgun", .prep = &part_as<ThinkCtx, &ThinkCtx::shaman_command> },
     { .ai_name = "FetishShaman", .prep = &part_as<Act3Ai, &Act3Ai::fetish_shaman> },
     { .ai_name = "FrogDemon", .thinks_after_miss = true, .prep = &part_as<Act3Ai, &Act3Ai::frog_demon> },
     { .ai_name = "ZakarumZealot", .prep = &part_as<Act3Ai, &Act3Ai::zakarum_zealot> },

@@ -195,7 +195,7 @@ void Canvas::stamp(const Stamp& stamp, Share share) const {
 }
 
 void Canvas::stamp(const std::shared_ptr<const Stamp>& stamp, int across, int down, Share share) const {
-    if (list_) list_->held.push_back(stamp);
+    if (!framebuffer_) list_->held.push_back(stamp);
     for (const auto& layer : stamp->layers)
         add(with({ .pixels = layer.pixels.data(), .picture = layer.picture.number, .width = stamp->width, .height = int(layer.pixels.size() / std::size_t(stamp->width)),
                    .left = stamp->left + across, .top = stamp->top + down, .palettes = &layer.colours }, share));
@@ -207,15 +207,15 @@ void Canvas::stamp(Stamp&& stamp, Share share) const {
 
 void Canvas::loose(std::vector<std::uint8_t> pixels, const d2d::palette::Palette& pal, int width, int left, int top, Share share) const {
     if (width <= 0 || pixels.empty()) return;
-    const auto& kept = list_ ? list_->loose.emplace_back(std::move(pixels)) : pixels;
+    const auto& kept = framebuffer_ ? pixels : list_->loose.emplace_back(std::move(pixels));
     add(with({ .pixels = kept.data(), .width = width, .height = int(kept.size() / std::size_t(width)), .left = left, .top = top, .palettes = &pal }, share));
 }
 
 void Canvas::glyph(const d2d::dc6::Frame& frame, const d2d::palette::Palette& pal, int left, int top, d2d::palette::Rgba tint, Rows clip, bool multiply) const {
     const bool plain = tint.r == 0xFF && tint.g == 0xFF && tint.b == 0xFF;
     static DrawList last;                            // for its tinted palettes alone: a text has many glyphs of one
-    if (!plain && !list_ && last.palettes.size() > 64) last.clear();
-    auto draw = draw_of(frame, plain ? pal : (list_ ? *list_ : last).tinted(pal, tint), left, top);
+    if (!plain && framebuffer_ && last.palettes.size() > 64) last.clear();
+    auto draw = draw_of(frame, plain ? pal : (framebuffer_ ? last : *list_).tinted(pal, tint), left, top);
     draw.clip_top = std::max(clip.begin, 0);
     draw.bottom = clip.end;
     add(multiply ? with(draw, d2d::palette::Blend::kMultiply) : draw);

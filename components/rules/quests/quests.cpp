@@ -942,9 +942,8 @@ auto SummonerQuest::said(QuestBits& quest_bits, QuestBits& game_bits, int string
 auto SevenTombsQuest::join(QuestBits& quest_bits) -> void {           // LAB_0059d4f0
     quest::set(quest_bits, 10, 9, false);
     if (quest::bit(quest_bits, 10, 0)) { later = true; staff_placed = true; }
-    // Done: data +0x3d (0x59d5a4), on which Tyrael goes at his first think (FUN_0059df50).
-    // ponytail: game.exe plays his leaving and its voice; d2d has him gone from the start.
-    if (quest::bit(quest_bits, kQuest, 0) || quest::bit(quest_bits, kQuest, 15)) { open = false; tyrael_gone = true; return; }
+    // Done: data +0x3d (0x59d5a4). He is still there, and goes at his first think (World::tyrael_frame).
+    if (quest::bit(quest_bits, kQuest, 0) || quest::bit(quest_bits, kQuest, 15)) { open = false; tyrael_done = true; return; }
     if (quest::bit(quest_bits, kQuest, 2)) { log = 1; state = 2; }
     else if (quest::bit(quest_bits, kQuest, 3)) { log = 5; state = 5; }
     else if (quest::bit(quest_bits, kQuest, 4)) { log = 6; state = 5; }
@@ -1188,6 +1187,7 @@ auto TaintedSunQuest::said(QuestBits& quest_bits, QuestBits& game_bits, int npc,
     if (!open) quest::set(game_bits, kQuest, 13);
 }
 
+// The altar used (FUN_0059a7e0): refused, or once: the operator's bits, the sun back, state 4.
 auto TaintedSunQuest::use_altar(QuestBits& quest_bits, QuestBits& game_bits, bool has_amulet, bool has_staff) -> Use {
     const bool has_it = quest::bit(quest_bits, kQuest, 0) || quest::bit(quest_bits, kQuest, 1);
     if (has_it && (quest::bit(quest_bits, 10, 0) || has_amulet || has_staff)) return { .refused = true };
@@ -1198,7 +1198,12 @@ auto TaintedSunQuest::use_altar(QuestBits& quest_bits, QuestBits& game_bits, boo
     if (!open) return out;
     dark = false;
     quest::state_to(state, 4);
-    out.took_part = credit(quest_bits);       // LAB_0059a730: voice 0x34
+    if (!quest::bit(quest_bits, kQuest, 0)) {   // the operator's own share: a closed one too
+        quest::set(quest_bits, kQuest, 1);
+        quest::set(quest_bits, kQuest, 13);
+        quest::set(quest_bits, kQuest, 14, false);
+    }
+    out.took_part = quest::bit(quest_bits, kQuest, 13);   // LAB_0059a730: voice 0x34
     quest::set(game_bits, kQuest, 13);
     log_in = quest_timer_steps(10);
     return out;

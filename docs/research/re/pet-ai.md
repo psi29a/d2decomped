@@ -202,8 +202,10 @@ path test (`rules::path_found`) as the merc does.
   Else stand aip3.
 - **CycleOfLife** (`0x5ec8c0`, Carrion Vine 0x1aa, Solar Creeper 0x1ab):
   aip5 from the owner, mode 3. The driver's target unless dying
-  (`FUN_005541b0`). A corpse (`FUN_005d2f80`) within Skill1's calc of the
-  owner (5..50) under aip2 off: decide; in melee of it, with the owner's
+  (`FUN_005541b0`). A corpse (`FUN_005d2f80`, handed the vine in EDX at
+  0x5ec9dc) within Skill1's aurarangecalc (Skills +0x64: CorpseCycler /
+  VineCycler 10) held to 5..50 of the vine itself, by whole subtiles
+  (`FUN_0065aa40`, 0x65aadd; `tools/emu/pet_corpse_reach.py`), under aip2 off: decide; in melee of it, with the owner's
   life (stat 6 < `FUN_00625d10`) or mana (stat 8 < `FUN_00625d60`) short,
   Skill1 in mode 8 every aip1 frames. Else hit by the target, rand(100)
   under 25 aip4 away from it; no corpse stand aip3; else a walk at it.
@@ -274,7 +276,8 @@ path test (`rules::path_found`) as the merc does.
   teleport, the fallback needing the clear line, and no foe past aip4 when
   pet and foe are both over aip4 from the owner. Its rage (Skill1, not in
   state 0x8a; with a foe and +0x14 clear only rand(100) under aip3): a
-  corpse within 10 of the owner (`FUN_005d2f80`) under aip4 / 2 off, in
+  corpse within 10 of Fenris itself, by whole subtiles (`FUN_005d2f80`, handed
+  the pet in EDX at 0x5ed5c3; the owner it is also passed goes unread) under aip4 / 2 off, in
   melee Skill1 at it; out of melee a run at it (+0x14 1, +0x18 its id).
   Skill1 is fenris rage (Skills.txt 314, srvdofunc 137, `FUN_005d26f0`):
   the caster's +0xc4 gets 0x40; the unit cast at (`FUN_00553540`), if
