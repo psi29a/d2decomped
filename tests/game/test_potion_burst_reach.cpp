@@ -3,7 +3,7 @@
 // Who a shrine's explosive potion bursts on (hit 3, FUN_005a9f90 -> FUN_005a9e10 -> FUN_0056bad0): the monsters
 // round the potion. `--cases FILE` is the d2d side of tools/emu/potion_burst_reach.py: each case line `radius
 // missile_x missile_y unit_x unit_y` (sHitPar1, then 16.16 subtiles) printed with ` | ` and 1 when
-// Fight::shrine_potion_burst strikes the monster; with no argument, the checks below. Made-up rows (test_data.hpp):
+// Fight::shrine_potion_burst strikes the monster; with no argument, the frozen replay. Made-up rows (test_data.hpp):
 // no game files needed.
 #include <ai/units.hpp>
 #include <character.hpp>
@@ -24,6 +24,7 @@
 #include <fstream>
 #include <ios>
 #include <istream>
+#include <iterator>
 #include <sstream>
 #include <stdexcept>
 #include <string>
@@ -165,6 +166,26 @@ void plain_cases(Arena& arena) {
     std::printf("OK: a shrine's potion bursts on its own spot and stops well past its radius\n");
 }
 
+// A radius under 0 strikes nothing, the potion's own subtile included (FUN_0056b7e0 returns at 0x56b80d).
+void no_radius_cases(Arena& arena) {
+    constexpr std::uint32_t kCentre = (1000u << 16) | 0x8000u;
+    for (const int radius : { -1, -2 })
+        if (arena.struck({ radius, kCentre, kCentre, kCentre, kCentre }))
+            throw std::runtime_error("potion burst reach: a radius of " + std::to_string(radius) + " struck");
+    std::printf("OK: a shrine's potion with a radius under 0 strikes nothing\n");
+}
+
+#include "../potion_burst_reach_cases.inc"
+
+// The frozen replay (potion_burst_reach.py inc 1500 1): each case as game.exe's walk answered it.
+void frozen_cases(Arena& arena) {
+    int differ = 0;
+    for (const auto& row : kPotionBurstReachCases)
+        differ += int(arena.struck({ row.radius, row.missile_x, row.missile_y, row.unit_x, row.unit_y }) != (row.struck != 0));
+    if (differ != 0) throw std::runtime_error("potion burst reach: " + std::to_string(differ) + " frozen cases differ from game.exe");
+    std::printf("OK: %zu frozen explosive potion burst reach cases match game.exe\n", std::size(kPotionBurstReachCases));
+}
+
 }  // namespace
 
 int main(int argc, char** argv) try {
@@ -177,6 +198,8 @@ int main(int argc, char** argv) try {
     if (oracle) return oracle_cases(arena, argv[2]);
     refused_cases();
     plain_cases(arena);
+    no_radius_cases(arena);
+    frozen_cases(arena);
     return 0;
 } catch (const std::exception& error) {
     std::fprintf(stderr, "%s\n", error.what());
