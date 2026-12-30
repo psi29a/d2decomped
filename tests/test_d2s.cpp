@@ -60,24 +60,21 @@ bool throws(const std::vector<std::byte>& bytes) {
     return false;
 }
 
-constexpr std::size_t kItemFlagsByte = 2;   // after "JM": 32 bits
-constexpr std::uint32_t kSimpleItem = 0x00200000;
 constexpr std::size_t kItemLevelBit = 143;  // 7 bits; the writer's order (d2s_write.hpp) for a three-letter code
 
 template <class Visit>
 void each_own_item_level(std::vector<std::byte>& bytes, const d2d::d2s::ItemTables& item_tables, Visit visit) {
-    const std::size_t items_end = d2d::d2s::parse_corpse(bytes, item_tables).begin;
-    for (std::size_t item_at = d2d::d2s::parse_stats(bytes, item_tables).items_at; item_at + 20 < items_end; ++item_at) {
-        if (bytes[item_at] != std::byte{ 'J' } || bytes[item_at + 1] != std::byte{ 'M' }) continue;
-        std::uint32_t flags = 0;
-        std::memcpy(&flags, bytes.data() + item_at + kItemFlagsByte, 4);
-        const bool list = bytes[item_at + 4] == std::byte{ 'J' } && bytes[item_at + 5] == std::byte{ 'M' };   // "JM", how many, the first item
-        if (list || (flags & kSimpleItem) != 0) continue;
+    const std::size_t items_at = d2d::d2s::parse_stats(bytes, item_tables).items_at;
+    const int count = int(bytes[items_at + 2]) | int(bytes[items_at + 3]) << 8;
+    d2d::d2s::detail::Bits bits{ bytes, (items_at + 4) * 8, d2d::d2s::detail::save_version(bytes) };
+    for (int index = 0; index < count; ++index) {
+        const std::size_t level_at = bits.pos + kItemLevelBit;
+        const auto item = d2d::d2s::detail::item(bits, item_tables);
+        if (item.simple) continue;
         std::uint32_t word = 0;
-        std::memcpy(&word, bytes.data() + item_at + kItemLevelBit / 8, 4);
-        const int level = int(word >> (kItemLevelBit % 8) & 0x7f);
-        word = (word & ~(0x7fu << (kItemLevelBit % 8))) | std::uint32_t(visit(level)) << (kItemLevelBit % 8);
-        std::memcpy(bytes.data() + item_at + kItemLevelBit / 8, &word, 4);
+        std::memcpy(&word, bytes.data() + level_at / 8, 4);
+        word = (word & ~(0x7fu << (level_at % 8))) | std::uint32_t(visit(item.ilvl)) << (level_at % 8);
+        std::memcpy(bytes.data() + level_at / 8, &word, 4);
     }
 }
 
@@ -102,8 +99,9 @@ d2d::d2s::Item worn_item(const char* code, int slot, int durability, int defense
 // level 0.
 std::vector<std::pair<std::string, std::vector<std::byte>>> made_saves(const d2d::d2s::ItemTables& item_tables, const std::vector<d2d::compcode::Entry>& comp,
                                                                        const std::unordered_map<std::string, d2d::compcode::Piece>& pcs) {
-    const std::vector<d2d::d2s::Item> gear{ worn_item("cap", 1, 12, 3), worn_item("hax", 4, 28), worn_item("lbt", 9, 12, 2) };
+    std::vector<d2d::d2s::Item> gear{ worn_item("cap", 1, 12, 3), worn_item("hax", 4, 28), worn_item("lbt", 9, 12, 2) };
     const std::vector<d2d::d2s::Item> merc_gear{ worn_item("cap", 1, 12, 3) }, no_corpse;
+    gear[1].uid = 0x9a94;                              // its bytes in the save spell "JM", as an item's start does
     std::vector<d2d::compcode::Worn> worn;
     for (const auto& item : gear) worn.push_back({ item.slot, item.code });
     std::vector<std::pair<std::string, std::vector<std::byte>>> saves;
