@@ -7,7 +7,6 @@
 //   frames long, and no blow of its own.
 // - hit 4 (FUN_005b07a0, the archers' arrows): the arrow's blow, then HitSubMissile1 with the arrow's skill's
 //   element, whose hit 1 goes off round where the arrow was.
-#include <ai.hpp>
 #include <ai/units.hpp>
 #include <ds1.hpp>
 #include <gamedata.hpp>

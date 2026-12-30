@@ -8,6 +8,7 @@
 // Zero-MPQ regression test using d2d::test::TestData (made-up rows, so it runs in CI).
 
 #include <ai/units.hpp>
+#include <d2s_items.hpp>
 #include <ds1.hpp>
 #include <fight.hpp>
 #include <gamedata.hpp>
@@ -22,7 +23,9 @@
 #include <cstdio>
 #include <exception>
 #include <iterator>
+#include <memory>
 #include <utility>
+#include <vector>
 
 using namespace d2d::game;
 
